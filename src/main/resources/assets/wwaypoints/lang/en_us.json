@@ -1,0 +1,11 @@
+{
+	"key.wwaypoints.create_waypoint": "Create Quick Waypoint",
+	"key.wwaypoints.open_menu": "Open Waypoint Menu",
+	"key.wwaypoints.open_settings": "Open wWaypoints Settings",
+	"key.wwaypoints.toggle_sneak": "Toggle Sneak",
+	"key.wwaypoints.hide_waypoints": "Hide Waypoints",
+	"key.wwaypoints.clear_unlocked": "Clear Unlocked Waypoints",
+	"key.wwaypoints.sign_gui_popup_toggle": "Sign GUI Popup Toggle",
+	"key.category.wwaypoints.wwaypoints": "wWaypoints",
+	"key.category.wwaypoints.extras": "wWaypoints extras"
+}

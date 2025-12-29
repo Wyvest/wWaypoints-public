@@ -1,0 +1,812 @@
+package com.wwaypoints.render;
+
+import com.wwaypoints.client.GroupData;
+import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointIcons;
+import com.wwaypoints.client.WaypointManager;
+import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.mixin.GameRendererAccessor;
+import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
+import com.wwaypoints.wWaypointsClient;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.render.state.GuiItemRenderState;
+import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Matrix3x2f;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class WaypointOverlayLabelRenderer {
+	private static final int SOFT_CAP = 200;
+	private static final int BOX_GAP_PX = 3;
+	private static final int BASE_ICON_PX = 16;
+	private static final int MIN_ICON_PX = 6;
+	private static final int MAX_ICON_PX = 26;
+	private static final float SCALE_REFERENCE_DISTANCE_BLOCKS = 50.0f;
+	private static final float SCALE_DISTANCE_EXPONENT_DEFAULT = 0.35f;
+	private static final double MIN_FORWARD_DEPTH = 1e-3;
+	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
+	// Hoplite supply drops fade fully by 10 blocks, then get auto-removed by the client tick.
+	private static final double HOPLITE_SUPPLY_FADE_START_BLOCKS = 15.0;
+	private static final double HOPLITE_SUPPLY_FADE_END_BLOCKS = 10.0;
+	// Death waypoints fade fully by 5 blocks (3D), then get auto-removed by the client tick.
+	private static final double DEATH_WAYPOINT_FADE_START_BLOCKS = 7.5;
+	private static final double DEATH_WAYPOINT_FADE_END_BLOCKS = 5.0;
+	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
+
+	private static final Map<String, DoubleRef> GROUP_MIN_DIST_SQ = new HashMap<>();
+	private static final float[] TMP_SCREEN = new float[2];
+	private static final double[] TMP_POS3 = new double[3];
+
+	private static Waypoint[] tmpWaypoints = new Waypoint[SOFT_CAP];
+	private static double[] tmpDistSq = new double[SOFT_CAP];
+	private static double[] tmpWorldX = new double[SOFT_CAP];
+	private static double[] tmpWorldY = new double[SOFT_CAP];
+	private static double[] tmpWorldZ = new double[SOFT_CAP];
+	private static float[] tmpAlpha = new float[SOFT_CAP];
+	private static float[] tmpIconScale = new float[SOFT_CAP];
+	private static boolean[] tmpShowDistance = new boolean[SOFT_CAP];
+
+	private WaypointOverlayLabelRenderer() {
+	}
+
+	public static void clearSpriteCache() {
+		// no-op; icons are rendered via GuiGraphics#renderItem which uses vanilla caches
+	}
+
+	public static void render(GuiGraphics guiGraphics, DeltaTracker tickDelta, WaypointManager waypointManager, WwConfig cfg) {
+		if (guiGraphics == null || waypointManager == null || cfg == null) {
+			return;
+		}
+
+		WwConfig.WaypointRenderMode mode = cfg.waypointRenderMode != null ? cfg.waypointRenderMode : WwConfig.WaypointRenderMode.ALL;
+		if (mode == WwConfig.WaypointRenderMode.NONE || mode == WwConfig.WaypointRenderMode.BLOCKS_ONLY) {
+			return;
+		}
+
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.level == null || mc.player == null) {
+			return;
+		}
+
+		boolean hideActive = wWaypointsClient.areWaypointsHidden();
+		int hideThreshold = Math.max(0, cfg.hideWaypointsDistanceThreshold);
+		double hideThresholdSq = (double) hideThreshold * (double) hideThreshold;
+		if (hideActive && hideThreshold <= 0) {
+			return;
+		}
+
+		Font font = mc.font;
+		if (font == null) {
+			return;
+		}
+
+		int screenW = mc.getWindow().getGuiScaledWidth();
+		int screenH = mc.getWindow().getGuiScaledHeight();
+		if (screenW <= 0 || screenH <= 0) {
+			return;
+		}
+
+		Camera cam = mc.gameRenderer.getMainCamera();
+		Vec3 camPos = cam.position();
+		Quaternionf camRot = cam.rotation();
+
+		float partialTick = tickDelta != null ? tickDelta.getGameTimeDeltaPartialTick(true) : 0.0f;
+		float fovDeg = ((GameRendererAccessor) (Object) mc.gameRenderer).wwaypoints$invokeGetFov(cam, partialTick, true);
+		double focalLength = (screenH * 0.5) / Math.tan(Math.toRadians(fovDeg) * 0.5);
+		double centerX = screenW * 0.5;
+		double centerY = screenH * 0.5;
+
+		double playerX = mc.player.getX();
+		double playerY = mc.player.getY();
+		double playerZ = mc.player.getZ();
+		double groupCollapseDistSq = cfg.groupCollapseDistance * cfg.groupCollapseDistance;
+
+		resetGroupMinDistSq();
+		updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ);
+
+		int selected = 0;
+		double farthest = Double.NEGATIVE_INFINITY;
+		int farthestIdx = -1;
+
+		List<Waypoint> waypoints = waypointManager.getInternal();
+		for (int i = 0; i < waypoints.size(); i++) {
+			Waypoint wp = waypoints.get(i);
+			if (wp == null) continue;
+			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
+			if (wp.getLabelType() == Waypoint.LabelType.NONE) continue;
+
+			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
+			GroupData groupData = groupId != null ? waypointManager.getGroupData(groupId) : null;
+			boolean groupCollapseEnabled = groupId != null && (groupData == null || groupData.isCollapseEnabled());
+			if (groupCollapseEnabled) {
+				double minSq = groupMinDistSq(groupId);
+				if (minSq != Double.POSITIVE_INFINITY && minSq > groupCollapseDistSq) {
+					continue;
+				}
+			}
+
+			labelBasePos(waypointManager, wp, TMP_POS3);
+			double wx = TMP_POS3[0];
+			double wy = TMP_POS3[1];
+			double wz = TMP_POS3[2];
+
+			double dxP = wx - playerX;
+			double dyP = wy - playerY;
+			double dzP = wz - playerZ;
+			double playerDistSq = dxP * dxP + dyP * dyP + dzP * dzP;
+			float hideFade = 1.0f;
+			double playerDist = Math.sqrt(playerDistSq);
+			if (hideActive) {
+				if (playerDistSq > hideThresholdSq) {
+					continue;
+				}
+				double fadeStart = Math.max(0.0, hideThreshold - HIDE_FADE_RANGE_BLOCKS);
+				if (playerDist > fadeStart) {
+					hideFade = (float) ((hideThreshold - playerDist) / Math.max(0.001, HIDE_FADE_RANGE_BLOCKS));
+					hideFade = Mth.clamp(hideFade, 0.0f, 1.0f);
+					if (hideFade <= 0.02f) {
+						continue;
+					}
+				}
+			}
+
+			float groupFade = 1.0f;
+			if (groupCollapseEnabled) {
+				double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
+				double start = Math.max(0.0, cutoff - 6.0);
+				if (playerDist >= cutoff) {
+					groupFade = 0.0f;
+				} else if (playerDist > start) {
+					groupFade = (float) (1.0 - (playerDist - start) / (cutoff - start));
+				}
+				if (groupFade <= 0.0f) {
+					continue;
+				}
+			}
+
+			float alphaMul = groupFade * hideFade;
+			double fadeOutRange = Math.max(0.0, cfg.labelFadeOutRange);
+			if (fadeOutRange > 0.0) {
+				double fullInvisibleAt = fadeOutRange;
+				double fullVisibleAt = fadeOutRange * 2.0;
+				if (playerDist <= fullInvisibleAt) {
+					continue;
+				}
+				if (playerDist < fullVisibleAt) {
+					double t = (playerDist - fullInvisibleAt) / Math.max(0.001, (fullVisibleAt - fullInvisibleAt));
+					alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
+				}
+			}
+			if (wp.isAutoSupplyDrop()) {
+				double horiz = Math.sqrt(dxP * dxP + dzP * dzP);
+				if (horiz <= HOPLITE_SUPPLY_FADE_END_BLOCKS) {
+					continue;
+				}
+				if (horiz < HOPLITE_SUPPLY_FADE_START_BLOCKS) {
+					double t = (horiz - HOPLITE_SUPPLY_FADE_END_BLOCKS) / Math.max(0.001, (HOPLITE_SUPPLY_FADE_START_BLOCKS - HOPLITE_SUPPLY_FADE_END_BLOCKS));
+					alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
+				}
+			}
+			if (wp.isDeathWaypoint()) {
+				if (playerDist <= DEATH_WAYPOINT_FADE_END_BLOCKS) {
+					continue;
+				}
+				if (playerDist < DEATH_WAYPOINT_FADE_START_BLOCKS) {
+					double t = (playerDist - DEATH_WAYPOINT_FADE_END_BLOCKS) / Math.max(0.001, (DEATH_WAYPOINT_FADE_START_BLOCKS - DEATH_WAYPOINT_FADE_END_BLOCKS));
+					alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
+				}
+			}
+			if (alphaMul <= 0.02f) {
+				continue;
+			}
+
+			double worldY = wy + cfg.labelEyeOffset;
+			double lx = wx - camPos.x;
+			double ly = worldY - camPos.y;
+			double lz = wz - camPos.z;
+			double camDistSq = lx * lx + ly * ly + lz * lz;
+
+			WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(wp, cfg);
+			if (settings == null) continue;
+
+			if (selected < SOFT_CAP) {
+				tmpWaypoints[selected] = wp;
+				tmpDistSq[selected] = camDistSq;
+				tmpWorldX[selected] = wx;
+				tmpWorldY[selected] = worldY;
+				tmpWorldZ[selected] = wz;
+				tmpAlpha[selected] = alphaMul;
+				tmpIconScale[selected] = settings.iconScale;
+				tmpShowDistance[selected] = settings.showDistance;
+				if (camDistSq > farthest) {
+					farthest = camDistSq;
+					farthestIdx = selected;
+				}
+				selected++;
+			} else if (camDistSq < farthest && farthestIdx >= 0) {
+				tmpWaypoints[farthestIdx] = wp;
+				tmpDistSq[farthestIdx] = camDistSq;
+				tmpWorldX[farthestIdx] = wx;
+				tmpWorldY[farthestIdx] = worldY;
+				tmpWorldZ[farthestIdx] = wz;
+				tmpAlpha[farthestIdx] = alphaMul;
+				tmpIconScale[farthestIdx] = settings.iconScale;
+				tmpShowDistance[farthestIdx] = settings.showDistance;
+
+				farthest = tmpDistSq[0];
+				farthestIdx = 0;
+				for (int j = 1; j < selected; j++) {
+					if (tmpDistSq[j] > farthest) {
+						farthest = tmpDistSq[j];
+						farthestIdx = j;
+					}
+				}
+			}
+		}
+
+		for (Map.Entry<String, GroupData> entry : waypointManager.getGroupsByIdInternal().entrySet()) {
+			String groupId = entry.getKey();
+			GroupData data = entry.getValue();
+			if (groupId == null || data == null) continue;
+			if (!data.isCollapseEnabled()) continue;
+
+			double minSq = groupMinDistSq(groupId);
+			if (minSq == Double.POSITIVE_INFINITY || minSq <= groupCollapseDistSq) continue;
+
+			Waypoint group = waypointManager.getById(groupId);
+			if (group == null || group.getType() != Waypoint.Type.GROUP || group.getLabelType() == Waypoint.LabelType.NONE) {
+				continue;
+			}
+
+			if (data.size() <= 0) continue;
+
+			double sumX = 0.0;
+			double sumY = 0.0;
+			double sumZ = 0.0;
+			int count = 0;
+			List<String> memberIds = data.getMemberIds();
+			for (int i = 0; i < memberIds.size(); i++) {
+				Waypoint member = waypointManager.getById(memberIds.get(i));
+				if (member == null) continue;
+				BlockPos p = member.getPosition();
+				sumX += p.getX() + 0.5;
+				sumY += p.getY();
+				sumZ += p.getZ() + 0.5;
+				count++;
+			}
+			if (count <= 0) continue;
+
+			double gx = sumX / count;
+			double gy = sumY / count;
+			double gz = sumZ / count;
+			double worldY = gy + cfg.labelEyeOffset;
+
+			double dx = gx - camPos.x;
+			double dy = worldY - camPos.y;
+			double dz = gz - camPos.z;
+			double camDistSq = dx * dx + dy * dy + dz * dz;
+
+			double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
+			double minDist = Math.sqrt(minSq);
+			float hideFade = 1.0f;
+			if (hideActive) {
+				if (minSq > hideThresholdSq) {
+					continue;
+				}
+				double fadeStart = Math.max(0.0, hideThreshold - HIDE_FADE_RANGE_BLOCKS);
+				if (minDist > fadeStart) {
+					hideFade = (float) ((hideThreshold - minDist) / Math.max(0.001, HIDE_FADE_RANGE_BLOCKS));
+					hideFade = Mth.clamp(hideFade, 0.0f, 1.0f);
+					if (hideFade <= 0.02f) {
+						continue;
+					}
+				}
+			}
+			double fadeEnd = cutoff + 6.0;
+			float alphaMul = 1.0f;
+			if (minDist <= cutoff) {
+				alphaMul = 0.0f;
+			} else if (minDist < fadeEnd) {
+				alphaMul = (float) ((minDist - cutoff) / (fadeEnd - cutoff));
+			}
+			alphaMul *= hideFade;
+			if (alphaMul <= 0.02f) continue;
+
+			WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(group, cfg);
+			if (settings == null) continue;
+
+			if (selected < SOFT_CAP) {
+				tmpWaypoints[selected] = group;
+				tmpDistSq[selected] = camDistSq;
+				tmpWorldX[selected] = gx;
+				tmpWorldY[selected] = worldY;
+				tmpWorldZ[selected] = gz;
+				tmpAlpha[selected] = alphaMul;
+				tmpIconScale[selected] = settings.iconScale;
+				tmpShowDistance[selected] = settings.showDistance;
+				if (camDistSq > farthest) {
+					farthest = camDistSq;
+					farthestIdx = selected;
+				}
+				selected++;
+			} else if (camDistSq < farthest && farthestIdx >= 0) {
+				tmpWaypoints[farthestIdx] = group;
+				tmpDistSq[farthestIdx] = camDistSq;
+				tmpWorldX[farthestIdx] = gx;
+				tmpWorldY[farthestIdx] = worldY;
+				tmpWorldZ[farthestIdx] = gz;
+				tmpAlpha[farthestIdx] = alphaMul;
+				tmpIconScale[farthestIdx] = settings.iconScale;
+				tmpShowDistance[farthestIdx] = settings.showDistance;
+
+				farthest = tmpDistSq[0];
+				farthestIdx = 0;
+				for (int j = 1; j < selected; j++) {
+					if (tmpDistSq[j] > farthest) {
+						farthest = tmpDistSq[j];
+						farthestIdx = j;
+					}
+				}
+			}
+		}
+
+		insertionSortByDistSq(tmpDistSq, selected);
+
+		for (int i = selected - 1; i >= 0; i--) {
+			Waypoint wp = tmpWaypoints[i];
+			if (wp == null) continue;
+
+			double worldX = tmpWorldX[i];
+			double worldY = tmpWorldY[i];
+			double worldZ = tmpWorldZ[i];
+			double distSq = tmpDistSq[i];
+			float alphaMul = tmpAlpha[i];
+			float iconScale = tmpIconScale[i];
+			boolean showDistance = tmpShowDistance[i];
+
+			if (!worldToScreen(
+				camPos.x, camPos.y, camPos.z,
+				camRot,
+				worldX, worldY, worldZ,
+				focalLength,
+				centerX,
+				centerY,
+				TMP_SCREEN
+			)) {
+				continue;
+			}
+			float sx = TMP_SCREEN[0];
+			float sy = TMP_SCREEN[1];
+			if (sx < 0.0f || sx > screenW || sy < 0.0f || sy > screenH) {
+				continue;
+			}
+
+			drawLabel(
+				guiGraphics,
+				font,
+				mc,
+				cfg,
+				wp,
+				playerX, playerY, playerZ,
+				worldX, worldY, worldZ,
+				Math.sqrt(distSq),
+				alphaMul,
+				iconScale,
+				showDistance,
+				sx,
+				sy
+			);
+		}
+	}
+
+	public static void renderPreview(
+		GuiGraphics guiGraphics,
+		WwConfig cfg,
+		Waypoint waypoint,
+		float screenX,
+		float screenY,
+		int distanceBlocks,
+		float iconScale,
+		boolean showDistance
+	) {
+		if (guiGraphics == null || cfg == null || waypoint == null) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.font == null) {
+			return;
+		}
+		drawLabel(
+			guiGraphics,
+			mc.font,
+			mc,
+			cfg,
+			waypoint,
+			0.0, 0.0, 0.0,
+			distanceBlocks, 0.0, 0.0,
+			Math.max(0.0, distanceBlocks),
+			1.0f,
+			iconScale,
+			showDistance,
+			screenX,
+			screenY
+		);
+	}
+
+	private static void drawLabel(
+		GuiGraphics g,
+		Font font,
+		Minecraft mc,
+		WwConfig cfg,
+		Waypoint wp,
+		double playerX,
+		double playerY,
+		double playerZ,
+		double worldX,
+		double worldY,
+		double worldZ,
+		double camDistance,
+		float alphaMul,
+		float iconScale,
+		boolean showDistance,
+		float screenX,
+		float screenY
+	) {
+		int bgAlpha = alphaPercentToAlpha(cfg.labelOpacityPercent, 255);
+		int bgA = Mth.clamp(Math.round(bgAlpha * alphaMul), 0, 255);
+		int textA = Mth.clamp(Math.round(255.0f * alphaMul), 0, 255);
+		if (bgA <= 0 && textA <= 0) {
+			return;
+		}
+
+		Waypoint.LabelType labelType = wp.getLabelType();
+		if (labelType == Waypoint.LabelType.NONE) {
+			return;
+		}
+
+		int distanceBlocks = distanceToPlayerBlocks(worldX, worldY, worldZ, playerX, playerY, playerZ);
+		String distanceText = showDistance ? wp.getDistanceLabel(distanceBlocks) : null;
+
+		float userScale = Mth.clamp(iconScale, 0.05f, 20.0f);
+		float scale = computeFinalScale(userScale, camDistance);
+		float labelContentScale = Mth.clamp(cfg.labelContentScale, 0.25f, 3.0f);
+		float distanceContentScale = Mth.clamp(cfg.distanceContentScale, 0.25f, 3.0f);
+
+		g.pose().pushMatrix();
+		g.pose().scale(scale, scale);
+		g.pose().translate(screenX / scale, screenY / scale);
+
+		int baseBgRgb = cfg.colorLabels ? (wp.getColor() & 0xFFFFFF) : 0x000000;
+		int bgArgb = (bgA << 24) | baseBgRgb;
+		int textArgb = (textA << 24) | 0xFFFFFF;
+		int shadowArgb = shadowColor(cfg, wp.getColor(), textA);
+
+		int padPx = Mth.clamp(Math.round(cfg.labelBgPad), 0, 24);
+
+		String mainText = null;
+		String mainLetter = null;
+		ItemStack mainItem = null;
+		int contentW;
+		int contentH;
+		if (labelType == Waypoint.LabelType.TEXT) {
+			String base = wp.getBoxTextOrPositionLabel();
+			mainText = base != null ? base : "";
+			contentW = Math.max(0, font.width(mainText));
+			contentH = font.lineHeight;
+		} else {
+			if (labelType == Waypoint.LabelType.INITIAL || wp.getIconLabelMode() == Waypoint.IconLabelMode.FIRST_LETTER) {
+				mainLetter = wp.getFirstLetterOrW();
+				contentW = Math.max(0, font.width(mainLetter));
+				contentH = font.lineHeight;
+			} else {
+				mainItem = WaypointIcons.stack(wp.getIconId());
+				contentW = BASE_ICON_PX;
+				contentH = BASE_ICON_PX;
+			}
+		}
+
+		int mainBoxW = Math.max(1, (int) Math.ceil(contentW * labelContentScale) + padPx * 2);
+		int mainBoxH = Math.max(1, (int) Math.ceil(contentH * labelContentScale) + padPx * 2);
+		// Keep boxes even-sized so integer centering doesn't bias to top/left when dimensions are odd.
+		if ((mainBoxW & 1) == 1) mainBoxW++;
+		if ((mainBoxH & 1) == 1) mainBoxH++;
+		int mainX0 = -mainBoxW / 2;
+		int mainY0 = -mainBoxH / 2;
+
+		if (bgA > 0) {
+			g.fill(mainX0, mainY0, mainX0 + mainBoxW, mainY0 + mainBoxH, bgArgb);
+		}
+
+		if (mainItem != null) {
+			g.pose().pushMatrix();
+			g.pose().scale(labelContentScale, labelContentScale);
+			float a = Mth.clamp(alphaMul, 0.0f, 1.0f);
+			if (a >= 0.999f) {
+				g.renderItem(mainItem, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2);
+			} else {
+				renderItemWithAlpha(g, mc, mainItem, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, a);
+			}
+			g.pose().popMatrix();
+		} else if (mainText != null) {
+			drawCenteredStringScaled(g, font, mainText, 0, 0, textArgb, shadowArgb, labelContentScale);
+		} else if (mainLetter != null) {
+			drawCenteredStringScaled(g, font, mainLetter, 0, 0, textArgb, shadowArgb, labelContentScale);
+		}
+
+		if (distanceText != null && !distanceText.isEmpty()) {
+			int distW = Math.max(0, font.width(distanceText));
+			int distH = font.lineHeight;
+			int distBoxW = Math.max(1, (int) Math.ceil(distW * distanceContentScale) + padPx * 2);
+			int distBoxH = Math.max(1, (int) Math.ceil(distH * distanceContentScale) + padPx * 2);
+			if ((distBoxW & 1) == 1) distBoxW++;
+			if ((distBoxH & 1) == 1) distBoxH++;
+			int distCenterY = (mainBoxH / 2) + BOX_GAP_PX + (distBoxH / 2);
+			int distX0 = -distBoxW / 2;
+			int distY0 = distCenterY - distBoxH / 2;
+			if (bgA > 0) {
+				g.fill(distX0, distY0, distX0 + distBoxW, distY0 + distBoxH, bgArgb);
+			}
+			g.pose().pushMatrix();
+			g.pose().translate(0.0f, distCenterY);
+			drawCenteredStringScaled(g, font, distanceText, 0, 0, textArgb, shadowArgb, distanceContentScale);
+			g.pose().popMatrix();
+		}
+
+		g.pose().popMatrix();
+	}
+
+	private static void renderItemWithAlpha(GuiGraphics g, Minecraft mc, ItemStack item, int x, int y, float alphaMul) {
+		if (g == null || item == null || item.isEmpty()) {
+			return;
+		}
+		int iconA = Mth.clamp(Math.round(255.0f * Mth.clamp(alphaMul, 0.0f, 1.0f)), 0, 255);
+		if (iconA >= 255) {
+			g.renderItem(item, x, y);
+			return;
+		}
+		if (mc == null || mc.level == null || mc.player == null) {
+			g.renderItem(item, x, y);
+			return;
+		}
+		GuiRenderState renderState = ((GuiGraphicsAccessor) (Object) g).wwaypoints$getGuiRenderState();
+		if (renderState == null) {
+			g.renderItem(item, x, y);
+			return;
+		}
+
+		TrackingItemStackRenderState itemState = new TrackingItemStackRenderState();
+		mc.getItemModelResolver().updateForTopItem(itemState, item, ItemDisplayContext.GUI, mc.level, mc.player, 0);
+
+		String name = WAYPOINT_ICON_ALPHA_PREFIX + iconA;
+		renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(g.pose()), itemState, x, y, null));
+	}
+
+	private static void drawString(GuiGraphics g, Font font, String text, int x, int y, int argb, int shadowArgb) {
+		if (text == null || text.isEmpty()) return;
+		if (((shadowArgb >>> 24) & 0xFF) != 0) {
+			g.drawString(font, text, x + 1, y + 1, shadowArgb, false);
+		}
+		g.drawString(font, text, x, y, argb, false);
+	}
+
+	private static void drawCenteredStringScaled(GuiGraphics g, Font font, String text, int centerX, int centerY, int argb, int shadowArgb, float scale) {
+		if (text == null || text.isEmpty()) {
+			return;
+		}
+		int width = font.width(text);
+		if (width <= 0) {
+			return;
+		}
+		float s = Mth.clamp(scale, 0.01f, 20.0f);
+		// Use floor half-sizes to avoid the odd-size rounding bias that makes single-letter initials appear too high/left.
+		int halfW = width / 2;
+		int halfH = font.lineHeight / 2;
+		if (s >= 0.999f && s <= 1.001f) {
+			drawString(g, font, text, centerX - halfW, centerY - halfH, argb, shadowArgb);
+			return;
+		}
+		g.pose().pushMatrix();
+		g.pose().translate(centerX, centerY);
+		g.pose().scale(s, s);
+		drawString(g, font, text, -halfW, -halfH, argb, shadowArgb);
+		g.pose().popMatrix();
+	}
+
+	private static void resetGroupMinDistSq() {
+		for (DoubleRef ref : GROUP_MIN_DIST_SQ.values()) {
+			ref.value = Double.POSITIVE_INFINITY;
+		}
+	}
+
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double pz) {
+		List<Waypoint> waypoints = waypointManager.getInternal();
+		for (int i = 0; i < waypoints.size(); i++) {
+			Waypoint wp = waypoints.get(i);
+			if (wp == null) continue;
+			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
+			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
+			if (groupId == null) continue;
+
+			labelBasePos(waypointManager, wp, TMP_POS3);
+			double wx = TMP_POS3[0];
+			double wy = TMP_POS3[1];
+			double wz = TMP_POS3[2];
+
+			double dx = wx - px;
+			double dy = wy - py;
+			double dz = wz - pz;
+			double distSq = dx * dx + dy * dy + dz * dz;
+
+			DoubleRef ref = GROUP_MIN_DIST_SQ.computeIfAbsent(groupId, k -> new DoubleRef());
+			if (distSq < ref.value) ref.value = distSq;
+		}
+	}
+
+	private static double groupMinDistSq(String groupId) {
+		if (groupId == null) return Double.POSITIVE_INFINITY;
+		DoubleRef ref = GROUP_MIN_DIST_SQ.get(groupId);
+		return ref != null ? ref.value : Double.POSITIVE_INFINITY;
+	}
+
+	private static void labelBasePos(WaypointManager manager, Waypoint wp, double[] out3) {
+		if (out3 == null || out3.length < 3 || manager == null || wp == null) return;
+		if (wp.getType() == Waypoint.Type.CLUMP && manager.clumpAverageInto(wp.getId(), out3)) {
+			out3[0] = out3[0] + 0.5;
+			out3[2] = out3[2] + 0.5;
+			return;
+		}
+		BlockPos p = wp.getPosition();
+		out3[0] = p.getX() + 0.5;
+		out3[1] = p.getY();
+		out3[2] = p.getZ() + 0.5;
+	}
+
+	private static void insertionSortByDistSq(double[] distSq, int count) {
+		for (int i = 1; i < count; i++) {
+			double keyDist = distSq[i];
+			Waypoint keyWp = tmpWaypoints[i];
+			double keyX = tmpWorldX[i];
+			double keyY = tmpWorldY[i];
+			double keyZ = tmpWorldZ[i];
+			float keyA = tmpAlpha[i];
+			float keyScale = tmpIconScale[i];
+			boolean keyShow = tmpShowDistance[i];
+
+			int j = i - 1;
+			while (j >= 0 && distSq[j] > keyDist) {
+				distSq[j + 1] = distSq[j];
+				tmpWaypoints[j + 1] = tmpWaypoints[j];
+				tmpWorldX[j + 1] = tmpWorldX[j];
+				tmpWorldY[j + 1] = tmpWorldY[j];
+				tmpWorldZ[j + 1] = tmpWorldZ[j];
+				tmpAlpha[j + 1] = tmpAlpha[j];
+				tmpIconScale[j + 1] = tmpIconScale[j];
+				tmpShowDistance[j + 1] = tmpShowDistance[j];
+				j--;
+			}
+			distSq[j + 1] = keyDist;
+			tmpWaypoints[j + 1] = keyWp;
+			tmpWorldX[j + 1] = keyX;
+			tmpWorldY[j + 1] = keyY;
+			tmpWorldZ[j + 1] = keyZ;
+			tmpAlpha[j + 1] = keyA;
+			tmpIconScale[j + 1] = keyScale;
+			tmpShowDistance[j + 1] = keyShow;
+		}
+	}
+
+	private static boolean worldToScreen(
+		double camX,
+		double camY,
+		double camZ,
+		Quaternionf camRot,
+		double worldX,
+		double worldY,
+		double worldZ,
+		double focalLength,
+		double centerX,
+		double centerY,
+		float[] out2
+	) {
+		if (out2 == null || out2.length < 2) return false;
+		double rx = worldX - camX;
+		double ry = worldY - camY;
+		double rz = worldZ - camZ;
+
+		// Camera.rotation() is used as a billboard rotation (camera->world). For view/projection we need world->camera.
+		// For a unit quaternion, inverse == conjugate.
+		double qx = -camRot.x;
+		double qy = -camRot.y;
+		double qz = -camRot.z;
+		double qw = camRot.w;
+
+		double tx = 2.0 * (qy * rz - qz * ry);
+		double ty = 2.0 * (qz * rx - qx * rz);
+		double tz = 2.0 * (qx * ry - qy * rx);
+
+		double vx = rx + qw * tx + (qy * tz - qz * ty);
+		double vy = ry + qw * ty + (qz * tx - qx * tz);
+		double vz = rz + qw * tz + (qx * ty - qy * tx);
+
+		// Vanilla view space looks down -Z.
+		double forward = -vz;
+		if (!(forward > MIN_FORWARD_DEPTH)) {
+			return false;
+		}
+
+		double sx = centerX + (vx / forward) * focalLength;
+		double sy = centerY - (vy / forward) * focalLength;
+		if (!Double.isFinite(sx) || !Double.isFinite(sy)) {
+			return false;
+		}
+		out2[0] = (float) sx;
+		out2[1] = (float) sy;
+		return true;
+	}
+
+	private static float computeFinalScale(float userScale, double camDistance) {
+		double distance = Math.max(0.01, camDistance);
+		WwConfig cfg = wWaypointsClient.getConfig();
+		float exp = cfg != null ? cfg.waypointScaleExponent : SCALE_DISTANCE_EXPONENT_DEFAULT;
+		exp = Mth.clamp(exp, 0.05f, 2.0f);
+		double distScale = Math.pow(SCALE_REFERENCE_DISTANCE_BLOCKS / distance, exp);
+		double desiredIconPx = BASE_ICON_PX * (double) userScale * distScale;
+		double clampedIconPx = Mth.clamp(desiredIconPx, MIN_ICON_PX, MAX_ICON_PX);
+		return (float) (clampedIconPx / BASE_ICON_PX);
+	}
+
+	private static int alphaPercentToAlpha(int percent, int defaultAlpha) {
+		if (percent < 0) {
+			return defaultAlpha;
+		}
+		return (int) Math.round((Mth.clamp(percent, 0, 100) / 100.0) * 255.0);
+	}
+
+	private static int shadowColor(WwConfig cfg, int waypointRgb, int textAlpha) {
+		if (cfg.labelTextShadow != null && !cfg.labelTextShadow) {
+			return 0;
+		}
+		float opacityMul = Mth.clamp(cfg.labelTextShadowOpacityPercent, 0, 100) / 100.0f;
+		int a = Mth.clamp(Math.round(textAlpha * opacityMul), 0, 255);
+		if (a <= 0) {
+			return 0;
+		}
+		if (cfg.colorLabels) {
+			float mul = Mth.clamp(cfg.labelTextShadowDarkenMul, 0.05f, 1.0f);
+			int rgb = darkenRgb(waypointRgb & 0xFFFFFF, mul);
+			return (a << 24) | rgb;
+		}
+		return (a << 24) | 0x000000;
+	}
+
+	private static int darkenRgb(int rgb, float mul) {
+		int r = Mth.clamp(Math.round(((rgb >> 16) & 0xFF) * mul), 0, 255);
+		int g = Mth.clamp(Math.round(((rgb >> 8) & 0xFF) * mul), 0, 255);
+		int b = Mth.clamp(Math.round((rgb & 0xFF) * mul), 0, 255);
+		return (r << 16) | (g << 8) | b;
+	}
+
+	private static int distanceToPlayerBlocks(double worldX, double worldY, double worldZ, double playerX, double playerY, double playerZ) {
+		double dx = worldX - playerX;
+		double dy = worldY - playerY;
+		double dz = worldZ - playerZ;
+		return (int) Math.round(Math.sqrt(dx * dx + dy * dy + dz * dz));
+	}
+
+	private static final class DoubleRef {
+		double value = Double.POSITIVE_INFINITY;
+	}
+}

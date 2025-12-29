@@ -1,0 +1,1840 @@
+package com.wwaypoints;
+
+import com.wwaypoints.client.WaypointManager;
+import com.wwaypoints.client.screen.WaypointListScreen;
+import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.GroupData;
+import com.wwaypoints.client.WaypointStorage;
+import com.wwaypoints.client.WaypointWorldRenderer;
+import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.WwConfigStorage;
+import com.wwaypoints.client.ClumpData;
+import com.wwaypoints.client.WaypointTemplates;
+import com.wwaypoints.client.mixin.RenderSetupAccessor;
+import com.wwaypoints.client.mixin.RenderTypeAccessor;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.client.renderer.rendertype.OutputTarget;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import com.wwaypoints.render.WaypointOverlayLabelRenderer;
+
+public class wWaypointsClient implements ClientModInitializer {
+	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
+	private static final int DEFAULT_NORMAL_COLOR = 0xFFFFFF;
+	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
+	private static final String CHAT_ADD_COMMAND = "wwp_add";
+	private static final String DEV_NOTES_TEXT =
+		"Purpose: finalize a clean default label setup. Labels now support TEXT or ICON style, include overlap clipping so back labels don’t bleed through, add a full RGB color picker, add optional Color Labels backgrounds, and add group collapse markers beyond the group distance. K opens settings.";
+	private static final String DEV_NOTES_TEXT_V2 =
+		"Purpose: fix label rendering defaults. Labels now render in-world (xray-style) by default, support per-waypoint label types (None/Text/Icon), and the waypoint menu includes an integrated HSV picker for colors. K opens settings.";
+	private static String currentWorldId = "default";
+	private static String currentDimensionId = "minecraft:overworld";
+	private static String activeDimensionId = "minecraft:overworld";
+	private static boolean menuDimensionOverrideActive;
+	private static WwConfig config;
+	private static KeyMapping createWaypointKey;
+	private static KeyMapping openWaypointMenuKey;
+	private static KeyMapping openWaypointSettingsKey;
+	private static KeyMapping toggleSneakKey;
+	private static KeyMapping hideWaypointsKey;
+	private static KeyMapping clearUnlockedKey;
+	private static KeyMapping signGuiPopupToggleKey;
+	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "wwaypoints"));
+	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
+	
+	public static final WaypointManager waypointManager = new WaypointManager();
+
+	// Session-only cache for quick-waypoint toggles (not persisted).
+	private static final java.util.Map<QuickWaypointKey, QuickWaypointSnapshot> QUICK_WAYPOINT_SESSION_CACHE = new java.util.HashMap<>();
+	private static volatile boolean toggleSneakEnabled;
+
+	private static final Pattern XYZ_ONLY = Pattern.compile("^\\s*([+-]?\\d+)\\s+([+-]?\\d+)\\s+([+-]?\\d+)\\s*$");
+	// Require an explicit separator so we don't accidentally match things like "x2" in chat.
+	private static final Pattern LABEL_X = Pattern.compile("(?i)\\bx\\s*[:=]\\s*([+-]?\\d+)");
+	private static final Pattern LABEL_Y = Pattern.compile("(?i)\\by\\s*[:=]\\s*([+-]?\\d+)");
+	private static final Pattern LABEL_Z = Pattern.compile("(?i)\\bz\\s*[:=]\\s*([+-]?\\d+)");
+	private static final Pattern TRIPLE_INT = Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
+	private static final Pattern DOUBLE_INT = Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
+
+	private static final int HOPLITE_SUPPLY_DROP_Y = 64;
+	private static final int HOPLITE_SUPPLY_COLOR = 0xFFAA00;
+	private static final double HOPLITE_SUPPLY_DELETE_DIST_SQ = 10.0 * 10.0;
+
+	private static final int DEATH_WAYPOINT_COLOR = 0xC8C8C8;
+	private static final double DEATH_WAYPOINT_DELETE_DIST_SQ = 5.0 * 5.0;
+
+	private static boolean lastPlayerDead;
+	private static boolean lastDeathScreenOpen;
+	private static BlockPos lastAlivePos;
+	private static GlobalPos lastRecordedDeathLocation;
+
+	private record InteractionPos(BlockPos pos, boolean targeted) {}
+	private record IntMatch(int value, int start, int end) {}
+	private record ParsedCoords(int x, Integer y, int z, int start, int end) {}
+
+	private static final boolean AUTO_PICK_INCLUDES_START = true;
+	private static final long AUTO_PICK_UPDATE_WINDOW_MS = 250L;
+	private static final int AUTO_PICK_COLOR_BROWN = 0x8B5A2B;
+	private static final String AUTO_PICK_CIVID = "trapper_pickaxe";
+	private static final String AUTO_PICK_NAME_PREFIX = "AutoPick x";
+	private static final String AUTO_PICK_WAYPOINT_ICON_ID_FALLBACK = "minecraft:wooden_pickaxe";
+	private static final int AUTO_PICK_BLOCKS_MIN = 1;
+	private static final int AUTO_PICK_BLOCKS_MAX = 64;
+
+	private static String lastAutoPickWaypointId;
+	private static long lastAutoPickCreatedAtMs;
+
+	private static void log(String location, String message, Object data) {
+		// Dev log removed.
+	}
+
+	public static KeyMapping getCreateWaypointKey() {
+		return createWaypointKey;
+	}
+
+	public static KeyMapping getOpenWaypointMenuKey() {
+		return openWaypointMenuKey;
+	}
+
+	public static KeyMapping getOpenWaypointSettingsKey() {
+		return openWaypointSettingsKey;
+	}
+
+	public static boolean isToggleSneakEnabled() {
+		return toggleSneakEnabled;
+	}
+
+	public static KeyMapping getHideWaypointsKey() {
+		return hideWaypointsKey;
+	}
+
+	public static KeyMapping getClearUnlockedKey() {
+		return clearUnlockedKey;
+	}
+
+	public static KeyMapping getSignGuiPopupToggleKey() {
+		return signGuiPopupToggleKey;
+	}
+
+	private static volatile boolean waypointsHidden;
+
+	public static boolean areWaypointsHidden() {
+		return waypointsHidden;
+	}
+
+	public static void applyConfig(WwConfig cfg) {
+		if (cfg == null) {
+			return;
+		}
+		config = cfg;
+		saveConfig();
+	}
+
+	@Override
+	public void onInitializeClient() {
+		LOGGER.info("wWaypoints client initializing");
+		log("wWaypointsClient.onInitializeClient", "Client initialization started", null);
+
+		if (config == null) {
+			config = WwConfigStorage.load();
+		}
+		WaypointTemplates.load();
+
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
+			ClientCommandManager.literal(CHAT_ADD_COMMAND)
+				.then(ClientCommandManager.argument("x", IntegerArgumentType.integer())
+					.then(ClientCommandManager.argument("z", IntegerArgumentType.integer())
+						.executes(ctx -> {
+							int x = IntegerArgumentType.getInteger(ctx, "x");
+							int z = IntegerArgumentType.getInteger(ctx, "z");
+							Minecraft mc = Minecraft.getInstance();
+							if (mc.level == null || mc.player == null) {
+								return 0;
+							}
+							int y = mc.player.blockPosition().getY();
+							BlockPos pos = new BlockPos(x, y, z);
+							if (waypointManager.isOccupied(pos)) {
+								return 1;
+							}
+							Waypoint absorbed = waypointManager.tryAbsorbIntoAdjacentOpenClump(pos, "");
+							if (absorbed != null) {
+								saveWaypoints();
+								return 1;
+							}
+							Waypoint created = waypointManager.createWaypoint(pos, "", DEFAULT_NORMAL_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+							applyDefaultsToNewWaypoint(pos, created);
+							maybeAutoClumpAt(pos);
+							saveWaypoints();
+							return 1;
+						})
+					)
+					.then(ClientCommandManager.argument("y", IntegerArgumentType.integer())
+						.then(ClientCommandManager.argument("z", IntegerArgumentType.integer())
+							.executes(ctx -> {
+								int x = IntegerArgumentType.getInteger(ctx, "x");
+								int y = IntegerArgumentType.getInteger(ctx, "y");
+								int z = IntegerArgumentType.getInteger(ctx, "z");
+								BlockPos pos = new BlockPos(x, y, z);
+
+								Minecraft mc = Minecraft.getInstance();
+								if (mc.level == null || mc.player == null) {
+									return 0;
+								}
+
+								if (waypointManager.isOccupied(pos)) {
+									return 1;
+								}
+								Waypoint absorbed = waypointManager.tryAbsorbIntoAdjacentOpenClump(pos, "");
+								if (absorbed != null) {
+									saveWaypoints();
+									return 1;
+								}
+								Waypoint created = waypointManager.createWaypoint(pos, "", DEFAULT_NORMAL_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+								applyDefaultsToNewWaypoint(pos, created);
+								maybeAutoClumpAt(pos);
+								saveWaypoints();
+								return 1;
+							})
+						)
+					)
+				)
+		));
+
+		WaypointWorldRenderer.register(waypointManager, () -> config);
+		// Render after entities so we are still inside vanilla's main BufferSource lifetime (text/icon layers flush correctly).
+		WorldRenderEvents.AFTER_ENTITIES.register(WaypointWorldRenderer::renderAfterEntities);
+		// Labels render in screen-space HUD overlay (not world geometry).
+		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> WaypointOverlayLabelRenderer.render(guiGraphics, tickDelta, waypointManager, getConfig()));
+
+		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+			try {
+				handleAutoPickUse(player, hitResult);
+			} catch (Throwable ignored) {
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
+
+		// Register keybinds
+		createWaypointKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			"key.wwaypoints.create_waypoint",
+			InputConstants.Type.KEYSYM,
+			GLFW.GLFW_KEY_N,
+			KEY_CATEGORY
+		));
+		LOGGER.debug("Create waypoint keybind registered: N");
+		
+		openWaypointMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			"key.wwaypoints.open_menu",
+			InputConstants.Type.KEYSYM,
+			GLFW.GLFW_KEY_M,
+			KEY_CATEGORY
+		));
+		LOGGER.debug("Open menu keybind registered: M");
+
+		openWaypointSettingsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			"key.wwaypoints.open_settings",
+			InputConstants.Type.KEYSYM,
+			GLFW.GLFW_KEY_K,
+			KEY_CATEGORY
+		));
+		LOGGER.debug("Waypoint settings keybind registered: K");
+
+		int sneakOrder = resolveVanillaSneakOrder();
+		toggleSneakKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			"key.wwaypoints.toggle_sneak",
+			InputConstants.Type.KEYSYM,
+			GLFW.GLFW_KEY_UNKNOWN,
+			KeyMapping.Category.MOVEMENT,
+			sneakOrder
+		));
+
+		hideWaypointsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			"key.wwaypoints.hide_waypoints",
+			InputConstants.Type.KEYSYM,
+			GLFW.GLFW_KEY_UNKNOWN,
+			KEY_CATEGORY
+		));
+
+		clearUnlockedKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			"key.wwaypoints.clear_unlocked",
+			InputConstants.Type.KEYSYM,
+			GLFW.GLFW_KEY_MINUS,
+			KEY_CATEGORY
+		));
+		LOGGER.debug("Clear unlocked keybind registered: -");
+
+		signGuiPopupToggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			"key.wwaypoints.sign_gui_popup_toggle",
+			InputConstants.Type.KEYSYM,
+			GLFW.GLFW_KEY_UNKNOWN,
+			KEY_CATEGORY_EXTRAS
+		));
+
+		// Handle keybind presses
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			String dimNow = resolveDimensionId(client);
+			if (dimNow != null && !dimNow.equals(currentDimensionId)) {
+				currentDimensionId = dimNow;
+				if (!menuDimensionOverrideActive) {
+					switchActiveDimension(currentDimensionId);
+				}
+			}
+			if (menuDimensionOverrideActive && client != null && client.screen == null) {
+				clearWaypointMenuDimensionOverride(client);
+			}
+
+			tickAutoSupplyDrops(client);
+			tickDeathWaypoints(client);
+			maybeCreateDeathWaypointOnDeath(client);
+
+			// Handle create waypoint keybind
+			while (createWaypointKey.consumeClick()) {
+				LOGGER.debug("Create waypoint keybind pressed");
+				if (client.player == null || client.level == null) {
+					LOGGER.warn("Player or level is null - player: {}, level: {}", client.player != null, client.level != null);
+					if (client.gui != null && client.gui.getChat() != null) {
+						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
+					}
+					continue;
+				}
+				
+				BlockPos pos = resolveInteractionPos(client).pos();
+				if (pos == null) {
+					continue;
+				}
+				QuickWaypointKey quickKey = quickWaypointKey(client, pos);
+				Waypoint existing = waypointManager.getWaypointAt(pos);
+				if (existing != null) {
+					if (existing.getType() == Waypoint.Type.CLUMP) {
+						if (waypointManager.isClumpOpen(existing.getId())) {
+							ClumpData.Member removed = waypointManager.removeMemberFromClump(existing.getId(), pos);
+							if (removed != null) {
+								ClumpData data = waypointManager.getClumpData(existing.getId());
+								if (data == null || data.size() == 0) {
+									waypointManager.removeWaypoint(existing);
+								}
+								saveWaypoints();
+								LOGGER.debug("Removed clump member at {} from clump {}", pos, existing.getId());
+							}
+						}
+						continue;
+					}
+
+					if (existing.getType() == Waypoint.Type.NORMAL) {
+						Waypoint openClump = waypointManager.getSingleAdjacentOpenClump(pos);
+						if (openClump != null) {
+							String name = existing.getName() != null ? existing.getName() : "";
+							waypointManager.removeWaypoint(existing);
+							waypointManager.addMemberToClump(openClump, pos, name);
+							saveWaypoints();
+							LOGGER.debug("Moved waypoint at {} into open clump {}", pos, openClump.getId());
+							continue;
+						}
+
+						cacheQuickWaypointForSession(quickKey, existing);
+						waypointManager.removeWaypoint(existing);
+						saveWaypoints();
+						LOGGER.debug("Removed waypoint at {}. Total: {}", pos, waypointManager.getWaypoints().size());
+					}
+					continue;
+				}
+
+				Waypoint openClump = waypointManager.getSingleAdjacentOpenClump(pos);
+				if (openClump != null) {
+					waypointManager.addMemberToClump(openClump, pos, "");
+					saveWaypoints();
+					LOGGER.debug("Toggled on clump member at {} into open clump {}", pos, openClump.getId());
+					continue;
+				}
+
+				QuickWaypointSnapshot cached = quickKey != null ? QUICK_WAYPOINT_SESSION_CACHE.remove(quickKey) : null;
+				if (cached != null) {
+					restoreQuickWaypointFromSession(pos, cached);
+					saveWaypoints();
+					LOGGER.debug("Restored quick waypoint at {} from session cache. Total: {}", pos, waypointManager.getWaypoints().size());
+				} else {
+					LOGGER.debug("Creating quick waypoint at {}", pos);
+					Waypoint created = waypointManager.createWaypoint(pos, "", DEFAULT_NORMAL_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+					applyDefaultsToNewWaypoint(pos, created);
+					maybeAutoClumpAt(pos);
+					saveWaypoints();
+					LOGGER.debug("Waypoint created. Total: {}", waypointManager.getWaypoints().size());
+				}
+			}
+			
+			// Handle open menu keybind
+			while (openWaypointMenuKey.consumeClick()) {
+				LOGGER.debug("Open waypoint menu keybind pressed");
+				if (client.player == null || client.level == null) {
+					LOGGER.warn("Player or level is null for menu - player: {}, level: {}", client.player != null, client.level != null);
+					if (client.gui != null && client.gui.getChat() != null) {
+						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
+					}
+					continue;
+				}
+				
+				LOGGER.debug("Opening waypoint menu. Waypoint count: {}", waypointManager.getWaypoints().size());
+				try {
+					menuDimensionOverrideActive = true;
+					switchActiveDimension(currentDimensionId);
+					InteractionPos interaction = resolveInteractionPos(client);
+					BlockPos pos = interaction.pos();
+					Waypoint target = pos != null ? waypointManager.getWaypointAt(pos) : null;
+
+					WaypointListScreen screen;
+					if (target != null) {
+						screen = new WaypointListScreen(target.getId());
+					} else if (interaction.targeted() && pos != null) {
+						screen = new WaypointListScreen(null, pos);
+					} else {
+						screen = new WaypointListScreen(null);
+					}
+					client.setScreen(screen);
+					LOGGER.debug("Waypoint menu screen set successfully");
+				} catch (Exception e) {
+					LOGGER.error("Exception opening screen", e);
+				}
+			}
+
+			while (openWaypointSettingsKey.consumeClick()) {
+				LOGGER.debug("Open settings keybind pressed");
+				if (client.player == null || client.level == null) {
+					if (client.gui != null && client.gui.getChat() != null) {
+						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
+					}
+					continue;
+				}
+				try {
+					Screen parent = client.screen;
+					client.setScreen(new com.wwaypoints.client.screen.WwSettingsScreen(parent));
+					LOGGER.debug("Settings screen set successfully");
+				} catch (Exception e) {
+					LOGGER.error("Exception opening settings screen", e);
+				}
+			}
+
+			while (toggleSneakKey.consumeClick()) {
+				boolean next = !toggleSneakEnabled;
+				// Clear the normal Sneak key state so it can't fight our toggle.
+				if (next && client.options != null && client.options.keyShift != null) {
+					client.options.keyShift.setDown(false);
+				}
+				toggleSneakEnabled = next;
+			}
+
+			while (hideWaypointsKey.consumeClick()) {
+				waypointsHidden = !waypointsHidden;
+				if (client.gui != null) {
+					int threshold = Math.max(0, getConfig().hideWaypointsDistanceThreshold);
+					Component msg = waypointsHidden
+						? (threshold <= 0
+							? Component.literal("Hiding all waypoints")
+							: Component.literal("Hiding Waypoints " + threshold + "+m away"))
+						: Component.literal("Showing waypoints");
+					Component styled = msg.copy().withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
+					// Single-line "subtitle-style" feedback (actionbar), no title/subtitle overlay.
+					if (client.player != null) {
+						client.player.displayClientMessage(styled, true);
+					} else {
+						client.gui.setOverlayMessage(styled, false);
+					}
+				}
+			}
+
+			while (signGuiPopupToggleKey.consumeClick()) {
+				WwConfig cfg = getConfig();
+				if (cfg == null) {
+					continue;
+				}
+				cfg.signGuiPopup = !cfg.signGuiPopup;
+				saveConfig();
+				if (client.gui != null) {
+					Component msg = Component.literal("Sign GUI Popup: " + (cfg.signGuiPopup ? "ON" : "OFF"));
+					Component styled = msg.copy().withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
+					if (client.player != null) {
+						client.player.displayClientMessage(styled, true);
+					} else {
+						client.gui.setOverlayMessage(styled, false);
+					}
+				}
+			}
+
+			// Handle clear unlocked keybind
+			while (clearUnlockedKey.consumeClick()) {
+				LOGGER.debug("Clear unlocked keybind pressed");
+				if (client.player == null || client.level == null) {
+					if (client.gui != null && client.gui.getChat() != null) {
+						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
+					}
+					continue;
+				}
+
+				Screen prev = client.screen;
+				client.setScreen(new ConfirmScreen(confirmed -> {
+					Minecraft mc = Minecraft.getInstance();
+					if (confirmed) {
+						int before = waypointManager.getWaypoints().size();
+						waypointManager.clearUnlocked();
+						saveWaypoints();
+						int after = waypointManager.getWaypoints().size();
+						LOGGER.debug("Cleared unlocked waypoints. Before: {}, After: {}", before, after);
+						if (mc.gui != null && mc.gui.getChat() != null) {
+							mc.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
+						}
+					}
+					mc.setScreen(prev);
+				}, Component.literal("Clear unlocked waypoints?"), Component.literal("This cannot be undone.")));
+			}
+		});
+
+		// Chat integration: clickable "X Y Z" creates waypoint locally via intercepted command
+		ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
+			String raw = command != null ? command.trim() : "";
+			if (raw.startsWith("/")) {
+				raw = raw.substring(1);
+			}
+			if (!raw.startsWith(CHAT_ADD_COMMAND)) {
+				return true;
+			}
+			String args = raw.substring(CHAT_ADD_COMMAND.length()).trim();
+				BlockPos pos = parseCoordinates(args);
+			if (pos == null) {
+				return false;
+			}
+			if (waypointManager.isOccupied(pos)) {
+				return false;
+			}
+			Waypoint absorbed = waypointManager.tryAbsorbIntoAdjacentOpenClump(pos, "");
+			if (absorbed != null) {
+				saveWaypoints();
+				return false;
+			}
+			Waypoint created = waypointManager.createWaypoint(pos, "", DEFAULT_NORMAL_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+			applyDefaultsToNewWaypoint(pos, created);
+			maybeAutoClumpAt(pos);
+			saveWaypoints();
+			return false;
+		});
+
+		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signedMessage, sender, params, timestamp) -> handleIncomingMessage(message));
+		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> handleIncomingMessage(message));
+
+		// Load/save per world
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+			currentWorldId = resolveWorldId(client);
+			currentDimensionId = resolveDimensionId(client);
+			activeDimensionId = currentDimensionId;
+			menuDimensionOverrideActive = false;
+			clearQuickWaypointSessionCache();
+			lastPlayerDead = false;
+			lastDeathScreenOpen = false;
+			lastAlivePos = null;
+			lastRecordedDeathLocation = null;
+			WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(currentDimensionId));
+			waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+			LOGGER.debug("Loaded {} waypoints for world {}", loaded.waypoints().size(), currentWorldId);
+			// Persist any on-load cleanup (e.g., removing legacy trap entries).
+			saveWaypoints();
+		});
+
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			saveWaypoints();
+			clearQuickWaypointSessionCache();
+			lastPlayerDead = false;
+			lastDeathScreenOpen = false;
+			lastAlivePos = null;
+			lastRecordedDeathLocation = null;
+		});
+
+		LOGGER.info("wWaypoints client initialized");
+	}
+
+	private static void tickAutoSupplyDrops(Minecraft client) {
+		if (client == null || client.player == null) {
+			return;
+		}
+		if (waypointManager.getInternal().isEmpty()) {
+			return;
+		}
+		boolean changed = false;
+		double px = client.player.getX();
+		double pz = client.player.getZ();
+		List<Waypoint> internal = waypointManager.getInternal();
+		for (int i = internal.size() - 1; i >= 0; i--) {
+			Waypoint wp = internal.get(i);
+			if (wp == null || !wp.isAutoSupplyDrop() || wp.getType() != Waypoint.Type.NORMAL) {
+				continue;
+			}
+			double wx = wp.getX() + 0.5;
+			double wz = wp.getZ() + 0.5;
+			double dx = wx - px;
+			double dz = wz - pz;
+			double distSq = dx * dx + dz * dz;
+			if (distSq <= HOPLITE_SUPPLY_DELETE_DIST_SQ) {
+				waypointManager.removeWaypoint(wp);
+				changed = true;
+			}
+		}
+		if (changed) {
+			saveWaypoints();
+		}
+	}
+
+	private static void tickDeathWaypoints(Minecraft client) {
+		if (client == null || client.player == null) {
+			return;
+		}
+		if (waypointManager.getInternal().isEmpty()) {
+			return;
+		}
+		boolean changed = false;
+		double px = client.player.getX();
+		double py = client.player.getY();
+		double pz = client.player.getZ();
+		List<Waypoint> internal = waypointManager.getInternal();
+		for (int i = internal.size() - 1; i >= 0; i--) {
+			Waypoint wp = internal.get(i);
+			if (wp == null || !wp.isDeathWaypoint() || wp.getType() != Waypoint.Type.NORMAL) {
+				continue;
+			}
+			double wx = wp.getX() + 0.5;
+			double wy = wp.getY() + 0.5;
+			double wz = wp.getZ() + 0.5;
+			double dx = wx - px;
+			double dy = wy - py;
+			double dz = wz - pz;
+			double distSq = dx * dx + dy * dy + dz * dz;
+			if (distSq <= DEATH_WAYPOINT_DELETE_DIST_SQ) {
+				waypointManager.removeWaypoint(wp);
+				changed = true;
+			}
+		}
+		if (changed) {
+			saveWaypoints();
+		}
+	}
+
+	private static void maybeCreateDeathWaypointOnDeath(Minecraft client) {
+		if (client == null || client.level == null) {
+			lastPlayerDead = false;
+			lastDeathScreenOpen = false;
+			lastAlivePos = null;
+			lastRecordedDeathLocation = null;
+			return;
+		}
+		WwConfig cfg = getConfig();
+		boolean enabled = cfg != null && cfg.deathWaypoints;
+
+		boolean deadNow = false;
+		net.minecraft.client.player.LocalPlayer player = client.player;
+		if (player == null) {
+			lastPlayerDead = false;
+			lastDeathScreenOpen = false;
+			lastAlivePos = null;
+			lastRecordedDeathLocation = null;
+			return;
+		}
+		try {
+			deadNow = player.getHealth() <= 0.0f || player.isDeadOrDying() || !player.isAlive();
+		} catch (Throwable t) {
+			deadNow = false;
+		}
+
+		GlobalPos deathLoc = null;
+		try {
+			Optional<GlobalPos> opt = (Optional<GlobalPos>) (Object) player.getLastDeathLocation();
+			if (opt != null && opt.isPresent()) {
+				deathLoc = opt.get();
+			}
+		} catch (Throwable ignored) {
+		}
+
+		if (!deadNow) {
+			lastAlivePos = player.blockPosition();
+		}
+
+		boolean deathScreenNow = client.screen instanceof net.minecraft.client.gui.screens.DeathScreen;
+		boolean deathEvent = (enabled && !lastPlayerDead && deadNow) || (enabled && !lastDeathScreenOpen && deathScreenNow);
+
+		if (enabled && deathLoc != null && !deathLoc.equals(lastRecordedDeathLocation)) {
+			lastRecordedDeathLocation = deathLoc;
+			createDeathWaypointAt(deathLoc.pos(), deathLoc.dimension().identifier().toString());
+		} else if (deathEvent) {
+			BlockPos pos = lastAlivePos != null ? lastAlivePos : player.blockPosition();
+			createDeathWaypointAt(pos, null);
+		}
+
+		lastPlayerDead = deadNow;
+		lastDeathScreenOpen = deathScreenNow;
+	}
+
+	private static void createDeathWaypointAt(BlockPos pos, String dimensionIdRaw) {
+		if (pos == null || currentWorldId == null) {
+			return;
+		}
+		String dimId = dimensionIdRaw != null ? canonicalizeDimensionId(dimensionIdRaw) : activeDimensionId;
+		WaypointStorage.DimensionKey key = WaypointStorage.DimensionKey.fromId(dimId);
+
+		if (dimId != null && dimId.equals(activeDimensionId)) {
+			Waypoint existing = waypointManager.getWaypointAt(pos);
+			if (existing == null && !waypointManager.isOccupied(pos)) {
+				Waypoint created = waypointManager.createWaypoint(pos, "Death Waypoint", DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+				applyDeathWaypointStyle(created);
+				saveWaypoints();
+			} else if (existing != null && existing.getType() == Waypoint.Type.NORMAL && existing.isDeathWaypoint()) {
+				applyDeathWaypointStyle(existing);
+				saveWaypoints();
+			}
+			return;
+		}
+
+		// Non-active dimension: load/modify/save in-place.
+		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, key);
+		WaypointManager mgr = new WaypointManager();
+		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+		Waypoint existing = mgr.getWaypointAt(pos);
+		if (existing == null && !mgr.isOccupied(pos)) {
+			Waypoint created = mgr.createWaypoint(pos, "Death Waypoint", DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+			applyDeathWaypointStyle(created);
+		} else if (existing != null && existing.getType() == Waypoint.Type.NORMAL && existing.isDeathWaypoint()) {
+			applyDeathWaypointStyle(existing);
+		} else {
+			return;
+		}
+		WaypointStorage.save(
+			currentWorldId,
+			key,
+			mgr.getInternal(),
+			mgr.getTrapsByIdInternal(),
+			mgr.getClumpsByIdInternal(),
+			mgr.getGroupsByIdInternal()
+		);
+	}
+
+	private static void applyDeathWaypointStyle(Waypoint waypoint) {
+		if (waypoint == null) return;
+		waypoint.setName("Death Waypoint");
+		waypoint.setColor(DEATH_WAYPOINT_COLOR);
+		waypoint.setLabelType(Waypoint.LabelType.TEXT);
+		waypoint.setShowDistanceOverride(Boolean.TRUE);
+		waypoint.setRenderThroughWallsOverride(Boolean.FALSE);
+		waypoint.setFillOpacityPercentOverride(0);
+		waypoint.setOutlineOpacityPercentOverride(0);
+		waypoint.setDeathWaypoint(true);
+	}
+
+	private static String resolveWorldId(Minecraft client) {
+		if (client == null) {
+			return "default";
+		}
+		if (client.getCurrentServer() != null) {
+			String addr = client.getCurrentServer().ip;
+			return addr.replaceAll("[^a-zA-Z0-9_.-]", "_");
+		}
+		if (client.getSingleplayerServer() != null && client.getSingleplayerServer().getWorldData() != null) {
+			return ("sp_" + client.getSingleplayerServer().getWorldData().getLevelName()).replaceAll("[^a-zA-Z0-9_.-]", "_");
+		}
+		return "local";
+	}
+
+	public static void saveWaypoints() {
+		if (currentWorldId == null) {
+			return;
+		}
+		WaypointStorage.save(
+			currentWorldId,
+			WaypointStorage.DimensionKey.fromId(activeDimensionId),
+			waypointManager.getInternal(),
+			waypointManager.getTrapsByIdInternal(),
+			waypointManager.getClumpsByIdInternal(),
+			waypointManager.getGroupsByIdInternal()
+		);
+	}
+
+	/**
+	 * Reloads the currently active dimension's waypoints from disk into the live manager.
+	 * Intended for client-thread use after background IO (e.g., imports).
+	 */
+	public static void reloadActiveDimensionWaypoints() {
+		if (currentWorldId == null) {
+			return;
+		}
+		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(activeDimensionId));
+		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+	}
+
+	public static void toast(String message) {
+		if (message == null || message.isBlank()) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null) {
+			return;
+		}
+		Component styled = Component.literal(message).withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
+		if (mc.gui != null) {
+			mc.gui.setOverlayMessage(styled, false);
+			if (mc.gui.getChat() != null) {
+				mc.gui.getChat().addMessage(Component.literal("wWaypoints: ").append(styled));
+			}
+		}
+		if (mc.player != null) {
+			// Also show in actionbar for in-world usage.
+			mc.player.displayClientMessage(styled, true);
+		}
+	}
+
+	public static String createTemplateFromGroup(Waypoint group) {
+		return createTemplateFromGroup(group, null);
+	}
+
+	public static String createTemplateFromGroup(Waypoint group, String desiredNameRaw) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.player == null || group == null || group.getType() != Waypoint.Type.GROUP) {
+			return null;
+		}
+		GroupData data = waypointManager.getGroupData(group.getId());
+		if (data == null || data.size() <= 0) {
+			return null;
+		}
+
+		BlockPos anchorPos = mc.player.blockPosition().below();
+		WaypointTemplates.Facing facing = WaypointTemplates.Facing.fromPlayer(mc);
+
+		WaypointTemplates.Template t = new WaypointTemplates.Template();
+		String desired = desiredNameRaw != null ? desiredNameRaw.trim() : "";
+		if (!desired.isEmpty()) {
+			t.name = desired;
+		} else {
+			String baseName = group.getName() != null ? group.getName().trim() : "";
+			baseName = stripTrailingCountSuffix(baseName);
+			t.name = baseName.isEmpty() ? "Group" : baseName;
+		}
+
+		WaypointTemplates.Anchor anchor = new WaypointTemplates.Anchor();
+		anchor.x = anchorPos.getX();
+		anchor.y = anchorPos.getY();
+		anchor.z = anchorPos.getZ();
+		anchor.facing = facing;
+		t.anchor = anchor;
+
+		WaypointTemplates.Group g = new WaypointTemplates.Group();
+		g.colorRgb = group.getColor() & 0xFFFFFF;
+		g.hueDeg = group.getHueDeg();
+		g.saturation = group.getSaturation();
+		g.value = group.getValue();
+		g.iconId = group.getIconId();
+		g.collapsedIconId = group.getIconId();
+		g.collapsed = data.isCollapseEnabled();
+		g.labelType = group.getLabelType();
+		g.iconLabelMode = group.getIconLabelMode();
+		g.locked = group.isLocked();
+		if (group.hasRenderThroughWallsOverride()) g.renderThroughWallsOverride = group.getRenderThroughWallsOverride();
+		if (group.hasOutlineOpacityPercentOverride()) g.outlineOpacityPercentOverride = group.getOutlineOpacityPercentOverride();
+		if (group.hasFillOpacityPercentOverride()) g.fillOpacityPercentOverride = group.getFillOpacityPercentOverride();
+		if (group.hasOutlineThicknessOverride()) g.outlineThicknessOverride = group.getOutlineThicknessOverride();
+		if (group.hasIconScaleOverride()) g.iconScaleOverride = group.getIconScaleOverride();
+		if (group.hasShowDistanceOverride()) g.showDistanceOverride = group.getShowDistanceOverride();
+		t.group = g;
+
+		List<WaypointTemplates.Member> members = new ArrayList<>();
+		for (String memberId : data.getMemberIds()) {
+			Waypoint wp = waypointManager.getById(memberId);
+			if (wp == null || wp.getType() == Waypoint.Type.GROUP) {
+				continue;
+			}
+			BlockPos p = wp.getPosition();
+			WaypointTemplates.Member m = new WaypointTemplates.Member();
+			m.dx = p.getX() - anchorPos.getX();
+			m.dy = p.getY() - anchorPos.getY();
+			m.dz = p.getZ() - anchorPos.getZ();
+			m.type = wp.getType();
+			m.name = wp.getName();
+			m.colorRgb = wp.getColor() & 0xFFFFFF;
+			m.hueDeg = wp.getHueDeg();
+			m.saturation = wp.getSaturation();
+			m.value = wp.getValue();
+			m.iconId = wp.getIconId();
+			m.labelType = wp.getLabelType();
+			m.iconLabelMode = wp.getIconLabelMode();
+			m.locked = wp.isLocked();
+			if (wp.hasRenderThroughWallsOverride()) m.renderThroughWallsOverride = wp.getRenderThroughWallsOverride();
+			if (wp.hasOutlineOpacityPercentOverride()) m.outlineOpacityPercentOverride = wp.getOutlineOpacityPercentOverride();
+			if (wp.hasFillOpacityPercentOverride()) m.fillOpacityPercentOverride = wp.getFillOpacityPercentOverride();
+			if (wp.hasOutlineThicknessOverride()) m.outlineThicknessOverride = wp.getOutlineThicknessOverride();
+			if (wp.hasIconScaleOverride()) m.iconScaleOverride = wp.getIconScaleOverride();
+			if (wp.hasShowDistanceOverride()) m.showDistanceOverride = wp.getShowDistanceOverride();
+
+			if (wp.getType() == Waypoint.Type.CLUMP) {
+				ClumpData cd = waypointManager.getClumpData(wp.getId());
+				if (cd != null) {
+					m.clumpOpen = cd.isOpen();
+					m.clumpMembers = new ArrayList<>();
+					for (ClumpData.Member cm : cd.getMembersByPos().values()) {
+						if (cm == null || cm.pos() == null) continue;
+						WaypointTemplates.ClumpMember ctm = new WaypointTemplates.ClumpMember();
+						ctm.dx = cm.pos().getX() - anchorPos.getX();
+						ctm.dy = cm.pos().getY() - anchorPos.getY();
+						ctm.dz = cm.pos().getZ() - anchorPos.getZ();
+						ctm.name = cm.name();
+						ctm.colorRgb = cm.color() & 0xFFFFFF;
+						ctm.iconId = cm.iconId();
+						m.clumpMembers.add(ctm);
+					}
+				}
+			}
+			members.add(m);
+		}
+		t.members = members;
+		if (t.members.isEmpty()) {
+			return null;
+		}
+
+		String finalName = WaypointTemplates.addTemplate(t);
+		return finalName;
+	}
+
+	public static boolean applyTemplate(WaypointTemplates.Template template) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.player == null || template == null || template.anchor == null || template.group == null || template.members == null) {
+			return false;
+		}
+
+		BlockPos applyAnchorPos = mc.player.blockPosition().below();
+		WaypointTemplates.Facing applyFacing = WaypointTemplates.Facing.fromPlayer(mc);
+		int turns = WaypointTemplates.rotationDeltaQuarterTurns(template.anchor.facing, applyFacing);
+
+		// Strict apply: if anything would overlap an existing waypoint/clump member, abort entirely.
+		if (hasTemplatePlacementCollision(template, applyAnchorPos, turns)) {
+			return false;
+		}
+
+		String groupName = WaypointTemplates.uniqueGroupNameForApply(waypointManager, template.name);
+		WaypointTemplates.Group tg = template.group;
+		Waypoint group = waypointManager.createEmptyGroup(groupName, applyAnchorPos, tg.colorRgb);
+		group.setColorHsv(tg.hueDeg, tg.saturation, tg.value);
+		group.setLocked(tg.locked);
+		Waypoint.LabelType groupLabelType = tg.labelType != null ? tg.labelType : Waypoint.LabelType.INITIAL;
+		if (groupLabelType == Waypoint.LabelType.ICON && tg.iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
+			groupLabelType = Waypoint.LabelType.INITIAL;
+		}
+		group.setLabelType(groupLabelType);
+		group.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+		String groupIcon = tg.collapsed ? (tg.collapsedIconId != null ? tg.collapsedIconId : tg.iconId) : tg.iconId;
+		if (groupIcon != null && !groupIcon.isBlank()) {
+			group.setIconId(groupIcon);
+		}
+		if (tg.renderThroughWallsOverride != null) group.setRenderThroughWallsOverride(tg.renderThroughWallsOverride);
+		if (tg.outlineOpacityPercentOverride != null) group.setOutlineOpacityPercentOverride(tg.outlineOpacityPercentOverride);
+		if (tg.fillOpacityPercentOverride != null) group.setFillOpacityPercentOverride(tg.fillOpacityPercentOverride);
+		if (tg.outlineThicknessOverride != null) group.setOutlineThicknessOverride(tg.outlineThicknessOverride);
+		if (tg.iconScaleOverride != null) group.setIconScaleOverride(tg.iconScaleOverride);
+		if (tg.showDistanceOverride != null) group.setShowDistanceOverride(tg.showDistanceOverride);
+
+		GroupData gd = waypointManager.getGroupData(group.getId());
+		if (gd != null) {
+			gd.setCollapseEnabled(tg.collapsed);
+		}
+
+		for (WaypointTemplates.Member m : template.members) {
+			if (m == null) continue;
+			BlockPos off = new BlockPos(m.dx, m.dy, m.dz);
+			BlockPos rotated = WaypointTemplates.rotateOffset(off, turns);
+			BlockPos pos = applyAnchorPos.offset(rotated.getX(), rotated.getY(), rotated.getZ());
+
+			Waypoint.Type type = m.type != null ? m.type : Waypoint.Type.NORMAL;
+			if (type == Waypoint.Type.GROUP) {
+				type = Waypoint.Type.NORMAL;
+			}
+
+			if (type == Waypoint.Type.CLUMP) {
+				Waypoint wp = waypointManager.createWaypoint(pos, m.name != null ? m.name : "", m.colorRgb, m.iconId, m.locked, Waypoint.Type.CLUMP);
+				wp.setColorHsv(m.hueDeg, m.saturation, m.value);
+				Waypoint.LabelType lt = m.labelType != null ? m.labelType : Waypoint.LabelType.INITIAL;
+				if (lt == Waypoint.LabelType.ICON && m.iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
+					lt = Waypoint.LabelType.INITIAL;
+				}
+				wp.setLabelType(lt);
+				wp.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+				if (m.outlineOpacityPercentOverride != null) wp.setOutlineOpacityPercentOverride(m.outlineOpacityPercentOverride);
+				if (m.fillOpacityPercentOverride != null) wp.setFillOpacityPercentOverride(m.fillOpacityPercentOverride);
+				if (m.outlineThicknessOverride != null) wp.setOutlineThicknessOverride(m.outlineThicknessOverride);
+				if (m.iconScaleOverride != null) wp.setIconScaleOverride(m.iconScaleOverride);
+				if (m.showDistanceOverride != null) wp.setShowDistanceOverride(m.showDistanceOverride);
+				if (m.renderThroughWallsOverride != null) wp.setRenderThroughWallsOverride(m.renderThroughWallsOverride);
+
+				ClumpData cd = waypointManager.getClumpData(wp.getId());
+				if (cd != null) {
+					cd.setOpen(m.clumpOpen == null ? true : Boolean.TRUE.equals(m.clumpOpen));
+					cd.clear();
+					// Apply all saved clump member blocks (relative to the template anchor).
+					java.util.ArrayList<ClumpData.Member> membersToAdd = new java.util.ArrayList<>();
+					boolean hasRoot = false;
+					if (m.clumpMembers != null) {
+						for (WaypointTemplates.ClumpMember cm : m.clumpMembers) {
+							if (cm == null) continue;
+							BlockPos cmOff = new BlockPos(cm.dx, cm.dy, cm.dz);
+							BlockPos cmRot = WaypointTemplates.rotateOffset(cmOff, turns);
+							BlockPos cmPos = applyAnchorPos.offset(cmRot.getX(), cmRot.getY(), cmRot.getZ());
+							if (pos.equals(cmPos)) {
+								hasRoot = true;
+							}
+							membersToAdd.add(new ClumpData.Member(
+								cmPos,
+								cm.name != null ? cm.name : "",
+								cm.colorRgb,
+								(cm.iconId != null && !cm.iconId.isBlank()) ? cm.iconId : DEFAULT_ICON_ID
+							));
+						}
+					}
+					if (!hasRoot) {
+						membersToAdd.add(new ClumpData.Member(pos, "", m.colorRgb, (m.iconId != null && !m.iconId.isBlank()) ? m.iconId : DEFAULT_ICON_ID));
+					}
+					for (ClumpData.Member cm : membersToAdd) {
+						cd.putMember(cm);
+					}
+				}
+
+				waypointManager.addMemberToGroup(group, wp);
+				continue;
+			}
+
+			Waypoint wp = waypointManager.createWaypoint(pos, m.name != null ? m.name : "", m.colorRgb, m.iconId, m.locked, type);
+			wp.setColorHsv(m.hueDeg, m.saturation, m.value);
+			Waypoint.LabelType lt = m.labelType != null ? m.labelType : Waypoint.LabelType.INITIAL;
+			if (lt == Waypoint.LabelType.ICON && m.iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
+				lt = Waypoint.LabelType.INITIAL;
+			}
+			wp.setLabelType(lt);
+			wp.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+			if (m.outlineOpacityPercentOverride != null) wp.setOutlineOpacityPercentOverride(m.outlineOpacityPercentOverride);
+			if (m.fillOpacityPercentOverride != null) wp.setFillOpacityPercentOverride(m.fillOpacityPercentOverride);
+			if (m.outlineThicknessOverride != null) wp.setOutlineThicknessOverride(m.outlineThicknessOverride);
+			if (m.iconScaleOverride != null) wp.setIconScaleOverride(m.iconScaleOverride);
+			if (m.showDistanceOverride != null) wp.setShowDistanceOverride(m.showDistanceOverride);
+			if (m.renderThroughWallsOverride != null) wp.setRenderThroughWallsOverride(m.renderThroughWallsOverride);
+
+			waypointManager.addMemberToGroup(group, wp);
+		}
+
+		saveWaypoints();
+		return true;
+	}
+
+	private static boolean hasTemplatePlacementCollision(WaypointTemplates.Template template, BlockPos applyAnchorPos, int turns) {
+		if (template == null || applyAnchorPos == null || template.members == null) {
+			return true;
+		}
+		java.util.HashSet<BlockPos> plannedBlocks = new java.util.HashSet<>();
+
+		for (WaypointTemplates.Member m : template.members) {
+			if (m == null) continue;
+			BlockPos off = new BlockPos(m.dx, m.dy, m.dz);
+			BlockPos rotated = WaypointTemplates.rotateOffset(off, turns);
+			BlockPos pos = applyAnchorPos.offset(rotated.getX(), rotated.getY(), rotated.getZ());
+
+			Waypoint.Type type = m.type != null ? m.type : Waypoint.Type.NORMAL;
+			if (type == Waypoint.Type.GROUP) type = Waypoint.Type.NORMAL;
+
+			if (type != Waypoint.Type.CLUMP) {
+				if (!plannedBlocks.add(pos) || waypointManager.isOccupied(pos)) {
+					return true;
+				}
+				continue;
+			}
+
+			// Clumps occupy all of their member blocks (including the root block). The CLUMP waypoint's own position
+			// may match a member, so we only track collisions per occupied block.
+			java.util.ArrayList<BlockPos> memberBlocks = new java.util.ArrayList<>();
+			boolean hasRoot = false;
+			if (m.clumpMembers != null) {
+				for (WaypointTemplates.ClumpMember cm : m.clumpMembers) {
+					if (cm == null) continue;
+					BlockPos cmOff = new BlockPos(cm.dx, cm.dy, cm.dz);
+					BlockPos cmRot = WaypointTemplates.rotateOffset(cmOff, turns);
+					BlockPos cmPos = applyAnchorPos.offset(cmRot.getX(), cmRot.getY(), cmRot.getZ());
+					memberBlocks.add(cmPos);
+					if (pos.equals(cmPos)) {
+						hasRoot = true;
+					}
+				}
+			}
+			if (!hasRoot) {
+				memberBlocks.add(pos);
+			}
+
+			for (BlockPos block : memberBlocks) {
+				if (!plannedBlocks.add(block) || waypointManager.isOccupied(block)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static String stripTrailingCountSuffix(String name) {
+		if (name == null) return "";
+		String n = name.trim();
+		if (!n.endsWith(")")) return n;
+		int open = n.lastIndexOf('(');
+		if (open < 0) return n;
+		String inner = n.substring(open + 1, n.length() - 1).trim();
+		if (inner.isEmpty()) return n;
+		for (int i = 0; i < inner.length(); i++) {
+			if (!Character.isDigit(inner.charAt(i))) return n;
+		}
+		String before = n.substring(0, open).trim();
+		return before.isEmpty() ? n : before;
+	}
+
+	public static String getCurrentDimensionId() {
+		return currentDimensionId;
+	}
+
+	public static String getCurrentWorldId() {
+		return currentWorldId;
+	}
+
+	public static String getActiveDimensionId() {
+		return activeDimensionId;
+	}
+
+	public static void setWaypointMenuDimensionOverride(String dimensionId) {
+		String canonical = canonicalizeDimensionId(dimensionId);
+		menuDimensionOverrideActive = true;
+		switchActiveDimension(canonical);
+	}
+
+	public static WwConfig getConfig() {
+		if (config == null) {
+			config = WwConfigStorage.load();
+		}
+		return config;
+	}
+
+	public static void saveConfig() {
+		if (config == null) {
+			return;
+		}
+		WwConfigStorage.save(config);
+	}
+
+	public static void resetConfigToDefaults() {
+		config = new WwConfig();
+		WwConfigStorage.sanitize(config);
+		saveConfig();
+	}
+
+	private static InteractionPos resolveInteractionPos(Minecraft client) {
+		if (client == null || client.player == null) {
+			return new InteractionPos(null, false);
+		}
+
+		WwConfig cfg = getConfig();
+		boolean useTarget = cfg != null && cfg.sneakTargetedBlockInteractions && client.player.isShiftKeyDown();
+		if (useTarget) {
+			HitResult hit = client.hitResult;
+			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
+				BlockPos target = ((BlockHitResult) hit).getBlockPos();
+				if (target != null) {
+					return new InteractionPos(target, true);
+				}
+			}
+		}
+
+		return new InteractionPos(client.player.blockPosition().below(), false);
+	}
+
+	private static void maybeAutoClumpAt(BlockPos pos) {
+		if (pos == null) {
+			return;
+		}
+		WwConfig cfg = getConfig();
+		if (cfg == null || !cfg.automaticClumpingAdjacentWaypoints) {
+			return;
+		}
+		Waypoint clump = waypointManager.clumpFrom(pos);
+		if (clump == null) {
+			return;
+		}
+		String iconId = mostCommonWorldBlockIconForClump(clump.getId());
+		if (iconId != null && !iconId.isBlank()) {
+			clump.setIconId(iconId);
+			waypointManager.syncClumpMembersAppearance(clump.getId(), clump.getColor(), clump.getIconId());
+		}
+	}
+
+	private static String mostCommonWorldBlockIconForClump(String clumpId) {
+		Minecraft mc = Minecraft.getInstance();
+		if (clumpId == null || mc == null || mc.level == null) {
+			return null;
+		}
+		ClumpData data = waypointManager.getClumpData(clumpId);
+		if (data == null || data.size() <= 0) {
+			return null;
+		}
+		java.util.HashMap<String, Integer> counts = new java.util.HashMap<>();
+		int bestCount = 0;
+		java.util.ArrayList<String> bestIds = new java.util.ArrayList<>();
+		for (ClumpData.Member member : data.getMembersByPos().values()) {
+			if (member == null || member.pos() == null) continue;
+			String iconId = iconIdForWorldBlock(member.pos());
+			if (iconId == null || iconId.isBlank()) continue;
+			int next = counts.getOrDefault(iconId, 0) + 1;
+			counts.put(iconId, next);
+			if (next > bestCount) {
+				bestCount = next;
+				bestIds.clear();
+				bestIds.add(iconId);
+			} else if (next == bestCount) {
+				boolean already = false;
+				for (String id : bestIds) {
+					if (id.equals(iconId)) {
+						already = true;
+						break;
+					}
+				}
+				if (!already) {
+					bestIds.add(iconId);
+				}
+			}
+		}
+		if (bestIds.isEmpty()) {
+			return null;
+		}
+		if (bestIds.size() == 1) {
+			return bestIds.getFirst();
+		}
+		return bestIds.get(net.minecraft.util.RandomSource.create().nextInt(bestIds.size()));
+	}
+
+	private static String iconIdForWorldBlock(BlockPos pos) {
+		Minecraft mc = Minecraft.getInstance();
+		if (pos == null || mc == null || mc.level == null) {
+			return DEFAULT_ICON_ID;
+		}
+		net.minecraft.world.level.block.state.BlockState state = mc.level.getBlockState(pos);
+		var fluid = state.getFluidState();
+		if (fluid != null && !fluid.isEmpty()) {
+			if (fluid.is(Fluids.WATER) || fluid.is(Fluids.FLOWING_WATER)) {
+				var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(net.minecraft.world.item.Items.WATER_BUCKET);
+				return id != null ? id.toString() : "minecraft:water_bucket";
+			}
+			if (fluid.is(Fluids.LAVA) || fluid.is(Fluids.FLOWING_LAVA)) {
+				var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(net.minecraft.world.item.Items.LAVA_BUCKET);
+				return id != null ? id.toString() : "minecraft:lava_bucket";
+			}
+		}
+		net.minecraft.world.item.Item item = state.getBlock().asItem();
+		if (item == null || item == net.minecraft.world.item.Items.AIR) {
+			item = net.minecraft.world.item.Items.GRASS_BLOCK;
+		}
+		var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+		return id != null ? id.toString() : DEFAULT_ICON_ID;
+	}
+
+	private static void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) {
+		if (waypoint == null) {
+			return;
+		}
+		WwConfig cfg = getConfig();
+		Waypoint.LabelType type = cfg != null && cfg.defaultLabelType != null ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
+		waypoint.setLabelType(type);
+		if (type == Waypoint.LabelType.ICON) {
+			Waypoint.IconLabelMode mode = cfg != null && cfg.defaultIconLabelMode != null ? cfg.defaultIconLabelMode : Waypoint.IconLabelMode.BLOCK;
+			waypoint.setIconLabelMode(mode);
+		}
+		if (pos != null) {
+			waypoint.setIconId(iconIdForWorldBlock(pos));
+		}
+	}
+
+	private static int resolveVanillaSneakOrder() {
+		try {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc == null || mc.options == null || mc.options.keyShift == null) {
+				return 0;
+			}
+			java.lang.reflect.Field f = KeyMapping.class.getDeclaredField("order");
+			f.setAccessible(true);
+			return f.getInt(mc.options.keyShift);
+		} catch (Throwable t) {
+			return 0;
+		}
+	}
+
+	private static String canonicalizeDimensionId(String raw) {
+		if ("minecraft:the_nether".equals(raw)) return "minecraft:the_nether";
+		if ("minecraft:the_end".equals(raw)) return "minecraft:the_end";
+		return "minecraft:overworld";
+	}
+
+	private static String resolveDimensionId(Minecraft client) {
+		if (client == null || client.level == null || client.level.dimension() == null) {
+			return "minecraft:overworld";
+		}
+		try {
+			String id = client.level.dimension().identifier().toString();
+			return canonicalizeDimensionId(id);
+		} catch (Throwable t) {
+			return "minecraft:overworld";
+		}
+	}
+
+	private static void switchActiveDimension(String newDimensionId) {
+		if (currentWorldId == null) {
+			return;
+		}
+		String canonical = canonicalizeDimensionId(newDimensionId);
+		if (canonical.equals(activeDimensionId) && waypointManager.getWaypoints() != null) {
+			return;
+		}
+
+		// Persist the current active dimension before swapping.
+		saveWaypoints();
+
+		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(canonical));
+		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+		activeDimensionId = canonical;
+	}
+
+	private static void clearWaypointMenuDimensionOverride(Minecraft client) {
+		if (!menuDimensionOverrideActive) {
+			return;
+		}
+		menuDimensionOverrideActive = false;
+		currentDimensionId = resolveDimensionId(client);
+		switchActiveDimension(currentDimensionId);
+	}
+
+	private static void clearQuickWaypointSessionCache() {
+		QUICK_WAYPOINT_SESSION_CACHE.clear();
+	}
+
+	private static QuickWaypointKey quickWaypointKey(Minecraft client, BlockPos pos) {
+		if (client == null || client.level == null || pos == null) {
+			return null;
+		}
+		String dim = client.level.dimension() != null ? client.level.dimension().toString() : "unknown";
+		return new QuickWaypointKey(dim, pos.asLong());
+	}
+
+	private static void cacheQuickWaypointForSession(QuickWaypointKey key, Waypoint waypoint) {
+		if (key == null || waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) {
+			return;
+		}
+		String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());
+		QUICK_WAYPOINT_SESSION_CACHE.put(key, QuickWaypointSnapshot.from(waypoint, groupId));
+	}
+
+	private static void restoreQuickWaypointFromSession(BlockPos pos, QuickWaypointSnapshot cached) {
+		if (pos == null || cached == null) {
+			return;
+		}
+		Waypoint created = waypointManager.createWaypoint(pos, cached.name, cached.rgb, cached.iconId, cached.locked, Waypoint.Type.NORMAL);
+		created.setColorHsv(cached.hueDeg, cached.saturation, cached.value);
+		created.setLabelType(cached.labelType);
+		created.setIconLabelMode(cached.iconLabelMode);
+		if (cached.outlineOpacityPercentOverride >= 0) {
+			created.setOutlineOpacityPercentOverride(cached.outlineOpacityPercentOverride);
+		}
+		if (cached.fillOpacityPercentOverride >= 0) {
+			created.setFillOpacityPercentOverride(cached.fillOpacityPercentOverride);
+		}
+		if (!Float.isNaN(cached.outlineThicknessOverride)) {
+			created.setOutlineThicknessOverride(cached.outlineThicknessOverride);
+		}
+		if (!Float.isNaN(cached.iconScaleOverride)) {
+			created.setIconScaleOverride(cached.iconScaleOverride);
+		}
+		if (cached.showDistanceOverride != null) {
+			created.setShowDistanceOverride(cached.showDistanceOverride);
+		}
+		if (cached.groupId != null) {
+			Waypoint group = waypointManager.getById(cached.groupId);
+			if (group != null && group.getType() == Waypoint.Type.GROUP) {
+				waypointManager.addMemberToGroup(group, created);
+			}
+		}
+	}
+
+	private record QuickWaypointKey(String dimensionId, long posLong) {}
+
+	private record QuickWaypointSnapshot(
+		String name,
+		int rgb,
+		float hueDeg,
+		float saturation,
+		float value,
+		String iconId,
+		Waypoint.LabelType labelType,
+		Waypoint.IconLabelMode iconLabelMode,
+		boolean locked,
+		int outlineOpacityPercentOverride,
+		int fillOpacityPercentOverride,
+		float outlineThicknessOverride,
+		float iconScaleOverride,
+		Boolean showDistanceOverride,
+		String groupId
+	) {
+		private static QuickWaypointSnapshot from(Waypoint waypoint, String groupId) {
+			return new QuickWaypointSnapshot(
+				waypoint.getName() != null ? waypoint.getName() : "",
+				waypoint.getColor(),
+				waypoint.getHueDeg(),
+				waypoint.getSaturation(),
+				waypoint.getValue(),
+				waypoint.getIconId() != null ? waypoint.getIconId() : DEFAULT_ICON_ID,
+				waypoint.getLabelType(),
+				waypoint.getIconLabelMode(),
+				waypoint.isLocked(),
+				waypoint.hasOutlineOpacityPercentOverride() ? waypoint.getOutlineOpacityPercentOverride() : -1,
+				waypoint.hasFillOpacityPercentOverride() ? waypoint.getFillOpacityPercentOverride() : -1,
+				waypoint.hasOutlineThicknessOverride() ? waypoint.getOutlineThicknessOverride() : Float.NaN,
+				waypoint.hasIconScaleOverride() ? waypoint.getIconScaleOverride() : Float.NaN,
+				waypoint.getShowDistanceOverride(),
+				groupId
+			);
+		}
+	}
+
+	private static boolean handleIncomingMessage(Component message) {
+		if (message == null) {
+			return true;
+		}
+		String plain = message.getString().trim();
+		ParsedCoords coords = findCoordsInText(plain);
+
+		WwConfig cfg = getConfig();
+		boolean autoSupply = cfg != null && cfg.hopliteAutoSupplyDropWaypoints;
+		if (autoSupply && !plain.isBlank() && plain.toLowerCase(java.util.Locale.ROOT).contains("supply drop")) {
+			if (coords != null) {
+				maybeCreateHopliteSupplyDrop(coords.x, coords.z);
+			}
+		}
+		return true;
+	}
+
+	public static Component withClickableCoords(Component message) {
+		if (message == null) {
+			return null;
+		}
+		String plain = message.getString();
+		ParsedCoords coords = findCoordsInText(plain);
+		if (coords == null) {
+			return message;
+		}
+
+		String cmd = coords.y != null
+			? ("/" + CHAT_ADD_COMMAND + " " + coords.x + " " + coords.y + " " + coords.z)
+			: ("/" + CHAT_ADD_COMMAND + " " + coords.x + " " + coords.z);
+		ClickEvent click = new ClickEvent.RunCommand(cmd);
+		HoverEvent hover = new HoverEvent.ShowText(Component.literal("Click to create a waypoint"));
+
+		int start = Math.max(0, Math.min(coords.start, plain.length()));
+		int end = Math.max(start, Math.min(coords.end, plain.length()));
+		if (start == end) {
+			return message;
+		}
+		return applyEventsToPlainRange(message, start, end, click, hover);
+	}
+
+	private record StyledRun(String text, Style style) {}
+
+	private static Component applyEventsToPlainRange(Component message, int start, int end, ClickEvent click, HoverEvent hover) {
+		if (message == null) {
+			return null;
+		}
+		if (start >= end) {
+			return message;
+		}
+
+		List<StyledRun> runs = new ArrayList<>();
+		message.visit((style, text) -> {
+			if (text != null && !text.isEmpty()) {
+				runs.add(new StyledRun(text, style));
+			}
+			return java.util.Optional.empty();
+		}, Style.EMPTY);
+
+		int cursor = 0;
+		MutableComponent out = Component.empty();
+		for (StyledRun run : runs) {
+			String t = run.text;
+			int runStart = cursor;
+			int runEnd = cursor + t.length();
+
+			if (runEnd <= start || runStart >= end) {
+				out.append(Component.literal(t).withStyle(run.style));
+				cursor = runEnd;
+				continue;
+			}
+
+			int localStart = Math.max(0, start - runStart);
+			int localEnd = Math.min(t.length(), end - runStart);
+
+			if (localStart > 0) {
+				out.append(Component.literal(t.substring(0, localStart)).withStyle(run.style));
+			}
+
+			Style midStyle = run.style;
+			if (midStyle.getClickEvent() == null) {
+				midStyle = midStyle.withClickEvent(click);
+			}
+			if (midStyle.getHoverEvent() == null) {
+				midStyle = midStyle.withHoverEvent(hover);
+			}
+			out.append(Component.literal(t.substring(localStart, localEnd)).withStyle(midStyle));
+
+			if (localEnd < t.length()) {
+				out.append(Component.literal(t.substring(localEnd)).withStyle(run.style));
+			}
+
+			cursor = runEnd;
+		}
+		return out;
+	}
+
+	private static ParsedCoords findCoordsInText(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return null;
+		}
+
+		String text = raw.trim();
+		text = text.replaceAll("\u00a7.", "");
+
+		Matcher xyzOnly = XYZ_ONLY.matcher(text);
+		if (xyzOnly.matches()) {
+			return new ParsedCoords(
+				Integer.parseInt(xyzOnly.group(1)),
+				Integer.parseInt(xyzOnly.group(2)),
+				Integer.parseInt(xyzOnly.group(3)),
+				0,
+				text.length()
+			);
+		}
+
+		IntMatch x = findFirstIntMatch(text, LABEL_X);
+		IntMatch y = findFirstIntMatch(text, LABEL_Y);
+		IntMatch z = findFirstIntMatch(text, LABEL_Z);
+		if (x != null && z != null) {
+			int start = Math.min(x.start, z.start);
+			int end = Math.max(x.end, z.end);
+			Integer yVal = null;
+			if (y != null) {
+				start = Math.min(start, y.start);
+				end = Math.max(end, y.end);
+				yVal = y.value;
+			}
+			return new ParsedCoords(x.value, yVal, z.value, start, end);
+		}
+
+		// Fallback: find the first "10 20 30" triple even inside a longer message (e.g. "<player> 10 20 30").
+		Matcher triple = TRIPLE_INT.matcher(text);
+		if (triple.find()) {
+			return new ParsedCoords(
+				Integer.parseInt(triple.group(1)),
+				Integer.parseInt(triple.group(2)),
+				Integer.parseInt(triple.group(3)),
+				triple.start(),
+				triple.end()
+			);
+		}
+		return null;
+	}
+
+	private static Integer findFirstInt(String text, Pattern pattern) {
+		Matcher m = pattern.matcher(text);
+		if (!m.find()) {
+			return null;
+		}
+		try {
+			return Integer.parseInt(m.group(1));
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	private static IntMatch findFirstIntMatch(String text, Pattern pattern) {
+		Matcher m = pattern.matcher(text);
+		if (!m.find()) {
+			return null;
+		}
+		try {
+			return new IntMatch(Integer.parseInt(m.group(1)), m.start(), m.end());
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	private static BlockPos parseCoordinates(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return null;
+		}
+		String text = raw.trim();
+		text = text.replaceAll("\u00a7.", "");
+
+		Matcher xyzOnly = XYZ_ONLY.matcher(text);
+		if (xyzOnly.matches()) {
+			return new BlockPos(
+				Integer.parseInt(xyzOnly.group(1)),
+				Integer.parseInt(xyzOnly.group(2)),
+				Integer.parseInt(xyzOnly.group(3))
+			);
+		}
+
+		Integer x = findFirstInt(text, LABEL_X);
+		Integer y = findFirstInt(text, LABEL_Y);
+		Integer z = findFirstInt(text, LABEL_Z);
+		if (x != null && z != null) {
+			if (y == null) {
+				Minecraft mc = Minecraft.getInstance();
+				if (mc != null && mc.player != null) {
+					y = mc.player.blockPosition().getY();
+				} else {
+					y = 64;
+				}
+			}
+			return new BlockPos(x, y, z);
+		}
+
+		Matcher triple = TRIPLE_INT.matcher(text);
+		if (triple.find()) {
+			return new BlockPos(
+				Integer.parseInt(triple.group(1)),
+				Integer.parseInt(triple.group(2)),
+				Integer.parseInt(triple.group(3))
+			);
+		}
+
+		Matcher dbl = DOUBLE_INT.matcher(text);
+		if (dbl.find()) {
+			int xx = Integer.parseInt(dbl.group(1));
+			int zz = Integer.parseInt(dbl.group(2));
+			Minecraft mc = Minecraft.getInstance();
+			int yy = (mc != null && mc.player != null) ? mc.player.blockPosition().getY() : 64;
+			return new BlockPos(xx, yy, zz);
+		}
+
+		return null;
+	}
+
+	private static void maybeCreateHopliteSupplyDrop(int x, int z) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.level == null) {
+			return;
+		}
+		BlockPos pos = new BlockPos(x, HOPLITE_SUPPLY_DROP_Y, z);
+		if (waypointManager.isOccupied(pos)) {
+			return;
+		}
+		Waypoint created = waypointManager.createWaypoint(pos, "Supply Drop", HOPLITE_SUPPLY_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+		created.setLabelType(Waypoint.LabelType.TEXT);
+		created.setShowDistanceOverride(Boolean.TRUE);
+		created.setRenderThroughWallsOverride(Boolean.FALSE);
+		created.setFillOpacityPercentOverride(0);
+		created.setOutlineOpacityPercentOverride(0);
+		created.setAutoSupplyDrop(true);
+		saveWaypoints();
+
+		if (mc.player != null) {
+			try {
+				var refOpt = BuiltInRegistries.SOUND_EVENT.get(Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling"));
+				if (refOpt != null && refOpt.isPresent()) {
+					SoundEvent snd = refOpt.get().value();
+					if (snd != null) mc.player.playSound(snd, 0.9f, 1.3f);
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+	}
+
+	private static void handleAutoPickUse(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult providedHit) {
+		if (player == null) {
+			return;
+		}
+		WwConfig cfg = getConfig();
+		if (cfg == null || !cfg.hopliteAutoPickCreatesWaypoint) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.level == null) {
+			return;
+		}
+
+		ItemStack stack = findAutoPickStack(player);
+		if (stack == null || stack.isEmpty()) {
+			return;
+		}
+
+		net.minecraft.world.phys.HitResult hr = mc.hitResult;
+		net.minecraft.world.phys.BlockHitResult hit = (hr instanceof net.minecraft.world.phys.BlockHitResult bhr) ? bhr : providedHit;
+		if (hit == null || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+			return;
+		}
+
+		int blocks = readAutoPickBlocks(stack);
+		if (blocks <= 0) {
+			return;
+		}
+		BlockPos start = hit.getBlockPos();
+		// BlockHitResult#getDirection is the clicked face; Auto Pick mines INTO the block (opposite direction).
+		net.minecraft.core.Direction side = hit.getDirection().getOpposite();
+		int dist = AUTO_PICK_INCLUDES_START ? Math.max(0, blocks - 1) : blocks;
+		BlockPos end = start.relative(side, dist);
+
+		String name = AUTO_PICK_NAME_PREFIX + blocks;
+		String iconId = autoPickIconId();
+
+		long now = System.currentTimeMillis();
+		String updateId = (now - lastAutoPickCreatedAtMs) <= AUTO_PICK_UPDATE_WINDOW_MS ? lastAutoPickWaypointId : null;
+		Waypoint existing = updateId != null ? waypointManager.getById(updateId) : null;
+		if (existing != null && existing.getType() == Waypoint.Type.NORMAL) {
+			if (waypointManager.hasNormalAt(end, existing.getId())) {
+				return;
+			}
+			existing.setPosition(end);
+			existing.setName(name);
+			existing.setColor(AUTO_PICK_COLOR_BROWN);
+			existing.setIconId(iconId);
+			existing.setLabelType(Waypoint.LabelType.ICON);
+			existing.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+			existing.setRenderThroughWallsOverride(Boolean.TRUE);
+			saveWaypoints();
+			lastAutoPickCreatedAtMs = now;
+			return;
+		}
+
+		if (waypointManager.isOccupied(end)) {
+			return;
+		}
+		Waypoint created = waypointManager.createWaypoint(end, name, AUTO_PICK_COLOR_BROWN, iconId, false, Waypoint.Type.NORMAL);
+		created.setLabelType(Waypoint.LabelType.ICON);
+		created.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+		created.setRenderThroughWallsOverride(Boolean.TRUE);
+		saveWaypoints();
+		lastAutoPickWaypointId = created.getId();
+		lastAutoPickCreatedAtMs = now;
+	}
+
+	private static ItemStack findAutoPickStack(net.minecraft.world.entity.player.Player player) {
+		if (player == null) return ItemStack.EMPTY;
+		ItemStack main = player.getMainHandItem();
+		if (isAutoPickStack(main)) {
+			return main;
+		}
+		ItemStack off = player.getOffhandItem();
+		if (isAutoPickStack(off)) {
+			return off;
+		}
+		return ItemStack.EMPTY;
+	}
+
+	private static boolean isAutoPickStack(ItemStack stack) {
+		if (stack == null || stack.isEmpty()) {
+			return false;
+		}
+		try {
+			var cd = stack.getComponents().get(DataComponents.CUSTOM_DATA);
+			if (cd == null || cd.isEmpty()) {
+				return false;
+			}
+			CompoundTag tag = cd.copyTag();
+			if (tag == null || tag.isEmpty()) {
+				return false;
+			}
+			CompoundTag pbv = tag.getCompoundOrEmpty("PublicBukkitValues");
+			if (pbv.isEmpty()) {
+				return false;
+			}
+			String civid = pbv.getStringOr("hoplite:civid", "");
+			return AUTO_PICK_CIVID.equals(civid);
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
+	private static int readAutoPickBlocks(ItemStack stack) {
+		try {
+			var cd = stack.getComponents().get(DataComponents.CUSTOM_DATA);
+			if (cd == null || cd.isEmpty()) return 0;
+			CompoundTag tag = cd.copyTag();
+			if (tag == null || tag.isEmpty()) return 0;
+			CompoundTag pbv = tag.getCompoundOrEmpty("PublicBukkitValues");
+			if (pbv.isEmpty()) return 0;
+			String key = "hoplite:trapper_pickaxe_blocks";
+			int v = pbv.getIntOr(key, 0);
+			if (v <= 0) {
+				String s = pbv.getStringOr(key, "");
+				v = s != null && !s.isBlank() ? Integer.parseInt(s.trim()) : 0;
+			}
+			if (v < AUTO_PICK_BLOCKS_MIN) v = AUTO_PICK_BLOCKS_MIN;
+			if (v > AUTO_PICK_BLOCKS_MAX) v = AUTO_PICK_BLOCKS_MAX;
+			return v;
+		} catch (Throwable ignored) {
+			return 0;
+		}
+	}
+
+	private static String autoPickIconId() {
+		// Prefer a dedicated Auto Pick icon if/when one is added later; for now use a stable vanilla fallback.
+		return AUTO_PICK_WAYPOINT_ICON_ID_FALLBACK;
+	}
+
+	private static void sendChat(Component message) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.gui != null && mc.gui.getChat() != null) {
+			mc.gui.getChat().addMessage(message);
+		}
+	}
+
+	private static Component onOffLine(String label, boolean enabled) {
+		return Component.literal(label + ": ")
+			.append(Component.literal(enabled ? "ON" : "OFF").withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED));
+	}
+
+	// (intentionally no "contains letters" guard; we support triples inside messages like "<player> 10 20 30")
+}

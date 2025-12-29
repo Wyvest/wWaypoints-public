@@ -1,0 +1,40 @@
+{
+	"schemaVersion": 1,
+	"id": "wwaypoints",
+	"version": "${version}",
+	"name": "wWaypoints",
+	"description": "In-world waypoints with clumps, groups, and a clean editor.",
+	"authors": [
+		"wSmoothie",
+		"Sheet_Ghost"
+	],
+	"license": "All Rights Reserved",
+	"icon": "assets/wwaypoints/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"com.wwaypoints.wWaypoints"
+		],
+		"client": [
+			"com.wwaypoints.wWaypointsClient"
+		],
+		"modmenu": [
+			"com.wwaypoints.client.ModMenuEntry"
+		]
+	},
+	"mixins": [
+		{
+			"config": "wwaypoints.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.18.2",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": ">=17.0.0-alpha.1"
+	}
+}

@@ -1,0 +1,407 @@
+package com.wwaypoints.client;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import net.minecraft.core.BlockPos;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Handles per-world waypoint persistence.
+ */
+public class WaypointStorage {
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final int CURRENT_VERSION = 5;
+
+	public record LoadResult(List<Waypoint> waypoints, Map<String, TrapData> trapsById, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {}
+
+	public enum DimensionKey {
+		OVERWORLD("minecraft:overworld", "overworld.json"),
+		NETHER("minecraft:the_nether", "nether.json"),
+		END("minecraft:the_end", "end.json");
+
+		public final String id;
+		public final String fileName;
+
+		DimensionKey(String id, String fileName) {
+			this.id = id;
+			this.fileName = fileName;
+		}
+
+		public static DimensionKey fromId(String id) {
+			if (id == null) return OVERWORLD;
+			for (DimensionKey k : values()) {
+				if (k.id.equals(id)) return k;
+			}
+			return OVERWORLD;
+		}
+	}
+
+	private static Path getLegacyPath(String worldId) {
+		return WwPaths.baseDir().resolve(worldId + ".json");
+	}
+
+	public static Path getPath(String worldId, DimensionKey dimension) {
+		Path dir = WwPaths.worldsDir().resolve(worldId);
+		return dir.resolve(dimension != null ? dimension.fileName : DimensionKey.OVERWORLD.fileName);
+	}
+
+	private static Path getLegacyWorldDirPath(String worldId, DimensionKey dimension) {
+		Path dir = WwPaths.baseDir().resolve(worldId);
+		return dir.resolve(dimension != null ? dimension.fileName : DimensionKey.OVERWORLD.fileName);
+	}
+
+	private static void migrateLegacyWorldFolderIfNeeded(String worldId) {
+		if (worldId == null || worldId.isBlank()) {
+			return;
+		}
+		Path legacyDir = WwPaths.baseDir().resolve(worldId);
+		Path newDir = WwPaths.worldsDir().resolve(worldId);
+		if (!Files.exists(legacyDir) || Files.exists(newDir)) {
+			return;
+		}
+		try {
+			Files.createDirectories(newDir);
+		} catch (IOException ignored) {
+		}
+		try {
+			Files.walk(legacyDir).forEach(p -> {
+				try {
+					Path rel = legacyDir.relativize(p);
+					Path dst = newDir.resolve(rel);
+					if (Files.isDirectory(p)) {
+						Files.createDirectories(dst);
+					} else {
+						try {
+							Files.createDirectories(dst.getParent());
+						} catch (IOException ignored) {
+						}
+						Files.copy(p, dst, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+					}
+				} catch (Exception ignored) {
+				}
+			});
+		} catch (Exception ignored) {
+		}
+	}
+
+	private static void migrateLegacyToOverworldIfNeeded(String worldId) {
+		if (worldId == null || worldId.isBlank()) {
+			return;
+		}
+		Path legacy = getLegacyPath(worldId);
+		Path overworld = getPath(worldId, DimensionKey.OVERWORLD);
+		if (!Files.exists(legacy) || Files.exists(overworld)) {
+			return;
+		}
+		try {
+			Files.createDirectories(overworld.getParent());
+		} catch (IOException ignored) {
+		}
+		try {
+			Files.copy(legacy, overworld, StandardCopyOption.COPY_ATTRIBUTES);
+		} catch (IOException ignored) {
+		}
+	}
+
+	public static LoadResult load(String worldId, DimensionKey dimension) {
+		migrateLegacyWorldFolderIfNeeded(worldId);
+		migrateLegacyToOverworldIfNeeded(worldId);
+
+		Path path = getPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
+		if (!Files.exists(path)) {
+			// Legacy fallback: older versions stored per-world under `.minecraft/wwaypoints/<worldId>/...`
+			path = getLegacyWorldDirPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
+		}
+		if (!Files.exists(path) && (dimension == null || dimension == DimensionKey.OVERWORLD)) {
+			// Legacy fallback for overworld (pre-dimension-scoped storage).
+			path = getLegacyPath(worldId);
+		}
+		if (!Files.exists(path)) {
+			return new LoadResult(new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>());
+		}
+		try (BufferedReader reader = Files.newBufferedReader(path)) {
+			JsonElement root = GSON.fromJson(reader, JsonElement.class);
+			List<Waypoint> waypoints = new ArrayList<>();
+			Map<String, TrapData> trapsById = new HashMap<>();
+			Map<String, ClumpData> clumpsById = new HashMap<>();
+			Map<String, GroupData> groupsById = new HashMap<>();
+
+			if (root == null) {
+				return new LoadResult(waypoints, trapsById, clumpsById, groupsById);
+			}
+
+			if (root.isJsonArray()) {
+				// v1 legacy format: array of waypoint objects, no ids, no trap internals
+				JsonArray array = root.getAsJsonArray();
+				for (JsonElement element : array) {
+					if (!element.isJsonObject()) continue;
+					JsonObject obj = element.getAsJsonObject();
+					String id = UUID.randomUUID().toString();
+					readWaypointInto(id, obj, waypoints, trapsById, clumpsById, groupsById);
+				}
+				return new LoadResult(waypoints, trapsById, clumpsById, groupsById);
+			}
+
+			if (!root.isJsonObject()) {
+				return new LoadResult(waypoints, trapsById, clumpsById, groupsById);
+			}
+
+			JsonObject rootObj = root.getAsJsonObject();
+			JsonArray array = rootObj.has("waypoints") && rootObj.get("waypoints").isJsonArray()
+				? rootObj.getAsJsonArray("waypoints") : new JsonArray();
+			for (JsonElement element : array) {
+				if (!element.isJsonObject()) continue;
+				JsonObject obj = element.getAsJsonObject();
+				String id = obj.has("id") ? obj.get("id").getAsString() : UUID.randomUUID().toString();
+				readWaypointInto(id, obj, waypoints, trapsById, clumpsById, groupsById);
+			}
+
+			return new LoadResult(waypoints, trapsById, clumpsById, groupsById);
+		} catch (IOException e) {
+			return new LoadResult(new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>());
+		}
+	}
+
+	private static void readWaypointInto(String id, JsonObject obj, List<Waypoint> waypoints, Map<String, TrapData> trapsById, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {
+		String name = obj.has("name") ? obj.get("name").getAsString() : "";
+		if (name != null && name.matches("^\\s*WP\\s+\\d+\\s*$")) {
+			name = "";
+		}
+		int x = obj.has("x") ? obj.get("x").getAsInt() : 0;
+		int y = obj.has("y") ? obj.get("y").getAsInt() : 0;
+		int z = obj.has("z") ? obj.get("z").getAsInt() : 0;
+		// Legacy RGB support: if HSV isn't present, fall back to "color".
+		int legacyRgb = obj.has("color") ? obj.get("color").getAsInt() : 0xFFFFFF;
+		float hue = obj.has("h") ? obj.get("h").getAsFloat() : Float.NaN;
+		float sat = obj.has("s") ? obj.get("s").getAsFloat() : Float.NaN;
+		float val = obj.has("v") ? obj.get("v").getAsFloat() : Float.NaN;
+		String iconId = obj.has("iconId") ? obj.get("iconId").getAsString() : "minecraft:grass_block";
+		boolean locked = obj.has("locked") && obj.get("locked").getAsBoolean();
+			boolean autoSupplyDrop = obj.has("autoSupplyDrop") && obj.get("autoSupplyDrop").getAsBoolean();
+			boolean deathWaypoint = obj.has("deathWaypoint") && obj.get("deathWaypoint").getAsBoolean();
+		String rawType = obj.has("type") ? obj.get("type").getAsString() : "NORMAL";
+		Waypoint.Type type = "TRAP".equalsIgnoreCase(rawType)
+			? Waypoint.Type.TRAP
+			: ("CLUMP".equalsIgnoreCase(rawType)
+				? Waypoint.Type.CLUMP
+				: ("GROUP".equalsIgnoreCase(rawType) ? Waypoint.Type.GROUP : Waypoint.Type.NORMAL));
+
+		// Traps are a legacy feature; ignore them on load to keep the mod simple.
+		if (type == Waypoint.Type.TRAP) {
+			return;
+		}
+
+		Waypoint waypoint = new Waypoint(id, new BlockPos(x, y, z), name, legacyRgb, iconId, locked, type);
+		if (!Float.isNaN(hue) && !Float.isNaN(sat) && !Float.isNaN(val)) {
+			waypoint.setColorHsv(hue, sat, val);
+		}
+
+		Waypoint.LabelType labelType = null;
+		if (obj.has("labelType")) {
+			try {
+				labelType = Waypoint.LabelType.valueOf(obj.get("labelType").getAsString().toUpperCase());
+			} catch (IllegalArgumentException ignored) {
+			}
+		} else {
+			// Migration: older versions always had icon ids; keep labels visible by default.
+			labelType = type == Waypoint.Type.GROUP ? Waypoint.LabelType.TEXT : Waypoint.LabelType.ICON;
+		}
+
+		Waypoint.IconLabelMode iconLabelMode = Waypoint.IconLabelMode.BLOCK;
+		if (obj.has("iconLabelMode")) {
+			try {
+				iconLabelMode = Waypoint.IconLabelMode.valueOf(obj.get("iconLabelMode").getAsString().toUpperCase());
+			} catch (IllegalArgumentException ignored) {
+			}
+		}
+
+		// Migration: old "textInitialOnly" lived under TEXT labels. It is now ICON mode (FIRST_LETTER).
+		boolean legacyTextInitialOnly = obj.has("textInitialOnly") && obj.get("textInitialOnly").getAsBoolean();
+		if (legacyTextInitialOnly && labelType == Waypoint.LabelType.TEXT) {
+			labelType = Waypoint.LabelType.ICON;
+			iconLabelMode = Waypoint.IconLabelMode.FIRST_LETTER;
+		}
+		// 0.0.6+: FIRST_LETTER is now a dedicated label type.
+		if (labelType == Waypoint.LabelType.ICON && iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
+			labelType = Waypoint.LabelType.INITIAL;
+		}
+
+		waypoint.setLabelType(labelType);
+		waypoint.setIconLabelMode(iconLabelMode);
+			waypoint.setAutoSupplyDrop(autoSupplyDrop);
+			waypoint.setDeathWaypoint(deathWaypoint);
+		if (obj.has("outlineOpacity")) {
+			waypoint.setOutlineOpacityPercentOverride(obj.get("outlineOpacity").getAsInt());
+		}
+		if (obj.has("fillOpacity")) {
+			waypoint.setFillOpacityPercentOverride(obj.get("fillOpacity").getAsInt());
+		}
+		if (obj.has("outlineThickness")) {
+			waypoint.setOutlineThicknessOverride(obj.get("outlineThickness").getAsFloat());
+		}
+		if (obj.has("iconScale")) {
+			waypoint.setIconScaleOverride(obj.get("iconScale").getAsFloat());
+		}
+		if (obj.has("showDistance")) {
+			waypoint.setShowDistanceOverride(obj.get("showDistance").getAsBoolean());
+		}
+		if (obj.has("renderThroughWalls")) {
+			waypoint.setRenderThroughWallsOverride(obj.get("renderThroughWalls").getAsBoolean());
+		}
+		waypoints.add(waypoint);
+
+		if (type == Waypoint.Type.CLUMP) {
+			ClumpData clumpData = new ClumpData(id);
+			if (obj.has("open")) {
+				clumpData.setOpen(obj.get("open").getAsBoolean());
+			}
+			if (obj.has("members") && obj.get("members").isJsonArray()) {
+				JsonArray members = obj.getAsJsonArray("members");
+				for (JsonElement memberEl : members) {
+					if (!memberEl.isJsonObject()) continue;
+					JsonObject memberObj = memberEl.getAsJsonObject();
+					int mx = memberObj.has("x") ? memberObj.get("x").getAsInt() : 0;
+					int my = memberObj.has("y") ? memberObj.get("y").getAsInt() : 0;
+					int mz = memberObj.has("z") ? memberObj.get("z").getAsInt() : 0;
+					String mName = memberObj.has("name") ? memberObj.get("name").getAsString() : "";
+					int mColor = memberObj.has("color") ? memberObj.get("color").getAsInt() : legacyRgb;
+					String mIcon = memberObj.has("iconId") ? memberObj.get("iconId").getAsString() : iconId;
+					clumpData.putMember(new ClumpData.Member(new BlockPos(mx, my, mz), mName, mColor, mIcon));
+				}
+			}
+			// Keep member visuals synced to the clump's current appearance.
+			clumpData.setAllColor(waypoint.getColor());
+			clumpData.setAllIcon(iconId);
+			clumpsById.put(id, clumpData);
+		}
+
+		if (type == Waypoint.Type.GROUP) {
+			GroupData groupData = new GroupData(id);
+			if (obj.has("collapseEnabled")) {
+				groupData.setCollapseEnabled(obj.get("collapseEnabled").getAsBoolean());
+			}
+			if (obj.has("groupMembers") && obj.get("groupMembers").isJsonArray()) {
+				JsonArray members = obj.getAsJsonArray("groupMembers");
+				for (JsonElement memberEl : members) {
+					if (!memberEl.isJsonPrimitive()) continue;
+					String memberId = memberEl.getAsString();
+					groupData.addMember(memberId);
+				}
+			}
+			groupsById.put(id, groupData);
+		}
+	}
+
+	public static void save(String worldId, DimensionKey dimension, List<Waypoint> waypoints, Map<String, TrapData> trapsById, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {
+		Path path = getPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
+		try {
+			Files.createDirectories(path.getParent());
+		} catch (IOException ignored) {}
+
+		JsonObject root = new JsonObject();
+		root.addProperty("version", CURRENT_VERSION);
+		JsonArray array = new JsonArray();
+		for (Waypoint waypoint : waypoints) {
+			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP && waypoint.getType() != Waypoint.Type.GROUP) {
+				continue;
+			}
+			JsonObject obj = new JsonObject();
+			obj.addProperty("id", waypoint.getId());
+			obj.addProperty("name", waypoint.getName());
+			obj.addProperty("x", waypoint.getX());
+			obj.addProperty("y", waypoint.getY());
+			obj.addProperty("z", waypoint.getZ());
+			obj.addProperty("h", waypoint.getHueDeg());
+			obj.addProperty("s", waypoint.getSaturation());
+			obj.addProperty("v", waypoint.getValue());
+			obj.addProperty("iconId", waypoint.getIconId());
+			obj.addProperty("labelType", waypoint.getLabelType().name());
+			obj.addProperty("locked", waypoint.isLocked());
+			if (waypoint.isAutoSupplyDrop()) {
+				obj.addProperty("autoSupplyDrop", true);
+			}
+			if (waypoint.isDeathWaypoint()) {
+				obj.addProperty("deathWaypoint", true);
+			}
+			if (waypoint.getLabelType() == Waypoint.LabelType.ICON && waypoint.getIconLabelMode() != Waypoint.IconLabelMode.BLOCK) {
+				obj.addProperty("iconLabelMode", waypoint.getIconLabelMode().name());
+			}
+			obj.addProperty("type", waypoint.getType().name());
+			if (waypoint.hasOutlineOpacityPercentOverride()) {
+				obj.addProperty("outlineOpacity", waypoint.getOutlineOpacityPercentOverride());
+			}
+			if (waypoint.hasFillOpacityPercentOverride()) {
+				obj.addProperty("fillOpacity", waypoint.getFillOpacityPercentOverride());
+			}
+			if (waypoint.hasOutlineThicknessOverride()) {
+				obj.addProperty("outlineThickness", waypoint.getOutlineThicknessOverride());
+			}
+			if (waypoint.hasIconScaleOverride()) {
+				obj.addProperty("iconScale", waypoint.getIconScaleOverride());
+			}
+			if (waypoint.hasShowDistanceOverride()) {
+				Boolean v = waypoint.getShowDistanceOverride();
+				if (v != null) {
+					obj.addProperty("showDistance", v);
+				}
+			}
+			if (waypoint.hasRenderThroughWallsOverride()) {
+				Boolean v = waypoint.getRenderThroughWallsOverride();
+				if (v != null) {
+					obj.addProperty("renderThroughWalls", v);
+				}
+			}
+
+			if (waypoint.getType() == Waypoint.Type.CLUMP) {
+				ClumpData clump = clumpsById != null ? clumpsById.get(waypoint.getId()) : null;
+				if (clump != null) {
+					obj.addProperty("open", clump.isOpen());
+					JsonArray members = new JsonArray();
+					for (ClumpData.Member member : clump.getMembersByPos().values()) {
+						JsonObject memberObj = new JsonObject();
+						memberObj.addProperty("x", member.pos().getX());
+						memberObj.addProperty("y", member.pos().getY());
+						memberObj.addProperty("z", member.pos().getZ());
+						memberObj.addProperty("name", member.name());
+						memberObj.addProperty("color", member.color());
+						memberObj.addProperty("iconId", member.iconId());
+						members.add(memberObj);
+					}
+					obj.add("members", members);
+				}
+			}
+			if (waypoint.getType() == Waypoint.Type.GROUP) {
+				GroupData group = groupsById != null ? groupsById.get(waypoint.getId()) : null;
+				if (group != null) {
+					obj.addProperty("collapseEnabled", group.isCollapseEnabled());
+					JsonArray members = new JsonArray();
+					for (String memberId : group.getMemberIds()) {
+						members.add(memberId);
+					}
+					obj.add("groupMembers", members);
+				}
+			}
+			array.add(obj);
+		}
+		root.add("waypoints", array);
+
+		try (BufferedWriter writer = Files.newBufferedWriter(path)) {
+			GSON.toJson(root, writer);
+		} catch (IOException ignored) {
+		}
+	}
+}

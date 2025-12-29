@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "package": "com.wwaypoints.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ChatListenerCoordsMixin",
+    "ClientPacketListenerSignGuiMixin",
+    "GameRendererAccessor",
+    "GuiGraphicsAccessor",
+    "GuiHiddenPotionEffectsMixin",
+    "GuiRendererItemAlphaMixin",
+    "KeyMappingCompareToMixin",
+    "KeyboardInputToggleSneakMixin",
+    "LocalPlayerToggleSneakMixin",
+    "RenderSetupAccessor",
+    "RenderSetupTextureBindingAccessor",
+    "RenderTypeAccessor",
+    "RenderTypeInvoker",
+    "ToggleKeyMappingMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

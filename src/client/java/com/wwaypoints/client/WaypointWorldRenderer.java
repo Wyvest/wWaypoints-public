@@ -327,6 +327,7 @@ public final class WaypointWorldRenderer {
 							alphaMul *= Mth.clamp((float) t, 0.0f, 1.0f);
 						}
 					}
+					alphaMul *= wWaypointsClient.autoPickArrivalAlphaMul(waypoint);
 					int outlineAlpha2 = (int) (outlineAlpha * alphaMul);
 					int fillAlpha2 = (int) (fillAlpha * alphaMul);
 					if (renderBlocks) {
@@ -337,12 +338,84 @@ public final class WaypointWorldRenderer {
 						}
 					}
 			}
+
+			if (renderBlocks) {
+				Waypoint preview = wWaypointsClient.getQuickWaypointPrecisionPreviewWaypoint();
+				if (preview != null && preview.getType() == Waypoint.Type.NORMAL) {
+					renderQuickWaypointPrecisionPreview(matrices, mc, consumers, waypointManager, cfg, hideActive, hideThresholdSq, cameraPos, preview);
+				}
+			}
 		} finally {
 			matrices.popPose();
 			if (needsEndBatch && consumers instanceof MultiBufferSource.BufferSource bs) {
 				bs.endBatch();
 			}
 		}
+	}
+
+	private static void renderQuickWaypointPrecisionPreview(
+		PoseStack matrices,
+		Minecraft mc,
+		MultiBufferSource consumers,
+		WaypointManager waypointManager,
+		WwConfig cfg,
+		boolean hideActive,
+		double hideThresholdSq,
+		Vec3 cameraPos,
+		Waypoint preview
+	) {
+		if (mc == null || mc.player == null || waypointManager == null || cfg == null || preview == null) {
+			return;
+		}
+
+		double playerX = mc.player.getX();
+		double playerY = mc.player.getY();
+		double playerZ = mc.player.getZ();
+
+		double wx = preview.getX() + 0.5;
+		double wy = preview.getY() + 1.0;
+		double wz = preview.getZ() + 0.5;
+
+		double dx = wx - playerX;
+		double dy = wy - playerY;
+		double dz = wz - playerZ;
+		double distSq = dx * dx + dy * dy + dz * dz;
+		if (distSq > WAYPOINT_RENDER_DISTANCE_HARD_CAP * WAYPOINT_RENDER_DISTANCE_HARD_CAP) {
+			return;
+		}
+
+		double dist = Math.sqrt(distSq);
+		float hideFade = 1.0f;
+		if (hideActive) {
+			if (distSq > hideThresholdSq) {
+				return;
+			}
+			double fadeStart = Math.max(0.0, Math.sqrt(hideThresholdSq) - HIDE_FADE_RANGE_BLOCKS);
+			if (dist > fadeStart) {
+				hideFade = (float) ((Math.sqrt(hideThresholdSq) - dist) / Math.max(0.001, HIDE_FADE_RANGE_BLOCKS));
+				hideFade = Mth.clamp(hideFade, 0.0f, 1.0f);
+				if (hideFade <= 0.02f) {
+					return;
+				}
+			}
+		}
+
+		WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(preview, cfg);
+		if (settings == null) {
+			return;
+		}
+
+		int outlineAlpha = opacityPercentToAlpha(settings.outlineOpacityPercent, 255);
+		int fillAlpha = opacityPercentToAlpha(settings.fillOpacityPercent, 64);
+		float outlineThickness = Mth.clamp(settings.outlineThickness, 0.0f, 10.0f);
+
+		float alphaMul = hideFade * wWaypointsClient.quickWaypointPrecisionPreviewAlphaMul();
+		int outlineAlpha2 = (int) (outlineAlpha * alphaMul);
+		int fillAlpha2 = (int) (fillAlpha * alphaMul);
+		if (outlineAlpha2 <= 0 && fillAlpha2 <= 0) {
+			return;
+		}
+		renderNormalWaypoint(matrices, mc.font, consumers, preview, cameraPos, distSq, settings.renderThroughWalls, outlineAlpha2, fillAlpha2, outlineThickness, settings.iconScale);
 	}
 
 	private static void resetGroupMinDistSq() {

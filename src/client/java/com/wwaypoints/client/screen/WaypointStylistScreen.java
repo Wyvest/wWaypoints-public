@@ -44,6 +44,8 @@ public final class WaypointStylistScreen extends Screen {
 	private float previewHueDeg = 210.0f;
 	private float previewS = 0.0f;
 	private float previewV = 1.0f;
+	private boolean previewColorDirty;
+	private long lastPreviewColorChangeAtMs;
 
 	private int leftX;
 	private int leftY;
@@ -78,11 +80,17 @@ public final class WaypointStylistScreen extends Screen {
 	private float screenScale = 1.0f;
 
 	private int sc(int v) {
-		return Math.round(v * screenScale);
+		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
+		return v;
+	}
+
+	private int scCeil(int v) {
+		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
+		return v;
 	}
 
 	public WaypointStylistScreen(Screen parent) {
-		super(Component.literal("Waypoint Stylist"));
+		super(Component.literal("Label Stylist"));
 		this.parent = parent;
 	}
 
@@ -100,6 +108,7 @@ public final class WaypointStylistScreen extends Screen {
 			// Fallback (shouldn't happen).
 			this.cfg = new WwConfig();
 		}
+		restorePreviewColorFromConfig();
 
 		Minecraft mc = Minecraft.getInstance();
 		screenScale = WwUiScale.menuScaleFactor(mc, this.cfg);
@@ -137,7 +146,7 @@ public final class WaypointStylistScreen extends Screen {
 		leftScrollContentBottom = leftScrollTop;
 
 		CycleButton.Builder<Waypoint.LabelType> labelTypeBuilder = CycleButton.builder(
-			v -> Component.literal("Default Label Type: " + switch (v) {
+			v -> Component.literal(switch (v) {
 				case NONE -> "None";
 				case TEXT -> "Text";
 				case ICON -> "Icon";
@@ -226,16 +235,12 @@ public final class WaypointStylistScreen extends Screen {
 		putTip(distanceSize, "Scales the distance text inside the distance box.");
 		y += btnH + rowGap;
 
-		AbstractSliderButton exponent = new RangedFloatSlider(x, y, w, btnH,
+		AbstractSliderButton exponent = new WaypointScaleExponentSlider(x, y, w, btnH,
 			() -> cfg.waypointScaleExponent,
 			v -> {
 				cfg.waypointScaleExponent = v;
 				saveAfterChange();
-			},
-			0.05f,
-			1.00f,
-			0.01f,
-			v -> Component.literal(String.format(Locale.ROOT, "Waypoint Scale Exponent: %.2f", v))
+			}
 		);
 		addRenderableWidget(exponent);
 		registerLeftScrollWidget(exponent);
@@ -309,6 +314,7 @@ public final class WaypointStylistScreen extends Screen {
 			previewHueDeg = 210.0f;
 			previewS = 0.0f;
 			previewV = 1.0f;
+			onPreviewColorChanged();
 		}).bounds(x, y, w, btnH).build();
 		addRenderableWidget(resetPreviewColor);
 		registerLeftScrollWidget(resetPreviewColor);
@@ -341,14 +347,63 @@ public final class WaypointStylistScreen extends Screen {
 	}
 
 	private void closeToParent() {
+		maybeSavePreviewColor(true);
 		if (this.minecraft != null) {
 			this.minecraft.setScreen(parent);
 		}
 	}
 
+	@Override
+	public void tick() {
+		super.tick();
+		maybeSavePreviewColor(false);
+	}
+
 	private void saveAfterChange() {
 		wWaypointsClient.saveConfig();
 		WaypointOverlayLabelRenderer.clearSpriteCache();
+	}
+
+	private void restorePreviewColorFromConfig() {
+		if (cfg == null) {
+			return;
+		}
+		int rgb = cfg.labelStylistPreviewColorRgb;
+		if (rgb < 0) {
+			return;
+		}
+		float[] hsv = ColorUtil.rgbToHsv(rgb & 0xFFFFFF);
+		if (hsv == null || hsv.length < 3) {
+			return;
+		}
+		previewHueDeg = hsv[0];
+		previewS = hsv[1];
+		previewV = hsv[2];
+	}
+
+	private void onPreviewColorChanged() {
+		if (cfg == null) {
+			return;
+		}
+		int rgb = ColorUtil.hsvToRgb(previewHueDeg, previewS, previewV) & 0xFFFFFF;
+		if (cfg.labelStylistPreviewColorRgb == rgb) {
+			return;
+		}
+		cfg.labelStylistPreviewColorRgb = rgb;
+		previewColorDirty = true;
+		lastPreviewColorChangeAtMs = System.currentTimeMillis();
+	}
+
+	private void maybeSavePreviewColor(boolean force) {
+		if (!previewColorDirty) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (!force && now - lastPreviewColorChangeAtMs < 250L) {
+			return;
+		}
+		previewColorDirty = false;
+		wWaypointsClient.saveConfig();
 	}
 
 	private void resetDefaults() {
@@ -392,7 +447,7 @@ public final class WaypointStylistScreen extends Screen {
 		super.render(guiGraphics, mx, my, delta);
 
 		renderPreview(guiGraphics);
-		guiGraphics.enableScissor(sc(leftX - 6), sc(leftY - 6), sc(leftX + leftW + 6), sc(leftY + leftH));
+		guiGraphics.enableScissor(sc(leftX - 6), sc(leftY - 6), scCeil(leftX + leftW + 6), scCeil(leftY + leftH));
 		renderHsvPicker(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		guiGraphics.disableScissor();
 		renderTooltips(guiGraphics, tooltipMouseX, tooltipMouseY);
@@ -618,6 +673,7 @@ public final class WaypointStylistScreen extends Screen {
 		double v = (mouseY - y) / Math.max(1.0, s - 1.0);
 		previewS = (float) Mth.clamp(u, 0.0, 1.0);
 		previewV = (float) Mth.clamp(1.0 - v, 0.0, 1.0);
+		onPreviewColorChanged();
 	}
 
 	private void updateHue(double mouseY) {
@@ -625,6 +681,7 @@ public final class WaypointStylistScreen extends Screen {
 		int s = hsvSquareSize;
 		double t = (mouseY - y) / Math.max(1.0, s - 1.0);
 		previewHueDeg = (float) (Mth.clamp(t, 0.0, 1.0) * 360.0);
+		onPreviewColorChanged();
 	}
 
 	private void putTip(AbstractWidget widget, String... lines) {
@@ -675,6 +732,17 @@ public final class WaypointStylistScreen extends Screen {
 		return whole + "." + frac + "M";
 	}
 
+	private static String formatExponentForUi(double exponent) {
+		if (!Double.isFinite(exponent)) {
+			return "?";
+		}
+		String raw = String.format(Locale.ROOT, "%.2f", exponent);
+		int i = raw.length();
+		while (i > 0 && raw.charAt(i - 1) == '0') i--;
+		if (i > 0 && raw.charAt(i - 1) == '.') i--;
+		return raw.substring(0, Math.max(1, i));
+	}
+
 	private static final class PercentSlider extends AbstractSliderButton {
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
@@ -695,6 +763,80 @@ public final class WaypointStylistScreen extends Screen {
 		protected void applyValue() {
 			int pct = (int) Math.round(this.value * 100.0);
 			setter.accept(clampPercent(pct));
+		}
+	}
+
+	private static final class WaypointScaleExponentSlider extends AbstractSliderButton {
+		private static final double UI_MIN = 0.03;
+		private static final double UI_MAX = 0.60;
+		private static final double LN_MIN = Math.log(UI_MIN);
+		private static final double LN_RANGE = Math.log(UI_MAX) - LN_MIN;
+
+		private final java.util.function.DoubleSupplier getter;
+		private final java.util.function.DoubleConsumer setter;
+		private boolean showOutOfRange;
+		private double outOfRangeExponent;
+
+		private WaypointScaleExponentSlider(
+			int x,
+			int y,
+			int width,
+			int height,
+			java.util.function.DoubleSupplier getter,
+			java.util.function.DoubleConsumer setter
+		) {
+			super(x, y, width, height, Component.empty(), 0.0);
+			this.getter = getter;
+			this.setter = setter;
+			refreshFromConfig();
+		}
+
+		void refreshFromConfig() {
+			double exp = getter.getAsDouble();
+			showOutOfRange = exp < UI_MIN || exp > UI_MAX;
+			outOfRangeExponent = exp;
+			if (exp <= 0.0) {
+				this.value = 0.0;
+			} else if (exp <= UI_MIN) {
+				this.value = 0.0;
+			} else if (exp >= UI_MAX) {
+				this.value = 1.0;
+			} else {
+				this.value = exponentToSlider(exp);
+			}
+			updateMessage();
+		}
+
+		@Override
+		protected void updateMessage() {
+			if (showOutOfRange && this.value > 1.0e-6 && this.value < 1.0 - 1.0e-6) {
+				showOutOfRange = false;
+			}
+
+			double exp = showOutOfRange ? outOfRangeExponent : sliderToExponent(this.value);
+			int curve = (int) Math.round(exp * 100.0);
+			String msg = "Waypoint Scale Exponent: " + formatExponentForUi(exp) + " (Curve: " + curve + ")";
+			if (showOutOfRange) {
+				msg += " (outside slider range)";
+			}
+			this.setMessage(Component.literal(msg));
+		}
+
+		@Override
+		protected void applyValue() {
+			showOutOfRange = false;
+			double exp = sliderToExponent(this.value);
+			setter.accept(exp);
+		}
+
+		private static double sliderToExponent(double p01) {
+			double p = Mth.clamp(p01, 0.0, 1.0);
+			return Math.exp(LN_MIN + p * LN_RANGE);
+		}
+
+		private static double exponentToSlider(double exponent) {
+			double exp = Mth.clamp(exponent, UI_MIN, UI_MAX);
+			return Mth.clamp((Math.log(exp) - LN_MIN) / LN_RANGE, 0.0, 1.0);
 		}
 	}
 

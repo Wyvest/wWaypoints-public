@@ -324,7 +324,8 @@ public final class XaeroImportScreen extends Screen {
 	}
 
 	private int sc(int v) {
-		return Math.round(v * screenScale);
+		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
+		return v;
 	}
 
 	@Override

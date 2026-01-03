@@ -84,14 +84,29 @@ public class WwConfig {
 	 */
 	public boolean sneakTargetedBlockInteractions = true;
 
+	/** When creating a new clump, set its "Edit Clump" state (open/closed) to this value. */
+	public boolean clumpEditDefault = true;
+
+	public enum RandomColorsMode {
+		OFF,
+		ON,
+		CLUMPS_ONLY
+	}
+
+	/** Controls how colors are chosen for newly created waypoints/clumps. */
+	public RandomColorsMode randomColorsMode = RandomColorsMode.ON;
+
+	/** Saved preview color from Label Stylist (0xRRGGBB). -1 means unset (use white). */
+	public int labelStylistPreviewColorRgb = -1;
+
 	/**
 	 * When enabled, waypoint-related screens ignore Minecraft's GUI scale and use the configured scale instead.
 	 * Default OFF: screens follow Minecraft's GUI scale.
 	 */
-	public boolean ignoreMinecraftGuiScale = false;
+	public boolean ignoreMinecraftGuiScale = true;
 	/**
 	 * Desired GUI scale to use for waypoint screens when {@link #ignoreMinecraftGuiScale} is ON.
-	 * Range: 1.0 - 5.0 (smaller = more screen space).
+	 * Range: 1 - 5 (smaller = more screen space).
 	 */
 	public float waypointMenuGuiScale = 2.0f;
 
@@ -108,6 +123,12 @@ public class WwConfig {
 	public boolean signGuiPopup = true;
 
 	/**
+	 * When ON, enables toggle-sneak improvements such as preserving toggle-sneak while screens are open and
+	 * improved right click interactions while toggle-sneaking.
+	 */
+	public boolean toggleSneakImprovements = false;
+
+	/**
 	 * Vanilla behavior: effects given with hideParticles=true also hide their HUD icon.
 	 * When ON (default), always show effect icons on the HUD regardless of hideParticles.
 	 */
@@ -122,10 +143,15 @@ public class WwConfig {
 	public float labelFadeOutRange = 1.0f;
 
 	/** Controls how aggressively waypoint visuals shrink with distance. */
-	public float waypointScaleExponent = 0.35f;
+	public double waypointScaleExponent = 0.25;
 
-	/** When enabled, creating a waypoint next to another auto-clumps them. */
-	public boolean automaticClumpingAdjacentWaypoints = false;
+	public enum HoldQuickbindMode {
+		PRECISION,
+		PAINT
+	}
+
+	/** Determines what happens when holding the Quick Waypoint keybind past the hold threshold. */
+	public HoldQuickbindMode holdQuickbindMode = HoldQuickbindMode.PAINT;
 
 	/** 0-100 */
 	public int outlineOpacityPercent = 100;

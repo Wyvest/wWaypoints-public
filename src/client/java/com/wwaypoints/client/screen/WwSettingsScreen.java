@@ -531,6 +531,19 @@ public class WwSettingsScreen extends Screen {
 
 				y = addHeader(y, "Extras (Non-waypoints)");
 
+				Button toggleSneakImprovementsToggle = Button.builder(onOffLabel("Toggle Sneak Improvements", wWaypointsClient.getConfig().toggleSneakImprovements), b -> {
+					wWaypointsClient.getConfig().toggleSneakImprovements = !wWaypointsClient.getConfig().toggleSneakImprovements;
+					b.setMessage(onOffLabel("Toggle Sneak Improvements", wWaypointsClient.getConfig().toggleSneakImprovements));
+					wWaypointsClient.saveConfig();
+				}).bounds(panelLeft, y, panelWidth, btnH).build();
+				addRenderableWidget(toggleSneakImprovementsToggle);
+				putTip(toggleSneakImprovementsToggle,
+					Component.literal("When ON, toggle sneak stays active in GUIs and improves right click interactions while toggle-sneaking."),
+					Component.literal("When OFF, toggle sneak does not apply while a GUI is open."),
+					Component.literal("WARNING: This feature is bannable on some servers.").withStyle(ChatFormatting.RED)
+				);
+				y += btnH + rowGap;
+
 				Button signGuiToggle = Button.builder(onOffLabel("Sign GUI Popup", wWaypointsClient.getConfig().signGuiPopup), b -> {
 					wWaypointsClient.getConfig().signGuiPopup = !wWaypointsClient.getConfig().signGuiPopup;
 					b.setMessage(onOffLabel("Sign GUI Popup", wWaypointsClient.getConfig().signGuiPopup));
@@ -699,6 +712,23 @@ public class WwSettingsScreen extends Screen {
 		for (String line : lines) {
 			if (line == null || line.isBlank()) continue;
 			components.add(Component.literal(line));
+		}
+		if (components.isEmpty()) {
+			return;
+		}
+		tooltips.put(widget, components);
+	}
+
+	private void putTip(AbstractWidget widget, Component... lines) {
+		if (widget == null || lines == null || lines.length == 0) {
+			return;
+		}
+		List<Component> components = new ArrayList<>();
+		for (Component line : lines) {
+			if (line == null) continue;
+			String s = line.getString();
+			if (s == null || s.isBlank()) continue;
+			components.add(line);
 		}
 		if (components.isEmpty()) {
 			return;

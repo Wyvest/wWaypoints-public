@@ -108,6 +108,12 @@ public class WwConfig {
 	public boolean signGuiPopup = true;
 
 	/**
+	 * When ON, enables toggle-sneak improvements such as preserving toggle-sneak while screens are open and
+	 * improved right click interactions while toggle-sneaking.
+	 */
+	public boolean toggleSneakImprovements = false;
+
+	/**
 	 * Vanilla behavior: effects given with hideParticles=true also hide their HUD icon.
 	 * When ON (default), always show effect icons on the HUD regardless of hideParticles.
 	 */

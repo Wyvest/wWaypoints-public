@@ -147,6 +147,32 @@ public class wWaypointsClient implements ClientModInitializer {
 		return toggleSneakEnabled;
 	}
 
+	public static boolean areToggleSneakImprovementsEnabled() {
+		WwConfig cfg = getConfig();
+		return cfg != null && cfg.toggleSneakImprovements;
+	}
+
+	private static final ThreadLocal<Integer> TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH = ThreadLocal.withInitial(() -> 0);
+
+	public static boolean isToggleSneakInteractionSuppressed() {
+		Integer depth = TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.get();
+		return depth != null && depth > 0;
+	}
+
+	public static void pushToggleSneakInteractionSuppression() {
+		int depth = TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.get();
+		TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.set(depth + 1);
+	}
+
+	public static void popToggleSneakInteractionSuppression() {
+		int depth = TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.get();
+		if (depth <= 1) {
+			TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.set(0);
+			return;
+		}
+		TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.set(depth - 1);
+	}
+
 	public static KeyMapping getHideWaypointsKey() {
 		return hideWaypointsKey;
 	}
@@ -287,7 +313,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			"key.wwaypoints.toggle_sneak",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
-			KeyMapping.Category.MOVEMENT,
+			KEY_CATEGORY_EXTRAS,
 			sneakOrder
 		));
 

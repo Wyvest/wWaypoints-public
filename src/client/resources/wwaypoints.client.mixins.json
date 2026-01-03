@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "ChatListenerCoordsMixin",
+    "BlockItemInvoker",
     "ClientPacketListenerSignGuiMixin",
     "GameRendererAccessor",
     "GuiGraphicsAccessor",
@@ -12,6 +13,8 @@
     "KeyMappingCompareToMixin",
     "KeyboardInputToggleSneakMixin",
     "LocalPlayerToggleSneakMixin",
+    "MinecraftToggleSneakUseItemMixin",
+    "PlayerToggleSneakSecondaryUseMixin",
     "RenderSetupAccessor",
     "RenderSetupTextureBindingAccessor",
     "RenderTypeAccessor",

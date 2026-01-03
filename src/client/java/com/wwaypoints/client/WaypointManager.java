@@ -17,10 +17,13 @@ public class WaypointManager {
 	private final Map<String, ClumpData> clumpsById = new HashMap<>();
 	private final Map<String, GroupData> groupsById = new HashMap<>();
 	private final Map<String, String> groupIdByWaypointId = new HashMap<>();
+	private final Map<String, String> unnamedClumpFallbackNameById = new HashMap<>();
+	private boolean unnamedClumpFallbackDirty = true;
 
 	public Waypoint createWaypoint(BlockPos position, String name, int color, String iconId, boolean locked, Waypoint.Type type) {
 		String id = UUID.randomUUID().toString();
-		Waypoint waypoint = new Waypoint(id, position, name, color, iconId, locked, type);
+		String safeName = name != null ? name : "";
+		Waypoint waypoint = new Waypoint(id, position, safeName, color, iconId, locked, type);
 		if (type == Waypoint.Type.GROUP) {
 			waypoint.setLabelType(Waypoint.LabelType.TEXT);
 		}
@@ -33,11 +36,51 @@ public class WaypointManager {
 			// 0.0.6+: newly created clumps are "open" by default.
 			clump.setOpen(true);
 			clumpsById.put(id, clump);
+			unnamedClumpFallbackDirty = true;
 		}
 		if (type == Waypoint.Type.GROUP) {
 			groupsById.put(id, new GroupData(id));
 		}
 		return waypoint;
+	}
+
+	public String getClumpDisplayName(Waypoint waypoint) {
+		if (waypoint == null || waypoint.getType() != Waypoint.Type.CLUMP) {
+			return "";
+		}
+		String name = waypoint.getName();
+		if (name != null && !name.isBlank()) {
+			return name.trim();
+		}
+		ensureUnnamedClumpFallbackNames();
+		return unnamedClumpFallbackNameById.getOrDefault(waypoint.getId(), "Clump");
+	}
+
+	public void markClumpDisplayNamesDirty() {
+		unnamedClumpFallbackDirty = true;
+	}
+
+	private void ensureUnnamedClumpFallbackNames() {
+		if (!unnamedClumpFallbackDirty) {
+			return;
+		}
+		unnamedClumpFallbackDirty = false;
+		unnamedClumpFallbackNameById.clear();
+		List<String> ids = new ArrayList<>();
+		for (Waypoint waypoint : waypoints) {
+			if (waypoint == null || waypoint.getType() != Waypoint.Type.CLUMP) {
+				continue;
+			}
+			String name = waypoint.getName();
+			if (name != null && !name.isBlank()) {
+				continue;
+			}
+			ids.add(waypoint.getId());
+		}
+		ids.sort(String::compareTo);
+		for (int i = 0; i < ids.size(); i++) {
+			unnamedClumpFallbackNameById.put(ids.get(i), "Clump " + (i + 1));
+		}
 	}
 
 	public List<Waypoint> getWaypoints() {
@@ -169,6 +212,22 @@ public class WaypointManager {
 			if (waypoint.getType() == Waypoint.Type.NORMAL && pos.equals(waypoint.getPosition())) {
 				return waypoint;
 			}
+		}
+		for (Waypoint waypoint : waypoints) {
+			if (waypoint.getType() != Waypoint.Type.CLUMP) {
+				continue;
+			}
+			ClumpData data = clumpsById.get(waypoint.getId());
+			if (data != null && data.contains(pos)) {
+				return waypoint;
+			}
+		}
+		return null;
+	}
+
+	public Waypoint getClumpAt(BlockPos pos) {
+		if (pos == null) {
+			return null;
 		}
 		for (Waypoint waypoint : waypoints) {
 			if (waypoint.getType() != Waypoint.Type.CLUMP) {
@@ -619,11 +678,19 @@ public class WaypointManager {
 	}
 
 	public boolean isClumpOpen(String clumpId) {
+		Waypoint clump = getById(clumpId);
+		if (clump != null && clump.getType() == Waypoint.Type.CLUMP && clump.isLocked()) {
+			return false;
+		}
 		ClumpData data = clumpsById.get(clumpId);
 		return data != null && data.isOpen();
 	}
 
 	public void setClumpOpen(String clumpId, boolean open) {
+		Waypoint clump = getById(clumpId);
+		if (clump != null && clump.getType() == Waypoint.Type.CLUMP && clump.isLocked()) {
+			open = false;
+		}
 		ClumpData data = clumpsById.get(clumpId);
 		if (data == null) {
 			return;
@@ -830,6 +897,7 @@ public class WaypointManager {
 		}
 		if (waypoint.getType() == Waypoint.Type.CLUMP) {
 			clumpsById.remove(waypoint.getId());
+			unnamedClumpFallbackDirty = true;
 		}
 	}
 
@@ -839,6 +907,7 @@ public class WaypointManager {
 		clumpsById.clear();
 		groupsById.clear();
 		groupIdByWaypointId.clear();
+		unnamedClumpFallbackDirty = true;
 	}
 
 	public void clearUnlocked() {
@@ -940,6 +1009,7 @@ public class WaypointManager {
 				}
 			}
 		}
+		unnamedClumpFallbackDirty = true;
 	}
 
 	public boolean isEmpty() {

@@ -35,7 +35,7 @@ public final class WaypointOverlayLabelRenderer {
 	private static final int MIN_ICON_PX = 6;
 	private static final int MAX_ICON_PX = 26;
 	private static final float SCALE_REFERENCE_DISTANCE_BLOCKS = 50.0f;
-	private static final float SCALE_DISTANCE_EXPONENT_DEFAULT = 0.35f;
+	private static final double SCALE_DISTANCE_EXPONENT_DEFAULT = 0.25;
 	private static final double MIN_FORWARD_DEPTH = 1e-3;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
 	// Hoplite supply drops fade fully by 10 blocks, then get auto-removed by the client tick.
@@ -257,6 +257,82 @@ public final class WaypointOverlayLabelRenderer {
 			}
 		}
 
+		Waypoint preview = wWaypointsClient.getQuickWaypointPrecisionPreviewWaypoint();
+		if (preview != null && preview.getLabelType() != Waypoint.LabelType.NONE) {
+			labelBasePos(waypointManager, preview, TMP_POS3);
+			double wx = TMP_POS3[0];
+			double wy = TMP_POS3[1];
+			double wz = TMP_POS3[2];
+
+			double dxP = wx - playerX;
+			double dyP = wy - playerY;
+			double dzP = wz - playerZ;
+			double playerDistSq = dxP * dxP + dyP * dyP + dzP * dzP;
+			float hideFade = 1.0f;
+			double playerDist = Math.sqrt(playerDistSq);
+			if (hideActive) {
+				if (playerDistSq > hideThresholdSq) {
+					preview = null;
+				} else {
+					double fadeStart = Math.max(0.0, hideThreshold - HIDE_FADE_RANGE_BLOCKS);
+					if (playerDist > fadeStart) {
+						hideFade = (float) ((hideThreshold - playerDist) / Math.max(0.001, HIDE_FADE_RANGE_BLOCKS));
+						hideFade = Mth.clamp(hideFade, 0.0f, 1.0f);
+						if (hideFade <= 0.02f) {
+							preview = null;
+						}
+					}
+				}
+			}
+			if (preview != null) {
+				float alphaMul = hideFade * wWaypointsClient.quickWaypointPrecisionPreviewAlphaMul();
+				if (alphaMul > 0.02f) {
+					double worldY = wy + cfg.labelEyeOffset;
+					double lx = wx - camPos.x;
+					double ly = worldY - camPos.y;
+					double lz = wz - camPos.z;
+					double camDistSq = lx * lx + ly * ly + lz * lz;
+
+					WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(preview, cfg);
+					if (settings != null) {
+						if (selected < SOFT_CAP) {
+							tmpWaypoints[selected] = preview;
+							tmpDistSq[selected] = camDistSq;
+							tmpWorldX[selected] = wx;
+							tmpWorldY[selected] = worldY;
+							tmpWorldZ[selected] = wz;
+							tmpAlpha[selected] = alphaMul;
+							tmpIconScale[selected] = settings.iconScale;
+							tmpShowDistance[selected] = settings.showDistance;
+							if (camDistSq > farthest) {
+								farthest = camDistSq;
+								farthestIdx = selected;
+							}
+							selected++;
+						} else if (camDistSq < farthest && farthestIdx >= 0) {
+							tmpWaypoints[farthestIdx] = preview;
+							tmpDistSq[farthestIdx] = camDistSq;
+							tmpWorldX[farthestIdx] = wx;
+							tmpWorldY[farthestIdx] = worldY;
+							tmpWorldZ[farthestIdx] = wz;
+							tmpAlpha[farthestIdx] = alphaMul;
+							tmpIconScale[farthestIdx] = settings.iconScale;
+							tmpShowDistance[farthestIdx] = settings.showDistance;
+
+							farthest = tmpDistSq[0];
+							farthestIdx = 0;
+							for (int j = 1; j < selected; j++) {
+								if (tmpDistSq[j] > farthest) {
+									farthest = tmpDistSq[j];
+									farthestIdx = j;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
 		for (Map.Entry<String, GroupData> entry : waypointManager.getGroupsByIdInternal().entrySet()) {
 			String groupId = entry.getKey();
 			GroupData data = entry.getValue();
@@ -399,6 +475,7 @@ public final class WaypointOverlayLabelRenderer {
 				font,
 				mc,
 				cfg,
+				waypointManager,
 				wp,
 				playerX, playerY, playerZ,
 				worldX, worldY, worldZ,
@@ -434,6 +511,7 @@ public final class WaypointOverlayLabelRenderer {
 			mc.font,
 			mc,
 			cfg,
+			null,
 			waypoint,
 			0.0, 0.0, 0.0,
 			distanceBlocks, 0.0, 0.0,
@@ -451,6 +529,7 @@ public final class WaypointOverlayLabelRenderer {
 		Font font,
 		Minecraft mc,
 		WwConfig cfg,
+		WaypointManager waypointManager,
 		Waypoint wp,
 		double playerX,
 		double playerY,
@@ -502,13 +581,17 @@ public final class WaypointOverlayLabelRenderer {
 		int contentW;
 		int contentH;
 		if (labelType == Waypoint.LabelType.TEXT) {
-			String base = wp.getBoxTextOrPositionLabel();
+			String base = wp.getType() == Waypoint.Type.CLUMP && waypointManager != null ? waypointManager.getClumpDisplayName(wp) : wp.getBoxTextOrPositionLabel();
 			mainText = base != null ? base : "";
 			contentW = Math.max(0, font.width(mainText));
 			contentH = font.lineHeight;
 		} else {
 			if (labelType == Waypoint.LabelType.INITIAL || wp.getIconLabelMode() == Waypoint.IconLabelMode.FIRST_LETTER) {
-				mainLetter = wp.getFirstLetterOrW();
+				if (wp.getType() == Waypoint.Type.CLUMP && waypointManager != null) {
+					mainLetter = firstLetterOrW(waypointManager.getClumpDisplayName(wp));
+				} else {
+					mainLetter = wp.getFirstLetterOrW();
+				}
 				contentW = Math.max(0, font.width(mainLetter));
 				contentH = font.lineHeight;
 			} else {
@@ -566,6 +649,18 @@ public final class WaypointOverlayLabelRenderer {
 		}
 
 		g.pose().popMatrix();
+	}
+
+	private static String firstLetterOrW(String name) {
+		if (name == null) {
+			return "W";
+		}
+		String trimmed = name.trim();
+		if (trimmed.isEmpty()) {
+			return "W";
+		}
+		int cp = trimmed.codePointAt(0);
+		return new String(Character.toChars(cp));
 	}
 
 	private static void renderItemWithAlpha(GuiGraphics g, Minecraft mc, ItemStack item, int x, int y, float alphaMul) {
@@ -760,8 +855,8 @@ public final class WaypointOverlayLabelRenderer {
 	private static float computeFinalScale(float userScale, double camDistance) {
 		double distance = Math.max(0.01, camDistance);
 		WwConfig cfg = wWaypointsClient.getConfig();
-		float exp = cfg != null ? cfg.waypointScaleExponent : SCALE_DISTANCE_EXPONENT_DEFAULT;
-		exp = Mth.clamp(exp, 0.05f, 2.0f);
+		double exp = cfg != null ? cfg.waypointScaleExponent : SCALE_DISTANCE_EXPONENT_DEFAULT;
+		exp = Mth.clamp(exp, 0.0, 2.0);
 		double distScale = Math.pow(SCALE_REFERENCE_DISTANCE_BLOCKS / distance, exp);
 		double desiredIconPx = BASE_ICON_PX * (double) userScale * distScale;
 		double clampedIconPx = Mth.clamp(desiredIconPx, MIN_ICON_PX, MAX_ICON_PX);

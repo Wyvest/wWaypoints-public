@@ -28,6 +28,7 @@ public final class IconPickerScreen extends Screen {
 	private static final int PANEL_H = 260;
 	private static final int CELL = 20;
 	private static final int PAD = 10;
+	private static final int HEADER_H = 24;
 
 	private final Screen parent;
 	private final Consumer<String> onSelect;
@@ -89,13 +90,15 @@ public final class IconPickerScreen extends Screen {
 		cell = CELL;
 		int btnH = 20;
 		int searchGap = 8;
+		int headerGap = 4;
 
 		panelW = Math.min(PANEL_W, Math.max(220, this.width - 24));
 		panelH = Math.min(PANEL_H, Math.max(180, this.height - 24));
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
 
-		searchBox = new EditBox(this.font, panelX + pad, panelY + pad, panelW - pad * 2, btnH, Component.literal("Search"));
+		int searchY = panelY + HEADER_H + headerGap;
+		searchBox = new EditBox(this.font, panelX + pad, searchY, panelW - pad * 2, btnH, Component.literal("Search"));
 		searchBox.setHint(Component.literal("Search items..."));
 		searchBox.setResponder(v -> {
 			applyFilter(v);
@@ -104,9 +107,10 @@ public final class IconPickerScreen extends Screen {
 		addRenderableWidget(searchBox);
 
 		gridX = panelX + pad;
-		gridY = panelY + pad + btnH + searchGap;
+		gridY = searchY + btnH + searchGap;
 		gridW = panelW - pad * 2;
-		gridH = panelH - pad * 2 - (btnH + searchGap) - (btnH + searchGap);
+		int gridBottom = panelY + panelH - pad - btnH - searchGap;
+		gridH = Math.max(0, gridBottom - gridY);
 
 		cols = Math.max(1, gridW / cell);
 		visibleRows = Math.max(1, gridH / cell);
@@ -123,7 +127,13 @@ public final class IconPickerScreen extends Screen {
 	}
 
 	private int sc(int v) {
-		return Math.round(v * screenScale);
+		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
+		return v;
+	}
+
+	private int scCeil(int v) {
+		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
+		return v;
 	}
 
 	private void buildAllEntries() {
@@ -338,7 +348,7 @@ public final class IconPickerScreen extends Screen {
 	}
 
 	private int contextMenuTop(int h) {
-		int min = panelY + 24;
+		int min = panelY + HEADER_H + 4;
 		int max = panelY + panelH - h - 6;
 		return Math.min(Math.max(contextY, min), Math.max(min, max));
 	}
@@ -395,8 +405,8 @@ public final class IconPickerScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-		int mx = (int) Math.round(mouseX / screenScale);
-		int my = (int) Math.round(mouseY / screenScale);
+		int mx = (int) Math.floor(mouseX / screenScale);
+		int my = (int) Math.floor(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
@@ -404,14 +414,13 @@ public final class IconPickerScreen extends Screen {
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xC0101010);
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, 0x80202020);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, 0xFFFFFFFF);
-		guiGraphics.drawString(this.font, "Right-click an icon for options", panelX + (pad > 0 ? pad : PAD), panelY + 16, 0xA0FFFFFF, false);
 
 		super.render(guiGraphics, mx, my, delta);
 
 		// Grid
 		boolean overContext = isMouseOverContextMenu(mx, my);
 		int hoverIdx = (!overContext && isMouseOverGrid(mx, my)) ? indexAt(mx, my) : -1;
-		guiGraphics.enableScissor(sc(gridX), sc(gridY), sc(gridX + gridW), sc(gridY + gridH));
+		guiGraphics.enableScissor(sc(gridX), sc(gridY), scCeil(gridX + gridW), scCeil(gridY + gridH));
 		int start = scrollRow * cols;
 		int end = Math.min(cells.size(), start + (visibleRows + 1) * cols);
 		for (int i = start; i < end; i++) {

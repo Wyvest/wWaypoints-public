@@ -18,10 +18,12 @@ import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -52,6 +54,8 @@ public class WaypointListScreen extends Screen {
 	private static final int CONTEXT_PAD = 4;
 	private static final int CONTEXT_HPAD = 8;
 	private static final int GROUP_FOLD_BUTTON_W = 12;
+	private static final Identifier LOCK_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/lock.png");
+	private static Boolean lockIconPresent;
 
 	private final List<ListEntry> listEntries = new ArrayList<>();
 	private final Set<String> filteredIds = new HashSet<>();
@@ -107,6 +111,10 @@ public class WaypointListScreen extends Screen {
 	private EditBox xField;
 	private EditBox yField;
 	private EditBox zField;
+	private String createHintX;
+	private String createHintY;
+	private String createHintZ;
+	private boolean createHintsActive;
 	private CycleButton<DimensionOption> dimensionButton;
 	private DimensionOption menuDimension;
 
@@ -383,6 +391,9 @@ public class WaypointListScreen extends Screen {
 			}
 			if (selected != null) {
 				selected.setName(v != null ? v.trim() : "");
+				if (selected.getType() == Waypoint.Type.CLUMP) {
+					wWaypointsClient.waypointManager.markClumpDisplayNamesDirty();
+				}
 				markDirty();
 			}
 			updateActionButtons();
@@ -623,7 +634,13 @@ public class WaypointListScreen extends Screen {
 	}
 
 	private int sc(int v) {
-		return Math.round(v * screenScale);
+		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
+		return v;
+	}
+
+	private int scCeil(int v) {
+		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
+		return v;
 	}
 
 	private void applySearchFilter() {
@@ -871,11 +888,12 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		if (result.getType() == Waypoint.Type.CLUMP) {
+			result.setColor(wWaypointsClient.pickNewWaypointColor(Waypoint.Type.CLUMP));
 			ClumpIconChoice choice = mostCommonBlockIconForClump(result.getId(), result.getIconId());
 			if (choice != null) {
 				result.setIconId(choice.iconId);
-				wWaypointsClient.waypointManager.syncClumpMembersAppearance(result.getId(), result.getColor(), result.getIconId());
 			}
+			wWaypointsClient.waypointManager.syncClumpMembersAppearance(result.getId(), result.getColor(), result.getIconId());
 		}
 		if (commonGroupId != null && action != MultiAction.GROUP) {
 			Waypoint group = wWaypointsClient.waypointManager.getById(commonGroupId);
@@ -951,6 +969,9 @@ public class WaypointListScreen extends Screen {
 				continue;
 			}
 			waypoint.setLocked(lock);
+			if (lock && waypoint.getType() == Waypoint.Type.CLUMP) {
+				wWaypointsClient.waypointManager.setClumpOpen(waypoint.getId(), false);
+			}
 		}
 		wWaypointsClient.saveWaypoints();
 		rebuildList();
@@ -1028,18 +1049,6 @@ public class WaypointListScreen extends Screen {
 			created.setRenderThroughWallsOverride(createRenderThroughWallsOverride);
 		}
 		Waypoint toSelect = created;
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null && cfg.automaticClumpingAdjacentWaypoints) {
-			Waypoint clump = wWaypointsClient.waypointManager.clumpFrom(pos);
-			if (clump != null) {
-				ClumpIconChoice choice = mostCommonBlockIconForClump(clump.getId(), clump.getIconId());
-				if (choice != null) {
-					clump.setIconId(choice.iconId);
-					wWaypointsClient.waypointManager.syncClumpMembersAppearance(clump.getId(), clump.getColor(), clump.getIconId());
-				}
-				toSelect = clump;
-			}
-		}
 		wWaypointsClient.saveWaypoints();
 		applySearchFilter();
 		selectWaypoint(toSelect);
@@ -1245,14 +1254,16 @@ public class WaypointListScreen extends Screen {
 		dirty = false;
 		nameField.setValue("");
 
-		setCurrentHsv(0.0f, 0.0f, 1.0f, false);
+		WwConfig cfg = wWaypointsClient.getConfig();
+		int rgb = wWaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL);
+		float[] hsv = ColorUtil.rgbToHsv(rgb);
+		setCurrentHsv(hsv[0], hsv[1], hsv[2], false);
 		updateLabelTypeButtons();
+		clearCreateCoordHints();
 
 		if (fillFromPlayer && this.minecraft != null && this.minecraft.player != null) {
 			BlockPos pos = this.minecraft.player.blockPosition().below();
-			xField.setValue(Integer.toString(pos.getX()));
-			yField.setValue(Integer.toString(pos.getY()));
-			zField.setValue(Integer.toString(pos.getZ()));
+			applyCreateCoordHints(pos);
 		}
 
 		updateActionButtons();
@@ -1266,9 +1277,33 @@ public class WaypointListScreen extends Screen {
 		if (pos == null) {
 			return;
 		}
-		xField.setValue(Integer.toString(pos.getX()));
-		yField.setValue(Integer.toString(pos.getY()));
-		zField.setValue(Integer.toString(pos.getZ()));
+		applyCreateCoordHints(pos);
+	}
+
+	private void clearCreateCoordHints() {
+		createHintsActive = false;
+		createHintX = null;
+		createHintY = null;
+		createHintZ = null;
+		if (xField != null) xField.setHint(Component.literal("X"));
+		if (yField != null) yField.setHint(Component.literal("Y"));
+		if (zField != null) zField.setHint(Component.literal("Z"));
+	}
+
+	private void applyCreateCoordHints(BlockPos pos) {
+		if (pos == null || xField == null || yField == null || zField == null) {
+			return;
+		}
+		createHintsActive = true;
+		createHintX = Integer.toString(pos.getX());
+		createHintY = Integer.toString(pos.getY());
+		createHintZ = Integer.toString(pos.getZ());
+		xField.setValue("");
+		yField.setValue("");
+		zField.setValue("");
+		xField.setHint(Component.literal(createHintX));
+		yField.setHint(Component.literal(createHintY));
+		zField.setHint(Component.literal(createHintZ));
 	}
 
 	private void primaryAction() {
@@ -1284,6 +1319,8 @@ public class WaypointListScreen extends Screen {
 		selected = waypoint;
 		selectedSnapshot = SelectedSnapshot.from(waypoint);
 		dirty = false;
+
+		clearCreateCoordHints();
 
 		suppressFieldUpdates = true;
 		nameField.setValue(waypoint.getName() == null ? "" : waypoint.getName());
@@ -1324,30 +1361,11 @@ public class WaypointListScreen extends Screen {
 
 	private String formatWaypointLabel(Waypoint waypoint) {
 		if (waypoint.getType() == Waypoint.Type.GROUP) {
-			GroupData data = wWaypointsClient.waypointManager.getGroupData(waypoint.getId());
-			int count = 0;
-			if (data != null) {
-				for (String memberId : data.getMemberIds()) {
-					if (memberId != null && wWaypointsClient.waypointManager.getById(memberId) != null) {
-						count++;
-					}
-				}
-			}
 			String name = waypoint.getName() != null ? waypoint.getName().trim() : "";
-			String label = name.isEmpty() ? "Group" : name;
-			if (count > 0) {
-				label += " (" + count + ")";
-			}
-			return label;
+			return name.isEmpty() ? "Group" : name;
 		}
 		if (waypoint.getType() == Waypoint.Type.CLUMP) {
-			double[] avg = wWaypointsClient.waypointManager.clumpAverage(waypoint.getId());
-			String avgText = avg != null
-				? String.format(Locale.ROOT, "%.1f, %.1f, %.1f", avg[0], avg[1], avg[2])
-				: (waypoint.getX() + ", " + waypoint.getY() + ", " + waypoint.getZ());
-			String name = waypoint.getName() != null ? waypoint.getName().trim() : "";
-			String label = name.isEmpty() ? "Clump" : name;
-			return label + " (" + avgText + ")";
+			return wWaypointsClient.waypointManager.getClumpDisplayName(waypoint);
 		}
 
 		String coords = waypoint.getX() + ", " + waypoint.getY() + ", " + waypoint.getZ();
@@ -1356,6 +1374,46 @@ public class WaypointListScreen extends Screen {
 			return coords;
 		}
 		return name + " (" + coords + ")";
+	}
+
+	private int groupMemberCount(String groupId) {
+		if (groupId == null) {
+			return 0;
+		}
+		GroupData data = wWaypointsClient.waypointManager.getGroupData(groupId);
+		if (data == null) {
+			return 0;
+		}
+		int count = 0;
+		for (String memberId : data.getMemberIds()) {
+			if (memberId != null && wWaypointsClient.waypointManager.getById(memberId) != null) {
+				count++;
+			}
+		}
+		return count;
+	}
+
+	private String ellipsizeToWidth(String text, int maxWidthPx) {
+		if (text == null) {
+			return "";
+		}
+		if (maxWidthPx <= 0) {
+			return "";
+		}
+		if (this.font == null || this.font.width(text) <= maxWidthPx) {
+			return text;
+		}
+		String ellipsis = "...";
+		int ellW = this.font.width(ellipsis);
+		if (ellW >= maxWidthPx) {
+			// Best-effort fall back without ellipsis if there's no room.
+			return text;
+		}
+		String base = this.font.plainSubstrByWidth(text, Math.max(0, maxWidthPx - ellW));
+		if (base == null || base.isEmpty()) {
+			return ellipsis;
+		}
+		return base + ellipsis;
 	}
 
 	private String formatEntryLabel(ListEntry entry) {
@@ -1473,16 +1531,33 @@ public class WaypointListScreen extends Screen {
 
 	private boolean hasValidCoordinates() {
 		try {
-			if (xField.getValue().isBlank() || yField.getValue().isBlank() || zField.getValue().isBlank()) {
+			String xRaw = coordValueOrHint(xField, createHintX);
+			String yRaw = coordValueOrHint(yField, createHintY);
+			String zRaw = coordValueOrHint(zField, createHintZ);
+			if (xRaw.isBlank() || yRaw.isBlank() || zRaw.isBlank()) {
 				return false;
 			}
-			Integer.parseInt(xField.getValue().trim());
-			Integer.parseInt(yField.getValue().trim());
-			Integer.parseInt(zField.getValue().trim());
+			Integer.parseInt(xRaw);
+			Integer.parseInt(yRaw);
+			Integer.parseInt(zRaw);
 			return true;
 		} catch (NumberFormatException e) {
 			return false;
 		}
+	}
+
+	private String coordValueOrHint(EditBox field, String hint) {
+		if (field == null) {
+			return "";
+		}
+		String v = field.getValue();
+		if (v != null && !v.isBlank()) {
+			return v.trim();
+		}
+		if (selected == null && createHintsActive && hint != null && !hint.isBlank()) {
+			return hint;
+		}
+		return "";
 	}
 
 	private BlockPos readPosFromFields() {
@@ -1490,9 +1565,9 @@ public class WaypointListScreen extends Screen {
 			return null;
 		}
 		try {
-			int x = Integer.parseInt(xField.getValue().trim());
-			int y = Integer.parseInt(yField.getValue().trim());
-			int z = Integer.parseInt(zField.getValue().trim());
+			int x = Integer.parseInt(coordValueOrHint(xField, createHintX));
+			int y = Integer.parseInt(coordValueOrHint(yField, createHintY));
+			int z = Integer.parseInt(coordValueOrHint(zField, createHintZ));
 			return new BlockPos(x, y, z);
 		} catch (NumberFormatException e) {
 			return null;
@@ -1529,7 +1604,7 @@ public class WaypointListScreen extends Screen {
 
 		boolean showClumpTools = selected != null && selected.getType() == Waypoint.Type.CLUMP;
 		openClumpToggleButton.visible = showClumpTools;
-		openClumpToggleButton.active = showClumpTools;
+		openClumpToggleButton.active = showClumpTools && !selected.isLocked();
 		openClumpToggleButton.setMessage(openClumpLabel());
 
 		boolean showGroupTools = selectedType == Waypoint.Type.GROUP;
@@ -1624,14 +1699,23 @@ public class WaypointListScreen extends Screen {
 
 	private Component openClumpLabel() {
 		if (selected == null || selected.getType() != Waypoint.Type.CLUMP) {
-			return onOffLabel("Open Clump", false);
+			return onOffLabel("Edit Clump", false);
+		}
+		if (selected.isLocked()) {
+			return onOffLabel("Edit Clump", false);
 		}
 		boolean open = wWaypointsClient.waypointManager.isClumpOpen(selected.getId());
-		return onOffLabel("Open Clump", open);
+		return onOffLabel("Edit Clump", open);
 	}
 
 	private void toggleOpenClump() {
 		if (selected == null || selected.getType() != Waypoint.Type.CLUMP) {
+			return;
+		}
+		if (selected.isLocked()) {
+			wWaypointsClient.waypointManager.setClumpOpen(selected.getId(), false);
+			openClumpToggleButton.setMessage(openClumpLabel());
+			updateActionButtons();
 			return;
 		}
 		boolean open = wWaypointsClient.waypointManager.isClumpOpen(selected.getId());
@@ -1996,11 +2080,15 @@ public class WaypointListScreen extends Screen {
 			if (clump == null) {
 				return;
 			}
+			WwConfig cfg = wWaypointsClient.getConfig();
+			boolean openDefault = cfg == null || cfg.clumpEditDefault;
+			wWaypointsClient.waypointManager.setClumpOpen(clump.getId(), openDefault);
+			clump.setColor(wWaypointsClient.pickNewWaypointColor(Waypoint.Type.CLUMP));
 			ClumpIconChoice choice = mostCommonBlockIconForClump(clump.getId(), clump.getIconId());
 			if (choice != null) {
 				clump.setIconId(choice.iconId);
-				wWaypointsClient.waypointManager.syncClumpMembersAppearance(clump.getId(), clump.getColor(), clump.getIconId());
 			}
+			wWaypointsClient.waypointManager.syncClumpMembersAppearance(clump.getId(), clump.getColor(), clump.getIconId());
 			wWaypointsClient.saveWaypoints();
 			applySearchFilter();
 			selectWaypoint(clump);
@@ -2056,17 +2144,6 @@ public class WaypointListScreen extends Screen {
 			created.setRenderThroughWallsOverride(createRenderThroughWallsOverride);
 		}
 
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null && cfg.automaticClumpingAdjacentWaypoints) {
-			Waypoint clump = wWaypointsClient.waypointManager.clumpFrom(pos);
-			if (clump != null) {
-				ClumpIconChoice choice = mostCommonBlockIconForClump(clump.getId(), clump.getIconId());
-				if (choice != null) {
-					clump.setIconId(choice.iconId);
-					wWaypointsClient.waypointManager.syncClumpMembersAppearance(clump.getId(), clump.getColor(), clump.getIconId());
-				}
-			}
-		}
 		wWaypointsClient.saveWaypoints();
 		closeAfterCreate();
 	}
@@ -2393,7 +2470,8 @@ public class WaypointListScreen extends Screen {
 		guiGraphics.drawCenteredString(this.font, this.title, windowLeft + windowWidth / 2, windowTop + 8, 0xFFFFFFFF);
 
 		guiGraphics.fill(listLeft - 6, listTop - 10, listLeft + listWidth + 6, listTop + listHeight + 6, 0x2B000000);
-		guiGraphics.fill(detailsLeft - 6, detailsTop - 10, detailsLeft + detailsWidth + 6, panelBottom - 12, 0x2B000000);
+		int detailsBgTop = Math.max(windowTop + 24, detailsTop);
+		guiGraphics.fill(detailsLeft - 6, detailsBgTop, detailsLeft + detailsWidth + 6, panelBottom - 12, 0x2B000000);
 
 		renderLabelTypeButtons(guiGraphics, mx, my);
 		renderSettingsPanel(guiGraphics);
@@ -2847,7 +2925,7 @@ public class WaypointListScreen extends Screen {
 		int clipTop = listTop;
 		int clipRight = listLeft + listWidth;
 		int clipBottom = listTop + listHeight;
-		guiGraphics.enableScissor(sc(clipLeft), sc(clipTop), sc(clipRight), sc(clipBottom));
+		guiGraphics.enableScissor(sc(clipLeft), sc(clipTop), scCeil(clipRight), scCeil(clipBottom));
 
 		DropTarget dropTarget = draggingActive ? resolveDropTarget(mouseX, mouseY) : null;
 		ListEntry dropTargetEntry = dropTarget != null ? dropTarget.entry : null;
@@ -2921,9 +2999,32 @@ public class WaypointListScreen extends Screen {
 			}
 
 			String label = formatEntryLabel(entry);
+
+			int lockX = listLeft + listWidth - 18;
+			int lockY = rowY + 6;
+			boolean locked = entry.waypoint.isLocked();
+
+			int labelRightLimit = listLeft + listWidth - 6;
+			if (locked) {
+				labelRightLimit = lockX - 6;
+			}
+
+			if (entry.waypoint.getType() == Waypoint.Type.GROUP) {
+				int count = groupMemberCount(entry.waypoint.getId());
+				if (count > 0) {
+					String countText = Integer.toString(count);
+					int countW = this.font.width(countText);
+					int countRight = locked ? (lockX - 4) : (lockX + 10);
+					int countX = countRight - countW;
+					guiGraphics.drawString(this.font, Component.literal(countText), countX, rowY + 7, 0xFFBFC7D0, false);
+					labelRightLimit = countX - 6;
+				}
+				label = ellipsizeToWidth(label, labelRightLimit - textX);
+			}
+
 			guiGraphics.drawString(this.font, Component.literal(label), textX, rowY + 7, 0xFFE6E6E6, false);
-			if (entry.waypoint.isLocked()) {
-				guiGraphics.drawString(this.font, Component.literal("L"), listLeft + listWidth - 14, rowY + 7, 0xFFFFD166, false);
+			if (locked) {
+				renderLockIcon(guiGraphics, lockX, lockY, 10, 10, entry.waypoint.getColor());
 			}
 			y += listSpacing;
 		}
@@ -2951,6 +3052,30 @@ public class WaypointListScreen extends Screen {
 
 		guiGraphics.disableScissor();
 		renderListScrollbar(guiGraphics);
+	}
+
+	private static void renderLockIcon(GuiGraphics guiGraphics, int x, int y, int w, int h, int tintRgb) {
+		if (guiGraphics == null || w <= 0 || h <= 0) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null) {
+			return;
+		}
+		if (lockIconPresent == null) {
+			try {
+				lockIconPresent = mc.getResourceManager().getResource(LOCK_ICON_TEX).isPresent();
+			} catch (Throwable t) {
+				lockIconPresent = false;
+			}
+		}
+		if (!lockIconPresent) {
+			return;
+		}
+
+		int rgb = tintRgb & 0xFFFFFF;
+		int argb = 0xFF000000 | rgb;
+		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, LOCK_ICON_TEX, x, y, 0.0f, 0.0f, w, h, w, h, argb);
 	}
 
 	private void renderListScrollbar(GuiGraphics guiGraphics) {

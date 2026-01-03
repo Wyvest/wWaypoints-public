@@ -52,7 +52,10 @@ public class WwConfigStorage {
 		migrateLegacyConfigIfNeeded();
 		Path path = getPath();
 		if (!Files.exists(path)) {
-			return new WwConfig();
+			WwConfig cfg = new WwConfig();
+			migrateLabelDefaults(cfg);
+			applyUiScaleDefaultsFromSystem(null, cfg);
+			return cfg;
 		}
 		try (BufferedReader reader = Files.newBufferedReader(path)) {
 			JsonElement root = GSON.fromJson(reader, JsonElement.class);
@@ -60,6 +63,7 @@ public class WwConfigStorage {
 			loaded = loaded != null ? loaded : new WwConfig();
 			applyLegacyFields(root, loaded);
 			migrateLabelDefaults(loaded);
+			applyUiScaleDefaultsFromSystem(root, loaded);
 			return loaded;
 		} catch (Exception e) {
 			// Fallback to backup if present.
@@ -71,6 +75,7 @@ public class WwConfigStorage {
 					loaded = loaded != null ? loaded : new WwConfig();
 					applyLegacyFields(root, loaded);
 					migrateLabelDefaults(loaded);
+					applyUiScaleDefaultsFromSystem(root, loaded);
 					return loaded;
 				} catch (Exception ignored) {
 				}
@@ -102,6 +107,7 @@ public class WwConfigStorage {
 		}
 		applyLegacyFields(root, cfg);
 		migrateLabelDefaults(cfg);
+		applyUiScaleDefaultsFromSystem(root, cfg);
 		return cfg;
 	}
 
@@ -109,11 +115,55 @@ public class WwConfigStorage {
 		migrateLabelDefaults(cfg);
 	}
 
+	private static void applyUiScaleDefaultsFromSystem(JsonElement root, WwConfig cfg) {
+		if (cfg == null) {
+			return;
+		}
+		JsonObject obj = (root != null && root.isJsonObject()) ? root.getAsJsonObject() : null;
+		boolean missingIgnore = obj == null || !obj.has("ignoreMinecraftGuiScale");
+		boolean missingScale = obj == null || !obj.has("waypointMenuGuiScale");
+
+		if (missingIgnore) {
+			cfg.ignoreMinecraftGuiScale = true;
+		}
+		if (missingScale) {
+			cfg.waypointMenuGuiScale = recommendWaypointUiScale();
+		}
+
+		cfg.waypointMenuGuiScale = sanitizeWaypointMenuGuiScale(cfg.waypointMenuGuiScale);
+	}
+
+	private static float recommendWaypointUiScale() {
+		try {
+			net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+			if (mc != null && mc.getWindow() != null) {
+				int h = mc.getWindow().getScreenHeight();
+				// Requested defaults: 2 for 1080p, 3 for 1440p.
+				return h >= 1400 ? 3.0f : 2.0f;
+			}
+		} catch (Throwable ignored) {
+		}
+		return 2.0f;
+	}
+
 	private static void applyLegacyFields(JsonElement root, WwConfig cfg) {
 		if (cfg == null || root == null || !root.isJsonObject()) {
 			return;
 		}
 		JsonObject obj = root.getAsJsonObject();
+
+		// Migration: Random Colors boolean -> RandomColorsMode enum.
+		if (!obj.has("randomColorsMode")) {
+			if (obj.has("randomColors")) {
+				try {
+					boolean enabled = obj.get("randomColors").getAsBoolean();
+					cfg.randomColorsMode = enabled ? WwConfig.RandomColorsMode.ON : WwConfig.RandomColorsMode.OFF;
+				} catch (Exception ignored) {
+				}
+			} else if (cfg.randomColorsMode == null) {
+				cfg.randomColorsMode = WwConfig.RandomColorsMode.ON;
+			}
+		}
 
 		// Default: showDistance should be ON for new installs, but preserve explicit user choice.
 		if (!obj.has("showDistance")) {
@@ -195,9 +245,7 @@ public class WwConfigStorage {
 		}
 		sanitizePinnedIcons(cfg);
 
-		if (!(cfg.waypointMenuGuiScale >= 1.0f && cfg.waypointMenuGuiScale <= 5.0f)) {
-			cfg.waypointMenuGuiScale = 3.0f;
-		}
+		cfg.waypointMenuGuiScale = sanitizeWaypointMenuGuiScale(cfg.waypointMenuGuiScale);
 
 		if (cfg.labelStyle == null) {
 			cfg.labelStyle = WwConfig.LabelStyle.TEXT;
@@ -212,6 +260,10 @@ public class WwConfigStorage {
 
 		if (cfg.waypointRenderMode == null) {
 			cfg.waypointRenderMode = WwConfig.WaypointRenderMode.ALL;
+		}
+
+		if (cfg.randomColorsMode == null) {
+			cfg.randomColorsMode = WwConfig.RandomColorsMode.ON;
 		}
 
 		// These label behaviors are fixed now (kept out of settings UI).
@@ -261,8 +313,8 @@ public class WwConfigStorage {
 		if (cfg.labelFadeOutRange < 0.1f || cfg.labelFadeOutRange > 5.0f) {
 			cfg.labelFadeOutRange = 1.0f;
 		}
-		if (cfg.waypointScaleExponent < 0.05f || cfg.waypointScaleExponent > 2.0f) {
-			cfg.waypointScaleExponent = 0.35f;
+		if (!Double.isFinite(cfg.waypointScaleExponent) || cfg.waypointScaleExponent < 0.0 || cfg.waypointScaleExponent > 2.0) {
+			cfg.waypointScaleExponent = 0.25;
 		}
 
 		// Text shadow defaults (new in 0.0.3+). Use wrappers so we can detect "missing" vs user choice.
@@ -275,6 +327,16 @@ public class WwConfigStorage {
 		if (cfg.labelTextShadowDarkenMul < 0.05f || cfg.labelTextShadowDarkenMul > 1.0f) {
 			cfg.labelTextShadowDarkenMul = 0.45f;
 		}
+	}
+
+	private static float sanitizeWaypointMenuGuiScale(float v) {
+		if (!Float.isFinite(v)) {
+			return 3.0f;
+		}
+		int rounded = Math.round(v);
+		if (rounded < 1) rounded = 1;
+		if (rounded > 5) rounded = 5;
+		return (float) rounded;
 	}
 
 	private static void sanitizePinnedIcons(WwConfig cfg) {

@@ -21,12 +21,9 @@ public final class WwUiScale {
 		if (!(actual > 0.0)) {
 			return 1.0f;
 		}
-		float desired = cfg.waypointMenuGuiScale;
+		float desired = Math.round(cfg.waypointMenuGuiScale);
 		if (!(desired >= 1.0f && desired <= 5.0f)) {
 			desired = Mth.clamp(desired, 1.0f, 5.0f);
-			if (!(desired >= 1.0f && desired <= 5.0f)) {
-				desired = 3.0f;
-			}
 		}
 		float factor = (float) (desired / actual);
 		// Clamp to keep screens usable even with extreme GUI scale mismatches.

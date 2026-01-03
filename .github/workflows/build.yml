@@ -18,11 +18,12 @@ jobs:
         uses: actions/setup-java@v4
         with:
           java-version: '21'
-          distribution: 'microsoft'
+          distribution: 'temurin'
+          cache: 'gradle'
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
-        run: ./gradlew build
+        run: ./gradlew --no-daemon --stacktrace --warning-mode all build
       - name: capture build artifacts
         uses: actions/upload-artifact@v4
         with:

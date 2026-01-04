@@ -383,7 +383,6 @@ public class WaypointListScreen extends Screen {
 		y += 10 + rowGap;
 
 		nameField = new EditBox(this.font, detailsLeft, y, detailsWidth, fieldHeight, Component.literal("Name"));
-		nameField.setHint(Component.literal("Name (blank = quick)"));
 		nameField.setCentered(true);
 		nameField.setResponder(v -> {
 			if (suppressFieldUpdates) {
@@ -2486,6 +2485,7 @@ public class WaypointListScreen extends Screen {
 		renderHsvPicker(guiGraphics, mx, my);
 
 		super.render(guiGraphics, mx, my, delta);
+		renderCreateNamePlaceholder(guiGraphics);
 		renderCreateCoordPlaceholders(guiGraphics);
 
 		renderDimensionButtonIcon(guiGraphics);
@@ -2502,6 +2502,13 @@ public class WaypointListScreen extends Screen {
 		renderLabelTypeHint(guiGraphics);
 		renderLabelTypeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		guiGraphics.pose().popMatrix();
+	}
+
+	private void renderCreateNamePlaceholder(GuiGraphics guiGraphics) {
+		if (selected != null || nameField == null) {
+			return;
+		}
+		renderCreateCoordPlaceholder(guiGraphics, nameField, "Name (blank = quick)");
 	}
 
 	private void renderCreateCoordPlaceholders(GuiGraphics guiGraphics) {

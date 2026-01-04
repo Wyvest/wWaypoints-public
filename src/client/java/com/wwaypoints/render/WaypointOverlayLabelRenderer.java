@@ -587,11 +587,9 @@ public final class WaypointOverlayLabelRenderer {
 			contentH = font.lineHeight;
 		} else {
 			if (labelType == Waypoint.LabelType.INITIAL || wp.getIconLabelMode() == Waypoint.IconLabelMode.FIRST_LETTER) {
-				if (wp.getType() == Waypoint.Type.CLUMP && waypointManager != null) {
-					mainLetter = firstLetterOrW(waypointManager.getClumpDisplayName(wp));
-				} else {
-					mainLetter = wp.getFirstLetterOrW();
-				}
+				// For clumps with no user-provided name, render "W" (same rule as normal waypoints),
+				// even though the UI may show an auto-generated fallback display name like "Clump 1".
+				mainLetter = wp.getFirstLetterOrW();
 				contentW = Math.max(0, font.width(mainLetter));
 				contentH = font.lineHeight;
 			} else {

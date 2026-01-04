@@ -406,9 +406,6 @@ public class WaypointListScreen extends Screen {
 		xField = new EditBox(this.font, detailsLeft, y, coordWidth, fieldHeight, Component.literal("X"));
 		yField = new EditBox(this.font, detailsLeft + coordWidth + coordGap, y, coordWidth, fieldHeight, Component.literal("Y"));
 		zField = new EditBox(this.font, detailsLeft + (coordWidth + coordGap) * 2, y, coordWidth, fieldHeight, Component.literal("Z"));
-		xField.setHint(Component.literal("X"));
-		yField.setHint(Component.literal("Y"));
-		zField.setHint(Component.literal("Z"));
 		xField.setCentered(true);
 		yField.setCentered(true);
 		zField.setCentered(true);
@@ -614,6 +611,16 @@ public class WaypointListScreen extends Screen {
 			suppressFieldUpdates = false;
 			setCurrentHsv(prevHue, prevSat, prevVal, false);
 			updateLabelTypeButtons();
+
+			// Preserve the "create mode defaults" UX across screen re-inits (resize / GUI scale changes):
+			// if the coord fields are blank, restore the current-player coordinate hints instead of falling back to X/Y/Z.
+			if (this.minecraft != null && this.minecraft.player != null
+				&& (prevX == null || prevX.isBlank())
+				&& (prevY == null || prevY.isBlank())
+				&& (prevZ == null || prevZ.isBlank())
+			) {
+				applyCreateCoordHints(this.minecraft.player.blockPosition().below());
+			}
 		} else if (selected == null && !prevInitialized) {
 			if (initialCreatePos != null) {
 				enterCreateModeAt(initialCreatePos);
@@ -1285,9 +1292,9 @@ public class WaypointListScreen extends Screen {
 		createHintX = null;
 		createHintY = null;
 		createHintZ = null;
-		if (xField != null) xField.setHint(Component.literal("X"));
-		if (yField != null) yField.setHint(Component.literal("Y"));
-		if (zField != null) zField.setHint(Component.literal("Z"));
+		if (xField != null) xField.setHint(null);
+		if (yField != null) yField.setHint(null);
+		if (zField != null) zField.setHint(null);
 	}
 
 	private void applyCreateCoordHints(BlockPos pos) {
@@ -1301,9 +1308,9 @@ public class WaypointListScreen extends Screen {
 		xField.setValue("");
 		yField.setValue("");
 		zField.setValue("");
-		xField.setHint(Component.literal(createHintX));
-		yField.setHint(Component.literal(createHintY));
-		zField.setHint(Component.literal(createHintZ));
+		xField.setHint(null);
+		yField.setHint(null);
+		zField.setHint(null);
 	}
 
 	private void primaryAction() {
@@ -2479,6 +2486,7 @@ public class WaypointListScreen extends Screen {
 		renderHsvPicker(guiGraphics, mx, my);
 
 		super.render(guiGraphics, mx, my, delta);
+		renderCreateCoordPlaceholders(guiGraphics);
 
 		renderDimensionButtonIcon(guiGraphics);
 		renderIconButtonPreview(guiGraphics);
@@ -2494,6 +2502,27 @@ public class WaypointListScreen extends Screen {
 		renderLabelTypeHint(guiGraphics);
 		renderLabelTypeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		guiGraphics.pose().popMatrix();
+	}
+
+	private void renderCreateCoordPlaceholders(GuiGraphics guiGraphics) {
+		if (selected != null || xField == null || yField == null || zField == null) {
+			return;
+		}
+		renderCreateCoordPlaceholder(guiGraphics, xField, createHintsActive ? createHintX : "X");
+		renderCreateCoordPlaceholder(guiGraphics, yField, createHintsActive ? createHintY : "Y");
+		renderCreateCoordPlaceholder(guiGraphics, zField, createHintsActive ? createHintZ : "Z");
+	}
+
+	private void renderCreateCoordPlaceholder(GuiGraphics guiGraphics, EditBox field, String text) {
+		if (field == null || text == null || text.isBlank()) {
+			return;
+		}
+		if (!field.getValue().isBlank() || field.isFocused()) {
+			return;
+		}
+		int x = field.getX() + (field.getWidth() - this.font.width(text)) / 2;
+		int y = field.getY() + (field.getHeight() - 8) / 2;
+		guiGraphics.drawString(this.font, Component.literal(text), x, y, 0xFF555555, false);
 	}
 
 	private void renderStatusToast(GuiGraphics guiGraphics) {

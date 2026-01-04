@@ -361,21 +361,6 @@ public class WwSettingsScreen extends Screen {
 
 				y = addHeader(y, "Block Rendering");
 
-				AbstractSliderButton iconScaleSlider = new RangedFloatSlider(panelLeft, y, panelWidth, btnH,
-					() -> wWaypointsClient.getConfig().iconScale,
-					v -> {
-						wWaypointsClient.getConfig().iconScale = v;
-						wWaypointsClient.saveConfig();
-					},
-					0.5f,
-					4.0f,
-					0.1f,
-					v -> Component.literal(String.format(Locale.ROOT, "Waypoints Scale: %.1f", v))
-				);
-				addRenderableWidget(iconScaleSlider);
-				putTip(iconScaleSlider, "Global scale multiplier for waypoint visuals (labels + blocks).");
-				y += btnH + rowGap;
-
 				Button throughWallsToggleButton = Button.builder(onOffLabel("Blocks Through Walls", wWaypointsClient.getConfig().renderThroughWalls), b -> {
 					wWaypointsClient.getConfig().renderThroughWalls = !wWaypointsClient.getConfig().renderThroughWalls;
 					b.setMessage(onOffLabel("Blocks Through Walls", wWaypointsClient.getConfig().renderThroughWalls));
@@ -471,6 +456,21 @@ public class WwSettingsScreen extends Screen {
 				y += btnH + rowGap + 10;
 
 				y = addHeader(y, "Label Stylist");
+
+				AbstractSliderButton labelScaleSlider = new RangedFloatSlider(panelLeft, y, panelWidth, btnH,
+					() -> wWaypointsClient.getConfig().iconScale,
+					v -> {
+						wWaypointsClient.getConfig().iconScale = v;
+						wWaypointsClient.saveConfig();
+					},
+					0.5f,
+					4.0f,
+					0.1f,
+					v -> Component.literal(String.format(Locale.ROOT, "Label Scale: %.1f", v))
+				);
+				addRenderableWidget(labelScaleSlider);
+				putTip(labelScaleSlider, "Global scale multiplier for waypoint labels and icons.");
+				y += btnH + rowGap;
 
 				Button stylistButton = Button.builder(Component.literal("Open Label Stylist..."), b -> {
 					if (this.minecraft != null) {

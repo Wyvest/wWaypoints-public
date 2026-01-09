@@ -457,21 +457,6 @@ public class WwSettingsScreen extends Screen {
 
 				y = addHeader(y, "Label Stylist");
 
-				AbstractSliderButton labelScaleSlider = new RangedFloatSlider(panelLeft, y, panelWidth, btnH,
-					() -> wWaypointsClient.getConfig().iconScale,
-					v -> {
-						wWaypointsClient.getConfig().iconScale = v;
-						wWaypointsClient.saveConfig();
-					},
-					0.5f,
-					4.0f,
-					0.1f,
-					v -> Component.literal(String.format(Locale.ROOT, "Label Scale: %.1f", v))
-				);
-				addRenderableWidget(labelScaleSlider);
-				putTip(labelScaleSlider, "Global scale multiplier for waypoint labels and icons.");
-				y += btnH + rowGap;
-
 				Button stylistButton = Button.builder(Component.literal("Open Label Stylist..."), b -> {
 					if (this.minecraft != null) {
 						this.minecraft.setScreen(new WaypointStylistScreen(this));
@@ -498,6 +483,22 @@ public class WwSettingsScreen extends Screen {
 				putTip(groupCollapseDistanceSlider,
 					"When a waypoint is inside a group, it fades out past this distance.",
 					"Outside this range, the group marker renders instead (if configured).");
+				y += btnH + rowGap;
+
+				Button ignoreFovToggle = Button.builder(onOffLabel("Ignore FOV", wWaypointsClient.getConfig().ignoreFov), b -> {
+					WwConfig cfg = wWaypointsClient.getConfig();
+					cfg.ignoreFov = !cfg.ignoreFov;
+					if (cfg.ignoreFov) {
+						Minecraft mc = Minecraft.getInstance();
+						if (mc != null && mc.options != null) {
+							cfg.ignoreFovBaselineDeg = (float) mc.options.fov().get();
+						}
+					}
+					b.setMessage(onOffLabel("Ignore FOV", cfg.ignoreFov));
+					wWaypointsClient.saveConfig();
+				}).bounds(panelLeft, y, panelWidth, btnH).build();
+				addRenderableWidget(ignoreFovToggle);
+				putTip(ignoreFovToggle, "When ON, waypoint label scaling ignores FOV changes so zoom mods can zoom into waypoints.");
 				y += btnH + rowGap + 10;
 
 				y = addHeader(y, "Hide keybind threshold");
@@ -536,9 +537,9 @@ public class WwSettingsScreen extends Screen {
 					"The waypoint fades out and deletes when you get close.");
 				y += btnH + rowGap;
 
-				Button autoPickToggle = Button.builder(onOffLabel("Auto Pick creates waypoint", wWaypointsClient.getConfig().hopliteAutoPickCreatesWaypoint), b -> {
+				Button autoPickToggle = Button.builder(onOffLabel("Auto Pick Creates Waypoint", wWaypointsClient.getConfig().hopliteAutoPickCreatesWaypoint), b -> {
 					wWaypointsClient.getConfig().hopliteAutoPickCreatesWaypoint = !wWaypointsClient.getConfig().hopliteAutoPickCreatesWaypoint;
-					b.setMessage(onOffLabel("Auto Pick creates waypoint", wWaypointsClient.getConfig().hopliteAutoPickCreatesWaypoint));
+					b.setMessage(onOffLabel("Auto Pick Creates Waypoint", wWaypointsClient.getConfig().hopliteAutoPickCreatesWaypoint));
 					wWaypointsClient.saveConfig();
 				}).bounds(panelLeft, y, panelWidth, btnH).build();
 				addRenderableWidget(autoPickToggle);

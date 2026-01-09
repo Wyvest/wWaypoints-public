@@ -235,6 +235,24 @@ public final class WaypointStylistScreen extends Screen {
 		putTip(distanceSize, "Scales the distance text inside the distance box.");
 		y += btnH + rowGap;
 
+		AbstractSliderButton totalScale = new RangedFloatSlider(x, y, w, btnH,
+			() -> cfg.iconScale,
+			v -> {
+				cfg.iconScale = v;
+				saveAfterChange();
+			},
+			0.5f,
+			4.0f,
+			0.1f,
+			v -> Component.literal(String.format(Locale.ROOT, "Total Scale: %.1f", v))
+		);
+		addRenderableWidget(totalScale);
+		registerLeftScrollWidget(totalScale);
+		putTip(totalScale,
+			"Global multiplier applied on top of label size, distance size, and distance scaling.",
+			"Default: 1.0");
+		y += btnH + rowGap;
+
 		AbstractSliderButton exponent = new WaypointScaleExponentSlider(x, y, w, btnH,
 			() -> cfg.waypointScaleExponent,
 			v -> {
@@ -767,15 +785,13 @@ public final class WaypointStylistScreen extends Screen {
 	}
 
 	private static final class WaypointScaleExponentSlider extends AbstractSliderButton {
-		private static final double UI_MIN = 0.03;
+		private static final double UI_MIN = 0.01;
 		private static final double UI_MAX = 0.60;
 		private static final double LN_MIN = Math.log(UI_MIN);
 		private static final double LN_RANGE = Math.log(UI_MAX) - LN_MIN;
 
 		private final java.util.function.DoubleSupplier getter;
 		private final java.util.function.DoubleConsumer setter;
-		private boolean showOutOfRange;
-		private double outOfRangeExponent;
 
 		private WaypointScaleExponentSlider(
 			int x,
@@ -793,38 +809,23 @@ public final class WaypointStylistScreen extends Screen {
 
 		void refreshFromConfig() {
 			double exp = getter.getAsDouble();
-			showOutOfRange = exp < UI_MIN || exp > UI_MAX;
-			outOfRangeExponent = exp;
 			if (exp <= 0.0) {
-				this.value = 0.0;
-			} else if (exp <= UI_MIN) {
-				this.value = 0.0;
-			} else if (exp >= UI_MAX) {
-				this.value = 1.0;
-			} else {
-				this.value = exponentToSlider(exp);
+				exp = UI_MIN;
 			}
+			this.value = exponentToSlider(exp);
 			updateMessage();
 		}
 
 		@Override
 		protected void updateMessage() {
-			if (showOutOfRange && this.value > 1.0e-6 && this.value < 1.0 - 1.0e-6) {
-				showOutOfRange = false;
-			}
-
-			double exp = showOutOfRange ? outOfRangeExponent : sliderToExponent(this.value);
+			double exp = sliderToExponent(this.value);
 			int curve = (int) Math.round(exp * 100.0);
 			String msg = "Waypoint Scale Exponent: " + formatExponentForUi(exp) + " (Curve: " + curve + ")";
-			if (showOutOfRange) {
-				msg += " (outside slider range)";
-			}
 			this.setMessage(Component.literal(msg));
 		}
 
 		@Override
 		protected void applyValue() {
-			showOutOfRange = false;
 			double exp = sliderToExponent(this.value);
 			setter.accept(exp);
 		}

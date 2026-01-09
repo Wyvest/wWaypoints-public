@@ -126,7 +126,7 @@ public class WwConfig {
 	 * When ON, enables toggle-sneak improvements such as preserving toggle-sneak while screens are open and
 	 * improved right click interactions while toggle-sneaking.
 	 */
-	public boolean toggleSneakImprovements = false;
+	public boolean toggleSneakImprovements = true;
 
 	/**
 	 * Vanilla behavior: effects given with hideParticles=true also hide their HUD icon.
@@ -144,6 +144,14 @@ public class WwConfig {
 
 	/** Controls how aggressively waypoint visuals shrink with distance. */
 	public double waypointScaleExponent = 0.25;
+
+	/**
+	 * When enabled, waypoint label scaling ignores in-session FOV changes (e.g., zoom mods) so waypoints can be zoomed.
+	 * Default OFF: behavior follows current FOV.
+	 */
+	public boolean ignoreFov = false;
+	/** Baseline FOV (degrees) used when {@link #ignoreFov} is ON. */
+	public float ignoreFovBaselineDeg = 70.0f;
 
 	public enum HoldQuickbindMode {
 		PRECISION,

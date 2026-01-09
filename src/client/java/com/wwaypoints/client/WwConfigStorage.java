@@ -313,8 +313,14 @@ public class WwConfigStorage {
 		if (cfg.labelFadeOutRange < 0.1f || cfg.labelFadeOutRange > 5.0f) {
 			cfg.labelFadeOutRange = 1.0f;
 		}
-		if (!Double.isFinite(cfg.waypointScaleExponent) || cfg.waypointScaleExponent < 0.0 || cfg.waypointScaleExponent > 2.0) {
+		if (!Double.isFinite(cfg.waypointScaleExponent) || cfg.waypointScaleExponent <= 0.0) {
 			cfg.waypointScaleExponent = 0.25;
+		}
+		// Keep this within the in-game slider range.
+		cfg.waypointScaleExponent = Math.max(0.01, Math.min(0.60, cfg.waypointScaleExponent));
+
+		if (!Float.isFinite(cfg.ignoreFovBaselineDeg) || cfg.ignoreFovBaselineDeg < 10.0f || cfg.ignoreFovBaselineDeg > 170.0f) {
+			cfg.ignoreFovBaselineDeg = 70.0f;
 		}
 
 		// Text shadow defaults (new in 0.0.3+). Use wrappers so we can detect "missing" vs user choice.

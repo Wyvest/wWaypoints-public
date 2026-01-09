@@ -195,6 +195,8 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final float RANDOM_GREY_V_MAX = 0.80f;
 	private static final float RANDOM_GREY_MIN_V_DELTA = 0.12f;
 	private static final float RANDOM_GREY_JITTER = 0.04f;
+	private static final float RANDOM_CLUMP_V_MIN_CLUMPS_ONLY = 0.55f;
+	private static final float RANDOM_CLUMP_V_MAX_CLUMPS_ONLY = 0.92f;
 
 	private static float lastHue = Float.NaN;
 	private static float lastHue2 = Float.NaN;
@@ -212,6 +214,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		if (mode == WwConfig.RandomColorsMode.CLUMPS_ONLY && !isClump) {
 			return userDefaultSingleColor(cfg);
+		}
+		if (mode == WwConfig.RandomColorsMode.CLUMPS_ONLY && isClump) {
+			return pickClumpsOnlyClumpColor();
 		}
 		return pickOnModeColor(isClump);
 	}
@@ -247,6 +252,14 @@ public class wWaypointsClient implements ClientModInitializer {
 		float hue = pickHueUnbiased();
 		float saturation = clump ? randomBetween(0.80f, 1.00f) : randomBetween(0.45f, 0.65f);
 		float value = clump ? randomBetween(0.80f, 0.95f) : randomBetween(0.90f, 1.00f);
+		return net.minecraft.util.Mth.hsvToRgb(hue / 360.0f, saturation, value) & 0xFFFFFF;
+	}
+
+	private static int pickClumpsOnlyClumpColor() {
+		float hue = pickHueUnbiased();
+		float saturation = randomBetween(0.80f, 1.00f);
+		// Extend the existing clump range downward so CLUMPS_ONLY can produce some darker colors without going near-black.
+		float value = randomBetween(RANDOM_CLUMP_V_MIN_CLUMPS_ONLY, RANDOM_CLUMP_V_MAX_CLUMPS_ONLY);
 		return net.minecraft.util.Mth.hsvToRgb(hue / 360.0f, saturation, value) & 0xFFFFFF;
 	}
 
@@ -735,6 +748,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(currentDimensionId));
 			waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
 			LOGGER.debug("Loaded {} waypoints for world {}", loaded.waypoints().size(), currentWorldId);
+			migrateLegacyRenderThroughWallsDefaults();
 			// Persist any on-load cleanup (e.g., removing legacy trap entries).
 			saveWaypoints();
 		});
@@ -1518,6 +1532,29 @@ public class wWaypointsClient implements ClientModInitializer {
 		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(canonical));
 		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
 		activeDimensionId = canonical;
+		if (migrateLegacyRenderThroughWallsDefaults()) {
+			saveWaypoints();
+		}
+	}
+
+	private static boolean migrateLegacyRenderThroughWallsDefaults() {
+		WwConfig cfg = getConfig();
+		boolean global = cfg != null && cfg.renderThroughWalls;
+		boolean changed = false;
+		List<Waypoint> waypoints = waypointManager.getInternal();
+		for (Waypoint wp : waypoints) {
+			if (wp == null) {
+				continue;
+			}
+			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP && wp.getType() != Waypoint.Type.GROUP) {
+				continue;
+			}
+			if (!wp.hasRenderThroughWallsOverride()) {
+				wp.setRenderThroughWallsOverride(global);
+				changed = true;
+			}
+		}
+		return changed;
 	}
 
 	private static void clearWaypointMenuDimensionOverride(Minecraft client) {
@@ -2391,6 +2428,12 @@ public class wWaypointsClient implements ClientModInitializer {
 			ClumpData.Member removed = waypointManager.removeMemberFromClump(quickWaypointPaintClumpId, TMP_QUICK_POS);
 			if (removed != null) {
 				quickWaypointPaintDirty = true;
+				if (data.size() <= 0) {
+					// If the clump is fully erased, remove it immediately so no "origin" block can re-render mid-hold.
+					waypointManager.removeWaypoint(clump);
+					quickWaypointPaintClumpId = null;
+					quickWaypointPaintOwnClump = false;
+				}
 			}
 			return;
 		}
@@ -2449,11 +2492,17 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void finishQuickWaypointPaintSession() {
 		if (quickWaypointPaintClumpId == null) {
+			if (quickWaypointPaintDirty) {
+				saveWaypoints();
+			}
 			return;
 		}
 		Waypoint clump = waypointManager.getById(quickWaypointPaintClumpId);
 		ClumpData data = clump != null ? waypointManager.getClumpData(quickWaypointPaintClumpId) : null;
 		if (clump == null || data == null || clump.getType() != Waypoint.Type.CLUMP) {
+			if (quickWaypointPaintDirty) {
+				saveWaypoints();
+			}
 			return;
 		}
 		if (data.size() <= 0) {

@@ -340,6 +340,15 @@ public class WaypointListScreen extends Screen {
 			(btn, value) -> {
 				menuDimension = value;
 				wWaypointsClient.setWaypointMenuDimensionOverride(value.dimensionId);
+				// Switching dimensions should feel like opening a fresh list: reset list state/selection/scroll.
+				contextMenuOpen = false;
+				draggingActive = false;
+				draggingEntry = null;
+				marqueeActive = false;
+				marqueeDragging = false;
+				foldedGroupIds.clear();
+				listScroll = 0.0;
+				detailsScroll = 0.0;
 				clearMultiSelection();
 				selected = null;
 				selectedSnapshot = null;
@@ -383,6 +392,8 @@ public class WaypointListScreen extends Screen {
 		y += 10 + rowGap;
 
 		nameField = new EditBox(this.font, detailsLeft, y, detailsWidth, fieldHeight, Component.literal("Name"));
+		nameField.setHint(Component.empty());
+		nameField.setSuggestion("");
 		nameField.setCentered(true);
 		nameField.setResponder(v -> {
 			if (suppressFieldUpdates) {
@@ -402,9 +413,15 @@ public class WaypointListScreen extends Screen {
 
 		int coordGap = 6;
 		int coordWidth = (detailsWidth - coordGap * 2) / 3;
-		xField = new EditBox(this.font, detailsLeft, y, coordWidth, fieldHeight, Component.literal("X"));
-		yField = new EditBox(this.font, detailsLeft + coordWidth + coordGap, y, coordWidth, fieldHeight, Component.literal("Y"));
-		zField = new EditBox(this.font, detailsLeft + (coordWidth + coordGap) * 2, y, coordWidth, fieldHeight, Component.literal("Z"));
+		xField = new EditBox(this.font, detailsLeft, y, coordWidth, fieldHeight, Component.empty());
+		yField = new EditBox(this.font, detailsLeft + coordWidth + coordGap, y, coordWidth, fieldHeight, Component.empty());
+		zField = new EditBox(this.font, detailsLeft + (coordWidth + coordGap) * 2, y, coordWidth, fieldHeight, Component.empty());
+		xField.setHint(Component.empty());
+		yField.setHint(Component.empty());
+		zField.setHint(Component.empty());
+		xField.setSuggestion("");
+		yField.setSuggestion("");
+		zField.setSuggestion("");
 		xField.setCentered(true);
 		yField.setCentered(true);
 		zField.setCentered(true);
@@ -637,6 +654,36 @@ public class WaypointListScreen extends Screen {
 	public void tick() {
 		super.tick();
 		maybeAutoSave();
+		refreshCreateCoordPlaceholders();
+	}
+
+	private void refreshCreateCoordPlaceholders() {
+		if (selected != null || !createHintsActive) {
+			return;
+		}
+		refreshCreateCoordPlaceholder(xField, createHintX);
+		refreshCreateCoordPlaceholder(yField, createHintY);
+		refreshCreateCoordPlaceholder(zField, createHintZ);
+	}
+
+	private void refreshCreateCoordPlaceholder(EditBox field, String fallback) {
+		if (field == null || fallback == null || fallback.isBlank()) {
+			return;
+		}
+		String v = field.getValue();
+		boolean blank = v == null || v.isBlank();
+		if (blank) {
+			if (field.isFocused()) {
+				field.setSuggestion(fallback);
+			} else {
+				suppressFieldUpdates = true;
+				field.setValue(fallback);
+				suppressFieldUpdates = false;
+				field.setSuggestion("");
+			}
+		} else {
+			field.setSuggestion("");
+		}
 	}
 
 	private int sc(int v) {
@@ -1261,6 +1308,7 @@ public class WaypointListScreen extends Screen {
 		nameField.setValue("");
 
 		WwConfig cfg = wWaypointsClient.getConfig();
+		createRenderThroughWallsOverride = cfg != null ? cfg.renderThroughWalls : Boolean.FALSE;
 		int rgb = wWaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL);
 		float[] hsv = ColorUtil.rgbToHsv(rgb);
 		setCurrentHsv(hsv[0], hsv[1], hsv[2], false);
@@ -1291,9 +1339,18 @@ public class WaypointListScreen extends Screen {
 		createHintX = null;
 		createHintY = null;
 		createHintZ = null;
-		if (xField != null) xField.setHint(null);
-		if (yField != null) yField.setHint(null);
-		if (zField != null) zField.setHint(null);
+		if (xField != null) {
+			xField.setHint(Component.empty());
+			xField.setSuggestion("");
+		}
+		if (yField != null) {
+			yField.setHint(Component.empty());
+			yField.setSuggestion("");
+		}
+		if (zField != null) {
+			zField.setHint(Component.empty());
+			zField.setSuggestion("");
+		}
 	}
 
 	private void applyCreateCoordHints(BlockPos pos) {
@@ -1304,12 +1361,15 @@ public class WaypointListScreen extends Screen {
 		createHintX = Integer.toString(pos.getX());
 		createHintY = Integer.toString(pos.getY());
 		createHintZ = Integer.toString(pos.getZ());
-		xField.setValue("");
-		yField.setValue("");
-		zField.setValue("");
-		xField.setHint(null);
-		yField.setHint(null);
-		zField.setHint(null);
+		xField.setValue(createHintX);
+		yField.setValue(createHintY);
+		zField.setValue(createHintZ);
+		xField.setHint(Component.empty());
+		yField.setHint(Component.empty());
+		zField.setHint(Component.empty());
+		xField.setSuggestion("");
+		yField.setSuggestion("");
+		zField.setSuggestion("");
 	}
 
 	private void primaryAction() {
@@ -1783,13 +1843,9 @@ public class WaypointListScreen extends Screen {
 
 	private Component renderThroughBlocksLabel() {
 		boolean global = wWaypointsClient.getConfig().renderThroughWalls;
-		boolean overridden = selected != null ? selected.hasRenderThroughWallsOverride() : (createRenderThroughWallsOverride != null);
 		boolean value = selected != null
 			? (selected.hasRenderThroughWallsOverride() ? Boolean.TRUE.equals(selected.getRenderThroughWallsOverride()) : global)
 			: (createRenderThroughWallsOverride != null ? Boolean.TRUE.equals(createRenderThroughWallsOverride) : global);
-		if (!overridden) {
-			return onOffLabel("Render Through Blocks (Default)", value);
-		}
 		return onOffLabel("Render Through Blocks", value);
 	}
 
@@ -1841,24 +1897,14 @@ public class WaypointListScreen extends Screen {
 	}
 
 	private void toggleRenderThroughBlocks() {
-		Boolean cur = selected != null ? selected.getRenderThroughWallsOverride() : createRenderThroughWallsOverride;
-		Boolean next;
-		if (cur == null) {
-			next = Boolean.TRUE;
-		} else if (Boolean.TRUE.equals(cur)) {
-			next = Boolean.FALSE;
-		} else {
-			next = null;
-		}
+		boolean global = wWaypointsClient.getConfig().renderThroughWalls;
 		if (selected != null) {
-			if (next == null) {
-				selected.clearRenderThroughWallsOverride();
-			} else {
-				selected.setRenderThroughWallsOverride(next);
-			}
+			boolean cur = selected.hasRenderThroughWallsOverride() ? Boolean.TRUE.equals(selected.getRenderThroughWallsOverride()) : global;
+			selected.setRenderThroughWallsOverride(!cur);
 			wWaypointsClient.saveWaypoints();
 		} else {
-			createRenderThroughWallsOverride = next;
+			boolean cur = createRenderThroughWallsOverride != null ? Boolean.TRUE.equals(createRenderThroughWallsOverride) : global;
+			createRenderThroughWallsOverride = !cur;
 		}
 		updateActionButtons();
 	}
@@ -2483,10 +2529,9 @@ public class WaypointListScreen extends Screen {
 		renderSettingsPanel(guiGraphics);
 
 		renderHsvPicker(guiGraphics, mx, my);
+		renderNamePlaceholder(guiGraphics);
 
 		super.render(guiGraphics, mx, my, delta);
-		renderCreateNamePlaceholder(guiGraphics);
-		renderCreateCoordPlaceholders(guiGraphics);
 
 		renderDimensionButtonIcon(guiGraphics);
 		renderIconButtonPreview(guiGraphics);
@@ -2499,37 +2544,37 @@ public class WaypointListScreen extends Screen {
 
 		guiGraphics.drawString(this.font, Component.literal("Waypoint List"), listLeft, sectionTitleY, 0xFFEAEAEA, false);
 		renderModeHint(guiGraphics);
+		renderCreateCoordHint(guiGraphics);
 		renderLabelTypeHint(guiGraphics);
 		renderLabelTypeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		guiGraphics.pose().popMatrix();
 	}
 
-	private void renderCreateNamePlaceholder(GuiGraphics guiGraphics) {
-		if (selected != null || nameField == null) {
+	private void renderCreateCoordHint(GuiGraphics guiGraphics) {
+		if (guiGraphics == null || selected != null || !createHintsActive) {
 			return;
 		}
-		renderCreateCoordPlaceholder(guiGraphics, nameField, "Name (blank = quick)");
+		if (xField == null || yField == null || zField == null || !xField.visible) {
+			return;
+		}
+		if (!createCoordsMatchCurrent()) {
+			return;
+		}
+		int y = xField.getY() + xField.getHeight() + 2;
+		guiGraphics.drawString(this.font, Component.literal("Current coords (editable)"), detailsLeft, y, 0xFF8FA0B3, false);
 	}
 
-	private void renderCreateCoordPlaceholders(GuiGraphics guiGraphics) {
-		if (selected != null || xField == null || yField == null || zField == null) {
-			return;
+	private boolean createCoordsMatchCurrent() {
+		if (!createHintsActive || selected != null || xField == null || yField == null || zField == null) {
+			return false;
 		}
-		renderCreateCoordPlaceholder(guiGraphics, xField, createHintsActive ? createHintX : "X");
-		renderCreateCoordPlaceholder(guiGraphics, yField, createHintsActive ? createHintY : "Y");
-		renderCreateCoordPlaceholder(guiGraphics, zField, createHintsActive ? createHintZ : "Z");
-	}
-
-	private void renderCreateCoordPlaceholder(GuiGraphics guiGraphics, EditBox field, String text) {
-		if (field == null || text == null || text.isBlank()) {
-			return;
-		}
-		if (!field.getValue().isBlank() || field.isFocused()) {
-			return;
-		}
-		int x = field.getX() + (field.getWidth() - this.font.width(text)) / 2;
-		int y = field.getY() + (field.getHeight() - 8) / 2;
-		guiGraphics.drawString(this.font, Component.literal(text), x, y, 0xFF555555, false);
+		String x = xField.getValue();
+		String y = yField.getValue();
+		String z = zField.getValue();
+		return x != null && y != null && z != null
+			&& x.trim().equals(createHintX)
+			&& y.trim().equals(createHintY)
+			&& z.trim().equals(createHintZ);
 	}
 
 	private void renderStatusToast(GuiGraphics guiGraphics) {
@@ -2763,6 +2808,20 @@ public class WaypointListScreen extends Screen {
 		}
 		guiGraphics.drawString(this.font, Component.literal(title), detailsLeft, modeHintY, 0xFF4C9AFF, false);
 		guiGraphics.drawString(this.font, Component.literal(body), detailsLeft, modeHintY + 10, 0xFF8FA0B3, false);
+	}
+
+	private void renderNamePlaceholder(GuiGraphics guiGraphics) {
+		if (guiGraphics == null || this.font == null || nameField == null || !nameField.visible) {
+			return;
+		}
+		String v = nameField.getValue();
+		if (v != null && !v.isBlank()) {
+			return;
+		}
+		String placeholder = "exampleName (blank = quick)";
+		int x = nameField.getX() + (nameField.getWidth() - this.font.width(placeholder)) / 2;
+		int y = nameField.getY() + (nameField.getHeight() - 8) / 2;
+		guiGraphics.drawString(this.font, Component.literal(placeholder), x, y, 0xFF8FA0B3, false);
 	}
 
 	private void renderHsvPicker(GuiGraphics guiGraphics, int mouseX, int mouseY) {

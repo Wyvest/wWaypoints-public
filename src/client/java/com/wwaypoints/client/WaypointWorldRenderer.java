@@ -1841,6 +1841,8 @@ public final class WaypointWorldRenderer {
 
 	private static final class LabelRenderSettings {
 		final boolean useFovUnitsPerPixel;
+		final boolean ignoreFov;
+		final float ignoreFovBaselineDeg;
 		final float eyeOffset;
 		final float contentSizePixels;
 		final float bgPadPx;
@@ -1861,6 +1863,8 @@ public final class WaypointWorldRenderer {
 
 		private LabelRenderSettings(
 			boolean useFovUnitsPerPixel,
+			boolean ignoreFov,
+			float ignoreFovBaselineDeg,
 			float eyeOffset,
 			float contentSizePixels,
 			float bgPadPx,
@@ -1880,6 +1884,8 @@ public final class WaypointWorldRenderer {
 			ItemDisplayContext itemDisplayContext
 		) {
 			this.useFovUnitsPerPixel = useFovUnitsPerPixel;
+			this.ignoreFov = ignoreFov;
+			this.ignoreFovBaselineDeg = ignoreFovBaselineDeg;
 			this.eyeOffset = eyeOffset;
 			this.contentSizePixels = contentSizePixels;
 			this.bgPadPx = bgPadPx;
@@ -1903,6 +1909,8 @@ public final class WaypointWorldRenderer {
 			if (cfg == null) {
 				return new LabelRenderSettings(
 					true,
+					false,
+					70.0f,
 					ICON_EYE_OFFSET,
 					ICON_SIZE_PIXELS,
 					ICON_BG_PAD,
@@ -1927,6 +1935,8 @@ public final class WaypointWorldRenderer {
 			int bgAlpha = opacityPercentToAlpha(Mth.clamp(cfg.labelOpacityPercent, 0, 100), 255);
 			return new LabelRenderSettings(
 				true,
+				cfg.ignoreFov,
+				cfg.ignoreFovBaselineDeg,
 				cfg.labelEyeOffset,
 					31.0f,
 				Math.max(0.0f, cfg.labelBgPad),
@@ -1951,6 +1961,12 @@ public final class WaypointWorldRenderer {
 			if (useFovUnitsPerPixel) {
 				int screenH = mc != null ? mc.getWindow().getHeight() : 0;
 				float fovDeg = mc != null ? (float) mc.options.fov().get() : 70.0f;
+				if (ignoreFov) {
+					float baseline = ignoreFovBaselineDeg;
+					if (baseline > 0.01f) {
+						fovDeg = baseline;
+					}
+				}
 				float d = clampScaleDistance(distance);
 				return (float) (2.0 * Math.tan((fovDeg * Mth.DEG_TO_RAD) / 2.0) * d / Math.max(1, screenH));
 			}

@@ -97,7 +97,7 @@ public class WwConfig {
 	public RandomColorsMode randomColorsMode = RandomColorsMode.ON;
 
 	/** Saved preview color from Label Stylist (0xRRGGBB). -1 means unset (use white). */
-	public int labelStylistPreviewColorRgb = 0x3B82F6;
+	public int labelStylistPreviewColorRgb = 0xFFFFFF;
 
 	/**
 	 * When enabled, waypoint-related screens ignore Minecraft's GUI scale and use the configured scale instead.

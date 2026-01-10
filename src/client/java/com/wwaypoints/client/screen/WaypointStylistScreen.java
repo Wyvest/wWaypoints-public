@@ -165,9 +165,9 @@ public final class WaypointStylistScreen extends Screen {
 		putTip(labelType, "Sets the default label type for newly created waypoints.", "Preview updates live.");
 		y += btnH + rowGap;
 
-		Button showDistance = Button.builder(onOffLabel("Show Distance (Default)", cfg.showDistance), b -> {
+		Button showDistance = Button.builder(onOffLabel("Show Distance", cfg.showDistance), b -> {
 			cfg.showDistance = !cfg.showDistance;
-			b.setMessage(onOffLabel("Show Distance (Default)", cfg.showDistance));
+			b.setMessage(onOffLabel("Show Distance", cfg.showDistance));
 			saveAfterChange();
 		}).bounds(x, y, w, btnH).build();
 		addRenderableWidget(showDistance);
@@ -328,17 +328,6 @@ public final class WaypointStylistScreen extends Screen {
 		hsvHueY = hsvHueBaseY;
 		hsvHueWidth = WwUiScale.s(12, ui, 8);
 		y += pickerSize + WwUiScale.s(10, ui, 6);
-
-		Button resetPreviewColor = Button.builder(Component.literal("Reset Default Color"), b -> {
-			previewHueDeg = 210.0f;
-			previewS = 0.65f;
-			previewV = 0.85f;
-			onPreviewColorChanged();
-		}).bounds(x, y, w, btnH).build();
-		addRenderableWidget(resetPreviewColor);
-		registerLeftScrollWidget(resetPreviewColor);
-		putTip(resetPreviewColor, "Preview-only: does not change any stored waypoint colors.");
-		y += btnH + rowGap;
 
 		Button resetGlobalButton = Button.builder(Component.literal("Reset Defaults"), b -> {
 			resetDefaults();

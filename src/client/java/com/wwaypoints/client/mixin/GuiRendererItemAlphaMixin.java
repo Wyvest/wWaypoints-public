@@ -35,7 +35,7 @@ public class GuiRendererItemAlphaMixin {
 		if (a < 0) a = 0;
 		if (a > 255) a = 255;
 
-		// Item atlas blits use GUI_TEXTURED_PREMULTIPLIED_ALPHA, so the tint color must be premultiplied.
-		args.set(11, (a << 24) | (a << 16) | (a << 8) | a);
+		// Apply fade by alpha only (do not tint RGB), and avoid leaking state to other renders.
+		args.set(11, (a << 24) | 0xFFFFFF);
 	}
 }

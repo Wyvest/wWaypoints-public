@@ -21,7 +21,12 @@ public class GuiRendererItemAlphaMixin {
 			synchronized (GuiRendererItemAlphaMixin.class) {
 				if (!PREMUL_PIPELINE_CHECKED) {
 					try {
-						Class<?> renderPipelines = Class.forName("net.minecraft.client.gui.render.RenderPipelines");
+						Class<?> renderPipelines;
+						try {
+							renderPipelines = Class.forName("net.minecraft.client.renderer.RenderPipelines");
+						} catch (Throwable ignored) {
+							renderPipelines = Class.forName("net.minecraft.client.gui.render.RenderPipelines");
+						}
 						Field field = renderPipelines.getField("GUI_TEXTURED_PREMULTIPLIED_ALPHA");
 						Object value = field.get(null);
 						if (value instanceof RenderPipeline rp) {

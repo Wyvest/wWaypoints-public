@@ -115,6 +115,7 @@ public class WaypointListScreen extends Screen {
 	private String createHintY;
 	private String createHintZ;
 	private boolean createHintsActive;
+	private static final int HINT_TEXT_RGB = 0xFF9E9E9E;
 	private CycleButton<DimensionOption> dimensionButton;
 	private DimensionOption menuDimension;
 
@@ -1325,18 +1326,9 @@ public class WaypointListScreen extends Screen {
 		createHintX = null;
 		createHintY = null;
 		createHintZ = null;
-		if (xField != null) {
-			xField.setHint(Component.empty());
-			xField.setSuggestion("");
-		}
-		if (yField != null) {
-			yField.setHint(Component.empty());
-			yField.setSuggestion("");
-		}
-		if (zField != null) {
-			zField.setHint(Component.empty());
-			zField.setSuggestion("");
-		}
+		if (xField != null) xField.setSuggestion("");
+		if (yField != null) yField.setSuggestion("");
+		if (zField != null) zField.setSuggestion("");
 	}
 
 	private void applyCreateCoordHints(BlockPos pos) {
@@ -1347,19 +1339,9 @@ public class WaypointListScreen extends Screen {
 		String nextX = Integer.toString(pos.getX());
 		String nextY = Integer.toString(pos.getY());
 		String nextZ = Integer.toString(pos.getZ());
-		if (nextX.equals(createHintX) && nextY.equals(createHintY) && nextZ.equals(createHintZ)) {
-			return;
-		}
 		createHintX = nextX;
 		createHintY = nextY;
 		createHintZ = nextZ;
-		ChatFormatting hintColor = ChatFormatting.DARK_GRAY;
-		xField.setHint(Component.literal(createHintX).withStyle(hintColor));
-		yField.setHint(Component.literal(createHintY).withStyle(hintColor));
-		zField.setHint(Component.literal(createHintZ).withStyle(hintColor));
-		xField.setSuggestion("");
-		yField.setSuggestion("");
-		zField.setSuggestion("");
 	}
 
 	private void primaryAction() {
@@ -2519,9 +2501,10 @@ public class WaypointListScreen extends Screen {
 		renderSettingsPanel(guiGraphics);
 
 		renderHsvPicker(guiGraphics, mx, my);
-		renderNamePlaceholder(guiGraphics);
 
 		super.render(guiGraphics, mx, my, delta);
+		renderNamePlaceholder(guiGraphics);
+		renderCreateCoordHints(guiGraphics);
 
 		renderDimensionButtonIcon(guiGraphics);
 		renderIconButtonPreview(guiGraphics);
@@ -2537,6 +2520,33 @@ public class WaypointListScreen extends Screen {
 		renderLabelTypeHint(guiGraphics);
 		renderLabelTypeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		guiGraphics.pose().popMatrix();
+	}
+
+	private void renderCreateCoordHints(GuiGraphics guiGraphics) {
+		if (guiGraphics == null || this.font == null || selected != null || !createHintsActive) {
+			return;
+		}
+		if (xField == null || yField == null || zField == null || !xField.visible) {
+			return;
+		}
+		renderCenteredHint(guiGraphics, xField, createHintX);
+		renderCenteredHint(guiGraphics, yField, createHintY);
+		renderCenteredHint(guiGraphics, zField, createHintZ);
+	}
+
+	private void renderCenteredHint(GuiGraphics guiGraphics, EditBox field, String hint) {
+		if (guiGraphics == null || this.font == null || field == null || hint == null || hint.isBlank()) {
+			return;
+		}
+		String v = field.getValue();
+		if (v != null && !v.isBlank()) {
+			return;
+		}
+		int innerX = field.getX() + (field.isBordered() ? 4 : 0);
+		int innerW = field.getInnerWidth();
+		int x = innerX + Math.max(0, (innerW - this.font.width(hint)) / 2);
+		int y = field.isBordered() ? field.getY() + (field.getHeight() - 8) / 2 : field.getY();
+		guiGraphics.drawString(this.font, Component.literal(hint), x, y, HINT_TEXT_RGB, false);
 	}
 
 	private void renderStatusToast(GuiGraphics guiGraphics) {
@@ -2769,21 +2779,26 @@ public class WaypointListScreen extends Screen {
 			body = "Changes auto-save; use New Waypoint to start fresh";
 		}
 		guiGraphics.drawString(this.font, Component.literal(title), detailsLeft, modeHintY, 0xFF4C9AFF, false);
-		guiGraphics.drawString(this.font, Component.literal(body), detailsLeft, modeHintY + 10, 0xFF8FA0B3, false);
+		guiGraphics.drawString(this.font, Component.literal(body), detailsLeft, modeHintY + 10, HINT_TEXT_RGB, false);
 	}
 
 	private void renderNamePlaceholder(GuiGraphics guiGraphics) {
 		if (guiGraphics == null || this.font == null || nameField == null || !nameField.visible) {
 			return;
 		}
+		if (nameField.isFocused()) {
+			return;
+		}
 		String v = nameField.getValue();
 		if (v != null && !v.isBlank()) {
 			return;
 		}
-		String placeholder = "exampleName (blank = quick)";
-		int x = nameField.getX() + (nameField.getWidth() - this.font.width(placeholder)) / 2;
-		int y = nameField.getY() + (nameField.getHeight() - 8) / 2;
-		guiGraphics.drawString(this.font, Component.literal(placeholder), x, y, 0xFF8FA0B3, false);
+		String placeholder = "Name";
+		int innerX = nameField.getX() + (nameField.isBordered() ? 4 : 0);
+		int innerW = nameField.getInnerWidth();
+		int x = innerX + Math.max(0, (innerW - this.font.width(placeholder)) / 2);
+		int y = nameField.isBordered() ? nameField.getY() + (nameField.getHeight() - 8) / 2 : nameField.getY();
+		guiGraphics.drawString(this.font, Component.literal(placeholder), x, y, HINT_TEXT_RGB, false);
 	}
 
 	private void renderHsvPicker(GuiGraphics guiGraphics, int mouseX, int mouseY) {

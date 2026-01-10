@@ -141,7 +141,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static boolean quickWaypointDown;
 	private static long quickWaypointPressedAtMs;
 	private static boolean quickWaypointHeld;
-	private static WwConfig.HoldQuickbindMode quickWaypointHoldSessionMode;
 	private static long quickWaypointHoverPosLong;
 	private static boolean quickWaypointHoverValid;
 	private static long quickWaypointLastPaintPosLong;
@@ -151,13 +150,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static String quickWaypointPaintClumpId;
 	private static boolean quickWaypointPaintOwnClump;
 	private static boolean quickWaypointPaintDirty;
-
-	private static final String QUICK_WAYPOINT_PREVIEW_ID = "wwaypoints_quick_preview";
-	private static final Waypoint QUICK_WAYPOINT_PREVIEW_WAYPOINT = new Waypoint(QUICK_WAYPOINT_PREVIEW_ID, BlockPos.ZERO, "", DEFAULT_NORMAL_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
-	private static long quickWaypointPreviewPosLong;
-	private static boolean quickWaypointPreviewValid;
-	private static boolean quickWaypointPreviewDelete;
-	private static boolean quickWaypointPreviewBlocked;
 	private static final BlockPos.MutableBlockPos TMP_QUICK_POS = new BlockPos.MutableBlockPos();
 	private static final BlockPos.MutableBlockPos TMP_QUICK_NEIGHBOR = new BlockPos.MutableBlockPos();
 	private static final int[][] NEIGHBOR_OFFSETS_6 = new int[][] {
@@ -171,20 +163,6 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void log(String location, String message, Object data) {
 		// Dev log removed.
-	}
-
-	public static Waypoint getQuickWaypointPrecisionPreviewWaypoint() {
-		return quickWaypointPreviewValid ? QUICK_WAYPOINT_PREVIEW_WAYPOINT : null;
-	}
-
-	public static float quickWaypointPrecisionPreviewAlphaMul() {
-		if (!quickWaypointPreviewValid) {
-			return 1.0f;
-		}
-		if (quickWaypointPreviewBlocked) {
-			return 0.25f;
-		}
-		return quickWaypointPreviewDelete ? 0.65f : 0.35f;
 	}
 
 	private static final float RANDOM_HUE_MIN_DELTA = 28.0f;
@@ -541,7 +519,6 @@ public class wWaypointsClient implements ClientModInitializer {
 					quickWaypointPressedAtMs = System.currentTimeMillis();
 					quickWaypointDown = true;
 					quickWaypointHeld = false;
-					quickWaypointHoldSessionMode = null;
 					quickWaypointHoverValid = false;
 					quickWaypointHasLastPaintPos = false;
 					quickWaypointPaintSubtractMode = false;
@@ -549,7 +526,6 @@ public class wWaypointsClient implements ClientModInitializer {
 					quickWaypointPaintClumpId = null;
 					quickWaypointPaintOwnClump = false;
 					quickWaypointPaintDirty = false;
-					quickWaypointPreviewValid = false;
 					tickQuickWaypointHover(client);
 				} else {
 					tickQuickWaypointHover(client);
@@ -559,11 +535,7 @@ public class wWaypointsClient implements ClientModInitializer {
 							startQuickWaypointHoldSession(client);
 						}
 					} else {
-						if (quickWaypointHoldSessionMode == WwConfig.HoldQuickbindMode.PAINT) {
-							tickQuickWaypointPaintSession(client);
-						} else {
-							tickQuickWaypointPrecisionPreview(client);
-						}
+						tickQuickWaypointPaintSession(client);
 					}
 				}
 			} else if (quickWaypointDown) {
@@ -2028,7 +2000,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		quickWaypointDown = false;
 		quickWaypointPressedAtMs = 0L;
 		quickWaypointHeld = false;
-		quickWaypointHoldSessionMode = null;
 		quickWaypointHoverPosLong = 0L;
 		quickWaypointHoverValid = false;
 		quickWaypointLastPaintPosLong = 0L;
@@ -2038,10 +2009,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		quickWaypointPaintClumpId = null;
 		quickWaypointPaintOwnClump = false;
 		quickWaypointPaintDirty = false;
-		quickWaypointPreviewPosLong = 0L;
-		quickWaypointPreviewValid = false;
-		quickWaypointPreviewDelete = false;
-		quickWaypointPreviewBlocked = false;
 	}
 
 	private static BlockPos blockPosFromLong(long packed) {
@@ -2079,7 +2046,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void tickQuickWaypointHover(Minecraft client) {
-		boolean requireTargetWhenSneaking = quickWaypointHeld && quickWaypointHoldSessionMode == WwConfig.HoldQuickbindMode.PAINT;
+		boolean requireTargetWhenSneaking = quickWaypointHeld;
 		long packed = resolveQuickWaypointHoverPosLong(client, requireTargetWhenSneaking);
 		if (packed == Long.MIN_VALUE) {
 			quickWaypointHoverValid = false;
@@ -2087,83 +2054,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		quickWaypointHoverPosLong = packed;
 		quickWaypointHoverValid = true;
-	}
-
-	private static void tickQuickWaypointPrecisionPreview(Minecraft client) {
-		if (!quickWaypointHoverValid) {
-			quickWaypointPreviewValid = false;
-			return;
-		}
-		if (client == null || client.player == null || client.level == null) {
-			quickWaypointPreviewValid = false;
-			return;
-		}
-		if (!quickWaypointHeld || quickWaypointHoldSessionMode != WwConfig.HoldQuickbindMode.PRECISION) {
-			quickWaypointPreviewValid = false;
-			return;
-		}
-
-		long posLong = quickWaypointHoverPosLong;
-		if (quickWaypointPreviewValid && posLong == quickWaypointPreviewPosLong) {
-			return;
-		}
-
-		BlockPos pos = blockPosFromLong(posLong);
-		Waypoint existing = waypointManager.getWaypointAt(pos);
-		boolean delete = false;
-		boolean blocked = false;
-
-		String name = "";
-		int color = DEFAULT_NORMAL_COLOR;
-		String iconId = iconIdForWorldBlock(pos);
-		Waypoint.LabelType labelType = Waypoint.LabelType.INITIAL;
-		Waypoint.IconLabelMode iconLabelMode = Waypoint.IconLabelMode.BLOCK;
-		boolean locked = false;
-
-		if (existing != null) {
-			if (existing.getType() == Waypoint.Type.NORMAL) {
-				delete = true;
-				locked = existing.isLocked();
-				blocked = locked;
-				name = existing.getName() != null ? existing.getName() : "";
-				color = 0xFF5555;
-				iconId = existing.getIconId() != null ? existing.getIconId() : iconId;
-				labelType = existing.getLabelType();
-				iconLabelMode = existing.getIconLabelMode();
-			} else if (existing.getType() == Waypoint.Type.CLUMP) {
-				boolean open = waypointManager.isClumpOpen(existing.getId());
-				ClumpData data = waypointManager.getClumpData(existing.getId());
-				ClumpData.Member member = data != null ? data.getMembersByPos().get(pos) : null;
-				delete = open && member != null;
-				locked = existing.isLocked();
-				blocked = !delete || locked;
-				name = member != null ? member.name() : "";
-				color = 0xFF5555;
-				if (member != null && member.iconId() != null && !member.iconId().isBlank()) {
-					iconId = member.iconId();
-				}
-				labelType = existing.getLabelType();
-				iconLabelMode = existing.getIconLabelMode();
-			}
-		} else {
-			labelType = config != null && config.defaultLabelType != null ? config.defaultLabelType : Waypoint.LabelType.INITIAL;
-			if (labelType == Waypoint.LabelType.ICON) {
-				iconLabelMode = config != null && config.defaultIconLabelMode != null ? config.defaultIconLabelMode : Waypoint.IconLabelMode.BLOCK;
-			}
-		}
-
-		QUICK_WAYPOINT_PREVIEW_WAYPOINT.setPosition(pos);
-		QUICK_WAYPOINT_PREVIEW_WAYPOINT.setName(name);
-		QUICK_WAYPOINT_PREVIEW_WAYPOINT.setColor(color);
-		QUICK_WAYPOINT_PREVIEW_WAYPOINT.setIconId(iconId);
-		QUICK_WAYPOINT_PREVIEW_WAYPOINT.setLabelType(labelType);
-		QUICK_WAYPOINT_PREVIEW_WAYPOINT.setIconLabelMode(iconLabelMode);
-		QUICK_WAYPOINT_PREVIEW_WAYPOINT.setLocked(locked);
-
-		quickWaypointPreviewPosLong = posLong;
-		quickWaypointPreviewValid = true;
-		quickWaypointPreviewDelete = delete;
-		quickWaypointPreviewBlocked = blocked;
 	}
 
 	private static long resolveQuickWaypointHoverPosLong(Minecraft client) {
@@ -2273,81 +2163,13 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void startQuickWaypointHoldSession(Minecraft client) {
 		quickWaypointHeld = true;
-		WwConfig cfg = getConfig();
-		quickWaypointHoldSessionMode = cfg != null && cfg.holdQuickbindMode != null ? cfg.holdQuickbindMode : WwConfig.HoldQuickbindMode.PRECISION;
 		tickQuickWaypointHover(client);
-		if (quickWaypointHoldSessionMode == WwConfig.HoldQuickbindMode.PAINT) {
-			startQuickWaypointPaintSession(client);
-			tickQuickWaypointPaintSession(client);
-		} else {
-			tickQuickWaypointPrecisionPreview(client);
-		}
+		startQuickWaypointPaintSession(client);
+		tickQuickWaypointPaintSession(client);
 	}
 
 	private static void finishQuickWaypointHoldSession(Minecraft client) {
-		if (quickWaypointHoldSessionMode == WwConfig.HoldQuickbindMode.PAINT) {
-			finishQuickWaypointPaintSession();
-			return;
-		}
-		if (!quickWaypointHoverValid) {
-			return;
-		}
-		handleQuickWaypointPrecisionRelease(client, blockPosFromLong(quickWaypointHoverPosLong));
-	}
-
-	private static void handleQuickWaypointPrecisionRelease(Minecraft client, BlockPos pos) {
-		if (client == null || client.player == null || client.level == null) {
-			if (client != null && client.gui != null && client.gui.getChat() != null) {
-				client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
-			}
-			return;
-		}
-		if (pos == null) {
-			return;
-		}
-
-		QuickWaypointKey quickKey = quickWaypointKey(client, pos);
-		Waypoint existing = waypointManager.getWaypointAt(pos);
-		if (existing != null) {
-			if (existing.isLocked()) {
-				if (client.gui != null && client.gui.getChat() != null) {
-					client.gui.getChat().addMessage(Component.literal("wWaypoints: Waypoint is locked."));
-				}
-				return;
-			}
-			if (existing.getType() == Waypoint.Type.CLUMP) {
-				if (!waypointManager.isClumpOpen(existing.getId())) {
-					return;
-				}
-				ClumpData.Member removed = waypointManager.removeMemberFromClump(existing.getId(), pos);
-				if (removed == null) {
-					return;
-				}
-				ClumpData data = waypointManager.getClumpData(existing.getId());
-				if (data == null || data.size() == 0) {
-					waypointManager.removeWaypoint(existing);
-				}
-				saveWaypoints();
-				return;
-			}
-			if (existing.getType() == Waypoint.Type.NORMAL) {
-				cacheQuickWaypointForSession(quickKey, existing);
-				waypointManager.removeWaypoint(existing);
-				saveWaypoints();
-			}
-			return;
-		}
-
-		QuickWaypointSnapshot cached = quickKey != null ? QUICK_WAYPOINT_SESSION_CACHE.remove(quickKey) : null;
-		if (cached != null) {
-			restoreQuickWaypointFromSession(pos, cached);
-			saveWaypoints();
-			return;
-		}
-
-		Waypoint created = waypointManager.createWaypoint(pos, "", pickNewWaypointColor(Waypoint.Type.NORMAL), DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
-		applyDefaultsToNewWaypoint(pos, created);
-		saveWaypoints();
+		finishQuickWaypointPaintSession();
 	}
 
 	private static void tickQuickWaypointPaintSession(Minecraft client) {

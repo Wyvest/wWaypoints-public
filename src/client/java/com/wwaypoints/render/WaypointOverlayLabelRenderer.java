@@ -257,82 +257,6 @@ public final class WaypointOverlayLabelRenderer {
 			}
 		}
 
-		Waypoint preview = wWaypointsClient.getQuickWaypointPrecisionPreviewWaypoint();
-		if (preview != null && preview.getLabelType() != Waypoint.LabelType.NONE) {
-			labelBasePos(waypointManager, preview, TMP_POS3);
-			double wx = TMP_POS3[0];
-			double wy = TMP_POS3[1];
-			double wz = TMP_POS3[2];
-
-			double dxP = wx - playerX;
-			double dyP = wy - playerY;
-			double dzP = wz - playerZ;
-			double playerDistSq = dxP * dxP + dyP * dyP + dzP * dzP;
-			float hideFade = 1.0f;
-			double playerDist = Math.sqrt(playerDistSq);
-			if (hideActive) {
-				if (playerDistSq > hideThresholdSq) {
-					preview = null;
-				} else {
-					double fadeStart = Math.max(0.0, hideThreshold - HIDE_FADE_RANGE_BLOCKS);
-					if (playerDist > fadeStart) {
-						hideFade = (float) ((hideThreshold - playerDist) / Math.max(0.001, HIDE_FADE_RANGE_BLOCKS));
-						hideFade = Mth.clamp(hideFade, 0.0f, 1.0f);
-						if (hideFade <= 0.02f) {
-							preview = null;
-						}
-					}
-				}
-			}
-			if (preview != null) {
-				float alphaMul = hideFade * wWaypointsClient.quickWaypointPrecisionPreviewAlphaMul();
-				if (alphaMul > 0.02f) {
-					double worldY = wy + cfg.labelEyeOffset;
-					double lx = wx - camPos.x;
-					double ly = worldY - camPos.y;
-					double lz = wz - camPos.z;
-					double camDistSq = lx * lx + ly * ly + lz * lz;
-
-					WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(preview, cfg);
-					if (settings != null) {
-						if (selected < SOFT_CAP) {
-							tmpWaypoints[selected] = preview;
-							tmpDistSq[selected] = camDistSq;
-							tmpWorldX[selected] = wx;
-							tmpWorldY[selected] = worldY;
-							tmpWorldZ[selected] = wz;
-							tmpAlpha[selected] = alphaMul;
-							tmpIconScale[selected] = settings.iconScale;
-							tmpShowDistance[selected] = settings.showDistance;
-							if (camDistSq > farthest) {
-								farthest = camDistSq;
-								farthestIdx = selected;
-							}
-							selected++;
-						} else if (camDistSq < farthest && farthestIdx >= 0) {
-							tmpWaypoints[farthestIdx] = preview;
-							tmpDistSq[farthestIdx] = camDistSq;
-							tmpWorldX[farthestIdx] = wx;
-							tmpWorldY[farthestIdx] = worldY;
-							tmpWorldZ[farthestIdx] = wz;
-							tmpAlpha[farthestIdx] = alphaMul;
-							tmpIconScale[farthestIdx] = settings.iconScale;
-							tmpShowDistance[farthestIdx] = settings.showDistance;
-
-							farthest = tmpDistSq[0];
-							farthestIdx = 0;
-							for (int j = 1; j < selected; j++) {
-								if (tmpDistSq[j] > farthest) {
-									farthest = tmpDistSq[j];
-									farthestIdx = j;
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-
 		for (Map.Entry<String, GroupData> entry : waypointManager.getGroupsByIdInternal().entrySet()) {
 			String groupId = entry.getKey();
 			GroupData data = entry.getValue();
@@ -599,8 +523,9 @@ public final class WaypointOverlayLabelRenderer {
 			}
 		}
 
-		int mainBoxW = Math.max(1, (int) Math.ceil(contentW * labelContentScale) + padPx * 2);
-		int mainBoxH = Math.max(1, (int) Math.ceil(contentH * labelContentScale) + padPx * 2);
+		float mainContentScale = mainItem != null ? (labelContentScale * 0.75f) : labelContentScale;
+		int mainBoxW = Math.max(1, (int) Math.ceil(contentW * mainContentScale) + padPx * 2);
+		int mainBoxH = Math.max(1, (int) Math.ceil(contentH * mainContentScale) + padPx * 2);
 		// Keep boxes even-sized so integer centering doesn't bias to top/left when dimensions are odd.
 		if ((mainBoxW & 1) == 1) mainBoxW++;
 		if ((mainBoxH & 1) == 1) mainBoxH++;
@@ -613,7 +538,7 @@ public final class WaypointOverlayLabelRenderer {
 
 		if (mainItem != null) {
 			g.pose().pushMatrix();
-			g.pose().scale(labelContentScale, labelContentScale);
+			g.pose().scale(mainContentScale, mainContentScale);
 			float a = Mth.clamp(alphaMul, 0.0f, 1.0f);
 			if (a >= 0.999f) {
 				g.renderItem(mainItem, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2);

@@ -60,11 +60,11 @@ public class WwConfig {
 	/** 0-100; label background opacity */
 	public int labelOpacityPercent = 50;
 	/** Label background padding in pixels */
-	public float labelBgPad = 2.0f;
+	public float labelBgPad = 1.5f;
 	/** Scale multiplier for main label content (text/icon) inside the label box. */
-	public float labelContentScale = 1.15f;
+	public float labelContentScale = 1.0f;
 	/** Scale multiplier for distance text inside the distance box. */
-	public float distanceContentScale = 0.60f;
+	public float distanceContentScale = 0.80f;
 	/** Label height above waypoint, in blocks */
 	public float labelEyeOffset = 2.6000001f;
 	/** Group member render distance cutoff, in blocks */
@@ -97,7 +97,7 @@ public class WwConfig {
 	public RandomColorsMode randomColorsMode = RandomColorsMode.ON;
 
 	/** Saved preview color from Label Stylist (0xRRGGBB). -1 means unset (use white). */
-	public int labelStylistPreviewColorRgb = -1;
+	public int labelStylistPreviewColorRgb = 0x3B82F6;
 
 	/**
 	 * When enabled, waypoint-related screens ignore Minecraft's GUI scale and use the configured scale instead.
@@ -143,7 +143,7 @@ public class WwConfig {
 	public float labelFadeOutRange = 1.0f;
 
 	/** Controls how aggressively waypoint visuals shrink with distance. */
-	public double waypointScaleExponent = 0.25;
+	public double waypointScaleExponent = 0.10;
 
 	/**
 	 * When enabled, waypoint label scaling ignores in-session FOV changes (e.g., zoom mods) so waypoints can be zoomed.
@@ -152,14 +152,6 @@ public class WwConfig {
 	public boolean ignoreFov = false;
 	/** Baseline FOV (degrees) used when {@link #ignoreFov} is ON. */
 	public float ignoreFovBaselineDeg = 70.0f;
-
-	public enum HoldQuickbindMode {
-		PRECISION,
-		PAINT
-	}
-
-	/** Determines what happens when holding the Quick Waypoint keybind past the hold threshold. */
-	public HoldQuickbindMode holdQuickbindMode = HoldQuickbindMode.PAINT;
 
 	/** 0-100 */
 	public int outlineOpacityPercent = 100;
@@ -173,7 +165,7 @@ public class WwConfig {
 	public float iconScale = 1.0f;
 
 	/** When enabled, render a drop shadow behind world label text. */
-	public Boolean labelTextShadow = null;
+	public Boolean labelTextShadow = true;
 	/** 0-100; shadow opacity relative to main text alpha. */
 	public int labelTextShadowOpacityPercent = 70;
 	/** Multiply RGB by this for colored-mode shadow. */

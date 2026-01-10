@@ -218,7 +218,7 @@ public class WwConfigStorage {
 				if (obj.has("labelBgPad")) {
 					float pad = obj.get("labelBgPad").getAsFloat();
 					if (pad >= 6.0f) {
-						cfg.labelBgPad = 2.0f;
+						cfg.labelBgPad = 1.5f;
 					}
 				}
 			} catch (Exception ignored) {
@@ -283,7 +283,7 @@ public class WwConfigStorage {
 
 		// If the user previously tuned DEBUG LABELS, carry those values into the new non-debug label settings.
 		if (cfg.labelBgPad < 0.0f || (cfg.labelBgPad == 0.0f && cfg.debugLabelBgPad > 0.0f)) {
-			cfg.labelBgPad = cfg.debugLabelBgPad > 0.0f ? cfg.debugLabelBgPad : 2.0f;
+			cfg.labelBgPad = cfg.debugLabelBgPad > 0.0f ? cfg.debugLabelBgPad : 1.5f;
 		}
 		if (cfg.labelEyeOffset <= 0.0f) {
 			cfg.labelEyeOffset = cfg.debugLabelEyeOffset > 0.0f ? cfg.debugLabelEyeOffset : 2.6000001f;
@@ -301,20 +301,20 @@ public class WwConfigStorage {
 
 		// 0.0.5+: dynamic label boxes, separate main/distance scaling.
 		if (cfg.labelBgPad < 0.0f || cfg.labelBgPad > 24.0f) {
-			cfg.labelBgPad = 2.0f;
+			cfg.labelBgPad = 1.5f;
 		}
 		if (cfg.labelContentScale <= 0.0f || cfg.labelContentScale > 3.0f) {
-			cfg.labelContentScale = 1.15f;
+			cfg.labelContentScale = 1.0f;
 		}
 		if (cfg.distanceContentScale <= 0.0f || cfg.distanceContentScale > 3.0f) {
-			cfg.distanceContentScale = 0.60f;
+			cfg.distanceContentScale = 0.80f;
 		}
 
 		if (cfg.labelFadeOutRange < 0.1f || cfg.labelFadeOutRange > 5.0f) {
 			cfg.labelFadeOutRange = 1.0f;
 		}
 		if (!Double.isFinite(cfg.waypointScaleExponent) || cfg.waypointScaleExponent <= 0.0) {
-			cfg.waypointScaleExponent = 0.25;
+			cfg.waypointScaleExponent = 0.10;
 		}
 		// Keep this within the in-game slider range.
 		cfg.waypointScaleExponent = Math.max(0.01, Math.min(0.60, cfg.waypointScaleExponent));

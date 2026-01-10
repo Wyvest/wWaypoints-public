@@ -42,8 +42,8 @@ public final class WaypointStylistScreen extends Screen {
 	private final Waypoint previewWaypoint = new Waypoint("stylist_preview", BlockPos.ZERO, "Sample Waypoint", 0xFFFFFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
 
 	private float previewHueDeg = 210.0f;
-	private float previewS = 0.0f;
-	private float previewV = 1.0f;
+	private float previewS = 0.65f;
+	private float previewV = 0.85f;
 	private boolean previewColorDirty;
 	private long lastPreviewColorChangeAtMs;
 
@@ -330,8 +330,8 @@ public final class WaypointStylistScreen extends Screen {
 
 		Button resetPreviewColor = Button.builder(Component.literal("Reset Preview Color"), b -> {
 			previewHueDeg = 210.0f;
-			previewS = 0.0f;
-			previewV = 1.0f;
+			previewS = 0.65f;
+			previewV = 0.85f;
 			onPreviewColorChanged();
 		}).bounds(x, y, w, btnH).build();
 		addRenderableWidget(resetPreviewColor);
@@ -433,11 +433,14 @@ public final class WaypointStylistScreen extends Screen {
 		cfg.labelBgPad = defaults.labelBgPad;
 		cfg.labelContentScale = defaults.labelContentScale;
 		cfg.distanceContentScale = defaults.distanceContentScale;
+		cfg.iconScale = defaults.iconScale;
 		cfg.colorLabels = defaults.colorLabels;
 		cfg.labelTextShadow = defaults.labelTextShadow;
 		cfg.labelTextShadowOpacityPercent = defaults.labelTextShadowOpacityPercent;
 		cfg.labelTextShadowDarkenMul = defaults.labelTextShadowDarkenMul;
 		cfg.waypointScaleExponent = defaults.waypointScaleExponent;
+		cfg.labelStylistPreviewColorRgb = defaults.labelStylistPreviewColorRgb;
+		restorePreviewColorFromConfig();
 		saveAfterChange();
 	}
 

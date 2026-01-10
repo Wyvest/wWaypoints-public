@@ -302,15 +302,6 @@ public class WwSettingsScreen extends Screen {
 					"Applies to creating/toggling waypoints and opening the waypoint menu.");
 				y += btnH + rowGap;
 
-				Button holdMode = Button.builder(holdQuickbindModeLabel(), b -> {
-					wWaypointsClient.getConfig().holdQuickbindMode = nextHoldQuickbindMode(wWaypointsClient.getConfig().holdQuickbindMode);
-					b.setMessage(holdQuickbindModeLabel());
-					wWaypointsClient.saveConfig();
-				}).bounds(panelLeft, y, panelWidth, btnH).build();
-				addRenderableWidget(holdMode);
-				putTip(holdMode, "Precision: Hold to place a single waypoint precisely.", "Paint: Hold to paint waypoints into a clump.");
-				y += btnH + rowGap;
-
 				Button clumpEditDefaultToggle = Button.builder(onOffLabel("Clump Edit Default", wWaypointsClient.getConfig().clumpEditDefault), b -> {
 					wWaypointsClient.getConfig().clumpEditDefault = !wWaypointsClient.getConfig().clumpEditDefault;
 					b.setMessage(onOffLabel("Clump Edit Default", wWaypointsClient.getConfig().clumpEditDefault));
@@ -773,11 +764,6 @@ public class WwSettingsScreen extends Screen {
 		});
 	}
 
-	private static WwConfig.HoldQuickbindMode nextHoldQuickbindMode(WwConfig.HoldQuickbindMode cur) {
-		WwConfig.HoldQuickbindMode mode = cur != null ? cur : WwConfig.HoldQuickbindMode.PRECISION;
-		return mode == WwConfig.HoldQuickbindMode.PRECISION ? WwConfig.HoldQuickbindMode.PAINT : WwConfig.HoldQuickbindMode.PRECISION;
-	}
-
 	private static WwConfig.RandomColorsMode nextRandomColorsMode(WwConfig.RandomColorsMode cur) {
 		WwConfig.RandomColorsMode mode = cur != null ? cur : WwConfig.RandomColorsMode.ON;
 		return switch (mode) {
@@ -795,12 +781,6 @@ public class WwSettingsScreen extends Screen {
 			case CLUMPS_ONLY -> "Clumps Only";
 			case OFF -> "Off";
 		});
-	}
-
-	private static Component holdQuickbindModeLabel() {
-		WwConfig.HoldQuickbindMode mode = wWaypointsClient.getConfig().holdQuickbindMode;
-		mode = mode != null ? mode : WwConfig.HoldQuickbindMode.PRECISION;
-		return Component.literal("Hold Quickbind Mode: " + (mode == WwConfig.HoldQuickbindMode.PAINT ? "Paint" : "Precision"));
 	}
 
 	private void showStatus(Component message, ChatFormatting color) {

@@ -52,6 +52,7 @@ import org.lwjgl.opengl.GL14;
 import com.wwaypoints.wWaypoints;
 import com.wwaypoints.wWaypointsClient;
 
+import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -2855,11 +2856,21 @@ public final class WaypointWorldRenderer {
 			TextureAtlasSprite sprite = !quads.isEmpty() ? quads.get(0).sprite() : null;
 			Identifier atlas = sprite != null ? sprite.atlasLocation() : TextureAtlas.LOCATION_ITEMS;
 			RenderType xrayType = xrayItemRenderType(renderType, atlas);
+			boolean usedShaderAlpha = false;
 			MultiBufferSource out = buffers;
 			if (alphaMul < 0.999f) {
-				out = type -> alphaConsumers.computeIfAbsent(type, t -> new AlphaVertexConsumer(buffers.getBuffer(t), alphaMul));
+				usedShaderAlpha = setShaderColorSupported(1.0f, 1.0f, 1.0f, alphaMul);
+				if (!usedShaderAlpha) {
+					out = type -> alphaConsumers.computeIfAbsent(type, t -> new AlphaVertexConsumer(buffers.getBuffer(t), alphaMul));
+				}
 			}
-			ItemRenderer.renderItem(displayContext, poseStack, out, packedLight, packedOverlay, tintLayers, quads, xrayType, foilType);
+			try {
+				ItemRenderer.renderItem(displayContext, poseStack, out, packedLight, packedOverlay, tintLayers, quads, xrayType, foilType);
+			} finally {
+				if (usedShaderAlpha) {
+					setShaderColorSupported(1.0f, 1.0f, 1.0f, 1.0f);
+				}
+			}
 		}
 
 		@Override
@@ -2933,6 +2944,37 @@ public final class WaypointWorldRenderer {
 		public VertexConsumer setLineWidth(float lineWidth) {
 			delegate.setLineWidth(lineWidth);
 			return this;
+		}
+	}
+
+	private static volatile boolean SHADER_COLOR_SUPPORTED_CHECKED = false;
+	private static volatile Method SET_SHADER_COLOR_METHOD = null;
+
+	private static boolean setShaderColorSupported(float r, float g, float b, float a) {
+		Method method = SET_SHADER_COLOR_METHOD;
+		if (!SHADER_COLOR_SUPPORTED_CHECKED) {
+			synchronized (WaypointWorldRenderer.class) {
+				if (!SHADER_COLOR_SUPPORTED_CHECKED) {
+					try {
+						method = RenderSystem.class.getMethod("setShaderColor", float.class, float.class, float.class, float.class);
+					} catch (NoSuchMethodException ignored) {
+						method = null;
+					}
+					SET_SHADER_COLOR_METHOD = method;
+					SHADER_COLOR_SUPPORTED_CHECKED = true;
+				} else {
+					method = SET_SHADER_COLOR_METHOD;
+				}
+			}
+		}
+		if (method == null) {
+			return false;
+		}
+		try {
+			method.invoke(null, r, g, b, a);
+			return true;
+		} catch (Throwable ignored) {
+			return false;
 		}
 	}
 

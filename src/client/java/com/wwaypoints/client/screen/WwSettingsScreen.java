@@ -782,7 +782,7 @@ public class WwSettingsScreen extends Screen {
 	private static Component randomColorsModeLabel() {
 		WwConfig.RandomColorsMode mode = wWaypointsClient.getConfig().randomColorsMode;
 		mode = mode != null ? mode : WwConfig.RandomColorsMode.ON;
-		return Component.literal("Colour Waypoints: " + switch (mode) {
+		return Component.literal("Random Colors: " + switch (mode) {
 			case ON -> "Always";
 			case CLUMPS_ONLY -> "Clumps Only";
 			case OFF -> "Never";

@@ -1,5 +1,6 @@
 package com.wwaypoints.client.mixin;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -7,9 +8,35 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
+import java.lang.reflect.Field;
+
 @Mixin(GuiRenderer.class)
 public class GuiRendererItemAlphaMixin {
 	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
+	private static volatile boolean PREMUL_PIPELINE_CHECKED = false;
+	private static volatile RenderPipeline PREMUL_PIPELINE = null;
+
+	private static RenderPipeline premulGuiTexturedPipeline() {
+		if (!PREMUL_PIPELINE_CHECKED) {
+			synchronized (GuiRendererItemAlphaMixin.class) {
+				if (!PREMUL_PIPELINE_CHECKED) {
+					try {
+						Class<?> renderPipelines = Class.forName("net.minecraft.client.gui.render.RenderPipelines");
+						Field field = renderPipelines.getField("GUI_TEXTURED_PREMULTIPLIED_ALPHA");
+						Object value = field.get(null);
+						if (value instanceof RenderPipeline rp) {
+							PREMUL_PIPELINE = rp;
+						}
+					} catch (Throwable ignored) {
+						PREMUL_PIPELINE = null;
+					} finally {
+						PREMUL_PIPELINE_CHECKED = true;
+					}
+				}
+			}
+		}
+		return PREMUL_PIPELINE;
+	}
 
 	@ModifyArgs(
 		method = "submitBlitFromItemAtlas",
@@ -35,7 +62,14 @@ public class GuiRendererItemAlphaMixin {
 		if (a < 0) a = 0;
 		if (a > 255) a = 255;
 
-		// Apply fade by alpha only (do not tint RGB), and avoid leaking state to other renders.
-		args.set(11, (a << 24) | 0xFFFFFF);
+		RenderPipeline premulPipeline = premulGuiTexturedPipeline();
+		if (premulPipeline != null) {
+			args.set(0, premulPipeline);
+			// Premultiply the tint since the pipeline expects premultiplied alpha.
+			args.set(11, (a << 24) | (a << 16) | (a << 8) | a);
+		} else {
+			// Fallback: apply fade by alpha only (do not tint RGB).
+			args.set(11, (a << 24) | 0xFFFFFF);
+		}
 	}
 }

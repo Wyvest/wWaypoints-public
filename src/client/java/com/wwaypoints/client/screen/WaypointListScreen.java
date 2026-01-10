@@ -654,36 +654,17 @@ public class WaypointListScreen extends Screen {
 	public void tick() {
 		super.tick();
 		maybeAutoSave();
-		refreshCreateCoordPlaceholders();
+		refreshCreateCoordHintsFromPlayer();
 	}
 
-	private void refreshCreateCoordPlaceholders() {
+	private void refreshCreateCoordHintsFromPlayer() {
 		if (selected != null || !createHintsActive) {
 			return;
 		}
-		refreshCreateCoordPlaceholder(xField, createHintX);
-		refreshCreateCoordPlaceholder(yField, createHintY);
-		refreshCreateCoordPlaceholder(zField, createHintZ);
-	}
-
-	private void refreshCreateCoordPlaceholder(EditBox field, String fallback) {
-		if (field == null || fallback == null || fallback.isBlank()) {
+		if (this.minecraft == null || this.minecraft.player == null) {
 			return;
 		}
-		String v = field.getValue();
-		boolean blank = v == null || v.isBlank();
-		if (blank) {
-			if (field.isFocused()) {
-				field.setSuggestion(fallback);
-			} else {
-				suppressFieldUpdates = true;
-				field.setValue(fallback);
-				suppressFieldUpdates = false;
-				field.setSuggestion("");
-			}
-		} else {
-			field.setSuggestion("");
-		}
+		applyCreateCoordHints(this.minecraft.player.blockPosition().below());
 	}
 
 	private int sc(int v) {
@@ -1314,6 +1295,11 @@ public class WaypointListScreen extends Screen {
 		setCurrentHsv(hsv[0], hsv[1], hsv[2], false);
 		updateLabelTypeButtons();
 		clearCreateCoordHints();
+		suppressFieldUpdates = true;
+		xField.setValue("");
+		yField.setValue("");
+		zField.setValue("");
+		suppressFieldUpdates = false;
 
 		if (fillFromPlayer && this.minecraft != null && this.minecraft.player != null) {
 			BlockPos pos = this.minecraft.player.blockPosition().below();
@@ -1358,15 +1344,19 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		createHintsActive = true;
-		createHintX = Integer.toString(pos.getX());
-		createHintY = Integer.toString(pos.getY());
-		createHintZ = Integer.toString(pos.getZ());
-		xField.setValue(createHintX);
-		yField.setValue(createHintY);
-		zField.setValue(createHintZ);
-		xField.setHint(Component.empty());
-		yField.setHint(Component.empty());
-		zField.setHint(Component.empty());
+		String nextX = Integer.toString(pos.getX());
+		String nextY = Integer.toString(pos.getY());
+		String nextZ = Integer.toString(pos.getZ());
+		if (nextX.equals(createHintX) && nextY.equals(createHintY) && nextZ.equals(createHintZ)) {
+			return;
+		}
+		createHintX = nextX;
+		createHintY = nextY;
+		createHintZ = nextZ;
+		ChatFormatting hintColor = ChatFormatting.DARK_GRAY;
+		xField.setHint(Component.literal(createHintX).withStyle(hintColor));
+		yField.setHint(Component.literal(createHintY).withStyle(hintColor));
+		zField.setHint(Component.literal(createHintZ).withStyle(hintColor));
 		xField.setSuggestion("");
 		yField.setSuggestion("");
 		zField.setSuggestion("");
@@ -2544,37 +2534,9 @@ public class WaypointListScreen extends Screen {
 
 		guiGraphics.drawString(this.font, Component.literal("Waypoint List"), listLeft, sectionTitleY, 0xFFEAEAEA, false);
 		renderModeHint(guiGraphics);
-		renderCreateCoordHint(guiGraphics);
 		renderLabelTypeHint(guiGraphics);
 		renderLabelTypeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		guiGraphics.pose().popMatrix();
-	}
-
-	private void renderCreateCoordHint(GuiGraphics guiGraphics) {
-		if (guiGraphics == null || selected != null || !createHintsActive) {
-			return;
-		}
-		if (xField == null || yField == null || zField == null || !xField.visible) {
-			return;
-		}
-		if (!createCoordsMatchCurrent()) {
-			return;
-		}
-		int y = xField.getY() + xField.getHeight() + 2;
-		guiGraphics.drawString(this.font, Component.literal("Current coords (editable)"), detailsLeft, y, 0xFF8FA0B3, false);
-	}
-
-	private boolean createCoordsMatchCurrent() {
-		if (!createHintsActive || selected != null || xField == null || yField == null || zField == null) {
-			return false;
-		}
-		String x = xField.getValue();
-		String y = yField.getValue();
-		String z = zField.getValue();
-		return x != null && y != null && z != null
-			&& x.trim().equals(createHintX)
-			&& y.trim().equals(createHintY)
-			&& z.trim().equals(createHintZ);
 	}
 
 	private void renderStatusToast(GuiGraphics guiGraphics) {

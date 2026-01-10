@@ -6,6 +6,7 @@ import com.wwaypoints.client.WwUiScale;
 import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import com.wwaypoints.wWaypointsClient;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -328,7 +329,7 @@ public final class WaypointStylistScreen extends Screen {
 		hsvHueWidth = WwUiScale.s(12, ui, 8);
 		y += pickerSize + WwUiScale.s(10, ui, 6);
 
-		Button resetPreviewColor = Button.builder(Component.literal("Reset Preview Color"), b -> {
+		Button resetPreviewColor = Button.builder(Component.literal("Reset Default Color"), b -> {
 			previewHueDeg = 210.0f;
 			previewS = 0.65f;
 			previewV = 0.85f;
@@ -567,7 +568,7 @@ public final class WaypointStylistScreen extends Screen {
 		int hueY = hsvHueY;
 		int hueW = Math.max(10, hsvHueWidth);
 
-		guiGraphics.drawString(this.font, Component.literal("Preview Color"), leftX, y - 12, TEXT_SUBTLE, false);
+		guiGraphics.drawString(this.font, Component.literal("Default Color"), leftX, y - 12, TEXT_SUBTLE, false);
 
 		int hueRgb = ColorUtil.hsvToRgb(previewHueDeg, 1.0f, 1.0f) & 0xFFFFFF;
 		guiGraphics.fill(x, y, x + size, y + size, 0xFF000000 | hueRgb);
@@ -732,7 +733,9 @@ public final class WaypointStylistScreen extends Screen {
 	}
 
 	private static Component onOffLabel(String label, boolean enabled) {
-		return Component.literal(label + ": " + (enabled ? "ON" : "OFF"));
+		ChatFormatting color = enabled ? ChatFormatting.GREEN : ChatFormatting.RED;
+		return Component.literal(label + ": ")
+			.append(Component.literal(enabled ? "ON" : "OFF").withStyle(color));
 	}
 
 	private static String formatDistanceForUi(int blocks) {

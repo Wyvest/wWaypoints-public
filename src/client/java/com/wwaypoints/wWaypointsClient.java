@@ -131,8 +131,8 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static String lastAutoPickWaypointId;
 	private static long lastAutoPickCreatedAtMs;
-	private static final double AUTO_PICK_CLOSE_DIST_SQ = 1.0; // ~1 block to center
-	private static final double AUTO_PICK_CLOSE_HYSTERESIS_DIST_SQ = 1.2 * 1.2;
+	private static final double AUTO_PICK_CLOSE_DIST_SQ = 1.5 * 1.5; // ~1.5 blocks
+	private static final double AUTO_PICK_CLOSE_HYSTERESIS_DIST_SQ = (1.5 * 1.2) * (1.5 * 1.2);
 	private static final int AUTO_PICK_CLOSE_CONFIRM_TICKS = 6;
 	private static final long AUTO_PICK_CLOSE_FADE_MS = 220L;
 	private static final java.util.HashMap<String, AutoPickArrivalState> AUTO_PICK_ARRIVAL_BY_ID = new java.util.HashMap<>();

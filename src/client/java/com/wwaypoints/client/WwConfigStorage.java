@@ -61,9 +61,12 @@ public class WwConfigStorage {
 			JsonElement root = GSON.fromJson(reader, JsonElement.class);
 			WwConfig loaded = root != null ? GSON.fromJson(root, WwConfig.class) : null;
 			loaded = loaded != null ? loaded : new WwConfig();
-			applyLegacyFields(root, loaded);
+			boolean shouldSave = applyLegacyFields(root, loaded);
 			migrateLabelDefaults(loaded);
 			applyUiScaleDefaultsFromSystem(root, loaded);
+			if (shouldSave) {
+				save(loaded);
+			}
 			return loaded;
 		} catch (Exception e) {
 			// Fallback to backup if present.
@@ -73,9 +76,12 @@ public class WwConfigStorage {
 					JsonElement root = GSON.fromJson(reader, JsonElement.class);
 					WwConfig loaded = root != null ? GSON.fromJson(root, WwConfig.class) : null;
 					loaded = loaded != null ? loaded : new WwConfig();
-					applyLegacyFields(root, loaded);
+					boolean shouldSave = applyLegacyFields(root, loaded);
 					migrateLabelDefaults(loaded);
 					applyUiScaleDefaultsFromSystem(root, loaded);
+					if (shouldSave) {
+						save(loaded);
+					}
 					return loaded;
 				} catch (Exception ignored) {
 				}
@@ -146,11 +152,12 @@ public class WwConfigStorage {
 		return 2.0f;
 	}
 
-	private static void applyLegacyFields(JsonElement root, WwConfig cfg) {
+	private static boolean applyLegacyFields(JsonElement root, WwConfig cfg) {
 		if (cfg == null || root == null || !root.isJsonObject()) {
-			return;
+			return false;
 		}
 		JsonObject obj = root.getAsJsonObject();
+		boolean shouldSave = false;
 
 		// Migration: Random Colors boolean -> RandomColorsMode enum.
 		if (!obj.has("randomColorsMode")) {
@@ -168,6 +175,22 @@ public class WwConfigStorage {
 		// Default: showDistance should be ON for new installs, but preserve explicit user choice.
 		if (!obj.has("showDistance")) {
 			cfg.showDistance = true;
+		}
+
+		// Zoom With FOV baseline: if Zoom With FOV is already ON but baseline is missing (older configs),
+		// capture the user's normal FOV setting once and persist it.
+		if (cfg.ignoreFov && !obj.has("ignoreFovBaselineDeg")) {
+			try {
+				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+				if (mc != null && mc.options != null) {
+					float v = (float) mc.options.fov().get();
+					if (Float.isFinite(v)) {
+						cfg.ignoreFovBaselineDeg = v;
+						shouldSave = true;
+					}
+				}
+			} catch (Throwable ignored) {
+			}
 		}
 
 		// Migration: older configs stored label sizing in debugLabel fields. If the new field is missing, carry it over.
@@ -233,6 +256,8 @@ public class WwConfigStorage {
 			} catch (Exception ignored) {
 			}
 		}
+
+		return shouldSave;
 	}
 
 	private static void migrateLabelDefaults(WwConfig cfg) {

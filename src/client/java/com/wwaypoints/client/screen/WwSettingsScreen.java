@@ -409,9 +409,9 @@ public class WwSettingsScreen extends Screen {
 				}).bounds(panelLeft, y, panelWidth, btnH).build();
 				addRenderableWidget(randomColorsToggle);
 				putTip(randomColorsToggle,
-					"On: random colors for waypoints + clumps (distinct palettes).",
+					"Always: random colors for waypoints + clumps (distinct palettes).",
 					"Clumps Only: clumps random, singles white.",
-					"Off: singles white, clumps grayscale.");
+					"Never: singles white, clumps grayscale.");
 				y += btnH + rowGap + 10;
 
 				y = addHeader(y, "Label Customization");
@@ -476,7 +476,7 @@ public class WwSettingsScreen extends Screen {
 					"Outside this range, the group marker renders instead (if configured).");
 				y += btnH + rowGap;
 
-				Button ignoreFovToggle = Button.builder(onOffLabel("Ignore FOV", wWaypointsClient.getConfig().ignoreFov), b -> {
+				Button ignoreFovToggle = Button.builder(onOffLabel(Component.translatable("wwaypoints.setting.zoom_with_fov"), wWaypointsClient.getConfig().ignoreFov), b -> {
 					WwConfig cfg = wWaypointsClient.getConfig();
 					cfg.ignoreFov = !cfg.ignoreFov;
 					if (cfg.ignoreFov) {
@@ -485,11 +485,11 @@ public class WwSettingsScreen extends Screen {
 							cfg.ignoreFovBaselineDeg = (float) mc.options.fov().get();
 						}
 					}
-					b.setMessage(onOffLabel("Ignore FOV", cfg.ignoreFov));
+					b.setMessage(onOffLabel(Component.translatable("wwaypoints.setting.zoom_with_fov"), cfg.ignoreFov));
 					wWaypointsClient.saveConfig();
 				}).bounds(panelLeft, y, panelWidth, btnH).build();
 				addRenderableWidget(ignoreFovToggle);
-				putTip(ignoreFovToggle, "When ON, waypoint label scaling ignores FOV changes so zoom mods can zoom into waypoints.");
+				putTip(ignoreFovToggle, Component.translatable("wwaypoints.setting.zoom_with_fov.tip"));
 				y += btnH + rowGap + 10;
 
 				y = addHeader(y, "Hide keybind threshold");
@@ -743,6 +743,12 @@ public class WwSettingsScreen extends Screen {
 			.append(Component.literal(enabled ? "ON" : "OFF").withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED));
 	}
 
+	private static Component onOffLabel(Component label, boolean enabled) {
+		net.minecraft.network.chat.MutableComponent base = (label != null ? label.copy() : Component.empty().copy())
+			.append(Component.literal(": "));
+		return base.append(Component.literal(enabled ? "ON" : "OFF").withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED));
+	}
+
 	private static com.wwaypoints.client.WwConfig.WaypointRenderMode nextRenderMode(com.wwaypoints.client.WwConfig.WaypointRenderMode cur) {
 		com.wwaypoints.client.WwConfig.WaypointRenderMode mode = cur != null ? cur : com.wwaypoints.client.WwConfig.WaypointRenderMode.ALL;
 		return switch (mode) {
@@ -776,10 +782,10 @@ public class WwSettingsScreen extends Screen {
 	private static Component randomColorsModeLabel() {
 		WwConfig.RandomColorsMode mode = wWaypointsClient.getConfig().randomColorsMode;
 		mode = mode != null ? mode : WwConfig.RandomColorsMode.ON;
-		return Component.literal("Random Colors: " + switch (mode) {
-			case ON -> "On";
+		return Component.literal("Colour Waypoints: " + switch (mode) {
+			case ON -> "Always";
 			case CLUMPS_ONLY -> "Clumps Only";
-			case OFF -> "Off";
+			case OFF -> "Never";
 		});
 	}
 

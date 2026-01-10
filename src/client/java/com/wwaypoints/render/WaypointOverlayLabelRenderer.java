@@ -109,6 +109,21 @@ public final class WaypointOverlayLabelRenderer {
 		double centerX = screenW * 0.5;
 		double centerY = screenH * 0.5;
 
+		float labelFovScaleMul = 1.0f;
+		if (cfg.ignoreFov) {
+			float referenceFovDeg = cfg.ignoreFovBaselineDeg;
+			if (!Float.isFinite(referenceFovDeg) || referenceFovDeg < 10.0f || referenceFovDeg > 170.0f) {
+				referenceFovDeg = (float) mc.options.fov().get();
+			}
+			referenceFovDeg = Mth.clamp(referenceFovDeg, 10.0f, 170.0f);
+			double tanHalfCurrentFov = Math.tan(Math.toRadians(fovDeg) * 0.5);
+			double tanHalfReferenceFov = Math.tan(Math.toRadians(referenceFovDeg) * 0.5);
+			if (Double.isFinite(tanHalfCurrentFov) && Double.isFinite(tanHalfReferenceFov) && tanHalfCurrentFov > 1e-6 && tanHalfReferenceFov > 1e-6) {
+				labelFovScaleMul = (float) (tanHalfReferenceFov / tanHalfCurrentFov);
+				labelFovScaleMul = Mth.clamp(labelFovScaleMul, 0.05f, 20.0f);
+			}
+		}
+
 		double playerX = mc.player.getX();
 		double playerY = mc.player.getY();
 		double playerZ = mc.player.getZ();
@@ -394,24 +409,25 @@ public final class WaypointOverlayLabelRenderer {
 				continue;
 			}
 
-			drawLabel(
-				guiGraphics,
-				font,
-				mc,
-				cfg,
+				drawLabel(
+					guiGraphics,
+					font,
+					mc,
+					cfg,
 				waypointManager,
 				wp,
 				playerX, playerY, playerZ,
 				worldX, worldY, worldZ,
 				Math.sqrt(distSq),
 				alphaMul,
-				iconScale,
-				showDistance,
-				sx,
-				sy
-			);
+					iconScale,
+					showDistance,
+					sx,
+					sy,
+					labelFovScaleMul
+				);
+			}
 		}
-	}
 
 	public static void renderPreview(
 		GuiGraphics guiGraphics,
@@ -430,10 +446,10 @@ public final class WaypointOverlayLabelRenderer {
 		if (mc == null || mc.font == null) {
 			return;
 		}
-		drawLabel(
-			guiGraphics,
-			mc.font,
-			mc,
+			drawLabel(
+				guiGraphics,
+				mc.font,
+				mc,
 			cfg,
 			null,
 			waypoint,
@@ -441,15 +457,16 @@ public final class WaypointOverlayLabelRenderer {
 			distanceBlocks, 0.0, 0.0,
 			Math.max(0.0, distanceBlocks),
 			1.0f,
-			iconScale,
-			showDistance,
-			screenX,
-			screenY
-		);
-	}
+				iconScale,
+				showDistance,
+				screenX,
+				screenY,
+				1.0f
+			);
+		}
 
-	private static void drawLabel(
-		GuiGraphics g,
+		private static void drawLabel(
+			GuiGraphics g,
 		Font font,
 		Minecraft mc,
 		WwConfig cfg,
@@ -463,14 +480,15 @@ public final class WaypointOverlayLabelRenderer {
 		double worldZ,
 		double camDistance,
 		float alphaMul,
-		float iconScale,
-		boolean showDistance,
-		float screenX,
-		float screenY
-	) {
-		int bgAlpha = alphaPercentToAlpha(cfg.labelOpacityPercent, 255);
-		int bgA = Mth.clamp(Math.round(bgAlpha * alphaMul), 0, 255);
-		int textA = Mth.clamp(Math.round(255.0f * alphaMul), 0, 255);
+			float iconScale,
+			boolean showDistance,
+			float screenX,
+			float screenY,
+			float fovScaleMul
+		) {
+			int bgAlpha = alphaPercentToAlpha(cfg.labelOpacityPercent, 255);
+			int bgA = Mth.clamp(Math.round(bgAlpha * alphaMul), 0, 255);
+			int textA = Mth.clamp(Math.round(255.0f * alphaMul), 0, 255);
 		if (bgA <= 0 && textA <= 0) {
 			return;
 		}
@@ -483,10 +501,14 @@ public final class WaypointOverlayLabelRenderer {
 		int distanceBlocks = distanceToPlayerBlocks(worldX, worldY, worldZ, playerX, playerY, playerZ);
 		String distanceText = showDistance ? wp.getDistanceLabel(distanceBlocks) : null;
 
-		float userScale = Mth.clamp(iconScale, 0.05f, 20.0f);
-		float scale = computeFinalScale(userScale, camDistance);
-		float labelContentScale = Mth.clamp(cfg.labelContentScale, 0.25f, 3.0f);
-		float distanceContentScale = Mth.clamp(cfg.distanceContentScale, 0.25f, 3.0f);
+			float userScale = Mth.clamp(iconScale, 0.05f, 20.0f);
+			float scale = computeFinalScale(userScale, camDistance);
+			if (Float.isFinite(fovScaleMul) && fovScaleMul > 0.000001f) {
+				scale *= fovScaleMul;
+			}
+			scale = Mth.clamp(scale, 0.01f, 200.0f);
+			float labelContentScale = Mth.clamp(cfg.labelContentScale, 0.25f, 3.0f);
+			float distanceContentScale = Mth.clamp(cfg.distanceContentScale, 0.25f, 3.0f);
 
 		g.pose().pushMatrix();
 		g.pose().scale(scale, scale);

@@ -8,5 +8,7 @@
 	"key.wwaypoints.sign_gui_popup_toggle": "Sign GUI Popup Toggle",
 	"key.categories.wwaypoints": "wWaypoints",
 	"key.category.wwaypoints.wwaypoints": "wWaypoints",
-	"key.category.wwaypoints.extras": "wWaypoints extras"
+	"key.category.wwaypoints.extras": "wWaypoints extras",
+	"wwaypoints.setting.zoom_with_fov": "Zoom With FOV",
+	"wwaypoints.setting.zoom_with_fov.tip": "Allows zoom mods to zoom into labels. Uses a fixed FOV baseline."
 }

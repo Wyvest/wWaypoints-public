@@ -5,7 +5,6 @@ import com.wwaypoints.client.WwUiScale;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -79,15 +78,17 @@ public final class HsvColorPickerScreen extends Screen {
 		int contentW = panelW - pad * 2;
 
 		squareSize = Math.min(140, Math.max(90, contentW - 20));
-		squareX = contentX;
 		squareY = contentY;
 		hueW = 14;
+		int pickerW = squareSize + 6 + hueW;
+		int baseX = contentX + Math.max(0, (contentW - pickerW) / 2);
+		squareX = baseX;
 		hueX = squareX + squareSize + 6;
 		hueY = squareY;
 
 		int rowY = squareY + squareSize + 8;
 		int swatchSize = 16;
-		hexBox = new EditBox(this.font, contentX + swatchSize + 6, rowY, Math.max(60, contentW - swatchSize - 6), btnH, Component.literal("Hex"));
+		hexBox = new EditBox(this.font, baseX + swatchSize + 6, rowY, Math.max(60, pickerW - swatchSize - 6), btnH, Component.literal("Hex"));
 		hexBox.setValue(String.format(Locale.ROOT, "#%06X", rgb));
 		hexBox.setHint(Component.literal("#RRGGBB"));
 		hexBox.setResponder(v -> {
@@ -103,12 +104,10 @@ public final class HsvColorPickerScreen extends Screen {
 
 		int bottomY = panelY + panelH - pad - btnH;
 		int bw = 88;
-		Button cancel = Button.builder(Component.literal("Cancel"), b -> close(false))
-			.bounds(panelX + panelW - pad - bw * 2 - gap, bottomY, bw, btnH).build();
+		GlassyButton cancel = new GlassyButton(panelX + panelW - pad - bw * 2 - gap, bottomY, bw, btnH, Component.literal("Cancel"), () -> close(false));
 		addRenderableWidget(cancel);
 
-		Button done = Button.builder(Component.literal("Done"), b -> close(true))
-			.bounds(panelX + panelW - pad - bw, bottomY, bw, btnH).build();
+		GlassyButton done = new GlassyButton(panelX + panelW - pad - bw, bottomY, bw, btnH, Component.literal("Done"), () -> close(true));
 		addRenderableWidget(done);
 	}
 
@@ -152,11 +151,12 @@ public final class HsvColorPickerScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
-		guiGraphics.fill(panelX - 4, panelY - 4, panelX + panelW + 4, panelY + panelH + 4, 0x50000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xC0101010);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, 0x80202020);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, 0xFFFFFFFF);
+		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
+		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, GlassyTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, GlassyTheme.TEXT);
 
 		renderPicker(guiGraphics, mx, my);
 		renderPreview(guiGraphics);

@@ -1,18 +1,21 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.ColorUtil;
+import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WwUiScale;
 import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
@@ -35,6 +38,7 @@ public class WwSettingsScreen extends Screen {
 	private enum Page {
 		GENERAL("General"),
 		WAYPOINTS("Waypoints"),
+		WAYPOINTS_LABEL_STYLIST("Label stylist"),
 		DEFAULTS("Defaults"),
 		DEFAULTS_SINGLE("Single"),
 		DEFAULTS_CLUMP("Clump"),
@@ -61,6 +65,7 @@ public class WwSettingsScreen extends Screen {
 		return List.of(
 			new SidebarEntry(Page.GENERAL, 0),
 			new SidebarEntry(Page.WAYPOINTS, 0),
+			new SidebarEntry(Page.WAYPOINTS_LABEL_STYLIST, 1),
 			new SidebarEntry(Page.DEFAULTS, 0),
 			new SidebarEntry(Page.DEFAULTS_SINGLE, 1),
 			new SidebarEntry(Page.DEFAULTS_CLUMP, 1),
@@ -121,6 +126,44 @@ public class WwSettingsScreen extends Screen {
 	private int templatesVisibleRows;
 	private int templatesRowH;
 
+	// Waypoints > Label stylist page state (embedded preview + left-scroll controls)
+	private static final int[] STYLIST_PREVIEW_DISTANCES = new int[] { 10, 50, 200, 1000, 10_000, 100_000 };
+	private final Waypoint stylistPreviewWaypoint = new Waypoint("stylist_preview", BlockPos.ZERO, "Sample Waypoint", 0xFFFFFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
+	private float stylistPreviewHueDeg = 210.0f;
+	private float stylistPreviewS = 0.65f;
+	private float stylistPreviewV = 0.85f;
+	private boolean stylistPreviewColorDirty;
+	private long stylistLastPreviewColorChangeAtMs;
+
+	private int stylistLeftX;
+	private int stylistLeftY;
+	private int stylistLeftW;
+	private int stylistLeftH;
+	private int stylistRightX;
+	private int stylistRightY;
+	private int stylistRightW;
+	private int stylistRightH;
+
+	private int stylistHsvSquareX;
+	private int stylistHsvSquareY;
+	private int stylistHsvSquareSize;
+	private int stylistHsvHueX;
+	private int stylistHsvHueY;
+	private int stylistHsvHueW;
+	private boolean stylistHsvDragSv;
+	private boolean stylistHsvDragHue;
+
+	private double stylistLeftScroll;
+	private int stylistLeftScrollTop;
+	private int stylistLeftScrollBottom;
+	private int stylistLeftScrollContentBottom;
+	private int stylistHsvSquareBaseY;
+	private int stylistHsvHueBaseY;
+	private final List<AbstractWidget> stylistLeftScrollWidgets = new ArrayList<>();
+	private final Map<AbstractWidget, Integer> stylistLeftScrollBaseYByWidget = new IdentityHashMap<>();
+	private final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredVisible = new IdentityHashMap<>();
+	private final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredActive = new IdentityHashMap<>();
+
 	public WwSettingsScreen(Screen parent) {
 		super(Component.literal("wWaypoints Settings"));
 		this.parent = parent;
@@ -129,6 +172,9 @@ public class WwSettingsScreen extends Screen {
 	@Override
 	protected void init() {
 		GlassyDropdown.closeAnyMenu();
+		if (lastPage == Page.WAYPOINTS_LABEL_STYLIST && lastPage != page) {
+			stylistMaybeSavePreviewColor(true);
+		}
 		if (lastPage != page) {
 			contentScroll = 0;
 			lastPage = page;
@@ -142,6 +188,10 @@ public class WwSettingsScreen extends Screen {
 		contentBaseY.clear();
 		contentBaseActive.clear();
 		sidebarRows.clear();
+		stylistLeftScrollWidgets.clear();
+		stylistLeftScrollBaseYByWidget.clear();
+		stylistLeftScrollDesiredVisible.clear();
+		stylistLeftScrollDesiredActive.clear();
 
 		Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
 		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
@@ -159,9 +209,8 @@ public class WwSettingsScreen extends Screen {
 		sidebarLeft = margin;
 		sidebarRight = sidebarLeft + sidebarWidth;
 		panelLeft = sidebarRight + gap;
-		int availablePanelW = Math.max(1, this.width - panelLeft - margin);
-		panelWidth = Math.min(560, availablePanelW);
-		panelRight = panelLeft + panelWidth;
+		panelRight = Math.max(panelLeft + 1, this.width - margin);
+		panelWidth = Math.max(1, panelRight - panelLeft);
 
 		int headerHeight = Math.max(16, Math.round(18 * ui));
 		int headerGap = Math.max(4, Math.round(6 * ui));
@@ -238,6 +287,10 @@ public class WwSettingsScreen extends Screen {
 
 		captureContentBaseY();
 		recomputeContentScrollBounds();
+		if (page == Page.WAYPOINTS_LABEL_STYLIST) {
+			contentScroll = 0;
+			contentMaxScroll = 0;
+		}
 		applyContentScroll();
 	}
 
@@ -265,7 +318,7 @@ public class WwSettingsScreen extends Screen {
 		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, GlassyTheme.PANEL_HEADER_BG);
 
 		// Sidebar header
-		guiGraphics.drawCenteredString(this.font, Component.literal("~ wWaypoints ~"), sidebarLeft + sidebarWidth / 2, panelTop + 2, GlassyTheme.TEXT);
+		guiGraphics.drawCenteredString(this.font, Component.literal("wWaypoints"), sidebarLeft + sidebarWidth / 2, panelTop + 2, GlassyTheme.TEXT);
 
 		// Sidebar rows
 		for (SidebarRow row : sidebarRows) {
@@ -296,14 +349,35 @@ public class WwSettingsScreen extends Screen {
 		}
 
 		guiGraphics.enableScissor(scFloor(panelX0), scFloor(contentTop), scCeil(panelX1), scCeil(contentBottom));
-		if (page == Page.TEMPLATES) {
-			renderTemplatesList(guiGraphics, mx, my);
-		}
-		renderRowTexts(guiGraphics);
-		for (var child : this.children()) {
-			if (child instanceof AbstractWidget w && contentBaseY.containsKey(w)) {
-				if (child instanceof Renderable r) {
-					r.render(guiGraphics, mx, my, delta);
+		if (page == Page.WAYPOINTS_LABEL_STYLIST) {
+			renderWaypointLabelStylistPanels(guiGraphics, mx, my);
+
+			int leftClipX0 = stylistLeftX - 6;
+			int leftClipY0 = stylistLeftY + 18;
+			int leftClipX1 = stylistLeftX + stylistLeftW + 6;
+			int leftClipY1 = stylistLeftY + stylistLeftH;
+
+			guiGraphics.enableScissor(scFloor(leftClipX0), scFloor(leftClipY0), scCeil(leftClipX1), scCeil(leftClipY1));
+			renderRowTexts(guiGraphics);
+			for (var child : this.children()) {
+				if (child instanceof AbstractWidget w && stylistLeftScrollBaseYByWidget.containsKey(w)) {
+					if (child instanceof Renderable r) {
+						r.render(guiGraphics, mx, my, delta);
+					}
+				}
+			}
+			// Restore full content clipping for any remaining draws.
+			guiGraphics.enableScissor(scFloor(panelX0), scFloor(contentTop), scCeil(panelX1), scCeil(contentBottom));
+		} else {
+			if (page == Page.TEMPLATES) {
+				renderTemplatesList(guiGraphics, mx, my);
+			}
+			renderRowTexts(guiGraphics);
+			for (var child : this.children()) {
+				if (child instanceof AbstractWidget w && contentBaseY.containsKey(w)) {
+					if (child instanceof Renderable r) {
+						r.render(guiGraphics, mx, my, delta);
+					}
 				}
 			}
 		}
@@ -336,6 +410,21 @@ public class WwSettingsScreen extends Screen {
 
 		if (GlassyDropdown.handleGlobalClick(scaled)) {
 			return true;
+		}
+
+		if (page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			if (stylistHitSv(scaled.x(), scaled.y())) {
+				GlassyDropdown.closeAnyMenu();
+				stylistHsvDragSv = true;
+				stylistUpdateSv(scaled.x(), scaled.y());
+				return true;
+			}
+			if (stylistHitHue(scaled.x(), scaled.y())) {
+				GlassyDropdown.closeAnyMenu();
+				stylistHsvDragHue = true;
+				stylistUpdateHue(scaled.y());
+				return true;
+			}
 		}
 
 		if (scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
@@ -371,6 +460,10 @@ public class WwSettingsScreen extends Screen {
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			stylistHsvDragSv = false;
+			stylistHsvDragHue = false;
+		}
 		return runWithScrollableWidgetsDisabledIfOutside(scaled.y(), () -> super.mouseReleased(scaled));
 	}
 
@@ -378,6 +471,16 @@ public class WwSettingsScreen extends Screen {
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			if (stylistHsvDragSv) {
+				stylistUpdateSv(scaled.x(), scaled.y());
+				return true;
+			}
+			if (stylistHsvDragHue) {
+				stylistUpdateHue(scaled.y());
+				return true;
+			}
+		}
 		return runWithScrollableWidgetsDisabledIfOutside(scaled.y(), () -> super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale));
 	}
 
@@ -386,6 +489,14 @@ public class WwSettingsScreen extends Screen {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (GlassyDropdown.handleGlobalScroll(mx, my, deltaY)) {
+			return true;
+		}
+		if (page == Page.WAYPOINTS_LABEL_STYLIST && isMouseOverStylistLeftPanel(mx, my)) {
+			int viewportH = stylistLeftScrollBottom - stylistLeftScrollTop;
+			int contentH = Math.max(0, stylistLeftScrollContentBottom - stylistLeftScrollTop);
+			double maxScroll = Math.max(0.0, contentH - viewportH);
+			stylistLeftScroll = Mth.clamp(stylistLeftScroll - deltaY * 12.0, 0.0, maxScroll);
+			updateStylistLeftScrollPositions();
 			return true;
 		}
 		if (page == Page.TEMPLATES && isMouseOverTemplatesList(mx, my) && templates.size() > templatesVisibleRows) {
@@ -409,6 +520,14 @@ public class WwSettingsScreen extends Screen {
 			return true;
 		}
 		return super.keyPressed(event);
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (page == Page.WAYPOINTS_LABEL_STYLIST) {
+			stylistMaybeSavePreviewColor(false);
+		}
 	}
 
 	@Override
@@ -568,15 +687,8 @@ public class WwSettingsScreen extends Screen {
 				y = addSettingRow(y, btnH, rowGap, "Label fade range", "Within this distance, labels fully disappear.", labelFade);
 				putTip(labelFade, "Within this distance, labels fully disappear.", "Default: 1.0 blocks.");
 				y += 10;
-
-				y = addHeader(y, "Label Stylist");
-				GlassyButton stylistButton = new GlassyButton(0, 0, 10, btnH, Component.literal("Open"), () -> {
-					if (this.minecraft != null) {
-						this.minecraft.setScreen(new WaypointStylistScreen(this));
-					}
-				});
-				y = addSettingRow(y, btnH, rowGap, "Label stylist", "Edit global label defaults with a live preview.", stylistButton);
 			}
+			case WAYPOINTS_LABEL_STYLIST -> buildWaypointLabelStylistPage(startY, btnH, rowGap);
 			case ADVANCED -> {
 				y = addHeader(y, "Advanced");
 
@@ -762,6 +874,23 @@ public class WwSettingsScreen extends Screen {
 				cfg.randomColorsMode = defaults.randomColorsMode;
 				cfg.labelEyeOffset = defaults.labelEyeOffset;
 				cfg.labelFadeOutRange = defaults.labelFadeOutRange;
+			}
+			case WAYPOINTS_LABEL_STYLIST -> {
+				cfg.defaultLabelType = defaults.defaultLabelType;
+				cfg.showDistance = defaults.showDistance;
+				cfg.labelOpacityPercent = defaults.labelOpacityPercent;
+				cfg.labelBgPad = defaults.labelBgPad;
+				cfg.labelContentScale = defaults.labelContentScale;
+				cfg.distanceContentScale = defaults.distanceContentScale;
+				cfg.iconScale = defaults.iconScale;
+				cfg.colorLabels = defaults.colorLabels;
+				cfg.labelTextShadow = defaults.labelTextShadow;
+				cfg.labelTextShadowOpacityPercent = defaults.labelTextShadowOpacityPercent;
+				cfg.labelTextShadowDarkenMul = defaults.labelTextShadowDarkenMul;
+				cfg.waypointScaleExponent = defaults.waypointScaleExponent;
+				cfg.labelStylistPreviewColorRgb = defaults.labelStylistPreviewColorRgb;
+				restoreStylistPreviewColorFromConfig(cfg);
+				WaypointOverlayLabelRenderer.clearSpriteCache();
 			}
 			case DEFAULTS_SINGLE -> cfg.singleWaypointDefaults = defaults.singleWaypointDefaults;
 			case DEFAULTS_CLUMP -> {
@@ -1431,6 +1560,549 @@ public class WwSettingsScreen extends Screen {
 		putTip(xaeroImport, "Read-only: does not modify Xaero files.");
 	}
 
+	private void buildWaypointLabelStylistPage(int startY, int rowH, int rowGap) {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return;
+		}
+
+		restoreStylistPreviewColorFromConfig(cfg);
+
+		int padOuter = 10;
+		int gap = 12;
+		int rightPad = 10;
+
+		stylistLeftX = panelLeft + padOuter;
+		stylistLeftY = startY;
+		stylistLeftH = Math.max(1, contentBottom - startY);
+		stylistLeftW = Math.min(440, Math.max(320, (int) Math.round(panelWidth * 0.44)));
+
+		stylistRightX = stylistLeftX + stylistLeftW + gap;
+		stylistRightY = stylistLeftY;
+		stylistRightH = stylistLeftH;
+		stylistRightW = Math.max(1, (panelRight - rightPad) - stylistRightX);
+
+		stylistLeftScroll = 0.0;
+		stylistLeftScrollWidgets.clear();
+		stylistLeftScrollBaseYByWidget.clear();
+		stylistLeftScrollDesiredVisible.clear();
+		stylistLeftScrollDesiredActive.clear();
+		stylistLeftScrollTop = stylistLeftY + 24;
+		stylistLeftScrollBottom = stylistLeftY + stylistLeftH - 6;
+		stylistLeftScrollContentBottom = stylistLeftScrollTop;
+
+		int pad = 12;
+		int innerW = Math.max(1, stylistLeftW - pad * 2);
+		int controlW = Math.min(190, Math.max(130, innerW / 2));
+		int controlX = stylistLeftX + stylistLeftW - pad - controlW;
+		int labelX = stylistLeftX + pad;
+		int labelW = Math.max(0, controlX - labelX - 10);
+
+		int y = stylistLeftY + 34;
+
+		Waypoint.LabelType ltValue =
+			(cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE)
+				? cfg.defaultLabelType
+				: Waypoint.LabelType.INITIAL;
+		var labelType = new GlassyDropdown<>(0, 0, 10, rowH,
+			List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL),
+			ltValue,
+			v -> switch (v) {
+				case TEXT -> "Text";
+				case ICON -> "Icon";
+				case INITIAL -> "Initial";
+				case NONE -> "None";
+			},
+			v -> {
+				cfg.defaultLabelType = (v != null && v != Waypoint.LabelType.NONE) ? v : Waypoint.LabelType.INITIAL;
+				saveAfterStylistChange();
+			}
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW,
+			"Default label type",
+			"For newly created waypoints.",
+			labelType
+		);
+		putTip(labelType, "Sets the default label type for newly created waypoints.", "Preview updates live.");
+
+		y = addStylistToggleRow(y, rowH, rowGap, labelX, labelW, controlX, controlW,
+			"Show distance",
+			"Shows a separate small distance box under labels (e.g. \"[5m]\", \"[1.0K]\").",
+			() -> cfg.showDistance,
+			v -> {
+				cfg.showDistance = v;
+				saveAfterStylistChange();
+			},
+			true
+		);
+
+		AbstractSliderButton bgOpacity = new PercentSlider(0, 0, 10, rowH,
+			() -> cfg.labelOpacityPercent,
+			v -> {
+				cfg.labelOpacityPercent = v;
+				saveAfterStylistChange();
+			},
+			v -> Component.literal(v + "%")
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Background opacity", null, bgOpacity);
+		putTip(bgOpacity, "Default is 50%. Applies to both the label and distance backgrounds.");
+
+		AbstractSliderButton bgPad = new RangedFloatSlider(0, 0, 10, rowH,
+			() -> cfg.labelBgPad,
+			v -> {
+				cfg.labelBgPad = v;
+				saveAfterStylistChange();
+			},
+			0.0f,
+			12.0f,
+			0.25f,
+			v -> Component.literal(String.format(Locale.ROOT, "%.1fpx", v))
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Padding", "Inner padding inside the label and distance boxes.", bgPad);
+		putTip(bgPad, "Inner padding inside the label and distance boxes.", "Lower = tighter boxes.");
+
+		AbstractSliderButton labelSize = new RangedFloatSlider(0, 0, 10, rowH,
+			() -> cfg.labelContentScale,
+			v -> {
+				cfg.labelContentScale = v;
+				saveAfterStylistChange();
+			},
+			0.50f,
+			1.75f,
+			0.05f,
+			v -> Component.literal(String.format(Locale.ROOT, "%.2f", v))
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Label size", "Scales the main label content (text/icon).", labelSize);
+		putTip(labelSize, "Scales the main label content (text/icon) inside the label box.");
+
+		AbstractSliderButton distanceSize = new RangedFloatSlider(0, 0, 10, rowH,
+			() -> cfg.distanceContentScale,
+			v -> {
+				cfg.distanceContentScale = v;
+				saveAfterStylistChange();
+			},
+			0.50f,
+			2.25f,
+			0.05f,
+			v -> Component.literal(String.format(Locale.ROOT, "%.2f", v))
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Distance size", "Scales the distance text inside the distance box.", distanceSize);
+		putTip(distanceSize, "Scales the distance text inside the distance box.");
+
+		AbstractSliderButton totalScale = new RangedFloatSlider(0, 0, 10, rowH,
+			() -> cfg.iconScale,
+			v -> {
+				cfg.iconScale = v;
+				saveAfterStylistChange();
+			},
+			0.5f,
+			4.0f,
+			0.1f,
+			v -> Component.literal(String.format(Locale.ROOT, "%.1f", v))
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Total scale", "Global multiplier applied on top of label/distance size.", totalScale);
+		putTip(totalScale, "Global multiplier applied on top of label size, distance size, and distance scaling.", "Default: 1.0");
+
+		AbstractSliderButton exponent = new WaypointScaleExponentSlider(0, 0, 10, rowH,
+			() -> cfg.waypointScaleExponent,
+			v -> {
+				cfg.waypointScaleExponent = v;
+				saveAfterStylistChange();
+			}
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Scale curve", "Controls how quickly size falls off with distance.", exponent);
+		putTip(exponent, "Controls how quickly waypoint size falls off with distance.", "Lower = stays larger farther away.");
+
+		y += 10;
+
+		y = addStylistToggleRow(y, rowH, rowGap, labelX, labelW, controlX, controlW,
+			"Color labels",
+			"When ON, label boxes tint using the waypoint color.",
+			() -> cfg.colorLabels,
+			v -> {
+				cfg.colorLabels = v;
+				saveAfterStylistChange();
+			},
+			true
+		);
+
+		y = addStylistToggleRow(y, rowH, rowGap, labelX, labelW, controlX, controlW,
+			"Text shadow",
+			"Drop shadow for readability.",
+			() -> cfg.labelTextShadow == null || cfg.labelTextShadow,
+			v -> {
+				cfg.labelTextShadow = v;
+				saveAfterStylistChange();
+			},
+			true
+		);
+
+		AbstractSliderButton shadowOpacity = new PercentSlider(0, 0, 10, rowH,
+			() -> cfg.labelTextShadowOpacityPercent,
+			v -> {
+				cfg.labelTextShadowOpacityPercent = v;
+				saveAfterStylistChange();
+			},
+			v -> Component.literal(v + "%")
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Shadow opacity", "Shadow alpha as a % of main text alpha.", shadowOpacity);
+		putTip(shadowOpacity, "Shadow alpha as a percentage of main text alpha.");
+
+		AbstractSliderButton shadowDarken = new RangedFloatSlider(0, 0, 10, rowH,
+			() -> cfg.labelTextShadowDarkenMul,
+			v -> {
+				cfg.labelTextShadowDarkenMul = v;
+				saveAfterStylistChange();
+			},
+			0.30f,
+			0.60f,
+			0.01f,
+			v -> Component.literal(String.format(Locale.ROOT, "%.2fx", v))
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Colored shadow darken", "Used when Color labels is ON.", shadowDarken);
+		putTip(shadowDarken, "When Color Labels is ON, shadow is a darkened waypoint color.", "Lower = darker.");
+
+		y += 10;
+
+		int pickerSize = Math.min(130, Math.max(90, innerW - 72));
+		int pickerGap = 6;
+		int hueW = 12;
+		int pickerW = pickerSize + pickerGap + hueW;
+		int pickerX = stylistLeftX + Math.max(0, (stylistLeftW - pickerW) / 2);
+		stylistHsvSquareSize = pickerSize;
+		stylistHsvSquareX = pickerX;
+		stylistHsvHueW = hueW;
+		stylistHsvHueX = pickerX + pickerSize + pickerGap;
+		stylistHsvSquareBaseY = y + 14;
+		stylistHsvHueBaseY = y + 14;
+		stylistHsvSquareY = stylistHsvSquareBaseY;
+		stylistHsvHueY = stylistHsvHueBaseY;
+		y = stylistHsvSquareBaseY + pickerSize + 10;
+
+		GlassyButton resetDefaults = new GlassyButton(labelX, y, innerW, rowH, Component.literal("Reset defaults"), () -> {
+			resetStylistDefaults(cfg);
+			init();
+		});
+		addRenderableWidget(resetDefaults);
+		registerStylistLeftScrollWidget(resetDefaults);
+		putTip(resetDefaults, "Resets global label defaults to built-in defaults.");
+		y += rowH + rowGap;
+
+		stylistLeftScrollContentBottom = Math.max(stylistLeftScrollContentBottom, y);
+		stylistLeftScrollContentBottom = Math.max(stylistLeftScrollContentBottom, stylistHsvSquareBaseY + stylistHsvSquareSize + 10);
+		updateStylistLeftScrollPositions();
+	}
+
+	private int addStylistSettingRow(int y, int rowH, int rowGap, int labelX, int labelW, int controlX, int controlW, String label, String description, AbstractWidget control) {
+		if (control != null) {
+			control.setX(controlX);
+			control.setY(y);
+			control.setWidth(controlW);
+			control.setHeight(rowH);
+			addRenderableWidget(control);
+			registerStylistLeftScrollWidget(control);
+		}
+		addRowText(y, label, description, labelX, labelW);
+		return y + rowH + rowGap;
+	}
+
+	private int addStylistToggleRow(
+		int y,
+		int rowH,
+		int rowGap,
+		int labelX,
+		int labelW,
+		int controlX,
+		int controlW,
+		String label,
+		String description,
+		java.util.function.BooleanSupplier getter,
+		java.util.function.Consumer<Boolean> setter,
+		boolean enabled
+	) {
+		int toggleW = Math.max(42, rowH * 2);
+		int toggleH = Math.max(14, rowH - 2);
+		int toggleX = controlX + controlW - toggleW;
+		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+		toggle.active = enabled;
+		addRenderableWidget(toggle);
+		registerStylistLeftScrollWidget(toggle);
+		addRowText(y, label, description, labelX, labelW);
+		return y + rowH + rowGap;
+	}
+
+	private void registerStylistLeftScrollWidget(AbstractWidget widget) {
+		if (widget == null) return;
+		stylistLeftScrollWidgets.add(widget);
+		stylistLeftScrollBaseYByWidget.put(widget, widget.getY());
+		stylistLeftScrollDesiredVisible.put(widget, widget.visible);
+		stylistLeftScrollDesiredActive.put(widget, widget.active);
+		stylistLeftScrollContentBottom = Math.max(stylistLeftScrollContentBottom, widget.getY() + widget.getHeight());
+	}
+
+	private void updateStylistLeftScrollPositions() {
+		int viewportH = stylistLeftScrollBottom - stylistLeftScrollTop;
+		int contentH = Math.max(0, stylistLeftScrollContentBottom - stylistLeftScrollTop);
+		double maxScroll = Math.max(0.0, contentH - viewportH);
+		stylistLeftScroll = Mth.clamp(stylistLeftScroll, 0.0, maxScroll);
+
+		for (AbstractWidget widget : stylistLeftScrollWidgets) {
+			Integer baseY = stylistLeftScrollBaseYByWidget.get(widget);
+			if (baseY == null) continue;
+			int yy = (int) Math.round(baseY - stylistLeftScroll);
+			widget.setY(yy);
+			boolean inViewport = yy + widget.getHeight() >= stylistLeftScrollTop && yy <= stylistLeftScrollBottom;
+			boolean desiredVisible = stylistLeftScrollDesiredVisible.getOrDefault(widget, widget.visible);
+			boolean desiredActive = stylistLeftScrollDesiredActive.getOrDefault(widget, widget.active);
+			widget.visible = desiredVisible && inViewport;
+			widget.active = desiredActive && inViewport;
+		}
+
+		stylistHsvSquareY = (int) Math.round(stylistHsvSquareBaseY - stylistLeftScroll);
+		stylistHsvHueY = (int) Math.round(stylistHsvHueBaseY - stylistLeftScroll);
+	}
+
+	private boolean isMouseOverStylistLeftPanel(double mouseX, double mouseY) {
+		int x0 = stylistLeftX - 6;
+		int y0 = stylistLeftY - 6;
+		int x1 = stylistLeftX + stylistLeftW + 6;
+		int y1 = stylistLeftY + stylistLeftH;
+		return mouseX >= x0 && mouseX <= x1 && mouseY >= y0 && mouseY <= y1;
+	}
+
+	private void renderWaypointLabelStylistPanels(GuiGraphics g, int mouseX, int mouseY) {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) return;
+
+		int leftX0 = stylistLeftX - 6;
+		int leftY0 = stylistLeftY - 6;
+		int leftX1 = stylistLeftX + stylistLeftW + 6;
+		int leftY1 = stylistLeftY + stylistLeftH;
+		g.fill(leftX0, leftY0, leftX1, leftY1, 0x20000000);
+		g.renderOutline(leftX0, leftY0, leftX1 - leftX0, leftY1 - leftY0, GlassyTheme.PANEL_BORDER);
+		g.fill(leftX0, leftY0, leftX1, leftY0 + 18, GlassyTheme.PANEL_HEADER_BG);
+		g.drawString(this.font, Component.literal("Defaults"), stylistLeftX + 6, stylistLeftY + 4, TEXT_MUTED, false);
+
+		int rightX0 = stylistRightX - 6;
+		int rightY0 = stylistRightY - 6;
+		int rightX1 = stylistRightX + stylistRightW + 6;
+		int rightY1 = stylistRightY + stylistRightH;
+		g.fill(rightX0, rightY0, rightX1, rightY1, 0x20000000);
+		g.renderOutline(rightX0, rightY0, rightX1 - rightX0, rightY1 - rightY0, GlassyTheme.PANEL_BORDER);
+		g.fill(rightX0, rightY0, rightX1, rightY0 + 18, GlassyTheme.PANEL_HEADER_BG);
+		g.drawString(this.font, Component.literal("Live Preview"), stylistRightX + 6, stylistRightY + 4, TEXT_MUTED, false);
+
+		renderStylistPreview(g, cfg);
+		renderStylistHsvPicker(g, cfg, mouseX, mouseY);
+	}
+
+	private void renderStylistPreview(GuiGraphics g, WwConfig cfg) {
+		if (cfg == null || stylistRightW <= 40 || stylistRightH <= 40) {
+			return;
+		}
+
+		int cx = stylistRightX + stylistRightW / 2;
+		int startY = stylistRightY + 40;
+		int rowGap = 12;
+		int rowH = 30;
+
+		int previewRgb = ColorUtil.hsvToRgb(stylistPreviewHueDeg, stylistPreviewS, stylistPreviewV) & 0xFFFFFF;
+		stylistPreviewWaypoint.setColor(previewRgb);
+
+		Waypoint.LabelType labelType = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
+		stylistPreviewWaypoint.setLabelType(labelType);
+		stylistPreviewWaypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+
+		g.drawCenteredString(this.font, Component.literal("Preview (in-game HUD renderer)"), cx, stylistRightY + 22, TEXT_SUBTLE);
+
+		int y = startY;
+		for (int i = 0; i < STYLIST_PREVIEW_DISTANCES.length; i++) {
+			int dist = STYLIST_PREVIEW_DISTANCES[i];
+			int labelY = y + rowH / 2;
+			g.drawString(this.font, Component.literal(formatDistanceForUi(dist)), stylistRightX, labelY - this.font.lineHeight / 2, TEXT_SUBTLE, false);
+			WaypointOverlayLabelRenderer.renderPreview(g, cfg, stylistPreviewWaypoint, cx, labelY, dist, cfg.iconScale, cfg.showDistance);
+			y += rowH + rowGap;
+			if (i == 0) {
+				y += 18;
+			}
+			if (y > stylistRightY + stylistRightH - 10) {
+				break;
+			}
+		}
+	}
+
+	private void renderStylistHsvPicker(GuiGraphics g, WwConfig cfg, int mouseX, int mouseY) {
+		if (stylistHsvSquareSize <= 0) {
+			return;
+		}
+		int x = stylistHsvSquareX;
+		int y = stylistHsvSquareY;
+		int size = stylistHsvSquareSize;
+		int hueX = stylistHsvHueX;
+		int hueY = stylistHsvHueY;
+		int hueW = Math.max(10, stylistHsvHueW);
+
+		g.drawString(this.font, Component.literal("Preview color"), stylistLeftX + 6, y - 14, TEXT_SUBTLE, false);
+
+		int hueRgb = ColorUtil.hsvToRgb(stylistPreviewHueDeg, 1.0f, 1.0f) & 0xFFFFFF;
+		g.fill(x, y, x + size, y + size, 0xFF000000 | hueRgb);
+
+		int strips = Math.min(64, size);
+		int stripW = Math.max(1, size / strips);
+		for (int i = 0; i < strips; i++) {
+			int x0 = x + i * stripW;
+			int x1 = (i == strips - 1) ? (x + size) : Math.min(x + size, x0 + stripW);
+			float t = strips <= 1 ? 1.0f : (float) i / (float) (strips - 1);
+			int a = Mth.clamp(Math.round(255.0f * (1.0f - t)), 0, 255);
+			g.fill(x0, y, x1, y + size, (a << 24) | 0xFFFFFF);
+		}
+		g.fillGradient(x, y, x + size, y + size, 0x00000000, 0xFF000000);
+		g.renderOutline(x, y, size, size, 0x80FFFFFF);
+
+		int[] hueStops = new int[] { 0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000 };
+		int segH = Math.max(1, size / 6);
+		for (int i = 0; i < 6; i++) {
+			int y0 = hueY + i * segH;
+			int y1 = (i == 5) ? (hueY + size) : Math.min(hueY + size, y0 + segH);
+			g.fillGradient(hueX, y0, hueX + hueW, y1, hueStops[i], hueStops[i + 1]);
+		}
+		g.renderOutline(hueX, hueY, hueW, size, 0x80FFFFFF);
+
+		int selX = x + Math.round(Mth.clamp(stylistPreviewS, 0.0f, 1.0f) * (size - 1));
+		int selY = y + Math.round(Mth.clamp(1.0f - stylistPreviewV, 0.0f, 1.0f) * (size - 1));
+		g.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
+		g.fill(selX - 2, selY - 2, selX + 3, selY + 3, 0xFF000000);
+
+		int hueSelY = hueY + Math.round(Mth.clamp(stylistPreviewHueDeg / 360.0f, 0.0f, 1.0f) * (size - 1));
+		g.fill(hueX - 2, hueSelY - 2, hueX + hueW + 2, hueSelY + 3, 0xFFFFFFFF);
+		g.fill(hueX - 1, hueSelY - 1, hueX + hueW + 1, hueSelY + 2, 0xFF000000);
+
+		boolean hoverSv = mouseX >= x && mouseX < x + size && mouseY >= y && mouseY < y + size;
+		boolean hoverHue = mouseX >= hueX && mouseX < hueX + hueW && mouseY >= hueY && mouseY < hueY + size;
+		if (hoverSv || hoverHue) {
+			g.setTooltipForNextFrame(Component.literal(hoverHue ? "Drag to change Hue" : "Drag to change Saturation/Value"), mouseX, mouseY);
+		}
+	}
+
+	private boolean stylistHitSv(double mouseX, double mouseY) {
+		int x = stylistHsvSquareX;
+		int y = stylistHsvSquareY;
+		int s = stylistHsvSquareSize;
+		return mouseX >= x && mouseX < x + s && mouseY >= y && mouseY < y + s;
+	}
+
+	private boolean stylistHitHue(double mouseX, double mouseY) {
+		int x = stylistHsvHueX;
+		int y = stylistHsvHueY;
+		int s = stylistHsvSquareSize;
+		int w = Math.max(10, stylistHsvHueW);
+		return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + s;
+	}
+
+	private void stylistUpdateSv(double mouseX, double mouseY) {
+		int x = stylistHsvSquareX;
+		int y = stylistHsvSquareY;
+		int s = stylistHsvSquareSize;
+		double u = (mouseX - x) / Math.max(1.0, s - 1.0);
+		double v = (mouseY - y) / Math.max(1.0, s - 1.0);
+		stylistPreviewS = (float) Mth.clamp(u, 0.0, 1.0);
+		stylistPreviewV = (float) Mth.clamp(1.0 - v, 0.0, 1.0);
+		stylistOnPreviewColorChanged();
+	}
+
+	private void stylistUpdateHue(double mouseY) {
+		int y = stylistHsvHueY;
+		int s = stylistHsvSquareSize;
+		double t = (mouseY - y) / Math.max(1.0, s - 1.0);
+		stylistPreviewHueDeg = (float) (Mth.clamp(t, 0.0, 1.0) * 360.0);
+		stylistOnPreviewColorChanged();
+	}
+
+	private void saveAfterStylistChange() {
+		wWaypointsClient.saveConfig();
+		WaypointOverlayLabelRenderer.clearSpriteCache();
+	}
+
+	private void restoreStylistPreviewColorFromConfig(WwConfig cfg) {
+		if (cfg == null) {
+			return;
+		}
+		int rgb = cfg.labelStylistPreviewColorRgb;
+		if (rgb < 0) {
+			return;
+		}
+		float[] hsv = ColorUtil.rgbToHsv(rgb & 0xFFFFFF);
+		if (hsv == null || hsv.length < 3) {
+			return;
+		}
+		stylistPreviewHueDeg = hsv[0];
+		stylistPreviewS = hsv[1];
+		stylistPreviewV = hsv[2];
+	}
+
+	private void stylistOnPreviewColorChanged() {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return;
+		}
+		int rgb = ColorUtil.hsvToRgb(stylistPreviewHueDeg, stylistPreviewS, stylistPreviewV) & 0xFFFFFF;
+		if (cfg.labelStylistPreviewColorRgb == rgb) {
+			return;
+		}
+		cfg.labelStylistPreviewColorRgb = rgb;
+		stylistPreviewColorDirty = true;
+		stylistLastPreviewColorChangeAtMs = System.currentTimeMillis();
+	}
+
+	private void stylistMaybeSavePreviewColor(boolean force) {
+		if (!stylistPreviewColorDirty) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (!force && now - stylistLastPreviewColorChangeAtMs < 250L) {
+			return;
+		}
+		stylistPreviewColorDirty = false;
+		wWaypointsClient.saveConfig();
+	}
+
+	private void resetStylistDefaults(WwConfig cfg) {
+		WwConfig defaults = new WwConfig();
+		cfg.defaultLabelType = defaults.defaultLabelType;
+		cfg.showDistance = defaults.showDistance;
+		cfg.labelOpacityPercent = defaults.labelOpacityPercent;
+		cfg.labelBgPad = defaults.labelBgPad;
+		cfg.labelContentScale = defaults.labelContentScale;
+		cfg.distanceContentScale = defaults.distanceContentScale;
+		cfg.iconScale = defaults.iconScale;
+		cfg.colorLabels = defaults.colorLabels;
+		cfg.labelTextShadow = defaults.labelTextShadow;
+		cfg.labelTextShadowOpacityPercent = defaults.labelTextShadowOpacityPercent;
+		cfg.labelTextShadowDarkenMul = defaults.labelTextShadowDarkenMul;
+		cfg.waypointScaleExponent = defaults.waypointScaleExponent;
+		cfg.labelStylistPreviewColorRgb = defaults.labelStylistPreviewColorRgb;
+		restoreStylistPreviewColorFromConfig(cfg);
+		saveAfterStylistChange();
+	}
+
+	private static String formatDistanceForUi(int blocks) {
+		int m = Math.max(0, blocks);
+		if (m < 1000) return m + "m";
+		if (m < 10_000) {
+			int tenths = (m + 50) / 100;
+			int whole = tenths / 10;
+			int frac = tenths % 10;
+			if (whole >= 10) return "10K";
+			return whole + "." + frac + "K";
+		}
+		if (m < 1_000_000) return ((m + 500) / 1000) + "K";
+		int tenths = (m + 50_000) / 100_000;
+		int whole = tenths / 10;
+		int frac = tenths % 10;
+		if (whole >= 10) return whole + "M";
+		return whole + "." + frac + "M";
+	}
+
 	private void captureContentBaseY() {
 		contentBaseY.clear();
 		contentBaseActive.clear();
@@ -1461,6 +2133,9 @@ public class WwSettingsScreen extends Screen {
 	private void applyContentScroll() {
 		for (Map.Entry<AbstractWidget, Integer> e : contentBaseY.entrySet()) {
 			AbstractWidget w = e.getKey();
+			if (page == Page.WAYPOINTS_LABEL_STYLIST && stylistLeftScrollBaseYByWidget.containsKey(w)) {
+				continue;
+			}
 			int by = e.getValue();
 			int ny = by - contentScroll;
 			w.setY(ny);
@@ -1780,6 +2455,7 @@ public class WwSettingsScreen extends Screen {
 		private final IntSupplier getter;
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
+		private double animValue;
 
 		private DefaultPercentSlider(int x, int y, int width, int height, IntSupplier getter, IntConsumer setter, IntFunction<Component> label) {
 			super(x, y, width, height, Component.empty(), 0.0);
@@ -1788,6 +2464,7 @@ public class WwSettingsScreen extends Screen {
 			this.label = label;
 			int v = getter != null ? getter.getAsInt() : -1;
 			this.value = v < 0 ? 0.5 : Mth.clamp(v / 100.0, 0.0, 1.0);
+			this.animValue = this.value;
 			updateMessage();
 		}
 
@@ -1809,18 +2486,22 @@ public class WwSettingsScreen extends Screen {
 
 		@Override
 		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-			renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.value, this.getMessage(), this.active, this.isHovered);
+			double speed = this.isHovered ? 0.55 : 0.30;
+			this.animValue = Mth.lerp(speed, this.animValue, this.value);
+			renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, this.getMessage(), this.active, this.isHovered);
 		}
 	}
 
 	private static final class PercentSlider extends AbstractSliderButton {
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
+		private double animValue;
 
 		private PercentSlider(int x, int y, int width, int height, IntSupplier getter, IntConsumer setter, IntFunction<Component> label) {
 			super(x, y, width, height, label.apply(clampPercent(getter.getAsInt())), clampPercent(getter.getAsInt()) / 100.0);
 			this.setter = setter;
 			this.label = label;
+			this.animValue = this.value;
 		}
 
 		@Override
@@ -1837,7 +2518,86 @@ public class WwSettingsScreen extends Screen {
 
 		@Override
 		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-			renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.value, this.getMessage(), this.active, this.isHovered);
+			double speed = this.isHovered ? 0.55 : 0.30;
+			this.animValue = Mth.lerp(speed, this.animValue, this.value);
+			renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, this.getMessage(), this.active, this.isHovered);
+		}
+	}
+
+	private static final class WaypointScaleExponentSlider extends AbstractSliderButton {
+		private static final double UI_MIN = 0.01;
+		private static final double UI_MAX = 0.60;
+		private static final double LN_MIN = Math.log(UI_MIN);
+		private static final double LN_RANGE = Math.log(UI_MAX) - LN_MIN;
+
+		private final java.util.function.DoubleSupplier getter;
+		private final java.util.function.DoubleConsumer setter;
+		private double animValue;
+
+		private WaypointScaleExponentSlider(
+			int x,
+			int y,
+			int width,
+			int height,
+			java.util.function.DoubleSupplier getter,
+			java.util.function.DoubleConsumer setter
+		) {
+			super(x, y, width, height, Component.empty(), 0.0);
+			this.getter = getter;
+			this.setter = setter;
+			refreshFromConfig();
+			this.animValue = this.value;
+		}
+
+		void refreshFromConfig() {
+			double exp = getter != null ? getter.getAsDouble() : UI_MIN;
+			if (exp <= 0.0) {
+				exp = UI_MIN;
+			}
+			this.value = exponentToSlider(exp);
+			updateMessage();
+		}
+
+		@Override
+		protected void updateMessage() {
+			double exp = sliderToExponent(this.value);
+			this.setMessage(Component.literal(formatExponentForUi(exp)));
+		}
+
+		@Override
+		protected void applyValue() {
+			double exp = sliderToExponent(this.value);
+			if (setter != null) {
+				setter.accept(exp);
+			}
+		}
+
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			double speed = this.isHovered ? 0.55 : 0.30;
+			this.animValue = Mth.lerp(speed, this.animValue, this.value);
+			renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, this.getMessage(), this.active, this.isHovered);
+		}
+
+		private static double sliderToExponent(double p01) {
+			double p = Mth.clamp(p01, 0.0, 1.0);
+			return Math.exp(LN_MIN + p * LN_RANGE);
+		}
+
+		private static double exponentToSlider(double exponent) {
+			double exp = Mth.clamp(exponent, UI_MIN, UI_MAX);
+			return Mth.clamp((Math.log(exp) - LN_MIN) / LN_RANGE, 0.0, 1.0);
+		}
+
+		private static String formatExponentForUi(double exponent) {
+			if (!Double.isFinite(exponent)) {
+				return "?";
+			}
+			String raw = String.format(Locale.ROOT, "%.2f", exponent);
+			int i = raw.length();
+			while (i > 0 && raw.charAt(i - 1) == '0') i--;
+			if (i > 0 && raw.charAt(i - 1) == '.') i--;
+			return raw.substring(0, Math.max(1, i));
 		}
 	}
 
@@ -1848,6 +2608,7 @@ public class WwSettingsScreen extends Screen {
 		private final float max;
 		private final float step;
 		private final java.util.function.Function<Float, Component> label;
+		private double animValue;
 
 		private RangedFloatSlider(
 			int x,
@@ -1870,6 +2631,7 @@ public class WwSettingsScreen extends Screen {
 			this.label = label;
 			float v = clamp(getter.get(), min, max);
 			this.value = (v - min) / Math.max(0.0001f, (max - min));
+			this.animValue = this.value;
 			updateMessage();
 		}
 
@@ -1899,7 +2661,9 @@ public class WwSettingsScreen extends Screen {
 
 		@Override
 		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-			renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.value, this.getMessage(), this.active, this.isHovered);
+			double speed = this.isHovered ? 0.55 : 0.30;
+			this.animValue = Mth.lerp(speed, this.animValue, this.value);
+			renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, this.getMessage(), this.active, this.isHovered);
 		}
 	}
 

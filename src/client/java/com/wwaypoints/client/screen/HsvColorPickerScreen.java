@@ -42,6 +42,7 @@ public final class HsvColorPickerScreen extends Screen {
 	private int hueW;
 
 	private EditBox hexBox;
+	private boolean updatingHex;
 
 	public HsvColorPickerScreen(Screen parent, Component title, int initialRgb, IntConsumer onPicked) {
 		super(title != null ? title : Component.literal("Pick Color"));
@@ -90,6 +91,9 @@ public final class HsvColorPickerScreen extends Screen {
 		hexBox.setValue(String.format(Locale.ROOT, "#%06X", rgb));
 		hexBox.setHint(Component.literal("#RRGGBB"));
 		hexBox.setResponder(v -> {
+			if (updatingHex) {
+				return;
+			}
 			Integer parsed = parseRgb(v);
 			if (parsed != null) {
 				setRgb(parsed);
@@ -124,7 +128,9 @@ public final class HsvColorPickerScreen extends Screen {
 		this.saturation = hsv[1];
 		this.value = hsv[2];
 		if (hexBox != null && !hexBox.isFocused()) {
+			updatingHex = true;
 			hexBox.setValue(String.format(Locale.ROOT, "#%06X", this.rgb));
+			updatingHex = false;
 		}
 	}
 
@@ -134,7 +140,9 @@ public final class HsvColorPickerScreen extends Screen {
 		this.value = value;
 		this.rgb = ColorUtil.hsvToRgb(this.hueDeg, this.saturation, this.value) & 0xFFFFFF;
 		if (hexBox != null && !hexBox.isFocused()) {
+			updatingHex = true;
 			hexBox.setValue(String.format(Locale.ROOT, "#%06X", this.rgb));
+			updatingHex = false;
 		}
 	}
 
@@ -312,4 +320,3 @@ public final class HsvColorPickerScreen extends Screen {
 		}
 	}
 }
-

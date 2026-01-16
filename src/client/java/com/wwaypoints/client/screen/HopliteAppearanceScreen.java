@@ -4,12 +4,8 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.client.WwUiScale;
 import com.wwaypoints.wWaypointsClient;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -34,17 +30,10 @@ public final class HopliteAppearanceScreen extends Screen {
 	private final Kind kind;
 
 	private record Section(int y, String label) {}
-
-	private CycleButton<Waypoint.DisplayMode> displayMode;
-	private CycleButton<Waypoint.LabelType> labelType;
-	private CycleButton<WwConfig.DefaultColorRule> colorRule;
-	private ColorSwatchButton fixedColorSwatch;
-	private EditBox fixedColorHex;
-	private Button iconButton;
-	private Button showDistance;
-	private Button blockThroughWalls;
+	private record RowText(int y, String label, String description, int x, int w) {}
 
 	private final List<Section> sections = new ArrayList<>();
+	private final List<RowText> rowTexts = new ArrayList<>();
 
 	private int panelX;
 	private int panelY;
@@ -70,6 +59,8 @@ public final class HopliteAppearanceScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		sections.clear();
+		rowTexts.clear();
+		GlassyDropdown.closeAnyMenu();
 		WwConfig.HopliteAppearance a = appearance();
 
 		Minecraft mc = Minecraft.getInstance();
@@ -79,8 +70,8 @@ public final class HopliteAppearanceScreen extends Screen {
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 
-		int pad = 10;
-		int btnH = 20;
+		int pad = 14;
+		int rowH = 20;
 		int gap = 6;
 		int sectionGap = 10;
 
@@ -89,139 +80,160 @@ public final class HopliteAppearanceScreen extends Screen {
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
 
-		int x = panelX + pad;
-		int w = panelW - pad * 2;
+		int contentX = panelX + pad;
+		int contentW = panelW - pad * 2;
+		int controlW = Math.min(200, Math.max(140, contentW / 2));
+		int controlX = panelX + panelW - pad - controlW;
+		int labelX = contentX;
+		int labelW = Math.max(0, controlX - labelX - 10);
 		int y = panelY + 34;
 
 		sections.add(new Section(y - 12, "Display"));
-		CycleButton.Builder<Waypoint.DisplayMode> dmBuilder = CycleButton.builder(v -> Component.literal(switch (v) {
-			case BOTH -> "Both";
-			case LABEL_ONLY -> "Label only";
-			case BLOCK_ONLY -> "Block only";
-			case HIDDEN -> "Hidden";
-		}), a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.BOTH);
-		dmBuilder.withValues(List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY, Waypoint.DisplayMode.HIDDEN));
-		displayMode = dmBuilder.create(x, y, w, btnH, Component.literal("Display Mode"), (b, v) -> {
-			a.displayMode = v;
-			if ((v == Waypoint.DisplayMode.BOTH || v == Waypoint.DisplayMode.LABEL_ONLY) && (a.labelType == null || a.labelType == Waypoint.LabelType.NONE)) {
-				a.labelType = Waypoint.LabelType.INITIAL;
-			}
-			wWaypointsClient.saveConfig();
-			init();
-		});
-		addRenderableWidget(displayMode);
-		y += btnH + gap;
+		Waypoint.DisplayMode dmValue = a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.BOTH;
+		boolean labelEnabled = dmValue.includesLabel();
+		boolean blockEnabled = dmValue.includesBlock();
 
-		boolean labelEnabled = a.displayMode == Waypoint.DisplayMode.BOTH || a.displayMode == Waypoint.DisplayMode.LABEL_ONLY;
-		if (labelEnabled) {
-			CycleButton.Builder<Waypoint.LabelType> ltBuilder = CycleButton.builder(v -> Component.literal(switch (v) {
-				case TEXT -> "Text";
-				case ICON -> "Icon";
-				case INITIAL -> "Initial";
-				case NONE -> "None";
-			}), a.labelType != null ? a.labelType : Waypoint.LabelType.INITIAL);
-			ltBuilder.withValues(List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL));
-			labelType = ltBuilder.create(x, y, w, btnH, Component.literal("Label Type"), (b, v) -> {
-				a.labelType = v;
+		var displayMode = new GlassyDropdown<>(0, 0, 10, rowH,
+			List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY, Waypoint.DisplayMode.HIDDEN),
+			dmValue,
+			v -> switch (v) {
+				case BOTH -> "Both";
+				case LABEL_ONLY -> "Label only";
+				case BLOCK_ONLY -> "Block only";
+				case HIDDEN -> "Hidden";
+			},
+			v -> {
+				a.displayMode = v;
+				if (v != null && v.includesLabel() && (a.labelType == null || a.labelType == Waypoint.LabelType.NONE)) {
+					a.labelType = Waypoint.LabelType.INITIAL;
+				}
 				wWaypointsClient.saveConfig();
 				init();
-			});
-			addRenderableWidget(labelType);
-			y += btnH + gap;
-		}
+			}
+		);
+		y = addSettingRow(y, rowH, gap, labelX, labelW, "Display mode", null, displayMode, controlX, controlW);
 
-		iconButton = Button.builder(Component.literal("Icon: " + (a.iconId != null ? a.iconId : "")), b -> {
-			if (this.minecraft == null) return;
-			this.minecraft.setScreen(new IconPickerScreen(this, id -> {
-				WwConfig.HopliteAppearance ap = appearance();
-				ap.iconId = id;
-				wWaypointsClient.saveConfig();
-				this.minecraft.setScreen(this);
-			}, true, null));
-		}).bounds(x, y, w, btnH).build();
-		boolean showIcon = labelEnabled && a.labelType == Waypoint.LabelType.ICON;
-		if (showIcon) {
-			addRenderableWidget(iconButton);
-			y += btnH + gap;
+		if (labelEnabled) {
+			Waypoint.LabelType ltValue = (a.labelType != null && a.labelType != Waypoint.LabelType.NONE) ? a.labelType : Waypoint.LabelType.INITIAL;
+			var labelType = new GlassyDropdown<>(0, 0, 10, rowH,
+				List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL),
+				ltValue,
+				v -> switch (v) {
+					case TEXT -> "Text";
+					case ICON -> "Icon";
+					case INITIAL -> "Initial";
+					case NONE -> "None";
+				},
+				v -> {
+					a.labelType = v;
+					wWaypointsClient.saveConfig();
+					init();
+				}
+			);
+			y = addSettingRow(y, rowH, gap, labelX, labelW, "Label type", "Only used when Display mode includes labels.", labelType, controlX, controlW);
+
+			if (ltValue == Waypoint.LabelType.ICON) {
+				String iconId = a.iconId != null ? a.iconId : "Pick";
+				GlassyButton iconButton = new GlassyButton(0, 0, 10, rowH, Component.literal(iconId), () -> {
+					if (this.minecraft == null) return;
+					this.minecraft.setScreen(new IconPickerScreen(this, id -> {
+						WwConfig.HopliteAppearance ap = appearance();
+						ap.iconId = id;
+						wWaypointsClient.saveConfig();
+						this.minecraft.setScreen(this);
+					}, true, null));
+				});
+				y = addSettingRow(y, rowH, gap, labelX, labelW, "Icon", "Only used when Label type is Icon.", iconButton, controlX, controlW);
+			}
 		}
 
 		y += sectionGap;
 		sections.add(new Section(y - 12, "Color"));
-		CycleButton.Builder<WwConfig.DefaultColorRule> crBuilder = CycleButton.builder(v -> Component.literal(switch (v) {
-			case FIXED -> "Fixed";
-			case RANDOM -> "Random";
-			case INHERIT -> "Inherit";
-		}), a.colorRule != null ? a.colorRule : WwConfig.DefaultColorRule.FIXED);
-		crBuilder.withValues(List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM, WwConfig.DefaultColorRule.INHERIT));
-		colorRule = crBuilder.create(x, y, w, btnH, Component.literal("Color Rule"), (b, v) -> {
-			a.colorRule = v;
-			wWaypointsClient.saveConfig();
-			init();
-		});
-		addRenderableWidget(colorRule);
-		y += btnH + gap;
+		WwConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : WwConfig.DefaultColorRule.FIXED;
+		var colorRule = new GlassyDropdown<>(0, 0, 10, rowH,
+			List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM, WwConfig.DefaultColorRule.INHERIT),
+			crValue,
+			v -> switch (v) {
+				case FIXED -> "Fixed";
+				case RANDOM -> "Random";
+				case INHERIT -> "Inherit";
+			},
+			v -> {
+				a.colorRule = v;
+				wWaypointsClient.saveConfig();
+				init();
+			}
+		);
+		y = addSettingRow(y, rowH, gap, labelX, labelW, "Color rule", null, colorRule, controlX, controlW);
 
-		boolean fixed = a.colorRule == WwConfig.DefaultColorRule.FIXED;
-		if (fixed) {
-			int sw = btnH;
-			fixedColorSwatch = new ColorSwatchButton(x, y, sw, () -> a.fixedColorRgb, () -> {
+		if (crValue == WwConfig.DefaultColorRule.FIXED) {
+			Runnable openPicker = () -> {
 				if (this.minecraft == null) return;
 				this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), a.fixedColorRgb, rgb -> {
 					WwConfig.HopliteAppearance ap = appearance();
 					ap.fixedColorRgb = rgb;
 					wWaypointsClient.saveConfig();
 				}));
-			});
-			addRenderableWidget(fixedColorSwatch);
+			};
 
-			fixedColorHex = new EditBox(this.font, x + sw + 6, y, Math.max(1, w - sw - 6), btnH, Component.literal("Hex"));
-			fixedColorHex.setHint(Component.literal("#RRGGBB"));
-			fixedColorHex.setValue(String.format(Locale.ROOT, "#%06X", a.fixedColorRgb & 0xFFFFFF));
-			fixedColorHex.setResponder(v -> {
-				Integer rgb = parseRgb(v);
-				if (rgb != null) {
-					a.fixedColorRgb = rgb;
-					wWaypointsClient.saveConfig();
-				}
-			});
-			addRenderableWidget(fixedColorHex);
-			y += btnH + gap;
+			addRowText(y, labelX, labelW, "Fixed color", null);
+			int sw = Math.min(rowH, 18);
+			int swX = controlX + controlW - sw;
+			int pickW = Math.max(60, controlW - sw - 6);
+			String hex = String.format(Locale.ROOT, "#%06X", a.fixedColorRgb & 0xFFFFFF);
+			GlassyButton pick = new GlassyButton(controlX, y, pickW, rowH, Component.literal(hex), openPicker);
+			ColorSwatchButton swatch = new ColorSwatchButton(swX, y + (rowH - sw) / 2, sw, () -> a.fixedColorRgb, openPicker);
+			addRenderableWidget(pick);
+			addRenderableWidget(swatch);
+			y += rowH + gap;
 		}
 
 		y += sectionGap;
 		sections.add(new Section(y - 12, "Label"));
-		showDistance = Button.builder(Component.literal(onOff("Show Distance", a.showDistance)), b -> {
-			a.showDistance = !a.showDistance;
-			b.setMessage(Component.literal(onOff("Show Distance", a.showDistance)));
-			wWaypointsClient.saveConfig();
-		}).bounds(x, y, w, btnH).build();
-		showDistance.active = labelEnabled;
-		addRenderableWidget(showDistance);
-		if (!labelEnabled) {
-			showDistance.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Disabled because Display Mode does not include labels.").withStyle(ChatFormatting.GRAY)));
-		}
-		y += btnH + gap;
+		y = addToggleRow(
+			y,
+			rowH,
+			gap,
+			labelX,
+			labelW,
+			controlX,
+			controlW,
+			"Show distance",
+			labelEnabled ? null : "Disabled: Display mode does not include labels.",
+			() -> a.showDistance,
+			v -> {
+				a.showDistance = v;
+				wWaypointsClient.saveConfig();
+			},
+			labelEnabled
+		);
 
 		y += sectionGap;
 		sections.add(new Section(y - 12, "Block"));
-		boolean blockEnabled = a.displayMode == Waypoint.DisplayMode.BOTH || a.displayMode == Waypoint.DisplayMode.BLOCK_ONLY;
-		blockThroughWalls = Button.builder(Component.literal(onOff("Block Through Walls", a.blockThroughWalls)), b -> {
-			a.blockThroughWalls = !a.blockThroughWalls;
-			b.setMessage(Component.literal(onOff("Block Through Walls", a.blockThroughWalls)));
-			wWaypointsClient.saveConfig();
-		}).bounds(x, y, w, btnH).build();
-		blockThroughWalls.active = blockEnabled;
-		addRenderableWidget(blockThroughWalls);
-		if (!blockEnabled) {
-			blockThroughWalls.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Disabled because Display Mode does not include blocks.").withStyle(ChatFormatting.GRAY)));
-		}
+		y = addToggleRow(
+			y,
+			rowH,
+			gap,
+			labelX,
+			labelW,
+			controlX,
+			controlW,
+			"Block through walls",
+			blockEnabled ? null : "Disabled: Display mode does not include blocks.",
+			() -> a.blockThroughWalls,
+			v -> {
+				a.blockThroughWalls = v;
+				wWaypointsClient.saveConfig();
+			},
+			blockEnabled
+		);
 
-		int backY = panelY + panelH - pad - btnH;
-		Button back = Button.builder(Component.literal("Back"), b -> {
+		int backY = panelY + panelH - pad - rowH;
+		GlassyButton back = new GlassyButton(panelX + panelW - pad - 90, backY, 90, rowH, Component.literal("Back"), () -> {
 			if (this.minecraft != null) {
 				this.minecraft.setScreen(parent);
 			}
-		}).bounds(panelX + panelW - pad - 90, backY, 90, btnH).build();
+		});
 		addRenderableWidget(back);
 	}
 
@@ -231,42 +243,71 @@ public final class HopliteAppearanceScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
-		guiGraphics.fill(panelX - 4, panelY - 4, panelX + panelW + 4, panelY + panelH + 4, 0x50000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xC0101010);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, 0x80202020);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, 0xFFFFFFFF);
+		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
+		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, GlassyTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, GlassyTheme.TEXT);
 
 		for (Section s : sections) {
-			guiGraphics.drawString(this.font, Component.literal(s.label), panelX + 10, s.y, 0xFF4C9AFF, false);
+			guiGraphics.drawString(this.font, Component.literal(s.label), panelX + 14, s.y, GlassyTheme.ACCENT, false);
+		}
+
+		for (RowText row : rowTexts) {
+			String label = row.label != null ? row.label : "";
+			guiGraphics.drawString(this.font, Component.literal(label), row.x, row.y + 2, GlassyTheme.TEXT, false);
+			if (row.description != null && !row.description.isBlank()) {
+				guiGraphics.drawString(this.font, Component.literal(row.description), row.x, row.y + 12, GlassyTheme.TEXT_SUBTLE, false);
+			}
 		}
 
 		super.render(guiGraphics, mx, my, partialTick);
+		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
 	}
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-		if (event != null) {
-			event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (event == null) return false;
+		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (GlassyDropdown.handleGlobalClick(scaled)) {
+			return true;
 		}
-		return super.mouseClicked(event, doubleClick);
+		return super.mouseClicked(scaled, doubleClick);
 	}
 
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-		if (event != null) {
-			event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		}
-		return super.mouseReleased(event);
+		if (event == null) return false;
+		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		return super.mouseReleased(scaled);
 	}
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-		if (event != null) {
-			event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (event == null) return false;
+		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+		double mx = mouseX / screenScale;
+		double my = mouseY / screenScale;
+		if (GlassyDropdown.handleGlobalScroll(mx, my, deltaY)) {
+			return true;
 		}
-		return super.mouseDragged(event, dragX / screenScale, dragY / screenScale);
+		return super.mouseScrolled(mx, my, deltaX, deltaY);
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
+			GlassyDropdown.closeAnyMenu();
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	@Override
@@ -276,19 +317,45 @@ public final class HopliteAppearanceScreen extends Screen {
 		}
 	}
 
-	private static String onOff(String label, boolean on) {
-		return label + ": " + (on ? "ON" : "OFF");
+	private void addRowText(int y, int x, int w, String label, String description) {
+		if (label == null) label = "";
+		if (description != null && description.isBlank()) description = null;
+		rowTexts.add(new RowText(y, label, description, x, Math.max(0, w)));
 	}
 
-	private static Integer parseRgb(String hex) {
-		if (hex == null) return null;
-		String s = hex.trim();
-		if (s.startsWith("#")) s = s.substring(1);
-		if (s.length() != 6) return null;
-		try {
-			return Integer.parseInt(s, 16) & 0xFFFFFF;
-		} catch (Exception ignored) {
-			return null;
+	private int addSettingRow(int y, int rowH, int rowGap, int labelX, int labelW, String label, String description, net.minecraft.client.gui.components.AbstractWidget control, int controlX, int controlW) {
+		if (control != null) {
+			control.setX(controlX);
+			control.setY(y);
+			control.setWidth(controlW);
+			control.setHeight(rowH);
+			addRenderableWidget(control);
 		}
+		addRowText(y, labelX, labelW, label, description);
+		return y + rowH + rowGap;
+	}
+
+	private int addToggleRow(
+		int y,
+		int rowH,
+		int rowGap,
+		int labelX,
+		int labelW,
+		int controlX,
+		int controlW,
+		String label,
+		String description,
+		java.util.function.BooleanSupplier getter,
+		java.util.function.Consumer<Boolean> setter,
+		boolean enabled
+	) {
+		int toggleW = Math.max(42, rowH * 2);
+		int toggleH = Math.max(14, rowH - 2);
+		int toggleX = controlX + controlW - toggleW;
+		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+		toggle.active = enabled;
+		addRenderableWidget(toggle);
+		addRowText(y, labelX, labelW, label, description);
+		return y + rowH + rowGap;
 	}
 }

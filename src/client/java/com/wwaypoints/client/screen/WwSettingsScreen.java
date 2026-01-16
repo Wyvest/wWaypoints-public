@@ -18,6 +18,7 @@ import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.List;
@@ -33,13 +34,17 @@ public class WwSettingsScreen extends Screen {
 	private static final int TEXT_SUBTLE = 0xFF8FA0B3;
 	private static final int PANEL_BG = 0x50000000;
 	private static final int HEADER_BG = 0x60000000;
+	private static final String FILTER_ALL = "__all__";
 
 	private enum Page {
 		GENERAL("General"),
 		WAYPOINTS("Waypoints"),
 		DEFAULTS("Defaults"),
-		PER_WAYPOINT_EDITOR("Per Waypoint Editor"),
-		KEYBINDS("Keybinds"),
+		DEFAULTS_SINGLE("Single"),
+		DEFAULTS_CLUMP("Clump"),
+		DEFAULTS_GROUP("Group"),
+		DEFAULTS_APPLY("Apply to Existing"),
+		QUICK_CONTROLS("Quick controls"),
 		TEMPLATES("Templates"),
 		HOPLITE("Hoplite"),
 		IMPORT("Import"),
@@ -53,6 +58,24 @@ public class WwSettingsScreen extends Screen {
 	}
 
 	private record Header(int y, String text) {}
+	private record SidebarEntry(Page page, int indentLevel) {}
+
+	private static List<SidebarEntry> sidebarEntries() {
+		return List.of(
+			new SidebarEntry(Page.GENERAL, 0),
+			new SidebarEntry(Page.WAYPOINTS, 0),
+			new SidebarEntry(Page.DEFAULTS, 0),
+			new SidebarEntry(Page.DEFAULTS_SINGLE, 1),
+			new SidebarEntry(Page.DEFAULTS_CLUMP, 1),
+			new SidebarEntry(Page.DEFAULTS_GROUP, 1),
+			new SidebarEntry(Page.DEFAULTS_APPLY, 1),
+			new SidebarEntry(Page.QUICK_CONTROLS, 0),
+			new SidebarEntry(Page.TEMPLATES, 0),
+			new SidebarEntry(Page.HOPLITE, 0),
+			new SidebarEntry(Page.IMPORT, 0),
+			new SidebarEntry(Page.ADVANCED, 0)
+		);
+	}
 
 	private final Screen parent;
 	private Page page = Page.GENERAL;
@@ -62,6 +85,7 @@ public class WwSettingsScreen extends Screen {
 	private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
 	private final List<Header> headers = new ArrayList<>();
 	private final List<AbstractWidget> fixedWidgets = new ArrayList<>();
+	private final Map<Page, Button> sidebarButtons = new EnumMap<>(Page.class);
 
 	private int panelLeft;
 	private int panelTop;
@@ -82,6 +106,35 @@ public class WwSettingsScreen extends Screen {
 	private AbstractWidget fixedResetButton;
 	private AbstractWidget fixedDoneButton;
 
+	private enum DefaultsKind {
+		SINGLE,
+		CLUMP,
+		GROUP
+	}
+
+	// Defaults > Apply to Existing state
+	private String defaultsApplyTagId = FILTER_ALL;
+	private String defaultsApplyGroupId = FILTER_ALL;
+	private boolean defaultsApplyOnlyUnlocked = true;
+	private boolean defaultsApplyScopeWaypoints = true;
+	private boolean defaultsApplyScopeClumps = true;
+	private boolean defaultsApplyScopeGroups = true;
+	private boolean defaultsApplyDisplayMode = true;
+	private boolean defaultsApplyLabel = true;
+	private boolean defaultsApplyBlock = true;
+	private boolean defaultsApplyColor = true;
+
+	// Templates page state (embedded TemplateEditorScreen-like UI)
+	private java.util.List<com.wwaypoints.client.WaypointTemplates.Template> templates = java.util.List.of();
+	private int templatesScrollRow;
+	private int templatesSelectedIdx = -1;
+	private int templatesListX;
+	private int templatesListY;
+	private int templatesListW;
+	private int templatesListH;
+	private int templatesVisibleRows;
+	private int templatesRowH;
+
 	public WwSettingsScreen(Screen parent) {
 		super(Component.literal("wWaypoints Settings"));
 		this.parent = parent;
@@ -99,6 +152,7 @@ public class WwSettingsScreen extends Screen {
 		headers.clear();
 		fixedWidgets.clear();
 		contentBaseY.clear();
+		sidebarButtons.clear();
 
 		Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
 		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
@@ -113,12 +167,11 @@ public class WwSettingsScreen extends Screen {
 		panelBottom = this.height - 46;
 		sidebarWidth = Math.min(190, Math.max(140, this.width / 6));
 		int gap = 10;
-		panelWidth = Math.min(440, Math.max(320, this.width - margin * 2 - sidebarWidth - gap));
-		int totalW = sidebarWidth + gap + panelWidth;
-		int baseLeft = (this.width - totalW) / 2;
-		sidebarLeft = baseLeft;
+		sidebarLeft = margin;
 		sidebarRight = sidebarLeft + sidebarWidth;
 		panelLeft = sidebarRight + gap;
+		int availablePanelW = Math.max(1, this.width - panelLeft - margin);
+		panelWidth = Math.min(560, availablePanelW);
 		panelRight = panelLeft + panelWidth;
 
 		int headerHeight = Math.max(16, Math.round(18 * ui));
@@ -130,19 +183,22 @@ public class WwSettingsScreen extends Screen {
 		int sidebarBtnH = 18;
 		int sidebarPad = 6;
 		int sidebarY = sidebarTop + sidebarPad + headerHeight + headerGap;
-		int sidebarBtnW = sidebarWidth;
 		int sy = sidebarY;
-		for (Page p : Page.values()) {
-			Page captured = p;
-			Button btn = Button.builder(Component.literal(p.label), b -> {
-				page = captured;
-				init();
-			}).bounds(sidebarLeft, sy, sidebarBtnW, sidebarBtnH).build();
-			if (p == page) {
-				btn.active = false;
-			}
+		int indentStep = Math.max(10, Math.round(12 * ui));
+		for (SidebarEntry entry : sidebarEntries()) {
+			Page captured = entry.page;
+			int indent = entry.indentLevel * indentStep;
+			int bx = sidebarLeft + indent;
+			int bw = Math.max(1, sidebarWidth - indent);
+			Button btn = Button.builder(Component.literal(captured.label), b -> {
+				if (page != captured) {
+					page = captured;
+					init();
+				}
+			}).bounds(bx, sy, bw, sidebarBtnH).build();
 			addRenderableWidget(btn);
 			fixedWidgets.add(btn);
+			sidebarButtons.put(captured, btn);
 			sy += sidebarBtnH + 2;
 		}
 
@@ -227,6 +283,11 @@ public class WwSettingsScreen extends Screen {
 
 		applyContentScroll();
 
+		Button selected = sidebarButtons.get(page);
+		if (selected != null) {
+			guiGraphics.fill(selected.getX() - 2, selected.getY(), selected.getX() + selected.getWidth() + 2, selected.getY() + selected.getHeight(), 0x40335468);
+		}
+
 		// Render fixed widgets (tabs + bottom buttons) without clipping,
 		// then render scrollable content with a scissor so it cannot overlap the header/tabs.
 		for (var child : this.children()) {
@@ -239,6 +300,9 @@ public class WwSettingsScreen extends Screen {
 		}
 
 		guiGraphics.enableScissor(scFloor(panelLeft - 6), scFloor(contentTop), scCeil(panelRight + 6), scCeil(contentBottom));
+		if (page == Page.TEMPLATES) {
+			renderTemplatesList(guiGraphics, mx, my);
+		}
 		for (var child : this.children()) {
 			if (child instanceof AbstractWidget w && contentBaseY.containsKey(w)) {
 				if (child instanceof Renderable r) {
@@ -260,21 +324,6 @@ public class WwSettingsScreen extends Screen {
 			guiGraphics.drawCenteredString(this.font, statusMessage, this.width / 2, this.height - 72, 0xFFFFFFFF);
 		}
 
-		if (page == Page.KEYBINDS) {
-			int y = (contentTop + 8) - contentScroll;
-			guiGraphics.drawString(this.font, Component.literal("Keybinds"), panelLeft, y, TEXT_MUTED, false);
-			y += 12;
-			guiGraphics.drawString(this.font, Component.literal("Create quick waypoint: " + keyName(wWaypointsClient.getCreateWaypointKey())), panelLeft, y, TEXT_SUBTLE, false);
-			y += 10;
-			guiGraphics.drawString(this.font, Component.literal("Open waypoint menu: " + keyName(wWaypointsClient.getOpenWaypointMenuKey())), panelLeft, y, TEXT_SUBTLE, false);
-			y += 10;
-			guiGraphics.drawString(this.font, Component.literal("Open settings: " + keyName(wWaypointsClient.getOpenWaypointSettingsKey())), panelLeft, y, TEXT_SUBTLE, false);
-			y += 10;
-			guiGraphics.drawString(this.font, Component.literal("Hide waypoints: " + keyName(wWaypointsClient.getHideWaypointsKey())), panelLeft, y, TEXT_SUBTLE, false);
-			y += 10;
-			guiGraphics.drawString(this.font, Component.literal("Clear unlocked: " + keyName(wWaypointsClient.getClearUnlockedKey())), panelLeft, y, TEXT_SUBTLE, false);
-		}
-
 		renderFocusOutlines(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
 		// Tooltips are rendered after Screen#render returns; schedule them in unscaled screen space.
@@ -285,6 +334,19 @@ public class WwSettingsScreen extends Screen {
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && page == Page.TEMPLATES && isMouseOverTemplatesList(scaled.x(), scaled.y())) {
+			int idx = templatesIndexAt(scaled.x(), scaled.y());
+			if (idx >= 0) {
+				templatesSelectedIdx = idx;
+				if (doubleClick) {
+					editSelectedTemplateGroup();
+					return true;
+				}
+				init();
+				return true;
+			}
+			return true;
+		}
 		return runWithScrollableWidgetsDisabledIfOutside(scaled.y(), () -> super.mouseClicked(scaled, doubleClick));
 	}
 
@@ -306,6 +368,11 @@ public class WwSettingsScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
+		if (page == Page.TEMPLATES && isMouseOverTemplatesList(mx, my) && templates.size() > templatesVisibleRows) {
+			int maxRow = Math.max(0, templates.size() - templatesVisibleRows);
+			templatesScrollRow = Mth.clamp(templatesScrollRow - (int) Math.signum(deltaY), 0, maxRow);
+			return true;
+		}
 		if (contentMaxScroll > 0) {
 			int step = 12;
 			contentScroll = Mth.clamp(contentScroll - (int) Math.round(deltaY * step), 0, contentMaxScroll);
@@ -606,10 +673,13 @@ public class WwSettingsScreen extends Screen {
 				putTip(hiddenEffectsToggle, "When ON, effects with hideParticles=true still show on the HUD.", "When OFF, vanilla behavior hides them.");
 				y += btnH + rowGap + 10;
 			}
-			case DEFAULTS -> buildDefaultsPage(startY, btnH, rowGap);
-			case PER_WAYPOINT_EDITOR -> buildPerWaypointEditorPage(startY, btnH, rowGap);
-			case KEYBINDS -> buildKeybindsPage(startY, btnH, rowGap);
-			case TEMPLATES -> buildTemplatesPage(startY, btnH, rowGap);
+			case DEFAULTS -> buildDefaultsLandingPage(startY, btnH, rowGap);
+			case DEFAULTS_SINGLE -> buildDefaultsTypePage(startY, btnH, rowGap, DefaultsKind.SINGLE);
+			case DEFAULTS_CLUMP -> buildDefaultsTypePage(startY, btnH, rowGap, DefaultsKind.CLUMP);
+			case DEFAULTS_GROUP -> buildDefaultsTypePage(startY, btnH, rowGap, DefaultsKind.GROUP);
+			case DEFAULTS_APPLY -> buildDefaultsApplyPage(startY, btnH, rowGap);
+			case QUICK_CONTROLS -> buildQuickControlsPage(startY, btnH, rowGap);
+			case TEMPLATES -> buildTemplatesEmbeddedPage(startY, btnH, rowGap);
 			case HOPLITE -> buildHoplitePage(startY, btnH, rowGap);
 			case IMPORT -> buildImportPage(startY, btnH, rowGap);
 		}
@@ -620,7 +690,7 @@ public class WwSettingsScreen extends Screen {
 			return false;
 		}
 		return switch (page) {
-			case KEYBINDS, TEMPLATES, IMPORT -> false;
+			case DEFAULTS, DEFAULTS_APPLY, TEMPLATES, IMPORT -> false;
 			default -> true;
 		};
 	}
@@ -648,14 +718,16 @@ public class WwSettingsScreen extends Screen {
 				cfg.labelEyeOffset = defaults.labelEyeOffset;
 				cfg.labelFadeOutRange = defaults.labelFadeOutRange;
 			}
-			case DEFAULTS -> {
-				cfg.singleWaypointDefaults = defaults.singleWaypointDefaults;
+			case DEFAULTS_SINGLE -> cfg.singleWaypointDefaults = defaults.singleWaypointDefaults;
+			case DEFAULTS_CLUMP -> {
 				cfg.clumpDefaults = defaults.clumpDefaults;
-				cfg.groupDefaults = defaults.groupDefaults;
-				cfg.newItemsInheritGroupDefaults = defaults.newItemsInheritGroupDefaults;
 				cfg.clumpEditDefault = defaults.clumpEditDefault;
 			}
-			case PER_WAYPOINT_EDITOR -> cfg.perWaypointEditor = defaults.perWaypointEditor;
+			case DEFAULTS_GROUP -> {
+				cfg.groupDefaults = defaults.groupDefaults;
+				cfg.newItemsInheritGroupDefaults = defaults.newItemsInheritGroupDefaults;
+			}
+			case QUICK_CONTROLS -> cfg.perWaypointEditor = defaults.perWaypointEditor;
 			case HOPLITE -> {
 				cfg.hopliteAutoSupplyDropWaypoints = defaults.hopliteAutoSupplyDropWaypoints;
 				cfg.hopliteAutoPickCreatesWaypoint = defaults.hopliteAutoPickCreatesWaypoint;
@@ -673,8 +745,735 @@ public class WwSettingsScreen extends Screen {
 				cfg.signGuiPopup = defaults.signGuiPopup;
 				cfg.showHiddenPotionEffectsOnHud = defaults.showHiddenPotionEffectsOnHud;
 			}
-			case KEYBINDS, TEMPLATES, IMPORT -> {
+			case DEFAULTS, DEFAULTS_APPLY, TEMPLATES, IMPORT -> {
 			}
+		}
+	}
+
+	private void buildDefaultsLandingPage(int startY, int btnH, int rowGap) {
+		int y = startY;
+		y = addHeader(y, "Defaults");
+
+		Button hint = Button.builder(Component.literal("Select a Defaults page in the sidebar"), b -> {})
+			.bounds(panelLeft, y, panelWidth, btnH).build();
+		hint.active = false;
+		addRenderableWidget(hint);
+		putTip(hint, "Defaults control how newly created waypoints/clumps/groups look.", "Use Apply to Existing if you want to change existing items.");
+	}
+
+	private WwConfig.TypeDefaults defaultsFor(DefaultsKind kind) {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return new WwConfig.TypeDefaults();
+		}
+		return switch (kind) {
+			case SINGLE -> cfg.singleWaypointDefaults;
+			case CLUMP -> cfg.clumpDefaults;
+			case GROUP -> cfg.groupDefaults;
+		};
+	}
+
+	private void buildDefaultsTypePage(int startY, int btnH, int rowGap, DefaultsKind kind) {
+		int y = startY;
+		WwConfig cfg = wWaypointsClient.getConfig();
+		WwConfig.TypeDefaults d = defaultsFor(kind);
+		String title = "Defaults: " + switch (kind) {
+			case SINGLE -> "Single";
+			case CLUMP -> "Clump";
+			case GROUP -> "Group";
+		};
+		y = addHeader(y, title);
+
+		net.minecraft.client.gui.components.CycleButton.Builder<com.wwaypoints.client.Waypoint.DisplayMode> dmBuilder =
+			net.minecraft.client.gui.components.CycleButton.builder(
+				v -> Component.literal(switch (v) {
+					case BOTH -> "Both";
+					case LABEL_ONLY -> "Label only";
+					case BLOCK_ONLY -> "Block only";
+					case HIDDEN -> "Hidden";
+				}),
+				d.displayMode != null ? d.displayMode : com.wwaypoints.client.Waypoint.DisplayMode.BOTH
+			);
+		dmBuilder.withValues(List.of(
+			com.wwaypoints.client.Waypoint.DisplayMode.BOTH,
+			com.wwaypoints.client.Waypoint.DisplayMode.LABEL_ONLY,
+			com.wwaypoints.client.Waypoint.DisplayMode.BLOCK_ONLY,
+			com.wwaypoints.client.Waypoint.DisplayMode.HIDDEN
+		));
+		var displayMode = dmBuilder.create(panelLeft, y, panelWidth, btnH, Component.literal("Display Mode"), (b, v) -> {
+			d.displayMode = v;
+			if (v != null && v.includesLabel() && (d.labelType == null || d.labelType == com.wwaypoints.client.Waypoint.LabelType.NONE)) {
+				d.labelType = com.wwaypoints.client.Waypoint.LabelType.INITIAL;
+			}
+			wWaypointsClient.saveConfig();
+			init();
+		});
+		addRenderableWidget(displayMode);
+		y += btnH + rowGap;
+
+		boolean labelEnabled = d.displayMode != null && d.displayMode.includesLabel();
+		if (labelEnabled) {
+			net.minecraft.client.gui.components.CycleButton.Builder<com.wwaypoints.client.Waypoint.LabelType> ltBuilder =
+				net.minecraft.client.gui.components.CycleButton.builder(
+					v -> Component.literal(switch (v) {
+						case TEXT -> "Text";
+						case ICON -> "Icon";
+						case INITIAL -> "Initial";
+						case NONE -> "None";
+					}),
+					(d.labelType != null && d.labelType != com.wwaypoints.client.Waypoint.LabelType.NONE) ? d.labelType : com.wwaypoints.client.Waypoint.LabelType.INITIAL
+				);
+			ltBuilder.withValues(List.of(com.wwaypoints.client.Waypoint.LabelType.TEXT, com.wwaypoints.client.Waypoint.LabelType.ICON, com.wwaypoints.client.Waypoint.LabelType.INITIAL));
+			var labelType = ltBuilder.create(panelLeft, y, panelWidth, btnH, Component.literal("Label Type"), (b, v) -> {
+				d.labelType = v;
+				wWaypointsClient.saveConfig();
+			});
+			addRenderableWidget(labelType);
+			y += btnH + rowGap;
+		}
+
+		net.minecraft.client.gui.components.CycleButton.Builder<WwConfig.DefaultColorRule> crBuilder =
+			net.minecraft.client.gui.components.CycleButton.builder(
+				v -> Component.literal(switch (v) {
+					case FIXED -> "Fixed";
+					case RANDOM -> "Random";
+					case INHERIT -> "Inherit";
+				}),
+				d.colorRule != null ? d.colorRule : WwConfig.DefaultColorRule.RANDOM
+			);
+		crBuilder.withValues(List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM, WwConfig.DefaultColorRule.INHERIT));
+		var colorRule = crBuilder.create(panelLeft, y, panelWidth, btnH, Component.literal("Color Rule"), (b, v) -> {
+			d.colorRule = v;
+			wWaypointsClient.saveConfig();
+			init();
+		});
+		addRenderableWidget(colorRule);
+		y += btnH + rowGap;
+
+		boolean fixed = d.colorRule == WwConfig.DefaultColorRule.FIXED;
+		if (fixed) {
+			int sw = btnH;
+			ColorSwatchButton swatch = new ColorSwatchButton(panelLeft, y, sw, () -> d.fixedColorRgb, () -> {
+				if (this.minecraft == null) return;
+				this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
+					d.fixedColorRgb = rgb;
+					wWaypointsClient.saveConfig();
+				}));
+			});
+			addRenderableWidget(swatch);
+			putTip(swatch, "Pick the fixed color for new items.");
+
+			net.minecraft.client.gui.components.EditBox hex = new net.minecraft.client.gui.components.EditBox(this.font, panelLeft + sw + 6, y, Math.max(1, panelWidth - sw - 6), btnH, Component.literal("Hex"));
+			hex.setHint(Component.literal("#RRGGBB"));
+			hex.setValue(String.format(Locale.ROOT, "#%06X", d.fixedColorRgb & 0xFFFFFF));
+			hex.setResponder(v -> {
+				Integer parsed = parseRgb(v);
+				if (parsed != null) {
+					d.fixedColorRgb = parsed;
+					wWaypointsClient.saveConfig();
+				}
+			});
+			addRenderableWidget(hex);
+			putTip(hex, "Optional: type a color hex code.");
+			y += btnH + rowGap;
+		}
+
+		Button showDistance = Button.builder(onOffLabel("Show Distance", d.showDistance), b -> {
+			d.showDistance = !d.showDistance;
+			b.setMessage(onOffLabel("Show Distance", d.showDistance));
+			wWaypointsClient.saveConfig();
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		showDistance.active = labelEnabled;
+		addRenderableWidget(showDistance);
+		if (!labelEnabled) {
+			putTip(showDistance, "Disabled because Display Mode does not include labels.");
+		}
+		y += btnH + rowGap;
+
+		boolean blockEnabled = d.displayMode != null && d.displayMode.includesBlock();
+		Button blockThroughWalls = Button.builder(onOffLabel("Block Through Walls", d.blockThroughWalls), b -> {
+			d.blockThroughWalls = !d.blockThroughWalls;
+			b.setMessage(onOffLabel("Block Through Walls", d.blockThroughWalls));
+			wWaypointsClient.saveConfig();
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		blockThroughWalls.active = blockEnabled;
+		addRenderableWidget(blockThroughWalls);
+		if (!blockEnabled) {
+			putTip(blockThroughWalls, "Disabled because Display Mode does not include blocks.");
+		}
+		y += btnH + rowGap + 6;
+
+		if (kind == DefaultsKind.CLUMP && cfg != null) {
+			Button clumpEditDefault = Button.builder(onOffLabel("Edit clumps by default", cfg.clumpEditDefault), b -> {
+				cfg.clumpEditDefault = !cfg.clumpEditDefault;
+				b.setMessage(onOffLabel("Edit clumps by default", cfg.clumpEditDefault));
+				wWaypointsClient.saveConfig();
+			}).bounds(panelLeft, y, panelWidth, btnH).build();
+			addRenderableWidget(clumpEditDefault);
+			y += btnH + rowGap + 6;
+		}
+
+		if (kind == DefaultsKind.GROUP && cfg != null) {
+			Button inherit = Button.builder(onOffLabel("New items inherit group defaults", cfg.newItemsInheritGroupDefaults), b -> {
+				cfg.newItemsInheritGroupDefaults = !cfg.newItemsInheritGroupDefaults;
+				b.setMessage(onOffLabel("New items inherit group defaults", cfg.newItemsInheritGroupDefaults));
+				wWaypointsClient.saveConfig();
+			}).bounds(panelLeft, y, panelWidth, btnH).build();
+			addRenderableWidget(inherit);
+			putTip(inherit, "When ON, newly created items inside a group inherit that group's defaults.");
+			y += btnH + rowGap + 6;
+		}
+
+		Button extra = Button.builder(onOffLabel("Extra options", d.extraOptions), b -> {
+			d.extraOptions = !d.extraOptions;
+			b.setMessage(onOffLabel("Extra options", d.extraOptions));
+			wWaypointsClient.saveConfig();
+			init();
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		addRenderableWidget(extra);
+		y += btnH + rowGap;
+
+		if (d.extraOptions) {
+			DefaultPercentSlider outlineOpacity = new DefaultPercentSlider(panelLeft, y, panelWidth, btnH,
+				() -> d.outlineOpacityPercent,
+				v -> {
+					d.outlineOpacityPercent = v;
+					wWaypointsClient.saveConfig();
+				},
+				v -> Component.literal("Outline Opacity: " + (v < 0 ? "Default" : (v + "%")))
+			);
+			outlineOpacity.active = blockEnabled;
+			addRenderableWidget(outlineOpacity);
+			if (!blockEnabled) {
+				putTip(outlineOpacity, "Disabled because Display Mode does not include blocks.");
+			}
+			y += btnH + rowGap;
+
+			DefaultPercentSlider fillOpacity = new DefaultPercentSlider(panelLeft, y, panelWidth, btnH,
+				() -> d.fillOpacityPercent,
+				v -> {
+					d.fillOpacityPercent = v;
+					wWaypointsClient.saveConfig();
+				},
+				v -> Component.literal("Fill Opacity: " + (v < 0 ? "Default" : (v + "%")))
+			);
+			fillOpacity.active = blockEnabled;
+			addRenderableWidget(fillOpacity);
+			if (!blockEnabled) {
+				putTip(fillOpacity, "Disabled because Display Mode does not include blocks.");
+			}
+			y += btnH + rowGap;
+
+			AbstractSliderButton outlineThickness = new RangedFloatSlider(panelLeft, y, panelWidth, btnH,
+				() -> d.outlineThickness != null ? d.outlineThickness : Float.NaN,
+				v -> {
+					d.outlineThickness = v;
+					wWaypointsClient.saveConfig();
+				},
+				0.0f,
+				10.0f,
+				0.5f,
+				v -> Component.literal(Float.isNaN(v) ? "Outline Thickness: Default" : String.format(Locale.ROOT, "Outline Thickness: %.1f", v))
+			);
+			outlineThickness.active = blockEnabled;
+			addRenderableWidget(outlineThickness);
+			if (!blockEnabled) {
+				putTip(outlineThickness, "Disabled because Display Mode does not include blocks.");
+			}
+			y += btnH + rowGap;
+
+			AbstractSliderButton labelScale = new RangedFloatSlider(panelLeft, y, panelWidth, btnH,
+				() -> d.iconScale != null ? d.iconScale : Float.NaN,
+				v -> {
+					d.iconScale = v;
+					wWaypointsClient.saveConfig();
+				},
+				0.5f,
+				4.0f,
+				0.1f,
+				v -> Component.literal(Float.isNaN(v) ? "Label Scale: Default" : String.format(Locale.ROOT, "Label Scale: %.1f", v))
+			);
+			labelScale.active = labelEnabled;
+			addRenderableWidget(labelScale);
+			if (!labelEnabled) {
+				putTip(labelScale, "Disabled because Display Mode does not include labels.");
+			}
+		}
+	}
+
+	private void buildDefaultsApplyPage(int startY, int btnH, int rowGap) {
+		int y = startY;
+		y = addHeader(y, "Apply Defaults to Existing");
+
+		WwConfig cfg = wWaypointsClient.getConfig();
+		com.wwaypoints.client.WaypointManager manager = wWaypointsClient.waypointManager;
+
+		List<String> tagValues = new ArrayList<>();
+		tagValues.add(FILTER_ALL);
+		tagValues.addAll(com.wwaypoints.client.WwTags.allTagIds(cfg));
+		if (!tagValues.contains(defaultsApplyTagId)) {
+			defaultsApplyTagId = FILTER_ALL;
+		}
+		net.minecraft.client.gui.components.CycleButton.Builder<String> tagBuilder = net.minecraft.client.gui.components.CycleButton.builder(
+			id -> Component.literal(id.equals(FILTER_ALL) ? "Tag: All" : ("Tag: " + com.wwaypoints.client.WwTags.displayName(cfg, id))),
+			defaultsApplyTagId
+		);
+		tagBuilder.withValues(tagValues);
+		var tagFilter = tagBuilder.create(panelLeft, y, panelWidth, btnH, Component.empty(), (b, v) -> defaultsApplyTagId = v != null ? v : FILTER_ALL);
+		addRenderableWidget(tagFilter);
+		y += btnH + rowGap;
+
+		List<com.wwaypoints.client.Waypoint> groups = new ArrayList<>();
+		for (com.wwaypoints.client.Waypoint wp : manager.getWaypoints()) {
+			if (wp != null && wp.getType() == com.wwaypoints.client.Waypoint.Type.GROUP) {
+				groups.add(wp);
+			}
+		}
+		groups.sort(java.util.Comparator.comparing(g -> {
+			String n = g.getName() != null ? g.getName().trim() : "";
+			return n.toLowerCase(Locale.ROOT);
+		}));
+		List<String> groupValues = new ArrayList<>();
+		groupValues.add(FILTER_ALL);
+		for (com.wwaypoints.client.Waypoint g : groups) {
+			groupValues.add(g.getId());
+		}
+		if (!groupValues.contains(defaultsApplyGroupId)) {
+			defaultsApplyGroupId = FILTER_ALL;
+		}
+		net.minecraft.client.gui.components.CycleButton.Builder<String> groupBuilder = net.minecraft.client.gui.components.CycleButton.builder(v -> {
+			if (v.equals(FILTER_ALL)) return Component.literal("Group: All");
+			com.wwaypoints.client.Waypoint g = manager.getById(v);
+			String name = g != null && g.getName() != null ? g.getName().trim() : "";
+			if (name.isEmpty()) name = "(Unnamed group)";
+			return Component.literal("Group: " + name);
+		}, defaultsApplyGroupId);
+		groupBuilder.withValues(groupValues);
+		var groupFilter = groupBuilder.create(panelLeft, y, panelWidth, btnH, Component.empty(), (b, v) -> defaultsApplyGroupId = v != null ? v : FILTER_ALL);
+		addRenderableWidget(groupFilter);
+		y += btnH + rowGap + 6;
+
+		Button onlyUnlocked = Button.builder(onOffLabel("Only unlocked", defaultsApplyOnlyUnlocked), b -> {
+			defaultsApplyOnlyUnlocked = !defaultsApplyOnlyUnlocked;
+			b.setMessage(onOffLabel("Only unlocked", defaultsApplyOnlyUnlocked));
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		addRenderableWidget(onlyUnlocked);
+		y += btnH + rowGap + 6;
+
+		int gap = 6;
+		int w3 = Math.max(1, (panelWidth - gap * 2) / 3);
+		Button scopeWp = Button.builder(onOffLabel("Waypoints", defaultsApplyScopeWaypoints), b -> {
+			defaultsApplyScopeWaypoints = !defaultsApplyScopeWaypoints;
+			b.setMessage(onOffLabel("Waypoints", defaultsApplyScopeWaypoints));
+		}).bounds(panelLeft, y, w3, btnH).build();
+		addRenderableWidget(scopeWp);
+		Button scopeCl = Button.builder(onOffLabel("Clumps", defaultsApplyScopeClumps), b -> {
+			defaultsApplyScopeClumps = !defaultsApplyScopeClumps;
+			b.setMessage(onOffLabel("Clumps", defaultsApplyScopeClumps));
+		}).bounds(panelLeft + w3 + gap, y, w3, btnH).build();
+		addRenderableWidget(scopeCl);
+		Button scopeGr = Button.builder(onOffLabel("Groups", defaultsApplyScopeGroups), b -> {
+			defaultsApplyScopeGroups = !defaultsApplyScopeGroups;
+			b.setMessage(onOffLabel("Groups", defaultsApplyScopeGroups));
+		}).bounds(panelLeft + (w3 + gap) * 2, y, panelWidth - (w3 + gap) * 2, btnH).build();
+		addRenderableWidget(scopeGr);
+		y += btnH + rowGap + 6;
+
+		int w2 = Math.max(1, (panelWidth - gap) / 2);
+		Button apDisplay = Button.builder(onOffLabel("Display", defaultsApplyDisplayMode), b -> {
+			defaultsApplyDisplayMode = !defaultsApplyDisplayMode;
+			b.setMessage(onOffLabel("Display", defaultsApplyDisplayMode));
+		}).bounds(panelLeft, y, w2, btnH).build();
+		addRenderableWidget(apDisplay);
+		Button apLabel = Button.builder(onOffLabel("Label", defaultsApplyLabel), b -> {
+			defaultsApplyLabel = !defaultsApplyLabel;
+			b.setMessage(onOffLabel("Label", defaultsApplyLabel));
+		}).bounds(panelLeft + w2 + gap, y, panelWidth - w2 - gap, btnH).build();
+		addRenderableWidget(apLabel);
+		y += btnH + rowGap;
+
+		Button apBlock = Button.builder(onOffLabel("Block", defaultsApplyBlock), b -> {
+			defaultsApplyBlock = !defaultsApplyBlock;
+			b.setMessage(onOffLabel("Block", defaultsApplyBlock));
+		}).bounds(panelLeft, y, w2, btnH).build();
+		addRenderableWidget(apBlock);
+		Button apColor = Button.builder(onOffLabel("Color", defaultsApplyColor), b -> {
+			defaultsApplyColor = !defaultsApplyColor;
+			b.setMessage(onOffLabel("Color", defaultsApplyColor));
+		}).bounds(panelLeft + w2 + gap, y, panelWidth - w2 - gap, btnH).build();
+		addRenderableWidget(apColor);
+		y += btnH + rowGap + 6;
+
+		Button applyNow = Button.builder(Component.literal("Apply Now"), b -> {
+			if (this.minecraft == null) return;
+			ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
+				if (confirmed) {
+					applyDefaultsToExisting();
+					wWaypointsClient.saveWaypoints();
+					showStatus(Component.literal("Defaults applied."), ChatFormatting.GREEN);
+				}
+				this.minecraft.setScreen(this);
+			}, Component.literal("Apply defaults to matching items?"), Component.literal("This overwrites existing settings."));
+			this.minecraft.setScreen(confirm);
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		addRenderableWidget(applyNow);
+		putTip(applyNow, "This does not run automatically.");
+	}
+
+	private void applyDefaultsToExisting() {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		com.wwaypoints.client.WaypointManager manager = wWaypointsClient.waypointManager;
+		if (cfg == null || manager == null) {
+			return;
+		}
+
+		String tag = defaultsApplyTagId != null ? defaultsApplyTagId : FILTER_ALL;
+		String group = defaultsApplyGroupId != null ? defaultsApplyGroupId : FILTER_ALL;
+
+		for (com.wwaypoints.client.Waypoint wp : manager.getWaypoints()) {
+			if (wp == null) continue;
+			if (wp.getType() == com.wwaypoints.client.Waypoint.Type.NORMAL && !defaultsApplyScopeWaypoints) continue;
+			if (wp.getType() == com.wwaypoints.client.Waypoint.Type.CLUMP && !defaultsApplyScopeClumps) continue;
+			if (wp.getType() == com.wwaypoints.client.Waypoint.Type.GROUP && !defaultsApplyScopeGroups) continue;
+			if (wp.getType() != com.wwaypoints.client.Waypoint.Type.NORMAL && wp.getType() != com.wwaypoints.client.Waypoint.Type.CLUMP && wp.getType() != com.wwaypoints.client.Waypoint.Type.GROUP) continue;
+			if (defaultsApplyOnlyUnlocked && wp.isLocked()) continue;
+
+			if (!FILTER_ALL.equals(tag) && !com.wwaypoints.client.WwTags.matches(wp, tag)) continue;
+
+			if (!FILTER_ALL.equals(group)) {
+				if (wp.getType() == com.wwaypoints.client.Waypoint.Type.GROUP) {
+					if (!group.equals(wp.getId())) continue;
+				} else {
+					String gid = manager.getGroupIdForWaypoint(wp.getId());
+					if (gid == null || !gid.equals(group)) continue;
+				}
+			}
+
+			WwConfig.TypeDefaults d = switch (wp.getType()) {
+				case CLUMP -> cfg.clumpDefaults;
+				case GROUP -> cfg.groupDefaults;
+				default -> cfg.singleWaypointDefaults;
+			};
+			if (d == null) continue;
+
+			if (defaultsApplyDisplayMode) {
+				wp.setDisplayMode(d.displayMode != null ? d.displayMode : com.wwaypoints.client.Waypoint.DisplayMode.BOTH);
+			}
+
+			if (defaultsApplyLabel) {
+				boolean labelEnabled = wp.getDisplayMode().includesLabel();
+				if (labelEnabled) {
+					com.wwaypoints.client.Waypoint.LabelType lt = (d.labelType != null && d.labelType != com.wwaypoints.client.Waypoint.LabelType.NONE) ? d.labelType : com.wwaypoints.client.Waypoint.LabelType.INITIAL;
+					wp.setLabelType(lt);
+				}
+				wp.setShowDistanceOverride(d.showDistance);
+				if (d.iconScale != null && Float.isFinite(d.iconScale)) {
+					wp.setIconScaleOverride(d.iconScale);
+				} else {
+					wp.clearIconScaleOverride();
+				}
+			}
+
+			if (defaultsApplyBlock) {
+				wp.setRenderThroughWallsOverride(d.blockThroughWalls);
+				if (d.outlineOpacityPercent >= 0) wp.setOutlineOpacityPercentOverride(d.outlineOpacityPercent); else wp.clearOutlineOpacityPercentOverride();
+				if (d.fillOpacityPercent >= 0) wp.setFillOpacityPercentOverride(d.fillOpacityPercent); else wp.clearFillOpacityPercentOverride();
+				if (d.outlineThickness != null && Float.isFinite(d.outlineThickness)) {
+					wp.setOutlineThicknessOverride(d.outlineThickness);
+				} else {
+					wp.clearOutlineThicknessOverride();
+				}
+			}
+
+			if (defaultsApplyColor) {
+				applyColorRule(cfg, manager, wp, d);
+			}
+		}
+	}
+
+	private static void applyColorRule(WwConfig cfg, com.wwaypoints.client.WaypointManager manager, com.wwaypoints.client.Waypoint wp, WwConfig.TypeDefaults d) {
+		WwConfig.DefaultColorRule rule = d.colorRule != null ? d.colorRule : WwConfig.DefaultColorRule.RANDOM;
+		switch (rule) {
+			case FIXED -> wp.setColor(d.fixedColorRgb);
+			case RANDOM -> wp.setColor(wWaypointsClient.pickNewWaypointColor(wp.getType()));
+			case INHERIT -> {
+				if (wp.getType() == com.wwaypoints.client.Waypoint.Type.GROUP) {
+					wp.setColor(d.fixedColorRgb);
+					return;
+				}
+				String gid = manager.getGroupIdForWaypoint(wp.getId());
+				com.wwaypoints.client.Waypoint group = gid != null ? manager.getById(gid) : null;
+				if (group != null) {
+					wp.setColor(group.getColor());
+				}
+			}
+		}
+	}
+
+	private void buildQuickControlsPage(int startY, int btnH, int rowGap) {
+		int y = startY;
+		y = addHeader(y, "Quick controls");
+
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return;
+		}
+
+		int gap = 6;
+		int w3 = Math.max(1, (panelWidth - gap * 2) / 3);
+		Button minimal = Button.builder(Component.literal("Minimal"), b -> {
+			cfg.perWaypointEditor.quickShowDistance = true;
+			cfg.perWaypointEditor.quickLabelScale = false;
+			cfg.perWaypointEditor.quickBlockThroughWalls = false;
+			cfg.perWaypointEditor.quickOutlineOpacity = false;
+			cfg.perWaypointEditor.quickFillOpacity = false;
+			cfg.perWaypointEditor.quickOutlineThickness = false;
+			wWaypointsClient.saveConfig();
+			init();
+		}).bounds(panelLeft, y, w3, btnH).build();
+		addRenderableWidget(minimal);
+
+		Button recommended = Button.builder(Component.literal("Recommended"), b -> {
+			cfg.perWaypointEditor = new WwConfig.PerWaypointEditorCustomization();
+			wWaypointsClient.saveConfig();
+			init();
+		}).bounds(panelLeft + w3 + gap, y, w3, btnH).build();
+		addRenderableWidget(recommended);
+
+		Button everything = Button.builder(Component.literal("Everything"), b -> {
+			cfg.perWaypointEditor.quickShowDistance = true;
+			cfg.perWaypointEditor.quickLabelScale = true;
+			cfg.perWaypointEditor.quickBlockThroughWalls = true;
+			cfg.perWaypointEditor.quickOutlineOpacity = true;
+			cfg.perWaypointEditor.quickFillOpacity = true;
+			cfg.perWaypointEditor.quickOutlineThickness = true;
+			wWaypointsClient.saveConfig();
+			init();
+		}).bounds(panelLeft + (w3 + gap) * 2, y, panelWidth - (w3 + gap) * 2, btnH).build();
+		addRenderableWidget(everything);
+		y += btnH + rowGap + 6;
+
+		y = addHeader(y, "Choose which overrides appear in the waypoint editor");
+
+		y = addHeader(y, "Label");
+		Button dist = Button.builder(onOffLabel("Show Distance", cfg.perWaypointEditor.quickShowDistance), b -> {
+			cfg.perWaypointEditor.quickShowDistance = !cfg.perWaypointEditor.quickShowDistance;
+			b.setMessage(onOffLabel("Show Distance", cfg.perWaypointEditor.quickShowDistance));
+			wWaypointsClient.saveConfig();
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		addRenderableWidget(dist);
+		y += btnH + rowGap;
+
+		Button scale = Button.builder(onOffLabel("Label Scale", cfg.perWaypointEditor.quickLabelScale), b -> {
+			cfg.perWaypointEditor.quickLabelScale = !cfg.perWaypointEditor.quickLabelScale;
+			b.setMessage(onOffLabel("Label Scale", cfg.perWaypointEditor.quickLabelScale));
+			wWaypointsClient.saveConfig();
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		addRenderableWidget(scale);
+		y += btnH + rowGap + 6;
+
+		y = addHeader(y, "Block");
+		Button walls = Button.builder(onOffLabel("Block Through Walls", cfg.perWaypointEditor.quickBlockThroughWalls), b -> {
+			cfg.perWaypointEditor.quickBlockThroughWalls = !cfg.perWaypointEditor.quickBlockThroughWalls;
+			b.setMessage(onOffLabel("Block Through Walls", cfg.perWaypointEditor.quickBlockThroughWalls));
+			wWaypointsClient.saveConfig();
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		addRenderableWidget(walls);
+		y += btnH + rowGap;
+
+		Button out = Button.builder(onOffLabel("Outline Opacity", cfg.perWaypointEditor.quickOutlineOpacity), b -> {
+			cfg.perWaypointEditor.quickOutlineOpacity = !cfg.perWaypointEditor.quickOutlineOpacity;
+			b.setMessage(onOffLabel("Outline Opacity", cfg.perWaypointEditor.quickOutlineOpacity));
+			wWaypointsClient.saveConfig();
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		addRenderableWidget(out);
+		y += btnH + rowGap;
+
+		Button fill = Button.builder(onOffLabel("Fill Opacity", cfg.perWaypointEditor.quickFillOpacity), b -> {
+			cfg.perWaypointEditor.quickFillOpacity = !cfg.perWaypointEditor.quickFillOpacity;
+			b.setMessage(onOffLabel("Fill Opacity", cfg.perWaypointEditor.quickFillOpacity));
+			wWaypointsClient.saveConfig();
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		addRenderableWidget(fill);
+		y += btnH + rowGap;
+
+		Button thick = Button.builder(onOffLabel("Outline Thickness", cfg.perWaypointEditor.quickOutlineThickness), b -> {
+			cfg.perWaypointEditor.quickOutlineThickness = !cfg.perWaypointEditor.quickOutlineThickness;
+			b.setMessage(onOffLabel("Outline Thickness", cfg.perWaypointEditor.quickOutlineThickness));
+			wWaypointsClient.saveConfig();
+		}).bounds(panelLeft, y, panelWidth, btnH).build();
+		addRenderableWidget(thick);
+	}
+
+	private void buildTemplatesEmbeddedPage(int startY, int btnH, int rowGap) {
+		int y = startY;
+		y = addHeader(y, "Templates");
+
+		templates = new ArrayList<>(com.wwaypoints.client.WaypointTemplates.all());
+		if (templatesSelectedIdx >= templates.size()) {
+			templatesSelectedIdx = -1;
+		}
+
+		int listY = y + 4;
+		int listH = Math.max(40, (contentBottom - listY) - (btnH + rowGap + 2));
+		templatesRowH = Math.max(18, btnH + 6);
+		templatesVisibleRows = Math.max(1, listH / templatesRowH);
+		int maxRow = Math.max(0, templates.size() - templatesVisibleRows);
+		templatesScrollRow = Mth.clamp(templatesScrollRow, 0, maxRow);
+
+		templatesListX = panelLeft;
+		templatesListY = listY;
+		templatesListW = panelWidth;
+		templatesListH = listH;
+
+		Button apply = Button.builder(Component.literal("Apply"), b -> applySelectedTemplate())
+			.bounds(panelLeft, templatesListY + templatesListH + rowGap, 90, btnH).build();
+		addRenderableWidget(apply);
+
+		Button rename = Button.builder(Component.literal("Rename"), b -> renameSelectedTemplate())
+			.bounds(panelLeft + 96, templatesListY + templatesListH + rowGap, 90, btnH).build();
+		addRenderableWidget(rename);
+
+		Button editGroup = Button.builder(Component.literal("Edit Group"), b -> editSelectedTemplateGroup())
+			.bounds(panelLeft + 192, templatesListY + templatesListH + rowGap, 90, btnH).build();
+		addRenderableWidget(editGroup);
+
+		Button delete = Button.builder(Component.literal("Delete"), b -> deleteSelectedTemplate())
+			.bounds(panelLeft + 288, templatesListY + templatesListH + rowGap, 90, btnH).build();
+		addRenderableWidget(delete);
+
+		boolean ok = templatesSelectedIdx >= 0 && templatesSelectedIdx < templates.size();
+		apply.active = ok;
+		rename.active = ok;
+		editGroup.active = ok;
+		delete.active = ok;
+	}
+
+	private boolean isMouseOverTemplatesList(double mouseX, double mouseY) {
+		return page == Page.TEMPLATES
+			&& templatesListW > 0 && templatesListH > 0
+			&& mouseX >= templatesListX && mouseX <= templatesListX + templatesListW
+			&& mouseY >= templatesListY && mouseY <= templatesListY + templatesListH;
+	}
+
+	private int templatesIndexAt(double mouseX, double mouseY) {
+		if (!isMouseOverTemplatesList(mouseX, mouseY) || templatesRowH <= 0) {
+			return -1;
+		}
+		int row = (int) ((mouseY - templatesListY) / templatesRowH);
+		if (row < 0 || row >= templatesVisibleRows) return -1;
+		int idx = templatesScrollRow + row;
+		return idx >= 0 && idx < templates.size() ? idx : -1;
+	}
+
+	private com.wwaypoints.client.WaypointTemplates.Template selectedTemplate() {
+		return (templatesSelectedIdx >= 0 && templatesSelectedIdx < templates.size()) ? templates.get(templatesSelectedIdx) : null;
+	}
+
+	private void applySelectedTemplate() {
+		com.wwaypoints.client.WaypointTemplates.Template t = selectedTemplate();
+		if (t == null) return;
+		if (wWaypointsClient.applyTemplate(t)) {
+			String name = t.name != null ? t.name : "Template";
+			showStatus(Component.literal("Template applied: " + name), ChatFormatting.GREEN);
+		} else {
+			showStatus(Component.literal("Cannot apply template: waypoints in the way"), ChatFormatting.RED);
+		}
+	}
+
+	private void renameSelectedTemplate() {
+		com.wwaypoints.client.WaypointTemplates.Template t = selectedTemplate();
+		if (t == null || t.name == null || this.minecraft == null) return;
+		this.minecraft.setScreen(new TemplateRenameScreen(this, t.name, newName -> {
+			if (newName != null && !newName.isBlank()) {
+				com.wwaypoints.client.WaypointTemplates.renameTemplate(t.name, newName);
+			}
+		}));
+	}
+
+	private void editSelectedTemplateGroup() {
+		com.wwaypoints.client.WaypointTemplates.Template t = selectedTemplate();
+		if (t == null || t.name == null || this.minecraft == null) return;
+		this.minecraft.setScreen(new TemplateGroupSettingsScreen(this, t.name, () -> {
+			if (this.minecraft != null) {
+				this.minecraft.setScreen(this);
+			}
+		}));
+	}
+
+	private void deleteSelectedTemplate() {
+		com.wwaypoints.client.WaypointTemplates.Template t = selectedTemplate();
+		if (t == null || t.name == null || this.minecraft == null) return;
+		Screen prev = this;
+		this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
+			Minecraft mc = Minecraft.getInstance();
+			if (confirmed) {
+				com.wwaypoints.client.WaypointTemplates.deleteTemplate(t.name);
+				templatesSelectedIdx = -1;
+			}
+			if (mc != null) {
+				mc.setScreen(prev);
+			}
+		}, Component.literal("Delete template?"), Component.literal("This cannot be undone.")));
+	}
+
+	private void renderTemplatesList(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+		if (templatesListW <= 0 || templatesListH <= 0) {
+			return;
+		}
+
+		guiGraphics.fill(templatesListX, templatesListY, templatesListX + templatesListW, templatesListY + templatesListH, 0x20101010);
+		guiGraphics.renderOutline(templatesListX, templatesListY, templatesListW, templatesListH, 0x30303030);
+
+		if (templates.isEmpty()) {
+			guiGraphics.drawCenteredString(this.font, Component.literal("No templates yet"), templatesListX + templatesListW / 2, templatesListY + templatesListH / 2 - 4, TEXT_SUBTLE);
+			return;
+		}
+
+		int end = Math.min(templates.size(), templatesScrollRow + templatesVisibleRows);
+		for (int i = templatesScrollRow; i < end; i++) {
+			int rowY = templatesListY + (i - templatesScrollRow) * templatesRowH;
+			boolean hovered = isMouseOverTemplatesList(mouseX, mouseY) && mouseY >= rowY && mouseY <= rowY + templatesRowH;
+			boolean selected = i == templatesSelectedIdx;
+			int bg = selected ? 0x50335468 : hovered ? 0x2A2A2A2A : 0;
+			if (bg != 0) {
+				guiGraphics.fill(templatesListX + 1, rowY, templatesListX + templatesListW - 1, rowY + templatesRowH, bg);
+			}
+
+			com.wwaypoints.client.WaypointTemplates.Template t = templates.get(i);
+			if (t == null) continue;
+			String iconId = t.group != null ? (t.group.iconId != null ? t.group.iconId : "minecraft:grass_block") : "minecraft:grass_block";
+			net.minecraft.world.item.ItemStack stack = com.wwaypoints.client.WaypointIcons.stack(iconId);
+			int iconX = templatesListX + 4;
+			int iconY = rowY + Math.max(2, (templatesRowH - 16) / 2);
+			guiGraphics.renderItem(stack, iconX, iconY);
+
+			int count = t.members != null ? t.members.size() : 0;
+			String name = t.name != null ? t.name : "Template";
+			String countText = count + " wp";
+			int countW = this.font.width(countText);
+
+			int textX = templatesListX + 26;
+			int textY = rowY + Math.max(2, (templatesRowH - 8) / 2);
+			int maxNameW = Math.max(0, templatesListW - 6 - countW - (textX - templatesListX) - 6);
+			String drawName = name;
+			if (this.font.width(name) > maxNameW && maxNameW > this.font.width("…")) {
+				drawName = this.font.plainSubstrByWidth(name, maxNameW - this.font.width("…")) + "…";
+			}
+			guiGraphics.drawString(this.font, Component.literal(drawName), textX, textY, 0xFFE6E6E6, false);
+			guiGraphics.drawString(this.font, Component.literal(countText), templatesListX + templatesListW - 6 - countW, textY, TEXT_SUBTLE, false);
+		}
+
+		if (templates.size() > templatesVisibleRows) {
+			int trackX = templatesListX + templatesListW - 3;
+			int trackY0 = templatesListY + 1;
+			int trackY1 = templatesListY + templatesListH - 1;
+			int trackH = trackY1 - trackY0;
+			int thumbH = Math.max(18, (int) Math.round((double) templatesVisibleRows / (double) templates.size() * trackH));
+			int maxRow = Math.max(1, templates.size() - templatesVisibleRows);
+			int thumbY = trackY0 + (int) Math.round((templatesScrollRow / (double) maxRow) * (trackH - thumbH));
+			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
+			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
 		}
 	}
 
@@ -870,9 +1669,6 @@ public class WwSettingsScreen extends Screen {
 			AbstractWidget w = e.getKey();
 			int by = e.getValue();
 			maxY = Math.max(maxY, by + w.getHeight());
-		}
-		if (page == Page.KEYBINDS) {
-			maxY = Math.max(maxY, contentTop + 86);
 		}
 		int contentH = Math.max(0, maxY - contentTop);
 		contentMaxScroll = Math.max(0, contentH - viewH + 8);
@@ -1109,8 +1905,52 @@ public class WwSettingsScreen extends Screen {
 		return (s == null || s.isBlank()) ? "?" : s;
 	}
 
+	private static Integer parseRgb(String hex) {
+		if (hex == null) return null;
+		String s = hex.trim();
+		if (s.startsWith("#")) s = s.substring(1);
+		if (s.length() != 6) return null;
+		try {
+			return Integer.parseInt(s, 16) & 0xFFFFFF;
+		} catch (Exception ignored) {
+			return null;
+		}
+	}
+
 	private static int clampPercent(int value) {
 		return Math.max(0, Math.min(100, value));
+	}
+
+	private static final class DefaultPercentSlider extends AbstractSliderButton {
+		private final IntSupplier getter;
+		private final IntConsumer setter;
+		private final IntFunction<Component> label;
+
+		private DefaultPercentSlider(int x, int y, int width, int height, IntSupplier getter, IntConsumer setter, IntFunction<Component> label) {
+			super(x, y, width, height, Component.empty(), 0.0);
+			this.getter = getter;
+			this.setter = setter;
+			this.label = label;
+			int v = getter != null ? getter.getAsInt() : -1;
+			this.value = v < 0 ? 0.5 : Mth.clamp(v / 100.0, 0.0, 1.0);
+			updateMessage();
+		}
+
+		@Override
+		protected void updateMessage() {
+			int v = getter != null ? getter.getAsInt() : -1;
+			this.setMessage(label != null ? label.apply(v) : Component.literal("Opacity"));
+		}
+
+		@Override
+		protected void applyValue() {
+			int v = (int) Math.round(this.value * 100.0);
+			v = clampPercent(v);
+			if (setter != null) {
+				setter.accept(v);
+			}
+			updateMessage();
+		}
 	}
 
 	private static final class PercentSlider extends AbstractSliderButton {

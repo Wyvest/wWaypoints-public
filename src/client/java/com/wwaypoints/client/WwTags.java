@@ -14,8 +14,7 @@ public final class WwTags {
 	public static final String BUILTIN_BLOCK_ONLY = PREFIX_BUILTIN + "block-only";
 	public static final String BUILTIN_HIDDEN = PREFIX_BUILTIN + "hidden";
 	public static final String BUILTIN_DEATH_WAYPOINTS = PREFIX_BUILTIN + "death-waypoints";
-	public static final String BUILTIN_HOPLITE_AUTO_PICK = PREFIX_BUILTIN + "hoplite-auto-pick";
-	public static final String BUILTIN_HOPLITE_SUPPLY_DROP = PREFIX_BUILTIN + "hoplite-supply-drop";
+	public static final String BUILTIN_HOPLITE = PREFIX_BUILTIN + "hoplite";
 
 	public static final List<String> BUILTIN_TAG_IDS = List.of(
 		BUILTIN_NORMAL_WAYPOINTS,
@@ -24,8 +23,7 @@ public final class WwTags {
 		BUILTIN_BLOCK_ONLY,
 		BUILTIN_HIDDEN,
 		BUILTIN_DEATH_WAYPOINTS,
-		BUILTIN_HOPLITE_AUTO_PICK,
-		BUILTIN_HOPLITE_SUPPLY_DROP
+		BUILTIN_HOPLITE
 	);
 
 	private WwTags() {
@@ -64,11 +62,8 @@ public final class WwTags {
 		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) {
 			return waypoint.isDeathWaypoint();
 		}
-		if (tagId.equals(BUILTIN_HOPLITE_SUPPLY_DROP)) {
-			return waypoint.isAutoSupplyDrop();
-		}
-		if (tagId.equals(BUILTIN_HOPLITE_AUTO_PICK)) {
-			return wWaypointsClient.isAutoPickWaypoint(waypoint);
+		if (tagId.equals(BUILTIN_HOPLITE)) {
+			return waypoint.isAutoSupplyDrop() || wWaypointsClient.isAutoPickWaypoint(waypoint);
 		}
 		return false;
 	}
@@ -94,8 +89,7 @@ public final class WwTags {
 		if (tagId.equals(BUILTIN_BLOCK_ONLY)) return "block only";
 		if (tagId.equals(BUILTIN_HIDDEN)) return "hidden";
 		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) return "death waypoints";
-		if (tagId.equals(BUILTIN_HOPLITE_AUTO_PICK)) return "hoplite auto pick";
-		if (tagId.equals(BUILTIN_HOPLITE_SUPPLY_DROP)) return "hoplite supply drop";
+		if (tagId.equals(BUILTIN_HOPLITE)) return "Hoplite";
 		if (!isBuiltinTag(tagId)) {
 			String name = WwTagRegistry.nameForId(cfg, tagId);
 			return (name == null || name.isBlank()) ? "(missing tag)" : name;
@@ -103,4 +97,3 @@ public final class WwTags {
 		return tagId;
 	}
 }
-

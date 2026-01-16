@@ -120,13 +120,17 @@ public class WaypointListScreen extends Screen {
 	private static final int HINT_TEXT_RGB = 0xFF9E9E9E;
 	private CycleButton<DimensionOption> dimensionButton;
 	private DimensionOption menuDimension;
-	private CycleButton<String> tagFilterButton;
+	private Button tagFilterButton;
 	private String tagFilterId = TAG_FILTER_ALL;
+	private List<String> tagFilterValues = List.of();
+	private boolean tagFilterMenuOpen;
+	private int tagFilterMenuX;
+	private int tagFilterMenuY;
+	private int tagFilterMenuScrollRow;
 
 	private Button createButton;
 	private Button deleteButton;
 	private Button clearUnlockedButton;
-	private Button tagActionsButton;
 	private Button iconButton;
 	private Button tagsButton;
 	private int labelNoneX;
@@ -333,7 +337,22 @@ public class WaypointListScreen extends Screen {
 		int dimBtnH = WwUiScale.s(20, uiScale, 14);
 		int dimGap = WwUiScale.s(6, uiScale, 3);
 		int tagBtnW = WwUiScale.s(compact ? 108 : 124, uiScale, 88);
-		int searchW = Math.max(90, listWidth - dimBtnW - tagBtnW - dimGap * 2);
+		int minSearchW = WwUiScale.s(compact ? 86 : 96, uiScale, 64);
+		int minTagW = WwUiScale.s(compact ? 84 : 98, uiScale, 64);
+		int minDimW = WwUiScale.s(compact ? 92 : 98, uiScale, 70);
+		int dimW = dimBtnW;
+		int tagW = tagBtnW;
+		int searchW = listWidth - dimW - tagW - dimGap * 2;
+		if (searchW < minSearchW) {
+			int deficit = minSearchW - searchW;
+			int reduceTag = Math.min((deficit + 1) / 2, Math.max(0, tagW - minTagW));
+			tagW -= reduceTag;
+			deficit -= reduceTag;
+			int reduceDim = Math.min(deficit, Math.max(0, dimW - minDimW));
+			dimW -= reduceDim;
+			searchW = listWidth - dimW - tagW - dimGap * 2;
+			searchW = Math.max(40, searchW);
+		}
 
 		searchBox = new EditBox(this.font, listLeft, searchY, searchW, dimBtnH, Component.literal("Search"));
 		searchBox.setHint(Component.literal("Search..."));
@@ -343,29 +362,15 @@ public class WaypointListScreen extends Screen {
 		});
 		addRenderableWidget(searchBox);
 
-		List<String> tagValues = new ArrayList<>();
-		tagValues.add(TAG_FILTER_ALL);
-		tagValues.addAll(WwTags.allTagIds(wWaypointsClient.getConfig()));
-		if (!tagValues.contains(tagFilterId)) {
+		tagFilterMenuOpen = false;
+		tagFilterValues = new ArrayList<>();
+		tagFilterValues.add(TAG_FILTER_ALL);
+		tagFilterValues.addAll(WwTags.allTagIds(wWaypointsClient.getConfig()));
+		if (!tagFilterValues.contains(tagFilterId)) {
 			tagFilterId = TAG_FILTER_ALL;
 		}
-		CycleButton.Builder<String> tagBuilder = CycleButton.builder(
-			id -> Component.literal(TAG_FILTER_ALL.equals(id) ? "All" : WwTags.displayName(wWaypointsClient.getConfig(), id)),
-			tagFilterId
-		);
-		tagBuilder.withValues(tagValues);
-		tagFilterButton = tagBuilder.create(
-			listLeft + searchW + dimGap,
-			searchY,
-			tagBtnW,
-			dimBtnH,
-			Component.literal("Tag"),
-			(btn, value) -> {
-				tagFilterId = value != null ? value : TAG_FILTER_ALL;
-				applySearchFilter();
-				rebuildList();
-			}
-		);
+		tagFilterButton = Button.builder(Component.literal(tagFilterButtonLabel(tagW)), b -> toggleTagFilterMenu())
+			.bounds(listLeft + searchW + dimGap, searchY, tagW, dimBtnH).build();
 		addRenderableWidget(tagFilterButton);
 
 		menuDimension = DimensionOption.fromDimensionId(wWaypointsClient.getActiveDimensionId());
@@ -373,9 +378,9 @@ public class WaypointListScreen extends Screen {
 		dimBuilder.displayOnlyValue();
 		dimBuilder.withValues(DimensionOption.values());
 		dimensionButton = dimBuilder.create(
-			listLeft + searchW + dimGap + tagBtnW + dimGap,
+			listLeft + searchW + dimGap + tagW + dimGap,
 			searchY,
-			dimBtnW,
+			dimW,
 			dimBtnH,
 			Component.empty(),
 			(btn, value) -> {
@@ -662,9 +667,6 @@ public class WaypointListScreen extends Screen {
 
 		int listControlsY = listTop + listHeight + 8;
 
-		int bottomGap = 6;
-		int bottomBtnW = Math.max(0, (listWidth - bottomGap) / 2);
-
 		clearUnlockedButton = Button.builder(Component.literal("Clear Unlocked"), b -> {
 			if (this.minecraft == null) {
 				return;
@@ -680,17 +682,9 @@ public class WaypointListScreen extends Screen {
 				}
 				this.minecraft.setScreen(this);
 			}, Component.literal("Clear unlocked waypoints?"), Component.literal("This cannot be undone."));
-			this.minecraft.setScreen(confirm);
-		}).bounds(listLeft, listControlsY, bottomBtnW, btnH).build();
+				this.minecraft.setScreen(confirm);
+		}).bounds(listLeft, listControlsY, listWidth, btnH).build();
 		addRenderableWidget(clearUnlockedButton);
-
-		tagActionsButton = Button.builder(Component.literal("Tag Bulk Actions"), b -> {
-			if (this.minecraft == null) {
-				return;
-			}
-			this.minecraft.setScreen(new TagBulkActionsScreen(this));
-		}).bounds(listLeft + bottomBtnW + bottomGap, listControlsY, listWidth - bottomBtnW - bottomGap, btnH).build();
-		addRenderableWidget(tagActionsButton);
 
 		applySearchFilter();
 		rebuildList();
@@ -2484,6 +2478,14 @@ public class WaypointListScreen extends Screen {
 			return false;
 		}
 		event = new MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (tagFilterMenuOpen) {
+			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleTagFilterMenuClick(event.x(), event.y())) {
+				return true;
+			}
+			if (!isMouseOverTagFilterMenu(event.x(), event.y()) && (tagFilterButton == null || !tagFilterButton.isMouseOver(event.x(), event.y()))) {
+				tagFilterMenuOpen = false;
+			}
+		}
 		if (contextMenuOpen) {
 			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleContextMenuClick(event.x(), event.y())) {
 				return true;
@@ -2665,6 +2667,12 @@ public class WaypointListScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		mouseX = mouseX / screenScale;
 		mouseY = mouseY / screenScale;
+		if (tagFilterMenuOpen && isMouseOverTagFilterMenu(mouseX, mouseY)) {
+			int visible = tagFilterMenuVisibleRows();
+			int maxRow = Math.max(0, tagFilterValues.size() - visible);
+			tagFilterMenuScrollRow = Mth.clamp(tagFilterMenuScrollRow - (int) Math.signum(deltaY), 0, maxRow);
+			return true;
+		}
 		if (isMouseOverList(mouseX, mouseY)) {
 			int contentHeight = listEntries.isEmpty() ? 0 : (listEntries.size() * listSpacing - listRowGap);
 			double next = clampListScroll(listScroll - deltaY * 12.0, contentHeight);
@@ -2803,6 +2811,9 @@ public class WaypointListScreen extends Screen {
 		renderList(guiGraphics, mx, my);
 		renderDetailsScrollbar(guiGraphics);
 		renderStatusToast(guiGraphics);
+		if (tagFilterMenuOpen) {
+			renderTagFilterMenu(guiGraphics, mx, my);
+		}
 		if (contextMenuOpen) {
 			renderContextMenu(guiGraphics, mx, my);
 		}
@@ -3506,6 +3517,155 @@ public class WaypointListScreen extends Screen {
 
 		guiGraphics.fill(trackX, trackTop, trackX + 2, trackBottom, 0x3FFFFFFF);
 		guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbHeight, 0xB0FFFFFF);
+	}
+
+	private String tagFilterButtonLabel(int buttonWidth) {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		String name = TAG_FILTER_ALL.equals(tagFilterId) ? "All" : WwTags.displayName(cfg, tagFilterId);
+		String label = "Tag: " + name;
+		int max = Math.max(10, buttonWidth - 10);
+		if (this.font.width(label) <= max) {
+			return label;
+		}
+		String ellipsis = "…";
+		int ellW = this.font.width(ellipsis);
+		if (max <= ellW) {
+			return ellipsis;
+		}
+		return this.font.plainSubstrByWidth(label, max - ellW) + ellipsis;
+	}
+
+	private void toggleTagFilterMenu() {
+		tagFilterMenuOpen = !tagFilterMenuOpen;
+		if (tagFilterMenuOpen) {
+			closeContextMenu();
+			tagFilterMenuScrollRow = 0;
+			if (tagFilterButton != null) {
+				tagFilterMenuX = tagFilterButton.getX();
+				tagFilterMenuY = tagFilterButton.getY() + tagFilterButton.getHeight() + 2;
+			}
+		}
+	}
+
+	private int tagFilterMenuVisibleRows() {
+		return Math.min(10, tagFilterValues.size());
+	}
+
+	private int tagFilterMenuWidth() {
+		int w = 0;
+		WwConfig cfg = wWaypointsClient.getConfig();
+		for (String id : tagFilterValues) {
+			String text = TAG_FILTER_ALL.equals(id) ? "All" : WwTags.displayName(cfg, id);
+			w = Math.max(w, this.font.width(text));
+		}
+		return Math.max(140, w + contextHpad * 2);
+	}
+
+	private int tagFilterMenuHeight() {
+		return contextPad * 2 + tagFilterMenuVisibleRows() * contextRowHeight;
+	}
+
+	private int tagFilterMenuLeft() {
+		int width = tagFilterMenuWidth();
+		int minX = windowLeft + 6;
+		int maxX = windowLeft + windowWidth - width - 6;
+		return Math.min(Math.max(tagFilterMenuX, minX), Math.max(minX, maxX));
+	}
+
+	private int tagFilterMenuTop() {
+		int height = tagFilterMenuHeight();
+		int minY = windowTop + 6;
+		int maxY = windowTop + windowHeight - height - 6;
+		return Math.min(Math.max(tagFilterMenuY, minY), Math.max(minY, maxY));
+	}
+
+	private boolean isMouseOverTagFilterMenu(double mouseX, double mouseY) {
+		if (!tagFilterMenuOpen || tagFilterValues.isEmpty()) {
+			return false;
+		}
+		int x = tagFilterMenuLeft();
+		int y = tagFilterMenuTop();
+		int w = tagFilterMenuWidth();
+		int h = tagFilterMenuHeight();
+		return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
+	}
+
+	private boolean handleTagFilterMenuClick(double mouseX, double mouseY) {
+		if (!tagFilterMenuOpen || tagFilterValues.isEmpty()) {
+			return false;
+		}
+		int menuX = tagFilterMenuLeft();
+		int menuY = tagFilterMenuTop();
+		int width = tagFilterMenuWidth();
+		int height = tagFilterMenuHeight();
+		if (mouseX < menuX || mouseX > menuX + width || mouseY < menuY || mouseY > menuY + height) {
+			return false;
+		}
+		int visible = tagFilterMenuVisibleRows();
+		int rowIndex = (int) ((mouseY - menuY - contextPad) / contextRowHeight);
+		if (rowIndex < 0 || rowIndex >= visible) {
+			return true;
+		}
+		int idx = tagFilterMenuScrollRow + rowIndex;
+		if (idx < 0 || idx >= tagFilterValues.size()) {
+			return true;
+		}
+
+		tagFilterId = tagFilterValues.get(idx);
+		tagFilterMenuOpen = false;
+		if (tagFilterButton != null) {
+			tagFilterButton.setMessage(Component.literal(tagFilterButtonLabel(tagFilterButton.getWidth())));
+		}
+		applySearchFilter();
+		rebuildList();
+		updateActionButtons();
+		return true;
+	}
+
+	private void renderTagFilterMenu(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+		if (!tagFilterMenuOpen || tagFilterValues.isEmpty()) {
+			return;
+		}
+		int menuX = tagFilterMenuLeft();
+		int menuY = tagFilterMenuTop();
+		int width = tagFilterMenuWidth();
+		int height = tagFilterMenuHeight();
+		guiGraphics.fill(menuX, menuY, menuX + width, menuY + height, 0xE0101010);
+		guiGraphics.fill(menuX, menuY, menuX + width, menuY + 1, 0xFF4C9AFF);
+		guiGraphics.fill(menuX, menuY + height - 1, menuX + width, menuY + height, 0xFF4C9AFF);
+
+		WwConfig cfg = wWaypointsClient.getConfig();
+		int visible = tagFilterMenuVisibleRows();
+		int rowY = menuY + contextPad;
+		for (int i = 0; i < visible; i++) {
+			int idx = tagFilterMenuScrollRow + i;
+			if (idx < 0 || idx >= tagFilterValues.size()) {
+				break;
+			}
+			String id = tagFilterValues.get(idx);
+			boolean hovered = mouseX >= menuX && mouseX <= menuX + width && mouseY >= rowY && mouseY <= rowY + contextRowHeight;
+			boolean selected = id != null && id.equals(tagFilterId);
+			if (selected) {
+				guiGraphics.fill(menuX + 1, rowY, menuX + width - 1, rowY + contextRowHeight, 0x2A4C9AFF);
+			} else if (hovered) {
+				guiGraphics.fill(menuX + 1, rowY, menuX + width - 1, rowY + contextRowHeight, 0x1FFFFFFF);
+			}
+			String text = TAG_FILTER_ALL.equals(id) ? "All" : WwTags.displayName(cfg, id);
+			guiGraphics.drawString(this.font, Component.literal(text), menuX + contextHpad, rowY + 5, 0xFFE6E6E6, false);
+			rowY += contextRowHeight;
+		}
+
+		if (tagFilterValues.size() > visible) {
+			int trackX = menuX + width - 4;
+			int trackY0 = menuY + 2;
+			int trackY1 = menuY + height - 2;
+			int trackH = trackY1 - trackY0;
+			int thumbH = Math.max(18, (int) Math.round((double) visible / (double) tagFilterValues.size() * trackH));
+			int maxRow = Math.max(1, tagFilterValues.size() - visible);
+			int thumbY = trackY0 + (int) Math.round((tagFilterMenuScrollRow / (double) maxRow) * (trackH - thumbH));
+			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
+			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
+		}
 	}
 
 	private void openContextMenu(ListEntry entry, int mouseX, int mouseY) {

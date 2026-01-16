@@ -6,12 +6,12 @@ import com.wwaypoints.client.WwTags;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -29,14 +29,14 @@ public final class WaypointTagsScreen extends Screen {
 	private final Set<String> selectedTagIds;
 
 	private EditBox createName;
-	private Button createButton;
+	private GlassyButton createButton;
 
-	private CycleButton<String> manageTag;
+	private GlassyDropdown<String> manageTag;
 	private EditBox renameName;
-	private Button renameButton;
-	private Button deleteButton;
+	private GlassyButton renameButton;
+	private GlassyButton deleteButton;
 
-	private final List<Button> tagButtons = new ArrayList<>();
+	private final List<GlassyButton> tagButtons = new ArrayList<>();
 
 	public WaypointTagsScreen(Screen parent, List<String> selectedTagIds, List<String> autoTags, Consumer<List<String>> onApply) {
 		super(Component.literal("Tags"));
@@ -48,6 +48,7 @@ public final class WaypointTagsScreen extends Screen {
 
 	@Override
 	protected void init() {
+		GlassyDropdown.closeAnyMenu();
 		int contentW = Math.min(this.width - 16, 420);
 		int left = (this.width - contentW) / 2;
 		int top = 32;
@@ -60,14 +61,16 @@ public final class WaypointTagsScreen extends Screen {
 		createName.setHint(Component.literal("New tag..."));
 		addRenderableWidget(createName);
 
-		createButton = Button.builder(Component.literal("Create"), b -> {
+		createButton = new GlassyButton(left + (contentW - 84), top, 84, rowH, Component.literal("Create"), () -> {
 			String id = WwTagRegistry.create(cfg, createName.getValue());
 			if (id != null) {
 				selectedTagIds.add(id);
 				wWaypointsClient.saveConfig();
-				this.minecraft.setScreen(new WaypointTagsScreen(parent, new ArrayList<>(selectedTagIds), autoTags, onApply));
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new WaypointTagsScreen(parent, new ArrayList<>(selectedTagIds), autoTags, onApply));
+				}
 			}
-		}).bounds(left + (contentW - 84), top, 84, rowH).build();
+		});
 		addRenderableWidget(createButton);
 		top += rowH + 10;
 
@@ -81,19 +84,22 @@ public final class WaypointTagsScreen extends Screen {
 			manageIds.add(t.id);
 		}
 
-		CycleButton.Builder<String> manageBuilder = CycleButton.builder(
-			id -> Component.literal(id.equals(NONE) ? "(Select tag…)" : WwTagRegistry.nameForId(cfg, id)),
-			NONE
-		);
-		manageBuilder.withValues(manageIds);
-		manageTag = manageBuilder.create(left, top, contentW, rowH, Component.literal("Manage"), (btn, value) -> {
-			if (!NONE.equals(value)) {
-				renameName.setValue(WwTagRegistry.nameForId(cfg, value));
-			} else {
-				renameName.setValue("");
+		manageTag = new GlassyDropdown<>(left, top, contentW, rowH,
+			manageIds,
+			NONE,
+			id -> id != null && id.equals(NONE) ? "(Select tag…)" : WwTagRegistry.nameForId(cfg, id),
+			value -> {
+				if (renameName == null) {
+					return;
+				}
+				if (value != null && !NONE.equals(value)) {
+					renameName.setValue(WwTagRegistry.nameForId(cfg, value));
+				} else {
+					renameName.setValue("");
+				}
+				updateManageButtons();
 			}
-			updateManageButtons();
-		});
+		);
 		addRenderableWidget(manageTag);
 		top += rowH + gap;
 
@@ -101,21 +107,23 @@ public final class WaypointTagsScreen extends Screen {
 		renameName.setHint(Component.literal("New name..."));
 		addRenderableWidget(renameName);
 
-		renameButton = Button.builder(Component.literal("Rename"), b -> {
-			String id = manageTag.getValue();
+		renameButton = new GlassyButton(left + (contentW - 84), top, 84, rowH, Component.literal("Rename"), () -> {
+			String id = manageTag != null ? manageTag.getValue() : null;
 			if (id == null || NONE.equals(id)) {
 				return;
 			}
 			if (WwTagRegistry.rename(cfg, id, renameName.getValue())) {
 				wWaypointsClient.saveConfig();
-				this.minecraft.setScreen(new WaypointTagsScreen(parent, new ArrayList<>(selectedTagIds), autoTags, onApply));
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new WaypointTagsScreen(parent, new ArrayList<>(selectedTagIds), autoTags, onApply));
+				}
 			}
-		}).bounds(left + (contentW - 84), top, 84, rowH).build();
+		});
 		addRenderableWidget(renameButton);
 		top += rowH + gap;
 
-		deleteButton = Button.builder(Component.literal("Delete Tag"), b -> {
-			String id = manageTag.getValue();
+		deleteButton = new GlassyButton(left, top, contentW, rowH, Component.literal("Delete Tag"), () -> {
+			String id = manageTag != null ? manageTag.getValue() : null;
 			if (id == null || NONE.equals(id) || this.minecraft == null) {
 				return;
 			}
@@ -128,31 +136,35 @@ public final class WaypointTagsScreen extends Screen {
 				this.minecraft.setScreen(new WaypointTagsScreen(parent, new ArrayList<>(selectedTagIds), autoTags, onApply));
 			}, Component.literal("Delete tag?"), Component.literal("This does not delete any waypoints."));
 			this.minecraft.setScreen(confirm);
-		}).bounds(left, top, contentW, rowH).build();
+		});
 		addRenderableWidget(deleteButton);
 		top += rowH + 14;
 
 		for (WwConfig.CustomTag t : customTags) {
 			boolean on = selectedTagIds.contains(t.id);
-			Button btn = Button.builder(Component.literal(toggleLabel(t.name, on)), b -> {
+			final GlassyButton[] holder = new GlassyButton[1];
+			holder[0] = new GlassyButton(left, top, contentW, rowH, Component.literal(toggleLabel(t.name, on)), () -> {
 				if (selectedTagIds.contains(t.id)) {
 					selectedTagIds.remove(t.id);
 				} else {
 					selectedTagIds.add(t.id);
 				}
-				b.setMessage(Component.literal(toggleLabel(t.name, selectedTagIds.contains(t.id))));
-			}).bounds(left, top, contentW, rowH).build();
+				if (holder[0] != null) {
+					holder[0].setMessage(Component.literal(toggleLabel(t.name, selectedTagIds.contains(t.id))));
+				}
+			});
+			GlassyButton btn = holder[0];
 			tagButtons.add(btn);
 			addRenderableWidget(btn);
 			top += rowH + gap;
 		}
 
-		Button done = Button.builder(Component.literal("Done"), b -> {
+		GlassyButton done = new GlassyButton(left, this.height - 28, contentW, 20, Component.literal("Done"), () -> {
 			this.onApply.accept(new ArrayList<>(selectedTagIds));
 			if (this.minecraft != null) {
 				this.minecraft.setScreen(parent);
 			}
-		}).bounds(left, this.height - 28, contentW, 20).build();
+		});
 		addRenderableWidget(done);
 
 		updateManageButtons();
@@ -171,13 +183,43 @@ public final class WaypointTagsScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg != null && this.minecraft != null && this.minecraft.options != null) {
+			int desiredBlur = (int) Math.round(Mth.clamp(cfg.menuBackgroundBlur, 0.0f, 10.0f));
+			if (desiredBlur > 0) {
+				int prevBlur = this.minecraft.options.getMenuBackgroundBlurriness();
+				try {
+					this.minecraft.options.menuBackgroundBlurriness().set(desiredBlur);
+					this.renderBlurredBackground(guiGraphics);
+				} catch (Throwable ignored) {
+				} finally {
+					try {
+						this.minecraft.options.menuBackgroundBlurriness().set(prevBlur);
+					} catch (Throwable ignored) {
+					}
+				}
+			}
+		}
+		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 60;
+		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
+		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
+
+		int contentW = Math.min(this.width - 16, 420);
+		int left = (this.width - contentW) / 2;
+		int top = 22;
+		int bottom = this.height - 10;
+		int x0 = left - 6;
+		int x1 = left + contentW + 6;
+		guiGraphics.fill(x0, top - 6, x1, bottom, GlassyTheme.PANEL_BG);
+		guiGraphics.renderOutline(x0, top - 6, x1 - x0, bottom - (top - 6), GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(x0, top - 6, x1, top + 18, GlassyTheme.PANEL_HEADER_BG);
+
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
+		GlassyDropdown.renderGlobalMenu(guiGraphics, mouseX, mouseY);
 
 		int y = 14;
 		guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, y, 0xFFFFFFFF);
 
-		WwConfig cfg = wWaypointsClient.getConfig();
 		String auto;
 		if (autoTags == null || autoTags.isEmpty()) {
 			auto = "Auto tags: (none)";
@@ -189,6 +231,31 @@ public final class WaypointTagsScreen extends Screen {
 			auto = "Auto tags: " + String.join(", ", names);
 		}
 		guiGraphics.drawCenteredString(this.font, Component.literal(auto), this.width / 2, 24, 0xFF8FA0B3);
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (GlassyDropdown.handleGlobalClick(event)) {
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+		if (GlassyDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) {
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
+			GlassyDropdown.closeAnyMenu();
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	@Override

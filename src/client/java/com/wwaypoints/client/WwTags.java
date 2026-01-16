@@ -83,12 +83,12 @@ public final class WwTags {
 		if (tagId == null || tagId.isBlank()) {
 			return "";
 		}
-		if (tagId.equals(BUILTIN_CLUMPS)) return "clumps";
-		if (tagId.equals(BUILTIN_NORMAL_WAYPOINTS)) return "normal waypoints";
-		if (tagId.equals(BUILTIN_LABEL_ONLY)) return "label only";
-		if (tagId.equals(BUILTIN_BLOCK_ONLY)) return "block only";
-		if (tagId.equals(BUILTIN_HIDDEN)) return "hidden";
-		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) return "death waypoints";
+		if (tagId.equals(BUILTIN_CLUMPS)) return "Clumps";
+		if (tagId.equals(BUILTIN_NORMAL_WAYPOINTS)) return "Waypoints";
+		if (tagId.equals(BUILTIN_LABEL_ONLY)) return "Label Only";
+		if (tagId.equals(BUILTIN_BLOCK_ONLY)) return "Block Only";
+		if (tagId.equals(BUILTIN_HIDDEN)) return "Hidden";
+		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) return "Death Waypoints";
 		if (tagId.equals(BUILTIN_HOPLITE)) return "Hoplite";
 		if (!isBuiltinTag(tagId)) {
 			String name = WwTagRegistry.nameForId(cfg, tagId);

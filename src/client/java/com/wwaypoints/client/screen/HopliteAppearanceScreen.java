@@ -97,7 +97,7 @@ public final class HopliteAppearanceScreen extends Screen {
 			List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY, Waypoint.DisplayMode.HIDDEN),
 			dmValue,
 			v -> switch (v) {
-				case BOTH -> "Both";
+				case BOTH -> "Block + Label";
 				case LABEL_ONLY -> "Label only";
 				case BLOCK_ONLY -> "Block only";
 				case HIDDEN -> "Hidden";
@@ -150,16 +150,19 @@ public final class HopliteAppearanceScreen extends Screen {
 		y += sectionGap;
 		sections.add(new Section(y - 12, "Color"));
 		WwConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : WwConfig.DefaultColorRule.FIXED;
+		if (crValue == WwConfig.DefaultColorRule.INHERIT) {
+			crValue = WwConfig.DefaultColorRule.FIXED;
+		}
 		var colorRule = new GlassyDropdown<>(0, 0, 10, rowH,
-			List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM, WwConfig.DefaultColorRule.INHERIT),
+			List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM),
 			crValue,
 			v -> switch (v) {
 				case FIXED -> "Fixed";
 				case RANDOM -> "Random";
-				case INHERIT -> "Inherit";
+				case INHERIT -> "Fixed";
 			},
 			v -> {
-				a.colorRule = v;
+				a.colorRule = (v == WwConfig.DefaultColorRule.INHERIT) ? WwConfig.DefaultColorRule.FIXED : v;
 				wWaypointsClient.saveConfig();
 				init();
 			}

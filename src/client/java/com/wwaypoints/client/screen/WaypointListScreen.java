@@ -14,8 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -63,6 +62,7 @@ public class WaypointListScreen extends Screen {
 	private final Set<String> filteredIds = new HashSet<>();
 	private final Set<String> multiSelectedIds = new HashSet<>();
 	private final Set<String> foldedGroupIds = new HashSet<>();
+	private static final java.util.Map<String, Set<String>> FOLDED_GROUPS_BY_CONTEXT = new java.util.HashMap<>();
 	private Waypoint selected;
 	private final String initialSelectedId;
 	private final BlockPos initialCreatePos;
@@ -118,9 +118,9 @@ public class WaypointListScreen extends Screen {
 	private String createHintZ;
 	private boolean createHintsActive;
 	private static final int HINT_TEXT_RGB = 0xFF9E9E9E;
-	private CycleButton<DimensionOption> dimensionButton;
+	private GlassyDropdown<DimensionOption> dimensionButton;
 	private DimensionOption menuDimension;
-	private Button tagFilterButton;
+	private AbstractWidget tagFilterButton;
 	private String tagFilterId = TAG_FILTER_ALL;
 	private List<String> tagFilterValues = List.of();
 	private boolean tagFilterMenuOpen;
@@ -128,11 +128,11 @@ public class WaypointListScreen extends Screen {
 	private int tagFilterMenuY;
 	private int tagFilterMenuScrollRow;
 
-	private Button createButton;
-	private Button deleteButton;
-	private Button clearUnlockedButton;
-	private Button iconButton;
-	private Button tagsButton;
+	private AbstractWidget createButton;
+	private AbstractWidget deleteButton;
+	private AbstractWidget clearUnlockedButton;
+	private AbstractWidget iconButton;
+	private AbstractWidget tagsButton;
 	private int labelNoneX;
 	private int labelTextX;
 	private int labelIconX;
@@ -141,18 +141,16 @@ public class WaypointListScreen extends Screen {
 	private int labelButtonsW;
 	private int labelButtonsH;
 	private int labelButtonsGap;
-	private Button clumpToggleButton;
-	private Button openClumpToggleButton;
-	private CycleButton<MultiAction> multiActionButton;
-	private Button multiApplyButton;
-	private Button multiDeleteButton;
-	private Button groupCollapseToggleButton;
-	private Button ungroupButton;
-	private CycleButton<Waypoint.DisplayMode> displayModeButton;
-	private Button moreOptionsButton;
-	private Button showDistanceToggleButton;
-	private Button showDistanceHeaderButton;
-	private Button renderThroughBlocksButton;
+	private AbstractWidget clumpToggleButton;
+	private AbstractWidget openClumpToggleButton;
+	private GlassyDropdown<MultiAction> multiActionButton;
+	private AbstractWidget groupCollapseToggleButton;
+	private AbstractWidget ungroupButton;
+	private GlassyDropdown<Waypoint.DisplayMode> displayModeButton;
+	private AbstractWidget moreOptionsButton;
+	private AbstractWidget showDistanceToggleButton;
+	private AbstractWidget showDistanceHeaderButton;
+	private AbstractWidget renderThroughBlocksButton;
 	private PercentSlider blockOutlineOpacitySlider;
 	private PercentSlider blockFillOpacitySlider;
 	private RangedFloatSlider outlineThicknessSlider;
@@ -276,6 +274,39 @@ public class WaypointListScreen extends Screen {
 		LOGGER.info("WaypointListScreen constructor called");
 	}
 
+	private static String foldedContextKey() {
+		String worldId = wWaypointsClient.getCurrentWorldId();
+		if (worldId == null || worldId.isBlank()) {
+			worldId = "unknown";
+		}
+		String dimensionId = wWaypointsClient.getActiveDimensionId();
+		if (dimensionId == null || dimensionId.isBlank()) {
+			dimensionId = "minecraft:overworld";
+		}
+		return worldId + "|" + dimensionId;
+	}
+
+	private void loadFoldedGroupsForCurrentContext() {
+		foldedGroupIds.clear();
+		Set<String> saved = FOLDED_GROUPS_BY_CONTEXT.get(foldedContextKey());
+		if (saved != null) {
+			foldedGroupIds.addAll(saved);
+			return;
+		}
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg != null && cfg.groupsCollapsedByDefault) {
+			for (Waypoint wp : wWaypointsClient.waypointManager.getWaypoints()) {
+				if (wp != null && wp.getType() == Waypoint.Type.GROUP) {
+					foldedGroupIds.add(wp.getId());
+				}
+			}
+		}
+	}
+
+	private void persistFoldedGroupsForCurrentContext() {
+		FOLDED_GROUPS_BY_CONTEXT.put(foldedContextKey(), new HashSet<>(foldedGroupIds));
+	}
+
 	void prepareResumeAfterChild(boolean createMode, String selectedId) {
 		this.resumeCreateMode = createMode;
 		this.resumeSelectedId = selectedId;
@@ -296,6 +327,7 @@ public class WaypointListScreen extends Screen {
 		float prevVal = currentValue;
 
 		this.clearWidgets();
+		GlassyDropdown.closeAnyMenu();
 
 		Minecraft mc = Minecraft.getInstance();
 		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
@@ -369,30 +401,28 @@ public class WaypointListScreen extends Screen {
 		if (!tagFilterValues.contains(tagFilterId)) {
 			tagFilterId = TAG_FILTER_ALL;
 		}
-		tagFilterButton = Button.builder(Component.literal(tagFilterButtonLabel(tagW)), b -> toggleTagFilterMenu())
-			.bounds(listLeft + searchW + dimGap, searchY, tagW, dimBtnH).build();
+		tagFilterButton = new GlassyButton(listLeft + searchW + dimGap, searchY, tagW, dimBtnH, Component.literal(tagFilterButtonLabel(tagW)), this::toggleTagFilterMenu);
 		addRenderableWidget(tagFilterButton);
 
 		menuDimension = DimensionOption.fromDimensionId(wWaypointsClient.getActiveDimensionId());
-		CycleButton.Builder<DimensionOption> dimBuilder = CycleButton.builder(DimensionOption::buttonLabel, menuDimension);
-		dimBuilder.displayOnlyValue();
-		dimBuilder.withValues(DimensionOption.values());
-		dimensionButton = dimBuilder.create(
+		dimensionButton = new GlassyDropdown<>(
 			listLeft + searchW + dimGap + tagW + dimGap,
 			searchY,
 			dimW,
 			dimBtnH,
-			Component.empty(),
-			(btn, value) -> {
-				menuDimension = value;
-				wWaypointsClient.setWaypointMenuDimensionOverride(value.dimensionId);
+			List.of(DimensionOption.values()),
+			menuDimension,
+			v -> v != null ? ("Dim: " + v.label) : "",
+			value -> {
+				menuDimension = value != null ? value : DimensionOption.OVERWORLD;
+				wWaypointsClient.setWaypointMenuDimensionOverride(menuDimension.dimensionId);
 				// Switching dimensions should feel like opening a fresh list: reset list state/selection/scroll.
 				contextMenuOpen = false;
 				draggingActive = false;
 				draggingEntry = null;
 				marqueeActive = false;
 				marqueeDragging = false;
-				foldedGroupIds.clear();
+				loadFoldedGroupsForCurrentContext();
 				listScroll = 0.0;
 				detailsScroll = 0.0;
 				clearMultiSelection();
@@ -406,6 +436,8 @@ public class WaypointListScreen extends Screen {
 			}
 		);
 		addRenderableWidget(dimensionButton);
+
+		loadFoldedGroupsForCurrentContext();
 
 		sectionTitleY = Math.max(windowTop + WwUiScale.s(26, uiScale, 18), searchBox.getY() - WwUiScale.s(14, uiScale, 10));
 		modeHintHeight = WwUiScale.s(compact ? 26 : 30, uiScale, 18);
@@ -519,69 +551,66 @@ public class WaypointListScreen extends Screen {
 		settingsBtnH = btnH;
 		settingsRowGap = rowGap;
 
-		CycleButton.Builder<Waypoint.DisplayMode> dmBuilder = CycleButton.builder(
-			v -> Component.literal(switch (v) {
-				case BOTH -> "Both";
+		displayModeButton = new GlassyDropdown<>(
+			settingsX,
+			settingsY,
+			settingsW,
+			btnH,
+			List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY, Waypoint.DisplayMode.HIDDEN),
+			getCurrentEditDisplayMode(),
+			v -> "Display Mode: " + switch (v) {
+				case BOTH -> "Block + Label";
 				case LABEL_ONLY -> "Label only";
 				case BLOCK_ONLY -> "Block only";
 				case HIDDEN -> "Hidden";
-			}),
-			getCurrentEditDisplayMode()
+			},
+			this::setEditDisplayMode
 		);
-		dmBuilder.withValues(List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY, Waypoint.DisplayMode.HIDDEN));
-		displayModeButton = dmBuilder.create(settingsX, settingsY, settingsW, btnH, Component.literal("Display Mode"), (b, v) -> setEditDisplayMode(v));
 		addRenderableWidget(displayModeButton);
 		registerDetailsScrollWidget(displayModeButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		iconButton = Button.builder(iconLabel(), b -> toggleIcon())
-			.bounds(settingsX, settingsY, settingsW, btnH).build();
+		iconButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, iconLabel(), this::toggleIcon);
 		addRenderableWidget(iconButton);
 		registerDetailsScrollWidget(iconButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		tagsButton = Button.builder(Component.literal(tagsLabel()), b -> openTagsEditor())
-			.bounds(settingsX, settingsY, settingsW, btnH).build();
+		tagsButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, Component.literal(tagsLabel()), this::openTagsEditor);
 		addRenderableWidget(tagsButton);
 		registerDetailsScrollWidget(tagsButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		moreOptionsButton = Button.builder(Component.literal(moreOptionsLabel()), b -> {
+		moreOptionsButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, Component.literal(moreOptionsLabel()), () -> {
 			showMoreOptions = !showMoreOptions;
-			b.setMessage(Component.literal(moreOptionsLabel()));
+			moreOptionsButton.setMessage(Component.literal(moreOptionsLabel()));
 			updateActionButtons();
 			layoutDetailsScrollWidgets();
-		}).bounds(settingsX, settingsY, settingsW, btnH).build();
+		});
 		addRenderableWidget(moreOptionsButton);
 		registerDetailsScrollWidget(moreOptionsButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		showDistanceHeaderButton = Button.builder(showDistanceLabel(), b -> toggleShowDistance())
-			.bounds(settingsX, settingsY, settingsW, btnH).build();
+		showDistanceHeaderButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, showDistanceLabel(), this::toggleShowDistance);
 		addRenderableWidget(showDistanceHeaderButton);
 		registerDetailsScrollWidget(showDistanceHeaderButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		groupCollapseToggleButton = Button.builder(groupCollapseToggleLabel(), b -> toggleGroupCollapseEnabled())
-			.bounds(settingsX, settingsY, settingsW, btnH).build();
+		groupCollapseToggleButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, groupCollapseToggleLabel(), this::toggleGroupCollapseEnabled);
 		addRenderableWidget(groupCollapseToggleButton);
 		registerDetailsScrollWidget(groupCollapseToggleButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		ungroupButton = Button.builder(Component.literal("Ungroup"), b -> ungroupSelected())
-			.bounds(settingsX, settingsY, settingsW, btnH).build();
+		ungroupButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, Component.literal("Ungroup"), this::ungroupSelected);
 		addRenderableWidget(ungroupButton);
 		registerDetailsScrollWidget(ungroupButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		showDistanceToggleButton = Button.builder(showDistanceLabel(), b -> toggleShowDistance())
-			.bounds(settingsX, settingsY, settingsW, btnH).build();
+		showDistanceToggleButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, showDistanceLabel(), this::toggleShowDistance);
 		addRenderableWidget(showDistanceToggleButton);
 		registerDetailsScrollWidget(showDistanceToggleButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		renderThroughBlocksButton = Button.builder(renderThroughBlocksLabel(), b -> toggleRenderThroughBlocks())
-			.bounds(settingsX, settingsY, settingsW, btnH).build();
+		renderThroughBlocksButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, renderThroughBlocksLabel(), this::toggleRenderThroughBlocks);
 		addRenderableWidget(renderThroughBlocksButton);
 		registerDetailsScrollWidget(renderThroughBlocksButton, settingsY);
 		settingsY += btnH + rowGap;
@@ -589,7 +618,8 @@ public class WaypointListScreen extends Screen {
 		blockOutlineOpacitySlider = new PercentSlider(settingsX, settingsY, settingsW, btnH,
 			this::getSelectedOutlineOpacity,
 			this::setSelectedOutlineOpacity,
-			this::outlineOpacityLabel
+			this::outlineOpacityLabel,
+			() -> wWaypointsClient.getConfig().outlineOpacityPercent
 		);
 		addRenderableWidget(blockOutlineOpacitySlider);
 		registerDetailsScrollWidget(blockOutlineOpacitySlider, settingsY);
@@ -598,7 +628,8 @@ public class WaypointListScreen extends Screen {
 		blockFillOpacitySlider = new PercentSlider(settingsX, settingsY, settingsW, btnH,
 			this::getSelectedFillOpacity,
 			this::setSelectedFillOpacity,
-			this::fillOpacityLabel
+			this::fillOpacityLabel,
+			() -> wWaypointsClient.getConfig().fillOpacityPercent
 		);
 		addRenderableWidget(blockFillOpacitySlider);
 		registerDetailsScrollWidget(blockFillOpacitySlider, settingsY);
@@ -610,7 +641,8 @@ public class WaypointListScreen extends Screen {
 			0.5f,
 			6.0f,
 			0.1f,
-			this::outlineThicknessLabel
+			this::outlineThicknessLabel,
+			wWaypointsClient.getConfig().outlineThickness
 		);
 		addRenderableWidget(outlineThicknessSlider);
 		registerDetailsScrollWidget(outlineThicknessSlider, settingsY);
@@ -622,7 +654,8 @@ public class WaypointListScreen extends Screen {
 			0.5f,
 			4.0f,
 			0.1f,
-			this::labelScaleOverrideLabel
+			this::labelScaleOverrideLabel,
+			wWaypointsClient.getConfig().iconScale
 		);
 		addRenderableWidget(iconScaleSlider);
 		registerDetailsScrollWidget(iconScaleSlider, settingsY);
@@ -637,37 +670,40 @@ public class WaypointListScreen extends Screen {
 		btnH = baseBtnH;
 		int btnGap = 6;
 		int actionW = detailsWidth;
-		deleteButton = Button.builder(Component.literal("Delete"), button -> deleteSelected())
-			.bounds(detailsLeft, y, actionW, btnH).build();
+		deleteButton = new GlassyButton(detailsLeft, y, actionW, btnH, Component.literal("Delete"), this::deleteSelected);
 
 		addRenderableWidget(deleteButton);
 		y += btnH + rowGap;
 
-		createButton = Button.builder(Component.literal("Create"), button -> primaryAction())
-			.bounds(detailsLeft, y, actionW, btnH).build();
+		createButton = new GlassyButton(detailsLeft, y, actionW, btnH, Component.literal("Create"), this::primaryAction);
 		addRenderableWidget(createButton);
 		y += btnH + rowGap;
 
 		boolean splitClumpRow = detailsWidth >= 320;
-		clumpToggleButton = Button.builder(clumpToggleLabel(), b -> toggleClump())
-			.bounds(detailsLeft, y, splitClumpRow ? 160 : Math.min(220, detailsWidth), btnH).build();
+		clumpToggleButton = new GlassyButton(detailsLeft, y, splitClumpRow ? 160 : Math.min(220, detailsWidth), btnH, clumpToggleLabel(), this::toggleClump);
 		addRenderableWidget(clumpToggleButton);
 
-		openClumpToggleButton = Button.builder(openClumpLabel(), b -> toggleOpenClump())
-			.bounds(detailsLeft + (splitClumpRow ? (160 + btnGap) : 0), splitClumpRow ? y : (y + btnH + rowGap), splitClumpRow ? 140 : Math.min(220, detailsWidth), btnH).build();
+		openClumpToggleButton = new GlassyButton(
+			detailsLeft + (splitClumpRow ? (160 + btnGap) : 0),
+			splitClumpRow ? y : (y + btnH + rowGap),
+			splitClumpRow ? 140 : Math.min(220, detailsWidth),
+			btnH,
+			openClumpLabel(),
+			this::toggleOpenClump
+		);
 		addRenderableWidget(openClumpToggleButton);
 		y += splitClumpRow ? (btnH + rowGap) : (btnH * 2 + rowGap * 2);
 
-		Button closeButton = Button.builder(Component.literal("Close"), b -> {
+		GlassyButton closeButton = new GlassyButton(windowLeft + windowWidth - panelPadding - 80, windowTop + windowHeight - 30, 80, 20, Component.literal("Close"), () -> {
 			if (this.minecraft != null) {
 				this.minecraft.setScreen(null);
 			}
-		}).bounds(windowLeft + windowWidth - panelPadding - 80, windowTop + windowHeight - 30, 80, 20).build();
+		});
 		addRenderableWidget(closeButton);
 
 		int listControlsY = listTop + listHeight + 8;
 
-		clearUnlockedButton = Button.builder(Component.literal("Clear Unlocked"), b -> {
+		clearUnlockedButton = new GlassyButton(listLeft, listControlsY, listWidth, btnH, Component.literal("Clear Unlocked"), () -> {
 			if (this.minecraft == null) {
 				return;
 			}
@@ -683,7 +719,7 @@ public class WaypointListScreen extends Screen {
 				this.minecraft.setScreen(this);
 			}, Component.literal("Clear unlocked waypoints?"), Component.literal("This cannot be undone."));
 				this.minecraft.setScreen(confirm);
-		}).bounds(listLeft, listControlsY, listWidth, btnH).build();
+		});
 		addRenderableWidget(clearUnlockedButton);
 
 		applySearchFilter();
@@ -857,6 +893,7 @@ public class WaypointListScreen extends Screen {
 				} else {
 					foldedGroupIds.add(groupId);
 				}
+				persistFoldedGroupsForCurrentContext();
 				rebuildList();
 				return true;
 			}
@@ -964,22 +1001,19 @@ public class WaypointListScreen extends Screen {
 			|| InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
 	}
 
-	private CycleButton<MultiAction> buildMultiActionButton(List<MultiAction> actions) {
+	private GlassyDropdown<MultiAction> buildMultiActionButton(List<MultiAction> actions) {
 		List<MultiAction> values = actions.isEmpty() ? List.of(MultiAction.CLUMP) : actions;
-		CycleButton.Builder<MultiAction> builder = CycleButton.builder(
-			action -> Component.literal(action.label),
-			multiAction
-		);
-		builder.withValues(values);
 		int rightWidth = actionDeleteWidth + actionGap + actionApplyWidth;
 		int width = Math.max(0, listWidth - rightWidth - actionGap);
-		CycleButton<MultiAction> button = builder.create(
+		GlassyDropdown<MultiAction> button = new GlassyDropdown<>(
 			listLeft,
 			actionRowY,
 			width,
 			actionRowHeight,
-			Component.literal("Action"),
-			(btn, value) -> multiAction = value
+			values,
+			multiAction,
+			action -> action != null ? ("Action: " + action.label) : "",
+			value -> multiAction = value
 		);
 		if (!actions.isEmpty() && !actions.contains(multiAction)) {
 			multiAction = actions.get(0);
@@ -2478,6 +2512,9 @@ public class WaypointListScreen extends Screen {
 			return false;
 		}
 		event = new MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (GlassyDropdown.handleGlobalClick(event)) {
+			return true;
+		}
 		if (tagFilterMenuOpen) {
 			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleTagFilterMenuClick(event.x(), event.y())) {
 				return true;
@@ -2667,6 +2704,9 @@ public class WaypointListScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		mouseX = mouseX / screenScale;
 		mouseY = mouseY / screenScale;
+		if (GlassyDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) {
+			return true;
+		}
 		if (tagFilterMenuOpen && isMouseOverTagFilterMenu(mouseX, mouseY)) {
 			int visible = tagFilterMenuVisibleRows();
 			int maxRow = Math.max(0, tagFilterValues.size() - visible);
@@ -2762,6 +2802,10 @@ public class WaypointListScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
+			GlassyDropdown.closeAnyMenu();
+			return true;
+		}
 		if (super.keyPressed(event)) {
 			return true;
 		}
@@ -2782,9 +2826,30 @@ public class WaypointListScreen extends Screen {
 		int tooltipMouseY = mouseY;
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
+
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg != null && this.minecraft != null && this.minecraft.options != null) {
+			int desiredBlur = (int) Math.round(Mth.clamp(cfg.menuBackgroundBlur, 0.0f, 10.0f));
+			if (desiredBlur > 0) {
+				int prevBlur = this.minecraft.options.getMenuBackgroundBlurriness();
+				try {
+					this.minecraft.options.menuBackgroundBlurriness().set(desiredBlur);
+					this.renderBlurredBackground(guiGraphics);
+				} catch (Throwable ignored) {
+				} finally {
+					try {
+						this.minecraft.options.menuBackgroundBlurriness().set(prevBlur);
+					} catch (Throwable ignored) {
+					}
+				}
+			}
+		}
+
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, 0x9A000000);
+		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 60;
+		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
+		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
 
 		int panelRight = windowLeft + windowWidth;
 		int panelBottom = windowTop + windowHeight;
@@ -2802,11 +2867,22 @@ public class WaypointListScreen extends Screen {
 
 		renderHsvPicker(guiGraphics, mx, my);
 
+		java.util.Map<net.minecraft.client.gui.components.AbstractWidget, Boolean> prevDetailsVisible = new java.util.IdentityHashMap<>();
+		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
+			prevDetailsVisible.put(widget, widget.visible);
+			widget.visible = false;
+		}
 		super.render(guiGraphics, mx, my, delta);
+		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
+			Boolean v = prevDetailsVisible.get(widget);
+			widget.visible = v != null ? v : widget.visible;
+		}
 		renderNamePlaceholder(guiGraphics);
 		renderCreateCoordHints(guiGraphics);
 
-		renderDimensionButtonIcon(guiGraphics);
+		renderDetailsScrollWidgets(guiGraphics, mx, my, delta);
+		renderSettingsSectionHeaders(guiGraphics);
+
 		renderIconButtonPreview(guiGraphics);
 		renderList(guiGraphics, mx, my);
 		renderDetailsScrollbar(guiGraphics);
@@ -2818,11 +2894,30 @@ public class WaypointListScreen extends Screen {
 			renderContextMenu(guiGraphics, mx, my);
 		}
 
+		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
+
 		guiGraphics.drawString(this.font, Component.literal("Waypoint List"), listLeft, sectionTitleY, 0xFFEAEAEA, false);
 		renderModeHint(guiGraphics);
 		renderLabelTypeHint(guiGraphics);
 		renderLabelTypeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		guiGraphics.pose().popMatrix();
+	}
+
+	private void renderDetailsScrollWidgets(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+		if (detailsScrollWidgets.isEmpty() || detailsScrollWidth <= 0 || detailsScrollBottom <= detailsScrollTop) {
+			return;
+		}
+		int clipLeft = detailsScrollLeft;
+		int clipTop = detailsScrollTop;
+		int clipRight = detailsScrollLeft + Math.max(0, detailsScrollWidth);
+		int clipBottom = detailsScrollBottom;
+		guiGraphics.enableScissor(sc(clipLeft), sc(clipTop), scCeil(clipRight), scCeil(clipBottom));
+		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
+			if (widget != null && widget.visible) {
+				widget.render(guiGraphics, mouseX, mouseY, delta);
+			}
+		}
+		guiGraphics.disableScissor();
 	}
 
 	private void renderCreateCoordHints(GuiGraphics guiGraphics) {
@@ -2878,17 +2973,6 @@ public class WaypointListScreen extends Screen {
 		}
 		guiGraphics.fill(x0, y0, x0 + w, y0 + h, 0x80202020);
 		guiGraphics.drawString(this.font, Component.literal(statusToastText), x0 + 5, y0 + 3, 0xFFBFC7D0, false);
-	}
-
-	private void renderDimensionButtonIcon(GuiGraphics guiGraphics) {
-		if (dimensionButton == null || !dimensionButton.visible) {
-			return;
-		}
-		DimensionOption opt = menuDimension != null ? menuDimension : DimensionOption.OVERWORLD;
-		try {
-			guiGraphics.renderItem(opt.icon, dimensionButton.getX() + 5, dimensionButton.getY() + 2);
-		} catch (Exception ignored) {
-		}
 	}
 
 	private void renderIconButtonPreview(GuiGraphics guiGraphics) {
@@ -3017,12 +3101,10 @@ public class WaypointListScreen extends Screen {
 		int y0 = settingsPanelY - 4;
 		int x1 = settingsPanelX + settingsPanelWidth + 4;
 		int y1 = settingsPanelY + settingsPanelHeight + 4;
-		guiGraphics.fill(x0, y0, x1, y1, 0x22000000);
-		guiGraphics.hLine(x0, x1, y0, 0x404C9AFF);
-		guiGraphics.hLine(x0, x1, y1 - 1, 0x404C9AFF);
-		guiGraphics.vLine(x0, y0, y1, 0x404C9AFF);
-		guiGraphics.vLine(x1 - 1, y0, y1, 0x404C9AFF);
-		guiGraphics.drawString(this.font, Component.literal("Waypoint settings"), settingsPanelX, settingsPanelY - 12, 0xFFBFC7D0, false);
+		guiGraphics.fill(x0, y0, x1, y1, GlassyTheme.PANEL_BG);
+		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(x0, y0, x1, y0 + 18, GlassyTheme.PANEL_HEADER_BG);
+		guiGraphics.drawString(this.font, Component.literal("Waypoint settings"), settingsPanelX, y0 + 4, GlassyTheme.TEXT_MUTED, false);
 
 		// Boxed layout for Icon + Distance controls (render behind widgets, using their current on-screen positions).
 		if (getCurrentEditLabelType() == Waypoint.LabelType.ICON) {
@@ -3042,7 +3124,6 @@ public class WaypointListScreen extends Screen {
 			}
 		}
 
-		renderSettingsSectionHeaders(guiGraphics);
 	}
 
 	private void renderSettingsSectionHeaders(GuiGraphics guiGraphics) {
@@ -4032,29 +4113,68 @@ public class WaypointListScreen extends Screen {
 		}
 	}
 
-	private static final class PercentSlider extends AbstractSliderButton {
+	private final class PercentSlider extends AbstractSliderButton {
 		private final IntSupplier getter;
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
+		private final IntSupplier defaultGetter;
+		private final double defaultValue01;
+		private double animValue;
 
-		private PercentSlider(int x, int y, int width, int height, IntSupplier getter, IntConsumer setter, IntFunction<Component> label) {
-			super(x, y, width, height, label.apply(clampPercent(getter.getAsInt())), clampPercent(getter.getAsInt()) / 100.0);
+		private PercentSlider(int x, int y, int width, int height, IntSupplier getter, IntConsumer setter, IntFunction<Component> label, IntSupplier defaultGetter) {
+			super(x, y, width, height, Component.empty(), 0.0);
 			this.getter = getter;
 			this.setter = setter;
 			this.label = label;
+			this.defaultGetter = defaultGetter;
+
+			int initial = clampPercent(getter != null ? getter.getAsInt() : 0);
+			this.value = initial / 100.0;
+			this.animValue = this.value;
+
+			int def = defaultGetter != null ? clampPercent(defaultGetter.getAsInt()) : -1;
+			this.defaultValue01 = def >= 0 ? (def / 100.0) : Double.NaN;
+			updateMessage();
 		}
 
 		@Override
 		protected void updateMessage() {
-			int pct = (int) Math.round(this.value * 100.0);
-			this.setMessage(label.apply(clampPercent(pct)));
+			int pct = clampPercent((int) Math.round(this.value * 100.0));
+			this.setMessage(label.apply(pct));
 		}
 
 		@Override
 		protected void applyValue() {
-			int pct = (int) Math.round(this.value * 100.0);
-			int clamped = clampPercent(pct);
-			setter.accept(clamped);
+			int pct = clampPercent((int) Math.round(this.value * 100.0));
+			setter.accept(pct);
+			updateMessage();
+		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && Double.isFinite(defaultValue01) && isShiftDown()) {
+				this.value = defaultValue01;
+				applyValue();
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
+		}
+
+		@Override
+		public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+			if (event != null && this.active && this.visible && event.button() == 0 && Double.isFinite(defaultValue01) && isShiftDown()) {
+				this.value = defaultValue01;
+				applyValue();
+				return true;
+			}
+			return super.mouseDragged(event, dragX, dragY);
+		}
+
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			double speed = this.isHovered ? 0.55 : 0.30;
+			this.animValue = Mth.lerp(speed, this.animValue, this.value);
+			renderGlassySlider(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
 		}
 
 		private static int clampPercent(int v) {
@@ -4066,17 +4186,20 @@ public class WaypointListScreen extends Screen {
 		private void refresh() {
 			int pct = clampPercent(getter.getAsInt());
 			this.value = pct / 100.0;
+			this.animValue = this.value;
 			updateMessage();
 		}
 	}
 
-	private static final class RangedFloatSlider extends AbstractSliderButton {
+	private final class RangedFloatSlider extends AbstractSliderButton {
 		private final Supplier<Float> getter;
 		private final Consumer<Float> setter;
 		private final float min;
 		private final float max;
 		private final float step;
 		private final java.util.function.Function<Float, Component> label;
+		private final double defaultValue01;
+		private double animValue;
 
 		private RangedFloatSlider(
 			int x,
@@ -4088,7 +4211,8 @@ public class WaypointListScreen extends Screen {
 			float min,
 			float max,
 			float step,
-			java.util.function.Function<Float, Component> label
+			java.util.function.Function<Float, Component> label,
+			float defaultValue
 		) {
 			super(x, y, width, height, Component.empty(), 0.0);
 			this.getter = getter;
@@ -4100,6 +4224,8 @@ public class WaypointListScreen extends Screen {
 
 			float initial = clamp(getter.get());
 			this.value = (initial - this.min) / (this.max - this.min);
+			this.animValue = this.value;
+			this.defaultValue01 = Float.isFinite(defaultValue) ? ((clamp(defaultValue) - this.min) / Math.max(0.0001f, (this.max - this.min))) : Double.NaN;
 			updateMessage();
 		}
 
@@ -4111,6 +4237,34 @@ public class WaypointListScreen extends Screen {
 		@Override
 		protected void applyValue() {
 			setter.accept(getRounded());
+			updateMessage();
+		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && Double.isFinite(defaultValue01) && isShiftDown()) {
+				this.value = defaultValue01;
+				applyValue();
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
+		}
+
+		@Override
+		public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+			if (event != null && this.active && this.visible && event.button() == 0 && Double.isFinite(defaultValue01) && isShiftDown()) {
+				this.value = defaultValue01;
+				applyValue();
+				return true;
+			}
+			return super.mouseDragged(event, dragX, dragY);
+		}
+
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			double speed = this.isHovered ? 0.55 : 0.30;
+			this.animValue = Mth.lerp(speed, this.animValue, this.value);
+			renderGlassySlider(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
 		}
 
 		private float getRounded() {
@@ -4129,7 +4283,81 @@ public class WaypointListScreen extends Screen {
 		private void refresh() {
 			float clamped = clamp(getter.get());
 			this.value = (clamped - this.min) / (this.max - this.min);
+			this.animValue = this.value;
 			updateMessage();
+		}
+	}
+
+	private static void renderGlassySlider(
+		GuiGraphics guiGraphics,
+		int x,
+		int y,
+		int w,
+		int h,
+		double value,
+		double defaultValue01,
+		Component message,
+		boolean active,
+		boolean hovered
+	) {
+		int bg;
+		if (!active) {
+			bg = GlassyTheme.CONTROL_BG_DISABLED;
+		} else if (hovered) {
+			bg = GlassyTheme.CONTROL_BG_HOVER;
+		} else {
+			bg = GlassyTheme.CONTROL_BG;
+		}
+		int border;
+		if (!active) {
+			border = 0x20FFFFFF;
+		} else {
+			border = hovered ? GlassyTheme.CONTROL_BORDER_HOVER : GlassyTheme.CONTROL_BORDER;
+		}
+		guiGraphics.fill(x, y, x + w, y + h, bg);
+		guiGraphics.renderOutline(x, y, w, h, border);
+
+		int pad = 6;
+		int trackH = 3;
+		int trackX0 = x + pad;
+		int trackX1 = x + w - pad;
+		int trackY = y + h - 7;
+		int trackBg = active ? 0x30FFFFFF : 0x14FFFFFF;
+		guiGraphics.fill(trackX0, trackY, trackX1, trackY + trackH, trackBg);
+
+		if (Double.isFinite(defaultValue01)) {
+			int notchX = (int) Math.round(Mth.lerp(Mth.clamp(defaultValue01, 0.0, 1.0), trackX0, trackX1));
+			guiGraphics.fill(notchX, trackY - 4, notchX + 1, trackY + trackH + 4, active ? 0x80FFFFFF : 0x40FFFFFF);
+		}
+
+		int knobW = 6;
+		int knobH = 7;
+		int knobMin = trackX0;
+		int knobMax = Math.max(knobMin, trackX1 - knobW);
+		int knobX = (int) Math.round(Mth.lerp(Mth.clamp(value, 0.0, 1.0), knobMin, knobMax));
+		int knobY = trackY - 2;
+
+		int fillX = knobX + knobW / 2;
+		if (fillX > trackX0) {
+			int fill = active ? GlassyTheme.ACCENT_DIM : 0x204C9AFF;
+			guiGraphics.fill(trackX0, trackY, Math.min(fillX, trackX1), trackY + trackH, fill);
+		}
+
+		int knob;
+		if (!active) {
+			knob = 0x40FFFFFF;
+		} else if (hovered) {
+			knob = 0xFF69B0FF;
+		} else {
+			knob = GlassyTheme.ACCENT;
+		}
+		guiGraphics.fill(knobX, knobY, knobX + knobW, knobY + knobH, knob);
+		guiGraphics.renderOutline(knobX, knobY, knobW, knobH, active ? 0x80FFFFFF : 0x30FFFFFF);
+
+		if (message != null) {
+			int color = active ? GlassyTheme.TEXT : 0xFF6C7A8B;
+			var font = Minecraft.getInstance().font;
+			guiGraphics.drawCenteredString(font, message, x + w / 2, y + 4, color);
 		}
 	}
 

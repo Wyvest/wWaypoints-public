@@ -124,6 +124,47 @@ public class WwConfigStorage {
 	public static void sanitize(WwConfig cfg) {
 		migrateLabelDefaults(cfg);
 		WwTagRegistry.sanitize(cfg);
+		sanitizeNewFields(cfg);
+		sanitizeColorRules(cfg);
+	}
+
+	private static void sanitizeNewFields(WwConfig cfg) {
+		if (cfg == null) {
+			return;
+		}
+		cfg.menuBackgroundDarknessPercent = Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent));
+		if (!Float.isFinite(cfg.menuBackgroundBlur)) {
+			cfg.menuBackgroundBlur = 6.0f;
+		}
+		cfg.menuBackgroundBlur = Math.max(0.0f, Math.min(10.0f, cfg.menuBackgroundBlur));
+	}
+
+	private static boolean sanitizeColorRules(WwConfig cfg) {
+		if (cfg == null) {
+			return false;
+		}
+		boolean changed = false;
+		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.colorRule == WwConfig.DefaultColorRule.INHERIT) {
+			cfg.singleWaypointDefaults.colorRule = WwConfig.DefaultColorRule.FIXED;
+			changed = true;
+		}
+		if (cfg.clumpDefaults != null && cfg.clumpDefaults.colorRule == WwConfig.DefaultColorRule.INHERIT) {
+			cfg.clumpDefaults.colorRule = WwConfig.DefaultColorRule.FIXED;
+			changed = true;
+		}
+		if (cfg.groupDefaults != null && cfg.groupDefaults.colorRule == WwConfig.DefaultColorRule.INHERIT) {
+			cfg.groupDefaults.colorRule = WwConfig.DefaultColorRule.FIXED;
+			changed = true;
+		}
+		if (cfg.hopliteSupplyDropAppearance != null && cfg.hopliteSupplyDropAppearance.colorRule == WwConfig.DefaultColorRule.INHERIT) {
+			cfg.hopliteSupplyDropAppearance.colorRule = WwConfig.DefaultColorRule.FIXED;
+			changed = true;
+		}
+		if (cfg.hopliteAutoPickAppearance != null && cfg.hopliteAutoPickAppearance.colorRule == WwConfig.DefaultColorRule.INHERIT) {
+			cfg.hopliteAutoPickAppearance.colorRule = WwConfig.DefaultColorRule.FIXED;
+			changed = true;
+		}
+		return changed;
 	}
 
 	private static void applyUiScaleDefaultsFromSystem(JsonElement root, WwConfig cfg) {
@@ -182,6 +223,16 @@ public class WwConfigStorage {
 			cfg.showDistance = true;
 		}
 
+		// New UI settings: if missing, apply defaults.
+		if (!obj.has("menuBackgroundDarknessPercent")) {
+			cfg.menuBackgroundDarknessPercent = 55;
+			shouldSave = true;
+		}
+		if (!obj.has("menuBackgroundBlur")) {
+			cfg.menuBackgroundBlur = 6.0f;
+			shouldSave = true;
+		}
+
 		// Migration: pre-defaults configs -> Defaults page structs.
 		if (!obj.has("singleWaypointDefaults")) {
 			WwConfig.TypeDefaults d = new WwConfig.TypeDefaults();
@@ -198,7 +249,7 @@ public class WwConfigStorage {
 		}
 		if (!obj.has("clumpDefaults")) {
 			WwConfig.TypeDefaults d = new WwConfig.TypeDefaults();
-			d.displayMode = Waypoint.DisplayMode.BLOCK_ONLY;
+			d.displayMode = Waypoint.DisplayMode.BOTH;
 			d.labelType = Waypoint.LabelType.INITIAL;
 			d.showDistance = cfg.showDistance;
 			d.blockThroughWalls = cfg.renderThroughWalls;
@@ -223,6 +274,12 @@ public class WwConfigStorage {
 			cfg.perWaypointEditor = new WwConfig.PerWaypointEditorCustomization();
 			shouldSave = true;
 		}
+
+		// Sanitize: remove INHERIT color rule (no longer used).
+		if (sanitizeColorRules(cfg)) {
+			shouldSave = true;
+		}
+		sanitizeNewFields(cfg);
 
 		// Zoom With FOV baseline: if Zoom With FOV is already ON but baseline is missing (older configs),
 		// capture the user's normal FOV setting once and persist it.

@@ -101,7 +101,7 @@ public final class DefaultsTypeScreen extends Screen {
 		y += btnH + gap;
 
 		CycleButton.Builder<WwConfig.DefaultColorRule> crBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.colorRule != null ? d.colorRule : WwConfig.DefaultColorRule.RANDOM);
-		crBuilder.withValues(List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM, WwConfig.DefaultColorRule.INHERIT));
+		crBuilder.withValues(List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM));
 		colorRule = crBuilder.create(x, y, w, btnH, Component.literal("Color Rule"), (b, v) -> {
 			d.colorRule = v;
 			wWaypointsClient.saveConfig();
@@ -205,9 +205,7 @@ public final class DefaultsTypeScreen extends Screen {
 		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
 		guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 14, 0xFFFFFFFF);
-		if (kind == Kind.GROUP && defaults().colorRule == WwConfig.DefaultColorRule.INHERIT) {
-			guiGraphics.drawCenteredString(this.font, Component.literal("Note: group color cannot inherit; INHERIT behaves like FIXED when applying.").withStyle(ChatFormatting.GRAY), this.width / 2, 24, 0xFF8FA0B3);
-		}
+		// INHERIT is no longer used.
 	}
 
 	@Override

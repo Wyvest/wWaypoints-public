@@ -232,6 +232,9 @@ public final class XaeroWaypointImporter {
 					if (existingAt != null) {
 						if (duplicateMode == DuplicateMode.OVERWRITE_EXISTING && existingAt.getType() == Waypoint.Type.NORMAL) {
 							existingAt.setName(wp.name());
+							if (wp.rgb() != null) {
+								existingAt.setColor(wp.rgb());
+							}
 							applyMinimapImportStyle(existingAt);
 							existingAt.setLocked(true);
 							if (applyTagIds != null) {
@@ -254,7 +257,8 @@ public final class XaeroWaypointImporter {
 						continue;
 					}
 
-					Waypoint created = mgr.createWaypoint(pos, wp.name(), 0xFFFFFF, "minecraft:grass_block", true, Waypoint.Type.NORMAL);
+					int rgb = wp.rgb() != null ? (wp.rgb() & 0xFFFFFF) : 0xFFFFFF;
+					Waypoint created = mgr.createWaypoint(pos, wp.name(), rgb, "minecraft:grass_block", true, Waypoint.Type.NORMAL);
 					applyMinimapImportStyle(created);
 					if (applyTagIds != null) {
 						for (String tagId : applyTagIds) {

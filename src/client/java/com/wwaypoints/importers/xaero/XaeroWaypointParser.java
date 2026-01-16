@@ -12,6 +12,26 @@ final class XaeroWaypointParser {
 
 	record Parsed(String name, int x, int y, int z, Integer rgb) {}
 
+	// Best-effort mapping for Xaero's 0..15 color index (commonly matches Minecraft formatting colors).
+	private static final int[] COLOR_INDEX_RGB = new int[] {
+		0x000000, // 0 black
+		0x0000AA, // 1 dark blue
+		0x00AA00, // 2 dark green
+		0x00AAAA, // 3 dark aqua
+		0xAA0000, // 4 dark red
+		0xAA00AA, // 5 dark purple
+		0xFFAA00, // 6 gold
+		0xAAAAAA, // 7 gray
+		0x555555, // 8 dark gray
+		0x5555FF, // 9 blue
+		0x55FF55, // 10 green
+		0x55FFFF, // 11 aqua
+		0xFF5555, // 12 red
+		0xFF55FF, // 13 light purple
+		0xFFFF55, // 14 yellow
+		0xFFFFFF  // 15 white
+	};
+
 	private static final Pattern MINIMAP_WAYPOINT = Pattern.compile(
 		"(?i)^\\s*waypoint\\s*:\\s*(.*?)\\s*:\\s*[A-Z]\\s*:\\s*([+-]?\\d+)\\s*:\\s*([+-]?\\d+)\\s*:\\s*([+-]?\\d+)\\s*:"
 	);
@@ -26,6 +46,34 @@ final class XaeroWaypointParser {
 		// waypoint: <name> :A: <x> :<y>:<z>: ... (ignore trailing fields)
 		Matcher m = MINIMAP_WAYPOINT.matcher(raw);
 		if (m.find()) {
+			// Prefer parsing via split so we can also attempt to capture the color field.
+			String[] parts = raw.split(":");
+			if (parts.length >= 6) {
+				String name = safeName(parts[1]);
+				if (name.isEmpty()) return null;
+				Integer x = tryParseInt(parts[3]);
+				Integer y = tryParseInt(parts[4]);
+				Integer z = tryParseInt(parts[5]);
+				if (x == null || y == null || z == null) return null;
+
+				Integer rgb = null;
+				// Xaero typically stores a color/index right after Z.
+				if (parts.length >= 7) {
+					rgb = parseMinimapColorToken(parts[6]);
+				}
+				// Fallback: scan any remaining tokens for a likely hex/ARGB value.
+				if (rgb == null && parts.length > 7) {
+					for (int i = 7; i < parts.length; i++) {
+						Integer c = parseMinimapColorToken(parts[i]);
+						if (c != null && (looksLikeHex(parts[i]) || (c & 0xFFFFFF) >= 0x010000)) {
+							rgb = c;
+							break;
+						}
+					}
+				}
+				return new Parsed(name, x, y, z, rgb);
+			}
+
 			String name = safeName(m.group(1));
 			if (name.isEmpty()) return null;
 			Integer x = tryParseInt(m.group(2));
@@ -113,5 +161,29 @@ final class XaeroWaypointParser {
 	private static Integer normalizeColor(int v) {
 		// Xaero sometimes stores ARGB; we only keep RGB.
 		return v & 0xFFFFFF;
+	}
+
+	private static boolean looksLikeHex(String token) {
+		if (token == null) return false;
+		String t = token.trim();
+		if (t.isEmpty()) return false;
+		if (t.startsWith("#") || t.startsWith("0x") || t.startsWith("0X")) return true;
+		return t.matches("(?i)^[0-9a-f]{6,8}$");
+	}
+
+	private static Integer parseMinimapColorToken(String token) {
+		if (token == null) return null;
+		String t = token.trim();
+		if (t.isEmpty()) return null;
+		if (looksLikeHex(t)) {
+			return tryParseColor(t);
+		}
+		// Most minimap waypoint lines store a 0..15 palette index.
+		Integer v = tryParseInt(t);
+		if (v == null) return null;
+		if (v >= 0 && v < COLOR_INDEX_RGB.length) {
+			return COLOR_INDEX_RGB[v];
+		}
+		return normalizeColor(v);
 	}
 }

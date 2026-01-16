@@ -1,16 +1,19 @@
 package com.wwaypoints.importers.xaero;
 
+import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.screen.GlassyButton;
+import com.wwaypoints.client.screen.GlassyDropdown;
+import com.wwaypoints.client.screen.GlassyTheme;
+import com.wwaypoints.client.screen.GlassyToggle;
 import com.wwaypoints.wWaypointsClient;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -19,11 +22,6 @@ import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 public final class XaeroImportScreen extends Screen {
-	private static final int PANEL_BG = 0x50000000;
-	private static final int HEADER_BG = 0x60000000;
-	private static final int TEXT_MUTED = 0xFFBFC7D0;
-	private static final int TEXT_SUBTLE = 0xFF8FA0B3;
-
 	private final Screen parent;
 	private float screenScale = 1.0f;
 
@@ -49,8 +47,11 @@ public final class XaeroImportScreen extends Screen {
 	private int listW;
 	private int listH;
 
-	private Button importButton;
-	private Button selectToggleButton;
+	private int createGroupLabelX;
+	private int createGroupLabelY;
+
+	private GlassyButton importButton;
+	private GlassyButton selectToggleButton;
 
 	private record ProfileEntry(XaeroWaypointImporter.Profile profile, boolean selected) {}
 
@@ -62,6 +63,7 @@ public final class XaeroImportScreen extends Screen {
 	@Override
 	protected void init() {
 		this.clearWidgets();
+		GlassyDropdown.closeAnyMenu();
 		Minecraft mc = Minecraft.getInstance();
 		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
@@ -70,50 +72,67 @@ public final class XaeroImportScreen extends Screen {
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 
 		int margin = 14;
-		panelW = Math.min(860, Math.max(420, this.width - margin * 2));
-		panelH = Math.min(520, Math.max(260, this.height - margin * 2));
+		panelW = Math.min(860, Math.max(520, this.width - margin * 2));
+		panelH = Math.min(560, Math.max(320, this.height - margin * 2));
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
 
-		int pad = 10;
-		int btnH = 20;
+		int pad = 14;
+		int rowH = 20;
 		int gap = 6;
 
 		int x = panelX + pad;
 		int y = panelY + 34;
 		int w = panelW - pad * 2;
 
-		CycleButton<XaeroWaypointImporter.Scope> scopeBtn = CycleButton.builder(v -> Component.literal("Scope: " + (v == XaeroWaypointImporter.Scope.CURRENT_WORLD ? "Current world/server" : "All worlds & servers")), scope)
-			.withValues(XaeroWaypointImporter.Scope.values())
-			.create(x, y, w, btnH, Component.empty(), (b, v) -> {
-				scope = v;
+		GlassyDropdown<XaeroWaypointImporter.Scope> scopeDd = new GlassyDropdown<>(x, y, w, rowH,
+			List.of(XaeroWaypointImporter.Scope.CURRENT_WORLD, XaeroWaypointImporter.Scope.ALL_WORLDS),
+			scope,
+			v -> v == XaeroWaypointImporter.Scope.CURRENT_WORLD ? "Scope: Current world/server" : "Scope: All worlds/servers",
+			v -> {
+				scope = v != null ? v : XaeroWaypointImporter.Scope.CURRENT_WORLD;
 				normalizeProfileSelection();
-			});
-		addRenderableWidget(scopeBtn);
-		y += btnH + gap;
+				init();
+			}
+		);
+		addRenderableWidget(scopeDd);
+		y += rowH + gap;
 
-		CycleButton<XaeroWaypointImporter.DuplicateMode> dupBtn = CycleButton.builder(v -> Component.literal("Duplicates: " + (v == XaeroWaypointImporter.DuplicateMode.SKIP ? "Skip duplicates" : "Overwrite existing")), duplicateMode)
-			.withValues(XaeroWaypointImporter.DuplicateMode.values())
-			.create(x, y, w, btnH, Component.empty(), (b, v) -> duplicateMode = v);
-		addRenderableWidget(dupBtn);
-		y += btnH + gap;
+		GlassyDropdown<XaeroWaypointImporter.DuplicateMode> dupDd = new GlassyDropdown<>(x, y, w, rowH,
+			List.of(XaeroWaypointImporter.DuplicateMode.SKIP, XaeroWaypointImporter.DuplicateMode.OVERWRITE_EXISTING),
+			duplicateMode,
+			v -> v == XaeroWaypointImporter.DuplicateMode.OVERWRITE_EXISTING ? "Duplicates: Overwrite existing" : "Duplicates: Skip duplicates",
+			v -> duplicateMode = v != null ? v : XaeroWaypointImporter.DuplicateMode.SKIP
+		);
+		addRenderableWidget(dupDd);
+		y += rowH + gap;
 
-		Button groupToggle = Button.builder(onOffLabel("Create group", createImportedGroup), b -> {
-			createImportedGroup = !createImportedGroup;
-			b.setMessage(onOffLabel("Create group", createImportedGroup));
-			init();
-		}).bounds(x, y, 160, btnH).build();
+		int toggleW = 44;
+		int toggleH = 14;
+		createGroupLabelX = x;
+		createGroupLabelY = y;
+		GlassyToggle groupToggle = new GlassyToggle(x + w - toggleW, y + (rowH - toggleH) / 2, toggleW, toggleH,
+			() -> createImportedGroup,
+			v -> {
+				createImportedGroup = v != null && v;
+				init();
+			}
+		);
 		addRenderableWidget(groupToggle);
+		y += rowH + gap;
 
-		EditBox groupName = new EditBox(this.font, x + 160 + gap, y, w - 160 - gap, btnH, Component.literal("Group name"));
+		EditBox groupName = new EditBox(this.font, x, y, w, rowH, Component.literal("Group name"));
 		groupName.setValue(importedGroupName != null ? importedGroupName : "Xaero Import");
+		groupName.setHint(Component.literal("Group name (optional)"));
 		groupName.setResponder(v -> importedGroupName = v != null ? v.trim() : "");
 		groupName.visible = createImportedGroup;
 		groupName.active = createImportedGroup;
 		addRenderableWidget(groupName);
-		y += btnH + gap;
+		if (createImportedGroup) {
+			y += rowH + gap;
+		}
 
-		Button tagsButton = Button.builder(Component.literal("Apply tags… (" + applyTagIds.size() + ")"), b -> {
+		GlassyButton tagsButton = new GlassyButton(x, y, w, rowH, Component.literal("Apply tags… (" + applyTagIds.size() + ")"), () -> {
 			if (this.minecraft == null) {
 				return;
 			}
@@ -127,39 +146,39 @@ public final class XaeroImportScreen extends Screen {
 					this.minecraft.setScreen(this);
 				}
 			}));
-		}).bounds(x, y, w, btnH).build();
+		});
 		addRenderableWidget(tagsButton);
-		y += btnH + gap;
+		y += rowH + gap;
 
-		Button refreshBtn = Button.builder(Component.literal(scanning ? "Scanning..." : "Refresh scan"), b -> startScan())
-			.bounds(x, y, 120, btnH).build();
+		int threeW = Math.max(60, (w - gap * 2) / 3);
+		GlassyButton refreshBtn = new GlassyButton(x, y, threeW, rowH, Component.literal(scanning ? "Scanning..." : "Refresh scan"), this::startScan);
 		refreshBtn.active = !scanning;
 		addRenderableWidget(refreshBtn);
 
 		if (scope == XaeroWaypointImporter.Scope.ALL_WORLDS) {
-			selectToggleButton = Button.builder(Component.literal(allSelectedLabel()), b -> {
+			selectToggleButton = new GlassyButton(x + threeW + gap, y, threeW, rowH, Component.literal(allSelectedLabel()), () -> {
 				toggleSelectAll();
-				b.setMessage(Component.literal(allSelectedLabel()));
-			}).bounds(x + 120 + gap, y, 120, btnH).build();
+				if (selectToggleButton != null) {
+					selectToggleButton.setMessage(Component.literal(allSelectedLabel()));
+				}
+			});
 			selectToggleButton.active = !scanning && !profileEntries.isEmpty();
 			addRenderableWidget(selectToggleButton);
 		} else {
 			selectToggleButton = null;
 		}
 
-		importButton = Button.builder(Component.literal("Import"), b -> startImport())
-			.bounds(panelX + panelW - pad - 120, y, 120, btnH).build();
+		importButton = new GlassyButton(x + (threeW + gap) * 2, y, w - (threeW + gap) * 2, rowH, Component.literal("Import"), this::startImport);
 		importButton.active = false;
 		addRenderableWidget(importButton);
-		y += btnH + gap;
+		y += rowH + gap;
 
 		listX = x;
 		listY = y;
 		listW = w;
 		listH = panelY + panelH - pad - 34 - listY;
 
-		Button backBtn = Button.builder(Component.literal("Back"), b -> closeScreen())
-			.bounds(panelX + panelW - pad - 70, panelY + panelH - pad - btnH, 70, btnH).build();
+		GlassyButton backBtn = new GlassyButton(panelX + panelW - pad - 70, panelY + panelH - pad - rowH, 70, rowH, Component.literal("Done"), this::closeScreen);
 		addRenderableWidget(backBtn);
 
 		if (scan == null && !scanning) {
@@ -167,11 +186,6 @@ public final class XaeroImportScreen extends Screen {
 		} else {
 			rebuildProfileEntries();
 		}
-	}
-
-	private static Component onOffLabel(String label, boolean enabled) {
-		return Component.literal(label + ": ")
-			.append(Component.literal(enabled ? "ON" : "OFF").withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED));
 	}
 
 	private void startScan() {
@@ -371,27 +385,57 @@ public final class XaeroImportScreen extends Screen {
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
+
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg != null && this.minecraft != null && this.minecraft.options != null) {
+			int desiredBlur = (int) Math.round(Mth.clamp(cfg.menuBackgroundBlur, 0.0f, 10.0f));
+			if (desiredBlur > 0) {
+				int prevBlur = this.minecraft.options.getMenuBackgroundBlurriness();
+				try {
+					this.minecraft.options.menuBackgroundBlurriness().set(desiredBlur);
+					this.renderBlurredBackground(guiGraphics);
+				} catch (Throwable ignored) {
+				} finally {
+					try {
+						this.minecraft.options.menuBackgroundBlurriness().set(prevBlur);
+					} catch (Throwable ignored) {
+					}
+				}
+			}
+		}
+
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
-		guiGraphics.fill(panelX - 4, panelY - 4, panelX + panelW + 4, panelY + panelH + 4, 0x55000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xC0101010);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, 0x80202020);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, 0xFFFFFFFF);
+		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 60;
+		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
+		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
 
-		guiGraphics.fill(listX - 6, listY - 6, listX + listW + 6, listY + listH, PANEL_BG);
-		guiGraphics.fill(listX - 6, listY - 6, listX + listW + 6, listY + 18, HEADER_BG);
-		guiGraphics.hLine(listX - 6, listX + listW + 6, listY + 18, 0x204C9AFF);
-		guiGraphics.drawString(this.font, Component.literal("Detected Xaero Profiles"), listX, listY - 18, TEXT_MUTED, false);
+		int x0 = panelX - 6;
+		int x1 = panelX + panelW + 6;
+		int y0 = panelY - 6;
+		int y1 = panelY + panelH;
+		guiGraphics.fill(x0, y0, x1, y1, GlassyTheme.PANEL_BG);
+		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(x0, y0, x1, panelY + 18, GlassyTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 2, GlassyTheme.TEXT);
+
+		guiGraphics.drawString(this.font, Component.literal("Create group"), createGroupLabelX, createGroupLabelY + 6, GlassyTheme.TEXT, false);
+
+		guiGraphics.fill(listX - 6, listY - 6, listX + listW + 6, listY + listH, GlassyTheme.PANEL_BG);
+		guiGraphics.renderOutline(listX - 6, listY - 6, listW + 12, listH + 6, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(listX - 6, listY - 6, listX + listW + 6, listY + 18, GlassyTheme.PANEL_HEADER_BG);
+		guiGraphics.hLine(listX - 6, listX + listW + 6, listY + 18, GlassyTheme.ACCENT_DIM);
+		guiGraphics.drawString(this.font, Component.literal("Detected Xaero profiles"), listX, listY - 18, GlassyTheme.TEXT_MUTED, false);
 
 		renderProfiles(guiGraphics, mx, my);
 
 		if (status != null && !status.isBlank()) {
-			guiGraphics.drawString(this.font, Component.literal(status), panelX + 10, panelY + panelH - 28, TEXT_SUBTLE, false);
+			guiGraphics.drawString(this.font, Component.literal(status), panelX + 12, panelY + panelH - 28, GlassyTheme.TEXT_SUBTLE, false);
 		}
 
 		super.render(guiGraphics, mx, my, delta);
+		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
 	}
 
@@ -410,13 +454,13 @@ public final class XaeroImportScreen extends Screen {
 			if (y0 + rowH < listY + 18 || y0 > listY + listH) continue;
 			boolean hovered = mouseX >= listX && mouseX <= listX + listW && mouseY >= y0 && mouseY <= y0 + rowH;
 			if (hovered) {
-				g.fill(listX, y0, listX + listW, y0 + rowH, 0x204C9AFF);
+				g.fill(listX, y0, listX + listW, y0 + rowH, GlassyTheme.ROW_HOVER_BG);
 			}
 			String mark = e.selected ? "[x]" : "[ ]";
-			g.drawString(this.font, Component.literal(mark), listX + 2, y0 + 5, e.selected ? 0xFFB6FFB6 : 0xFFAAAAAA, false);
+			g.drawString(this.font, Component.literal(mark), listX + 2, y0 + 5, e.selected ? 0xFFB6FFB6 : GlassyTheme.TEXT_SUBTLE, false);
 			String label = e.profile.displayName();
 			int textX = listX + 26;
-			g.drawString(this.font, Component.literal(label), textX, y0 + 5, 0xFFE6E6E6, false);
+			g.drawString(this.font, Component.literal(label), textX, y0 + 5, GlassyTheme.TEXT, false);
 			if (scan != null) {
 				XaeroWaypointImporter.ProfileScan ps = scan.scansByProfile().get(e.profile);
 				if (ps != null) {
@@ -425,7 +469,7 @@ public final class XaeroImportScreen extends Screen {
 					int en = ps.byDimension().get(com.wwaypoints.client.WaypointStorage.DimensionKey.END).size();
 					String counts = String.format(Locale.ROOT, "%d wp  O:%d N:%d E:%d", ps.total(), o, n, en);
 					int ww = this.font.width(counts);
-					g.drawString(this.font, Component.literal(counts), listX + listW - 6 - ww, y0 + 5, TEXT_SUBTLE, false);
+					g.drawString(this.font, Component.literal(counts), listX + listW - 6 - ww, y0 + 5, GlassyTheme.TEXT_SUBTLE, false);
 				}
 			}
 		}
@@ -437,6 +481,10 @@ public final class XaeroImportScreen extends Screen {
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+
+		if (GlassyDropdown.handleGlobalClick(e)) {
+			return true;
+		}
 
 		double mx = e.x();
 		double my = e.y();
@@ -470,6 +518,9 @@ public final class XaeroImportScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+		if (GlassyDropdown.handleGlobalScroll(mouseX / screenScale, mouseY / screenScale, deltaY)) {
+			return true;
+		}
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (mx >= listX && mx <= listX + listW && my >= listY + 18 && my <= listY + listH) {
@@ -477,6 +528,15 @@ public final class XaeroImportScreen extends Screen {
 			return true;
 		}
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
+			GlassyDropdown.closeAnyMenu();
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	@Override

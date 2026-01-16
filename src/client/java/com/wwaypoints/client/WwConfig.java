@@ -101,6 +101,9 @@ public class WwConfig {
 	/** When ON, new items created in a group inherit group defaults. */
 	public boolean newItemsInheritGroupDefaults = false;
 
+	/** When ON, groups start collapsed in the waypoint list by default. */
+	public boolean groupsCollapsedByDefault = false;
+
 	public static final class HopliteAppearance {
 		public Waypoint.DisplayMode displayMode = Waypoint.DisplayMode.BOTH;
 		public Waypoint.LabelType labelType = Waypoint.LabelType.INITIAL;
@@ -131,6 +134,11 @@ public class WwConfig {
 
 	public PerWaypointEditorCustomization perWaypointEditor = new PerWaypointEditorCustomization();
 
+	/** 0-100; how dark the menu backdrop is behind wWaypoints screens. */
+	public int menuBackgroundDarknessPercent = 55;
+	/** 0-10; how much blur to apply behind wWaypoints screens (0 = off). */
+	public float menuBackgroundBlur = 6.0f;
+
 	/** 0-100; label background opacity */
 	public int labelOpacityPercent = 50;
 
@@ -146,7 +154,7 @@ public class WwConfig {
 
 	private static TypeDefaults defaultClumpDefaults() {
 		TypeDefaults d = defaultSingleWaypointDefaults();
-		d.displayMode = Waypoint.DisplayMode.BLOCK_ONLY;
+		d.displayMode = Waypoint.DisplayMode.BOTH;
 		return d;
 	}
 

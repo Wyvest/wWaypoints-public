@@ -104,10 +104,12 @@ public final class HsvColorPickerScreen extends Screen {
 
 		int bottomY = panelY + panelH - pad - btnH;
 		int bw = 88;
-		GlassyButton cancel = new GlassyButton(panelX + panelW - pad - bw * 2 - gap, bottomY, bw, btnH, Component.literal("Cancel"), () -> close(false));
+		int groupW = bw * 2 + gap;
+		int groupX = panelX + (panelW - groupW) / 2;
+		GlassyButton cancel = new GlassyButton(groupX, bottomY, bw, btnH, Component.literal("Cancel"), () -> close(false));
 		addRenderableWidget(cancel);
 
-		GlassyButton done = new GlassyButton(panelX + panelW - pad - bw, bottomY, bw, btnH, Component.literal("Done"), () -> close(true));
+		GlassyButton done = new GlassyButton(groupX + bw + gap, bottomY, bw, btnH, Component.literal("Done"), () -> close(true));
 		addRenderableWidget(done);
 	}
 

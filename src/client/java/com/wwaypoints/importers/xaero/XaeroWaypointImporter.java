@@ -153,7 +153,9 @@ public final class XaeroWaypointImporter {
 		Scope scope,
 		List<Profile> selectedProfiles,
 		DuplicateMode duplicateMode,
-		boolean createImportedGroup
+		boolean createImportedGroup,
+		String importedGroupName,
+		List<String> applyTagIds
 	) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null) {
@@ -182,12 +184,13 @@ public final class XaeroWaypointImporter {
 		}
 
 		LOGGER.info(
-			"Xaero import: world={} scope={} profiles={} duplicateMode={} group={}",
+			"Xaero import: world={} scope={} profiles={} duplicateMode={} group={} tags={}",
 			worldId,
 			scope,
 			profilesToUse.size(),
 			duplicateMode,
-			createImportedGroup
+			createImportedGroup,
+			applyTagIds != null ? applyTagIds.size() : 0
 		);
 
 		int imported = 0;
@@ -215,6 +218,11 @@ public final class XaeroWaypointImporter {
 			WaypointStorage.LoadResult loaded = WaypointStorage.load(worldId, dim);
 			WaypointManager mgr = new WaypointManager();
 			mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+			Waypoint importedGroup = null;
+			String safeGroupName = importedGroupName != null ? importedGroupName.trim() : "";
+			if (safeGroupName.isEmpty()) {
+				safeGroupName = "Xaero Import";
+			}
 
 			for (List<XaeroWaypointParser.Parsed> list : sources.values()) {
 				for (XaeroWaypointParser.Parsed wp : list) {
@@ -226,6 +234,19 @@ public final class XaeroWaypointImporter {
 							existingAt.setName(wp.name());
 							applyMinimapImportStyle(existingAt);
 							existingAt.setLocked(true);
+							if (applyTagIds != null) {
+								for (String tagId : applyTagIds) {
+									existingAt.addCustomTagId(tagId);
+								}
+							}
+							if (createImportedGroup) {
+								if (importedGroup == null) {
+									importedGroup = findOrCreateImportedGroup(mgr, safeGroupName, pos);
+								}
+								if (importedGroup != null) {
+									mgr.addMemberToGroup(importedGroup, existingAt);
+								}
+							}
 							overwritten++;
 						} else {
 							skipped++;
@@ -235,6 +256,19 @@ public final class XaeroWaypointImporter {
 
 					Waypoint created = mgr.createWaypoint(pos, wp.name(), 0xFFFFFF, "minecraft:grass_block", true, Waypoint.Type.NORMAL);
 					applyMinimapImportStyle(created);
+					if (applyTagIds != null) {
+						for (String tagId : applyTagIds) {
+							created.addCustomTagId(tagId);
+						}
+					}
+					if (createImportedGroup) {
+						if (importedGroup == null) {
+							importedGroup = findOrCreateImportedGroup(mgr, safeGroupName, pos);
+						}
+						if (importedGroup != null) {
+							mgr.addMemberToGroup(importedGroup, created);
+						}
+					}
 					imported++;
 				}
 			}
@@ -267,6 +301,21 @@ public final class XaeroWaypointImporter {
 		return new ImportResult(imported, skipped, overwritten, failed);
 	}
 
+	private static Waypoint findOrCreateImportedGroup(WaypointManager mgr, String name, BlockPos pos) {
+		if (mgr == null) return null;
+		String n = name != null ? name.trim() : "";
+		if (n.isEmpty()) n = "Xaero Import";
+		for (Waypoint wp : mgr.getWaypoints()) {
+			if (wp == null || wp.getType() != Waypoint.Type.GROUP) continue;
+			String wn = wp.getName() != null ? wp.getName().trim() : "";
+			if (!wn.isEmpty() && wn.equalsIgnoreCase(n)) {
+				return wp;
+			}
+		}
+		BlockPos safePos = pos != null ? pos : BlockPos.ZERO;
+		return mgr.createEmptyGroup(n, safePos, 0xAAAAAA);
+	}
+
 	private static void applyCreateDefaults(Waypoint waypoint, BlockPos pos, boolean activeDimensionLoaded) {
 		if (waypoint == null) {
 			return;
@@ -288,6 +337,7 @@ public final class XaeroWaypointImporter {
 
 	private static void applyMinimapImportStyle(Waypoint waypoint) {
 		if (waypoint == null) return;
+		waypoint.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
 		waypoint.setLabelType(Waypoint.LabelType.TEXT);
 		waypoint.setFillOpacityPercentOverride(0);
 		waypoint.setOutlineOpacityPercentOverride(0);

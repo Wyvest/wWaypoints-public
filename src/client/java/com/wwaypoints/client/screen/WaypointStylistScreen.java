@@ -153,11 +153,11 @@ public final class WaypointStylistScreen extends Screen {
 				case ICON -> "Icon";
 				case INITIAL -> "Initial";
 			}),
-			cfg.defaultLabelType != null ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL
+			(cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL
 		);
-		labelTypeBuilder.withValues(List.of(Waypoint.LabelType.NONE, Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL));
+		labelTypeBuilder.withValues(List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL));
 		CycleButton<Waypoint.LabelType> labelType = labelTypeBuilder.create(x, y, w, btnH, Component.literal("Default Label Type"), (b, v) -> {
-			cfg.defaultLabelType = v;
+			cfg.defaultLabelType = (v != null && v != Waypoint.LabelType.NONE) ? v : Waypoint.LabelType.INITIAL;
 			saveAfterChange();
 		});
 		addRenderableWidget(labelType);
@@ -522,7 +522,7 @@ public final class WaypointStylistScreen extends Screen {
 		int previewRgb = ColorUtil.hsvToRgb(previewHueDeg, previewS, previewV) & 0xFFFFFF;
 		previewWaypoint.setColor(previewRgb);
 
-		Waypoint.LabelType labelType = cfg.defaultLabelType != null ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
+		Waypoint.LabelType labelType = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
 		previewWaypoint.setLabelType(labelType);
 		previewWaypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
 

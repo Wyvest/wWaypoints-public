@@ -2,6 +2,10 @@ package com.wwaypoints.client;
 
 import net.minecraft.core.BlockPos;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Represents a single waypoint (normal or trap anchor placeholder for now).
  */
@@ -39,6 +43,29 @@ public class Waypoint {
 		GROUP
 	}
 
+	public enum DisplayMode {
+		BOTH(true, true),
+		LABEL_ONLY(true, false),
+		BLOCK_ONLY(false, true),
+		HIDDEN(false, false);
+
+		private final boolean includesLabel;
+		private final boolean includesBlock;
+
+		DisplayMode(boolean includesLabel, boolean includesBlock) {
+			this.includesLabel = includesLabel;
+			this.includesBlock = includesBlock;
+		}
+
+		public boolean includesLabel() {
+			return includesLabel;
+		}
+
+		public boolean includesBlock() {
+			return includesBlock;
+		}
+	}
+
 	public enum LabelType {
 		NONE,
 		TEXT,
@@ -63,8 +90,10 @@ public class Waypoint {
 	/** 0..1 */
 	private float value;
 	private String iconId;
+	private DisplayMode displayMode = DisplayMode.BOTH;
 	private LabelType labelType = LabelType.NONE;
 	private IconLabelMode iconLabelMode = IconLabelMode.BLOCK;
+	private final List<String> customTagIds = new ArrayList<>();
 	private boolean locked;
 	private final Type type;
 	/** -1 means "use global default". */
@@ -81,6 +110,8 @@ public class Waypoint {
 	private Boolean renderThroughWallsOverride;
 	/** Hoplite: auto supply drop waypoint (client-only behavior). */
 	private boolean autoSupplyDrop;
+	/** Hoplite: auto pick waypoint (client-only behavior). */
+	private boolean autoPickWaypoint;
 	/** Client: death waypoint (auto-removed when you get close). */
 	private boolean deathWaypoint;
 
@@ -142,12 +173,27 @@ public class Waypoint {
 		return iconId;
 	}
 
+	public DisplayMode getDisplayMode() {
+		return displayMode != null ? displayMode : DisplayMode.BOTH;
+	}
+
 	public LabelType getLabelType() {
 		return labelType != null ? labelType : LabelType.NONE;
 	}
 
 	public IconLabelMode getIconLabelMode() {
 		return iconLabelMode != null ? iconLabelMode : IconLabelMode.BLOCK;
+	}
+
+	public List<String> getCustomTagIds() {
+		return Collections.unmodifiableList(customTagIds);
+	}
+
+	public boolean hasCustomTagId(String tagId) {
+		if (tagId == null || tagId.isBlank()) {
+			return false;
+		}
+		return customTagIds.contains(tagId);
 	}
 
 	public boolean isLocked() {
@@ -187,12 +233,48 @@ public class Waypoint {
 		this.iconId = iconId;
 	}
 
+	public void setDisplayMode(DisplayMode displayMode) {
+		this.displayMode = displayMode != null ? displayMode : DisplayMode.BOTH;
+	}
+
 	public void setLabelType(LabelType labelType) {
 		this.labelType = labelType != null ? labelType : LabelType.NONE;
 	}
 
 	public void setIconLabelMode(IconLabelMode iconLabelMode) {
 		this.iconLabelMode = iconLabelMode != null ? iconLabelMode : IconLabelMode.BLOCK;
+	}
+
+	public void clearCustomTags() {
+		customTagIds.clear();
+	}
+
+	public void setCustomTagIds(List<String> tagIds) {
+		customTagIds.clear();
+		if (tagIds == null || tagIds.isEmpty()) {
+			return;
+		}
+		for (String id : tagIds) {
+			addCustomTagId(id);
+		}
+	}
+
+	public void addCustomTagId(String tagId) {
+		if (tagId == null || tagId.isBlank()) {
+			return;
+		}
+		String trimmed = tagId.trim();
+		if (trimmed.isEmpty() || customTagIds.contains(trimmed)) {
+			return;
+		}
+		customTagIds.add(trimmed);
+	}
+
+	public void removeCustomTagId(String tagId) {
+		if (tagId == null || tagId.isBlank()) {
+			return;
+		}
+		customTagIds.remove(tagId.trim());
 	}
 
 	public void setLocked(boolean locked) {
@@ -301,6 +383,14 @@ public class Waypoint {
 
 	public void setAutoSupplyDrop(boolean autoSupplyDrop) {
 		this.autoSupplyDrop = autoSupplyDrop;
+	}
+
+	public boolean isAutoPickWaypoint() {
+		return autoPickWaypoint;
+	}
+
+	public void setAutoPickWaypoint(boolean autoPickWaypoint) {
+		this.autoPickWaypoint = autoPickWaypoint;
 	}
 
 	public boolean isDeathWaypoint() {

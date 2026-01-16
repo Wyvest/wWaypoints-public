@@ -721,6 +721,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
 			LOGGER.debug("Loaded {} waypoints for world {}", loaded.waypoints().size(), currentWorldId);
 			migrateLegacyRenderThroughWallsDefaults();
+			sanitizeLoadedWaypointTags();
 			// Persist any on-load cleanup (e.g., removing legacy trap entries).
 			saveWaypoints();
 		});
@@ -765,6 +766,35 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		if (changed) {
 			saveWaypoints();
+		}
+	}
+
+	private static void sanitizeLoadedWaypointTags() {
+		com.wwaypoints.client.WwConfig cfg = getConfig();
+		if (cfg == null) {
+			return;
+		}
+		com.wwaypoints.client.WwTagRegistry.sanitize(cfg);
+		java.util.HashSet<String> known = new java.util.HashSet<>();
+		if (cfg.customTags != null) {
+			for (com.wwaypoints.client.WwConfig.CustomTag t : cfg.customTags) {
+				if (t != null && t.id != null && !t.id.isBlank()) {
+					known.add(t.id.trim());
+				}
+			}
+		}
+
+		for (Waypoint wp : waypointManager.getInternal()) {
+			if (wp == null) continue;
+			java.util.ArrayList<String> next = new java.util.ArrayList<>();
+			java.util.HashSet<String> seen = new java.util.HashSet<>();
+			for (String id : wp.getCustomTagIds()) {
+				if (id == null || id.isBlank()) continue;
+				String trimmed = id.trim();
+				if (!known.contains(trimmed) || !seen.add(trimmed)) continue;
+				next.add(trimmed);
+			}
+			wp.setCustomTagIds(next);
 		}
 	}
 
@@ -1093,6 +1123,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		g.iconId = group.getIconId();
 		g.collapsedIconId = group.getIconId();
 		g.collapsed = data.isCollapseEnabled();
+		g.displayMode = group.getDisplayMode();
 		g.labelType = group.getLabelType();
 		g.iconLabelMode = group.getIconLabelMode();
 		g.locked = group.isLocked();
@@ -1122,6 +1153,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			m.saturation = wp.getSaturation();
 			m.value = wp.getValue();
 			m.iconId = wp.getIconId();
+			m.displayMode = wp.getDisplayMode();
 			m.labelType = wp.getLabelType();
 			m.iconLabelMode = wp.getIconLabelMode();
 			m.locked = wp.isLocked();
@@ -1181,8 +1213,15 @@ public class wWaypointsClient implements ClientModInitializer {
 		Waypoint group = waypointManager.createEmptyGroup(groupName, applyAnchorPos, tg.colorRgb);
 		group.setColorHsv(tg.hueDeg, tg.saturation, tg.value);
 		group.setLocked(tg.locked);
+		Waypoint.DisplayMode groupDisplayMode = tg.displayMode != null
+			? tg.displayMode
+			: ((tg.labelType != null && tg.labelType == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH);
+		group.setDisplayMode(groupDisplayMode);
 		Waypoint.LabelType groupLabelType = tg.labelType != null ? tg.labelType : Waypoint.LabelType.INITIAL;
 		if (groupLabelType == Waypoint.LabelType.ICON && tg.iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
+			groupLabelType = Waypoint.LabelType.INITIAL;
+		}
+		if (group.getDisplayMode().includesLabel() && groupLabelType == Waypoint.LabelType.NONE) {
 			groupLabelType = Waypoint.LabelType.INITIAL;
 		}
 		group.setLabelType(groupLabelType);
@@ -1217,8 +1256,15 @@ public class wWaypointsClient implements ClientModInitializer {
 			if (type == Waypoint.Type.CLUMP) {
 				Waypoint wp = waypointManager.createWaypoint(pos, m.name != null ? m.name : "", m.colorRgb, m.iconId, m.locked, Waypoint.Type.CLUMP);
 				wp.setColorHsv(m.hueDeg, m.saturation, m.value);
+				Waypoint.DisplayMode displayMode = m.displayMode != null
+					? m.displayMode
+					: ((m.labelType != null && m.labelType == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH);
+				wp.setDisplayMode(displayMode);
 				Waypoint.LabelType lt = m.labelType != null ? m.labelType : Waypoint.LabelType.INITIAL;
 				if (lt == Waypoint.LabelType.ICON && m.iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
+					lt = Waypoint.LabelType.INITIAL;
+				}
+				if (wp.getDisplayMode().includesLabel() && lt == Waypoint.LabelType.NONE) {
 					lt = Waypoint.LabelType.INITIAL;
 				}
 				wp.setLabelType(lt);
@@ -1268,8 +1314,15 @@ public class wWaypointsClient implements ClientModInitializer {
 
 			Waypoint wp = waypointManager.createWaypoint(pos, m.name != null ? m.name : "", m.colorRgb, m.iconId, m.locked, type);
 			wp.setColorHsv(m.hueDeg, m.saturation, m.value);
+			Waypoint.DisplayMode displayMode = m.displayMode != null
+				? m.displayMode
+				: ((m.labelType != null && m.labelType == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH);
+			wp.setDisplayMode(displayMode);
 			Waypoint.LabelType lt = m.labelType != null ? m.labelType : Waypoint.LabelType.INITIAL;
 			if (lt == Waypoint.LabelType.ICON && m.iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
+				lt = Waypoint.LabelType.INITIAL;
+			}
+			if (wp.getDisplayMode().includesLabel() && lt == Waypoint.LabelType.NONE) {
 				lt = Waypoint.LabelType.INITIAL;
 			}
 			wp.setLabelType(lt);
@@ -1442,15 +1495,51 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		WwConfig cfg = getConfig();
-		if (waypoint.getType() == Waypoint.Type.CLUMP) {
-			waypoint.setLabelType(Waypoint.LabelType.NONE);
+		WwConfig.TypeDefaults defaults = null;
+		if (cfg != null) {
+			if (waypoint.getType() == Waypoint.Type.CLUMP) defaults = cfg.clumpDefaults;
+			else if (waypoint.getType() == Waypoint.Type.GROUP) defaults = cfg.groupDefaults;
+			else defaults = cfg.singleWaypointDefaults;
+		}
+		if (defaults == null) {
+			defaults = new WwConfig.TypeDefaults();
+		}
+
+		Waypoint.DisplayMode dm = defaults.displayMode != null ? defaults.displayMode : Waypoint.DisplayMode.BOTH;
+		waypoint.setDisplayMode(dm);
+
+		Waypoint.LabelType lt = (defaults.labelType != null && defaults.labelType != Waypoint.LabelType.NONE) ? defaults.labelType : Waypoint.LabelType.INITIAL;
+		if (dm.includesLabel()) {
+			waypoint.setLabelType(lt);
 		} else {
-			Waypoint.LabelType type = cfg != null && cfg.defaultLabelType != null ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
-			waypoint.setLabelType(type);
-			if (type == Waypoint.LabelType.ICON) {
-				Waypoint.IconLabelMode mode = cfg != null && cfg.defaultIconLabelMode != null ? cfg.defaultIconLabelMode : Waypoint.IconLabelMode.BLOCK;
-				waypoint.setIconLabelMode(mode);
-			}
+			waypoint.setLabelType(lt);
+		}
+
+		waypoint.setShowDistanceOverride(defaults.showDistance);
+		waypoint.setRenderThroughWallsOverride(defaults.blockThroughWalls);
+		if (defaults.outlineOpacityPercent >= 0) waypoint.setOutlineOpacityPercentOverride(defaults.outlineOpacityPercent);
+		if (defaults.fillOpacityPercent >= 0) waypoint.setFillOpacityPercentOverride(defaults.fillOpacityPercent);
+		if (defaults.outlineThickness != null && Float.isFinite(defaults.outlineThickness)) {
+			waypoint.setOutlineThicknessOverride(defaults.outlineThickness);
+		}
+		if (defaults.iconScale != null && Float.isFinite(defaults.iconScale)) {
+			waypoint.setIconScaleOverride(defaults.iconScale);
+		}
+
+		WwConfig.DefaultColorRule rule = defaults.colorRule != null ? defaults.colorRule : WwConfig.DefaultColorRule.RANDOM;
+		if (rule == WwConfig.DefaultColorRule.FIXED) {
+			waypoint.setColor(defaults.fixedColorRgb);
+		} else if (rule == WwConfig.DefaultColorRule.RANDOM) {
+			waypoint.setColor(pickNewWaypointColor(waypoint.getType()));
+		}
+
+		if (waypoint.getType() == Waypoint.Type.CLUMP && cfg != null) {
+			waypointManager.setClumpOpen(waypoint.getId(), cfg.clumpEditDefault);
+		}
+
+		if (waypoint.getLabelType() == Waypoint.LabelType.ICON) {
+			Waypoint.IconLabelMode mode = cfg != null && cfg.defaultIconLabelMode != null ? cfg.defaultIconLabelMode : Waypoint.IconLabelMode.BLOCK;
+			waypoint.setIconLabelMode(mode);
 		}
 		if (pos != null) {
 			waypoint.setIconId(iconIdForWorldBlock(pos));
@@ -1871,12 +1960,8 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		Waypoint created = waypointManager.createWaypoint(pos, "Supply Drop", HOPLITE_SUPPLY_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
-		created.setLabelType(Waypoint.LabelType.TEXT);
-		created.setShowDistanceOverride(Boolean.TRUE);
-		created.setRenderThroughWallsOverride(Boolean.FALSE);
-		created.setFillOpacityPercentOverride(0);
-		created.setOutlineOpacityPercentOverride(0);
 		created.setAutoSupplyDrop(true);
+		applyHopliteAppearance(created, getConfig().hopliteSupplyDropAppearance);
 		saveWaypoints();
 
 		if (mc.player != null) {
@@ -1937,11 +2022,8 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 			existing.setPosition(end);
 			existing.setName(name);
-			existing.setColor(AUTO_PICK_COLOR_BROWN);
-			existing.setIconId(iconId);
-			existing.setLabelType(Waypoint.LabelType.ICON);
-			existing.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-			existing.setRenderThroughWallsOverride(Boolean.TRUE);
+			existing.setAutoPickWaypoint(true);
+			applyHopliteAppearance(existing, getConfig().hopliteAutoPickAppearance);
 			saveWaypoints();
 			lastAutoPickCreatedAtMs = now;
 			return;
@@ -1951,17 +2033,65 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		Waypoint created = waypointManager.createWaypoint(end, name, AUTO_PICK_COLOR_BROWN, iconId, false, Waypoint.Type.NORMAL);
-		created.setLabelType(Waypoint.LabelType.ICON);
-		created.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-		created.setRenderThroughWallsOverride(Boolean.TRUE);
+		created.setAutoPickWaypoint(true);
+		applyHopliteAppearance(created, getConfig().hopliteAutoPickAppearance);
 		saveWaypoints();
 		lastAutoPickWaypointId = created.getId();
 		lastAutoPickCreatedAtMs = now;
 	}
 
-	private static boolean isAutoPickWaypoint(Waypoint waypoint) {
+	private static void applyHopliteAppearance(Waypoint waypoint, WwConfig.HopliteAppearance appearance) {
+		if (waypoint == null) {
+			return;
+		}
+		WwConfig.HopliteAppearance a = appearance != null ? appearance : new WwConfig.HopliteAppearance();
+
+		Waypoint.DisplayMode dm = a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.BOTH;
+		waypoint.setDisplayMode(dm);
+
+		Waypoint.LabelType lt = (a.labelType != null && a.labelType != Waypoint.LabelType.NONE) ? a.labelType : Waypoint.LabelType.INITIAL;
+		if (dm.includesLabel()) {
+			waypoint.setLabelType(lt);
+			waypoint.setShowDistanceOverride(a.showDistance);
+		} else {
+			waypoint.setLabelType(lt);
+		}
+
+		if (a.iconId != null && !a.iconId.isBlank()) {
+			waypoint.setIconId(a.iconId);
+		}
+		if (waypoint.getLabelType() == Waypoint.LabelType.ICON) {
+			waypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+		}
+
+		WwConfig.DefaultColorRule rule = a.colorRule != null ? a.colorRule : WwConfig.DefaultColorRule.FIXED;
+		switch (rule) {
+			case FIXED -> waypoint.setColor(a.fixedColorRgb);
+			case RANDOM -> waypoint.setColor(pickNewWaypointColor(waypoint.getType()));
+			case INHERIT -> waypoint.setColor(a.fixedColorRgb);
+		}
+
+		waypoint.setRenderThroughWallsOverride(a.blockThroughWalls);
+		if (a.outlineOpacityPercent >= 0) waypoint.setOutlineOpacityPercentOverride(a.outlineOpacityPercent); else waypoint.clearOutlineOpacityPercentOverride();
+		if (a.fillOpacityPercent >= 0) waypoint.setFillOpacityPercentOverride(a.fillOpacityPercent); else waypoint.clearFillOpacityPercentOverride();
+		if (a.outlineThickness != null && Float.isFinite(a.outlineThickness)) {
+			waypoint.setOutlineThicknessOverride(a.outlineThickness);
+		} else {
+			waypoint.clearOutlineThicknessOverride();
+		}
+		if (a.iconScale != null && Float.isFinite(a.iconScale)) {
+			waypoint.setIconScaleOverride(a.iconScale);
+		} else {
+			waypoint.clearIconScaleOverride();
+		}
+	}
+
+	public static boolean isAutoPickWaypoint(Waypoint waypoint) {
 		if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) {
 			return false;
+		}
+		if (waypoint.isAutoPickWaypoint()) {
+			return true;
 		}
 		String name = waypoint.getName();
 		if (name == null || !name.startsWith(AUTO_PICK_NAME_PREFIX)) {

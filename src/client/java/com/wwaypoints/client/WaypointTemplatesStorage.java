@@ -103,6 +103,17 @@ public final class WaypointTemplatesStorage {
 					if (t.members == null) {
 						t.members = List.of();
 					}
+					if (t.group.displayMode == null) {
+						Waypoint.LabelType lt = t.group.labelType != null ? t.group.labelType : Waypoint.LabelType.INITIAL;
+						t.group.displayMode = lt == Waypoint.LabelType.NONE ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
+					}
+					for (WaypointTemplates.Member m : t.members) {
+						if (m == null) continue;
+						if (m.displayMode == null) {
+							Waypoint.LabelType lt = m.labelType != null ? m.labelType : Waypoint.LabelType.INITIAL;
+							m.displayMode = lt == Waypoint.LabelType.NONE ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
+						}
+					}
 					out.add(t);
 				}
 			}

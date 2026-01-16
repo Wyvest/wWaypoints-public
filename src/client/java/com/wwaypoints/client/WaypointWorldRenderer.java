@@ -238,6 +238,9 @@ public final class WaypointWorldRenderer {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
 					continue;
 				}
+				if (!waypoint.getDisplayMode().includesBlock()) {
+					continue;
+				}
 
 				WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(waypoint, cfg);
 				int outlineAlpha = opacityPercentToAlpha(settings.outlineOpacityPercent, 255);

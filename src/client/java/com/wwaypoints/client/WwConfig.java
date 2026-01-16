@@ -57,8 +57,133 @@ public class WwConfig {
 	/** Pinned block icons for the icon picker UI (item ids, e.g. "minecraft:grass_block"). */
 	public List<String> pinnedBlockIcons = new ArrayList<>();
 
+	public static final class CustomTag {
+		public String id;
+		public String name;
+	}
+
+	/** Custom tag registry (client-global, shared across worlds). */
+	public List<CustomTag> customTags = new ArrayList<>();
+
+	public enum DefaultColorRule {
+		FIXED,
+		RANDOM,
+		INHERIT
+	}
+
+	public static final class TypeDefaults {
+		public Waypoint.DisplayMode displayMode = Waypoint.DisplayMode.BOTH;
+		public Waypoint.LabelType labelType = Waypoint.LabelType.INITIAL;
+		public DefaultColorRule colorRule = DefaultColorRule.RANDOM;
+		/** Used when {@link #colorRule} is FIXED. */
+		public int fixedColorRgb = 0xFFFFFF;
+
+		public boolean showDistance = true;
+		public boolean blockThroughWalls = false;
+
+		/** UI state: when ON, show niche defaults. */
+		public boolean extraOptions = false;
+
+		/** -1 means "use global default". */
+		public int outlineOpacityPercent = -1;
+		/** -1 means "use global default". */
+		public int fillOpacityPercent = -1;
+		/** Null means "use global default". */
+		public Float outlineThickness = null;
+		/** Null means "use global default". */
+		public Float iconScale = null;
+	}
+
+	public TypeDefaults singleWaypointDefaults = defaultSingleWaypointDefaults();
+	public TypeDefaults clumpDefaults = defaultClumpDefaults();
+	public TypeDefaults groupDefaults = defaultGroupDefaults();
+
+	/** When ON, new items created in a group inherit group defaults. */
+	public boolean newItemsInheritGroupDefaults = false;
+
+	public static final class HopliteAppearance {
+		public Waypoint.DisplayMode displayMode = Waypoint.DisplayMode.BOTH;
+		public Waypoint.LabelType labelType = Waypoint.LabelType.INITIAL;
+		public DefaultColorRule colorRule = DefaultColorRule.FIXED;
+		public int fixedColorRgb = 0xFFFFFF;
+		public String iconId = "minecraft:grass_block";
+
+		public boolean showDistance = true;
+		public boolean blockThroughWalls = false;
+
+		public int outlineOpacityPercent = -1;
+		public int fillOpacityPercent = -1;
+		public Float outlineThickness = null;
+		public Float iconScale = null;
+	}
+
+	public HopliteAppearance hopliteSupplyDropAppearance = defaultHopliteSupplyDropAppearance();
+	public HopliteAppearance hopliteAutoPickAppearance = defaultHopliteAutoPickAppearance();
+
+	public static final class PerWaypointEditorCustomization {
+		public boolean quickShowDistance = true;
+		public boolean quickLabelScale = true;
+		public boolean quickBlockThroughWalls = true;
+		public boolean quickOutlineOpacity = true;
+		public boolean quickFillOpacity = false;
+		public boolean quickOutlineThickness = false;
+	}
+
+	public PerWaypointEditorCustomization perWaypointEditor = new PerWaypointEditorCustomization();
+
 	/** 0-100; label background opacity */
 	public int labelOpacityPercent = 50;
+
+	private static TypeDefaults defaultSingleWaypointDefaults() {
+		TypeDefaults d = new TypeDefaults();
+		d.displayMode = Waypoint.DisplayMode.BOTH;
+		d.labelType = Waypoint.LabelType.INITIAL;
+		d.colorRule = DefaultColorRule.RANDOM;
+		d.showDistance = true;
+		d.blockThroughWalls = false;
+		return d;
+	}
+
+	private static TypeDefaults defaultClumpDefaults() {
+		TypeDefaults d = defaultSingleWaypointDefaults();
+		d.displayMode = Waypoint.DisplayMode.BLOCK_ONLY;
+		return d;
+	}
+
+	private static TypeDefaults defaultGroupDefaults() {
+		TypeDefaults d = defaultSingleWaypointDefaults();
+		d.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
+		d.labelType = Waypoint.LabelType.TEXT;
+		d.colorRule = DefaultColorRule.FIXED;
+		d.fixedColorRgb = 0xAAAAAA;
+		return d;
+	}
+
+	private static HopliteAppearance defaultHopliteSupplyDropAppearance() {
+		HopliteAppearance a = new HopliteAppearance();
+		a.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
+		a.labelType = Waypoint.LabelType.TEXT;
+		a.colorRule = DefaultColorRule.FIXED;
+		a.fixedColorRgb = 0xFFAA00;
+		a.iconId = "minecraft:grass_block";
+		a.showDistance = true;
+		a.blockThroughWalls = false;
+		a.outlineOpacityPercent = 0;
+		a.fillOpacityPercent = 0;
+		return a;
+	}
+
+	private static HopliteAppearance defaultHopliteAutoPickAppearance() {
+		HopliteAppearance a = new HopliteAppearance();
+		a.displayMode = Waypoint.DisplayMode.BOTH;
+		a.labelType = Waypoint.LabelType.ICON;
+		a.colorRule = DefaultColorRule.FIXED;
+		a.fixedColorRgb = 0x8B5A2B;
+		a.iconId = "minecraft:wooden_pickaxe";
+		a.showDistance = true;
+		a.blockThroughWalls = true;
+		return a;
+	}
 	/** Label background padding in pixels */
 	public float labelBgPad = 1.5f;
 	/** Scale multiplier for main label content (text/icon) inside the label box. */

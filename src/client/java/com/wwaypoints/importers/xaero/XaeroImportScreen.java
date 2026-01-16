@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -32,6 +33,9 @@ public final class XaeroImportScreen extends Screen {
 
 	private XaeroWaypointImporter.Scope scope = XaeroWaypointImporter.Scope.CURRENT_WORLD;
 	private XaeroWaypointImporter.DuplicateMode duplicateMode = XaeroWaypointImporter.DuplicateMode.SKIP;
+	private boolean createImportedGroup = true;
+	private String importedGroupName = "Xaero Import";
+	private final List<String> applyTagIds = new ArrayList<>();
 
 	private final List<ProfileEntry> profileEntries = new ArrayList<>();
 	private int listScroll;
@@ -92,6 +96,39 @@ public final class XaeroImportScreen extends Screen {
 			.withValues(XaeroWaypointImporter.DuplicateMode.values())
 			.create(x, y, w, btnH, Component.empty(), (b, v) -> duplicateMode = v);
 		addRenderableWidget(dupBtn);
+		y += btnH + gap;
+
+		Button groupToggle = Button.builder(onOffLabel("Create group", createImportedGroup), b -> {
+			createImportedGroup = !createImportedGroup;
+			b.setMessage(onOffLabel("Create group", createImportedGroup));
+			init();
+		}).bounds(x, y, 160, btnH).build();
+		addRenderableWidget(groupToggle);
+
+		EditBox groupName = new EditBox(this.font, x + 160 + gap, y, w - 160 - gap, btnH, Component.literal("Group name"));
+		groupName.setValue(importedGroupName != null ? importedGroupName : "Xaero Import");
+		groupName.setResponder(v -> importedGroupName = v != null ? v.trim() : "");
+		groupName.visible = createImportedGroup;
+		groupName.active = createImportedGroup;
+		addRenderableWidget(groupName);
+		y += btnH + gap;
+
+		Button tagsButton = Button.builder(Component.literal("Apply tags… (" + applyTagIds.size() + ")"), b -> {
+			if (this.minecraft == null) {
+				return;
+			}
+			List<String> cur = new ArrayList<>(applyTagIds);
+			this.minecraft.setScreen(new com.wwaypoints.client.screen.WaypointTagsScreen(this, cur, List.of(), ids -> {
+				applyTagIds.clear();
+				if (ids != null) {
+					applyTagIds.addAll(ids);
+				}
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(this);
+				}
+			}));
+		}).bounds(x, y, w, btnH).build();
+		addRenderableWidget(tagsButton);
 		y += btnH + gap;
 
 		Button refreshBtn = Button.builder(Component.literal(scanning ? "Scanning..." : "Refresh scan"), b -> startScan())
@@ -309,7 +346,9 @@ public final class XaeroImportScreen extends Screen {
 				effectiveScope == XaeroWaypointImporter.Scope.ALL_WORLDS ? XaeroWaypointImporter.Scope.ALL_WORLDS : XaeroWaypointImporter.Scope.CURRENT_WORLD,
 				selected,
 				duplicateMode,
-				false
+				createImportedGroup,
+				importedGroupName,
+				applyTagIds
 			);
 			Minecraft.getInstance().execute(() -> {
 				scanning = false;

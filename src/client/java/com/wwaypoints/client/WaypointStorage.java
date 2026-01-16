@@ -24,7 +24,7 @@ import java.util.UUID;
  */
 public class WaypointStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final int CURRENT_VERSION = 5;
+	private static final int CURRENT_VERSION = 6;
 
 	public record LoadResult(List<Waypoint> waypoints, Map<String, TrapData> trapsById, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {}
 
@@ -192,6 +192,7 @@ public class WaypointStorage {
 		String iconId = obj.has("iconId") ? obj.get("iconId").getAsString() : "minecraft:grass_block";
 		boolean locked = obj.has("locked") && obj.get("locked").getAsBoolean();
 			boolean autoSupplyDrop = obj.has("autoSupplyDrop") && obj.get("autoSupplyDrop").getAsBoolean();
+			boolean autoPickWaypoint = obj.has("autoPickWaypoint") && obj.get("autoPickWaypoint").getAsBoolean();
 			boolean deathWaypoint = obj.has("deathWaypoint") && obj.get("deathWaypoint").getAsBoolean();
 		String rawType = obj.has("type") ? obj.get("type").getAsString() : "NORMAL";
 		Waypoint.Type type = "TRAP".equalsIgnoreCase(rawType)
@@ -229,6 +230,19 @@ public class WaypointStorage {
 			}
 		}
 
+		Waypoint.DisplayMode displayMode = null;
+		if (obj.has("displayMode")) {
+			try {
+				displayMode = Waypoint.DisplayMode.valueOf(obj.get("displayMode").getAsString().toUpperCase());
+			} catch (IllegalArgumentException ignored) {
+			}
+		}
+		if (displayMode == null) {
+			Waypoint.LabelType normalized = labelType != null ? labelType : Waypoint.LabelType.NONE;
+			// Migration: labelType NONE historically meant "no label" (block only).
+			displayMode = normalized == Waypoint.LabelType.NONE ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
+		}
+
 		// Migration: old "textInitialOnly" lived under TEXT labels. It is now ICON mode (FIRST_LETTER).
 		boolean legacyTextInitialOnly = obj.has("textInitialOnly") && obj.get("textInitialOnly").getAsBoolean();
 		if (legacyTextInitialOnly && labelType == Waypoint.LabelType.TEXT) {
@@ -240,10 +254,15 @@ public class WaypointStorage {
 			labelType = Waypoint.LabelType.INITIAL;
 		}
 
+		waypoint.setDisplayMode(displayMode);
 		waypoint.setLabelType(labelType);
 		waypoint.setIconLabelMode(iconLabelMode);
 			waypoint.setAutoSupplyDrop(autoSupplyDrop);
+			waypoint.setAutoPickWaypoint(autoPickWaypoint);
 			waypoint.setDeathWaypoint(deathWaypoint);
+		if (!autoPickWaypoint && !obj.has("autoPickWaypoint") && com.wwaypoints.wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+			waypoint.setAutoPickWaypoint(true);
+		}
 		if (obj.has("outlineOpacity")) {
 			waypoint.setOutlineOpacityPercentOverride(obj.get("outlineOpacity").getAsInt());
 		}
@@ -261,6 +280,14 @@ public class WaypointStorage {
 		}
 		if (obj.has("renderThroughWalls")) {
 			waypoint.setRenderThroughWallsOverride(obj.get("renderThroughWalls").getAsBoolean());
+		}
+		if (obj.has("tags") && obj.get("tags").isJsonArray()) {
+			JsonArray tags = obj.getAsJsonArray("tags");
+			for (JsonElement tagEl : tags) {
+				if (!tagEl.isJsonPrimitive()) continue;
+				String tagId = tagEl.getAsString();
+				waypoint.addCustomTagId(tagId);
+			}
 		}
 		waypoints.add(waypoint);
 
@@ -329,10 +356,24 @@ public class WaypointStorage {
 			obj.addProperty("s", waypoint.getSaturation());
 			obj.addProperty("v", waypoint.getValue());
 			obj.addProperty("iconId", waypoint.getIconId());
+			obj.addProperty("displayMode", waypoint.getDisplayMode().name());
 			obj.addProperty("labelType", waypoint.getLabelType().name());
 			obj.addProperty("locked", waypoint.isLocked());
+			if (!waypoint.getCustomTagIds().isEmpty()) {
+				JsonArray tags = new JsonArray();
+				for (String tagId : waypoint.getCustomTagIds()) {
+					if (tagId == null || tagId.isBlank()) continue;
+					tags.add(tagId);
+				}
+				if (!tags.isEmpty()) {
+					obj.add("tags", tags);
+				}
+			}
 			if (waypoint.isAutoSupplyDrop()) {
 				obj.addProperty("autoSupplyDrop", true);
+			}
+			if (waypoint.isAutoPickWaypoint()) {
+				obj.addProperty("autoPickWaypoint", true);
 			}
 			if (waypoint.isDeathWaypoint()) {
 				obj.addProperty("deathWaypoint", true);

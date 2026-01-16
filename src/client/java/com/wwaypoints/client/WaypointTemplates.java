@@ -57,6 +57,7 @@ public final class WaypointTemplates {
 		public String collapsedIconId;
 		public boolean collapsed;
 
+		public Waypoint.DisplayMode displayMode;
 		public Waypoint.LabelType labelType;
 		public Waypoint.IconLabelMode iconLabelMode;
 		public boolean locked;
@@ -87,6 +88,7 @@ public final class WaypointTemplates {
 		public float value;
 
 		public String iconId;
+		public Waypoint.DisplayMode displayMode;
 		public Waypoint.LabelType labelType;
 		public Waypoint.IconLabelMode iconLabelMode;
 		public boolean locked;

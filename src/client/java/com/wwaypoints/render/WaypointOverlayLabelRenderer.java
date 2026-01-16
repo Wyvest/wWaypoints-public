@@ -141,7 +141,7 @@ public final class WaypointOverlayLabelRenderer {
 			Waypoint wp = waypoints.get(i);
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
-			if (wp.getLabelType() == Waypoint.LabelType.NONE) continue;
+			if (!wp.getDisplayMode().includesLabel()) continue;
 
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
 			GroupData groupData = groupId != null ? waypointManager.getGroupData(groupId) : null;
@@ -282,7 +282,7 @@ public final class WaypointOverlayLabelRenderer {
 			if (minSq == Double.POSITIVE_INFINITY || minSq <= groupCollapseDistSq) continue;
 
 			Waypoint group = waypointManager.getById(groupId);
-			if (group == null || group.getType() != Waypoint.Type.GROUP || group.getLabelType() == Waypoint.LabelType.NONE) {
+			if (group == null || group.getType() != Waypoint.Type.GROUP || !group.getDisplayMode().includesLabel()) {
 				continue;
 			}
 
@@ -495,7 +495,7 @@ public final class WaypointOverlayLabelRenderer {
 
 		Waypoint.LabelType labelType = wp.getLabelType();
 		if (labelType == Waypoint.LabelType.NONE) {
-			return;
+			labelType = Waypoint.LabelType.INITIAL;
 		}
 
 		int distanceBlocks = distanceToPlayerBlocks(worldX, worldY, worldZ, playerX, playerY, playerZ);

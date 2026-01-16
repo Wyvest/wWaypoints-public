@@ -54,6 +54,7 @@ public class WwConfigStorage {
 		if (!Files.exists(path)) {
 			WwConfig cfg = new WwConfig();
 			migrateLabelDefaults(cfg);
+			WwTagRegistry.sanitize(cfg);
 			applyUiScaleDefaultsFromSystem(null, cfg);
 			return cfg;
 		}
@@ -63,6 +64,7 @@ public class WwConfigStorage {
 			loaded = loaded != null ? loaded : new WwConfig();
 			boolean shouldSave = applyLegacyFields(root, loaded);
 			migrateLabelDefaults(loaded);
+			WwTagRegistry.sanitize(loaded);
 			applyUiScaleDefaultsFromSystem(root, loaded);
 			if (shouldSave) {
 				save(loaded);
@@ -78,6 +80,7 @@ public class WwConfigStorage {
 					loaded = loaded != null ? loaded : new WwConfig();
 					boolean shouldSave = applyLegacyFields(root, loaded);
 					migrateLabelDefaults(loaded);
+					WwTagRegistry.sanitize(loaded);
 					applyUiScaleDefaultsFromSystem(root, loaded);
 					if (shouldSave) {
 						save(loaded);
@@ -113,12 +116,14 @@ public class WwConfigStorage {
 		}
 		applyLegacyFields(root, cfg);
 		migrateLabelDefaults(cfg);
+		WwTagRegistry.sanitize(cfg);
 		applyUiScaleDefaultsFromSystem(root, cfg);
 		return cfg;
 	}
 
 	public static void sanitize(WwConfig cfg) {
 		migrateLabelDefaults(cfg);
+		WwTagRegistry.sanitize(cfg);
 	}
 
 	private static void applyUiScaleDefaultsFromSystem(JsonElement root, WwConfig cfg) {
@@ -175,6 +180,48 @@ public class WwConfigStorage {
 		// Default: showDistance should be ON for new installs, but preserve explicit user choice.
 		if (!obj.has("showDistance")) {
 			cfg.showDistance = true;
+		}
+
+		// Migration: pre-defaults configs -> Defaults page structs.
+		if (!obj.has("singleWaypointDefaults")) {
+			WwConfig.TypeDefaults d = new WwConfig.TypeDefaults();
+			Waypoint.LabelType lt = cfg.defaultLabelType != null ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
+			d.displayMode = (lt == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
+			d.labelType = (lt == Waypoint.LabelType.NONE) ? Waypoint.LabelType.INITIAL : lt;
+			d.showDistance = cfg.showDistance;
+			d.blockThroughWalls = cfg.renderThroughWalls;
+			WwConfig.RandomColorsMode rcm = cfg.randomColorsMode != null ? cfg.randomColorsMode : WwConfig.RandomColorsMode.ON;
+			d.colorRule = (rcm == WwConfig.RandomColorsMode.OFF) ? WwConfig.DefaultColorRule.FIXED : WwConfig.DefaultColorRule.RANDOM;
+			d.fixedColorRgb = 0xFFFFFF;
+			cfg.singleWaypointDefaults = d;
+			shouldSave = true;
+		}
+		if (!obj.has("clumpDefaults")) {
+			WwConfig.TypeDefaults d = new WwConfig.TypeDefaults();
+			d.displayMode = Waypoint.DisplayMode.BLOCK_ONLY;
+			d.labelType = Waypoint.LabelType.INITIAL;
+			d.showDistance = cfg.showDistance;
+			d.blockThroughWalls = cfg.renderThroughWalls;
+			WwConfig.RandomColorsMode rcm = cfg.randomColorsMode != null ? cfg.randomColorsMode : WwConfig.RandomColorsMode.ON;
+			d.colorRule = (rcm == WwConfig.RandomColorsMode.OFF) ? WwConfig.DefaultColorRule.FIXED : WwConfig.DefaultColorRule.RANDOM;
+			d.fixedColorRgb = 0xAAAAAA;
+			cfg.clumpDefaults = d;
+			shouldSave = true;
+		}
+		if (!obj.has("groupDefaults")) {
+			WwConfig.TypeDefaults d = new WwConfig.TypeDefaults();
+			d.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
+			d.labelType = Waypoint.LabelType.TEXT;
+			d.showDistance = cfg.showDistance;
+			d.blockThroughWalls = cfg.renderThroughWalls;
+			d.colorRule = WwConfig.DefaultColorRule.FIXED;
+			d.fixedColorRgb = 0xAAAAAA;
+			cfg.groupDefaults = d;
+			shouldSave = true;
+		}
+		if (!obj.has("perWaypointEditor")) {
+			cfg.perWaypointEditor = new WwConfig.PerWaypointEditorCustomization();
+			shouldSave = true;
 		}
 
 		// Zoom With FOV baseline: if Zoom With FOV is already ON but baseline is missing (older configs),

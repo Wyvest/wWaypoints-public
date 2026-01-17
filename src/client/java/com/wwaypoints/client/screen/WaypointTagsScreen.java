@@ -140,25 +140,6 @@ public final class WaypointTagsScreen extends Screen {
 		addRenderableWidget(deleteButton);
 		top += rowH + 14;
 
-		{
-			boolean on = selectedTagIds.contains(WwTags.BUILTIN_HIDDEN);
-			final GlassyButton[] holder = new GlassyButton[1];
-			holder[0] = new GlassyButton(left, top, contentW, rowH, Component.literal(toggleLabel("Hidden", on)), () -> {
-				if (selectedTagIds.contains(WwTags.BUILTIN_HIDDEN)) {
-					selectedTagIds.remove(WwTags.BUILTIN_HIDDEN);
-				} else {
-					selectedTagIds.add(WwTags.BUILTIN_HIDDEN);
-				}
-				if (holder[0] != null) {
-					holder[0].setMessage(Component.literal(toggleLabel("Hidden", selectedTagIds.contains(WwTags.BUILTIN_HIDDEN))));
-				}
-			});
-			GlassyButton btn = holder[0];
-			tagButtons.add(btn);
-			addRenderableWidget(btn);
-			top += rowH + gap;
-		}
-
 		for (WwConfig.CustomTag t : customTags) {
 			boolean on = selectedTagIds.contains(t.id);
 			final GlassyButton[] holder = new GlassyButton[1];

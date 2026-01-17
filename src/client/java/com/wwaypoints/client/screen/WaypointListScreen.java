@@ -132,7 +132,6 @@ public class WaypointListScreen extends Screen {
 	private AbstractWidget deleteButton;
 	private AbstractWidget clearUnlockedButton;
 	private AbstractWidget iconButton;
-	private AbstractWidget tagsButton;
 	private int labelNoneX;
 	private int labelTextX;
 	private int labelIconX;
@@ -163,7 +162,6 @@ public class WaypointListScreen extends Screen {
 	private Waypoint.DisplayMode createDisplayMode = Waypoint.DisplayMode.BOTH;
 	private Waypoint.LabelType createLabelType = Waypoint.LabelType.INITIAL;
 	private String createIconId = DEFAULT_ICON_ID;
-	private final List<String> createCustomTagIds = new ArrayList<>();
 	private Boolean createShowDistanceOverride;
 	private Boolean createRenderThroughWallsOverride;
 	private int createOutlineOpacityPercentOverride = -1;
@@ -216,6 +214,17 @@ public class WaypointListScreen extends Screen {
 	private int contextMenuY;
 	private ListEntry contextMenuEntry;
 	private final List<ContextAction> contextMenuActions = new ArrayList<>();
+	private boolean applyTagsMenuOpen;
+	private int applyTagsMenuX;
+	private int applyTagsMenuY;
+	private int applyTagsMenuScrollRow;
+	private List<Waypoint> applyTagsSelection = List.of();
+	private List<String> applyTagsTagIds = List.of();
+	private String applyTagsRenameTagId;
+	private String applyTagsDeleteConfirmTagId;
+	private EditBox applyTagsCreateBox;
+	private EditBox applyTagsRenameBox;
+	private final List<net.minecraft.client.gui.components.AbstractWidget> applyTagsWidgets = new ArrayList<>();
 	private boolean marqueeActive;
 	private boolean marqueeDragging;
 	private boolean refreshRequested;
@@ -397,7 +406,7 @@ public class WaypointListScreen extends Screen {
 		tagFilterMenuOpen = false;
 		tagFilterValues = new ArrayList<>();
 		tagFilterValues.add(TAG_FILTER_ALL);
-		tagFilterValues.addAll(WwTags.allTagIds(wWaypointsClient.getConfig()));
+		tagFilterValues.addAll(WwTags.tagFilterIdsForWaypointMenu(wWaypointsClient.getConfig()));
 		if (!tagFilterValues.contains(tagFilterId)) {
 			tagFilterId = TAG_FILTER_ALL;
 		}
@@ -576,11 +585,6 @@ public class WaypointListScreen extends Screen {
 		iconButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, iconLabel(), this::toggleIcon);
 		addRenderableWidget(iconButton);
 		registerDetailsScrollWidget(iconButton, settingsY);
-		settingsY += btnH + rowGap;
-
-		tagsButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, Component.literal(tagsLabel()), this::openTagsEditor);
-		addRenderableWidget(tagsButton);
-		registerDetailsScrollWidget(tagsButton, settingsY);
 		settingsY += btnH + rowGap;
 
 		moreOptionsButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, Component.literal(moreOptionsLabel()), () -> {
@@ -835,10 +839,11 @@ public class WaypointListScreen extends Screen {
 		filteredIds.clear();
 		for (Waypoint wp : results) {
 			if (wp.getType() == Waypoint.Type.NORMAL || wp.getType() == Waypoint.Type.CLUMP || wp.getType() == Waypoint.Type.GROUP) {
-				if (isHiddenByTag(wp) && !WwTags.BUILTIN_HIDDEN.equals(tagFilterId)) {
-					continue;
-				}
-				if (tagFilterId != null && !TAG_FILTER_ALL.equals(tagFilterId) && !WwTags.matches(wp, tagFilterId)) {
+				if (WwTags.BUILTIN_HIDDEN.equals(tagFilterId)) {
+					if (!isHiddenByTag(wp)) {
+						continue;
+					}
+				} else if (tagFilterId != null && !TAG_FILTER_ALL.equals(tagFilterId) && !WwTags.matches(wp, tagFilterId)) {
 					continue;
 				}
 				filteredIds.add(wp.getId());
@@ -1485,7 +1490,6 @@ public class WaypointListScreen extends Screen {
 		selectedSnapshot = null;
 		dirty = false;
 		nameField.setValue("");
-		createCustomTagIds.clear();
 		createDisplayMode = Waypoint.DisplayMode.BOTH;
 		showMoreOptions = false;
 
@@ -1771,11 +1775,6 @@ public class WaypointListScreen extends Screen {
 		return Component.literal("Block Icon: " + iconName);
 	}
 
-	private String tagsLabel() {
-		int count = selected != null ? selected.getCustomTagIds().size() : createCustomTagIds.size();
-		return count <= 0 ? "Tags: (none)" : ("Tags: " + count);
-	}
-
 	private String moreOptionsLabel() {
 		return "More options: " + (showMoreOptions ? "ON" : "OFF");
 	}
@@ -1786,31 +1785,6 @@ public class WaypointListScreen extends Screen {
 		}
 		// Legacy fallback: older saves may still use displayMode HIDDEN; treat as hidden and migrate on save.
 		return waypoint.hasCustomTagId(WwTags.BUILTIN_HIDDEN) || waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN;
-	}
-
-	private void openTagsEditor() {
-		if (this.minecraft == null) {
-			return;
-		}
-		Waypoint target = selected;
-		List<String> current = new ArrayList<>(target != null ? target.getCustomTagIds() : createCustomTagIds);
-		List<String> auto = target != null ? WwTags.autoTagsForWaypoint(target) : List.of();
-		this.minecraft.setScreen(new WaypointTagsScreen(this, current, auto, ids -> {
-			if (target != null) {
-				target.setCustomTagIds(ids);
-				markDirty();
-				wWaypointsClient.saveWaypoints();
-			} else {
-				createCustomTagIds.clear();
-				if (ids != null) {
-					createCustomTagIds.addAll(ids);
-				}
-			}
-			if (tagsButton != null) {
-				tagsButton.setMessage(Component.literal(tagsLabel()));
-			}
-			requestRefresh();
-		}));
 	}
 
 	private void toggleIcon() {
@@ -1938,10 +1912,6 @@ public class WaypointListScreen extends Screen {
 		iconButton.visible = showIconMode;
 		iconButton.active = showIconMode && labelEnabled;
 		iconButton.setMessage(iconLabel());
-
-		tagsButton.visible = true;
-		tagsButton.active = true;
-		tagsButton.setMessage(Component.literal(tagsLabel()));
 
 		WwConfig.PerWaypointEditorCustomization custom = wWaypointsClient.getConfig().perWaypointEditor;
 		boolean quickShowDistance = custom == null || custom.quickShowDistance;
@@ -2499,9 +2469,6 @@ public class WaypointListScreen extends Screen {
 		if (createRenderThroughWallsOverride != null) {
 			created.setRenderThroughWallsOverride(createRenderThroughWallsOverride);
 		}
-		if (!createCustomTagIds.isEmpty()) {
-			created.setCustomTagIds(createCustomTagIds);
-		}
 
 		wWaypointsClient.saveWaypoints();
 		closeAfterCreate();
@@ -2538,10 +2505,15 @@ public class WaypointListScreen extends Screen {
 			}
 		}
 		if (contextMenuOpen) {
+			if (applyTagsMenuOpen) {
+				if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleApplyTagsMenuClick(event.x(), event.y())) {
+					return true;
+				}
+			}
 			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleContextMenuClick(event.x(), event.y())) {
 				return true;
 			}
-			if (!isMouseOverContextMenu(event.x(), event.y())) {
+			if (!isMouseOverContextMenu(event.x(), event.y()) && !isMouseOverApplyTagsMenu(event.x(), event.y())) {
 				closeContextMenu();
 			}
 		}
@@ -2727,6 +2699,12 @@ public class WaypointListScreen extends Screen {
 			tagFilterMenuScrollRow = Mth.clamp(tagFilterMenuScrollRow - (int) Math.signum(deltaY), 0, maxRow);
 			return true;
 		}
+		if (applyTagsMenuOpen && isMouseOverApplyTagsMenu(mouseX, mouseY)) {
+			int visible = applyTagsMenuVisibleRows();
+			int maxRow = Math.max(0, applyTagsTagIds.size() - visible);
+			applyTagsMenuScrollRow = Mth.clamp(applyTagsMenuScrollRow - (int) Math.signum(deltaY), 0, maxRow);
+			return true;
+		}
 		if (isMouseOverList(mouseX, mouseY)) {
 			int contentHeight = listEntries.isEmpty() ? 0 : (listEntries.size() * listSpacing - listRowGap);
 			double next = clampListScroll(listScroll - deltaY * 12.0, contentHeight);
@@ -2816,6 +2794,34 @@ public class WaypointListScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (applyTagsMenuOpen && event != null) {
+			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+				if (applyTagsRenameTagId != null) {
+					applyTagsRenameTagId = null;
+					if (applyTagsRenameBox != null) {
+						applyTagsRenameBox.visible = false;
+						applyTagsRenameBox.setFocused(false);
+					}
+					return true;
+				}
+				if (applyTagsDeleteConfirmTagId != null) {
+					applyTagsDeleteConfirmTagId = null;
+					return true;
+				}
+				closeApplyTagsMenu();
+				return true;
+			}
+			if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+				if (applyTagsRenameBox != null && applyTagsRenameBox.visible && applyTagsRenameBox.isFocused()) {
+					tryCommitRenameTag();
+					return true;
+				}
+				if (applyTagsCreateBox != null && applyTagsCreateBox.visible && applyTagsCreateBox.isFocused()) {
+					tryCreateAndApplyTag();
+					return true;
+				}
+			}
+		}
 		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
 			GlassyDropdown.closeAnyMenu();
 			return true;
@@ -2870,9 +2876,18 @@ public class WaypointListScreen extends Screen {
 			prevDetailsVisible.put(widget, widget.visible);
 			widget.visible = false;
 		}
+		java.util.Map<net.minecraft.client.gui.components.AbstractWidget, Boolean> prevOverlayVisible = new java.util.IdentityHashMap<>();
+		for (net.minecraft.client.gui.components.AbstractWidget widget : applyTagsWidgets) {
+			prevOverlayVisible.put(widget, widget.visible);
+			widget.visible = false;
+		}
 		super.render(guiGraphics, mx, my, delta);
 		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
 			Boolean v = prevDetailsVisible.get(widget);
+			widget.visible = v != null ? v : widget.visible;
+		}
+		for (net.minecraft.client.gui.components.AbstractWidget widget : applyTagsWidgets) {
+			Boolean v = prevOverlayVisible.get(widget);
 			widget.visible = v != null ? v : widget.visible;
 		}
 		renderNamePlaceholder(guiGraphics);
@@ -2890,6 +2905,9 @@ public class WaypointListScreen extends Screen {
 		}
 		if (contextMenuOpen) {
 			renderContextMenu(guiGraphics, mx, my);
+		}
+		if (applyTagsMenuOpen) {
+			renderApplyTagsMenu(guiGraphics, mx, my, delta);
 		}
 
 		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
@@ -3526,7 +3544,18 @@ public class WaypointListScreen extends Screen {
 				label = ellipsizeToWidth(label, labelRightLimit - textX);
 			}
 
-			guiGraphics.drawString(this.font, Component.literal(label), textX, rowY + 7, 0xFFE6E6E6, false);
+			boolean hidden = isHiddenByTag(entry.waypoint);
+			int textColor = hidden ? 0xFF8FA0B3 : 0xFFE6E6E6;
+			guiGraphics.drawString(this.font, Component.literal(label), textX, rowY + 7, textColor, false);
+			if (hidden && label != null && !label.isEmpty()) {
+				int labelW = this.font.width(label);
+				int strikeY = rowY + 7 + Math.max(1, this.font.lineHeight / 2);
+				int strikeX0 = textX;
+				int strikeX1 = Math.min(labelRightLimit, textX + labelW);
+				if (strikeX1 > strikeX0) {
+					guiGraphics.fill(strikeX0, strikeY, strikeX1, strikeY + 1, 0xFF5A6068);
+				}
+			}
 			if (locked) {
 				renderLockIcon(guiGraphics, lockX, lockY, 10, 10, entry.waypoint.getColor());
 			}
@@ -3753,6 +3782,7 @@ public class WaypointListScreen extends Screen {
 		List<Waypoint> selection = getContextSelection(entry);
 		contextMenuActions.clear();
 		contextMenuEntry = entry;
+		closeApplyTagsMenu();
 		boolean hasSelection = !selection.isEmpty();
 
 		if (entry == null) {
@@ -3779,6 +3809,11 @@ public class WaypointListScreen extends Screen {
 			if (anyHideable) {
 				boolean allHidden = selection.stream().filter(WaypointListScreen::isHideableInList).allMatch(WaypointListScreen::isHiddenByTag);
 				contextMenuActions.add(new ContextAction(allHidden ? "Unhide" : "Hide", false, () -> setHiddenTag(selection, !allHidden)));
+			}
+
+			boolean anyTaggable = selection.stream().anyMatch(wp -> wp != null && wp.getType() != Waypoint.Type.TRAP);
+			if (anyTaggable) {
+				contextMenuActions.add(new ContextAction("Apply Tags...", false, () -> openApplyTagsMenu(selection)));
 			}
 
 			boolean allLocked = selection.stream().allMatch(Waypoint::isLocked);
@@ -3932,6 +3967,78 @@ public class WaypointListScreen extends Screen {
 		contextMenuOpen = false;
 		contextMenuEntry = null;
 		contextMenuActions.clear();
+		closeApplyTagsMenu();
+	}
+
+	private void closeApplyTagsMenu() {
+		applyTagsMenuOpen = false;
+		applyTagsSelection = List.of();
+		applyTagsTagIds = List.of();
+		applyTagsMenuScrollRow = 0;
+		applyTagsRenameTagId = null;
+		applyTagsDeleteConfirmTagId = null;
+		if (applyTagsCreateBox != null) {
+			applyTagsCreateBox.setValue("");
+			applyTagsCreateBox.setFocused(false);
+			applyTagsCreateBox.visible = false;
+		}
+		if (applyTagsRenameBox != null) {
+			applyTagsRenameBox.setValue("");
+			applyTagsRenameBox.setFocused(false);
+			applyTagsRenameBox.visible = false;
+		}
+	}
+
+	private void openApplyTagsMenu(List<Waypoint> selection) {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return;
+		}
+		closeApplyTagsMenu();
+
+		applyTagsSelection = selection != null ? new ArrayList<>(selection) : List.of();
+		applyTagsTagIds = listCustomTagIds(cfg);
+		applyTagsMenuScrollRow = 0;
+		applyTagsMenuOpen = true;
+
+		// Anchor to the right of the context menu by default.
+		applyTagsMenuX = contextMenuLeft() + contextMenuWidth() + 6;
+		applyTagsMenuY = contextMenuTop();
+
+		if (applyTagsCreateBox == null) {
+			applyTagsCreateBox = new EditBox(this.font, 0, 0, 10, Math.max(16, contextRowHeight - 4), Component.literal("New tag"));
+			applyTagsCreateBox.setHint(Component.literal("New tag..."));
+			applyTagsCreateBox.setMaxLength(48);
+			addRenderableWidget(applyTagsCreateBox);
+			applyTagsWidgets.add(applyTagsCreateBox);
+		}
+		if (applyTagsRenameBox == null) {
+			applyTagsRenameBox = new EditBox(this.font, 0, 0, 10, Math.max(16, contextRowHeight - 4), Component.literal("Rename"));
+			applyTagsRenameBox.setHint(Component.literal("Rename..."));
+			applyTagsRenameBox.setMaxLength(48);
+			addRenderableWidget(applyTagsRenameBox);
+			applyTagsWidgets.add(applyTagsRenameBox);
+		}
+		applyTagsCreateBox.visible = true;
+		applyTagsCreateBox.active = true;
+		applyTagsCreateBox.setValue("");
+		applyTagsRenameBox.visible = false;
+		applyTagsRenameBox.active = true;
+		applyTagsRenameBox.setValue("");
+	}
+
+	private List<String> listCustomTagIds(WwConfig cfg) {
+		if (cfg == null) {
+			return List.of();
+		}
+		List<WwConfig.CustomTag> tags = new ArrayList<>(com.wwaypoints.client.WwTagRegistry.tags(cfg));
+		tags.removeIf(t -> t == null || t.id == null || t.id.isBlank() || t.name == null || t.name.isBlank());
+		tags.sort(java.util.Comparator.comparing(t -> t.name.toLowerCase(java.util.Locale.ROOT)));
+		List<String> out = new ArrayList<>();
+		for (WwConfig.CustomTag t : tags) {
+			out.add(t.id);
+		}
+		return out;
 	}
 
 	private List<Waypoint> getContextSelection(ListEntry entry) {
@@ -3963,8 +4070,11 @@ public class WaypointListScreen extends Screen {
 			return true;
 		}
 		ContextAction action = contextMenuActions.get(rowIndex);
+		boolean keepOpen = action != null && "Apply Tags...".equals(action.label);
 		action.action.run();
-		closeContextMenu();
+		if (!keepOpen) {
+			closeContextMenu();
+		}
 		return true;
 	}
 
@@ -4028,6 +4138,423 @@ public class WaypointListScreen extends Screen {
 		int minY = windowTop + 6;
 		int maxY = windowTop + windowHeight - height - 6;
 		return Math.min(Math.max(contextMenuY, minY), Math.max(minY, maxY));
+	}
+
+	private int applyTagsMenuWidth() {
+		return 260;
+	}
+
+	private int applyTagsMenuVisibleRows() {
+		return Math.min(10, Math.max(1, applyTagsTagIds != null ? applyTagsTagIds.size() : 0));
+	}
+
+	private int applyTagsMenuHeight() {
+		int rows = applyTagsMenuVisibleRows();
+		// create row + gap + tag rows
+		return contextPad * 2 + contextRowHeight + 4 + rows * contextRowHeight;
+	}
+
+	private int applyTagsMenuLeft() {
+		int width = applyTagsMenuWidth();
+		int minX = windowLeft + 6;
+		int maxX = windowLeft + windowWidth - width - 6;
+		return Math.min(Math.max(applyTagsMenuX, minX), Math.max(minX, maxX));
+	}
+
+	private int applyTagsMenuTop() {
+		int height = applyTagsMenuHeight();
+		int minY = windowTop + 6;
+		int maxY = windowTop + windowHeight - height - 6;
+		return Math.min(Math.max(applyTagsMenuY, minY), Math.max(minY, maxY));
+	}
+
+	private boolean isMouseOverApplyTagsMenu(double mouseX, double mouseY) {
+		if (!applyTagsMenuOpen) {
+			return false;
+		}
+		int x = applyTagsMenuLeft();
+		int y = applyTagsMenuTop();
+		int w = applyTagsMenuWidth();
+		int h = applyTagsMenuHeight();
+		return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
+	}
+
+	private void rebuildTagFilterValuesFromConfig() {
+		tagFilterValues = new ArrayList<>();
+		tagFilterValues.add(TAG_FILTER_ALL);
+		tagFilterValues.addAll(WwTags.tagFilterIdsForWaypointMenu(wWaypointsClient.getConfig()));
+		if (!tagFilterValues.contains(tagFilterId)) {
+			tagFilterId = TAG_FILTER_ALL;
+		}
+		if (tagFilterButton != null) {
+			tagFilterButton.setMessage(Component.literal(tagFilterButtonLabel(tagFilterButton.getWidth())));
+		}
+	}
+
+	private boolean allSelectionHasTag(String tagId) {
+		if (tagId == null || tagId.isBlank() || applyTagsSelection == null || applyTagsSelection.isEmpty()) {
+			return false;
+		}
+		boolean any = false;
+		for (Waypoint wp : applyTagsSelection) {
+			if (wp == null) continue;
+			any = true;
+			if (!wp.hasCustomTagId(tagId)) {
+				return false;
+			}
+		}
+		return any;
+	}
+
+	private void toggleTagOnSelection(String tagId) {
+		if (tagId == null || tagId.isBlank() || applyTagsSelection == null || applyTagsSelection.isEmpty()) {
+			return;
+		}
+		boolean remove = allSelectionHasTag(tagId);
+		boolean changed = false;
+		for (Waypoint wp : applyTagsSelection) {
+			if (wp == null) continue;
+			if (remove) {
+				if (wp.hasCustomTagId(tagId)) {
+					wp.removeCustomTagId(tagId);
+					changed = true;
+				}
+			} else {
+				if (!wp.hasCustomTagId(tagId)) {
+					wp.addCustomTagId(tagId);
+					changed = true;
+				}
+			}
+		}
+		if (changed) {
+			markDirty();
+			wWaypointsClient.saveWaypoints();
+			refreshWaypointsList();
+			requestRefresh();
+		}
+	}
+
+	private void deleteCustomTagEverywhere(String tagId) {
+		if (tagId == null || tagId.isBlank()) {
+			return;
+		}
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return;
+		}
+		com.wwaypoints.client.WwTagRegistry.delete(cfg, tagId);
+		wWaypointsClient.saveConfig();
+
+		boolean changed = false;
+		for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
+			if (wp == null) continue;
+			if (wp.hasCustomTagId(tagId)) {
+				wp.removeCustomTagId(tagId);
+				changed = true;
+			}
+		}
+		if (changed) {
+			markDirty();
+			wWaypointsClient.saveWaypoints();
+		}
+
+		if (tagId.equals(tagFilterId)) {
+			tagFilterId = TAG_FILTER_ALL;
+		}
+		rebuildTagFilterValuesFromConfig();
+		applyTagsTagIds = listCustomTagIds(cfg);
+		applyTagsDeleteConfirmTagId = null;
+		applyTagsRenameTagId = null;
+	}
+
+	private void layoutApplyTagsWidgets() {
+		if (!applyTagsMenuOpen) {
+			return;
+		}
+		int menuX = applyTagsMenuLeft();
+		int menuY = applyTagsMenuTop();
+		int width = applyTagsMenuWidth();
+		int innerX = menuX + contextHpad;
+		int createY = menuY + contextPad + 2;
+		int createBtnW = 18;
+		int createW = Math.max(60, width - contextHpad * 2 - createBtnW - 4);
+
+		if (applyTagsCreateBox != null) {
+			applyTagsCreateBox.setX(innerX);
+			applyTagsCreateBox.setY(createY);
+			applyTagsCreateBox.setWidth(createW);
+			applyTagsCreateBox.setHeight(Math.max(16, contextRowHeight - 4));
+		}
+
+		if (applyTagsRenameBox != null) {
+			if (applyTagsRenameTagId == null || applyTagsRenameTagId.isBlank()) {
+				applyTagsRenameBox.visible = false;
+				return;
+			}
+			int listTop = menuY + contextPad + contextRowHeight + 6;
+			int visible = applyTagsMenuVisibleRows();
+			int startIdx = applyTagsMenuScrollRow;
+			int endIdx = Math.min(applyTagsTagIds.size(), startIdx + visible);
+
+			for (int idx = startIdx; idx < endIdx; idx++) {
+				String id = applyTagsTagIds.get(idx);
+				if (id == null || !id.equals(applyTagsRenameTagId)) continue;
+				int row = idx - startIdx;
+				int rowY = listTop + row * contextRowHeight;
+				int nameX = innerX + 22;
+				int nameW = Math.max(40, width - contextHpad * 2 - 22 - 36);
+				applyTagsRenameBox.setX(nameX);
+				applyTagsRenameBox.setY(rowY + 2);
+				applyTagsRenameBox.setWidth(nameW);
+				applyTagsRenameBox.setHeight(Math.max(16, contextRowHeight - 4));
+				applyTagsRenameBox.visible = true;
+				return;
+			}
+			applyTagsRenameBox.visible = false;
+		}
+	}
+
+	private void renderApplyTagsMenu(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+		if (!applyTagsMenuOpen) {
+			return;
+		}
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return;
+		}
+		layoutApplyTagsWidgets();
+
+		int menuX = applyTagsMenuLeft();
+		int menuY = applyTagsMenuTop();
+		int width = applyTagsMenuWidth();
+		int height = applyTagsMenuHeight();
+
+		guiGraphics.fill(menuX, menuY, menuX + width, menuY + height, 0xE0101010);
+		guiGraphics.fill(menuX, menuY, menuX + width, menuY + 1, 0xFF4C9AFF);
+		guiGraphics.fill(menuX, menuY + height - 1, menuX + width, menuY + height, 0xFF4C9AFF);
+
+		int innerX = menuX + contextHpad;
+		int createBtnW = 18;
+		int createBtnX0 = menuX + width - contextHpad - createBtnW;
+		int createBtnY0 = menuY + contextPad + 2;
+		int createBtnY1 = createBtnY0 + Math.max(16, contextRowHeight - 4);
+		boolean createHover = isMouseOverRect(mouseX, mouseY, createBtnX0, createBtnY0, createBtnW, createBtnY1 - createBtnY0);
+		guiGraphics.fill(createBtnX0, createBtnY0, createBtnX0 + createBtnW, createBtnY1, createHover ? 0x30303030 : 0x20202020);
+		guiGraphics.renderOutline(createBtnX0, createBtnY0, createBtnW, createBtnY1 - createBtnY0, 0x40FFFFFF);
+		int plusX = createBtnX0 + (createBtnW - this.font.width("+")) / 2;
+		int plusY = createBtnY0 + ((createBtnY1 - createBtnY0) - this.font.lineHeight) / 2;
+		guiGraphics.drawString(this.font, Component.literal("+"), plusX, plusY, 0xFFEAEAEA, false);
+
+		if (applyTagsCreateBox != null && applyTagsCreateBox.visible) {
+			applyTagsCreateBox.render(guiGraphics, mouseX, mouseY, delta);
+		}
+
+		int listTop = menuY + contextPad + contextRowHeight + 6;
+		int visible = applyTagsMenuVisibleRows();
+		int maxRow = Math.max(0, applyTagsTagIds.size() - visible);
+		applyTagsMenuScrollRow = Mth.clamp(applyTagsMenuScrollRow, 0, maxRow);
+		int startIdx = Math.max(0, applyTagsMenuScrollRow);
+		int endIdx = Math.min(applyTagsTagIds.size(), startIdx + visible);
+
+		if (applyTagsTagIds.isEmpty()) {
+			guiGraphics.drawString(this.font, Component.literal("No tags yet"), innerX, listTop + 6, 0xFF8FA0B3, false);
+		}
+
+		for (int idx = startIdx; idx < endIdx; idx++) {
+			String id = applyTagsTagIds.get(idx);
+			if (id == null || id.isBlank()) continue;
+			int row = idx - startIdx;
+			int rowY = listTop + row * contextRowHeight;
+			boolean hovered = mouseX >= menuX && mouseX <= menuX + width && mouseY >= rowY && mouseY <= rowY + contextRowHeight;
+			if (hovered) {
+				guiGraphics.fill(menuX + 1, rowY, menuX + width - 1, rowY + contextRowHeight, 0x1FFFFFFF);
+			}
+
+			String name = com.wwaypoints.client.WwTagRegistry.nameForId(cfg, id);
+			name = (name == null || name.isBlank()) ? "(missing tag)" : name;
+			boolean on = allSelectionHasTag(id);
+			String check = on ? "[x]" : "[ ]";
+			guiGraphics.drawString(this.font, Component.literal(check), innerX, rowY + 5, 0xFFE6E6E6, false);
+
+			int rightPad = 6;
+			int iconW = 14;
+			int iconGap = 4;
+			int deleteX = menuX + width - rightPad - iconW;
+			int renameX = deleteX - iconGap - iconW;
+			int nameX = innerX + 22;
+			int nameW = Math.max(0, renameX - iconGap - nameX);
+
+			if (applyTagsRenameTagId != null && applyTagsRenameTagId.equals(id) && applyTagsRenameBox != null && applyTagsRenameBox.visible) {
+				applyTagsRenameBox.render(guiGraphics, mouseX, mouseY, delta);
+			} else {
+				String shown = ellipsizeToWidth(name, nameW);
+				guiGraphics.drawString(this.font, Component.literal(shown), nameX, rowY + 5, 0xFFEAEAEA, false);
+			}
+
+			renderMiniIconButton(guiGraphics, renameX, rowY + 3, iconW, "R", 0xFFBFC7D0);
+
+			boolean confirm = applyTagsDeleteConfirmTagId != null && applyTagsDeleteConfirmTagId.equals(id);
+			renderMiniIconButton(guiGraphics, deleteX, rowY + 3, iconW, confirm ? "!" : "X", confirm ? 0xFFFF7070 : 0xFFBFC7D0);
+		}
+
+		if (applyTagsTagIds.size() > visible) {
+			int trackX = menuX + width - 4;
+			int trackY0 = listTop + 1;
+			int trackY1 = listTop + visible * contextRowHeight - 1;
+			int trackH = trackY1 - trackY0;
+			int thumbH = Math.max(18, (int) Math.round((double) visible / (double) applyTagsTagIds.size() * trackH));
+			int maxRow2 = Math.max(1, applyTagsTagIds.size() - visible);
+			int thumbY = trackY0 + (int) Math.round((applyTagsMenuScrollRow / (double) maxRow2) * (trackH - thumbH));
+			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
+			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
+		}
+	}
+
+	private static void renderMiniIconButton(GuiGraphics guiGraphics, int x, int y, int size, String label, int color) {
+		if (guiGraphics == null || size <= 0) {
+			return;
+		}
+		guiGraphics.fill(x, y, x + size, y + size, 0x20202020);
+		guiGraphics.renderOutline(x, y, size, size, 0x40FFFFFF);
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc == null || mc.font == null || label == null) {
+			return;
+		}
+		int tx = x + (size - mc.font.width(label)) / 2;
+		int ty = y + (size - mc.font.lineHeight) / 2;
+		guiGraphics.drawString(mc.font, net.minecraft.network.chat.Component.literal(label), tx, ty, color, false);
+	}
+
+	private boolean handleApplyTagsMenuClick(double mouseX, double mouseY) {
+		if (!applyTagsMenuOpen) {
+			return false;
+		}
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return false;
+		}
+		layoutApplyTagsWidgets();
+
+		int menuX = applyTagsMenuLeft();
+		int menuY = applyTagsMenuTop();
+		int width = applyTagsMenuWidth();
+		int height = applyTagsMenuHeight();
+		if (mouseX < menuX || mouseX > menuX + width || mouseY < menuY || mouseY > menuY + height) {
+			return false;
+		}
+
+		// Let widgets handle clicks inside the edit boxes.
+		if (applyTagsCreateBox != null && applyTagsCreateBox.visible && applyTagsCreateBox.isMouseOver(mouseX, mouseY)) {
+			applyTagsDeleteConfirmTagId = null;
+			return false;
+		}
+		if (applyTagsRenameBox != null && applyTagsRenameBox.visible && applyTagsRenameBox.isMouseOver(mouseX, mouseY)) {
+			applyTagsDeleteConfirmTagId = null;
+			return false;
+		}
+
+		int createBtnW = 18;
+		int createBtnX0 = menuX + width - contextHpad - createBtnW;
+		int createBtnY0 = menuY + contextPad + 2;
+		int createBtnY1 = createBtnY0 + Math.max(16, contextRowHeight - 4);
+		if (isMouseOverRect(mouseX, mouseY, createBtnX0, createBtnY0, createBtnW, createBtnY1 - createBtnY0)) {
+			applyTagsDeleteConfirmTagId = null;
+			tryCreateAndApplyTag();
+			return true;
+		}
+
+		int listTop = menuY + contextPad + contextRowHeight + 6;
+		int visible = applyTagsMenuVisibleRows();
+		if (mouseY < listTop || mouseY > listTop + visible * contextRowHeight) {
+			return true;
+		}
+		int rowIndex = (int) ((mouseY - listTop) / contextRowHeight);
+		int idx = applyTagsMenuScrollRow + rowIndex;
+		if (idx < 0 || idx >= applyTagsTagIds.size()) {
+			return true;
+		}
+		String id = applyTagsTagIds.get(idx);
+		if (id == null || id.isBlank()) {
+			return true;
+		}
+
+		int rightPad = 6;
+		int iconW = 14;
+		int iconGap = 4;
+		int deleteX = menuX + width - rightPad - iconW;
+		int renameX = deleteX - iconGap - iconW;
+		int iconY = listTop + rowIndex * contextRowHeight + 3;
+
+		if (isMouseOverRect(mouseX, mouseY, deleteX, iconY, iconW, iconW)) {
+			if (id.equals(applyTagsDeleteConfirmTagId)) {
+				deleteCustomTagEverywhere(id);
+				return true;
+			}
+			applyTagsDeleteConfirmTagId = id;
+			applyTagsRenameTagId = null;
+			if (applyTagsRenameBox != null) {
+				applyTagsRenameBox.visible = false;
+				applyTagsRenameBox.setFocused(false);
+			}
+			return true;
+		}
+
+		if (isMouseOverRect(mouseX, mouseY, renameX, iconY, iconW, iconW)) {
+			applyTagsDeleteConfirmTagId = null;
+			applyTagsRenameTagId = id;
+			if (applyTagsRenameBox != null) {
+				applyTagsRenameBox.setValue(com.wwaypoints.client.WwTagRegistry.nameForId(cfg, id));
+				setFocused(applyTagsRenameBox);
+				applyTagsRenameBox.setFocused(true);
+			}
+			return true;
+		}
+
+		applyTagsDeleteConfirmTagId = null;
+		toggleTagOnSelection(id);
+		return true;
+	}
+
+	private void tryCreateAndApplyTag() {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null || applyTagsCreateBox == null) {
+			return;
+		}
+		String name = applyTagsCreateBox.getValue();
+		String id = com.wwaypoints.client.WwTagRegistry.create(cfg, name);
+		if (id == null) {
+			return;
+		}
+		wWaypointsClient.saveConfig();
+		rebuildTagFilterValuesFromConfig();
+		applyTagsTagIds = listCustomTagIds(cfg);
+		applyTagsCreateBox.setValue("");
+
+		for (Waypoint wp : applyTagsSelection) {
+			if (wp == null) continue;
+			if (!wp.hasCustomTagId(id)) {
+				wp.addCustomTagId(id);
+			}
+		}
+		markDirty();
+		wWaypointsClient.saveWaypoints();
+		refreshWaypointsList();
+		requestRefresh();
+	}
+
+	private void tryCommitRenameTag() {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null || applyTagsRenameBox == null || applyTagsRenameTagId == null) {
+			return;
+		}
+		String nextName = applyTagsRenameBox.getValue();
+		if (com.wwaypoints.client.WwTagRegistry.rename(cfg, applyTagsRenameTagId, nextName)) {
+			wWaypointsClient.saveConfig();
+			applyTagsTagIds = listCustomTagIds(cfg);
+			applyTagsRenameTagId = null;
+			applyTagsRenameBox.visible = false;
+			applyTagsRenameBox.setFocused(false);
+		}
 	}
 
 	private void renderActionCenter(GuiGraphics guiGraphics) {

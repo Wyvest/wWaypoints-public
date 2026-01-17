@@ -243,6 +243,36 @@ public class WwConfigStorage {
 		}
 		// menuBackgroundBlur removed in 0.3.0-dev; ignore if present.
 
+		// Tag UI + feature toggles (0.3.0-dev tags overhaul).
+		if (!obj.has("showBuiltinTagSingle")) {
+			cfg.showBuiltinTagSingle = true;
+			shouldSave = true;
+		}
+		if (!obj.has("showBuiltinTagClumps")) {
+			cfg.showBuiltinTagClumps = true;
+			shouldSave = true;
+		}
+		if (!obj.has("showBuiltinTagLabelOnly")) {
+			cfg.showBuiltinTagLabelOnly = true;
+			shouldSave = true;
+		}
+		if (!obj.has("showBuiltinTagBlockOnly")) {
+			cfg.showBuiltinTagBlockOnly = true;
+			shouldSave = true;
+		}
+		if (!obj.has("featureTagDeathWaypoints")) {
+			cfg.featureTagDeathWaypoints = true;
+			shouldSave = true;
+		}
+		if (!obj.has("featureTagHoplite")) {
+			cfg.featureTagHoplite = true;
+			shouldSave = true;
+		}
+		if (!obj.has("hopliteEnabled")) {
+			cfg.hopliteEnabled = true;
+			shouldSave = true;
+		}
+
 		// Migration: pre-defaults configs -> Defaults page structs.
 		if (!obj.has("singleWaypointDefaults")) {
 			WwConfig.TypeDefaults d = new WwConfig.TypeDefaults();

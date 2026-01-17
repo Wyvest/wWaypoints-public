@@ -64,7 +64,7 @@ public class WwSettingsScreen extends Screen {
 	private record Header(int y, String text) {}
 	private record SidebarEntry(Page page, int indentLevel) {}
 	private record SidebarRow(Page page, int x, int y, int w, int h, int indentLevel) {}
-	private record RowText(int y, String label, String description, int x, int w) {}
+	private record RowText(int y, String label, String description, int x, int w, int labelColor, int descColor) {}
 
 	private static List<SidebarEntry> sidebarEntries() {
 		return List.of(
@@ -605,13 +605,13 @@ public class WwSettingsScreen extends Screen {
 
 				y = addToggleRow(y, btnH, rowGap,
 					"Death waypoints",
-					"Create a temporary waypoint at your death location.",
+					cfg.featureTagDeathWaypoints ? "Create a temporary waypoint at your death location." : "Disabled (enable Death Waypoints under Tags).",
 					() -> cfg.deathWaypoints,
 					v -> {
 						cfg.deathWaypoints = v;
 						wWaypointsClient.saveConfig();
 					},
-					true
+					cfg.featureTagDeathWaypoints
 				);
 
 				y += 10;
@@ -839,7 +839,7 @@ public class WwSettingsScreen extends Screen {
 			case DEFAULTS_GROUP -> buildDefaultsTypePage(startY, btnH, rowGap, DefaultsKind.GROUP);
 			case QUICK_SETTINGS -> buildQuickControlsPage(startY, btnH, rowGap);
 			case TEMPLATES -> buildTemplatesEmbeddedPage(startY, btnH, rowGap);
-			case TEMPLATES_TAGS -> buildTagsManagerPage(startY, btnH, rowGap);
+			case TEMPLATES_TAGS -> buildTagsOverhaulPage(startY, btnH, rowGap);
 			case HOPLITE -> buildHoplitePage(startY, btnH, rowGap);
 			case HOPLITE_EXTRAS -> buildHopliteExtrasPage(startY, btnH, rowGap);
 			case IMPORT -> buildImportPage(startY, btnH, rowGap);
@@ -1561,6 +1561,115 @@ public class WwSettingsScreen extends Screen {
 		delete.active = ok;
 	}
 
+	private void buildTagsOverhaulPage(int startY, int btnH, int rowGap) {
+		int y = startY;
+		y = addHeader(y, "Tags");
+
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return;
+		}
+
+		y = addHeader(y, "Built-in tags");
+		y = addToggleRow(
+			y,
+			btnH,
+			rowGap,
+			"Single",
+			"Show the Single tag in the Waypoints filter list.",
+			() -> cfg.showBuiltinTagSingle,
+			v -> {
+				cfg.showBuiltinTagSingle = v;
+				wWaypointsClient.saveConfig();
+			},
+			true
+		);
+		y = addToggleRow(
+			y,
+			btnH,
+			rowGap,
+			"Clumps",
+			"Show the Clumps tag in the Waypoints filter list.",
+			() -> cfg.showBuiltinTagClumps,
+			v -> {
+				cfg.showBuiltinTagClumps = v;
+				wWaypointsClient.saveConfig();
+			},
+			true
+		);
+		y = addToggleRow(
+			y,
+			btnH,
+			rowGap,
+			"Label Only",
+			"Show the Label Only tag in the Waypoints filter list.",
+			() -> cfg.showBuiltinTagLabelOnly,
+			v -> {
+				cfg.showBuiltinTagLabelOnly = v;
+				wWaypointsClient.saveConfig();
+			},
+			true
+		);
+		y = addToggleRow(
+			y,
+			btnH,
+			rowGap,
+			"Block Only",
+			"Show the Block Only tag in the Waypoints filter list.",
+			() -> cfg.showBuiltinTagBlockOnly,
+			v -> {
+				cfg.showBuiltinTagBlockOnly = v;
+				wWaypointsClient.saveConfig();
+			},
+			true
+		);
+
+		y += 10;
+		y = addHeader(y, "Feature tags");
+
+		boolean deathOn = cfg.featureTagDeathWaypoints;
+		y = addToggleRowColored(
+			y,
+			btnH,
+			rowGap,
+			"Death Waypoints",
+			"Enables death waypoint creation + the Death Waypoints tag.",
+			() -> cfg.featureTagDeathWaypoints,
+			v -> {
+				cfg.featureTagDeathWaypoints = v;
+				wWaypointsClient.saveConfig();
+				init();
+			},
+			true,
+			deathOn ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE,
+			deathOn ? GlassyTheme.TEXT_SUBTLE : GlassyTheme.TEXT_SUBTLE
+		);
+
+		boolean hopliteEffective = cfg.hopliteEnabled && cfg.featureTagHoplite;
+		String hopliteDesc = cfg.hopliteEnabled
+			? "Enables the Hoplite tag for auto-generated waypoints."
+			: "Disabled while Hoplite features are OFF.";
+		addToggleRowColored(
+			y,
+			btnH,
+			rowGap,
+			"Hoplite",
+			hopliteDesc,
+			() -> cfg.hopliteEnabled && cfg.featureTagHoplite,
+			v -> {
+				if (!cfg.hopliteEnabled) {
+					return;
+				}
+				cfg.featureTagHoplite = v;
+				wWaypointsClient.saveConfig();
+				init();
+			},
+			cfg.hopliteEnabled,
+			hopliteEffective ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE,
+			hopliteEffective ? GlassyTheme.TEXT_SUBTLE : GlassyTheme.TEXT_SUBTLE
+		);
+	}
+
 	private void buildTagsManagerPage(int startY, int btnH, int rowGap) {
 		final String NONE = "__none__";
 		int y = startY;
@@ -1793,6 +1902,25 @@ public class WwSettingsScreen extends Screen {
 		y = addHeader(y, "Hoplite");
 		WwConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
+			return;
+		}
+
+		y = addToggleRow(
+			y,
+			btnH,
+			rowGap,
+			"Enable Hoplite features",
+			"Master switch for Hoplite-related waypoints and tagging.",
+			() -> cfg.hopliteEnabled,
+			v -> {
+				cfg.hopliteEnabled = v;
+				wWaypointsClient.saveConfig();
+				init();
+			},
+			true
+		);
+
+		if (!cfg.hopliteEnabled) {
 			return;
 		}
 
@@ -2565,10 +2693,49 @@ public class WwSettingsScreen extends Screen {
 		return y + rowH + rowGap;
 	}
 
+	private int addToggleRowColored(
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		java.util.function.BooleanSupplier getter,
+		java.util.function.Consumer<Boolean> setter,
+		boolean enabled,
+		int labelColor,
+		int descColor
+	) {
+		int pad = 14;
+		int innerX = panelLeft + pad;
+		int innerW = Math.max(1, panelWidth - pad * 2);
+		int toggleW = Math.max(42, rowH * 2);
+		int toggleH = Math.max(14, rowH - 2);
+		int controlW = Math.max(toggleW, controlWidthForRows());
+		int gap = 12;
+		int labelW = Math.min(260, Math.max(200, innerW - controlW - gap));
+		int controlX = innerX + labelW + gap;
+		if (controlX + controlW > panelRight - pad) {
+			controlX = panelRight - pad - controlW;
+			labelW = Math.max(0, controlX - innerX - gap);
+		}
+		int toggleX = controlX;
+		int labelX = innerX;
+
+		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+		toggle.active = enabled;
+		addRenderableWidget(toggle);
+		addRowText(y, label, description, labelX, labelW, labelColor, descColor);
+		return y + rowH + rowGap;
+	}
+
 	private void addRowText(int y, String label, String description, int x, int w) {
+		addRowText(y, label, description, x, w, GlassyTheme.TEXT, GlassyTheme.TEXT_SUBTLE);
+	}
+
+	private void addRowText(int y, String label, String description, int x, int w, int labelColor, int descColor) {
 		if (label == null) label = "";
 		if (description != null && description.isBlank()) description = null;
-		rowTexts.add(new RowText(y, label, description, x, Math.max(0, w)));
+		rowTexts.add(new RowText(y, label, description, x, Math.max(0, w), labelColor, descColor));
 	}
 
 	private void renderRowTexts(GuiGraphics guiGraphics) {
@@ -2587,14 +2754,14 @@ public class WwSettingsScreen extends Screen {
 			if (w > 0 && this.font.width(label) > w && w > this.font.width("…")) {
 				label = this.font.plainSubstrByWidth(label, w - this.font.width("…")) + "…";
 			}
-			guiGraphics.drawString(this.font, Component.literal(label), x, yy + 2, GlassyTheme.TEXT, false);
+			guiGraphics.drawString(this.font, Component.literal(label), x, yy + 2, row.labelColor, false);
 
 			if (row.description != null && !row.description.isBlank()) {
 				String desc = row.description;
 				if (w > 0 && this.font.width(desc) > w && w > this.font.width("…")) {
 					desc = this.font.plainSubstrByWidth(desc, w - this.font.width("…")) + "…";
 				}
-				guiGraphics.drawString(this.font, Component.literal(desc), x, yy + 12, GlassyTheme.TEXT_SUBTLE, false);
+				guiGraphics.drawString(this.font, Component.literal(desc), x, yy + 12, row.descColor, false);
 			}
 		}
 	}

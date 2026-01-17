@@ -742,6 +742,10 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (client == null || client.player == null) {
 			return;
 		}
+		WwConfig cfg = getConfig();
+		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoSupplyDropWaypoints) {
+			return;
+		}
 		if (waypointManager.getInternal().isEmpty()) {
 			return;
 		}
@@ -791,7 +795,9 @@ public class wWaypointsClient implements ClientModInitializer {
 			for (String id : wp.getCustomTagIds()) {
 				if (id == null || id.isBlank()) continue;
 				String trimmed = id.trim();
-				if (!known.contains(trimmed) || !seen.add(trimmed)) continue;
+				// Preserve special/builtin tags (e.g. builtin:hidden) even though they don't exist in the custom registry.
+				if (!(com.wwaypoints.client.WwTags.isBuiltinTag(trimmed) || known.contains(trimmed))) continue;
+				if (!seen.add(trimmed)) continue;
 				next.add(trimmed);
 			}
 			wp.setCustomTagIds(next);
@@ -800,6 +806,10 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void tickDeathWaypoints(Minecraft client) {
 		if (client == null || client.player == null) {
+			return;
+		}
+		WwConfig cfg = getConfig();
+		if (cfg == null || !cfg.deathWaypoints || !cfg.featureTagDeathWaypoints) {
 			return;
 		}
 		if (waypointManager.getInternal().isEmpty()) {
@@ -834,6 +844,11 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void tickAutoPickWaypoints(Minecraft client) {
 		if (client == null || client.player == null || client.level == null) {
+			AUTO_PICK_ARRIVAL_BY_ID.clear();
+			return;
+		}
+		WwConfig cfg = getConfig();
+		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoPickCreatesWaypoint) {
 			AUTO_PICK_ARRIVAL_BY_ID.clear();
 			return;
 		}
@@ -920,7 +935,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		WwConfig cfg = getConfig();
-		boolean enabled = cfg != null && cfg.deathWaypoints;
+		boolean enabled = cfg != null && cfg.deathWaypoints && cfg.featureTagDeathWaypoints;
 
 		boolean deadNow = false;
 		net.minecraft.client.player.LocalPlayer player = client.player;
@@ -1726,7 +1741,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		ParsedCoords coords = findCoordsInText(plain);
 
 		WwConfig cfg = getConfig();
-		boolean autoSupply = cfg != null && cfg.hopliteAutoSupplyDropWaypoints;
+		boolean autoSupply = cfg != null && cfg.hopliteEnabled && cfg.hopliteAutoSupplyDropWaypoints;
 		if (autoSupply && !plain.isBlank() && plain.toLowerCase(java.util.Locale.ROOT).contains("supply drop")) {
 			if (coords != null) {
 				maybeCreateHopliteSupplyDrop(coords.x, coords.z);
@@ -1955,13 +1970,17 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (mc == null || mc.level == null) {
 			return;
 		}
+		WwConfig cfg = getConfig();
+		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoSupplyDropWaypoints) {
+			return;
+		}
 		BlockPos pos = new BlockPos(x, HOPLITE_SUPPLY_DROP_Y, z);
 		if (waypointManager.isOccupied(pos)) {
 			return;
 		}
 		Waypoint created = waypointManager.createWaypoint(pos, "Supply Drop", HOPLITE_SUPPLY_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
 		created.setAutoSupplyDrop(true);
-		applyHopliteAppearance(created, getConfig().hopliteSupplyDropAppearance);
+		applyHopliteAppearance(created, cfg.hopliteSupplyDropAppearance);
 		saveWaypoints();
 
 		if (mc.player != null) {
@@ -1981,7 +2000,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		WwConfig cfg = getConfig();
-		if (cfg == null || !cfg.hopliteAutoPickCreatesWaypoint) {
+		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoPickCreatesWaypoint) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();

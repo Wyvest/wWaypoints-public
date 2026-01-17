@@ -65,6 +65,25 @@ public class WwConfig {
 	/** Custom tag registry (client-global, shared across worlds). */
 	public List<CustomTag> customTags = new ArrayList<>();
 
+	/**
+	 * Built-in tag visibility toggles (UI only).
+	 * When OFF, the tag is hidden from the Waypoints menu tag filter list, but internal behavior is unchanged.
+	 */
+	public boolean showBuiltinTagSingle = true;
+	public boolean showBuiltinTagClumps = true;
+	public boolean showBuiltinTagLabelOnly = true;
+	public boolean showBuiltinTagBlockOnly = true;
+
+	/**
+	 * Feature tag toggles.
+	 * When OFF, the tag is disabled (hidden from the tag filter list) and related feature behavior is disabled.
+	 */
+	public boolean featureTagDeathWaypoints = true;
+	public boolean featureTagHoplite = true;
+
+	/** Master switch for all Hoplite-related features. */
+	public boolean hopliteEnabled = true;
+
 	public enum DefaultColorRule {
 		FIXED,
 		RANDOM,

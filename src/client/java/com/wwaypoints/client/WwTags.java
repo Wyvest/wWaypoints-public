@@ -39,6 +39,20 @@ public final class WwTags {
 	private WwTags() {
 	}
 
+	public static boolean isFeatureTagEnabled(WwConfig cfg, String tagId) {
+		if (tagId == null) {
+			return false;
+		}
+		// Default to enabled for null config (early init / safety).
+		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) {
+			return cfg == null || cfg.featureTagDeathWaypoints;
+		}
+		if (tagId.equals(BUILTIN_HOPLITE)) {
+			return cfg == null || (cfg.hopliteEnabled && cfg.featureTagHoplite);
+		}
+		return true;
+	}
+
 	public static boolean isBuiltinTag(String tagId) {
 		return tagId != null && tagId.startsWith(PREFIX_BUILTIN);
 	}
@@ -71,9 +85,15 @@ public final class WwTags {
 			return waypoint.getDisplayMode() == Waypoint.DisplayMode.BLOCK_ONLY;
 		}
 		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) {
+			if (!isFeatureTagEnabled(wWaypointsClient.getConfig(), tagId)) {
+				return false;
+			}
 			return waypoint.isDeathWaypoint();
 		}
 		if (tagId.equals(BUILTIN_HOPLITE)) {
+			if (!isFeatureTagEnabled(wWaypointsClient.getConfig(), tagId)) {
+				return false;
+			}
 			return waypoint.isAutoSupplyDrop() || wWaypointsClient.isAutoPickWaypoint(waypoint);
 		}
 		return false;
@@ -84,9 +104,42 @@ public final class WwTags {
 			return List.of();
 		}
 		List<String> out = new ArrayList<>();
+		WwConfig cfg = wWaypointsClient.getConfig();
 		for (String id : AUTO_BUILTIN_TAG_IDS) {
+			if (!isFeatureTagEnabled(cfg, id)) {
+				continue;
+			}
 			if (matchesBuiltin(waypoint, id)) {
 				out.add(id);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Tag ids shown in the Waypoints menu tag filter list (excluding the special "All" value).
+	 */
+	public static List<String> tagFilterIdsForWaypointMenu(WwConfig cfg) {
+		List<String> out = new ArrayList<>();
+		if (cfg == null || cfg.showBuiltinTagSingle) out.add(BUILTIN_NORMAL_WAYPOINTS);
+		if (cfg == null || cfg.showBuiltinTagClumps) out.add(BUILTIN_CLUMPS);
+		if (cfg == null || cfg.showBuiltinTagLabelOnly) out.add(BUILTIN_LABEL_ONLY);
+		if (cfg == null || cfg.showBuiltinTagBlockOnly) out.add(BUILTIN_BLOCK_ONLY);
+
+		if (isFeatureTagEnabled(cfg, BUILTIN_DEATH_WAYPOINTS) && (cfg == null || cfg.featureTagDeathWaypoints)) {
+			out.add(BUILTIN_DEATH_WAYPOINTS);
+		}
+		if (isFeatureTagEnabled(cfg, BUILTIN_HOPLITE) && (cfg == null || cfg.featureTagHoplite)) {
+			out.add(BUILTIN_HOPLITE);
+		}
+
+		// Hidden is always available as a filter option (but not user-managed like normal tags).
+		out.add(BUILTIN_HIDDEN);
+
+		if (cfg != null && cfg.customTags != null) {
+			for (WwConfig.CustomTag t : cfg.customTags) {
+				if (t == null || t.id == null || t.id.isBlank()) continue;
+				out.add(t.id);
 			}
 		}
 		return out;
@@ -108,7 +161,7 @@ public final class WwTags {
 			return "";
 		}
 		if (tagId.equals(BUILTIN_CLUMPS)) return "Clumps";
-		if (tagId.equals(BUILTIN_NORMAL_WAYPOINTS)) return "Waypoints";
+		if (tagId.equals(BUILTIN_NORMAL_WAYPOINTS)) return "Single";
 		if (tagId.equals(BUILTIN_LABEL_ONLY)) return "Label Only";
 		if (tagId.equals(BUILTIN_BLOCK_ONLY)) return "Block Only";
 		if (tagId.equals(BUILTIN_HIDDEN)) return "Hidden";

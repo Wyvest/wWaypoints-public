@@ -308,10 +308,9 @@ public final class TemplateEditorScreen extends Screen {
 			WaypointTemplates.Template t = templates.get(i);
 			if (t == null) continue;
 			String iconId = t.group != null ? (t.group.iconId != null ? t.group.iconId : "minecraft:grass_block") : "minecraft:grass_block";
-			ItemStack stack = WaypointIcons.stack(iconId);
 			int iconX = listX + WwUiScale.s(4, ui, 2);
 			int iconY = y + Math.max(2, (rowH - 16) / 2);
-			guiGraphics.renderItem(stack, iconX, iconY);
+			WaypointIcons.renderIcon(guiGraphics, iconId, iconX, iconY);
 
 			int count = t.members != null ? t.members.size() : 0;
 			String name = t.name != null ? t.name : "Template";

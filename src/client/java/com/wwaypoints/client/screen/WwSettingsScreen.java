@@ -51,7 +51,7 @@ public class WwSettingsScreen extends Screen {
 		TEMPLATES_TAGS("Tags"),
 		HOPLITE("Hoplite"),
 		HOPLITE_EXTRAS("Extras"),
-		IMPORT("Import"),
+		IMPORT("Import / Export"),
 		ADVANCED("Advanced");
 
 		final String label;
@@ -605,13 +605,13 @@ public class WwSettingsScreen extends Screen {
 
 				y = addToggleRow(y, btnH, rowGap,
 					"Death waypoints",
-					cfg.featureTagDeathWaypoints ? "Create a temporary waypoint at your death location." : "Disabled (enable Death Waypoints under Tags).",
+					"Create a temporary waypoint at your death location.",
 					() -> cfg.deathWaypoints,
 					v -> {
 						cfg.deathWaypoints = v;
 						wWaypointsClient.saveConfig();
 					},
-					cfg.featureTagDeathWaypoints
+					true
 				);
 
 				y += 10;
@@ -662,7 +662,7 @@ public class WwSettingsScreen extends Screen {
 						wWaypointsClient.saveConfig();
 					},
 					v -> Component.literal(v + "%"),
-					55
+					50
 				);
 				y = addSettingRow(y, btnH, rowGap, "Menu background darkness", "How dark the backdrop around menus is.", darkness);
 
@@ -1032,10 +1032,17 @@ public class WwSettingsScreen extends Screen {
 
 			if (crValue == WwConfig.DefaultColorRule.FIXED) {
 				int pad = 14;
+				int innerX = panelLeft + pad;
+				int innerW = Math.max(1, panelWidth - pad * 2);
 				int controlW = controlWidthForRows();
-				int controlX = panelRight - pad - controlW;
-				int labelX = panelLeft + pad;
-				int labelW = Math.max(0, controlX - labelX - 10);
+				int gap = 12;
+				int labelW = Math.min(260, Math.max(200, innerW - controlW - gap));
+				int controlX = innerX + labelW + gap;
+				if (controlX + controlW > panelRight - pad) {
+					controlX = panelRight - pad - controlW;
+					labelW = Math.max(0, controlX - innerX - gap);
+				}
+				int labelX = innerX;
 
 				addRowText(y, "Fixed color", "Pick a fixed color for group labels.", labelX, labelW);
 				Runnable openPicker = () -> {
@@ -1219,12 +1226,19 @@ public class WwSettingsScreen extends Screen {
 		);
 		y = addSettingRow(y, btnH, rowGap, "Color rule", "How colors are chosen for new items.", colorRule);
 
-		if (crValue == WwConfig.DefaultColorRule.FIXED) {
+			if (crValue == WwConfig.DefaultColorRule.FIXED) {
 			int pad = 14;
+			int innerX = panelLeft + pad;
+			int innerW = Math.max(1, panelWidth - pad * 2);
 			int controlW = controlWidthForRows();
-			int controlX = panelRight - pad - controlW;
-			int labelX = panelLeft + pad;
-			int labelW = Math.max(0, controlX - labelX - 10);
+			int gap = 12;
+			int labelW = Math.min(260, Math.max(200, innerW - controlW - gap));
+			int controlX = innerX + labelW + gap;
+			if (controlX + controlW > panelRight - pad) {
+				controlX = panelRight - pad - controlW;
+				labelW = Math.max(0, controlX - innerX - gap);
+			}
+			int labelX = innerX;
 
 			addRowText(y, "Fixed color", "Pick a fixed color for new items.", labelX, labelW);
 			Runnable openPicker = () -> {
@@ -1626,54 +1640,46 @@ public class WwSettingsScreen extends Screen {
 
 		y += 10;
 		y = addHeader(y, "Feature tags");
-
-		boolean deathOn = cfg.featureTagDeathWaypoints;
-		y = addToggleRowColored(
+		boolean deathEnabled = cfg.deathWaypoints;
+		GlassyButton deathPill = new GlassyButton(0, 0, 10, btnH,
+			Component.literal(deathEnabled ? "Enabled" : "Disabled"),
+			() -> {
+			}
+		);
+		deathPill.active = false;
+		y = addSettingRow(
 			y,
 			btnH,
 			rowGap,
-			"Death Waypoints",
-			"Enables death waypoint creation + the Death Waypoints tag.",
-			() -> cfg.featureTagDeathWaypoints,
-			v -> {
-				cfg.featureTagDeathWaypoints = v;
-				wWaypointsClient.saveConfig();
-				init();
-			},
-			true,
-			deathOn ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE,
-			deathOn ? GlassyTheme.TEXT_SUBTLE : GlassyTheme.TEXT_SUBTLE
+			"Death",
+			deathEnabled ? "Tag is available while Death waypoints are enabled." : "Enable Death waypoints in General to use this tag.",
+			deathPill
 		);
 
-		boolean hopliteEffective = cfg.hopliteEnabled && cfg.featureTagHoplite;
-		String hopliteDesc = cfg.hopliteEnabled
-			? "Enables the Hoplite tag for auto-generated waypoints."
-			: "Disabled while Hoplite features are OFF.";
-		addToggleRowColored(
+		boolean hopliteEnabled = cfg.hopliteEnabled;
+		GlassyButton hoplitePill = new GlassyButton(0, 0, 10, btnH,
+			Component.literal(hopliteEnabled ? "Enabled" : "Disabled"),
+			() -> {
+			}
+		);
+		hoplitePill.active = false;
+		y = addSettingRow(
 			y,
 			btnH,
 			rowGap,
 			"Hoplite",
-			hopliteDesc,
-			() -> cfg.hopliteEnabled && cfg.featureTagHoplite,
-			v -> {
-				if (!cfg.hopliteEnabled) {
-					return;
-				}
-				cfg.featureTagHoplite = v;
-				wWaypointsClient.saveConfig();
-				init();
-			},
-			cfg.hopliteEnabled,
-			hopliteEffective ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE,
-			hopliteEffective ? GlassyTheme.TEXT_SUBTLE : GlassyTheme.TEXT_SUBTLE
+			hopliteEnabled ? "Tag is available while Hoplite features are enabled." : "Enable Hoplite features to use this tag.",
+			hoplitePill
 		);
+
+		y += 10;
+		buildTagsManagerPage(y, btnH, rowGap);
 	}
 
 	private void buildTagsManagerPage(int startY, int btnH, int rowGap) {
 		final String NONE = "__none__";
 		int y = startY;
-		y = addHeader(y, "Tags");
+		y = addHeader(y, "Your tags");
 
 		WwConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
@@ -1756,17 +1762,28 @@ public class WwSettingsScreen extends Screen {
 			ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
 				if (confirmed) {
 					com.wwaypoints.client.WwTagRegistry.delete(cfg, tagsManageId);
+					boolean changed = false;
+					for (com.wwaypoints.client.Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
+						if (wp == null) continue;
+						if (wp.hasCustomTagId(tagsManageId)) {
+							wp.removeCustomTagId(tagsManageId);
+							changed = true;
+						}
+					}
 					tagsManageId = NONE;
 					tagsRenameText = "";
 					wWaypointsClient.saveConfig();
+					if (changed) {
+						wWaypointsClient.saveWaypoints();
+					}
 				}
 				this.minecraft.setScreen(this);
 				init();
-			}, Component.literal("Delete tag?"), Component.literal("This does not delete any waypoints."));
+			}, Component.literal("Delete tag?"), Component.literal("Removes it from all items (does not delete any waypoints)."));
 			this.minecraft.setScreen(confirm);
 		});
 		deleteBtn.active = hasSelection;
-		y = addSettingRow(y, btnH, rowGap, "Delete", "Does not delete any waypoints.", deleteBtn);
+		y = addSettingRow(y, btnH, rowGap, "Delete", "Removes this tag from all items.", deleteBtn);
 	}
 
 	private boolean isMouseOverTemplatesList(double mouseX, double mouseY) {
@@ -1863,10 +1880,9 @@ public class WwSettingsScreen extends Screen {
 			com.wwaypoints.client.WaypointTemplates.Template t = templates.get(i);
 			if (t == null) continue;
 			String iconId = t.group != null ? (t.group.iconId != null ? t.group.iconId : "minecraft:grass_block") : "minecraft:grass_block";
-			net.minecraft.world.item.ItemStack stack = com.wwaypoints.client.WaypointIcons.stack(iconId);
 			int iconX = templatesListX + 4;
 			int iconY = rowY + Math.max(2, (templatesRowH - 16) / 2);
-			guiGraphics.renderItem(stack, iconX, iconY);
+			com.wwaypoints.client.WaypointIcons.renderIcon(guiGraphics, iconId, iconX, iconY);
 
 			int count = t.members != null ? t.members.size() : 0;
 			String name = t.name != null ? t.name : "Template";
@@ -2021,7 +2037,7 @@ public class WwSettingsScreen extends Screen {
 
 	private void buildImportPage(int startY, int btnH, int rowGap) {
 		int y = startY;
-		y = addHeader(y, "Import");
+		y = addHeader(y, "Import / Export");
 		GlassyButton wwaypointsIo = new GlassyButton(0, 0, 10, btnH, Component.literal("Open"), () -> {
 			if (this.minecraft != null) {
 				this.minecraft.setScreen(new WwImportExportScreen(this));

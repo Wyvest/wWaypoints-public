@@ -10,7 +10,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -202,10 +201,9 @@ public final class TemplatePickerScreen extends Screen {
 			WaypointTemplates.Template t = templates.get(i);
 			if (t == null) continue;
 			String iconId = t.group != null ? (t.group.iconId != null ? t.group.iconId : "minecraft:grass_block") : "minecraft:grass_block";
-			ItemStack stack = WaypointIcons.stack(iconId);
 			int iconX = listX + 4;
 			int iconY = y + Math.max(2, (rowH - 16) / 2);
-			guiGraphics.renderItem(stack, iconX, iconY);
+			WaypointIcons.renderIcon(guiGraphics, iconId, iconX, iconY);
 
 			int count = t.members != null ? t.members.size() : 0;
 			String name = t.name != null ? t.name : "Template";

@@ -10,6 +10,7 @@ import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.client.WwConfigStorage;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.WaypointTemplates;
+import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
 import net.fabricmc.api.ClientModInitializer;
@@ -125,7 +126,8 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final int AUTO_PICK_COLOR_BROWN = 0x8B5A2B;
 	private static final String AUTO_PICK_CIVID = "trapper_pickaxe";
 	private static final String AUTO_PICK_NAME_PREFIX = "AutoPick x";
-	private static final String AUTO_PICK_WAYPOINT_ICON_ID_FALLBACK = "minecraft:wooden_pickaxe";
+	private static final String AUTO_PICK_WAYPOINT_ICON_ID = WaypointIcons.AUTOPICK_ICON_ID;
+	private static final String AUTO_PICK_WAYPOINT_ICON_ID_LEGACY = "minecraft:wooden_pickaxe";
 	private static final int AUTO_PICK_BLOCKS_MIN = 1;
 	private static final int AUTO_PICK_BLOCKS_MAX = 64;
 
@@ -809,7 +811,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		WwConfig cfg = getConfig();
-		if (cfg == null || !cfg.deathWaypoints || !cfg.featureTagDeathWaypoints) {
+		if (cfg == null || !cfg.deathWaypoints) {
 			return;
 		}
 		if (waypointManager.getInternal().isEmpty()) {
@@ -935,7 +937,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		WwConfig cfg = getConfig();
-		boolean enabled = cfg != null && cfg.deathWaypoints && cfg.featureTagDeathWaypoints;
+		boolean enabled = cfg != null && cfg.deathWaypoints;
 
 		boolean deadNow = false;
 		net.minecraft.client.player.LocalPlayer player = client.player;
@@ -2120,7 +2122,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return false;
 		}
 		String iconId = waypoint.getIconId();
-		return iconId != null && iconId.equals(AUTO_PICK_WAYPOINT_ICON_ID_FALLBACK);
+		return iconId != null && (iconId.equals(AUTO_PICK_WAYPOINT_ICON_ID) || iconId.equals(AUTO_PICK_WAYPOINT_ICON_ID_LEGACY));
 	}
 
 	public static float autoPickArrivalAlphaMul(Waypoint waypoint) {
@@ -2549,8 +2551,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static String autoPickIconId() {
-		// Prefer a dedicated Auto Pick icon if/when one is added later; for now use a stable vanilla fallback.
-		return AUTO_PICK_WAYPOINT_ICON_ID_FALLBACK;
+		return AUTO_PICK_WAYPOINT_ICON_ID;
 	}
 
 	private static void sendChat(Component message) {

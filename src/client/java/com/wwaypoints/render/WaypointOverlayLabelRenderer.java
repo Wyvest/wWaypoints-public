@@ -16,6 +16,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
 import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -527,6 +528,7 @@ public final class WaypointOverlayLabelRenderer {
 		String mainText = null;
 		String mainLetter = null;
 		ItemStack mainItem = null;
+		net.minecraft.resources.Identifier mainTex = null;
 		int contentW;
 		int contentH;
 		if (labelType == Waypoint.LabelType.TEXT) {
@@ -542,13 +544,17 @@ public final class WaypointOverlayLabelRenderer {
 				contentW = Math.max(0, font.width(mainLetter));
 				contentH = font.lineHeight;
 			} else {
-				mainItem = WaypointIcons.stack(wp.getIconId());
+				String iconId = wp.getIconId();
+				mainTex = WaypointIcons.texture(iconId);
+				if (mainTex == null) {
+					mainItem = WaypointIcons.stack(iconId);
+				}
 				contentW = BASE_ICON_PX;
 				contentH = BASE_ICON_PX;
 			}
 		}
 
-		float mainContentScale = mainItem != null ? (labelContentScale * 0.75f) : labelContentScale;
+		float mainContentScale = (mainItem != null || mainTex != null) ? (labelContentScale * 0.75f) : labelContentScale;
 		int mainBoxW = Math.max(1, (int) Math.ceil(contentW * mainContentScale) + padPx * 2);
 		int mainBoxH = Math.max(1, (int) Math.ceil(contentH * mainContentScale) + padPx * 2);
 		// Keep boxes even-sized so integer centering doesn't bias to top/left when dimensions are odd.
@@ -570,6 +576,13 @@ public final class WaypointOverlayLabelRenderer {
 			} else {
 				renderItemWithAlpha(g, mc, mainItem, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, a);
 			}
+			g.pose().popMatrix();
+		} else if (mainTex != null) {
+			g.pose().pushMatrix();
+			g.pose().scale(mainContentScale, mainContentScale);
+			int a = Mth.clamp(Math.round(255.0f * Mth.clamp(alphaMul, 0.0f, 1.0f)), 0, 255);
+			int argb = (a << 24) | 0xFFFFFF;
+			g.blit(RenderPipelines.GUI_TEXTURED, mainTex, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, 0.0f, 0.0f, BASE_ICON_PX, BASE_ICON_PX, BASE_ICON_PX, BASE_ICON_PX, argb);
 			g.pose().popMatrix();
 		} else if (mainText != null) {
 			drawCenteredStringScaled(g, font, mainText, 0, 0, textArgb, shadowArgb, labelContentScale);

@@ -45,10 +45,10 @@ public final class WwTags {
 		}
 		// Default to enabled for null config (early init / safety).
 		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) {
-			return cfg == null || cfg.featureTagDeathWaypoints;
+			return cfg == null || cfg.deathWaypoints;
 		}
 		if (tagId.equals(BUILTIN_HOPLITE)) {
-			return cfg == null || (cfg.hopliteEnabled && cfg.featureTagHoplite);
+			return cfg == null || cfg.hopliteEnabled;
 		}
 		return true;
 	}
@@ -126,10 +126,10 @@ public final class WwTags {
 		if (cfg == null || cfg.showBuiltinTagLabelOnly) out.add(BUILTIN_LABEL_ONLY);
 		if (cfg == null || cfg.showBuiltinTagBlockOnly) out.add(BUILTIN_BLOCK_ONLY);
 
-		if (isFeatureTagEnabled(cfg, BUILTIN_DEATH_WAYPOINTS) && (cfg == null || cfg.featureTagDeathWaypoints)) {
+		if (isFeatureTagEnabled(cfg, BUILTIN_DEATH_WAYPOINTS)) {
 			out.add(BUILTIN_DEATH_WAYPOINTS);
 		}
-		if (isFeatureTagEnabled(cfg, BUILTIN_HOPLITE) && (cfg == null || cfg.featureTagHoplite)) {
+		if (isFeatureTagEnabled(cfg, BUILTIN_HOPLITE)) {
 			out.add(BUILTIN_HOPLITE);
 		}
 
@@ -165,7 +165,7 @@ public final class WwTags {
 		if (tagId.equals(BUILTIN_LABEL_ONLY)) return "Label Only";
 		if (tagId.equals(BUILTIN_BLOCK_ONLY)) return "Block Only";
 		if (tagId.equals(BUILTIN_HIDDEN)) return "Hidden";
-		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) return "Death Waypoints";
+		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) return "Death";
 		if (tagId.equals(BUILTIN_HOPLITE)) return "Hoplite";
 		if (!isBuiltinTag(tagId)) {
 			String name = WwTagRegistry.nameForId(cfg, tagId);

@@ -117,7 +117,7 @@ public class WaypointListScreen extends Screen {
 	private String createHintY;
 	private String createHintZ;
 	private boolean createHintsActive;
-	private static final int HINT_TEXT_RGB = 0xFF9E9E9E;
+	private static final int HINT_TEXT_RGB = 0xFF575757;
 	private GlassyDropdown<DimensionOption> dimensionButton;
 	private DimensionOption menuDimension;
 	private AbstractWidget tagFilterButton;
@@ -150,7 +150,6 @@ public class WaypointListScreen extends Screen {
 	private AbstractWidget showDistanceToggleButton;
 	private AbstractWidget showDistanceHeaderButton;
 	private AbstractWidget renderThroughBlocksButton;
-	private PercentSlider blockOutlineOpacitySlider;
 	private PercentSlider blockFillOpacitySlider;
 	private RangedFloatSlider outlineThicknessSlider;
 	private RangedFloatSlider iconScaleSlider;
@@ -183,6 +182,12 @@ public class WaypointListScreen extends Screen {
 	private int settingsPanelHeight;
 	private int settingsBtnH;
 	private int settingsRowGap;
+	private boolean outlineOpacityHeaderDrag;
+	private int outlineOpacityHeaderX;
+	private int outlineOpacityHeaderY;
+	private int outlineOpacityHeaderW;
+	private int outlineOpacityHeaderH;
+	private long lastOutlineOpacitySaveAtMs;
 	private boolean fillOpacityHeaderDrag;
 	private int fillOpacityHeaderX;
 	private int fillOpacityHeaderY;
@@ -261,6 +266,13 @@ public class WaypointListScreen extends Screen {
 	private int marqueeStartY;
 	private int marqueeEndX;
 	private int marqueeEndY;
+	private double marqueeStartContentY;
+	private double marqueeEndContentY;
+	private final Set<String> marqueeBaseSelectedIds = new HashSet<>();
+
+	private static final int UNDO_LIMIT = 50;
+	private final java.util.ArrayDeque<UndoState> undoStack = new java.util.ArrayDeque<>();
+	private final java.util.ArrayDeque<UndoState> redoStack = new java.util.ArrayDeque<>();
 
 	public WaypointListScreen() {
 		this(null);
@@ -536,10 +548,12 @@ public class WaypointListScreen extends Screen {
 
 		// Color square | Hue slider | Opacity slider | Settings panel.
 		int opacityW = 14;
-		int opacityX = hsvHueX + hsvHueWidth + pickerGap;
+		int opacityGap = 4;
+		int outlineOpacityX = hsvHueX + hsvHueWidth + pickerGap;
+		int fillOpacityX = outlineOpacityX + opacityW + opacityGap;
 
 		// Waypoint-specific settings scroll panel (to the right of the HSV picker + opacity slider).
-		settingsPanelX = opacityX + opacityW + pickerGap;
+		settingsPanelX = fillOpacityX + opacityW + pickerGap;
 		settingsPanelWidth = Math.max(0, (detailsLeft + detailsWidth) - settingsPanelX);
 		settingsPanelY = hsvSquareY;
 		settingsPanelHeight = Math.max(0, hsvSquareSize);
@@ -622,16 +636,6 @@ public class WaypointListScreen extends Screen {
 		renderThroughBlocksButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, renderThroughBlocksLabel(), this::toggleRenderThroughBlocks);
 		addRenderableWidget(renderThroughBlocksButton);
 		registerDetailsScrollWidget(renderThroughBlocksButton, settingsY);
-		settingsY += btnH + rowGap;
-
-		blockOutlineOpacitySlider = new PercentSlider(settingsX, settingsY, settingsW, btnH,
-			this::getSelectedOutlineOpacity,
-			this::setSelectedOutlineOpacity,
-			this::outlineOpacityLabel,
-			() -> wWaypointsClient.getConfig().outlineOpacityPercent
-		);
-		addRenderableWidget(blockOutlineOpacitySlider);
-		registerDetailsScrollWidget(blockOutlineOpacitySlider, settingsY);
 		settingsY += btnH + rowGap;
 
 		blockFillOpacitySlider = new PercentSlider(settingsX, settingsY, settingsW, btnH,
@@ -930,7 +934,13 @@ public class WaypointListScreen extends Screen {
 		marqueeStartY = (int) mouseY;
 		marqueeEndX = marqueeStartX;
 		marqueeEndY = marqueeStartY;
-		if (!marqueeAdditive) {
+		marqueeStartContentY = (mouseY - listTop) + listScroll;
+		marqueeEndContentY = marqueeStartContentY;
+
+		marqueeBaseSelectedIds.clear();
+		if (marqueeAdditive) {
+			marqueeBaseSelectedIds.addAll(multiSelectedIds);
+		} else {
 			clearMultiSelection();
 		}
 	}
@@ -938,9 +948,13 @@ public class WaypointListScreen extends Screen {
 	private void updateMarquee(double mouseX, double mouseY) {
 		marqueeEndX = (int) mouseX;
 		marqueeEndY = (int) mouseY;
+		marqueeEndContentY = (mouseY - listTop) + listScroll;
 		int dist = Math.abs(marqueeEndX - marqueeStartX) + Math.abs(marqueeEndY - marqueeStartY);
 		if (dist > 3) {
 			marqueeDragging = true;
+		}
+		if (marqueeDragging) {
+			applyMarqueeSelection();
 		}
 	}
 
@@ -959,18 +973,23 @@ public class WaypointListScreen extends Screen {
 	private void applyMarqueeSelection() {
 		int minX = Math.min(marqueeStartX, marqueeEndX);
 		int maxX = Math.max(marqueeStartX, marqueeEndX);
-		int minY = Math.min(marqueeStartY, marqueeEndY);
-		int maxY = Math.max(marqueeStartY, marqueeEndY);
+		double minY = Math.min(marqueeStartContentY, marqueeEndContentY);
+		double maxY = Math.max(marqueeStartContentY, marqueeEndContentY);
+
+		multiSelectedIds.clear();
+		multiSelectedIds.addAll(marqueeBaseSelectedIds);
 		for (int i = 0; i < listEntries.size(); i++) {
 			ListEntry entry = listEntries.get(i);
-			int rowY = rowTopForIndex(i);
-			if (rowY + listRowHeight < listTop || rowY > listTop + listHeight) {
+			if (entry == null || entry.groupHeader) {
 				continue;
 			}
-			int rowLeft = listLeft;
-			int rowRight = listLeft + listWidth;
-			int rowBottom = rowY + listRowHeight;
-			boolean intersects = maxX >= rowLeft && minX <= rowRight && maxY >= rowY && minY <= rowBottom;
+			if (entry.waypoint == null || entry.waypoint.getType() == Waypoint.Type.GROUP) {
+				continue;
+			}
+
+			double rowTop = i * (double) listSpacing;
+			double rowBottom = rowTop + listRowHeight;
+			boolean intersects = maxX >= listLeft && minX <= (listLeft + listWidth) && maxY >= rowTop && minY <= rowBottom;
 			if (intersects) {
 				multiSelectedIds.add(entry.waypoint.getId());
 			}
@@ -1180,7 +1199,248 @@ public class WaypointListScreen extends Screen {
 		deleteSelectionInternal(selection);
 	}
 
+	private void confirmDeleteSelection(List<Waypoint> selection) {
+		if (selection == null || selection.isEmpty() || this.minecraft == null) {
+			return;
+		}
+		boolean hasLocked = selection.stream().anyMatch(Waypoint::isLocked);
+		String title = selection.size() == 1 ? "Delete waypoint?" : ("Delete " + selection.size() + " selected?");
+		String msg = hasLocked
+			? "Your selection includes locked waypoints. This cannot be undone."
+			: "This cannot be undone.";
+		this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
+			if (confirmed) {
+				deleteSelectionInternal(selection);
+			}
+			if (this.minecraft != null) {
+				this.minecraft.setScreen(this);
+			}
+		}, Component.literal(title), Component.literal(msg)));
+	}
+
+	private void selectAllInScope() {
+		if (listEntries.isEmpty()) {
+			return;
+		}
+		multiSelectedIds.clear();
+		for (ListEntry entry : listEntries) {
+			if (entry == null || entry.groupHeader || entry.waypoint == null) {
+				continue;
+			}
+			if (entry.waypoint.getType() == Waypoint.Type.GROUP) {
+				continue;
+			}
+			multiSelectedIds.add(entry.waypoint.getId());
+		}
+		updateActionButtons();
+		rebuildList();
+	}
+
+	private void pushUndoState() {
+		undoStack.push(captureUndoState());
+		while (undoStack.size() > UNDO_LIMIT) {
+			undoStack.removeLast();
+		}
+		redoStack.clear();
+	}
+
+	private void undo() {
+		if (undoStack.isEmpty()) {
+			return;
+		}
+		redoStack.push(captureUndoState());
+		restoreUndoState(undoStack.pop());
+	}
+
+	private void redo() {
+		if (redoStack.isEmpty()) {
+			return;
+		}
+		undoStack.push(captureUndoState());
+		while (undoStack.size() > UNDO_LIMIT) {
+			undoStack.removeLast();
+		}
+		restoreUndoState(redoStack.pop());
+	}
+
+	private UndoState captureUndoState() {
+		var mgr = wWaypointsClient.waypointManager;
+		List<Waypoint> waypoints = new ArrayList<>();
+		for (Waypoint wp : mgr.getInternal()) {
+			Waypoint copy = copyWaypoint(wp);
+			if (copy != null) {
+				waypoints.add(copy);
+			}
+		}
+
+		java.util.Map<String, com.wwaypoints.client.TrapData> traps = new java.util.HashMap<>();
+		for (java.util.Map.Entry<String, com.wwaypoints.client.TrapData> e : mgr.getTrapsByIdInternal().entrySet()) {
+			if (e.getKey() == null || e.getValue() == null) continue;
+			traps.put(e.getKey(), copyTrapData(e.getValue()));
+		}
+
+		java.util.Map<String, com.wwaypoints.client.ClumpData> clumps = new java.util.HashMap<>();
+		for (java.util.Map.Entry<String, com.wwaypoints.client.ClumpData> e : mgr.getClumpsByIdInternal().entrySet()) {
+			if (e.getKey() == null || e.getValue() == null) continue;
+			clumps.put(e.getKey(), copyClumpData(e.getValue()));
+		}
+
+		java.util.Map<String, GroupData> groups = new java.util.HashMap<>();
+		for (java.util.Map.Entry<String, GroupData> e : mgr.getGroupsByIdInternal().entrySet()) {
+			if (e.getKey() == null || e.getValue() == null) continue;
+			groups.put(e.getKey(), copyGroupData(e.getValue()));
+		}
+
+		String selectedId = selected != null ? selected.getId() : null;
+		java.util.Set<String> multi = new java.util.HashSet<>(multiSelectedIds);
+		String search = searchBox != null ? searchBox.getValue() : "";
+		String filterId = tagFilterId != null ? tagFilterId : TAG_FILTER_ALL;
+		return new UndoState(waypoints, traps, clumps, groups, selectedId, multi, listScroll, detailsScroll, filterId, search);
+	}
+
+	private void restoreUndoState(UndoState state) {
+		if (state == null) {
+			return;
+		}
+		closeContextMenu();
+		tagFilterMenuOpen = false;
+		GlassyDropdown.closeAnyMenu();
+
+		wWaypointsClient.waypointManager.replaceAll(state.waypoints, state.trapsById, state.clumpsById, state.groupsById);
+		wWaypointsClient.saveWaypoints();
+
+		listScroll = state.listScroll;
+		detailsScroll = state.detailsScroll;
+		tagFilterId = state.tagFilterId != null ? state.tagFilterId : TAG_FILTER_ALL;
+		if (searchBox != null) {
+			searchBox.setValue(state.searchText != null ? state.searchText : "");
+		}
+
+		rebuildTagFilterValuesFromConfig();
+		applySearchFilter();
+		rebuildList();
+		int contentHeight = listEntries.isEmpty() ? 0 : (listEntries.size() * listSpacing - listRowGap);
+		listScroll = clampListScroll(listScroll, contentHeight);
+
+		multiSelectedIds.clear();
+		if (state.multiSelectedIds != null) {
+			multiSelectedIds.addAll(state.multiSelectedIds);
+		}
+
+		if (state.selectedId != null) {
+			Waypoint wp = wWaypointsClient.waypointManager.getById(state.selectedId);
+			if (wp != null) {
+				selectWaypoint(wp);
+			} else {
+				enterCreateMode(true);
+			}
+		} else {
+			enterCreateMode(true);
+		}
+		updateActionButtons();
+		requestRefresh();
+	}
+
+	private static Waypoint copyWaypoint(Waypoint src) {
+		if (src == null) {
+			return null;
+		}
+		BlockPos pos = new BlockPos(src.getX(), src.getY(), src.getZ());
+		Waypoint dst = new Waypoint(src.getId(), pos, src.getName(), src.getColor(), src.getIconId(), src.isLocked(), src.getType());
+		dst.setColorHsv(src.getHueDeg(), src.getSaturation(), src.getValue());
+		dst.setDisplayMode(src.getDisplayMode());
+		dst.setLabelType(src.getLabelType());
+		dst.setIconLabelMode(src.getIconLabelMode());
+		dst.setCustomTagIds(src.getCustomTagIds());
+
+		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
+		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
+		if (src.hasOutlineThicknessOverride()) dst.setOutlineThicknessOverride(src.getOutlineThicknessOverride());
+		if (src.hasIconScaleOverride()) dst.setIconScaleOverride(src.getIconScaleOverride());
+		if (src.hasShowDistanceOverride()) dst.setShowDistanceOverride(src.getShowDistanceOverride());
+		if (src.hasRenderThroughWallsOverride()) dst.setRenderThroughWallsOverride(src.getRenderThroughWallsOverride());
+
+		dst.setAutoSupplyDrop(src.isAutoSupplyDrop());
+		dst.setAutoPickWaypoint(src.isAutoPickWaypoint());
+		dst.setDeathWaypoint(src.isDeathWaypoint());
+		return dst;
+	}
+
+	private static com.wwaypoints.client.TrapData copyTrapData(com.wwaypoints.client.TrapData src) {
+		com.wwaypoints.client.TrapData dst = new com.wwaypoints.client.TrapData(src.getTrapId());
+		for (java.util.Map.Entry<com.wwaypoints.client.TrapPart, java.util.Set<BlockPos>> e : src.getPositionsByPartView().entrySet()) {
+			com.wwaypoints.client.TrapPart part = e.getKey();
+			if (part == null) continue;
+			for (BlockPos pos : e.getValue()) {
+				if (pos == null) continue;
+				dst.assign(pos, part);
+			}
+		}
+		return dst;
+	}
+
+	private static com.wwaypoints.client.ClumpData copyClumpData(com.wwaypoints.client.ClumpData src) {
+		com.wwaypoints.client.ClumpData dst = new com.wwaypoints.client.ClumpData(src.getId());
+		dst.setOpen(src.isOpen());
+		for (com.wwaypoints.client.ClumpData.Member m : src.getMembersByPos().values()) {
+			if (m == null || m.pos() == null) continue;
+			BlockPos pos = new BlockPos(m.pos().getX(), m.pos().getY(), m.pos().getZ());
+			dst.putMember(new com.wwaypoints.client.ClumpData.Member(pos, m.name(), m.color(), m.iconId()));
+		}
+		return dst;
+	}
+
+	private static GroupData copyGroupData(GroupData src) {
+		GroupData dst = new GroupData(src.getId());
+		dst.setCollapseEnabled(src.isCollapseEnabled());
+		for (String id : src.getMemberIds()) {
+			dst.addMember(id);
+		}
+		return dst;
+	}
+
+	private static final class UndoState {
+		final List<Waypoint> waypoints;
+		final java.util.Map<String, com.wwaypoints.client.TrapData> trapsById;
+		final java.util.Map<String, com.wwaypoints.client.ClumpData> clumpsById;
+		final java.util.Map<String, GroupData> groupsById;
+		final String selectedId;
+		final java.util.Set<String> multiSelectedIds;
+		final double listScroll;
+		final double detailsScroll;
+		final String tagFilterId;
+		final String searchText;
+
+		UndoState(
+			List<Waypoint> waypoints,
+			java.util.Map<String, com.wwaypoints.client.TrapData> trapsById,
+			java.util.Map<String, com.wwaypoints.client.ClumpData> clumpsById,
+			java.util.Map<String, GroupData> groupsById,
+			String selectedId,
+			java.util.Set<String> multiSelectedIds,
+			double listScroll,
+			double detailsScroll,
+			String tagFilterId,
+			String searchText
+		) {
+			this.waypoints = waypoints != null ? waypoints : List.of();
+			this.trapsById = trapsById != null ? trapsById : java.util.Map.of();
+			this.clumpsById = clumpsById != null ? clumpsById : java.util.Map.of();
+			this.groupsById = groupsById != null ? groupsById : java.util.Map.of();
+			this.selectedId = selectedId;
+			this.multiSelectedIds = multiSelectedIds != null ? multiSelectedIds : java.util.Set.of();
+			this.listScroll = listScroll;
+			this.detailsScroll = detailsScroll;
+			this.tagFilterId = tagFilterId;
+			this.searchText = searchText;
+		}
+	}
+
 	private void deleteSelectionInternal(List<Waypoint> selection) {
+		if (selection == null || selection.isEmpty()) {
+			return;
+		}
+		pushUndoState();
 		boolean removedSelected = selected != null && selection.stream().anyMatch(w -> w.getId().equals(selected.getId()));
 		for (Waypoint waypoint : selection) {
 			wWaypointsClient.waypointManager.removeWaypoint(waypoint);
@@ -1699,6 +1959,9 @@ public class WaypointListScreen extends Screen {
 			nameField.setCursorPosition(nameField.getValue().length());
 		}
 		if (selected != null) {
+			if (selected.getLabelType() != next) {
+				pushUndoState();
+			}
 			selected.setLabelType(next);
 			// 0.0.6+: Icon labels are always "block icon" (no per-waypoint mode toggle).
 			if (next == Waypoint.LabelType.ICON) {
@@ -1735,6 +1998,9 @@ public class WaypointListScreen extends Screen {
 			next = Waypoint.DisplayMode.BOTH;
 		}
 		if (selected != null) {
+			if (selected.getDisplayMode() != next) {
+				pushUndoState();
+			}
 			selected.setDisplayMode(next);
 			if (next.includesLabel() && selected.getLabelType() == Waypoint.LabelType.NONE) {
 				selected.setLabelType(Waypoint.LabelType.INITIAL);
@@ -1929,12 +2195,6 @@ public class WaypointListScreen extends Screen {
 		renderThroughBlocksButton.visible = showBlockSettings && (quickWalls || showMoreOptions);
 		renderThroughBlocksButton.active = showBlockSettings && blockEnabled && (quickWalls || showMoreOptions);
 		renderThroughBlocksButton.setMessage(renderThroughBlocksLabel());
-
-		boolean quickOutline = custom == null || custom.quickOutlineOpacity;
-		boolean showBlockOutlineOpacity = selectedType != Waypoint.Type.GROUP && (quickOutline || showMoreOptions);
-		blockOutlineOpacitySlider.visible = showBlockOutlineOpacity;
-		blockOutlineOpacitySlider.active = showBlockOutlineOpacity && blockEnabled;
-		blockOutlineOpacitySlider.refresh();
 
 		boolean quickFill = custom == null || custom.quickFillOpacity;
 		boolean showBlockFillOpacity = selectedType != Waypoint.Type.GROUP && (quickFill || showMoreOptions);
@@ -2500,21 +2760,44 @@ public class WaypointListScreen extends Screen {
 			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleTagFilterMenuClick(event.x(), event.y())) {
 				return true;
 			}
-			if (!isMouseOverTagFilterMenu(event.x(), event.y()) && (tagFilterButton == null || !tagFilterButton.isMouseOver(event.x(), event.y()))) {
+			boolean overMenu = isMouseOverTagFilterMenu(event.x(), event.y());
+			boolean overBtn = tagFilterButton != null && tagFilterButton.isMouseOver(event.x(), event.y());
+			if (!overMenu && !overBtn) {
 				tagFilterMenuOpen = false;
+				return true; // capture click (no click-through)
+			}
+			if (overMenu) {
+				return true;
 			}
 		}
 		if (contextMenuOpen) {
-			if (applyTagsMenuOpen) {
-				if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleApplyTagsMenuClick(event.x(), event.y())) {
+			if (applyTagsMenuOpen && event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+				// Let the tag popup edit boxes consume the click without leaking to underlying widgets.
+				if (applyTagsCreateBox != null && applyTagsCreateBox.visible && applyTagsCreateBox.isMouseOver(event.x(), event.y())) {
+					applyTagsCreateBox.mouseClicked(event, doubleClick);
+					return true;
+				}
+				if (applyTagsRenameBox != null && applyTagsRenameBox.visible && applyTagsRenameBox.isMouseOver(event.x(), event.y())) {
+					applyTagsRenameBox.mouseClicked(event, doubleClick);
+					return true;
+				}
+				if (handleApplyTagsMenuClick(event.x(), event.y())) {
+					return true;
+				}
+				if (isMouseOverApplyTagsMenu(event.x(), event.y())) {
 					return true;
 				}
 			}
 			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleContextMenuClick(event.x(), event.y())) {
 				return true;
 			}
-			if (!isMouseOverContextMenu(event.x(), event.y()) && !isMouseOverApplyTagsMenu(event.x(), event.y())) {
+			boolean overAny = isMouseOverContextMenu(event.x(), event.y()) || isMouseOverApplyTagsMenu(event.x(), event.y());
+			if (!overAny) {
 				closeContextMenu();
+				return true; // capture click (no click-through)
+			}
+			if (isMouseOverContextMenu(event.x(), event.y()) || isMouseOverApplyTagsMenu(event.x(), event.y())) {
+				return true;
 			}
 		}
 
@@ -2534,7 +2817,12 @@ public class WaypointListScreen extends Screen {
 			if (handleLabelTypeClick(event.x(), event.y())) {
 				return true;
 			}
-			if (isMouseOverFillOpacityHeader(event.x(), event.y())) {
+			if (blockOpacityControlsEnabled() && isMouseOverOutlineOpacityHeader(event.x(), event.y())) {
+				outlineOpacityHeaderDrag = true;
+				updateOutlineOpacityFromHeader(event.y(), false);
+				return true;
+			}
+			if (blockOpacityControlsEnabled() && isMouseOverFillOpacityHeader(event.x(), event.y())) {
 				fillOpacityHeaderDrag = true;
 				updateFillOpacityFromHeader(event.y(), false);
 				return true;
@@ -2608,6 +2896,10 @@ public class WaypointListScreen extends Screen {
 		deltaX = deltaX / screenScale;
 		deltaY = deltaY / screenScale;
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			if (outlineOpacityHeaderDrag) {
+				updateOutlineOpacityFromHeader(event.y(), false);
+				return true;
+			}
 			if (fillOpacityHeaderDrag) {
 				updateFillOpacityFromHeader(event.y(), false);
 				return true;
@@ -2659,6 +2951,11 @@ public class WaypointListScreen extends Screen {
 			updateFillOpacityFromHeader(event.y(), true);
 			return true;
 		}
+		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && outlineOpacityHeaderDrag) {
+			outlineOpacityHeaderDrag = false;
+			updateOutlineOpacityFromHeader(event.y(), true);
+			return true;
+		}
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && (hsvDragSv || hsvDragHue)) {
 			hsvDragSv = false;
 			hsvDragHue = false;
@@ -2693,16 +2990,28 @@ public class WaypointListScreen extends Screen {
 		if (GlassyDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) {
 			return true;
 		}
-		if (tagFilterMenuOpen && isMouseOverTagFilterMenu(mouseX, mouseY)) {
-			int visible = tagFilterMenuVisibleRows();
-			int maxRow = Math.max(0, tagFilterValues.size() - visible);
-			tagFilterMenuScrollRow = Mth.clamp(tagFilterMenuScrollRow - (int) Math.signum(deltaY), 0, maxRow);
+		if (tagFilterMenuOpen) {
+			if (isMouseOverTagFilterMenu(mouseX, mouseY)) {
+				int visible = tagFilterMenuVisibleRows();
+				int maxRow = Math.max(0, tagFilterValues.size() - visible);
+				tagFilterMenuScrollRow = Mth.clamp(tagFilterMenuScrollRow - (int) Math.signum(deltaY), 0, maxRow);
+				return true;
+			}
+			tagFilterMenuOpen = false;
 			return true;
 		}
-		if (applyTagsMenuOpen && isMouseOverApplyTagsMenu(mouseX, mouseY)) {
-			int visible = applyTagsMenuVisibleRows();
-			int maxRow = Math.max(0, applyTagsTagIds.size() - visible);
-			applyTagsMenuScrollRow = Mth.clamp(applyTagsMenuScrollRow - (int) Math.signum(deltaY), 0, maxRow);
+		if (applyTagsMenuOpen) {
+			if (isMouseOverApplyTagsMenu(mouseX, mouseY)) {
+				int visible = applyTagsMenuVisibleRows();
+				int maxRow = Math.max(0, applyTagsTagIds.size() - visible);
+				applyTagsMenuScrollRow = Mth.clamp(applyTagsMenuScrollRow - (int) Math.signum(deltaY), 0, maxRow);
+				return true;
+			}
+			closeApplyTagsMenu();
+			return true;
+		}
+		if (contextMenuOpen) {
+			closeContextMenu();
 			return true;
 		}
 		if (isMouseOverList(mouseX, mouseY)) {
@@ -2710,6 +3019,9 @@ public class WaypointListScreen extends Screen {
 			double next = clampListScroll(listScroll - deltaY * 12.0, contentHeight);
 			if (next != listScroll) {
 				listScroll = next;
+				if (marqueeActive) {
+					updateMarquee(mouseX, mouseY);
+				}
 				return true;
 			}
 		} else if (isMouseOverDetailsScrollArea(mouseX, mouseY)) {
@@ -2826,15 +3138,26 @@ public class WaypointListScreen extends Screen {
 			GlassyDropdown.closeAnyMenu();
 			return true;
 		}
+		if (event != null && isCtrlHeld() && !(getFocused() instanceof EditBox)) {
+			if (event.key() == GLFW.GLFW_KEY_A) {
+				selectAllInScope();
+				return true;
+			}
+			if (event.key() == GLFW.GLFW_KEY_Z) {
+				if (isShiftHeld()) {
+					redo();
+				} else {
+					undo();
+				}
+				return true;
+			}
+		}
 		if (super.keyPressed(event)) {
 			return true;
 		}
 		if (event != null && event.key() == GLFW.GLFW_KEY_DELETE) {
-			if (!multiSelectedIds.isEmpty()) {
-				deleteSelection(getMultiSelectedWaypoints());
-			} else if (selected != null) {
-				deleteSelected();
-			}
+			List<Waypoint> sel = !multiSelectedIds.isEmpty() ? getMultiSelectedWaypoints() : (selected != null ? List.of(selected) : List.of());
+			confirmDeleteSelection(sel);
 			return true;
 		}
 		return false;
@@ -2998,7 +3321,7 @@ public class WaypointListScreen extends Screen {
 		int x = iconButton.getX() + 6;
 		int y = iconButton.getY() + 2;
 		try {
-			guiGraphics.renderItem(WaypointIcons.stack(selected != null ? selected.getIconId() : createIconId), x, y);
+			WaypointIcons.renderIcon(guiGraphics, selected != null ? selected.getIconId() : createIconId, x, y);
 		} catch (Exception ignored) {
 		}
 	}
@@ -3071,22 +3394,21 @@ public class WaypointListScreen extends Screen {
 	}
 
 	private void renderLabelTypeTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY, int tooltipMouseX, int tooltipMouseY) {
-		if (!getCurrentEditDisplayMode().includesLabel()) {
-			return;
-		}
-		if (isMouseOverRect(mouseX, mouseY, labelTextX, labelButtonsY, labelButtonsW, labelButtonsH)) {
-			guiGraphics.setTooltipForNextFrame(Component.literal(isCurrentNameBlank()
-				? "Text: sets the name to \"wWaypoint\" and renders it."
-				: "Text: render the waypoint name."), tooltipMouseX, tooltipMouseY);
-			return;
-		}
-		if (isMouseOverRect(mouseX, mouseY, labelIconX, labelButtonsY, labelButtonsW, labelButtonsH)) {
-			guiGraphics.setTooltipForNextFrame(Component.literal("Icon: render the chosen block icon."), tooltipMouseX, tooltipMouseY);
-			return;
-		}
-		if (isMouseOverRect(mouseX, mouseY, labelInitialX, labelButtonsY, labelButtonsW, labelButtonsH)) {
-			guiGraphics.setTooltipForNextFrame(Component.literal("Initial: render the waypoint name's first letter (blank name uses W)."), tooltipMouseX, tooltipMouseY);
-			return;
+		if (getCurrentEditDisplayMode().includesLabel()) {
+			if (isMouseOverRect(mouseX, mouseY, labelTextX, labelButtonsY, labelButtonsW, labelButtonsH)) {
+				guiGraphics.setTooltipForNextFrame(Component.literal(isCurrentNameBlank()
+					? "Text: sets the name to \"wWaypoint\" and renders it."
+					: "Text: render the waypoint name."), tooltipMouseX, tooltipMouseY);
+				return;
+			}
+			if (isMouseOverRect(mouseX, mouseY, labelIconX, labelButtonsY, labelButtonsW, labelButtonsH)) {
+				guiGraphics.setTooltipForNextFrame(Component.literal("Icon: render the chosen block icon."), tooltipMouseX, tooltipMouseY);
+				return;
+			}
+			if (isMouseOverRect(mouseX, mouseY, labelInitialX, labelButtonsY, labelButtonsW, labelButtonsH)) {
+				guiGraphics.setTooltipForNextFrame(Component.literal("Initial: render the waypoint name's first letter (blank name uses W)."), tooltipMouseX, tooltipMouseY);
+				return;
+			}
 		}
 		if (iconButton != null && iconButton.isHovered()) {
 			guiGraphics.setTooltipForNextFrame(Component.literal("Choose which item icon to render."), tooltipMouseX, tooltipMouseY);
@@ -3096,7 +3418,23 @@ public class WaypointListScreen extends Screen {
 			guiGraphics.setTooltipForNextFrame(Component.literal("Show Distance: shows compact distance below labels (e.g. \"1.0K\")."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
+		if (isMouseOverOutlineOpacityHeader(mouseX, mouseY)) {
+			if (!blockOpacityControlsEnabled()) {
+				guiGraphics.setTooltipForNextFrame(Component.literal("Locked by Display Mode."), tooltipMouseX, tooltipMouseY);
+				return;
+			}
+			boolean overridden = selected != null ? selected.hasOutlineOpacityPercentOverride() : (createOutlineOpacityPercentOverride >= 0);
+			int global = wWaypointsClient.getConfig().outlineOpacityPercent;
+			int effective = getOutlineOpacityHeaderPercent();
+			String msg = overridden ? ("Outline Opacity: " + effective + "%") : ("Outline Opacity: Default (" + global + "%)");
+			guiGraphics.setTooltipForNextFrame(Component.literal(msg), tooltipMouseX, tooltipMouseY);
+			return;
+		}
 		if (isMouseOverFillOpacityHeader(mouseX, mouseY)) {
+			if (!blockOpacityControlsEnabled()) {
+				guiGraphics.setTooltipForNextFrame(Component.literal("Locked by Display Mode."), tooltipMouseX, tooltipMouseY);
+				return;
+			}
 			boolean overridden = selected != null ? selected.hasFillOpacityPercentOverride() : (createFillOpacityPercentOverride >= 0);
 			int global = wWaypointsClient.getConfig().fillOpacityPercent;
 			int effective = getFillOpacityHeaderPercent();
@@ -3168,9 +3506,8 @@ public class WaypointListScreen extends Screen {
 					((iconScaleSlider != null && iconScaleSlider.visible) ? iconScaleSlider : null));
 		net.minecraft.client.gui.components.AbstractWidget blockAnchor =
 			(renderThroughBlocksButton != null && renderThroughBlocksButton.visible) ? renderThroughBlocksButton :
-				((blockOutlineOpacitySlider != null && blockOutlineOpacitySlider.visible) ? blockOutlineOpacitySlider :
-					((blockFillOpacitySlider != null && blockFillOpacitySlider.visible) ? blockFillOpacitySlider :
-						((outlineThicknessSlider != null && outlineThicknessSlider.visible) ? outlineThicknessSlider : null)));
+				((blockFillOpacitySlider != null && blockFillOpacitySlider.visible) ? blockFillOpacitySlider :
+					((outlineThicknessSlider != null && outlineThicknessSlider.visible) ? outlineThicknessSlider : null));
 
 		if (labelAnchor != null) {
 			int y = labelAnchor.getY() - 12;
@@ -3253,6 +3590,8 @@ public class WaypointListScreen extends Screen {
 
 	private void renderHsvPicker(GuiGraphics guiGraphics, int mouseX, int mouseY) {
 		if (hsvSquareSize <= 0) {
+			outlineOpacityHeaderW = 0;
+			outlineOpacityHeaderH = 0;
 			fillOpacityHeaderW = 0;
 			fillOpacityHeaderH = 0;
 			return;
@@ -3298,13 +3637,20 @@ public class WaypointListScreen extends Screen {
 		}
 		guiGraphics.renderOutline(hueX, hueY, hueW, size, 0x80FFFFFF);
 
-		// Opacity slider (vertical): transparent -> current color, with checkerboard background.
+		// Opacity sliders (vertical): transparent -> current color, with checkerboard background.
 		int pickerGap = 6;
-		int opacityX = hueX + hueW + pickerGap;
+		int opacityGap = 4;
 		int opacityY = hueY;
 		int opacityW = hueW;
 		int opacityH = size;
-		fillOpacityHeaderX = opacityX;
+		int outlineOpacityX = hueX + hueW + pickerGap;
+		int fillOpacityX = outlineOpacityX + opacityW + opacityGap;
+
+		outlineOpacityHeaderX = outlineOpacityX;
+		outlineOpacityHeaderY = opacityY;
+		outlineOpacityHeaderW = opacityW;
+		outlineOpacityHeaderH = opacityH;
+		fillOpacityHeaderX = fillOpacityX;
 		fillOpacityHeaderY = opacityY;
 		fillOpacityHeaderW = opacityW;
 		fillOpacityHeaderH = opacityH;
@@ -3312,33 +3658,23 @@ public class WaypointListScreen extends Screen {
 		int tile = 4;
 		int c0 = 0xFF2A2A2A;
 		int c1 = 0xFF3A3A3A;
-		for (int yy = 0; yy < opacityH; yy += tile) {
-			for (int xx = 0; xx < opacityW; xx += tile) {
-				int xA = opacityX + xx;
-				int yA = opacityY + yy;
-				int xB = Math.min(opacityX + opacityW, xA + tile);
-				int yB = Math.min(opacityY + opacityH, yA + tile);
-				boolean odd = ((xx / tile) + (yy / tile)) % 2 == 1;
-				guiGraphics.fill(xA, yA, xB, yB, odd ? c1 : c0);
-			}
-		}
+		drawOpacitySlider(guiGraphics, outlineOpacityX, opacityY, opacityW, opacityH, c0, c1, currentColorRgb & 0xFFFFFF);
+		drawOpacitySlider(guiGraphics, fillOpacityX, opacityY, opacityW, opacityH, c0, c1, currentColorRgb & 0xFFFFFF);
 
-		int rgb = currentColorRgb & 0xFFFFFF;
-		int denom = Math.max(1, opacityH - 1);
-		for (int i = 0; i < opacityH; i++) {
-			float t = 1.0f - (i / (float) denom);
-			int a = Mth.clamp(Math.round(t * 255.0f), 0, 255);
-			guiGraphics.fill(opacityX, opacityY + i, opacityX + opacityW, opacityY + i + 1, (a << 24) | rgb);
-		}
-		guiGraphics.renderOutline(opacityX, opacityY, opacityW, opacityH, 0x80FFFFFF);
+		// Default notches
+		drawOpacityNotch(guiGraphics, outlineOpacityX, opacityY, opacityW, opacityH, wWaypointsClient.getConfig().outlineOpacityPercent);
+		drawOpacityNotch(guiGraphics, fillOpacityX, opacityY, opacityW, opacityH, wWaypointsClient.getConfig().fillOpacityPercent);
 
-		int pct = Mth.clamp(getFillOpacityHeaderPercent(), 0, 100);
-		float norm = 1.0f - (pct / 100.0f);
-		int handleY = opacityY + Math.round(norm * (opacityH - 1));
-		int handleH = 7;
-		int handleY0 = Mth.clamp(handleY - handleH / 2, opacityY, opacityY + opacityH - handleH);
-		guiGraphics.fill(opacityX - 2, handleY0, opacityX + opacityW + 2, handleY0 + handleH, 0xFF101010);
-		guiGraphics.renderOutline(opacityX - 2, handleY0, opacityW + 4, handleH, 0x90FFFFFF);
+		// Handles
+		drawOpacityHandle(guiGraphics, outlineOpacityX, opacityY, opacityW, opacityH, getOutlineOpacityHeaderPercent());
+		drawOpacityHandle(guiGraphics, fillOpacityX, opacityY, opacityW, opacityH, getFillOpacityHeaderPercent());
+
+		if (!blockOpacityControlsEnabled()) {
+			int x0 = outlineOpacityX;
+			int x1 = fillOpacityX + opacityW;
+			guiGraphics.fill(x0, opacityY, x1, opacityY + opacityH, 0x80101010);
+			guiGraphics.renderOutline(x0, opacityY, Math.max(0, x1 - x0), opacityH, 0x30FFFFFF);
+		}
 
 		// Current selection markers
 		int selX = x + Math.round(Mth.clamp(currentSaturation, 0.0f, 1.0f) * (size - 1));
@@ -3356,7 +3692,61 @@ public class WaypointListScreen extends Screen {
 			guiGraphics.drawString(this.font, Component.literal("Pick S/V"), x, y - 10, 0xFF8FA0B3, false);
 		} else if (isMouseOverHsvHue(mouseX, mouseY)) {
 			guiGraphics.drawString(this.font, Component.literal("Pick Hue"), hueX, hueY - 10, 0xFF8FA0B3, false);
+		} else if (isMouseOverOutlineOpacityHeader(mouseX, mouseY)) {
+			String msg = blockOpacityControlsEnabled() ? "Outline opacity" : "Outline opacity (locked)";
+			guiGraphics.drawString(this.font, Component.literal(msg), outlineOpacityX, opacityY - 10, 0xFF8FA0B3, false);
+		} else if (isMouseOverFillOpacityHeader(mouseX, mouseY)) {
+			String msg = blockOpacityControlsEnabled() ? "Fill opacity" : "Fill opacity (locked)";
+			guiGraphics.drawString(this.font, Component.literal(msg), fillOpacityX, opacityY - 10, 0xFF8FA0B3, false);
 		}
+	}
+
+	private static void drawOpacitySlider(GuiGraphics guiGraphics, int x, int y, int w, int h, int c0, int c1, int rgb) {
+		if (guiGraphics == null || w <= 0 || h <= 0) {
+			return;
+		}
+		int tile = 4;
+		for (int yy = 0; yy < h; yy += tile) {
+			for (int xx = 0; xx < w; xx += tile) {
+				int xA = x + xx;
+				int yA = y + yy;
+				int xB = Math.min(x + w, xA + tile);
+				int yB = Math.min(y + h, yA + tile);
+				boolean odd = ((xx / tile) + (yy / tile)) % 2 == 1;
+				guiGraphics.fill(xA, yA, xB, yB, odd ? c1 : c0);
+			}
+		}
+
+		int denom = Math.max(1, h - 1);
+		for (int i = 0; i < h; i++) {
+			float t = 1.0f - (i / (float) denom);
+			int a = Mth.clamp(Math.round(t * 255.0f), 0, 255);
+			guiGraphics.fill(x, y + i, x + w, y + i + 1, (a << 24) | rgb);
+		}
+		guiGraphics.renderOutline(x, y, w, h, 0x80FFFFFF);
+	}
+
+	private static void drawOpacityNotch(GuiGraphics guiGraphics, int x, int y, int w, int h, int pct) {
+		if (guiGraphics == null || w <= 0 || h <= 0) {
+			return;
+		}
+		int clamped = Mth.clamp(pct, 0, 100);
+		float norm = 1.0f - (clamped / 100.0f);
+		int yy = y + Math.round(norm * (h - 1));
+		guiGraphics.fill(x, yy, x + w, yy + 1, GlassyTheme.ACCENT_DIM);
+	}
+
+	private static void drawOpacityHandle(GuiGraphics guiGraphics, int x, int y, int w, int h, int pct) {
+		if (guiGraphics == null || w <= 0 || h <= 0) {
+			return;
+		}
+		int clamped = Mth.clamp(pct, 0, 100);
+		float norm = 1.0f - (clamped / 100.0f);
+		int handleY = y + Math.round(norm * (h - 1));
+		int handleH = 7;
+		int handleY0 = Mth.clamp(handleY - handleH / 2, y, y + h - handleH);
+		guiGraphics.fill(x - 2, handleY0, x + w + 2, handleY0 + handleH, 0xFF101010);
+		guiGraphics.renderOutline(x - 2, handleY0, w + 4, handleH, 0x90FFFFFF);
 	}
 
 	private boolean isMouseOverHsvSquare(double mouseX, double mouseY) {
@@ -3367,6 +3757,14 @@ public class WaypointListScreen extends Screen {
 	private boolean isMouseOverHsvHue(double mouseX, double mouseY) {
 		return mouseX >= hsvHueX && mouseX <= hsvHueX + hsvHueWidth
 			&& mouseY >= hsvHueY && mouseY <= hsvHueY + hsvSquareSize;
+	}
+
+	private boolean isMouseOverOutlineOpacityHeader(double mouseX, double mouseY) {
+		if (outlineOpacityHeaderW <= 0 || outlineOpacityHeaderH <= 0) {
+			return false;
+		}
+		return mouseX >= outlineOpacityHeaderX && mouseX <= (outlineOpacityHeaderX + outlineOpacityHeaderW)
+			&& mouseY >= outlineOpacityHeaderY && mouseY <= (outlineOpacityHeaderY + outlineOpacityHeaderH);
 	}
 
 	private boolean isMouseOverFillOpacityHeader(double mouseX, double mouseY) {
@@ -3388,7 +3786,6 @@ public class WaypointListScreen extends Screen {
 			pct = global;
 		}
 		setFillOpacityHeaderPercent(pct, forceSave);
-		// No-op: fill opacity is edited via the vertical slider.
 	}
 
 	private boolean isShiftHeld() {
@@ -3400,12 +3797,38 @@ public class WaypointListScreen extends Screen {
 			|| InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
 	}
 
+	private boolean isCtrlHeld() {
+		if (this.minecraft == null) {
+			return false;
+		}
+		Window window = this.minecraft.getWindow();
+		return InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL)
+			|| InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL);
+	}
+
+	private boolean blockOpacityControlsEnabled() {
+		Waypoint.DisplayMode dm = getCurrentEditDisplayMode();
+		if (!dm.includesBlock()) {
+			return false;
+		}
+		Waypoint.Type type = selected != null ? selected.getType() : Waypoint.Type.NORMAL;
+		return type != Waypoint.Type.GROUP;
+	}
+
 	private int getFillOpacityHeaderPercent() {
 		int global = wWaypointsClient.getConfig().fillOpacityPercent;
 		if (selected != null) {
 			return selected.hasFillOpacityPercentOverride() ? selected.getFillOpacityPercentOverride() : global;
 		}
 		return createFillOpacityPercentOverride >= 0 ? createFillOpacityPercentOverride : global;
+	}
+
+	private int getOutlineOpacityHeaderPercent() {
+		int global = wWaypointsClient.getConfig().outlineOpacityPercent;
+		if (selected != null) {
+			return selected.hasOutlineOpacityPercentOverride() ? selected.getOutlineOpacityPercentOverride() : global;
+		}
+		return createOutlineOpacityPercentOverride >= 0 ? createOutlineOpacityPercentOverride : global;
 	}
 
 	private void setFillOpacityHeaderPercent(int value, boolean forceSave) {
@@ -3427,6 +3850,41 @@ public class WaypointListScreen extends Screen {
 		createFillOpacityPercentOverride = pct == global ? -1 : pct;
 		if (forceSave || now - lastFillOpacitySaveAtMs > 250L) {
 			lastFillOpacitySaveAtMs = now;
+		}
+	}
+
+	private void updateOutlineOpacityFromHeader(double mouseY, boolean forceSave) {
+		if (outlineOpacityHeaderH <= 0) {
+			return;
+		}
+		double t = 1.0 - ((mouseY - outlineOpacityHeaderY) / Math.max(1.0, outlineOpacityHeaderH));
+		int pct = Mth.clamp((int) Math.round(t * 100.0), 0, 100);
+		int global = wWaypointsClient.getConfig().outlineOpacityPercent;
+		if (isShiftHeld() && Math.abs(pct - global) <= 6) {
+			pct = global;
+		}
+		setOutlineOpacityHeaderPercent(pct, forceSave);
+	}
+
+	private void setOutlineOpacityHeaderPercent(int value, boolean forceSave) {
+		int global = wWaypointsClient.getConfig().outlineOpacityPercent;
+		int pct = Mth.clamp(value, 0, 100);
+		long now = System.currentTimeMillis();
+		if (selected != null) {
+			if (pct == global) {
+				selected.clearOutlineOpacityPercentOverride();
+			} else {
+				selected.setOutlineOpacityPercentOverride(pct);
+			}
+			if (forceSave || now - lastOutlineOpacitySaveAtMs > 250L) {
+				lastOutlineOpacitySaveAtMs = now;
+				wWaypointsClient.saveWaypoints();
+			}
+			return;
+		}
+		createOutlineOpacityPercentOverride = pct == global ? -1 : pct;
+		if (forceSave || now - lastOutlineOpacitySaveAtMs > 250L) {
+			lastOutlineOpacitySaveAtMs = now;
 		}
 	}
 
@@ -3514,7 +3972,7 @@ public class WaypointListScreen extends Screen {
 
 			if (entry.waypoint.getLabelType() == Waypoint.LabelType.ICON && entry.waypoint.getIconLabelMode() == Waypoint.IconLabelMode.BLOCK) {
 				try {
-					guiGraphics.renderItem(WaypointIcons.stack(entry.waypoint.getIconId()), textX, rowY + 3);
+					WaypointIcons.renderIcon(guiGraphics, entry.waypoint.getIconId(), textX, rowY + 3);
 					textX += 18;
 				} catch (Exception ignored) {
 				}
@@ -3736,6 +4194,7 @@ public class WaypointListScreen extends Screen {
 		if (!tagFilterMenuOpen || tagFilterValues.isEmpty()) {
 			return;
 		}
+		guiGraphics.pose().pushMatrix();
 		int menuX = tagFilterMenuLeft();
 		int menuY = tagFilterMenuTop();
 		int width = tagFilterMenuWidth();
@@ -3776,6 +4235,7 @@ public class WaypointListScreen extends Screen {
 			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
 			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
 		}
+		guiGraphics.pose().popMatrix();
 	}
 
 	private void openContextMenu(ListEntry entry, int mouseX, int mouseY) {
@@ -3856,6 +4316,26 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		boolean changed = false;
+		for (Waypoint wp : selection) {
+			if (!isHideableInList(wp)) continue;
+			if (hidden) {
+				if (!wp.hasCustomTagId(WwTags.BUILTIN_HIDDEN)) {
+					changed = true;
+					break;
+				}
+			} else {
+				if (wp.hasCustomTagId(WwTags.BUILTIN_HIDDEN)) {
+					changed = true;
+					break;
+				}
+			}
+		}
+		if (!changed) {
+			return;
+		}
+
+		pushUndoState();
+		changed = false;
 		for (Waypoint wp : selection) {
 			if (!isHideableInList(wp)) continue;
 			if (hidden) {
@@ -4093,6 +4573,7 @@ public class WaypointListScreen extends Screen {
 		if (!contextMenuOpen || contextMenuActions.isEmpty()) {
 			return;
 		}
+		guiGraphics.pose().pushMatrix();
 		int menuX = contextMenuLeft();
 		int menuY = contextMenuTop();
 		int width = contextMenuWidth();
@@ -4112,6 +4593,7 @@ public class WaypointListScreen extends Screen {
 			guiGraphics.drawString(this.font, Component.literal(action.label), menuX + contextHpad, rowY + 5, color, false);
 			rowY += contextRowHeight;
 		}
+		guiGraphics.pose().popMatrix();
 	}
 
 	private int contextMenuWidth() {
@@ -4211,6 +4693,25 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		boolean remove = allSelectionHasTag(tagId);
+		boolean willChange = false;
+		for (Waypoint wp : applyTagsSelection) {
+			if (wp == null) continue;
+			if (remove) {
+				if (wp.hasCustomTagId(tagId)) {
+					willChange = true;
+					break;
+				}
+			} else {
+				if (!wp.hasCustomTagId(tagId)) {
+					willChange = true;
+					break;
+				}
+			}
+		}
+		if (!willChange) {
+			return;
+		}
+		pushUndoState();
 		boolean changed = false;
 		for (Waypoint wp : applyTagsSelection) {
 			if (wp == null) continue;
@@ -4322,6 +4823,7 @@ public class WaypointListScreen extends Screen {
 		if (cfg == null) {
 			return;
 		}
+		guiGraphics.pose().pushMatrix();
 		layoutApplyTagsWidgets();
 
 		int menuX = applyTagsMenuLeft();
@@ -4408,6 +4910,7 @@ public class WaypointListScreen extends Screen {
 			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
 			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
 		}
+		guiGraphics.pose().popMatrix();
 	}
 
 	private static void renderMiniIconButton(GuiGraphics guiGraphics, int x, int y, int size, String label, int color) {

@@ -69,11 +69,16 @@ public final class WwImportExportScreen extends Screen {
 		int pad = 14;
 		int rowH = 20;
 		int rowGap = 6;
-		int panelW = Math.min(this.width - 16, 560);
+		int panelW = Math.min(this.width - 16, 540);
 		int panelX = (this.width - panelW) / 2;
 		int panelTop = 32;
 
 		int y = panelTop + 24;
+
+		int colGap = 8;
+		int colW = Math.max(80, (panelW - pad * 2 - colGap) / 2);
+		int colX0 = panelX + pad;
+		int colX1 = colX0 + colW + colGap;
 
 		GlassyDropdown<Scope> scope = new GlassyDropdown<>(panelX + pad, y, panelW - pad * 2, rowH,
 			List.of(Scope.CURRENT_WORLD, Scope.ALL_WORLDS),
@@ -82,15 +87,13 @@ public final class WwImportExportScreen extends Screen {
 			s -> exportScope = s != null ? s : Scope.CURRENT_WORLD
 		);
 		addRenderableWidget(scope);
-		y += rowH + rowGap + 8;
-
-		GlassyButton copy = new GlassyButton(panelX + pad, y, panelW - pad * 2, rowH, Component.literal("Export to clipboard"), this::exportToClipboard);
-		addRenderableWidget(copy);
 		y += rowH + rowGap;
 
-		GlassyButton save = new GlassyButton(panelX + pad, y, panelW - pad * 2, rowH, Component.literal("Export to Downloads (.wwaypoint)"), this::exportToDownloads);
+		GlassyButton copy = new GlassyButton(colX0, y, colW, rowH, Component.literal("Export to clipboard"), this::exportToClipboard);
+		GlassyButton save = new GlassyButton(colX1, y, colW, rowH, Component.literal("Export to Downloads"), this::exportToDownloads);
+		addRenderableWidget(copy);
 		addRenderableWidget(save);
-		y += rowH + rowGap + 10;
+		y += rowH + rowGap + 12;
 
 		GlassyDropdown<ImportTarget> target = new GlassyDropdown<>(panelX + pad, y, panelW - pad * 2, rowH,
 			List.of(ImportTarget.INTO_CURRENT, ImportTarget.AS_STORED),
@@ -101,12 +104,11 @@ public final class WwImportExportScreen extends Screen {
 		addRenderableWidget(target);
 		y += rowH + rowGap;
 
-		GlassyButton importClipboard = new GlassyButton(panelX + pad, y, panelW - pad * 2, rowH, Component.literal("Import from clipboard"), this::importFromClipboard);
+		GlassyButton importClipboard = new GlassyButton(colX0, y, colW, rowH, Component.literal("Import clipboard"), this::importFromClipboard);
 		addRenderableWidget(importClipboard);
-		y += rowH + rowGap;
 
 		int btnW = 120;
-		filePath = new EditBox(this.font, panelX + pad, y, Math.max(60, panelW - pad * 2 - btnW - 6), rowH, Component.literal("File path"));
+		filePath = new EditBox(this.font, colX1, y, Math.max(60, colW - btnW - 6), rowH, Component.literal("File path"));
 		filePath.setHint(Component.literal("Path to .wwaypoint file..."));
 		addRenderableWidget(filePath);
 

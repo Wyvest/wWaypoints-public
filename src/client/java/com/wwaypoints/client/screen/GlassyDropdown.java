@@ -124,8 +124,10 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		if (openMenu == null || event == null) {
 			return false;
 		}
+		// When any dropdown menu is open, capture mouse input so clicks don't leak to UI behind it.
 		if (event.button() != 0) {
-			return false;
+			openMenu = null;
+			return true;
 		}
 
 		@SuppressWarnings("unchecked")
@@ -148,7 +150,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		boolean overMenu = mx >= menuX && mx <= (menuX + menuW) && my >= menuY && my <= (menuY + menuH);
 		if (!overField && !overMenu) {
 			openMenu = null;
-			return false;
+			return true;
 		}
 		if (!overMenu) {
 			return false;
@@ -184,7 +186,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		GlassyDropdown<Object> owner = menu.owner;
 		if (owner == null) {
 			openMenu = null;
-			return false;
+			return true;
 		}
 
 		int menuX = menuLeft(menu);
@@ -193,7 +195,8 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		int menuH = menuHeight(menu);
 		boolean overMenu = mouseX >= menuX && mouseX <= (menuX + menuW) && mouseY >= menuY && mouseY <= (menuY + menuH);
 		if (!overMenu) {
-			return false;
+			openMenu = null;
+			return true;
 		}
 
 		int visible = menuVisibleRows(menu);
@@ -208,11 +211,13 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 			return;
 		}
 
+		guiGraphics.pose().pushMatrix();
 		@SuppressWarnings("unchecked")
 		OpenMenu<Object> menu = (OpenMenu<Object>) openMenu;
 		GlassyDropdown<Object> owner = menu.owner;
 		if (owner == null) {
 			openMenu = null;
+			guiGraphics.pose().popMatrix();
 			return;
 		}
 
@@ -265,6 +270,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
 			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
 		}
+		guiGraphics.pose().popMatrix();
 	}
 
 	private static int menuVisibleRows(OpenMenu<?> menu) {

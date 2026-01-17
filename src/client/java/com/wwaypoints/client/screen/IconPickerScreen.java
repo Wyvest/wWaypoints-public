@@ -239,6 +239,11 @@ public final class IconPickerScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
+		if (contextMenuOpen) {
+			// Capture scroll while a popup is open so it doesn't leak to the grid behind it.
+			closeContextMenu();
+			return true;
+		}
 		if (isMouseOverGrid(mx, my)) {
 			int maxRow = Math.max(0, rowsTotal() - visibleRows);
 			scrollRow = Mth.clamp(scrollRow - (int) Math.signum(deltaY), 0, maxRow);
@@ -258,8 +263,9 @@ public final class IconPickerScreen extends Screen {
 				return true;
 			}
 			if (e.button() == 0) {
-				// Click outside closes menu, then continue as normal click handling.
+				// Click outside closes menu and is captured (no click-through).
 				closeContextMenu();
+				return true;
 			}
 		}
 		if (isMouseOverGrid(e.x(), e.y())) {
@@ -489,6 +495,7 @@ public final class IconPickerScreen extends Screen {
 	}
 
 	private void renderContextMenu(GuiGraphics g, int mouseX, int mouseY) {
+		g.pose().pushMatrix();
 		int w = contextMenuWidth();
 		int h = contextMenuHeight();
 		int x0 = contextMenuLeft(w);
@@ -503,6 +510,7 @@ public final class IconPickerScreen extends Screen {
 			g.renderOutline(x0, y0, w, h, 0xFF4C9AFF);
 		}
 		g.drawString(this.font, Component.literal(label), x0 + 7, y0 + Math.max(2, (h - 8) / 2), 0xFFE6E6E6, false);
+		g.pose().popMatrix();
 	}
 
 	@Override

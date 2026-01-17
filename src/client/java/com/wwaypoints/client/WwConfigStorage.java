@@ -238,12 +238,12 @@ public class WwConfigStorage {
 
 		// New UI settings: if missing, apply defaults.
 		if (!obj.has("menuBackgroundDarknessPercent")) {
-			cfg.menuBackgroundDarknessPercent = 55;
+			cfg.menuBackgroundDarknessPercent = 50;
 			shouldSave = true;
 		}
 		// menuBackgroundBlur removed in 0.3.0-dev; ignore if present.
 
-		// Tag UI + feature toggles (0.3.0-dev tags overhaul).
+		// Tag UI toggles (0.3.0-dev tags overhaul).
 		if (!obj.has("showBuiltinTagSingle")) {
 			cfg.showBuiltinTagSingle = true;
 			shouldSave = true;
@@ -260,16 +260,14 @@ public class WwConfigStorage {
 			cfg.showBuiltinTagBlockOnly = true;
 			shouldSave = true;
 		}
-		if (!obj.has("featureTagDeathWaypoints")) {
-			cfg.featureTagDeathWaypoints = true;
-			shouldSave = true;
-		}
-		if (!obj.has("featureTagHoplite")) {
-			cfg.featureTagHoplite = true;
-			shouldSave = true;
-		}
 		if (!obj.has("hopliteEnabled")) {
 			cfg.hopliteEnabled = true;
+			shouldSave = true;
+		}
+
+		// Migration: Hoplite auto-pick icon switched from wooden pickaxe to a custom icon.
+		if (cfg.hopliteAutoPickAppearance != null && "minecraft:wooden_pickaxe".equals(cfg.hopliteAutoPickAppearance.iconId)) {
+			cfg.hopliteAutoPickAppearance.iconId = WaypointIcons.AUTOPICK_ICON_ID;
 			shouldSave = true;
 		}
 

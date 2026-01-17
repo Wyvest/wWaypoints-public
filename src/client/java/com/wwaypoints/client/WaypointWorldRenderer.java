@@ -269,6 +269,16 @@ public final class WaypointWorldRenderer {
 				double dz = wz - playerZ;
 				double distSq = dx * dx + dy * dy + dz * dz;
 				double dist = Math.sqrt(distSq);
+
+				// Cull block visuals to the game's render distance so outlines/fills don't show in fog/void.
+				try {
+					int chunks = mc.options != null ? mc.options.renderDistance().get() : 0;
+					double maxBlocks = Math.max(2.0, chunks * 16.0);
+					if (distSq > (maxBlocks * maxBlocks)) {
+						continue;
+					}
+				} catch (Throwable ignored) {
+				}
 				float hideFade = 1.0f;
 				if (hideActive) {
 					if (distSq > hideThresholdSq) {

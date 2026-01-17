@@ -75,12 +75,9 @@ public class WwConfig {
 	public boolean showBuiltinTagBlockOnly = true;
 
 	/**
-	 * Feature tag toggles.
-	 * When OFF, the tag is disabled (hidden from the tag filter list) and related feature behavior is disabled.
+	 * Feature tags are always-on when their feature is enabled (e.g. Death Waypoints / Hoplite).
+	 * They are not user-hideable or user-editable.
 	 */
-	public boolean featureTagDeathWaypoints = true;
-	public boolean featureTagHoplite = true;
-
 	/** Master switch for all Hoplite-related features. */
 	public boolean hopliteEnabled = true;
 
@@ -154,7 +151,7 @@ public class WwConfig {
 	public PerWaypointEditorCustomization perWaypointEditor = new PerWaypointEditorCustomization();
 
 	/** 0-100; how dark the menu backdrop is behind wWaypoints screens. */
-	public int menuBackgroundDarknessPercent = 55;
+	public int menuBackgroundDarknessPercent = 50;
 
 	/** 0-100; label background opacity */
 	public int labelOpacityPercent = 50;
@@ -204,7 +201,7 @@ public class WwConfig {
 		a.labelType = Waypoint.LabelType.ICON;
 		a.colorRule = DefaultColorRule.FIXED;
 		a.fixedColorRgb = 0x8B5A2B;
-		a.iconId = "minecraft:wooden_pickaxe";
+		a.iconId = "wwaypoints:autopick";
 		a.showDistance = true;
 		a.blockThroughWalls = true;
 		return a;

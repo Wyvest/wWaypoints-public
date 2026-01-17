@@ -8,21 +8,37 @@ import net.minecraft.network.chat.Component;
 
 public final class GlassyButton extends AbstractWidget {
 	private final Runnable onPress;
+	private final boolean strong;
+	private boolean pressedVisual;
 
 	public GlassyButton(int x, int y, int w, int h, Component message, Runnable onPress) {
+		this(x, y, w, h, message, onPress, false);
+	}
+
+	public GlassyButton(int x, int y, int w, int h, Component message, Runnable onPress, boolean strong) {
 		super(x, y, w, h, message != null ? message : Component.empty());
 		this.onPress = onPress;
+		this.strong = strong;
 	}
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y())) {
+			pressedVisual = true;
 			if (onPress != null) {
 				onPress.run();
 			}
 			return true;
 		}
 		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (event != null && event.button() == 0) {
+			pressedVisual = false;
+		}
+		return super.mouseReleased(event);
 	}
 
 	@Override
@@ -36,17 +52,25 @@ public final class GlassyButton extends AbstractWidget {
 		int border;
 		if (!active) {
 			bg = GlassyTheme.CONTROL_BG_DISABLED;
-			border = GlassyTheme.CONTROL_BORDER;
+			border = strong ? GlassyTheme.CONTROL_BORDER_STRONG : GlassyTheme.CONTROL_BORDER;
+		} else if (pressedVisual && isHovered) {
+			bg = strong ? GlassyTheme.CONTROL_BG_STRONG_PRESSED : 0x60202020;
+			border = strong ? GlassyTheme.CONTROL_BORDER_STRONG_HOVER : GlassyTheme.CONTROL_BORDER_HOVER;
 		} else if (isHovered) {
-			bg = GlassyTheme.CONTROL_BG_HOVER;
-			border = GlassyTheme.CONTROL_BORDER_HOVER;
+			bg = strong ? GlassyTheme.CONTROL_BG_STRONG_HOVER : GlassyTheme.CONTROL_BG_HOVER;
+			border = strong ? GlassyTheme.CONTROL_BORDER_STRONG_HOVER : GlassyTheme.CONTROL_BORDER_HOVER;
 		} else {
-			bg = GlassyTheme.CONTROL_BG;
-			border = GlassyTheme.CONTROL_BORDER;
+			bg = strong ? GlassyTheme.CONTROL_BG_STRONG : GlassyTheme.CONTROL_BG;
+			border = strong ? GlassyTheme.CONTROL_BORDER_STRONG : GlassyTheme.CONTROL_BORDER;
 		}
 
 		guiGraphics.fill(x, y, x + w, y + h, bg);
 		guiGraphics.renderOutline(x, y, w, h, border);
+		if (pressedVisual && isHovered) {
+			// Subtle inner shadow for a "pressed" feel.
+			guiGraphics.hLine(x + 1, x + w - 1, y + 1, 0x40000000);
+			guiGraphics.vLine(x + 1, y + 1, y + h - 1, 0x40000000);
+		}
 
 		Component msg = getMessage();
 		if (msg != null) {

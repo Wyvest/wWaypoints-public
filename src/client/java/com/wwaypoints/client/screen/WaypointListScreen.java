@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointClipboard;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WwTags;
 import com.wwaypoints.client.WwUiScale;
@@ -230,6 +231,7 @@ public class WaypointListScreen extends Screen {
 	private EditBox applyTagsCreateBox;
 	private EditBox applyTagsRenameBox;
 	private final List<net.minecraft.client.gui.components.AbstractWidget> applyTagsWidgets = new ArrayList<>();
+	private Waypoint.LabelType pressedLabelTypeButton;
 	private boolean marqueeActive;
 	private boolean marqueeDragging;
 	private boolean refreshRequested;
@@ -273,6 +275,7 @@ public class WaypointListScreen extends Screen {
 	private static final int UNDO_LIMIT = 50;
 	private final java.util.ArrayDeque<UndoState> undoStack = new java.util.ArrayDeque<>();
 	private final java.util.ArrayDeque<UndoState> redoStack = new java.util.ArrayDeque<>();
+	private boolean editUndoCaptured;
 
 	public WaypointListScreen() {
 		this(null);
@@ -422,7 +425,7 @@ public class WaypointListScreen extends Screen {
 		if (!tagFilterValues.contains(tagFilterId)) {
 			tagFilterId = TAG_FILTER_ALL;
 		}
-		tagFilterButton = new GlassyButton(listLeft + searchW + dimGap, searchY, tagW, dimBtnH, Component.literal(tagFilterButtonLabel(tagW)), this::toggleTagFilterMenu);
+		tagFilterButton = new GlassyButton(listLeft + searchW + dimGap, searchY, tagW, dimBtnH, Component.literal(tagFilterButtonLabel(tagW)), this::toggleTagFilterMenu, true);
 		addRenderableWidget(tagFilterButton);
 
 		menuDimension = DimensionOption.fromDimensionId(wWaypointsClient.getActiveDimensionId());
@@ -500,7 +503,12 @@ public class WaypointListScreen extends Screen {
 				return;
 			}
 			if (selected != null) {
-				selected.setName(v != null ? v.trim() : "");
+				String nextName = v != null ? v.trim() : "";
+				String priorName = selected.getName() != null ? selected.getName() : "";
+				if (!nextName.equals(priorName)) {
+					pushUndoStateForEditIfNeeded();
+					selected.setName(nextName);
+				}
 				if (selected.getType() == Waypoint.Type.CLUMP) {
 					wWaypointsClient.waypointManager.markClumpDisplayNamesDirty();
 				}
@@ -596,7 +604,7 @@ public class WaypointListScreen extends Screen {
 		registerDetailsScrollWidget(displayModeButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		iconButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, iconLabel(), this::toggleIcon);
+		iconButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, iconLabel(), this::toggleIcon, true);
 		addRenderableWidget(iconButton);
 		registerDetailsScrollWidget(iconButton, settingsY);
 		settingsY += btnH + rowGap;
@@ -606,34 +614,34 @@ public class WaypointListScreen extends Screen {
 			moreOptionsButton.setMessage(Component.literal(moreOptionsLabel()));
 			updateActionButtons();
 			layoutDetailsScrollWidgets();
-		});
+		}, true);
 		addRenderableWidget(moreOptionsButton);
 		registerDetailsScrollWidget(moreOptionsButton, settingsY);
 		settingsY += btnH + rowGap;
 		settingsY += settingsSectionGap;
 
-		showDistanceHeaderButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, showDistanceLabel(), this::toggleShowDistance);
+		showDistanceHeaderButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, showDistanceLabel(), this::toggleShowDistance, true);
 		addRenderableWidget(showDistanceHeaderButton);
 		registerDetailsScrollWidget(showDistanceHeaderButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		groupCollapseToggleButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, groupCollapseToggleLabel(), this::toggleGroupCollapseEnabled);
+		groupCollapseToggleButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, groupCollapseToggleLabel(), this::toggleGroupCollapseEnabled, true);
 		addRenderableWidget(groupCollapseToggleButton);
 		registerDetailsScrollWidget(groupCollapseToggleButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		ungroupButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, Component.literal("Ungroup"), this::ungroupSelected);
+		ungroupButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, Component.literal("Ungroup"), this::ungroupSelected, true);
 		addRenderableWidget(ungroupButton);
 		registerDetailsScrollWidget(ungroupButton, settingsY);
 		settingsY += btnH + rowGap;
 
-		showDistanceToggleButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, showDistanceLabel(), this::toggleShowDistance);
+		showDistanceToggleButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, showDistanceLabel(), this::toggleShowDistance, true);
 		addRenderableWidget(showDistanceToggleButton);
 		registerDetailsScrollWidget(showDistanceToggleButton, settingsY);
 		settingsY += btnH + rowGap;
 		settingsY += settingsSectionGap;
 
-		renderThroughBlocksButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, renderThroughBlocksLabel(), this::toggleRenderThroughBlocks);
+		renderThroughBlocksButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, renderThroughBlocksLabel(), this::toggleRenderThroughBlocks, true);
 		addRenderableWidget(renderThroughBlocksButton);
 		registerDetailsScrollWidget(renderThroughBlocksButton, settingsY);
 		settingsY += btnH + rowGap;
@@ -683,17 +691,17 @@ public class WaypointListScreen extends Screen {
 		btnH = baseBtnH;
 		int btnGap = 6;
 		int actionW = detailsWidth;
-		deleteButton = new GlassyButton(detailsLeft, y, actionW, btnH, Component.literal("Delete"), this::deleteSelected);
+		deleteButton = new GlassyButton(detailsLeft, y, actionW, btnH, Component.literal("Delete"), this::deleteSelected, true);
 
 		addRenderableWidget(deleteButton);
 		y += btnH + rowGap;
 
-		createButton = new GlassyButton(detailsLeft, y, actionW, btnH, Component.literal("Create"), this::primaryAction);
+		createButton = new GlassyButton(detailsLeft, y, actionW, btnH, Component.literal("Create"), this::primaryAction, true);
 		addRenderableWidget(createButton);
 		y += btnH + rowGap;
 
 		boolean splitClumpRow = detailsWidth >= 320;
-		clumpToggleButton = new GlassyButton(detailsLeft, y, splitClumpRow ? 160 : Math.min(220, detailsWidth), btnH, clumpToggleLabel(), this::toggleClump);
+		clumpToggleButton = new GlassyButton(detailsLeft, y, splitClumpRow ? 160 : Math.min(220, detailsWidth), btnH, clumpToggleLabel(), this::toggleClump, true);
 		addRenderableWidget(clumpToggleButton);
 
 		openClumpToggleButton = new GlassyButton(
@@ -702,7 +710,8 @@ public class WaypointListScreen extends Screen {
 			splitClumpRow ? 140 : Math.min(220, detailsWidth),
 			btnH,
 			openClumpLabel(),
-			this::toggleOpenClump
+			this::toggleOpenClump,
+			true
 		);
 		addRenderableWidget(openClumpToggleButton);
 		y += splitClumpRow ? (btnH + rowGap) : (btnH * 2 + rowGap * 2);
@@ -711,7 +720,7 @@ public class WaypointListScreen extends Screen {
 			if (this.minecraft != null) {
 				this.minecraft.setScreen(null);
 			}
-		});
+		}, true);
 		addRenderableWidget(closeButton);
 
 		int listControlsY = listTop + listHeight + 8;
@@ -722,6 +731,7 @@ public class WaypointListScreen extends Screen {
 			}
 			ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
 				if (confirmed) {
+					pushUndoState();
 					wWaypointsClient.waypointManager.clearUnlocked();
 					wWaypointsClient.saveWaypoints();
 					enterCreateMode(true);
@@ -730,9 +740,9 @@ public class WaypointListScreen extends Screen {
 					updateActionButtons();
 				}
 				this.minecraft.setScreen(this);
-			}, Component.literal("Clear unlocked waypoints?"), Component.literal("This cannot be undone."));
+			}, Component.literal("Clear unlocked waypoints?"), Component.literal("You can undo with Ctrl+Z."));
 				this.minecraft.setScreen(confirm);
-		});
+		}, true);
 		addRenderableWidget(clearUnlockedButton);
 
 		applySearchFilter();
@@ -795,6 +805,12 @@ public class WaypointListScreen extends Screen {
 		resumeSelectedId = null;
 
 		updateActionButtons();
+		editUndoCaptured = false;
+		if (!prevInitialized && nameField != null) {
+			setFocused(nameField);
+			nameField.setFocused(true);
+			nameField.setCursorPosition(nameField.getValue().length());
+		}
 	}
 
 	@Override
@@ -1193,7 +1209,7 @@ public class WaypointListScreen extends Screen {
 				if (this.minecraft != null) {
 					this.minecraft.setScreen(this);
 				}
-			}, Component.literal("Delete locked waypoints?"), Component.literal("Your selection includes locked waypoints, are you sure that you want to delete them?")));
+			}, Component.literal("Delete locked waypoints?"), Component.literal("Your selection includes locked waypoints, are you sure that you want to delete them? You can undo with Ctrl+Z.")));
 			return;
 		}
 		deleteSelectionInternal(selection);
@@ -1206,8 +1222,8 @@ public class WaypointListScreen extends Screen {
 		boolean hasLocked = selection.stream().anyMatch(Waypoint::isLocked);
 		String title = selection.size() == 1 ? "Delete waypoint?" : ("Delete " + selection.size() + " selected?");
 		String msg = hasLocked
-			? "Your selection includes locked waypoints. This cannot be undone."
-			: "This cannot be undone.";
+			? "Your selection includes locked waypoints. You can undo with Ctrl+Z."
+			: "You can undo with Ctrl+Z.";
 		this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
 			if (confirmed) {
 				deleteSelectionInternal(selection);
@@ -1227,13 +1243,256 @@ public class WaypointListScreen extends Screen {
 			if (entry == null || entry.groupHeader || entry.waypoint == null) {
 				continue;
 			}
-			if (entry.waypoint.getType() == Waypoint.Type.GROUP) {
-				continue;
-			}
 			multiSelectedIds.add(entry.waypoint.getId());
 		}
 		updateActionButtons();
 		rebuildList();
+	}
+
+	private List<Waypoint> currentSelection() {
+		if (!multiSelectedIds.isEmpty()) {
+			return getMultiSelectedWaypoints();
+		}
+		if (selected != null) {
+			return List.of(selected);
+		}
+		return List.of();
+	}
+
+	private java.util.Set<String> expandSelectionIdsForClipboard(List<Waypoint> selection) {
+		java.util.Set<String> ids = new java.util.HashSet<>();
+		if (selection == null || selection.isEmpty()) {
+			return ids;
+		}
+		java.util.ArrayDeque<String> groupQueue = new java.util.ArrayDeque<>();
+		for (Waypoint wp : selection) {
+			if (wp == null || wp.getId() == null) continue;
+			if (ids.add(wp.getId()) && wp.getType() == Waypoint.Type.GROUP) {
+				groupQueue.add(wp.getId());
+			}
+		}
+
+		while (!groupQueue.isEmpty()) {
+			String groupId = groupQueue.removeFirst();
+			GroupData group = wWaypointsClient.waypointManager.getGroupsByIdInternal().get(groupId);
+			if (group == null) continue;
+			for (String memberId : group.getMemberIds()) {
+				if (memberId == null || memberId.isBlank()) continue;
+				if (!ids.add(memberId)) continue;
+				Waypoint member = wWaypointsClient.waypointManager.getById(memberId);
+				if (member != null && member.getType() == Waypoint.Type.GROUP) {
+					groupQueue.add(memberId);
+				}
+			}
+		}
+		return ids;
+	}
+
+	private boolean copySelectionToClipboard() {
+		if (this.minecraft == null) {
+			return false;
+		}
+		List<Waypoint> selection = currentSelection();
+		if (selection.isEmpty()) {
+			return false;
+		}
+		java.util.Set<String> idsToCopy = expandSelectionIdsForClipboard(selection);
+		if (idsToCopy.isEmpty()) {
+			return false;
+		}
+
+		java.util.List<Waypoint> ordered = new java.util.ArrayList<>();
+		for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
+			if (wp != null && idsToCopy.contains(wp.getId())) {
+				ordered.add(wp);
+			}
+		}
+		String json = WaypointClipboard.toClipboardJson(
+			ordered,
+			wWaypointsClient.waypointManager.getClumpsByIdInternal(),
+			wWaypointsClient.waypointManager.getGroupsByIdInternal()
+		);
+		if (json == null || json.isBlank()) {
+			return false;
+		}
+		try {
+			this.minecraft.keyboardHandler.setClipboard(json);
+			showStatusToast("Copied " + ordered.size() + " waypoint" + (ordered.size() == 1 ? "" : "s") + ".");
+			return true;
+		} catch (Exception e) {
+			showStatusToast("Clipboard copy failed.");
+			return true;
+		}
+	}
+
+	private boolean tryPasteImportFromClipboard() {
+		if (this.minecraft == null) {
+			return false;
+		}
+		String text;
+		try {
+			text = this.minecraft.keyboardHandler.getClipboard();
+		} catch (Exception e) {
+			showStatusToast("Clipboard read failed.");
+			return true;
+		}
+		WaypointClipboard.Parsed parsed = WaypointClipboard.parse(text);
+		if (parsed == null || parsed.waypoints() == null || parsed.waypoints().isEmpty()) {
+			return false;
+		}
+
+		int count = parsed.waypoints().size();
+		String title = count == 1 ? "Import waypoint?" : ("Import " + count + " waypoints?");
+		String msg = "This will add waypoints to your current list.";
+		this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
+			if (confirmed) {
+				int imported = importWaypointsFromClipboardParsed(parsed);
+				if (imported > 0) {
+					showStatusToast("Imported " + imported + " waypoint" + (imported == 1 ? "" : "s") + ".");
+				} else {
+					showStatusToast("Import failed.");
+				}
+			}
+			if (this.minecraft != null) {
+				this.minecraft.setScreen(this);
+			}
+		}, Component.literal(title), Component.literal(msg)));
+		return true;
+	}
+
+	private int importWaypointsFromClipboardParsed(WaypointClipboard.Parsed parsed) {
+		if (parsed == null || parsed.waypoints() == null || parsed.waypoints().isEmpty()) {
+			return 0;
+		}
+		pushUndoState();
+
+		var mgr = wWaypointsClient.waypointManager;
+		java.util.List<Waypoint> newWaypoints = new java.util.ArrayList<>(mgr.getInternal());
+		java.util.Map<String, com.wwaypoints.client.TrapData> newTraps = new java.util.HashMap<>(mgr.getTrapsByIdInternal());
+		java.util.Map<String, com.wwaypoints.client.ClumpData> newClumps = new java.util.HashMap<>(mgr.getClumpsByIdInternal());
+		java.util.Map<String, GroupData> newGroups = new java.util.HashMap<>(mgr.getGroupsByIdInternal());
+
+		java.util.Map<String, String> idMap = new java.util.HashMap<>();
+		for (Waypoint src : parsed.waypoints()) {
+			if (src == null || src.getId() == null) continue;
+			idMap.put(src.getId(), java.util.UUID.randomUUID().toString());
+		}
+
+		java.util.Map<String, Waypoint> newWaypointByNewId = new java.util.HashMap<>();
+		java.util.List<Waypoint> imported = new java.util.ArrayList<>();
+		for (Waypoint src : parsed.waypoints()) {
+			if (src == null || src.getId() == null) continue;
+			String newId = idMap.get(src.getId());
+			if (newId == null) continue;
+			Waypoint dst = copyWaypointWithNewId(src, newId);
+			if (dst == null) continue;
+			newWaypointByNewId.put(newId, dst);
+			imported.add(dst);
+			newWaypoints.add(dst);
+		}
+		if (imported.isEmpty()) {
+			return 0;
+		}
+
+		for (Waypoint src : parsed.waypoints()) {
+			if (src == null || src.getId() == null) continue;
+			String newId = idMap.get(src.getId());
+			if (newId == null) continue;
+
+			if (src.getType() == Waypoint.Type.CLUMP) {
+				com.wwaypoints.client.ClumpData srcClump = parsed.clumpsById() != null ? parsed.clumpsById().get(src.getId()) : null;
+				com.wwaypoints.client.ClumpData dstClump = new com.wwaypoints.client.ClumpData(newId);
+				if (srcClump != null) {
+					dstClump.setOpen(srcClump.isOpen());
+					for (com.wwaypoints.client.ClumpData.Member m : srcClump.getMembersByPos().values()) {
+						if (m == null || m.pos() == null) continue;
+						BlockPos pos = new BlockPos(m.pos().getX(), m.pos().getY(), m.pos().getZ());
+						dstClump.putMember(new com.wwaypoints.client.ClumpData.Member(pos, m.name(), m.color(), m.iconId()));
+					}
+				} else {
+					dstClump.setOpen(true);
+				}
+
+				Waypoint dstWp = newWaypointByNewId.get(newId);
+				if (dstWp != null) {
+					dstClump.setAllColor(dstWp.getColor());
+					dstClump.setAllIcon(dstWp.getIconId());
+				}
+				newClumps.put(newId, dstClump);
+			}
+
+			if (src.getType() == Waypoint.Type.GROUP) {
+				GroupData srcGroup = parsed.groupsById() != null ? parsed.groupsById().get(src.getId()) : null;
+				GroupData dstGroup = new GroupData(newId);
+				if (srcGroup != null) {
+					dstGroup.setCollapseEnabled(srcGroup.isCollapseEnabled());
+					for (String memberId : srcGroup.getMemberIds()) {
+						if (memberId == null || memberId.isBlank()) continue;
+						String mapped = idMap.get(memberId);
+						if (mapped != null && !mapped.isBlank()) {
+							dstGroup.addMember(mapped);
+						}
+					}
+				}
+				newGroups.put(newId, dstGroup);
+			}
+		}
+
+		mgr.replaceAll(newWaypoints, newTraps, newClumps, newGroups);
+		wWaypointsClient.saveWaypoints();
+		applySearchFilter();
+
+		multiSelectedIds.clear();
+		for (Waypoint wp : imported) {
+			if (wp != null) {
+				multiSelectedIds.add(wp.getId());
+			}
+		}
+		updateActionButtons();
+		rebuildList();
+		requestRefresh();
+		return imported.size();
+	}
+
+	private static Waypoint copyWaypointWithNewId(Waypoint src, String newId) {
+		if (src == null || newId == null || newId.isBlank()) {
+			return null;
+		}
+		BlockPos pos = new BlockPos(src.getX(), src.getY(), src.getZ());
+		Waypoint dst = new Waypoint(newId, pos, src.getName(), src.getColor(), src.getIconId(), src.isLocked(), src.getType());
+		dst.setColorHsv(src.getHueDeg(), src.getSaturation(), src.getValue());
+		dst.setDisplayMode(src.getDisplayMode());
+		dst.setLabelType(src.getLabelType());
+		dst.setIconLabelMode(src.getIconLabelMode());
+		dst.setCustomTagIds(src.getCustomTagIds());
+
+		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
+		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
+		if (src.hasOutlineThicknessOverride()) dst.setOutlineThicknessOverride(src.getOutlineThicknessOverride());
+		if (src.hasIconScaleOverride()) dst.setIconScaleOverride(src.getIconScaleOverride());
+		if (src.hasShowDistanceOverride()) dst.setShowDistanceOverride(src.getShowDistanceOverride());
+		if (src.hasRenderThroughWallsOverride()) dst.setRenderThroughWallsOverride(src.getRenderThroughWallsOverride());
+
+		dst.setAutoSupplyDrop(src.isAutoSupplyDrop());
+		dst.setAutoPickWaypoint(src.isAutoPickWaypoint());
+		dst.setDeathWaypoint(src.isDeathWaypoint());
+		return dst;
+	}
+
+	private void clearTextInputFocus() {
+		if (nameField != null) nameField.setFocused(false);
+		if (xField != null) xField.setFocused(false);
+		if (yField != null) yField.setFocused(false);
+		if (zField != null) zField.setFocused(false);
+		if (searchBox != null) searchBox.setFocused(false);
+		if (applyTagsCreateBox != null) applyTagsCreateBox.setFocused(false);
+		if (applyTagsRenameBox != null) applyTagsRenameBox.setFocused(false);
+		setFocused(null);
+	}
+
+	private boolean isApplyTagsTextInputFocused() {
+		return (applyTagsCreateBox != null && applyTagsCreateBox.visible && applyTagsCreateBox.isFocused())
+			|| (applyTagsRenameBox != null && applyTagsRenameBox.visible && applyTagsRenameBox.isFocused());
 	}
 
 	private void pushUndoState() {
@@ -1244,12 +1503,21 @@ public class WaypointListScreen extends Screen {
 		redoStack.clear();
 	}
 
+	private void pushUndoStateForEditIfNeeded() {
+		if (editUndoCaptured) {
+			return;
+		}
+		pushUndoState();
+		editUndoCaptured = true;
+	}
+
 	private void undo() {
 		if (undoStack.isEmpty()) {
 			return;
 		}
 		redoStack.push(captureUndoState());
 		restoreUndoState(undoStack.pop());
+		editUndoCaptured = false;
 	}
 
 	private void redo() {
@@ -1261,6 +1529,7 @@ public class WaypointListScreen extends Screen {
 			undoStack.removeLast();
 		}
 		restoreUndoState(redoStack.pop());
+		editUndoCaptured = false;
 	}
 
 	private UndoState captureUndoState() {
@@ -1459,6 +1728,7 @@ public class WaypointListScreen extends Screen {
 		if (selection == null || selection.isEmpty()) {
 			return;
 		}
+		pushUndoState();
 		boolean lock = selection.stream().anyMatch(w -> w != null && !w.isLocked());
 		for (Waypoint waypoint : selection) {
 			if (waypoint == null) {
@@ -1478,6 +1748,7 @@ public class WaypointListScreen extends Screen {
 		if (groupId == null || selection.isEmpty()) {
 			return;
 		}
+		pushUndoState();
 		for (Waypoint waypoint : selection) {
 			wWaypointsClient.waypointManager.removeWaypointFromGroup(waypoint.getId());
 		}
@@ -1493,16 +1764,13 @@ public class WaypointListScreen extends Screen {
 		if (this.minecraft != null && this.minecraft.player != null) {
 			pos = this.minecraft.player.blockPosition().below();
 		}
+		pushUndoState();
 		Waypoint group = wWaypointsClient.waypointManager.createEmptyGroup("New Group", pos, currentColorRgb);
 		group.setColorHsv(currentHueDeg, currentSaturation, currentValue);
 		wWaypointsClient.saveWaypoints();
 		applySearchFilter();
 		rebuildList();
 		selectWaypoint(group);
-		if (nameField != null) {
-			nameField.setFocused(true);
-			nameField.setCursorPosition(nameField.getValue().length());
-		}
 	}
 
 	private void createQuickWaypointFromContext() {
@@ -1515,6 +1783,7 @@ public class WaypointListScreen extends Screen {
 			selectWaypoint(existing);
 			return;
 		}
+		pushUndoState();
 		String name = nameField != null ? nameField.getValue().trim() : "";
 		String iconId = createIconId;
 		if (createLabelType == Waypoint.LabelType.ICON && isDefaultIconId(iconId)) {
@@ -1749,6 +2018,7 @@ public class WaypointListScreen extends Screen {
 		selected = null;
 		selectedSnapshot = null;
 		dirty = false;
+		editUndoCaptured = false;
 		nameField.setValue("");
 		createDisplayMode = Waypoint.DisplayMode.BOTH;
 		showMoreOptions = false;
@@ -1772,9 +2042,6 @@ public class WaypointListScreen extends Screen {
 		}
 
 		updateActionButtons();
-		setFocused(nameField);
-		nameField.setFocused(true);
-		nameField.setCursorPosition(nameField.getValue().length());
 	}
 
 	private void enterCreateModeAt(BlockPos pos) {
@@ -1821,6 +2088,7 @@ public class WaypointListScreen extends Screen {
 		selected = waypoint;
 		selectedSnapshot = SelectedSnapshot.from(waypoint);
 		dirty = false;
+		editUndoCaptured = false;
 		showMoreOptions = false;
 
 		clearCreateCoordHints();
@@ -1855,11 +2123,6 @@ public class WaypointListScreen extends Screen {
 
 		updateActionButtons();
 		rebuildList();
-		if (nameField != null) {
-			setFocused(nameField);
-			nameField.setFocused(true);
-			nameField.setCursorPosition(nameField.getValue().length());
-		}
 	}
 
 	private String formatWaypointLabel(Waypoint waypoint) {
@@ -1953,11 +2216,6 @@ public class WaypointListScreen extends Screen {
 
 	private void setEditLabelType(Waypoint.LabelType type) {
 		Waypoint.LabelType next = (type != null && type != Waypoint.LabelType.NONE) ? type : Waypoint.LabelType.INITIAL;
-		if (next == Waypoint.LabelType.TEXT && nameField != null) {
-			setFocused(nameField);
-			nameField.setFocused(true);
-			nameField.setCursorPosition(nameField.getValue().length());
-		}
 		if (selected != null) {
 			if (selected.getLabelType() != next) {
 				pushUndoState();
@@ -2025,6 +2283,7 @@ public class WaypointListScreen extends Screen {
 		currentValue = Mth.clamp(value, 0.0f, 1.0f);
 		currentColorRgb = ColorUtil.hsvToRgb(currentHueDeg, currentSaturation, currentValue) & 0xFFFFFF;
 		if (applyToSelected && selected != null) {
+			pushUndoStateForEditIfNeeded();
 			selected.setColorHsv(currentHueDeg, currentSaturation, currentValue);
 			if (selected.getType() == Waypoint.Type.CLUMP) {
 				wWaypointsClient.waypointManager.syncClumpMembersAppearance(selected.getId(), selected.getColor(), selected.getIconId());
@@ -2182,34 +2441,34 @@ public class WaypointListScreen extends Screen {
 		WwConfig.PerWaypointEditorCustomization custom = wWaypointsClient.getConfig().perWaypointEditor;
 		boolean quickShowDistance = custom == null || custom.quickShowDistance;
 		boolean showDistanceQuick = (quickShowDistance || showMoreOptions);
-		showDistanceHeaderButton.visible = showIconMode && showDistanceQuick;
+		showDistanceHeaderButton.visible = showIconMode && showDistanceQuick && labelEnabled;
 		showDistanceHeaderButton.active = showIconMode && showDistanceQuick && labelEnabled;
 		showDistanceHeaderButton.setMessage(showDistanceLabel());
 
-		showDistanceToggleButton.visible = !showIconMode && showDistanceQuick;
+		showDistanceToggleButton.visible = !showIconMode && showDistanceQuick && labelEnabled;
 		showDistanceToggleButton.active = !showIconMode && showDistanceQuick && labelEnabled;
 		showDistanceToggleButton.setMessage(showDistanceLabel());
 
 		boolean showBlockSettings = selectedType != Waypoint.Type.GROUP;
 		boolean quickWalls = custom == null || custom.quickBlockThroughWalls;
-		renderThroughBlocksButton.visible = showBlockSettings && (quickWalls || showMoreOptions);
+		renderThroughBlocksButton.visible = showBlockSettings && blockEnabled && (quickWalls || showMoreOptions);
 		renderThroughBlocksButton.active = showBlockSettings && blockEnabled && (quickWalls || showMoreOptions);
 		renderThroughBlocksButton.setMessage(renderThroughBlocksLabel());
 
 		boolean quickFill = custom == null || custom.quickFillOpacity;
-		boolean showBlockFillOpacity = selectedType != Waypoint.Type.GROUP && (quickFill || showMoreOptions);
+		boolean showBlockFillOpacity = selectedType != Waypoint.Type.GROUP && blockEnabled && (quickFill || showMoreOptions);
 		blockFillOpacitySlider.visible = showBlockFillOpacity;
 		blockFillOpacitySlider.active = showBlockFillOpacity && blockEnabled;
 		blockFillOpacitySlider.refresh();
 
 		boolean quickThickness = custom == null || custom.quickOutlineThickness;
-		boolean showBlockThickness = selectedType != Waypoint.Type.GROUP && (quickThickness || showMoreOptions);
+		boolean showBlockThickness = selectedType != Waypoint.Type.GROUP && blockEnabled && (quickThickness || showMoreOptions);
 		outlineThicknessSlider.visible = showBlockThickness;
 		outlineThicknessSlider.active = showBlockThickness && blockEnabled;
 		outlineThicknessSlider.refresh();
 
 		boolean quickScale = custom == null || custom.quickLabelScale;
-		boolean showIconScale = selectedType != Waypoint.Type.GROUP && (quickScale || showMoreOptions);
+		boolean showIconScale = selectedType != Waypoint.Type.GROUP && labelEnabled && (quickScale || showMoreOptions);
 		iconScaleSlider.visible = showIconScale;
 		iconScaleSlider.active = showIconScale && labelEnabled;
 		iconScaleSlider.refresh();
@@ -2239,7 +2498,10 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 
-		selected.setPosition(newPos);
+		if (!newPos.equals(selected.getPosition())) {
+			pushUndoStateForEditIfNeeded();
+			selected.setPosition(newPos);
+		}
 		markDirty();
 		updateActionButtons();
 	}
@@ -2285,12 +2547,17 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		if (selected.isLocked()) {
+			if (wWaypointsClient.waypointManager.isClumpOpen(selected.getId())) {
+				pushUndoState();
+			}
 			wWaypointsClient.waypointManager.setClumpOpen(selected.getId(), false);
+			wWaypointsClient.saveWaypoints();
 			openClumpToggleButton.setMessage(openClumpLabel());
 			updateActionButtons();
 			return;
 		}
 		boolean open = wWaypointsClient.waypointManager.isClumpOpen(selected.getId());
+		pushUndoState();
 		wWaypointsClient.waypointManager.setClumpOpen(selected.getId(), !open);
 		wWaypointsClient.saveWaypoints();
 		openClumpToggleButton.setMessage(openClumpLabel());
@@ -2310,6 +2577,7 @@ public class WaypointListScreen extends Screen {
 		if (selected == null || selected.getType() != Waypoint.Type.GROUP) {
 			return;
 		}
+		pushUndoState();
 		GroupData data = wWaypointsClient.waypointManager.getGroupData(selected.getId());
 		if (data == null) {
 			data = new GroupData(selected.getId());
@@ -2331,6 +2599,7 @@ public class WaypointListScreen extends Screen {
 		if (group == null || group.getType() != Waypoint.Type.GROUP) {
 			return;
 		}
+		pushUndoState();
 		wWaypointsClient.waypointManager.ungroup(group);
 		wWaypointsClient.saveWaypoints();
 		enterCreateMode(true);
@@ -2633,6 +2902,7 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (target.getType() == Waypoint.Type.CLUMP) {
+			pushUndoState();
 			wWaypointsClient.waypointManager.unclump(target);
 			wWaypointsClient.saveWaypoints();
 			enterCreateMode(true);
@@ -2643,6 +2913,7 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (target.getType() == Waypoint.Type.NORMAL) {
+			pushUndoState();
 			Waypoint clump = wWaypointsClient.waypointManager.clumpFrom(target.getPosition());
 			if (clump == null) {
 				return;
@@ -2693,6 +2964,7 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 
+		pushUndoState();
 		Waypoint absorbed = wWaypointsClient.waypointManager.tryAbsorbIntoAdjacentOpenClump(pos, nameField.getValue() != null ? nameField.getValue().trim() : "");
 		if (absorbed != null) {
 			wWaypointsClient.saveWaypoints();
@@ -2756,22 +3028,8 @@ public class WaypointListScreen extends Screen {
 		if (GlassyDropdown.handleGlobalClick(event)) {
 			return true;
 		}
-		if (tagFilterMenuOpen) {
-			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleTagFilterMenuClick(event.x(), event.y())) {
-				return true;
-			}
-			boolean overMenu = isMouseOverTagFilterMenu(event.x(), event.y());
-			boolean overBtn = tagFilterButton != null && tagFilterButton.isMouseOver(event.x(), event.y());
-			if (!overMenu && !overBtn) {
-				tagFilterMenuOpen = false;
-				return true; // capture click (no click-through)
-			}
-			if (overMenu) {
-				return true;
-			}
-		}
-		if (contextMenuOpen) {
-			if (applyTagsMenuOpen && event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+		if (applyTagsMenuOpen) {
+			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
 				// Let the tag popup edit boxes consume the click without leaking to underlying widgets.
 				if (applyTagsCreateBox != null && applyTagsCreateBox.visible && applyTagsCreateBox.isMouseOver(event.x(), event.y())) {
 					applyTagsCreateBox.mouseClicked(event, doubleClick);
@@ -2787,7 +3045,32 @@ public class WaypointListScreen extends Screen {
 				if (isMouseOverApplyTagsMenu(event.x(), event.y())) {
 					return true;
 				}
+				// Click outside closes and is swallowed (no click-through).
+				closeApplyTagsMenu();
+				if (contextMenuOpen) {
+					closeContextMenu();
+				}
+				return true;
 			}
+			if (isMouseOverApplyTagsMenu(event.x(), event.y())) {
+				return true;
+			}
+		}
+		if (tagFilterMenuOpen) {
+			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleTagFilterMenuClick(event.x(), event.y())) {
+				return true;
+			}
+			boolean overMenu = isMouseOverTagFilterMenu(event.x(), event.y());
+			boolean overBtn = tagFilterButton != null && tagFilterButton.isMouseOver(event.x(), event.y());
+			if (!overMenu && !overBtn) {
+				tagFilterMenuOpen = false;
+				return true; // capture click (no click-through)
+			}
+			if (overMenu) {
+				return true;
+			}
+		}
+		if (contextMenuOpen) {
 			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleContextMenuClick(event.x(), event.y())) {
 				return true;
 			}
@@ -2840,6 +3123,7 @@ public class WaypointListScreen extends Screen {
 
 			ListEntry entry = entryAt(event.x(), event.y());
 			if (entry == null && isMouseOverList(event.x(), event.y())) {
+				clearTextInputFocus();
 				pendingListBlankClick = true;
 				pendingListBlankX = (int) event.x();
 				pendingListBlankY = (int) event.y();
@@ -2849,6 +3133,7 @@ public class WaypointListScreen extends Screen {
 			}
 			if (entry != null) {
 				pendingListBlankClick = false;
+				clearTextInputFocus();
 				boolean startDrag = onListEntryClick(entry, event.x());
 				if (startDrag) {
 					draggingEntry = entry;
@@ -2873,14 +3158,17 @@ public class WaypointListScreen extends Screen {
 			return false;
 		}
 		if (isMouseOverRect(mouseX, mouseY, labelTextX, labelButtonsY, labelButtonsW, labelButtonsH)) {
+			pressedLabelTypeButton = Waypoint.LabelType.TEXT;
 			setEditLabelType(Waypoint.LabelType.TEXT);
 			return true;
 		}
 		if (isMouseOverRect(mouseX, mouseY, labelIconX, labelButtonsY, labelButtonsW, labelButtonsH)) {
+			pressedLabelTypeButton = Waypoint.LabelType.ICON;
 			setEditLabelType(Waypoint.LabelType.ICON);
 			return true;
 		}
 		if (isMouseOverRect(mouseX, mouseY, labelInitialX, labelButtonsY, labelButtonsW, labelButtonsH)) {
+			pressedLabelTypeButton = Waypoint.LabelType.INITIAL;
 			setEditLabelType(Waypoint.LabelType.INITIAL);
 			return true;
 		}
@@ -2946,6 +3234,9 @@ public class WaypointListScreen extends Screen {
 			return false;
 		}
 		event = new MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			pressedLabelTypeButton = null;
+		}
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && fillOpacityHeaderDrag) {
 			fillOpacityHeaderDrag = false;
 			updateFillOpacityFromHeader(event.y(), true);
@@ -3138,10 +3429,20 @@ public class WaypointListScreen extends Screen {
 			GlassyDropdown.closeAnyMenu();
 			return true;
 		}
-		if (event != null && isCtrlHeld() && !(getFocused() instanceof EditBox)) {
+		if (event != null && isCtrlHeld() && !isApplyTagsTextInputFocused()) {
 			if (event.key() == GLFW.GLFW_KEY_A) {
 				selectAllInScope();
 				return true;
+			}
+			if (event.key() == GLFW.GLFW_KEY_C) {
+				if (copySelectionToClipboard()) {
+					return true;
+				}
+			}
+			if (event.key() == GLFW.GLFW_KEY_V) {
+				if (tryPasteImportFromClipboard()) {
+					return true;
+				}
 			}
 			if (event.key() == GLFW.GLFW_KEY_Z) {
 				if (isShiftHeld()) {
@@ -3171,6 +3472,7 @@ public class WaypointListScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 
 		WwConfig cfg = wWaypointsClient.getConfig();
+		boolean overlayOpen = applyTagsMenuOpen || contextMenuOpen || tagFilterMenuOpen || GlassyDropdown.isAnyMenuOpen();
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
@@ -3223,22 +3525,25 @@ public class WaypointListScreen extends Screen {
 		renderList(guiGraphics, mx, my);
 		renderDetailsScrollbar(guiGraphics);
 		renderStatusToast(guiGraphics);
+
+		guiGraphics.drawString(this.font, Component.literal("Waypoint List"), listLeft, sectionTitleY, 0xFFEAEAEA, false);
+		renderModeHint(guiGraphics);
+		if (!overlayOpen) {
+			renderLabelTypeHint(guiGraphics);
+			renderLabelTypeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
+		}
+
+		// Render any popups/menus last so nothing can overlap them.
 		if (tagFilterMenuOpen) {
 			renderTagFilterMenu(guiGraphics, mx, my);
 		}
 		if (contextMenuOpen) {
 			renderContextMenu(guiGraphics, mx, my);
 		}
+		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		if (applyTagsMenuOpen) {
 			renderApplyTagsMenu(guiGraphics, mx, my, delta);
 		}
-
-		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
-
-		guiGraphics.drawString(this.font, Component.literal("Waypoint List"), listLeft, sectionTitleY, 0xFFEAEAEA, false);
-		renderModeHint(guiGraphics);
-		renderLabelTypeHint(guiGraphics);
-		renderLabelTypeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		guiGraphics.pose().popMatrix();
 	}
 
@@ -3330,19 +3635,17 @@ public class WaypointListScreen extends Screen {
 		if (labelHintY <= 0) {
 			return;
 		}
+		if (!getCurrentEditDisplayMode().includesLabel()) {
+			return;
+		}
 		String msg;
-		Waypoint.DisplayMode dm = getCurrentEditDisplayMode();
-		if (!dm.includesLabel()) {
-			msg = "Label controls locked by Display Mode";
+		Waypoint.LabelType cur = getCurrentEditLabelType();
+		if (cur == Waypoint.LabelType.TEXT) {
+			msg = "Text = full name";
+		} else if (cur == Waypoint.LabelType.ICON) {
+			msg = "Icon = the chosen block icon";
 		} else {
-			Waypoint.LabelType cur = getCurrentEditLabelType();
-			if (cur == Waypoint.LabelType.TEXT) {
-				msg = "Text = full name";
-			} else if (cur == Waypoint.LabelType.ICON) {
-				msg = "Icon = the chosen block icon";
-			} else {
-				msg = "Initial = first letter (blank name uses W)";
-			}
+			msg = "Initial = first letter (blank name uses W)";
 		}
 		guiGraphics.drawString(this.font, Component.literal(msg), detailsLeft, labelHintY, 0xFF8FA0B3, false);
 	}
@@ -3355,36 +3658,37 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		Waypoint.LabelType cur = getCurrentEditLabelType();
-		renderLabelTypeButton(guiGraphics, labelTextX, labelButtonsY, "Text", cur == Waypoint.LabelType.TEXT, true, mouseX, mouseY);
-		renderLabelTypeButton(guiGraphics, labelIconX, labelButtonsY, "Icon", cur == Waypoint.LabelType.ICON, true, mouseX, mouseY);
-		renderLabelTypeButton(guiGraphics, labelInitialX, labelButtonsY, "Initial", cur == Waypoint.LabelType.INITIAL, true, mouseX, mouseY);
+		renderLabelTypeButton(guiGraphics, labelTextX, labelButtonsY, Waypoint.LabelType.TEXT, "Text", cur == Waypoint.LabelType.TEXT, true, mouseX, mouseY);
+		renderLabelTypeButton(guiGraphics, labelIconX, labelButtonsY, Waypoint.LabelType.ICON, "Icon", cur == Waypoint.LabelType.ICON, true, mouseX, mouseY);
+		renderLabelTypeButton(guiGraphics, labelInitialX, labelButtonsY, Waypoint.LabelType.INITIAL, "Initial", cur == Waypoint.LabelType.INITIAL, true, mouseX, mouseY);
 	}
 
-	private void renderLabelTypeButton(GuiGraphics guiGraphics, int x, int y, String label, boolean selected, boolean enabled, int mouseX, int mouseY) {
+	private void renderLabelTypeButton(GuiGraphics guiGraphics, int x, int y, Waypoint.LabelType type, String label, boolean selected, boolean enabled, int mouseX, int mouseY) {
 		boolean hovered = isMouseOverRect(mouseX, mouseY, x, y, labelButtonsW, labelButtonsH);
+		boolean pressed = pressedLabelTypeButton != null && pressedLabelTypeButton == type && hovered;
 		int bg;
 		int border;
 		int text;
-		if (selected) {
-			bg = 0x80202020;
-			border = 0x80FFFFFF;
+		if (selected || pressed) {
+			bg = GlassyTheme.CONTROL_BG_STRONG_PRESSED;
+			border = GlassyTheme.CONTROL_BORDER_STRONG_HOVER;
 			text = 0xFFFFFFFF;
 		} else if (!enabled) {
 			bg = 0x30101010;
 			border = 0x30FFFFFF;
 			text = 0xFF777777;
 		} else if (hovered) {
-			bg = 0x60202020;
-			border = 0x60FFFFFF;
+			bg = GlassyTheme.CONTROL_BG_STRONG_HOVER;
+			border = GlassyTheme.CONTROL_BORDER_STRONG_HOVER;
 			text = 0xFFFFFFFF;
 		} else {
-			bg = 0x40101010;
-			border = 0x40FFFFFF;
+			bg = GlassyTheme.CONTROL_BG_STRONG;
+			border = GlassyTheme.CONTROL_BORDER_STRONG;
 			text = 0xFFCCCCCC;
 		}
 		guiGraphics.fill(x, y, x + labelButtonsW, y + labelButtonsH, bg);
 		guiGraphics.renderOutline(x, y, labelButtonsW, labelButtonsH, border);
-		if (selected) {
+		if (selected || pressed) {
 			// Subtle inner shadow for a "pressed" feel.
 			guiGraphics.hLine(x + 1, x + labelButtonsW - 1, y + 1, 0x40000000);
 			guiGraphics.vLine(x + 1, y + 1, y + labelButtonsH - 1, 0x40000000);
@@ -3509,15 +3813,13 @@ public class WaypointListScreen extends Screen {
 				((blockFillOpacitySlider != null && blockFillOpacitySlider.visible) ? blockFillOpacitySlider :
 					((outlineThicknessSlider != null && outlineThicknessSlider.visible) ? outlineThicknessSlider : null));
 
-		if (labelAnchor != null) {
+		if (labelEnabled && labelAnchor != null) {
 			int y = labelAnchor.getY() - 12;
-			String title = labelEnabled ? "Label" : "Label (locked by Display Mode)";
-			guiGraphics.drawString(this.font, Component.literal(title), detailsScrollLeft, y, labelEnabled ? 0xFF4C9AFF : 0xFF8FA0B3, false);
+			guiGraphics.drawString(this.font, Component.literal("Label"), detailsScrollLeft, y, 0xFF4C9AFF, false);
 		}
-		if (blockAnchor != null) {
+		if (blockEnabled && blockAnchor != null) {
 			int y = blockAnchor.getY() - 12;
-			String title = blockEnabled ? "Block" : "Block (locked by Display Mode)";
-			guiGraphics.drawString(this.font, Component.literal(title), detailsScrollLeft, y, blockEnabled ? 0xFF4C9AFF : 0xFF8FA0B3, false);
+			guiGraphics.drawString(this.font, Component.literal("Block"), detailsScrollLeft, y, 0xFF4C9AFF, false);
 		}
 
 		guiGraphics.disableScissor();
@@ -3836,6 +4138,7 @@ public class WaypointListScreen extends Screen {
 		int pct = Mth.clamp(value, 0, 100);
 		long now = System.currentTimeMillis();
 		if (selected != null) {
+			pushUndoStateForEditIfNeeded();
 			if (pct == global) {
 				selected.clearFillOpacityPercentOverride();
 			} else {
@@ -3871,6 +4174,7 @@ public class WaypointListScreen extends Screen {
 		int pct = Mth.clamp(value, 0, 100);
 		long now = System.currentTimeMillis();
 		if (selected != null) {
+			pushUndoStateForEditIfNeeded();
 			if (pct == global) {
 				selected.clearOutlineOpacityPercentOverride();
 			} else {
@@ -4835,6 +5139,9 @@ public class WaypointListScreen extends Screen {
 		guiGraphics.fill(menuX, menuY, menuX + width, menuY + 1, 0xFF4C9AFF);
 		guiGraphics.fill(menuX, menuY + height - 1, menuX + width, menuY + height, 0xFF4C9AFF);
 
+		// Clip the popup so nothing (including text fields) can draw outside its bounds.
+		guiGraphics.enableScissor(sc(menuX), sc(menuY), scCeil(menuX + width), scCeil(menuY + height));
+
 		int innerX = menuX + contextHpad;
 		int createBtnW = 18;
 		int createBtnX0 = menuX + width - contextHpad - createBtnW;
@@ -4910,6 +5217,7 @@ public class WaypointListScreen extends Screen {
 			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
 			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
 		}
+		guiGraphics.disableScissor();
 		guiGraphics.pose().popMatrix();
 	}
 

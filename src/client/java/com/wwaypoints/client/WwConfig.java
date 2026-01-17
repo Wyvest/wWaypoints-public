@@ -136,8 +136,6 @@ public class WwConfig {
 
 	/** 0-100; how dark the menu backdrop is behind wWaypoints screens. */
 	public int menuBackgroundDarknessPercent = 55;
-	/** 0-10; how much blur to apply behind wWaypoints screens (0 = off). */
-	public float menuBackgroundBlur = 6.0f;
 
 	/** 0-100; label background opacity */
 	public int labelOpacityPercent = 50;

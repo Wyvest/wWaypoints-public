@@ -412,7 +412,8 @@ public class WaypointListScreen extends Screen {
 			dimBtnH,
 			List.of(DimensionOption.values()),
 			menuDimension,
-			v -> v != null ? ("Dim: " + v.label) : "",
+			v -> v != null ? v.label : "",
+			v -> v != null ? v.icon : null,
 			value -> {
 				menuDimension = value != null ? value : DimensionOption.OVERWORLD;
 				wWaypointsClient.setWaypointMenuDimensionOverride(menuDimension.dimensionId);
@@ -533,9 +534,10 @@ public class WaypointListScreen extends Screen {
 		settingsPanelWidth = Math.max(0, (detailsLeft + detailsWidth) - settingsPanelX);
 		settingsPanelY = hsvSquareY;
 		settingsPanelHeight = Math.max(0, hsvSquareSize);
-		settingsHeaderHeight = 0;
-		detailsScrollLeft = settingsPanelX;
-		detailsScrollWidth = settingsPanelWidth;
+		settingsHeaderHeight = 22;
+		int settingsPad = 8;
+		detailsScrollLeft = settingsPanelX + settingsPad;
+		detailsScrollWidth = Math.max(0, settingsPanelWidth - settingsPad * 2);
 		detailsScrollWidgets.clear();
 		detailsScrollBaseY.clear();
 		detailsScrollDesiredVisible.clear();
@@ -544,10 +546,11 @@ public class WaypointListScreen extends Screen {
 		detailsScrollTop = settingsPanelY + settingsHeaderHeight;
 		detailsScrollBottom = settingsPanelY + settingsPanelHeight;
 
-		int settingsX = settingsPanelX;
+		int settingsX = detailsScrollLeft;
 		int settingsW = Math.max(0, detailsScrollWidth);
 		int btnH = baseBtnH;
 		int settingsY = detailsScrollTop;
+		int settingsSectionGap = Math.max(6, rowGap + 2);
 		settingsBtnH = btnH;
 		settingsRowGap = rowGap;
 
@@ -556,7 +559,7 @@ public class WaypointListScreen extends Screen {
 			settingsY,
 			settingsW,
 			btnH,
-			List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY, Waypoint.DisplayMode.HIDDEN),
+			List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY),
 			getCurrentEditDisplayMode(),
 			v -> "Display Mode: " + switch (v) {
 				case BOTH -> "Block + Label";
@@ -589,6 +592,7 @@ public class WaypointListScreen extends Screen {
 		addRenderableWidget(moreOptionsButton);
 		registerDetailsScrollWidget(moreOptionsButton, settingsY);
 		settingsY += btnH + rowGap;
+		settingsY += settingsSectionGap;
 
 		showDistanceHeaderButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, showDistanceLabel(), this::toggleShowDistance);
 		addRenderableWidget(showDistanceHeaderButton);
@@ -609,6 +613,7 @@ public class WaypointListScreen extends Screen {
 		addRenderableWidget(showDistanceToggleButton);
 		registerDetailsScrollWidget(showDistanceToggleButton, settingsY);
 		settingsY += btnH + rowGap;
+		settingsY += settingsSectionGap;
 
 		renderThroughBlocksButton = new GlassyButton(settingsX, settingsY, settingsW, btnH, renderThroughBlocksLabel(), this::toggleRenderThroughBlocks);
 		addRenderableWidget(renderThroughBlocksButton);
@@ -830,6 +835,9 @@ public class WaypointListScreen extends Screen {
 		filteredIds.clear();
 		for (Waypoint wp : results) {
 			if (wp.getType() == Waypoint.Type.NORMAL || wp.getType() == Waypoint.Type.CLUMP || wp.getType() == Waypoint.Type.GROUP) {
+				if (isHiddenByTag(wp) && !WwTags.BUILTIN_HIDDEN.equals(tagFilterId)) {
+					continue;
+				}
 				if (tagFilterId != null && !TAG_FILTER_ALL.equals(tagFilterId) && !WwTags.matches(wp, tagFilterId)) {
 					continue;
 				}
@@ -1660,9 +1668,11 @@ public class WaypointListScreen extends Screen {
 
 	private Waypoint.DisplayMode getCurrentEditDisplayMode() {
 		if (selected != null) {
-			return selected.getDisplayMode();
+			Waypoint.DisplayMode dm = selected.getDisplayMode();
+			return dm == Waypoint.DisplayMode.HIDDEN ? Waypoint.DisplayMode.BOTH : dm;
 		}
-		return createDisplayMode != null ? createDisplayMode : Waypoint.DisplayMode.BOTH;
+		Waypoint.DisplayMode dm = createDisplayMode != null ? createDisplayMode : Waypoint.DisplayMode.BOTH;
+		return dm == Waypoint.DisplayMode.HIDDEN ? Waypoint.DisplayMode.BOTH : dm;
 	}
 
 	private boolean isCurrentNameBlank() {
@@ -1717,6 +1727,9 @@ public class WaypointListScreen extends Screen {
 
 	private void setEditDisplayMode(Waypoint.DisplayMode mode) {
 		Waypoint.DisplayMode next = mode != null ? mode : Waypoint.DisplayMode.BOTH;
+		if (next == Waypoint.DisplayMode.HIDDEN) {
+			next = Waypoint.DisplayMode.BOTH;
+		}
 		if (selected != null) {
 			selected.setDisplayMode(next);
 			if (next.includesLabel() && selected.getLabelType() == Waypoint.LabelType.NONE) {
@@ -1767,20 +1780,21 @@ public class WaypointListScreen extends Screen {
 		return "More options: " + (showMoreOptions ? "ON" : "OFF");
 	}
 
+	private static boolean isHiddenByTag(Waypoint waypoint) {
+		if (waypoint == null) {
+			return false;
+		}
+		// Legacy fallback: older saves may still use displayMode HIDDEN; treat as hidden and migrate on save.
+		return waypoint.hasCustomTagId(WwTags.BUILTIN_HIDDEN) || waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN;
+	}
+
 	private void openTagsEditor() {
 		if (this.minecraft == null) {
 			return;
 		}
 		Waypoint target = selected;
 		List<String> current = new ArrayList<>(target != null ? target.getCustomTagIds() : createCustomTagIds);
-		List<String> auto = new ArrayList<>();
-		if (target != null) {
-			for (String id : WwTags.BUILTIN_TAG_IDS) {
-				if (WwTags.matches(target, id)) {
-					auto.add(id);
-				}
-			}
-		}
+		List<String> auto = target != null ? WwTags.autoTagsForWaypoint(target) : List.of();
 		this.minecraft.setScreen(new WaypointTagsScreen(this, current, auto, ids -> {
 			if (target != null) {
 				target.setCustomTagIds(ids);
@@ -2828,22 +2842,6 @@ public class WaypointListScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 
 		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null && this.minecraft != null && this.minecraft.options != null) {
-			int desiredBlur = (int) Math.round(Mth.clamp(cfg.menuBackgroundBlur, 0.0f, 10.0f));
-			if (desiredBlur > 0) {
-				int prevBlur = this.minecraft.options.getMenuBackgroundBlurriness();
-				try {
-					this.minecraft.options.menuBackgroundBlurriness().set(desiredBlur);
-					this.renderBlurredBackground(guiGraphics);
-				} catch (Throwable ignored) {
-				} finally {
-					try {
-						this.minecraft.options.menuBackgroundBlurriness().set(prevBlur);
-					} catch (Throwable ignored) {
-					}
-				}
-			}
-		}
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
@@ -3103,8 +3101,10 @@ public class WaypointListScreen extends Screen {
 		int y1 = settingsPanelY + settingsPanelHeight + 4;
 		guiGraphics.fill(x0, y0, x1, y1, GlassyTheme.PANEL_BG);
 		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, GlassyTheme.PANEL_BORDER);
-		guiGraphics.fill(x0, y0, x1, y0 + 18, GlassyTheme.PANEL_HEADER_BG);
-		guiGraphics.drawString(this.font, Component.literal("Waypoint settings"), settingsPanelX, y0 + 4, GlassyTheme.TEXT_MUTED, false);
+		int headerH = Math.max(18, settingsHeaderHeight);
+		guiGraphics.fill(x0, y0, x1, y0 + headerH, GlassyTheme.PANEL_HEADER_BG);
+		int headerTextY = y0 + Math.max(0, (headerH - this.font.lineHeight) / 2);
+		guiGraphics.drawString(this.font, Component.literal("Waypoint settings"), settingsPanelX + 6, headerTextY, GlassyTheme.TEXT_MUTED, false);
 
 		// Boxed layout for Icon + Distance controls (render behind widgets, using their current on-screen positions).
 		if (getCurrentEditLabelType() == Waypoint.LabelType.ICON) {
@@ -3155,12 +3155,12 @@ public class WaypointListScreen extends Screen {
 						((outlineThicknessSlider != null && outlineThicknessSlider.visible) ? outlineThicknessSlider : null)));
 
 		if (labelAnchor != null) {
-			int y = labelAnchor.getY() - 10;
+			int y = labelAnchor.getY() - 12;
 			String title = labelEnabled ? "Label" : "Label (locked by Display Mode)";
 			guiGraphics.drawString(this.font, Component.literal(title), detailsScrollLeft, y, labelEnabled ? 0xFF4C9AFF : 0xFF8FA0B3, false);
 		}
 		if (blockAnchor != null) {
-			int y = blockAnchor.getY() - 10;
+			int y = blockAnchor.getY() - 12;
 			String title = blockEnabled ? "Block" : "Block (locked by Display Mode)";
 			guiGraphics.drawString(this.font, Component.literal(title), detailsScrollLeft, y, blockEnabled ? 0xFF4C9AFF : 0xFF8FA0B3, false);
 		}
@@ -3775,6 +3775,12 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (hasSelection) {
+			boolean anyHideable = selection.stream().anyMatch(WaypointListScreen::isHideableInList);
+			if (anyHideable) {
+				boolean allHidden = selection.stream().filter(WaypointListScreen::isHideableInList).allMatch(WaypointListScreen::isHiddenByTag);
+				contextMenuActions.add(new ContextAction(allHidden ? "Unhide" : "Hide", false, () -> setHiddenTag(selection, !allHidden)));
+			}
+
 			boolean allLocked = selection.stream().allMatch(Waypoint::isLocked);
 			contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> toggleLockSelection(selection)));
 
@@ -3801,6 +3807,47 @@ public class WaypointListScreen extends Screen {
 		contextMenuX = mouseX;
 		contextMenuY = mouseY;
 		contextMenuOpen = true;
+	}
+
+	private static boolean isHideableInList(Waypoint waypoint) {
+		if (waypoint == null) {
+			return false;
+		}
+		return waypoint.getType() == Waypoint.Type.NORMAL || waypoint.getType() == Waypoint.Type.CLUMP;
+	}
+
+	private void setHiddenTag(List<Waypoint> selection, boolean hidden) {
+		if (selection == null || selection.isEmpty()) {
+			return;
+		}
+		boolean changed = false;
+		for (Waypoint wp : selection) {
+			if (!isHideableInList(wp)) continue;
+			if (hidden) {
+				if (!wp.hasCustomTagId(WwTags.BUILTIN_HIDDEN)) {
+					wp.addCustomTagId(WwTags.BUILTIN_HIDDEN);
+					changed = true;
+				}
+			} else {
+				if (wp.hasCustomTagId(WwTags.BUILTIN_HIDDEN)) {
+					wp.removeCustomTagId(WwTags.BUILTIN_HIDDEN);
+					changed = true;
+				}
+			}
+		}
+		if (!changed) {
+			return;
+		}
+		markDirty();
+		wWaypointsClient.saveWaypoints();
+		// If the current filter would hide the updated items, clear selection to avoid dangling state.
+		if ((hidden && !WwTags.BUILTIN_HIDDEN.equals(tagFilterId)) || (!hidden && WwTags.BUILTIN_HIDDEN.equals(tagFilterId))) {
+			selected = null;
+			selectedSnapshot = null;
+			clearMultiSelection();
+		}
+		refreshWaypointsList();
+		requestRefresh();
 	}
 
 	private void openTemplatePicker() {

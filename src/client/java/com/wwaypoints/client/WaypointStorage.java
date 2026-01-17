@@ -254,6 +254,13 @@ public class WaypointStorage {
 			labelType = Waypoint.LabelType.INITIAL;
 		}
 
+		// Migration: "HIDDEN" is no longer a display style. Convert it into a stored tag.
+		if (displayMode == Waypoint.DisplayMode.HIDDEN) {
+			waypoint.addCustomTagId(WwTags.BUILTIN_HIDDEN);
+			// Restore a sensible non-hidden mode for when the tag is removed later.
+			displayMode = Waypoint.DisplayMode.BOTH;
+		}
+
 		waypoint.setDisplayMode(displayMode);
 		waypoint.setLabelType(labelType);
 		waypoint.setIconLabelMode(iconLabelMode);

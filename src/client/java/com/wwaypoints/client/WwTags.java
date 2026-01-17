@@ -26,6 +26,16 @@ public final class WwTags {
 		BUILTIN_HOPLITE
 	);
 
+	/** Built-in tags that are auto-derived and not user-toggleable. */
+	public static final List<String> AUTO_BUILTIN_TAG_IDS = List.of(
+		BUILTIN_NORMAL_WAYPOINTS,
+		BUILTIN_CLUMPS,
+		BUILTIN_LABEL_ONLY,
+		BUILTIN_BLOCK_ONLY,
+		BUILTIN_DEATH_WAYPOINTS,
+		BUILTIN_HOPLITE
+	);
+
 	private WwTags() {
 	}
 
@@ -36,6 +46,10 @@ public final class WwTags {
 	public static boolean matches(Waypoint waypoint, String tagId) {
 		if (waypoint == null || tagId == null || tagId.isBlank()) {
 			return false;
+		}
+		// Hidden is a real stored tag (user-toggleable), not an auto-derived style.
+		if (tagId.equals(BUILTIN_HIDDEN)) {
+			return waypoint.hasCustomTagId(BUILTIN_HIDDEN) || waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN;
 		}
 		if (!isBuiltinTag(tagId)) {
 			return waypoint.hasCustomTagId(tagId);
@@ -56,9 +70,6 @@ public final class WwTags {
 		if (tagId.equals(BUILTIN_BLOCK_ONLY)) {
 			return waypoint.getDisplayMode() == Waypoint.DisplayMode.BLOCK_ONLY;
 		}
-		if (tagId.equals(BUILTIN_HIDDEN)) {
-			return waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN;
-		}
 		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) {
 			return waypoint.isDeathWaypoint();
 		}
@@ -66,6 +77,19 @@ public final class WwTags {
 			return waypoint.isAutoSupplyDrop() || wWaypointsClient.isAutoPickWaypoint(waypoint);
 		}
 		return false;
+	}
+
+	public static List<String> autoTagsForWaypoint(Waypoint waypoint) {
+		if (waypoint == null) {
+			return List.of();
+		}
+		List<String> out = new ArrayList<>();
+		for (String id : AUTO_BUILTIN_TAG_IDS) {
+			if (matchesBuiltin(waypoint, id)) {
+				out.add(id);
+			}
+		}
+		return out;
 	}
 
 	public static List<String> allTagIds(WwConfig cfg) {

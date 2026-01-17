@@ -238,6 +238,10 @@ public final class WaypointWorldRenderer {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
 					continue;
 				}
+				// Hidden is a stored tag (not a render style). Keep legacy displayMode fallback for safety.
+				if (waypoint.hasCustomTagId(WwTags.BUILTIN_HIDDEN) || waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
+					continue;
+				}
 				if (!waypoint.getDisplayMode().includesBlock()) {
 					continue;
 				}

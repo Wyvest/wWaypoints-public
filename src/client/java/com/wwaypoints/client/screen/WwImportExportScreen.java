@@ -146,22 +146,6 @@ public final class WwImportExportScreen extends Screen {
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null && this.minecraft != null && this.minecraft.options != null) {
-			int desiredBlur = (int) Math.round(Mth.clamp(cfg.menuBackgroundBlur, 0.0f, 10.0f));
-			if (desiredBlur > 0) {
-				int prevBlur = this.minecraft.options.getMenuBackgroundBlurriness();
-				try {
-					this.minecraft.options.menuBackgroundBlurriness().set(desiredBlur);
-					this.renderBlurredBackground(guiGraphics);
-				} catch (Throwable ignored) {
-				} finally {
-					try {
-						this.minecraft.options.menuBackgroundBlurriness().set(prevBlur);
-					} catch (Throwable ignored) {
-					}
-				}
-			}
-		}
 		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 60;
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
@@ -405,4 +389,3 @@ public final class WwImportExportScreen extends Screen {
 		return true;
 	}
 }
-

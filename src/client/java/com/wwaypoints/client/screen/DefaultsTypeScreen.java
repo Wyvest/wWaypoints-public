@@ -78,7 +78,7 @@ public final class DefaultsTypeScreen extends Screen {
 		int gap = 6;
 
 		CycleButton.Builder<Waypoint.DisplayMode> dmBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH);
-		dmBuilder.withValues(List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY, Waypoint.DisplayMode.HIDDEN));
+		dmBuilder.withValues(List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY));
 		displayMode = dmBuilder.create(x, y, w, btnH, Component.literal("Display Mode"), (b, v) -> {
 			d.displayMode = v;
 			if ((v == Waypoint.DisplayMode.BOTH || v == Waypoint.DisplayMode.LABEL_ONLY) && (d.labelType == null || d.labelType == Waypoint.LabelType.NONE)) {

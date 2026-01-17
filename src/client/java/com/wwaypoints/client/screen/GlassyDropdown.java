@@ -7,6 +7,7 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 import java.util.Objects;
@@ -17,6 +18,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 
 	private final List<T> values;
 	private final Function<T, String> labeler;
+	private final Function<T, ItemStack> iconer;
 	private final java.util.function.Consumer<T> onChanged;
 	private T value;
 
@@ -30,10 +32,25 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 	) {}
 
 	public GlassyDropdown(int x, int y, int w, int h, List<T> values, T initialValue, Function<T, String> labeler, java.util.function.Consumer<T> onChanged) {
+		this(x, y, w, h, values, initialValue, labeler, null, onChanged);
+	}
+
+	public GlassyDropdown(
+		int x,
+		int y,
+		int w,
+		int h,
+		List<T> values,
+		T initialValue,
+		Function<T, String> labeler,
+		Function<T, ItemStack> iconer,
+		java.util.function.Consumer<T> onChanged
+	) {
 		super(x, y, w, h, Component.empty());
 		this.values = values != null ? values : List.of();
 		this.value = initialValue;
 		this.labeler = labeler != null ? labeler : (v -> v != null ? v.toString() : "");
+		this.iconer = iconer;
 		this.onChanged = onChanged;
 	}
 
@@ -48,6 +65,18 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 	private String labelFor(T v) {
 		String s = labeler.apply(v);
 		return s != null ? s : "";
+	}
+
+	private ItemStack iconFor(T v) {
+		if (iconer == null) {
+			return null;
+		}
+		try {
+			ItemStack stack = iconer.apply(v);
+			return (stack == null || stack.isEmpty()) ? null : stack;
+		} catch (Exception ignored) {
+			return null;
+		}
 	}
 
 	private boolean isMenuOpen() {
@@ -195,6 +224,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		guiGraphics.renderOutline(x, y, w, h, GlassyTheme.PANEL_BORDER_STRONG);
 
 		Minecraft mc = Minecraft.getInstance();
+		int textYPad = Math.max(0, (menu.rowH - mc.font.lineHeight) / 2);
 		int visible = menuVisibleRows(menu);
 		int rowY = y + 3;
 		for (int i = 0; i < visible; i++) {
@@ -210,8 +240,17 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 			} else if (hovered) {
 				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, GlassyTheme.ROW_HOVER_BG);
 			}
+			ItemStack icon = owner.iconFor(v);
+			int textX = x + 8;
+			if (icon != null) {
+				try {
+					guiGraphics.renderItem(icon, x + 4, rowY + (menu.rowH - 16) / 2);
+				} catch (Exception ignored) {
+				}
+				textX = x + 24;
+			}
 			String text = owner.labelFor(v);
-			guiGraphics.drawString(mc.font, Component.literal(text), x + 8, rowY + (menu.rowH - 8) / 2, GlassyTheme.TEXT, false);
+			guiGraphics.drawString(mc.font, Component.literal(text), textX, rowY + textYPad, GlassyTheme.TEXT, false);
 			rowY += menu.rowH;
 		}
 
@@ -244,7 +283,8 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		int w = menu.w;
 		for (Object v : owner.values) {
 			String s = typed.labelFor(v);
-			w = Math.max(w, mc.font.width(s) + 16);
+			int extra = typed.iconFor(v) != null ? 20 : 0;
+			w = Math.max(w, mc.font.width(s) + 16 + extra);
 		}
 		return Math.max(menu.w, w);
 	}
@@ -280,14 +320,24 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		guiGraphics.fill(x, y, x + w, y + h, bg);
 		guiGraphics.renderOutline(x, y, w, h, border);
 
-		String label = labelFor(value);
 		Minecraft mc = Minecraft.getInstance();
+		ItemStack icon = iconFor(value);
+		int iconPad = icon != null ? 18 : 0;
+		if (icon != null) {
+			try {
+				guiGraphics.renderItem(icon, x + 4, y + (h - 16) / 2);
+			} catch (Exception ignored) {
+			}
+		}
+
+		String label = labelFor(value);
 		int textW = mc.font.width(label);
-		int maxW = Math.max(0, w - 18);
+		int maxW = Math.max(0, w - 18 - 6 - iconPad);
 		if (textW > maxW && maxW > mc.font.width("…")) {
 			label = mc.font.plainSubstrByWidth(label, maxW - mc.font.width("…")) + "…";
 		}
-		guiGraphics.drawString(mc.font, Component.literal(label), x + 6, y + (h - 8) / 2, active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
+		int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
+		guiGraphics.drawString(mc.font, Component.literal(label), x + 6 + iconPad, textY, active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
 
 		// caret
 		int cx = x + w - 10;

@@ -77,9 +77,9 @@ public class WwSettingsScreen extends Screen {
 			new SidebarEntry(Page.DEFAULTS_GROUP, 1),
 			new SidebarEntry(Page.QUICK_SETTINGS, 0),
 			new SidebarEntry(Page.TEMPLATES, 0),
-			new SidebarEntry(Page.TEMPLATES_TAGS, 1),
+			new SidebarEntry(Page.TEMPLATES_TAGS, 0),
 			new SidebarEntry(Page.HOPLITE, 0),
-			new SidebarEntry(Page.HOPLITE_EXTRAS, 1),
+			new SidebarEntry(Page.HOPLITE_EXTRAS, 0),
 			new SidebarEntry(Page.IMPORT, 0),
 			new SidebarEntry(Page.ADVANCED, 0)
 		);
@@ -320,23 +320,6 @@ public class WwSettingsScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 
 		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null && this.minecraft != null && this.minecraft.options != null) {
-			int desiredBlur = (int) Math.round(Mth.clamp(cfg.menuBackgroundBlur, 0.0f, 10.0f));
-			if (desiredBlur > 0) {
-				int prevBlur = this.minecraft.options.getMenuBackgroundBlurriness();
-				try {
-					this.minecraft.options.menuBackgroundBlurriness().set(desiredBlur);
-					this.renderBlurredBackground(guiGraphics);
-				} catch (Throwable ignored) {
-				} finally {
-					try {
-						this.minecraft.options.menuBackgroundBlurriness().set(prevBlur);
-					} catch (Throwable ignored) {
-					}
-				}
-			}
-		}
-
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 55;
@@ -588,6 +571,27 @@ public class WwSettingsScreen extends Screen {
 			case GENERAL -> {
 				y = addHeader(y, "General");
 				WwConfig cfg = wWaypointsClient.getConfig();
+				String zoomLabel = Component.translatable("wwaypoints.setting.zoom_with_fov").getString();
+				String zoomDesc = Component.translatable("wwaypoints.setting.zoom_with_fov.tip").getString();
+				y = addToggleRow(
+					y,
+					btnH,
+					rowGap,
+					zoomLabel,
+					zoomDesc,
+					() -> cfg.ignoreFov,
+					v -> {
+						cfg.ignoreFov = v;
+						if (cfg.ignoreFov) {
+							Minecraft mc = Minecraft.getInstance();
+							if (mc != null && mc.options != null) {
+								cfg.ignoreFovBaselineDeg = (float) mc.options.fov().get();
+							}
+						}
+						wWaypointsClient.saveConfig();
+					},
+					true
+				);
 				y = addToggleRow(y, btnH, rowGap,
 					"Sneak targets block",
 					"When sneaking, hotkeys target the block you're looking at.",
@@ -612,29 +616,6 @@ public class WwSettingsScreen extends Screen {
 
 				y += 10;
 				y = addHeader(y, "UI");
-
-				String zoomLabel = Component.translatable("wwaypoints.setting.zoom_with_fov").getString();
-				String zoomDesc = Component.translatable("wwaypoints.setting.zoom_with_fov.tip").getString();
-				y = addToggleRow(
-					y,
-					btnH,
-					rowGap,
-					zoomLabel,
-					zoomDesc,
-					() -> cfg.ignoreFov,
-					v -> {
-						cfg.ignoreFov = v;
-						if (cfg.ignoreFov) {
-							Minecraft mc = Minecraft.getInstance();
-							if (mc != null && mc.options != null) {
-								cfg.ignoreFovBaselineDeg = (float) mc.options.fov().get();
-							}
-						}
-						wWaypointsClient.saveConfig();
-					},
-					true
-				);
-				y += 6;
 
 				y = addToggleRow(
 					y,
@@ -685,19 +666,7 @@ public class WwSettingsScreen extends Screen {
 				);
 				y = addSettingRow(y, btnH, rowGap, "Menu background darkness", "How dark the backdrop around menus is.", darkness);
 
-				AbstractSliderButton blur = new RangedFloatSlider(0, 0, 10, btnH,
-					() -> cfg.menuBackgroundBlur,
-					v -> {
-						cfg.menuBackgroundBlur = v;
-						wWaypointsClient.saveConfig();
-					},
-					0.0f,
-					10.0f,
-					1.0f,
-					v -> Component.literal(String.format(Locale.ROOT, "%.0f", v)),
-					6.0f
-				);
-				y = addSettingRow(y, btnH, rowGap, "Menu background blur", "How much the world behind menus is blurred.", blur);
+				// Menu background blur removed in 0.3.0-dev.
 			}
 			case WAYPOINTS -> {
 				y = addHeader(y, "Waypoints");
@@ -904,7 +873,6 @@ public class WwSettingsScreen extends Screen {
 				cfg.ignoreMinecraftGuiScale = defaults.ignoreMinecraftGuiScale;
 				cfg.waypointMenuGuiScale = defaults.waypointMenuGuiScale;
 				cfg.menuBackgroundDarknessPercent = defaults.menuBackgroundDarknessPercent;
-				cfg.menuBackgroundBlur = defaults.menuBackgroundBlur;
 			}
 			case WAYPOINTS -> {
 				cfg.waypointRenderMode = defaults.waypointRenderMode;
@@ -917,7 +885,6 @@ public class WwSettingsScreen extends Screen {
 				cfg.labelFadeOutRange = defaults.labelFadeOutRange;
 			}
 			case WAYPOINTS_LABEL_STYLIST -> {
-				cfg.defaultLabelType = defaults.defaultLabelType;
 				cfg.showDistance = defaults.showDistance;
 				cfg.labelOpacityPercent = defaults.labelOpacityPercent;
 				cfg.labelBgPad = defaults.labelBgPad;
@@ -996,21 +963,20 @@ public class WwSettingsScreen extends Screen {
 			y = addHeader(y, "Group label");
 
 			com.wwaypoints.client.Waypoint.DisplayMode dmValue = d.displayMode != null ? d.displayMode : com.wwaypoints.client.Waypoint.DisplayMode.LABEL_ONLY;
-			if (dmValue != com.wwaypoints.client.Waypoint.DisplayMode.LABEL_ONLY && dmValue != com.wwaypoints.client.Waypoint.DisplayMode.HIDDEN) {
+			if (dmValue != com.wwaypoints.client.Waypoint.DisplayMode.LABEL_ONLY) {
 				dmValue = com.wwaypoints.client.Waypoint.DisplayMode.LABEL_ONLY;
 			}
 
 			var displayMode = new GlassyDropdown<>(0, 0, 10, btnH,
 				List.of(
-					com.wwaypoints.client.Waypoint.DisplayMode.LABEL_ONLY,
-					com.wwaypoints.client.Waypoint.DisplayMode.HIDDEN
+					com.wwaypoints.client.Waypoint.DisplayMode.LABEL_ONLY
 				),
 				dmValue,
 				v -> switch (v) {
 					case LABEL_ONLY -> "Label only";
-					case HIDDEN -> "Hidden";
 					case BOTH -> "Block + Label";
 					case BLOCK_ONLY -> "Block only";
+					case HIDDEN -> "Hidden";
 				},
 				v -> {
 					d.displayMode = v;
@@ -1176,6 +1142,9 @@ public class WwSettingsScreen extends Screen {
 		}
 
 		com.wwaypoints.client.Waypoint.DisplayMode dmValue = d.displayMode != null ? d.displayMode : com.wwaypoints.client.Waypoint.DisplayMode.BOTH;
+		if (dmValue == com.wwaypoints.client.Waypoint.DisplayMode.HIDDEN) {
+			dmValue = com.wwaypoints.client.Waypoint.DisplayMode.BOTH;
+		}
 		boolean labelEnabled = dmValue.includesLabel();
 		boolean blockEnabled = dmValue.includesBlock();
 
@@ -1183,8 +1152,7 @@ public class WwSettingsScreen extends Screen {
 			List.of(
 				com.wwaypoints.client.Waypoint.DisplayMode.BOTH,
 				com.wwaypoints.client.Waypoint.DisplayMode.LABEL_ONLY,
-				com.wwaypoints.client.Waypoint.DisplayMode.BLOCK_ONLY,
-				com.wwaypoints.client.Waypoint.DisplayMode.HIDDEN
+				com.wwaypoints.client.Waypoint.DisplayMode.BLOCK_ONLY
 			),
 			dmValue,
 			v -> switch (v) {
@@ -1194,7 +1162,7 @@ public class WwSettingsScreen extends Screen {
 				case HIDDEN -> "Hidden";
 			},
 			v -> {
-				d.displayMode = v;
+				d.displayMode = (v == com.wwaypoints.client.Waypoint.DisplayMode.HIDDEN) ? com.wwaypoints.client.Waypoint.DisplayMode.BOTH : v;
 				if (v != null && v.includesLabel() && (d.labelType == null || d.labelType == com.wwaypoints.client.Waypoint.LabelType.NONE)) {
 					d.labelType = com.wwaypoints.client.Waypoint.LabelType.INITIAL;
 				}
@@ -2005,31 +1973,6 @@ public class WwSettingsScreen extends Screen {
 
 		int y = stylistLeftY + 34;
 
-		Waypoint.LabelType ltValue =
-			(cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE)
-				? cfg.defaultLabelType
-				: Waypoint.LabelType.INITIAL;
-		var labelType = new GlassyDropdown<>(0, 0, 10, rowH,
-			List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL),
-			ltValue,
-			v -> switch (v) {
-				case TEXT -> "Text";
-				case ICON -> "Icon";
-				case INITIAL -> "Initial";
-				case NONE -> "None";
-			},
-			v -> {
-				cfg.defaultLabelType = (v != null && v != Waypoint.LabelType.NONE) ? v : Waypoint.LabelType.INITIAL;
-				saveAfterStylistChange();
-			}
-		);
-		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW,
-			"Default label type",
-			"For newly created waypoints.",
-			labelType
-		);
-		putTip(labelType, "Sets the default label type for newly created waypoints.", "Preview updates live.");
-
 		y = addStylistToggleRow(y, rowH, rowGap, labelX, labelW, controlX, controlW,
 			"Show distance",
 			"Shows a separate small distance box under labels (e.g. \"[5m]\", \"[1.0K]\").",
@@ -2323,7 +2266,10 @@ public class WwSettingsScreen extends Screen {
 		int previewRgb = ColorUtil.hsvToRgb(stylistPreviewHueDeg, stylistPreviewS, stylistPreviewV) & 0xFFFFFF;
 		stylistPreviewWaypoint.setColor(previewRgb);
 
-		Waypoint.LabelType labelType = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
+		Waypoint.LabelType labelType =
+			(cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.labelType != null && cfg.singleWaypointDefaults.labelType != Waypoint.LabelType.NONE)
+				? cfg.singleWaypointDefaults.labelType
+				: Waypoint.LabelType.INITIAL;
 		stylistPreviewWaypoint.setLabelType(labelType);
 		stylistPreviewWaypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
 

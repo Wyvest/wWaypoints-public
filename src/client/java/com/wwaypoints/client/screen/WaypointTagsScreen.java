@@ -140,6 +140,25 @@ public final class WaypointTagsScreen extends Screen {
 		addRenderableWidget(deleteButton);
 		top += rowH + 14;
 
+		{
+			boolean on = selectedTagIds.contains(WwTags.BUILTIN_HIDDEN);
+			final GlassyButton[] holder = new GlassyButton[1];
+			holder[0] = new GlassyButton(left, top, contentW, rowH, Component.literal(toggleLabel("Hidden", on)), () -> {
+				if (selectedTagIds.contains(WwTags.BUILTIN_HIDDEN)) {
+					selectedTagIds.remove(WwTags.BUILTIN_HIDDEN);
+				} else {
+					selectedTagIds.add(WwTags.BUILTIN_HIDDEN);
+				}
+				if (holder[0] != null) {
+					holder[0].setMessage(Component.literal(toggleLabel("Hidden", selectedTagIds.contains(WwTags.BUILTIN_HIDDEN))));
+				}
+			});
+			GlassyButton btn = holder[0];
+			tagButtons.add(btn);
+			addRenderableWidget(btn);
+			top += rowH + gap;
+		}
+
 		for (WwConfig.CustomTag t : customTags) {
 			boolean on = selectedTagIds.contains(t.id);
 			final GlassyButton[] holder = new GlassyButton[1];
@@ -184,22 +203,6 @@ public final class WaypointTagsScreen extends Screen {
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null && this.minecraft != null && this.minecraft.options != null) {
-			int desiredBlur = (int) Math.round(Mth.clamp(cfg.menuBackgroundBlur, 0.0f, 10.0f));
-			if (desiredBlur > 0) {
-				int prevBlur = this.minecraft.options.getMenuBackgroundBlurriness();
-				try {
-					this.minecraft.options.menuBackgroundBlurriness().set(desiredBlur);
-					this.renderBlurredBackground(guiGraphics);
-				} catch (Throwable ignored) {
-				} finally {
-					try {
-						this.minecraft.options.menuBackgroundBlurriness().set(prevBlur);
-					} catch (Throwable ignored) {
-					}
-				}
-			}
-		}
 		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 60;
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));

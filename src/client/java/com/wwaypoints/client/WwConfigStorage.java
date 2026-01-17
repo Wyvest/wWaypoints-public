@@ -133,10 +133,23 @@ public class WwConfigStorage {
 			return;
 		}
 		cfg.menuBackgroundDarknessPercent = Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent));
-		if (!Float.isFinite(cfg.menuBackgroundBlur)) {
-			cfg.menuBackgroundBlur = 6.0f;
+
+		// Hidden is no longer a valid display mode (it is a stored tag instead). Clamp legacy configs.
+		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.displayMode == Waypoint.DisplayMode.HIDDEN) {
+			cfg.singleWaypointDefaults.displayMode = Waypoint.DisplayMode.BOTH;
 		}
-		cfg.menuBackgroundBlur = Math.max(0.0f, Math.min(10.0f, cfg.menuBackgroundBlur));
+		if (cfg.clumpDefaults != null && cfg.clumpDefaults.displayMode == Waypoint.DisplayMode.HIDDEN) {
+			cfg.clumpDefaults.displayMode = Waypoint.DisplayMode.BOTH;
+		}
+		if (cfg.groupDefaults != null && cfg.groupDefaults.displayMode == Waypoint.DisplayMode.HIDDEN) {
+			cfg.groupDefaults.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
+		}
+		if (cfg.hopliteSupplyDropAppearance != null && cfg.hopliteSupplyDropAppearance.displayMode == Waypoint.DisplayMode.HIDDEN) {
+			cfg.hopliteSupplyDropAppearance.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
+		}
+		if (cfg.hopliteAutoPickAppearance != null && cfg.hopliteAutoPickAppearance.displayMode == Waypoint.DisplayMode.HIDDEN) {
+			cfg.hopliteAutoPickAppearance.displayMode = Waypoint.DisplayMode.BOTH;
+		}
 	}
 
 	private static boolean sanitizeColorRules(WwConfig cfg) {
@@ -228,10 +241,7 @@ public class WwConfigStorage {
 			cfg.menuBackgroundDarknessPercent = 55;
 			shouldSave = true;
 		}
-		if (!obj.has("menuBackgroundBlur")) {
-			cfg.menuBackgroundBlur = 6.0f;
-			shouldSave = true;
-		}
+		// menuBackgroundBlur removed in 0.3.0-dev; ignore if present.
 
 		// Migration: pre-defaults configs -> Defaults page structs.
 		if (!obj.has("singleWaypointDefaults")) {

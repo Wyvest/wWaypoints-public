@@ -387,22 +387,6 @@ public final class XaeroImportScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 
 		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null && this.minecraft != null && this.minecraft.options != null) {
-			int desiredBlur = (int) Math.round(Mth.clamp(cfg.menuBackgroundBlur, 0.0f, 10.0f));
-			if (desiredBlur > 0) {
-				int prevBlur = this.minecraft.options.getMenuBackgroundBlurriness();
-				try {
-					this.minecraft.options.menuBackgroundBlurriness().set(desiredBlur);
-					this.renderBlurredBackground(guiGraphics);
-				} catch (Throwable ignored) {
-				} finally {
-					try {
-						this.minecraft.options.menuBackgroundBlurriness().set(prevBlur);
-					} catch (Throwable ignored) {
-					}
-				}
-			}
-		}
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);

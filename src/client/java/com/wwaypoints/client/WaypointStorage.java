@@ -117,6 +117,76 @@ public class WaypointStorage {
 		}
 	}
 
+	public static boolean hasData(String worldId, DimensionKey dimension) {
+		if (worldId == null || worldId.isBlank()) {
+			return false;
+		}
+		DimensionKey dim = dimension != null ? dimension : DimensionKey.OVERWORLD;
+
+		// Current location
+		if (Files.exists(getPath(worldId, dim))) {
+			return true;
+		}
+		// Legacy per-world folder
+		if (Files.exists(getLegacyWorldDirPath(worldId, dim))) {
+			return true;
+		}
+		// Legacy overworld flat file
+		if (dim == DimensionKey.OVERWORLD && Files.exists(getLegacyPath(worldId))) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Safe migration helper when the world id scheme changes (e.g., singleplayer display-name -> save-folder name).
+	 * Copies data from {@code fromWorldId} into {@code toWorldId} without overwriting existing files.
+	 */
+	public static void migrateWorldIdIfNeeded(String fromWorldId, String toWorldId) {
+		if (fromWorldId == null || fromWorldId.isBlank() || toWorldId == null || toWorldId.isBlank()) {
+			return;
+		}
+		if (fromWorldId.equals(toWorldId)) {
+			return;
+		}
+
+		// Ensure any older layout for the legacy id is copied into the current worlds folder structure first.
+		migrateLegacyWorldFolderIfNeeded(fromWorldId);
+		migrateLegacyToOverworldIfNeeded(fromWorldId);
+
+		Path srcDir = WwPaths.worldsDir().resolve(fromWorldId);
+		if (!Files.exists(srcDir)) {
+			return;
+		}
+		Path dstDir = WwPaths.worldsDir().resolve(toWorldId);
+		try {
+			Files.createDirectories(dstDir);
+		} catch (IOException ignored) {
+		}
+		try {
+			Files.walk(srcDir).forEach(p -> {
+				try {
+					Path rel = srcDir.relativize(p);
+					Path dst = dstDir.resolve(rel);
+					if (Files.isDirectory(p)) {
+						Files.createDirectories(dst);
+					} else {
+						if (Files.exists(dst)) {
+							return;
+						}
+						try {
+							Files.createDirectories(dst.getParent());
+						} catch (IOException ignored) {
+						}
+						Files.copy(p, dst, StandardCopyOption.COPY_ATTRIBUTES);
+					}
+				} catch (Exception ignored) {
+				}
+			});
+		} catch (Exception ignored) {
+		}
+	}
+
 	public static LoadResult load(String worldId, DimensionKey dimension) {
 		migrateLegacyWorldFolderIfNeeded(worldId);
 		migrateLegacyToOverworldIfNeeded(worldId);

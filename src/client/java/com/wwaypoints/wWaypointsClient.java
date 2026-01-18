@@ -56,6 +56,7 @@ import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +64,7 @@ import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
+import net.minecraft.world.level.storage.LevelResource;
 
 public class wWaypointsClient implements ClientModInitializer {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
@@ -712,7 +714,12 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		// Load/save per world
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-			currentWorldId = resolveWorldId(client);
+			String resolvedWorldId = resolveWorldId(client);
+			String legacyWorldId = resolveLegacyWorldId(client);
+			if (legacyWorldId != null && !legacyWorldId.isBlank() && resolvedWorldId != null && !resolvedWorldId.isBlank() && !legacyWorldId.equals(resolvedWorldId)) {
+				WaypointStorage.migrateWorldIdIfNeeded(legacyWorldId, resolvedWorldId);
+			}
+			currentWorldId = resolvedWorldId;
 			currentDimensionId = resolveDimensionId(client);
 			activeDimensionId = currentDimensionId;
 			menuDimensionOverrideActive = false;
@@ -721,7 +728,17 @@ public class wWaypointsClient implements ClientModInitializer {
 			lastDeathScreenOpen = false;
 			lastAlivePos = null;
 			lastRecordedDeathLocation = null;
-			WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(currentDimensionId));
+
+			WaypointStorage.DimensionKey dimKey = WaypointStorage.DimensionKey.fromId(currentDimensionId);
+			WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, dimKey);
+			if (legacyWorldId != null && !legacyWorldId.isBlank() && !legacyWorldId.equals(currentWorldId)) {
+				// If the new id has no data but the legacy id does, load legacy once and persist under the new id.
+				boolean hasNew = WaypointStorage.hasData(currentWorldId, dimKey);
+				boolean hasLegacy = WaypointStorage.hasData(legacyWorldId, dimKey);
+				if (!hasNew && hasLegacy) {
+					loaded = WaypointStorage.load(legacyWorldId, dimKey);
+				}
+			}
 			waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
 			LOGGER.debug("Loaded {} waypoints for world {}", loaded.waypoints().size(), currentWorldId);
 			migrateLegacyRenderThroughWallsDefaults();
@@ -1083,10 +1100,53 @@ public class wWaypointsClient implements ClientModInitializer {
 			String addr = client.getCurrentServer().ip;
 			return addr.replaceAll("[^a-zA-Z0-9_.-]", "_");
 		}
-		if (client.getSingleplayerServer() != null && client.getSingleplayerServer().getWorldData() != null) {
-			return ("sp_" + client.getSingleplayerServer().getWorldData().getLevelName()).replaceAll("[^a-zA-Z0-9_.-]", "_");
+		if (client.getSingleplayerServer() != null) {
+			String folder = resolveSingleplayerSaveFolderName(client);
+			if (folder != null && !folder.isBlank()) {
+				return ("sp_" + folder).replaceAll("[^a-zA-Z0-9_.-]", "_");
+			}
+			// Fallback: legacy behavior (display name).
+			try {
+				if (client.getSingleplayerServer().getWorldData() != null) {
+					return ("sp_" + client.getSingleplayerServer().getWorldData().getLevelName()).replaceAll("[^a-zA-Z0-9_.-]", "_");
+				}
+			} catch (Exception ignored) {
+			}
 		}
 		return "local";
+	}
+
+	private static String resolveLegacyWorldId(Minecraft client) {
+		if (client == null) {
+			return "default";
+		}
+		if (client.getCurrentServer() != null) {
+			String addr = client.getCurrentServer().ip;
+			return addr.replaceAll("[^a-zA-Z0-9_.-]", "_");
+		}
+		try {
+			if (client.getSingleplayerServer() != null && client.getSingleplayerServer().getWorldData() != null) {
+				return ("sp_" + client.getSingleplayerServer().getWorldData().getLevelName()).replaceAll("[^a-zA-Z0-9_.-]", "_");
+			}
+		} catch (Exception ignored) {
+		}
+		return "local";
+	}
+
+	private static String resolveSingleplayerSaveFolderName(Minecraft client) {
+		if (client == null || client.getSingleplayerServer() == null) {
+			return null;
+		}
+		try {
+			Path root = client.getSingleplayerServer().getWorldPath(LevelResource.ROOT);
+			if (root == null) {
+				return null;
+			}
+			Path folder = root.getFileName();
+			return folder != null ? folder.toString() : null;
+		} catch (Throwable ignored) {
+			return null;
+		}
 	}
 
 	public static void saveWaypoints() {

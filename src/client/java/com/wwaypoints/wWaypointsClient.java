@@ -716,9 +716,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			String resolvedWorldId = resolveWorldId(client);
 			String legacyWorldId = resolveLegacyWorldId(client);
-			if (legacyWorldId != null && !legacyWorldId.isBlank() && resolvedWorldId != null && !resolvedWorldId.isBlank() && !legacyWorldId.equals(resolvedWorldId)) {
-				WaypointStorage.migrateWorldIdIfNeeded(legacyWorldId, resolvedWorldId);
-			}
 			currentWorldId = resolvedWorldId;
 			currentDimensionId = resolveDimensionId(client);
 			activeDimensionId = currentDimensionId;
@@ -730,6 +727,27 @@ public class wWaypointsClient implements ClientModInitializer {
 			lastRecordedDeathLocation = null;
 
 			WaypointStorage.DimensionKey dimKey = WaypointStorage.DimensionKey.fromId(currentDimensionId);
+
+			if (resolvedWorldId != null && !resolvedWorldId.isBlank()) {
+				// Migrate from legacy singleplayer id (display-name-based) to the new id (save-folder-based).
+				if (legacyWorldId != null && !legacyWorldId.isBlank() && !legacyWorldId.equals(resolvedWorldId)) {
+					boolean hasNewAny = WaypointStorage.hasAnyData(resolvedWorldId);
+					boolean hasLegacyAny = WaypointStorage.hasAnyData(legacyWorldId);
+					if (!hasNewAny && hasLegacyAny) {
+						WaypointStorage.migrateWorldIdIfNeeded(legacyWorldId, resolvedWorldId);
+					}
+				}
+
+				// Migration safety net: a buggy id resolver may have produced a constant "sp_." id. If it exists and
+				// the new id is empty, copy it once so users don't lose data (even if it was mixed).
+				if (client != null && client.getCurrentServer() == null && client.getSingleplayerServer() != null) {
+					String dotId = "sp_.";
+					if (!dotId.equals(resolvedWorldId) && !WaypointStorage.hasAnyData(resolvedWorldId) && WaypointStorage.hasAnyData(dotId)) {
+						WaypointStorage.migrateWorldIdIfNeeded(dotId, resolvedWorldId);
+					}
+				}
+			}
+
 			WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, dimKey);
 			if (legacyWorldId != null && !legacyWorldId.isBlank() && !legacyWorldId.equals(currentWorldId)) {
 				// If the new id has no data but the legacy id does, load legacy once and persist under the new id.
@@ -1142,7 +1160,13 @@ public class wWaypointsClient implements ClientModInitializer {
 			if (root == null) {
 				return null;
 			}
-			Path folder = root.getFileName();
+			// LevelResource.ROOT can resolve to "<worldDir>/." so normalize before taking file name.
+			Path normalized = root.toAbsolutePath().normalize();
+			Path folder = normalized.getFileName();
+			if (folder == null || folder.toString().isBlank() || ".".equals(folder.toString())) {
+				Path parent = normalized.getParent();
+				folder = parent != null ? parent.getFileName() : null;
+			}
 			return folder != null ? folder.toString() : null;
 		} catch (Throwable ignored) {
 			return null;

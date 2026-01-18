@@ -138,6 +138,15 @@ public class WaypointStorage {
 		return false;
 	}
 
+	public static boolean hasAnyData(String worldId) {
+		if (worldId == null || worldId.isBlank()) {
+			return false;
+		}
+		return hasData(worldId, DimensionKey.OVERWORLD)
+			|| hasData(worldId, DimensionKey.NETHER)
+			|| hasData(worldId, DimensionKey.END);
+	}
+
 	/**
 	 * Safe migration helper when the world id scheme changes (e.g., singleplayer display-name -> save-folder name).
 	 * Copies data from {@code fromWorldId} into {@code toWorldId} without overwriting existing files.

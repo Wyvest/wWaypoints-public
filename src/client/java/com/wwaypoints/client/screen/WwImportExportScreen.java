@@ -456,8 +456,6 @@ public final class WwImportExportScreen extends Screen {
 					}
 					if (defaultFile != null && !defaultFile.isBlank()) {
 						dialog.setFile(defaultFile);
-					} else if (mode != FileDialog.SAVE) {
-						dialog.setFile("*.wwaypoint");
 					}
 					dialog.setFilenameFilter((dir, name) -> {
 						if (mode == FileDialog.SAVE) {
@@ -671,28 +669,17 @@ public final class WwImportExportScreen extends Screen {
 
 	private static String defaultExportFileName(ExportTarget target) {
 		Minecraft mc = Minecraft.getInstance();
-		String ign = null;
-		try {
-			if (mc != null && mc.player != null) {
-				ign = mc.player.getName().getString();
-			}
-			if ((ign == null || ign.isBlank()) && mc != null && mc.getUser() != null) {
-				ign = mc.getUser().getName();
-			}
-		} catch (Exception ignored) {
+		String location;
+		if (target != null && target.isAllWorlds()) {
+			location = "All worlds";
+		} else {
+			location = currentWorldOrServerName(mc);
 		}
-		if (ign == null || ign.isBlank()) {
-			ign = "Player";
-		}
-
-		String location = target != null && target.label != null && !target.label.isBlank()
-			? target.label
-			: currentWorldOrServerName(mc);
 		if (location == null || location.isBlank()) {
-			location = "World";
+			location = "wWaypoints";
 		}
 
-		String base = sanitizeFileBase(ign + "'s " + location);
+		String base = sanitizeFileBase(location);
 		if (base.isBlank()) {
 			base = "wWaypoints";
 		}
@@ -733,7 +720,7 @@ public final class WwImportExportScreen extends Screen {
 		if (raw == null) {
 			return "";
 		}
-		String safe = raw
+		String safe = stripMinecraftFormatting(raw)
 			.replaceAll("[\\p{Cntrl}\\\\/:*?\"<>|]", "_")
 			.replaceAll("\\s+", " ")
 			.trim();
@@ -744,6 +731,24 @@ public final class WwImportExportScreen extends Screen {
 			safe = safe.substring(0, 120).trim();
 		}
 		return safe;
+	}
+
+	private static String stripMinecraftFormatting(String raw) {
+		if (raw == null || raw.isEmpty()) {
+			return raw;
+		}
+		StringBuilder sb = new StringBuilder(raw.length());
+		for (int i = 0; i < raw.length(); i++) {
+			char c = raw.charAt(i);
+			if (c == '\u00A7') {
+				if (i + 1 < raw.length()) {
+					i++;
+				}
+				continue;
+			}
+			sb.append(c);
+		}
+		return sb.toString();
 	}
 
 	private static JsonObject parseImportRoot(String json) {

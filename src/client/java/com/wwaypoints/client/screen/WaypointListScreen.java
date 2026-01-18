@@ -2561,7 +2561,7 @@ public class WaypointListScreen extends Screen {
 	private Component iconLabel() {
 		String iconId = getCurrentEditIconId();
 		String iconName = WaypointIcons.displayName(iconId);
-		return Component.literal("Block Icon: " + iconName);
+		return Component.literal("Icon: " + iconName);
 	}
 
 	private static boolean isHiddenByTag(Waypoint waypoint) {

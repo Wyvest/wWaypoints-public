@@ -116,20 +116,20 @@ public final class WaypointIcons {
 			return;
 		}
 		ItemStack stack = stack(iconId);
-		if (stack.getItem() instanceof BlockItem) {
-			Minecraft mc = Minecraft.getInstance();
-			if (mc != null && mc.level != null && mc.player != null) {
-				try {
-					GuiRenderState renderState = ((GuiGraphicsAccessor) (Object) guiGraphics).wwaypoints$getGuiRenderState();
-					if (renderState != null) {
-						TrackingItemStackRenderState itemState = new TrackingItemStackRenderState();
-						mc.getItemModelResolver().updateForTopItem(itemState, stack, ItemDisplayContext.FIXED, mc.level, mc.player, 0);
-						String name = "wwaypoints_icon_flat:" + (iconId != null ? iconId : "");
-						renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(guiGraphics.pose()), itemState, x, y, null));
-						return;
-					}
-				} catch (Throwable ignored) {
+		// Prefer the GUI item render context so block icons consistently render as the 3D/isometric GUI model
+		// (instead of occasionally falling back to a flat sprite).
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null && mc.level != null && mc.player != null) {
+			try {
+				GuiRenderState renderState = ((GuiGraphicsAccessor) (Object) guiGraphics).wwaypoints$getGuiRenderState();
+				if (renderState != null) {
+					TrackingItemStackRenderState itemState = new TrackingItemStackRenderState();
+					mc.getItemModelResolver().updateForTopItem(itemState, stack, ItemDisplayContext.GUI, mc.level, mc.player, 0);
+					String name = "wwaypoints_icon:" + (iconId != null ? iconId : "");
+					renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(guiGraphics.pose()), itemState, x, y, null));
+					return;
 				}
+			} catch (Throwable ignored) {
 			}
 		}
 		guiGraphics.renderItem(stack, x, y);

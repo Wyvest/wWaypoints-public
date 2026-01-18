@@ -69,7 +69,7 @@ public final class IconPickerScreen extends Screen {
 	private record Entry(String id, String displayNameLower, String searchLower, ItemStack stack) {}
 
 	public IconPickerScreen(Screen parent, Consumer<String> onSelect, boolean returnToCreateMode, String returnSelectedId) {
-		super(Component.literal("Choose Block Icon"));
+		super(Component.literal("Choose Icon"));
 		this.parent = parent;
 		this.onSelect = onSelect;
 		this.returnToCreateMode = returnToCreateMode;

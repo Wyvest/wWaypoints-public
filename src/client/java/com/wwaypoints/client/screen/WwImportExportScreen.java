@@ -91,7 +91,7 @@ public final class WwImportExportScreen extends Screen {
 		int statusH = 12;
 		int outerMargin = 12;
 
-		String currentLabel = currentWorldOrServerName(mc);
+		String currentLabel = currentWorldOrServerLabel(mc);
 		if (currentLabel == null || currentLabel.isBlank()) {
 			currentLabel = "Current world/server";
 		}
@@ -352,13 +352,13 @@ public final class WwImportExportScreen extends Screen {
 	}
 
 	private static Path openNativeFileDialog(String title, int mode, String defaultFile) {
-		Path tiny = openTinyFileDialog(title, mode, defaultFile);
-		if (tiny != null) {
-			return tiny;
-		}
 		Path awt = openAwtFileDialog(title, mode, defaultFile);
 		if (awt != null) {
 			return awt;
+		}
+		Path tiny = openTinyFileDialog(title, mode, defaultFile);
+		if (tiny != null) {
+			return tiny;
 		}
 		return openSwingFileDialog(title, mode, defaultFile);
 	}
@@ -413,16 +413,23 @@ public final class WwImportExportScreen extends Screen {
 	private static Path openAwtFileDialog(String title, int mode, String defaultFile) {
 		AtomicReference<Path> chosen = new AtomicReference<>(null);
 		try {
+			if (java.awt.GraphicsEnvironment.isHeadless()) {
+				return null;
+			}
 			EventQueue.invokeAndWait(() -> {
 				Frame owner = new Frame();
 				owner.setUndecorated(true);
 				owner.setAlwaysOnTop(true);
 				try {
 					owner.setVisible(true);
+					owner.toFront();
+					owner.requestFocus();
 				} catch (Exception ignored) {
 				}
 				FileDialog dialog = new FileDialog(owner, title, mode);
 				try {
+					dialog.setAlwaysOnTop(true);
+					dialog.setModal(true);
 					Path initialDir = lastNativeDialogDir;
 					if (initialDir == null) {
 						try {
@@ -435,6 +442,8 @@ public final class WwImportExportScreen extends Screen {
 					}
 					if (defaultFile != null && !defaultFile.isBlank()) {
 						dialog.setFile(defaultFile);
+					} else if (mode != FileDialog.SAVE) {
+						dialog.setFile("*.wwaypoint");
 					}
 					dialog.setFilenameFilter((dir, name) -> {
 						if (mode == FileDialog.SAVE) {
@@ -444,6 +453,10 @@ public final class WwImportExportScreen extends Screen {
 						String lower = name.toLowerCase(Locale.ROOT);
 						return lower.endsWith(".wwaypoint");
 					});
+					try {
+						dialog.setLocationRelativeTo(owner);
+					} catch (Exception ignored) {
+					}
 					dialog.setVisible(true);
 					String file = dialog.getFile();
 					String dir = dialog.getDirectory();
@@ -472,6 +485,9 @@ public final class WwImportExportScreen extends Screen {
 
 	private static Path openSwingFileDialog(String title, int mode, String defaultFile) {
 		try {
+			if (java.awt.GraphicsEnvironment.isHeadless()) {
+				return null;
+			}
 			JFileChooser chooser = new JFileChooser();
 			Path initialDir = lastNativeDialogDir;
 			if (initialDir == null) {
@@ -683,6 +699,20 @@ public final class WwImportExportScreen extends Screen {
 			raw = "World";
 		}
 		return raw;
+	}
+
+	private static String currentWorldOrServerLabel(Minecraft mc) {
+		String name = currentWorldOrServerName(mc);
+		if (name == null || name.isBlank()) {
+			return "Current World (World)";
+		}
+		boolean isServer = false;
+		try {
+			isServer = mc != null && mc.getCurrentServer() != null;
+		} catch (Exception ignored) {
+		}
+		String prefix = isServer ? "Current Server" : "Current World";
+		return prefix + " (" + name + ")";
 	}
 
 	private static String sanitizeFileBase(String raw) {

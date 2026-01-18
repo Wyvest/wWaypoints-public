@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
+import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 import javax.swing.JFileChooser;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -369,7 +370,6 @@ public final class WwImportExportScreen extends Screen {
 
 	private static Path openTinyFileDialog(String title, int mode, String defaultFile) {
 		try {
-			Class<?> tiny = Class.forName("org.lwjgl.util.tinyfd.TinyFileDialogs");
 			String initialDir = null;
 			Path initial = lastNativeDialogDir;
 			if (initial == null) {
@@ -393,12 +393,10 @@ public final class WwImportExportScreen extends Screen {
 					suggested = suggested + ".wwaypoint";
 				}
 				String defaultPath = initialDir != null ? Path.of(initialDir).resolve(suggested).toString() : suggested;
-				chosen = (String) tiny.getMethod("tinyfd_saveFileDialog", String.class, String.class, String[].class, String.class)
-					.invoke(null, title, defaultPath, patterns, filterDesc);
+				chosen = TinyFileDialogs.tinyfd_saveFileDialog(title, defaultPath, patterns, filterDesc);
 			} else {
 				String defaultPath = initialDir;
-				chosen = (String) tiny.getMethod("tinyfd_openFileDialog", String.class, String.class, String[].class, String.class, boolean.class)
-					.invoke(null, title, defaultPath, patterns, filterDesc, false);
+				chosen = TinyFileDialogs.tinyfd_openFileDialog(title, defaultPath, patterns, filterDesc, false);
 			}
 			if (chosen == null || chosen.isBlank()) {
 				return null;

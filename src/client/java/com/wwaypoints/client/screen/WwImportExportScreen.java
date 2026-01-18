@@ -295,10 +295,12 @@ public final class WwImportExportScreen extends Screen {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null) return;
+		setStatus("Opening save dialog...");
 		new Thread(() -> {
 			Path chosen = openNativeFileDialog("Export wWaypoints", FileDialog.SAVE, defaultExportFileName(exportTarget));
 			mc.execute(() -> {
 				if (chosen == null) {
+					setStatus("Save canceled.");
 					return;
 				}
 				Path out = chosen;
@@ -334,10 +336,12 @@ public final class WwImportExportScreen extends Screen {
 	private void importFromFile() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null) return;
+		setStatus("Opening open dialog...");
 		new Thread(() -> {
 			Path chosen = openNativeFileDialog("Import wWaypoints", FileDialog.LOAD, null);
 			mc.execute(() -> {
 				if (chosen == null) {
+					setStatus("Open canceled.");
 					return;
 				}
 				try {
@@ -352,13 +356,13 @@ public final class WwImportExportScreen extends Screen {
 	}
 
 	private static Path openNativeFileDialog(String title, int mode, String defaultFile) {
-		Path awt = openAwtFileDialog(title, mode, defaultFile);
-		if (awt != null) {
-			return awt;
-		}
 		Path tiny = openTinyFileDialog(title, mode, defaultFile);
 		if (tiny != null) {
 			return tiny;
+		}
+		Path awt = openAwtFileDialog(title, mode, defaultFile);
+		if (awt != null) {
+			return awt;
 		}
 		return openSwingFileDialog(title, mode, defaultFile);
 	}

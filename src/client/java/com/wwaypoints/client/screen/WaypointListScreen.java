@@ -4167,8 +4167,7 @@ public class WaypointListScreen extends Screen {
 			int segmentX = x + w - 8 - segmentW;
 			int segmentY = y + (h - segmentH) / 2;
 
-			// Divider between the label area and the embedded control segment.
-			guiGraphics.fill(segmentX - 1, y + 1, segmentX, y + h - 1, WwUiStyle.SEGMENT_DIVIDER);
+			// Avoid drawing a hard divider line next to the segment (it reads as a stray 1px seam).
 			WwUiStyle.drawToggleSegment(guiGraphics, segmentX, segmentY, segmentW, segmentH, on, hovered, active);
 
 			String stateText = on ? "ON" : "OFF";
@@ -4236,7 +4235,6 @@ public class WaypointListScreen extends Screen {
 			// Right caret segment.
 			int segW = 26;
 			int segX = x + w - segW;
-			guiGraphics.fill(segX - 1, y + 1, segX, y + h - 1, WwUiStyle.SEGMENT_DIVIDER);
 			guiGraphics.fill(segX, y, x + w, y + h, 0x18000000);
 			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, 0x18FFFFFF);
 			WwUiStyle.drawDropdownCaret(guiGraphics, segX, y, segW, h, active);
@@ -4408,8 +4406,7 @@ public class WaypointListScreen extends Screen {
 			drawOpacitySlider(guiGraphics, fillOpacityX, opacityY, opacityW, opacityH, c0, c1, currentColorRgb & 0xFFFFFF);
 			drawOpacitySlider(guiGraphics, outlineOpacityX, opacityY, opacityW, opacityH, c0, c1, currentColorRgb & 0xFFFFFF);
 
-			// Default notches
-			drawOpacityNotch(guiGraphics, fillOpacityX, opacityY, opacityW, opacityH, wWaypointsClient.getConfig().fillOpacityPercent);
+			// Default notch (outline only). Fill opacity doesn't draw a default notch to avoid visual noise.
 			drawOpacityNotch(guiGraphics, outlineOpacityX, opacityY, opacityW, opacityH, wWaypointsClient.getConfig().outlineOpacityPercent);
 
 			// Handles
@@ -4500,8 +4497,10 @@ public class WaypointListScreen extends Screen {
 		int handleY = y + Math.round(norm * (h - 1));
 		int handleH = 7;
 		int handleY0 = Mth.clamp(handleY - handleH / 2, y, y + h - handleH);
-		guiGraphics.fill(x - 2, handleY0, x + w + 2, handleY0 + handleH, 0xFF101010);
-		guiGraphics.renderOutline(x - 2, handleY0, w + 4, handleH, 0x90FFFFFF);
+		// Keep the handle fully inside the picker gutter so it doesn't appear clipped on the right.
+		int pad = 1;
+		guiGraphics.fill(x - pad, handleY0, x + w + pad, handleY0 + handleH, 0xFF101010);
+		guiGraphics.renderOutline(x - pad, handleY0, w + pad * 2, handleH, 0x90FFFFFF);
 	}
 
 	private boolean isMouseOverHsvSquare(double mouseX, double mouseY) {
@@ -6183,16 +6182,20 @@ public class WaypointListScreen extends Screen {
 		int trackBg = active ? 0x30FFFFFF : 0x14FFFFFF;
 		guiGraphics.fill(trackX0, trackY, trackX1, trackY + trackH, trackBg);
 
+		int knobW = 6;
+		int knobH = 7;
+		int knobHalf = knobW / 2;
+		double clampedValue = Mth.clamp(value, 0.0, 1.0);
+		int centerMin = trackX0 + knobHalf;
+		int centerMax = trackX1 - knobHalf;
+		int centerX = (int) Math.round(Mth.lerp(clampedValue, centerMin, Math.max(centerMin, centerMax)));
+
 		if (Double.isFinite(defaultValue01)) {
-			int notchX = (int) Math.round(Mth.lerp(Mth.clamp(defaultValue01, 0.0, 1.0), trackX0, trackX1));
+			int notchX = (int) Math.round(Mth.lerp(Mth.clamp(defaultValue01, 0.0, 1.0), centerMin, Math.max(centerMin, centerMax)));
 			guiGraphics.fill(notchX, trackY - 4, notchX + 1, trackY + trackH + 4, active ? 0x80FFFFFF : 0x40FFFFFF);
 		}
 
-		int knobW = 6;
-		int knobH = 7;
-		int knobMin = trackX0;
-		int knobMax = Math.max(knobMin, trackX1 - knobW);
-		int knobX = (int) Math.round(Mth.lerp(Mth.clamp(value, 0.0, 1.0), knobMin, knobMax));
+		int knobX = centerX - knobHalf;
 		int knobY = trackY - 2;
 
 		int fillX = knobX + knobW / 2;

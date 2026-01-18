@@ -3721,16 +3721,20 @@ public class WwSettingsScreen extends Screen {
 		int trackBg = active ? 0x30FFFFFF : 0x14FFFFFF;
 		guiGraphics.fill(trackX0, trackY, trackX1, trackY + trackH, trackBg);
 
+		int knobW = 6;
+		int knobH = 7;
+		int knobHalf = knobW / 2;
+		double clampedValue = Mth.clamp(value, 0.0, 1.0);
+		int centerMin = trackX0 + knobHalf;
+		int centerMax = trackX1 - knobHalf;
+		int centerX = (int) Math.round(Mth.lerp(clampedValue, centerMin, Math.max(centerMin, centerMax)));
+
 		if (Double.isFinite(defaultValue01)) {
-			int notchX = (int) Math.round(Mth.lerp(Mth.clamp(defaultValue01, 0.0, 1.0), trackX0, trackX1));
+			int notchX = (int) Math.round(Mth.lerp(Mth.clamp(defaultValue01, 0.0, 1.0), centerMin, Math.max(centerMin, centerMax)));
 			guiGraphics.fill(notchX, trackY - 4, notchX + 1, trackY + trackH + 4, active ? 0x80FFFFFF : 0x40FFFFFF);
 		}
 
-		int knobW = 6;
-		int knobH = 7;
-		int knobMin = trackX0;
-		int knobMax = Math.max(knobMin, trackX1 - knobW);
-		int knobX = (int) Math.round(Mth.lerp(Mth.clamp(value, 0.0, 1.0), knobMin, knobMax));
+		int knobX = centerX - knobHalf;
 		int knobY = trackY - 2;
 		int fillX = knobX + knobW / 2;
 		if (fillX > trackX0) {

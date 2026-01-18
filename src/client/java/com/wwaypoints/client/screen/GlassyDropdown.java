@@ -355,7 +355,6 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 
 			int segW = 26;
 			int segX = x + w - segW;
-			guiGraphics.fill(segX - 1, y + 1, segX, y + h - 1, WwUiStyle.SEGMENT_DIVIDER);
 			guiGraphics.fill(segX, y, x + w, y + h, 0x18000000);
 			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, 0x18FFFFFF);
 			WwUiStyle.drawDropdownCaret(guiGraphics, segX, y, segW, h, active);

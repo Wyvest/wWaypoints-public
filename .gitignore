@@ -35,6 +35,7 @@ run/
 # local exports / logs
 downloads/
 runClient_fail.log
+runClient*.log
 
 # java
 

@@ -1,0 +1,308 @@
+package com.wwaypoints.client;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import net.minecraft.core.BlockPos;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+public final class WaypointClipboard {
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	public static final String FORMAT_ID = "wwaypoints-waypoint-clipboard";
+	public static final int FORMAT_VERSION = 1;
+
+	public record Parsed(List<Waypoint> waypoints, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {}
+
+	private WaypointClipboard() {}
+
+	public static String toClipboardJson(List<Waypoint> orderedWaypoints, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {
+		if (orderedWaypoints == null || orderedWaypoints.isEmpty()) {
+			return null;
+		}
+		JsonObject root = new JsonObject();
+		root.addProperty("format", FORMAT_ID);
+		root.addProperty("formatVersion", FORMAT_VERSION);
+		root.addProperty("exportedAt", System.currentTimeMillis());
+		JsonArray waypoints = new JsonArray();
+		for (Waypoint waypoint : orderedWaypoints) {
+			if (waypoint == null) continue;
+			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP && waypoint.getType() != Waypoint.Type.GROUP) {
+				continue;
+			}
+			JsonObject obj = new JsonObject();
+			obj.addProperty("id", waypoint.getId());
+			obj.addProperty("name", waypoint.getName());
+			obj.addProperty("x", waypoint.getX());
+			obj.addProperty("y", waypoint.getY());
+			obj.addProperty("z", waypoint.getZ());
+			obj.addProperty("h", waypoint.getHueDeg());
+			obj.addProperty("s", waypoint.getSaturation());
+			obj.addProperty("v", waypoint.getValue());
+			obj.addProperty("iconId", waypoint.getIconId());
+			obj.addProperty("displayMode", waypoint.getDisplayMode().name());
+			obj.addProperty("labelType", waypoint.getLabelType().name());
+			obj.addProperty("locked", waypoint.isLocked());
+			obj.addProperty("type", waypoint.getType().name());
+
+			if (!waypoint.getCustomTagIds().isEmpty()) {
+				JsonArray tags = new JsonArray();
+				for (String tagId : waypoint.getCustomTagIds()) {
+					if (tagId == null || tagId.isBlank()) continue;
+					tags.add(tagId);
+				}
+				if (!tags.isEmpty()) {
+					obj.add("tags", tags);
+				}
+			}
+
+			if (waypoint.isAutoSupplyDrop()) obj.addProperty("autoSupplyDrop", true);
+			if (waypoint.isAutoPickWaypoint()) obj.addProperty("autoPickWaypoint", true);
+			if (waypoint.isDeathWaypoint()) obj.addProperty("deathWaypoint", true);
+
+			if (waypoint.getLabelType() == Waypoint.LabelType.ICON && waypoint.getIconLabelMode() != Waypoint.IconLabelMode.BLOCK) {
+				obj.addProperty("iconLabelMode", waypoint.getIconLabelMode().name());
+			}
+			if (waypoint.hasOutlineOpacityPercentOverride()) obj.addProperty("outlineOpacity", waypoint.getOutlineOpacityPercentOverride());
+			if (waypoint.hasFillOpacityPercentOverride()) obj.addProperty("fillOpacity", waypoint.getFillOpacityPercentOverride());
+			if (waypoint.hasOutlineThicknessOverride()) obj.addProperty("outlineThickness", waypoint.getOutlineThicknessOverride());
+			if (waypoint.hasIconScaleOverride()) obj.addProperty("iconScale", waypoint.getIconScaleOverride());
+			if (waypoint.hasShowDistanceOverride()) {
+				Boolean v = waypoint.getShowDistanceOverride();
+				if (v != null) obj.addProperty("showDistance", v);
+			}
+			if (waypoint.hasRenderThroughWallsOverride()) {
+				Boolean v = waypoint.getRenderThroughWallsOverride();
+				if (v != null) obj.addProperty("renderThroughWalls", v);
+			}
+
+			if (waypoint.getType() == Waypoint.Type.CLUMP && clumpsById != null) {
+				ClumpData clump = clumpsById.get(waypoint.getId());
+				if (clump != null) {
+					obj.addProperty("open", clump.isOpen());
+					JsonArray members = new JsonArray();
+					for (ClumpData.Member member : clump.getMembersByPos().values()) {
+						if (member == null || member.pos() == null) continue;
+						JsonObject memberObj = new JsonObject();
+						memberObj.addProperty("x", member.pos().getX());
+						memberObj.addProperty("y", member.pos().getY());
+						memberObj.addProperty("z", member.pos().getZ());
+						memberObj.addProperty("name", member.name());
+						memberObj.addProperty("color", member.color());
+						memberObj.addProperty("iconId", member.iconId());
+						members.add(memberObj);
+					}
+					obj.add("members", members);
+				}
+			}
+
+			if (waypoint.getType() == Waypoint.Type.GROUP && groupsById != null) {
+				GroupData group = groupsById.get(waypoint.getId());
+				if (group != null) {
+					obj.addProperty("collapseEnabled", group.isCollapseEnabled());
+					JsonArray members = new JsonArray();
+					for (String memberId : group.getMemberIds()) {
+						if (memberId != null && !memberId.isBlank()) members.add(memberId);
+					}
+					obj.add("groupMembers", members);
+				}
+			}
+
+			waypoints.add(obj);
+		}
+		root.add("waypoints", waypoints);
+		return GSON.toJson(root);
+	}
+
+	public static Parsed parse(String text) {
+		if (text == null || text.isBlank()) {
+			return null;
+		}
+		JsonElement rootEl;
+		try {
+			rootEl = GSON.fromJson(text, JsonElement.class);
+		} catch (Exception e) {
+			return null;
+		}
+		if (rootEl == null || !rootEl.isJsonObject()) {
+			return null;
+		}
+		JsonObject root = rootEl.getAsJsonObject();
+		try {
+			if (!root.has("format") || !FORMAT_ID.equalsIgnoreCase(root.get("format").getAsString())) {
+				return null;
+			}
+		} catch (Exception e) {
+			return null;
+		}
+		if (!root.has("waypoints") || !root.get("waypoints").isJsonArray()) {
+			return null;
+		}
+
+		List<Waypoint> waypoints = new ArrayList<>();
+		Map<String, ClumpData> clumpsById = new HashMap<>();
+		Map<String, GroupData> groupsById = new HashMap<>();
+		for (JsonElement el : root.getAsJsonArray("waypoints")) {
+			if (el == null || !el.isJsonObject()) continue;
+			Waypoint waypoint = readWaypoint(el.getAsJsonObject(), clumpsById, groupsById);
+			if (waypoint != null) {
+				waypoints.add(waypoint);
+			}
+		}
+		if (waypoints.isEmpty()) {
+			return null;
+		}
+		return new Parsed(waypoints, clumpsById, groupsById);
+	}
+
+	private static Waypoint readWaypoint(JsonObject obj, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {
+		String id = obj.has("id") ? obj.get("id").getAsString() : UUID.randomUUID().toString();
+		String name = obj.has("name") ? obj.get("name").getAsString() : "";
+		int x = obj.has("x") ? obj.get("x").getAsInt() : 0;
+		int y = obj.has("y") ? obj.get("y").getAsInt() : 0;
+		int z = obj.has("z") ? obj.get("z").getAsInt() : 0;
+		int legacyRgb = obj.has("color") ? obj.get("color").getAsInt() : 0xFFFFFF;
+		float hue = obj.has("h") ? obj.get("h").getAsFloat() : Float.NaN;
+		float sat = obj.has("s") ? obj.get("s").getAsFloat() : Float.NaN;
+		float val = obj.has("v") ? obj.get("v").getAsFloat() : Float.NaN;
+		String iconId = obj.has("iconId") ? obj.get("iconId").getAsString() : "minecraft:grass_block";
+		boolean locked = obj.has("locked") && obj.get("locked").getAsBoolean();
+
+		boolean autoSupplyDrop = obj.has("autoSupplyDrop") && obj.get("autoSupplyDrop").getAsBoolean();
+		boolean autoPickWaypoint = obj.has("autoPickWaypoint") && obj.get("autoPickWaypoint").getAsBoolean();
+		boolean deathWaypoint = obj.has("deathWaypoint") && obj.get("deathWaypoint").getAsBoolean();
+
+		String rawType = obj.has("type") ? obj.get("type").getAsString() : "NORMAL";
+		Waypoint.Type type = "CLUMP".equalsIgnoreCase(rawType)
+			? Waypoint.Type.CLUMP
+			: ("GROUP".equalsIgnoreCase(rawType) ? Waypoint.Type.GROUP : Waypoint.Type.NORMAL);
+
+		Waypoint waypoint = new Waypoint(id, new BlockPos(x, y, z), name, legacyRgb, iconId, locked, type);
+		if (!Float.isNaN(hue) && !Float.isNaN(sat) && !Float.isNaN(val)) {
+			waypoint.setColorHsv(hue, sat, val);
+		}
+
+		if (obj.has("displayMode")) {
+			try {
+				Waypoint.DisplayMode dm = Waypoint.DisplayMode.valueOf(obj.get("displayMode").getAsString().toUpperCase(Locale.ROOT));
+				waypoint.setDisplayMode(dm == Waypoint.DisplayMode.HIDDEN ? Waypoint.DisplayMode.BOTH : dm);
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("labelType")) {
+			try {
+				waypoint.setLabelType(Waypoint.LabelType.valueOf(obj.get("labelType").getAsString().toUpperCase(Locale.ROOT)));
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("iconLabelMode")) {
+			try {
+				waypoint.setIconLabelMode(Waypoint.IconLabelMode.valueOf(obj.get("iconLabelMode").getAsString().toUpperCase(Locale.ROOT)));
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("tags") && obj.get("tags").isJsonArray()) {
+			List<String> tags = new ArrayList<>();
+			for (JsonElement tagEl : obj.getAsJsonArray("tags")) {
+				if (tagEl == null || !tagEl.isJsonPrimitive()) continue;
+				String tagId = tagEl.getAsString();
+				if (tagId != null && !tagId.isBlank()) tags.add(tagId);
+			}
+			waypoint.setCustomTagIds(tags);
+		}
+
+		waypoint.setAutoSupplyDrop(autoSupplyDrop);
+		waypoint.setAutoPickWaypoint(autoPickWaypoint);
+		waypoint.setDeathWaypoint(deathWaypoint);
+
+		if (obj.has("outlineOpacity")) {
+			try {
+				waypoint.setOutlineOpacityPercentOverride(obj.get("outlineOpacity").getAsInt());
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("fillOpacity")) {
+			try {
+				waypoint.setFillOpacityPercentOverride(obj.get("fillOpacity").getAsInt());
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("outlineThickness")) {
+			try {
+				waypoint.setOutlineThicknessOverride(obj.get("outlineThickness").getAsFloat());
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("iconScale")) {
+			try {
+				waypoint.setIconScaleOverride(obj.get("iconScale").getAsFloat());
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("showDistance")) {
+			try {
+				waypoint.setShowDistanceOverride(obj.get("showDistance").getAsBoolean());
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("renderThroughWalls")) {
+			try {
+				waypoint.setRenderThroughWallsOverride(obj.get("renderThroughWalls").getAsBoolean());
+			} catch (Exception ignored) {
+			}
+		}
+
+		if (type == Waypoint.Type.CLUMP) {
+			ClumpData clumpData = new ClumpData(id);
+			if (obj.has("open")) {
+				try {
+					clumpData.setOpen(obj.get("open").getAsBoolean());
+				} catch (Exception ignored) {
+				}
+			}
+			if (obj.has("members") && obj.get("members").isJsonArray()) {
+				for (JsonElement memberEl : obj.getAsJsonArray("members")) {
+					if (memberEl == null || !memberEl.isJsonObject()) continue;
+					JsonObject memberObj = memberEl.getAsJsonObject();
+					int mx = memberObj.has("x") ? memberObj.get("x").getAsInt() : 0;
+					int my = memberObj.has("y") ? memberObj.get("y").getAsInt() : 0;
+					int mz = memberObj.has("z") ? memberObj.get("z").getAsInt() : 0;
+					String mName = memberObj.has("name") ? memberObj.get("name").getAsString() : "";
+					int mColor = memberObj.has("color") ? memberObj.get("color").getAsInt() : legacyRgb;
+					String mIcon = memberObj.has("iconId") ? memberObj.get("iconId").getAsString() : iconId;
+					clumpData.putMember(new ClumpData.Member(new BlockPos(mx, my, mz), mName, mColor, mIcon));
+				}
+			}
+			clumpData.setAllColor(waypoint.getColor());
+			clumpData.setAllIcon(iconId);
+			clumpsById.put(id, clumpData);
+		}
+
+		if (type == Waypoint.Type.GROUP) {
+			GroupData groupData = new GroupData(id);
+			if (obj.has("collapseEnabled")) {
+				try {
+					groupData.setCollapseEnabled(obj.get("collapseEnabled").getAsBoolean());
+				} catch (Exception ignored) {
+				}
+			}
+			if (obj.has("groupMembers") && obj.get("groupMembers").isJsonArray()) {
+				for (JsonElement memberEl : obj.getAsJsonArray("groupMembers")) {
+					if (memberEl == null || !memberEl.isJsonPrimitive()) continue;
+					groupData.addMember(memberEl.getAsString());
+				}
+			}
+			groupsById.put(id, groupData);
+		}
+
+		return waypoint;
+	}
+}
+

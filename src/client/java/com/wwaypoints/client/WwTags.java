@@ -63,7 +63,23 @@ public final class WwTags {
 		}
 		// Hidden is a real stored tag (user-toggleable), not an auto-derived style.
 		if (tagId.equals(BUILTIN_HIDDEN)) {
-			return waypoint.hasCustomTagId(BUILTIN_HIDDEN) || waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN;
+			if (waypoint.hasCustomTagId(BUILTIN_HIDDEN) || waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
+				return true;
+			}
+			try {
+				WaypointManager wm = wWaypointsClient.waypointManager;
+				if (wm == null) {
+					return false;
+				}
+				String groupId = wm.getGroupIdForWaypoint(waypoint.getId());
+				if (groupId == null) {
+					return false;
+				}
+				Waypoint group = wm.getById(groupId);
+				return group != null && (group.hasCustomTagId(BUILTIN_HIDDEN) || group.getDisplayMode() == Waypoint.DisplayMode.HIDDEN);
+			} catch (Throwable ignored) {
+				return false;
+			}
 		}
 		if (!isBuiltinTag(tagId)) {
 			return waypoint.hasCustomTagId(tagId);
@@ -139,6 +155,7 @@ public final class WwTags {
 		if (cfg != null && cfg.customTags != null) {
 			for (WwConfig.CustomTag t : cfg.customTags) {
 				if (t == null || t.id == null || t.id.isBlank()) continue;
+				if (!t.enabled) continue;
 				out.add(t.id);
 			}
 		}
@@ -165,7 +182,7 @@ public final class WwTags {
 		if (tagId.equals(BUILTIN_LABEL_ONLY)) return "Label Only";
 		if (tagId.equals(BUILTIN_BLOCK_ONLY)) return "Block Only";
 		if (tagId.equals(BUILTIN_HIDDEN)) return "Hidden";
-		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) return "Death";
+		if (tagId.equals(BUILTIN_DEATH_WAYPOINTS)) return "Deaths";
 		if (tagId.equals(BUILTIN_HOPLITE)) return "Hoplite";
 		if (!isBuiltinTag(tagId)) {
 			String name = WwTagRegistry.nameForId(cfg, tagId);

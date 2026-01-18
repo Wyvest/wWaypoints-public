@@ -111,6 +111,8 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static final int DEATH_WAYPOINT_COLOR = 0xC8C8C8;
 	private static final double DEATH_WAYPOINT_DELETE_DIST_SQ = 5.0 * 5.0;
+	private static final String LATEST_DEATH_WAYPOINT_NAME = "Latest Death";
+	private static final String OLD_DEATH_WAYPOINT_NAME = "Old Death";
 
 	private static boolean lastPlayerDead;
 	private static boolean lastDeathScreenOpen;
@@ -990,15 +992,22 @@ public class wWaypointsClient implements ClientModInitializer {
 		WaypointStorage.DimensionKey key = WaypointStorage.DimensionKey.fromId(dimId);
 
 		if (dimId != null && dimId.equals(activeDimensionId)) {
+			Waypoint target = null;
 			Waypoint existing = waypointManager.getWaypointAt(pos);
-			if (existing == null && !waypointManager.isOccupied(pos)) {
-				Waypoint created = waypointManager.createWaypoint(pos, "Death Waypoint", DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
-				applyDeathWaypointStyle(created);
-				saveWaypoints();
-			} else if (existing != null && existing.getType() == Waypoint.Type.NORMAL && existing.isDeathWaypoint()) {
-				applyDeathWaypointStyle(existing);
-				saveWaypoints();
+			if (existing == null) {
+				if (waypointManager.isOccupied(pos)) {
+					return;
+				}
+				target = waypointManager.createWaypoint(pos, LATEST_DEATH_WAYPOINT_NAME, DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+			} else if (existing.getType() == Waypoint.Type.NORMAL && existing.isDeathWaypoint()) {
+				target = existing;
+			} else {
+				return;
 			}
+
+			renameDeathWaypointsToOld(waypointManager);
+			applyDeathWaypointStyle(target, LATEST_DEATH_WAYPOINT_NAME);
+			saveWaypoints();
 			return;
 		}
 
@@ -1006,15 +1015,21 @@ public class wWaypointsClient implements ClientModInitializer {
 		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, key);
 		WaypointManager mgr = new WaypointManager();
 		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+		Waypoint target = null;
 		Waypoint existing = mgr.getWaypointAt(pos);
-		if (existing == null && !mgr.isOccupied(pos)) {
-			Waypoint created = mgr.createWaypoint(pos, "Death Waypoint", DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
-			applyDeathWaypointStyle(created);
-		} else if (existing != null && existing.getType() == Waypoint.Type.NORMAL && existing.isDeathWaypoint()) {
-			applyDeathWaypointStyle(existing);
+		if (existing == null) {
+			if (mgr.isOccupied(pos)) {
+				return;
+			}
+			target = mgr.createWaypoint(pos, LATEST_DEATH_WAYPOINT_NAME, DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+		} else if (existing.getType() == Waypoint.Type.NORMAL && existing.isDeathWaypoint()) {
+			target = existing;
 		} else {
 			return;
 		}
+
+		renameDeathWaypointsToOld(mgr);
+		applyDeathWaypointStyle(target, LATEST_DEATH_WAYPOINT_NAME);
 		WaypointStorage.save(
 			currentWorldId,
 			key,
@@ -1025,9 +1040,32 @@ public class wWaypointsClient implements ClientModInitializer {
 		);
 	}
 
-	private static void applyDeathWaypointStyle(Waypoint waypoint) {
+	private static boolean renameDeathWaypointsToOld(WaypointManager mgr) {
+		if (mgr == null) {
+			return false;
+		}
+		List<Waypoint> internal = mgr.getInternal();
+		if (internal == null || internal.isEmpty()) {
+			return false;
+		}
+		boolean changed = false;
+		for (Waypoint wp : internal) {
+			if (wp == null || wp.getType() != Waypoint.Type.NORMAL || !wp.isDeathWaypoint()) {
+				continue;
+			}
+			if (!OLD_DEATH_WAYPOINT_NAME.equals(wp.getName())) {
+				wp.setName(OLD_DEATH_WAYPOINT_NAME);
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	private static void applyDeathWaypointStyle(Waypoint waypoint, String name) {
 		if (waypoint == null) return;
-		waypoint.setName("Death Waypoint");
+		if (name != null) {
+			waypoint.setName(name);
+		}
 		waypoint.setColor(DEATH_WAYPOINT_COLOR);
 		waypoint.setLabelType(Waypoint.LabelType.TEXT);
 		waypoint.setShowDistanceOverride(Boolean.TRUE);
@@ -1467,8 +1505,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return new InteractionPos(null, false);
 		}
 
-		WwConfig cfg = getConfig();
-		boolean useTarget = cfg != null && cfg.sneakTargetedBlockInteractions && client.player.isShiftKeyDown();
+		boolean useTarget = client.player.isShiftKeyDown();
 		if (useTarget) {
 			HitResult hit = client.hitResult;
 			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
@@ -2216,9 +2253,8 @@ public class wWaypointsClient implements ClientModInitializer {
 			return Long.MIN_VALUE;
 		}
 
-		WwConfig cfg = getConfig();
 		boolean sneaking = client.player.isShiftKeyDown();
-		boolean tryTarget = sneaking && (requireTargetWhenSneaking || (cfg != null && cfg.sneakTargetedBlockInteractions));
+		boolean tryTarget = sneaking;
 		if (tryTarget) {
 			HitResult hit = client.hitResult;
 			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {

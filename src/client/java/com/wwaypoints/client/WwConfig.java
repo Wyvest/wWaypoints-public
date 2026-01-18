@@ -60,6 +60,8 @@ public class WwConfig {
 	public static final class CustomTag {
 		public String id;
 		public String name;
+		/** When false, the tag is hidden from waypoint menus but still persists on items. */
+		public boolean enabled = true;
 	}
 
 	/** Custom tag registry (client-global, shared across worlds). */
@@ -93,6 +95,8 @@ public class WwConfig {
 		public DefaultColorRule colorRule = DefaultColorRule.RANDOM;
 		/** Used when {@link #colorRule} is FIXED. */
 		public int fixedColorRgb = 0xFFFFFF;
+		/** Default block icon id when using ICON labels (e.g. "minecraft:grass_block"). */
+		public String iconId = "minecraft:grass_block";
 
 		public boolean showDistance = true;
 		public boolean blockThroughWalls = false;
@@ -113,9 +117,6 @@ public class WwConfig {
 	public TypeDefaults singleWaypointDefaults = defaultSingleWaypointDefaults();
 	public TypeDefaults clumpDefaults = defaultClumpDefaults();
 	public TypeDefaults groupDefaults = defaultGroupDefaults();
-
-	/** When ON, new items created in a group inherit group defaults. */
-	public boolean newItemsInheritGroupDefaults = false;
 
 	/** When ON, groups start collapsed in the waypoint list by default. */
 	public boolean groupsCollapsedByDefault = false;
@@ -153,6 +154,9 @@ public class WwConfig {
 	/** 0-100; how dark the menu backdrop is behind wWaypoints screens. */
 	public int menuBackgroundDarknessPercent = 50;
 
+	/** Last folder used by Import/Export screen native dialogs. */
+	public String importExportLastFolder = "";
+
 	/** 0-100; label background opacity */
 	public int labelOpacityPercent = 50;
 
@@ -181,7 +185,7 @@ public class WwConfig {
 		return d;
 	}
 
-	private static HopliteAppearance defaultHopliteSupplyDropAppearance() {
+	public static HopliteAppearance defaultHopliteSupplyDropAppearance() {
 		HopliteAppearance a = new HopliteAppearance();
 		a.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
 		a.labelType = Waypoint.LabelType.TEXT;
@@ -195,7 +199,7 @@ public class WwConfig {
 		return a;
 	}
 
-	private static HopliteAppearance defaultHopliteAutoPickAppearance() {
+	public static HopliteAppearance defaultHopliteAutoPickAppearance() {
 		HopliteAppearance a = new HopliteAppearance();
 		a.displayMode = Waypoint.DisplayMode.BOTH;
 		a.labelType = Waypoint.LabelType.ICON;
@@ -225,11 +229,6 @@ public class WwConfig {
 	 * 0 = hide everything.
 	 */
 	public int hideWaypointsDistanceThreshold = 0;
-
-	/**
-	 * When enabled and you are sneaking, waypoint hotkeys act on the targeted block position instead of the block below your feet.
-	 */
-	public boolean sneakTargetedBlockInteractions = true;
 
 	/** When creating a new clump, set its "Edit Clump" state (open/closed) to this value. */
 	public boolean clumpEditDefault = true;

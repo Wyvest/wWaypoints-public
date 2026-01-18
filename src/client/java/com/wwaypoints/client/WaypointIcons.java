@@ -1,13 +1,20 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.render.state.GuiItemRenderState;
+import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.joml.Matrix3x2f;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -108,6 +115,23 @@ public final class WaypointIcons {
 			guiGraphics.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, size, size, size, size, 0xFFFFFFFF);
 			return;
 		}
-		guiGraphics.renderItem(stack(iconId), x, y);
+		ItemStack stack = stack(iconId);
+		if (stack.getItem() instanceof BlockItem) {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc != null && mc.level != null && mc.player != null) {
+				try {
+					GuiRenderState renderState = ((GuiGraphicsAccessor) (Object) guiGraphics).wwaypoints$getGuiRenderState();
+					if (renderState != null) {
+						TrackingItemStackRenderState itemState = new TrackingItemStackRenderState();
+						mc.getItemModelResolver().updateForTopItem(itemState, stack, ItemDisplayContext.FIXED, mc.level, mc.player, 0);
+						String name = "wwaypoints_icon_flat:" + (iconId != null ? iconId : "");
+						renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(guiGraphics.pose()), itemState, x, y, null));
+						return;
+					}
+				} catch (Throwable ignored) {
+				}
+			}
+		}
+		guiGraphics.renderItem(stack, x, y);
 	}
 }

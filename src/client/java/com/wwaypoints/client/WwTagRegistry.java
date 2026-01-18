@@ -74,8 +74,18 @@ public final class WwTagRegistry {
 		WwConfig.CustomTag tag = new WwConfig.CustomTag();
 		tag.id = UUID.randomUUID().toString();
 		tag.name = n;
+		tag.enabled = true;
 		tags(cfg).add(tag);
 		return tag.id;
+	}
+
+	public static boolean setEnabled(WwConfig cfg, String id, boolean enabled) {
+		WwConfig.CustomTag tag = getById(cfg, id);
+		if (tag == null) {
+			return false;
+		}
+		tag.enabled = enabled;
+		return true;
 	}
 
 	public static boolean rename(WwConfig cfg, String id, String newName) {
@@ -147,4 +157,3 @@ public final class WwTagRegistry {
 		return trimmed.replaceAll("\\s+", " ");
 	}
 }
-

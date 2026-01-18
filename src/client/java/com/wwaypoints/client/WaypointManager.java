@@ -1047,36 +1047,28 @@ public class WaypointManager {
 			}
 		}
 
-		if (waypoint != null) {
-			String groupId = getGroupIdForWaypoint(waypoint.getId());
-			if (groupId != null) {
-				Waypoint group = getById(groupId);
-				if (group != null) {
-					if (!waypoint.hasRenderThroughWallsOverride() && group.hasRenderThroughWallsOverride()) {
-						Boolean v = group.getRenderThroughWallsOverride();
-						renderThroughWalls = v != null && v;
-					}
-					if (!waypoint.hasOutlineOpacityPercentOverride() && group.hasOutlineOpacityPercentOverride()) {
-						outlineOpacity = group.getOutlineOpacityPercentOverride();
-					}
-					if (!waypoint.hasFillOpacityPercentOverride() && group.hasFillOpacityPercentOverride()) {
-						fillOpacity = group.getFillOpacityPercentOverride();
-					}
-					if (!waypoint.hasOutlineThicknessOverride() && group.hasOutlineThicknessOverride()) {
-						outlineThickness = group.getOutlineThicknessOverride();
-					}
-					if (!waypoint.hasIconScaleOverride() && group.hasIconScaleOverride()) {
-						iconScale = group.getIconScaleOverride();
-					}
-					if (!waypoint.hasShowDistanceOverride() && group.hasShowDistanceOverride()) {
-						Boolean v = group.getShowDistanceOverride();
-						showDistance = v != null && v;
-					}
-				}
-			}
-		}
-
 		return new ResolvedSettings(renderThroughWalls, outlineOpacity, fillOpacity, outlineThickness, iconScale, showDistance);
+	}
+
+	private static boolean isHiddenByTagOrLegacyDisplayMode(Waypoint waypoint) {
+		if (waypoint == null) {
+			return false;
+		}
+		return waypoint.hasCustomTagId(WwTags.BUILTIN_HIDDEN) || waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN;
+	}
+
+	public boolean isHiddenIncludingGroup(Waypoint waypoint) {
+		if (isHiddenByTagOrLegacyDisplayMode(waypoint)) {
+			return true;
+		}
+		if (waypoint == null) {
+			return false;
+		}
+		String groupId = getGroupIdForWaypoint(waypoint.getId());
+		if (groupId == null) {
+			return false;
+		}
+		return isHiddenByTagOrLegacyDisplayMode(getById(groupId));
 	}
 
 	public static final class ResolvedSettings {

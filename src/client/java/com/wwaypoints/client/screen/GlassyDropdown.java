@@ -16,10 +16,16 @@ import java.util.function.Function;
 public final class GlassyDropdown<T> extends AbstractWidget {
 	private static OpenMenu<?> openMenu;
 
+	public enum Style {
+		DEFAULT,
+		EMBEDDED_ROW
+	}
+
 	private final List<T> values;
 	private final Function<T, String> labeler;
 	private final Function<T, ItemStack> iconer;
 	private final java.util.function.Consumer<T> onChanged;
+	private final Style style;
 	private T value;
 
 	private record OpenMenu<T>(
@@ -32,7 +38,21 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 	) {}
 
 	public GlassyDropdown(int x, int y, int w, int h, List<T> values, T initialValue, Function<T, String> labeler, java.util.function.Consumer<T> onChanged) {
-		this(x, y, w, h, values, initialValue, labeler, null, onChanged);
+		this(x, y, w, h, values, initialValue, labeler, null, onChanged, Style.DEFAULT);
+	}
+
+	public GlassyDropdown(
+		int x,
+		int y,
+		int w,
+		int h,
+		List<T> values,
+		T initialValue,
+		Function<T, String> labeler,
+		java.util.function.Consumer<T> onChanged,
+		Style style
+	) {
+		this(x, y, w, h, values, initialValue, labeler, null, onChanged, style);
 	}
 
 	public GlassyDropdown(
@@ -46,12 +66,28 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		Function<T, ItemStack> iconer,
 		java.util.function.Consumer<T> onChanged
 	) {
+		this(x, y, w, h, values, initialValue, labeler, iconer, onChanged, Style.DEFAULT);
+	}
+
+	public GlassyDropdown(
+		int x,
+		int y,
+		int w,
+		int h,
+		List<T> values,
+		T initialValue,
+		Function<T, String> labeler,
+		Function<T, ItemStack> iconer,
+		java.util.function.Consumer<T> onChanged,
+		Style style
+	) {
 		super(x, y, w, h, Component.empty());
 		this.values = values != null ? values : List.of();
 		this.value = initialValue;
 		this.labeler = labeler != null ? labeler : (v -> v != null ? v.toString() : "");
 		this.iconer = iconer;
 		this.onChanged = onChanged;
+		this.style = style != null ? style : Style.DEFAULT;
 	}
 
 	public T getValue() {
@@ -313,6 +349,35 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		int y = getY();
 		int w = getWidth();
 		int h = getHeight();
+
+		if (style == Style.EMBEDDED_ROW) {
+			WwUiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, isMenuOpen(), active);
+
+			int segW = 26;
+			int segX = x + w - segW;
+			guiGraphics.fill(segX - 1, y + 1, segX, y + h - 1, WwUiStyle.SEGMENT_DIVIDER);
+			guiGraphics.fill(segX, y, x + w, y + h, 0x18000000);
+			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, 0x18FFFFFF);
+			WwUiStyle.drawDropdownCaret(guiGraphics, segX, y, segW, h, active);
+
+			Minecraft mc = Minecraft.getInstance();
+			ItemStack icon = iconFor(value);
+			int iconPad = icon != null ? 18 : 0;
+			if (icon != null) {
+				try {
+					guiGraphics.renderItem(icon, x + 10, y + (h - 16) / 2);
+				} catch (Exception ignored) {
+				}
+			}
+			String label = labelFor(value);
+			int maxW = Math.max(0, segX - 10 - (x + 10 + iconPad) - 8);
+			if (mc.font.width(label) > maxW && maxW > mc.font.width("...")) {
+				label = mc.font.plainSubstrByWidth(label, maxW - mc.font.width("...")) + "...";
+			}
+			int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
+			guiGraphics.drawString(mc.font, Component.literal(label), x + 10 + iconPad, textY, active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
+			return;
+		}
 
 		int bg;
 		if (!active) {

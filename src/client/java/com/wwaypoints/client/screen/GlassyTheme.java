@@ -29,9 +29,9 @@ public final class GlassyTheme {
 	public static final int CONTROL_BORDER_HOVER = PANEL_BORDER_STRONG;
 
 	// Higher contrast controls (used where the UI needs more obvious click targets, e.g. Waypoints screen).
-	public static final int CONTROL_BG_STRONG = 0x60202020;
-	public static final int CONTROL_BG_STRONG_HOVER = 0x78323232;
-	public static final int CONTROL_BG_STRONG_PRESSED = 0x90252525;
+	public static final int CONTROL_BG_STRONG = 0x70303030;
+	public static final int CONTROL_BG_STRONG_HOVER = 0x8A404040;
+	public static final int CONTROL_BG_STRONG_PRESSED = 0xA03A3A3A;
 	public static final int CONTROL_BORDER_STRONG = PANEL_BORDER_STRONG;
 	public static final int CONTROL_BORDER_STRONG_HOVER = 0x80FFFFFF;
 }

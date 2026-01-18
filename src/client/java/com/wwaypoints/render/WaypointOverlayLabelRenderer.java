@@ -5,7 +5,6 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.WwTags;
 import com.wwaypoints.client.mixin.GameRendererAccessor;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import com.wwaypoints.wWaypointsClient;
@@ -144,7 +143,7 @@ public final class WaypointOverlayLabelRenderer {
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
 			// Hidden is a stored tag (not a render style). Keep legacy displayMode fallback for safety.
-			if (wp.hasCustomTagId(WwTags.BUILTIN_HIDDEN) || wp.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) continue;
+			if (waypointManager.isHiddenIncludingGroup(wp)) continue;
 			if (!wp.getDisplayMode().includesLabel()) continue;
 
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
@@ -286,7 +285,7 @@ public final class WaypointOverlayLabelRenderer {
 			if (minSq == Double.POSITIVE_INFINITY || minSq <= groupCollapseDistSq) continue;
 
 			Waypoint group = waypointManager.getById(groupId);
-			if (group == null || group.getType() != Waypoint.Type.GROUP || !group.getDisplayMode().includesLabel()) {
+			if (group == null || group.getType() != Waypoint.Type.GROUP || waypointManager.isHiddenIncludingGroup(group) || !group.getDisplayMode().includesLabel()) {
 				continue;
 			}
 

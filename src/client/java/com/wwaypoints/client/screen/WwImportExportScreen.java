@@ -16,7 +16,10 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.PointerBuffer;
 import org.lwjgl.glfw.GLFW;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 import javax.swing.JFileChooser;
@@ -385,6 +388,14 @@ public final class WwImportExportScreen extends Screen {
 			String[] patterns = new String[] { "*.wwaypoint" };
 			String filterDesc = "wWaypoints (*.wwaypoint)";
 			String chosen;
+			try (MemoryStack stack = MemoryStack.stackPush()) {
+				PointerBuffer filterPatterns = stack.mallocPointer(patterns.length);
+				for (String p : patterns) {
+					if (p == null || p.isBlank()) continue;
+					filterPatterns.put(MemoryUtil.memAddress(stack.UTF8(p)));
+				}
+				filterPatterns.flip();
+
 			if (mode == FileDialog.SAVE) {
 				String suggested = defaultFile != null && !defaultFile.isBlank()
 					? defaultFile
@@ -393,10 +404,11 @@ public final class WwImportExportScreen extends Screen {
 					suggested = suggested + ".wwaypoint";
 				}
 				String defaultPath = initialDir != null ? Path.of(initialDir).resolve(suggested).toString() : suggested;
-				chosen = TinyFileDialogs.tinyfd_saveFileDialog(title, defaultPath, patterns, filterDesc);
+					chosen = TinyFileDialogs.tinyfd_saveFileDialog(title, defaultPath, filterPatterns, filterDesc);
 			} else {
 				String defaultPath = initialDir;
-				chosen = TinyFileDialogs.tinyfd_openFileDialog(title, defaultPath, patterns, filterDesc, false);
+					chosen = TinyFileDialogs.tinyfd_openFileDialog(title, defaultPath, filterPatterns, filterDesc, false);
+				}
 			}
 			if (chosen == null || chosen.isBlank()) {
 				return null;

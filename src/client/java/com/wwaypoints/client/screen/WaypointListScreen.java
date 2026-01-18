@@ -4009,19 +4009,21 @@ public class WaypointListScreen extends Screen {
 		}
 		int w = this.font.width(statusToastText) + 10;
 		int h = 14;
-		int x0;
-		int y0;
-		if (statusToastAnchoredToMouse) {
-			int minX = windowLeft + 8;
-			int maxX = windowLeft + windowWidth - 8 - w;
-			int minY = windowTop + 26;
-			int maxY = windowTop + windowHeight - 8 - h;
-			x0 = Mth.clamp(statusToastMouseX, minX, Math.max(minX, maxX));
-			y0 = Mth.clamp(statusToastMouseY - (h / 2), minY, Math.max(minY, maxY));
-		} else {
-			x0 = windowLeft + 8;
-			y0 = windowTop + 26;
+
+		int x0 = windowLeft + 8;
+		int y0 = windowTop + 26;
+		if (clearUnlockedButton != null && clearUnlockedButton.visible) {
+			x0 = clearUnlockedButton.getX() + (clearUnlockedButton.getWidth() - w) / 2;
+			y0 = clearUnlockedButton.getY() - h - 6;
 		}
+
+		int minX = windowLeft + 8;
+		int maxX = windowLeft + windowWidth - 8 - w;
+		int minY = windowTop + 8;
+		int maxY = windowTop + windowHeight - 8 - h;
+		x0 = Mth.clamp(x0, minX, Math.max(minX, maxX));
+		y0 = Mth.clamp(y0, minY, Math.max(minY, maxY));
+
 		guiGraphics.fill(x0, y0, x0 + w, y0 + h, 0x80202020);
 		guiGraphics.drawString(this.font, Component.literal(statusToastText), x0 + 5, y0 + 3, 0xFFBFC7D0, false);
 	}

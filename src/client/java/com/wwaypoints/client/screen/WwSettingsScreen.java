@@ -1165,54 +1165,36 @@ public class WwSettingsScreen extends Screen {
 				true
 			);
 
+			AbstractSliderButton labelScale = new RangedFloatSlider(0, 0, 10, btnH,
+				() -> d.iconScale != null ? d.iconScale : Float.NaN,
+				v -> {
+					d.iconScale = v;
+					wWaypointsClient.saveConfig();
+				},
+				0.5f,
+				4.0f,
+				0.1f,
+				v -> Component.literal(Float.isNaN(v) ? "Default" : String.format(Locale.ROOT, "%.1f", v)),
+				1.0f
+			);
+			y = addSettingRow(y, btnH, rowGap, "Label scale", "Scale for the group label text/icon.", labelScale);
+
 			y += 10;
-			y = addHeader(y, "List");
+			y = addHeader(y, "Properties");
 			if (cfg != null) {
 				y = addToggleRow(
 					y,
 					btnH,
 					rowGap,
-					"Collapsed by default",
-					"When ON, groups start collapsed in the waypoint list.",
-					() -> cfg.groupsCollapsedByDefault,
+					"Collapse group",
+					"When ON, group members collapse into the group label beyond the group collapse distance.",
+					() -> cfg.groupCollapseEnabledByDefault,
 					v -> {
-						cfg.groupsCollapsedByDefault = v;
+						cfg.groupCollapseEnabledByDefault = v;
 						wWaypointsClient.saveConfig();
 					},
 					true
 				);
-			}
-
-			y += 6;
-			y = addToggleRow(
-				y,
-				btnH,
-				rowGap,
-				"Extra options",
-				"Show advanced defaults (label scale).",
-				() -> d.extraOptions,
-				v -> {
-					d.extraOptions = v;
-					wWaypointsClient.saveConfig();
-					init();
-				},
-				true
-			);
-
-			if (d.extraOptions) {
-				AbstractSliderButton labelScale = new RangedFloatSlider(0, 0, 10, btnH,
-					() -> d.iconScale != null ? d.iconScale : Float.NaN,
-					v -> {
-						d.iconScale = v;
-						wWaypointsClient.saveConfig();
-					},
-					0.5f,
-					4.0f,
-					0.1f,
-					v -> Component.literal(Float.isNaN(v) ? "Default" : String.format(Locale.ROOT, "%.1f", v)),
-					1.0f
-				);
-				y = addSettingRow(y, btnH, rowGap, "Label scale", null, labelScale);
 			}
 			return;
 		}

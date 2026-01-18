@@ -1591,6 +1591,13 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypointManager.setClumpOpen(waypoint.getId(), cfg.clumpEditDefault);
 		}
 
+		if (waypoint.getType() == Waypoint.Type.GROUP && cfg != null) {
+			GroupData data = waypointManager.getGroupData(waypoint.getId());
+			if (data != null) {
+				data.setCollapseEnabled(cfg.groupCollapseEnabledByDefault);
+			}
+		}
+
 		if (waypoint.getLabelType() == Waypoint.LabelType.ICON) {
 			Waypoint.IconLabelMode mode = cfg != null && cfg.defaultIconLabelMode != null ? cfg.defaultIconLabelMode : Waypoint.IconLabelMode.BLOCK;
 			waypoint.setIconLabelMode(mode);

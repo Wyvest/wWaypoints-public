@@ -118,8 +118,8 @@ public class WwConfig {
 	public TypeDefaults clumpDefaults = defaultClumpDefaults();
 	public TypeDefaults groupDefaults = defaultGroupDefaults();
 
-	/** When ON, groups start collapsed in the waypoint list by default. */
-	public boolean groupsCollapsedByDefault = false;
+	/** When ON, newly created groups default to collapsing members beyond the configured group-collapse distance. */
+	public boolean groupCollapseEnabledByDefault = true;
 
 	public static final class HopliteAppearance {
 		public Waypoint.DisplayMode displayMode = Waypoint.DisplayMode.BOTH;

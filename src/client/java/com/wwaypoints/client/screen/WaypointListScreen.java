@@ -362,14 +362,6 @@ public class WaypointListScreen extends Screen {
 			foldedGroupIds.addAll(saved);
 			return;
 		}
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null && cfg.groupsCollapsedByDefault) {
-			for (Waypoint wp : wWaypointsClient.waypointManager.getWaypoints()) {
-				if (wp != null && wp.getType() == Waypoint.Type.GROUP) {
-					foldedGroupIds.add(wp.getId());
-				}
-			}
-		}
 	}
 
 	private void persistFoldedGroupsForCurrentContext() {
@@ -1172,6 +1164,11 @@ public class WaypointListScreen extends Screen {
 			if (d.colorRule == WwConfig.DefaultColorRule.FIXED) {
 				result.setColor(d.fixedColorRgb);
 			}
+
+			GroupData data = wWaypointsClient.waypointManager.getGroupData(result.getId());
+			if (data != null) {
+				data.setCollapseEnabled(cfg.groupCollapseEnabledByDefault);
+			}
 		}
 		if (commonGroupId != null && action != MultiAction.GROUP) {
 			Waypoint group = wWaypointsClient.waypointManager.getById(commonGroupId);
@@ -1782,6 +1779,13 @@ public class WaypointListScreen extends Screen {
 		}
 		pushUndoState();
 		Waypoint group = wWaypointsClient.waypointManager.createEmptyGroup("New Group", pos, currentColorRgb);
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg != null) {
+			GroupData data = wWaypointsClient.waypointManager.getGroupData(group.getId());
+			if (data != null) {
+				data.setCollapseEnabled(cfg.groupCollapseEnabledByDefault);
+			}
+		}
 		group.setColorHsv(currentHueDeg, currentSaturation, currentValue);
 		wWaypointsClient.saveWaypoints();
 		applySearchFilter();

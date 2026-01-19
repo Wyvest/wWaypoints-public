@@ -7,7 +7,6 @@ import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -33,10 +32,10 @@ public final class TemplateGroupSettingsScreen extends Screen {
 	private int gap;
 	private float screenScale = 1.0f;
 
-	private Button iconButton;
-	private Button collapsedIconButton;
-	private Button collapsedToggle;
-	private Button showDistanceOverride;
+	private GlassyButton iconButton;
+	private GlassyButton collapsedIconButton;
+	private GlassyButton collapsedToggle;
+	private GlassyButton showDistanceOverride;
 
 	public TemplateGroupSettingsScreen(Screen parent, String templateName, Runnable onClose) {
 		super(Component.literal("Template Group Settings"));
@@ -75,33 +74,19 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		int y = panelY + 34;
 		int w = panelW - pad * 2;
 
-		iconButton = Button.builder(Component.literal(iconLabel()), b -> openIconPicker(false))
-			.bounds(x, y, w, btnH).build();
+		iconButton = new GlassyButton(x, y, w, btnH, Component.literal(iconLabel()), () -> openIconPicker(false));
 		addRenderableWidget(iconButton);
 		y += btnH + gap;
 
-		collapsedIconButton = Button.builder(Component.literal(collapsedIconLabel()), b -> openIconPicker(true))
-			.bounds(x, y, w, btnH).build();
+		collapsedIconButton = new GlassyButton(x, y, w, btnH, Component.literal(collapsedIconLabel()), () -> openIconPicker(true));
 		addRenderableWidget(collapsedIconButton);
 		y += btnH + gap;
 
-		collapsedToggle = Button.builder(Component.literal(collapsedLabel()), b -> {
-			draft.collapsed = !draft.collapsed;
-			b.setMessage(Component.literal(collapsedLabel()));
-		}).bounds(x, y, w, btnH).build();
+		collapsedToggle = new GlassyButton(x, y, w, btnH, Component.literal(collapsedLabel()), this::toggleCollapsed);
 		addRenderableWidget(collapsedToggle);
 		y += btnH + gap + 6;
 
-		showDistanceOverride = Button.builder(Component.literal(showDistanceLabel()), b -> {
-			if (draft.showDistanceOverride == null) {
-				draft.showDistanceOverride = Boolean.TRUE;
-			} else if (Boolean.TRUE.equals(draft.showDistanceOverride)) {
-				draft.showDistanceOverride = Boolean.FALSE;
-			} else {
-				draft.showDistanceOverride = null;
-			}
-			b.setMessage(Component.literal(showDistanceLabel()));
-		}).bounds(x, y, w, btnH).build();
+		showDistanceOverride = new GlassyButton(x, y, w, btnH, Component.literal(showDistanceLabel()), this::cycleShowDistanceOverride);
 		addRenderableWidget(showDistanceOverride);
 		y += btnH + gap;
 
@@ -114,8 +99,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			v -> Component.literal("Outline Opacity: " + v + "%")
 		);
 		addRenderableWidget(outlineOpacity);
-		Button resetOutlineOpacity = Button.builder(Component.literal("Default"), b -> draft.outlineOpacityPercentOverride = null)
-			.bounds(x + sliderW + 6, y, resetW, btnH).build();
+		GlassyButton resetOutlineOpacity = new GlassyButton(x + sliderW + 6, y, resetW, btnH, Component.literal("Default"), () -> draft.outlineOpacityPercentOverride = null);
 		addRenderableWidget(resetOutlineOpacity);
 		y += btnH + gap;
 
@@ -125,8 +109,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			v -> Component.literal("Fill Opacity: " + v + "%")
 		);
 		addRenderableWidget(fillOpacity);
-		Button resetFillOpacity = Button.builder(Component.literal("Default"), b -> draft.fillOpacityPercentOverride = null)
-			.bounds(x + sliderW + 6, y, resetW, btnH).build();
+		GlassyButton resetFillOpacity = new GlassyButton(x + sliderW + 6, y, resetW, btnH, Component.literal("Default"), () -> draft.fillOpacityPercentOverride = null);
 		addRenderableWidget(resetFillOpacity);
 		y += btnH + gap;
 
@@ -139,8 +122,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			v -> Component.literal(String.format(Locale.ROOT, "Outline Thickness: %.1f", v))
 		);
 		addRenderableWidget(outlineThickness);
-		Button resetThickness = Button.builder(Component.literal("Default"), b -> draft.outlineThicknessOverride = null)
-			.bounds(x + sliderW + 6, y, resetW, btnH).build();
+		GlassyButton resetThickness = new GlassyButton(x + sliderW + 6, y, resetW, btnH, Component.literal("Default"), () -> draft.outlineThicknessOverride = null);
 		addRenderableWidget(resetThickness);
 		y += btnH + gap;
 
@@ -150,21 +132,45 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			0.50f,
 			4.00f,
 			0.05f,
-			v -> Component.literal(String.format(Locale.ROOT, "Icon Scale: %.2f", v))
+			v -> Component.literal(String.format(Locale.ROOT, "Icon Scale: %.2f", v)),
+			true
 		);
 		addRenderableWidget(iconScale);
-		Button resetScale = Button.builder(Component.literal("Default"), b -> draft.iconScaleOverride = null)
-			.bounds(x + sliderW + 6, y, resetW, btnH).build();
+		GlassyButton resetScale = new GlassyButton(x + sliderW + 6, y, resetW, btnH, Component.literal("Default"), () -> draft.iconScaleOverride = null);
 		addRenderableWidget(resetScale);
 
 		int bottomY = panelY + panelH - pad - btnH;
-		Button cancel = Button.builder(Component.literal("Cancel"), b -> closeScreen())
-			.bounds(panelX + panelW - pad - 150, bottomY, 70, btnH).build();
+		GlassyButton cancel = new GlassyButton(panelX + panelW - pad - 150, bottomY, 70, btnH, Component.literal("Cancel"), this::closeScreen);
 		addRenderableWidget(cancel);
 
-		Button apply = Button.builder(Component.literal("Apply"), b -> applyAndClose())
-			.bounds(panelX + panelW - pad - 70, bottomY, 70, btnH).build();
+		GlassyButton apply = new GlassyButton(panelX + panelW - pad - 70, bottomY, 70, btnH, Component.literal("Apply"), this::applyAndClose, false, GlassyButton.Style.PRIMARY);
 		addRenderableWidget(apply);
+	}
+
+	private void toggleCollapsed() {
+		if (draft == null) {
+			return;
+		}
+		draft.collapsed = !draft.collapsed;
+		if (collapsedToggle != null) {
+			collapsedToggle.setMessage(Component.literal(collapsedLabel()));
+		}
+	}
+
+	private void cycleShowDistanceOverride() {
+		if (draft == null) {
+			return;
+		}
+		if (draft.showDistanceOverride == null) {
+			draft.showDistanceOverride = Boolean.TRUE;
+		} else if (Boolean.TRUE.equals(draft.showDistanceOverride)) {
+			draft.showDistanceOverride = Boolean.FALSE;
+		} else {
+			draft.showDistanceOverride = null;
+		}
+		if (showDistanceOverride != null) {
+			showDistanceOverride.setMessage(Component.literal(showDistanceLabel()));
+		}
 	}
 
 	private void openIconPicker(boolean collapsed) {
@@ -216,13 +222,14 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
+		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
 		int w = panelW > 0 ? panelW : PANEL_W;
 		int h = panelH > 0 ? panelH : PANEL_H;
-		guiGraphics.fill(panelX - 4, panelY - 4, panelX + w + 4, panelY + h + 4, 0x50000000);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, 0xC0101010);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, 0x80202020);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, 0xFFFFFFFF);
+		guiGraphics.fill(panelX - 6, panelY - 6, panelX + w + 6, panelY + h + 6, 0x30000000);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, GlassyTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, w, h, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, GlassyTheme.TEXT);
 		super.render(guiGraphics, mx, my, delta);
 		guiGraphics.pose().popMatrix();
 	}
@@ -319,6 +326,50 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			int v = (int) Math.round(this.value * 100.0);
 			setter.accept(Mth.clamp(v, 0, 100));
 		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				Minecraft mc = Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				Screen parent = mc.screen;
+				int initial = Mth.clamp(getter.getAsInt(), 0, 100);
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Percent"),
+					Integer.toString(initial),
+					NumericInputScreen.intFilter(),
+					s -> {
+						try {
+							int v = Integer.parseInt(s);
+							if (v < 0 || v > 100) {
+								return "Value outside allowed range (0-100).";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					},
+					s -> {
+						try {
+							int v = Integer.parseInt(s);
+							v = Mth.clamp(v, 0, 100);
+							this.value = v / 100.0;
+							applyValue();
+							updateMessage();
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
+		}
 	}
 
 	private static final class RangedFloatSlider extends AbstractSliderButton {
@@ -328,8 +379,13 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		private final float max;
 		private final float step;
 		private final java.util.function.DoubleFunction<Component> label;
+		private final boolean allowTypedOutsideRange;
 
 		private RangedFloatSlider(int x, int y, int width, int height, java.util.function.DoubleSupplier getter, java.util.function.DoubleConsumer setter, float min, float max, float step, java.util.function.DoubleFunction<Component> label) {
+			this(x, y, width, height, getter, setter, min, max, step, label, false);
+		}
+
+		private RangedFloatSlider(int x, int y, int width, int height, java.util.function.DoubleSupplier getter, java.util.function.DoubleConsumer setter, float min, float max, float step, java.util.function.DoubleFunction<Component> label, boolean allowTypedOutsideRange) {
 			super(x, y, width, height, Component.empty(), 0.0);
 			this.getter = getter;
 			this.setter = setter;
@@ -337,19 +393,20 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			this.max = max;
 			this.step = step;
 			this.label = label;
+			this.allowTypedOutsideRange = allowTypedOutsideRange;
 			refresh();
 		}
 
 		private void refresh() {
-			double v = Mth.clamp(getter.getAsDouble(), min, max);
-			this.value = (v - min) / Math.max(1e-6, (max - min));
-			this.setMessage(label.apply(v));
+			double got = getter.getAsDouble();
+			double knob = Mth.clamp(got, min, max);
+			this.value = (knob - min) / Math.max(1e-6, (max - min));
+			this.setMessage(label.apply(got));
 		}
 
 		@Override
 		protected void updateMessage() {
-			double v = min + this.value * (max - min);
-			this.setMessage(label.apply(v));
+			refresh();
 		}
 
 		@Override
@@ -358,7 +415,63 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			double snapped = step > 0.0f ? (Math.round(raw / step) * step) : raw;
 			double v = Mth.clamp(snapped, min, max);
 			setter.accept(v);
-			updateMessage();
+			refresh();
+		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				Minecraft mc = Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				Screen parent = mc.screen;
+				double got = getter.getAsDouble();
+				String initial = Double.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Value"),
+					initial,
+					NumericInputScreen.floatFilter(),
+					allowTypedOutsideRange ? null : (s -> {
+						try {
+							double v = Double.parseDouble(s);
+							if (!Double.isFinite(v)) {
+								return "Invalid number.";
+							}
+							if (v < min || v > max) {
+								return "Value outside allowed range.";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}),
+					s -> {
+						try {
+							double raw = Double.parseDouble(s);
+							if (!Double.isFinite(raw)) {
+								return "Invalid number.";
+							}
+							double next;
+							if (allowTypedOutsideRange) {
+								next = raw;
+							} else {
+								double stepped = step > 0.0f ? (Math.round(raw / step) * step) : raw;
+								next = Mth.clamp(stepped, min, max);
+							}
+							setter.accept(next);
+							refresh();
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
 		}
 	}
 }

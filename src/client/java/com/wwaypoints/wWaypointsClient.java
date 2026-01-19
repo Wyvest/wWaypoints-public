@@ -50,6 +50,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import org.lwjgl.glfw.GLFW;
@@ -71,6 +72,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final int DEFAULT_NORMAL_COLOR = 0xFFFFFF;
 	private static final int DEFAULT_CLUMP_COLOR_OFF = 0x000000;
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
+	private static final String TAG_FILTER_ALL = "__all__";
 	private static final String CHAT_ADD_COMMAND = "wwp_add";
 	private static final String DEV_NOTES_TEXT =
 		"Purpose: finalize a clean default label setup. Labels now support TEXT or ICON style, include overlap clipping so back labels don’t bleed through, add a full RGB color picker, add optional Color Labels backgrounds, and add group collapse markers beyond the group distance. K opens settings.";
@@ -1234,7 +1236,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return null;
 		}
 
-		BlockPos anchorPos = mc.player.blockPosition().below();
+		BlockPos anchorPos = standingWaypointPos(mc.player);
 		WaypointTemplates.Facing facing = WaypointTemplates.Facing.fromPlayer(mc);
 
 		WaypointTemplates.Template t = new WaypointTemplates.Template();
@@ -1338,7 +1340,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return false;
 		}
 
-		BlockPos applyAnchorPos = mc.player.blockPosition().below();
+		BlockPos applyAnchorPos = standingWaypointPos(mc.player);
 		WaypointTemplates.Facing applyFacing = WaypointTemplates.Facing.fromPlayer(mc);
 		int turns = WaypointTemplates.rotationDeltaQuarterTurns(template.anchor.facing, applyFacing);
 
@@ -1578,10 +1580,48 @@ public class wWaypointsClient implements ClientModInitializer {
 		WwConfigStorage.save(config);
 	}
 
+	public static void switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag() {
+		WwConfig cfg = getConfig();
+		if (cfg == null || !cfg.onlyShowSelectedTag) {
+			return;
+		}
+		String cur = cfg.waypointMenuTagFilterId != null ? cfg.waypointMenuTagFilterId : TAG_FILTER_ALL;
+		if (TAG_FILTER_ALL.equals(cur)) {
+			return;
+		}
+		cfg.waypointMenuTagFilterId = TAG_FILTER_ALL;
+		saveConfig();
+	}
+
 	public static void resetConfigToDefaults() {
 		config = new WwConfig();
 		WwConfigStorage.sanitize(config);
 		saveConfig();
+	}
+
+	/**
+	 * Returns the "standing" block position for placing a waypoint at the player's feet.
+	 *
+	 * Half-block rule: if the player's feet are halfway (or more) into the current block column,
+	 * use that block instead of the block below. This fixes slabs/paths/soul-sand/etc placing one block too low,
+	 * while leaving thin blocks like carpet/snow unaffected.
+	 */
+	public static BlockPos standingWaypointPos(Player player) {
+		if (player == null) {
+			return BlockPos.ZERO;
+		}
+		// Only apply the rule when we're actually standing; for air/swim/fall keep the legacy "below" behavior.
+		if (!player.onGround()) {
+			return player.blockPosition().below();
+		}
+		double y = player.getY();
+		if (!Double.isFinite(y)) {
+			return player.blockPosition().below();
+		}
+		int yFloor = Mth.floor(y);
+		double frac = y - (double) yFloor;
+		int placeY = frac >= 0.5 ? yFloor : (yFloor - 1);
+		return new BlockPos(Mth.floor(player.getX()), placeY, Mth.floor(player.getZ()));
 	}
 
 	private static InteractionPos resolveInteractionPos(Minecraft client) {
@@ -1600,7 +1640,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 		}
 
-		return new InteractionPos(client.player.blockPosition().below(), false);
+		return new InteractionPos(standingWaypointPos(client.player), false);
 	}
 
 	private static String iconIdForWorldBlock(BlockPos pos) {
@@ -2196,6 +2236,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		WwConfig.HopliteAppearance a = appearance != null ? appearance : new WwConfig.HopliteAppearance();
 
 		Waypoint.DisplayMode dm = a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.BOTH;
+		if (waypoint.isAutoSupplyDrop()) {
+			dm = Waypoint.DisplayMode.LABEL_ONLY;
+		}
 		waypoint.setDisplayMode(dm);
 
 		Waypoint.LabelType lt = (a.labelType != null && a.labelType != Waypoint.LabelType.NONE) ? a.labelType : Waypoint.LabelType.INITIAL;
@@ -2359,10 +2402,8 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 		}
 
-		int x = Mth.floor(client.player.getX());
-		int y = Mth.floor(client.player.getY()) - 1;
-		int z = Mth.floor(client.player.getZ());
-		return BlockPos.asLong(x, y, z);
+		BlockPos pos = standingWaypointPos(client.player);
+		return pos.asLong();
 	}
 
 	private static void handleQuickWaypointTap(Minecraft client, BlockPos pos) {
@@ -2403,6 +2444,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				if (openClump != null && !openClump.isLocked()) {
 					String name = existing.getName() != null ? existing.getName() : "";
 					waypointManager.removeWaypoint(existing);
+					switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 					waypointManager.addMemberToClump(openClump, pos, name);
 					saveWaypoints();
 					return;
@@ -2422,6 +2464,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				}
 				return;
 			}
+			switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 			waypointManager.addMemberToClump(openClump, pos, "");
 			saveWaypoints();
 			return;
@@ -2429,11 +2472,13 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		QuickWaypointSnapshot cached = quickKey != null ? QUICK_WAYPOINT_SESSION_CACHE.remove(quickKey) : null;
 		if (cached != null) {
+			switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 			restoreQuickWaypointFromSession(pos, cached);
 			saveWaypoints();
 			return;
 		}
 
+		switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 		Waypoint created = waypointManager.createWaypoint(pos, "", pickNewWaypointColor(Waypoint.Type.NORMAL), DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
 		applyDefaultsToNewWaypoint(pos, created);
 		saveWaypoints();
@@ -2549,6 +2594,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				BlockPos stablePos = TMP_QUICK_POS.immutable();
 				int clumpColor = pickNewWaypointColor(Waypoint.Type.CLUMP);
 				Waypoint createdClump = waypointManager.createWaypoint(stablePos, "", clumpColor, DEFAULT_ICON_ID, false, Waypoint.Type.CLUMP);
+				switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 				applyDefaultsToNewWaypoint(stablePos, createdClump);
 				quickWaypointPaintClumpId = createdClump.getId();
 				quickWaypointPaintOwnClump = true;
@@ -2577,6 +2623,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				String name = existing.getName() != null ? existing.getName() : "";
 				BlockPos stablePos = TMP_QUICK_POS.immutable();
 				waypointManager.removeWaypoint(existing);
+				switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 				if (waypointManager.addMemberToClump(clump, stablePos, name)) {
 					quickWaypointPaintDirty = true;
 				}
@@ -2585,6 +2632,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 
+		switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 		if (waypointManager.addMemberToClump(clump, TMP_QUICK_POS.immutable(), "")) {
 			quickWaypointPaintDirty = true;
 		}

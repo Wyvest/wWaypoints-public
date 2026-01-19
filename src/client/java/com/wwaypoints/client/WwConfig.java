@@ -145,8 +145,10 @@ public class WwConfig {
 		public boolean quickLabelScale = true;
 		public boolean quickBlockThroughWalls = true;
 		public boolean quickOutlineOpacity = true;
-		public boolean quickFillOpacity = false;
-		public boolean quickOutlineThickness = false;
+		public boolean quickFillOpacity = true;
+		public boolean quickOutlineThickness = true;
+		public boolean quickGroupCollapse = true;
+		public boolean quickGroupCollapseDistance = true;
 	}
 
 	public PerWaypointEditorCustomization perWaypointEditor = new PerWaypointEditorCustomization();
@@ -156,6 +158,15 @@ public class WwConfig {
 
 	/** Last folder used by Import/Export screen native dialogs. */
 	public String importExportLastFolder = "";
+
+	/**
+	 * When ON, the Waypoints menu tag filter persists after closing the menu, and in-world rendering is filtered to the selected tag.
+	 * When OFF, closing the Waypoints menu resets the filter to All (and in-world rendering is unaffected).
+	 */
+	public boolean onlyShowSelectedTag = true;
+
+	/** Persisted tag filter id for the Waypoints menu. "__all__" means All. */
+	public String waypointMenuTagFilterId = "__all__";
 
 	/** 0-100; label background opacity */
 	public int labelOpacityPercent = 50;

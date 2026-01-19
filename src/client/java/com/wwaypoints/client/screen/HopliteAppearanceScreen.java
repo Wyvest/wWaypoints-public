@@ -91,32 +91,41 @@ public final class HopliteAppearanceScreen extends Screen {
 		int y = panelY + 34;
 
 		sections.add(new Section(y - 12, "Display"));
+		boolean forceLabelOnly = kind == Kind.SUPPLY_DROP;
 		Waypoint.DisplayMode dmValue = a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.BOTH;
-		if (dmValue == Waypoint.DisplayMode.HIDDEN) {
+		if (forceLabelOnly) {
+			dmValue = Waypoint.DisplayMode.LABEL_ONLY;
+			if (a.displayMode != Waypoint.DisplayMode.LABEL_ONLY) {
+				a.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
+				wWaypointsClient.saveConfig();
+			}
+		} else if (dmValue == Waypoint.DisplayMode.HIDDEN) {
 			dmValue = Waypoint.DisplayMode.BOTH;
 		}
 		boolean labelEnabled = dmValue.includesLabel();
-		boolean blockEnabled = dmValue.includesBlock();
+		boolean blockEnabled = !forceLabelOnly && dmValue.includesBlock();
 
-		var displayMode = new GlassyDropdown<>(0, 0, 10, rowH,
-			List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY),
-			dmValue,
-			v -> switch (v) {
-				case BOTH -> "Block + Label";
-				case LABEL_ONLY -> "Label only";
-				case BLOCK_ONLY -> "Block only";
-				case HIDDEN -> "Hidden";
-			},
-			v -> {
-				a.displayMode = (v == Waypoint.DisplayMode.HIDDEN) ? Waypoint.DisplayMode.BOTH : v;
-				if (v != null && v.includesLabel() && (a.labelType == null || a.labelType == Waypoint.LabelType.NONE)) {
-					a.labelType = Waypoint.LabelType.INITIAL;
+		if (!forceLabelOnly) {
+			var displayMode = new GlassyDropdown<>(0, 0, 10, rowH,
+				List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY),
+				dmValue,
+				v -> switch (v) {
+					case BOTH -> "Block + Label";
+					case LABEL_ONLY -> "Label only";
+					case BLOCK_ONLY -> "Block only";
+					case HIDDEN -> "Hidden";
+				},
+				v -> {
+					a.displayMode = (v == Waypoint.DisplayMode.HIDDEN) ? Waypoint.DisplayMode.BOTH : v;
+					if (v != null && v.includesLabel() && (a.labelType == null || a.labelType == Waypoint.LabelType.NONE)) {
+						a.labelType = Waypoint.LabelType.INITIAL;
+					}
+					wWaypointsClient.saveConfig();
+					init();
 				}
-				wWaypointsClient.saveConfig();
-				init();
-			}
-		);
-		y = addSettingRow(y, rowH, gap, labelX, labelW, "Display mode", null, displayMode, controlX, controlW);
+			);
+			y = addSettingRow(y, rowH, gap, labelX, labelW, "Display mode", null, displayMode, controlX, controlW);
+		}
 
 		if (labelEnabled) {
 			Waypoint.LabelType ltValue = (a.labelType != null && a.labelType != Waypoint.LabelType.NONE) ? a.labelType : Waypoint.LabelType.INITIAL;
@@ -219,25 +228,27 @@ public final class HopliteAppearanceScreen extends Screen {
 			labelEnabled
 		);
 
-		y += sectionGap;
-		sections.add(new Section(y - 12, "Block"));
-		y = addToggleRow(
-			y,
-			rowH,
-			gap,
-			labelX,
-			labelW,
-			controlX,
-			controlW,
-			"Block through walls",
-			blockEnabled ? null : "Disabled: Display mode does not include blocks.",
-			() -> a.blockThroughWalls,
-			v -> {
-				a.blockThroughWalls = v;
-				wWaypointsClient.saveConfig();
-			},
-			blockEnabled
-		);
+		if (!forceLabelOnly) {
+			y += sectionGap;
+			sections.add(new Section(y - 12, "Block"));
+			y = addToggleRow(
+				y,
+				rowH,
+				gap,
+				labelX,
+				labelW,
+				controlX,
+				controlW,
+				"Block through walls",
+				blockEnabled ? null : "Disabled: Display mode does not include blocks.",
+				() -> a.blockThroughWalls,
+				v -> {
+					a.blockThroughWalls = v;
+					wWaypointsClient.saveConfig();
+				},
+				blockEnabled
+			);
+		}
 
 		int backY = panelY + panelH - pad - rowH;
 		GlassyButton back = new GlassyButton(panelX + panelW - pad - 90, backY, 90, rowH, Component.literal("Back"), () -> {

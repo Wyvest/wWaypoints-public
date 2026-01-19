@@ -187,7 +187,7 @@ public final class DefaultsTypeScreen extends Screen {
 			iconScale = new RangedFloatSlider(x, y, w, btnH, () -> d.iconScale != null ? d.iconScale : Float.NaN, v -> {
 				d.iconScale = v;
 				wWaypointsClient.saveConfig();
-			}, 0.5f, 4.0f, 0.1f, v -> Component.literal(Float.isNaN(v) ? "Label Scale: Default" : String.format(Locale.ROOT, "Label Scale: %.1f", v)));
+			}, 0.5f, 4.0f, 0.1f, v -> Component.literal(Float.isNaN(v) ? "Label Scale: Default" : String.format(Locale.ROOT, "Label Scale: %.1f", v)), true);
 			addRenderableWidget(iconScale);
 			y += btnH + gap;
 		}
@@ -261,6 +261,51 @@ public final class DefaultsTypeScreen extends Screen {
 			}
 			updateMessage();
 		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				Screen parent = mc.screen;
+				int got = getter != null ? getter.getAsInt() : -1;
+				String initial = got < 0 ? "" : Integer.toString(Mth.clamp(got, 0, 100));
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Percent"),
+					initial,
+					NumericInputScreen.intFilter(),
+					s -> {
+						try {
+							int v = Integer.parseInt(s);
+							if (v < 0 || v > 100) {
+								return "Value outside allowed range (0-100).";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					},
+					s -> {
+						try {
+							int v = Integer.parseInt(s);
+							v = Mth.clamp(v, 0, 100);
+							this.value = v / 100.0;
+							applyValue();
+							updateMessage();
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
+		}
 	}
 
 	private static final class RangedFloatSlider extends AbstractSliderButton {
@@ -270,8 +315,25 @@ public final class DefaultsTypeScreen extends Screen {
 		private final float max;
 		private final float step;
 		private final java.util.function.Function<Float, Component> label;
+		private final boolean allowTypedOutsideRange;
 
 		RangedFloatSlider(int x, int y, int w, int h, java.util.function.Supplier<Float> getter, java.util.function.Consumer<Float> setter, float min, float max, float step, java.util.function.Function<Float, Component> label) {
+			this(x, y, w, h, getter, setter, min, max, step, label, false);
+		}
+
+		RangedFloatSlider(
+			int x,
+			int y,
+			int w,
+			int h,
+			java.util.function.Supplier<Float> getter,
+			java.util.function.Consumer<Float> setter,
+			float min,
+			float max,
+			float step,
+			java.util.function.Function<Float, Component> label,
+			boolean allowTypedOutsideRange
+		) {
 			super(x, y, w, h, Component.empty(), 0.0);
 			this.getter = getter;
 			this.setter = setter;
@@ -279,17 +341,15 @@ public final class DefaultsTypeScreen extends Screen {
 			this.max = max;
 			this.step = step;
 			this.label = label;
-			float v = getter != null ? getter.get() : Float.NaN;
-			if (Float.isNaN(v)) {
-				v = min;
-			}
-			this.value = (Mth.clamp(v, min, max) - min) / Math.max(0.000001f, (max - min));
+			this.allowTypedOutsideRange = allowTypedOutsideRange;
 			updateMessage();
 		}
 
 		@Override
 		protected void updateMessage() {
 			float v = getter != null ? getter.get() : Float.NaN;
+			float knob = Float.isFinite(v) ? Mth.clamp(v, min, max) : min;
+			this.value = (knob - min) / Math.max(0.000001f, (max - min));
 			if (label != null) {
 				this.setMessage(label.apply(v));
 			}
@@ -306,6 +366,64 @@ public final class DefaultsTypeScreen extends Screen {
 				setter.accept(v);
 			}
 			updateMessage();
+		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				Screen parent = mc.screen;
+				float got = getter != null ? getter.get() : Float.NaN;
+				String initial = Float.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Value"),
+					initial,
+					NumericInputScreen.floatFilter(),
+					allowTypedOutsideRange ? null : (s -> {
+						try {
+							float v = Float.parseFloat(s);
+							if (!Float.isFinite(v)) {
+								return "Invalid number.";
+							}
+							if (v < min || v > max) {
+								return "Value outside allowed range.";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}),
+					s -> {
+						try {
+							float raw = Float.parseFloat(s);
+							if (!Float.isFinite(raw)) {
+								return "Invalid number.";
+							}
+							float next;
+							if (allowTypedOutsideRange) {
+								next = raw;
+							} else {
+								float stepped = (Float.isFinite(step) && step > 0.0f) ? (Math.round(raw / step) * step) : raw;
+								next = Mth.clamp(stepped, min, max);
+							}
+							if (setter != null) {
+								setter.accept(next);
+							}
+							updateMessage();
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
 		}
 	}
 }

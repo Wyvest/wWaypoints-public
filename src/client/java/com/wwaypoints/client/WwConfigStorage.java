@@ -140,6 +140,13 @@ public class WwConfigStorage {
 			cfg.importExportLastFolder = cfg.importExportLastFolder.substring(0, 512);
 		}
 
+		if (cfg.waypointMenuTagFilterId == null || cfg.waypointMenuTagFilterId.isBlank()) {
+			cfg.waypointMenuTagFilterId = "__all__";
+		}
+		if (cfg.waypointMenuTagFilterId.length() > 128) {
+			cfg.waypointMenuTagFilterId = cfg.waypointMenuTagFilterId.substring(0, 128);
+		}
+
 		// Hidden is no longer a valid display mode (it is a stored tag instead). Clamp legacy configs.
 		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.displayMode == Waypoint.DisplayMode.HIDDEN) {
 			cfg.singleWaypointDefaults.displayMode = Waypoint.DisplayMode.BOTH;

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlSampler;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -11,6 +12,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderSetupTextureBindingAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
@@ -62,6 +66,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -229,18 +234,28 @@ public final class WaypointWorldRenderer {
 			double playerEyeY = mc.player.getEyeY();
 			double playerZ = mc.player.getZ();
 			double groupCollapseDistSq = cfg.groupCollapseDistance * cfg.groupCollapseDistance;
+			String menuTagFilterId = (cfg.onlyShowSelectedTag ? cfg.waypointMenuTagFilterId : "__all__");
+			if (menuTagFilterId == null || menuTagFilterId.isBlank()) {
+				menuTagFilterId = "__all__";
+			}
 			double fadeOutRange = Math.max(0.0, cfg.waypointFadeOutRange);
 			resetGroupMinDistSq();
-			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ);
+			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, menuTagFilterId);
 			boolean renderBlocks = shouldRenderBlocks();
 
 			for (Waypoint waypoint : waypointManager.getInternal()) {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
 					continue;
 				}
-				// Hidden is a stored tag (not a render style). Keep legacy displayMode fallback for safety.
-				if (waypointManager.isHiddenIncludingGroup(waypoint)) {
-					continue;
+				boolean hidden = waypointManager.isHiddenIncludingGroup(waypoint);
+				if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
+					if (!hidden) continue;
+				} else {
+					// Hidden is a stored tag (not a render style). Keep legacy displayMode fallback for safety.
+					if (hidden) continue;
+					if (!"__all__".equals(menuTagFilterId) && !WwTags.matches(waypoint, menuTagFilterId)) {
+						continue;
+					}
 				}
 				if (!waypoint.getDisplayMode().includesBlock()) {
 					continue;
@@ -371,13 +386,25 @@ public final class WaypointWorldRenderer {
 		}
 	}
 
-	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ) {
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ, String menuTagFilterId) {
 		if (waypointManager == null) {
 			return;
 		}
+		if (menuTagFilterId == null || menuTagFilterId.isBlank()) {
+			menuTagFilterId = "__all__";
+		}
+		boolean filterAll = "__all__".equals(menuTagFilterId);
+		boolean filterHidden = WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId);
 		for (Waypoint waypoint : waypointManager.getInternal()) {
 			if (waypoint == null) continue;
 			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
+			boolean hidden = waypointManager.isHiddenIncludingGroup(waypoint);
+			if (filterHidden) {
+				if (!hidden) continue;
+			} else {
+				if (hidden) continue;
+				if (!filterAll && !WwTags.matches(waypoint, menuTagFilterId)) continue;
+			}
 			String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());
 			if (groupId == null) continue;
 
@@ -1572,7 +1599,7 @@ public final class WaypointWorldRenderer {
 			matrices.translate(0.0f, iconCenterY, LABEL_ICON_Z);
 			// Fix item label orientation (items were flipped by default). Do NOT apply this to text labels.
 			matrices.mulPose(ITEM_LABEL_ROTATION);
-			TMP_ITEM_SUBMIT.begin(consumers, alphaMul);
+			TMP_ITEM_SUBMIT.begin(consumers, alphaMul, throughWalls);
 			renderState.submit(matrices, TMP_ITEM_SUBMIT, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
 			matrices.popPose();
 		} else if (renderLetter && font != null) {
@@ -2182,13 +2209,41 @@ public final class WaypointWorldRenderer {
 			if (location != null && (location.equals(TextureAtlas.LOCATION_ITEMS) || location.equals(TextureAtlas.LOCATION_BLOCKS))) {
 				location = atlas;
 			}
-			setupBuilder.withTexture(entry.getKey(), location, binding.wwaypoints$getSampler());
+			Supplier<GpuSampler> sampler = binding.wwaypoints$getSampler();
+			if (location != null && location.equals(atlas)) {
+				sampler = WaypointWorldRenderer::iconLabelLinearSampler;
+			}
+			setupBuilder.withTexture(entry.getKey(), location, sampler);
 		}
 
 		RenderSetup setup = setupBuilder.createRenderSetup();
 		RenderType created = RenderTypeInvoker.wwaypoints$create("wwaypoints_item_xray_" + basePath + "_" + atlasPath, setup);
 		byAtlas.put(atlas, created);
 		return created;
+	}
+
+	private static volatile GpuSampler ICON_LABEL_LINEAR_SAMPLER;
+
+	private static GpuSampler iconLabelLinearSampler() {
+		GpuSampler existing = ICON_LABEL_LINEAR_SAMPLER;
+		if (existing != null) {
+			return existing;
+		}
+		synchronized (WaypointWorldRenderer.class) {
+			existing = ICON_LABEL_LINEAR_SAMPLER;
+			if (existing != null) {
+				return existing;
+			}
+			ICON_LABEL_LINEAR_SAMPLER = new GlSampler(
+				AddressMode.CLAMP_TO_EDGE,
+				AddressMode.CLAMP_TO_EDGE,
+				FilterMode.LINEAR,
+				FilterMode.LINEAR,
+				1,
+				OptionalDouble.empty()
+			);
+			return ICON_LABEL_LINEAR_SAMPLER;
+		}
 	}
 
 	private static MultiBufferSource mainTargetConsumers(MultiBufferSource delegate) {
@@ -2747,11 +2802,13 @@ public final class WaypointWorldRenderer {
 	private static final class ImmediateSubmitNodeCollector implements SubmitNodeCollector {
 		private MultiBufferSource buffers;
 		private float alphaMul = 1.0f;
+		private boolean throughWalls = false;
 		private final IdentityHashMap<RenderType, VertexConsumer> alphaConsumers = new IdentityHashMap<>();
 
-		void begin(MultiBufferSource buffers, float alphaMul) {
+		void begin(MultiBufferSource buffers, float alphaMul, boolean throughWalls) {
 			this.buffers = buffers;
 			this.alphaMul = Mth.clamp(alphaMul, 0.0f, 1.0f);
+			this.throughWalls = throughWalls;
 			this.alphaConsumers.clear();
 		}
 
@@ -2804,7 +2861,7 @@ public final class WaypointWorldRenderer {
 		public void submitItem(PoseStack poseStack, ItemDisplayContext displayContext, int packedLight, int packedOverlay, int seed, int[] tintLayers, List<BakedQuad> quads, RenderType renderType, ItemStackRenderState.FoilType foilType) {
 			TextureAtlasSprite sprite = !quads.isEmpty() ? quads.get(0).sprite() : null;
 			Identifier atlas = sprite != null ? sprite.atlasLocation() : TextureAtlas.LOCATION_ITEMS;
-			RenderType xrayType = xrayItemRenderType(renderType, atlas);
+			RenderType outType = throughWalls ? xrayItemRenderType(renderType, atlas) : renderType;
 			boolean usedShaderAlpha = false;
 			MultiBufferSource out = buffers;
 			if (alphaMul < 0.999f) {
@@ -2814,7 +2871,7 @@ public final class WaypointWorldRenderer {
 				}
 			}
 			try {
-				ItemRenderer.renderItem(displayContext, poseStack, out, packedLight, packedOverlay, tintLayers, quads, xrayType, foilType);
+				ItemRenderer.renderItem(displayContext, poseStack, out, packedLight, packedOverlay, tintLayers, quads, outType, foilType);
 			} finally {
 				if (usedShaderAlpha) {
 					setShaderColorSupported(1.0f, 1.0f, 1.0f, 1.0f);

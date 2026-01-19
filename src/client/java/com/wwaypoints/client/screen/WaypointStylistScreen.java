@@ -245,7 +245,8 @@ public final class WaypointStylistScreen extends Screen {
 			0.5f,
 			4.0f,
 			0.1f,
-			v -> Component.literal(String.format(Locale.ROOT, "Total Scale: %.1f", v))
+			v -> Component.literal(String.format(Locale.ROOT, "Total Scale: %.1f", v)),
+			true
 		);
 		addRenderableWidget(totalScale);
 		registerLeftScrollWidget(totalScale);
@@ -777,6 +778,50 @@ public final class WaypointStylistScreen extends Screen {
 			int pct = (int) Math.round(this.value * 100.0);
 			setter.accept(clampPercent(pct));
 		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				int initial = clampPercent((int) Math.round(this.value * 100.0));
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Percent"),
+					Integer.toString(initial),
+					NumericInputScreen.intFilter(),
+					s -> {
+						try {
+							int v = Integer.parseInt(s);
+							if (v < 0 || v > 100) {
+								return "Value outside allowed range (0-100).";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					},
+					s -> {
+						try {
+							int v = Integer.parseInt(s);
+							v = clampPercent(v);
+							this.value = v / 100.0;
+							applyValue();
+							updateMessage();
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
+		}
 	}
 
 	private static final class WaypointScaleExponentSlider extends AbstractSliderButton {
@@ -825,6 +870,58 @@ public final class WaypointStylistScreen extends Screen {
 			setter.accept(exp);
 		}
 
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				double got = getter.getAsDouble();
+				if (!Double.isFinite(got) || got <= 0.0) {
+					got = UI_MIN;
+				}
+				String initial = formatExponentForUi(got);
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Value"),
+					initial,
+					NumericInputScreen.floatFilter(),
+					s -> {
+						try {
+							double v = Double.parseDouble(s);
+							if (!Double.isFinite(v) || v <= 0.0) {
+								return "Enter a positive number.";
+							}
+							if (v < UI_MIN || v > UI_MAX) {
+								return "Value outside allowed range.";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					},
+					s -> {
+						try {
+							double v = Double.parseDouble(s);
+							if (!Double.isFinite(v) || v <= 0.0) {
+								return "Enter a positive number.";
+							}
+							setter.accept(Mth.clamp(v, UI_MIN, UI_MAX));
+							refreshFromConfig();
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
+		}
+
 		private static double sliderToExponent(double p01) {
 			double p = Mth.clamp(p01, 0.0, 1.0);
 			return Math.exp(LN_MIN + p * LN_RANGE);
@@ -843,6 +940,7 @@ public final class WaypointStylistScreen extends Screen {
 		private final float max;
 		private final float step;
 		private final java.util.function.Function<Float, Component> label;
+		private final boolean allowTypedOutsideRange;
 
 		private RangedFloatSlider(
 			int x,
@@ -856,6 +954,22 @@ public final class WaypointStylistScreen extends Screen {
 			float step,
 			java.util.function.Function<Float, Component> label
 		) {
+			this(x, y, width, height, getter, setter, min, max, step, label, false);
+		}
+
+		private RangedFloatSlider(
+			int x,
+			int y,
+			int width,
+			int height,
+			java.util.function.Supplier<Float> getter,
+			java.util.function.Consumer<Float> setter,
+			float min,
+			float max,
+			float step,
+			java.util.function.Function<Float, Component> label,
+			boolean allowTypedOutsideRange
+		) {
 			super(x, y, width, height, Component.empty(), 0.0);
 			this.getter = getter;
 			this.setter = setter;
@@ -863,17 +977,16 @@ public final class WaypointStylistScreen extends Screen {
 			this.max = max;
 			this.step = step;
 			this.label = label;
-			float v = clamp(getter.get(), min, max);
-			this.value = (v - min) / Math.max(0.0001f, (max - min));
+			this.allowTypedOutsideRange = allowTypedOutsideRange;
 			updateMessage();
 		}
 
 		@Override
 		protected void updateMessage() {
-			float raw = (float) (min + (max - min) * this.value);
-			float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
-			float clamped = clamp(stepped, min, max);
-			this.setMessage(label.apply(clamped));
+			float got = getter != null ? getter.get() : Float.NaN;
+			float knob = Float.isFinite(got) ? clamp(got, min, max) : min;
+			this.value = (knob - min) / Math.max(0.0001f, (max - min));
+			this.setMessage(label.apply(got));
 		}
 
 		@Override
@@ -882,10 +995,67 @@ public final class WaypointStylistScreen extends Screen {
 			float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
 			float clamped = clamp(stepped, min, max);
 			setter.accept(clamped);
+			updateMessage();
 		}
 
 		private static float clamp(float v, float min, float max) {
 			return Math.max(min, Math.min(max, v));
+		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				float got = getter != null ? getter.get() : Float.NaN;
+				String initial = Float.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Value"),
+					initial,
+					NumericInputScreen.floatFilter(),
+					allowTypedOutsideRange ? null : (s -> {
+						try {
+							float v = Float.parseFloat(s);
+							if (!Float.isFinite(v)) {
+								return "Invalid number.";
+							}
+							if (v < min || v > max) {
+								return "Value outside allowed range.";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}),
+					s -> {
+						try {
+							float raw = Float.parseFloat(s);
+							if (!Float.isFinite(raw)) {
+								return "Invalid number.";
+							}
+							float next;
+							if (allowTypedOutsideRange) {
+								next = raw;
+							} else {
+								float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
+								next = clamp(stepped, min, max);
+							}
+							setter.accept(next);
+							updateMessage();
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
 		}
 	}
 

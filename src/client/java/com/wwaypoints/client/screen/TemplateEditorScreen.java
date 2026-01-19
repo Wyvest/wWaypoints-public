@@ -6,12 +6,12 @@ import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,13 +44,20 @@ public final class TemplateEditorScreen extends Screen {
 	private float ui;
 	private float screenScale = 1.0f;
 
-	private Button renameButton;
-	private Button deleteButton;
-	private Button editGroupButton;
-	private Button applyButton;
+	private GlassyButton renameButton;
+	private GlassyButton deleteButton;
+	private GlassyButton editGroupButton;
+	private GlassyButton applyButton;
 
 	private String statusToastText;
 	private long statusToastUntilMs;
+
+	private boolean contextMenuOpen;
+	private int contextMenuX;
+	private final List<ContextAction> contextMenuActions = new ArrayList<>();
+	private int contextPad = 4;
+	private int contextRowHeight = 18;
+	private int contextHpad = 8;
 
 	public TemplateEditorScreen(Screen parent) {
 		this(parent, null);
@@ -95,27 +102,23 @@ public final class TemplateEditorScreen extends Screen {
 		int bw = WwUiScale.s(90, ui, 70);
 		int gap = WwUiScale.s(6, ui, 3);
 
-		applyButton = Button.builder(Component.literal("Apply"), b -> applySelected())
-			.bounds(panelX + pad, bottomY, bw, btnH).build();
+		applyButton = new GlassyButton(panelX + pad, bottomY, bw, btnH, Component.literal("Apply"), this::applySelected, false, GlassyButton.Style.PRIMARY);
 		addRenderableWidget(applyButton);
 
-		renameButton = Button.builder(Component.literal("Rename"), b -> renameSelected())
-			.bounds(panelX + pad + (bw + gap), bottomY, bw, btnH).build();
+		renameButton = new GlassyButton(panelX + pad + (bw + gap), bottomY, bw, btnH, Component.literal("Rename"), this::renameSelected);
 		addRenderableWidget(renameButton);
 
-		editGroupButton = Button.builder(Component.literal("Edit Group"), b -> editGroupSelected())
-			.bounds(panelX + pad + (bw + gap) * 2, bottomY, bw, btnH).build();
+		editGroupButton = new GlassyButton(panelX + pad + (bw + gap) * 2, bottomY, bw, btnH, Component.literal("Edit Group"), this::editGroupSelected);
 		addRenderableWidget(editGroupButton);
 
-		deleteButton = Button.builder(Component.literal("Delete"), b -> deleteSelected())
-			.bounds(panelX + pad + (bw + gap) * 3, bottomY, bw, btnH).build();
+		deleteButton = new GlassyButton(panelX + pad + (bw + gap) * 3, bottomY, bw, btnH, Component.literal("Delete"), this::deleteSelected, false, GlassyButton.Style.DANGER);
 		addRenderableWidget(deleteButton);
 
-		Button back = Button.builder(Component.literal("Back"), b -> closeScreen())
-			.bounds(right - bw, bottomY, bw, btnH).build();
+		GlassyButton back = new GlassyButton(right - bw, bottomY, bw, btnH, Component.literal("Back"), this::closeScreen);
 		addRenderableWidget(back);
 
 		refreshButtons();
+		closeContextMenu();
 	}
 
 	private int sc(int v) {
@@ -144,6 +147,10 @@ public final class TemplateEditorScreen extends Screen {
 		if (super.keyPressed(event)) {
 			return true;
 		}
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && contextMenuOpen) {
+			closeContextMenu();
+			return true;
+		}
 		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE) {
 			deleteSelected();
 			return true;
@@ -155,6 +162,9 @@ public final class TemplateEditorScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
+		if (contextMenuOpen) {
+			closeContextMenu();
+		}
 		if (isMouseOverList(mx, my)) {
 			int maxRow = Math.max(0, templates.size() - visibleRows);
 			scrollRow = Mth.clamp(scrollRow - (int) Math.signum(deltaY), 0, maxRow);
@@ -167,7 +177,29 @@ public final class TemplateEditorScreen extends Screen {
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+
+		if (contextMenuOpen && e.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			if (handleContextMenuClick(e.x(), e.y())) {
+				return true;
+			}
+			if (!isMouseOverContextMenu(e.x(), e.y())) {
+				closeContextMenu();
+			}
+		}
+
+		if (e.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && isMouseOverList(e.x(), e.y())) {
+			int idx = indexAt(e.x(), e.y());
+			if (idx >= 0 && idx < templates.size()) {
+				selectedIdx = idx;
+				refreshButtons();
+				openContextMenu((int) e.x());
+				return true;
+			}
+			return true;
+		}
+
 		if (e.button() == 0 && isMouseOverList(e.x(), e.y())) {
+			closeContextMenu();
 			int idx = indexAt(e.x(), e.y());
 			if (idx >= 0 && idx < templates.size()) {
 				selectedIdx = idx;
@@ -264,31 +296,138 @@ public final class TemplateEditorScreen extends Screen {
 		}, Component.literal("Delete template?"), Component.literal("This cannot be undone.")));
 	}
 
+	private void openContextMenu(int x) {
+		contextMenuActions.clear();
+		if (selected() == null) {
+			contextMenuOpen = false;
+			return;
+		}
+		contextMenuActions.add(new ContextAction("Apply", false, this::applySelected));
+		contextMenuActions.add(new ContextAction("Rename", false, this::renameSelected));
+		contextMenuActions.add(new ContextAction("Edit Group", false, this::editGroupSelected));
+		contextMenuActions.add(new ContextAction("Delete", true, this::deleteSelected));
+
+		contextMenuX = x;
+		contextMenuOpen = true;
+	}
+
+	private void closeContextMenu() {
+		contextMenuOpen = false;
+		contextMenuActions.clear();
+	}
+
+	private int contextMenuWidth() {
+		int width = 0;
+		for (ContextAction action : contextMenuActions) {
+			if (action != null) {
+				width = Math.max(width, this.font.width(action.label));
+			}
+		}
+		return Math.max(140, width + contextHpad * 2);
+	}
+
+	private int contextMenuHeight() {
+		return contextPad * 2 + contextMenuActions.size() * contextRowHeight;
+	}
+
+	private int contextMenuLeft() {
+		int width = contextMenuWidth();
+		int minX = listX;
+		int maxX = listX + listW - width;
+		return Math.min(Math.max(contextMenuX, minX), Math.max(minX, maxX));
+	}
+
+	private int contextMenuTop() {
+		int height = contextMenuHeight();
+		int bottom = listY + listH;
+		int top = bottom - height;
+		int minY = listY;
+		int maxY = bottom - height;
+		return Math.min(Math.max(top, minY), Math.max(minY, maxY));
+	}
+
+	private boolean isMouseOverContextMenu(double mouseX, double mouseY) {
+		if (!contextMenuOpen || contextMenuActions.isEmpty()) {
+			return false;
+		}
+		int menuX = contextMenuLeft();
+		int menuY = contextMenuTop();
+		int w = contextMenuWidth();
+		int h = contextMenuHeight();
+		return mouseX >= menuX && mouseX <= menuX + w && mouseY >= menuY && mouseY <= menuY + h;
+	}
+
+	private boolean handleContextMenuClick(double mouseX, double mouseY) {
+		if (!contextMenuOpen || contextMenuActions.isEmpty()) {
+			return false;
+		}
+		if (!isMouseOverContextMenu(mouseX, mouseY)) {
+			return false;
+		}
+		int idx = (int) ((mouseY - contextMenuTop() - contextPad) / contextRowHeight);
+		if (idx < 0 || idx >= contextMenuActions.size()) {
+			return true;
+		}
+		ContextAction action = contextMenuActions.get(idx);
+		if (action != null && action.action != null) {
+			action.action.run();
+		}
+		closeContextMenu();
+		return true;
+	}
+
+	private void renderContextMenu(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+		if (!contextMenuOpen || contextMenuActions.isEmpty()) {
+			return;
+		}
+		int menuX = contextMenuLeft();
+		int menuY = contextMenuTop();
+		int w = contextMenuWidth();
+		int h = contextMenuHeight();
+		guiGraphics.fill(menuX, menuY, menuX + w, menuY + h, 0xE0101010);
+		guiGraphics.fill(menuX, menuY, menuX + w, menuY + 1, GlassyTheme.ACCENT);
+		guiGraphics.fill(menuX, menuY + h - 1, menuX + w, menuY + h, GlassyTheme.ACCENT);
+
+		int rowY = menuY + contextPad;
+		for (int i = 0; i < contextMenuActions.size(); i++) {
+			ContextAction action = contextMenuActions.get(i);
+			boolean hovered = mouseX >= menuX && mouseX <= menuX + w && mouseY >= rowY && mouseY <= rowY + contextRowHeight;
+			if (hovered) {
+				guiGraphics.fill(menuX + 1, rowY, menuX + w - 1, rowY + contextRowHeight, 0x2A4C9AFF);
+			}
+			int color = action != null && action.destructive ? 0xFFDD6B6B : 0xFFE6E6E6;
+			String label = action != null ? action.label : "";
+			guiGraphics.drawString(this.font, Component.literal(label), menuX + contextHpad, rowY + 5, color, false);
+			rowY += contextRowHeight;
+		}
+	}
+
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
-		guiGraphics.fill(panelX - 4, panelY - 4, panelX + panelW + 4, panelY + panelH + 4, 0x50000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xC0101010);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, 0x80202020);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, 0xFFFFFFFF);
+		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
+		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, GlassyTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, GlassyTheme.TEXT);
 
 		if (statusToastText != null && !statusToastText.isBlank() && System.currentTimeMillis() <= statusToastUntilMs) {
 			int w = this.font.width(statusToastText) + 10;
 			int x = panelX + (panelW - w) / 2;
 			int y = panelY + 26;
-			guiGraphics.fill(x, y, x + w, y + 14, 0x80202020);
-			guiGraphics.drawString(this.font, Component.literal(statusToastText), x + 5, y + 3, 0xFFBFC7D0, false);
+			guiGraphics.fill(x, y, x + w, y + 14, GlassyTheme.PANEL_HEADER_BG);
+			guiGraphics.drawString(this.font, Component.literal(statusToastText), x + 5, y + 3, GlassyTheme.TEXT_MUTED, false);
 		}
 
-		guiGraphics.fill(listX, listY, listX + listW, listY + listH, 0x20101010);
-		guiGraphics.renderOutline(listX, listY, listW, listH, 0x30303030);
+		guiGraphics.fill(listX, listY, listX + listW, listY + listH, GlassyTheme.CONTROL_BG_DISABLED);
+		guiGraphics.renderOutline(listX, listY, listW, listH, GlassyTheme.PANEL_BORDER);
 
 		if (templates.isEmpty()) {
-			guiGraphics.drawCenteredString(this.font, Component.literal("No templates yet"), panelX + panelW / 2, listY + listH / 2 - 4, 0xFF8FA0B3);
+			guiGraphics.drawCenteredString(this.font, Component.literal("No templates yet"), panelX + panelW / 2, listY + listH / 2 - 4, GlassyTheme.TEXT_SUBTLE);
 			super.render(guiGraphics, mx, my, delta);
 			guiGraphics.pose().popMatrix();
 			return;
@@ -300,9 +439,12 @@ public final class TemplateEditorScreen extends Screen {
 			int y = listY + (i - scrollRow) * rowH;
 			boolean hovered = isMouseOverList(mouseX, mouseY) && mouseY >= y && mouseY <= y + rowH;
 			boolean selected = i == selectedIdx;
-			int bg = selected ? 0x50335468 : hovered ? 0x2A2A2A2A : 0;
+			int bg = selected ? GlassyTheme.ROW_SELECTED_BG : hovered ? GlassyTheme.ROW_HOVER_BG : 0;
 			if (bg != 0) {
 				guiGraphics.fill(listX + 1, y, listX + listW - 1, y + rowH, bg);
+			}
+			if (selected) {
+				guiGraphics.fill(listX + 1, y, listX + 3, y + rowH, GlassyTheme.ROW_SELECTED_STRIP);
 			}
 
 			WaypointTemplates.Template t = templates.get(i);
@@ -316,10 +458,10 @@ public final class TemplateEditorScreen extends Screen {
 			String name = t.name != null ? t.name : "Template";
 			int textX = listX + WwUiScale.s(26, ui, 18);
 			int textY = y + Math.max(2, (rowH - 8) / 2);
-			guiGraphics.drawString(this.font, Component.literal(name), textX, textY, 0xFFE6E6E6, false);
+			guiGraphics.drawString(this.font, Component.literal(name), textX, textY, GlassyTheme.TEXT, false);
 			String countText = count + " wp";
 			int countW = this.font.width(countText);
-			guiGraphics.drawString(this.font, Component.literal(countText), listX + listW - WwUiScale.s(6, ui, 4) - countW, textY, 0xFF8FA0B3, false);
+			guiGraphics.drawString(this.font, Component.literal(countText), listX + listW - WwUiScale.s(6, ui, 4) - countW, textY, GlassyTheme.TEXT_SUBTLE, false);
 		}
 		guiGraphics.disableScissor();
 
@@ -337,6 +479,7 @@ public final class TemplateEditorScreen extends Screen {
 		}
 
 		super.render(guiGraphics, mx, my, delta);
+		renderContextMenu(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
 	}
 
@@ -350,5 +493,8 @@ public final class TemplateEditorScreen extends Screen {
 		if (mc != null) {
 			mc.setScreen(parent);
 		}
+	}
+
+	private record ContextAction(String label, boolean destructive, Runnable action) {
 	}
 }

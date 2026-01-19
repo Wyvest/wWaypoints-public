@@ -77,8 +77,13 @@ public final class HsvColorPickerScreen extends Screen {
 		int contentY = panelY + 34;
 		int contentW = panelW - pad * 2;
 
+		int bottomY = panelY + panelH - pad - btnH;
+
 		squareSize = Math.min(140, Math.max(90, contentW - 20));
 		squareY = contentY;
+		// Ensure the hex row doesn't overlap the bottom buttons on smaller UI scales.
+		int maxSquareSizeByHeight = Math.max(60, bottomY - gap - btnH - squareY - 8);
+		squareSize = Math.min(squareSize, maxSquareSizeByHeight);
 		hueW = 14;
 		int pickerW = squareSize + 6 + hueW;
 		int baseX = contentX + Math.max(0, (contentW - pickerW) / 2);
@@ -102,7 +107,6 @@ public final class HsvColorPickerScreen extends Screen {
 		});
 		addRenderableWidget(hexBox);
 
-		int bottomY = panelY + panelH - pad - btnH;
 		int bw = 88;
 		int groupW = bw * 2 + gap;
 		int groupX = panelX + (panelW - groupW) / 2;

@@ -368,22 +368,7 @@ public final class WaypointStylistScreen extends Screen {
 		registerLeftScrollWidget(shadowOpacity);
 		putTip(shadowOpacity, "Shadow alpha as a percentage of main text alpha.");
 		y += btnH + rowGap;
-
-		AbstractSliderButton shadowDarken = new RangedFloatSlider(x, y, w, btnH,
-			() -> cfg.labelTextShadowDarkenMul,
-			v -> {
-				cfg.labelTextShadowDarkenMul = v;
-				saveAfterChange();
-			},
-			0.30f,
-			0.60f,
-			0.01f,
-			v -> Component.literal(String.format(Locale.ROOT, "Colored Shadow Darken: %.2fx", v))
-		);
-		addRenderableWidget(shadowDarken);
-		registerLeftScrollWidget(shadowDarken);
-		putTip(shadowDarken, "When Color Labels is ON, shadow is a darkened waypoint color.", "Lower = darker.");
-		y += btnH + rowGap + 10;
+		y += 10;
 
 		int pickerSize = Math.min(WwUiScale.s(130, ui, 96), Math.max(WwUiScale.s(90, ui, 72), leftW - WwUiScale.s(60, ui, 44)));
 		hsvSquareSize = pickerSize;

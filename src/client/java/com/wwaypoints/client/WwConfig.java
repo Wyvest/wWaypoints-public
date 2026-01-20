@@ -302,7 +302,7 @@ public class WwConfig {
 		return a;
 	}
 	/** Label background padding in pixels */
-	public float labelBgPad = 1.5f;
+	public float labelBgPad = 1.0f;
 	/** Scale multiplier for main label content (text/icon) inside the label box. */
 	public float labelContentScale = 1.0f;
 	/** Scale multiplier for distance text inside the distance box. */
@@ -447,7 +447,7 @@ public class WwConfig {
 	/** 0-100; shadow opacity relative to main text alpha. */
 	public int labelTextShadowOpacityPercent = 70;
 	/** Multiply RGB by this for colored-mode shadow. */
-	public float labelTextShadowDarkenMul = 0.45f;
+	public float labelTextShadowDarkenMul = 0.30f;
 
 	// DEBUG LABELS (tuning for icon billboards)
 	/** Unlocks advanced label-tuning controls; does not affect rendering. */

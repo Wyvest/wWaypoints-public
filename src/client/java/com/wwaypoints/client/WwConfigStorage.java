@@ -503,7 +503,7 @@ public class WwConfigStorage {
 				if (obj.has("labelBgPad")) {
 					float pad = obj.get("labelBgPad").getAsFloat();
 					if (pad >= 6.0f) {
-						cfg.labelBgPad = 1.5f;
+						cfg.labelBgPad = 1.0f;
 					}
 				}
 			} catch (Exception ignored) {
@@ -570,7 +570,7 @@ public class WwConfigStorage {
 
 		// If the user previously tuned DEBUG LABELS, carry those values into the new non-debug label settings.
 		if (cfg.labelBgPad < 0.0f || (cfg.labelBgPad == 0.0f && cfg.debugLabelBgPad > 0.0f)) {
-			cfg.labelBgPad = cfg.debugLabelBgPad > 0.0f ? cfg.debugLabelBgPad : 1.5f;
+			cfg.labelBgPad = cfg.debugLabelBgPad > 0.0f ? cfg.debugLabelBgPad : 1.0f;
 		}
 		if (cfg.labelEyeOffset <= 0.0f) {
 			cfg.labelEyeOffset = cfg.debugLabelEyeOffset > 0.0f ? cfg.debugLabelEyeOffset : 2.6000001f;
@@ -588,7 +588,7 @@ public class WwConfigStorage {
 
 		// 0.0.5+: dynamic label boxes, separate main/distance scaling.
 		if (cfg.labelBgPad < 0.0f || cfg.labelBgPad > 24.0f) {
-			cfg.labelBgPad = 1.5f;
+			cfg.labelBgPad = 1.0f;
 		}
 		if (cfg.labelContentScale <= 0.0f || cfg.labelContentScale > 3.0f) {
 			cfg.labelContentScale = 1.0f;
@@ -642,9 +642,8 @@ public class WwConfigStorage {
 		if (cfg.labelTextShadowOpacityPercent < 0 || cfg.labelTextShadowOpacityPercent > 100) {
 			cfg.labelTextShadowOpacityPercent = 70;
 		}
-		if (cfg.labelTextShadowDarkenMul < 0.05f || cfg.labelTextShadowDarkenMul > 1.0f) {
-			cfg.labelTextShadowDarkenMul = 0.45f;
-		}
+		// This is now fixed (kept out of settings UI).
+		cfg.labelTextShadowDarkenMul = 0.30f;
 	}
 
 	private static float sanitizeWaypointMenuGuiScale(float v) {

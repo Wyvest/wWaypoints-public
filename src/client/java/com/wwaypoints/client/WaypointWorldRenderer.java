@@ -1790,7 +1790,7 @@ public final class WaypointWorldRenderer {
 				return 0;
 			}
 			if (settings != null && settings.colorLabels) {
-				float mul = cfg != null ? Mth.clamp(cfg.labelTextShadowDarkenMul, 0.05f, 1.0f) : 0.45f;
+				float mul = cfg != null ? Mth.clamp(cfg.labelTextShadowDarkenMul, 0.05f, 1.0f) : 0.30f;
 				int rgb = darkenRgb(waypointRgb & 0xFFFFFF, mul);
 				return (a << 24) | rgb;
 			}

@@ -188,11 +188,11 @@ public final class WwImportFromWorldScreen extends Screen {
 					name = null;
 				}
 				if (folder == null || folder.isBlank()) continue;
-				String worldId = folder.trim();
+				String worldId = ("sp_" + folder.trim()).replaceAll("[^a-zA-Z0-9_.-]", "_");
 				int count = countWaypoints(worldId);
 				if (count <= 0) continue;
-				String title = (name != null && !name.isBlank()) ? name : worldId;
-				out.add(new WorldEntry(SourceKind.SINGLEPLAYER, worldId, title, worldId, count));
+				String title = (name != null && !name.isBlank()) ? name : folder.trim();
+				out.add(new WorldEntry(SourceKind.SINGLEPLAYER, worldId, title, folder.trim(), count));
 			}
 		} catch (Throwable ignored) {
 		}

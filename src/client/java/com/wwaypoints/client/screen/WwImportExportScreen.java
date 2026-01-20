@@ -271,7 +271,7 @@ public final class WwImportExportScreen extends Screen {
 		wWaypointsClient.saveConfig();
 	}
 
-	private static String formatWaypointCount(int count) {
+	static String formatWaypointCount(int count) {
 		int n = Math.max(0, count);
 		return n + (n == 1 ? " waypoint" : " waypoints");
 	}
@@ -663,7 +663,7 @@ public final class WwImportExportScreen extends Screen {
 		));
 	}
 
-	private enum MergeConflictPolicy {
+	enum MergeConflictPolicy {
 		KEEP_CURRENT,
 		OVERRIDE_CONFLICTS
 	}
@@ -687,7 +687,7 @@ public final class WwImportExportScreen extends Screen {
 		return base + ".wwaypoint";
 	}
 
-	private static String currentWorldOrServerName(Minecraft mc) {
+	static String currentWorldOrServerName(Minecraft mc) {
 		String raw = null;
 		try {
 			if (mc != null && mc.getCurrentServer() != null) {
@@ -703,7 +703,7 @@ public final class WwImportExportScreen extends Screen {
 		return raw;
 	}
 
-	private static String currentWorldOrServerLabel(Minecraft mc) {
+	static String currentWorldOrServerLabel(Minecraft mc) {
 		String name = currentWorldOrServerName(mc);
 		if (name == null || name.isBlank()) {
 			return "Current World (World)";
@@ -752,7 +752,7 @@ public final class WwImportExportScreen extends Screen {
 		return sb.toString();
 	}
 
-	private static JsonObject parseImportRoot(String json) {
+	static JsonObject parseImportRoot(String json) {
 		JsonElement rootEl;
 		try {
 			rootEl = GSON.fromJson(json, JsonElement.class);
@@ -783,7 +783,7 @@ public final class WwImportExportScreen extends Screen {
 		return root;
 	}
 
-	private static List<JsonObject> listImportWorlds(JsonObject root) {
+	static List<JsonObject> listImportWorlds(JsonObject root) {
 		List<JsonObject> out = new ArrayList<>();
 		if (root == null || !root.has("worlds") || !root.get("worlds").isJsonArray()) {
 			return out;
@@ -839,7 +839,7 @@ public final class WwImportExportScreen extends Screen {
 		return true;
 	}
 
-	private static int applyImportSingleWorldOverrideCurrent(JsonObject world) {
+	static int applyImportSingleWorldOverrideCurrent(JsonObject world) {
 		String currentWorldId = wWaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank() || world == null) {
 			return -1;
@@ -872,7 +872,7 @@ public final class WwImportExportScreen extends Screen {
 		return imported;
 	}
 
-	private static boolean hasAnyOverlapsWithCurrentWorld(JsonObject dims, String currentWorldId) {
+	static boolean hasAnyOverlapsWithCurrentWorld(JsonObject dims, String currentWorldId) {
 		if (dims == null || currentWorldId == null || currentWorldId.isBlank()) {
 			return false;
 		}
@@ -895,7 +895,7 @@ public final class WwImportExportScreen extends Screen {
 		return false;
 	}
 
-	private static int applyImportSingleWorldAddToCurrent(JsonObject world, MergeConflictPolicy policy) {
+	static int applyImportSingleWorldAddToCurrent(JsonObject world, MergeConflictPolicy policy) {
 		String currentWorldId = wWaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank() || world == null) {
 			return -1;
@@ -1170,7 +1170,7 @@ public final class WwImportExportScreen extends Screen {
 		return out;
 	}
 
-	private static final class ImportChoiceScreen extends Screen {
+	static final class ImportChoiceScreen extends Screen {
 		private final Screen parent;
 		private final String message;
 		private final String leftLabel;
@@ -1181,7 +1181,7 @@ public final class WwImportExportScreen extends Screen {
 		private final Runnable onCancel;
 		private float screenScale = 1.0f;
 
-		private ImportChoiceScreen(Screen parent, String message, String leftLabel, String rightLabel, Runnable onLeft, Runnable onRight, String cancelLabel, Runnable onCancel) {
+		ImportChoiceScreen(Screen parent, String message, String leftLabel, String rightLabel, Runnable onLeft, Runnable onRight, String cancelLabel, Runnable onCancel) {
 			super(Component.literal("wWaypoints"));
 			this.parent = parent;
 			this.message = message != null ? message : "";
@@ -1280,14 +1280,14 @@ public final class WwImportExportScreen extends Screen {
 		}
 	}
 
-	private static final class ImportConfirmScreen extends Screen {
+	static final class ImportConfirmScreen extends Screen {
 		private final Screen parent;
 		private final String message;
 		private final Runnable onConfirm;
 		private final Runnable onCancel;
 		private float screenScale = 1.0f;
 
-		private ImportConfirmScreen(Screen parent, String message, Runnable onConfirm, Runnable onCancel) {
+		ImportConfirmScreen(Screen parent, String message, Runnable onConfirm, Runnable onCancel) {
 			super(Component.literal("wWaypoints"));
 			this.parent = parent;
 			this.message = message != null ? message : "";
@@ -1417,7 +1417,7 @@ public final class WwImportExportScreen extends Screen {
 		}
 	}
 
-	private static JsonObject exportWorld(String worldId) {
+	static JsonObject exportWorld(String worldId) {
 		if (worldId == null || worldId.isBlank()) {
 			return null;
 		}
@@ -1425,15 +1425,15 @@ public final class WwImportExportScreen extends Screen {
 		w.addProperty("worldId", worldId);
 		JsonObject dims = new JsonObject();
 		for (WaypointStorage.DimensionKey key : WaypointStorage.DimensionKey.values()) {
-			Path path = WaypointStorage.getPath(worldId, key);
-			if (!Files.exists(path)) {
+			if (!WaypointStorage.hasData(worldId, key)) {
 				continue;
 			}
+			JsonObject existing = readExistingDimensionJson(worldId, key);
 			try {
-				String raw = Files.readString(path);
-				JsonElement el = GSON.fromJson(raw, JsonElement.class);
-				if (el != null && el.isJsonObject()) {
-					dims.add(key.id, el);
+				if (existing != null && existing.has("waypoints") && existing.get("waypoints").isJsonArray()) {
+					if (existing.getAsJsonArray("waypoints").size() > 0) {
+						dims.add(key.id, existing);
+					}
 				}
 			} catch (Exception ignored) {
 			}

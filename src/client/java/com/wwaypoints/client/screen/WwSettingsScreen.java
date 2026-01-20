@@ -24,6 +24,13 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
+import javax.swing.JFileChooser;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import java.awt.EventQueue;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicReference;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
@@ -52,7 +59,7 @@ public class WwSettingsScreen extends Screen {
 		TEMPLATES_TAGS("Tags"),
 		HOPLITE("Hoplite"),
 		HOPLITE_EXTRAS("Extras"),
-		IMPORT("Import / Export");
+		IMPORT("Waypoints");
 
 		final String label;
 
@@ -2945,7 +2952,7 @@ public class WwSettingsScreen extends Screen {
 
 	private void buildImportPage(int startY, int btnH, int rowGap) {
 		int y = startY;
-		y = addHeader(y, "Import / Export");
+		y = addHeader(y, "Waypoints");
 		GlassyButton wwaypointsIo = new GlassyButton(0, 0, 10, btnH, Component.literal("Open"), () -> {
 			if (this.minecraft != null) {
 				this.minecraft.setScreen(new WwImportExportScreen(this));
@@ -2960,13 +2967,51 @@ public class WwSettingsScreen extends Screen {
 			wwaypointsIo
 		);
 		putTip(wwaypointsIo, "Exports current world or all worlds.", "Imports from clipboard or file.");
+
+		GlassyButton otherWorld = new GlassyButton(0, 0, 10, btnH, Component.literal("Open"), () -> {
+			if (this.minecraft != null) {
+				this.minecraft.setScreen(new WwImportFromWorldScreen(this));
+			}
+		});
+		y = addSettingRow(
+			y,
+			btnH,
+			rowGap,
+			"From Another World",
+			"Import waypoints from a different world/server into the current one.",
+			otherWorld
+		);
+
 		GlassyButton xaeroImport = new GlassyButton(0, 0, 10, btnH, Component.literal("Open"), () -> {
 			if (this.minecraft != null) {
 				this.minecraft.setScreen(new com.wwaypoints.importers.xaero.XaeroImportScreen(this));
 			}
 		});
-		y = addSettingRow(y, btnH, rowGap, "Xaero minimap", "Imports Xaero minimap waypoints (xaero/minimap or mods/XaeroWaypoints).", xaeroImport);
+		y = addSettingRow(y, btnH, rowGap, "Xaero's Minimap", "Imports Xaero minimap waypoints (xaero/minimap or mods/XaeroWaypoints).", xaeroImport);
 		putTip(xaeroImport, "Read-only: does not modify Xaero files.");
+
+		y += 10;
+		y = addHeader(y, "Settings");
+
+		GlassyButton exportSettings = new GlassyButton(0, 0, 10, btnH, Component.literal("Save"), this::exportConfigToFile);
+		y = addSettingRow(
+			y,
+			btnH,
+			rowGap,
+			"Export settings",
+			"Saves all settings/defaults/pinned icons to a .wsettings file.",
+			exportSettings
+		);
+
+		GlassyButton importSettings = new GlassyButton(0, 0, 10, btnH, Component.literal("Open"), this::importConfigFromFile);
+		y = addSettingRow(
+			y,
+			btnH,
+			rowGap,
+			"Import settings",
+			"Loads settings/defaults/pinned icons from a .wsettings file.",
+			importSettings
+		);
 	}
 
 	private void buildWaypointLabelStylistPage(int startY, int rowH, int rowGap) {
@@ -3256,15 +3301,6 @@ public class WwSettingsScreen extends Screen {
 		stylistHsvSquareY = stylistHsvSquareBaseY;
 		stylistHsvHueY = stylistHsvHueBaseY;
 		y = stylistHsvSquareBaseY + pickerSize + 10;
-
-		GlassyButton resetDefaults = new GlassyButton(labelX, y, innerW, rowH, Component.literal("Reset defaults"), () -> {
-			resetStylistDefaults(cfg);
-			init();
-		});
-		addRenderableWidget(resetDefaults);
-		registerStylistLeftScrollWidget(resetDefaults);
-		putTip(resetDefaults, "Resets global label defaults to built-in defaults.");
-		y += rowH + rowGap;
 
 		stylistLeftScrollContentBottom = Math.max(stylistLeftScrollContentBottom, y);
 		stylistLeftScrollContentBottom = Math.max(stylistLeftScrollContentBottom, stylistHsvSquareBaseY + stylistHsvSquareSize + 10);
@@ -4119,6 +4155,164 @@ public class WwSettingsScreen extends Screen {
 		wWaypointsClient.applyConfig(cfg);
 		showStatus(Component.literal("Imported settings from clipboard."), ChatFormatting.GREEN);
 		init();
+	}
+
+	private void exportConfigToFile() {
+		if (this.minecraft == null) {
+			return;
+		}
+		WwConfig cfg = wWaypointsClient.getConfig();
+		String json = com.wwaypoints.client.WwConfigStorage.toJson(cfg);
+		showStatus(Component.literal("Opening save dialog..."), ChatFormatting.GRAY);
+
+		Minecraft mc = this.minecraft;
+		new Thread(() -> {
+			Path chosen = openSettingsFileDialog(true, suggestedSettingsFileName());
+			mc.execute(() -> {
+				if (chosen == null) {
+					showStatus(Component.literal("Save canceled."), ChatFormatting.GRAY);
+					return;
+				}
+				Path out = ensureExtension(chosen, ".wsettings");
+				persistLastImportExportDir(out);
+				try {
+					Path parent = out.toAbsolutePath().getParent();
+					if (parent != null) {
+						Files.createDirectories(parent);
+					}
+					Files.writeString(out, json != null ? json : "");
+					showStatus(Component.literal("Saved: " + out.getFileName()), ChatFormatting.GREEN);
+				} catch (Exception e) {
+					showStatus(Component.literal("Save failed."), ChatFormatting.RED);
+				}
+			});
+		}, "wwaypoints-settings-export-dialog").start();
+	}
+
+	private void importConfigFromFile() {
+		if (this.minecraft == null) {
+			return;
+		}
+		showStatus(Component.literal("Opening open dialog..."), ChatFormatting.GRAY);
+		Minecraft mc = this.minecraft;
+		new Thread(() -> {
+			Path chosen = openSettingsFileDialog(false, null);
+			if (chosen == null) {
+				mc.execute(() -> showStatus(Component.literal("Open canceled."), ChatFormatting.GRAY));
+				return;
+			}
+			String text;
+			try {
+				text = Files.readString(chosen);
+			} catch (Exception e) {
+				mc.execute(() -> showStatus(Component.literal("Failed to read file."), ChatFormatting.RED));
+				return;
+			}
+			WwConfig importedTemp;
+			try {
+				importedTemp = com.wwaypoints.client.WwConfigStorage.fromJson(text);
+			} catch (Exception e) {
+				importedTemp = null;
+			}
+			final WwConfig imported = importedTemp;
+			mc.execute(() -> {
+				persistLastImportExportDir(chosen);
+				if (imported == null) {
+					showStatus(Component.literal("Invalid .wsettings file."), ChatFormatting.RED);
+					return;
+				}
+				wWaypointsClient.applyConfig(imported);
+				showStatus(Component.literal("Imported settings."), ChatFormatting.GREEN);
+				init();
+			});
+		}, "wwaypoints-settings-import-dialog").start();
+	}
+
+	private static String suggestedSettingsFileName() {
+		String base = "wwaypoints-settings";
+		try {
+			Minecraft mc = Minecraft.getInstance();
+			String name = com.wwaypoints.client.screen.WwImportExportScreen.currentWorldOrServerName(mc);
+			if (name != null && !name.isBlank()) {
+				String safe = name.replaceAll("[^a-zA-Z0-9_.-]", "_");
+				if (!safe.isBlank()) {
+					base = safe + "-settings";
+				}
+			}
+		} catch (Exception ignored) {
+		}
+		return base + ".wsettings";
+	}
+
+	private static Path ensureExtension(Path path, String ext) {
+		if (path == null) {
+			return null;
+		}
+		if (ext == null || ext.isBlank()) {
+			return path;
+		}
+		String name = path.getFileName() != null ? path.getFileName().toString() : "";
+		String lower = name.toLowerCase(Locale.ROOT);
+		String want = ext.toLowerCase(Locale.ROOT);
+		if (lower.endsWith(want)) {
+			return path;
+		}
+		return path.resolveSibling(name + ext);
+	}
+
+	private static Path openSettingsFileDialog(boolean save, String defaultFile) {
+		AtomicReference<Path> chosen = new AtomicReference<>(null);
+		try {
+			if (java.awt.GraphicsEnvironment.isHeadless()) {
+				return null;
+			}
+			EventQueue.invokeAndWait(() -> {
+				JFileChooser chooser = new JFileChooser();
+				WwConfig cfg = wWaypointsClient.getConfig();
+				try {
+					if (cfg != null && cfg.importExportLastFolder != null && !cfg.importExportLastFolder.isBlank()) {
+						chooser.setCurrentDirectory(Path.of(cfg.importExportLastFolder).toFile());
+					}
+				} catch (Exception ignored) {
+				}
+				chooser.setDialogTitle(save ? "Export wWaypoints settings" : "Import wWaypoints settings");
+				chooser.setFileFilter(new FileNameExtensionFilter("wWaypoints settings (*.wsettings)", "wsettings"));
+				if (save && defaultFile != null && !defaultFile.isBlank()) {
+					try {
+						chooser.setSelectedFile(Path.of(defaultFile).toFile());
+					} catch (Exception ignored) {
+					}
+				}
+				int result = save ? chooser.showSaveDialog(null) : chooser.showOpenDialog(null);
+				if (result != JFileChooser.APPROVE_OPTION) {
+					return;
+				}
+				Path picked = chooser.getSelectedFile() != null ? chooser.getSelectedFile().toPath() : null;
+				if (picked == null) {
+					return;
+				}
+				chosen.set(picked);
+			});
+		} catch (Throwable ignored) {
+			return null;
+		}
+		return chosen.get();
+	}
+
+	private static void persistLastImportExportDir(Path pickedFile) {
+		if (pickedFile == null) {
+			return;
+		}
+		Path dir = pickedFile.toAbsolutePath().getParent();
+		if (dir == null) {
+			return;
+		}
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return;
+		}
+		cfg.importExportLastFolder = dir.toString();
+		wWaypointsClient.saveConfig();
 	}
 
 	private void putTip(AbstractWidget widget, String... lines) {

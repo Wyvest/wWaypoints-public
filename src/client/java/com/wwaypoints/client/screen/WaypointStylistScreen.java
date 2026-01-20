@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WwUiScale;
 import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
@@ -13,6 +14,7 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -153,17 +155,81 @@ public final class WaypointStylistScreen extends Screen {
 				case ICON -> "Icon";
 				case INITIAL -> "Initial";
 			}),
-			cfg.defaultLabelType != null ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL
+			(cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL
 		);
-		labelTypeBuilder.withValues(List.of(Waypoint.LabelType.NONE, Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL));
+		labelTypeBuilder.withValues(List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL));
 		CycleButton<Waypoint.LabelType> labelType = labelTypeBuilder.create(x, y, w, btnH, Component.literal("Default Label Type"), (b, v) -> {
-			cfg.defaultLabelType = v;
+			cfg.defaultLabelType = (v != null && v != Waypoint.LabelType.NONE) ? v : Waypoint.LabelType.INITIAL;
 			saveAfterChange();
+			if (this.minecraft != null) {
+				this.minecraft.setScreen(new WaypointStylistScreen(parent));
+			}
 		});
 		addRenderableWidget(labelType);
 		registerLeftScrollWidget(labelType);
 		putTip(labelType, "Sets the default label type for newly created waypoints.", "Preview updates live.");
 		y += btnH + rowGap;
+
+		Waypoint.LabelType ltNow = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
+		if (ltNow == Waypoint.LabelType.INITIAL) {
+			Button cap = Button.builder(onOffLabel("Always Capitalize", cfg.initialAlwaysCapitalize), b -> {
+				cfg.initialAlwaysCapitalize = !cfg.initialAlwaysCapitalize;
+				b.setMessage(onOffLabel("Always Capitalize", cfg.initialAlwaysCapitalize));
+				saveAfterChange();
+			}).bounds(x, y, w, btnH).build();
+			addRenderableWidget(cap);
+			registerLeftScrollWidget(cap);
+			putTip(cap, "When ON, initial labels force-uppercase the displayed letter.");
+			y += btnH + rowGap;
+
+			Button squareBg = Button.builder(onOffLabel("Square Background", cfg.initialSquareBackground), b -> {
+				cfg.initialSquareBackground = !cfg.initialSquareBackground;
+				b.setMessage(onOffLabel("Square Background", cfg.initialSquareBackground));
+				saveAfterChange();
+			}).bounds(x, y, w, btnH).build();
+			addRenderableWidget(squareBg);
+			registerLeftScrollWidget(squareBg);
+			putTip(squareBg, "When ON, initial labels use a square background box.");
+			y += btnH + rowGap;
+		} else if (ltNow == Waypoint.LabelType.ICON) {
+			GlassyIconButton fallback = new GlassyIconButton(x, y, w, btnH, () -> {
+				if (this.minecraft == null) return;
+				WwConfig c0 = wWaypointsClient.getConfig();
+				String current = (c0 != null && c0.labelIconFallbackId != null && !c0.labelIconFallbackId.isBlank()) ? c0.labelIconFallbackId : "minecraft:grass_block";
+				this.minecraft.setScreen(new IconPickerScreen(this, id -> {
+					WwConfig c = wWaypointsClient.getConfig();
+					if (c == null) return;
+					c.labelIconFallbackId = id;
+					saveAfterChange();
+					if (this.minecraft != null) {
+						this.minecraft.setScreen(new WaypointStylistScreen(parent));
+					}
+				}, false, current));
+			}, () -> {
+				WwConfig c = wWaypointsClient.getConfig();
+				return (c != null && c.labelIconFallbackId != null && !c.labelIconFallbackId.isBlank()) ? c.labelIconFallbackId : "minecraft:grass_block";
+			}, () -> {
+				WwConfig c = wWaypointsClient.getConfig();
+				String id = (c != null && c.labelIconFallbackId != null && !c.labelIconFallbackId.isBlank()) ? c.labelIconFallbackId : "minecraft:grass_block";
+				return Component.literal("Fallback Icon: " + WaypointIcons.displayName(id));
+			});
+			addRenderableWidget(fallback);
+			registerLeftScrollWidget(fallback);
+			putTip(fallback, "Fallback icon used when an ICON label can't resolve its icon.");
+			y += btnH + rowGap;
+		} else if (ltNow == Waypoint.LabelType.TEXT) {
+			EditBox defaultName = new EditBox(this.font, x, y, w, btnH, Component.literal("Default name"));
+			defaultName.setHint(Component.literal("<default empty>"));
+			defaultName.setValue(cfg.labelTextDefaultName != null ? cfg.labelTextDefaultName : "");
+			defaultName.setResponder(v -> {
+				cfg.labelTextDefaultName = v != null ? v : "";
+				saveAfterChange();
+			});
+			addRenderableWidget(defaultName);
+			registerLeftScrollWidget(defaultName);
+			putTip(defaultName, "Used for the live preview when Label type is Text.");
+			y += btnH + rowGap;
+		}
 
 		Button showDistance = Button.builder(onOffLabel("Show Distance", cfg.showDistance), b -> {
 			cfg.showDistance = !cfg.showDistance;
@@ -245,7 +311,8 @@ public final class WaypointStylistScreen extends Screen {
 			0.5f,
 			4.0f,
 			0.1f,
-			v -> Component.literal(String.format(Locale.ROOT, "Total Scale: %.1f", v))
+			v -> Component.literal(String.format(Locale.ROOT, "Total Scale: %.1f", v)),
+			true
 		);
 		addRenderableWidget(totalScale);
 		registerLeftScrollWidget(totalScale);
@@ -301,22 +368,7 @@ public final class WaypointStylistScreen extends Screen {
 		registerLeftScrollWidget(shadowOpacity);
 		putTip(shadowOpacity, "Shadow alpha as a percentage of main text alpha.");
 		y += btnH + rowGap;
-
-		AbstractSliderButton shadowDarken = new RangedFloatSlider(x, y, w, btnH,
-			() -> cfg.labelTextShadowDarkenMul,
-			v -> {
-				cfg.labelTextShadowDarkenMul = v;
-				saveAfterChange();
-			},
-			0.30f,
-			0.60f,
-			0.01f,
-			v -> Component.literal(String.format(Locale.ROOT, "Colored Shadow Darken: %.2fx", v))
-		);
-		addRenderableWidget(shadowDarken);
-		registerLeftScrollWidget(shadowDarken);
-		putTip(shadowDarken, "When Color Labels is ON, shadow is a darkened waypoint color.", "Lower = darker.");
-		y += btnH + rowGap + 10;
+		y += 10;
 
 		int pickerSize = Math.min(WwUiScale.s(130, ui, 96), Math.max(WwUiScale.s(90, ui, 72), leftW - WwUiScale.s(60, ui, 44)));
 		hsvSquareSize = pickerSize;
@@ -418,6 +470,10 @@ public final class WaypointStylistScreen extends Screen {
 		WwConfig defaults = new WwConfig();
 		cfg.defaultLabelType = defaults.defaultLabelType;
 		cfg.defaultIconLabelMode = defaults.defaultIconLabelMode;
+		cfg.initialAlwaysCapitalize = defaults.initialAlwaysCapitalize;
+		cfg.initialSquareBackground = defaults.initialSquareBackground;
+		cfg.labelIconFallbackId = defaults.labelIconFallbackId;
+		cfg.labelTextDefaultName = defaults.labelTextDefaultName;
 		cfg.showDistance = defaults.showDistance;
 		cfg.labelOpacityPercent = defaults.labelOpacityPercent;
 		cfg.labelBgPad = defaults.labelBgPad;
@@ -522,9 +578,18 @@ public final class WaypointStylistScreen extends Screen {
 		int previewRgb = ColorUtil.hsvToRgb(previewHueDeg, previewS, previewV) & 0xFFFFFF;
 		previewWaypoint.setColor(previewRgb);
 
-		Waypoint.LabelType labelType = cfg.defaultLabelType != null ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
+		Waypoint.LabelType labelType = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
 		previewWaypoint.setLabelType(labelType);
 		previewWaypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+		if (labelType == Waypoint.LabelType.INITIAL) {
+			previewWaypoint.setName("w");
+		} else if (labelType == Waypoint.LabelType.ICON) {
+			String fallback = (cfg.labelIconFallbackId == null || cfg.labelIconFallbackId.isBlank()) ? "minecraft:grass_block" : cfg.labelIconFallbackId;
+			previewWaypoint.setIconId(fallback);
+		} else if (labelType == Waypoint.LabelType.TEXT) {
+			String sample = (cfg.labelTextDefaultName != null && !cfg.labelTextDefaultName.isBlank()) ? cfg.labelTextDefaultName : "Sample Waypoint";
+			previewWaypoint.setName(sample);
+		}
 
 		g.drawCenteredString(this.font, Component.literal("Preview (in-game HUD renderer)"), cx, rightY + 26, TEXT_SUBTLE);
 
@@ -777,6 +842,52 @@ public final class WaypointStylistScreen extends Screen {
 			int pct = (int) Math.round(this.value * 100.0);
 			setter.accept(clampPercent(pct));
 		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				int initial = clampPercent((int) Math.round(this.value * 100.0));
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Percent"),
+					Integer.toString(initial),
+					Integer.toString(initial),
+					false,
+					NumericInputScreen.intFilter(),
+					s -> {
+						try {
+							int v = Integer.parseInt(s);
+							if (v < 0 || v > 100) {
+								return "Value outside allowed range (0-100).";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					},
+					s -> {
+						try {
+							int v = Integer.parseInt(s);
+							v = clampPercent(v);
+							this.value = v / 100.0;
+							applyValue();
+							updateMessage();
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
+		}
 	}
 
 	private static final class WaypointScaleExponentSlider extends AbstractSliderButton {
@@ -825,6 +936,61 @@ public final class WaypointStylistScreen extends Screen {
 			setter.accept(exp);
 		}
 
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				double got = getter.getAsDouble();
+				if (!Double.isFinite(got) || got <= 0.0) {
+					got = UI_MIN;
+				}
+				String initial = formatExponentForUi(got);
+				String def = formatExponentForUi(0.10);
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Value"),
+					initial,
+					def,
+					false,
+					NumericInputScreen.floatFilter(),
+					s -> {
+						try {
+							double v = Double.parseDouble(s);
+							if (!Double.isFinite(v) || v <= 0.0) {
+								return "Enter a positive number.";
+							}
+							if (v < UI_MIN || v > UI_MAX) {
+								return "Value outside allowed range.";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					},
+					s -> {
+						try {
+							double v = Double.parseDouble(s);
+							if (!Double.isFinite(v) || v <= 0.0) {
+								return "Enter a positive number.";
+							}
+							setter.accept(Mth.clamp(v, UI_MIN, UI_MAX));
+							refreshFromConfig();
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
+		}
+
 		private static double sliderToExponent(double p01) {
 			double p = Mth.clamp(p01, 0.0, 1.0);
 			return Math.exp(LN_MIN + p * LN_RANGE);
@@ -843,6 +1009,7 @@ public final class WaypointStylistScreen extends Screen {
 		private final float max;
 		private final float step;
 		private final java.util.function.Function<Float, Component> label;
+		private final boolean allowTypedOutsideRange;
 
 		private RangedFloatSlider(
 			int x,
@@ -856,6 +1023,22 @@ public final class WaypointStylistScreen extends Screen {
 			float step,
 			java.util.function.Function<Float, Component> label
 		) {
+			this(x, y, width, height, getter, setter, min, max, step, label, false);
+		}
+
+		private RangedFloatSlider(
+			int x,
+			int y,
+			int width,
+			int height,
+			java.util.function.Supplier<Float> getter,
+			java.util.function.Consumer<Float> setter,
+			float min,
+			float max,
+			float step,
+			java.util.function.Function<Float, Component> label,
+			boolean allowTypedOutsideRange
+		) {
 			super(x, y, width, height, Component.empty(), 0.0);
 			this.getter = getter;
 			this.setter = setter;
@@ -863,17 +1046,16 @@ public final class WaypointStylistScreen extends Screen {
 			this.max = max;
 			this.step = step;
 			this.label = label;
-			float v = clamp(getter.get(), min, max);
-			this.value = (v - min) / Math.max(0.0001f, (max - min));
+			this.allowTypedOutsideRange = allowTypedOutsideRange;
 			updateMessage();
 		}
 
 		@Override
 		protected void updateMessage() {
-			float raw = (float) (min + (max - min) * this.value);
-			float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
-			float clamped = clamp(stepped, min, max);
-			this.setMessage(label.apply(clamped));
+			float got = getter != null ? getter.get() : Float.NaN;
+			float knob = Float.isFinite(got) ? clamp(got, min, max) : min;
+			this.value = (knob - min) / Math.max(0.0001f, (max - min));
+			this.setMessage(label.apply(got));
 		}
 
 		@Override
@@ -882,10 +1064,69 @@ public final class WaypointStylistScreen extends Screen {
 			float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
 			float clamped = clamp(stepped, min, max);
 			setter.accept(clamped);
+			updateMessage();
 		}
 
 		private static float clamp(float v, float min, float max) {
 			return Math.max(min, Math.min(max, v));
+		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				float got = getter != null ? getter.get() : Float.NaN;
+				String initial = Float.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Value"),
+					initial,
+					initial,
+					false,
+					NumericInputScreen.floatFilter(),
+					allowTypedOutsideRange ? null : (s -> {
+						try {
+							float v = Float.parseFloat(s);
+							if (!Float.isFinite(v)) {
+								return "Invalid number.";
+							}
+							if (v < min || v > max) {
+								return "Value outside allowed range.";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}),
+					s -> {
+						try {
+							float raw = Float.parseFloat(s);
+							if (!Float.isFinite(raw)) {
+								return "Invalid number.";
+							}
+							float next;
+							if (allowTypedOutsideRange) {
+								next = raw;
+							} else {
+								float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
+								next = clamp(stepped, min, max);
+							}
+							setter.accept(next);
+							updateMessage();
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
 		}
 	}
 

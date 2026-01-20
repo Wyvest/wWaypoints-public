@@ -42,6 +42,14 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 	modImplementation "com.terraformersmc:modmenu:${project.modmenu_version}"
+
+	// Native OS file dialogs (TinyFD). Minecraft ships LWJGL; we only need the tinyfd bindings + natives.
+	def lwjglVersion = "3.3.3"
+	implementation "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}"
+	clientImplementation "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}"
+	runtimeOnly "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}:natives-windows"
+	clientRuntimeOnly "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}:natives-windows"
+	include "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}"
 	
 }
 

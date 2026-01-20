@@ -9,6 +9,7 @@
     "GameRendererAccessor",
     "GuiGraphicsAccessor",
     "GuiHiddenPotionEffectsMixin",
+    "GuiRendererItemAtlasSizeMixin",
     "GuiRendererItemAlphaMixin",
     "KeyMappingCompareToMixin",
     "KeyboardInputToggleSneakMixin",

@@ -1,17 +1,33 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
+import com.wwaypoints.wWaypointsClient;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.render.state.GuiItemRenderState;
+import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.joml.Matrix3x2f;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 public final class WaypointIcons {
 	private WaypointIcons() {
 	}
+
+	public static final String AUTOPICK_ICON_ID = "wwaypoints:autopick";
+	public static final Identifier AUTOPICK_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/autopick.png");
+	private static Boolean autopickIconPresent;
 
 	private static final int STACK_CACHE_MAX = 256;
 	private static final Map<String, ItemStack> STACK_CACHE = new LinkedHashMap<>(STACK_CACHE_MAX, 0.75f, true) {
@@ -21,9 +37,30 @@ public final class WaypointIcons {
 		}
 	};
 
-	public static Item resolveItem(String iconId) {
+	private static String lastFallbackCacheKey;
+
+	public static String fallbackIconId() {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg != null && cfg.labelIconFallbackId != null && !cfg.labelIconFallbackId.isBlank()) {
+			return cfg.labelIconFallbackId;
+		}
+		return "minecraft:grass_block";
+	}
+
+	private static void refreshFallbackCacheKey(String fallbackIconId) {
+		if (!Objects.equals(lastFallbackCacheKey, fallbackIconId)) {
+			lastFallbackCacheKey = fallbackIconId;
+			STACK_CACHE.clear();
+		}
+	}
+
+	private static Item resolveItemStrict(String iconId) {
 		if (iconId == null || iconId.isBlank()) {
 			return Items.GRASS_BLOCK;
+		}
+		if (AUTOPICK_ICON_ID.equals(iconId)) {
+			// Fallback for render paths that only support ItemStack icons.
+			return Items.WOODEN_PICKAXE;
 		}
 		Identifier id = Identifier.tryParse(iconId);
 		if (id == null) {
@@ -33,22 +70,110 @@ public final class WaypointIcons {
 		return item != null && item != Items.AIR ? item : Items.GRASS_BLOCK;
 	}
 
+	private static Item resolveItemWithFallback(String iconId, String fallbackIconId) {
+		if (iconId == null || iconId.isBlank()) {
+			return resolveItemStrict(fallbackIconId);
+		}
+		if (AUTOPICK_ICON_ID.equals(iconId)) {
+			return Items.WOODEN_PICKAXE;
+		}
+		Identifier id = Identifier.tryParse(iconId);
+		if (id == null) {
+			return resolveItemStrict(fallbackIconId);
+		}
+		Item item = BuiltInRegistries.ITEM.getValue(id);
+		return item != null && item != Items.AIR ? item : resolveItemStrict(fallbackIconId);
+	}
+
+	public static Item resolveItem(String iconId) {
+		String fallback = fallbackIconId();
+		refreshFallbackCacheKey(fallback);
+		return resolveItemWithFallback(iconId, fallback);
+	}
+
 	public static ItemStack stack(String iconId) {
+		String fallback = fallbackIconId();
+		refreshFallbackCacheKey(fallback);
 		String key = iconId != null ? iconId : "";
 		ItemStack cached = STACK_CACHE.get(key);
 		if (cached != null) {
 			return cached;
 		}
-		ItemStack stack = new ItemStack(resolveItem(iconId));
+		ItemStack stack = new ItemStack(resolveItemWithFallback(iconId, fallback));
 		STACK_CACHE.put(key, stack);
 		return stack;
 	}
 
 	public static String displayName(String iconId) {
+		if (AUTOPICK_ICON_ID.equals(iconId)) {
+			return "AutoPick";
+		}
 		try {
 			return stack(iconId).getHoverName().getString();
 		} catch (Exception e) {
 			return iconId != null ? iconId : "Unknown";
 		}
+	}
+
+	public static boolean isCustomTexture(String iconId) {
+		return AUTOPICK_ICON_ID.equals(iconId);
+	}
+
+	public static Identifier texture(String iconId) {
+		if (AUTOPICK_ICON_ID.equals(iconId)) {
+			return AUTOPICK_ICON_TEX;
+		}
+		return null;
+	}
+
+	public static void renderIcon(GuiGraphics guiGraphics, String iconId, int x, int y) {
+		renderIcon(guiGraphics, iconId, x, y, 16);
+	}
+
+	public static void renderIcon(GuiGraphics guiGraphics, String iconId, int x, int y, int size) {
+		if (guiGraphics == null) {
+			return;
+		}
+		Identifier tex = texture(iconId);
+		if (tex != null) {
+			if (AUTOPICK_ICON_TEX.equals(tex)) {
+				if (autopickIconPresent == null) {
+					Minecraft mc = Minecraft.getInstance();
+					boolean present = true;
+					if (mc != null) {
+						try {
+							present = mc.getResourceManager().getResource(tex).isPresent();
+						} catch (Throwable ignored) {
+							present = true;
+						}
+					}
+					autopickIconPresent = present;
+				}
+				if (!autopickIconPresent) {
+					guiGraphics.renderItem(stack(iconId), x, y);
+					return;
+				}
+			}
+			guiGraphics.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, size, size, size, size, 0xFFFFFFFF);
+			return;
+		}
+		ItemStack stack = stack(iconId);
+		// Prefer the GUI item render context so block icons consistently render as the 3D/isometric GUI model
+		// (instead of occasionally falling back to a flat sprite).
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null && mc.level != null && mc.player != null) {
+			try {
+				GuiRenderState renderState = ((GuiGraphicsAccessor) (Object) guiGraphics).wwaypoints$getGuiRenderState();
+				if (renderState != null) {
+					TrackingItemStackRenderState itemState = new TrackingItemStackRenderState();
+					mc.getItemModelResolver().updateForTopItem(itemState, stack, ItemDisplayContext.GUI, mc.level, mc.player, 0);
+					String name = "wwaypoints_icon:" + (iconId != null ? iconId : "");
+					renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(guiGraphics.pose()), itemState, x, y, null));
+					return;
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		guiGraphics.renderItem(stack, x, y);
 	}
 }

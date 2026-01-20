@@ -24,7 +24,7 @@ import java.util.UUID;
  */
 public class WaypointStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final int CURRENT_VERSION = 5;
+	private static final int CURRENT_VERSION = 6;
 
 	public record LoadResult(List<Waypoint> waypoints, Map<String, TrapData> trapsById, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {}
 
@@ -117,6 +117,85 @@ public class WaypointStorage {
 		}
 	}
 
+	public static boolean hasData(String worldId, DimensionKey dimension) {
+		if (worldId == null || worldId.isBlank()) {
+			return false;
+		}
+		DimensionKey dim = dimension != null ? dimension : DimensionKey.OVERWORLD;
+
+		// Current location
+		if (Files.exists(getPath(worldId, dim))) {
+			return true;
+		}
+		// Legacy per-world folder
+		if (Files.exists(getLegacyWorldDirPath(worldId, dim))) {
+			return true;
+		}
+		// Legacy overworld flat file
+		if (dim == DimensionKey.OVERWORLD && Files.exists(getLegacyPath(worldId))) {
+			return true;
+		}
+		return false;
+	}
+
+	public static boolean hasAnyData(String worldId) {
+		if (worldId == null || worldId.isBlank()) {
+			return false;
+		}
+		return hasData(worldId, DimensionKey.OVERWORLD)
+			|| hasData(worldId, DimensionKey.NETHER)
+			|| hasData(worldId, DimensionKey.END);
+	}
+
+	/**
+	 * Safe migration helper when the world id scheme changes (e.g., singleplayer display-name -> save-folder name).
+	 * Copies data from {@code fromWorldId} into {@code toWorldId} without overwriting existing files.
+	 */
+	public static void migrateWorldIdIfNeeded(String fromWorldId, String toWorldId) {
+		if (fromWorldId == null || fromWorldId.isBlank() || toWorldId == null || toWorldId.isBlank()) {
+			return;
+		}
+		if (fromWorldId.equals(toWorldId)) {
+			return;
+		}
+
+		// Ensure any older layout for the legacy id is copied into the current worlds folder structure first.
+		migrateLegacyWorldFolderIfNeeded(fromWorldId);
+		migrateLegacyToOverworldIfNeeded(fromWorldId);
+
+		Path srcDir = WwPaths.worldsDir().resolve(fromWorldId);
+		if (!Files.exists(srcDir)) {
+			return;
+		}
+		Path dstDir = WwPaths.worldsDir().resolve(toWorldId);
+		try {
+			Files.createDirectories(dstDir);
+		} catch (IOException ignored) {
+		}
+		try {
+			Files.walk(srcDir).forEach(p -> {
+				try {
+					Path rel = srcDir.relativize(p);
+					Path dst = dstDir.resolve(rel);
+					if (Files.isDirectory(p)) {
+						Files.createDirectories(dst);
+					} else {
+						if (Files.exists(dst)) {
+							return;
+						}
+						try {
+							Files.createDirectories(dst.getParent());
+						} catch (IOException ignored) {
+						}
+						Files.copy(p, dst, StandardCopyOption.COPY_ATTRIBUTES);
+					}
+				} catch (Exception ignored) {
+				}
+			});
+		} catch (Exception ignored) {
+		}
+	}
+
 	public static LoadResult load(String worldId, DimensionKey dimension) {
 		migrateLegacyWorldFolderIfNeeded(worldId);
 		migrateLegacyToOverworldIfNeeded(worldId);
@@ -191,8 +270,10 @@ public class WaypointStorage {
 		float val = obj.has("v") ? obj.get("v").getAsFloat() : Float.NaN;
 		String iconId = obj.has("iconId") ? obj.get("iconId").getAsString() : "minecraft:grass_block";
 		boolean locked = obj.has("locked") && obj.get("locked").getAsBoolean();
-			boolean autoSupplyDrop = obj.has("autoSupplyDrop") && obj.get("autoSupplyDrop").getAsBoolean();
-			boolean deathWaypoint = obj.has("deathWaypoint") && obj.get("deathWaypoint").getAsBoolean();
+		boolean autoSupplyDrop = obj.has("autoSupplyDrop") && obj.get("autoSupplyDrop").getAsBoolean();
+		boolean autoPickWaypoint = obj.has("autoPickWaypoint") && obj.get("autoPickWaypoint").getAsBoolean();
+		boolean deathWaypoint = obj.has("deathWaypoint") && obj.get("deathWaypoint").getAsBoolean();
+		Boolean deleteOnArrival = obj.has("deleteOnArrival") ? Boolean.valueOf(obj.get("deleteOnArrival").getAsBoolean()) : null;
 		String rawType = obj.has("type") ? obj.get("type").getAsString() : "NORMAL";
 		Waypoint.Type type = "TRAP".equalsIgnoreCase(rawType)
 			? Waypoint.Type.TRAP
@@ -229,6 +310,19 @@ public class WaypointStorage {
 			}
 		}
 
+		Waypoint.DisplayMode displayMode = null;
+		if (obj.has("displayMode")) {
+			try {
+				displayMode = Waypoint.DisplayMode.valueOf(obj.get("displayMode").getAsString().toUpperCase());
+			} catch (IllegalArgumentException ignored) {
+			}
+		}
+		if (displayMode == null) {
+			Waypoint.LabelType normalized = labelType != null ? labelType : Waypoint.LabelType.NONE;
+			// Migration: labelType NONE historically meant "no label" (block only).
+			displayMode = normalized == Waypoint.LabelType.NONE ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
+		}
+
 		// Migration: old "textInitialOnly" lived under TEXT labels. It is now ICON mode (FIRST_LETTER).
 		boolean legacyTextInitialOnly = obj.has("textInitialOnly") && obj.get("textInitialOnly").getAsBoolean();
 		if (legacyTextInitialOnly && labelType == Waypoint.LabelType.TEXT) {
@@ -240,10 +334,23 @@ public class WaypointStorage {
 			labelType = Waypoint.LabelType.INITIAL;
 		}
 
+		// Migration: "HIDDEN" is no longer a display style. Convert it into a stored tag.
+		if (displayMode == Waypoint.DisplayMode.HIDDEN) {
+			waypoint.addCustomTagId(WwTags.BUILTIN_HIDDEN);
+			// Restore a sensible non-hidden mode for when the tag is removed later.
+			displayMode = Waypoint.DisplayMode.BOTH;
+		}
+
+		waypoint.setDisplayMode(displayMode);
 		waypoint.setLabelType(labelType);
 		waypoint.setIconLabelMode(iconLabelMode);
-			waypoint.setAutoSupplyDrop(autoSupplyDrop);
-			waypoint.setDeathWaypoint(deathWaypoint);
+		waypoint.setAutoSupplyDrop(autoSupplyDrop);
+		waypoint.setAutoPickWaypoint(autoPickWaypoint);
+		waypoint.setDeathWaypoint(deathWaypoint);
+		waypoint.setDeleteOnArrivalOverride(deleteOnArrival);
+		if (!autoPickWaypoint && !obj.has("autoPickWaypoint") && com.wwaypoints.wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+			waypoint.setAutoPickWaypoint(true);
+		}
 		if (obj.has("outlineOpacity")) {
 			waypoint.setOutlineOpacityPercentOverride(obj.get("outlineOpacity").getAsInt());
 		}
@@ -261,6 +368,31 @@ public class WaypointStorage {
 		}
 		if (obj.has("renderThroughWalls")) {
 			waypoint.setRenderThroughWallsOverride(obj.get("renderThroughWalls").getAsBoolean());
+		}
+		if (obj.has("labelFadeStart") && obj.has("labelFadeEnd")) {
+			try {
+				float start = obj.get("labelFadeStart").getAsFloat();
+				float end = obj.get("labelFadeEnd").getAsFloat();
+				if (Float.isFinite(start) && Float.isFinite(end)) {
+					start = Math.max(0.0f, Math.min(100.0f, start));
+					end = Math.max(0.0f, Math.min(100.0f, end));
+					if (start < end) {
+						float tmp = start;
+						start = end;
+						end = tmp;
+					}
+					waypoint.setLabelFadeRangeOverride(start, end);
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("tags") && obj.get("tags").isJsonArray()) {
+			JsonArray tags = obj.getAsJsonArray("tags");
+			for (JsonElement tagEl : tags) {
+				if (!tagEl.isJsonPrimitive()) continue;
+				String tagId = tagEl.getAsString();
+				waypoint.addCustomTagId(tagId);
+			}
 		}
 		waypoints.add(waypoint);
 
@@ -329,13 +461,30 @@ public class WaypointStorage {
 			obj.addProperty("s", waypoint.getSaturation());
 			obj.addProperty("v", waypoint.getValue());
 			obj.addProperty("iconId", waypoint.getIconId());
+			obj.addProperty("displayMode", waypoint.getDisplayMode().name());
 			obj.addProperty("labelType", waypoint.getLabelType().name());
 			obj.addProperty("locked", waypoint.isLocked());
+			if (!waypoint.getCustomTagIds().isEmpty()) {
+				JsonArray tags = new JsonArray();
+				for (String tagId : waypoint.getCustomTagIds()) {
+					if (tagId == null || tagId.isBlank()) continue;
+					tags.add(tagId);
+				}
+				if (!tags.isEmpty()) {
+					obj.add("tags", tags);
+				}
+			}
 			if (waypoint.isAutoSupplyDrop()) {
 				obj.addProperty("autoSupplyDrop", true);
 			}
+			if (waypoint.isAutoPickWaypoint()) {
+				obj.addProperty("autoPickWaypoint", true);
+			}
 			if (waypoint.isDeathWaypoint()) {
 				obj.addProperty("deathWaypoint", true);
+			}
+			if ((waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint()) && waypoint.hasDeleteOnArrivalOverride()) {
+				obj.addProperty("deleteOnArrival", waypoint.isDeleteOnArrival());
 			}
 			if (waypoint.getLabelType() == Waypoint.LabelType.ICON && waypoint.getIconLabelMode() != Waypoint.IconLabelMode.BLOCK) {
 				obj.addProperty("iconLabelMode", waypoint.getIconLabelMode().name());
@@ -364,6 +513,10 @@ public class WaypointStorage {
 				if (v != null) {
 					obj.addProperty("renderThroughWalls", v);
 				}
+			}
+			if (waypoint.hasLabelFadeRangeOverride()) {
+				obj.addProperty("labelFadeStart", waypoint.getLabelFadeStartBlocksOverride());
+				obj.addProperty("labelFadeEnd", waypoint.getLabelFadeEndBlocksOverride());
 			}
 
 			if (waypoint.getType() == Waypoint.Type.CLUMP) {

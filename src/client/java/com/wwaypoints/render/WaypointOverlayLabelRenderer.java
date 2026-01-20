@@ -1,21 +1,31 @@
 package com.wwaypoints.render;
 
+import com.mojang.blaze3d.opengl.GlSampler;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.WwTags;
 import com.wwaypoints.client.mixin.GameRendererAccessor;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import com.wwaypoints.wWaypointsClient;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.gui.render.state.BlitRenderState;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
 import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +36,9 @@ import org.joml.Matrix3x2f;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalDouble;
 
 public final class WaypointOverlayLabelRenderer {
 	private static final int SOFT_CAP = 200;
@@ -38,13 +50,8 @@ public final class WaypointOverlayLabelRenderer {
 	private static final double SCALE_DISTANCE_EXPONENT_DEFAULT = 0.25;
 	private static final double MIN_FORWARD_DEPTH = 1e-3;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
-	// Hoplite supply drops fade fully by 10 blocks, then get auto-removed by the client tick.
-	private static final double HOPLITE_SUPPLY_FADE_START_BLOCKS = 15.0;
-	private static final double HOPLITE_SUPPLY_FADE_END_BLOCKS = 10.0;
-	// Death waypoints fade fully by 5 blocks (3D), then get auto-removed by the client tick.
-	private static final double DEATH_WAYPOINT_FADE_START_BLOCKS = 7.5;
-	private static final double DEATH_WAYPOINT_FADE_END_BLOCKS = 5.0;
 	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
+	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
 
 	private static final Map<String, DoubleRef> GROUP_MIN_DIST_SQ = new HashMap<>();
 	private static final float[] TMP_SCREEN = new float[2];
@@ -128,9 +135,13 @@ public final class WaypointOverlayLabelRenderer {
 		double playerY = mc.player.getY();
 		double playerZ = mc.player.getZ();
 		double groupCollapseDistSq = cfg.groupCollapseDistance * cfg.groupCollapseDistance;
+		String menuTagFilterId = (cfg.onlyShowSelectedTag ? cfg.waypointMenuTagFilterId : "__all__");
+		if (menuTagFilterId == null || menuTagFilterId.isBlank()) {
+			menuTagFilterId = "__all__";
+		}
 
 		resetGroupMinDistSq();
-		updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ);
+		updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, menuTagFilterId);
 
 		int selected = 0;
 		double farthest = Double.NEGATIVE_INFINITY;
@@ -141,7 +152,15 @@ public final class WaypointOverlayLabelRenderer {
 			Waypoint wp = waypoints.get(i);
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
-			if (wp.getLabelType() == Waypoint.LabelType.NONE) continue;
+			boolean hidden = waypointManager.isHiddenIncludingGroup(wp);
+			if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
+				if (!hidden) continue;
+			} else {
+				// Hidden is a stored tag (not a render style). Keep legacy displayMode fallback for safety.
+				if (hidden) continue;
+				if (!"__all__".equals(menuTagFilterId) && !WwTags.matches(wp, menuTagFilterId)) continue;
+			}
+			if (!wp.getDisplayMode().includesLabel()) continue;
 
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
 			GroupData groupData = groupId != null ? waypointManager.getGroupData(groupId) : null;
@@ -193,36 +212,57 @@ public final class WaypointOverlayLabelRenderer {
 			}
 
 			float alphaMul = groupFade * hideFade;
-			double fadeOutRange = Math.max(0.0, cfg.labelFadeOutRange);
-			if (fadeOutRange > 0.0) {
-				double fullInvisibleAt = fadeOutRange;
-				double fullVisibleAt = fadeOutRange * 2.0;
-				if (playerDist <= fullInvisibleAt) {
-					continue;
+			if (wp.getType() != Waypoint.Type.GROUP) {
+				double fadeStart = 0.0;
+				double fadeEnd = 0.0;
+				if (wp.hasLabelFadeRangeOverride()) {
+					fadeStart = wp.getLabelFadeStartBlocksOverride();
+					fadeEnd = wp.getLabelFadeEndBlocksOverride();
+				} else if (wp.isAutoSupplyDrop()) {
+					WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
+					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
+					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
+				} else if (wWaypointsClient.isAutoPickWaypoint(wp)) {
+					WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteAutoPickAppearance : null;
+					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
+					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
+				} else if (wp.isDeathWaypoint()) {
+					WwConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
+					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
+					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
+				} else if (cfg != null) {
+					fadeStart = cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0;
+					fadeEnd = cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0;
 				}
-				if (playerDist < fullVisibleAt) {
-					double t = (playerDist - fullInvisibleAt) / Math.max(0.001, (fullVisibleAt - fullInvisibleAt));
-					alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
+
+				fadeStart = Math.max(0.0, fadeStart);
+				fadeEnd = Math.max(0.0, fadeEnd);
+				if (fadeStart < fadeEnd) {
+					double tmp = fadeStart;
+					fadeStart = fadeEnd;
+					fadeEnd = tmp;
+				}
+
+				if (fadeStart > 0.0 || fadeEnd > 0.0) {
+					double distForFade = playerDist;
+					if (wp.isAutoSupplyDrop()) {
+						distForFade = Math.sqrt(dxP * dxP + dzP * dzP);
+					}
+
+					if (distForFade <= fadeEnd) {
+						continue;
+					}
+					if (distForFade < fadeStart && fadeStart > fadeEnd) {
+						double t = (distForFade - fadeEnd) / Math.max(0.001, (fadeStart - fadeEnd));
+						alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
+					}
 				}
 			}
 			if (wp.isAutoSupplyDrop()) {
-				double horiz = Math.sqrt(dxP * dxP + dzP * dzP);
-				if (horiz <= HOPLITE_SUPPLY_FADE_END_BLOCKS) {
-					continue;
-				}
-				if (horiz < HOPLITE_SUPPLY_FADE_START_BLOCKS) {
-					double t = (horiz - HOPLITE_SUPPLY_FADE_END_BLOCKS) / Math.max(0.001, (HOPLITE_SUPPLY_FADE_START_BLOCKS - HOPLITE_SUPPLY_FADE_END_BLOCKS));
-					alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
-				}
+				// Auto supply drop fade is handled by the unified label fade range (with legacy defaults when unset).
 			}
 			if (wp.isDeathWaypoint()) {
-				if (playerDist <= DEATH_WAYPOINT_FADE_END_BLOCKS) {
-					continue;
-				}
-				if (playerDist < DEATH_WAYPOINT_FADE_START_BLOCKS) {
-					double t = (playerDist - DEATH_WAYPOINT_FADE_END_BLOCKS) / Math.max(0.001, (DEATH_WAYPOINT_FADE_START_BLOCKS - DEATH_WAYPOINT_FADE_END_BLOCKS));
-					alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
-				}
+				// Death fade is handled by the unified label fade range (with legacy defaults when unset).
 			}
 			if (alphaMul <= 0.02f) {
 				continue;
@@ -282,9 +322,14 @@ public final class WaypointOverlayLabelRenderer {
 			if (minSq == Double.POSITIVE_INFINITY || minSq <= groupCollapseDistSq) continue;
 
 			Waypoint group = waypointManager.getById(groupId);
-			if (group == null || group.getType() != Waypoint.Type.GROUP || group.getLabelType() == Waypoint.LabelType.NONE) {
+			if (group == null || group.getType() != Waypoint.Type.GROUP) continue;
+			boolean groupHidden = waypointManager.isHiddenIncludingGroup(group);
+			if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
+				if (!groupHidden) continue;
+			} else if (groupHidden) {
 				continue;
 			}
+			if (!group.getDisplayMode().includesLabel()) continue;
 
 			if (data.size() <= 0) continue;
 
@@ -296,6 +341,15 @@ public final class WaypointOverlayLabelRenderer {
 			for (int i = 0; i < memberIds.size(); i++) {
 				Waypoint member = waypointManager.getById(memberIds.get(i));
 				if (member == null) continue;
+				if (member.getType() != Waypoint.Type.NORMAL && member.getType() != Waypoint.Type.CLUMP) continue;
+				boolean memberHidden = waypointManager.isHiddenIncludingGroup(member);
+				if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
+					if (!memberHidden) continue;
+				} else {
+					if (memberHidden) continue;
+					if (!"__all__".equals(menuTagFilterId) && !WwTags.matches(member, menuTagFilterId)) continue;
+				}
+				if (!member.getDisplayMode().includesLabel()) continue;
 				BlockPos p = member.getPosition();
 				sumX += p.getX() + 0.5;
 				sumY += p.getY();
@@ -495,7 +549,7 @@ public final class WaypointOverlayLabelRenderer {
 
 		Waypoint.LabelType labelType = wp.getLabelType();
 		if (labelType == Waypoint.LabelType.NONE) {
-			return;
+			labelType = Waypoint.LabelType.INITIAL;
 		}
 
 		int distanceBlocks = distanceToPlayerBlocks(worldX, worldY, worldZ, playerX, playerY, playerZ);
@@ -524,6 +578,7 @@ public final class WaypointOverlayLabelRenderer {
 		String mainText = null;
 		String mainLetter = null;
 		ItemStack mainItem = null;
+		net.minecraft.resources.Identifier mainTex = null;
 		int contentW;
 		int contentH;
 		if (labelType == Waypoint.LabelType.TEXT) {
@@ -536,18 +591,37 @@ public final class WaypointOverlayLabelRenderer {
 				// For clumps with no user-provided name, render "W" (same rule as normal waypoints),
 				// even though the UI may show an auto-generated fallback display name like "Clump 1".
 				mainLetter = wp.getFirstLetterOrW();
+				if (cfg.initialAlwaysCapitalize && mainLetter != null && !mainLetter.isEmpty()) {
+					mainLetter = mainLetter.toUpperCase(Locale.ROOT);
+				}
 				contentW = Math.max(0, font.width(mainLetter));
 				contentH = font.lineHeight;
 			} else {
-				mainItem = WaypointIcons.stack(wp.getIconId());
+				String iconId = wp.getIconId();
+				mainTex = WaypointIcons.texture(iconId);
+				if (mainTex == null) {
+					mainItem = WaypointIcons.stack(iconId);
+				}
+				if (mainTex == null && mainItem == null) {
+					String fallbackId = (cfg.labelIconFallbackId == null || cfg.labelIconFallbackId.isBlank()) ? "minecraft:grass_block" : cfg.labelIconFallbackId;
+					mainTex = WaypointIcons.texture(fallbackId);
+					if (mainTex == null) {
+						mainItem = WaypointIcons.stack(fallbackId);
+					}
+				}
 				contentW = BASE_ICON_PX;
 				contentH = BASE_ICON_PX;
 			}
 		}
 
-		float mainContentScale = mainItem != null ? (labelContentScale * 0.75f) : labelContentScale;
+		float mainContentScale = (mainItem != null || mainTex != null) ? (labelContentScale * 0.75f) : labelContentScale;
 		int mainBoxW = Math.max(1, (int) Math.ceil(contentW * mainContentScale) + padPx * 2);
 		int mainBoxH = Math.max(1, (int) Math.ceil(contentH * mainContentScale) + padPx * 2);
+		if (mainLetter != null && cfg.initialSquareBackground) {
+			int size = Math.max(mainBoxW, mainBoxH);
+			mainBoxW = size;
+			mainBoxH = size;
+		}
 		// Keep boxes even-sized so integer centering doesn't bias to top/left when dimensions are odd.
 		if ((mainBoxW & 1) == 1) mainBoxW++;
 		if ((mainBoxH & 1) == 1) mainBoxH++;
@@ -562,11 +636,23 @@ public final class WaypointOverlayLabelRenderer {
 			g.pose().pushMatrix();
 			g.pose().scale(mainContentScale, mainContentScale);
 			float a = Mth.clamp(alphaMul, 0.0f, 1.0f);
-			if (a >= 0.999f) {
-				g.renderItem(mainItem, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2);
-			} else {
-				renderItemWithAlpha(g, mc, mainItem, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, a);
+			String iconKey;
+			try {
+				iconKey = mainItem.getItem() != null && mainItem.getItem().builtInRegistryHolder() != null
+					? String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(mainItem.getItem()))
+					: "item";
+			} catch (Throwable t) {
+				iconKey = "item";
 			}
+			int iconA = Mth.clamp(Math.round(255.0f * a), 0, 255);
+			renderItemWithAlphaKeyed(g, mc, mainItem, iconKey, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, iconA);
+			g.pose().popMatrix();
+		} else if (mainTex != null) {
+			g.pose().pushMatrix();
+			g.pose().scale(mainContentScale, mainContentScale);
+			int a = Mth.clamp(Math.round(255.0f * Mth.clamp(alphaMul, 0.0f, 1.0f)), 0, 255);
+			int argb = (a << 24) | 0xFFFFFF;
+			blitNearest(g, mc, mainTex, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, BASE_ICON_PX, BASE_ICON_PX, argb);
 			g.pose().popMatrix();
 		} else if (mainText != null) {
 			drawCenteredStringScaled(g, font, mainText, 0, 0, textArgb, shadowArgb, labelContentScale);
@@ -614,9 +700,17 @@ public final class WaypointOverlayLabelRenderer {
 		}
 		int iconA = Mth.clamp(Math.round(255.0f * Mth.clamp(alphaMul, 0.0f, 1.0f)), 0, 255);
 		if (iconA >= 255) {
-			g.renderItem(item, x, y);
+			renderItemWithAlphaKeyed(g, mc, item, "item", x, y, 255);
 			return;
 		}
+		renderItemWithAlphaKeyed(g, mc, item, "item", x, y, iconA);
+	}
+
+	private static void renderItemWithAlphaKeyed(GuiGraphics g, Minecraft mc, ItemStack item, String cacheKey, int x, int y, int iconA) {
+		if (g == null || item == null || item.isEmpty()) {
+			return;
+		}
+		iconA = Mth.clamp(iconA, 0, 255);
 		if (mc == null || mc.level == null || mc.player == null) {
 			g.renderItem(item, x, y);
 			return;
@@ -630,7 +724,8 @@ public final class WaypointOverlayLabelRenderer {
 		TrackingItemStackRenderState itemState = new TrackingItemStackRenderState();
 		mc.getItemModelResolver().updateForTopItem(itemState, item, ItemDisplayContext.GUI, mc.level, mc.player, 0);
 
-		String name = WAYPOINT_ICON_ALPHA_PREFIX + iconA;
+		String key = cacheKey != null ? cacheKey : "";
+		String name = WAYPOINT_ICON_ALPHA_PREFIX + key + ":" + iconA;
 		renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(g.pose()), itemState, x, y, null));
 	}
 
@@ -640,6 +735,76 @@ public final class WaypointOverlayLabelRenderer {
 			g.drawString(font, text, x + 1, y + 1, shadowArgb, false);
 		}
 		g.drawString(font, text, x, y, argb, false);
+	}
+
+	private static GpuSampler iconLabelNearestSampler() {
+		GpuSampler existing = ICON_LABEL_NEAREST_SAMPLER;
+		if (existing != null) {
+			return existing;
+		}
+		synchronized (WaypointOverlayLabelRenderer.class) {
+			existing = ICON_LABEL_NEAREST_SAMPLER;
+			if (existing != null) {
+				return existing;
+			}
+			ICON_LABEL_NEAREST_SAMPLER = new GlSampler(
+				AddressMode.CLAMP_TO_EDGE,
+				AddressMode.CLAMP_TO_EDGE,
+				FilterMode.NEAREST,
+				FilterMode.LINEAR,
+				1,
+				OptionalDouble.empty()
+			);
+			return ICON_LABEL_NEAREST_SAMPLER;
+		}
+	}
+
+	private static void blitNearest(GuiGraphics g, Minecraft mc, net.minecraft.resources.Identifier tex, int x, int y, int w, int h, int argb) {
+		if (g == null || tex == null) {
+			return;
+		}
+		if (mc == null) {
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
+			return;
+		}
+		GuiRenderState renderState;
+		try {
+			renderState = ((GuiGraphicsAccessor) (Object) g).wwaypoints$getGuiRenderState();
+		} catch (Throwable t) {
+			renderState = null;
+		}
+		if (renderState == null) {
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
+			return;
+		}
+		AbstractTexture texture;
+		try {
+			texture = mc.getTextureManager().getTexture(tex);
+		} catch (Throwable t) {
+			texture = null;
+		}
+		if (texture == null || texture.getTextureView() == null) {
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
+			return;
+		}
+
+		TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(), iconLabelNearestSampler());
+		renderState.submitBlitToCurrentLayer(new BlitRenderState(
+			RenderPipelines.GUI_TEXTURED,
+			setup,
+			new Matrix3x2f(g.pose()),
+			x,
+			y,
+			x + w,
+			y + h,
+			0.0f,
+			1.0f,
+			0.0f,
+			1.0f,
+			argb,
+			null,
+			null
+		));
 	}
 
 	private static void drawCenteredStringScaled(GuiGraphics g, Font font, String text, int centerX, int centerY, int argb, int shadowArgb, float scale) {
@@ -671,12 +836,25 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
-	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double pz) {
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double pz, String menuTagFilterId) {
+		if (menuTagFilterId == null || menuTagFilterId.isBlank()) {
+			menuTagFilterId = "__all__";
+		}
+		boolean filterAll = "__all__".equals(menuTagFilterId);
+		boolean filterHidden = WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId);
 		List<Waypoint> waypoints = waypointManager.getInternal();
 		for (int i = 0; i < waypoints.size(); i++) {
 			Waypoint wp = waypoints.get(i);
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
+			boolean hidden = waypointManager.isHiddenIncludingGroup(wp);
+			if (filterHidden) {
+				if (!hidden) continue;
+			} else {
+				if (hidden) continue;
+				if (!filterAll && !WwTags.matches(wp, menuTagFilterId)) continue;
+			}
+			if (!wp.getDisplayMode().includesLabel()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
 			if (groupId == null) continue;
 

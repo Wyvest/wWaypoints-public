@@ -132,6 +132,55 @@ public class WwConfigStorage {
 		if (cfg == null) {
 			return;
 		}
+		if (cfg.labelIconFallbackId == null || cfg.labelIconFallbackId.isBlank()) {
+			cfg.labelIconFallbackId = "minecraft:grass_block";
+		} else if (cfg.labelIconFallbackId.length() > 128) {
+			cfg.labelIconFallbackId = cfg.labelIconFallbackId.substring(0, 128);
+		}
+		if (cfg.labelTextDefaultName == null) {
+			cfg.labelTextDefaultName = "";
+		} else if (cfg.labelTextDefaultName.length() > 128) {
+			cfg.labelTextDefaultName = cfg.labelTextDefaultName.substring(0, 128);
+		}
+		if (cfg.targetIgnoresFoliage == null) {
+			cfg.targetIgnoresFoliage = true;
+		}
+		if (cfg.deathWaypointAppearance == null) {
+			cfg.deathWaypointAppearance = WwConfig.defaultDeathWaypointAppearance();
+		}
+		if (cfg.deathWaypointDeleteOnArrivalDefault == null) {
+			cfg.deathWaypointDeleteOnArrivalDefault = true;
+		}
+		if (cfg.deathWaypointLimit <= 0) {
+			cfg.deathWaypointLimit = 8;
+		} else if (cfg.deathWaypointLimit > 32) {
+			cfg.deathWaypointLimit = 32;
+		}
+		if (cfg.hopliteSupplyDropDeleteOnArrivalDefault == null) {
+			cfg.hopliteSupplyDropDeleteOnArrivalDefault = true;
+		}
+		if (cfg.hopliteAutoPickDeleteOnArrivalDefault == null) {
+			cfg.hopliteAutoPickDeleteOnArrivalDefault = true;
+		}
+
+		if (cfg.deathWaypointsAutoHiddenIds == null) {
+			cfg.deathWaypointsAutoHiddenIds = new java.util.ArrayList<>();
+		} else {
+			final int cap = 256;
+			java.util.LinkedHashSet<String> deduped = new java.util.LinkedHashSet<>();
+			for (String raw : cfg.deathWaypointsAutoHiddenIds) {
+				if (raw == null) continue;
+				String id = raw.trim();
+				if (id.isEmpty()) continue;
+				deduped.add(id);
+				if (deduped.size() >= cap) break;
+			}
+			cfg.deathWaypointsAutoHiddenIds.clear();
+			cfg.deathWaypointsAutoHiddenIds.addAll(deduped);
+		}
+
+		sanitizeSpecialWaypointFadeDefaults(cfg);
+
 		cfg.menuBackgroundDarknessPercent = Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent));
 		if (cfg.importExportLastFolder == null) {
 			cfg.importExportLastFolder = "";
@@ -145,6 +194,14 @@ public class WwConfigStorage {
 		}
 		if (cfg.waypointMenuTagFilterId.length() > 128) {
 			cfg.waypointMenuTagFilterId = cfg.waypointMenuTagFilterId.substring(0, 128);
+		}
+
+		if (cfg.waypointMenuSortOrder == null) {
+			cfg.waypointMenuSortOrder = WwConfig.WaypointMenuSortOrder.PROXIMITY;
+		}
+
+		if (cfg.perWaypointEditor != null && cfg.perWaypointEditor.quickLabelFadeRange == null) {
+			cfg.perWaypointEditor.quickLabelFadeRange = true;
 		}
 
 		// Hidden is no longer a valid display mode (it is a stored tag instead). Clamp legacy configs.
@@ -162,6 +219,56 @@ public class WwConfigStorage {
 		}
 		if (cfg.hopliteAutoPickAppearance != null && cfg.hopliteAutoPickAppearance.displayMode == Waypoint.DisplayMode.HIDDEN) {
 			cfg.hopliteAutoPickAppearance.displayMode = Waypoint.DisplayMode.BOTH;
+		}
+	}
+
+	private static void sanitizeSpecialWaypointFadeDefaults(WwConfig cfg) {
+		if (cfg == null) {
+			return;
+		}
+		if (cfg.deathWaypointAppearance == null) {
+			cfg.deathWaypointAppearance = WwConfig.defaultDeathWaypointAppearance();
+		}
+		if (cfg.hopliteSupplyDropAppearance == null) {
+			cfg.hopliteSupplyDropAppearance = WwConfig.defaultHopliteSupplyDropAppearance();
+		}
+		if (cfg.hopliteAutoPickAppearance == null) {
+			cfg.hopliteAutoPickAppearance = WwConfig.defaultHopliteAutoPickAppearance();
+		}
+
+		// Special waypoint fade ranges: defaults must exist even for old configs that predate these fields.
+		applyFadeDefaultsIfMissing(
+			cfg.deathWaypointAppearance,
+			(float) WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS,
+			(float) WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS
+		);
+		applyFadeDefaultsIfMissing(
+			cfg.hopliteSupplyDropAppearance,
+			(float) WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS,
+			(float) WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS
+		);
+		applyFadeDefaultsIfMissing(
+			cfg.hopliteAutoPickAppearance,
+			(float) WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS,
+			(float) WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS
+		);
+	}
+
+	private static void applyFadeDefaultsIfMissing(WwConfig.HopliteAppearance a, float defStart, float defEnd) {
+		if (a == null) {
+			return;
+		}
+		if (a.labelFadeStartBlocks == null || !Float.isFinite(a.labelFadeStartBlocks) || a.labelFadeStartBlocks < 0.0f) {
+			a.labelFadeStartBlocks = defStart;
+		}
+		if (a.labelFadeEndBlocks == null || !Float.isFinite(a.labelFadeEndBlocks) || a.labelFadeEndBlocks < 0.0f) {
+			a.labelFadeEndBlocks = defEnd;
+		}
+		// Keep invariant: start >= end.
+		if (a.labelFadeStartBlocks < a.labelFadeEndBlocks) {
+			Float tmp = a.labelFadeStartBlocks;
+			a.labelFadeStartBlocks = a.labelFadeEndBlocks;
+			a.labelFadeEndBlocks = tmp;
 		}
 	}
 
@@ -490,8 +597,33 @@ public class WwConfigStorage {
 			cfg.distanceContentScale = 0.80f;
 		}
 
-		if (cfg.labelFadeOutRange < 0.1f || cfg.labelFadeOutRange > 5.0f) {
+		if (!Float.isFinite(cfg.labelFadeOutRange) || cfg.labelFadeOutRange < 0.0f || cfg.labelFadeOutRange > 1000.0f) {
 			cfg.labelFadeOutRange = 1.0f;
+		}
+		if (cfg.labelFadeStartBlocks == null && cfg.labelFadeEndBlocks == null) {
+			float legacy = cfg.labelFadeOutRange;
+			legacy = Math.max(0.0f, legacy);
+			cfg.labelFadeEndBlocks = legacy;
+			cfg.labelFadeStartBlocks = legacy * 2.0f;
+		}
+		if (cfg.labelFadeStartBlocks == null) {
+			cfg.labelFadeStartBlocks = 2.0f;
+		}
+		if (cfg.labelFadeEndBlocks == null) {
+			cfg.labelFadeEndBlocks = 1.0f;
+		}
+		if (!Float.isFinite(cfg.labelFadeStartBlocks)) {
+			cfg.labelFadeStartBlocks = 2.0f;
+		}
+		if (!Float.isFinite(cfg.labelFadeEndBlocks)) {
+			cfg.labelFadeEndBlocks = 1.0f;
+		}
+		cfg.labelFadeStartBlocks = Math.max(0.0f, cfg.labelFadeStartBlocks);
+		cfg.labelFadeEndBlocks = Math.max(0.0f, cfg.labelFadeEndBlocks);
+		if (cfg.labelFadeStartBlocks < cfg.labelFadeEndBlocks) {
+			float tmp = cfg.labelFadeStartBlocks;
+			cfg.labelFadeStartBlocks = cfg.labelFadeEndBlocks;
+			cfg.labelFadeEndBlocks = tmp;
 		}
 		if (!Double.isFinite(cfg.waypointScaleExponent) || cfg.waypointScaleExponent <= 0.0) {
 			cfg.waypointScaleExponent = 0.10;

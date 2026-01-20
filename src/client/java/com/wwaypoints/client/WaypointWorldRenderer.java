@@ -2211,7 +2211,7 @@ public final class WaypointWorldRenderer {
 			}
 			Supplier<GpuSampler> sampler = binding.wwaypoints$getSampler();
 			if (location != null && location.equals(atlas)) {
-				sampler = WaypointWorldRenderer::iconLabelLinearSampler;
+				sampler = WaypointWorldRenderer::iconLabelNearestSampler;
 			}
 			setupBuilder.withTexture(entry.getKey(), location, sampler);
 		}
@@ -2222,27 +2222,27 @@ public final class WaypointWorldRenderer {
 		return created;
 	}
 
-	private static volatile GpuSampler ICON_LABEL_LINEAR_SAMPLER;
+	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
 
-	private static GpuSampler iconLabelLinearSampler() {
-		GpuSampler existing = ICON_LABEL_LINEAR_SAMPLER;
+	private static GpuSampler iconLabelNearestSampler() {
+		GpuSampler existing = ICON_LABEL_NEAREST_SAMPLER;
 		if (existing != null) {
 			return existing;
 		}
 		synchronized (WaypointWorldRenderer.class) {
-			existing = ICON_LABEL_LINEAR_SAMPLER;
+			existing = ICON_LABEL_NEAREST_SAMPLER;
 			if (existing != null) {
 				return existing;
 			}
-			ICON_LABEL_LINEAR_SAMPLER = new GlSampler(
+			ICON_LABEL_NEAREST_SAMPLER = new GlSampler(
 				AddressMode.CLAMP_TO_EDGE,
 				AddressMode.CLAMP_TO_EDGE,
-				FilterMode.LINEAR,
+				FilterMode.NEAREST,
 				FilterMode.LINEAR,
 				1,
 				OptionalDouble.empty()
 			);
-			return ICON_LABEL_LINEAR_SAMPLER;
+			return ICON_LABEL_NEAREST_SAMPLER;
 		}
 	}
 

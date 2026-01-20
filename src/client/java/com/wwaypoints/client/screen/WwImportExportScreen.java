@@ -221,12 +221,13 @@ public final class WwImportExportScreen extends Screen {
 		guiGraphics.drawCenteredString(this.font, this.title, x0 + w / 2, y0 + 6, GlassyTheme.TEXT);
 
 		super.render(guiGraphics, mx, my, partialTick);
-		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
 
 		if (status != null && System.currentTimeMillis() < statusUntilMs) {
 			int sy = statusTextY > 0 ? statusTextY : (y0 + h - 18);
 			guiGraphics.drawCenteredString(this.font, Component.literal(status), x0 + w / 2, sy, GlassyTheme.TEXT_MUTED);
 		}
+
+		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
 	}
 

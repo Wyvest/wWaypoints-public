@@ -3,6 +3,7 @@ package com.wwaypoints.render;
 import com.mojang.blaze3d.opengl.GlSampler;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WwConfig;
@@ -35,6 +36,7 @@ import org.joml.Matrix3x2f;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalDouble;
 
@@ -48,14 +50,8 @@ public final class WaypointOverlayLabelRenderer {
 	private static final double SCALE_DISTANCE_EXPONENT_DEFAULT = 0.25;
 	private static final double MIN_FORWARD_DEPTH = 1e-3;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
-	// Hoplite supply drops fade fully by 10 blocks, then get auto-removed by the client tick.
-	private static final double HOPLITE_SUPPLY_FADE_START_BLOCKS = 15.0;
-	private static final double HOPLITE_SUPPLY_FADE_END_BLOCKS = 10.0;
-	// Death waypoints fade fully by 5 blocks (3D), then get auto-removed by the client tick.
-	private static final double DEATH_WAYPOINT_FADE_START_BLOCKS = 7.5;
-	private static final double DEATH_WAYPOINT_FADE_END_BLOCKS = 5.0;
 	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
-	private static volatile GpuSampler ICON_LABEL_LINEAR_SAMPLER;
+	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
 
 	private static final Map<String, DoubleRef> GROUP_MIN_DIST_SQ = new HashMap<>();
 	private static final float[] TMP_SCREEN = new float[2];
@@ -216,36 +212,57 @@ public final class WaypointOverlayLabelRenderer {
 			}
 
 			float alphaMul = groupFade * hideFade;
-			double fadeOutRange = Math.max(0.0, cfg.labelFadeOutRange);
-			if (fadeOutRange > 0.0) {
-				double fullInvisibleAt = fadeOutRange;
-				double fullVisibleAt = fadeOutRange * 2.0;
-				if (playerDist <= fullInvisibleAt) {
-					continue;
+			if (wp.getType() != Waypoint.Type.GROUP) {
+				double fadeStart = 0.0;
+				double fadeEnd = 0.0;
+				if (wp.hasLabelFadeRangeOverride()) {
+					fadeStart = wp.getLabelFadeStartBlocksOverride();
+					fadeEnd = wp.getLabelFadeEndBlocksOverride();
+				} else if (wp.isAutoSupplyDrop()) {
+					WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
+					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
+					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
+				} else if (wWaypointsClient.isAutoPickWaypoint(wp)) {
+					WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteAutoPickAppearance : null;
+					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
+					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
+				} else if (wp.isDeathWaypoint()) {
+					WwConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
+					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
+					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
+				} else if (cfg != null) {
+					fadeStart = cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0;
+					fadeEnd = cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0;
 				}
-				if (playerDist < fullVisibleAt) {
-					double t = (playerDist - fullInvisibleAt) / Math.max(0.001, (fullVisibleAt - fullInvisibleAt));
-					alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
+
+				fadeStart = Math.max(0.0, fadeStart);
+				fadeEnd = Math.max(0.0, fadeEnd);
+				if (fadeStart < fadeEnd) {
+					double tmp = fadeStart;
+					fadeStart = fadeEnd;
+					fadeEnd = tmp;
+				}
+
+				if (fadeStart > 0.0 || fadeEnd > 0.0) {
+					double distForFade = playerDist;
+					if (wp.isAutoSupplyDrop()) {
+						distForFade = Math.sqrt(dxP * dxP + dzP * dzP);
+					}
+
+					if (distForFade <= fadeEnd) {
+						continue;
+					}
+					if (distForFade < fadeStart && fadeStart > fadeEnd) {
+						double t = (distForFade - fadeEnd) / Math.max(0.001, (fadeStart - fadeEnd));
+						alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
+					}
 				}
 			}
 			if (wp.isAutoSupplyDrop()) {
-				double horiz = Math.sqrt(dxP * dxP + dzP * dzP);
-				if (horiz <= HOPLITE_SUPPLY_FADE_END_BLOCKS) {
-					continue;
-				}
-				if (horiz < HOPLITE_SUPPLY_FADE_START_BLOCKS) {
-					double t = (horiz - HOPLITE_SUPPLY_FADE_END_BLOCKS) / Math.max(0.001, (HOPLITE_SUPPLY_FADE_START_BLOCKS - HOPLITE_SUPPLY_FADE_END_BLOCKS));
-					alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
-				}
+				// Auto supply drop fade is handled by the unified label fade range (with legacy defaults when unset).
 			}
 			if (wp.isDeathWaypoint()) {
-				if (playerDist <= DEATH_WAYPOINT_FADE_END_BLOCKS) {
-					continue;
-				}
-				if (playerDist < DEATH_WAYPOINT_FADE_START_BLOCKS) {
-					double t = (playerDist - DEATH_WAYPOINT_FADE_END_BLOCKS) / Math.max(0.001, (DEATH_WAYPOINT_FADE_START_BLOCKS - DEATH_WAYPOINT_FADE_END_BLOCKS));
-					alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
-				}
+				// Death fade is handled by the unified label fade range (with legacy defaults when unset).
 			}
 			if (alphaMul <= 0.02f) {
 				continue;
@@ -574,6 +591,9 @@ public final class WaypointOverlayLabelRenderer {
 				// For clumps with no user-provided name, render "W" (same rule as normal waypoints),
 				// even though the UI may show an auto-generated fallback display name like "Clump 1".
 				mainLetter = wp.getFirstLetterOrW();
+				if (cfg.initialAlwaysCapitalize && mainLetter != null && !mainLetter.isEmpty()) {
+					mainLetter = mainLetter.toUpperCase(Locale.ROOT);
+				}
 				contentW = Math.max(0, font.width(mainLetter));
 				contentH = font.lineHeight;
 			} else {
@@ -581,6 +601,13 @@ public final class WaypointOverlayLabelRenderer {
 				mainTex = WaypointIcons.texture(iconId);
 				if (mainTex == null) {
 					mainItem = WaypointIcons.stack(iconId);
+				}
+				if (mainTex == null && mainItem == null) {
+					String fallbackId = (cfg.labelIconFallbackId == null || cfg.labelIconFallbackId.isBlank()) ? "minecraft:grass_block" : cfg.labelIconFallbackId;
+					mainTex = WaypointIcons.texture(fallbackId);
+					if (mainTex == null) {
+						mainItem = WaypointIcons.stack(fallbackId);
+					}
 				}
 				contentW = BASE_ICON_PX;
 				contentH = BASE_ICON_PX;
@@ -590,6 +617,11 @@ public final class WaypointOverlayLabelRenderer {
 		float mainContentScale = (mainItem != null || mainTex != null) ? (labelContentScale * 0.75f) : labelContentScale;
 		int mainBoxW = Math.max(1, (int) Math.ceil(contentW * mainContentScale) + padPx * 2);
 		int mainBoxH = Math.max(1, (int) Math.ceil(contentH * mainContentScale) + padPx * 2);
+		if (mainLetter != null && cfg.initialSquareBackground) {
+			int size = Math.max(mainBoxW, mainBoxH);
+			mainBoxW = size;
+			mainBoxH = size;
+		}
 		// Keep boxes even-sized so integer centering doesn't bias to top/left when dimensions are odd.
 		if ((mainBoxW & 1) == 1) mainBoxW++;
 		if ((mainBoxH & 1) == 1) mainBoxH++;
@@ -620,7 +652,7 @@ public final class WaypointOverlayLabelRenderer {
 			g.pose().scale(mainContentScale, mainContentScale);
 			int a = Mth.clamp(Math.round(255.0f * Mth.clamp(alphaMul, 0.0f, 1.0f)), 0, 255);
 			int argb = (a << 24) | 0xFFFFFF;
-			blitLinear(g, mc, mainTex, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, BASE_ICON_PX, BASE_ICON_PX, argb);
+			blitNearest(g, mc, mainTex, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, BASE_ICON_PX, BASE_ICON_PX, argb);
 			g.pose().popMatrix();
 		} else if (mainText != null) {
 			drawCenteredStringScaled(g, font, mainText, 0, 0, textArgb, shadowArgb, labelContentScale);
@@ -705,29 +737,29 @@ public final class WaypointOverlayLabelRenderer {
 		g.drawString(font, text, x, y, argb, false);
 	}
 
-	private static GpuSampler iconLabelLinearSampler() {
-		GpuSampler existing = ICON_LABEL_LINEAR_SAMPLER;
+	private static GpuSampler iconLabelNearestSampler() {
+		GpuSampler existing = ICON_LABEL_NEAREST_SAMPLER;
 		if (existing != null) {
 			return existing;
 		}
 		synchronized (WaypointOverlayLabelRenderer.class) {
-			existing = ICON_LABEL_LINEAR_SAMPLER;
+			existing = ICON_LABEL_NEAREST_SAMPLER;
 			if (existing != null) {
 				return existing;
 			}
-			ICON_LABEL_LINEAR_SAMPLER = new GlSampler(
+			ICON_LABEL_NEAREST_SAMPLER = new GlSampler(
 				AddressMode.CLAMP_TO_EDGE,
 				AddressMode.CLAMP_TO_EDGE,
-				FilterMode.LINEAR,
+				FilterMode.NEAREST,
 				FilterMode.LINEAR,
 				1,
 				OptionalDouble.empty()
 			);
-			return ICON_LABEL_LINEAR_SAMPLER;
+			return ICON_LABEL_NEAREST_SAMPLER;
 		}
 	}
 
-	private static void blitLinear(GuiGraphics g, Minecraft mc, net.minecraft.resources.Identifier tex, int x, int y, int w, int h, int argb) {
+	private static void blitNearest(GuiGraphics g, Minecraft mc, net.minecraft.resources.Identifier tex, int x, int y, int w, int h, int argb) {
 		if (g == null || tex == null) {
 			return;
 		}
@@ -756,7 +788,7 @@ public final class WaypointOverlayLabelRenderer {
 			return;
 		}
 
-		TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(), iconLabelLinearSampler());
+		TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(), iconLabelNearestSampler());
 		renderState.submitBlitToCurrentLayer(new BlitRenderState(
 			RenderPipelines.GUI_TEXTURED,
 			setup,

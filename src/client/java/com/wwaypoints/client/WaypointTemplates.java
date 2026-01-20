@@ -208,6 +208,33 @@ public final class WaypointTemplates {
 		return false;
 	}
 
+	public static boolean moveTemplateToIndex(String templateName, int toIdx) {
+		if (templateName == null || templateName.isBlank()) {
+			return false;
+		}
+		synchronized (TEMPLATES) {
+			int fromIdx = -1;
+			for (int i = 0; i < TEMPLATES.size(); i++) {
+				Template t = TEMPLATES.get(i);
+				if (t != null && t.name != null && templateName.equalsIgnoreCase(t.name)) {
+					fromIdx = i;
+					break;
+				}
+			}
+			if (fromIdx < 0) {
+				return false;
+			}
+			int clamped = Mth.clamp(toIdx, 0, Math.max(0, TEMPLATES.size() - 1));
+			if (fromIdx == clamped) {
+				return true;
+			}
+			Template moved = TEMPLATES.remove(fromIdx);
+			TEMPLATES.add(clamped, moved);
+			save();
+			return true;
+		}
+	}
+
 	public static BlockPos rotateOffset(BlockPos offset, int quarterTurnsClockwise) {
 		if (offset == null) return BlockPos.ZERO;
 		int turns = ((quarterTurnsClockwise % 4) + 4) % 4;

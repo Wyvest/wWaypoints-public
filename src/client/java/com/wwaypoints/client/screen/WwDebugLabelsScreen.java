@@ -391,6 +391,8 @@ public class WwDebugLabelsScreen extends Screen {
 					Component.literal("Set Value"),
 					Component.literal("Percent"),
 					Integer.toString(initial),
+					Integer.toString(initial),
+					false,
 					NumericInputScreen.intFilter(),
 					s -> {
 						try {
@@ -489,6 +491,8 @@ public class WwDebugLabelsScreen extends Screen {
 					Component.literal("Set Value"),
 					Component.literal("Value"),
 					initial,
+					initial,
+					false,
 					NumericInputScreen.floatFilter(),
 					s -> {
 						try {

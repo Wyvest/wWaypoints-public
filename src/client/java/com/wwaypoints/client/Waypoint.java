@@ -108,12 +108,18 @@ public class Waypoint {
 	private Boolean showDistanceOverride;
 	/** Null means "use global default". */
 	private Boolean renderThroughWallsOverride;
+	/** NaN means "use global default". */
+	private float labelFadeStartBlocksOverride = Float.NaN;
+	/** NaN means "use global default". */
+	private float labelFadeEndBlocksOverride = Float.NaN;
 	/** Hoplite: auto supply drop waypoint (client-only behavior). */
 	private boolean autoSupplyDrop;
 	/** Hoplite: auto pick waypoint (client-only behavior). */
 	private boolean autoPickWaypoint;
 	/** Client: death waypoint (auto-removed when you get close). */
 	private boolean deathWaypoint;
+	/** Client: death waypoint property (defaults to ON when missing). */
+	private Boolean deleteOnArrival;
 
 	// Render caches (not persisted)
 	private transient String cachedName;
@@ -377,6 +383,28 @@ public class Waypoint {
 		this.renderThroughWallsOverride = null;
 	}
 
+	public boolean hasLabelFadeRangeOverride() {
+		return !Float.isNaN(labelFadeStartBlocksOverride) && !Float.isNaN(labelFadeEndBlocksOverride);
+	}
+
+	public float getLabelFadeStartBlocksOverride() {
+		return labelFadeStartBlocksOverride;
+	}
+
+	public float getLabelFadeEndBlocksOverride() {
+		return labelFadeEndBlocksOverride;
+	}
+
+	public void setLabelFadeRangeOverride(float startBlocks, float endBlocks) {
+		this.labelFadeStartBlocksOverride = startBlocks;
+		this.labelFadeEndBlocksOverride = endBlocks;
+	}
+
+	public void clearLabelFadeRangeOverride() {
+		this.labelFadeStartBlocksOverride = Float.NaN;
+		this.labelFadeEndBlocksOverride = Float.NaN;
+	}
+
 	public boolean isAutoSupplyDrop() {
 		return autoSupplyDrop;
 	}
@@ -399,6 +427,29 @@ public class Waypoint {
 
 	public void setDeathWaypoint(boolean deathWaypoint) {
 		this.deathWaypoint = deathWaypoint;
+	}
+
+	public boolean hasDeleteOnArrivalOverride() {
+		return deleteOnArrival != null;
+	}
+
+	public Boolean getDeleteOnArrivalOverride() {
+		return deleteOnArrival;
+	}
+
+	public void setDeleteOnArrivalOverride(Boolean deleteOnArrival) {
+		this.deleteOnArrival = deleteOnArrival;
+	}
+
+	public void clearDeleteOnArrivalOverride() {
+		this.deleteOnArrival = null;
+	}
+
+	public boolean isDeleteOnArrival() {
+		if (!deathWaypoint) {
+			return Boolean.TRUE.equals(deleteOnArrival);
+		}
+		return deleteOnArrival == null || deleteOnArrival;
 	}
 
 	public int getX() {

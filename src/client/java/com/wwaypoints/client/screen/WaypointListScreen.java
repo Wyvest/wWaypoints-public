@@ -4,6 +4,7 @@ import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointClipboard;
+import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WwTags;
 import com.wwaypoints.client.WwUiScale;
@@ -148,6 +149,7 @@ public class WaypointListScreen extends Screen {
 	private ToggleRowWidget blockToggleRow;
 	private ToggleRowWidget throughWallsRow;
 	private ToggleRowWidget labelToggleRow;
+	private GlassyRangeSlider labelFadeRangeSlider;
 	private ToggleRowWidget showDistanceRow;
 	private SectionHeaderWidget blockHeaderWidget;
 	private SectionHeaderWidget labelHeaderWidget;
@@ -155,6 +157,7 @@ public class WaypointListScreen extends Screen {
 	private AbstractWidget settingsGroupSpacer;
 	private AbstractWidget clumpToggleButton;
 	private AbstractWidget openClumpToggleButton;
+	private AbstractWidget deleteOnArrivalToggleButton;
 	private GlassyDropdown<MultiAction> multiActionButton;
 	private AbstractWidget groupCollapseToggleButton;
 	private RangedFloatSlider groupCollapseDistanceSlider;
@@ -287,6 +290,21 @@ public class WaypointListScreen extends Screen {
 		this.initialSelectedId = initialSelectedId;
 		this.initialCreatePos = initialCreatePos;
 		LOGGER.info("WaypointListScreen constructor called");
+		try {
+			if (wWaypointsClient.waypointManager != null) {
+				Minecraft mc = Minecraft.getInstance();
+				wWaypointsClient.waypointManager.applyWaypointMenuSortNow(mc != null && mc.player != null
+					? mc.player.blockPosition()
+					: null);
+			}
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private boolean isCustomSortOrder() {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		WwConfig.WaypointMenuSortOrder order = cfg != null ? cfg.waypointMenuSortOrder : null;
+		return order == null || order == WwConfig.WaypointMenuSortOrder.CUSTOM;
 	}
 
 	private static String foldedContextKey() {
@@ -354,6 +372,7 @@ public class WaypointListScreen extends Screen {
 		out.colorRule = src.colorRule;
 		out.fixedColorRgb = src.fixedColorRgb;
 		out.iconId = src.iconId;
+		out.overrideLabelStylist = src.overrideLabelStylist;
 		out.showDistance = src.showDistance;
 		out.blockThroughWalls = src.blockThroughWalls;
 		out.extraOptions = src.extraOptions;
@@ -361,6 +380,8 @@ public class WaypointListScreen extends Screen {
 		out.fillOpacityPercent = src.fillOpacityPercent;
 		out.outlineThickness = src.outlineThickness;
 		out.iconScale = src.iconScale;
+		out.labelFadeStartBlocks = src.labelFadeStartBlocks;
+		out.labelFadeEndBlocks = src.labelFadeEndBlocks;
 		return out;
 	}
 
@@ -638,6 +659,9 @@ public class WaypointListScreen extends Screen {
 		openClumpToggleButton = new GlassyButton(propertiesBoxX + 4, propertiesBoxY + 4, Math.max(0, propertiesBoxW - 8), btnH, openClumpLabel(), this::toggleOpenClump, true);
 		addRenderableWidget(openClumpToggleButton);
 
+		deleteOnArrivalToggleButton = new GlassyButton(propertiesBoxX + 4, propertiesBoxY + 4, Math.max(0, propertiesBoxW - 8), btnH, deleteOnArrivalLabel(), this::toggleDeleteOnArrival, true);
+		addRenderableWidget(deleteOnArrivalToggleButton);
+
 		groupCollapseToggleButton = new GlassyButton(propertiesBoxX + 4, propertiesBoxY + 4, Math.max(0, propertiesBoxW - 8), btnH, groupCollapseToggleLabel(), this::toggleGroupCollapseEnabled, true);
 		addRenderableWidget(groupCollapseToggleButton);
 
@@ -727,10 +751,6 @@ public class WaypointListScreen extends Screen {
 		addRenderableWidget(iconButton);
 		registerDetailsScrollWidget(iconButton, DetailsColumn.FULL);
 
-		showDistanceRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Show Distance", this::getCurrentEditShowDistanceEffective, this::toggleShowDistance);
-		addRenderableWidget(showDistanceRow);
-		registerDetailsScrollWidget(showDistanceRow, DetailsColumn.FULL);
-
 		iconScaleSlider = new RangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
 			this::getSelectedIconScale,
 			this::setSelectedIconScale,
@@ -738,11 +758,33 @@ public class WaypointListScreen extends Screen {
 			4.0f,
 			0.1f,
 			this::labelScaleOverrideLabel,
-			wWaypointsClient.getConfig().iconScale,
-			true
+			wWaypointsClient.getConfig().iconScale
 		);
 		addRenderableWidget(iconScaleSlider);
 		registerDetailsScrollWidget(iconScaleSlider, DetailsColumn.FULL);
+
+		showDistanceRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Show Distance", this::getCurrentEditShowDistanceEffective, this::toggleShowDistance);
+		addRenderableWidget(showDistanceRow);
+		registerDetailsScrollWidget(showDistanceRow, DetailsColumn.FULL);
+
+		labelFadeRangeSlider = new GlassyRangeSlider(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			0.0f,
+			10.0f,
+			0.1f,
+			2.0f,
+			this::getCurrentEditLabelFadeStartEffective,
+			this::getCurrentEditLabelFadeEndEffective,
+			this::setCurrentEditLabelFadeRange,
+			this::labelFadeRangeLabel,
+			this::defaultLabelFadeStartForSelected,
+			this::defaultLabelFadeEndForSelected
+		);
+		addRenderableWidget(labelFadeRangeSlider);
+		registerDetailsScrollWidget(labelFadeRangeSlider, DetailsColumn.FULL);
 
 		snapshotDetailsDesiredVisibility();
 		layoutDetailsScrollWidgets();
@@ -764,10 +806,17 @@ public class WaypointListScreen extends Screen {
 			if (this.minecraft == null) {
 				return;
 			}
+			String clearTagId = (tagFilterId == null || TAG_FILTER_ALL.equals(tagFilterId)) ? null : tagFilterId;
+			String clearName = clearTagId == null ? "waypoints" : (WwTags.BUILTIN_HIDDEN.equals(clearTagId) ? "Hidden" : WwTags.displayName(wWaypointsClient.getConfig(), clearTagId));
+			Component title = Component.literal("Clear unlocked " + clearName + "?");
 			ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
 				if (confirmed) {
 					pushUndoState();
-					wWaypointsClient.waypointManager.clearUnlocked();
+					if (clearTagId == null) {
+						wWaypointsClient.waypointManager.clearUnlocked();
+					} else {
+						wWaypointsClient.waypointManager.clearUnlockedInTag(clearTagId);
+					}
 					wWaypointsClient.saveWaypoints();
 					enterCreateMode(true);
 					applySearchFilter();
@@ -775,7 +824,7 @@ public class WaypointListScreen extends Screen {
 					updateActionButtons();
 				}
 				this.minecraft.setScreen(this);
-			}, Component.literal("Clear unlocked waypoints?"), Component.literal("You can undo with Ctrl+Z."));
+			}, title, Component.literal("You can undo with Ctrl+Z."));
 				this.minecraft.setScreen(confirm);
 		}, true);
 		addRenderableWidget(clearUnlockedButton);
@@ -1174,17 +1223,26 @@ public class WaypointListScreen extends Screen {
 			if (cfg != null && cfg.clumpDefaults != null) {
 				WwConfig.TypeDefaults d = cfg.clumpDefaults;
 				result.setDisplayMode(d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BLOCK_ONLY);
-				Waypoint.LabelType lt = (d.labelType != null && d.labelType != Waypoint.LabelType.NONE) ? d.labelType : Waypoint.LabelType.INITIAL;
+				boolean useStylist = !d.overrideLabelStylist;
+				Waypoint.LabelType lt = useStylist
+					? ((cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL)
+					: ((d.labelType != null && d.labelType != Waypoint.LabelType.NONE) ? d.labelType : Waypoint.LabelType.INITIAL);
 				result.setLabelType(lt);
-				result.setShowDistanceOverride(d.showDistance);
+				if (useStylist) {
+					result.clearShowDistanceOverride();
+				} else {
+					result.setShowDistanceOverride(d.showDistance);
+				}
 				result.setRenderThroughWallsOverride(d.blockThroughWalls);
 				if (d.outlineOpacityPercent >= 0) result.setOutlineOpacityPercentOverride(d.outlineOpacityPercent);
 				if (d.fillOpacityPercent >= 0) result.setFillOpacityPercentOverride(d.fillOpacityPercent);
 				if (d.outlineThickness != null && Float.isFinite(d.outlineThickness)) {
 					result.setOutlineThicknessOverride(d.outlineThickness);
 				}
-				if (d.iconScale != null && Float.isFinite(d.iconScale)) {
+				if (!useStylist && d.iconScale != null && Float.isFinite(d.iconScale)) {
 					result.setIconScaleOverride(d.iconScale);
+				} else {
+					result.clearIconScaleOverride();
 				}
 				if (d.colorRule == WwConfig.DefaultColorRule.FIXED) {
 					result.setColor(d.fixedColorRgb);
@@ -1196,9 +1254,16 @@ public class WaypointListScreen extends Screen {
 		if (result.getType() == Waypoint.Type.GROUP && cfg != null && cfg.groupDefaults != null) {
 			WwConfig.TypeDefaults d = cfg.groupDefaults;
 			result.setDisplayMode(d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.LABEL_ONLY);
-			Waypoint.LabelType lt = (d.labelType != null && d.labelType != Waypoint.LabelType.NONE) ? d.labelType : Waypoint.LabelType.TEXT;
+			boolean useStylist = !d.overrideLabelStylist;
+			Waypoint.LabelType lt = useStylist
+				? ((cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL)
+				: ((d.labelType != null && d.labelType != Waypoint.LabelType.NONE) ? d.labelType : Waypoint.LabelType.TEXT);
 			result.setLabelType(lt);
-			result.setShowDistanceOverride(d.showDistance);
+			if (useStylist) {
+				result.clearShowDistanceOverride();
+			} else {
+				result.setShowDistanceOverride(d.showDistance);
+			}
 			result.setRenderThroughWallsOverride(d.blockThroughWalls);
 			if (d.outlineOpacityPercent >= 0) result.setOutlineOpacityPercentOverride(d.outlineOpacityPercent); else result.clearOutlineOpacityPercentOverride();
 			if (d.fillOpacityPercent >= 0) result.setFillOpacityPercentOverride(d.fillOpacityPercent); else result.clearFillOpacityPercentOverride();
@@ -1207,7 +1272,7 @@ public class WaypointListScreen extends Screen {
 			} else {
 				result.clearOutlineThicknessOverride();
 			}
-			if (d.iconScale != null && Float.isFinite(d.iconScale)) {
+			if (!useStylist && d.iconScale != null && Float.isFinite(d.iconScale)) {
 				result.setIconScaleOverride(d.iconScale);
 			} else {
 				result.clearIconScaleOverride();
@@ -1527,6 +1592,7 @@ public class WaypointListScreen extends Screen {
 		if (src.hasIconScaleOverride()) dst.setIconScaleOverride(src.getIconScaleOverride());
 		if (src.hasShowDistanceOverride()) dst.setShowDistanceOverride(src.getShowDistanceOverride());
 		if (src.hasRenderThroughWallsOverride()) dst.setRenderThroughWallsOverride(src.getRenderThroughWallsOverride());
+		if (src.hasLabelFadeRangeOverride()) dst.setLabelFadeRangeOverride(src.getLabelFadeStartBlocksOverride(), src.getLabelFadeEndBlocksOverride());
 
 		dst.setAutoSupplyDrop(src.isAutoSupplyDrop());
 		dst.setAutoPickWaypoint(src.isAutoPickWaypoint());
@@ -1692,6 +1758,7 @@ public class WaypointListScreen extends Screen {
 		if (src.hasIconScaleOverride()) dst.setIconScaleOverride(src.getIconScaleOverride());
 		if (src.hasShowDistanceOverride()) dst.setShowDistanceOverride(src.getShowDistanceOverride());
 		if (src.hasRenderThroughWallsOverride()) dst.setRenderThroughWallsOverride(src.getRenderThroughWallsOverride());
+		if (src.hasLabelFadeRangeOverride()) dst.setLabelFadeRangeOverride(src.getLabelFadeStartBlocksOverride(), src.getLabelFadeEndBlocksOverride());
 
 		dst.setAutoSupplyDrop(src.isAutoSupplyDrop());
 		dst.setAutoPickWaypoint(src.isAutoPickWaypoint());
@@ -1878,6 +1945,21 @@ public class WaypointListScreen extends Screen {
 			if (d.iconScale != null && Float.isFinite(d.iconScale)) created.setIconScaleOverride(d.iconScale);
 			if (cfg != null && d.showDistance != cfg.showDistance) created.setShowDistanceOverride(d.showDistance);
 			if (cfg != null && d.blockThroughWalls != cfg.renderThroughWalls) created.setRenderThroughWallsOverride(d.blockThroughWalls);
+			if (d.labelFadeStartBlocks != null && d.labelFadeEndBlocks != null && Float.isFinite(d.labelFadeStartBlocks) && Float.isFinite(d.labelFadeEndBlocks)) {
+				float start = Math.max(0.0f, d.labelFadeStartBlocks);
+				float end = Math.max(0.0f, d.labelFadeEndBlocks);
+				if (start < end) {
+					float tmp = start;
+					start = end;
+					end = tmp;
+				}
+				float defStart = globalLabelFadeStart();
+				float defEnd = globalLabelFadeEnd();
+				boolean matchesDefault = Math.abs(start - defStart) < 0.05f && Math.abs(end - defEnd) < 0.05f;
+				if (!matchesDefault) {
+					created.setLabelFadeRangeOverride(start, end);
+				}
+			}
 		}
 		Waypoint toSelect = created;
 		if (cfg != null && cfg.onlyShowSelectedTag && !TAG_FILTER_ALL.equals(tagFilterId)) {
@@ -2071,6 +2153,9 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (changed) {
+			if (!isCustomSortOrder() && minecraft != null && minecraft.player != null) {
+				wWaypointsClient.waypointManager.applyWaypointMenuGroupMemberSortNow(minecraft.player.blockPosition());
+			}
 			wWaypointsClient.saveWaypoints();
 			applySearchFilter();
 			rebuildList();
@@ -2176,6 +2261,9 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (changed) {
+			if (!isCustomSortOrder() && minecraft != null && minecraft.player != null) {
+				wWaypointsClient.waypointManager.applyWaypointMenuGroupMemberSortNow(minecraft.player.blockPosition());
+			}
 			wWaypointsClient.saveWaypoints();
 			applySearchFilter();
 			rebuildList();
@@ -2199,6 +2287,13 @@ public class WaypointListScreen extends Screen {
 		nameField.setValue("");
 
 		createDraftDefaults = copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg != null && createDraftDefaults != null && !createDraftDefaults.overrideLabelStylist) {
+			Waypoint.LabelType lt = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
+			createDraftDefaults.labelType = lt;
+			createDraftDefaults.showDistance = cfg.showDistance;
+			createDraftDefaults.iconScale = null;
+		}
 
 		WwConfig.TypeDefaults d = createDraftDefaults;
 		int rgb = (d != null && d.colorRule == WwConfig.DefaultColorRule.FIXED) ? d.fixedColorRgb : wWaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL);
@@ -2581,6 +2676,152 @@ public class WaypointListScreen extends Screen {
 		return d != null ? d.showDistance : global;
 	}
 
+	private float globalLabelFadeStart() {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null || cfg.labelFadeStartBlocks == null || !Float.isFinite(cfg.labelFadeStartBlocks)) {
+			return 0.0f;
+		}
+		return Math.max(0.0f, cfg.labelFadeStartBlocks);
+	}
+
+	private float globalLabelFadeEnd() {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null || cfg.labelFadeEndBlocks == null || !Float.isFinite(cfg.labelFadeEndBlocks)) {
+			return 0.0f;
+		}
+		return Math.max(0.0f, cfg.labelFadeEndBlocks);
+	}
+
+	private float defaultLabelFadeStartForSelected() {
+		if (selected == null) {
+			return globalLabelFadeStart();
+		}
+		if (selected.isAutoSupplyDrop()) {
+			return (float) WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
+		}
+		if (selected.isDeathWaypoint()) {
+			return (float) WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
+		}
+		return globalLabelFadeStart();
+	}
+
+	private float defaultLabelFadeEndForSelected() {
+		if (selected == null) {
+			return globalLabelFadeEnd();
+		}
+		if (selected.isAutoSupplyDrop()) {
+			return (float) WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
+		}
+		if (selected.isDeathWaypoint()) {
+			return (float) WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
+		}
+		return globalLabelFadeEnd();
+	}
+
+	private Float getCurrentEditLabelFadeStartEffective() {
+		if (selected == null) {
+			WwConfig.TypeDefaults d = createDraftDefaults();
+			if (d != null && d.labelFadeStartBlocks != null && Float.isFinite(d.labelFadeStartBlocks)) {
+				return Math.max(0.0f, d.labelFadeStartBlocks);
+			}
+			return globalLabelFadeStart();
+		}
+		if (selected.getType() == Waypoint.Type.GROUP) {
+			return 0.0f;
+		}
+		if (selected.hasLabelFadeRangeOverride()) {
+			return selected.getLabelFadeStartBlocksOverride();
+		}
+		return defaultLabelFadeStartForSelected();
+	}
+
+	private Float getCurrentEditLabelFadeEndEffective() {
+		if (selected == null) {
+			WwConfig.TypeDefaults d = createDraftDefaults();
+			if (d != null && d.labelFadeEndBlocks != null && Float.isFinite(d.labelFadeEndBlocks)) {
+				return Math.max(0.0f, d.labelFadeEndBlocks);
+			}
+			return globalLabelFadeEnd();
+		}
+		if (selected.getType() == Waypoint.Type.GROUP) {
+			return 0.0f;
+		}
+		if (selected.hasLabelFadeRangeOverride()) {
+			return selected.getLabelFadeEndBlocksOverride();
+		}
+		return defaultLabelFadeEndForSelected();
+	}
+
+	private void setCurrentEditLabelFadeRange(Float startBlocks, Float endBlocks) {
+		float start = startBlocks != null ? startBlocks : 0.0f;
+		float end = endBlocks != null ? endBlocks : 0.0f;
+		start = Math.max(0.0f, start);
+		end = Math.max(0.0f, end);
+		if (start < end) {
+			float tmp = start;
+			start = end;
+			end = tmp;
+		}
+
+		float defStart = defaultLabelFadeStartForSelected();
+		float defEnd = defaultLabelFadeEndForSelected();
+		boolean matchesDefault = Math.abs(start - defStart) < 0.05f && Math.abs(end - defEnd) < 0.05f;
+		if (selected == null) {
+			WwConfig.TypeDefaults d = createDraftDefaults();
+			if (d == null) {
+				return;
+			}
+			if (matchesDefault) {
+				d.labelFadeStartBlocks = null;
+				d.labelFadeEndBlocks = null;
+			} else {
+				d.labelFadeStartBlocks = start;
+				d.labelFadeEndBlocks = end;
+			}
+			updateActionButtons();
+			return;
+		}
+
+		if (selected.getType() == Waypoint.Type.GROUP || selected.isLocked()) {
+			return;
+		}
+		if (matchesDefault) {
+			selected.clearLabelFadeRangeOverride();
+		} else {
+			selected.setLabelFadeRangeOverride(start, end);
+		}
+		wWaypointsClient.saveWaypoints();
+		updateActionButtons();
+	}
+
+	private Component labelFadeRangeLabel() {
+		if (selected != null && selected.getType() == Waypoint.Type.GROUP) {
+			return Component.literal("Label Fade Range: N/A");
+		}
+		if (!isLabelEnabled()) {
+			return Component.literal("Label Fade Range: Disabled");
+		}
+		float start = getCurrentEditLabelFadeStartEffective();
+		float end = getCurrentEditLabelFadeEndEffective();
+		if (selected == null) {
+			WwConfig.TypeDefaults d = createDraftDefaults();
+			boolean overridden = d != null && d.labelFadeStartBlocks != null && d.labelFadeEndBlocks != null;
+			if (!overridden) {
+				float ds = defaultLabelFadeStartForSelected();
+				float de = defaultLabelFadeEndForSelected();
+				return Component.literal(String.format(Locale.ROOT, "Label Fade Range: Default (%.1f \u2192 %.1f)", ds, de));
+			}
+			return Component.literal(String.format(Locale.ROOT, "Label Fade Range: %.1f \u2192 %.1f", start, end));
+		}
+		boolean overridden = selected.hasLabelFadeRangeOverride();
+		if (!overridden) {
+			float ds = defaultLabelFadeStartForSelected();
+			float de = defaultLabelFadeEndForSelected();
+			return Component.literal(String.format(Locale.ROOT, "Label Fade Range: Default (%.1f → %.1f)", ds, de));
+		}
+		return Component.literal(String.format(Locale.ROOT, "Label Fade Range: %.1f → %.1f", start, end));
+	}
+
 	private void setCurrentHsv(float hueDeg, float saturation, float value, boolean applyToSelected) {
 		currentHueDeg = hueDeg;
 		currentSaturation = Mth.clamp(saturation, 0.0f, 1.0f);
@@ -2696,6 +2937,7 @@ public class WaypointListScreen extends Screen {
 		WwConfig cfg = wWaypointsClient.getConfig();
 		WwConfig.PerWaypointEditorCustomization qc = cfg != null ? cfg.perWaypointEditor : null;
 		boolean showQuickShowDistance = qc == null || qc.quickShowDistance;
+		boolean showQuickLabelFadeRange = qc == null || qc.quickLabelFadeRange == null || qc.quickLabelFadeRange;
 		boolean showQuickLabelScale = qc == null || qc.quickLabelScale;
 		boolean showQuickRenderThroughWalls = qc == null || qc.quickBlockThroughWalls;
 		boolean showQuickOutlineThickness = qc == null || qc.quickOutlineThickness;
@@ -2790,6 +3032,10 @@ public class WaypointListScreen extends Screen {
 				iconButton.visible = false;
 				iconButton.active = false;
 			}
+			if (labelFadeRangeSlider != null) {
+				labelFadeRangeSlider.visible = false;
+				labelFadeRangeSlider.active = false;
+			}
 			if (showDistanceRow != null) {
 				showDistanceRow.visible = false;
 				showDistanceRow.active = false;
@@ -2801,6 +3047,10 @@ public class WaypointListScreen extends Screen {
 			if (openClumpToggleButton != null) {
 				openClumpToggleButton.visible = false;
 				openClumpToggleButton.active = false;
+			}
+			if (deleteOnArrivalToggleButton != null) {
+				deleteOnArrivalToggleButton.visible = false;
+				deleteOnArrivalToggleButton.active = false;
 			}
 			if (groupCollapseToggleButton != null) {
 				groupCollapseToggleButton.visible = false;
@@ -2854,6 +3104,11 @@ public class WaypointListScreen extends Screen {
 		openClumpToggleButton.active = clumpSelected && !selected.isLocked();
 		openClumpToggleButton.setMessage(openClumpLabel());
 
+		boolean deleteOnArrivalSelected = selectedSupportsDeleteOnArrival();
+		deleteOnArrivalToggleButton.visible = deleteOnArrivalSelected;
+		deleteOnArrivalToggleButton.active = deleteOnArrivalSelected && selected != null && !selected.isLocked();
+		deleteOnArrivalToggleButton.setMessage(deleteOnArrivalLabel());
+
 		groupCollapseToggleButton.visible = groupSelected && showQuickGroupCollapse;
 		groupCollapseToggleButton.active = groupSelected && showQuickGroupCollapse;
 		groupCollapseToggleButton.setMessage(groupCollapseToggleLabel());
@@ -2868,11 +3123,6 @@ public class WaypointListScreen extends Screen {
 		iconButton.visible = showIconMode;
 		iconButton.active = showIconMode && labelEnabled && !lockLabelSettings;
 		iconButton.setMessage(iconLabel());
-
-		if (showDistanceRow != null) {
-			showDistanceRow.visible = showQuickShowDistance;
-			showDistanceRow.active = showQuickShowDistance && labelEnabled && !lockLabelSettings;
-		}
 
 		boolean showBlockSettings = selectedType != Waypoint.Type.GROUP && showQuickRenderThroughWalls;
 		if (throughWallsRow != null) {
@@ -2889,6 +3139,17 @@ public class WaypointListScreen extends Screen {
 		iconScaleSlider.visible = showIconScale;
 		iconScaleSlider.active = showIconScale && labelEnabled && !lockLabelSettings;
 		iconScaleSlider.refresh();
+
+		if (showDistanceRow != null) {
+			showDistanceRow.visible = showQuickShowDistance;
+			showDistanceRow.active = showQuickShowDistance && labelEnabled && !lockLabelSettings;
+		}
+
+		if (labelFadeRangeSlider != null) {
+			boolean showFade = showQuickLabelFadeRange && selectedType != Waypoint.Type.GROUP;
+			labelFadeRangeSlider.visible = showFade;
+			labelFadeRangeSlider.active = showFade && labelEnabled && !lockLabelSettings && (selected == null || !selected.isLocked());
+		}
 
 		snapshotDetailsDesiredVisibility();
 		layoutDetailsScrollWidgets();
@@ -2981,6 +3242,56 @@ public class WaypointListScreen extends Screen {
 		updateActionButtons();
 	}
 
+	private boolean selectedSupportsDeleteOnArrival() {
+		if (selected == null || selected.getType() != Waypoint.Type.NORMAL) {
+			return false;
+		}
+		return selected.isDeathWaypoint() || selected.isAutoSupplyDrop() || wWaypointsClient.isAutoPickWaypoint(selected) || selected.isAutoPickWaypoint();
+	}
+
+	private boolean effectiveDeleteOnArrivalForSelected() {
+		if (!selectedSupportsDeleteOnArrival() || selected == null) {
+			return true;
+		}
+		if (selected.isDeathWaypoint()) {
+			return selected.isDeleteOnArrival();
+		}
+		if (selected.hasDeleteOnArrivalOverride()) {
+			return selected.isDeleteOnArrival();
+		}
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return true;
+		}
+		if (selected.isAutoSupplyDrop()) {
+			return cfg.hopliteSupplyDropDeleteOnArrivalDefault == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault;
+		}
+		return cfg.hopliteAutoPickDeleteOnArrivalDefault == null || cfg.hopliteAutoPickDeleteOnArrivalDefault;
+	}
+
+	private Component deleteOnArrivalLabel() {
+		return onOffLabel("Delete on arrival", effectiveDeleteOnArrivalForSelected());
+	}
+
+	private void toggleDeleteOnArrival() {
+		if (!selectedSupportsDeleteOnArrival() || selected == null) {
+			return;
+		}
+		if (selected.isLocked()) {
+			return;
+		}
+		boolean next = !effectiveDeleteOnArrivalForSelected();
+		pushUndoState();
+		selected.setDeleteOnArrivalOverride(next);
+		// Persist legacy auto-pick detection (so per-waypoint properties serialize correctly).
+		if (!selected.isAutoPickWaypoint() && wWaypointsClient.isAutoPickWaypoint(selected)) {
+			selected.setAutoPickWaypoint(true);
+		}
+		wWaypointsClient.saveWaypoints();
+		deleteOnArrivalToggleButton.setMessage(deleteOnArrivalLabel());
+		updateActionButtons();
+	}
+
 	private Component groupCollapseToggleLabel() {
 		if (selected == null || selected.getType() != Waypoint.Type.GROUP) {
 			return onOffLabel("Group Collapse", true);
@@ -3022,6 +3333,16 @@ public class WaypointListScreen extends Screen {
 			openClumpToggleButton.setHeight(btnH);
 			if (openClumpToggleButton.visible) {
 				openClumpToggleButton.setY(y);
+				y += btnH + gap;
+				rows++;
+			}
+		}
+		if (deleteOnArrivalToggleButton != null) {
+			deleteOnArrivalToggleButton.setX(innerX);
+			deleteOnArrivalToggleButton.setWidth(innerW);
+			deleteOnArrivalToggleButton.setHeight(btnH);
+			if (deleteOnArrivalToggleButton.visible) {
+				deleteOnArrivalToggleButton.setY(y);
 				y += btnH + gap;
 				rows++;
 			}
@@ -3192,7 +3513,7 @@ public class WaypointListScreen extends Screen {
 		}
 		net.minecraft.world.item.Item item = state.getBlock().asItem();
 		if (item == null || item == net.minecraft.world.item.Items.AIR) {
-			item = net.minecraft.world.item.Items.GRASS_BLOCK;
+			return com.wwaypoints.client.WaypointIcons.fallbackIconId();
 		}
 		var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
 		return id != null ? id.toString() : DEFAULT_ICON_ID;
@@ -3316,17 +3637,26 @@ public class WaypointListScreen extends Screen {
 			if (cfg != null && cfg.clumpDefaults != null) {
 				WwConfig.TypeDefaults d = cfg.clumpDefaults;
 				clump.setDisplayMode(d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BLOCK_ONLY);
-				Waypoint.LabelType lt = (d.labelType != null && d.labelType != Waypoint.LabelType.NONE) ? d.labelType : Waypoint.LabelType.INITIAL;
+				boolean overrideLabelStylist = d.overrideLabelStylist;
+				Waypoint.LabelType lt = overrideLabelStylist
+					? ((d.labelType != null && d.labelType != Waypoint.LabelType.NONE) ? d.labelType : Waypoint.LabelType.INITIAL)
+					: normalizeLabelType(cfg.defaultLabelType);
 				clump.setLabelType(lt);
-				clump.setShowDistanceOverride(d.showDistance);
+				if (overrideLabelStylist) {
+					clump.setShowDistanceOverride(d.showDistance);
+				} else {
+					clump.clearShowDistanceOverride();
+				}
 				clump.setRenderThroughWallsOverride(d.blockThroughWalls);
 				if (d.outlineOpacityPercent >= 0) clump.setOutlineOpacityPercentOverride(d.outlineOpacityPercent);
 				if (d.fillOpacityPercent >= 0) clump.setFillOpacityPercentOverride(d.fillOpacityPercent);
 				if (d.outlineThickness != null && Float.isFinite(d.outlineThickness)) {
 					clump.setOutlineThicknessOverride(d.outlineThickness);
 				}
-				if (d.iconScale != null && Float.isFinite(d.iconScale)) {
+				if (overrideLabelStylist && d.iconScale != null && Float.isFinite(d.iconScale)) {
 					clump.setIconScaleOverride(d.iconScale);
+				} else if (!overrideLabelStylist) {
+					clump.clearIconScaleOverride();
 				}
 				if (d.colorRule == WwConfig.DefaultColorRule.FIXED) {
 					clump.setColor(d.fixedColorRgb);
@@ -3341,7 +3671,8 @@ public class WaypointListScreen extends Screen {
 
 	private void createWaypoint() {
 		WwConfig cfg = wWaypointsClient.getConfig();
-		WwConfig.TypeDefaults d = createDraftDefaults != null ? createDraftDefaults : copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
+		boolean usingDraft = createDraftDefaults != null;
+		WwConfig.TypeDefaults d = usingDraft ? createDraftDefaults : copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
 		BlockPos pos = readPosFromFields();
 		if (pos == null) {
 			return;
@@ -3363,7 +3694,11 @@ public class WaypointListScreen extends Screen {
 
 		String name = nameField.getValue() != null ? nameField.getValue().trim() : "";
 		Waypoint.DisplayMode dm = d != null && d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH;
-		Waypoint.LabelType lt = d != null ? normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL;
+		boolean overrideLabelStylist = d != null && d.overrideLabelStylist;
+		boolean allowLabelOverrides = usingDraft || overrideLabelStylist;
+		Waypoint.LabelType lt = usingDraft
+			? (d != null ? normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL)
+			: ((!overrideLabelStylist && cfg != null) ? normalizeLabelType(cfg.defaultLabelType) : (d != null ? normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL));
 		String iconId = d != null ? d.iconId : DEFAULT_ICON_ID;
 		if (lt == Waypoint.LabelType.ICON && isDefaultIconId(iconId)) {
 			iconId = iconIdForWorldBlock(pos);
@@ -3379,8 +3714,8 @@ public class WaypointListScreen extends Screen {
 			if (d.outlineOpacityPercent >= 0) created.setOutlineOpacityPercentOverride(d.outlineOpacityPercent);
 			if (d.fillOpacityPercent >= 0) created.setFillOpacityPercentOverride(d.fillOpacityPercent);
 			if (d.outlineThickness != null && Float.isFinite(d.outlineThickness)) created.setOutlineThicknessOverride(d.outlineThickness);
-			if (d.iconScale != null && Float.isFinite(d.iconScale)) created.setIconScaleOverride(d.iconScale);
-			if (cfg != null && d.showDistance != cfg.showDistance) created.setShowDistanceOverride(d.showDistance);
+			if (allowLabelOverrides && d.iconScale != null && Float.isFinite(d.iconScale)) created.setIconScaleOverride(d.iconScale);
+			if (allowLabelOverrides && cfg != null && d.showDistance != cfg.showDistance) created.setShowDistanceOverride(d.showDistance);
 			if (cfg != null && d.blockThroughWalls != cfg.renderThroughWalls) created.setRenderThroughWallsOverride(d.blockThroughWalls);
 		}
 
@@ -3994,6 +4329,7 @@ public class WaypointListScreen extends Screen {
 			guiGraphics.fill(sepX, y0, sepX + 1, y1, 0x22FFFFFF);
 		}
 		boolean showPropertiesBox = (openClumpToggleButton != null && openClumpToggleButton.visible)
+			|| (deleteOnArrivalToggleButton != null && deleteOnArrivalToggleButton.visible)
 			|| (groupCollapseToggleButton != null && groupCollapseToggleButton.visible)
 			|| (groupCollapseDistanceSlider != null && groupCollapseDistanceSlider.visible);
 		if (showPropertiesBox) {
@@ -4168,31 +4504,6 @@ public class WaypointListScreen extends Screen {
 		if (labelTypeDropdown != null && labelTypeDropdown.visible && labelTypeDropdown.isHovered()) {
 			guiGraphics.setTooltipForNextFrame(Component.literal("Label Type: Initial, Text, or Icon."), tooltipMouseX, tooltipMouseY);
 			return;
-		}
-		if (isMouseOverOutlineOpacityHeader(mouseX, mouseY)) {
-			if (!blockOpacityControlsEnabled()) {
-				guiGraphics.setTooltipForNextFrame(Component.literal("Outline Opacity: enable Block to edit."), tooltipMouseX, tooltipMouseY);
-				return;
-			}
-			WwConfig.TypeDefaults d = createDraftDefaults();
-			boolean overridden = selected != null ? selected.hasOutlineOpacityPercentOverride() : (d != null && d.outlineOpacityPercent >= 0);
-			int global = wWaypointsClient.getConfig().outlineOpacityPercent;
-			int effective = getOutlineOpacityHeaderPercent();
-			String msg = overridden ? ("Outline Opacity: " + effective + "%") : ("Outline Opacity: Default (" + global + "%)");
-			guiGraphics.setTooltipForNextFrame(Component.literal(msg), tooltipMouseX, tooltipMouseY);
-			return;
-		}
-		if (isMouseOverFillOpacityHeader(mouseX, mouseY)) {
-			if (!blockOpacityControlsEnabled()) {
-				guiGraphics.setTooltipForNextFrame(Component.literal("Fill Opacity: enable Block to edit."), tooltipMouseX, tooltipMouseY);
-				return;
-			}
-			WwConfig.TypeDefaults d = createDraftDefaults();
-			boolean overridden = selected != null ? selected.hasFillOpacityPercentOverride() : (d != null && d.fillOpacityPercent >= 0);
-			int global = wWaypointsClient.getConfig().fillOpacityPercent;
-			int effective = getFillOpacityHeaderPercent();
-			String msg = overridden ? ("Fill Opacity: " + effective + "%") : ("Fill Opacity: Default (" + global + "%)");
-			guiGraphics.setTooltipForNextFrame(Component.literal(msg), tooltipMouseX, tooltipMouseY);
 		}
 	}
 
@@ -5824,7 +6135,7 @@ public class WaypointListScreen extends Screen {
 			int iconY = rowY + (contextRowHeight - iconW) / 2;
 			boolean deleteHover = isMouseOverRect(mouseX, mouseY, deleteX, iconY, iconW, iconW);
 			boolean armed = applyTagsDeleteConfirmTagId != null && applyTagsDeleteConfirmTagId.equals(id);
-			renderApplyTagsIconButton(guiGraphics, deleteX, iconY, iconW, ApplyTagsIcon.TRASH, deleteHover, armed ? 0xFFFF7070 : 0xFFBFC7D0, true, armed);
+			renderApplyTagsIconButton(guiGraphics, deleteX, iconY, iconW, ApplyTagsIcon.X, deleteHover, armed ? 0xFFFF7070 : 0xFFBFC7D0, true, armed);
 			if (armed && deleteHover) {
 				String warn = "Press again to confirm";
 				int warnW = this.font.width(warn);
@@ -5848,7 +6159,7 @@ public class WaypointListScreen extends Screen {
 		guiGraphics.pose().popMatrix();
 	}
 
-	private enum ApplyTagsIcon { TRASH }
+	private enum ApplyTagsIcon { X }
 
 	private static void renderApplyTagsCheckbox(GuiGraphics g, int x, int y, int size, boolean checked, boolean hovered) {
 		if (g == null || size <= 0) return;
@@ -5872,9 +6183,14 @@ public class WaypointListScreen extends Screen {
 		}
 		g.fill(x, y, x + size, y + size, bg);
 		g.renderOutline(x, y, size, size, outline);
-		if (icon == ApplyTagsIcon.TRASH) {
-			// Render at 1:1 for a 16x16 texture (no scaling blur). Keep padding in the PNG itself.
-			renderApplyTagsIconTexture(g, x, y, size, TAG_TRASH_ICON_TEX, argb);
+		if (icon == ApplyTagsIcon.X) {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc != null && mc.font != null) {
+				String s = "×";
+				int sx = x + (size - mc.font.width(s)) / 2;
+				int sy = y + (size - mc.font.lineHeight) / 2 + 1;
+				g.drawString(mc.font, Component.literal(s), sx, sy, argb, false);
+			}
 		}
 	}
 
@@ -6272,11 +6588,14 @@ public class WaypointListScreen extends Screen {
 				}
 				Screen parent = mc.screen;
 				int initialPct = clampPercent(getter != null ? getter.getAsInt() : 0);
+				int defaultPct = defaultGetter != null ? clampPercent(defaultGetter.getAsInt()) : initialPct;
 				mc.setScreen(new NumericInputScreen(
 					parent,
 					Component.literal("Set Value"),
 					Component.literal("Percent"),
 					Integer.toString(initialPct),
+					Integer.toString(defaultPct),
+					false,
 					NumericInputScreen.intFilter(),
 					s -> {
 						try {
@@ -6351,6 +6670,7 @@ public class WaypointListScreen extends Screen {
 		private final java.util.function.Function<Float, Component> label;
 		private final boolean allowTypedOutsideRange;
 		private final double defaultValue01;
+		private final float defaultValue;
 		private double animValue;
 
 		private RangedFloatSlider(
@@ -6391,6 +6711,7 @@ public class WaypointListScreen extends Screen {
 			this.step = step <= 0 ? 0.5f : step;
 			this.label = label;
 			this.allowTypedOutsideRange = allowTypedOutsideRange;
+			this.defaultValue = defaultValue;
 
 			float initial = clamp(getter.get());
 			this.value = (initial - this.min) / (this.max - this.min);
@@ -6427,11 +6748,14 @@ public class WaypointListScreen extends Screen {
 				Screen parent = mc.screen;
 				float got = getter != null ? getter.get() : Float.NaN;
 				String initial = Float.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
+				String def = Float.isFinite(defaultValue) ? String.format(Locale.ROOT, "%.3f", defaultValue) : "";
 				mc.setScreen(new NumericInputScreen(
 					parent,
 					Component.literal("Set Value"),
 					Component.literal("Value"),
 					initial,
+					def,
+					false,
 					NumericInputScreen.floatFilter(),
 					allowTypedOutsideRange ? null : (s -> {
 						try {

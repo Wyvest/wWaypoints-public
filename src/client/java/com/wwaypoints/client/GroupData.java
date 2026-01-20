@@ -26,6 +26,29 @@ public final class GroupData {
 		return memberIdsView;
 	}
 
+	public boolean setMemberOrder(List<String> orderedIds) {
+		if (orderedIds == null || orderedIds.size() != memberIds.size() || memberIds.isEmpty()) {
+			return false;
+		}
+		boolean changed = false;
+		for (int i = 0; i < memberIds.size(); i++) {
+			if (!memberIds.get(i).equals(orderedIds.get(i))) {
+				changed = true;
+				break;
+			}
+		}
+		if (!changed) {
+			return false;
+		}
+		memberIds.clear();
+		for (String id : orderedIds) {
+			if (id != null) {
+				memberIds.add(id);
+			}
+		}
+		return true;
+	}
+
 	public boolean isCollapseEnabled() {
 		return collapseEnabled;
 	}

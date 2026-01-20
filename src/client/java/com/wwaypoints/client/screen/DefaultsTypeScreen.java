@@ -166,14 +166,14 @@ public final class DefaultsTypeScreen extends Screen {
 			outlineOpacity = new PercentSlider(x, y, w, btnH, () -> d.outlineOpacityPercent, v -> {
 				d.outlineOpacityPercent = v;
 				wWaypointsClient.saveConfig();
-			}, v -> Component.literal("Outline Opacity: " + (v < 0 ? "Default" : (v + "%"))));
+			}, v -> Component.literal(v < 0 ? "Default" : (v + "%")));
 			addRenderableWidget(outlineOpacity);
 			y += btnH + gap;
 
 			fillOpacity = new PercentSlider(x, y, w, btnH, () -> d.fillOpacityPercent, v -> {
 				d.fillOpacityPercent = v;
 				wWaypointsClient.saveConfig();
-			}, v -> Component.literal("Fill Opacity: " + (v < 0 ? "Default" : (v + "%"))));
+			}, v -> Component.literal(v < 0 ? "Default" : (v + "%")));
 			addRenderableWidget(fillOpacity);
 			y += btnH + gap;
 
@@ -187,7 +187,7 @@ public final class DefaultsTypeScreen extends Screen {
 			iconScale = new RangedFloatSlider(x, y, w, btnH, () -> d.iconScale != null ? d.iconScale : Float.NaN, v -> {
 				d.iconScale = v;
 				wWaypointsClient.saveConfig();
-			}, 0.5f, 4.0f, 0.1f, v -> Component.literal(Float.isNaN(v) ? "Label Scale: Default" : String.format(Locale.ROOT, "Label Scale: %.1f", v)), true);
+			}, 0.5f, 4.0f, 0.1f, v -> Component.literal(Float.isNaN(v) ? "Label Scale: Default" : String.format(Locale.ROOT, "Label Scale: %.1f", v)));
 			addRenderableWidget(iconScale);
 			y += btnH + gap;
 		}
@@ -206,6 +206,12 @@ public final class DefaultsTypeScreen extends Screen {
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
 		guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 14, 0xFFFFFFFF);
 		// INHERIT is no longer used.
+
+		if (outlineOpacity != null && outlineOpacity.visible && outlineOpacity.isMouseOver(mouseX, mouseY)) {
+			guiGraphics.drawString(this.font, Component.literal("Outline opacity"), outlineOpacity.getX(), outlineOpacity.getY() - 10, 0xFF8FA0B3, false);
+		} else if (fillOpacity != null && fillOpacity.visible && fillOpacity.isMouseOver(mouseX, mouseY)) {
+			guiGraphics.drawString(this.font, Component.literal("Fill opacity"), fillOpacity.getX(), fillOpacity.getY() - 10, 0xFF8FA0B3, false);
+		}
 	}
 
 	@Override
@@ -277,8 +283,13 @@ public final class DefaultsTypeScreen extends Screen {
 					Component.literal("Set Value"),
 					Component.literal("Percent"),
 					initial,
+					"",
+					true,
 					NumericInputScreen.intFilter(),
 					s -> {
+						if (s == null || s.isBlank()) {
+							return null;
+						}
 						try {
 							int v = Integer.parseInt(s);
 							if (v < 0 || v > 100) {
@@ -290,6 +301,14 @@ public final class DefaultsTypeScreen extends Screen {
 						}
 					},
 					s -> {
+						if (s == null || s.isBlank()) {
+							if (setter != null) {
+								setter.accept(-1);
+							}
+							this.value = 0.5;
+							updateMessage();
+							return null;
+						}
 						try {
 							int v = Integer.parseInt(s);
 							v = Mth.clamp(v, 0, 100);
@@ -383,6 +402,8 @@ public final class DefaultsTypeScreen extends Screen {
 					Component.literal("Set Value"),
 					Component.literal("Value"),
 					initial,
+					initial,
+					false,
 					NumericInputScreen.floatFilter(),
 					allowTypedOutsideRange ? null : (s -> {
 						try {

@@ -214,6 +214,10 @@ public final class XaeroWaypointImporter {
 							failed[0]++;
 							continue;
 						}
+						if (deathKindForXaeroName(parsed.name()) != null) {
+							// Ignore death waypoints entirely (per user request).
+							continue;
+						}
 						byDim.get(dim).add(parsed);
 					}
 				} catch (IOException e) {
@@ -253,6 +257,8 @@ public final class XaeroWaypointImporter {
 			if ("-1".equals(rest)) return WaypointStorage.DimensionKey.NETHER;
 			if ("0".equals(rest)) return WaypointStorage.DimensionKey.OVERWORLD;
 			if ("1".equals(rest)) return WaypointStorage.DimensionKey.END;
+			WaypointStorage.DimensionKey vanilla = parseVanillaDimId(rest);
+			if (vanilla != null) return vanilla;
 			return null;
 		}
 		if (lower.startsWith("dim")) {
@@ -260,6 +266,26 @@ public final class XaeroWaypointImporter {
 			if ("-1".equals(rest)) return WaypointStorage.DimensionKey.NETHER;
 			if ("0".equals(rest)) return WaypointStorage.DimensionKey.OVERWORLD;
 			if ("1".equals(rest)) return WaypointStorage.DimensionKey.END;
+			WaypointStorage.DimensionKey vanilla = parseVanillaDimId(rest);
+			if (vanilla != null) return vanilla;
+		}
+		return null;
+	}
+
+	private static WaypointStorage.DimensionKey parseVanillaDimId(String xaeroDimToken) {
+		if (xaeroDimToken == null || xaeroDimToken.isBlank()) return null;
+		String t = xaeroDimToken.trim().toLowerCase(Locale.ROOT);
+		// Xaero sometimes uses a registry id in the folder name, e.g. "dim%minecraft$overworld".
+		// The "$" commonly stands in for ":".
+		String id = t.replace('$', ':');
+		if (id.endsWith(":the_nether") || id.equals("minecraft:the_nether") || id.endsWith(":nether") || id.equals("minecraft:nether")) {
+			return WaypointStorage.DimensionKey.NETHER;
+		}
+		if (id.endsWith(":the_end") || id.equals("minecraft:the_end") || id.endsWith(":end") || id.equals("minecraft:end")) {
+			return WaypointStorage.DimensionKey.END;
+		}
+		if (id.endsWith(":overworld") || id.equals("minecraft:overworld") || id.endsWith(":game_world") || id.equals("minecraft:game_world")) {
+			return WaypointStorage.DimensionKey.OVERWORLD;
 		}
 		return null;
 	}
@@ -438,11 +464,15 @@ public final class XaeroWaypointImporter {
 
 				BlockPos pos = new BlockPos(wp.x(), wp.y() - 1, wp.z());
 				DeathKind deathKind = deathKindForXaeroName(wp.name());
+				if (deathKind != null) {
+					// User requested to ignore Xaero death waypoints entirely.
+					continue;
+				}
 
 				Waypoint existingAt = mgr.getWaypointAt(pos);
 				if (existingAt != null) {
 					if (duplicateMode == DuplicateMode.OVERWRITE_EXISTING && existingAt.getType() == Waypoint.Type.NORMAL) {
-						applyParsedWaypoint(existingAt, wp, deathKind);
+						applyParsedWaypoint(existingAt, wp);
 						if (createImportedGroup) {
 							if (importedGroup == null) {
 								importedGroup = findOrCreateImportedGroup(mgr, safeGroupName, pos);
@@ -460,8 +490,8 @@ public final class XaeroWaypointImporter {
 				}
 
 				int rgb = wp.rgb() != null ? (wp.rgb() & 0xFFFFFF) : 0xFFFFFF;
-				Waypoint created = mgr.createWaypoint(pos, wp.name(), rgb, "minecraft:grass_block", true, Waypoint.Type.NORMAL);
-				applyParsedWaypoint(created, wp, deathKind);
+				Waypoint created = mgr.createWaypoint(pos, wp.name(), rgb, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
+				applyParsedWaypoint(created, wp);
 				if (createImportedGroup) {
 					if (importedGroup == null) {
 						importedGroup = findOrCreateImportedGroup(mgr, safeGroupName, pos);
@@ -549,8 +579,8 @@ public final class XaeroWaypointImporter {
 	private static void applyMinimapImportStyle(Waypoint waypoint) {
 		if (waypoint == null) return;
 		waypoint.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
-		waypoint.setLabelType(Waypoint.LabelType.TEXT);
-		waypoint.setLocked(true);
+		waypoint.setLabelType(Waypoint.LabelType.INITIAL);
+		waypoint.setLocked(false);
 	}
 
 	private enum DeathKind { LATEST, OLD }
@@ -562,26 +592,25 @@ public final class XaeroWaypointImporter {
 	private static DeathKind deathKindForXaeroName(String xaeroName) {
 		if (xaeroName == null) return null;
 		String n = xaeroName.trim();
-		if (n.equalsIgnoreCase("gui.xaero_deathwaypoint")) {
+		if (n.equalsIgnoreCase("gui.xaero_deathwaypoint") || n.equalsIgnoreCase("gui.xaero_deathpoint")) {
 			return DeathKind.LATEST;
 		}
-		if (n.equalsIgnoreCase("gui.xaero_deathwaypoint_old")) {
+		if (n.equalsIgnoreCase("gui.xaero_deathwaypoint_old") || n.equalsIgnoreCase("gui.xaero_deathpoint_old")) {
 			return DeathKind.OLD;
 		}
 		return null;
 	}
 
-	private static void applyParsedWaypoint(Waypoint waypoint, XaeroWaypointParser.Parsed wp, DeathKind deathKind) {
+	private static void applyParsedWaypoint(Waypoint waypoint, XaeroWaypointParser.Parsed wp) {
 		if (waypoint == null || wp == null) return;
-		if (deathKind != null) {
-			applyDeathWaypointStyle(waypoint, deathKind);
-			return;
-		}
 		waypoint.setName(wp.name());
 		if (wp.rgb() != null) {
 			waypoint.setColor(wp.rgb());
 		}
 		applyMinimapImportStyle(waypoint);
+		if (wp.disabled()) {
+			waypoint.setDisplayMode(Waypoint.DisplayMode.HIDDEN);
+		}
 	}
 
 	private static void applyDeathWaypointStyle(Waypoint waypoint, DeathKind kind) {
@@ -592,8 +621,6 @@ public final class XaeroWaypointImporter {
 		waypoint.setLabelType(Waypoint.LabelType.TEXT);
 		waypoint.setShowDistanceOverride(Boolean.TRUE);
 		waypoint.setRenderThroughWallsOverride(Boolean.FALSE);
-		waypoint.setFillOpacityPercentOverride(0);
-		waypoint.setOutlineOpacityPercentOverride(0);
 		waypoint.setDeathWaypoint(true);
 		waypoint.setLocked(false);
 	}

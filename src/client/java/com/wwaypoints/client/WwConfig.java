@@ -4,6 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class WwConfig {
+	public enum WaypointMenuSortOrder {
+		PROXIMITY,
+		ALPHABETICAL,
+		CUSTOM
+	}
+
 	public enum WaypointRenderMode {
 		ALL,
 		LABELS_ONLY,
@@ -54,6 +60,20 @@ public class WwConfig {
 	/** Default icon label mode for newly created waypoints. */
 	public Waypoint.IconLabelMode defaultIconLabelMode = Waypoint.IconLabelMode.BLOCK;
 
+	/** When ON (default), initial labels force-uppercase the displayed letter. */
+	public boolean initialAlwaysCapitalize = true;
+	/** When ON (default), initial labels use a square background instead of a rectangle. */
+	public boolean initialSquareBackground = true;
+
+	/** Fallback icon id used when an ICON label can't resolve its icon (e.g. "minecraft:grass_block"). */
+	public String labelIconFallbackId = "minecraft:grass_block";
+
+	/**
+	 * Label stylist preview name for TEXT labels.
+	 * Empty means "use built-in sample name".
+	 */
+	public String labelTextDefaultName = "";
+
 	/** Pinned block icons for the icon picker UI (item ids, e.g. "minecraft:grass_block"). */
 	public List<String> pinnedBlockIcons = new ArrayList<>();
 
@@ -98,6 +118,12 @@ public class WwConfig {
 		/** Default block icon id when using ICON labels (e.g. "minecraft:grass_block"). */
 		public String iconId = "minecraft:grass_block";
 
+		/**
+		 * When OFF (default), label-related defaults pull from the Label Stylist for:
+		 * Label type, Total scale, and Show distance.
+		 */
+		public boolean overrideLabelStylist = false;
+
 		public boolean showDistance = true;
 		public boolean blockThroughWalls = false;
 
@@ -112,6 +138,10 @@ public class WwConfig {
 		public Float outlineThickness = null;
 		/** Null means "use global default". */
 		public Float iconScale = null;
+		/** Null means "use global default". */
+		public Float labelFadeStartBlocks = null;
+		/** Null means "use global default". */
+		public Float labelFadeEndBlocks = null;
 	}
 
 	public TypeDefaults singleWaypointDefaults = defaultSingleWaypointDefaults();
@@ -131,6 +161,11 @@ public class WwConfig {
 		public boolean showDistance = true;
 		public boolean blockThroughWalls = false;
 
+		/** Null means "use built-in default for this special waypoint type". */
+		public Float labelFadeStartBlocks = null;
+		/** Null means "use built-in default for this special waypoint type". */
+		public Float labelFadeEndBlocks = null;
+
 		public int outlineOpacityPercent = -1;
 		public int fillOpacityPercent = -1;
 		public Float outlineThickness = null;
@@ -140,8 +175,30 @@ public class WwConfig {
 	public HopliteAppearance hopliteSupplyDropAppearance = defaultHopliteSupplyDropAppearance();
 	public HopliteAppearance hopliteAutoPickAppearance = defaultHopliteAutoPickAppearance();
 
+	/** Appearance defaults for auto-created death waypoints. */
+	public HopliteAppearance deathWaypointAppearance = defaultDeathWaypointAppearance();
+
+	/**
+	 * Default behavior for newly created death waypoints.
+	 * When null/missing, defaults to ON (preserves legacy behavior).
+	 */
+	public Boolean deathWaypointDeleteOnArrivalDefault = null;
+
+	/**
+	 * Default behavior for newly created Hoplite auto supply drop waypoints.
+	 * When null/missing, defaults to ON (preserves legacy behavior).
+	 */
+	public Boolean hopliteSupplyDropDeleteOnArrivalDefault = null;
+
+	/**
+	 * Default behavior for newly created Hoplite auto pick waypoints.
+	 * When null/missing, defaults to ON (preserves legacy behavior).
+	 */
+	public Boolean hopliteAutoPickDeleteOnArrivalDefault = null;
+
 	public static final class PerWaypointEditorCustomization {
 		public boolean quickShowDistance = true;
+		public Boolean quickLabelFadeRange = null;
 		public boolean quickLabelScale = true;
 		public boolean quickBlockThroughWalls = true;
 		public boolean quickOutlineOpacity = true;
@@ -167,6 +224,9 @@ public class WwConfig {
 
 	/** Persisted tag filter id for the Waypoints menu. "__all__" means All. */
 	public String waypointMenuTagFilterId = "__all__";
+
+	/** Waypoints menu list ordering. When null/missing, defaults to PROXIMITY. */
+	public WaypointMenuSortOrder waypointMenuSortOrder = null;
 
 	/** 0-100; label background opacity */
 	public int labelOpacityPercent = 50;
@@ -205,6 +265,8 @@ public class WwConfig {
 		a.iconId = "minecraft:grass_block";
 		a.showDistance = true;
 		a.blockThroughWalls = false;
+		a.labelFadeStartBlocks = (float) WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
+		a.labelFadeEndBlocks = (float) WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
 		a.outlineOpacityPercent = 0;
 		a.fillOpacityPercent = 0;
 		return a;
@@ -219,6 +281,24 @@ public class WwConfig {
 		a.iconId = "wwaypoints:autopick";
 		a.showDistance = true;
 		a.blockThroughWalls = true;
+		a.labelFadeStartBlocks = (float) WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
+		a.labelFadeEndBlocks = (float) WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
+		return a;
+	}
+
+	public static HopliteAppearance defaultDeathWaypointAppearance() {
+		HopliteAppearance a = new HopliteAppearance();
+		a.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
+		a.labelType = Waypoint.LabelType.TEXT;
+		a.colorRule = DefaultColorRule.FIXED;
+		a.fixedColorRgb = 0xC8C8C8;
+		a.iconId = "minecraft:grass_block";
+		a.showDistance = true;
+		a.blockThroughWalls = false;
+		a.labelFadeStartBlocks = (float) WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
+		a.labelFadeEndBlocks = (float) WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
+		a.outlineOpacityPercent = 0;
+		a.fillOpacityPercent = 0;
 		return a;
 	}
 	/** Label background padding in pixels */
@@ -273,8 +353,23 @@ public class WwConfig {
 	/** Hoplite: Trapper Auto Pickaxe creates/updates a waypoint at the mining endpoint. */
 	public boolean hopliteAutoPickCreatesWaypoint = true;
 
+	/**
+	 * When ON (default), sneak targeting for Quick Waypoint / clump painting ignores foliage blocks
+	 * like short grass, tall grass, and flowers (so the block behind is targeted instead).
+	 */
+	public Boolean targetIgnoresFoliage = null;
+
 	/** When ON, dying creates a temporary waypoint at your death location. */
 	public boolean deathWaypoints = false;
+
+	/** Maximum number of death waypoints to keep per-dimension (range: 1 - 32). */
+	public int deathWaypointLimit = 8;
+
+	/**
+	 * Tracks death waypoints that were automatically hidden when {@link #deathWaypoints} was turned OFF,
+	 * so we can unhide them when it is turned back ON.
+	 */
+	public java.util.ArrayList<String> deathWaypointsAutoHiddenIds = new java.util.ArrayList<>();
 
 	/** When ON (default), placing a sign opens the sign editor GUI. */
 	public boolean signGuiPopup = true;
@@ -284,6 +379,17 @@ public class WwConfig {
 	 * improved right click interactions while toggle-sneaking.
 	 */
 	public boolean toggleSneakImprovements = true;
+
+	/**
+	 * When ON, pressing the normal Sneak key while Toggle Sneak is enabled will cancel Toggle Sneak on release.
+	 * Default OFF.
+	 */
+	public boolean sneakKeybindOverrides = false;
+
+	/**
+	 * When ON (default), show a persistent "Toggle Sneak Enabled" indicator above the hotbar while crawling with Toggle Sneak enabled.
+	 */
+	public boolean crawlToggleSneakIndicator = true;
 
 	/**
 	 * Vanilla behavior: effects given with hideParticles=true also hide their HUD icon.
@@ -296,8 +402,23 @@ public class WwConfig {
 	 */
 	public float waypointFadeOutRange = 1.5f;
 
-	/** Fade out labels when within this many blocks (fully invisible at this range). */
+	/**
+	 * Legacy label fade setting.
+	 * Replaced by {@link #labelFadeStartBlocks} + {@link #labelFadeEndBlocks}.
+	 */
 	public float labelFadeOutRange = 1.0f;
+
+	/**
+	 * Label fade start distance in blocks (fully visible at/after this distance).
+	 * When null/missing, derived from {@link #labelFadeOutRange} for migration.
+	 */
+	public Float labelFadeStartBlocks = null;
+
+	/**
+	 * Label fade end distance in blocks (fully invisible at/before this distance).
+	 * When null/missing, derived from {@link #labelFadeOutRange} for migration.
+	 */
+	public Float labelFadeEndBlocks = null;
 
 	/** Controls how aggressively waypoint visuals shrink with distance. */
 	public double waypointScaleExponent = 0.10;

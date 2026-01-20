@@ -199,7 +199,6 @@ public final class WaypointTagsScreen extends Screen {
 		guiGraphics.fill(x0, top - 6, x1, top + 18, GlassyTheme.PANEL_HEADER_BG);
 
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
-		GlassyDropdown.renderGlobalMenu(guiGraphics, mouseX, mouseY);
 
 		int y = 14;
 		guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, y, 0xFFFFFFFF);
@@ -215,6 +214,8 @@ public final class WaypointTagsScreen extends Screen {
 			auto = "Auto tags: " + String.join(", ", names);
 		}
 		guiGraphics.drawCenteredString(this.font, Component.literal(auto), this.width / 2, 24, 0xFF8FA0B3);
+
+		GlassyDropdown.renderGlobalMenu(guiGraphics, mouseX, mouseY);
 	}
 
 	@Override

@@ -19,7 +19,8 @@ import java.util.Locale;
 public final class HopliteAppearanceScreen extends Screen {
 	public enum Kind {
 		SUPPLY_DROP("Auto Supply Drop Appearance"),
-		AUTO_PICK("Auto Pick Appearance");
+		AUTO_PICK("Auto Pick Appearance"),
+		DEATH("Death Waypoint Settings");
 
 		final String label;
 
@@ -54,7 +55,11 @@ public final class HopliteAppearanceScreen extends Screen {
 		if (cfg == null) {
 			return new WwConfig.HopliteAppearance();
 		}
-		return kind == Kind.AUTO_PICK ? cfg.hopliteAutoPickAppearance : cfg.hopliteSupplyDropAppearance;
+		return switch (kind) {
+			case AUTO_PICK -> cfg.hopliteAutoPickAppearance;
+			case DEATH -> cfg.deathWaypointAppearance;
+			case SUPPLY_DROP -> cfg.hopliteSupplyDropAppearance;
+		};
 	}
 
 	@Override
@@ -75,10 +80,10 @@ public final class HopliteAppearanceScreen extends Screen {
 		int pad = 14;
 		int rowH = 20;
 		int gap = 6;
-		int sectionGap = 10;
+		int sectionGap = 14;
 
 		panelW = Math.min(440, Math.max(260, this.width - 24));
-		panelH = Math.min(320, Math.max(220, this.height - 24));
+		panelH = Math.min(360, Math.max(220, this.height - 24));
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
 
@@ -90,8 +95,12 @@ public final class HopliteAppearanceScreen extends Screen {
 		int labelW = Math.max(0, controlX - labelX - 10);
 		int y = panelY + 34;
 
-		sections.add(new Section(y - 12, "Display"));
+		boolean isDeath = kind == Kind.DEATH;
+		sections.add(new Section(y - 12, isDeath ? "Label" : "Display"));
 		boolean forceLabelOnly = kind == Kind.SUPPLY_DROP;
+		if (isDeath) {
+			forceLabelOnly = true;
+		}
 		Waypoint.DisplayMode dmValue = a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.BOTH;
 		if (forceLabelOnly) {
 			dmValue = Waypoint.DisplayMode.LABEL_ONLY;
@@ -164,73 +173,61 @@ public final class HopliteAppearanceScreen extends Screen {
 			}
 		}
 
-		y += sectionGap;
-		sections.add(new Section(y - 12, "Color"));
-		WwConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : WwConfig.DefaultColorRule.FIXED;
-		if (crValue == WwConfig.DefaultColorRule.INHERIT) {
-			crValue = WwConfig.DefaultColorRule.FIXED;
-		}
-		var colorRule = new GlassyDropdown<>(0, 0, 10, rowH,
-			List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM),
-			crValue,
-			v -> switch (v) {
-				case FIXED -> "Fixed";
-				case RANDOM -> "Random";
-				case INHERIT -> "Fixed";
-			},
-			v -> {
-				a.colorRule = (v == WwConfig.DefaultColorRule.INHERIT) ? WwConfig.DefaultColorRule.FIXED : v;
+		if (isDeath) {
+			if (a.displayMode != Waypoint.DisplayMode.LABEL_ONLY) {
+				a.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
 				wWaypointsClient.saveConfig();
-				init();
 			}
-		);
-		y = addSettingRow(y, rowH, gap, labelX, labelW, "Color rule", null, colorRule, controlX, controlW);
+			a.blockThroughWalls = false;
+			a.outlineOpacityPercent = 0;
+			a.fillOpacityPercent = 0;
 
-		if (crValue == WwConfig.DefaultColorRule.FIXED) {
-			Runnable openPicker = () -> {
-				if (this.minecraft == null) return;
-				this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), a.fixedColorRgb, rgb -> {
-					WwConfig.HopliteAppearance ap = appearance();
-					ap.fixedColorRgb = rgb;
-					wWaypointsClient.saveConfig();
-				}));
-			};
-
-			addRowText(y, labelX, labelW, "Fixed color", null);
-			int sw = Math.min(rowH, 18);
-			int swX = controlX + controlW - sw;
-			int pickW = Math.max(60, controlW - sw - 6);
-			String hex = String.format(Locale.ROOT, "#%06X", a.fixedColorRgb & 0xFFFFFF);
-			GlassyButton pick = new GlassyButton(controlX, y, pickW, rowH, Component.literal(hex), openPicker);
-			ColorSwatchButton swatch = new ColorSwatchButton(swX, y + (rowH - sw) / 2, sw, () -> a.fixedColorRgb, openPicker);
-			addRenderableWidget(pick);
-			addRenderableWidget(swatch);
-			y += rowH + gap;
-		}
-
-		y += sectionGap;
-		sections.add(new Section(y - 12, "Label"));
-		y = addToggleRow(
-			y,
-			rowH,
-			gap,
-			labelX,
-			labelW,
-			controlX,
-			controlW,
-			"Show distance",
-			labelEnabled ? null : "Disabled: Display mode does not include labels.",
-			() -> a.showDistance,
-			v -> {
-				a.showDistance = v;
-				wWaypointsClient.saveConfig();
-			},
-			labelEnabled
-		);
-
-		if (!forceLabelOnly) {
 			y += sectionGap;
-			sections.add(new Section(y - 12, "Block"));
+			sections.add(new Section(y - 12, "Color"));
+			WwConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : WwConfig.DefaultColorRule.FIXED;
+			if (crValue == WwConfig.DefaultColorRule.INHERIT) {
+				crValue = WwConfig.DefaultColorRule.FIXED;
+			}
+			var colorRule = new GlassyDropdown<>(0, 0, 10, rowH,
+				List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM),
+				crValue,
+				v -> switch (v) {
+					case FIXED -> "Fixed";
+					case RANDOM -> "Random";
+					case INHERIT -> "Fixed";
+				},
+				v -> {
+					a.colorRule = (v == WwConfig.DefaultColorRule.INHERIT) ? WwConfig.DefaultColorRule.FIXED : v;
+					wWaypointsClient.saveConfig();
+					init();
+				}
+			);
+			y = addSettingRow(y, rowH, gap, labelX, labelW, "Color rule", null, colorRule, controlX, controlW);
+
+			if (crValue == WwConfig.DefaultColorRule.FIXED) {
+				Runnable openPicker = () -> {
+					if (this.minecraft == null) return;
+					this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), a.fixedColorRgb, rgb -> {
+						WwConfig.HopliteAppearance ap = appearance();
+						ap.fixedColorRgb = rgb;
+						wWaypointsClient.saveConfig();
+					}));
+				};
+
+				addRowText(y, labelX, labelW, "Fixed color", null);
+				int sw = Math.min(rowH, 18);
+				int swX = controlX + controlW - sw;
+				int pickW = Math.max(60, controlW - sw - 6);
+				String hex = String.format(Locale.ROOT, "#%06X", a.fixedColorRgb & 0xFFFFFF);
+				GlassyButton pick = new GlassyButton(controlX, y, pickW, rowH, Component.literal(hex), openPicker);
+				ColorSwatchButton swatch = new ColorSwatchButton(swX, y + (rowH - sw) / 2, sw, () -> a.fixedColorRgb, openPicker);
+				addRenderableWidget(pick);
+				addRenderableWidget(swatch);
+				y += rowH + gap;
+			}
+
+			y += sectionGap;
+			sections.add(new Section(y - 12, "Label"));
 			y = addToggleRow(
 				y,
 				rowH,
@@ -239,15 +236,244 @@ public final class HopliteAppearanceScreen extends Screen {
 				labelW,
 				controlX,
 				controlW,
-				"Block through walls",
-				blockEnabled ? null : "Disabled: Display mode does not include blocks.",
-				() -> a.blockThroughWalls,
+				"Show distance",
+				null,
+				() -> a.showDistance,
 				v -> {
-					a.blockThroughWalls = v;
+					a.showDistance = v;
 					wWaypointsClient.saveConfig();
 				},
-				blockEnabled
+				true
 			);
+
+			float defStart = (float) com.wwaypoints.client.WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
+			float defEnd = (float) com.wwaypoints.client.WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
+			GlassyRangeSlider fadeRange = new GlassyRangeSlider(0, 0, 10, rowH,
+				0.0f,
+				10.0f,
+				0.1f,
+				2.0f,
+				() -> a.labelFadeStartBlocks != null ? a.labelFadeStartBlocks : defStart,
+				() -> a.labelFadeEndBlocks != null ? a.labelFadeEndBlocks : defEnd,
+				(start, end) -> {
+					a.labelFadeStartBlocks = start;
+					a.labelFadeEndBlocks = end;
+					wWaypointsClient.saveConfig();
+				},
+				() -> Component.literal(String.format(Locale.ROOT, "Start %.1f  End %.1f",
+					a.labelFadeStartBlocks != null ? a.labelFadeStartBlocks : defStart,
+					a.labelFadeEndBlocks != null ? a.labelFadeEndBlocks : defEnd
+				)),
+				() -> defStart,
+				() -> defEnd
+			);
+			y = addSettingRow(y, rowH, gap, labelX, labelW, "Label fade range", "Delete-on-arrival uses the End value.", fadeRange, controlX, controlW);
+
+			y += sectionGap;
+			sections.add(new Section(y - 12, "Properties"));
+
+			GlassyIntSlider limit = new GlassyIntSlider(0, 0, 10, rowH,
+				() -> {
+					WwConfig cfg = wWaypointsClient.getConfig();
+					return cfg != null ? cfg.deathWaypointLimit : 8;
+				},
+				v -> {
+					WwConfig cfg = wWaypointsClient.getConfig();
+					if (cfg == null) return;
+					cfg.deathWaypointLimit = v;
+					wWaypointsClient.saveConfig();
+					wWaypointsClient.enforceDeathWaypointLimitNow();
+				},
+				1,
+				32,
+				1,
+				v -> Component.literal(Integer.toString(v)),
+				8
+			);
+			y = addSettingRow(y, rowH, gap, labelX, labelW, "Death waypoint limit", "Maximum number of death waypoints to keep.", limit, controlX, controlW);
+
+			y = addToggleRow(
+				y,
+				rowH,
+				gap,
+				labelX,
+				labelW,
+				controlX,
+				controlW,
+				"Delete on arrival",
+				"When ON, death waypoints delete automatically when you return.",
+				() -> {
+					WwConfig cfg = wWaypointsClient.getConfig();
+					return cfg == null || cfg.deathWaypointDeleteOnArrivalDefault == null || cfg.deathWaypointDeleteOnArrivalDefault;
+				},
+				v -> {
+					WwConfig cfg = wWaypointsClient.getConfig();
+					if (cfg == null) return;
+					cfg.deathWaypointDeleteOnArrivalDefault = v;
+					wWaypointsClient.saveConfig();
+				},
+				true
+			);
+		} else {
+			y += sectionGap;
+			sections.add(new Section(y - 12, "Color"));
+			WwConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : WwConfig.DefaultColorRule.FIXED;
+			if (crValue == WwConfig.DefaultColorRule.INHERIT) {
+				crValue = WwConfig.DefaultColorRule.FIXED;
+			}
+			var colorRule = new GlassyDropdown<>(0, 0, 10, rowH,
+				List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM),
+				crValue,
+				v -> switch (v) {
+					case FIXED -> "Fixed";
+					case RANDOM -> "Random";
+					case INHERIT -> "Fixed";
+				},
+				v -> {
+					a.colorRule = (v == WwConfig.DefaultColorRule.INHERIT) ? WwConfig.DefaultColorRule.FIXED : v;
+					wWaypointsClient.saveConfig();
+					init();
+				}
+			);
+			y = addSettingRow(y, rowH, gap, labelX, labelW, "Color rule", null, colorRule, controlX, controlW);
+
+			if (crValue == WwConfig.DefaultColorRule.FIXED) {
+				Runnable openPicker = () -> {
+					if (this.minecraft == null) return;
+					this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), a.fixedColorRgb, rgb -> {
+						WwConfig.HopliteAppearance ap = appearance();
+						ap.fixedColorRgb = rgb;
+						wWaypointsClient.saveConfig();
+					}));
+				};
+
+				addRowText(y, labelX, labelW, "Fixed color", null);
+				int sw = Math.min(rowH, 18);
+				int swX = controlX + controlW - sw;
+				int pickW = Math.max(60, controlW - sw - 6);
+				String hex = String.format(Locale.ROOT, "#%06X", a.fixedColorRgb & 0xFFFFFF);
+				GlassyButton pick = new GlassyButton(controlX, y, pickW, rowH, Component.literal(hex), openPicker);
+				ColorSwatchButton swatch = new ColorSwatchButton(swX, y + (rowH - sw) / 2, sw, () -> a.fixedColorRgb, openPicker);
+				addRenderableWidget(pick);
+				addRenderableWidget(swatch);
+				y += rowH + gap;
+			}
+
+			y += sectionGap;
+			sections.add(new Section(y - 12, "Label"));
+			y = addToggleRow(
+				y,
+				rowH,
+				gap,
+				labelX,
+				labelW,
+				controlX,
+				controlW,
+				"Show distance",
+				labelEnabled ? null : "Disabled: Display mode does not include labels.",
+				() -> a.showDistance,
+				v -> {
+					a.showDistance = v;
+					wWaypointsClient.saveConfig();
+				},
+				labelEnabled
+			);
+
+			float defStart = (float) (kind == Kind.SUPPLY_DROP
+				? com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS
+				: com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS);
+			float defEnd = (float) (kind == Kind.SUPPLY_DROP
+				? com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS
+				: com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS);
+			GlassyRangeSlider fadeRange = new GlassyRangeSlider(0, 0, 10, rowH,
+				0.0f,
+				10.0f,
+				0.1f,
+				2.0f,
+				() -> a.labelFadeStartBlocks != null ? a.labelFadeStartBlocks : defStart,
+				() -> a.labelFadeEndBlocks != null ? a.labelFadeEndBlocks : defEnd,
+				(start, end) -> {
+					a.labelFadeStartBlocks = start;
+					a.labelFadeEndBlocks = end;
+					wWaypointsClient.saveConfig();
+				},
+				() -> Component.literal(String.format(Locale.ROOT, "Start %.1f  End %.1f",
+					a.labelFadeStartBlocks != null ? a.labelFadeStartBlocks : defStart,
+					a.labelFadeEndBlocks != null ? a.labelFadeEndBlocks : defEnd
+				)),
+				() -> defStart,
+				() -> defEnd
+			);
+			fadeRange.active = labelEnabled;
+			y = addSettingRow(
+				y,
+				rowH,
+				gap,
+				labelX,
+				labelW,
+				"Label fade range",
+				labelEnabled ? "Delete-on-arrival uses the End value." : "Disabled: Display mode does not include labels.",
+				fadeRange,
+				controlX,
+				controlW
+			);
+
+			y += sectionGap;
+			sections.add(new Section(y - 12, "Properties"));
+			y = addToggleRow(
+				y,
+				rowH,
+				gap,
+				labelX,
+				labelW,
+				controlX,
+				controlW,
+				"Delete on arrival",
+				(kind == Kind.AUTO_PICK)
+					? "When ON, auto pick waypoints delete automatically when you arrive."
+					: "When ON, supply drop waypoints delete automatically when you arrive.",
+				() -> {
+					WwConfig cfg = wWaypointsClient.getConfig();
+					if (cfg == null) return true;
+					if (kind == Kind.AUTO_PICK) {
+						return cfg.hopliteAutoPickDeleteOnArrivalDefault == null || cfg.hopliteAutoPickDeleteOnArrivalDefault;
+					}
+					return cfg.hopliteSupplyDropDeleteOnArrivalDefault == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault;
+				},
+				v -> {
+					WwConfig cfg = wWaypointsClient.getConfig();
+					if (cfg == null) return;
+					if (kind == Kind.AUTO_PICK) {
+						cfg.hopliteAutoPickDeleteOnArrivalDefault = v;
+					} else {
+						cfg.hopliteSupplyDropDeleteOnArrivalDefault = v;
+					}
+					wWaypointsClient.saveConfig();
+				},
+				true
+			);
+
+			if (!forceLabelOnly) {
+				y += sectionGap;
+				sections.add(new Section(y - 12, "Block"));
+				y = addToggleRow(
+					y,
+					rowH,
+					gap,
+					labelX,
+					labelW,
+					controlX,
+					controlW,
+					"Block through walls",
+					blockEnabled ? null : "Disabled: Display mode does not include blocks.",
+					() -> a.blockThroughWalls,
+					v -> {
+						a.blockThroughWalls = v;
+						wWaypointsClient.saveConfig();
+					},
+					blockEnabled
+				);
+			}
 		}
 
 		int backY = panelY + panelH - pad - rowH;
@@ -265,8 +491,14 @@ public final class HopliteAppearanceScreen extends Screen {
 			}
 			if (kind == Kind.AUTO_PICK) {
 				cfg.hopliteAutoPickAppearance = WwConfig.defaultHopliteAutoPickAppearance();
+				cfg.hopliteAutoPickDeleteOnArrivalDefault = true;
+			} else if (kind == Kind.DEATH) {
+				cfg.deathWaypointAppearance = WwConfig.defaultDeathWaypointAppearance();
+				cfg.deathWaypointDeleteOnArrivalDefault = true;
+				cfg.deathWaypointLimit = 8;
 			} else {
 				cfg.hopliteSupplyDropAppearance = WwConfig.defaultHopliteSupplyDropAppearance();
+				cfg.hopliteSupplyDropDeleteOnArrivalDefault = true;
 			}
 			wWaypointsClient.saveConfig();
 			init();

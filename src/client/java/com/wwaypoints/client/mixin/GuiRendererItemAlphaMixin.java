@@ -21,7 +21,7 @@ public class GuiRendererItemAlphaMixin {
 	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
 	private static volatile boolean PREMUL_PIPELINE_CHECKED = false;
 	private static volatile RenderPipeline PREMUL_PIPELINE = null;
-	private static volatile GpuSampler LINEAR_SAMPLER = null;
+	private static volatile GpuSampler ICON_SAMPLER = null;
 
 	private static RenderPipeline premulGuiTexturedPipeline() {
 		if (!PREMUL_PIPELINE_CHECKED) {
@@ -50,25 +50,25 @@ public class GuiRendererItemAlphaMixin {
 		return PREMUL_PIPELINE;
 	}
 
-	private static GpuSampler linearSampler() {
-		GpuSampler existing = LINEAR_SAMPLER;
+	private static GpuSampler waypointIconSampler() {
+		GpuSampler existing = ICON_SAMPLER;
 		if (existing != null) {
 			return existing;
 		}
 		synchronized (GuiRendererItemAlphaMixin.class) {
-			existing = LINEAR_SAMPLER;
+			existing = ICON_SAMPLER;
 			if (existing != null) {
 				return existing;
 			}
-			LINEAR_SAMPLER = new GlSampler(
+			ICON_SAMPLER = new GlSampler(
 				AddressMode.CLAMP_TO_EDGE,
 				AddressMode.CLAMP_TO_EDGE,
 				FilterMode.LINEAR,
-				FilterMode.LINEAR,
+				FilterMode.NEAREST,
 				1,
 				OptionalDouble.empty()
 			);
-			return LINEAR_SAMPLER;
+			return ICON_SAMPLER;
 		}
 	}
 
@@ -107,7 +107,7 @@ public class GuiRendererItemAlphaMixin {
 
 		Object setupObj = args.get(1);
 		if (setupObj instanceof TextureSetup setup) {
-			GpuSampler sampler = linearSampler();
+			GpuSampler sampler = waypointIconSampler();
 			if (sampler != null) {
 				args.set(1, new TextureSetup(setup.texure0(), setup.texure1(), setup.texure2(), sampler, setup.sampler1(), setup.sampler2()));
 			}

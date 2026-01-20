@@ -270,9 +270,10 @@ public class WaypointStorage {
 		float val = obj.has("v") ? obj.get("v").getAsFloat() : Float.NaN;
 		String iconId = obj.has("iconId") ? obj.get("iconId").getAsString() : "minecraft:grass_block";
 		boolean locked = obj.has("locked") && obj.get("locked").getAsBoolean();
-			boolean autoSupplyDrop = obj.has("autoSupplyDrop") && obj.get("autoSupplyDrop").getAsBoolean();
-			boolean autoPickWaypoint = obj.has("autoPickWaypoint") && obj.get("autoPickWaypoint").getAsBoolean();
-			boolean deathWaypoint = obj.has("deathWaypoint") && obj.get("deathWaypoint").getAsBoolean();
+		boolean autoSupplyDrop = obj.has("autoSupplyDrop") && obj.get("autoSupplyDrop").getAsBoolean();
+		boolean autoPickWaypoint = obj.has("autoPickWaypoint") && obj.get("autoPickWaypoint").getAsBoolean();
+		boolean deathWaypoint = obj.has("deathWaypoint") && obj.get("deathWaypoint").getAsBoolean();
+		Boolean deleteOnArrival = obj.has("deleteOnArrival") ? Boolean.valueOf(obj.get("deleteOnArrival").getAsBoolean()) : null;
 		String rawType = obj.has("type") ? obj.get("type").getAsString() : "NORMAL";
 		Waypoint.Type type = "TRAP".equalsIgnoreCase(rawType)
 			? Waypoint.Type.TRAP
@@ -343,9 +344,10 @@ public class WaypointStorage {
 		waypoint.setDisplayMode(displayMode);
 		waypoint.setLabelType(labelType);
 		waypoint.setIconLabelMode(iconLabelMode);
-			waypoint.setAutoSupplyDrop(autoSupplyDrop);
-			waypoint.setAutoPickWaypoint(autoPickWaypoint);
-			waypoint.setDeathWaypoint(deathWaypoint);
+		waypoint.setAutoSupplyDrop(autoSupplyDrop);
+		waypoint.setAutoPickWaypoint(autoPickWaypoint);
+		waypoint.setDeathWaypoint(deathWaypoint);
+		waypoint.setDeleteOnArrivalOverride(deleteOnArrival);
 		if (!autoPickWaypoint && !obj.has("autoPickWaypoint") && com.wwaypoints.wWaypointsClient.isAutoPickWaypoint(waypoint)) {
 			waypoint.setAutoPickWaypoint(true);
 		}
@@ -366,6 +368,23 @@ public class WaypointStorage {
 		}
 		if (obj.has("renderThroughWalls")) {
 			waypoint.setRenderThroughWallsOverride(obj.get("renderThroughWalls").getAsBoolean());
+		}
+		if (obj.has("labelFadeStart") && obj.has("labelFadeEnd")) {
+			try {
+				float start = obj.get("labelFadeStart").getAsFloat();
+				float end = obj.get("labelFadeEnd").getAsFloat();
+				if (Float.isFinite(start) && Float.isFinite(end)) {
+					start = Math.max(0.0f, Math.min(100.0f, start));
+					end = Math.max(0.0f, Math.min(100.0f, end));
+					if (start < end) {
+						float tmp = start;
+						start = end;
+						end = tmp;
+					}
+					waypoint.setLabelFadeRangeOverride(start, end);
+				}
+			} catch (Exception ignored) {
+			}
 		}
 		if (obj.has("tags") && obj.get("tags").isJsonArray()) {
 			JsonArray tags = obj.getAsJsonArray("tags");
@@ -464,6 +483,9 @@ public class WaypointStorage {
 			if (waypoint.isDeathWaypoint()) {
 				obj.addProperty("deathWaypoint", true);
 			}
+			if ((waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint()) && waypoint.hasDeleteOnArrivalOverride()) {
+				obj.addProperty("deleteOnArrival", waypoint.isDeleteOnArrival());
+			}
 			if (waypoint.getLabelType() == Waypoint.LabelType.ICON && waypoint.getIconLabelMode() != Waypoint.IconLabelMode.BLOCK) {
 				obj.addProperty("iconLabelMode", waypoint.getIconLabelMode().name());
 			}
@@ -491,6 +513,10 @@ public class WaypointStorage {
 				if (v != null) {
 					obj.addProperty("renderThroughWalls", v);
 				}
+			}
+			if (waypoint.hasLabelFadeRangeOverride()) {
+				obj.addProperty("labelFadeStart", waypoint.getLabelFadeStartBlocksOverride());
+				obj.addProperty("labelFadeEnd", waypoint.getLabelFadeEndBlocksOverride());
 			}
 
 			if (waypoint.getType() == Waypoint.Type.CLUMP) {

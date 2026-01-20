@@ -10,7 +10,7 @@ import java.util.List;
 final class XaeroWaypointParser {
 	private XaeroWaypointParser() {}
 
-	record Parsed(String name, int x, int y, int z, Integer rgb) {}
+	record Parsed(String name, int x, int y, int z, Integer rgb, boolean disabled) {}
 
 	// Best-effort mapping for Xaero's 0..15 color index (commonly matches Minecraft formatting colors).
 	private static final int[] COLOR_INDEX_RGB = new int[] {
@@ -33,7 +33,7 @@ final class XaeroWaypointParser {
 	};
 
 	private static final Pattern MINIMAP_WAYPOINT = Pattern.compile(
-		"(?i)^\\s*waypoint\\s*:\\s*(.*?)\\s*:\\s*[A-Z]\\s*:\\s*([+-]?\\d+)\\s*:\\s*([+-]?\\d+)\\s*:\\s*([+-]?\\d+)\\s*:"
+		"(?i)^\\s*waypoint\\s*:\\s*(.*?)\\s*:\\s*([^:]*)\\s*:\\s*([+-]?\\d+)\\s*:\\s*([+-]?\\d+)\\s*:\\s*([+-]?\\d+)\\s*:"
 	);
 
 	static Parsed parseLine(String line) {
@@ -46,41 +46,42 @@ final class XaeroWaypointParser {
 		// waypoint: <name> :A: <x> :<y>:<z>: ... (ignore trailing fields)
 		Matcher m = MINIMAP_WAYPOINT.matcher(raw);
 		if (m.find()) {
-			// Prefer parsing via split so we can also attempt to capture the color field.
-			String[] parts = raw.split(":");
-			if (parts.length >= 6) {
-				String name = safeName(parts[1]);
-				if (name.isEmpty()) return null;
-				Integer x = tryParseInt(parts[3]);
-				Integer y = tryParseInt(parts[4]);
-				Integer z = tryParseInt(parts[5]);
-				if (x == null || y == null || z == null) return null;
-
-				Integer rgb = null;
-				// Xaero typically stores a color/index right after Z.
-				if (parts.length >= 7) {
-					rgb = parseMinimapColorToken(parts[6]);
-				}
-				// Fallback: scan any remaining tokens for a likely hex/ARGB value.
-				if (rgb == null && parts.length > 7) {
-					for (int i = 7; i < parts.length; i++) {
-						Integer c = parseMinimapColorToken(parts[i]);
-						if (c != null && (looksLikeHex(parts[i]) || (c & 0xFFFFFF) >= 0x010000)) {
-							rgb = c;
-							break;
-						}
-					}
-				}
-				return new Parsed(name, x, y, z, rgb);
-			}
-
 			String name = safeName(m.group(1));
 			if (name.isEmpty()) return null;
-			Integer x = tryParseInt(m.group(2));
-			Integer y = tryParseInt(m.group(3));
-			Integer z = tryParseInt(m.group(4));
+			Integer x = tryParseInt(m.group(3));
+			Integer y = tryParseInt(m.group(4));
+			Integer z = tryParseInt(m.group(5));
 			if (x == null || y == null || z == null) return null;
-			return new Parsed(name, x, y, z, null);
+
+			Integer rgb = null;
+			boolean disabled = false;
+			// Xaero typically stores a color/index right after Z.
+			int afterZ = m.end();
+			String tail = null;
+			if (afterZ >= 0 && afterZ <= raw.length()) {
+				tail = raw.substring(afterZ);
+				String[] tokens = tail.split(":", -1);
+				if (tokens.length >= 1) {
+					rgb = parseMinimapColorToken(tokens[0]);
+				}
+				// Format: ...:<color>:<disabled>:...
+				if (tokens.length >= 2) {
+					Boolean d = parseBoolToken(tokens[1]);
+					if (d != null) disabled = d;
+				}
+			}
+			// Fallback: scan any remaining tokens for a likely hex/ARGB value.
+			if (rgb == null && tail != null && !tail.isBlank()) {
+				String[] parts = tail.split(":");
+				for (String part : parts) {
+					Integer c = parseMinimapColorToken(part);
+					if (c != null && (looksLikeHex(part) || (c & 0xFFFFFF) >= 0x010000)) {
+						rgb = c;
+						break;
+					}
+				}
+			}
+			return new Parsed(name, x, y, z, rgb, disabled);
 		}
 
 		// Xaero format is colon-delimited; we best-effort parse without assuming a specific schema.
@@ -117,7 +118,7 @@ final class XaeroWaypointParser {
 			rgb = tryParseColor(parts[4]);
 		}
 
-		return new Parsed(name, x, y, z, rgb);
+		return new Parsed(name, x, y, z, rgb, false);
 	}
 
 	private static String safeName(String s) {
@@ -185,5 +186,16 @@ final class XaeroWaypointParser {
 			return COLOR_INDEX_RGB[v];
 		}
 		return normalizeColor(v);
+	}
+
+	private static Boolean parseBoolToken(String token) {
+		if (token == null) return null;
+		String t = token.trim().toLowerCase(Locale.ROOT);
+		if (t.isEmpty()) return null;
+		if ("true".equals(t)) return Boolean.TRUE;
+		if ("false".equals(t)) return Boolean.FALSE;
+		if ("1".equals(t)) return Boolean.TRUE;
+		if ("0".equals(t)) return Boolean.FALSE;
+		return null;
 	}
 }

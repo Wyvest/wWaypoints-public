@@ -4,7 +4,6 @@ import com.wwaypoints.client.WwUiScale;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -22,6 +21,8 @@ public final class NumericInputScreen extends Screen {
 	private final Screen parent;
 	private final Component prompt;
 	private final String initialValue;
+	private final String defaultValue;
+	private final boolean allowBlank;
 	private final Predicate<String> filter;
 	private final Function<String, String> liveValidate; // returns error message (null/blank = ok)
 	private final Function<String, String> onApply; // returns error message (null/blank = success)
@@ -35,7 +36,7 @@ public final class NumericInputScreen extends Screen {
 	private float screenScale = 1.0f;
 
 	private EditBox field;
-	private Button okButton;
+	private GlassyButton okButton;
 	private String error;
 
 	public NumericInputScreen(
@@ -46,7 +47,7 @@ public final class NumericInputScreen extends Screen {
 		Predicate<String> filter,
 		Function<String, String> onApply
 	) {
-		this(parent, title, prompt, initialValue, filter, null, onApply);
+		this(parent, title, prompt, initialValue, initialValue, false, filter, null, onApply);
 	}
 
 	public NumericInputScreen(
@@ -54,6 +55,8 @@ public final class NumericInputScreen extends Screen {
 		Component title,
 		Component prompt,
 		String initialValue,
+		String defaultValue,
+		boolean allowBlank,
 		Predicate<String> filter,
 		Function<String, String> liveValidate,
 		Function<String, String> onApply
@@ -62,9 +65,36 @@ public final class NumericInputScreen extends Screen {
 		this.parent = parent;
 		this.prompt = prompt != null ? prompt : Component.literal("Value");
 		this.initialValue = initialValue != null ? initialValue : "";
+		this.defaultValue = defaultValue != null ? defaultValue : "";
+		this.allowBlank = allowBlank;
 		this.filter = filter;
 		this.liveValidate = liveValidate;
 		this.onApply = Objects.requireNonNullElseGet(onApply, () -> s -> null);
+	}
+
+	public NumericInputScreen(
+		Screen parent,
+		Component title,
+		Component prompt,
+		String initialValue,
+		String defaultValue,
+		Predicate<String> filter,
+		Function<String, String> onApply
+	) {
+		this(parent, title, prompt, initialValue, defaultValue, false, filter, null, onApply);
+	}
+
+	public NumericInputScreen(
+		Screen parent,
+		Component title,
+		Component prompt,
+		String initialValue,
+		String defaultValue,
+		boolean allowBlank,
+		Predicate<String> filter,
+		Function<String, String> onApply
+	) {
+		this(parent, title, prompt, initialValue, defaultValue, allowBlank, filter, null, onApply);
 	}
 
 	@Override
@@ -97,12 +127,19 @@ public final class NumericInputScreen extends Screen {
 		addRenderableWidget(field);
 		setFocused(field);
 
-		okButton = Button.builder(Component.literal("OK"), b -> apply())
-			.bounds(panelX + panelW - pad - 150, panelY + panelH - pad - btnH, 70, btnH).build();
+		int bw = 74;
+		int gap = 6;
+		int groupW = bw * 3 + gap * 2;
+		int groupX = panelX + panelW - pad - groupW;
+		int by = panelY + panelH - pad - btnH;
+
+		okButton = new GlassyButton(groupX, by, bw, btnH, Component.literal("OK"), this::apply, true, GlassyButton.Style.PRIMARY);
 		addRenderableWidget(okButton);
 
-		Button cancel = Button.builder(Component.literal("Cancel"), b -> closeScreen())
-			.bounds(panelX + panelW - pad - 70, panelY + panelH - pad - btnH, 70, btnH).build();
+		GlassyButton reset = new GlassyButton(groupX + bw + gap, by, bw, btnH, Component.literal("Reset"), this::resetToDefault);
+		addRenderableWidget(reset);
+
+		GlassyButton cancel = new GlassyButton(groupX + (bw + gap) * 2, by, bw, btnH, Component.literal("Cancel"), this::closeScreen);
 		addRenderableWidget(cancel);
 
 		validateAndUpdate();
@@ -112,7 +149,7 @@ public final class NumericInputScreen extends Screen {
 		String raw = field != null ? field.getValue() : "";
 		String s = raw != null ? raw.trim() : "";
 		String err = null;
-		if (s.isEmpty()) {
+		if (s.isEmpty() && !allowBlank) {
 			err = "Enter a value.";
 		} else if (liveValidate != null) {
 			err = liveValidate.apply(s);
@@ -144,6 +181,14 @@ public final class NumericInputScreen extends Screen {
 		}
 	}
 
+	private void resetToDefault() {
+		if (field != null) {
+			field.setValue(defaultValue != null ? defaultValue : "");
+			field.setCursorPosition(field.getValue().length());
+		}
+		apply();
+	}
+
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
 		if (event != null && (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)) {
@@ -164,15 +209,16 @@ public final class NumericInputScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
+		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
 		int w = panelW > 0 ? panelW : PANEL_W;
 		int h = panelH > 0 ? panelH : PANEL_H;
-		guiGraphics.fill(panelX - 4, panelY - 4, panelX + w + 4, panelY + h + 4, 0x50000000);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, 0xC0101010);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, 0x80202020);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, 0xFFFFFFFF);
+		guiGraphics.fill(panelX - 6, panelY - 6, panelX + w + 6, panelY + h + 6, 0x30000000);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, GlassyTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, w, h, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, GlassyTheme.TEXT);
 
-		guiGraphics.drawString(this.font, prompt, panelX + pad, panelY + 36, 0xFFBFC7D0, false);
+		guiGraphics.drawString(this.font, prompt, panelX + pad, panelY + 36, GlassyTheme.TEXT_MUTED, false);
 		if (error != null && !error.isBlank()) {
 			guiGraphics.drawString(this.font, Component.literal(error), panelX + pad, panelY + 80, 0xFFFF5555, false);
 		}

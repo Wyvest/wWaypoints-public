@@ -1,6 +1,7 @@
 package com.wwaypoints.client;
 
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
+import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
@@ -18,6 +19,7 @@ import org.joml.Matrix3x2f;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 public final class WaypointIcons {
 	private WaypointIcons() {
@@ -35,7 +37,24 @@ public final class WaypointIcons {
 		}
 	};
 
-	public static Item resolveItem(String iconId) {
+	private static String lastFallbackCacheKey;
+
+	public static String fallbackIconId() {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg != null && cfg.labelIconFallbackId != null && !cfg.labelIconFallbackId.isBlank()) {
+			return cfg.labelIconFallbackId;
+		}
+		return "minecraft:grass_block";
+	}
+
+	private static void refreshFallbackCacheKey(String fallbackIconId) {
+		if (!Objects.equals(lastFallbackCacheKey, fallbackIconId)) {
+			lastFallbackCacheKey = fallbackIconId;
+			STACK_CACHE.clear();
+		}
+	}
+
+	private static Item resolveItemStrict(String iconId) {
 		if (iconId == null || iconId.isBlank()) {
 			return Items.GRASS_BLOCK;
 		}
@@ -51,13 +70,36 @@ public final class WaypointIcons {
 		return item != null && item != Items.AIR ? item : Items.GRASS_BLOCK;
 	}
 
+	private static Item resolveItemWithFallback(String iconId, String fallbackIconId) {
+		if (iconId == null || iconId.isBlank()) {
+			return resolveItemStrict(fallbackIconId);
+		}
+		if (AUTOPICK_ICON_ID.equals(iconId)) {
+			return Items.WOODEN_PICKAXE;
+		}
+		Identifier id = Identifier.tryParse(iconId);
+		if (id == null) {
+			return resolveItemStrict(fallbackIconId);
+		}
+		Item item = BuiltInRegistries.ITEM.getValue(id);
+		return item != null && item != Items.AIR ? item : resolveItemStrict(fallbackIconId);
+	}
+
+	public static Item resolveItem(String iconId) {
+		String fallback = fallbackIconId();
+		refreshFallbackCacheKey(fallback);
+		return resolveItemWithFallback(iconId, fallback);
+	}
+
 	public static ItemStack stack(String iconId) {
+		String fallback = fallbackIconId();
+		refreshFallbackCacheKey(fallback);
 		String key = iconId != null ? iconId : "";
 		ItemStack cached = STACK_CACHE.get(key);
 		if (cached != null) {
 			return cached;
 		}
-		ItemStack stack = new ItemStack(resolveItem(iconId));
+		ItemStack stack = new ItemStack(resolveItemWithFallback(iconId, fallback));
 		STACK_CACHE.put(key, stack);
 		return stack;
 	}

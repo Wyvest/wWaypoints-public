@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WwUiScale;
 import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
@@ -13,6 +14,7 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -159,11 +161,75 @@ public final class WaypointStylistScreen extends Screen {
 		CycleButton<Waypoint.LabelType> labelType = labelTypeBuilder.create(x, y, w, btnH, Component.literal("Default Label Type"), (b, v) -> {
 			cfg.defaultLabelType = (v != null && v != Waypoint.LabelType.NONE) ? v : Waypoint.LabelType.INITIAL;
 			saveAfterChange();
+			if (this.minecraft != null) {
+				this.minecraft.setScreen(new WaypointStylistScreen(parent));
+			}
 		});
 		addRenderableWidget(labelType);
 		registerLeftScrollWidget(labelType);
 		putTip(labelType, "Sets the default label type for newly created waypoints.", "Preview updates live.");
 		y += btnH + rowGap;
+
+		Waypoint.LabelType ltNow = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
+		if (ltNow == Waypoint.LabelType.INITIAL) {
+			Button cap = Button.builder(onOffLabel("Always Capitalize", cfg.initialAlwaysCapitalize), b -> {
+				cfg.initialAlwaysCapitalize = !cfg.initialAlwaysCapitalize;
+				b.setMessage(onOffLabel("Always Capitalize", cfg.initialAlwaysCapitalize));
+				saveAfterChange();
+			}).bounds(x, y, w, btnH).build();
+			addRenderableWidget(cap);
+			registerLeftScrollWidget(cap);
+			putTip(cap, "When ON, initial labels force-uppercase the displayed letter.");
+			y += btnH + rowGap;
+
+			Button squareBg = Button.builder(onOffLabel("Square Background", cfg.initialSquareBackground), b -> {
+				cfg.initialSquareBackground = !cfg.initialSquareBackground;
+				b.setMessage(onOffLabel("Square Background", cfg.initialSquareBackground));
+				saveAfterChange();
+			}).bounds(x, y, w, btnH).build();
+			addRenderableWidget(squareBg);
+			registerLeftScrollWidget(squareBg);
+			putTip(squareBg, "When ON, initial labels use a square background box.");
+			y += btnH + rowGap;
+		} else if (ltNow == Waypoint.LabelType.ICON) {
+			GlassyIconButton fallback = new GlassyIconButton(x, y, w, btnH, () -> {
+				if (this.minecraft == null) return;
+				WwConfig c0 = wWaypointsClient.getConfig();
+				String current = (c0 != null && c0.labelIconFallbackId != null && !c0.labelIconFallbackId.isBlank()) ? c0.labelIconFallbackId : "minecraft:grass_block";
+				this.minecraft.setScreen(new IconPickerScreen(this, id -> {
+					WwConfig c = wWaypointsClient.getConfig();
+					if (c == null) return;
+					c.labelIconFallbackId = id;
+					saveAfterChange();
+					if (this.minecraft != null) {
+						this.minecraft.setScreen(new WaypointStylistScreen(parent));
+					}
+				}, false, current));
+			}, () -> {
+				WwConfig c = wWaypointsClient.getConfig();
+				return (c != null && c.labelIconFallbackId != null && !c.labelIconFallbackId.isBlank()) ? c.labelIconFallbackId : "minecraft:grass_block";
+			}, () -> {
+				WwConfig c = wWaypointsClient.getConfig();
+				String id = (c != null && c.labelIconFallbackId != null && !c.labelIconFallbackId.isBlank()) ? c.labelIconFallbackId : "minecraft:grass_block";
+				return Component.literal("Fallback Icon: " + WaypointIcons.displayName(id));
+			});
+			addRenderableWidget(fallback);
+			registerLeftScrollWidget(fallback);
+			putTip(fallback, "Fallback icon used when an ICON label can't resolve its icon.");
+			y += btnH + rowGap;
+		} else if (ltNow == Waypoint.LabelType.TEXT) {
+			EditBox defaultName = new EditBox(this.font, x, y, w, btnH, Component.literal("Default name"));
+			defaultName.setHint(Component.literal("<default empty>"));
+			defaultName.setValue(cfg.labelTextDefaultName != null ? cfg.labelTextDefaultName : "");
+			defaultName.setResponder(v -> {
+				cfg.labelTextDefaultName = v != null ? v : "";
+				saveAfterChange();
+			});
+			addRenderableWidget(defaultName);
+			registerLeftScrollWidget(defaultName);
+			putTip(defaultName, "Used for the live preview when Label type is Text.");
+			y += btnH + rowGap;
+		}
 
 		Button showDistance = Button.builder(onOffLabel("Show Distance", cfg.showDistance), b -> {
 			cfg.showDistance = !cfg.showDistance;
@@ -419,6 +485,10 @@ public final class WaypointStylistScreen extends Screen {
 		WwConfig defaults = new WwConfig();
 		cfg.defaultLabelType = defaults.defaultLabelType;
 		cfg.defaultIconLabelMode = defaults.defaultIconLabelMode;
+		cfg.initialAlwaysCapitalize = defaults.initialAlwaysCapitalize;
+		cfg.initialSquareBackground = defaults.initialSquareBackground;
+		cfg.labelIconFallbackId = defaults.labelIconFallbackId;
+		cfg.labelTextDefaultName = defaults.labelTextDefaultName;
 		cfg.showDistance = defaults.showDistance;
 		cfg.labelOpacityPercent = defaults.labelOpacityPercent;
 		cfg.labelBgPad = defaults.labelBgPad;
@@ -526,6 +596,15 @@ public final class WaypointStylistScreen extends Screen {
 		Waypoint.LabelType labelType = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
 		previewWaypoint.setLabelType(labelType);
 		previewWaypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+		if (labelType == Waypoint.LabelType.INITIAL) {
+			previewWaypoint.setName("w");
+		} else if (labelType == Waypoint.LabelType.ICON) {
+			String fallback = (cfg.labelIconFallbackId == null || cfg.labelIconFallbackId.isBlank()) ? "minecraft:grass_block" : cfg.labelIconFallbackId;
+			previewWaypoint.setIconId(fallback);
+		} else if (labelType == Waypoint.LabelType.TEXT) {
+			String sample = (cfg.labelTextDefaultName != null && !cfg.labelTextDefaultName.isBlank()) ? cfg.labelTextDefaultName : "Sample Waypoint";
+			previewWaypoint.setName(sample);
+		}
 
 		g.drawCenteredString(this.font, Component.literal("Preview (in-game HUD renderer)"), cx, rightY + 26, TEXT_SUBTLE);
 
@@ -793,6 +872,8 @@ public final class WaypointStylistScreen extends Screen {
 					Component.literal("Set Value"),
 					Component.literal("Percent"),
 					Integer.toString(initial),
+					Integer.toString(initial),
+					false,
 					NumericInputScreen.intFilter(),
 					s -> {
 						try {
@@ -883,11 +964,14 @@ public final class WaypointStylistScreen extends Screen {
 					got = UI_MIN;
 				}
 				String initial = formatExponentForUi(got);
+				String def = formatExponentForUi(0.10);
 				mc.setScreen(new NumericInputScreen(
 					parent,
 					Component.literal("Set Value"),
 					Component.literal("Value"),
 					initial,
+					def,
+					false,
 					NumericInputScreen.floatFilter(),
 					s -> {
 						try {
@@ -1017,6 +1101,8 @@ public final class WaypointStylistScreen extends Screen {
 					Component.literal("Set Value"),
 					Component.literal("Value"),
 					initial,
+					initial,
+					false,
 					NumericInputScreen.floatFilter(),
 					allowTypedOutsideRange ? null : (s -> {
 						try {

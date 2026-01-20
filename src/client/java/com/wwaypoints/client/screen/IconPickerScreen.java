@@ -5,7 +5,6 @@ import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WwUiScale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -116,8 +115,7 @@ public final class IconPickerScreen extends Screen {
 		visibleRows = Math.max(1, gridH / cell);
 
 		int backW = 60;
-		Button done = Button.builder(Component.literal("Back"), b -> closeScreen())
-			.bounds(panelX + panelW - pad - backW, panelY + panelH - pad - btnH, backW, btnH).build();
+		GlassyButton done = new GlassyButton(panelX + panelW - pad - backW, panelY + panelH - pad - btnH, backW, btnH, Component.literal("Back"), this::closeScreen);
 		addRenderableWidget(done);
 
 		if (all.isEmpty()) {

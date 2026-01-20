@@ -6,7 +6,6 @@ import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -42,7 +41,7 @@ public final class TemplatePickerScreen extends Screen {
 	private float ui;
 	private float screenScale = 1.0f;
 
-	private Button applyButton;
+	private GlassyButton applyButton;
 
 	public TemplatePickerScreen(Screen parent, Runnable onApplied) {
 		super(Component.literal("Use Template"));
@@ -77,12 +76,16 @@ public final class TemplatePickerScreen extends Screen {
 		templates = new ArrayList<>(WaypointTemplates.all());
 		if (selectedIdx >= templates.size()) selectedIdx = -1;
 
-		applyButton = Button.builder(Component.literal("Apply"), b -> applySelected())
-			.bounds(panelX + panelW - pad - 150, panelY + panelH - pad - btnH, 70, btnH).build();
+		int gap = 6;
+		int bw = 88;
+		int groupW = bw * 2 + gap;
+		int groupX = panelX + (panelW - groupW) / 2;
+		int by = panelY + panelH - pad - btnH;
+
+		applyButton = new GlassyButton(groupX + bw + gap, by, bw, btnH, Component.literal("Apply"), this::applySelected, true, GlassyButton.Style.PRIMARY);
 		addRenderableWidget(applyButton);
 
-		Button cancel = Button.builder(Component.literal("Cancel"), b -> closeScreen())
-			.bounds(panelX + panelW - pad - 70, panelY + panelH - pad - btnH, 70, btnH).build();
+		GlassyButton cancel = new GlassyButton(groupX, by, bw, btnH, Component.literal("Cancel"), this::closeScreen);
 		addRenderableWidget(cancel);
 
 		refreshButtons();
@@ -168,20 +171,21 @@ public final class TemplatePickerScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
+		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
 		int w = panelW > 0 ? panelW : PANEL_W;
 		int h = panelH > 0 ? panelH : PANEL_H;
-		guiGraphics.fill(panelX - 4, panelY - 4, panelX + w + 4, panelY + h + 4, 0x50000000);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, 0xC0101010);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, 0x80202020);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, 0xFFFFFFFF);
+		guiGraphics.fill(panelX - 6, panelY - 6, panelX + w + 6, panelY + h + 6, 0x30000000);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, GlassyTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, w, h, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, GlassyTheme.TEXT);
 
 		// List box
-		guiGraphics.fill(listX, listY, listX + listW, listY + listH, 0x20101010);
-		guiGraphics.renderOutline(listX, listY, listW, listH, 0x30303030);
+		guiGraphics.fill(listX, listY, listX + listW, listY + listH, GlassyTheme.CONTROL_BG_DISABLED);
+		guiGraphics.renderOutline(listX, listY, listW, listH, GlassyTheme.PANEL_BORDER);
 
 		if (templates.isEmpty()) {
-			guiGraphics.drawCenteredString(this.font, Component.literal("No templates yet"), panelX + PANEL_W / 2, listY + listH / 2 - 4, 0xFF8FA0B3);
+			guiGraphics.drawCenteredString(this.font, Component.literal("No templates yet"), panelX + w / 2, listY + listH / 2 - 4, GlassyTheme.TEXT_SUBTLE);
 			super.render(guiGraphics, mx, my, delta);
 			guiGraphics.pose().popMatrix();
 			return;
@@ -193,7 +197,7 @@ public final class TemplatePickerScreen extends Screen {
 			int y = listY + (i - scrollRow) * rowH;
 			boolean hovered = isMouseOverList(mx, my) && my >= y && my <= y + rowH;
 			boolean selected = i == selectedIdx;
-			int bg = selected ? 0x50335468 : hovered ? 0x2A2A2A2A : 0;
+			int bg = selected ? GlassyTheme.ROW_SELECTED_BG : hovered ? GlassyTheme.ROW_HOVER_BG : 0;
 			if (bg != 0) {
 				guiGraphics.fill(listX + 1, y, listX + listW - 1, y + rowH, bg);
 			}
@@ -212,7 +216,7 @@ public final class TemplatePickerScreen extends Screen {
 			guiGraphics.drawString(this.font, Component.literal(name), textX, textY, 0xFFE6E6E6, false);
 			String countText = count + " wp";
 			int countW = this.font.width(countText);
-			guiGraphics.drawString(this.font, Component.literal(countText), listX + listW - 6 - countW, textY, 0xFF8FA0B3, false);
+			guiGraphics.drawString(this.font, Component.literal(countText), listX + listW - 6 - countW, textY, GlassyTheme.TEXT_SUBTLE, false);
 		}
 		guiGraphics.disableScissor();
 

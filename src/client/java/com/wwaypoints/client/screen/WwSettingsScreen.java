@@ -4240,14 +4240,20 @@ public class WwSettingsScreen extends Screen {
 	}
 
 	private static String suggestedSettingsFileName() {
-		String base = "wwaypoints-settings";
+		String base = "wwaypoints";
 		try {
 			Minecraft mc = Minecraft.getInstance();
-			String name = com.wwaypoints.client.screen.WwImportExportScreen.currentWorldOrServerName(mc);
-			if (name != null && !name.isBlank()) {
-				String safe = name.replaceAll("[^a-zA-Z0-9_.-]", "_");
+			String user = null;
+			try {
+				if (mc != null && mc.getUser() != null) {
+					user = mc.getUser().getName();
+				}
+			} catch (Throwable ignored) {
+			}
+			if (user != null && !user.isBlank()) {
+				String safe = user.replaceAll("[^a-zA-Z0-9_.-]", "_");
 				if (!safe.isBlank()) {
-					base = safe + "-settings";
+					base = safe;
 				}
 			}
 		} catch (Exception ignored) {

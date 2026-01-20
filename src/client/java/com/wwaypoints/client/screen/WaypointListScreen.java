@@ -5460,6 +5460,11 @@ public class WaypointListScreen extends Screen {
 				contextMenuActions.add(new ContextAction("Create template", false, () -> createTemplateFromGroup(entry.waypoint)));
 			}
 		} else if (hasSelection) {
+			Waypoint teleportTarget = getTeleportContextTarget(entry, selection);
+			if (teleportTarget != null && canTeleportFromContextMenu()) {
+				contextMenuActions.add(new ContextAction("Teleport", false, () -> teleportToWaypoint(teleportTarget)));
+			}
+
 			String groupId = commonGroupId(selection);
 			if (groupId != null) {
 				contextMenuActions.add(new ContextAction("Remove from Group", false, () -> removeFromGroup(groupId, selection)));
@@ -5505,6 +5510,37 @@ public class WaypointListScreen extends Screen {
 		contextMenuX = mouseX;
 		contextMenuY = mouseY;
 		contextMenuOpen = true;
+	}
+
+	private boolean canTeleportFromContextMenu() {
+		if (this.minecraft == null || this.minecraft.player == null || this.minecraft.player.connection == null) {
+			return false;
+		}
+		return this.minecraft.player.isCreative() && this.minecraft.player.canUseGameMasterBlocks();
+	}
+
+	private static Waypoint getTeleportContextTarget(ListEntry entry, List<Waypoint> selection) {
+		if (entry != null && isHideableInList(entry.waypoint)) {
+			return entry.waypoint;
+		}
+		if (selection != null && selection.size() == 1 && isHideableInList(selection.getFirst())) {
+			return selection.getFirst();
+		}
+		return null;
+	}
+
+	private void teleportToWaypoint(Waypoint waypoint) {
+		if (waypoint == null || this.minecraft == null || this.minecraft.player == null || this.minecraft.player.connection == null) {
+			return;
+		}
+		BlockPos pos = waypoint.getPosition();
+		if (pos == null) {
+			return;
+		}
+		int x = pos.getX();
+		int y = pos.getY() + 1;
+		int z = pos.getZ();
+		this.minecraft.player.connection.sendCommand("tp " + x + " " + y + " " + z);
 	}
 
 	private static boolean isHideableInList(Waypoint waypoint) {

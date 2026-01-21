@@ -5520,13 +5520,11 @@ public class WaypointListScreen extends Screen {
 	}
 
 	private static Waypoint getTeleportContextTarget(ListEntry entry, List<Waypoint> selection) {
-		if (entry != null && isHideableInList(entry.waypoint)) {
-			return entry.waypoint;
-		}
-		if (selection != null && selection.size() == 1 && isHideableInList(selection.getFirst())) {
-			return selection.getFirst();
-		}
-		return null;
+		if (selection == null || selection.isEmpty()) return null;
+		// Disable teleport if multi-select is active with 2+ waypoints (right-click should not teleport).
+		if (selection.size() > 1) return null;
+		Waypoint only = selection.getFirst();
+		return isHideableInList(only) ? only : null;
 	}
 
 	private void teleportToWaypoint(Waypoint waypoint) {
@@ -5534,9 +5532,18 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		BlockPos pos = waypoint.getPosition();
-		if (pos == null) {
+		if (pos == null) return;
+
+		if (waypoint.getType() == Waypoint.Type.CLUMP) {
+			double[] avg = wWaypointsClient.waypointManager != null ? wWaypointsClient.waypointManager.clumpAverage(waypoint.getId()) : null;
+			double x = avg != null ? (avg[0] + 0.5) : (pos.getX() + 0.5);
+			double y = avg != null ? avg[1] : pos.getY();
+			double z = avg != null ? (avg[2] + 0.5) : (pos.getZ() + 0.5);
+			// Bump Y by +1 so the player doesn't end up inside the clump blocks.
+			this.minecraft.player.connection.sendCommand(String.format(Locale.US, "tp %.3f %.3f %.3f", x, y + 1.0, z));
 			return;
 		}
+
 		int x = pos.getX();
 		int y = pos.getY() + 1;
 		int z = pos.getZ();

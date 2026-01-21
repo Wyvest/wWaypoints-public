@@ -133,6 +133,11 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static boolean lastDeathScreenOpen;
 	private static BlockPos lastAlivePos;
 	private static GlobalPos lastRecordedDeathLocation;
+	private static boolean pendingDeathWaypoint;
+	private static long pendingDeathAtMs;
+	private static BlockPos pendingDeathFallbackPos;
+	private static String pendingDeathFallbackDimensionId;
+	private static boolean pendingDeathCreatedFromFallback;
 
 	private record InteractionPos(BlockPos pos, boolean targeted) {}
 	private record IntMatch(int value, int start, int end) {}
@@ -885,6 +890,11 @@ public class wWaypointsClient implements ClientModInitializer {
 			lastDeathScreenOpen = false;
 			lastAlivePos = null;
 			lastRecordedDeathLocation = null;
+			pendingDeathWaypoint = false;
+			pendingDeathAtMs = 0L;
+			pendingDeathFallbackPos = null;
+			pendingDeathFallbackDimensionId = null;
+			pendingDeathCreatedFromFallback = false;
 
 			WaypointStorage.DimensionKey dimKey = WaypointStorage.DimensionKey.fromId(currentDimensionId);
 
@@ -932,6 +942,11 @@ public class wWaypointsClient implements ClientModInitializer {
 			lastDeathScreenOpen = false;
 			lastAlivePos = null;
 			lastRecordedDeathLocation = null;
+			pendingDeathWaypoint = false;
+			pendingDeathAtMs = 0L;
+			pendingDeathFallbackPos = null;
+			pendingDeathFallbackDimensionId = null;
+			pendingDeathCreatedFromFallback = false;
 		});
 
 		LOGGER.info("wWaypoints client initialized");
@@ -1032,10 +1047,11 @@ public class wWaypointsClient implements ClientModInitializer {
 		List<Waypoint> internal = waypointManager.getInternal();
 		for (int i = internal.size() - 1; i >= 0; i--) {
 			Waypoint wp = internal.get(i);
-			if (wp == null || !wp.isDeathWaypoint() || wp.getType() != Waypoint.Type.NORMAL) {
+			if (wp == null || wp.getType() != Waypoint.Type.NORMAL || !isDeathWaypointLike(wp)) {
 				continue;
 			}
-			if (!wp.isDeleteOnArrival()) {
+			boolean deleteOnArrival = wp.hasDeleteOnArrivalOverride() ? wp.isDeleteOnArrival() : deathWaypointDeleteOnArrivalDefault();
+			if (!deleteOnArrival) {
 				continue;
 			}
 			double wx = wp.getX() + 0.5;
@@ -1055,6 +1071,17 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (changed) {
 			saveWaypoints();
 		}
+	}
+
+	private static boolean isDeathWaypointLike(Waypoint wp) {
+		if (wp == null || wp.getType() != Waypoint.Type.NORMAL) {
+			return false;
+		}
+		if (wp.isDeathWaypoint()) {
+			return true;
+		}
+		String n = wp.getName();
+		return LATEST_DEATH_WAYPOINT_NAME.equals(n) || OLD_DEATH_WAYPOINT_NAME.equals(n);
 	}
 
 	public static void enforceDeathWaypointLimitNow() {
@@ -1177,7 +1204,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			Float v = a != null ? a.labelFadeEndBlocks : null;
 			return v != null && Float.isFinite(v) ? Math.max(0.0, v) : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
 		}
-		if (wp.isDeathWaypoint()) {
+		if (isDeathWaypointLike(wp)) {
 			WwConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
 			Float v = a != null ? a.labelFadeEndBlocks : null;
 			return v != null && Float.isFinite(v) ? Math.max(0.0, v) : WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
@@ -1400,6 +1427,11 @@ public class wWaypointsClient implements ClientModInitializer {
 			lastDeathScreenOpen = false;
 			lastAlivePos = null;
 			lastRecordedDeathLocation = null;
+			pendingDeathWaypoint = false;
+			pendingDeathAtMs = 0L;
+			pendingDeathFallbackPos = null;
+			pendingDeathFallbackDimensionId = null;
+			pendingDeathCreatedFromFallback = false;
 			return;
 		}
 		WwConfig cfg = getConfig();
@@ -1412,6 +1444,11 @@ public class wWaypointsClient implements ClientModInitializer {
 			lastDeathScreenOpen = false;
 			lastAlivePos = null;
 			lastRecordedDeathLocation = null;
+			pendingDeathWaypoint = false;
+			pendingDeathAtMs = 0L;
+			pendingDeathFallbackPos = null;
+			pendingDeathFallbackDimensionId = null;
+			pendingDeathCreatedFromFallback = false;
 			return;
 		}
 		try {
@@ -1435,17 +1472,118 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		boolean deathScreenNow = client.screen instanceof net.minecraft.client.gui.screens.DeathScreen;
 		boolean deathEvent = (enabled && !lastPlayerDead && deadNow) || (enabled && !lastDeathScreenOpen && deathScreenNow);
+		long nowMs = System.currentTimeMillis();
 
-		if (enabled && deathLoc != null && !deathLoc.equals(lastRecordedDeathLocation)) {
+		// On join/rejoin, Minecraft can still have a last-death location from a previous session.
+		// Don't auto-recreate a death waypoint just because it exists; only create on an actual death event.
+		if (enabled && deathLoc != null && lastRecordedDeathLocation == null && !deadNow && !deathScreenNow && !lastPlayerDead && !lastDeathScreenOpen) {
 			lastRecordedDeathLocation = deathLoc;
+		}
+
+		if (!enabled) {
+			pendingDeathWaypoint = false;
+			pendingDeathAtMs = 0L;
+			pendingDeathFallbackPos = null;
+			pendingDeathFallbackDimensionId = null;
+			pendingDeathCreatedFromFallback = false;
+		}
+
+		if (enabled && deathEvent) {
+			// Defer creation until the death location updates (it can lag by a few ticks and still point at the previous death).
+			pendingDeathWaypoint = true;
+			pendingDeathAtMs = nowMs;
+			pendingDeathFallbackPos = lastAlivePos != null ? lastAlivePos : player.blockPosition();
+			pendingDeathFallbackDimensionId = resolveDimensionId(client);
+			pendingDeathCreatedFromFallback = false;
+		}
+
+		boolean deathLocChanged = enabled && deathLoc != null && !deathLoc.equals(lastRecordedDeathLocation);
+		if (enabled && pendingDeathCreatedFromFallback && deathLocChanged) {
+			// If the true death location arrives after we created a fallback waypoint, move the latest death waypoint
+			// instead of creating a second one (which would resurrect previously deleted deaths as "Old Death").
+			lastRecordedDeathLocation = deathLoc;
+			pendingDeathCreatedFromFallback = false;
+			moveLatestDeathWaypointTo(deathLoc);
+		} else if (deathLocChanged && (deadNow || deathScreenNow || pendingDeathWaypoint)) {
+			lastRecordedDeathLocation = deathLoc;
+			pendingDeathWaypoint = false;
+			pendingDeathAtMs = 0L;
+			pendingDeathFallbackPos = null;
+			pendingDeathFallbackDimensionId = null;
+			pendingDeathCreatedFromFallback = false;
 			createDeathWaypointAt(deathLoc.pos(), deathLoc.dimension().identifier().toString());
-		} else if (deathEvent) {
-			BlockPos pos = lastAlivePos != null ? lastAlivePos : player.blockPosition();
-			createDeathWaypointAt(pos, null);
+		} else if (enabled && pendingDeathWaypoint && nowMs - pendingDeathAtMs >= 1500L) {
+			// Timeout fallback: create at last known alive position if the game never updates lastDeathLocation promptly.
+			BlockPos pos = pendingDeathFallbackPos != null ? pendingDeathFallbackPos : player.blockPosition();
+			String dim = pendingDeathFallbackDimensionId != null ? pendingDeathFallbackDimensionId : resolveDimensionId(client);
+			pendingDeathWaypoint = false;
+			pendingDeathAtMs = 0L;
+			pendingDeathFallbackPos = null;
+			pendingDeathFallbackDimensionId = null;
+			pendingDeathCreatedFromFallback = true;
+			createDeathWaypointAt(pos, dim);
 		}
 
 		lastPlayerDead = deadNow;
 		lastDeathScreenOpen = deathScreenNow;
+	}
+
+	private static void moveLatestDeathWaypointTo(GlobalPos deathLoc) {
+		if (deathLoc == null || deathLoc.pos() == null || currentWorldId == null) {
+			return;
+		}
+		String dimId = canonicalizeDimensionId(deathLoc.dimension().identifier().toString());
+		WaypointStorage.DimensionKey key = WaypointStorage.DimensionKey.fromId(dimId);
+		BlockPos targetPos = deathLoc.pos();
+
+		if (dimId != null && dimId.equals(activeDimensionId)) {
+			Waypoint latest = null;
+			for (Waypoint wp : waypointManager.getInternal()) {
+				if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
+				if (!isDeathWaypointLike(wp)) continue;
+				if (!LATEST_DEATH_WAYPOINT_NAME.equals(wp.getName())) continue;
+				latest = wp;
+				break;
+			}
+			if (latest == null) {
+				return;
+			}
+			if (!targetPos.equals(latest.getPosition()) && waypointManager.isOccupied(targetPos)) {
+				return;
+			}
+			latest.setPosition(targetPos);
+			applyDeathWaypointStyle(latest, LATEST_DEATH_WAYPOINT_NAME);
+			saveWaypoints();
+			return;
+		}
+
+		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, key);
+		WaypointManager mgr = new WaypointManager();
+		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+		Waypoint latest = null;
+		for (Waypoint wp : mgr.getInternal()) {
+			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
+			if (!isDeathWaypointLike(wp)) continue;
+			if (!LATEST_DEATH_WAYPOINT_NAME.equals(wp.getName())) continue;
+			latest = wp;
+			break;
+		}
+		if (latest == null) {
+			return;
+		}
+		if (!targetPos.equals(latest.getPosition()) && mgr.isOccupied(targetPos)) {
+			return;
+		}
+		latest.setPosition(targetPos);
+		applyDeathWaypointStyle(latest, LATEST_DEATH_WAYPOINT_NAME);
+		WaypointStorage.save(
+			currentWorldId,
+			key,
+			mgr.getInternal(),
+			mgr.getTrapsByIdInternal(),
+			mgr.getClumpsByIdInternal(),
+			mgr.getGroupsByIdInternal()
+		);
 	}
 
 	private static void createDeathWaypointAt(BlockPos pos, String dimensionIdRaw) {
@@ -1463,7 +1601,7 @@ public class wWaypointsClient implements ClientModInitializer {
 					return;
 				}
 				target = waypointManager.createWaypoint(pos, LATEST_DEATH_WAYPOINT_NAME, DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
-			} else if (existing.getType() == Waypoint.Type.NORMAL && existing.isDeathWaypoint()) {
+			} else if (existing.getType() == Waypoint.Type.NORMAL && isDeathWaypointLike(existing)) {
 				target = existing;
 			} else {
 				return;
@@ -1487,7 +1625,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				return;
 			}
 			target = mgr.createWaypoint(pos, LATEST_DEATH_WAYPOINT_NAME, DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
-		} else if (existing.getType() == Waypoint.Type.NORMAL && existing.isDeathWaypoint()) {
+		} else if (existing.getType() == Waypoint.Type.NORMAL && isDeathWaypointLike(existing)) {
 			target = existing;
 		} else {
 			return;
@@ -1516,8 +1654,12 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		boolean changed = false;
 		for (Waypoint wp : internal) {
-			if (wp == null || wp.getType() != Waypoint.Type.NORMAL || !wp.isDeathWaypoint()) {
+			if (wp == null || wp.getType() != Waypoint.Type.NORMAL || !isDeathWaypointLike(wp)) {
 				continue;
+			}
+			if (!wp.isDeathWaypoint()) {
+				wp.setDeathWaypoint(true);
+				changed = true;
 			}
 			if (!OLD_DEATH_WAYPOINT_NAME.equals(wp.getName())) {
 				wp.setName(OLD_DEATH_WAYPOINT_NAME);

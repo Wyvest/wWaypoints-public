@@ -40,6 +40,17 @@ public final class WaypointStylistScreen extends Screen {
 	private final Screen parent;
 
 	private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
+	private static final Component SLIDER_RIGHT_CLICK_HINT = Component.literal("Right click to set value.");
+	private static String sanitizeDefaultNameInput(String raw) {
+		if (raw == null) {
+			return "";
+		}
+		String s = raw.trim();
+		if (s.equalsIgnoreCase("<default name>") || s.equalsIgnoreCase("<default empty>")) {
+			return "";
+		}
+		return s;
+	}
 
 	private WwConfig cfg;
 	private final Waypoint previewWaypoint = new Waypoint("stylist_preview", BlockPos.ZERO, "Sample Waypoint", 0xFFFFFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
@@ -219,15 +230,15 @@ public final class WaypointStylistScreen extends Screen {
 			y += btnH + rowGap;
 		} else if (ltNow == Waypoint.LabelType.TEXT) {
 			EditBox defaultName = new EditBox(this.font, x, y, w, btnH, Component.literal("Default name"));
-			defaultName.setHint(Component.literal("<default empty>"));
-			defaultName.setValue(cfg.labelTextDefaultName != null ? cfg.labelTextDefaultName : "");
+			defaultName.setHint(Component.literal("Name"));
 			defaultName.setResponder(v -> {
-				cfg.labelTextDefaultName = v != null ? v : "";
+				cfg.labelTextDefaultName = sanitizeDefaultNameInput(v);
 				saveAfterChange();
 			});
 			addRenderableWidget(defaultName);
 			registerLeftScrollWidget(defaultName);
 			putTip(defaultName, "Used for the live preview when Label type is Text.");
+			defaultName.setValue(sanitizeDefaultNameInput(cfg.labelTextDefaultName));
 			y += btnH + rowGap;
 		}
 
@@ -356,18 +367,20 @@ public final class WaypointStylistScreen extends Screen {
 		putTip(shadow, "Drop shadow for readability.");
 		y += btnH + rowGap;
 
-		AbstractSliderButton shadowOpacity = new PercentSlider(x, y, w, btnH,
-			() -> cfg.labelTextShadowOpacityPercent,
-			v -> {
-				cfg.labelTextShadowOpacityPercent = v;
-				saveAfterChange();
-			},
-			v -> Component.literal("Shadow Opacity: " + v + "%")
-		);
-		addRenderableWidget(shadowOpacity);
-		registerLeftScrollWidget(shadowOpacity);
-		putTip(shadowOpacity, "Shadow alpha as a percentage of main text alpha.");
-		y += btnH + rowGap;
+		if (shadowOn) {
+			AbstractSliderButton shadowOpacity = new PercentSlider(x, y, w, btnH,
+				() -> cfg.labelTextShadowOpacityPercent,
+				v -> {
+					cfg.labelTextShadowOpacityPercent = v;
+					saveAfterChange();
+				},
+				v -> Component.literal("Shadow Opacity: " + v + "%")
+			);
+			addRenderableWidget(shadowOpacity);
+			registerLeftScrollWidget(shadowOpacity);
+			putTip(shadowOpacity, "Shadow alpha as a percentage of main text alpha.");
+			y += btnH + rowGap;
+		}
 		y += 10;
 
 		int pickerSize = Math.min(WwUiScale.s(130, ui, 96), Math.max(WwUiScale.s(90, ui, 72), leftW - WwUiScale.s(60, ui, 44)));
@@ -781,9 +794,45 @@ public final class WaypointStylistScreen extends Screen {
 			if (widget == null || !widget.visible || !widget.isHovered()) {
 				continue;
 			}
-			guiGraphics.setComponentTooltipForNextFrame(this.font, entry.getValue(), mouseX, mouseY);
+			List<Component> lines = entry.getValue();
+			if (lines != null && isSliderWidget(widget)) {
+				lines = withSliderHint(lines);
+			}
+			guiGraphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
 			return;
 		}
+		for (var child : this.children()) {
+			if (!(child instanceof AbstractWidget widget) || !widget.visible) {
+				continue;
+			}
+			if (!widget.isHovered()) {
+				continue;
+			}
+			if (isSliderWidget(widget)) {
+				guiGraphics.setTooltipForNextFrame(SLIDER_RIGHT_CLICK_HINT, mouseX, mouseY);
+				return;
+			}
+		}
+	}
+
+	private static boolean isSliderWidget(AbstractWidget widget) {
+		return widget instanceof AbstractSliderButton || widget instanceof GlassyRangeSlider;
+	}
+
+	private static List<Component> withSliderHint(List<Component> existing) {
+		if (existing == null || existing.isEmpty()) {
+			return List.of(SLIDER_RIGHT_CLICK_HINT);
+		}
+		for (Component c : existing) {
+			if (c == null) continue;
+			if (SLIDER_RIGHT_CLICK_HINT.getString().equals(c.getString())) {
+				return existing;
+			}
+		}
+		ArrayList<Component> out = new ArrayList<>(existing.size() + 1);
+		out.addAll(existing);
+		out.add(SLIDER_RIGHT_CLICK_HINT);
+		return out;
 	}
 
 	private static Component onOffLabel(String label, boolean enabled) {

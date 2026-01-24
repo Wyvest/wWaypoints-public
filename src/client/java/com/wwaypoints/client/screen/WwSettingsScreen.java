@@ -29,6 +29,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.EventQueue;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.lwjgl.PointerBuffer;
@@ -67,7 +68,7 @@ public class WwSettingsScreen extends Screen {
 		TEMPLATES_TAGS("Tags"),
 		HOPLITE("Hoplite"),
 		HOPLITE_EXTRAS("Extras"),
-		IMPORT("Waypoints");
+		IMPORT("Import / Export");
 
 		final String label;
 
@@ -129,6 +130,7 @@ public class WwSettingsScreen extends Screen {
 	private static volatile Path lastNativeDialogDir;
 
 	private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
+	private static final Component SLIDER_RIGHT_CLICK_HINT = Component.literal("Right click to set value.");
 	private final List<Header> headers = new ArrayList<>();
 	private final List<RowText> rowTexts = new ArrayList<>();
 	private final List<RowText> stylistRowTexts = new ArrayList<>();
@@ -140,6 +142,17 @@ public class WwSettingsScreen extends Screen {
 		Window window = Minecraft.getInstance().getWindow();
 		return InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT)
 			|| InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
+	}
+
+	private static String sanitizeDefaultNameInput(String raw) {
+		if (raw == null) {
+			return "";
+		}
+		String s = raw.trim();
+		if (s.equalsIgnoreCase("<default name>") || s.equalsIgnoreCase("<default empty>")) {
+			return "";
+		}
+		return s;
 	}
 
 	private int panelLeft;
@@ -468,7 +481,7 @@ public class WwSettingsScreen extends Screen {
 				}
 			}
 			// Restore full content clipping for any remaining draws.
-			guiGraphics.enableScissor(scFloor(panelX0), scFloor(contentTop), scCeil(panelX1), scCeil(contentBottom));
+			guiGraphics.disableScissor();
 		} else {
 			if (page == Page.TEMPLATES) {
 				renderTemplatesList(guiGraphics, mx, my);
@@ -850,22 +863,6 @@ public class WwSettingsScreen extends Screen {
 			case GENERAL -> {
 				y = addHeader(y, "General");
 				WwConfig cfg = wWaypointsClient.getConfig();
-
-				var renderMode = new GlassyDropdown<>(0, 0, 10, btnH,
-					List.of(WwConfig.WaypointRenderMode.ALL, WwConfig.WaypointRenderMode.LABELS_ONLY, WwConfig.WaypointRenderMode.BLOCKS_ONLY, WwConfig.WaypointRenderMode.NONE),
-					cfg.waypointRenderMode != null ? cfg.waypointRenderMode : WwConfig.WaypointRenderMode.ALL,
-					v -> switch (v) {
-						case ALL -> "Block + Label";
-						case LABELS_ONLY -> "Label only";
-						case BLOCKS_ONLY -> "Block only";
-						case NONE -> "Hidden";
-					},
-					v -> {
-						cfg.waypointRenderMode = v;
-						wWaypointsClient.saveConfig();
-					}
-				);
-				y = addSettingRow(y, btnH, rowGap, "Render", "Global display (does not delete waypoints).", renderMode);
 
 				y += 6;
 				String zoomLabel = Component.translatable("wwaypoints.setting.zoom_with_fov").getString();
@@ -1554,45 +1551,68 @@ public class WwSettingsScreen extends Screen {
 				stylistTotalScale
 			);
 			y = addSettingRow(y, btnH, rowGap, "Total scale", null, totalScale);
-		}
 
-		if (cfg != null) {
-			AbstractSliderButton labelHeight = new RangedFloatSlider(0, 0, 10, btnH,
-				() -> cfg.labelEyeOffset,
-				v -> {
-					cfg.labelEyeOffset = v;
-					wWaypointsClient.saveConfig();
-				},
-				0.0f,
-				10.0f,
-				0.1f,
-				v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)),
-				2.6f
-			);
-			labelHeight.active = labelEnabled;
-			y = addSettingRow(y, btnH, rowGap, "Label height", labelEnabled ? "How high above the waypoint label appears (blocks)." : "Disabled: Display mode does not include labels.", labelHeight);
+			if ((kind == DefaultsKind.SINGLE || kind == DefaultsKind.CLUMP) && cfg != null) {
+				float globalLabelHeight = cfg.labelEyeOffset;
+				AbstractSliderButton labelHeight = new RangedFloatSlider(0, 0, 10, btnH,
+					() -> d.labelEyeOffset != null ? d.labelEyeOffset : Float.NaN,
+					v -> {
+						if (Math.abs(v - globalLabelHeight) < 0.01f) {
+							d.labelEyeOffset = null;
+						} else {
+							d.labelEyeOffset = v;
+						}
+						wWaypointsClient.saveConfig();
+					},
+					0.0f,
+					10.0f,
+					0.1f,
+					v -> Component.literal(Float.isNaN(v)
+						? String.format(Locale.ROOT, "Default (%.1f)", globalLabelHeight)
+						: String.format(Locale.ROOT, "%.1f", v)
+					),
+					globalLabelHeight,
+					true
+				);
+				y = addSettingRow(y, btnH, rowGap, "Label height", "Overrides the global Label height for this type.", labelHeight);
 
-			GlassyRangeSlider labelFade = new GlassyRangeSlider(0, 0, 10, btnH,
-				0.0f,
-				10.0f,
-				0.1f,
-				2.0f,
-				() -> cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0f,
-				() -> cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0f,
-				(start, end) -> {
-					cfg.labelFadeStartBlocks = start;
-					cfg.labelFadeEndBlocks = end;
-					wWaypointsClient.saveConfig();
-				},
-				() -> Component.literal(String.format(Locale.ROOT, "Start %.1f  End %.1f",
-					cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0f,
-					cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0f
-				)),
-				() -> 2.0f,
-				() -> 1.0f
-			);
-			labelFade.active = labelEnabled;
-			y = addSettingRow(y, btnH, rowGap, "Label fade range", labelEnabled ? "Fade labels when close (blocks). Set where fade starts and ends." : "Disabled: Display mode does not include labels.", labelFade);
+				float rawGlobalFadeStart = cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0f;
+				float rawGlobalFadeEnd = cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0f;
+				float globalFadeStart = Math.max(rawGlobalFadeStart, rawGlobalFadeEnd);
+				float globalFadeEnd = Math.min(rawGlobalFadeStart, rawGlobalFadeEnd);
+
+				GlassyRangeSlider labelFade = new GlassyRangeSlider(0, 0, 10, btnH,
+					0.0f,
+					10.0f,
+					0.1f,
+					2.0f,
+					() -> d.labelFadeStartBlocks != null ? d.labelFadeStartBlocks : globalFadeStart,
+					() -> d.labelFadeEndBlocks != null ? d.labelFadeEndBlocks : globalFadeEnd,
+					(start, end) -> {
+						boolean matchesDefault = Math.abs(start - globalFadeStart) < 0.05f && Math.abs(end - globalFadeEnd) < 0.05f;
+						if (matchesDefault) {
+							d.labelFadeStartBlocks = null;
+							d.labelFadeEndBlocks = null;
+						} else {
+							d.labelFadeStartBlocks = start;
+							d.labelFadeEndBlocks = end;
+						}
+						wWaypointsClient.saveConfig();
+					},
+					() -> {
+						boolean overridden = d.labelFadeStartBlocks != null && d.labelFadeEndBlocks != null;
+						float start = d.labelFadeStartBlocks != null ? d.labelFadeStartBlocks : globalFadeStart;
+						float end = d.labelFadeEndBlocks != null ? d.labelFadeEndBlocks : globalFadeEnd;
+						return Component.literal(overridden
+							? String.format(Locale.ROOT, "Start %.1f  End %.1f", start, end)
+							: String.format(Locale.ROOT, "Default (%.1f  -> %.1f)", globalFadeStart, globalFadeEnd)
+						);
+					},
+					() -> globalFadeStart,
+					() -> globalFadeEnd
+				);
+				y = addSettingRow(y, btnH, rowGap, "Label fade range", "Fade labels when close (blocks). Set where fade starts and ends.", labelFade);
+			}
 		}
 
 		y += 10;
@@ -2829,7 +2849,7 @@ public class WwSettingsScreen extends Screen {
 				y,
 				btnH,
 				rowGap,
-				"Enabled",
+				"Create waypoints",
 				"Automatically creates supply drop waypoints.",
 				() -> cfg.hopliteAutoSupplyDropWaypoints,
 				v -> {
@@ -2850,7 +2870,7 @@ public class WwSettingsScreen extends Screen {
 				y,
 				btnH,
 				rowGap,
-				"Enabled",
+				"Create waypoints",
 				"Automatically creates supply drop waypoints.",
 				() -> cfg.hopliteAutoSupplyDropWaypoints,
 				v -> {
@@ -2869,7 +2889,7 @@ public class WwSettingsScreen extends Screen {
 				y,
 				btnH,
 				rowGap,
-				"Enabled",
+				"Create waypoints",
 				"Creates a waypoint when you auto-pick an item.",
 				() -> cfg.hopliteAutoPickCreatesWaypoint,
 				v -> {
@@ -2890,7 +2910,7 @@ public class WwSettingsScreen extends Screen {
 				y,
 				btnH,
 				rowGap,
-				"Enabled",
+				"Create waypoints",
 				"Creates a waypoint when you auto-pick an item.",
 				() -> cfg.hopliteAutoPickCreatesWaypoint,
 				v -> {
@@ -3124,31 +3144,37 @@ public class WwSettingsScreen extends Screen {
 		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Label size", "Scales the main label content (text/icon).", labelSize);
 		putTip(labelSize, "Scales the main label content (text/icon) inside the label box.");
 
-		AbstractSliderButton distanceSize = new RangedFloatSlider(0, 0, 10, rowH,
-			() -> cfg.distanceContentScale,
-			v -> {
-				cfg.distanceContentScale = v;
-				saveAfterStylistChange();
-			},
-			0.50f,
-			2.25f,
-			0.05f,
-			v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)),
-			0.80f
-		);
-		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Distance size", "Scales the distance text inside the distance box.", distanceSize);
-		putTip(distanceSize, "Scales the distance text inside the distance box.");
-
 		y = addStylistToggleRow(y, rowH, rowGap, labelX, labelW, controlX, controlW,
-			"Show distance",
+			"Show Distance",
 			"Shows a separate small distance box under labels (e.g. \"[5m]\", \"[1.0K]\").",
 			() -> cfg.showDistance,
 			v -> {
 				cfg.showDistance = v;
 				saveAfterStylistChange();
+				double prevScroll = stylistLeftScroll;
+				init();
+				stylistLeftScroll = prevScroll;
+				updateStylistLeftScrollPositions();
 			},
 			true
 		);
+
+		if (cfg.showDistance) {
+			AbstractSliderButton distanceSize = new RangedFloatSlider(0, 0, 10, rowH,
+				() -> cfg.distanceContentScale,
+				v -> {
+					cfg.distanceContentScale = v;
+					saveAfterStylistChange();
+				},
+				0.50f,
+				2.25f,
+				0.05f,
+				v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)),
+				0.80f
+			);
+			y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Distance size", "Scales the distance text inside the distance box.", distanceSize);
+			putTip(distanceSize, "Scales the distance text inside the distance box.");
+		}
 
 		y += 10;
 		y = addStylistSectionHeader(y, "Styling", labelX, innerW);
@@ -3220,16 +3246,18 @@ public class WwSettingsScreen extends Screen {
 			});
 			y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Fallback icon", null, fallbackIcon);
 		} else if (defaultLt == Waypoint.LabelType.TEXT) {
-			EditBox defaultName = new EditBox(this.font, 0, 0, 10, rowH, Component.literal("Default name"));
-			defaultName.setHint(Component.literal("<default empty>"));
-			defaultName.setValue(cfg.labelTextDefaultName != null ? cfg.labelTextDefaultName : "");
+			// Important: setValue() before the final width is applied can cause the edit box to scroll its text
+			// all the way off-screen (making it look empty until it receives focus). Create it at the final size.
+			EditBox defaultName = new EditBox(this.font, 0, y, controlW, rowH, Component.literal("Default name"));
+			defaultName.setHint(Component.literal("Name"));
 			defaultName.setResponder(v -> {
 				WwConfig c = wWaypointsClient.getConfig();
 				if (c == null) return;
-				c.labelTextDefaultName = v != null ? v : "";
+				c.labelTextDefaultName = sanitizeDefaultNameInput(v);
 				saveAfterStylistChange();
 			});
 			y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Default name", null, defaultName);
+			defaultName.setValue(sanitizeDefaultNameInput(cfg.labelTextDefaultName));
 		}
 
 		AbstractSliderButton bgOpacity = new PercentSlider(0, 0, 10, rowH,
@@ -3266,21 +3294,27 @@ public class WwSettingsScreen extends Screen {
 			v -> {
 				cfg.labelTextShadow = v;
 				saveAfterStylistChange();
+				double prevScroll = stylistLeftScroll;
+				init();
+				stylistLeftScroll = prevScroll;
+				updateStylistLeftScrollPositions();
 			},
 			true
 		);
 
-		AbstractSliderButton shadowOpacity = new PercentSlider(0, 0, 10, rowH,
-			() -> cfg.labelTextShadowOpacityPercent,
-			v -> {
-				cfg.labelTextShadowOpacityPercent = v;
-				saveAfterStylistChange();
-			},
-			v -> Component.literal(v + "%"),
-			70
-		);
-		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Shadow opacity", "Shadow alpha as a % of main text alpha.", shadowOpacity);
-		putTip(shadowOpacity, "Shadow alpha as a percentage of main text alpha.");
+		if (cfg.labelTextShadow == null || cfg.labelTextShadow) {
+			AbstractSliderButton shadowOpacity = new PercentSlider(0, 0, 10, rowH,
+				() -> cfg.labelTextShadowOpacityPercent,
+				v -> {
+					cfg.labelTextShadowOpacityPercent = v;
+					saveAfterStylistChange();
+				},
+				v -> Component.literal(v + "%"),
+				70
+			);
+			y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Shadow opacity", "Shadow alpha as a % of main text alpha.", shadowOpacity);
+			putTip(shadowOpacity, "Shadow alpha as a percentage of main text alpha.");
+		}
 
 		y = addStylistToggleRow(y, rowH, rowGap, labelX, labelW, controlX, controlW,
 			"Color labels",
@@ -3310,6 +3344,45 @@ public class WwSettingsScreen extends Screen {
 		stylistHsvSquareY = stylistHsvSquareBaseY;
 		stylistHsvHueY = stylistHsvHueBaseY;
 		y = stylistHsvSquareBaseY + pickerSize + 10;
+
+		y += 10;
+		y = addStylistSectionHeader(y, "Properties", labelX, innerW);
+
+		AbstractSliderButton labelHeight = new RangedFloatSlider(0, 0, 10, rowH,
+			() -> cfg.labelEyeOffset,
+			v -> {
+				cfg.labelEyeOffset = v;
+				saveAfterStylistChange();
+			},
+			0.0f,
+			10.0f,
+			0.1f,
+			v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)),
+			2.6f,
+			true
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Label height", "How high above the waypoint label appears (blocks).", labelHeight);
+
+		GlassyRangeSlider labelFade = new GlassyRangeSlider(0, 0, 10, rowH,
+			0.0f,
+			10.0f,
+			0.1f,
+			2.0f,
+			() -> cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0f,
+			() -> cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0f,
+			(start, end) -> {
+				cfg.labelFadeStartBlocks = start;
+				cfg.labelFadeEndBlocks = end;
+				saveAfterStylistChange();
+			},
+			() -> Component.literal(String.format(Locale.ROOT, "Start %.1f  End %.1f",
+				cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0f,
+				cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0f
+			)),
+			() -> 2.0f,
+			() -> 1.0f
+		);
+		y = addStylistSettingRow(y, rowH, rowGap, labelX, labelW, controlX, controlW, "Label fade range", "Fade labels when close (blocks). Set where fade starts and ends.", labelFade);
 
 		stylistLeftScrollContentBottom = Math.max(stylistLeftScrollContentBottom, y);
 		stylistLeftScrollContentBottom = Math.max(stylistLeftScrollContentBottom, stylistHsvSquareBaseY + stylistHsvSquareSize + 10);
@@ -4278,14 +4351,46 @@ public class WwSettingsScreen extends Screen {
 	}
 
 	private static Path openSettingsFileDialog(String title, int mode, String defaultFile) {
-		Path tiny = openTinySettingsFileDialog(title, mode, defaultFile);
-		if (tiny != null) return tiny;
-		Path awt = openAwtSettingsFileDialog(title, mode, defaultFile);
-		if (awt != null) return awt;
+		FileDialogPick tiny = openTinySettingsFileDialog(title, mode, defaultFile);
+		if (tiny.isPicked()) return tiny.path();
+		if (tiny.isCanceled()) return null;
+
+		FileDialogPick awt = openAwtSettingsFileDialog(title, mode, defaultFile);
+		if (awt.isPicked()) return awt.path();
+		if (awt.isCanceled()) return null;
+
 		return openSwingSettingsFileDialog(title, mode, defaultFile);
 	}
 
-	private static Path openTinySettingsFileDialog(String title, int mode, String defaultFile) {
+	private enum FileDialogPickKind {
+		PICKED,
+		CANCELED,
+		FAILED
+	}
+
+	private record FileDialogPick(FileDialogPickKind kind, Path path) {
+		private static FileDialogPick picked(Path path) {
+			return new FileDialogPick(FileDialogPickKind.PICKED, path);
+		}
+
+		private static FileDialogPick canceled() {
+			return new FileDialogPick(FileDialogPickKind.CANCELED, null);
+		}
+
+		private static FileDialogPick failed() {
+			return new FileDialogPick(FileDialogPickKind.FAILED, null);
+		}
+
+		private boolean isPicked() {
+			return kind == FileDialogPickKind.PICKED && path != null;
+		}
+
+		private boolean isCanceled() {
+			return kind == FileDialogPickKind.CANCELED;
+		}
+	}
+
+	private static FileDialogPick openTinySettingsFileDialog(String title, int mode, String defaultFile) {
 		try {
 			String initialDir = null;
 			Path initial = lastNativeDialogDir;
@@ -4322,25 +4427,24 @@ public class WwSettingsScreen extends Screen {
 					chosen = TinyFileDialogs.tinyfd_openFileDialog(title, defaultPath, filterPatterns, filterDesc, false);
 				}
 			}
-			if (chosen == null || chosen.isBlank()) {
-				return null;
-			}
+			if (chosen == null || chosen.isBlank()) return FileDialogPick.canceled();
 			Path picked = Path.of(chosen);
 			Path parent = picked.toAbsolutePath().getParent();
 			if (parent != null) {
 				lastNativeDialogDir = parent;
 			}
-			return picked;
+			return FileDialogPick.picked(picked);
 		} catch (Throwable ignored) {
-			return null;
+			return FileDialogPick.failed();
 		}
 	}
 
-	private static Path openAwtSettingsFileDialog(String title, int mode, String defaultFile) {
+	private static FileDialogPick openAwtSettingsFileDialog(String title, int mode, String defaultFile) {
 		AtomicReference<Path> chosen = new AtomicReference<>(null);
+		AtomicBoolean canceled = new AtomicBoolean(false);
 		try {
 			if (java.awt.GraphicsEnvironment.isHeadless()) {
-				return null;
+				return FileDialogPick.failed();
 			}
 			EventQueue.invokeAndWait(() -> {
 				Frame owner = new Frame();
@@ -4378,6 +4482,7 @@ public class WwSettingsScreen extends Screen {
 					String file = dialog.getFile();
 					String dir = dialog.getDirectory();
 					if (file == null || dir == null) {
+						canceled.set(true);
 						return;
 					}
 					Path picked = Path.of(dir).resolve(file);
@@ -4395,9 +4500,12 @@ public class WwSettingsScreen extends Screen {
 				}
 			});
 		} catch (Throwable ignored) {
-			return null;
+			return FileDialogPick.failed();
 		}
-		return chosen.get();
+		Path picked = chosen.get();
+		if (picked != null) return FileDialogPick.picked(picked);
+		if (canceled.get()) return FileDialogPick.canceled();
+		return FileDialogPick.failed();
 	}
 
 	private static Path openSwingSettingsFileDialog(String title, int mode, String defaultFile) {
@@ -4504,9 +4612,45 @@ public class WwSettingsScreen extends Screen {
 			if (widget == null || !widget.visible || !widget.isMouseOver(hoverMouseX, hoverMouseY)) {
 				continue;
 			}
-			guiGraphics.setComponentTooltipForNextFrame(this.font, entry.getValue(), tooltipMouseX, tooltipMouseY);
+			List<Component> lines = entry.getValue();
+			if (lines != null && isSliderWidget(widget)) {
+				lines = withSliderHint(lines);
+			}
+			guiGraphics.setComponentTooltipForNextFrame(this.font, lines, tooltipMouseX, tooltipMouseY);
 			return;
 		}
+		for (var child : this.children()) {
+			if (!(child instanceof AbstractWidget widget) || !widget.visible) {
+				continue;
+			}
+			if (!widget.isMouseOver(hoverMouseX, hoverMouseY)) {
+				continue;
+			}
+			if (isSliderWidget(widget)) {
+				guiGraphics.setTooltipForNextFrame(SLIDER_RIGHT_CLICK_HINT, tooltipMouseX, tooltipMouseY);
+				return;
+			}
+		}
+	}
+
+	private static boolean isSliderWidget(AbstractWidget widget) {
+		return widget instanceof AbstractSliderButton || widget instanceof GlassyRangeSlider;
+	}
+
+	private static List<Component> withSliderHint(List<Component> existing) {
+		if (existing == null || existing.isEmpty()) {
+			return List.of(SLIDER_RIGHT_CLICK_HINT);
+		}
+		for (Component c : existing) {
+			if (c == null) continue;
+			if (SLIDER_RIGHT_CLICK_HINT.getString().equals(c.getString())) {
+				return existing;
+			}
+		}
+		ArrayList<Component> out = new ArrayList<>(existing.size() + 1);
+		out.addAll(existing);
+		out.add(SLIDER_RIGHT_CLICK_HINT);
+		return out;
 	}
 
 	private static String keyName(net.minecraft.client.KeyMapping mapping) {

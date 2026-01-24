@@ -69,17 +69,34 @@ public final class WaypointOverlayLabelRenderer {
 	private WaypointOverlayLabelRenderer() {
 	}
 
+	private static double labelEyeOffsetFor(WwConfig cfg, Waypoint wp) {
+		if (cfg == null) {
+			return 0.0;
+		}
+		float base = cfg.labelEyeOffset;
+		if (wp == null) {
+			return base;
+		}
+		WwConfig.TypeDefaults d;
+		if (wp.getType() == Waypoint.Type.CLUMP) {
+			d = cfg.clumpDefaults;
+		} else if (wp.getType() == Waypoint.Type.NORMAL) {
+			d = cfg.singleWaypointDefaults;
+		} else {
+			return base;
+		}
+		if (d != null && d.overrideLabelStylist && d.labelEyeOffset != null && Float.isFinite(d.labelEyeOffset)) {
+			return d.labelEyeOffset;
+		}
+		return base;
+	}
+
 	public static void clearSpriteCache() {
 		// no-op; icons are rendered via GuiGraphics#renderItem which uses vanilla caches
 	}
 
 	public static void render(GuiGraphics guiGraphics, DeltaTracker tickDelta, WaypointManager waypointManager, WwConfig cfg) {
 		if (guiGraphics == null || waypointManager == null || cfg == null) {
-			return;
-		}
-
-		WwConfig.WaypointRenderMode mode = cfg.waypointRenderMode != null ? cfg.waypointRenderMode : WwConfig.WaypointRenderMode.ALL;
-		if (mode == WwConfig.WaypointRenderMode.NONE || mode == WwConfig.WaypointRenderMode.BLOCKS_ONLY) {
 			return;
 		}
 
@@ -199,12 +216,19 @@ public final class WaypointOverlayLabelRenderer {
 
 			float groupFade = 1.0f;
 			if (groupCollapseEnabled) {
+				double groupDist = playerDist;
+				if (groupId != null) {
+					double minSq = groupMinDistSq(groupId);
+					if (minSq != Double.POSITIVE_INFINITY) {
+						groupDist = Math.sqrt(minSq);
+					}
+				}
 				double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
 				double start = Math.max(0.0, cutoff - 6.0);
-				if (playerDist >= cutoff) {
+				if (groupDist >= cutoff) {
 					groupFade = 0.0f;
-				} else if (playerDist > start) {
-					groupFade = (float) (1.0 - (playerDist - start) / (cutoff - start));
+				} else if (groupDist > start) {
+					groupFade = (float) (1.0 - (groupDist - start) / (cutoff - start));
 				}
 				if (groupFade <= 0.0f) {
 					continue;
@@ -268,7 +292,7 @@ public final class WaypointOverlayLabelRenderer {
 				continue;
 			}
 
-			double worldY = wy + cfg.labelEyeOffset;
+			double worldY = wy + labelEyeOffsetFor(cfg, wp);
 			double lx = wx - camPos.x;
 			double ly = worldY - camPos.y;
 			double lz = wz - camPos.z;
@@ -319,7 +343,7 @@ public final class WaypointOverlayLabelRenderer {
 			if (!data.isCollapseEnabled()) continue;
 
 			double minSq = groupMinDistSq(groupId);
-			if (minSq == Double.POSITIVE_INFINITY || minSq <= groupCollapseDistSq) continue;
+			if (minSq == Double.POSITIVE_INFINITY) continue;
 
 			Waypoint group = waypointManager.getById(groupId);
 			if (group == null || group.getType() != Waypoint.Type.GROUP) continue;
@@ -361,7 +385,7 @@ public final class WaypointOverlayLabelRenderer {
 			double gx = sumX / count;
 			double gy = sumY / count;
 			double gz = sumZ / count;
-			double worldY = gy + cfg.labelEyeOffset;
+			double worldY = gy + labelEyeOffsetFor(cfg, group);
 
 			double dx = gx - camPos.x;
 			double dy = worldY - camPos.y;
@@ -370,6 +394,10 @@ public final class WaypointOverlayLabelRenderer {
 
 			double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
 			double minDist = Math.sqrt(minSq);
+			double groupFadeStart = Math.max(0.0, cutoff - 6.0);
+			if (minDist <= groupFadeStart) {
+				continue;
+			}
 			float hideFade = 1.0f;
 			if (hideActive) {
 				if (minSq > hideThresholdSq) {
@@ -384,12 +412,9 @@ public final class WaypointOverlayLabelRenderer {
 					}
 				}
 			}
-			double fadeEnd = cutoff + 6.0;
 			float alphaMul = 1.0f;
-			if (minDist <= cutoff) {
-				alphaMul = 0.0f;
-			} else if (minDist < fadeEnd) {
-				alphaMul = (float) ((minDist - cutoff) / (fadeEnd - cutoff));
+			if (minDist < cutoff && cutoff > groupFadeStart) {
+				alphaMul = (float) ((minDist - groupFadeStart) / Math.max(0.001, (cutoff - groupFadeStart)));
 			}
 			alphaMul *= hideFade;
 			if (alphaMul <= 0.02f) continue;

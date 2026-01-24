@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.NoteBlock;
@@ -106,7 +107,8 @@ public class MinecraftToggleSneakUseItemMixin {
 			|| block instanceof LeverBlock
 			|| block instanceof NoteBlock
 			|| block instanceof RepeaterBlock
-			|| block instanceof ComparatorBlock;
+			|| block instanceof ComparatorBlock
+			|| block instanceof EnderChestBlock;
 	}
 
 	@Unique

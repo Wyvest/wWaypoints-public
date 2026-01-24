@@ -35,6 +35,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 
@@ -361,18 +362,46 @@ public final class WwImportExportScreen extends Screen {
 	}
 
 	private static Path openNativeFileDialog(String title, int mode, String defaultFile) {
-		Path tiny = openTinyFileDialog(title, mode, defaultFile);
-		if (tiny != null) {
-			return tiny;
-		}
-		Path awt = openAwtFileDialog(title, mode, defaultFile);
-		if (awt != null) {
-			return awt;
-		}
+		FileDialogPick tiny = openTinyFileDialog(title, mode, defaultFile);
+		if (tiny.isPicked()) return tiny.path();
+		if (tiny.isCanceled()) return null;
+
+		FileDialogPick awt = openAwtFileDialog(title, mode, defaultFile);
+		if (awt.isPicked()) return awt.path();
+		if (awt.isCanceled()) return null;
+
 		return openSwingFileDialog(title, mode, defaultFile);
 	}
 
-	private static Path openTinyFileDialog(String title, int mode, String defaultFile) {
+	private enum FileDialogPickKind {
+		PICKED,
+		CANCELED,
+		FAILED
+	}
+
+	private record FileDialogPick(FileDialogPickKind kind, Path path) {
+		private static FileDialogPick picked(Path path) {
+			return new FileDialogPick(FileDialogPickKind.PICKED, path);
+		}
+
+		private static FileDialogPick canceled() {
+			return new FileDialogPick(FileDialogPickKind.CANCELED, null);
+		}
+
+		private static FileDialogPick failed() {
+			return new FileDialogPick(FileDialogPickKind.FAILED, null);
+		}
+
+		private boolean isPicked() {
+			return kind == FileDialogPickKind.PICKED && path != null;
+		}
+
+		private boolean isCanceled() {
+			return kind == FileDialogPickKind.CANCELED;
+		}
+	}
+
+	private static FileDialogPick openTinyFileDialog(String title, int mode, String defaultFile) {
 		try {
 			String initialDir = null;
 			Path initial = lastNativeDialogDir;
@@ -411,25 +440,24 @@ public final class WwImportExportScreen extends Screen {
 					chosen = TinyFileDialogs.tinyfd_openFileDialog(title, defaultPath, filterPatterns, filterDesc, false);
 				}
 			}
-			if (chosen == null || chosen.isBlank()) {
-				return null;
-			}
+			if (chosen == null || chosen.isBlank()) return FileDialogPick.canceled();
 			Path picked = Path.of(chosen);
 			Path parent = picked.toAbsolutePath().getParent();
 			if (parent != null) {
 				lastNativeDialogDir = parent;
 			}
-			return picked;
+			return FileDialogPick.picked(picked);
 		} catch (Throwable ignored) {
-			return null;
+			return FileDialogPick.failed();
 		}
 	}
 
-	private static Path openAwtFileDialog(String title, int mode, String defaultFile) {
+	private static FileDialogPick openAwtFileDialog(String title, int mode, String defaultFile) {
 		AtomicReference<Path> chosen = new AtomicReference<>(null);
+		AtomicBoolean canceled = new AtomicBoolean(false);
 		try {
 			if (java.awt.GraphicsEnvironment.isHeadless()) {
-				return null;
+				return FileDialogPick.failed();
 			}
 			EventQueue.invokeAndWait(() -> {
 				Frame owner = new Frame();
@@ -474,6 +502,7 @@ public final class WwImportExportScreen extends Screen {
 					String file = dialog.getFile();
 					String dir = dialog.getDirectory();
 					if (file == null || dir == null) {
+						canceled.set(true);
 						return;
 					}
 					Path picked = Path.of(dir).resolve(file);
@@ -491,9 +520,12 @@ public final class WwImportExportScreen extends Screen {
 				}
 			});
 		} catch (Throwable ignored) {
-			return null;
+			return FileDialogPick.failed();
 		}
-		return chosen.get();
+		Path picked = chosen.get();
+		if (picked != null) return FileDialogPick.picked(picked);
+		if (canceled.get()) return FileDialogPick.canceled();
+		return FileDialogPick.failed();
 	}
 
 	private static Path openSwingFileDialog(String title, int mode, String defaultFile) {

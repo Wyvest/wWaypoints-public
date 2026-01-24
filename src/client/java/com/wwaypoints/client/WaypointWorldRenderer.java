@@ -215,10 +215,6 @@ public final class WaypointWorldRenderer {
 			if (hideActive && hideThreshold <= 0) {
 				return;
 			}
-			WwConfig.WaypointRenderMode mode = cfg.waypointRenderMode != null ? cfg.waypointRenderMode : WwConfig.WaypointRenderMode.ALL;
-			if (mode == WwConfig.WaypointRenderMode.NONE) {
-				return;
-			}
 
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) {
@@ -241,7 +237,7 @@ public final class WaypointWorldRenderer {
 			double fadeOutRange = Math.max(0.0, cfg.waypointFadeOutRange);
 			resetGroupMinDistSq();
 			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, menuTagFilterId);
-			boolean renderBlocks = shouldRenderBlocks();
+			boolean renderBlocks = true;
 
 			for (Waypoint waypoint : waypointManager.getInternal()) {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
@@ -323,7 +319,7 @@ public final class WaypointWorldRenderer {
 					if (minSq != Double.POSITIVE_INFINITY && minSq > groupCollapseDistSq) {
 						continue;
 					}
-					double d = dist;
+					double d = minSq != Double.POSITIVE_INFINITY ? Math.sqrt(minSq) : dist;
 					double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
 					double start = Math.max(0.0, cutoff - 6.0);
 					if (d >= cutoff) {
@@ -828,15 +824,11 @@ public final class WaypointWorldRenderer {
 	}
 
 	private static boolean shouldRenderTextLabels() {
-		WwConfig cfg = CURRENT_CONFIG;
-		WwConfig.WaypointRenderMode mode = cfg != null && cfg.waypointRenderMode != null ? cfg.waypointRenderMode : WwConfig.WaypointRenderMode.ALL;
-		return mode == WwConfig.WaypointRenderMode.ALL || mode == WwConfig.WaypointRenderMode.LABELS_ONLY;
+		return true;
 	}
 
 	private static boolean shouldRenderBlocks() {
-		WwConfig cfg = CURRENT_CONFIG;
-		WwConfig.WaypointRenderMode mode = cfg != null && cfg.waypointRenderMode != null ? cfg.waypointRenderMode : WwConfig.WaypointRenderMode.ALL;
-		return mode == WwConfig.WaypointRenderMode.ALL || mode == WwConfig.WaypointRenderMode.BLOCKS_ONLY;
+		return true;
 	}
 
 	private enum Dir {

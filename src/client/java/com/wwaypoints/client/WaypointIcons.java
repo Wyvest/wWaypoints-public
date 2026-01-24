@@ -1,13 +1,20 @@
 package com.wwaypoints.client;
 
+import com.mojang.blaze3d.opengl.GlSampler;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import com.wwaypoints.wWaypointsClient;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.gui.render.state.BlitRenderState;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
 import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
@@ -20,6 +27,7 @@ import org.joml.Matrix3x2f;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalDouble;
 
 public final class WaypointIcons {
 	private WaypointIcons() {
@@ -28,6 +36,7 @@ public final class WaypointIcons {
 	public static final String AUTOPICK_ICON_ID = "wwaypoints:autopick";
 	public static final Identifier AUTOPICK_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/autopick.png");
 	private static Boolean autopickIconPresent;
+	private static volatile GpuSampler NEAREST_SAMPLER;
 
 	private static final int STACK_CACHE_MAX = 256;
 	private static final Map<String, ItemStack> STACK_CACHE = new LinkedHashMap<>(STACK_CACHE_MAX, 0.75f, true) {
@@ -154,7 +163,8 @@ public final class WaypointIcons {
 					return;
 				}
 			}
-			guiGraphics.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, size, size, size, size, 0xFFFFFFFF);
+			// Ensure pixel-art textures remain crisp (no blurred scaling).
+			blitNearest(guiGraphics, Minecraft.getInstance(), tex, x, y, size, size, 0xFFFFFFFF);
 			return;
 		}
 		ItemStack stack = stack(iconId);
@@ -175,5 +185,75 @@ public final class WaypointIcons {
 			}
 		}
 		guiGraphics.renderItem(stack, x, y);
+	}
+
+	private static GpuSampler nearestSampler() {
+		GpuSampler existing = NEAREST_SAMPLER;
+		if (existing != null) {
+			return existing;
+		}
+		synchronized (WaypointIcons.class) {
+			existing = NEAREST_SAMPLER;
+			if (existing != null) {
+				return existing;
+			}
+			NEAREST_SAMPLER = new GlSampler(
+				AddressMode.CLAMP_TO_EDGE,
+				AddressMode.CLAMP_TO_EDGE,
+				FilterMode.NEAREST,
+				FilterMode.NEAREST,
+				1,
+				OptionalDouble.empty()
+			);
+			return NEAREST_SAMPLER;
+		}
+	}
+
+	private static void blitNearest(GuiGraphics g, Minecraft mc, Identifier tex, int x, int y, int w, int h, int argb) {
+		if (g == null || tex == null) {
+			return;
+		}
+		if (mc == null) {
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
+			return;
+		}
+		GuiRenderState renderState;
+		try {
+			renderState = ((GuiGraphicsAccessor) (Object) g).wwaypoints$getGuiRenderState();
+		} catch (Throwable t) {
+			renderState = null;
+		}
+		if (renderState == null) {
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
+			return;
+		}
+		AbstractTexture texture;
+		try {
+			texture = mc.getTextureManager().getTexture(tex);
+		} catch (Throwable t) {
+			texture = null;
+		}
+		if (texture == null || texture.getTextureView() == null) {
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
+			return;
+		}
+
+		TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(), nearestSampler());
+		renderState.submitBlitToCurrentLayer(new BlitRenderState(
+			RenderPipelines.GUI_TEXTURED,
+			setup,
+			new Matrix3x2f(g.pose()),
+			x,
+			y,
+			x + w,
+			y + h,
+			0.0f,
+			1.0f,
+			0.0f,
+			1.0f,
+			argb,
+			null,
+			null
+		));
 	}
 }

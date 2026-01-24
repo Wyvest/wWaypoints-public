@@ -137,11 +137,7 @@ public class WwConfigStorage {
 		} else if (cfg.labelIconFallbackId.length() > 128) {
 			cfg.labelIconFallbackId = cfg.labelIconFallbackId.substring(0, 128);
 		}
-		if (cfg.labelTextDefaultName == null) {
-			cfg.labelTextDefaultName = "";
-		} else if (cfg.labelTextDefaultName.length() > 128) {
-			cfg.labelTextDefaultName = cfg.labelTextDefaultName.substring(0, 128);
-		}
+		cfg.labelTextDefaultName = sanitizeLabelTextDefaultName(cfg.labelTextDefaultName);
 		if (cfg.targetIgnoresFoliage == null) {
 			cfg.targetIgnoresFoliage = true;
 		}
@@ -201,7 +197,7 @@ public class WwConfigStorage {
 		}
 
 		if (cfg.perWaypointEditor != null && cfg.perWaypointEditor.quickLabelFadeRange == null) {
-			cfg.perWaypointEditor.quickLabelFadeRange = true;
+			cfg.perWaypointEditor.quickLabelFadeRange = false;
 		}
 
 		// Hidden is no longer a valid display mode (it is a stored tag instead). Clamp legacy configs.
@@ -219,6 +215,47 @@ public class WwConfigStorage {
 		}
 		if (cfg.hopliteAutoPickAppearance != null && cfg.hopliteAutoPickAppearance.displayMode == Waypoint.DisplayMode.HIDDEN) {
 			cfg.hopliteAutoPickAppearance.displayMode = Waypoint.DisplayMode.BOTH;
+		}
+
+		sanitizeTypeDefaultEyeOffsets(cfg);
+	}
+
+	private static String sanitizeLabelTextDefaultName(String raw) {
+		if (raw == null) {
+			return "";
+		}
+		String s = raw.trim();
+		if (s.length() > 128) {
+			s = s.substring(0, 128);
+		}
+		// Defensive: some Minecraft edit boxes render "<...>" placeholders; never persist them as real values.
+		if (s.equalsIgnoreCase("<default name>") || s.equalsIgnoreCase("<default empty>")) {
+			return "";
+		}
+		return s;
+	}
+
+	private static void sanitizeTypeDefaultEyeOffsets(WwConfig cfg) {
+		if (cfg == null) {
+			return;
+		}
+		float min = 0.0f;
+		float max = 10.0f;
+		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.labelEyeOffset != null) {
+			Float v = cfg.singleWaypointDefaults.labelEyeOffset;
+			if (v == null || !Float.isFinite(v)) {
+				cfg.singleWaypointDefaults.labelEyeOffset = null;
+			} else {
+				cfg.singleWaypointDefaults.labelEyeOffset = Math.max(min, Math.min(max, v));
+			}
+		}
+		if (cfg.clumpDefaults != null && cfg.clumpDefaults.labelEyeOffset != null) {
+			Float v = cfg.clumpDefaults.labelEyeOffset;
+			if (v == null || !Float.isFinite(v)) {
+				cfg.clumpDefaults.labelEyeOffset = null;
+			} else {
+				cfg.clumpDefaults.labelEyeOffset = Math.max(min, Math.min(max, v));
+			}
 		}
 	}
 

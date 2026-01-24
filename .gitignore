@@ -36,6 +36,9 @@ run/
 downloads/
 runClient_fail.log
 runClient*.log
+cmdstart-test.txt
+err-test.txt
+out-test.txt
 
 # java
 

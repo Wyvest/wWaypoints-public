@@ -139,6 +139,8 @@ public class WwConfig {
 		/** Null means "use global default". */
 		public Float iconScale = null;
 		/** Null means "use global default". */
+		public Float labelEyeOffset = null;
+		/** Null means "use global default". */
 		public Float labelFadeStartBlocks = null;
 		/** Null means "use global default". */
 		public Float labelFadeEndBlocks = null;
@@ -197,13 +199,13 @@ public class WwConfig {
 	public Boolean hopliteAutoPickDeleteOnArrivalDefault = null;
 
 	public static final class PerWaypointEditorCustomization {
-		public boolean quickShowDistance = true;
-		public Boolean quickLabelFadeRange = null;
-		public boolean quickLabelScale = true;
+		public boolean quickShowDistance = false;
+		public Boolean quickLabelFadeRange = false;
+		public boolean quickLabelScale = false;
 		public boolean quickBlockThroughWalls = true;
 		public boolean quickOutlineOpacity = true;
 		public boolean quickFillOpacity = true;
-		public boolean quickOutlineThickness = true;
+		public boolean quickOutlineThickness = false;
 		public boolean quickGroupCollapse = true;
 		public boolean quickGroupCollapseDistance = true;
 	}

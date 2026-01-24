@@ -788,7 +788,7 @@ public class wWaypointsClient implements ClientModInitializer {
 					Component msg = waypointsHidden
 						? (threshold <= 0
 							? Component.literal("Hiding all waypoints")
-							: Component.literal("Hiding Waypoints " + threshold + "+m away"))
+							: Component.literal("Hiding waypoints " + threshold + "+ blocks away"))
 						: Component.literal("Showing waypoints");
 					Component styled = msg.copy().withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
 					// Single-line "subtitle-style" feedback (actionbar), no title/subtitle overlay.
@@ -2292,6 +2292,14 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypoint.setLabelType(lt);
 		}
 
+		String name = waypoint.getName();
+		if (name == null || name.isBlank()) {
+			String def = cfg != null ? cfg.labelTextDefaultName : "";
+			if (def != null && !def.isBlank()) {
+				waypoint.setName(def);
+			}
+		}
+
 		if (useLabelStylistDefaults) {
 			waypoint.clearShowDistanceOverride();
 		} else {
@@ -2309,6 +2317,25 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypoint.setIconScaleOverride(defaults.iconScale);
 		} else {
 			waypoint.clearIconScaleOverride();
+		}
+
+		if (waypoint.getType() != Waypoint.Type.GROUP) {
+			if (defaults.overrideLabelStylist
+				&& defaults.labelFadeStartBlocks != null
+				&& defaults.labelFadeEndBlocks != null
+				&& Float.isFinite(defaults.labelFadeStartBlocks)
+				&& Float.isFinite(defaults.labelFadeEndBlocks)) {
+				float start = Math.max(0.0f, defaults.labelFadeStartBlocks);
+				float end = Math.max(0.0f, defaults.labelFadeEndBlocks);
+				if (start < end) {
+					float tmp = start;
+					start = end;
+					end = tmp;
+				}
+				waypoint.setLabelFadeRangeOverride(start, end);
+			} else {
+				waypoint.clearLabelFadeRangeOverride();
+			}
 		}
 
 		WwConfig.DefaultColorRule rule = defaults.colorRule != null ? defaults.colorRule : WwConfig.DefaultColorRule.RANDOM;
@@ -3142,7 +3169,9 @@ public class wWaypointsClient implements ClientModInitializer {
 					saveWaypoints();
 					return QuickWaypointTapResult.MOVED_INTO_CLUMP;
 				}
-				cacheQuickWaypointForSession(quickKey, existing);
+				if (quickKey != null) {
+					QUICK_WAYPOINT_SESSION_CACHE.remove(quickKey);
+				}
 				waypointManager.removeWaypoint(existing);
 				saveWaypoints();
 				return QuickWaypointTapResult.REMOVED_NORMAL;
@@ -3164,12 +3193,8 @@ public class wWaypointsClient implements ClientModInitializer {
 			return QuickWaypointTapResult.ADDED_TO_CLUMP;
 		}
 
-		QuickWaypointSnapshot cached = quickKey != null ? QUICK_WAYPOINT_SESSION_CACHE.remove(quickKey) : null;
-		if (cached != null) {
-			switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
-			restoreQuickWaypointFromSession(pos, cached);
-			saveWaypoints();
-			return QuickWaypointTapResult.RESTORED_NORMAL;
+		if (quickKey != null) {
+			QUICK_WAYPOINT_SESSION_CACHE.remove(quickKey);
 		}
 
 		switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();

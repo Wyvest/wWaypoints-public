@@ -131,6 +131,7 @@ public class WaypointListScreen extends Screen {
 	private String createHintZ;
 	private boolean createHintsActive;
 	private static final int HINT_TEXT_RGB = 0xFF575757;
+	private static final Component SLIDER_RIGHT_CLICK_HINT = Component.literal("Right click to set value.");
 	private GlassyDropdown<DimensionOption> dimensionButton;
 	private DimensionOption menuDimension;
 	private AbstractWidget tagFilterButton;
@@ -692,34 +693,6 @@ public class WaypointListScreen extends Screen {
 		detailsScroll = 0.0;
 		settingsRowGap = rowGap;
 
-		blockHeaderWidget = new SectionHeaderWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), 20, "Block");
-		addRenderableWidget(blockHeaderWidget);
-		registerDetailsScrollWidget(blockHeaderWidget, DetailsColumn.FULL);
-
-		blockToggleRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Block", this::isBlockEnabled, this::toggleBlockEnabled);
-		addRenderableWidget(blockToggleRow);
-		registerDetailsScrollWidget(blockToggleRow, DetailsColumn.FULL);
-
-		throughWallsRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Render Through Walls", this::getCurrentEditRenderThroughWallsEffective, this::toggleRenderThroughBlocks);
-		addRenderableWidget(throughWallsRow);
-		registerDetailsScrollWidget(throughWallsRow, DetailsColumn.FULL);
-
-		outlineThicknessSlider = new RangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
-			this::getSelectedOutlineThickness,
-			this::setSelectedOutlineThickness,
-			0.5f,
-			6.0f,
-			0.1f,
-			this::outlineThicknessLabel,
-			wWaypointsClient.getConfig().outlineThickness
-		);
-		addRenderableWidget(outlineThicknessSlider);
-		registerDetailsScrollWidget(outlineThicknessSlider, DetailsColumn.FULL);
-
-		settingsGroupSpacer = new SpacerWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), Math.max(14, rowGap + 10));
-		addRenderableWidget(settingsGroupSpacer);
-		registerDetailsScrollWidget(settingsGroupSpacer, DetailsColumn.FULL);
-
 		labelHeaderWidget = new SectionHeaderWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), 20, "Label");
 		addRenderableWidget(labelHeaderWidget);
 		registerDetailsScrollWidget(labelHeaderWidget, DetailsColumn.FULL);
@@ -785,6 +758,34 @@ public class WaypointListScreen extends Screen {
 		);
 		addRenderableWidget(labelFadeRangeSlider);
 		registerDetailsScrollWidget(labelFadeRangeSlider, DetailsColumn.FULL);
+
+		settingsGroupSpacer = new SpacerWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), Math.max(14, rowGap + 10));
+		addRenderableWidget(settingsGroupSpacer);
+		registerDetailsScrollWidget(settingsGroupSpacer, DetailsColumn.FULL);
+
+		blockHeaderWidget = new SectionHeaderWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), 20, "Block");
+		addRenderableWidget(blockHeaderWidget);
+		registerDetailsScrollWidget(blockHeaderWidget, DetailsColumn.FULL);
+
+		blockToggleRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Block", this::isBlockEnabled, this::toggleBlockEnabled);
+		addRenderableWidget(blockToggleRow);
+		registerDetailsScrollWidget(blockToggleRow, DetailsColumn.FULL);
+
+		throughWallsRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Render Through Walls", this::getCurrentEditRenderThroughWallsEffective, this::toggleRenderThroughBlocks);
+		addRenderableWidget(throughWallsRow);
+		registerDetailsScrollWidget(throughWallsRow, DetailsColumn.FULL);
+
+		outlineThicknessSlider = new RangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
+			this::getSelectedOutlineThickness,
+			this::setSelectedOutlineThickness,
+			0.5f,
+			6.0f,
+			0.1f,
+			this::outlineThicknessLabel,
+			wWaypointsClient.getConfig().outlineThickness
+		);
+		addRenderableWidget(outlineThicknessSlider);
+		registerDetailsScrollWidget(outlineThicknessSlider, DetailsColumn.FULL);
 
 		snapshotDetailsDesiredVisibility();
 		layoutDetailsScrollWidgets();
@@ -2828,6 +2829,9 @@ public class WaypointListScreen extends Screen {
 		currentValue = Mth.clamp(value, 0.0f, 1.0f);
 		currentColorRgb = ColorUtil.hsvToRgb(currentHueDeg, currentSaturation, currentValue) & 0xFFFFFF;
 		if (applyToSelected && selected != null) {
+			if (selected.isLocked()) {
+				return;
+			}
 			pushUndoStateForEditIfNeeded();
 			selected.setColorHsv(currentHueDeg, currentSaturation, currentValue);
 			if (selected.getType() == Waypoint.Type.CLUMP) {
@@ -2927,6 +2931,7 @@ public class WaypointListScreen extends Screen {
 
 	private void updateActionButtons() {
 		boolean hasSelection = selected != null;
+		boolean selectionLocked = hasSelection && selected.isLocked();
 		boolean multiEditing = multiSelectedIds.size() > 1;
 		Waypoint.Type selectedType = hasSelection ? selected.getType() : null;
 		Waypoint.LabelType labelType = getCurrentEditLabelType();
@@ -2957,11 +2962,11 @@ public class WaypointListScreen extends Screen {
 		xField.visible = showCoords;
 		yField.visible = showCoords;
 		zField.visible = showCoords;
-		xField.active = showCoords && coordsEditable;
-		yField.active = showCoords && coordsEditable;
-		zField.active = showCoords && coordsEditable;
+		xField.active = showCoords && coordsEditable && !selectionLocked;
+		yField.active = showCoords && coordsEditable && !selectionLocked;
+		zField.active = showCoords && coordsEditable && !selectionLocked;
 		nameField.visible = !multiEditing;
-		nameField.active = !multiEditing;
+		nameField.active = !multiEditing && !selectionLocked;
 
 		int btnH = createButton != null ? createButton.getHeight() : 20;
 		int actionGap = 8;
@@ -3142,13 +3147,25 @@ public class WaypointListScreen extends Screen {
 
 		if (showDistanceRow != null) {
 			showDistanceRow.visible = showQuickShowDistance;
-			showDistanceRow.active = showQuickShowDistance && labelEnabled && !lockLabelSettings;
+			showDistanceRow.active = showQuickShowDistance && labelEnabled && !lockLabelSettings && !selectionLocked;
 		}
 
 		if (labelFadeRangeSlider != null) {
 			boolean showFade = showQuickLabelFadeRange && selectedType != Waypoint.Type.GROUP;
 			labelFadeRangeSlider.visible = showFade;
-			labelFadeRangeSlider.active = showFade && labelEnabled && !lockLabelSettings && (selected == null || !selected.isLocked());
+			labelFadeRangeSlider.active = showFade && labelEnabled && !lockLabelSettings && !selectionLocked;
+		}
+
+		if (selectionLocked) {
+			for (AbstractWidget widget : detailsScrollWidgets) {
+				if (widget == null || !widget.visible) {
+					continue;
+				}
+				if (widget == createButton || widget == deleteButton) {
+					continue;
+				}
+				widget.active = false;
+			}
 		}
 
 		snapshotDetailsDesiredVisibility();
@@ -3850,7 +3867,7 @@ public class WaypointListScreen extends Screen {
 			}
 		}
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-			boolean allowDetailsEditing = multiSelectedIds.size() <= 1;
+			boolean allowDetailsEditing = multiSelectedIds.size() <= 1 && (selected == null || !selected.isLocked());
 			if (allowDetailsEditing) {
 				if (blockOpacityControlsEnabled() && isMouseOverOutlineOpacityHeader(event.x(), event.y())) {
 					outlineOpacityHeaderDrag = true;
@@ -3912,7 +3929,7 @@ public class WaypointListScreen extends Screen {
 		deltaX = deltaX / screenScale;
 		deltaY = deltaY / screenScale;
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-			boolean allowDetailsEditing = multiSelectedIds.size() <= 1;
+			boolean allowDetailsEditing = multiSelectedIds.size() <= 1 && (selected == null || !selected.isLocked());
 			if (allowDetailsEditing) {
 				if (outlineOpacityHeaderDrag) {
 					updateOutlineOpacityFromHeader(event.y(), false);
@@ -3970,7 +3987,7 @@ public class WaypointListScreen extends Screen {
 			return false;
 		}
 		event = new MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		boolean allowDetailsEditing = multiSelectedIds.size() <= 1;
+		boolean allowDetailsEditing = multiSelectedIds.size() <= 1 && (selected == null || !selected.isLocked());
 		if (allowDetailsEditing) {
 			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && fillOpacityHeaderDrag) {
 				fillOpacityHeaderDrag = false;
@@ -4489,6 +4506,25 @@ public class WaypointListScreen extends Screen {
 		if (guiGraphics == null) {
 			return;
 		}
+		if (selected != null && selected.isLocked() && multiSelectedIds.size() <= 1) {
+			for (AbstractWidget widget : detailsScrollWidgets) {
+				if (widget == null || !widget.visible || widget.active) {
+					continue;
+				}
+				if (widget == createButton || widget == deleteButton) {
+					continue;
+				}
+				if (widget.isMouseOver(mouseX, mouseY)) {
+					guiGraphics.setTooltipForNextFrame(Component.literal("Unlock waypoint to edit."), tooltipMouseX, tooltipMouseY);
+					return;
+				}
+			}
+			if (isMouseOverHsvSquare(mouseX, mouseY) || isMouseOverHsvHue(mouseX, mouseY)
+				|| isMouseOverOutlineOpacityHeader(mouseX, mouseY) || isMouseOverFillOpacityHeader(mouseX, mouseY)) {
+				guiGraphics.setTooltipForNextFrame(Component.literal("Unlock waypoint to edit."), tooltipMouseX, tooltipMouseY);
+				return;
+			}
+		}
 		if (iconButton != null && iconButton.visible && iconButton.isHovered()) {
 			guiGraphics.setTooltipForNextFrame(Component.literal("Choose which block icon to render."), tooltipMouseX, tooltipMouseY);
 			return;
@@ -4504,6 +4540,18 @@ public class WaypointListScreen extends Screen {
 		if (labelTypeDropdown != null && labelTypeDropdown.visible && labelTypeDropdown.isHovered()) {
 			guiGraphics.setTooltipForNextFrame(Component.literal("Label Type: Initial, Text, or Icon."), tooltipMouseX, tooltipMouseY);
 			return;
+		}
+		for (AbstractWidget widget : detailsScrollWidgets) {
+			if (widget == null || !widget.visible) {
+				continue;
+			}
+			if (!widget.isMouseOver(mouseX, mouseY)) {
+				continue;
+			}
+			if (widget instanceof AbstractSliderButton || widget instanceof GlassyRangeSlider) {
+				guiGraphics.setTooltipForNextFrame(SLIDER_RIGHT_CLICK_HINT, tooltipMouseX, tooltipMouseY);
+				return;
+			}
 		}
 	}
 

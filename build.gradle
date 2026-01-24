@@ -110,11 +110,13 @@ publishing {
 }
 
 def downloadsDir = file("${System.getProperty('user.home')}/Downloads")
+def releaseJarName = "wWaypoints ${project.version} ${project.minecraft_version}.jar"
 
 tasks.register('copyRemapJarToDownloads', Copy) {
 	dependsOn tasks.named('remapJar')
 	from(tasks.named('remapJar').flatMap { it.archiveFile })
 	into downloadsDir
+	rename { releaseJarName }
 }
 
 tasks.register('buildJarToDownloads') {

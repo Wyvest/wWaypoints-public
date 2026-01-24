@@ -46,6 +46,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class WaypointListScreen extends Screen {
+	public record CreatePreset(String name, int x, Integer y, int z, boolean yAsHint) {}
+
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
 	private static final String TAG_FILTER_ALL = "__all__";
@@ -71,6 +73,7 @@ public class WaypointListScreen extends Screen {
 	private Waypoint selected;
 	private final String initialSelectedId;
 	private final BlockPos initialCreatePos;
+	private final CreatePreset initialCreatePreset;
 	private SelectedSnapshot selectedSnapshot;
 	private boolean dirty;
 	private long lastDirtyAtMs;
@@ -287,9 +290,14 @@ public class WaypointListScreen extends Screen {
 	}
 
 	public WaypointListScreen(String initialSelectedId, BlockPos initialCreatePos) {
+		this(initialSelectedId, initialCreatePos, null);
+	}
+
+	public WaypointListScreen(String initialSelectedId, BlockPos initialCreatePos, CreatePreset initialCreatePreset) {
 		super(Component.literal("Waypoints"));
 		this.initialSelectedId = initialSelectedId;
 		this.initialCreatePos = initialCreatePos;
+		this.initialCreatePreset = initialCreatePreset;
 		LOGGER.info("WaypointListScreen constructor called");
 		try {
 			if (wWaypointsClient.waypointManager != null) {
@@ -879,7 +887,9 @@ public class WaypointListScreen extends Screen {
 				applyCreateCoordHints(wWaypointsClient.standingWaypointPos(this.minecraft.player));
 			}
 		} else if (selected == null && !prevInitialized) {
-			if (initialCreatePos != null) {
+			if (initialCreatePreset != null) {
+				enterCreateModeFromPreset(initialCreatePreset);
+			} else if (initialCreatePos != null) {
 				enterCreateModeAt(initialCreatePos);
 			} else {
 				enterCreateMode(true);
@@ -2321,6 +2331,31 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		applyCreateCoordHints(pos);
+	}
+
+	private void enterCreateModeFromPreset(CreatePreset preset) {
+		enterCreateMode(false);
+		if (preset == null) {
+			return;
+		}
+		suppressFieldUpdates = true;
+		nameField.setValue(preset.name != null ? preset.name : "");
+		xField.setValue(Integer.toString(preset.x));
+		zField.setValue(Integer.toString(preset.z));
+		if (preset.yAsHint) {
+			yField.setValue("");
+			if (this.minecraft != null && this.minecraft.player != null) {
+				applyCreateCoordHints(wWaypointsClient.standingWaypointPos(this.minecraft.player));
+			} else {
+				applyCreateCoordHints(new BlockPos(preset.x, 64, preset.z));
+			}
+		} else {
+			clearCreateCoordHints();
+			int yy = preset.y != null ? preset.y : 64;
+			yField.setValue(Integer.toString(yy));
+		}
+		suppressFieldUpdates = false;
+		updateActionButtons();
 	}
 
 	private void clearCreateCoordHints() {

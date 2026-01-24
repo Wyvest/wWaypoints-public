@@ -776,7 +776,7 @@ public final class WaypointOverlayLabelRenderer {
 				AddressMode.CLAMP_TO_EDGE,
 				AddressMode.CLAMP_TO_EDGE,
 				FilterMode.NEAREST,
-				FilterMode.LINEAR,
+				FilterMode.NEAREST,
 				1,
 				OptionalDouble.empty()
 			);

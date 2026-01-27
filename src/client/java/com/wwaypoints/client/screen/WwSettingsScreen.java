@@ -65,7 +65,6 @@ public class WwSettingsScreen extends Screen {
 		DEFAULTS_GROUP("Groups"),
 		QUICK_SETTINGS("Quick Settings"),
 		TEMPLATES("Templates"),
-		TEMPLATES_TAGS("Tags"),
 		HOPLITE("Hoplite"),
 		HOPLITE_EXTRAS("Extras"),
 		IMPORT("Import / Export");
@@ -81,18 +80,6 @@ public class WwSettingsScreen extends Screen {
 	private record SidebarEntry(Page page, int indentLevel) {}
 	private record SidebarRow(Page page, int x, int y, int w, int h, int indentLevel) {}
 	private record RowText(int y, String label, String description, int x, int w, int labelColor, int descColor) {}
-
-	private static final class TagsContextAction {
-		private final String label;
-		private final boolean destructive;
-		private final Runnable action;
-
-		private TagsContextAction(String label, boolean destructive, Runnable action) {
-			this.label = label;
-			this.destructive = destructive;
-			this.action = action;
-		}
-	}
 
 	private static final class TemplatesContextAction {
 		private final String label;
@@ -116,7 +103,6 @@ public class WwSettingsScreen extends Screen {
 			new SidebarEntry(Page.DEFAULTS_GROUP, 1),
 			new SidebarEntry(Page.QUICK_SETTINGS, 0),
 			new SidebarEntry(Page.TEMPLATES, 0),
-			new SidebarEntry(Page.TEMPLATES_TAGS, 0),
 			new SidebarEntry(Page.HOPLITE, 0),
 			new SidebarEntry(Page.HOPLITE_EXTRAS, 0),
 			new SidebarEntry(Page.IMPORT, 0)
@@ -200,39 +186,6 @@ public class WwSettingsScreen extends Screen {
 	private int templatesDragStartIdx;
 	private int templatesDragLastIdx;
 	private double templatesDragStartY;
-
-	// Templates > Tags page state
-	private String tagsManageId = "__none__";
-	private String tagsCreateText = "";
-	private String tagsRenameText = "";
-
-	// Templates > Tags page state (new manager UI)
-	private List<WwConfig.CustomTag> tagsCustom = List.of();
-	private int tagsCustomScrollRow;
-	private String tagsCustomSelectedId;
-	private int tagsCustomListX;
-	private int tagsCustomListY;
-	private int tagsCustomListW;
-	private int tagsCustomListH;
-	private int tagsCustomVisibleRows;
-	private int tagsCustomRowH;
-
-	private boolean tagsCustomContextMenuOpen;
-	private int tagsCustomContextMenuX;
-	private int tagsCustomContextMenuY;
-	private String tagsCustomContextMenuTagId;
-	private final List<TagsContextAction> tagsCustomContextMenuActions = new ArrayList<>();
-
-	private EditBox tagsCustomEditBox;
-	private String tagsCustomEditingId;
-	private boolean tagsCustomEditingNew;
-	private enum TagsCustomEditFinish { ENTER, CLICK_OUT }
-	private boolean tagsCustomDragActive;
-	private boolean tagsCustomDragMoved;
-	private int tagsCustomDragStartIdx;
-	private int tagsCustomDragLastIdx;
-	private double tagsCustomDragStartY;
-	private long tagsCustomDragStartAtMs;
 
 	// Waypoints > Label stylist page state (embedded preview + left-scroll controls)
 	private static final int[] STYLIST_PREVIEW_DISTANCES = new int[] { 10, 50, 200, 1000, 10_000, 100_000 };
@@ -487,9 +440,6 @@ public class WwSettingsScreen extends Screen {
 				renderTemplatesList(guiGraphics, mx, my);
 				renderTemplatesContextMenu(guiGraphics, mx, my);
 			}
-			if (page == Page.TEMPLATES_TAGS) {
-				renderTagsCustomList(guiGraphics, mx, my);
-			}
 			renderRowTextsWrapped(guiGraphics);
 			for (var child : this.children()) {
 				if (child instanceof AbstractWidget w && contentBaseY.containsKey(w)) {
@@ -497,9 +447,6 @@ public class WwSettingsScreen extends Screen {
 						r.render(guiGraphics, mx, my, delta);
 					}
 				}
-			}
-			if (page == Page.TEMPLATES_TAGS) {
-				renderTagsCustomContextMenu(guiGraphics, mx, my);
 			}
 		}
 		guiGraphics.disableScissor();
@@ -608,87 +555,6 @@ public class WwSettingsScreen extends Screen {
 				return true;
 			}
 		}
-		if (page == Page.TEMPLATES_TAGS) {
-			// Clicking outside the rename field should immediately end editing.
-			if (tagsCustomEditingId != null && tagsCustomEditBox != null && tagsCustomEditBox.visible && tagsCustomEditBox.isFocused()) {
-				boolean overEdit = tagsCustomEditBox.isMouseOver(scaled.x(), scaled.y());
-				if (!overEdit) {
-					boolean ended = finishTagsCustomEdit(TagsCustomEditFinish.CLICK_OUT);
-					if (ended) {
-						// Re-run click handling after committing/cancelling so the click can interact with the UI.
-						return mouseClicked(event, doubleClick);
-					}
-				}
-			}
-
-			// Left-clicking directly on the edit box should be handled by the widget (focus/selection).
-			if (scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT
-				&& tagsCustomEditBox != null
-				&& tagsCustomEditBox.visible
-				&& tagsCustomEditBox.isMouseOver(scaled.x(), scaled.y())) {
-				// Let the edit box consume the click.
-			} else {
-				if (tagsCustomContextMenuOpen && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-					if (handleTagsCustomContextMenuClick(scaled.x(), scaled.y())) {
-						return true;
-					}
-					if (!isMouseOverTagsCustomContextMenu(scaled.x(), scaled.y())) {
-						closeTagsCustomContextMenu();
-					}
-				}
-
-				boolean overList = isMouseOverTagsCustomList(scaled.x(), scaled.y());
-				if (overList) {
-					int idx = tagsCustomIndexAt(scaled.x(), scaled.y());
-					WwConfig.CustomTag tag = (idx >= 0 && idx < tagsCustom.size()) ? tagsCustom.get(idx) : null;
-					String tagId = tag != null ? tag.id : null;
-
-					// Right-click anywhere on the row opens the context menu reliably.
-					if (scaled.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-						closeTagsCustomContextMenu();
-						tagsCustomSelectedId = tagId;
-						if (tagId != null) {
-							openTagsCustomContextMenu(tagId, (int) scaled.x(), (int) scaled.y());
-						}
-						return true; // swallow (no click-through)
-					}
-
-					if (scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-						tagsCustomSelectedId = tagId;
-						if (tagId != null) {
-							// Also allow left-clicking a small hit area on the right edge to open the menu.
-							int listY0 = tagsCustomListY - contentScroll;
-							int row = idx - tagsCustomScrollRow;
-							int rowY0 = listY0 + row * tagsCustomRowH;
-							int menuHitW = 26;
-							int menuHitX0 = tagsCustomListX + tagsCustomListW - menuHitW;
-							boolean hitMenu = scaled.x() >= menuHitX0
-								&& scaled.x() <= tagsCustomListX + tagsCustomListW
-								&& scaled.y() >= rowY0
-								&& scaled.y() <= rowY0 + tagsCustomRowH;
-							if (hitMenu) {
-								closeTagsCustomContextMenu();
-								openTagsCustomContextMenu(tagId, (int) scaled.x(), (int) scaled.y());
-								return true;
-							}
-							if (tagsCustomEditingId == null && !doubleClick) {
-								tagsCustomDragActive = true;
-								tagsCustomDragMoved = false;
-								tagsCustomDragStartIdx = idx;
-								tagsCustomDragLastIdx = idx;
-								tagsCustomDragStartY = scaled.y();
-								tagsCustomDragStartAtMs = System.currentTimeMillis();
-							}
-							if (doubleClick) {
-								startTagsCustomRename(tagId);
-							}
-						}
-						return true; // swallow (no click-through)
-					}
-					return true;
-				}
-			}
-		}
 		return runWithScrollableWidgetsDisabledIfOutside(scaled.y(), () -> super.mouseClicked(scaled, doubleClick));
 	}
 
@@ -699,11 +565,6 @@ public class WwSettingsScreen extends Screen {
 		if (page == Page.TEMPLATES && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
 			templatesDragActive = false;
 			templatesDragMoved = false;
-		}
-		if (page == Page.TEMPLATES_TAGS && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-			tagsCustomDragActive = false;
-			tagsCustomDragMoved = false;
-			tagsCustomDragStartAtMs = 0L;
 		}
 		if (page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
 			stylistHsvDragSv = false;
@@ -728,27 +589,6 @@ public class WwSettingsScreen extends Screen {
 					return true;
 				}
 				maybeAutoScrollTemplatesForDrag(scaled.y());
-			}
-		}
-		if (page == Page.TEMPLATES_TAGS && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && tagsCustomDragActive && tagsCustomSelectedId != null) {
-			int idx = tagsCustomIndexForDrag(scaled.y());
-			if (idx >= 0) {
-				if (!tagsCustomDragMoved) {
-					long elapsedMs = tagsCustomDragStartAtMs > 0L ? (System.currentTimeMillis() - tagsCustomDragStartAtMs) : 0L;
-					double dy = Math.abs(scaled.y() - tagsCustomDragStartY);
-					// Avoid accidental reorders: require a slightly larger movement and a short hold.
-					if (dy > 10.0 && elapsedMs > 75L) {
-						tagsCustomDragMoved = true;
-					} else {
-						return true;
-					}
-				}
-				if (tagsCustomDragMoved && idx != tagsCustomDragLastIdx) {
-					moveCustomTagToIndex(tagsCustomSelectedId, idx);
-					tagsCustomDragLastIdx = idx;
-					return true;
-				}
-				maybeAutoScrollTagsCustomForDrag(scaled.y());
 			}
 		}
 		if (page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
@@ -792,12 +632,6 @@ public class WwSettingsScreen extends Screen {
 			templatesScrollRow = Mth.clamp(templatesScrollRow - (int) Math.signum(deltaY), 0, maxRow);
 			return true;
 		}
-		if (page == Page.TEMPLATES_TAGS && isMouseOverTagsCustomList(mx, my) && tagsCustom.size() > tagsCustomVisibleRows) {
-			closeTagsCustomContextMenu();
-			int maxRow = Math.max(0, tagsCustom.size() - tagsCustomVisibleRows);
-			tagsCustomScrollRow = Mth.clamp(tagsCustomScrollRow - (int) Math.signum(deltaY), 0, maxRow);
-			return true;
-		}
 		if (contentMaxScroll > 0) {
 			int step = 12;
 			contentScroll = Mth.clamp(contentScroll - (int) Math.round(deltaY * step), 0, contentMaxScroll);
@@ -809,24 +643,6 @@ public class WwSettingsScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (page == Page.TEMPLATES_TAGS && event != null) {
-			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
-				if (tagsCustomEditingId != null) {
-					cancelTagsCustomEdit();
-					return true;
-				}
-				if (tagsCustomContextMenuOpen) {
-					closeTagsCustomContextMenu();
-					return true;
-				}
-			}
-			if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
-				if (tagsCustomEditingId != null && tagsCustomEditBox != null && tagsCustomEditBox.visible && tagsCustomEditBox.isFocused()) {
-					finishTagsCustomEdit(TagsCustomEditFinish.ENTER);
-					return true;
-				}
-			}
-		}
 		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && templatesContextMenuOpen) {
 			closeTemplatesContextMenu();
 			return true;
@@ -1045,7 +861,6 @@ public class WwSettingsScreen extends Screen {
 			case DEFAULTS_GROUP -> buildDefaultsTypePage(startY, btnH, rowGap, DefaultsKind.GROUP);
 			case QUICK_SETTINGS -> buildQuickControlsPage(startY, btnH, rowGap);
 			case TEMPLATES -> buildTemplatesEmbeddedPage(startY, btnH, rowGap);
-			case TEMPLATES_TAGS -> buildTagsOverhaulPage(startY, btnH, rowGap);
 			case HOPLITE -> buildHoplitePage(startY, btnH, rowGap);
 			case HOPLITE_EXTRAS -> buildHopliteExtrasPage(startY, btnH, rowGap);
 			case IMPORT -> buildImportPage(startY, btnH, rowGap);
@@ -1057,7 +872,7 @@ public class WwSettingsScreen extends Screen {
 			return false;
 		}
 		return switch (page) {
-			case DEFAULTS, TEMPLATES, TEMPLATES_TAGS, IMPORT -> false;
+			case DEFAULTS, TEMPLATES, IMPORT -> false;
 			default -> true;
 		};
 	}
@@ -1117,7 +932,6 @@ public class WwSettingsScreen extends Screen {
 			}
 			case DEFAULTS_GROUP -> {
 				cfg.groupDefaults = defaults.groupDefaults;
-				cfg.groupCollapseEnabledByDefault = defaults.groupCollapseEnabledByDefault;
 				cfg.groupCollapseDistance = defaults.groupCollapseDistance;
 			}
 			case QUICK_SETTINGS -> cfg.perWaypointEditor = defaults.perWaypointEditor;
@@ -1318,20 +1132,6 @@ public class WwSettingsScreen extends Screen {
 			y += 10;
 			y = addHeader(y, "Properties");
 			if (cfg != null) {
-				y = addToggleRow(
-					y,
-					btnH,
-					rowGap,
-					"Collapse group",
-					"When ON, group members collapse into the group label beyond the group collapse distance.",
-					() -> cfg.groupCollapseEnabledByDefault,
-					v -> {
-						cfg.groupCollapseEnabledByDefault = v;
-						wWaypointsClient.saveConfig();
-					},
-					true
-				);
-
 				AbstractSliderButton groupCollapseDistanceSlider = new RangedFloatSlider(0, 0, 10, btnH,
 					() -> cfg.groupCollapseDistance,
 					v -> {
@@ -1348,8 +1148,8 @@ public class WwSettingsScreen extends Screen {
 					y,
 					btnH,
 					rowGap,
-					"Group Collapse Distance",
-					"Beyond this distance, group members collapse into the group label (when Collapse group is ON).",
+					"Collapse Distance",
+					"Beyond this distance, group members collapse into the group label.",
 					groupCollapseDistanceSlider
 				);
 			}
@@ -1775,36 +1575,6 @@ public class WwSettingsScreen extends Screen {
 			},
 			true
 		);
-
-		y += 6;
-		y = addHeader(y, "Properties");
-		y = addToggleRow(
-			y,
-			btnH,
-			rowGap,
-			"Group Collapse",
-			"Show the Collapse Group quick setting when editing a group.",
-			() -> cfg.perWaypointEditor.quickGroupCollapse,
-			v -> {
-				cfg.perWaypointEditor.quickGroupCollapse = v;
-				wWaypointsClient.saveConfig();
-			},
-			true
-		);
-
-		y = addToggleRow(
-			y,
-			btnH,
-			rowGap,
-			"Group Collapse Distance",
-			"Show the Collapse Distance quick setting when editing a group.",
-			() -> cfg.perWaypointEditor.quickGroupCollapseDistance,
-			v -> {
-				cfg.perWaypointEditor.quickGroupCollapseDistance = v;
-				wWaypointsClient.saveConfig();
-			},
-			true
-		);
 	}
 
 	private void buildTemplatesEmbeddedPage(int startY, int btnH, int rowGap) {
@@ -1844,677 +1614,6 @@ public class WwSettingsScreen extends Screen {
 		rename.active = ok;
 		editGroup.active = ok;
 		delete.active = ok;
-	}
-
-	private void buildTagsOverhaulPage(int startY, int btnH, int rowGap) {
-		int y = startY;
-		y = addHeader(y, "Tags");
-
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg == null) {
-			return;
-		}
-
-		y = addHeader(y, "Functionality");
-		y = addToggleRow(
-			y,
-			btnH,
-			rowGap,
-			"Only show selected tag",
-			"When ON, the Waypoints menu tag filter persists after closing and also filters in-world rendering.",
-			() -> cfg.onlyShowSelectedTag,
-			v -> {
-				cfg.onlyShowSelectedTag = v;
-				if (!cfg.onlyShowSelectedTag) {
-					cfg.waypointMenuTagFilterId = "__all__";
-				}
-				wWaypointsClient.saveConfig();
-			},
-			true
-		);
-
-		y += 10;
-		y = addHeader(y, "Built-in tags");
-		y = addToggleRow(
-			y,
-			btnH,
-			rowGap,
-			"Single",
-			"Show the Single tag in the Waypoints filter list.",
-			() -> cfg.showBuiltinTagSingle,
-			v -> {
-				cfg.showBuiltinTagSingle = v;
-				wWaypointsClient.saveConfig();
-			},
-			true
-		);
-		y = addToggleRow(
-			y,
-			btnH,
-			rowGap,
-			"Clumps",
-			"Show the Clumps tag in the Waypoints filter list.",
-			() -> cfg.showBuiltinTagClumps,
-			v -> {
-				cfg.showBuiltinTagClumps = v;
-				wWaypointsClient.saveConfig();
-			},
-			true
-		);
-		y = addToggleRow(
-			y,
-			btnH,
-			rowGap,
-			"Label Only",
-			"Show the Label Only tag in the Waypoints filter list.",
-			() -> cfg.showBuiltinTagLabelOnly,
-			v -> {
-				cfg.showBuiltinTagLabelOnly = v;
-				wWaypointsClient.saveConfig();
-			},
-			true
-		);
-		y = addToggleRow(
-			y,
-			btnH,
-			rowGap,
-			"Block Only",
-			"Show the Block Only tag in the Waypoints filter list.",
-			() -> cfg.showBuiltinTagBlockOnly,
-			v -> {
-				cfg.showBuiltinTagBlockOnly = v;
-				wWaypointsClient.saveConfig();
-			},
-			true
-		);
-
-		y += 10;
-		y = addHeader(y, "Feature tags");
-		boolean deathEnabled = cfg.deathWaypoints;
-		GlassyButton deathPill = new GlassyButton(0, 0, 10, btnH,
-			Component.literal(deathEnabled ? "Enabled" : "Disabled"),
-			() -> {
-			}
-		);
-		deathPill.active = false;
-		y = addSettingRow(
-			y,
-			btnH,
-			rowGap,
-			"Deaths",
-			deathEnabled ? "Tag is available while Death waypoints are enabled." : "Enable Death waypoints in General to use this tag.",
-			deathPill
-		);
-
-		boolean hopliteEnabled = cfg.hopliteEnabled;
-		GlassyButton hoplitePill = new GlassyButton(0, 0, 10, btnH,
-			Component.literal(hopliteEnabled ? "Enabled" : "Disabled"),
-			() -> {
-			}
-		);
-		hoplitePill.active = false;
-		y = addSettingRow(
-			y,
-			btnH,
-			rowGap,
-			"Hoplite",
-			hopliteEnabled ? "Tag is available while Hoplite features are enabled." : "Enable Hoplite features to use this tag.",
-			hoplitePill
-		);
-
-		y += 10;
-		buildTagsManagerListPage(y, btnH, rowGap);
-	}
-
-	private void buildTagsManagerPage(int startY, int btnH, int rowGap) {
-		final String NONE = "__none__";
-		int y = startY;
-		y = addHeader(y, "Your tags");
-
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg == null) {
-			return;
-		}
-
-		int pad = 14;
-		int introExtra = addRowText(y, "Manage custom tags", "Used for waypoints, clumps, and groups.", panelLeft + pad, panelWidth - pad * 2, btnH);
-		y += btnH + rowGap + 6 + introExtra;
-
-		EditBox create = new EditBox(this.font, 0, 0, 10, btnH, Component.literal("New tag"));
-		create.setHint(Component.literal("New tag..."));
-		create.setValue(tagsCreateText != null ? tagsCreateText : "");
-		create.setResponder(v -> tagsCreateText = v != null ? v : "");
-		y = addSettingRow(y, btnH, rowGap, "New tag", null, create);
-
-		GlassyButton createBtn = new GlassyButton(0, 0, 10, btnH, Component.literal("Create"), () -> {
-			String id = com.wwaypoints.client.WwTagRegistry.create(cfg, tagsCreateText);
-			if (id != null) {
-				tagsManageId = id;
-				tagsRenameText = com.wwaypoints.client.WwTagRegistry.nameForId(cfg, id);
-				tagsCreateText = "";
-				wWaypointsClient.saveConfig();
-				init();
-			}
-		});
-		y = addSettingRow(y, btnH, rowGap, "Create", "Creates a new custom tag.", createBtn);
-		y += 8;
-
-		List<WwConfig.CustomTag> customTags = new ArrayList<>(com.wwaypoints.client.WwTagRegistry.tags(cfg));
-		customTags.removeIf(t -> t == null || t.id == null || t.id.isBlank() || t.name == null || t.name.isBlank());
-		// Preserve config order; users can reorder via drag.
-
-		List<String> manageIds = new ArrayList<>();
-		manageIds.add(NONE);
-		for (WwConfig.CustomTag t : customTags) {
-			manageIds.add(t.id);
-		}
-		if (tagsManageId == null || (!NONE.equals(tagsManageId) && !manageIds.contains(tagsManageId))) {
-			tagsManageId = NONE;
-		}
-
-		GlassyDropdown<String> manage = new GlassyDropdown<>(0, 0, 10, btnH,
-			manageIds,
-			tagsManageId,
-			id -> id != null && id.equals(NONE) ? "(Select tag…)" : com.wwaypoints.client.WwTagRegistry.nameForId(cfg, id),
-			id -> {
-				tagsManageId = id != null ? id : NONE;
-				tagsRenameText = (!NONE.equals(tagsManageId)) ? com.wwaypoints.client.WwTagRegistry.nameForId(cfg, tagsManageId) : "";
-				init();
-			}
-		);
-		y = addSettingRow(y, btnH, rowGap, "Manage", null, manage);
-
-		boolean hasSelection = tagsManageId != null && !NONE.equals(tagsManageId);
-
-		EditBox rename = new EditBox(this.font, 0, 0, 10, btnH, Component.literal("Rename"));
-		rename.setHint(Component.literal("New name..."));
-		rename.setValue(tagsRenameText != null ? tagsRenameText : "");
-		rename.setResponder(v -> tagsRenameText = v != null ? v : "");
-		rename.active = hasSelection;
-		y = addSettingRow(y, btnH, rowGap, "Rename", hasSelection ? null : "Select a tag first.", rename);
-
-		GlassyButton renameBtn = new GlassyButton(0, 0, 10, btnH, Component.literal("Rename"), () -> {
-			if (!hasSelection) {
-				return;
-			}
-			if (com.wwaypoints.client.WwTagRegistry.rename(cfg, tagsManageId, tagsRenameText)) {
-				wWaypointsClient.saveConfig();
-				init();
-			}
-		});
-		renameBtn.active = hasSelection;
-		y = addSettingRow(y, btnH, rowGap, "Apply rename", null, renameBtn);
-
-		GlassyButton deleteBtn = new GlassyButton(0, 0, 10, btnH, Component.literal("Delete tag"), () -> {
-			if (!hasSelection || this.minecraft == null) {
-				return;
-			}
-			ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
-				if (confirmed) {
-					com.wwaypoints.client.WwTagRegistry.delete(cfg, tagsManageId);
-					boolean changed = false;
-					for (com.wwaypoints.client.Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
-						if (wp == null) continue;
-						if (wp.hasCustomTagId(tagsManageId)) {
-							wp.removeCustomTagId(tagsManageId);
-							changed = true;
-						}
-					}
-					tagsManageId = NONE;
-					tagsRenameText = "";
-					wWaypointsClient.saveConfig();
-					if (changed) {
-						wWaypointsClient.saveWaypoints();
-					}
-				}
-				this.minecraft.setScreen(this);
-				init();
-			}, Component.literal("Delete tag?"), Component.literal("Removes it from all items (does not delete any waypoints)."));
-			this.minecraft.setScreen(confirm);
-		});
-		deleteBtn.active = hasSelection;
-		y = addSettingRow(y, btnH, rowGap, "Delete", "Removes this tag from all items.", deleteBtn);
-	}
-
-	private void buildTagsManagerListPage(int startY, int btnH, int rowGap) {
-		int y = startY;
-		y = addHeader(y, "Your tags");
-
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg == null) {
-			return;
-		}
-
-		int pad = 14;
-		int introExtra = addRowText(y, "Manage custom tags", "Used for waypoints, clumps, and groups.", panelLeft + pad, panelWidth - pad * 2, btnH);
-		y += btnH + rowGap + 6 + introExtra;
-
-		List<WwConfig.CustomTag> customTags = new ArrayList<>(com.wwaypoints.client.WwTagRegistry.tags(cfg));
-		customTags.removeIf(t -> t == null || t.id == null || t.id.isBlank() || t.name == null || t.name.isBlank());
-		// Preserve config order; users can reorder via drag.
-		tagsCustom = customTags;
-
-		if (tagsCustomSelectedId != null && tagsCustom.stream().noneMatch(t -> t != null && tagsCustomSelectedId.equals(t.id))) {
-			tagsCustomSelectedId = null;
-		}
-		if (tagsCustomEditingId != null && tagsCustom.stream().noneMatch(t -> t != null && tagsCustomEditingId.equals(t.id))) {
-			tagsCustomEditingId = null;
-			tagsCustomEditingNew = false;
-		}
-
-		tagsCustomRowH = Math.max(18, btnH + 6);
-		int listY = y + 4;
-		int listH = Math.max(60, (contentBottom - listY) - (btnH + rowGap + 2));
-		tagsCustomVisibleRows = Math.max(1, listH / tagsCustomRowH);
-
-		if (tagsCustomEditingId != null) {
-			tagsCustomSelectedId = tagsCustomEditingId;
-			int idx = tagsCustomIndexById(tagsCustomEditingId);
-			if (idx >= 0) {
-				if (idx < tagsCustomScrollRow) {
-					tagsCustomScrollRow = idx;
-				} else if (idx >= tagsCustomScrollRow + tagsCustomVisibleRows) {
-					tagsCustomScrollRow = Math.max(0, idx - tagsCustomVisibleRows + 1);
-				}
-			}
-		}
-
-		int maxRow = Math.max(0, tagsCustom.size() - tagsCustomVisibleRows);
-		tagsCustomScrollRow = Mth.clamp(tagsCustomScrollRow, 0, maxRow);
-
-		tagsCustomListX = panelLeft;
-		tagsCustomListY = listY;
-		tagsCustomListW = panelWidth;
-		tagsCustomListH = listH;
-
-		int btnY = tagsCustomListY + tagsCustomListH + rowGap;
-		int btnW = Math.min(200, panelWidth);
-		GlassyButton create = new GlassyButton(panelLeft, btnY, btnW, btnH, Component.literal("Create New Tag"), this::createNewTagAndEdit);
-		addRenderableWidget(create);
-		putTip(create, "Creates a new tag and lets you rename it.", "Right-click a tag for more options.");
-
-		if (tagsCustomEditingId != null) {
-			int idx = tagsCustomIndexById(tagsCustomEditingId);
-			if (idx >= 0) {
-				int row = idx - tagsCustomScrollRow;
-				int rowY = tagsCustomListY + row * tagsCustomRowH + Math.max(0, (tagsCustomRowH - btnH) / 2);
-				if (tagsCustomEditBox == null) {
-					tagsCustomEditBox = new EditBox(this.font, 0, 0, 10, btnH, Component.literal("Tag name"));
-					tagsCustomEditBox.setMaxLength(48);
-				}
-				tagsCustomEditBox.setX(tagsCustomListX + 6);
-				tagsCustomEditBox.setY(rowY);
-				tagsCustomEditBox.setWidth(Math.max(20, tagsCustomListW - 12));
-				tagsCustomEditBox.setHeight(btnH);
-				tagsCustomEditBox.setValue(com.wwaypoints.client.WwTagRegistry.nameForId(cfg, tagsCustomEditingId));
-				tagsCustomEditBox.visible = true;
-				tagsCustomEditBox.active = true;
-				addRenderableWidget(tagsCustomEditBox);
-				setFocused(tagsCustomEditBox);
-				tagsCustomEditBox.setFocused(true);
-			}
-		}
-	}
-
-	private boolean isMouseOverTagsCustomList(double mouseX, double mouseY) {
-		if (page != Page.TEMPLATES_TAGS || tagsCustomListW <= 0 || tagsCustomListH <= 0) {
-			return false;
-		}
-		int y0 = tagsCustomListY - contentScroll;
-		return mouseX >= tagsCustomListX && mouseX <= tagsCustomListX + tagsCustomListW
-			&& mouseY >= y0 && mouseY <= y0 + tagsCustomListH;
-	}
-
-	private int tagsCustomIndexAt(double mouseX, double mouseY) {
-		if (!isMouseOverTagsCustomList(mouseX, mouseY) || tagsCustomRowH <= 0) {
-			return -1;
-		}
-		int y0 = tagsCustomListY - contentScroll;
-		int row = (int) ((mouseY - y0) / tagsCustomRowH);
-		if (row < 0 || row >= tagsCustomVisibleRows) {
-			return -1;
-		}
-		int idx = tagsCustomScrollRow + row;
-		return idx >= 0 && idx < tagsCustom.size() ? idx : -1;
-	}
-
-	private int tagsCustomIndexForDrag(double mouseY) {
-		if (page != Page.TEMPLATES_TAGS || tagsCustomRowH <= 0 || tagsCustomListW <= 0 || tagsCustomListH <= 0 || tagsCustom.isEmpty()) {
-			return -1;
-		}
-		int y0 = tagsCustomListY - contentScroll;
-		int row = (int) ((mouseY - y0) / tagsCustomRowH);
-		row = Mth.clamp(row, 0, Math.max(0, tagsCustomVisibleRows - 1));
-		int idx = tagsCustomScrollRow + row;
-		return Mth.clamp(idx, 0, tagsCustom.size() - 1);
-	}
-
-	private int tagsCustomIndexById(String id) {
-		if (id == null || id.isBlank()) {
-			return -1;
-		}
-		for (int i = 0; i < tagsCustom.size(); i++) {
-			WwConfig.CustomTag t = tagsCustom.get(i);
-			if (t != null && id.equals(t.id)) {
-				return i;
-			}
-		}
-		return -1;
-	}
-
-	private void moveCustomTagToIndex(String tagId, int toIdx) {
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg == null || tagId == null || tagId.isBlank() || tagsCustom == null || tagsCustom.isEmpty()) {
-			return;
-		}
-		int fromIdx = tagsCustomIndexById(tagId);
-		if (fromIdx < 0) {
-			return;
-		}
-		toIdx = Mth.clamp(toIdx, 0, tagsCustom.size() - 1);
-		if (fromIdx == toIdx) {
-			return;
-		}
-
-		WwConfig.CustomTag moved = tagsCustom.get(fromIdx);
-		if (moved == null) {
-			return;
-		}
-		List<WwConfig.CustomTag> nextVisible = new ArrayList<>(tagsCustom);
-		nextVisible.remove(fromIdx);
-		nextVisible.add(toIdx, moved);
-		tagsCustom = nextVisible;
-
-		List<WwConfig.CustomTag> reordered = new ArrayList<>();
-		for (WwConfig.CustomTag t : tagsCustom) {
-			if (t != null) {
-				reordered.add(t);
-			}
-		}
-		// Preserve any invalid entries at the end (rare, but safe).
-		if (cfg.customTags != null) {
-			for (WwConfig.CustomTag t : cfg.customTags) {
-				if (t == null || t.id == null || t.id.isBlank() || t.name == null || t.name.isBlank()) {
-					reordered.add(t);
-				}
-			}
-		}
-		cfg.customTags = reordered;
-		wWaypointsClient.saveConfig();
-	}
-
-	private void renderTagsCustomList(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-		if (tagsCustomListW <= 0 || tagsCustomListH <= 0) {
-			return;
-		}
-
-		int x = tagsCustomListX;
-		int y = tagsCustomListY - contentScroll;
-		int w = tagsCustomListW;
-		int h = tagsCustomListH;
-
-		guiGraphics.fill(x, y, x + w, y + h, 0x20101010);
-		guiGraphics.renderOutline(x, y, w, h, 0x30303030);
-
-		if (tagsCustom.isEmpty()) {
-			guiGraphics.drawCenteredString(this.font, Component.literal("You have no tags"), x + w / 2, y + h / 2 - 4, TEXT_SUBTLE);
-			return;
-		}
-
-		int end = Math.min(tagsCustom.size(), tagsCustomScrollRow + tagsCustomVisibleRows);
-		for (int i = tagsCustomScrollRow; i < end; i++) {
-			int rowY = y + (i - tagsCustomScrollRow) * tagsCustomRowH;
-			boolean hovered = isMouseOverTagsCustomList(mouseX, mouseY) && mouseY >= rowY && mouseY <= rowY + tagsCustomRowH;
-			WwConfig.CustomTag t = tagsCustom.get(i);
-			if (t == null) continue;
-
-			boolean selected = t.id != null && t.id.equals(tagsCustomSelectedId);
-			int bg = selected ? 0x50335468 : hovered ? 0x2A2A2A2A : 0;
-			if (bg != 0) {
-				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + tagsCustomRowH, bg);
-			}
-
-			String name = t.name != null ? t.name : "";
-			int textColor = t.enabled ? 0xFFE6E6E6 : 0xFF7F8A98;
-			guiGraphics.drawString(this.font, Component.literal(name), x + 8, rowY + (tagsCustomRowH - 8) / 2, textColor, false);
-			if (!t.enabled) {
-				String badge = "Disabled";
-				int badgeW = this.font.width(badge);
-				guiGraphics.drawString(this.font, Component.literal(badge), x + w - 8 - badgeW, rowY + (tagsCustomRowH - 8) / 2, 0xFFDD6B6B, false);
-			}
-		}
-
-		if (tagsCustom.size() > tagsCustomVisibleRows) {
-			int trackX = x + w - 3;
-			int trackY0 = y + 1;
-			int trackY1 = y + h - 1;
-			int trackH = trackY1 - trackY0;
-			int thumbH = Math.max(18, (int) Math.round((double) tagsCustomVisibleRows / (double) tagsCustom.size() * trackH));
-			int maxRow = Math.max(1, tagsCustom.size() - tagsCustomVisibleRows);
-			int thumbY = trackY0 + (int) Math.round((tagsCustomScrollRow / (double) maxRow) * (trackH - thumbH));
-			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
-			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
-		}
-	}
-
-	private void startTagsCustomRename(String tagId) {
-		if (tagId == null || tagId.isBlank()) {
-			return;
-		}
-		closeTagsCustomContextMenu();
-		tagsCustomEditingId = tagId;
-		tagsCustomEditingNew = false;
-		init();
-	}
-
-	private void cancelTagsCustomEdit() {
-		tagsCustomEditingId = null;
-		tagsCustomEditingNew = false;
-		init();
-	}
-
-	private boolean finishTagsCustomEdit(TagsCustomEditFinish finish) {
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg == null || tagsCustomEditingId == null || tagsCustomEditingId.isBlank() || tagsCustomEditBox == null) {
-			return false;
-		}
-		String next = tagsCustomEditBox.getValue();
-		if (next == null || next.isBlank()) {
-			// Click-out or Enter on blank reverts.
-			cancelTagsCustomEdit();
-			return true;
-		}
-		if (!com.wwaypoints.client.WwTagRegistry.rename(cfg, tagsCustomEditingId, next)) {
-			showStatus(Component.literal("Tag name already exists."), ChatFormatting.RED);
-			if (finish == TagsCustomEditFinish.CLICK_OUT) {
-				cancelTagsCustomEdit();
-				return true;
-			}
-			return false;
-		}
-		wWaypointsClient.saveConfig();
-		tagsCustomEditingId = null;
-		tagsCustomEditingNew = false;
-		init();
-		return true;
-	}
-
-	private void createNewTagAndEdit() {
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg == null) {
-			return;
-		}
-		String base = "New tag";
-		String name = base;
-		int i = 2;
-		while (com.wwaypoints.client.WwTagRegistry.existsByName(cfg, name)) {
-			name = base + " " + i++;
-		}
-		String id = com.wwaypoints.client.WwTagRegistry.create(cfg, name);
-		if (id == null) {
-			return;
-		}
-		tagsCustomSelectedId = id;
-		tagsCustomEditingId = id;
-		tagsCustomEditingNew = true;
-		wWaypointsClient.saveConfig();
-		init();
-	}
-
-	private void openTagsCustomContextMenu(String tagId, int x, int y) {
-		closeTagsCustomContextMenu();
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg == null || tagId == null || tagId.isBlank()) {
-			return;
-		}
-		WwConfig.CustomTag tag = com.wwaypoints.client.WwTagRegistry.getById(cfg, tagId);
-		if (tag == null) {
-			return;
-		}
-		tagsCustomContextMenuOpen = true;
-		tagsCustomContextMenuX = x;
-		tagsCustomContextMenuY = y;
-		tagsCustomContextMenuTagId = tagId;
-		tagsCustomContextMenuActions.clear();
-
-		String toggleLabel = tag.enabled ? "Disable" : "Enable";
-		tagsCustomContextMenuActions.add(new TagsContextAction(toggleLabel, false, () -> {
-			com.wwaypoints.client.WwTagRegistry.setEnabled(cfg, tagId, !tag.enabled);
-			wWaypointsClient.saveConfig();
-			init();
-		}));
-		tagsCustomContextMenuActions.add(new TagsContextAction("Rename", false, () -> startTagsCustomRename(tagId)));
-		tagsCustomContextMenuActions.add(new TagsContextAction("Delete", true, () -> confirmDeleteCustomTag(tagId)));
-	}
-
-	private void closeTagsCustomContextMenu() {
-		tagsCustomContextMenuOpen = false;
-		tagsCustomContextMenuTagId = null;
-		tagsCustomContextMenuActions.clear();
-	}
-
-	private boolean isMouseOverTagsCustomContextMenu(double mouseX, double mouseY) {
-		if (!tagsCustomContextMenuOpen || tagsCustomContextMenuActions.isEmpty()) {
-			return false;
-		}
-		int menuX = tagsCustomContextMenuLeft();
-		int menuY = tagsCustomContextMenuTop();
-		int width = tagsCustomContextMenuWidth();
-		int height = tagsCustomContextMenuHeight();
-		return mouseX >= menuX && mouseX <= menuX + width && mouseY >= menuY && mouseY <= menuY + height;
-	}
-
-	private boolean handleTagsCustomContextMenuClick(double mouseX, double mouseY) {
-		if (!tagsCustomContextMenuOpen || tagsCustomContextMenuActions.isEmpty()) {
-			return false;
-		}
-		if (!isMouseOverTagsCustomContextMenu(mouseX, mouseY)) {
-			return false;
-		}
-		int rowH = 18;
-		int pad = 4;
-		int idx = (int) ((mouseY - tagsCustomContextMenuTop() - pad) / rowH);
-		if (idx < 0 || idx >= tagsCustomContextMenuActions.size()) {
-			return true;
-		}
-		TagsContextAction action = tagsCustomContextMenuActions.get(idx);
-		if (action != null && action.action != null) {
-			action.action.run();
-		}
-		closeTagsCustomContextMenu();
-		return true;
-	}
-
-	private int tagsCustomContextMenuWidth() {
-		int width = 0;
-		for (TagsContextAction a : tagsCustomContextMenuActions) {
-			if (a != null) {
-				width = Math.max(width, this.font.width(a.label));
-			}
-		}
-		return Math.max(120, width + 16);
-	}
-
-	private int tagsCustomContextMenuHeight() {
-		int pad = 4;
-		int rowH = 18;
-		return pad * 2 + tagsCustomContextMenuActions.size() * rowH;
-	}
-
-	private int tagsCustomContextMenuLeft() {
-		int width = tagsCustomContextMenuWidth();
-		int minX = panelLeft;
-		int maxX = panelRight - width;
-		return Math.min(Math.max(tagsCustomContextMenuX, minX), Math.max(minX, maxX));
-	}
-
-	private int tagsCustomContextMenuTop() {
-		int height = tagsCustomContextMenuHeight();
-		int minY = contentTop;
-		int maxY = contentBottom - height;
-		return Math.min(Math.max(tagsCustomContextMenuY, minY), Math.max(minY, maxY));
-	}
-
-	private void renderTagsCustomContextMenu(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-		if (!tagsCustomContextMenuOpen || tagsCustomContextMenuActions.isEmpty()) {
-			return;
-		}
-		int menuX = tagsCustomContextMenuLeft();
-		int menuY = tagsCustomContextMenuTop();
-		int width = tagsCustomContextMenuWidth();
-		int height = tagsCustomContextMenuHeight();
-		guiGraphics.fill(menuX, menuY, menuX + width, menuY + height, 0xE0101010);
-		guiGraphics.fill(menuX, menuY, menuX + width, menuY + 1, GlassyTheme.ACCENT);
-		guiGraphics.fill(menuX, menuY + height - 1, menuX + width, menuY + height, GlassyTheme.ACCENT);
-
-		int pad = 4;
-		int rowH = 18;
-		int rowY = menuY + pad;
-		for (int i = 0; i < tagsCustomContextMenuActions.size(); i++) {
-			TagsContextAction action = tagsCustomContextMenuActions.get(i);
-			boolean hovered = mouseX >= menuX && mouseX <= menuX + width && mouseY >= rowY && mouseY <= rowY + rowH;
-			if (hovered) {
-				guiGraphics.fill(menuX + 1, rowY, menuX + width - 1, rowY + rowH, 0x2A4C9AFF);
-			}
-			int color = action != null && action.destructive ? 0xFFDD6B6B : 0xFFE6E6E6;
-			String label = action != null ? action.label : "";
-			guiGraphics.drawString(this.font, Component.literal(label), menuX + 8, rowY + 5, color, false);
-			rowY += rowH;
-		}
-	}
-
-	private void confirmDeleteCustomTag(String tagId) {
-		WwConfig cfg = wWaypointsClient.getConfig();
-		if (cfg == null || this.minecraft == null || tagId == null || tagId.isBlank()) {
-			return;
-		}
-		Screen prev = this;
-		this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
-			Minecraft mc = Minecraft.getInstance();
-			if (confirmed) {
-				com.wwaypoints.client.WwTagRegistry.delete(cfg, tagId);
-				boolean changed = false;
-				for (com.wwaypoints.client.Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
-					if (wp == null) continue;
-					if (wp.hasCustomTagId(tagId)) {
-						wp.removeCustomTagId(tagId);
-						changed = true;
-					}
-				}
-				tagsCustomSelectedId = null;
-				if (tagId.equals(tagsCustomEditingId)) {
-					tagsCustomEditingId = null;
-					tagsCustomEditingNew = false;
-				}
-				wWaypointsClient.saveConfig();
-				if (changed) {
-					wWaypointsClient.saveWaypoints();
-				}
-			}
-			if (mc != null) {
-				mc.setScreen(prev);
-			}
-		}, Component.literal("Delete tag?"), Component.literal("This will remove the tag from all items. This cannot be undone.")));
 	}
 
 	private boolean isMouseOverTemplatesList(double mouseX, double mouseY) {
@@ -2677,20 +1776,6 @@ public class WwSettingsScreen extends Screen {
 			templatesScrollRow = Math.max(0, templatesScrollRow - 1);
 		} else if (mouseY >= (templatesListY + templatesListH - edge) && templatesScrollRow < maxRow) {
 			templatesScrollRow = Math.min(maxRow, templatesScrollRow + 1);
-		}
-	}
-
-	private void maybeAutoScrollTagsCustomForDrag(double mouseY) {
-		if (tagsCustom == null || tagsCustom.isEmpty() || tagsCustomVisibleRows <= 0) {
-			return;
-		}
-		int y0 = tagsCustomListY - contentScroll;
-		int maxRow = Math.max(0, tagsCustom.size() - tagsCustomVisibleRows);
-		int edge = 10;
-		if (mouseY <= y0 + edge && tagsCustomScrollRow > 0) {
-			tagsCustomScrollRow = Math.max(0, tagsCustomScrollRow - 1);
-		} else if (mouseY >= (y0 + tagsCustomListH - edge) && tagsCustomScrollRow < maxRow) {
-			tagsCustomScrollRow = Math.min(maxRow, tagsCustomScrollRow + 1);
 		}
 	}
 

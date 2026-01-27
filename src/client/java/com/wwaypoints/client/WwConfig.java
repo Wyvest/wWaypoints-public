@@ -77,25 +77,6 @@ public class WwConfig {
 	/** Pinned block icons for the icon picker UI (item ids, e.g. "minecraft:grass_block"). */
 	public List<String> pinnedBlockIcons = new ArrayList<>();
 
-	public static final class CustomTag {
-		public String id;
-		public String name;
-		/** When false, the tag is hidden from waypoint menus but still persists on items. */
-		public boolean enabled = true;
-	}
-
-	/** Custom tag registry (client-global, shared across worlds). */
-	public List<CustomTag> customTags = new ArrayList<>();
-
-	/**
-	 * Built-in tag visibility toggles (UI only).
-	 * When OFF, the tag is hidden from the Waypoints menu tag filter list, but internal behavior is unchanged.
-	 */
-	public boolean showBuiltinTagSingle = true;
-	public boolean showBuiltinTagClumps = true;
-	public boolean showBuiltinTagLabelOnly = true;
-	public boolean showBuiltinTagBlockOnly = true;
-
 	/**
 	 * Feature tags are always-on when their feature is enabled (e.g. Death Waypoints / Hoplite).
 	 * They are not user-hideable or user-editable.
@@ -150,9 +131,6 @@ public class WwConfig {
 	public TypeDefaults clumpDefaults = defaultClumpDefaults();
 	public TypeDefaults groupDefaults = defaultGroupDefaults();
 
-	/** When ON, newly created groups default to collapsing members beyond the configured group-collapse distance. */
-	public boolean groupCollapseEnabledByDefault = true;
-
 	public static final class HopliteAppearance {
 		public Waypoint.DisplayMode displayMode = Waypoint.DisplayMode.BOTH;
 		public Waypoint.LabelType labelType = Waypoint.LabelType.INITIAL;
@@ -206,8 +184,6 @@ public class WwConfig {
 		public boolean quickOutlineOpacity = true;
 		public boolean quickFillOpacity = true;
 		public boolean quickOutlineThickness = false;
-		public boolean quickGroupCollapse = true;
-		public boolean quickGroupCollapseDistance = true;
 	}
 
 	public PerWaypointEditorCustomization perWaypointEditor = new PerWaypointEditorCustomization();
@@ -217,15 +193,6 @@ public class WwConfig {
 
 	/** Last folder used by Import/Export screen native dialogs. */
 	public String importExportLastFolder = "";
-
-	/**
-	 * When ON, the Waypoints menu tag filter persists after closing the menu, and in-world rendering is filtered to the selected tag.
-	 * When OFF, closing the Waypoints menu resets the filter to All (and in-world rendering is unaffected).
-	 */
-	public boolean onlyShowSelectedTag = true;
-
-	/** Persisted tag filter id for the Waypoints menu. "__all__" means All. */
-	public String waypointMenuTagFilterId = "__all__";
 
 	/** Waypoints menu list ordering. When null/missing, defaults to PROXIMITY. */
 	public WaypointMenuSortOrder waypointMenuSortOrder = null;

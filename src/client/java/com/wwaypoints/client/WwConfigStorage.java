@@ -54,7 +54,6 @@ public class WwConfigStorage {
 		if (!Files.exists(path)) {
 			WwConfig cfg = new WwConfig();
 			migrateLabelDefaults(cfg);
-			WwTagRegistry.sanitize(cfg);
 			applyUiScaleDefaultsFromSystem(null, cfg);
 			return cfg;
 		}
@@ -64,7 +63,6 @@ public class WwConfigStorage {
 			loaded = loaded != null ? loaded : new WwConfig();
 			boolean shouldSave = applyLegacyFields(root, loaded);
 			migrateLabelDefaults(loaded);
-			WwTagRegistry.sanitize(loaded);
 			applyUiScaleDefaultsFromSystem(root, loaded);
 			if (shouldSave) {
 				save(loaded);
@@ -80,7 +78,6 @@ public class WwConfigStorage {
 					loaded = loaded != null ? loaded : new WwConfig();
 					boolean shouldSave = applyLegacyFields(root, loaded);
 					migrateLabelDefaults(loaded);
-					WwTagRegistry.sanitize(loaded);
 					applyUiScaleDefaultsFromSystem(root, loaded);
 					if (shouldSave) {
 						save(loaded);
@@ -116,14 +113,12 @@ public class WwConfigStorage {
 		}
 		applyLegacyFields(root, cfg);
 		migrateLabelDefaults(cfg);
-		WwTagRegistry.sanitize(cfg);
 		applyUiScaleDefaultsFromSystem(root, cfg);
 		return cfg;
 	}
 
 	public static void sanitize(WwConfig cfg) {
 		migrateLabelDefaults(cfg);
-		WwTagRegistry.sanitize(cfg);
 		sanitizeNewFields(cfg);
 		sanitizeColorRules(cfg);
 	}
@@ -185,13 +180,6 @@ public class WwConfigStorage {
 			cfg.importExportLastFolder = cfg.importExportLastFolder.substring(0, 512);
 		}
 
-		if (cfg.waypointMenuTagFilterId == null || cfg.waypointMenuTagFilterId.isBlank()) {
-			cfg.waypointMenuTagFilterId = "__all__";
-		}
-		if (cfg.waypointMenuTagFilterId.length() > 128) {
-			cfg.waypointMenuTagFilterId = cfg.waypointMenuTagFilterId.substring(0, 128);
-		}
-
 		if (cfg.waypointMenuSortOrder == null) {
 			cfg.waypointMenuSortOrder = WwConfig.WaypointMenuSortOrder.PROXIMITY;
 		}
@@ -200,7 +188,7 @@ public class WwConfigStorage {
 			cfg.perWaypointEditor.quickLabelFadeRange = false;
 		}
 
-		// Hidden is no longer a valid display mode (it is a stored tag instead). Clamp legacy configs.
+		// Hidden is no longer a user-facing display mode. Clamp legacy configs.
 		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.displayMode == Waypoint.DisplayMode.HIDDEN) {
 			cfg.singleWaypointDefaults.displayMode = Waypoint.DisplayMode.BOTH;
 		}
@@ -400,23 +388,6 @@ public class WwConfigStorage {
 		}
 		// menuBackgroundBlur removed in 0.3.0-dev; ignore if present.
 
-		// Tag UI toggles (0.3.0-dev tags overhaul).
-		if (!obj.has("showBuiltinTagSingle")) {
-			cfg.showBuiltinTagSingle = true;
-			shouldSave = true;
-		}
-		if (!obj.has("showBuiltinTagClumps")) {
-			cfg.showBuiltinTagClumps = true;
-			shouldSave = true;
-		}
-		if (!obj.has("showBuiltinTagLabelOnly")) {
-			cfg.showBuiltinTagLabelOnly = true;
-			shouldSave = true;
-		}
-		if (!obj.has("showBuiltinTagBlockOnly")) {
-			cfg.showBuiltinTagBlockOnly = true;
-			shouldSave = true;
-		}
 		if (!obj.has("hopliteEnabled")) {
 			cfg.hopliteEnabled = true;
 			shouldSave = true;

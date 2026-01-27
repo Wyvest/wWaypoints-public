@@ -7,7 +7,6 @@ import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.WwTags;
 import com.wwaypoints.client.mixin.GameRendererAccessor;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import com.wwaypoints.wWaypointsClient;
@@ -151,14 +150,9 @@ public final class WaypointOverlayLabelRenderer {
 		double playerX = mc.player.getX();
 		double playerY = mc.player.getY();
 		double playerZ = mc.player.getZ();
-		double groupCollapseDistSq = cfg.groupCollapseDistance * cfg.groupCollapseDistance;
-		String menuTagFilterId = (cfg.onlyShowSelectedTag ? cfg.waypointMenuTagFilterId : "__all__");
-		if (menuTagFilterId == null || menuTagFilterId.isBlank()) {
-			menuTagFilterId = "__all__";
-		}
 
 		resetGroupMinDistSq();
-		updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, menuTagFilterId);
+		updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ);
 
 		int selected = 0;
 		double farthest = Double.NEGATIVE_INFINITY;
@@ -169,20 +163,19 @@ public final class WaypointOverlayLabelRenderer {
 			Waypoint wp = waypoints.get(i);
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
-			boolean hidden = waypointManager.isHiddenIncludingGroup(wp);
-			if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
-				if (!hidden) continue;
-			} else {
-				// Hidden is a stored tag (not a render style). Keep legacy displayMode fallback for safety.
-				if (hidden) continue;
-				if (!"__all__".equals(menuTagFilterId) && !WwTags.matches(wp, menuTagFilterId)) continue;
-			}
+			if (waypointManager.isHiddenIncludingGroup(wp)) continue;
+			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(wp.getId())) continue;
 			if (!wp.getDisplayMode().includesLabel()) continue;
 
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
-			GroupData groupData = groupId != null ? waypointManager.getGroupData(groupId) : null;
-			boolean groupCollapseEnabled = groupId != null && (groupData == null || groupData.isCollapseEnabled());
+			boolean groupCollapseEnabled = groupId != null;
 			if (groupCollapseEnabled) {
+				double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
+				Waypoint group = groupId != null ? waypointManager.getById(groupId) : null;
+				if (group != null && group.getType() == Waypoint.Type.GROUP && group.hasGroupCollapseDistanceOverride()) {
+					cutoff = Math.max(0.0, group.getGroupCollapseDistanceOverride());
+				}
+				double groupCollapseDistSq = cutoff * cutoff;
 				double minSq = groupMinDistSq(groupId);
 				if (minSq != Double.POSITIVE_INFINITY && minSq > groupCollapseDistSq) {
 					continue;
@@ -224,6 +217,10 @@ public final class WaypointOverlayLabelRenderer {
 					}
 				}
 				double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
+				Waypoint group = groupId != null ? waypointManager.getById(groupId) : null;
+				if (group != null && group.getType() == Waypoint.Type.GROUP && group.hasGroupCollapseDistanceOverride()) {
+					cutoff = Math.max(0.0, group.getGroupCollapseDistanceOverride());
+				}
 				double start = Math.max(0.0, cutoff - 6.0);
 				if (groupDist >= cutoff) {
 					groupFade = 0.0f;
@@ -340,19 +337,14 @@ public final class WaypointOverlayLabelRenderer {
 			String groupId = entry.getKey();
 			GroupData data = entry.getValue();
 			if (groupId == null || data == null) continue;
-			if (!data.isCollapseEnabled()) continue;
 
 			double minSq = groupMinDistSq(groupId);
 			if (minSq == Double.POSITIVE_INFINITY) continue;
 
 			Waypoint group = waypointManager.getById(groupId);
 			if (group == null || group.getType() != Waypoint.Type.GROUP) continue;
-			boolean groupHidden = waypointManager.isHiddenIncludingGroup(group);
-			if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
-				if (!groupHidden) continue;
-			} else if (groupHidden) {
-				continue;
-			}
+			if (waypointManager.isHiddenIncludingGroup(group)) continue;
+			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(groupId)) continue;
 			if (!group.getDisplayMode().includesLabel()) continue;
 
 			if (data.size() <= 0) continue;
@@ -366,13 +358,8 @@ public final class WaypointOverlayLabelRenderer {
 				Waypoint member = waypointManager.getById(memberIds.get(i));
 				if (member == null) continue;
 				if (member.getType() != Waypoint.Type.NORMAL && member.getType() != Waypoint.Type.CLUMP) continue;
-				boolean memberHidden = waypointManager.isHiddenIncludingGroup(member);
-				if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
-					if (!memberHidden) continue;
-				} else {
-					if (memberHidden) continue;
-					if (!"__all__".equals(menuTagFilterId) && !WwTags.matches(member, menuTagFilterId)) continue;
-				}
+				if (waypointManager.isHiddenIncludingGroup(member)) continue;
+				if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(member.getId())) continue;
 				if (!member.getDisplayMode().includesLabel()) continue;
 				BlockPos p = member.getPosition();
 				sumX += p.getX() + 0.5;
@@ -393,6 +380,9 @@ public final class WaypointOverlayLabelRenderer {
 			double camDistSq = dx * dx + dy * dy + dz * dz;
 
 			double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
+			if (group.hasGroupCollapseDistanceOverride()) {
+				cutoff = Math.max(0.0, group.getGroupCollapseDistanceOverride());
+			}
 			double minDist = Math.sqrt(minSq);
 			double groupFadeStart = Math.max(0.0, cutoff - 6.0);
 			if (minDist <= groupFadeStart) {
@@ -861,24 +851,14 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
-	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double pz, String menuTagFilterId) {
-		if (menuTagFilterId == null || menuTagFilterId.isBlank()) {
-			menuTagFilterId = "__all__";
-		}
-		boolean filterAll = "__all__".equals(menuTagFilterId);
-		boolean filterHidden = WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId);
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double pz) {
 		List<Waypoint> waypoints = waypointManager.getInternal();
 		for (int i = 0; i < waypoints.size(); i++) {
 			Waypoint wp = waypoints.get(i);
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
-			boolean hidden = waypointManager.isHiddenIncludingGroup(wp);
-			if (filterHidden) {
-				if (!hidden) continue;
-			} else {
-				if (hidden) continue;
-				if (!filterAll && !WwTags.matches(wp, menuTagFilterId)) continue;
-			}
+			if (waypointManager.isHiddenIncludingGroup(wp)) continue;
+			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(wp.getId())) continue;
 			if (!wp.getDisplayMode().includesLabel()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
 			if (groupId == null) continue;

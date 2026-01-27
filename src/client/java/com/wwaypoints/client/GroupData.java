@@ -8,11 +8,6 @@ public final class GroupData {
 	private final String id;
 	private final List<String> memberIds = new ArrayList<>();
 	private final List<String> memberIdsView = Collections.unmodifiableList(memberIds);
-	/**
-	 * When true (default), group members collapse into a single group marker beyond the configured distance.
-	 * When false, members render as if they are not in a group (no collapse behavior).
-	 */
-	private boolean collapseEnabled = true;
 
 	public GroupData(String id) {
 		this.id = id;
@@ -47,14 +42,6 @@ public final class GroupData {
 			}
 		}
 		return true;
-	}
-
-	public boolean isCollapseEnabled() {
-		return collapseEnabled;
-	}
-
-	public void setCollapseEnabled(boolean collapseEnabled) {
-		this.collapseEnabled = collapseEnabled;
 	}
 
 	public boolean addMember(String waypointId) {

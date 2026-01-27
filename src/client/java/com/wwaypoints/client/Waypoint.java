@@ -2,10 +2,6 @@ package com.wwaypoints.client;
 
 import net.minecraft.core.BlockPos;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-
 /**
  * Represents a single waypoint (normal or trap anchor placeholder for now).
  */
@@ -40,7 +36,8 @@ public class Waypoint {
 		NORMAL,
 		TRAP,
 		CLUMP,
-		GROUP
+		GROUP,
+		FOLDER
 	}
 
 	public enum DisplayMode {
@@ -93,7 +90,7 @@ public class Waypoint {
 	private DisplayMode displayMode = DisplayMode.BOTH;
 	private LabelType labelType = LabelType.NONE;
 	private IconLabelMode iconLabelMode = IconLabelMode.BLOCK;
-	private final List<String> customTagIds = new ArrayList<>();
+	private boolean hidden;
 	private boolean locked;
 	private final Type type;
 	/** -1 means "use global default". */
@@ -112,6 +109,8 @@ public class Waypoint {
 	private float labelFadeStartBlocksOverride = Float.NaN;
 	/** NaN means "use global default". */
 	private float labelFadeEndBlocksOverride = Float.NaN;
+	/** NaN means "use global default". Group-only. */
+	private float groupCollapseDistanceOverride = Float.NaN;
 	/** Hoplite: auto supply drop waypoint (client-only behavior). */
 	private boolean autoSupplyDrop;
 	/** Hoplite: auto pick waypoint (client-only behavior). */
@@ -191,15 +190,8 @@ public class Waypoint {
 		return iconLabelMode != null ? iconLabelMode : IconLabelMode.BLOCK;
 	}
 
-	public List<String> getCustomTagIds() {
-		return Collections.unmodifiableList(customTagIds);
-	}
-
-	public boolean hasCustomTagId(String tagId) {
-		if (tagId == null || tagId.isBlank()) {
-			return false;
-		}
-		return customTagIds.contains(tagId);
+	public boolean isHidden() {
+		return hidden;
 	}
 
 	public boolean isLocked() {
@@ -251,36 +243,8 @@ public class Waypoint {
 		this.iconLabelMode = iconLabelMode != null ? iconLabelMode : IconLabelMode.BLOCK;
 	}
 
-	public void clearCustomTags() {
-		customTagIds.clear();
-	}
-
-	public void setCustomTagIds(List<String> tagIds) {
-		customTagIds.clear();
-		if (tagIds == null || tagIds.isEmpty()) {
-			return;
-		}
-		for (String id : tagIds) {
-			addCustomTagId(id);
-		}
-	}
-
-	public void addCustomTagId(String tagId) {
-		if (tagId == null || tagId.isBlank()) {
-			return;
-		}
-		String trimmed = tagId.trim();
-		if (trimmed.isEmpty() || customTagIds.contains(trimmed)) {
-			return;
-		}
-		customTagIds.add(trimmed);
-	}
-
-	public void removeCustomTagId(String tagId) {
-		if (tagId == null || tagId.isBlank()) {
-			return;
-		}
-		customTagIds.remove(tagId.trim());
+	public void setHidden(boolean hidden) {
+		this.hidden = hidden;
 	}
 
 	public void setLocked(boolean locked) {
@@ -403,6 +367,22 @@ public class Waypoint {
 	public void clearLabelFadeRangeOverride() {
 		this.labelFadeStartBlocksOverride = Float.NaN;
 		this.labelFadeEndBlocksOverride = Float.NaN;
+	}
+
+	public boolean hasGroupCollapseDistanceOverride() {
+		return !Float.isNaN(groupCollapseDistanceOverride);
+	}
+
+	public float getGroupCollapseDistanceOverride() {
+		return groupCollapseDistanceOverride;
+	}
+
+	public void setGroupCollapseDistanceOverride(float groupCollapseDistanceOverride) {
+		this.groupCollapseDistanceOverride = groupCollapseDistanceOverride;
+	}
+
+	public void clearGroupCollapseDistanceOverride() {
+		this.groupCollapseDistanceOverride = Float.NaN;
 	}
 
 	public boolean isAutoSupplyDrop() {

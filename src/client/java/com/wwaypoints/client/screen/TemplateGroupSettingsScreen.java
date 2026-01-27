@@ -129,8 +129,8 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			labelW,
 			controlX,
 			controlW,
-			"Group Collapse",
-			"Default collapse state when applying this template.",
+			"Start Closed",
+			"Default open/closed state when applying this template.",
 			() -> draft.collapsed,
 			v -> {
 				draft.collapsed = v;

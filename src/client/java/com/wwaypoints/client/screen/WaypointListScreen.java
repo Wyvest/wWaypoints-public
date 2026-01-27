@@ -421,11 +421,18 @@ public class WaypointListScreen extends Screen {
 		listScroll = 0.0;
 
 		WaypointMenuNavigation.State n = nav();
+		Waypoint priorSelected = selected;
+		boolean clearedSelection = false;
 		if (selected != null && (n == null || !n.allowsWaypoint(wWaypointsClient.waypointManager, selected.getId()))) {
 			clearMultiSelection();
 			selected = null;
 			selectedSnapshot = null;
 			dirty = false;
+			clearedSelection = true;
+		}
+		// If we navigated away from a folder/group row, don't leak its name into create mode.
+		if (clearedSelection && priorSelected != null && (priorSelected.getType() == Waypoint.Type.FOLDER || priorSelected.getType() == Waypoint.Type.GROUP)) {
+			enterCreateMode(true);
 		}
 		updateBackButtonState();
 		applySearchFilter();

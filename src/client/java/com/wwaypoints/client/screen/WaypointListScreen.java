@@ -6140,14 +6140,12 @@ public class WaypointListScreen extends Screen {
 
 			boolean hidden = isHiddenInList(entry.waypoint);
 			int textColor = hidden ? 0xFF8FA0B3 : 0xFFE6E6E6;
-			int labelW = this.font.width(label);
-			int availableW = Math.max(0, labelRightLimit - textX);
-			int drawX = textX + Math.max(0, (availableW - labelW) / 2);
-			guiGraphics.drawString(this.font, Component.literal(label), drawX, rowY + 7, textColor, false);
+			guiGraphics.drawString(this.font, Component.literal(label), textX, rowY + 7, textColor, false);
 			if (hidden && label != null && !label.isEmpty()) {
+				int labelW = this.font.width(label);
 				int strikeY = rowY + 7 + Math.max(1, this.font.lineHeight / 2);
-				int strikeX0 = drawX;
-				int strikeX1 = Math.min(labelRightLimit, drawX + labelW);
+				int strikeX0 = textX;
+				int strikeX1 = Math.min(labelRightLimit, textX + labelW);
 				if (strikeX1 > strikeX0) {
 					guiGraphics.fill(strikeX0, strikeY, strikeX1, strikeY + 1, 0xFF5A6068);
 				}

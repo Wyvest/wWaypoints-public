@@ -656,37 +656,16 @@ public class wWaypointsClient implements ClientModInitializer {
 					.suggests((ctx, builder) -> {
 						Minecraft mc = Minecraft.getInstance();
 						if (mc != null && mc.getConnection() != null) {
-							try {
-								java.util.ArrayList<String> names = new java.util.ArrayList<>();
-								for (Object info : mc.getConnection().getOnlinePlayers()) {
-									if (info == null) continue;
-									Object profile;
-									try {
-										profile = info.getClass().getMethod("getProfile").invoke(info);
-									} catch (Throwable ignored) {
-										continue;
-									}
-									if (profile == null) continue;
-									String name;
-									try {
-										Object v = profile.getClass().getMethod("getName").invoke(profile);
-										name = v != null ? String.valueOf(v) : null;
-									} catch (Throwable ignored) {
-										try {
-											Object v = profile.getClass().getMethod("name").invoke(profile);
-											name = v != null ? String.valueOf(v) : null;
-										} catch (Throwable ignored2) {
-											name = null;
-										}
-									}
-									if (name != null && !name.isBlank()) {
-										names.add(name);
-									}
+							java.util.ArrayList<String> names = new java.util.ArrayList<>();
+							for (var info : mc.getConnection().getOnlinePlayers()) {
+								if (info == null || info.getProfile() == null) continue;
+								String name = info.getProfile().name();
+								if (name != null && !name.isBlank()) {
+									names.add(name);
 								}
-								names.sort(String.CASE_INSENSITIVE_ORDER);
-								return SharedSuggestionProvider.suggest(names, builder);
-							} catch (Throwable ignored) {
 							}
+							names.sort(String.CASE_INSENSITIVE_ORDER);
+							return SharedSuggestionProvider.suggest(names, builder);
 						}
 						return builder.buildFuture();
 					})

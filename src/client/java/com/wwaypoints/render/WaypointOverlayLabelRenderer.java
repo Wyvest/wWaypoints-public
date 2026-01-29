@@ -1,7 +1,6 @@
 package com.wwaypoints.render;
 
 import com.mojang.blaze3d.opengl.GlSampler;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointFadeDefaults;
@@ -34,7 +33,6 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Matrix3x2f;
 
-import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -53,8 +51,6 @@ public final class WaypointOverlayLabelRenderer {
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
 	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
 	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
-	private static volatile boolean PREMUL_PIPELINE_CHECKED = false;
-	private static volatile RenderPipeline PREMUL_PIPELINE = null;
 
 	private static final Map<String, DoubleRef> GROUP_MIN_DIST_SQ = new HashMap<>();
 	private static final float[] TMP_SCREEN = new float[2];
@@ -779,60 +775,13 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
-	private static RenderPipeline premulGuiTexturedPipeline() {
-		if (!PREMUL_PIPELINE_CHECKED) {
-			synchronized (WaypointOverlayLabelRenderer.class) {
-				if (!PREMUL_PIPELINE_CHECKED) {
-					try {
-						Class<?> renderPipelines;
-						try {
-							renderPipelines = Class.forName("net.minecraft.client.renderer.RenderPipelines");
-						} catch (Throwable ignored) {
-							renderPipelines = Class.forName("net.minecraft.client.gui.render.RenderPipelines");
-						}
-						Field field;
-						try {
-							field = renderPipelines.getField("GUI_TEXTURED_PREMULTIPLIED_ALPHA");
-						} catch (Throwable ignored) {
-							field = renderPipelines.getDeclaredField("GUI_TEXTURED_PREMULTIPLIED_ALPHA");
-							field.setAccessible(true);
-						}
-						Object value = field.get(null);
-						if (value instanceof RenderPipeline rp) {
-							PREMUL_PIPELINE = rp;
-						}
-					} catch (Throwable ignored) {
-						PREMUL_PIPELINE = null;
-					} finally {
-						PREMUL_PIPELINE_CHECKED = true;
-					}
-				}
-			}
-		}
-		return PREMUL_PIPELINE;
-	}
-
-	private static int premultiplyArgb(int argb) {
-		int a = (argb >>> 24) & 0xFF;
-		if (a >= 255) return argb;
-		if (a <= 0) return 0;
-		int r = (argb >>> 16) & 0xFF;
-		int g = (argb >>> 8) & 0xFF;
-		int b = argb & 0xFF;
-		r = (r * a + 127) / 255;
-		g = (g * a + 127) / 255;
-		b = (b * a + 127) / 255;
-		return (a << 24) | (r << 16) | (g << 8) | b;
-	}
-
 	private static void blitNearest(GuiGraphics g, Minecraft mc, net.minecraft.resources.Identifier tex, int x, int y, int w, int h, int argb) {
 		if (g == null || tex == null) {
 			return;
 		}
-		RenderPipeline pipeline = premulGuiTexturedPipeline();
-		int tinted = pipeline != null ? premultiplyArgb(argb) : argb;
+		int tinted = argb;
 		if (mc == null) {
-			g.blit(pipeline != null ? pipeline : RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
 			return;
 		}
 		GuiRenderState renderState;
@@ -842,7 +791,7 @@ public final class WaypointOverlayLabelRenderer {
 			renderState = null;
 		}
 		if (renderState == null) {
-			g.blit(pipeline != null ? pipeline : RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
 			return;
 		}
 		AbstractTexture texture;
@@ -852,13 +801,13 @@ public final class WaypointOverlayLabelRenderer {
 			texture = null;
 		}
 		if (texture == null || texture.getTextureView() == null) {
-			g.blit(pipeline != null ? pipeline : RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
 			return;
 		}
 
 		TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(), iconLabelNearestSampler());
 		renderState.submitBlitToCurrentLayer(new BlitRenderState(
-			pipeline != null ? pipeline : RenderPipelines.GUI_TEXTURED,
+			RenderPipelines.GUI_TEXTURED,
 			setup,
 			new Matrix3x2f(g.pose()),
 			x,

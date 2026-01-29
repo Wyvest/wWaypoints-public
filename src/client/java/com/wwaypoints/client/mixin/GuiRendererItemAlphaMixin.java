@@ -8,52 +8,22 @@ import com.mojang.blaze3d.textures.GpuSampler;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
+import net.minecraft.client.renderer.RenderPipelines;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
-import java.lang.reflect.Field;
 import java.util.OptionalDouble;
 
 @Mixin(GuiRenderer.class)
 public class GuiRendererItemAlphaMixin {
 	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
-	private static volatile boolean PREMUL_PIPELINE_CHECKED = false;
-	private static volatile RenderPipeline PREMUL_PIPELINE = null;
 	private static volatile GpuSampler ICON_SAMPLER = null;
 
 	private static RenderPipeline premulGuiTexturedPipeline() {
-		if (!PREMUL_PIPELINE_CHECKED) {
-			synchronized (GuiRendererItemAlphaMixin.class) {
-				if (!PREMUL_PIPELINE_CHECKED) {
-					try {
-						Class<?> renderPipelines;
-						try {
-							renderPipelines = Class.forName("net.minecraft.client.renderer.RenderPipelines");
-						} catch (Throwable ignored) {
-							renderPipelines = Class.forName("net.minecraft.client.gui.render.RenderPipelines");
-						}
-						Field field;
-						try {
-							field = renderPipelines.getField("GUI_TEXTURED_PREMULTIPLIED_ALPHA");
-						} catch (Throwable ignored) {
-							field = renderPipelines.getDeclaredField("GUI_TEXTURED_PREMULTIPLIED_ALPHA");
-							field.setAccessible(true);
-						}
-						Object value = field.get(null);
-						if (value instanceof RenderPipeline rp) {
-							PREMUL_PIPELINE = rp;
-						}
-					} catch (Throwable ignored) {
-						PREMUL_PIPELINE = null;
-					} finally {
-						PREMUL_PIPELINE_CHECKED = true;
-					}
-				}
-			}
-		}
-		return PREMUL_PIPELINE;
+		// Use a direct reference so this works in the remapped (intermediary) distributable jar too.
+		return RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA;
 	}
 
 	private static GpuSampler waypointIconSampler() {

@@ -5,6 +5,7 @@ import com.wwaypoints.client.screen.WaypointListScreen;
 import com.wwaypoints.client.screen.WaypointListScreen.CreatePreset;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.GroupData;
+import com.wwaypoints.client.FolderData;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointWorldRenderer;
 import com.wwaypoints.client.WwConfig;
@@ -53,6 +54,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -62,6 +64,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.tags.BlockTags;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -82,7 +85,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final int DEFAULT_NORMAL_COLOR = 0xFFFFFF;
 	private static final int DEFAULT_CLUMP_COLOR_OFF = 0x000000;
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
-	private static final String TAG_FILTER_ALL = "__all__";
 	private static final String CHAT_ADD_COMMAND = "wwp_add";
 	private static final String DEV_NOTES_TEXT =
 		"Purpose: finalize a clean default label setup. Labels now support TEXT or ICON style, include overlap clipping so back labels don’t bleed through, add a full RGB color picker, add optional Color Labels backgrounds, and add group collapse markers beyond the group distance. K opens settings.";
@@ -104,6 +106,10 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
 	
 	public static final WaypointManager waypointManager = new WaypointManager();
+
+	private static final java.util.Map<String, java.util.Set<String>> FOLDED_GROUP_IDS_BY_CONTEXT = new java.util.HashMap<>();
+	private static final java.util.Map<String, java.util.Set<String>> FOLDED_FOLDER_IDS_BY_CONTEXT = new java.util.HashMap<>();
+	private static final java.util.Map<String, com.wwaypoints.client.WaypointMenuNavigation.State> WAYPOINT_MENU_NAV_BY_CONTEXT = new java.util.HashMap<>();
 
 	// Session-only cache for quick-waypoint toggles (not persisted).
 	private static final java.util.Map<QuickWaypointKey, QuickWaypointSnapshot> QUICK_WAYPOINT_SESSION_CACHE = new java.util.HashMap<>();
@@ -129,6 +135,87 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final double DEATH_WAYPOINT_DELETE_DIST_SQ = 5.0 * 5.0;
 	private static final String LATEST_DEATH_WAYPOINT_NAME = "Latest Death";
 	private static final String OLD_DEATH_WAYPOINT_NAME = "Old Death";
+	private static final String DEATHS_FOLDER_NAME = "Deaths";
+	private static final String DEATHS_FOLDER_ICON_ID = "minecraft:structure_void";
+	private static final String DEATHS_FOLDER_ICON_ID_LEGACY = "wwaypoints:deaths_folder";
+
+	public static boolean isSystemDeathsFolder(Waypoint waypoint) {
+		return waypoint != null
+			&& waypoint.getType() == Waypoint.Type.FOLDER
+			&& (DEATHS_FOLDER_ICON_ID.equals(waypoint.getIconId()) || DEATHS_FOLDER_ICON_ID_LEGACY.equals(waypoint.getIconId()));
+	}
+
+	private static boolean syncDeathsFolderInManager(WaypointManager mgr, boolean enabled) {
+		if (mgr == null) {
+			return false;
+		}
+
+		java.util.ArrayList<Waypoint> deaths = new java.util.ArrayList<>();
+		for (Waypoint wp : mgr.getInternal()) {
+			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
+			if (isDeathWaypointLike(wp)) {
+				deaths.add(wp);
+			}
+		}
+
+		Waypoint deathsFolder = null;
+		for (Waypoint wp : mgr.getWaypoints()) {
+			if (isSystemDeathsFolder(wp)) {
+				deathsFolder = wp;
+				break;
+			}
+		}
+
+		if (!enabled || deaths.isEmpty()) {
+			if (deathsFolder == null) {
+				return false;
+			}
+			mgr.removeWaypoint(deathsFolder);
+			return true;
+		}
+
+		boolean changed = false;
+		if (deathsFolder == null) {
+			deathsFolder = mgr.createEmptyFolder(DEATHS_FOLDER_NAME, DEATH_WAYPOINT_COLOR);
+			deathsFolder.setIconId(DEATHS_FOLDER_ICON_ID);
+			changed = true;
+		} else {
+			if (!DEATHS_FOLDER_ICON_ID.equals(deathsFolder.getIconId())) {
+				deathsFolder.setIconId(DEATHS_FOLDER_ICON_ID);
+				changed = true;
+			}
+			if (!DEATHS_FOLDER_NAME.equals(deathsFolder.getName())) {
+				deathsFolder.setName(DEATHS_FOLDER_NAME);
+				changed = true;
+			}
+			if ((deathsFolder.getColor() & 0xFFFFFF) != (DEATH_WAYPOINT_COLOR & 0xFFFFFF)) {
+				deathsFolder.setColor(DEATH_WAYPOINT_COLOR);
+				changed = true;
+			}
+		}
+
+		FolderData data = mgr.getFolderData(deathsFolder.getId());
+		if (data != null) {
+			for (String memberId : new java.util.ArrayList<>(data.getMemberIds())) {
+				if (memberId == null) continue;
+				Waypoint member = mgr.getById(memberId);
+				if (member == null || member.getType() != Waypoint.Type.NORMAL || !isDeathWaypointLike(member)) {
+					mgr.removeWaypointFromFolder(memberId);
+					changed = true;
+				}
+			}
+		}
+
+		for (Waypoint wp : deaths) {
+			if (wp == null) continue;
+			if (!deathsFolder.getId().equals(mgr.getFolderIdForWaypoint(wp.getId()))) {
+				mgr.addMemberToFolder(deathsFolder, wp);
+				changed = true;
+			}
+		}
+
+		return changed;
+	}
 
 	private static boolean lastPlayerDead;
 	private static boolean lastDeathScreenOpen;
@@ -143,6 +230,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	private record InteractionPos(BlockPos pos, boolean targeted) {}
 	private record IntMatch(int value, int start, int end) {}
 	private record ParsedCoords(int x, Integer y, int z, int start, int end) {}
+	private record QuickCreateContainer(String folderId, String groupId) {}
 
 	private static final boolean AUTO_PICK_INCLUDES_START = true;
 	private static final long AUTO_PICK_UPDATE_WINDOW_MS = 250L;
@@ -174,6 +262,8 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static String quickWaypointPaintClumpId;
 	private static boolean quickWaypointPaintOwnClump;
 	private static boolean quickWaypointPaintDirty;
+	private static QuickCreateContainer quickWaypointPaintContainer;
+	private static boolean quickWaypointPaintAllowClumpInteraction;
 	private static boolean quickWaypointTapPerformed;
 	private static long quickWaypointTapPosLong;
 	private static QuickWaypointTapResult quickWaypointTapResult = QuickWaypointTapResult.NONE;
@@ -551,6 +641,73 @@ public class wWaypointsClient implements ClientModInitializer {
 			var addNode = dispatcher.register(addRoot);
 			// Common typo alias (so "/add_add ..." still works).
 			dispatcher.register(ClientCommandManager.literal("add_add").redirect(addNode));
+
+			dispatcher.register(ClientCommandManager.literal("coords")
+				.executes(ctx -> {
+					Minecraft mc = Minecraft.getInstance();
+					if (mc.level == null || mc.player == null) {
+						return 0;
+					}
+					BlockPos pos = mc.player.blockPosition();
+					mc.player.connection.sendChat(pos.getX() + " " + pos.getY() + " " + pos.getZ());
+					return 1;
+				})
+				.then(ClientCommandManager.argument("player", StringArgumentType.word())
+					.suggests((ctx, builder) -> {
+						Minecraft mc = Minecraft.getInstance();
+						if (mc != null && mc.getConnection() != null) {
+							try {
+								java.util.ArrayList<String> names = new java.util.ArrayList<>();
+								for (Object info : mc.getConnection().getOnlinePlayers()) {
+									if (info == null) continue;
+									Object profile;
+									try {
+										profile = info.getClass().getMethod("getProfile").invoke(info);
+									} catch (Throwable ignored) {
+										continue;
+									}
+									if (profile == null) continue;
+									String name;
+									try {
+										Object v = profile.getClass().getMethod("getName").invoke(profile);
+										name = v != null ? String.valueOf(v) : null;
+									} catch (Throwable ignored) {
+										try {
+											Object v = profile.getClass().getMethod("name").invoke(profile);
+											name = v != null ? String.valueOf(v) : null;
+										} catch (Throwable ignored2) {
+											name = null;
+										}
+									}
+									if (name != null && !name.isBlank()) {
+										names.add(name);
+									}
+								}
+								names.sort(String.CASE_INSENSITIVE_ORDER);
+								return SharedSuggestionProvider.suggest(names, builder);
+							} catch (Throwable ignored) {
+							}
+						}
+						return builder.buildFuture();
+					})
+					.executes(ctx -> {
+						Minecraft mc = Minecraft.getInstance();
+						if (mc.level == null || mc.player == null) {
+							return 0;
+						}
+						String player = StringArgumentType.getString(ctx, "player");
+						BlockPos pos = mc.player.blockPosition();
+						mc.player.connection.sendCommand("msg " + player + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
+						return 1;
+					})
+					.then(ClientCommandManager.argument("rest", StringArgumentType.greedyString())
+						.executes(ctx -> {
+							sendChat(Component.literal("Usage: /coords or /coords <player>"));
+							return 0;
+						})
+					)
+				)
+			);
 		});
 
 		WaypointWorldRenderer.register(waypointManager, () -> config);
@@ -727,7 +884,10 @@ public class wWaypointsClient implements ClientModInitializer {
 				
 				LOGGER.debug("Opening waypoint menu. Waypoint count: {}", waypointManager.getWaypoints().size());
 				try {
-					menuDimensionOverrideActive = true;
+					// Only treat "menu dimension override" as active when the user explicitly selects a dimension in the UI.
+					// Opening the menu normally should not put us into override mode.
+					menuDimensionOverrideActive = false;
+					currentDimensionId = resolveDimensionId(client);
 					switchActiveDimension(currentDimensionId);
 					try {
 						waypointManager.applyWaypointMenuSortNow(client.player != null ? client.player.blockPosition() : null);
@@ -917,10 +1077,14 @@ public class wWaypointsClient implements ClientModInitializer {
 					loaded = WaypointStorage.load(legacyWorldId, dimKey);
 				}
 			}
-			waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+			applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
+			waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+			sanitizeWaypointMenuNavigationForCurrentContext();
 			LOGGER.debug("Loaded {} waypoints for world {}", loaded.waypoints().size(), currentWorldId);
 			migrateLegacyRenderThroughWallsDefaults();
-			sanitizeLoadedWaypointTags();
+			sanitizeLoadedWaypoints();
+			WwConfig cfg = getConfig();
+			syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
 			// Persist any on-load cleanup (e.g., removing legacy trap entries).
 			saveWaypoints();
 		});
@@ -986,35 +1150,22 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 	}
 
-	private static void sanitizeLoadedWaypointTags() {
-		com.wwaypoints.client.WwConfig cfg = getConfig();
+	private static void sanitizeLoadedWaypoints() {
+		WwConfig cfg = getConfig();
 		if (cfg == null) {
 			return;
 		}
-		com.wwaypoints.client.WwTagRegistry.sanitize(cfg);
-		migrateDeathWaypointsLegacyHiddenModeToHiddenTag();
-		java.util.HashSet<String> known = new java.util.HashSet<>();
-		if (cfg.customTags != null) {
-			for (com.wwaypoints.client.WwConfig.CustomTag t : cfg.customTags) {
-				if (t != null && t.id != null && !t.id.isBlank()) {
-					known.add(t.id.trim());
-				}
-			}
-		}
-
+		boolean changed = false;
 		for (Waypoint wp : waypointManager.getInternal()) {
 			if (wp == null) continue;
-			java.util.ArrayList<String> next = new java.util.ArrayList<>();
-			java.util.HashSet<String> seen = new java.util.HashSet<>();
-			for (String id : wp.getCustomTagIds()) {
-				if (id == null || id.isBlank()) continue;
-				String trimmed = id.trim();
-				// Preserve special/builtin tags (e.g. builtin:hidden) even though they don't exist in the custom registry.
-				if (!(com.wwaypoints.client.WwTags.isBuiltinTag(trimmed) || known.contains(trimmed))) continue;
-				if (!seen.add(trimmed)) continue;
-				next.add(trimmed);
+			if (wp.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
+				wp.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
+				wp.setHidden(true);
+				changed = true;
 			}
-			wp.setCustomTagIds(next);
+		}
+		if (changed) {
+			saveWaypoints();
 		}
 	}
 
@@ -1058,6 +1209,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				changed = true;
 			}
 		}
+		changed |= syncDeathsFolderInManager(waypointManager, true);
 		if (changed) {
 			saveWaypoints();
 		}
@@ -1085,7 +1237,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (waypointManager.getInternal().isEmpty()) {
 			return;
 		}
-		if (trimDeathWaypointsToLimit(waypointManager, deathWaypointLimit(cfg))) {
+		boolean changed = trimDeathWaypointsToLimit(waypointManager, deathWaypointLimit(cfg));
+		changed |= syncDeathsFolderInManager(waypointManager, cfg.deathWaypoints);
+		if (changed) {
 			saveWaypoints();
 		}
 	}
@@ -1154,33 +1308,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		return changed;
 	}
 
-	private static void migrateDeathWaypointsLegacyHiddenModeToHiddenTag() {
-		List<Waypoint> internal = waypointManager.getInternal();
-		if (internal == null || internal.isEmpty()) {
-			return;
-		}
-		boolean changed = false;
-		for (Waypoint wp : internal) {
-			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) {
-				continue;
-			}
-			if (!wp.isDeathWaypoint()) {
-				continue;
-			}
-			if (wp.getDisplayMode() != Waypoint.DisplayMode.HIDDEN) {
-				continue;
-			}
-			// DisplayMode.HIDDEN is legacy and never renders even when filtering Hidden.
-			// Convert to the stored Hidden tag while keeping the waypoint hidden by default.
-			wp.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
-			wp.addCustomTagId(com.wwaypoints.client.WwTags.BUILTIN_HIDDEN);
-			changed = true;
-		}
-		if (changed) {
-			saveWaypoints();
-		}
-	}
-
 	private static double resolveDeleteOnArrivalFadeEndBlocks(Waypoint wp, WwConfig cfg) {
 		if (wp == null) {
 			return 0.0;
@@ -1221,6 +1348,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		boolean cfgChanged = false;
 
 		boolean activeChanged = updateDeathWaypointVisibilityInManager(waypointManager, enabled, autoHidden);
+		activeChanged |= syncDeathsFolderInManager(waypointManager, enabled);
 		if (activeChanged) {
 			saveWaypoints();
 		}
@@ -1234,8 +1362,9 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 			WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, key);
 			WaypointManager mgr = new WaypointManager();
-			mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+			mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 			boolean changed = updateDeathWaypointVisibilityInManager(mgr, enabled, autoHidden);
+			changed |= syncDeathsFolderInManager(mgr, enabled);
 			if (!changed) {
 				continue;
 			}
@@ -1245,7 +1374,11 @@ public class wWaypointsClient implements ClientModInitializer {
 				mgr.getInternal(),
 				mgr.getTrapsByIdInternal(),
 				mgr.getClumpsByIdInternal(),
-				mgr.getGroupsByIdInternal()
+				mgr.getGroupsByIdInternal(),
+				mgr.getFoldersByIdInternal(),
+				loaded.foldedGroupIds(),
+				loaded.foldedFolderIds(),
+				loaded.waypointMenuNavStack()
 			);
 		}
 
@@ -1283,17 +1416,16 @@ public class wWaypointsClient implements ClientModInitializer {
 
 			String id = wp.getId();
 			if (!enabled) {
-				// Hide by tag so the Hidden filter can render them; legacy displayMode HIDDEN would never render.
 				if (wp.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
 					wp.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
 					changed = true;
 				}
-				if (!wp.hasCustomTagId(com.wwaypoints.client.WwTags.BUILTIN_HIDDEN)) {
-					wp.addCustomTagId(com.wwaypoints.client.WwTags.BUILTIN_HIDDEN);
+				if (!wp.isHidden()) {
+					wp.setHidden(true);
+					changed = true;
 					if (id != null && !id.isBlank()) {
 						autoHiddenIds.add(id);
 					}
-					changed = true;
 				}
 				continue;
 			}
@@ -1305,8 +1437,8 @@ public class wWaypointsClient implements ClientModInitializer {
 				continue;
 			}
 			// Only unhide waypoints we auto-hid (do not override user-hidden waypoints).
-			if (wp.hasCustomTagId(com.wwaypoints.client.WwTags.BUILTIN_HIDDEN)) {
-				wp.removeCustomTagId(com.wwaypoints.client.WwTags.BUILTIN_HIDDEN);
+			if (wp.isHidden()) {
+				wp.setHidden(false);
 				changed = true;
 			}
 			if (wp.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
@@ -1543,13 +1675,14 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 			latest.setPosition(targetPos);
 			applyDeathWaypointStyle(latest, LATEST_DEATH_WAYPOINT_NAME);
+			syncDeathsFolderInManager(waypointManager, true);
 			saveWaypoints();
 			return;
 		}
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, key);
 		WaypointManager mgr = new WaypointManager();
-		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		Waypoint latest = null;
 		for (Waypoint wp : mgr.getInternal()) {
 			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
@@ -1566,13 +1699,18 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		latest.setPosition(targetPos);
 		applyDeathWaypointStyle(latest, LATEST_DEATH_WAYPOINT_NAME);
+		syncDeathsFolderInManager(mgr, true);
 		WaypointStorage.save(
 			currentWorldId,
 			key,
 			mgr.getInternal(),
 			mgr.getTrapsByIdInternal(),
 			mgr.getClumpsByIdInternal(),
-			mgr.getGroupsByIdInternal()
+			mgr.getGroupsByIdInternal(),
+			mgr.getFoldersByIdInternal(),
+			loaded.foldedGroupIds(),
+			loaded.foldedFolderIds(),
+			loaded.waypointMenuNavStack()
 		);
 	}
 
@@ -1600,6 +1738,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			renameDeathWaypointsToOld(waypointManager);
 			applyDeathWaypointStyle(target, LATEST_DEATH_WAYPOINT_NAME);
 			trimDeathWaypointsToLimit(waypointManager, deathWaypointLimit(getConfig()));
+			syncDeathsFolderInManager(waypointManager, true);
 			saveWaypoints();
 			return;
 		}
@@ -1607,7 +1746,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		// Non-active dimension: load/modify/save in-place.
 		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, key);
 		WaypointManager mgr = new WaypointManager();
-		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		Waypoint target = null;
 		Waypoint existing = mgr.getWaypointAt(pos);
 		if (existing == null) {
@@ -1624,13 +1763,18 @@ public class wWaypointsClient implements ClientModInitializer {
 		renameDeathWaypointsToOld(mgr);
 		applyDeathWaypointStyle(target, LATEST_DEATH_WAYPOINT_NAME);
 		trimDeathWaypointsToLimit(mgr, deathWaypointLimit(getConfig()));
+		syncDeathsFolderInManager(mgr, true);
 		WaypointStorage.save(
 			currentWorldId,
 			key,
 			mgr.getInternal(),
 			mgr.getTrapsByIdInternal(),
 			mgr.getClumpsByIdInternal(),
-			mgr.getGroupsByIdInternal()
+			mgr.getGroupsByIdInternal(),
+			mgr.getFoldersByIdInternal(),
+			loaded.foldedGroupIds(),
+			loaded.foldedFolderIds(),
+			loaded.waypointMenuNavStack()
 		);
 	}
 
@@ -1760,13 +1904,18 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (currentWorldId == null) {
 			return;
 		}
+		sanitizeWaypointMenuNavigationForCurrentContext();
 		WaypointStorage.save(
 			currentWorldId,
 			WaypointStorage.DimensionKey.fromId(activeDimensionId),
 			waypointManager.getInternal(),
 			waypointManager.getTrapsByIdInternal(),
 			waypointManager.getClumpsByIdInternal(),
-			waypointManager.getGroupsByIdInternal()
+			waypointManager.getGroupsByIdInternal(),
+			waypointManager.getFoldersByIdInternal(),
+			getFoldedGroupIdsForCurrentContext(),
+			getFoldedFolderIdsForCurrentContext(),
+			getWaypointMenuNavigationForCurrentContext().stack()
 		);
 	}
 
@@ -1779,7 +1928,13 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(activeDimensionId));
-		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+		applyFoldedStateFromLoad(currentWorldId, activeDimensionId, loaded);
+		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		sanitizeWaypointMenuNavigationForCurrentContext();
+		WwConfig cfg = getConfig();
+		if (syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints)) {
+			saveWaypoints();
+		}
 	}
 
 	public static void toast(String message) {
@@ -1844,7 +1999,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		g.value = group.getValue();
 		g.iconId = group.getIconId();
 		g.collapsedIconId = group.getIconId();
-		g.collapsed = data.isCollapseEnabled();
+		g.collapsed = true;
 		g.displayMode = group.getDisplayMode();
 		g.labelType = group.getLabelType();
 		g.iconLabelMode = group.getIconLabelMode();
@@ -1932,37 +2087,35 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		String groupName = WaypointTemplates.uniqueGroupNameForApply(waypointManager, template.name);
 		WaypointTemplates.Group tg = template.group;
-		Waypoint group = waypointManager.createEmptyGroup(groupName, applyAnchorPos, tg.colorRgb);
-		group.setColorHsv(tg.hueDeg, tg.saturation, tg.value);
-		group.setLocked(tg.locked);
+		boolean applyAsFolder = tg != null && !tg.collapsed;
+		Waypoint container = applyAsFolder
+			? waypointManager.createEmptyFolder(groupName, tg.colorRgb)
+			: waypointManager.createEmptyGroup(groupName, applyAnchorPos, tg.colorRgb);
+		container.setColorHsv(tg.hueDeg, tg.saturation, tg.value);
+		container.setLocked(tg.locked);
 		Waypoint.DisplayMode groupDisplayMode = tg.displayMode != null
 			? tg.displayMode
 			: ((tg.labelType != null && tg.labelType == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH);
-		group.setDisplayMode(groupDisplayMode);
+		container.setDisplayMode(groupDisplayMode);
 		Waypoint.LabelType groupLabelType = tg.labelType != null ? tg.labelType : Waypoint.LabelType.INITIAL;
 		if (groupLabelType == Waypoint.LabelType.ICON && tg.iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
 			groupLabelType = Waypoint.LabelType.INITIAL;
 		}
-		if (group.getDisplayMode().includesLabel() && groupLabelType == Waypoint.LabelType.NONE) {
+		if (container.getDisplayMode().includesLabel() && groupLabelType == Waypoint.LabelType.NONE) {
 			groupLabelType = Waypoint.LabelType.INITIAL;
 		}
-		group.setLabelType(groupLabelType);
-		group.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-		String groupIcon = tg.collapsed ? (tg.collapsedIconId != null ? tg.collapsedIconId : tg.iconId) : tg.iconId;
+		container.setLabelType(groupLabelType);
+		container.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+		String groupIcon = (tg.iconId != null && !tg.iconId.isBlank()) ? tg.iconId : DEFAULT_ICON_ID;
 		if (groupIcon != null && !groupIcon.isBlank()) {
-			group.setIconId(groupIcon);
+			container.setIconId(groupIcon);
 		}
-		if (tg.renderThroughWallsOverride != null) group.setRenderThroughWallsOverride(tg.renderThroughWallsOverride);
-		if (tg.outlineOpacityPercentOverride != null) group.setOutlineOpacityPercentOverride(tg.outlineOpacityPercentOverride);
-		if (tg.fillOpacityPercentOverride != null) group.setFillOpacityPercentOverride(tg.fillOpacityPercentOverride);
-		if (tg.outlineThicknessOverride != null) group.setOutlineThicknessOverride(tg.outlineThicknessOverride);
-		if (tg.iconScaleOverride != null) group.setIconScaleOverride(tg.iconScaleOverride);
-		if (tg.showDistanceOverride != null) group.setShowDistanceOverride(tg.showDistanceOverride);
-
-		GroupData gd = waypointManager.getGroupData(group.getId());
-		if (gd != null) {
-			gd.setCollapseEnabled(tg.collapsed);
-		}
+		if (tg.renderThroughWallsOverride != null) container.setRenderThroughWallsOverride(tg.renderThroughWallsOverride);
+		if (tg.outlineOpacityPercentOverride != null) container.setOutlineOpacityPercentOverride(tg.outlineOpacityPercentOverride);
+		if (tg.fillOpacityPercentOverride != null) container.setFillOpacityPercentOverride(tg.fillOpacityPercentOverride);
+		if (tg.outlineThicknessOverride != null) container.setOutlineThicknessOverride(tg.outlineThicknessOverride);
+		if (tg.iconScaleOverride != null) container.setIconScaleOverride(tg.iconScaleOverride);
+		if (tg.showDistanceOverride != null) container.setShowDistanceOverride(tg.showDistanceOverride);
 
 		for (WaypointTemplates.Member m : template.members) {
 			if (m == null) continue;
@@ -2030,7 +2183,11 @@ public class wWaypointsClient implements ClientModInitializer {
 					}
 				}
 
-				waypointManager.addMemberToGroup(group, wp);
+				if (applyAsFolder) {
+					waypointManager.addMemberToFolder(container, wp);
+				} else {
+					waypointManager.addMemberToGroup(container, wp);
+				}
 				continue;
 			}
 
@@ -2056,7 +2213,11 @@ public class wWaypointsClient implements ClientModInitializer {
 			if (m.showDistanceOverride != null) wp.setShowDistanceOverride(m.showDistanceOverride);
 			if (m.renderThroughWallsOverride != null) wp.setRenderThroughWallsOverride(m.renderThroughWallsOverride);
 
-			waypointManager.addMemberToGroup(group, wp);
+			if (applyAsFolder) {
+				waypointManager.addMemberToFolder(container, wp);
+			} else {
+				waypointManager.addMemberToGroup(container, wp);
+			}
 		}
 
 		saveWaypoints();
@@ -2141,10 +2302,100 @@ public class wWaypointsClient implements ClientModInitializer {
 		return activeDimensionId;
 	}
 
+	private static String foldedContextKey(String worldId, String dimensionId) {
+		String wid = (worldId == null || worldId.isBlank()) ? "unknown" : worldId;
+		String dim = (dimensionId == null || dimensionId.isBlank()) ? "minecraft:overworld" : canonicalizeDimensionId(dimensionId);
+		return wid + "|" + dim;
+	}
+
+	private static String foldedContextKeyForCurrent() {
+		return foldedContextKey(currentWorldId, activeDimensionId);
+	}
+
+	public static java.util.Set<String> getFoldedGroupIdsForCurrentContext() {
+		return FOLDED_GROUP_IDS_BY_CONTEXT.getOrDefault(foldedContextKeyForCurrent(), java.util.Collections.emptySet());
+	}
+
+	public static java.util.Set<String> getFoldedFolderIdsForCurrentContext() {
+		return FOLDED_FOLDER_IDS_BY_CONTEXT.getOrDefault(foldedContextKeyForCurrent(), java.util.Collections.emptySet());
+	}
+
+	public static com.wwaypoints.client.WaypointMenuNavigation.State getWaypointMenuNavigationForCurrentContext() {
+		String key = foldedContextKeyForCurrent();
+		return WAYPOINT_MENU_NAV_BY_CONTEXT.computeIfAbsent(key, k -> new com.wwaypoints.client.WaypointMenuNavigation.State());
+	}
+
+	public static boolean isWaypointMenuItemFocusActive() {
+		return getWaypointMenuNavigationForCurrentContext().activeType() == com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM;
+	}
+
+	public static void setWaypointMenuNavigationForCurrentContext(List<com.wwaypoints.client.WaypointMenuNavigation.Entry> stack) {
+		String key = foldedContextKeyForCurrent();
+		com.wwaypoints.client.WaypointMenuNavigation.State state = WAYPOINT_MENU_NAV_BY_CONTEXT.computeIfAbsent(key, k -> new com.wwaypoints.client.WaypointMenuNavigation.State());
+		state.setStack(stack);
+	}
+
+	public static boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId) {
+		if (waypointId == null) {
+			return false;
+		}
+		com.wwaypoints.client.WaypointMenuNavigation.State state = WAYPOINT_MENU_NAV_BY_CONTEXT.get(foldedContextKeyForCurrent());
+		if (state == null || state.stack().isEmpty()) {
+			return true;
+		}
+		return state.allowsWaypoint(waypointManager, waypointId);
+	}
+
+	private static void sanitizeWaypointMenuNavigationForCurrentContext() {
+		String key = foldedContextKeyForCurrent();
+		com.wwaypoints.client.WaypointMenuNavigation.State state = WAYPOINT_MENU_NAV_BY_CONTEXT.get(key);
+		if (state == null) {
+			return;
+		}
+		boolean changed = state.sanitize(waypointManager);
+		// IMPORTANT: Keep an (empty) state object in the map even at root.
+		// The UI caches a State reference; removing it causes the UI to mutate a detached State,
+		// and later saves will persist a *new* empty State (leading to "every other time" resets).
+		if (changed) {
+			WAYPOINT_MENU_NAV_BY_CONTEXT.put(key, state);
+		}
+	}
+
+	public static void setFoldedGroupIdsForCurrentContext(java.util.Set<String> foldedIds) {
+		String key = foldedContextKeyForCurrent();
+		if (foldedIds == null || foldedIds.isEmpty()) {
+			FOLDED_GROUP_IDS_BY_CONTEXT.remove(key);
+			return;
+		}
+		FOLDED_GROUP_IDS_BY_CONTEXT.put(key, new java.util.HashSet<>(foldedIds));
+	}
+
+	public static void setFoldedFolderIdsForCurrentContext(java.util.Set<String> foldedIds) {
+		String key = foldedContextKeyForCurrent();
+		if (foldedIds == null || foldedIds.isEmpty()) {
+			FOLDED_FOLDER_IDS_BY_CONTEXT.remove(key);
+			return;
+		}
+		FOLDED_FOLDER_IDS_BY_CONTEXT.put(key, new java.util.HashSet<>(foldedIds));
+	}
+
 	public static void setWaypointMenuDimensionOverride(String dimensionId) {
 		String canonical = canonicalizeDimensionId(dimensionId);
 		menuDimensionOverrideActive = true;
 		switchActiveDimension(canonical);
+	}
+
+	/**
+	 * Called by the waypoint menu UI when closing, so we can deterministically clear the
+	 * menu-dimension override without relying on a later tick observing {@code screen == null}.
+	 */
+	public static void onWaypointMenuClosed(Minecraft client) {
+		if (!menuDimensionOverrideActive) {
+			return;
+		}
+		menuDimensionOverrideActive = false;
+		currentDimensionId = resolveDimensionId(client);
+		switchActiveDimension(currentDimensionId);
 	}
 
 	public static WwConfig getConfig() {
@@ -2159,19 +2410,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		WwConfigStorage.save(config);
-	}
-
-	public static void switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag() {
-		WwConfig cfg = getConfig();
-		if (cfg == null || !cfg.onlyShowSelectedTag) {
-			return;
-		}
-		String cur = cfg.waypointMenuTagFilterId != null ? cfg.waypointMenuTagFilterId : TAG_FILTER_ALL;
-		if (TAG_FILTER_ALL.equals(cur)) {
-			return;
-		}
-		cfg.waypointMenuTagFilterId = TAG_FILTER_ALL;
-		saveConfig();
 	}
 
 	public static void resetConfigToDefaults() {
@@ -2339,13 +2577,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypointManager.setClumpOpen(waypoint.getId(), cfg.clumpEditDefault);
 		}
 
-		if (waypoint.getType() == Waypoint.Type.GROUP && cfg != null) {
-			GroupData data = waypointManager.getGroupData(waypoint.getId());
-			if (data != null) {
-				data.setCollapseEnabled(cfg.groupCollapseEnabledByDefault);
-			}
-		}
-
 		if (waypoint.getLabelType() == Waypoint.LabelType.ICON) {
 			Waypoint.IconLabelMode mode = cfg != null && cfg.defaultIconLabelMode != null ? cfg.defaultIconLabelMode : Waypoint.IconLabelMode.BLOCK;
 			waypoint.setIconLabelMode(mode);
@@ -2387,6 +2618,28 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 	}
 
+	private static void applyFoldedStateFromLoad(String worldId, String dimensionId, WaypointStorage.LoadResult loaded) {
+		String key = foldedContextKey(worldId, dimensionId);
+		java.util.Set<String> groups = loaded != null && loaded.foldedGroupIds() != null ? new java.util.HashSet<>(loaded.foldedGroupIds()) : java.util.Collections.emptySet();
+		java.util.Set<String> folders = loaded != null && loaded.foldedFolderIds() != null ? new java.util.HashSet<>(loaded.foldedFolderIds()) : java.util.Collections.emptySet();
+		List<com.wwaypoints.client.WaypointMenuNavigation.Entry> navStack = loaded != null && loaded.waypointMenuNavStack() != null ? new java.util.ArrayList<>(loaded.waypointMenuNavStack()) : java.util.Collections.emptyList();
+
+		if (groups.isEmpty()) {
+			FOLDED_GROUP_IDS_BY_CONTEXT.remove(key);
+		} else {
+			FOLDED_GROUP_IDS_BY_CONTEXT.put(key, groups);
+		}
+		if (folders.isEmpty()) {
+			FOLDED_FOLDER_IDS_BY_CONTEXT.remove(key);
+		} else {
+			FOLDED_FOLDER_IDS_BY_CONTEXT.put(key, folders);
+		}
+		com.wwaypoints.client.WaypointMenuNavigation.State nav = new com.wwaypoints.client.WaypointMenuNavigation.State();
+		nav.setStack(navStack);
+		// Keep a State object even when stack is empty (root), to avoid UI cache desync.
+		WAYPOINT_MENU_NAV_BY_CONTEXT.put(key, nav);
+	}
+
 	private static void switchActiveDimension(String newDimensionId) {
 		if (currentWorldId == null) {
 			return;
@@ -2400,8 +2653,12 @@ public class wWaypointsClient implements ClientModInitializer {
 		saveWaypoints();
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(canonical));
-		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
+		// Update activeDimensionId before any "current context" operations (folded state, navigation sanitization).
+		// Otherwise, we'll accidentally sanitize the wrong context against the newly loaded manager.
 		activeDimensionId = canonical;
+		applyFoldedStateFromLoad(currentWorldId, canonical, loaded);
+		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		sanitizeWaypointMenuNavigationForCurrentContext();
 		if (migrateLegacyRenderThroughWallsDefaults()) {
 			saveWaypoints();
 		}
@@ -3141,9 +3398,16 @@ public class wWaypointsClient implements ClientModInitializer {
 			return QuickWaypointTapResult.NONE;
 		}
 
+		com.wwaypoints.client.WaypointMenuNavigation.State nav = WAYPOINT_MENU_NAV_BY_CONTEXT.get(foldedContextKeyForCurrent());
+		QuickCreateContainer container = resolveQuickCreateContainer(nav);
+		boolean allowClumpInteraction = nav == null || nav.stack().isEmpty() || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM;
+
 		QuickWaypointKey quickKey = quickWaypointKey(client, pos);
 		Waypoint existing = waypointManager.getWaypointAt(pos);
 		if (existing != null) {
+			if (!allowsWaypointInWaypointMenuNavigationScope(existing.getId())) {
+				return QuickWaypointTapResult.NONE;
+			}
 			if (existing.isLocked()) {
 				if (client.gui != null && client.gui.getChat() != null) {
 					client.gui.getChat().addMessage(Component.literal("wWaypoints: Waypoint is locked."));
@@ -3166,10 +3430,12 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 			if (existing.getType() == Waypoint.Type.NORMAL) {
 				Waypoint openClump = waypointManager.getSingleAdjacentOpenClump(pos);
+				if (openClump != null && (!allowClumpInteraction || !allowsWaypointInWaypointMenuNavigationScope(openClump.getId()))) {
+					openClump = null;
+				}
 				if (openClump != null && !openClump.isLocked()) {
 					String name = existing.getName() != null ? existing.getName() : "";
 					waypointManager.removeWaypoint(existing);
-					switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 					waypointManager.addMemberToClump(openClump, pos, name);
 					saveWaypoints();
 					return QuickWaypointTapResult.MOVED_INTO_CLUMP;
@@ -3185,6 +3451,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 
 		Waypoint openClump = waypointManager.getSingleAdjacentOpenClump(pos);
+		if (openClump != null && (!allowClumpInteraction || !allowsWaypointInWaypointMenuNavigationScope(openClump.getId()))) {
+			openClump = null;
+		}
 		if (openClump != null) {
 			if (openClump.isLocked()) {
 				if (client.gui != null && client.gui.getChat() != null) {
@@ -3192,7 +3461,6 @@ public class wWaypointsClient implements ClientModInitializer {
 				}
 				return QuickWaypointTapResult.LOCKED;
 			}
-			switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 			waypointManager.addMemberToClump(openClump, pos, "");
 			saveWaypoints();
 			return QuickWaypointTapResult.ADDED_TO_CLUMP;
@@ -3202,11 +3470,97 @@ public class wWaypointsClient implements ClientModInitializer {
 			QUICK_WAYPOINT_SESSION_CACHE.remove(quickKey);
 		}
 
-		switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 		Waypoint created = waypointManager.createWaypoint(pos, "", pickNewWaypointColor(Waypoint.Type.NORMAL), DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
 		applyDefaultsToNewWaypoint(pos, created);
+		applyQuickCreateContainerToWaypoint(created, container);
+		boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(nav);
 		saveWaypoints();
+		if (exitedDeaths) {
+			notifyWaypointMenuNavigationChangedIfOpen();
+		}
 		return QuickWaypointTapResult.CREATED_NORMAL;
+	}
+
+	private static boolean resetWaypointMenuNavigationIfDeathsFolderActive(com.wwaypoints.client.WaypointMenuNavigation.State nav) {
+		if (nav == null || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.FOLDER) {
+			return false;
+		}
+		String folderId = nav.activeId();
+		if (folderId == null || folderId.isBlank()) {
+			return false;
+		}
+		Waypoint folder = waypointManager.getById(folderId);
+		if (!isSystemDeathsFolder(folder)) {
+			return false;
+		}
+		nav.resetToRoot();
+		return true;
+	}
+
+	private static void notifyWaypointMenuNavigationChangedIfOpen() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null && mc.screen instanceof com.wwaypoints.client.screen.WaypointListScreen s) {
+			s.onExternalNavigationChanged();
+		}
+	}
+
+	private static QuickCreateContainer resolveQuickCreateContainer(com.wwaypoints.client.WaypointMenuNavigation.State nav) {
+		if (nav == null) {
+			return new QuickCreateContainer(null, null);
+		}
+		java.util.List<com.wwaypoints.client.WaypointMenuNavigation.Entry> stack = nav.stack();
+		if (stack.isEmpty()) {
+			return new QuickCreateContainer(null, null);
+		}
+
+		int start = stack.size() - 1;
+		com.wwaypoints.client.WaypointMenuNavigation.Entry last = stack.get(start);
+		if (last != null && last.type() == com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM) {
+			start--;
+		}
+
+		String folderCandidate = null;
+		for (int i = start; i >= 0; i--) {
+			com.wwaypoints.client.WaypointMenuNavigation.Entry e = stack.get(i);
+			if (e == null || e.id() == null || e.id().isBlank() || e.type() == null) {
+				continue;
+			}
+			if (e.type() == com.wwaypoints.client.WaypointMenuNavigation.ScopeType.GROUP) {
+				Waypoint wp = waypointManager.getById(e.id());
+				if (wp != null && wp.getType() == Waypoint.Type.GROUP) {
+					return new QuickCreateContainer(null, e.id());
+				}
+			} else if (e.type() == com.wwaypoints.client.WaypointMenuNavigation.ScopeType.FOLDER) {
+				Waypoint wp = waypointManager.getById(e.id());
+				if (wp != null && wp.getType() == Waypoint.Type.FOLDER && !isSystemDeathsFolder(wp)) {
+					folderCandidate = e.id();
+					// Keep searching in case there is a deeper group entry.
+				}
+			}
+		}
+
+		return new QuickCreateContainer(folderCandidate, null);
+	}
+
+	private static void applyQuickCreateContainerToWaypoint(Waypoint created, QuickCreateContainer container) {
+		if (created == null || container == null) {
+			return;
+		}
+		String groupId = container.groupId();
+		if (groupId != null && !groupId.isBlank()) {
+			Waypoint group = waypointManager.getById(groupId);
+			if (group != null && group.getType() == Waypoint.Type.GROUP) {
+				waypointManager.addMemberToGroup(group, created);
+				return;
+			}
+		}
+		String folderId = container.folderId();
+		if (folderId != null && !folderId.isBlank()) {
+			Waypoint folder = waypointManager.getById(folderId);
+			if (folder != null && folder.getType() == Waypoint.Type.FOLDER) {
+				waypointManager.addMemberToFolder(folder, created);
+			}
+		}
 	}
 
 	private static void startQuickWaypointHoldSession(Minecraft client) {
@@ -3265,6 +3619,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		quickWaypointPaintClumpId = null;
 		quickWaypointPaintOwnClump = false;
 		quickWaypointPaintDirty = false;
+		com.wwaypoints.client.WaypointMenuNavigation.State nav = WAYPOINT_MENU_NAV_BY_CONTEXT.get(foldedContextKeyForCurrent());
+		quickWaypointPaintContainer = resolveQuickCreateContainer(nav);
+		quickWaypointPaintAllowClumpInteraction = nav == null || nav.stack().isEmpty() || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM;
 
 		if (client == null || client.player == null || client.level == null) {
 			return;
@@ -3277,6 +3634,11 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		Waypoint clumpAt = waypointManager.getClumpAt(TMP_QUICK_POS);
 		if (clumpAt != null && clumpAt.getType() == Waypoint.Type.CLUMP) {
+			if (!allowsWaypointInWaypointMenuNavigationScope(clumpAt.getId())) {
+				clumpAt = null;
+			}
+		}
+		if (clumpAt != null && clumpAt.getType() == Waypoint.Type.CLUMP) {
 			if (!clumpAt.isLocked() && waypointManager.isClumpOpen(clumpAt.getId())) {
 				quickWaypointPaintSubtractMode = true;
 				quickWaypointPaintClumpId = clumpAt.getId();
@@ -3286,6 +3648,9 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		Waypoint normalAt = waypointManager.getNormalAt(TMP_QUICK_POS);
 		if (normalAt != null && normalAt.getType() == Waypoint.Type.NORMAL && !normalAt.isLocked()) {
+			if (!allowsWaypointInWaypointMenuNavigationScope(normalAt.getId())) {
+				return;
+			}
 			quickWaypointPaintSubtractMode = true;
 			quickWaypointPaintSubtractSinglesOnly = true;
 		}
@@ -3303,6 +3668,9 @@ public class wWaypointsClient implements ClientModInitializer {
 			if (quickWaypointPaintSubtractSinglesOnly) {
 				Waypoint normalAt = waypointManager.getNormalAt(TMP_QUICK_POS);
 				if (normalAt == null || normalAt.isLocked()) {
+					return;
+				}
+				if (!allowsWaypointInWaypointMenuNavigationScope(normalAt.getId())) {
 					return;
 				}
 				waypointManager.removeWaypoint(normalAt);
@@ -3338,6 +3706,9 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		if (quickWaypointPaintClumpId == null) {
 			Waypoint adjacent = getSingleAdjacentOpenClumpFast(TMP_QUICK_POS);
+			if (adjacent != null && (!quickWaypointPaintAllowClumpInteraction || !allowsWaypointInWaypointMenuNavigationScope(adjacent.getId()))) {
+				adjacent = null;
+			}
 			if (adjacent != null && adjacent.getType() == Waypoint.Type.CLUMP && !adjacent.isLocked()) {
 				quickWaypointPaintClumpId = adjacent.getId();
 			} else {
@@ -3346,14 +3717,21 @@ public class wWaypointsClient implements ClientModInitializer {
 					if (normalAt == null || normalAt.isLocked()) {
 						return;
 					}
+					if (!allowsWaypointInWaypointMenuNavigationScope(normalAt.getId())) {
+						return;
+					}
 					seedNameForNewMember = normalAt.getName() != null ? normalAt.getName() : "";
 					waypointManager.removeWaypoint(normalAt);
 				}
 				BlockPos stablePos = TMP_QUICK_POS.immutable();
 				int clumpColor = pickNewWaypointColor(Waypoint.Type.CLUMP);
 				Waypoint createdClump = waypointManager.createWaypoint(stablePos, "", clumpColor, DEFAULT_ICON_ID, false, Waypoint.Type.CLUMP);
-				switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 				applyDefaultsToNewWaypoint(stablePos, createdClump);
+				applyQuickCreateContainerToWaypoint(createdClump, quickWaypointPaintContainer);
+				boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(WAYPOINT_MENU_NAV_BY_CONTEXT.get(foldedContextKeyForCurrent()));
+				if (exitedDeaths) {
+					notifyWaypointMenuNavigationChangedIfOpen();
+				}
 				quickWaypointPaintClumpId = createdClump.getId();
 				quickWaypointPaintOwnClump = true;
 				quickWaypointPaintDirty = true;
@@ -3374,6 +3752,9 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		Waypoint existing = waypointManager.getWaypointAt(TMP_QUICK_POS);
 		if (existing != null) {
+			if (!allowsWaypointInWaypointMenuNavigationScope(existing.getId())) {
+				return;
+			}
 			if (existing.getType() == Waypoint.Type.NORMAL) {
 				if (existing.isLocked()) {
 					return;
@@ -3381,7 +3762,6 @@ public class wWaypointsClient implements ClientModInitializer {
 				String name = existing.getName() != null ? existing.getName() : "";
 				BlockPos stablePos = TMP_QUICK_POS.immutable();
 				waypointManager.removeWaypoint(existing);
-				switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 				if (waypointManager.addMemberToClump(clump, stablePos, name)) {
 					quickWaypointPaintDirty = true;
 				}
@@ -3389,8 +3769,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 			return;
 		}
-
-		switchWaypointMenuTagFilterToAllIfOnlyShowSelectedTag();
 		if (waypointManager.addMemberToClump(clump, TMP_QUICK_POS.immutable(), seedNameForNewMember)) {
 			quickWaypointPaintDirty = true;
 		}

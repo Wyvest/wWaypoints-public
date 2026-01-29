@@ -45,8 +45,8 @@ public final class XaeroImportScreen extends Screen {
 
 	private ImportSource importSource = ImportSource.CURRENT_WORLD;
 	private XaeroWaypointImporter.DuplicateMode duplicateMode = XaeroWaypointImporter.DuplicateMode.SKIP;
-	private boolean createImportedGroup = true;
-	private String importedGroupName = "Xaero Import";
+	private boolean createImportedFolder = true;
+	private String importedFolderName = "Xaero Import";
 
 	private List<XaeroWaypointImporter.Profile> profiles = List.of();
 	private int selectedProfileIndex = -1;
@@ -138,19 +138,19 @@ public final class XaeroImportScreen extends Screen {
 		int fieldW = Math.max(80, w - labelW - fieldGap - toggleW - fieldGap);
 		int toggleX = fieldX + fieldW + fieldGap;
 
-		EditBox groupName = new EditBox(this.font, fieldX, y, fieldW, rowH, Component.literal("Group name"));
-		groupName.setValue(importedGroupName != null ? importedGroupName : "Xaero Import");
-		groupName.setHint(Component.literal("Group name"));
-		groupName.setResponder(v -> importedGroupName = v != null ? v.trim() : "");
+		EditBox groupName = new EditBox(this.font, fieldX, y, fieldW, rowH, Component.literal("Folder name"));
+		groupName.setValue(importedFolderName != null ? importedFolderName : "Xaero Import");
+		groupName.setHint(Component.literal("Folder name"));
+		groupName.setResponder(v -> importedFolderName = v != null ? v.trim() : "");
 		groupName.visible = true;
-		groupName.active = createImportedGroup;
+		groupName.active = createImportedFolder;
 		addRenderableWidget(groupName);
 
 		GlassyToggle groupToggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH,
-			() -> createImportedGroup,
+			() -> createImportedFolder,
 			v -> {
-				createImportedGroup = v != null && v;
-				groupName.active = createImportedGroup;
+				createImportedFolder = v != null && v;
+				groupName.active = createImportedFolder;
 			}
 		);
 		addRenderableWidget(groupToggle);
@@ -270,8 +270,8 @@ public final class XaeroImportScreen extends Screen {
 				scan,
 				sourceProfile,
 				duplicateMode,
-				createImportedGroup,
-				importedGroupName
+				createImportedFolder,
+				importedFolderName
 			);
 			Minecraft.getInstance().execute(() -> {
 				scanning = false;
@@ -317,7 +317,7 @@ public final class XaeroImportScreen extends Screen {
 			guiGraphics.fill(groupRowX, groupRowY, groupRowX + groupRowW, groupRowY + ROW_H, 0x14000000);
 			guiGraphics.hLine(groupRowX, groupRowX + groupRowW, groupRowY, 0x22000000);
 			guiGraphics.hLine(groupRowX, groupRowX + groupRowW, groupRowY + ROW_H, 0x22000000);
-			guiGraphics.drawString(this.font, Component.literal("Group"), groupRowX + 2, groupRowY + 6, GlassyTheme.TEXT, false);
+			guiGraphics.drawString(this.font, Component.literal("Folder"), groupRowX + 2, groupRowY + 6, GlassyTheme.TEXT, false);
 		}
 
 		guiGraphics.fill(listX, listY, listX + listW, listY + listH, GlassyTheme.PANEL_BG);

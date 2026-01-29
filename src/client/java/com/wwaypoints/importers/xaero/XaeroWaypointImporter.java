@@ -3,7 +3,6 @@ package com.wwaypoints.importers.xaero;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointStorage;
-import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
@@ -407,8 +406,8 @@ public final class XaeroWaypointImporter {
 		ScanResult scan,
 		Profile sourceProfile,
 		DuplicateMode duplicateMode,
-		boolean createImportedGroup,
-		String importedGroupName
+		boolean createImportedFolder,
+		String importedFolderName
 	) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null) {
@@ -432,11 +431,11 @@ public final class XaeroWaypointImporter {
 		}
 
 		LOGGER.info(
-			"Xaero import: world={} source={} duplicateMode={} group={}",
+			"Xaero import: world={} source={} duplicateMode={} folder={}",
 			worldId,
 			sourceProfile.folderKey,
 			duplicateMode,
-			createImportedGroup
+			createImportedFolder
 		);
 
 		int imported = 0;
@@ -452,11 +451,11 @@ public final class XaeroWaypointImporter {
 			boolean active = dim.id.equals(wWaypointsClient.getActiveDimensionId());
 			WaypointStorage.LoadResult loaded = WaypointStorage.load(worldId, dim);
 			WaypointManager mgr = new WaypointManager();
-			mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById());
-			Waypoint importedGroup = null;
-			String safeGroupName = importedGroupName != null ? importedGroupName.trim() : "";
-			if (safeGroupName.isEmpty()) {
-				safeGroupName = "Xaero Import";
+			mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+			Waypoint importedFolder = null;
+			String safeFolderName = importedFolderName != null ? importedFolderName.trim() : "";
+			if (safeFolderName.isEmpty()) {
+				safeFolderName = "Xaero Import";
 			}
 
 			for (XaeroWaypointParser.Parsed wp : sourceList) {
@@ -473,13 +472,12 @@ public final class XaeroWaypointImporter {
 				if (existingAt != null) {
 					if (duplicateMode == DuplicateMode.OVERWRITE_EXISTING && existingAt.getType() == Waypoint.Type.NORMAL) {
 						applyParsedWaypoint(existingAt, wp);
-						if (createImportedGroup) {
-							if (importedGroup == null) {
-								importedGroup = findOrCreateImportedGroup(mgr, safeGroupName, pos);
+						if (createImportedFolder) {
+							if (importedFolder == null) {
+								importedFolder = findOrCreateImportedFolder(mgr, safeFolderName);
 							}
-							ensureGroupCollapseOff(mgr, importedGroup);
-							if (importedGroup != null) {
-								mgr.addMemberToGroup(importedGroup, existingAt);
+							if (importedFolder != null) {
+								mgr.addMemberToFolder(importedFolder, existingAt);
 							}
 						}
 						overwritten++;
@@ -492,13 +490,12 @@ public final class XaeroWaypointImporter {
 				int rgb = wp.rgb() != null ? (wp.rgb() & 0xFFFFFF) : 0xFFFFFF;
 				Waypoint created = mgr.createWaypoint(pos, wp.name(), rgb, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
 				applyParsedWaypoint(created, wp);
-				if (createImportedGroup) {
-					if (importedGroup == null) {
-						importedGroup = findOrCreateImportedGroup(mgr, safeGroupName, pos);
+				if (createImportedFolder) {
+					if (importedFolder == null) {
+						importedFolder = findOrCreateImportedFolder(mgr, safeFolderName);
 					}
-					ensureGroupCollapseOff(mgr, importedGroup);
-					if (importedGroup != null) {
-						mgr.addMemberToGroup(importedGroup, created);
+					if (importedFolder != null) {
+						mgr.addMemberToFolder(importedFolder, created);
 					}
 				}
 				imported++;
@@ -510,7 +507,10 @@ public final class XaeroWaypointImporter {
 				mgr.getInternal(),
 				mgr.getTrapsByIdInternal(),
 				mgr.getClumpsByIdInternal(),
-				mgr.getGroupsByIdInternal()
+				mgr.getGroupsByIdInternal(),
+				mgr.getFoldersByIdInternal(),
+				loaded.foldedGroupIds(),
+				loaded.foldedFolderIds()
 			);
 			if (active) {
 				reloadActiveAfter = true;
@@ -532,29 +532,18 @@ public final class XaeroWaypointImporter {
 		return new ImportResult(imported, skipped, overwritten, failed);
 	}
 
-	private static Waypoint findOrCreateImportedGroup(WaypointManager mgr, String name, BlockPos pos) {
+	private static Waypoint findOrCreateImportedFolder(WaypointManager mgr, String name) {
 		if (mgr == null) return null;
 		String n = name != null ? name.trim() : "";
 		if (n.isEmpty()) n = "Xaero Import";
 		for (Waypoint wp : mgr.getWaypoints()) {
-			if (wp == null || wp.getType() != Waypoint.Type.GROUP) continue;
+			if (wp == null || wp.getType() != Waypoint.Type.FOLDER) continue;
 			String wn = wp.getName() != null ? wp.getName().trim() : "";
 			if (!wn.isEmpty() && wn.equalsIgnoreCase(n)) {
 				return wp;
 			}
 		}
-		BlockPos safePos = pos != null ? pos : BlockPos.ZERO;
-		return mgr.createEmptyGroup(n, safePos, 0xAAAAAA);
-	}
-
-	private static void ensureGroupCollapseOff(WaypointManager mgr, Waypoint group) {
-		if (mgr == null || group == null || group.getType() != Waypoint.Type.GROUP) return;
-		GroupData data = mgr.getGroupData(group.getId());
-		if (data == null) {
-			data = new GroupData(group.getId());
-			mgr.getGroupsByIdInternal().put(group.getId(), data);
-		}
-		data.setCollapseEnabled(false);
+		return mgr.createEmptyFolder(n, 0xAAAAAA);
 	}
 
 	private static void applyCreateDefaults(Waypoint waypoint, BlockPos pos, boolean activeDimensionLoaded) {

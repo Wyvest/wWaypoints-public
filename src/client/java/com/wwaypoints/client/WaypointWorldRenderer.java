@@ -229,30 +229,18 @@ public final class WaypointWorldRenderer {
 			double playerY = mc.player.getY();
 			double playerEyeY = mc.player.getEyeY();
 			double playerZ = mc.player.getZ();
-			double groupCollapseDistSq = cfg.groupCollapseDistance * cfg.groupCollapseDistance;
-			String menuTagFilterId = (cfg.onlyShowSelectedTag ? cfg.waypointMenuTagFilterId : "__all__");
-			if (menuTagFilterId == null || menuTagFilterId.isBlank()) {
-				menuTagFilterId = "__all__";
-			}
 			double fadeOutRange = Math.max(0.0, cfg.waypointFadeOutRange);
 			resetGroupMinDistSq();
-			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, menuTagFilterId);
+			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ);
 			boolean renderBlocks = true;
+			boolean itemFocus = wWaypointsClient.isWaypointMenuItemFocusActive();
 
 			for (Waypoint waypoint : waypointManager.getInternal()) {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
 					continue;
 				}
-				boolean hidden = waypointManager.isHiddenIncludingGroup(waypoint);
-				if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
-					if (!hidden) continue;
-				} else {
-					// Hidden is a stored tag (not a render style). Keep legacy displayMode fallback for safety.
-					if (hidden) continue;
-					if (!"__all__".equals(menuTagFilterId) && !WwTags.matches(waypoint, menuTagFilterId)) {
-						continue;
-					}
-				}
+				if (waypointManager.isHiddenIncludingGroup(waypoint)) continue;
+				if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
 				if (!waypoint.getDisplayMode().includesBlock()) {
 					continue;
 				}
@@ -307,20 +295,18 @@ public final class WaypointWorldRenderer {
 				}
 				float groupFade = 1.0f;
 				String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());
-				boolean groupCollapseEnabled = true;
-				if (groupId != null) {
-					GroupData gd = waypointManager.getGroupData(groupId);
-					if (gd != null) {
-						groupCollapseEnabled = gd.isCollapseEnabled();
+				if (!itemFocus && groupId != null) {
+					double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
+					Waypoint group = waypointManager.getById(groupId);
+					if (group != null && group.getType() == Waypoint.Type.GROUP && group.hasGroupCollapseDistanceOverride()) {
+						cutoff = Math.max(0.0, group.getGroupCollapseDistanceOverride());
 					}
-				}
-				if (groupId != null && groupCollapseEnabled) {
+					double groupCollapseDistSq = cutoff * cutoff;
 					double minSq = groupMinDistSq(groupId);
 					if (minSq != Double.POSITIVE_INFINITY && minSq > groupCollapseDistSq) {
 						continue;
 					}
 					double d = minSq != Double.POSITIVE_INFINITY ? Math.sqrt(minSq) : dist;
-					double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
 					double start = Math.max(0.0, cutoff - 6.0);
 					if (d >= cutoff) {
 						groupFade = 0.0f;
@@ -382,25 +368,16 @@ public final class WaypointWorldRenderer {
 		}
 	}
 
-	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ, String menuTagFilterId) {
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ) {
 		if (waypointManager == null) {
 			return;
 		}
-		if (menuTagFilterId == null || menuTagFilterId.isBlank()) {
-			menuTagFilterId = "__all__";
-		}
-		boolean filterAll = "__all__".equals(menuTagFilterId);
-		boolean filterHidden = WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId);
 		for (Waypoint waypoint : waypointManager.getInternal()) {
 			if (waypoint == null) continue;
 			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
-			boolean hidden = waypointManager.isHiddenIncludingGroup(waypoint);
-			if (filterHidden) {
-				if (!hidden) continue;
-			} else {
-				if (hidden) continue;
-				if (!filterAll && !WwTags.matches(waypoint, menuTagFilterId)) continue;
-			}
+			if (waypointManager.isHiddenIncludingGroup(waypoint)) continue;
+			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
+			if (!waypoint.getDisplayMode().includesBlock()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());
 			if (groupId == null) continue;
 

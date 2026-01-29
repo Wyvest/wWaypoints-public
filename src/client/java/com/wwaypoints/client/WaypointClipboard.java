@@ -19,11 +19,11 @@ public final class WaypointClipboard {
 	public static final String FORMAT_ID = "wwaypoints-waypoint-clipboard";
 	public static final int FORMAT_VERSION = 1;
 
-	public record Parsed(List<Waypoint> waypoints, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {}
+	public record Parsed(List<Waypoint> waypoints, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById, Map<String, FolderData> foldersById) {}
 
 	private WaypointClipboard() {}
 
-	public static String toClipboardJson(List<Waypoint> orderedWaypoints, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {
+	public static String toClipboardJson(List<Waypoint> orderedWaypoints, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById, Map<String, FolderData> foldersById) {
 		if (orderedWaypoints == null || orderedWaypoints.isEmpty()) {
 			return null;
 		}
@@ -34,7 +34,7 @@ public final class WaypointClipboard {
 		JsonArray waypoints = new JsonArray();
 		for (Waypoint waypoint : orderedWaypoints) {
 			if (waypoint == null) continue;
-			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP && waypoint.getType() != Waypoint.Type.GROUP) {
+			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP && waypoint.getType() != Waypoint.Type.GROUP && waypoint.getType() != Waypoint.Type.FOLDER) {
 				continue;
 			}
 			JsonObject obj = new JsonObject();
@@ -51,16 +51,8 @@ public final class WaypointClipboard {
 			obj.addProperty("labelType", waypoint.getLabelType().name());
 			obj.addProperty("locked", waypoint.isLocked());
 			obj.addProperty("type", waypoint.getType().name());
-
-			if (!waypoint.getCustomTagIds().isEmpty()) {
-				JsonArray tags = new JsonArray();
-				for (String tagId : waypoint.getCustomTagIds()) {
-					if (tagId == null || tagId.isBlank()) continue;
-					tags.add(tagId);
-				}
-				if (!tags.isEmpty()) {
-					obj.add("tags", tags);
-				}
+			if (waypoint.isHidden()) {
+				obj.addProperty("hidden", true);
 			}
 
 			if (waypoint.isAutoSupplyDrop()) obj.addProperty("autoSupplyDrop", true);
@@ -87,6 +79,9 @@ public final class WaypointClipboard {
 				obj.addProperty("labelFadeStart", waypoint.getLabelFadeStartBlocksOverride());
 				obj.addProperty("labelFadeEnd", waypoint.getLabelFadeEndBlocksOverride());
 			}
+			if (waypoint.getType() == Waypoint.Type.GROUP && waypoint.hasGroupCollapseDistanceOverride()) {
+				obj.addProperty("collapseDistance", waypoint.getGroupCollapseDistanceOverride());
+			}
 
 			if (waypoint.getType() == Waypoint.Type.CLUMP && clumpsById != null) {
 				ClumpData clump = clumpsById.get(waypoint.getId());
@@ -111,12 +106,22 @@ public final class WaypointClipboard {
 			if (waypoint.getType() == Waypoint.Type.GROUP && groupsById != null) {
 				GroupData group = groupsById.get(waypoint.getId());
 				if (group != null) {
-					obj.addProperty("collapseEnabled", group.isCollapseEnabled());
 					JsonArray members = new JsonArray();
 					for (String memberId : group.getMemberIds()) {
 						if (memberId != null && !memberId.isBlank()) members.add(memberId);
 					}
 					obj.add("groupMembers", members);
+				}
+			}
+
+			if (waypoint.getType() == Waypoint.Type.FOLDER && foldersById != null) {
+				FolderData folder = foldersById.get(waypoint.getId());
+				if (folder != null) {
+					JsonArray members = new JsonArray();
+					for (String memberId : folder.getMemberIds()) {
+						if (memberId != null && !memberId.isBlank()) members.add(memberId);
+					}
+					obj.add("folderMembers", members);
 				}
 			}
 
@@ -154,9 +159,10 @@ public final class WaypointClipboard {
 		List<Waypoint> waypoints = new ArrayList<>();
 		Map<String, ClumpData> clumpsById = new HashMap<>();
 		Map<String, GroupData> groupsById = new HashMap<>();
+		Map<String, FolderData> foldersById = new HashMap<>();
 		for (JsonElement el : root.getAsJsonArray("waypoints")) {
 			if (el == null || !el.isJsonObject()) continue;
-			Waypoint waypoint = readWaypoint(el.getAsJsonObject(), clumpsById, groupsById);
+			Waypoint waypoint = readWaypoint(el.getAsJsonObject(), clumpsById, groupsById, foldersById);
 			if (waypoint != null) {
 				waypoints.add(waypoint);
 			}
@@ -164,10 +170,10 @@ public final class WaypointClipboard {
 		if (waypoints.isEmpty()) {
 			return null;
 		}
-		return new Parsed(waypoints, clumpsById, groupsById);
+		return new Parsed(waypoints, clumpsById, groupsById, foldersById);
 	}
 
-	private static Waypoint readWaypoint(JsonObject obj, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {
+	private static Waypoint readWaypoint(JsonObject obj, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById, Map<String, FolderData> foldersById) {
 		String id = obj.has("id") ? obj.get("id").getAsString() : UUID.randomUUID().toString();
 		String name = obj.has("name") ? obj.get("name").getAsString() : "";
 		int x = obj.has("x") ? obj.get("x").getAsInt() : 0;
@@ -188,7 +194,20 @@ public final class WaypointClipboard {
 		String rawType = obj.has("type") ? obj.get("type").getAsString() : "NORMAL";
 		Waypoint.Type type = "CLUMP".equalsIgnoreCase(rawType)
 			? Waypoint.Type.CLUMP
-			: ("GROUP".equalsIgnoreCase(rawType) ? Waypoint.Type.GROUP : Waypoint.Type.NORMAL);
+			: ("GROUP".equalsIgnoreCase(rawType)
+				? Waypoint.Type.GROUP
+				: ("FOLDER".equalsIgnoreCase(rawType) ? Waypoint.Type.FOLDER : Waypoint.Type.NORMAL));
+
+		// Migration: legacy "Group Collapse: OFF" groups become folders.
+		if (type == Waypoint.Type.GROUP && obj.has("collapseEnabled")) {
+			try {
+				boolean collapseEnabled = obj.get("collapseEnabled").getAsBoolean();
+				if (!collapseEnabled) {
+					type = Waypoint.Type.FOLDER;
+				}
+			} catch (Exception ignored) {
+			}
+		}
 
 		Waypoint waypoint = new Waypoint(id, new BlockPos(x, y, z), name, legacyRgb, iconId, locked, type);
 		if (!Float.isNaN(hue) && !Float.isNaN(sat) && !Float.isNaN(val)) {
@@ -214,15 +233,24 @@ public final class WaypointClipboard {
 			} catch (Exception ignored) {
 			}
 		}
-		if (obj.has("tags") && obj.get("tags").isJsonArray()) {
-			List<String> tags = new ArrayList<>();
+		boolean hidden = false;
+		if (obj.has("hidden")) {
+			try {
+				hidden = obj.get("hidden").getAsBoolean();
+			} catch (Exception ignored) {
+			}
+		}
+		if (!hidden && obj.has("tags") && obj.get("tags").isJsonArray()) {
 			for (JsonElement tagEl : obj.getAsJsonArray("tags")) {
 				if (tagEl == null || !tagEl.isJsonPrimitive()) continue;
 				String tagId = tagEl.getAsString();
-				if (tagId != null && !tagId.isBlank()) tags.add(tagId);
+				if ("builtin:hidden".equals(tagId)) {
+					hidden = true;
+					break;
+				}
 			}
-			waypoint.setCustomTagIds(tags);
 		}
+		waypoint.setHidden(hidden);
 
 		waypoint.setAutoSupplyDrop(autoSupplyDrop);
 		waypoint.setAutoPickWaypoint(autoPickWaypoint);
@@ -265,10 +293,10 @@ public final class WaypointClipboard {
 			} catch (Exception ignored) {
 			}
 		}
-		if (obj.has("labelFadeStart") && obj.has("labelFadeEnd")) {
-			try {
-				float start = obj.get("labelFadeStart").getAsFloat();
-				float end = obj.get("labelFadeEnd").getAsFloat();
+			if (obj.has("labelFadeStart") && obj.has("labelFadeEnd")) {
+				try {
+					float start = obj.get("labelFadeStart").getAsFloat();
+					float end = obj.get("labelFadeEnd").getAsFloat();
 				if (Float.isFinite(start) && Float.isFinite(end)) {
 					start = Math.max(0.0f, Math.min(100.0f, start));
 					end = Math.max(0.0f, Math.min(100.0f, end));
@@ -288,6 +316,15 @@ public final class WaypointClipboard {
 			if (obj.has("open")) {
 				try {
 					clumpData.setOpen(obj.get("open").getAsBoolean());
+				} catch (Exception ignored) {
+				}
+			}
+			if (type == Waypoint.Type.GROUP && obj.has("collapseDistance")) {
+				try {
+					float d = obj.get("collapseDistance").getAsFloat();
+					if (Float.isFinite(d)) {
+						waypoint.setGroupCollapseDistanceOverride(Math.max(0.0f, Math.min(128.0f, d)));
+					}
 				} catch (Exception ignored) {
 				}
 			}
@@ -311,12 +348,6 @@ public final class WaypointClipboard {
 
 		if (type == Waypoint.Type.GROUP) {
 			GroupData groupData = new GroupData(id);
-			if (obj.has("collapseEnabled")) {
-				try {
-					groupData.setCollapseEnabled(obj.get("collapseEnabled").getAsBoolean());
-				} catch (Exception ignored) {
-				}
-			}
 			if (obj.has("groupMembers") && obj.get("groupMembers").isJsonArray()) {
 				for (JsonElement memberEl : obj.getAsJsonArray("groupMembers")) {
 					if (memberEl == null || !memberEl.isJsonPrimitive()) continue;
@@ -324,6 +355,23 @@ public final class WaypointClipboard {
 				}
 			}
 			groupsById.put(id, groupData);
+		}
+
+		if (type == Waypoint.Type.FOLDER) {
+			FolderData folderData = new FolderData(id);
+			JsonArray members = null;
+			if (obj.has("folderMembers") && obj.get("folderMembers").isJsonArray()) {
+				members = obj.getAsJsonArray("folderMembers");
+			} else if (obj.has("groupMembers") && obj.get("groupMembers").isJsonArray()) {
+				members = obj.getAsJsonArray("groupMembers");
+			}
+			if (members != null) {
+				for (JsonElement memberEl : members) {
+					if (memberEl == null || !memberEl.isJsonPrimitive()) continue;
+					folderData.addMember(memberEl.getAsString());
+				}
+			}
+			foldersById.put(id, folderData);
 		}
 
 		return waypoint;

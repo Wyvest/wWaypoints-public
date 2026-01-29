@@ -1,13 +1,13 @@
 package com.wwaypoints.render;
 
 import com.mojang.blaze3d.opengl.GlSampler;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.WwTags;
 import com.wwaypoints.client.mixin.GameRendererAccessor;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import com.wwaypoints.wWaypointsClient;
@@ -34,6 +34,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Matrix3x2f;
 
+import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -52,6 +53,8 @@ public final class WaypointOverlayLabelRenderer {
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
 	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
 	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
+	private static volatile boolean PREMUL_PIPELINE_CHECKED = false;
+	private static volatile RenderPipeline PREMUL_PIPELINE = null;
 
 	private static final Map<String, DoubleRef> GROUP_MIN_DIST_SQ = new HashMap<>();
 	private static final float[] TMP_SCREEN = new float[2];
@@ -151,14 +154,10 @@ public final class WaypointOverlayLabelRenderer {
 		double playerX = mc.player.getX();
 		double playerY = mc.player.getY();
 		double playerZ = mc.player.getZ();
-		double groupCollapseDistSq = cfg.groupCollapseDistance * cfg.groupCollapseDistance;
-		String menuTagFilterId = (cfg.onlyShowSelectedTag ? cfg.waypointMenuTagFilterId : "__all__");
-		if (menuTagFilterId == null || menuTagFilterId.isBlank()) {
-			menuTagFilterId = "__all__";
-		}
+		boolean itemFocus = wWaypointsClient.isWaypointMenuItemFocusActive();
 
 		resetGroupMinDistSq();
-		updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, menuTagFilterId);
+		updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ);
 
 		int selected = 0;
 		double farthest = Double.NEGATIVE_INFINITY;
@@ -169,20 +168,19 @@ public final class WaypointOverlayLabelRenderer {
 			Waypoint wp = waypoints.get(i);
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
-			boolean hidden = waypointManager.isHiddenIncludingGroup(wp);
-			if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
-				if (!hidden) continue;
-			} else {
-				// Hidden is a stored tag (not a render style). Keep legacy displayMode fallback for safety.
-				if (hidden) continue;
-				if (!"__all__".equals(menuTagFilterId) && !WwTags.matches(wp, menuTagFilterId)) continue;
-			}
+			if (waypointManager.isHiddenIncludingGroup(wp)) continue;
+			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(wp.getId())) continue;
 			if (!wp.getDisplayMode().includesLabel()) continue;
 
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
-			GroupData groupData = groupId != null ? waypointManager.getGroupData(groupId) : null;
-			boolean groupCollapseEnabled = groupId != null && (groupData == null || groupData.isCollapseEnabled());
+			boolean groupCollapseEnabled = groupId != null && !itemFocus;
 			if (groupCollapseEnabled) {
+				double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
+				Waypoint group = groupId != null ? waypointManager.getById(groupId) : null;
+				if (group != null && group.getType() == Waypoint.Type.GROUP && group.hasGroupCollapseDistanceOverride()) {
+					cutoff = Math.max(0.0, group.getGroupCollapseDistanceOverride());
+				}
+				double groupCollapseDistSq = cutoff * cutoff;
 				double minSq = groupMinDistSq(groupId);
 				if (minSq != Double.POSITIVE_INFINITY && minSq > groupCollapseDistSq) {
 					continue;
@@ -224,6 +222,10 @@ public final class WaypointOverlayLabelRenderer {
 					}
 				}
 				double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
+				Waypoint group = groupId != null ? waypointManager.getById(groupId) : null;
+				if (group != null && group.getType() == Waypoint.Type.GROUP && group.hasGroupCollapseDistanceOverride()) {
+					cutoff = Math.max(0.0, group.getGroupCollapseDistanceOverride());
+				}
 				double start = Math.max(0.0, cutoff - 6.0);
 				if (groupDist >= cutoff) {
 					groupFade = 0.0f;
@@ -340,19 +342,14 @@ public final class WaypointOverlayLabelRenderer {
 			String groupId = entry.getKey();
 			GroupData data = entry.getValue();
 			if (groupId == null || data == null) continue;
-			if (!data.isCollapseEnabled()) continue;
 
 			double minSq = groupMinDistSq(groupId);
 			if (minSq == Double.POSITIVE_INFINITY) continue;
 
 			Waypoint group = waypointManager.getById(groupId);
 			if (group == null || group.getType() != Waypoint.Type.GROUP) continue;
-			boolean groupHidden = waypointManager.isHiddenIncludingGroup(group);
-			if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
-				if (!groupHidden) continue;
-			} else if (groupHidden) {
-				continue;
-			}
+			if (waypointManager.isHiddenIncludingGroup(group)) continue;
+			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(groupId)) continue;
 			if (!group.getDisplayMode().includesLabel()) continue;
 
 			if (data.size() <= 0) continue;
@@ -366,13 +363,8 @@ public final class WaypointOverlayLabelRenderer {
 				Waypoint member = waypointManager.getById(memberIds.get(i));
 				if (member == null) continue;
 				if (member.getType() != Waypoint.Type.NORMAL && member.getType() != Waypoint.Type.CLUMP) continue;
-				boolean memberHidden = waypointManager.isHiddenIncludingGroup(member);
-				if (WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId)) {
-					if (!memberHidden) continue;
-				} else {
-					if (memberHidden) continue;
-					if (!"__all__".equals(menuTagFilterId) && !WwTags.matches(member, menuTagFilterId)) continue;
-				}
+				if (waypointManager.isHiddenIncludingGroup(member)) continue;
+				if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(member.getId())) continue;
 				if (!member.getDisplayMode().includesLabel()) continue;
 				BlockPos p = member.getPosition();
 				sumX += p.getX() + 0.5;
@@ -393,6 +385,9 @@ public final class WaypointOverlayLabelRenderer {
 			double camDistSq = dx * dx + dy * dy + dz * dz;
 
 			double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
+			if (group.hasGroupCollapseDistanceOverride()) {
+				cutoff = Math.max(0.0, group.getGroupCollapseDistanceOverride());
+			}
 			double minDist = Math.sqrt(minSq);
 			double groupFadeStart = Math.max(0.0, cutoff - 6.0);
 			if (minDist <= groupFadeStart) {
@@ -607,7 +602,7 @@ public final class WaypointOverlayLabelRenderer {
 		int contentW;
 		int contentH;
 		if (labelType == Waypoint.LabelType.TEXT) {
-			String base = wp.getType() == Waypoint.Type.CLUMP && waypointManager != null ? waypointManager.getClumpDisplayName(wp) : wp.getBoxTextOrPositionLabel();
+			String base = wp.getType() == Waypoint.Type.CLUMP && waypointManager != null ? waypointManager.getClumpBaseName(wp) : wp.getBoxTextOrPositionLabel();
 			mainText = base != null ? base : "";
 			contentW = Math.max(0, font.width(mainText));
 			contentH = font.lineHeight;
@@ -784,12 +779,60 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
+	private static RenderPipeline premulGuiTexturedPipeline() {
+		if (!PREMUL_PIPELINE_CHECKED) {
+			synchronized (WaypointOverlayLabelRenderer.class) {
+				if (!PREMUL_PIPELINE_CHECKED) {
+					try {
+						Class<?> renderPipelines;
+						try {
+							renderPipelines = Class.forName("net.minecraft.client.renderer.RenderPipelines");
+						} catch (Throwable ignored) {
+							renderPipelines = Class.forName("net.minecraft.client.gui.render.RenderPipelines");
+						}
+						Field field;
+						try {
+							field = renderPipelines.getField("GUI_TEXTURED_PREMULTIPLIED_ALPHA");
+						} catch (Throwable ignored) {
+							field = renderPipelines.getDeclaredField("GUI_TEXTURED_PREMULTIPLIED_ALPHA");
+							field.setAccessible(true);
+						}
+						Object value = field.get(null);
+						if (value instanceof RenderPipeline rp) {
+							PREMUL_PIPELINE = rp;
+						}
+					} catch (Throwable ignored) {
+						PREMUL_PIPELINE = null;
+					} finally {
+						PREMUL_PIPELINE_CHECKED = true;
+					}
+				}
+			}
+		}
+		return PREMUL_PIPELINE;
+	}
+
+	private static int premultiplyArgb(int argb) {
+		int a = (argb >>> 24) & 0xFF;
+		if (a >= 255) return argb;
+		if (a <= 0) return 0;
+		int r = (argb >>> 16) & 0xFF;
+		int g = (argb >>> 8) & 0xFF;
+		int b = argb & 0xFF;
+		r = (r * a + 127) / 255;
+		g = (g * a + 127) / 255;
+		b = (b * a + 127) / 255;
+		return (a << 24) | (r << 16) | (g << 8) | b;
+	}
+
 	private static void blitNearest(GuiGraphics g, Minecraft mc, net.minecraft.resources.Identifier tex, int x, int y, int w, int h, int argb) {
 		if (g == null || tex == null) {
 			return;
 		}
+		RenderPipeline pipeline = premulGuiTexturedPipeline();
+		int tinted = pipeline != null ? premultiplyArgb(argb) : argb;
 		if (mc == null) {
-			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
+			g.blit(pipeline != null ? pipeline : RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
 			return;
 		}
 		GuiRenderState renderState;
@@ -799,7 +842,7 @@ public final class WaypointOverlayLabelRenderer {
 			renderState = null;
 		}
 		if (renderState == null) {
-			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
+			g.blit(pipeline != null ? pipeline : RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
 			return;
 		}
 		AbstractTexture texture;
@@ -809,13 +852,13 @@ public final class WaypointOverlayLabelRenderer {
 			texture = null;
 		}
 		if (texture == null || texture.getTextureView() == null) {
-			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
+			g.blit(pipeline != null ? pipeline : RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
 			return;
 		}
 
 		TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(), iconLabelNearestSampler());
 		renderState.submitBlitToCurrentLayer(new BlitRenderState(
-			RenderPipelines.GUI_TEXTURED,
+			pipeline != null ? pipeline : RenderPipelines.GUI_TEXTURED,
 			setup,
 			new Matrix3x2f(g.pose()),
 			x,
@@ -826,7 +869,7 @@ public final class WaypointOverlayLabelRenderer {
 			1.0f,
 			0.0f,
 			1.0f,
-			argb,
+			tinted,
 			null,
 			null
 		));
@@ -861,24 +904,14 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
-	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double pz, String menuTagFilterId) {
-		if (menuTagFilterId == null || menuTagFilterId.isBlank()) {
-			menuTagFilterId = "__all__";
-		}
-		boolean filterAll = "__all__".equals(menuTagFilterId);
-		boolean filterHidden = WwTags.BUILTIN_HIDDEN.equals(menuTagFilterId);
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double pz) {
 		List<Waypoint> waypoints = waypointManager.getInternal();
 		for (int i = 0; i < waypoints.size(); i++) {
 			Waypoint wp = waypoints.get(i);
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
-			boolean hidden = waypointManager.isHiddenIncludingGroup(wp);
-			if (filterHidden) {
-				if (!hidden) continue;
-			} else {
-				if (hidden) continue;
-				if (!filterAll && !WwTags.matches(wp, menuTagFilterId)) continue;
-			}
+			if (waypointManager.isHiddenIncludingGroup(wp)) continue;
+			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(wp.getId())) continue;
 			if (!wp.getDisplayMode().includesLabel()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
 			if (groupId == null) continue;

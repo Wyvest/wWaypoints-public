@@ -15,8 +15,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -24,9 +26,18 @@ import java.util.UUID;
  */
 public class WaypointStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final int CURRENT_VERSION = 6;
+	private static final int CURRENT_VERSION = 9;
 
-	public record LoadResult(List<Waypoint> waypoints, Map<String, TrapData> trapsById, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {}
+	public record LoadResult(
+		List<Waypoint> waypoints,
+		Map<String, TrapData> trapsById,
+		Map<String, ClumpData> clumpsById,
+		Map<String, GroupData> groupsById,
+		Map<String, FolderData> foldersById,
+		Set<String> foldedGroupIds,
+		Set<String> foldedFolderIds,
+		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
+	) {}
 
 	public enum DimensionKey {
 		OVERWORLD("minecraft:overworld", "overworld.json"),
@@ -210,7 +221,7 @@ public class WaypointStorage {
 			path = getLegacyPath(worldId);
 		}
 		if (!Files.exists(path)) {
-			return new LoadResult(new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>());
+			return new LoadResult(new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashSet<>(), new HashSet<>(), new ArrayList<>());
 		}
 		try (BufferedReader reader = Files.newBufferedReader(path)) {
 			JsonElement root = GSON.fromJson(reader, JsonElement.class);
@@ -218,9 +229,13 @@ public class WaypointStorage {
 			Map<String, TrapData> trapsById = new HashMap<>();
 			Map<String, ClumpData> clumpsById = new HashMap<>();
 			Map<String, GroupData> groupsById = new HashMap<>();
+			Map<String, FolderData> foldersById = new HashMap<>();
+			Set<String> foldedGroupIds = new HashSet<>();
+			Set<String> foldedFolderIds = new HashSet<>();
+			List<WaypointMenuNavigation.Entry> navStack = new ArrayList<>();
 
 			if (root == null) {
-				return new LoadResult(waypoints, trapsById, clumpsById, groupsById);
+				return new LoadResult(waypoints, trapsById, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 			}
 
 			if (root.isJsonArray()) {
@@ -230,32 +245,74 @@ public class WaypointStorage {
 					if (!element.isJsonObject()) continue;
 					JsonObject obj = element.getAsJsonObject();
 					String id = UUID.randomUUID().toString();
-					readWaypointInto(id, obj, waypoints, trapsById, clumpsById, groupsById);
+					readWaypointInto(id, obj, waypoints, trapsById, clumpsById, groupsById, foldersById);
 				}
-				return new LoadResult(waypoints, trapsById, clumpsById, groupsById);
+				return new LoadResult(waypoints, trapsById, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 			}
 
 			if (!root.isJsonObject()) {
-				return new LoadResult(waypoints, trapsById, clumpsById, groupsById);
+				return new LoadResult(waypoints, trapsById, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 			}
 
 			JsonObject rootObj = root.getAsJsonObject();
+			if (rootObj.has("foldedGroups") && rootObj.get("foldedGroups").isJsonArray()) {
+				for (JsonElement el : rootObj.getAsJsonArray("foldedGroups")) {
+					if (!el.isJsonPrimitive()) continue;
+					String id = el.getAsString();
+					if (id != null && !id.isBlank()) {
+						foldedGroupIds.add(id);
+					}
+				}
+			}
+			if (rootObj.has("foldedFolders") && rootObj.get("foldedFolders").isJsonArray()) {
+				for (JsonElement el : rootObj.getAsJsonArray("foldedFolders")) {
+					if (!el.isJsonPrimitive()) continue;
+					String id = el.getAsString();
+					if (id != null && !id.isBlank()) {
+						foldedFolderIds.add(id);
+					}
+				}
+			}
+			if (rootObj.has("navStack") && rootObj.get("navStack").isJsonArray()) {
+				for (JsonElement el : rootObj.getAsJsonArray("navStack")) {
+					if (!el.isJsonObject()) continue;
+					JsonObject obj = el.getAsJsonObject();
+					String typeRaw = obj.has("type") ? obj.get("type").getAsString() : null;
+					String id = obj.has("id") ? obj.get("id").getAsString() : null;
+					if (typeRaw == null || typeRaw.isBlank()) continue;
+					try {
+						WaypointMenuNavigation.ScopeType type = WaypointMenuNavigation.ScopeType.valueOf(typeRaw.trim().toUpperCase());
+						if (type == WaypointMenuNavigation.ScopeType.ROOT) continue;
+						if (id == null || id.isBlank()) continue;
+						navStack.add(new WaypointMenuNavigation.Entry(type, id));
+					} catch (Exception ignored) {
+					}
+				}
+			}
 			JsonArray array = rootObj.has("waypoints") && rootObj.get("waypoints").isJsonArray()
 				? rootObj.getAsJsonArray("waypoints") : new JsonArray();
 			for (JsonElement element : array) {
 				if (!element.isJsonObject()) continue;
 				JsonObject obj = element.getAsJsonObject();
 				String id = obj.has("id") ? obj.get("id").getAsString() : UUID.randomUUID().toString();
-				readWaypointInto(id, obj, waypoints, trapsById, clumpsById, groupsById);
+				readWaypointInto(id, obj, waypoints, trapsById, clumpsById, groupsById, foldersById);
 			}
 
-			return new LoadResult(waypoints, trapsById, clumpsById, groupsById);
+			return new LoadResult(waypoints, trapsById, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 		} catch (IOException e) {
-			return new LoadResult(new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>());
+			return new LoadResult(new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashSet<>(), new HashSet<>(), new ArrayList<>());
 		}
 	}
 
-	private static void readWaypointInto(String id, JsonObject obj, List<Waypoint> waypoints, Map<String, TrapData> trapsById, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {
+	private static void readWaypointInto(
+		String id,
+		JsonObject obj,
+		List<Waypoint> waypoints,
+		Map<String, TrapData> trapsById,
+		Map<String, ClumpData> clumpsById,
+		Map<String, GroupData> groupsById,
+		Map<String, FolderData> foldersById
+	) {
 		String name = obj.has("name") ? obj.get("name").getAsString() : "";
 		if (name != null && name.matches("^\\s*WP\\s+\\d+\\s*$")) {
 			name = "";
@@ -275,11 +332,22 @@ public class WaypointStorage {
 		boolean deathWaypoint = obj.has("deathWaypoint") && obj.get("deathWaypoint").getAsBoolean();
 		Boolean deleteOnArrival = obj.has("deleteOnArrival") ? Boolean.valueOf(obj.get("deleteOnArrival").getAsBoolean()) : null;
 		String rawType = obj.has("type") ? obj.get("type").getAsString() : "NORMAL";
-		Waypoint.Type type = "TRAP".equalsIgnoreCase(rawType)
-			? Waypoint.Type.TRAP
-			: ("CLUMP".equalsIgnoreCase(rawType)
-				? Waypoint.Type.CLUMP
-				: ("GROUP".equalsIgnoreCase(rawType) ? Waypoint.Type.GROUP : Waypoint.Type.NORMAL));
+		Waypoint.Type type =
+			"TRAP".equalsIgnoreCase(rawType) ? Waypoint.Type.TRAP
+				: ("CLUMP".equalsIgnoreCase(rawType) ? Waypoint.Type.CLUMP
+				: ("GROUP".equalsIgnoreCase(rawType) ? Waypoint.Type.GROUP
+				: ("FOLDER".equalsIgnoreCase(rawType) ? Waypoint.Type.FOLDER : Waypoint.Type.NORMAL)));
+
+		// Migration: legacy "Group Collapse: OFF" groups become folders.
+		if (type == Waypoint.Type.GROUP && obj.has("collapseEnabled")) {
+			try {
+				boolean collapseEnabled = obj.get("collapseEnabled").getAsBoolean();
+				if (!collapseEnabled) {
+					type = Waypoint.Type.FOLDER;
+				}
+			} catch (Exception ignored) {
+			}
+		}
 
 		// Traps are a legacy feature; ignore them on load to keep the mod simple.
 		if (type == Waypoint.Type.TRAP) {
@@ -299,7 +367,7 @@ public class WaypointStorage {
 			}
 		} else {
 			// Migration: older versions always had icon ids; keep labels visible by default.
-			labelType = type == Waypoint.Type.GROUP ? Waypoint.LabelType.TEXT : Waypoint.LabelType.ICON;
+			labelType = (type == Waypoint.Type.GROUP || type == Waypoint.Type.FOLDER) ? Waypoint.LabelType.TEXT : Waypoint.LabelType.ICON;
 		}
 
 		Waypoint.IconLabelMode iconLabelMode = Waypoint.IconLabelMode.BLOCK;
@@ -334,10 +402,9 @@ public class WaypointStorage {
 			labelType = Waypoint.LabelType.INITIAL;
 		}
 
-		// Migration: "HIDDEN" is no longer a display style. Convert it into a stored tag.
+		// Migration: "HIDDEN" is no longer a display style. Convert it into a stored hidden flag.
 		if (displayMode == Waypoint.DisplayMode.HIDDEN) {
-			waypoint.addCustomTagId(WwTags.BUILTIN_HIDDEN);
-			// Restore a sensible non-hidden mode for when the tag is removed later.
+			waypoint.setHidden(true);
 			displayMode = Waypoint.DisplayMode.BOTH;
 		}
 
@@ -386,12 +453,31 @@ public class WaypointStorage {
 			} catch (Exception ignored) {
 			}
 		}
-		if (obj.has("tags") && obj.get("tags").isJsonArray()) {
+		if (obj.has("hidden")) {
+			try {
+				waypoint.setHidden(obj.get("hidden").getAsBoolean());
+			} catch (Exception ignored) {
+			}
+		}
+		if (type == Waypoint.Type.GROUP && obj.has("collapseDistance")) {
+			try {
+				float d = obj.get("collapseDistance").getAsFloat();
+				if (Float.isFinite(d)) {
+					waypoint.setGroupCollapseDistanceOverride(Math.max(0.0f, Math.min(128.0f, d)));
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		if (!waypoint.isHidden() && obj.has("tags") && obj.get("tags").isJsonArray()) {
+			// Legacy migration: builtin:hidden tag.
 			JsonArray tags = obj.getAsJsonArray("tags");
 			for (JsonElement tagEl : tags) {
 				if (!tagEl.isJsonPrimitive()) continue;
 				String tagId = tagEl.getAsString();
-				waypoint.addCustomTagId(tagId);
+				if ("builtin:hidden".equals(tagId)) {
+					waypoint.setHidden(true);
+					break;
+				}
 			}
 		}
 		waypoints.add(waypoint);
@@ -423,9 +509,6 @@ public class WaypointStorage {
 
 		if (type == Waypoint.Type.GROUP) {
 			GroupData groupData = new GroupData(id);
-			if (obj.has("collapseEnabled")) {
-				groupData.setCollapseEnabled(obj.get("collapseEnabled").getAsBoolean());
-			}
 			if (obj.has("groupMembers") && obj.get("groupMembers").isJsonArray()) {
 				JsonArray members = obj.getAsJsonArray("groupMembers");
 				for (JsonElement memberEl : members) {
@@ -436,9 +519,53 @@ public class WaypointStorage {
 			}
 			groupsById.put(id, groupData);
 		}
+
+		if (type == Waypoint.Type.FOLDER) {
+			FolderData folderData = new FolderData(id);
+			JsonArray members = null;
+			if (obj.has("folderMembers") && obj.get("folderMembers").isJsonArray()) {
+				members = obj.getAsJsonArray("folderMembers");
+			} else if (obj.has("groupMembers") && obj.get("groupMembers").isJsonArray()) {
+				// Migration: collapsed-off groups stored their children under "groupMembers".
+				members = obj.getAsJsonArray("groupMembers");
+			}
+			if (members != null) {
+				for (JsonElement memberEl : members) {
+					if (!memberEl.isJsonPrimitive()) continue;
+					String memberId = memberEl.getAsString();
+					folderData.addMember(memberId);
+				}
+			}
+			foldersById.put(id, folderData);
+		}
 	}
 
-	public static void save(String worldId, DimensionKey dimension, List<Waypoint> waypoints, Map<String, TrapData> trapsById, Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById) {
+	public static void save(
+		String worldId,
+		DimensionKey dimension,
+		List<Waypoint> waypoints,
+		Map<String, TrapData> trapsById,
+		Map<String, ClumpData> clumpsById,
+		Map<String, GroupData> groupsById,
+		Map<String, FolderData> foldersById,
+		Set<String> foldedGroupIds,
+		Set<String> foldedFolderIds
+	) {
+		save(worldId, dimension, waypoints, trapsById, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, null);
+	}
+
+	public static void save(
+		String worldId,
+		DimensionKey dimension,
+		List<Waypoint> waypoints,
+		Map<String, TrapData> trapsById,
+		Map<String, ClumpData> clumpsById,
+		Map<String, GroupData> groupsById,
+		Map<String, FolderData> foldersById,
+		Set<String> foldedGroupIds,
+		Set<String> foldedFolderIds,
+		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
+	) {
 		Path path = getPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
 		try {
 			Files.createDirectories(path.getParent());
@@ -446,9 +573,44 @@ public class WaypointStorage {
 
 		JsonObject root = new JsonObject();
 		root.addProperty("version", CURRENT_VERSION);
+		if (foldedGroupIds != null && !foldedGroupIds.isEmpty()) {
+			JsonArray folded = new JsonArray();
+			for (String id : foldedGroupIds) {
+				if (id == null || id.isBlank()) continue;
+				folded.add(id);
+			}
+			if (!folded.isEmpty()) {
+				root.add("foldedGroups", folded);
+			}
+		}
+		if (foldedFolderIds != null && !foldedFolderIds.isEmpty()) {
+			JsonArray folded = new JsonArray();
+			for (String id : foldedFolderIds) {
+				if (id == null || id.isBlank()) continue;
+				folded.add(id);
+			}
+			if (!folded.isEmpty()) {
+				root.add("foldedFolders", folded);
+			}
+		}
+		if (waypointMenuNavStack != null && !waypointMenuNavStack.isEmpty()) {
+			JsonArray nav = new JsonArray();
+			for (WaypointMenuNavigation.Entry entry : waypointMenuNavStack) {
+				if (entry == null || entry.type() == null || entry.type() == WaypointMenuNavigation.ScopeType.ROOT) continue;
+				String id = entry.id();
+				if (id == null || id.isBlank()) continue;
+				JsonObject obj = new JsonObject();
+				obj.addProperty("type", entry.type().name());
+				obj.addProperty("id", id);
+				nav.add(obj);
+			}
+			if (!nav.isEmpty()) {
+				root.add("navStack", nav);
+			}
+		}
 		JsonArray array = new JsonArray();
 		for (Waypoint waypoint : waypoints) {
-			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP && waypoint.getType() != Waypoint.Type.GROUP) {
+			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP && waypoint.getType() != Waypoint.Type.GROUP && waypoint.getType() != Waypoint.Type.FOLDER) {
 				continue;
 			}
 			JsonObject obj = new JsonObject();
@@ -464,15 +626,8 @@ public class WaypointStorage {
 			obj.addProperty("displayMode", waypoint.getDisplayMode().name());
 			obj.addProperty("labelType", waypoint.getLabelType().name());
 			obj.addProperty("locked", waypoint.isLocked());
-			if (!waypoint.getCustomTagIds().isEmpty()) {
-				JsonArray tags = new JsonArray();
-				for (String tagId : waypoint.getCustomTagIds()) {
-					if (tagId == null || tagId.isBlank()) continue;
-					tags.add(tagId);
-				}
-				if (!tags.isEmpty()) {
-					obj.add("tags", tags);
-				}
+			if (waypoint.isHidden()) {
+				obj.addProperty("hidden", true);
 			}
 			if (waypoint.isAutoSupplyDrop()) {
 				obj.addProperty("autoSupplyDrop", true);
@@ -518,6 +673,9 @@ public class WaypointStorage {
 				obj.addProperty("labelFadeStart", waypoint.getLabelFadeStartBlocksOverride());
 				obj.addProperty("labelFadeEnd", waypoint.getLabelFadeEndBlocksOverride());
 			}
+			if (waypoint.getType() == Waypoint.Type.GROUP && waypoint.hasGroupCollapseDistanceOverride()) {
+				obj.addProperty("collapseDistance", waypoint.getGroupCollapseDistanceOverride());
+			}
 
 			if (waypoint.getType() == Waypoint.Type.CLUMP) {
 				ClumpData clump = clumpsById != null ? clumpsById.get(waypoint.getId()) : null;
@@ -540,12 +698,21 @@ public class WaypointStorage {
 			if (waypoint.getType() == Waypoint.Type.GROUP) {
 				GroupData group = groupsById != null ? groupsById.get(waypoint.getId()) : null;
 				if (group != null) {
-					obj.addProperty("collapseEnabled", group.isCollapseEnabled());
 					JsonArray members = new JsonArray();
 					for (String memberId : group.getMemberIds()) {
 						members.add(memberId);
 					}
 					obj.add("groupMembers", members);
+				}
+			}
+			if (waypoint.getType() == Waypoint.Type.FOLDER) {
+				FolderData folder = foldersById != null ? foldersById.get(waypoint.getId()) : null;
+				if (folder != null) {
+					JsonArray members = new JsonArray();
+					for (String memberId : folder.getMemberIds()) {
+						members.add(memberId);
+					}
+					obj.add("folderMembers", members);
 				}
 			}
 			array.add(obj);

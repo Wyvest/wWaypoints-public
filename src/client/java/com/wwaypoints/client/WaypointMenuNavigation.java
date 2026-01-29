@@ -195,6 +195,10 @@ public final class WaypointMenuNavigation {
 				return waypointId.equals(id);
 			}
 			if (type == ScopeType.GROUP) {
+				// In group view, allow rendering/selecting the group itself (for collapsed labels/icons).
+				if (waypointId.equals(id)) {
+					return true;
+				}
 				String gid = mgr.getGroupIdForWaypoint(waypointId);
 				return gid != null && gid.equals(id);
 			}

@@ -1448,8 +1448,11 @@ public class WwSettingsScreen extends Screen {
 		);
 
 		if (d.extraOptions) {
+			int globalOutlineOpacity = cfg != null ? cfg.outlineOpacityPercent : 100;
+			int globalFillOpacity = cfg != null ? cfg.fillOpacityPercent : 25;
 			DefaultPercentSlider outlineOpacity = new DefaultPercentSlider(0, 0, 10, btnH,
 				() -> d.outlineOpacityPercent,
+				() -> globalOutlineOpacity,
 				v -> {
 					d.outlineOpacityPercent = v;
 					wWaypointsClient.saveConfig();
@@ -1461,6 +1464,7 @@ public class WwSettingsScreen extends Screen {
 
 			DefaultPercentSlider fillOpacity = new DefaultPercentSlider(0, 0, 10, btnH,
 				() -> d.fillOpacityPercent,
+				() -> globalFillOpacity,
 				v -> {
 					d.fillOpacityPercent = v;
 					wWaypointsClient.saveConfig();
@@ -3765,17 +3769,20 @@ public class WwSettingsScreen extends Screen {
 
 	private static final class DefaultPercentSlider extends AbstractSliderButton {
 		private final IntSupplier getter;
+		private final IntSupplier defaultValue;
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
 		private double animValue;
 
-		private DefaultPercentSlider(int x, int y, int width, int height, IntSupplier getter, IntConsumer setter, IntFunction<Component> label) {
+		private DefaultPercentSlider(int x, int y, int width, int height, IntSupplier getter, IntSupplier defaultValue, IntConsumer setter, IntFunction<Component> label) {
 			super(x, y, width, height, Component.empty(), 0.0);
 			this.getter = getter;
+			this.defaultValue = defaultValue;
 			this.setter = setter;
 			this.label = label;
 			int v = getter != null ? getter.getAsInt() : -1;
-			this.value = v < 0 ? 0.5 : Mth.clamp(v / 100.0, 0.0, 1.0);
+			int shown = v < 0 ? (defaultValue != null ? clampPercent(defaultValue.getAsInt()) : 50) : clampPercent(v);
+			this.value = Mth.clamp(shown / 100.0, 0.0, 1.0);
 			this.animValue = this.value;
 			updateMessage();
 		}
@@ -3846,7 +3853,8 @@ public class WwSettingsScreen extends Screen {
 							if (setter != null) {
 								setter.accept(-1);
 							}
-							this.value = 0.5;
+							int shown = defaultValue != null ? clampPercent(defaultValue.getAsInt()) : 50;
+							this.value = Mth.clamp(shown / 100.0, 0.0, 1.0);
 							this.animValue = this.value;
 							updateMessage();
 							return null;

@@ -271,6 +271,9 @@ public class WaypointListScreen extends Screen {
 	private final java.util.ArrayDeque<UndoState> undoStack = new java.util.ArrayDeque<>();
 	private final java.util.ArrayDeque<UndoState> redoStack = new java.util.ArrayDeque<>();
 	private boolean editUndoCaptured;
+	private boolean undoHistoryLoaded;
+
+	private static final java.util.Map<String, UndoHistory> UNDO_HISTORY_BY_CONTEXT = new java.util.HashMap<>();
 
 	public WaypointListScreen() {
 		this(null);
@@ -582,6 +585,22 @@ public class WaypointListScreen extends Screen {
 		}
 	}
 
+	private boolean maybeExitDeathsFolderAfterWaypointCreated(Waypoint created) {
+		if (created == null || created.isDeathWaypoint()) {
+			return false;
+		}
+		WaypointMenuNavigation.State n = nav();
+		if (n == null || n.activeType() != WaypointMenuNavigation.ScopeType.FOLDER) {
+			return false;
+		}
+		String folderId = n.activeId();
+		if (!isDeathsFolderId(folderId)) {
+			return false;
+		}
+		n.resetToRoot();
+		return true;
+	}
+
 	void prepareResumeAfterChild(boolean createMode, String selectedId) {
 		this.resumeCreateMode = createMode;
 		this.resumeSelectedId = selectedId;
@@ -603,6 +622,10 @@ public class WaypointListScreen extends Screen {
 
 		this.clearWidgets();
 		GlassyDropdown.closeAnyMenu();
+
+		if (!prevInitialized) {
+			loadUndoHistoryForCurrentContextIfNeeded();
+		}
 
 		Minecraft mc = Minecraft.getInstance();
 		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
@@ -1084,6 +1107,51 @@ public class WaypointListScreen extends Screen {
 		refreshCreateCoordHintsFromPlayer();
 	}
 
+	@Override
+	public void removed() {
+		super.removed();
+		persistUndoHistoryForCurrentContext();
+	}
+
+	public void onExternalNavigationChanged() {
+		onNavigationChanged();
+	}
+
+	private static String undoHistoryContextKey() {
+		String worldId = wWaypointsClient.getCurrentWorldId();
+		String dimId = wWaypointsClient.getActiveDimensionId();
+		String wid = (worldId == null || worldId.isBlank()) ? "unknown" : worldId;
+		String dim = (dimId == null || dimId.isBlank()) ? "minecraft:overworld" : dimId;
+		return wid + "|" + dim;
+	}
+
+	private void loadUndoHistoryForCurrentContextIfNeeded() {
+		if (undoHistoryLoaded) {
+			return;
+		}
+		undoHistoryLoaded = true;
+		UndoHistory history = UNDO_HISTORY_BY_CONTEXT.get(undoHistoryContextKey());
+		if (history == null) {
+			return;
+		}
+		undoStack.clear();
+		redoStack.clear();
+		if (history.undoStack != null) {
+			undoStack.addAll(history.undoStack);
+		}
+		if (history.redoStack != null) {
+			redoStack.addAll(history.redoStack);
+		}
+	}
+
+	private void persistUndoHistoryForCurrentContext() {
+		if (undoStack.isEmpty() && redoStack.isEmpty()) {
+			UNDO_HISTORY_BY_CONTEXT.remove(undoHistoryContextKey());
+			return;
+		}
+		UNDO_HISTORY_BY_CONTEXT.put(undoHistoryContextKey(), new UndoHistory(new java.util.ArrayDeque<>(undoStack), new java.util.ArrayDeque<>(redoStack)));
+	}
+
 	public void requestRefresh() {
 		refreshRequested = true;
 	}
@@ -1142,6 +1210,10 @@ public class WaypointListScreen extends Screen {
 			List<Waypoint> members = wWaypointsClient.waypointManager.getGroupMembers(scopeId);
 			for (Waypoint member : members) {
 				if (member == null) continue;
+				if (member.getType() == Waypoint.Type.GROUP) {
+					appendGroup(entries, member.getId(), folderId, filterActive, 0);
+					continue;
+				}
 				if (filterActive && !filteredIds.contains(member.getId())) continue;
 				entries.add(new ListEntry(member, scopeId, folderId, 0, false, false));
 			}
@@ -1288,12 +1360,18 @@ public class WaypointListScreen extends Screen {
 			if (member == null) {
 				continue;
 			}
+			if (member.getType() == Waypoint.Type.GROUP) {
+				appendGroup(out, member.getId(), folderId, filterActive, baseIndent + 1);
+				continue;
+			}
 			if (filterActive && !filteredIds.contains(member.getId())) {
 				continue;
 			}
 			out.add(new ListEntry(member, groupId, folderId, baseIndent + 1, false, false));
 		}
 	}
+
+	// Group view always shows the group's members in the list.
 
 	private boolean anyGroupMemberVisible(String groupId, boolean filterActive) {
 		if (groupId == null) {
@@ -1589,6 +1667,8 @@ public class WaypointListScreen extends Screen {
 			}
 			if (d.colorRule == WwConfig.DefaultColorRule.FIXED) {
 				result.setColor(d.fixedColorRgb);
+			} else if (d.colorRule == WwConfig.DefaultColorRule.RANDOM) {
+				result.setColor(wWaypointsClient.pickNewWaypointColor(Waypoint.Type.GROUP));
 			}
 		}
 		if (commonGroupId != null && action != MultiAction.GROUP) {
@@ -2285,10 +2365,16 @@ public class WaypointListScreen extends Screen {
 			groups.put(e.getKey(), copyGroupData(e.getValue()));
 		}
 
+		java.util.Map<String, FolderData> folders = new java.util.HashMap<>();
+		for (java.util.Map.Entry<String, FolderData> e : mgr.getFoldersByIdInternal().entrySet()) {
+			if (e.getKey() == null || e.getValue() == null) continue;
+			folders.put(e.getKey(), copyFolderData(e.getValue()));
+		}
+
 		String selectedId = selected != null ? selected.getId() : null;
 		java.util.Set<String> multi = new java.util.HashSet<>(multiSelectedIds);
 		String search = searchBox != null ? searchBox.getValue() : "";
-		return new UndoState(waypoints, traps, clumps, groups, selectedId, multi, listScroll, detailsScroll, search);
+		return new UndoState(waypoints, traps, clumps, groups, folders, selectedId, multi, listScroll, detailsScroll, search);
 	}
 
 	private void restoreUndoState(UndoState state) {
@@ -2298,7 +2384,7 @@ public class WaypointListScreen extends Screen {
 		closeContextMenu();
 		GlassyDropdown.closeAnyMenu();
 
-		wWaypointsClient.waypointManager.replaceAll(state.waypoints, state.trapsById, state.clumpsById, state.groupsById);
+		wWaypointsClient.waypointManager.replaceAll(state.waypoints, state.trapsById, state.clumpsById, state.groupsById, state.foldersById);
 		wWaypointsClient.saveWaypoints();
 
 		listScroll = state.listScroll;
@@ -2389,11 +2475,20 @@ public class WaypointListScreen extends Screen {
 		return dst;
 	}
 
+	private static FolderData copyFolderData(FolderData src) {
+		FolderData dst = new FolderData(src.getId());
+		for (String id : src.getMemberIds()) {
+			dst.addMember(id);
+		}
+		return dst;
+	}
+
 	private static final class UndoState {
 		final List<Waypoint> waypoints;
 		final java.util.Map<String, com.wwaypoints.client.TrapData> trapsById;
 		final java.util.Map<String, com.wwaypoints.client.ClumpData> clumpsById;
 		final java.util.Map<String, GroupData> groupsById;
+		final java.util.Map<String, FolderData> foldersById;
 		final String selectedId;
 		final java.util.Set<String> multiSelectedIds;
 		final double listScroll;
@@ -2405,6 +2500,7 @@ public class WaypointListScreen extends Screen {
 			java.util.Map<String, com.wwaypoints.client.TrapData> trapsById,
 			java.util.Map<String, com.wwaypoints.client.ClumpData> clumpsById,
 			java.util.Map<String, GroupData> groupsById,
+			java.util.Map<String, FolderData> foldersById,
 			String selectedId,
 			java.util.Set<String> multiSelectedIds,
 			double listScroll,
@@ -2415,11 +2511,22 @@ public class WaypointListScreen extends Screen {
 			this.trapsById = trapsById != null ? trapsById : java.util.Map.of();
 			this.clumpsById = clumpsById != null ? clumpsById : java.util.Map.of();
 			this.groupsById = groupsById != null ? groupsById : java.util.Map.of();
+			this.foldersById = foldersById != null ? foldersById : java.util.Map.of();
 			this.selectedId = selectedId;
 			this.multiSelectedIds = multiSelectedIds != null ? multiSelectedIds : java.util.Set.of();
 			this.listScroll = listScroll;
 			this.detailsScroll = detailsScroll;
 			this.searchText = searchText;
+		}
+	}
+
+	private static final class UndoHistory {
+		final java.util.ArrayDeque<UndoState> undoStack;
+		final java.util.ArrayDeque<UndoState> redoStack;
+
+		UndoHistory(java.util.ArrayDeque<UndoState> undoStack, java.util.ArrayDeque<UndoState> redoStack) {
+			this.undoStack = undoStack;
+			this.redoStack = redoStack;
 		}
 	}
 
@@ -2558,7 +2665,11 @@ public class WaypointListScreen extends Screen {
 		}
 		Waypoint toSelect = created;
 		maybeAddWaypointToActiveScope(created);
+		boolean exitedDeaths = maybeExitDeathsFolderAfterWaypointCreated(created);
 		wWaypointsClient.saveWaypoints();
+		if (exitedDeaths) {
+			onNavigationChanged();
+		}
 		applySearchFilter();
 		selectWaypoint(toSelect);
 	}
@@ -4580,6 +4691,7 @@ public class WaypointListScreen extends Screen {
 			if (cfg != null && d.blockThroughWalls != cfg.renderThroughWalls) created.setRenderThroughWallsOverride(d.blockThroughWalls);
 		}
 		maybeAddWaypointToActiveScope(created);
+		maybeExitDeathsFolderAfterWaypointCreated(created);
 
 		wWaypointsClient.saveWaypoints();
 		closeAfterCreate();
@@ -4596,6 +4708,7 @@ public class WaypointListScreen extends Screen {
 
 	private void closeScreen() {
 		if (this.minecraft != null) {
+			wWaypointsClient.onWaypointMenuClosed(this.minecraft);
 			this.minecraft.setScreen(null);
 		}
 	}
@@ -6815,6 +6928,7 @@ public class WaypointListScreen extends Screen {
 
 			GlassyButton close = new GlassyButton(btnX, btnY + (btnH + gap) * 2, btnW, btnH, Component.literal("Close"), () -> {
 				if (mc != null) {
+					wWaypointsClient.onWaypointMenuClosed(mc);
 					mc.setScreen(null);
 				}
 			}, true, GlassyButton.Style.DANGER);

@@ -220,8 +220,7 @@ public class WwConfig {
 		TypeDefaults d = defaultSingleWaypointDefaults();
 		d.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
 		d.labelType = Waypoint.LabelType.TEXT;
-		d.colorRule = DefaultColorRule.FIXED;
-		d.fixedColorRgb = 0xAAAAAA;
+		d.colorRule = DefaultColorRule.RANDOM;
 		return d;
 	}
 

@@ -233,6 +233,7 @@ public final class WaypointWorldRenderer {
 			resetGroupMinDistSq();
 			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ);
 			boolean renderBlocks = true;
+			boolean itemFocus = wWaypointsClient.isWaypointMenuItemFocusActive();
 
 			for (Waypoint waypoint : waypointManager.getInternal()) {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
@@ -294,7 +295,7 @@ public final class WaypointWorldRenderer {
 				}
 				float groupFade = 1.0f;
 				String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());
-				if (groupId != null) {
+				if (!itemFocus && groupId != null) {
 					double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
 					Waypoint group = waypointManager.getById(groupId);
 					if (group != null && group.getType() == Waypoint.Type.GROUP && group.hasGroupCollapseDistanceOverride()) {

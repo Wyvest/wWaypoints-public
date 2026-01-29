@@ -54,6 +54,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -652,6 +653,43 @@ public class wWaypointsClient implements ClientModInitializer {
 					return 1;
 				})
 				.then(ClientCommandManager.argument("player", StringArgumentType.word())
+					.suggests((ctx, builder) -> {
+						Minecraft mc = Minecraft.getInstance();
+						if (mc != null && mc.getConnection() != null) {
+							try {
+								java.util.ArrayList<String> names = new java.util.ArrayList<>();
+								for (Object info : mc.getConnection().getOnlinePlayers()) {
+									if (info == null) continue;
+									Object profile;
+									try {
+										profile = info.getClass().getMethod("getProfile").invoke(info);
+									} catch (Throwable ignored) {
+										continue;
+									}
+									if (profile == null) continue;
+									String name;
+									try {
+										Object v = profile.getClass().getMethod("getName").invoke(profile);
+										name = v != null ? String.valueOf(v) : null;
+									} catch (Throwable ignored) {
+										try {
+											Object v = profile.getClass().getMethod("name").invoke(profile);
+											name = v != null ? String.valueOf(v) : null;
+										} catch (Throwable ignored2) {
+											name = null;
+										}
+									}
+									if (name != null && !name.isBlank()) {
+										names.add(name);
+									}
+								}
+								names.sort(String.CASE_INSENSITIVE_ORDER);
+								return SharedSuggestionProvider.suggest(names, builder);
+							} catch (Throwable ignored) {
+							}
+						}
+						return builder.buildFuture();
+					})
 					.executes(ctx -> {
 						Minecraft mc = Minecraft.getInstance();
 						if (mc.level == null || mc.player == null) {
@@ -846,7 +884,10 @@ public class wWaypointsClient implements ClientModInitializer {
 				
 				LOGGER.debug("Opening waypoint menu. Waypoint count: {}", waypointManager.getWaypoints().size());
 				try {
-					menuDimensionOverrideActive = true;
+					// Only treat "menu dimension override" as active when the user explicitly selects a dimension in the UI.
+					// Opening the menu normally should not put us into override mode.
+					menuDimensionOverrideActive = false;
+					currentDimensionId = resolveDimensionId(client);
 					switchActiveDimension(currentDimensionId);
 					try {
 						waypointManager.applyWaypointMenuSortNow(client.player != null ? client.player.blockPosition() : null);
@@ -2284,6 +2325,10 @@ public class wWaypointsClient implements ClientModInitializer {
 		return WAYPOINT_MENU_NAV_BY_CONTEXT.computeIfAbsent(key, k -> new com.wwaypoints.client.WaypointMenuNavigation.State());
 	}
 
+	public static boolean isWaypointMenuItemFocusActive() {
+		return getWaypointMenuNavigationForCurrentContext().activeType() == com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM;
+	}
+
 	public static void setWaypointMenuNavigationForCurrentContext(List<com.wwaypoints.client.WaypointMenuNavigation.Entry> stack) {
 		String key = foldedContextKeyForCurrent();
 		com.wwaypoints.client.WaypointMenuNavigation.State state = WAYPOINT_MENU_NAV_BY_CONTEXT.computeIfAbsent(key, k -> new com.wwaypoints.client.WaypointMenuNavigation.State());
@@ -2308,10 +2353,10 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		boolean changed = state.sanitize(waypointManager);
-		if (state.stack().isEmpty()) {
-			// Keep the map small; empty means root.
-			WAYPOINT_MENU_NAV_BY_CONTEXT.remove(key);
-		} else if (changed) {
+		// IMPORTANT: Keep an (empty) state object in the map even at root.
+		// The UI caches a State reference; removing it causes the UI to mutate a detached State,
+		// and later saves will persist a *new* empty State (leading to "every other time" resets).
+		if (changed) {
 			WAYPOINT_MENU_NAV_BY_CONTEXT.put(key, state);
 		}
 	}
@@ -2338,6 +2383,19 @@ public class wWaypointsClient implements ClientModInitializer {
 		String canonical = canonicalizeDimensionId(dimensionId);
 		menuDimensionOverrideActive = true;
 		switchActiveDimension(canonical);
+	}
+
+	/**
+	 * Called by the waypoint menu UI when closing, so we can deterministically clear the
+	 * menu-dimension override without relying on a later tick observing {@code screen == null}.
+	 */
+	public static void onWaypointMenuClosed(Minecraft client) {
+		if (!menuDimensionOverrideActive) {
+			return;
+		}
+		menuDimensionOverrideActive = false;
+		currentDimensionId = resolveDimensionId(client);
+		switchActiveDimension(currentDimensionId);
 	}
 
 	public static WwConfig getConfig() {
@@ -2578,11 +2636,8 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		com.wwaypoints.client.WaypointMenuNavigation.State nav = new com.wwaypoints.client.WaypointMenuNavigation.State();
 		nav.setStack(navStack);
-		if (nav.stack().isEmpty()) {
-			WAYPOINT_MENU_NAV_BY_CONTEXT.remove(key);
-		} else {
-			WAYPOINT_MENU_NAV_BY_CONTEXT.put(key, nav);
-		}
+		// Keep a State object even when stack is empty (root), to avoid UI cache desync.
+		WAYPOINT_MENU_NAV_BY_CONTEXT.put(key, nav);
 	}
 
 	private static void switchActiveDimension(String newDimensionId) {
@@ -2598,10 +2653,12 @@ public class wWaypointsClient implements ClientModInitializer {
 		saveWaypoints();
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(canonical));
+		// Update activeDimensionId before any "current context" operations (folded state, navigation sanitization).
+		// Otherwise, we'll accidentally sanitize the wrong context against the newly loaded manager.
+		activeDimensionId = canonical;
 		applyFoldedStateFromLoad(currentWorldId, canonical, loaded);
 		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		sanitizeWaypointMenuNavigationForCurrentContext();
-		activeDimensionId = canonical;
 		if (migrateLegacyRenderThroughWallsDefaults()) {
 			saveWaypoints();
 		}
@@ -3416,8 +3473,35 @@ public class wWaypointsClient implements ClientModInitializer {
 		Waypoint created = waypointManager.createWaypoint(pos, "", pickNewWaypointColor(Waypoint.Type.NORMAL), DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
 		applyDefaultsToNewWaypoint(pos, created);
 		applyQuickCreateContainerToWaypoint(created, container);
+		boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(nav);
 		saveWaypoints();
+		if (exitedDeaths) {
+			notifyWaypointMenuNavigationChangedIfOpen();
+		}
 		return QuickWaypointTapResult.CREATED_NORMAL;
+	}
+
+	private static boolean resetWaypointMenuNavigationIfDeathsFolderActive(com.wwaypoints.client.WaypointMenuNavigation.State nav) {
+		if (nav == null || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.FOLDER) {
+			return false;
+		}
+		String folderId = nav.activeId();
+		if (folderId == null || folderId.isBlank()) {
+			return false;
+		}
+		Waypoint folder = waypointManager.getById(folderId);
+		if (!isSystemDeathsFolder(folder)) {
+			return false;
+		}
+		nav.resetToRoot();
+		return true;
+	}
+
+	private static void notifyWaypointMenuNavigationChangedIfOpen() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null && mc.screen instanceof com.wwaypoints.client.screen.WaypointListScreen s) {
+			s.onExternalNavigationChanged();
+		}
 	}
 
 	private static QuickCreateContainer resolveQuickCreateContainer(com.wwaypoints.client.WaypointMenuNavigation.State nav) {
@@ -3644,6 +3728,10 @@ public class wWaypointsClient implements ClientModInitializer {
 				Waypoint createdClump = waypointManager.createWaypoint(stablePos, "", clumpColor, DEFAULT_ICON_ID, false, Waypoint.Type.CLUMP);
 				applyDefaultsToNewWaypoint(stablePos, createdClump);
 				applyQuickCreateContainerToWaypoint(createdClump, quickWaypointPaintContainer);
+				boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(WAYPOINT_MENU_NAV_BY_CONTEXT.get(foldedContextKeyForCurrent()));
+				if (exitedDeaths) {
+					notifyWaypointMenuNavigationChangedIfOpen();
+				}
 				quickWaypointPaintClumpId = createdClump.getId();
 				quickWaypointPaintOwnClump = true;
 				quickWaypointPaintDirty = true;

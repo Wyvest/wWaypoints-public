@@ -320,6 +320,18 @@ public class WaypointManager {
 	}
 
 	public String getClumpDisplayName(Waypoint waypoint) {
+		String base = getClumpBaseName(waypoint);
+		if (base == null || base.isBlank()) {
+			return "";
+		}
+		return base + " (Clump)";
+	}
+
+	/**
+	 * Returns the clump's base name without any UI suffixes.
+	 * Used for in-world labels and other contexts where "(Clump)" would be noisy.
+	 */
+	public String getClumpBaseName(Waypoint waypoint) {
 		if (waypoint == null || waypoint.getType() != Waypoint.Type.CLUMP) {
 			return "";
 		}
@@ -331,7 +343,7 @@ public class WaypointManager {
 			ensureUnnamedClumpFallbackNames();
 			base = unnamedClumpFallbackNameById.getOrDefault(waypoint.getId(), "Clump");
 		}
-		return base + " (Clump)";
+		return base;
 	}
 
 	public void markClumpDisplayNamesDirty() {

@@ -431,8 +431,7 @@ public class WwConfigStorage {
 			d.labelType = Waypoint.LabelType.TEXT;
 			d.showDistance = cfg.showDistance;
 			d.blockThroughWalls = cfg.renderThroughWalls;
-			d.colorRule = WwConfig.DefaultColorRule.FIXED;
-			d.fixedColorRgb = 0xAAAAAA;
+			d.colorRule = WwConfig.DefaultColorRule.RANDOM;
 			cfg.groupDefaults = d;
 			shouldSave = true;
 		}

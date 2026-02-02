@@ -6949,7 +6949,6 @@ public class WaypointListScreen extends Screen {
 		renderList(guiGraphics, mx, my);
 		renderDetailsScrollbar(guiGraphics);
 		renderStatusToast(guiGraphics);
-		guiGraphics.disableScissor();
 
 		String title = "Waypoint List";
 		guiGraphics.drawString(this.font, Component.literal(title), listLeft, sectionTitleY, 0xFFEAEAEA, false);
@@ -7918,7 +7917,7 @@ public class WaypointListScreen extends Screen {
 						int placeholderBg = scaleAlpha(0x0C000000, entryAnim);
 						guiGraphics.fill(rowLeft + 4, drawY + 2, rowRight - 4, drawY + listRowHeight - 2, placeholderBg);
 						if (clippedRow) {
-							guiGraphics.enableScissor(sc(clipLeft), sc(clipTop), scCeil(clipRight), scCeil(clipBottom));
+							guiGraphics.disableScissor();
 						}
 						continue;
 					}
@@ -8071,7 +8070,7 @@ public class WaypointListScreen extends Screen {
 						renderLockIcon(guiGraphics, lockX, lockY, 10, 10, entry.waypoint.getColor(), entryAnim);
 					}
 					if (clippedRow) {
-						guiGraphics.enableScissor(sc(clipLeft), sc(clipTop), scCeil(clipRight), scCeil(clipBottom));
+						guiGraphics.disableScissor();
 					}
 				}
 

@@ -2243,8 +2243,12 @@ public class WaypointListScreen extends Screen {
 		out.add(new ListEntry(folder, null, folder.getId(), 0, false, true));
 
 		boolean hidden = isHiddenInList(folder);
-		boolean folded = hidden || (!filterActive && foldedFolderIds.contains(folder.getId()));
+		boolean folded = hidden
+			|| (!filterActive && foldedFolderIds.contains(folder.getId()) && !closingFolderIds.contains(folder.getId()));
 		if (hidden) {
+			return;
+		}
+		if (folded) {
 			return;
 		}
 		appendFolderMembers(out, folder.getId(), filterActive, 1, proximitySort, playerPos);
@@ -2308,8 +2312,12 @@ public class WaypointListScreen extends Screen {
 		out.add(new ListEntry(group, groupId, folderId, baseIndent, true, false));
 
 		boolean hidden = isHiddenInList(group);
-		boolean folded = hidden || (!filterActive && foldedGroupIds.contains(groupId));
+		boolean folded = hidden
+			|| (!filterActive && foldedGroupIds.contains(groupId) && !closingGroupIds.contains(groupId));
 		if (hidden) {
+			return;
+		}
+		if (folded) {
 			return;
 		}
 		List<Waypoint> members = wWaypointsClient.waypointManager.getGroupMembers(groupId);

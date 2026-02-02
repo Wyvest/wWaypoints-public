@@ -989,7 +989,6 @@ public class WaypointListScreen extends Screen {
 		}
 		persistFoldedFoldersForCurrentContext();
 		wWaypointsClient.saveWaypoints();
-		rebuildList();
 	}
 
 	private void toggleAllGroupsFoldedInFolder(String folderId) {
@@ -1029,7 +1028,6 @@ public class WaypointListScreen extends Screen {
 		}
 		persistFoldedGroupsForCurrentContext();
 		wWaypointsClient.saveWaypoints();
-		rebuildList();
 	}
 
 	private void onNavigationChanged() {
@@ -2346,7 +2344,6 @@ public class WaypointListScreen extends Screen {
 					persistFoldedGroupsForCurrentContext();
 					wWaypointsClient.saveWaypoints();
 				}
-				rebuildList();
 				return true;
 			}
 		}

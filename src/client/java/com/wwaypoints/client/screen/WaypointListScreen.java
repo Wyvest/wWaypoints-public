@@ -72,6 +72,9 @@ public class WaypointListScreen extends Screen {
 	private final Set<String> multiSelectedIds = new HashSet<>();
 	private final Set<String> foldedGroupIds = new HashSet<>();
 	private final Set<String> foldedFolderIds = new HashSet<>();
+	private final Set<String> closingGroupIds = new HashSet<>();
+	private final Set<String> closingFolderIds = new HashSet<>();
+	private boolean foldAnimationRebuildPending;
 	private final java.util.Map<String, Float> folderAnimProgress = new java.util.HashMap<>();
 	private final java.util.Map<String, Boolean> folderAnimTargets = new java.util.HashMap<>();
 	private final java.util.Map<String, Float> groupAnimProgress = new java.util.HashMap<>();
@@ -545,6 +548,11 @@ public class WaypointListScreen extends Screen {
 				if ((open && p >= 1.0f) || (!open && p <= 0.0f)) {
 					folderAnimTargets.remove(id);
 					if (!open) {
+						if (closingFolderIds.remove(id)) {
+							foldedFolderIds.add(id);
+							persistFoldedFoldersForCurrentContext();
+							foldAnimationRebuildPending = true;
+						}
 						folderAnimProgress.remove(id);
 					}
 				}
@@ -565,6 +573,11 @@ public class WaypointListScreen extends Screen {
 				if ((open && p >= 1.0f) || (!open && p <= 0.0f)) {
 					groupAnimTargets.remove(id);
 					if (!open) {
+						if (closingGroupIds.remove(id)) {
+							foldedGroupIds.add(id);
+							persistFoldedGroupsForCurrentContext();
+							foldAnimationRebuildPending = true;
+						}
 						groupAnimProgress.remove(id);
 					}
 				}
@@ -980,8 +993,8 @@ public class WaypointListScreen extends Screen {
 		}
 		boolean closingAll = anyFolderOpen();
 		if (closingAll) {
-			foldedFolderIds.addAll(folderIds);
 			for (String id : folderIds) {
+				closingFolderIds.add(id);
 				setFolderAnimTarget(id, false);
 			}
 			java.util.Set<String> groupIds = new java.util.HashSet<>();
@@ -994,18 +1007,18 @@ public class WaypointListScreen extends Screen {
 				}
 				groupIds.add(waypoint.getId());
 			}
-			foldedGroupIds.addAll(groupIds);
 			for (String id : groupIds) {
+				closingGroupIds.add(id);
 				setGroupAnimTarget(id, false);
 			}
-			persistFoldedGroupsForCurrentContext();
 		} else {
 			foldedFolderIds.removeAll(folderIds);
+			closingFolderIds.removeAll(folderIds);
 			for (String id : folderIds) {
 				setFolderAnimTarget(id, true);
 			}
+			persistFoldedFoldersForCurrentContext();
 		}
-		persistFoldedFoldersForCurrentContext();
 		wWaypointsClient.saveWaypoints();
 	}
 
@@ -1034,17 +1047,18 @@ public class WaypointListScreen extends Screen {
 		}
 		boolean closingAll = anyGroupOpenInFolder(folderId);
 		if (closingAll) {
-			foldedGroupIds.addAll(groupIds);
 			for (String id : groupIds) {
+				closingGroupIds.add(id);
 				setGroupAnimTarget(id, false);
 			}
 		} else {
 			foldedGroupIds.removeAll(groupIds);
+			closingGroupIds.removeAll(groupIds);
 			for (String id : groupIds) {
 				setGroupAnimTarget(id, true);
 			}
+			persistFoldedGroupsForCurrentContext();
 		}
-		persistFoldedGroupsForCurrentContext();
 		wWaypointsClient.saveWaypoints();
 	}
 
@@ -1788,6 +1802,11 @@ public class WaypointListScreen extends Screen {
 			rebuildList();
 			updateActionButtons();
 		}
+		if (foldAnimationRebuildPending) {
+			foldAnimationRebuildPending = false;
+			rebuildList();
+			updateActionButtons();
+		}
 		maybeAutoSave();
 		refreshCreateCoordHintsFromPlayer();
 	}
@@ -2345,21 +2364,25 @@ public class WaypointListScreen extends Screen {
 					boolean wasFolded = foldedFolderIds.contains(id);
 					if (wasFolded) {
 						foldedFolderIds.remove(id);
+						closingFolderIds.remove(id);
+						persistFoldedFoldersForCurrentContext();
+						setFolderAnimTarget(id, true);
 					} else {
-						foldedFolderIds.add(id);
+						closingFolderIds.add(id);
+						setFolderAnimTarget(id, false);
 					}
-					setFolderAnimTarget(id, wasFolded);
-					persistFoldedFoldersForCurrentContext();
 					wWaypointsClient.saveWaypoints();
 				} else {
 					boolean wasFolded = foldedGroupIds.contains(id);
 					if (wasFolded) {
 						foldedGroupIds.remove(id);
+						closingGroupIds.remove(id);
+						persistFoldedGroupsForCurrentContext();
+						setGroupAnimTarget(id, true);
 					} else {
-						foldedGroupIds.add(id);
+						closingGroupIds.add(id);
+						setGroupAnimTarget(id, false);
 					}
-					setGroupAnimTarget(id, wasFolded);
-					persistFoldedGroupsForCurrentContext();
 					wWaypointsClient.saveWaypoints();
 				}
 				return true;
@@ -7954,7 +7977,8 @@ public class WaypointListScreen extends Screen {
 			boolean filterActive = searchBox != null && !searchBox.getValue().isBlank();
 			if (entry.folderHeader) {
 				String folderId = entry.waypoint != null ? entry.waypoint.getId() : null;
-				boolean folded = (folderId != null && foldedFolderIds.contains(folderId) && !filterActive) || isHiddenInList(entry.waypoint);
+				boolean folded = (folderId != null && !filterActive && (foldedFolderIds.contains(folderId) || closingFolderIds.contains(folderId)))
+					|| isHiddenInList(entry.waypoint);
 				Identifier icon = folded ? FOLDER_CLOSED_ICON_TEX : FOLDER_OPEN_ICON_TEX;
 				int tintArgb = 0xFF000000 | (entry.waypoint.getColor() & 0xFFFFFF);
 				if (showDropInto && isDropTarget) {
@@ -7969,7 +7993,8 @@ public class WaypointListScreen extends Screen {
 				textX += FOLDER_FOLD_BUTTON_W + FOLDER_ICON_TEXT_GAP;
 			} else if (entry.groupHeader) {
 				String groupId = entry.waypoint != null ? entry.waypoint.getId() : null;
-				boolean folded = (groupId != null && foldedGroupIds.contains(groupId) && !filterActive) || isHiddenInList(entry.waypoint);
+				boolean folded = (groupId != null && !filterActive && (foldedGroupIds.contains(groupId) || closingGroupIds.contains(groupId)))
+					|| isHiddenInList(entry.waypoint);
 				String glyph = folded ? ">" : "v";
 				int glyphColor = showDropInto && isDropTarget ? 0xFFEAF6FF : 0xFFB8B8B8;
 				guiGraphics.drawString(this.font, Component.literal(glyph), textX, drawY + 7, scaleAlpha(glyphColor, entryAnim), false);

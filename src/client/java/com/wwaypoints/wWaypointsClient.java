@@ -2870,10 +2870,16 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		Matcher xyzOnly = XYZ_ONLY.matcher(text);
 		if (xyzOnly.matches()) {
+			Integer xVal = parseIntInRangeOrNull(xyzOnly.group(1));
+			Integer yVal = parseIntInRangeOrNull(xyzOnly.group(2));
+			Integer zVal = parseIntInRangeOrNull(xyzOnly.group(3));
+			if (xVal == null || yVal == null || zVal == null) {
+				return null;
+			}
 			return new ParsedCoords(
-				Integer.parseInt(xyzOnly.group(1)),
-				Integer.parseInt(xyzOnly.group(2)),
-				Integer.parseInt(xyzOnly.group(3)),
+				xVal,
+				yVal,
+				zVal,
 				0,
 				text.length()
 			);
@@ -2897,10 +2903,16 @@ public class wWaypointsClient implements ClientModInitializer {
 		// Fallback: find the first "10 20 30" triple even inside a longer message (e.g. "<player> 10 20 30").
 		Matcher triple = TRIPLE_INT.matcher(text);
 		if (triple.find()) {
+			Integer xVal = parseIntInRangeOrNull(triple.group(1));
+			Integer yVal = parseIntInRangeOrNull(triple.group(2));
+			Integer zVal = parseIntInRangeOrNull(triple.group(3));
+			if (xVal == null || yVal == null || zVal == null) {
+				return null;
+			}
 			return new ParsedCoords(
-				Integer.parseInt(triple.group(1)),
-				Integer.parseInt(triple.group(2)),
-				Integer.parseInt(triple.group(3)),
+				xVal,
+				yVal,
+				zVal,
 				triple.start(),
 				triple.end()
 			);
@@ -2908,10 +2920,15 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		Matcher dbl = DOUBLE_INT.matcher(text);
 		if (dbl.find()) {
+			Integer xVal = parseIntInRangeOrNull(dbl.group(1));
+			Integer zVal = parseIntInRangeOrNull(dbl.group(2));
+			if (xVal == null || zVal == null) {
+				return null;
+			}
 			return new ParsedCoords(
-				Integer.parseInt(dbl.group(1)),
+				xVal,
 				null,
-				Integer.parseInt(dbl.group(2)),
+				zVal,
 				dbl.start(),
 				dbl.end()
 			);
@@ -2926,6 +2943,21 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		try {
 			return Integer.parseInt(m.group(1));
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	private static Integer parseIntInRangeOrNull(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return null;
+		}
+		try {
+			long v = Long.parseLong(raw.trim());
+			if (v < Integer.MIN_VALUE || v > Integer.MAX_VALUE) {
+				return null;
+			}
+			return (int) v;
 		} catch (NumberFormatException e) {
 			return null;
 		}
@@ -2967,10 +2999,16 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		Matcher xyzOnly = XYZ_ONLY.matcher(text);
 		if (xyzOnly.matches()) {
+			Integer xVal = parseIntInRangeOrNull(xyzOnly.group(1));
+			Integer yVal = parseIntInRangeOrNull(xyzOnly.group(2));
+			Integer zVal = parseIntInRangeOrNull(xyzOnly.group(3));
+			if (xVal == null || yVal == null || zVal == null) {
+				return null;
+			}
 			return new BlockPos(
-				Integer.parseInt(xyzOnly.group(1)),
-				Integer.parseInt(xyzOnly.group(2)),
-				Integer.parseInt(xyzOnly.group(3))
+				xVal,
+				yVal,
+				zVal
 			);
 		}
 
@@ -2991,17 +3029,26 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		Matcher triple = TRIPLE_INT.matcher(text);
 		if (triple.find()) {
+			Integer xVal = parseIntInRangeOrNull(triple.group(1));
+			Integer yVal = parseIntInRangeOrNull(triple.group(2));
+			Integer zVal = parseIntInRangeOrNull(triple.group(3));
+			if (xVal == null || yVal == null || zVal == null) {
+				return null;
+			}
 			return new BlockPos(
-				Integer.parseInt(triple.group(1)),
-				Integer.parseInt(triple.group(2)),
-				Integer.parseInt(triple.group(3))
+				xVal,
+				yVal,
+				zVal
 			);
 		}
 
 		Matcher dbl = DOUBLE_INT.matcher(text);
 		if (dbl.find()) {
-			int xx = Integer.parseInt(dbl.group(1));
-			int zz = Integer.parseInt(dbl.group(2));
+			Integer xx = parseIntInRangeOrNull(dbl.group(1));
+			Integer zz = parseIntInRangeOrNull(dbl.group(2));
+			if (xx == null || zz == null) {
+				return null;
+			}
 			Minecraft mc = Minecraft.getInstance();
 			int yy = (mc != null && mc.player != null) ? mc.player.blockPosition().getY() : 64;
 			return new BlockPos(xx, yy, zz);
@@ -3453,8 +3500,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		applyDefaultsToNewWaypoint(pos, created);
 		applyQuickCreateContainerToWaypoint(created, container);
 		boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(nav);
+		boolean navChanged = navigateToContainerAfterQuickCreateIfNeeded(nav, container);
 		saveWaypoints();
-		if (exitedDeaths) {
+		if (exitedDeaths || navChanged) {
 			notifyWaypointMenuNavigationChangedIfOpen();
 		}
 		return QuickWaypointTapResult.CREATED_NORMAL;
@@ -3474,6 +3522,28 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		nav.resetToRoot();
 		return true;
+	}
+
+	private static boolean navigateToContainerAfterQuickCreateIfNeeded(com.wwaypoints.client.WaypointMenuNavigation.State nav, QuickCreateContainer container) {
+		if (nav == null || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM || container == null) {
+			return false;
+		}
+		java.util.List<com.wwaypoints.client.WaypointMenuNavigation.Entry> before = new java.util.ArrayList<>(nav.stack());
+
+		String groupId = container.groupId();
+		if (groupId != null && !groupId.isBlank()) {
+			nav.enterGroup(groupId, waypointManager);
+		} else {
+			String folderId = container.folderId();
+			if (folderId != null && !folderId.isBlank()) {
+				nav.enterFolder(folderId, waypointManager);
+			} else if (nav.canGoBack()) {
+				nav.goBack();
+			} else {
+				nav.resetToRoot();
+			}
+		}
+		return !before.equals(nav.stack());
 	}
 
 	private static void notifyWaypointMenuNavigationChangedIfOpen() {
@@ -3707,8 +3777,10 @@ public class wWaypointsClient implements ClientModInitializer {
 				Waypoint createdClump = waypointManager.createWaypoint(stablePos, "", clumpColor, DEFAULT_ICON_ID, false, Waypoint.Type.CLUMP);
 				applyDefaultsToNewWaypoint(stablePos, createdClump);
 				applyQuickCreateContainerToWaypoint(createdClump, quickWaypointPaintContainer);
-				boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(WAYPOINT_MENU_NAV_BY_CONTEXT.get(foldedContextKeyForCurrent()));
-				if (exitedDeaths) {
+				com.wwaypoints.client.WaypointMenuNavigation.State nav = WAYPOINT_MENU_NAV_BY_CONTEXT.get(foldedContextKeyForCurrent());
+				boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(nav);
+				boolean navChanged = navigateToContainerAfterQuickCreateIfNeeded(nav, quickWaypointPaintContainer);
+				if (exitedDeaths || navChanged) {
 					notifyWaypointMenuNavigationChangedIfOpen();
 				}
 				quickWaypointPaintClumpId = createdClump.getId();

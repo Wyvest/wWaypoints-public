@@ -74,7 +74,11 @@ public class WaypointManager {
 		if (order == WwConfig.WaypointMenuSortOrder.CUSTOM) {
 			return false;
 		}
-		return applyWaypointMenuSortGroupMembers(order, playerPos);
+		boolean changed = applyWaypointMenuSortGroupMembers(order, playerPos);
+		if (order == WwConfig.WaypointMenuSortOrder.PROXIMITY) {
+			changed |= applyWaypointMenuSortFolderGroupsByProximity(playerPos);
+		}
+		return changed;
 	}
 
 	private void maybeApplyWaypointMenuSortOnNewWaypoint() {
@@ -106,6 +110,9 @@ public class WaypointManager {
 		boolean changed = false;
 
 		changed |= applyWaypointMenuSortGroupMembers(order, safePlayerPos);
+		if (order == WwConfig.WaypointMenuSortOrder.PROXIMITY) {
+			changed |= applyWaypointMenuSortFolderGroupsByProximity(safePlayerPos);
+		}
 
 		// Sort top-level list entries (groups + ungrouped waypoints). Group members and traps stay in their slots.
 		List<Waypoint> pinned = new ArrayList<>();
@@ -145,6 +152,43 @@ public class WaypointManager {
 			}
 		}
 
+		return changed;
+	}
+
+	private boolean applyWaypointMenuSortFolderGroupsByProximity(BlockPos playerPos) {
+		BlockPos safePlayerPos = playerPos != null ? playerPos : BlockPos.ZERO;
+		final java.util.Comparator<Waypoint> comparator = waypointMenuComparator(WwConfig.WaypointMenuSortOrder.PROXIMITY, safePlayerPos);
+		boolean changed = false;
+		for (FolderData folder : foldersById.values()) {
+			if (folder == null) continue;
+			List<String> members = new ArrayList<>(folder.getMemberIds());
+			if (members.size() < 2) continue;
+			List<String> groupIds = new ArrayList<>();
+			for (String id : members) {
+				Waypoint wp = getById(id);
+				if (wp != null && wp.getType() == Waypoint.Type.GROUP) {
+					groupIds.add(id);
+				}
+			}
+			if (groupIds.size() < 2) continue;
+			groupIds.sort((idA, idB) -> {
+				Waypoint a = getById(idA);
+				Waypoint b = getById(idB);
+				if (a == null && b == null) return 0;
+				if (a == null) return 1;
+				if (b == null) return -1;
+				return comparator.compare(a, b);
+			});
+			int nextGroup = 0;
+			for (int i = 0; i < members.size() && nextGroup < groupIds.size(); i++) {
+				String id = members.get(i);
+				Waypoint wp = getById(id);
+				if (wp != null && wp.getType() == Waypoint.Type.GROUP) {
+					members.set(i, groupIds.get(nextGroup++));
+				}
+			}
+			changed |= folder.setMemberOrder(members);
+		}
 		return changed;
 	}
 

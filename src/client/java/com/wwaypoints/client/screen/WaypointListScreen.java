@@ -601,6 +601,34 @@ public class WaypointListScreen extends Screen {
 		return true;
 	}
 
+	private boolean maybeNavigateToContainerAfterWaypointCreated(Waypoint created) {
+		if (created == null) {
+			return false;
+		}
+		WaypointMenuNavigation.State n = nav();
+		if (n == null || n.activeType() != WaypointMenuNavigation.ScopeType.ITEM) {
+			return false;
+		}
+
+		List<WaypointMenuNavigation.Entry> before = new ArrayList<>(n.stack());
+
+		String createdId = created.getId();
+		String groupId = createdId != null ? wWaypointsClient.waypointManager.getGroupIdForWaypoint(createdId) : null;
+		if (groupId != null) {
+			n.enterGroup(groupId, wWaypointsClient.waypointManager);
+		} else {
+			String folderId = createdId != null ? wWaypointsClient.waypointManager.getFolderIdForWaypoint(createdId) : null;
+			if (folderId != null) {
+				n.enterFolder(folderId, wWaypointsClient.waypointManager);
+			} else if (n.canGoBack()) {
+				n.goBack();
+			} else {
+				n.resetToRoot();
+			}
+		}
+		return !before.equals(n.stack());
+	}
+
 	void prepareResumeAfterChild(boolean createMode, String selectedId) {
 		this.resumeCreateMode = createMode;
 		this.resumeSelectedId = selectedId;
@@ -2666,11 +2694,13 @@ public class WaypointListScreen extends Screen {
 		Waypoint toSelect = created;
 		maybeAddWaypointToActiveScope(created);
 		boolean exitedDeaths = maybeExitDeathsFolderAfterWaypointCreated(created);
+		boolean navChanged = maybeNavigateToContainerAfterWaypointCreated(created);
 		wWaypointsClient.saveWaypoints();
-		if (exitedDeaths) {
+		if (exitedDeaths || navChanged) {
 			onNavigationChanged();
+		} else {
+			applySearchFilter();
 		}
-		applySearchFilter();
 		selectWaypoint(toSelect);
 	}
 
@@ -4692,6 +4722,7 @@ public class WaypointListScreen extends Screen {
 		}
 		maybeAddWaypointToActiveScope(created);
 		maybeExitDeathsFolderAfterWaypointCreated(created);
+		maybeNavigateToContainerAfterWaypointCreated(created);
 
 		wWaypointsClient.saveWaypoints();
 		closeAfterCreate();

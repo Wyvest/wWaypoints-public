@@ -7,6 +7,7 @@
 	"key.wwaypoints.clear_unlocked": "Clear Unlocked Waypoints",
 	"key.wwaypoints.sign_gui_popup_toggle": "Sign GUI Popup Toggle",
 	"key.categories.wwaypoints": "wWaypoints",
+	"key.categories.wwaypoints_extras": "wWaypoints extras",
 	"key.category.wwaypoints.wwaypoints": "wWaypoints",
 	"key.category.wwaypoints.extras": "wWaypoints extras",
 	"wwaypoints.setting.zoom_with_fov": "Zoom With FOV",

@@ -110,7 +110,8 @@ publishing {
 }
 
 def downloadsDir = file("${System.getProperty('user.home')}/Downloads")
-def releaseJarName = "wWaypoints ${project.version} ${project.minecraft_version}.jar"
+def releaseMinecraftTag = project.findProperty('release_minecraft_tag') ?: project.minecraft_version
+def releaseJarName = "wWaypoints ${project.version} ${releaseMinecraftTag}.jar"
 
 tasks.register('copyRemapJarToDownloads', Copy) {
 	dependsOn tasks.named('remapJar')

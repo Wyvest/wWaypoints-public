@@ -361,11 +361,11 @@ public final class WaypointOverlayLabelRenderer {
 				if (member.getType() != Waypoint.Type.NORMAL && member.getType() != Waypoint.Type.CLUMP) continue;
 				if (waypointManager.isHiddenIncludingGroup(member)) continue;
 				if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(member.getId())) continue;
-				if (!member.getDisplayMode().includesLabel()) continue;
-				BlockPos p = member.getPosition();
-				sumX += p.getX() + 0.5;
-				sumY += p.getY();
-				sumZ += p.getZ() + 0.5;
+				if (!member.getDisplayMode().includesLabel() && !member.getDisplayMode().includesBlock()) continue;
+				labelBasePos(waypointManager, member, TMP_POS3);
+				sumX += TMP_POS3[0];
+				sumY += TMP_POS3[1];
+				sumZ += TMP_POS3[2];
 				count++;
 			}
 			if (count <= 0) continue;
@@ -861,7 +861,7 @@ public final class WaypointOverlayLabelRenderer {
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
 			if (waypointManager.isHiddenIncludingGroup(wp)) continue;
 			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(wp.getId())) continue;
-			if (!wp.getDisplayMode().includesLabel()) continue;
+			if (!wp.getDisplayMode().includesLabel() && !wp.getDisplayMode().includesBlock()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
 			if (groupId == null) continue;
 

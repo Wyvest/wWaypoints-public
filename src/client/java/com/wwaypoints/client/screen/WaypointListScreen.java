@@ -1000,9 +1000,18 @@ public class WaypointListScreen extends Screen {
 		return false;
 	}
 
+	private boolean anyGroupOpen() {
+		for (String id : collectAllGroupIds()) {
+			if (!foldedGroupIds.contains(id) || closingGroupIds.contains(id)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private boolean isFolderToggleOpen() {
 		if (isRootScope()) {
-			return anyFolderOpen();
+			return anyFolderOpen() || anyGroupOpen();
 		}
 		String folderId = activeFolderId();
 		return anyGroupOpenInFolder(folderId);
@@ -1059,16 +1068,20 @@ public class WaypointListScreen extends Screen {
 		if (folderIds.isEmpty()) {
 			return;
 		}
-		boolean closingAll = anyFolderOpen();
+		boolean closingAll = anyFolderOpen() || anyGroupOpen();
 		if (closingAll) {
 			for (String id : folderIds) {
-				closingFolderIds.add(id);
-				setFolderAnimTarget(id, false);
+				if (!foldedFolderIds.contains(id) || closingFolderIds.contains(id)) {
+					closingFolderIds.add(id);
+					setFolderAnimTarget(id, false);
+				}
 			}
 			java.util.Set<String> groupIds = collectAllGroupIds();
 			for (String id : groupIds) {
-				closingGroupIds.add(id);
-				setGroupAnimTarget(id, false);
+				if (!foldedGroupIds.contains(id) || closingGroupIds.contains(id)) {
+					closingGroupIds.add(id);
+					setGroupAnimTarget(id, false);
+				}
 			}
 		} else {
 			foldedFolderIds.removeAll(folderIds);
@@ -1106,8 +1119,10 @@ public class WaypointListScreen extends Screen {
 		boolean closingAll = anyGroupOpenInFolder(folderId);
 		if (closingAll) {
 			for (String id : groupIds) {
-				closingGroupIds.add(id);
-				setGroupAnimTarget(id, false);
+				if (!foldedGroupIds.contains(id) || closingGroupIds.contains(id)) {
+					closingGroupIds.add(id);
+					setGroupAnimTarget(id, false);
+				}
 			}
 		} else {
 			foldedGroupIds.removeAll(groupIds);

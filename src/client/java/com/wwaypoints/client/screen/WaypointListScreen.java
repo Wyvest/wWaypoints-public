@@ -4307,7 +4307,10 @@ public class WaypointListScreen extends Screen {
 
 	private static boolean isHiddenInList(Waypoint waypoint) {
 		// Legacy fallback: older saves may still use displayMode HIDDEN; treat as hidden and migrate on save.
-		return wWaypointsClient.waypointManager.isHiddenIncludingGroup(waypoint);
+		return wWaypointsClient.waypointManager.isHiddenIncludingGroup(
+			waypoint,
+			wWaypointsClient.getWaypointMenuNavigationForCurrentContext()
+		);
 	}
 
 	private boolean isSelectedLockedIncludingContainers() {

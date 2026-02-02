@@ -1692,6 +1692,22 @@ public class WaypointManager {
 	}
 
 	public boolean isHiddenIncludingGroup(Waypoint waypoint) {
+		return isHiddenIncludingGroup(waypoint, null);
+	}
+
+	private static boolean isContainerInScope(WaypointMenuNavigation.State nav, WaypointMenuNavigation.ScopeType type, String id) {
+		if (nav == null || id == null) {
+			return false;
+		}
+		for (WaypointMenuNavigation.Entry entry : nav.stack()) {
+			if (entry != null && entry.type() == type && id.equals(entry.id())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public boolean isHiddenIncludingGroup(Waypoint waypoint, WaypointMenuNavigation.State nav) {
 		if (isHiddenByLegacyOrFlag(waypoint)) {
 			return true;
 		}
@@ -1701,14 +1717,17 @@ public class WaypointManager {
 		String groupId = getGroupIdForWaypoint(waypoint.getId());
 		if (groupId != null) {
 			Waypoint group = getById(groupId);
-			if (isHiddenByLegacyOrFlag(group)) {
+			if (isHiddenByLegacyOrFlag(group) && !isContainerInScope(nav, WaypointMenuNavigation.ScopeType.GROUP, groupId)) {
 				return true;
 			}
 			String folderId = getFolderIdForWaypoint(groupId);
-			return isHiddenByLegacyOrFlag(getById(folderId));
+			if (isHiddenByLegacyOrFlag(getById(folderId)) && !isContainerInScope(nav, WaypointMenuNavigation.ScopeType.FOLDER, folderId)) {
+				return true;
+			}
+			return false;
 		}
 		String folderId = getFolderIdForWaypoint(waypoint.getId());
-		return isHiddenByLegacyOrFlag(getById(folderId));
+		return isHiddenByLegacyOrFlag(getById(folderId)) && !isContainerInScope(nav, WaypointMenuNavigation.ScopeType.FOLDER, folderId);
 	}
 
 	public boolean isLockedIncludingContainers(Waypoint waypoint) {

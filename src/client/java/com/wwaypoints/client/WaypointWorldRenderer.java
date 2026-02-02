@@ -230,8 +230,9 @@ public final class WaypointWorldRenderer {
 			double playerEyeY = mc.player.getEyeY();
 			double playerZ = mc.player.getZ();
 			double fadeOutRange = Math.max(0.0, cfg.waypointFadeOutRange);
+			com.wwaypoints.client.WaypointMenuNavigation.State navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
 			resetGroupMinDistSq();
-			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ);
+			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState);
 			boolean renderBlocks = true;
 			boolean itemFocus = wWaypointsClient.isWaypointMenuItemFocusActive();
 
@@ -239,7 +240,7 @@ public final class WaypointWorldRenderer {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
 					continue;
 				}
-				if (waypointManager.isHiddenIncludingGroup(waypoint)) continue;
+				if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
 				if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
 				if (!waypoint.getDisplayMode().includesBlock()) {
 					continue;
@@ -368,14 +369,14 @@ public final class WaypointWorldRenderer {
 		}
 	}
 
-	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ) {
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ, com.wwaypoints.client.WaypointMenuNavigation.State navState) {
 		if (waypointManager == null) {
 			return;
 		}
 		for (Waypoint waypoint : waypointManager.getInternal()) {
 			if (waypoint == null) continue;
 			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
-			if (waypointManager.isHiddenIncludingGroup(waypoint)) continue;
+			if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
 			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
 			if (!waypoint.getDisplayMode().includesBlock()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());

@@ -705,7 +705,7 @@ public class WaypointListScreen extends Screen {
 					progress = Mth.clamp(progress, 0.0f, 1.0f);
 					if (progress < 1.0f && stack.isEmpty()) {
 						double fullHeight = childCount * listSpacing;
-						double childTop = layoutRowTops[i] + listRowHeight;
+						double childTop = layoutRowTops[i] + listSpacing;
 						double childBottom = childTop + (double) progress * fullHeight;
 						double effectiveTop = Math.max(clipTop, childTop);
 						double effectiveBottom = Math.min(clipBottom, childBottom);

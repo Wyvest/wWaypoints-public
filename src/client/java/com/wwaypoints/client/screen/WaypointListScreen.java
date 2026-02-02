@@ -35,9 +35,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -241,6 +243,10 @@ public class WaypointListScreen extends Screen {
 	private String dragSelectionFolderId;
 	private int dragSelectionMinIndent;
 	private boolean dragSelectionInvalid;
+	private final Map<String, Boolean> dragPriorFolderOpen = new HashMap<>();
+	private final Map<String, Boolean> dragPriorGroupOpen = new HashMap<>();
+	private final Set<String> dragCollapsedFolderIds = new HashSet<>();
+	private final Set<String> dragCollapsedGroupIds = new HashSet<>();
 	private long lastDropSuccessAtMs;
 	private final Set<String> lastDropSuccessIds = new HashSet<>();
 	private long lastDropRejectedAtMs;
@@ -4146,6 +4152,100 @@ public class WaypointListScreen extends Screen {
 		dragSelectionInvalid = false;
 	}
 
+	private boolean wasFolderOpenForDrag(String folderId) {
+		if (folderId == null) {
+			return false;
+		}
+		return !foldedFolderIds.contains(folderId) && !closingFolderIds.contains(folderId);
+	}
+
+	private boolean wasGroupOpenForDrag(String groupId) {
+		if (groupId == null) {
+			return false;
+		}
+		return !foldedGroupIds.contains(groupId) && !closingGroupIds.contains(groupId);
+	}
+
+	private void beginDragCollapseForSelection() {
+		dragPriorFolderOpen.clear();
+		dragPriorGroupOpen.clear();
+		dragCollapsedFolderIds.clear();
+		dragCollapsedGroupIds.clear();
+		if (draggingEntry == null || draggingEntry.waypoint == null) {
+			return;
+		}
+		List<ListEntry> dragEntries = dragSelectionIds.size() > 1 ? getMultiDragEntriesInListOrder() : List.of(draggingEntry);
+		boolean needsRebuild = false;
+		for (ListEntry entry : dragEntries) {
+			if (entry == null || entry.waypoint == null) {
+				continue;
+			}
+			String id = entry.waypoint.getId();
+			if (entry.waypoint.getType() == Waypoint.Type.FOLDER) {
+				boolean wasOpen = wasFolderOpenForDrag(id);
+				dragPriorFolderOpen.put(id, wasOpen);
+				dragCollapsedFolderIds.add(id);
+				foldedFolderIds.add(id);
+				closingFolderIds.remove(id);
+				folderAnimTargets.remove(id);
+				folderAnimProgress.put(id, 0.0f);
+				needsRebuild |= wasOpen;
+			} else if (entry.waypoint.getType() == Waypoint.Type.GROUP) {
+				boolean wasOpen = wasGroupOpenForDrag(id);
+				dragPriorGroupOpen.put(id, wasOpen);
+				dragCollapsedGroupIds.add(id);
+				foldedGroupIds.add(id);
+				closingGroupIds.remove(id);
+				groupAnimTargets.remove(id);
+				groupAnimProgress.put(id, 0.0f);
+				needsRebuild |= wasOpen;
+			}
+		}
+		if (needsRebuild) {
+			applySearchFilter();
+			rebuildList();
+			updateActionButtons();
+		}
+	}
+
+	private void restoreDragCollapsedContainers() {
+		if (dragCollapsedFolderIds.isEmpty() && dragCollapsedGroupIds.isEmpty()) {
+			return;
+		}
+		boolean needsRebuild = false;
+		for (String id : new ArrayList<>(dragCollapsedFolderIds)) {
+			boolean shouldOpen = dragPriorFolderOpen.getOrDefault(id, false);
+			closingFolderIds.remove(id);
+			if (shouldOpen) {
+				foldedFolderIds.remove(id);
+				setFolderAnimTarget(id, true);
+				needsRebuild = true;
+			} else {
+				foldedFolderIds.add(id);
+			}
+		}
+		for (String id : new ArrayList<>(dragCollapsedGroupIds)) {
+			boolean shouldOpen = dragPriorGroupOpen.getOrDefault(id, false);
+			closingGroupIds.remove(id);
+			if (shouldOpen) {
+				foldedGroupIds.remove(id);
+				setGroupAnimTarget(id, true);
+				needsRebuild = true;
+			} else {
+				foldedGroupIds.add(id);
+			}
+		}
+		dragPriorFolderOpen.clear();
+		dragPriorGroupOpen.clear();
+		dragCollapsedFolderIds.clear();
+		dragCollapsedGroupIds.clear();
+		if (needsRebuild) {
+			applySearchFilter();
+			rebuildList();
+			updateActionButtons();
+		}
+	}
+
 	private void captureDragSelection() {
 		clearDragSelection();
 		if (draggingEntry == null || draggingEntry.waypoint == null) {
@@ -6563,6 +6663,7 @@ public class WaypointListScreen extends Screen {
 					dragClickOffsetX = (int) Math.round(event.x() - rowX);
 					dragClickOffsetY = (int) Math.round(event.y() - rowY);
 					captureDragSelection();
+					beginDragCollapseForSelection();
 				}
 			}
 			if (draggingActive) {
@@ -6622,6 +6723,7 @@ public class WaypointListScreen extends Screen {
 					} else {
 						registerDropRejected(multiDragging);
 					}
+					restoreDragCollapsedContainers();
 					draggingEntry = null;
 					draggingActive = false;
 					clearDragSelection();
@@ -6681,6 +6783,7 @@ public class WaypointListScreen extends Screen {
 				} else if (dragState.intent == DragIntent.INVALID) {
 					registerDropRejected(multiDragging);
 				}
+				restoreDragCollapsedContainers();
 			}
 			draggingEntry = null;
 			draggingActive = false;

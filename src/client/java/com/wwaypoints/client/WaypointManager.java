@@ -74,11 +74,7 @@ public class WaypointManager {
 		if (order == WwConfig.WaypointMenuSortOrder.CUSTOM) {
 			return false;
 		}
-		boolean changed = applyWaypointMenuSortGroupMembers(order, playerPos);
-		if (order == WwConfig.WaypointMenuSortOrder.PROXIMITY) {
-			changed |= applyWaypointMenuSortFolderGroupsByProximity(playerPos);
-		}
-		return changed;
+		return applyWaypointMenuSortGroupMembers(order, playerPos);
 	}
 
 	private void maybeApplyWaypointMenuSortOnNewWaypoint() {
@@ -110,9 +106,6 @@ public class WaypointManager {
 		boolean changed = false;
 
 		changed |= applyWaypointMenuSortGroupMembers(order, safePlayerPos);
-		if (order == WwConfig.WaypointMenuSortOrder.PROXIMITY) {
-			changed |= applyWaypointMenuSortFolderGroupsByProximity(safePlayerPos);
-		}
 
 		// Sort top-level list entries (groups + ungrouped waypoints). Group members and traps stay in their slots.
 		List<Waypoint> pinned = new ArrayList<>();
@@ -152,43 +145,6 @@ public class WaypointManager {
 			}
 		}
 
-		return changed;
-	}
-
-	private boolean applyWaypointMenuSortFolderGroupsByProximity(BlockPos playerPos) {
-		BlockPos safePlayerPos = playerPos != null ? playerPos : BlockPos.ZERO;
-		final java.util.Comparator<Waypoint> comparator = waypointMenuComparator(WwConfig.WaypointMenuSortOrder.PROXIMITY, safePlayerPos);
-		boolean changed = false;
-		for (FolderData folder : foldersById.values()) {
-			if (folder == null) continue;
-			List<String> members = new ArrayList<>(folder.getMemberIds());
-			if (members.size() < 2) continue;
-			List<String> groupIds = new ArrayList<>();
-			for (String id : members) {
-				Waypoint wp = getById(id);
-				if (wp != null && wp.getType() == Waypoint.Type.GROUP) {
-					groupIds.add(id);
-				}
-			}
-			if (groupIds.size() < 2) continue;
-			groupIds.sort((idA, idB) -> {
-				Waypoint a = getById(idA);
-				Waypoint b = getById(idB);
-				if (a == null && b == null) return 0;
-				if (a == null) return 1;
-				if (b == null) return -1;
-				return comparator.compare(a, b);
-			});
-			int nextGroup = 0;
-			for (int i = 0; i < members.size() && nextGroup < groupIds.size(); i++) {
-				String id = members.get(i);
-				Waypoint wp = getById(id);
-				if (wp != null && wp.getType() == Waypoint.Type.GROUP) {
-					members.set(i, groupIds.get(nextGroup++));
-				}
-			}
-			changed |= folder.setMemberOrder(members);
-		}
 		return changed;
 	}
 
@@ -245,58 +201,63 @@ public class WaypointManager {
 			return Long.MAX_VALUE;
 		}
 		if (wp.getType() == Waypoint.Type.GROUP) {
-			return groupCenterDistanceSq(wp.getId(), playerPos);
+			return groupMinLeafDistanceSq(wp.getId(), playerPos, new java.util.HashSet<>());
 		}
 		return distanceSq(wp, playerPos);
 	}
 
-	private long groupCenterDistanceSq(String groupId, BlockPos playerPos) {
+	private long groupMinLeafDistanceSq(String groupId, BlockPos playerPos, java.util.Set<String> visiting) {
 		if (groupId == null || playerPos == null) {
 			return Long.MAX_VALUE;
 		}
+		if (visiting == null) {
+			visiting = new java.util.HashSet<>();
+		}
+		if (!visiting.add(groupId)) {
+			return Long.MAX_VALUE;
+		}
 		GroupData data = groupsById.get(groupId);
-		if (data == null) {
-			return distanceSq(getById(groupId), playerPos);
+		long best = Long.MAX_VALUE;
+		if (data != null) {
+			List<String> memberIds = data.getMemberIds();
+			for (int i = 0; i < memberIds.size(); i++) {
+				String memberId = memberIds.get(i);
+				Waypoint member = getById(memberId);
+				if (member == null) continue;
+				if (member.getType() == Waypoint.Type.GROUP) {
+					long sub = groupMinLeafDistanceSq(member.getId(), playerPos, visiting);
+					if (sub < best) {
+						best = sub;
+					}
+					continue;
+				}
+				if (member.getType() != Waypoint.Type.NORMAL && member.getType() != Waypoint.Type.CLUMP) continue;
+				long dist = distanceSq(member, playerPos);
+				if (dist < best) {
+					best = dist;
+				}
+			}
 		}
-		double sumX = 0.0;
-		double sumY = 0.0;
-		double sumZ = 0.0;
-		int count = 0;
-		List<String> memberIds = data.getMemberIds();
-		for (int i = 0; i < memberIds.size(); i++) {
-			Waypoint member = getById(memberIds.get(i));
-			if (member == null) continue;
-			if (member.getType() != Waypoint.Type.NORMAL && member.getType() != Waypoint.Type.CLUMP) continue;
-			BlockPos p = member.getPosition();
-			if (p == null) continue;
-			sumX += p.getX();
-			sumY += p.getY();
-			sumZ += p.getZ();
-			count++;
-		}
-		if (count <= 0) {
-			return distanceSq(getById(groupId), playerPos);
-		}
-		double cx = sumX / count;
-		double cy = sumY / count;
-		double cz = sumZ / count;
-		double dx = cx - playerPos.getX();
-		double dy = cy - playerPos.getY();
-		double dz = cz - playerPos.getZ();
-		double distSq = dx * dx + dy * dy + dz * dz
-			;
-		if (!Double.isFinite(distSq)) {
-			return Long.MAX_VALUE;
-		}
-		if (distSq >= (double) Long.MAX_VALUE) {
-			return Long.MAX_VALUE;
-		}
-		return (long) Math.round(distSq);
+		visiting.remove(groupId);
+		return best != Long.MAX_VALUE ? best : Long.MAX_VALUE;
 	}
 
 	private long distanceSq(Waypoint wp, BlockPos playerPos) {
 		if (wp == null || wp.getPosition() == null || playerPos == null) {
 			return Long.MAX_VALUE;
+		}
+		if (wp.getType() == Waypoint.Type.CLUMP) {
+			double[] avg = clumpAverage(wp.getId());
+			if (avg != null) {
+				double dx = avg[0] - playerPos.getX();
+				double dy = avg[1] - playerPos.getY();
+				double dz = avg[2] - playerPos.getZ();
+				double distSq = dx * dx + dy * dy + dz * dz;
+				if (!Double.isFinite(distSq) || distSq >= (double) Long.MAX_VALUE) {
+					return Long.MAX_VALUE;
+				}
+				return (long) Math.round(distSq);
+			}
 		}
 		BlockPos p = wp.getPosition();
 		long dx = (long) p.getX() - (long) playerPos.getX();

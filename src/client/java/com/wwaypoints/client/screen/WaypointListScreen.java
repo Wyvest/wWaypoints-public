@@ -127,6 +127,7 @@ public class WaypointListScreen extends Screen {
 	private int contextHpad;
 
 	private GlassyButton backButton;
+	private GlassyButton folderToggleButton;
 	private EditBox searchBox;
 	private EditBox nameField;
 	private EditBox xField;
@@ -199,6 +200,9 @@ public class WaypointListScreen extends Screen {
 	private WwConfig.TypeDefaults createDraftDefaults;
 	private boolean resumeCreateMode;
 	private String resumeSelectedId;
+	private String pendingCutClipboard;
+	private final Set<String> pendingCutIds = new HashSet<>();
+	private final double[] tmpClumpAvg = new double[3];
 	private boolean pendingListBlankClick;
 	private int pendingListBlankX;
 	private int pendingListBlankY;
@@ -414,6 +418,63 @@ public class WaypointListScreen extends Screen {
 		}
 	}
 
+	private boolean isRootScope() {
+		WaypointMenuNavigation.State n = nav();
+		return n == null || n.activeType() == WaypointMenuNavigation.ScopeType.ROOT;
+	}
+
+	private boolean anyFolderOpen() {
+		for (Waypoint waypoint : wWaypointsClient.waypointManager.getWaypoints()) {
+			if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) {
+				continue;
+			}
+			if (isHiddenInList(waypoint)) {
+				continue;
+			}
+			if (!foldedFolderIds.contains(waypoint.getId())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void updateFolderToggleButtonState() {
+		if (folderToggleButton == null) {
+			return;
+		}
+		boolean root = isRootScope();
+		folderToggleButton.visible = root;
+		folderToggleButton.active = root;
+	}
+
+	private void toggleAllFoldersFolded() {
+		if (!isRootScope()) {
+			return;
+		}
+		java.util.Set<String> folderIds = new java.util.HashSet<>();
+		for (Waypoint waypoint : wWaypointsClient.waypointManager.getWaypoints()) {
+			if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) {
+				continue;
+			}
+			if (isHiddenInList(waypoint)) {
+				continue;
+			}
+			folderIds.add(waypoint.getId());
+		}
+		if (folderIds.isEmpty()) {
+			return;
+		}
+		if (anyFolderOpen()) {
+			foldedFolderIds.addAll(folderIds);
+		} else {
+			foldedFolderIds.removeAll(folderIds);
+		}
+		persistFoldedFoldersForCurrentContext();
+		wWaypointsClient.saveWaypoints();
+		rebuildList();
+		requestRefresh();
+	}
+
 	private void onNavigationChanged() {
 		contextMenuOpen = false;
 		draggingActive = false;
@@ -438,6 +499,7 @@ public class WaypointListScreen extends Screen {
 			enterCreateMode(true);
 		}
 		updateBackButtonState();
+		updateFolderToggleButtonState();
 		applySearchFilter();
 		rebuildList();
 		updateActionButtons();
@@ -700,12 +762,14 @@ public class WaypointListScreen extends Screen {
 		navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
 		int backW = dimBtnH;
 		int backGap = dimGap;
-		int searchW = listWidth - backW - backGap - dimW - dimGap;
+		int folderToggleW = dimBtnH;
+		int folderToggleGap = dimGap;
+		int searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - dimW - dimGap;
 		if (searchW < minSearchW) {
 			int deficit = minSearchW - searchW;
 			int reduceDim = Math.min(deficit, Math.max(0, dimW - minDimW));
 			dimW -= reduceDim;
-			searchW = listWidth - backW - backGap - dimW - dimGap;
+			searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - dimW - dimGap;
 			searchW = Math.max(40, searchW);
 		}
 
@@ -713,7 +777,11 @@ public class WaypointListScreen extends Screen {
 		backButton.active = navState != null && navState.canGoBack();
 		addRenderableWidget(backButton);
 
-		int searchX = listLeft + backW + backGap;
+		folderToggleButton = new GlassyButton(listLeft + backW + backGap, searchY, folderToggleW, dimBtnH, Component.empty(), this::toggleAllFoldersFolded, true);
+		addRenderableWidget(folderToggleButton);
+		updateFolderToggleButtonState();
+
+		int searchX = listLeft + backW + backGap + folderToggleW + folderToggleGap;
 		searchBox = new EditBox(this.font, searchX, searchY, searchW, dimBtnH, Component.literal("Search"));
 		searchBox.setHint(Component.literal("Search..."));
 		searchBox.setResponder(query -> {
@@ -747,6 +815,7 @@ public class WaypointListScreen extends Screen {
 				if (backButton != null) {
 					backButton.active = navState != null && navState.canGoBack();
 				}
+				updateFolderToggleButtonState();
 				listScroll = 0.0;
 				detailsScroll = 0.0;
 				clearMultiSelection();
@@ -767,6 +836,7 @@ public class WaypointListScreen extends Screen {
 		if (backButton != null) {
 			backButton.active = navState != null && navState.canGoBack();
 		}
+		updateFolderToggleButtonState();
 
 		sectionTitleY = Math.max(windowTop + WwUiScale.s(26, uiScale, 18), searchBox.getY() - WwUiScale.s(14, uiScale, 10));
 		modeHintHeight = WwUiScale.s(compact ? 26 : 30, uiScale, 18);
@@ -1218,28 +1288,170 @@ public class WaypointListScreen extends Screen {
 		}
 	}
 
+	private WwConfig.WaypointMenuSortOrder currentSortOrder() {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		return cfg != null && cfg.waypointMenuSortOrder != null
+			? cfg.waypointMenuSortOrder
+			: WwConfig.WaypointMenuSortOrder.PROXIMITY;
+	}
+
+	private BlockPos currentPlayerPos() {
+		if (this.minecraft == null || this.minecraft.player == null) {
+			return BlockPos.ZERO;
+		}
+		return this.minecraft.player.blockPosition();
+	}
+
+	private boolean groupVisibleInList(String groupId, boolean filterActive) {
+		if (groupId == null) {
+			return false;
+		}
+		if (!filterActive) {
+			return true;
+		}
+		return filteredIds.contains(groupId) || anyGroupMemberVisible(groupId, true);
+	}
+
+	private boolean leafVisibleForSort(Waypoint leaf, boolean filterActive) {
+		if (leaf == null) {
+			return false;
+		}
+		if (leaf.getType() != Waypoint.Type.NORMAL && leaf.getType() != Waypoint.Type.CLUMP) {
+			return false;
+		}
+		if (isHiddenInList(leaf)) {
+			return false;
+		}
+		return !filterActive || filteredIds.contains(leaf.getId());
+	}
+
+	private long leafDistanceSqForSort(Waypoint leaf, BlockPos playerPos) {
+		if (leaf == null || playerPos == null) {
+			return Long.MAX_VALUE;
+		}
+		if (leaf.getType() == Waypoint.Type.CLUMP && wWaypointsClient.waypointManager.clumpAverageInto(leaf.getId(), tmpClumpAvg)) {
+			double dx = tmpClumpAvg[0] - playerPos.getX();
+			double dy = tmpClumpAvg[1] - playerPos.getY();
+			double dz = tmpClumpAvg[2] - playerPos.getZ();
+			double distSq = dx * dx + dy * dy + dz * dz;
+			if (!Double.isFinite(distSq) || distSq >= (double) Long.MAX_VALUE) {
+				return Long.MAX_VALUE;
+			}
+			return (long) Math.round(distSq);
+		}
+		BlockPos pos = leaf.getPosition();
+		if (pos == null) {
+			return Long.MAX_VALUE;
+		}
+		long dx = (long) pos.getX() - (long) playerPos.getX();
+		long dy = (long) pos.getY() - (long) playerPos.getY();
+		long dz = (long) pos.getZ() - (long) playerPos.getZ();
+		return dx * dx + dy * dy + dz * dz;
+	}
+
+	private long groupMinLeafDistanceSqForSort(String groupId, BlockPos playerPos, boolean filterActive, java.util.Set<String> visiting) {
+		if (groupId == null || playerPos == null) {
+			return Long.MAX_VALUE;
+		}
+		if (visiting == null) {
+			visiting = new java.util.HashSet<>();
+		}
+		if (!visiting.add(groupId)) {
+			return Long.MAX_VALUE;
+		}
+		GroupData data = wWaypointsClient.waypointManager.getGroupData(groupId);
+		long best = Long.MAX_VALUE;
+		if (data != null) {
+			for (String memberId : data.getMemberIds()) {
+				if (memberId == null) continue;
+				Waypoint member = wWaypointsClient.waypointManager.getById(memberId);
+				if (member == null) continue;
+				if (member.getType() == Waypoint.Type.GROUP) {
+					long sub = groupMinLeafDistanceSqForSort(member.getId(), playerPos, filterActive, visiting);
+					if (sub < best) {
+						best = sub;
+					}
+					continue;
+				}
+				if (!leafVisibleForSort(member, filterActive)) {
+					continue;
+				}
+				long dist = leafDistanceSqForSort(member, playerPos);
+				if (dist < best) {
+					best = dist;
+				}
+			}
+		}
+		visiting.remove(groupId);
+		return best != Long.MAX_VALUE ? best : Long.MAX_VALUE;
+	}
+
+	private long proximitySortDistanceSqForList(Waypoint waypoint, BlockPos playerPos, boolean filterActive) {
+		if (waypoint == null) {
+			return Long.MAX_VALUE;
+		}
+		if (waypoint.getType() == Waypoint.Type.GROUP) {
+			return groupMinLeafDistanceSqForSort(waypoint.getId(), playerPos, filterActive, new java.util.HashSet<>());
+		}
+		return leafDistanceSqForSort(waypoint, playerPos);
+	}
+
+	private java.util.Comparator<Waypoint> proximityComparator(BlockPos playerPos, boolean filterActive) {
+		BlockPos safe = playerPos != null ? playerPos : BlockPos.ZERO;
+		return java.util.Comparator
+			.comparingLong((Waypoint wp) -> proximitySortDistanceSqForList(wp, safe, filterActive))
+			.thenComparing(Waypoint::getId);
+	}
+
+	private List<Waypoint> sortProximityItems(List<Waypoint> items, BlockPos playerPos, boolean filterActive) {
+		if (items == null || items.size() < 2) {
+			return items;
+		}
+		List<Waypoint> sorted = new ArrayList<>(items);
+		sorted.sort(proximityComparator(playerPos, filterActive));
+		return sorted;
+	}
+
 	private List<ListEntry> buildListEntries() {
 		List<ListEntry> entries = new ArrayList<>();
 		boolean filterActive = searchBox != null && !searchBox.getValue().isBlank();
+		boolean proximitySort = currentSortOrder() == WwConfig.WaypointMenuSortOrder.PROXIMITY;
+		BlockPos playerPos = currentPlayerPos();
 		WaypointMenuNavigation.State n = nav();
 		if (n != null && n.sanitize(wWaypointsClient.waypointManager)) {
 			wWaypointsClient.saveWaypoints();
 			updateBackButtonState();
+			updateFolderToggleButtonState();
 		}
 
 		WaypointMenuNavigation.ScopeType scope = n != null ? n.activeType() : WaypointMenuNavigation.ScopeType.ROOT;
 		String scopeId = n != null ? n.activeId() : null;
 		if (scope == WaypointMenuNavigation.ScopeType.FOLDER && scopeId != null) {
-			appendFolderMembers(entries, scopeId, filterActive, 0);
+			appendFolderMembers(entries, scopeId, filterActive, 0, proximitySort, playerPos);
 			return entries;
 		}
 		if (scope == WaypointMenuNavigation.ScopeType.GROUP && scopeId != null) {
 			String folderId = wWaypointsClient.waypointManager.getFolderIdForWaypoint(scopeId);
 			List<Waypoint> members = wWaypointsClient.waypointManager.getGroupMembers(scopeId);
+			if (proximitySort) {
+				List<Waypoint> visibleMembers = new ArrayList<>();
+				for (Waypoint member : members) {
+					if (member == null) continue;
+					if (member.getType() == Waypoint.Type.GROUP) {
+						if (groupVisibleInList(member.getId(), filterActive)) {
+							visibleMembers.add(member);
+						}
+						continue;
+					}
+					if (filterActive && !filteredIds.contains(member.getId())) continue;
+					visibleMembers.add(member);
+				}
+				members = sortProximityItems(visibleMembers, playerPos, filterActive);
+			}
 			for (Waypoint member : members) {
 				if (member == null) continue;
 				if (member.getType() == Waypoint.Type.GROUP) {
-					appendGroup(entries, member.getId(), folderId, filterActive, 0);
+					appendGroup(entries, member.getId(), folderId, filterActive, 0, proximitySort, playerPos);
 					continue;
 				}
 				if (filterActive && !filteredIds.contains(member.getId())) continue;
@@ -1262,64 +1474,96 @@ public class WaypointListScreen extends Screen {
 		List<Waypoint> all = wWaypointsClient.waypointManager.getWaypoints();
 
 		Waypoint deathsFolder = null;
-		int lastNonDeathFolderIndex = -1;
 		for (int i = 0; i < all.size(); i++) {
 			Waypoint waypoint = all.get(i);
 			if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) continue;
 			if (wWaypointsClient.isSystemDeathsFolder(waypoint)) {
 				deathsFolder = waypoint;
-			} else {
-				lastNonDeathFolderIndex = i;
 			}
 		}
 
 		for (int i = 0; i < all.size(); i++) {
 			Waypoint waypoint = all.get(i);
-			if (waypoint == null) {
+			if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) {
 				continue;
 			}
-			if (waypoint.getType() == Waypoint.Type.FOLDER) {
-				if (wWaypointsClient.isSystemDeathsFolder(waypoint)) {
-					// Render the Deaths folder after all other folders.
-					if (lastNonDeathFolderIndex < 0) {
-						appendFolder(entries, waypoint, filterActive);
+			if (wWaypointsClient.isSystemDeathsFolder(waypoint)) {
+				continue;
+			}
+			appendFolder(entries, waypoint, filterActive, proximitySort, playerPos);
+		}
+		if (deathsFolder != null) {
+			appendFolder(entries, deathsFolder, filterActive, proximitySort, playerPos);
+		}
+
+		if (proximitySort) {
+			List<Waypoint> proximityItems = new ArrayList<>();
+			for (Waypoint waypoint : all) {
+				if (waypoint == null) {
+					continue;
+				}
+				if (waypoint.getType() == Waypoint.Type.FOLDER || waypoint.getType() == Waypoint.Type.TRAP) {
+					continue;
+				}
+				if (wWaypointsClient.waypointManager.getFolderIdForWaypoint(waypoint.getId()) != null) {
+					continue;
+				}
+				if (waypoint.getType() == Waypoint.Type.GROUP) {
+					if (groupVisibleInList(waypoint.getId(), filterActive)) {
+						proximityItems.add(waypoint);
 					}
 					continue;
 				}
-
-				appendFolder(entries, waypoint, filterActive);
-				if (i == lastNonDeathFolderIndex && deathsFolder != null) {
-					appendFolder(entries, deathsFolder, filterActive);
+				if (wWaypointsClient.waypointManager.getGroupIdForWaypoint(waypoint.getId()) != null) {
+					continue;
 				}
-				continue;
+				if (filterActive && !filteredIds.contains(waypoint.getId())) {
+					continue;
+				}
+				proximityItems.add(waypoint);
 			}
-
-			// Folder members only render inside their folder.
-			if (wWaypointsClient.waypointManager.getFolderIdForWaypoint(waypoint.getId()) != null) {
-				continue;
+			List<Waypoint> sorted = sortProximityItems(proximityItems, playerPos, filterActive);
+			for (Waypoint waypoint : sorted) {
+				if (waypoint == null) continue;
+				if (waypoint.getType() == Waypoint.Type.GROUP) {
+					appendGroup(entries, waypoint.getId(), null, filterActive, 0, true, playerPos);
+				} else {
+					entries.add(new ListEntry(waypoint, null, null, 0, false, false));
+				}
 			}
-
-			if (waypoint.getType() == Waypoint.Type.GROUP) {
-				appendGroup(entries, waypoint.getId(), null, filterActive, 0);
-				continue;
+		} else {
+			for (int i = 0; i < all.size(); i++) {
+				Waypoint waypoint = all.get(i);
+				if (waypoint == null) {
+					continue;
+				}
+				if (waypoint.getType() == Waypoint.Type.FOLDER) {
+					continue;
+				}
+				if (wWaypointsClient.waypointManager.getFolderIdForWaypoint(waypoint.getId()) != null) {
+					continue;
+				}
+				if (waypoint.getType() == Waypoint.Type.GROUP) {
+					appendGroup(entries, waypoint.getId(), null, filterActive, 0, false, playerPos);
+					continue;
+				}
+				if (!filteredIds.contains(waypoint.getId())) {
+					continue;
+				}
+				if (wWaypointsClient.waypointManager.getGroupIdForWaypoint(waypoint.getId()) != null) {
+					continue;
+				}
+				if (waypoint.getType() == Waypoint.Type.TRAP) {
+					continue;
+				}
+				entries.add(new ListEntry(waypoint, null, null, 0, false, false));
 			}
-
-			if (!filteredIds.contains(waypoint.getId())) {
-				continue;
-			}
-			if (wWaypointsClient.waypointManager.getGroupIdForWaypoint(waypoint.getId()) != null) {
-				continue;
-			}
-			if (waypoint.getType() == Waypoint.Type.TRAP) {
-				continue;
-			}
-			entries.add(new ListEntry(waypoint, null, null, 0, false, false));
 		}
 
 		return entries;
 	}
 
-	private void appendFolder(List<ListEntry> out, Waypoint folder, boolean filterActive) {
+	private void appendFolder(List<ListEntry> out, Waypoint folder, boolean filterActive, boolean proximitySort, BlockPos playerPos) {
 		if (out == null || folder == null || folder.getType() != Waypoint.Type.FOLDER) {
 			return;
 		}
@@ -1334,10 +1578,10 @@ public class WaypointListScreen extends Screen {
 		if (folded) {
 			return;
 		}
-		appendFolderMembers(out, folder.getId(), filterActive, 1);
+		appendFolderMembers(out, folder.getId(), filterActive, 1, proximitySort, playerPos);
 	}
 
-	private void appendFolderMembers(List<ListEntry> out, String folderId, boolean filterActive, int baseIndent) {
+	private void appendFolderMembers(List<ListEntry> out, String folderId, boolean filterActive, int baseIndent, boolean proximitySort, BlockPos playerPos) {
 		if (folderId == null) {
 			return;
 		}
@@ -1345,6 +1589,7 @@ public class WaypointListScreen extends Screen {
 		if (data == null) {
 			return;
 		}
+		List<Waypoint> members = new ArrayList<>();
 		for (String memberId : data.getMemberIds()) {
 			if (memberId == null) {
 				continue;
@@ -1354,17 +1599,32 @@ public class WaypointListScreen extends Screen {
 				continue;
 			}
 			if (member.getType() == Waypoint.Type.GROUP) {
-				appendGroup(out, member.getId(), folderId, filterActive, baseIndent);
+				if (groupVisibleInList(member.getId(), filterActive)) {
+					members.add(member);
+				}
 				continue;
 			}
 			if (filterActive && !filteredIds.contains(member.getId())) {
 				continue;
 			}
-			out.add(new ListEntry(member, null, folderId, baseIndent, false, false));
+			members.add(member);
+		}
+		if (proximitySort) {
+			members = sortProximityItems(members, playerPos, filterActive);
+		}
+		for (Waypoint member : members) {
+			if (member == null) {
+				continue;
+			}
+			if (member.getType() == Waypoint.Type.GROUP) {
+				appendGroup(out, member.getId(), folderId, filterActive, baseIndent, proximitySort, playerPos);
+			} else {
+				out.add(new ListEntry(member, null, folderId, baseIndent, false, false));
+			}
 		}
 	}
 
-	private void appendGroup(List<ListEntry> out, String groupId, String folderId, boolean filterActive, int baseIndent) {
+	private void appendGroup(List<ListEntry> out, String groupId, String folderId, boolean filterActive, int baseIndent, boolean proximitySort, BlockPos playerPos) {
 		if (groupId == null) {
 			return;
 		}
@@ -1384,12 +1644,31 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		List<Waypoint> members = wWaypointsClient.waypointManager.getGroupMembers(groupId);
+		if (proximitySort) {
+			List<Waypoint> visibleMembers = new ArrayList<>();
+			for (Waypoint member : members) {
+				if (member == null) {
+					continue;
+				}
+				if (member.getType() == Waypoint.Type.GROUP) {
+					if (groupVisibleInList(member.getId(), filterActive)) {
+						visibleMembers.add(member);
+					}
+					continue;
+				}
+				if (filterActive && !filteredIds.contains(member.getId())) {
+					continue;
+				}
+				visibleMembers.add(member);
+			}
+			members = sortProximityItems(visibleMembers, playerPos, filterActive);
+		}
 		for (Waypoint member : members) {
 			if (member == null) {
 				continue;
 			}
 			if (member.getType() == Waypoint.Type.GROUP) {
-				appendGroup(out, member.getId(), folderId, filterActive, baseIndent + 1);
+				appendGroup(out, member.getId(), folderId, filterActive, baseIndent + 1, proximitySort, playerPos);
 				continue;
 			}
 			if (filterActive && !filteredIds.contains(member.getId())) {
@@ -1889,17 +2168,19 @@ public class WaypointListScreen extends Screen {
 		return ids;
 	}
 
-	private boolean copySelectionToClipboard() {
+	private record ClipboardPayload(String json, java.util.Set<String> ids, int count) {}
+
+	private ClipboardPayload buildClipboardPayload() {
 		if (this.minecraft == null) {
-			return false;
+			return null;
 		}
 		List<Waypoint> selection = currentSelection();
 		if (selection.isEmpty()) {
-			return false;
+			return null;
 		}
 		java.util.Set<String> idsToCopy = expandSelectionIdsForClipboard(selection);
 		if (idsToCopy.isEmpty()) {
-			return false;
+			return null;
 		}
 
 		java.util.List<Waypoint> ordered = new java.util.ArrayList<>();
@@ -1915,11 +2196,39 @@ public class WaypointListScreen extends Screen {
 			wWaypointsClient.waypointManager.getFoldersByIdInternal()
 		);
 		if (json == null || json.isBlank()) {
+			return null;
+		}
+		return new ClipboardPayload(json, idsToCopy, ordered.size());
+	}
+
+	private boolean copySelectionToClipboard() {
+		ClipboardPayload payload = buildClipboardPayload();
+		if (payload == null) {
 			return false;
 		}
 		try {
-			this.minecraft.keyboardHandler.setClipboard(json);
-			showStatusToast("Copied " + ordered.size() + " waypoint" + (ordered.size() == 1 ? "" : "s") + ".");
+			this.minecraft.keyboardHandler.setClipboard(payload.json());
+			pendingCutClipboard = null;
+			pendingCutIds.clear();
+			showStatusToast("Copied " + payload.count() + " waypoint" + (payload.count() == 1 ? "" : "s") + ".");
+			return true;
+		} catch (Exception e) {
+			showStatusToast("Clipboard copy failed.");
+			return true;
+		}
+	}
+
+	private boolean cutSelectionToClipboard() {
+		ClipboardPayload payload = buildClipboardPayload();
+		if (payload == null) {
+			return false;
+		}
+		try {
+			this.minecraft.keyboardHandler.setClipboard(payload.json());
+			pendingCutClipboard = payload.json();
+			pendingCutIds.clear();
+			pendingCutIds.addAll(payload.ids());
+			showStatusToast("Cut " + payload.count() + " waypoint" + (payload.count() == 1 ? "" : "s") + ".");
 			return true;
 		} catch (Exception e) {
 			showStatusToast("Clipboard copy failed.");
@@ -2150,31 +2459,26 @@ public class WaypointListScreen extends Screen {
 			showStatusToast("Clipboard read failed.");
 			return true;
 		}
+		if (pendingCutClipboard != null && !pendingCutClipboard.equals(text)) {
+			pendingCutClipboard = null;
+			pendingCutIds.clear();
+		}
 		WaypointClipboard.Parsed parsed = WaypointClipboard.parse(text);
 		if (parsed == null || parsed.waypoints() == null || parsed.waypoints().isEmpty()) {
 			return false;
 		}
 
-		int count = parsed.waypoints().size();
-		String title = count == 1 ? "Import waypoint?" : ("Import " + count + " waypoints?");
-		String msg = "This will add waypoints to your current list.";
-		this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
-			if (confirmed) {
-				int imported = importWaypointsFromClipboardParsed(parsed);
-				if (imported > 0) {
-					showStatusToast("Imported " + imported + " waypoint" + (imported == 1 ? "" : "s") + ".");
-				} else {
-					showStatusToast("Import failed.");
-				}
-			}
-			if (this.minecraft != null) {
-				this.minecraft.setScreen(this);
-			}
-		}, Component.literal(title), Component.literal(msg)));
+		boolean applyCut = pendingCutClipboard != null && pendingCutClipboard.equals(text);
+		int imported = importWaypointsFromClipboardParsed(parsed, applyCut);
+		if (imported > 0) {
+			showStatusToast("Imported " + imported + " waypoint" + (imported == 1 ? "" : "s") + ".");
+		} else {
+			showStatusToast("Import failed.");
+		}
 		return true;
 	}
 
-	private int importWaypointsFromClipboardParsed(WaypointClipboard.Parsed parsed) {
+	private int importWaypointsFromClipboardParsed(WaypointClipboard.Parsed parsed, boolean applyCut) {
 		if (parsed == null || parsed.waypoints() == null || parsed.waypoints().isEmpty()) {
 			return 0;
 		}
@@ -2267,7 +2571,88 @@ public class WaypointListScreen extends Screen {
 			}
 		}
 
+		for (GroupData group : newGroups.values()) {
+			if (group == null) continue;
+			java.util.List<String> snapshot = new java.util.ArrayList<>(group.getMemberIds());
+			for (String memberId : snapshot) {
+				Waypoint member = newWaypointByNewId.get(memberId);
+				if (member == null) continue;
+				if (member.getType() == Waypoint.Type.GROUP || member.getType() == Waypoint.Type.FOLDER) {
+					group.removeMember(memberId);
+				}
+			}
+		}
+
+		for (FolderData folder : newFolders.values()) {
+			if (folder == null) continue;
+			java.util.List<String> snapshot = new java.util.ArrayList<>(folder.getMemberIds());
+			for (String memberId : snapshot) {
+				Waypoint member = newWaypointByNewId.get(memberId);
+				if (member != null && member.getType() == Waypoint.Type.FOLDER) {
+					folder.removeMember(memberId);
+				}
+			}
+		}
+
 		mgr.replaceAll(newWaypoints, newTraps, newClumps, newGroups, newFolders);
+		WaypointMenuNavigation.State n = nav();
+		WaypointMenuNavigation.ScopeType scope = n != null ? n.activeType() : WaypointMenuNavigation.ScopeType.ROOT;
+		String scopeId = n != null ? n.activeId() : null;
+		String targetGroupId = null;
+		String targetFolderId = null;
+		if (scope == WaypointMenuNavigation.ScopeType.FOLDER) {
+			targetFolderId = scopeId;
+		} else if (scope == WaypointMenuNavigation.ScopeType.GROUP) {
+			targetGroupId = scopeId;
+			targetFolderId = targetGroupId != null ? mgr.getFolderIdForWaypoint(targetGroupId) : null;
+		} else if (scope == WaypointMenuNavigation.ScopeType.ITEM && scopeId != null) {
+			targetGroupId = mgr.getGroupIdForWaypoint(scopeId);
+			targetFolderId = targetGroupId != null ? mgr.getFolderIdForWaypoint(targetGroupId) : mgr.getFolderIdForWaypoint(scopeId);
+		}
+		Waypoint targetGroup = targetGroupId != null ? mgr.getById(targetGroupId) : null;
+		if (targetGroup != null && targetGroup.getType() != Waypoint.Type.GROUP) {
+			targetGroup = null;
+		}
+		Waypoint targetFolder = targetFolderId != null ? mgr.getById(targetFolderId) : null;
+		if (targetFolder != null && targetFolder.getType() != Waypoint.Type.FOLDER) {
+			targetFolder = null;
+		}
+
+		if (targetGroup != null) {
+			for (Waypoint wp : imported) {
+				if (wp == null) continue;
+				if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
+				if (mgr.getGroupIdForWaypoint(wp.getId()) != null) continue;
+				mgr.addMemberToGroup(targetGroup, wp);
+			}
+		}
+		if (targetFolder != null) {
+			for (Waypoint wp : imported) {
+				if (wp == null) continue;
+				if (wp.getType() == Waypoint.Type.FOLDER) continue;
+				if (wp.getType() != Waypoint.Type.GROUP) {
+					if (mgr.getGroupIdForWaypoint(wp.getId()) != null) {
+						continue;
+					}
+				}
+				if (mgr.getFolderIdForWaypoint(wp.getId()) != null) {
+					continue;
+				}
+				mgr.addMemberToFolder(targetFolder, wp);
+			}
+		}
+
+		if (applyCut && pendingCutClipboard != null && !pendingCutIds.isEmpty()) {
+			for (String id : pendingCutIds) {
+				Waypoint toRemove = mgr.getById(id);
+				if (toRemove != null) {
+					mgr.removeWaypoint(toRemove);
+				}
+			}
+			pendingCutClipboard = null;
+			pendingCutIds.clear();
+		}
+
 		wWaypointsClient.saveWaypoints();
 		applySearchFilter();
 
@@ -5177,6 +5562,11 @@ public class WaypointListScreen extends Screen {
 					selectAllInScope();
 					return true;
 				}
+				if (event.key() == GLFW.GLFW_KEY_X) {
+					if (cutSelectionToClipboard()) {
+						return true;
+					}
+				}
 				if (event.key() == GLFW.GLFW_KEY_C) {
 					if (copySelectionToClipboard()) {
 						return true;
@@ -5262,6 +5652,7 @@ public class WaypointListScreen extends Screen {
 			Boolean v = prevDetailsVisible.get(widget);
 			widget.visible = v != null ? v : widget.visible;
 		}
+		renderFolderToggleIcon(guiGraphics);
 		if (!overlayOpen) {
 			renderHoverOutlines(guiGraphics, mx, my);
 		}
@@ -5345,6 +5736,22 @@ public class WaypointListScreen extends Screen {
 			int y1 = detailsScrollBottom;
 			guiGraphics.fill(sepX, y0, sepX + 1, y1, 0x22FFFFFF);
 		}
+	}
+
+	private void renderFolderToggleIcon(GuiGraphics guiGraphics) {
+		if (guiGraphics == null || folderToggleButton == null || !folderToggleButton.visible) {
+			return;
+		}
+		int x = folderToggleButton.getX();
+		int y = folderToggleButton.getY();
+		int w = folderToggleButton.getWidth();
+		int h = folderToggleButton.getHeight();
+		Identifier icon = anyFolderOpen() ? FOLDER_OPEN_ICON_TEX : FOLDER_CLOSED_ICON_TEX;
+		int iconW = Math.max(1, Math.min(16, w - 8));
+		int iconH = Math.max(1, Math.min(16, h - 8));
+		int iconX = x + (w - iconW) / 2;
+		int iconY = y + (h - iconH) / 2;
+		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0f, 0.0f, iconW, iconH, iconW, iconH, 0xFFFFFFFF);
 	}
 
 	private void renderHoverOutlines(GuiGraphics guiGraphics, int mouseX, int mouseY) {
@@ -5496,6 +5903,11 @@ public class WaypointListScreen extends Screen {
 		}
 		if (backButton != null && backButton.visible && backButton.isMouseOver(mouseX, mouseY)) {
 			guiGraphics.setTooltipForNextFrame(Component.literal("Back"), tooltipMouseX, tooltipMouseY);
+			return;
+		}
+		if (folderToggleButton != null && folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
+			String label = anyFolderOpen() ? "Close all folders" : "Open all folders";
+			guiGraphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		if (selected != null && isSelectedLockedIncludingContainers() && multiSelectedIds.size() <= 1) {

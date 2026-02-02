@@ -1078,6 +1078,9 @@ public class WaypointListScreen extends Screen {
 				setGroupAnimTarget(id, true);
 			}
 			persistFoldedGroupsForCurrentContext();
+			applySearchFilter();
+			rebuildList();
+			updateActionButtons();
 		}
 		wWaypointsClient.saveWaypoints();
 	}
@@ -1107,6 +1110,9 @@ public class WaypointListScreen extends Screen {
 				setGroupAnimTarget(id, true);
 			}
 			persistFoldedGroupsForCurrentContext();
+			applySearchFilter();
+			rebuildList();
+			updateActionButtons();
 		}
 		wWaypointsClient.saveWaypoints();
 	}
@@ -2424,6 +2430,9 @@ public class WaypointListScreen extends Screen {
 						closingFolderIds.remove(id);
 						persistFoldedFoldersForCurrentContext();
 						setFolderAnimTarget(id, true);
+						applySearchFilter();
+						rebuildList();
+						updateActionButtons();
 					} else {
 						closingFolderIds.add(id);
 						setFolderAnimTarget(id, false);
@@ -2436,6 +2445,9 @@ public class WaypointListScreen extends Screen {
 						closingGroupIds.remove(id);
 						persistFoldedGroupsForCurrentContext();
 						setGroupAnimTarget(id, true);
+						applySearchFilter();
+						rebuildList();
+						updateActionButtons();
 					} else {
 						closingGroupIds.add(id);
 						setGroupAnimTarget(id, false);

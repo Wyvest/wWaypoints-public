@@ -1708,11 +1708,15 @@ public class WaypointManager {
 	}
 
 	public boolean isHiddenIncludingGroup(Waypoint waypoint, WaypointMenuNavigation.State nav) {
-		if (isHiddenByLegacyOrFlag(waypoint)) {
-			return true;
-		}
 		if (waypoint == null) {
 			return false;
+		}
+		if (isHiddenByLegacyOrFlag(waypoint)) {
+			if (waypoint.getType() == Waypoint.Type.GROUP
+				&& isContainerInScope(nav, WaypointMenuNavigation.ScopeType.GROUP, waypoint.getId())) {
+				return false;
+			}
+			return true;
 		}
 		String groupId = getGroupIdForWaypoint(waypoint.getId());
 		if (groupId != null) {

@@ -455,16 +455,45 @@ public class WaypointListScreen extends Screen {
 		return foldedGroupIds.contains(groupId) ? 0.0f : 1.0f;
 	}
 
+	private static float easeOutCubic(float t) {
+		t = Mth.clamp(t, 0.0f, 1.0f);
+		float inv = 1.0f - t;
+		return 1.0f - inv * inv * inv;
+	}
+
+	private static float easeInCubic(float t) {
+		t = Mth.clamp(t, 0.0f, 1.0f);
+		return t * t * t;
+	}
+
+	private float getFolderAnimProgressEased(String folderId) {
+		float raw = getFolderAnimProgress(folderId);
+		Boolean target = folderAnimTargets.get(folderId);
+		if (target == null) {
+			return raw;
+		}
+		return target ? easeOutCubic(raw) : easeInCubic(raw);
+	}
+
+	private float getGroupAnimProgressEased(String groupId) {
+		float raw = getGroupAnimProgress(groupId);
+		Boolean target = groupAnimTargets.get(groupId);
+		if (target == null) {
+			return raw;
+		}
+		return target ? easeOutCubic(raw) : easeInCubic(raw);
+	}
+
 	private float getEntryAnimProgress(ListEntry entry) {
 		if (entry == null) {
 			return 1.0f;
 		}
 		float progress = 1.0f;
 		if (entry.folderId != null && !entry.folderHeader) {
-			progress = Math.min(progress, getFolderAnimProgress(entry.folderId));
+			progress = Math.min(progress, getFolderAnimProgressEased(entry.folderId));
 		}
 		if (entry.groupId != null && !entry.groupHeader) {
-			progress = Math.min(progress, getGroupAnimProgress(entry.groupId));
+			progress = Math.min(progress, getGroupAnimProgressEased(entry.groupId));
 		}
 		return progress;
 	}
@@ -489,19 +518,18 @@ public class WaypointListScreen extends Screen {
 		}
 	}
 
-	private boolean updateFoldAnimations() {
+	private void updateFoldAnimations() {
 		long now = System.currentTimeMillis();
 		if (lastFoldAnimUpdateMs == 0L) {
 			lastFoldAnimUpdateMs = now;
-			return false;
+			return;
 		}
 		long elapsed = now - lastFoldAnimUpdateMs;
 		if (elapsed <= 0L) {
-			return false;
+			return;
 		}
 		lastFoldAnimUpdateMs = now;
-		float step = Math.min(1.0f, elapsed / 160.0f);
-		boolean rebuild = false;
+		float step = Math.min(1.0f, elapsed / 140.0f);
 		if (!folderAnimTargets.isEmpty()) {
 			List<String> ids = new ArrayList<>(folderAnimTargets.keySet());
 			for (String id : ids) {
@@ -518,7 +546,6 @@ public class WaypointListScreen extends Screen {
 					folderAnimTargets.remove(id);
 					if (!open) {
 						folderAnimProgress.remove(id);
-						rebuild = true;
 					}
 				}
 			}
@@ -539,12 +566,10 @@ public class WaypointListScreen extends Screen {
 					groupAnimTargets.remove(id);
 					if (!open) {
 						groupAnimProgress.remove(id);
-						rebuild = true;
 					}
 				}
 			}
 		}
-		return rebuild;
 	}
 
 	private static final class ContainerLayout {
@@ -646,10 +671,10 @@ public class WaypointListScreen extends Screen {
 					? folderCounts.getOrDefault(id, 0)
 					: groupCounts.getOrDefault(id, 0);
 				if (childCount > 0) {
-					float progress = entry.folderHeader ? getFolderAnimProgress(id) : getGroupAnimProgress(id);
-					if (progress < 1.0f) {
-						double fullHeight = childCount * listSpacing;
-						double offset = (1.0 - progress) * fullHeight;
+				float progress = entry.folderHeader ? getFolderAnimProgressEased(id) : getGroupAnimProgressEased(id);
+				if (progress < 1.0f) {
+					double fullHeight = childCount * listSpacing;
+					double offset = (1.0 - progress) * fullHeight;
 						if (offset > 0.0) {
 							totalOffset += offset;
 						}
@@ -965,7 +990,6 @@ public class WaypointListScreen extends Screen {
 		persistFoldedFoldersForCurrentContext();
 		wWaypointsClient.saveWaypoints();
 		rebuildList();
-		requestRefresh();
 	}
 
 	private void toggleAllGroupsFoldedInFolder(String folderId) {
@@ -1006,7 +1030,6 @@ public class WaypointListScreen extends Screen {
 		persistFoldedGroupsForCurrentContext();
 		wWaypointsClient.saveWaypoints();
 		rebuildList();
-		requestRefresh();
 	}
 
 	private void onNavigationChanged() {
@@ -2140,10 +2163,6 @@ public class WaypointListScreen extends Screen {
 		if (hidden) {
 			return;
 		}
-		float anim = getFolderAnimProgress(folder.getId());
-		if (folded && anim <= 0.0f) {
-			return;
-		}
 		appendFolderMembers(out, folder.getId(), filterActive, 1, proximitySort, playerPos);
 	}
 
@@ -2207,10 +2226,6 @@ public class WaypointListScreen extends Screen {
 		boolean hidden = isHiddenInList(group);
 		boolean folded = hidden || (!filterActive && foldedGroupIds.contains(groupId));
 		if (hidden) {
-			return;
-		}
-		float anim = getGroupAnimProgress(groupId);
-		if (folded && anim <= 0.0f) {
 			return;
 		}
 		List<Waypoint> members = wWaypointsClient.waypointManager.getGroupMembers(groupId);
@@ -6849,9 +6864,7 @@ public class WaypointListScreen extends Screen {
 
 		WwConfig cfg = wWaypointsClient.getConfig();
 		boolean overlayOpen = contextMenuOpen || GlassyDropdown.isAnyMenuOpen();
-		if (updateFoldAnimations()) {
-			rebuildList();
-		}
+		updateFoldAnimations();
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);

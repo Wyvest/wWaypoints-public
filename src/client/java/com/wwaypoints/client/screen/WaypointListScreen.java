@@ -6949,6 +6949,7 @@ public class WaypointListScreen extends Screen {
 		renderList(guiGraphics, mx, my);
 		renderDetailsScrollbar(guiGraphics);
 		renderStatusToast(guiGraphics);
+		guiGraphics.disableScissor();
 
 		String title = "Waypoint List";
 		guiGraphics.drawString(this.font, Component.literal(title), listLeft, sectionTitleY, 0xFFEAEAEA, false);

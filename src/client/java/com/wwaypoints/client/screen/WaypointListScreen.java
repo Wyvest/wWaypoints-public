@@ -524,6 +524,49 @@ public class WaypointListScreen extends Screen {
 		return mouseY > lastBottom;
 	}
 
+	private List<Integer> folderIndicesInList() {
+		if (listEntries.isEmpty()) {
+			return List.of();
+		}
+		List<Integer> out = new ArrayList<>();
+		for (int i = 0; i < listEntries.size(); i++) {
+			ListEntry entry = listEntries.get(i);
+			if (entry != null && entry.folderHeader) {
+				out.add(i);
+			}
+		}
+		return out;
+	}
+
+	private boolean isMouseInFolderSection(double mouseY, List<Integer> folderIndices) {
+		if (folderIndices == null || folderIndices.isEmpty()) {
+			return false;
+		}
+		int firstIdx = folderIndices.getFirst();
+		int lastIdx = folderIndices.getLast();
+		int top = rowTopForIndex(firstIdx);
+		int bottom = rowTopForIndex(lastIdx) + listRowHeight;
+		return mouseY >= top && mouseY <= bottom;
+	}
+
+	private DropTarget resolveNearestFolderDropTarget(double mouseY, List<Integer> folderIndices) {
+		if (folderIndices == null || folderIndices.isEmpty()) {
+			return null;
+		}
+		int bestIdx = folderIndices.getFirst();
+		double bestDist = Double.POSITIVE_INFINITY;
+		for (int idx : folderIndices) {
+			int rowY = rowTopForIndex(idx);
+			double center = rowY + (listRowHeight / 2.0);
+			double dist = Math.abs(mouseY - center);
+			if (dist < bestDist) {
+				bestDist = dist;
+				bestIdx = idx;
+			}
+		}
+		return new DropTarget(listEntries.get(bestIdx), false);
+	}
+
 	private String lastRootAnchorId(java.util.Set<String> movingIds) {
 		String anchorId = null;
 		for (Waypoint waypoint : wWaypointsClient.waypointManager.getWaypoints()) {
@@ -3488,7 +3531,18 @@ public class WaypointListScreen extends Screen {
 				return folderTarget;
 			}
 		}
+		List<Integer> folderIndices = (draggingActive && isRootScope() && !dragSelectionHasFolder)
+			? folderIndicesInList()
+			: List.of();
 		ListEntry entry = entryAt(mouseX, mouseY);
+		if (entry == null && draggingActive && isRootScope() && !dragSelectionHasFolder) {
+			if (isMouseInFolderSection(mouseY, folderIndices)) {
+				DropTarget snapTarget = resolveNearestFolderDropTarget(mouseY, folderIndices);
+				if (snapTarget != null) {
+					return snapTarget;
+				}
+			}
+		}
 		if (entry != null) {
 			int targetIndex = listEntries.indexOf(entry);
 			int rowY = rowTopForIndex(targetIndex);
@@ -3541,8 +3595,12 @@ public class WaypointListScreen extends Screen {
 			}
 			wantsMoveInto = false;
 		}
-		if (!dragSelectionHasFolder && dropTarget.entry.folderHeader && isRootScope() && !wantsMoveInto) {
-			return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Drop into the folder to move.", rowY);
+		if (!dragSelectionHasFolder && dropTarget.entry.folderHeader && isRootScope()) {
+			if (isMouseInFolderSection(mouseY, folderIndicesInList())) {
+				wantsMoveInto = true;
+			} else if (!wantsMoveInto) {
+				return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Drop into the folder to move.", rowY);
+			}
 		}
 		boolean moveIntoAllowed = wantsMoveInto && isMoveIntoAllowed(dropTarget.entry, draggingEntry.waypoint);
 		boolean moveInto = wantsMoveInto && moveIntoAllowed;
@@ -4226,6 +4284,85 @@ public class WaypointListScreen extends Screen {
 			return null;
 		}
 		return stack.get(parentIdx);
+	}
+
+	private boolean moveDragSelectionToRootFromContainer() {
+		if (!isRootScope()) {
+			return false;
+		}
+		if (dragSelectionInvalid) {
+			return false;
+		}
+		if (dragSelectionGroupId == null && dragSelectionFolderId == null) {
+			return false;
+		}
+		List<ListEntry> draggedEntries = dragSelectionIds.size() > 1
+			? getMultiDragEntriesInListOrder()
+			: (draggingEntry != null ? List.of(draggingEntry) : List.of());
+		if (draggedEntries.isEmpty()) {
+			return false;
+		}
+		java.util.Set<String> movingIds = new java.util.HashSet<>();
+		for (ListEntry entry : draggedEntries) {
+			if (entry == null || entry.waypoint == null) continue;
+			String id = entry.waypoint.getId();
+			if (id != null) {
+				movingIds.add(id);
+			}
+		}
+
+		boolean anyDeath = false;
+		boolean allDeath = true;
+		for (ListEntry entry : draggedEntries) {
+			if (entry == null || entry.waypoint == null) continue;
+			boolean isDeath = entry.waypoint.isDeathWaypoint();
+			anyDeath |= isDeath;
+			allDeath &= isDeath;
+		}
+		if (anyDeath) {
+			showStatusToast("Death waypoints stay in the Deaths folder.");
+			return false;
+		}
+
+		boolean changed = false;
+		for (ListEntry entry : draggedEntries) {
+			Waypoint waypoint = entry.waypoint;
+			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+				continue;
+			}
+			String id = waypoint.getId();
+			String groupId = wWaypointsClient.waypointManager.getGroupIdForWaypoint(id);
+			if (groupId != null) {
+				wWaypointsClient.waypointManager.removeWaypointFromGroup(id);
+				changed = true;
+			}
+			String folderId = wWaypointsClient.waypointManager.getFolderIdForWaypoint(id);
+			if (folderId != null) {
+				wWaypointsClient.waypointManager.removeWaypointFromFolder(id);
+				changed = true;
+			}
+		}
+
+		String anchorId = lastRootAnchorId(movingIds);
+		if (anchorId != null) {
+			for (ListEntry entry : draggedEntries) {
+				if (entry == null || entry.waypoint == null) continue;
+				String id = entry.waypoint.getId();
+				changed |= wWaypointsClient.waypointManager.moveWaypointAfter(id, anchorId);
+				anchorId = id;
+			}
+		}
+
+		if (changed) {
+			if (!isCustomSortOrder() && minecraft != null && minecraft.player != null) {
+				wWaypointsClient.waypointManager.applyWaypointMenuGroupMemberSortNow(minecraft.player.blockPosition());
+			}
+			wWaypointsClient.saveWaypoints();
+			applySearchFilter();
+			rebuildList();
+			updateActionButtons();
+		}
+		return changed;
 	}
 
 	private boolean moveDragSelectionToParent() {
@@ -6086,6 +6223,12 @@ public class WaypointListScreen extends Screen {
 					if (dragState.intent != DragIntent.INVALID && dragState.intent != DragIntent.NONE) {
 						changed = handleDropMulti(draggingEntry, dropTarget.entry, dropTarget.dropAfter, event.x(), event.y());
 					}
+				} else if (isRootScope() && isEmptyListSpaceDrop(event.x(), event.y())
+					&& (dragSelectionGroupId != null || dragSelectionFolderId != null)) {
+					changed = moveDragSelectionToRootFromContainer();
+					if (!changed) {
+						registerDropRejected(multiDragging);
+					}
 				} else if (isContainerScope() && isEmptyListSpaceDrop(event.x(), event.y())) {
 					if (isCustomSortOrder()) {
 						DropTarget emptyTarget = resolveEmptySpaceDropTargetForDrag();
@@ -6706,7 +6849,7 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		if (backButton != null && backButton.visible && backButton.isMouseOver(mouseX, mouseY)) {
-			String label = (draggingActive && isBackDropTarget(mouseX, mouseY)) ? "Move to parent" : "Back";
+			String label = (draggingActive && isBackDropTarget(mouseX, mouseY)) ? "Move back" : "Back";
 			guiGraphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
 			return;
 		}

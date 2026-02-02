@@ -4023,6 +4023,9 @@ public class WaypointListScreen extends Screen {
 			}
 			wantsMoveInto = false;
 		}
+		if (dropTarget.entry.groupId != null && (dragSelectionHasGroup || dragSelectionHasFolder)) {
+			return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Groups cannot contain groups.", rowY);
+		}
 		if (!dragSelectionHasFolder && dropTarget.entry.folderHeader && isRootScope()) {
 			if (isMouseInFolderSection(mouseY, folderIndicesInList())) {
 				wantsMoveInto = true;
@@ -4050,13 +4053,13 @@ public class WaypointListScreen extends Screen {
 		boolean multiDragging = dragSelectionIds.size() > 1;
 		if (target.folderHeader) {
 			if (multiDragging) {
-				return dragSelectionHasLeaf;
+				return !dragSelectionHasFolder;
 			}
 			return dragged.getType() != Waypoint.Type.FOLDER;
 		}
 		if (target.groupHeader) {
 			if (multiDragging) {
-				return dragSelectionHasLeaf;
+				return dragSelectionHasLeaf && !dragSelectionHasGroup && !dragSelectionHasFolder;
 			}
 			return dragged.getType() == Waypoint.Type.NORMAL || dragged.getType() == Waypoint.Type.CLUMP;
 		}
@@ -4262,11 +4265,7 @@ public class WaypointListScreen extends Screen {
 			addDragSelectionEntry(draggingEntry);
 		}
 		if (dragSelectionOrderedIds.size() > 1) {
-			int typeGroups = (dragSelectionHasFolder ? 1 : 0) + (dragSelectionHasGroup ? 1 : 0) + (dragSelectionHasLeaf ? 1 : 0);
-			if (typeGroups > 1) {
-				dragSelectionInvalid = true;
-			}
-			if (dragSelectionHasGroup) {
+			if (dragSelectionHasFolder && (dragSelectionHasGroup || dragSelectionHasLeaf)) {
 				dragSelectionInvalid = true;
 			}
 			if (dragSelectionMixedContainers) {
@@ -4673,13 +4672,22 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (targetGroupId != null) {
+			for (ListEntry entry : draggedEntries) {
+				Waypoint waypoint = entry.waypoint;
+				if (waypoint == null) {
+					continue;
+				}
+				if (waypoint.getType() == Waypoint.Type.GROUP || waypoint.getType() == Waypoint.Type.FOLDER) {
+					return false;
+				}
+			}
 			Waypoint targetGroup = wWaypointsClient.waypointManager.getById(targetGroupId);
 			if (targetGroup == null || targetGroup.getType() != Waypoint.Type.GROUP) {
 				return false;
 			}
 			for (ListEntry entry : draggedEntries) {
 				Waypoint waypoint = entry.waypoint;
-				if (waypoint == null || waypoint.getType() == Waypoint.Type.GROUP || waypoint.getType() == Waypoint.Type.FOLDER) {
+				if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
 					continue;
 				}
 				changed |= wWaypointsClient.waypointManager.addMemberToGroup(targetGroup, waypoint);

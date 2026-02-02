@@ -576,17 +576,17 @@ public class WaypointListScreen extends Screen {
 		private final int indent;
 		private final double effectiveTop;
 		private final double effectiveBottom;
-		private final boolean layoutActive;
-		private final double collapseStep;
-		private int childIndex;
+		private final boolean animatingLayout;
+		private final double collapseOffset;
+		private int remainingChildren;
 
-		private ContainerLayout(int indent, double effectiveTop, double effectiveBottom, boolean layoutActive, double collapseStep) {
+		private ContainerLayout(int indent, double effectiveTop, double effectiveBottom, boolean animatingLayout, double collapseOffset, int remainingChildren) {
 			this.indent = indent;
 			this.effectiveTop = effectiveTop;
 			this.effectiveBottom = effectiveBottom;
-			this.layoutActive = layoutActive;
-			this.collapseStep = collapseStep;
-			this.childIndex = 0;
+			this.animatingLayout = animatingLayout;
+			this.collapseOffset = collapseOffset;
+			this.remainingChildren = remainingChildren;
 		}
 	}
 
@@ -635,42 +635,34 @@ public class WaypointListScreen extends Screen {
 		java.util.Map<String, Integer> groupIndex = new java.util.HashMap<>();
 		java.util.ArrayDeque<ContainerLayout> stack = new java.util.ArrayDeque<>();
 		double y = listTop - listScroll;
-		double compress = 0.0;
+		double appliedOffset = 0.0;
 		double listClipTop = listTop;
 		double listClipBottom = listTop + listHeight;
 		float staggerStep = 0.07f;
-		int activeLayoutCount = 0;
 
 		for (int i = 0; i < count; i++) {
 			ListEntry entry = listEntries.get(i);
 			if (entry == null) {
 				double clipTop = stack.isEmpty() ? listClipTop : stack.peek().effectiveTop;
 				double clipBottom = stack.isEmpty() ? listClipBottom : stack.peek().effectiveBottom;
-				layoutRowTops[i] = y - compress;
+				layoutRowTops[i] = y - appliedOffset;
 				layoutRowClipTops[i] = clipTop;
 				layoutRowClipBottoms[i] = clipBottom;
 				layoutRowReveal[i] = 1.0f;
-				// Count this row as a descendant of any active containers so height collapse stays consistent.
 				for (ContainerLayout c : stack) {
-					c.childIndex++;
-					if (c.layoutActive) {
-						compress += c.collapseStep;
-					}
+					c.remainingChildren--;
+				}
+				while (!stack.isEmpty() && stack.peek().remainingChildren <= 0) {
+					ContainerLayout closed = stack.pop();
+					appliedOffset += closed.collapseOffset;
 				}
 				y += listSpacing;
 				continue;
 			}
-			while (!stack.isEmpty() && entry.indent <= stack.peek().indent) {
-				ContainerLayout closed = stack.pop();
-				if (closed.layoutActive) {
-					compress -= closed.collapseStep * closed.childIndex;
-					activeLayoutCount = Math.max(0, activeLayoutCount - 1);
-				}
-			}
 			double clipTop = stack.isEmpty() ? listClipTop : stack.peek().effectiveTop;
 			double clipBottom = stack.isEmpty() ? listClipBottom : stack.peek().effectiveBottom;
 
-			layoutRowTops[i] = y - compress;
+			layoutRowTops[i] = y - appliedOffset;
 			layoutRowClipTops[i] = clipTop;
 			layoutRowClipBottoms[i] = clipBottom;
 
@@ -691,12 +683,8 @@ public class WaypointListScreen extends Screen {
 			}
 			layoutRowReveal[i] = reveal;
 
-			// Count this row as a descendant of any active containers (after computing its own y).
 			for (ContainerLayout c : stack) {
-				c.childIndex++;
-				if (c.layoutActive) {
-					compress += c.collapseStep;
-				}
+				c.remainingChildren--;
 			}
 
 			if (entry.waypoint != null && (entry.folderHeader || entry.groupHeader)) {
@@ -712,21 +700,22 @@ public class WaypointListScreen extends Screen {
 					double effectiveTop = Math.max(clipTop, childTop);
 					double effectiveBottom = Math.min(clipBottom, childBottom);
 
-					// Avoid nested "double compression" while an ancestor is already animating layout.
-					boolean layoutActive = progress < 1.0f && activeLayoutCount == 0;
-					double collapseStep = layoutActive ? (1.0 - progress) * listSpacing : 0.0;
-					stack.push(new ContainerLayout(entry.indent, effectiveTop, effectiveBottom, layoutActive, collapseStep));
-					if (layoutActive) {
-						activeLayoutCount++;
-					}
+					boolean ancestorAnimating = !stack.isEmpty() && stack.peek().animatingLayout;
+					boolean animatingLayout = !ancestorAnimating && progress < 1.0f;
+					double collapseOffset = animatingLayout ? (1.0 - progress) * fullHeight : 0.0;
+					stack.push(new ContainerLayout(entry.indent, effectiveTop, effectiveBottom, animatingLayout, collapseOffset, childCount));
 				}
 			}
 
+			while (!stack.isEmpty() && stack.peek().remainingChildren <= 0) {
+				ContainerLayout closed = stack.pop();
+				appliedOffset += closed.collapseOffset;
+			}
 			y += listSpacing;
 		}
 
 		double startY = listTop - listScroll;
-		double endY = y - compress;
+		double endY = y - appliedOffset;
 		layoutContentHeight = Math.max(0.0, (endY - startY) - listRowGap);
 	}
 

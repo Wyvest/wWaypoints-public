@@ -213,6 +213,10 @@ public class WaypointListScreen extends Screen {
 	private boolean draggingActive;
 	private int draggingStartX;
 	private int draggingStartY;
+	private int dragClickOffsetX;
+	private int dragClickOffsetY;
+	private boolean pendingMultiSelectClick;
+	private String pendingMultiSelectId;
 	private long lastDropSuccessAtMs;
 	private final Set<String> lastDropSuccessIds = new HashSet<>();
 	private long lastDropRejectedAtMs;
@@ -1768,6 +1772,8 @@ public class WaypointListScreen extends Screen {
 	}
 
 	private boolean onListEntryClick(ListEntry entry, double mouseX) {
+		pendingMultiSelectClick = false;
+		pendingMultiSelectId = null;
 		if (entry != null && (entry.groupHeader || entry.folderHeader) && entry.waypoint != null) {
 			int indentPixels = entry.indent * 14;
 			int foldX0 = listLeft + listInnerPadding + indentPixels;
@@ -1812,6 +1818,12 @@ public class WaypointListScreen extends Screen {
 				rebuildList();
 			}
 			return false;
+		}
+		if (waypoint != null && multiSelectedIds.size() > 1 && multiSelectedIds.contains(waypoint.getId())) {
+			pendingMultiSelectClick = true;
+			pendingMultiSelectId = waypoint.getId();
+			selectWaypoint(waypoint);
+			return true;
 		}
 		clearMultiSelection();
 		selectWaypoint(waypoint);
@@ -5369,6 +5381,8 @@ public class WaypointListScreen extends Screen {
 
 			ListEntry entry = entryAt(event.x(), event.y());
 			if (entry == null && isMouseOverList(event.x(), event.y())) {
+				pendingMultiSelectClick = false;
+				pendingMultiSelectId = null;
 				clearTextInputFocus();
 				pendingListBlankClick = true;
 				pendingListBlankX = (int) event.x();
@@ -5384,6 +5398,8 @@ public class WaypointListScreen extends Screen {
 				if (doubleClick && !isShiftDown() && !isOverFoldControl(entry, event.x())) {
 					draggingEntry = null;
 					draggingActive = false;
+					pendingMultiSelectClick = false;
+					pendingMultiSelectId = null;
 					handled = handleListEntryDoubleClick(entry);
 					return handled || super.mouseClicked(event, doubleClick);
 				}
@@ -5454,6 +5470,13 @@ public class WaypointListScreen extends Screen {
 				int dist = Math.abs((int) event.x() - draggingStartX) + Math.abs((int) event.y() - draggingStartY);
 				if (dist > 3) {
 					draggingActive = true;
+					pendingMultiSelectClick = false;
+					pendingMultiSelectId = null;
+					int index = listEntries.indexOf(draggingEntry);
+					int rowY = index >= 0 ? rowTopForIndex(index) : (int) Math.round(event.y() - listRowHeight / 2.0);
+					int rowX = listLeft;
+					dragClickOffsetX = (int) Math.round(event.x() - rowX);
+					dragClickOffsetY = (int) Math.round(event.y() - rowY);
 				}
 			}
 			if (draggingActive) {
@@ -5530,6 +5553,18 @@ public class WaypointListScreen extends Screen {
 			}
 			draggingEntry = null;
 			draggingActive = false;
+		}
+		if (pendingMultiSelectClick && !draggingActive) {
+			pendingMultiSelectClick = false;
+			String id = pendingMultiSelectId;
+			pendingMultiSelectId = null;
+			clearMultiSelection();
+			if (id != null) {
+				Waypoint wp = wWaypointsClient.waypointManager.getById(id);
+				if (wp != null) {
+					selectWaypoint(wp);
+				}
+			}
 		}
 		return super.mouseReleased(event);
 	}
@@ -6771,10 +6806,8 @@ public class WaypointListScreen extends Screen {
 			int rowRight = rowLeft + listWidth;
 
 			if (isDragging) {
-				int placeholderBg = 0x0F000000;
-				int lineY = rowY + listRowHeight / 2;
+				int placeholderBg = 0x0C000000;
 				guiGraphics.fill(rowLeft + 4, rowY + 2, rowRight - 4, rowY + listRowHeight - 2, placeholderBg);
-				guiGraphics.fill(rowLeft + 6, lineY, rowRight - 6, lineY + 1, 0x504C9AFF);
 				y += listSpacing;
 				continue;
 			}
@@ -6912,6 +6945,14 @@ public class WaypointListScreen extends Screen {
 					guiGraphics.fill(strikeX0, strikeY, strikeX1, strikeY + 1, 0xFF5A6068);
 				}
 			}
+			if (showDropInto && isDropTarget) {
+				String arrow = "›";
+				int arrowX = rowRight - 10;
+				if (locked && arrowX > lockX - 10) {
+					arrowX = lockX - 10;
+				}
+				guiGraphics.drawString(this.font, Component.literal(arrow), arrowX, rowY + 7, 0xFFB9E6C8, false);
+			}
 			if (showInvalid && isDropTarget) {
 				int indicatorSize = 10;
 				int indicatorX = rowRight - indicatorSize - 6;
@@ -6932,9 +6973,8 @@ public class WaypointListScreen extends Screen {
 			int lineY = dragState.target.dropAfter ? (dragState.rowY + listRowHeight) : dragState.rowY;
 			int lineX0 = listLeft + 6;
 			int lineX1 = listLeft + listWidth - 6;
-			guiGraphics.fill(lineX0, lineY - 2, lineX1, lineY + 2, 0xFF7AD1FF);
-			guiGraphics.fill(lineX0, lineY - 4, lineX1, lineY - 2, 0x804C9AFF);
-			guiGraphics.fill(lineX0, lineY + 2, lineX1, lineY + 4, 0x804C9AFF);
+			guiGraphics.fill(lineX0, lineY, lineX1, lineY + 1, 0xFF8AD7FF);
+			guiGraphics.fill(lineX0, lineY - 1, lineX1, lineY, 0x804C9AFF);
 		}
 
 		if (marqueeDragging) {
@@ -6942,50 +6982,7 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (draggingActive && draggingEntry != null) {
-			String chipLabel = multiDragging
-				? (multiSelectedIds.size() + " selected")
-				: formatEntryLabel(draggingEntry);
-			int maxLabelW = Math.min(listWidth - 40, 220);
-			chipLabel = ellipsizeToWidth(chipLabel, maxLabelW);
-			int labelW = this.font.width(chipLabel);
-			int chipIcon = 10;
-			int chipPadX = 6;
-			int chipPadY = 3;
-			int chipGap = 6;
-			int chipH = Math.max(18, this.font.lineHeight + chipPadY * 2);
-			int chipW = chipPadX * 2 + chipIcon + chipGap + labelW;
-
-			int chipX = (int) Math.round(mouseX) + 12;
-			int chipY = (int) Math.round(mouseY) + 12;
-			chipX = Math.min(Math.max(4, chipX), this.width - chipW - 4);
-			chipY = Math.min(Math.max(4, chipY), this.height - chipH - 4);
-
-			guiGraphics.fill(chipX + 2, chipY + 2, chipX + chipW + 2, chipY + chipH + 2, 0x66000000);
-			guiGraphics.fill(chipX, chipY, chipX + chipW, chipY + chipH, 0xCC1B232B);
-			guiGraphics.fill(chipX, chipY, chipX + chipW, chipY + 1, 0x805D86A8);
-			guiGraphics.fill(chipX, chipY + chipH - 1, chipX + chipW, chipY + chipH, 0x805D86A8);
-
-			int iconX = chipX + chipPadX;
-			int iconY = chipY + (chipH - chipIcon) / 2;
-			int iconColor = multiDragging ? 0xFF4C9AFF : (0xFF000000 | (draggingEntry.waypoint.getColor() & 0xFFFFFF));
-			guiGraphics.fill(iconX, iconY, iconX + chipIcon, iconY + chipIcon, iconColor);
-			guiGraphics.fill(iconX, iconY, iconX + chipIcon, iconY + 1, 0x80FFFFFF);
-			guiGraphics.fill(iconX, iconY + chipIcon - 1, iconX + chipIcon, iconY + chipIcon, 0x60000000);
-
-			int labelX = iconX + chipIcon + chipGap;
-			int labelY = chipY + (chipH - this.font.lineHeight) / 2 + 1;
-			guiGraphics.drawString(this.font, Component.literal(chipLabel), labelX, labelY, 0xFFEAF2FA, false);
-
-			if (showInvalid) {
-				int badSize = 10;
-				int badX = chipX + chipW - badSize - 4;
-				int badY = chipY - badSize - 2;
-				if (badY < 4) {
-					badY = chipY + chipH + 2;
-				}
-				guiGraphics.fill(badX, badY, badX + badSize, badY + badSize, 0xFF7A2A2A);
-				guiGraphics.drawString(this.font, Component.literal("X"), badX + 2, badY + 1, 0xFFFFFFFF, false);
-			}
+			renderDragPreview(guiGraphics, mouseX, mouseY, draggingEntry, multiDragging, showInvalid);
 		}
 
 		if (listEntries.isEmpty()) {
@@ -6994,6 +6991,117 @@ public class WaypointListScreen extends Screen {
 
 		guiGraphics.disableScissor();
 		renderListScrollbar(guiGraphics);
+	}
+
+	private void renderDragPreview(GuiGraphics guiGraphics, double mouseX, double mouseY, ListEntry entry, boolean multiDragging, boolean showInvalid) {
+		if (guiGraphics == null || entry == null || entry.waypoint == null) {
+			return;
+		}
+		int previewX = (int) Math.round(mouseX - dragClickOffsetX);
+		int previewY = (int) Math.round(mouseY - dragClickOffsetY);
+		int previewH = listRowHeight;
+		int indentPixels = entry.indent * 14;
+
+		String label = multiDragging
+			? formatEntryLabel(entry)
+			: formatEntryLabel(entry);
+		int maxLabelW = Math.min(listWidth - 40, 240);
+		label = ellipsizeToWidth(label, maxLabelW);
+		int labelW = this.font.width(label);
+
+		int textX = previewX + listInnerPadding + indentPixels;
+		int extra = 0;
+		if (entry.folderHeader) {
+			extra += FOLDER_FOLD_BUTTON_W + FOLDER_ICON_TEXT_GAP;
+		} else if (entry.groupHeader) {
+			extra += GROUP_FOLD_BUTTON_W;
+		}
+		Waypoint.LabelType lt = entry.waypoint.getLabelType();
+		if (lt == Waypoint.LabelType.NONE) {
+			lt = Waypoint.LabelType.INITIAL;
+		}
+		boolean showInitial = entry.waypoint.getType() != Waypoint.Type.FOLDER && lt == Waypoint.LabelType.INITIAL;
+		boolean showIcon = entry.waypoint.getType() != Waypoint.Type.FOLDER
+			&& lt == Waypoint.LabelType.ICON
+			&& entry.waypoint.getIconLabelMode() == Waypoint.IconLabelMode.BLOCK;
+		if (showInitial || showIcon) {
+			extra += 18;
+		}
+		String badge = multiDragging ? ("x" + multiSelectedIds.size()) : null;
+		int badgeW = badge != null ? (this.font.width(badge) + 10) : 0;
+		int previewW = Math.max(80, (textX - previewX) + extra + labelW + 10 + badgeW);
+
+		guiGraphics.fill(previewX + 2, previewY + 2, previewX + previewW + 2, previewY + previewH + 2, 0x66000000);
+		guiGraphics.fill(previewX, previewY, previewX + previewW, previewY + previewH, 0xCC1B232B);
+		guiGraphics.fill(previewX, previewY, previewX + previewW, previewY + 1, 0x805D86A8);
+		guiGraphics.fill(previewX, previewY + previewH - 1, previewX + previewW, previewY + previewH, 0x805D86A8);
+
+		int stripeX0 = previewX + 2 + indentPixels;
+		int stripeColor = 0xFF000000 | (entry.waypoint.getColor() & 0xFFFFFF);
+		guiGraphics.fill(stripeX0, previewY + 4, stripeX0 + 2, previewY + previewH - 4, stripeColor);
+
+		if (entry.folderHeader) {
+			Identifier icon = FOLDER_OPEN_ICON_TEX;
+			int tintArgb = brightenColor(0xFF000000 | (entry.waypoint.getColor() & 0xFFFFFF), 0.2f);
+			int iconW = Math.max(1, FOLDER_FOLD_BUTTON_W - 2);
+			int iconH = Math.max(1, previewH - 10);
+			int iconX = textX + 1;
+			int iconY = previewY + (previewH - iconH) / 2;
+			guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0f, 0.0f, iconW, iconH, iconW, iconH, tintArgb);
+			textX += FOLDER_FOLD_BUTTON_W + FOLDER_ICON_TEXT_GAP;
+		} else if (entry.groupHeader) {
+			String glyph = ">";
+			guiGraphics.drawString(this.font, Component.literal(glyph), textX, previewY + 7, 0xFFB8B8B8, false);
+			textX += GROUP_FOLD_BUTTON_W;
+		}
+
+		if (showInitial) {
+			WwConfig cfg = wWaypointsClient.getConfig();
+			String letter = entry.waypoint.getFirstLetterOrW();
+			if (cfg != null && cfg.initialAlwaysCapitalize && letter != null && !letter.isEmpty()) {
+				letter = letter.toUpperCase(Locale.ROOT);
+			}
+			if (letter == null) {
+				letter = "";
+			}
+			int boxSize = 14;
+			int boxX = textX;
+			int boxY = previewY + Math.max(0, (previewH - boxSize) / 2);
+			guiGraphics.fill(boxX, boxY, boxX + boxSize, boxY + boxSize, 0x20101010);
+			int outlineColor = 0xFF000000 | (entry.waypoint.getColor() & 0xFFFFFF);
+			guiGraphics.renderOutline(boxX, boxY, boxSize, boxSize, outlineColor);
+			int ly = boxY + Math.max(0, (boxSize - this.font.lineHeight) / 2) + 1;
+			guiGraphics.drawCenteredString(this.font, Component.literal(letter), boxX + (boxSize / 2), ly, 0xFFFFFFFF);
+			textX += 18;
+		} else if (showIcon) {
+			try {
+				WaypointIcons.renderIcon(guiGraphics, entry.waypoint.getIconId(), textX, previewY + 3);
+				textX += 18;
+			} catch (Exception ignored) {
+			}
+		}
+
+		int labelY = previewY + 7;
+		guiGraphics.drawString(this.font, Component.literal(label), textX, labelY, 0xFFE6E6E6, false);
+
+		if (badge != null) {
+			int badgeX = previewX + previewW - badgeW - 6;
+			int badgeY = previewY + (previewH - 12) / 2;
+			guiGraphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 12, 0xFF2B3C4F);
+			int badgeTextX = badgeX + (badgeW - this.font.width(badge)) / 2;
+			guiGraphics.drawString(this.font, Component.literal(badge), badgeTextX, badgeY + 2, 0xFFBFD8FF, false);
+		}
+
+		if (showInvalid) {
+			int badSize = 10;
+			int badX = previewX + previewW - badSize - 4;
+			int badY = previewY - badSize - 2;
+			if (badY < 4) {
+				badY = previewY + previewH + 2;
+			}
+			guiGraphics.fill(badX, badY, badX + badSize, badY + badSize, 0xFF7A2A2A);
+			guiGraphics.drawString(this.font, Component.literal("X"), badX + 2, badY + 1, 0xFFFFFFFF, false);
+		}
 	}
 
 	private static void renderLockIcon(GuiGraphics guiGraphics, int x, int y, int w, int h, int tintRgb) {

@@ -797,11 +797,73 @@ public class WaypointListScreen extends Screen {
 			if (isHiddenInList(waypoint)) {
 				continue;
 			}
-			if (!foldedFolderIds.contains(waypoint.getId())) {
+			if (!foldedFolderIds.contains(waypoint.getId()) || closingFolderIds.contains(waypoint.getId())) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	private void collectGroupAndSubgroups(String groupId, java.util.Set<String> out, java.util.Set<String> visiting) {
+		if (groupId == null || out == null || visiting == null) {
+			return;
+		}
+		if (!visiting.add(groupId)) {
+			return;
+		}
+		Waypoint group = wWaypointsClient.waypointManager.getById(groupId);
+		if (group == null || group.getType() != Waypoint.Type.GROUP) {
+			return;
+		}
+		if (isHiddenInList(group)) {
+			return;
+		}
+		out.add(groupId);
+		GroupData data = wWaypointsClient.waypointManager.getGroupData(groupId);
+		if (data == null) {
+			return;
+		}
+		for (String memberId : data.getMemberIds()) {
+			if (memberId == null) continue;
+			Waypoint member = wWaypointsClient.waypointManager.getById(memberId);
+			if (member == null || member.getType() != Waypoint.Type.GROUP) {
+				continue;
+			}
+			collectGroupAndSubgroups(member.getId(), out, visiting);
+		}
+	}
+
+	private java.util.Set<String> collectAllGroupIds() {
+		java.util.Set<String> out = new java.util.HashSet<>();
+		java.util.Set<String> visiting = new java.util.HashSet<>();
+		for (Waypoint waypoint : wWaypointsClient.waypointManager.getWaypoints()) {
+			if (waypoint == null || waypoint.getType() != Waypoint.Type.GROUP) {
+				continue;
+			}
+			collectGroupAndSubgroups(waypoint.getId(), out, visiting);
+		}
+		return out;
+	}
+
+	private java.util.Set<String> collectGroupIdsInFolder(String folderId) {
+		java.util.Set<String> out = new java.util.HashSet<>();
+		if (folderId == null) {
+			return out;
+		}
+		FolderData data = wWaypointsClient.waypointManager.getFolderData(folderId);
+		if (data == null) {
+			return out;
+		}
+		java.util.Set<String> visiting = new java.util.HashSet<>();
+		for (String memberId : data.getMemberIds()) {
+			if (memberId == null) continue;
+			Waypoint member = wWaypointsClient.waypointManager.getById(memberId);
+			if (member == null || member.getType() != Waypoint.Type.GROUP) {
+				continue;
+			}
+			collectGroupAndSubgroups(member.getId(), out, visiting);
+		}
+		return out;
 	}
 
 	private boolean isBackDropTarget(double mouseX, double mouseY) {
@@ -925,7 +987,7 @@ public class WaypointListScreen extends Screen {
 			if (isHiddenInList(member)) {
 				continue;
 			}
-			if (!foldedGroupIds.contains(member.getId())) {
+			if (!foldedGroupIds.contains(member.getId()) || closingGroupIds.contains(member.getId())) {
 				return true;
 			}
 		}
@@ -997,16 +1059,7 @@ public class WaypointListScreen extends Screen {
 				closingFolderIds.add(id);
 				setFolderAnimTarget(id, false);
 			}
-			java.util.Set<String> groupIds = new java.util.HashSet<>();
-			for (Waypoint waypoint : wWaypointsClient.waypointManager.getWaypoints()) {
-				if (waypoint == null || waypoint.getType() != Waypoint.Type.GROUP) {
-					continue;
-				}
-				if (isHiddenInList(waypoint)) {
-					continue;
-				}
-				groupIds.add(waypoint.getId());
-			}
+			java.util.Set<String> groupIds = collectAllGroupIds();
 			for (String id : groupIds) {
 				closingGroupIds.add(id);
 				setGroupAnimTarget(id, false);
@@ -1018,6 +1071,13 @@ public class WaypointListScreen extends Screen {
 				setFolderAnimTarget(id, true);
 			}
 			persistFoldedFoldersForCurrentContext();
+			java.util.Set<String> groupIds = collectAllGroupIds();
+			foldedGroupIds.removeAll(groupIds);
+			closingGroupIds.removeAll(groupIds);
+			for (String id : groupIds) {
+				setGroupAnimTarget(id, true);
+			}
+			persistFoldedGroupsForCurrentContext();
 		}
 		wWaypointsClient.saveWaypoints();
 	}
@@ -1030,18 +1090,7 @@ public class WaypointListScreen extends Screen {
 		if (data == null) {
 			return;
 		}
-		java.util.Set<String> groupIds = new java.util.HashSet<>();
-		for (String memberId : data.getMemberIds()) {
-			if (memberId == null) continue;
-			Waypoint member = wWaypointsClient.waypointManager.getById(memberId);
-			if (member == null || member.getType() != Waypoint.Type.GROUP) {
-				continue;
-			}
-			if (isHiddenInList(member)) {
-				continue;
-			}
-			groupIds.add(member.getId());
-		}
+		java.util.Set<String> groupIds = collectGroupIdsInFolder(folderId);
 		if (groupIds.isEmpty()) {
 			return;
 		}

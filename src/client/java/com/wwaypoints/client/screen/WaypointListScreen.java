@@ -574,18 +574,16 @@ public class WaypointListScreen extends Screen {
 
 	private static final class ContainerLayout {
 		private final int indent;
+		private final double collapseOffset;
 		private final double effectiveTop;
 		private final double effectiveBottom;
-		private final boolean animatingLayout;
-		private final double collapseOffset;
 		private int remainingChildren;
 
-		private ContainerLayout(int indent, double effectiveTop, double effectiveBottom, boolean animatingLayout, double collapseOffset, int remainingChildren) {
+		private ContainerLayout(int indent, double collapseOffset, double effectiveTop, double effectiveBottom, int remainingChildren) {
 			this.indent = indent;
+			this.collapseOffset = collapseOffset;
 			this.effectiveTop = effectiveTop;
 			this.effectiveBottom = effectiveBottom;
-			this.animatingLayout = animatingLayout;
-			this.collapseOffset = collapseOffset;
 			this.remainingChildren = remainingChildren;
 		}
 	}
@@ -635,7 +633,7 @@ public class WaypointListScreen extends Screen {
 		java.util.Map<String, Integer> groupIndex = new java.util.HashMap<>();
 		java.util.ArrayDeque<ContainerLayout> stack = new java.util.ArrayDeque<>();
 		double y = listTop - listScroll;
-		double appliedOffset = 0.0;
+		double offset = 0.0;
 		double listClipTop = listTop;
 		double listClipBottom = listTop + listHeight;
 		float staggerStep = 0.07f;
@@ -643,26 +641,25 @@ public class WaypointListScreen extends Screen {
 		for (int i = 0; i < count; i++) {
 			ListEntry entry = listEntries.get(i);
 			if (entry == null) {
-				double clipTop = stack.isEmpty() ? listClipTop : stack.peek().effectiveTop;
-				double clipBottom = stack.isEmpty() ? listClipBottom : stack.peek().effectiveBottom;
-				layoutRowTops[i] = y - appliedOffset;
+				double clipTop = stack.isEmpty() ? listClipTop : Math.max(listClipTop, stack.peek().effectiveTop);
+				double clipBottom = stack.isEmpty() ? listClipBottom : Math.min(listClipBottom, stack.peek().effectiveBottom);
+				layoutRowTops[i] = y - offset;
 				layoutRowClipTops[i] = clipTop;
 				layoutRowClipBottoms[i] = clipBottom;
 				layoutRowReveal[i] = 1.0f;
-				for (ContainerLayout c : stack) {
-					c.remainingChildren--;
-				}
-				while (!stack.isEmpty() && stack.peek().remainingChildren <= 0) {
-					ContainerLayout closed = stack.pop();
-					appliedOffset += closed.collapseOffset;
-				}
 				y += listSpacing;
 				continue;
 			}
-			double clipTop = stack.isEmpty() ? listClipTop : stack.peek().effectiveTop;
-			double clipBottom = stack.isEmpty() ? listClipBottom : stack.peek().effectiveBottom;
 
-			layoutRowTops[i] = y - appliedOffset;
+			while (!stack.isEmpty() && entry.indent <= stack.peek().indent) {
+				ContainerLayout closed = stack.pop();
+				offset += closed.collapseOffset;
+			}
+
+			double clipTop = stack.isEmpty() ? listClipTop : Math.max(listClipTop, stack.peek().effectiveTop);
+			double clipBottom = stack.isEmpty() ? listClipBottom : Math.min(listClipBottom, stack.peek().effectiveBottom);
+
+			layoutRowTops[i] = y - offset;
 			layoutRowClipTops[i] = clipTop;
 			layoutRowClipBottoms[i] = clipBottom;
 
@@ -693,30 +690,27 @@ public class WaypointListScreen extends Screen {
 					String id = entry.waypoint.getId();
 					float progress = entry.folderHeader ? getFolderAnimProgressEased(id) : getGroupAnimProgressEased(id);
 					progress = Mth.clamp(progress, 0.0f, 1.0f);
-
-					double childTop = layoutRowTops[i] + listSpacing;
-					double fullHeight = childCount * listSpacing;
-					double childBottom = childTop + (double) progress * fullHeight;
-					double effectiveTop = Math.max(clipTop, childTop);
-					double effectiveBottom = Math.min(clipBottom, childBottom);
-
-					boolean ancestorAnimating = !stack.isEmpty() && stack.peek().animatingLayout;
-					boolean animatingLayout = !ancestorAnimating && progress < 1.0f;
-					double collapseOffset = animatingLayout ? (1.0 - progress) * fullHeight : 0.0;
-					stack.push(new ContainerLayout(entry.indent, effectiveTop, effectiveBottom, animatingLayout, collapseOffset, childCount));
+					if (progress < 1.0f && stack.isEmpty()) {
+						double fullHeight = childCount * listSpacing;
+						double childTop = layoutRowTops[i] + listRowHeight;
+						double childBottom = childTop + (double) progress * fullHeight;
+						double effectiveTop = Math.max(clipTop, childTop);
+						double effectiveBottom = Math.min(clipBottom, childBottom);
+						double collapseOffset = (1.0 - progress) * fullHeight;
+						stack.push(new ContainerLayout(entry.indent, collapseOffset, effectiveTop, effectiveBottom, childCount));
+					}
 				}
 			}
 
 			while (!stack.isEmpty() && stack.peek().remainingChildren <= 0) {
 				ContainerLayout closed = stack.pop();
-				appliedOffset += closed.collapseOffset;
+				offset += closed.collapseOffset;
 			}
+
 			y += listSpacing;
 		}
 
-		double startY = listTop - listScroll;
-		double endY = y - appliedOffset;
-		layoutContentHeight = Math.max(0.0, (endY - startY) - listRowGap);
+		layoutContentHeight = Math.max(0.0, (count * listSpacing) - listRowGap - offset);
 	}
 
 	private WaypointMenuNavigation.State nav() {
@@ -7884,26 +7878,26 @@ public class WaypointListScreen extends Screen {
 					int rowLeft = listLeft + rowOffsetX;
 					int rowRight = rowLeft + listWidth;
 
-			double clipRowTop = layoutRowClipTops != null && i < layoutRowClipTops.length ? layoutRowClipTops[i] : clipTop;
-			double clipRowBottom = layoutRowClipBottoms != null && i < layoutRowClipBottoms.length ? layoutRowClipBottoms[i] : clipBottom;
-			if (clipRowBottom <= clipRowTop) {
-				continue;
-			}
-			int rowClipTop = (int) Math.max(clipRowTop, clipTop);
-			int rowClipBottom = (int) Math.min(clipRowBottom, clipBottom);
-			boolean clippedRow = rowClipTop > clipTop || rowClipBottom < clipBottom;
-			if (clippedRow) {
-				guiGraphics.enableScissor(sc(clipLeft), sc(rowClipTop), scCeil(clipRight), scCeil(rowClipBottom));
-			}
+					double clipRowTop = layoutRowClipTops != null && i < layoutRowClipTops.length ? layoutRowClipTops[i] : clipTop;
+					double clipRowBottom = layoutRowClipBottoms != null && i < layoutRowClipBottoms.length ? layoutRowClipBottoms[i] : clipBottom;
+					if (clipRowBottom <= clipRowTop) {
+						continue;
+					}
+					int rowClipTop = (int) Math.max(clipRowTop, clipTop);
+					int rowClipBottom = (int) Math.min(clipRowBottom, clipBottom);
+					boolean clippedRow = rowClipTop > clipTop || rowClipBottom < clipBottom;
+					if (clippedRow) {
+						guiGraphics.enableScissor(sc(clipLeft), sc(rowClipTop), scCeil(clipRight), scCeil(rowClipBottom));
+					}
 
-			if (isDragging) {
-				int placeholderBg = scaleAlpha(0x0C000000, entryAnim);
-				guiGraphics.fill(rowLeft + 4, drawY + 2, rowRight - 4, drawY + listRowHeight - 2, placeholderBg);
-				if (clippedRow) {
-					guiGraphics.enableScissor(sc(clipLeft), sc(clipTop), scCeil(clipRight), scCeil(clipBottom));
-				}
-				continue;
-			}
+					if (isDragging) {
+						int placeholderBg = scaleAlpha(0x0C000000, entryAnim);
+						guiGraphics.fill(rowLeft + 4, drawY + 2, rowRight - 4, drawY + listRowHeight - 2, placeholderBg);
+						if (clippedRow) {
+							guiGraphics.enableScissor(sc(clipLeft), sc(clipTop), scCeil(clipRight), scCeil(clipBottom));
+						}
+						continue;
+					}
 
 			int bg = 0;
 			if (showInvalid && isDropTarget) {
@@ -8047,13 +8041,13 @@ public class WaypointListScreen extends Screen {
 				}
 				guiGraphics.drawString(this.font, Component.literal(arrow), arrowX, drawY + 7, scaleAlpha(0xFFB9E6C8, entryAnim), false);
 			}
-			if (locked) {
-				renderLockIcon(guiGraphics, lockX, lockY, 10, 10, entry.waypoint.getColor(), entryAnim);
-			}
-			if (clippedRow) {
-				guiGraphics.enableScissor(sc(clipLeft), sc(clipTop), scCeil(clipRight), scCeil(clipBottom));
-			}
-		}
+					if (locked) {
+						renderLockIcon(guiGraphics, lockX, lockY, 10, 10, entry.waypoint.getColor(), entryAnim);
+					}
+					if (clippedRow) {
+						guiGraphics.enableScissor(sc(clipLeft), sc(clipTop), scCeil(clipRight), scCeil(clipBottom));
+					}
+				}
 
 				if (showInsertionLine && dragState.target != null) {
 					int lineY = dragState.target.dropAfter ? (dragState.rowY + listRowHeight) : dragState.rowY;

@@ -1797,13 +1797,17 @@ public class WaypointListScreen extends Screen {
 		Waypoint waypoint = entry.waypoint;
 		boolean shift = isShiftDown();
 		if (shift) {
-			toggleMultiSelect(waypoint);
+			if (waypoint != null) {
+				if (selected != null && multiSelectedIds.isEmpty()) {
+					multiSelectedIds.add(selected.getId());
+				}
+				if (!multiSelectedIds.contains(waypoint.getId())) {
+					multiSelectedIds.add(waypoint.getId());
+				}
+				updateActionButtons();
+				rebuildList();
+			}
 			return false;
-		}
-		if (waypoint != null && multiSelectedIds.size() > 1 && multiSelectedIds.contains(waypoint.getId())) {
-			// Keep multi-selection intact so you can drag the whole selection as one.
-			selectWaypoint(waypoint);
-			return true;
 		}
 		clearMultiSelection();
 		selectWaypoint(waypoint);
@@ -5941,7 +5945,7 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		if (folderToggleButton != null && folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
-			String label = anyFolderOpen() ? "Close all folders" : "Open all folders";
+			String label = anyFolderOpen() ? "Close all" : "Open all";
 			guiGraphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
 			return;
 		}

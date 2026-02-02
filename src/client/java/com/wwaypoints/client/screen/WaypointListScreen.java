@@ -445,6 +445,27 @@ public class WaypointListScreen extends Screen {
 		boolean root = isRootScope();
 		folderToggleButton.visible = root;
 		folderToggleButton.active = root;
+		updateHeaderLayoutForFolderToggle();
+	}
+
+	private void updateHeaderLayoutForFolderToggle() {
+		if (backButton == null || searchBox == null || dimensionButton == null || folderToggleButton == null) {
+			return;
+		}
+		int dimGap = WwUiScale.s(6, uiScale, 3);
+		int backW = backButton.getWidth();
+		int backGap = dimGap;
+		int folderToggleW = folderToggleButton.getWidth();
+		int folderToggleGap = dimGap;
+		int dimW = dimensionButton.getWidth();
+		boolean showFolderToggle = isRootScope();
+		int extra = showFolderToggle ? (folderToggleW + folderToggleGap) : 0;
+		int searchX = listLeft + backW + backGap + extra;
+		int searchW = listWidth - backW - backGap - extra - dimW - dimGap;
+		searchW = Math.max(40, searchW);
+		searchBox.setX(searchX);
+		searchBox.setWidth(searchW);
+		dimensionButton.setX(searchX + searchW + dimGap);
 	}
 
 	private void toggleAllFoldersFolded() {
@@ -464,8 +485,21 @@ public class WaypointListScreen extends Screen {
 		if (folderIds.isEmpty()) {
 			return;
 		}
-		if (anyFolderOpen()) {
+		boolean closingAll = anyFolderOpen();
+		if (closingAll) {
 			foldedFolderIds.addAll(folderIds);
+			java.util.Set<String> groupIds = new java.util.HashSet<>();
+			for (Waypoint waypoint : wWaypointsClient.waypointManager.getWaypoints()) {
+				if (waypoint == null || waypoint.getType() != Waypoint.Type.GROUP) {
+					continue;
+				}
+				if (isHiddenInList(waypoint)) {
+					continue;
+				}
+				groupIds.add(waypoint.getId());
+			}
+			foldedGroupIds.addAll(groupIds);
+			persistFoldedGroupsForCurrentContext();
 		} else {
 			foldedFolderIds.removeAll(folderIds);
 		}
@@ -829,6 +863,7 @@ public class WaypointListScreen extends Screen {
 			}
 		);
 		addRenderableWidget(dimensionButton);
+		updateFolderToggleButtonState();
 
 		loadFoldedGroupsForCurrentContext();
 		loadFoldedFoldersForCurrentContext();

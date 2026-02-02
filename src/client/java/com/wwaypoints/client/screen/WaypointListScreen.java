@@ -574,15 +574,19 @@ public class WaypointListScreen extends Screen {
 
 	private static final class ContainerLayout {
 		private final int indent;
-		private final double offset;
 		private final double effectiveTop;
 		private final double effectiveBottom;
+		private final boolean layoutActive;
+		private final double collapseStep;
+		private int childIndex;
 
-		private ContainerLayout(int indent, double offset, double effectiveTop, double effectiveBottom) {
+		private ContainerLayout(int indent, double effectiveTop, double effectiveBottom, boolean layoutActive, double collapseStep) {
 			this.indent = indent;
-			this.offset = offset;
 			this.effectiveTop = effectiveTop;
 			this.effectiveBottom = effectiveBottom;
+			this.layoutActive = layoutActive;
+			this.collapseStep = collapseStep;
+			this.childIndex = 0;
 		}
 	}
 
@@ -603,17 +607,27 @@ public class WaypointListScreen extends Screen {
 			layoutRowReveal = new float[count];
 		}
 
-		java.util.Map<String, Integer> folderCounts = new java.util.HashMap<>();
-		java.util.Map<String, Integer> groupCounts = new java.util.HashMap<>();
-		for (ListEntry entry : listEntries) {
+		int[] headerChildCounts = new int[count];
+		java.util.ArrayDeque<Integer> countStack = new java.util.ArrayDeque<>();
+		for (int i = 0; i < count; i++) {
+			ListEntry entry = listEntries.get(i);
 			if (entry == null) {
 				continue;
 			}
-			if (entry.folderId != null && !entry.folderHeader) {
-				folderCounts.merge(entry.folderId, 1, Integer::sum);
+			while (!countStack.isEmpty()) {
+				int topIdx = countStack.peek();
+				ListEntry topEntry = listEntries.get(topIdx);
+				if (topEntry == null || entry.indent <= topEntry.indent) {
+					countStack.pop();
+					continue;
+				}
+				break;
 			}
-			if (entry.groupId != null && !entry.groupHeader) {
-				groupCounts.merge(entry.groupId, 1, Integer::sum);
+			for (int idx : countStack) {
+				headerChildCounts[idx]++;
+			}
+			if (entry.folderHeader || entry.groupHeader) {
+				countStack.push(i);
 			}
 		}
 
@@ -622,24 +636,36 @@ public class WaypointListScreen extends Screen {
 		java.util.ArrayDeque<ContainerLayout> stack = new java.util.ArrayDeque<>();
 		double y = listTop - listScroll;
 		double compress = 0.0;
-		double totalOffset = 0.0;
 		double listClipTop = listTop;
 		double listClipBottom = listTop + listHeight;
 		float staggerStep = 0.07f;
+		int activeLayoutCount = 0;
 
 		for (int i = 0; i < count; i++) {
 			ListEntry entry = listEntries.get(i);
 			if (entry == null) {
+				double clipTop = stack.isEmpty() ? listClipTop : stack.peek().effectiveTop;
+				double clipBottom = stack.isEmpty() ? listClipBottom : stack.peek().effectiveBottom;
 				layoutRowTops[i] = y - compress;
-				layoutRowClipTops[i] = listClipTop;
-				layoutRowClipBottoms[i] = listClipBottom;
+				layoutRowClipTops[i] = clipTop;
+				layoutRowClipBottoms[i] = clipBottom;
 				layoutRowReveal[i] = 1.0f;
+				// Count this row as a descendant of any active containers so height collapse stays consistent.
+				for (ContainerLayout c : stack) {
+					c.childIndex++;
+					if (c.layoutActive) {
+						compress += c.collapseStep;
+					}
+				}
 				y += listSpacing;
 				continue;
 			}
 			while (!stack.isEmpty() && entry.indent <= stack.peek().indent) {
 				ContainerLayout closed = stack.pop();
-				compress -= closed.offset;
+				if (closed.layoutActive) {
+					compress -= closed.collapseStep * closed.childIndex;
+					activeLayoutCount = Math.max(0, activeLayoutCount - 1);
+				}
 			}
 			double clipTop = stack.isEmpty() ? listClipTop : stack.peek().effectiveTop;
 			double clipBottom = stack.isEmpty() ? listClipBottom : stack.peek().effectiveBottom;
@@ -665,25 +691,33 @@ public class WaypointListScreen extends Screen {
 			}
 			layoutRowReveal[i] = reveal;
 
+			// Count this row as a descendant of any active containers (after computing its own y).
+			for (ContainerLayout c : stack) {
+				c.childIndex++;
+				if (c.layoutActive) {
+					compress += c.collapseStep;
+				}
+			}
+
 			if (entry.waypoint != null && (entry.folderHeader || entry.groupHeader)) {
-				String id = entry.waypoint.getId();
-				int childCount = entry.folderHeader
-					? folderCounts.getOrDefault(id, 0)
-					: groupCounts.getOrDefault(id, 0);
+				int childCount = headerChildCounts[i];
 				if (childCount > 0) {
-				float progress = entry.folderHeader ? getFolderAnimProgressEased(id) : getGroupAnimProgressEased(id);
-				if (progress < 1.0f) {
+					String id = entry.waypoint.getId();
+					float progress = entry.folderHeader ? getFolderAnimProgressEased(id) : getGroupAnimProgressEased(id);
+					progress = Mth.clamp(progress, 0.0f, 1.0f);
+
+					double childTop = layoutRowTops[i] + listSpacing;
 					double fullHeight = childCount * listSpacing;
-					double offset = (1.0 - progress) * fullHeight;
-						if (offset > 0.0) {
-							totalOffset += offset;
-						}
-						double childTop = layoutRowTops[i] + listRowHeight;
-						double childBottom = childTop + progress * fullHeight;
-						double effectiveTop = Math.max(clipTop, childTop);
-						double effectiveBottom = Math.min(clipBottom, childBottom);
-						stack.push(new ContainerLayout(entry.indent, offset, effectiveTop, effectiveBottom));
-						compress += offset;
+					double childBottom = childTop + (double) progress * fullHeight;
+					double effectiveTop = Math.max(clipTop, childTop);
+					double effectiveBottom = Math.min(clipBottom, childBottom);
+
+					// Avoid nested "double compression" while an ancestor is already animating layout.
+					boolean layoutActive = progress < 1.0f && activeLayoutCount == 0;
+					double collapseStep = layoutActive ? (1.0 - progress) * listSpacing : 0.0;
+					stack.push(new ContainerLayout(entry.indent, effectiveTop, effectiveBottom, layoutActive, collapseStep));
+					if (layoutActive) {
+						activeLayoutCount++;
 					}
 				}
 			}
@@ -691,8 +725,9 @@ public class WaypointListScreen extends Screen {
 			y += listSpacing;
 		}
 
-		double fullHeight = count * listSpacing - listRowGap;
-		layoutContentHeight = Math.max(0.0, fullHeight - totalOffset);
+		double startY = listTop - listScroll;
+		double endY = y - compress;
+		layoutContentHeight = Math.max(0.0, (endY - startY) - listRowGap);
 	}
 
 	private WaypointMenuNavigation.State nav() {
@@ -7795,75 +7830,70 @@ public class WaypointListScreen extends Screen {
 		int clipRight = listLeft + listWidth;
 		int clipBottom = listTop + listHeight;
 		guiGraphics.enableScissor(sc(clipLeft), sc(clipTop), scCeil(clipRight), scCeil(clipBottom));
-		ensureLayoutCache();
-		int contentHeight = (int) Math.round(layoutContentHeight);
-		double clamped = clampListScroll(listScroll, contentHeight);
-		if (clamped != listScroll) {
-			listScroll = clamped;
+		try {
 			ensureLayoutCache();
-		}
-
-		boolean multiDragging = draggingActive
-			&& draggingEntry != null
-			&& draggingEntry.waypoint != null
-			&& dragSelectionIds.size() > 1;
-
-		DropTarget dropTarget = draggingActive ? resolveDropTarget(mouseX, mouseY) : null;
-		if (multiDragging && dropTarget != null && dropTarget.entry != null && dropTarget.entry.waypoint != null) {
-			if (dragSelectionIds.contains(dropTarget.entry.waypoint.getId())) {
-				dropTarget = null;
-			}
-		}
-		DragIntentState dragState = draggingActive ? resolveDragIntent(dropTarget, mouseX, mouseY, multiDragging) : new DragIntentState(DragIntent.NONE, null, false, null, 0);
-		ListEntry dropTargetEntry = dragState.target != null ? dragState.target.entry : null;
-		boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null;
-		boolean showDropInto = dragState.intent == DragIntent.DROP_INTO;
-		boolean showInvalid = dragState.intent == DragIntent.INVALID;
-		long nowMs = System.currentTimeMillis();
-		if (layoutRowTops == null) {
-			if (listEntries.isEmpty()) {
-				guiGraphics.drawString(this.font, Component.literal("No waypoints yet"), listLeft + 8, listTop + 6, 0xFFAAAAAA, false);
-			}
-			guiGraphics.disableScissor();
-			renderListScrollbar(guiGraphics);
-			return;
-		}
-		for (int i = 0; i < listEntries.size(); i++) {
-			ListEntry entry = listEntries.get(i);
-			if (entry == null) {
-				continue;
-			}
-			double baseY = layoutRowTops[i];
-			if (baseY + listRowHeight < listTop || baseY > listTop + listHeight) {
-				continue;
+			int contentHeight = (int) Math.round(layoutContentHeight);
+			double clamped = clampListScroll(listScroll, contentHeight);
+			if (clamped != listScroll) {
+				listScroll = clamped;
+				ensureLayoutCache();
 			}
 
-			float entryAnim = layoutRowReveal != null && i < layoutRowReveal.length ? layoutRowReveal[i] : 1.0f;
-			if (!entry.folderHeader && !entry.groupHeader && entryAnim <= 0.0f) {
-				continue;
-			}
-			int animOffset = (int) Math.round((1.0f - entryAnim) * 6.0f);
-			int drawY = (int) Math.round(baseY - animOffset);
-			boolean hovered = isMouseOverList(mouseX, mouseY) && mouseY >= drawY && mouseY <= drawY + listRowHeight;
-			boolean isSelected = selected != null && selected.getId().equals(entry.waypoint.getId());
-			boolean isMulti = multiSelectedIds.contains(entry.waypoint.getId());
-			boolean isDragging = draggingActive && draggingEntry != null && (multiDragging
-				? multiSelectedIds.contains(entry.waypoint.getId())
-				: draggingEntry.waypoint.getId().equals(entry.waypoint.getId()));
-			boolean isDropTarget = dropTargetEntry != null && dropTargetEntry.waypoint.getId().equals(entry.waypoint.getId());
-			boolean inMarquee = marqueeDragging && rowIntersectsMarquee(drawY);
+			boolean multiDragging = draggingActive
+				&& draggingEntry != null
+				&& draggingEntry.waypoint != null
+				&& dragSelectionIds.size() > 1;
 
-			boolean dropSuccess = (nowMs - lastDropSuccessAtMs) < 260L && lastDropSuccessIds.contains(entry.waypoint.getId());
-			boolean dropRejected = (nowMs - lastDropRejectedAtMs) < 280L && lastDropRejectedIds.contains(entry.waypoint.getId());
-			int rowOffsetX = 0;
-			if (dropRejected) {
-				double t = (nowMs - lastDropRejectedAtMs) / 280.0;
-				double amp = Math.max(0.0, 4.0 * (1.0 - t));
-				rowOffsetX = (int) Math.round(Math.sin(t * Math.PI * 6.0) * amp);
+			DropTarget dropTarget = draggingActive ? resolveDropTarget(mouseX, mouseY) : null;
+			if (multiDragging && dropTarget != null && dropTarget.entry != null && dropTarget.entry.waypoint != null) {
+				if (dragSelectionIds.contains(dropTarget.entry.waypoint.getId())) {
+					dropTarget = null;
+				}
 			}
+			DragIntentState dragState = draggingActive ? resolveDragIntent(dropTarget, mouseX, mouseY, multiDragging) : new DragIntentState(DragIntent.NONE, null, false, null, 0);
+			ListEntry dropTargetEntry = dragState.target != null ? dragState.target.entry : null;
+			boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null;
+			boolean showDropInto = dragState.intent == DragIntent.DROP_INTO;
+			boolean showInvalid = dragState.intent == DragIntent.INVALID;
+			long nowMs = System.currentTimeMillis();
 
-			int rowLeft = listLeft + rowOffsetX;
-			int rowRight = rowLeft + listWidth;
+			if (layoutRowTops != null) {
+				for (int i = 0; i < listEntries.size(); i++) {
+					ListEntry entry = listEntries.get(i);
+					if (entry == null) {
+						continue;
+					}
+					double baseY = layoutRowTops[i];
+					if (baseY + listRowHeight < listTop || baseY > listTop + listHeight) {
+						continue;
+					}
+
+					float entryAnim = layoutRowReveal != null && i < layoutRowReveal.length ? layoutRowReveal[i] : 1.0f;
+					if (!entry.folderHeader && !entry.groupHeader && entryAnim <= 0.0f) {
+						continue;
+					}
+					int animOffset = (int) Math.round((1.0f - entryAnim) * 6.0f);
+					int drawY = (int) Math.round(baseY - animOffset);
+					boolean hovered = isMouseOverList(mouseX, mouseY) && mouseY >= drawY && mouseY <= drawY + listRowHeight;
+					boolean isSelected = selected != null && selected.getId().equals(entry.waypoint.getId());
+					boolean isMulti = multiSelectedIds.contains(entry.waypoint.getId());
+					boolean isDragging = draggingActive && draggingEntry != null && (multiDragging
+						? multiSelectedIds.contains(entry.waypoint.getId())
+						: draggingEntry.waypoint.getId().equals(entry.waypoint.getId()));
+					boolean isDropTarget = dropTargetEntry != null && dropTargetEntry.waypoint.getId().equals(entry.waypoint.getId());
+					boolean inMarquee = marqueeDragging && rowIntersectsMarquee(drawY);
+
+					boolean dropSuccess = (nowMs - lastDropSuccessAtMs) < 260L && lastDropSuccessIds.contains(entry.waypoint.getId());
+					boolean dropRejected = (nowMs - lastDropRejectedAtMs) < 280L && lastDropRejectedIds.contains(entry.waypoint.getId());
+					int rowOffsetX = 0;
+					if (dropRejected) {
+						double t = (nowMs - lastDropRejectedAtMs) / 280.0;
+						double amp = Math.max(0.0, 4.0 * (1.0 - t));
+						rowOffsetX = (int) Math.round(Math.sin(t * Math.PI * 6.0) * amp);
+					}
+
+					int rowLeft = listLeft + rowOffsetX;
+					int rowRight = rowLeft + listWidth;
 
 			double clipRowTop = layoutRowClipTops != null && i < layoutRowClipTops.length ? layoutRowClipTops[i] : clipTop;
 			double clipRowBottom = layoutRowClipBottoms != null && i < layoutRowClipBottoms.length ? layoutRowClipBottoms[i] : clipBottom;
@@ -8036,27 +8066,29 @@ public class WaypointListScreen extends Screen {
 			}
 		}
 
-		if (showInsertionLine && dragState.target != null) {
-			int lineY = dragState.target.dropAfter ? (dragState.rowY + listRowHeight) : dragState.rowY;
-			int lineX0 = listLeft + 6;
-			int lineX1 = listLeft + listWidth - 6;
-			guiGraphics.fill(lineX0, lineY, lineX1, lineY + 1, 0xFF8AD7FF);
-			guiGraphics.fill(lineX0, lineY - 1, lineX1, lineY, 0x804C9AFF);
-		}
+				if (showInsertionLine && dragState.target != null) {
+					int lineY = dragState.target.dropAfter ? (dragState.rowY + listRowHeight) : dragState.rowY;
+					int lineX0 = listLeft + 6;
+					int lineX1 = listLeft + listWidth - 6;
+					guiGraphics.fill(lineX0, lineY, lineX1, lineY + 1, 0xFF8AD7FF);
+					guiGraphics.fill(lineX0, lineY - 1, lineX1, lineY, 0x804C9AFF);
+				}
 
-		if (marqueeDragging) {
-			renderMarquee(guiGraphics);
-		}
+				if (marqueeDragging) {
+					renderMarquee(guiGraphics);
+				}
 
-		if (draggingActive && draggingEntry != null) {
-			renderDragPreview(guiGraphics, mouseX, mouseY, draggingEntry, multiDragging, showInvalid);
-		}
+				if (draggingActive && draggingEntry != null) {
+					renderDragPreview(guiGraphics, mouseX, mouseY, draggingEntry, multiDragging, showInvalid);
+				}
+			}
 
-		if (listEntries.isEmpty()) {
-			guiGraphics.drawString(this.font, Component.literal("No waypoints yet"), listLeft + 8, listTop + 6, 0xFFAAAAAA, false);
+			if (listEntries.isEmpty()) {
+				guiGraphics.drawString(this.font, Component.literal("No waypoints yet"), listLeft + 8, listTop + 6, 0xFFAAAAAA, false);
+			}
+		} finally {
+			guiGraphics.disableScissor();
 		}
-
-		guiGraphics.disableScissor();
 		renderListScrollbar(guiGraphics);
 	}
 

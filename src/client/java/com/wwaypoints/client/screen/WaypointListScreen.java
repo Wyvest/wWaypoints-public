@@ -2172,6 +2172,13 @@ public class WaypointListScreen extends Screen {
 		return (a, b) -> {
 			String nameA = a != null ? a.getName() : "";
 			String nameB = b != null ? b.getName() : "";
+			nameA = nameA != null ? nameA.trim() : "";
+			nameB = nameB != null ? nameB.trim() : "";
+			boolean emptyA = nameA.isEmpty();
+			boolean emptyB = nameB.isEmpty();
+			if (emptyA != emptyB) {
+				return emptyA ? -1 : 1;
+			}
 			int cmp = compareNaturalText(nameA, nameB);
 			if (cmp != 0) {
 				return cmp;

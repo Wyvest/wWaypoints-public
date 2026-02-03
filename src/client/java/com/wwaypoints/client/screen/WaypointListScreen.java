@@ -4256,11 +4256,12 @@ public class WaypointListScreen extends Screen {
 			: new DragIntentState(DragIntent.NONE, null, false, null, 0);
 
 		boolean invalid = dragState.intent == DragIntent.INVALID || containerState.intent == DragIntent.INVALID;
+		boolean greenActive = !invalid && inMoveIntoZone && containerState.intent == DragIntent.DROP_INTO;
 		DropMode mode;
 		String invalidReason = containerState.invalidReason != null ? containerState.invalidReason : dragState.invalidReason;
 		if (invalid) {
 			mode = DropMode.INVALID;
-		} else if (inMoveIntoZone && containerState.intent == DragIntent.DROP_INTO) {
+		} else if (greenActive) {
 			mode = DropMode.MOVE_INTO;
 		} else if (dragState.intent == DragIntent.REORDER) {
 			mode = DropMode.REORDER;
@@ -4268,7 +4269,7 @@ public class WaypointListScreen extends Screen {
 			mode = DropMode.NONE;
 		}
 
-		return new ResolvedDropTarget(mode, dragState.target, dragState.rowY, hoveredContainer, invalidReason);
+		return new ResolvedDropTarget(mode, dragState.target, dragState.rowY, hoveredContainer, invalidReason, greenActive);
 	}
 
 	private DragIntentState resolveDragIntent(DropTarget dropTarget, double mouseX, double mouseY, boolean multiDragging) {
@@ -7131,7 +7132,8 @@ public class WaypointListScreen extends Screen {
 					? currentDropTarget
 					: computeDropTarget(event.x(), event.y(), multiDragging);
 				DropTarget dropTarget = resolved != null ? resolved.target : null;
-				DropMode dropMode = resolved != null ? resolved.mode : DropMode.NONE;
+				boolean greenActive = resolved != null && resolved.greenActive;
+				DropMode dropMode = greenActive ? DropMode.MOVE_INTO : (resolved != null ? resolved.mode : DropMode.NONE);
 				DragIntent dragIntent = switch (dropMode) {
 					case MOVE_INTO -> DragIntent.DROP_INTO;
 					case REORDER -> DragIntent.REORDER;
@@ -7146,7 +7148,7 @@ public class WaypointListScreen extends Screen {
 						warnSortOverrideIfNeeded();
 					}
 					if (dragState.intent != DragIntent.INVALID && dragState.intent != DragIntent.NONE) {
-						changed = handleDropMulti(draggingEntry, dropTarget.entry, dropTarget.dropAfter, event.x(), event.y(), dropMode == DropMode.MOVE_INTO);
+						changed = handleDropMulti(draggingEntry, dropTarget.entry, dropTarget.dropAfter, event.x(), event.y(), greenActive);
 					}
 				} else if (isRootScope() && isEmptyListSpaceDrop(event.x(), event.y())
 					&& (dragSelectionGroupId != null || dragSelectionFolderId != null)) {
@@ -8437,12 +8439,13 @@ public class WaypointListScreen extends Screen {
 			boolean sortAllowsPrecision = isCustomSortOrder();
 			boolean reorderAllowedBySort = sortAllowsPrecision || (dragSelectionHasFolder && isRootScope());
 			boolean sortedMode = !sortAllowsPrecision;
-			DropMode dropMode = resolved != null ? resolved.mode : DropMode.NONE;
+			boolean greenActive = resolved != null && resolved.greenActive;
+			DropMode dropMode = greenActive ? DropMode.MOVE_INTO : (resolved != null ? resolved.mode : DropMode.NONE);
 			ListEntry dropTargetEntry = dropTarget != null ? dropTarget.entry : null;
 			ListEntry blockTargetEntry = hoveredContainer != null ? hoveredContainer : dropTargetEntry;
 			boolean targetIsContainer = blockTargetEntry != null && (blockTargetEntry.folderHeader || blockTargetEntry.groupHeader);
 			boolean showInvalid = dropMode == DropMode.INVALID;
-			boolean showDropInto = dropMode == DropMode.MOVE_INTO;
+			boolean showDropInto = greenActive;
 			boolean showDropIntoIntentOnly = showDropInto && sortedMode;
 			boolean blockInvalid = showInvalid && targetIsContainer;
 			boolean blockMoveInto = !blockInvalid && showDropInto && targetIsContainer;
@@ -8506,7 +8509,7 @@ public class WaypointListScreen extends Screen {
 				}
 			}
 			if (DEBUG_DROP_TARGET && draggingActive && resolved != null) {
-				String label = "DROP: " + resolved.mode;
+				String label = resolved.greenActive ? "DROP MODE: INTO" : "DROP MODE: REORDER";
 				guiGraphics.drawString(this.font, Component.literal(label), mouseX + 12, mouseY + 12, 0xFFB7E8FF, false);
 			}
 
@@ -9484,7 +9487,7 @@ public class WaypointListScreen extends Screen {
 	private record DragIntentState(DragIntent intent, DropTarget target, boolean moveInto, String invalidReason, int rowY) {
 	}
 
-	private record ResolvedDropTarget(DropMode mode, DropTarget target, int rowY, ListEntry containerEntry, String invalidReason) {
+	private record ResolvedDropTarget(DropMode mode, DropTarget target, int rowY, ListEntry containerEntry, String invalidReason, boolean greenActive) {
 	}
 
 	private static final class CreateExitConfirmScreen extends Screen {

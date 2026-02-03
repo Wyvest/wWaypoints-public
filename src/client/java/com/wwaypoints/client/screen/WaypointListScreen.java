@@ -8349,8 +8349,10 @@ public class WaypointListScreen extends Screen {
 			boolean showDropIntoIntentOnly = showDropInto && sortedMode;
 			boolean blockInvalid = showInvalid && targetIsContainer;
 			boolean blockMoveInto = !blockInvalid && showDropInto && sortedMode && targetIsContainer;
-			boolean blockHighlightActive = blockInvalid || blockMoveInto;
+			boolean blockHighlightActive = sortedMode && (blockInvalid || blockMoveInto);
 			boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null && reorderAllowedBySort && !blockHighlightActive;
+			boolean showPreciseInvalid = sortAllowsPrecision && showInvalid && targetIsContainer;
+			boolean showPreciseMoveInto = sortAllowsPrecision && showDropInto && targetIsContainer;
 			long nowMs = System.currentTimeMillis();
 			if (blockHighlightActive && layoutRowTops != null && blockTargetEntry != null) {
 				int targetIndex = listEntries.indexOf(blockTargetEntry);
@@ -8464,7 +8466,11 @@ public class WaypointListScreen extends Screen {
 					}
 
 			int bg = 0;
-					if (showInvalidRow && isDropTarget) {
+					if (showPreciseInvalid && isDropTarget) {
+						bg = 0x1F3B0E0E;
+					} else if (showPreciseMoveInto && isDropTarget) {
+						bg = 0x1C2A3D33;
+					} else if (showInvalidRow && isDropTarget) {
 						bg = 0x663B0E0E;
 					} else if (showDropIntoRow && isDropTarget) {
 						bg = showDropIntoIntentOnly ? 0x1F2C3C31 : 0x263A4C3C;
@@ -8491,7 +8497,15 @@ public class WaypointListScreen extends Screen {
 				guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + 1, border);
 				guiGraphics.fill(rowLeft + 1, drawY + listRowHeight - 1, rowRight - 1, drawY + listRowHeight, border);
 			}
-					if (showDropIntoRow && isDropTarget && !showDropIntoIntentOnly) {
+					if (showPreciseInvalid && isDropTarget) {
+						int border = scaleAlpha(0x805A2A2A, entryAnim);
+						guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + 1, border);
+						guiGraphics.fill(rowLeft + 1, drawY + listRowHeight - 1, rowRight - 1, drawY + listRowHeight, border);
+					} else if (showPreciseMoveInto && isDropTarget) {
+						int border = scaleAlpha(0x706FB0A0, entryAnim);
+						guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + 1, border);
+						guiGraphics.fill(rowLeft + 1, drawY + listRowHeight - 1, rowRight - 1, drawY + listRowHeight, border);
+					} else if (showDropIntoRow && isDropTarget && !showDropIntoIntentOnly) {
 						int border = scaleAlpha(0x6A7FB0A0, entryAnim);
 						guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + 1, border);
 						guiGraphics.fill(rowLeft + 1, drawY + listRowHeight - 1, rowRight - 1, drawY + listRowHeight, border);

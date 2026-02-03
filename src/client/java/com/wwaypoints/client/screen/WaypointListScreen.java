@@ -8184,13 +8184,40 @@ public class WaypointListScreen extends Screen {
 			}
 			boolean sortAllowsPrecision = isCustomSortOrder();
 			boolean reorderAllowedBySort = sortAllowsPrecision || (dragSelectionHasFolder && isRootScope());
+			boolean sortedMode = !sortAllowsPrecision;
 			DragIntentState dragState = draggingActive ? resolveDragIntent(dropTarget, mouseX, mouseY, multiDragging) : new DragIntentState(DragIntent.NONE, null, false, null, 0);
 			ListEntry dropTargetEntry = dragState.target != null ? dragState.target.entry : null;
-			boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null && reorderAllowedBySort;
-			boolean showDropInto = dragState.intent == DragIntent.DROP_INTO;
-			boolean showDropIntoIntentOnly = showDropInto && !sortAllowsPrecision;
+			boolean targetIsContainer = dropTargetEntry != null && (dropTargetEntry.folderHeader || dropTargetEntry.groupHeader);
 			boolean showInvalid = dragState.intent == DragIntent.INVALID;
+			boolean showDropInto = dragState.intent == DragIntent.DROP_INTO;
+			boolean showDropIntoIntentOnly = showDropInto && sortedMode;
+			boolean blockInvalid = showInvalid && targetIsContainer;
+			boolean blockMoveInto = !blockInvalid && showDropInto && sortedMode && targetIsContainer;
+			boolean blockHighlightActive = blockInvalid || blockMoveInto;
+			boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null && reorderAllowedBySort && !blockHighlightActive;
 			long nowMs = System.currentTimeMillis();
+			if (blockHighlightActive && layoutRowTops != null && dropTargetEntry != null) {
+				int targetIndex = listEntries.indexOf(dropTargetEntry);
+				if (targetIndex >= 0 && targetIndex < listEntries.size()) {
+					int baseIndent = dropTargetEntry.indent;
+					int endIndex = targetIndex;
+					for (int i = targetIndex + 1; i < listEntries.size(); i++) {
+						ListEntry entry = listEntries.get(i);
+						if (entry == null || entry.indent <= baseIndent) {
+							break;
+						}
+						endIndex = i;
+					}
+					double top = layoutRowTops[targetIndex];
+					double bottom = layoutRowTops[endIndex] + listRowHeight;
+					int y0 = (int) Math.max(top, listTop);
+					int y1 = (int) Math.min(bottom, listTop + listHeight);
+					if (y1 > y0) {
+						int color = blockInvalid ? 0x663B0E0E : 0x203A4C3C;
+						guiGraphics.fill(listLeft + 1, y0, listLeft + listWidth - 1, y1, color);
+					}
+				}
+			}
 
 			if (layoutRowTops != null) {
 				for (int i = 0; i < listEntries.size(); i++) {
@@ -8216,6 +8243,8 @@ public class WaypointListScreen extends Screen {
 						? multiSelectedIds.contains(entry.waypoint.getId())
 						: draggingEntry.waypoint.getId().equals(entry.waypoint.getId()));
 					boolean isDropTarget = dropTargetEntry != null && dropTargetEntry.waypoint.getId().equals(entry.waypoint.getId());
+					boolean showInvalidRow = showInvalid && !blockHighlightActive;
+					boolean showDropIntoRow = showDropInto && !blockHighlightActive;
 					boolean inMarquee = marqueeDragging && rowIntersectsMarquee(drawY);
 
 					boolean dropSuccess = (nowMs - lastDropSuccessAtMs) < 260L && lastDropSuccessIds.contains(entry.waypoint.getId());
@@ -8252,9 +8281,9 @@ public class WaypointListScreen extends Screen {
 					}
 
 			int bg = 0;
-					if (showInvalid && isDropTarget) {
+					if (showInvalidRow && isDropTarget) {
 						bg = 0x663B0E0E;
-					} else if (showDropInto && isDropTarget) {
+					} else if (showDropIntoRow && isDropTarget) {
 						bg = showDropIntoIntentOnly ? 0x1F2C3C31 : 0x263A4C3C;
 					} else if (isSelected) {
 						bg = 0x50335468;
@@ -8279,7 +8308,7 @@ public class WaypointListScreen extends Screen {
 				guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + 1, border);
 				guiGraphics.fill(rowLeft + 1, drawY + listRowHeight - 1, rowRight - 1, drawY + listRowHeight, border);
 			}
-					if (showDropInto && isDropTarget && !showDropIntoIntentOnly) {
+					if (showDropIntoRow && isDropTarget && !showDropIntoIntentOnly) {
 						int border = scaleAlpha(0x6A7FB0A0, entryAnim);
 						guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + 1, border);
 						guiGraphics.fill(rowLeft + 1, drawY + listRowHeight - 1, rowRight - 1, drawY + listRowHeight, border);
@@ -8304,31 +8333,31 @@ public class WaypointListScreen extends Screen {
 			int textX = rowLeft + listInnerPadding + indentPixels;
 
 			boolean filterActive = searchBox != null && !searchBox.getValue().isBlank();
-			if (entry.folderHeader) {
-				String folderId = entry.waypoint != null ? entry.waypoint.getId() : null;
-				boolean folded = (folderId != null && !filterActive && (foldedFolderIds.contains(folderId) || closingFolderIds.contains(folderId)))
-					|| isHiddenInList(entry.waypoint);
-				Identifier icon = folded ? FOLDER_CLOSED_ICON_TEX : FOLDER_OPEN_ICON_TEX;
-				int tintArgb = 0xFF000000 | (entry.waypoint.getColor() & 0xFFFFFF);
-				if (showDropInto && isDropTarget) {
-					tintArgb = brightenColor(tintArgb, 0.35f);
-				}
-				tintArgb = scaleAlpha(tintArgb, entryAnim);
+				if (entry.folderHeader) {
+					String folderId = entry.waypoint != null ? entry.waypoint.getId() : null;
+					boolean folded = (folderId != null && !filterActive && (foldedFolderIds.contains(folderId) || closingFolderIds.contains(folderId)))
+						|| isHiddenInList(entry.waypoint);
+					Identifier icon = folded ? FOLDER_CLOSED_ICON_TEX : FOLDER_OPEN_ICON_TEX;
+					int tintArgb = 0xFF000000 | (entry.waypoint.getColor() & 0xFFFFFF);
+					if (showDropIntoRow && isDropTarget) {
+						tintArgb = brightenColor(tintArgb, 0.35f);
+					}
+					tintArgb = scaleAlpha(tintArgb, entryAnim);
 				int iconW = Math.max(1, FOLDER_FOLD_BUTTON_W - 2);
 				int iconH = Math.max(1, listRowHeight - 10);
 				int iconX = textX + 1;
 				int iconY = drawY + (listRowHeight - iconH) / 2;
 				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0f, 0.0f, iconW, iconH, iconW, iconH, tintArgb);
 				textX += FOLDER_FOLD_BUTTON_W + FOLDER_ICON_TEXT_GAP;
-			} else if (entry.groupHeader) {
-				String groupId = entry.waypoint != null ? entry.waypoint.getId() : null;
-				boolean folded = (groupId != null && !filterActive && (foldedGroupIds.contains(groupId) || closingGroupIds.contains(groupId)))
-					|| isHiddenInList(entry.waypoint);
-				String glyph = folded ? ">" : "v";
-				int glyphColor = showDropInto && isDropTarget ? 0xFFEAF6FF : 0xFFB8B8B8;
-				guiGraphics.drawString(this.font, Component.literal(glyph), textX, drawY + 7, scaleAlpha(glyphColor, entryAnim), false);
-				textX += GROUP_FOLD_BUTTON_W;
-			}
+				} else if (entry.groupHeader) {
+					String groupId = entry.waypoint != null ? entry.waypoint.getId() : null;
+					boolean folded = (groupId != null && !filterActive && (foldedGroupIds.contains(groupId) || closingGroupIds.contains(groupId)))
+						|| isHiddenInList(entry.waypoint);
+					String glyph = folded ? ">" : "v";
+					int glyphColor = showDropIntoRow && isDropTarget ? 0xFFEAF6FF : 0xFFB8B8B8;
+					guiGraphics.drawString(this.font, Component.literal(glyph), textX, drawY + 7, scaleAlpha(glyphColor, entryAnim), false);
+					textX += GROUP_FOLD_BUTTON_W;
+				}
 
 			Waypoint.LabelType lt = entry.waypoint.getLabelType();
 			if (lt == Waypoint.LabelType.NONE) {
@@ -8387,7 +8416,7 @@ public class WaypointListScreen extends Screen {
 					guiGraphics.fill(strikeX0, strikeY, strikeX1, strikeY + 1, scaleAlpha(0xFF5A6068, entryAnim));
 				}
 			}
-					if (showDropInto && isDropTarget && !showDropIntoIntentOnly) {
+					if (showDropIntoRow && isDropTarget && !showDropIntoIntentOnly) {
 						String arrow = "›";
 						int arrowX = rowRight - 10;
 						if (locked && arrowX > lockX - 10) {

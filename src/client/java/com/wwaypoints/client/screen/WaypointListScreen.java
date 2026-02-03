@@ -8173,10 +8173,12 @@ public class WaypointListScreen extends Screen {
 					dropTarget = null;
 				}
 			}
+			boolean sortAllowsPrecision = isCustomSortOrder();
 			DragIntentState dragState = draggingActive ? resolveDragIntent(dropTarget, mouseX, mouseY, multiDragging) : new DragIntentState(DragIntent.NONE, null, false, null, 0);
 			ListEntry dropTargetEntry = dragState.target != null ? dragState.target.entry : null;
-			boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null;
+			boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null && sortAllowsPrecision;
 			boolean showDropInto = dragState.intent == DragIntent.DROP_INTO;
+			boolean showDropIntoIntentOnly = showDropInto && !sortAllowsPrecision;
 			boolean showInvalid = dragState.intent == DragIntent.INVALID;
 			long nowMs = System.currentTimeMillis();
 
@@ -8240,14 +8242,14 @@ public class WaypointListScreen extends Screen {
 					}
 
 			int bg = 0;
-			if (showInvalid && isDropTarget) {
-				bg = 0x663B0E0E;
-			} else if (showDropInto && isDropTarget) {
-				bg = 0x263A4C3C;
-			} else if (isSelected) {
-				bg = 0x50335468;
-			} else if (inMarquee) {
-				bg = 0x3530627A;
+					if (showInvalid && isDropTarget) {
+						bg = 0x663B0E0E;
+					} else if (showDropInto && isDropTarget) {
+						bg = showDropIntoIntentOnly ? 0x1F2C3C31 : 0x263A4C3C;
+					} else if (isSelected) {
+						bg = 0x50335468;
+					} else if (inMarquee) {
+						bg = 0x3530627A;
 			} else if (hovered) {
 				bg = 0x2A2A2A2A;
 			} else if (isMulti) {
@@ -8267,11 +8269,11 @@ public class WaypointListScreen extends Screen {
 				guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + 1, border);
 				guiGraphics.fill(rowLeft + 1, drawY + listRowHeight - 1, rowRight - 1, drawY + listRowHeight, border);
 			}
-			if (showDropInto && isDropTarget) {
-				int border = scaleAlpha(0x6A7FB0A0, entryAnim);
-				guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + 1, border);
-				guiGraphics.fill(rowLeft + 1, drawY + listRowHeight - 1, rowRight - 1, drawY + listRowHeight, border);
-			}
+					if (showDropInto && isDropTarget && !showDropIntoIntentOnly) {
+						int border = scaleAlpha(0x6A7FB0A0, entryAnim);
+						guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + 1, border);
+						guiGraphics.fill(rowLeft + 1, drawY + listRowHeight - 1, rowRight - 1, drawY + listRowHeight, border);
+					}
 
 			int indentPixels = entry.indent * 14;
 
@@ -8375,14 +8377,14 @@ public class WaypointListScreen extends Screen {
 					guiGraphics.fill(strikeX0, strikeY, strikeX1, strikeY + 1, scaleAlpha(0xFF5A6068, entryAnim));
 				}
 			}
-			if (showDropInto && isDropTarget) {
-				String arrow = "›";
-				int arrowX = rowRight - 10;
-				if (locked && arrowX > lockX - 10) {
-					arrowX = lockX - 10;
-				}
-				guiGraphics.drawString(this.font, Component.literal(arrow), arrowX, drawY + 7, scaleAlpha(0xFFB9E6C8, entryAnim), false);
-			}
+					if (showDropInto && isDropTarget && !showDropIntoIntentOnly) {
+						String arrow = "›";
+						int arrowX = rowRight - 10;
+						if (locked && arrowX > lockX - 10) {
+							arrowX = lockX - 10;
+						}
+						guiGraphics.drawString(this.font, Component.literal(arrow), arrowX, drawY + 7, scaleAlpha(0xFFB9E6C8, entryAnim), false);
+					}
 					if (locked) {
 						renderLockIcon(guiGraphics, lockX, lockY, 10, 10, entry.waypoint.getColor(), entryAnim);
 					}

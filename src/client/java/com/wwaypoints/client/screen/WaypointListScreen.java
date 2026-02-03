@@ -67,6 +67,7 @@ public class WaypointListScreen extends Screen {
 	private static final Identifier LOCK_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/lock.png");
 	private static final Identifier FOLDER_OPEN_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_open.png");
 	private static final Identifier FOLDER_CLOSED_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_closed.png");
+	private static final boolean DEBUG_FOLDER_TOP_DROP = false;
 	private static Boolean lockIconPresent;
 
 	private final List<ListEntry> listEntries = new ArrayList<>();
@@ -894,6 +895,15 @@ public class WaypointListScreen extends Screen {
 		int lastIdx = listEntries.size() - 1;
 		int lastBottom = rowTopForIndex(lastIdx) + listRowHeight;
 		return mouseY > lastBottom;
+	}
+
+	private int folderTopDropZonePx() {
+		return Math.min(22, Math.max(14, listRowHeight / 2));
+	}
+
+	private boolean isMouseOverListExtendedTop(double mouseX, double mouseY, int extraTopPx) {
+		return mouseX >= listLeft && mouseX <= listLeft + listWidth
+			&& mouseY >= listTop - extraTopPx && mouseY <= listTop + listHeight;
 	}
 
 	private List<Integer> folderIndicesInList() {
@@ -4118,7 +4128,8 @@ public class WaypointListScreen extends Screen {
 		}
 		int firstIdx = folderIndices.getFirst();
 		int firstTop = rowTopForIndex(firstIdx);
-		if (mouseY <= firstTop + (listRowHeight / 2.0)) {
+		int topZone = folderTopDropZonePx();
+		if (mouseY <= firstTop + topZone) {
 			return new DropTarget(listEntries.get(firstIdx), false);
 		}
 		for (int idx : folderIndices) {
@@ -4132,14 +4143,21 @@ public class WaypointListScreen extends Screen {
 	}
 
 	private DropTarget resolveDropTarget(double mouseX, double mouseY) {
-		if (listEntries.isEmpty() || !isMouseOverList(mouseX, mouseY)) {
+		if (listEntries.isEmpty()) {
 			return null;
 		}
 		if (draggingActive && dragSelectionHasFolder && isRootScope()) {
+			int topZone = folderTopDropZonePx();
+			if (!isMouseOverListExtendedTop(mouseX, mouseY, topZone)) {
+				return null;
+			}
 			DropTarget folderTarget = resolveFolderReorderTarget(mouseY);
 			if (folderTarget != null) {
 				return folderTarget;
 			}
+		}
+		if (!isMouseOverList(mouseX, mouseY)) {
+			return null;
 		}
 		List<Integer> folderIndices = (draggingActive && isRootScope() && !dragSelectionHasFolder)
 			? folderIndicesInList()
@@ -8361,6 +8379,22 @@ public class WaypointListScreen extends Screen {
 							int headerAlpha = Math.min(0xFF, baseAlpha + 0x22);
 							int headerColor = (headerAlpha << 24) | (baseColor & 0xFFFFFF);
 							guiGraphics.fill(listLeft + 1, hy0, listLeft + listWidth - 1, hy1, headerColor);
+						}
+					}
+				}
+			}
+			if (DEBUG_FOLDER_TOP_DROP && draggingActive && dragSelectionHasFolder && isRootScope() && layoutRowTops != null) {
+				List<Integer> folderIndices = folderIndicesInList();
+				if (!folderIndices.isEmpty()) {
+					int firstIdx = folderIndices.getFirst();
+					double top = layoutRowTops[firstIdx];
+					int zone = folderTopDropZonePx();
+					int y0 = (int) Math.max(listTop, top - zone);
+					int y1 = (int) Math.min(listTop + listHeight, top + zone);
+					if (y1 > y0) {
+						guiGraphics.fill(listLeft + 1, y0, listLeft + listWidth - 1, y1, 0x2222FF22);
+						if (mouseY <= top + zone) {
+							guiGraphics.drawString(this.font, Component.literal("TOP DROP ACTIVE"), listLeft + 6, y0 + 2, 0xFFBFFFBF, false);
 						}
 					}
 				}

@@ -4547,10 +4547,30 @@ public class WaypointListScreen extends Screen {
 		}
 		boolean useMulti = multiSelectedIds.size() > 1 && multiSelectedIds.contains(draggingEntry.waypoint.getId());
 		if (useMulti) {
+			java.util.Set<String> selectedContainerIds = new java.util.HashSet<>();
 			for (ListEntry entry : listEntries) {
 				if (entry == null || entry.waypoint == null) continue;
 				if (!multiSelectedIds.contains(entry.waypoint.getId())) continue;
-				addDragSelectionEntry(entry);
+				if (entry.folderHeader || entry.groupHeader) {
+					selectedContainerIds.add(entry.waypoint.getId());
+				}
+			}
+			java.util.ArrayDeque<DragContainerFrame> stack = new java.util.ArrayDeque<>();
+			for (ListEntry entry : listEntries) {
+				if (entry == null || entry.waypoint == null) continue;
+				while (!stack.isEmpty() && entry.indent <= stack.peek().indent) {
+					stack.pop();
+				}
+				boolean ancestorSelected = !stack.isEmpty() && stack.peek().selectedInChain;
+				if (multiSelectedIds.contains(entry.waypoint.getId())) {
+					if (!ancestorSelected) {
+						addDragSelectionEntry(entry);
+					}
+				}
+				if (entry.folderHeader || entry.groupHeader) {
+					boolean selfSelected = selectedContainerIds.contains(entry.waypoint.getId());
+					stack.push(new DragContainerFrame(entry.indent, ancestorSelected || selfSelected));
+				}
 			}
 		} else {
 			addDragSelectionEntry(draggingEntry);
@@ -5077,7 +5097,7 @@ public class WaypointListScreen extends Screen {
 			}
 			for (ListEntry entry : draggedEntries) {
 				Waypoint waypoint = entry.waypoint;
-				if (waypoint == null || waypoint.getType() == Waypoint.Type.GROUP || waypoint.getType() == Waypoint.Type.FOLDER) {
+				if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
 					continue;
 				}
 				String groupId = wWaypointsClient.waypointManager.getGroupIdForWaypoint(waypoint.getId());
@@ -9519,6 +9539,16 @@ public class WaypointListScreen extends Screen {
 			this.destructive = destructive;
 			this.colorOverride = colorOverride;
 			this.action = action;
+		}
+	}
+
+	private static final class DragContainerFrame {
+		private final int indent;
+		private final boolean selectedInChain;
+
+		private DragContainerFrame(int indent, boolean selectedInChain) {
+			this.indent = indent;
+			this.selectedInChain = selectedInChain;
 		}
 	}
 

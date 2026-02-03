@@ -8830,7 +8830,9 @@ public class WaypointListScreen extends Screen {
 		if (player == null) {
 			return false;
 		}
-		boolean hasOp = player.canUseGameMasterBlocks() || player.hasPermissions(2);
+		net.minecraft.server.permissions.PermissionSet perms = player.permissions();
+		boolean hasOp = player.canUseGameMasterBlocks()
+			|| (perms != null && perms.hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER));
 		return hasOp && (player.isCreative() || player.isSpectator());
 	}
 

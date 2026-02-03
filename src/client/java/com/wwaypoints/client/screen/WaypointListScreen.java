@@ -313,6 +313,7 @@ public class WaypointListScreen extends Screen {
 	private final java.util.ArrayDeque<UndoState> undoStack = new java.util.ArrayDeque<>();
 	private final java.util.ArrayDeque<UndoState> redoStack = new java.util.ArrayDeque<>();
 	private boolean editUndoCaptured;
+	private String editUndoKey;
 	private boolean undoHistoryLoaded;
 
 	private static final java.util.Map<String, UndoHistory> UNDO_HISTORY_BY_CONTEXT = new java.util.HashMap<>();
@@ -1541,7 +1542,7 @@ public class WaypointListScreen extends Screen {
 				String nextName = v != null ? v.trim() : "";
 				String priorName = selected.getName() != null ? selected.getName() : "";
 				if (!nextName.equals(priorName)) {
-					pushUndoStateForEditIfNeeded();
+					pushUndoStateForEditIfNeeded("name");
 					selected.setName(nextName);
 				}
 				if (selected.getType() == Waypoint.Type.CLUMP) {
@@ -3287,7 +3288,7 @@ public class WaypointListScreen extends Screen {
 		boolean changePos = !newPos.equals(selected.getPosition());
 
 		if (changeName || changePos) {
-			pushUndoStateForEditIfNeeded();
+			pushUndoStateForEditIfNeeded("paste-coords");
 			if (changeName) {
 				selected.setName(nameCandidate);
 			}
@@ -3567,6 +3568,8 @@ public class WaypointListScreen extends Screen {
 		if (zField != null) zField.setFocused(false);
 		if (searchBox != null) searchBox.setFocused(false);
 		setFocused(null);
+		editUndoCaptured = false;
+		editUndoKey = null;
 	}
 
 	private boolean isAnyTextInputFocused() {
@@ -3585,7 +3588,25 @@ public class WaypointListScreen extends Screen {
 		redoStack.clear();
 	}
 
-	private void pushUndoStateForEditIfNeeded() {
+	private void pushUndoState(UndoState state) {
+		if (state == null) {
+			return;
+		}
+		undoStack.push(state);
+		while (undoStack.size() > UNDO_LIMIT) {
+			undoStack.removeLast();
+		}
+		redoStack.clear();
+	}
+
+	private void pushUndoStateForEditIfNeeded(String key) {
+		if (key == null) {
+			key = "";
+		}
+		if (!java.util.Objects.equals(editUndoKey, key)) {
+			editUndoKey = key;
+			editUndoCaptured = false;
+		}
 		if (editUndoCaptured) {
 			return;
 		}
@@ -4560,6 +4581,7 @@ public class WaypointListScreen extends Screen {
 				return false;
 			}
 		}
+		UndoState before = captureUndoState();
 		boolean changed = false;
 
 		if (draggedWaypoint.getType() == Waypoint.Type.FOLDER) {
@@ -4786,6 +4808,7 @@ public class WaypointListScreen extends Screen {
 			return changed;
 		}
 
+		UndoState before = captureUndoState();
 		boolean changed = false;
 
 		String targetGroupId = target.groupId;
@@ -4928,6 +4951,7 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (changed) {
+			pushUndoState(before);
 			if (!isCustomSortOrder() && minecraft != null && minecraft.player != null) {
 				wWaypointsClient.waypointManager.applyWaypointMenuGroupMemberSortNow(minecraft.player.blockPosition());
 			}
@@ -4993,6 +5017,7 @@ public class WaypointListScreen extends Screen {
 			return false;
 		}
 
+		UndoState before = captureUndoState();
 		boolean changed = false;
 		for (ListEntry entry : draggedEntries) {
 			Waypoint waypoint = entry.waypoint;
@@ -5023,6 +5048,7 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (changed) {
+			pushUndoState(before);
 			if (!isCustomSortOrder() && minecraft != null && minecraft.player != null) {
 				wWaypointsClient.waypointManager.applyWaypointMenuGroupMemberSortNow(minecraft.player.blockPosition());
 			}
@@ -5041,6 +5067,7 @@ public class WaypointListScreen extends Screen {
 		if (dragSelectionInvalid) {
 			return false;
 		}
+		UndoState before = captureUndoState();
 		List<ListEntry> draggedEntries = dragSelectionIds.size() > 1
 			? getMultiDragEntriesInListOrder()
 			: (draggingEntry != null ? List.of(draggingEntry) : List.of());
@@ -5155,6 +5182,7 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (changed) {
+			pushUndoState(before);
 			if (!isCustomSortOrder() && minecraft != null && minecraft.player != null) {
 				wWaypointsClient.waypointManager.applyWaypointMenuGroupMemberSortNow(minecraft.player.blockPosition());
 			}
@@ -5769,6 +5797,7 @@ public class WaypointListScreen extends Screen {
 		if (selected.getType() == Waypoint.Type.GROUP || selected.getType() == Waypoint.Type.FOLDER || isSelectedLockedIncludingContainers()) {
 			return;
 		}
+		pushUndoStateForEditIfNeeded("label-fade");
 		if (matchesDefault) {
 			selected.clearLabelFadeRangeOverride();
 		} else {
@@ -5815,7 +5844,7 @@ public class WaypointListScreen extends Screen {
 			if (isSelectedLockedIncludingContainers()) {
 				return;
 			}
-			pushUndoStateForEditIfNeeded();
+			pushUndoStateForEditIfNeeded("color");
 			selected.setColorHsv(currentHueDeg, currentSaturation, currentValue);
 			if (selected.getType() == Waypoint.Type.CLUMP) {
 				wWaypointsClient.waypointManager.syncClumpMembersAppearance(selected.getId(), selected.getColor(), selected.getIconId());
@@ -5887,6 +5916,7 @@ public class WaypointListScreen extends Screen {
 			if (isSelectedLockedIncludingContainers()) {
 				return;
 			}
+			pushUndoStateForEditIfNeeded("icon");
 			selected.setIconId(iconId);
 			if (selected.getType() == Waypoint.Type.CLUMP) {
 				wWaypointsClient.waypointManager.syncClumpMembersAppearance(selected.getId(), selected.getColor(), selected.getIconId());
@@ -6291,7 +6321,7 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (!newPos.equals(selected.getPosition())) {
-			pushUndoStateForEditIfNeeded();
+			pushUndoStateForEditIfNeeded("coords");
 			selected.setPosition(newPos);
 		}
 		markDirty();
@@ -6421,7 +6451,7 @@ public class WaypointListScreen extends Screen {
 		}
 		float global = wWaypointsClient.getConfig().groupCollapseDistance;
 		float v = (Float.isFinite(value)) ? Math.max(0.0f, Math.min(128.0f, value)) : global;
-		pushUndoStateForEditIfNeeded();
+		pushUndoStateForEditIfNeeded("group-collapse");
 		if (Math.abs(v - global) < 0.0001f) {
 			selected.clearGroupCollapseDistanceOverride();
 		} else {
@@ -6459,6 +6489,7 @@ public class WaypointListScreen extends Screen {
 			: getCurrentEditShowDistanceEffective();
 		boolean next = !cur;
 		if (selected != null) {
+			pushUndoState();
 			if (next == global) {
 				selected.clearShowDistanceOverride();
 			} else {
@@ -6483,6 +6514,7 @@ public class WaypointListScreen extends Screen {
 			: getCurrentEditRenderThroughWallsEffective();
 		boolean next = !cur;
 		if (selected != null) {
+			pushUndoState();
 			if (next == global) {
 				selected.clearRenderThroughWallsOverride();
 			} else {
@@ -6517,6 +6549,7 @@ public class WaypointListScreen extends Screen {
 			}
 			return;
 		}
+		pushUndoStateForEditIfNeeded("outline-thickness");
 		if (Math.abs(value - global) < 0.0001f) {
 			selected.clearOutlineThicknessOverride();
 		} else {
@@ -6543,6 +6576,7 @@ public class WaypointListScreen extends Screen {
 			}
 			return;
 		}
+		pushUndoStateForEditIfNeeded("icon-scale");
 		if (Math.abs(value - global) < 0.0001f) {
 			selected.clearIconScaleOverride();
 		} else {
@@ -8168,7 +8202,7 @@ public class WaypointListScreen extends Screen {
 		int pct = Mth.clamp(value, 0, 100);
 		long now = System.currentTimeMillis();
 		if (selected != null) {
-			pushUndoStateForEditIfNeeded();
+			pushUndoStateForEditIfNeeded("fill-opacity");
 			if (pct == global) {
 				selected.clearFillOpacityPercentOverride();
 			} else {
@@ -8191,7 +8225,7 @@ public class WaypointListScreen extends Screen {
 		int pct = Mth.clamp(value, 0, 100);
 		long now = System.currentTimeMillis();
 		if (selected != null) {
-			pushUndoStateForEditIfNeeded();
+			pushUndoStateForEditIfNeeded("outline-opacity");
 			if (pct == global) {
 				selected.clearOutlineOpacityPercentOverride();
 			} else {

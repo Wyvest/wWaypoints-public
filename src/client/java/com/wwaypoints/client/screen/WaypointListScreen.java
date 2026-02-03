@@ -1548,6 +1548,7 @@ public class WaypointListScreen extends Screen {
 					wWaypointsClient.waypointManager.markClumpDisplayNamesDirty();
 				}
 				markDirty();
+				refreshListAfterNameEditIfNeeded();
 			}
 			updateActionButtons();
 		});
@@ -1989,6 +1990,14 @@ public class WaypointListScreen extends Screen {
 		};
 		showStatusToast("List is sorted by " + label + ". Switch to Custom sort to reorder.");
 		dragSortWarningShown = true;
+	}
+
+	private void refreshListAfterNameEditIfNeeded() {
+		boolean filterActive = searchBox != null && !searchBox.getValue().isBlank();
+		if (currentSortOrder() == WwConfig.WaypointMenuSortOrder.ALPHABETICAL || filterActive) {
+			applySearchFilter();
+			rebuildList();
+		}
 	}
 
 	private BlockPos currentPlayerPos() {
@@ -8174,9 +8183,10 @@ public class WaypointListScreen extends Screen {
 				}
 			}
 			boolean sortAllowsPrecision = isCustomSortOrder();
+			boolean reorderAllowedBySort = sortAllowsPrecision || (dragSelectionHasFolder && isRootScope());
 			DragIntentState dragState = draggingActive ? resolveDragIntent(dropTarget, mouseX, mouseY, multiDragging) : new DragIntentState(DragIntent.NONE, null, false, null, 0);
 			ListEntry dropTargetEntry = dragState.target != null ? dragState.target.entry : null;
-			boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null && sortAllowsPrecision;
+			boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null && reorderAllowedBySort;
 			boolean showDropInto = dragState.intent == DragIntent.DROP_INTO;
 			boolean showDropIntoIntentOnly = showDropInto && !sortAllowsPrecision;
 			boolean showInvalid = dragState.intent == DragIntent.INVALID;

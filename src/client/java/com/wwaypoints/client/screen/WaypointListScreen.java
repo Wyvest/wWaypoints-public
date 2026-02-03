@@ -8823,8 +8823,14 @@ public class WaypointListScreen extends Screen {
 		if (this.minecraft == null || this.minecraft.player == null || this.minecraft.player.connection == null) {
 			return false;
 		}
-		return (this.minecraft.player.isCreative() || this.minecraft.player.isSpectator())
-			&& this.minecraft.player.canUseGameMasterBlocks();
+		return canTeleportWithCurrentPlayer(this.minecraft.player);
+	}
+
+	private static boolean canTeleportWithCurrentPlayer(net.minecraft.client.player.LocalPlayer player) {
+		if (player == null) {
+			return false;
+		}
+		return player.canUseGameMasterBlocks() && (player.isCreative() || player.isSpectator());
 	}
 
 	private static Waypoint getTeleportContextTarget(ListEntry entry, List<Waypoint> selection) {

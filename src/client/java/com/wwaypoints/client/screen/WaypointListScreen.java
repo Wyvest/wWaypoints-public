@@ -8130,41 +8130,48 @@ public class WaypointListScreen extends Screen {
 		return true;
 	}
 
+	private void renderModeHeader(GuiGraphics guiGraphics, boolean createMode, String body) {
+		String title = createMode ? "CREATE MODE" : "EDIT MODE";
+		int accentRgb = createMode ? 0x5A8D9A : 0xA3814F;
+		int titleColor = GlassyTheme.TEXT;
+		int subtitleColor = (0xCC << 24) | accentRgb;
+		int lineColor = (0x40 << 24) | accentRgb;
+		float titleScale = 1.05f;
+
+		int x = detailsLeft;
+		int y = modeHintY;
+		int titleWidth = this.font.width(title);
+		int lineWidth = Math.round(titleWidth * titleScale);
+		int lineY = y + this.font.lineHeight + 1;
+
+		guiGraphics.pose().pushPose();
+		guiGraphics.pose().translate(x, y, 0.0f);
+		guiGraphics.pose().scale(titleScale, titleScale, 1.0f);
+		guiGraphics.drawString(this.font, Component.literal(title), 0, 0, titleColor, false);
+		guiGraphics.pose().popPose();
+
+		guiGraphics.fill(x, lineY, x + lineWidth, lineY + 1, lineColor);
+		guiGraphics.drawString(this.font, Component.literal(body), x, y + 10, subtitleColor, false);
+	}
+
 	private void renderModeHint(GuiGraphics guiGraphics) {
 		if (multiSelectedIds.size() > 1) {
 			return;
 		}
 		boolean createMode = selected == null;
-		String title;
 		String body;
 		if (createMode) {
-			title = "CREATE MODE";
 			body = "Enter name + coords, then press Create Waypoint";
 		} else if (selected.getType() == Waypoint.Type.CLUMP) {
-			title = "EDIT MODE";
 			body = "Clumps are multiple blocks; color/icon apply to members";
 		} else if (selected.getType() == Waypoint.Type.FOLDER) {
-			title = "EDIT MODE";
 			body = "Folders hold waypoints, groups, and clumps";
 		} else if (selected.getType() == Waypoint.Type.GROUP) {
-			title = "EDIT MODE";
 			body = "Groups are folders; right-click to add/remove";
 		} else {
-			title = "EDIT MODE";
 			body = "Changes auto-save; use New Waypoint to start fresh";
 		}
-		int accent = createMode ? 0xFF4CA8C8 : 0xFFCA8A3A;
-		int highlight = createMode ? 0x302E7FA0 : 0x30C17B2E;
-		int textW = this.font.width(title);
-		int barPadX = 4;
-		int barPadY = 2;
-		int barX = detailsLeft - barPadX;
-		int barY = modeHintY - barPadY;
-		int barW = textW + (barPadX * 2);
-		int barH = 10 + (barPadY * 2);
-		guiGraphics.fill(barX, barY, barX + barW, barY + barH, highlight);
-		guiGraphics.drawString(this.font, Component.literal(title), detailsLeft, modeHintY, accent, false);
-		guiGraphics.drawString(this.font, Component.literal(body), detailsLeft, modeHintY + 10, HINT_TEXT_RGB, false);
+		renderModeHeader(guiGraphics, createMode, body);
 	}
 
 	private void renderNamePlaceholder(GuiGraphics guiGraphics) {

@@ -4579,9 +4579,6 @@ public class WaypointListScreen extends Screen {
 			if (dragSelectionHasFolder && (dragSelectionHasGroup || dragSelectionHasLeaf)) {
 				dragSelectionInvalid = true;
 			}
-			if (dragSelectionMixedContainers) {
-				dragSelectionInvalid = true;
-			}
 		}
 	}
 
@@ -4615,11 +4612,13 @@ public class WaypointListScreen extends Screen {
 			dragSelectionGroupId = parentGroupId;
 		} else if (!java.util.Objects.equals(dragSelectionGroupId, parentGroupId)) {
 			dragSelectionMixedContainers = true;
+			dragSelectionGroupId = null;
 		}
 		if (dragSelectionFolderId == null) {
 			dragSelectionFolderId = parentFolderId;
 		} else if (!java.util.Objects.equals(dragSelectionFolderId, parentFolderId)) {
 			dragSelectionMixedContainers = true;
+			dragSelectionFolderId = null;
 		}
 	}
 

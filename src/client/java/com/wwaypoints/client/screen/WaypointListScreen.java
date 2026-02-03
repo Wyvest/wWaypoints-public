@@ -4116,6 +4116,11 @@ public class WaypointListScreen extends Screen {
 		if (folderIndices.isEmpty()) {
 			return null;
 		}
+		int firstIdx = folderIndices.getFirst();
+		int firstTop = rowTopForIndex(firstIdx);
+		if (mouseY <= firstTop + (listRowHeight / 2.0)) {
+			return new DropTarget(listEntries.get(firstIdx), false);
+		}
 		for (int idx : folderIndices) {
 			int rowY = rowTopForIndex(idx);
 			if (mouseY <= rowY + (listRowHeight / 2.0)) {

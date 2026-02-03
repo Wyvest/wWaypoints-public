@@ -8132,23 +8132,23 @@ public class WaypointListScreen extends Screen {
 
 	private void renderModeHeaderBar(GuiGraphics guiGraphics, boolean createMode, String helperText) {
 		String title = createMode ? "Create waypoint" : "Edit waypoint";
-		String pill = createMode ? "CREATE" : "EDIT";
-		int accentRgb = createMode ? 0x5C8E9C : 0xA07A46;
+		String modeTag = createMode ? "CREATE" : "EDIT";
+		int accentRgb = createMode ? 0x5E8FA3 : 0xA0835A;
 		int titleColor = GlassyTheme.TEXT;
-		int helperColor = (0xB8 << 24) | accentRgb;
-		int pillText = 0xFF000000 | accentRgb;
-		int pillBg = (0x38 << 24) | accentRgb;
-		int pillBorder = (0x70 << 24) | accentRgb;
-		int barBg = 0x14000000;
-		float titleScale = 1.04f;
+		int helperColor = (0xB0 << 24) | accentRgb;
+		int tagColor = (0xCC << 24) | accentRgb;
+		int barBg = 0x10000000;
+		int stripeColor = (0xB0 << 24) | accentRgb;
+		float titleScale = 1.03f;
 
 		int barX = detailsLeft;
 		int barY = modeHintY;
 		int barW = detailsWidth;
 		int barH = modeHintHeight;
 		guiGraphics.fill(barX, barY, barX + barW, barY + barH, barBg);
+		guiGraphics.fill(barX, barY, barX + 2, barY + barH, stripeColor);
 
-		int padX = 6;
+		int padX = 8;
 		int titleX = barX + padX;
 		int titleY = barY + 3;
 
@@ -8161,16 +8161,10 @@ public class WaypointListScreen extends Screen {
 		int helperY = titleY + this.font.lineHeight + 1;
 		guiGraphics.drawString(this.font, Component.literal(helperText), titleX, helperY, helperColor, false);
 
-		int pillTextW = this.font.width(pill);
-		int pillPadX = 6;
-		int pillPadY = 2;
-		int pillW = pillTextW + pillPadX * 2;
-		int pillH = this.font.lineHeight + pillPadY * 2;
-		int pillX = barX + barW - padX - pillW;
-		int pillY = barY + Math.max(0, (barH - pillH) / 2);
-		guiGraphics.fill(pillX, pillY, pillX + pillW, pillY + pillH, pillBg);
-		guiGraphics.renderOutline(pillX, pillY, pillW, pillH, pillBorder);
-		guiGraphics.drawString(this.font, Component.literal(pill), pillX + pillPadX, pillY + pillPadY, pillText, false);
+		int tagW = this.font.width(modeTag);
+		int tagX = barX + barW - padX - tagW;
+		int tagY = barY + Math.max(0, (barH - this.font.lineHeight) / 2);
+		guiGraphics.drawString(this.font, Component.literal(modeTag), tagX, tagY, tagColor, false);
 	}
 
 	private void renderModeHint(GuiGraphics guiGraphics) {

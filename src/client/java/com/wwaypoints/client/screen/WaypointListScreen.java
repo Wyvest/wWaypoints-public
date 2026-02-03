@@ -270,6 +270,7 @@ public class WaypointListScreen extends Screen {
 	private boolean marqueeActive;
 	private boolean marqueeDragging;
 	private boolean refreshRequested;
+	private boolean undoRedoHeld;
 
 	private enum DetailsColumn {
 		BLOCK,
@@ -7506,10 +7507,13 @@ public class WaypointListScreen extends Screen {
 					}
 				}
 				if (event.key() == GLFW.GLFW_KEY_Z) {
-					if (isShiftHeld()) {
-						redo();
-					} else {
-						undo();
+					if (!undoRedoHeld) {
+						undoRedoHeld = true;
+						if (isShiftHeld()) {
+							redo();
+						} else {
+							undo();
+						}
 					}
 					return true;
 				}
@@ -7524,6 +7528,17 @@ public class WaypointListScreen extends Screen {
 			return true;
 		}
 		return false;
+	}
+
+	@Override
+	public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
+		if (event != null) {
+			int key = event.key();
+			if (key == GLFW.GLFW_KEY_Z || key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL) {
+				undoRedoHeld = false;
+			}
+		}
+		return super.keyReleased(event);
 	}
 
 	private boolean isCreateDraftInProgress() {

@@ -4890,6 +4890,7 @@ public class WaypointListScreen extends Screen {
 		}
 
 		if (changed) {
+			pushUndoState(before);
 			if (!isCustomSortOrder() && minecraft != null && minecraft.player != null) {
 				wWaypointsClient.waypointManager.applyWaypointMenuGroupMemberSortNow(minecraft.player.blockPosition());
 			}
@@ -4961,6 +4962,7 @@ public class WaypointListScreen extends Screen {
 			if (wantsMoveInto) {
 				return false;
 			}
+			UndoState before = captureUndoState();
 			boolean changed = false;
 			String anchorId = target.waypoint.getId();
 			if (dropAfter) {
@@ -4980,6 +4982,7 @@ public class WaypointListScreen extends Screen {
 				}
 			}
 			if (changed) {
+				pushUndoState(before);
 				if (!isCustomSortOrder() && minecraft != null && minecraft.player != null) {
 					wWaypointsClient.waypointManager.applyWaypointMenuGroupMemberSortNow(minecraft.player.blockPosition());
 				}

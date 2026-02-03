@@ -8132,25 +8132,26 @@ public class WaypointListScreen extends Screen {
 
 	private void renderModeHeaderBar(GuiGraphics guiGraphics, boolean createMode, String helperText) {
 		String title = createMode ? "Create waypoint" : "Edit waypoint";
-		String modeTag = createMode ? "CREATE" : "EDIT";
-		int accentRgb = createMode ? 0x5E8FA3 : 0xA0835A;
+		int accentRgb = createMode ? 0x4FA3E2 : 0xE0A353;
 		int titleColor = GlassyTheme.TEXT;
-		int helperColor = (0xB0 << 24) | accentRgb;
-		int tagColor = (0xCC << 24) | accentRgb;
-		int barBg = 0x10000000;
-		int stripeColor = (0xB0 << 24) | accentRgb;
-		float titleScale = 1.03f;
+		int helperColor = (0xA8 << 24) | accentRgb;
+		int barBg = 0x14000000;
+		int stripeColor = (0xC0 << 24) | accentRgb;
+		int underlineColor = (0x6A << 24) | accentRgb;
+		float titleScale = 1.12f;
 
 		int barX = detailsLeft;
 		int barY = modeHintY;
 		int barW = detailsWidth;
 		int barH = modeHintHeight;
 		guiGraphics.fill(barX, barY, barX + barW, barY + barH, barBg);
-		guiGraphics.fill(barX, barY, barX + 2, barY + barH, stripeColor);
+		guiGraphics.fill(barX, barY, barX + 3, barY + barH, stripeColor);
 
-		int padX = 8;
+		int padX = 10;
 		int titleX = barX + padX;
 		int titleY = barY + 3;
+		int titleW = this.font.width(title);
+		int underlineY = titleY + this.font.lineHeight + 2;
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().translate(titleX, titleY);
@@ -8159,12 +8160,8 @@ public class WaypointListScreen extends Screen {
 		guiGraphics.pose().popMatrix();
 
 		int helperY = titleY + this.font.lineHeight + 1;
+		guiGraphics.fill(titleX, underlineY, titleX + Math.round(titleW * titleScale), underlineY + 1, underlineColor);
 		guiGraphics.drawString(this.font, Component.literal(helperText), titleX, helperY, helperColor, false);
-
-		int tagW = this.font.width(modeTag);
-		int tagX = barX + barW - padX - tagW;
-		int tagY = barY + Math.max(0, (barH - this.font.lineHeight) / 2);
-		guiGraphics.drawString(this.font, Component.literal(modeTag), tagX, tagY, tagColor, false);
 	}
 
 	private void renderModeHint(GuiGraphics guiGraphics) {

@@ -8132,13 +8132,15 @@ public class WaypointListScreen extends Screen {
 
 	private void renderModeHeaderBar(GuiGraphics guiGraphics, boolean createMode, String helperText) {
 		String title = createMode ? "Create waypoint" : "Edit waypoint";
-		int accentRgb = createMode ? 0x4FA3E2 : 0xE0A353;
+		int accentRgb = createMode ? 0x4DB6FF : 0xE7A24A;
 		int titleColor = GlassyTheme.TEXT;
-		int helperColor = (0xA8 << 24) | accentRgb;
-		int barBg = 0x14000000;
-		int stripeColor = (0xC0 << 24) | accentRgb;
-		int underlineColor = (0x6A << 24) | accentRgb;
-		float titleScale = 1.12f;
+		int titleBold = (0x90 << 24) | (titleColor & 0xFFFFFF);
+		int helperColor = (0x9A << 24) | accentRgb;
+		int barBg = 0x1A000000;
+		int stripeColor = (0xD0 << 24) | accentRgb;
+		int underlineColor = (0x70 << 24) | accentRgb;
+		int topEdgeColor = (0x24 << 24) | accentRgb;
+		float titleScale = 1.16f;
 
 		int barX = detailsLeft;
 		int barY = modeHintY;
@@ -8146,6 +8148,7 @@ public class WaypointListScreen extends Screen {
 		int barH = modeHintHeight;
 		guiGraphics.fill(barX, barY, barX + barW, barY + barH, barBg);
 		guiGraphics.fill(barX, barY, barX + 3, barY + barH, stripeColor);
+		guiGraphics.fill(barX + 3, barY, barX + barW, barY + 1, topEdgeColor);
 
 		int padX = 10;
 		int titleX = barX + padX;
@@ -8156,6 +8159,7 @@ public class WaypointListScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().translate(titleX, titleY);
 		guiGraphics.pose().scale(titleScale, titleScale);
+		guiGraphics.drawString(this.font, Component.literal(title), 1, 0, titleBold, false);
 		guiGraphics.drawString(this.font, Component.literal(title), 0, 0, titleColor, false);
 		guiGraphics.pose().popMatrix();
 

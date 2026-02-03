@@ -3084,16 +3084,26 @@ public class WaypointListScreen extends Screen {
 	}
 
 	private boolean cutSelectionToClipboard() {
+		List<Waypoint> selection = currentSelection();
+		if (selection.isEmpty()) {
+			return false;
+		}
+		List<Waypoint> expanded = expandSelectionForDeletion(selection);
+		boolean hasLocked = expanded.stream().anyMatch(Waypoint::isLocked);
+		if (hasLocked) {
+			showStatusToast("Cannot cut locked items.");
+			return true;
+		}
 		ClipboardPayload payload = buildClipboardPayload();
 		if (payload == null) {
 			return false;
 		}
 		try {
 			this.minecraft.keyboardHandler.setClipboard(payload.json());
-			pendingCutClipboard = payload.json();
-			pendingCutIds.clear();
-			pendingCutIds.addAll(payload.ids());
 			showStatusToast("Cut " + payload.count() + " waypoint" + (payload.count() == 1 ? "" : "s") + ".");
+			pendingCutClipboard = null;
+			pendingCutIds.clear();
+			deleteSelectionInternal(expanded);
 			return true;
 		} catch (Exception e) {
 			showStatusToast("Clipboard copy failed.");

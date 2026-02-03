@@ -8830,7 +8830,8 @@ public class WaypointListScreen extends Screen {
 		if (player == null) {
 			return false;
 		}
-		return player.canUseGameMasterBlocks() && (player.isCreative() || player.isSpectator());
+		boolean hasOp = player.canUseGameMasterBlocks() || player.hasPermissions(2);
+		return hasOp && (player.isCreative() || player.isSpectator());
 	}
 
 	private static Waypoint getTeleportContextTarget(ListEntry entry, List<Waypoint> selection) {

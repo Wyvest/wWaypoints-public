@@ -8134,25 +8134,36 @@ public class WaypointListScreen extends Screen {
 		if (multiSelectedIds.size() > 1) {
 			return;
 		}
+		boolean createMode = selected == null;
 		String title;
 		String body;
-		if (selected == null) {
-			title = "Create mode";
+		if (createMode) {
+			title = "CREATE MODE";
 			body = "Enter name + coords, then press Create Waypoint";
 		} else if (selected.getType() == Waypoint.Type.CLUMP) {
-			title = "Edit Clump";
+			title = "EDIT MODE";
 			body = "Clumps are multiple blocks; color/icon apply to members";
 		} else if (selected.getType() == Waypoint.Type.FOLDER) {
-			title = "Edit Folder";
+			title = "EDIT MODE";
 			body = "Folders hold waypoints, groups, and clumps";
 		} else if (selected.getType() == Waypoint.Type.GROUP) {
-			title = "Edit Group";
+			title = "EDIT MODE";
 			body = "Groups are folders; right-click to add/remove";
 		} else {
-			title = "Edit Waypoint";
+			title = "EDIT MODE";
 			body = "Changes auto-save; use New Waypoint to start fresh";
 		}
-		guiGraphics.drawString(this.font, Component.literal(title), detailsLeft, modeHintY, 0xFF4C9AFF, false);
+		int accent = createMode ? 0xFF4CA8C8 : 0xFFCA8A3A;
+		int highlight = createMode ? 0x302E7FA0 : 0x30C17B2E;
+		int textW = this.font.width(title);
+		int barPadX = 4;
+		int barPadY = 2;
+		int barX = detailsLeft - barPadX;
+		int barY = modeHintY - barPadY;
+		int barW = textW + (barPadX * 2);
+		int barH = 10 + (barPadY * 2);
+		guiGraphics.fill(barX, barY, barX + barW, barY + barH, highlight);
+		guiGraphics.drawString(this.font, Component.literal(title), detailsLeft, modeHintY, accent, false);
 		guiGraphics.drawString(this.font, Component.literal(body), detailsLeft, modeHintY + 10, HINT_TEXT_RGB, false);
 	}
 

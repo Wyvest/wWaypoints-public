@@ -4214,6 +4214,9 @@ public class WaypointListScreen extends Screen {
 		int rowY = targetIndex >= 0 ? rowTopForIndex(targetIndex) : (int) Math.round(mouseY - listRowHeight / 2.0);
 		boolean headerTarget = dropTarget.entry.folderHeader || dropTarget.entry.groupHeader;
 		boolean wantsMoveInto = headerTarget;
+		if (headerTarget && isCustomSortOrder()) {
+			wantsMoveInto = isMouseInContainerMoveIntoZone(dropTarget.entry, mouseX);
+		}
 		if (dragSelectionHasFolder && dropTarget.entry.folderHeader && dropTarget.dropAfter && targetIndex >= 0) {
 			int baseIndent = dropTarget.entry.indent;
 			int endIndex = targetIndex;
@@ -4589,7 +4592,16 @@ public class WaypointListScreen extends Screen {
 		return mouseX < boundaryX;
 	}
 
-	private boolean handleDrop(ListEntry dragged, ListEntry target, boolean dropAfter, double mouseX) {
+	private boolean isMouseInContainerMoveIntoZone(ListEntry entry, double mouseX) {
+		if (entry == null) {
+			return false;
+		}
+		int childIndent = entry.indent + 1;
+		int thresholdX = listLeft + listInnerPadding + (childIndent * 14) - 2;
+		return mouseX >= thresholdX;
+	}
+
+	private boolean handleDrop(ListEntry dragged, ListEntry target, boolean dropAfter, double mouseX, boolean allowMoveInto) {
 		if (dragged == null || target == null) {
 			return false;
 		}
@@ -4603,6 +4615,14 @@ public class WaypointListScreen extends Screen {
 		String draggedFolderId = wWaypointsClient.waypointManager.getFolderIdForWaypoint(draggedWaypoint.getId());
 		String targetGroupId = target.groupId;
 		String targetFolderId = target.folderId;
+		if (!allowMoveInto) {
+			if (target.groupHeader) {
+				targetGroupId = null;
+			}
+			if (target.folderHeader) {
+				targetFolderId = null;
+			}
+		}
 		boolean forceRoot = isDragOutOfContainer(mouseX, dragged.indent, draggedGroupId != null || draggedFolderId != null);
 		String targetTopId = targetFolderId != null ? targetFolderId : (targetGroupId != null ? targetGroupId : targetWaypoint.getId());
 		if (forceRoot) {
@@ -4794,12 +4814,12 @@ public class WaypointListScreen extends Screen {
 		return out;
 	}
 
-	private boolean handleDropMulti(ListEntry dragged, ListEntry target, boolean dropAfter, double mouseX, double mouseY) {
+	private boolean handleDropMulti(ListEntry dragged, ListEntry target, boolean dropAfter, double mouseX, double mouseY, boolean allowMoveInto) {
 		if (dragged == null || target == null || dragged.waypoint == null || target.waypoint == null) {
 			return false;
 		}
 		if (dragSelectionIds.size() <= 1) {
-			return handleDrop(dragged, target, dropAfter, mouseX);
+			return handleDrop(dragged, target, dropAfter, mouseX, allowMoveInto);
 		}
 		if (dragSelectionInvalid) {
 			return false;
@@ -4810,11 +4830,11 @@ public class WaypointListScreen extends Screen {
 
 		List<ListEntry> draggedEntries = getMultiDragEntriesInListOrder();
 		if (draggedEntries.size() <= 1) {
-			return handleDrop(dragged, target, dropAfter, mouseX);
+			return handleDrop(dragged, target, dropAfter, mouseX, allowMoveInto);
 		}
 
 		boolean headerTarget = target.folderHeader || target.groupHeader;
-		boolean wantsMoveInto = headerTarget;
+		boolean wantsMoveInto = headerTarget && allowMoveInto;
 
 		if (dragSelectionHasFolder) {
 			if (target.waypoint.getType() != Waypoint.Type.FOLDER) {
@@ -4858,6 +4878,14 @@ public class WaypointListScreen extends Screen {
 
 		String targetGroupId = target.groupId;
 		String targetFolderId = target.folderId;
+		if (!allowMoveInto) {
+			if (target.groupHeader) {
+				targetGroupId = null;
+			}
+			if (target.folderHeader) {
+				targetFolderId = null;
+			}
+		}
 		String targetTopId = targetFolderId != null ? targetFolderId : (targetGroupId != null ? targetGroupId : target.waypoint.getId());
 		boolean forceRoot = isDragOutOfContainer(mouseX, dragSelectionMinIndent, dragSelectionGroupId != null || dragSelectionFolderId != null);
 		if (forceRoot) {
@@ -5293,8 +5321,12 @@ public class WaypointListScreen extends Screen {
 		if (!containerEntry.folderHeader && !containerEntry.groupHeader) {
 			return new DragIntentState(DragIntent.NONE, null, false, null, 0);
 		}
-		DropTarget target = new DropTarget(containerEntry, false);
 		String invalidReason = dragDropInvalidReason(containerEntry, multiDragging);
+		boolean customSort = isCustomSortOrder();
+		if (customSort && !isMouseInContainerMoveIntoZone(containerEntry, mouseX) && !dragSelectionInvalid && invalidReason == null) {
+			return new DragIntentState(DragIntent.NONE, null, false, null, 0);
+		}
+		DropTarget target = new DropTarget(containerEntry, false);
 		Waypoint dragged = draggingEntry != null ? draggingEntry.waypoint : null;
 		boolean moveIntoAllowed = isMoveIntoAllowed(containerEntry, dragged);
 		int index = listEntries.indexOf(containerEntry);
@@ -7042,7 +7074,7 @@ public class WaypointListScreen extends Screen {
 						warnSortOverrideIfNeeded();
 					}
 					if (dragState.intent != DragIntent.INVALID && dragState.intent != DragIntent.NONE) {
-						changed = handleDropMulti(draggingEntry, dropTarget.entry, dropTarget.dropAfter, event.x(), event.y());
+						changed = handleDropMulti(draggingEntry, dropTarget.entry, dropTarget.dropAfter, event.x(), event.y(), dragState.intent == DragIntent.DROP_INTO);
 					}
 				} else if (isRootScope() && isEmptyListSpaceDrop(event.x(), event.y())
 					&& (dragSelectionGroupId != null || dragSelectionFolderId != null)) {
@@ -7060,7 +7092,7 @@ public class WaypointListScreen extends Screen {
 							}
 							if (dragState.intent != DragIntent.INVALID && dragState.intent != DragIntent.NONE) {
 								double safeX = listLeft + listInnerPadding + (dragSelectionMinIndent * 14) + 8;
-								changed = handleDropMulti(draggingEntry, emptyTarget.entry, emptyTarget.dropAfter, safeX, event.y());
+								changed = handleDropMulti(draggingEntry, emptyTarget.entry, emptyTarget.dropAfter, safeX, event.y(), dragState.intent == DragIntent.DROP_INTO);
 							}
 						}
 					}
@@ -7077,7 +7109,7 @@ public class WaypointListScreen extends Screen {
 							warnSortOverrideIfNeeded();
 						}
 						if (dragState.intent != DragIntent.INVALID && dragState.intent != DragIntent.NONE) {
-							changed = handleDropMulti(draggingEntry, emptyTarget.entry, emptyTarget.dropAfter, 0.0, listTop + listHeight);
+							changed = handleDropMulti(draggingEntry, emptyTarget.entry, emptyTarget.dropAfter, 0.0, listTop + listHeight, dragState.intent == DragIntent.DROP_INTO);
 						}
 					}
 					}

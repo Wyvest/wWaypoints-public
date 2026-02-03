@@ -4241,13 +4241,6 @@ public class WaypointListScreen extends Screen {
 		boolean inMoveIntoZone = hoveredContainer != null
 			&& (!customSort || isMouseInContainerMoveIntoZone(hoveredContainer, mouseX));
 
-		if (customSort && hoveredContainer != null && !inMoveIntoZone) {
-			DropTarget blockTarget = resolveContainerBlockDropTarget(hoveredContainer, mouseY);
-			if (blockTarget != null) {
-				dropTarget = blockTarget;
-			}
-		}
-
 		DragIntentState dragState = dropTarget != null
 			? resolveDragIntent(dropTarget, mouseX, mouseY, multiDragging)
 			: new DragIntentState(DragIntent.NONE, null, false, null, 0);
@@ -4257,6 +4250,17 @@ public class WaypointListScreen extends Screen {
 
 		boolean invalid = dragState.intent == DragIntent.INVALID || containerState.intent == DragIntent.INVALID;
 		boolean greenActive = !invalid && inMoveIntoZone && containerState.intent == DragIntent.DROP_INTO;
+		if (customSort && hoveredContainer != null && !greenActive) {
+			DropTarget blockTarget = resolveContainerBlockDropTarget(hoveredContainer, mouseY);
+			if (blockTarget != null && (dropTarget == null
+				|| blockTarget.entry != dropTarget.entry
+				|| blockTarget.dropAfter != dropTarget.dropAfter)) {
+				dropTarget = blockTarget;
+				dragState = resolveDragIntent(dropTarget, mouseX, mouseY, multiDragging);
+				invalid = dragState.intent == DragIntent.INVALID || containerState.intent == DragIntent.INVALID;
+				greenActive = !invalid && inMoveIntoZone && containerState.intent == DragIntent.DROP_INTO;
+			}
+		}
 		DropMode mode;
 		String invalidReason = containerState.invalidReason != null ? containerState.invalidReason : dragState.invalidReason;
 		if (invalid) {

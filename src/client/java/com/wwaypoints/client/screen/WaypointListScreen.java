@@ -4692,11 +4692,33 @@ public class WaypointListScreen extends Screen {
 		String targetGroupId = target.groupId;
 		String targetFolderId = target.folderId;
 		if (!allowMoveInto) {
+			String activeGroupId = null;
+			String activeFolderId = null;
+			WaypointMenuNavigation.State n = nav();
+			if (n != null) {
+				if (n.activeType() == WaypointMenuNavigation.ScopeType.GROUP) {
+					activeGroupId = n.activeId();
+				} else if (n.activeType() == WaypointMenuNavigation.ScopeType.FOLDER) {
+					activeFolderId = n.activeId();
+				}
+			}
 			if (target.groupHeader) {
-				targetGroupId = null;
+				if (activeGroupId == null || !targetWaypoint.getId().equals(activeGroupId)) {
+					targetGroupId = null;
+				}
+			} else if (targetGroupId != null) {
+				if (activeGroupId == null || !targetGroupId.equals(activeGroupId)) {
+					targetGroupId = null;
+				}
 			}
 			if (target.folderHeader) {
-				targetFolderId = null;
+				if (activeFolderId == null || !targetWaypoint.getId().equals(activeFolderId)) {
+					targetFolderId = null;
+				}
+			} else if (targetFolderId != null) {
+				if (activeFolderId == null || !targetFolderId.equals(activeFolderId)) {
+					targetFolderId = null;
+				}
 			}
 		}
 		boolean forceRoot = isDragOutOfContainer(mouseX, dragged.indent, draggedGroupId != null || draggedFolderId != null);
@@ -4955,11 +4977,33 @@ public class WaypointListScreen extends Screen {
 		String targetGroupId = target.groupId;
 		String targetFolderId = target.folderId;
 		if (!allowMoveInto) {
+			String activeGroupId = null;
+			String activeFolderId = null;
+			WaypointMenuNavigation.State n = nav();
+			if (n != null) {
+				if (n.activeType() == WaypointMenuNavigation.ScopeType.GROUP) {
+					activeGroupId = n.activeId();
+				} else if (n.activeType() == WaypointMenuNavigation.ScopeType.FOLDER) {
+					activeFolderId = n.activeId();
+				}
+			}
 			if (target.groupHeader) {
-				targetGroupId = null;
+				if (activeGroupId == null || !target.waypoint.getId().equals(activeGroupId)) {
+					targetGroupId = null;
+				}
+			} else if (targetGroupId != null) {
+				if (activeGroupId == null || !targetGroupId.equals(activeGroupId)) {
+					targetGroupId = null;
+				}
 			}
 			if (target.folderHeader) {
-				targetFolderId = null;
+				if (activeFolderId == null || !target.waypoint.getId().equals(activeFolderId)) {
+					targetFolderId = null;
+				}
+			} else if (targetFolderId != null) {
+				if (activeFolderId == null || !targetFolderId.equals(activeFolderId)) {
+					targetFolderId = null;
+				}
 			}
 		}
 		String targetTopId = targetFolderId != null ? targetFolderId : (targetGroupId != null ? targetGroupId : target.waypoint.getId());

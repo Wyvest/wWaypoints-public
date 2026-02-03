@@ -5173,6 +5173,46 @@ public class WaypointListScreen extends Screen {
 		listScroll = clampListScroll(listScroll, content);
 	}
 
+	private ListEntry resolveHoveredContainerEntry(double mouseY) {
+		if (layoutRowTops == null || listEntries.isEmpty()) {
+			return null;
+		}
+		if (mouseY < listTop || mouseY > listTop + listHeight) {
+			return null;
+		}
+		ListEntry best = null;
+		int bestIndent = -1;
+		for (int i = 0; i < listEntries.size(); i++) {
+			ListEntry entry = listEntries.get(i);
+			if (entry == null || (!entry.folderHeader && !entry.groupHeader)) {
+				continue;
+			}
+			double top = layoutRowTops[i];
+			if (layoutRowClipTops != null && i < layoutRowClipTops.length) {
+				top = Math.max(top, layoutRowClipTops[i]);
+			}
+			int endIndex = i;
+			for (int j = i + 1; j < listEntries.size(); j++) {
+				ListEntry next = listEntries.get(j);
+				if (next == null || next.indent <= entry.indent) {
+					break;
+				}
+				endIndex = j;
+			}
+			double bottom = layoutRowTops[endIndex] + listRowHeight;
+			if (layoutRowClipBottoms != null && endIndex < layoutRowClipBottoms.length) {
+				bottom = Math.min(bottom, layoutRowClipBottoms[endIndex]);
+			}
+			if (mouseY >= top && mouseY <= bottom) {
+				if (entry.indent > bestIndent) {
+					bestIndent = entry.indent;
+					best = entry;
+				}
+			}
+		}
+		return best;
+	}
+
 	private void enterCreateMode(boolean fillFromPlayer) {
 		clearMultiSelection();
 		selected = null;
@@ -6884,8 +6924,20 @@ public class WaypointListScreen extends Screen {
 					dragSortWarningShown = false;
 					return true;
 				}
+				ensureLayoutCache();
 				DropTarget dropTarget = resolveDropTarget(event.x(), event.y());
 				DragIntentState dragState = resolveDragIntent(dropTarget, event.x(), event.y(), multiDragging);
+				boolean sortedMode = !isCustomSortOrder();
+				ListEntry hoveredContainer = resolveHoveredContainerEntry(event.y());
+				if (hoveredContainer != null) {
+					DropTarget containerTarget = new DropTarget(hoveredContainer, false);
+					DragIntentState containerState = resolveDragIntent(containerTarget, event.x(), event.y(), multiDragging);
+					if (containerState.intent == DragIntent.INVALID
+						|| (sortedMode && containerState.intent == DragIntent.DROP_INTO)) {
+						dropTarget = containerTarget;
+						dragState = containerState;
+					}
+				}
 				boolean changed = false;
 				if (dropTarget != null) {
 					if (dragState.intent == DragIntent.REORDER && !dragSelectionHasFolder) {
@@ -8177,6 +8229,7 @@ public class WaypointListScreen extends Screen {
 				&& dragSelectionIds.size() > 1;
 
 			DropTarget dropTarget = draggingActive ? resolveDropTarget(mouseX, mouseY) : null;
+			ListEntry hoveredContainer = draggingActive ? resolveHoveredContainerEntry(mouseY) : null;
 			if (multiDragging && dropTarget != null && dropTarget.entry != null && dropTarget.entry.waypoint != null) {
 				if (dragSelectionIds.contains(dropTarget.entry.waypoint.getId())) {
 					dropTarget = null;
@@ -8186,20 +8239,26 @@ public class WaypointListScreen extends Screen {
 			boolean reorderAllowedBySort = sortAllowsPrecision || (dragSelectionHasFolder && isRootScope());
 			boolean sortedMode = !sortAllowsPrecision;
 			DragIntentState dragState = draggingActive ? resolveDragIntent(dropTarget, mouseX, mouseY, multiDragging) : new DragIntentState(DragIntent.NONE, null, false, null, 0);
+			DropTarget containerTarget = hoveredContainer != null ? new DropTarget(hoveredContainer, false) : null;
+			DragIntentState containerState = hoveredContainer != null
+				? resolveDragIntent(containerTarget, mouseX, mouseY, multiDragging)
+				: dragState;
+			DragIntentState blockState = hoveredContainer != null ? containerState : dragState;
 			ListEntry dropTargetEntry = dragState.target != null ? dragState.target.entry : null;
-			boolean targetIsContainer = dropTargetEntry != null && (dropTargetEntry.folderHeader || dropTargetEntry.groupHeader);
-			boolean showInvalid = dragState.intent == DragIntent.INVALID;
-			boolean showDropInto = dragState.intent == DragIntent.DROP_INTO;
+			ListEntry blockTargetEntry = blockState.target != null ? blockState.target.entry : null;
+			boolean targetIsContainer = blockTargetEntry != null && (blockTargetEntry.folderHeader || blockTargetEntry.groupHeader);
+			boolean showInvalid = blockState.intent == DragIntent.INVALID;
+			boolean showDropInto = blockState.intent == DragIntent.DROP_INTO;
 			boolean showDropIntoIntentOnly = showDropInto && sortedMode;
 			boolean blockInvalid = showInvalid && targetIsContainer;
 			boolean blockMoveInto = !blockInvalid && showDropInto && sortedMode && targetIsContainer;
 			boolean blockHighlightActive = blockInvalid || blockMoveInto;
 			boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null && reorderAllowedBySort && !blockHighlightActive;
 			long nowMs = System.currentTimeMillis();
-			if (blockHighlightActive && layoutRowTops != null && dropTargetEntry != null) {
-				int targetIndex = listEntries.indexOf(dropTargetEntry);
+			if (blockHighlightActive && layoutRowTops != null && blockTargetEntry != null) {
+				int targetIndex = listEntries.indexOf(blockTargetEntry);
 				if (targetIndex >= 0 && targetIndex < listEntries.size()) {
-					int baseIndent = dropTargetEntry.indent;
+					int baseIndent = blockTargetEntry.indent;
 					int endIndex = targetIndex;
 					for (int i = targetIndex + 1; i < listEntries.size(); i++) {
 						ListEntry entry = listEntries.get(i);
@@ -8213,7 +8272,7 @@ public class WaypointListScreen extends Screen {
 					int y0 = (int) Math.max(top, listTop);
 					int y1 = (int) Math.min(bottom, listTop + listHeight);
 					if (y1 > y0) {
-						int color = blockInvalid ? 0x663B0E0E : 0x203A4C3C;
+						int color = blockInvalid ? 0x663B0E0E : 0x243A4C3C;
 						guiGraphics.fill(listLeft + 1, y0, listLeft + listWidth - 1, y1, color);
 					}
 				}
@@ -8236,7 +8295,9 @@ public class WaypointListScreen extends Screen {
 					}
 					int animOffset = (int) Math.round((1.0f - entryAnim) * 6.0f);
 					int drawY = (int) Math.round(baseY - animOffset);
-					boolean hovered = isMouseOverList(mouseX, mouseY) && mouseY >= drawY && mouseY <= drawY + listRowHeight;
+					boolean hovered = !blockHighlightActive
+						&& isMouseOverList(mouseX, mouseY)
+						&& mouseY >= drawY && mouseY <= drawY + listRowHeight;
 					boolean isSelected = selected != null && selected.getId().equals(entry.waypoint.getId());
 					boolean isMulti = multiSelectedIds.contains(entry.waypoint.getId());
 					boolean isDragging = draggingActive && draggingEntry != null && (multiDragging

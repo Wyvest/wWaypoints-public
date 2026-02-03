@@ -8144,11 +8144,11 @@ public class WaypointListScreen extends Screen {
 		int lineWidth = Math.round(titleWidth * titleScale);
 		int lineY = y + this.font.lineHeight + 1;
 
-		guiGraphics.pose().pushPose();
-		guiGraphics.pose().translate(x, y, 0.0f);
-		guiGraphics.pose().scale(titleScale, titleScale, 1.0f);
+		guiGraphics.pose().pushMatrix();
+		guiGraphics.pose().translate(x, y);
+		guiGraphics.pose().scale(titleScale, titleScale);
 		guiGraphics.drawString(this.font, Component.literal(title), 0, 0, titleColor, false);
-		guiGraphics.pose().popPose();
+		guiGraphics.pose().popMatrix();
 
 		guiGraphics.fill(x, lineY, x + lineWidth, lineY + 1, lineColor);
 		guiGraphics.drawString(this.font, Component.literal(body), x, y + 10, subtitleColor, false);

@@ -8348,11 +8348,18 @@ public class WaypointListScreen extends Screen {
 			boolean showDropInto = blockState.intent == DragIntent.DROP_INTO;
 			boolean showDropIntoIntentOnly = showDropInto && sortedMode;
 			boolean blockInvalid = showInvalid && targetIsContainer;
-			boolean blockMoveInto = !blockInvalid && showDropInto && sortedMode && targetIsContainer;
-			boolean blockHighlightActive = sortedMode && (blockInvalid || blockMoveInto);
-			boolean showInsertionLine = dragState.intent == DragIntent.REORDER && dropTargetEntry != null && reorderAllowedBySort && !blockHighlightActive;
-			boolean showPreciseInvalid = sortAllowsPrecision && showInvalid && targetIsContainer;
-			boolean showPreciseMoveInto = sortAllowsPrecision && showDropInto && targetIsContainer;
+			boolean blockMoveInto = !blockInvalid && showDropInto && targetIsContainer;
+			boolean blockHighlightActive = blockInvalid || (blockMoveInto && (sortedMode || sortAllowsPrecision));
+			boolean showPreciseInvalid = sortAllowsPrecision && showInvalid && targetIsContainer && !blockHighlightActive;
+			boolean showPreciseMoveInto = sortAllowsPrecision && showDropInto && targetIsContainer && !blockHighlightActive;
+			boolean showMoveIntoLine = sortAllowsPrecision && blockMoveInto && !blockInvalid;
+			boolean showInsertionLine = (
+				dragState.intent == DragIntent.REORDER
+					&& dropTargetEntry != null
+					&& reorderAllowedBySort
+					&& !blockInvalid
+					&& (!blockHighlightActive || sortAllowsPrecision)
+				) || showMoveIntoLine;
 			long nowMs = System.currentTimeMillis();
 			if (blockHighlightActive && layoutRowTops != null && blockTargetEntry != null) {
 				int targetIndex = listEntries.indexOf(blockTargetEntry);
@@ -8631,6 +8638,21 @@ public class WaypointListScreen extends Screen {
 
 				if (showInsertionLine && dragState.target != null) {
 					int lineY = dragState.target.dropAfter ? (dragState.rowY + listRowHeight) : dragState.rowY;
+					if (showMoveIntoLine && dragState.target.entry != null && (dragState.target.entry.folderHeader || dragState.target.entry.groupHeader) && layoutRowTops != null) {
+						int targetIndex = listEntries.indexOf(dragState.target.entry);
+						if (targetIndex >= 0 && targetIndex < listEntries.size()) {
+							int baseIndent = dragState.target.entry.indent;
+							int endIndex = targetIndex;
+							for (int i = targetIndex + 1; i < listEntries.size(); i++) {
+								ListEntry entry = listEntries.get(i);
+								if (entry == null || entry.indent <= baseIndent) {
+									break;
+								}
+								endIndex = i;
+							}
+							lineY = (int) Math.round(layoutRowTops[endIndex] + listRowHeight);
+						}
+					}
 					int lineX0 = listLeft + 6;
 					int lineX1 = listLeft + listWidth - 6;
 					guiGraphics.fill(lineX0, lineY, lineX1, lineY + 1, 0xFF8AD7FF);

@@ -8131,43 +8131,48 @@ public class WaypointListScreen extends Screen {
 	}
 
 	private void renderModeHeaderBar(GuiGraphics guiGraphics, boolean createMode, String helperText) {
-		String title = createMode ? "CREATE WAYPOINT" : "EDIT WAYPOINT";
-		int accentRgb = createMode ? 0x4FB6FF : 0xF2A34A;
-		int titleColor = GlassyTheme.TEXT;
-		int titleBold = (0x7A << 24) | (titleColor & 0xFFFFFF);
-		int helperColor = (0x98 << 24) | accentRgb;
-		int barBg = 0x12000000;
-		int barWash = (0x0A << 24) | accentRgb;
+		String titleWord = createMode ? "CREATE" : "EDIT";
+		String tailWord = "WAYPOINT";
+		int accentRgb = createMode ? 0x42B6FF : 0xF1A14A;
+		int titleColor = 0xFF000000 | accentRgb;
+		int titleShadow = (0x70 << 24) | (GlassyTheme.TEXT & 0xFFFFFF);
+		int helperColor = 0xA0FFFFFF;
+		int barBg = 0x14000000;
 		int stripeColor = (0xC8 << 24) | accentRgb;
-		int topEdgeColor = (0x3A << 24) | accentRgb;
-		int underlineColor = (0x6A << 24) | accentRgb;
-		float titleScale = 1.2f;
+		int ruleColor = (0x5A << 24) | accentRgb;
+		float titleScale = 1.28f;
 
 		int barX = detailsLeft;
 		int barY = modeHintY;
 		int barW = detailsWidth;
 		int barH = modeHintHeight;
 		guiGraphics.fill(barX, barY, barX + barW, barY + barH, barBg);
-		guiGraphics.fill(barX + 3, barY, barX + barW, barY + barH, barWash);
-		guiGraphics.fill(barX, barY, barX + 4, barY + barH, stripeColor);
-		guiGraphics.fill(barX + 4, barY, barX + barW, barY + 1, topEdgeColor);
+		guiGraphics.fill(barX, barY, barX + 2, barY + barH, stripeColor);
+		guiGraphics.fill(barX + 2, barY, barX + barW, barY + 1, ruleColor);
 
 		int padX = 10;
 		int titleX = barX + padX;
 		int titleY = barY + 2;
-		int titleW = this.font.width(title);
+		int wordW = this.font.width(titleWord);
+		int tailW = this.font.width(tailWord);
 		int scaledTitleH = Math.round(this.font.lineHeight * titleScale);
 		int underlineY = titleY + scaledTitleH + 1;
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().translate(titleX, titleY);
 		guiGraphics.pose().scale(titleScale, titleScale);
-		guiGraphics.drawString(this.font, Component.literal(title), 1, 0, titleBold, false);
-		guiGraphics.drawString(this.font, Component.literal(title), 0, 0, titleColor, false);
+		guiGraphics.drawString(this.font, Component.literal(titleWord), 1, 0, titleShadow, false);
+		guiGraphics.drawString(this.font, Component.literal(titleWord), 0, 0, titleColor, false);
 		guiGraphics.pose().popMatrix();
 
+		int tailX = titleX + Math.round(wordW * titleScale) + 6;
+		int tailY = titleY + Math.max(0, scaledTitleH - this.font.lineHeight);
+		guiGraphics.drawString(this.font, Component.literal(tailWord), tailX, tailY, GlassyTheme.TEXT, false);
+
+		int underlineW = Math.round(wordW * titleScale) + 6 + tailW;
+		guiGraphics.fill(titleX, underlineY, titleX + underlineW, underlineY + 1, ruleColor);
+
 		int helperY = titleY + scaledTitleH + 2;
-		guiGraphics.fill(titleX, underlineY, titleX + Math.round(titleW * titleScale), underlineY + 1, underlineColor);
 		guiGraphics.drawString(this.font, Component.literal(helperText), titleX, helperY, helperColor, false);
 	}
 

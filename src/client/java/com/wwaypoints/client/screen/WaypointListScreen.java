@@ -8130,28 +8130,47 @@ public class WaypointListScreen extends Screen {
 		return true;
 	}
 
-	private void renderModeHeader(GuiGraphics guiGraphics, boolean createMode, String body) {
-		String title = createMode ? "CREATE MODE" : "EDIT MODE";
-		int accentRgb = createMode ? 0x5A8D9A : 0xA3814F;
+	private void renderModeHeaderBar(GuiGraphics guiGraphics, boolean createMode, String helperText) {
+		String title = createMode ? "Create waypoint" : "Edit waypoint";
+		String pill = createMode ? "CREATE" : "EDIT";
+		int accentRgb = createMode ? 0x5C8E9C : 0xA07A46;
 		int titleColor = GlassyTheme.TEXT;
-		int subtitleColor = (0xCC << 24) | accentRgb;
-		int lineColor = (0x40 << 24) | accentRgb;
-		float titleScale = 1.05f;
+		int helperColor = (0xB8 << 24) | accentRgb;
+		int pillText = 0xFF000000 | accentRgb;
+		int pillBg = (0x38 << 24) | accentRgb;
+		int pillBorder = (0x70 << 24) | accentRgb;
+		int barBg = 0x14000000;
+		float titleScale = 1.04f;
 
-		int x = detailsLeft;
-		int y = modeHintY;
-		int titleWidth = this.font.width(title);
-		int lineWidth = Math.round(titleWidth * titleScale);
-		int lineY = y + this.font.lineHeight + 1;
+		int barX = detailsLeft;
+		int barY = modeHintY;
+		int barW = detailsWidth;
+		int barH = modeHintHeight;
+		guiGraphics.fill(barX, barY, barX + barW, barY + barH, barBg);
+
+		int padX = 6;
+		int titleX = barX + padX;
+		int titleY = barY + 3;
 
 		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().translate(x, y);
+		guiGraphics.pose().translate(titleX, titleY);
 		guiGraphics.pose().scale(titleScale, titleScale);
 		guiGraphics.drawString(this.font, Component.literal(title), 0, 0, titleColor, false);
 		guiGraphics.pose().popMatrix();
 
-		guiGraphics.fill(x, lineY, x + lineWidth, lineY + 1, lineColor);
-		guiGraphics.drawString(this.font, Component.literal(body), x, y + 10, subtitleColor, false);
+		int helperY = titleY + this.font.lineHeight + 1;
+		guiGraphics.drawString(this.font, Component.literal(helperText), titleX, helperY, helperColor, false);
+
+		int pillTextW = this.font.width(pill);
+		int pillPadX = 6;
+		int pillPadY = 2;
+		int pillW = pillTextW + pillPadX * 2;
+		int pillH = this.font.lineHeight + pillPadY * 2;
+		int pillX = barX + barW - padX - pillW;
+		int pillY = barY + Math.max(0, (barH - pillH) / 2);
+		guiGraphics.fill(pillX, pillY, pillX + pillW, pillY + pillH, pillBg);
+		guiGraphics.renderOutline(pillX, pillY, pillW, pillH, pillBorder);
+		guiGraphics.drawString(this.font, Component.literal(pill), pillX + pillPadX, pillY + pillPadY, pillText, false);
 	}
 
 	private void renderModeHint(GuiGraphics guiGraphics) {
@@ -8159,19 +8178,8 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		boolean createMode = selected == null;
-		String body;
-		if (createMode) {
-			body = "Enter name + coords, then press Create Waypoint";
-		} else if (selected.getType() == Waypoint.Type.CLUMP) {
-			body = "Clumps are multiple blocks; color/icon apply to members";
-		} else if (selected.getType() == Waypoint.Type.FOLDER) {
-			body = "Folders hold waypoints, groups, and clumps";
-		} else if (selected.getType() == Waypoint.Type.GROUP) {
-			body = "Groups are folders; right-click to add/remove";
-		} else {
-			body = "Changes auto-save; use New Waypoint to start fresh";
-		}
-		renderModeHeader(guiGraphics, createMode, body);
+		String helperText = createMode ? "Fill name + coords, then click Create" : "Changes auto-save";
+		renderModeHeaderBar(guiGraphics, createMode, helperText);
 	}
 
 	private void renderNamePlaceholder(GuiGraphics guiGraphics) {

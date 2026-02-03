@@ -8324,8 +8324,17 @@ public class WaypointListScreen extends Screen {
 					int y0 = (int) Math.max(top, listTop);
 					int y1 = (int) Math.min(bottom, listTop + listHeight);
 					if (y1 > y0) {
-						int color = blockInvalid ? 0x663B0E0E : 0x663A4C3C;
-						guiGraphics.fill(listLeft + 1, y0, listLeft + listWidth - 1, y1, color);
+						int baseColor = blockInvalid ? 0x663B0E0E : 0x663A4C3C;
+						guiGraphics.fill(listLeft + 1, y0, listLeft + listWidth - 1, y1, baseColor);
+						double headerBottom = top + listRowHeight;
+						int hy0 = (int) Math.max(top, listTop);
+						int hy1 = (int) Math.min(headerBottom, listTop + listHeight);
+						if (hy1 > hy0) {
+							int baseAlpha = (baseColor >>> 24) & 0xFF;
+							int headerAlpha = Math.min(0xFF, baseAlpha + 0x22);
+							int headerColor = (headerAlpha << 24) | (baseColor & 0xFFFFFF);
+							guiGraphics.fill(listLeft + 1, hy0, listLeft + listWidth - 1, hy1, headerColor);
+						}
 					}
 				}
 			}

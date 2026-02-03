@@ -4191,6 +4191,18 @@ public class WaypointListScreen extends Screen {
 		int rowY = targetIndex >= 0 ? rowTopForIndex(targetIndex) : (int) Math.round(mouseY - listRowHeight / 2.0);
 		boolean headerTarget = dropTarget.entry.folderHeader || dropTarget.entry.groupHeader;
 		boolean wantsMoveInto = headerTarget;
+		if (dragSelectionHasFolder && dropTarget.entry.folderHeader && dropTarget.dropAfter && targetIndex >= 0) {
+			int baseIndent = dropTarget.entry.indent;
+			int endIndex = targetIndex;
+			for (int i = targetIndex + 1; i < listEntries.size(); i++) {
+				ListEntry entry = listEntries.get(i);
+				if (entry == null || entry.indent <= baseIndent) {
+					break;
+				}
+				endIndex = i;
+			}
+			rowY = rowTopForIndex(endIndex);
+		}
 		if (dragSelectionInvalid) {
 			return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Not allowed.", rowY);
 		}

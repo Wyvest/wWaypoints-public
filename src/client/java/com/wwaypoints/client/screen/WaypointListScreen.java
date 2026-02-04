@@ -255,8 +255,6 @@ public class WaypointListScreen extends Screen {
 	private long lastDropRejectedAtMs;
 	private final Set<String> lastDropRejectedIds = new HashSet<>();
 	// Micro-animations for premium-feeling interactions (create/delete/toggles).
-	private long pendingCreateCloseAtMs;
-	private long createConfirmStartAtMs;
 	private long pendingDeleteCommitAtMs;
 	private java.util.List<Waypoint> pendingDeleteSelection;
 	private final java.util.Map<String, Long> deleteAnimStartAtMs = new java.util.HashMap<>();
@@ -1917,12 +1915,6 @@ public class WaypointListScreen extends Screen {
 	public void tick() {
 		super.tick();
 		long now = System.currentTimeMillis();
-		if (pendingCreateCloseAtMs > 0L && now >= pendingCreateCloseAtMs) {
-			pendingCreateCloseAtMs = 0L;
-			createConfirmStartAtMs = 0L;
-			closeAfterCreate();
-			return;
-		}
 		if (pendingDeleteCommitAtMs > 0L && now >= pendingDeleteCommitAtMs) {
 			pendingDeleteCommitAtMs = 0L;
 			deleteAnimStartAtMs.clear();
@@ -6979,7 +6971,7 @@ public class WaypointListScreen extends Screen {
 		Waypoint absorbed = wWaypointsClient.waypointManager.tryAbsorbIntoAdjacentOpenClump(pos, nameField.getValue() != null ? nameField.getValue().trim() : "");
 		if (absorbed != null) {
 			wWaypointsClient.saveWaypoints();
-			startCreateConfirmClose();
+			closeAfterCreate();
 			return;
 		}
 
@@ -7014,14 +7006,7 @@ public class WaypointListScreen extends Screen {
 		maybeNavigateToContainerAfterWaypointCreated(created);
 
 		wWaypointsClient.saveWaypoints();
-		startCreateConfirmClose();
-	}
-
-	private void startCreateConfirmClose() {
-		long now = System.currentTimeMillis();
-		createConfirmStartAtMs = now;
-		pendingCreateCloseAtMs = now + 140L;
-		blockUiInputForMs(140L);
+		closeAfterCreate();
 	}
 
 	private void closeAfterCreate() {
@@ -7688,7 +7673,6 @@ public class WaypointListScreen extends Screen {
 			Boolean v = prevDetailsVisible.get(widget);
 			widget.visible = v != null ? v : widget.visible;
 		}
-		renderCreateConfirmPulse(guiGraphics);
 		renderFolderToggleIcon(guiGraphics);
 		if (!overlayOpen) {
 			renderHoverOutlines(guiGraphics, mx, my);
@@ -7723,35 +7707,6 @@ public class WaypointListScreen extends Screen {
 		}
 		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
-	}
-
-	private void renderCreateConfirmPulse(GuiGraphics guiGraphics) {
-		if (guiGraphics == null || pendingCreateCloseAtMs <= 0L || createButton == null || !createButton.visible) {
-			return;
-		}
-		long now = System.currentTimeMillis();
-		if (now >= pendingCreateCloseAtMs) {
-			return;
-		}
-		long remaining = pendingCreateCloseAtMs - now;
-		float t = 1.0f - (remaining / 140.0f);
-		t = Mth.clamp(t, 0.0f, 1.0f);
-		float eased = easeOutCubic(t);
-
-		int x = createButton.getX();
-		int y = createButton.getY();
-		int w = createButton.getWidth();
-		int h = createButton.getHeight();
-		if (w <= 0 || h <= 0) {
-			return;
-		}
-		int alpha = Math.max(0, Math.min(255, Math.round(80.0f * eased)));
-		int overlay = (alpha << 24) | (GlassyTheme.ACCENT & 0xFFFFFF);
-		guiGraphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, overlay);
-		int borderAlpha = Math.max(0, Math.min(255, Math.round(120.0f * eased)));
-		int border = (borderAlpha << 24) | (GlassyTheme.ACCENT & 0xFFFFFF);
-		guiGraphics.fill(x, y, x + w, y + 1, border);
-		guiGraphics.fill(x, y + h - 1, x + w, y + h, border);
 	}
 
 	private void renderCustomizeLayout(GuiGraphics guiGraphics) {

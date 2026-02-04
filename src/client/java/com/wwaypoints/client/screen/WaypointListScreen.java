@@ -8131,28 +8131,25 @@ public class WaypointListScreen extends Screen {
 	}
 
 	private void renderModeHeaderBar(GuiGraphics guiGraphics, boolean createMode, String helperText) {
-		String title = createMode ? "CREATE WAYPOINT" : "EDIT WAYPOINT";
-		int bannerBg = createMode ? 0x2A0F3A58 : 0x2A4A2B0E; // subtle tint, no gradient/border
-		int titleColor = 0xFFFFFFFF;
-		int subtitleColor = 0xC0FFFFFF;
-		float titleScale = 1.06f;
+		String title = createMode ? "Create waypoint" : "Edit waypoint";
+		int titleColor = createMode ? 0xFFBFE6FF : 0xFFFFD7B0; // subtle tint on title only
+		int subtitleColor = GlassyTheme.TEXT_SUBTLE;
+		int titleBoldPass = (0xA8 << 24) | (titleColor & 0xFFFFFF);
+		float titleScale = 1.14f;
 
-		int barX = detailsLeft;
-		int barY = modeHintY;
-		int barW = detailsWidth;
-		int barH = modeHintHeight;
-		guiGraphics.fill(barX, barY, barX + barW, barY + barH, bannerBg);
-
+		int x = detailsLeft;
+		int y = modeHintY;
 		int padX = 10;
-		int titleX = barX + padX;
-		int titleY = barY + 3;
+		int titleX = x + padX;
+		int titleY = y + 3;
 		int scaledTitleH = Math.round(this.font.lineHeight * titleScale);
 		int subtitleY = titleY + scaledTitleH + 2;
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().translate(titleX, titleY);
 		guiGraphics.pose().scale(titleScale, titleScale);
-		guiGraphics.drawString(this.font, Component.literal(title), 1, 0, 0x50000000, false);
+		// Faux-bold pass keeps the UI style consistent without swapping fonts.
+		guiGraphics.drawString(this.font, Component.literal(title), 1, 0, titleBoldPass, false);
 		guiGraphics.drawString(this.font, Component.literal(title), 0, 0, titleColor, false);
 		guiGraphics.pose().popMatrix();
 

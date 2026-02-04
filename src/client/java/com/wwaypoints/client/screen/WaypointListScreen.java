@@ -8136,7 +8136,7 @@ public class WaypointListScreen extends Screen {
 
 	private void renderModeHeaderBar(GuiGraphics guiGraphics, boolean createMode, String helperText) {
 		String title = createMode ? "Create waypoint" : "Edit waypoint";
-		int titleColor = 0xFFFFFFFF;
+		int titleColor = createMode ? 0xFF2EA8FF : 0xFFFF8A2A;
 		int subtitleColor = GlassyTheme.TEXT_SUBTLE;
 		int separatorColor = 0x35FFFFFF;
 		float titleScale = 1.08f;

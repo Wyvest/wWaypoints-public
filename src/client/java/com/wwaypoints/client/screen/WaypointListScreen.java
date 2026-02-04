@@ -7587,6 +7587,10 @@ public class WaypointListScreen extends Screen {
 		guiGraphics.fill(listLeft - 6, listTop - 10, listLeft + listWidth + 6, listTop + listHeight + 6, 0x2B000000);
 		int detailsBgTop = Math.max(windowTop + 24, detailsTop);
 		guiGraphics.fill(detailsLeft - 6, detailsBgTop, detailsLeft + detailsWidth + 6, panelBottom - 12, 0x2B000000);
+		// Create mode subtle panel tint for quick mode recognition (kept extremely low opacity).
+		if (selected == null) {
+			guiGraphics.fill(detailsLeft - 6, detailsBgTop, detailsLeft + detailsWidth + 6, panelBottom - 12, 0x081A6FB3);
+		}
 
 		renderCustomizeLayout(guiGraphics);
 
@@ -8134,23 +8138,29 @@ public class WaypointListScreen extends Screen {
 		String title = createMode ? "Create waypoint" : "Edit waypoint";
 		int titleColor = 0xFFFFFFFF;
 		int subtitleColor = GlassyTheme.TEXT_SUBTLE;
-		int underlineColor = createMode ? 0xA03A8CCB : 0xA0C28A2C; // AARRGGBB
+		int separatorColor = 0x35FFFFFF;
+		float titleScale = 1.08f;
 
 		int x = detailsLeft;
 		int y = modeHintY;
 		int padX = 10;
 		int titleX = x + padX;
 		int titleY = y + 3;
-		int titleW = this.font.width(title);
 
 		Component titleComponent = Component.literal(title).withStyle(net.minecraft.network.chat.Style.EMPTY.withBold(true));
-		guiGraphics.drawString(this.font, titleComponent, titleX, titleY, titleColor, false);
+		guiGraphics.pose().pushMatrix();
+		guiGraphics.pose().translate(titleX, titleY);
+		guiGraphics.pose().scale(titleScale, titleScale);
+		guiGraphics.drawString(this.font, titleComponent, 0, 0, titleColor, false);
+		guiGraphics.pose().popMatrix();
 
-		int underlineY = titleY + this.font.lineHeight + 1;
-		guiGraphics.fill(titleX, underlineY, titleX + titleW, underlineY + 2, underlineColor);
-
-		int subtitleY = underlineY + 4;
+		int scaledTitleH = Math.round(this.font.lineHeight * titleScale);
+		int subtitleY = titleY + scaledTitleH + 4;
 		guiGraphics.drawString(this.font, Component.literal(helperText), titleX, subtitleY, subtitleColor, false);
+
+		// Single consistent separator under the header region (same for both modes).
+		int sepY = y + modeHintHeight - 1;
+		guiGraphics.fill(x, sepY, x + detailsWidth, sepY + 1, separatorColor);
 	}
 
 	private void renderModeHint(GuiGraphics guiGraphics) {

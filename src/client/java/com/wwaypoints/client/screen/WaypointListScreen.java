@@ -1408,9 +1408,17 @@ public class WaypointListScreen extends Screen {
 		}
 
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		float baseScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
+		final float TARGET_W = 980f;
+		final float TARGET_H = 620f;
+		float fitW = (float) actualW / TARGET_W;
+		float fitH = (float) actualH / TARGET_H;
+		float fitScale = Math.min(1.0f, Math.min(fitW, fitH));
+		screenScale = Math.min(baseScale, fitScale);
+		// Clamp to keep the menu usable even when the game window is extremely small.
+		screenScale = Mth.clamp(screenScale, 0.25f, baseScale);
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 		uiScale = 1.0f;
@@ -9625,9 +9633,16 @@ public class WaypointListScreen extends Screen {
 		protected void init() {
 			this.clearWidgets();
 			Minecraft mc = Minecraft.getInstance();
-			screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+			float baseScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 			int actualW = mc.getWindow().getGuiScaledWidth();
 			int actualH = mc.getWindow().getGuiScaledHeight();
+			final float TARGET_W = 980f;
+			final float TARGET_H = 620f;
+			float fitW = (float) actualW / TARGET_W;
+			float fitH = (float) actualH / TARGET_H;
+			float fitScale = Math.min(1.0f, Math.min(fitW, fitH));
+			screenScale = Math.min(baseScale, fitScale);
+			screenScale = Mth.clamp(screenScale, 0.25f, baseScale);
 			this.width = Math.max(1, Math.round(actualW / screenScale));
 			this.height = Math.max(1, Math.round(actualH / screenScale));
 

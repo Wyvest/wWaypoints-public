@@ -8131,49 +8131,32 @@ public class WaypointListScreen extends Screen {
 	}
 
 	private void renderModeHeaderBar(GuiGraphics guiGraphics, boolean createMode, String helperText) {
-		String titleWord = createMode ? "CREATE" : "EDIT";
-		String tailWord = "WAYPOINT";
-		int accentRgb = createMode ? 0x42B6FF : 0xF1A14A;
-		int titleColor = 0xFF000000 | accentRgb;
-		int titleShadow = (0x70 << 24) | (GlassyTheme.TEXT & 0xFFFFFF);
-		int helperColor = 0xA0FFFFFF;
-		int barBg = 0x14000000;
-		int stripeColor = (0xC8 << 24) | accentRgb;
-		int ruleColor = (0x5A << 24) | accentRgb;
-		float titleScale = 1.28f;
+		String title = createMode ? "CREATE WAYPOINT" : "EDIT WAYPOINT";
+		int bannerBg = createMode ? 0x2A0F3A58 : 0x2A4A2B0E; // subtle tint, no gradient/border
+		int titleColor = 0xFFFFFFFF;
+		int subtitleColor = 0xC0FFFFFF;
+		float titleScale = 1.06f;
 
 		int barX = detailsLeft;
 		int barY = modeHintY;
 		int barW = detailsWidth;
 		int barH = modeHintHeight;
-		guiGraphics.fill(barX, barY, barX + barW, barY + barH, barBg);
-		guiGraphics.fill(barX, barY, barX + 2, barY + barH, stripeColor);
-		guiGraphics.fill(barX + 2, barY, barX + barW, barY + 1, ruleColor);
+		guiGraphics.fill(barX, barY, barX + barW, barY + barH, bannerBg);
 
 		int padX = 10;
 		int titleX = barX + padX;
-		int titleY = barY + 2;
-		int wordW = this.font.width(titleWord);
-		int tailW = this.font.width(tailWord);
+		int titleY = barY + 3;
 		int scaledTitleH = Math.round(this.font.lineHeight * titleScale);
-		int underlineY = titleY + scaledTitleH + 1;
+		int subtitleY = titleY + scaledTitleH + 2;
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().translate(titleX, titleY);
 		guiGraphics.pose().scale(titleScale, titleScale);
-		guiGraphics.drawString(this.font, Component.literal(titleWord), 1, 0, titleShadow, false);
-		guiGraphics.drawString(this.font, Component.literal(titleWord), 0, 0, titleColor, false);
+		guiGraphics.drawString(this.font, Component.literal(title), 1, 0, 0x50000000, false);
+		guiGraphics.drawString(this.font, Component.literal(title), 0, 0, titleColor, false);
 		guiGraphics.pose().popMatrix();
 
-		int tailX = titleX + Math.round(wordW * titleScale) + 6;
-		int tailY = titleY + Math.max(0, scaledTitleH - this.font.lineHeight);
-		guiGraphics.drawString(this.font, Component.literal(tailWord), tailX, tailY, GlassyTheme.TEXT, false);
-
-		int underlineW = Math.round(wordW * titleScale) + 6 + tailW;
-		guiGraphics.fill(titleX, underlineY, titleX + underlineW, underlineY + 1, ruleColor);
-
-		int helperY = titleY + scaledTitleH + 2;
-		guiGraphics.drawString(this.font, Component.literal(helperText), titleX, helperY, helperColor, false);
+		guiGraphics.drawString(this.font, Component.literal(helperText), titleX, subtitleY, subtitleColor, false);
 	}
 
 	private void renderModeHint(GuiGraphics guiGraphics) {
@@ -8181,7 +8164,7 @@ public class WaypointListScreen extends Screen {
 			return;
 		}
 		boolean createMode = selected == null;
-		String helperText = createMode ? "Fill name + coords, then click Create" : "Changes auto-save";
+		String helperText = createMode ? "Fill details then press Create" : "Changes save automatically";
 		renderModeHeaderBar(guiGraphics, createMode, helperText);
 	}
 

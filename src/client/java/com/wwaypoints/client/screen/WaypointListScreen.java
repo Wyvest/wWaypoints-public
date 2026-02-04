@@ -254,6 +254,13 @@ public class WaypointListScreen extends Screen {
 	private final Set<String> lastDropSuccessIds = new HashSet<>();
 	private long lastDropRejectedAtMs;
 	private final Set<String> lastDropRejectedIds = new HashSet<>();
+	// Micro-animations for premium-feeling interactions (create/delete/toggles).
+	private long pendingCreateCloseAtMs;
+	private long createConfirmStartAtMs;
+	private long pendingDeleteCommitAtMs;
+	private java.util.List<Waypoint> pendingDeleteSelection;
+	private final java.util.Map<String, Long> deleteAnimStartAtMs = new java.util.HashMap<>();
+	private long uiInputBlockedUntilMs;
 	private int actionRowY;
 	private int actionRowHeight;
 	private int actionApplyWidth;
@@ -303,6 +310,20 @@ public class WaypointListScreen extends Screen {
 		this.statusToastAnchoredToMouse = true;
 		this.statusToastMouseX = mouseX;
 		this.statusToastMouseY = mouseY;
+	}
+
+	private boolean isUiInputBlockedNow() {
+		return uiInputBlockedUntilMs > 0L && System.currentTimeMillis() < uiInputBlockedUntilMs;
+	}
+
+	private void blockUiInputForMs(long durationMs) {
+		if (durationMs <= 0L) {
+			return;
+		}
+		long until = System.currentTimeMillis() + durationMs;
+		if (until > uiInputBlockedUntilMs) {
+			uiInputBlockedUntilMs = until;
+		}
 	}
 	private boolean marqueeAdditive;
 	private int marqueeStartX;
@@ -1895,6 +1916,22 @@ public class WaypointListScreen extends Screen {
 	@Override
 	public void tick() {
 		super.tick();
+		long now = System.currentTimeMillis();
+		if (pendingCreateCloseAtMs > 0L && now >= pendingCreateCloseAtMs) {
+			pendingCreateCloseAtMs = 0L;
+			createConfirmStartAtMs = 0L;
+			closeAfterCreate();
+			return;
+		}
+		if (pendingDeleteCommitAtMs > 0L && now >= pendingDeleteCommitAtMs) {
+			pendingDeleteCommitAtMs = 0L;
+			deleteAnimStartAtMs.clear();
+			java.util.List<Waypoint> toDelete = pendingDeleteSelection;
+			pendingDeleteSelection = null;
+			if (toDelete != null && !toDelete.isEmpty()) {
+				deleteSelectionInternal(toDelete);
+			}
+		}
 		if (refreshRequested) {
 			refreshRequested = false;
 			applySearchFilter();
@@ -2894,6 +2931,30 @@ public class WaypointListScreen extends Screen {
 		deleteSelection(getMultiSelectedWaypoints());
 	}
 
+	private void beginDeleteAnimation(List<Waypoint> selection) {
+		if (selection == null || selection.isEmpty()) {
+			return;
+		}
+		// Avoid overlapping delete operations. If another delete is pending, commit it immediately.
+		if (pendingDeleteCommitAtMs > 0L && pendingDeleteSelection != null && !pendingDeleteSelection.isEmpty()) {
+			deleteSelectionInternal(pendingDeleteSelection);
+			pendingDeleteSelection = null;
+			pendingDeleteCommitAtMs = 0L;
+			deleteAnimStartAtMs.clear();
+		}
+
+		long now = System.currentTimeMillis();
+		pendingDeleteSelection = selection;
+		pendingDeleteCommitAtMs = now + 160L;
+		deleteAnimStartAtMs.clear();
+		for (Waypoint wp : selection) {
+			if (wp != null && wp.getId() != null && !wp.getId().isBlank()) {
+				deleteAnimStartAtMs.put(wp.getId(), now);
+			}
+		}
+		blockUiInputForMs(160L);
+	}
+
 	private void deleteSelection(List<Waypoint> selection) {
 		if (selection.isEmpty()) {
 			return;
@@ -2903,7 +2964,7 @@ public class WaypointListScreen extends Screen {
 		if (hasLocked && this.minecraft != null) {
 			this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
 				if (confirmed) {
-					deleteSelectionInternal(expanded);
+					beginDeleteAnimation(expanded);
 				}
 				if (this.minecraft != null) {
 					this.minecraft.setScreen(this);
@@ -2911,7 +2972,7 @@ public class WaypointListScreen extends Screen {
 			}, Component.literal("Delete locked waypoints?"), Component.literal("Your selection includes locked waypoints, are you sure that you want to delete them? You can undo with Ctrl+Z.")));
 			return;
 		}
-		deleteSelectionInternal(expanded);
+		beginDeleteAnimation(expanded);
 	}
 
 	private void confirmDeleteSelection(List<Waypoint> selection) {
@@ -2926,7 +2987,7 @@ public class WaypointListScreen extends Screen {
 			: "You can undo with Ctrl+Z.";
 		this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
 			if (confirmed) {
-				deleteSelectionInternal(expanded);
+				beginDeleteAnimation(expanded);
 			}
 			if (this.minecraft != null) {
 				this.minecraft.setScreen(this);
@@ -6918,7 +6979,7 @@ public class WaypointListScreen extends Screen {
 		Waypoint absorbed = wWaypointsClient.waypointManager.tryAbsorbIntoAdjacentOpenClump(pos, nameField.getValue() != null ? nameField.getValue().trim() : "");
 		if (absorbed != null) {
 			wWaypointsClient.saveWaypoints();
-			closeAfterCreate();
+			startCreateConfirmClose();
 			return;
 		}
 
@@ -6953,7 +7014,14 @@ public class WaypointListScreen extends Screen {
 		maybeNavigateToContainerAfterWaypointCreated(created);
 
 		wWaypointsClient.saveWaypoints();
-		closeAfterCreate();
+		startCreateConfirmClose();
+	}
+
+	private void startCreateConfirmClose() {
+		long now = System.currentTimeMillis();
+		createConfirmStartAtMs = now;
+		pendingCreateCloseAtMs = now + 140L;
+		blockUiInputForMs(140L);
 	}
 
 	private void closeAfterCreate() {
@@ -6983,6 +7051,10 @@ public class WaypointListScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) {
 			return false;
+		}
+		if (isUiInputBlockedNow()) {
+			// Prevent double-actions during short confirm/commit animations.
+			return true;
 		}
 		event = new MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
 		if (GlassyDropdown.handleGlobalClick(event)) {
@@ -7616,6 +7688,7 @@ public class WaypointListScreen extends Screen {
 			Boolean v = prevDetailsVisible.get(widget);
 			widget.visible = v != null ? v : widget.visible;
 		}
+		renderCreateConfirmPulse(guiGraphics);
 		renderFolderToggleIcon(guiGraphics);
 		if (!overlayOpen) {
 			renderHoverOutlines(guiGraphics, mx, my);
@@ -7650,6 +7723,35 @@ public class WaypointListScreen extends Screen {
 		}
 		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
+	}
+
+	private void renderCreateConfirmPulse(GuiGraphics guiGraphics) {
+		if (guiGraphics == null || pendingCreateCloseAtMs <= 0L || createButton == null || !createButton.visible) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (now >= pendingCreateCloseAtMs) {
+			return;
+		}
+		long remaining = pendingCreateCloseAtMs - now;
+		float t = 1.0f - (remaining / 140.0f);
+		t = Mth.clamp(t, 0.0f, 1.0f);
+		float eased = easeOutCubic(t);
+
+		int x = createButton.getX();
+		int y = createButton.getY();
+		int w = createButton.getWidth();
+		int h = createButton.getHeight();
+		if (w <= 0 || h <= 0) {
+			return;
+		}
+		int alpha = Math.max(0, Math.min(255, Math.round(80.0f * eased)));
+		int overlay = (alpha << 24) | (GlassyTheme.ACCENT & 0xFFFFFF);
+		guiGraphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, overlay);
+		int borderAlpha = Math.max(0, Math.min(255, Math.round(120.0f * eased)));
+		int border = (borderAlpha << 24) | (GlassyTheme.ACCENT & 0xFFFFFF);
+		guiGraphics.fill(x, y, x + w, y + 1, border);
+		guiGraphics.fill(x, y + h - 1, x + w, y + h, border);
 	}
 
 	private void renderCustomizeLayout(GuiGraphics guiGraphics) {
@@ -7977,6 +8079,10 @@ public class WaypointListScreen extends Screen {
 		private final BooleanSupplier isEnabled;
 		private final Runnable onToggle;
 		private boolean pressedVisual;
+		private boolean animInit;
+		private float onVisualRaw;
+		private long lastAnimMs;
+		private long pulseStartMs;
 
 		private ToggleRowWidget(int x, int y, int w, int h, String label, BooleanSupplier isEnabled, Runnable onToggle) {
 			super(x, y, w, h, Component.empty());
@@ -7989,6 +8095,7 @@ public class WaypointListScreen extends Screen {
 		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 			if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y())) {
 				pressedVisual = true;
+				pulseStartMs = System.currentTimeMillis();
 				if (onToggle != null) {
 					onToggle.run();
 				}
@@ -8023,7 +8130,37 @@ public class WaypointListScreen extends Screen {
 			int segmentY = y + (h - segmentH) / 2;
 
 			// Avoid drawing a hard divider line next to the segment (it reads as a stray 1px seam).
-			WwUiStyle.drawToggleSegment(guiGraphics, segmentX, segmentY, segmentW, segmentH, on, hovered, active);
+			long now = System.currentTimeMillis();
+			if (!animInit) {
+				animInit = true;
+				onVisualRaw = on ? 1.0f : 0.0f;
+				lastAnimMs = now;
+			} else {
+				long elapsedMs = now - lastAnimMs;
+				if (elapsedMs < 0L) elapsedMs = 0L;
+				lastAnimMs = now;
+				float dt = elapsedMs / 1000.0f;
+				float target = on ? 1.0f : 0.0f;
+				float duration = 0.14f;
+				float step = duration <= 0.0f ? 1.0f : (dt / duration);
+				step = Mth.clamp(step, 0.0f, 1.0f);
+				onVisualRaw = onVisualRaw + (target - onVisualRaw) * step;
+			}
+			float onVisual = Mth.clamp(onVisualRaw, 0.0f, 1.0f);
+			float onVisualEased = on ? easeOutCubic(onVisual) : easeInCubic(onVisual);
+			float pulse = 0.0f;
+			if (pulseStartMs > 0L) {
+				float t = (now - pulseStartMs) / 90.0f;
+				if (t >= 1.0f) {
+					pulseStartMs = 0L;
+				} else if (t <= 0.0f) {
+					pulse = 1.0f;
+				} else {
+					pulse = 1.0f - t;
+				}
+			}
+			float pulseEased = pulse > 0.0f ? easeOutCubic(pulse) : 0.0f;
+			WwUiStyle.drawToggleSegmentAnimated(guiGraphics, segmentX, segmentY, segmentW, segmentH, onVisualEased, pulseEased, hovered, active);
 
 			String stateText = on ? "ON" : "OFF";
 
@@ -8686,7 +8823,27 @@ public class WaypointListScreen extends Screen {
 						continue;
 					}
 
-			int bg = 0;
+					Long deleteStart = pendingDeleteCommitAtMs > 0L && entry.waypoint != null ? deleteAnimStartAtMs.get(entry.waypoint.getId()) : null;
+					boolean deleting = deleteStart != null;
+					float deleteEase = 0.0f;
+					float deleteScale = 1.0f;
+					int deleteOverlay = 0;
+					if (deleting) {
+						float t = (nowMs - deleteStart) / 160.0f;
+						t = Mth.clamp(t, 0.0f, 1.0f);
+						deleteEase = easeInCubic(t);
+						deleteScale = 1.0f - (0.08f * deleteEase);
+						int overlayAlpha = Math.max(0, Math.min(255, Math.round(210.0f * deleteEase)));
+						deleteOverlay = (overlayAlpha << 24) | 0x101010;
+						float cx = rowLeft + (listWidth / 2.0f);
+						float cy = drawY + (listRowHeight / 2.0f);
+						guiGraphics.pose().pushMatrix();
+						guiGraphics.pose().translate(cx, cy);
+						guiGraphics.pose().scale(deleteScale, deleteScale);
+						guiGraphics.pose().translate(-cx, -cy);
+					}
+
+					int bg = 0;
 					if (showPreciseInvalid && isDropTarget) {
 						bg = 0x1F3B0E0E;
 					} else if (showPreciseMoveInto && isDropTarget) {
@@ -8844,6 +9001,13 @@ public class WaypointListScreen extends Screen {
 					}
 					if (locked) {
 						renderLockIcon(guiGraphics, lockX, lockY, 10, 10, entry.waypoint.getColor(), entryAnim);
+					}
+					if (deleting) {
+						// Fade-out by covering with the list background color (keeps changes localized and avoids touching all draw calls).
+						if (deleteOverlay != 0) {
+							guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + listRowHeight, deleteOverlay);
+						}
+						guiGraphics.pose().popMatrix();
 					}
 					if (clippedRow) {
 						guiGraphics.disableScissor();

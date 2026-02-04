@@ -100,6 +100,79 @@ public final class WwUiStyle {
 		guiGraphics.drawCenteredString(font, Component.literal(stateText), x + w / 2, stateY, text);
 	}
 
+	/**
+	 * Animated variant of {@link #drawToggleSegment} used by the editor ON/OFF buttons.
+	 * Keeps the control as a button (not a slider), but provides a premium-feeling state transition.
+	 */
+	public static void drawToggleSegmentAnimated(
+		GuiGraphics guiGraphics,
+		int x,
+		int y,
+		int w,
+		int h,
+		float onVisual,
+		float pulse,
+		boolean hovered,
+		boolean active
+	) {
+		if (guiGraphics == null || w <= 0 || h <= 0) {
+			return;
+		}
+		onVisual = net.minecraft.util.Mth.clamp(onVisual, 0.0f, 1.0f);
+		pulse = net.minecraft.util.Mth.clamp(pulse, 0.0f, 1.0f);
+
+		int offBg = hovered ? 0xC05A2A2A : 0xB0522626;
+		int onBg = hovered ? 0xC0337F33 : 0xB0327A32;
+		int offText = 0xFFFFBFBF;
+		int onText = 0xFFBFFFBF;
+
+		int bg;
+		int text;
+		if (!active) {
+			bg = 0x40101010;
+			text = GlassyTheme.TEXT_SUBTLE;
+		} else {
+			bg = lerpArgb(offBg, onBg, onVisual);
+			text = lerpArgb(offText, onText, onVisual);
+		}
+
+		guiGraphics.fill(x, y, x + w, y + h, bg);
+		guiGraphics.renderOutline(x, y, w, h, 0x22FFFFFF);
+
+		// Subtle click/press pulse: an inner outline and faint fill. Kept minimal to avoid "button flash".
+		if (pulse > 0.0f && w > 4 && h > 4) {
+			int innerAlpha = Math.max(0, Math.min(255, Math.round(130.0f * pulse)));
+			int inner = (innerAlpha << 24) | 0xFFFFFF;
+			guiGraphics.renderOutline(x + 1, y + 1, w - 2, h - 2, inner);
+			int fillAlpha = Math.max(0, Math.min(255, Math.round(28.0f * pulse)));
+			if (fillAlpha > 0) {
+				guiGraphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, (fillAlpha << 24) | 0xFFFFFF);
+			}
+		}
+
+		String stateText = onVisual >= 0.5f ? "ON" : "OFF";
+		var font = Minecraft.getInstance().font;
+		int stateY = y + Math.max(0, (h - 8) / 2);
+		guiGraphics.drawCenteredString(font, Component.literal(stateText), x + w / 2, stateY, text);
+	}
+
+	private static int lerpArgb(int a, int b, float t) {
+		t = net.minecraft.util.Mth.clamp(t, 0.0f, 1.0f);
+		int aA = (a >>> 24) & 0xFF;
+		int aR = (a >>> 16) & 0xFF;
+		int aG = (a >>> 8) & 0xFF;
+		int aB = a & 0xFF;
+		int bA = (b >>> 24) & 0xFF;
+		int bR = (b >>> 16) & 0xFF;
+		int bG = (b >>> 8) & 0xFF;
+		int bB = b & 0xFF;
+		int oA = aA + Math.round((bA - aA) * t);
+		int oR = aR + Math.round((bR - aR) * t);
+		int oG = aG + Math.round((bG - aG) * t);
+		int oB = aB + Math.round((bB - aB) * t);
+		return (oA << 24) | (oR << 16) | (oG << 8) | oB;
+	}
+
 	public static void drawDropdownCaret(GuiGraphics guiGraphics, int x, int y, int w, int h, boolean active) {
 		if (guiGraphics == null || w <= 0 || h <= 0) {
 			return;

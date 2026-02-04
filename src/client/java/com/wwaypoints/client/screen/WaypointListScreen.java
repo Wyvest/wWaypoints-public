@@ -8132,27 +8132,24 @@ public class WaypointListScreen extends Screen {
 
 	private void renderModeHeaderBar(GuiGraphics guiGraphics, boolean createMode, String helperText) {
 		String title = createMode ? "Create waypoint" : "Edit waypoint";
-		int titleColor = createMode ? 0xFFBFE6FF : 0xFFFFD7B0; // subtle tint on title only
+		int titleColor = 0xFFFFFFFF;
 		int subtitleColor = GlassyTheme.TEXT_SUBTLE;
-		int titleBoldPass = (0xA8 << 24) | (titleColor & 0xFFFFFF);
-		float titleScale = 1.14f;
+		int underlineColor = createMode ? 0xA03A8CCB : 0xA0C28A2C; // AARRGGBB
 
 		int x = detailsLeft;
 		int y = modeHintY;
 		int padX = 10;
 		int titleX = x + padX;
 		int titleY = y + 3;
-		int scaledTitleH = Math.round(this.font.lineHeight * titleScale);
-		int subtitleY = titleY + scaledTitleH + 2;
+		int titleW = this.font.width(title);
 
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().translate(titleX, titleY);
-		guiGraphics.pose().scale(titleScale, titleScale);
-		// Faux-bold pass keeps the UI style consistent without swapping fonts.
-		guiGraphics.drawString(this.font, Component.literal(title), 1, 0, titleBoldPass, false);
-		guiGraphics.drawString(this.font, Component.literal(title), 0, 0, titleColor, false);
-		guiGraphics.pose().popMatrix();
+		Component titleComponent = Component.literal(title).withStyle(net.minecraft.network.chat.Style.EMPTY.withBold(true));
+		guiGraphics.drawString(this.font, titleComponent, titleX, titleY, titleColor, false);
 
+		int underlineY = titleY + this.font.lineHeight + 1;
+		guiGraphics.fill(titleX, underlineY, titleX + titleW, underlineY + 2, underlineColor);
+
+		int subtitleY = underlineY + 4;
 		guiGraphics.drawString(this.font, Component.literal(helperText), titleX, subtitleY, subtitleColor, false);
 	}
 

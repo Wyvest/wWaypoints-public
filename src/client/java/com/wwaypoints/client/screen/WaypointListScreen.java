@@ -2624,7 +2624,17 @@ public class WaypointListScreen extends Screen {
 	// Group view always shows the group's members in the list.
 
 	private boolean anyGroupMemberVisible(String groupId, boolean filterActive) {
+		return anyGroupMemberVisible(groupId, filterActive, new java.util.HashSet<>());
+	}
+
+	private boolean anyGroupMemberVisible(String groupId, boolean filterActive, java.util.Set<String> visiting) {
 		if (groupId == null) {
+			return false;
+		}
+		if (visiting == null) {
+			visiting = new java.util.HashSet<>();
+		}
+		if (!visiting.add(groupId)) {
 			return false;
 		}
 		List<Waypoint> members = wWaypointsClient.waypointManager.getGroupMembers(groupId);
@@ -2632,17 +2642,16 @@ public class WaypointListScreen extends Screen {
 			if (member == null) {
 				continue;
 			}
-			if (filterActive) {
-				if (filteredIds.contains(member.getId())) {
-					return true;
-				}
-			} else {
-				// Tag filter behavior matches legacy behavior: groups show all members unless the name filter is active.
-				if (filteredIds.contains(member.getId())) {
-					return true;
-				}
+			if (filteredIds.contains(member.getId())) {
+				visiting.remove(groupId);
+				return true;
+			}
+			if (member.getType() == Waypoint.Type.GROUP && anyGroupMemberVisible(member.getId(), filterActive, visiting)) {
+				visiting.remove(groupId);
+				return true;
 			}
 		}
+		visiting.remove(groupId);
 		return false;
 	}
 
@@ -8971,11 +8980,8 @@ public class WaypointListScreen extends Screen {
 			}
 
 			if (entry.waypoint.getType() != Waypoint.Type.FOLDER && entry.waypoint.getLabelType() == Waypoint.LabelType.ICON && entry.waypoint.getIconLabelMode() == Waypoint.IconLabelMode.BLOCK) {
-				try {
-					WaypointIcons.renderIcon(guiGraphics, entry.waypoint.getIconId(), textX, drawY + 3);
-					textX += 18;
-				} catch (Exception ignored) {
-				}
+				renderAnimatedRowIcon(guiGraphics, entry.waypoint.getIconId(), textX, drawY + 3, entryAnim, clippedRow);
+				textX += 18;
 			}
 
 			String label = formatEntryLabel(entry);
@@ -9065,6 +9071,38 @@ public class WaypointListScreen extends Screen {
 			guiGraphics.disableScissor();
 		}
 		renderListScrollbar(guiGraphics);
+	}
+
+	private void renderAnimatedRowIcon(GuiGraphics guiGraphics, String iconId, int x, int y, float entryAnim, boolean clippedRow) {
+		if (guiGraphics == null) {
+			return;
+		}
+		float t = Mth.clamp(entryAnim, 0.0f, 1.0f);
+		if (t <= 0.0f) {
+			return;
+		}
+		// Item icons are rendered through a different pipeline and can visually pop during row reveal.
+		// Keep the icon tied to the row animation by easing scale and masking until it is nearly fully revealed.
+		boolean showIcon = !clippedRow || t >= 0.98f;
+		if (showIcon) {
+			float eased = easeOutCubic(t);
+			float scale = 0.88f + (0.12f * eased);
+			guiGraphics.pose().pushMatrix();
+			float cx = x + 8.0f;
+			float cy = y + 8.0f;
+			guiGraphics.pose().translate(cx, cy);
+			guiGraphics.pose().scale(scale, scale);
+			guiGraphics.pose().translate(-cx, -cy);
+			try {
+				WaypointIcons.renderIcon(guiGraphics, iconId, x, y);
+			} catch (Exception ignored) {
+			}
+			guiGraphics.pose().popMatrix();
+		}
+		int maskAlpha = Math.max(0, Math.min(255, Math.round((1.0f - t) * 210.0f)));
+		if (maskAlpha > 0) {
+			guiGraphics.fill(x, y, x + 16, y + 16, (maskAlpha << 24) | 0x101010);
+		}
 	}
 
 	private void renderDragPreview(GuiGraphics guiGraphics, double mouseX, double mouseY, ListEntry entry, boolean multiDragging, boolean showInvalid) {

@@ -2010,9 +2010,17 @@ public class WaypointListScreen extends Screen {
 
 	private void applySearchFilter() {
 		String query = searchBox != null ? searchBox.getValue() : "";
-		List<Waypoint> results = query == null || query.isBlank()
-			? wWaypointsClient.waypointManager.getWaypoints()
-			: wWaypointsClient.waypointManager.searchByName(query);
+		List<Waypoint> results;
+		if (query == null || query.isBlank()) {
+			results = wWaypointsClient.waypointManager.getWaypoints();
+		} else {
+			String queryLower = query.toLowerCase(Locale.ROOT).trim();
+			String queryNormalized = normalizeSearchText(queryLower);
+			results = wWaypointsClient.waypointManager.getWaypoints()
+				.stream()
+				.filter(wp -> waypointMatchesSearchQuery(wp, queryLower, queryNormalized))
+				.toList();
+		}
 
 		filteredIds.clear();
 		for (Waypoint wp : results) {
@@ -2020,6 +2028,55 @@ public class WaypointListScreen extends Screen {
 				filteredIds.add(wp.getId());
 			}
 		}
+	}
+
+	private static String normalizeSearchText(String input) {
+		if (input == null || input.isBlank()) {
+			return "";
+		}
+		StringBuilder sb = new StringBuilder(input.length());
+		for (int i = 0; i < input.length(); i++) {
+			char c = input.charAt(i);
+			if (Character.isLetterOrDigit(c)) {
+				sb.append(Character.toLowerCase(c));
+			}
+		}
+		return sb.toString();
+	}
+
+	private boolean textMatchesSearchQuery(String text, String queryLower, String queryNormalized) {
+		if (text == null || text.isBlank()) {
+			return false;
+		}
+		String lower = text.toLowerCase(Locale.ROOT);
+		if (lower.contains(queryLower)) {
+			return true;
+		}
+		if (!queryNormalized.isEmpty()) {
+			String normalized = normalizeSearchText(lower);
+			return !normalized.isEmpty() && normalized.contains(queryNormalized);
+		}
+		return false;
+	}
+
+	private boolean waypointMatchesSearchQuery(Waypoint waypoint, String queryLower, String queryNormalized) {
+		if (waypoint == null) {
+			return false;
+		}
+		if (textMatchesSearchQuery(waypoint.getName(), queryLower, queryNormalized)) {
+			return true;
+		}
+		if (textMatchesSearchQuery(formatWaypointLabel(waypoint), queryLower, queryNormalized)) {
+			return true;
+		}
+		// Provide a stable coordinate search key even when labels differ by punctuation/spacing.
+		if (waypoint.getType() == Waypoint.Type.NORMAL || waypoint.getType() == Waypoint.Type.CLUMP) {
+			String coordText = waypoint.getX() + "," + waypoint.getY() + "," + waypoint.getZ();
+			if (textMatchesSearchQuery(coordText, queryLower, queryNormalized)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private WwConfig.WaypointMenuSortOrder currentSortOrder() {

@@ -157,6 +157,7 @@ public class WwSettingsScreen extends Screen {
 	private int contentMaxScroll;
 	private final Map<AbstractWidget, Integer> contentBaseY = new IdentityHashMap<>();
 	private final Map<AbstractWidget, Boolean> contentBaseActive = new IdentityHashMap<>();
+	private final Map<AbstractWidget, java.util.function.BooleanSupplier> contentActiveSuppliers = new IdentityHashMap<>();
 	private Page lastPage = Page.GENERAL;
 	private AbstractWidget fixedResetButton;
 	private AbstractWidget fixedDoneButton;
@@ -249,6 +250,7 @@ public class WwSettingsScreen extends Screen {
 		fixedWidgets.clear();
 		contentBaseY.clear();
 		contentBaseActive.clear();
+		contentActiveSuppliers.clear();
 		sidebarRows.clear();
 		stylistLeftScrollWidgets.clear();
 		stylistLeftScrollBaseYByWidget.clear();
@@ -703,48 +705,26 @@ public class WwSettingsScreen extends Screen {
 					true
 				);
 
-				if (cfg.deathWaypoints) {
-					y = addToggleRowWithButton(y, btnH, rowGap,
-						"Death waypoints",
-						"Create a temporary waypoint at your death location.",
-						() -> cfg.deathWaypoints,
-						v -> {
-							boolean prev = cfg.deathWaypoints;
-							cfg.deathWaypoints = v;
-							wWaypointsClient.saveConfig();
-							if (prev != v) {
-								wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
-							}
-							init();
-						},
-						true,
-						"Configure",
-						() -> {
-							if (this.minecraft != null) {
-								this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.DEATH));
-							}
+				y = addToggleRowWithButton(y, btnH, rowGap,
+					"Death waypoints",
+					"Create a temporary waypoint at your death location.",
+					() -> cfg.deathWaypoints,
+					v -> {
+						boolean prev = cfg.deathWaypoints;
+						cfg.deathWaypoints = v;
+						wWaypointsClient.saveConfig();
+						if (prev != v) {
+							wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
 						}
-					);
-				} else {
-					y = addToggleRow(
-						y,
-						btnH,
-						rowGap,
-						"Death waypoints",
-						"Create a temporary waypoint at your death location.",
-						() -> cfg.deathWaypoints,
-						v -> {
-							boolean prev = cfg.deathWaypoints;
-							cfg.deathWaypoints = v;
-							wWaypointsClient.saveConfig();
-							if (prev != v) {
-								wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
-							}
-							init();
-						},
-						true
-					);
-				}
+					},
+					true,
+					"Configure",
+					() -> {
+						if (this.minecraft != null) {
+							this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.DEATH));
+						}
+					}
+				);
 
 				y += 6;
 				var sortOrder = new GlassyDropdown<>(0, 0, 10, btnH,
@@ -1933,83 +1913,47 @@ public class WwSettingsScreen extends Screen {
 		}
 
 		y = addHeader(y, "Auto supply drop");
-		if (cfg.hopliteAutoSupplyDropWaypoints) {
-			y = addToggleRowWithButton(
-				y,
-				btnH,
-				rowGap,
-				"Create waypoints",
-				"Automatically creates supply drop waypoints.",
-				() -> cfg.hopliteAutoSupplyDropWaypoints,
-				v -> {
-					cfg.hopliteAutoSupplyDropWaypoints = v;
-					wWaypointsClient.saveConfig();
-					init();
-				},
-				true,
-				"Configure",
-				() -> {
-					if (this.minecraft != null) {
-						this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.SUPPLY_DROP));
-					}
+		y = addToggleRowWithButton(
+			y,
+			btnH,
+			rowGap,
+			"Create waypoints",
+			"Automatically creates supply drop waypoints.",
+			() -> cfg.hopliteAutoSupplyDropWaypoints,
+			v -> {
+				cfg.hopliteAutoSupplyDropWaypoints = v;
+				wWaypointsClient.saveConfig();
+			},
+			true,
+			"Configure",
+			() -> {
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.SUPPLY_DROP));
 				}
-			);
-		} else {
-			y = addToggleRow(
-				y,
-				btnH,
-				rowGap,
-				"Create waypoints",
-				"Automatically creates supply drop waypoints.",
-				() -> cfg.hopliteAutoSupplyDropWaypoints,
-				v -> {
-					cfg.hopliteAutoSupplyDropWaypoints = v;
-					wWaypointsClient.saveConfig();
-					init();
-				},
-				true
-			);
-		}
+			}
+		);
 		y += 10;
 
 		y = addHeader(y, "Auto pick");
-		if (cfg.hopliteAutoPickCreatesWaypoint) {
-			y = addToggleRowWithButton(
-				y,
-				btnH,
-				rowGap,
-				"Create waypoints",
-				"Creates a waypoint when you auto-pick an item.",
-				() -> cfg.hopliteAutoPickCreatesWaypoint,
-				v -> {
-					cfg.hopliteAutoPickCreatesWaypoint = v;
-					wWaypointsClient.saveConfig();
-					init();
-				},
-				true,
-				"Configure",
-				() -> {
-					if (this.minecraft != null) {
-						this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.AUTO_PICK));
-					}
+		y = addToggleRowWithButton(
+			y,
+			btnH,
+			rowGap,
+			"Create waypoints",
+			"Creates a waypoint when you auto-pick an item.",
+			() -> cfg.hopliteAutoPickCreatesWaypoint,
+			v -> {
+				cfg.hopliteAutoPickCreatesWaypoint = v;
+				wWaypointsClient.saveConfig();
+			},
+			true,
+			"Configure",
+			() -> {
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.AUTO_PICK));
 				}
-			);
-		} else {
-			y = addToggleRow(
-				y,
-				btnH,
-				rowGap,
-				"Create waypoints",
-				"Creates a waypoint when you auto-pick an item.",
-				() -> cfg.hopliteAutoPickCreatesWaypoint,
-				v -> {
-					cfg.hopliteAutoPickCreatesWaypoint = v;
-					wWaypointsClient.saveConfig();
-					init();
-				},
-				true
-			);
-		}
+			}
+		);
 	}
 
 	private void buildHopliteExtrasPage(int startY, int btnH, int rowGap) {
@@ -2030,7 +1974,6 @@ public class WwSettingsScreen extends Screen {
 			v -> {
 				cfg.toggleSneakImprovements = v;
 				wWaypointsClient.saveConfig();
-				init();
 			},
 			true,
 			"Configure",
@@ -2866,9 +2809,23 @@ public class WwSettingsScreen extends Screen {
 			w.setY(ny);
 			boolean visible = ny + w.getHeight() >= contentTop && ny <= contentBottom;
 			w.visible = visible;
-			boolean baseActive = contentBaseActive.getOrDefault(w, Boolean.TRUE);
+			java.util.function.BooleanSupplier activeSupplier = contentActiveSuppliers.get(w);
+			boolean baseActive = activeSupplier != null
+				? activeSupplier.getAsBoolean()
+				: contentBaseActive.getOrDefault(w, Boolean.TRUE);
 			w.active = visible && baseActive;
 		}
+	}
+
+	private void bindContentActive(AbstractWidget widget, java.util.function.BooleanSupplier activeSupplier) {
+		if (widget == null) {
+			return;
+		}
+		if (activeSupplier == null) {
+			contentActiveSuppliers.remove(widget);
+			return;
+		}
+		contentActiveSuppliers.put(widget, activeSupplier);
 	}
 
 	private int addHeader(int y, String text) {
@@ -2969,6 +2926,7 @@ public class WwSettingsScreen extends Screen {
 		});
 		btn.active = enabled && getter.getAsBoolean();
 		addRenderableWidget(btn);
+		bindContentActive(btn, () -> enabled && getter.getAsBoolean());
 
 		int extra = addRowText(y, label, description, labelX, labelW, rowH);
 		return y + rowH + rowGap + extra;

@@ -84,6 +84,10 @@ public class WwSettingsScreen extends Screen {
 	private record Header(int y, String text, Page targetPage, int color) {}
 	private record SidebarEntry(Page page, int indentLevel) {}
 	private record SidebarRow(Page page, int x, int y, int w, int h, int indentLevel) {}
+	private record TabDef(String label, Page target, int subTab) {
+		TabDef(String label, Page target) { this(label, target, 0); }
+	}
+	private record TabStripRow(String label, Page target, int subTab, int x, int y, int w, int h) {}
 	private record RowText(int y, String label, String description, String meta, int boxHeight, int x, int w, int labelColor, int descColor, Runnable action) {}
 	private record SearchEntry(Page page, String section, String label, String description, int ordinal) {}
 	private record SearchResult(SearchEntry entry, int score) {}
@@ -105,18 +109,160 @@ public class WwSettingsScreen extends Screen {
 	private static List<SidebarEntry> sidebarEntries() {
 		return List.of(
 			new SidebarEntry(Page.GENERAL, 0),
-			new SidebarEntry(Page.KEYBINDS, 0),
 			new SidebarEntry(Page.WAYPOINTS_LABEL_STYLIST, 0),
-			new SidebarEntry(Page.DEFAULTS, 0),
-			new SidebarEntry(Page.DEFAULTS_SINGLE, 1),
-			new SidebarEntry(Page.DEFAULTS_CLUMP, 1),
-			new SidebarEntry(Page.DEFAULTS_GROUP, 1),
-			new SidebarEntry(Page.QUICK_SETTINGS, 0),
-			new SidebarEntry(Page.TEMPLATES, 0),
+			new SidebarEntry(Page.KEYBINDS, 0),
 			new SidebarEntry(Page.HOPLITE, 0),
-			new SidebarEntry(Page.HOPLITE_EXTRAS, 0),
 			new SidebarEntry(Page.IMPORT, 0)
 		);
+	}
+
+	private static String sidebarLabelFor(Page page) {
+		return switch (page) {
+			case GENERAL -> "General";
+			case WAYPOINTS_LABEL_STYLIST -> "Waypoints";
+			case KEYBINDS -> "Controls";
+			case HOPLITE -> "Integrations";
+			case IMPORT -> "Data";
+			default -> page.label;
+		};
+	}
+
+	private static Page sidebarOf(Page page) {
+		return switch (page) {
+			case WAYPOINTS_LABEL_STYLIST,
+				 DEFAULTS,
+				 DEFAULTS_SINGLE,
+				 DEFAULTS_CLUMP,
+				 DEFAULTS_GROUP,
+				 QUICK_SETTINGS,
+				 TEMPLATES -> Page.WAYPOINTS_LABEL_STYLIST;
+			case HOPLITE, HOPLITE_EXTRAS -> Page.HOPLITE;
+			default -> page;
+		};
+	}
+
+	private static List<TabDef> tabsFor(Page sidebarPage) {
+		return switch (sidebarPage) {
+			case WAYPOINTS_LABEL_STYLIST -> List.of(
+				new TabDef("Labels", Page.WAYPOINTS_LABEL_STYLIST),
+				new TabDef("Defaults", Page.DEFAULTS_SINGLE),
+				new TabDef("Quick", Page.QUICK_SETTINGS),
+				new TabDef("Templates", Page.TEMPLATES)
+			);
+			case HOPLITE -> List.of(
+				new TabDef("Hoplite", Page.HOPLITE),
+				new TabDef("Extras", Page.HOPLITE_EXTRAS)
+			);
+			case IMPORT -> List.of(
+				new TabDef("Waypoints", Page.IMPORT, 0),
+				new TabDef("Settings", Page.IMPORT, 1)
+			);
+			default -> List.of();
+		};
+	}
+
+	private static List<TabDef> secondaryTabsFor(Page page) {
+		if (page == Page.DEFAULTS || page == Page.DEFAULTS_SINGLE || page == Page.DEFAULTS_CLUMP || page == Page.DEFAULTS_GROUP) {
+			return List.of(
+				new TabDef("Single", Page.DEFAULTS_SINGLE),
+				new TabDef("Clumps", Page.DEFAULTS_CLUMP),
+				new TabDef("Groups", Page.DEFAULTS_GROUP)
+			);
+		}
+		return List.of();
+	}
+
+	private static boolean isDefaultTabActive(Page activePage, TabDef tab) {
+		if (tab.target() == Page.DEFAULTS_SINGLE && (activePage == Page.DEFAULTS || activePage == Page.DEFAULTS_SINGLE)) {
+			return true;
+		}
+		return tab.target() == activePage;
+	}
+
+	private static final int TAB_STRIP_HEIGHT = 24;
+	private static final int TAB_STRIP_GAP = 4;
+
+	private void layoutTabStrips() {
+		tabStripRows.clear();
+		secondaryTabStripRows.clear();
+		if (isSearchActive()) {
+			return;
+		}
+		Page sidebarPage = sidebarOf(page);
+		List<TabDef> primary = tabsFor(sidebarPage);
+		List<TabDef> secondary = secondaryTabsFor(page);
+		int baseY = contentTop;
+		int stripLeft = panelLeft + 10;
+		int stripRight = panelRight - 10;
+		int stripW = Math.max(40, stripRight - stripLeft);
+		if (!primary.isEmpty()) {
+			int tabW = Math.max(40, stripW / primary.size());
+			int cx = stripLeft;
+			for (int i = 0; i < primary.size(); i++) {
+				TabDef t = primary.get(i);
+				int w = (i == primary.size() - 1) ? (stripRight - cx) : tabW;
+				tabStripRows.add(new TabStripRow(t.label(), t.target(), t.subTab(), cx, baseY, w, TAB_STRIP_HEIGHT - 4));
+				cx += w;
+			}
+			contentTop += TAB_STRIP_HEIGHT;
+		}
+		if (!secondary.isEmpty()) {
+			int secondaryY = contentTop;
+			int tabW = Math.max(40, stripW / secondary.size());
+			int cx = stripLeft;
+			for (int i = 0; i < secondary.size(); i++) {
+				TabDef t = secondary.get(i);
+				int w = (i == secondary.size() - 1) ? (stripRight - cx) : tabW;
+				secondaryTabStripRows.add(new TabStripRow(t.label(), t.target(), t.subTab(), cx, secondaryY, w, TAB_STRIP_HEIGHT - 6));
+				cx += w;
+			}
+			contentTop += TAB_STRIP_HEIGHT - 2;
+		}
+		if (!primary.isEmpty() || !secondary.isEmpty()) {
+			contentTop += TAB_STRIP_GAP;
+		}
+	}
+
+	private void renderTabStrip(GuiGraphics g, int mx, int my, List<TabStripRow> rows, boolean primary) {
+		if (rows == null || rows.isEmpty()) {
+			return;
+		}
+		int baselineY = rows.get(0).y + rows.get(0).h;
+		int stripLeft = rows.get(0).x;
+		int stripRight = rows.get(rows.size() - 1).x + rows.get(rows.size() - 1).w;
+		g.fill(stripLeft, baselineY, stripRight, baselineY + 1, GlassyTheme.PANEL_BORDER);
+		for (TabStripRow r : rows) {
+			boolean active = isTabActive(r, primary);
+			boolean hovered = mx >= r.x && mx <= (r.x + r.w) && my >= r.y && my <= (r.y + r.h);
+			int labelColor = active ? GlassyTheme.TEXT : GlassyTheme.TEXT_MUTED;
+			if (hovered && !active) {
+				g.fill(r.x, r.y, r.x + r.w, r.y + r.h, GlassyTheme.ROW_HOVER_BG);
+			}
+			int textW = this.font != null ? this.font.width(r.label) : 0;
+			int textX = r.x + (r.w - textW) / 2;
+			int textY = r.y + (r.h - 8) / 2;
+			g.drawString(this.font, Component.literal(r.label), textX, textY, labelColor, false);
+			if (active) {
+				int underlineY = baselineY - (primary ? 2 : 1);
+				g.fill(r.x + 6, underlineY, r.x + r.w - 6, baselineY, GlassyTheme.ACCENT);
+			}
+		}
+	}
+
+	private boolean isTabActive(TabStripRow r, boolean primary) {
+		if (!primary) {
+			return page == r.target;
+		}
+		if (sidebarOf(page) == Page.IMPORT && r.target == Page.IMPORT) {
+			return importSubTab == r.subTab;
+		}
+		if (r.target == Page.DEFAULTS_SINGLE) {
+			Page s = sidebarOf(page);
+			if (s == Page.WAYPOINTS_LABEL_STYLIST) {
+				return page == Page.DEFAULTS || page == Page.DEFAULTS_SINGLE || page == Page.DEFAULTS_CLUMP || page == Page.DEFAULTS_GROUP;
+			}
+		}
+		return page == r.target;
 	}
 
 	private final Screen parent;
@@ -132,6 +278,9 @@ public class WwSettingsScreen extends Screen {
 	private final List<RowText> stylistRowTexts = new ArrayList<>();
 	private final List<AbstractWidget> fixedWidgets = new ArrayList<>();
 	private final List<SidebarRow> sidebarRows = new ArrayList<>();
+	private final List<TabStripRow> tabStripRows = new ArrayList<>();
+	private final List<TabStripRow> secondaryTabStripRows = new ArrayList<>();
+	private int importSubTab = 0;
 	private final Map<KeyMapping, GlassyButton> keybindButtons = new IdentityHashMap<>();
 	private final List<SearchEntry> searchEntries = new ArrayList<>();
 	private final List<SearchJumpTarget> searchJumpTargets = new ArrayList<>();
@@ -298,6 +447,8 @@ public class WwSettingsScreen extends Screen {
 		contentBaseY.clear();
 		contentBaseActive.clear();
 		sidebarRows.clear();
+		tabStripRows.clear();
+		secondaryTabStripRows.clear();
 		searchJumpTargets.clear();
 		rowActionTargets.clear();
 		stylistLeftScrollWidgets.clear();
@@ -370,6 +521,8 @@ public class WwSettingsScreen extends Screen {
 			sidebarRows.add(new SidebarRow(captured, bx, sy, bw, sidebarRowH, entry.indentLevel));
 			sy += sidebarRowH + 2;
 		}
+
+		layoutTabStrips();
 
 		buildPageContent(contentTop, btnH, rowGap);
 
@@ -468,19 +621,25 @@ public class WwSettingsScreen extends Screen {
 		renderSearchBoxChrome(guiGraphics);
 
 		// Sidebar rows
+		Page activeSidebar = sidebarOf(page);
 		for (SidebarRow row : sidebarRows) {
 			boolean hovered = mx >= row.x && mx <= (row.x + row.w) && my >= row.y && my <= (row.y + row.h);
-			boolean selected = !isSearchActive() && row.page == page;
+			boolean selected = !isSearchActive() && row.page == activeSidebar;
 			if (selected) {
 				guiGraphics.fill(row.x, row.y, row.x + row.w, row.y + row.h, GlassyTheme.ROW_SELECTED_BG);
 				guiGraphics.fill(row.x, row.y, row.x + 2, row.y + row.h, GlassyTheme.ROW_SELECTED_STRIP);
 			} else if (hovered) {
 				guiGraphics.fill(row.x, row.y, row.x + row.w, row.y + row.h, GlassyTheme.ROW_HOVER_BG);
 			}
-			String label = row.page.label;
+			String label = sidebarLabelFor(row.page);
 			int color = selected ? GlassyTheme.TEXT : GlassyTheme.TEXT_MUTED;
 			guiGraphics.drawString(this.font, Component.literal(label), row.x + 8, row.y + (row.h - 8) / 2, color, false);
 		}
+
+		// Primary tab strip
+		renderTabStrip(guiGraphics, mx, my, tabStripRows, true);
+		// Secondary tab strip (e.g. Defaults Single/Clumps/Groups)
+		renderTabStrip(guiGraphics, mx, my, secondaryTabStripRows, false);
 
 		applyContentScroll();
 
@@ -615,8 +774,39 @@ public class WwSettingsScreen extends Screen {
 					GlassyDropdown.closeAnyMenu();
 					closeTemplatesContextMenu();
 					cancelKeybindCapture(false);
-					if (isSearchActive() || page != row.page) {
+					if (isSearchActive() || sidebarOf(page) != row.page) {
+						if (row.page == Page.IMPORT) {
+							importSubTab = 0;
+						}
 						clearSearchAndOpenPage(row.page);
+					}
+					return true;
+				}
+			}
+			for (TabStripRow tab : tabStripRows) {
+				if (scaled.x() >= tab.x && scaled.x() <= (tab.x + tab.w) && scaled.y() >= tab.y && scaled.y() <= (tab.y + tab.h)) {
+					GlassyDropdown.closeAnyMenu();
+					closeTemplatesContextMenu();
+					cancelKeybindCapture(false);
+					if (tab.target == Page.IMPORT) {
+						boolean changed = importSubTab != tab.subTab || page != Page.IMPORT || isSearchActive();
+						importSubTab = tab.subTab;
+						if (changed) {
+							clearSearchAndOpenPage(Page.IMPORT);
+						}
+					} else if (isSearchActive() || page != tab.target) {
+						clearSearchAndOpenPage(tab.target);
+					}
+					return true;
+				}
+			}
+			for (TabStripRow tab : secondaryTabStripRows) {
+				if (scaled.x() >= tab.x && scaled.x() <= (tab.x + tab.w) && scaled.y() >= tab.y && scaled.y() <= (tab.y + tab.h)) {
+					GlassyDropdown.closeAnyMenu();
+					closeTemplatesContextMenu();
+					cancelKeybindCapture(false);
+					if (isSearchActive() || page != tab.target) {
+						clearSearchAndOpenPage(tab.target);
 					}
 					return true;
 				}
@@ -1016,6 +1206,8 @@ public class WwSettingsScreen extends Screen {
 		contentBaseY.clear();
 		contentBaseActive.clear();
 		sidebarRows.clear();
+		tabStripRows.clear();
+		secondaryTabStripRows.clear();
 		searchJumpTargets.clear();
 		rowActionTargets.clear();
 		stylistLeftScrollWidgets.clear();
@@ -2817,6 +3009,9 @@ public class WwSettingsScreen extends Screen {
 
 	private void buildImportPage(int startY, int btnH, int rowGap) {
 		int y = startY;
+		boolean showWaypoints = searchIndexingMode || importSubTab == 0;
+		boolean showSettings = searchIndexingMode || importSubTab == 1;
+		if (showWaypoints) {
 		y = addHeader(y, "Waypoints");
 		GlassyButton wwaypointsIo = new GlassyButton(0, 0, 10, btnH, Component.literal("Open"), () -> {
 			if (this.minecraft != null) {
@@ -2854,8 +3049,10 @@ public class WwSettingsScreen extends Screen {
 		});
 		y = addSettingRow(y, btnH, rowGap, "Xaero's Minimap", "Imports Xaero minimap waypoints (xaero/minimap or mods/XaeroWaypoints).", xaeroImport);
 		putTip(xaeroImport, "Read-only: does not modify Xaero files.");
+		}
 
-		y += 10;
+		if (showSettings) {
+		if (showWaypoints) { y += 10; }
 		y = addHeader(y, "Settings");
 
 		GlassyButton exportSettings = new GlassyButton(0, 0, 10, btnH, Component.literal("Save"), this::exportConfigToFile);
@@ -2877,6 +3074,7 @@ public class WwSettingsScreen extends Screen {
 			"Loads settings/defaults/pinned icons from a .wsettings file.",
 			importSettings
 		);
+		}
 	}
 
 	private void buildWaypointLabelStylistPage(int startY, int rowH, int rowGap) {

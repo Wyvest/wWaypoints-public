@@ -389,6 +389,15 @@ public class WwSettingsScreen extends Screen {
 	private int contentBottom;
 	private float screenScale = 1.0f;
 
+	// Window-mode vs fullscreen-mode frame (windowed = smaller, centered; fullscreen = full viewport).
+	private static boolean windowedMode = true;
+	private static final long MODE_ANIM_DURATION_MS = 200L;
+	private long modeAnimStartMs;
+	private boolean modeAnimActive;
+	private int animFromLeft, animFromTop, animFromRight, animFromBottom;
+	private int frameLeft, frameTop, frameRight, frameBottom;
+	private AbstractWidget expandButton;
+
 	private int contentScroll;
 	private int contentMaxScroll;
 	private final Map<AbstractWidget, Integer> contentBaseY = new IdentityHashMap<>();
@@ -542,14 +551,29 @@ public class WwSettingsScreen extends Screen {
 
 		float ui = computeUiScale();
 		int margin = 8;
-		panelTop = 32;
-		panelBottom = this.height - 44;
-		sidebarWidth = Math.min(190, Math.max(140, this.width / 6));
+		// Frame bounds: either the full screen (fullscreen mode) or a centered window.
+		if (windowedMode) {
+			int wWin = Math.max(460, Math.min(this.width - 40, 960));
+			int hWin = Math.max(300, Math.min(this.height - 40, 600));
+			frameLeft = (this.width - wWin) / 2;
+			frameTop = (this.height - hWin) / 2;
+			frameRight = frameLeft + wWin;
+			frameBottom = frameTop + hWin;
+		} else {
+			frameLeft = 0;
+			frameTop = 0;
+			frameRight = this.width;
+			frameBottom = this.height;
+		}
+		panelTop = frameTop + 32;
+		panelBottom = frameBottom - 44;
+		int frameW = Math.max(1, frameRight - frameLeft);
+		sidebarWidth = Math.min(190, Math.max(130, frameW / 6));
 		int gap = 8;
-		sidebarLeft = margin;
+		sidebarLeft = frameLeft + margin;
 		sidebarRight = sidebarLeft + sidebarWidth;
 		panelLeft = sidebarRight + gap;
-		panelRight = Math.max(panelLeft + 1, this.width - margin);
+		panelRight = Math.max(panelLeft + 1, frameRight - margin);
 		panelWidth = Math.max(1, panelRight - panelLeft);
 
 		int headerHeight = Math.max(16, Math.round(18 * ui));
@@ -560,7 +584,7 @@ public class WwSettingsScreen extends Screen {
 		int bottomBtnH = btnH;
 		int bottomMargin = Math.max(10, Math.round(12 * ui));
 		int bottomGap = Math.max(8, Math.round(10 * ui));
-		int fixedY = this.height - bottomMargin - bottomBtnH;
+		int fixedY = frameBottom - bottomMargin - bottomBtnH;
 		contentBottom = fixedY - Math.max(8, Math.round(10 * ui));
 		contentTop = panelTop + 2 + headerHeight + headerGap;
 		searchEntries.addAll(buildSettingsSearchIndexSnapshot(contentTop, btnH, rowGap));
@@ -639,6 +663,18 @@ public class WwSettingsScreen extends Screen {
 		putTip(resetAllButton, "Resets all wWaypoints settings to defaults.");
 		fixedWidgets.add(resetAllButton);
 
+		// Expand / collapse frame toggle in the panel header (top-right of the frame).
+		int expandBtnW = 22;
+		int expandBtnH = 16;
+		int expandBtnX = frameRight - expandBtnW - 6;
+		int expandBtnY = frameTop + 4;
+		String expandLabel = windowedMode ? "\u2922" : "\u2921";
+		GlassyButton expandBtn = new GlassyButton(expandBtnX, expandBtnY, expandBtnW, expandBtnH, Component.literal(expandLabel), this::toggleWindowedMode);
+		addRenderableWidget(expandBtn);
+		putTip(expandBtn, windowedMode ? "Expand to fullscreen" : "Shrink to window");
+		expandButton = expandBtn;
+		fixedWidgets.add(expandBtn);
+
 		GlassyButton doneButton = new GlassyButton(panelRight - 90, fixedY, 90, bottomBtnH, Component.literal("Done"), this::closeScreen);
 		addRenderableWidget(doneButton);
 		fixedDoneButton = doneButton;
@@ -674,6 +710,46 @@ public class WwSettingsScreen extends Screen {
 		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 55;
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
+
+		// Mode-change animation: scale around the current frame, interpolating size from the
+		// old frame (pre-toggle) to the new one. Widgets are laid out in the new-frame coords,
+		// so we translate+scale so they appear at the interpolated size for the duration.
+		float animT = 1.0f;
+		boolean animPosePushed = false;
+		if (modeAnimActive) {
+			long elapsed = System.currentTimeMillis() - modeAnimStartMs;
+			animT = Math.max(0.0f, Math.min(1.0f, elapsed / (float) MODE_ANIM_DURATION_MS));
+			// Ease out cubic.
+			float e = 1.0f - (1.0f - animT) * (1.0f - animT) * (1.0f - animT);
+			int fW = Math.max(1, frameRight - frameLeft);
+			int fH = Math.max(1, frameBottom - frameTop);
+			int oW = Math.max(1, animFromRight - animFromLeft);
+			int oH = Math.max(1, animFromBottom - animFromTop);
+			float iLeft = animFromLeft + (frameLeft - animFromLeft) * e;
+			float iTop = animFromTop + (frameTop - animFromTop) * e;
+			float iW = oW + (fW - oW) * e;
+			float iH = oH + (fH - oH) * e;
+			float sx = iW / fW;
+			float sy = iH / fH;
+			guiGraphics.pose().pushMatrix();
+			guiGraphics.pose().translate(iLeft - frameLeft * sx, iTop - frameTop * sy);
+			guiGraphics.pose().scale(sx, sy);
+			animPosePushed = true;
+			if (animT >= 1.0f) {
+				modeAnimActive = false;
+			}
+		}
+
+		// Window backdrop (shows the outer frame when in windowed mode, so the screen looks like a floating window).
+		if (windowedMode || modeAnimActive) {
+			int wfx0 = frameLeft;
+			int wfy0 = frameTop;
+			int wfx1 = frameRight;
+			int wfy1 = frameBottom;
+			guiGraphics.fill(wfx0 - 4, wfy0 - 4, wfx1 + 4, wfy1 + 4, 0x55000000);
+			guiGraphics.fill(wfx0, wfy0, wfx1, wfy1, 0xB0101010);
+			guiGraphics.renderOutline(wfx0, wfy0, wfx1 - wfx0, wfy1 - wfy0, GlassyTheme.PANEL_BORDER);
+		}
 
 		int sidebarX0 = sidebarLeft - 6;
 		int sidebarX1 = sidebarRight + 6;
@@ -795,6 +871,9 @@ public class WwSettingsScreen extends Screen {
 		updatePointerCursor(mx, my);
 
 		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		if (animPosePushed) {
+			guiGraphics.pose().popMatrix();
+		}
 		guiGraphics.pose().popMatrix();
 		// Tooltips are rendered after Screen#render returns; schedule them in unscaled screen space.
 		renderTooltips(guiGraphics, mx, my, mouseX, mouseY);
@@ -1115,6 +1194,18 @@ public class WwSettingsScreen extends Screen {
 		if (this.minecraft != null) {
 			this.minecraft.setScreen(parent);
 		}
+	}
+
+	private void toggleWindowedMode() {
+		// Capture the current frame so we can animate from its old bounds to the new ones.
+		animFromLeft = frameLeft;
+		animFromTop = frameTop;
+		animFromRight = frameRight;
+		animFromBottom = frameBottom;
+		windowedMode = !windowedMode;
+		modeAnimActive = true;
+		modeAnimStartMs = System.currentTimeMillis();
+		init();
 	}
 
 	private static String normalizedSearchQuery(String query) {

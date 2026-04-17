@@ -82,8 +82,13 @@ public class WwSettingsScreen extends Screen {
 	}
 
 	private record Header(int y, String text, Page targetPage, int color) {}
-	private record SidebarEntry(Page page, int indentLevel) {}
+	private record SidebarEntry(Page page, int indentLevel, String categoryHeader) {
+		SidebarEntry(Page page, int indentLevel) { this(page, indentLevel, null); }
+		static SidebarEntry header(String label) { return new SidebarEntry(null, 0, label); }
+		boolean isCategoryHeader() { return page == null; }
+	}
 	private record SidebarRow(Page page, int x, int y, int w, int h, int indentLevel) {}
+	private record SidebarHeader(String label, int x, int y, int w, int h) {}
 	private record RowText(int y, String label, String description, String meta, int boxHeight, int x, int w, int labelColor, int descColor, Runnable action) {}
 	private record SearchEntry(Page page, String section, String label, String description, int ordinal) {}
 	private record SearchResult(SearchEntry entry, int score) {}
@@ -104,8 +109,11 @@ public class WwSettingsScreen extends Screen {
 
 	private static List<SidebarEntry> sidebarEntries() {
 		return List.of(
+			SidebarEntry.header("GENERAL"),
 			new SidebarEntry(Page.GENERAL, 0),
+			SidebarEntry.header("CONTROLS"),
 			new SidebarEntry(Page.KEYBINDS, 0),
+			SidebarEntry.header("WAYPOINTS"),
 			new SidebarEntry(Page.WAYPOINTS_LABEL_STYLIST, 0),
 			new SidebarEntry(Page.DEFAULTS, 0),
 			new SidebarEntry(Page.DEFAULTS_SINGLE, 1),
@@ -113,8 +121,10 @@ public class WwSettingsScreen extends Screen {
 			new SidebarEntry(Page.DEFAULTS_GROUP, 1),
 			new SidebarEntry(Page.QUICK_SETTINGS, 0),
 			new SidebarEntry(Page.TEMPLATES, 0),
+			SidebarEntry.header("INTEGRATIONS"),
 			new SidebarEntry(Page.HOPLITE, 0),
-			new SidebarEntry(Page.HOPLITE_EXTRAS, 0),
+			new SidebarEntry(Page.HOPLITE_EXTRAS, 1),
+			SidebarEntry.header("DATA"),
 			new SidebarEntry(Page.IMPORT, 0)
 		);
 	}
@@ -132,6 +142,7 @@ public class WwSettingsScreen extends Screen {
 	private final List<RowText> stylistRowTexts = new ArrayList<>();
 	private final List<AbstractWidget> fixedWidgets = new ArrayList<>();
 	private final List<SidebarRow> sidebarRows = new ArrayList<>();
+	private final List<SidebarHeader> sidebarHeaders = new ArrayList<>();
 	private final Map<KeyMapping, GlassyButton> keybindButtons = new IdentityHashMap<>();
 	private final List<SearchEntry> searchEntries = new ArrayList<>();
 	private final List<SearchJumpTarget> searchJumpTargets = new ArrayList<>();
@@ -298,6 +309,7 @@ public class WwSettingsScreen extends Screen {
 		contentBaseY.clear();
 		contentBaseActive.clear();
 		sidebarRows.clear();
+		sidebarHeaders.clear();
 		searchJumpTargets.clear();
 		rowActionTargets.clear();
 		stylistLeftScrollWidgets.clear();
@@ -358,17 +370,30 @@ public class WwSettingsScreen extends Screen {
 
 		int sidebarTop = panelTop + 2;
 		int sidebarRowH = 18;
+		int sidebarHeaderH = 14;
+		int sidebarHeaderGap = 6;
 		int sidebarPad = 8;
 		int sidebarY = sidebarTop + sidebarPad + headerHeight + headerGap;
 		int sy = sidebarY;
 		int indentStep = Math.max(10, Math.round(12 * ui));
+		boolean firstEntry = true;
 		for (SidebarEntry entry : sidebarEntries()) {
+			if (entry.isCategoryHeader()) {
+				if (!firstEntry) {
+					sy += sidebarHeaderGap;
+				}
+				sidebarHeaders.add(new SidebarHeader(entry.categoryHeader, sidebarLeft, sy, sidebarWidth, sidebarHeaderH));
+				sy += sidebarHeaderH + 1;
+				firstEntry = false;
+				continue;
+			}
 			Page captured = entry.page;
 			int indent = entry.indentLevel * indentStep;
 			int bx = sidebarLeft + indent;
 			int bw = Math.max(1, sidebarWidth - indent);
 			sidebarRows.add(new SidebarRow(captured, bx, sy, bw, sidebarRowH, entry.indentLevel));
 			sy += sidebarRowH + 2;
+			firstEntry = false;
 		}
 
 		buildPageContent(contentTop, btnH, rowGap);
@@ -466,6 +491,13 @@ public class WwSettingsScreen extends Screen {
 		// Sidebar header
 		guiGraphics.drawCenteredString(this.font, Component.literal("wWaypoints"), sidebarLeft + sidebarWidth / 2, panelTop + 2, GlassyTheme.TEXT);
 		renderSearchBoxChrome(guiGraphics);
+
+		// Sidebar category headers
+		for (SidebarHeader h : sidebarHeaders) {
+			guiGraphics.drawString(this.font, Component.literal(h.label), h.x + 6, h.y + (h.h - 8) / 2, GlassyTheme.TEXT_SUBTLE, false);
+			int lineY = h.y + h.h - 1;
+			guiGraphics.fill(h.x + 6, lineY, h.x + h.w - 6, lineY + 1, GlassyTheme.PANEL_BORDER);
+		}
 
 		// Sidebar rows
 		for (SidebarRow row : sidebarRows) {
@@ -993,6 +1025,9 @@ public class WwSettingsScreen extends Screen {
 		String previousIndexSection = this.searchIndexSection;
 		this.searchIndexingMode = true;
 		for (SidebarEntry entry : sidebarEntries()) {
+			if (entry.isCategoryHeader()) {
+				continue;
+			}
 			this.page = entry.page;
 			this.searchIndexPage = entry.page;
 			this.searchIndexSection = entry.page.label;
@@ -1016,6 +1051,7 @@ public class WwSettingsScreen extends Screen {
 		contentBaseY.clear();
 		contentBaseActive.clear();
 		sidebarRows.clear();
+		sidebarHeaders.clear();
 		searchJumpTargets.clear();
 		rowActionTargets.clear();
 		stylistLeftScrollWidgets.clear();

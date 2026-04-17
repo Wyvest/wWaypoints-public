@@ -88,6 +88,7 @@ public class WwSettingsScreen extends Screen {
 		TabDef(String label, Page target) { this(label, target, 0); }
 	}
 	private record TabStripRow(String label, Page target, int subTab, int x, int y, int w, int h) {}
+	private record ContentCard(int top, int bottom, String title) {}
 	private record RowText(int y, String label, String description, String meta, int boxHeight, int x, int w, int labelColor, int descColor, Runnable action) {}
 	private record SearchEntry(Page page, String section, String label, String description, int ordinal) {}
 	private record SearchResult(SearchEntry entry, int score) {}
@@ -227,25 +228,95 @@ public class WwSettingsScreen extends Screen {
 		if (rows == null || rows.isEmpty()) {
 			return;
 		}
-		int baselineY = rows.get(0).y + rows.get(0).h;
 		int stripLeft = rows.get(0).x;
 		int stripRight = rows.get(rows.size() - 1).x + rows.get(rows.size() - 1).w;
-		g.fill(stripLeft, baselineY, stripRight, baselineY + 1, GlassyTheme.PANEL_BORDER);
+		int stripTop = rows.get(0).y;
+		int stripBot = rows.get(0).y + rows.get(0).h;
+		int containerBg = primary ? 0x50080808 : 0x30080808;
+		fillRounded(g, stripLeft, stripTop, stripRight, stripBot, containerBg);
+		outlineRounded(g, stripLeft, stripTop, stripRight, stripBot, GlassyTheme.PANEL_BORDER);
 		for (TabStripRow r : rows) {
 			boolean active = isTabActive(r, primary);
 			boolean hovered = mx >= r.x && mx <= (r.x + r.w) && my >= r.y && my <= (r.y + r.h);
-			int labelColor = active ? GlassyTheme.TEXT : GlassyTheme.TEXT_MUTED;
-			if (hovered && !active) {
-				g.fill(r.x, r.y, r.x + r.w, r.y + r.h, GlassyTheme.ROW_HOVER_BG);
+			int pillPad = primary ? 3 : 2;
+			int px0 = r.x + pillPad;
+			int py0 = r.y + pillPad;
+			int px1 = r.x + r.w - pillPad;
+			int py1 = r.y + r.h - pillPad;
+			if (active) {
+				fillRounded(g, px0, py0, px1, py1, 0xFF2A3A55);
+				outlineRounded(g, px0, py0, px1, py1, GlassyTheme.ACCENT);
+			} else if (hovered) {
+				fillRounded(g, px0, py0, px1, py1, GlassyTheme.ROW_HOVER_BG);
 			}
+			int labelColor = active ? GlassyTheme.TEXT : GlassyTheme.TEXT_MUTED;
 			int textW = this.font != null ? this.font.width(r.label) : 0;
 			int textX = r.x + (r.w - textW) / 2;
 			int textY = r.y + (r.h - 8) / 2;
 			g.drawString(this.font, Component.literal(r.label), textX, textY, labelColor, false);
-			if (active) {
-				int underlineY = baselineY - (primary ? 2 : 1);
-				g.fill(r.x + 6, underlineY, r.x + r.w - 6, baselineY, GlassyTheme.ACCENT);
+		}
+	}
+
+	private static void fillRounded(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
+		if (x1 <= x0 || y1 <= y0) return;
+		g.fill(x0 + 1, y0, x1 - 1, y1, color);
+		g.fill(x0, y0 + 1, x0 + 1, y1 - 1, color);
+		g.fill(x1 - 1, y0 + 1, x1, y1 - 1, color);
+	}
+
+	private static void outlineRounded(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
+		if (x1 <= x0 + 1 || y1 <= y0 + 1) return;
+		g.fill(x0 + 1, y0, x1 - 1, y0 + 1, color);
+		g.fill(x0 + 1, y1 - 1, x1 - 1, y1, color);
+		g.fill(x0, y0 + 1, x0 + 1, y1 - 1, color);
+		g.fill(x1 - 1, y0 + 1, x1, y1 - 1, color);
+	}
+
+	private boolean pageUsesCards(Page p) {
+		return p != Page.WAYPOINTS_LABEL_STYLIST && p != Page.TEMPLATES && !isSearchActive();
+	}
+
+	private void buildCards() {
+		contentCards.clear();
+		if (!pageUsesCards(page)) return;
+		if (headers.isEmpty()) return;
+		int maxY = contentTop;
+		for (var e : contentBaseY.entrySet()) {
+			AbstractWidget w = e.getKey();
+			int baseY = e.getValue();
+			maxY = Math.max(maxY, baseY + w.getHeight());
+		}
+		for (RowText r : rowTexts) {
+			maxY = Math.max(maxY, r.y + r.boxHeight);
+		}
+		int cardGap = 10;
+		int padTop = 6;
+		int padBottom = 8;
+		for (int i = 0; i < headers.size(); i++) {
+			Header h = headers.get(i);
+			int top = h.y - padTop;
+			int bottom;
+			if (i + 1 < headers.size()) {
+				bottom = headers.get(i + 1).y - cardGap;
+			} else {
+				bottom = maxY + padBottom;
 			}
+			if (bottom > top + 8) {
+				contentCards.add(new ContentCard(top, bottom, h.text));
+			}
+		}
+	}
+
+	private void renderCards(GuiGraphics g) {
+		if (contentCards.isEmpty()) return;
+		int cardLeft = panelLeft + 8;
+		int cardRight = panelRight - 8;
+		for (ContentCard c : contentCards) {
+			int top = c.top - contentScroll;
+			int bot = c.bottom - contentScroll;
+			if (bot < contentTop || top > contentBottom) continue;
+			fillRounded(g, cardLeft, top, cardRight, bot, 0x30141414);
+			outlineRounded(g, cardLeft, top, cardRight, bot, GlassyTheme.PANEL_BORDER);
 		}
 	}
 
@@ -280,6 +351,7 @@ public class WwSettingsScreen extends Screen {
 	private final List<SidebarRow> sidebarRows = new ArrayList<>();
 	private final List<TabStripRow> tabStripRows = new ArrayList<>();
 	private final List<TabStripRow> secondaryTabStripRows = new ArrayList<>();
+	private final List<ContentCard> contentCards = new ArrayList<>();
 	private int importSubTab = 0;
 	private final Map<KeyMapping, GlassyButton> keybindButtons = new IdentityHashMap<>();
 	private final List<SearchEntry> searchEntries = new ArrayList<>();
@@ -449,6 +521,7 @@ public class WwSettingsScreen extends Screen {
 		sidebarRows.clear();
 		tabStripRows.clear();
 		secondaryTabStripRows.clear();
+		contentCards.clear();
 		searchJumpTargets.clear();
 		rowActionTargets.clear();
 		stylistLeftScrollWidgets.clear();
@@ -525,6 +598,7 @@ public class WwSettingsScreen extends Screen {
 		layoutTabStrips();
 
 		buildPageContent(contentTop, btnH, rowGap);
+		buildCards();
 
 		GlassyButton resetButton = new GlassyButton(panelLeft, fixedY, 140, bottomBtnH, Component.literal("Reset Page"), () -> {
 			if (this.minecraft == null) {
@@ -625,15 +699,19 @@ public class WwSettingsScreen extends Screen {
 		for (SidebarRow row : sidebarRows) {
 			boolean hovered = mx >= row.x && mx <= (row.x + row.w) && my >= row.y && my <= (row.y + row.h);
 			boolean selected = !isSearchActive() && row.page == activeSidebar;
+			int pillX0 = row.x + 4;
+			int pillX1 = row.x + row.w - 4;
+			int pillY0 = row.y + 1;
+			int pillY1 = row.y + row.h - 1;
 			if (selected) {
-				guiGraphics.fill(row.x, row.y, row.x + row.w, row.y + row.h, GlassyTheme.ROW_SELECTED_BG);
-				guiGraphics.fill(row.x, row.y, row.x + 2, row.y + row.h, GlassyTheme.ROW_SELECTED_STRIP);
+				fillRounded(guiGraphics, pillX0, pillY0, pillX1, pillY1, 0xFF2A3A55);
+				outlineRounded(guiGraphics, pillX0, pillY0, pillX1, pillY1, GlassyTheme.ACCENT);
 			} else if (hovered) {
-				guiGraphics.fill(row.x, row.y, row.x + row.w, row.y + row.h, GlassyTheme.ROW_HOVER_BG);
+				fillRounded(guiGraphics, pillX0, pillY0, pillX1, pillY1, GlassyTheme.ROW_HOVER_BG);
 			}
 			String label = sidebarLabelFor(row.page);
 			int color = selected ? GlassyTheme.TEXT : GlassyTheme.TEXT_MUTED;
-			guiGraphics.drawString(this.font, Component.literal(label), row.x + 8, row.y + (row.h - 8) / 2, color, false);
+			guiGraphics.drawString(this.font, Component.literal(label), row.x + 12, row.y + (row.h - 8) / 2, color, false);
 		}
 
 		// Primary tab strip
@@ -675,6 +753,7 @@ public class WwSettingsScreen extends Screen {
 			// Restore full content clipping for any remaining draws.
 			guiGraphics.disableScissor();
 		} else {
+			renderCards(guiGraphics);
 			if (page == Page.TEMPLATES) {
 				renderTemplatesList(guiGraphics, mx, my);
 				renderTemplatesContextMenu(guiGraphics, mx, my);
@@ -699,7 +778,13 @@ public class WwSettingsScreen extends Screen {
 			Component text = header.targetPage() != null
 				? Component.literal(header.text).withStyle(ChatFormatting.UNDERLINE)
 				: Component.literal(header.text);
-			guiGraphics.drawString(this.font, text, panelLeft + 14, yy, header.color(), false);
+			guiGraphics.drawString(this.font, text, panelLeft + 16, yy, header.color(), false);
+			if (pageUsesCards(page)) {
+				int sepY = yy + 11;
+				if (sepY >= contentTop && sepY <= contentBottom) {
+					guiGraphics.fill(panelLeft + 16, sepY, panelRight - 16, sepY + 1, GlassyTheme.PANEL_BORDER);
+				}
+			}
 		}
 
 		if (statusMessage != null && System.currentTimeMillis() < statusMessageUntilMs) {
@@ -1208,6 +1293,7 @@ public class WwSettingsScreen extends Screen {
 		sidebarRows.clear();
 		tabStripRows.clear();
 		secondaryTabStripRows.clear();
+		contentCards.clear();
 		searchJumpTargets.clear();
 		rowActionTargets.clear();
 		stylistLeftScrollWidgets.clear();

@@ -1,0 +1,101 @@
+package com.wwaypoints.client.screen;
+
+import java.util.function.Supplier;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.client.renderer.RenderPipelines;
+// MouseButtonEvent - used fully qualified
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+
+@Environment(EnvType.CLIENT)
+public final class GlassyTextureButton extends AbstractWidget {
+   private final Runnable onPress;
+   private final Supplier<Identifier> textureSupplier;
+   private final int textureSize;
+   private final int iconPadding;
+   private boolean pressedVisual;
+
+   public GlassyTextureButton(
+      int x, int y, int w, int h, Component accessibleLabel, Supplier<Identifier> textureSupplier, int textureSize, int iconPadding, Runnable onPress
+   ) {
+      super(x, y, w, h, (Component)(accessibleLabel != null ? accessibleLabel : Component.empty()));
+      this.onPress = onPress;
+      this.textureSupplier = textureSupplier;
+      this.textureSize = Math.max(1, textureSize);
+      this.iconPadding = Math.max(0, iconPadding);
+   }
+
+   public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+      if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
+         this.pressedVisual = true;
+         if (this.onPress != null) {
+            this.onPress.run();
+         }
+
+         return true;
+      } else {
+         return super.mouseClicked(event, doubleClick);
+      }
+   }
+
+   public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+      if (event != null && event.button() == 0) {
+         this.pressedVisual = false;
+      }
+
+      return super.mouseReleased(event);
+   }
+
+   protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+      int x = this.getX();
+      int y = this.getY();
+      int w = this.getWidth();
+      int h = this.getHeight();
+      int bg;
+      int border;
+      if (!this.active) {
+         bg = 537923600;
+         border = 822083583;
+      } else if (this.pressedVisual && this.isHovered) {
+         bg = 1612718112;
+         border = 1442840575;
+      } else if (this.isHovered) {
+         bg = 1344414242;
+         border = 1442840575;
+      } else {
+         bg = 1075320856;
+         border = 822083583;
+      }
+
+      g.fill(x, y, x + w, y + h, bg);
+      g.renderOutline(x, y, w, h, border);
+      g.hLine(x + 1, x + w - 2, y + 1, 385875967);
+      if (this.pressedVisual && this.isHovered) {
+         g.hLine(x + 1, x + w - 2, y + 1, 603979776);
+         g.vLine(x + 1, y + 1, y + h - 2, 603979776);
+      }
+
+      Identifier tex = this.textureSupplier != null ? this.textureSupplier.get() : null;
+      if (tex != null) {
+         int available = Math.min(w, h) - this.iconPadding * 2;
+         int drawSize = Math.max(1, available);
+         int ix = x + (w - drawSize) / 2;
+         int iy = y + (h - drawSize) / 2;
+         int tint = this.active ? -1 : -2138070861;
+         g.pose().pushMatrix();
+         g.pose().translate(ix, iy);
+         g.pose().scale((float)drawSize / this.textureSize, (float)drawSize / this.textureSize);
+         g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0.0F, 0.0F, this.textureSize, this.textureSize, this.textureSize, this.textureSize, tint);
+         g.pose().popMatrix();
+      }
+   }
+
+   protected void updateWidgetNarration(NarrationElementOutput out) {
+      out.add(NarratedElementType.TITLE, this.getMessage());
+   }
+}

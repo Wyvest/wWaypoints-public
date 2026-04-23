@@ -7,6 +7,12 @@ import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.label.compose.AngleVisibility;
+import com.wwaypoints.client.label.compose.DistanceElement;
+import com.wwaypoints.client.label.compose.ElementStyle;
+import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.TextElement;
 import com.wwaypoints.client.mixin.GameRendererAccessor;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import com.wwaypoints.wWaypointsClient;
@@ -775,9 +781,20 @@ public final class WaypointOverlayLabelRenderer {
 	private static void drawString(GuiGraphics g, Font font, String text, int x, int y, int argb, int shadowArgb) {
 		if (text == null || text.isEmpty()) return;
 		if (((shadowArgb >>> 24) & 0xFF) != 0) {
+			// Shadow at +1,+1 fills the 1-col trailing advance and 1-row descender gap,
+			// so the composite glyph's visual center lands on the box center.
 			g.drawString(font, text, x + 1, y + 1, shadowArgb, false);
+			g.drawString(font, text, x, y, argb, false);
+		} else {
+			// Without shadow, the glyph alone sits at the top-left of the font metric box,
+			// making its visible center appear up-left of the box by (0.5, 0.5) in local units.
+			// Translate by +0.5 in the local (pre-scale) pose so the glyph's visible center
+			// matches the shadow-on composite center.
+			g.pose().pushMatrix();
+			g.pose().translate(0.5F, 0.5F);
+			g.drawString(font, text, x, y, argb, false);
+			g.pose().popMatrix();
 		}
-		g.drawString(font, text, x, y, argb, false);
 	}
 
 	private static GpuSampler iconLabelNearestSampler() {
@@ -1034,12 +1051,7 @@ public final class WaypointOverlayLabelRenderer {
 		if (a <= 0) {
 			return 0;
 		}
-		if (cfg.colorLabels) {
-			float mul = Mth.clamp(cfg.labelTextShadowDarkenMul, 0.05f, 1.0f);
-			int rgb = darkenRgb(waypointRgb & 0xFFFFFF, mul);
-			return (a << 24) | rgb;
-		}
-		return (a << 24) | 0x000000;
+		return a << 24;
 	}
 
 	private static int darkenRgb(int rgb, float mul) {
@@ -1058,5 +1070,377 @@ public final class WaypointOverlayLabelRenderer {
 
 	private static final class DoubleRef {
 		double value = Double.POSITIVE_INFINITY;
+	}
+
+	// === Label Composition rendering (new path) ===
+
+	public static void renderCompositionPreview(
+		GuiGraphics g,
+		Font font,
+		Minecraft mc,
+		WwConfig cfg,
+		LabelComposition comp,
+		Waypoint wp,
+		float screenX,
+		float screenY,
+		int distanceBlocks,
+		float iconScale
+	) {
+		if (g != null && cfg != null && comp != null) {
+			drawLabelComposition(g, font, mc, cfg, comp, wp, distanceBlocks, 1.0F, iconScale, screenX, screenY, 1.0F, 1.0F);
+		}
+	}
+
+	private static int kindIndex(String kind) {
+		return switch (kind) {
+			case "icon" -> 0;
+			case "text" -> 1;
+			case "distance" -> 2;
+			default -> -1;
+		};
+	}
+
+	private static boolean isElVisible(Object el) {
+		if (el instanceof IconElement ie) {
+			return ie.visible;
+		} else if (el instanceof TextElement te) {
+			return te.visible;
+		} else {
+			return el instanceof DistanceElement de ? de.visible : false;
+		}
+	}
+
+	private static float getElOffsetX(Object el) {
+		if (el instanceof IconElement ie) {
+			return ie.offsetX;
+		} else if (el instanceof TextElement te) {
+			return te.offsetX;
+		} else {
+			return el instanceof DistanceElement de ? de.offsetX : 0.0F;
+		}
+	}
+
+	private static float getElOffsetY(Object el) {
+		if (el instanceof IconElement ie) {
+			return ie.offsetY;
+		} else if (el instanceof TextElement te) {
+			return te.offsetY;
+		} else {
+			return el instanceof DistanceElement de ? de.offsetY : 0.0F;
+		}
+	}
+
+	private static float getElScale(Object el) {
+		if (el instanceof IconElement ie) {
+			return ie.scale;
+		} else if (el instanceof TextElement te) {
+			return te.scale;
+		} else {
+			return el instanceof DistanceElement de ? de.scale : 1.0F;
+		}
+	}
+
+	private static ElementStyle getElStyle(Object el) {
+		if (el instanceof IconElement ie) {
+			return ie.style;
+		} else if (el instanceof TextElement te) {
+			return te.style;
+		} else {
+			return el instanceof DistanceElement de ? de.style : null;
+		}
+	}
+
+	private static AngleVisibility getElAngleVisibility(Object el) {
+		if (el instanceof IconElement ie) {
+			return ie.angleVisibility;
+		} else if (el instanceof TextElement te) {
+			return te.angleVisibility;
+		} else {
+			return el instanceof DistanceElement de ? de.angleVisibility : null;
+		}
+	}
+
+	private static float elementContentScaleFor(WwConfig cfg, String kind, Object el) {
+		if (cfg == null || el == null) return 1.0F;
+		float base = "distance".equals(kind) ? cfg.distanceContentScale : cfg.labelContentScale;
+		float elScale = 1.0F;
+		if (el instanceof IconElement ie) elScale = ie.scale;
+		else if (el instanceof TextElement te) elScale = te.scale;
+		else if (el instanceof DistanceElement de) elScale = de.scale;
+		return Mth.clamp(base * elScale, 0.1F, 8.0F);
+	}
+
+	private static int[] measureElement(Object el, String kind, Font font, WwConfig cfg, Waypoint wp, int distBlocks) {
+		int padPercent = 10;
+		boolean shadowEnabled = false;
+		ElementStyle style = getElStyle(el);
+		if (style != null) {
+			padPercent = Mth.clamp(style.paddingPercent, 0, 100);
+			shadowEnabled = style.shadowEnabled;
+		}
+
+		switch (kind) {
+			case "icon": {
+				IconElement ie = (IconElement)el;
+				float csxx = Mth.clamp(cfg.labelContentScale * ie.scale, 0.1F, 8.0F);
+				float letterNorm = 16.0F / Math.max(1, 9);
+				int cwxx, chxx;
+				boolean shadowIcon = shadowEnabled && ie.source == IconElement.Source.FIRST_LETTER;
+				if (ie.source == IconElement.Source.FIRST_LETTER) {
+					String letter = wp != null ? wp.getFirstLetterOrW() : "W";
+					if (ie.capitalizeInitial && letter != null) {
+						letter = letter.toUpperCase(Locale.ROOT);
+					}
+					int rawW = Math.max(0, font.width(letter != null ? letter : "W"));
+					cwxx = Math.round(rawW * letterNorm);
+					chxx = Math.round(9.0F * letterNorm);
+				} else {
+					cwxx = 16;
+					chxx = 16;
+				}
+				int scaledPadxx = Math.round((padPercent / 100.0F) * 9.0F * csxx);
+				int shadowExtraI = shadowIcon ? Math.max(1, (int)Math.ceil(csxx)) : 0;
+				int effPadI = Math.max(scaledPadxx, shadowExtraI);
+				int bwxx = Math.max(1, (int)Math.ceil(cwxx * csxx) + effPadI * 2);
+				int bhxx = Math.max(1, (int)Math.ceil(chxx * csxx) + effPadI * 2);
+				if (ie.source == IconElement.Source.FIRST_LETTER && ie.squareBackground) {
+					int sq = Math.max(bwxx, bhxx);
+					bwxx = sq; bhxx = sq;
+				}
+				return new int[]{bwxx, bhxx};
+			}
+			case "text": {
+				TextElement te = (TextElement)el;
+				float csx = Mth.clamp(cfg.labelContentScale * te.scale, 0.1F, 8.0F);
+				String txt = resolveTextEl(te, wp);
+				int cwx = Math.max(0, font.width(txt != null ? txt : "") - 1);
+				int scaledPadx = Math.round((padPercent / 100.0F) * 9.0F * csx);
+				int shadowExtraT = shadowEnabled ? Math.max(1, (int)Math.ceil(csx)) : 0;
+				int effPadT = Math.max(scaledPadx, shadowExtraT);
+				int bwx = Math.max(1, (int)Math.ceil(cwx * csx) + effPadT * 2);
+				int bhx = Math.max(1, (int)Math.ceil(8.0F * csx) + effPadT * 2);
+				if ((bwx & 1) == 1) bwx++;
+				if ((bhx & 1) == 1) bhx++;
+				return new int[]{bwx, bhx};
+			}
+			case "distance": {
+				DistanceElement de = (DistanceElement)el;
+				float cs = Mth.clamp(cfg.distanceContentScale * de.scale, 0.1F, 8.0F);
+				String dtxt = wp != null ? wp.getDistanceLabel(distBlocks) : distBlocks + "m";
+				int cw = Math.max(0, font.width(dtxt != null ? dtxt : "") - 1);
+				int scaledPad = Math.round((padPercent / 100.0F) * 9.0F * cs);
+				int shadowExtraD = shadowEnabled ? Math.max(1, (int)Math.ceil(cs)) : 0;
+				int effPadD = Math.max(scaledPad, shadowExtraD);
+				int bw = Math.max(1, (int)Math.ceil(cw * cs) + effPadD * 2);
+				int bh = Math.max(1, (int)Math.ceil(8.0F * cs) + effPadD * 2);
+				if ((bw & 1) == 1) bw++;
+				if ((bh & 1) == 1) bh++;
+				return new int[]{bw, bh};
+			}
+			default:
+				return new int[]{10, 10};
+		}
+	}
+
+	private static float computeAngleAlpha(AngleVisibility av, float dotProduct) {
+		if (av != null && av.enabled) {
+			float angleDeg = (float)Math.toDegrees(Math.acos(Mth.clamp(dotProduct, -1.0F, 1.0F)));
+			if (angleDeg >= av.hideAngleDeg) {
+				return 0.0F;
+			} else {
+				return angleDeg <= av.fadeAngleDeg ? 1.0F : 1.0F - (angleDeg - av.fadeAngleDeg) / Math.max(1.0F, av.hideAngleDeg - av.fadeAngleDeg);
+			}
+		} else {
+			return 1.0F;
+		}
+	}
+
+	private static int shadowArgb(WwConfig cfg, int waypointColorRgb, int textA, int shadowOpPct) {
+		int a = Mth.clamp(Math.round(textA * (shadowOpPct / 100.0F)), 0, 255);
+		return a << 24;
+	}
+
+	private static String resolveTextEl(TextElement te, Waypoint wp) {
+		if (te.source == TextElement.Source.LITERAL) {
+			return te.literalText != null ? te.literalText : "";
+		} else {
+			return wp != null ? wp.getBoxTextOrPositionLabel() : "Waypoint";
+		}
+	}
+
+	private static void drawIconContent(
+		GuiGraphics g, Minecraft mc, Font font, Object el, Waypoint wp, float cx, float cy, int textArgb, int shadowArgb, float cs
+	) {
+		IconElement ie = (IconElement)el;
+		cs = Mth.clamp(cs, 0.1F, 8.0F);
+		int x0 = Math.round(cx);
+		int y0 = Math.round(cy);
+		if (ie.source == IconElement.Source.FIRST_LETTER) {
+			String letter = wp != null ? wp.getFirstLetterOrW() : "W";
+			if (letter == null || letter.isEmpty()) letter = "W";
+			if (ie.capitalizeInitial) letter = letter.toUpperCase(Locale.ROOT);
+			float letterNorm = 16.0F / Math.max(1, 9);
+			drawCenteredStringScaled(g, font, letter, x0, y0, textArgb, shadowArgb, cs * letterNorm);
+		} else {
+			ItemStack item = WaypointIcons.stack(ie.iconId);
+			net.minecraft.resources.Identifier tex = item == null ? WaypointIcons.texture(ie.iconId) : null;
+			if (tex == null && item == null) {
+				item = WaypointIcons.stack("minecraft:grass_block");
+				if (item == null) tex = WaypointIcons.texture("minecraft:grass_block");
+			}
+			g.pose().pushMatrix();
+			g.pose().scale(cs, cs);
+			if (item != null) {
+				renderItemWithAlphaKeyed(g, mc, item, "icon_" + ie.iconId, Math.round(cx / cs) - 8, Math.round(cy / cs) - 8, textArgb >> 24 & 0xFF);
+			} else if (tex != null) {
+				blitNearest(g, mc, tex, Math.round(cx / cs) - 8, Math.round(cy / cs) - 8, 16, 16, textArgb);
+			}
+			g.pose().popMatrix();
+		}
+	}
+
+	private static void drawTextContent(GuiGraphics g, Font font, Object el, Waypoint wp, float cx, float cy, int textArgb, int shadowArgb, float cs) {
+		TextElement te = (TextElement)el;
+		String txt = resolveTextEl(te, wp);
+		if (txt == null) txt = "";
+		drawCenteredStringScaled(g, font, txt, Math.round(cx), Math.round(cy), textArgb, shadowArgb, Mth.clamp(cs, 0.1F, 8.0F));
+	}
+
+	private static void drawDistanceContent(GuiGraphics g, Font font, String distText, float cx, float cy, int textArgb, int shadowArgb, float cs) {
+		drawCenteredStringScaled(g, font, distText, Math.round(cx), Math.round(cy), textArgb, shadowArgb, Mth.clamp(cs, 0.1F, 8.0F));
+	}
+
+	public static void drawLabelComposition(
+		GuiGraphics g,
+		Font font,
+		Minecraft mc,
+		WwConfig cfg,
+		LabelComposition comp,
+		Waypoint wp,
+		double exactDistanceBlocks,
+		float alphaMul,
+		float globalIconScale,
+		float screenX,
+		float screenY,
+		float fovScaleMul,
+		float angleDotProduct
+	) {
+		if (comp == null || !comp.hasAnyVisible()) return;
+		float userScale = Mth.clamp(globalIconScale, 0.05F, 20.0F);
+		float scale = computeFinalScale(userScale, exactDistanceBlocks);
+		if (Float.isFinite(fovScaleMul) && fovScaleMul > 1.0E-6F) scale *= fovScaleMul;
+		scale = Mth.clamp(scale, 0.01F, 200.0F);
+		int distanceBlocks = (int)Math.round(exactDistanceBlocks);
+		int waypointColor = wp != null ? wp.getColor() & 0xFFFFFF : 0xFFFFFF;
+		int baseBgRgb = cfg.colorLabels ? waypointColor : 0;
+		float[] naturalCenterY = new float[3];
+		float[] naturalCenterX = new float[3];
+		int[] elementBoxW = new int[3];
+		int[] elementBoxH = new int[3];
+		float[] elementContentScale = new float[3];
+		boolean[] elementDrawn = new boolean[3];
+		String[] distTextPerEl = new String[3];
+		List<String> order = comp.layerOrder;
+
+		for (String kind : order) {
+			int idx = kindIndex(kind);
+			if (idx >= 0) {
+				Object el = comp.elementForKind(kind);
+				if (isElVisible(el)) {
+					int[] wh = measureElement(el, kind, font, cfg, wp, distanceBlocks);
+					elementBoxW[idx] = wh[0];
+					elementBoxH[idx] = wh[1];
+					elementContentScale[idx] = elementContentScaleFor(cfg, kind, el);
+					if (kind.equals("distance")) {
+						distTextPerEl[idx] = wp != null ? wp.getDistanceLabel(distanceBlocks) : "";
+					}
+					elementDrawn[idx] = true;
+				}
+			}
+		}
+
+		float totalH = 0.0F;
+		int visCount = 0;
+		float prevCs = 0.0F;
+		for (String kindx : order) {
+			int idx = kindIndex(kindx);
+			if (idx >= 0 && elementDrawn[idx]) {
+				float cs = elementContentScale[idx];
+				if (visCount > 0) totalH += 3.0F * Math.max(0.01F, Math.min(prevCs, cs));
+				totalH += elementBoxH[idx];
+				visCount++;
+				prevCs = cs;
+			}
+		}
+
+		float cursorY = -totalH / 2.0F;
+		float prevCs2 = 0.0F;
+		int visCount2 = 0;
+		for (String kindxx : order) {
+			int idx = kindIndex(kindxx);
+			if (idx >= 0 && elementDrawn[idx]) {
+				float elH = elementBoxH[idx];
+				float cs = elementContentScale[idx];
+				if (visCount2 > 0) cursorY += 3.0F * Math.max(0.01F, Math.min(prevCs2, cs));
+				naturalCenterY[idx] = cursorY + elH / 2.0F;
+				naturalCenterX[idx] = 0.0F;
+				cursorY += elH;
+				prevCs2 = cs;
+				visCount2++;
+			}
+		}
+
+		float gox = comp.groupOffsetX;
+		float goy = comp.groupOffsetY;
+		g.pose().pushMatrix();
+		g.pose().scale(scale, scale);
+		g.pose().translate(screenX / scale, screenY / scale);
+
+		for (String kindxxx : order) {
+			int idx = kindIndex(kindxxx);
+			if (idx >= 0 && elementDrawn[idx]) {
+				Object el = comp.elementForKind(kindxxx);
+				float cx = naturalCenterX[idx] + getElOffsetX(el) + gox;
+				float cy = naturalCenterY[idx] + getElOffsetY(el) + goy;
+				int bw = elementBoxW[idx];
+				int bh = elementBoxH[idx];
+				float angleAlphaMul = computeAngleAlpha(getElAngleVisibility(el), angleDotProduct);
+				float elAlpha = alphaMul * angleAlphaMul;
+				if (elAlpha <= 0.0F) continue;
+				ElementStyle style = getElStyle(el);
+				int bgPercent = style != null ? style.opacityPercent : 50;
+				int bgRgb = style != null && style.backgroundColorMode == 1 ? style.backgroundColorRgb : baseBgRgb;
+				int bgA = Mth.clamp(Math.round(alphaPercentToAlpha(bgPercent, 255) * elAlpha), 0, 255);
+				int textA = Mth.clamp(Math.round(255.0F * elAlpha), 0, 255);
+				int x0 = Math.round(cx - bw / 2.0F);
+				int y0 = Math.round(cy - bh / 2.0F);
+				boolean shadow = style == null || style.shadowEnabled;
+				if ((style == null || style.backgroundEnabled) && bgA > 0) {
+					// Background spans exactly the measured box so hitboxes line up with padding.
+					g.fill(x0, y0, x0 + bw, y0 + bh, bgA << 24 | bgRgb);
+				}
+				int shadowOpPct = style != null ? style.shadowOpacityPercent : 70;
+				int shadowA = shadow ? Mth.clamp(Math.round(textA * (shadowOpPct / 100.0F)), 0, 255) : 0;
+				int shadowArgbVal = shadowA > 0 ? shadowArgb(cfg, waypointColor, textA, shadowOpPct) : 0;
+				int textArgb = textA << 24 | 0xFFFFFF;
+				switch (kindxxx) {
+					case "icon" -> drawIconContent(g, mc, font, el, wp, cx, cy, textArgb, shadowArgbVal, cfg.labelContentScale * getElScale(el));
+					case "text" -> drawTextContent(g, font, el, wp, cx, cy, textArgb, shadowArgbVal, cfg.labelContentScale * getElScale(el));
+					case "distance" -> {
+						if (distTextPerEl[idx] != null && !distTextPerEl[idx].isEmpty()) {
+							float dAlpha = elAlpha;
+							if (el instanceof DistanceElement de && !de.alwaysShow) {
+								dAlpha = elAlpha * Mth.clamp((float)(exactDistanceBlocks - de.nearFadeBlocks) / (de.nearFadeBlocks * 0.25F + 1.0F), 0.0F, 1.0F);
+							}
+							int dtA = Mth.clamp(Math.round(255.0F * dAlpha), 0, 255);
+							int dtShadow = shadow ? shadowArgb(cfg, waypointColor, dtA, shadowOpPct) : 0;
+							drawDistanceContent(g, font, distTextPerEl[idx], cx, cy, dtA << 24 | 0xFFFFFF, dtShadow, cfg.distanceContentScale * getElScale(el));
+						}
+					}
+				}
+			}
+		}
+
+		g.pose().popMatrix();
 	}
 }

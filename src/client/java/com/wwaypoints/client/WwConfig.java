@@ -2,6 +2,8 @@ package com.wwaypoints.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
 
 public class WwConfig {
 	public enum WaypointMenuSortOrder {
@@ -344,6 +346,18 @@ public class WwConfig {
 
 	/** Saved preview color from Label Stylist (0xRRGGBB). -1 means unset (use white). */
 	public int labelStylistPreviewColorRgb = 0xFFFFFF;
+
+	/** The label composition used for the Label Composer. Null until first use. */
+	public LabelComposition defaultLabelComposition = null;
+
+	public boolean ensureLabelComposition() {
+		if (this.defaultLabelComposition == null) {
+			this.defaultLabelComposition = LabelCompositions.fromLegacy(this);
+			return true;
+		} else {
+			return false;
+		}
+	}
 
 	/**
 	 * When enabled, waypoint-related screens ignore Minecraft's GUI scale and use the configured scale instead.

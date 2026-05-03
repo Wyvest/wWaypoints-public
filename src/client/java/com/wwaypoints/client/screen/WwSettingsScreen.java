@@ -315,6 +315,10 @@ public class WwSettingsScreen extends Screen {
    private final int[] composerElScreenY = new int[3];
    private final int[] composerElScreenW = new int[3];
    private final int[] composerElScreenH = new int[3];
+   private final float[] composerElScreenXF = new float[3];
+   private final float[] composerElScreenYF = new float[3];
+   private final float[] composerElScreenWF = new float[3];
+   private final float[] composerElScreenHF = new float[3];
    private float composerSnapGX = Float.NaN;
    private float composerSnapGY = Float.NaN;
    private static final int SNAP_NONE = 0;
@@ -1313,8 +1317,8 @@ public class WwSettingsScreen extends Screen {
                            this.composerResizeActive = true;
                            this.composerResizeStartScale = this.composerElementScale(primaryEl);
                            int idx = this.composerKindIndex(primary);
-                           double centerX = this.composerElScreenX[idx] + this.composerElScreenW[idx] / 2.0;
-                           double centerY = this.composerElScreenY[idx] + this.composerElScreenH[idx] / 2.0;
+                           double centerX = this.composerElScreenXF[idx] + this.composerElScreenWF[idx] / 2.0;
+                           double centerY = this.composerElScreenYF[idx] + this.composerElScreenHF[idx] / 2.0;
                            double startR = Math.max(6.0, Math.hypot(scaled.x() - centerX, scaled.y() - centerY));
                            this.composerResizeStartDistance = startR;
                            this.composerResizeCenterX = centerX;
@@ -5023,27 +5027,39 @@ public class WwSettingsScreen extends Screen {
    }
 
    private int[] composerSelectionBounds() {
+      float[] precise = this.composerSelectionBoundsF();
+      if (precise == null) {
+         return null;
+      }
+      int minX = (int)Math.floor(precise[0]);
+      int minY = (int)Math.floor(precise[1]);
+      int maxX = (int)Math.ceil(precise[0] + precise[2]);
+      int maxY = (int)Math.ceil(precise[1] + precise[3]);
+      return new int[]{minX, minY, Math.max(1, maxX - minX), Math.max(1, maxY - minY)};
+   }
+
+   private float[] composerSelectionBoundsF() {
       if (this.composerSelection.isEmpty()) {
          return null;
       } else {
-         int minX = Integer.MAX_VALUE;
-         int minY = Integer.MAX_VALUE;
-         int maxX = Integer.MIN_VALUE;
-         int maxY = Integer.MIN_VALUE;
+         float minX = Float.POSITIVE_INFINITY;
+         float minY = Float.POSITIVE_INFINITY;
+         float maxX = Float.NEGATIVE_INFINITY;
+         float maxY = Float.NEGATIVE_INFINITY;
          boolean any = false;
 
          for (String kind : this.composerSelection) {
             int idx = this.composerKindIndex(kind);
-            if (idx >= 0 && this.composerElScreenW[idx] > 0 && this.composerElScreenH[idx] > 0) {
+            if (idx >= 0 && this.composerElScreenWF[idx] > 0.0F && this.composerElScreenHF[idx] > 0.0F) {
                any = true;
-               minX = Math.min(minX, this.composerElScreenX[idx]);
-               minY = Math.min(minY, this.composerElScreenY[idx]);
-               maxX = Math.max(maxX, this.composerElScreenX[idx] + this.composerElScreenW[idx]);
-               maxY = Math.max(maxY, this.composerElScreenY[idx] + this.composerElScreenH[idx]);
+               minX = Math.min(minX, this.composerElScreenXF[idx]);
+               minY = Math.min(minY, this.composerElScreenYF[idx]);
+               maxX = Math.max(maxX, this.composerElScreenXF[idx] + this.composerElScreenWF[idx]);
+               maxY = Math.max(maxY, this.composerElScreenYF[idx] + this.composerElScreenHF[idx]);
             }
          }
 
-         return !any ? null : new int[]{minX, minY, maxX - minX, maxY - minY};
+         return !any ? null : new float[]{minX, minY, Math.max(0.001F, maxX - minX), Math.max(0.001F, maxY - minY)};
       }
    }
 
@@ -5076,7 +5092,7 @@ public class WwSettingsScreen extends Screen {
       this.composerSnapLockTierY = 1;
       this.composerSnapLockTargetX = Float.NaN;
       this.composerSnapLockTargetY = Float.NaN;
-      int[] b = this.composerSelectionBounds();
+      float[] b = this.composerSelectionBoundsF();
       if (b != null) {
          this.composerSnapStartL = b[0];
          this.composerSnapStartCX = b[0] + b[2] / 2.0F;
@@ -5105,7 +5121,7 @@ public class WwSettingsScreen extends Screen {
 
    private void composerBeginGroupResize(WwConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
       this.composerResizeActive = true;
-      int[] b = this.composerSelectionBounds();
+      float[] b = this.composerSelectionBoundsF();
       if (b != null) {
          this.composerResizeGroupCenterX = b[0] + b[2] / 2.0;
          this.composerResizeGroupCenterY = b[1] + b[3] / 2.0;
@@ -5231,10 +5247,10 @@ public class WwSettingsScreen extends Screen {
       return Math.max(5.0F, 4.0F * Math.max(1.0F, this.screenScale));
    }
 
-   private float[] composerComputeSnap(int[] startBox, float dxIn, float dyIn) {
+   private float[] composerComputeSnap(float[] startBox, float dxIn, float dyIn) {
       this.composerSnapGX = Float.NaN;
       this.composerSnapGY = Float.NaN;
-      if (startBox != null && startBox[2] > 0 && startBox[3] > 0) {
+      if (startBox != null && startBox[2] > 0.0F && startBox[3] > 0.0F) {
          float thr = this.composerSnapThreshold();
          float rawL = this.composerSnapStartL + dxIn;
          float rawCX = this.composerSnapStartCX + dxIn;
@@ -5365,8 +5381,8 @@ public class WwSettingsScreen extends Screen {
 
          for (int other = 0; other < 3; other++) {
             String ok = this.composerKindForIndex(other);
-            if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenW[other] > 0 && this.composerElScreenH[other] > 0) {
-               float tx = this.composerElScreenX[other] + this.composerElScreenW[other] / 2.0F;
+            if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenWF[other] > 0.0F && this.composerElScreenHF[other] > 0.0F) {
+               float tx = this.composerElScreenXF[other] + this.composerElScreenWF[other] / 2.0F;
                float dx = tx - CX;
                if (Math.abs(dx) <= thr && (!Float.isFinite(t) || Math.abs(dx) < Math.abs(t))) {
                   t = dx;
@@ -5408,9 +5424,9 @@ public class WwSettingsScreen extends Screen {
 
                for (int otherx = 0; otherx < 3; otherx++) {
                   String ok = this.composerKindForIndex(otherx);
-                  if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenW[otherx] > 0 && this.composerElScreenH[otherx] > 0) {
-                     bestT = this.composerElScreenX[otherx];
-                     float pR = bestT + this.composerElScreenW[otherx];
+                  if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenWF[otherx] > 0.0F && this.composerElScreenHF[otherx] > 0.0F) {
+                     bestT = this.composerElScreenXF[otherx];
+                     float pR = bestT + this.composerElScreenWF[otherx];
                      float[][] pairs = new float[][]{{bestT, L, 1.0F}, {bestT, R, 3.0F}, {pR, L, 1.0F}, {pR, R, 3.0F}};
 
                      for (float[] pair : pairs) {
@@ -5444,8 +5460,8 @@ public class WwSettingsScreen extends Screen {
 
          for (int other = 0; other < 3; other++) {
             String ok = this.composerKindForIndex(other);
-            if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenW[other] > 0 && this.composerElScreenH[other] > 0) {
-               float tx = this.composerElScreenY[other] + this.composerElScreenH[other] / 2.0F;
+            if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenWF[other] > 0.0F && this.composerElScreenHF[other] > 0.0F) {
+               float tx = this.composerElScreenYF[other] + this.composerElScreenHF[other] / 2.0F;
                float dx = tx - CY;
                if (Math.abs(dx) <= thr && (!Float.isFinite(t) || Math.abs(dx) < Math.abs(t))) {
                   t = dx;
@@ -5487,9 +5503,9 @@ public class WwSettingsScreen extends Screen {
 
                for (int otherx = 0; otherx < 3; otherx++) {
                   String ok = this.composerKindForIndex(otherx);
-                  if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenW[otherx] > 0 && this.composerElScreenH[otherx] > 0) {
-                     bestT = this.composerElScreenY[otherx];
-                     float pB = bestT + this.composerElScreenH[otherx];
+                  if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenWF[otherx] > 0.0F && this.composerElScreenHF[otherx] > 0.0F) {
+                     bestT = this.composerElScreenYF[otherx];
+                     float pB = bestT + this.composerElScreenHF[otherx];
                      float[][] pairs = new float[][]{{bestT, T, 1.0F}, {bestT, B, 3.0F}, {pB, T, 1.0F}, {pB, B, 3.0F}};
 
                      for (float[] pair : pairs) {
@@ -5524,12 +5540,12 @@ public class WwSettingsScreen extends Screen {
          String kind = kinds.get(i);
          int idx = this.composerKindIndex(kind);
          if (idx >= 0
-            && this.composerElScreenW[idx] > 0
-            && this.composerElScreenH[idx] > 0
-            && mouseX >= this.composerElScreenX[idx] - 2
-            && mouseX <= this.composerElScreenX[idx] + this.composerElScreenW[idx] + 2
-            && mouseY >= this.composerElScreenY[idx] - 2
-            && mouseY <= this.composerElScreenY[idx] + this.composerElScreenH[idx] + 2) {
+            && this.composerElScreenWF[idx] > 0.0F
+            && this.composerElScreenHF[idx] > 0.0F
+            && mouseX >= this.composerElScreenXF[idx] - tol
+            && mouseX <= this.composerElScreenXF[idx] + this.composerElScreenWF[idx] + tol
+            && mouseY >= this.composerElScreenYF[idx] - tol
+            && mouseY <= this.composerElScreenYF[idx] + this.composerElScreenHF[idx] + tol) {
             return kind;
          }
       }
@@ -5569,7 +5585,7 @@ public class WwSettingsScreen extends Screen {
          this.composerSnapGX = Float.NaN;
          this.composerSnapGY = Float.NaN;
          if (!isCtrlDown()) {
-            int[] b = this.composerSelectionBounds();
+            float[] b = this.composerSelectionBoundsF();
             if (b != null) {
                float[] snapped = this.composerComputeSnap(b, dxPixels, dyPixels);
                dxPixels = snapped[0];
@@ -5702,11 +5718,11 @@ public class WwSettingsScreen extends Screen {
          LinkedHashSet<String> hits = new LinkedHashSet<>();
 
          for (int i = 0; i < 3; i++) {
-            if (this.composerElScreenW[i] > 0 && this.composerElScreenH[i] > 0) {
-               int ex0 = this.composerElScreenX[i];
-               int ey0 = this.composerElScreenY[i];
-               int ex1 = ex0 + this.composerElScreenW[i];
-               int ey1 = ey0 + this.composerElScreenH[i];
+            if (this.composerElScreenWF[i] > 0.0F && this.composerElScreenHF[i] > 0.0F) {
+               float ex0 = this.composerElScreenXF[i];
+               float ey0 = this.composerElScreenYF[i];
+               float ex1 = ex0 + this.composerElScreenWF[i];
+               float ey1 = ey0 + this.composerElScreenHF[i];
                if (ex1 >= mx0 && ex0 <= mx1 && ey1 >= my0 && ey0 <= my1) {
                   hits.add(this.composerKindForIndex(i));
                }
@@ -6234,10 +6250,10 @@ public class WwSettingsScreen extends Screen {
                int my1 = marqueeR[1] + marqueeR[3];
 
                for (int i = 0; i < 3; i++) {
-                  if (this.composerElScreenW[i] > 0 && this.composerElScreenH[i] > 0) {
-                     int ex1 = this.composerElScreenX[i] + this.composerElScreenW[i];
-                     int ey1 = this.composerElScreenY[i] + this.composerElScreenH[i];
-                     if (ex1 >= labelX && this.composerElScreenX[i] <= n && ey1 >= my0 && this.composerElScreenY[i] <= my1) {
+                  if (this.composerElScreenWF[i] > 0.0F && this.composerElScreenHF[i] > 0.0F) {
+                     float ex1 = this.composerElScreenXF[i] + this.composerElScreenWF[i];
+                     float ey1 = this.composerElScreenYF[i] + this.composerElScreenHF[i];
+                     if (ex1 >= labelX && this.composerElScreenXF[i] <= n && ey1 >= my0 && this.composerElScreenYF[i] <= my1) {
                         cands.add(this.composerKindForIndex(i));
                      }
                   }
@@ -6371,6 +6387,10 @@ public class WwSettingsScreen extends Screen {
          this.composerElScreenY[i] = 0;
          this.composerElScreenW[i] = 0;
          this.composerElScreenH[i] = 0;
+         this.composerElScreenXF[i] = 0.0F;
+         this.composerElScreenYF[i] = 0.0F;
+         this.composerElScreenWF[i] = 0.0F;
+         this.composerElScreenHF[i] = 0.0F;
       }
 
       if (cfg != null && comp != null) {
@@ -6385,11 +6405,19 @@ public class WwSettingsScreen extends Screen {
          for (WaypointOverlayLabelRenderer.CompositionElementLayout element : layout.elements) {
             if (element != null && element.index >= 0 && element.index < 3) {
                WaypointOverlayLabelRenderer.CompositionRect rect = element.bgRect;
-               int sx0 = (int)Math.floor(canvasCenterX + rect.x * previewScale);
-               int sy0 = (int)Math.floor(canvasCenterY + rect.y * previewScale);
-               int sx1 = (int)Math.ceil(canvasCenterX + rect.right() * previewScale);
-               int sy1 = (int)Math.ceil(canvasCenterY + rect.bottom() * previewScale);
+               float fx0 = canvasCenterX + rect.x * previewScale;
+               float fy0 = canvasCenterY + rect.y * previewScale;
+               float fx1 = canvasCenterX + rect.right() * previewScale;
+               float fy1 = canvasCenterY + rect.bottom() * previewScale;
+               int sx0 = (int)Math.floor(fx0);
+               int sy0 = (int)Math.floor(fy0);
+               int sx1 = (int)Math.ceil(fx1);
+               int sy1 = (int)Math.ceil(fy1);
                int idx = element.index;
+               this.composerElScreenXF[idx] = fx0;
+               this.composerElScreenYF[idx] = fy0;
+               this.composerElScreenWF[idx] = Math.max(0.001F, fx1 - fx0);
+               this.composerElScreenHF[idx] = Math.max(0.001F, fy1 - fy0);
                this.composerElScreenX[idx] = sx0;
                this.composerElScreenY[idx] = sy0;
                this.composerElScreenW[idx] = Math.max(1, sx1 - sx0);

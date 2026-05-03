@@ -89,23 +89,23 @@ public final class WaypointOverlayLabelRenderer {
 	}
 
 	public static final class CompositionRect {
-		public final int x;
-		public final int y;
-		public final int w;
-		public final int h;
+		public final float x;
+		public final float y;
+		public final float w;
+		public final float h;
 
-		private CompositionRect(int x, int y, int w, int h) {
+		private CompositionRect(float x, float y, float w, float h) {
 			this.x = x;
 			this.y = y;
-			this.w = Math.max(1, w);
-			this.h = Math.max(1, h);
+			this.w = Math.max(0.001F, w);
+			this.h = Math.max(0.001F, h);
 		}
 
-		public int right() {
+		public float right() {
 			return this.x + this.w;
 		}
 
-		public int bottom() {
+		public float bottom() {
 			return this.y + this.h;
 		}
 	}
@@ -116,16 +116,14 @@ public final class WaypointOverlayLabelRenderer {
 		public final Object element;
 		public final CompositionRect bgRect;
 		public final CompositionRect contentRect;
-		public final int drawX;
-		public final int drawY;
+		public final float drawX;
+		public final float drawY;
 		public final int textDrawX;
 		public final int textDrawY;
 		public final float centerX;
 		public final float centerY;
 		public final float naturalCenterY;
 		public final float contentScale;
-		public final float drawScaleX;
-		public final float drawScaleY;
 		public final String text;
 		public final boolean blockIcon;
 
@@ -135,16 +133,14 @@ public final class WaypointOverlayLabelRenderer {
 			Object element,
 			CompositionRect bgRect,
 			CompositionRect contentRect,
-			int drawX,
-			int drawY,
+			float drawX,
+			float drawY,
 			int textDrawX,
 			int textDrawY,
 			float centerX,
 			float centerY,
 			float naturalCenterY,
 			float contentScale,
-			float drawScaleX,
-			float drawScaleY,
 			String text,
 			boolean blockIcon
 		) {
@@ -161,8 +157,6 @@ public final class WaypointOverlayLabelRenderer {
 			this.centerY = centerY;
 			this.naturalCenterY = naturalCenterY;
 			this.contentScale = contentScale;
-			this.drawScaleX = drawScaleX;
-			this.drawScaleY = drawScaleY;
 			this.text = text;
 			this.blockIcon = blockIcon;
 		}
@@ -191,13 +185,11 @@ public final class WaypointOverlayLabelRenderer {
 		private final String kind;
 		private final int index;
 		private final Object element;
-		private final int bgW;
-		private final int bgH;
-		private final int contentW;
-		private final int contentH;
+		private final float bgW;
+		private final float bgH;
+		private final float contentW;
+		private final float contentH;
 		private final float contentScale;
-		private final float drawScaleX;
-		private final float drawScaleY;
 		private final String text;
 		private final boolean blockIcon;
 		private final int textDrawX;
@@ -207,13 +199,11 @@ public final class WaypointOverlayLabelRenderer {
 			String kind,
 			int index,
 			Object element,
-			int bgW,
-			int bgH,
-			int contentW,
-			int contentH,
+			float bgW,
+			float bgH,
+			float contentW,
+			float contentH,
 			float contentScale,
-			float drawScaleX,
-			float drawScaleY,
 			String text,
 			boolean blockIcon,
 			int textDrawX,
@@ -227,8 +217,6 @@ public final class WaypointOverlayLabelRenderer {
 			this.contentW = contentW;
 			this.contentH = contentH;
 			this.contentScale = contentScale;
-			this.drawScaleX = drawScaleX;
-			this.drawScaleY = drawScaleY;
 			this.text = text;
 			this.blockIcon = blockIcon;
 			this.textDrawX = textDrawX;
@@ -1401,10 +1389,10 @@ public final class WaypointOverlayLabelRenderer {
 			float naturalCenterY = cursorY + measured.bgH / 2.0F;
 			float centerX = comp.groupOffsetX + getElOffsetX(measured.element);
 			float centerY = naturalCenterY + comp.groupOffsetY + getElOffsetY(measured.element);
-			int bgX = Math.round(centerX - measured.bgW / 2.0F);
-			int bgY = Math.round(centerY - measured.bgH / 2.0F);
-			int contentX = bgX + (measured.bgW - measured.contentW) / 2;
-			int contentY = bgY + (measured.bgH - measured.contentH) / 2;
+			float bgX = centerX - measured.bgW / 2.0F;
+			float bgY = centerY - measured.bgH / 2.0F;
+			float contentX = bgX + (measured.bgW - measured.contentW) / 2.0F;
+			float contentY = bgY + (measured.bgH - measured.contentH) / 2.0F;
 			CompositionRect bgRect = new CompositionRect(bgX, bgY, measured.bgW, measured.bgH);
 			CompositionRect contentRect = new CompositionRect(contentX, contentY, measured.contentW, measured.contentH);
 			elements.add(new CompositionElementLayout(
@@ -1421,8 +1409,6 @@ public final class WaypointOverlayLabelRenderer {
 				centerY,
 				naturalCenterY,
 				measured.contentScale,
-				measured.drawScaleX,
-				measured.drawScaleY,
 				measured.text,
 				measured.blockIcon
 			));
@@ -1444,14 +1430,12 @@ public final class WaypointOverlayLabelRenderer {
 		boolean shadow = hasVisibleTextShadow(style);
 
 		if ("icon".equals(kind) && el instanceof IconElement ie && ie.source != IconElement.Source.FIRST_LETTER) {
-			int contentW = scaledLayoutPixels(BASE_ICON_PX, contentScale);
-			int contentH = scaledLayoutPixels(BASE_ICON_PX, contentScale);
-			float drawScaleX = contentW / (float)BASE_ICON_PX;
-			float drawScaleY = contentH / (float)BASE_ICON_PX;
-			int padPx = scaledPaddingPixels(padPercent, contentScale, BASE_ICON_PX);
-			int bgW = Math.max(1, contentW + padPx * 2);
-			int bgH = Math.max(1, contentH + padPx * 2);
-			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, drawScaleX, drawScaleY, "", true, 0, 0);
+			float contentW = scaledLayoutPixels(BASE_ICON_PX, contentScale);
+			float contentH = scaledLayoutPixels(BASE_ICON_PX, contentScale);
+			float padPx = scaledPaddingPixels(padPercent, contentScale, BASE_ICON_PX);
+			float bgW = Math.max(0.001F, contentW + padPx * 2.0F);
+			float bgH = Math.max(0.001F, contentH + padPx * 2.0F);
+			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, "", true, 0, 0);
 		}
 
 		String text = textForLayoutElement(el, kind, wp, distBlocks);
@@ -1459,19 +1443,17 @@ public final class WaypointOverlayLabelRenderer {
 			text = "";
 		}
 		TextInkBounds ink = measureTextInkBounds(font, text, shadow);
-		int contentW = scaledLayoutPixels(ink.width(), contentScale);
-		int contentH = scaledLayoutPixels(ink.height(), contentScale);
-		float drawScaleX = contentW / (float)ink.width();
-		float drawScaleY = contentH / (float)ink.height();
-		int padPx = scaledPaddingPixels(padPercent, contentScale, ink.height());
-		int bgW = Math.max(1, contentW + padPx * 2);
-		int bgH = Math.max(1, contentH + padPx * 2);
+		float contentW = scaledLayoutPixels(ink.width(), contentScale);
+		float contentH = scaledLayoutPixels(ink.height(), contentScale);
+		float padPx = scaledPaddingPixels(padPercent, contentScale, ink.height());
+		float bgW = Math.max(0.001F, contentW + padPx * 2.0F);
+		float bgH = Math.max(0.001F, contentH + padPx * 2.0F);
 		if ("icon".equals(kind) && el instanceof IconElement ie && ie.squareBackground) {
-			int square = Math.max(bgW, bgH);
+			float square = Math.max(bgW, bgH);
 			bgW = square;
 			bgH = square;
 		}
-		return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, drawScaleX, drawScaleY, text, false, -ink.left, -ink.top);
+		return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, text, false, -ink.left, -ink.top);
 	}
 
 	private static boolean hasVisibleTextShadow(ElementStyle style) {
@@ -1625,13 +1607,13 @@ public final class WaypointOverlayLabelRenderer {
 		return "";
 	}
 
-	private static int scaledLayoutPixels(int rawPx, float contentScale) {
-		return Math.max(1, Math.round(Math.max(1, rawPx) * Mth.clamp(contentScale, 0.1F, 8.0F)));
+	private static float scaledLayoutPixels(int rawPx, float contentScale) {
+		return Math.max(0.001F, Math.max(1, rawPx) * Mth.clamp(contentScale, 0.1F, 8.0F));
 	}
 
-	private static int scaledPaddingPixels(int padPercent, float contentScale, int contentUnitPx) {
+	private static float scaledPaddingPixels(int padPercent, float contentScale, int contentUnitPx) {
 		float scale = Mth.clamp(contentScale, 0.1F, 8.0F);
-		return Math.max(0, Math.round((Mth.clamp(padPercent, 0, 100) / 100.0F) * Math.max(1, contentUnitPx) * scale));
+		return Math.max(0.0F, (Mth.clamp(padPercent, 0, 100) / 100.0F) * Math.max(1, contentUnitPx) * scale);
 	}
 
 	private static float computeAngleAlpha(AngleVisibility av, float dotProduct) {
@@ -1666,8 +1648,20 @@ public final class WaypointOverlayLabelRenderer {
 		}
 		g.pose().pushMatrix();
 		g.pose().translate(layout.drawX, layout.drawY);
-		g.pose().scale(layout.drawScaleX, layout.drawScaleY);
+		g.pose().scale(layout.contentScale, layout.contentScale);
 		drawString(g, font, layout.text, layout.textDrawX, layout.textDrawY, textArgb, shadowArgb);
+		g.pose().popMatrix();
+	}
+
+	private static void fillFloatRect(GuiGraphics g, CompositionRect rect, int argb) {
+		if (g == null || rect == null || rect.w <= 0.0F || rect.h <= 0.0F) {
+			return;
+		}
+		float eps = 0.01F;
+		g.pose().pushMatrix();
+		g.pose().translate(rect.x - eps, rect.y - eps);
+		g.pose().scale(rect.w + eps * 2.0F, rect.h + eps * 2.0F);
+		g.fill(0, 0, 1, 1, argb);
 		g.pose().popMatrix();
 	}
 
@@ -1690,7 +1684,7 @@ public final class WaypointOverlayLabelRenderer {
 
 		g.pose().pushMatrix();
 		g.pose().translate(layout.drawX, layout.drawY);
-		g.pose().scale(layout.drawScaleX, layout.drawScaleY);
+		g.pose().scale(layout.contentScale, layout.contentScale);
 		if (item != null) {
 			renderItemWithAlphaKeyed(g, mc, item, "icon_" + iconId, 0, 0, textArgb >>> 24 & 0xFF);
 		} else {
@@ -1744,8 +1738,7 @@ public final class WaypointOverlayLabelRenderer {
 				int textA = Mth.clamp(Math.round(255.0F * elAlpha), 0, 255);
 				boolean shadow = hasVisibleTextShadow(style);
 				if ((style == null || style.backgroundEnabled) && bgA > 0) {
-					CompositionRect r = elementLayout.bgRect;
-					g.fill(r.x, r.y, r.right(), r.bottom(), bgA << 24 | bgRgb);
+					fillFloatRect(g, elementLayout.bgRect, bgA << 24 | bgRgb);
 				}
 				int shadowOpPct = style != null ? style.shadowOpacityPercent : 70;
 				int shadowArgbVal = shadow ? shadowArgb(cfg, waypointColor, textA, shadowOpPct) : 0;

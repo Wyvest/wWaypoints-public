@@ -66,6 +66,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.util.Mth;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.renderer.RenderPipelines;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -133,6 +134,16 @@ public class WwSettingsScreen extends Screen {
    private static final Identifier EXPAND_ICON_MAXIMIZED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_maximized.png");
    private static final Identifier RESET_PAGE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/reset.png");
    private static final Identifier CLOSE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/close.png");
+   private static final Identifier LAYER_TEXT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_text.png");
+   private static final Identifier LAYER_DISTANCE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_distance.png");
+   private static final Identifier LAYER_PINPOINT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_icon.png");
+   private static final Identifier NAV_GENERAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_general.png");
+   private static final Identifier NAV_LABEL_STYLIST_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_label_stylist.png");
+   private static final Identifier NAV_WAYPOINTS_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_waypoints.png");
+   private static final Identifier NAV_CONTROLS_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_controls.png");
+   private static final Identifier NAV_INTEGRATIONS_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_integrations.png");
+   private static final Identifier NAV_DATA_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_data.png");
+   private static final Identifier NAV_GLOBAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_global.png");
    private static boolean windowedMode = true;
    private static final long MODE_ANIM_DURATION_MS = 200L;
    private long modeAnimStartMs;
@@ -363,6 +374,18 @@ public class WwSettingsScreen extends Screen {
          default -> page.label;
          case HOPLITE -> "Integrations";
          case IMPORT -> "Data";
+      };
+   }
+
+   private static Identifier sidebarIconFor(WwSettingsScreen.Page page) {
+      return switch (page) {
+         case GENERAL -> NAV_GENERAL_ICON;
+         case KEYBINDS -> NAV_CONTROLS_ICON;
+         case WAYPOINTS_LABEL_STYLIST -> NAV_LABEL_STYLIST_ICON;
+         case WAYPOINTS -> NAV_WAYPOINTS_ICON;
+         case HOPLITE -> NAV_INTEGRATIONS_ICON;
+         case IMPORT -> NAV_DATA_ICON;
+         default -> null;
       };
    }
 
@@ -1001,7 +1024,15 @@ public class WwSettingsScreen extends Screen {
 
          String label = sidebarLabelFor(row.page);
          int color = argbLerp(-4208688, -1381654, tOverlap);
-         guiGraphics.drawString(this.font, Component.literal(label), row.x + 12, row.y + (row.h - 8) / 2, color, false);
+         Identifier navIcon = sidebarIconFor(row.page);
+         int labelX = row.x + 12;
+         if (navIcon != null) {
+            int iconY = row.y + (row.h - 16) / 2;
+            int iconTint = argbLerp(0xFF8A93A0, ACCENT, tOverlap);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, navIcon, labelX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, iconTint);
+            labelX += 22;
+         }
+         guiGraphics.drawString(this.font, Component.literal(label), labelX, row.y + (row.h - 8) / 2, color, false);
       }
 
       this.renderTabStrip(guiGraphics, mx, my, this.tabStripRows, true);
@@ -3811,8 +3842,11 @@ public class WwSettingsScreen extends Screen {
             this.composerPreviewDistIdx = 1;
             chkH = this.composerPropsPanelY + 28;
             if (this.composerSelection.isEmpty()) {
-               this.addRowText(chkH, "Global", "Canvas-wide defaults.", this.composerPropsPanelX + 8, this.composerPropsPanelW - 16, 16);
-               chkH += 20;
+               this.composerPropsTitle = "Global";
+               this.composerPropsTitleX = this.composerPropsPanelX + 8;
+               this.composerPropsTitleY = chkH;
+               this.composerPropsTitleW = this.composerPropsPanelW - 16;
+               chkH += 42;
                chkH = this.composerAddControlRow(
                   chkH, rowH, rowGap, "Scale curve", null, new GlassyButton(0, 0, 10, rowH, Component.literal("Open…"), () -> {
                      if (this.minecraft != null) {
@@ -4073,7 +4107,7 @@ public class WwSettingsScreen extends Screen {
                   this.composerPropsTitleX = this.composerPropsPanelX + 8;
                   this.composerPropsTitleY = chkH;
                   this.composerPropsTitleW = this.composerPropsPanelW - 16;
-                  chkH += 30;
+                  chkH += 42;
                   chkH = this.composerAddControlRow(
                      chkH,
                      rowH,
@@ -6071,22 +6105,7 @@ public class WwSettingsScreen extends Screen {
             this.renderComposerPanel(g, this.composerLayersPanelX, this.composerLayersPanelY, this.composerLayersPanelW, this.composerLayersPanelH, "Layers");
             this.renderComposerPanel(g, this.composerCanvasX, this.composerCanvasY, this.composerCanvasW, this.composerCanvasH, "Canvas");
             this.renderComposerPanel(g, this.composerPropsPanelX, this.composerPropsPanelY, this.composerPropsPanelW, this.composerPropsPanelH, "Properties");
-            if (this.composerPropsTitle != null && !this.composerPropsTitle.isEmpty() && this.font != null) {
-               int titleYScreen = this.composerPropsTitleY - this.contentScroll;
-               if (titleYScreen + 18 >= this.contentTop && titleYScreen <= this.contentBottom) {
-                  float titleScale = 1.5F;
-                  int titleTextWidth = Math.round(this.font.width(this.composerPropsTitle) * titleScale);
-                  int titleCenterX = this.composerPropsTitleX + this.composerPropsTitleW / 2;
-                  int titleLeftX = titleCenterX - titleTextWidth / 2;
-                  g.pose().pushMatrix();
-                  g.pose().translate((float)titleLeftX, (float)titleYScreen);
-                  g.pose().scale(titleScale, titleScale);
-                  g.drawString(this.font, Component.literal(this.composerPropsTitle), 0, 0, -1, false);
-                  g.pose().popMatrix();
-                  int underlineY = titleYScreen + Math.round((this.font.lineHeight - 1) * titleScale);
-                  g.fill(titleLeftX, underlineY, titleLeftX + titleTextWidth, underlineY + 1, -1);
-               }
-            }
+            this.renderComposerPropertiesSection(g);
             int baseY = this.composerLayersPanelY + 30;
             int layerRowH = Math.max(26, this.composerRowH + 6);
             int layerRowGap = 8;
@@ -6094,7 +6113,7 @@ public class WwSettingsScreen extends Screen {
             int rowLeft = this.composerLayersPanelX + 2;
             int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
             int handleX = this.composerLayersPanelX + 8;
-            int handleW = 14;
+            int handleW = 16;
             int checkSize = 14;
             int checkX = rowRight - checkSize - 8;
             int labelX = handleX + handleW + 6;
@@ -6118,13 +6137,10 @@ public class WwSettingsScreen extends Screen {
                   g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
                }
 
-               int hh = 1;
-               int handleGapY = 3;
-               int handleLineY = y + (layerRowH - (hh * 3 + handleGapY * 2)) / 2;
-               int hColor = !hovered && !dragging && !selected ? -10461088 : -5197648;
-
-               for (int i = 0; i < 3; i++) {
-                  g.fill(handleX, handleLineY + i * (hh + handleGapY), handleX + handleW, handleLineY + i * (hh + handleGapY) + hh, hColor);
+               Identifier layerIcon = this.composerLayerIcon(kind);
+               if (layerIcon != null) {
+                  int iconY = y + (layerRowH - 16) / 2;
+                  g.blit(RenderPipelines.GUI_TEXTURED, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
                }
 
                String label = this.composerKindLabel(kind);
@@ -6328,6 +6344,36 @@ public class WwSettingsScreen extends Screen {
       g.drawString(this.font, Component.literal(title), x + 6, y0 + 5, -4208688, false);
    }
 
+   private void renderComposerPropertiesSection(GuiGraphics g) {
+      String title = this.composerSelection.isEmpty() ? "Global" : this.composerPropsTitle;
+      if (g == null || this.font == null || title == null || title.isEmpty()) {
+         return;
+      }
+      int sectionX = this.composerPropsPanelX + 4;
+      int sectionY = this.composerPropsTitleY - 6;
+      int sectionW = Math.max(1, this.composerPropsPanelW - 8);
+      int resetY = this.composerPropsPanelY + this.composerPropsPanelH - Math.max(16, this.composerRowH) - 8;
+      int sectionH = Math.max(52, resetY - sectionY - 10);
+      int sectionRight = sectionX + sectionW;
+      int sectionBottom = sectionY + sectionH;
+      g.fill(sectionX, sectionY, sectionRight, sectionBottom, 268435456);
+      g.renderOutline(sectionX, sectionY, sectionW, sectionH, 822083583);
+      int headerH = 34;
+      int headerBottom = sectionY + headerH;
+      g.fill(sectionX + 1, sectionY + 1, sectionRight - 1, headerBottom, 234881024);
+      g.fill(sectionX + 1, headerBottom, sectionRight - 1, headerBottom + 1, 822083583);
+
+      Identifier icon = "Global".equals(title) ? NAV_GLOBAL_ICON : this.composerLayerIcon(this.composerSelectedKind);
+      int iconX = sectionX + 14;
+      int iconY = sectionY + (headerH - 16) / 2;
+      if (icon != null) {
+         g.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+      }
+      int titleX = icon != null ? iconX + 26 : sectionX + 14;
+      int titleY = sectionY + (headerH - 9) / 2 + 1;
+      g.drawString(this.font, Component.literal(title), titleX, titleY, -2039584, false);
+   }
+
    private void composerConfigurePreviewWaypoint(WwConfig cfg, LabelComposition comp) {
       int previewRgb = ColorUtil.hsvToRgb(this.stylistPreviewHueDeg, this.stylistPreviewS, this.stylistPreviewV) & 16777215;
       this.stylistPreviewWaypoint.setColor(previewRgb);
@@ -6344,6 +6390,15 @@ public class WwSettingsScreen extends Screen {
          case "text" -> 1;
          case "distance" -> 2;
          default -> -1;
+      };
+   }
+
+   private Identifier composerLayerIcon(String kind) {
+      return switch (kind) {
+         case "icon" -> LAYER_PINPOINT_ICON;
+         case "text" -> LAYER_TEXT_ICON;
+         case "distance" -> LAYER_DISTANCE_ICON;
+         default -> null;
       };
    }
 

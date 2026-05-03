@@ -59,17 +59,17 @@ public final class GlassyTextureButton extends AbstractWidget {
       int bg;
       int border;
       if (!this.active) {
-         bg = 537923600;
-         border = 822083583;
+         bg = 402653184;
+         border = 687865855;
       } else if (this.pressedVisual && this.isHovered) {
-         bg = 1612718112;
-         border = 1442840575;
+         bg = 922813695;
+         border = -11756801;
       } else if (this.isHovered) {
-         bg = 1344414242;
-         border = 1442840575;
+         bg = 704710655;
+         border = -11756801;
       } else {
-         bg = 1075320856;
-         border = 822083583;
+         bg = 402653184;
+         border = 687865855;
       }
 
       g.fill(x, y, x + w, y + h, bg);
@@ -85,7 +85,7 @@ public final class GlassyTextureButton extends AbstractWidget {
          int drawSize = this.textureSize;
          int ix = x + (w - drawSize) / 2;
          int iy = y + (h - drawSize) / 2;
-         int tint = this.active ? -1 : -2138070861;
+         int tint = !this.active ? 0xFF5E6772 : (this.isHovered ? -11756801 : 0xFF8A93A0);
          g.pose().pushMatrix();
          g.pose().translate(ix, iy);
          g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0.0F, 0.0F, this.textureSize, this.textureSize, this.textureSize, this.textureSize, tint);

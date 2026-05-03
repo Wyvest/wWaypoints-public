@@ -241,6 +241,7 @@ public class WwSettingsScreen extends Screen {
    private String composerSelectedKind = "";
    private final LinkedHashSet<String> composerSelection = new LinkedHashSet<>();
    private boolean composerDragActive;
+   private boolean composerSelectionNeedsInitOnRelease;
    private double composerDragStartMx;
    private double composerDragStartMy;
    private final float[] composerDragStartOffX = new float[3];
@@ -1340,7 +1341,7 @@ public class WwSettingsScreen extends Screen {
 
                         if (!shift && !this.composerSelection.isEmpty()) {
                            this.composerSelectClear();
-                           this.init();
+                           this.composerSelectionNeedsInitOnRelease = true;
                         }
 
                         return true;
@@ -1360,7 +1361,7 @@ public class WwSettingsScreen extends Screen {
                      }
 
                      if (selectionChanged) {
-                        this.init();
+                        this.composerSelectionNeedsInitOnRelease = true;
                      }
 
                      return true;
@@ -1473,6 +1474,8 @@ public class WwSettingsScreen extends Screen {
             }
          } else {
             if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
+               boolean wasComposerDrag = this.composerDragActive;
+               boolean wasComposerResize = this.composerResizeActive;
                this.composerDragActive = false;
                this.composerResizeActive = false;
                this.composerSnapGX = Float.NaN;
@@ -1500,6 +1503,18 @@ public class WwSettingsScreen extends Screen {
                this.composerLayerDragActive = false;
                this.composerLayerDragKind = "";
                this.composerLayerDragMoved = false;
+               if (wasComposerDrag || wasComposerResize) {
+                  WwConfig cfg = wWaypointsClient.getConfig();
+                  LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
+                  if (cfg != null && comp != null) {
+                     this.composerSave(cfg, comp);
+                  }
+               }
+               if (this.composerSelectionNeedsInitOnRelease) {
+                  this.composerSelectionNeedsInitOnRelease = false;
+                  this.init();
+                  return true;
+               }
             }
 
             if (this.page == WwSettingsScreen.Page.TEMPLATES && scaled.button() == 0) {
@@ -1748,9 +1763,7 @@ public class WwSettingsScreen extends Screen {
 
                if (!isCtrlDown() || this.composerSelection.isEmpty() || event.key() != 265 && event.key() != 264) {
                   if (this.composerSelection.isEmpty() || event.key() != 91 && event.key() != 93) {
-                     float screenStep = isShiftDown() ? 10.0F : 1.0F;
-                     float ps = Math.max(0.01F, this.composerPreviewScale(cfg));
-                     float worldStep = screenStep / ps;
+                     float worldStep = isShiftDown() ? 10.0F : 1.0F;
                      float dx = 0.0F;
                      float dy = 0.0F;
                      switch (event.key()) {
@@ -4650,50 +4663,13 @@ public class WwSettingsScreen extends Screen {
 
    private Map<String, Float> composerNaturalYWorld(WwConfig cfg, LabelComposition comp) {
       LinkedHashMap<String, Float> out = new LinkedHashMap<>();
-      if (cfg != null && comp != null && this.font != null) {
-         List<String> kinds = this.composerKinds(comp);
-         float totalHeight = 0.0F;
-         int visibleCount = 0;
-         float prevCs = 0.0F;
-
-         for (String k : kinds) {
-            Object el = this.composerElementForKind(comp, k);
-            if (el != null && this.composerIsVisible(comp, k)) {
-               float[] box = this.composerMeasureElement(cfg, comp, k);
-               float cs = this.composerElementContentScale(cfg, k, el);
-               if (visibleCount > 0) {
-                  totalHeight += 3.0F * Math.max(0.01F, Math.min(prevCs, cs));
-               }
-
-               totalHeight += box[1];
-               visibleCount++;
-               prevCs = cs;
-            }
+      WaypointOverlayLabelRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
+      if (layout != null) {
+         for (WaypointOverlayLabelRenderer.CompositionElementLayout element : layout.elements) {
+            out.put(element.kind, element.naturalCenterY);
          }
-
-         float cursorY = -totalHeight / 2.0F;
-         float prevCs2 = 0.0F;
-         int visCount2 = 0;
-
-         for (String kx : kinds) {
-            Object el = this.composerElementForKind(comp, kx);
-            if (el != null && this.composerIsVisible(comp, kx)) {
-               float[] box = this.composerMeasureElement(cfg, comp, kx);
-               float cs = this.composerElementContentScale(cfg, kx, el);
-               if (visCount2 > 0) {
-                  cursorY += 3.0F * Math.max(0.01F, Math.min(prevCs2, cs));
-               }
-               out.put(kx, cursorY + box[1] / 2.0F);
-               cursorY += box[1];
-               prevCs2 = cs;
-               visCount2++;
-            }
-         }
-
-         return out;
-      } else {
-         return out;
       }
+      return out;
    }
 
    private void composerSyncLegacyConfig(WwConfig cfg, LabelComposition comp) {
@@ -5178,55 +5154,15 @@ public class WwSettingsScreen extends Screen {
    }
 
    private float composerStackCenterY(WwConfig cfg, LabelComposition comp, String kind) {
-      if (cfg != null && comp != null) {
-         float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
-         List<String> kinds = this.composerKinds(comp);
-         float totalHeight = 0.0F;
-         int visibleCount = 0;
-         float prevCs = 0.0F;
-
-         for (String k : kinds) {
-            Object el = this.composerElementForKind(comp, k);
-            if (el != null && this.composerIsVisible(comp, k)) {
-               float[] box = this.composerMeasureElement(cfg, comp, k);
-               float cs = this.composerElementContentScale(cfg, k, el);
-               if (visibleCount > 0) {
-                  totalHeight += 3.0F * Math.max(0.01F, Math.min(prevCs, cs));
-               }
-
-               totalHeight += box[1];
-               visibleCount++;
-               prevCs = cs;
-            }
+      WaypointOverlayLabelRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
+      if (cfg != null && comp != null && layout != null) {
+         WaypointOverlayLabelRenderer.CompositionElementLayout element = layout.elementForKind(kind);
+         if (element != null) {
+            float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
+            return this.composerCanvasCenterY() + (element.naturalCenterY + comp.groupOffsetY) * previewScale;
          }
-
-         float cursorY = -totalHeight / 2.0F;
-         int canvasCenterY = this.composerCanvasCenterY();
-         float prevCs2 = 0.0F;
-         int visCount2 = 0;
-
-         for (String kx : kinds) {
-            Object el = this.composerElementForKind(comp, kx);
-            if (el != null && this.composerIsVisible(comp, kx)) {
-               float[] box = this.composerMeasureElement(cfg, comp, kx);
-               float cs = this.composerElementContentScale(cfg, kx, el);
-               if (visCount2 > 0) {
-                  cursorY += 3.0F * Math.max(0.01F, Math.min(prevCs2, cs));
-               }
-               if (kx.equals(kind)) {
-                  return canvasCenterY + (cursorY + box[1] / 2.0F + comp.groupOffsetY) * previewScale;
-               }
-
-               cursorY += box[1];
-               prevCs2 = cs;
-               visCount2++;
-            }
-         }
-
-         return canvasCenterY;
-      } else {
-         return this.composerCanvasCenterY();
       }
+      return this.composerCanvasCenterY();
    }
 
    private float[] composerClampGroupDelta(WwConfig cfg, LabelComposition comp, float[] startOffX, float[] startOffY, float dxWorld, float dyWorld) {
@@ -5632,7 +5568,7 @@ public class WwSettingsScreen extends Screen {
          float dyPixels = (float)(mouseY - this.composerDragStartMy);
          this.composerSnapGX = Float.NaN;
          this.composerSnapGY = Float.NaN;
-         if (!isCtrlDown() && !isAltDown()) {
+         if (!isCtrlDown()) {
             int[] b = this.composerSelectionBounds();
             if (b != null) {
                float[] snapped = this.composerComputeSnap(b, dxPixels, dyPixels);
@@ -5657,7 +5593,6 @@ public class WwSettingsScreen extends Screen {
             }
          }
 
-         this.composerSave(cfg, comp);
          this.composerComputeElementRects(cfg, comp);
       }
    }
@@ -5720,7 +5655,6 @@ public class WwSettingsScreen extends Screen {
             }
          }
 
-         this.composerSave(cfg, comp);
          this.composerComputeElementRects(cfg, comp);
 
          for (String kindx : this.composerSelection) {
@@ -6422,77 +6356,13 @@ public class WwSettingsScreen extends Screen {
       return (float)(clamped / 16.0);
    }
 
-   private float[] composerMeasureElement(WwConfig cfg, LabelComposition comp, String kind) {
-      int padPercent = 10;
-      Object element = this.composerElementForKind(comp, kind);
-      if (element != null && this.font != null) {
-         ElementStyle style = this.composerStyle(element);
-         if (style != null) {
-            padPercent = Mth.clamp(style.paddingPercent, 0, 100);
-         }
-
-         switch (kind) {
-            case "icon": {
-               IconElement icon = (IconElement)element;
-               float contentScalexx = Mth.clamp(cfg.labelContentScale * icon.scale, 0.1F, 8.0F);
-               float scaledPadxx = (padPercent / 100.0F) * 9.0F * contentScalexx;
-               float boxWxx;
-               float boxHxx;
-               if (icon.source == IconElement.Source.FIRST_LETTER) {
-                  String letter = this.stylistPreviewWaypoint.getFirstLetterOrW();
-                  if (icon.capitalizeInitial && letter != null) {
-                     letter = letter.toUpperCase(Locale.ROOT);
-                  }
-                  int rawW = Math.max(1, this.font.width(letter != null ? letter : "W"));
-                  float glyphScaleI = contentScalexx * (16.0F / Math.max(1, this.font.lineHeight));
-                  boxWxx = composerEvenBoxDim(rawW * glyphScaleI + 2.0F * scaledPadxx);
-                  boxHxx = composerEvenBoxDim(this.font.lineHeight * glyphScaleI + 2.0F * scaledPadxx);
-               } else {
-                  boxWxx = composerEvenBoxDim(16.0F * contentScalexx + 2.0F * scaledPadxx);
-                  boxHxx = composerEvenBoxDim(16.0F * contentScalexx + 2.0F * scaledPadxx);
-               }
-               if (icon.source == IconElement.Source.FIRST_LETTER && icon.squareBackground) {
-                  float square = Math.max(boxWxx, boxHxx);
-                  boxWxx = square;
-                  boxHxx = square;
-               }
-               return new float[]{boxWxx, boxHxx, 0.0F, 0.0F};
-            }
-            case "text": {
-               TextElement text = (TextElement)element;
-               float contentScalex = Mth.clamp(cfg.labelContentScale * text.scale, 0.1F, 8.0F);
-               String valuex = text.source == TextElement.Source.LITERAL
-                  ? (text.literalText != null ? text.literalText : "")
-                  : this.stylistPreviewWaypoint.getBoxTextOrPositionLabel();
-               int fullWT = Math.max(1, this.font.width(valuex));
-               float scaledPadx = (padPercent / 100.0F) * 9.0F * contentScalex;
-               float boxWx = composerEvenBoxDim(fullWT * contentScalex + 2.0F * scaledPadx);
-               float boxHx = composerEvenBoxDim(this.font.lineHeight * contentScalex + 2.0F * scaledPadx);
-               return new float[]{boxWx, boxHx, 0.0F, 0.0F};
-            }
-            case "distance": {
-               DistanceElement distance = (DistanceElement)element;
-               float contentScale = Mth.clamp(cfg.distanceContentScale * distance.scale, 0.1F, 8.0F);
-               String value = this.stylistPreviewWaypoint
-                  .getDistanceLabel(STYLIST_PREVIEW_DISTANCES[Mth.clamp(this.composerPreviewDistIdx, 0, STYLIST_PREVIEW_DISTANCES.length - 1)]);
-               int fullWD = Math.max(1, this.font.width(value));
-               float scaledPad = (padPercent / 100.0F) * 9.0F * contentScale;
-               float boxW = composerEvenBoxDim(fullWD * contentScale + 2.0F * scaledPad);
-               float boxH = composerEvenBoxDim(this.font.lineHeight * contentScale + 2.0F * scaledPad);
-               return new float[]{boxW, boxH, 0.0F, 0.0F};
-            }
-            default:
-               return new float[]{0.0F, 0.0F, 0.0F, 0.0F};
-         }
-      } else {
-         return new float[]{0.0F, 0.0F, 0.0F, 0.0F};
+   private WaypointOverlayLabelRenderer.CompositionLayout composerLayout(WwConfig cfg, LabelComposition comp) {
+      if (cfg == null || comp == null || this.font == null) {
+         return null;
       }
-   }
-
-   private static float composerEvenBoxDim(float raw) {
-      int n = Math.max(1, (int)Math.ceil(raw));
-      if ((n & 1) == 1) n++;
-      return n;
+      this.composerConfigurePreviewWaypoint(cfg, comp);
+      int dist = STYLIST_PREVIEW_DISTANCES[Mth.clamp(this.composerPreviewDistIdx, 0, STYLIST_PREVIEW_DISTANCES.length - 1)];
+      return WaypointOverlayLabelRenderer.layoutLabelComposition(this.font, cfg, comp, this.stylistPreviewWaypoint, dist);
    }
 
    private void composerComputeElementRects(WwConfig cfg, LabelComposition comp) {
@@ -6505,66 +6375,25 @@ public class WwSettingsScreen extends Screen {
 
       if (cfg != null && comp != null) {
          float previewScale = this.composerPreviewScale(cfg);
-         List<String> kinds = this.composerKinds(comp);
-         float totalHeight = 0.0F;
-         int visibleCount = 0;
-         float prevCs = 0.0F;
-
-         for (String kind : kinds) {
-            Object element = this.composerElementForKind(comp, kind);
-            if (element != null && this.composerIsVisible(comp, kind)) {
-               float[] box = this.composerMeasureElement(cfg, comp, kind);
-               float cs = this.composerElementContentScale(cfg, kind, element);
-               if (visibleCount > 0) {
-                  totalHeight += 3.0F * Math.max(0.01F, Math.min(prevCs, cs));
-               }
-
-               totalHeight += box[1];
-               visibleCount++;
-               prevCs = cs;
-            }
-         }
-
-         float cursorY = -totalHeight / 2.0F;
          int canvasCenterX = this.composerCanvasCenterX();
          int canvasCenterY = this.composerCanvasCenterY();
-         float prevCs2 = 0.0F;
-         int visCount2 = 0;
+         WaypointOverlayLabelRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
+         if (layout == null) {
+            return;
+         }
 
-         for (String kindx : kinds) {
-            Object element = this.composerElementForKind(comp, kindx);
-            if (element != null && this.composerIsVisible(comp, kindx)) {
-               int idx = this.composerKindIndex(kindx);
-               float[] box = this.composerMeasureElement(cfg, comp, kindx);
-               float cs = this.composerElementContentScale(cfg, kindx, element);
-               if (visCount2 > 0) {
-                  cursorY += 3.0F * Math.max(0.01F, Math.min(prevCs2, cs));
-               }
-               float cxLocal = comp.groupOffsetX + this.composerOffsetX(element);
-               float cyLocal = cursorY + box[1] / 2.0F + comp.groupOffsetY + this.composerOffsetY(element);
-               // Mirror the renderer's bg rounding (round bw/bh and center in label space),
-               // so the hitbox/selection outline coincides with the actual filled background.
-               int bgW = Math.max(1, Math.round(box[0]));
-               int bgH = Math.max(1, Math.round(box[1]));
-               int cxR = Math.round(cxLocal);
-               int cyR = Math.round(cyLocal);
-               int x0Code = cxR - bgW / 2;
-               int y0Code = cyR - bgH / 2;
-               float fx0 = canvasCenterX + x0Code * previewScale;
-               float fy0 = canvasCenterY + y0Code * previewScale;
-               float fx1 = canvasCenterX + (x0Code + bgW) * previewScale;
-               float fy1 = canvasCenterY + (y0Code + bgH) * previewScale;
-               int sx0 = Math.round(fx0);
-               int sy0 = Math.round(fy0);
-               int sx1 = Math.round(fx1);
-               int sy1 = Math.round(fy1);
+         for (WaypointOverlayLabelRenderer.CompositionElementLayout element : layout.elements) {
+            if (element != null && element.index >= 0 && element.index < 3) {
+               WaypointOverlayLabelRenderer.CompositionRect rect = element.bgRect;
+               int sx0 = (int)Math.floor(canvasCenterX + rect.x * previewScale);
+               int sy0 = (int)Math.floor(canvasCenterY + rect.y * previewScale);
+               int sx1 = (int)Math.ceil(canvasCenterX + rect.right() * previewScale);
+               int sy1 = (int)Math.ceil(canvasCenterY + rect.bottom() * previewScale);
+               int idx = element.index;
                this.composerElScreenX[idx] = sx0;
                this.composerElScreenY[idx] = sy0;
                this.composerElScreenW[idx] = Math.max(1, sx1 - sx0);
                this.composerElScreenH[idx] = Math.max(1, sy1 - sy0);
-               cursorY += box[1];
-               prevCs2 = cs;
-               visCount2++;
             }
          }
       }

@@ -19,11 +19,13 @@ import com.wwaypoints.wWaypointsClient;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.state.BlitRenderState;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
@@ -32,13 +34,18 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.server.packs.resources.Resource;
 import org.joml.Quaternionf;
 import org.joml.Matrix3x2f;
 
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -58,7 +65,12 @@ public final class WaypointOverlayLabelRenderer {
 	private static final int DISTANCE_NEAR_FADE_START_BLOCKS = 20;
 	private static final int DISTANCE_NEAR_FADE_END_BLOCKS = 16;
 	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
+	private static final int ASCII_FONT_COLUMNS = 16;
+	private static final int ASCII_FONT_ROWS = 16;
+	private static final int ASCII_FONT_CELL_PX = 8;
+	private static final Identifier ASCII_FONT_TEXTURE = Identifier.fromNamespaceAndPath("minecraft", "textures/font/ascii.png");
 	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
+	private static volatile GlyphInkMetric[] ASCII_GLYPH_INK_METRICS;
 
 	private static final Map<String, DoubleRef> GROUP_MIN_DIST_SQ = new HashMap<>();
 	private static final float[] TMP_SCREEN = new float[2];
@@ -74,6 +86,192 @@ public final class WaypointOverlayLabelRenderer {
 	private static boolean[] tmpShowDistance = new boolean[SOFT_CAP];
 
 	private WaypointOverlayLabelRenderer() {
+	}
+
+	public static final class CompositionRect {
+		public final int x;
+		public final int y;
+		public final int w;
+		public final int h;
+
+		private CompositionRect(int x, int y, int w, int h) {
+			this.x = x;
+			this.y = y;
+			this.w = Math.max(1, w);
+			this.h = Math.max(1, h);
+		}
+
+		public int right() {
+			return this.x + this.w;
+		}
+
+		public int bottom() {
+			return this.y + this.h;
+		}
+	}
+
+	public static final class CompositionElementLayout {
+		public final String kind;
+		public final int index;
+		public final Object element;
+		public final CompositionRect bgRect;
+		public final CompositionRect contentRect;
+		public final int drawX;
+		public final int drawY;
+		public final int textDrawX;
+		public final int textDrawY;
+		public final float centerX;
+		public final float centerY;
+		public final float naturalCenterY;
+		public final float contentScale;
+		public final float drawScaleX;
+		public final float drawScaleY;
+		public final String text;
+		public final boolean blockIcon;
+
+		private CompositionElementLayout(
+			String kind,
+			int index,
+			Object element,
+			CompositionRect bgRect,
+			CompositionRect contentRect,
+			int drawX,
+			int drawY,
+			int textDrawX,
+			int textDrawY,
+			float centerX,
+			float centerY,
+			float naturalCenterY,
+			float contentScale,
+			float drawScaleX,
+			float drawScaleY,
+			String text,
+			boolean blockIcon
+		) {
+			this.kind = kind;
+			this.index = index;
+			this.element = element;
+			this.bgRect = bgRect;
+			this.contentRect = contentRect;
+			this.drawX = drawX;
+			this.drawY = drawY;
+			this.textDrawX = textDrawX;
+			this.textDrawY = textDrawY;
+			this.centerX = centerX;
+			this.centerY = centerY;
+			this.naturalCenterY = naturalCenterY;
+			this.contentScale = contentScale;
+			this.drawScaleX = drawScaleX;
+			this.drawScaleY = drawScaleY;
+			this.text = text;
+			this.blockIcon = blockIcon;
+		}
+	}
+
+	public static final class CompositionLayout {
+		public final List<CompositionElementLayout> elements;
+		private final CompositionElementLayout[] byIndex = new CompositionElementLayout[3];
+
+		private CompositionLayout(List<CompositionElementLayout> elements) {
+			this.elements = Collections.unmodifiableList(elements);
+			for (CompositionElementLayout element : elements) {
+				if (element != null && element.index >= 0 && element.index < this.byIndex.length) {
+					this.byIndex[element.index] = element;
+				}
+			}
+		}
+
+		public CompositionElementLayout elementForKind(String kind) {
+			int idx = kindIndex(kind);
+			return idx >= 0 ? this.byIndex[idx] : null;
+		}
+	}
+
+	private static final class PendingCompositionElement {
+		private final String kind;
+		private final int index;
+		private final Object element;
+		private final int bgW;
+		private final int bgH;
+		private final int contentW;
+		private final int contentH;
+		private final float contentScale;
+		private final float drawScaleX;
+		private final float drawScaleY;
+		private final String text;
+		private final boolean blockIcon;
+		private final int textDrawX;
+		private final int textDrawY;
+
+		private PendingCompositionElement(
+			String kind,
+			int index,
+			Object element,
+			int bgW,
+			int bgH,
+			int contentW,
+			int contentH,
+			float contentScale,
+			float drawScaleX,
+			float drawScaleY,
+			String text,
+			boolean blockIcon,
+			int textDrawX,
+			int textDrawY
+		) {
+			this.kind = kind;
+			this.index = index;
+			this.element = element;
+			this.bgW = bgW;
+			this.bgH = bgH;
+			this.contentW = contentW;
+			this.contentH = contentH;
+			this.contentScale = contentScale;
+			this.drawScaleX = drawScaleX;
+			this.drawScaleY = drawScaleY;
+			this.text = text;
+			this.blockIcon = blockIcon;
+			this.textDrawX = textDrawX;
+			this.textDrawY = textDrawY;
+		}
+	}
+
+	private static final class TextInkBounds {
+		private final int left;
+		private final int top;
+		private final int right;
+		private final int bottom;
+
+		private TextInkBounds(int left, int top, int right, int bottom) {
+			this.left = left;
+			this.top = top;
+			this.right = Math.max(left + 1, right);
+			this.bottom = Math.max(top + 1, bottom);
+		}
+
+		private int width() {
+			return Math.max(1, this.right - this.left);
+		}
+
+		private int height() {
+			return Math.max(1, this.bottom - this.top);
+		}
+	}
+
+	private static final class GlyphInkMetric {
+		private final int left;
+		private final int top;
+		private final int right;
+		private final int bottom;
+		private final boolean visible;
+
+		private GlyphInkMetric(int left, int top, int right, int bottom, boolean visible) {
+			this.left = left;
+			this.top = top;
+			this.right = Math.max(left, right);
+			this.bottom = Math.max(top, bottom);
+			this.visible = visible;
+		}
 	}
 
 	private static double labelEyeOffsetFor(WwConfig cfg, Waypoint wp) {
@@ -781,20 +979,9 @@ public final class WaypointOverlayLabelRenderer {
 	private static void drawString(GuiGraphics g, Font font, String text, int x, int y, int argb, int shadowArgb) {
 		if (text == null || text.isEmpty()) return;
 		if (((shadowArgb >>> 24) & 0xFF) != 0) {
-			// Shadow at +1,+1 fills the 1-col trailing advance and 1-row descender gap,
-			// so the composite glyph's visual center lands on the box center.
 			g.drawString(font, text, x + 1, y + 1, shadowArgb, false);
-			g.drawString(font, text, x, y, argb, false);
-		} else {
-			// Without shadow, the glyph alone sits at the top-left of the font metric box,
-			// making its visible center appear up-left of the box by (0.5, 0.5) in local units.
-			// Translate by +0.5 in the local (pre-scale) pose so the glyph's visible center
-			// matches the shadow-on composite center.
-			g.pose().pushMatrix();
-			g.pose().translate(0.5F, 0.5F);
-			g.drawString(font, text, x, y, argb, false);
-			g.pose().popMatrix();
 		}
+		g.drawString(font, text, x, y, argb, false);
 	}
 
 	private static GpuSampler iconLabelNearestSampler() {
@@ -872,22 +1059,21 @@ public final class WaypointOverlayLabelRenderer {
 		if (text == null || text.isEmpty()) {
 			return;
 		}
-		int width = font.width(text);
-		if (width <= 0) {
-			return;
-		}
 		float s = Mth.clamp(scale, 0.01f, 20.0f);
-		// Use floor half-sizes to avoid the odd-size rounding bias that makes single-letter initials appear too high/left.
-		int halfW = width / 2;
-		int halfH = font.lineHeight / 2;
+		boolean shadow = ((shadowArgb >>> 24) & 0xFF) != 0;
+		TextInkBounds ink = measureTextInkBounds(font, text, shadow);
+		float scaledW = ink.width() * s;
+		float scaledH = ink.height() * s;
+		int x = Math.round(centerX - scaledW / 2.0F);
+		int y = Math.round(centerY - scaledH / 2.0F);
 		if (s >= 0.999f && s <= 1.001f) {
-			drawString(g, font, text, centerX - halfW, centerY - halfH, argb, shadowArgb);
+			drawString(g, font, text, x - ink.left, y - ink.top, argb, shadowArgb);
 			return;
 		}
 		g.pose().pushMatrix();
-		g.pose().translate(centerX, centerY);
+		g.pose().translate(x, y);
 		g.pose().scale(s, s);
-		drawString(g, font, text, -halfW, -halfH, argb, shadowArgb);
+		drawString(g, font, text, -ink.left, -ink.top, argb, shadowArgb);
 		g.pose().popMatrix();
 	}
 
@@ -1170,70 +1356,282 @@ public final class WaypointOverlayLabelRenderer {
 		return Mth.clamp(base * elScale, 0.1F, 8.0F);
 	}
 
-	private static float[] measureElement(Object el, String kind, Font font, WwConfig cfg, Waypoint wp, int distBlocks) {
-		int padPercent = 10;
-		ElementStyle style = getElStyle(el);
-		if (style != null) {
-			padPercent = Mth.clamp(style.paddingPercent, 0, 100);
+	public static CompositionLayout layoutLabelComposition(Font font, WwConfig cfg, LabelComposition comp, Waypoint wp, int distBlocks) {
+		if (font == null || cfg == null || comp == null) {
+			return new CompositionLayout(new ArrayList<>());
 		}
 
-		switch (kind) {
-			case "icon": {
-				IconElement ie = (IconElement)el;
-				float csxx = Mth.clamp(cfg.labelContentScale * ie.scale, 0.1F, 8.0F);
-				float scaledPadxx = (padPercent / 100.0F) * 9.0F * csxx;
-				float bwxx, bhxx;
-				if (ie.source == IconElement.Source.FIRST_LETTER) {
-					String letter = wp != null ? wp.getFirstLetterOrW() : "W";
-					if (ie.capitalizeInitial && letter != null) {
-						letter = letter.toUpperCase(Locale.ROOT);
-					}
-					int rawW = Math.max(1, font.width(letter != null ? letter : "W"));
-					float glyphScaleI = csxx * (16.0F / Math.max(1, font.lineHeight));
-					bwxx = evenBoxDim(rawW * glyphScaleI + 2.0F * scaledPadxx);
-					bhxx = evenBoxDim(font.lineHeight * glyphScaleI + 2.0F * scaledPadxx);
-				} else {
-					bwxx = evenBoxDim(16.0F * csxx + 2.0F * scaledPadxx);
-					bhxx = evenBoxDim(16.0F * csxx + 2.0F * scaledPadxx);
-				}
-				if (ie.source == IconElement.Source.FIRST_LETTER && ie.squareBackground) {
-					float sq = Math.max(bwxx, bhxx);
-					bwxx = sq; bhxx = sq;
-				}
-				return new float[]{bwxx, bhxx, 0.0F, 0.0F};
+		ArrayList<PendingCompositionElement> pending = new ArrayList<>();
+		List<String> order = comp.layerOrder != null ? comp.layerOrder : Collections.emptyList();
+		for (String kind : order) {
+			int idx = kindIndex(kind);
+			if (idx < 0) {
+				continue;
 			}
-			case "text": {
-				TextElement te = (TextElement)el;
-				float csx = Mth.clamp(cfg.labelContentScale * te.scale, 0.1F, 8.0F);
-				String txt = resolveTextEl(te, wp);
-				int fullWT = Math.max(1, font.width(txt != null ? txt : ""));
-				float scaledPadx = (padPercent / 100.0F) * 9.0F * csx;
-				float bwx = evenBoxDim(fullWT * csx + 2.0F * scaledPadx);
-				float bhx = evenBoxDim(font.lineHeight * csx + 2.0F * scaledPadx);
-				return new float[]{bwx, bhx, 0.0F, 0.0F};
+			Object el = comp.elementForKind(kind);
+			if (!isElVisible(el)) {
+				continue;
 			}
-			case "distance": {
-				DistanceElement de = (DistanceElement)el;
-				float cs = Mth.clamp(cfg.distanceContentScale * de.scale, 0.1F, 8.0F);
-				String dtxt = wp != null ? wp.getDistanceLabel(distBlocks) : distBlocks + "m";
-				int fullWD = Math.max(1, font.width(dtxt != null ? dtxt : ""));
-				float scaledPad = (padPercent / 100.0F) * 9.0F * cs;
-				float bw = evenBoxDim(fullWD * cs + 2.0F * scaledPad);
-				float bh = evenBoxDim(font.lineHeight * cs + 2.0F * scaledPad);
-				return new float[]{bw, bh, 0.0F, 0.0F};
+			PendingCompositionElement measured = measureLayoutElement(el, kind, idx, font, cfg, wp, distBlocks);
+			if (measured != null) {
+				pending.add(measured);
 			}
-			default:
-				return new float[]{10.0F, 10.0F, 0.0F, 0.0F};
+		}
+
+		float totalH = 0.0F;
+		int visibleCount = 0;
+		float prevCs = 0.0F;
+		for (PendingCompositionElement el : pending) {
+			if (visibleCount > 0) {
+				totalH += BOX_GAP_PX * Math.max(0.01F, Math.min(prevCs, el.contentScale));
+			}
+			totalH += el.bgH;
+			visibleCount++;
+			prevCs = el.contentScale;
+		}
+
+		ArrayList<CompositionElementLayout> elements = new ArrayList<>();
+		float cursorY = -totalH / 2.0F;
+		float prevCs2 = 0.0F;
+		int visCount2 = 0;
+		for (PendingCompositionElement measured : pending) {
+			if (visCount2 > 0) {
+				cursorY += BOX_GAP_PX * Math.max(0.01F, Math.min(prevCs2, measured.contentScale));
+			}
+			float naturalCenterY = cursorY + measured.bgH / 2.0F;
+			float centerX = comp.groupOffsetX + getElOffsetX(measured.element);
+			float centerY = naturalCenterY + comp.groupOffsetY + getElOffsetY(measured.element);
+			int bgX = Math.round(centerX - measured.bgW / 2.0F);
+			int bgY = Math.round(centerY - measured.bgH / 2.0F);
+			int contentX = bgX + (measured.bgW - measured.contentW) / 2;
+			int contentY = bgY + (measured.bgH - measured.contentH) / 2;
+			CompositionRect bgRect = new CompositionRect(bgX, bgY, measured.bgW, measured.bgH);
+			CompositionRect contentRect = new CompositionRect(contentX, contentY, measured.contentW, measured.contentH);
+			elements.add(new CompositionElementLayout(
+				measured.kind,
+				measured.index,
+				measured.element,
+				bgRect,
+				contentRect,
+				contentX,
+				contentY,
+				measured.textDrawX,
+				measured.textDrawY,
+				centerX,
+				centerY,
+				naturalCenterY,
+				measured.contentScale,
+				measured.drawScaleX,
+				measured.drawScaleY,
+				measured.text,
+				measured.blockIcon
+			));
+			cursorY += measured.bgH;
+			prevCs2 = measured.contentScale;
+			visCount2++;
+		}
+
+		return new CompositionLayout(elements);
+	}
+
+	private static PendingCompositionElement measureLayoutElement(Object el, String kind, int idx, Font font, WwConfig cfg, Waypoint wp, int distBlocks) {
+		if (el == null) {
+			return null;
+		}
+		ElementStyle style = getElStyle(el);
+		int padPercent = style != null ? Mth.clamp(style.paddingPercent, 0, 100) : 10;
+		float contentScale = elementContentScaleFor(cfg, kind, el);
+		boolean shadow = hasVisibleTextShadow(style);
+
+		if ("icon".equals(kind) && el instanceof IconElement ie && ie.source != IconElement.Source.FIRST_LETTER) {
+			int contentW = scaledLayoutPixels(BASE_ICON_PX, contentScale);
+			int contentH = scaledLayoutPixels(BASE_ICON_PX, contentScale);
+			float drawScaleX = contentW / (float)BASE_ICON_PX;
+			float drawScaleY = contentH / (float)BASE_ICON_PX;
+			int padPx = scaledPaddingPixels(padPercent, contentScale, BASE_ICON_PX);
+			int bgW = Math.max(1, contentW + padPx * 2);
+			int bgH = Math.max(1, contentH + padPx * 2);
+			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, drawScaleX, drawScaleY, "", true, 0, 0);
+		}
+
+		String text = textForLayoutElement(el, kind, wp, distBlocks);
+		if (text == null) {
+			text = "";
+		}
+		TextInkBounds ink = measureTextInkBounds(font, text, shadow);
+		int contentW = scaledLayoutPixels(ink.width(), contentScale);
+		int contentH = scaledLayoutPixels(ink.height(), contentScale);
+		float drawScaleX = contentW / (float)ink.width();
+		float drawScaleY = contentH / (float)ink.height();
+		int padPx = scaledPaddingPixels(padPercent, contentScale, ink.height());
+		int bgW = Math.max(1, contentW + padPx * 2);
+		int bgH = Math.max(1, contentH + padPx * 2);
+		if ("icon".equals(kind) && el instanceof IconElement ie && ie.squareBackground) {
+			int square = Math.max(bgW, bgH);
+			bgW = square;
+			bgH = square;
+		}
+		return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, drawScaleX, drawScaleY, text, false, -ink.left, -ink.top);
+	}
+
+	private static boolean hasVisibleTextShadow(ElementStyle style) {
+		return style == null || (style.shadowEnabled && style.shadowOpacityPercent > 0);
+	}
+
+	private static TextInkBounds measureTextInkBounds(Font font, String text, boolean includeShadow) {
+		if (font == null || text == null || text.isEmpty()) {
+			return new TextInkBounds(0, 0, 1, 1);
+		}
+		TextInkBounds bitmapBounds = measureAsciiBitmapTextInkBounds(font, text, includeShadow);
+		if (bitmapBounds != null) {
+			return bitmapBounds;
+		}
+		ScreenRectangle rawBounds = null;
+		try {
+			Font.PreparedText prepared = font.prepareText(text, 0.0F, 0.0F, 0xFFFFFFFF, false, 0);
+			rawBounds = prepared != null ? prepared.bounds() : null;
+		} catch (Throwable ignored) {
+			rawBounds = null;
+		}
+		if (rawBounds == null) {
+			int fallbackW = Math.max(1, font.width(text));
+			return new TextInkBounds(0, 0, fallbackW + (includeShadow ? 1 : 0), 1 + (includeShadow ? 1 : 0));
+		}
+		int left = rawBounds.left();
+		int top = rawBounds.top();
+		int right = rawBounds.right();
+		int bottom = rawBounds.bottom();
+		if (includeShadow) {
+			right = Math.max(right, rawBounds.right() + 1);
+			bottom = Math.max(bottom, rawBounds.bottom() + 1);
+		}
+		return new TextInkBounds(left, top, right, bottom);
+	}
+
+	private static TextInkBounds measureAsciiBitmapTextInkBounds(Font font, String text, boolean includeShadow) {
+		GlyphInkMetric[] metrics = asciiGlyphInkMetrics();
+		if (metrics == null) {
+			return null;
+		}
+		int left = Integer.MAX_VALUE;
+		int top = Integer.MAX_VALUE;
+		int right = Integer.MIN_VALUE;
+		int bottom = Integer.MIN_VALUE;
+		boolean anyVisible = false;
+
+		for (int charOffset = 0; charOffset < text.length();) {
+			int cp = text.codePointAt(charOffset);
+			if (cp < 0 || cp >= metrics.length) {
+				return null;
+			}
+			GlyphInkMetric metric = metrics[cp];
+			if (metric == null) {
+				return null;
+			}
+			if (metric.visible) {
+				String prefix = text.substring(0, charOffset);
+				int glyphX = font.width(prefix);
+				left = Math.min(left, glyphX + metric.left);
+				top = Math.min(top, metric.top);
+				right = Math.max(right, glyphX + metric.right);
+				bottom = Math.max(bottom, metric.bottom);
+				anyVisible = true;
+			}
+			charOffset += Character.charCount(cp);
+		}
+
+		if (!anyVisible) {
+			return new TextInkBounds(0, 0, 1, 1);
+		}
+		if (includeShadow) {
+			right += 1;
+			bottom += 1;
+		}
+		return new TextInkBounds(left, top, right, bottom);
+	}
+
+	private static GlyphInkMetric[] asciiGlyphInkMetrics() {
+		GlyphInkMetric[] existing = ASCII_GLYPH_INK_METRICS;
+		if (existing != null) {
+			return existing.length == 0 ? null : existing;
+		}
+		synchronized (WaypointOverlayLabelRenderer.class) {
+			existing = ASCII_GLYPH_INK_METRICS;
+			if (existing != null) {
+				return existing.length == 0 ? null : existing;
+			}
+			GlyphInkMetric[] loaded = loadAsciiGlyphInkMetrics();
+			ASCII_GLYPH_INK_METRICS = loaded != null ? loaded : new GlyphInkMetric[0];
+			return loaded;
 		}
 	}
 
-	// Match legacy renderer (line 670-671): ceil then force even, so bg is symmetric
-	// around the integer center pixel and snapCx/snapCy land on integers — keeps the
-	// drawString-rounded text center from snapping 1 px off and leaking the shadow.
-	private static float evenBoxDim(float raw) {
-		int n = Math.max(1, (int)Math.ceil(raw));
-		if ((n & 1) == 1) n++;
-		return n;
+	private static GlyphInkMetric[] loadAsciiGlyphInkMetrics() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.getResourceManager() == null) {
+			return null;
+		}
+		try {
+			java.util.Optional<Resource> resource = mc.getResourceManager().getResource(ASCII_FONT_TEXTURE);
+			if (resource.isEmpty()) {
+				return null;
+			}
+			try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
+				if (image.getWidth() < ASCII_FONT_COLUMNS * ASCII_FONT_CELL_PX || image.getHeight() < ASCII_FONT_ROWS * ASCII_FONT_CELL_PX) {
+					return null;
+				}
+				GlyphInkMetric[] metrics = new GlyphInkMetric[256];
+				for (int cp = 0; cp < metrics.length; cp++) {
+					int cellX = cp % ASCII_FONT_COLUMNS * ASCII_FONT_CELL_PX;
+					int cellY = cp / ASCII_FONT_COLUMNS * ASCII_FONT_CELL_PX;
+					int left = ASCII_FONT_CELL_PX;
+					int top = ASCII_FONT_CELL_PX;
+					int right = 0;
+					int bottom = 0;
+					for (int y = 0; y < ASCII_FONT_CELL_PX; y++) {
+						for (int x = 0; x < ASCII_FONT_CELL_PX; x++) {
+							if (Byte.toUnsignedInt(image.getLuminanceOrAlpha(cellX + x, cellY + y)) > 0) {
+								left = Math.min(left, x);
+								top = Math.min(top, y);
+								right = Math.max(right, x + 1);
+								bottom = Math.max(bottom, y + 1);
+							}
+						}
+					}
+					boolean visible = right > left && bottom > top;
+					metrics[cp] = visible ? new GlyphInkMetric(left, top, right, bottom, true) : new GlyphInkMetric(0, 0, 0, 0, false);
+				}
+				return metrics;
+			}
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
+	private static String textForLayoutElement(Object el, String kind, Waypoint wp, int distBlocks) {
+		if ("distance".equals(kind)) {
+			return wp != null ? wp.getDistanceLabel(distBlocks) : distBlocks + "m";
+		}
+		if ("text".equals(kind) && el instanceof TextElement te) {
+			return resolveTextEl(te, wp);
+		}
+		if ("icon".equals(kind) && el instanceof IconElement ie) {
+			String letter = wp != null ? wp.getFirstLetterOrW() : "W";
+			if (letter == null || letter.isEmpty()) {
+				letter = "W";
+			}
+			return ie.capitalizeInitial ? letter.toUpperCase(Locale.ROOT) : letter;
+		}
+		return "";
+	}
+
+	private static int scaledLayoutPixels(int rawPx, float contentScale) {
+		return Math.max(1, Math.round(Math.max(1, rawPx) * Mth.clamp(contentScale, 0.1F, 8.0F)));
+	}
+
+	private static int scaledPaddingPixels(int padPercent, float contentScale, int contentUnitPx) {
+		float scale = Mth.clamp(contentScale, 0.1F, 8.0F);
+		return Math.max(0, Math.round((Mth.clamp(padPercent, 0, 100) / 100.0F) * Math.max(1, contentUnitPx) * scale));
 	}
 
 	private static float computeAngleAlpha(AngleVisibility av, float dotProduct) {
@@ -1262,46 +1660,43 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
-	private static void drawIconContent(
-		GuiGraphics g, Minecraft mc, Font font, Object el, Waypoint wp, float cx, float cy, int textArgb, int shadowArgb, float cs
-	) {
-		IconElement ie = (IconElement)el;
-		cs = Mth.clamp(cs, 0.1F, 8.0F);
-		int x0 = Math.round(cx);
-		int y0 = Math.round(cy);
-		if (ie.source == IconElement.Source.FIRST_LETTER) {
-			String letter = wp != null ? wp.getFirstLetterOrW() : "W";
-			if (letter == null || letter.isEmpty()) letter = "W";
-			if (ie.capitalizeInitial) letter = letter.toUpperCase(Locale.ROOT);
-			float letterNorm = 16.0F / Math.max(1, 9);
-			drawCenteredStringScaled(g, font, letter, x0, y0, textArgb, shadowArgb, cs * letterNorm);
-		} else {
-			ItemStack item = WaypointIcons.stack(ie.iconId);
-			net.minecraft.resources.Identifier tex = item == null ? WaypointIcons.texture(ie.iconId) : null;
-			if (tex == null && item == null) {
-				item = WaypointIcons.stack("minecraft:grass_block");
-				if (item == null) tex = WaypointIcons.texture("minecraft:grass_block");
-			}
-			g.pose().pushMatrix();
-			g.pose().scale(cs, cs);
-			if (item != null) {
-				renderItemWithAlphaKeyed(g, mc, item, "icon_" + ie.iconId, Math.round(cx / cs) - 8, Math.round(cy / cs) - 8, textArgb >> 24 & 0xFF);
-			} else if (tex != null) {
-				blitNearest(g, mc, tex, Math.round(cx / cs) - 8, Math.round(cy / cs) - 8, 16, 16, textArgb);
-			}
-			g.pose().popMatrix();
+	private static void drawTextLayout(GuiGraphics g, Font font, CompositionElementLayout layout, int textArgb, int shadowArgb) {
+		if (layout == null || layout.text == null || layout.text.isEmpty()) {
+			return;
 		}
+		g.pose().pushMatrix();
+		g.pose().translate(layout.drawX, layout.drawY);
+		g.pose().scale(layout.drawScaleX, layout.drawScaleY);
+		drawString(g, font, layout.text, layout.textDrawX, layout.textDrawY, textArgb, shadowArgb);
+		g.pose().popMatrix();
 	}
 
-	private static void drawTextContent(GuiGraphics g, Font font, Object el, Waypoint wp, float cx, float cy, int textArgb, int shadowArgb, float cs) {
-		TextElement te = (TextElement)el;
-		String txt = resolveTextEl(te, wp);
-		if (txt == null) txt = "";
-		drawCenteredStringScaled(g, font, txt, Math.round(cx), Math.round(cy), textArgb, shadowArgb, Mth.clamp(cs, 0.1F, 8.0F));
-	}
+	private static void drawBlockIconLayout(GuiGraphics g, Minecraft mc, CompositionElementLayout layout, int textArgb) {
+		if (layout == null || !(layout.element instanceof IconElement ie)) {
+			return;
+		}
+		String iconId = ie.iconId != null && !ie.iconId.isBlank() ? ie.iconId : "minecraft:grass_block";
+		ItemStack item = WaypointIcons.stack(iconId);
+		net.minecraft.resources.Identifier tex = item == null ? WaypointIcons.texture(iconId) : null;
+		if (tex == null && item == null) {
+			item = WaypointIcons.stack("minecraft:grass_block");
+			if (item == null) {
+				tex = WaypointIcons.texture("minecraft:grass_block");
+			}
+		}
+		if (item == null && tex == null) {
+			return;
+		}
 
-	private static void drawDistanceContent(GuiGraphics g, Font font, String distText, float cx, float cy, int textArgb, int shadowArgb, float cs) {
-		drawCenteredStringScaled(g, font, distText, Math.round(cx), Math.round(cy), textArgb, shadowArgb, Mth.clamp(cs, 0.1F, 8.0F));
+		g.pose().pushMatrix();
+		g.pose().translate(layout.drawX, layout.drawY);
+		g.pose().scale(layout.drawScaleX, layout.drawScaleY);
+		if (item != null) {
+			renderItemWithAlphaKeyed(g, mc, item, "icon_" + iconId, 0, 0, textArgb >>> 24 & 0xFF);
+		} else {
+			blitNearest(g, mc, tex, 0, 0, BASE_ICON_PX, BASE_ICON_PX, textArgb);
+		}
+		g.pose().popMatrix();
 	}
 
 	public static void drawLabelComposition(
@@ -1327,81 +1722,18 @@ public final class WaypointOverlayLabelRenderer {
 		int distanceBlocks = (int)Math.round(exactDistanceBlocks);
 		int waypointColor = wp != null ? wp.getColor() & 0xFFFFFF : 0xFFFFFF;
 		int baseBgRgb = cfg.colorLabels ? waypointColor : 0;
-		float[] naturalCenterY = new float[3];
-		float[] naturalCenterX = new float[3];
-		float[] elementBoxW = new float[3];
-		float[] elementBoxH = new float[3];
-		float[] elementTextOffX = new float[3];
-		float[] elementTextOffY = new float[3];
-		float[] elementContentScale = new float[3];
-		boolean[] elementDrawn = new boolean[3];
-		String[] distTextPerEl = new String[3];
-		List<String> order = comp.layerOrder;
-
-		for (String kind : order) {
-			int idx = kindIndex(kind);
-			if (idx >= 0) {
-				Object el = comp.elementForKind(kind);
-				if (isElVisible(el)) {
-					float[] wh = measureElement(el, kind, font, cfg, wp, distanceBlocks);
-					elementBoxW[idx] = wh[0];
-					elementBoxH[idx] = wh[1];
-					elementTextOffX[idx] = wh.length > 2 ? wh[2] : 0.0F;
-					elementTextOffY[idx] = wh.length > 3 ? wh[3] : 0.0F;
-					elementContentScale[idx] = elementContentScaleFor(cfg, kind, el);
-					if (kind.equals("distance")) {
-						distTextPerEl[idx] = wp != null ? wp.getDistanceLabel(distanceBlocks) : "";
-					}
-					elementDrawn[idx] = true;
-				}
-			}
+		CompositionLayout layout = layoutLabelComposition(font, cfg, comp, wp, distanceBlocks);
+		if (layout.elements.isEmpty()) {
+			return;
 		}
 
-		float totalH = 0.0F;
-		int visCount = 0;
-		float prevCs = 0.0F;
-		for (String kindx : order) {
-			int idx = kindIndex(kindx);
-			if (idx >= 0 && elementDrawn[idx]) {
-				float cs = elementContentScale[idx];
-				if (visCount > 0) totalH += 3.0F * Math.max(0.01F, Math.min(prevCs, cs));
-				totalH += elementBoxH[idx];
-				visCount++;
-				prevCs = cs;
-			}
-		}
-
-		float cursorY = -totalH / 2.0F;
-		float prevCs2 = 0.0F;
-		int visCount2 = 0;
-		for (String kindxx : order) {
-			int idx = kindIndex(kindxx);
-			if (idx >= 0 && elementDrawn[idx]) {
-				float elH = elementBoxH[idx];
-				float cs = elementContentScale[idx];
-				if (visCount2 > 0) cursorY += 3.0F * Math.max(0.01F, Math.min(prevCs2, cs));
-				naturalCenterY[idx] = cursorY + elH / 2.0F;
-				naturalCenterX[idx] = 0.0F;
-				cursorY += elH;
-				prevCs2 = cs;
-				visCount2++;
-			}
-		}
-
-		float gox = comp.groupOffsetX;
-		float goy = comp.groupOffsetY;
 		g.pose().pushMatrix();
 		g.pose().scale(scale, scale);
 		g.pose().translate(screenX / scale, screenY / scale);
 
-		for (String kindxxx : order) {
-			int idx = kindIndex(kindxxx);
-			if (idx >= 0 && elementDrawn[idx]) {
-				Object el = comp.elementForKind(kindxxx);
-				float cx = naturalCenterX[idx] + getElOffsetX(el) + gox;
-				float cy = naturalCenterY[idx] + getElOffsetY(el) + goy;
-				float bw = elementBoxW[idx];
-				float bh = elementBoxH[idx];
+		for (CompositionElementLayout elementLayout : layout.elements) {
+			if (elementLayout != null) {
+				Object el = elementLayout.element;
 				float angleAlphaMul = computeAngleAlpha(getElAngleVisibility(el), angleDotProduct);
 				float elAlpha = alphaMul * angleAlphaMul;
 				if (elAlpha <= 0.0F) continue;
@@ -1410,38 +1742,32 @@ public final class WaypointOverlayLabelRenderer {
 				int bgRgb = style != null && style.backgroundColorMode == 1 ? style.backgroundColorRgb : baseBgRgb;
 				int bgA = Mth.clamp(Math.round(alphaPercentToAlpha(bgPercent, 255) * elAlpha), 0, 255);
 				int textA = Mth.clamp(Math.round(255.0F * elAlpha), 0, 255);
-				// Round bw/bh as single values (monotonic 1-px growth as cs changes smoothly),
-				// then center bg on cx/cy. Per-edge rounding can flip-flop and snap 2 px at a time.
-				int bgW = Math.max(1, Math.round(bw));
-				int bgH = Math.max(1, Math.round(bh));
-				int x0 = Math.round(cx) - bgW / 2;
-				int y0 = Math.round(cy) - bgH / 2;
-				int x1 = x0 + bgW;
-				int y1 = y0 + bgH;
-				float snapCx = (x0 + x1) / 2.0F;
-				float snapCy = (y0 + y1) / 2.0F;
-				float txCx = snapCx + elementTextOffX[idx];
-				float txCy = snapCy + elementTextOffY[idx];
-				boolean shadow = style == null || style.shadowEnabled;
+				boolean shadow = hasVisibleTextShadow(style);
 				if ((style == null || style.backgroundEnabled) && bgA > 0) {
-					g.fill(x0, y0, x1, y1, bgA << 24 | bgRgb);
+					CompositionRect r = elementLayout.bgRect;
+					g.fill(r.x, r.y, r.right(), r.bottom(), bgA << 24 | bgRgb);
 				}
 				int shadowOpPct = style != null ? style.shadowOpacityPercent : 70;
-				int shadowA = shadow ? Mth.clamp(Math.round(textA * (shadowOpPct / 100.0F)), 0, 255) : 0;
-				int shadowArgbVal = shadowA > 0 ? shadowArgb(cfg, waypointColor, textA, shadowOpPct) : 0;
+				int shadowArgbVal = shadow ? shadowArgb(cfg, waypointColor, textA, shadowOpPct) : 0;
 				int textArgb = textA << 24 | 0xFFFFFF;
-				switch (kindxxx) {
-					case "icon" -> drawIconContent(g, mc, font, el, wp, txCx, txCy, textArgb, shadowArgbVal, cfg.labelContentScale * getElScale(el));
-					case "text" -> drawTextContent(g, font, el, wp, txCx, txCy, textArgb, shadowArgbVal, cfg.labelContentScale * getElScale(el));
+				switch (elementLayout.kind) {
+					case "icon" -> {
+						if (elementLayout.blockIcon) {
+							drawBlockIconLayout(g, mc, elementLayout, textArgb);
+						} else {
+							drawTextLayout(g, font, elementLayout, textArgb, shadowArgbVal);
+						}
+					}
+					case "text" -> drawTextLayout(g, font, elementLayout, textArgb, shadowArgbVal);
 					case "distance" -> {
-						if (distTextPerEl[idx] != null && !distTextPerEl[idx].isEmpty()) {
+						if (elementLayout.text != null && !elementLayout.text.isEmpty()) {
 							float dAlpha = elAlpha;
 							if (el instanceof DistanceElement de && !de.alwaysShow) {
 								dAlpha = elAlpha * Mth.clamp((float)(exactDistanceBlocks - de.nearFadeBlocks) / (de.nearFadeBlocks * 0.25F + 1.0F), 0.0F, 1.0F);
 							}
 							int dtA = Mth.clamp(Math.round(255.0F * dAlpha), 0, 255);
 							int dtShadow = shadow ? shadowArgb(cfg, waypointColor, dtA, shadowOpPct) : 0;
-							drawDistanceContent(g, font, distTextPerEl[idx], txCx, txCy, dtA << 24 | 0xFFFFFF, dtShadow, cfg.distanceContentScale * getElScale(el));
+							drawTextLayout(g, font, elementLayout, dtA << 24 | 0xFFFFFF, dtShadow);
 						}
 					}
 				}

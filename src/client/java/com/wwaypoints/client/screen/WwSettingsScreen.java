@@ -131,6 +131,8 @@ public class WwSettingsScreen extends Screen {
    private float screenScale = 1.0F;
    private static final Identifier EXPAND_ICON_WINDOWED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_windowed.png");
    private static final Identifier EXPAND_ICON_MAXIMIZED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_maximized.png");
+   private static final Identifier RESET_PAGE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/reset.png");
+   private static final Identifier CLOSE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/close.png");
    private static boolean windowedMode = true;
    private static final long MODE_ANIM_DURATION_MS = 200L;
    private long modeAnimStartMs;
@@ -151,8 +153,6 @@ public class WwSettingsScreen extends Screen {
    private final Map<AbstractWidget, Integer> contentBaseY = new IdentityHashMap<>();
    private final Map<AbstractWidget, Boolean> contentBaseActive = new IdentityHashMap<>();
    private WwSettingsScreen.Page lastPage = WwSettingsScreen.Page.GENERAL;
-   private AbstractWidget fixedResetButton;
-   private AbstractWidget fixedDoneButton;
    private long deferredRefreshAtMs;
    private KeyMapping editingKeyMapping;
    private WwSettingsScreen.Page editingKeybindPage;
@@ -287,8 +287,6 @@ public class WwSettingsScreen extends Screen {
    private long composerColorPreviewAnimMs = 0L;
    private boolean composerColorPreviewAnimExpanding = false;
    private final int[] composerZoomBadgeRect = new int[4];
-   private long composerDefaultsArmedUntilMs = 0L;
-   private final int[] composerDefaultsBtnRect = new int[4];
    private long composerContextMenuOpenedAtMs = 0L;
    private int composerRowH = 20;
    private int composerRowGap = 4;
@@ -308,6 +306,10 @@ public class WwSettingsScreen extends Screen {
    private int composerPropsPanelY;
    private int composerPropsPanelW;
    private int composerPropsPanelH;
+   private String composerPropsTitle = "";
+   private int composerPropsTitleX;
+   private int composerPropsTitleY;
+   private int composerPropsTitleW;
    private final int[] composerElScreenX = new int[3];
    private final int[] composerElScreenY = new int[3];
    private final int[] composerElScreenW = new int[3];
@@ -340,6 +342,7 @@ public class WwSettingsScreen extends Screen {
       return List.of(
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.GENERAL, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, 0),
+         new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.WAYPOINTS, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.KEYBINDS, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.HOPLITE, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.IMPORT, 0)
@@ -350,7 +353,8 @@ public class WwSettingsScreen extends Screen {
       return switch (page) {
          case GENERAL -> "General";
          case KEYBINDS -> "Controls";
-         case WAYPOINTS_LABEL_STYLIST -> "Waypoints";
+         case WAYPOINTS_LABEL_STYLIST -> "Label Stylist";
+         case WAYPOINTS -> "Waypoints";
          default -> page.label;
          case HOPLITE -> "Integrations";
          case IMPORT -> "Data";
@@ -359,22 +363,23 @@ public class WwSettingsScreen extends Screen {
 
    private static WwSettingsScreen.Page sidebarOf(WwSettingsScreen.Page page) {
       return switch (page) {
-         case WAYPOINTS_LABEL_STYLIST, DEFAULTS, DEFAULTS_SINGLE, DEFAULTS_CLUMP, DEFAULTS_GROUP, QUICK_SETTINGS, TEMPLATES -> WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-         case HOPLITE, HOPLITE_EXTRAS -> WwSettingsScreen.Page.HOPLITE;
+         case WAYPOINTS_LABEL_STYLIST -> WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
+         case WAYPOINTS, DEFAULTS, DEFAULTS_SINGLE, DEFAULTS_CLUMP, DEFAULTS_GROUP, QUICK_SETTINGS -> WwSettingsScreen.Page.WAYPOINTS;
+         case HOPLITE, HOPLITE_EXTRAS, TEMPLATES -> WwSettingsScreen.Page.HOPLITE;
          default -> page;
       };
    }
 
    private static List<WwSettingsScreen.TabDef> tabsFor(WwSettingsScreen.Page sidebarPage) {
       return switch (sidebarPage) {
-         case WAYPOINTS_LABEL_STYLIST -> List.of(
-            new WwSettingsScreen.TabDef("Labels", WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST),
+         case WAYPOINTS -> List.of(
             new WwSettingsScreen.TabDef("Defaults", WwSettingsScreen.Page.DEFAULTS_SINGLE),
-            new WwSettingsScreen.TabDef("Quick", WwSettingsScreen.Page.QUICK_SETTINGS),
-            new WwSettingsScreen.TabDef("Templates", WwSettingsScreen.Page.TEMPLATES)
+            new WwSettingsScreen.TabDef("Quick", WwSettingsScreen.Page.QUICK_SETTINGS)
          );
          case HOPLITE -> List.of(
-            new WwSettingsScreen.TabDef("Hoplite", WwSettingsScreen.Page.HOPLITE), new WwSettingsScreen.TabDef("Extras", WwSettingsScreen.Page.HOPLITE_EXTRAS)
+            new WwSettingsScreen.TabDef("Templates", WwSettingsScreen.Page.TEMPLATES),
+            new WwSettingsScreen.TabDef("Hoplite", WwSettingsScreen.Page.HOPLITE),
+            new WwSettingsScreen.TabDef("Extras", WwSettingsScreen.Page.HOPLITE_EXTRAS)
          );
          case IMPORT -> List.of(
             new WwSettingsScreen.TabDef("Waypoints", WwSettingsScreen.Page.IMPORT, 0), new WwSettingsScreen.TabDef("Settings", WwSettingsScreen.Page.IMPORT, 1)
@@ -670,7 +675,7 @@ public class WwSettingsScreen extends Screen {
       } else {
          if (r.target == WwSettingsScreen.Page.DEFAULTS_SINGLE) {
             WwSettingsScreen.Page s = sidebarOf(this.page);
-            if (s == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+            if (s == WwSettingsScreen.Page.WAYPOINTS) {
                return this.page == WwSettingsScreen.Page.DEFAULTS
                   || this.page == WwSettingsScreen.Page.DEFAULTS_SINGLE
                   || this.page == WwSettingsScreen.Page.DEFAULTS_CLUMP
@@ -776,8 +781,8 @@ public class WwSettingsScreen extends Screen {
          this.frameBottom = this.height;
       }
 
-      this.panelTop = this.frameTop + 32;
-      this.panelBottom = this.frameBottom - 44;
+      this.panelTop = this.frameTop + 6;
+      this.panelBottom = this.frameBottom - 6;
       int frameW = Math.max(1, this.frameRight - this.frameLeft);
       this.sidebarWidth = Math.min(190, Math.max(130, frameW / 6));
       int gap = 8;
@@ -790,10 +795,7 @@ public class WwSettingsScreen extends Screen {
       int headerGap = Math.max(4, Math.round(6.0F * ui));
       int btnH = Math.max(14, Math.round(20.0F * ui));
       int rowGap = Math.max(3, Math.round(6.0F * ui));
-      int bottomMargin = Math.max(10, Math.round(12.0F * ui));
-      int bottomGap = Math.max(8, Math.round(10.0F * ui));
-      int fixedY = this.frameBottom - bottomMargin - btnH;
-      this.contentBottom = fixedY - Math.max(8, Math.round(10.0F * ui));
+      this.contentBottom = this.panelBottom - 6;
       this.contentTop = this.panelTop + 2 + headerHeight + headerGap;
       this.searchEntries.addAll(this.buildSettingsSearchIndexSnapshot(this.contentTop, btnH, rowGap));
       int searchW = Math.min(360, Math.max(220, Math.round(this.panelWidth * 0.38F)));
@@ -830,46 +832,39 @@ public class WwSettingsScreen extends Screen {
       this.layoutTabStrips();
       this.buildPageContent(this.contentTop, btnH, rowGap);
       this.buildCards();
-      GlassyButton resetAllButton = new GlassyButton(this.sidebarLeft, fixedY, this.sidebarWidth, btnH, Component.literal("Reset All"), () -> {
-         if (this.minecraft != null) {
-            ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
-               if (confirmed) {
-                  wWaypointsClient.resetConfigToDefaults();
-               }
-
-               WwSettingsScreen next = new WwSettingsScreen(this.parent);
-               next.page = this.page;
-               this.minecraft.setScreen(next);
-            }, Component.literal("Reset all settings to default?"), Component.literal("This cannot be undone."));
-            this.minecraft.setScreen(confirm);
-         }
-      });
-      this.addRenderableWidget(resetAllButton);
-      this.putTip(resetAllButton, "Resets all wWaypoints settings to defaults.");
-      this.fixedWidgets.add(resetAllButton);
-      int expandBtnW = 22;
-      int expandBtnH = 16;
-      int expandBtnX = this.frameRight - expandBtnW - 6;
-      int expandBtnY = this.frameTop + 4;
+      int topBtnSize = 14;
+      int topBtnY = this.frameTop + 5;
+      int topBtnGap = 3;
+      int topBtnPad = 0;
+      int closeBtnX = this.frameRight - topBtnSize - 6;
+      GlassyTextureButton closeBtn = new GlassyTextureButton(
+         closeBtnX, topBtnY, topBtnSize, topBtnSize,
+         Component.literal("Close settings"),
+         () -> CLOSE_ICON, 10, topBtnPad, this::closeScreen
+      );
+      this.addRenderableWidget(closeBtn);
+      this.putTip(closeBtn, "Close settings");
+      this.fixedWidgets.add(closeBtn);
+      int expandBtnX = closeBtnX - topBtnSize - topBtnGap;
       GlassyTextureButton expandBtn = new GlassyTextureButton(
-         expandBtnX,
-         expandBtnY,
-         expandBtnW,
-         expandBtnH,
+         expandBtnX, topBtnY, topBtnSize, topBtnSize,
          Component.literal(windowedMode ? "Expand to fullscreen" : "Shrink to window"),
          () -> windowedMode ? EXPAND_ICON_WINDOWED : EXPAND_ICON_MAXIMIZED,
-         32,
-         1,
-         this::toggleWindowedMode
+         10, topBtnPad, this::toggleWindowedMode
       );
       this.addRenderableWidget(expandBtn);
       this.putTip(expandBtn, windowedMode ? "Expand to fullscreen" : "Shrink to window");
       this.expandButton = expandBtn;
       this.fixedWidgets.add(expandBtn);
-      GlassyButton doneButton = new GlassyButton(this.panelRight - 90, fixedY, 90, btnH, Component.literal("Done"), this::closeScreen);
-      this.addRenderableWidget(doneButton);
-      this.fixedDoneButton = doneButton;
-      this.fixedWidgets.add(doneButton);
+      int resetPageBtnX = expandBtnX - topBtnSize - topBtnGap;
+      GlassyTextureButton resetPageBtn = new GlassyTextureButton(
+         resetPageBtnX, topBtnY, topBtnSize, topBtnSize,
+         Component.literal("Reset page to defaults"),
+         () -> RESET_PAGE_ICON, 10, topBtnPad, this::resetCurrentPageToDefaults
+      );
+      this.addRenderableWidget(resetPageBtn);
+      this.putTip(resetPageBtn, "Reset current page settings to defaults");
+      this.fixedWidgets.add(resetPageBtn);
       if (this.isSearchActive() && this.settingsSearchBox != null) {
          this.settingsSearchBox.setFocused(true);
          this.settingsSearchBox.setCursorPosition(this.settingsSearchBox.getValue().length());
@@ -935,7 +930,6 @@ public class WwSettingsScreen extends Screen {
          int wfy1 = this.frameBottom;
          guiGraphics.fill(wfx0 - 4, wfy0 - 4, wfx1 + 4, wfy1 + 4, 1426063360);
          guiGraphics.fill(wfx0, wfy0, wfx1, wfy1, -1341124592);
-         guiGraphics.renderOutline(wfx0, wfy0, wfx1 - wfx0, wfy1 - wfy0, 822083583);
       }
 
       int sidebarX0 = this.sidebarLeft - 6;
@@ -1053,7 +1047,7 @@ public class WwSettingsScreen extends Screen {
             Component text = header.targetPage() != null
                ? Component.literal(header.text).withStyle(ChatFormatting.UNDERLINE)
                : Component.literal(header.text);
-            guiGraphics.drawString(this.font, text, this.panelLeft + 16, yy, header.color(), false);
+            guiGraphics.drawString(this.font, text, this.panelLeft + 14, yy, header.color(), false);
             if (this.pageUsesCards(this.page)) {
                int sepY = yy + 11;
                if (sepY >= this.contentTop && sepY <= this.contentBottom) {
@@ -1895,6 +1889,21 @@ public class WwSettingsScreen extends Screen {
       this.secondaryTabIndicator.reset();
    }
 
+   private void resetCurrentPageToDefaults() {
+      if (this.minecraft != null) {
+         String pageLabel = this.page != null ? this.page.label : "current page";
+         ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
+            if (confirmed) {
+               wWaypointsClient.resetConfigToDefaults();
+            }
+            WwSettingsScreen next = new WwSettingsScreen(this.parent);
+            next.page = this.page;
+            this.minecraft.setScreen(next);
+         }, Component.literal("Reset " + pageLabel + " settings to default?"), Component.literal("This cannot be undone."));
+         this.minecraft.setScreen(confirm);
+      }
+   }
+
    private static String normalizedSearchQuery(String query) {
       return query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
    }
@@ -2189,6 +2198,12 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void clearSearchAndOpenPage(WwSettingsScreen.Page targetPage) {
+      if (targetPage == WwSettingsScreen.Page.WAYPOINTS) {
+         targetPage = WwSettingsScreen.Page.DEFAULTS_SINGLE;
+      }
+      if (targetPage == WwSettingsScreen.Page.HOPLITE) {
+         targetPage = WwSettingsScreen.Page.TEMPLATES;
+      }
       if (targetPage != null) {
          this.settingsSearchQuery = "";
          this.searchJumpTargets.clear();
@@ -2513,6 +2528,7 @@ public class WwSettingsScreen extends Screen {
             this.buildWaypointLabelStylistPage(startY, btnH, rowGap);
             break;
          case DEFAULTS:
+         case WAYPOINTS:
             this.buildDefaultsLandingPage(startY, btnH, rowGap);
             break;
          case DEFAULTS_SINGLE:
@@ -2619,7 +2635,7 @@ public class WwSettingsScreen extends Screen {
          return false;
       } else {
          return switch (page) {
-            case KEYBINDS, DEFAULTS, TEMPLATES, IMPORT -> false;
+            case KEYBINDS, DEFAULTS, WAYPOINTS, TEMPLATES, IMPORT -> false;
             default -> true;
          };
       }
@@ -3689,6 +3705,24 @@ public class WwSettingsScreen extends Screen {
          y = this.addSettingRow(y, btnH, rowGap, "Export settings", "Saves all settings/defaults/pinned icons to a .wsettings file.", exportSettings);
          GlassyButton importSettings = new GlassyButton(0, 0, 10, btnH, Component.literal("Open"), this::importConfigFromFile);
          y = this.addSettingRow(y, btnH, rowGap, "Import settings", "Loads settings/defaults/pinned icons from a .wsettings file.", importSettings);
+         y += 6;
+         y = this.addHeader(y, "Reset");
+         GlassyButton resetAllBtn = new GlassyButton(0, 0, 10, btnH, Component.literal("Reset All"), () -> {
+            if (this.minecraft != null) {
+               ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
+                  if (confirmed) {
+                     wWaypointsClient.resetConfigToDefaults();
+                  }
+
+                  WwSettingsScreen next = new WwSettingsScreen(this.parent);
+                  next.page = this.page;
+                  this.minecraft.setScreen(next);
+               }, Component.literal("Reset all settings to default?"), Component.literal("This cannot be undone."));
+               this.minecraft.setScreen(confirm);
+            }
+         });
+         y = this.addSettingRow(y, btnH, rowGap, "Reset All Settings", "Resets all wWaypoints settings to defaults.", resetAllBtn);
+         this.putTip(resetAllBtn, "Resets all wWaypoints settings to defaults.");
       }
    }
 
@@ -3698,6 +3732,7 @@ public class WwSettingsScreen extends Screen {
 
    private void buildLabelComposerPage(int startY, int rowH, int rowGap) {
       WwConfig cfg = wWaypointsClient.getConfig();
+      this.composerPropsTitle = "";
       if (cfg != null) {
          this.composerRowH = rowH;
          this.composerRowGap = rowGap;
@@ -3715,7 +3750,7 @@ public class WwSettingsScreen extends Screen {
          } else {
             int outerX = this.panelLeft + 10;
             int outerW = Math.max(1, this.panelRight - this.panelLeft - 20);
-            int outerGap = 16;
+            int outerGap = 12;
             int areaY = startY + rowH + 8;
             int areaH = Math.max(120, this.contentBottom - areaY);
             int layersW = Math.min(160, Math.max(130, Math.round(outerW * 0.18F)));
@@ -3732,32 +3767,11 @@ public class WwSettingsScreen extends Screen {
             this.composerCanvasX = this.composerLayersPanelX + this.composerLayersPanelW + outerGap;
             this.composerCanvasY = areaY;
             this.composerCanvasW = canvasW;
-            this.composerCanvasH = Math.max(100, areaH);
+            this.composerCanvasH = areaH;
             this.composerPropsPanelX = this.composerCanvasX + this.composerCanvasW + outerGap;
             this.composerPropsPanelY = areaY;
             this.composerPropsPanelW = propsW;
             this.composerPropsPanelH = areaH;
-            int resetW = 120;
-            int defaultsX = this.panelRight - resetW - 8;
-            this.composerDefaultsBtnRect[0] = defaultsX;
-            this.composerDefaultsBtnRect[1] = startY;
-            this.composerDefaultsBtnRect[2] = resetW;
-            this.composerDefaultsBtnRect[3] = rowH;
-            GlassyButton defaultsBtn = new GlassyButton(defaultsX, startY, resetW, rowH, Component.literal("Reset to Default"), () -> {
-               if (this.minecraft != null) {
-                  ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
-                     if (confirmed) {
-                        wWaypointsClient.resetConfigToDefaults();
-                     }
-                     WwSettingsScreen next = new WwSettingsScreen(this.parent);
-                     next.page = this.page;
-                     this.minecraft.setScreen(next);
-                  }, Component.literal("Reset Label Settings to default?"), Component.literal("This cannot be undone."));
-                  this.minecraft.setScreen(confirm);
-               }
-            });
-            this.addRenderableWidget(defaultsBtn);
-            this.putTip(defaultsBtn, "Resets all wWaypoints settings to defaults.");
             int chkH = Math.max(16, this.composerRowH);
             int chkY = this.composerLayersPanelY + this.composerLayersPanelH - chkH - 8;
             int chkX = this.composerLayersPanelX + 4;
@@ -3955,21 +3969,6 @@ public class WwSettingsScreen extends Screen {
                chkY = this.composerSelection.size();
                this.addRowText(chkH, chkY + " selected", null, this.composerPropsPanelX + 8, this.composerPropsPanelW - 16, 20);
                chkH += 28;
-               chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Visible", null, new GlassyToggle(0, 0, 48, rowH, () -> {
-                  for (String k : this.composerSelection) {
-                     if (this.composerIsVisible(comp, k)) {
-                        return true;
-                     }
-                  }
-
-                  return false;
-               }, v -> {
-                  for (String k : this.composerSelection) {
-                     this.composerSetVisible(comp, k, v);
-                  }
-
-                  this.composerSave(cfg, comp);
-               }));
                this.composerComputeElementRects(cfg, comp);
                float[] multiScaleCapturedScale = new float[3];
                float[] multiScaleCapturedOffX = new float[3];
@@ -4053,45 +4052,23 @@ public class WwSettingsScreen extends Screen {
                Object selected = this.composerElementForKind(comp, this.composerSelectedKind);
                if (selected != null) {
                   ElementStyle style = this.composerStyle(selected);
-                  AngleVisibility angleVisibility = this.composerAngleVisibility(selected);
-                  this.addRowText(
-                     chkH,
-                     this.composerKindLabel(this.composerSelectedKind),
-                     null,
-                     this.composerPropsPanelX + 8,
-                     this.composerPropsPanelW - 16,
-                     20
-                  );
-                  chkH += 28;
+                  this.composerPropsTitle = this.composerKindLabel(this.composerSelectedKind);
+                  this.composerPropsTitleX = this.composerPropsPanelX + 8;
+                  this.composerPropsTitleY = chkH;
+                  this.composerPropsTitleW = this.composerPropsPanelW - 16;
+                  chkH += 30;
                   chkH = this.composerAddControlRow(
                      chkH,
                      rowH,
                      rowGap,
-                     "Visible",
-                     null,
-                     new GlassyToggle(0, 0, 48, rowH, () -> this.composerIsVisible(comp, this.composerSelectedKind), v -> {
-                        this.composerSetVisible(comp, this.composerSelectedKind, v);
-                        this.composerSave(cfg, comp);
-                     })
-                  );
-                  chkH = this.composerAddControlRow(
-                     chkH,
-                     rowH,
-                     rowGap,
-                     "Element scale",
+                     "Scale",
                      null,
                      new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> this.composerElementScale(selected), v -> {
                         this.composerSetElementScale(selected, v);
                         this.composerSave(cfg, comp);
                      }, 0.5F, 3.0F, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
                   );
-                  chkH = this.composerAddControlRow(
-                     chkH, rowH, rowGap, "Padding", null, new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.paddingPercent, v -> {
-                        style.paddingPercent = v;
-                        this.composerSave(cfg, comp);
-                     }, v -> Component.literal(v + "%"), 10)
-                  );
-                  chkH += 6;
+                  chkH += 10;
                   chkH = this.composerAddControlRow(
                      chkH, rowH, rowGap, "Background", null, new GlassyToggle(0, 0, 48, rowH, () -> style.backgroundEnabled, v -> {
                         style.backgroundEnabled = v;
@@ -4101,58 +4078,26 @@ public class WwSettingsScreen extends Screen {
                   );
                   if (style.backgroundEnabled) {
                      chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Background opacity", null, new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.opacityPercent, v -> {
+                        chkH, rowH, rowGap, "BG Opacity", null, new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.opacityPercent, v -> {
                            style.opacityPercent = v;
                            this.composerSave(cfg, comp);
                         }, v -> Component.literal(v + "%"), 50)
                      );
+                     chkH = this.composerAddControlRow(
+                        chkH, rowH, rowGap, "Padding", null, new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.paddingPercent, v -> {
+                           style.paddingPercent = v;
+                           this.composerSave(cfg, comp);
+                        }, v -> Component.literal(v + "%"), 10)
+                     );
                   }
-                  chkH += 6;
-                  chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Shadow", null, new GlassyToggle(0, 0, 48, rowH, () -> style.shadowEnabled, v -> {
+                  chkH += 10;
+                  chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new GlassyToggle(0, 0, 48, rowH, () -> style.shadowEnabled, v -> {
                      style.shadowEnabled = v;
+                     if (v) {
+                        style.shadowOpacityPercent = 70;
+                     }
                      this.composerSave(cfg, comp);
-                     this.init();
                   }));
-                  if (style.shadowEnabled) {
-                     chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Shadow opacity", null, new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.shadowOpacityPercent, v -> {
-                           style.shadowOpacityPercent = v;
-                           this.composerSave(cfg, comp);
-                        }, v -> Component.literal(v + "%"), 70)
-                     );
-                  }
-                  chkH += 6;
-                  chkH = this.composerAddControlRow(
-                     chkH, rowH, rowGap, "Angle visibility", null, new GlassyToggle(0, 0, 48, rowH, () -> angleVisibility.enabled, v -> {
-                        angleVisibility.enabled = v;
-                        this.composerSave(cfg, comp);
-                        this.init();
-                     })
-                  );
-                  if (angleVisibility.enabled) {
-                     chkH = this.composerAddControlRow(
-                        chkH,
-                        rowH,
-                        rowGap,
-                        "Fade angle",
-                        null,
-                        new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> angleVisibility.fadeAngleDeg, v -> {
-                           angleVisibility.fadeAngleDeg = Math.min(v, angleVisibility.hideAngleDeg - 1.0F);
-                           this.composerSave(cfg, comp);
-                        }, 0.0F, 179.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f°", v)), 60.0F)
-                     );
-                     chkH = this.composerAddControlRow(
-                        chkH,
-                        rowH,
-                        rowGap,
-                        "Hide angle",
-                        null,
-                        new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> angleVisibility.hideAngleDeg, v -> {
-                           angleVisibility.hideAngleDeg = Math.max(v, angleVisibility.fadeAngleDeg + 1.0F);
-                           this.composerSave(cfg, comp);
-                        }, 1.0F, 180.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f°", v)), 90.0F)
-                     );
-                  }
 
                   if (selected instanceof IconElement icon) {
                      chkH = this.composerAddControlRow(
@@ -4205,31 +4150,10 @@ public class WwSettingsScreen extends Screen {
                            })
                         );
                         chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Square bg", null, new GlassyToggle(0, 0, 48, rowH, () -> icon.squareBackground, v -> {
+                           chkH, rowH, rowGap, "Square BG", null, new GlassyToggle(0, 0, 48, rowH, () -> icon.squareBackground, v -> {
                               icon.squareBackground = v;
                               this.composerSave(cfg, comp);
                            })
-                        );
-                     }
-                  } else if (!(selected instanceof TextElement text) && selected instanceof DistanceElement distance) {
-                     chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Always show", null, new GlassyToggle(0, 0, 48, rowH, () -> distance.alwaysShow, v -> {
-                           distance.alwaysShow = v;
-                           this.composerSave(cfg, comp);
-                           this.init();
-                        })
-                     );
-                     if (!distance.alwaysShow) {
-                        chkH = this.composerAddControlRow(
-                           chkH,
-                           rowH,
-                           rowGap,
-                           "Near fade",
-                           null,
-                           new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> (float)distance.nearFadeBlocks, v -> {
-                              distance.nearFadeBlocks = Math.max(1, Math.round(v));
-                              this.composerSave(cfg, comp);
-                           }, 4.0F, 64.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0fm", v)), 20.0F)
                         );
                      }
                   }
@@ -4311,14 +4235,14 @@ public class WwSettingsScreen extends Screen {
       this.recordSearchEntry("Color labels", "Tint label backgrounds using waypoint color.");
       this.recordSearchEntry("Label height", "How high above the waypoint the label appears.");
       this.recordSearchEntry("Fade range", "Fade labels when close.");
-      this.recordSearchEntry("Element scale", "Scales the selected element.");
-      this.recordSearchEntry("Opacity", "Background opacity for the selected element.");
-      this.recordSearchEntry("Padding", "Background padding for the selected element.");
+      this.recordSearchEntry("Scale", "Scales the selected element.");
       this.recordSearchEntry("Background", "Show or hide the selected element background.");
-      this.recordSearchEntry("Shadow", "Enable a shadow for the selected element.");
-      this.recordSearchEntry("Angle visibility", "Hide the selected element when looking away.");
+      this.recordSearchEntry("BG Opacity", "Background opacity for the selected element.");
+      this.recordSearchEntry("Padding", "Background padding for the selected element.");
+      this.recordSearchEntry("Text Shadow", "Enable a shadow for the selected element.");
       this.recordSearchEntry("Icon source", "Switch between initial and block icon.");
-      this.recordSearchEntry("Always show", "Keep the distance element visible at close range.");
+      this.recordSearchEntry("Capitalize", "Capitalize the first-letter initial.");
+      this.recordSearchEntry("Square BG", "Use a square background for the initial icon.");
    }
 
    private int composerAddControlRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
@@ -4735,7 +4659,7 @@ public class WwSettingsScreen extends Screen {
          for (String k : kinds) {
             Object el = this.composerElementForKind(comp, k);
             if (el != null && this.composerIsVisible(comp, k)) {
-               int[] box = this.composerMeasureElement(cfg, comp, k);
+               float[] box = this.composerMeasureElement(cfg, comp, k);
                float cs = this.composerElementContentScale(cfg, k, el);
                if (visibleCount > 0) {
                   totalHeight += 3.0F * Math.max(0.01F, Math.min(prevCs, cs));
@@ -4754,7 +4678,7 @@ public class WwSettingsScreen extends Screen {
          for (String kx : kinds) {
             Object el = this.composerElementForKind(comp, kx);
             if (el != null && this.composerIsVisible(comp, kx)) {
-               int[] box = this.composerMeasureElement(cfg, comp, kx);
+               float[] box = this.composerMeasureElement(cfg, comp, kx);
                float cs = this.composerElementContentScale(cfg, kx, el);
                if (visCount2 > 0) {
                   cursorY += 3.0F * Math.max(0.01F, Math.min(prevCs2, cs));
@@ -5264,7 +5188,7 @@ public class WwSettingsScreen extends Screen {
          for (String k : kinds) {
             Object el = this.composerElementForKind(comp, k);
             if (el != null && this.composerIsVisible(comp, k)) {
-               int[] box = this.composerMeasureElement(cfg, comp, k);
+               float[] box = this.composerMeasureElement(cfg, comp, k);
                float cs = this.composerElementContentScale(cfg, k, el);
                if (visibleCount > 0) {
                   totalHeight += 3.0F * Math.max(0.01F, Math.min(prevCs, cs));
@@ -5284,7 +5208,7 @@ public class WwSettingsScreen extends Screen {
          for (String kx : kinds) {
             Object el = this.composerElementForKind(comp, kx);
             if (el != null && this.composerIsVisible(comp, kx)) {
-               int[] box = this.composerMeasureElement(cfg, comp, kx);
+               float[] box = this.composerMeasureElement(cfg, comp, kx);
                float cs = this.composerElementContentScale(cfg, kx, el);
                if (visCount2 > 0) {
                   cursorY += 3.0F * Math.max(0.01F, Math.min(prevCs2, cs));
@@ -6197,6 +6121,22 @@ public class WwSettingsScreen extends Screen {
             this.renderComposerPanel(g, this.composerLayersPanelX, this.composerLayersPanelY, this.composerLayersPanelW, this.composerLayersPanelH, "Layers");
             this.renderComposerPanel(g, this.composerCanvasX, this.composerCanvasY, this.composerCanvasW, this.composerCanvasH, "Canvas");
             this.renderComposerPanel(g, this.composerPropsPanelX, this.composerPropsPanelY, this.composerPropsPanelW, this.composerPropsPanelH, "Properties");
+            if (this.composerPropsTitle != null && !this.composerPropsTitle.isEmpty() && this.font != null) {
+               int titleYScreen = this.composerPropsTitleY - this.contentScroll;
+               if (titleYScreen + 18 >= this.contentTop && titleYScreen <= this.contentBottom) {
+                  float titleScale = 1.5F;
+                  int titleTextWidth = Math.round(this.font.width(this.composerPropsTitle) * titleScale);
+                  int titleCenterX = this.composerPropsTitleX + this.composerPropsTitleW / 2;
+                  int titleLeftX = titleCenterX - titleTextWidth / 2;
+                  g.pose().pushMatrix();
+                  g.pose().translate((float)titleLeftX, (float)titleYScreen);
+                  g.pose().scale(titleScale, titleScale);
+                  g.drawString(this.font, Component.literal(this.composerPropsTitle), 0, 0, -1, false);
+                  g.pose().popMatrix();
+                  int underlineY = titleYScreen + Math.round((this.font.lineHeight - 1) * titleScale);
+                  g.fill(titleLeftX, underlineY, titleLeftX + titleTextWidth, underlineY + 1, -1);
+               }
+            }
             int baseY = this.composerLayersPanelY + 30;
             int layerRowH = Math.max(26, this.composerRowH + 6);
             int layerRowGap = 8;
@@ -6423,17 +6363,6 @@ public class WwSettingsScreen extends Screen {
             }
 
             g.disableScissor();
-
-            long now = System.currentTimeMillis();
-            if (now < this.composerDefaultsArmedUntilMs && this.composerDefaultsBtnRect[2] > 0) {
-               String hint = "Click again to confirm";
-               int hw = this.font.width(hint);
-               int hx = this.composerDefaultsBtnRect[0] + (this.composerDefaultsBtnRect[2] - hw) / 2 - 4;
-               int hy = this.composerDefaultsBtnRect[1] + this.composerDefaultsBtnRect[3] + 3;
-               g.fill(hx, hy, hx + hw + 8, hy + 14, -534638319);
-               g.renderOutline(hx, hy, hw + 8, 14, -2266261);
-               g.drawString(this.font, Component.literal(hint), hx + 4, hy + 3, -12080, false);
-            }
          }
       }
    }
@@ -6493,87 +6422,77 @@ public class WwSettingsScreen extends Screen {
       return (float)(clamped / 16.0);
    }
 
-   private int[] composerMeasureElement(WwConfig cfg, LabelComposition comp, String kind) {
+   private float[] composerMeasureElement(WwConfig cfg, LabelComposition comp, String kind) {
       int padPercent = 10;
-      boolean shadowEnabled = false;
       Object element = this.composerElementForKind(comp, kind);
       if (element != null && this.font != null) {
          ElementStyle style = this.composerStyle(element);
          if (style != null) {
             padPercent = Mth.clamp(style.paddingPercent, 0, 100);
-            shadowEnabled = style.shadowEnabled;
          }
 
          switch (kind) {
-            case "icon":
+            case "icon": {
                IconElement icon = (IconElement)element;
                float contentScalexx = Mth.clamp(cfg.labelContentScale * icon.scale, 0.1F, 8.0F);
-               int BASE_ICON_PX = 16;
-               float letterNorm = 16.0F / Math.max(1, 9);
-               int contentW;
-               int contentH;
-               boolean shadowIcon = shadowEnabled && icon.source == IconElement.Source.FIRST_LETTER;
+               float scaledPadxx = (padPercent / 100.0F) * 9.0F * contentScalexx;
+               float boxWxx;
+               float boxHxx;
                if (icon.source == IconElement.Source.FIRST_LETTER) {
                   String letter = this.stylistPreviewWaypoint.getFirstLetterOrW();
                   if (icon.capitalizeInitial && letter != null) {
                      letter = letter.toUpperCase(Locale.ROOT);
                   }
-
-                  int rawW = Math.max(0, this.font.width(letter != null ? letter : "W"));
-                  contentW = Math.round(rawW * letterNorm);
-                  contentH = Math.round(9.0F * letterNorm);
+                  int rawW = Math.max(1, this.font.width(letter != null ? letter : "W"));
+                  float glyphScaleI = contentScalexx * (16.0F / Math.max(1, this.font.lineHeight));
+                  boxWxx = composerEvenBoxDim(rawW * glyphScaleI + 2.0F * scaledPadxx);
+                  boxHxx = composerEvenBoxDim(this.font.lineHeight * glyphScaleI + 2.0F * scaledPadxx);
                } else {
-                  contentW = 16;
-                  contentH = 16;
+                  boxWxx = composerEvenBoxDim(16.0F * contentScalexx + 2.0F * scaledPadxx);
+                  boxHxx = composerEvenBoxDim(16.0F * contentScalexx + 2.0F * scaledPadxx);
                }
-
-               int scaledPadxx = Math.round((padPercent / 100.0F) * 9.0F * contentScalexx);
-               int shadowExtraI = shadowIcon ? Math.max(1, (int)Math.ceil(contentScalexx)) : 0;
-               int effPadI = Math.max(scaledPadxx, shadowExtraI);
-               int boxWxx = Math.max(1, (int)Math.ceil(contentW * contentScalexx) + effPadI * 2);
-               int boxHxx = Math.max(1, (int)Math.ceil(contentH * contentScalexx) + effPadI * 2);
                if (icon.source == IconElement.Source.FIRST_LETTER && icon.squareBackground) {
-                  int square = Math.max(boxWxx, boxHxx);
+                  float square = Math.max(boxWxx, boxHxx);
                   boxWxx = square;
                   boxHxx = square;
                }
-
-               return new int[]{boxWxx, boxHxx};
-            case "text":
+               return new float[]{boxWxx, boxHxx, 0.0F, 0.0F};
+            }
+            case "text": {
                TextElement text = (TextElement)element;
                float contentScalex = Mth.clamp(cfg.labelContentScale * text.scale, 0.1F, 8.0F);
                String valuex = text.source == TextElement.Source.LITERAL
                   ? (text.literalText != null ? text.literalText : "")
                   : this.stylistPreviewWaypoint.getBoxTextOrPositionLabel();
-               int scaledPadx = Math.round((padPercent / 100.0F) * 9.0F * contentScalex);
-               int shadowExtraT = shadowEnabled ? Math.max(1, (int)Math.ceil(contentScalex)) : 0;
-               int effPadT = Math.max(scaledPadx, shadowExtraT);
-               int visWx = Math.max(0, this.font.width(valuex) - 1);
-               int boxWx = Math.max(1, (int)Math.ceil(visWx * contentScalex) + effPadT * 2);
-               int boxHx = Math.max(1, (int)Math.ceil(8.0F * contentScalex) + effPadT * 2);
-               if ((boxWx & 1) == 1) boxWx++;
-               if ((boxHx & 1) == 1) boxHx++;
-               return new int[]{boxWx, boxHx};
-            case "distance":
+               int fullWT = Math.max(1, this.font.width(valuex));
+               float scaledPadx = (padPercent / 100.0F) * 9.0F * contentScalex;
+               float boxWx = composerEvenBoxDim(fullWT * contentScalex + 2.0F * scaledPadx);
+               float boxHx = composerEvenBoxDim(this.font.lineHeight * contentScalex + 2.0F * scaledPadx);
+               return new float[]{boxWx, boxHx, 0.0F, 0.0F};
+            }
+            case "distance": {
                DistanceElement distance = (DistanceElement)element;
                float contentScale = Mth.clamp(cfg.distanceContentScale * distance.scale, 0.1F, 8.0F);
                String value = this.stylistPreviewWaypoint
                   .getDistanceLabel(STYLIST_PREVIEW_DISTANCES[Mth.clamp(this.composerPreviewDistIdx, 0, STYLIST_PREVIEW_DISTANCES.length - 1)]);
-               int scaledPad = Math.round((padPercent / 100.0F) * 9.0F * contentScale);
-               int shadowExtraD = shadowEnabled ? Math.max(1, (int)Math.ceil(contentScale)) : 0;
-               int effPadD = Math.max(scaledPad, shadowExtraD);
-               int visW = Math.max(0, this.font.width(value) - 1);
-               int boxW = Math.max(1, (int)Math.ceil(visW * contentScale) + effPadD * 2);
-               int boxH = Math.max(1, (int)Math.ceil(8.0F * contentScale) + effPadD * 2);
-               if ((boxW & 1) == 1) boxW++;
-               if ((boxH & 1) == 1) boxH++;
-               return new int[]{boxW, boxH};
+               int fullWD = Math.max(1, this.font.width(value));
+               float scaledPad = (padPercent / 100.0F) * 9.0F * contentScale;
+               float boxW = composerEvenBoxDim(fullWD * contentScale + 2.0F * scaledPad);
+               float boxH = composerEvenBoxDim(this.font.lineHeight * contentScale + 2.0F * scaledPad);
+               return new float[]{boxW, boxH, 0.0F, 0.0F};
+            }
             default:
-               return new int[]{0, 0};
+               return new float[]{0.0F, 0.0F, 0.0F, 0.0F};
          }
       } else {
-         return new int[]{0, 0};
+         return new float[]{0.0F, 0.0F, 0.0F, 0.0F};
       }
+   }
+
+   private static float composerEvenBoxDim(float raw) {
+      int n = Math.max(1, (int)Math.ceil(raw));
+      if ((n & 1) == 1) n++;
+      return n;
    }
 
    private void composerComputeElementRects(WwConfig cfg, LabelComposition comp) {
@@ -6594,7 +6513,7 @@ public class WwSettingsScreen extends Screen {
          for (String kind : kinds) {
             Object element = this.composerElementForKind(comp, kind);
             if (element != null && this.composerIsVisible(comp, kind)) {
-               int[] box = this.composerMeasureElement(cfg, comp, kind);
+               float[] box = this.composerMeasureElement(cfg, comp, kind);
                float cs = this.composerElementContentScale(cfg, kind, element);
                if (visibleCount > 0) {
                   totalHeight += 3.0F * Math.max(0.01F, Math.min(prevCs, cs));
@@ -6616,23 +6535,29 @@ public class WwSettingsScreen extends Screen {
             Object element = this.composerElementForKind(comp, kindx);
             if (element != null && this.composerIsVisible(comp, kindx)) {
                int idx = this.composerKindIndex(kindx);
-               int[] box = this.composerMeasureElement(cfg, comp, kindx);
+               float[] box = this.composerMeasureElement(cfg, comp, kindx);
                float cs = this.composerElementContentScale(cfg, kindx, element);
                if (visCount2 > 0) {
                   cursorY += 3.0F * Math.max(0.01F, Math.min(prevCs2, cs));
                }
                float cxLocal = comp.groupOffsetX + this.composerOffsetX(element);
                float cyLocal = cursorY + box[1] / 2.0F + comp.groupOffsetY + this.composerOffsetY(element);
-               int x0Local = Math.round(cxLocal - box[0] / 2.0F);
-               int y0Local = Math.round(cyLocal - box[1] / 2.0F);
-               float fx0 = canvasCenterX + x0Local * previewScale;
-               float fy0 = canvasCenterY + y0Local * previewScale;
-               float fx1 = canvasCenterX + (x0Local + box[0]) * previewScale;
-               float fy1 = canvasCenterY + (y0Local + box[1]) * previewScale;
-               int sx0 = (int)Math.floor(fx0);
-               int sy0 = (int)Math.floor(fy0);
-               int sx1 = (int)Math.ceil(fx1);
-               int sy1 = (int)Math.ceil(fy1);
+               // Mirror the renderer's bg rounding (round bw/bh and center in label space),
+               // so the hitbox/selection outline coincides with the actual filled background.
+               int bgW = Math.max(1, Math.round(box[0]));
+               int bgH = Math.max(1, Math.round(box[1]));
+               int cxR = Math.round(cxLocal);
+               int cyR = Math.round(cyLocal);
+               int x0Code = cxR - bgW / 2;
+               int y0Code = cyR - bgH / 2;
+               float fx0 = canvasCenterX + x0Code * previewScale;
+               float fy0 = canvasCenterY + y0Code * previewScale;
+               float fx1 = canvasCenterX + (x0Code + bgW) * previewScale;
+               float fy1 = canvasCenterY + (y0Code + bgH) * previewScale;
+               int sx0 = Math.round(fx0);
+               int sy0 = Math.round(fy0);
+               int sx1 = Math.round(fx1);
+               int sy1 = Math.round(fy1);
                this.composerElScreenX[idx] = sx0;
                this.composerElScreenY[idx] = sy0;
                this.composerElScreenW[idx] = Math.max(1, sx1 - sx0);
@@ -8800,6 +8725,7 @@ public class WwSettingsScreen extends Screen {
       GENERAL("General"),
       KEYBINDS("Keybinds"),
       WAYPOINTS_LABEL_STYLIST("Label stylist"),
+      WAYPOINTS("Waypoints"),
       DEFAULTS("Defaults"),
       DEFAULTS_SINGLE("Single"),
       DEFAULTS_CLUMP("Clumps"),

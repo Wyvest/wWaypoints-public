@@ -82,14 +82,12 @@ public final class GlassyTextureButton extends AbstractWidget {
 
       Identifier tex = this.textureSupplier != null ? this.textureSupplier.get() : null;
       if (tex != null) {
-         int available = Math.min(w, h) - this.iconPadding * 2;
-         int drawSize = Math.max(1, available);
+         int drawSize = this.textureSize;
          int ix = x + (w - drawSize) / 2;
          int iy = y + (h - drawSize) / 2;
          int tint = this.active ? -1 : -2138070861;
          g.pose().pushMatrix();
          g.pose().translate(ix, iy);
-         g.pose().scale((float)drawSize / this.textureSize, (float)drawSize / this.textureSize);
          g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0.0F, 0.0F, this.textureSize, this.textureSize, this.textureSize, this.textureSize, tint);
          g.pose().popMatrix();
       }

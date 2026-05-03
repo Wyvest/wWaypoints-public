@@ -1170,76 +1170,70 @@ public final class WaypointOverlayLabelRenderer {
 		return Mth.clamp(base * elScale, 0.1F, 8.0F);
 	}
 
-	private static int[] measureElement(Object el, String kind, Font font, WwConfig cfg, Waypoint wp, int distBlocks) {
+	private static float[] measureElement(Object el, String kind, Font font, WwConfig cfg, Waypoint wp, int distBlocks) {
 		int padPercent = 10;
-		boolean shadowEnabled = false;
 		ElementStyle style = getElStyle(el);
 		if (style != null) {
 			padPercent = Mth.clamp(style.paddingPercent, 0, 100);
-			shadowEnabled = style.shadowEnabled;
 		}
 
 		switch (kind) {
 			case "icon": {
 				IconElement ie = (IconElement)el;
 				float csxx = Mth.clamp(cfg.labelContentScale * ie.scale, 0.1F, 8.0F);
-				float letterNorm = 16.0F / Math.max(1, 9);
-				int cwxx, chxx;
-				boolean shadowIcon = shadowEnabled && ie.source == IconElement.Source.FIRST_LETTER;
+				float scaledPadxx = (padPercent / 100.0F) * 9.0F * csxx;
+				float bwxx, bhxx;
 				if (ie.source == IconElement.Source.FIRST_LETTER) {
 					String letter = wp != null ? wp.getFirstLetterOrW() : "W";
 					if (ie.capitalizeInitial && letter != null) {
 						letter = letter.toUpperCase(Locale.ROOT);
 					}
-					int rawW = Math.max(0, font.width(letter != null ? letter : "W"));
-					cwxx = Math.round(rawW * letterNorm);
-					chxx = Math.round(9.0F * letterNorm);
+					int rawW = Math.max(1, font.width(letter != null ? letter : "W"));
+					float glyphScaleI = csxx * (16.0F / Math.max(1, font.lineHeight));
+					bwxx = evenBoxDim(rawW * glyphScaleI + 2.0F * scaledPadxx);
+					bhxx = evenBoxDim(font.lineHeight * glyphScaleI + 2.0F * scaledPadxx);
 				} else {
-					cwxx = 16;
-					chxx = 16;
+					bwxx = evenBoxDim(16.0F * csxx + 2.0F * scaledPadxx);
+					bhxx = evenBoxDim(16.0F * csxx + 2.0F * scaledPadxx);
 				}
-				int scaledPadxx = Math.round((padPercent / 100.0F) * 9.0F * csxx);
-				int shadowExtraI = shadowIcon ? Math.max(1, (int)Math.ceil(csxx)) : 0;
-				int effPadI = Math.max(scaledPadxx, shadowExtraI);
-				int bwxx = Math.max(1, (int)Math.ceil(cwxx * csxx) + effPadI * 2);
-				int bhxx = Math.max(1, (int)Math.ceil(chxx * csxx) + effPadI * 2);
 				if (ie.source == IconElement.Source.FIRST_LETTER && ie.squareBackground) {
-					int sq = Math.max(bwxx, bhxx);
+					float sq = Math.max(bwxx, bhxx);
 					bwxx = sq; bhxx = sq;
 				}
-				return new int[]{bwxx, bhxx};
+				return new float[]{bwxx, bhxx, 0.0F, 0.0F};
 			}
 			case "text": {
 				TextElement te = (TextElement)el;
 				float csx = Mth.clamp(cfg.labelContentScale * te.scale, 0.1F, 8.0F);
 				String txt = resolveTextEl(te, wp);
-				int cwx = Math.max(0, font.width(txt != null ? txt : "") - 1);
-				int scaledPadx = Math.round((padPercent / 100.0F) * 9.0F * csx);
-				int shadowExtraT = shadowEnabled ? Math.max(1, (int)Math.ceil(csx)) : 0;
-				int effPadT = Math.max(scaledPadx, shadowExtraT);
-				int bwx = Math.max(1, (int)Math.ceil(cwx * csx) + effPadT * 2);
-				int bhx = Math.max(1, (int)Math.ceil(8.0F * csx) + effPadT * 2);
-				if ((bwx & 1) == 1) bwx++;
-				if ((bhx & 1) == 1) bhx++;
-				return new int[]{bwx, bhx};
+				int fullWT = Math.max(1, font.width(txt != null ? txt : ""));
+				float scaledPadx = (padPercent / 100.0F) * 9.0F * csx;
+				float bwx = evenBoxDim(fullWT * csx + 2.0F * scaledPadx);
+				float bhx = evenBoxDim(font.lineHeight * csx + 2.0F * scaledPadx);
+				return new float[]{bwx, bhx, 0.0F, 0.0F};
 			}
 			case "distance": {
 				DistanceElement de = (DistanceElement)el;
 				float cs = Mth.clamp(cfg.distanceContentScale * de.scale, 0.1F, 8.0F);
 				String dtxt = wp != null ? wp.getDistanceLabel(distBlocks) : distBlocks + "m";
-				int cw = Math.max(0, font.width(dtxt != null ? dtxt : "") - 1);
-				int scaledPad = Math.round((padPercent / 100.0F) * 9.0F * cs);
-				int shadowExtraD = shadowEnabled ? Math.max(1, (int)Math.ceil(cs)) : 0;
-				int effPadD = Math.max(scaledPad, shadowExtraD);
-				int bw = Math.max(1, (int)Math.ceil(cw * cs) + effPadD * 2);
-				int bh = Math.max(1, (int)Math.ceil(8.0F * cs) + effPadD * 2);
-				if ((bw & 1) == 1) bw++;
-				if ((bh & 1) == 1) bh++;
-				return new int[]{bw, bh};
+				int fullWD = Math.max(1, font.width(dtxt != null ? dtxt : ""));
+				float scaledPad = (padPercent / 100.0F) * 9.0F * cs;
+				float bw = evenBoxDim(fullWD * cs + 2.0F * scaledPad);
+				float bh = evenBoxDim(font.lineHeight * cs + 2.0F * scaledPad);
+				return new float[]{bw, bh, 0.0F, 0.0F};
 			}
 			default:
-				return new int[]{10, 10};
+				return new float[]{10.0F, 10.0F, 0.0F, 0.0F};
 		}
+	}
+
+	// Match legacy renderer (line 670-671): ceil then force even, so bg is symmetric
+	// around the integer center pixel and snapCx/snapCy land on integers — keeps the
+	// drawString-rounded text center from snapping 1 px off and leaking the shadow.
+	private static float evenBoxDim(float raw) {
+		int n = Math.max(1, (int)Math.ceil(raw));
+		if ((n & 1) == 1) n++;
+		return n;
 	}
 
 	private static float computeAngleAlpha(AngleVisibility av, float dotProduct) {
@@ -1335,8 +1329,10 @@ public final class WaypointOverlayLabelRenderer {
 		int baseBgRgb = cfg.colorLabels ? waypointColor : 0;
 		float[] naturalCenterY = new float[3];
 		float[] naturalCenterX = new float[3];
-		int[] elementBoxW = new int[3];
-		int[] elementBoxH = new int[3];
+		float[] elementBoxW = new float[3];
+		float[] elementBoxH = new float[3];
+		float[] elementTextOffX = new float[3];
+		float[] elementTextOffY = new float[3];
 		float[] elementContentScale = new float[3];
 		boolean[] elementDrawn = new boolean[3];
 		String[] distTextPerEl = new String[3];
@@ -1347,9 +1343,11 @@ public final class WaypointOverlayLabelRenderer {
 			if (idx >= 0) {
 				Object el = comp.elementForKind(kind);
 				if (isElVisible(el)) {
-					int[] wh = measureElement(el, kind, font, cfg, wp, distanceBlocks);
+					float[] wh = measureElement(el, kind, font, cfg, wp, distanceBlocks);
 					elementBoxW[idx] = wh[0];
 					elementBoxH[idx] = wh[1];
+					elementTextOffX[idx] = wh.length > 2 ? wh[2] : 0.0F;
+					elementTextOffY[idx] = wh.length > 3 ? wh[3] : 0.0F;
 					elementContentScale[idx] = elementContentScaleFor(cfg, kind, el);
 					if (kind.equals("distance")) {
 						distTextPerEl[idx] = wp != null ? wp.getDistanceLabel(distanceBlocks) : "";
@@ -1402,8 +1400,8 @@ public final class WaypointOverlayLabelRenderer {
 				Object el = comp.elementForKind(kindxxx);
 				float cx = naturalCenterX[idx] + getElOffsetX(el) + gox;
 				float cy = naturalCenterY[idx] + getElOffsetY(el) + goy;
-				int bw = elementBoxW[idx];
-				int bh = elementBoxH[idx];
+				float bw = elementBoxW[idx];
+				float bh = elementBoxH[idx];
 				float angleAlphaMul = computeAngleAlpha(getElAngleVisibility(el), angleDotProduct);
 				float elAlpha = alphaMul * angleAlphaMul;
 				if (elAlpha <= 0.0F) continue;
@@ -1412,20 +1410,29 @@ public final class WaypointOverlayLabelRenderer {
 				int bgRgb = style != null && style.backgroundColorMode == 1 ? style.backgroundColorRgb : baseBgRgb;
 				int bgA = Mth.clamp(Math.round(alphaPercentToAlpha(bgPercent, 255) * elAlpha), 0, 255);
 				int textA = Mth.clamp(Math.round(255.0F * elAlpha), 0, 255);
-				int x0 = Math.round(cx - bw / 2.0F);
-				int y0 = Math.round(cy - bh / 2.0F);
+				// Round bw/bh as single values (monotonic 1-px growth as cs changes smoothly),
+				// then center bg on cx/cy. Per-edge rounding can flip-flop and snap 2 px at a time.
+				int bgW = Math.max(1, Math.round(bw));
+				int bgH = Math.max(1, Math.round(bh));
+				int x0 = Math.round(cx) - bgW / 2;
+				int y0 = Math.round(cy) - bgH / 2;
+				int x1 = x0 + bgW;
+				int y1 = y0 + bgH;
+				float snapCx = (x0 + x1) / 2.0F;
+				float snapCy = (y0 + y1) / 2.0F;
+				float txCx = snapCx + elementTextOffX[idx];
+				float txCy = snapCy + elementTextOffY[idx];
 				boolean shadow = style == null || style.shadowEnabled;
 				if ((style == null || style.backgroundEnabled) && bgA > 0) {
-					// Background spans exactly the measured box so hitboxes line up with padding.
-					g.fill(x0, y0, x0 + bw, y0 + bh, bgA << 24 | bgRgb);
+					g.fill(x0, y0, x1, y1, bgA << 24 | bgRgb);
 				}
 				int shadowOpPct = style != null ? style.shadowOpacityPercent : 70;
 				int shadowA = shadow ? Mth.clamp(Math.round(textA * (shadowOpPct / 100.0F)), 0, 255) : 0;
 				int shadowArgbVal = shadowA > 0 ? shadowArgb(cfg, waypointColor, textA, shadowOpPct) : 0;
 				int textArgb = textA << 24 | 0xFFFFFF;
 				switch (kindxxx) {
-					case "icon" -> drawIconContent(g, mc, font, el, wp, cx, cy, textArgb, shadowArgbVal, cfg.labelContentScale * getElScale(el));
-					case "text" -> drawTextContent(g, font, el, wp, cx, cy, textArgb, shadowArgbVal, cfg.labelContentScale * getElScale(el));
+					case "icon" -> drawIconContent(g, mc, font, el, wp, txCx, txCy, textArgb, shadowArgbVal, cfg.labelContentScale * getElScale(el));
+					case "text" -> drawTextContent(g, font, el, wp, txCx, txCy, textArgb, shadowArgbVal, cfg.labelContentScale * getElScale(el));
 					case "distance" -> {
 						if (distTextPerEl[idx] != null && !distTextPerEl[idx].isEmpty()) {
 							float dAlpha = elAlpha;
@@ -1434,7 +1441,7 @@ public final class WaypointOverlayLabelRenderer {
 							}
 							int dtA = Mth.clamp(Math.round(255.0F * dAlpha), 0, 255);
 							int dtShadow = shadow ? shadowArgb(cfg, waypointColor, dtA, shadowOpPct) : 0;
-							drawDistanceContent(g, font, distTextPerEl[idx], cx, cy, dtA << 24 | 0xFFFFFF, dtShadow, cfg.distanceContentScale * getElScale(el));
+							drawDistanceContent(g, font, distTextPerEl[idx], txCx, txCy, dtA << 24 | 0xFFFFFF, dtShadow, cfg.distanceContentScale * getElScale(el));
 						}
 					}
 				}

@@ -1351,6 +1351,12 @@ public class wWaypointsClient implements ClientModInitializer {
 			activeDimensionId = currentDimensionId;
 			menuDimensionOverrideActive = false;
 			partyLinkSync.onWorldJoin(client);
+			// If onWorldJoin stopped the session because we joined a different server, the captured
+			// overlay belongs to the previous server's Party Link and must not be merged into the
+			// new server's waypoints — otherwise party-linked items leak across servers.
+			if (partyOverlay != null && !partyLinkSync.isSessionActive()) {
+				partyOverlay = null;
+			}
 			clearQuickWaypointSessionCache();
 			lastPlayerDead = false;
 			lastDeathScreenOpen = false;

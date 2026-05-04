@@ -950,7 +950,11 @@ public final class PartyLinkSync {
 			String to = resolveSessionServerLabel(mc);
 			logEvent("Session stopped on context change from=" + from + " to=" + to);
 			resetSessionState(false, false);
-			detachPartyLinkLocalDataNow();
+			// Do not persist here: wWaypointsClient.JOIN has already swapped currentWorldId to the new
+			// server, so saveWaypoints() would write the previous server's residual in-memory waypoints
+			// into the new server's file. The JOIN handler will reload the new server's waypoints from
+			// disk and save the merged result, which is the correct moment to persist.
+			detachPartyLinkLocalDataNow(false);
 			forceNextStartPrompt = true;
 			lastStartPromptAtMs = 0L;
 			notifyClientAlways(reason);
@@ -3675,6 +3679,10 @@ public final class PartyLinkSync {
 	}
 
 	private void detachPartyLinkLocalDataNow() {
+		detachPartyLinkLocalDataNow(true);
+	}
+
+	private void detachPartyLinkLocalDataNow(boolean persist) {
 		WaypointManager mgr = wWaypointsClient.waypointManager;
 		if (mgr == null) {
 			return;
@@ -3711,7 +3719,9 @@ public final class PartyLinkSync {
 		}
 		if (changed) {
 			clearWaypointSendingMarkers();
-			wWaypointsClient.saveWaypoints();
+			if (persist) {
+				wWaypointsClient.saveWaypoints();
+			}
 			requestWaypointListScreenRefresh();
 		}
 	}

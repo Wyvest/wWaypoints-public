@@ -191,7 +191,9 @@ public final class WaypointIcons {
 				if (renderState != null) {
 					TrackingItemStackRenderState itemState = new TrackingItemStackRenderState();
 					mc.getItemModelResolver().updateForTopItem(itemState, stack, ItemDisplayContext.GUI, mc.level, mc.player, 0);
-					String name = "wwaypoints_icon:" + (iconId != null ? iconId : "");
+					// Use the wwaypoints_icon_alpha: prefix so GuiRendererItemAlphaMixin applies the LINEAR
+					// sampler to this icon (smooth HD downsample/upsample from the supersampled item atlas).
+					String name = "wwaypoints_icon_alpha:" + (iconId != null ? iconId : "") + ":255";
 					renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(guiGraphics.pose()), itemState, x, y, null));
 					return;
 				}

@@ -85,7 +85,7 @@ public final class GlassyIconButton extends AbstractWidget {
 
 		int textX = iconX + 18;
 		int maxW = Math.max(0, (x + w - 6) - textX);
-		String ellipsis = "ƒ?İ";
+		String ellipsis = "…";
 		if (mc.font.width(s) > maxW && maxW > mc.font.width(ellipsis)) {
 			s = mc.font.plainSubstrByWidth(s, maxW - mc.font.width(ellipsis)) + ellipsis;
 		}

@@ -11,8 +11,9 @@ public class GuiRendererItemAtlasSizeMixin {
 	private int wwaypoints$largerItemAtlasItemSize(int original) {
 		// Vanilla renders GUI items to an atlas at (16 * guiScale) px. Our waypoint labels can scale
 		// icons above 16px, which forces the atlas icon to be magnified (blur/pixelation). Rendering
-		// at a larger base size makes label icons mostly downscaled instead.
-		return 32;
+		// at a larger base size makes label icons mostly downscaled instead — combined with the LINEAR
+		// sampler applied in GuiRendererItemAlphaMixin, this gives anti-aliased HD-feeling icons.
+		return 64;
 	}
 }
 

@@ -40,7 +40,7 @@ public class GuiRendererItemAlphaMixin {
 				AddressMode.CLAMP_TO_EDGE,
 				AddressMode.CLAMP_TO_EDGE,
 				FilterMode.LINEAR,
-				FilterMode.NEAREST,
+				FilterMode.LINEAR,
 				1,
 				OptionalDouble.empty()
 			);

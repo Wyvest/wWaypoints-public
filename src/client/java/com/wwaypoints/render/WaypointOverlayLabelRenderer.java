@@ -126,6 +126,10 @@ public final class WaypointOverlayLabelRenderer {
 		public final float contentScale;
 		public final String text;
 		public final boolean blockIcon;
+		public final boolean fitInsideCell;
+		public final float fitScale;
+		public final float fitTranslateX;
+		public final float fitTranslateY;
 
 		private CompositionElementLayout(
 			String kind,
@@ -142,7 +146,11 @@ public final class WaypointOverlayLabelRenderer {
 			float naturalCenterY,
 			float contentScale,
 			String text,
-			boolean blockIcon
+			boolean blockIcon,
+			boolean fitInsideCell,
+			float fitScale,
+			float fitTranslateX,
+			float fitTranslateY
 		) {
 			this.kind = kind;
 			this.index = index;
@@ -159,6 +167,10 @@ public final class WaypointOverlayLabelRenderer {
 			this.contentScale = contentScale;
 			this.text = text;
 			this.blockIcon = blockIcon;
+			this.fitInsideCell = fitInsideCell;
+			this.fitScale = fitScale;
+			this.fitTranslateX = fitTranslateX;
+			this.fitTranslateY = fitTranslateY;
 		}
 	}
 
@@ -194,6 +206,10 @@ public final class WaypointOverlayLabelRenderer {
 		private final boolean blockIcon;
 		private final int textDrawX;
 		private final int textDrawY;
+		private final boolean fitInsideCell;
+		private final float fitScale;
+		private final float fitTranslateX;
+		private final float fitTranslateY;
 
 		private PendingCompositionElement(
 			String kind,
@@ -207,7 +223,11 @@ public final class WaypointOverlayLabelRenderer {
 			String text,
 			boolean blockIcon,
 			int textDrawX,
-			int textDrawY
+			int textDrawY,
+			boolean fitInsideCell,
+			float fitScale,
+			float fitTranslateX,
+			float fitTranslateY
 		) {
 			this.kind = kind;
 			this.index = index;
@@ -221,6 +241,10 @@ public final class WaypointOverlayLabelRenderer {
 			this.blockIcon = blockIcon;
 			this.textDrawX = textDrawX;
 			this.textDrawY = textDrawY;
+			this.fitInsideCell = fitInsideCell;
+			this.fitScale = fitScale;
+			this.fitTranslateX = fitTranslateX;
+			this.fitTranslateY = fitTranslateY;
 		}
 	}
 
@@ -1410,7 +1434,11 @@ public final class WaypointOverlayLabelRenderer {
 				naturalCenterY,
 				measured.contentScale,
 				measured.text,
-				measured.blockIcon
+				measured.blockIcon,
+				measured.fitInsideCell,
+				measured.fitScale,
+				measured.fitTranslateX,
+				measured.fitTranslateY
 			));
 			cursorY += measured.bgH;
 			prevCs2 = measured.contentScale;
@@ -1435,7 +1463,7 @@ public final class WaypointOverlayLabelRenderer {
 			float padPx = scaledPaddingPixels(padPercent, contentScale, BASE_ICON_PX);
 			float bgW = Math.max(0.001F, contentW + padPx * 2.0F);
 			float bgH = Math.max(0.001F, contentH + padPx * 2.0F);
-			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, "", true, 0, 0);
+			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, "", true, 0, 0, false, 1.0F, 0.0F, 0.0F);
 		}
 
 		String text = textForLayoutElement(el, kind, wp, distBlocks);
@@ -1443,6 +1471,23 @@ public final class WaypointOverlayLabelRenderer {
 			text = "";
 		}
 		TextInkBounds ink = measureTextInkBounds(font, text, shadow);
+
+		// First-letter icon: render the letter inside the same BASE_ICON_PX cell that block icons occupy,
+		// so that the same Scale value produces the same visual footprint regardless of source.
+		if ("icon".equals(kind) && el instanceof IconElement ie && ie.source == IconElement.Source.FIRST_LETTER) {
+			float contentW = scaledLayoutPixels(BASE_ICON_PX, contentScale);
+			float contentH = scaledLayoutPixels(BASE_ICON_PX, contentScale);
+			float padPx = scaledPaddingPixels(padPercent, contentScale, BASE_ICON_PX);
+			float bgW = Math.max(0.001F, contentW + padPx * 2.0F);
+			float bgH = Math.max(0.001F, contentH + padPx * 2.0F);
+			float target = BASE_ICON_PX * 0.85F;
+			float fitScale = Math.min(target / Math.max(1, ink.width()), target / Math.max(1, ink.height()));
+			fitScale = Math.max(0.1F, fitScale);
+			float fitTranslateX = (BASE_ICON_PX - fitScale * ink.width()) * 0.5F;
+			float fitTranslateY = (BASE_ICON_PX - fitScale * ink.height()) * 0.5F;
+			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, text, false, -ink.left, -ink.top, true, fitScale, fitTranslateX, fitTranslateY);
+		}
+
 		float contentW = scaledLayoutPixels(ink.width(), contentScale);
 		float contentH = scaledLayoutPixels(ink.height(), contentScale);
 		float padPx = scaledPaddingPixels(padPercent, contentScale, ink.height());
@@ -1453,7 +1498,7 @@ public final class WaypointOverlayLabelRenderer {
 			bgW = square;
 			bgH = square;
 		}
-		return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, text, false, -ink.left, -ink.top);
+		return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, text, false, -ink.left, -ink.top, false, 1.0F, 0.0F, 0.0F);
 	}
 
 	private static boolean hasVisibleTextShadow(ElementStyle style) {
@@ -1649,6 +1694,10 @@ public final class WaypointOverlayLabelRenderer {
 		g.pose().pushMatrix();
 		g.pose().translate(layout.drawX, layout.drawY);
 		g.pose().scale(layout.contentScale, layout.contentScale);
+		if (layout.fitInsideCell) {
+			g.pose().translate(layout.fitTranslateX, layout.fitTranslateY);
+			g.pose().scale(layout.fitScale, layout.fitScale);
+		}
 		drawString(g, font, layout.text, layout.textDrawX, layout.textDrawY, textArgb, shadowArgb);
 		g.pose().popMatrix();
 	}

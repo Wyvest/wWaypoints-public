@@ -3381,7 +3381,10 @@ public final class PartyLinkSync {
 		}
 		if (wireHint) {
 			String decoded = extractWrappedWirePayload(plain);
-			if (decoded != null && !decoded.isBlank()) {
+			// Require the decoded result to actually look like a compact wire payload — otherwise short
+			// chat words that happen to start with W + a wire-chunk-prefix letter (e.g. "what", "wha",
+			// "what?") get false-positively suppressed because their suffix decodes to a non-blank string.
+			if (decoded != null && !decoded.isBlank() && isCompactWirePayload(decoded)) {
 				return "wire";
 			}
 		}

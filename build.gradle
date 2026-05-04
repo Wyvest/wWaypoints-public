@@ -47,13 +47,15 @@ dependencies {
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 	modImplementation "com.terraformersmc:modmenu:${project.modmenu_version}"
 
-	// Native OS file dialogs (TinyFD). Minecraft ships LWJGL; we only need the tinyfd bindings + natives.
+	// Native OS file dialogs (TinyFD). Minecraft already ships lwjgl-tinyfd on its runtime
+	// classpath (1.18+), so we depend on it at compile time only. Bundling it via `include`
+	// duplicates LWJGL's cross-platform native-loader scaffolding (per-OS/arch native SHA1s,
+	// os.arch/os.name probes, retry-sleep loops) inside our jar — which trips heuristic AV
+	// signatures (Bitdefender Trojan.GenericKD family) on the distributed jar even though
+	// the code is benign.
 	def lwjglVersion = "3.3.3"
-	implementation "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}"
-	clientImplementation "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}"
-	runtimeOnly "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}:natives-windows"
-	clientRuntimeOnly "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}:natives-windows"
-	include "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}"
+	compileOnly "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}"
+	clientCompileOnly "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}"
 
 	// Obfuscation toolchain
 	proguard "com.guardsquare:proguard-base:7.5.0"

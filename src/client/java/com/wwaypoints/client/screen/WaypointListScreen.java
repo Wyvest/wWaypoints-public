@@ -1615,6 +1615,13 @@ private long lastDirtyAtMs;
 		screenScale = Math.min(baseScale, fitScale);
 		// Clamp to keep the menu usable even when the game window is extremely small.
 		screenScale = Mth.clamp(screenScale, 0.25f, baseScale);
+		// Snap to a value where screenScale * Minecraft GUI scale is a whole number, so the
+		// matrix scale wrapping the render does not sub-pixel-sample the bitmap font.
+		double actualGuiScale = mc.getWindow().getGuiScale();
+		if (actualGuiScale > 0.0) {
+			int effectivePx = Math.max(1, (int) Math.floor(screenScale * actualGuiScale));
+			screenScale = (float) (effectivePx / actualGuiScale);
+		}
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 		uiScale = 1.0f;
@@ -9742,7 +9749,6 @@ private long lastDirtyAtMs;
 		int titleColor = createMode ? GlassyTheme.ACCENT : 0xFFC98A3D;
 		int subtitleColor = GlassyTheme.TEXT_SUBTLE;
 		int separatorColor = 0x35FFFFFF;
-		float titleScale = 1.08f;
 
 		int x = detailsLeft;
 		int y = modeHintY;
@@ -9751,14 +9757,9 @@ private long lastDirtyAtMs;
 		int titleY = y + 3;
 
 		Component titleComponent = Component.literal(title).withStyle(net.minecraft.network.chat.Style.EMPTY.withBold(true));
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().translate(titleX, titleY);
-		guiGraphics.pose().scale(titleScale, titleScale);
-		guiGraphics.drawString(this.font, titleComponent, 0, 0, titleColor, false);
-		guiGraphics.pose().popMatrix();
+		guiGraphics.drawString(this.font, titleComponent, titleX, titleY, titleColor, false);
 
-		int scaledTitleH = Math.round(this.font.lineHeight * titleScale);
-		int subtitleY = titleY + scaledTitleH + 4;
+		int subtitleY = titleY + this.font.lineHeight + 4;
 		guiGraphics.drawString(this.font, Component.literal(helperText), titleX, subtitleY, subtitleColor, false);
 
 		// Single consistent separator under the header region (same for both modes).
@@ -12189,6 +12190,12 @@ private long lastDirtyAtMs;
 			float fitScale = Math.min(1.0f, Math.min(fitW, fitH));
 			screenScale = Math.min(baseScale, fitScale);
 			screenScale = Mth.clamp(screenScale, 0.25f, baseScale);
+			// Snap so screenScale * Minecraft GUI scale is a whole number — keeps bitmap text crisp.
+			double actualGuiScale = mc.getWindow().getGuiScale();
+			if (actualGuiScale > 0.0) {
+				int effectivePx = Math.max(1, (int) Math.floor(screenScale * actualGuiScale));
+				screenScale = (float) (effectivePx / actualGuiScale);
+			}
 			this.width = Math.max(1, Math.round(actualW / screenScale));
 			this.height = Math.max(1, Math.round(actualH / screenScale));
 

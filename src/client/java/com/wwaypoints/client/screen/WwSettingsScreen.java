@@ -3824,26 +3824,6 @@ public class WwSettingsScreen extends Screen {
             int chkY = 0;
             int labelW = 0;
             int toggleX = 0;
-            int footerY = this.composerCanvasY + this.composerCanvasH - chkH - 8;
-            int footerLeft = this.composerCanvasX + 8;
-            int footerRight = this.composerCanvasX + this.composerCanvasW - 8;
-            int slotGap = 12;
-            int slotW = Math.max(60, (footerRight - footerLeft - slotGap) / 2);
-            int slot1X = footerLeft;
-            int slot2X = footerLeft + slotW + slotGap;
-            int chkLabelW = Math.min(60, Math.round(slotW * 0.55F));
-            int chkGap = 4;
-            int chkToggleW = Math.max(30, slotW - chkLabelW - chkGap);
-            this.addRowText(footerY, "Guides", null, slot1X, chkLabelW, chkH);
-            GlassyToggle guidesToggle = new GlassyToggle(
-               slot1X + chkLabelW + chkGap, footerY, chkToggleW, chkH, () -> this.composerCenterGuides, v -> this.composerCenterGuides = v
-            );
-            this.addRenderableWidget(guidesToggle);
-            this.addRowText(footerY, "Checker", null, slot2X, chkLabelW, chkH);
-            GlassyToggle chkToggle = new GlassyToggle(
-               slot2X + chkLabelW + chkGap, footerY, chkToggleW, chkH, () -> this.composerCheckerboard, v -> this.composerCheckerboard = v
-            );
-            this.addRenderableWidget(chkToggle);
             this.composerPreviewDistIdx = 1;
             chkH = this.composerPropsPanelY + 28;
             if (this.composerSelection.isEmpty()) {
@@ -5014,6 +4994,12 @@ public class WwSettingsScreen extends Screen {
       }));
       boolean zoomed = Math.abs(this.composerCanvasZoom - 1.0F) > 1.0E-4F;
       actions.add(new WwSettingsScreen.ComposerContextAction("Reset zoom", false, zoomed, () -> this.composerCanvasZoom = 1.0F));
+      actions.add(new WwSettingsScreen.ComposerContextAction(
+         (this.composerCenterGuides ? "Hide" : "Show") + " guides", false, true, () -> this.composerCenterGuides = !this.composerCenterGuides
+      ));
+      actions.add(new WwSettingsScreen.ComposerContextAction(
+         (this.composerCheckerboard ? "Hide" : "Show") + " checker", false, true, () -> this.composerCheckerboard = !this.composerCheckerboard
+      ));
       return actions;
    }
 
@@ -5192,7 +5178,7 @@ public class WwSettingsScreen extends Screen {
       int x0 = this.composerCanvasX + 10;
       int y0 = this.composerCanvasY + 26;
       int x1 = x0 + Math.max(1, this.composerCanvasW - 20);
-      int y1 = y0 + Math.max(1, this.composerCanvasH - 66);
+      int y1 = y0 + Math.max(1, this.composerCanvasH - 34);
       return new int[]{x0, y0, x1, y1};
    }
 
@@ -5270,7 +5256,7 @@ public class WwSettingsScreen extends Screen {
       int canvasInnerX = this.composerCanvasX + 10;
       int canvasInnerY = this.composerCanvasY + 26;
       int canvasInnerW = Math.max(1, this.composerCanvasW - 20);
-      int canvasInnerH = Math.max(1, this.composerCanvasH - 66);
+      int canvasInnerH = Math.max(1, this.composerCanvasH - 34);
       return mouseX >= canvasInnerX && mouseX <= canvasInnerX + canvasInnerW && mouseY >= canvasInnerY && mouseY <= canvasInnerY + canvasInnerH;
    }
 
@@ -6107,7 +6093,7 @@ public class WwSettingsScreen extends Screen {
          if (comp != null) {
             this.restoreStylistPreviewColorFromConfig(cfg);
             this.composerComputeElementRects(cfg, comp);
-            this.renderComposerPanel(g, this.composerLayersPanelX, this.composerLayersPanelY, this.composerLayersPanelW, this.composerLayersPanelH, "Layers · front → back");
+            this.renderComposerPanel(g, this.composerLayersPanelX, this.composerLayersPanelY, this.composerLayersPanelW, this.composerLayersPanelH, "Layers");
             this.renderComposerPanel(g, this.composerCanvasX, this.composerCanvasY, this.composerCanvasW, this.composerCanvasH, "Canvas");
             this.renderComposerPanel(g, this.composerPropsPanelX, this.composerPropsPanelY, this.composerPropsPanelW, this.composerPropsPanelH, "Properties");
             this.renderComposerPropertiesSection(g);
@@ -6186,7 +6172,7 @@ public class WwSettingsScreen extends Screen {
             baseY = this.composerCanvasX + 10;
             layerRowH = this.composerCanvasY + 26;
             layerRowGap = Math.max(1, this.composerCanvasW - 20);
-            stride = Math.max(1, this.composerCanvasH - 66);
+            stride = Math.max(1, this.composerCanvasH - 34);
             if (this.composerCheckerboard) {
                rowLeft = 8;
 
@@ -6330,8 +6316,9 @@ public class WwSettingsScreen extends Screen {
       int y1 = y + h;
       g.fill(x0, y0, x1, y1, 536870912);
       g.renderOutline(x0, y0, x1 - x0, y1 - y0, 822083583);
-      g.fill(x0, y0, x1, y0 + 18, -2145378272);
-      g.drawString(this.font, Component.literal(title), x + 6, y0 + 5, -4208688, false);
+      if (title != null && !title.isEmpty()) {
+         g.drawString(this.font, Component.literal(title), x + 2, y0 + 5, -2039584, false);
+      }
    }
 
    private void renderComposerPropertiesSection(GuiGraphics g) {
@@ -6341,17 +6328,7 @@ public class WwSettingsScreen extends Screen {
       }
       int sectionX = this.composerPropsPanelX + 4;
       int sectionY = this.composerPropsTitleY - 6;
-      int sectionW = Math.max(1, this.composerPropsPanelW - 8);
-      int resetY = this.composerPropsPanelY + this.composerPropsPanelH - Math.max(16, this.composerRowH) - 8;
-      int sectionH = Math.max(52, resetY - sectionY - 10);
-      int sectionRight = sectionX + sectionW;
-      int sectionBottom = sectionY + sectionH;
-      g.fill(sectionX, sectionY, sectionRight, sectionBottom, 268435456);
-      g.renderOutline(sectionX, sectionY, sectionW, sectionH, 822083583);
       int headerH = 34;
-      int headerBottom = sectionY + headerH;
-      g.fill(sectionX + 1, sectionY + 1, sectionRight - 1, headerBottom, 234881024);
-      g.fill(sectionX + 1, headerBottom, sectionRight - 1, headerBottom + 1, 822083583);
 
       Identifier icon = "Global".equals(title) ? NAV_GLOBAL_ICON : this.composerLayerIcon(this.composerSelectedKind);
       int iconX = sectionX + 14;
@@ -6397,8 +6374,7 @@ public class WwSettingsScreen extends Screen {
    }
 
    private int composerCanvasCenterY() {
-      int innerH = Math.max(1, this.composerCanvasH - 66);
-      return this.composerCanvasY + 26 + innerH / 2;
+      return this.composerCanvasY + Math.max(20, this.composerCanvasH / 2);
    }
 
    private float composerPreviewScale(WwConfig cfg) {

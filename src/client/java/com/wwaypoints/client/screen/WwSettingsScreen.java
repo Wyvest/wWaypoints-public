@@ -2460,6 +2460,9 @@ public class WwSettingsScreen extends Screen {
       if (!this.searchIndexingMode && this.isSearchActive()) {
          this.buildSearchResultsPage(startY, btnH, rowGap);
       } else {
+         if (this.pageUsesCards(this.page)) {
+            startY += 6;
+         }
          this.buildPageRows(startY, btnH, rowGap);
       }
    }

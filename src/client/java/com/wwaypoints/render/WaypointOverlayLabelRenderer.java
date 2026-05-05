@@ -1472,19 +1472,28 @@ public final class WaypointOverlayLabelRenderer {
 		}
 		TextInkBounds ink = measureTextInkBounds(font, text, shadow);
 
-		// First-letter icon: render the letter inside the same BASE_ICON_PX cell that block icons occupy,
-		// so that the same Scale value produces the same visual footprint regardless of source.
+		// First-letter icon: fit the letter to a BASE_ICON_PX cell so the same Scale value
+		// produces the same visual footprint as a block icon. Padding hugs the letter exactly
+		// at 0%, and the BG can be either the full square cell or shrink-wrapped to the letter
+		// depending on squareBackground.
 		if ("icon".equals(kind) && el instanceof IconElement ie && ie.source == IconElement.Source.FIRST_LETTER) {
-			float contentW = scaledLayoutPixels(BASE_ICON_PX, contentScale);
-			float contentH = scaledLayoutPixels(BASE_ICON_PX, contentScale);
+			int inkW = Math.max(1, ink.width());
+			int inkH = Math.max(1, ink.height());
+			float target = BASE_ICON_PX;
+			float fitScale = Math.min(target / (float) inkW, target / (float) inkH);
+			fitScale = Math.max(0.1F, fitScale);
+			float visibleW = fitScale * inkW;
+			float visibleH = fitScale * inkH;
+			float cellW = ie.squareBackground ? BASE_ICON_PX : visibleW;
+			float cellH = ie.squareBackground ? BASE_ICON_PX : visibleH;
+			float scale = Mth.clamp(contentScale, 0.1F, 8.0F);
+			float contentW = Math.max(0.001F, cellW * scale);
+			float contentH = Math.max(0.001F, cellH * scale);
 			float padPx = scaledPaddingPixels(padPercent, contentScale, BASE_ICON_PX);
 			float bgW = Math.max(0.001F, contentW + padPx * 2.0F);
 			float bgH = Math.max(0.001F, contentH + padPx * 2.0F);
-			float target = BASE_ICON_PX * 0.85F;
-			float fitScale = Math.min(target / Math.max(1, ink.width()), target / Math.max(1, ink.height()));
-			fitScale = Math.max(0.1F, fitScale);
-			float fitTranslateX = (BASE_ICON_PX - fitScale * ink.width()) * 0.5F;
-			float fitTranslateY = (BASE_ICON_PX - fitScale * ink.height()) * 0.5F;
+			float fitTranslateX = ie.squareBackground ? (BASE_ICON_PX - visibleW) * 0.5F : 0.0F;
+			float fitTranslateY = ie.squareBackground ? (BASE_ICON_PX - visibleH) * 0.5F : 0.0F;
 			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, text, false, -ink.left, -ink.top, true, fitScale, fitTranslateX, fitTranslateY);
 		}
 

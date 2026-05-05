@@ -5757,7 +5757,12 @@ private static String normalizePlayerToken(String raw) {
 			}
 			lastStartPromptAtMs = now;
 			forceNextStartPrompt = false;
-		showStartPrompt(resolveInvitePromptNameFromCompactPayload(payload, senderName), true, true);
+			// Compact wire payloads are operational frames (sync/profile/ack/create/delete/patch/...),
+			// not invites — the compact protocol has no JOIN/invite frame type. Show the
+			// "is sharing Party Link" wording, not the explicit-invite "X invited you to Party Link".
+			// Only legacy WWPL5 TYPE_JOIN payloads (handled below) and the !wpartyinvite party-chat
+			// signal (handled in maybePromptStartFromInviteSignal) represent real user-initiated invites.
+			showStartPrompt(resolveInvitePromptNameFromCompactPayload(payload, senderName), true, false);
 			return;
 		}
 		String[] parts = payload.split("\\|", 6);

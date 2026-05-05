@@ -3821,22 +3821,27 @@ public class WwSettingsScreen extends Screen {
             this.composerPropsPanelW = propsW;
             this.composerPropsPanelH = areaH;
             int chkH = Math.max(16, this.composerRowH);
-            int chkY = this.composerLayersPanelY + this.composerLayersPanelH - chkH - 8;
-            int chkX = this.composerLayersPanelX + 4;
-            int chkW = this.composerLayersPanelW - 8;
-            int labelW = Math.min(80, Math.round(chkW * 0.55F));
-            int gap = 4;
-            int toggleX = chkX + labelW + gap;
-            int toggleW = chkW - labelW - gap;
-            int guidesY = chkY - chkH - 4;
-            this.addRowText(guidesY, "Center guides", null, chkX, labelW, chkH);
+            int chkY = 0;
+            int labelW = 0;
+            int toggleX = 0;
+            int footerY = this.composerCanvasY + this.composerCanvasH - chkH - 8;
+            int footerLeft = this.composerCanvasX + 8;
+            int footerRight = this.composerCanvasX + this.composerCanvasW - 8;
+            int slotGap = 12;
+            int slotW = Math.max(60, (footerRight - footerLeft - slotGap) / 2);
+            int slot1X = footerLeft;
+            int slot2X = footerLeft + slotW + slotGap;
+            int chkLabelW = Math.min(60, Math.round(slotW * 0.55F));
+            int chkGap = 4;
+            int chkToggleW = Math.max(30, slotW - chkLabelW - chkGap);
+            this.addRowText(footerY, "Guides", null, slot1X, chkLabelW, chkH);
             GlassyToggle guidesToggle = new GlassyToggle(
-               toggleX, guidesY, Math.max(30, toggleW), chkH, () -> this.composerCenterGuides, v -> this.composerCenterGuides = v
+               slot1X + chkLabelW + chkGap, footerY, chkToggleW, chkH, () -> this.composerCenterGuides, v -> this.composerCenterGuides = v
             );
             this.addRenderableWidget(guidesToggle);
-            this.addRowText(chkY, "Checker", null, chkX, labelW, chkH);
+            this.addRowText(footerY, "Checker", null, slot2X, chkLabelW, chkH);
             GlassyToggle chkToggle = new GlassyToggle(
-               toggleX, chkY, Math.max(30, toggleW), chkH, () -> this.composerCheckerboard, v -> this.composerCheckerboard = v
+               slot2X + chkLabelW + chkGap, footerY, chkToggleW, chkH, () -> this.composerCheckerboard, v -> this.composerCheckerboard = v
             );
             this.addRenderableWidget(chkToggle);
             this.composerPreviewDistIdx = 1;
@@ -3981,7 +3986,7 @@ public class WwSettingsScreen extends Screen {
                   chkH, rowH, rowGap, "Label height", null, new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> cfg.labelEyeOffset, v -> {
                      cfg.labelEyeOffset = v;
                      this.composerSave(cfg, comp);
-                  }, 0.0F, 10.0F, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), 2.6F, true)
+                  }, 0.0F, 10.0F, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f blocks", v)), 2.6F, true)
                );
                chkH += 8;
                chkH = this.composerAddControlRow(
@@ -4009,7 +4014,7 @@ public class WwSettingsScreen extends Screen {
                      () -> Component.literal(
                         String.format(
                            Locale.ROOT,
-                           "Start %.1f  End %.1f",
+                           "%.1f → %.1f blocks",
                            cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F,
                            cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F
                         )
@@ -5187,7 +5192,7 @@ public class WwSettingsScreen extends Screen {
       int x0 = this.composerCanvasX + 10;
       int y0 = this.composerCanvasY + 26;
       int x1 = x0 + Math.max(1, this.composerCanvasW - 20);
-      int y1 = y0 + Math.max(1, this.composerCanvasH - 34);
+      int y1 = y0 + Math.max(1, this.composerCanvasH - 66);
       return new int[]{x0, y0, x1, y1};
    }
 
@@ -5265,7 +5270,7 @@ public class WwSettingsScreen extends Screen {
       int canvasInnerX = this.composerCanvasX + 10;
       int canvasInnerY = this.composerCanvasY + 26;
       int canvasInnerW = Math.max(1, this.composerCanvasW - 20);
-      int canvasInnerH = Math.max(1, this.composerCanvasH - 34);
+      int canvasInnerH = Math.max(1, this.composerCanvasH - 66);
       return mouseX >= canvasInnerX && mouseX <= canvasInnerX + canvasInnerW && mouseY >= canvasInnerY && mouseY <= canvasInnerY + canvasInnerH;
    }
 
@@ -6102,7 +6107,7 @@ public class WwSettingsScreen extends Screen {
          if (comp != null) {
             this.restoreStylistPreviewColorFromConfig(cfg);
             this.composerComputeElementRects(cfg, comp);
-            this.renderComposerPanel(g, this.composerLayersPanelX, this.composerLayersPanelY, this.composerLayersPanelW, this.composerLayersPanelH, "Layers");
+            this.renderComposerPanel(g, this.composerLayersPanelX, this.composerLayersPanelY, this.composerLayersPanelW, this.composerLayersPanelH, "Layers · front → back");
             this.renderComposerPanel(g, this.composerCanvasX, this.composerCanvasY, this.composerCanvasW, this.composerCanvasH, "Canvas");
             this.renderComposerPanel(g, this.composerPropsPanelX, this.composerPropsPanelY, this.composerPropsPanelW, this.composerPropsPanelH, "Properties");
             this.renderComposerPropertiesSection(g);
@@ -6154,21 +6159,6 @@ public class WwSettingsScreen extends Screen {
                }
             }
 
-            if (n > 0) {
-               int hintColor = -9408400;
-               g.drawString(
-                  this.font, Component.literal("front"), rowRight - this.font.width("front") - 2, baseY - 12, hintColor, false
-               );
-               g.drawString(
-                  this.font,
-                  Component.literal("back"),
-                  rowRight - this.font.width("back") - 2,
-                  baseY + n * stride - layerRowGap + 2,
-                  hintColor,
-                  false
-               );
-            }
-
             if (this.composerLayerDragActive && this.composerLayerDragMoved && !this.composerLayerDragKind.isEmpty()) {
                int gy = (int)Math.round(this.composerLayerDragCurY - this.composerLayerDragAnchorOffY);
                gy = Mth.clamp(gy, baseY - 8, baseY + n * stride);
@@ -6196,7 +6186,7 @@ public class WwSettingsScreen extends Screen {
             baseY = this.composerCanvasX + 10;
             layerRowH = this.composerCanvasY + 26;
             layerRowGap = Math.max(1, this.composerCanvasW - 20);
-            stride = Math.max(1, this.composerCanvasH - 34);
+            stride = Math.max(1, this.composerCanvasH - 66);
             if (this.composerCheckerboard) {
                rowLeft = 8;
 
@@ -6407,7 +6397,8 @@ public class WwSettingsScreen extends Screen {
    }
 
    private int composerCanvasCenterY() {
-      return this.composerCanvasY + Math.max(20, this.composerCanvasH / 2);
+      int innerH = Math.max(1, this.composerCanvasH - 66);
+      return this.composerCanvasY + 26 + innerH / 2;
    }
 
    private float composerPreviewScale(WwConfig cfg) {

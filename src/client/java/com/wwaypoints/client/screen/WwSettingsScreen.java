@@ -300,6 +300,10 @@ public class WwSettingsScreen extends Screen {
    private boolean composerColorPreviewAnimExpanding = false;
    private final int[] composerZoomBadgeRect = new int[4];
    private long composerContextMenuOpenedAtMs = 0L;
+   private boolean composerContextMenuClosing;
+   private long composerContextMenuClosingAtMs = 0L;
+   private float composerContextMenuClosingFromEased = 1.0F;
+   private static final long COMPOSER_CTX_MENU_ANIM_MS = 150L;
    private int composerRowH = 20;
    private int composerRowGap = 4;
    private int composerPalettePanelX;
@@ -1119,13 +1123,21 @@ public class WwSettingsScreen extends Screen {
          } else if (GlassyDropdown.handleGlobalClick(scaled)) {
             return true;
          } else {
-            if (this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.composerContextMenuOpen) {
+            if (this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.composerContextMenuActive()) {
                if (scaled.button() == 0) {
                   if (this.handleComposerContextMenuClick(scaled.x(), scaled.y())) {
                      return true;
                   }
 
+                  boolean overBadge = this.composerZoomBadgeRect[2] > 0
+                     && scaled.x() >= this.composerZoomBadgeRect[0]
+                     && scaled.x() <= this.composerZoomBadgeRect[0] + this.composerZoomBadgeRect[2]
+                     && scaled.y() >= this.composerZoomBadgeRect[1]
+                     && scaled.y() <= this.composerZoomBadgeRect[1] + this.composerZoomBadgeRect[3];
                   this.closeComposerContextMenu();
+                  if (overBadge) {
+                     return true;
+                  }
                } else {
                   this.closeComposerContextMenu();
                }
@@ -1180,7 +1192,7 @@ public class WwSettingsScreen extends Screen {
                   this.composerCanvasZoom = 1.0F;
                   this.closeComposerContextMenu();
                   return true;
-               } else if (this.composerContextMenuOpen) {
+               } else if (this.composerContextMenuActive()) {
                   this.closeComposerContextMenu();
                   return true;
                } else {
@@ -1757,7 +1769,7 @@ public class WwSettingsScreen extends Screen {
             WwConfig cfg = wWaypointsClient.getConfig();
             LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
             if (cfg != null && comp != null) {
-               if (event.key() == 256 && this.composerContextMenuOpen) {
+               if (event.key() == 256 && this.composerContextMenuActive()) {
                   this.closeComposerContextMenu();
                   return true;
                }
@@ -4746,7 +4758,7 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void openComposerContextMenu(int x, int y, List<WwSettingsScreen.ComposerContextAction> actions) {
-      this.closeComposerContextMenu();
+      this.closeComposerContextMenuImmediate();
       if (actions != null && !actions.isEmpty()) {
          this.composerContextMenuOpen = true;
          this.composerContextMenuX = x;
@@ -4757,8 +4769,24 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void closeComposerContextMenu() {
+      if (!this.composerContextMenuOpen || this.composerContextMenuClosing) {
+         return;
+      }
+      long elapsed = Math.max(0L, System.currentTimeMillis() - this.composerContextMenuOpenedAtMs);
+      float progress = Math.min(1.0F, (float) elapsed / (float) COMPOSER_CTX_MENU_ANIM_MS);
+      this.composerContextMenuClosingFromEased = 1.0F - (float) Math.pow(1.0F - progress, 5.0);
+      this.composerContextMenuClosing = true;
+      this.composerContextMenuClosingAtMs = System.currentTimeMillis();
+   }
+
+   private void closeComposerContextMenuImmediate() {
       this.composerContextMenuOpen = false;
+      this.composerContextMenuClosing = false;
       this.composerContextMenuActions.clear();
+   }
+
+   private boolean composerContextMenuActive() {
+      return this.composerContextMenuOpen && !this.composerContextMenuClosing;
    }
 
    private int composerContextMenuWidth() {
@@ -4780,7 +4808,7 @@ public class WwSettingsScreen extends Screen {
    }
 
    private boolean isMouseOverComposerContextMenu(double mouseX, double mouseY) {
-      if (this.composerContextMenuOpen && !this.composerContextMenuActions.isEmpty()) {
+      if (this.composerContextMenuActive() && !this.composerContextMenuActions.isEmpty()) {
          int w = this.composerContextMenuWidth();
          int h = this.composerContextMenuHeight();
          return mouseX >= this.composerContextMenuX
@@ -4793,7 +4821,7 @@ public class WwSettingsScreen extends Screen {
    }
 
    private boolean handleComposerContextMenuClick(double mouseX, double mouseY) {
-      if (!this.composerContextMenuOpen || this.composerContextMenuActions.isEmpty()) {
+      if (!this.composerContextMenuActive() || this.composerContextMenuActions.isEmpty()) {
          return false;
       } else if (!this.isMouseOverComposerContextMenu(mouseX, mouseY)) {
          return false;
@@ -4822,9 +4850,22 @@ public class WwSettingsScreen extends Screen {
          int h = this.composerContextMenuHeight();
          int x = this.composerContextMenuX;
          int y = this.composerContextMenuY;
-         long elapsed = Math.max(0L, System.currentTimeMillis() - this.composerContextMenuOpenedAtMs);
-         float progress = Math.min(1.0F, (float)elapsed / 150.0F);
-         float eased = 1.0F - (float)Math.pow(1.0F - progress, 5.0);
+         long now = System.currentTimeMillis();
+         float eased;
+         if (this.composerContextMenuClosing) {
+            long elapsed = Math.max(0L, now - this.composerContextMenuClosingAtMs);
+            float progress = Math.min(1.0F, (float) elapsed / (float) COMPOSER_CTX_MENU_ANIM_MS);
+            float closeEase = (float) Math.pow(1.0F - progress, 5.0);
+            eased = this.composerContextMenuClosingFromEased * closeEase;
+            if (progress >= 1.0F) {
+               this.closeComposerContextMenuImmediate();
+               return;
+            }
+         } else {
+            long elapsed = Math.max(0L, now - this.composerContextMenuOpenedAtMs);
+            float progress = Math.min(1.0F, (float) elapsed / (float) COMPOSER_CTX_MENU_ANIM_MS);
+            eased = 1.0F - (float) Math.pow(1.0F - progress, 5.0);
+         }
          int visibleH = Math.max(1, Math.round(h * eased));
          int alpha = Math.round(224.0F * eased);
          g.enableScissor(x - 2, y - 2, x + w + 2, y + visibleH + 2);

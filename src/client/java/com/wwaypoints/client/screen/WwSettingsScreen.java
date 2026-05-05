@@ -1473,7 +1473,14 @@ public class WwSettingsScreen extends Screen {
                         this.importSubTab = 0;
                      }
 
-                     this.clearSearchAndOpenPage(row.page);
+                     WwSettingsScreen.Page target = row.page;
+                     if (target == WwSettingsScreen.Page.WAYPOINTS) {
+                        target = WwSettingsScreen.Page.DEFAULTS_SINGLE;
+                     } else if (target == WwSettingsScreen.Page.HOPLITE) {
+                        target = WwSettingsScreen.Page.TEMPLATES;
+                     }
+
+                     this.clearSearchAndOpenPage(target);
                   }
                }
 
@@ -2246,12 +2253,6 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void clearSearchAndOpenPage(WwSettingsScreen.Page targetPage) {
-      if (targetPage == WwSettingsScreen.Page.WAYPOINTS) {
-         targetPage = WwSettingsScreen.Page.DEFAULTS_SINGLE;
-      }
-      if (targetPage == WwSettingsScreen.Page.HOPLITE) {
-         targetPage = WwSettingsScreen.Page.TEMPLATES;
-      }
       if (targetPage != null) {
          this.settingsSearchQuery = "";
          this.searchJumpTargets.clear();

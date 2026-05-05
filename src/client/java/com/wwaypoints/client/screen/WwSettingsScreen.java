@@ -6326,7 +6326,7 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void renderComposerPropertiesSection(GuiGraphics g) {
-      String title = this.composerSelection.isEmpty() ? "Global" : this.composerPropsTitle;
+      String title = this.composerPropsTitle;
       if (g == null || this.font == null || title == null || title.isEmpty()) {
          return;
       }

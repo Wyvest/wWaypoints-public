@@ -136,6 +136,64 @@ public final class WaypointWorldRenderer {
 	private static volatile FogRenderer NO_FOG_RENDERER;
 	private static volatile GpuBufferSlice NO_FOG_SLICE;
 
+	// --- Iris shader-pack compatibility (reflective; mod has no compile-time dep on Iris) ---
+	// Iris's program patcher hooks vanilla RenderType singletons by identity. Custom RenderTypes
+	// built via RenderTypeInvoker (depthLines/xrayLines/depthFilled/xrayFilled/icon backgrounds)
+	// are invisible to Iris's lookup, so under a shader pack they render with unpatched programs
+	// and end up invisible. Iris exposes IrisApi#assignPipeline(RenderPipeline, IrisProgram) for
+	// exactly this case — we register each custom RenderPipeline once with Iris so its patcher
+	// knows how to handle it. Reflective so the mod still loads and works without Iris.
+	private static volatile boolean IRIS_REGISTRATION_FAILED;
+	private static volatile java.lang.invoke.MethodHandle IRIS_ASSIGN_PIPELINE;
+	private static volatile Class<?> IRIS_PROGRAM_ENUM;
+	private static final java.util.concurrent.ConcurrentHashMap<String, Object> IRIS_PROGRAM_CONSTANTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+	private static void tryAssignIrisProgram(com.mojang.blaze3d.pipeline.RenderPipeline pipeline, String programName) {
+		if (pipeline == null || programName == null || IRIS_REGISTRATION_FAILED) {
+			return;
+		}
+		try {
+			java.lang.invoke.MethodHandle assign = IRIS_ASSIGN_PIPELINE;
+			Class<?> programEnum = IRIS_PROGRAM_ENUM;
+			if (assign == null || programEnum == null) {
+				if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris")) {
+					IRIS_REGISTRATION_FAILED = true;
+					return;
+				}
+				Class<?> apiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+				programEnum = Class.forName("net.irisshaders.iris.api.v0.IrisProgram");
+				java.lang.invoke.MethodHandles.Lookup lookup = java.lang.invoke.MethodHandles.publicLookup();
+				java.lang.invoke.MethodHandle getInstance = lookup.findStatic(apiClass, "getInstance",
+					java.lang.invoke.MethodType.methodType(apiClass));
+				java.lang.invoke.MethodHandle assignVirtual = lookup.findVirtual(apiClass, "assignPipeline",
+					java.lang.invoke.MethodType.methodType(void.class, com.mojang.blaze3d.pipeline.RenderPipeline.class, programEnum));
+				Object apiInstance = getInstance.invoke();
+				// Bind the receiver so callers just pass (pipeline, programEnumValue).
+				assign = assignVirtual.bindTo(apiInstance);
+				IRIS_ASSIGN_PIPELINE = assign;
+				IRIS_PROGRAM_ENUM = programEnum;
+			}
+			Object programValue = IRIS_PROGRAM_CONSTANTS.computeIfAbsent(programName, name -> {
+				try {
+					@SuppressWarnings({"unchecked", "rawtypes"})
+					Object v = Enum.valueOf((Class<? extends Enum>) IRIS_PROGRAM_ENUM, name);
+					return v;
+				} catch (Throwable ignored) {
+					return null;
+				}
+			});
+			if (programValue == null) {
+				return;
+			}
+			assign.invoke(pipeline, programValue);
+		} catch (Throwable t) {
+			// One-shot disable: if registration fails, stop trying. Pipelines still render correctly
+			// without Iris patching (just may look wrong under shader packs, which is the pre-fix
+			// state — no worse than before).
+			IRIS_REGISTRATION_FAILED = true;
+		}
+	}
+
 	private WaypointWorldRenderer() {
 	}
 
@@ -1028,6 +1086,7 @@ public final class WaypointWorldRenderer {
 				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
 				.withDepthWrite(false)
 				.build();
+			tryAssignIrisProgram(pipeline, "LINES");
 
 			RenderSetup setup = RenderSetup.builder(pipeline)
 				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
@@ -1063,6 +1122,7 @@ public final class WaypointWorldRenderer {
 				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
 				.withDepthWrite(false)
 				.build();
+			tryAssignIrisProgram(pipeline, "BASIC");
 
 			RenderSetup setup = RenderSetup.builder(pipeline)
 				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
@@ -1098,6 +1158,7 @@ public final class WaypointWorldRenderer {
 				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
 				.withDepthWrite(false)
 				.build();
+			tryAssignIrisProgram(pipeline, "BASIC");
 
 			RenderSetup setup = RenderSetup.builder(pipeline)
 				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
@@ -1133,6 +1194,7 @@ public final class WaypointWorldRenderer {
 				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
 				.withDepthWrite(false)
 				.build();
+			tryAssignIrisProgram(pipeline, "BASIC");
 
 			RenderSetup setup = RenderSetup.builder(pipeline)
 				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
@@ -1168,6 +1230,7 @@ public final class WaypointWorldRenderer {
 				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
 				.withDepthWrite(false)
 				.build();
+			tryAssignIrisProgram(pipeline, "LINES");
 
 			RenderSetup setup = RenderSetup.builder(pipeline)
 				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
@@ -1203,6 +1266,7 @@ public final class WaypointWorldRenderer {
 				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
 				.withDepthWrite(false)
 				.build();
+			tryAssignIrisProgram(pipeline, "BASIC");
 
 			RenderSetup setup = RenderSetup.builder(pipeline)
 				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)

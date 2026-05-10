@@ -165,6 +165,7 @@ public final class WaypointStylistScreen extends Screen {
 				case TEXT -> "Text";
 				case ICON -> "Icon";
 				case INITIAL -> "Initial";
+				case STYLIST -> "Stylist";
 			}),
 			(cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL
 		);
@@ -340,7 +341,7 @@ public final class WaypointStylistScreen extends Screen {
 				saveAfterChange();
 			},
 			0.5f,
-			4.0f,
+			5.0f,
 			0.1f,
 			v -> Component.literal(String.format(Locale.ROOT, "Total Scale: %.1f", v)),
 			true

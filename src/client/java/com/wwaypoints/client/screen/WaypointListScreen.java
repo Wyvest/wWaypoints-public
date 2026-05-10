@@ -1920,12 +1920,13 @@ private long lastDirtyAtMs;
 			detailsScrollTop,
 			Math.max(0, detailsScrollWidth),
 			btnH,
-			List.of(Waypoint.LabelType.INITIAL, Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON),
+			List.of(Waypoint.LabelType.INITIAL, Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.STYLIST),
 			normalizeLabelType(getCurrentEditLabelType()),
 			v -> "Label Type: " + switch (v) {
 				case TEXT -> "Text";
 				case ICON -> "Icon";
 				case INITIAL -> "Initial";
+				case STYLIST -> "Stylist";
 				default -> "Initial";
 			},
 			v -> setEditLabelType(normalizeLabelType(v)),
@@ -7751,6 +7752,7 @@ private long lastDirtyAtMs;
 			propertiesHeaderWidget.active = false;
 		}
 
+		boolean stylistDriven = labelType == Waypoint.LabelType.STYLIST;
 		boolean showIconMode = labelType == Waypoint.LabelType.ICON;
 		iconButton.visible = showIconMode;
 		iconButton.active = showIconMode && labelEnabled;
@@ -7767,18 +7769,18 @@ private long lastDirtyAtMs;
 		outlineThicknessSlider.active = showBlockThickness && blockEnabled;
 		outlineThicknessSlider.refresh();
 
-		boolean showIconScale = !groupSelected && showQuickLabelScale;
+		boolean showIconScale = !groupSelected && showQuickLabelScale && !stylistDriven;
 		iconScaleSlider.visible = showIconScale;
 		iconScaleSlider.active = showIconScale && labelEnabled;
 		iconScaleSlider.refresh();
 
 		if (showDistanceRow != null) {
-			showDistanceRow.visible = showQuickShowDistance;
-			showDistanceRow.active = showQuickShowDistance && labelEnabled && !selectionLocked;
+			showDistanceRow.visible = showQuickShowDistance && !stylistDriven;
+			showDistanceRow.active = showDistanceRow.visible && labelEnabled && !selectionLocked;
 		}
 
 		if (labelFadeRangeSlider != null) {
-			boolean showFade = showQuickLabelFadeRange && !groupSelected;
+			boolean showFade = showQuickLabelFadeRange && !groupSelected && !stylistDriven;
 			labelFadeRangeSlider.visible = showFade;
 			labelFadeRangeSlider.active = showFade && labelEnabled && !selectionLocked;
 		}

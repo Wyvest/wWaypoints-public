@@ -13101,6 +13101,7 @@ private static String normalizePlayerToken(String raw) {
 			case TEXT -> "Text";
 			case ICON -> "Icon";
 			case INITIAL -> "Initial";
+			case STYLIST -> "Stylist";
 		};
 	}
 

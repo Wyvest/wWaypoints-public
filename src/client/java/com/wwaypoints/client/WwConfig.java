@@ -314,7 +314,7 @@ public class WwConfig {
 	/** Scale multiplier for main label content (text/icon) inside the label box. */
 	public float labelContentScale = 1.0f;
 	/** Scale multiplier for distance text inside the distance box. */
-	public float distanceContentScale = 0.80f;
+	public float distanceContentScale = 0.82f;
 	/** Label height above waypoint, in blocks */
 	public float labelEyeOffset = 2.6000001f;
 	/** Group member render distance cutoff, in blocks */

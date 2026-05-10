@@ -7,12 +7,13 @@ import net.fabricmc.api.Environment;
 
 @Environment(EnvType.CLIENT)
 public class LabelComposition {
-   public static final int CURRENT_SCHEMA_VERSION = 1;
-   public int schemaVersion = 1;
-   public List<String> layerOrder = new ArrayList<>(List.of("icon", "text", "distance"));
+   public static final int CURRENT_SCHEMA_VERSION = 2;
+   public int schemaVersion = 2;
+   public List<String> layerOrder = new ArrayList<>(List.of("icon", "text", "distance", "shape"));
    public IconElement icon = null;
    public TextElement text = null;
    public DistanceElement distance = null;
+   public ShapeElement shape = null;
    public float groupOffsetX = 0.0F;
    public float groupOffsetY = 0.0F;
 
@@ -21,6 +22,7 @@ public class LabelComposition {
          case "icon" -> this.icon;
          case "text" -> this.text;
          case "distance" -> this.distance;
+         case "shape" -> this.shape;
          default -> null;
       };
    }
@@ -37,6 +39,10 @@ public class LabelComposition {
          }
 
          if (el instanceof DistanceElement de && de.visible) {
+            return true;
+         }
+
+         if (el instanceof ShapeElement se && se.visible) {
             return true;
          }
       }

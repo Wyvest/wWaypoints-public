@@ -149,6 +149,7 @@ public final class HopliteAppearanceScreen extends Screen {
 					case TEXT -> "Text";
 					case ICON -> "Icon";
 					case INITIAL -> "Initial";
+					case STYLIST -> "Stylist";
 					case NONE -> "None";
 				},
 				v -> {

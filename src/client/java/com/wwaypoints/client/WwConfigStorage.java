@@ -491,7 +491,7 @@ public class WwConfigStorage {
 				}
 			}
 			if (sizePx != null && sizePx > 0.0f) {
-				cfg.iconScale = Math.max(0.5f, Math.min(4.0f, sizePx / 31.0f));
+				cfg.iconScale = Math.max(0.5f, Math.min(5.0f, sizePx / 31.0f));
 			}
 		}
 		if (!obj.has("labelBgPad") && obj.has("debugLabelBgPad")) {
@@ -613,7 +613,7 @@ public class WwConfigStorage {
 			cfg.labelContentScale = 1.0f;
 		}
 		if (cfg.distanceContentScale <= 0.0f || cfg.distanceContentScale > 3.0f) {
-			cfg.distanceContentScale = 0.80f;
+			cfg.distanceContentScale = 0.82f;
 		}
 
 		if (!Float.isFinite(cfg.labelFadeOutRange) || cfg.labelFadeOutRange < 0.0f || cfg.labelFadeOutRange > 1000.0f) {

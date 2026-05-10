@@ -1,0 +1,35 @@
+package com.wwaypoints.client.label.compose;
+
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+
+@Environment(EnvType.CLIENT)
+public class ShapeElement {
+   public boolean visible = true;
+   public ShapeElement.Type type = ShapeElement.Type.SQUARE;
+   public float offsetX = 0.0F;
+   public float offsetY = 0.0F;
+   public float scaleX = 1.0F;
+   public float scaleY = 1.0F;
+   public int rotationDeg = 0;
+   public int fillRgb = 0xFFFFFF;
+   public int fillOpacityPercent = 100;
+   public boolean outlineEnabled = true;
+   public int outlineRgb = 0x000000;
+   public int outlineOpacityPercent = 100;
+   public int outlineThicknessPercent = 10;
+   public ElementStyle style = new ElementStyle();
+   public AngleVisibility angleVisibility = new AngleVisibility();
+
+   public ShapeElement() {
+      this.style.backgroundEnabled = false;
+   }
+
+   @Environment(EnvType.CLIENT)
+   public static enum Type {
+      SQUARE,
+      CIRCLE,
+      DIAMOND,
+      TRIANGLE;
+   }
+}

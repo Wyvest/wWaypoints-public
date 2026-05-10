@@ -67,7 +67,8 @@ public class Waypoint {
 		NONE,
 		TEXT,
 		ICON,
-		INITIAL
+		INITIAL,
+		STYLIST
 	}
 
 	public enum IconLabelMode {

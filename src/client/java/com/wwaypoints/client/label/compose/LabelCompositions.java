@@ -99,6 +99,7 @@ public final class LabelCompositions {
          c.icon = copyIcon(src.icon);
          c.text = copyText(src.text);
          c.distance = copyDist(src.distance);
+         c.shape = copyShape(src.shape);
          return c;
       }
    }
@@ -139,6 +140,7 @@ public final class LabelCompositions {
          n.visible = e.visible;
          n.source = e.source;
          n.iconId = e.iconId;
+         n.customIconFile = e.customIconFile;
          n.capitalizeInitial = e.capitalizeInitial;
          n.squareBackground = e.squareBackground;
          n.offsetX = e.offsetX;
@@ -178,6 +180,30 @@ public final class LabelCompositions {
          n.offsetX = e.offsetX;
          n.offsetY = e.offsetY;
          n.scale = e.scale;
+         n.style = copyStyle(e.style);
+         n.angleVisibility = copyAngle(e.angleVisibility);
+         return n;
+      }
+   }
+
+   private static ShapeElement copyShape(ShapeElement e) {
+      if (e == null) {
+         return null;
+      } else {
+         ShapeElement n = new ShapeElement();
+         n.visible = e.visible;
+         n.type = e.type;
+         n.offsetX = e.offsetX;
+         n.offsetY = e.offsetY;
+         n.scaleX = e.scaleX;
+         n.scaleY = e.scaleY;
+         n.rotationDeg = e.rotationDeg;
+         n.fillRgb = e.fillRgb;
+         n.fillOpacityPercent = e.fillOpacityPercent;
+         n.outlineEnabled = e.outlineEnabled;
+         n.outlineRgb = e.outlineRgb;
+         n.outlineOpacityPercent = e.outlineOpacityPercent;
+         n.outlineThicknessPercent = e.outlineThicknessPercent;
          n.style = copyStyle(e.style);
          n.angleVisibility = copyAngle(e.angleVisibility);
          return n;

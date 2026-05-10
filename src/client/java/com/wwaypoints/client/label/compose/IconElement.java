@@ -8,6 +8,7 @@ public class IconElement {
    public boolean visible = true;
    public IconElement.Source source = IconElement.Source.FIRST_LETTER;
    public String iconId = "minecraft:grass_block";
+   public String customIconFile = "";
    public boolean capitalizeInitial = true;
    public boolean squareBackground = true;
    public float offsetX = 0.0F;
@@ -19,6 +20,7 @@ public class IconElement {
    @Environment(EnvType.CLIENT)
    public static enum Source {
       BLOCK,
-      FIRST_LETTER;
+      FIRST_LETTER,
+      CUSTOM;
    }
 }

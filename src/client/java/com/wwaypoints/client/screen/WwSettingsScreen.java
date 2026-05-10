@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import com.google.gson.Gson;
 import com.wwaypoints.wWaypointsClient;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.Waypoint;
@@ -25,9 +26,11 @@ import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -85,6 +88,13 @@ import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 @Environment(EnvType.CLIENT)
 public class WwSettingsScreen extends Screen {
+   private static final Gson COMPOSER_UNDO_GSON = new Gson();
+   private static final int COMPOSER_UNDO_LIMIT = 80;
+   private static final float COMPOSER_ELEMENT_SCALE_MAX = 5.0F;
+   private static final float COMPOSER_LABEL_HEIGHT_MIN_BLOCKS = 1.0F;
+   private static final float COMPOSER_LABEL_HEIGHT_MAX_BLOCKS = 3.0F;
+   private static final float COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS = 2.5F;
+   private static final float COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK = 32.0F;
    private static final int ACCENT = -11756801;
    private static final int ACCENT_DIM = -2142463233;
    private static final int TEXT_MUTED = -4208688;
@@ -214,9 +224,9 @@ public class WwSettingsScreen extends Screen {
    private final Waypoint stylistPreviewWaypoint = new Waypoint(
       "stylist_preview", BlockPos.ZERO, "wWaypoint", 16777215, "minecraft:grass_block", false, Waypoint.Type.NORMAL
    );
-   private float stylistPreviewHueDeg = 210.0F;
-   private float stylistPreviewS = 0.65F;
-   private float stylistPreviewV = 0.85F;
+   private float stylistPreviewHueDeg = 209.0F;
+   private float stylistPreviewS = 0.70F;
+   private float stylistPreviewV = 1.0F;
    private boolean stylistPreviewColorDirty;
    private long stylistLastPreviewColorChangeAtMs;
    private int stylistLeftX;
@@ -254,6 +264,13 @@ public class WwSettingsScreen extends Screen {
    private String composerSelectedKind = "";
    private final LinkedHashSet<String> composerSelection = new LinkedHashSet<>();
    private boolean composerDragActive;
+   private final Deque<LabelComposition> composerUndoStack = new ArrayDeque<>();
+   private final Deque<LabelComposition> composerRedoStack = new ArrayDeque<>();
+   private LabelComposition composerUndoBaseline;
+   private String composerUndoBaselineKey = "";
+   private boolean composerUndoTransactionActive;
+   private LabelComposition composerUndoTransactionBefore;
+   private String composerUndoTransactionBeforeKey = "";
    private boolean composerSelectionNeedsInitOnRelease;
    private double composerDragStartMx;
    private double composerDragStartMy;
@@ -281,6 +298,8 @@ public class WwSettingsScreen extends Screen {
    private double composerResizeOutX;
    private double composerResizeOutY;
    private double composerResizeStartProj;
+   private double composerResizeStartCenterWorldX;
+   private double composerResizeStartCenterWorldY;
    private boolean composerMarqueeActive;
    private boolean composerMarqueeAdditive;
    private double composerMarqueeStartX;
@@ -301,6 +320,16 @@ public class WwSettingsScreen extends Screen {
    private int composerPreviewDistIdx = 0;
    private float composerCanvasScale = 2.0F;
    private float composerCanvasZoom = 1.0F;
+   private float composerCanvasPanX = 0.0F;
+   private float composerCanvasPanY = 0.0F;
+   private boolean composerPanActive;
+   private double composerPanStartMx;
+   private double composerPanStartMy;
+   private float composerPanStartX;
+   private float composerPanStartY;
+   private boolean composerLabelHeightDragActive;
+   private double composerLabelHeightDragStartY;
+   private float composerLabelHeightDragStartValue;
    private boolean composerCheckerboard = true;
    private boolean composerCenterGuides = true;
    private long composerColorPreviewAnimMs = 0L;
@@ -381,7 +410,7 @@ public class WwSettingsScreen extends Screen {
          case GENERAL -> "General";
          case KEYBINDS -> "Controls";
          case WAYPOINTS_LABEL_STYLIST -> "Label Stylist";
-         case WAYPOINTS -> "Waypoints";
+         case WAYPOINTS -> "Defaults";
          default -> page.label;
          case HOPLITE -> "Integrations";
          case IMPORT -> "Data";
@@ -411,10 +440,7 @@ public class WwSettingsScreen extends Screen {
 
    private static List<WwSettingsScreen.TabDef> tabsFor(WwSettingsScreen.Page sidebarPage) {
       return switch (sidebarPage) {
-         case WAYPOINTS -> List.of(
-            new WwSettingsScreen.TabDef("Defaults", WwSettingsScreen.Page.DEFAULTS_SINGLE),
-            new WwSettingsScreen.TabDef("Quick", WwSettingsScreen.Page.QUICK_SETTINGS)
-         );
+         case WAYPOINTS -> List.of(new WwSettingsScreen.TabDef("Defaults", WwSettingsScreen.Page.DEFAULTS_SINGLE));
          case HOPLITE -> List.of(
             new WwSettingsScreen.TabDef("Templates", WwSettingsScreen.Page.TEMPLATES),
             new WwSettingsScreen.TabDef("Hoplite", WwSettingsScreen.Page.HOPLITE),
@@ -1187,6 +1213,19 @@ public class WwSettingsScreen extends Screen {
                }
             }
 
+            if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 2) {
+               WwConfig cfg = wWaypointsClient.getConfig();
+               if (cfg != null && cfg.defaultLabelComposition != null && this.composerCanvasInnerContains(scaled.x(), scaled.y())) {
+                  this.closeComposerContextMenu();
+                  this.composerPanActive = true;
+                  this.composerPanStartMx = scaled.x();
+                  this.composerPanStartMy = scaled.y();
+                  this.composerPanStartX = this.composerCanvasPanX;
+                  this.composerPanStartY = this.composerCanvasPanY;
+                  return true;
+               }
+            }
+
             if (!this.isSearchActive()
                && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
                && scaled.button() == 0
@@ -1196,7 +1235,7 @@ public class WwSettingsScreen extends Screen {
                && scaled.y() >= this.composerZoomBadgeRect[1]
                && scaled.y() <= this.composerZoomBadgeRect[1] + this.composerZoomBadgeRect[3]) {
                if (doubleClick) {
-                  this.composerCanvasZoom = 1.0F;
+                  this.composerResetCanvasView();
                   this.closeComposerContextMenu();
                   return true;
                } else if (this.composerContextMenuActive()) {
@@ -1259,7 +1298,7 @@ public class WwSettingsScreen extends Screen {
 
                if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
                   WwConfig cfg = wWaypointsClient.getConfig();
-                  boolean colorEditable = cfg != null && cfg.colorLabels;
+                  boolean colorEditable = cfg != null && cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
                   if (this.stylistHitSv(scaled.x(), scaled.y())) {
                      GlassyDropdown.closeAnyMenu();
                      if (colorEditable) {
@@ -1355,7 +1394,15 @@ public class WwSettingsScreen extends Screen {
                      LabelComposition comp = cfgx.defaultLabelComposition;
                      this.composerComputeElementRects(cfgx, comp);
                      boolean shift = isShiftDown();
+                     if (this.composerHitLabelHeightGuide(cfgx, scaled.x(), scaled.y())) {
+                        this.composerBeginUndoTransaction(cfgx);
+                        this.composerLabelHeightDragActive = true;
+                        this.composerLabelHeightDragStartY = scaled.y();
+                        this.composerLabelHeightDragStartValue = cfgx.labelEyeOffset;
+                        return true;
+                     }
                      if (this.composerSelectionSize() >= 2 && this.composerHitGroupHandle(scaled.x(), scaled.y())) {
+                        this.composerBeginUndoTransaction(cfgx);
                         this.composerBeginGroupResize(cfgx, comp, scaled.x(), scaled.y());
                         return true;
                      }
@@ -1365,6 +1412,7 @@ public class WwSettingsScreen extends Screen {
                         Object primaryEl = this.composerElementForKind(comp, primary);
                         int handleIdx = this.composerHitSelectedHandleIndex(scaled.x(), scaled.y());
                         if (primaryEl != null && handleIdx >= 0) {
+                           this.composerBeginUndoTransaction(cfgx);
                            this.composerResizeActive = true;
                            this.composerResizeHandleIdx = handleIdx;
                            this.composerResizeStartScale = this.composerElementScale(primaryEl);
@@ -1381,6 +1429,21 @@ public class WwSettingsScreen extends Screen {
                            this.composerResizeStartProj = startR;
                            this.composerResizeStartHalfW = this.composerElScreenWF[idx] * 0.5F;
                            this.composerResizeStartHalfH = this.composerElScreenHF[idx] * 0.5F;
+                           float previewScale = Math.max(0.01F, this.composerPreviewScale(cfgx));
+                           this.composerResizeStartCenterWorldX = (centerX - this.composerCanvasViewCenterX()) / previewScale;
+                           this.composerResizeStartCenterWorldY = (centerY - this.composerCanvasViewCenterY(cfgx)) / previewScale;
+                           Map<String, Float> startNatY = this.composerNaturalYWorld(cfgx, comp);
+                           for (int i = 0; i < 4; i++) {
+                              String kindK = this.composerKindForIndex(i);
+                              Object elK = this.composerElementForKind(comp, kindK);
+                              this.composerResizeStartScaleMulti[i] = elK != null ? this.composerElementScale(elK) : 1.0F;
+                              this.composerResizeStartScaleMultiY[i] = elK != null ? this.composerElementScaleY(elK) : 1.0F;
+                              this.composerResizeStartOffX[i] = elK != null ? this.composerOffsetX(elK) : 0.0F;
+                              this.composerResizeStartOffY[i] = elK != null ? this.composerOffsetY(elK) : 0.0F;
+                              Float natY = startNatY.get(kindK);
+                              this.composerResizeStartWorldX[i] = comp.groupOffsetX + this.composerResizeStartOffX[i];
+                              this.composerResizeStartWorldY[i] = (natY != null ? natY : 0.0F) + comp.groupOffsetY + this.composerResizeStartOffY[i];
+                           }
                            return true;
                         }
                      }
@@ -1416,6 +1479,7 @@ public class WwSettingsScreen extends Screen {
                      }
 
                      if (this.composerSelectionContains(hit)) {
+                        this.composerBeginUndoTransaction(cfgx);
                         this.composerBeginGroupDrag(comp, scaled.x(), scaled.y());
                      }
 
@@ -1539,11 +1603,20 @@ public class WwSettingsScreen extends Screen {
                return true;
             }
          } else {
-            if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
+            if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && (scaled.button() == 0 || scaled.button() == 2)) {
+               if (scaled.button() == 2 && this.composerPanActive) {
+                  this.composerPanActive = false;
+                  return true;
+               }
+               if (scaled.button() != 0) {
+                  return this.runWithScrollableWidgetsDisabledIfOutside(scaled.y(), () -> super.mouseReleased(scaled));
+               }
                boolean wasComposerDrag = this.composerDragActive;
                boolean wasComposerResize = this.composerResizeActive;
+               boolean wasHeightDrag = this.composerLabelHeightDragActive;
                this.composerDragActive = false;
                this.composerResizeActive = false;
+               this.composerLabelHeightDragActive = false;
                this.composerResizeHandleIdx = -1;
                this.composerSnapGX = Float.NaN;
                this.composerSnapGY = Float.NaN;
@@ -1570,10 +1643,11 @@ public class WwSettingsScreen extends Screen {
                this.composerLayerDragActive = false;
                this.composerLayerDragKind = "";
                this.composerLayerDragMoved = false;
-               if (wasComposerDrag || wasComposerResize) {
+               if (wasComposerDrag || wasComposerResize || wasHeightDrag) {
                   WwConfig cfg = wWaypointsClient.getConfig();
                   LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
                   if (cfg != null && comp != null) {
+                     this.composerEndUndoTransaction(cfg);
                      this.composerSave(cfg, comp);
                   }
                }
@@ -1641,9 +1715,20 @@ public class WwSettingsScreen extends Screen {
                }
             }
 
+            if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 2 && this.composerPanActive) {
+               this.composerCanvasPanX = this.composerPanStartX + (float)(scaled.x() - this.composerPanStartMx);
+               this.composerCanvasPanY = this.composerPanStartY + (float)(scaled.y() - this.composerPanStartMy);
+               return true;
+            }
+
             if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
                WwConfig cfg = wWaypointsClient.getConfig();
                if (cfg != null && cfg.defaultLabelComposition != null) {
+                  if (this.composerLabelHeightDragActive) {
+                     this.composerUpdateLabelHeightDrag(cfg, scaled.y());
+                     return true;
+                  }
+
                   if (this.composerMarqueeActive) {
                      this.composerMarqueeCurX = scaled.x();
                      this.composerMarqueeCurY = scaled.y();
@@ -1682,7 +1767,7 @@ public class WwSettingsScreen extends Screen {
 
             if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
                WwConfig cfg = wWaypointsClient.getConfig();
-               boolean colorEditable = cfg != null && cfg.colorLabels;
+               boolean colorEditable = cfg != null && cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
                if (!colorEditable && (this.stylistHsvDragSv || this.stylistHsvDragHue)) {
                   this.stylistHsvDragSv = false;
                   this.stylistHsvDragHue = false;
@@ -1782,6 +1867,14 @@ public class WwSettingsScreen extends Screen {
             WwConfig cfg = wWaypointsClient.getConfig();
             LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
             if (cfg != null && comp != null) {
+               if (isCtrlDown() && event.key() == 90) {
+                  boolean changed = isShiftDown() ? this.composerRedo(cfg) : this.composerUndo(cfg);
+                  if (changed) {
+                     this.init();
+                  }
+                  return true;
+               }
+
                if (event.key() == 256 && this.composerContextMenuActive()) {
                   this.closeComposerContextMenu();
                   return true;
@@ -2917,7 +3010,7 @@ public class WwSettingsScreen extends Screen {
             AbstractSliderButton totalScale = new WwSettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> d.iconScale != null ? d.iconScale : stylistTotalScale, v -> {
                d.iconScale = v;
                wWaypointsClient.saveConfig();
-            }, 0.5F, 4.0F, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), stylistTotalScale);
+            }, 0.5F, 5.0F, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), stylistTotalScale);
             y = this.addSettingRow(y, btnH, rowGap, "Total scale", null, totalScale);
          }
 
@@ -3132,7 +3225,7 @@ public class WwSettingsScreen extends Screen {
             AbstractSliderButton totalScale = new WwSettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> d.iconScale != null ? d.iconScale : stylistTotalScalex, v -> {
                d.iconScale = v;
                wWaypointsClient.saveConfig();
-            }, 0.5F, 4.0F, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), stylistTotalScalex);
+            }, 0.5F, 5.0F, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), stylistTotalScalex);
             y = this.addSettingRow(y, btnH, rowGap, "Total scale", null, totalScale);
             if ((kind == WwSettingsScreen.DefaultsKind.SINGLE || kind == WwSettingsScreen.DefaultsKind.CLUMP) && cfg != null) {
                float globalLabelHeight = cfg.labelEyeOffset;
@@ -3144,7 +3237,7 @@ public class WwSettingsScreen extends Screen {
                   }
 
                   wWaypointsClient.saveConfig();
-               }, 0.0F, 10.0F, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), globalLabelHeight);
+               }, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), globalLabelHeight);
                y = this.addSettingRow(y, btnH, rowGap, "Label height", "Overrides the global Label height for this type.", labelHeight);
                float rawGlobalFadeStart = cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F;
                float rawGlobalFadeEnd = cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F;
@@ -3863,34 +3956,26 @@ public class WwSettingsScreen extends Screen {
                this.composerPropsTitleY = chkH;
                this.composerPropsTitleW = this.composerPropsPanelW - 16;
                chkH += 42;
-               chkH = this.composerAddControlRow(
-                  chkH, rowH, rowGap, "Scale curve", null, new GlassyButton(0, 0, 10, rowH, Component.literal("Open…"), () -> {
-                     if (this.minecraft != null) {
-                        this.minecraft.setScreen(new LabelScaleCurveScreen(this, cfg));
-                     }
-                  })
-               );
-               chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Color labels", null, new GlassyToggle(0, 0, 48, rowH, () -> cfg.colorLabels, v -> {
-                  cfg.colorLabels = v;
-                  this.composerColorPreviewAnimMs = System.currentTimeMillis();
-                  this.composerColorPreviewAnimExpanding = v;
-                  this.composerSave(cfg, comp);
-                  this.init();
-               }));
-               if (cfg.colorLabels) {
+               if (this.composerHasPreviewColorUsers(comp)) {
                   labelW = this.composerPropsPanelX + 8;
                   toggleX = this.composerPropsPanelW - 16;
                   final int pickerX = labelW;
                   final int pickerW = toggleX;
-                  final int hueH = 12;
-                  final int pickerGap = 4;
-                  final int svSize = Math.min(pickerW - 24, 110);
-                  final int svOffsetX = (pickerW - svSize) / 2 + 8;
-                  final int widgetH = svSize + pickerGap + hueH;
+                  final int pickerGap = 6;
+                  final int hueW = 12;
+                  final int swatchSize = Math.max(14, rowH - 2);
+                  final int hexH = rowH;
+                  final int svSize = Math.min(Math.max(80, pickerW - hueW - pickerGap - 24), 128);
+                  final int pickerInnerW = svSize + pickerGap + hueW;
+                  final int svOffsetX = Math.max(0, (pickerW - pickerInnerW) / 2);
+                  final int hueOffsetX = svOffsetX + svSize + pickerGap;
+                  final int hexY = svSize + pickerGap;
+                  final int widgetH = svSize;
                   this.addRowText(chkH, "Preview Color", null, this.composerPropsPanelX + 8, this.composerPropsPanelW - 16, 12);
                   chkH += 14;
                   final long animStart = this.composerColorPreviewAnimMs;
-                  final boolean animExpanding = this.composerColorPreviewAnimExpanding;
+                  final boolean animExpanding = true;
+                  final EditBox[] previewHexBox = new EditBox[1];
                   this.addRenderableWidget(
                      new AbstractWidget(pickerX, chkH, pickerW, widgetH, Component.empty()) {
                         private boolean draggingSv = false;
@@ -3905,9 +3990,8 @@ public class WwSettingsScreen extends Screen {
                               int bx = this.getX();
                               int by = this.getY();
                               int svX = bx + svOffsetX;
-                              int hueY = by + svSize + pickerGap;
+                              int hueX = bx + hueOffsetX;
                               g.enableScissor(bx, by, bx + pickerW, by + visibleH);
-                              // SV square
                               int hueRgb = ColorUtil.hsvToRgb(WwSettingsScreen.this.stylistPreviewHueDeg, 1.0F, 1.0F) & 0xFFFFFF;
                               g.fill(svX, by, svX + svSize, by + svSize, 0xFF000000 | hueRgb);
                               int strips = Math.min(64, svSize);
@@ -3921,22 +4005,19 @@ public class WwSettingsScreen extends Screen {
                               }
                               g.fillGradient(svX, by, svX + svSize, by + svSize, 0, 0xFF000000);
                               g.renderOutline(svX, by, svSize, svSize, 0x80808080);
-                              // SV marker
                               int selX = svX + Math.round(Mth.clamp(WwSettingsScreen.this.stylistPreviewS, 0.0F, 1.0F) * (svSize - 1));
                               int selY = by + Math.round(Mth.clamp(1.0F - WwSettingsScreen.this.stylistPreviewV, 0.0F, 1.0F) * (svSize - 1));
                               g.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
                               g.fill(selX - 2, selY - 2, selX + 3, selY + 3, 0xFF000000);
-                              // Horizontal hue bar (per-pixel columns)
-                              for (int i = 0; i < pickerW; i++) {
-                                 float hueDeg = (float)i / Math.max(1, pickerW - 1) * 360.0F;
+                              for (int i = 0; i < svSize; i++) {
+                                 float hueDeg = (float)i / Math.max(1, svSize - 1) * 360.0F;
                                  int rgb = ColorUtil.hsvToRgb(hueDeg, 1.0F, 1.0F) & 0xFFFFFF;
-                                 g.fill(bx + i, hueY, bx + i + 1, hueY + hueH, 0xFF000000 | rgb);
+                                 g.fill(hueX, by + i, hueX + hueW, by + i + 1, 0xFF000000 | rgb);
                               }
-                              g.renderOutline(bx, hueY, pickerW, hueH, 0x80808080);
-                              // Hue marker (vertical line)
-                              int hueSelX = bx + Math.round(Mth.clamp(WwSettingsScreen.this.stylistPreviewHueDeg / 360.0F, 0.0F, 1.0F) * (pickerW - 1));
-                              g.fill(hueSelX - 1, hueY - 2, hueSelX + 2, hueY + hueH + 2, 0xFFFFFFFF);
-                              g.fill(hueSelX, hueY - 1, hueSelX + 1, hueY + hueH + 1, 0xFF000000);
+                              g.renderOutline(hueX, by, hueW, svSize, 0x80808080);
+                              int hueSelY = by + Math.round(Mth.clamp(WwSettingsScreen.this.stylistPreviewHueDeg / 360.0F, 0.0F, 1.0F) * (svSize - 1));
+                              g.fill(hueX - 2, hueSelY - 1, hueX + hueW + 2, hueSelY + 2, 0xFFFFFFFF);
+                              g.fill(hueX - 1, hueSelY, hueX + hueW + 1, hueSelY + 1, 0xFF000000);
                               g.disableScissor();
                            }
                         }
@@ -3949,16 +4030,17 @@ public class WwSettingsScreen extends Screen {
                               WwSettingsScreen.this.stylistPreviewS = (float)Mth.clamp((mx - svX) / Math.max(1, svSize), 0.0, 1.0);
                               WwSettingsScreen.this.stylistPreviewV = 1.0F - (float)Mth.clamp((my - by) / Math.max(1, svSize), 0.0, 1.0);
                            } else if (this.draggingHue) {
-                              WwSettingsScreen.this.stylistPreviewHueDeg = (float)Mth.clamp((mx - bx) / Math.max(1, pickerW), 0.0, 1.0) * 360.0F;
+                              WwSettingsScreen.this.stylistPreviewHueDeg = (float)Mth.clamp((my - by) / Math.max(1, svSize - 1), 0.0, 1.0) * 360.0F;
                            }
                            WwSettingsScreen.this.stylistOnPreviewColorChanged();
+                           WwSettingsScreen.this.composerSetPreviewHexValue(previewHexBox[0]);
                         }
 
                         public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
                            if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
                               int svX = this.getX() + svOffsetX;
-                              int hueY = this.getY() + svSize + pickerGap;
-                              if (event.y() >= hueY && event.y() < hueY + hueH) {
+                              int hueX = this.getX() + hueOffsetX;
+                              if (event.x() >= hueX && event.x() < hueX + hueW && event.y() >= this.getY() && event.y() < this.getY() + svSize) {
                                  this.draggingHue = true;
                               } else if (event.x() >= svX && event.x() < svX + svSize && event.y() >= this.getY() && event.y() < this.getY() + svSize) {
                                  this.draggingSv = true;
@@ -3989,7 +4071,42 @@ public class WwSettingsScreen extends Screen {
                         }
                      }
                   );
-                  chkH += widgetH + rowGap;
+                  int hexBoxY = chkH + hexY;
+                  int swatchX = pickerX + svOffsetX;
+                  int swatchY = hexBoxY + Math.max(0, (hexH - swatchSize) / 2);
+                  this.addRenderableWidget(new AbstractWidget(swatchX, swatchY, swatchSize, swatchSize, Component.empty()) {
+                     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+                        int rgb = ColorUtil.hsvToRgb(
+                           WwSettingsScreen.this.stylistPreviewHueDeg,
+                           WwSettingsScreen.this.stylistPreviewS,
+                           WwSettingsScreen.this.stylistPreviewV
+                        ) & 0xFFFFFF;
+                        g.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), 0xFF000000 | rgb);
+                        g.renderOutline(this.getX(), this.getY(), this.getWidth(), this.getHeight(), 0x80FFFFFF);
+                     }
+
+                     protected void updateWidgetNarration(NarrationElementOutput out) {
+                     }
+                  });
+                  EditBox hexBox = new EditBox(
+                     this.font,
+                     swatchX + swatchSize + pickerGap,
+                     hexBoxY,
+                     Math.max(60, pickerInnerW - swatchSize - pickerGap),
+                     hexH,
+                     Component.literal("Preview Hex")
+                  );
+                  hexBox.setHint(Component.literal("#RRGGBB"));
+                  this.composerSetPreviewHexValue(hexBox);
+                  hexBox.setResponder(v -> {
+                     Integer parsed = WwSettingsScreen.parsePreviewRgb(v);
+                     if (parsed != null) {
+                        WwSettingsScreen.this.composerSetPreviewRgb(parsed);
+                     }
+                  });
+                  previewHexBox[0] = hexBox;
+                  this.addRenderableWidget(hexBox);
+                  chkH += widgetH + pickerGap + hexH + rowGap;
                }
 
                chkH += rowH;
@@ -3997,7 +4114,7 @@ public class WwSettingsScreen extends Screen {
                   chkH, rowH, rowGap, "Label height", null, new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> cfg.labelEyeOffset, v -> {
                      cfg.labelEyeOffset = v;
                      this.composerSave(cfg, comp);
-                  }, 0.0F, 10.0F, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f blocks", v)), 2.6F, true)
+                  }, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f blocks", v)), COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS, true)
                );
                chkH += 8;
                chkH = this.composerAddControlRow(
@@ -4038,16 +4155,32 @@ public class WwSettingsScreen extends Screen {
                chkH += 28;
                this.composerComputeElementRects(cfg, comp);
                float[] multiScaleCapturedScale = new float[4];
+               float[] multiScaleCapturedScaleY = new float[4];
                float[] multiScaleCapturedOffX = new float[4];
                float[] multiScaleCapturedOffY = new float[4];
+               float[] multiScaleCapturedWorldX = new float[4];
+               float[] multiScaleCapturedWorldY = new float[4];
+               double[] multiScaleCenterWorld = new double[]{0.0, 0.0};
                float[] multiScaleV = new float[]{1.0F};
                Runnable recaptureMultiScale = () -> {
+                  this.composerComputeElementRects(cfg, comp);
+                  Map<String, Float> natY = this.composerNaturalYWorld(cfg, comp);
+                  float[] b = this.composerSelectionBoundsF();
+                  float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
+                  if (b != null) {
+                     multiScaleCenterWorld[0] = (b[0] + b[2] * 0.5F - this.composerCanvasViewCenterX()) / previewScale;
+                     multiScaleCenterWorld[1] = (b[1] + b[3] * 0.5F - this.composerCanvasViewCenterY(cfg)) / previewScale;
+                  }
                   for (int _si = 0; _si < 4; _si++) {
                      String _sk = this.composerKindForIndex(_si);
                      Object _any = this.composerElementForKind(comp, _sk);
                      multiScaleCapturedScale[_si] = _any != null ? this.composerElementScale(_any) : 1.0F;
+                     multiScaleCapturedScaleY[_si] = _any != null ? this.composerElementScaleY(_any) : 1.0F;
                      multiScaleCapturedOffX[_si] = _any != null ? this.composerOffsetX(_any) : 0.0F;
                      multiScaleCapturedOffY[_si] = _any != null ? this.composerOffsetY(_any) : 0.0F;
+                     Float ny = natY.get(_sk);
+                     multiScaleCapturedWorldX[_si] = comp.groupOffsetX + multiScaleCapturedOffX[_si];
+                     multiScaleCapturedWorldY[_si] = (ny != null ? ny : 0.0F) + comp.groupOffsetY + multiScaleCapturedOffY[_si];
                   }
                   multiScaleV[0] = 1.0F;
                };
@@ -4061,43 +4194,24 @@ public class WwSettingsScreen extends Screen {
                         String kk = this.composerKindForIndex(i);
                         if (!this.composerSelection.contains(kk)) continue;
                         float cs = Math.max(1.0E-4F, multiScaleCapturedScale[i]);
-                        effV = Math.min(effV, 4.0F / cs);
+                        effV = Math.min(effV, COMPOSER_ELEMENT_SCALE_MAX / cs);
                         effV = Math.max(effV, 0.25F / cs);
                      }
                      final float fV = effV;
-                     Map<String, Float> preNat = this.composerNaturalYWorld(cfg, comp);
-
-                     for (int i = 0; i < 4; i++) {
-                        String k = this.composerKindForIndex(i);
-                        Object el = this.composerElementForKind(comp, k);
-                        if (el == null) continue;
-                        if (this.composerSelection.contains(k)) {
-                           this.composerSetElementScale(el, multiScaleCapturedScale[i] * fV);
-                           this.composerSetOffsets(el, multiScaleCapturedOffX[i] * fV, multiScaleCapturedOffY[i] * fV);
-                        } else {
-                           this.composerSetElementScale(el, multiScaleCapturedScale[i]);
-                           this.composerSetOffsets(el, multiScaleCapturedOffX[i], multiScaleCapturedOffY[i]);
-                        }
-                     }
-
-                     Map<String, Float> postNat = this.composerNaturalYWorld(cfg, comp);
-                     for (int i = 0; i < 4; i++) {
-                        String k = this.composerKindForIndex(i);
-                        if (this.composerSelection.contains(k)) continue;
-                        Object el = this.composerElementForKind(comp, k);
-                        if (el == null) continue;
-                        Float pre = preNat.get(k);
-                        Float post = postNat.get(k);
-                        if (pre != null && post != null) {
-                           float shift = pre - post;
-                           if (shift != 0.0F) {
-                              this.composerSetOffsets(el, this.composerOffsetX(el), this.composerOffsetY(el) + shift);
-                           }
-                        }
-                     }
-
+                     this.composerApplySelectionScaleFromSnapshot(
+                        cfg,
+                        comp,
+                        this.composerSelection,
+                        multiScaleCapturedScale,
+                        multiScaleCapturedScaleY,
+                        multiScaleCapturedWorldX,
+                        multiScaleCapturedWorldY,
+                        multiScaleCenterWorld[0],
+                        multiScaleCenterWorld[1],
+                        fV
+                     );
                      this.composerSave(cfg, comp);
-                  }, 0.25F, 4.0F, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "×%.2f", v)), 1.0F
+                  }, 0.25F, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "×%.2f", v)), 1.0F
                ).withLifecycle(recaptureMultiScale, () -> {
                   this.composerSave(cfg, comp);
                   recaptureMultiScale.run();
@@ -4133,19 +4247,27 @@ public class WwSettingsScreen extends Screen {
                         "Scale",
                         null,
                         new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> this.composerElementScale(selected), v -> {
-                           this.composerSetElementScale(selected, v);
+                           this.composerMutatePreservingCenters(cfg, comp, () -> this.composerSetElementScale(selected, v));
                            this.composerSave(cfg, comp);
-                        }, 0.5F, 3.0F, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+                        }, 0.25F, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
                      );
                      chkH += 10;
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Background", null, new GlassyToggle(0, 0, 48, rowH, () -> style.backgroundEnabled, v -> {
-                           style.backgroundEnabled = v;
+                           this.composerMutatePreservingCenters(cfg, comp, () -> style.backgroundEnabled = v);
                            this.composerSave(cfg, comp);
                            this.init();
                         })
                      );
                      if (style.backgroundEnabled) {
+                        chkH = this.composerAddControlRow(
+                           chkH, rowH, rowGap, "Colored Fill", null, new GlassyToggle(0, 0, 48, rowH, () -> style.coloredFill, v -> {
+                              style.coloredFill = v;
+                              this.composerColorPreviewAnimMs = System.currentTimeMillis();
+                              this.composerSave(cfg, comp);
+                              this.init();
+                           })
+                        );
                         chkH = this.composerAddControlRow(
                            chkH, rowH, rowGap, "BG Opacity", null, new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.opacityPercent, v -> {
                               style.opacityPercent = v;
@@ -4154,10 +4276,23 @@ public class WwSettingsScreen extends Screen {
                         );
                         chkH = this.composerAddControlRow(
                            chkH, rowH, rowGap, "Padding", null, new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.paddingPercent, v -> {
-                              style.paddingPercent = v;
+                              this.composerMutatePreservingCenters(cfg, comp, () -> style.paddingPercent = v);
                               this.composerSave(cfg, comp);
                            }, v -> Component.literal(v + "%"), 10)
                         );
+                     }
+                     chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Outline", null, new GlassyToggle(0, 0, 48, rowH, () -> style.outlineEnabled, v -> {
+                        this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineEnabled = v);
+                        this.composerSave(cfg, comp);
+                        this.init();
+                     }));
+                     if (style.outlineEnabled) {
+                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Colored Outline", null, new GlassyToggle(0, 0, 48, rowH, () -> style.coloredOutline, v -> {
+                           style.coloredOutline = v;
+                           this.composerColorPreviewAnimMs = System.currentTimeMillis();
+                           this.composerSave(cfg, comp);
+                           this.init();
+                        }));
                      }
                      chkH += 10;
                      chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new GlassyToggle(0, 0, 48, rowH, () -> style.shadowEnabled, v -> {
@@ -4264,7 +4399,7 @@ public class WwSettingsScreen extends Screen {
                               case TRIANGLE -> "Triangle";
                            },
                            t -> {
-                              shape.type = t != null ? t : ShapeElement.Type.SQUARE;
+                              this.composerMutatePreservingCenters(cfg, comp, () -> shape.type = t != null ? t : ShapeElement.Type.SQUARE);
                               this.composerSave(cfg, comp);
                            }
                         )
@@ -4272,69 +4407,57 @@ public class WwSettingsScreen extends Screen {
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Width", null,
                         new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleX, v -> {
-                           shape.scaleX = Mth.clamp(v, 0.25F, 4.0F);
+                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleX = Mth.clamp(v, 0.25F, COMPOSER_ELEMENT_SCALE_MAX));
                            this.composerSave(cfg, comp);
-                        }, 0.25F, 4.0F, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+                        }, 0.25F, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
                      );
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Height", null,
                         new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleY, v -> {
-                           shape.scaleY = Mth.clamp(v, 0.25F, 4.0F);
+                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleY = Mth.clamp(v, 0.25F, COMPOSER_ELEMENT_SCALE_MAX));
                            this.composerSave(cfg, comp);
-                        }, 0.25F, 4.0F, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+                        }, 0.25F, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
                      );
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Rotate", null,
                         new GlassyButton(0, 0, 10, rowH, Component.literal("↻ 90°"), () -> {
-                           shape.rotationDeg = ((shape.rotationDeg + 90) % 360 + 360) % 360;
+                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.rotationDeg = ((shape.rotationDeg + 90) % 360 + 360) % 360);
                            this.composerSave(cfg, comp);
                         })
                      );
                      chkH += 10;
                      chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Fill color", null,
-                        new GlassyButton(0, 0, 10, rowH,
-                           Component.literal(String.format(Locale.ROOT, "#%06X", shape.fillRgb & 0xFFFFFF)),
-                           () -> {
-                              if (this.minecraft != null) {
-                                 this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Fill color"), shape.fillRgb, rgb -> {
-                                    shape.fillRgb = rgb & 0xFFFFFF;
-                                    this.composerSave(cfg, comp);
-                                 }));
-                              }
-                           }
-                        )
+                        chkH, rowH, rowGap, "Colored Fill", null, new GlassyToggle(0, 0, 48, rowH, () -> shape.coloredFill, v -> {
+                           shape.coloredFill = v;
+                           this.composerColorPreviewAnimMs = System.currentTimeMillis();
+                           this.composerSave(cfg, comp);
+                           this.init();
+                        })
                      );
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Fill opacity", null,
                         new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.fillOpacityPercent, v -> {
                            shape.fillOpacityPercent = v;
                            this.composerSave(cfg, comp);
-                        }, v -> Component.literal(v + "%"), 100)
+                        }, v -> Component.literal(v + "%"), 50)
                      );
                      chkH += 10;
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Outline", null,
                         new GlassyToggle(0, 0, 48, rowH, () -> shape.outlineEnabled, v -> {
-                           shape.outlineEnabled = v;
+                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineEnabled = v);
                            this.composerSave(cfg, comp);
                            this.init();
                         })
                      );
                      if (shape.outlineEnabled) {
                         chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Outline color", null,
-                           new GlassyButton(0, 0, 10, rowH,
-                              Component.literal(String.format(Locale.ROOT, "#%06X", shape.outlineRgb & 0xFFFFFF)),
-                              () -> {
-                                 if (this.minecraft != null) {
-                                    this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Outline color"), shape.outlineRgb, rgb -> {
-                                       shape.outlineRgb = rgb & 0xFFFFFF;
-                                       this.composerSave(cfg, comp);
-                                    }));
-                                 }
-                              }
-                           )
+                           chkH, rowH, rowGap, "Colored Outline", null, new GlassyToggle(0, 0, 48, rowH, () -> shape.coloredOutline, v -> {
+                              shape.coloredOutline = v;
+                              this.composerColorPreviewAnimMs = System.currentTimeMillis();
+                              this.composerSave(cfg, comp);
+                              this.init();
+                           })
                         );
                         chkH = this.composerAddControlRow(
                            chkH, rowH, rowGap, "Outline opacity", null,
@@ -4346,7 +4469,7 @@ public class WwSettingsScreen extends Screen {
                         chkH = this.composerAddControlRow(
                            chkH, rowH, rowGap, "Outline width", null,
                            new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.outlineThicknessPercent, v -> {
-                              shape.outlineThicknessPercent = v;
+                              this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineThicknessPercent = v);
                               this.composerSave(cfg, comp);
                            }, v -> Component.literal(v + "%"), 10)
                         );
@@ -4375,7 +4498,6 @@ public class WwSettingsScreen extends Screen {
                } else {
                   WwConfig def = WwConfigStorage.createDefaultConfig();
                   cfg.waypointScaleExponent = def.waypointScaleExponent;
-                  cfg.colorLabels = def.colorLabels;
                   cfg.labelEyeOffset = def.labelEyeOffset;
                   cfg.labelFadeStartBlocks = def.labelFadeStartBlocks;
                   cfg.labelFadeEndBlocks = def.labelFadeEndBlocks;
@@ -4386,7 +4508,7 @@ public class WwSettingsScreen extends Screen {
             this.addRenderableWidget(resetPropsBtn);
             this.putTip(resetPropsBtn, hasSelectionForReset
                ? "Resets the selected element's properties to defaults."
-               : "Resets scale curve, color labels, label height, and fade range to defaults.");
+               : "Resets label height and fade range to defaults.");
          }
       }
    }
@@ -4433,11 +4555,11 @@ public class WwSettingsScreen extends Screen {
       this.recordSearchEntry("Add distance", "Restore the distance element to the composition.");
       this.recordSearchEntry("Add shape", "Show the shape element in the composition.");
       this.recordSearchEntry("Shape type", "Pick the shape primitive (square, circle, diamond, triangle).");
-      this.recordSearchEntry("Fill color", "Color of the shape body.");
+      this.recordSearchEntry("Colored Fill", "Use the waypoint color for this element's fill.");
+      this.recordSearchEntry("Colored Outline", "Use the waypoint color for this element's outline.");
       this.recordSearchEntry("Outline", "Toggle, color, and width of the shape outline.");
       this.recordSearchEntry("Rotate", "Rotate the shape 90° clockwise.");
-      this.recordSearchEntry("Scale curve", "Opens the focused scale-curve sub-panel.");
-      this.recordSearchEntry("Color labels", "Tint label backgrounds using waypoint color.");
+      this.recordSearchEntry("Preview Color", "Sets the editor preview color for colored fills and outlines.");
       this.recordSearchEntry("Label height", "How high above the waypoint the label appears.");
       this.recordSearchEntry("Fade range", "Fade labels when close.");
       this.recordSearchEntry("Scale", "Scales the selected element.");
@@ -4667,7 +4789,7 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void composerSetElementScale(Object element, float scale) {
-      float clamped = Mth.clamp(scale, 0.25F, 4.0F);
+      float clamped = Mth.clamp(scale, 0.25F, COMPOSER_ELEMENT_SCALE_MAX);
       if (element instanceof IconElement icon) {
          icon.scale = clamped;
       }
@@ -4687,8 +4809,8 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void composerSetShapeScale(ShapeElement shape, float sx, float sy) {
-      shape.scaleX = Mth.clamp(sx, 0.25F, 4.0F);
-      shape.scaleY = Mth.clamp(sy, 0.25F, 4.0F);
+      shape.scaleX = Mth.clamp(sx, 0.25F, COMPOSER_ELEMENT_SCALE_MAX);
+      shape.scaleY = Mth.clamp(sy, 0.25F, COMPOSER_ELEMENT_SCALE_MAX);
    }
 
    private float composerOffsetX(Object element) {
@@ -4747,6 +4869,21 @@ public class WwSettingsScreen extends Screen {
       } else {
          return element instanceof ShapeElement shape ? shape.style : new ElementStyle();
       }
+   }
+
+   private boolean composerHasPreviewColorUsers(LabelComposition comp) {
+      if (comp == null) {
+         return false;
+      }
+      for (String kind : new String[]{"icon", "text", "distance"}) {
+         Object el = this.composerElementForKind(comp, kind);
+         ElementStyle style = el != null ? this.composerStyle(el) : null;
+         if (style != null && (style.coloredFill || style.coloredOutline)) {
+            return true;
+         }
+      }
+      ShapeElement shape = comp.shape;
+      return shape != null && (shape.coloredFill || shape.coloredOutline);
    }
 
    private AngleVisibility composerAngleVisibility(Object element) {
@@ -4921,13 +5058,188 @@ public class WwSettingsScreen extends Screen {
       return out;
    }
 
+   private void composerMutatePreservingCenters(WwConfig cfg, LabelComposition comp, Runnable mutate) {
+      if (cfg == null || comp == null || mutate == null) {
+         if (mutate != null) {
+            mutate.run();
+         }
+         return;
+      }
+      Map<String, Float> preNat = this.composerNaturalYWorld(cfg, comp);
+      float[] worldX = new float[4];
+      float[] worldY = new float[4];
+      boolean[] seen = new boolean[4];
+      for (int i = 0; i < 4; i++) {
+         String kind = this.composerKindForIndex(i);
+         Object el = this.composerElementForKind(comp, kind);
+         Float nat = preNat.get(kind);
+         if (el != null && nat != null) {
+            seen[i] = true;
+            worldX[i] = comp.groupOffsetX + this.composerOffsetX(el);
+            worldY[i] = nat + comp.groupOffsetY + this.composerOffsetY(el);
+         }
+      }
+      mutate.run();
+      Map<String, Float> postNat = this.composerNaturalYWorld(cfg, comp);
+      for (int i = 0; i < 4; i++) {
+         if (!seen[i]) {
+            continue;
+         }
+         String kind = this.composerKindForIndex(i);
+         Object el = this.composerElementForKind(comp, kind);
+         Float nat = postNat.get(kind);
+         if (el != null && nat != null) {
+            this.composerSetOffsets(el, worldX[i] - comp.groupOffsetX, worldY[i] - nat - comp.groupOffsetY);
+         }
+      }
+   }
+
    private void composerSyncLegacyConfig(WwConfig cfg, LabelComposition comp) {
       // Intentionally unwired: composer edits must not affect live waypoint rendering yet.
    }
 
    private void composerSave(WwConfig cfg, LabelComposition comp) {
+      this.composerRecordUndoIfChanged(comp);
       this.composerSyncLegacyConfig(cfg, comp);
       this.saveAfterStylistChange();
+   }
+
+   private void composerBeginUndoTransaction(WwConfig cfg) {
+      LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
+      if (comp == null || this.composerUndoTransactionActive) {
+         return;
+      }
+      this.composerEnsureUndoBaseline(comp);
+      this.composerUndoTransactionActive = true;
+      this.composerUndoTransactionBefore = LabelCompositions.deepCopy(comp);
+      this.composerUndoTransactionBeforeKey = this.composerSnapshotKey(comp);
+   }
+
+   private void composerEndUndoTransaction(WwConfig cfg) {
+      LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
+      if (!this.composerUndoTransactionActive) {
+         return;
+      }
+      LabelComposition before = this.composerUndoTransactionBefore;
+      String beforeKey = this.composerUndoTransactionBeforeKey;
+      this.composerUndoTransactionActive = false;
+      this.composerUndoTransactionBefore = null;
+      this.composerUndoTransactionBeforeKey = "";
+      if (comp == null || before == null || beforeKey == null || beforeKey.isEmpty()) {
+         return;
+      }
+      String currentKey = this.composerSnapshotKey(comp);
+      if (currentKey.equals(beforeKey)) {
+         this.composerUndoBaseline = LabelCompositions.deepCopy(comp);
+         this.composerUndoBaselineKey = currentKey;
+         return;
+      }
+      this.composerUndoStack.push(LabelCompositions.deepCopy(before));
+      while (this.composerUndoStack.size() > COMPOSER_UNDO_LIMIT) {
+         this.composerUndoStack.removeLast();
+      }
+      this.composerRedoStack.clear();
+      this.composerUndoBaseline = LabelCompositions.deepCopy(comp);
+      this.composerUndoBaselineKey = currentKey;
+   }
+
+   private void composerCancelUndoTransaction() {
+      this.composerUndoTransactionActive = false;
+      this.composerUndoTransactionBefore = null;
+      this.composerUndoTransactionBeforeKey = "";
+   }
+
+   private void composerEnsureUndoBaseline(LabelComposition comp) {
+      if (comp == null) {
+         this.composerUndoBaseline = null;
+         this.composerUndoBaselineKey = "";
+         return;
+      }
+      String key = this.composerSnapshotKey(comp);
+      if (this.composerUndoBaseline == null || this.composerUndoBaselineKey == null || this.composerUndoBaselineKey.isEmpty()) {
+         this.composerUndoBaseline = LabelCompositions.deepCopy(comp);
+         this.composerUndoBaselineKey = key;
+      }
+   }
+
+   private void composerRecordUndoIfChanged(LabelComposition comp) {
+      if (comp == null) {
+         return;
+      }
+      if (this.composerUndoTransactionActive) {
+         return;
+      }
+      this.composerEnsureUndoBaseline(comp);
+      String currentKey = this.composerSnapshotKey(comp);
+      if (currentKey.equals(this.composerUndoBaselineKey)) {
+         return;
+      }
+      this.composerUndoStack.push(LabelCompositions.deepCopy(this.composerUndoBaseline));
+      while (this.composerUndoStack.size() > COMPOSER_UNDO_LIMIT) {
+         this.composerUndoStack.removeLast();
+      }
+      this.composerRedoStack.clear();
+      this.composerUndoBaseline = LabelCompositions.deepCopy(comp);
+      this.composerUndoBaselineKey = currentKey;
+   }
+
+   private boolean composerUndo(WwConfig cfg) {
+      if (cfg == null || cfg.defaultLabelComposition == null) {
+         return false;
+      }
+      this.composerCancelUndoTransaction();
+      this.composerEnsureUndoBaseline(cfg.defaultLabelComposition);
+      if (this.composerUndoStack.isEmpty()) {
+         return false;
+      }
+      LabelComposition current = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
+      LabelComposition previous = this.composerUndoStack.pop();
+      this.composerRedoStack.push(current);
+      cfg.defaultLabelComposition = LabelCompositions.deepCopy(previous);
+      this.composerUndoBaseline = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
+      this.composerUndoBaselineKey = this.composerSnapshotKey(cfg.defaultLabelComposition);
+      this.saveAfterStylistChange();
+      return true;
+   }
+
+   private boolean composerRedo(WwConfig cfg) {
+      if (cfg == null || cfg.defaultLabelComposition == null) {
+         return false;
+      }
+      this.composerCancelUndoTransaction();
+      this.composerEnsureUndoBaseline(cfg.defaultLabelComposition);
+      if (this.composerRedoStack.isEmpty()) {
+         return false;
+      }
+      LabelComposition current = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
+      LabelComposition next = this.composerRedoStack.pop();
+      this.composerUndoStack.push(current);
+      while (this.composerUndoStack.size() > COMPOSER_UNDO_LIMIT) {
+         this.composerUndoStack.removeLast();
+      }
+      cfg.defaultLabelComposition = LabelCompositions.deepCopy(next);
+      this.composerUndoBaseline = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
+      this.composerUndoBaselineKey = this.composerSnapshotKey(cfg.defaultLabelComposition);
+      this.saveAfterStylistChange();
+      return true;
+   }
+
+   private String composerSnapshotKey(LabelComposition comp) {
+      return comp == null ? "" : COMPOSER_UNDO_GSON.toJson(comp);
+   }
+
+   private static void composerBeginUndoTransactionForActiveScreen() {
+      Minecraft mc = Minecraft.getInstance();
+      if (mc != null && mc.screen instanceof WwSettingsScreen screen && screen.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
+         screen.composerBeginUndoTransaction(wWaypointsClient.getConfig());
+      }
+   }
+
+   private static void composerEndUndoTransactionForActiveScreen() {
+      Minecraft mc = Minecraft.getInstance();
+      if (mc != null && mc.screen instanceof WwSettingsScreen screen && screen.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
+         screen.composerEndUndoTransaction(wWaypointsClient.getConfig());
+      }
    }
 
    private boolean composerCanvasContains(double mouseX, double mouseY) {
@@ -5247,8 +5559,8 @@ public class WwSettingsScreen extends Screen {
          this.composerSelectClear();
          this.init();
       }));
-      boolean zoomed = Math.abs(this.composerCanvasZoom - 1.0F) > 1.0E-4F;
-      actions.add(new WwSettingsScreen.ComposerContextAction("Reset zoom", false, zoomed, () -> this.composerCanvasZoom = 1.0F));
+      boolean viewChanged = this.composerCanvasViewChanged();
+      actions.add(new WwSettingsScreen.ComposerContextAction("Reset view", false, viewChanged, this::composerResetCanvasView));
       actions.add(new WwSettingsScreen.ComposerContextAction(
          (this.composerCenterGuides ? "Hide" : "Show") + " guides", false, true, () -> this.composerCenterGuides = !this.composerCenterGuides
       ));
@@ -5405,6 +5717,9 @@ public class WwSettingsScreen extends Screen {
       if (b != null) {
          this.composerResizeGroupCenterX = b[0] + b[2] / 2.0;
          this.composerResizeGroupCenterY = b[1] + b[3] / 2.0;
+         float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
+         this.composerResizeStartCenterWorldX = (this.composerResizeGroupCenterX - this.composerCanvasViewCenterX()) / previewScale;
+         this.composerResizeStartCenterWorldY = (this.composerResizeGroupCenterY - this.composerCanvasViewCenterY(cfg)) / previewScale;
          double startR = Math.max(6.0, Math.hypot(mouseX - this.composerResizeGroupCenterX, mouseY - this.composerResizeGroupCenterY));
          this.composerResizeStartDistance = startR;
          this.composerResizeCenterX = this.composerResizeGroupCenterX;
@@ -5456,10 +5771,10 @@ public class WwSettingsScreen extends Screen {
          WaypointOverlayLabelRenderer.CompositionElementLayout element = layout.elementForKind(kind);
          if (element != null) {
             float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
-            return this.composerCanvasCenterY() + (element.naturalCenterY + comp.groupOffsetY) * previewScale;
+            return this.composerCanvasViewCenterY(cfg) + (element.naturalCenterY + comp.groupOffsetY) * previewScale;
          }
       }
-      return this.composerCanvasCenterY();
+      return this.composerCanvasViewCenterY(cfg);
    }
 
    private float[] composerClampGroupDelta(WwConfig cfg, LabelComposition comp, float[] startOffX, float[] startOffY, float dxWorld, float dyWorld) {
@@ -5526,6 +5841,20 @@ public class WwSettingsScreen extends Screen {
 
    private float composerSnapThreshold() {
       return Math.max(5.0F, 4.0F * Math.max(1.0F, this.screenScale));
+   }
+
+   private int composerCheckerTileSize(int w, int h) {
+      int area = Math.max(0, w) * Math.max(0, h);
+      if (area > 900000) {
+         return 32;
+      }
+      if (area > 450000) {
+         return 24;
+      }
+      if (area > 220000) {
+         return 16;
+      }
+      return 8;
    }
 
    private float[] composerComputeSnap(float[] startBox, float dxIn, float dyIn) {
@@ -5900,10 +6229,18 @@ public class WwSettingsScreen extends Screen {
       int[] c = this.composerHandleCenters(
          this.composerElScreenX[idx], this.composerElScreenY[idx], this.composerElScreenW[idx], this.composerElScreenH[idx]
       );
+      WwConfig cfg = wWaypointsClient.getConfig();
+      boolean[] visibleMask = cfg != null && cfg.defaultLabelComposition != null
+         ? this.composerHandleVisibilityForKind(cfg.defaultLabelComposition, this.composerSelectedKind)
+         : null;
       int handle = this.composerHandleHit();
       for (int i = 0; i < c.length; i += 2) {
+         int handleIdx = i / 2;
+         if (visibleMask != null && handleIdx < visibleMask.length && !visibleMask[handleIdx]) {
+            continue;
+         }
          if (Math.abs(mouseX - c[i]) <= handle && Math.abs(mouseY - c[i + 1]) <= handle) {
-            return i / 2;
+            return handleIdx;
          }
       }
       return -1;
@@ -5945,6 +6282,83 @@ public class WwSettingsScreen extends Screen {
       }
    }
 
+   private void composerApplySelectionScaleFromSnapshot(
+      WwConfig cfg,
+      LabelComposition comp,
+      Set<String> selectedKinds,
+      float[] startScaleX,
+      float[] startScaleY,
+      float[] startWorldX,
+      float[] startWorldY,
+      double centerWorldX,
+      double centerWorldY,
+      float factor
+   ) {
+      if (cfg == null || comp == null || selectedKinds == null || selectedKinds.isEmpty()) {
+         return;
+      }
+      float f = Math.max(0.02F, factor);
+      for (int i = 0; i < 4; i++) {
+         String kind = this.composerKindForIndex(i);
+         Object el = this.composerElementForKind(comp, kind);
+         if (el == null) {
+            continue;
+         }
+         if (selectedKinds.contains(kind)) {
+            if (el instanceof ShapeElement sh) {
+               this.composerSetShapeScale(sh, startScaleX[i] * f, startScaleY[i] * f);
+            } else {
+               this.composerSetElementScale(el, startScaleX[i] * f);
+            }
+         } else {
+            if (el instanceof ShapeElement sh) {
+               this.composerSetShapeScale(sh, startScaleX[i], startScaleY[i]);
+            } else {
+               this.composerSetElementScale(el, startScaleX[i]);
+            }
+         }
+      }
+
+      Map<String, Float> postNat = this.composerNaturalYWorld(cfg, comp);
+      for (int i = 0; i < 4; i++) {
+         String kind = this.composerKindForIndex(i);
+         Object el = this.composerElementForKind(comp, kind);
+         if (el == null) {
+            continue;
+         }
+         Float natY = postNat.get(kind);
+         float targetX = startWorldX[i];
+         float targetY = startWorldY[i];
+         if (selectedKinds.contains(kind)) {
+            targetX = (float)(centerWorldX + (startWorldX[i] - centerWorldX) * f);
+            targetY = (float)(centerWorldY + (startWorldY[i] - centerWorldY) * f);
+         }
+         this.composerSetOffsets(el, targetX - comp.groupOffsetX, targetY - (natY != null ? natY : 0.0F) - comp.groupOffsetY);
+      }
+
+      this.composerComputeElementRects(cfg, comp);
+   }
+
+   private void composerRestoreCentersFromResizeSnapshot(WwConfig cfg, LabelComposition comp) {
+      if (cfg == null || comp == null) {
+         return;
+      }
+      Map<String, Float> postNat = this.composerNaturalYWorld(cfg, comp);
+      for (int i = 0; i < 4; i++) {
+         String kind = this.composerKindForIndex(i);
+         Object el = this.composerElementForKind(comp, kind);
+         if (el == null) {
+            continue;
+         }
+         Float natY = postNat.get(kind);
+         this.composerSetOffsets(
+            el,
+            this.composerResizeStartWorldX[i] - comp.groupOffsetX,
+            this.composerResizeStartWorldY[i] - (natY != null ? natY : 0.0F) - comp.groupOffsetY
+         );
+      }
+   }
+
    private void composerUpdateResize(WwConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
       if (!this.composerSelection.isEmpty()) {
          double curOffX = mouseX - this.composerResizeCenterX;
@@ -5954,7 +6368,6 @@ public class WwSettingsScreen extends Screen {
          double startProj = Math.max(6.0, this.composerResizeStartProj);
          float f = (float)(proj / startProj);
          f = Math.max(0.02F, f);
-         Map<String, Float> preY = this.composerNaturalYWorld(cfg, comp);
          boolean singleSelect = this.composerSelectionSize() < 2;
          if (!singleSelect) {
             float effF = f;
@@ -5962,27 +6375,26 @@ public class WwSettingsScreen extends Screen {
                String kk = this.composerKindForIndex(i);
                if (!this.composerSelection.contains(kk)) continue;
                float cs = Math.max(1.0E-4F, this.composerResizeStartScaleMulti[i]);
-               effF = Math.min(effF, 4.0F / cs);
+               effF = Math.min(effF, COMPOSER_ELEMENT_SCALE_MAX / cs);
                effF = Math.max(effF, 0.25F / cs);
             }
-            for (int i = 0; i < 4; i++) {
-               String kk = this.composerKindForIndex(i);
-               Object el = this.composerElementForKind(comp, kk);
-               if (el == null) continue;
-               if (this.composerSelection.contains(kk)) {
-                  this.composerSetElementScale(el, this.composerResizeStartScaleMulti[i] * effF);
-                  if (el instanceof ShapeElement sh) {
-                     this.composerSetShapeScale(sh, this.composerResizeStartScaleMulti[i] * effF, this.composerResizeStartScaleMultiY[i] * effF);
-                  }
-                  this.composerSetOffsets(el, this.composerResizeStartOffX[i] * effF, this.composerResizeStartOffY[i] * effF);
-               } else {
-                  this.composerSetElementScale(el, this.composerResizeStartScaleMulti[i]);
-                  if (el instanceof ShapeElement sh) {
-                     this.composerSetShapeScale(sh, this.composerResizeStartScaleMulti[i], this.composerResizeStartScaleMultiY[i]);
-                  }
-                  this.composerSetOffsets(el, this.composerResizeStartOffX[i], this.composerResizeStartOffY[i]);
-               }
+            this.composerApplySelectionScaleFromSnapshot(
+               cfg,
+               comp,
+               this.composerSelection,
+               this.composerResizeStartScaleMulti,
+               this.composerResizeStartScaleMultiY,
+               this.composerResizeStartWorldX,
+               this.composerResizeStartWorldY,
+               this.composerResizeStartCenterWorldX,
+               this.composerResizeStartCenterWorldY,
+               effF
+            );
+            for (String kindx : this.composerSelection) {
+               this.composerClampElementOffsets(cfg, comp, kindx);
             }
+            this.composerComputeElementRects(cfg, comp);
+            return;
          } else {
             String primary = this.composerSelectionPrimary();
             Object selected = this.composerElementForKind(comp, primary);
@@ -5990,15 +6402,26 @@ public class WwSettingsScreen extends Screen {
                return;
             }
 
-            if (selected instanceof ShapeElement sh && !this.isShiftDown() && this.composerResizeHandleIdx >= 0) {
+            if (selected instanceof ShapeElement sh && this.composerResizeHandleIdx >= 0) {
                // Handle indices: 0=TL, 1=T, 2=TR, 3=R, 4=BR, 5=B, 6=BL, 7=L
                int hi = this.composerResizeHandleIdx;
-               boolean affectsX = hi == 0 || hi == 2 || hi == 3 || hi == 4 || hi == 6 || hi == 7;
-               boolean affectsY = hi == 0 || hi == 1 || hi == 2 || hi == 4 || hi == 5 || hi == 6;
+               boolean corner = hi == 0 || hi == 2 || hi == 4 || hi == 6;
+               boolean affectsX = !corner && (hi == 3 || hi == 7);
+               boolean affectsY = !corner && (hi == 1 || hi == 5);
                int signX = (hi == 2 || hi == 3 || hi == 4) ? 1 : (hi == 0 || hi == 6 || hi == 7) ? -1 : 0;
                int signY = (hi == 4 || hi == 5 || hi == 6) ? 1 : (hi == 0 || hi == 1 || hi == 2) ? -1 : 0;
                float fX = 1.0F;
                float fY = 1.0F;
+               if (corner) {
+                  this.composerSetShapeScale(sh, this.composerResizeStartScale * f, this.composerResizeStartScaleY * f);
+                  this.composerRestoreCentersFromResizeSnapshot(cfg, comp);
+                  this.composerComputeElementRects(cfg, comp);
+                  for (String kindx : this.composerSelection) {
+                     this.composerClampElementOffsets(cfg, comp, kindx);
+                  }
+                  this.composerComputeElementRects(cfg, comp);
+                  return;
+               }
                if (affectsX && this.composerResizeStartHalfW > 1.0E-3F) {
                   fX = (float)(signX * curOffX) / this.composerResizeStartHalfW;
                   fX = Mth.clamp(fX, 0.05F, 16.0F);
@@ -6025,22 +6448,7 @@ public class WwSettingsScreen extends Screen {
             }
          }
 
-         Map<String, Float> postY = this.composerNaturalYWorld(cfg, comp);
-
-         for (Entry<String, Float> e : preY.entrySet()) {
-            String k = e.getKey();
-            Float post = postY.get(k);
-            if (post != null && (singleSelect || !this.composerSelection.contains(k))) {
-               float shift = e.getValue() - post;
-               if (shift != 0.0F) {
-                  Object el = this.composerElementForKind(comp, k);
-                  if (el != null) {
-                     this.composerSetOffsets(el, this.composerOffsetX(el), this.composerOffsetY(el) + shift);
-                  }
-               }
-            }
-         }
-
+         this.composerRestoreCentersFromResizeSnapshot(cfg, comp);
          this.composerComputeElementRects(cfg, comp);
 
          for (String kindx : this.composerSelection) {
@@ -6137,7 +6545,7 @@ public class WwSettingsScreen extends Screen {
    private void updateStylistColorLabelsDependentUi() {
       WwConfig cfg = wWaypointsClient.getConfig();
       if (cfg != null) {
-         boolean enabled = cfg.colorLabels;
+         boolean enabled = cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
          if (!enabled) {
             this.stylistHsvDragSv = false;
             this.stylistHsvDragHue = false;
@@ -6520,14 +6928,14 @@ public class WwSettingsScreen extends Screen {
             layerRowGap = Math.max(1, this.composerCanvasW - 20);
             stride = Math.max(1, this.composerCanvasH - 34);
             if (this.composerCheckerboard) {
-               rowLeft = 8;
+               int tile = this.composerCheckerTileSize(layerRowGap, stride);
 
-               for (int _cy = layerRowH; _cy < layerRowH + stride; _cy += 8) {
-                  handleX = Math.min(8, layerRowH + stride - _cy);
+               for (int _cy = layerRowH; _cy < layerRowH + stride; _cy += tile) {
+                  handleX = Math.min(tile, layerRowH + stride - _cy);
 
-                  for (int _cx = baseY; _cx < baseY + layerRowGap; _cx += 8) {
-                     int tileW = Math.min(8, baseY + layerRowGap - _cx);
-                     checkX = (_cy - layerRowH) / 8 + (_cx - baseY) / 8 & 1;
+                  for (int _cx = baseY; _cx < baseY + layerRowGap; _cx += tile) {
+                     int tileW = Math.min(tile, baseY + layerRowGap - _cx);
+                     checkX = (_cy - layerRowH) / tile + (_cx - baseY) / tile & 1;
                      g.fill(_cx, _cy, _cx + tileW, _cy + handleX, checkX == 0 ? -3618616 : -986896);
                   }
                }
@@ -6536,12 +6944,16 @@ public class WwSettingsScreen extends Screen {
             }
 
             g.renderOutline(baseY, layerRowH, layerRowGap, stride, 822083583);
-            rowLeft = this.composerCanvasCenterX();
-            rowRight = this.composerCanvasCenterY();
+            rowLeft = Math.round(this.composerCanvasViewCenterX());
+            rowRight = Math.round(this.composerLabelHeightGuideY(cfg));
             if (this.composerCenterGuides) {
                int guideColor = this.composerCheckerboard ? 0xB0202020 : 0xB0E8E8E8;
-               g.fill(rowLeft - 1, layerRowH, rowLeft + 1, layerRowH + stride, guideColor);
-               g.fill(baseY, rowRight - 1, baseY + layerRowGap, rowRight + 1, guideColor);
+               if (rowLeft >= baseY && rowLeft <= baseY + layerRowGap) {
+                  g.fill(rowLeft - 1, layerRowH, rowLeft + 1, layerRowH + stride, guideColor);
+               }
+               if (rowRight >= layerRowH && rowRight <= layerRowH + stride) {
+                  g.fill(baseY, rowRight - 1, baseY + layerRowGap, rowRight + 1, guideColor);
+               }
             }
             if (Float.isFinite(this.composerSnapGX)) {
                handleX = Math.round(this.composerSnapGX);
@@ -6567,8 +6979,8 @@ public class WwSettingsScreen extends Screen {
                STYLIST_PREVIEW_DISTANCES[Mth.clamp(this.composerPreviewDistIdx, 0, STYLIST_PREVIEW_DISTANCES.length - 1)],
                1.0F,
                cfg.iconScale * this.composerCanvasScale,
-               rowLeft,
-               rowRight,
+               this.composerCanvasViewCenterX(),
+               this.composerCanvasViewCenterY(cfg),
                this.composerCanvasZoom,
                1.0F,
                true
@@ -6631,7 +7043,7 @@ public class WwSettingsScreen extends Screen {
                   }
 
                   if (selectedx && primary && this.composerSelectionSize() == 1) {
-                     this.renderComposerHandles(g, x, yx, w, h);
+                     this.renderComposerHandles(g, x, yx, w, h, this.composerHandleVisibilityForKind(comp, kindx));
                   }
                }
             }
@@ -6729,6 +7141,49 @@ public class WwSettingsScreen extends Screen {
       return this.composerCanvasY + Math.max(20, this.composerCanvasH / 2);
    }
 
+   private float composerLabelHeightOffsetPx(WwConfig cfg) {
+      float labelHeight = cfg != null && Float.isFinite(cfg.labelEyeOffset) ? cfg.labelEyeOffset : COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS;
+      return (COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS - labelHeight) * COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK * Math.max(0.25F, this.composerCanvasZoom);
+   }
+
+   private float composerLabelHeightGuideY(WwConfig cfg) {
+      return this.composerCanvasViewCenterY(cfg);
+   }
+
+   private float composerCanvasViewCenterX() {
+      return this.composerCanvasCenterX() + this.composerCanvasPanX;
+   }
+
+   private float composerCanvasViewCenterY(WwConfig cfg) {
+      return this.composerCanvasCenterY() + this.composerCanvasPanY + this.composerLabelHeightOffsetPx(cfg);
+   }
+
+   private boolean composerHitLabelHeightGuide(WwConfig cfg, double mouseX, double mouseY) {
+      return this.composerCanvasInnerContains(mouseX, mouseY)
+         && Math.abs(mouseY - this.composerLabelHeightGuideY(cfg)) <= Math.max(5.0F, 4.0F * Math.max(1.0F, this.screenScale));
+   }
+
+   private boolean composerCanvasViewChanged() {
+      return Math.abs(this.composerCanvasZoom - 1.0F) > 1.0E-4F
+         || Math.abs(this.composerCanvasPanX) > 0.5F
+         || Math.abs(this.composerCanvasPanY) > 0.5F;
+   }
+
+   private void composerResetCanvasView() {
+      this.composerCanvasZoom = 1.0F;
+      this.composerCanvasPanX = 0.0F;
+      this.composerCanvasPanY = 0.0F;
+   }
+
+   private void composerUpdateLabelHeightDrag(WwConfig cfg, double mouseY) {
+      if (cfg == null) {
+         return;
+      }
+      float pxPerBlock = COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK * Math.max(0.25F, this.composerCanvasZoom);
+      float deltaBlocks = (float)((this.composerLabelHeightDragStartY - mouseY) / Math.max(1.0F, pxPerBlock));
+      cfg.labelEyeOffset = Mth.clamp(this.composerLabelHeightDragStartValue + deltaBlocks, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS);
+   }
+
    private float composerPreviewScale(WwConfig cfg) {
       return this.composerBaseScale(cfg) * this.composerCanvasZoom;
    }
@@ -6737,7 +7192,7 @@ public class WwSettingsScreen extends Screen {
       double distance = Math.max(
          0.01, (double)STYLIST_PREVIEW_DISTANCES[Mth.clamp(this.composerPreviewDistIdx, 0, STYLIST_PREVIEW_DISTANCES.length - 1)]
       );
-      double exp = cfg != null ? cfg.waypointScaleExponent : 0.1;
+      double exp = cfg != null ? cfg.waypointScaleExponent : 0.14;
       exp = Mth.clamp(exp, 0.0, 2.0);
       double distScale = Math.pow(50.0 / distance, exp);
       float userScale = Math.max(0.05F, cfg.iconScale * this.composerCanvasScale);
@@ -6769,8 +7224,8 @@ public class WwSettingsScreen extends Screen {
 
       if (cfg != null && comp != null) {
          float previewScale = this.composerPreviewScale(cfg);
-         int canvasCenterX = this.composerCanvasCenterX();
-         int canvasCenterY = this.composerCanvasCenterY();
+         float canvasCenterX = this.composerCanvasViewCenterX();
+         float canvasCenterY = this.composerCanvasViewCenterY(cfg);
          WaypointOverlayLabelRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
          if (layout == null) {
             return;
@@ -6831,38 +7286,8 @@ public class WwSettingsScreen extends Screen {
       }
    }
 
-   /**
-    * Returns a length-8 mask indicating which of the 8 handles (TL, T, TR, R, BR, B, BL, L)
-    * actually sit on the shape's outline. Null mask = all 8 visible (default rectangular AABB).
-    */
    private boolean[] composerHandleVisibilityForKind(LabelComposition comp, String kind) {
-      Object el = this.composerElementForKind(comp, kind);
-      if (!(el instanceof ShapeElement sh)) return null;
-      switch (sh.type) {
-         case SQUARE:
-            return null;
-         case CIRCLE:
-         case DIAMOND: {
-            // Edge midpoints (T=1, R=3, B=5, L=7) lie on the ellipse / diamond vertices.
-            boolean[] m = new boolean[8];
-            m[1] = m[3] = m[5] = m[7] = true;
-            return m;
-         }
-         case TRIANGLE: {
-            // 3 vertices, depending on apex direction.
-            int rotMod = ((sh.rotationDeg % 360) + 360) % 360;
-            boolean[] m = new boolean[8];
-            switch (rotMod) {
-               case 90  -> { m[0] = m[3] = m[6] = true; }   // apex right: TL, R, BL
-               case 180 -> { m[0] = m[2] = m[5] = true; }   // apex down:  TL, TR, B
-               case 270 -> { m[2] = m[4] = m[7] = true; }   // apex left:  TR, BR, L
-               default  -> { m[1] = m[4] = m[6] = true; }   // apex up:    T, BR, BL
-            }
-            return m;
-         }
-         default:
-            return null;
-      }
+      return null;
    }
 
    private void renderComposerElementOutline(GuiGraphics g, int x, int y, int w, int h, ShapeElement.Type type, int rotationDeg, int color) {
@@ -6995,7 +7420,7 @@ public class WwSettingsScreen extends Screen {
          int hueX = this.stylistHsvHueX;
          int hueY = this.stylistHsvHueY;
          int hueW = Math.max(10, this.stylistHsvHueW);
-         boolean enabled = cfg != null && cfg.colorLabels;
+         boolean enabled = cfg != null && cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
          g.drawString(this.font, Component.literal("Preview color"), this.stylistLeftX + 6, y - 14, enabled ? -7364429 : -4208688, false);
          int hueRgb = ColorUtil.hsvToRgb(this.stylistPreviewHueDeg, 1.0F, 1.0F) & 16777215;
          g.fill(x, y, x + size, y + size, 0xFF000000 | hueRgb);
@@ -7040,7 +7465,7 @@ public class WwSettingsScreen extends Screen {
          if (hoverSv || hoverHue) {
             this.floatingTooltip = List.of(
                Component.literal(
-                  enabled ? (hoverHue ? "Drag to change Hue" : "Drag to change Saturation/Value") : "Enable Color labels to edit preview color"
+                  enabled ? (hoverHue ? "Drag to change Hue" : "Drag to change Saturation/Value") : "Enable a colored fill or outline to edit preview color"
                )
             );
          }
@@ -7112,6 +7537,42 @@ public class WwSettingsScreen extends Screen {
       }
    }
 
+   private void composerSetPreviewRgb(int rgb) {
+      int clean = rgb & 0xFFFFFF;
+      float[] hsv = ColorUtil.rgbToHsv(clean);
+      if (hsv != null && hsv.length >= 3) {
+         this.stylistPreviewHueDeg = hsv[0];
+         this.stylistPreviewS = hsv[1];
+         this.stylistPreviewV = hsv[2];
+         this.stylistOnPreviewColorChanged();
+      }
+   }
+
+   private void composerSetPreviewHexValue(EditBox hexBox) {
+      if (hexBox != null && !hexBox.isFocused()) {
+         int rgb = ColorUtil.hsvToRgb(this.stylistPreviewHueDeg, this.stylistPreviewS, this.stylistPreviewV) & 0xFFFFFF;
+         hexBox.setValue(String.format(Locale.ROOT, "#%06X", rgb));
+      }
+   }
+
+   private static Integer parsePreviewRgb(String hex) {
+      if (hex == null) {
+         return null;
+      }
+      String s = hex.trim();
+      if (s.startsWith("#")) {
+         s = s.substring(1);
+      }
+      if (s.length() != 6) {
+         return null;
+      }
+      try {
+         return Integer.parseInt(s, 16) & 0xFFFFFF;
+      } catch (Exception ignored) {
+         return null;
+      }
+   }
+
    private void stylistMaybeSavePreviewColor(boolean force) {
       if (this.stylistPreviewColorDirty) {
          long now = System.currentTimeMillis();
@@ -7140,7 +7601,6 @@ public class WwSettingsScreen extends Screen {
          cfg.labelContentScale = defaults.labelContentScale;
          cfg.distanceContentScale = defaults.distanceContentScale;
          cfg.iconScale = defaults.iconScale;
-         cfg.colorLabels = defaults.colorLabels;
          cfg.labelTextShadow = defaults.labelTextShadow;
          cfg.labelTextShadowOpacityPercent = defaults.labelTextShadowOpacityPercent;
          cfg.labelTextShadowDarkenMul = defaults.labelTextShadowDarkenMul;
@@ -9075,7 +9535,7 @@ public class WwSettingsScreen extends Screen {
       GENERAL("General"),
       KEYBINDS("Keybinds"),
       WAYPOINTS_LABEL_STYLIST("Label stylist"),
-      WAYPOINTS("Waypoints"),
+      WAYPOINTS("Defaults"),
       DEFAULTS("Defaults"),
       DEFAULTS_SINGLE("Single"),
       DEFAULTS_CLUMP("Clumps"),
@@ -9433,6 +9893,7 @@ public class WwSettingsScreen extends Screen {
                            if (!Float.isFinite(v)) {
                               return "Invalid number.";
                            } else {
+                              WwSettingsScreen.composerBeginUndoTransactionForActiveScreen();
                               float next;
                               if (this.allowTypedOutsideRange) {
                                  next = v;
@@ -9447,9 +9908,11 @@ public class WwSettingsScreen extends Screen {
 
                               this.updateMessage();
                               this.animValue = this.value;
+                              WwSettingsScreen.composerEndUndoTransactionForActiveScreen();
                               return null;
                            }
                         } catch (NumberFormatException var6x) {
+                           WwSettingsScreen.composerEndUndoTransactionForActiveScreen();
                            return "Invalid number.";
                         }
                      }
@@ -9464,13 +9927,18 @@ public class WwSettingsScreen extends Screen {
             && this.isMouseOver(event.x(), event.y())
             && Double.isFinite(this.defaultValue01)
             && WwSettingsScreen.isShiftDown()) {
+            WwSettingsScreen.composerBeginUndoTransactionForActiveScreen();
             this.value = this.defaultValue01;
             this.applyValue();
             this.updateMessage();
+            WwSettingsScreen.composerEndUndoTransactionForActiveScreen();
             return true;
          } else {
-            if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && this.onPressStart != null) {
-               this.onPressStart.run();
+            if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
+               WwSettingsScreen.composerBeginUndoTransactionForActiveScreen();
+               if (this.onPressStart != null) {
+                  this.onPressStart.run();
+               }
             }
             return super.mouseClicked(event, doubleClick);
          }
@@ -9480,6 +9948,9 @@ public class WwSettingsScreen extends Screen {
          boolean res = super.mouseReleased(event);
          if (event != null && event.button() == 0 && this.onRelease != null) {
             this.onRelease.run();
+         }
+         if (event != null && event.button() == 0) {
+            WwSettingsScreen.composerEndUndoTransactionForActiveScreen();
          }
          return res;
       }
@@ -9491,6 +9962,7 @@ public class WwSettingsScreen extends Screen {
             && event.button() == 0
             && Double.isFinite(this.defaultValue01)
             && WwSettingsScreen.isShiftDown()) {
+            WwSettingsScreen.composerBeginUndoTransactionForActiveScreen();
             this.value = this.defaultValue01;
             this.applyValue();
             this.updateMessage();
@@ -9882,3 +10354,4 @@ public class WwSettingsScreen extends Screen {
       }
    }
 }
+

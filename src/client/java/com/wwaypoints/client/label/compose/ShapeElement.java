@@ -12,10 +12,12 @@ public class ShapeElement {
    public float scaleX = 1.0F;
    public float scaleY = 1.0F;
    public int rotationDeg = 0;
-   public int fillRgb = 0xFFFFFF;
-   public int fillOpacityPercent = 100;
+   public int fillRgb = 0x000000;
+   public boolean coloredFill = false;
+   public int fillOpacityPercent = 50;
    public boolean outlineEnabled = true;
-   public int outlineRgb = 0x000000;
+   public int outlineRgb = 0xFFFFFF;
+   public boolean coloredOutline = false;
    public int outlineOpacityPercent = 100;
    public int outlineThicknessPercent = 10;
    public ElementStyle style = new ElementStyle();

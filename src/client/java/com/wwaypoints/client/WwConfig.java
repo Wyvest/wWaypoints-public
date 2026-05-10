@@ -314,9 +314,9 @@ public class WwConfig {
 	/** Scale multiplier for main label content (text/icon) inside the label box. */
 	public float labelContentScale = 1.0f;
 	/** Scale multiplier for distance text inside the distance box. */
-	public float distanceContentScale = 0.82f;
+	public float distanceContentScale = 1.0f;
 	/** Label height above waypoint, in blocks */
-	public float labelEyeOffset = 2.6000001f;
+	public float labelEyeOffset = 2.5f;
 	/** Group member render distance cutoff, in blocks */
 	public float groupCollapseDistance = 32.0f;
 
@@ -345,7 +345,7 @@ public class WwConfig {
 	public RandomColorsMode randomColorsMode = RandomColorsMode.ON;
 
 	/** Saved preview color from Label Stylist (0xRRGGBB). -1 means unset (use white). */
-	public int labelStylistPreviewColorRgb = 0xFFFFFF;
+	public int labelStylistPreviewColorRgb = 0x4CA2FF;
 
 	/** The label composition used for the Label Composer. Null until first use. */
 	public LabelComposition defaultLabelComposition = null;
@@ -444,7 +444,7 @@ public class WwConfig {
 	public Float labelFadeEndBlocks = null;
 
 	/** Controls how aggressively waypoint visuals shrink with distance. */
-	public double waypointScaleExponent = 0.10;
+	public double waypointScaleExponent = 0.14;
 
 	/**
 	 * When enabled, waypoint label scaling ignores in-session FOV changes (e.g., zoom mods) so waypoints can be zoomed.
@@ -488,7 +488,7 @@ public class WwConfig {
 	public float debugLabelIconSizePixels = 16.0f;
 	public int debugLabelBgOpacity = 140;
 	public float debugLabelBgPad = 2.0f;
-	public float debugLabelEyeOffset = 2.6000001f;
+	public float debugLabelEyeOffset = 2.5f;
 	public float debugLabelYawOffset = 0.0f;
 	public float debugLabelPitchOffset = 0.0f;
 	public int debugLabelOverlapFrontBgOpacity = 128;

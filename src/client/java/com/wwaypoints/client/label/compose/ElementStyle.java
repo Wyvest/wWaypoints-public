@@ -10,6 +10,9 @@ public class ElementStyle {
    public boolean backgroundEnabled = true;
    public int backgroundColorMode = 0;
    public int backgroundColorRgb = 0;
+   public boolean coloredFill = false;
+   public boolean outlineEnabled = false;
+   public boolean coloredOutline = false;
    public boolean shadowEnabled = true;
    public int shadowOpacityPercent = 70;
 }

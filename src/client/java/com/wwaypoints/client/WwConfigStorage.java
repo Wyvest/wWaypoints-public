@@ -15,6 +15,9 @@ import java.nio.file.StandardCopyOption;
 
 public class WwConfigStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final float LABEL_EYE_OFFSET_MIN = 1.0f;
+	private static final float LABEL_EYE_OFFSET_MAX = 3.0f;
+	private static final double FIXED_WAYPOINT_SCALE_EXPONENT = 0.14;
 
 	public static Path getPath() {
 		return WwPaths.configDir().resolve("wwaypoints.json");
@@ -58,10 +61,11 @@ public class WwConfigStorage {
 			JsonElement root = GSON.fromJson(reader, JsonElement.class);
 			WwConfig loaded = root != null ? GSON.fromJson(root, WwConfig.class) : null;
 			loaded = loaded != null ? loaded : new WwConfig();
+			String beforeNormalize = GSON.toJson(loaded);
 			boolean shouldSave = applyLegacyFields(root, loaded);
 			migrateLabelDefaults(loaded);
 			applyUiScaleDefaultsFromSystem(root, loaded);
-			if (shouldSave) {
+			if (shouldSave || !beforeNormalize.equals(GSON.toJson(loaded))) {
 				save(loaded);
 			}
 			return loaded;
@@ -73,10 +77,11 @@ public class WwConfigStorage {
 					JsonElement root = GSON.fromJson(reader, JsonElement.class);
 					WwConfig loaded = root != null ? GSON.fromJson(root, WwConfig.class) : null;
 					loaded = loaded != null ? loaded : new WwConfig();
+					String beforeNormalize = GSON.toJson(loaded);
 					boolean shouldSave = applyLegacyFields(root, loaded);
 					migrateLabelDefaults(loaded);
 					applyUiScaleDefaultsFromSystem(root, loaded);
-					if (shouldSave) {
+					if (shouldSave || !beforeNormalize.equals(GSON.toJson(loaded))) {
 						save(loaded);
 					}
 					return loaded;
@@ -235,8 +240,8 @@ public class WwConfigStorage {
 		if (cfg == null) {
 			return;
 		}
-		float min = 0.0f;
-		float max = 10.0f;
+		float min = LABEL_EYE_OFFSET_MIN;
+		float max = LABEL_EYE_OFFSET_MAX;
 		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.labelEyeOffset != null) {
 			Float v = cfg.singleWaypointDefaults.labelEyeOffset;
 			if (v == null || !Float.isFinite(v)) {
@@ -580,6 +585,7 @@ public class WwConfigStorage {
 		cfg.debugLabelScaleMin = 0.0f;
 		cfg.debugLabelScaleMax = 0.0f;
 		cfg.debugLabelDistanceExponent = 1.0f;
+		cfg.debugLabelEyeOffset = 2.5f;
 		cfg.debugLabelYawOffset = 0.0f;
 		cfg.debugLabelPitchOffset = 0.0f;
 
@@ -591,9 +597,13 @@ public class WwConfigStorage {
 		if (cfg.labelBgPad < 0.0f || (cfg.labelBgPad == 0.0f && cfg.debugLabelBgPad > 0.0f)) {
 			cfg.labelBgPad = cfg.debugLabelBgPad > 0.0f ? cfg.debugLabelBgPad : 1.0f;
 		}
-		if (cfg.labelEyeOffset <= 0.0f) {
-			cfg.labelEyeOffset = cfg.debugLabelEyeOffset > 0.0f ? cfg.debugLabelEyeOffset : 2.6000001f;
+		if (Math.abs(cfg.labelEyeOffset - 2.6f) < 0.01f) {
+			cfg.labelEyeOffset = 2.5f;
 		}
+		if (!Float.isFinite(cfg.labelEyeOffset)) {
+			cfg.labelEyeOffset = 2.5f;
+		}
+		cfg.labelEyeOffset = Math.max(LABEL_EYE_OFFSET_MIN, Math.min(LABEL_EYE_OFFSET_MAX, cfg.labelEyeOffset));
 		if (cfg.labelOpacityPercent < 0 || cfg.labelOpacityPercent > 100) {
 			if (cfg.debugLabelBgOpacity > 0) {
 				cfg.labelOpacityPercent = Math.max(0, Math.min(100, Math.round(cfg.debugLabelBgOpacity / 255.0f * 100.0f)));
@@ -609,11 +619,43 @@ public class WwConfigStorage {
 		if (cfg.labelBgPad < 0.0f || cfg.labelBgPad > 24.0f) {
 			cfg.labelBgPad = 1.0f;
 		}
-		if (cfg.labelContentScale <= 0.0f || cfg.labelContentScale > 3.0f) {
+		if (cfg.labelContentScale <= 0.0f || cfg.labelContentScale > 5.0f) {
 			cfg.labelContentScale = 1.0f;
 		}
-		if (cfg.distanceContentScale <= 0.0f || cfg.distanceContentScale > 3.0f) {
-			cfg.distanceContentScale = 0.82f;
+		if (cfg.distanceContentScale <= 0.0f || cfg.distanceContentScale > 5.0f || Math.abs(cfg.distanceContentScale - 0.82f) < 0.0001f) {
+			cfg.distanceContentScale = 1.0f;
+		}
+		if (cfg.defaultLabelComposition != null
+			&& cfg.defaultLabelComposition.distance != null
+			&& Math.abs(cfg.defaultLabelComposition.distance.scale - 0.82f) < 0.0001f) {
+			cfg.defaultLabelComposition.distance.scale = 1.0f;
+		}
+		if (cfg.defaultLabelComposition != null
+			&& cfg.defaultLabelComposition.shape != null
+			&& !cfg.defaultLabelComposition.shape.coloredFill
+			&& cfg.defaultLabelComposition.shape.fillRgb == 0xFFFFFF) {
+			cfg.defaultLabelComposition.shape.fillRgb = 0x000000;
+		}
+		if (cfg.defaultLabelComposition != null
+			&& cfg.defaultLabelComposition.shape != null
+			&& !cfg.defaultLabelComposition.shape.coloredOutline
+			&& cfg.defaultLabelComposition.shape.outlineRgb == 0x000000) {
+			cfg.defaultLabelComposition.shape.outlineRgb = 0xFFFFFF;
+		}
+		if (cfg.colorLabels) {
+			cfg.ensureLabelComposition();
+			if (cfg.defaultLabelComposition != null) {
+				if (cfg.defaultLabelComposition.icon != null && cfg.defaultLabelComposition.icon.style != null) {
+					cfg.defaultLabelComposition.icon.style.coloredFill = true;
+				}
+				if (cfg.defaultLabelComposition.text != null && cfg.defaultLabelComposition.text.style != null) {
+					cfg.defaultLabelComposition.text.style.coloredFill = true;
+				}
+				if (cfg.defaultLabelComposition.distance != null && cfg.defaultLabelComposition.distance.style != null) {
+					cfg.defaultLabelComposition.distance.style.coloredFill = true;
+				}
+			}
+			cfg.colorLabels = false;
 		}
 
 		if (!Float.isFinite(cfg.labelFadeOutRange) || cfg.labelFadeOutRange < 0.0f || cfg.labelFadeOutRange > 1000.0f) {
@@ -644,11 +686,7 @@ public class WwConfigStorage {
 			cfg.labelFadeStartBlocks = cfg.labelFadeEndBlocks;
 			cfg.labelFadeEndBlocks = tmp;
 		}
-		if (!Double.isFinite(cfg.waypointScaleExponent) || cfg.waypointScaleExponent <= 0.0) {
-			cfg.waypointScaleExponent = 0.10;
-		}
-		// Keep this within the in-game slider range.
-		cfg.waypointScaleExponent = Math.max(0.01, Math.min(0.60, cfg.waypointScaleExponent));
+		cfg.waypointScaleExponent = FIXED_WAYPOINT_SCALE_EXPONENT;
 
 		if (!Float.isFinite(cfg.ignoreFovBaselineDeg) || cfg.ignoreFovBaselineDeg < 10.0f || cfg.ignoreFovBaselineDeg > 170.0f) {
 			cfg.ignoreFovBaselineDeg = 70.0f;

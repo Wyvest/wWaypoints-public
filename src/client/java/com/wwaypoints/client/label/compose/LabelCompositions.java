@@ -50,7 +50,7 @@ public final class LabelCompositions {
       DistanceElement dist = new DistanceElement();
       dist.visible = cfg.showDistance;
       dist.alwaysShow = cfg.alwaysShowDistance;
-      dist.scale = cfg.distanceContentScale;
+      dist.scale = 1.0F;
       dist.style.opacityPercent = cfg.labelOpacityPercent;
       dist.style.paddingPercent = Math.max(0, Math.min(100, Math.round(cfg.labelBgPad * 10.0F)));
       dist.style.backgroundEnabled = true;
@@ -114,6 +114,9 @@ public final class LabelCompositions {
          n.backgroundEnabled = s.backgroundEnabled;
          n.backgroundColorMode = s.backgroundColorMode;
          n.backgroundColorRgb = s.backgroundColorRgb;
+         n.coloredFill = s.coloredFill;
+         n.outlineEnabled = s.outlineEnabled;
+         n.coloredOutline = s.coloredOutline;
          n.shadowEnabled = s.shadowEnabled;
          n.shadowOpacityPercent = s.shadowOpacityPercent;
          return n;
@@ -199,9 +202,11 @@ public final class LabelCompositions {
          n.scaleY = e.scaleY;
          n.rotationDeg = e.rotationDeg;
          n.fillRgb = e.fillRgb;
+         n.coloredFill = e.coloredFill;
          n.fillOpacityPercent = e.fillOpacityPercent;
          n.outlineEnabled = e.outlineEnabled;
          n.outlineRgb = e.outlineRgb;
+         n.coloredOutline = e.coloredOutline;
          n.outlineOpacityPercent = e.outlineOpacityPercent;
          n.outlineThicknessPercent = e.outlineThicknessPercent;
          n.style = copyStyle(e.style);

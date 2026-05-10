@@ -68,7 +68,7 @@ public final class WaypointOverlayLabelRenderer {
 	private static final float NORM_ICON = 1f;
 	private static final float NORM_DISTANCE = UNIFIED_REF_PX / 9f;
 	private static final float SCALE_REFERENCE_DISTANCE_BLOCKS = 50.0f;
-	private static final double SCALE_DISTANCE_EXPONENT_DEFAULT = 0.25;
+	private static final double SCALE_DISTANCE_EXPONENT_DEFAULT = 0.14;
 	private static final double MIN_FORWARD_DEPTH = 1e-3;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
 	private static final int DISTANCE_NEAR_FADE_START_BLOCKS = 20;
@@ -78,6 +78,8 @@ public final class WaypointOverlayLabelRenderer {
 	private static final int ASCII_FONT_ROWS = 16;
 	private static final int ASCII_FONT_CELL_PX = 8;
 	private static final Identifier ASCII_FONT_TEXTURE = Identifier.fromNamespaceAndPath("minecraft", "textures/font/ascii.png");
+	private static final float SHAPE_MASK_EDGE_OVERLAP_PX = 2.0F;
+	private static final float SHAPE_MASK_SUPERSAMPLE = 3.0F;
 	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
 	private static volatile GlyphInkMetric[] ASCII_GLYPH_INK_METRICS;
 	private static final int SHAPE_MASK_CACHE_MAX = 96;
@@ -897,8 +899,9 @@ public final class WaypointOverlayLabelRenderer {
 			}
 		}
 
-		float mainContentScale = (mainItem != null || mainTex != null) ? (labelContentScale * 0.75f) : labelContentScale;
-		mainContentScale *= normFactor;
+		// Unified-height rule: every element renders at the same content height at slider 1.00.
+		// Icon stays at BASE_ICON_PX (NORM_ICON=1); text/letter rescale by NORM_TEXT (16/9).
+		float mainContentScale = labelContentScale * normFactor;
 		int mainBoxW = Math.max(1, (int) Math.ceil(contentW * mainContentScale) + padPx * 2);
 		int mainBoxH = Math.max(1, (int) Math.ceil(contentH * mainContentScale) + padPx * 2);
 		if (mainLetter != null && cfg.initialSquareBackground) {
@@ -1506,11 +1509,18 @@ public final class WaypointOverlayLabelRenderer {
 			float baseScale = "distance".equals(kind) ? cfg.distanceContentScale : cfg.labelContentScale;
 			float sx = Mth.clamp(baseScale * se.scaleX, 0.1F, 8.0F);
 			float sy = Mth.clamp(baseScale * se.scaleY, 0.1F, 8.0F);
+			float fillW = Math.max(0.001F, BASE_ICON_PX * sx);
+			float fillH = Math.max(0.001F, BASE_ICON_PX * sy);
+			float outline = shapeOutlineThicknessPixels(se, fillW, fillH);
+			float outerW = fillW + outline * 2.0F;
+			float outerH = fillH + outline * 2.0F;
 			int rotMod = ((se.rotationDeg % 360) + 360) % 360;
 			boolean swap = rotMod == 90 || rotMod == 270;
-			float bgW = Math.max(0.001F, BASE_ICON_PX * (swap ? sy : sx));
-			float bgH = Math.max(0.001F, BASE_ICON_PX * (swap ? sx : sy));
-			return new PendingCompositionElement(kind, idx, el, bgW, bgH, bgW, bgH, contentScale, "", false, 0, 0, false, 1.0F, 0.0F, 0.0F);
+			float bgW = Math.max(0.001F, swap ? outerH : outerW);
+			float bgH = Math.max(0.001F, swap ? outerW : outerH);
+			float contentW = Math.max(0.001F, swap ? fillH : fillW);
+			float contentH = Math.max(0.001F, swap ? fillW : fillH);
+			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, "", false, 0, 0, false, 1.0F, 0.0F, 0.0F);
 		}
 
 		if ("icon".equals(kind) && el instanceof IconElement ie && ie.source != IconElement.Source.FIRST_LETTER) {
@@ -1519,6 +1529,9 @@ public final class WaypointOverlayLabelRenderer {
 			float padPx = scaledPaddingPixels(padPercent, contentScale, BASE_ICON_PX);
 			float bgW = Math.max(0.001F, contentW + padPx * 2.0F);
 			float bgH = Math.max(0.001F, contentH + padPx * 2.0F);
+			float outlinePx = elementOutlinePixels(style, contentScale);
+			bgW += outlinePx * 2.0F;
+			bgH += outlinePx * 2.0F;
 			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, "", true, 0, 0, false, 1.0F, 0.0F, 0.0F);
 		}
 
@@ -1548,22 +1561,46 @@ public final class WaypointOverlayLabelRenderer {
 			float padPx = scaledPaddingPixels(padPercent, contentScale, BASE_ICON_PX);
 			float bgW = Math.max(0.001F, contentW + padPx * 2.0F);
 			float bgH = Math.max(0.001F, contentH + padPx * 2.0F);
+			float outlinePx = elementOutlinePixels(style, contentScale);
+			bgW += outlinePx * 2.0F;
+			bgH += outlinePx * 2.0F;
 			float fitTranslateX = ie.squareBackground ? (BASE_ICON_PX - visibleW) * 0.5F : 0.0F;
 			float fitTranslateY = ie.squareBackground ? (BASE_ICON_PX - visibleH) * 0.5F : 0.0F;
 			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, text, false, -ink.left, -ink.top, true, fitScale, fitTranslateX, fitTranslateY);
 		}
 
-		float contentW = scaledLayoutPixels(ink.width(), contentScale);
-		float contentH = scaledLayoutPixels(ink.height(), contentScale);
-		float padPx = scaledPaddingPixels(padPercent, contentScale, ink.height());
+		// Unified-height rule: text/distance render at NORM_TEXT (= BASE_ICON_PX/font.lineHeight)
+		// times their user-facing scale, so a slider at 1.00 produces the same content height
+		// as an icon at 1.00. The BG box is also floored at the icon-equivalent height so all
+		// element boxes line up vertically at the same Scale value.
+		boolean textLike = "text".equals(kind) || "distance".equals(kind);
+		float effectiveScale = textLike ? contentScale * NORM_TEXT : contentScale;
+		float contentW = scaledLayoutPixels(ink.width(), effectiveScale);
+		float contentH = scaledLayoutPixels(ink.height(), effectiveScale);
+		int padRefH = textLike ? Math.max(1, font.lineHeight) : ink.height();
+		float padPx = scaledPaddingPixels(padPercent, effectiveScale, padRefH);
 		float bgW = Math.max(0.001F, contentW + padPx * 2.0F);
 		float bgH = Math.max(0.001F, contentH + padPx * 2.0F);
+		if (textLike) {
+			float unifiedBgH = scaledLayoutPixels(BASE_ICON_PX, contentScale) + padPx * 2.0F;
+			bgH = Math.max(bgH, unifiedBgH);
+		}
 		if ("icon".equals(kind) && el instanceof IconElement ie && ie.squareBackground) {
 			float square = Math.max(bgW, bgH);
 			bgW = square;
 			bgH = square;
 		}
-		return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, text, false, -ink.left, -ink.top, false, 1.0F, 0.0F, 0.0F);
+		float outlinePx = elementOutlinePixels(style, contentScale);
+		bgW += outlinePx * 2.0F;
+		bgH += outlinePx * 2.0F;
+		return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, effectiveScale, text, false, -ink.left, -ink.top, false, 1.0F, 0.0F, 0.0F);
+	}
+
+	private static float elementOutlinePixels(ElementStyle style, float scale) {
+		if (style == null || !style.outlineEnabled) {
+			return 0.0F;
+		}
+		return Math.max(1.0F, Math.min(6.0F, Math.max(0.1F, scale)));
 	}
 
 	private static boolean hasVisibleTextShadow(ElementStyle style) {
@@ -1779,6 +1816,27 @@ public final class WaypointOverlayLabelRenderer {
 		g.pose().popMatrix();
 	}
 
+	private static CompositionRect insetRect(CompositionRect rect, float inset) {
+		if (rect == null || inset <= 0.0F) {
+			return rect;
+		}
+		float ix = Math.min(inset, rect.w * 0.5F);
+		float iy = Math.min(inset, rect.h * 0.5F);
+		return new CompositionRect(rect.x + ix, rect.y + iy, Math.max(0.001F, rect.w - ix * 2.0F), Math.max(0.001F, rect.h - iy * 2.0F));
+	}
+
+	private static void drawRectVisualOutline(GuiGraphics g, CompositionRect rect, float thickness, int argb) {
+		if (rect == null || thickness <= 0.0F || rect.w <= 0.0F || rect.h <= 0.0F) {
+			return;
+		}
+		float tX = Math.min(thickness, rect.w * 0.5F);
+		float tY = Math.min(thickness, rect.h * 0.5F);
+		fillRectFloat(g, rect.x, rect.y, rect.w, tY, argb);
+		fillRectFloat(g, rect.x, rect.y + rect.h - tY, rect.w, tY, argb);
+		fillRectFloat(g, rect.x, rect.y + tY, tX, Math.max(0.0F, rect.h - tY * 2.0F), argb);
+		fillRectFloat(g, rect.x + rect.w - tX, rect.y + tY, tX, Math.max(0.0F, rect.h - tY * 2.0F), argb);
+	}
+
 	private static void drawBlockIconLayout(GuiGraphics g, Minecraft mc, CompositionElementLayout layout, int textArgb, boolean composerPreview) {
 		if (layout == null || !(layout.element instanceof IconElement ie)) {
 			return;
@@ -1868,7 +1926,6 @@ public final class WaypointOverlayLabelRenderer {
 		scale = Mth.clamp(scale, 0.01F, 200.0F);
 		int distanceBlocks = (int)Math.round(exactDistanceBlocks);
 		int waypointColor = wp != null ? wp.getColor() & 0xFFFFFF : 0xFFFFFF;
-		int baseBgRgb = cfg.colorLabels ? waypointColor : 0;
 		CompositionLayout layout = layoutLabelComposition(font, cfg, comp, wp, distanceBlocks);
 		if (layout.elements.isEmpty()) {
 			return;
@@ -1886,13 +1943,21 @@ public final class WaypointOverlayLabelRenderer {
 				if (elAlpha <= 0.0F) continue;
 				ElementStyle style = getElStyle(el);
 				int bgPercent = style != null ? style.opacityPercent : 50;
-				int bgRgb = style != null && style.backgroundColorMode == 1 ? style.backgroundColorRgb : baseBgRgb;
+				int bgRgb = style != null && style.coloredFill
+					? waypointColor
+					: (style != null && style.backgroundColorMode == 1 ? style.backgroundColorRgb : 0);
 				int bgA = Mth.clamp(Math.round(alphaPercentToAlpha(bgPercent, 255) * elAlpha), 0, 255);
 				int textA = Mth.clamp(Math.round(255.0F * elAlpha), 0, 255);
 				boolean shadow = hasVisibleTextShadow(style);
 				boolean isShape = "shape".equals(elementLayout.kind);
+				float elementOutline = !isShape ? elementOutlinePixels(style, elementLayout.contentScale) : 0.0F;
+				if (!isShape && elementOutline > 0.0F) {
+					int outlineRgb = style != null && style.coloredOutline ? waypointColor : 0xFFFFFF;
+					int outlineA = Mth.clamp(Math.round(255.0F * elAlpha), 0, 255);
+					drawRectVisualOutline(g, elementLayout.bgRect, elementOutline, outlineA << 24 | outlineRgb);
+				}
 				if (!isShape && (style == null || style.backgroundEnabled) && bgA > 0) {
-					fillFloatRect(g, elementLayout.bgRect, bgA << 24 | bgRgb);
+					fillFloatRect(g, insetRect(elementLayout.bgRect, elementOutline), bgA << 24 | bgRgb);
 				}
 				int shadowOpPct = style != null ? style.shadowOpacityPercent : 70;
 				int shadowArgbVal = shadow ? shadowArgb(cfg, waypointColor, textA, shadowOpPct) : 0;
@@ -1917,7 +1982,7 @@ public final class WaypointOverlayLabelRenderer {
 							drawTextLayout(g, font, elementLayout, dtA << 24 | 0xFFFFFF, dtShadow);
 						}
 					}
-					case "shape" -> drawShapeLayout(g, elementLayout, elAlpha);
+					case "shape" -> drawShapeLayout(g, elementLayout, elAlpha, waypointColor);
 				}
 			}
 		}
@@ -1925,10 +1990,7 @@ public final class WaypointOverlayLabelRenderer {
 		g.pose().popMatrix();
 	}
 
-	private static final Identifier SHAPE_CIRCLE_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/shapes/circle.png");
-	private static final Identifier SHAPE_TRIANGLE_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/shapes/triangle.png");
-
-	private static void drawShapeLayout(GuiGraphics g, CompositionElementLayout layout, float elAlpha) {
+	private static void drawShapeLayout(GuiGraphics g, CompositionElementLayout layout, float elAlpha, int waypointColor) {
 		if (!(layout.element instanceof ShapeElement sh)) return;
 		float bw = layout.bgRect.w;
 		float bh = layout.bgRect.h;
@@ -1937,21 +1999,18 @@ public final class WaypointOverlayLabelRenderer {
 		// bgRect is the rotated AABB. Recover un-rotated primitive size by swapping back for 90°/270°.
 		int rotMod = ((sh.rotationDeg % 360) + 360) % 360;
 		boolean rotSwap = rotMod == 90 || rotMod == 270;
-		float pw = rotSwap ? bh : bw;
-		float ph = rotSwap ? bw : bh;
+		float fillW = rotSwap ? layout.contentRect.h : layout.contentRect.w;
+		float fillH = rotSwap ? layout.contentRect.w : layout.contentRect.h;
+		float outline = shapeOutlineThicknessPixels(sh, fillW, fillH);
+		float outerW = fillW + outline * 2.0F;
+		float outerH = fillH + outline * 2.0F;
 
 		int fillA = Mth.clamp(Math.round(alphaPercentToAlpha(sh.fillOpacityPercent, 255) * elAlpha), 0, 255);
 		int outlineA = sh.outlineEnabled ? Mth.clamp(Math.round(alphaPercentToAlpha(sh.outlineOpacityPercent, 255) * elAlpha), 0, 255) : 0;
-		int fillArgb = (fillA << 24) | (sh.fillRgb & 0xFFFFFF);
-		int outlineArgb = (outlineA << 24) | (sh.outlineRgb & 0xFFFFFF);
-
-		// Thickness/inset is determined by user's slider regardless of outline alpha,
-		// so the fill body keeps a consistent size when outline opacity changes.
-		boolean hasOutlineThickness = sh.outlineEnabled && sh.outlineThicknessPercent > 0;
-		float thicknessFrac = hasOutlineThickness ? Mth.clamp(sh.outlineThicknessPercent / 100.0F, 0.0F, 0.5F) : 0.0F;
-		float thickness = thicknessFrac * Math.min(pw, ph);
-		float innerW = Math.max(0.0F, pw - 2.0F * thickness);
-		float innerH = Math.max(0.0F, ph - 2.0F * thickness);
+		int fillRgb = sh.coloredFill ? waypointColor : 0x000000;
+		int outlineRgb = sh.coloredOutline ? waypointColor : sh.outlineRgb;
+		int fillArgb = (fillA << 24) | (fillRgb & 0xFFFFFF);
+		int outlineArgb = (outlineA << 24) | (outlineRgb & 0xFFFFFF);
 
 		float cx = layout.bgRect.x + bw * 0.5F;
 		float cy = layout.bgRect.y + bh * 0.5F;
@@ -1962,45 +2021,43 @@ public final class WaypointOverlayLabelRenderer {
 			g.pose().rotate((float) Math.toRadians(sh.rotationDeg));
 		}
 
-		// Pass 1: fill body at the inner size (independent of outline)
-		if (fillA > 0 && innerW > 0.0F && innerH > 0.0F) {
-			drawShapePrimitive(g, sh.type, innerW, innerH, fillArgb);
+		if (outline > 0.0F && outlineA > 0 && outerW > 0.0F && outerH > 0.0F) {
+			drawShapeOutsideOutline(g, sh.type, outerW, outerH, fillW, fillH, outlineArgb);
 		}
 
-		// Pass 2: outline as a ring (annulus) so it never sits behind the fill
-		if (hasOutlineThickness && outlineA > 0 && thickness > 0.0F) {
-			drawOutlineRing(g, sh.type, pw, ph, thickness, outlineArgb);
+		if (fillA > 0 && fillW > 0.0F && fillH > 0.0F) {
+			drawShapePrimitive(g, sh.type, fillW, fillH, fillArgb);
 		}
 
 		g.pose().popMatrix();
 	}
 
-	private static void drawOutlineRing(GuiGraphics g, ShapeElement.Type type, float w, float h, float t, int argb) {
+	private static float shapeOutlineThicknessPixels(ShapeElement sh, float fillW, float fillH) {
+		if (sh == null || !sh.outlineEnabled || sh.outlineThicknessPercent <= 0) {
+			return 0.0F;
+		}
+		float pct = Mth.clamp(sh.outlineThicknessPercent / 100.0F, 0.0F, 1.0F);
+		return Math.max(0.0F, pct * 0.2F * Math.min(Math.max(0.0F, fillW), Math.max(0.0F, fillH)));
+	}
+
+	private static void drawShapeOutsideOutline(GuiGraphics g, ShapeElement.Type type, float w, float h, float fillW, float fillH, int argb) {
 		switch (type) {
-			case SQUARE -> drawRectRing(g, w, h, t, argb);
-			case DIAMOND -> {
-				g.pose().pushMatrix();
-				g.pose().rotate((float) Math.toRadians(45.0));
-				float dw = w / (float) Math.sqrt(2.0);
-				float dh = h / (float) Math.sqrt(2.0);
-				drawRectRing(g, dw, dh, t, argb);
-				g.pose().popMatrix();
-			}
-			case CIRCLE -> drawTextureRing(g, SHAPE_CIRCLE_TEX, w, h, t, argb);
-			case TRIANGLE -> drawTextureRing(g, SHAPE_TRIANGLE_TEX, w, h, t, argb);
+			case SQUARE -> drawRectOutsideOutline(g, w, h, fillW, fillH, argb);
+			case CIRCLE, DIAMOND, TRIANGLE -> drawShapeMaskBlit(g, type, w, h, fillW, fillH, argb);
 		}
 	}
 
-	private static void drawRectRing(GuiGraphics g, float w, float h, float t, int argb) {
-		if (t <= 0.0F || w <= 0.0F || h <= 0.0F) return;
-		float clampT = Math.min(t, Math.min(w, h) * 0.5F);
-		float middleH = Math.max(0.0F, h - 2.0F * clampT);
+	private static void drawRectOutsideOutline(GuiGraphics g, float w, float h, float fillW, float fillH, int argb) {
+		if (w <= 0.0F || h <= 0.0F || fillW <= 0.0F || fillH <= 0.0F) return;
+		float tX = Math.max(0.0F, (w - fillW) * 0.5F);
+		float tY = Math.max(0.0F, (h - fillH) * 0.5F);
+		if (tX <= 0.0F && tY <= 0.0F) return;
 		g.pose().pushMatrix();
 		g.pose().translate(-w * 0.5F, -h * 0.5F);
-		fillRectFloat(g, 0.0F, 0.0F, w, clampT, argb);
-		fillRectFloat(g, 0.0F, h - clampT, w, clampT, argb);
-		fillRectFloat(g, 0.0F, clampT, clampT, middleH, argb);
-		fillRectFloat(g, w - clampT, clampT, clampT, middleH, argb);
+		fillRectFloat(g, 0.0F, 0.0F, w, tY, argb);
+		fillRectFloat(g, 0.0F, h - tY, w, tY, argb);
+		fillRectFloat(g, 0.0F, tY, tX, fillH, argb);
+		fillRectFloat(g, w - tX, tY, tX, fillH, argb);
 		g.pose().popMatrix();
 	}
 
@@ -2013,41 +2070,6 @@ public final class WaypointOverlayLabelRenderer {
 		g.pose().popMatrix();
 	}
 
-	private static void drawTextureRing(GuiGraphics g, Identifier tex, float w, float h, float t, int argb) {
-		if (t <= 0.0F || w <= 0.0F || h <= 0.0F) return;
-		float clampT = Math.min(t, Math.min(w, h) * 0.5F);
-		float middleH = Math.max(0.0F, h - 2.0F * clampT);
-
-		int srcW = SHAPE_TEX_PX;
-		int srcH = SHAPE_TEX_PX;
-		int srcTW = Math.max(1, Math.round(clampT / w * srcW));
-		int srcTH = Math.max(1, Math.round(clampT / h * srcH));
-		if (srcTW * 2 > srcW) srcTW = srcW / 2;
-		if (srcTH * 2 > srcH) srcTH = srcH / 2;
-		int srcMidH = Math.max(0, srcH - 2 * srcTH);
-
-		g.pose().pushMatrix();
-		g.pose().translate(-w * 0.5F, -h * 0.5F);
-		blitStripFloat(g, tex, 0.0F, 0.0F, w, clampT, 0, 0, srcW, srcTH, argb);
-		blitStripFloat(g, tex, 0.0F, h - clampT, w, clampT, 0, srcH - srcTH, srcW, srcTH, argb);
-		if (middleH > 0.0F && srcMidH > 0) {
-			blitStripFloat(g, tex, 0.0F, clampT, clampT, middleH, 0, srcTH, srcTW, srcMidH, argb);
-			blitStripFloat(g, tex, w - clampT, clampT, clampT, middleH, srcW - srcTW, srcTH, srcTW, srcMidH, argb);
-		}
-		g.pose().popMatrix();
-	}
-
-	private static void blitStripFloat(GuiGraphics g, Identifier tex, float dx, float dy, float dw, float dh, int u, int v, int srcW, int srcH, int argb) {
-		if (dw <= 0.0F || dh <= 0.0F || srcW <= 0 || srcH <= 0) return;
-		int idw = Math.max(1, Math.round(dw));
-		int idh = Math.max(1, Math.round(dh));
-		g.pose().pushMatrix();
-		g.pose().translate(dx, dy);
-		g.pose().scale(dw / (float) idw, dh / (float) idh);
-		g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, (float) u, (float) v, srcW, srcH, idw, idh, SHAPE_TEX_PX, SHAPE_TEX_PX, argb);
-		g.pose().popMatrix();
-	}
-
 	private static void drawShapePrimitive(GuiGraphics g, ShapeElement.Type type, float w, float h, int argb) {
 		switch (type) {
 			case SQUARE -> {
@@ -2057,34 +2079,195 @@ public final class WaypointOverlayLabelRenderer {
 				g.fill(0, 0, 1, 1, argb);
 				g.pose().popMatrix();
 			}
-			case DIAMOND -> {
-				g.pose().pushMatrix();
-				// Inscribe a diamond in the w x h box: rotate 45° then scale.
-				// Diamond half-diagonals are w/2 (horizontal) and h/2 (vertical).
-				// A unit square rotated 45° has diagonal = sqrt(2). Scale axes so the rotated
-				// square's tips reach (±w/2, 0) and (0, ±h/2).
-				g.pose().rotate((float) Math.toRadians(45.0));
-				float sx = w / (float) Math.sqrt(2.0);
-				float sy = h / (float) Math.sqrt(2.0);
-				g.pose().scale(sx, sy);
-				g.pose().translate(-0.5F, -0.5F);
-				g.fill(0, 0, 1, 1, argb);
-				g.pose().popMatrix();
-			}
-			case CIRCLE -> drawShapeMaskBlit(g, SHAPE_CIRCLE_TEX, w, h, argb);
-			case TRIANGLE -> drawShapeMaskBlit(g, SHAPE_TRIANGLE_TEX, w, h, argb);
+			case DIAMOND -> drawShapeMaskBlit(g, type, w, h, 0.0F, 0.0F, argb);
+			case CIRCLE, TRIANGLE -> drawShapeMaskBlit(g, type, w, h, 0.0F, 0.0F, argb);
 		}
 	}
 
-	private static final int SHAPE_TEX_PX = 64;
-
-	private static void drawShapeMaskBlit(GuiGraphics g, Identifier tex, float w, float h, int argb) {
-		int dw = Math.max(1, Math.round(w));
-		int dh = Math.max(1, Math.round(h));
+	private static void drawShapeMaskBlit(GuiGraphics g, ShapeElement.Type type, float w, float h, float innerW, float innerH, int argb) {
+		int dw = Mth.clamp(Math.round(w * SHAPE_MASK_SUPERSAMPLE), 1, 1024);
+		int dh = Mth.clamp(Math.round(h * SHAPE_MASK_SUPERSAMPLE), 1, 1024);
+		float maskInnerW = innerW;
+		float maskInnerH = innerH;
+		if (type != ShapeElement.Type.TRIANGLE && maskInnerW > 0.0F && maskInnerH > 0.0F) {
+			float overlap = Math.min(SHAPE_MASK_EDGE_OVERLAP_PX, Math.max(0.0F, Math.min(w - maskInnerW, h - maskInnerH) * 0.25F));
+			maskInnerW = Math.max(0.0F, maskInnerW - overlap * 2.0F);
+			maskInnerH = Math.max(0.0F, maskInnerH - overlap * 2.0F);
+		}
+		float resX = dw / Math.max(0.001F, w);
+		float resY = dh / Math.max(0.001F, h);
+		int iw = Math.max(0, Math.round(maskInnerW * resX));
+		int ih = Math.max(0, Math.round(maskInnerH * resY));
+		ShapeMaskTexture tex = shapeMaskTexture(type, dw, dh, iw, ih);
+		if (tex == null) {
+			return;
+		}
 		g.pose().pushMatrix();
 		g.pose().translate(-w * 0.5F, -h * 0.5F);
 		g.pose().scale(w / (float) dw, h / (float) dh);
-		g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0.0F, 0.0F, SHAPE_TEX_PX, SHAPE_TEX_PX, dw, dh, SHAPE_TEX_PX, SHAPE_TEX_PX, argb);
+		g.blit(RenderPipelines.GUI_TEXTURED, tex.id, 0, 0, 0.0F, 0.0F, dw, dh, dw, dh, dw, dh, argb);
 		g.pose().popMatrix();
+	}
+
+	private static ShapeMaskTexture shapeMaskTexture(ShapeElement.Type type, int w, int h, int innerW, int innerH) {
+		if (type == null || type == ShapeElement.Type.SQUARE || w <= 0 || h <= 0) {
+			return null;
+		}
+		int clampedW = Mth.clamp(w, 1, 1024);
+		int clampedH = Mth.clamp(h, 1, 1024);
+		int clampedInnerW = Mth.clamp(innerW, 0, clampedW);
+		int clampedInnerH = Mth.clamp(innerH, 0, clampedH);
+		ShapeMaskKey key = new ShapeMaskKey(type, clampedW, clampedH, clampedInnerW, clampedInnerH);
+		synchronized (SHAPE_MASK_CACHE) {
+			ShapeMaskTexture cached = SHAPE_MASK_CACHE.get(key);
+			if (cached != null) {
+				return cached;
+			}
+			ShapeMaskTexture created = createShapeMaskTexture(key);
+			if (created != null) {
+				SHAPE_MASK_CACHE.put(key, created);
+			}
+			return created;
+		}
+	}
+
+	private static ShapeMaskTexture createShapeMaskTexture(ShapeMaskKey key) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.getTextureManager() == null) {
+			return null;
+		}
+		NativeImage image = new NativeImage(key.w, key.h, false);
+		boolean outline = key.innerW > 0 && key.innerH > 0;
+		float innerX = (key.w - key.innerW) * 0.5F;
+		float innerY = (key.h - key.innerH) * 0.5F;
+		for (int y = 0; y < key.h; y++) {
+			for (int x = 0; x < key.w; x++) {
+				float outerCoverage = shapePixelCoverage(key.type, x, y, 0.0F, 0.0F, key.w, key.h);
+				float innerCoverage = outline ? shapePixelCoverage(key.type, x, y, innerX, innerY, key.innerW, key.innerH) : 0.0F;
+				float coverage = outline && key.type == ShapeElement.Type.TRIANGLE
+					? triangleOutsideStrokeCoverage(x, y, innerX, innerY, key.innerW, key.innerH, key.w, key.h)
+					: (outline ? Math.max(0.0F, outerCoverage - innerCoverage) : outerCoverage);
+				int a = Mth.clamp(Math.round(coverage * 255.0F), 0, 255);
+				image.setPixelABGR(x, y, (a << 24) | 0x00FFFFFF);
+			}
+		}
+		Identifier id = Identifier.fromNamespaceAndPath(
+			"wwaypoints",
+			"dynamic/shape_mask/" + key.type.name().toLowerCase(Locale.ROOT) + "_" + key.w + "x" + key.h + "_" + key.innerW + "x" + key.innerH
+		);
+		DynamicTexture texture = new DynamicTexture(() -> "wwaypoints shape mask " + key, image);
+		mc.getTextureManager().register(id, texture);
+		return new ShapeMaskTexture(id, texture);
+	}
+
+	private static float shapePixelCoverage(ShapeElement.Type type, int px, int py, float x, float y, float w, float h) {
+		if (w <= 0.0F || h <= 0.0F) {
+			return 0.0F;
+		}
+		final int samples = 4;
+		int inside = 0;
+		for (int sy = 0; sy < samples; sy++) {
+			for (int sx = 0; sx < samples; sx++) {
+				float sampleX = px + (sx + 0.5F) / samples;
+				float sampleY = py + (sy + 0.5F) / samples;
+				if (shapeContains(type, sampleX - x, sampleY - y, w, h)) {
+					inside++;
+				}
+			}
+		}
+		return inside / (float)(samples * samples);
+	}
+
+	private static float triangleOutsideStrokeCoverage(int px, int py, float x, float y, float w, float h, float outerW, float outerH) {
+		if (w <= 0.0F || h <= 0.0F) {
+			return 0.0F;
+		}
+		float stroke = Math.max(0.0F, Math.min(Math.max(0.0F, (outerW - w) * 0.5F), Math.max(0.0F, (outerH - h) * 0.5F)));
+		if (stroke <= 0.0F) {
+			return 0.0F;
+		}
+		float ax = x + w * 0.5F;
+		float ay = y;
+		float bx = x + w;
+		float by = y + h;
+		float cx = x;
+		float cy = y + h;
+		final int samples = 4;
+		int covered = 0;
+		for (int sy = 0; sy < samples; sy++) {
+			for (int sx = 0; sx < samples; sx++) {
+				float sampleX = px + (sx + 0.5F) / samples;
+				float sampleY = py + (sy + 0.5F) / samples;
+				if (shapeContains(ShapeElement.Type.TRIANGLE, sampleX - x, sampleY - y, w, h)) {
+					continue;
+				}
+				float dist = Math.min(
+					pointSegmentDistance(sampleX, sampleY, ax, ay, bx, by),
+					Math.min(pointSegmentDistance(sampleX, sampleY, bx, by, cx, cy), pointSegmentDistance(sampleX, sampleY, cx, cy, ax, ay))
+				);
+				if (dist <= stroke) {
+					covered++;
+				}
+			}
+		}
+		return covered / (float)(samples * samples);
+	}
+
+	private static float pointSegmentDistance(float px, float py, float ax, float ay, float bx, float by) {
+		float vx = bx - ax;
+		float vy = by - ay;
+		float len2 = vx * vx + vy * vy;
+		if (len2 <= 1.0E-6F) {
+			return (float)Math.hypot(px - ax, py - ay);
+		}
+		float t = ((px - ax) * vx + (py - ay) * vy) / len2;
+		t = Mth.clamp(t, 0.0F, 1.0F);
+		float dx = px - (ax + vx * t);
+		float dy = py - (ay + vy * t);
+		return (float)Math.hypot(dx, dy);
+	}
+
+	private static boolean shapeContains(ShapeElement.Type type, float x, float y, float w, float h) {
+		if (x < 0.0F || x > w || y < 0.0F || y > h) {
+			return false;
+		}
+		switch (type) {
+			case CIRCLE -> {
+				float rx = Math.max(0.0001F, w * 0.5F);
+				float ry = Math.max(0.0001F, h * 0.5F);
+				float nx = (x - w * 0.5F) / rx;
+				float ny = (y - h * 0.5F) / ry;
+				return nx * nx + ny * ny <= 1.0F;
+			}
+			case DIAMOND -> {
+				float rx = Math.max(0.0001F, w * 0.5F);
+				float ry = Math.max(0.0001F, h * 0.5F);
+				return Math.abs(x - w * 0.5F) / rx + Math.abs(y - h * 0.5F) / ry <= 1.0F;
+			}
+			case TRIANGLE -> {
+				float t = h <= 0.0F ? 0.0F : y / h;
+				float half = w * 0.5F * t;
+				return Math.abs(x - w * 0.5F) <= half;
+			}
+			default -> {
+				return true;
+			}
+		}
+	}
+
+	private static void closeShapeMask(ShapeMaskTexture tex) {
+		if (tex == null || tex.texture == null) {
+			return;
+		}
+		try {
+			tex.texture.close();
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private record ShapeMaskKey(ShapeElement.Type type, int w, int h, int innerW, int innerH) {
+	}
+
+	private record ShapeMaskTexture(Identifier id, DynamicTexture texture) {
 	}
 }

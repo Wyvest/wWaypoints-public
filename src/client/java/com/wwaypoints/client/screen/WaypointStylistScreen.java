@@ -353,17 +353,6 @@ public final class WaypointStylistScreen extends Screen {
 			"Default: 1.0");
 		y += btnH + rowGap;
 
-		AbstractSliderButton exponent = new WaypointScaleExponentSlider(x, y, w, btnH,
-			() -> cfg.waypointScaleExponent,
-			v -> {
-				cfg.waypointScaleExponent = v;
-				saveAfterChange();
-			}
-		);
-		addRenderableWidget(exponent);
-		registerLeftScrollWidget(exponent);
-		putTip(exponent, "Controls how quickly waypoint size falls off with distance.", "Lower = stays larger farther away.");
-		y += btnH + rowGap;
 		y += 10;
 
 		Button colorLabels = Button.builder(onOffLabel("Color Labels", cfg.colorLabels), b -> {

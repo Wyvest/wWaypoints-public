@@ -7497,7 +7497,7 @@ private long lastDirtyAtMs;
 		boolean showQuickShowDistance = qc == null || qc.quickShowDistance;
 		boolean showQuickLabelFadeRange = qc == null || qc.quickLabelFadeRange == null || qc.quickLabelFadeRange;
 		boolean showQuickLabelScale = qc == null || qc.quickLabelScale;
-		boolean showQuickRenderThroughWalls = qc == null || qc.quickBlockThroughWalls;
+		boolean showQuickRenderThroughWalls = true;
 		boolean showQuickOutlineThickness = qc == null || qc.quickOutlineThickness;
 		boolean anyEnabled = labelEnabled || blockEnabled;
 		boolean validCoords = hasValidCoordinates();

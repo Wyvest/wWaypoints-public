@@ -18,6 +18,9 @@ import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.compose.ShapeElement;
 import com.wwaypoints.client.label.compose.TextElement;
+import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.importers.xaero.XaeroImportScreen;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import java.awt.EventQueue;
@@ -91,6 +94,7 @@ public class WwSettingsScreen extends Screen {
    private static final Gson COMPOSER_UNDO_GSON = new Gson();
    private static final int COMPOSER_UNDO_LIMIT = 80;
    private static final float COMPOSER_ELEMENT_SCALE_MAX = 5.0F;
+   private static final float COMPOSER_ELEMENT_SCALE_MIN = 0.10F;
    private static final float COMPOSER_LABEL_HEIGHT_MIN_BLOCKS = 1.0F;
    private static final float COMPOSER_LABEL_HEIGHT_MAX_BLOCKS = 3.0F;
    private static final float COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS = 2.5F;
@@ -319,6 +323,10 @@ public class WwSettingsScreen extends Screen {
    private final List<WwSettingsScreen.ComposerContextAction> composerContextMenuActions = new ArrayList<>();
    private int composerPreviewDistIdx = 0;
    private float composerCanvasScale = 2.0F;
+   /** Canvas-only multiplier so the stylist preview is editable-sized. Applied post-clamp via
+    *  fovScaleMul and also into composerBaseScale so the bbox matches the rendered visual.
+    *  Set to 1.4 so the canvas at 100% zoom shows what 35% of the prior 4.0× boost did. */
+   private static final float STYLIST_CANVAS_BOOST = 1.4F;
    private float composerCanvasZoom = 1.0F;
    private float composerCanvasPanX = 0.0F;
    private float composerCanvasPanY = 0.0F;
@@ -339,6 +347,12 @@ public class WwSettingsScreen extends Screen {
    private boolean composerContextMenuClosing;
    private long composerContextMenuClosingAtMs = 0L;
    private float composerContextMenuClosingFromEased = 1.0F;
+   private LabelPreset activeLabelPreset;
+   private Waypoint detachedStylistWaypoint;
+   private Runnable detachedStylistOnSave;
+   private boolean detachedStylistConfigPrepared;
+   private LabelComposition detachedOriginalDefaultComposition;
+   private LabelGlobals detachedOriginalGlobals;
    private static final long COMPOSER_CTX_MENU_ANIM_MS = 150L;
    private int composerRowH = 20;
    private int composerRowGap = 4;
@@ -440,7 +454,7 @@ public class WwSettingsScreen extends Screen {
 
    private static List<WwSettingsScreen.TabDef> tabsFor(WwSettingsScreen.Page sidebarPage) {
       return switch (sidebarPage) {
-         case WAYPOINTS -> List.of(new WwSettingsScreen.TabDef("Defaults", WwSettingsScreen.Page.DEFAULTS_SINGLE));
+         case WAYPOINTS -> List.of(new WwSettingsScreen.TabDef("Defaults", WwSettingsScreen.Page.DEFAULTS));
          case HOPLITE -> List.of(
             new WwSettingsScreen.TabDef("Templates", WwSettingsScreen.Page.TEMPLATES),
             new WwSettingsScreen.TabDef("Hoplite", WwSettingsScreen.Page.HOPLITE),
@@ -454,23 +468,11 @@ public class WwSettingsScreen extends Screen {
    }
 
    private static List<WwSettingsScreen.TabDef> secondaryTabsFor(WwSettingsScreen.Page page) {
-      return page != WwSettingsScreen.Page.DEFAULTS
-            && page != WwSettingsScreen.Page.DEFAULTS_SINGLE
-            && page != WwSettingsScreen.Page.DEFAULTS_CLUMP
-            && page != WwSettingsScreen.Page.DEFAULTS_GROUP
-         ? List.of()
-         : List.of(
-            new WwSettingsScreen.TabDef("Single", WwSettingsScreen.Page.DEFAULTS_SINGLE),
-            new WwSettingsScreen.TabDef("Clumps", WwSettingsScreen.Page.DEFAULTS_CLUMP),
-            new WwSettingsScreen.TabDef("Groups", WwSettingsScreen.Page.DEFAULTS_GROUP)
-         );
+      return List.of();
    }
 
    private static boolean isDefaultTabActive(WwSettingsScreen.Page activePage, WwSettingsScreen.TabDef tab) {
-      return tab.target() != WwSettingsScreen.Page.DEFAULTS_SINGLE
-            || activePage != WwSettingsScreen.Page.DEFAULTS && activePage != WwSettingsScreen.Page.DEFAULTS_SINGLE
-         ? tab.target() == activePage
-         : true;
+      return tab.target() == activePage || tab.target() == WwSettingsScreen.Page.DEFAULTS && activePage == WwSettingsScreen.Page.WAYPOINTS;
    }
 
    private void layoutTabStrips() {
@@ -781,6 +783,27 @@ public class WwSettingsScreen extends Screen {
       this.parent = parent;
    }
 
+   public static WwSettingsScreen waypointLabelStylist(Screen parent, Waypoint waypoint, Runnable onSave) {
+      WwSettingsScreen screen = new WwSettingsScreen(parent);
+      screen.page = WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
+      screen.lastPage = WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
+      screen.detachedStylistWaypoint = waypoint;
+      screen.detachedStylistOnSave = onSave;
+      return screen;
+   }
+
+   private boolean detachedStylistActive() {
+      return this.detachedStylistWaypoint != null;
+   }
+
+   private WwSettingsScreen reopenCurrentPage() {
+      WwSettingsScreen screen = new WwSettingsScreen(parent);
+      screen.page = this.page;
+      screen.importSubTab = this.importSubTab;
+      screen.windowedMode = this.windowedMode;
+      return screen;
+   }
+
    protected void init() {
       GlassyDropdown.closeAnyMenu();
       if (this.lastPage == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.lastPage != this.page) {
@@ -862,7 +885,42 @@ public class WwSettingsScreen extends Screen {
       int rowGap = Math.max(3, Math.round(6.0F * ui));
       this.contentBottom = this.panelBottom - 6;
       this.contentTop = this.panelTop + 2 + headerHeight + headerGap;
+      if (this.detachedStylistActive()) {
+         this.panelLeft = this.frameLeft + margin;
+         this.panelRight = Math.max(this.panelLeft + 1, this.frameRight - margin);
+         this.panelWidth = Math.max(1, this.panelRight - this.panelLeft);
+         this.sidebarLeft = this.frameLeft + margin;
+         this.sidebarRight = this.sidebarLeft;
+         this.sidebarWidth = 0;
+         this.contentBottom = this.panelBottom - 6;
+         this.contentTop = this.panelTop + 2 + headerHeight + headerGap;
+         this.prepareDetachedStylistConfig();
+         this.buildLabelComposerPage(this.contentTop, btnH, rowGap);
+         int closeSize = 14;
+         GlassyTextureButton closeBtn = new GlassyTextureButton(
+            this.frameRight - closeSize - 6,
+            this.frameTop + 5,
+            closeSize,
+            closeSize,
+            Component.literal("Close label stylist"),
+            () -> CLOSE_ICON,
+            10,
+            0,
+            this::closeScreen
+         );
+         this.addRenderableWidget(closeBtn);
+         this.putTip(closeBtn, "Close label stylist");
+         this.fixedWidgets.add(closeBtn);
+         this.captureContentBaseY();
+         this.contentScroll = 0;
+         this.contentMaxScroll = 0;
+         this.applyContentScroll();
+         return;
+      }
       this.searchEntries.addAll(this.buildSettingsSearchIndexSnapshot(this.contentTop, btnH, rowGap));
+      if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+         this.syncActiveLabelPresetIntoConfig();
+      }
       int searchW = Math.min(360, Math.max(220, Math.round(this.panelWidth * 0.38F)));
       int searchX = this.panelLeft + 14;
       int searchY = this.panelTop - 1;
@@ -927,8 +985,13 @@ public class WwSettingsScreen extends Screen {
          Component.literal("Reset page to defaults"),
          () -> RESET_PAGE_ICON, 10, topBtnPad, this::resetCurrentPageToDefaults
       );
+      if (this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+         resetPageBtn.active = false;
+      }
       this.addRenderableWidget(resetPageBtn);
-      this.putTip(resetPageBtn, "Reset current page settings to defaults");
+      this.putTip(resetPageBtn, this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+         ? "Use the local reset buttons in Label Stylist."
+         : "Reset current page settings to defaults");
       this.fixedWidgets.add(resetPageBtn);
       if (this.isSearchActive() && this.settingsSearchBox != null) {
          this.settingsSearchBox.setFocused(true);
@@ -995,6 +1058,20 @@ public class WwSettingsScreen extends Screen {
          int wfy1 = this.frameBottom;
          guiGraphics.fill(wfx0 - 4, wfy0 - 4, wfx1 + 4, wfy1 + 4, 1426063360);
          guiGraphics.fill(wfx0, wfy0, wfx1, wfy1, -1341124592);
+      }
+
+      if (this.detachedStylistActive()) {
+         this.renderDetachedStylistShell(guiGraphics, mx, my, delta);
+         this.renderFocusOutlines(guiGraphics, mx, my);
+         this.updatePointerCursor(mx, my);
+         GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
+         if (animPosePushed) {
+            guiGraphics.pose().popMatrix();
+         }
+
+         guiGraphics.pose().popMatrix();
+         this.renderTooltips(guiGraphics, mx, my, mouseX, mouseY);
+         return;
       }
 
       int sidebarX0 = this.sidebarLeft - 6;
@@ -1143,6 +1220,35 @@ public class WwSettingsScreen extends Screen {
 
       guiGraphics.pose().popMatrix();
       this.renderTooltips(guiGraphics, mx, my, mouseX, mouseY);
+   }
+
+   private void renderDetachedStylistShell(GuiGraphics guiGraphics, int mx, int my, float delta) {
+      int panelX0 = this.panelLeft - 6;
+      int panelX1 = this.panelRight + 6;
+      int y0 = this.panelTop - 6;
+      int y1 = this.panelBottom;
+      guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
+      guiGraphics.renderOutline(panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
+      guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
+      guiGraphics.drawCenteredString(this.font, Component.literal("Label Stylist"), this.panelLeft + this.panelWidth / 2, this.panelTop + 2, -1381654);
+
+      for (GuiEventListener child : this.children()) {
+         if (!(child instanceof AbstractWidget w && this.contentBaseY.containsKey(w)) && child instanceof Renderable r) {
+            r.render(guiGraphics, mx, my, delta);
+         }
+      }
+
+      this.applyContentScroll();
+      guiGraphics.enableScissor(this.scFloor(panelX0), this.scFloor(this.contentTop), this.scCeil(panelX1), this.scCeil(this.contentBottom));
+      this.renderWaypointLabelStylistPanels(guiGraphics, mx, my);
+      this.renderRowTextsWrapped(guiGraphics);
+      for (GuiEventListener child : this.children()) {
+         if (child instanceof AbstractWidget w && this.contentBaseY.containsKey(w) && child instanceof Renderable r) {
+            r.render(guiGraphics, mx, my, delta);
+         }
+      }
+      guiGraphics.disableScissor();
+      this.renderComposerContextMenu(guiGraphics, mx, my);
    }
 
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
@@ -1394,7 +1500,9 @@ public class WwSettingsScreen extends Screen {
                      LabelComposition comp = cfgx.defaultLabelComposition;
                      this.composerComputeElementRects(cfgx, comp);
                      boolean shift = isShiftDown();
-                     if (this.composerHitLabelHeightGuide(cfgx, scaled.x(), scaled.y())) {
+                     // If an element is under the cursor, favour the element drag over the height guide.
+                     String prehit = this.composerHitElement(scaled.x(), scaled.y(), comp);
+                     if (prehit.isEmpty() && this.composerHitLabelHeightGuide(cfgx, scaled.x(), scaled.y())) {
                         this.composerBeginUndoTransaction(cfgx);
                         this.composerLabelHeightDragActive = true;
                         this.composerLabelHeightDragStartY = scaled.y();
@@ -2039,6 +2147,11 @@ public class WwSettingsScreen extends Screen {
 
    private void closeScreen() {
       this.resetPointerCursor();
+      if (this.detachedStylistActive()) {
+         this.stylistMaybeSavePreviewColor(true);
+         this.restoreDetachedStylistConfig();
+         this.detachedStylistWaypoint = null;
+      }
       if (this.minecraft != null) {
          this.minecraft.setScreen(this.parent);
       }
@@ -2699,16 +2812,10 @@ public class WwSettingsScreen extends Screen {
             break;
          case DEFAULTS:
          case WAYPOINTS:
-            this.buildDefaultsLandingPage(startY, btnH, rowGap);
-            break;
          case DEFAULTS_SINGLE:
-            this.buildDefaultsTypePage(startY, btnH, rowGap, WwSettingsScreen.DefaultsKind.SINGLE);
-            break;
          case DEFAULTS_CLUMP:
-            this.buildDefaultsTypePage(startY, btnH, rowGap, WwSettingsScreen.DefaultsKind.CLUMP);
-            break;
          case DEFAULTS_GROUP:
-            this.buildDefaultsTypePage(startY, btnH, rowGap, WwSettingsScreen.DefaultsKind.GROUP);
+            this.buildDefaultsUnifiedPage(startY, btnH, rowGap);
             break;
          case QUICK_SETTINGS:
             this.buildQuickControlsPage(startY, btnH, rowGap);
@@ -2924,6 +3031,180 @@ public class WwSettingsScreen extends Screen {
    private void buildDefaultsLandingPage(int startY, int btnH, int rowGap) {
       int y = this.addHeader(startY, "Defaults");
       this.addRowText(y, "Select a Defaults page in the sidebar", "Defaults affect newly created items.", this.panelLeft + 14, this.panelWidth - 28, btnH);
+   }
+
+   private void buildDefaultsUnifiedPage(int startY, int btnH, int rowGap) {
+      WwConfig cfg = wWaypointsClient.getConfig();
+      if (cfg == null) return;
+      if (cfg.defaultsMode == null) {
+         cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
+      }
+      int y = this.addHeader(startY, "Defaults");
+      GlassyDropdown<WwConfig.DefaultsMode> mode = new GlassyDropdown<>(
+         0, 0, 10, btnH,
+         List.of(WwConfig.DefaultsMode.UNIFIED, WwConfig.DefaultsMode.SEPARATE),
+         cfg.defaultsMode,
+         v -> v == WwConfig.DefaultsMode.SEPARATE ? "Separate" : "Unified",
+         v -> {
+            cfg.defaultsMode = v != null ? v : WwConfig.DefaultsMode.UNIFIED;
+            if (cfg.defaultsMode == WwConfig.DefaultsMode.UNIFIED) {
+               copyDefaultsInto(cfg.singleWaypointDefaults, cfg.clumpDefaults);
+               copyDefaultsInto(cfg.singleWaypointDefaults, cfg.groupDefaults);
+            }
+            wWaypointsClient.saveConfig();
+            this.minecraft.setScreen(reopenCurrentPage());
+         }
+      );
+      y = this.addSettingRow(y, btnH, rowGap, "Mode", "Unified uses one default rule set for Single, Clumps, and Groups.", mode);
+      y += 8;
+
+      if (cfg.defaultsMode == WwConfig.DefaultsMode.SEPARATE) {
+         y = this.buildDefaultsCompactSection(y, btnH, rowGap, "Single", cfg.singleWaypointDefaults, false);
+         y += 8;
+         y = this.buildDefaultsCompactSection(y, btnH, rowGap, "Clumps", cfg.clumpDefaults, true);
+         y += 8;
+         y = this.buildDefaultsCompactSection(y, btnH, rowGap, "Groups", cfg.groupDefaults, false);
+      } else {
+         y = this.buildDefaultsCompactSection(y, btnH, rowGap, "All Types", cfg.singleWaypointDefaults, true);
+      }
+   }
+
+   private int buildDefaultsCompactSection(int y, int btnH, int rowGap, String title, WwConfig.TypeDefaults d, boolean showClumpEdit) {
+      WwConfig cfg = wWaypointsClient.getConfig();
+      if (cfg == null || d == null) return y;
+      y = this.addHeader(y, title);
+      Waypoint.DisplayMode dmValue = d.displayMode != null && d.displayMode != Waypoint.DisplayMode.HIDDEN ? d.displayMode : Waypoint.DisplayMode.BOTH;
+      GlassyDropdown<Waypoint.DisplayMode> displayMode = new GlassyDropdown<>(
+         0, 0, 10, btnH,
+         List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY),
+         dmValue,
+         v -> switch (v) {
+            case BOTH -> "Block + Label";
+            case LABEL_ONLY -> "Label only";
+            case BLOCK_ONLY -> "Block only";
+            case HIDDEN -> "Hidden";
+         },
+         v -> {
+            d.displayMode = v == Waypoint.DisplayMode.HIDDEN ? Waypoint.DisplayMode.BOTH : v;
+            saveDefaultsAndMirrorIfUnified(d);
+         }
+      );
+      y = this.addSettingRow(y, btnH, rowGap, "Display mode", "How new items render in-world.", displayMode);
+      y = this.addSettingRow(y, btnH, rowGap, "Default Label Preset", "Preset applied to newly created items.", defaultLabelPresetDropdown(d, btnH));
+      WwConfig.DefaultColorRule crValue = d.colorRule != null && d.colorRule != WwConfig.DefaultColorRule.INHERIT ? d.colorRule : WwConfig.DefaultColorRule.RANDOM;
+      GlassyDropdown<WwConfig.DefaultColorRule> colorRule = new GlassyDropdown<>(
+         0, 0, 10, btnH,
+         List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM),
+         crValue,
+         v -> v == WwConfig.DefaultColorRule.FIXED ? "Fixed" : "Random",
+         v -> {
+            d.colorRule = v == WwConfig.DefaultColorRule.FIXED ? WwConfig.DefaultColorRule.FIXED : WwConfig.DefaultColorRule.RANDOM;
+            saveDefaultsAndMirrorIfUnified(d);
+            this.minecraft.setScreen(reopenCurrentPage());
+         }
+      );
+      y = this.addSettingRow(y, btnH, rowGap, "Color rule", "How colors are chosen for new items.", colorRule);
+      if (crValue == WwConfig.DefaultColorRule.FIXED) {
+         Runnable openPicker = () -> {
+            if (this.minecraft != null) {
+               this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
+                  d.fixedColorRgb = rgb;
+                  saveDefaultsAndMirrorIfUnified(d);
+               }));
+            }
+         };
+         int controlW = this.controlWidthForRows();
+         int sw = Math.min(btnH, 18);
+         int pickW = Math.max(60, controlW - sw - 6);
+         int controlX = this.panelRight - 14 - controlW;
+         String hex = String.format(Locale.ROOT, "#%06X", d.fixedColorRgb & 16777215);
+         GlassyButton pick = new GlassyButton(controlX, y, pickW, btnH, Component.literal(hex), openPicker);
+         ColorSwatchButton swatch = new ColorSwatchButton(controlX + controlW - sw, y + (btnH - sw) / 2, sw, () -> d.fixedColorRgb, openPicker);
+         int extra = this.addRowText(y, "Fixed color", "Pick a fixed color for new items.", this.panelLeft + 14, Math.max(0, controlX - this.panelLeft - 26), btnH);
+         this.addRenderableWidget(pick);
+         this.addRenderableWidget(swatch);
+         y += btnH + rowGap + extra;
+      }
+      if (showClumpEdit && title.equals("Clumps")) {
+         y = this.addToggleRow(y, btnH, rowGap, "Edit clumps by default", "When ON, clumps open in the clump editor by default.", () -> cfg.clumpEditDefault, v -> {
+            cfg.clumpEditDefault = v;
+            wWaypointsClient.saveConfig();
+         }, true);
+      }
+      boolean blockEnabled = dmValue.includesBlock();
+      y = this.addToggleRow(y, btnH, rowGap, "Block through walls", blockEnabled ? "Only affects block rendering." : "Disabled: Display mode does not include blocks.", () -> d.blockThroughWalls, v -> {
+         d.blockThroughWalls = v;
+         saveDefaultsAndMirrorIfUnified(d);
+      }, blockEnabled);
+      int globalOutlineOpacity = cfg.outlineOpacityPercent;
+      int globalFillOpacity = cfg.fillOpacityPercent;
+      WwSettingsScreen.DefaultPercentSlider outlineOpacity = new WwSettingsScreen.DefaultPercentSlider(0, 0, 10, btnH, () -> d.outlineOpacityPercent, () -> globalOutlineOpacity, v -> {
+         d.outlineOpacityPercent = v;
+         saveDefaultsAndMirrorIfUnified(d);
+      }, v -> Component.literal(v + "%"));
+      outlineOpacity.active = blockEnabled;
+      y = this.addSettingRow(y, btnH, rowGap, "Outline opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineOpacity);
+      WwSettingsScreen.DefaultPercentSlider fillOpacity = new WwSettingsScreen.DefaultPercentSlider(0, 0, 10, btnH, () -> d.fillOpacityPercent, () -> globalFillOpacity, v -> {
+         d.fillOpacityPercent = v;
+         saveDefaultsAndMirrorIfUnified(d);
+      }, v -> Component.literal(v + "%"));
+      fillOpacity.active = blockEnabled;
+      y = this.addSettingRow(y, btnH, rowGap, "Fill opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", fillOpacity);
+      WwSettingsScreen.DefaultRangedFloatSlider outlineThickness = new WwSettingsScreen.DefaultRangedFloatSlider(0, 0, 10, btnH, () -> d.outlineThickness, v -> {
+         d.outlineThickness = v;
+         saveDefaultsAndMirrorIfUnified(d);
+      }, 0.0F, 10.0F, 0.5F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), 2.0F);
+      outlineThickness.active = blockEnabled;
+      y = this.addSettingRow(y, btnH, rowGap, "Outline thickness", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineThickness);
+      if ("Groups".equals(title)) {
+         AbstractSliderButton groupCollapseDistanceSlider = new WwSettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
+            cfg.groupCollapseDistance = v;
+            wWaypointsClient.saveConfig();
+         }, 8.0F, 128.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f", v)), 32.0F);
+         y = this.addSettingRow(y, btnH, rowGap, "Collapse Distance", "Beyond this distance, group members collapse into the group label.", groupCollapseDistanceSlider);
+      }
+      return y;
+   }
+
+   private GlassyDropdown<LabelPreset> defaultLabelPresetDropdown(WwConfig.TypeDefaults d, int rowH) {
+      LabelPresetStore.ensureLoaded();
+      List<LabelPreset> presets = LabelPresetStore.myPresets();
+      LabelPreset selected = d.defaultLabelPresetId != null && !d.defaultLabelPresetId.isBlank() ? LabelPresetStore.findById(d.defaultLabelPresetId) : null;
+      return new GlassyDropdown<>(0, 0, 10, rowH, presets, selected, LabelPresetStore::displayName, p -> {
+         d.defaultLabelPresetId = p != null ? p.id : "";
+         saveDefaultsAndMirrorIfUnified(d);
+      });
+   }
+
+   private void saveDefaultsAndMirrorIfUnified(WwConfig.TypeDefaults changed) {
+      WwConfig cfg = wWaypointsClient.getConfig();
+      if (cfg != null && cfg.defaultsMode == WwConfig.DefaultsMode.UNIFIED) {
+         copyDefaultsInto(changed, cfg.singleWaypointDefaults);
+         copyDefaultsInto(changed, cfg.clumpDefaults);
+         copyDefaultsInto(changed, cfg.groupDefaults);
+      }
+      wWaypointsClient.saveConfig();
+   }
+
+   private static void copyDefaultsInto(WwConfig.TypeDefaults src, WwConfig.TypeDefaults dst) {
+      if (src == null || dst == null || src == dst) return;
+      dst.displayMode = src.displayMode;
+      dst.labelType = src.labelType;
+      dst.colorRule = src.colorRule;
+      dst.fixedColorRgb = src.fixedColorRgb;
+      dst.iconId = src.iconId;
+      dst.defaultLabelPresetId = src.defaultLabelPresetId;
+      dst.overrideLabelStylist = src.overrideLabelStylist;
+      dst.showDistance = src.showDistance;
+      dst.blockThroughWalls = src.blockThroughWalls;
+      dst.extraOptions = src.extraOptions;
+      dst.outlineOpacityPercent = src.outlineOpacityPercent;
+      dst.fillOpacityPercent = src.fillOpacityPercent;
+      dst.outlineThickness = src.outlineThickness;
+      dst.iconScale = src.iconScale;
+      dst.labelEyeOffset = src.labelEyeOffset;
+      dst.labelFadeStartBlocks = src.labelFadeStartBlocks;
+      dst.labelFadeEndBlocks = src.labelFadeEndBlocks;
    }
 
    private WwConfig.TypeDefaults defaultsFor(WwSettingsScreen.DefaultsKind kind) {
@@ -3902,6 +4183,203 @@ public class WwSettingsScreen extends Screen {
       this.buildLabelComposerPage(startY, rowH, rowGap);
    }
 
+   private void syncActiveLabelPresetIntoConfig() {
+      WwConfig cfg = wWaypointsClient.getConfig();
+      if (cfg == null) return;
+      LabelPresetStore.ensureLoaded();
+      LabelPreset preset = null;
+      if (cfg.activeLabelPresetId != null && !cfg.activeLabelPresetId.isBlank()) {
+         preset = LabelPresetStore.findById(cfg.activeLabelPresetId);
+      }
+      java.util.List<LabelPreset> presets = LabelPresetStore.myPresets();
+      if (preset == null && !presets.isEmpty()) {
+         preset = presets.get(0);
+         cfg.activeLabelPresetId = preset.id;
+      }
+      this.activeLabelPreset = preset;
+      if (preset != null) {
+         if (preset.composition != null) {
+            cfg.defaultLabelComposition = LabelCompositions.deepCopy(preset.composition);
+         }
+         if (preset.globals != null) {
+            LabelGlobals.copy(preset.globals).applyToConfig(cfg);
+         }
+      }
+   }
+
+   private void prepareDetachedStylistConfig() {
+      WwConfig cfg = wWaypointsClient.getConfig();
+      Waypoint waypoint = this.detachedStylistWaypoint;
+      if (cfg == null || waypoint == null) return;
+      cfg.ensureLabelComposition();
+      if (!this.detachedStylistConfigPrepared) {
+         this.detachedOriginalDefaultComposition = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
+         this.detachedOriginalGlobals = LabelGlobals.fromConfig(cfg);
+         this.detachedStylistConfigPrepared = true;
+      }
+      this.loadDetachedComposerStateFromWaypoint(cfg);
+   }
+
+   /** Refreshes the in-screen composer state from the current waypoint without re-snapshotting originals. */
+   private void loadDetachedComposerStateFromWaypoint(WwConfig cfg) {
+      Waypoint waypoint = this.detachedStylistWaypoint;
+      if (cfg == null || waypoint == null) return;
+      LabelComposition comp = waypoint.hasLabelComposition()
+         ? waypoint.getLabelComposition()
+         : LabelPresetStore.effectiveComposition(waypoint, cfg);
+      if (comp == null) {
+         comp = LabelCompositions.defaultComposition();
+      }
+      cfg.defaultLabelComposition = LabelCompositions.deepCopy(comp);
+      LabelGlobals globals = waypoint.hasLabelGlobals()
+         ? waypoint.getLabelGlobals()
+         : LabelPresetStore.effectiveGlobals(waypoint);
+      if (globals == null) {
+         globals = this.detachedOriginalGlobals != null ? this.detachedOriginalGlobals : LabelGlobals.fromConfig(cfg);
+      }
+      LabelGlobals.copy(globals).applyToConfig(cfg);
+      this.activeLabelPreset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
+   }
+
+   /**
+    * True if the waypoint's stored composition + globals exactly match its source preset (including
+    * icon source). Used to decide whether the standalone-Stylist "Restore Preset" button is
+    * actionable.
+    */
+   private boolean detachedWaypointMatchesPreset() {
+      Waypoint waypoint = this.detachedStylistWaypoint;
+      if (waypoint == null) return false;
+      LabelPreset preset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
+      if (preset == null) return false;
+      LabelComposition wpComp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : preset.composition;
+      LabelGlobals wpGlobals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : preset.globals;
+      return LabelCompositions.equals(wpComp, preset.composition) && LabelGlobals.equals(wpGlobals, preset.globals);
+   }
+
+   private void persistDetachedWaypointStyle(WwConfig cfg, LabelComposition comp) {
+      Waypoint waypoint = this.detachedStylistWaypoint;
+      if (waypoint == null || comp == null) return;
+      waypoint.setLabelComposition(LabelCompositions.deepCopy(comp));
+      waypoint.setLabelGlobals(LabelGlobals.fromConfig(cfg));
+      waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+      waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
+      wWaypointsClient.saveWaypoints();
+      if (this.detachedStylistOnSave != null) {
+         this.detachedStylistOnSave.run();
+      }
+   }
+
+   private void restoreDetachedStylistConfig() {
+      if (!this.detachedStylistConfigPrepared) return;
+      WwConfig cfg = wWaypointsClient.getConfig();
+      if (cfg != null) {
+         cfg.defaultLabelComposition = LabelCompositions.deepCopy(this.detachedOriginalDefaultComposition);
+         if (this.detachedOriginalGlobals != null) {
+            LabelGlobals.copy(this.detachedOriginalGlobals).applyToConfig(cfg);
+         }
+      }
+      this.detachedStylistConfigPrepared = false;
+   }
+
+   private LabelGlobals currentLabelGlobalsSnapshot(WwConfig cfg) {
+      return LabelGlobals.fromConfig(cfg);
+   }
+
+   private void persistActiveLabelPreset(WwConfig cfg, LabelComposition comp) {
+      if (cfg == null || comp == null) return;
+      LabelPreset preset = this.activeLabelPreset;
+      if (preset == null && cfg.activeLabelPresetId != null && !cfg.activeLabelPresetId.isBlank()) {
+         preset = LabelPresetStore.findById(cfg.activeLabelPresetId);
+      }
+      if (preset != null) {
+         LabelComposition oldComp = LabelCompositions.deepCopy(preset.composition);
+         LabelGlobals oldGlobals = LabelGlobals.copy(preset.globals);
+         LabelPresetStore.updatePreset(preset.id, comp, currentLabelGlobalsSnapshot(cfg));
+         this.activeLabelPreset = LabelPresetStore.findById(preset.id);
+         clearStaleBakedCopies(preset.id, oldComp, oldGlobals);
+      }
+   }
+
+   /**
+    * After a preset is saved, any waypoint that points to this preset and whose stored composition
+    * still exactly matches the OLD preset is by definition uncustomized — clear its baked copy so
+    * lazy resolution picks up the new preset on next render.
+    */
+   private static void clearStaleBakedCopies(String presetId, LabelComposition oldComp, LabelGlobals oldGlobals) {
+      if (presetId == null || wWaypointsClient.waypointManager == null) return;
+      boolean changed = false;
+      for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
+         if (wp == null || !presetId.equals(wp.getSourcePresetId())) continue;
+         if (wp.hasLabelComposition() && LabelCompositions.equals(wp.getLabelComposition(), oldComp)) {
+            wp.clearLabelComposition();
+            changed = true;
+         }
+         if (wp.hasLabelGlobals() && LabelGlobals.equals(wp.getLabelGlobals(), oldGlobals)) {
+            wp.clearLabelGlobals();
+            changed = true;
+         }
+      }
+      if (changed) wWaypointsClient.saveWaypoints();
+   }
+
+   private void buildLabelPresetBar(WwConfig cfg, int x, int y, int w, int h) {
+      LabelPresetStore.ensureLoaded();
+      java.util.List<LabelPreset> presets = LabelPresetStore.myPresets();
+      LabelPreset preset = this.activeLabelPreset;
+      int gap = 6;
+      int browseW = 124;
+      int newPresetW = 84;
+      int nameW = Math.min(180, Math.max(120, w / 5));
+      int presetW = Math.max(120, w - nameW - browseW - newPresetW - gap * 3);
+      EditBox nameBox = new WwSettingsScreen.OffsetEditBox(this.font, x, y, nameW, h, Component.literal("Preset name"), 2);
+      nameBox.setMaxLength(64);
+      nameBox.setBordered(false);
+      nameBox.setValue(preset != null && preset.name != null && !preset.name.isBlank() ? preset.name : "Default Label Style");
+      nameBox.active = preset != null;
+      nameBox.setResponder(v -> {
+         LabelPreset current = this.activeLabelPreset;
+         String n = v != null ? v.trim() : "";
+         if (current != null && !n.isEmpty() && !n.equals(current.name)) {
+            LabelPresetStore.renamePreset(current.id, n);
+            current.name = n;
+         }
+      });
+      this.addRenderableWidget(nameBox);
+      this.putTip(nameBox, preset != null ? "Rename the active preset." : "No active preset selected.");
+
+      GlassyDropdown<LabelPreset> presetDropdown = new GlassyDropdown<>(
+         x + nameW + gap, y, presetW, h,
+         presets,
+         preset,
+         LabelPresetStore::displayName,
+         p -> {
+            if (p == null) return;
+            cfg.activeLabelPresetId = p.id;
+            wWaypointsClient.saveConfig();
+            this.minecraft.setScreen(reopenCurrentPage());
+         }
+      );
+      presetDropdown.active = !presets.isEmpty();
+      this.addRenderableWidget(presetDropdown);
+      this.putTip(presetDropdown, "Current My Presets entry.");
+
+      GlassyButton newPreset = new GlassyButton(x + nameW + gap + presetW + gap, y, newPresetW, h, Component.literal("New Preset"), () -> {
+         LabelPreset created = LabelPresetStore.createDefaultTextPreset("New Preset");
+         if (created != null) {
+            cfg.activeLabelPresetId = created.id;
+            wWaypointsClient.saveConfig();
+            this.minecraft.setScreen(reopenCurrentPage());
+         }
+      });
+      this.addRenderableWidget(newPreset);
+      this.putTip(newPreset, "Create a new preset and switch to it.");
+
+      GlassyButton library = new GlassyButton(x + nameW + gap + presetW + gap + newPresetW + gap, y, browseW, h, Component.literal("Manage Presets"), () -> {
+         this.minecraft.setScreen(new PresetLibraryScreen(this));
+      });
+      this.addRenderableWidget(library);
+   }
+
    private void buildLabelComposerPage(int startY, int rowH, int rowGap) {
       WwConfig cfg = wWaypointsClient.getConfig();
       this.composerPropsTitle = "";
@@ -3923,7 +4401,18 @@ public class WwSettingsScreen extends Screen {
             int outerX = this.panelLeft + 10;
             int outerW = Math.max(1, this.panelRight - this.panelLeft - 20);
             int outerGap = 12;
-            int areaY = startY + rowH + 8;
+            int presetBarY = startY;
+            int areaY;
+            if (this.detachedStylistActive()) {
+               String name = this.detachedStylistWaypoint != null && this.detachedStylistWaypoint.getName() != null && !this.detachedStylistWaypoint.getName().isBlank()
+                  ? this.detachedStylistWaypoint.getName()
+                  : "Waypoint";
+               this.addRowText(presetBarY + 3, "Custom style: " + name, null, outerX, outerW, Math.max(18, rowH));
+               areaY = startY + Math.max(18, rowH) + 10;
+            } else {
+               this.buildLabelPresetBar(cfg, outerX, presetBarY, outerW, Math.max(18, rowH));
+               areaY = startY + Math.max(18, rowH) + 10;
+            }
             int areaH = Math.max(120, this.contentBottom - areaY);
             int layersW = Math.min(160, Math.max(130, Math.round(outerW * 0.18F)));
             int propsW = Math.min(260, Math.max(210, Math.round(outerW * 0.28F)));
@@ -4195,7 +4684,7 @@ public class WwSettingsScreen extends Screen {
                         if (!this.composerSelection.contains(kk)) continue;
                         float cs = Math.max(1.0E-4F, multiScaleCapturedScale[i]);
                         effV = Math.min(effV, COMPOSER_ELEMENT_SCALE_MAX / cs);
-                        effV = Math.max(effV, 0.25F / cs);
+                        effV = Math.max(effV, COMPOSER_ELEMENT_SCALE_MIN / cs);
                      }
                      final float fV = effV;
                      this.composerApplySelectionScaleFromSnapshot(
@@ -4211,7 +4700,7 @@ public class WwSettingsScreen extends Screen {
                         fV
                      );
                      this.composerSave(cfg, comp);
-                  }, 0.25F, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "×%.2f", v)), 1.0F
+                  }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "×%.2f", v)), 1.0F
                ).withLifecycle(recaptureMultiScale, () -> {
                   this.composerSave(cfg, comp);
                   recaptureMultiScale.run();
@@ -4249,7 +4738,7 @@ public class WwSettingsScreen extends Screen {
                         new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> this.composerElementScale(selected), v -> {
                            this.composerMutatePreservingCenters(cfg, comp, () -> this.composerSetElementScale(selected, v));
                            this.composerSave(cfg, comp);
-                        }, 0.25F, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+                        }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
                      );
                      chkH += 10;
                      chkH = this.composerAddControlRow(
@@ -4407,16 +4896,16 @@ public class WwSettingsScreen extends Screen {
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Width", null,
                         new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleX, v -> {
-                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleX = Mth.clamp(v, 0.25F, COMPOSER_ELEMENT_SCALE_MAX));
+                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleX = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX));
                            this.composerSave(cfg, comp);
-                        }, 0.25F, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+                        }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
                      );
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Height", null,
                         new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleY, v -> {
-                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleY = Mth.clamp(v, 0.25F, COMPOSER_ELEMENT_SCALE_MAX));
+                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleY = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX));
                            this.composerSave(cfg, comp);
-                        }, 0.25F, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+                        }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
                      );
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Rotate", null,
@@ -4479,36 +4968,61 @@ public class WwSettingsScreen extends Screen {
             }
 
             final boolean hasSelectionForReset = !this.composerSelection.isEmpty();
+            final boolean detachedMode = this.detachedStylistActive() && !hasSelectionForReset;
             int resetPropW = Math.min(200, this.composerPropsPanelW - 16);
             int resetPropX = this.composerPropsPanelX + (this.composerPropsPanelW - resetPropW) / 2;
             int resetPropY = this.composerPropsPanelY + this.composerPropsPanelH - rowH - 8;
             String resetPropLabel;
-            if (!hasSelectionForReset) {
+            if (detachedMode) {
+               resetPropLabel = "Restore Preset";
+            } else if (!hasSelectionForReset) {
                resetPropLabel = "Reset Global Properties";
             } else if (this.composerSelection.size() == 1) {
                resetPropLabel = "Reset " + this.composerKindLabel(this.composerSelection.iterator().next()) + " Properties";
             } else {
                resetPropLabel = "Reset Selected Properties";
             }
-            GlassyButton resetPropsBtn = new GlassyButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), () -> {
-               if (hasSelectionForReset) {
-                  for (String kind : this.composerSelection) {
-                     this.composerResetElement(comp, kind);
+            Runnable resetPropsAction;
+            if (detachedMode) {
+               resetPropsAction = () -> {
+                  Waypoint w = this.detachedStylistWaypoint;
+                  if (w == null) return;
+                  w.clearLabelComposition();
+                  w.clearLabelGlobals();
+                  wWaypointsClient.saveWaypoints();
+                  if (this.detachedStylistOnSave != null) {
+                     this.detachedStylistOnSave.run();
                   }
-               } else {
-                  WwConfig def = WwConfigStorage.createDefaultConfig();
-                  cfg.waypointScaleExponent = def.waypointScaleExponent;
-                  cfg.labelEyeOffset = def.labelEyeOffset;
-                  cfg.labelFadeStartBlocks = def.labelFadeStartBlocks;
-                  cfg.labelFadeEndBlocks = def.labelFadeEndBlocks;
-               }
-               this.composerSave(cfg, comp);
-               this.init();
-            });
+                  this.loadDetachedComposerStateFromWaypoint(cfg);
+                  this.init();
+               };
+            } else {
+               resetPropsAction = () -> {
+                  if (hasSelectionForReset) {
+                     for (String kind : this.composerSelection) {
+                        this.composerResetElement(comp, kind);
+                     }
+                  } else {
+                     WwConfig def = WwConfigStorage.createDefaultConfig();
+                     cfg.waypointScaleExponent = def.waypointScaleExponent;
+                     cfg.labelEyeOffset = def.labelEyeOffset;
+                     cfg.labelFadeStartBlocks = def.labelFadeStartBlocks;
+                     cfg.labelFadeEndBlocks = def.labelFadeEndBlocks;
+                  }
+                  this.composerSave(cfg, comp);
+                  this.init();
+               };
+            }
+            GlassyButton resetPropsBtn = new GlassyButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction);
+            if (detachedMode) {
+               resetPropsBtn.active = !this.detachedWaypointMatchesPreset();
+            }
             this.addRenderableWidget(resetPropsBtn);
-            this.putTip(resetPropsBtn, hasSelectionForReset
-               ? "Resets the selected element's properties to defaults."
-               : "Resets label height and fade range to defaults.");
+            this.putTip(resetPropsBtn, detachedMode
+               ? "Restores this waypoint to its source preset (clears local customizations)."
+               : (hasSelectionForReset
+                  ? "Resets the selected element's properties to defaults."
+                  : "Resets label height and fade range to defaults."));
          }
       }
    }
@@ -4789,7 +5303,7 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void composerSetElementScale(Object element, float scale) {
-      float clamped = Mth.clamp(scale, 0.25F, COMPOSER_ELEMENT_SCALE_MAX);
+      float clamped = Mth.clamp(scale, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
       if (element instanceof IconElement icon) {
          icon.scale = clamped;
       }
@@ -4809,8 +5323,8 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void composerSetShapeScale(ShapeElement shape, float sx, float sy) {
-      shape.scaleX = Mth.clamp(sx, 0.25F, COMPOSER_ELEMENT_SCALE_MAX);
-      shape.scaleY = Mth.clamp(sy, 0.25F, COMPOSER_ELEMENT_SCALE_MAX);
+      shape.scaleX = Mth.clamp(sx, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
+      shape.scaleY = Mth.clamp(sy, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
    }
 
    private float composerOffsetX(Object element) {
@@ -5095,12 +5609,17 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void composerSyncLegacyConfig(WwConfig cfg, LabelComposition comp) {
-      // Intentionally unwired: composer edits must not affect live waypoint rendering yet.
+      // Legacy label type fields stay untouched; preset rendering uses the composition directly.
    }
 
    private void composerSave(WwConfig cfg, LabelComposition comp) {
       this.composerRecordUndoIfChanged(comp);
       this.composerSyncLegacyConfig(cfg, comp);
+      if (this.detachedStylistActive()) {
+         this.persistDetachedWaypointStyle(cfg, comp);
+      } else if (this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+         this.persistActiveLabelPreset(cfg, comp);
+      }
       this.saveAfterStylistChange();
    }
 
@@ -5198,6 +5717,11 @@ public class WwSettingsScreen extends Screen {
       cfg.defaultLabelComposition = LabelCompositions.deepCopy(previous);
       this.composerUndoBaseline = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
       this.composerUndoBaselineKey = this.composerSnapshotKey(cfg.defaultLabelComposition);
+      if (this.detachedStylistActive()) {
+         this.persistDetachedWaypointStyle(cfg, cfg.defaultLabelComposition);
+      } else if (this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+         this.persistActiveLabelPreset(cfg, cfg.defaultLabelComposition);
+      }
       this.saveAfterStylistChange();
       return true;
    }
@@ -5220,6 +5744,11 @@ public class WwSettingsScreen extends Screen {
       cfg.defaultLabelComposition = LabelCompositions.deepCopy(next);
       this.composerUndoBaseline = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
       this.composerUndoBaselineKey = this.composerSnapshotKey(cfg.defaultLabelComposition);
+      if (this.detachedStylistActive()) {
+         this.persistDetachedWaypointStyle(cfg, cfg.defaultLabelComposition);
+      } else if (this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+         this.persistActiveLabelPreset(cfg, cfg.defaultLabelComposition);
+      }
       this.saveAfterStylistChange();
       return true;
    }
@@ -5490,15 +6019,17 @@ public class WwSettingsScreen extends Screen {
          int[] bCheck = this.composerSelectionBounds();
          boolean hEnabled = false;
          boolean vEnabled = false;
+         float guideCanvasX = this.composerCanvasViewCenterX();
+         float guideCanvasY = this.composerLabelHeightGuideY(cfg);
          if (bCheck != null) {
-            hEnabled = Math.abs(this.composerCanvasCenterX() - (bCheck[0] + bCheck[2] / 2.0F)) > 0.5F;
-            vEnabled = Math.abs(this.composerCanvasCenterY() - (bCheck[1] + bCheck[3] / 2.0F)) > 0.5F;
+            hEnabled = Math.abs(guideCanvasX - (bCheck[0] + bCheck[2] / 2.0F)) > 0.5F;
+            vEnabled = Math.abs(guideCanvasY - (bCheck[1] + bCheck[3] / 2.0F)) > 0.5F;
          }
          actions.add(new WwSettingsScreen.ComposerContextAction("Center horizontally", false, hEnabled, () -> {
             int[] b = this.composerSelectionBounds();
             if (b != null) {
                float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
-               float deltaWorld = (this.composerCanvasCenterX() - (b[0] + b[2] / 2.0F)) / previewScale;
+               float deltaWorld = (this.composerCanvasViewCenterX() - (b[0] + b[2] / 2.0F)) / previewScale;
 
                for (String gx : group) {
                   Object el = this.composerElementForKind(comp, gx);
@@ -5514,7 +6045,7 @@ public class WwSettingsScreen extends Screen {
             int[] b = this.composerSelectionBounds();
             if (b != null) {
                float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
-               float deltaWorld = (this.composerCanvasCenterY() - (b[1] + b[3] / 2.0F)) / previewScale;
+               float deltaWorld = (this.composerLabelHeightGuideY(cfg) - (b[1] + b[3] / 2.0F)) / previewScale;
 
                for (String gx : group) {
                   Object el = this.composerElementForKind(comp, gx);
@@ -6143,7 +6674,6 @@ public class WwSettingsScreen extends Screen {
    }
 
    private String composerHitElement(double mouseX, double mouseY, LabelComposition comp) {
-      float tol = 2.0F;
       List<String> kinds = this.composerKinds(comp);
 
       for (int i = kinds.size() - 1; i >= 0; i--) {
@@ -6154,6 +6684,8 @@ public class WwSettingsScreen extends Screen {
          }
          float halfW = this.composerElScreenWF[idx] * 0.5F;
          float halfH = this.composerElScreenHF[idx] * 0.5F;
+         // Tolerance scales with element so tiny elements don't get a hitbox that dwarfs the visual.
+         float tol = Math.min(2.0F, 0.25F * Math.min(halfW, halfH));
          float cx = this.composerElScreenXF[idx] + halfW;
          float cy = this.composerElScreenYF[idx] + halfH;
          Object el = this.composerElementForKind(comp, kind);
@@ -6376,7 +6908,7 @@ public class WwSettingsScreen extends Screen {
                if (!this.composerSelection.contains(kk)) continue;
                float cs = Math.max(1.0E-4F, this.composerResizeStartScaleMulti[i]);
                effF = Math.min(effF, COMPOSER_ELEMENT_SCALE_MAX / cs);
-               effF = Math.max(effF, 0.25F / cs);
+               effF = Math.max(effF, COMPOSER_ELEMENT_SCALE_MIN / cs);
             }
             this.composerApplySelectionScaleFromSnapshot(
                cfg,
@@ -6981,7 +7513,7 @@ public class WwSettingsScreen extends Screen {
                cfg.iconScale * this.composerCanvasScale,
                this.composerCanvasViewCenterX(),
                this.composerCanvasViewCenterY(cfg),
-               this.composerCanvasZoom,
+               this.composerCanvasZoom * STYLIST_CANVAS_BOOST,
                1.0F,
                true
             );
@@ -7146,6 +7678,12 @@ public class WwSettingsScreen extends Screen {
       return (COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS - labelHeight) * COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK * Math.max(0.25F, this.composerCanvasZoom);
    }
 
+   /** World-Y of the Label Height guide line, in the same composer coords used by element offsets. */
+   private float composerLabelHeightWorldY(WwConfig cfg) {
+      float labelHeight = cfg != null && Float.isFinite(cfg.labelEyeOffset) ? cfg.labelEyeOffset : COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS;
+      return (COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS - labelHeight) * COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK;
+   }
+
    private float composerLabelHeightGuideY(WwConfig cfg) {
       return this.composerCanvasViewCenterY(cfg);
    }
@@ -7198,7 +7736,8 @@ public class WwSettingsScreen extends Screen {
       float userScale = Math.max(0.05F, cfg.iconScale * this.composerCanvasScale);
       double desiredIconPx = 16.0 * userScale * distScale;
       double clamped = Mth.clamp(desiredIconPx, 6.0, 26.0);
-      return (float)(clamped / 16.0);
+      // Multiplied by STYLIST_CANVAS_BOOST so the bbox matches the boosted canvas render.
+      return (float)(clamped / 16.0) * STYLIST_CANVAS_BOOST;
    }
 
    private WaypointOverlayLabelRenderer.CompositionLayout composerLayout(WwConfig cfg, LabelComposition comp) {
@@ -7264,7 +7803,9 @@ public class WwSettingsScreen extends Screen {
    }
 
    private int composerHandleOutset() {
-      return this.composerHandleDraw() + 3;
+      // Guarantee handles draw OUTSIDE the element bbox: outset >= handleHit + 1 so the hit-test
+      // region never overlaps the element interior even when the element is rendered very small.
+      return Math.max(this.composerHandleDraw() + 3, this.composerHandleHit() + 2);
    }
 
    private void renderComposerHandles(GuiGraphics g, int x, int y, int w, int h) {
@@ -7507,7 +8048,9 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void saveAfterStylistChange() {
-      wWaypointsClient.saveConfig();
+      if (!this.detachedStylistActive()) {
+         wWaypointsClient.saveConfig();
+      }
       WaypointOverlayLabelRenderer.clearSpriteCache();
    }
 
@@ -7578,7 +8121,14 @@ public class WwSettingsScreen extends Screen {
          long now = System.currentTimeMillis();
          if (force || now - this.stylistLastPreviewColorChangeAtMs >= 250L) {
             this.stylistPreviewColorDirty = false;
-            wWaypointsClient.saveConfig();
+            if (this.detachedStylistActive()) {
+               WwConfig cfg = wWaypointsClient.getConfig();
+               if (cfg != null && cfg.defaultLabelComposition != null) {
+                  this.persistDetachedWaypointStyle(cfg, cfg.defaultLabelComposition);
+               }
+            } else {
+               wWaypointsClient.saveConfig();
+            }
          }
       }
    }

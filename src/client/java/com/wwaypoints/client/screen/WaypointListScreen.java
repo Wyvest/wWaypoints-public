@@ -18,6 +18,13 @@ import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WwUiScale;
 import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import com.wwaypoints.wWaypointsClient;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
@@ -222,6 +229,10 @@ private long lastDirtyAtMs;
 	private SectionHeaderWidget blockHeaderWidget;
 	private SectionHeaderWidget labelHeaderWidget;
 	private GlassyDropdown<Waypoint.LabelType> labelTypeDropdown;
+	private GlassyDropdown<LabelPreset> labelPresetDropdown;
+	private GlassyDropdown<IconElement.Source> labelIconTypeDropdown;
+	private AbstractWidget labelIconValueButton;
+	private AbstractWidget labelCustomizeButton;
 	private AbstractWidget settingsGroupSpacer;
 	private AbstractWidget openClumpToggleButton;
 	private AbstractWidget deleteOnArrivalToggleButton;
@@ -441,6 +452,9 @@ private long lastDirtyAtMs;
 		if (cfg == null) {
 			return null;
 		}
+		if (cfg.defaultsMode == WwConfig.DefaultsMode.UNIFIED) {
+			return cfg.singleWaypointDefaults;
+		}
 		type = normalizeType(type);
 		return switch (type) {
 			case CLUMP -> cfg.clumpDefaults;
@@ -582,6 +596,7 @@ private long lastDirtyAtMs;
 		out.colorRule = src.colorRule;
 		out.fixedColorRgb = src.fixedColorRgb;
 		out.iconId = src.iconId;
+		out.defaultLabelPresetId = src.defaultLabelPresetId;
 		out.overrideLabelStylist = src.overrideLabelStylist;
 		out.showDistance = src.showDistance;
 		out.blockThroughWalls = src.blockThroughWalls;
@@ -589,9 +604,22 @@ private long lastDirtyAtMs;
 		out.fillOpacityPercent = src.fillOpacityPercent;
 		out.outlineThickness = src.outlineThickness;
 		out.iconScale = src.iconScale;
+		out.labelEyeOffset = src.labelEyeOffset;
 		out.labelFadeStartBlocks = src.labelFadeStartBlocks;
 		out.labelFadeEndBlocks = src.labelFadeEndBlocks;
 		return out;
+	}
+
+	private void applyDefaultLabelPreset(Waypoint waypoint, WwConfig.TypeDefaults defaults) {
+		if (waypoint == null || defaults == null || defaults.defaultLabelPresetId == null || defaults.defaultLabelPresetId.isBlank()) {
+			return;
+		}
+		if (LabelPresetStore.findById(defaults.defaultLabelPresetId) == null) {
+			return;
+		}
+		waypoint.setSourcePresetId(defaults.defaultLabelPresetId);
+		waypoint.clearLabelComposition();
+		waypoint.clearLabelGlobals();
 	}
 
 	private void loadFoldedGroupsForCurrentContext() {
@@ -1698,7 +1726,7 @@ private long lastDirtyAtMs;
 			searchY,
 			dimW,
 			dimBtnH,
-			List.of(DimensionOption.values()),
+			DimensionOption.valuesList(),
 			menuDimension,
 			v -> v != null ? v.label : "",
 			v -> v != null ? v.icon : null,
@@ -1914,6 +1942,64 @@ private long lastDirtyAtMs;
 		labelToggleRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Label", this::isLabelEnabled, this::toggleLabelEnabled);
 		addRenderableWidget(labelToggleRow);
 		registerDetailsScrollWidget(labelToggleRow, DetailsColumn.FULL);
+
+		LabelPresetStore.ensureLoaded();
+		labelPresetDropdown = new GlassyDropdown<>(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			LabelPresetStore.myPresets(),
+			currentSourcePreset(),
+			this::labelPresetDropdownText,
+			this::applyPresetToCurrentSelection,
+			GlassyDropdown.Style.EMBEDDED_ROW
+		);
+		addRenderableWidget(labelPresetDropdown);
+		registerDetailsScrollWidget(labelPresetDropdown, DetailsColumn.FULL);
+
+		labelIconTypeDropdown = new GlassyDropdown<>(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			List.of(IconElement.Source.BLOCK, IconElement.Source.FIRST_LETTER, IconElement.Source.CUSTOM),
+			currentQuickIconSource(),
+			v -> switch (v != null ? v : IconElement.Source.FIRST_LETTER) {
+				case BLOCK -> "Block";
+				case CUSTOM -> "Custom";
+				default -> "Initial";
+			},
+			this::setQuickIconSource,
+			GlassyDropdown.Style.EMBEDDED_ROW
+		);
+		addRenderableWidget(labelIconTypeDropdown);
+		registerDetailsScrollWidget(labelIconTypeDropdown, DetailsColumn.FULL);
+
+		labelIconValueButton = new GlassyIconButton(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			this::openQuickIconValuePicker,
+			this::quickIconPreviewId,
+			this::quickIconValueLabel
+		);
+		addRenderableWidget(labelIconValueButton);
+		registerDetailsScrollWidget(labelIconValueButton, DetailsColumn.FULL);
+
+		labelCustomizeButton = new GlassyButton(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			Component.literal("Customize"),
+			this::openWaypointLabelCustomize,
+			true,
+			GlassyButton.Style.PRIMARY
+		);
+		addRenderableWidget(labelCustomizeButton);
+		registerDetailsScrollWidget(labelCustomizeButton, DetailsColumn.FULL);
 
 		labelTypeDropdown = new GlassyDropdown<>(
 			detailsScrollLeft,
@@ -3425,6 +3511,7 @@ private long lastDirtyAtMs;
 			} else {
 				result.clearIconScaleOverride();
 			}
+			applyDefaultLabelPreset(result, d);
 			if (d.colorRule == WwConfig.DefaultColorRule.FIXED) {
 				result.setColor(d.fixedColorRgb);
 			} else if (d.colorRule == WwConfig.DefaultColorRule.RANDOM) {
@@ -4206,6 +4293,9 @@ private long lastDirtyAtMs;
 		dst.setLabelType(src.getLabelType());
 		dst.setIconLabelMode(src.getIconLabelMode());
 		dst.setHidden(src.isHidden());
+		dst.setSourcePresetId(src.getSourcePresetId());
+		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
+		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));
 
 		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
 		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
@@ -4614,6 +4704,9 @@ private long lastDirtyAtMs;
 		dst.setLabelType(src.getLabelType());
 		dst.setIconLabelMode(src.getIconLabelMode());
 		dst.setHidden(src.isHidden());
+		dst.setSourcePresetId(src.getSourcePresetId());
+		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
+		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));
 
 		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
 		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
@@ -5024,6 +5117,7 @@ private long lastDirtyAtMs;
 			created.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
 		}
 		if (d != null) {
+			applyDefaultLabelPreset(created, d);
 			if (d.outlineOpacityPercent >= 0) created.setOutlineOpacityPercentOverride(d.outlineOpacityPercent);
 			if (d.fillOpacityPercent >= 0) created.setFillOpacityPercentOverride(d.fillOpacityPercent);
 			if (d.outlineThickness != null && Float.isFinite(d.outlineThickness)) created.setOutlineThicknessOverride(d.outlineThickness);
@@ -6972,6 +7066,315 @@ private long lastDirtyAtMs;
 		updateActionButtons();
 	}
 
+	private LabelPreset currentSourcePreset() {
+		LabelPresetStore.ensureLoaded();
+		String presetId = null;
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
+			for (Waypoint waypoint : bulkSelection) {
+				if (waypoint == null) return null;
+				String id = effectiveSourcePresetId(waypoint);
+				if (id == null) return null;
+				if (presetId == null) presetId = id;
+				else if (!presetId.equals(id)) return null;
+			}
+		} else if (selected != null) {
+			presetId = effectiveSourcePresetId(selected);
+		}
+		return presetId != null ? LabelPresetStore.findById(presetId) : null;
+	}
+
+	/**
+	 * Returns a non-null source preset id for a waypoint when one can be inferred. Falls back to
+	 * the waypoint's type defaults, then to the first My Preset. Used so the waypoint label preset
+	 * dropdown always shows an active preset rather than "Custom style".
+	 */
+	private String effectiveSourcePresetId(Waypoint waypoint) {
+		if (waypoint == null) return null;
+		if (waypoint.hasSourcePresetId()) {
+			String id = waypoint.getSourcePresetId();
+			if (LabelPresetStore.findById(id) != null) return id;
+		}
+		WwConfig.TypeDefaults defaults = quickDefaultsForType(waypoint.getType());
+		if (defaults != null && defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()) {
+			if (LabelPresetStore.findById(defaults.defaultLabelPresetId) != null) {
+				return defaults.defaultLabelPresetId;
+			}
+		}
+		List<LabelPreset> all = LabelPresetStore.myPresets();
+		if (!all.isEmpty()) return all.get(0).id;
+		return null;
+	}
+
+	private String labelPresetDropdownText(LabelPreset preset) {
+		if (preset == null) {
+			return currentWaypointStyleStatus();
+		}
+		LabelPreset current = currentSourcePreset();
+		if (current != null && preset.id != null && preset.id.equals(current.id)) {
+			return currentWaypointStyleStatus();
+		}
+		return "Preset: " + presetNameForWaypointMenu(preset);
+	}
+
+	private String currentWaypointStyleStatus() {
+		Waypoint waypoint = representativeStyleTarget();
+		LabelPreset preset = currentSourcePreset();
+		String name = preset != null ? presetNameForWaypointMenu(preset) : "Preset";
+		if (waypointHasCustomStyle(waypoint, preset)) {
+			return name + " [Customized]";
+		}
+		return name;
+	}
+
+	private static String presetNameForWaypointMenu(LabelPreset preset) {
+		return preset != null && preset.name != null && !preset.name.isBlank() ? preset.name : "Preset";
+	}
+
+	private boolean waypointHasCustomStyle(Waypoint waypoint, LabelPreset preset) {
+		if (waypoint == null) return false;
+		boolean hasComposition = waypoint.hasLabelComposition();
+		boolean hasGlobals = waypoint.hasLabelGlobals();
+		if (!hasComposition && !hasGlobals) return false;
+		if (preset == null) return true;
+		boolean compositionMatches = !hasComposition
+			|| LabelCompositions.equalsIgnoringIconSource(waypoint.getLabelComposition(), preset.composition);
+		boolean globalsMatches = !hasGlobals || LabelGlobals.equals(waypoint.getLabelGlobals(), preset.globals);
+		return !compositionMatches || !globalsMatches;
+	}
+
+	private Waypoint singleEditableStyleTarget() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) return null;
+		if (selected == null) return null;
+		if (isSelectedLockedIncludingContainers()) return null;
+		if (isPartyLinkReadOnlyActive() && isWaypointInPartyLinkScope(selected)) return null;
+		return selected;
+	}
+
+	private Waypoint singleDisplayedStyleTarget() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) return null;
+		return selected;
+	}
+
+	private LabelComposition effectiveStyleComposition(Waypoint waypoint) {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		LabelComposition comp = LabelPresetStore.effectiveComposition(waypoint, cfg);
+		if (comp == null && cfg != null) {
+			cfg.ensureLabelComposition();
+			comp = cfg.defaultLabelComposition;
+		}
+		return comp != null ? comp : LabelCompositions.defaultComposition();
+	}
+
+	private LabelGlobals effectiveStyleGlobals(Waypoint waypoint) {
+		WwConfig cfg = wWaypointsClient.getConfig();
+		LabelGlobals globals = LabelPresetStore.effectiveGlobals(waypoint);
+		return globals != null ? globals : LabelGlobals.fromConfig(cfg);
+	}
+
+	private boolean hasVisibleEffectiveIconLayer(Waypoint waypoint) {
+		LabelComposition comp = effectiveStyleComposition(waypoint);
+		return comp != null && comp.icon != null && comp.icon.visible;
+	}
+
+	private boolean hasVisibleCurrentStyleIconLayer(Waypoint waypoint) {
+		if (waypoint != null) {
+			return hasVisibleEffectiveIconLayer(waypoint);
+		}
+		LabelPreset preset = currentSourcePreset();
+		return preset != null && preset.composition != null && preset.composition.icon != null && preset.composition.icon.visible;
+	}
+
+	private IconElement effectiveIconElement(Waypoint waypoint) {
+		LabelComposition comp = effectiveStyleComposition(waypoint);
+		return comp != null ? comp.icon : null;
+	}
+
+	private IconElement.Source currentQuickIconSource() {
+		Waypoint waypoint = singleDisplayedStyleTarget();
+		IconElement icon = waypoint != null ? effectiveIconElement(waypoint) : null;
+		if (icon == null) {
+			LabelPreset preset = currentSourcePreset();
+			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
+		}
+		return icon != null && icon.source != null ? icon.source : IconElement.Source.FIRST_LETTER;
+	}
+
+	private Waypoint ensureWaypointCustomStyleSnapshot() {
+		Waypoint waypoint = singleEditableStyleTarget();
+		if (waypoint == null) return null;
+		ensureWaypointSourcePresetId(waypoint);
+		if (!waypoint.hasLabelComposition()) {
+			waypoint.setLabelComposition(LabelCompositions.deepCopy(effectiveStyleComposition(waypoint)));
+		}
+		if (!waypoint.hasLabelGlobals()) {
+			waypoint.setLabelGlobals(LabelGlobals.copy(effectiveStyleGlobals(waypoint)));
+		}
+		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
+		return waypoint;
+	}
+
+	private void ensureWaypointSourcePresetId(Waypoint waypoint) {
+		if (waypoint == null || waypoint.hasSourcePresetId()) return;
+		String id = effectiveSourcePresetId(waypoint);
+		if (id != null) {
+			waypoint.setSourcePresetId(id);
+		}
+	}
+
+	private IconElement ensureWaypointCustomIconElement(Waypoint waypoint) {
+		if (waypoint == null) return null;
+		ensureWaypointSourcePresetId(waypoint);
+		LabelComposition comp = waypoint.getLabelComposition();
+		if (comp == null) {
+			waypoint.setLabelComposition(LabelCompositions.deepCopy(effectiveStyleComposition(waypoint)));
+			comp = waypoint.getLabelComposition();
+		}
+		if (comp == null) return null;
+		if (comp.icon == null) {
+			comp.icon = new IconElement();
+		}
+		comp.icon.visible = true;
+		return comp.icon;
+	}
+
+	private void saveWaypointCustomStyleChange() {
+		markDirty();
+		wWaypointsClient.saveWaypoints();
+		WaypointOverlayLabelRenderer.clearSpriteCache();
+		updateActionButtons();
+	}
+
+	private void setQuickIconSource(IconElement.Source source) {
+		Waypoint waypoint = ensureWaypointCustomStyleSnapshot();
+		IconElement icon = ensureWaypointCustomIconElement(waypoint);
+		if (icon == null) return;
+		icon.source = source != null ? source : IconElement.Source.FIRST_LETTER;
+		if (icon.source == IconElement.Source.BLOCK && (icon.iconId == null || icon.iconId.isBlank() || isDefaultIconId(icon.iconId))) {
+			icon.iconId = iconIdForWorldBlock(waypoint.getPosition());
+		}
+		saveWaypointCustomStyleChange();
+	}
+
+	private void openQuickIconValuePicker() {
+		Waypoint waypoint = ensureWaypointCustomStyleSnapshot();
+		IconElement icon = ensureWaypointCustomIconElement(waypoint);
+		if (waypoint == null || icon == null || this.minecraft == null) return;
+		if (icon.source == IconElement.Source.BLOCK) {
+			String current = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : iconIdForWorldBlock(waypoint.getPosition());
+			this.minecraft.setScreen(new IconPickerScreen(this, id -> {
+				Waypoint wp = ensureWaypointCustomStyleSnapshot();
+				IconElement ie = ensureWaypointCustomIconElement(wp);
+				if (ie == null || id == null || id.isBlank()) return;
+				ie.source = IconElement.Source.BLOCK;
+				ie.iconId = id;
+				saveWaypointCustomStyleChange();
+			}, false, current));
+		} else if (icon.source == IconElement.Source.CUSTOM) {
+			String current = icon.customIconFile != null ? icon.customIconFile : "";
+			this.minecraft.setScreen(new CustomIconPickerScreen(this, name -> {
+				Waypoint wp = ensureWaypointCustomStyleSnapshot();
+				IconElement ie = ensureWaypointCustomIconElement(wp);
+				if (ie == null) return;
+				ie.source = IconElement.Source.CUSTOM;
+				ie.customIconFile = name != null ? name : "";
+				saveWaypointCustomStyleChange();
+			}, current));
+		}
+	}
+
+	private String quickIconPreviewId() {
+		Waypoint waypoint = singleDisplayedStyleTarget();
+		IconElement icon = waypoint != null ? effectiveIconElement(waypoint) : null;
+		if (icon == null) {
+			LabelPreset preset = currentSourcePreset();
+			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
+		}
+		if (icon == null || icon.source != IconElement.Source.BLOCK) return null;
+		return icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : DEFAULT_ICON_ID;
+	}
+
+	private Component quickIconValueLabel() {
+		Waypoint waypoint = singleDisplayedStyleTarget();
+		IconElement icon = waypoint != null ? effectiveIconElement(waypoint) : null;
+		if (icon == null) {
+			LabelPreset preset = currentSourcePreset();
+			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
+		}
+		if (icon == null) return Component.literal("Icon");
+		if (icon.source == IconElement.Source.BLOCK) {
+			String iconId = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : DEFAULT_ICON_ID;
+			return Component.literal("Block: " + WaypointIcons.displayName(iconId));
+		}
+		if (icon.source == IconElement.Source.CUSTOM) {
+			String name = icon.customIconFile != null && !icon.customIconFile.isBlank() ? icon.customIconFile : "(none)";
+			return Component.literal(name);
+		}
+		String initial = waypoint != null ? initialForWaypoint(waypoint) : "W";
+		return Component.literal("Initial: " + initial);
+	}
+
+	private static String initialForWaypoint(Waypoint waypoint) {
+		String name = waypoint != null ? waypoint.getName() : null;
+		if (name == null || name.isBlank()) return "W";
+		String trimmed = name.trim();
+		return trimmed.isEmpty() ? "W" : trimmed.substring(0, 1).toUpperCase(Locale.ROOT);
+	}
+
+	private void openWaypointLabelCustomize() {
+		Waypoint waypoint = ensureWaypointCustomStyleSnapshot();
+		if (waypoint == null || this.minecraft == null) return;
+		saveWaypointCustomStyleChange();
+		this.minecraft.setScreen(WwSettingsScreen.waypointLabelStylist(this, waypoint, () -> {
+			markDirty();
+			updateActionButtons();
+			rebuildList();
+		}));
+	}
+
+	private void applyPresetToCurrentSelection(LabelPreset preset) {
+		if (preset == null || preset.composition == null) return;
+		List<Waypoint> targets = new ArrayList<>();
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
+			if (isCurrentEditLocked()) {
+				updateActionButtons();
+				return;
+			}
+			targets.addAll(bulkSelection);
+		} else if (selected != null) {
+			if (isSelectedLockedIncludingContainers()) {
+				updateActionButtons();
+				return;
+			}
+			targets.add(selected);
+		}
+		if (targets.isEmpty()) return;
+		pushUndoState();
+		for (Waypoint waypoint : targets) {
+			if (waypoint == null) continue;
+			waypoint.setSourcePresetId(preset.id);
+			waypoint.clearLabelComposition();
+			waypoint.clearLabelGlobals();
+			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+			waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
+		}
+		markDirty();
+		wWaypointsClient.saveWaypoints();
+		updateActionButtons();
+	}
+
+	private Waypoint representativeStyleTarget() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
+			return bulkSelection.get(0);
+		}
+		return selected;
+	}
+
 	private void setEditDisplayMode(Waypoint.DisplayMode mode) {
 		Waypoint.DisplayMode next = normalizeDisplayMode(mode);
 		List<Waypoint> bulkSelection = currentBulkEditSelection();
@@ -7722,10 +8125,35 @@ private long lastDirtyAtMs;
 			labelToggleRow.active = true;
 			labelToggleRow.visible = true;
 		}
+		if (labelPresetDropdown != null) {
+			labelPresetDropdown.setValue(currentSourcePreset());
+			labelPresetDropdown.visible = true;
+			labelPresetDropdown.active = labelEnabled && !selectionLocked;
+		}
+		Waypoint displayedStyleTarget = singleDisplayedStyleTarget();
+		Waypoint customizeTarget = singleEditableStyleTarget();
+		boolean showCustomizeControls = displayedStyleTarget != null;
+		boolean canCustomize = customizeTarget != null;
+		boolean hasIconLayer = showCustomizeControls && hasVisibleCurrentStyleIconLayer(displayedStyleTarget);
+		if (labelIconTypeDropdown != null) {
+			labelIconTypeDropdown.setValue(currentQuickIconSource());
+			labelIconTypeDropdown.visible = hasIconLayer;
+			labelIconTypeDropdown.active = hasIconLayer && canCustomize;
+		}
+		if (labelIconValueButton != null) {
+			labelIconValueButton.visible = hasIconLayer;
+			IconElement.Source source = currentQuickIconSource();
+			labelIconValueButton.active = hasIconLayer && canCustomize && source != IconElement.Source.FIRST_LETTER;
+		}
+		if (labelCustomizeButton != null) {
+			labelCustomizeButton.visible = showCustomizeControls;
+			labelCustomizeButton.active = canCustomize;
+			labelCustomizeButton.setMessage(Component.literal(hasIconLayer ? "Customize" : "Customize Label"));
+		}
 		if (labelTypeDropdown != null) {
 			labelTypeDropdown.setValue(normalizeLabelType(labelType));
-			labelTypeDropdown.visible = true;
-			labelTypeDropdown.active = labelEnabled;
+			labelTypeDropdown.visible = false;
+			labelTypeDropdown.active = false;
 		}
 
 		boolean clumpSelected = bulkEditing ? bulkSelectionAllType(Waypoint.Type.CLUMP) : selected != null && selected.getType() == Waypoint.Type.CLUMP;
@@ -8451,6 +8879,7 @@ private long lastDirtyAtMs;
 			created.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
 		}
 		if (d != null) {
+			applyDefaultLabelPreset(created, d);
 			if (d.outlineOpacityPercent >= 0) created.setOutlineOpacityPercentOverride(d.outlineOpacityPercent);
 			if (d.fillOpacityPercent >= 0) created.setFillOpacityPercentOverride(d.fillOpacityPercent);
 			if (d.outlineThickness != null && Float.isFinite(d.outlineThickness)) created.setOutlineThicknessOverride(d.outlineThickness);
@@ -8981,6 +9410,44 @@ private long lastDirtyAtMs;
 			boolean desiredVisible = detailsScrollDesiredVisible.getOrDefault(widget, widget.visible);
 			if (!desiredVisible) {
 				continue;
+			}
+			if (widget == labelIconTypeDropdown && labelIconTypeDropdown != null && labelIconValueButton != null && labelCustomizeButton != null) {
+				boolean valueVisible = detailsScrollDesiredVisible.getOrDefault(labelIconValueButton, labelIconValueButton.visible);
+				boolean customizeVisible = detailsScrollDesiredVisible.getOrDefault(labelCustomizeButton, labelCustomizeButton.visible);
+				if (valueVisible && customizeVisible) {
+					int y = Math.max(blockY, labelY);
+					int rowGap = Math.max(4, gap);
+					int typeW = Math.max(90, Math.round(detailsScrollWidth * 0.30F));
+					int valueW = Math.max(86, Math.round(detailsScrollWidth * 0.35F));
+					int customizeW = Math.max(72, detailsScrollWidth - typeW - valueW - rowGap * 2);
+					if (typeW + valueW + customizeW + rowGap * 2 > detailsScrollWidth) {
+						typeW = Math.max(86, Math.round(detailsScrollWidth * 0.30F));
+						valueW = Math.max(72, Math.round(detailsScrollWidth * 0.35F));
+						customizeW = Math.max(56, detailsScrollWidth - typeW - valueW - rowGap * 2);
+					}
+					labelIconTypeDropdown.setX(detailsScrollLeft);
+					labelIconTypeDropdown.setWidth(typeW);
+					labelIconValueButton.setX(detailsScrollLeft + typeW + rowGap);
+					labelIconValueButton.setWidth(valueW);
+					labelCustomizeButton.setX(detailsScrollLeft + typeW + rowGap + valueW + rowGap);
+					labelCustomizeButton.setWidth(customizeW);
+					detailsScrollBaseY.put(labelIconTypeDropdown, y);
+					detailsScrollBaseY.put(labelIconValueButton, y);
+					detailsScrollBaseY.put(labelCustomizeButton, y);
+					blockY = y + widget.getHeight() + gap;
+					labelY = blockY;
+					continue;
+				}
+			}
+			if (widget == labelIconValueButton && labelIconTypeDropdown != null && detailsScrollDesiredVisible.getOrDefault(labelIconTypeDropdown, labelIconTypeDropdown.visible)) {
+				continue;
+			}
+			if (widget == labelCustomizeButton && labelIconTypeDropdown != null && detailsScrollDesiredVisible.getOrDefault(labelIconTypeDropdown, labelIconTypeDropdown.visible)) {
+				continue;
+			}
+			if (widget == labelCustomizeButton && labelCustomizeButton != null) {
+				labelCustomizeButton.setX(detailsScrollLeft);
+				labelCustomizeButton.setWidth(detailsScrollWidth);
 			}
 			DetailsColumn col = detailsScrollColumns.getOrDefault(widget, DetailsColumn.LABEL);
 			if (col == DetailsColumn.BLOCK) {
@@ -12031,19 +12498,21 @@ private long lastDirtyAtMs;
 		return false;
 	}
 
-	private enum DimensionOption {
-		OVERWORLD("Overworld", new ItemStack(Items.GRASS_BLOCK), "minecraft:overworld"),
-		NETHER("Nether", new ItemStack(Items.NETHERRACK), "minecraft:the_nether"),
-		END("End", new ItemStack(Items.END_STONE), "minecraft:the_end");
+	private static final class DimensionOption {
+		static final DimensionOption OVERWORLD = new DimensionOption("Overworld", new ItemStack(Items.GRASS_BLOCK), "minecraft:overworld", true);
+		static final DimensionOption NETHER = new DimensionOption("Nether", new ItemStack(Items.NETHERRACK), "minecraft:the_nether", true);
+		static final DimensionOption END = new DimensionOption("End", new ItemStack(Items.END_STONE), "minecraft:the_end", true);
 
 		final String label;
 		final ItemStack icon;
 		final String dimensionId;
+		final boolean vanilla;
 
-		DimensionOption(String label, ItemStack icon, String dimensionId) {
+		DimensionOption(String label, ItemStack icon, String dimensionId, boolean vanilla) {
 			this.label = label;
 			this.icon = icon;
 			this.dimensionId = dimensionId;
+			this.vanilla = vanilla;
 		}
 
 		Component buttonLabel() {
@@ -12054,7 +12523,54 @@ private long lastDirtyAtMs;
 		static DimensionOption fromDimensionId(String id) {
 			if ("minecraft:the_nether".equals(id)) return NETHER;
 			if ("minecraft:the_end".equals(id)) return END;
-			return OVERWORLD;
+			if ("minecraft:overworld".equals(id) || id == null || id.isBlank()) return OVERWORLD;
+			return new DimensionOption(displayLabel(id), new ItemStack(Items.COMMAND_BLOCK), id, false);
+		}
+
+		static java.util.List<DimensionOption> valuesList() {
+			java.util.ArrayList<DimensionOption> out = new java.util.ArrayList<>();
+			for (String id : wWaypointsClient.getKnownDimensionIds()) {
+				DimensionOption option = fromDimensionId(id);
+				boolean exists = false;
+				for (DimensionOption current : out) {
+					if (current.dimensionId.equals(option.dimensionId)) {
+						exists = true;
+						break;
+					}
+				}
+				if (!exists) out.add(option);
+			}
+			return out;
+		}
+
+		private static String displayLabel(String id) {
+			if (id == null || id.isBlank()) return "Unknown";
+			int colon = id.indexOf(':');
+			String path = colon >= 0 ? id.substring(colon + 1) : id;
+			if (path.isBlank()) return id;
+			String[] parts = path.replace('_', ' ').replace('/', ' ').split(" ");
+			StringBuilder sb = new StringBuilder();
+			for (String part : parts) {
+				if (part.isBlank()) continue;
+				if (!sb.isEmpty()) sb.append(' ');
+				sb.append(Character.toUpperCase(part.charAt(0))).append(part.length() > 1 ? part.substring(1) : "");
+			}
+			return sb.isEmpty() ? id : sb.toString();
+		}
+
+		@Override
+		public boolean equals(Object obj) {
+			return obj instanceof DimensionOption other && java.util.Objects.equals(this.dimensionId, other.dimensionId);
+		}
+
+		@Override
+		public int hashCode() {
+			return java.util.Objects.hashCode(this.dimensionId);
+		}
+
+		@Override
+		public String toString() {
+			return label;
 		}
 	}
 

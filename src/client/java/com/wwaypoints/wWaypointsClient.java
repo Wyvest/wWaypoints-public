@@ -10,11 +10,13 @@ import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointWorldRenderer;
 import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.client.WwConfigStorage;
+import com.wwaypoints.client.WwPaths;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.PartyLinkSync;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.screen.PartyLinkEnableConfirmScreen;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
@@ -980,6 +982,7 @@ public class wWaypointsClient implements ClientModInitializer {
 						return 1;
 					}))
 			);
+
 		});
 
 		WaypointWorldRenderer.register(waypointManager, () -> config);
@@ -1349,6 +1352,8 @@ public class wWaypointsClient implements ClientModInitializer {
 			currentWorldId = resolvedWorldId;
 			currentDimensionId = resolveDimensionId(client);
 			activeDimensionId = currentDimensionId;
+			WaypointStorage.setActiveLocation(resolveWorldLocation(client, resolvedWorldId));
+			LabelPresetStore.ensureLoaded();
 			menuDimensionOverrideActive = false;
 			partyLinkSync.onWorldJoin(client);
 			// If onWorldJoin stopped the session because we joined a different server, the captured
@@ -1367,8 +1372,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			pendingDeathFallbackPos = null;
 			pendingDeathFallbackDimensionId = null;
 			pendingDeathCreatedFromFallback = false;
-
-			WaypointStorage.DimensionKey dimKey = WaypointStorage.DimensionKey.fromId(currentDimensionId);
 
 			if (resolvedWorldId != null && !resolvedWorldId.isBlank()) {
 				// Migrate from legacy singleplayer id (display-name-based) to the new id (save-folder-based).
@@ -1390,9 +1393,10 @@ public class wWaypointsClient implements ClientModInitializer {
 				}
 			}
 
-			WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, dimKey);
+			WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
 			if (legacyWorldId != null && !legacyWorldId.isBlank() && !legacyWorldId.equals(currentWorldId)) {
 				// If the new id has no data but the legacy id does, load legacy once and persist under the new id.
+				WaypointStorage.DimensionKey dimKey = WaypointStorage.DimensionKey.fromId(currentDimensionId);
 				boolean hasNew = WaypointStorage.hasData(currentWorldId, dimKey);
 				boolean hasLegacy = WaypointStorage.hasData(legacyWorldId, dimKey);
 				if (!hasNew && hasLegacy) {
@@ -1435,6 +1439,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			pendingDeathFallbackPos = null;
 			pendingDeathFallbackDimensionId = null;
 			pendingDeathCreatedFromFallback = false;
+			WaypointStorage.clearActiveLocation();
 		});
 
 	}
@@ -1988,7 +1993,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		String dimId = canonicalizeDimensionId(deathLoc.dimension().identifier().toString());
-		WaypointStorage.DimensionKey key = WaypointStorage.DimensionKey.fromId(dimId);
 		BlockPos targetPos = deathLoc.pos();
 
 		if (dimId != null && dimId.equals(activeDimensionId)) {
@@ -2013,7 +2017,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 
-		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, key);
+		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, dimId);
 		WaypointManager mgr = new WaypointManager();
 		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		Waypoint latest = null;
@@ -2033,9 +2037,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		latest.setPosition(targetPos);
 		applyDeathWaypointStyle(latest, LATEST_DEATH_WAYPOINT_NAME);
 		syncDeathsFolderInManager(mgr, true);
-		WaypointStorage.save(
+		WaypointStorage.saveByDimensionId(
 			currentWorldId,
-			key,
+			dimId,
 			mgr.getInternal(),
 			mgr.getTrapsByIdInternal(),
 			mgr.getClumpsByIdInternal(),
@@ -2052,7 +2056,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		String dimId = dimensionIdRaw != null ? canonicalizeDimensionId(dimensionIdRaw) : activeDimensionId;
-		WaypointStorage.DimensionKey key = WaypointStorage.DimensionKey.fromId(dimId);
 
 		if (dimId != null && dimId.equals(activeDimensionId)) {
 			Waypoint target = null;
@@ -2077,7 +2080,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 
 		// Non-active dimension: load/modify/save in-place.
-		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, key);
+		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, dimId);
 		WaypointManager mgr = new WaypointManager();
 		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		Waypoint target = null;
@@ -2097,9 +2100,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		applyDeathWaypointStyle(target, LATEST_DEATH_WAYPOINT_NAME);
 		trimDeathWaypointsToLimit(mgr, deathWaypointLimit(getConfig()));
 		syncDeathsFolderInManager(mgr, true);
-		WaypointStorage.save(
+		WaypointStorage.saveByDimensionId(
 			currentWorldId,
-			key,
+			dimId,
 			mgr.getInternal(),
 			mgr.getTrapsByIdInternal(),
 			mgr.getClumpsByIdInternal(),
@@ -2194,6 +2197,41 @@ public class wWaypointsClient implements ClientModInitializer {
 		return "local";
 	}
 
+	private static WaypointStorage.WorldLocation resolveWorldLocation(Minecraft client, String resolvedWorldId) {
+		String safe = WwPaths.sanitizeForFilename(resolvedWorldId);
+		if (client == null) {
+			return new WaypointStorage.WorldLocation(WwPaths.WorldKind.SINGLEPLAYER, safe);
+		}
+		if (client.getSingleplayerServer() != null) {
+			String folder = resolveSingleplayerSaveFolderName(client);
+			return new WaypointStorage.WorldLocation(WwPaths.WorldKind.SINGLEPLAYER, WwPaths.sanitizeForFilename(folder != null ? folder : safe));
+		}
+		if (client.getCurrentServer() != null) {
+			Object server = client.getCurrentServer();
+			if (isRealmServer(server)) {
+				return new WaypointStorage.WorldLocation(WwPaths.WorldKind.REALM, safe);
+			}
+			return new WaypointStorage.WorldLocation(WwPaths.WorldKind.SERVER, safe);
+		}
+		return new WaypointStorage.WorldLocation(WwPaths.WorldKind.SINGLEPLAYER, safe);
+	}
+
+	private static boolean isRealmServer(Object serverData) {
+		if (serverData == null) return false;
+		for (String fieldName : java.util.List.of("isRealm", "realm")) {
+			try {
+				java.lang.reflect.Field field = serverData.getClass().getDeclaredField(fieldName);
+				field.setAccessible(true);
+				Object value = field.get(serverData);
+				if (value instanceof Boolean b && b) {
+					return true;
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		return false;
+	}
+
 	private static String resolveLegacyWorldId(Minecraft client) {
 		if (client == null) {
 			return "default";
@@ -2238,12 +2276,13 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		sanitizeWaypointMenuNavigationForCurrentContext();
-		WaypointStorage.DimensionKey dim = WaypointStorage.DimensionKey.fromId(activeDimensionId);
+		String dimId = canonicalizeDimensionId(activeDimensionId);
+		boolean overworldLike = "minecraft:overworld".equals(dimId);
 
 		// Party Link scope is effectively global for the session. If we persist it into Nether/End files,
 		// stopping Party Link in Overworld would still leave it behind in those dimension files and it would
 		// reappear when switching dimensions. So: never write Party Link folder contents into non-Overworld saves.
-		if (dim != WaypointStorage.DimensionKey.OVERWORLD && partyLinkSync != null) {
+		if (!overworldLike && partyLinkSync != null) {
 			try {
 				PartyLinkSync.PartyLinkDimensionOverlay overlay = partyLinkSync.captureOverlayForDimensionSwap(waypointManager);
 				java.util.Set<String> removeIds = new java.util.HashSet<>();
@@ -2274,9 +2313,9 @@ public class wWaypointsClient implements ClientModInitializer {
 					filteredGroups.entrySet().removeIf(e -> e != null && removeIds.contains(e.getKey()));
 					filteredFolders.entrySet().removeIf(e -> e != null && removeIds.contains(e.getKey()));
 
-					WaypointStorage.save(
+					WaypointStorage.saveByDimensionId(
 						currentWorldId,
-						dim,
+						dimId,
 						filteredWaypoints,
 						filteredTraps,
 						filteredClumps,
@@ -2292,9 +2331,9 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 		}
 
-		WaypointStorage.save(
+		WaypointStorage.saveByDimensionId(
 			currentWorldId,
-			dim,
+			dimId,
 			waypointManager.getInternal(),
 			waypointManager.getTrapsByIdInternal(),
 			waypointManager.getClumpsByIdInternal(),
@@ -2314,7 +2353,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (currentWorldId == null) {
 			return;
 		}
-		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(activeDimensionId));
+		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, activeDimensionId);
 		applyFoldedStateFromLoad(currentWorldId, activeDimensionId, loaded);
 		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		sanitizeWaypointMenuNavigationForCurrentContext();
@@ -2689,6 +2728,21 @@ public class wWaypointsClient implements ClientModInitializer {
 		return activeDimensionId;
 	}
 
+	public static java.util.List<String> getKnownDimensionIds() {
+		java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+		ids.add("minecraft:overworld");
+		ids.add("minecraft:the_nether");
+		ids.add("minecraft:the_end");
+		if (currentDimensionId != null && !currentDimensionId.isBlank()) {
+			ids.add(canonicalizeDimensionId(currentDimensionId));
+		}
+		if (activeDimensionId != null && !activeDimensionId.isBlank()) {
+			ids.add(canonicalizeDimensionId(activeDimensionId));
+		}
+		ids.addAll(WaypointStorage.listDimensionIdsForActiveLocation());
+		return new java.util.ArrayList<>(ids);
+	}
+
 	private static String foldedContextKey(String worldId, String dimensionId) {
 		String wid = (worldId == null || worldId.isBlank()) ? "unknown" : worldId;
 		String dim = (dimensionId == null || dimensionId.isBlank()) ? "minecraft:overworld" : canonicalizeDimensionId(dimensionId);
@@ -3038,7 +3092,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		if ("minecraft:overworld".equals(id) || "minecraft:game_world".equals(id) || id.endsWith(":game_world")) {
 			return "minecraft:overworld";
 		}
-		return "minecraft:overworld";
+		return id;
 	}
 
 	private static String resolveDimensionId(Minecraft client) {
@@ -3098,7 +3152,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		} catch (Throwable t) {
 		}
 
-		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(canonical));
+		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, canonical);
 		// Update activeDimensionId before any "current context" operations (folded state, navigation sanitization).
 		// Otherwise, we'll accidentally sanitize the wrong context against the newly loaded manager.
 		activeDimensionId = canonical;

@@ -5,6 +5,10 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.minecraft.core.BlockPos;
 
 import java.io.BufferedReader;
@@ -27,6 +31,7 @@ import java.util.UUID;
 public class WaypointStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final int CURRENT_VERSION = 9;
+	private static volatile WorldLocation activeLocation;
 
 	public record LoadResult(
 		List<Waypoint> waypoints,
@@ -38,6 +43,26 @@ public class WaypointStorage {
 		Set<String> foldedFolderIds,
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {}
+
+	public record WorldLocation(WwPaths.WorldKind kind, String safeName) {
+		public WorldLocation {
+			if (kind == null) kind = WwPaths.WorldKind.SINGLEPLAYER;
+			if (safeName == null || safeName.isBlank()) safeName = "default";
+			safeName = WwPaths.sanitizeForFilename(safeName);
+		}
+	}
+
+	public static void setActiveLocation(WorldLocation location) {
+		activeLocation = location;
+	}
+
+	public static WorldLocation getActiveLocation() {
+		return activeLocation;
+	}
+
+	public static void clearActiveLocation() {
+		activeLocation = null;
+	}
 
 	public enum DimensionKey {
 		OVERWORLD("minecraft:overworld", "overworld.json"),
@@ -76,12 +101,60 @@ public class WaypointStorage {
 	}
 
 	public static Path getPath(String worldId, DimensionKey dimension) {
+		DimensionKey dim = dimension != null ? dimension : DimensionKey.OVERWORLD;
+		WorldLocation loc = activeLocation;
+		if (loc != null) {
+			return WwPaths.worldDir(loc.kind(), loc.safeName()).resolve(WwPaths.dimensionFileName(dim.id));
+		}
 		Path dir = WwPaths.worldsDir().resolve(worldId);
-		return dir.resolve(dimension != null ? dimension.fileName : DimensionKey.OVERWORLD.fileName);
+		return dir.resolve(dim.fileName);
+	}
+
+	public static Path getPathForDimensionId(String worldId, String dimensionId) {
+		WorldLocation loc = activeLocation;
+		if (loc != null) {
+			return WwPaths.worldDir(loc.kind(), loc.safeName()).resolve(WwPaths.dimensionFileName(dimensionId));
+		}
+		DimensionKey dim = DimensionKey.fromId(dimensionId);
+		if (dim.id.equals(dimensionId)) {
+			return getPath(worldId, dim);
+		}
+		return WwPaths.worldsDir().resolve(worldId).resolve(WwPaths.dimensionFileName(dimensionId));
+	}
+
+	public static List<String> listDimensionIdsForActiveLocation() {
+		WorldLocation loc = activeLocation;
+		if (loc == null) return List.of();
+		Path dir = WwPaths.worldDir(loc.kind(), loc.safeName());
+		if (!Files.isDirectory(dir)) return List.of();
+		List<String> out = new ArrayList<>();
+		try (java.util.stream.Stream<Path> stream = Files.list(dir)) {
+			stream.forEach(path -> {
+				String name = path.getFileName().toString();
+				if (!name.endsWith(".json") || name.endsWith(".tmp") || name.endsWith(".bak")) return;
+				String stem = name.substring(0, name.length() - 5);
+				String id;
+				if ("minecraft_overworld".equals(stem)) id = "minecraft:overworld";
+				else if ("minecraft_the_nether".equals(stem)) id = "minecraft:the_nether";
+				else if ("minecraft_the_end".equals(stem)) id = "minecraft:the_end";
+				else {
+					int split = stem.indexOf('_');
+					id = split > 0 ? stem.substring(0, split) + ":" + stem.substring(split + 1) : stem;
+				}
+				if (!out.contains(id)) out.add(id);
+			});
+		} catch (IOException ignored) {
+		}
+		return out;
 	}
 
 	private static Path getLegacyWorldDirPath(String worldId, DimensionKey dimension) {
 		Path dir = WwPaths.baseDir().resolve(worldId);
+		return dir.resolve(dimension != null ? dimension.fileName : DimensionKey.OVERWORLD.fileName);
+	}
+
+	private static Path getLegacyWorldsPath(String worldId, DimensionKey dimension) {
+		Path dir = WwPaths.worldsDir().resolve(worldId);
 		return dir.resolve(dimension != null ? dimension.fileName : DimensionKey.OVERWORLD.fileName);
 	}
 
@@ -124,7 +197,7 @@ public class WaypointStorage {
 			return;
 		}
 		Path legacy = getLegacyPath(worldId);
-		Path overworld = getPath(worldId, DimensionKey.OVERWORLD);
+		Path overworld = getLegacyWorldsPath(worldId, DimensionKey.OVERWORLD);
 		if (!Files.exists(legacy) || Files.exists(overworld)) {
 			return;
 		}
@@ -146,6 +219,10 @@ public class WaypointStorage {
 
 		// Current location
 		if (Files.exists(getPath(worldId, dim))) {
+			return true;
+		}
+		// Legacy worlds folder
+		if (Files.exists(getLegacyWorldsPath(worldId, dim))) {
 			return true;
 		}
 		// Legacy per-world folder
@@ -223,6 +300,9 @@ public class WaypointStorage {
 
 		Path path = getPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
 		if (!Files.exists(path)) {
+			path = getLegacyWorldsPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
+		}
+		if (!Files.exists(path)) {
 			// Legacy fallback: older versions stored per-world under `.minecraft/wwaypoints/<worldId>/...`
 			path = getLegacyWorldDirPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
 		}
@@ -230,6 +310,30 @@ public class WaypointStorage {
 			// Legacy fallback for overworld (pre-dimension-scoped storage).
 			path = getLegacyPath(worldId);
 		}
+		if (!Files.exists(path)) {
+			return emptyLoadResult();
+		}
+		LoadResult loaded = tryLoad(path);
+		if (loaded != null) {
+			return loaded;
+		}
+		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
+		if (Files.exists(bak)) {
+			loaded = tryLoad(bak);
+			if (loaded != null) {
+				return loaded;
+			}
+		}
+		return emptyLoadResult();
+	}
+
+	public static LoadResult loadByDimensionId(String worldId, String dimensionId) {
+		DimensionKey vanilla = DimensionKey.fromId(dimensionId);
+		String raw = dimensionId == null || dimensionId.isBlank() ? DimensionKey.OVERWORLD.id : dimensionId.trim().toLowerCase(java.util.Locale.ROOT);
+		if (vanilla.id.equals(raw)) {
+			return load(worldId, vanilla);
+		}
+		Path path = getPathForDimensionId(worldId, raw);
 		if (!Files.exists(path)) {
 			return emptyLoadResult();
 		}
@@ -522,6 +626,36 @@ public class WaypointStorage {
 				}
 			}
 		}
+		if (obj.has("sourcePresetId")) {
+			try {
+				String presetId = obj.get("sourcePresetId").getAsString();
+				if (presetId != null && !presetId.isBlank()) {
+					waypoint.setSourcePresetId(presetId);
+					waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("labelComposition") && obj.get("labelComposition").isJsonObject()) {
+			try {
+				LabelComposition comp = GSON.fromJson(obj.get("labelComposition"), LabelComposition.class);
+				if (comp != null) {
+					waypoint.setLabelComposition(LabelCompositions.migrate(comp));
+					waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("labelGlobals") && obj.get("labelGlobals").isJsonObject()) {
+			try {
+				LabelGlobals globals = GSON.fromJson(obj.get("labelGlobals"), LabelGlobals.class);
+				if (globals != null) {
+					waypoint.setLabelGlobals(globals);
+					waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+				}
+			} catch (Exception ignored) {
+			}
+		}
 		waypoints.add(waypoint);
 
 		if (type == Waypoint.Type.CLUMP) {
@@ -537,8 +671,8 @@ public class WaypointStorage {
 					int mx = memberObj.has("x") ? memberObj.get("x").getAsInt() : 0;
 					int my = memberObj.has("y") ? memberObj.get("y").getAsInt() : 0;
 					int mz = memberObj.has("z") ? memberObj.get("z").getAsInt() : 0;
-					String mName = memberObj.has("name") ? memberObj.get("name").getAsString() : "";
-					int mColor = memberObj.has("color") ? memberObj.get("color").getAsInt() : legacyRgb;
+					String mName = memberObj.has("name") ? memberObj.get("name").getAsString() : (waypoint.getName() != null ? waypoint.getName() : "");
+					int mColor = memberObj.has("color") ? memberObj.get("color").getAsInt() : waypoint.getColor();
 					String mIcon = memberObj.has("iconId") ? memberObj.get("iconId").getAsString() : iconId;
 					clumpData.putMember(new ClumpData.Member(new BlockPos(mx, my, mz), mName, mColor, mIcon));
 				}
@@ -609,6 +743,36 @@ public class WaypointStorage {
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {
 		Path path = getPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
+		writeRoot(path, waypoints, trapsById, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, waypointMenuNavStack);
+	}
+
+	public static void saveByDimensionId(
+		String worldId,
+		String dimensionId,
+		List<Waypoint> waypoints,
+		Map<String, TrapData> trapsById,
+		Map<String, ClumpData> clumpsById,
+		Map<String, GroupData> groupsById,
+		Map<String, FolderData> foldersById,
+		Set<String> foldedGroupIds,
+		Set<String> foldedFolderIds,
+		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
+	) {
+		Path path = getPathForDimensionId(worldId, dimensionId);
+		writeRoot(path, waypoints, trapsById, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, waypointMenuNavStack);
+	}
+
+	private static void writeRoot(
+		Path path,
+		List<Waypoint> waypoints,
+		Map<String, TrapData> trapsById,
+		Map<String, ClumpData> clumpsById,
+		Map<String, GroupData> groupsById,
+		Map<String, FolderData> foldersById,
+		Set<String> foldedGroupIds,
+		Set<String> foldedFolderIds,
+		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
+	) {
 		try {
 			Files.createDirectories(path.getParent());
 		} catch (IOException ignored) {}
@@ -732,19 +896,50 @@ public class WaypointStorage {
 				obj.addProperty("partyLastEditAtMs", waypoint.getPartyLastEditAtMs());
 			}
 
+			String sourcePresetId = waypoint.getSourcePresetId();
+			LabelComposition wpComp = waypoint.getLabelComposition();
+			LabelGlobals wpGlobals = waypoint.getLabelGlobals();
+			if (sourcePresetId != null && !sourcePresetId.isBlank()) {
+				obj.addProperty("sourcePresetId", sourcePresetId);
+				LabelComposition presetComp = LabelPresetStore.getCompositionForPresetId(sourcePresetId);
+				LabelGlobals presetGlobals = LabelPresetStore.getGlobalsForPresetId(sourcePresetId);
+				if (wpComp != null && (presetComp == null || !LabelCompositions.equals(wpComp, presetComp))) {
+					obj.add("labelComposition", GSON.toJsonTree(wpComp));
+				}
+				if (wpGlobals != null && (presetGlobals == null || !LabelGlobals.equals(wpGlobals, presetGlobals))) {
+					obj.add("labelGlobals", GSON.toJsonTree(wpGlobals));
+				}
+			} else {
+				if (wpComp != null) {
+					obj.add("labelComposition", GSON.toJsonTree(wpComp));
+				}
+				if (wpGlobals != null) {
+					obj.add("labelGlobals", GSON.toJsonTree(wpGlobals));
+				}
+			}
+
 			if (waypoint.getType() == Waypoint.Type.CLUMP) {
 				ClumpData clump = clumpsById != null ? clumpsById.get(waypoint.getId()) : null;
 				if (clump != null) {
 					obj.addProperty("open", clump.isOpen());
 					JsonArray members = new JsonArray();
+					String parentName = waypoint.getName() != null ? waypoint.getName() : "";
+					int parentColor = waypoint.getColor();
+					String parentIcon = waypoint.getIconId() != null ? waypoint.getIconId() : "";
 					for (ClumpData.Member member : clump.getMembersByPos().values()) {
 						JsonObject memberObj = new JsonObject();
 						memberObj.addProperty("x", member.pos().getX());
 						memberObj.addProperty("y", member.pos().getY());
 						memberObj.addProperty("z", member.pos().getZ());
-						memberObj.addProperty("name", member.name());
-						memberObj.addProperty("color", member.color());
-						memberObj.addProperty("iconId", member.iconId());
+						if (member.name() != null && !member.name().equals(parentName)) {
+							memberObj.addProperty("name", member.name());
+						}
+						if (member.color() != parentColor) {
+							memberObj.addProperty("color", member.color());
+						}
+						if (member.iconId() != null && !member.iconId().equals(parentIcon)) {
+							memberObj.addProperty("iconId", member.iconId());
+						}
 						members.add(memberObj);
 					}
 					obj.add("members", members);

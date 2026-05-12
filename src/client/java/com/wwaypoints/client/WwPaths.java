@@ -8,9 +8,27 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.Locale;
 
 public final class WwPaths {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
+
+	public enum WorldKind {
+		SINGLEPLAYER("Singleplayer"),
+		SERVER("Servers"),
+		REALM("Realms");
+
+		private final String folderName;
+
+		WorldKind(String folderName) {
+			this.folderName = folderName;
+		}
+
+		public String folderName() {
+			return folderName;
+		}
+	}
 
 	private WwPaths() {
 	}
@@ -33,6 +51,51 @@ public final class WwPaths {
 	/** Per-world/per-server waypoint storage. */
 	public static Path worldsDir() {
 		return baseDir().resolve("worlds");
+	}
+
+	/** New per-world root. Capitalization is intentional. */
+	public static Path worldsRootDir() {
+		return baseDir().resolve("Worlds");
+	}
+
+	public static Path worldDir(WorldKind kind, String safeName) {
+		WorldKind k = kind != null ? kind : WorldKind.SINGLEPLAYER;
+		String name = sanitizeForFilename(safeName);
+		return worldsRootDir().resolve(k.folderName()).resolve(name);
+	}
+
+	public static String dimensionFileName(String dimensionId) {
+		String id = (dimensionId == null || dimensionId.isBlank()) ? "minecraft:overworld" : dimensionId.trim().toLowerCase(Locale.ROOT);
+		String sanitized = id.replace(':', '_').replace('/', '_').replaceAll("[^a-zA-Z0-9_.-]", "_");
+		if (sanitized.isBlank()) {
+			sanitized = "unknown";
+		}
+		return sanitized + ".json";
+	}
+
+	public static String sanitizeForFilename(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return "default";
+		}
+		String s = raw.trim().replaceAll("[^a-zA-Z0-9_.-]", "_");
+		return s.isBlank() ? "default" : s;
+	}
+
+	public static String shortHash(String raw) {
+		if (raw == null) {
+			return "00000000";
+		}
+		try {
+			MessageDigest md = MessageDigest.getInstance("SHA-1");
+			byte[] out = md.digest(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			StringBuilder sb = new StringBuilder(8);
+			for (int i = 0; i < 4 && i < out.length; i++) {
+				sb.append(String.format("%02x", out[i] & 0xFF));
+			}
+			return sb.toString();
+		} catch (Exception e) {
+			return Integer.toHexString(raw.hashCode());
+		}
 	}
 
 	/** Folder where users drop custom icon images for the Label Stylist. */

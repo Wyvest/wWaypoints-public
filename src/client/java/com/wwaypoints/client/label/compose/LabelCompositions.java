@@ -87,6 +87,161 @@ public final class LabelCompositions {
       return c;
    }
 
+   /**
+    * Migrates an older composition to the current schema version. Currently a no-op for v2 — kept
+    * as a single chokepoint so future schema bumps have one place to land.
+    */
+   public static LabelComposition migrate(LabelComposition c) {
+      if (c == null) return null;
+      if (c.layerOrder == null) {
+         c.layerOrder = new ArrayList<>(java.util.List.of("icon", "text", "distance", "shape"));
+      }
+      // Ensure element styles are non-null when their element is non-null (defensive).
+      if (c.icon != null && c.icon.style == null) c.icon.style = new ElementStyle();
+      if (c.text != null && c.text.style == null) c.text.style = new ElementStyle();
+      if (c.distance != null && c.distance.style == null) c.distance.style = new ElementStyle();
+      if (c.shape != null && c.shape.style == null) c.shape.style = new ElementStyle();
+      if (c.icon != null && c.icon.angleVisibility == null) c.icon.angleVisibility = new AngleVisibility();
+      if (c.text != null && c.text.angleVisibility == null) c.text.angleVisibility = new AngleVisibility();
+      if (c.distance != null && c.distance.angleVisibility == null) c.distance.angleVisibility = new AngleVisibility();
+      if (c.shape != null && c.shape.angleVisibility == null) c.shape.angleVisibility = new AngleVisibility();
+      c.schemaVersion = LabelComposition.CURRENT_SCHEMA_VERSION;
+      return c;
+   }
+
+   /** Deep structural equality for two compositions. Used to distinguish pristine from customized. */
+   public static boolean equals(LabelComposition a, LabelComposition b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      if (Float.compare(a.groupOffsetX, b.groupOffsetX) != 0) return false;
+      if (Float.compare(a.groupOffsetY, b.groupOffsetY) != 0) return false;
+      if (!java.util.Objects.equals(a.layerOrder, b.layerOrder)) return false;
+      if (!equalsIcon(a.icon, b.icon)) return false;
+      if (!equalsText(a.text, b.text)) return false;
+      if (!equalsDist(a.distance, b.distance)) return false;
+      if (!equalsShape(a.shape, b.shape)) return false;
+      return true;
+   }
+
+   /**
+    * Like {@link #equals(LabelComposition, LabelComposition)} but ignores the icon source/value
+    * (icon.source, icon.iconId, icon.customIconFile). Picking a different icon source for a
+    * waypoint isn't considered a Stylist-level customization for the purposes of the
+    * "[Customized]" tag in the waypoint label preset dropdown.
+    */
+   public static boolean equalsIgnoringIconSource(LabelComposition a, LabelComposition b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      if (Float.compare(a.groupOffsetX, b.groupOffsetX) != 0) return false;
+      if (Float.compare(a.groupOffsetY, b.groupOffsetY) != 0) return false;
+      if (!java.util.Objects.equals(a.layerOrder, b.layerOrder)) return false;
+      if (!equalsIconIgnoringSource(a.icon, b.icon)) return false;
+      if (!equalsText(a.text, b.text)) return false;
+      if (!equalsDist(a.distance, b.distance)) return false;
+      if (!equalsShape(a.shape, b.shape)) return false;
+      return true;
+   }
+
+   private static boolean equalsStyle(ElementStyle a, ElementStyle b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      return a.opacityPercent == b.opacityPercent
+         && a.paddingPercent == b.paddingPercent
+         && a.backgroundEnabled == b.backgroundEnabled
+         && a.backgroundColorMode == b.backgroundColorMode
+         && a.backgroundColorRgb == b.backgroundColorRgb
+         && a.coloredFill == b.coloredFill
+         && a.outlineEnabled == b.outlineEnabled
+         && a.coloredOutline == b.coloredOutline
+         && a.shadowEnabled == b.shadowEnabled
+         && a.shadowOpacityPercent == b.shadowOpacityPercent;
+   }
+
+   private static boolean equalsAngle(AngleVisibility a, AngleVisibility b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      return a.enabled == b.enabled
+         && Float.compare(a.hideAngleDeg, b.hideAngleDeg) == 0
+         && Float.compare(a.fadeAngleDeg, b.fadeAngleDeg) == 0;
+   }
+
+   private static boolean equalsIcon(IconElement a, IconElement b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      return a.visible == b.visible
+         && a.source == b.source
+         && java.util.Objects.equals(a.iconId, b.iconId)
+         && java.util.Objects.equals(a.customIconFile, b.customIconFile)
+         && a.capitalizeInitial == b.capitalizeInitial
+         && a.squareBackground == b.squareBackground
+         && Float.compare(a.offsetX, b.offsetX) == 0
+         && Float.compare(a.offsetY, b.offsetY) == 0
+         && Float.compare(a.scale, b.scale) == 0
+         && equalsStyle(a.style, b.style)
+         && equalsAngle(a.angleVisibility, b.angleVisibility);
+   }
+
+   private static boolean equalsIconIgnoringSource(IconElement a, IconElement b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      return a.visible == b.visible
+         && a.capitalizeInitial == b.capitalizeInitial
+         && a.squareBackground == b.squareBackground
+         && Float.compare(a.offsetX, b.offsetX) == 0
+         && Float.compare(a.offsetY, b.offsetY) == 0
+         && Float.compare(a.scale, b.scale) == 0
+         && equalsStyle(a.style, b.style)
+         && equalsAngle(a.angleVisibility, b.angleVisibility);
+   }
+
+   private static boolean equalsText(TextElement a, TextElement b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      return a.visible == b.visible
+         && a.source == b.source
+         && java.util.Objects.equals(a.literalText, b.literalText)
+         && Float.compare(a.offsetX, b.offsetX) == 0
+         && Float.compare(a.offsetY, b.offsetY) == 0
+         && Float.compare(a.scale, b.scale) == 0
+         && equalsStyle(a.style, b.style)
+         && equalsAngle(a.angleVisibility, b.angleVisibility);
+   }
+
+   private static boolean equalsDist(DistanceElement a, DistanceElement b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      return a.visible == b.visible
+         && a.alwaysShow == b.alwaysShow
+         && a.nearFadeBlocks == b.nearFadeBlocks
+         && Float.compare(a.offsetX, b.offsetX) == 0
+         && Float.compare(a.offsetY, b.offsetY) == 0
+         && Float.compare(a.scale, b.scale) == 0
+         && equalsStyle(a.style, b.style)
+         && equalsAngle(a.angleVisibility, b.angleVisibility);
+   }
+
+   private static boolean equalsShape(ShapeElement a, ShapeElement b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      return a.visible == b.visible
+         && a.type == b.type
+         && Float.compare(a.offsetX, b.offsetX) == 0
+         && Float.compare(a.offsetY, b.offsetY) == 0
+         && Float.compare(a.scaleX, b.scaleX) == 0
+         && Float.compare(a.scaleY, b.scaleY) == 0
+         && a.rotationDeg == b.rotationDeg
+         && a.fillRgb == b.fillRgb
+         && a.coloredFill == b.coloredFill
+         && a.fillOpacityPercent == b.fillOpacityPercent
+         && a.outlineEnabled == b.outlineEnabled
+         && a.outlineRgb == b.outlineRgb
+         && a.coloredOutline == b.coloredOutline
+         && a.outlineOpacityPercent == b.outlineOpacityPercent
+         && a.outlineThicknessPercent == b.outlineThicknessPercent
+         && equalsStyle(a.style, b.style)
+         && equalsAngle(a.angleVisibility, b.angleVisibility);
+   }
+
    public static LabelComposition deepCopy(LabelComposition src) {
       if (src == null) {
          return null;

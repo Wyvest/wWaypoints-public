@@ -14,6 +14,8 @@ import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.ShapeElement;
 import com.wwaypoints.client.label.compose.TextElement;
+import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.GameRendererAccessor;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import com.wwaypoints.wWaypointsClient;
@@ -312,6 +314,10 @@ public final class WaypointOverlayLabelRenderer {
 		if (cfg == null) {
 			return 0.0;
 		}
+		LabelGlobals globals = LabelPresetStore.effectiveGlobals(wp);
+		if (globals != null && Float.isFinite(globals.labelEyeOffset)) {
+			return globals.labelEyeOffset;
+		}
 		float base = cfg.labelEyeOffset;
 		if (wp == null) {
 			return base;
@@ -332,6 +338,24 @@ public final class WaypointOverlayLabelRenderer {
 
 	private static float distanceDisplayAlpha(WwConfig cfg, double distanceBlocks) {
 		if (cfg == null || cfg.alwaysShowDistance) {
+			return 1.0f;
+		}
+		if (distanceBlocks >= DISTANCE_NEAR_FADE_START_BLOCKS) {
+			return 1.0f;
+		}
+		if (distanceBlocks <= DISTANCE_NEAR_FADE_END_BLOCKS) {
+			return 0.0f;
+		}
+		float fade = (float) ((distanceBlocks - DISTANCE_NEAR_FADE_END_BLOCKS)
+			/ (double) (DISTANCE_NEAR_FADE_START_BLOCKS - DISTANCE_NEAR_FADE_END_BLOCKS));
+		return Mth.clamp(fade, 0.0f, 1.0f);
+	}
+
+	private static float distanceDisplayAlpha(WwConfig cfg, LabelGlobals globals, double distanceBlocks) {
+		if (globals == null) {
+			return distanceDisplayAlpha(cfg, distanceBlocks);
+		}
+		if (globals.alwaysShowDistance) {
 			return 1.0f;
 		}
 		if (distanceBlocks >= DISTANCE_NEAR_FADE_START_BLOCKS) {
@@ -490,12 +514,16 @@ public final class WaypointOverlayLabelRenderer {
 			}
 
 			float alphaMul = groupFade * hideFade;
+			LabelGlobals labelGlobals = LabelPresetStore.effectiveGlobals(wp);
 			if (wp.getType() != Waypoint.Type.GROUP) {
 				double fadeStart = 0.0;
 				double fadeEnd = 0.0;
 				if (wp.hasLabelFadeRangeOverride()) {
 					fadeStart = wp.getLabelFadeStartBlocksOverride();
 					fadeEnd = wp.getLabelFadeEndBlocksOverride();
+				} else if (labelGlobals != null && labelGlobals.labelFadeStartBlocks != null && labelGlobals.labelFadeEndBlocks != null) {
+					fadeStart = labelGlobals.labelFadeStartBlocks;
+					fadeEnd = labelGlobals.labelFadeEndBlocks;
 				} else if (wp.isAutoSupplyDrop()) {
 					WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
 					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
@@ -554,6 +582,12 @@ public final class WaypointOverlayLabelRenderer {
 
 			WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(wp, cfg);
 			if (settings == null) continue;
+			float resolvedIconScale = settings.iconScale;
+			boolean resolvedShowDistance = settings.showDistance;
+			if (labelGlobals != null) {
+				resolvedIconScale = labelGlobals.totalScale;
+				resolvedShowDistance = labelGlobals.showDistance;
+			}
 
 			if (selected < SOFT_CAP) {
 				tmpWaypoints[selected] = wp;
@@ -562,8 +596,8 @@ public final class WaypointOverlayLabelRenderer {
 				tmpWorldY[selected] = worldY;
 				tmpWorldZ[selected] = wz;
 				tmpAlpha[selected] = alphaMul;
-				tmpIconScale[selected] = settings.iconScale;
-				tmpShowDistance[selected] = settings.showDistance;
+				tmpIconScale[selected] = resolvedIconScale;
+				tmpShowDistance[selected] = resolvedShowDistance;
 				if (camDistSq > farthest) {
 					farthest = camDistSq;
 					farthestIdx = selected;
@@ -576,8 +610,8 @@ public final class WaypointOverlayLabelRenderer {
 				tmpWorldY[farthestIdx] = worldY;
 				tmpWorldZ[farthestIdx] = wz;
 				tmpAlpha[farthestIdx] = alphaMul;
-				tmpIconScale[farthestIdx] = settings.iconScale;
-				tmpShowDistance[farthestIdx] = settings.showDistance;
+				tmpIconScale[farthestIdx] = resolvedIconScale;
+				tmpShowDistance[farthestIdx] = resolvedShowDistance;
 
 				farthest = tmpDistSq[0];
 				farthestIdx = 0;
@@ -824,6 +858,16 @@ public final class WaypointOverlayLabelRenderer {
 			labelType = Waypoint.LabelType.INITIAL;
 		}
 
+		if (labelType == Waypoint.LabelType.STYLIST) {
+			LabelComposition comp = LabelPresetStore.effectiveComposition(wp, cfg);
+			if (comp != null) {
+				LabelGlobals globals = LabelPresetStore.effectiveGlobals(wp);
+				float effectiveIconScale = globals != null ? globals.totalScale : iconScale;
+				drawLabelComposition(g, font, mc, cfg, comp, wp, camDistance, alphaMul, effectiveIconScale, screenX, screenY, fovScaleMul, 1.0F);
+				return;
+			}
+		}
+
 		if (labelType == Waypoint.LabelType.STYLIST && cfg.defaultLabelComposition != null) {
 			drawLabelComposition(g, font, mc, cfg, cfg.defaultLabelComposition, wp, camDistance, alphaMul, iconScale, screenX, screenY, fovScaleMul, 1.0F);
 			return;
@@ -832,8 +876,9 @@ public final class WaypointOverlayLabelRenderer {
 		double exactDistanceBlocks = distanceToPlayerDistance(worldX, worldY, worldZ, playerX, playerY, playerZ);
 		int distanceBlocks = (int) Math.round(exactDistanceBlocks);
 		String distanceText = showDistance ? wp.getDistanceLabel(distanceBlocks) : null;
+		LabelGlobals globals = LabelPresetStore.effectiveGlobals(wp);
 		float distanceAlphaMul = distanceText != null && !distanceText.isEmpty()
-			? distanceDisplayAlpha(cfg, exactDistanceBlocks)
+			? distanceDisplayAlpha(cfg, globals, exactDistanceBlocks)
 			: 1.0f;
 
 			float userScale = Mth.clamp(iconScale, 0.05f, 20.0f);

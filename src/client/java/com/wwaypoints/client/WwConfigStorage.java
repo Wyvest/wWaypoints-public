@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Objects;
 
 public class WwConfigStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -49,6 +50,30 @@ public class WwConfigStorage {
 				}
 			}
 		}
+	}
+
+	private static boolean defaultsDiffer(WwConfig.TypeDefaults single, WwConfig.TypeDefaults clump, WwConfig.TypeDefaults group) {
+		return !defaultsEquivalent(single, clump) || !defaultsEquivalent(single, group);
+	}
+
+	private static boolean defaultsEquivalent(WwConfig.TypeDefaults a, WwConfig.TypeDefaults b) {
+		if (a == b) return true;
+		if (a == null || b == null) return false;
+		return a.displayMode == b.displayMode
+			&& a.labelType == b.labelType
+			&& a.colorRule == b.colorRule
+			&& a.fixedColorRgb == b.fixedColorRgb
+			&& Objects.equals(a.iconId, b.iconId)
+			&& Objects.equals(a.defaultLabelPresetId, b.defaultLabelPresetId)
+			&& a.showDistance == b.showDistance
+			&& a.blockThroughWalls == b.blockThroughWalls
+			&& a.outlineOpacityPercent == b.outlineOpacityPercent
+			&& a.fillOpacityPercent == b.fillOpacityPercent
+			&& Objects.equals(a.outlineThickness, b.outlineThickness)
+			&& Objects.equals(a.iconScale, b.iconScale)
+			&& Objects.equals(a.labelEyeOffset, b.labelEyeOffset)
+			&& Objects.equals(a.labelFadeStartBlocks, b.labelFadeStartBlocks)
+			&& Objects.equals(a.labelFadeEndBlocks, b.labelFadeEndBlocks);
 	}
 
 	public static WwConfig load() {
@@ -450,6 +475,16 @@ public class WwConfigStorage {
 			d.blockThroughWalls = cfg.renderThroughWalls;
 			d.colorRule = WwConfig.DefaultColorRule.RANDOM;
 			cfg.groupDefaults = d;
+			shouldSave = true;
+		}
+		if (!obj.has("defaultsMode")) {
+			boolean hadAnyDefaults = obj.has("singleWaypointDefaults") || obj.has("clumpDefaults") || obj.has("groupDefaults");
+			cfg.defaultsMode = hadAnyDefaults && defaultsDiffer(cfg.singleWaypointDefaults, cfg.clumpDefaults, cfg.groupDefaults)
+				? WwConfig.DefaultsMode.SEPARATE
+				: WwConfig.DefaultsMode.UNIFIED;
+			shouldSave = true;
+		} else if (cfg.defaultsMode == null) {
+			cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
 			shouldSave = true;
 		}
 		if (!obj.has("perWaypointEditor")) {

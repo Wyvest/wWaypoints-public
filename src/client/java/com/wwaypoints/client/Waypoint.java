@@ -1,5 +1,7 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.preset.LabelGlobals;
 import net.minecraft.core.BlockPos;
 
 /**
@@ -130,6 +132,12 @@ public class Waypoint {
 	private String partyLastChangeSummary = "";
 	/** Party Link: epoch millis of the most recent change origin. */
 	private long partyLastEditAtMs;
+	/** Label preset this waypoint was applied from; null means no preset link. */
+	private String sourcePresetId;
+	/** Customized per-waypoint label composition snapshot; null means use source preset/default. */
+	private LabelComposition labelComposition;
+	/** Customized per-waypoint label globals snapshot; null means use source preset/default. */
+	private LabelGlobals labelGlobals;
 
 	// Render caches (not persisted)
 	private transient String cachedName;
@@ -472,6 +480,54 @@ public class Waypoint {
 
 	public void setPartyLastChangeSummary(String summary) {
 		this.partyLastChangeSummary = summary != null ? summary : "";
+	}
+
+	public String getSourcePresetId() {
+		return sourcePresetId;
+	}
+
+	public void setSourcePresetId(String sourcePresetId) {
+		this.sourcePresetId = (sourcePresetId == null || sourcePresetId.isBlank()) ? null : sourcePresetId;
+	}
+
+	public boolean hasSourcePresetId() {
+		return sourcePresetId != null && !sourcePresetId.isBlank();
+	}
+
+	public void clearSourcePresetId() {
+		this.sourcePresetId = null;
+	}
+
+	public LabelComposition getLabelComposition() {
+		return labelComposition;
+	}
+
+	public void setLabelComposition(LabelComposition labelComposition) {
+		this.labelComposition = labelComposition;
+	}
+
+	public boolean hasLabelComposition() {
+		return labelComposition != null;
+	}
+
+	public void clearLabelComposition() {
+		this.labelComposition = null;
+	}
+
+	public LabelGlobals getLabelGlobals() {
+		return labelGlobals;
+	}
+
+	public void setLabelGlobals(LabelGlobals labelGlobals) {
+		this.labelGlobals = labelGlobals;
+	}
+
+	public boolean hasLabelGlobals() {
+		return labelGlobals != null;
+	}
+
+	public void clearLabelGlobals() {
+		this.labelGlobals = null;
 	}
 
 	public int getX() {

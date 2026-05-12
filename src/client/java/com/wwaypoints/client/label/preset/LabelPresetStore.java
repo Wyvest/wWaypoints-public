@@ -1,0 +1,458 @@
+package com.wwaypoints.client.label.preset;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.wwaypoints.client.WwPaths;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Persistence + in-memory cache for {@link LabelPreset} (My Presets). File on disk:
+ * {@code wwaypoints/config/wwaypoints_label_presets.json}.
+ *
+ * <p>Layout:
+ * <pre>{@code
+ * {
+ *   "formatVersion": 1,
+ *   "myPresets": [ { ... LabelPreset ... }, ... ]
+ * }
+ * }</pre>
+ *
+ * <p>The Library catalog is code-defined ({@link BuiltInPresets}); using a Library entry copies a
+ * fresh preset into My Presets. Built-ins can be Used arbitrarily many times.
+ */
+@Environment(EnvType.CLIENT)
+public final class LabelPresetStore {
+	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
+	private static final int FORMAT_VERSION = 1;
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+	private static volatile boolean loaded = false;
+	private static final List<LabelPreset> MY_PRESETS = new ArrayList<>();
+
+	private LabelPresetStore() {
+	}
+
+	private static Path getPath() {
+		return WwPaths.configDir().resolve("wwaypoints_label_presets.json");
+	}
+
+	/** Loads from disk if not already loaded. Bootstraps default built-ins on first run. */
+	public static synchronized void ensureLoaded() {
+		if (loaded) return;
+		loaded = true;
+		MY_PRESETS.clear();
+
+		Path path = getPath();
+		if (Files.exists(path)) {
+			try (BufferedReader reader = Files.newBufferedReader(path)) {
+				JsonElement root = GSON.fromJson(reader, JsonElement.class);
+				if (root != null && root.isJsonObject()) {
+					readFromJson(root.getAsJsonObject());
+				}
+			} catch (Exception e) {
+				LOGGER.warn("Failed to read label presets file {}", path, e);
+				Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
+				if (Files.exists(bak)) {
+					try (BufferedReader reader = Files.newBufferedReader(bak)) {
+						JsonElement root = GSON.fromJson(reader, JsonElement.class);
+						if (root != null && root.isJsonObject()) {
+							readFromJson(root.getAsJsonObject());
+						}
+					} catch (Exception ignored) {
+					}
+				}
+			}
+		}
+		bootstrapDefaultsIfEmpty();
+		boolean migrated = false;
+		for (LabelPreset p : MY_PRESETS) {
+			if (p != null && p.composition != null) {
+				LabelCompositions.migrate(p.composition);
+			}
+			if (p != null && p.globals == null) {
+				p.globals = p.builtInId != null ? BuiltInPresets.globalsFor(p.builtInId) : new LabelGlobals();
+				migrated = true;
+			}
+			if (p != null && upgradeOldModernDefault(p)) {
+				migrated = true;
+			}
+		}
+		if (migrated) save();
+	}
+
+	/**
+	 * If {@code preset} is an unmodified copy of the pre-overhaul "Modern Text" / "Modern Icon"
+	 * built-in (i.e., its composition exactly matches the old factory output), rewrite it to the
+	 * current factory's composition. Returns true if the preset was changed.
+	 *
+	 * <p>Users who edited their default presets are left alone — only pristine copies are upgraded
+	 * so the Library re-skin doesn't quietly stomp customizations.
+	 */
+	private static boolean upgradeOldModernDefault(LabelPreset p) {
+		if (p == null || p.builtInId == null) return false;
+		LabelComposition oldComp = oldModernCompositionFor(p.builtInId);
+		if (oldComp == null) return false;
+		if (!LabelCompositions.equals(p.composition, oldComp)) return false;
+		LabelComposition fresh = BuiltInPresets.compositionFor(p.builtInId);
+		if (fresh == null) return false;
+		p.composition = fresh;
+		return true;
+	}
+
+	private static LabelComposition oldModernCompositionFor(String builtInId) {
+		if ("default.text".equals(builtInId)) return buildOldModernText();
+		if ("default.icon".equals(builtInId)) return buildOldModernIcon();
+		return null;
+	}
+
+	private static LabelComposition buildOldModernText() {
+		LabelComposition c = new LabelComposition();
+		com.wwaypoints.client.label.compose.TextElement text = new com.wwaypoints.client.label.compose.TextElement();
+		text.visible = true;
+		text.source = com.wwaypoints.client.label.compose.TextElement.Source.WAYPOINT_NAME;
+		text.scale = 1.0f;
+		text.style.opacityPercent = 90;
+		text.style.paddingPercent = 8;
+		text.style.backgroundEnabled = false;
+		text.style.shadowEnabled = true;
+		text.style.shadowOpacityPercent = 70;
+		c.text = text;
+		com.wwaypoints.client.label.compose.DistanceElement dist = new com.wwaypoints.client.label.compose.DistanceElement();
+		dist.visible = true;
+		dist.alwaysShow = true;
+		dist.scale = 0.7f;
+		dist.style.opacityPercent = 80;
+		dist.style.paddingPercent = 6;
+		dist.style.backgroundEnabled = false;
+		dist.style.shadowEnabled = true;
+		dist.style.shadowOpacityPercent = 70;
+		c.distance = dist;
+		c.layerOrder.clear();
+		c.layerOrder.add("text");
+		c.layerOrder.add("distance");
+		return c;
+	}
+
+	private static LabelComposition buildOldModernIcon() {
+		LabelComposition c = new LabelComposition();
+		com.wwaypoints.client.label.compose.IconElement icon = new com.wwaypoints.client.label.compose.IconElement();
+		icon.visible = true;
+		icon.source = com.wwaypoints.client.label.compose.IconElement.Source.BLOCK;
+		icon.iconId = "minecraft:grass_block";
+		icon.scale = 1.0f;
+		icon.squareBackground = true;
+		icon.style.opacityPercent = 90;
+		icon.style.paddingPercent = 10;
+		icon.style.backgroundEnabled = false;
+		icon.style.shadowEnabled = true;
+		icon.style.shadowOpacityPercent = 70;
+		c.icon = icon;
+		com.wwaypoints.client.label.compose.DistanceElement dist = new com.wwaypoints.client.label.compose.DistanceElement();
+		dist.visible = true;
+		dist.alwaysShow = true;
+		dist.scale = 0.65f;
+		dist.style.opacityPercent = 80;
+		dist.style.paddingPercent = 6;
+		dist.style.backgroundEnabled = false;
+		dist.style.shadowEnabled = true;
+		dist.style.shadowOpacityPercent = 70;
+		c.distance = dist;
+		c.layerOrder.clear();
+		c.layerOrder.add("icon");
+		c.layerOrder.add("distance");
+		return c;
+	}
+
+	private static void readFromJson(JsonObject obj) {
+		int ver = obj.has("formatVersion") ? obj.get("formatVersion").getAsInt() : FORMAT_VERSION;
+		if (ver > FORMAT_VERSION) {
+			LOGGER.warn("Label presets file is from a newer format version ({}); attempting best-effort load.", ver);
+		}
+		if (obj.has("myPresets") && obj.get("myPresets").isJsonArray()) {
+			JsonArray arr = obj.getAsJsonArray("myPresets");
+			for (JsonElement el : arr) {
+				if (!el.isJsonObject()) continue;
+				try {
+					LabelPreset p = GSON.fromJson(el, LabelPreset.class);
+					if (p != null && p.id != null && !p.id.isBlank()) {
+						MY_PRESETS.add(p);
+					}
+				} catch (Exception ignored) {
+				}
+			}
+		}
+		// Older save files included a "library.installed" tracking list — silently ignored now.
+	}
+
+	private static void bootstrapDefaultsIfEmpty() {
+		if (MY_PRESETS.isEmpty()) {
+			for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
+				useBuiltInNoSave(bid);
+			}
+			save();
+		}
+	}
+
+	/**
+	 * Always creates a brand-new My Preset copied from the built-in. The new preset has no
+	 * {@code builtInId} link, so the same Library entry can be Used arbitrarily many times.
+	 */
+	public static synchronized LabelPreset useBuiltIn(String builtInId) {
+		ensureLoaded();
+		LabelPreset p = useBuiltInNoSave(builtInId);
+		if (p != null) save();
+		return p;
+	}
+
+	private static LabelPreset useBuiltInNoSave(String builtInId) {
+		BuiltInPresets.Definition def = BuiltInPresets.find(builtInId);
+		if (def == null) return null;
+		String name = uniquePresetName(def.displayName());
+		LabelPreset p = new LabelPreset(
+			UUID.randomUUID().toString(),
+			name,
+			null,
+			def.factory().get(),
+			def.globalsFactory().get()
+		);
+		MY_PRESETS.add(p);
+		return p;
+	}
+
+	private static String uniquePresetName(String base) {
+		if (base == null || base.isBlank()) base = "Preset";
+		String candidate = base;
+		int n = 2;
+		while (nameExists(candidate)) {
+			candidate = base + " (" + n + ")";
+			n++;
+		}
+		return candidate;
+	}
+
+	private static boolean nameExists(String name) {
+		for (LabelPreset p : MY_PRESETS) {
+			if (p != null && name.equals(p.name)) return true;
+		}
+		return false;
+	}
+
+	public static synchronized List<LabelPreset> myPresets() {
+		ensureLoaded();
+		return new ArrayList<>(MY_PRESETS);
+	}
+
+	public static synchronized LabelPreset findById(String id) {
+		ensureLoaded();
+		if (id == null) return null;
+		for (LabelPreset p : MY_PRESETS) {
+			if (id.equals(p.id)) return p;
+		}
+		return null;
+	}
+
+	/** Returns the composition associated with a preset id, or {@code null} if not found. */
+	public static LabelComposition getCompositionForPresetId(String presetId) {
+		LabelPreset p = findById(presetId);
+		return p != null ? p.composition : null;
+	}
+
+	public static LabelGlobals getGlobalsForPresetId(String presetId) {
+		LabelPreset p = findById(presetId);
+		return p != null ? p.globals : null;
+	}
+
+	public static boolean isModifiedBuiltIn(LabelPreset preset) {
+		ensureLoaded();
+		if (preset == null || !preset.isBuiltIn()) return false;
+		LabelComposition builtInComposition = BuiltInPresets.compositionFor(preset.builtInId);
+		LabelGlobals builtInGlobals = BuiltInPresets.globalsFor(preset.builtInId);
+		return !LabelCompositions.equals(preset.composition, builtInComposition) || !LabelGlobals.equals(preset.globals, builtInGlobals);
+	}
+
+	public static String displayNameWithState(LabelPreset preset) {
+		if (preset == null) return "No presets";
+		String name = preset.name == null || preset.name.isBlank() ? "(unnamed)" : preset.name;
+		return name;
+	}
+
+	public static String displayName(LabelPreset preset) {
+		return displayNameWithState(preset);
+	}
+
+	/** Save a brand-new user preset (no builtInId). Returns the created preset. */
+	public static synchronized LabelPreset saveAsNew(String name, LabelComposition composition) {
+		return saveAsNew(name, composition, null);
+	}
+
+	public static synchronized LabelPreset saveAsNew(String name, LabelComposition composition, LabelGlobals globals) {
+		ensureLoaded();
+		LabelPreset p = new LabelPreset(UUID.randomUUID().toString(),
+			(name == null || name.isBlank()) ? "New Preset" : name.trim(),
+			null,
+			LabelCompositions.deepCopy(composition),
+			LabelGlobals.copy(globals != null ? globals : new LabelGlobals()));
+		MY_PRESETS.add(p);
+		save();
+		return p;
+	}
+
+	public static synchronized LabelPreset createDefaultTextPreset(String name) {
+		LabelComposition composition = BuiltInPresets.compositionFor("default.text");
+		LabelGlobals globals = BuiltInPresets.globalsFor("default.text");
+		return saveAsNew(name, composition, globals);
+	}
+
+	/** Overwrite an existing preset's composition (used by "Update Preset" in the editor). */
+	public static synchronized boolean updatePreset(String presetId, LabelComposition newComposition) {
+		return updatePreset(presetId, newComposition, null);
+	}
+
+	public static synchronized boolean updatePreset(String presetId, LabelComposition newComposition, LabelGlobals newGlobals) {
+		ensureLoaded();
+		LabelPreset p = findById(presetId);
+		if (p == null) return false;
+		p.composition = LabelCompositions.deepCopy(newComposition);
+		if (newGlobals != null) {
+			p.globals = LabelGlobals.copy(newGlobals);
+		} else if (p.globals == null) {
+			p.globals = new LabelGlobals();
+		}
+		p.lastModifiedMs = System.currentTimeMillis();
+		save();
+		return true;
+	}
+
+	public static synchronized boolean renamePreset(String presetId, String newName) {
+		ensureLoaded();
+		LabelPreset p = findById(presetId);
+		if (p == null) return false;
+		p.name = (newName == null || newName.isBlank()) ? p.name : newName.trim();
+		p.lastModifiedMs = System.currentTimeMillis();
+		save();
+		return true;
+	}
+
+	/** Revert a built-in preset's composition to the factory default. Keeps id and name. */
+	public static synchronized boolean revertBuiltIn(String presetId) {
+		ensureLoaded();
+		LabelPreset p = findById(presetId);
+		if (p == null || p.builtInId == null) return false;
+		LabelComposition fresh = BuiltInPresets.compositionFor(p.builtInId);
+		if (fresh == null) return false;
+		p.composition = fresh;
+		p.globals = BuiltInPresets.globalsFor(p.builtInId);
+		p.lastModifiedMs = System.currentTimeMillis();
+		save();
+		return true;
+	}
+
+	public static synchronized boolean movePreset(String presetId, int targetIndex) {
+		ensureLoaded();
+		if (presetId == null) return false;
+		int from = -1;
+		for (int i = 0; i < MY_PRESETS.size(); i++) {
+			LabelPreset p = MY_PRESETS.get(i);
+			if (p != null && presetId.equals(p.id)) {
+				from = i;
+				break;
+			}
+		}
+		if (from < 0) return false;
+		targetIndex = Math.max(0, Math.min(MY_PRESETS.size() - 1, targetIndex));
+		if (from == targetIndex) return false;
+		LabelPreset p = MY_PRESETS.remove(from);
+		MY_PRESETS.add(targetIndex, p);
+		p.lastModifiedMs = System.currentTimeMillis();
+		save();
+		return true;
+	}
+
+	public static LabelComposition effectiveComposition(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.WwConfig cfg) {
+		if (waypoint != null && waypoint.hasLabelComposition()) {
+			return waypoint.getLabelComposition();
+		}
+		if (waypoint != null && waypoint.hasSourcePresetId()) {
+			LabelComposition preset = getCompositionForPresetId(waypoint.getSourcePresetId());
+			if (preset != null) {
+				return preset;
+			}
+		}
+		return cfg != null ? cfg.defaultLabelComposition : null;
+	}
+
+	public static LabelGlobals effectiveGlobals(com.wwaypoints.client.Waypoint waypoint) {
+		if (waypoint != null && waypoint.hasLabelGlobals()) {
+			return waypoint.getLabelGlobals();
+		}
+		if (waypoint != null && waypoint.hasSourcePresetId()) {
+			return getGlobalsForPresetId(waypoint.getSourcePresetId());
+		}
+		return null;
+	}
+
+	/**
+	 * Removes a preset from My Presets. Caller is responsible for handling waypoints that reference it.
+	 * Returns {@code true} if a preset was removed.
+	 */
+	public static synchronized boolean deletePreset(String presetId) {
+		ensureLoaded();
+		LabelPreset target = findById(presetId);
+		if (target == null) return false;
+		MY_PRESETS.removeIf(p -> presetId.equals(p.id));
+		save();
+		return true;
+	}
+
+	public static synchronized void save() {
+		Path path = getPath();
+		try {
+			Files.createDirectories(path.getParent());
+		} catch (IOException ignored) {
+		}
+		JsonObject root = new JsonObject();
+		root.addProperty("formatVersion", FORMAT_VERSION);
+		root.add("myPresets", GSON.toJsonTree(MY_PRESETS));
+
+		Path tmp = path.resolveSibling(path.getFileName().toString() + ".tmp");
+		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
+		try (BufferedWriter writer = Files.newBufferedWriter(tmp)) {
+			GSON.toJson(root, writer);
+		} catch (IOException e) {
+			LOGGER.warn("Failed to write label presets to {}", tmp, e);
+			return;
+		}
+		try {
+			if (Files.exists(path)) {
+				Files.copy(path, bak, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+			}
+		} catch (IOException ignored) {
+		}
+		try {
+			Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+		} catch (IOException ignored) {
+			try {
+				Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
+			} catch (IOException ignored2) {
+			}
+		}
+	}
+}

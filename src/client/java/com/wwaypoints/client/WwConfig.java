@@ -130,6 +130,11 @@ public class WwConfig {
 		INHERIT
 	}
 
+	public enum DefaultsMode {
+		UNIFIED,
+		SEPARATE
+	}
+
 	public static final class TypeDefaults {
 		public Waypoint.DisplayMode displayMode = Waypoint.DisplayMode.BOTH;
 		public Waypoint.LabelType labelType = Waypoint.LabelType.INITIAL;
@@ -138,6 +143,8 @@ public class WwConfig {
 		public int fixedColorRgb = 0xFFFFFF;
 		/** Default block icon id when using ICON labels (e.g. "minecraft:grass_block"). */
 		public String iconId = "minecraft:grass_block";
+		/** Default label preset applied to newly created items. Empty means no preset link. */
+		public String defaultLabelPresetId = "";
 
 		/**
 		 * When OFF (default), label-related defaults pull from the Label Stylist for:
@@ -170,6 +177,7 @@ public class WwConfig {
 	public TypeDefaults singleWaypointDefaults = defaultSingleWaypointDefaults();
 	public TypeDefaults clumpDefaults = defaultClumpDefaults();
 	public TypeDefaults groupDefaults = defaultGroupDefaults();
+	public DefaultsMode defaultsMode = DefaultsMode.UNIFIED;
 
 	public static final class HopliteAppearance {
 		public Waypoint.DisplayMode displayMode = Waypoint.DisplayMode.BOTH;
@@ -349,6 +357,8 @@ public class WwConfig {
 
 	/** The label composition used for the Label Composer. Null until first use. */
 	public LabelComposition defaultLabelComposition = null;
+	/** Client-wide My Presets entry currently edited by the Label Stylist. */
+	public String activeLabelPresetId = "";
 
 	public boolean ensureLabelComposition() {
 		if (this.defaultLabelComposition == null) {

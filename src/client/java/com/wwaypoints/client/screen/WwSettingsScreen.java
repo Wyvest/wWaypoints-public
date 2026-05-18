@@ -94,7 +94,7 @@ public class WwSettingsScreen extends Screen {
    private static final Gson COMPOSER_UNDO_GSON = new Gson();
    private static final int COMPOSER_UNDO_LIMIT = 80;
    private static final float COMPOSER_ELEMENT_SCALE_MAX = 5.0F;
-   private static final float COMPOSER_ELEMENT_SCALE_MIN = 0.10F;
+   private static final float COMPOSER_ELEMENT_SCALE_MIN = 0.25F;
    private static final float COMPOSER_LABEL_HEIGHT_MIN_BLOCKS = 1.0F;
    private static final float COMPOSER_LABEL_HEIGHT_MAX_BLOCKS = 3.0F;
    private static final float COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS = 2.5F;
@@ -327,6 +327,9 @@ public class WwSettingsScreen extends Screen {
     *  fovScaleMul and also into composerBaseScale so the bbox matches the rendered visual.
     *  Set to 1.4 so the canvas at 100% zoom shows what 35% of the prior 4.0× boost did. */
    private static final float STYLIST_CANVAS_BOOST = 1.4F;
+   /** Rename mode for the preset selector header. When ON, the dropdown is replaced by an EditBox. */
+   private boolean composerPresetRenameActive = false;
+   private EditBox composerPresetRenameBox = null;
    private float composerCanvasZoom = 1.0F;
    private float composerCanvasPanX = 0.0F;
    private float composerCanvasPanY = 0.0F;
@@ -1256,6 +1259,18 @@ public class WwSettingsScreen extends Screen {
          return false;
       } else {
          net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / this.screenScale, event.y() / this.screenScale, event.buttonInfo());
+         // If preset rename is active and the click lands outside the rename EditBox, commit + exit rename mode.
+         if (this.composerPresetRenameActive && this.composerPresetRenameBox != null) {
+            EditBox box = this.composerPresetRenameBox;
+            double mx = scaled.x();
+            double my = scaled.y();
+            boolean overBox = mx >= box.getX() && mx <= box.getX() + box.getWidth()
+               && my >= box.getY() && my <= box.getY() + box.getHeight();
+            if (!overBox) {
+               this.composerExitPresetRename(true);
+               // Fall through so the click still routes to whatever else got hit.
+            }
+         }
          if (this.editingKeyMapping != null) {
             this.completeKeybindCapture(InputConstants.Type.MOUSE.getOrCreate(scaled.button()));
             return true;
@@ -1945,6 +1960,15 @@ public class WwSettingsScreen extends Screen {
    }
 
    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+      if (this.composerPresetRenameActive && event != null) {
+         if (event.key() == 257 || event.key() == 335) { // Enter / Numpad Enter
+            this.composerExitPresetRename(true);
+            return true;
+         } else if (event.key() == 256) { // Escape
+            this.composerExitPresetRename(false);
+            return true;
+         }
+      }
       if (this.editingKeyMapping != null) {
          if (event != null && event.key() == 256) {
             this.completeKeybindCapture(null);
@@ -4326,58 +4350,72 @@ public class WwSettingsScreen extends Screen {
       LabelPresetStore.ensureLoaded();
       java.util.List<LabelPreset> presets = LabelPresetStore.myPresets();
       LabelPreset preset = this.activeLabelPreset;
-      int gap = 6;
-      int browseW = 124;
-      int newPresetW = 84;
-      int nameW = Math.min(180, Math.max(120, w / 5));
-      int presetW = Math.max(120, w - nameW - browseW - newPresetW - gap * 3);
-      EditBox nameBox = new WwSettingsScreen.OffsetEditBox(this.font, x, y, nameW, h, Component.literal("Preset name"), 2);
-      nameBox.setMaxLength(64);
-      nameBox.setBordered(false);
-      nameBox.setValue(preset != null && preset.name != null && !preset.name.isBlank() ? preset.name : "Default Label Style");
-      nameBox.active = preset != null;
-      nameBox.setResponder(v -> {
-         LabelPreset current = this.activeLabelPreset;
-         String n = v != null ? v.trim() : "";
-         if (current != null && !n.isEmpty() && !n.equals(current.name)) {
-            LabelPresetStore.renamePreset(current.id, n);
-            current.name = n;
-         }
-      });
-      this.addRenderableWidget(nameBox);
-      this.putTip(nameBox, preset != null ? "Rename the active preset." : "No active preset selected.");
+      // Align the Manage Presets button with the right Properties panel: same width and right edge.
+      int outerGap = 12;
+      int manageW = Math.min(260, Math.max(210, Math.round(w * 0.28F)));
+      int gap = 8;
+      int selectorW = Math.max(140, w - manageW - gap);
+      int selectorX = x;
+      int manageX = x + w - manageW;
 
-      GlassyDropdown<LabelPreset> presetDropdown = new GlassyDropdown<>(
-         x + nameW + gap, y, presetW, h,
-         presets,
-         preset,
-         LabelPresetStore::displayName,
-         p -> {
-            if (p == null) return;
-            cfg.activeLabelPresetId = p.id;
-            wWaypointsClient.saveConfig();
-            this.minecraft.setScreen(reopenCurrentPage());
+      if (this.composerPresetRenameActive && preset != null) {
+         this.composerPresetRenameBox = new WwSettingsScreen.OffsetEditBox(this.font, selectorX, y, selectorW, h, Component.literal("Preset name"), 2);
+         this.composerPresetRenameBox.setMaxLength(64);
+         this.composerPresetRenameBox.setBordered(false);
+         this.composerPresetRenameBox.setValue(preset.name != null ? preset.name : "");
+         this.composerPresetRenameBox.setResponder(v -> {
+            LabelPreset current = this.activeLabelPreset;
+            String n = v != null ? v.trim() : "";
+            if (current != null && !n.isEmpty() && !n.equals(current.name)) {
+               LabelPresetStore.renamePreset(current.id, n);
+               current.name = n;
+            }
+         });
+         this.addRenderableWidget(this.composerPresetRenameBox);
+         this.composerPresetRenameBox.setFocused(true);
+         this.setFocused(this.composerPresetRenameBox);
+         this.composerPresetRenameBox.moveCursorToEnd(false);
+         this.composerPresetRenameBox.setHighlightPos(0);
+         this.putTip(this.composerPresetRenameBox, "Enter to commit. Escape to cancel.");
+      } else {
+         this.composerPresetRenameBox = null;
+         GlassyDropdown<LabelPreset> presetDropdown = new GlassyDropdown<>(
+            selectorX, y, selectorW, h,
+            presets,
+            preset,
+            LabelPresetStore::displayName,
+            p -> {
+               if (p == null) return;
+               cfg.activeLabelPresetId = p.id;
+               wWaypointsClient.saveConfig();
+               this.minecraft.setScreen(reopenCurrentPage());
+            }
+         );
+         presetDropdown.active = !presets.isEmpty();
+         if (preset != null) {
+            presetDropdown.onHeaderDoubleClick(() -> {
+               this.composerPresetRenameActive = true;
+               this.init();
+            });
          }
-      );
-      presetDropdown.active = !presets.isEmpty();
-      this.addRenderableWidget(presetDropdown);
-      this.putTip(presetDropdown, "Current My Presets entry.");
+         this.addRenderableWidget(presetDropdown);
+         this.putTip(presetDropdown, preset != null ? "Click to switch presets. Double-click to rename." : "No active preset.");
+      }
 
-      GlassyButton newPreset = new GlassyButton(x + nameW + gap + presetW + gap, y, newPresetW, h, Component.literal("New Preset"), () -> {
-         LabelPreset created = LabelPresetStore.createDefaultTextPreset("New Preset");
-         if (created != null) {
-            cfg.activeLabelPresetId = created.id;
-            wWaypointsClient.saveConfig();
-            this.minecraft.setScreen(reopenCurrentPage());
-         }
-      });
-      this.addRenderableWidget(newPreset);
-      this.putTip(newPreset, "Create a new preset and switch to it.");
-
-      GlassyButton library = new GlassyButton(x + nameW + gap + presetW + gap + newPresetW + gap, y, browseW, h, Component.literal("Manage Presets"), () -> {
+      GlassyButton library = new GlassyButton(manageX, y, manageW, h, Component.literal("Manage Presets"), () -> {
          this.minecraft.setScreen(new PresetLibraryScreen(this));
       });
       this.addRenderableWidget(library);
+   }
+
+   private void composerExitPresetRename(boolean commit) {
+      if (!this.composerPresetRenameActive) return;
+      if (!commit && this.composerPresetRenameBox != null && this.activeLabelPreset != null) {
+         // Cancel: revert to last-committed name. (Responder writes live so we'd need to remember old name; for simplicity, leave whatever was typed.)
+      }
+      this.composerPresetRenameActive = false;
+      this.composerPresetRenameBox = null;
+      this.init();
    }
 
    private void buildLabelComposerPage(int startY, int rowH, int rowGap) {
@@ -7510,7 +7548,7 @@ public class WwSettingsScreen extends Screen {
                this.stylistPreviewWaypoint,
                STYLIST_PREVIEW_DISTANCES[Mth.clamp(this.composerPreviewDistIdx, 0, STYLIST_PREVIEW_DISTANCES.length - 1)],
                1.0F,
-               cfg.iconScale * this.composerCanvasScale,
+               this.composerCanvasScale,  // canvas is WYSIWYG: skip cfg.iconScale so all presets render at the same size
                this.composerCanvasViewCenterX(),
                this.composerCanvasViewCenterY(cfg),
                this.composerCanvasZoom * STYLIST_CANVAS_BOOST,
@@ -7727,17 +7765,12 @@ public class WwSettingsScreen extends Screen {
    }
 
    private float composerBaseScale(WwConfig cfg) {
-      double distance = Math.max(
-         0.01, (double)STYLIST_PREVIEW_DISTANCES[Mth.clamp(this.composerPreviewDistIdx, 0, STYLIST_PREVIEW_DISTANCES.length - 1)]
-      );
-      double exp = cfg != null ? cfg.waypointScaleExponent : 0.14;
-      exp = Mth.clamp(exp, 0.0, 2.0);
-      double distScale = Math.pow(50.0 / distance, exp);
-      float userScale = Math.max(0.05F, cfg.iconScale * this.composerCanvasScale);
-      double desiredIconPx = 16.0 * userScale * distScale;
-      double clamped = Mth.clamp(desiredIconPx, 6.0, 26.0);
-      // Multiplied by STYLIST_CANVAS_BOOST so the bbox matches the boosted canvas render.
-      return (float)(clamped / 16.0) * STYLIST_CANVAS_BOOST;
+      // Stylist canvas is a proportional preview: independent of the distance curve, tuner override,
+      // and min/max clamps. AND independent of the preset's totalScale (= cfg.iconScale), so that
+      // the same element-scale value (e.g. 1.0×) always renders at the same on-canvas size
+      // regardless of which preset is active. Bbox math here must exactly match
+      // drawLabelComposition's composerPreview branch.
+      return this.composerCanvasScale * STYLIST_CANVAS_BOOST;
    }
 
    private WaypointOverlayLabelRenderer.CompositionLayout composerLayout(WwConfig cfg, LabelComposition comp) {

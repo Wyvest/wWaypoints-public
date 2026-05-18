@@ -32,6 +32,13 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 	private final java.util.function.Consumer<T> onChanged;
 	private final Style style;
 	private T value;
+	private Runnable headerDoubleClickHandler;
+
+	/** Optional: invoked when the user double-clicks the dropdown's header (instead of opening the menu). */
+	public GlassyDropdown<T> onHeaderDoubleClick(Runnable handler) {
+		this.headerDoubleClickHandler = handler;
+		return this;
+	}
 
 	private record OpenMenu<T>(
 		GlassyDropdown<T> owner,
@@ -154,6 +161,13 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		if (event == null) return false;
 		if (!active || !visible) return false;
 		if (event.button() == 0 && isMouseOver(event.x(), event.y())) {
+			if (doubleClick && headerDoubleClickHandler != null) {
+				if (isMenuOpen()) {
+					closeMenu();
+				}
+				headerDoubleClickHandler.run();
+				return true;
+			}
 			if (isMenuOpen()) {
 				closeMenu();
 			} else {

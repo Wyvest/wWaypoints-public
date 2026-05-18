@@ -71,6 +71,15 @@ public final class WaypointOverlayLabelRenderer {
 	private static final float NORM_DISTANCE = UNIFIED_REF_PX / 9f;
 	private static final float SCALE_REFERENCE_DISTANCE_BLOCKS = 50.0f;
 	private static final double SCALE_DISTANCE_EXPONENT_DEFAULT = 0.14;
+	private static final float SIZE_ADAPT_REF_PX = 32.0f;
+	private static final float SIZE_ADAPT_SIZE_MUL_MIN = 0.5f;
+	private static final float SIZE_ADAPT_SIZE_MUL_MAX = 4.0f;
+
+	// ─── Universal scaling protocol ──────────────────────────────────────────
+	// ONE anchor table (cfg.universalAnchorSizes) defines target rendered label-height in pixels
+	// at each of the 7 distance buckets in WwConfig.UNIVERSAL_ANCHOR_DISTANCES. Every label
+	// renders to that target height regardless of its natural composition size — element scales
+	// only affect proportions within the label.
 	private static final double MIN_FORWARD_DEPTH = 1e-3;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
 	private static final int DISTANCE_NEAR_FADE_START_BLOCKS = 20;
@@ -200,10 +209,12 @@ public final class WaypointOverlayLabelRenderer {
 
 	public static final class CompositionLayout {
 		public final List<CompositionElementLayout> elements;
+		public final float totalH;
 		private final CompositionElementLayout[] byIndex = new CompositionElementLayout[4];
 
-		private CompositionLayout(List<CompositionElementLayout> elements) {
+		private CompositionLayout(List<CompositionElementLayout> elements, float totalH) {
 			this.elements = Collections.unmodifiableList(elements);
+			this.totalH = totalH;
 			for (CompositionElementLayout element : elements) {
 				if (element != null && element.index >= 0 && element.index < this.byIndex.length) {
 					this.byIndex[element.index] = element;
@@ -336,7 +347,12 @@ public final class WaypointOverlayLabelRenderer {
 		return base;
 	}
 
+	private static boolean tunerOverrideActive() {
+		return false;
+	}
+
 	private static float distanceDisplayAlpha(WwConfig cfg, double distanceBlocks) {
+		if (tunerOverrideActive()) return 1.0f;
 		if (cfg == null || cfg.alwaysShowDistance) {
 			return 1.0f;
 		}
@@ -352,6 +368,7 @@ public final class WaypointOverlayLabelRenderer {
 	}
 
 	private static float distanceDisplayAlpha(WwConfig cfg, LabelGlobals globals, double distanceBlocks) {
+		if (tunerOverrideActive()) return 1.0f;
 		if (globals == null) {
 			return distanceDisplayAlpha(cfg, distanceBlocks);
 		}
@@ -882,7 +899,10 @@ public final class WaypointOverlayLabelRenderer {
 			: 1.0f;
 
 			float userScale = Mth.clamp(iconScale, 0.05f, 20.0f);
-			float scale = computeFinalScale(userScale, camDistance);
+			// Use this waypoint's bound preset curve (if any), else fall back to cfg.
+			com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curveLegacy =
+				com.wwaypoints.client.label.preset.LabelPresetStore.effectiveCurveFor(wp, cfg);
+			float scale = computeFinalScale(userScale, camDistance, SIZE_ADAPT_REF_PX, curveLegacy);
 			if (Float.isFinite(fovScaleMul) && fovScaleMul > 0.000001f) {
 				scale *= fovScaleMul;
 			}
@@ -1301,14 +1321,86 @@ public final class WaypointOverlayLabelRenderer {
 		return true;
 	}
 
+	public static float computeFinalScalePublic(float userScale, double camDistance, float compTotalPx) {
+		return computeFinalScale(userScale, camDistance, compTotalPx, null);
+	}
+
 	private static float computeFinalScale(float userScale, double camDistance) {
+		return computeFinalScale(userScale, camDistance, SIZE_ADAPT_REF_PX, null);
+	}
+
+	private static float computeFinalScale(float userScale, double camDistance, float compTotalPx) {
+		return computeFinalScale(userScale, camDistance, compTotalPx, null);
+	}
+
+	/** Log-distance interp through a sorted (distance → size) table. */
+	private static float anchorInterp(int[] dists, int[] sizes, double d) {
+		if (d <= dists[0]) return sizes[0];
+		int last = dists.length - 1;
+		if (d >= dists[last]) return sizes[last];
+		for (int i = 0; i < last; i++) {
+			if (dists[i] <= d && d <= dists[i + 1]) {
+				double logLo = Math.log(dists[i]);
+				double logHi = Math.log(dists[i + 1]);
+				double logD = Math.log(d);
+				double t = (logD - logLo) / Math.max(1e-9, logHi - logLo);
+				return (float)(sizes[i] + t * (sizes[i + 1] - sizes[i]));
+			}
+		}
+		return sizes[last];
+	}
+
+	/** Universal scale MULTIPLIER at {@code distance}. Smooth closed-form curve: a near clamp at
+	 *  2.0× plus two sigmoid drop-offs — one in the 5m–100m range, plateau, another in the 1k–100k
+	 *  range. Applied as a pure multiplier on each label's natural composition size, so
+	 *  Small/Medium/Big preserve their built-in element-size differences. */
+	private static float universalScaleMul(double distance) {
+		double d = Math.max(0.01, distance);
+		double x = Math.log10(d);
+		double s1 = 1.0 / (1.0 + Math.exp( 2.8 * (x - 1.4)));
+		double s2 = 1.0 / (1.0 + Math.exp( 2.5 * (x - 4.0)));
+		double percent = 33.0 + 43.0 * s1 + 27.0 * s2;
+		return (float)(percent / 100.0);
+	}
+
+	private static float computeFinalScale(float userScale, double camDistance, float compTotalPx,
+	                                       com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curve) {
+		double distance = Math.max(0.01, camDistance);
+		// Universal protocol: one anchor table of MULTIPLIERS (percent: 100 = 1.0×) keyed by
+		// distance bucket. Multiplied straight into userScale — each preset's natural composition
+		// size (Small ≈ 0.25× elements, Medium 1.0×, Big ≈ 2.5×) is preserved.
+		float mul = universalScaleMul(distance);
+		float scale = mul * userScale;
+		return Mth.clamp(scale, 0.01F, 200.0F);
+	}
+
+	private static float computeFinalScale_LEGACY_UNUSED(float userScale, double camDistance, float compTotalPx,
+	                                       com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curve) {
 		double distance = Math.max(0.01, camDistance);
 		WwConfig cfg = wWaypointsClient.getConfig();
-		double exp = cfg != null ? cfg.waypointScaleExponent : SCALE_DISTANCE_EXPONENT_DEFAULT;
-		exp = Mth.clamp(exp, 0.0, 2.0);
-		double distScale = Math.pow(SCALE_REFERENCE_DISTANCE_BLOCKS / distance, exp);
+		// Read curve params from the per-waypoint preset if supplied; otherwise fall back to cfg
+		// (legacy / unbound waypoints / stylist preview).
+		double baseExp = curve != null ? curve.exp() : (cfg != null ? cfg.waypointScaleExponent : SCALE_DISTANCE_EXPONENT_DEFAULT);
+		baseExp = Mth.clamp(baseExp, 0.0, 2.0);
+		double adapt = curve != null ? curve.sizeAdaptStrength() : (cfg != null ? cfg.labelSizeAdaptStrength : 0.0);
+		adapt = Mth.clamp(adapt, 0.0, 0.5);
+		float sizeMul = Mth.clamp(compTotalPx * userScale / SIZE_ADAPT_REF_PX, SIZE_ADAPT_SIZE_MUL_MIN, SIZE_ADAPT_SIZE_MUL_MAX);
+		double effExp = Math.max(0.0, baseExp + adapt * (sizeMul - 1.0));
+		double refDist = curve != null ? curve.refDistance() : (cfg != null ? cfg.labelScaleRefDistance : SCALE_REFERENCE_DISTANCE_BLOCKS);
+		refDist = Mth.clamp(refDist, 1.0, 500.0);
+		double ratio = refDist / distance;
+		boolean nearClamp = curve != null ? curve.nearClamp() : (cfg != null && cfg.labelScaleNearClamp);
+		if (nearClamp && ratio > 1.0) ratio = 1.0;
+		double distScale = Math.pow(ratio, effExp);
 		double desiredIconPx = BASE_ICON_PX * (double) userScale * distScale;
-		double clampedIconPx = Mth.clamp(desiredIconPx, MIN_ICON_PX, MAX_ICON_PX);
+		int maxPx = curve != null ? curve.maxPx() : (cfg != null ? cfg.labelIconMaxPx : MAX_ICON_PX);
+		maxPx = Mth.clamp(maxPx, 8, 96);
+		int absMinPx = curve != null ? curve.minPx() : (cfg != null ? cfg.labelIconMinPx : MIN_ICON_PX);
+		absMinPx = Mth.clamp(absMinPx, 1, 16);
+		double minFraction = cfg != null ? Mth.clamp(cfg.labelMinScaleFraction, 0.0, 1.0) : 0.5;
+		double sizeFloor = compTotalPx * (double) userScale * minFraction;
+		double effectiveMinPx = Math.max(absMinPx, sizeFloor);
+		double clampedIconPx = Mth.clamp(desiredIconPx, effectiveMinPx, maxPx);
 		return (float) (clampedIconPx / BASE_ICON_PX);
 	}
 
@@ -1458,12 +1550,15 @@ public final class WaypointOverlayLabelRenderer {
 		else if (el instanceof TextElement te) elScale = te.scale;
 		else if (el instanceof DistanceElement de) elScale = de.scale;
 		else if (el instanceof ShapeElement se) elScale = Math.max(se.scaleX, se.scaleY);
-		return Mth.clamp(base * elScale, 0.1F, 8.0F);
+		// Per-element scale floor 0.25 (matches the composer slider min). Anything saved with a
+		// smaller value (from when the floor was 0.10) renders at 0.25 so hitboxes match.
+		elScale = Math.max(0.25F, elScale);
+		return Mth.clamp(base * elScale, 0.25F, 8.0F);
 	}
 
 	public static CompositionLayout layoutLabelComposition(Font font, WwConfig cfg, LabelComposition comp, Waypoint wp, int distBlocks) {
 		if (font == null || cfg == null || comp == null) {
-			return new CompositionLayout(new ArrayList<>());
+			return new CompositionLayout(new ArrayList<>(), 0.0F);
 		}
 
 		ArrayList<PendingCompositionElement> pending = new ArrayList<>();
@@ -1538,7 +1633,7 @@ public final class WaypointOverlayLabelRenderer {
 			visCount2++;
 		}
 
-		return new CompositionLayout(elements);
+		return new CompositionLayout(elements, totalH);
 	}
 
 	private static PendingCompositionElement measureLayoutElement(Object el, String kind, int idx, Font font, WwConfig cfg, Waypoint wp, int distBlocks) {
@@ -1966,15 +2061,26 @@ public final class WaypointOverlayLabelRenderer {
 	) {
 		if (comp == null || !comp.hasAnyVisible()) return;
 		float userScale = Mth.clamp(globalIconScale, 0.05F, 20.0F);
-		float scale = computeFinalScale(userScale, exactDistanceBlocks);
-		if (Float.isFinite(fovScaleMul) && fovScaleMul > 1.0E-6F) scale *= fovScaleMul;
-		scale = Mth.clamp(scale, 0.01F, 200.0F);
 		int distanceBlocks = (int)Math.round(exactDistanceBlocks);
 		int waypointColor = wp != null ? wp.getColor() & 0xFFFFFF : 0xFFFFFF;
 		CompositionLayout layout = layoutLabelComposition(font, cfg, comp, wp, distanceBlocks);
 		if (layout.elements.isEmpty()) {
 			return;
 		}
+		// Composer-preview mode (the stylist canvas): render the label as a proportional preview
+		// at its baseline content size, independent of the distance curve / tuner override / clamps.
+		// fovScaleMul still carries the canvas zoom + STYLIST_CANVAS_BOOST so the canvas widget can
+		// scale the whole thing for editability.
+		// For non-preview (in-world) rendering, use THIS waypoint's bound preset curve so each
+		// waypoint renders with its own preset's tuning regardless of which preset is "active".
+		com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curve = composerPreview
+			? null
+			: com.wwaypoints.client.label.preset.LabelPresetStore.effectiveCurveFor(wp, cfg);
+		float scale = composerPreview
+			? userScale
+			: computeFinalScale(userScale, exactDistanceBlocks, layout.totalH, curve);
+		if (Float.isFinite(fovScaleMul) && fovScaleMul > 1.0E-6F) scale *= fovScaleMul;
+		scale = Mth.clamp(scale, 0.01F, 200.0F);
 
 		g.pose().pushMatrix();
 		g.pose().scale(scale, scale);

@@ -845,6 +845,41 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (config == null) {
 			config = WwConfigStorage.load();
 		}
+		// (Older destructive preset migrations intentionally removed.)
+		// Targeted scale-curve retune: ONLY updates scale-curve fields on built-in-tagged presets;
+		// composition + element scales are preserved.
+		if (config != null && !config.scaleCurvesTunedV3) {
+			com.wwaypoints.client.label.preset.LabelPresetStore.retuneScaleCurvesFromBuiltIns();
+			config.scaleCurvesTunedV3 = true;
+			WwConfigStorage.save(config);
+		}
+		// Install / re-tune anchor arrays on built-in-named presets (Small/Medium/Big).
+		if (config != null && (!config.scaleAnchorsInstalledV1 || !config.scaleAnchorsInstalledV2)) {
+			// Force re-install by clearing the user's existing anchors so the migration overwrites
+			// them with the new shipping values (otherwise the "don't stomp tuning" guard skips).
+			for (com.wwaypoints.client.label.preset.LabelPreset p : com.wwaypoints.client.label.preset.LabelPresetStore.myPresets()) {
+				if (p == null || p.globals == null || p.name == null) continue;
+				String nm = p.name.trim();
+				if (nm.equalsIgnoreCase("Small") || nm.equalsIgnoreCase("Medium") || nm.equalsIgnoreCase("Big")) {
+					p.globals.scaleAnchorDistances = null;
+					p.globals.scaleAnchorSizes = null;
+				}
+			}
+			com.wwaypoints.client.label.preset.LabelPresetStore.retuneScaleCurvesFromBuiltIns();
+			config.scaleAnchorsInstalledV1 = true;
+			config.scaleAnchorsInstalledV2 = true;
+			WwConfigStorage.save(config);
+		}
+		// Sync cfg from the active preset's stored globals so the renderer reads the latest curve
+		// on startup.
+		if (config != null && config.activeLabelPresetId != null) {
+			com.wwaypoints.client.label.preset.LabelPreset active =
+				com.wwaypoints.client.label.preset.LabelPresetStore.findById(config.activeLabelPresetId);
+			if (active != null && active.globals != null) {
+				com.wwaypoints.client.label.preset.LabelGlobals.copy(active.globals).applyToConfig(config);
+				WwConfigStorage.save(config);
+			}
+		}
 		WaypointTemplates.load();
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {

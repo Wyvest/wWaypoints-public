@@ -212,6 +212,66 @@ public final class LabelPresetStore {
 	}
 
 	/**
+	 * One-shot wipe: clears every saved My Preset and reinstalls the current shipping defaults
+	 * (Small/Medium/Big). Called by the {@code presetsMigratedToSizes} flag in WwConfig.
+	 */
+	public static synchronized void resetToShippingDefaults() {
+		ensureLoaded();
+		MY_PRESETS.clear();
+		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
+			useBuiltInNoSave(bid);
+		}
+		save();
+	}
+
+	/**
+	 * Targeted, NON-destructive migration: walks My Presets and, for any entry tagged with a
+	 * built-in id (default.small / default.medium / default.big), overwrites ONLY its scale-curve
+	 * fields with the current shipping values. Composition and per-element scales are left alone.
+	 */
+	public static synchronized void retuneScaleCurvesFromBuiltIns() {
+		ensureLoaded();
+		boolean changed = false;
+		for (LabelPreset p : MY_PRESETS) {
+			if (p == null || p.globals == null) continue;
+			// Match by builtInId first, then fall back to NAME (case-insensitive). The bootstrap
+			// strips builtInId from copies, so most user presets only match by name.
+			BuiltInPresets.Definition def = null;
+			if (p.builtInId != null) {
+				def = BuiltInPresets.find(p.builtInId);
+			}
+			if (def == null && p.name != null) {
+				String trimmed = p.name.trim();
+				for (BuiltInPresets.Definition d : BuiltInPresets.all()) {
+					if (d.displayName() != null && d.displayName().equalsIgnoreCase(trimmed)) {
+						def = d;
+						break;
+					}
+				}
+			}
+			if (def == null) continue;
+			LabelGlobals shipping = def.globalsFactory().get();
+			if (shipping == null) continue;
+			p.globals.scaleExp = shipping.scaleExp;
+			p.globals.scaleRefDistance = shipping.scaleRefDistance;
+			p.globals.scaleMaxPx = shipping.scaleMaxPx;
+			p.globals.scaleMinPx = shipping.scaleMinPx;
+			p.globals.scaleSizeAdaptStrength = shipping.scaleSizeAdaptStrength;
+			p.globals.scaleNearClamp = shipping.scaleNearClamp;
+			// Anchor arrays — the universal scaling protocol. Only overwrite if the user hasn't
+			// already populated them (so re-launches don't stomp on tuning).
+			if (p.globals.scaleAnchorDistances == null || p.globals.scaleAnchorSizes == null
+				|| p.globals.scaleAnchorDistances.length != p.globals.scaleAnchorSizes.length) {
+				p.globals.scaleAnchorDistances = shipping.scaleAnchorDistances != null ? shipping.scaleAnchorDistances.clone() : null;
+				p.globals.scaleAnchorSizes = shipping.scaleAnchorSizes != null ? shipping.scaleAnchorSizes.clone() : null;
+			}
+			p.globals.totalScale = shipping.totalScale;
+			changed = true;
+		}
+		if (changed) save();
+	}
+
+	/**
 	 * Always creates a brand-new My Preset copied from the built-in. The new preset has no
 	 * {@code builtInId} link, so the same Library entry can be Used arbitrarily many times.
 	 */
@@ -384,6 +444,58 @@ public final class LabelPresetStore {
 		p.lastModifiedMs = System.currentTimeMillis();
 		save();
 		return true;
+	}
+
+	/** Snapshot of a label's distance-scale curve parameters. Per-waypoint, sourced from the
+	 *  waypoint's bound preset's {@link LabelGlobals} if available, else from the global cfg. */
+	public record CurveParams(double exp, double refDistance, int minPx, int maxPx, double sizeAdaptStrength, boolean nearClamp,
+	                          int[] anchorDistances, int[] anchorSizes) {}
+
+	/** Log-distance lerp into the anchor table. Returns target px at the given distance. */
+	public static float interpolateAnchorPx(int[] distances, int[] sizes, double d) {
+		if (distances == null || sizes == null || distances.length == 0 || distances.length != sizes.length) {
+			return Float.NaN;
+		}
+		if (d <= distances[0]) return sizes[0];
+		int last = distances.length - 1;
+		if (d >= distances[last]) return sizes[last];
+		for (int i = 0; i < last; i++) {
+			if (distances[i] <= d && d <= distances[i + 1]) {
+				double logLo = Math.log(Math.max(0.01, distances[i]));
+				double logHi = Math.log(Math.max(0.01, distances[i + 1]));
+				double logD = Math.log(Math.max(0.01, d));
+				double t = (logD - logLo) / Math.max(1e-9, logHi - logLo);
+				return (float) (sizes[i] + t * (sizes[i + 1] - sizes[i]));
+			}
+		}
+		return sizes[last];
+	}
+
+	/**
+	 * Resolve which scale curve a waypoint should render with.
+	 *
+	 * <p>Critical ordering: we prefer the SOURCE PRESET's globals over the waypoint's stored globals.
+	 * Reason: when a waypoint is bound via "use preset", it gets a COPY of the preset's globals saved
+	 * on itself. If the preset's curve later changes (e.g. shipping retune), the waypoint's stored
+	 * copy is stale. By reading the preset directly, curve updates propagate to all bound waypoints.
+	 * Per-waypoint composition/color overrides aren't affected — those live elsewhere.
+	 */
+	public static CurveParams effectiveCurveFor(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.WwConfig cfg) {
+		LabelGlobals g = null;
+		if (waypoint != null && waypoint.hasSourcePresetId()) {
+			g = getGlobalsForPresetId(waypoint.getSourcePresetId());
+		}
+		if (g == null && waypoint != null && waypoint.hasLabelGlobals()) {
+			g = waypoint.getLabelGlobals();
+		}
+		if (g != null) {
+			return new CurveParams(g.scaleExp, g.scaleRefDistance, g.scaleMinPx, g.scaleMaxPx, g.scaleSizeAdaptStrength, g.scaleNearClamp,
+				g.scaleAnchorDistances, g.scaleAnchorSizes);
+		}
+		if (cfg != null) {
+			return new CurveParams(cfg.waypointScaleExponent, cfg.labelScaleRefDistance, cfg.labelIconMinPx, cfg.labelIconMaxPx, cfg.labelSizeAdaptStrength, cfg.labelScaleNearClamp, null, null);
+		}
+		return new CurveParams(0.30, 5.0, 4, 26, 0.0, false, null, null);
 	}
 
 	public static LabelComposition effectiveComposition(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.WwConfig cfg) {

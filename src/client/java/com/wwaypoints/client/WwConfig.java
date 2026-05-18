@@ -454,7 +454,63 @@ public class WwConfig {
 	public Float labelFadeEndBlocks = null;
 
 	/** Controls how aggressively waypoint visuals shrink with distance. */
-	public double waypointScaleExponent = 0.14;
+	public double waypointScaleExponent = 0.30;
+	/** Distance (blocks) at which the label renders at its baseline 1.0× size. */
+	public double labelScaleRefDistance = 5.0;
+	/** Hard cap on rendered label icon size in pixels (clamps close-up growth). */
+	public int labelIconMaxPx = 32;
+	/** Floor on rendered label icon size in pixels (prevents far labels disappearing). */
+	public int labelIconMinPx = 4;
+	/**
+	 * Size-adaptive floor: labels never shrink below this fraction of their natural composition
+	 * height. Lets tiny waypoints stay readable far away while big waypoints can still shrink.
+	 * 0.0 = disabled (only absolute labelIconMinPx applies); 1.0 = labels never shrink at all.
+	 */
+	public double labelMinScaleFraction = 0.0;
+	/** Size-adaptive curve strength: bigger compositions shrink more aggressively at distance. */
+	public double labelSizeAdaptStrength = 0.15;
+	/** When ON, the distance scale never exceeds 1.0× (Xaero-style flat close-up). */
+	public boolean labelScaleNearClamp = false;
+
+	/** Saved tuning slots for /wwscale overlay (A/B/C/D). Each slot stores all six scale knobs. */
+	public ScaleSlot[] scaleSlots = new ScaleSlot[]{ new ScaleSlot(), new ScaleSlot(), new ScaleSlot(), new ScaleSlot() };
+
+	/** One-shot migration flag: when false, the preset store gets cleared and reseeded with Small/Medium/Big. */
+	public boolean presetsMigratedToSizes = false;
+	/** Second one-shot migration: reinstalls Small/Medium/Big with per-preset scale curves. */
+	public boolean presetsMigratedToPerPresetCurves = false;
+	/** Targeted, NON-destructive migration: updates only scale-curve fields on built-in-tagged presets. */
+	public boolean scaleCurvesTunedV3 = false;
+	/** V4 retune: curves now compensate for typical per-element scales of each preset. */
+	public boolean scaleCurvesTunedV4 = false;
+	/** V5 retune: migration now matches presets by NAME too (builtInId is stripped on Use). */
+	public boolean scaleCurvesTunedV5 = false;
+	/** V6 migration: installs anchor arrays on Small/Medium/Big presets. */
+	public boolean scaleAnchorsInstalledV1 = false;
+	/** V7 migration: re-applies anchors with user-tuned shipping values. */
+	public boolean scaleAnchorsInstalledV2 = false;
+	/** Migration flag: anchor system switched from target-px to percent multiplier. */
+	public boolean universalAnchorPercentMigrated = false;
+
+	/**
+	 * Universal scale curve: target rendered label height (px) at each of the 7 distance buckets
+	 * defined by {@link #UNIVERSAL_ANCHOR_DISTANCES}. ONE table, applies to every label. The
+	 * renderer scales each label so its total rendered height matches this target — composition
+	 * element scales then control proportions within the label only.
+	 */
+	public static final int[] UNIVERSAL_ANCHOR_DISTANCES = new int[]{1, 5, 20, 100, 1000, 10000, 100000};
+	/** Stored as percent: 100 = 1.0× multiplier on natural label size at that distance. */
+	public int[] universalAnchorSizes = new int[]{100, 50, 30, 20, 15, 10, 10};
+
+	public static class ScaleSlot {
+		public boolean filled = false;
+		public double exp = 0.14;
+		public double refDistance = 50.0;
+		public int maxPx = 26;
+		public int minPx = 6;
+		public double sizeAdaptStrength = 0.0;
+		public boolean nearClamp = false;
+	}
 
 	/**
 	 * When enabled, waypoint label scaling ignores in-session FOV changes (e.g., zoom mods) so waypoints can be zoomed.

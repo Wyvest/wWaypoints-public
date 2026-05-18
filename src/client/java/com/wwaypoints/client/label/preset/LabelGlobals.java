@@ -18,6 +18,20 @@ public final class LabelGlobals {
 	public int textShadowOpacityPercent = 70;
 	public float textShadowDarkenMul = 0.30f;
 	public int previewColorRgb = 0x4CA2FF;
+	// Per-preset scale curve (legacy — kept for back-compat with older configs).
+	public double scaleExp = 0.30;
+	public double scaleRefDistance = 5.0;
+	public int scaleMaxPx = 32;
+	public int scaleMinPx = 4;
+	public double scaleSizeAdaptStrength = 0.0;
+	public boolean scaleNearClamp = false;
+
+	// Universal anchor-based scaling: define target size in pixels at specific distances. The
+	// renderer interpolates between adjacent anchors in log-distance space. Each preset has its
+	// own array so Small/Medium/Big can produce wildly different curves with the same engine.
+	public static final int[] DEFAULT_ANCHOR_DISTANCES = new int[]{1, 5, 20, 100, 1000, 10000, 100000};
+	public int[] scaleAnchorDistances = DEFAULT_ANCHOR_DISTANCES.clone();
+	public int[] scaleAnchorSizes = new int[]{26, 18, 11, 7, 5, 4, 4};
 
 	public static LabelGlobals fromConfig(WwConfig cfg) {
 		LabelGlobals g = new LabelGlobals();
@@ -35,6 +49,12 @@ public final class LabelGlobals {
 		g.textShadowOpacityPercent = cfg.labelTextShadowOpacityPercent;
 		g.textShadowDarkenMul = cfg.labelTextShadowDarkenMul;
 		g.previewColorRgb = cfg.labelStylistPreviewColorRgb;
+		g.scaleExp = cfg.waypointScaleExponent;
+		g.scaleRefDistance = cfg.labelScaleRefDistance;
+		g.scaleMaxPx = cfg.labelIconMaxPx;
+		g.scaleMinPx = cfg.labelIconMinPx;
+		g.scaleSizeAdaptStrength = cfg.labelSizeAdaptStrength;
+		g.scaleNearClamp = cfg.labelScaleNearClamp;
 		return g;
 	}
 
@@ -53,6 +73,12 @@ public final class LabelGlobals {
 		cfg.labelTextShadowOpacityPercent = textShadowOpacityPercent;
 		cfg.labelTextShadowDarkenMul = textShadowDarkenMul;
 		cfg.labelStylistPreviewColorRgb = previewColorRgb;
+		cfg.waypointScaleExponent = scaleExp;
+		cfg.labelScaleRefDistance = scaleRefDistance;
+		cfg.labelIconMaxPx = scaleMaxPx;
+		cfg.labelIconMinPx = scaleMinPx;
+		cfg.labelSizeAdaptStrength = scaleSizeAdaptStrength;
+		cfg.labelScaleNearClamp = scaleNearClamp;
 	}
 
 	public static LabelGlobals copy(LabelGlobals src) {
@@ -72,6 +98,14 @@ public final class LabelGlobals {
 		g.textShadowOpacityPercent = src.textShadowOpacityPercent;
 		g.textShadowDarkenMul = src.textShadowDarkenMul;
 		g.previewColorRgb = src.previewColorRgb;
+		g.scaleExp = src.scaleExp;
+		g.scaleRefDistance = src.scaleRefDistance;
+		g.scaleMaxPx = src.scaleMaxPx;
+		g.scaleMinPx = src.scaleMinPx;
+		g.scaleSizeAdaptStrength = src.scaleSizeAdaptStrength;
+		g.scaleNearClamp = src.scaleNearClamp;
+		g.scaleAnchorDistances = src.scaleAnchorDistances != null ? src.scaleAnchorDistances.clone() : DEFAULT_ANCHOR_DISTANCES.clone();
+		g.scaleAnchorSizes = src.scaleAnchorSizes != null ? src.scaleAnchorSizes.clone() : new int[]{26, 18, 11, 7, 5, 4, 4};
 		return g;
 	}
 

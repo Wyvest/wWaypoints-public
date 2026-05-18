@@ -7120,11 +7120,12 @@ private long lastDirtyAtMs;
 	private String currentWaypointStyleStatus() {
 		Waypoint waypoint = representativeStyleTarget();
 		LabelPreset preset = currentSourcePreset();
-		String name = preset != null ? presetNameForWaypointMenu(preset) : "Preset";
+		String name = preset != null ? presetNameForWaypointMenu(preset) : "(no preset)";
+		String prefixed = "Preset: " + name;
 		if (waypointHasCustomStyle(waypoint, preset)) {
-			return name + " [Customized]";
+			return prefixed + " [Customized]";
 		}
-		return name;
+		return prefixed;
 	}
 
 	private static String presetNameForWaypointMenu(LabelPreset preset) {

@@ -5,6 +5,8 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import net.minecraft.util.Mth;
+
 import java.util.LinkedHashSet;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -721,7 +723,48 @@ public class WwConfigStorage {
 			cfg.labelFadeStartBlocks = cfg.labelFadeEndBlocks;
 			cfg.labelFadeEndBlocks = tmp;
 		}
-		cfg.waypointScaleExponent = FIXED_WAYPOINT_SCALE_EXPONENT;
+		if (!Double.isFinite(cfg.waypointScaleExponent)) {
+			cfg.waypointScaleExponent = FIXED_WAYPOINT_SCALE_EXPONENT;
+		}
+		cfg.waypointScaleExponent = Math.max(0.0, Math.min(2.0, cfg.waypointScaleExponent));
+		if (!Double.isFinite(cfg.labelScaleRefDistance) || cfg.labelScaleRefDistance < 1.0 || cfg.labelScaleRefDistance > 500.0) {
+			cfg.labelScaleRefDistance = 50.0;
+		}
+		if (cfg.labelIconMaxPx < 8 || cfg.labelIconMaxPx > 96) {
+			cfg.labelIconMaxPx = 26;
+		}
+		if (cfg.labelIconMinPx < 1 || cfg.labelIconMinPx > 16) {
+			cfg.labelIconMinPx = 6;
+		}
+		if (!Double.isFinite(cfg.labelMinScaleFraction) || cfg.labelMinScaleFraction < 0.0 || cfg.labelMinScaleFraction > 1.0) {
+			cfg.labelMinScaleFraction = 0.5;
+		}
+		if (cfg.universalAnchorSizes == null || cfg.universalAnchorSizes.length != 7) {
+			cfg.universalAnchorSizes = new int[]{100, 50, 30, 20, 15, 10, 10};
+		}
+		for (int i = 0; i < cfg.universalAnchorSizes.length; i++) {
+			cfg.universalAnchorSizes[i] = Mth.clamp(cfg.universalAnchorSizes[i], 1, 400);
+		}
+		// One-shot bump: if legacy pixel-target values are detected (max <= 60 — old defaults
+		// were {50,19,11,7,7,6,6}), reset to the new percent defaults so users don't see tiny labels.
+		if (!cfg.universalAnchorPercentMigrated) {
+			boolean looksLegacy = true;
+			int max = 0;
+			for (int v : cfg.universalAnchorSizes) max = Math.max(max, v);
+			if (max > 60) looksLegacy = false;
+			if (looksLegacy) cfg.universalAnchorSizes = new int[]{100, 50, 30, 20, 15, 10, 10};
+			cfg.universalAnchorPercentMigrated = true;
+		}
+		if (!Double.isFinite(cfg.labelSizeAdaptStrength)) {
+			cfg.labelSizeAdaptStrength = 0.0;
+		}
+		cfg.labelSizeAdaptStrength = Math.max(0.0, Math.min(0.5, cfg.labelSizeAdaptStrength));
+		if (cfg.scaleSlots == null || cfg.scaleSlots.length != 4) {
+			cfg.scaleSlots = new WwConfig.ScaleSlot[]{ new WwConfig.ScaleSlot(), new WwConfig.ScaleSlot(), new WwConfig.ScaleSlot(), new WwConfig.ScaleSlot() };
+		}
+		for (int i = 0; i < cfg.scaleSlots.length; i++) {
+			if (cfg.scaleSlots[i] == null) cfg.scaleSlots[i] = new WwConfig.ScaleSlot();
+		}
 
 		if (!Float.isFinite(cfg.ignoreFovBaselineDeg) || cfg.ignoreFovBaselineDeg < 10.0f || cfg.ignoreFovBaselineDeg > 170.0f) {
 			cfg.ignoreFovBaselineDeg = 70.0f;

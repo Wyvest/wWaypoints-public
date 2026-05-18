@@ -6,16 +6,16 @@ import net.fabricmc.api.Environment;
 @Environment(EnvType.CLIENT)
 public class ShapeElement {
    public boolean visible = true;
-   public ShapeElement.Type type = ShapeElement.Type.SQUARE;
+   public ShapeElement.Type type = ShapeElement.Type.TRIANGLE;
    public float offsetX = 0.0F;
    public float offsetY = 0.0F;
    public float scaleX = 1.0F;
    public float scaleY = 1.0F;
-   public int rotationDeg = 0;
+   public int rotationDeg = 180;
    public int fillRgb = 0x000000;
    public boolean coloredFill = false;
    public int fillOpacityPercent = 50;
-   public boolean outlineEnabled = true;
+   public boolean outlineEnabled = false;
    public int outlineRgb = 0xFFFFFF;
    public boolean coloredOutline = false;
    public int outlineOpacityPercent = 100;

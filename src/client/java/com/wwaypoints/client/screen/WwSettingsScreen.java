@@ -153,6 +153,7 @@ public class WwSettingsScreen extends Screen {
    private static final Identifier LAYER_DISTANCE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_distance.png");
    private static final Identifier LAYER_PINPOINT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_icon.png");
    private static final Identifier LAYER_SHAPE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_shape.png");
+   private static final Identifier ROTATE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/rotate.png");
    private static final Identifier NAV_GENERAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_general.png");
    private static final Identifier NAV_LABEL_STYLIST_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_label_stylist.png");
    private static final Identifier NAV_WAYPOINTS_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_waypoints.png");
@@ -2049,6 +2050,13 @@ public class WwSettingsScreen extends Screen {
                   }
 
                   this.composerSelectedKind = this.composerSelection.isEmpty() ? "" : this.composerSelection.iterator().next();
+                  this.init();
+                  return true;
+               }
+
+               if (!isCtrlDown() && event.key() == 82 && this.composerSelectionContains("shape") && comp.shape != null) {
+                  this.composerMutatePreservingCenters(cfg, comp, () -> comp.shape.rotationDeg = ((comp.shape.rotationDeg + 90) % 360 + 360) % 360);
+                  this.composerSave(cfg, comp);
                   this.init();
                   return true;
                }
@@ -4947,7 +4955,7 @@ public class WwSettingsScreen extends Screen {
                      );
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Rotate", null,
-                        new GlassyButton(0, 0, 10, rowH, Component.literal("↻ 90°"), () -> {
+                        new GlassyTextureButton(0, 0, 10, rowH, Component.literal("Rotate 90 degrees"), () -> ROTATE_ICON, 16, 2, () -> {
                            this.composerMutatePreservingCenters(cfg, comp, () -> shape.rotationDeg = ((shape.rotationDeg + 90) % 360 + 360) % 360);
                            this.composerSave(cfg, comp);
                         })
@@ -7608,7 +7616,7 @@ public class WwSettingsScreen extends Screen {
                      this.renderComposerElementOutline(g, x, yx, w, h, shapeType, shapeRot, 1716296447);
                   } else if (marqueeCand) {
                      this.renderComposerElementOutline(g, x, yx, w, h, shapeType, shapeRot, -1437820161);
-                  } else {
+                  } else if (!this.composerCheckerboard) {
                      this.renderComposerElementOutline(g, x, yx, w, h, shapeType, shapeRot, 1358954495);
                   }
 
@@ -8952,22 +8960,32 @@ public class WwSettingsScreen extends Screen {
    }
 
    private void renderFocusOutlines(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-      int thickness = this.screenScale < 1.0F ? Math.max(1, (int)Math.ceil(1.0F / this.screenScale)) : 1;
-
       for (GuiEventListener child : this.children()) {
          if (child instanceof AbstractWidget widget && widget != this.settingsSearchBox && widget.visible && widget.active) {
             boolean hovered = widget.isMouseOver(mouseX, mouseY);
             if (hovered || widget.isFocused()) {
-               renderThickOutline(
+               renderCleanOutline(
                   guiGraphics,
                   widget.getX() - 1,
                   widget.getY() - 1,
                   widget.getWidth() + 2,
                   widget.getHeight() + 2,
-                  -2142463233,
-                  thickness
+                  -2142463233
                );
             }
+         }
+      }
+   }
+
+   private static void renderCleanOutline(GuiGraphics guiGraphics, int x, int y, int w, int h, int color) {
+      if (guiGraphics != null && w > 0 && h > 0) {
+         int x2 = x + w;
+         int y2 = y + h;
+         guiGraphics.fill(x, y, x2, y + 1, color);
+         guiGraphics.fill(x, y2 - 1, x2, y2, color);
+         if (h > 2) {
+            guiGraphics.fill(x, y + 1, x + 1, y2 - 1, color);
+            guiGraphics.fill(x2 - 1, y + 1, x2, y2 - 1, color);
          }
       }
    }
@@ -10937,4 +10955,3 @@ public class WwSettingsScreen extends Screen {
       }
    }
 }
-

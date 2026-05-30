@@ -18,6 +18,8 @@ public final class LabelGlobals {
 	public int textShadowOpacityPercent = 70;
 	public float textShadowDarkenMul = 0.30f;
 	public int previewColorRgb = 0x4CA2FF;
+	public boolean alwaysCenterHorizontally = true;
+	public boolean centerWhenDone = true;
 	// Per-preset scale curve (legacy — kept for back-compat with older configs).
 	public double scaleExp = 0.30;
 	public double scaleRefDistance = 5.0;
@@ -49,6 +51,8 @@ public final class LabelGlobals {
 		g.textShadowOpacityPercent = cfg.labelTextShadowOpacityPercent;
 		g.textShadowDarkenMul = cfg.labelTextShadowDarkenMul;
 		g.previewColorRgb = cfg.labelStylistPreviewColorRgb;
+		g.alwaysCenterHorizontally = cfg.labelStylistAlwaysCenterHorizontally;
+		g.centerWhenDone = cfg.labelStylistCenterWhenDone;
 		g.scaleExp = cfg.waypointScaleExponent;
 		g.scaleRefDistance = cfg.labelScaleRefDistance;
 		g.scaleMaxPx = cfg.labelIconMaxPx;
@@ -73,6 +77,8 @@ public final class LabelGlobals {
 		cfg.labelTextShadowOpacityPercent = textShadowOpacityPercent;
 		cfg.labelTextShadowDarkenMul = textShadowDarkenMul;
 		cfg.labelStylistPreviewColorRgb = previewColorRgb;
+		cfg.labelStylistAlwaysCenterHorizontally = alwaysCenterHorizontally;
+		cfg.labelStylistCenterWhenDone = centerWhenDone;
 		cfg.waypointScaleExponent = scaleExp;
 		cfg.labelScaleRefDistance = scaleRefDistance;
 		cfg.labelIconMaxPx = scaleMaxPx;
@@ -98,6 +104,8 @@ public final class LabelGlobals {
 		g.textShadowOpacityPercent = src.textShadowOpacityPercent;
 		g.textShadowDarkenMul = src.textShadowDarkenMul;
 		g.previewColorRgb = src.previewColorRgb;
+		g.alwaysCenterHorizontally = src.alwaysCenterHorizontally;
+		g.centerWhenDone = src.centerWhenDone;
 		g.scaleExp = src.scaleExp;
 		g.scaleRefDistance = src.scaleRefDistance;
 		g.scaleMaxPx = src.scaleMaxPx;
@@ -122,6 +130,8 @@ public final class LabelGlobals {
 			&& java.util.Objects.equals(a.textShadow, b.textShadow)
 			&& a.textShadowOpacityPercent == b.textShadowOpacityPercent
 			&& Float.compare(a.textShadowDarkenMul, b.textShadowDarkenMul) == 0
-			&& a.previewColorRgb == b.previewColorRgb;
+			&& a.previewColorRgb == b.previewColorRgb
+			&& a.alwaysCenterHorizontally == b.alwaysCenterHorizontally
+			&& a.centerWhenDone == b.centerWhenDone;
 	}
 }

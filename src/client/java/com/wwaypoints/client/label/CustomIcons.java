@@ -45,6 +45,8 @@ public final class CustomIcons {
 	private static final String NAMESPACE = "wwaypoints-custom";
 	private static final Set<String> SUPPORTED_EXTS = Set.of("png", "jpg", "jpeg", "bmp", "gif", "tga");
 	private static final int CACHE_MAX = 64;
+	private static final String PLACEHOLDER_KEY = "__wwaypoints_placeholder_custom_icon__";
+	private static final Path PLACEHOLDER_FILE = Path.of("placeholder.png");
 	/** Some encoders write a 0 ms delay; browsers normalise tiny delays to 100 ms. */
 	private static final int MIN_FRAME_DELAY_MS = 20;
 	private static final int DEFAULT_GIF_DELAY_MS = 100;
@@ -90,7 +92,7 @@ public final class CustomIcons {
 
 	/** Returns the current frame's pixel dimensions; null if not loaded. */
 	public static int[] pixelSize(String filename) {
-		Entry entry = CACHE.get(filename);
+		Entry entry = entryFor(filename);
 		if (entry == null) return null;
 		Frame f = entry.frameAt(System.currentTimeMillis());
 		return new int[]{f.width, f.height};
@@ -112,12 +114,11 @@ public final class CustomIcons {
 	}
 
 	private static Entry entryFor(String filename) {
-		if (filename == null || filename.isBlank()) {
-			return null;
-		}
-		Path file = WwPaths.customIconsDir().resolve(filename);
+		boolean placeholder = filename == null || filename.isBlank();
+		String cacheKey = placeholder ? PLACEHOLDER_KEY : filename;
+		Path file = placeholder ? PLACEHOLDER_FILE : WwPaths.customIconsDir().resolve(filename);
 		if (!Files.isRegularFile(file)) {
-			invalidate(filename);
+			invalidate(cacheKey);
 			return null;
 		}
 		long lastModified;
@@ -126,19 +127,19 @@ public final class CustomIcons {
 		} catch (IOException e) {
 			lastModified = 0L;
 		}
-		Entry cached = CACHE.get(filename);
+		Entry cached = CACHE.get(cacheKey);
 		if (cached != null && cached.lastModified == lastModified) {
 			return cached;
 		}
 		if (cached != null) {
 			closeEntry(cached);
-			CACHE.remove(filename);
+			CACHE.remove(cacheKey);
 		}
-		Entry loaded = load(filename, file, lastModified);
+		Entry loaded = load(cacheKey, file, lastModified);
 		if (loaded == null) {
 			return null;
 		}
-		CACHE.put(filename, loaded);
+		CACHE.put(cacheKey, loaded);
 		return loaded;
 	}
 

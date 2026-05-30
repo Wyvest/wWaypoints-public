@@ -453,6 +453,12 @@ public class WwConfig {
 	 */
 	public Float labelFadeEndBlocks = null;
 
+	/** When ON, Label Stylist dragging ignores horizontal movement. */
+	public boolean labelStylistAlwaysCenterHorizontally = true;
+
+	/** When ON, closing the Label Stylist recenters the full composition. */
+	public boolean labelStylistCenterWhenDone = true;
+
 	/** Controls how aggressively waypoint visuals shrink with distance. */
 	public double waypointScaleExponent = 0.30;
 	/** Distance (blocks) at which the label renders at its baseline 1.0× size. */

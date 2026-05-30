@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -93,7 +94,7 @@ import org.lwjgl.util.tinyfd.TinyFileDialogs;
 public class WwSettingsScreen extends Screen {
    private static final Gson COMPOSER_UNDO_GSON = new Gson();
    private static final int COMPOSER_UNDO_LIMIT = 80;
-   private static final float COMPOSER_ELEMENT_SCALE_MAX = 5.0F;
+   private static final float COMPOSER_ELEMENT_SCALE_MAX = 2.0F;
    private static final float COMPOSER_ELEMENT_SCALE_MIN = 0.25F;
    private static final float COMPOSER_LABEL_HEIGHT_MIN_BLOCKS = 1.0F;
    private static final float COMPOSER_LABEL_HEIGHT_MAX_BLOCKS = 3.0F;
@@ -112,7 +113,6 @@ public class WwSettingsScreen extends Screen {
    private long statusMessageUntilMs;
    private static volatile Path lastNativeDialogDir;
    private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
-   private static final Component SLIDER_RIGHT_CLICK_HINT = Component.literal("Right click to set value.");
    private final List<WwSettingsScreen.Header> headers = new ArrayList<>();
    private final List<WwSettingsScreen.RowText> rowTexts = new ArrayList<>();
    private final List<WwSettingsScreen.RowText> stylistRowTexts = new ArrayList<>();
@@ -267,6 +267,7 @@ public class WwSettingsScreen extends Screen {
    private final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredVisible = new IdentityHashMap<>();
    private final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredActive = new IdentityHashMap<>();
    private String composerSelectedKind = "";
+   private String composerDefaultTextDraft = "";
    private final LinkedHashSet<String> composerSelection = new LinkedHashSet<>();
    private boolean composerDragActive;
    private final Deque<LabelComposition> composerUndoStack = new ArrayDeque<>();
@@ -377,9 +378,25 @@ public class WwSettingsScreen extends Screen {
    private int composerPropsPanelW;
    private int composerPropsPanelH;
    private String composerPropsTitle = "";
+   private Identifier composerPropsTitleIcon;
    private int composerPropsTitleX;
    private int composerPropsTitleY;
    private int composerPropsTitleW;
+   private double composerPropsScroll;
+   private int composerPropsScrollTop;
+   private int composerPropsScrollBottom;
+   private int composerPropsScrollContentBottom;
+   private final List<AbstractWidget> composerPropsScrollWidgets = new ArrayList<>();
+   private final Map<AbstractWidget, Integer> composerPropsScrollBaseYByWidget = new IdentityHashMap<>();
+   private final Map<AbstractWidget, Boolean> composerPropsScrollDesiredVisible = new IdentityHashMap<>();
+   private final Map<AbstractWidget, Boolean> composerPropsScrollDesiredActive = new IdentityHashMap<>();
+   private final List<WwSettingsScreen.RowText> composerPropRowTexts = new ArrayList<>();
+   private final Map<String, WwSettingsScreen.ComposerDisclosureState> composerDisclosureStates = new LinkedHashMap<>();
+   private final Map<String, WwSettingsScreen.ComposerDisclosureClip> composerDisclosureClips = new LinkedHashMap<>();
+   private final Map<AbstractWidget, String> composerPropsDisclosureKeyByWidget = new IdentityHashMap<>();
+   private final Map<WwSettingsScreen.RowText, String> composerPropsDisclosureKeyByRow = new IdentityHashMap<>();
+   private String composerPropsActiveDisclosureKey;
+   private final Map<String, Boolean> composerShapeUniformScaleByKind = new HashMap<>();
    private final int[] composerElScreenX = new int[4];
    private final int[] composerElScreenY = new int[4];
    private final int[] composerElScreenW = new int[4];
@@ -824,6 +841,7 @@ public class WwSettingsScreen extends Screen {
       this.headers.clear();
       this.rowTexts.clear();
       this.stylistRowTexts.clear();
+      this.composerPropRowTexts.clear();
       this.fixedWidgets.clear();
       this.keybindButtons.clear();
       this.contentBaseY.clear();
@@ -838,6 +856,14 @@ public class WwSettingsScreen extends Screen {
       this.stylistLeftScrollBaseYByWidget.clear();
       this.stylistLeftScrollDesiredVisible.clear();
       this.stylistLeftScrollDesiredActive.clear();
+      this.composerPropsScrollWidgets.clear();
+      this.composerPropsScrollBaseYByWidget.clear();
+      this.composerPropsScrollDesiredVisible.clear();
+      this.composerPropsScrollDesiredActive.clear();
+      this.composerDisclosureClips.clear();
+      this.composerPropsDisclosureKeyByWidget.clear();
+      this.composerPropsDisclosureKeyByRow.clear();
+      this.composerPropsActiveDisclosureKey = null;
       this.searchEntries.clear();
       this.settingsSearchBox = null;
       this.jumpHighlightBaseX = -1;
@@ -929,8 +955,8 @@ public class WwSettingsScreen extends Screen {
       int searchX = this.panelLeft + 14;
       int searchY = this.panelTop - 1;
       this.settingsSearchBox = new WwSettingsScreen.OffsetEditBox(
-         this.font, searchX, searchY, searchW, 16, Component.literal("Settings search"), 2
-      );
+         this.font, searchX + 4, this.panelTop + 2, searchW - 8, 16, Component.literal("Settings search"), 1
+      ).withGlassyChrome();
       this.settingsSearchBox.setMaxLength(80);
       this.settingsSearchBox.setValue(this.settingsSearchQuery != null ? this.settingsSearchQuery : "");
       this.settingsSearchBox.setHint(Component.literal("Search settings..."));
@@ -1021,6 +1047,9 @@ public class WwSettingsScreen extends Screen {
       this.floatingTooltip = null;
       int mx = Math.round(mouseX / this.screenScale);
       int my = Math.round(mouseY / this.screenScale);
+      if (this.updateComposerDisclosureAnimations()) {
+         this.init();
+      }
       WwConfig cfg = wWaypointsClient.getConfig();
       guiGraphics.pose().pushMatrix();
       guiGraphics.pose().scale(this.screenScale, this.screenScale);
@@ -1158,7 +1187,7 @@ public class WwSettingsScreen extends Screen {
       this.applyContentScroll();
 
       for (GuiEventListener child : this.children()) {
-         if (!(child instanceof AbstractWidget w && this.contentBaseY.containsKey(w)) && child instanceof Renderable r) {
+         if (!(child instanceof AbstractWidget w && (this.contentBaseY.containsKey(w) || this.composerPropsScrollWidgets.contains(w))) && child instanceof Renderable r) {
             r.render(guiGraphics, mx, my, delta);
          }
       }
@@ -1167,6 +1196,7 @@ public class WwSettingsScreen extends Screen {
       if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
          this.renderWaypointLabelStylistPanels(guiGraphics, mx, my);
          this.renderRowTextsWrapped(guiGraphics);
+         this.renderComposerPropsWidgets(guiGraphics, mx, my, delta);
 
          for (GuiEventListener childx : this.children()) {
             if (childx instanceof AbstractWidget w && this.contentBaseY.containsKey(w) && childx instanceof Renderable r) {
@@ -1260,6 +1290,12 @@ public class WwSettingsScreen extends Screen {
          return false;
       } else {
          net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / this.screenScale, event.y() / this.screenScale, event.buttonInfo());
+         if (scaled.button() == 0
+            && !this.isSearchActive()
+            && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+            && this.composerUnfocusActiveFieldIfClickOutside(scaled.x(), scaled.y())) {
+            return true;
+         }
          // If preset rename is active and the click lands outside the rename EditBox, commit + exit rename mode.
          if (this.composerPresetRenameActive && this.composerPresetRenameBox != null) {
             EditBox box = this.composerPresetRenameBox;
@@ -1396,6 +1432,7 @@ public class WwSettingsScreen extends Screen {
                         boolean inCheck = scaled.x() >= checkX - 4 && scaled.x() <= checkX + checkSize + 4;
                         if (inCheck) {
                            this.composerToggleVisibilityPreserveY(cfg, comp, k);
+                           this.init();
                            return true;
                         }
 
@@ -1664,6 +1701,31 @@ public class WwSettingsScreen extends Screen {
             }
          }
       }
+   }
+
+   private boolean composerUnfocusActiveFieldIfClickOutside(double mouseX, double mouseY) {
+      GuiEventListener focused = this.getFocused();
+      if (!(focused instanceof AbstractWidget widget) || !widget.visible || !widget.active) {
+         return false;
+      }
+      boolean textField = widget instanceof EditBox;
+      boolean inlineSlider = widget instanceof WwSettingsScreen.PercentSlider
+         || widget instanceof WwSettingsScreen.RangedFloatSlider
+         || widget instanceof WwSettingsScreen.RangedIntSlider
+         || widget instanceof GlassyRangeSlider;
+      if (!textField && !inlineSlider) {
+         return false;
+      }
+      boolean inside = mouseX >= widget.getX()
+         && mouseX <= widget.getX() + widget.getWidth()
+         && mouseY >= widget.getY()
+         && mouseY <= widget.getY() + widget.getHeight();
+      if (inside) {
+         return false;
+      }
+      widget.setFocused(false);
+      this.setFocused(null);
+      return false;
    }
 
    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
@@ -1935,6 +1997,13 @@ public class WwSettingsScreen extends Screen {
          this.stylistLeftScroll = Mth.clamp(this.stylistLeftScroll - deltaY * 12.0, 0.0, maxScroll);
          this.updateStylistLeftScrollPositions();
          return true;
+      } else if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.isMouseOverComposerPropsPanel(mx, my)) {
+         int viewportH = Math.max(1, this.composerPropsScrollBottom - this.composerPropsScrollTop);
+         int contentH = Math.max(0, this.composerPropsScrollContentBottom - this.composerPropsScrollTop);
+         double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
+         this.composerPropsScroll = Mth.clamp(this.composerPropsScroll - deltaY * 14.0, 0.0, maxScroll);
+         this.updateComposerPropsScrollPositions();
+         return true;
       } else {
          if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.TEMPLATES) {
             boolean overTemplatesContent = mx >= this.panelLeft && mx <= this.panelRight && my >= this.contentTop && my <= this.contentBottom;
@@ -1989,6 +2058,14 @@ public class WwSettingsScreen extends Screen {
       } else if (event != null && event.key() == 256 && GlassyDropdown.isAnyMenuOpen()) {
          GlassyDropdown.closeAnyMenu();
          return true;
+      } else if (!this.isSearchActive()
+         && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+         && event != null
+         && (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)
+         && this.getFocused() instanceof EditBox box) {
+         box.setFocused(false);
+         this.setFocused(null);
+         return true;
       } else if (this.isSearchActive() && event != null && event.key() == 257 && !this.cachedSearchResults.isEmpty()) {
          this.openSearchResult(this.cachedSearchResults.get(0).entry());
          return true;
@@ -1996,7 +2073,9 @@ public class WwSettingsScreen extends Screen {
          if (!this.isSearchActive()
             && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
             && event != null
-            && !(this.getFocused() instanceof EditBox)) {
+            && !(this.getFocused() instanceof EditBox)
+            && !(this.getFocused() instanceof AbstractSliderButton)
+            && !(this.getFocused() instanceof GlassyRangeSlider)) {
             WwConfig cfg = wWaypointsClient.getConfig();
             LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
             if (cfg != null && comp != null) {
@@ -2590,16 +2669,16 @@ public class WwSettingsScreen extends Screen {
 
    private void renderSearchBoxChrome(GuiGraphics guiGraphics) {
       if (this.settingsSearchBox != null) {
+         if (this.settingsSearchBox instanceof WwSettingsScreen.OffsetEditBox box && box.glassyChrome) {
+            return;
+         }
          int x = this.settingsSearchBox.getX() - 4;
-         int y = this.panelTop - 4;
+         int y = this.settingsSearchBox.getY() - 2;
          int w = this.settingsSearchBox.getWidth() + 8;
-         int h = 20;
+         int h = this.settingsSearchBox.getHeight() + 4;
          boolean active = this.settingsSearchBox.isFocused() || this.isSearchActive();
-         int bg = active ? 1780162342 : 1343493916;
-         int border = active ? 1884068607 : 822083583;
-         guiGraphics.fill(x, y, x + w, y + h, bg);
-         guiGraphics.renderOutline(x, y, w, h, border);
-         guiGraphics.hLine(x + 1, x + w - 2, y + 1, 352321535);
+         guiGraphics.fill(x, y, x + w, y + h, active ? 0x70101010 : 0x58101010);
+         guiGraphics.renderOutline(x, y, w, h, active ? -11756801 : 822083583);
       }
    }
 
@@ -4429,6 +4508,7 @@ public class WwSettingsScreen extends Screen {
    private void buildLabelComposerPage(int startY, int rowH, int rowGap) {
       WwConfig cfg = wWaypointsClient.getConfig();
       this.composerPropsTitle = "";
+      this.composerPropsTitleIcon = null;
       if (cfg != null) {
          this.composerRowH = rowH;
          this.composerRowGap = rowGap;
@@ -4479,6 +4559,9 @@ public class WwSettingsScreen extends Screen {
             this.composerPropsPanelY = areaY;
             this.composerPropsPanelW = propsW;
             this.composerPropsPanelH = areaH;
+            this.composerPropsScrollTop = this.composerPropsPanelY + 74;
+            this.composerPropsScrollBottom = this.composerPropsPanelY + this.composerPropsPanelH - Math.max(16, rowH) - 32;
+            this.composerPropsScrollContentBottom = this.composerPropsScrollTop;
             int chkH = Math.max(16, this.composerRowH);
             int chkY = 0;
             int labelW = 0;
@@ -4487,6 +4570,7 @@ public class WwSettingsScreen extends Screen {
             chkH = this.composerPropsPanelY + 28;
             if (this.composerSelection.isEmpty()) {
                this.composerPropsTitle = "Global";
+               this.composerPropsTitleIcon = NAV_GLOBAL_ICON;
                this.composerPropsTitleX = this.composerPropsPanelX + 8;
                this.composerPropsTitleY = chkH;
                this.composerPropsTitleW = this.composerPropsPanelW - 16;
@@ -4656,7 +4740,7 @@ public class WwSettingsScreen extends Screen {
                   chkH,
                   rowH,
                   rowGap,
-                  "Fade range",
+                  "Fade Range (Blocks)",
                   null,
                   new GlassyRangeSlider(
                      0,
@@ -4769,10 +4853,14 @@ public class WwSettingsScreen extends Screen {
                if (selected != null) {
                   ElementStyle style = this.composerStyle(selected);
                   this.composerPropsTitle = this.composerKindLabel(this.composerSelectedKind);
+                  this.composerPropsTitleIcon = this.composerLayerIcon(this.composerSelectedKind);
                   this.composerPropsTitleX = this.composerPropsPanelX + 8;
                   this.composerPropsTitleY = chkH;
                   this.composerPropsTitleW = this.composerPropsPanelW - 16;
                   chkH += 42;
+                  if (!this.composerIsVisible(comp, this.composerSelectedKind)) {
+                     chkH = this.composerAddDisabledLayerNotice(chkH, rowH, rowGap, cfg, comp, this.composerSelectedKind);
+                  } else {
                   boolean isShape = selected instanceof ShapeElement;
                   if (!isShape) {
                      chkH = this.composerAddControlRow(
@@ -4785,18 +4873,52 @@ public class WwSettingsScreen extends Screen {
                            this.composerMutatePreservingCenters(cfg, comp, () -> this.composerSetElementScale(selected, v));
                            this.composerSave(cfg, comp);
                         }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
-                     );
-                     chkH += 10;
-                     chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Background", null, new GlassyToggle(0, 0, 48, rowH, () -> style.backgroundEnabled, v -> {
+                      );
+                     if (selected instanceof TextElement) {
+                        WwSettingsScreen.OffsetEditBox defaultText = new WwSettingsScreen.OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal("Default Text"), 0)
+                           .withGlassyChrome()
+                           .withCompactChrome();
+                        defaultText.setMaxLength(64);
+                        defaultText.setBordered(false);
+                        defaultText.setHint(Component.literal("wWaypoint"));
+                        defaultText.setValue(this.composerDefaultTextFieldValue(cfg));
+                        defaultText.setCursorPosition(0);
+                        defaultText.setHighlightPos(0);
+                        defaultText.setResponder(v -> {
+                           this.composerDefaultTextDraft = sanitizeDefaultNameInput(v);
+                           cfg.labelTextDefaultName = this.composerDefaultTextDraft;
+                           this.composerSave(cfg, comp);
+                        });
+                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Default Text", null, defaultText);
+                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
+                           style.shadowEnabled = v;
+                           if (v) {
+                              style.shadowOpacityPercent = 70;
+                           }
+                           this.composerSave(cfg, comp);
+                        }));
+                     }
+                     if (selected instanceof IconElement icon) {
+                        chkH = this.composerAddIconTextAndSourceControls(chkH, rowH, rowGap, cfg, comp, icon, style);
+                     }
+                      chkH += 4;
+                      chkH = this.composerAddSectionHeader(chkH, "Element options");
+                      chkH += 4;
+                      String backgroundDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "background");
+                      chkH = this.composerAddLeadControlRow(
+                        chkH, rowH, rowGap, "Background", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.backgroundEnabled, v -> {
+                           this.composerStartDisclosureAnimation(backgroundDisclosureKey, v);
                            this.composerMutatePreservingCenters(cfg, comp, () -> style.backgroundEnabled = v);
                            this.composerSave(cfg, comp);
                            this.init();
                         })
-                     );
-                     if (style.backgroundEnabled) {
+                      );
+                      float backgroundProgress = this.composerDisclosureProgress(backgroundDisclosureKey, style.backgroundEnabled);
+                      if (style.backgroundEnabled || backgroundProgress > 0.001F) {
+                        int groupStart = chkH;
+                        this.composerBeginDisclosureGroup(backgroundDisclosureKey);
                         chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Colored Fill", null, new GlassyToggle(0, 0, 48, rowH, () -> style.coloredFill, v -> {
+                           chkH, rowH, rowGap, "Use waypoint color", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredFill, v -> {
                               style.coloredFill = v;
                               this.composerColorPreviewAnimMs = System.currentTimeMillis();
                               this.composerSave(cfg, comp);
@@ -4810,117 +4932,60 @@ public class WwSettingsScreen extends Screen {
                            }, v -> Component.literal(v + "%"), 50)
                         );
                         chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Padding", null, new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.paddingPercent, v -> {
+                           chkH, rowH, rowGap, "Padding (%)", null, new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.paddingPercent, v -> {
                               this.composerMutatePreservingCenters(cfg, comp, () -> style.paddingPercent = v);
                               this.composerSave(cfg, comp);
                            }, v -> Component.literal(v + "%"), 10)
                         );
-                     }
-                     chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Outline", null, new GlassyToggle(0, 0, 48, rowH, () -> style.outlineEnabled, v -> {
+                        chkH = this.composerEndDisclosureGroup(backgroundDisclosureKey, groupStart, chkH, style.backgroundEnabled);
+                      }
+                      chkH += 8;
+                      chkH = this.composerAddSectionHeader(chkH, "Outline");
+                      String outlineDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "outline");
+                      chkH = this.composerAddLeadControlRow(chkH, rowH, rowGap, "Outline", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.outlineEnabled, v -> {
+                        this.composerStartDisclosureAnimation(outlineDisclosureKey, v);
                         this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineEnabled = v);
                         this.composerSave(cfg, comp);
                         this.init();
-                     }));
-                     if (style.outlineEnabled) {
-                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Colored Outline", null, new GlassyToggle(0, 0, 48, rowH, () -> style.coloredOutline, v -> {
+                      }));
+                      float outlineProgress = this.composerDisclosureProgress(outlineDisclosureKey, style.outlineEnabled);
+                      if (style.outlineEnabled || outlineProgress > 0.001F) {
+                        int groupStart = chkH;
+                        this.composerBeginDisclosureGroup(outlineDisclosureKey);
+                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Use waypoint color", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredOutline, v -> {
                            style.coloredOutline = v;
                            this.composerColorPreviewAnimMs = System.currentTimeMillis();
                            this.composerSave(cfg, comp);
                            this.init();
                         }));
-                     }
-                     chkH += 10;
-                     chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new GlassyToggle(0, 0, 48, rowH, () -> style.shadowEnabled, v -> {
-                        style.shadowEnabled = v;
-                        if (v) {
-                           style.shadowOpacityPercent = 70;
-                        }
-                        this.composerSave(cfg, comp);
-                     }));
-                  }
-
-                  if (selected instanceof IconElement icon) {
-                     chkH = this.composerAddControlRow(
-                        chkH,
-                        rowH,
-                        rowGap,
-                        "Icon source",
-                        null,
-                        new GlassyDropdown<>(
-                           0,
-                           0,
-                           10,
-                           rowH,
-                           List.of(IconElement.Source.FIRST_LETTER, IconElement.Source.BLOCK, IconElement.Source.CUSTOM),
-                           icon.source,
-                           v -> switch (v) {
-                              case BLOCK -> "Block";
-                              case CUSTOM -> "Custom";
-                              default -> "Initial";
-                           },
-                           v -> {
-                              icon.source = v != null ? v : IconElement.Source.FIRST_LETTER;
-                              this.composerSave(cfg, comp);
-                              this.init();
-                           }
-                        )
-                     );
-                     if (icon.source == IconElement.Source.BLOCK) {
-                        GlassyIconButton iconPicker = new GlassyIconButton(
-                           0,
-                           0,
-                           10,
-                           rowH,
-                           () -> {
-                              if (this.minecraft != null) {
-                                 String current = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : "minecraft:grass_block";
-                                 this.minecraft.setScreen(new IconPickerScreen(this, id -> {
-                                    icon.iconId = id;
-                                    this.composerSave(cfg, comp);
-                                 }, false, current));
-                              }
-                           },
-                           () -> icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : "minecraft:grass_block",
-                           () -> Component.literal(
-                              WaypointIcons.displayName(icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : "minecraft:grass_block")
-                           )
-                        );
-                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Block icon", null, iconPicker);
-                     } else if (icon.source == IconElement.Source.CUSTOM) {
-                        GlassyButton customPicker = new GlassyButton(
-                           0,
-                           0,
-                           10,
-                           rowH,
-                           Component.literal(icon.customIconFile != null && !icon.customIconFile.isBlank() ? icon.customIconFile : "(none)"),
-                           () -> {
-                              if (this.minecraft != null) {
-                                 String current = icon.customIconFile != null ? icon.customIconFile : "";
-                                 this.minecraft.setScreen(new CustomIconPickerScreen(this, name -> {
-                                    icon.customIconFile = name != null ? name : "";
-                                    this.composerSave(cfg, comp);
-                                 }, current));
-                              }
-                           }
-                        );
-                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Custom icon", null, customPicker);
-                     } else {
                         chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Capitalize", null, new GlassyToggle(0, 0, 48, rowH, () -> icon.capitalizeInitial, v -> {
-                              icon.capitalizeInitial = v;
+                           chkH,
+                           rowH,
+                           rowGap,
+                           "Outline Thickness",
+                           null,
+                        new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> Mth.clamp(style.outlineThicknessPercent, 0, 100), v -> {
+                              this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineThicknessPercent = Mth.clamp(v, 0, 100));
                               this.composerSave(cfg, comp);
-                           })
+                           }, v -> Component.literal(v + "%"), 16)
                         );
-                        chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Square BG", null, new GlassyToggle(0, 0, 48, rowH, () -> icon.squareBackground, v -> {
-                              icon.squareBackground = v;
-                              this.composerSave(cfg, comp);
-                           })
-                        );
+                        chkH = this.composerEndDisclosureGroup(outlineDisclosureKey, groupStart, chkH, style.outlineEnabled);
+                      }
+                     if (!(selected instanceof TextElement) && !(selected instanceof IconElement)) {
+                        chkH += 6;
+                        chkH = this.composerAddSectionHeader(chkH, "Text");
+                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
+                           style.shadowEnabled = v;
+                           if (v) {
+                              style.shadowOpacityPercent = 70;
+                           }
+                           this.composerSave(cfg, comp);
+                        }));
                      }
                   }
 
                   if (selected instanceof ShapeElement shape) {
+                     chkH = this.composerAddSectionHeader(chkH, "Shape");
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Type", null,
                         new GlassyDropdown<>(
@@ -4939,20 +5004,54 @@ public class WwSettingsScreen extends Screen {
                            }
                         )
                      );
+                     boolean inferredUniformScale = Math.abs(shape.scaleX - shape.scaleY) < 0.001F;
+                     boolean uniformScale = this.composerShapeUniformScaleByKind.getOrDefault(this.composerSelectedKind, inferredUniformScale);
+                     String shapeScaleDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "shape-scale-axis");
                      chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Width", null,
-                        new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleX, v -> {
-                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleX = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX));
-                           this.composerSave(cfg, comp);
-                        }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+                        chkH, rowH, rowGap, "Uniform Scale", null,
+                        new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> uniformScale, v -> {
+                           this.composerShapeUniformScaleByKind.put(this.composerSelectedKind, v);
+                           this.composerStartDisclosureAnimation(shapeScaleDisclosureKey, !v);
+                           if (v) {
+                              this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleY = shape.scaleX);
+                              this.composerSave(cfg, comp);
+                           }
+                           this.init();
+                        })
                      );
-                     chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Height", null,
-                        new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleY, v -> {
-                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleY = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX));
-                           this.composerSave(cfg, comp);
-                        }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
-                     );
+                     if (uniformScale) {
+                        chkH = this.composerAddControlRow(
+                           chkH, rowH, rowGap, "Scale", null,
+                           new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleX, v -> {
+                              float next = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
+                              this.composerMutatePreservingCenters(cfg, comp, () -> {
+                                 shape.scaleX = next;
+                                 shape.scaleY = next;
+                              });
+                              this.composerSave(cfg, comp);
+                           }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+                        );
+                     }
+                     float shapeScaleProgress = this.composerDisclosureProgress(shapeScaleDisclosureKey, !uniformScale);
+                     if (!uniformScale || shapeScaleProgress > 0.001F) {
+                        int groupStart = chkH;
+                        this.composerBeginDisclosureGroup(shapeScaleDisclosureKey);
+                        chkH = this.composerAddControlRow(
+                           chkH, rowH, rowGap, "Width", null,
+                           new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleX, v -> {
+                              this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleX = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX));
+                              this.composerSave(cfg, comp);
+                           }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+                        );
+                        chkH = this.composerAddControlRow(
+                           chkH, rowH, rowGap, "Height", null,
+                           new WwSettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleY, v -> {
+                              this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleY = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX));
+                              this.composerSave(cfg, comp);
+                           }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+                        );
+                        chkH = this.composerEndDisclosureGroup(shapeScaleDisclosureKey, groupStart, chkH, !uniformScale);
+                     }
                      chkH = this.composerAddControlRow(
                         chkH, rowH, rowGap, "Rotate", null,
                         new GlassyTextureButton(0, 0, 10, rowH, Component.literal("Rotate 90 degrees"), () -> ROTATE_ICON, 16, 2, () -> {
@@ -4960,9 +5059,10 @@ public class WwSettingsScreen extends Screen {
                            this.composerSave(cfg, comp);
                         })
                      );
-                     chkH += 10;
+                     chkH += 6;
+                     chkH = this.composerAddSectionHeader(chkH, "Fill");
                      chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Colored Fill", null, new GlassyToggle(0, 0, 48, rowH, () -> shape.coloredFill, v -> {
+                        chkH, rowH, rowGap, "Use waypoint color", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredFill, v -> {
                            shape.coloredFill = v;
                            this.composerColorPreviewAnimMs = System.currentTimeMillis();
                            this.composerSave(cfg, comp);
@@ -4976,24 +5076,31 @@ public class WwSettingsScreen extends Screen {
                            this.composerSave(cfg, comp);
                         }, v -> Component.literal(v + "%"), 50)
                      );
-                     chkH += 10;
-                     chkH = this.composerAddControlRow(
+                     chkH += 8;
+                     chkH = this.composerAddSectionHeader(chkH, "Outline");
+                     String shapeOutlineDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "shape-outline");
+                     chkH = this.composerAddLeadControlRow(
                         chkH, rowH, rowGap, "Outline", null,
-                        new GlassyToggle(0, 0, 48, rowH, () -> shape.outlineEnabled, v -> {
+                        new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.outlineEnabled, v -> {
+                           this.composerStartDisclosureAnimation(shapeOutlineDisclosureKey, v);
                            this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineEnabled = v);
                            this.composerSave(cfg, comp);
                            this.init();
                         })
                      );
-                     if (shape.outlineEnabled) {
+                     float shapeOutlineProgress = this.composerDisclosureProgress(shapeOutlineDisclosureKey, shape.outlineEnabled);
+                     if (shape.outlineEnabled || shapeOutlineProgress > 0.001F) {
+                        int groupStart = chkH;
+                        this.composerBeginDisclosureGroup(shapeOutlineDisclosureKey);
                         chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Colored Outline", null, new GlassyToggle(0, 0, 48, rowH, () -> shape.coloredOutline, v -> {
+                           chkH, rowH, rowGap, "Use waypoint color", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredOutline, v -> {
                               shape.coloredOutline = v;
                               this.composerColorPreviewAnimMs = System.currentTimeMillis();
                               this.composerSave(cfg, comp);
                               this.init();
                            })
                         );
+                        chkH = this.composerAddSectionHeader(chkH, "Outline options");
                         chkH = this.composerAddControlRow(
                            chkH, rowH, rowGap, "Outline opacity", null,
                            new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.outlineOpacityPercent, v -> {
@@ -5002,13 +5109,15 @@ public class WwSettingsScreen extends Screen {
                            }, v -> Component.literal(v + "%"), 100)
                         );
                         chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Outline width", null,
+                           chkH, rowH, rowGap, "Outline Thickness", null,
                            new WwSettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.outlineThicknessPercent, v -> {
                               this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineThicknessPercent = v);
                               this.composerSave(cfg, comp);
-                           }, v -> Component.literal(v + "%"), 10)
+                           }, v -> Component.literal(v + "%"), 16)
                         );
+                        chkH = this.composerEndDisclosureGroup(shapeOutlineDisclosureKey, groupStart, chkH, shape.outlineEnabled);
                      }
+                  }
                   }
                }
             }
@@ -5059,7 +5168,9 @@ public class WwSettingsScreen extends Screen {
                   this.init();
                };
             }
-            GlassyButton resetPropsBtn = new GlassyButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction);
+            AbstractWidget resetPropsBtn = detachedMode
+               ? new GlassyButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction)
+               : new WwSettingsScreen.ComposerResetButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction);
             if (detachedMode) {
                resetPropsBtn.active = !this.detachedWaypointMatchesPreset();
             }
@@ -5069,8 +5180,106 @@ public class WwSettingsScreen extends Screen {
                : (hasSelectionForReset
                   ? "Resets the selected element's properties to defaults."
                   : "Resets label height and fade range to defaults."));
+            this.updateComposerPropsScrollPositions();
          }
       }
+   }
+
+   private int composerAddIconTextAndSourceControls(
+      int chkH,
+      int rowH,
+      int rowGap,
+      WwConfig cfg,
+      LabelComposition comp,
+      IconElement icon,
+      ElementStyle style
+   ) {
+      chkH += 6;
+      chkH = this.composerAddSectionHeader(chkH, "Text");
+      chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
+         style.shadowEnabled = v;
+         if (v) {
+            style.shadowOpacityPercent = 70;
+         }
+         this.composerSave(cfg, comp);
+      }));
+      chkH = this.composerAddControlRow(
+         chkH,
+         rowH,
+         rowGap,
+         "Icon source",
+         null,
+         new GlassyDropdown<>(
+            0,
+            0,
+            10,
+            rowH,
+            List.of(IconElement.Source.FIRST_LETTER, IconElement.Source.BLOCK, IconElement.Source.CUSTOM),
+            icon.source,
+            v -> switch (v) {
+               case BLOCK -> "Block";
+               case CUSTOM -> "Custom";
+               default -> "Initial";
+            },
+            v -> {
+               icon.source = v != null ? v : IconElement.Source.FIRST_LETTER;
+               this.composerSave(cfg, comp);
+               this.init();
+            }
+         )
+      );
+      if (icon.source == IconElement.Source.BLOCK) {
+         GlassyIconButton iconPicker = new GlassyIconButton(
+            0,
+            0,
+            10,
+            rowH,
+            () -> {
+               if (this.minecraft != null) {
+                  String current = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : "minecraft:grass_block";
+                  this.minecraft.setScreen(new IconPickerScreen(this, id -> {
+                     icon.iconId = id;
+                     this.composerSave(cfg, comp);
+                  }, false, current));
+               }
+            },
+            () -> icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : "minecraft:grass_block",
+            () -> Component.literal(WaypointIcons.displayName(icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : "minecraft:grass_block"))
+         );
+         chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Block icon", null, iconPicker);
+      } else if (icon.source == IconElement.Source.CUSTOM) {
+         GlassyButton customPicker = new GlassyButton(
+            0,
+            0,
+            10,
+            rowH,
+            Component.literal(icon.customIconFile != null && !icon.customIconFile.isBlank() ? icon.customIconFile : "(none)"),
+            () -> {
+               if (this.minecraft != null) {
+                  String current = icon.customIconFile != null ? icon.customIconFile : "";
+                  this.minecraft.setScreen(new CustomIconPickerScreen(this, name -> {
+                     icon.customIconFile = name != null ? name : "";
+                     this.composerSave(cfg, comp);
+                  }, current));
+               }
+            }
+         );
+         chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Custom icon", null, customPicker);
+      } else {
+         chkH = this.composerAddControlRow(
+            chkH, rowH, rowGap, "Capitalize", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.capitalizeInitial, v -> {
+               icon.capitalizeInitial = v;
+               this.composerSave(cfg, comp);
+            })
+         );
+         chkH = this.composerAddControlRow(
+            chkH, rowH, rowGap, "Square BG", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.squareBackground, v -> {
+               icon.squareBackground = v;
+               this.composerSave(cfg, comp);
+            })
+         );
+      }
+      return chkH;
    }
 
    private void composerResetElement(LabelComposition comp, String kind) {
@@ -5121,7 +5330,7 @@ public class WwSettingsScreen extends Screen {
       this.recordSearchEntry("Rotate", "Rotate the shape 90° clockwise.");
       this.recordSearchEntry("Preview Color", "Sets the editor preview color for colored fills and outlines.");
       this.recordSearchEntry("Label height", "How high above the waypoint the label appears.");
-      this.recordSearchEntry("Fade range", "Fade labels when close.");
+      this.recordSearchEntry("Fade Range (Blocks)", "Fade labels when close.");
       this.recordSearchEntry("Scale", "Scales the selected element.");
       this.recordSearchEntry("Background", "Show or hide the selected element background.");
       this.recordSearchEntry("BG Opacity", "Background opacity for the selected element.");
@@ -5132,6 +5341,89 @@ public class WwSettingsScreen extends Screen {
       this.recordSearchEntry("Square BG", "Use a square background for the initial icon.");
    }
 
+   private String composerDisclosureKey(String kind, String property) {
+      String k = kind != null && !kind.isBlank() ? kind : "global";
+      String p = property != null && !property.isBlank() ? property : "group";
+      return k + ":" + p;
+   }
+
+   private static float easeInOutCubic(float t) {
+      t = Mth.clamp(t, 0.0F, 1.0F);
+      return t < 0.5F ? 4.0F * t * t * t : 1.0F - (float)Math.pow(-2.0F * t + 2.0F, 3.0) / 2.0F;
+   }
+
+   private float composerDisclosureProgress(String key, boolean expanded) {
+      if (key == null || key.isBlank()) {
+         return expanded ? 1.0F : 0.0F;
+      }
+      WwSettingsScreen.ComposerDisclosureState state = this.composerDisclosureStates.get(key);
+      if (state == null) {
+         state = new WwSettingsScreen.ComposerDisclosureState(expanded ? 1.0F : 0.0F);
+         this.composerDisclosureStates.put(key, state);
+      } else if (!state.active && state.targetExpanded != expanded) {
+         state.progress = expanded ? 1.0F : 0.0F;
+         state.startProgress = state.progress;
+         state.targetProgress = state.progress;
+         state.targetExpanded = expanded;
+      }
+      return state.progress;
+   }
+
+   private void composerStartDisclosureAnimation(String key, boolean expanded) {
+      if (key == null || key.isBlank()) {
+         return;
+      }
+      long now = System.currentTimeMillis();
+      WwSettingsScreen.ComposerDisclosureState state = this.composerDisclosureStates.get(key);
+      float current = state != null ? state.current(now) : (expanded ? 0.0F : 1.0F);
+      if (state == null) {
+         state = new WwSettingsScreen.ComposerDisclosureState(current);
+         this.composerDisclosureStates.put(key, state);
+      }
+      state.startProgress = current;
+      state.progress = current;
+      state.targetProgress = expanded ? 1.0F : 0.0F;
+      state.targetExpanded = expanded;
+      state.startMs = now;
+      state.active = Math.abs(state.targetProgress - state.startProgress) > 0.001F;
+   }
+
+   private boolean updateComposerDisclosureAnimations() {
+      if (this.page != WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || this.composerDisclosureStates.isEmpty()) {
+         return false;
+      }
+      long now = System.currentTimeMillis();
+      boolean changed = false;
+      for (WwSettingsScreen.ComposerDisclosureState state : this.composerDisclosureStates.values()) {
+         if (state.active) {
+            float before = state.progress;
+            state.progress = state.current(now);
+            if (Math.abs(before - state.progress) > 0.001F) {
+               changed = true;
+            }
+            if (now - state.startMs >= WwSettingsScreen.ComposerDisclosureState.DURATION_MS) {
+               state.progress = state.targetProgress;
+               state.active = false;
+               changed = true;
+            }
+         }
+      }
+      return changed;
+   }
+
+   private void composerBeginDisclosureGroup(String key) {
+      this.composerPropsActiveDisclosureKey = key;
+   }
+
+   private int composerEndDisclosureGroup(String key, int startY, int fullY, boolean expanded) {
+      this.composerPropsActiveDisclosureKey = null;
+      float progress = this.composerDisclosureProgress(key, expanded);
+      int animatedBottom = startY + Math.round(Math.max(0, fullY - startY) * progress);
+      this.composerDisclosureClips.put(key, new WwSettingsScreen.ComposerDisclosureClip(startY, fullY, animatedBottom));
+      this.composerPropsScrollContentBottom = Math.max(this.composerPropsScrollContentBottom, animatedBottom);
+      return animatedBottom;
+   }
+
    private int composerAddControlRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
       int x = this.composerPropsPanelX + 8;
       int w = Math.max(1, this.composerPropsPanelW - 16);
@@ -5140,13 +5432,230 @@ public class WwSettingsScreen extends Screen {
       int gap = 8;
       int controlX = x + labelW + gap;
       int controlW = Math.max(40, w - labelW - gap);
-      this.addRowText(y, label, description, x, labelW, rowH);
+      boolean numericSlider = control instanceof WwSettingsScreen.RangedFloatSlider
+         || control instanceof WwSettingsScreen.PercentSlider
+         || control instanceof WwSettingsScreen.RangedIntSlider
+         || control instanceof GlassyRangeSlider;
+      boolean squareToggle = control instanceof WwSettingsScreen.ComposerSquareToggle;
+      if (numericSlider) {
+         labelW = w;
+         controlX = x + 4;
+         controlW = Math.max(60, w - 8);
+      } else if (squareToggle) {
+         controlW = 14;
+         controlX = x + w - controlW - 8;
+      }
+      this.composerAddRowText(y, label, description, x, labelW, rowH);
+      int controlY = numericSlider ? y + rowH + 5 : (squareToggle ? y + Math.max(0, (rowH - controlW) / 2) : y);
       control.setX(controlX);
-      control.setY(y);
+      control.setY(controlY);
       control.setWidth(controlW);
-      control.setHeight(rowH);
+      control.setHeight(numericSlider ? Math.max(rowH, 22) : (squareToggle ? controlW : rowH));
+      this.composerPrepareCompactEditBox(control);
       this.addRenderableWidget(control);
-      return y + rowH + rowGap;
+      this.registerComposerPropsScrollWidget(control);
+      if (numericSlider) {
+         return y + rowH + Math.max(rowH, 22) + rowGap + 10;
+      }
+      return y + rowH + (squareToggle ? Math.max(2, rowGap / 2) : rowGap);
+   }
+
+   private int composerAddLeadControlRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
+      return this.composerAddControlRow(y, rowH, rowGap, label, description, control);
+   }
+
+   private WwSettingsScreen.OffsetEditBox composerCreateValueBoxForSlider(AbstractWidget control, int x, int y, int w, int h) {
+      WwSettingsScreen.OffsetEditBox box = new WwSettingsScreen.OffsetEditBox(this.font, x, y, w, h, Component.literal("Value"), 2);
+      box.setMaxLength(8);
+      box.setValue(control.getMessage() != null ? control.getMessage().getString().replace("×", "") : "");
+      if (control instanceof WwSettingsScreen.RangedFloatSlider slider) {
+         box.setResponder(s -> {
+            try {
+               String cleaned = s != null ? s.replace("×", "").trim() : "";
+               if (cleaned.isEmpty()) return;
+               float v = Float.parseFloat(cleaned);
+               if (!Float.isFinite(v)) return;
+               if (!slider.allowTypedOutsideRange) {
+                  v = Mth.clamp(v, slider.min, slider.max);
+               }
+               if (slider.step > 0.0F) {
+                  v = Math.round(v / slider.step) * slider.step;
+               }
+               slider.setter.accept(v);
+               slider.updateMessage();
+            } catch (NumberFormatException ignored) {
+            }
+         });
+      } else if (control instanceof WwSettingsScreen.PercentSlider slider) {
+         box.setResponder(s -> {
+            try {
+               String cleaned = s != null ? s.replace("%", "").trim() : "";
+               if (cleaned.isEmpty()) return;
+               int v = WwSettingsScreen.clampPercent(Integer.parseInt(cleaned));
+               slider.setPercentDirect(v);
+               slider.updateMessage();
+            } catch (NumberFormatException ignored) {
+            }
+         });
+      } else if (control instanceof WwSettingsScreen.RangedIntSlider slider) {
+         box.setResponder(s -> {
+            try {
+               String cleaned = s != null ? s.trim() : "";
+               if (cleaned.isEmpty()) return;
+               int v = Integer.parseInt(cleaned);
+               v = Math.max(slider.min, Math.min(slider.max, v));
+               if (slider.step > 1) {
+                  v = (int)Math.round((double)v / slider.step) * slider.step;
+                  v = Math.max(slider.min, Math.min(slider.max, v));
+               }
+               slider.setter.accept(v);
+               slider.updateMessage();
+            } catch (NumberFormatException ignored) {
+            }
+         });
+      }
+      return box;
+   }
+
+   private void composerAddRowText(int y, String label, String description, int x, int w, int rowH) {
+      if (label == null) {
+         label = "";
+      }
+      if (description != null && description.isBlank()) {
+         description = null;
+      }
+      this.recordSearchEntry(label, description);
+      WwSettingsScreen.RowText row = new WwSettingsScreen.RowText(y, label, description, null, rowH, x, Math.max(0, w), 0xFFEAEAEA, 0xFF8FA0B3, null);
+      this.composerPropRowTexts.add(row);
+      if (this.composerPropsActiveDisclosureKey != null) {
+         this.composerPropsDisclosureKeyByRow.put(row, this.composerPropsActiveDisclosureKey);
+      } else {
+         this.composerPropsScrollContentBottom = Math.max(this.composerPropsScrollContentBottom, y + rowH);
+      }
+   }
+
+   private String composerDefaultTextFieldValue(WwConfig cfg) {
+      String value = cfg != null && cfg.labelTextDefaultName != null ? cfg.labelTextDefaultName : "";
+      if ("t".equals(value)) {
+         cfg.labelTextDefaultName = "";
+         this.saveAfterStylistChange();
+         value = "";
+      }
+      if (this.composerDefaultTextDraft == null || this.composerDefaultTextDraft.isEmpty() || !this.composerDefaultTextDraft.equals(value)) {
+         this.composerDefaultTextDraft = value;
+      }
+      return this.composerDefaultTextDraft;
+   }
+
+   private int composerAddDisabledLayerNotice(int y, int rowH, int rowGap, WwConfig cfg, LabelComposition comp, String kind) {
+      int x = this.composerPropsPanelX + 12;
+      int w = Math.max(1, this.composerPropsPanelW - 24);
+      int h = Math.max(72, rowH * 3 + 18);
+      AbstractWidget notice = new AbstractWidget(x, y, w, h, Component.empty()) {
+         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            int bx = this.getX();
+            int by = this.getY();
+            int bw = this.getWidth();
+            Font font = Minecraft.getInstance().font;
+            String label = "Enable this layer to edit its properties.";
+            int textY = by + 14;
+            g.drawCenteredString(font, Component.literal(label), bx + bw / 2, textY, 0xFFB8C4D0);
+         }
+
+         protected void updateWidgetNarration(NarrationElementOutput out) {
+         }
+      };
+      notice.active = false;
+      this.addRenderableWidget(notice);
+      this.registerComposerPropsScrollWidget(notice);
+      GlassyButton enable = new GlassyButton(0, 0, 10, rowH, Component.literal("Enable " + this.composerKindLabel(kind)), () -> {
+         this.composerSetVisible(comp, kind, true);
+         this.composerSave(cfg, comp);
+         this.init();
+      }, false, GlassyButton.Style.PRIMARY);
+      int buttonW = Math.min(160, Math.max(96, w - 32));
+      enable.setX(x + (w - buttonW) / 2);
+      enable.setY(y + h - rowH - 12);
+      enable.setWidth(buttonW);
+      enable.setHeight(rowH);
+      this.addRenderableWidget(enable);
+      this.registerComposerPropsScrollWidget(enable);
+      return y + h + rowGap;
+   }
+
+   private void composerPrepareCompactEditBox(AbstractWidget control) {
+      if (control instanceof WwSettingsScreen.OffsetEditBox box && box.compactChrome) {
+         control.setX(control.getX() + 2);
+         control.setWidth(Math.max(20, control.getWidth() - 4));
+      }
+   }
+
+   private int composerAddSectionHeader(int y, String title) {
+      int x = this.composerPropsPanelX + 8;
+      int w = Math.max(1, this.composerPropsPanelW - 16);
+      int h = 9;
+      AbstractWidget divider = new AbstractWidget(x, y, w, h, Component.empty()) {
+         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            int yy = this.getY() + this.getHeight() / 2;
+            g.fill(this.getX(), yy, this.getX() + this.getWidth(), yy + 1, 0x30FFFFFF);
+         }
+
+         protected void updateWidgetNarration(NarrationElementOutput out) {
+         }
+      };
+      divider.active = false;
+      this.addRenderableWidget(divider);
+      this.registerComposerPropsScrollWidget(divider);
+      return y + h + 7;
+   }
+
+   private void registerComposerPropsScrollWidget(AbstractWidget widget) {
+      if (widget == null) {
+         return;
+      }
+      this.composerPropsScrollWidgets.add(widget);
+      this.composerPropsScrollBaseYByWidget.put(widget, widget.getY());
+      this.composerPropsScrollDesiredVisible.put(widget, widget.visible);
+      this.composerPropsScrollDesiredActive.put(widget, widget.active);
+      if (this.composerPropsActiveDisclosureKey != null) {
+         this.composerPropsDisclosureKeyByWidget.put(widget, this.composerPropsActiveDisclosureKey);
+      } else {
+         this.composerPropsScrollContentBottom = Math.max(this.composerPropsScrollContentBottom, widget.getY() + widget.getHeight());
+      }
+      if (!this.fixedWidgets.contains(widget)) {
+         this.fixedWidgets.add(widget);
+      }
+   }
+
+   private void updateComposerPropsScrollPositions() {
+      int viewportH = Math.max(1, this.composerPropsScrollBottom - this.composerPropsScrollTop);
+      int contentH = Math.max(0, this.composerPropsScrollContentBottom - this.composerPropsScrollTop);
+      double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
+      this.composerPropsScroll = Mth.clamp(this.composerPropsScroll, 0.0, maxScroll);
+      for (AbstractWidget widget : this.composerPropsScrollWidgets) {
+         Integer baseY = this.composerPropsScrollBaseYByWidget.get(widget);
+         if (baseY != null) {
+            int yy = (int)Math.round(baseY - this.composerPropsScroll);
+            boolean inViewport = yy + widget.getHeight() >= this.composerPropsScrollTop && yy <= this.composerPropsScrollBottom;
+            boolean desiredVisible = this.composerPropsScrollDesiredVisible.getOrDefault(widget, widget.visible);
+            boolean desiredActive = this.composerPropsScrollDesiredActive.getOrDefault(widget, widget.active);
+            String disclosureKey = this.composerPropsDisclosureKeyByWidget.get(widget);
+            if (disclosureKey != null) {
+               WwSettingsScreen.ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
+               if (clip != null) {
+                  int clipTop = (int)Math.round(clip.startY - this.composerPropsScroll);
+                  int clipBottom = (int)Math.round(clip.animatedBottom - this.composerPropsScroll);
+                  boolean inDisclosure = clipBottom > clipTop && yy < clipBottom && yy + widget.getHeight() > clipTop;
+                  boolean interactive = clip.animatedBottom >= clip.fullBottom - 1;
+                  inViewport = inViewport && inDisclosure;
+                  desiredActive = desiredActive && interactive;
+               }
+            }
+            widget.setY(yy);
+            widget.visible = desiredVisible && inViewport;
+            widget.active = desiredActive && inViewport;
+         }
+      }
    }
 
    private void composerEnsureSelection(LabelComposition comp) {
@@ -6002,7 +6511,10 @@ public class WwSettingsScreen extends Screen {
          actions.add(new WwSettingsScreen.ComposerContextAction("Send to Back", false, true, () -> this.composerMoveLayer(cfg, kind, Integer.MIN_VALUE)));
          actions.add(
             new WwSettingsScreen.ComposerContextAction(
-               this.composerIsVisible(comp, kind) ? "Hide" : "Show", false, true, () -> this.composerToggleVisibilityPreserveY(cfg, comp, kind)
+               this.composerIsVisible(comp, kind) ? "Hide" : "Show", false, true, () -> {
+                  this.composerToggleVisibilityPreserveY(cfg, comp, kind);
+                  this.init();
+               }
             )
          );
          {
@@ -6061,6 +6573,7 @@ public class WwSettingsScreen extends Screen {
                   this.composerToggleVisibilityPreserveY(cfg, comp, gx);
                }
             }
+            this.init();
          }));
          int[] bCheck = this.composerSelectionBounds();
          boolean hEnabled = false;
@@ -7417,6 +7930,14 @@ public class WwSettingsScreen extends Screen {
       return mouseX >= x0 && mouseX <= x1 && mouseY >= y0 && mouseY <= y1;
    }
 
+   private boolean isMouseOverComposerPropsPanel(double mouseX, double mouseY) {
+      int x0 = this.composerPropsPanelX - 6;
+      int y0 = this.composerPropsPanelY - 6;
+      int x1 = this.composerPropsPanelX + this.composerPropsPanelW + 6;
+      int y1 = this.composerPropsPanelY + this.composerPropsPanelH;
+      return mouseX >= x0 && mouseX <= x1 && mouseY >= y0 && mouseY <= y1;
+   }
+
    private void renderWaypointLabelStylistPanels(GuiGraphics g, int mouseX, int mouseY) {
       WwConfig cfg = wWaypointsClient.getConfig();
       if (cfg != null && this.font != null) {
@@ -7670,7 +8191,7 @@ public class WwSettingsScreen extends Screen {
       int sectionY = this.composerPropsTitleY - 6;
       int headerH = 34;
 
-      Identifier icon = "Global".equals(title) ? NAV_GLOBAL_ICON : this.composerLayerIcon(this.composerSelectedKind);
+      Identifier icon = this.composerPropsTitleIcon;
       int iconX = sectionX + 14;
       int iconY = sectionY + (headerH - 16) / 2;
       if (icon != null) {
@@ -7679,6 +8200,83 @@ public class WwSettingsScreen extends Screen {
       int titleX = icon != null ? iconX + 26 : sectionX + 14;
       int titleY = sectionY + (headerH - 9) / 2 + 1;
       g.drawString(this.font, Component.literal(title), titleX, titleY, -2039584, false);
+
+      for (WwSettingsScreen.RowText row : this.composerPropRowTexts) {
+         int yy = (int)Math.round(row.y - this.composerPropsScroll);
+         if (yy + row.boxHeight < this.composerPropsScrollTop || yy > this.composerPropsScrollBottom) {
+            continue;
+         }
+         String disclosureKey = this.composerPropsDisclosureKeyByRow.get(row);
+         int clipTop = this.composerPropsScrollTop;
+         int clipBottom = this.composerPropsScrollBottom;
+         if (disclosureKey != null) {
+            WwSettingsScreen.ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
+            if (clip == null) {
+               continue;
+            }
+            clipTop = Math.max(clipTop, (int)Math.round(clip.startY - this.composerPropsScroll));
+            clipBottom = Math.min(clipBottom, (int)Math.round(clip.animatedBottom - this.composerPropsScroll));
+            if (clipBottom <= clipTop || yy >= clipBottom || yy + row.boxHeight <= clipTop) {
+               continue;
+            }
+         }
+         String label = row.label != null ? row.label : "";
+         if (row.w > 0 && this.font.width(label) > row.w && row.w > this.font.width("...")) {
+            label = this.font.plainSubstrByWidth(label, row.w - this.font.width("...")) + "...";
+         }
+         boolean clipRow = disclosureKey != null && (yy < clipTop || yy + row.boxHeight > clipBottom);
+         if (clipRow) {
+            g.enableScissor(this.scFloor(this.composerPropsPanelX), this.scFloor(clipTop), this.scCeil(this.composerPropsPanelX + this.composerPropsPanelW), this.scCeil(clipBottom));
+         }
+         g.drawString(this.font, Component.literal(label), row.x, yy + Math.max(0, (row.boxHeight - this.font.lineHeight) / 2) + 1, row.labelColor, false);
+         if (clipRow) {
+            g.disableScissor();
+         }
+      }
+
+      int viewportH = Math.max(1, this.composerPropsScrollBottom - this.composerPropsScrollTop);
+      int contentH = Math.max(0, this.composerPropsScrollContentBottom - this.composerPropsScrollTop);
+      if (contentH > viewportH) {
+         int trackX = this.composerPropsPanelX + this.composerPropsPanelW + 2;
+         int trackY = this.composerPropsScrollTop;
+         int trackH = viewportH;
+         int thumbH = Math.max(18, Math.round((float)viewportH / Math.max(1, contentH) * trackH));
+         int maxThumbY = Math.max(trackY, trackY + trackH - thumbH);
+         int thumbY = trackY + (int)Math.round(this.composerPropsScroll / Math.max(1.0, contentH - viewportH) * Math.max(0, trackH - thumbH));
+         thumbY = Mth.clamp(thumbY, trackY, maxThumbY);
+         g.fill(trackX, trackY, trackX + 2, trackY + trackH, 0x30303030);
+         g.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xAA4C9AFF);
+      }
+   }
+
+   private void renderComposerPropsWidgets(GuiGraphics g, int mouseX, int mouseY, float delta) {
+      if (g == null || this.composerPropsScrollWidgets.isEmpty()) {
+         return;
+      }
+      int panelLeft = this.composerPropsPanelX;
+      int panelRight = this.composerPropsPanelX + this.composerPropsPanelW;
+      for (GuiEventListener child : this.children()) {
+         if (!(child instanceof AbstractWidget widget) || !this.composerPropsScrollWidgets.contains(widget) || !(child instanceof Renderable renderable)) {
+            continue;
+         }
+         String disclosureKey = this.composerPropsDisclosureKeyByWidget.get(widget);
+         int clipTop = this.composerPropsScrollTop;
+         int clipBottom = this.composerPropsScrollBottom;
+         if (disclosureKey != null) {
+            WwSettingsScreen.ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
+            if (clip == null) {
+               continue;
+            }
+            clipTop = Math.max(clipTop, (int)Math.round(clip.startY - this.composerPropsScroll));
+            clipBottom = Math.min(clipBottom, (int)Math.round(clip.animatedBottom - this.composerPropsScroll));
+         }
+         if (clipBottom <= clipTop || widget.getY() + widget.getHeight() < clipTop || widget.getY() > clipBottom) {
+            continue;
+         }
+         g.enableScissor(this.scFloor(panelLeft), this.scFloor(clipTop), this.scCeil(panelRight), this.scCeil(clipBottom));
+         renderable.render(g, mouseX, mouseY, delta);
+         g.disableScissor();
+      }
    }
 
    private void composerConfigurePreviewWaypoint(WwConfig cfg, LabelComposition comp) {
@@ -8961,7 +9559,12 @@ public class WwSettingsScreen extends Screen {
 
    private void renderFocusOutlines(GuiGraphics guiGraphics, int mouseX, int mouseY) {
       for (GuiEventListener child : this.children()) {
-         if (child instanceof AbstractWidget widget && widget != this.settingsSearchBox && widget.visible && widget.active) {
+         if (child instanceof AbstractWidget widget
+            && widget != this.settingsSearchBox
+            && !(widget instanceof AbstractSliderButton)
+            && !(widget instanceof GlassyRangeSlider)
+            && widget.visible
+            && widget.active) {
             boolean hovered = widget.isMouseOver(mouseX, mouseY);
             if (hovered || widget.isFocused()) {
                renderCleanOutline(
@@ -9535,44 +10138,11 @@ public class WwSettingsScreen extends Screen {
          for (Entry<AbstractWidget, List<Component>> entry : this.tooltips.entrySet()) {
             AbstractWidget widget = entry.getKey();
             if (widget != null && widget.visible && widget.isMouseOver(hoverMouseX, hoverMouseY)) {
-               List<Component> lines = entry.getValue();
-               if (lines != null && isSliderWidget(widget)) {
-                  lines = withSliderHint(lines);
-               }
-
-               guiGraphics.setComponentTooltipForNextFrame(this.font, lines, tooltipMouseX, tooltipMouseY);
-               return;
-            }
-         }
-
-         for (GuiEventListener child : this.children()) {
-            if (child instanceof AbstractWidget widget && widget.visible && widget.isMouseOver(hoverMouseX, hoverMouseY) && isSliderWidget(widget)) {
-               guiGraphics.setTooltipForNextFrame(SLIDER_RIGHT_CLICK_HINT, tooltipMouseX, tooltipMouseY);
-               return;
-            }
-         }
-      }
-   }
-
-   private static boolean isSliderWidget(AbstractWidget widget) {
-      return widget instanceof AbstractSliderButton || widget instanceof GlassyRangeSlider;
-   }
-
-   private static List<Component> withSliderHint(List<Component> existing) {
-      if (existing != null && !existing.isEmpty()) {
-         for (Component c : existing) {
-            if (c != null && SLIDER_RIGHT_CLICK_HINT.getString().equals(c.getString())) {
-               return existing;
-            }
-         }
-
-         ArrayList<Component> out = new ArrayList<>(existing.size() + 1);
-         out.addAll(existing);
-         out.add(SLIDER_RIGHT_CLICK_HINT);
-         return out;
-      } else {
-         return List.of(SLIDER_RIGHT_CLICK_HINT);
-      }
+                guiGraphics.setComponentTooltipForNextFrame(this.font, entry.getValue(), tooltipMouseX, tooltipMouseY);
+                return;
+             }
+          }
+       }
    }
 
    private static String keyName(KeyMapping mapping) {
@@ -9650,30 +10220,12 @@ public class WwSettingsScreen extends Screen {
       boolean active,
       boolean hovered
    ) {
-      int bg;
-      if (!active) {
-         bg = 537923600;
-      } else if (hovered) {
-         bg = 1344414242;
-      } else {
-         bg = 1075320856;
-      }
-
-      int border;
-      if (!active) {
-         border = 553648127;
-      } else {
-         border = hovered ? 1442840575 : 822083583;
-      }
-
-      guiGraphics.fill(x, y, x + w, y + h, bg);
-      guiGraphics.renderOutline(x, y, w, h, border);
-      int pad = 6;
+      int pad = 8;
       int trackH = 3;
       int trackX0 = x + pad;
       int trackX1 = x + w - pad;
       int trackY = y + h - 7;
-      int trackBg = active ? 822083583 : 352321535;
+      int trackBg = active ? 0x66383838 : 0x30303030;
       guiGraphics.fill(trackX0, trackY, trackX1, trackY + trackH, trackBg);
       int knobW = 6;
       int knobH = 7;
@@ -9684,33 +10236,124 @@ public class WwSettingsScreen extends Screen {
       int centerX = (int)Math.round(Mth.lerp(clampedValue, centerMin, Math.max(centerMin, centerMax)));
       if (Double.isFinite(defaultValue01)) {
          int notchX = (int)Math.round(Mth.lerp(Mth.clamp(defaultValue01, 0.0, 1.0), centerMin, Math.max(centerMin, centerMax)));
-         guiGraphics.fill(notchX, trackY - 4, notchX + 1, trackY + trackH + 4, active ? -2130706433 : 1090519039);
+         guiGraphics.fill(notchX, trackY - 4, notchX + 1, trackY + trackH + 4, active ? 0x80FFFFFF : 0x40808080);
       }
 
       int knobX = centerX - knobHalf;
       int knobY = trackY - 2;
       int fillX = knobX + knobW / 2;
       if (fillX > trackX0) {
-         int fill = active ? -2142463233 : 541891327;
+         int fill = active ? -11756801 : 0x40305078;
          guiGraphics.fill(trackX0, trackY, Math.min(fillX, trackX1), trackY + trackH, fill);
       }
 
       int knob;
       if (!active) {
-         knob = 1090519039;
+         knob = 0x605A626B;
       } else if (hovered) {
-         knob = -9850625;
+         knob = 0xFF73BCFF;
       } else {
          knob = -11756801;
       }
 
       guiGraphics.fill(knobX, knobY, knobX + knobW, knobY + knobH, knob);
-      guiGraphics.renderOutline(knobX, knobY, knobW, knobH, active ? -2130706433 : 822083583);
+      guiGraphics.renderOutline(knobX, knobY, knobW, knobH, active ? 0xCC9FD5FF : 0x40808080);
       if (message != null) {
          int color = active ? -1381654 : -9667957;
          Font font = Minecraft.getInstance().font;
          guiGraphics.drawCenteredString(font, message, x + w / 2, y + 4, color);
       }
+   }
+
+   private static String inlineEditDisplayText(String value, String suffix) {
+      String v = value != null ? value : "";
+      String s = suffix != null ? suffix : "";
+      boolean showCaret = (System.currentTimeMillis() / 450L) % 2L == 0L;
+      return showCaret ? v + "_" + s : v + s;
+   }
+
+   private static void renderGlassySliderInlineEdit(
+      GuiGraphics guiGraphics,
+      int x,
+      int y,
+      int w,
+      int h,
+      String value,
+      String suffix,
+      int caret,
+      boolean selectionAll,
+      boolean active,
+      double sliderValue,
+      double defaultValue01
+   ) {
+      Font font = Minecraft.getInstance().font;
+      String raw = value != null ? value : "";
+      String s = suffix != null ? suffix : "";
+      renderGlassySlider(guiGraphics, 0, 0, x, y, w, h, sliderValue, defaultValue01, null, false, false);
+      int bw = Mth.clamp(font.width(raw + s) + 12, 38, Math.max(38, w - 32));
+      int bh = Math.max(14, Math.min(16, h - 8));
+      int bx = x + Math.max(0, (w - bw) / 2);
+      int by = y + 2;
+      guiGraphics.fill(bx, by, bx + bw, by + bh, active ? 0xB0101010 : 0x70101010);
+      guiGraphics.renderOutline(bx, by, bw, bh, active ? 0xCC69B0FF : 0x60708090);
+      int textX = bx + Math.max(3, (bw - font.width(raw + s)) / 2);
+      int textY = by + Math.max(0, (bh - font.lineHeight) / 2);
+      if (selectionAll && !raw.isEmpty()) {
+         int sw = Math.min(bw - 10, font.width(raw));
+         guiGraphics.fill(textX - 1, textY - 1, textX + sw + 1, textY + font.lineHeight, 0x904C8FD8);
+      }
+      guiGraphics.drawString(font, Component.literal(raw + s), textX, textY, active ? 0xFFFFFFFF : 0xFFB8C4D0, false);
+      boolean showCaret = (System.currentTimeMillis() / 450L) % 2L == 0L;
+      if (showCaret && !selectionAll) {
+         int clampedCaret = Mth.clamp(caret, 0, raw.length());
+         int caretX = textX + font.width(raw.substring(0, clampedCaret));
+         if (clampedCaret < raw.length()) {
+            guiGraphics.fill(caretX, textY - 1, caretX + 1, textY + font.lineHeight, 0xFFFFFFFF);
+         } else {
+            guiGraphics.fill(caretX, textY + font.lineHeight, caretX + Math.max(4, font.width("_")), textY + font.lineHeight + 1, 0xFFFFFFFF);
+         }
+      }
+   }
+
+   private static int inlineEditMoveCaret(String value, int caret, int key) {
+      int len = value != null ? value.length() : 0;
+      if (key == GLFW.GLFW_KEY_HOME) {
+         return 0;
+      }
+      if (key == GLFW.GLFW_KEY_END) {
+         return len;
+      }
+      if (key == GLFW.GLFW_KEY_LEFT) {
+         return Math.max(0, caret - 1);
+      }
+      if (key == GLFW.GLFW_KEY_RIGHT) {
+         return Math.min(len, caret + 1);
+      }
+      return Mth.clamp(caret, 0, len);
+   }
+
+   private static String inlineNumberKeyText(int key, boolean allowDecimal, boolean allowMinus) {
+      if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9) {
+         return Integer.toString(key - GLFW.GLFW_KEY_0);
+      }
+      if (key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_9) {
+         return Integer.toString(key - GLFW.GLFW_KEY_KP_0);
+      }
+      if (allowDecimal && (key == GLFW.GLFW_KEY_PERIOD || key == GLFW.GLFW_KEY_KP_DECIMAL)) {
+         return ".";
+      }
+      if (allowMinus && (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT)) {
+         return "-";
+      }
+      return null;
+   }
+
+   private static boolean sliderInlineHotspot(AbstractWidget widget, double mouseX, double mouseY) {
+      return widget != null
+         && mouseX >= widget.getX()
+         && mouseX <= widget.getX() + widget.getWidth()
+         && mouseY >= widget.getY()
+         && mouseY <= widget.getY() + Math.max(10, widget.getHeight() - 10);
    }
 
    @Environment(EnvType.CLIENT)
@@ -9820,7 +10463,7 @@ public class WwSettingsScreen extends Screen {
       }
 
       public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null) {
                return true;
@@ -9981,7 +10624,7 @@ public class WwSettingsScreen extends Screen {
       }
 
       public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null) {
                return true;
@@ -10111,18 +10754,147 @@ public class WwSettingsScreen extends Screen {
    }
 
    @Environment(EnvType.CLIENT)
+   private static final class ComposerResetButton extends AbstractWidget {
+      private final Runnable onPress;
+      private boolean pressedVisual;
+
+      private ComposerResetButton(int x, int y, int width, int height, Component message, Runnable onPress) {
+         super(x, y, width, height, message != null ? message : Component.empty());
+         this.onPress = onPress;
+      }
+
+      public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+         if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
+            this.pressedVisual = true;
+            if (this.onPress != null) {
+               this.onPress.run();
+            }
+            return true;
+         }
+         return super.mouseClicked(event, doubleClick);
+      }
+
+      public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+         if (event != null && event.button() == 0) {
+            this.pressedVisual = false;
+         }
+         return super.mouseReleased(event);
+      }
+
+      protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+         int x = this.getX();
+         int y = this.getY();
+         int w = this.getWidth();
+         int h = this.getHeight();
+         int bg = !this.active ? GlassyTheme.CONTROL_BG_DISABLED : this.pressedVisual && this.isHovered ? 0x804A2424 : this.isHovered ? 0x70402020 : 0x60382020;
+         int border = this.isHovered && this.active ? 0x80FF6B6B : 0x40FF6B6B;
+         g.fill(x, y, x + w, y + h, bg);
+         g.renderOutline(x, y, w, h, border);
+         g.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
+         int iconSize = 10;
+         Font font = Minecraft.getInstance().font;
+         String label = this.getMessage() != null ? this.getMessage().getString() : "";
+         String ellipsis = "...";
+         int maxLabelW = Math.max(0, w - 32 - iconSize - 8);
+         if (font.width(label) > maxLabelW && maxLabelW > font.width(ellipsis)) {
+            label = font.plainSubstrByWidth(label, maxLabelW - font.width(ellipsis)) + ellipsis;
+         }
+         int labelW = font.width(label);
+         int groupW = iconSize + 8 + labelW;
+         int iconX = x + Math.max(8, (w - groupW) / 2);
+         int iconY = y + Math.max(0, (h - iconSize) / 2);
+         int textColor = this.active ? 0xFFFFD8D8 : GlassyTheme.TEXT_SUBTLE;
+         g.blit(RenderPipelines.GUI_TEXTURED, RESET_PAGE_ICON, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, textColor);
+         int textX = iconX + iconSize + 8;
+         g.drawString(font, Component.literal(label), textX, y + Math.max(0, (h - font.lineHeight) / 2) + 1, textColor, false);
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput out) {
+      }
+   }
+
+   @Environment(EnvType.CLIENT)
+   private static final class ComposerSquareToggle extends AbstractWidget {
+      private final BooleanSupplier getter;
+      private final Consumer<Boolean> setter;
+
+      private ComposerSquareToggle(int x, int y, int width, int height, BooleanSupplier getter, Consumer<Boolean> setter) {
+         super(x, y, width, height, Component.empty());
+         this.getter = getter;
+         this.setter = setter;
+      }
+
+      private boolean value() {
+         return this.getter != null && this.getter.getAsBoolean();
+      }
+
+      public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+         if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
+            if (this.setter != null) {
+               this.setter.accept(!this.value());
+            }
+            return true;
+         }
+         return super.mouseClicked(event, doubleClick);
+      }
+
+      protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+         boolean on = this.value();
+         int x = this.getX();
+         int y = this.getY();
+         int size = Math.min(this.getWidth(), this.getHeight());
+         int boxX = x + Math.max(0, (this.getWidth() - size) / 2);
+         int boxY = y + Math.max(0, (this.getHeight() - size) / 2);
+         int bg = -15000805;
+         int border = on ? -11756801 : -8947849;
+         if (!on && this.isHovered && this.active) {
+            border = -6250336;
+         }
+         g.fill(boxX, boxY, boxX + size, boxY + size, bg);
+         g.renderOutline(boxX, boxY, size, size, border);
+         if (on) {
+            g.fill(boxX + 2, boxY + 2, boxX + size - 2, boxY + size - 2, -11756801);
+         }
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput out) {
+      }
+   }
+
+   @Environment(EnvType.CLIENT)
    private static final class OffsetEditBox extends EditBox {
       private final int textYOffset;
+      private boolean glassyChrome;
+      private boolean compactChrome;
 
       private OffsetEditBox(Font font, int x, int y, int width, int height, Component message, int textYOffset) {
          super(font, x, y, width, height, message);
          this.textYOffset = textYOffset;
       }
 
+      private WwSettingsScreen.OffsetEditBox withGlassyChrome() {
+         this.glassyChrome = true;
+         return this;
+      }
+
+      private WwSettingsScreen.OffsetEditBox withCompactChrome() {
+         this.compactChrome = true;
+         return this;
+      }
+
       public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-         if (guiGraphics != null && this.textYOffset != 0) {
+         if (guiGraphics != null && this.glassyChrome) {
+            int x = this.compactChrome ? this.getX() : this.getX() - 4;
+            int y = this.compactChrome ? this.getY() : this.getY() - 2;
+            int w = this.compactChrome ? this.getWidth() : this.getWidth() + 8;
+            int h = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
+            guiGraphics.fill(x, y, x + w, y + h, this.isFocused() ? 0x70101010 : 0x58101010);
+            guiGraphics.renderOutline(x, y, w, h, this.isFocused() ? -11756801 : 822083583);
+         }
+         int yOffset = this.compactChrome ? Math.max(0, (this.getHeight() - Minecraft.getInstance().font.lineHeight) / 2) + 1 : this.textYOffset;
+         if (guiGraphics != null && yOffset != 0) {
             guiGraphics.pose().pushMatrix();
-            guiGraphics.pose().translate(0.0F, this.textYOffset);
+            guiGraphics.pose().translate(0.0F, yOffset);
             super.renderWidget(guiGraphics, mouseX, mouseY, delta);
             guiGraphics.pose().popMatrix();
          } else {
@@ -10160,6 +10932,10 @@ public class WwSettingsScreen extends Screen {
       private final IntFunction<Component> label;
       private double animValue;
       private final double defaultValue01;
+      private boolean inlineEditing;
+      private String inlineText = "";
+      private int inlineCaret;
+      private boolean inlineSelectionAll;
 
       private PercentSlider(int x, int y, int width, int height, IntSupplier getter, IntConsumer setter, IntFunction<Component> label, int defaultPercent) {
          super(x, y, width, height, label.apply(WwSettingsScreen.clampPercent(getter.getAsInt())), WwSettingsScreen.clampPercent(getter.getAsInt()) / 100.0);
@@ -10179,28 +10955,62 @@ public class WwSettingsScreen extends Screen {
          this.setter.accept(WwSettingsScreen.clampPercent(pct));
       }
 
+      private void setPercentDirect(int percent) {
+         this.value = WwSettingsScreen.clampPercent(percent) / 100.0;
+         this.applyValue();
+      }
+
       public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-         this.updateMessage();
-         double speed = this.isHovered ? 0.55 : 0.3;
-         this.animValue = Mth.lerp(speed, this.animValue, this.value);
-         WwSettingsScreen.renderGlassySlider(
-            guiGraphics,
-            mouseX,
-            mouseY,
-            this.getX(),
-            this.getY(),
-            this.getWidth(),
-            this.getHeight(),
-            this.animValue,
-            this.defaultValue01,
-            this.getMessage(),
-            this.active,
-            this.isHovered
-         );
+         if (!this.inlineEditing) {
+            this.updateMessage();
+         }
+         if (this.inlineEditing) {
+            this.animValue = this.value;
+            WwSettingsScreen.renderGlassySliderInlineEdit(
+               guiGraphics,
+               this.getX(),
+               this.getY(),
+               this.getWidth(),
+               this.getHeight(),
+               this.inlineText,
+               "%",
+               this.inlineCaret,
+               this.inlineSelectionAll,
+               this.active,
+               this.value,
+               this.defaultValue01
+            );
+         } else {
+            double speed = this.isHovered ? 0.55 : 0.3;
+            this.animValue = Mth.lerp(speed, this.animValue, this.value);
+            WwSettingsScreen.renderGlassySlider(
+               guiGraphics,
+               mouseX,
+               mouseY,
+               this.getX(),
+               this.getY(),
+               this.getWidth(),
+               this.getHeight(),
+               this.animValue,
+               this.defaultValue01,
+               this.getMessage(),
+               this.active,
+               this.isHovered
+            );
+         }
       }
 
       public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+         if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
+            return this.commitInlineEdit();
+         }
+         if (event != null && this.active && this.visible && event.button() == 0 && WwSettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !WwSettingsScreen.isShiftDown()) {
+            if (doubleClick) {
+               this.beginInlineEdit(Integer.toString(WwSettingsScreen.clampPercent((int)Math.round(this.value * 100.0))));
+            }
+            return true;
+         }
+         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null) {
                return true;
@@ -10256,7 +11066,117 @@ public class WwSettingsScreen extends Screen {
          }
       }
 
+      private void beginInlineEdit(String text) {
+         this.inlineEditing = true;
+         this.inlineText = text != null ? text : "";
+         this.inlineCaret = this.inlineText.length();
+         this.inlineSelectionAll = true;
+         Minecraft mc = Minecraft.getInstance();
+         if (mc != null && mc.screen != null) {
+            mc.screen.setFocused(this);
+         }
+         this.setFocused(true);
+      }
+
+      private boolean commitInlineEdit() {
+         try {
+            int v = WwSettingsScreen.clampPercent(Integer.parseInt(this.inlineText.trim()));
+            this.setPercentDirect(v);
+            this.updateMessage();
+         } catch (NumberFormatException ignored) {
+         }
+         this.inlineEditing = false;
+         this.inlineSelectionAll = false;
+         this.setFocused(false);
+         return true;
+      }
+
+      public void setFocused(boolean focused) {
+         if (!focused && this.inlineEditing) {
+            this.commitInlineEdit();
+         } else {
+            super.setFocused(focused);
+         }
+      }
+
+      public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+         if (this.inlineEditing && event != null) {
+            int key = event.key();
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+               return this.commitInlineEdit();
+            }
+            if (key == GLFW.GLFW_KEY_ESCAPE) {
+               this.inlineEditing = false;
+               this.inlineSelectionAll = false;
+               this.setFocused(false);
+               return true;
+            }
+            if (WwSettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
+               this.inlineCaret = this.inlineText.length();
+               this.inlineSelectionAll = true;
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
+               this.inlineSelectionAll = false;
+               this.inlineCaret = WwSettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
+               try {
+                  int current = this.inlineText.isBlank() ? WwSettingsScreen.clampPercent((int)Math.round(this.value * 100.0)) : Integer.parseInt(this.inlineText.trim());
+                  current = WwSettingsScreen.clampPercent(current + (key == GLFW.GLFW_KEY_UP ? 1 : -1));
+                  this.inlineText = Integer.toString(current);
+                  this.inlineCaret = this.inlineText.length();
+                  this.inlineSelectionAll = true;
+               } catch (NumberFormatException ignored) {
+               }
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+               if (this.inlineSelectionAll) {
+                  this.inlineText = "";
+                  this.inlineCaret = 0;
+                  this.inlineSelectionAll = false;
+               } else if (this.inlineCaret > 0 && !this.inlineText.isEmpty()) {
+                  this.inlineText = this.inlineText.substring(0, this.inlineCaret - 1) + this.inlineText.substring(this.inlineCaret);
+                  this.inlineCaret--;
+               }
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_DELETE) {
+               if (this.inlineSelectionAll) {
+                  this.inlineText = "";
+                  this.inlineCaret = 0;
+                  this.inlineSelectionAll = false;
+               } else if (this.inlineCaret < this.inlineText.length()) {
+                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + this.inlineText.substring(this.inlineCaret + 1);
+               }
+               return true;
+            }
+            String s = WwSettingsScreen.inlineNumberKeyText(key, false, false);
+            if (s != null) {
+               if (this.inlineSelectionAll) {
+                  this.inlineText = "";
+                  this.inlineCaret = 0;
+                  this.inlineSelectionAll = false;
+               }
+               if (this.inlineCaret < this.inlineText.length()) {
+                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + s + this.inlineText.substring(this.inlineCaret);
+               } else {
+                  this.inlineText += s;
+               }
+               this.inlineCaret += s.length();
+               return true;
+            }
+            return true;
+         }
+         return super.keyPressed(event);
+      }
+
       public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+         if (this.inlineEditing) {
+            return true;
+         }
          if (event != null && this.active && this.visible && event.button() == 0 && WwSettingsScreen.isShiftDown()) {
             this.value = this.defaultValue01;
             this.applyValue();
@@ -10266,6 +11186,7 @@ public class WwSettingsScreen extends Screen {
             return super.mouseDragged(event, dragX, dragY);
          }
       }
+
    }
 
    @Environment(EnvType.CLIENT)
@@ -10350,6 +11271,10 @@ public class WwSettingsScreen extends Screen {
       private final float defaultValue;
       private Runnable onPressStart;
       private Runnable onRelease;
+      private boolean inlineEditing;
+      private String inlineText = "";
+      private int inlineCaret;
+      private boolean inlineSelectionAll;
 
       public RangedFloatSlider withLifecycle(Runnable onPressStart, Runnable onRelease) {
          this.onPressStart = onPressStart;
@@ -10438,27 +11363,57 @@ public class WwSettingsScreen extends Screen {
       }
 
       public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-         this.updateMessage();
-         double speed = this.isHovered ? 0.55 : 0.3;
-         this.animValue = Mth.lerp(speed, this.animValue, this.value);
-         WwSettingsScreen.renderGlassySlider(
-            guiGraphics,
-            mouseX,
-            mouseY,
-            this.getX(),
-            this.getY(),
-            this.getWidth(),
-            this.getHeight(),
-            this.animValue,
-            this.defaultValue01,
-            this.getMessage(),
-            this.active,
-            this.isHovered
-         );
+         if (!this.inlineEditing) {
+            this.updateMessage();
+         }
+         if (this.inlineEditing) {
+            this.animValue = this.value;
+            WwSettingsScreen.renderGlassySliderInlineEdit(
+               guiGraphics,
+               this.getX(),
+               this.getY(),
+               this.getWidth(),
+               this.getHeight(),
+               this.inlineText,
+               "",
+               this.inlineCaret,
+               this.inlineSelectionAll,
+               this.active,
+               this.value,
+               this.defaultValue01
+            );
+         } else {
+            double speed = this.isHovered ? 0.55 : 0.3;
+            this.animValue = Mth.lerp(speed, this.animValue, this.value);
+            WwSettingsScreen.renderGlassySlider(
+               guiGraphics,
+               mouseX,
+               mouseY,
+               this.getX(),
+               this.getY(),
+               this.getWidth(),
+               this.getHeight(),
+               this.animValue,
+               this.defaultValue01,
+               this.getMessage(),
+               this.active,
+               this.isHovered
+            );
+         }
       }
 
       public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+         if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
+            return this.commitInlineEdit();
+         }
+         if (event != null && this.active && this.visible && event.button() == 0 && WwSettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !WwSettingsScreen.isShiftDown()) {
+            if (doubleClick) {
+               float got = this.getter != null ? this.getter.get() : Float.NaN;
+               this.beginInlineEdit(Float.isFinite(got) ? String.format(Locale.ROOT, "%.2f", got) : "");
+            }
+            return true;
+         }
+         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null) {
                return true;
@@ -10556,7 +11511,132 @@ public class WwSettingsScreen extends Screen {
          return res;
       }
 
+      private void beginInlineEdit(String text) {
+         this.inlineEditing = true;
+         this.inlineText = text != null ? text : "";
+         this.inlineCaret = this.inlineText.length();
+         this.inlineSelectionAll = true;
+         Minecraft mc = Minecraft.getInstance();
+         if (mc != null && mc.screen != null) {
+            mc.screen.setFocused(this);
+         }
+         this.setFocused(true);
+      }
+
+      private boolean commitInlineEdit() {
+         try {
+            float v = Float.parseFloat(this.inlineText.trim());
+            if (Float.isFinite(v)) {
+               float next = this.allowTypedOutsideRange ? v : Mth.clamp(v, this.min, this.max);
+               if (this.step > 0.0F) {
+                  next = Math.round(next / this.step) * this.step;
+               }
+               if (!this.allowTypedOutsideRange) {
+                  next = Mth.clamp(next, this.min, this.max);
+               }
+               if (this.setter != null) {
+                  this.setter.accept(next);
+               }
+               this.updateMessage();
+            }
+         } catch (NumberFormatException ignored) {
+         }
+         this.inlineEditing = false;
+         this.inlineSelectionAll = false;
+         this.setFocused(false);
+         return true;
+      }
+
+      public void setFocused(boolean focused) {
+         if (!focused && this.inlineEditing) {
+            this.commitInlineEdit();
+         } else {
+            super.setFocused(focused);
+         }
+      }
+
+      public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+         if (this.inlineEditing && event != null) {
+            int key = event.key();
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+               return this.commitInlineEdit();
+            }
+            if (key == GLFW.GLFW_KEY_ESCAPE) {
+               this.inlineEditing = false;
+               this.inlineSelectionAll = false;
+               this.setFocused(false);
+               return true;
+            }
+            if (WwSettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
+               this.inlineCaret = this.inlineText.length();
+               this.inlineSelectionAll = true;
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
+               this.inlineSelectionAll = false;
+               this.inlineCaret = WwSettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
+               try {
+                  float current = this.inlineText.isBlank() ? (this.getter != null ? this.getter.get() : this.defaultValue) : Float.parseFloat(this.inlineText.trim());
+                  float delta = this.step > 0.0F ? this.step : 0.05F;
+                  current += key == GLFW.GLFW_KEY_UP ? delta : -delta;
+                  if (!this.allowTypedOutsideRange) {
+                     current = Mth.clamp(current, this.min, this.max);
+                  }
+                  this.inlineText = String.format(Locale.ROOT, "%.2f", current);
+                  this.inlineCaret = this.inlineText.length();
+                  this.inlineSelectionAll = true;
+               } catch (NumberFormatException ignored) {
+               }
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+               if (this.inlineSelectionAll) {
+                  this.inlineText = "";
+                  this.inlineCaret = 0;
+                  this.inlineSelectionAll = false;
+               } else if (this.inlineCaret > 0 && !this.inlineText.isEmpty()) {
+                  this.inlineText = this.inlineText.substring(0, this.inlineCaret - 1) + this.inlineText.substring(this.inlineCaret);
+                  this.inlineCaret--;
+               }
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_DELETE) {
+               if (this.inlineSelectionAll) {
+                  this.inlineText = "";
+                  this.inlineCaret = 0;
+                  this.inlineSelectionAll = false;
+               } else if (this.inlineCaret < this.inlineText.length()) {
+                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + this.inlineText.substring(this.inlineCaret + 1);
+               }
+               return true;
+            }
+            String s = WwSettingsScreen.inlineNumberKeyText(key, true, this.allowTypedOutsideRange || this.min < 0.0F);
+            if (s != null) {
+               if (this.inlineSelectionAll) {
+                  this.inlineText = "";
+                  this.inlineCaret = 0;
+                  this.inlineSelectionAll = false;
+               }
+               if (this.inlineCaret < this.inlineText.length()) {
+                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + s + this.inlineText.substring(this.inlineCaret);
+               } else {
+                  this.inlineText += s;
+               }
+               this.inlineCaret += s.length();
+               return true;
+            }
+            return true;
+         }
+         return super.keyPressed(event);
+      }
+
       public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+         if (this.inlineEditing) {
+            return true;
+         }
          if (event != null
             && this.active
             && this.visible
@@ -10572,6 +11652,7 @@ public class WwSettingsScreen extends Screen {
             return super.mouseDragged(event, dragX, dragY);
          }
       }
+
    }
 
    @Environment(EnvType.CLIENT)
@@ -10585,6 +11666,10 @@ public class WwSettingsScreen extends Screen {
       private double animValue;
       private final double defaultValue01;
       private final int defaultValue;
+      private boolean inlineEditing;
+      private String inlineText = "";
+      private int inlineCaret;
+      private boolean inlineSelectionAll;
 
       private RangedIntSlider(
          int x,
@@ -10647,26 +11732,57 @@ public class WwSettingsScreen extends Screen {
       }
 
       public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-         double speed = this.isHovered ? 0.55 : 0.3;
-         this.animValue = Mth.lerp(speed, this.animValue, this.value);
-         WwSettingsScreen.renderGlassySlider(
-            guiGraphics,
-            mouseX,
-            mouseY,
-            this.getX(),
-            this.getY(),
-            this.getWidth(),
-            this.getHeight(),
-            this.animValue,
-            this.defaultValue01,
-            this.getMessage(),
-            this.active,
-            this.isHovered
-         );
+         if (!this.inlineEditing) {
+            this.updateMessage();
+         }
+         if (this.inlineEditing) {
+            this.animValue = this.value;
+            WwSettingsScreen.renderGlassySliderInlineEdit(
+               guiGraphics,
+               this.getX(),
+               this.getY(),
+               this.getWidth(),
+               this.getHeight(),
+               this.inlineText,
+               "",
+               this.inlineCaret,
+               this.inlineSelectionAll,
+               this.active,
+               this.value,
+               this.defaultValue01
+            );
+         } else {
+            double speed = this.isHovered ? 0.55 : 0.3;
+            this.animValue = Mth.lerp(speed, this.animValue, this.value);
+            WwSettingsScreen.renderGlassySlider(
+               guiGraphics,
+               mouseX,
+               mouseY,
+               this.getX(),
+               this.getY(),
+               this.getWidth(),
+               this.getHeight(),
+               this.animValue,
+               this.defaultValue01,
+               this.getMessage(),
+               this.active,
+               this.isHovered
+            );
+         }
       }
 
       public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+         if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
+            return this.commitInlineEdit();
+         }
+         if (event != null && this.active && this.visible && event.button() == 0 && WwSettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !WwSettingsScreen.isShiftDown()) {
+            if (doubleClick) {
+               int initial = this.getter != null ? this.getter.getAsInt() : this.min;
+               this.beginInlineEdit(Integer.toString(initial));
+            }
+            return true;
+         }
+         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null) {
                return true;
@@ -10715,6 +11831,9 @@ public class WwSettingsScreen extends Screen {
       }
 
       public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+         if (this.inlineEditing) {
+            return true;
+         }
          if (event != null && this.active && this.visible && event.button() == 0 && WwSettingsScreen.isShiftDown()) {
             this.value = this.defaultValue01;
             this.applyValue();
@@ -10724,6 +11843,152 @@ public class WwSettingsScreen extends Screen {
             return super.mouseDragged(event, dragX, dragY);
          }
       }
+
+      private void beginInlineEdit(String text) {
+         this.inlineEditing = true;
+         this.inlineText = text != null ? text : "";
+         this.inlineCaret = this.inlineText.length();
+         this.inlineSelectionAll = true;
+         Minecraft mc = Minecraft.getInstance();
+         if (mc != null && mc.screen != null) {
+            mc.screen.setFocused(this);
+         }
+         this.setFocused(true);
+      }
+
+      private boolean commitInlineEdit() {
+         try {
+            int v = Integer.parseInt(this.inlineText.trim());
+            v = clamp(v, this.min, this.max);
+            if (this.step > 1) {
+               v = (int)Math.round((double)v / this.step) * this.step;
+               v = clamp(v, this.min, this.max);
+            }
+            if (this.setter != null) {
+               this.setter.accept(v);
+            }
+            this.updateMessage();
+         } catch (NumberFormatException ignored) {
+         }
+         this.inlineEditing = false;
+         this.inlineSelectionAll = false;
+         this.setFocused(false);
+         return true;
+      }
+
+      public void setFocused(boolean focused) {
+         if (!focused && this.inlineEditing) {
+            this.commitInlineEdit();
+         } else {
+            super.setFocused(focused);
+         }
+      }
+
+      public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+         if (this.inlineEditing && event != null) {
+            int key = event.key();
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+               return this.commitInlineEdit();
+            }
+            if (key == GLFW.GLFW_KEY_ESCAPE) {
+               this.inlineEditing = false;
+               this.inlineSelectionAll = false;
+               this.setFocused(false);
+               return true;
+            }
+            if (WwSettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
+               this.inlineCaret = this.inlineText.length();
+               this.inlineSelectionAll = true;
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
+               this.inlineSelectionAll = false;
+               this.inlineCaret = WwSettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
+               try {
+                  int current = this.inlineText.isBlank() ? (this.getter != null ? this.getter.getAsInt() : this.defaultValue) : Integer.parseInt(this.inlineText.trim());
+                  int delta = Math.max(1, this.step);
+                  current = clamp(current + (key == GLFW.GLFW_KEY_UP ? delta : -delta), this.min, this.max);
+                  this.inlineText = Integer.toString(current);
+                  this.inlineCaret = this.inlineText.length();
+                  this.inlineSelectionAll = true;
+               } catch (NumberFormatException ignored) {
+               }
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+               if (this.inlineSelectionAll) {
+                  this.inlineText = "";
+                  this.inlineCaret = 0;
+                  this.inlineSelectionAll = false;
+               } else if (this.inlineCaret > 0 && !this.inlineText.isEmpty()) {
+                  this.inlineText = this.inlineText.substring(0, this.inlineCaret - 1) + this.inlineText.substring(this.inlineCaret);
+                  this.inlineCaret--;
+               }
+               return true;
+            }
+            if (key == GLFW.GLFW_KEY_DELETE) {
+               if (this.inlineSelectionAll) {
+                  this.inlineText = "";
+                  this.inlineCaret = 0;
+                  this.inlineSelectionAll = false;
+               } else if (this.inlineCaret < this.inlineText.length()) {
+                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + this.inlineText.substring(this.inlineCaret + 1);
+               }
+               return true;
+            }
+            String s = WwSettingsScreen.inlineNumberKeyText(key, false, this.min < 0);
+            if (s != null) {
+               if (this.inlineSelectionAll) {
+                  this.inlineText = "";
+                  this.inlineCaret = 0;
+                  this.inlineSelectionAll = false;
+               }
+               if (this.inlineCaret < this.inlineText.length()) {
+                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + s + this.inlineText.substring(this.inlineCaret);
+               } else {
+                  this.inlineText += s;
+               }
+               this.inlineCaret += s.length();
+               return true;
+            }
+            return true;
+         }
+         return super.keyPressed(event);
+      }
+   }
+
+   @Environment(EnvType.CLIENT)
+   private static final class ComposerDisclosureState {
+      static final long DURATION_MS = 220L;
+      float progress;
+      float startProgress;
+      float targetProgress;
+      boolean targetExpanded;
+      long startMs;
+      boolean active;
+
+      private ComposerDisclosureState(float progress) {
+         this.progress = Mth.clamp(progress, 0.0F, 1.0F);
+         this.startProgress = this.progress;
+         this.targetProgress = this.progress;
+         this.targetExpanded = this.progress >= 0.5F;
+      }
+
+      private float current(long now) {
+         if (!this.active) {
+            return this.progress;
+         }
+         float t = (float)Math.max(0L, now - this.startMs) / DURATION_MS;
+         float eased = WwSettingsScreen.easeInOutCubic(t);
+         return Mth.lerp(eased, this.startProgress, this.targetProgress);
+      }
+   }
+
+   @Environment(EnvType.CLIENT)
+   private record ComposerDisclosureClip(int startY, int fullBottom, int animatedBottom) {
    }
 
    @Environment(EnvType.CLIENT)
@@ -10842,7 +12107,7 @@ public class WwSettingsScreen extends Screen {
       }
 
       public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null) {
                return true;

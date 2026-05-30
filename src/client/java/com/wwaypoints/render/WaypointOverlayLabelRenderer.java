@@ -69,6 +69,10 @@ public final class WaypointOverlayLabelRenderer {
 	private static final float NORM_TEXT = UNIFIED_REF_PX / 9f;
 	private static final float NORM_ICON = 1f;
 	private static final float NORM_DISTANCE = UNIFIED_REF_PX / 9f;
+	private static final float SHAPE_ICON_FOOTPRINT_SCALE = 1.2F;
+	private static final float COMPOSITION_ELEMENT_SCALE_BASELINE = 0.7F;
+	private static final float COMPOSITION_ELEMENT_SCALE_MIN = 0.25F;
+	private static final float COMPOSITION_ELEMENT_SCALE_MAX = 2.0F;
 	private static final float SCALE_REFERENCE_DISTANCE_BLOCKS = 50.0f;
 	private static final double SCALE_DISTANCE_EXPONENT_DEFAULT = 0.14;
 	private static final float SIZE_ADAPT_REF_PX = 32.0f;
@@ -1550,10 +1554,12 @@ public final class WaypointOverlayLabelRenderer {
 		else if (el instanceof TextElement te) elScale = te.scale;
 		else if (el instanceof DistanceElement de) elScale = de.scale;
 		else if (el instanceof ShapeElement se) elScale = Math.max(se.scaleX, se.scaleY);
-		// Per-element scale floor 0.25 (matches the composer slider min). Anything saved with a
-		// smaller value (from when the floor was 0.10) renders at 0.25 so hitboxes match.
-		elScale = Math.max(0.25F, elScale);
+		elScale = compositionElementVisualScale(elScale);
 		return Mth.clamp(base * elScale, 0.25F, 8.0F);
+	}
+
+	private static float compositionElementVisualScale(float userScale) {
+		return Mth.clamp(userScale, COMPOSITION_ELEMENT_SCALE_MIN, COMPOSITION_ELEMENT_SCALE_MAX) * COMPOSITION_ELEMENT_SCALE_BASELINE;
 	}
 
 	public static CompositionLayout layoutLabelComposition(Font font, WwConfig cfg, LabelComposition comp, Waypoint wp, int distBlocks) {
@@ -1647,8 +1653,8 @@ public final class WaypointOverlayLabelRenderer {
 
 		if ("shape".equals(kind) && el instanceof ShapeElement se) {
 			float baseScale = "distance".equals(kind) ? cfg.distanceContentScale : cfg.labelContentScale;
-			float sx = Mth.clamp(baseScale * se.scaleX, 0.1F, 8.0F);
-			float sy = Mth.clamp(baseScale * se.scaleY, 0.1F, 8.0F);
+			float sx = Mth.clamp(baseScale * compositionElementVisualScale(se.scaleX) * SHAPE_ICON_FOOTPRINT_SCALE, 0.1F, 8.0F);
+			float sy = Mth.clamp(baseScale * compositionElementVisualScale(se.scaleY) * SHAPE_ICON_FOOTPRINT_SCALE, 0.1F, 8.0F);
 			float fillW = Math.max(0.001F, BASE_ICON_PX * sx);
 			float fillH = Math.max(0.001F, BASE_ICON_PX * sy);
 			float outline = shapeOutlineThicknessPixels(se, fillW, fillH);
@@ -1740,7 +1746,8 @@ public final class WaypointOverlayLabelRenderer {
 		if (style == null || !style.outlineEnabled) {
 			return 0.0F;
 		}
-		return Math.max(1.0F, Math.min(6.0F, Math.max(0.1F, scale)));
+		float pct = Mth.clamp(style.outlineThicknessPercent / 100.0F, 0.0F, 1.0F);
+		return Math.max(0.0F, pct * 0.2F * BASE_ICON_PX * Mth.clamp(scale, 0.1F, 8.0F));
 	}
 
 	private static boolean hasVisibleTextShadow(ElementStyle style) {

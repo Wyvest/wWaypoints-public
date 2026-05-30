@@ -152,6 +152,8 @@ public final class LabelCompositions {
          && a.backgroundColorRgb == b.backgroundColorRgb
          && a.coloredFill == b.coloredFill
          && a.outlineEnabled == b.outlineEnabled
+         && a.outlineThicknessPixels == b.outlineThicknessPixels
+         && a.outlineThicknessPercent == b.outlineThicknessPercent
          && a.coloredOutline == b.coloredOutline
          && a.shadowEnabled == b.shadowEnabled
          && a.shadowOpacityPercent == b.shadowOpacityPercent;
@@ -271,6 +273,8 @@ public final class LabelCompositions {
          n.backgroundColorRgb = s.backgroundColorRgb;
          n.coloredFill = s.coloredFill;
          n.outlineEnabled = s.outlineEnabled;
+         n.outlineThicknessPixels = s.outlineThicknessPixels;
+         n.outlineThicknessPercent = s.outlineThicknessPercent;
          n.coloredOutline = s.coloredOutline;
          n.shadowEnabled = s.shadowEnabled;
          n.shadowOpacityPercent = s.shadowOpacityPercent;

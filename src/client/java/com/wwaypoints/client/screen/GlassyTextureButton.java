@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 // MouseButtonEvent - used fully qualified
 import net.minecraft.network.chat.Component;
@@ -33,6 +34,10 @@ public final class GlassyTextureButton extends AbstractWidget {
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
       if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
          this.pressedVisual = true;
+         Minecraft mc = Minecraft.getInstance();
+         if (mc != null) {
+            this.playDownSound(mc.getSoundManager());
+         }
          if (this.onPress != null) {
             this.onPress.run();
          }

@@ -19,7 +19,7 @@ public class ShapeElement {
    public int outlineRgb = 0xFFFFFF;
    public boolean coloredOutline = false;
    public int outlineOpacityPercent = 100;
-   public int outlineThicknessPercent = 10;
+   public int outlineThicknessPercent = 16;
    public ElementStyle style = new ElementStyle();
    public AngleVisibility angleVisibility = new AngleVisibility();
 

@@ -2,9 +2,9 @@ package com.wwaypoints.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.Objects;
 import java.util.function.BiConsumer;
@@ -30,6 +30,13 @@ public final class GlassyRangeSlider extends AbstractWidget {
 
 	private boolean pressedVisual;
 	private Handle draggingHandle;
+	private Handle editingHandle;
+	private String inlineText = "";
+	private int inlineCaret;
+	private boolean inlineSelectionAll;
+	private double animStartX;
+	private double animEndX;
+	private boolean animInitialized;
 
 	public GlassyRangeSlider(
 		int x,
@@ -118,11 +125,11 @@ public final class GlassyRangeSlider extends AbstractWidget {
 	}
 
 	private int trackX() {
-		return getX() + 10;
+		return getX() + 8;
 	}
 
 	private int trackW() {
-		return Math.max(1, getWidth() - 20);
+		return Math.max(1, getWidth() - 16);
 	}
 
 	private int handleXForValue(float v) {
@@ -161,6 +168,18 @@ public final class GlassyRangeSlider extends AbstractWidget {
 		setter.accept(start, end);
 	}
 
+	private void applyTypedValue(Handle handle, float value) {
+		float start = getStart();
+		float end = getEnd();
+		float next = roundStep(sanitize(value));
+		if (handle == Handle.START) {
+			start = Math.max(next, end);
+		} else if (handle == Handle.END) {
+			end = Math.min(next, start);
+		}
+		setter.accept(start, end);
+	}
+
 	private Component sliderMessage() {
 		if (messageSupplier != null) {
 			Component c = messageSupplier.get();
@@ -175,90 +194,20 @@ public final class GlassyRangeSlider extends AbstractWidget {
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-		if (event != null && active && visible && event.button() == 1 && isMouseOver(event.x(), event.y())) {
-			net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-			if (mc == null) {
-				return true;
-			}
-			Screen parent = mc.screen;
-
-			Float gotStart = startGetter.get();
-			Float gotEnd = endGetter.get();
-			float curStart = gotStart != null && Float.isFinite(gotStart) ? gotStart : 0.0f;
-			float curEnd = gotEnd != null && Float.isFinite(gotEnd) ? gotEnd : 0.0f;
-
-			float defStart = curStart;
-			float defEnd = curEnd;
-			if (defaultStartGetter != null) {
-				Float ds = defaultStartGetter.get();
-				if (ds != null && Float.isFinite(ds)) {
-					defStart = ds;
-				}
-			}
-			if (defaultEndGetter != null) {
-				Float de = defaultEndGetter.get();
-				if (de != null && Float.isFinite(de)) {
-					defEnd = de;
-				}
-			}
-
-			mc.setScreen(new RangeInputScreen(
-				parent,
-				Component.literal("Set Value"),
-				Component.literal("Start"),
-				Component.literal("End"),
-				String.format(java.util.Locale.ROOT, "%.3f", curStart),
-				String.format(java.util.Locale.ROOT, "%.3f", curEnd),
-				String.format(java.util.Locale.ROOT, "%.3f", defStart),
-				String.format(java.util.Locale.ROOT, "%.3f", defEnd),
-				NumericInputScreen.floatFilter(),
-				(startText, endText) -> {
-					try {
-						float start = Float.parseFloat(startText);
-						float end = Float.parseFloat(endText);
-						if (!Float.isFinite(start) || !Float.isFinite(end)) {
-							return "Invalid number.";
-						}
-						if (start < min) {
-							return "Start must be \u2265 " + min + ".";
-						}
-						if (end < min) {
-							return "End must be \u2265 " + min + ".";
-						}
-						if (start < end) {
-							return "Start must be \u2265 End.";
-						}
-						return null;
-					} catch (NumberFormatException ignored) {
-						return "Invalid number.";
-					}
-				},
-				(startText, endText) -> {
-					try {
-						float start = Float.parseFloat(startText);
-						float end = Float.parseFloat(endText);
-						if (!Float.isFinite(start) || !Float.isFinite(end)) {
-							return "Invalid number.";
-						}
-						start = Math.max(min, start);
-						end = Math.max(min, end);
-						if (step > 0.0f) {
-							start = Math.round(start / step) * step;
-							end = Math.round(end / step) * step;
-						}
-						if (start < end) {
-							return "Start must be \u2265 End.";
-						}
-						setter.accept(start, end);
-						return null;
-					} catch (NumberFormatException ignored) {
-						return "Invalid number.";
-					}
-				}
-			));
-			return true;
+		if (event != null && editingHandle != null && event.button() == 0 && !isMouseOver(event.x(), event.y())) {
+			return commitInlineEdit();
 		}
 		if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y())) {
+			Handle boxHandle = handleForValueBox(event.x(), event.y());
+			if (boxHandle != null) {
+				if (doubleClick || editingHandle == null) {
+					beginInlineEdit(boxHandle);
+				}
+				return true;
+			}
+			if (editingHandle != null) {
+				return commitInlineEdit();
+			}
 			pressedVisual = true;
 			draggingHandle = pickHandle(event.x());
 			applyDrag(event.x(), draggingHandle);
@@ -278,6 +227,9 @@ public final class GlassyRangeSlider extends AbstractWidget {
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		if (editingHandle != null) {
+			return true;
+		}
 		if (event != null && active && visible && draggingHandle != null) {
 			applyDrag(event.x(), draggingHandle);
 			return true;
@@ -293,7 +245,6 @@ public final class GlassyRangeSlider extends AbstractWidget {
 		int h = getHeight();
 
 		boolean hovered = isMouseOver(mouseX, mouseY);
-		WwUiStyle.drawRowBackground(guiGraphics, x, y, w, h, hovered, pressedVisual, active);
 
 		float start = getStart();
 		float end = getEnd();
@@ -306,39 +257,259 @@ public final class GlassyRangeSlider extends AbstractWidget {
 		int tx = trackX();
 		int tw = trackW();
 		int th = 3;
-		int ty = y + h - 7;
-		guiGraphics.fill(tx, ty, tx + tw, ty + th, 0x3AFFFFFF);
-		guiGraphics.hLine(tx, tx + tw, ty, 0x22000000);
-		guiGraphics.hLine(tx, tx + tw, ty + th, 0x22000000);
+		int ty = y + h - 4;
+		guiGraphics.fill(tx, ty, tx + tw, ty + th, active ? 0x66383838 : 0x30303030);
 
 		int startX = Mth.clamp(handleXForValue(start), tx, tx + tw);
 		int endX = Mth.clamp(handleXForValue(end), tx, tx + tw);
-		int rangeX0 = Math.min(startX, endX);
-		int rangeX1 = Math.max(startX, endX);
-		guiGraphics.fill(rangeX0, ty, rangeX1, ty + th, GlassyTheme.ACCENT_DIM);
+		if (!animInitialized) {
+			animStartX = startX;
+			animEndX = endX;
+			animInitialized = true;
+		} else {
+			double speed = draggingHandle != null ? 0.62 : hovered ? 0.45 : 0.32;
+			animStartX = Mth.lerp(speed, animStartX, startX);
+			animEndX = Mth.lerp(speed, animEndX, endX);
+		}
+
+		int renderStartX = Mth.clamp((int)Math.round(animStartX), tx, tx + tw);
+		int renderEndX = Mth.clamp((int)Math.round(animEndX), tx, tx + tw);
+		int rangeX0 = Math.min(renderStartX, renderEndX);
+		int rangeX1 = Math.max(renderStartX, renderEndX);
+		guiGraphics.fill(rangeX0, ty, rangeX1, ty + th, active ? GlassyTheme.ACCENT : 0x40305078);
 
 		int knobW = 6;
-		int knobH = Math.max(9, Math.min(12, h - 8));
-		int knobY = (ty + th / 2) - knobH / 2;
-		knobY = Mth.clamp(knobY, y + 2, y + h - knobH - 2);
+		int knobH = 7;
+		int knobY = ty - 2;
 
-		drawKnob(guiGraphics, startX - knobW / 2, knobY, knobW, knobH, active);
-		drawKnob(guiGraphics, endX - knobW / 2, knobY, knobW, knobH, active);
+		drawKnob(guiGraphics, renderStartX - knobW / 2, knobY, knobW, knobH, active, hovered || draggingHandle == Handle.START);
+		drawKnob(guiGraphics, renderEndX - knobW / 2, knobY, knobW, knobH, active, hovered || draggingHandle == Handle.END);
 
 		int textColor = active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE;
-		guiGraphics.drawCenteredString(
-			net.minecraft.client.Minecraft.getInstance().font,
-			sliderMessage(),
-			x + w / 2,
-			y + 2,
-			textColor
-		);
+		renderValueBox(guiGraphics, Handle.START, x, y, w, textColor);
+		renderArrow(guiGraphics, x, y, w, textColor);
+		renderValueBox(guiGraphics, Handle.END, x, y, w, textColor);
 	}
 
-	private static void drawKnob(GuiGraphics g, int x, int y, int w, int h, boolean active) {
-		int bg = active ? 0xFF8FA0B3 : 0xFF5A626B;
+	private int valueBoxWidth() {
+		return Math.max(38, Math.min(54, (getWidth() - 30) / 2));
+	}
+
+	private int valueBoxGap() {
+		return 20;
+	}
+
+	private int valueBoxX(Handle handle) {
+		int bw = valueBoxWidth();
+		int gap = valueBoxGap();
+		int total = bw * 2 + gap;
+		int left = getX() + Math.max(0, (getWidth() - total) / 2);
+		return handle == Handle.START ? left : left + bw + gap;
+	}
+
+	private int valueBoxY() {
+		return getY() + 1;
+	}
+
+	private int valueBoxHeight() {
+		return 14;
+	}
+
+	private String valueText(Handle handle) {
+		float v = handle == Handle.START ? getStart() : getEnd();
+		return String.format(java.util.Locale.ROOT, "%.1f", v);
+	}
+
+	private Handle handleForValueBox(double mx, double my) {
+		for (Handle handle : Handle.values()) {
+			int bx = valueBoxX(handle);
+			int by = valueBoxY();
+			int bw = valueBoxWidth();
+			int bh = valueBoxHeight();
+			if (mx >= bx && mx <= bx + bw && my >= by && my <= by + bh) {
+				return handle;
+			}
+		}
+		return null;
+	}
+
+	private void renderArrow(GuiGraphics g, int x, int y, int w, int textColor) {
+		net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
+		String arrow = "\u2192";
+		int ax = getX() + getWidth() / 2 - font.width(arrow) / 2;
+		int ay = valueBoxY() + Math.max(0, (valueBoxHeight() - font.lineHeight) / 2);
+		g.drawString(font, Component.literal(arrow), ax, ay, active ? textColor : 0xFF6C7A8B, false);
+	}
+
+	private void renderValueBox(GuiGraphics g, Handle handle, int x, int y, int w, int textColor) {
+		net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
+		int bx = valueBoxX(handle);
+		int by = valueBoxY();
+		int bw = valueBoxWidth();
+		int bh = valueBoxHeight();
+		boolean editing = editingHandle == handle;
+		if (editing) {
+			g.fill(bx, by, bx + bw, by + bh, 0xB0101010);
+			g.renderOutline(bx, by, bw, bh, 0xCC9FD5FF);
+		} else {
+			g.fill(bx, by, bx + bw, by + bh, active ? 0x24101010 : 0x18101010);
+		}
+		String text = editing ? inlineText : valueText(handle);
+		int tx = bx + Math.max(3, (bw - font.width(text)) / 2);
+		int ty = by + Math.max(0, (bh - font.lineHeight) / 2);
+		if (editing && inlineSelectionAll && !text.isEmpty()) {
+			int sw = Math.min(bw - 6, font.width(text));
+			g.fill(tx - 1, ty - 1, tx + sw + 1, ty + font.lineHeight, 0x904C8FD8);
+		}
+		g.drawString(font, Component.literal(text), tx, ty, editing || active ? 0xFFFFFFFF : textColor, false);
+		if (editing && !inlineSelectionAll && (System.currentTimeMillis() / 450L) % 2L == 0L) {
+			int caret = Mth.clamp(inlineCaret, 0, text.length());
+			int cx = tx + font.width(text.substring(0, caret));
+			if (caret < text.length()) {
+				g.fill(cx, ty - 1, cx + 1, ty + font.lineHeight, 0xFFFFFFFF);
+			} else {
+				g.fill(cx, ty + font.lineHeight, cx + Math.max(4, font.width("_")), ty + font.lineHeight + 1, 0xFFFFFFFF);
+			}
+		}
+	}
+
+	private void beginInlineEdit(Handle handle) {
+		editingHandle = handle;
+		inlineText = valueText(handle);
+		inlineCaret = inlineText.length();
+		inlineSelectionAll = true;
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc != null && mc.screen != null) {
+			mc.screen.setFocused(this);
+		}
+		setFocused(true);
+	}
+
+	private boolean commitInlineEdit() {
+		if (editingHandle != null) {
+			try {
+				float v = Float.parseFloat(inlineText.trim());
+				if (Float.isFinite(v)) {
+					applyTypedValue(editingHandle, v);
+				}
+			} catch (NumberFormatException ignored) {
+			}
+		}
+		editingHandle = null;
+		inlineSelectionAll = false;
+		setFocused(false);
+		return true;
+	}
+
+	@Override
+	public void setFocused(boolean focused) {
+		if (!focused && editingHandle != null) {
+			commitInlineEdit();
+		} else {
+			super.setFocused(focused);
+		}
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (editingHandle != null && event != null) {
+			int key = event.key();
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				return commitInlineEdit();
+			}
+			if (key == GLFW.GLFW_KEY_ESCAPE) {
+				editingHandle = null;
+				inlineSelectionAll = false;
+				setFocused(false);
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
+				inlineSelectionAll = false;
+				int len = inlineText.length();
+				inlineCaret = switch (key) {
+					case GLFW.GLFW_KEY_HOME -> 0;
+					case GLFW.GLFW_KEY_END -> len;
+					case GLFW.GLFW_KEY_LEFT -> Math.max(0, inlineCaret - 1);
+					default -> Math.min(len, inlineCaret + 1);
+				};
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
+				try {
+					float current = inlineText.isBlank() ? (editingHandle == Handle.START ? getStart() : getEnd()) : Float.parseFloat(inlineText.trim());
+					float delta = step > 0.0f ? step : 0.1f;
+					current += key == GLFW.GLFW_KEY_UP ? delta : -delta;
+					inlineText = String.format(java.util.Locale.ROOT, "%.1f", roundStep(sanitize(current)));
+					inlineCaret = inlineText.length();
+					inlineSelectionAll = true;
+				} catch (NumberFormatException ignored) {
+				}
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				if (inlineSelectionAll) {
+					inlineText = "";
+					inlineCaret = 0;
+					inlineSelectionAll = false;
+				} else if (inlineCaret > 0 && !inlineText.isEmpty()) {
+					inlineText = inlineText.substring(0, inlineCaret - 1) + inlineText.substring(inlineCaret);
+					inlineCaret--;
+				}
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_DELETE) {
+				if (inlineSelectionAll) {
+					inlineText = "";
+					inlineCaret = 0;
+					inlineSelectionAll = false;
+				} else if (inlineCaret < inlineText.length()) {
+					inlineText = inlineText.substring(0, inlineCaret) + inlineText.substring(inlineCaret + 1);
+				}
+				return true;
+			}
+			String s = inlineNumberKeyText(key);
+			if (s != null) {
+				if (inlineSelectionAll) {
+					inlineText = "";
+					inlineCaret = 0;
+					inlineSelectionAll = false;
+				}
+				inlineText = inlineText.substring(0, inlineCaret) + s + inlineText.substring(inlineCaret);
+				inlineCaret += s.length();
+				return true;
+			}
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	private static String inlineNumberKeyText(int key) {
+		if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9) {
+			return Integer.toString(key - GLFW.GLFW_KEY_0);
+		}
+		if (key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_9) {
+			return Integer.toString(key - GLFW.GLFW_KEY_KP_0);
+		}
+		if (key == GLFW.GLFW_KEY_PERIOD || key == GLFW.GLFW_KEY_KP_DECIMAL) {
+			return ".";
+		}
+		if (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT) {
+			return "-";
+		}
+		return null;
+	}
+
+	private static void drawKnob(GuiGraphics g, int x, int y, int w, int h, boolean active, boolean hot) {
+		int bg;
+		if (!active) {
+			bg = 0x605A626B;
+		} else if (hot) {
+			bg = 0xFF73BCFF;
+		} else {
+			bg = GlassyTheme.ACCENT;
+		}
 		g.fill(x, y, x + w, y + h, bg);
-		g.renderOutline(x, y, w, h, 0xFF000000);
+		g.renderOutline(x, y, w, h, active ? 0xCC9FD5FF : 0x40808080);
 	}
 
 	@Override

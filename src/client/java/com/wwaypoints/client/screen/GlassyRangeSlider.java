@@ -17,7 +17,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 	}
 
 	private final float min;
-	private final float max;
+	private final float baseMax;
 	private final float step;
 	private final float exponent;
 
@@ -73,7 +73,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 	) {
 		super(x, y, w, h, Component.empty());
 		this.min = min;
-		this.max = Math.max(min + 0.001f, max);
+		this.baseMax = Math.max(min + 0.001f, max);
 		this.step = Math.max(0.0f, step);
 		this.exponent = exponent > 0.0f ? exponent : 1.0f;
 		this.startGetter = Objects.requireNonNull(startGetter, "startGetter");
@@ -86,19 +86,27 @@ public final class GlassyRangeSlider extends AbstractWidget {
 
 	private float getStart() {
 		Float v = startGetter.get();
-		return sanitize(v != null ? v : 0.0f);
+		return sanitizeValue(v != null ? v : 0.0f);
 	}
 
 	private float getEnd() {
 		Float v = endGetter.get();
-		return sanitize(v != null ? v : 0.0f);
+		return sanitizeValue(v != null ? v : 0.0f);
 	}
 
-	private float sanitize(float v) {
+	private float sanitizeValue(float v) {
 		if (!Float.isFinite(v)) {
 			return min;
 		}
-		return Mth.clamp(v, min, max);
+		return Math.max(min, v);
+	}
+
+	private float sliderMax() {
+		return Math.max(baseMax, Math.max(getStart(), getEnd()));
+	}
+
+	private float clampToSlider(float v) {
+		return Mth.clamp(sanitizeValue(v), min, sliderMax());
 	}
 
 	private float roundStep(float v) {
@@ -109,6 +117,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 	}
 
 	private float toT(float v) {
+		float max = sliderMax();
 		float vv = Mth.clamp((v - min) / (max - min), 0.0f, 1.0f);
 		if (exponent == 1.0f) {
 			return vv;
@@ -117,6 +126,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 	}
 
 	private float fromT(float t) {
+		float max = sliderMax();
 		float tt = Mth.clamp(t, 0.0f, 1.0f);
 		if (exponent != 1.0f) {
 			tt = (float) Math.pow(tt, exponent);
@@ -141,7 +151,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 	private float valueForMouse(double mx) {
 		double t = 1.0 - ((mx - trackX()) / Math.max(1.0, trackW()));
 		float v = fromT((float) t);
-		return roundStep(sanitize(v));
+		return roundStep(clampToSlider(v));
 	}
 
 	private Handle pickHandle(double mx) {
@@ -171,7 +181,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 	private void applyTypedValue(Handle handle, float value) {
 		float start = getStart();
 		float end = getEnd();
-		float next = roundStep(sanitize(value));
+		float next = roundStep(sanitizeValue(value));
 		if (handle == Handle.START) {
 			start = Math.max(next, end);
 		} else if (handle == Handle.END) {
@@ -200,7 +210,10 @@ public final class GlassyRangeSlider extends AbstractWidget {
 		if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y())) {
 			Handle boxHandle = handleForValueBox(event.x(), event.y());
 			if (boxHandle != null) {
-				if (doubleClick || editingHandle == null) {
+				if (editingHandle != null && editingHandle != boxHandle) {
+					commitInlineEdit();
+					beginInlineEdit(boxHandle);
+				} else if (doubleClick || editingHandle == null) {
 					beginInlineEdit(boxHandle);
 				}
 				return true;
@@ -439,7 +452,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 					float current = inlineText.isBlank() ? (editingHandle == Handle.START ? getStart() : getEnd()) : Float.parseFloat(inlineText.trim());
 					float delta = step > 0.0f ? step : 0.1f;
 					current += key == GLFW.GLFW_KEY_UP ? delta : -delta;
-					inlineText = String.format(java.util.Locale.ROOT, "%.1f", roundStep(sanitize(current)));
+					inlineText = String.format(java.util.Locale.ROOT, "%.1f", roundStep(sanitizeValue(current)));
 					inlineCaret = inlineText.length();
 					inlineSelectionAll = true;
 				} catch (NumberFormatException ignored) {

@@ -611,15 +611,23 @@ private long lastDirtyAtMs;
 	}
 
 	private void applyDefaultLabelPreset(Waypoint waypoint, WwConfig.TypeDefaults defaults) {
-		if (waypoint == null || defaults == null || defaults.defaultLabelPresetId == null || defaults.defaultLabelPresetId.isBlank()) {
+		if (waypoint == null || defaults == null) {
 			return;
 		}
-		if (LabelPresetStore.findById(defaults.defaultLabelPresetId) == null) {
+		String presetId = defaults.defaultLabelPresetId;
+		if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {
+			presetId = LabelPresetStore.defaultPresetId();
+			defaults.defaultLabelPresetId = presetId;
+			wWaypointsClient.saveConfig();
+		}
+		if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {
 			return;
 		}
-		waypoint.setSourcePresetId(defaults.defaultLabelPresetId);
+		waypoint.setSourcePresetId(presetId);
 		waypoint.clearLabelComposition();
 		waypoint.clearLabelGlobals();
+		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
 	}
 
 	private void loadFoldedGroupsForCurrentContext() {
@@ -1949,7 +1957,7 @@ private long lastDirtyAtMs;
 			detailsScrollTop,
 			Math.max(0, detailsScrollWidth),
 			btnH,
-			LabelPresetStore.myPresets(),
+			LabelPresetStore.visiblePresets(),
 			currentSourcePreset(),
 			this::labelPresetDropdownText,
 			this::applyPresetToCurrentSelection,
@@ -7080,6 +7088,17 @@ private long lastDirtyAtMs;
 			}
 		} else if (selected != null) {
 			presetId = effectiveSourcePresetId(selected);
+		} else {
+			WwConfig.TypeDefaults defaults = createDraftDefaults != null ? createDraftDefaults : quickDefaultsForType(Waypoint.Type.NORMAL);
+			if (defaults != null && defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()) {
+				presetId = defaults.defaultLabelPresetId;
+			}
+			if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {
+				presetId = LabelPresetStore.defaultPresetId();
+				if (createDraftDefaults != null) {
+					createDraftDefaults.defaultLabelPresetId = presetId;
+				}
+			}
 		}
 		return presetId != null ? LabelPresetStore.findById(presetId) : null;
 	}
@@ -7101,8 +7120,8 @@ private long lastDirtyAtMs;
 				return defaults.defaultLabelPresetId;
 			}
 		}
-		List<LabelPreset> all = LabelPresetStore.myPresets();
-		if (!all.isEmpty()) return all.get(0).id;
+		String fallback = LabelPresetStore.defaultPresetId();
+		if (fallback != null && !fallback.isBlank()) return fallback;
 		return null;
 	}
 
@@ -7352,6 +7371,15 @@ private long lastDirtyAtMs;
 				return;
 			}
 			targets.add(selected);
+		}
+		if (selected == null && (bulkSelection == null || bulkSelection.isEmpty())) {
+			WwConfig.TypeDefaults d = createDraftDefaults();
+			if (d != null) {
+				d.defaultLabelPresetId = preset.id;
+				createDraftTouched = true;
+			}
+			updateActionButtons();
+			return;
 		}
 		if (targets.isEmpty()) return;
 		pushUndoState();

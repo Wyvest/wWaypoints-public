@@ -636,6 +636,12 @@ public class WaypointStorage {
 			} catch (Exception ignored) {
 			}
 		}
+		if (obj.has("pendingBlockIconResolution")) {
+			try {
+				waypoint.setPendingBlockIconResolution(obj.get("pendingBlockIconResolution").getAsBoolean());
+			} catch (Exception ignored) {
+			}
+		}
 		if (obj.has("labelComposition") && obj.get("labelComposition").isJsonObject()) {
 			try {
 				LabelComposition comp = GSON.fromJson(obj.get("labelComposition"), LabelComposition.class);
@@ -901,6 +907,9 @@ public class WaypointStorage {
 			LabelGlobals wpGlobals = waypoint.getLabelGlobals();
 			if (sourcePresetId != null && !sourcePresetId.isBlank()) {
 				obj.addProperty("sourcePresetId", sourcePresetId);
+				if (waypoint.hasPendingBlockIconResolution()) {
+					obj.addProperty("pendingBlockIconResolution", true);
+				}
 				LabelComposition presetComp = LabelPresetStore.getCompositionForPresetId(sourcePresetId);
 				LabelGlobals presetGlobals = LabelPresetStore.getGlobalsForPresetId(sourcePresetId);
 				if (wpComp != null && (presetComp == null || !LabelCompositions.equals(wpComp, presetComp))) {
@@ -910,6 +919,9 @@ public class WaypointStorage {
 					obj.add("labelGlobals", GSON.toJsonTree(wpGlobals));
 				}
 			} else {
+				if (waypoint.hasPendingBlockIconResolution()) {
+					obj.addProperty("pendingBlockIconResolution", true);
+				}
 				if (wpComp != null) {
 					obj.add("labelComposition", GSON.toJsonTree(wpComp));
 				}

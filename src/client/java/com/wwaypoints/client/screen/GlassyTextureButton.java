@@ -20,6 +20,7 @@ public final class GlassyTextureButton extends AbstractWidget {
    private final int textureSize;
    private final int iconPadding;
    private boolean pressedVisual;
+   private boolean accentSquare;
 
    public GlassyTextureButton(
       int x, int y, int w, int h, Component accessibleLabel, Supplier<Identifier> textureSupplier, int textureSize, int iconPadding, Runnable onPress
@@ -29,6 +30,15 @@ public final class GlassyTextureButton extends AbstractWidget {
       this.textureSupplier = textureSupplier;
       this.textureSize = Math.max(1, textureSize);
       this.iconPadding = Math.max(0, iconPadding);
+   }
+
+   public GlassyTextureButton withAccentSquare() {
+      this.accentSquare = true;
+      return this;
+   }
+
+   public boolean prefersSquareControl() {
+      return this.accentSquare;
    }
 
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
@@ -63,7 +73,10 @@ public final class GlassyTextureButton extends AbstractWidget {
       int h = this.getHeight();
       int bg;
       int border;
-      if (!this.active) {
+      if (this.accentSquare && this.active) {
+         bg = this.pressedVisual && this.isHovered ? 0x802A88E8 : (this.isHovered ? 0x66396FB3 : 0x402B5F9F);
+         border = 0xFF4DA3FF;
+      } else if (!this.active) {
          bg = 402653184;
          border = 687865855;
       } else if (this.pressedVisual && this.isHovered) {
@@ -90,7 +103,7 @@ public final class GlassyTextureButton extends AbstractWidget {
          int drawSize = this.textureSize;
          int ix = x + (w - drawSize) / 2;
          int iy = y + (h - drawSize) / 2;
-         int tint = !this.active ? 0xFF5E6772 : (this.isHovered ? -11756801 : 0xFF8A93A0);
+         int tint = this.accentSquare && this.active ? 0xFFEAF6FF : (!this.active ? 0xFF5E6772 : (this.isHovered ? -11756801 : 0xFF8A93A0));
          g.pose().pushMatrix();
          g.pose().translate(ix, iy);
          g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0.0F, 0.0F, this.textureSize, this.textureSize, this.textureSize, this.textureSize, tint);

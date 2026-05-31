@@ -20,9 +20,9 @@ import java.util.List;
 import java.util.Locale;
 
 public final class PresetLibraryScreen extends Screen {
-	private static final int BASE_PANEL_W = 520;
-	private static final int BASE_PANEL_H = 320;
-	private static final int PAD = 8;
+	private static final int BASE_PANEL_W = 720;
+	private static final int BASE_PANEL_H = 420;
+	private static final int PAD = 12;
 	private static final int HEADER_H = 24;
 	private static final int TAB_H = 20;
 	private static final int ROW_H = 22;
@@ -84,8 +84,8 @@ public final class PresetLibraryScreen extends Screen {
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 
-		panelW = Math.min(BASE_PANEL_W, Math.max(360, this.width - 36));
-		panelH = Math.min(BASE_PANEL_H, Math.max(240, this.height - 36));
+		panelW = Math.min(BASE_PANEL_W, Math.max(560, this.width - 56));
+		panelH = Math.min(BASE_PANEL_H, Math.max(320, this.height - 56));
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
 		tabX = panelX + PAD;
@@ -123,8 +123,10 @@ public final class PresetLibraryScreen extends Screen {
 		rebuildRows();
 
 		int y = listY + 1;
-		int actionW = 62;
-		int actionX = listX + listW - actionW - 5;
+		int actionW = 72;
+		int toggleW = 44;
+		int actionX = listX + listW - actionW - 8;
+		int toggleX = actionX - toggleW - 8;
 
 		if (activeTab == Tab.MY_PRESETS) {
 			for (LabelPreset preset : myRows) {
@@ -150,6 +152,17 @@ public final class PresetLibraryScreen extends Screen {
 					GlassyButton.Style.DANGER
 				);
 				addRenderableWidget(del);
+				GlassyToggle visible = new GlassyToggle(
+					toggleX, y + 5, toggleW, 12,
+					() -> captured != null && captured.visibleInLists,
+					v -> {
+						if (captured != null && captured.id != null) {
+							LabelPresetStore.setVisibleInLists(captured.id, v != null && v);
+							captured.visibleInLists = v != null && v;
+						}
+					}
+				);
+				addRenderableWidget(visible);
 				y += ROW_H;
 			}
 		} else {
@@ -171,21 +184,10 @@ public final class PresetLibraryScreen extends Screen {
 		}
 
 		int doneW = 80;
-		if (activeTab == Tab.MY_PRESETS) {
-			addRenderableWidget(new GlassyButton(panelX + PAD, panelY + panelH - PAD - BUTTON_H, 92, BUTTON_H, Component.literal("Create New"), this::createNewPreset, true));
-		}
 		addRenderableWidget(new GlassyButton(panelX + panelW - PAD - doneW, panelY + panelH - PAD - BUTTON_H, doneW, BUTTON_H, Component.literal("Done"), () -> {
 			commitInlineRename();
 			if (this.minecraft != null) this.minecraft.setScreen(parent);
 		}, true));
-	}
-
-	private void createNewPreset() {
-		LabelPreset preset = LabelPresetStore.createDefaultTextPreset("New Preset");
-		activeTab = Tab.MY_PRESETS;
-		editingPresetId = preset != null ? preset.id : null;
-		draggingPresetId = null;
-		this.init();
 	}
 
 	private void rebuildRows() {
@@ -262,11 +264,12 @@ public final class PresetLibraryScreen extends Screen {
 		g.pose().pushMatrix();
 		g.pose().scale(screenScale, screenScale);
 		g.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
-		g.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
-		g.fill(panelX, panelY, panelX + panelW, panelY + panelH, GlassyTheme.PANEL_BG);
+		g.fill(panelX - 8, panelY - 8, panelX + panelW + 8, panelY + panelH + 8, 0xE80B0D10);
+		g.renderOutline(panelX - 8, panelY - 8, panelW + 16, panelH + 16, 0x80606A75);
+		g.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x70101010);
 		g.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
 		g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, GlassyTheme.PANEL_HEADER_BG);
-		g.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, GlassyTheme.TEXT);
+		g.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 5, GlassyTheme.TEXT);
 		renderTabs(g, mx, my);
 		if (activeTab == Tab.DISCOVER) {
 			boolean searchHovered = mx >= listX && mx <= listX + listW && my >= tabY + tabH + 5 && my <= tabY + tabH + 5 + SEARCH_H;
@@ -274,13 +277,17 @@ public final class PresetLibraryScreen extends Screen {
 			g.fill(listX, tabY + tabH + 5, listX + listW, tabY + tabH + 5 + SEARCH_H, 0x40181818);
 			g.renderOutline(listX, tabY + tabH + 5, listW, SEARCH_H, searchFocused ? GlassyTheme.ACCENT_DIM : (searchHovered ? GlassyTheme.CONTROL_BORDER_HOVER : GlassyTheme.PANEL_BORDER));
 		}
-		g.fill(listX, listY, listX + listW, listY + listH, GlassyTheme.CONTROL_BG_DISABLED);
-		g.renderOutline(listX, listY, listW, listH, GlassyTheme.PANEL_BORDER);
+		g.fill(listX, listY, listX + listW, listY + listH, 0x48101010);
+		g.renderOutline(listX, listY, listW, listH, 0x664F5964);
+		if (activeTab == Tab.MY_PRESETS) {
+			g.drawString(this.font, Component.literal("Visible"), listX + listW - 132, listY - 13, GlassyTheme.TEXT_SUBTLE, false);
+		}
 
 		int x = listX + 7;
 		int y = listY + 1;
-		int actionW = 62;
-		int nameW = Math.max(40, listW - actionW - 22);
+		int actionW = 72;
+		int toggleW = 44;
+		int nameW = Math.max(40, listW - actionW - toggleW - 42);
 		if (activeTab == Tab.MY_PRESETS) {
 			List<LabelPreset> presets = myRows;
 			if (presets.isEmpty()) {
@@ -294,12 +301,15 @@ public final class PresetLibraryScreen extends Screen {
 				if (bg != 0) {
 					g.fill(listX + 1, y, listX + listW - 1, y + ROW_H, bg);
 				}
+				if (preset != null && !preset.visibleInLists) {
+					g.fill(listX + 1, y, listX + listW - 1, y + ROW_H, 0x22000000);
+				}
 				if (!dragging && (preset == null || preset.id == null || !preset.id.equals(editingPresetId))) {
 					String label = LabelPresetStore.displayNameWithState(preset);
 					if (this.font.width(label) > nameW) {
 						label = this.font.plainSubstrByWidth(label, nameW - this.font.width("...")) + "...";
 					}
-					g.drawString(this.font, Component.literal(label), x, y + 7, GlassyTheme.TEXT, false);
+					g.drawString(this.font, Component.literal(label), x, y + 7, preset != null && preset.visibleInLists ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
 				}
 				y += ROW_H;
 			}
@@ -406,14 +416,15 @@ public final class PresetLibraryScreen extends Screen {
 			}
 			return true;
 		}
-		if (scaled.button() == 0 && doubleClick && activeTab == Tab.MY_PRESETS && scaled.x() >= listX && scaled.x() < listX + listW - 72 && scaled.y() >= listY && scaled.y() <= listY + listH) {
+		int rowNameRight = listX + listW - 132;
+		if (scaled.button() == 0 && doubleClick && activeTab == Tab.MY_PRESETS && scaled.x() >= listX && scaled.x() < rowNameRight && scaled.y() >= listY && scaled.y() <= listY + listH) {
 			int idx = (int)((scaled.y() - listY - 1) / ROW_H);
 			if (idx >= 0 && idx < myRows.size()) {
 				beginInlineRename(myRows.get(idx));
 				return true;
 			}
 		}
-		if (scaled.button() == 0 && !doubleClick && activeTab == Tab.MY_PRESETS && scaled.x() >= listX && scaled.x() < listX + listW - 72 && scaled.y() >= listY && scaled.y() <= listY + listH) {
+		if (scaled.button() == 0 && !doubleClick && activeTab == Tab.MY_PRESETS && scaled.x() >= listX && scaled.x() < rowNameRight && scaled.y() >= listY && scaled.y() <= listY + listH) {
 			int idx = (int)((scaled.y() - listY - 1) / ROW_H);
 			if (idx >= 0 && idx < myRows.size()) {
 				LabelPreset p = myRows.get(idx);

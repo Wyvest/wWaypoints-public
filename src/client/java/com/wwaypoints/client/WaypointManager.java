@@ -63,6 +63,7 @@ public class WaypointManager {
 		if (type == Waypoint.Type.FOLDER) {
 			foldersById.put(id, new FolderData(id));
 		}
+		wWaypointsClient.applyDefaultsToNewWaypoint(position, waypoint);
 		maybeApplyWaypointMenuSortOnNewWaypoint();
 		return waypoint;
 	}

@@ -171,6 +171,8 @@ public final class LabelCompositions {
       if (a == b) return true;
       if (a == null || b == null) return false;
       return a.visible == b.visible
+         && a.hideWhenNear == b.hideWhenNear
+         && a.showOnlyWhenFacing == b.showOnlyWhenFacing
          && a.source == b.source
          && java.util.Objects.equals(a.iconId, b.iconId)
          && java.util.Objects.equals(a.customIconFile, b.customIconFile)
@@ -187,6 +189,8 @@ public final class LabelCompositions {
       if (a == b) return true;
       if (a == null || b == null) return false;
       return a.visible == b.visible
+         && a.hideWhenNear == b.hideWhenNear
+         && a.showOnlyWhenFacing == b.showOnlyWhenFacing
          && a.capitalizeInitial == b.capitalizeInitial
          && a.squareBackground == b.squareBackground
          && Float.compare(a.offsetX, b.offsetX) == 0
@@ -200,6 +204,8 @@ public final class LabelCompositions {
       if (a == b) return true;
       if (a == null || b == null) return false;
       return a.visible == b.visible
+         && a.hideWhenNear == b.hideWhenNear
+         && a.showOnlyWhenFacing == b.showOnlyWhenFacing
          && a.source == b.source
          && java.util.Objects.equals(a.literalText, b.literalText)
          && Float.compare(a.offsetX, b.offsetX) == 0
@@ -213,7 +219,10 @@ public final class LabelCompositions {
       if (a == b) return true;
       if (a == null || b == null) return false;
       return a.visible == b.visible
+         && a.hideWhenNear == b.hideWhenNear
+         && a.showOnlyWhenFacing == b.showOnlyWhenFacing
          && a.alwaysShow == b.alwaysShow
+         && a.shortenDistance == b.shortenDistance
          && a.nearFadeBlocks == b.nearFadeBlocks
          && Float.compare(a.offsetX, b.offsetX) == 0
          && Float.compare(a.offsetY, b.offsetY) == 0
@@ -226,6 +235,8 @@ public final class LabelCompositions {
       if (a == b) return true;
       if (a == null || b == null) return false;
       return a.visible == b.visible
+         && a.hideWhenNear == b.hideWhenNear
+         && a.showOnlyWhenFacing == b.showOnlyWhenFacing
          && a.type == b.type
          && Float.compare(a.offsetX, b.offsetX) == 0
          && Float.compare(a.offsetY, b.offsetY) == 0
@@ -300,6 +311,8 @@ public final class LabelCompositions {
       } else {
          IconElement n = new IconElement();
          n.visible = e.visible;
+         n.hideWhenNear = e.hideWhenNear;
+         n.showOnlyWhenFacing = e.showOnlyWhenFacing;
          n.source = e.source;
          n.iconId = e.iconId;
          n.customIconFile = e.customIconFile;
@@ -320,6 +333,8 @@ public final class LabelCompositions {
       } else {
          TextElement n = new TextElement();
          n.visible = e.visible;
+         n.hideWhenNear = e.hideWhenNear;
+         n.showOnlyWhenFacing = e.showOnlyWhenFacing;
          n.source = e.source;
          n.literalText = e.literalText;
          n.offsetX = e.offsetX;
@@ -337,7 +352,10 @@ public final class LabelCompositions {
       } else {
          DistanceElement n = new DistanceElement();
          n.visible = e.visible;
+         n.hideWhenNear = e.hideWhenNear;
+         n.showOnlyWhenFacing = e.showOnlyWhenFacing;
          n.alwaysShow = e.alwaysShow;
+         n.shortenDistance = e.shortenDistance;
          n.nearFadeBlocks = e.nearFadeBlocks;
          n.offsetX = e.offsetX;
          n.offsetY = e.offsetY;
@@ -354,6 +372,8 @@ public final class LabelCompositions {
       } else {
          ShapeElement n = new ShapeElement();
          n.visible = e.visible;
+         n.hideWhenNear = e.hideWhenNear;
+         n.showOnlyWhenFacing = e.showOnlyWhenFacing;
          n.type = e.type;
          n.offsetX = e.offsetX;
          n.offsetY = e.offsetY;

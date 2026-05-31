@@ -86,6 +86,8 @@ public final class WaypointOverlayLabelRenderer {
 	// only affect proportions within the label.
 	private static final double MIN_FORWARD_DEPTH = 1e-3;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
+	private static final float LAYER_FACING_FADE_ANGLE_DEG = 5.0F;
+	private static final float LAYER_FACING_HIDE_ANGLE_DEG = 9.0F;
 	private static final int DISTANCE_NEAR_FADE_START_BLOCKS = 20;
 	private static final int DISTANCE_NEAR_FADE_END_BLOCKS = 16;
 	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
@@ -388,6 +390,18 @@ public final class WaypointOverlayLabelRenderer {
 		float fade = (float) ((distanceBlocks - DISTANCE_NEAR_FADE_END_BLOCKS)
 			/ (double) (DISTANCE_NEAR_FADE_START_BLOCKS - DISTANCE_NEAR_FADE_END_BLOCKS));
 		return Mth.clamp(fade, 0.0f, 1.0f);
+	}
+
+	private static float layerHideWhenNearAlpha(double distanceBlocks) {
+		if (distanceBlocks >= DISTANCE_NEAR_FADE_START_BLOCKS) {
+			return 1.0F;
+		}
+		if (distanceBlocks <= DISTANCE_NEAR_FADE_END_BLOCKS) {
+			return 0.0F;
+		}
+		float fade = (float)((distanceBlocks - DISTANCE_NEAR_FADE_END_BLOCKS)
+			/ (double)(DISTANCE_NEAR_FADE_START_BLOCKS - DISTANCE_NEAR_FADE_END_BLOCKS));
+		return Mth.clamp(fade, 0.0F, 1.0F);
 	}
 
 	public static void clearSpriteCache() {
@@ -805,7 +819,8 @@ public final class WaypointOverlayLabelRenderer {
 					showDistance,
 					sx,
 					sy,
-					labelFovScaleMul
+					labelFovScaleMul,
+					cameraFacingDot(camRot, worldX - camPos.x, worldY - camPos.y, worldZ - camPos.z)
 				);
 			}
 		}
@@ -842,7 +857,8 @@ public final class WaypointOverlayLabelRenderer {
 				showDistance,
 				screenX,
 				screenY,
-				1.0f
+				1.0f,
+				1.0F
 			);
 		}
 
@@ -865,7 +881,8 @@ public final class WaypointOverlayLabelRenderer {
 			boolean showDistance,
 			float screenX,
 			float screenY,
-			float fovScaleMul
+			float fovScaleMul,
+			float angleDotProduct
 		) {
 			int bgAlpha = alphaPercentToAlpha(cfg.labelOpacityPercent, 255);
 			int bgA = Mth.clamp(Math.round(bgAlpha * alphaMul), 0, 255);
@@ -879,18 +896,19 @@ public final class WaypointOverlayLabelRenderer {
 			labelType = Waypoint.LabelType.INITIAL;
 		}
 
-		if (labelType == Waypoint.LabelType.STYLIST) {
+		boolean presetBackedStyle = labelType == Waypoint.LabelType.STYLIST || wp.hasSourcePresetId() || wp.hasLabelComposition();
+		if (presetBackedStyle) {
 			LabelComposition comp = LabelPresetStore.effectiveComposition(wp, cfg);
 			if (comp != null) {
 				LabelGlobals globals = LabelPresetStore.effectiveGlobals(wp);
 				float effectiveIconScale = globals != null ? globals.totalScale : iconScale;
-				drawLabelComposition(g, font, mc, cfg, comp, wp, camDistance, alphaMul, effectiveIconScale, screenX, screenY, fovScaleMul, 1.0F);
+				drawLabelComposition(g, font, mc, cfg, comp, wp, camDistance, alphaMul, effectiveIconScale, screenX, screenY, fovScaleMul, angleDotProduct);
 				return;
 			}
 		}
 
-		if (labelType == Waypoint.LabelType.STYLIST && cfg.defaultLabelComposition != null) {
-			drawLabelComposition(g, font, mc, cfg, cfg.defaultLabelComposition, wp, camDistance, alphaMul, iconScale, screenX, screenY, fovScaleMul, 1.0F);
+		if (presetBackedStyle && cfg.defaultLabelComposition != null) {
+			drawLabelComposition(g, font, mc, cfg, cfg.defaultLabelComposition, wp, camDistance, alphaMul, iconScale, screenX, screenY, fovScaleMul, angleDotProduct);
 			return;
 		}
 
@@ -1325,6 +1343,22 @@ public final class WaypointOverlayLabelRenderer {
 		return true;
 	}
 
+	private static float cameraFacingDot(Quaternionf camRot, double dx, double dy, double dz) {
+		double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		if (!(len > 1.0E-6) || camRot == null) {
+			return 1.0F;
+		}
+		double qx = -camRot.x;
+		double qy = -camRot.y;
+		double qz = -camRot.z;
+		double qw = camRot.w;
+		double tx = 2.0 * (qy * dz - qz * dy);
+		double ty = 2.0 * (qz * dx - qx * dz);
+		double tz = 2.0 * (qx * dy - qy * dx);
+		double vz = dz + qw * tz + (qx * ty - qy * tx);
+		return Mth.clamp((float)(-vz / len), -1.0F, 1.0F);
+	}
+
 	public static float computeFinalScalePublic(float userScale, double camDistance, float compTotalPx) {
 		return computeFinalScale(userScale, camDistance, compTotalPx, null);
 	}
@@ -1486,6 +1520,30 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
+	private static boolean getElHideWhenNear(Object el) {
+		if (el instanceof IconElement ie) {
+			return ie.hideWhenNear;
+		} else if (el instanceof TextElement te) {
+			return te.hideWhenNear;
+		} else if (el instanceof DistanceElement de) {
+			return de.hideWhenNear;
+		} else {
+			return el instanceof ShapeElement se && se.hideWhenNear;
+		}
+	}
+
+	private static boolean getElShowOnlyWhenFacing(Object el) {
+		if (el instanceof IconElement ie) {
+			return ie.showOnlyWhenFacing;
+		} else if (el instanceof TextElement te) {
+			return te.showOnlyWhenFacing;
+		} else if (el instanceof DistanceElement de) {
+			return de.showOnlyWhenFacing;
+		} else {
+			return el instanceof ShapeElement se && se.showOnlyWhenFacing;
+		}
+	}
+
 	private static float getElOffsetX(Object el) {
 		if (el instanceof IconElement ie) {
 			return ie.offsetX;
@@ -1563,6 +1621,10 @@ public final class WaypointOverlayLabelRenderer {
 	}
 
 	public static CompositionLayout layoutLabelComposition(Font font, WwConfig cfg, LabelComposition comp, Waypoint wp, int distBlocks) {
+		return layoutLabelComposition(font, cfg, comp, wp, distBlocks, distBlocks);
+	}
+
+	private static CompositionLayout layoutLabelComposition(Font font, WwConfig cfg, LabelComposition comp, Waypoint wp, int distBlocks, double exactDistanceBlocks) {
 		if (font == null || cfg == null || comp == null) {
 			return new CompositionLayout(new ArrayList<>(), 0.0F);
 		}
@@ -1578,7 +1640,7 @@ public final class WaypointOverlayLabelRenderer {
 			if (!isElVisible(el)) {
 				continue;
 			}
-			PendingCompositionElement measured = measureLayoutElement(el, kind, idx, font, cfg, wp, distBlocks);
+			PendingCompositionElement measured = measureLayoutElement(el, kind, idx, font, cfg, wp, distBlocks, exactDistanceBlocks);
 			if (measured != null) {
 				pending.add(measured);
 			}
@@ -1642,7 +1704,7 @@ public final class WaypointOverlayLabelRenderer {
 		return new CompositionLayout(elements, totalH);
 	}
 
-	private static PendingCompositionElement measureLayoutElement(Object el, String kind, int idx, Font font, WwConfig cfg, Waypoint wp, int distBlocks) {
+	private static PendingCompositionElement measureLayoutElement(Object el, String kind, int idx, Font font, WwConfig cfg, Waypoint wp, int distBlocks, double exactDistanceBlocks) {
 		if (el == null) {
 			return null;
 		}
@@ -1681,7 +1743,7 @@ public final class WaypointOverlayLabelRenderer {
 			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, "", true, 0, 0, false, 1.0F, 0.0F, 0.0F);
 		}
 
-		String text = textForLayoutElement(el, kind, wp, distBlocks);
+		String text = textForLayoutElement(el, kind, wp, distBlocks, exactDistanceBlocks);
 		if (text == null) {
 			text = "";
 		}
@@ -1884,8 +1946,11 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
-	private static String textForLayoutElement(Object el, String kind, Waypoint wp, int distBlocks) {
+	private static String textForLayoutElement(Object el, String kind, Waypoint wp, int distBlocks, double exactDistanceBlocks) {
 		if ("distance".equals(kind)) {
+			if (el instanceof DistanceElement de && !de.shortenDistance) {
+				return formatDistanceLong(exactDistanceBlocks);
+			}
 			return wp != null ? wp.getDistanceLabel(distBlocks) : distBlocks + "m";
 		}
 		if ("text".equals(kind) && el instanceof TextElement te) {
@@ -1921,6 +1986,28 @@ public final class WaypointOverlayLabelRenderer {
 		} else {
 			return 1.0F;
 		}
+	}
+
+	private static String formatDistanceLong(double exactDistanceBlocks) {
+		double d = Math.max(0.0, Double.isFinite(exactDistanceBlocks) ? exactDistanceBlocks : 0.0);
+		if (d < 20.0) {
+			return String.format(Locale.ROOT, "[%.2fm]", d);
+		}
+		return "[" + Math.round(d) + "m]";
+	}
+
+	private static float computeFacingOnlyAlpha(Object el, float dotProduct) {
+		if (!getElShowOnlyWhenFacing(el)) {
+			return 1.0F;
+		}
+		float angleDeg = (float)Math.toDegrees(Math.acos(Mth.clamp(dotProduct, -1.0F, 1.0F)));
+		if (angleDeg >= LAYER_FACING_HIDE_ANGLE_DEG) {
+			return 0.0F;
+		}
+		if (angleDeg <= LAYER_FACING_FADE_ANGLE_DEG) {
+			return 1.0F;
+		}
+		return 1.0F - (angleDeg - LAYER_FACING_FADE_ANGLE_DEG) / Math.max(1.0F, LAYER_FACING_HIDE_ANGLE_DEG - LAYER_FACING_FADE_ANGLE_DEG);
 	}
 
 	private static int shadowArgb(WwConfig cfg, int waypointColorRgb, int textA, int shadowOpPct) {
@@ -2070,7 +2157,7 @@ public final class WaypointOverlayLabelRenderer {
 		float userScale = Mth.clamp(globalIconScale, 0.05F, 20.0F);
 		int distanceBlocks = (int)Math.round(exactDistanceBlocks);
 		int waypointColor = wp != null ? wp.getColor() & 0xFFFFFF : 0xFFFFFF;
-		CompositionLayout layout = layoutLabelComposition(font, cfg, comp, wp, distanceBlocks);
+		CompositionLayout layout = layoutLabelComposition(font, cfg, comp, wp, distanceBlocks, exactDistanceBlocks);
 		if (layout.elements.isEmpty()) {
 			return;
 		}
@@ -2096,7 +2183,8 @@ public final class WaypointOverlayLabelRenderer {
 		for (CompositionElementLayout elementLayout : layout.elements) {
 			if (elementLayout != null) {
 				Object el = elementLayout.element;
-				float angleAlphaMul = computeAngleAlpha(getElAngleVisibility(el), angleDotProduct);
+				float nearAlphaMul = !composerPreview && getElHideWhenNear(el) ? layerHideWhenNearAlpha(exactDistanceBlocks) : 1.0F;
+				float angleAlphaMul = computeAngleAlpha(getElAngleVisibility(el), angleDotProduct) * computeFacingOnlyAlpha(el, angleDotProduct) * nearAlphaMul;
 				float elAlpha = alphaMul * angleAlphaMul;
 				if (elAlpha <= 0.0F) continue;
 				ElementStyle style = getElStyle(el);
@@ -2248,7 +2336,7 @@ public final class WaypointOverlayLabelRenderer {
 		float maskInnerW = innerW;
 		float maskInnerH = innerH;
 		if (type != ShapeElement.Type.TRIANGLE && maskInnerW > 0.0F && maskInnerH > 0.0F) {
-			float overlap = Math.min(SHAPE_MASK_EDGE_OVERLAP_PX, Math.max(0.0F, Math.min(w - maskInnerW, h - maskInnerH) * 0.25F));
+			float overlap = 0.0F;
 			maskInnerW = Math.max(0.0F, maskInnerW - overlap * 2.0F);
 			maskInnerH = Math.max(0.0F, maskInnerH - overlap * 2.0F);
 		}

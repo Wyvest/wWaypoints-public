@@ -19,6 +19,8 @@ public final class LabelPreset {
 	public int formatVersion = 1;
 	public long createdAtMs;
 	public long lastModifiedMs;
+	/** Whether this preset should appear in regular preset pickers. The library always shows it. */
+	public boolean visibleInLists = true;
 
 	public LabelPreset() {
 	}

@@ -30,7 +30,7 @@ public final class LabelGlobals {
 
 	// Universal anchor-based scaling: define target size in pixels at specific distances. The
 	// renderer interpolates between adjacent anchors in log-distance space. Each preset has its
-	// own array so Small/Medium/Big can produce wildly different curves with the same engine.
+	// own array so built-in presets can produce wildly different curves with the same engine.
 	public static final int[] DEFAULT_ANCHOR_DISTANCES = new int[]{1, 5, 20, 100, 1000, 10000, 100000};
 	public int[] scaleAnchorDistances = DEFAULT_ANCHOR_DISTANCES.clone();
 	public int[] scaleAnchorSizes = new int[]{26, 18, 11, 7, 5, 4, 4};

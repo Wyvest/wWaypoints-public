@@ -6,7 +6,10 @@ import net.fabricmc.api.Environment;
 @Environment(EnvType.CLIENT)
 public class DistanceElement {
    public boolean visible = true;
+   public boolean hideWhenNear = true;
+   public boolean showOnlyWhenFacing = false;
    public boolean alwaysShow = true;
+   public boolean shortenDistance = true;
    public int nearFadeBlocks = 20;
    public float offsetX = 0.0F;
    public float offsetY = 0.0F;

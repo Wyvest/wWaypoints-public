@@ -2,10 +2,15 @@ package com.wwaypoints.importers.xaero;
 
 import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.screen.CustomIconPickerScreen;
 import com.wwaypoints.client.screen.GlassyButton;
 import com.wwaypoints.client.screen.GlassyDropdown;
+import com.wwaypoints.client.screen.GlassyIconButton;
 import com.wwaypoints.client.screen.GlassyTheme;
 import com.wwaypoints.client.screen.GlassyToggle;
+import com.wwaypoints.client.screen.IconPickerScreen;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -18,6 +23,7 @@ import org.lwjgl.glfw.GLFW;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.ArrayList;
 import java.util.concurrent.CompletableFuture;
 
 public final class XaeroImportScreen extends Screen {
@@ -47,6 +53,13 @@ public final class XaeroImportScreen extends Screen {
 	private XaeroWaypointImporter.DuplicateMode duplicateMode = XaeroWaypointImporter.DuplicateMode.SKIP;
 	private boolean createImportedFolder = true;
 	private String importedFolderName = "Xaero Import";
+	private boolean addBlockDisplays;
+	private String selectedLabelPresetId = "";
+	private XaeroWaypointImporter.IconMode iconMode = XaeroWaypointImporter.IconMode.INITIAL;
+	private XaeroWaypointImporter.BlockIconMode blockIconMode = XaeroWaypointImporter.BlockIconMode.WAYPOINT_BLOCK;
+	private String fixedBlockIconId = "minecraft:grass_block";
+	private String customIconFile = "";
+	private XaeroWaypointImporter.LabelHeightSource labelHeightSource = XaeroWaypointImporter.LabelHeightSource.PRESET;
 
 	private List<XaeroWaypointImporter.Profile> profiles = List.of();
 	private int selectedProfileIndex = -1;
@@ -60,12 +73,20 @@ public final class XaeroImportScreen extends Screen {
 	private int listY;
 	private int listW;
 	private int listH;
+	private int optionsX;
+	private int optionsY;
+	private int optionsW;
+	private int optionsH;
 
-	private int groupRowX;
-	private int groupRowY;
-	private int groupRowW;
+	private final List<RowLabel> rowLabels = new ArrayList<>();
+	private int addBlockTipX;
+	private int addBlockTipY;
+	private int addBlockTipW;
+	private int addBlockTipH;
 
 	private GlassyButton importButton;
+
+	private record RowLabel(String text, int x, int y) {}
 
 	public XaeroImportScreen(Screen parent) {
 		super(Component.literal("Import Xaero Minimap Waypoints"));
@@ -75,6 +96,8 @@ public final class XaeroImportScreen extends Screen {
 	@Override
 	protected void init() {
 		this.clearWidgets();
+		rowLabels.clear();
+		addBlockTipX = addBlockTipY = addBlockTipW = addBlockTipH = 0;
 		GlassyDropdown.closeAnyMenu();
 		Minecraft mc = Minecraft.getInstance();
 		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
@@ -82,16 +105,27 @@ public final class XaeroImportScreen extends Screen {
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
+		normalizePresetSelection();
 
 		int margin = 16;
+		LabelPreset selectedPreset = LabelPresetStore.findById(selectedLabelPresetId);
+		boolean presetHasIcon = XaeroWaypointImporter.presetHasVisibleIcon(selectedPreset);
+		int optionsRows = 5
+			+ (createImportedFolder ? 1 : 0)
+			+ 1
+			+ (presetHasIcon ? 1 : 0)
+			+ (presetHasIcon && iconMode == XaeroWaypointImporter.IconMode.BLOCK ? 1 : 0)
+			+ (presetHasIcon && iconMode == XaeroWaypointImporter.IconMode.BLOCK && blockIconMode == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL ? 1 : 0)
+			+ (presetHasIcon && iconMode == XaeroWaypointImporter.IconMode.CUSTOM ? 1 : 0);
 		int desiredH = HEADER_H
 			+ PAD
-			+ (ROW_H * 3) + (GAP * 2)
-			+ 110
+			+ 28
+			+ (ROW_H * optionsRows) + (GAP * Math.max(0, optionsRows - 1))
+			+ 148
 			+ GAP + 14
 			+ GAP + ROW_H
 			+ PAD;
-		panelW = Math.min(560, Math.max(420, this.width - margin * 2));
+		panelW = Math.min(760, Math.max(560, this.width - margin * 2));
 		panelH = Math.min(Math.max(1, this.height - margin * 2), Math.max(320, desiredH));
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
@@ -103,8 +137,17 @@ public final class XaeroImportScreen extends Screen {
 		int x = panelX + pad;
 		int y = panelY + HEADER_H + 8;
 		int w = panelW - pad * 2;
+		optionsX = x;
+		optionsY = y;
+		optionsW = w;
+		y += 28;
+		x = optionsX + 12;
+		w = Math.max(1, optionsW - 24);
+		int labelW = 150;
+		int controlX = x + labelW;
+		int controlW = Math.max(160, w - labelW);
 
-		GlassyDropdown<ImportSource> sourceDd = new GlassyDropdown<>(x, y, w, rowH,
+		GlassyDropdown<ImportSource> sourceDd = new GlassyDropdown<>(controlX, y, controlW, rowH,
 			List.of(ImportSource.CURRENT_WORLD, ImportSource.OTHER_WORLDS),
 			importSource,
 			v -> v == ImportSource.OTHER_WORLDS ? "Import from other worlds" : "Import from current world",
@@ -115,50 +158,147 @@ public final class XaeroImportScreen extends Screen {
 			}
 		);
 		addRenderableWidget(sourceDd);
+		rowLabels.add(new RowLabel("Source", x, y + 6));
 		y += rowH + gap;
 
-		GlassyDropdown<XaeroWaypointImporter.DuplicateMode> dupDd = new GlassyDropdown<>(x, y, w, rowH,
+		GlassyDropdown<XaeroWaypointImporter.DuplicateMode> dupDd = new GlassyDropdown<>(controlX, y, controlW, rowH,
 			List.of(XaeroWaypointImporter.DuplicateMode.SKIP, XaeroWaypointImporter.DuplicateMode.OVERWRITE_EXISTING),
 			duplicateMode,
 			v -> v == XaeroWaypointImporter.DuplicateMode.OVERWRITE_EXISTING ? "Duplicates: Overwrite existing" : "Duplicates: Skip duplicates",
 			v -> duplicateMode = v != null ? v : XaeroWaypointImporter.DuplicateMode.SKIP
 		);
 		addRenderableWidget(dupDd);
+		rowLabels.add(new RowLabel("Duplicates", x, y + 6));
 		y += rowH + gap;
 
-		groupRowX = x;
-		groupRowY = y;
-		groupRowW = w;
-
-		int labelW = 96;
 		int toggleW = 44;
 		int toggleH = 14;
-		int fieldGap = 6;
-		int fieldX = x + labelW + fieldGap;
-		int fieldW = Math.max(80, w - labelW - fieldGap - toggleW - fieldGap);
-		int toggleX = fieldX + fieldW + fieldGap;
-
-		EditBox groupName = new EditBox(this.font, fieldX, y, fieldW, rowH, Component.literal("Folder name"));
-		groupName.setValue(importedFolderName != null ? importedFolderName : "Xaero Import");
-		groupName.setHint(Component.literal("Folder name"));
-		groupName.setResponder(v -> importedFolderName = v != null ? v.trim() : "");
-		groupName.visible = true;
-		groupName.active = createImportedFolder;
-		addRenderableWidget(groupName);
-
+		int toggleX = controlX + controlW - toggleW;
 		GlassyToggle groupToggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH,
 			() -> createImportedFolder,
 			v -> {
 				createImportedFolder = v != null && v;
-				groupName.active = createImportedFolder;
+				init();
 			}
 		);
 		addRenderableWidget(groupToggle);
+		rowLabels.add(new RowLabel("Import to Folder", x, y + 6));
 		y += rowH + gap;
 
-		listX = x;
-		listY = y;
-		listW = w;
+		if (createImportedFolder) {
+			EditBox groupName = new EditBox(this.font, controlX, y, controlW, rowH, Component.literal("Folder name"));
+			groupName.setValue(importedFolderName != null && !importedFolderName.isBlank() ? importedFolderName : "Xaero Import");
+			groupName.setHint(Component.literal("Xaero Import"));
+			groupName.setResponder(v -> importedFolderName = v != null ? v.trim() : "");
+			addRenderableWidget(groupName);
+			rowLabels.add(new RowLabel("Folder Name", x, y + 6));
+			y += rowH + gap;
+		}
+
+		GlassyToggle blockDisplaysToggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH,
+			() -> addBlockDisplays,
+			v -> addBlockDisplays = v != null && v
+		);
+		addRenderableWidget(blockDisplaysToggle);
+		rowLabels.add(new RowLabel("Add Block Displays", x, y + 6));
+		addBlockTipX = x;
+		addBlockTipY = y;
+		addBlockTipW = w;
+		addBlockTipH = rowH;
+		y += rowH + gap;
+
+		List<LabelPreset> presets = visiblePresetChoices(selectedPreset);
+		GlassyDropdown<LabelPreset> presetDd = new GlassyDropdown<>(controlX, y, controlW, rowH,
+			presets,
+			selectedPreset,
+			p -> LabelPresetStore.displayName(p),
+			p -> {
+				if (p != null && p.id != null) {
+					selectedLabelPresetId = p.id;
+				}
+				init();
+			}
+		);
+		addRenderableWidget(presetDd);
+		rowLabels.add(new RowLabel("Label Preset", x, y + 6));
+		y += rowH + gap;
+
+		GlassyDropdown<XaeroWaypointImporter.LabelHeightSource> heightDd = new GlassyDropdown<>(controlX, y, controlW, rowH,
+			List.of(XaeroWaypointImporter.LabelHeightSource.PRESET, XaeroWaypointImporter.LabelHeightSource.XAERO),
+			labelHeightSource,
+			v -> v == XaeroWaypointImporter.LabelHeightSource.XAERO ? "Xaero height (1.0)" : "Preset height",
+			v -> labelHeightSource = v != null ? v : XaeroWaypointImporter.LabelHeightSource.PRESET
+		);
+		addRenderableWidget(heightDd);
+		rowLabels.add(new RowLabel("Label Height Source", x, y + 6));
+		y += rowH + gap;
+
+		if (presetHasIcon) {
+			GlassyDropdown<XaeroWaypointImporter.IconMode> iconModeDd = new GlassyDropdown<>(controlX, y, controlW, rowH,
+				List.of(XaeroWaypointImporter.IconMode.INITIAL, XaeroWaypointImporter.IconMode.BLOCK, XaeroWaypointImporter.IconMode.CUSTOM),
+				iconMode,
+				v -> switch (v != null ? v : XaeroWaypointImporter.IconMode.INITIAL) {
+					case INITIAL -> "Initial";
+					case BLOCK -> "Block";
+					case CUSTOM -> "Custom image for all";
+				},
+				v -> {
+					iconMode = v != null ? v : XaeroWaypointImporter.IconMode.INITIAL;
+					init();
+				}
+			);
+			addRenderableWidget(iconModeDd);
+			rowLabels.add(new RowLabel("Icon Source", x, y + 6));
+			y += rowH + gap;
+
+			if (iconMode == XaeroWaypointImporter.IconMode.BLOCK) {
+				GlassyDropdown<XaeroWaypointImporter.BlockIconMode> blockModeDd = new GlassyDropdown<>(controlX, y, controlW, rowH,
+					List.of(XaeroWaypointImporter.BlockIconMode.WAYPOINT_BLOCK, XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL),
+					blockIconMode,
+					v -> v == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL ? "Set block for all" : "Use waypoint block",
+					v -> {
+						blockIconMode = v != null ? v : XaeroWaypointImporter.BlockIconMode.WAYPOINT_BLOCK;
+						init();
+					}
+				);
+				addRenderableWidget(blockModeDd);
+				rowLabels.add(new RowLabel("Block Mode", x, y + 6));
+				y += rowH + gap;
+
+				if (blockIconMode == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL) {
+					GlassyIconButton blockBtn = new GlassyIconButton(controlX, y, controlW, rowH, () -> {
+						if (this.minecraft != null) {
+							this.minecraft.setScreen(new IconPickerScreen(this, id -> {
+								if (id != null && !id.isBlank()) fixedBlockIconId = id;
+								this.minecraft.setScreen(this);
+								init();
+							}, false, null));
+						}
+					}, () -> fixedBlockIconId, () -> Component.literal(fixedBlockIconId));
+					addRenderableWidget(blockBtn);
+					rowLabels.add(new RowLabel("Block", x, y + 6));
+					y += rowH + gap;
+				}
+			} else if (iconMode == XaeroWaypointImporter.IconMode.CUSTOM) {
+				GlassyButton customBtn = new GlassyButton(controlX, y, controlW, rowH, Component.literal(customIconFile == null || customIconFile.isBlank() ? "Choose custom image" : customIconFile), () -> {
+					if (this.minecraft != null) {
+						this.minecraft.setScreen(new CustomIconPickerScreen(this, name -> {
+							customIconFile = name != null ? name : "";
+							this.minecraft.setScreen(this);
+							init();
+						}, customIconFile));
+					}
+				});
+				addRenderableWidget(customBtn);
+				rowLabels.add(new RowLabel("Custom Image", x, y + 6));
+				y += rowH + gap;
+			}
+		}
+		optionsH = Math.max(1, y - optionsY - gap + 14);
+
+		listX = optionsX;
+		listY = y + 8;
+		listW = optionsW;
 		int btnH = rowH;
 		int buttonsY = panelY + panelH - pad - btnH;
 		int statusH = 14;
@@ -229,22 +369,48 @@ public final class XaeroImportScreen extends Screen {
 	}
 
 	private void normalizeSelection() {
-		if (scan == null || profiles == null || profiles.isEmpty()) {
-			if (importButton != null) importButton.active = false;
-			return;
-		}
-		if (importSource == ImportSource.CURRENT_WORLD) {
-			if (importButton != null) importButton.active = XaeroWaypointImporter.resolveCurrentSessionProfile(scan) != null;
-			return;
-		}
-		if (selectedProfileIndex < 0 || selectedProfileIndex >= profiles.size()) {
+		if (scan != null && profiles != null && !profiles.isEmpty() && importSource == ImportSource.OTHER_WORLDS
+			&& (selectedProfileIndex < 0 || selectedProfileIndex >= profiles.size())) {
 			selectedProfileIndex = 0;
 		}
-		if (importButton != null) importButton.active = selectedProfileIndex >= 0 && selectedProfileIndex < profiles.size();
+		if (importButton != null) importButton.active = importValidationMessage() == null;
+	}
+
+	private void normalizePresetSelection() {
+		LabelPreset preset = LabelPresetStore.findById(selectedLabelPresetId);
+		if (preset == null) {
+			preset = LabelPresetStore.defaultPreset();
+		}
+		if (preset == null) {
+			List<LabelPreset> presets = LabelPresetStore.myPresets();
+			preset = presets.isEmpty() ? null : presets.get(0);
+		}
+		selectedLabelPresetId = preset != null && preset.id != null ? preset.id : "";
+	}
+
+	private List<LabelPreset> visiblePresetChoices(LabelPreset selected) {
+		ArrayList<LabelPreset> presets = new ArrayList<>(LabelPresetStore.visiblePresets());
+		if (selected != null && selected.id != null) {
+			boolean present = false;
+			for (LabelPreset p : presets) {
+				if (p != null && selected.id.equals(p.id)) {
+					present = true;
+					break;
+				}
+			}
+			if (!present) presets.add(0, selected);
+		}
+		return presets;
 	}
 
 	private void startImport() {
 		if (scan == null || scanning) return;
+		String invalid = importValidationMessage();
+		if (invalid != null) {
+			status = invalid;
+			normalizeSelection();
+			return;
+		}
 		wWaypointsClient.saveWaypoints();
 
 		XaeroWaypointImporter.Profile sourceProfile;
@@ -257,6 +423,7 @@ public final class XaeroImportScreen extends Screen {
 		} else {
 			if (selectedProfileIndex < 0 || selectedProfileIndex >= profiles.size()) {
 				status = "Select a world folder first.";
+				normalizeSelection();
 				return;
 			}
 			sourceProfile = profiles.get(selectedProfileIndex);
@@ -269,9 +436,18 @@ public final class XaeroImportScreen extends Screen {
 			XaeroWaypointImporter.ImportResult res = XaeroWaypointImporter.importIntoCurrentWorld(
 				scan,
 				sourceProfile,
-				duplicateMode,
-				createImportedFolder,
-				importedFolderName
+				new XaeroWaypointImporter.ImportOptions(
+					duplicateMode,
+					createImportedFolder,
+					importedFolderName,
+					addBlockDisplays,
+					selectedLabelPresetId,
+					iconMode,
+					blockIconMode,
+					fixedBlockIconId,
+					customIconFile,
+					labelHeightSource
+				)
 			);
 			Minecraft.getInstance().execute(() -> {
 				scanning = false;
@@ -304,26 +480,27 @@ public final class XaeroImportScreen extends Screen {
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
 
-		int x0 = panelX - 6;
-		int x1 = panelX + panelW + 6;
-		int y0 = panelY - 6;
-		int y1 = panelY + panelH;
-		guiGraphics.fill(x0, y0, x1, y1, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, GlassyTheme.PANEL_BORDER);
+		int x0 = panelX - 8;
+		int x1 = panelX + panelW + 8;
+		int y0 = panelY - 8;
+		int y1 = panelY + panelH + 8;
+		guiGraphics.fill(x0, y0, x1, y1, 0xE80B0D10);
+		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, 0x80606A75);
 		guiGraphics.fill(x0, y0, x1, panelY + HEADER_H, GlassyTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 2, GlassyTheme.TEXT);
 
-		if (groupRowW > 0) {
-			guiGraphics.fill(groupRowX, groupRowY, groupRowX + groupRowW, groupRowY + ROW_H, 0x14000000);
-			guiGraphics.hLine(groupRowX, groupRowX + groupRowW, groupRowY, 0x22000000);
-			guiGraphics.hLine(groupRowX, groupRowX + groupRowW, groupRowY + ROW_H, 0x22000000);
-			guiGraphics.drawString(this.font, Component.literal("Folder"), groupRowX + 2, groupRowY + 6, GlassyTheme.TEXT, false);
+		renderSection(guiGraphics, optionsX, optionsY, optionsW, optionsH, "Import Options");
+
+		for (RowLabel row : rowLabels) {
+			if (row != null && row.text() != null) {
+				guiGraphics.drawString(this.font, Component.literal(row.text()), row.x(), row.y(), GlassyTheme.TEXT, false);
+			}
 		}
 
-		guiGraphics.fill(listX, listY, listX + listW, listY + listH, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(listX, listY, listW, listH, GlassyTheme.PANEL_BORDER);
-		guiGraphics.fill(listX, listY, listX + listW, listY + LIST_HEADER_H, GlassyTheme.PANEL_HEADER_BG);
-		guiGraphics.hLine(listX, listX + listW, listY + LIST_HEADER_H, GlassyTheme.ACCENT_DIM);
+		guiGraphics.fill(listX, listY, listX + listW, listY + listH, 0x48101010);
+		guiGraphics.renderOutline(listX, listY, listW, listH, 0x664F5964);
+		guiGraphics.fill(listX, listY, listX + listW, listY + LIST_HEADER_H, 0x5012161C);
+		guiGraphics.hLine(listX + 8, listX + listW - 8, listY + LIST_HEADER_H, GlassyTheme.ACCENT_DIM);
 		String listTitle = importSource == ImportSource.OTHER_WORLDS ? "Select a Xaero world folder" : "Current world folder";
 		guiGraphics.drawString(this.font, Component.literal(listTitle), listX + LIST_CONTENT_PAD_X, listY + 6, GlassyTheme.TEXT_MUTED, false);
 
@@ -335,11 +512,93 @@ public final class XaeroImportScreen extends Screen {
 
 		if (status != null && !status.isBlank()) {
 			guiGraphics.drawString(this.font, Component.literal(status), panelX + PAD + 2, panelY + panelH - PAD - ROW_H - GAP - 14, GlassyTheme.TEXT_SUBTLE, false);
+		} else {
+			String invalid = importValidationMessage();
+			if (invalid != null) {
+				guiGraphics.drawString(this.font, Component.literal(invalid), panelX + PAD + 2, panelY + panelH - PAD - ROW_H - GAP - 14, 0xFFE0B36A, false);
+			}
 		}
 
 		super.render(guiGraphics, mx, my, delta);
 		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		renderTooltipIfNeeded(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
+	}
+
+	private void renderSection(GuiGraphics g, int x, int y, int w, int h, String title) {
+		g.fill(x, y, x + w, y + h, 0x48101010);
+		g.renderOutline(x, y, w, h, 0x664F5964);
+		g.drawString(this.font, Component.literal(title), x + 8, y + 6, GlassyTheme.ACCENT, false);
+		g.hLine(x + 8, x + w - 8, y + 20, 0x554F5964);
+	}
+
+	private String importValidationMessage() {
+		if (scanning) return "Scanning Xaero folders...";
+		if (scan == null) return "Scan for Xaero waypoint folders first.";
+		if (importSource == ImportSource.CURRENT_WORLD) {
+			if (XaeroWaypointImporter.resolveCurrentSessionProfile(scan) == null) {
+				return "No Xaero folder matched this world. Pick 'other worlds' or rescan.";
+			}
+		} else {
+			if (profiles == null || profiles.isEmpty()) {
+				return "No Xaero world folders found.";
+			}
+			if (selectedProfileIndex < 0 || selectedProfileIndex >= profiles.size()) {
+				return "Select a world folder to import waypoints from.";
+			}
+		}
+		LabelPreset preset = LabelPresetStore.findById(selectedLabelPresetId);
+		if (preset == null) return "Select a label preset.";
+		if (XaeroWaypointImporter.presetHasVisibleIcon(preset)) {
+			if (iconMode == XaeroWaypointImporter.IconMode.CUSTOM && (customIconFile == null || customIconFile.isBlank())) {
+				return "Choose a custom image before importing.";
+			}
+			if (iconMode == XaeroWaypointImporter.IconMode.BLOCK
+				&& blockIconMode == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL
+				&& (fixedBlockIconId == null || fixedBlockIconId.isBlank())) {
+				return "Choose a block icon before importing.";
+			}
+		}
+		return null;
+	}
+
+	private void renderTooltipIfNeeded(GuiGraphics g, int mouseX, int mouseY) {
+		if (addBlockTipW <= 0) return;
+		if (mouseX < addBlockTipX || mouseX > addBlockTipX + addBlockTipW || mouseY < addBlockTipY || mouseY > addBlockTipY + addBlockTipH) return;
+		String text = "Shows a block marker at the waypoint position while keeping the imported label visible.";
+		List<String> lines = wrapTooltip(text, 310);
+		int tw = 12;
+		for (String line : lines) {
+			tw = Math.max(tw, this.font.width(line) + 12);
+		}
+		int th = 8 + lines.size() * (this.font.lineHeight + 2);
+		int tx = Math.min(this.width - tw - 8, Math.max(8, mouseX + 10));
+		int ty = Math.min(this.height - th - 8, mouseY + 12);
+		g.fill(tx, ty, tx + tw, ty + th, 0xF0120B1D);
+		g.renderOutline(tx, ty, tw, th, GlassyTheme.ACCENT_DIM);
+		int lineY = ty + 5;
+		for (String line : lines) {
+			g.drawString(this.font, Component.literal(line), tx + 6, lineY, GlassyTheme.TEXT, false);
+			lineY += this.font.lineHeight + 2;
+		}
+	}
+
+	private List<String> wrapTooltip(String text, int maxWidth) {
+		ArrayList<String> lines = new ArrayList<>();
+		String remaining = text != null ? text.trim() : "";
+		while (!remaining.isEmpty()) {
+			if (this.font.width(remaining) <= maxWidth) {
+				lines.add(remaining);
+				break;
+			}
+			String slice = this.font.plainSubstrByWidth(remaining, maxWidth);
+			int breakAt = slice.lastIndexOf(' ');
+			if (breakAt <= 0) breakAt = Math.max(1, slice.length());
+			lines.add(remaining.substring(0, breakAt).trim());
+			remaining = remaining.substring(Math.min(remaining.length(), breakAt)).trim();
+		}
+		if (lines.isEmpty()) lines.add("");
+		return lines;
 	}
 
 	private void renderCurrentWorldInfo(GuiGraphics g) {
@@ -352,6 +611,8 @@ public final class XaeroImportScreen extends Screen {
 		XaeroWaypointImporter.Profile p = XaeroWaypointImporter.resolveCurrentSessionProfile(scan);
 		if (p == null) {
 			g.drawString(this.font, Component.literal("No matching Xaero folder found for this session."), x, y, 0xFFDD6B6B, false);
+			y += 14;
+			g.drawString(this.font, Component.literal("Switch Source to other worlds, then select a folder from the list."), x, y, GlassyTheme.TEXT_SUBTLE, false);
 			return;
 		}
 		g.drawString(this.font, Component.literal("Source: " + p.displayName()), x, y, GlassyTheme.TEXT_SUBTLE, false);
@@ -373,6 +634,10 @@ public final class XaeroImportScreen extends Screen {
 	}
 
 	private void renderProfiles(GuiGraphics g, int mouseX, int mouseY) {
+		if (profiles == null || profiles.isEmpty()) {
+			g.drawString(this.font, Component.literal("No Xaero world folders found. Use Rescan after joining/loading a world."), listX + LIST_CONTENT_PAD_X, listY + LIST_HEADER_H + LIST_CONTENT_PAD_Y, GlassyTheme.TEXT_SUBTLE, false);
+			return;
+		}
 		int totalH = profiles.size() * LIST_ROW_H;
 		int maxScroll = Math.max(0, totalH - (listH - (LIST_HEADER_H + LIST_CONTENT_PAD_Y)));
 		listScroll = Mth.clamp(listScroll, 0, maxScroll);

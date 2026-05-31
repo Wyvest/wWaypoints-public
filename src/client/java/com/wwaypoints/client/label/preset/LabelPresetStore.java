@@ -209,11 +209,68 @@ public final class LabelPresetStore {
 			}
 			save();
 		}
+		boolean changed = removeRetiredDevPresetCopies();
+		changed |= installMissingDefaultPresets();
+		changed |= orderDefaultInstalledFirst();
+		if (changed) {
+			save();
+		}
+	}
+
+	private static boolean installMissingDefaultPresets() {
+		boolean changed = false;
+		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
+			BuiltInPresets.Definition def = BuiltInPresets.find(bid);
+			if (def == null || findByDisplayNameNoLoad(def.displayName()) != null) continue;
+			useBuiltInNoSave(bid);
+			changed = true;
+		}
+		return changed;
+	}
+
+	private static boolean removeRetiredDevPresetCopies() {
+		boolean changed = false;
+		for (int i = MY_PRESETS.size() - 1; i >= 0; i--) {
+			LabelPreset p = MY_PRESETS.get(i);
+			if (p == null) {
+				MY_PRESETS.remove(i);
+				changed = true;
+				continue;
+			}
+			String name = p.name != null ? p.name.trim() : "";
+			String bid = p.builtInId != null ? p.builtInId.trim() : "";
+			if (BuiltInPresets.RETIRED_BUILTIN_IDS.contains(bid)
+				|| name.equalsIgnoreCase("Small")
+				|| name.equalsIgnoreCase("Medium")
+				|| name.equalsIgnoreCase("Big")) {
+				MY_PRESETS.remove(i);
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	private static boolean orderDefaultInstalledFirst() {
+		boolean changed = false;
+		int insertAt = 0;
+		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
+			BuiltInPresets.Definition def = BuiltInPresets.find(bid);
+			LabelPreset preset = def != null ? findByDisplayNameNoLoad(def.displayName()) : null;
+			if (preset == null) continue;
+			int current = MY_PRESETS.indexOf(preset);
+			if (current >= 0 && current != insertAt) {
+				MY_PRESETS.remove(current);
+				MY_PRESETS.add(insertAt, preset);
+				changed = true;
+			}
+			insertAt++;
+		}
+		return changed;
 	}
 
 	/**
-	 * One-shot wipe: clears every saved My Preset and reinstalls the current shipping defaults
-	 * (Small/Medium/Big). Called by the {@code presetsMigratedToSizes} flag in WwConfig.
+	 * One-shot wipe: clears every saved My Preset and reinstalls the current shipping defaults.
+	 * Called by the {@code presetsMigratedToSizes} flag in WwConfig.
 	 */
 	public static synchronized void resetToShippingDefaults() {
 		ensureLoaded();
@@ -225,9 +282,9 @@ public final class LabelPresetStore {
 	}
 
 	/**
-	 * Targeted, NON-destructive migration: walks My Presets and, for any entry tagged with a
-	 * built-in id (default.small / default.medium / default.big), overwrites ONLY its scale-curve
-	 * fields with the current shipping values. Composition and per-element scales are left alone.
+	 * Targeted, NON-destructive migration: walks My Presets and, for any entry matching a
+	 * current built-in, overwrites ONLY its scale-curve fields with the current shipping values.
+	 * Composition and per-element scales are left alone.
 	 */
 	public static synchronized void retuneScaleCurvesFromBuiltIns() {
 		ensureLoaded();
@@ -315,9 +372,53 @@ public final class LabelPresetStore {
 		return false;
 	}
 
+	private static LabelPreset findByDisplayNameNoLoad(String name) {
+		if (name == null || name.isBlank()) return null;
+		for (LabelPreset p : MY_PRESETS) {
+			if (p != null && p.name != null && name.trim().equalsIgnoreCase(p.name.trim())) return p;
+		}
+		return null;
+	}
+
 	public static synchronized List<LabelPreset> myPresets() {
 		ensureLoaded();
 		return new ArrayList<>(MY_PRESETS);
+	}
+
+	public static synchronized List<LabelPreset> visiblePresets() {
+		ensureLoaded();
+		ArrayList<LabelPreset> out = new ArrayList<>();
+		for (LabelPreset p : MY_PRESETS) {
+			if (p != null && p.visibleInLists) {
+				out.add(p);
+			}
+		}
+		return out;
+	}
+
+	public static synchronized boolean setVisibleInLists(String presetId, boolean visible) {
+		ensureLoaded();
+		LabelPreset p = findById(presetId);
+		if (p == null) return false;
+		p.visibleInLists = visible;
+		p.lastModifiedMs = System.currentTimeMillis();
+		save();
+		return true;
+	}
+
+	public static synchronized LabelPreset defaultPreset() {
+		ensureLoaded();
+		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
+			BuiltInPresets.Definition def = BuiltInPresets.find(bid);
+			LabelPreset preset = def != null ? findByDisplayNameNoLoad(def.displayName()) : null;
+			if (preset != null) return preset;
+		}
+		return MY_PRESETS.isEmpty() ? null : MY_PRESETS.get(0);
+	}
+
+	public static synchronized String defaultPresetId() {
+		LabelPreset preset = defaultPreset();
+		return preset != null ? preset.id : "";
 	}
 
 	public static synchronized LabelPreset findById(String id) {
@@ -376,8 +477,8 @@ public final class LabelPresetStore {
 	}
 
 	public static synchronized LabelPreset createDefaultTextPreset(String name) {
-		LabelComposition composition = BuiltInPresets.compositionFor("default.text");
-		LabelGlobals globals = BuiltInPresets.globalsFor("default.text");
+		LabelComposition composition = BuiltInPresets.compositionFor("builtin.text");
+		LabelGlobals globals = BuiltInPresets.globalsFor("builtin.text");
 		return saveAsNew(name, composition, globals);
 	}
 
@@ -530,6 +631,7 @@ public final class LabelPresetStore {
 		LabelPreset target = findById(presetId);
 		if (target == null) return false;
 		MY_PRESETS.removeIf(p -> presetId.equals(p.id));
+		bootstrapDefaultsIfEmpty();
 		save();
 		return true;
 	}

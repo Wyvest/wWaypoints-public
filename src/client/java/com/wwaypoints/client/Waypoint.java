@@ -138,6 +138,8 @@ public class Waypoint {
 	private LabelComposition labelComposition;
 	/** Customized per-waypoint label globals snapshot; null means use source preset/default. */
 	private LabelGlobals labelGlobals;
+	/** Import-time marker: resolve this waypoint's stylist icon from the world block when its dimension is loaded. */
+	private boolean pendingBlockIconResolution;
 
 	// Render caches (not persisted)
 	private transient String cachedName;
@@ -528,6 +530,18 @@ public class Waypoint {
 
 	public void clearLabelGlobals() {
 		this.labelGlobals = null;
+	}
+
+	public boolean hasPendingBlockIconResolution() {
+		return pendingBlockIconResolution;
+	}
+
+	public void setPendingBlockIconResolution(boolean pendingBlockIconResolution) {
+		this.pendingBlockIconResolution = pendingBlockIconResolution;
+	}
+
+	public void clearPendingBlockIconResolution() {
+		this.pendingBlockIconResolution = false;
 	}
 
 	public int getX() {

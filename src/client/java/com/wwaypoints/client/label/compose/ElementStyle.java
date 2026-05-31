@@ -13,8 +13,8 @@ public class ElementStyle {
    public boolean coloredFill = false;
    public boolean outlineEnabled = false;
    public int outlineThicknessPixels = 2;
-   public int outlineThicknessPercent = 16;
-   public boolean coloredOutline = false;
+   public int outlineThicknessPercent = 50;
+   public boolean coloredOutline = true;
    public boolean shadowEnabled = true;
    public int shadowOpacityPercent = 70;
 }

@@ -6,6 +6,8 @@ import net.fabricmc.api.Environment;
 @Environment(EnvType.CLIENT)
 public class IconElement {
    public boolean visible = true;
+   public boolean hideWhenNear = false;
+   public boolean showOnlyWhenFacing = false;
    public IconElement.Source source = IconElement.Source.FIRST_LETTER;
    public String iconId = "minecraft:grass_block";
    public String customIconFile = "";

@@ -13,6 +13,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.Locale;
@@ -212,6 +213,29 @@ public final class DefaultsTypeScreen extends Screen {
 			guiGraphics.drawString(this.font, Component.literal("Outline opacity"), outlineOpacity.getX(), outlineOpacity.getY() - 10, 0xFF8FA0B3, false);
 		} else if (fillOpacity != null && fillOpacity.visible && fillOpacity.isMouseOver(mouseX, mouseY)) {
 			guiGraphics.drawString(this.font, Component.literal("Fill opacity"), fillOpacity.getX(), fillOpacity.getY() - 10, 0xFF8FA0B3, false);
+		}
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (event != null && event.button() == 0) {
+			unfocusInlineSliderIfClickOutside(event.x(), event.y());
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	private void unfocusInlineSliderIfClickOutside(double mouseX, double mouseY) {
+		var focused = this.getFocused();
+		if (!(focused instanceof AbstractSliderButton widget) || !widget.visible || !widget.active) {
+			return;
+		}
+		boolean inside = mouseX >= widget.getX()
+			&& mouseX <= widget.getX() + widget.getWidth()
+			&& mouseY >= widget.getY()
+			&& mouseY <= widget.getY() + widget.getHeight();
+		if (!inside) {
+			widget.setFocused(false);
+			this.setFocused(null);
 		}
 	}
 

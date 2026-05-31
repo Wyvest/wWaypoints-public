@@ -6,6 +6,8 @@ import net.fabricmc.api.Environment;
 @Environment(EnvType.CLIENT)
 public class TextElement {
    public boolean visible = true;
+   public boolean hideWhenNear = false;
+   public boolean showOnlyWhenFacing = false;
    public TextElement.Source source = TextElement.Source.WAYPOINT_NAME;
    public String literalText = "";
    public float offsetX = 0.0F;

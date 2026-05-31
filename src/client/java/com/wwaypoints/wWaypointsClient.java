@@ -872,7 +872,18 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		// Sync cfg from the active preset's stored globals so the renderer reads the latest curve
 		// on startup.
-		if (config != null && config.activeLabelPresetId != null) {
+		if (config != null) {
+			com.wwaypoints.client.label.preset.LabelPreset defaultPreset =
+				com.wwaypoints.client.label.preset.LabelPresetStore.defaultPreset();
+			if (defaultPreset != null) {
+				if (config.activeLabelPresetId == null || config.activeLabelPresetId.isBlank()
+					|| com.wwaypoints.client.label.preset.LabelPresetStore.findById(config.activeLabelPresetId) == null) {
+					config.activeLabelPresetId = defaultPreset.id;
+				}
+				repairDefaultLabelPresetId(config.singleWaypointDefaults, defaultPreset.id);
+				repairDefaultLabelPresetId(config.clumpDefaults, defaultPreset.id);
+				repairDefaultLabelPresetId(config.groupDefaults, defaultPreset.id);
+			}
 			com.wwaypoints.client.label.preset.LabelPreset active =
 				com.wwaypoints.client.label.preset.LabelPresetStore.findById(config.activeLabelPresetId);
 			if (active != null && active.globals != null) {
@@ -2392,8 +2403,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		applyFoldedStateFromLoad(currentWorldId, activeDimensionId, loaded);
 		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		sanitizeWaypointMenuNavigationForCurrentContext();
+		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
 		WwConfig cfg = getConfig();
-		if (syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints)) {
+		if (resolvedPendingBlockIcons || syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints)) {
 			saveWaypoints();
 		}
 	}
@@ -2888,6 +2900,16 @@ public class wWaypointsClient implements ClientModInitializer {
 		WwConfigStorage.save(config);
 	}
 
+	private static void repairDefaultLabelPresetId(WwConfig.TypeDefaults defaults, String fallbackPresetId) {
+		if (defaults == null || fallbackPresetId == null || fallbackPresetId.isBlank()) {
+			return;
+		}
+		String id = defaults.defaultLabelPresetId;
+		if (id == null || id.isBlank() || com.wwaypoints.client.label.preset.LabelPresetStore.findById(id) == null) {
+			defaults.defaultLabelPresetId = fallbackPresetId;
+		}
+	}
+
 	public static void resetConfigToDefaults() {
 		config = WwConfigStorage.createDefaultConfig();
 		resetModKeyMappingsToDefaults();
@@ -3001,7 +3023,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		return id != null ? id.toString() : DEFAULT_ICON_ID;
 	}
 
-	private static void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) {
+	public static void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) {
 		if (waypoint == null) {
 			return;
 		}
@@ -3096,6 +3118,23 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		if (pos != null) {
 			waypoint.setIconId(iconIdForWorldBlock(pos));
+		}
+		String presetId = defaults.defaultLabelPresetId;
+		if (presetId == null || presetId.isBlank()
+			|| com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) == null) {
+			presetId = com.wwaypoints.client.label.preset.LabelPresetStore.defaultPresetId();
+			defaults.defaultLabelPresetId = presetId != null ? presetId : "";
+			saveConfig();
+		}
+		if (presetId != null && !presetId.isBlank()
+			&& com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) != null
+			&& waypoint.getType() != Waypoint.Type.TRAP
+			&& waypoint.getType() != Waypoint.Type.FOLDER) {
+			waypoint.setSourcePresetId(presetId);
+			waypoint.clearLabelComposition();
+			waypoint.clearLabelGlobals();
+			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+			waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
 		}
 	}
 
@@ -3205,9 +3244,50 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		waypointManager.replaceAll(mergedWaypoints, mergedTraps, mergedClumps, mergedGroups, mergedFolders);
 		sanitizeWaypointMenuNavigationForCurrentContext();
-		if (migrateLegacyRenderThroughWallsDefaults()) {
+		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
+		if (resolvedPendingBlockIcons || migrateLegacyRenderThroughWallsDefaults()) {
 			saveWaypoints();
 		}
+	}
+
+	private static boolean resolvePendingBlockIconImports() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.level == null) {
+			return false;
+		}
+		boolean changed = false;
+		for (Waypoint waypoint : waypointManager.getInternal()) {
+			if (waypoint == null || !waypoint.hasPendingBlockIconResolution() || waypoint.getPosition() == null) {
+				continue;
+			}
+			if (!mc.level.hasChunkAt(waypoint.getPosition())) {
+				continue;
+			}
+			String iconId = iconIdForWorldBlock(waypoint.getPosition());
+			if (iconId == null || iconId.isBlank()) {
+				continue;
+			}
+			waypoint.setIconId(iconId);
+			waypoint.clearPendingBlockIconResolution();
+			com.wwaypoints.client.label.compose.LabelComposition comp = waypoint.getLabelComposition();
+			if (comp == null && waypoint.getSourcePresetId() != null && !waypoint.getSourcePresetId().isBlank()) {
+				comp = com.wwaypoints.client.label.compose.LabelCompositions.deepCopy(
+					com.wwaypoints.client.label.preset.LabelPresetStore.getCompositionForPresetId(waypoint.getSourcePresetId())
+				);
+			}
+			if (comp != null) {
+				if (comp.icon == null) {
+					comp.icon = new com.wwaypoints.client.label.compose.IconElement();
+				}
+				comp.icon.visible = true;
+				comp.icon.source = com.wwaypoints.client.label.compose.IconElement.Source.BLOCK;
+				comp.icon.iconId = iconId;
+				comp.icon.customIconFile = "";
+				waypoint.setLabelComposition(comp);
+			}
+			changed = true;
+		}
+		return changed;
 	}
 
 	private static boolean migrateLegacyRenderThroughWallsDefaults() {
@@ -3753,6 +3833,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		waypoint.setDisplayMode(dm);
 
 		Waypoint.LabelType lt = (a.labelType != null && a.labelType != Waypoint.LabelType.NONE) ? a.labelType : Waypoint.LabelType.INITIAL;
+		waypoint.clearSourcePresetId();
+		waypoint.clearLabelComposition();
+		waypoint.clearLabelGlobals();
 		if (dm.includesLabel()) {
 			waypoint.setLabelType(lt);
 			waypoint.setShowDistanceOverride(a.showDistance);

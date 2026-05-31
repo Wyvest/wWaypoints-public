@@ -3,7 +3,12 @@ package com.wwaypoints.importers.xaero;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointStorage;
-import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -41,6 +46,49 @@ public final class XaeroWaypointImporter {
 	public enum DuplicateMode {
 		SKIP,
 		OVERWRITE_EXISTING
+	}
+
+	public enum IconMode {
+		INITIAL,
+		BLOCK,
+		CUSTOM
+	}
+
+	public enum BlockIconMode {
+		WAYPOINT_BLOCK,
+		SET_BLOCK_FOR_ALL
+	}
+
+	public enum LabelHeightSource {
+		XAERO,
+		PRESET
+	}
+
+	public record ImportOptions(
+		DuplicateMode duplicateMode,
+		boolean createImportedFolder,
+		String importedFolderName,
+		boolean addBlockDisplays,
+		String labelPresetId,
+		IconMode iconMode,
+		BlockIconMode blockIconMode,
+		String fixedBlockIconId,
+		String customIconFile,
+		LabelHeightSource labelHeightSource
+	) {
+		public ImportOptions normalized() {
+			DuplicateMode dup = duplicateMode != null ? duplicateMode : DuplicateMode.SKIP;
+			String folder = importedFolderName != null && !importedFolderName.trim().isEmpty() ? importedFolderName.trim() : "Xaero Import";
+			LabelPreset preset = LabelPresetStore.findById(labelPresetId);
+			if (preset == null) preset = LabelPresetStore.defaultPreset();
+			String presetId = preset != null ? preset.id : "";
+			IconMode im = iconMode != null ? iconMode : IconMode.INITIAL;
+			BlockIconMode bim = blockIconMode != null ? blockIconMode : BlockIconMode.WAYPOINT_BLOCK;
+			String block = fixedBlockIconId != null && !fixedBlockIconId.isBlank() ? fixedBlockIconId : "minecraft:grass_block";
+			String custom = customIconFile != null ? customIconFile : "";
+			LabelHeightSource height = labelHeightSource != null ? labelHeightSource : LabelHeightSource.PRESET;
+			return new ImportOptions(dup, createImportedFolder, folder, addBlockDisplays, presetId, im, bim, block, custom, height);
+		}
 	}
 
 	public record Profile(Path worldDir, String folderKey, String displayName) {}
@@ -409,6 +457,25 @@ public final class XaeroWaypointImporter {
 		boolean createImportedFolder,
 		String importedFolderName
 	) {
+		return importIntoCurrentWorld(scan, sourceProfile, new ImportOptions(
+			duplicateMode,
+			createImportedFolder,
+			importedFolderName,
+			false,
+			LabelPresetStore.defaultPresetId(),
+			IconMode.INITIAL,
+			BlockIconMode.WAYPOINT_BLOCK,
+			"minecraft:grass_block",
+			"",
+			LabelHeightSource.PRESET
+		));
+	}
+
+	public static ImportResult importIntoCurrentWorld(
+		ScanResult scan,
+		Profile sourceProfile,
+		ImportOptions rawOptions
+	) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null) {
 			return new ImportResult(0, 0, 0, 0);
@@ -419,6 +486,7 @@ public final class XaeroWaypointImporter {
 		if (sourceProfile == null) {
 			return new ImportResult(0, 0, 0, 0);
 		}
+		ImportOptions options = (rawOptions != null ? rawOptions : new ImportOptions(null, true, "Xaero Import", false, null, null, null, null, null, null)).normalized();
 
 		String worldId = getWorldId();
 		if (worldId == null || worldId.isBlank()) {
@@ -434,8 +502,8 @@ public final class XaeroWaypointImporter {
 			"Xaero import: world={} source={} duplicateMode={} folder={}",
 			worldId,
 			sourceProfile.folderKey,
-			duplicateMode,
-			createImportedFolder
+			options.duplicateMode(),
+			options.createImportedFolder()
 		);
 
 		int imported = 0;
@@ -453,7 +521,7 @@ public final class XaeroWaypointImporter {
 			WaypointManager mgr = new WaypointManager();
 			mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 			Waypoint importedFolder = null;
-			String safeFolderName = importedFolderName != null ? importedFolderName.trim() : "";
+			String safeFolderName = options.importedFolderName();
 			if (safeFolderName.isEmpty()) {
 				safeFolderName = "Xaero Import";
 			}
@@ -470,9 +538,9 @@ public final class XaeroWaypointImporter {
 
 				Waypoint existingAt = mgr.getWaypointAt(pos);
 				if (existingAt != null) {
-					if (duplicateMode == DuplicateMode.OVERWRITE_EXISTING && existingAt.getType() == Waypoint.Type.NORMAL) {
-						applyParsedWaypoint(existingAt, wp);
-						if (createImportedFolder) {
+					if (options.duplicateMode() == DuplicateMode.OVERWRITE_EXISTING && existingAt.getType() == Waypoint.Type.NORMAL) {
+						applyParsedWaypoint(existingAt, wp, options, active);
+						if (options.createImportedFolder()) {
 							if (importedFolder == null) {
 								importedFolder = findOrCreateImportedFolder(mgr, safeFolderName);
 							}
@@ -489,8 +557,8 @@ public final class XaeroWaypointImporter {
 
 				int rgb = wp.rgb() != null ? (wp.rgb() & 0xFFFFFF) : 0xFFFFFF;
 				Waypoint created = mgr.createWaypoint(pos, wp.name(), rgb, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
-				applyParsedWaypoint(created, wp);
-				if (createImportedFolder) {
+				applyParsedWaypoint(created, wp, options, active);
+				if (options.createImportedFolder()) {
 					if (importedFolder == null) {
 						importedFolder = findOrCreateImportedFolder(mgr, safeFolderName);
 					}
@@ -546,32 +614,6 @@ public final class XaeroWaypointImporter {
 		return mgr.createEmptyFolder(n, 0xAAAAAA);
 	}
 
-	private static void applyCreateDefaults(Waypoint waypoint, BlockPos pos, boolean activeDimensionLoaded) {
-		if (waypoint == null) {
-			return;
-		}
-		WwConfig cfg = wWaypointsClient.getConfig();
-		Waypoint.LabelType type = cfg != null && cfg.defaultLabelType != null ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
-		waypoint.setLabelType(type);
-		if (type == Waypoint.LabelType.ICON) {
-			Waypoint.IconLabelMode mode = cfg != null && cfg.defaultIconLabelMode != null ? cfg.defaultIconLabelMode : Waypoint.IconLabelMode.BLOCK;
-			waypoint.setIconLabelMode(mode);
-		}
-		if (activeDimensionLoaded && pos != null) {
-			String iconId = iconIdForLoadedWorldBlock(pos);
-			if (iconId != null && !iconId.isBlank()) {
-				waypoint.setIconId(iconId);
-			}
-		}
-	}
-
-	private static void applyMinimapImportStyle(Waypoint waypoint) {
-		if (waypoint == null) return;
-		waypoint.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
-		waypoint.setLabelType(Waypoint.LabelType.INITIAL);
-		waypoint.setLocked(false);
-	}
-
 	private enum DeathKind { LATEST, OLD }
 
 	private static final int DEATH_WAYPOINT_COLOR = 0xC8C8C8;
@@ -590,16 +632,91 @@ public final class XaeroWaypointImporter {
 		return null;
 	}
 
-	private static void applyParsedWaypoint(Waypoint waypoint, XaeroWaypointParser.Parsed wp) {
+	private static void applyParsedWaypoint(Waypoint waypoint, XaeroWaypointParser.Parsed wp, ImportOptions options, boolean activeDimensionLoaded) {
 		if (waypoint == null || wp == null) return;
 		waypoint.setName(wp.name());
 		if (wp.rgb() != null) {
 			waypoint.setColor(wp.rgb());
 		}
-		applyMinimapImportStyle(waypoint);
+		applyImportStyle(waypoint, options, activeDimensionLoaded);
 		if (wp.disabled()) {
 			waypoint.setDisplayMode(Waypoint.DisplayMode.HIDDEN);
 		}
+	}
+
+	private static void applyImportStyle(Waypoint waypoint, ImportOptions options, boolean activeDimensionLoaded) {
+		if (waypoint == null) return;
+		ImportOptions o = options != null ? options.normalized() : null;
+		if (o == null) return;
+		LabelPreset preset = LabelPresetStore.findById(o.labelPresetId());
+		if (preset == null) preset = LabelPresetStore.defaultPreset();
+		waypoint.setDisplayMode(o.addBlockDisplays() ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
+		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		waypoint.setLocked(false);
+		waypoint.clearPendingBlockIconResolution();
+		if (preset == null) {
+			waypoint.clearSourcePresetId();
+			waypoint.clearLabelComposition();
+			waypoint.clearLabelGlobals();
+			return;
+		}
+		waypoint.setSourcePresetId(preset.id);
+		waypoint.clearLabelComposition();
+		waypoint.clearLabelGlobals();
+
+		LabelGlobals globals = preset.globals != null ? LabelGlobals.copy(preset.globals) : new LabelGlobals();
+		if (o.labelHeightSource() == LabelHeightSource.XAERO) {
+			globals.labelEyeOffset = 1.0f;
+			waypoint.setLabelGlobals(globals);
+		}
+
+		if (!presetHasVisibleIcon(preset)) {
+			return;
+		}
+		LabelComposition comp = LabelCompositions.deepCopy(preset.composition);
+		if (comp == null) return;
+		if (comp.icon == null) comp.icon = new IconElement();
+		comp.icon.visible = true;
+		switch (o.iconMode()) {
+			case INITIAL -> {
+				comp.icon.source = IconElement.Source.FIRST_LETTER;
+				comp.icon.customIconFile = "";
+			}
+			case CUSTOM -> {
+				comp.icon.source = IconElement.Source.CUSTOM;
+				comp.icon.customIconFile = o.customIconFile();
+			}
+			case BLOCK -> {
+				if (o.blockIconMode() == BlockIconMode.SET_BLOCK_FOR_ALL) {
+					comp.icon.source = IconElement.Source.BLOCK;
+					comp.icon.iconId = o.fixedBlockIconId();
+					waypoint.setIconId(o.fixedBlockIconId());
+				} else if (activeDimensionLoaded) {
+					String resolved = iconIdForLoadedWorldBlock(waypoint.getPosition());
+					if (resolved != null && !resolved.isBlank()) {
+						comp.icon.source = IconElement.Source.BLOCK;
+						comp.icon.iconId = resolved;
+						waypoint.setIconId(resolved);
+					} else {
+						comp.icon.source = IconElement.Source.CUSTOM;
+						comp.icon.customIconFile = "";
+						waypoint.setPendingBlockIconResolution(true);
+					}
+				} else {
+					comp.icon.source = IconElement.Source.CUSTOM;
+					comp.icon.customIconFile = "";
+					waypoint.setPendingBlockIconResolution(true);
+				}
+			}
+		}
+		waypoint.setLabelComposition(comp);
+	}
+
+	public static boolean presetHasVisibleIcon(LabelPreset preset) {
+		return preset != null
+			&& preset.composition != null
+			&& preset.composition.icon != null
+			&& preset.composition.icon.visible;
 	}
 
 	private static void applyDeathWaypointStyle(Waypoint waypoint, DeathKind kind) {
@@ -617,9 +734,12 @@ public final class XaeroWaypointImporter {
 	private static String iconIdForLoadedWorldBlock(BlockPos pos) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.level == null || pos == null) {
-			return "minecraft:grass_block";
+			return null;
 		}
 		try {
+			if (!mc.level.hasChunkAt(pos)) {
+				return null;
+			}
 			var state = mc.level.getBlockState(pos);
 			var fluid = state.getFluidState();
 			if (fluid != null && !fluid.isEmpty()) {

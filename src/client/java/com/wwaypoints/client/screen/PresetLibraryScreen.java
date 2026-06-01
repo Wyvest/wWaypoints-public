@@ -1,6 +1,12 @@
 package com.wwaypoints.client.screen;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WwPaths;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
@@ -16,11 +22,17 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public final class PresetLibraryScreen extends Screen {
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final int BASE_PANEL_W = 720;
 	private static final int BASE_PANEL_H = 420;
 	private static final int PAD = 12;
@@ -132,6 +144,8 @@ public final class PresetLibraryScreen extends Screen {
 		int visibilityX = actionX - visibilityW - 12;
 
 		if (activeTab == Tab.MY_PRESETS) {
+			int totalPresets = myRows.size();
+			int visiblePresetCount = visiblePresetCount(myRows);
 			for (LabelPreset preset : myRows) {
 				if (y + ROW_H > listY + listH) break;
 				LabelPreset captured = preset;
@@ -154,6 +168,7 @@ public final class PresetLibraryScreen extends Screen {
 					false,
 					GlassyButton.Style.DANGER
 				);
+				del.active = totalPresets > 1;
 				addRenderableWidget(del);
 				GlassyTextureButton visible = new GlassyTextureButton(
 					visibilityX, y + 3, visibilityW, 16,
@@ -164,11 +179,13 @@ public final class PresetLibraryScreen extends Screen {
 					() -> {
 						if (captured != null && captured.id != null) {
 							boolean visibleInLists = !captured.visibleInLists;
-							LabelPresetStore.setVisibleInLists(captured.id, visibleInLists);
-							captured.visibleInLists = visibleInLists;
+							if (LabelPresetStore.setVisibleInLists(captured.id, visibleInLists)) {
+								captured.visibleInLists = visibleInLists;
+							}
 						}
 					}
 				);
+				visible.active = !(captured != null && captured.visibleInLists && visiblePresetCount <= 1);
 				addRenderableWidget(visible);
 				y += ROW_H;
 			}
@@ -211,57 +228,268 @@ public final class PresetLibraryScreen extends Screen {
 
 	private void openDeleteConfirmation(LabelPreset preset) {
 		if (preset == null || this.minecraft == null) return;
+		List<LabelPreset> replacements = replacementPresetsFor(preset);
+		if (replacements.isEmpty()) {
+			return;
+		}
 		PresetDeleteConfirmScreen.AffectCounts counts = countAffectedWaypoints(preset);
-		this.minecraft.setScreen(new PresetDeleteConfirmScreen(this, preset, counts, confirmed -> {
-			if (confirmed) {
-				applyDeletion(preset);
-			}
+		if (counts.total() <= 0) {
+			applyDeletion(preset, null);
 			if (this.minecraft != null) this.minecraft.setScreen(this);
 			this.init();
-		}));
+			return;
+		}
+		this.minecraft.setScreen(new PresetDeleteConfirmScreen(
+			this,
+			preset,
+			counts,
+			replacements,
+			replacement -> {
+				applyDeletion(preset, replacement);
+				if (this.minecraft != null) this.minecraft.setScreen(this);
+				this.init();
+			},
+			() -> {
+				if (this.minecraft != null) this.minecraft.setScreen(this);
+				this.init();
+			}
+		));
 	}
 
-	private void applyDeletion(LabelPreset preset) {
+	private List<LabelPreset> replacementPresetsFor(LabelPreset preset) {
+		ArrayList<LabelPreset> out = new ArrayList<>();
+		for (LabelPreset p : LabelPresetStore.myPresets()) {
+			if (p == null || p.id == null) continue;
+			if (preset != null && p.id.equals(preset.id)) continue;
+			out.add(p);
+		}
+		return out;
+	}
+
+	private static int visiblePresetCount(List<LabelPreset> presets) {
+		int count = 0;
+		if (presets == null) return 0;
+		for (LabelPreset p : presets) {
+			if (p != null && p.visibleInLists) count++;
+		}
+		return count;
+	}
+
+	private void applyDeletion(LabelPreset preset, LabelPreset replacement) {
+		if (preset == null || preset.id == null) return;
+		String replacementId = replacement != null ? replacement.id : "";
 		try {
 			if (wWaypointsClient.waypointManager != null) {
 				for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
 					if (wp == null || !preset.id.equals(wp.getSourcePresetId())) continue;
-					boolean customizedComposition = wp.hasLabelComposition() && !LabelCompositions.equals(wp.getLabelComposition(), preset.composition);
-					boolean customizedGlobals = wp.hasLabelGlobals() && !LabelGlobals.equals(wp.getLabelGlobals(), preset.globals);
-					wp.clearSourcePresetId();
-					if (!customizedComposition && !customizedGlobals) {
-						wp.clearLabelComposition();
-						wp.clearLabelGlobals();
+					if (replacementId != null && !replacementId.isBlank()) {
+						wp.setSourcePresetId(replacementId);
+					} else {
+						boolean customizedComposition = wp.hasLabelComposition() && !LabelCompositions.equals(wp.getLabelComposition(), preset.composition);
+						boolean customizedGlobals = wp.hasLabelGlobals() && !LabelGlobals.equals(wp.getLabelGlobals(), preset.globals);
+						wp.clearSourcePresetId();
+						if (!customizedComposition && !customizedGlobals) {
+							wp.clearLabelComposition();
+							wp.clearLabelGlobals();
+						}
 					}
 				}
 				wWaypointsClient.saveWaypoints();
 			}
 		} catch (Throwable ignored) {
 		}
+		if (replacementId != null && !replacementId.isBlank()) {
+			replacePresetReferencesInAllSaves(preset.id, replacementId);
+		}
 		var cfg = wWaypointsClient.getConfig();
 		if (cfg != null && preset.id.equals(cfg.activeLabelPresetId)) {
-			cfg.activeLabelPresetId = "";
+			cfg.activeLabelPresetId = replacementId != null ? replacementId : "";
 			wWaypointsClient.saveConfig();
 		}
-		LabelPresetStore.deletePreset(preset.id);
+		if (!LabelPresetStore.deletePreset(preset.id)) {
+			wWaypointsClient.toast("At least one label preset must exist.");
+		}
 	}
 
 	private PresetDeleteConfirmScreen.AffectCounts countAffectedWaypoints(LabelPreset preset) {
 		int pristine = 0;
 		int customized = 0;
 		try {
-			if (wWaypointsClient.waypointManager != null && preset != null) {
-				for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
-					if (wp == null || !preset.id.equals(wp.getSourcePresetId())) continue;
-					boolean customizedComposition = wp.hasLabelComposition() && !LabelCompositions.equals(wp.getLabelComposition(), preset.composition);
-					boolean customizedGlobals = wp.hasLabelGlobals() && !LabelGlobals.equals(wp.getLabelGlobals(), preset.globals);
-					if (customizedComposition || customizedGlobals) customized++;
-					else pristine++;
-				}
+			if (preset == null || preset.id == null) {
+				return new PresetDeleteConfirmScreen.AffectCounts(0, 0);
+			}
+			for (Path path : waypointSaveFiles()) {
+				ReferenceCounts c = countPresetReferencesInFile(path, preset);
+				pristine += c.pristine();
+				customized += c.customized();
 			}
 		} catch (Throwable ignored) {
 		}
 		return new PresetDeleteConfirmScreen.AffectCounts(pristine, customized);
+	}
+
+	private record ReferenceCounts(int pristine, int customized) {}
+
+	private static List<Path> waypointSaveFiles() {
+		ArrayList<Path> out = new ArrayList<>();
+		Set<Path> seen = new HashSet<>();
+		for (Path root : List.of(WwPaths.worldsRootDir(), WwPaths.worldsDir(), WwPaths.baseDir())) {
+			if (!Files.isDirectory(root)) continue;
+			try (var stream = Files.walk(root)) {
+				stream
+					.filter(Files::isRegularFile)
+					.filter(PresetLibraryScreen::isWaypointJsonFile)
+					.forEach(path -> {
+						Path normalized = path.toAbsolutePath().normalize();
+						if (seen.add(normalized)) out.add(normalized);
+					});
+			} catch (Exception ignored) {
+			}
+		}
+		return out;
+	}
+
+	private static boolean isWaypointJsonFile(Path path) {
+		if (path == null) return false;
+		String name = path.getFileName().toString();
+		if (!name.endsWith(".json") || name.endsWith(".tmp") || name.endsWith(".bak")) return false;
+		for (Path part : path) {
+			if ("backups".equalsIgnoreCase(part.toString()) || "config".equalsIgnoreCase(part.toString())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static ReferenceCounts countPresetReferencesInFile(Path path, LabelPreset preset) {
+		try {
+			JsonElement root = GSON.fromJson(Files.readString(path), JsonElement.class);
+			return countPresetReferences(root, preset);
+		} catch (Exception ignored) {
+			return new ReferenceCounts(0, 0);
+		}
+	}
+
+	private static ReferenceCounts countPresetReferences(JsonElement root, LabelPreset preset) {
+		if (root == null || preset == null || preset.id == null) return new ReferenceCounts(0, 0);
+		int pristine = 0;
+		int customized = 0;
+		if (root.isJsonArray()) {
+			for (JsonElement el : root.getAsJsonArray()) {
+				ReferenceCounts c = countLegacyWaypointReference(el, preset);
+				pristine += c.pristine();
+				customized += c.customized();
+			}
+			return new ReferenceCounts(pristine, customized);
+		}
+		if (!root.isJsonObject()) return new ReferenceCounts(0, 0);
+		JsonObject obj = root.getAsJsonObject();
+		JsonArray arr = null;
+		boolean v10 = false;
+		if (obj.has("items") && obj.get("items").isJsonArray()) {
+			arr = obj.getAsJsonArray("items");
+			v10 = true;
+		} else if (obj.has("waypoints") && obj.get("waypoints").isJsonArray()) {
+			arr = obj.getAsJsonArray("waypoints");
+		}
+		if (arr == null) return new ReferenceCounts(0, 0);
+		for (JsonElement el : arr) {
+			ReferenceCounts c = v10 ? countV10ItemReference(el, preset) : countLegacyWaypointReference(el, preset);
+			pristine += c.pristine();
+			customized += c.customized();
+		}
+		return new ReferenceCounts(pristine, customized);
+	}
+
+	private static ReferenceCounts countV10ItemReference(JsonElement el, LabelPreset preset) {
+		if (el == null || !el.isJsonObject()) return new ReferenceCounts(0, 0);
+		JsonObject item = el.getAsJsonObject();
+		JsonObject label = item.has("label") && item.get("label").isJsonObject() ? item.getAsJsonObject("label") : null;
+		if (label == null || !label.has("preset") || label.get("preset").isJsonNull()) return new ReferenceCounts(0, 0);
+		if (!preset.id.equals(label.get("preset").getAsString())) return new ReferenceCounts(0, 0);
+		boolean customized = label.has("customized") && label.get("customized").getAsBoolean();
+		return customized ? new ReferenceCounts(0, 1) : new ReferenceCounts(1, 0);
+	}
+
+	private static ReferenceCounts countLegacyWaypointReference(JsonElement el, LabelPreset preset) {
+		if (el == null || !el.isJsonObject()) return new ReferenceCounts(0, 0);
+		JsonObject obj = el.getAsJsonObject();
+		if (!obj.has("sourcePresetId") || obj.get("sourcePresetId").isJsonNull()) return new ReferenceCounts(0, 0);
+		if (!preset.id.equals(obj.get("sourcePresetId").getAsString())) return new ReferenceCounts(0, 0);
+		boolean customized = obj.has("labelComposition") || obj.has("labelGlobals");
+		return customized ? new ReferenceCounts(0, 1) : new ReferenceCounts(1, 0);
+	}
+
+	private static void replacePresetReferencesInAllSaves(String oldPresetId, String newPresetId) {
+		if (oldPresetId == null || oldPresetId.isBlank() || newPresetId == null || newPresetId.isBlank()) return;
+		for (Path path : waypointSaveFiles()) {
+			replacePresetReferencesInFile(path, oldPresetId, newPresetId);
+		}
+	}
+
+	private static void replacePresetReferencesInFile(Path path, String oldPresetId, String newPresetId) {
+		try {
+			JsonElement root = GSON.fromJson(Files.readString(path), JsonElement.class);
+			if (!replacePresetReferences(root, oldPresetId, newPresetId)) {
+				return;
+			}
+			Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
+			Path tmp = path.resolveSibling(path.getFileName().toString() + ".tmp");
+			try {
+				Files.copy(path, bak, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+			} catch (Exception ignored) {
+			}
+			Files.writeString(tmp, GSON.toJson(root));
+			try {
+				Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (Exception ignored) {
+				Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} catch (Exception ignored) {
+		}
+	}
+
+	private static boolean replacePresetReferences(JsonElement root, String oldPresetId, String newPresetId) {
+		if (root == null) return false;
+		boolean changed = false;
+		if (root.isJsonArray()) {
+			for (JsonElement el : root.getAsJsonArray()) {
+				changed |= replaceLegacyWaypointReference(el, oldPresetId, newPresetId);
+			}
+			return changed;
+		}
+		if (!root.isJsonObject()) return false;
+		JsonObject obj = root.getAsJsonObject();
+		if (obj.has("items") && obj.get("items").isJsonArray()) {
+			for (JsonElement el : obj.getAsJsonArray("items")) {
+				changed |= replaceV10ItemReference(el, oldPresetId, newPresetId);
+			}
+		}
+		if (obj.has("waypoints") && obj.get("waypoints").isJsonArray()) {
+			for (JsonElement el : obj.getAsJsonArray("waypoints")) {
+				changed |= replaceLegacyWaypointReference(el, oldPresetId, newPresetId);
+			}
+		}
+		return changed;
+	}
+
+	private static boolean replaceV10ItemReference(JsonElement el, String oldPresetId, String newPresetId) {
+		if (el == null || !el.isJsonObject()) return false;
+		JsonObject item = el.getAsJsonObject();
+		JsonObject label = item.has("label") && item.get("label").isJsonObject() ? item.getAsJsonObject("label") : null;
+		if (label == null || !label.has("preset") || label.get("preset").isJsonNull()) return false;
+		if (!oldPresetId.equals(label.get("preset").getAsString())) return false;
+		label.addProperty("preset", newPresetId);
+		return true;
+	}
+
+	private static boolean replaceLegacyWaypointReference(JsonElement el, String oldPresetId, String newPresetId) {
+		if (el == null || !el.isJsonObject()) return false;
+		JsonObject obj = el.getAsJsonObject();
+		if (!obj.has("sourcePresetId") || obj.get("sourcePresetId").isJsonNull()) return false;
+		if (!oldPresetId.equals(obj.get("sourcePresetId").getAsString())) return false;
+		obj.addProperty("sourcePresetId", newPresetId);
+		return true;
 	}
 
 	@Override
@@ -286,10 +514,6 @@ public final class PresetLibraryScreen extends Screen {
 		}
 		g.fill(listX, listY, listX + listW, listY + listH, 0x48101010);
 		g.renderOutline(listX, listY, listW, listH, 0x664F5964);
-		if (activeTab == Tab.MY_PRESETS) {
-			g.drawString(this.font, Component.literal("Visible"), listX + listW - 132, listY - 13, GlassyTheme.TEXT_SUBTLE, false);
-		}
-
 		int x = listX + 7;
 		int y = listY + 1;
 		int actionW = 72;

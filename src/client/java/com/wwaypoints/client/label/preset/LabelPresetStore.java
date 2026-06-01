@@ -90,6 +90,13 @@ public final class LabelPresetStore {
 			if (p != null && p.composition != null) {
 				LabelCompositions.migrate(p.composition);
 			}
+			if (p != null && (p.builtInId == null || p.builtInId.isBlank())) {
+				String builtInId = builtInIdForDisplayName(p.name);
+				if (builtInId != null) {
+					p.builtInId = builtInId;
+					migrated = true;
+				}
+			}
 			if (p != null && p.globals == null) {
 				p.globals = p.builtInId != null ? BuiltInPresets.globalsFor(p.builtInId) : new LabelGlobals();
 				migrated = true;
@@ -97,6 +104,9 @@ public final class LabelPresetStore {
 			if (p != null && upgradeOldModernDefault(p)) {
 				migrated = true;
 			}
+		}
+		if (ensureAtLeastOneVisible()) {
+			migrated = true;
 		}
 		if (migrated) save();
 	}
@@ -213,22 +223,17 @@ public final class LabelPresetStore {
 			save();
 		}
 		boolean changed = removeRetiredDevPresetCopies();
-		changed |= installMissingDefaultPresets();
+		changed |= removeOldFallbackPresetCopies();
+		if (MY_PRESETS.isEmpty()) {
+			for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
+				useBuiltInNoSave(bid);
+			}
+			changed = true;
+		}
 		changed |= orderDefaultInstalledFirst();
 		if (changed) {
 			save();
 		}
-	}
-
-	private static boolean installMissingDefaultPresets() {
-		boolean changed = false;
-		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
-			BuiltInPresets.Definition def = BuiltInPresets.find(bid);
-			if (def == null || findByDisplayNameNoLoad(def.displayName()) != null) continue;
-			useBuiltInNoSave(bid);
-			changed = true;
-		}
-		return changed;
 	}
 
 	private static boolean removeRetiredDevPresetCopies() {
@@ -251,6 +256,34 @@ public final class LabelPresetStore {
 			}
 		}
 		return changed;
+	}
+
+	private static boolean removeOldFallbackPresetCopies() {
+		boolean changed = false;
+		for (int i = MY_PRESETS.size() - 1; i >= 0; i--) {
+			LabelPreset p = MY_PRESETS.get(i);
+			if (!isOldFallbackPresetCopy(p)) {
+				continue;
+			}
+			MY_PRESETS.remove(i);
+			changed = true;
+		}
+		return changed;
+	}
+
+	private static boolean isOldFallbackPresetCopy(LabelPreset p) {
+		if (p == null || p.builtInId == null || p.name == null) {
+			return false;
+		}
+		String bid = p.builtInId.trim();
+		String name = p.name.trim();
+		if (!(("builtin.icon".equals(bid) && name.matches("(?i)Icon( \\([0-9]+\\))?"))
+			|| ("builtin.text".equals(bid) && name.matches("(?i)Text( \\([0-9]+\\))?")))) {
+			return false;
+		}
+		LabelComposition builtInComposition = BuiltInPresets.compositionFor(bid);
+		LabelGlobals builtInGlobals = BuiltInPresets.globalsFor(bid);
+		return LabelCompositions.equals(p.composition, builtInComposition) && LabelGlobals.equals(p.globals, builtInGlobals);
 	}
 
 	private static boolean orderDefaultInstalledFirst() {
@@ -294,8 +327,7 @@ public final class LabelPresetStore {
 		boolean changed = false;
 		for (LabelPreset p : MY_PRESETS) {
 			if (p == null || p.globals == null) continue;
-			// Match by builtInId first, then fall back to NAME (case-insensitive). The bootstrap
-			// strips builtInId from copies, so most user presets only match by name.
+			// Match by builtInId first, then fall back to NAME for legacy copies.
 			BuiltInPresets.Definition def = null;
 			if (p.builtInId != null) {
 				def = BuiltInPresets.find(p.builtInId);
@@ -331,10 +363,7 @@ public final class LabelPresetStore {
 		if (changed) save();
 	}
 
-	/**
-	 * Always creates a brand-new My Preset copied from the built-in. The new preset has no
-	 * {@code builtInId} link, so the same Library entry can be Used arbitrarily many times.
-	 */
+	/** Always creates a brand-new My Preset copied from the built-in. */
 	public static synchronized LabelPreset useBuiltIn(String builtInId) {
 		ensureLoaded();
 		LabelPreset p = useBuiltInNoSave(builtInId);
@@ -349,7 +378,7 @@ public final class LabelPresetStore {
 		LabelPreset p = new LabelPreset(
 			UUID.randomUUID().toString(),
 			name,
-			null,
+			def.builtInId(),
 			def.factory().get(),
 			def.globalsFactory().get()
 		);
@@ -383,6 +412,17 @@ public final class LabelPresetStore {
 		return null;
 	}
 
+	private static String builtInIdForDisplayName(String name) {
+		if (name == null || name.isBlank()) return null;
+		String trimmed = name.trim();
+		for (BuiltInPresets.Definition def : BuiltInPresets.all()) {
+			if (def.displayName() != null && (def.displayName().equalsIgnoreCase(trimmed) || trimmed.matches("(?i)" + java.util.regex.Pattern.quote(def.displayName()) + " \\([0-9]+\\)"))) {
+				return def.builtInId();
+			}
+		}
+		return null;
+	}
+
 	public static synchronized List<LabelPreset> myPresets() {
 		ensureLoaded();
 		return new ArrayList<>(MY_PRESETS);
@@ -410,6 +450,7 @@ public final class LabelPresetStore {
 			}
 		}
 		bootstrapDefaultsIfEmpty();
+		ensureAtLeastOneVisible();
 		save();
 	}
 
@@ -428,6 +469,9 @@ public final class LabelPresetStore {
 		ensureLoaded();
 		LabelPreset p = findById(presetId);
 		if (p == null) return false;
+		if (!visible && visiblePresetCountExcept(presetId) <= 0) {
+			return false;
+		}
 		p.visibleInLists = visible;
 		p.lastModifiedMs = System.currentTimeMillis();
 		save();
@@ -467,6 +511,16 @@ public final class LabelPresetStore {
 	public static LabelGlobals getGlobalsForPresetId(String presetId) {
 		LabelPreset p = findById(presetId);
 		return p != null ? p.globals : null;
+	}
+
+	public static LabelComposition builtInCompositionForPreset(LabelPreset preset) {
+		if (preset == null || preset.builtInId == null || preset.builtInId.isBlank()) return null;
+		return BuiltInPresets.compositionFor(preset.builtInId);
+	}
+
+	public static LabelGlobals builtInGlobalsForPreset(LabelPreset preset) {
+		if (preset == null || preset.builtInId == null || preset.builtInId.isBlank()) return null;
+		return BuiltInPresets.globalsFor(preset.builtInId);
 	}
 
 	public static boolean blockRenderForPresetId(String presetId) {
@@ -691,10 +745,40 @@ public final class LabelPresetStore {
 		ensureLoaded();
 		LabelPreset target = findById(presetId);
 		if (target == null) return false;
+		if (MY_PRESETS.size() <= 1) return false;
 		MY_PRESETS.removeIf(p -> presetId.equals(p.id));
-		bootstrapDefaultsIfEmpty();
+		ensureAtLeastOneVisible();
 		save();
 		return true;
+	}
+
+	private static boolean ensureAtLeastOneVisible() {
+		if (MY_PRESETS.isEmpty()) {
+			return false;
+		}
+		for (LabelPreset p : MY_PRESETS) {
+			if (p != null && p.visibleInLists) {
+				return false;
+			}
+		}
+		for (LabelPreset p : MY_PRESETS) {
+			if (p != null) {
+				p.visibleInLists = true;
+				p.lastModifiedMs = System.currentTimeMillis();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static int visiblePresetCountExcept(String presetId) {
+		int count = 0;
+		for (LabelPreset p : MY_PRESETS) {
+			if (p == null || !p.visibleInLists) continue;
+			if (presetId != null && presetId.equals(p.id)) continue;
+			count++;
+		}
+		return count;
 	}
 
 	public static synchronized void save() {

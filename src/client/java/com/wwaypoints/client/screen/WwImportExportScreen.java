@@ -845,11 +845,11 @@ public final class WwImportExportScreen extends Screen {
 			worldId = worldId.replaceAll("[^a-zA-Z0-9_.-]", "_");
 			if (!w.has("dimensions") || !w.get("dimensions").isJsonObject()) continue;
 			JsonObject dims = w.getAsJsonObject("dimensions");
-			for (WaypointStorage.DimensionKey key : WaypointStorage.DimensionKey.values()) {
-				if (!dims.has(key.id)) continue;
-				JsonElement dimEl = dims.get(key.id);
+			for (String rawDimId : dimensionIds(dims)) {
+				String dimId = canonicalizeDimensionId(rawDimId);
+				JsonElement dimEl = dims.get(rawDimId);
 				JsonObject normalized = normalizeDimensionJson(dimEl);
-				Path path = WaypointStorage.getPath(worldId, key);
+				Path path = WaypointStorage.getPathForDimensionId(worldId, dimId);
 				try {
 					Files.createDirectories(path.getParent());
 					backupIfExists(path);
@@ -881,14 +881,14 @@ public final class WwImportExportScreen extends Screen {
 		}
 		JsonObject dims = world.getAsJsonObject("dimensions");
 		int imported = 0;
-		for (WaypointStorage.DimensionKey key : WaypointStorage.DimensionKey.values()) {
-			if (!dims.has(key.id)) continue;
-			JsonElement dimEl = dims.get(key.id);
+		for (String rawDimId : dimensionIds(dims)) {
+			String dimId = canonicalizeDimensionId(rawDimId);
+			JsonElement dimEl = dims.get(rawDimId);
 			JsonObject normalized = normalizeDimensionJson(dimEl);
 			if (normalized.has("waypoints") && normalized.get("waypoints").isJsonArray()) {
 				imported += normalized.getAsJsonArray("waypoints").size();
 			}
-			Path path = WaypointStorage.getPath(currentWorldId, key);
+			Path path = WaypointStorage.getPathForDimensionId(currentWorldId, dimId);
 			try {
 				Files.createDirectories(path.getParent());
 				backupIfExists(path);
@@ -908,15 +908,15 @@ public final class WwImportExportScreen extends Screen {
 		if (dims == null || currentWorldId == null || currentWorldId.isBlank()) {
 			return false;
 		}
-		for (WaypointStorage.DimensionKey key : WaypointStorage.DimensionKey.values()) {
-			if (!dims.has(key.id)) continue;
-			JsonElement dimEl = dims.get(key.id);
+		for (String rawDimId : dimensionIds(dims)) {
+			String dimId = canonicalizeDimensionId(rawDimId);
+			JsonElement dimEl = dims.get(rawDimId);
 			JsonObject imported = normalizeDimensionJson(dimEl);
 			Set<Long> importedOcc = collectOccupiedPositions(imported);
 			if (importedOcc.isEmpty()) {
 				continue;
 			}
-			JsonObject existing = readExistingDimensionJson(currentWorldId, key);
+			JsonObject existing = readExistingDimensionJson(currentWorldId, dimId);
 			Set<Long> existingOcc = collectOccupiedPositions(existing);
 			for (Long pos : importedOcc) {
 				if (existingOcc.contains(pos)) {
@@ -938,10 +938,10 @@ public final class WwImportExportScreen extends Screen {
 		JsonObject dims = world.getAsJsonObject("dimensions");
 		int importedCount = 0;
 
-		for (WaypointStorage.DimensionKey key : WaypointStorage.DimensionKey.values()) {
-			if (!dims.has(key.id)) continue;
-			JsonObject importedRoot = normalizeDimensionJson(dims.get(key.id));
-			JsonObject existingRoot = readExistingDimensionJson(currentWorldId, key);
+		for (String rawDimId : dimensionIds(dims)) {
+			String dimId = canonicalizeDimensionId(rawDimId);
+			JsonObject importedRoot = normalizeDimensionJson(dims.get(rawDimId));
+			JsonObject existingRoot = readExistingDimensionJson(currentWorldId, dimId);
 
 			JsonArray existingArr = existingRoot.has("waypoints") && existingRoot.get("waypoints").isJsonArray()
 				? existingRoot.getAsJsonArray("waypoints") : new JsonArray();
@@ -1045,7 +1045,7 @@ public final class WwImportExportScreen extends Screen {
 
 			cleanupGroupMembers(existingRoot);
 
-			Path out = WaypointStorage.getPath(currentWorldId, key);
+			Path out = WaypointStorage.getPathForDimensionId(currentWorldId, dimId);
 			try {
 				Files.createDirectories(out.getParent());
 				backupIfExists(out);
@@ -1096,6 +1096,10 @@ public final class WwImportExportScreen extends Screen {
 	}
 
 	private static JsonObject readExistingDimensionJson(String worldId, WaypointStorage.DimensionKey dimension) {
+		return readExistingDimensionJson(worldId, dimension != null ? dimension.id : WaypointStorage.DimensionKey.OVERWORLD.id);
+	}
+
+	private static JsonObject readExistingDimensionJson(String worldId, String dimensionId) {
 		JsonObject empty = new JsonObject();
 		empty.addProperty("version", 6);
 		empty.add("waypoints", new JsonArray());
@@ -1104,8 +1108,10 @@ public final class WwImportExportScreen extends Screen {
 			return empty;
 		}
 
-		Path path = WaypointStorage.getPath(worldId, dimension != null ? dimension : WaypointStorage.DimensionKey.OVERWORLD);
-		Path legacyWorldDirPath = WwPaths.baseDir().resolve(worldId).resolve(dimension != null ? dimension.fileName : WaypointStorage.DimensionKey.OVERWORLD.fileName);
+		String dimId = dimensionId == null || dimensionId.isBlank() ? WaypointStorage.DimensionKey.OVERWORLD.id : dimensionId;
+		WaypointStorage.DimensionKey vanilla = WaypointStorage.DimensionKey.fromId(dimId);
+		Path path = WaypointStorage.getPathForDimensionId(worldId, dimId);
+		Path legacyWorldDirPath = WwPaths.baseDir().resolve(worldId).resolve(vanilla.fileName);
 		Path legacyOverworldPath = WwPaths.baseDir().resolve(worldId + ".json");
 
 		Path chosen = null;
@@ -1113,7 +1119,7 @@ public final class WwImportExportScreen extends Screen {
 			chosen = path;
 		} else if (Files.exists(legacyWorldDirPath)) {
 			chosen = legacyWorldDirPath;
-		} else if ((dimension == null || dimension == WaypointStorage.DimensionKey.OVERWORLD) && Files.exists(legacyOverworldPath)) {
+		} else if (vanilla == WaypointStorage.DimensionKey.OVERWORLD && Files.exists(legacyOverworldPath)) {
 			chosen = legacyOverworldPath;
 		}
 		if (chosen == null) {
@@ -1157,8 +1163,94 @@ public final class WwImportExportScreen extends Screen {
 		if (obj.has("waypoints") && obj.get("waypoints").isJsonArray()) {
 			return obj;
 		}
+		if (obj.has("items") && obj.get("items").isJsonArray()) {
+			JsonArray waypoints = new JsonArray();
+			for (JsonElement itemEl : obj.getAsJsonArray("items")) {
+				if (!itemEl.isJsonObject()) continue;
+				JsonObject converted = v10ItemToLegacyJson(itemEl.getAsJsonObject());
+				if (converted != null) {
+					waypoints.add(converted);
+				}
+			}
+			out.add("waypoints", waypoints);
+			return out;
+		}
 		out.add("waypoints", new JsonArray());
 		return out;
+	}
+
+	private static JsonObject v10ItemToLegacyJson(JsonObject item) {
+		if (item == null) return null;
+		JsonObject obj = new JsonObject();
+		if (item.has("id")) obj.add("id", item.get("id"));
+		if (item.has("name")) obj.add("name", item.get("name"));
+		String typeRaw = item.has("type") ? item.get("type").getAsString() : "waypoint";
+		String type = switch (typeRaw.toLowerCase(Locale.ROOT)) {
+			case "clump" -> "CLUMP";
+			case "group" -> "GROUP";
+			case "folder" -> "FOLDER";
+			default -> "NORMAL";
+		};
+		obj.addProperty("type", type);
+		JsonArray pos = item.has("pos") && item.get("pos").isJsonArray() ? item.getAsJsonArray("pos") : null;
+		obj.addProperty("x", intAt(pos, 0, 0));
+		obj.addProperty("y", intAt(pos, 1, 0));
+		obj.addProperty("z", intAt(pos, 2, 0));
+		JsonObject color = item.has("color") && item.get("color").isJsonObject() ? item.getAsJsonObject("color") : null;
+		if (color != null) {
+			if (color.has("h")) obj.add("h", color.get("h"));
+			if (color.has("s")) obj.add("s", color.get("s"));
+			if (color.has("v")) obj.add("v", color.get("v"));
+		}
+		if (item.has("icon")) obj.add("iconId", item.get("icon"));
+		JsonObject display = item.has("display") && item.get("display").isJsonObject() ? item.getAsJsonObject("display") : null;
+		if (display != null) {
+			if (display.has("mode")) obj.addProperty("displayMode", display.get("mode").getAsString().toUpperCase(Locale.ROOT));
+			if (display.has("hidden")) obj.add("hidden", display.get("hidden"));
+			if (display.has("locked")) obj.add("locked", display.get("locked"));
+		}
+		JsonObject props = item.has("properties") && item.get("properties").isJsonObject() ? item.getAsJsonObject("properties") : null;
+		if (props != null) {
+			for (String key : List.of("autoSupplyDrop", "autoPickWaypoint", "deathWaypoint", "deleteOnArrival", "outlineOpacity", "fillOpacity", "outlineThickness", "iconScale", "showDistance", "renderThroughWalls", "labelFadeStart", "labelFadeEnd", "collapseDistance")) {
+				if (props.has(key)) obj.add(key, props.get(key));
+			}
+		}
+		JsonObject label = item.has("label") && item.get("label").isJsonObject() ? item.getAsJsonObject("label") : null;
+		if (label != null) {
+			if (label.has("preset") && !label.get("preset").isJsonNull()) obj.add("sourcePresetId", label.get("preset"));
+			if (label.has("pendingBlockIconResolution")) obj.add("pendingBlockIconResolution", label.get("pendingBlockIconResolution"));
+			JsonObject custom = label.has("customizations") && label.get("customizations").isJsonObject() ? label.getAsJsonObject("customizations") : null;
+			if (custom != null) {
+				if (custom.has("composition")) obj.add("labelComposition", custom.get("composition"));
+				if (custom.has("globals")) obj.add("labelGlobals", custom.get("globals"));
+			}
+		}
+		if ("CLUMP".equals(type) && item.has("blocks") && item.get("blocks").isJsonArray()) {
+			JsonArray members = new JsonArray();
+			for (JsonElement blockEl : item.getAsJsonArray("blocks")) {
+				if (!blockEl.isJsonArray()) continue;
+				JsonArray block = blockEl.getAsJsonArray();
+				JsonObject member = new JsonObject();
+				member.addProperty("x", intAt(block, 0, 0));
+				member.addProperty("y", intAt(block, 1, 0));
+				member.addProperty("z", intAt(block, 2, 0));
+				members.add(member);
+			}
+			obj.add("members", members);
+			if (item.has("open")) obj.add("open", item.get("open"));
+		}
+		if (("GROUP".equals(type) || "FOLDER".equals(type)) && item.has("members") && item.get("members").isJsonArray()) {
+			obj.add("GROUP".equals(type) ? "groupMembers" : "folderMembers", item.get("members"));
+		}
+		return obj;
+	}
+
+	private static int intAt(JsonArray array, int idx, int fallback) {
+		try {
+			return array != null && idx >= 0 && idx < array.size() ? array.get(idx).getAsInt() : fallback;
+		} catch (Exception ignored) {
+			return fallback;
+		}
 	}
 
 	private static Set<Long> collectOccupiedPositions(JsonObject dimensionRoot) {
@@ -1432,6 +1524,25 @@ public final class WwImportExportScreen extends Screen {
 						});
 					}
 				}
+				Path worldsRoot = com.wwaypoints.client.WwPaths.worldsRootDir();
+				if (Files.exists(worldsRoot)) {
+					try (var kindStream = Files.list(worldsRoot)) {
+						kindStream.filter(Files::isDirectory).forEach(kindDir -> {
+							WwPaths.WorldKind kind = worldKindFromFolder(kindDir.getFileName().toString());
+							if (kind == null) return;
+							try (var worldStream = Files.list(kindDir)) {
+								worldStream.filter(Files::isDirectory).forEach(worldDir -> {
+									String worldId = worldDir.getFileName().toString();
+									JsonObject w = exportWorld(new WaypointStorage.WorldLocation(kind, worldId), worldId);
+									if (w != null) {
+										worlds.add(w);
+									}
+								});
+							} catch (Exception ignored) {
+							}
+						});
+					}
+				}
 			} else {
 				String worldId = wWaypointsClient.getCurrentWorldId();
 				if (worldId == null || worldId.isBlank()) {
@@ -1450,27 +1561,189 @@ public final class WwImportExportScreen extends Screen {
 	}
 
 	static JsonObject exportWorld(String worldId) {
+		WaypointStorage.WorldLocation location = null;
+		if (worldId != null && worldId.equals(wWaypointsClient.getCurrentWorldId())) {
+			location = WaypointStorage.getActiveLocation();
+		}
+		return exportWorld(location, worldId);
+	}
+
+	static JsonObject exportWorld(WaypointStorage.WorldLocation location, String worldId) {
 		if (worldId == null || worldId.isBlank()) {
 			return null;
 		}
 		JsonObject w = new JsonObject();
 		w.addProperty("worldId", worldId);
 		JsonObject dims = new JsonObject();
-		for (WaypointStorage.DimensionKey key : WaypointStorage.DimensionKey.values()) {
-			if (!WaypointStorage.hasData(worldId, key)) {
-				continue;
-			}
-			JsonObject existing = readExistingDimensionJson(worldId, key);
+		for (String dimId : exportDimensionIds(location, worldId)) {
+			JsonObject existing = readRawDimensionJson(location, worldId, dimId);
 			try {
-				if (existing != null && existing.has("waypoints") && existing.get("waypoints").isJsonArray()) {
-					if (existing.getAsJsonArray("waypoints").size() > 0) {
-						dims.add(key.id, existing);
-					}
+				if (existing != null && dimensionItemCount(existing) > 0) {
+					dims.add(dimId, existing);
 				}
 			} catch (Exception ignored) {
 			}
 		}
 		w.add("dimensions", dims);
 		return w;
+	}
+
+	private static List<String> exportDimensionIds(String worldId) {
+		WaypointStorage.WorldLocation location = null;
+		if (worldId != null && worldId.equals(wWaypointsClient.getCurrentWorldId())) {
+			location = WaypointStorage.getActiveLocation();
+		}
+		return exportDimensionIds(location, worldId);
+	}
+
+	private static List<String> exportDimensionIds(WaypointStorage.WorldLocation location, String worldId) {
+		java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+		if (worldId != null && worldId.equals(wWaypointsClient.getCurrentWorldId())) {
+			for (String id : wWaypointsClient.getKnownDimensionIds()) {
+				out.add(canonicalizeDimensionId(id));
+			}
+		}
+		if (location != null) {
+			Path dir = WwPaths.worldDir(location.kind(), location.safeName());
+			if (Files.isDirectory(dir)) {
+				try (var stream = Files.list(dir)) {
+					stream.forEach(path -> {
+						String id = dimensionIdFromFileName(path);
+						if (id != null) out.add(canonicalizeDimensionId(id));
+					});
+				} catch (Exception ignored) {
+				}
+			}
+		}
+		if (location == null) {
+			for (WaypointStorage.DimensionKey key : WaypointStorage.DimensionKey.values()) {
+				if (WaypointStorage.hasData(worldId, key)) {
+					out.add(key.id);
+				}
+			}
+		}
+		Path legacyDir = WwPaths.worldsDir().resolve(worldId);
+		if (Files.isDirectory(legacyDir)) {
+			try (var stream = Files.list(legacyDir)) {
+				stream.forEach(path -> {
+					String id = dimensionIdFromFileName(path);
+					if (id != null) out.add(canonicalizeDimensionId(id));
+				});
+			} catch (Exception ignored) {
+			}
+		}
+		return new ArrayList<>(out);
+	}
+
+	private static List<String> dimensionIds(JsonObject dims) {
+		List<String> out = new ArrayList<>();
+		if (dims == null) return out;
+		for (String key : dims.keySet()) {
+			if (key != null && !key.isBlank()) {
+				out.add(key);
+			}
+		}
+		return out;
+	}
+
+	private static String canonicalizeDimensionId(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return "minecraft:overworld";
+		}
+		String id = raw.trim().toLowerCase(Locale.ROOT);
+		if ("minecraft:the_nether".equals(id) || "minecraft:nether".equals(id) || "minecraft:game_nether".equals(id) || id.endsWith(":game_nether")) {
+			return "minecraft:the_nether";
+		}
+		if ("minecraft:the_end".equals(id) || "minecraft:end".equals(id) || "minecraft:game_end".equals(id) || id.endsWith(":game_end")) {
+			return "minecraft:the_end";
+		}
+		if ("minecraft:overworld".equals(id) || "minecraft:game_world".equals(id) || id.endsWith(":game_world")) {
+			return "minecraft:overworld";
+		}
+		return id;
+	}
+
+	private static String dimensionIdFromFileName(Path path) {
+		if (path == null || !Files.isRegularFile(path)) return null;
+		String name = path.getFileName().toString();
+		if (!name.endsWith(".json") || name.endsWith(".tmp") || name.endsWith(".bak")) return null;
+		String stem = name.substring(0, name.length() - 5);
+		if ("minecraft_overworld".equals(stem) || "overworld".equals(stem)) return "minecraft:overworld";
+		if ("minecraft_the_nether".equals(stem) || "nether".equals(stem)) return "minecraft:the_nether";
+		if ("minecraft_the_end".equals(stem) || "end".equals(stem)) return "minecraft:the_end";
+		int split = stem.indexOf('_');
+		return canonicalizeDimensionId(split > 0 ? stem.substring(0, split) + ":" + stem.substring(split + 1) : stem);
+	}
+
+	private static int dimensionItemCount(JsonObject root) {
+		if (root == null) return 0;
+		if (root.has("items") && root.get("items").isJsonArray()) return root.getAsJsonArray("items").size();
+		if (root.has("waypoints") && root.get("waypoints").isJsonArray()) return root.getAsJsonArray("waypoints").size();
+		return 0;
+	}
+
+	private static JsonObject readRawDimensionJson(String worldId, String dimId) {
+		WaypointStorage.WorldLocation location = null;
+		if (worldId != null && worldId.equals(wWaypointsClient.getCurrentWorldId())) {
+			location = WaypointStorage.getActiveLocation();
+		}
+		return readRawDimensionJson(location, worldId, dimId);
+	}
+
+	private static JsonObject readRawDimensionJson(WaypointStorage.WorldLocation location, String worldId, String dimId) {
+		Path path = location != null
+			? WwPaths.worldDir(location.kind(), location.safeName()).resolve(WwPaths.dimensionFileName(dimId))
+			: WaypointStorage.getPathForDimensionId(worldId, dimId);
+		if (!Files.exists(path)) {
+			return location != null ? readLegacyOnlyDimensionJson(worldId, dimId) : readExistingDimensionJson(worldId, dimId);
+		}
+		try {
+			JsonElement el = GSON.fromJson(Files.readString(path), JsonElement.class);
+			return el != null && el.isJsonObject() ? el.getAsJsonObject() : normalizeDimensionJson(el);
+		} catch (Exception ignored) {
+			return location != null ? readLegacyOnlyDimensionJson(worldId, dimId) : readExistingDimensionJson(worldId, dimId);
+		}
+	}
+
+	private static JsonObject readLegacyOnlyDimensionJson(String worldId, String dimensionId) {
+		JsonObject empty = new JsonObject();
+		empty.addProperty("version", 6);
+		empty.add("waypoints", new JsonArray());
+		if (worldId == null || worldId.isBlank()) {
+			return empty;
+		}
+
+		String dimId = dimensionId == null || dimensionId.isBlank() ? WaypointStorage.DimensionKey.OVERWORLD.id : dimensionId;
+		WaypointStorage.DimensionKey vanilla = WaypointStorage.DimensionKey.fromId(dimId);
+		Path legacyWorldsPath = WwPaths.worldsDir().resolve(worldId).resolve(vanilla.fileName);
+		Path legacyWorldDirPath = WwPaths.baseDir().resolve(worldId).resolve(vanilla.fileName);
+		Path legacyOverworldPath = WwPaths.baseDir().resolve(worldId + ".json");
+		Path chosen = null;
+		if (Files.exists(legacyWorldsPath)) {
+			chosen = legacyWorldsPath;
+		} else if (Files.exists(legacyWorldDirPath)) {
+			chosen = legacyWorldDirPath;
+		} else if (vanilla == WaypointStorage.DimensionKey.OVERWORLD && Files.exists(legacyOverworldPath)) {
+			chosen = legacyOverworldPath;
+		}
+		if (chosen == null) {
+			return empty;
+		}
+		try {
+			JsonElement el = GSON.fromJson(Files.readString(chosen), JsonElement.class);
+			return normalizeDimensionJson(el);
+		} catch (Exception ignored) {
+			return empty;
+		}
+	}
+
+	private static WwPaths.WorldKind worldKindFromFolder(String folderName) {
+		if (folderName == null) return null;
+		for (WwPaths.WorldKind kind : WwPaths.WorldKind.values()) {
+			if (folderName.equals(kind.folderName())) {
+				return kind;
+			}
+		}
+		return null;
 	}
 }

@@ -7,7 +7,7 @@ import net.fabricmc.api.Environment;
 /**
  * A saved label composition that can be applied to one or more waypoints.
  * Preset identity is the {@link #id} (stable UUID); names may collide and may be renamed.
- * Built-in presets carry a non-null {@link #builtInId} so the factory can be re-run on revert.
+ * Presets copied from built-ins carry a non-null {@link #builtInId} so shipping defaults can be restored.
  */
 @Environment(EnvType.CLIENT)
 public final class LabelPreset {

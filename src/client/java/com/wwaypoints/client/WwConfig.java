@@ -7,8 +7,6 @@ import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import java.util.ArrayList;
 import java.util.List;
-import com.wwaypoints.client.label.compose.LabelComposition;
-import com.wwaypoints.client.label.compose.LabelCompositions;
 
 public class WwConfig {
 	public enum WaypointMenuSortOrder {
@@ -22,11 +20,6 @@ public class WwConfig {
 		LABELS_ONLY,
 		BLOCKS_ONLY,
 		NONE
-	}
-
-	public enum TrapRenderMode {
-		OUTLINE,
-		FILLED
 	}
 
 	public enum LabelStyle {
@@ -50,12 +43,6 @@ public class WwConfig {
 	 * Rendering uses a very large hard cap in {@link com.wwaypoints.client.WaypointWorldRenderer} for sanity/perf.
 	 */
 	public double maxWaypointRenderDistance = 16384.0;
-	public double maxTrapRenderDistance = 128.0;
-	public int trapRevealRadius = 32;
-	public boolean trapInternalsOnlyInsideReveal = true;
-	public TrapRenderMode trapRenderMode = TrapRenderMode.OUTLINE;
-	public float trapOpacity = 0.35f;
-
 	public WaypointRenderMode waypointRenderMode = null;
 	public boolean renderThroughWalls = false;
 

@@ -96,6 +96,8 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static String currentWorldId = "default";
 	private static String currentDimensionId = "minecraft:overworld";
 	private static String activeDimensionId = "minecraft:overworld";
+	private static String sessionInitialRemoteAddress;
+	private static String sessionActiveRemoteAddress;
 	private static boolean menuDimensionOverrideActive;
 	private static WwConfig config;
 	private static KeyMapping createWaypointKey;
@@ -1039,6 +1041,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				clearWaypointMenuDimensionOverride(client);
 			}
 
+			tickServerTransferDetection(client);
 			tickAutoSupplyDrops(client);
 			tickDeathWaypoints(client);
 			tickAutoPickWaypoints(client);
@@ -1276,6 +1279,8 @@ public class wWaypointsClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			String resolvedWorldId = resolveWorldId(client);
 			String legacyWorldId = resolveLegacyWorldId(client);
+			sessionInitialRemoteAddress = resolveRemoteAddressKey(client);
+			sessionActiveRemoteAddress = sessionInitialRemoteAddress;
 			currentWorldId = resolvedWorldId;
 			currentDimensionId = resolveDimensionId(client);
 			activeDimensionId = currentDimensionId;
@@ -1324,7 +1329,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				}
 			}
 			applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
-			waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+			waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 			sanitizeWaypointMenuNavigationForCurrentContext();
 			migrateLegacyRenderThroughWallsDefaults();
 			sanitizeLoadedWaypoints();
@@ -1340,6 +1345,8 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			saveWaypoints();
+			sessionInitialRemoteAddress = null;
+			sessionActiveRemoteAddress = null;
 			clearQuickWaypointSessionCache();
 			lastPlayerDead = false;
 			lastDeathScreenOpen = false;
@@ -1611,7 +1618,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 			WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, key);
 			WaypointManager mgr = new WaypointManager();
-			mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+			mgr.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 			boolean changed = updateDeathWaypointVisibilityInManager(mgr, enabled, autoHidden);
 			changed |= syncDeathsFolderInManager(mgr, enabled);
 			if (!changed) {
@@ -1621,7 +1628,6 @@ public class wWaypointsClient implements ClientModInitializer {
 				currentWorldId,
 				key,
 				mgr.getInternal(),
-				mgr.getTrapsByIdInternal(),
 				mgr.getClumpsByIdInternal(),
 				mgr.getGroupsByIdInternal(),
 				mgr.getFoldersByIdInternal(),
@@ -1930,7 +1936,7 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, dimId);
 		WaypointManager mgr = new WaypointManager();
-		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		mgr.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		Waypoint latest = null;
 		for (Waypoint wp : mgr.getInternal()) {
 			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
@@ -1952,7 +1958,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			currentWorldId,
 			dimId,
 			mgr.getInternal(),
-			mgr.getTrapsByIdInternal(),
 			mgr.getClumpsByIdInternal(),
 			mgr.getGroupsByIdInternal(),
 			mgr.getFoldersByIdInternal(),
@@ -1993,7 +1998,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		// Non-active dimension: load/modify/save in-place.
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, dimId);
 		WaypointManager mgr = new WaypointManager();
-		mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		mgr.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		Waypoint target = null;
 		Waypoint existing = mgr.getWaypointAt(pos);
 		if (existing == null) {
@@ -2015,7 +2020,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			currentWorldId,
 			dimId,
 			mgr.getInternal(),
-			mgr.getTrapsByIdInternal(),
 			mgr.getClumpsByIdInternal(),
 			mgr.getGroupsByIdInternal(),
 			mgr.getFoldersByIdInternal(),
@@ -2237,6 +2241,93 @@ public class wWaypointsClient implements ClientModInitializer {
 		return new WaypointStorage.WorldLocation(WwPaths.WorldKind.SINGLEPLAYER, safe);
 	}
 
+	private static void tickServerTransferDetection(Minecraft client) {
+		if (client == null || client.player == null || client.level == null || client.getCurrentServer() == null) {
+			return;
+		}
+		if (sessionInitialRemoteAddress == null || sessionInitialRemoteAddress.isBlank()) {
+			return;
+		}
+		String liveRemote = resolveRemoteAddressKey(client);
+		if (liveRemote == null || liveRemote.isBlank()) {
+			return;
+		}
+		if (liveRemote.equals(sessionActiveRemoteAddress)) {
+			return;
+		}
+
+		sessionActiveRemoteAddress = liveRemote;
+		if (liveRemote.equals(sessionInitialRemoteAddress)) {
+			return;
+		}
+
+		String transferWorldId = resolveTransferredServerWorldId(client, liveRemote);
+		if (transferWorldId == null || transferWorldId.isBlank() || transferWorldId.equals(currentWorldId)) {
+			return;
+		}
+		switchServerBackendWorld(client, transferWorldId);
+	}
+
+	private static String resolveRemoteAddressKey(Minecraft client) {
+		try {
+			if (client == null || client.getConnection() == null || client.getConnection().getConnection() == null) {
+				return null;
+			}
+			java.net.SocketAddress address = client.getConnection().getConnection().getRemoteAddress();
+			if (address instanceof java.net.InetSocketAddress inet) {
+				String host = inet.getHostString();
+				int port = inet.getPort();
+				if (host == null || host.isBlank()) {
+					java.net.InetAddress resolved = inet.getAddress();
+					host = resolved != null ? resolved.getHostAddress() : null;
+				}
+				if (host == null || host.isBlank()) {
+					return null;
+				}
+				return host.toLowerCase(java.util.Locale.ROOT) + ":" + port;
+			}
+			return address != null ? address.toString().toLowerCase(java.util.Locale.ROOT) : null;
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
+	private static String resolveTransferredServerWorldId(Minecraft client, String liveRemote) {
+		String base = resolveWorldId(client);
+		String hash = WwPaths.shortHash(liveRemote);
+		String remote = WwPaths.sanitizeForFilename(liveRemote);
+		if (remote.length() > 48) {
+			remote = remote.substring(0, 48);
+		}
+		return WwPaths.sanitizeForFilename(base + "__transfer_" + remote + "_" + hash);
+	}
+
+	private static void switchServerBackendWorld(Minecraft client, String nextWorldId) {
+		if (client == null || nextWorldId == null || nextWorldId.isBlank()) {
+			return;
+		}
+		saveWaypoints();
+		currentWorldId = nextWorldId;
+		currentDimensionId = resolveDimensionId(client);
+		activeDimensionId = currentDimensionId;
+		menuDimensionOverrideActive = false;
+		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(WwPaths.WorldKind.SERVER, WwPaths.sanitizeForFilename(nextWorldId)));
+
+		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
+		applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
+		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		sanitizeWaypointMenuNavigationForCurrentContext();
+		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
+		WwConfig cfg = getConfig();
+		boolean syncedSystemFolders = syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
+		syncedSystemFolders |= syncHopliteFolderInManager(waypointManager, true);
+		if (resolvedPendingBlockIcons || syncedSystemFolders) {
+			saveWaypoints();
+		}
+		toast("wWaypoints: Detected server transfer; switched waypoint set.");
+		LOGGER.info("Detected server transfer; switched waypoint world id to {}", currentWorldId);
+	}
+
 	private static boolean isRealmServer(Object serverData) {
 		if (serverData == null) return false;
 		for (String fieldName : java.util.List.of("isRealm", "realm")) {
@@ -2303,7 +2394,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			currentWorldId,
 			dimId,
 			waypointManager.getInternal(),
-			waypointManager.getTrapsByIdInternal(),
 			waypointManager.getClumpsByIdInternal(),
 			waypointManager.getGroupsByIdInternal(),
 			waypointManager.getFoldersByIdInternal(),
@@ -2323,7 +2413,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, activeDimensionId);
 		applyFoldedStateFromLoad(currentWorldId, activeDimensionId, loaded);
-		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
 		WwConfig cfg = getConfig();
@@ -3103,7 +3193,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		if (presetId != null && !presetId.isBlank()
 			&& com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) != null
-			&& waypoint.getType() != Waypoint.Type.TRAP
 			&& waypoint.getType() != Waypoint.Type.FOLDER) {
 			boolean blockRender = com.wwaypoints.client.label.preset.LabelPresetStore.blockRenderForPresetId(presetId);
 			waypoint.setSourcePresetId(presetId);
@@ -3196,7 +3285,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		// Otherwise, we'll accidentally sanitize the wrong context against the newly loaded manager.
 		activeDimensionId = canonical;
 		applyFoldedStateFromLoad(currentWorldId, canonical, loaded);
-		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
 		if (resolvedPendingBlockIcons || migrateLegacyRenderThroughWallsDefaults()) {

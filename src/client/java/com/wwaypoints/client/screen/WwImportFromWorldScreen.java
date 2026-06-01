@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.WaypointStorage;
+import com.wwaypoints.client.WwPaths;
 import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.client.WwUiScale;
 import com.wwaypoints.wWaypointsClient;
@@ -25,7 +26,7 @@ import java.util.Locale;
 public final class WwImportFromWorldScreen extends Screen {
 	private enum SourceKind { SINGLEPLAYER, MULTIPLAYER }
 
-	private record WorldEntry(SourceKind kind, String worldId, String title, String subtitle, int waypointCount) {}
+	private record WorldEntry(SourceKind kind, String worldId, WaypointStorage.WorldLocation location, String title, String subtitle, int waypointCount) {}
 
 	private record Row(boolean header, String headerText, WorldEntry entry) {}
 
@@ -189,10 +190,11 @@ public final class WwImportFromWorldScreen extends Screen {
 				}
 				if (folder == null || folder.isBlank()) continue;
 				String worldId = ("sp_" + folder.trim()).replaceAll("[^a-zA-Z0-9_.-]", "_");
-				int count = countWaypoints(worldId);
+				WaypointStorage.WorldLocation location = new WaypointStorage.WorldLocation(WwPaths.WorldKind.SINGLEPLAYER, folder.trim());
+				int count = countWaypoints(worldId, location);
 				if (count <= 0) continue;
 				String title = (name != null && !name.isBlank()) ? name : folder.trim();
-				out.add(new WorldEntry(SourceKind.SINGLEPLAYER, worldId, title, folder.trim(), count));
+				out.add(new WorldEntry(SourceKind.SINGLEPLAYER, worldId, location, title, folder.trim(), count));
 			}
 		} catch (Throwable ignored) {
 		}
@@ -215,10 +217,11 @@ public final class WwImportFromWorldScreen extends Screen {
 				String ip = s.ip;
 				if (ip == null || ip.isBlank()) continue;
 				String worldId = ip.replaceAll("[^a-zA-Z0-9_.-]", "_");
-				int count = countWaypoints(worldId);
+				WaypointStorage.WorldLocation location = new WaypointStorage.WorldLocation(WwPaths.WorldKind.SERVER, worldId);
+				int count = countWaypoints(worldId, location);
 				if (count <= 0) continue;
 				String title = s.name != null && !s.name.isBlank() ? s.name : ip;
-				out.add(new WorldEntry(SourceKind.MULTIPLAYER, worldId, title, ip, count));
+				out.add(new WorldEntry(SourceKind.MULTIPLAYER, worldId, location, title, ip, count));
 			}
 		} catch (Throwable ignored) {
 		}
@@ -227,23 +230,24 @@ public final class WwImportFromWorldScreen extends Screen {
 		return out;
 	}
 
-	private static int countWaypoints(String worldId) {
+	private static int countWaypoints(String worldId, WaypointStorage.WorldLocation location) {
 		if (worldId == null || worldId.isBlank()) {
 			return 0;
 		}
-		JsonObject w = WwImportExportScreen.exportWorld(worldId);
+		JsonObject w = WwImportExportScreen.exportWorld(location, worldId);
 		if (w == null || !w.has("dimensions") || !w.get("dimensions").isJsonObject()) {
 			return 0;
 		}
 		JsonObject dims = w.getAsJsonObject("dimensions");
 		int count = 0;
-		for (WaypointStorage.DimensionKey key : WaypointStorage.DimensionKey.values()) {
-			if (!dims.has(key.id)) continue;
-			JsonElement el = dims.get(key.id);
+		for (String dimId : dims.keySet()) {
+			JsonElement el = dims.get(dimId);
 			if (!el.isJsonObject()) continue;
 			JsonObject dim = el.getAsJsonObject();
 			if (dim.has("waypoints") && dim.get("waypoints").isJsonArray()) {
 				count += dim.getAsJsonArray("waypoints").size();
+			} else if (dim.has("items") && dim.get("items").isJsonArray()) {
+				count += dim.getAsJsonArray("items").size();
 			}
 		}
 		return count;
@@ -262,7 +266,7 @@ public final class WwImportFromWorldScreen extends Screen {
 			setStatus("Join a world/server first.");
 			return;
 		}
-		JsonObject world = WwImportExportScreen.exportWorld(selected.worldId);
+		JsonObject world = WwImportExportScreen.exportWorld(selected.location, selected.worldId);
 		if (world == null || !world.has("dimensions") || !world.get("dimensions").isJsonObject()) {
 			setStatus("No waypoint data found.");
 			return;

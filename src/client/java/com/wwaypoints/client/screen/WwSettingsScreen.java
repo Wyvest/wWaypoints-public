@@ -4708,9 +4708,11 @@ public class WwSettingsScreen extends Screen {
       }
       LabelPreset preset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
       if (preset == null) return false;
+      LabelComposition sourceComp = this.resetSourceCompositionForPreset(preset);
+      LabelGlobals sourceGlobals = this.resetSourceGlobalsForPreset(preset);
       LabelComposition wpComp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : preset.composition;
       LabelGlobals wpGlobals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : preset.globals;
-      return LabelCompositions.equals(wpComp, preset.composition) && LabelGlobals.equals(wpGlobals, preset.globals);
+      return LabelCompositions.equals(wpComp, sourceComp) && LabelGlobals.equals(wpGlobals, sourceGlobals);
    }
 
    private boolean detachedWaypointElementMatchesPreset(String kind) {
@@ -4729,8 +4731,18 @@ public class WwSettingsScreen extends Screen {
       LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
       if (preset == null || preset.composition == null || cfg.defaultLabelComposition == null) return false;
       Object current = this.composerElementForKind(cfg.defaultLabelComposition, kind);
-      Object source = this.composerElementForKind(preset.composition, kind);
+      Object source = this.composerElementForKind(this.resetSourceCompositionForPreset(preset), kind);
       return COMPOSER_UNDO_GSON.toJson(current).equals(COMPOSER_UNDO_GSON.toJson(source));
+   }
+
+   private LabelComposition resetSourceCompositionForPreset(LabelPreset preset) {
+      LabelComposition builtIn = LabelPresetStore.builtInCompositionForPreset(preset);
+      return builtIn != null ? builtIn : (preset != null ? preset.composition : null);
+   }
+
+   private LabelGlobals resetSourceGlobalsForPreset(LabelPreset preset) {
+      LabelGlobals builtIn = LabelPresetStore.builtInGlobalsForPreset(preset);
+      return builtIn != null ? builtIn : (preset != null ? preset.globals : null);
    }
 
    private boolean detachedSelectionMatchesPreset() {
@@ -4824,7 +4836,7 @@ public class WwSettingsScreen extends Screen {
          if (!waypoint.hasSourcePresetId()) return false;
          LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
          if (preset == null || preset.composition == null) return false;
-         presetComp = LabelCompositions.deepCopy(preset.composition);
+         presetComp = LabelCompositions.deepCopy(this.resetSourceCompositionForPreset(preset));
       }
       switch (kind) {
          case "icon" -> comp.icon = presetComp.icon;
@@ -5850,8 +5862,19 @@ public class WwSettingsScreen extends Screen {
                         w.setLabelGlobals(this.specialPresetGlobals(specialKind));
                         w.setLabelType(Waypoint.LabelType.STYLIST);
                      } else {
-                        w.clearLabelComposition();
-                        w.clearLabelGlobals();
+                        LabelPreset preset = w.hasSourcePresetId() ? LabelPresetStore.findById(w.getSourcePresetId()) : null;
+                        LabelComposition sourceComp = this.resetSourceCompositionForPreset(preset);
+                        LabelGlobals sourceGlobals = this.resetSourceGlobalsForPreset(preset);
+                        if (sourceComp != null) {
+                           w.setLabelComposition(LabelCompositions.deepCopy(sourceComp));
+                        } else {
+                           w.clearLabelComposition();
+                        }
+                        if (sourceGlobals != null) {
+                           w.setLabelGlobals(LabelGlobals.copy(sourceGlobals));
+                        } else {
+                           w.clearLabelGlobals();
+                        }
                         wWaypointsClient.saveWaypoints();
                      }
                      if (this.detachedStylistOnSave != null) {
@@ -5865,16 +5888,23 @@ public class WwSettingsScreen extends Screen {
                resetPropsAction = () -> {
                   if (hasSelectionForReset) {
                      for (String kind : this.composerSelection) {
-                        this.composerResetElement(comp, kind);
+                        if (!this.composerResetElementFromPresetOrigin(comp, kind)) {
+                           this.composerResetElement(comp, kind);
+                        }
                      }
                   } else {
-                     WwConfig def = WwConfigStorage.createDefaultConfig();
-                     cfg.waypointScaleExponent = def.waypointScaleExponent;
-                     cfg.labelEyeOffset = def.labelEyeOffset;
-                     cfg.labelFadeStartBlocks = def.labelFadeStartBlocks;
-                     cfg.labelFadeEndBlocks = def.labelFadeEndBlocks;
-                     cfg.labelStylistAlwaysCenterHorizontally = def.labelStylistAlwaysCenterHorizontally;
-                     cfg.labelStylistCenterWhenDone = def.labelStylistCenterWhenDone;
+                     LabelGlobals originGlobals = this.resetSourceGlobalsForPreset(this.activeLabelPreset);
+                     if (originGlobals != null) {
+                        LabelGlobals.copy(originGlobals).applyToConfig(cfg);
+                     } else {
+                        WwConfig def = WwConfigStorage.createDefaultConfig();
+                        cfg.waypointScaleExponent = def.waypointScaleExponent;
+                        cfg.labelEyeOffset = def.labelEyeOffset;
+                        cfg.labelFadeStartBlocks = def.labelFadeStartBlocks;
+                        cfg.labelFadeEndBlocks = def.labelFadeEndBlocks;
+                        cfg.labelStylistAlwaysCenterHorizontally = def.labelStylistAlwaysCenterHorizontally;
+                        cfg.labelStylistCenterWhenDone = def.labelStylistCenterWhenDone;
+                     }
                   }
                   this.composerSave(cfg, comp);
                   this.init();
@@ -6063,6 +6093,27 @@ public class WwSettingsScreen extends Screen {
          default -> {
          }
       }
+   }
+
+   private boolean composerResetElementFromPresetOrigin(LabelComposition comp, String kind) {
+      LabelComposition source = this.resetSourceCompositionForPreset(this.activeLabelPreset);
+      if (comp == null || source == null || kind == null) {
+         return false;
+      }
+      Object sourceElement = this.composerElementForKind(source, kind);
+      if (sourceElement == null) {
+         return false;
+      }
+      switch (kind) {
+         case "icon" -> comp.icon = COMPOSER_UNDO_GSON.fromJson(COMPOSER_UNDO_GSON.toJson(sourceElement), IconElement.class);
+         case "text" -> comp.text = COMPOSER_UNDO_GSON.fromJson(COMPOSER_UNDO_GSON.toJson(sourceElement), TextElement.class);
+         case "distance" -> comp.distance = COMPOSER_UNDO_GSON.fromJson(COMPOSER_UNDO_GSON.toJson(sourceElement), DistanceElement.class);
+         case "shape" -> comp.shape = COMPOSER_UNDO_GSON.fromJson(COMPOSER_UNDO_GSON.toJson(sourceElement), ShapeElement.class);
+         default -> {
+            return false;
+         }
+      }
+      return true;
    }
 
    private void buildLabelComposerSearchIndex() {

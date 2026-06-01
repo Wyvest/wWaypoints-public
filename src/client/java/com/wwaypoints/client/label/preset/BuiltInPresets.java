@@ -32,8 +32,7 @@ public final class BuiltInPresets {
 	);
 
 	public static final List<String> DEFAULT_INSTALLED = List.of(
-		"builtin.icon",
-		"builtin.text"
+		"builtin.simple"
 	);
 
 	public static final List<String> RETIRED_BUILTIN_IDS = List.of(

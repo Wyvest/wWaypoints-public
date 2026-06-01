@@ -16,7 +16,6 @@ import java.util.stream.Collectors;
 
 public class WaypointManager {
 	private final List<Waypoint> waypoints = new ArrayList<>();
-	private final Map<String, TrapData> trapsById = new HashMap<>();
 	private final Map<String, ClumpData> clumpsById = new HashMap<>();
 	private final Map<String, GroupData> groupsById = new HashMap<>();
 	private final Map<String, String> groupIdByWaypointId = new HashMap<>();
@@ -47,9 +46,6 @@ public class WaypointManager {
 			waypoint.setLabelType(Waypoint.LabelType.TEXT);
 		}
 		waypoints.add(waypoint);
-		if (type == Waypoint.Type.TRAP) {
-			trapsById.put(id, new TrapData(id));
-		}
 		if (type == Waypoint.Type.CLUMP) {
 			ClumpData clump = new ClumpData(id);
 			// 0.0.6+: newly created clumps are "open" by default.
@@ -119,12 +115,11 @@ public class WaypointManager {
 
 		changed |= applyWaypointMenuSortGroupMembers(order, safePlayerPos);
 
-		// Sort top-level list entries (groups + ungrouped waypoints). Group members and traps stay in their slots.
+		// Sort top-level list entries (groups + ungrouped waypoints). Group members stay in their slots.
 		List<Waypoint> pinned = new ArrayList<>();
 		List<Waypoint> sortable = new ArrayList<>();
 		for (Waypoint wp : waypoints) {
 			if (wp == null) continue;
-			if (wp.getType() == Waypoint.Type.TRAP) continue;
 			if (groupIdByWaypointId.containsKey(wp.getId())) continue;
 			if (folderIdByWaypointId.containsKey(wp.getId())) continue;
 			if (order == WwConfig.WaypointMenuSortOrder.PROXIMITY && wp.getType() == Waypoint.Type.FOLDER) {
@@ -146,7 +141,6 @@ public class WaypointManager {
 			for (int i = 0; i < waypoints.size() && next < ordered.size(); i++) {
 				Waypoint current = waypoints.get(i);
 				if (current == null) continue;
-				if (current.getType() == Waypoint.Type.TRAP) continue;
 				if (groupIdByWaypointId.containsKey(current.getId())) continue;
 				if (folderIdByWaypointId.containsKey(current.getId())) continue;
 				Waypoint replacement = ordered.get(next++);
@@ -398,10 +392,6 @@ public class WaypointManager {
 		return waypoints;
 	}
 
-	public Map<String, TrapData> getTrapsByIdInternal() {
-		return trapsById;
-	}
-
 	public Map<String, ClumpData> getClumpsByIdInternal() {
 		return clumpsById;
 	}
@@ -412,10 +402,6 @@ public class WaypointManager {
 
 	public Map<String, FolderData> getFoldersByIdInternal() {
 		return foldersById;
-	}
-
-	public TrapData getTrapData(String trapId) {
-		return trapsById.get(trapId);
 	}
 
 	public ClumpData getClumpData(String clumpId) {
@@ -995,7 +981,7 @@ public class WaypointManager {
 		if (folder == null || member == null || folder.getType() != Waypoint.Type.FOLDER) {
 			return false;
 		}
-		if (member.getType() == Waypoint.Type.FOLDER || member.getType() == Waypoint.Type.TRAP) {
+		if (member.getType() == Waypoint.Type.FOLDER) {
 			return false;
 		}
 		boolean isDeathsFolder = wWaypointsClient.isSystemDeathsFolder(folder);
@@ -1379,21 +1365,6 @@ public class WaypointManager {
 		return out;
 	}
 
-	public TrapData getOrCreateTrapData(Waypoint waypoint) {
-		if (waypoint == null || waypoint.getType() != Waypoint.Type.TRAP) {
-			return null;
-		}
-		return trapsById.computeIfAbsent(waypoint.getId(), TrapData::new);
-	}
-
-	public boolean toggleTrapBlock(String trapId, BlockPos blockPos, TrapPart part) {
-		TrapData trapData = trapsById.get(trapId);
-		if (trapData == null) {
-			return false;
-		}
-		return trapData.toggle(blockPos, part);
-	}
-
 	public void removeWaypoint(Waypoint waypoint) {
 		if (waypoint == null) {
 			return;
@@ -1419,9 +1390,6 @@ public class WaypointManager {
 			removeWaypointFromGroup(waypoint.getId());
 		}
 		waypoints.remove(waypoint);
-		if (waypoint.getType() == Waypoint.Type.TRAP) {
-			trapsById.remove(waypoint.getId());
-		}
 		if (waypoint.getType() == Waypoint.Type.CLUMP) {
 			clumpsById.remove(waypoint.getId());
 			unnamedClumpFallbackDirty = true;
@@ -1430,7 +1398,6 @@ public class WaypointManager {
 
 	public void clearAll() {
 		waypoints.clear();
-		trapsById.clear();
 		clumpsById.clear();
 		groupsById.clear();
 		groupIdByWaypointId.clear();
@@ -1560,21 +1527,16 @@ public class WaypointManager {
 			.collect(Collectors.toList());
 	}
 
-	public void replaceAll(List<Waypoint> newWaypoints, Map<String, TrapData> newTrapsById) {
-		replaceAll(newWaypoints, newTrapsById, null, null, null);
+	public void replaceAll(List<Waypoint> newWaypoints, Map<String, ClumpData> newClumpsById) {
+		replaceAll(newWaypoints, newClumpsById, null, null);
 	}
 
-	public void replaceAll(List<Waypoint> newWaypoints, Map<String, TrapData> newTrapsById, Map<String, ClumpData> newClumpsById) {
-		replaceAll(newWaypoints, newTrapsById, newClumpsById, null, null);
+	public void replaceAll(List<Waypoint> newWaypoints, Map<String, ClumpData> newClumpsById, Map<String, GroupData> newGroupsById) {
+		replaceAll(newWaypoints, newClumpsById, newGroupsById, null);
 	}
 
-	public void replaceAll(List<Waypoint> newWaypoints, Map<String, TrapData> newTrapsById, Map<String, ClumpData> newClumpsById, Map<String, GroupData> newGroupsById) {
-		replaceAll(newWaypoints, newTrapsById, newClumpsById, newGroupsById, null);
-	}
-
-	public void replaceAll(List<Waypoint> newWaypoints, Map<String, TrapData> newTrapsById, Map<String, ClumpData> newClumpsById, Map<String, GroupData> newGroupsById, Map<String, FolderData> newFoldersById) {
+	public void replaceAll(List<Waypoint> newWaypoints, Map<String, ClumpData> newClumpsById, Map<String, GroupData> newGroupsById, Map<String, FolderData> newFoldersById) {
 		waypoints.clear();
-		trapsById.clear();
 		clumpsById.clear();
 		groupsById.clear();
 		groupIdByWaypointId.clear();
@@ -1582,9 +1544,6 @@ public class WaypointManager {
 		folderIdByWaypointId.clear();
 		if (newWaypoints != null) {
 			waypoints.addAll(newWaypoints);
-		}
-		if (newTrapsById != null) {
-			trapsById.putAll(newTrapsById);
 		}
 		if (newClumpsById != null) {
 			clumpsById.putAll(newClumpsById);
@@ -1629,7 +1588,7 @@ public class WaypointManager {
 			List<String> snapshot = new ArrayList<>(data.getMemberIds());
 			for (String memberId : snapshot) {
 				Waypoint member = getById(memberId);
-				if (member == null || member.getType() == Waypoint.Type.TRAP || member.getType() == Waypoint.Type.FOLDER) {
+				if (member == null || member.getType() == Waypoint.Type.FOLDER) {
 					data.removeMember(memberId);
 					continue;
 				}
@@ -1649,7 +1608,7 @@ public class WaypointManager {
 			List<String> snapshot = new ArrayList<>(data.getMemberIds());
 			for (String memberId : snapshot) {
 				Waypoint member = getById(memberId);
-				if (member == null || member.getType() == Waypoint.Type.GROUP || member.getType() == Waypoint.Type.FOLDER || member.getType() == Waypoint.Type.TRAP) {
+				if (member == null || member.getType() == Waypoint.Type.GROUP || member.getType() == Waypoint.Type.FOLDER) {
 					data.removeMember(memberId);
 				}
 			}

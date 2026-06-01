@@ -416,8 +416,7 @@ private long lastDirtyAtMs;
 		if (type == null) {
 			return Waypoint.Type.NORMAL;
 		}
-		// TRAP is UI-invisible; treat it as a normal waypoint for defaults.
-		return type == Waypoint.Type.TRAP ? Waypoint.Type.NORMAL : type;
+		return type;
 	}
 
 	private WwConfig.TypeDefaults quickDefaultsForType(Waypoint.Type type) {
@@ -1529,9 +1528,6 @@ private long lastDirtyAtMs;
 			if (passive != null && passive.getType() == Waypoint.Type.FOLDER) {
 				folderId = passive.getId();
 			}
-		}
-		if (false) {
-			return;
 		}
 		if (groupId != null) {
 			Waypoint group = wWaypointsClient.waypointManager.getById(groupId);
@@ -2818,7 +2814,7 @@ private long lastDirtyAtMs;
 				if (waypoint == null) {
 					continue;
 				}
-				if (waypoint.getType() == Waypoint.Type.FOLDER || waypoint.getType() == Waypoint.Type.TRAP) {
+				if (waypoint.getType() == Waypoint.Type.FOLDER) {
 					continue;
 				}
 				if (wWaypointsClient.waypointManager.getFolderIdForWaypoint(waypoint.getId()) != null) {
@@ -2871,9 +2867,6 @@ private long lastDirtyAtMs;
 				if (wWaypointsClient.waypointManager.getGroupIdForWaypoint(waypoint.getId()) != null) {
 					continue;
 				}
-				if (waypoint.getType() == Waypoint.Type.TRAP) {
-					continue;
-				}
 				entries.add(new ListEntry(waypoint, null, null, 0, false, false));
 			}
 		}
@@ -2917,7 +2910,7 @@ private long lastDirtyAtMs;
 				continue;
 			}
 			Waypoint member = wWaypointsClient.waypointManager.getById(memberId);
-			if (member == null || member.getType() == Waypoint.Type.TRAP || member.getType() == Waypoint.Type.FOLDER) {
+			if (member == null || member.getType() == Waypoint.Type.FOLDER) {
 				continue;
 			}
 			if (member.getType() == Waypoint.Type.GROUP) {
@@ -3316,9 +3309,6 @@ private long lastDirtyAtMs;
 		if (options.isEmpty() || selection.isEmpty()) {
 			return;
 		}
-		if (false) {
-			return;
-		}
 		if (!options.contains(action)) {
 			action = options.get(0);
 		}
@@ -3382,9 +3372,6 @@ private long lastDirtyAtMs;
 
 	private void combineSelectedClumps(List<Waypoint> selection) {
 		if (selection == null || selection.size() < 2) {
-			return;
-		}
-		if (false) {
 			return;
 		}
 		Waypoint result = wWaypointsClient.waypointManager.combineClumps(selection);
@@ -3641,9 +3628,6 @@ private long lastDirtyAtMs;
 			return false;
 		}
 		List<Waypoint> expanded = expandSelectionForDeletion(selection);
-		if (false) {
-			return true;
-		}
 		boolean hasLocked = expanded.stream().anyMatch(Waypoint::isLocked);
 		if (hasLocked) {
 			showStatusToast("Cannot cut locked items.");
@@ -3897,10 +3881,6 @@ private long lastDirtyAtMs;
 		if (parsed == null || parsed.waypoints() == null || parsed.waypoints().isEmpty()) {
 			return false;
 		}
-		if (false) {
-			return true;
-		}
-
 		boolean applyCut = pendingCutClipboard != null && pendingCutClipboard.equals(text);
 		int imported = importWaypointsFromClipboardParsed(parsed, applyCut);
 		if (imported > 0) {
@@ -3915,14 +3895,10 @@ private long lastDirtyAtMs;
 		if (parsed == null || parsed.waypoints() == null || parsed.waypoints().isEmpty()) {
 			return 0;
 		}
-		if (false) {
-			return 0;
-		}
 		pushUndoState();
 
 		var mgr = wWaypointsClient.waypointManager;
 		java.util.List<Waypoint> newWaypoints = new java.util.ArrayList<>(mgr.getInternal());
-		java.util.Map<String, com.wwaypoints.client.TrapData> newTraps = new java.util.HashMap<>(mgr.getTrapsByIdInternal());
 		java.util.Map<String, com.wwaypoints.client.ClumpData> newClumps = new java.util.HashMap<>(mgr.getClumpsByIdInternal());
 		java.util.Map<String, GroupData> newGroups = new java.util.HashMap<>(mgr.getGroupsByIdInternal());
 		java.util.Map<String, FolderData> newFolders = new java.util.HashMap<>(mgr.getFoldersByIdInternal());
@@ -4051,7 +4027,7 @@ private long lastDirtyAtMs;
 			}
 		}
 
-		mgr.replaceAll(newWaypoints, newTraps, newClumps, newGroups, newFolders);
+		mgr.replaceAll(newWaypoints, newClumps, newGroups, newFolders);
 		WaypointMenuNavigation.State n = nav();
 		WaypointMenuNavigation.ScopeType scope = n != null ? n.activeType() : WaypointMenuNavigation.ScopeType.ROOT;
 		String scopeId = n != null ? n.activeId() : null;
@@ -4262,9 +4238,6 @@ private long lastDirtyAtMs;
 		if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL || targetDimension == null) {
 			return null;
 		}
-		if (false) {
-			return null;
-		}
 		if (wWaypointsClient.waypointManager.isLockedIncludingContainers(waypoint)) {
 			Waypoint owner = wWaypointsClient.waypointManager.lockedContainerFor(waypoint);
 			if (owner == null) {
@@ -4323,7 +4296,6 @@ private long lastDirtyAtMs;
 			worldId,
 			targetKey,
 			targetWaypoints,
-			new HashMap<>(loaded.trapsById()),
 			new HashMap<>(loaded.clumpsById()),
 			new HashMap<>(loaded.groupsById()),
 			new HashMap<>(loaded.foldersById()),
@@ -4467,12 +4439,6 @@ private long lastDirtyAtMs;
 			}
 		}
 
-		java.util.Map<String, com.wwaypoints.client.TrapData> traps = new java.util.HashMap<>();
-		for (java.util.Map.Entry<String, com.wwaypoints.client.TrapData> e : mgr.getTrapsByIdInternal().entrySet()) {
-			if (e.getKey() == null || e.getValue() == null) continue;
-			traps.put(e.getKey(), copyTrapData(e.getValue()));
-		}
-
 		java.util.Map<String, com.wwaypoints.client.ClumpData> clumps = new java.util.HashMap<>();
 		for (java.util.Map.Entry<String, com.wwaypoints.client.ClumpData> e : mgr.getClumpsByIdInternal().entrySet()) {
 			if (e.getKey() == null || e.getValue() == null) continue;
@@ -4494,7 +4460,7 @@ private long lastDirtyAtMs;
 		String selectedId = selected != null ? selected.getId() : null;
 		java.util.Set<String> multi = new java.util.HashSet<>(multiSelectedIds);
 		String search = searchBox != null ? searchBox.getValue() : "";
-		return new UndoState(waypoints, traps, clumps, groups, folders, selectedId, multi, listScroll, detailsScroll, search);
+		return new UndoState(waypoints, clumps, groups, folders, selectedId, multi, listScroll, detailsScroll, search);
 	}
 
 	private void restoreUndoState(UndoState state) {
@@ -4504,7 +4470,7 @@ private long lastDirtyAtMs;
 		closeContextMenu();
 		GlassyDropdown.closeAnyMenu();
 
-		wWaypointsClient.waypointManager.replaceAll(state.waypoints, state.trapsById, state.clumpsById, state.groupsById, state.foldersById);
+		wWaypointsClient.waypointManager.replaceAll(state.waypoints, state.clumpsById, state.groupsById, state.foldersById);
 		wWaypointsClient.saveWaypoints();
 
 		listScroll = state.listScroll;
@@ -4566,19 +4532,6 @@ private long lastDirtyAtMs;
 		return dst;
 	}
 
-	private static com.wwaypoints.client.TrapData copyTrapData(com.wwaypoints.client.TrapData src) {
-		com.wwaypoints.client.TrapData dst = new com.wwaypoints.client.TrapData(src.getTrapId());
-		for (java.util.Map.Entry<com.wwaypoints.client.TrapPart, java.util.Set<BlockPos>> e : src.getPositionsByPartView().entrySet()) {
-			com.wwaypoints.client.TrapPart part = e.getKey();
-			if (part == null) continue;
-			for (BlockPos pos : e.getValue()) {
-				if (pos == null) continue;
-				dst.assign(pos, part);
-			}
-		}
-		return dst;
-	}
-
 	private static com.wwaypoints.client.ClumpData copyClumpData(com.wwaypoints.client.ClumpData src) {
 		com.wwaypoints.client.ClumpData dst = new com.wwaypoints.client.ClumpData(src.getId());
 		dst.setOpen(src.isOpen());
@@ -4608,7 +4561,6 @@ private long lastDirtyAtMs;
 
 	private static final class UndoState {
 		final List<Waypoint> waypoints;
-		final java.util.Map<String, com.wwaypoints.client.TrapData> trapsById;
 		final java.util.Map<String, com.wwaypoints.client.ClumpData> clumpsById;
 		final java.util.Map<String, GroupData> groupsById;
 		final java.util.Map<String, FolderData> foldersById;
@@ -4620,7 +4572,6 @@ private long lastDirtyAtMs;
 
 		UndoState(
 			List<Waypoint> waypoints,
-			java.util.Map<String, com.wwaypoints.client.TrapData> trapsById,
 			java.util.Map<String, com.wwaypoints.client.ClumpData> clumpsById,
 			java.util.Map<String, GroupData> groupsById,
 			java.util.Map<String, FolderData> foldersById,
@@ -4631,7 +4582,6 @@ private long lastDirtyAtMs;
 			String searchText
 		) {
 			this.waypoints = waypoints != null ? waypoints : List.of();
-			this.trapsById = trapsById != null ? trapsById : java.util.Map.of();
 			this.clumpsById = clumpsById != null ? clumpsById : java.util.Map.of();
 			this.groupsById = groupsById != null ? groupsById : java.util.Map.of();
 			this.foldersById = foldersById != null ? foldersById : java.util.Map.of();
@@ -4657,9 +4607,6 @@ private long lastDirtyAtMs;
 		if (selection == null || selection.isEmpty()) {
 			return;
 		}
-		if (false) {
-			return;
-		}
 		List<Waypoint> effective = selection;
 		if (effective.isEmpty()) {
 			return;
@@ -4681,9 +4628,6 @@ private long lastDirtyAtMs;
 
 	private void toggleLockSelection(List<Waypoint> selection) {
 		if (selection == null || selection.isEmpty()) {
-			return;
-		}
-		if (false) {
 			return;
 		}
 		List<Waypoint> effective = selection;
@@ -4726,9 +4670,6 @@ private long lastDirtyAtMs;
 		if (groupId == null || selection.isEmpty()) {
 			return;
 		}
-		if (false) {
-			return;
-		}
 		pushUndoState();
 		for (Waypoint waypoint : selection) {
 			wWaypointsClient.waypointManager.removeWaypointFromGroup(waypoint.getId());
@@ -4742,9 +4683,6 @@ private long lastDirtyAtMs;
 
 	private void removeFromFolder(String folderId, List<Waypoint> selection) {
 		if (folderId == null || selection.isEmpty()) {
-			return;
-		}
-		if (false) {
 			return;
 		}
 		if (isDeathsFolderId(folderId)) {
@@ -4763,9 +4701,6 @@ private long lastDirtyAtMs;
 	}
 
 	private void createFolderFromContext() {
-		if (false) {
-			return;
-		}
 		pushUndoState();
 		Waypoint folder = wWaypointsClient.waypointManager.createEmptyFolder("New Folder", currentColorRgb);
 		folder.setColorHsv(currentHueDeg, currentSaturation, currentValue);
@@ -4777,9 +4712,6 @@ private long lastDirtyAtMs;
 
 	private void createQuickWaypointFromContext() {
 		if (this.minecraft == null || this.minecraft.player == null) {
-			return;
-		}
-		if (false) {
 			return;
 		}
 		WwConfig cfg = wWaypointsClient.getConfig();
@@ -4891,9 +4823,6 @@ private long lastDirtyAtMs;
 
 	private List<MultiAction> getAvailableMultiActions(List<Waypoint> selection) {
 		if (selection.isEmpty()) {
-			return List.of();
-		}
-		if (false) {
 			return List.of();
 		}
 		if (selection.stream().anyMatch(w -> w != null && w.isDeathWaypoint())) {
@@ -6435,16 +6364,6 @@ private long lastDirtyAtMs;
 	private void selectWaypoint(Waypoint waypoint) {
 		if (waypoint == null) {
 			enterCreateMode(false);
-			rebuildList();
-			return;
-		}
-		if (false) {
-			setPassiveSelectedId(waypoint.getId());
-			selected = null;
-			selectedSnapshot = null;
-			dirty = false;
-			editUndoCaptured = false;
-			updateActionButtons();
 			rebuildList();
 			return;
 		}
@@ -8535,9 +8454,6 @@ private long lastDirtyAtMs;
 	}
 
 	private void createWaypoint() {
-		if (false) {
-			return;
-		}
 		WwConfig cfg = wWaypointsClient.getConfig();
 		boolean usingDraft = createDraftDefaults != null;
 		WwConfig.TypeDefaults d = usingDraft ? createDraftDefaults : copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
@@ -9954,7 +9870,7 @@ private long lastDirtyAtMs;
 			case CLUMP -> "Edit clump";
 			case GROUP -> "Edit group";
 			case FOLDER -> "Edit folder";
-			case NORMAL, TRAP -> "Edit waypoint";
+			case NORMAL -> "Edit waypoint";
 		};
 	}
 
@@ -11241,10 +11157,8 @@ private long lastDirtyAtMs;
 
 		if (entry == null && !hasSelection) {
 			boolean root = nav() == null || nav().activeType() == WaypointMenuNavigation.ScopeType.ROOT;
-			if (true) {
-				contextMenuActions.add(new ContextAction("Create Waypoint", false, this::createQuickWaypointFromContext));
-			}
-			if (root && true) {
+			contextMenuActions.add(new ContextAction("Create Waypoint", false, this::createQuickWaypointFromContext));
+			if (root) {
 				contextMenuActions.add(new ContextAction("New Folder", false, this::createFolderFromContext));
 			}
 			contextMenuActions.add(new ContextAction("Use template...", false, this::openTemplatePicker));
@@ -11260,7 +11174,7 @@ private long lastDirtyAtMs;
 			if (teleportTarget != null && canTeleportFromContextMenu()) {
 				contextMenuActions.add(new ContextAction("Teleport", false, () -> teleportToWaypoint(teleportTarget)));
 			}
-			if (selection.size() == 1 && entry != null && entry.waypoint != null && true
+			if (selection.size() == 1 && entry != null && entry.waypoint != null
 				&& !wWaypointsClient.waypointManager.isLockedIncludingContainers(entry.waypoint)) {
 				String convertLabel = conversionLabelForWaypoint(entry.waypoint);
 				DimensionOption convertTarget = conversionTargetForWaypoint(entry.waypoint);
@@ -11272,14 +11186,12 @@ private long lastDirtyAtMs;
 
 		if (hasSelection) {
 			boolean anyHideable = selection.stream().anyMatch(WaypointListScreen::isHideableInList);
-			if (anyHideable && true) {
+			if (anyHideable) {
 				boolean allHidden = selection.stream().filter(WaypointListScreen::isHideableInList).allMatch(WaypointListScreen::isHiddenInList);
 				contextMenuActions.add(new ContextAction(allHidden ? "Unhide" : "Hide", false, () -> setHidden(selection, !allHidden)));
 			}
-			if (true) {
-				boolean allLocked = selection.stream().allMatch(Waypoint::isLocked);
-				contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> toggleLockSelection(selection)));
-			}
+			boolean allLocked = selection.stream().allMatch(Waypoint::isLocked);
+			contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> toggleLockSelection(selection)));
 
 			List<MultiAction> actions = getAvailableMultiActions(selection);
 			for (MultiAction action : actions) {
@@ -11292,12 +11204,12 @@ private long lastDirtyAtMs;
 			}
 
 			String groupId = commonGroupId(selection);
-			if (groupId != null && true) {
+			if (groupId != null) {
 				contextMenuActions.add(new ContextAction("Remove from Group", false, CONTEXT_ACTION_ORANGE, () -> removeFromGroup(groupId, selection)));
 			}
 			String folderId = commonFolderId(selection);
-			if (folderId != null && true) {
-				if (!isDeathsFolderId(folderId) && !false) {
+			if (folderId != null) {
+				if (!isDeathsFolderId(folderId)) {
 					contextMenuActions.add(new ContextAction("Remove from Folder", false, CONTEXT_ACTION_ORANGE, () -> removeFromFolder(folderId, selection)));
 				}
 			}
@@ -11309,9 +11221,7 @@ private long lastDirtyAtMs;
 			if (selection.size() == 1 && entry != null && entry.waypoint.getType() == Waypoint.Type.FOLDER) {
 				deleteLabel = "Delete Folder";
 			}
-			if (true) {
-				contextMenuActions.add(new ContextAction(deleteLabel, true, () -> deleteSelection(selection)));
-			}
+			contextMenuActions.add(new ContextAction(deleteLabel, true, () -> deleteSelection(selection)));
 		}
 		if (contextMenuActions.isEmpty()) {
 			return;
@@ -11399,9 +11309,6 @@ private long lastDirtyAtMs;
 
 	private void setHidden(List<Waypoint> selection, boolean hidden) {
 		if (selection == null || selection.isEmpty()) {
-			return;
-		}
-		if (false) {
 			return;
 		}
 		boolean changed = false;

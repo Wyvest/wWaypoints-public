@@ -36,7 +36,6 @@ public class Waypoint {
 
 	public enum Type {
 		NORMAL,
-		TRAP,
 		CLUMP,
 		GROUP,
 		FOLDER

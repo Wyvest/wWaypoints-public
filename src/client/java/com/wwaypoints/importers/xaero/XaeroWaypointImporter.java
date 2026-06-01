@@ -519,7 +519,7 @@ public final class XaeroWaypointImporter {
 			boolean active = dim.id.equals(wWaypointsClient.getActiveDimensionId());
 			WaypointStorage.LoadResult loaded = WaypointStorage.load(worldId, dim);
 			WaypointManager mgr = new WaypointManager();
-			mgr.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+			mgr.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 			Waypoint importedFolder = null;
 			String safeFolderName = options.importedFolderName();
 			if (safeFolderName.isEmpty()) {
@@ -573,7 +573,6 @@ public final class XaeroWaypointImporter {
 				worldId,
 				dim,
 				mgr.getInternal(),
-				mgr.getTrapsByIdInternal(),
 				mgr.getClumpsByIdInternal(),
 				mgr.getGroupsByIdInternal(),
 				mgr.getFoldersByIdInternal(),

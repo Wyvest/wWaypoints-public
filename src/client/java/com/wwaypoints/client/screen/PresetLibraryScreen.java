@@ -318,6 +318,9 @@ public final class PresetLibraryScreen extends Screen {
 			if (preset == null || preset.id == null) {
 				return new PresetDeleteConfirmScreen.AffectCounts(0, 0);
 			}
+			ReferenceCounts live = countLivePresetReferences(preset);
+			pristine += live.pristine();
+			customized += live.customized();
 			for (Path path : waypointSaveFiles()) {
 				ReferenceCounts c = countPresetReferencesInFile(path, preset);
 				pristine += c.pristine();
@@ -329,6 +332,25 @@ public final class PresetLibraryScreen extends Screen {
 	}
 
 	private record ReferenceCounts(int pristine, int customized) {}
+
+	private static ReferenceCounts countLivePresetReferences(LabelPreset preset) {
+		if (preset == null || preset.id == null || wWaypointsClient.waypointManager == null) {
+			return new ReferenceCounts(0, 0);
+		}
+		int pristine = 0;
+		int customized = 0;
+		try {
+			for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
+				if (wp == null || !preset.id.equals(wp.getSourcePresetId())) continue;
+				boolean customizedComposition = wp.hasLabelComposition() && !LabelCompositions.equals(wp.getLabelComposition(), preset.composition);
+				boolean customizedGlobals = wp.hasLabelGlobals() && !LabelGlobals.equals(wp.getLabelGlobals(), preset.globals);
+				if (customizedComposition || customizedGlobals) customized++;
+				else pristine++;
+			}
+		} catch (Throwable ignored) {
+		}
+		return new ReferenceCounts(pristine, customized);
+	}
 
 	private static List<Path> waypointSaveFiles() {
 		ArrayList<Path> out = new ArrayList<>();

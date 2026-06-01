@@ -1,5 +1,10 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.label.preset.BuiltInPresets;
+import com.wwaypoints.client.label.preset.LabelGlobals;
 import java.util.ArrayList;
 import java.util.List;
 import com.wwaypoints.client.label.compose.LabelComposition;
@@ -85,45 +90,6 @@ public class WwConfig {
 	 */
 	/** Master switch for all Hoplite-related features. */
 	public boolean hopliteEnabled = true;
-	/** Hoplite Party Link sync over /pc chat payloads. */
-	public boolean partyLinkEnabled = false;
-	/** Party Link: send local updates to party chat payloads. */
-	public boolean partyLinkSendEnabled = true;
-	/** Party Link: legacy receive toggle (kept for migration, always treated as ON). */
-	public boolean partyLinkReceiveEnabled = true;
-	public enum PartyLinkCooldownMode {
-		NON,
-		VIP,
-		VIP_FAST,
-		/** Legacy config compatibility only; treated as NON. */
-		CUSTOM
-	}
-	/** Party Link send pacing profile. */
-	public PartyLinkCooldownMode partyLinkCooldownMode = PartyLinkCooldownMode.NON;
-	/** Party Link custom send pacing in ms when cooldown mode is CUSTOM (0-5000). */
-	public int partyLinkCustomCooldownMs = 3050;
-	/** Party Link rank mode for send-rate pacing. false=NON, true=VIP. Legacy migration field. */
-	public boolean partyLinkRankVip = false;
-	/** Party Link: hide outgoing payload command previews in chat. */
-	public boolean partyLinkHidePayloads = true;
-	/** Party Link: show live payload send progress in chat overlay. */
-	public boolean partyLinkPayloadProgress = false;
-	/** Party Link: play sounds for inbound sync/control events. */
-	public boolean partyLinkReceiveSoundNotifications = true;
-	/**
-	 * Party Link: include lightweight nick-signature reinforcement in identity frames.
-	 * Forced ON (the UI toggle was removed); this legacy config field is kept for migration.
-	 */
-	public boolean partyLinkNickSignature = true;
-	/** Deprecated (removed UI/feature): kept for config migration compatibility. */
-	public boolean partyLinkHideBackgroundSync = true;
-	/** Deprecated (removed UI/feature): kept for config migration compatibility. */
-	public boolean partyLinkReceiveChatNotifications = false;
-	/** Party Link: legacy receive notify toggle (migration compatibility). */
-	public boolean partyLinkReceiveNotifications = true;
-	/** Party Link mode: false=MANUAL (default), true=AUTO. */
-	public boolean partyLinkAutoMode = false;
-
 	public enum DefaultColorRule {
 		FIXED,
 		RANDOM,
@@ -145,6 +111,8 @@ public class WwConfig {
 		public String iconId = "minecraft:grass_block";
 		/** Default label preset applied to newly created items. Empty means no preset link. */
 		public String defaultLabelPresetId = "";
+		/** New waypoints start as block-only labels while still remembering the selected preset. */
+		public boolean hiddenLabel = false;
 
 		/**
 		 * When OFF (default), label-related defaults pull from the Label Stylist for:
@@ -198,6 +166,10 @@ public class WwConfig {
 		public int fillOpacityPercent = -1;
 		public Float outlineThickness = null;
 		public Float iconScale = null;
+		public LabelComposition labelComposition = null;
+		public LabelGlobals labelGlobals = null;
+		public String customIconFile = "";
+		public String waypointName = "";
 	}
 
 	public HopliteAppearance hopliteSupplyDropAppearance = defaultHopliteSupplyDropAppearance();
@@ -275,47 +247,82 @@ public class WwConfig {
 	public static HopliteAppearance defaultHopliteSupplyDropAppearance() {
 		HopliteAppearance a = new HopliteAppearance();
 		a.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-		a.labelType = Waypoint.LabelType.TEXT;
+		a.labelType = Waypoint.LabelType.STYLIST;
 		a.colorRule = DefaultColorRule.FIXED;
 		a.fixedColorRgb = 0xFFAA00;
 		a.iconId = "minecraft:grass_block";
+		a.customIconFile = "supply_drop.png";
+		a.waypointName = "Supply Drop <#>";
 		a.showDistance = true;
 		a.blockThroughWalls = false;
 		a.labelFadeStartBlocks = (float) WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
 		a.labelFadeEndBlocks = (float) WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
 		a.outlineOpacityPercent = 0;
 		a.fillOpacityPercent = 0;
+		a.labelComposition = defaultSpecialIconComposition(IconElement.Source.CUSTOM, "minecraft:grass_block", "supply_drop.png");
+		a.labelGlobals = defaultSpecialIconGlobals(a.labelFadeStartBlocks, a.labelFadeEndBlocks);
 		return a;
 	}
 
 	public static HopliteAppearance defaultHopliteAutoPickAppearance() {
 		HopliteAppearance a = new HopliteAppearance();
 		a.displayMode = Waypoint.DisplayMode.BOTH;
-		a.labelType = Waypoint.LabelType.ICON;
+		a.labelType = Waypoint.LabelType.STYLIST;
 		a.colorRule = DefaultColorRule.FIXED;
 		a.fixedColorRgb = 0x8B5A2B;
 		a.iconId = "wwaypoints:autopick";
+		a.customIconFile = "autopick.png";
+		a.waypointName = "AutoPick";
 		a.showDistance = true;
 		a.blockThroughWalls = true;
 		a.labelFadeStartBlocks = (float) WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
 		a.labelFadeEndBlocks = (float) WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
+		a.labelComposition = defaultSpecialIconComposition(IconElement.Source.CUSTOM, "minecraft:grass_block", "autopick.png");
+		a.labelGlobals = defaultSpecialIconGlobals(a.labelFadeStartBlocks, a.labelFadeEndBlocks);
 		return a;
 	}
 
 	public static HopliteAppearance defaultDeathWaypointAppearance() {
 		HopliteAppearance a = new HopliteAppearance();
 		a.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-		a.labelType = Waypoint.LabelType.INITIAL;
+		a.labelType = Waypoint.LabelType.STYLIST;
 		a.colorRule = DefaultColorRule.FIXED;
 		a.fixedColorRgb = 0xC8C8C8;
 		a.iconId = "minecraft:grass_block";
+		a.waypointName = "\u2620 <status> Death";
 		a.showDistance = true;
 		a.blockThroughWalls = false;
 		a.labelFadeStartBlocks = (float) WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
 		a.labelFadeEndBlocks = (float) WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
 		a.outlineOpacityPercent = 0;
 		a.fillOpacityPercent = 0;
+		a.labelComposition = defaultSpecialIconComposition(IconElement.Source.FIRST_LETTER, "minecraft:grass_block", "");
+		a.labelGlobals = defaultSpecialIconGlobals(a.labelFadeStartBlocks, a.labelFadeEndBlocks);
 		return a;
+	}
+
+	private static LabelComposition defaultSpecialIconComposition(IconElement.Source source, String iconId, String customIconFile) {
+		LabelComposition comp = BuiltInPresets.compositionFor("builtin.icon");
+		if (comp == null) {
+			comp = LabelCompositions.defaultComposition();
+		}
+		if (comp.icon != null) {
+			comp.icon.source = source != null ? source : IconElement.Source.FIRST_LETTER;
+			comp.icon.iconId = iconId != null && !iconId.isBlank() ? iconId : "minecraft:grass_block";
+			comp.icon.customIconFile = customIconFile != null ? customIconFile : "";
+			comp.icon.capitalizeInitial = true;
+		}
+		return comp;
+	}
+
+	private static LabelGlobals defaultSpecialIconGlobals(Float fadeStart, Float fadeEnd) {
+		LabelGlobals globals = BuiltInPresets.globalsFor("builtin.icon");
+		if (globals == null) {
+			globals = new LabelGlobals();
+		}
+		globals.labelFadeStartBlocks = fadeStart;
+		globals.labelFadeEndBlocks = fadeEnd;
+		return globals;
 	}
 	/** Label background padding in pixels */
 	public float labelBgPad = 1.0f;
@@ -529,7 +536,7 @@ public class WwConfig {
 	/** 0-100 */
 	public int outlineOpacityPercent = 100;
 	/** 0-100 */
-	public int fillOpacityPercent = 25;
+	public int fillOpacityPercent = 10;
 
 	/** Line width, in pixels-ish. */
 	public float outlineThickness = 2.0f;

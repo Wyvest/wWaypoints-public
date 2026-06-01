@@ -4,16 +4,22 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.label.compose.LabelCompositions;
 
 import net.minecraft.util.Mth;
 
 import java.util.LinkedHashSet;
+import java.util.Arrays;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Objects;
 
 public class WwConfigStorage {
@@ -67,6 +73,7 @@ public class WwConfigStorage {
 			&& a.fixedColorRgb == b.fixedColorRgb
 			&& Objects.equals(a.iconId, b.iconId)
 			&& Objects.equals(a.defaultLabelPresetId, b.defaultLabelPresetId)
+			&& a.hiddenLabel == b.hiddenLabel
 			&& a.showDistance == b.showDistance
 			&& a.blockThroughWalls == b.blockThroughWalls
 			&& a.outlineOpacityPercent == b.outlineOpacityPercent
@@ -76,6 +83,44 @@ public class WwConfigStorage {
 			&& Objects.equals(a.labelEyeOffset, b.labelEyeOffset)
 			&& Objects.equals(a.labelFadeStartBlocks, b.labelFadeStartBlocks)
 			&& Objects.equals(a.labelFadeEndBlocks, b.labelFadeEndBlocks);
+	}
+
+	private static void copyDefaultsInto(WwConfig.TypeDefaults src, WwConfig.TypeDefaults dst) {
+		if (src == null || dst == null || src == dst) return;
+		dst.displayMode = src.displayMode;
+		dst.labelType = src.labelType;
+		dst.colorRule = src.colorRule;
+		dst.fixedColorRgb = src.fixedColorRgb;
+		dst.iconId = src.iconId;
+		dst.defaultLabelPresetId = src.defaultLabelPresetId;
+		dst.hiddenLabel = src.hiddenLabel;
+		dst.overrideLabelStylist = src.overrideLabelStylist;
+		dst.showDistance = src.showDistance;
+		dst.blockThroughWalls = src.blockThroughWalls;
+		dst.extraOptions = src.extraOptions;
+		dst.outlineOpacityPercent = src.outlineOpacityPercent;
+		dst.fillOpacityPercent = src.fillOpacityPercent;
+		dst.outlineThickness = src.outlineThickness;
+		dst.iconScale = src.iconScale;
+		dst.labelEyeOffset = src.labelEyeOffset;
+		dst.labelFadeStartBlocks = src.labelFadeStartBlocks;
+		dst.labelFadeEndBlocks = src.labelFadeEndBlocks;
+	}
+
+	private static boolean migrateHiddenLabelDefault(WwConfig.TypeDefaults d) {
+		if (d == null) return false;
+		boolean changed = false;
+		if (d.displayMode == Waypoint.DisplayMode.BLOCK_ONLY || d.labelType == Waypoint.LabelType.NONE) {
+			if (!d.hiddenLabel) changed = true;
+			d.hiddenLabel = true;
+		}
+		if (d.displayMode != Waypoint.DisplayMode.BOTH) changed = true;
+		d.displayMode = Waypoint.DisplayMode.BOTH;
+		if (d.labelType == Waypoint.LabelType.NONE) {
+			d.labelType = Waypoint.LabelType.INITIAL;
+			changed = true;
+		}
+		return changed;
 	}
 
 	public static WwConfig load() {
@@ -123,6 +168,14 @@ public class WwConfigStorage {
 		return GSON.toJson(config != null ? config : new WwConfig());
 	}
 
+	public static String toSettingsJson(WwConfig config) {
+		JsonObject root = new JsonObject();
+		root.addProperty("formatVersion", 2);
+		root.add("config", GSON.toJsonTree(config != null ? config : new WwConfig()));
+		root.add("labelPresets", GSON.toJsonTree(LabelPresetStore.myPresets()));
+		return GSON.toJson(root);
+	}
+
 	public static WwConfig fromJson(String json) {
 		if (json == null || json.isBlank()) {
 			return null;
@@ -136,13 +189,20 @@ public class WwConfigStorage {
 		if (root == null || !root.isJsonObject()) {
 			return null;
 		}
-		WwConfig cfg = GSON.fromJson(root, WwConfig.class);
+		JsonObject obj = root.getAsJsonObject();
+		JsonElement cfgElement = obj.has("config") && obj.get("config").isJsonObject() ? obj.get("config") : root;
+		WwConfig cfg = GSON.fromJson(cfgElement, WwConfig.class);
 		if (cfg == null) {
 			return null;
 		}
-		applyLegacyFields(root, cfg);
+		applyLegacyFields(cfgElement, cfg);
 		migrateLabelDefaults(cfg);
-		applyUiScaleDefaultsFromSystem(root, cfg);
+		applyUiScaleDefaultsFromSystem(cfgElement, cfg);
+		if (obj.has("labelPresets") && obj.get("labelPresets").isJsonArray()) {
+			LabelPreset[] presets = GSON.fromJson(obj.get("labelPresets"), LabelPreset[].class);
+			List<LabelPreset> imported = presets != null ? Arrays.asList(presets) : List.of();
+			LabelPresetStore.replaceMyPresets(imported);
+		}
 		return cfg;
 	}
 
@@ -242,9 +302,6 @@ public class WwConfigStorage {
 			cfg.hopliteAutoPickAppearance.displayMode = Waypoint.DisplayMode.BOTH;
 		}
 
-		// Party Link: Nick signature is forced ON (UI option removed).
-		cfg.partyLinkNickSignature = true;
-
 		sanitizeTypeDefaultEyeOffsets(cfg);
 	}
 
@@ -317,6 +374,32 @@ public class WwConfigStorage {
 			(float) WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS,
 			(float) WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS
 		);
+		applySpecialStylistDefaultsIfMissing(cfg.deathWaypointAppearance, WwConfig.defaultDeathWaypointAppearance());
+		applySpecialStylistDefaultsIfMissing(cfg.hopliteSupplyDropAppearance, WwConfig.defaultHopliteSupplyDropAppearance());
+		applySpecialStylistDefaultsIfMissing(cfg.hopliteAutoPickAppearance, WwConfig.defaultHopliteAutoPickAppearance());
+	}
+
+	private static void applySpecialStylistDefaultsIfMissing(WwConfig.HopliteAppearance target, WwConfig.HopliteAppearance defaults) {
+		if (target == null || defaults == null) return;
+		target.colorRule = WwConfig.DefaultColorRule.FIXED;
+		target.labelType = Waypoint.LabelType.STYLIST;
+		if (target.labelComposition == null && defaults.labelComposition != null) {
+			target.labelComposition = LabelCompositions.deepCopy(defaults.labelComposition);
+		}
+		if (target.labelGlobals == null && defaults.labelGlobals != null) {
+			target.labelGlobals = LabelGlobals.copy(defaults.labelGlobals);
+		}
+		if ((target.customIconFile == null || target.customIconFile.isBlank()) && defaults.customIconFile != null) {
+			target.customIconFile = defaults.customIconFile;
+		}
+		if (defaults.waypointName != null && defaults.waypointName.contains("<status>")
+			&& (target.waypointName == null || target.waypointName.isBlank() || "Death".equals(target.waypointName))) {
+			target.waypointName = defaults.waypointName;
+		}
+		if (defaults.waypointName != null && defaults.waypointName.contains("<#>")
+			&& (target.waypointName == null || target.waypointName.isBlank() || "Supply Drop".equals(target.waypointName))) {
+			target.waypointName = defaults.waypointName;
+		}
 	}
 
 	private static void applyFadeDefaultsIfMissing(WwConfig.HopliteAppearance a, float defStart, float defEnd) {
@@ -436,6 +519,10 @@ public class WwConfigStorage {
 			cfg.hopliteEnabled = true;
 			shouldSave = true;
 		}
+		if (!obj.has("fillOpacityPercent") || cfg.fillOpacityPercent == 25) {
+			cfg.fillOpacityPercent = 10;
+			shouldSave = true;
+		}
 
 		// Migration: Hoplite auto-pick icon switched from wooden pickaxe to a custom icon.
 		if (cfg.hopliteAutoPickAppearance != null && "minecraft:wooden_pickaxe".equals(cfg.hopliteAutoPickAppearance.iconId)) {
@@ -480,14 +567,25 @@ public class WwConfigStorage {
 			shouldSave = true;
 		}
 		if (!obj.has("defaultsMode")) {
-			boolean hadAnyDefaults = obj.has("singleWaypointDefaults") || obj.has("clumpDefaults") || obj.has("groupDefaults");
-			cfg.defaultsMode = hadAnyDefaults && defaultsDiffer(cfg.singleWaypointDefaults, cfg.clumpDefaults, cfg.groupDefaults)
-				? WwConfig.DefaultsMode.SEPARATE
-				: WwConfig.DefaultsMode.UNIFIED;
+			cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
 			shouldSave = true;
 		} else if (cfg.defaultsMode == null) {
 			cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
 			shouldSave = true;
+		}
+		if (cfg.defaultsMode != WwConfig.DefaultsMode.UNIFIED) {
+			cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
+			shouldSave = true;
+		}
+		if (migrateHiddenLabelDefault(cfg.singleWaypointDefaults)) shouldSave = true;
+		if (migrateHiddenLabelDefault(cfg.clumpDefaults)) shouldSave = true;
+		if (migrateHiddenLabelDefault(cfg.groupDefaults)) shouldSave = true;
+		if (cfg.singleWaypointDefaults != null) {
+			if (defaultsDiffer(cfg.singleWaypointDefaults, cfg.clumpDefaults, cfg.groupDefaults)) {
+				shouldSave = true;
+			}
+			copyDefaultsInto(cfg.singleWaypointDefaults, cfg.clumpDefaults);
+			copyDefaultsInto(cfg.singleWaypointDefaults, cfg.groupDefaults);
 		}
 		if (!obj.has("perWaypointEditor")) {
 			cfg.perWaypointEditor = new WwConfig.PerWaypointEditorCustomization();

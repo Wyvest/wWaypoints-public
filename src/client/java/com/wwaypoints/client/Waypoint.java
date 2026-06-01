@@ -122,16 +122,6 @@ public class Waypoint {
 	private boolean deathWaypoint;
 	/** Client: death waypoint property (defaults to ON when missing). */
 	private Boolean deleteOnArrival;
-	/** Party Link: node id that most recently changed this waypoint. */
-	private String partyLastEditorNode = "";
-	/** Party Link: UUID (string) of the player that most recently changed this waypoint. */
-	private String partyLastEditorUuid = "";
-	/** Party Link: display name of the player that most recently changed this waypoint. */
-	private String partyLastEditorName = "";
-	/** Party Link: user-facing summary of the most recent shared change. */
-	private String partyLastChangeSummary = "";
-	/** Party Link: epoch millis of the most recent change origin. */
-	private long partyLastEditAtMs;
 	/** Label preset this waypoint was applied from; null means no preset link. */
 	private String sourcePresetId;
 	/** Customized per-waypoint label composition snapshot; null means use source preset/default. */
@@ -451,37 +441,6 @@ public class Waypoint {
 			return Boolean.TRUE.equals(deleteOnArrival);
 		}
 		return deleteOnArrival == null || deleteOnArrival;
-	}
-
-	public String getPartyLastEditorNode() {
-		return partyLastEditorNode;
-	}
-
-	public String getPartyLastEditorUuid() {
-		return partyLastEditorUuid;
-	}
-
-	public String getPartyLastEditorName() {
-		return partyLastEditorName;
-	}
-
-	public String getPartyLastChangeSummary() {
-		return partyLastChangeSummary;
-	}
-
-	public long getPartyLastEditAtMs() {
-		return partyLastEditAtMs;
-	}
-
-	public void setPartyLastEditor(String node, String uuid, String name, long atMs) {
-		this.partyLastEditorNode = node != null ? node : "";
-		this.partyLastEditorUuid = uuid != null ? uuid : "";
-		this.partyLastEditorName = name != null ? name : "";
-		this.partyLastEditAtMs = Math.max(0L, atMs);
-	}
-
-	public void setPartyLastChangeSummary(String summary) {
-		this.partyLastChangeSummary = summary != null ? summary : "";
 	}
 
 	public String getSourcePresetId() {

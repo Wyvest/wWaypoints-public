@@ -18,6 +18,7 @@ import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.compose.ShapeElement;
 import com.wwaypoints.client.label.compose.TextElement;
+import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -154,6 +155,7 @@ public class WwSettingsScreen extends Screen {
    private static final Identifier LAYER_DISTANCE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_distance.png");
    private static final Identifier LAYER_PINPOINT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_icon.png");
    private static final Identifier LAYER_SHAPE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_shape.png");
+   private static final Identifier LAYER_BLOCK_RENDER_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/block_render.png");
    private static final Identifier ROTATE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/rotate.png");
    private static final Identifier NAV_GENERAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_general.png");
    private static final Identifier NAV_LABEL_STYLIST_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_label_stylist.png");
@@ -360,6 +362,7 @@ public class WwSettingsScreen extends Screen {
    private LabelPreset activeLabelPreset;
    private Waypoint detachedStylistWaypoint;
    private Runnable detachedStylistOnSave;
+   private HopliteAppearanceScreen.Kind specialStylistKind;
    private boolean detachedStylistConfigPrepared;
    private LabelComposition detachedOriginalDefaultComposition;
    private LabelGlobals detachedOriginalGlobals;
@@ -480,10 +483,9 @@ public class WwSettingsScreen extends Screen {
 
    private static List<WwSettingsScreen.TabDef> tabsFor(WwSettingsScreen.Page sidebarPage) {
       return switch (sidebarPage) {
-         case WAYPOINTS -> List.of(new WwSettingsScreen.TabDef("Defaults", WwSettingsScreen.Page.DEFAULTS));
          case HOPLITE -> List.of(
-            new WwSettingsScreen.TabDef("Templates", WwSettingsScreen.Page.TEMPLATES),
             new WwSettingsScreen.TabDef("Hoplite", WwSettingsScreen.Page.HOPLITE),
+            new WwSettingsScreen.TabDef("Templates", WwSettingsScreen.Page.TEMPLATES),
             new WwSettingsScreen.TabDef("Extras", WwSettingsScreen.Page.HOPLITE_EXTRAS)
          );
          case IMPORT -> List.of(
@@ -818,8 +820,304 @@ public class WwSettingsScreen extends Screen {
       return screen;
    }
 
+   public static WwSettingsScreen specialLabelStylist(Screen parent, HopliteAppearanceScreen.Kind kind) {
+      WwSettingsScreen screen = new WwSettingsScreen(parent);
+      screen.page = WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
+      screen.lastPage = WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
+      screen.specialStylistKind = kind != null ? kind : HopliteAppearanceScreen.Kind.SUPPLY_DROP;
+      screen.detachedStylistWaypoint = screen.createSpecialStylistWaypoint(screen.specialStylistKind);
+      screen.detachedStylistOnSave = screen::persistSpecialStylistWaypoint;
+      return screen;
+   }
+
    private boolean detachedStylistActive() {
       return this.detachedStylistWaypoint != null;
+   }
+
+   private boolean specialStylistActive() {
+      return this.specialStylistKind != null;
+   }
+
+   private HopliteAppearanceScreen.Kind detachedSpecialWaypointKind() {
+      if (this.specialStylistActive()) {
+         return this.specialStylistKind;
+      }
+      Waypoint waypoint = this.detachedStylistWaypoint;
+      if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) {
+         return null;
+      }
+      if (waypoint.isDeathWaypoint()) {
+         return HopliteAppearanceScreen.Kind.DEATH;
+      }
+      if (waypoint.isAutoSupplyDrop()) {
+         return HopliteAppearanceScreen.Kind.SUPPLY_DROP;
+      }
+      if (waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+         return HopliteAppearanceScreen.Kind.AUTO_PICK;
+      }
+      return null;
+   }
+
+   private WwConfig.HopliteAppearance specialAppearance(HopliteAppearanceScreen.Kind kind) {
+      WwConfig cfg = wWaypointsClient.getConfig();
+      if (cfg == null || kind == null) return null;
+      return switch (kind) {
+         case AUTO_PICK -> cfg.hopliteAutoPickAppearance;
+         case DEATH -> cfg.deathWaypointAppearance;
+         case SUPPLY_DROP -> cfg.hopliteSupplyDropAppearance;
+      };
+   }
+
+   private WwConfig.HopliteAppearance defaultSpecialAppearance(HopliteAppearanceScreen.Kind kind) {
+      return switch (kind) {
+         case AUTO_PICK -> WwConfig.defaultHopliteAutoPickAppearance();
+         case DEATH -> WwConfig.defaultDeathWaypointAppearance();
+         case SUPPLY_DROP -> WwConfig.defaultHopliteSupplyDropAppearance();
+      };
+   }
+
+   private void copySpecialAppearanceInto(WwConfig.HopliteAppearance src, WwConfig.HopliteAppearance dst) {
+      if (src == null || dst == null) return;
+      dst.displayMode = src.displayMode;
+      dst.labelType = src.labelType;
+      dst.colorRule = src.colorRule;
+      dst.fixedColorRgb = src.fixedColorRgb;
+      dst.iconId = src.iconId;
+      dst.customIconFile = src.customIconFile;
+      dst.waypointName = src.waypointName;
+      dst.showDistance = src.showDistance;
+      dst.blockThroughWalls = src.blockThroughWalls;
+      dst.labelFadeStartBlocks = src.labelFadeStartBlocks;
+      dst.labelFadeEndBlocks = src.labelFadeEndBlocks;
+      dst.outlineOpacityPercent = src.outlineOpacityPercent;
+      dst.fillOpacityPercent = src.fillOpacityPercent;
+      dst.outlineThickness = src.outlineThickness;
+      dst.iconScale = src.iconScale;
+      dst.labelComposition = src.labelComposition != null ? LabelCompositions.deepCopy(src.labelComposition) : null;
+      dst.labelGlobals = src.labelGlobals != null ? LabelGlobals.copy(src.labelGlobals) : null;
+   }
+
+   private Waypoint createSpecialStylistWaypoint(HopliteAppearanceScreen.Kind kind) {
+      WwConfig.HopliteAppearance a = this.specialAppearance(kind);
+      if (a == null) {
+         a = switch (kind) {
+            case AUTO_PICK -> WwConfig.defaultHopliteAutoPickAppearance();
+            case DEATH -> WwConfig.defaultDeathWaypointAppearance();
+            case SUPPLY_DROP -> WwConfig.defaultHopliteSupplyDropAppearance();
+         };
+      }
+      this.ensureSpecialAppearanceStyle(kind, a);
+      int color = a.fixedColorRgb & 0xFFFFFF;
+      String name = switch (kind) {
+         case AUTO_PICK -> "AutoPick";
+         case DEATH -> "\u2620 Latest Death";
+         case SUPPLY_DROP -> "Supply Drop 1";
+      };
+      if (a.waypointName != null && !a.waypointName.isBlank()) {
+         name = a.waypointName;
+      }
+      name = this.specialPreviewName(kind, name);
+      Waypoint wp = new Waypoint("special_stylist_" + kind.name().toLowerCase(Locale.ROOT), BlockPos.ZERO, name, color, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
+      wp.setDisplayMode(a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.LABEL_ONLY);
+      wp.setLabelType(Waypoint.LabelType.STYLIST);
+      wp.setShowDistanceOverride(a.showDistance);
+      wp.setLabelComposition(LabelCompositions.deepCopy(a.labelComposition));
+      wp.setLabelGlobals(LabelGlobals.copy(a.labelGlobals));
+      if (kind == HopliteAppearanceScreen.Kind.DEATH) {
+         wp.setDeathWaypoint(true);
+      } else if (kind == HopliteAppearanceScreen.Kind.SUPPLY_DROP) {
+         wp.setAutoSupplyDrop(true);
+      } else if (kind == HopliteAppearanceScreen.Kind.AUTO_PICK) {
+         wp.setAutoPickWaypoint(true);
+      }
+      return wp;
+   }
+
+   private void ensureSpecialAppearanceStyle(HopliteAppearanceScreen.Kind kind, WwConfig.HopliteAppearance a) {
+      if (a == null || kind == null) return;
+      a.colorRule = WwConfig.DefaultColorRule.FIXED;
+      a.displayMode = kind == HopliteAppearanceScreen.Kind.AUTO_PICK ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY;
+      a.labelType = Waypoint.LabelType.STYLIST;
+      if (kind == HopliteAppearanceScreen.Kind.DEATH && (a.waypointName == null || a.waypointName.isBlank() || "Death".equals(a.waypointName))) {
+         a.waypointName = "\u2620 <status> Death";
+      }
+      if (kind == HopliteAppearanceScreen.Kind.SUPPLY_DROP && (a.waypointName == null || a.waypointName.isBlank() || "Supply Drop".equals(a.waypointName))) {
+         a.waypointName = "Supply Drop <#>";
+      }
+      if (a.labelComposition == null) {
+         a.labelComposition = this.defaultSpecialComposition(kind);
+      }
+      if (a.labelGlobals == null) {
+         a.labelGlobals = this.defaultSpecialGlobals(kind);
+      }
+   }
+
+   private LabelComposition defaultSpecialComposition(HopliteAppearanceScreen.Kind kind) {
+      LabelComposition comp = BuiltInPresets.compositionFor("builtin.icon");
+      if (comp == null) {
+         comp = LabelCompositions.defaultComposition();
+      }
+      if (comp.icon != null) {
+         comp.icon.source = IconElement.Source.FIRST_LETTER;
+         comp.icon.customIconFile = "";
+         comp.icon.iconId = "minecraft:grass_block";
+         comp.icon.capitalizeInitial = true;
+         if (kind == HopliteAppearanceScreen.Kind.AUTO_PICK) {
+            comp.icon.source = IconElement.Source.CUSTOM;
+            comp.icon.customIconFile = "autopick.png";
+         } else if (kind == HopliteAppearanceScreen.Kind.SUPPLY_DROP) {
+            comp.icon.source = IconElement.Source.CUSTOM;
+            comp.icon.customIconFile = "supply_drop.png";
+         }
+      }
+      return comp;
+   }
+
+   private LabelComposition specialPresetComposition(HopliteAppearanceScreen.Kind kind) {
+      if (this.specialStylistActive()) {
+         WwConfig.HopliteAppearance defaults = this.defaultSpecialAppearance(kind);
+         if (defaults != null && defaults.labelComposition != null) {
+            return LabelCompositions.deepCopy(defaults.labelComposition);
+         }
+      }
+      WwConfig.HopliteAppearance appearance = this.specialAppearance(kind);
+      if (appearance != null && appearance.labelComposition != null) {
+         return LabelCompositions.deepCopy(appearance.labelComposition);
+      }
+      return this.defaultSpecialComposition(kind);
+   }
+
+   private LabelGlobals specialPresetGlobals(HopliteAppearanceScreen.Kind kind) {
+      if (this.specialStylistActive()) {
+         WwConfig.HopliteAppearance defaults = this.defaultSpecialAppearance(kind);
+         if (defaults != null && defaults.labelGlobals != null) {
+            return LabelGlobals.copy(defaults.labelGlobals);
+         }
+      }
+      WwConfig.HopliteAppearance appearance = this.specialAppearance(kind);
+      if (appearance != null && appearance.labelGlobals != null) {
+         return LabelGlobals.copy(appearance.labelGlobals);
+      }
+      return this.defaultSpecialGlobals(kind);
+   }
+
+   private LabelGlobals defaultSpecialGlobals(HopliteAppearanceScreen.Kind kind) {
+      LabelGlobals globals = BuiltInPresets.globalsFor("builtin.icon");
+      if (globals == null) {
+         globals = LabelGlobals.fromConfig(wWaypointsClient.getConfig());
+      }
+      if (kind == HopliteAppearanceScreen.Kind.AUTO_PICK) {
+         globals.labelFadeStartBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
+         globals.labelFadeEndBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
+      } else if (kind == HopliteAppearanceScreen.Kind.SUPPLY_DROP) {
+         globals.labelFadeStartBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
+         globals.labelFadeEndBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
+      } else if (kind == HopliteAppearanceScreen.Kind.DEATH) {
+         globals.labelFadeStartBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
+         globals.labelFadeEndBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
+      }
+      return globals;
+   }
+
+   private void persistSpecialStylistWaypoint() {
+      WwConfig.HopliteAppearance a = this.specialAppearance(this.specialStylistKind);
+      Waypoint waypoint = this.detachedStylistWaypoint;
+      if (a == null || waypoint == null) return;
+      LabelComposition oldComp = a.labelComposition != null ? LabelCompositions.deepCopy(a.labelComposition) : null;
+      LabelGlobals oldGlobals = a.labelGlobals != null ? LabelGlobals.copy(a.labelGlobals) : null;
+      a.colorRule = WwConfig.DefaultColorRule.FIXED;
+      a.fixedColorRgb = waypoint.getColor() & 0xFFFFFF;
+      if (!this.specialStylistActive()) {
+         a.waypointName = waypoint.getName() != null ? waypoint.getName() : "";
+      } else if (a.waypointName == null || a.waypointName.isBlank()) {
+         a.waypointName = waypoint.getName() != null ? waypoint.getName() : "";
+      }
+      a.displayMode = waypoint.getDisplayMode() != null ? waypoint.getDisplayMode() : Waypoint.DisplayMode.LABEL_ONLY;
+      a.labelType = Waypoint.LabelType.STYLIST;
+      a.showDistance = waypoint.getShowDistanceOverride() == null || waypoint.getShowDistanceOverride();
+      a.labelComposition = waypoint.hasLabelComposition()
+         ? LabelCompositions.deepCopy(waypoint.getLabelComposition())
+         : this.defaultSpecialComposition(this.specialStylistKind);
+      a.labelGlobals = waypoint.hasLabelGlobals()
+         ? LabelGlobals.copy(waypoint.getLabelGlobals())
+         : this.defaultSpecialGlobals(this.specialStylistKind);
+      if (a.labelGlobals != null) {
+         a.labelFadeStartBlocks = a.labelGlobals.labelFadeStartBlocks;
+         a.labelFadeEndBlocks = a.labelGlobals.labelFadeEndBlocks;
+      }
+      if (a.labelComposition != null && a.labelComposition.icon != null) {
+         a.customIconFile = a.labelComposition.icon.customIconFile != null ? a.labelComposition.icon.customIconFile : "";
+         a.iconId = a.labelComposition.icon.iconId != null ? a.labelComposition.icon.iconId : "";
+      }
+      this.clearStaleSpecialBakedCopies(this.specialStylistKind, oldComp, oldGlobals);
+      wWaypointsClient.saveConfig();
+   }
+
+   private void clearStaleSpecialBakedCopies(HopliteAppearanceScreen.Kind kind, LabelComposition oldComp, LabelGlobals oldGlobals) {
+      if (kind == null || wWaypointsClient.waypointManager == null) return;
+      boolean changed = false;
+      for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
+         if (wp == null || wp.getType() != Waypoint.Type.NORMAL || !this.specialKindMatchesWaypoint(kind, wp)) continue;
+         if (oldComp != null && wp.hasLabelComposition() && LabelCompositions.equals(wp.getLabelComposition(), oldComp)) {
+            wp.clearLabelComposition();
+            wp.setLabelType(Waypoint.LabelType.STYLIST);
+            changed = true;
+         }
+         if (oldGlobals != null && wp.hasLabelGlobals() && LabelGlobals.equals(wp.getLabelGlobals(), oldGlobals)) {
+            wp.clearLabelGlobals();
+            wp.setLabelType(Waypoint.LabelType.STYLIST);
+            changed = true;
+         }
+      }
+      if (changed) {
+         wWaypointsClient.saveWaypoints();
+      }
+   }
+
+   private boolean specialKindMatchesWaypoint(HopliteAppearanceScreen.Kind kind, Waypoint waypoint) {
+      if (kind == null || waypoint == null) return false;
+      return switch (kind) {
+         case AUTO_PICK -> waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint);
+         case DEATH -> waypoint.isDeathWaypoint();
+         case SUPPLY_DROP -> waypoint.isAutoSupplyDrop();
+      };
+   }
+
+   private boolean detachedWaypointSupportsDeleteOnArrival() {
+      Waypoint waypoint = this.detachedStylistWaypoint;
+      return waypoint != null && (waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint));
+   }
+
+   private boolean detachedWaypointDeleteOnArrival() {
+      Waypoint waypoint = this.detachedStylistWaypoint;
+      if (waypoint == null) return true;
+      if (waypoint.isDeathWaypoint()) {
+         return waypoint.isDeleteOnArrival();
+      }
+      if (waypoint.hasDeleteOnArrivalOverride()) {
+         return waypoint.isDeleteOnArrival();
+      }
+      WwConfig cfg = wWaypointsClient.getConfig();
+      if (cfg == null) return true;
+      if (waypoint.isAutoSupplyDrop()) {
+         return cfg.hopliteSupplyDropDeleteOnArrivalDefault == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault;
+      }
+      return cfg.hopliteAutoPickDeleteOnArrivalDefault == null || cfg.hopliteAutoPickDeleteOnArrivalDefault;
+   }
+
+   private void setDetachedWaypointDeleteOnArrival(boolean enabled) {
+      Waypoint waypoint = this.detachedStylistWaypoint;
+      if (waypoint == null || !this.detachedWaypointSupportsDeleteOnArrival()) return;
+      waypoint.setDeleteOnArrivalOverride(enabled);
+      if (!waypoint.isAutoPickWaypoint() && wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+         waypoint.setAutoPickWaypoint(true);
+      }
+      if (!this.specialStylistActive()) {
+         wWaypointsClient.saveWaypoints();
+      }
+      if (this.detachedStylistOnSave != null) {
+         this.detachedStylistOnSave.run();
+      }
    }
 
    private WwSettingsScreen reopenCurrentPage() {
@@ -1436,6 +1734,13 @@ public class WwSettingsScreen extends Screen {
                   WwConfig cfg = wWaypointsClient.getConfig();
                   LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
                   if (cfg != null && comp != null) {
+                     if (this.composerBlockRenderRowContains(comp, scaled.x(), scaled.y())) {
+                        this.composerSetBlockRender(!this.composerCurrentBlockRender());
+                        this.composerSelection.clear();
+                        this.composerSelectedKind = "";
+                        this.init();
+                        return true;
+                     }
                      int displayIdx = this.composerLayerIndexAt(scaled.y());
                      String k = this.composerLayerKindAtRow(comp, displayIdx);
                      if (!k.isEmpty()) {
@@ -1788,9 +2093,9 @@ public class WwSettingsScreen extends Screen {
 
                      WwSettingsScreen.Page target = row.page;
                      if (target == WwSettingsScreen.Page.WAYPOINTS) {
-                        target = WwSettingsScreen.Page.DEFAULTS_SINGLE;
+                        target = WwSettingsScreen.Page.DEFAULTS;
                      } else if (target == WwSettingsScreen.Page.HOPLITE) {
-                        target = WwSettingsScreen.Page.TEMPLATES;
+                        target = WwSettingsScreen.Page.HOPLITE;
                      }
 
                      this.clearSearchAndOpenPage(target);
@@ -2898,7 +3203,7 @@ public class WwSettingsScreen extends Screen {
                   }
                }, true, "Configure", () -> {
                   if (this.minecraft != null) {
-                     this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.DEATH));
+                     this.minecraft.setScreen(WwSettingsScreen.specialLabelStylist(this, HopliteAppearanceScreen.Kind.DEATH));
                   }
                }
             );
@@ -3142,7 +3447,6 @@ public class WwSettingsScreen extends Screen {
                break;
             case HOPLITE:
                cfg.hopliteEnabled = defaults.hopliteEnabled;
-               cfg.partyLinkEnabled = defaults.partyLinkEnabled;
                cfg.hopliteAutoSupplyDropWaypoints = defaults.hopliteAutoSupplyDropWaypoints;
                cfg.hopliteAutoPickCreatesWaypoint = defaults.hopliteAutoPickCreatesWaypoint;
                cfg.hopliteSupplyDropAppearance = defaults.hopliteSupplyDropAppearance;
@@ -3159,10 +3463,6 @@ public class WwSettingsScreen extends Screen {
          WwConfigStorage.sanitize(cfg);
          if (this.page == WwSettingsScreen.Page.GENERAL && prevDeathWaypoints != cfg.deathWaypoints) {
             wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(cfg.deathWaypoints);
-         }
-
-         if (this.page == WwSettingsScreen.Page.HOPLITE && !cfg.partyLinkEnabled) {
-            wWaypointsClient.getPartyLinkSync().stopSession(Minecraft.getInstance());
          }
       }
    }
@@ -3206,60 +3506,19 @@ public class WwSettingsScreen extends Screen {
    private void buildDefaultsUnifiedPage(int startY, int btnH, int rowGap) {
       WwConfig cfg = wWaypointsClient.getConfig();
       if (cfg == null) return;
-      if (cfg.defaultsMode == null) {
+      if (cfg.defaultsMode != WwConfig.DefaultsMode.UNIFIED) {
          cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
+         copyDefaultsInto(cfg.singleWaypointDefaults, cfg.clumpDefaults);
+         copyDefaultsInto(cfg.singleWaypointDefaults, cfg.groupDefaults);
+         wWaypointsClient.saveConfig();
       }
-      int y = this.addHeader(startY, "Defaults");
-      GlassyDropdown<WwConfig.DefaultsMode> mode = new GlassyDropdown<>(
-         0, 0, 10, btnH,
-         List.of(WwConfig.DefaultsMode.UNIFIED, WwConfig.DefaultsMode.SEPARATE),
-         cfg.defaultsMode,
-         v -> v == WwConfig.DefaultsMode.SEPARATE ? "Separate" : "Unified",
-         v -> {
-            cfg.defaultsMode = v != null ? v : WwConfig.DefaultsMode.UNIFIED;
-            if (cfg.defaultsMode == WwConfig.DefaultsMode.UNIFIED) {
-               copyDefaultsInto(cfg.singleWaypointDefaults, cfg.clumpDefaults);
-               copyDefaultsInto(cfg.singleWaypointDefaults, cfg.groupDefaults);
-            }
-            wWaypointsClient.saveConfig();
-            this.minecraft.setScreen(reopenCurrentPage());
-         }
-      );
-      y = this.addSettingRow(y, btnH, rowGap, "Mode", "Unified uses one default rule set for Single, Clumps, and Groups.", mode);
-      y += 8;
-
-      if (cfg.defaultsMode == WwConfig.DefaultsMode.SEPARATE) {
-         y = this.buildDefaultsCompactSection(y, btnH, rowGap, "Single", cfg.singleWaypointDefaults, false);
-         y += 8;
-         y = this.buildDefaultsCompactSection(y, btnH, rowGap, "Clumps", cfg.clumpDefaults, true);
-         y += 8;
-         y = this.buildDefaultsCompactSection(y, btnH, rowGap, "Groups", cfg.groupDefaults, false);
-      } else {
-         y = this.buildDefaultsCompactSection(y, btnH, rowGap, "All Types", cfg.singleWaypointDefaults, true);
-      }
+      this.buildDefaultsCompactSection(startY, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, true);
    }
 
    private int buildDefaultsCompactSection(int y, int btnH, int rowGap, String title, WwConfig.TypeDefaults d, boolean showClumpEdit) {
       WwConfig cfg = wWaypointsClient.getConfig();
       if (cfg == null || d == null) return y;
       y = this.addHeader(y, title);
-      Waypoint.DisplayMode dmValue = d.displayMode != null && d.displayMode != Waypoint.DisplayMode.HIDDEN ? d.displayMode : Waypoint.DisplayMode.BOTH;
-      GlassyDropdown<Waypoint.DisplayMode> displayMode = new GlassyDropdown<>(
-         0, 0, 10, btnH,
-         List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY),
-         dmValue,
-         v -> switch (v) {
-            case BOTH -> "Block + Label";
-            case LABEL_ONLY -> "Label only";
-            case BLOCK_ONLY -> "Block only";
-            case HIDDEN -> "Hidden";
-         },
-         v -> {
-            d.displayMode = v == Waypoint.DisplayMode.HIDDEN ? Waypoint.DisplayMode.BOTH : v;
-            saveDefaultsAndMirrorIfUnified(d);
-         }
-      );
-      y = this.addSettingRow(y, btnH, rowGap, "Display mode", "How new items render in-world.", displayMode);
       y = this.addSettingRow(y, btnH, rowGap, "Default Label Preset", "Preset applied to newly created items.", defaultLabelPresetDropdown(d, btnH));
       WwConfig.DefaultColorRule crValue = d.colorRule != null && d.colorRule != WwConfig.DefaultColorRule.INHERIT ? d.colorRule : WwConfig.DefaultColorRule.RANDOM;
       GlassyDropdown<WwConfig.DefaultColorRule> colorRule = new GlassyDropdown<>(
@@ -3301,8 +3560,8 @@ public class WwSettingsScreen extends Screen {
             wWaypointsClient.saveConfig();
          }, true);
       }
-      boolean blockEnabled = dmValue.includesBlock();
-      y = this.addToggleRow(y, btnH, rowGap, "Block through walls", blockEnabled ? "Only affects block rendering." : "Disabled: Display mode does not include blocks.", () -> d.blockThroughWalls, v -> {
+      boolean blockEnabled = true;
+      y = this.addToggleRow(y, btnH, rowGap, "Block through walls", "Only affects block rendering.", () -> d.blockThroughWalls, v -> {
          d.blockThroughWalls = v;
          saveDefaultsAndMirrorIfUnified(d);
       }, blockEnabled);
@@ -3313,19 +3572,19 @@ public class WwSettingsScreen extends Screen {
          saveDefaultsAndMirrorIfUnified(d);
       }, v -> Component.literal(v + "%"));
       outlineOpacity.active = blockEnabled;
-      y = this.addSettingRow(y, btnH, rowGap, "Outline opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineOpacity);
+      y = this.addSettingRow(y, btnH, rowGap, "Outline opacity", null, outlineOpacity);
       WwSettingsScreen.DefaultPercentSlider fillOpacity = new WwSettingsScreen.DefaultPercentSlider(0, 0, 10, btnH, () -> d.fillOpacityPercent, () -> globalFillOpacity, v -> {
          d.fillOpacityPercent = v;
          saveDefaultsAndMirrorIfUnified(d);
       }, v -> Component.literal(v + "%"));
       fillOpacity.active = blockEnabled;
-      y = this.addSettingRow(y, btnH, rowGap, "Fill opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", fillOpacity);
+      y = this.addSettingRow(y, btnH, rowGap, "Fill opacity", null, fillOpacity);
       WwSettingsScreen.DefaultRangedFloatSlider outlineThickness = new WwSettingsScreen.DefaultRangedFloatSlider(0, 0, 10, btnH, () -> d.outlineThickness, v -> {
          d.outlineThickness = v;
          saveDefaultsAndMirrorIfUnified(d);
       }, 0.0F, 10.0F, 0.5F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), 2.0F);
       outlineThickness.active = blockEnabled;
-      y = this.addSettingRow(y, btnH, rowGap, "Outline thickness", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineThickness);
+      y = this.addSettingRow(y, btnH, rowGap, "Outline thickness", null, outlineThickness);
       if ("Groups".equals(title)) {
          AbstractSliderButton groupCollapseDistanceSlider = new WwSettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
             cfg.groupCollapseDistance = v;
@@ -3336,7 +3595,21 @@ public class WwSettingsScreen extends Screen {
       return y;
    }
 
-   private GlassyDropdown<LabelPreset> defaultLabelPresetDropdown(WwConfig.TypeDefaults d, int rowH) {
+   private static final class DefaultLabelPresetChoice {
+      final LabelPreset preset;
+      final boolean hiddenLabel;
+
+      DefaultLabelPresetChoice(LabelPreset preset, boolean hiddenLabel) {
+         this.preset = preset;
+         this.hiddenLabel = hiddenLabel;
+      }
+
+      String id() {
+         return this.hiddenLabel ? "__hidden_label__" : (this.preset != null ? this.preset.id : "");
+      }
+   }
+
+   private GlassyDropdown<DefaultLabelPresetChoice> defaultLabelPresetDropdown(WwConfig.TypeDefaults d, int rowH) {
       LabelPresetStore.ensureLoaded();
       List<LabelPreset> presets = LabelPresetStore.visiblePresets();
       LabelPreset selected = d.defaultLabelPresetId != null && !d.defaultLabelPresetId.isBlank() ? LabelPresetStore.findById(d.defaultLabelPresetId) : null;
@@ -3347,16 +3620,45 @@ public class WwSettingsScreen extends Screen {
             saveDefaultsAndMirrorIfUnified(d);
          }
       }
-      return new GlassyDropdown<>(0, 0, 10, rowH, presets, selected, LabelPresetStore::displayName, p -> {
-         LabelPreset next = p != null ? p : LabelPresetStore.defaultPreset();
-         d.defaultLabelPresetId = next != null ? next.id : "";
+      ArrayList<DefaultLabelPresetChoice> choices = new ArrayList<>();
+      DefaultLabelPresetChoice selectedChoice = null;
+      for (LabelPreset preset : presets) {
+         DefaultLabelPresetChoice choice = new DefaultLabelPresetChoice(preset, false);
+         choices.add(choice);
+         if (selected != null && selected.id != null && selected.id.equals(choice.id())) {
+            selectedChoice = choice;
+         }
+      }
+      DefaultLabelPresetChoice hiddenChoice = new DefaultLabelPresetChoice(selected != null ? selected : LabelPresetStore.defaultPreset(), true);
+      choices.add(hiddenChoice);
+      if (d.hiddenLabel) {
+         selectedChoice = hiddenChoice;
+      } else if (selectedChoice == null && !choices.isEmpty()) {
+         selectedChoice = choices.get(0);
+      }
+      return new GlassyDropdown<>(0, 0, 10, rowH, choices, selectedChoice, choice -> {
+         if (choice == null) return "Icon";
+         if (choice.hiddenLabel) return "Label Off";
+         return LabelPresetStore.displayName(choice.preset);
+      }, choice -> {
+         DefaultLabelPresetChoice nextChoice = choice != null ? choice : (choices.isEmpty() ? null : choices.get(0));
+         if (nextChoice != null && nextChoice.hiddenLabel) {
+            LabelPreset fallback = nextChoice.preset != null ? nextChoice.preset : LabelPresetStore.defaultPreset();
+            d.defaultLabelPresetId = fallback != null ? fallback.id : "";
+            d.hiddenLabel = true;
+         } else {
+            LabelPreset next = nextChoice != null && nextChoice.preset != null ? nextChoice.preset : LabelPresetStore.defaultPreset();
+            d.defaultLabelPresetId = next != null ? next.id : "";
+            d.hiddenLabel = false;
+         }
          saveDefaultsAndMirrorIfUnified(d);
       });
    }
 
    private void saveDefaultsAndMirrorIfUnified(WwConfig.TypeDefaults changed) {
       WwConfig cfg = wWaypointsClient.getConfig();
-      if (cfg != null && cfg.defaultsMode == WwConfig.DefaultsMode.UNIFIED) {
+      if (cfg != null) {
+         cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
          copyDefaultsInto(changed, cfg.singleWaypointDefaults);
          copyDefaultsInto(changed, cfg.clumpDefaults);
          copyDefaultsInto(changed, cfg.groupDefaults);
@@ -3372,6 +3674,7 @@ public class WwSettingsScreen extends Screen {
       dst.fixedColorRgb = src.fixedColorRgb;
       dst.iconId = src.iconId;
       dst.defaultLabelPresetId = src.defaultLabelPresetId;
+      dst.hiddenLabel = src.hiddenLabel;
       dst.overrideLabelStylist = src.overrideLabelStylist;
       dst.showDistance = src.showDistance;
       dst.blockThroughWalls = src.blockThroughWalls;
@@ -3753,7 +4056,7 @@ public class WwSettingsScreen extends Screen {
             blockEnabled
          );
          int globalOutlineOpacity = cfg != null ? cfg.outlineOpacityPercent : 100;
-         int globalFillOpacity = cfg != null ? cfg.fillOpacityPercent : 25;
+         int globalFillOpacity = cfg != null ? cfg.fillOpacityPercent : 10;
          WwSettingsScreen.DefaultPercentSlider outlineOpacity = new WwSettingsScreen.DefaultPercentSlider(
             0, 0, 10, btnH, () -> d.outlineOpacityPercent, () -> globalOutlineOpacity, v -> {
                d.outlineOpacityPercent = v;
@@ -4203,38 +4506,6 @@ public class WwSettingsScreen extends Screen {
             }, true
          );
          if (cfg.hopliteEnabled) {
-            y = this.addHeader(y, "Party Link");
-            y = this.addToggleRowWithButton(
-               y,
-               btnH,
-               rowGap,
-               "Enable Party Link [BETA]",
-               "Allows Party Link to be started. This feature is in beta and does not start a session by itself.",
-               () -> cfg.partyLinkEnabled,
-               v -> {
-                  if (v && !cfg.partyLinkEnabled && this.minecraft != null) {
-                     this.minecraft.setScreen(new PartyLinkEnableConfirmScreen(this, () -> {
-                        cfg.partyLinkEnabled = true;
-                        wWaypointsClient.saveConfig();
-                     }));
-                  } else {
-                     if (!v) {
-                        wWaypointsClient.getPartyLinkSync().stopSession(Minecraft.getInstance());
-                     }
-
-                     cfg.partyLinkEnabled = v;
-                     wWaypointsClient.saveConfig();
-                  }
-               },
-               true,
-               "Configure",
-               () -> {
-                  if (this.minecraft != null) {
-                     this.minecraft.setScreen(new PartyLinkSettingsScreen(this));
-                  }
-               }
-            );
-            y += 10;
             y = this.addHeader(y, "Auto supply drop");
             y = this.addToggleRowWithButton(
                y, btnH, rowGap, "Create waypoints", "Automatically creates supply drop waypoints.", () -> cfg.hopliteAutoSupplyDropWaypoints, v -> {
@@ -4242,7 +4513,7 @@ public class WwSettingsScreen extends Screen {
                   wWaypointsClient.saveConfig();
                }, true, "Configure", () -> {
                   if (this.minecraft != null) {
-                     this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.SUPPLY_DROP));
+                     this.minecraft.setScreen(WwSettingsScreen.specialLabelStylist(this, HopliteAppearanceScreen.Kind.SUPPLY_DROP));
                   }
                }
             );
@@ -4254,7 +4525,7 @@ public class WwSettingsScreen extends Screen {
                   wWaypointsClient.saveConfig();
                }, true, "Configure", () -> {
                   if (this.minecraft != null) {
-                     this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.AUTO_PICK));
+                     this.minecraft.setScreen(WwSettingsScreen.specialLabelStylist(this, HopliteAppearanceScreen.Kind.AUTO_PICK));
                   }
                }
             );
@@ -4333,9 +4604,9 @@ public class WwSettingsScreen extends Screen {
 
          y = this.addHeader(y, "Settings");
          GlassyButton exportSettings = new GlassyButton(0, 0, 10, btnH, Component.literal("Save"), this::exportConfigToFile);
-         y = this.addSettingRow(y, btnH, rowGap, "Export settings", "Saves all settings/defaults/pinned icons to a .wsettings file.", exportSettings);
+         y = this.addSettingRow(y, btnH, rowGap, "Export settings", "Saves settings, defaults, pinned icons, and My Presets to a .wsettings file.", exportSettings);
          GlassyButton importSettings = new GlassyButton(0, 0, 10, btnH, Component.literal("Open"), this::importConfigFromFile);
-         y = this.addSettingRow(y, btnH, rowGap, "Import settings", "Loads settings/defaults/pinned icons from a .wsettings file.", importSettings);
+         y = this.addSettingRow(y, btnH, rowGap, "Import settings", "Loads settings, defaults, pinned icons, and My Presets from a .wsettings file.", importSettings);
          y += 6;
          y = this.addHeader(y, "Reset");
          GlassyButton resetAllBtn = new GlassyButton(0, 0, 10, btnH, Component.literal("Reset All"), () -> {
@@ -4428,6 +4699,13 @@ public class WwSettingsScreen extends Screen {
    private boolean detachedWaypointMatchesPreset() {
       Waypoint waypoint = this.detachedStylistWaypoint;
       if (waypoint == null) return false;
+      HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
+      if (specialKind != null) {
+         LabelComposition comp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : null;
+         LabelGlobals globals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : null;
+         return LabelCompositions.equals(comp, this.specialPresetComposition(specialKind))
+            && LabelGlobals.equals(globals, this.specialPresetGlobals(specialKind));
+      }
       LabelPreset preset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
       if (preset == null) return false;
       LabelComposition wpComp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : preset.composition;
@@ -4438,7 +4716,16 @@ public class WwSettingsScreen extends Screen {
    private boolean detachedWaypointElementMatchesPreset(String kind) {
       Waypoint waypoint = this.detachedStylistWaypoint;
       WwConfig cfg = wWaypointsClient.getConfig();
-      if (waypoint == null || cfg == null || kind == null || !waypoint.hasSourcePresetId()) return false;
+      if (waypoint == null || cfg == null || kind == null) return false;
+      HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
+      if (specialKind != null) {
+         LabelComposition presetComp = this.specialPresetComposition(specialKind);
+         if (presetComp == null || cfg.defaultLabelComposition == null) return false;
+         Object current = this.composerElementForKind(cfg.defaultLabelComposition, kind);
+         Object source = this.composerElementForKind(presetComp, kind);
+         return COMPOSER_UNDO_GSON.toJson(current).equals(COMPOSER_UNDO_GSON.toJson(source));
+      }
+      if (!waypoint.hasSourcePresetId()) return false;
       LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
       if (preset == null || preset.composition == null || cfg.defaultLabelComposition == null) return false;
       Object current = this.composerElementForKind(cfg.defaultLabelComposition, kind);
@@ -4456,6 +4743,10 @@ public class WwSettingsScreen extends Screen {
 
    private String detachedWaypointName() {
       Waypoint waypoint = this.detachedStylistWaypoint;
+      if (this.specialStylistActive()) {
+         WwConfig.HopliteAppearance a = this.specialAppearance(this.specialStylistKind);
+         return a != null && a.waypointName != null ? a.waypointName : "";
+      }
       String name = waypoint != null ? waypoint.getName() : null;
       return name != null ? name : "";
    }
@@ -4464,13 +4755,41 @@ public class WwSettingsScreen extends Screen {
       Waypoint waypoint = this.detachedStylistWaypoint;
       if (waypoint == null) return;
       String next = raw != null ? raw : "";
+      if (this.specialStylistActive()) {
+         WwConfig.HopliteAppearance a = this.specialAppearance(this.specialStylistKind);
+         if (a != null) {
+            a.waypointName = next;
+            waypoint.setName(this.specialPreviewName(this.specialStylistKind, next));
+            wWaypointsClient.saveConfig();
+            if (this.detachedStylistOnSave != null) {
+               this.detachedStylistOnSave.run();
+            }
+         }
+         return;
+      }
       if (!next.equals(waypoint.getName())) {
          waypoint.setName(next);
-         wWaypointsClient.saveWaypoints();
+         if (!this.specialStylistActive()) {
+            wWaypointsClient.saveWaypoints();
+         }
          if (this.detachedStylistOnSave != null) {
             this.detachedStylistOnSave.run();
          }
       }
+   }
+
+   private String specialPreviewName(HopliteAppearanceScreen.Kind kind, String template) {
+      String value = template != null && !template.isBlank() ? template : switch (kind) {
+         case AUTO_PICK -> "AutoPick";
+         case DEATH -> "\u2620 <status> Death";
+         case SUPPLY_DROP -> "Supply Drop <#>";
+      };
+      if (kind == HopliteAppearanceScreen.Kind.DEATH) {
+         value = value.replace("<status>", "Latest").replace("<#>", "1");
+      } else if (kind == HopliteAppearanceScreen.Kind.SUPPLY_DROP) {
+         value = value.replace("<#>", "1");
+      }
+      return value;
    }
 
    private void applyDetachedWaypointPreset(LabelPreset preset) {
@@ -4481,7 +4800,7 @@ public class WwSettingsScreen extends Screen {
       waypoint.setLabelComposition(LabelCompositions.deepCopy(preset.composition));
       waypoint.setLabelGlobals(LabelGlobals.copy(preset.globals));
       waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-      waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
+      waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
       wWaypointsClient.saveWaypoints();
       if (this.detachedStylistOnSave != null) {
          this.detachedStylistOnSave.run();
@@ -4496,10 +4815,17 @@ public class WwSettingsScreen extends Screen {
 
    private boolean restoreDetachedWaypointElementFromPreset(WwConfig cfg, LabelComposition comp, String kind) {
       Waypoint waypoint = this.detachedStylistWaypoint;
-      if (waypoint == null || comp == null || kind == null || !waypoint.hasSourcePresetId()) return false;
-      LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
-      if (preset == null || preset.composition == null) return false;
-      LabelComposition presetComp = LabelCompositions.deepCopy(preset.composition);
+      if (waypoint == null || comp == null || kind == null) return false;
+      LabelComposition presetComp;
+      HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
+      if (specialKind != null) {
+         presetComp = this.specialPresetComposition(specialKind);
+      } else {
+         if (!waypoint.hasSourcePresetId()) return false;
+         LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
+         if (preset == null || preset.composition == null) return false;
+         presetComp = LabelCompositions.deepCopy(preset.composition);
+      }
       switch (kind) {
          case "icon" -> comp.icon = presetComp.icon;
          case "text" -> comp.text = presetComp.text;
@@ -4519,7 +4845,13 @@ public class WwSettingsScreen extends Screen {
       waypoint.setLabelComposition(LabelCompositions.deepCopy(comp));
       waypoint.setLabelGlobals(LabelGlobals.fromConfig(cfg));
       waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-      waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
+      waypoint.setDisplayMode(waypoint.getDisplayMode() != null && waypoint.getDisplayMode().includesBlock() ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
+      if (this.specialStylistActive()) {
+         if (this.detachedStylistOnSave != null) {
+            this.detachedStylistOnSave.run();
+         }
+         return;
+      }
       wWaypointsClient.saveWaypoints();
       if (this.detachedStylistOnSave != null) {
          this.detachedStylistOnSave.run();
@@ -4710,8 +5042,15 @@ public class WwSettingsScreen extends Screen {
             int outerGap = 12;
             int presetBarY = startY;
             int areaY;
-            if (this.detachedStylistActive()) {
-               this.buildDetachedLabelPresetBar(cfg, outerX, presetBarY, outerW, Math.max(18, rowH));
+            if (this.specialStylistActive()) {
+               areaY = startY + 10;
+            } else if (this.detachedStylistActive()) {
+               HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
+               if (specialKind != null) {
+                  this.buildSpecialLabelPresetBar(specialKind, outerX, presetBarY, outerW, Math.max(18, rowH));
+               } else {
+                  this.buildDetachedLabelPresetBar(cfg, outerX, presetBarY, outerW, Math.max(18, rowH));
+               }
                areaY = startY + Math.max(18, rowH) + 10;
             } else {
                this.buildLabelPresetBar(cfg, outerX, presetBarY, outerW, Math.max(18, rowH));
@@ -4767,7 +5106,14 @@ public class WwSettingsScreen extends Screen {
                   waypointName.setCursorPosition(0);
                   waypointName.setHighlightPos(0);
                   waypointName.setResponder(this::setDetachedWaypointName);
-                  chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Waypoint Name", null, waypointName);
+                  String nameHint = this.specialStylistActive()
+                     ? switch (this.specialStylistKind) {
+                        case DEATH -> "Death-only inserts: <status> becomes Latest/Old, <#> becomes the death number.";
+                        case SUPPLY_DROP -> "Supply-drop insert: <#> becomes the supply drop number.";
+                        default -> null;
+                     }
+                     : null;
+                  chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Waypoint Name", nameHint, waypointName);
                }
                if (this.composerHasPreviewColorUsers(comp)) {
                   labelW = this.composerPropsPanelX + 8;
@@ -4961,6 +5307,78 @@ public class WwSettingsScreen extends Screen {
                      );
                   }
                   chkH += hexH + rowGap;
+               }
+
+               if (this.specialStylistActive()) {
+                  chkH += 8;
+                  chkH = this.composerAddSectionHeader(chkH, "Properties");
+                  if (this.specialStylistKind == HopliteAppearanceScreen.Kind.DEATH) {
+                     chkH = this.composerAddControlRow(
+                        chkH,
+                        rowH,
+                        rowGap,
+                        "Max limit",
+                        null,
+                        new GlassyIntSlider(
+                           0,
+                           0,
+                           10,
+                           rowH,
+                           () -> {
+                              WwConfig c = wWaypointsClient.getConfig();
+                              return c != null ? c.deathWaypointLimit : 8;
+                           },
+                           v -> {
+                              WwConfig c = wWaypointsClient.getConfig();
+                              if (c == null) return;
+                              c.deathWaypointLimit = v;
+                              wWaypointsClient.saveConfig();
+                              wWaypointsClient.enforceDeathWaypointLimitNow();
+                           },
+                           1,
+                           32,
+                           1,
+                           v -> Component.literal(Integer.toString(v)),
+                           8
+                        )
+                     );
+                  }
+                  chkH = this.composerAddControlRow(
+                     chkH,
+                     rowH,
+                     rowGap,
+                     "Delete on arrival",
+                     null,
+                     new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> {
+                        WwConfig c = wWaypointsClient.getConfig();
+                        if (c == null) return true;
+                        return switch (this.specialStylistKind) {
+                           case AUTO_PICK -> c.hopliteAutoPickDeleteOnArrivalDefault == null || c.hopliteAutoPickDeleteOnArrivalDefault;
+                           case DEATH -> c.deathWaypointDeleteOnArrivalDefault == null || c.deathWaypointDeleteOnArrivalDefault;
+                           case SUPPLY_DROP -> c.hopliteSupplyDropDeleteOnArrivalDefault == null || c.hopliteSupplyDropDeleteOnArrivalDefault;
+                        };
+                     }, v -> {
+                        WwConfig c = wWaypointsClient.getConfig();
+                        if (c == null) return;
+                        switch (this.specialStylistKind) {
+                           case AUTO_PICK -> c.hopliteAutoPickDeleteOnArrivalDefault = v;
+                           case DEATH -> c.deathWaypointDeleteOnArrivalDefault = v;
+                           case SUPPLY_DROP -> c.hopliteSupplyDropDeleteOnArrivalDefault = v;
+                        }
+                        wWaypointsClient.saveConfig();
+                     })
+                  );
+               } else if (this.detachedStylistActive() && this.detachedWaypointSupportsDeleteOnArrival()) {
+                  chkH += 8;
+                  chkH = this.composerAddSectionHeader(chkH, "Properties");
+                  chkH = this.composerAddControlRow(
+                     chkH,
+                     rowH,
+                     rowGap,
+                     "Delete on arrival",
+                     null,
+                     new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, this::detachedWaypointDeleteOnArrival, this::setDetachedWaypointDeleteOnArrival)
+                  );
                }
 
                chkH += 8;
@@ -5416,9 +5834,26 @@ public class WwSettingsScreen extends Screen {
                         this.init();
                      }
                   } else {
-                     w.clearLabelComposition();
-                     w.clearLabelGlobals();
-                     wWaypointsClient.saveWaypoints();
+                     HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
+                     if (specialKind != null) {
+                        if (this.specialStylistActive()) {
+                           WwConfig.HopliteAppearance defaults = this.defaultSpecialAppearance(specialKind);
+                           WwConfig.HopliteAppearance target = this.specialAppearance(specialKind);
+                           this.copySpecialAppearanceInto(defaults, target);
+                           w.setName(this.specialPreviewName(specialKind, target != null ? target.waypointName : ""));
+                           w.setColor(target != null ? target.fixedColorRgb : w.getColor());
+                           w.setDisplayMode(target != null && target.displayMode != null ? target.displayMode : Waypoint.DisplayMode.LABEL_ONLY);
+                           w.setShowDistanceOverride(target == null || target.showDistance);
+                        }
+                        w.clearSourcePresetId();
+                        w.setLabelComposition(this.specialPresetComposition(specialKind));
+                        w.setLabelGlobals(this.specialPresetGlobals(specialKind));
+                        w.setLabelType(Waypoint.LabelType.STYLIST);
+                     } else {
+                        w.clearLabelComposition();
+                        w.clearLabelGlobals();
+                        wWaypointsClient.saveWaypoints();
+                     }
                      if (this.detachedStylistOnSave != null) {
                         this.detachedStylistOnSave.run();
                      }
@@ -5450,7 +5885,7 @@ public class WwSettingsScreen extends Screen {
                : new WwSettingsScreen.ComposerResetButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction);
             if (detachedMode) {
                resetPropsBtn.active = this.detachedStylistWaypoint != null
-                  && this.detachedStylistWaypoint.hasSourcePresetId()
+                  && (this.specialStylistActive() || this.detachedStylistWaypoint.hasSourcePresetId())
                   && !this.detachedSelectionMatchesPreset();
             }
             this.addRenderableWidget(resetPropsBtn);
@@ -5464,6 +5899,36 @@ public class WwSettingsScreen extends Screen {
       }
    }
 
+   private void buildSpecialLabelPresetBar(HopliteAppearanceScreen.Kind kind, int x, int y, int w, int h) {
+      String label = switch (kind) {
+         case DEATH -> "Preset: Death";
+         case SUPPLY_DROP -> "Preset: Supply Drop";
+         case AUTO_PICK -> "Preset: Autopick";
+         default -> "Preset";
+      };
+      AbstractWidget locked = new AbstractWidget(x, y, w, h, Component.literal(label)) {
+         @Override
+         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            int bx = this.getX();
+            int by = this.getY();
+            int bw = this.getWidth();
+            int bh = this.getHeight();
+            g.fill(bx, by, bx + bw, by + bh, 0x30101010);
+            g.fill(bx, by, bx + bw, by + 1, 0x804C9AFF);
+            g.fill(bx, by + bh - 1, bx + bw, by + bh, 0x404C9AFF);
+            g.fill(bx, by, bx + 1, by + bh, 0x404C9AFF);
+            g.fill(bx + bw - 1, by, bx + bw, by + bh, 0x404C9AFF);
+            g.drawString(WwSettingsScreen.this.font, this.getMessage(), bx + 8, by + (bh - 8) / 2, GlassyTheme.TEXT, false);
+         }
+
+         @Override
+         protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
+         }
+      };
+      locked.active = false;
+      this.addRenderableWidget(locked);
+   }
+
    private int composerAddIconTextAndSourceControls(
       int chkH,
       int rowH,
@@ -5475,13 +5940,6 @@ public class WwSettingsScreen extends Screen {
    ) {
       chkH += 6;
       chkH = this.composerAddSectionHeader(chkH, "Text");
-      chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
-         style.shadowEnabled = v;
-         if (v) {
-            style.shadowOpacityPercent = 70;
-         }
-         this.composerSave(cfg, comp);
-      }));
       chkH = this.composerAddControlRow(
          chkH,
          rowH,
@@ -5545,6 +6003,13 @@ public class WwSettingsScreen extends Screen {
          );
          chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Custom icon", null, customPicker);
       } else {
+         chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
+            style.shadowEnabled = v;
+            if (v) {
+               style.shadowOpacityPercent = 70;
+            }
+            this.composerSave(cfg, comp);
+         }));
          chkH = this.composerAddControlRow(
             chkH, rowH, rowGap, "Capitalize", null, new WwSettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.capitalizeInitial, v -> {
                icon.capitalizeInitial = v;
@@ -6894,6 +7359,67 @@ public class WwSettingsScreen extends Screen {
       } else {
          int stride = layerRowH + layerRowGap;
          return rel / stride;
+      }
+   }
+
+   private int composerBlockRenderRowY(LabelComposition comp) {
+      int baseY = this.composerLayersPanelY + 30;
+      int layerRowH = Math.max(26, this.composerRowH + 6);
+      int layerRowGap = 8;
+      int n = this.composerKinds(comp).size();
+      int naturalY = baseY + n * (layerRowH + layerRowGap) + 10;
+      int bottomY = this.composerLayersPanelY + this.composerLayersPanelH - layerRowH - 14;
+      return Math.max(naturalY, bottomY);
+   }
+
+   private boolean composerBlockRenderAvailable() {
+      return this.detachedStylistActive() ? this.detachedStylistWaypoint != null : this.activeLabelPreset != null;
+   }
+
+   private boolean composerBlockRenderRowContains(LabelComposition comp, double mouseX, double mouseY) {
+      if (!this.composerBlockRenderAvailable()) return false;
+      int layerRowH = Math.max(26, this.composerRowH + 6);
+      int y = this.composerBlockRenderRowY(comp);
+      int rowLeft = this.composerLayersPanelX + 2;
+      int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
+      return mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2;
+   }
+
+   private boolean composerBlockRenderCheckContains(LabelComposition comp, double mouseX, double mouseY) {
+      if (!this.composerBlockRenderRowContains(comp, mouseX, mouseY)) return false;
+      int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
+      int checkSize = 14;
+      int checkX = rowRight - checkSize - 8;
+      return mouseX >= checkX - 4 && mouseX <= checkX + checkSize + 4;
+   }
+
+   private boolean composerCurrentBlockRender() {
+      if (this.detachedStylistActive()) {
+         Waypoint waypoint = this.detachedStylistWaypoint;
+         return waypoint != null && waypoint.getDisplayMode() != null && waypoint.getDisplayMode().includesBlock();
+      }
+      LabelPreset preset = this.activeLabelPreset;
+      return preset == null || preset.blockRender;
+   }
+
+   private void composerSetBlockRender(boolean visible) {
+      if (this.detachedStylistActive()) {
+         Waypoint waypoint = this.detachedStylistWaypoint;
+         if (waypoint == null) return;
+         Waypoint.DisplayMode current = waypoint.getDisplayMode() != null ? waypoint.getDisplayMode() : Waypoint.DisplayMode.BOTH;
+         boolean labelVisible = current.includesLabel();
+         waypoint.setDisplayMode(visible ? (labelVisible ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.BLOCK_ONLY) : (labelVisible ? Waypoint.DisplayMode.LABEL_ONLY : Waypoint.DisplayMode.HIDDEN));
+         wWaypointsClient.saveWaypoints();
+         if (this.detachedStylistOnSave != null) {
+            this.detachedStylistOnSave.run();
+         }
+      } else {
+         LabelPreset preset = this.activeLabelPreset;
+         if (preset == null) return;
+         preset.blockRender = visible;
+         preset.lastModifiedMs = System.currentTimeMillis();
+         LabelPresetStore.save();
+         this.activeLabelPreset = LabelPresetStore.findById(preset.id);
       }
    }
 
@@ -8515,6 +9041,25 @@ public class WwSettingsScreen extends Screen {
                String label = this.composerKindLabel(kind);
                int labelColor = vis ? (selected ? -1 : -2039584) : -10066330;
                g.drawString(this.font, Component.literal(label), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
+               int cy = y + (layerRowH - checkSize) / 2;
+               g.fill(checkX, cy, checkX + checkSize, cy + checkSize, -15000805);
+               g.renderOutline(checkX, cy, checkSize, checkSize, vis ? -11756801 : -8947849);
+               if (vis) {
+                  g.fill(checkX + 2, cy + 2, checkX + checkSize - 2, cy + checkSize - 2, -11756801);
+               }
+            }
+
+            if (this.composerBlockRenderAvailable()) {
+               int y = this.composerBlockRenderRowY(comp);
+               boolean hovered = mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2;
+               boolean vis = this.composerCurrentBlockRender();
+               if (hovered) {
+                  g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
+               }
+               int iconY = y + (layerRowH - 16) / 2;
+               g.blit(RenderPipelines.GUI_TEXTURED, LAYER_BLOCK_RENDER_ICON, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+               int labelColor = vis ? -2039584 : -10066330;
+               g.drawString(this.font, Component.literal("Block Render"), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
                int cy = y + (layerRowH - checkSize) / 2;
                g.fill(checkX, cy, checkX + checkSize, cy + checkSize, -15000805);
                g.renderOutline(checkX, cy, checkSize, checkSize, vis ? -11756801 : -8947849);
@@ -10279,7 +10824,7 @@ public class WwSettingsScreen extends Screen {
 
    private void exportConfigToClipboard() {
       if (this.minecraft != null && this.minecraft.keyboardHandler != null) {
-         String json = WwConfigStorage.toJson(wWaypointsClient.getConfig());
+         String json = WwConfigStorage.toSettingsJson(wWaypointsClient.getConfig());
          this.minecraft.keyboardHandler.setClipboard(json);
          this.showStatus(Component.literal("Exported settings to clipboard."), ChatFormatting.GREEN);
       } else {
@@ -10313,7 +10858,7 @@ public class WwSettingsScreen extends Screen {
    private void exportConfigToFile() {
       if (this.minecraft != null) {
          WwConfig cfg = wWaypointsClient.getConfig();
-         String json = WwConfigStorage.toJson(cfg);
+         String json = WwConfigStorage.toSettingsJson(cfg);
          this.showStatus(Component.literal("Opening save dialog..."), ChatFormatting.GRAY);
          Minecraft mc = this.minecraft;
          new Thread(() -> {

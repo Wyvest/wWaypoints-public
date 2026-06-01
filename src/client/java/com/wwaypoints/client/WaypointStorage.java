@@ -601,19 +601,6 @@ public class WaypointStorage {
 			} catch (Exception ignored) {
 			}
 		}
-		if (obj.has("partyLastEditorNode") || obj.has("partyLastEditorUuid") || obj.has("partyLastEditorName") || obj.has("partyLastEditAtMs") || obj.has("partyLastChangeSummary")) {
-			String node = obj.has("partyLastEditorNode") ? obj.get("partyLastEditorNode").getAsString() : "";
-			String uuid = obj.has("partyLastEditorUuid") ? obj.get("partyLastEditorUuid").getAsString() : "";
-			String editor = obj.has("partyLastEditorName") ? obj.get("partyLastEditorName").getAsString() : "";
-			String changeSummary = obj.has("partyLastChangeSummary") ? obj.get("partyLastChangeSummary").getAsString() : "";
-			long atMs = 0L;
-			try {
-				atMs = obj.has("partyLastEditAtMs") ? obj.get("partyLastEditAtMs").getAsLong() : 0L;
-			} catch (Exception ignored) {
-			}
-			waypoint.setPartyLastEditor(node, uuid, editor, atMs);
-			waypoint.setPartyLastChangeSummary(changeSummary);
-		}
 		if (!waypoint.isHidden() && obj.has("tags") && obj.get("tags").isJsonArray()) {
 			// Legacy migration: builtin:hidden tag.
 			JsonArray tags = obj.getAsJsonArray("tags");
@@ -890,18 +877,6 @@ public class WaypointStorage {
 			if (waypoint.getType() == Waypoint.Type.GROUP && waypoint.hasGroupCollapseDistanceOverride()) {
 				obj.addProperty("collapseDistance", waypoint.getGroupCollapseDistanceOverride());
 			}
-			if (waypoint.getPartyLastEditAtMs() > 0L
-				|| (waypoint.getPartyLastEditorNode() != null && !waypoint.getPartyLastEditorNode().isBlank())
-				|| (waypoint.getPartyLastEditorUuid() != null && !waypoint.getPartyLastEditorUuid().isBlank())
-				|| (waypoint.getPartyLastEditorName() != null && !waypoint.getPartyLastEditorName().isBlank())
-				|| (waypoint.getPartyLastChangeSummary() != null && !waypoint.getPartyLastChangeSummary().isBlank())) {
-				obj.addProperty("partyLastEditorNode", waypoint.getPartyLastEditorNode());
-				obj.addProperty("partyLastEditorUuid", waypoint.getPartyLastEditorUuid());
-				obj.addProperty("partyLastEditorName", waypoint.getPartyLastEditorName());
-				obj.addProperty("partyLastChangeSummary", waypoint.getPartyLastChangeSummary());
-				obj.addProperty("partyLastEditAtMs", waypoint.getPartyLastEditAtMs());
-			}
-
 			String sourcePresetId = waypoint.getSourcePresetId();
 			LabelComposition wpComp = waypoint.getLabelComposition();
 			LabelGlobals wpGlobals = waypoint.getLabelGlobals();

@@ -8,6 +8,9 @@ import com.google.gson.JsonObject;
 import com.wwaypoints.client.WwPaths;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.wWaypointsClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import org.slf4j.Logger;
@@ -385,6 +388,31 @@ public final class LabelPresetStore {
 		return new ArrayList<>(MY_PRESETS);
 	}
 
+	public static synchronized void replaceMyPresets(List<LabelPreset> presets) {
+		ensureLoaded();
+		MY_PRESETS.clear();
+		if (presets != null) {
+			for (LabelPreset p : presets) {
+				if (p == null) continue;
+				if (p.id == null || p.id.isBlank()) {
+					p.id = UUID.randomUUID().toString();
+				}
+				if (p.name == null || p.name.isBlank()) {
+					p.name = "Preset";
+				}
+				if (p.composition != null) {
+					LabelCompositions.migrate(p.composition);
+				}
+				if (p.globals == null) {
+					p.globals = new LabelGlobals();
+				}
+				MY_PRESETS.add(p);
+			}
+		}
+		bootstrapDefaultsIfEmpty();
+		save();
+	}
+
 	public static synchronized List<LabelPreset> visiblePresets() {
 		ensureLoaded();
 		ArrayList<LabelPreset> out = new ArrayList<>();
@@ -439,6 +467,11 @@ public final class LabelPresetStore {
 	public static LabelGlobals getGlobalsForPresetId(String presetId) {
 		LabelPreset p = findById(presetId);
 		return p != null ? p.globals : null;
+	}
+
+	public static boolean blockRenderForPresetId(String presetId) {
+		LabelPreset p = findById(presetId);
+		return p == null || p.blockRender;
 	}
 
 	public static boolean isModifiedBuiltIn(LabelPreset preset) {
@@ -583,7 +616,11 @@ public final class LabelPresetStore {
 	 */
 	public static CurveParams effectiveCurveFor(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.WwConfig cfg) {
 		LabelGlobals g = null;
-		if (waypoint != null && waypoint.hasSourcePresetId()) {
+		WwConfig.HopliteAppearance special = specialAppearanceFor(waypoint, cfg);
+		if (special != null && special.labelGlobals != null && (waypoint == null || !waypoint.hasLabelGlobals())) {
+			g = special.labelGlobals;
+		}
+		if (g == null && waypoint != null && waypoint.hasSourcePresetId()) {
 			g = getGlobalsForPresetId(waypoint.getSourcePresetId());
 		}
 		if (g == null && waypoint != null && waypoint.hasLabelGlobals()) {
@@ -603,6 +640,10 @@ public final class LabelPresetStore {
 		if (waypoint != null && waypoint.hasLabelComposition()) {
 			return waypoint.getLabelComposition();
 		}
+		WwConfig.HopliteAppearance special = specialAppearanceFor(waypoint, cfg);
+		if (special != null && special.labelComposition != null) {
+			return special.labelComposition;
+		}
 		if (waypoint != null && waypoint.hasSourcePresetId()) {
 			LabelComposition preset = getCompositionForPresetId(waypoint.getSourcePresetId());
 			if (preset != null) {
@@ -616,8 +657,28 @@ public final class LabelPresetStore {
 		if (waypoint != null && waypoint.hasLabelGlobals()) {
 			return waypoint.getLabelGlobals();
 		}
+		WwConfig.HopliteAppearance special = specialAppearanceFor(waypoint, wWaypointsClient.getConfig());
+		if (special != null && special.labelGlobals != null) {
+			return special.labelGlobals;
+		}
 		if (waypoint != null && waypoint.hasSourcePresetId()) {
 			return getGlobalsForPresetId(waypoint.getSourcePresetId());
+		}
+		return null;
+	}
+
+	private static WwConfig.HopliteAppearance specialAppearanceFor(Waypoint waypoint, WwConfig cfg) {
+		if (waypoint == null || cfg == null || waypoint.getType() != Waypoint.Type.NORMAL) {
+			return null;
+		}
+		if (waypoint.isDeathWaypoint()) {
+			return cfg.deathWaypointAppearance;
+		}
+		if (waypoint.isAutoSupplyDrop()) {
+			return cfg.hopliteSupplyDropAppearance;
+		}
+		if (waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+			return cfg.hopliteAutoPickAppearance;
 		}
 		return null;
 	}

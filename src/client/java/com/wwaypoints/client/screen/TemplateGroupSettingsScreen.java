@@ -4,6 +4,8 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -36,7 +38,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 
 	private final List<RowText> rowTexts = new ArrayList<>();
 
-	private GlassyDropdown<Waypoint.LabelType> labelTypeDropdown;
+	private GlassyDropdown<LabelPreset> labelPresetDropdown;
 	private AbstractWidget iconRow;
 
 	public TemplateGroupSettingsScreen(Screen parent, String templateName, Runnable onClose) {
@@ -72,6 +74,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		if (draft == null) {
 			draft = cloneGroup(t.group);
 		}
+		draft.collapsed = true;
 
 		int rowH = 20;
 		int gap = 6;
@@ -85,58 +88,34 @@ public final class TemplateGroupSettingsScreen extends Screen {
 
 		int y = panelY + 34;
 
-		Waypoint.LabelType lt = normalizeTemplateLabelType(draft.labelType);
-		labelTypeDropdown = new GlassyDropdown<>(0, 0, 10, rowH,
-			List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL),
-			lt,
-			v -> switch (v) {
-				case TEXT -> "Text";
-				case ICON -> "Icon";
-				case INITIAL -> "Initial";
-				default -> "Text";
-			},
-			v -> {
-				draft.labelType = normalizeTemplateLabelType(v);
-				init();
+		List<LabelPreset> presets = LabelPresetStore.visiblePresets();
+		if (presets.isEmpty()) {
+			presets = LabelPresetStore.myPresets();
+		}
+		LabelPreset selectedPreset = LabelPresetStore.findById(draft.sourcePresetId);
+		if (selectedPreset == null) {
+			selectedPreset = LabelPresetStore.defaultPreset();
+		}
+		final String selectedPresetId = selectedPreset != null ? selectedPreset.id : null;
+		if (selectedPreset != null && presets.stream().noneMatch(p -> p != null && selectedPresetId != null && selectedPresetId.equals(p.id))) {
+			List<LabelPreset> withSelected = new ArrayList<>(presets);
+			withSelected.add(0, selectedPreset);
+			presets = withSelected;
+		}
+		final List<LabelPreset> presetChoices = presets;
+		labelPresetDropdown = new GlassyDropdown<>(0, 0, 10, rowH,
+			presetChoices,
+			selectedPreset,
+			p -> p != null && p.name != null && !p.name.isBlank() ? p.name : "Preset",
+			p -> {
+				if (p != null && p.id != null && !p.id.isBlank()) {
+					draft.sourcePresetId = p.id;
+					draft.labelType = Waypoint.LabelType.STYLIST;
+					draft.displayMode = Waypoint.DisplayMode.BOTH;
+				}
 			}
 		);
-		y = addSettingRow(y, rowH, gap, labelX, labelW, "Label Type", null, labelTypeDropdown, controlX, controlW);
-
-		if (draft.labelType == Waypoint.LabelType.ICON) {
-			iconRow = new IconPickerRowWidget(0, 0, 10, rowH, Component.literal("Label Icon"), () -> {
-				if (this.minecraft == null) return;
-				this.minecraft.setScreen(new IconPickerScreen(this, id -> {
-					draft.iconId = id;
-					draft.collapsedIconId = id;
-					if (this.minecraft != null) {
-						this.minecraft.setScreen(this);
-					}
-					init();
-				}, true, null));
-			}, () -> {
-				String iconId = draft.iconId != null && !draft.iconId.isBlank() ? draft.iconId : "minecraft:grass_block";
-				return iconId;
-			});
-			y = addSettingRow(y, rowH, gap, labelX, labelW, "Label Icon", null, iconRow, controlX, controlW);
-		}
-
-		y += 6;
-		y = addToggleRow(
-			y,
-			rowH,
-			gap,
-			labelX,
-			labelW,
-			controlX,
-			controlW,
-			"Start Closed",
-			"Default open/closed state when applying this template.",
-			() -> draft.collapsed,
-			v -> {
-				draft.collapsed = v;
-			},
-			true
-		);
+		y = addSettingRow(y, rowH, gap, labelX, labelW, "Label Preset", "Applied to the template group label.", labelPresetDropdown, controlX, controlW);
 
 		int bottomY = panelY + panelH - PAD - rowH;
 		GlassyButton cancel = new GlassyButton(panelX + panelW - PAD - 150, bottomY, 70, rowH, Component.literal("Cancel"), this::closeScreen);
@@ -154,6 +133,13 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		if (draft.iconId == null || draft.iconId.isBlank()) {
 			draft.iconId = "minecraft:grass_block";
 		}
+		if (draft.sourcePresetId == null || draft.sourcePresetId.isBlank() || LabelPresetStore.findById(draft.sourcePresetId) == null) {
+			LabelPreset fallback = LabelPresetStore.defaultPreset();
+			draft.sourcePresetId = fallback != null ? fallback.id : "";
+		}
+		draft.collapsed = true;
+		draft.labelType = Waypoint.LabelType.STYLIST;
+		draft.displayMode = Waypoint.DisplayMode.BOTH;
 		draft.collapsedIconId = draft.iconId;
 		WaypointTemplates.updateGroupSettings(templateName, cloneGroup(draft));
 		if (onClose != null) {
@@ -313,6 +299,12 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		out.outlineThicknessOverride = g.outlineThicknessOverride;
 		out.iconScaleOverride = g.iconScaleOverride;
 		out.showDistanceOverride = g.showDistanceOverride;
+		out.labelFadeStartBlocksOverride = g.labelFadeStartBlocksOverride;
+		out.labelFadeEndBlocksOverride = g.labelFadeEndBlocksOverride;
+		out.sourcePresetId = g.sourcePresetId;
+		out.labelComposition = g.labelComposition != null ? com.wwaypoints.client.label.compose.LabelCompositions.deepCopy(g.labelComposition) : null;
+		out.labelGlobals = g.labelGlobals != null ? com.wwaypoints.client.label.preset.LabelGlobals.copy(g.labelGlobals) : null;
+		out.pendingBlockIconResolution = g.pendingBlockIconResolution;
 		return out;
 	}
 

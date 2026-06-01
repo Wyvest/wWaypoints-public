@@ -21,6 +21,8 @@ public final class LabelPreset {
 	public long lastModifiedMs;
 	/** Whether this preset should appear in regular preset pickers. The library always shows it. */
 	public boolean visibleInLists = true;
+	/** Whether applying this preset should keep the waypoint block render enabled. */
+	public boolean blockRender = true;
 
 	public LabelPreset() {
 	}

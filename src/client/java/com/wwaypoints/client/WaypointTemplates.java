@@ -1,5 +1,7 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.preset.LabelGlobals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -68,6 +70,12 @@ public final class WaypointTemplates {
 		public Float outlineThicknessOverride;
 		public Float iconScaleOverride;
 		public Boolean showDistanceOverride;
+		public Float labelFadeStartBlocksOverride;
+		public Float labelFadeEndBlocksOverride;
+		public String sourcePresetId;
+		public LabelComposition labelComposition;
+		public LabelGlobals labelGlobals;
+		public boolean pendingBlockIconResolution;
 	}
 
 	public static final class Member {
@@ -99,6 +107,12 @@ public final class WaypointTemplates {
 		public Float outlineThicknessOverride;
 		public Float iconScaleOverride;
 		public Boolean showDistanceOverride;
+		public Float labelFadeStartBlocksOverride;
+		public Float labelFadeEndBlocksOverride;
+		public String sourcePresetId;
+		public LabelComposition labelComposition;
+		public LabelGlobals labelGlobals;
+		public boolean pendingBlockIconResolution;
 	}
 
 	public static final class ClumpMember {

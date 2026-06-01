@@ -1007,7 +1007,13 @@ public class WaypointManager {
 			if (member.getType() == Waypoint.Type.GROUP) {
 				return false;
 			}
+		} else if (wWaypointsClient.isSystemHopliteFolder(folder)) {
+			if (member.getType() == Waypoint.Type.GROUP || !(member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(member))) {
+				return false;
+			}
 		} else if (member.isDeathWaypoint()) {
+			return false;
+		} else if (member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(member)) {
 			return false;
 		}
 		FolderData data = foldersById.get(folder.getId());

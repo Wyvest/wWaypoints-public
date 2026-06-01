@@ -292,16 +292,12 @@ public final class WaypointWorldRenderer {
 			double playerZ = mc.player.getZ();
 			double fadeOutRange = Math.max(0.0, cfg.waypointFadeOutRange);
 			com.wwaypoints.client.WaypointMenuNavigation.State navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
-			boolean allowPartyLink = isPartyLinkWorldDimension(mc);
 			resetGroupMinDistSq();
-			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState, allowPartyLink);
+			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState);
 			boolean renderBlocks = true;
 			boolean itemFocus = wWaypointsClient.isWaypointMenuItemFocusActive();
 
 			for (Waypoint waypoint : waypointManager.getInternal()) {
-				if (!allowPartyLink && (wWaypointsClient.isPartyLinkManagedWaypoint(waypoint) || wWaypointsClient.isInPartyLinkFolder(waypoint))) {
-					continue;
-				}
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
 					continue;
 				}
@@ -432,39 +428,12 @@ public final class WaypointWorldRenderer {
 		TMP_GROUP_MIN_DIST_SQ.clear();
 	}
 
-	private static boolean isPartyLinkWorldDimension(Minecraft mc) {
-		if (mc == null || mc.level == null || mc.level.dimension() == null) {
-			return true;
-		}
-		try {
-			String active = wWaypointsClient.getActiveDimensionId();
-			if ("minecraft:overworld".equals(active)) {
-				return true;
-			}
-		} catch (Throwable ignored) {
-		}
-		try {
-			String raw = mc.level.dimension().identifier().toString();
-			if (raw != null) {
-				String id = raw.toLowerCase(Locale.ROOT);
-				if ("minecraft:overworld".equals(id) || "minecraft:game_world".equals(id) || id.endsWith(":game_world")) {
-					return true;
-				}
-			}
-		} catch (Throwable ignored) {
-		}
-		return mc.level.dimension().equals(Level.OVERWORLD);
-	}
-
-	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ, com.wwaypoints.client.WaypointMenuNavigation.State navState, boolean allowPartyLink) {
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ, com.wwaypoints.client.WaypointMenuNavigation.State navState) {
 		if (waypointManager == null) {
 			return;
 		}
 		for (Waypoint waypoint : waypointManager.getInternal()) {
 			if (waypoint == null) continue;
-			if (!allowPartyLink && (wWaypointsClient.isPartyLinkManagedWaypoint(waypoint) || wWaypointsClient.isInPartyLinkFolder(waypoint))) {
-				continue;
-			}
 			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
 			if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
 			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
@@ -703,15 +672,16 @@ public final class WaypointWorldRenderer {
 			VertexConsumer fillConsumer = throughWalls
 				? consumers.getBuffer(xrayFilled())
 				: consumers.getBuffer(depthFilled());
+			Map<FaceKey, Set<Long>> exposedFaces = new HashMap<>();
 			for (BlockPos pos : positions) {
-				AABB box = blockAabbCameraRelative(pos, cameraPos, expand);
-				if (!positions.contains(pos.north())) drawFilledFace(pose, fillConsumer, box, Dir.NORTH, rgb, fillAlpha);
-				if (!positions.contains(pos.south())) drawFilledFace(pose, fillConsumer, box, Dir.SOUTH, rgb, fillAlpha);
-				if (!positions.contains(pos.west())) drawFilledFace(pose, fillConsumer, box, Dir.WEST, rgb, fillAlpha);
-				if (!positions.contains(pos.east())) drawFilledFace(pose, fillConsumer, box, Dir.EAST, rgb, fillAlpha);
-				if (!positions.contains(pos.below())) drawFilledFace(pose, fillConsumer, box, Dir.DOWN, rgb, fillAlpha);
-				if (!positions.contains(pos.above())) drawFilledFace(pose, fillConsumer, box, Dir.UP, rgb, fillAlpha);
+				if (!positions.contains(pos.north())) addFilledFaceCell(exposedFaces, pos, Dir.NORTH);
+				if (!positions.contains(pos.south())) addFilledFaceCell(exposedFaces, pos, Dir.SOUTH);
+				if (!positions.contains(pos.west())) addFilledFaceCell(exposedFaces, pos, Dir.WEST);
+				if (!positions.contains(pos.east())) addFilledFaceCell(exposedFaces, pos, Dir.EAST);
+				if (!positions.contains(pos.below())) addFilledFaceCell(exposedFaces, pos, Dir.DOWN);
+				if (!positions.contains(pos.above())) addFilledFaceCell(exposedFaces, pos, Dir.UP);
 			}
+			drawMergedFilledFaces(pose, fillConsumer, exposedFaces, cameraPos, expand, rgb, fillAlpha);
 		}
 
 		Map<EdgeKey, EnumSet<Dir>> edges = new HashMap<>();
@@ -939,6 +909,179 @@ public final class WaypointWorldRenderer {
 	private record Corner(int x, int y, int z) {}
 
 	private record EdgeKey(Corner a, Corner b) {}
+
+	private record FaceKey(Dir dir, int plane) {}
+
+	private static void addFilledFaceCell(Map<FaceKey, Set<Long>> faces, BlockPos pos, Dir dir) {
+		int plane;
+		int u;
+		int v;
+		switch (dir) {
+			case NORTH -> {
+				plane = pos.getZ();
+				u = pos.getX();
+				v = pos.getY();
+			}
+			case SOUTH -> {
+				plane = pos.getZ() + 1;
+				u = pos.getX();
+				v = pos.getY();
+			}
+			case WEST -> {
+				plane = pos.getX();
+				u = pos.getZ();
+				v = pos.getY();
+			}
+			case EAST -> {
+				plane = pos.getX() + 1;
+				u = pos.getZ();
+				v = pos.getY();
+			}
+			case DOWN -> {
+				plane = pos.getY();
+				u = pos.getX();
+				v = pos.getZ();
+			}
+			case UP -> {
+				plane = pos.getY() + 1;
+				u = pos.getX();
+				v = pos.getZ();
+			}
+			default -> {
+				return;
+			}
+		}
+		faces.computeIfAbsent(new FaceKey(dir, plane), k -> new HashSet<>()).add(packCell(u, v));
+	}
+
+	private static void drawMergedFilledFaces(
+		PoseStack.Pose pose,
+		VertexConsumer consumer,
+		Map<FaceKey, Set<Long>> faces,
+		Vec3 cameraPos,
+		double expand,
+		int rgb,
+		int alpha
+	) {
+		for (Map.Entry<FaceKey, Set<Long>> entry : faces.entrySet()) {
+			Set<Long> remaining = entry.getValue();
+			while (!remaining.isEmpty()) {
+				long first = remaining.iterator().next();
+				int u0 = unpackU(first);
+				int v0 = unpackV(first);
+				int width = 1;
+				while (remaining.contains(packCell(u0 + width, v0))) {
+					width++;
+				}
+
+				int height = 1;
+				boolean canGrow = true;
+				while (canGrow) {
+					for (int u = u0; u < u0 + width; u++) {
+						if (!remaining.contains(packCell(u, v0 + height))) {
+							canGrow = false;
+							break;
+						}
+					}
+					if (canGrow) height++;
+				}
+
+				for (int v = v0; v < v0 + height; v++) {
+					for (int u = u0; u < u0 + width; u++) {
+						remaining.remove(packCell(u, v));
+					}
+				}
+				drawFilledFaceRect(pose, consumer, entry.getKey(), u0, v0, u0 + width, v0 + height, cameraPos, expand, rgb, alpha);
+			}
+		}
+	}
+
+	private static long packCell(int u, int v) {
+		return ((long) u << 32) ^ (v & 0xffffffffL);
+	}
+
+	private static int unpackU(long packed) {
+		return (int) (packed >> 32);
+	}
+
+	private static int unpackV(long packed) {
+		return (int) packed;
+	}
+
+	private static void drawFilledFaceRect(
+		PoseStack.Pose pose,
+		VertexConsumer consumer,
+		FaceKey key,
+		int u0,
+		int v0,
+		int u1,
+		int v1,
+		Vec3 cameraPos,
+		double expand,
+		int rgb,
+		int alpha
+	) {
+		int r = (rgb >> 16) & 0xFF;
+		int g = (rgb >> 8) & 0xFF;
+		int b = rgb & 0xFF;
+		float off = (float) expand;
+		float x0;
+		float y0;
+		float z0;
+		float x1;
+		float y1;
+		float z1;
+		switch (key.dir()) {
+			case NORTH -> {
+				x0 = (float) (u0 - cameraPos.x);
+				x1 = (float) (u1 - cameraPos.x);
+				y0 = (float) (v0 - cameraPos.y);
+				y1 = (float) (v1 - cameraPos.y);
+				z0 = z1 = (float) (key.plane() - cameraPos.z) - off;
+				quad(pose, consumer, x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, r, g, b, alpha);
+			}
+			case SOUTH -> {
+				x0 = (float) (u0 - cameraPos.x);
+				x1 = (float) (u1 - cameraPos.x);
+				y0 = (float) (v0 - cameraPos.y);
+				y1 = (float) (v1 - cameraPos.y);
+				z0 = z1 = (float) (key.plane() - cameraPos.z) + off;
+				quad(pose, consumer, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, r, g, b, alpha);
+			}
+			case WEST -> {
+				x0 = x1 = (float) (key.plane() - cameraPos.x) - off;
+				y0 = (float) (v0 - cameraPos.y);
+				y1 = (float) (v1 - cameraPos.y);
+				z0 = (float) (u0 - cameraPos.z);
+				z1 = (float) (u1 - cameraPos.z);
+				quad(pose, consumer, x0, y0, z0, x0, y1, z0, x0, y1, z1, x0, y0, z1, r, g, b, alpha);
+			}
+			case EAST -> {
+				x0 = x1 = (float) (key.plane() - cameraPos.x) + off;
+				y0 = (float) (v0 - cameraPos.y);
+				y1 = (float) (v1 - cameraPos.y);
+				z0 = (float) (u0 - cameraPos.z);
+				z1 = (float) (u1 - cameraPos.z);
+				quad(pose, consumer, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, r, g, b, alpha);
+			}
+			case DOWN -> {
+				x0 = (float) (u0 - cameraPos.x);
+				x1 = (float) (u1 - cameraPos.x);
+				y0 = y1 = (float) (key.plane() - cameraPos.y) - off;
+				z0 = (float) (v0 - cameraPos.z);
+				z1 = (float) (v1 - cameraPos.z);
+				quad(pose, consumer, x0, y0, z0, x0, y0, z1, x1, y0, z1, x1, y0, z0, r, g, b, alpha);
+			}
+			case UP -> {
+				x0 = (float) (u0 - cameraPos.x);
+				x1 = (float) (u1 - cameraPos.x);
+				y0 = y1 = (float) (key.plane() - cameraPos.y) + off;
+				z0 = (float) (v0 - cameraPos.z);
+				z1 = (float) (v1 - cameraPos.z);
+				quad(pose, consumer, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, r, g, b, alpha);
+			}
+		}
+	}
 
 	private static void addFaceEdges(BlockPos pos, Dir dir, Map<EdgeKey, EnumSet<Dir>> edges) {
 		int x0 = pos.getX();

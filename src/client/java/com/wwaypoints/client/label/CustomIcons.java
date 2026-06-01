@@ -47,6 +47,10 @@ public final class CustomIcons {
 	private static final int CACHE_MAX = 64;
 	private static final String PLACEHOLDER_KEY = "__wwaypoints_placeholder_custom_icon__";
 	private static final Path PLACEHOLDER_FILE = Path.of("placeholder.png");
+	private static final Map<String, String> BUNDLED_CUSTOM_ICONS = Map.of(
+		"autopick.png", "assets/wwaypoints/textures/gui/icons/autopick.png",
+		"supply_drop.png", "assets/wwaypoints/textures/gui/icons/supply_drop.png"
+	);
 	/** Some encoders write a 0 ms delay; browsers normalise tiny delays to 100 ms. */
 	private static final int MIN_FRAME_DELAY_MS = 20;
 	private static final int DEFAULT_GIF_DELAY_MS = 100;
@@ -116,6 +120,24 @@ public final class CustomIcons {
 	private static Entry entryFor(String filename) {
 		boolean placeholder = filename == null || filename.isBlank();
 		String cacheKey = placeholder ? PLACEHOLDER_KEY : filename;
+		if (!placeholder) {
+			String bundledPath = BUNDLED_CUSTOM_ICONS.get(filename.toLowerCase(Locale.ROOT));
+			if (bundledPath != null) {
+				Entry cached = CACHE.get(cacheKey);
+				if (cached != null && cached.lastModified == -1L) {
+					return cached;
+				}
+				if (cached != null) {
+					closeEntry(cached);
+					CACHE.remove(cacheKey);
+				}
+				Entry loaded = loadBundled(cacheKey, bundledPath);
+				if (loaded != null) {
+					CACHE.put(cacheKey, loaded);
+				}
+				return loaded;
+			}
+		}
 		Path file = placeholder ? PLACEHOLDER_FILE : WwPaths.customIconsDir().resolve(filename);
 		if (!Files.isRegularFile(file)) {
 			invalidate(cacheKey);
@@ -141,6 +163,24 @@ public final class CustomIcons {
 		}
 		CACHE.put(cacheKey, loaded);
 		return loaded;
+	}
+
+	private static Entry loadBundled(String filename, String resourcePath) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.getTextureManager() == null) {
+			return null;
+		}
+		try (InputStream in = CustomIcons.class.getClassLoader().getResourceAsStream(resourcePath)) {
+			if (in == null) {
+				return null;
+			}
+			NativeImage image = NativeImage.read(in);
+			Frame f = registerFrame(mc, filename, 0, image, DEFAULT_GIF_DELAY_MS);
+			return new Entry(List.of(f), -1L);
+		} catch (IOException | UnsupportedOperationException e) {
+			LOGGER.warn("Failed to load bundled custom icon {}", filename, e);
+			return null;
+		}
 	}
 
 	private static Entry load(String filename, Path file, long lastModified) {

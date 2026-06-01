@@ -14,6 +14,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,8 @@ public final class PresetLibraryScreen extends Screen {
 	private static final int ROW_H = 22;
 	private static final int BUTTON_H = 18;
 	private static final int SEARCH_H = 18;
+	private static final Identifier EYE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/eye_icon.png");
+	private static final Identifier EYE_CLOSED_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/eye_closed_icon.png");
 
 	private enum Tab {
 		MY_PRESETS,
@@ -124,16 +127,16 @@ public final class PresetLibraryScreen extends Screen {
 
 		int y = listY + 1;
 		int actionW = 72;
-		int toggleW = 44;
+		int visibilityW = 20;
 		int actionX = listX + listW - actionW - 8;
-		int toggleX = actionX - toggleW - 8;
+		int visibilityX = actionX - visibilityW - 12;
 
 		if (activeTab == Tab.MY_PRESETS) {
 			for (LabelPreset preset : myRows) {
 				if (y + ROW_H > listY + listH) break;
 				LabelPreset captured = preset;
 				if (preset != null && preset.id != null && preset.id.equals(editingPresetId)) {
-					int editW = Math.max(40, listW - actionW - 24);
+					int editW = Math.max(40, visibilityX - listX - 12);
 					renameBox = new OffsetEditBox(this.font, listX + 7, y + 3, editW, 16, Component.literal("Preset name"), 2);
 					renameBox.setMaxLength(64);
 					renameBox.setBordered(false);
@@ -152,13 +155,17 @@ public final class PresetLibraryScreen extends Screen {
 					GlassyButton.Style.DANGER
 				);
 				addRenderableWidget(del);
-				GlassyToggle visible = new GlassyToggle(
-					toggleX, y + 5, toggleW, 12,
-					() -> captured != null && captured.visibleInLists,
-					v -> {
+				GlassyTextureButton visible = new GlassyTextureButton(
+					visibilityX, y + 3, visibilityW, 16,
+					Component.literal(captured != null && captured.visibleInLists ? "Hide preset" : "Show preset"),
+					() -> captured != null && captured.visibleInLists ? EYE_ICON : EYE_CLOSED_ICON,
+					14,
+					1,
+					() -> {
 						if (captured != null && captured.id != null) {
-							LabelPresetStore.setVisibleInLists(captured.id, v != null && v);
-							captured.visibleInLists = v != null && v;
+							boolean visibleInLists = !captured.visibleInLists;
+							LabelPresetStore.setVisibleInLists(captured.id, visibleInLists);
+							captured.visibleInLists = visibleInLists;
 						}
 					}
 				);
@@ -286,8 +293,8 @@ public final class PresetLibraryScreen extends Screen {
 		int x = listX + 7;
 		int y = listY + 1;
 		int actionW = 72;
-		int toggleW = 44;
-		int nameW = Math.max(40, listW - actionW - toggleW - 42);
+		int visibilityW = 20;
+		int nameW = Math.max(40, listW - actionW - visibilityW - 46);
 		if (activeTab == Tab.MY_PRESETS) {
 			List<LabelPreset> presets = myRows;
 			if (presets.isEmpty()) {

@@ -650,7 +650,8 @@ public final class XaeroWaypointImporter {
 		if (o == null) return;
 		LabelPreset preset = LabelPresetStore.findById(o.labelPresetId());
 		if (preset == null) preset = LabelPresetStore.defaultPreset();
-		waypoint.setDisplayMode(o.addBlockDisplays() ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
+		boolean blockRender = preset == null || preset.blockRender;
+		waypoint.setDisplayMode(o.addBlockDisplays() && blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
 		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
 		waypoint.setLocked(false);
 		waypoint.clearPendingBlockIconResolution();

@@ -78,6 +78,11 @@ public final class WaypointOverlayLabelRenderer {
 	private static final float SIZE_ADAPT_REF_PX = 32.0f;
 	private static final float SIZE_ADAPT_SIZE_MUL_MIN = 0.5f;
 	private static final float SIZE_ADAPT_SIZE_MUL_MAX = 4.0f;
+	private static final float AIM_TOP_FULL_ANGLE_DEG = 2.0F;
+	private static final float AIM_TOP_FADE_ANGLE_DEG = 7.0F;
+	private static final float AIM_TOP_ACTIVATE_MIN_ALPHA = 0.72F;
+	private static final float AIM_TOP_FADE_IN_PER_SEC = 9.0F;
+	private static final float AIM_TOP_FADE_OUT_PER_SEC = 20.0F;
 
 	// ─── Universal scaling protocol ──────────────────────────────────────────
 	// ONE anchor table (cfg.universalAnchorSizes) defines target rendered label-height in pixels
@@ -123,6 +128,16 @@ public final class WaypointOverlayLabelRenderer {
 	private static float[] tmpAlpha = new float[SOFT_CAP];
 	private static float[] tmpIconScale = new float[SOFT_CAP];
 	private static boolean[] tmpShowDistance = new boolean[SOFT_CAP];
+	private static float[] tmpFacingDot = new float[SOFT_CAP];
+	private static float[] tmpAimTopAlpha = new float[SOFT_CAP];
+	private static float[] tmpOverlapDimAlpha = new float[SOFT_CAP];
+	private static float[] tmpScreenX = new float[SOFT_CAP];
+	private static float[] tmpScreenY = new float[SOFT_CAP];
+	private static boolean[] tmpScreenVisible = new boolean[SOFT_CAP];
+	private static boolean[] tmpAimTopEligible = new boolean[SOFT_CAP];
+	private static boolean[] tmpOverlayDrawn = new boolean[SOFT_CAP];
+	private static final Map<String, Float> AIM_TOP_ALPHA_BY_ID = new HashMap<>();
+	private static long aimTopLastUpdateMs;
 
 	private WaypointOverlayLabelRenderer() {
 	}
@@ -623,6 +638,7 @@ public final class WaypointOverlayLabelRenderer {
 				resolvedIconScale = labelGlobals.totalScale;
 				resolvedShowDistance = labelGlobals.showDistance;
 			}
+			float facingDot = cameraFacingDot(camRot, wx - camPos.x, worldY - camPos.y, wz - camPos.z);
 
 			if (selected < SOFT_CAP) {
 				tmpWaypoints[selected] = wp;
@@ -633,6 +649,7 @@ public final class WaypointOverlayLabelRenderer {
 				tmpAlpha[selected] = alphaMul;
 				tmpIconScale[selected] = resolvedIconScale;
 				tmpShowDistance[selected] = resolvedShowDistance;
+				tmpFacingDot[selected] = facingDot;
 				if (camDistSq > farthest) {
 					farthest = camDistSq;
 					farthestIdx = selected;
@@ -647,6 +664,7 @@ public final class WaypointOverlayLabelRenderer {
 				tmpAlpha[farthestIdx] = alphaMul;
 				tmpIconScale[farthestIdx] = resolvedIconScale;
 				tmpShowDistance[farthestIdx] = resolvedShowDistance;
+				tmpFacingDot[farthestIdx] = facingDot;
 
 				farthest = tmpDistSq[0];
 				farthestIdx = 0;
@@ -737,6 +755,7 @@ public final class WaypointOverlayLabelRenderer {
 
 			WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(group, cfg);
 			if (settings == null) continue;
+			float facingDot = cameraFacingDot(camRot, gx - camPos.x, worldY - camPos.y, gz - camPos.z);
 
 			if (selected < SOFT_CAP) {
 				tmpWaypoints[selected] = group;
@@ -747,6 +766,7 @@ public final class WaypointOverlayLabelRenderer {
 				tmpAlpha[selected] = alphaMul;
 				tmpIconScale[selected] = settings.iconScale;
 				tmpShowDistance[selected] = settings.showDistance;
+				tmpFacingDot[selected] = facingDot;
 				if (camDistSq > farthest) {
 					farthest = camDistSq;
 					farthestIdx = selected;
@@ -761,6 +781,7 @@ public final class WaypointOverlayLabelRenderer {
 				tmpAlpha[farthestIdx] = alphaMul;
 				tmpIconScale[farthestIdx] = settings.iconScale;
 				tmpShowDistance[farthestIdx] = settings.showDistance;
+				tmpFacingDot[farthestIdx] = facingDot;
 
 				farthest = tmpDistSq[0];
 				farthestIdx = 0;
@@ -773,6 +794,17 @@ public final class WaypointOverlayLabelRenderer {
 			}
 		}
 
+		updateScreenFocusEligibility(
+			selected,
+			camPos.x, camPos.y, camPos.z,
+			camRot,
+			focalLength,
+			centerX,
+			centerY,
+			screenW,
+			screenH
+		);
+		updateAimTopAlphas(selected);
 		insertionSortByDistSq(tmpDistSq, selected);
 
 		for (int i = selected - 1; i >= 0; i--) {
@@ -784,6 +816,8 @@ public final class WaypointOverlayLabelRenderer {
 			double worldZ = tmpWorldZ[i];
 			double distSq = tmpDistSq[i];
 			float alphaMul = tmpAlpha[i];
+			float dimMul = 1.0F - Mth.clamp(tmpOverlapDimAlpha[i], 0.0F, 0.7F);
+			float baseAlphaMul = alphaMul * dimMul * (1.0F - Mth.clamp(tmpAimTopAlpha[i], 0.0F, 1.0F));
 			float iconScale = tmpIconScale[i];
 			boolean showDistance = tmpShowDistance[i];
 
@@ -814,15 +848,65 @@ public final class WaypointOverlayLabelRenderer {
 				playerX, playerY, playerZ,
 				worldX, worldY, worldZ,
 				Math.sqrt(distSq),
-				alphaMul,
+				baseAlphaMul,
 					iconScale,
 					showDistance,
 					sx,
 					sy,
 					labelFovScaleMul,
-					cameraFacingDot(camRot, worldX - camPos.x, worldY - camPos.y, worldZ - camPos.z)
+					tmpFacingDot[i]
 				);
 			}
+
+		for (int i = 0; i < selected; i++) {
+			tmpOverlayDrawn[i] = false;
+		}
+		for (int pass = 0; pass < selected; pass++) {
+			int i = nextOverlayDrawIndex(selected);
+			if (i < 0) break;
+			tmpOverlayDrawn[i] = true;
+			float topAlpha = tmpAimTopAlpha[i];
+			if (topAlpha <= 0.02F) continue;
+			Waypoint wp = tmpWaypoints[i];
+			if (wp == null) continue;
+			double worldX = tmpWorldX[i];
+			double worldY = tmpWorldY[i];
+			double worldZ = tmpWorldZ[i];
+			if (!worldToScreen(
+				camPos.x, camPos.y, camPos.z,
+				camRot,
+				worldX, worldY, worldZ,
+				focalLength,
+				centerX,
+				centerY,
+				TMP_SCREEN
+			)) {
+				continue;
+			}
+			float sx = TMP_SCREEN[0];
+			float sy = TMP_SCREEN[1];
+			if (sx < 0.0f || sx > screenW || sy < 0.0f || sy > screenH) {
+				continue;
+			}
+			drawLabel(
+				guiGraphics,
+				font,
+				mc,
+				cfg,
+				waypointManager,
+				wp,
+				playerX, playerY, playerZ,
+				worldX, worldY, worldZ,
+				Math.sqrt(tmpDistSq[i]),
+				tmpAlpha[i] * topAlpha,
+				tmpIconScale[i],
+				tmpShowDistance[i],
+				sx,
+				sy,
+				labelFovScaleMul,
+				tmpFacingDot[i]
+			);
+		}
 		}
 
 	public static void renderPreview(
@@ -1270,6 +1354,13 @@ public final class WaypointOverlayLabelRenderer {
 			float keyA = tmpAlpha[i];
 			float keyScale = tmpIconScale[i];
 			boolean keyShow = tmpShowDistance[i];
+			float keyFacingDot = tmpFacingDot[i];
+			float keyAimTopAlpha = tmpAimTopAlpha[i];
+			float keyOverlapDimAlpha = tmpOverlapDimAlpha[i];
+			float keyScreenX = tmpScreenX[i];
+			float keyScreenY = tmpScreenY[i];
+			boolean keyScreenVisible = tmpScreenVisible[i];
+			boolean keyAimTopEligible = tmpAimTopEligible[i];
 
 			int j = i - 1;
 			while (j >= 0 && distSq[j] > keyDist) {
@@ -1281,6 +1372,13 @@ public final class WaypointOverlayLabelRenderer {
 				tmpAlpha[j + 1] = tmpAlpha[j];
 				tmpIconScale[j + 1] = tmpIconScale[j];
 				tmpShowDistance[j + 1] = tmpShowDistance[j];
+				tmpFacingDot[j + 1] = tmpFacingDot[j];
+				tmpAimTopAlpha[j + 1] = tmpAimTopAlpha[j];
+				tmpOverlapDimAlpha[j + 1] = tmpOverlapDimAlpha[j];
+				tmpScreenX[j + 1] = tmpScreenX[j];
+				tmpScreenY[j + 1] = tmpScreenY[j];
+				tmpScreenVisible[j + 1] = tmpScreenVisible[j];
+				tmpAimTopEligible[j + 1] = tmpAimTopEligible[j];
 				j--;
 			}
 			distSq[j + 1] = keyDist;
@@ -1291,7 +1389,129 @@ public final class WaypointOverlayLabelRenderer {
 			tmpAlpha[j + 1] = keyA;
 			tmpIconScale[j + 1] = keyScale;
 			tmpShowDistance[j + 1] = keyShow;
+			tmpFacingDot[j + 1] = keyFacingDot;
+			tmpAimTopAlpha[j + 1] = keyAimTopAlpha;
+			tmpOverlapDimAlpha[j + 1] = keyOverlapDimAlpha;
+			tmpScreenX[j + 1] = keyScreenX;
+			tmpScreenY[j + 1] = keyScreenY;
+			tmpScreenVisible[j + 1] = keyScreenVisible;
+			tmpAimTopEligible[j + 1] = keyAimTopEligible;
 		}
+	}
+
+	private static void updateAimTopAlphas(int count) {
+		long now = System.currentTimeMillis();
+		float dt = aimTopLastUpdateMs > 0L ? Mth.clamp((now - aimTopLastUpdateMs) / 1000.0F, 0.0F, 0.1F) : 0.016F;
+		aimTopLastUpdateMs = now;
+		java.util.HashSet<String> seen = new java.util.HashSet<>();
+		for (int i = 0; i < count; i++) {
+			Waypoint wp = tmpWaypoints[i];
+			String id = wp != null ? wp.getId() : null;
+			if (id == null || id.isBlank()) {
+				tmpAimTopAlpha[i] = 0.0F;
+				continue;
+			}
+			seen.add(id);
+			if (!tmpAimTopEligible[i]) {
+				AIM_TOP_ALPHA_BY_ID.remove(id);
+				tmpAimTopAlpha[i] = 0.0F;
+				continue;
+			}
+			float target = aimTopTargetAlpha(tmpFacingDot[i]);
+			float cur = AIM_TOP_ALPHA_BY_ID.getOrDefault(id, 0.0F);
+			float rate = target > cur ? AIM_TOP_FADE_IN_PER_SEC : AIM_TOP_FADE_OUT_PER_SEC;
+			float next = approach(cur, target, rate * dt);
+			if (next <= 0.001F) {
+				AIM_TOP_ALPHA_BY_ID.remove(id);
+				next = 0.0F;
+			} else {
+				AIM_TOP_ALPHA_BY_ID.put(id, next);
+			}
+			tmpAimTopAlpha[i] = next;
+		}
+		AIM_TOP_ALPHA_BY_ID.keySet().removeIf(id -> !seen.contains(id));
+	}
+
+	private static int nextOverlayDrawIndex(int count) {
+		int best = -1;
+		for (int i = 0; i < count; i++) {
+			if (tmpOverlayDrawn[i] || tmpAimTopAlpha[i] <= 0.02F) continue;
+			if (best < 0 || shouldDrawOverlayBefore(i, best)) {
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	private static boolean shouldDrawOverlayBefore(int a, int b) {
+		float targetA = aimTopTargetAlpha(tmpFacingDot[a]);
+		float targetB = aimTopTargetAlpha(tmpFacingDot[b]);
+		if (Math.abs(targetA - targetB) > 0.001F) {
+			return targetA < targetB;
+		}
+		if (Math.abs(tmpAimTopAlpha[a] - tmpAimTopAlpha[b]) > 0.001F) {
+			return tmpAimTopAlpha[a] < tmpAimTopAlpha[b];
+		}
+		return tmpDistSq[a] > tmpDistSq[b];
+	}
+
+	private static void updateScreenFocusEligibility(
+		int count,
+		double camX,
+		double camY,
+		double camZ,
+		Quaternionf camRot,
+		double focalLength,
+		double centerX,
+		double centerY,
+		int screenW,
+		int screenH
+	) {
+		for (int i = 0; i < count; i++) {
+			tmpScreenVisible[i] = false;
+			tmpAimTopEligible[i] = false;
+			tmpOverlapDimAlpha[i] = 0.0F;
+			if (worldToScreen(camX, camY, camZ, camRot, tmpWorldX[i], tmpWorldY[i], tmpWorldZ[i], focalLength, centerX, centerY, TMP_SCREEN)) {
+				float sx = TMP_SCREEN[0];
+				float sy = TMP_SCREEN[1];
+				tmpScreenX[i] = sx;
+				tmpScreenY[i] = sy;
+				tmpScreenVisible[i] = sx >= 0.0F && sx <= screenW && sy >= 0.0F && sy <= screenH;
+			}
+		}
+		for (int i = 0; i < count; i++) {
+			float focusAlpha = aimTopTargetAlpha(tmpFacingDot[i]);
+			if (!tmpScreenVisible[i] || focusAlpha < AIM_TOP_ACTIVATE_MIN_ALPHA) continue;
+			for (int j = 0; j < count; j++) {
+				if (i == j || !tmpScreenVisible[j]) continue;
+				if (Math.abs(tmpScreenX[i] - tmpScreenX[j]) <= 44.0F && Math.abs(tmpScreenY[i] - tmpScreenY[j]) <= 22.0F) {
+					tmpAimTopEligible[i] = true;
+					if (tmpDistSq[j] > tmpDistSq[i]) {
+						tmpOverlapDimAlpha[j] = Math.max(tmpOverlapDimAlpha[j], 0.45F * focusAlpha);
+					}
+					break;
+				}
+			}
+		}
+	}
+
+	private static float aimTopTargetAlpha(float dotProduct) {
+		float angleDeg = (float)Math.toDegrees(Math.acos(Mth.clamp(dotProduct, -1.0F, 1.0F)));
+		if (angleDeg <= AIM_TOP_FULL_ANGLE_DEG) {
+			return 1.0F;
+		}
+		if (angleDeg >= AIM_TOP_FADE_ANGLE_DEG) {
+			return 0.0F;
+		}
+		float t = 1.0F - (angleDeg - AIM_TOP_FULL_ANGLE_DEG) / Math.max(0.1F, AIM_TOP_FADE_ANGLE_DEG - AIM_TOP_FULL_ANGLE_DEG);
+		return t * t * (3.0F - 2.0F * t);
+	}
+
+	private static float approach(float current, float target, float maxDelta) {
+		if (current < target) {
+			return Math.min(target, current + maxDelta);
+		}
+		return Math.max(target, current - maxDelta);
 	}
 
 	private static boolean worldToScreen(
@@ -1754,8 +1974,9 @@ public final class WaypointOverlayLabelRenderer {
 		// at 0%, and the BG can be either the full square cell or shrink-wrapped to the letter
 		// depending on squareBackground.
 		if ("icon".equals(kind) && el instanceof IconElement ie && ie.source == IconElement.Source.FIRST_LETTER) {
-			int inkW = Math.max(1, ink.width());
-			int inkH = Math.max(1, ink.height());
+			boolean asciiMetrics = isAsciiOnly(text);
+			int inkW = Math.max(1, asciiMetrics ? ink.width() : font.width(text));
+			int inkH = Math.max(1, asciiMetrics ? ink.height() : font.lineHeight);
 			float target = BASE_ICON_PX;
 			float fitScale = Math.min(target / (float) inkW, target / (float) inkH);
 			fitScale = Math.max(0.1F, fitScale);
@@ -1774,7 +1995,9 @@ public final class WaypointOverlayLabelRenderer {
 			bgH += outlinePx * 2.0F;
 			float fitTranslateX = ie.squareBackground ? (BASE_ICON_PX - visibleW) * 0.5F : 0.0F;
 			float fitTranslateY = ie.squareBackground ? (BASE_ICON_PX - visibleH) * 0.5F : 0.0F;
-			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, text, false, -ink.left, -ink.top, true, fitScale, fitTranslateX, fitTranslateY);
+			int textDrawX = asciiMetrics ? -ink.left : 0;
+			int textDrawY = asciiMetrics ? -ink.top : 0;
+			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, text, false, textDrawX, textDrawY, true, fitScale, fitTranslateX, fitTranslateY);
 		}
 
 		// Unified-height rule: text/distance render at NORM_TEXT (= BASE_ICON_PX/font.lineHeight)
@@ -1810,6 +2033,18 @@ public final class WaypointOverlayLabelRenderer {
 		}
 		float pct = Mth.clamp(style.outlineThicknessPercent / 100.0F, 0.0F, 1.0F);
 		return Math.max(0.0F, pct * 0.2F * BASE_ICON_PX * Mth.clamp(scale, 0.1F, 8.0F));
+	}
+
+	private static boolean isAsciiOnly(String text) {
+		if (text == null) return true;
+		for (int i = 0; i < text.length();) {
+			int cp = text.codePointAt(i);
+			if (cp < 0 || cp >= 128) {
+				return false;
+			}
+			i += Character.charCount(cp);
+		}
+		return true;
 	}
 
 	private static boolean hasVisibleTextShadow(ElementStyle style) {
@@ -1991,7 +2226,7 @@ public final class WaypointOverlayLabelRenderer {
 	private static String formatDistanceLong(double exactDistanceBlocks) {
 		double d = Math.max(0.0, Double.isFinite(exactDistanceBlocks) ? exactDistanceBlocks : 0.0);
 		if (d < 20.0) {
-			return String.format(Locale.ROOT, "[%.2fm]", d);
+			return String.format(Locale.ROOT, "[%.1fm]", d);
 		}
 		return "[" + Math.round(d) + "m]";
 	}

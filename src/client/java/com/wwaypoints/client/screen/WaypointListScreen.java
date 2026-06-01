@@ -9,7 +9,6 @@ import com.google.common.collect.Multimap;
 	import com.wwaypoints.client.FolderData;
 	import com.wwaypoints.client.ClumpData;
 	import com.wwaypoints.client.ColorUtil;
-	import com.wwaypoints.client.PartyLinkSync;
 	import com.wwaypoints.client.Waypoint;
 	import com.wwaypoints.client.WaypointClipboard;
 	import com.wwaypoints.client.WaypointMenuNavigation;
@@ -84,17 +83,6 @@ public class WaypointListScreen extends Screen {
 	private static final int FOLDER_ICON_TEXT_GAP = 5;
 	private static final int FOLDER_ICON_TEX_SIZE = 32;
 	private static final int LOCK_ICON_TEX_SIZE = 32;
-	private static final int PARTY_MARKER_ICON_SIZE = 16;
-	private static final int PARTY_MEMBER_ICON_SIZE = 16;
-	private static final int PARTY_MEMBER_ICON_GAP = 6;
-	private static final int PARTY_LINK_INVITE_BUTTON_SIZE = 18;
-	private static final int PARTY_LINK_INVITE_BUTTON_GAP = 6;
-	private static final int PARTY_MEMBER_OUTLINE_PAD = 2;
-	private static final int PARTY_MEMBER_LOCAL_OUTLINE = 0xFF8FFF66;
-	private static final int PARTY_MEMBER_ACTIVE_OUTLINE = 0xFF8FFF66;
-	private static final int PARTY_MEMBER_AWAITING_OUTLINE = 0xFFFFE24A;
-	private static final int PARTY_MEMBER_INACTIVE_OUTLINE = 0xFFFF5A5A;
-	private static final int PARTY_MEMBER_RATE_LIMITED_OUTLINE = 0xFFFFB347;
 	private static final Identifier LOCK_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/lock.png");
 	private static final Identifier FOLDER_OPEN_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_open.png");
 	private static final Identifier FOLDER_HALF_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_half.png");
@@ -104,7 +92,6 @@ public class WaypointListScreen extends Screen {
 	private static Boolean lockIconPresent;
 	private final Map<UUID, PlayerSkin> editorSkinByUuid = new HashMap<>();
 	private final Set<UUID> editorSkinLookupInFlight = new HashSet<>();
-	private final List<PartyLinkFaceHover> partyLinkFaceHovers = new ArrayList<>();
 
 	private final List<ListEntry> listEntries = new ArrayList<>();
 	private final Set<String> filteredIds = new HashSet<>();
@@ -130,17 +117,6 @@ public class WaypointListScreen extends Screen {
 	private Waypoint selected;
 	private String passiveSelectedId;
 	private final String initialSelectedId;
-	private int partyLinkInviteButtonX = -1;
-	private int partyLinkInviteButtonY = -1;
-	private int partyLinkInviteButtonSize = 0;
-	private boolean partyLinkInviteButtonVisible;
-	private boolean partyLinkInviteButtonActive;
-
-	private record PartyLinkFaceHover(int x, int y, int width, int height, Component tooltip) {
-		private boolean contains(int mouseX, int mouseY) {
-			return mouseX >= x && mouseX <= (x + width) && mouseY >= y && mouseY <= (y + height);
-		}
-	}
 	private final BlockPos initialCreatePos;
 	private final CreatePreset initialCreatePreset;
 	private SelectedSnapshot selectedSnapshot;
@@ -218,8 +194,6 @@ private long lastDirtyAtMs;
 	private AbstractWidget deleteButton;
 	private AbstractWidget copyCoordsButton;
 	private AbstractWidget clearUnlockedButton;
-	private AbstractWidget partyClearButton;
-	private AbstractWidget partyStopButton;
 	private AbstractWidget iconButton;
 	private ToggleRowWidget blockToggleRow;
 	private ToggleRowWidget throughWallsRow;
@@ -293,7 +267,6 @@ private long lastDirtyAtMs;
 	private boolean pendingMultiSelectClick;
 	private String pendingMultiSelectId;
 	private boolean dragSortWarningShown;
-	private boolean lastPartySyncBusyState;
 	private final List<String> dragSelectionOrderedIds = new ArrayList<>();
 	private final Set<String> dragSelectionIds = new HashSet<>();
 	private boolean dragSelectionHasFolder;
@@ -539,7 +512,7 @@ private long lastDirtyAtMs;
 		if (waypoint == null) {
 			return false;
 		}
-		if (isPartyLinkReadOnlyActive() && isWaypointInPartyLinkScope(waypoint)) {
+		if (false && false) {
 			return true;
 		}
 		return wWaypointsClient.waypointManager.isLockedIncludingContainers(waypoint);
@@ -612,6 +585,12 @@ private long lastDirtyAtMs;
 
 	private void applyDefaultLabelPreset(Waypoint waypoint, WwConfig.TypeDefaults defaults) {
 		if (waypoint == null || defaults == null) {
+			return;
+		}
+		if (waypoint.getType() == Waypoint.Type.FOLDER) {
+			waypoint.clearSourcePresetId();
+			waypoint.clearLabelComposition();
+			waypoint.clearLabelGlobals();
 			return;
 		}
 		String presetId = defaults.defaultLabelPresetId;
@@ -1551,7 +1530,7 @@ private long lastDirtyAtMs;
 				folderId = passive.getId();
 			}
 		}
-		if (blockIfPartyLinkReadOnlyDestination(folderId, groupId)) {
+		if (false) {
 			return;
 		}
 		if (groupId != null) {
@@ -2113,76 +2092,27 @@ private long lastDirtyAtMs;
 
 		int listControlsY = listTop + listHeight + 8;
 
-		boolean partyLinkEnabled = wWaypointsClient.isPartyLinkEnabled();
-		partyClearButton = null;
-		partyStopButton = null;
-		if (partyLinkEnabled) {
-			int buttonGap = 4;
-			int baseWidth = Math.max(40, (listWidth - buttonGap * 2) / 3);
-			int syncWidth = baseWidth;
-			int clearWidth = baseWidth;
-			int stopWidth = Math.max(40, listWidth - syncWidth - clearWidth - buttonGap * 2);
-			clearUnlockedButton = new GlassyButton(listLeft, listControlsY, syncWidth, btnH, Component.literal("Sync"), () -> {
-				if (this.minecraft == null) {
-					return;
+		clearUnlockedButton = new GlassyButton(listLeft, listControlsY, listWidth, btnH, Component.literal("Clear Unlocked"), () -> {
+			if (this.minecraft == null) {
+				return;
+			}
+			Component title = Component.literal("Clear unlocked waypoints?");
+			Component desc = Component.literal("You can undo with Ctrl+Z.");
+			ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
+				if (confirmed) {
+					pushUndoState();
+					wWaypointsClient.waypointManager.clearUnlocked();
+					wWaypointsClient.saveWaypoints();
+					enterCreateMode(true);
+					applySearchFilter();
+					rebuildList();
+					updateActionButtons();
 				}
-				if (wWaypointsClient.getPartyLinkSync().isManualSyncActive()) {
-					wWaypointsClient.getPartyLinkSync().cancelManualSync();
-					return;
-				}
-				wWaypointsClient.getPartyLinkSync().forceSyncNow(this.minecraft);
-			}, true);
-			partyClearButton = new GlassyButton(listLeft + syncWidth + buttonGap, listControlsY, clearWidth, btnH, Component.literal("Clear Party Link"), () -> {
-				if (this.minecraft == null) {
-					return;
-				}
-				if (isPartyLinkReadOnlyActive()) {
-					showPartyLinkReadOnlyToast();
-					return;
-				}
-				Component title = Component.literal("Clear Party Link waypoints?");
-				Component desc = Component.literal("This clears Party Link waypoints for all linked members.");
-				ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
-					if (confirmed) {
-						wWaypointsClient.getPartyLinkSync().requestClearFromUiConfirmed(this.minecraft);
-					}
-					this.minecraft.setScreen(this);
-				}, title, desc);
-				this.minecraft.setScreen(confirm);
-			}, true);
-			partyStopButton = new GlassyButton(listLeft + syncWidth + buttonGap + clearWidth + buttonGap, listControlsY, stopWidth, btnH, Component.literal("Stop Party Link"), () -> {
-				if (this.minecraft == null) {
-					return;
-				}
-				wWaypointsClient.getPartyLinkSync().stopSession(this.minecraft);
-				this.init();
-			}, true);
-			addRenderableWidget(clearUnlockedButton);
-			addRenderableWidget(partyClearButton);
-			addRenderableWidget(partyStopButton);
-		} else {
-			clearUnlockedButton = new GlassyButton(listLeft, listControlsY, listWidth, btnH, Component.literal("Clear Unlocked"), () -> {
-				if (this.minecraft == null) {
-					return;
-				}
-				Component title = Component.literal("Clear unlocked waypoints?");
-				Component desc = Component.literal("You can undo with Ctrl+Z.");
-				ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
-					if (confirmed) {
-						pushUndoState();
-						wWaypointsClient.waypointManager.clearUnlocked();
-						wWaypointsClient.saveWaypoints();
-						enterCreateMode(true);
-						applySearchFilter();
-						rebuildList();
-						updateActionButtons();
-					}
-					this.minecraft.setScreen(this);
-				}, title, desc);
-				this.minecraft.setScreen(confirm);
-			}, true);
-			addRenderableWidget(clearUnlockedButton);
-		}
+				this.minecraft.setScreen(this);
+			}, title, desc);
+			this.minecraft.setScreen(confirm);
+		}, true);
+		addRenderableWidget(clearUnlockedButton);
 
 		applySearchFilter();
 		rebuildList();
@@ -2256,11 +2186,6 @@ private long lastDirtyAtMs;
 	@Override
 	public void tick() {
 		super.tick();
-		boolean syncBusyNow = isPartySyncBusy();
-		if (syncBusyNow != lastPartySyncBusyState) {
-			lastPartySyncBusyState = syncBusyNow;
-			updateActionButtons();
-		}
 		long now = System.currentTimeMillis();
 		if (pendingDeleteCommitAtMs > 0L && now >= pendingDeleteCommitAtMs) {
 			pendingDeleteCommitAtMs = 0L;
@@ -2332,9 +2257,6 @@ private long lastDirtyAtMs;
 			hash = mixLiveHash(hash, waypoint.getDisplayMode() != null ? waypoint.getDisplayMode().ordinal() : -1);
 			hash = mixLiveHash(hash, waypoint.getLabelType() != null ? waypoint.getLabelType().ordinal() : -1);
 			hash = mixLiveHash(hash, waypoint.getIconLabelMode() != null ? waypoint.getIconLabelMode().ordinal() : -1);
-			hash = mixLiveHash(hash, waypoint.getPartyLastEditorNode());
-			hash = mixLiveHash(hash, waypoint.getPartyLastEditorUuid());
-			hash = mixLiveHash(hash, waypoint.getPartyLastEditAtMs());
 			String id = waypoint.getId();
 			hash = mixLiveHash(hash, manager.getGroupIdForWaypoint(id));
 			hash = mixLiveHash(hash, manager.getFolderIdForWaypoint(id));
@@ -2802,14 +2724,6 @@ private long lastDirtyAtMs;
 			updateFolderToggleButtonState();
 		}
 
-		boolean partyLinkVisible = shouldShowPartyLinkInUi();
-		if (!partyLinkVisible && n != null && isNavigationInPartyLinkScope(n)) {
-			n.resetToRoot();
-			wWaypointsClient.saveWaypoints();
-			updateBackButtonState();
-			updateFolderToggleButtonState();
-		}
-
 		WaypointMenuNavigation.ScopeType scope = n != null ? n.activeType() : WaypointMenuNavigation.ScopeType.ROOT;
 		String scopeId = n != null ? n.activeId() : null;
 		if (scope == WaypointMenuNavigation.ScopeType.FOLDER && scopeId != null) {
@@ -2867,9 +2781,6 @@ private long lastDirtyAtMs;
 				if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) {
 					continue;
 				}
-				if (!partyLinkVisible && wWaypointsClient.isPartyLinkFolder(waypoint)) {
-					continue;
-				}
 				folders.add(waypoint);
 			}
 			folders = sortAlphabeticalItems(folders);
@@ -2889,9 +2800,6 @@ private long lastDirtyAtMs;
 			for (int i = 0; i < all.size(); i++) {
 				Waypoint waypoint = all.get(i);
 				if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) {
-					continue;
-				}
-				if (!partyLinkVisible && wWaypointsClient.isPartyLinkFolder(waypoint)) {
 					continue;
 				}
 				if (wWaypointsClient.isSystemDeathsFolder(waypoint)) {
@@ -3209,32 +3117,10 @@ private long lastDirtyAtMs;
 			}
 		}
 		Waypoint waypoint = entry.waypoint;
-		if (waypoint != null && wWaypointsClient.isPartyLinkFolder(waypoint)) {
-			if (isPartyLinkInviteButtonHit(mouseX)) {
-				PartyLinkSync partySync = wWaypointsClient.getPartyLinkSync();
-				if (partySync != null && this.minecraft != null) {
-					partySync.inviteParty(this.minecraft);
-				}
-				return true;
-			}
-			clearMultiSelection();
-			setPassiveSelectedId(waypoint.getId());
-			selected = null;
-			selectedSnapshot = null;
-			dirty = false;
-			editUndoCaptured = false;
-			updateActionButtons();
-			rebuildList();
-			return true;
-		}
 		boolean shift = isShiftDown();
 		if (shift) {
 			if (waypoint != null) {
 				if (selected != null && multiSelectedIds.isEmpty()) {
-					if (isPartyLinkSelectionScope(selected) != isPartyLinkSelectionScope(waypoint)) {
-						showStatusToast("Party Link multi-select cannot mix inside/outside items.");
-						return false;
-					}
 					multiSelectedIds.add(selected.getId());
 				}
 				if (!canAddToMultiSelection(waypoint)) {
@@ -3311,14 +3197,6 @@ private long lastDirtyAtMs;
 
 		multiSelectedIds.clear();
 		multiSelectedIds.addAll(marqueeBaseSelectedIds);
-		Boolean scopeIsPartyLink = null;
-		for (String id : multiSelectedIds) {
-			Waypoint base = wWaypointsClient.waypointManager.getById(id);
-			if (base == null) continue;
-			scopeIsPartyLink = isPartyLinkSelectionScope(base);
-			break;
-		}
-		boolean skippedMixed = false;
 		for (int i = 0; i < listEntries.size(); i++) {
 			ListEntry entry = listEntries.get(i);
 			if (entry == null) {
@@ -3332,19 +3210,8 @@ private long lastDirtyAtMs;
 			double rowBottom = rowTop + listRowHeight;
 			boolean intersects = maxX >= listLeft && minX <= (listLeft + listWidth) && maxY >= rowTop && minY <= rowBottom;
 			if (intersects) {
-				boolean candidateScope = isPartyLinkSelectionScope(entry.waypoint);
-				if (scopeIsPartyLink == null) {
-					scopeIsPartyLink = candidateScope;
-				}
-				if (candidateScope != scopeIsPartyLink) {
-					skippedMixed = true;
-					continue;
-				}
 				multiSelectedIds.add(entry.waypoint.getId());
 			}
-		}
-		if (skippedMixed) {
-			showStatusToast("Party Link multi-select cannot mix inside/outside items.");
 		}
 		updateActionButtons();
 	}
@@ -3388,34 +3255,9 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean canAddToMultiSelection(Waypoint candidate) {
-		if (candidate == null) {
-			return false;
-		}
-		Boolean existingScope = null;
-		for (String id : multiSelectedIds) {
-			Waypoint existing = wWaypointsClient.waypointManager.getById(id);
-			if (existing == null) {
-				continue;
-			}
-			existingScope = isPartyLinkSelectionScope(existing);
-			break;
-		}
-		if (existingScope == null && selected != null) {
-			existingScope = isPartyLinkSelectionScope(selected);
-		}
-		if (existingScope != null && existingScope.booleanValue() != isPartyLinkSelectionScope(candidate)) {
-			showStatusToast("Party Link multi-select cannot mix inside/outside items.");
-			return false;
-		}
-		return true;
+		return candidate != null;
 	}
 
-	private boolean isPartyLinkSelectionScope(Waypoint waypoint) {
-		if (waypoint == null || !wWaypointsClient.isPartyLinkEnabled()) {
-			return false;
-		}
-		return wWaypointsClient.isPartyLinkFolder(waypoint) || wWaypointsClient.isInPartyLinkFolder(waypoint);
-	}
 
 	private boolean isShiftDown() {
 		if (this.minecraft == null) {
@@ -3474,7 +3316,7 @@ private long lastDirtyAtMs;
 		if (options.isEmpty() || selection.isEmpty()) {
 			return;
 		}
-		if (blockIfPartyLinkReadOnlySelection(selection)) {
+		if (false) {
 			return;
 		}
 		if (!options.contains(action)) {
@@ -3542,7 +3384,7 @@ private long lastDirtyAtMs;
 		if (selection == null || selection.size() < 2) {
 			return;
 		}
-		if (blockIfPartyLinkReadOnlySelection(selection)) {
+		if (false) {
 			return;
 		}
 		Waypoint result = wWaypointsClient.waypointManager.combineClumps(selection);
@@ -3588,10 +3430,6 @@ private long lastDirtyAtMs;
 			return;
 		}
 		List<Waypoint> expanded = expandSelectionForDeletion(selection);
-		if (isPartyLinkReadOnlyActive() && expanded.stream().anyMatch(this::isWaypointInPartyLinkScope)) {
-			showStatusToast("Party Link is read-only (Send is OFF).");
-			return;
-		}
 		boolean hasLocked = expanded.stream().anyMatch(Waypoint::isLocked);
 		if (hasLocked && this.minecraft != null) {
 			this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
@@ -3803,7 +3641,7 @@ private long lastDirtyAtMs;
 			return false;
 		}
 		List<Waypoint> expanded = expandSelectionForDeletion(selection);
-		if (blockIfPartyLinkReadOnlySelection(expanded)) {
+		if (false) {
 			return true;
 		}
 		boolean hasLocked = expanded.stream().anyMatch(Waypoint::isLocked);
@@ -4059,7 +3897,7 @@ private long lastDirtyAtMs;
 		if (parsed == null || parsed.waypoints() == null || parsed.waypoints().isEmpty()) {
 			return false;
 		}
-		if (blockIfPartyLinkReadOnlyCurrentScope()) {
+		if (false) {
 			return true;
 		}
 
@@ -4077,7 +3915,7 @@ private long lastDirtyAtMs;
 		if (parsed == null || parsed.waypoints() == null || parsed.waypoints().isEmpty()) {
 			return 0;
 		}
-		if (blockIfPartyLinkReadOnlyCurrentScope()) {
+		if (false) {
 			return 0;
 		}
 		pushUndoState();
@@ -4384,8 +4222,6 @@ private long lastDirtyAtMs;
 		} else {
 			dst.clearDeleteOnArrivalOverride();
 		}
-		dst.setPartyLastEditor(src.getPartyLastEditorNode(), src.getPartyLastEditorUuid(), src.getPartyLastEditorName(), src.getPartyLastEditAtMs());
-		dst.setPartyLastChangeSummary(src.getPartyLastChangeSummary());
 		return dst;
 	}
 
@@ -4426,7 +4262,7 @@ private long lastDirtyAtMs;
 		if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL || targetDimension == null) {
 			return null;
 		}
-		if (blockIfPartyLinkReadOnlySelection(List.of(waypoint))) {
+		if (false) {
 			return null;
 		}
 		if (wWaypointsClient.waypointManager.isLockedIncludingContainers(waypoint)) {
@@ -4821,10 +4657,10 @@ private long lastDirtyAtMs;
 		if (selection == null || selection.isEmpty()) {
 			return;
 		}
-		if (blockIfPartyLinkReadOnlySelection(selection)) {
+		if (false) {
 			return;
 		}
-		List<Waypoint> effective = filterPartyLinkMutableSelection(selection, true);
+		List<Waypoint> effective = selection;
 		if (effective.isEmpty()) {
 			return;
 		}
@@ -4847,10 +4683,10 @@ private long lastDirtyAtMs;
 		if (selection == null || selection.isEmpty()) {
 			return;
 		}
-		if (blockIfPartyLinkReadOnlySelection(selection)) {
+		if (false) {
 			return;
 		}
-		List<Waypoint> effective = filterPartyLinkMutableSelection(selection, false);
+		List<Waypoint> effective = selection;
 		if (effective.isEmpty()) {
 			return;
 		}
@@ -4870,178 +4706,27 @@ private long lastDirtyAtMs;
 		updateActionButtons();
 	}
 
-	private boolean isPartyLinkProtected(Waypoint waypoint, boolean deleting) {
-		if (waypoint == null || !wWaypointsClient.isPartyLinkEnabled()) {
-			return false;
-		}
-		if (wWaypointsClient.isPartyLinkFolder(waypoint)) {
-			return true;
-		}
-		// Party Link members are now mutable/deletable; only the container folder is protected.
-		return !deleting && (wWaypointsClient.isPartyLinkManagedWaypoint(waypoint) || wWaypointsClient.isInPartyLinkFolder(waypoint));
-	}
 
-	private boolean isPartyLinkProtected(Waypoint waypoint) {
-		return isPartyLinkProtected(waypoint, false);
-	}
 
-	private boolean isPartyLinkFolderId(String folderId) {
-		if (folderId == null || folderId.isBlank()) {
-			return false;
-		}
-		Waypoint folder = wWaypointsClient.waypointManager.getById(folderId);
-		return folder != null && wWaypointsClient.isPartyLinkFolder(folder);
-	}
 
-	private boolean shouldShowPartyLinkInUi() {
-		// Party Link is Overworld-only, but servers like Hoplite can alias Overworld to custom ids (e.g. minecraft:game_world).
-		// getActiveDimensionId() is already canonicalized, so rely on it for UI visibility gating.
-		return "minecraft:overworld".equals(wWaypointsClient.getActiveDimensionId());
-	}
 
-	private boolean isNavigationInPartyLinkScope(WaypointMenuNavigation.State n) {
-		if (n == null) {
-			return false;
-		}
-		WaypointMenuNavigation.ScopeType type = n.activeType();
-		String id = n.activeId();
-		if (type == WaypointMenuNavigation.ScopeType.FOLDER) {
-			return isPartyLinkFolderId(id);
-		}
-		if (type == WaypointMenuNavigation.ScopeType.GROUP) {
-			String folderId = id != null ? wWaypointsClient.waypointManager.getFolderIdForWaypoint(id) : null;
-			return isPartyLinkFolderId(folderId);
-		}
-		if (type == WaypointMenuNavigation.ScopeType.ITEM) {
-			Waypoint wp = id != null ? wWaypointsClient.waypointManager.getById(id) : null;
-			return isWaypointInPartyLinkScope(wp);
-		}
-		return false;
-	}
 
-	private boolean isPartyLinkDestination(String targetFolderId, String targetGroupId) {
-		if (isPartyLinkFolderId(targetFolderId)) {
-			return true;
-		}
-		if (targetGroupId == null || targetGroupId.isBlank()) {
-			return false;
-		}
-		String groupFolderId = wWaypointsClient.waypointManager.getFolderIdForWaypoint(targetGroupId);
-		return isPartyLinkFolderId(groupFolderId);
-	}
 
-	private boolean isPartyLinkReadOnlyActive() {
-		return wWaypointsClient.getPartyLinkSync().isSessionActive() && wWaypointsClient.getPartyLinkSync().isPartyLinkEnabled()
-			&& !wWaypointsClient.getPartyLinkSync().isPartyLinkSendEnabled();
-	}
 
-	private void showPartyLinkReadOnlyToast() {
-		showStatusToast("Party Link is read-only (Send is OFF).");
-	}
 
-	private boolean isCurrentScopePartyLinkReadOnly() {
-		return isPartyLinkReadOnlyActive() && isNavigationInPartyLinkScope(nav());
-	}
 
-	private boolean selectionTouchesReadOnlyPartyLink(Iterable<Waypoint> selection) {
-		if (!isPartyLinkReadOnlyActive() || selection == null) {
-			return false;
-		}
-		for (Waypoint waypoint : selection) {
-			if (isWaypointInPartyLinkScope(waypoint)) {
-				return true;
-			}
-		}
-		return false;
-	}
 
-	private boolean blockIfPartyLinkReadOnlySelection(Iterable<Waypoint> selection) {
-		if (!selectionTouchesReadOnlyPartyLink(selection)) {
-			return false;
-		}
-		showPartyLinkReadOnlyToast();
-		return true;
-	}
 
-	private boolean blockIfPartyLinkReadOnlyCurrentScope() {
-		if (!isCurrentScopePartyLinkReadOnly()) {
-			return false;
-		}
-		showPartyLinkReadOnlyToast();
-		return true;
-	}
 
-	private boolean blockIfPartyLinkReadOnlyDestination(String targetFolderId, String targetGroupId) {
-		if (!isPartyLinkReadOnlyActive() || !isPartyLinkDestination(targetFolderId, targetGroupId)) {
-			return false;
-		}
-		showPartyLinkReadOnlyToast();
-		return true;
-	}
 
-	private boolean isWaypointInPartyLinkScope(Waypoint waypoint) {
-		if (waypoint == null || waypoint.getId() == null || waypoint.getId().isBlank()) {
-			return false;
-		}
-		if (wWaypointsClient.isPartyLinkFolder(waypoint)) {
-			return true;
-		}
-		String folderId = wWaypointsClient.waypointManager.getFolderIdForWaypoint(waypoint.getId());
-		if (isPartyLinkFolderId(folderId)) {
-			return true;
-		}
-		String groupId = wWaypointsClient.waypointManager.getGroupIdForWaypoint(waypoint.getId());
-		while (groupId != null && !groupId.isBlank()) {
-			String groupFolderId = wWaypointsClient.waypointManager.getFolderIdForWaypoint(groupId);
-			if (isPartyLinkFolderId(groupFolderId)) {
-				return true;
-			}
-			// Defensive: handle any unexpected subgroup nesting.
-			groupId = wWaypointsClient.waypointManager.getGroupIdForWaypoint(groupId);
-		}
-		return false;
-	}
 
-	private void clearPartyLinkFromContext() {
-		if (this.minecraft == null) {
-			return;
-		}
-		if (isPartyLinkReadOnlyActive()) {
-			showPartyLinkReadOnlyToast();
-			return;
-		}
-		wWaypointsClient.getPartyLinkSync().requestClearImmediate(this.minecraft);
-		closeContextMenu();
-	}
 
-	private List<Waypoint> filterPartyLinkMutableSelection(List<Waypoint> selection, boolean deleting) {
-		List<Waypoint> out = new ArrayList<>();
-		boolean blocked = false;
-		for (Waypoint waypoint : selection) {
-			if (waypoint == null) {
-				continue;
-			}
-			if (isPartyLinkProtected(waypoint, deleting)) {
-				blocked = true;
-				continue;
-			}
-			out.add(waypoint);
-		}
-		if (blocked && out.isEmpty()) {
-			showStatusToast(deleting
-				? "Party Link folder cannot be deleted."
-				: "Party Link folder cannot be locked.");
-		} else if (blocked) {
-			showStatusToast("Skipped Party Link folder.");
-		}
-		return out;
-	}
 
 	private void removeFromGroup(String groupId, List<Waypoint> selection) {
 		if (groupId == null || selection.isEmpty()) {
 			return;
 		}
-		if (blockIfPartyLinkReadOnlySelection(selection)) {
+		if (false) {
 			return;
 		}
 		pushUndoState();
@@ -5059,11 +4744,7 @@ private long lastDirtyAtMs;
 		if (folderId == null || selection.isEmpty()) {
 			return;
 		}
-		if (blockIfPartyLinkReadOnlySelection(selection)) {
-			return;
-		}
-		if (isPartyLinkFolderId(folderId)) {
-			showStatusToast("Use Clear Party Link on the Party Link folder.");
+		if (false) {
 			return;
 		}
 		if (isDeathsFolderId(folderId)) {
@@ -5082,7 +4763,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void createFolderFromContext() {
-		if (blockIfPartyLinkReadOnlyCurrentScope()) {
+		if (false) {
 			return;
 		}
 		pushUndoState();
@@ -5098,7 +4779,7 @@ private long lastDirtyAtMs;
 		if (this.minecraft == null || this.minecraft.player == null) {
 			return;
 		}
-		if (blockIfPartyLinkReadOnlyCurrentScope()) {
+		if (false) {
 			return;
 		}
 		WwConfig cfg = wWaypointsClient.getConfig();
@@ -5212,7 +4893,7 @@ private long lastDirtyAtMs;
 		if (selection.isEmpty()) {
 			return List.of();
 		}
-		if (selectionTouchesReadOnlyPartyLink(selection)) {
+		if (false) {
 			return List.of();
 		}
 		if (selection.stream().anyMatch(w -> w != null && w.isDeathWaypoint())) {
@@ -5931,16 +5612,6 @@ private long lastDirtyAtMs;
 				return false;
 			}
 		}
-		boolean movingIntoPartyLink = isPartyLinkDestination(targetFolderId, targetGroupId);
-		boolean draggedInPartyLink = isWaypointInPartyLinkScope(draggedWaypoint);
-		if (isPartyLinkReadOnlyActive() && (movingIntoPartyLink || draggedInPartyLink)) {
-			showStatusToast("Party Link is read-only (Send is OFF).");
-			return false;
-		}
-		if (movingIntoPartyLink && !draggedInPartyLink && draggedWaypoint.isLocked()) {
-			showStatusToast("Locked waypoints cannot be moved into Party Link.");
-			return false;
-		}
 		UndoState before = captureUndoState();
 		boolean changed = false;
 
@@ -6232,30 +5903,6 @@ private long lastDirtyAtMs;
 			showStatusToast("The Deaths folder is separate.");
 			return false;
 		}
-		boolean movingIntoPartyLink = isPartyLinkDestination(targetFolderId, targetGroupId);
-		boolean sourceInPartyLink = false;
-		for (ListEntry entry : draggedEntries) {
-			if (entry != null && entry.waypoint != null && isWaypointInPartyLinkScope(entry.waypoint)) {
-				sourceInPartyLink = true;
-				break;
-			}
-		}
-		if (isPartyLinkReadOnlyActive() && (movingIntoPartyLink || sourceInPartyLink)) {
-			showStatusToast("Party Link is read-only (Send is OFF).");
-			return false;
-		}
-		if (movingIntoPartyLink && !sourceInPartyLink) {
-			for (ListEntry entry : draggedEntries) {
-				if (entry == null || entry.waypoint == null) {
-					continue;
-				}
-				if (entry.waypoint.isLocked()) {
-					showStatusToast("Locked waypoints cannot be moved into Party Link.");
-					return false;
-				}
-			}
-		}
-
 		if (targetGroupId != null) {
 			for (ListEntry entry : draggedEntries) {
 				Waypoint waypoint = entry.waypoint;
@@ -6791,7 +6438,7 @@ private long lastDirtyAtMs;
 			rebuildList();
 			return;
 		}
-		if (wWaypointsClient.isPartyLinkFolder(waypoint)) {
+		if (false) {
 			setPassiveSelectedId(waypoint.getId());
 			selected = null;
 			selectedSnapshot = null;
@@ -6947,31 +6594,9 @@ private long lastDirtyAtMs;
 		return formatWaypointLabel(entry.waypoint);
 	}
 
-	private boolean isPartyLinkFolderEntry(ListEntry entry) {
-		return entry != null
-			&& entry.folderHeader
-			&& entry.waypoint != null
-			&& wWaypointsClient.isPartyLinkFolder(entry.waypoint);
-	}
 
-	private int partyLinkMemberAreaWidth(List<PartyLinkSync.SessionMemberBadge> members) {
-		if (members == null || members.isEmpty()) {
-			return 0;
-		}
-		int count = Math.min(3, members.size());
-		return count * PARTY_MEMBER_ICON_SIZE + Math.max(0, count - 1) * PARTY_MEMBER_ICON_GAP;
-	}
 
-	private int partyLinkInviteAreaWidth(boolean visible) {
-		return visible ? (PARTY_LINK_INVITE_BUTTON_SIZE + PARTY_LINK_INVITE_BUTTON_GAP) : 0;
-	}
 
-	private boolean isPartyLinkInviteButtonHit(double mouseX) {
-		return partyLinkInviteButtonVisible
-			&& partyLinkInviteButtonSize > 0
-			&& mouseX >= partyLinkInviteButtonX
-			&& mouseX <= (partyLinkInviteButtonX + partyLinkInviteButtonSize);
-	}
 
 	private Waypoint.LabelType getCurrentEditLabelType() {
 		Waypoint anchor = currentEditAnchor();
@@ -7110,6 +6735,9 @@ private long lastDirtyAtMs;
 	 */
 	private String effectiveSourcePresetId(Waypoint waypoint) {
 		if (waypoint == null) return null;
+		if (waypoint.getType() == Waypoint.Type.FOLDER || waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+			return null;
+		}
 		if (waypoint.hasSourcePresetId()) {
 			String id = waypoint.getSourcePresetId();
 			if (LabelPresetStore.findById(id) != null) return id;
@@ -7138,6 +6766,10 @@ private long lastDirtyAtMs;
 
 	private String currentWaypointStyleStatus() {
 		Waypoint waypoint = representativeStyleTarget();
+		String special = specialPresetLabelForWaypoint(waypoint);
+		if (special != null) {
+			return special;
+		}
 		LabelPreset preset = currentSourcePreset();
 		String name = preset != null ? presetNameForWaypointMenu(preset) : "(no preset)";
 		String prefixed = "Preset: " + name;
@@ -7145,6 +6777,18 @@ private long lastDirtyAtMs;
 			return prefixed + " [Customized]";
 		}
 		return prefixed;
+	}
+
+	private String specialPresetLabelForWaypoint(Waypoint waypoint) {
+		if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) return null;
+		if (waypoint.isDeathWaypoint()) return "Preset: Death";
+		if (waypoint.isAutoSupplyDrop()) return "Preset: Supply Drop";
+		if (waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint)) return "Preset: Autopick";
+		return null;
+	}
+
+	private boolean representativeUsesLockedSpecialPreset() {
+		return specialPresetLabelForWaypoint(representativeStyleTarget()) != null;
 	}
 
 	private static String presetNameForWaypointMenu(LabelPreset preset) {
@@ -7168,7 +6812,7 @@ private long lastDirtyAtMs;
 		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) return null;
 		if (selected == null) return null;
 		if (isSelectedLockedIncludingContainers()) return null;
-		if (isPartyLinkReadOnlyActive() && isWaypointInPartyLinkScope(selected)) return null;
+		if (false && false) return null;
 		return selected;
 	}
 
@@ -7239,6 +6883,7 @@ private long lastDirtyAtMs;
 
 	private void ensureWaypointSourcePresetId(Waypoint waypoint) {
 		if (waypoint == null || waypoint.hasSourcePresetId()) return;
+		if (waypoint.getType() == Waypoint.Type.FOLDER || waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint)) return;
 		String id = effectiveSourcePresetId(waypoint);
 		if (id != null) {
 			waypoint.setSourcePresetId(id);
@@ -7385,11 +7030,15 @@ private long lastDirtyAtMs;
 		pushUndoState();
 		for (Waypoint waypoint : targets) {
 			if (waypoint == null) continue;
+			if (waypoint.getType() == Waypoint.Type.FOLDER || waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+				waypoint.clearSourcePresetId();
+				continue;
+			}
 			waypoint.setSourcePresetId(preset.id);
 			waypoint.clearLabelComposition();
 			waypoint.clearLabelGlobals();
 			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-			waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
+			waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
 		}
 		markDirty();
 		wWaypointsClient.saveWaypoints();
@@ -7787,8 +7436,8 @@ private long lastDirtyAtMs;
 	}
 
 	private Component lockedEditTooltip() {
-		if (selected != null && isPartyLinkReadOnlyActive() && isWaypointInPartyLinkScope(selected)) {
-			return Component.literal("Party Link is read-only (Send is OFF).");
+		if (selected != null && false && false) {
+			return null;
 		}
 		Waypoint owner = selected != null ? wWaypointsClient.waypointManager.lockedContainerFor(selected) : null;
 		if (owner == null) {
@@ -7913,7 +7562,6 @@ private long lastDirtyAtMs;
 		boolean selectionLocked = bulkEditing
 			? currentBulkEditSelection().stream().anyMatch(this::isWaypointLockedIncludingContainers)
 			: (hasSelection && isSelectedLockedIncludingContainers());
-		boolean currentScopePartyLinkReadOnly = isCurrentScopePartyLinkReadOnly();
 		boolean multiEditing = multiSelectedIds.size() > 1;
 		Waypoint.Type selectedType = hasSelection ? selected.getType() : null;
 		applyCustomizeLayoutForSelectedType(selectedType);
@@ -7967,7 +7615,7 @@ private long lastDirtyAtMs;
 			createButton.setWidth(newW);
 		} else {
 			createButton.setMessage(Component.literal("Create Waypoint"));
-			createButton.active = validCoords && anyEnabled && !currentScopePartyLinkReadOnly;
+			createButton.active = validCoords && anyEnabled;
 			deleteButton.visible = false;
 			deleteButton.active = false;
 			createButton.setX(detailsLeft);
@@ -8007,6 +7655,22 @@ private long lastDirtyAtMs;
 			if (labelToggleRow != null) {
 				labelToggleRow.visible = false;
 				labelToggleRow.active = false;
+			}
+			if (labelPresetDropdown != null) {
+				labelPresetDropdown.visible = false;
+				labelPresetDropdown.active = false;
+			}
+			if (labelIconTypeDropdown != null) {
+				labelIconTypeDropdown.visible = false;
+				labelIconTypeDropdown.active = false;
+			}
+			if (labelIconValueButton != null) {
+				labelIconValueButton.visible = false;
+				labelIconValueButton.active = false;
+			}
+			if (labelCustomizeButton != null) {
+				labelCustomizeButton.visible = false;
+				labelCustomizeButton.active = false;
 			}
 			if (labelTypeDropdown != null) {
 				labelTypeDropdown.visible = false;
@@ -8088,6 +7752,22 @@ private long lastDirtyAtMs;
 				labelToggleRow.visible = false;
 				labelToggleRow.active = false;
 			}
+			if (labelPresetDropdown != null) {
+				labelPresetDropdown.visible = false;
+				labelPresetDropdown.active = false;
+			}
+			if (labelIconTypeDropdown != null) {
+				labelIconTypeDropdown.visible = false;
+				labelIconTypeDropdown.active = false;
+			}
+			if (labelIconValueButton != null) {
+				labelIconValueButton.visible = false;
+				labelIconValueButton.active = false;
+			}
+			if (labelCustomizeButton != null) {
+				labelCustomizeButton.visible = false;
+				labelCustomizeButton.active = false;
+			}
 			if (labelTypeDropdown != null) {
 				labelTypeDropdown.visible = false;
 				labelTypeDropdown.active = false;
@@ -8154,13 +7834,15 @@ private long lastDirtyAtMs;
 			labelToggleRow.active = true;
 			labelToggleRow.visible = true;
 		}
-		if (labelPresetDropdown != null) {
-			labelPresetDropdown.setValue(currentSourcePreset());
-			labelPresetDropdown.visible = true;
-			labelPresetDropdown.active = labelEnabled && !selectionLocked;
-		}
 		Waypoint displayedStyleTarget = singleDisplayedStyleTarget();
 		Waypoint customizeTarget = singleEditableStyleTarget();
+		if (labelPresetDropdown != null) {
+			boolean folderStyleTarget = displayedStyleTarget != null && displayedStyleTarget.getType() == Waypoint.Type.FOLDER;
+			boolean lockedSpecialPreset = representativeUsesLockedSpecialPreset();
+			labelPresetDropdown.setValue(currentSourcePreset());
+			labelPresetDropdown.visible = !folderStyleTarget;
+			labelPresetDropdown.active = labelEnabled && !selectionLocked && !lockedSpecialPreset && !folderStyleTarget;
+		}
 		boolean showCustomizeControls = displayedStyleTarget != null;
 		boolean canCustomize = customizeTarget != null;
 		boolean hasIconLayer = showCustomizeControls && hasVisibleCurrentStyleIconLayer(displayedStyleTarget);
@@ -8193,6 +7875,7 @@ private long lastDirtyAtMs;
 		boolean deleteOnArrivalSelected = bulkEditing
 			? bulkSelectionAllType(Waypoint.Type.NORMAL) && currentBulkEditSelection().stream().allMatch(this::supportsDeleteOnArrival)
 			: selectedSupportsDeleteOnArrival();
+		deleteOnArrivalSelected = false;
 		deleteOnArrivalToggleButton.visible = deleteOnArrivalSelected;
 		deleteOnArrivalToggleButton.active = deleteOnArrivalSelected && (selected != null || bulkEditing) && !selectionLocked;
 		deleteOnArrivalToggleButton.setMessage(deleteOnArrivalLabel());
@@ -8253,26 +7936,17 @@ private long lastDirtyAtMs;
 				widget.active = false;
 			}
 		}
-		if (clearUnlockedButton != null && wWaypointsClient.isPartyLinkEnabled()) {
-			boolean syncBusy = isPartySyncBusy();
+		if (clearUnlockedButton != null && false) {
+			boolean syncBusy = false;
 			clearUnlockedButton.setMessage(Component.literal(syncBusy ? "Syncing..." : "Sync"));
 			clearUnlockedButton.active = true;
-			lastPartySyncBusyState = syncBusy;
 		}
-		if (partyClearButton != null) {
-			partyClearButton.active = !isPartyLinkReadOnlyActive();
-		}
-
 		layoutPropertiesWidgets();
 		snapshotDetailsDesiredVisibility();
 		layoutDetailsScrollWidgets();
 		updateBackButtonState();
 	}
 
-	private boolean isPartySyncBusy() {
-		var sync = wWaypointsClient.getPartyLinkSync();
-		return sync != null && sync.isSessionActive() && sync.isManualSyncActive();
-	}
 
 	private void onCoordsChanged() {
 		if (suppressFieldUpdates) {
@@ -8385,9 +8059,6 @@ private long lastDirtyAtMs;
 			return;
 		}
 		if (isSelectedLockedIncludingContainers()) {
-			if (isPartyLinkReadOnlyActive() && isWaypointInPartyLinkScope(selected)) {
-				showPartyLinkReadOnlyToast();
-			}
 			updateActionButtons();
 			return;
 		}
@@ -8864,7 +8535,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void createWaypoint() {
-		if (blockIfPartyLinkReadOnlyCurrentScope()) {
+		if (false) {
 			return;
 		}
 		WwConfig cfg = wWaypointsClient.getConfig();
@@ -9684,7 +9355,6 @@ private long lastDirtyAtMs;
 				guiGraphics.drawString(this.font, Component.literal(ellipsizeToWidth(crumb, maxW)), x, sectionTitleY, 0xFF8FA0B3, false);
 			}
 		}
-		renderPartyLinkSessionState(guiGraphics);
 		renderModeHint(guiGraphics);
 		if (!overlayOpen) {
 			renderCustomizeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
@@ -9930,12 +9600,6 @@ private long lastDirtyAtMs;
 	private void renderCustomizeTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY, int tooltipMouseX, int tooltipMouseY) {
 		if (guiGraphics == null) {
 			return;
-		}
-		for (PartyLinkFaceHover hover : partyLinkFaceHovers) {
-			if (hover != null && hover.contains(mouseX, mouseY)) {
-				guiGraphics.setTooltipForNextFrame(hover.tooltip(), tooltipMouseX, tooltipMouseY);
-				return;
-			}
 		}
 		if (backButton != null && backButton.visible && backButton.isMouseOver(mouseX, mouseY)) {
 			String label = (draggingActive && isBackDropTarget(mouseX, mouseY)) ? "Move back" : "Back";
@@ -10294,9 +9958,6 @@ private long lastDirtyAtMs;
 		};
 	}
 
-	private void renderPartyLinkSessionState(GuiGraphics guiGraphics) {
-		// Party Link session state now renders inline on the folder row instead of a detached badge.
-	}
 
 	private void renderNamePlaceholder(GuiGraphics guiGraphics) {
 		if (guiGraphics == null || this.font == null || nameField == null || !nameField.visible) {
@@ -10694,12 +10355,6 @@ private long lastDirtyAtMs;
 	}
 
 	private void renderList(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-		partyLinkFaceHovers.clear();
-		partyLinkInviteButtonVisible = false;
-		partyLinkInviteButtonActive = false;
-		partyLinkInviteButtonX = -1;
-		partyLinkInviteButtonY = -1;
-		partyLinkInviteButtonSize = 0;
 		int clipLeft = listLeft;
 		int clipTop = listTop;
 		int clipRight = listLeft + listWidth;
@@ -11015,59 +10670,19 @@ private long lastDirtyAtMs;
 			}
 
 			String label = formatEntryLabel(entry);
-			boolean partyLinkFolderEntry = isPartyLinkFolderEntry(entry);
-			PartyLinkSync partySync = wWaypointsClient.getPartyLinkSync();
 			String sessionTag = "";
 			int sessionTagColor = 0xFF7EDC98;
 			String sendingTag = "";
 			int sendingTagColor = 0xFF8FCBFF;
 			float sendingTagAlpha = 1.0f;
-			List<PartyLinkSync.SessionMemberBadge> sessionMembers = List.of();
-			boolean showInviteButton = false;
-			boolean inviteButtonActive = false;
-			long inviteCooldownRemainingMs = 0L;
-			if (partyLinkFolderEntry) {
-				if (partySync != null && partySync.isSessionActive()) {
-					String statusLabel = partySync.getSessionStatusLabel();
-					if (statusLabel != null && !statusLabel.isBlank() && !"Connected".equalsIgnoreCase(statusLabel.trim())) {
-						String countdownTag = "Sending".equalsIgnoreCase(statusLabel.trim())
-							? partySync.getSessionStatusCountdownTag()
-							: "";
-						sessionTag = countdownTag != null && !countdownTag.isBlank()
-							? countdownTag
-							: ("[" + statusLabel + "]");
-						sessionTagColor = partySync.getSessionStatusColor();
-					}
-					sessionMembers = partySync.getSessionMemberBadges(3);
-					showInviteButton = partySync.shouldShowInviteButton();
-					inviteCooldownRemainingMs = partySync.getInviteCooldownRemainingMs();
-					inviteButtonActive = showInviteButton && inviteCooldownRemainingMs <= 0L;
-				}
-			} else if (partySync != null) {
-				PartyLinkSync.WaypointSendVisual sendVisual = partySync.getWaypointSendVisual(entry.waypoint);
-				if (sendVisual != null) {
-					sendingTag = sendVisual.label();
-					sendingTagColor = sendVisual.color();
-					sendingTagAlpha = sendVisual.alpha();
-				}
-			}
-
-			int memberAreaWidth = partyLinkMemberAreaWidth(sessionMembers);
-			int inviteAreaWidth = partyLinkInviteAreaWidth(showInviteButton);
 			int contentRightX = rowRight - 8;
-			int inviteAreaStartX = showInviteButton ? (contentRightX - inviteAreaWidth) : contentRightX;
-			int memberAreaStartX = showInviteButton ? (inviteAreaStartX - memberAreaWidth) : (contentRightX - memberAreaWidth);
-			int markerX = rowRight - (PARTY_MARKER_ICON_SIZE + 8);
-			int markerY = drawY + Math.max(0, (listRowHeight - PARTY_MARKER_ICON_SIZE) / 2);
-			boolean showEditorMarker = !partyLinkFolderEntry && shouldShowPartyEditorMarker(entry.waypoint);
+			int markerX = rowRight - (LOCK_ICON_TEX_SIZE + 8);
+			int markerY = drawY + Math.max(0, (listRowHeight - LOCK_ICON_TEX_SIZE) / 2);
 			boolean locked = entry.waypoint.isLocked();
-			boolean showLock = !partyLinkFolderEntry && locked && !showEditorMarker;
+			boolean showLock = locked;
 
 			int labelRightLimit = rowRight - 6;
-			if (memberAreaWidth > 0 || showInviteButton) {
-				labelRightLimit = inviteAreaStartX - 8;
-			}
-			if (showEditorMarker || showLock) {
+			if (showLock) {
 				labelRightLimit = Math.min(labelRightLimit, markerX - 6);
 			}
 
@@ -11095,31 +10710,6 @@ private long lastDirtyAtMs;
 				);
 				suffixX += this.font.width(" " + sendingTag);
 			}
-			if (partyLinkFolderEntry && showInviteButton) {
-				int buttonSize = PARTY_LINK_INVITE_BUTTON_SIZE;
-				int buttonX = inviteAreaStartX + PARTY_LINK_INVITE_BUTTON_GAP;
-				int buttonY = drawY + Math.max(0, (listRowHeight - buttonSize) / 2);
-				int plusColor = inviteButtonActive ? 0xFFFFFFFF : 0xFF8E97A1;
-				guiGraphics.pose().pushMatrix();
-				float plusScale = 1.6F;
-				float centerX = buttonX + (buttonSize / 2.0F);
-				float centerY = buttonY + (buttonSize / 2.0F);
-				guiGraphics.pose().translate(centerX, centerY);
-				guiGraphics.pose().scale(plusScale, plusScale);
-				int plusDrawX = -Math.max(1, this.font.width("+") / 2);
-				int plusDrawY = -Math.max(1, this.font.lineHeight / 2) + 1;
-				guiGraphics.drawString(this.font, Component.literal("+"), plusDrawX, plusDrawY, scaleAlpha(plusColor, entryAnim), false);
-				guiGraphics.pose().popMatrix();
-				partyLinkInviteButtonVisible = true;
-				partyLinkInviteButtonActive = inviteButtonActive;
-				partyLinkInviteButtonX = buttonX;
-				partyLinkInviteButtonY = buttonY;
-				partyLinkInviteButtonSize = buttonSize;
-				String inviteTooltip = inviteButtonActive
-					? "Invite party members"
-					: ("Invite cooldown (" + Math.max(1L, (long) Math.ceil(inviteCooldownRemainingMs / 1000.0)) + "s)");
-				partyLinkFaceHovers.add(new PartyLinkFaceHover(buttonX, buttonY, buttonSize, buttonSize, Component.literal(inviteTooltip)));
-			}
 			if (hidden && label != null && !label.isEmpty()) {
 				int labelW = this.font.width(label);
 				int strikeY = labelY + Math.max(1, this.font.lineHeight / 2);
@@ -11132,32 +10722,13 @@ private long lastDirtyAtMs;
 					if (showDropIntoRow && isDropTarget && !showDropIntoIntentOnly) {
 						String arrow = ">";
 						int arrowX = rowRight - 10;
-						if (memberAreaWidth > 0 && arrowX > memberAreaStartX - 10) {
-							arrowX = memberAreaStartX - 10;
-						}
-						if ((showEditorMarker || showLock) && arrowX > markerX - 10) {
+						if (showLock && arrowX > markerX - 10) {
 							arrowX = markerX - 10;
 						}
 						guiGraphics.drawString(this.font, Component.literal(arrow), arrowX, drawY + 7, scaleAlpha(0xFFB9E6C8, entryAnim), false);
 					}
-					boolean drewEditorMarker = false;
-					if (showEditorMarker) {
-						drewEditorMarker = renderPartyEditorMarker(guiGraphics, entry.waypoint, markerX, markerY, PARTY_MARKER_ICON_SIZE, entryAnim);
-						if (drewEditorMarker) {
-							partyLinkFaceHovers.add(new PartyLinkFaceHover(
-								markerX,
-								markerY,
-								PARTY_MARKER_ICON_SIZE,
-								PARTY_MARKER_ICON_SIZE,
-								buildPartyEditorMarkerTooltip(entry.waypoint)
-							));
-						}
-					}
-					if (!drewEditorMarker && showLock) {
-						renderLockIcon(guiGraphics, markerX, markerY, PARTY_MARKER_ICON_SIZE, PARTY_MARKER_ICON_SIZE, entry.waypoint.getColor(), entryAnim);
-					}
-					if (partyLinkFolderEntry && !sessionMembers.isEmpty()) {
-						renderPartyLinkMemberBadges(guiGraphics, sessionMembers, memberAreaStartX + memberAreaWidth, drawY + (listRowHeight / 2), entryAnim);
+					if (showLock) {
+						renderLockIcon(guiGraphics, markerX, markerY, LOCK_ICON_TEX_SIZE, LOCK_ICON_TEX_SIZE, entry.waypoint.getColor(), entryAnim);
 					}
 					if (deleting) {
 						// Fade-out by covering with the list background color (keeps changes localized and avoids touching all draw calls).
@@ -11364,395 +10935,18 @@ private long lastDirtyAtMs;
 			&& y + h <= listTop + listHeight;
 	}
 
-	private boolean shouldShowPartyEditorMarker(Waypoint waypoint) {
-		if (waypoint == null) {
-			return false;
-		}
-		// Marker is only shown for items currently inside the Party Link folder scope.
-		if (!wWaypointsClient.isInPartyLinkFolder(waypoint)) {
-			return false;
-		}
-		if (waypoint.getPartyLastEditAtMs() <= 0L) {
-			return false;
-		}
-		return (waypoint.getPartyLastEditorUuid() != null && !waypoint.getPartyLastEditorUuid().isBlank())
-			|| (waypoint.getPartyLastEditorName() != null && !waypoint.getPartyLastEditorName().isBlank())
-			|| (waypoint.getPartyLastEditorNode() != null && !waypoint.getPartyLastEditorNode().isBlank());
-	}
 
-	private void renderPartyLinkMemberBadges(
-		GuiGraphics guiGraphics,
-		List<PartyLinkSync.SessionMemberBadge> members,
-		int rightX,
-		int centerY,
-		float alpha
-	) {
-		if (guiGraphics == null || members == null || members.isEmpty()) {
-			return;
-		}
-		PartyLinkSync partySync = wWaypointsClient.getPartyLinkSync();
-		int count = Math.min(3, members.size());
-		int totalWidth = partyLinkMemberAreaWidth(members);
-		int startX = rightX - totalWidth;
-		for (int i = 0; i < count; i++) {
-			PartyLinkSync.SessionMemberBadge badge = members.get(i);
-			if (badge == null) {
-				continue;
-			}
-			PlayerSkin skin = resolvePartyMemberSkin(badge);
-			if (skin == null) {
-				continue;
-			}
-			int x = startX + i * (PARTY_MEMBER_ICON_SIZE + PARTY_MEMBER_ICON_GAP);
-			int y = centerY - (PARTY_MEMBER_ICON_SIZE / 2);
-			int outlineColor = badge.local()
-				? resolveLocalPartyLinkBadgeOutline(partySync)
-				: partyLinkMemberOutlineColor(badge.state());
-			guiGraphics.fill(
-				x - PARTY_MEMBER_OUTLINE_PAD,
-				y - PARTY_MEMBER_OUTLINE_PAD,
-				x + PARTY_MEMBER_ICON_SIZE + PARTY_MEMBER_OUTLINE_PAD,
-				y + PARTY_MEMBER_ICON_SIZE + PARTY_MEMBER_OUTLINE_PAD,
-				scaleAlpha(0x66000000, alpha)
-			);
-			guiGraphics.renderOutline(
-				x - PARTY_MEMBER_OUTLINE_PAD,
-				y - PARTY_MEMBER_OUTLINE_PAD,
-				PARTY_MEMBER_ICON_SIZE + PARTY_MEMBER_OUTLINE_PAD * 2,
-				PARTY_MEMBER_ICON_SIZE + PARTY_MEMBER_OUTLINE_PAD * 2,
-				scaleAlpha(outlineColor, alpha)
-			);
-			guiGraphics.renderOutline(
-				x - PARTY_MEMBER_OUTLINE_PAD + 1,
-				y - PARTY_MEMBER_OUTLINE_PAD + 1,
-				PARTY_MEMBER_ICON_SIZE + (PARTY_MEMBER_OUTLINE_PAD - 1) * 2,
-				PARTY_MEMBER_ICON_SIZE + (PARTY_MEMBER_OUTLINE_PAD - 1) * 2,
-				scaleAlpha(outlineColor, alpha)
-			);
-			PlayerFaceRenderer.draw(guiGraphics, skin, x, y, PARTY_MEMBER_ICON_SIZE, scaleAlpha(0xFFFFFFFF, alpha));
-			partyLinkFaceHovers.add(new PartyLinkFaceHover(
-				x - PARTY_MEMBER_OUTLINE_PAD,
-				y - PARTY_MEMBER_OUTLINE_PAD,
-				PARTY_MEMBER_ICON_SIZE + PARTY_MEMBER_OUTLINE_PAD * 2,
-				PARTY_MEMBER_ICON_SIZE + PARTY_MEMBER_OUTLINE_PAD * 2,
-				buildPartyLinkMemberTooltip(badge, partySync)
-			));
-		}
-	}
 
-	private Component buildPartyLinkMemberTooltip(PartyLinkSync.SessionMemberBadge badge, PartyLinkSync partySync) {
-		String name = badge != null && badge.name() != null && !badge.name().isBlank() ? badge.name() : "Unknown";
-		String status = partyLinkMemberStatusLabel(badge, partySync);
-		ChatFormatting statusColor = partyLinkMemberStatusColor(badge, partySync);
-		return Component.empty()
-			.append(Component.literal(name).withStyle(ChatFormatting.WHITE))
-			.append(Component.literal(" [" + status + "]").withStyle(statusColor));
-	}
 
-	private String partyLinkMemberStatusLabel(PartyLinkSync.SessionMemberBadge badge, PartyLinkSync partySync) {
-		if (badge == null) {
-			return "Unknown";
-		}
-		if (badge.local()) {
-			if (partySync != null) {
-				String status = partySync.getSessionStatusLabel();
-				if (status != null && !status.isBlank()) {
-					if ("Connected".equalsIgnoreCase(status)) {
-						return "Active";
-					}
-					return status;
-				}
-			}
-			return "Active";
-		}
-		return switch (badge.state()) {
-			case AWAITING_ACK, PROBE_PENDING -> "Awaiting reply";
-			case OFFLINE_CONFIRMED -> "Offline";
-			case LEFT_SESSION -> "Left Party Link";
-			default -> "Active";
-		};
-	}
 
-	private ChatFormatting partyLinkMemberStatusColor(PartyLinkSync.SessionMemberBadge badge, PartyLinkSync partySync) {
-		if (badge == null) {
-			return ChatFormatting.GRAY;
-		}
-		if (badge.local()) {
-			int outline = resolveLocalPartyLinkBadgeOutline(partySync);
-			if (outline == PARTY_MEMBER_RATE_LIMITED_OUTLINE) {
-				return ChatFormatting.GOLD;
-			}
-			if (outline == PARTY_MEMBER_INACTIVE_OUTLINE) {
-				return ChatFormatting.RED;
-			}
-			if (outline == PARTY_MEMBER_AWAITING_OUTLINE) {
-				return ChatFormatting.YELLOW;
-			}
-			return ChatFormatting.GREEN;
-		}
-		return switch (badge.state()) {
-			case AWAITING_ACK, PROBE_PENDING -> ChatFormatting.YELLOW;
-			case OFFLINE_CONFIRMED -> ChatFormatting.RED;
-			case LEFT_SESSION -> ChatFormatting.GRAY;
-			default -> ChatFormatting.GREEN;
-		};
-	}
 
-	private int partyLinkMemberOutlineColor(PartyLinkSync.SessionMemberState state) {
-		if (state == null) {
-			return PARTY_MEMBER_INACTIVE_OUTLINE;
-		}
-		return switch (state) {
-			case AWAITING_ACK, PROBE_PENDING -> PARTY_MEMBER_AWAITING_OUTLINE;
-			case OFFLINE_CONFIRMED -> PARTY_MEMBER_INACTIVE_OUTLINE;
-			case LEFT_SESSION -> 0xFF6A6F77;
-			default -> PARTY_MEMBER_ACTIVE_OUTLINE;
-		};
-	}
 
-	private int resolveLocalPartyLinkBadgeOutline(PartyLinkSync partySync) {
-		if (partySync == null) {
-			return PARTY_MEMBER_LOCAL_OUTLINE;
-		}
-		if (partySync.isLocallyRateLimited()) {
-			return PARTY_MEMBER_RATE_LIMITED_OUTLINE;
-		}
-		if (partySync.hasVisibleDeliveryActivity() || partySync.isManualSyncStalled()) {
-			return PARTY_MEMBER_AWAITING_OUTLINE;
-		}
-		return PARTY_MEMBER_LOCAL_OUTLINE;
-	}
 
-	private PlayerSkin resolvePartyMemberSkin(PartyLinkSync.SessionMemberBadge badge) {
-		Minecraft mc = this.minecraft;
-		if (badge == null || mc == null) {
-			return null;
-		}
-		var partySync = wWaypointsClient.getPartyLinkSync();
-		if (partySync == null) {
-			return null;
-		}
-		String node = badge.nodeId();
-		UUID uuid = parseUuidOrNull(badge.uuid());
-		String storedName = badge.name();
-		UUID localUuid = resolveLocalUuid(mc);
-		String canonicalName = (node != null && !node.isBlank())
-			? partySync.resolveKnownPeerName(node)
-			: "";
-		String displayHint = (node != null && !node.isBlank())
-			? partySync.resolveKnownPeerDisplayHint(node)
-			: "";
-		if (partySync.isLikelyLocalNode(node) && localUuid != null) {
-			uuid = localUuid;
-			if (storedName == null || storedName.isBlank()) {
-				storedName = mc.getUser() != null ? mc.getUser().getName() : "";
-			}
-			canonicalName = storedName;
-		}
-		if (uuid == null && node != null && !node.isBlank()) {
-			partySync.requestActorDependencyForMarker(node);
-			uuid = parseUuidOrNull(partySync.resolveKnownPeerUuid(node));
-		}
-		if (uuid == null) {
-			return null;
-		}
-		boolean localEditor = localUuid != null && localUuid.equals(uuid);
-		PlayerSkin cached = editorSkinByUuid.get(uuid);
-		if (cached != null) {
-			if (!isLikelyDefaultRemoteSkin(cached, uuid, mc)) {
-				return cached;
-			}
-			editorSkinByUuid.remove(uuid);
-		}
-		String lookupName = (canonicalName != null && !canonicalName.isBlank())
-			? canonicalName
-			: ((storedName != null && !storedName.isBlank())
-				? storedName
-				: (displayHint != null && !displayHint.isBlank() ? displayHint : null));
-		partySync.maybeWarmPeerSkinFromMojang(node, uuid.toString(), lookupName != null ? lookupName : "");
-		String textureValue = partySync.resolveKnownPeerSkinValue(node, uuid.toString());
-		String textureSignature = partySync.resolveKnownPeerSkinSignature(node, uuid.toString());
-		boolean authoritativeTexture = textureValue != null && !textureValue.isBlank();
-		if (localEditor) {
-			requestEditorSkinLookup(mc, uuid, lookupName, textureValue, textureSignature, true);
-			return null;
-		}
-		requestEditorSkinLookup(mc, uuid, lookupName, textureValue, textureSignature, localEditor);
-		if (authoritativeTexture) {
-			return null;
-		}
-		return null;
-	}
 
-	private boolean renderPartyEditorMarker(GuiGraphics guiGraphics, Waypoint waypoint, int x, int y, int size, float alpha) {
-		if (guiGraphics == null || waypoint == null || size <= 0) {
-			return false;
-		}
-		PlayerSkin skin = resolvePartyEditorSkin(waypoint);
-		if (skin == null) {
-			return false;
-		}
-		int faceTint = scaleAlpha(0xFFFFFFFF, alpha);
-		PlayerFaceRenderer.draw(guiGraphics, skin, x, y, size, faceTint);
-		return true;
-	}
 
-	private Component buildPartyEditorMarkerTooltip(Waypoint waypoint) {
-		if (waypoint == null) {
-			return Component.literal("Unknown: [Updated]");
-		}
-		String name = waypoint.getPartyLastEditorName();
-		if (name == null || name.isBlank()) {
-			name = "Unknown";
-		}
-		String changeSummary = waypoint.getPartyLastChangeSummary();
-		if (changeSummary == null || changeSummary.isBlank()) {
-			changeSummary = "Updated";
-		}
-		Component prefix = Component.literal(name + ": ");
-		Component open = Component.literal("[").withColor(0xFFAAB3BC);
-		Component body = Component.literal(changeSummary).withColor(resolvePartyChangeSummaryColor(waypoint, changeSummary));
-		Component close = Component.literal("]").withColor(0xFFAAB3BC);
-		return Component.empty().append(prefix).append(open).append(body).append(close);
-	}
 
-	private int resolvePartyChangeSummaryColor(Waypoint waypoint, String changeSummary) {
-		String summary = changeSummary != null ? changeSummary.trim() : "";
-		String normalized = summary.toLowerCase(Locale.ROOT);
-		if (normalized.contains("changed color")) {
-			int rgb = 0xFF000000 | (waypoint != null ? waypoint.getColor() : 0xFFFFFF);
-			return brightenPartyTooltipColor(rgb);
-		}
-		if (normalized.startsWith("created")
-			|| normalized.startsWith("added")
-			|| normalized.startsWith("shown")
-			|| normalized.startsWith("enabled")) {
-			return 0xFF7EDC98;
-		}
-		if (normalized.startsWith("disabled")
-			|| normalized.startsWith("hidden")
-			|| normalized.startsWith("removed")) {
-			return 0xFFFF7A7A;
-		}
-		if (normalized.contains("coordinates")) {
-			return 0xFF7DDCFF;
-		}
-		if (normalized.contains("label type")
-			|| normalized.contains("label icon")
-			|| normalized.contains("icon label mode")
-			|| normalized.contains("changed icon")) {
-			return 0xFFFFD27A;
-		}
-		if (normalized.contains("changed name")
-			|| normalized.contains("moved to")
-			|| normalized.contains("group")
-			|| normalized.contains("collapse distance")) {
-			return 0xFFF7E48D;
-		}
-		if (normalized.contains("render through walls")) {
-			return normalized.startsWith("enabled") ? 0xFF7EDC98 : 0xFFFF7A7A;
-		}
-		return 0xFFE6E6E6;
-	}
 
-	private int brightenPartyTooltipColor(int argb) {
-		int a = (argb >>> 24) & 0xFF;
-		int r = (argb >>> 16) & 0xFF;
-		int g = (argb >>> 8) & 0xFF;
-		int b = argb & 0xFF;
-		int max = Math.max(r, Math.max(g, b));
-		int minBrightness = 170;
-		if (max <= 0) {
-			return (a << 24) | (minBrightness << 16) | (minBrightness << 8) | minBrightness;
-		}
-		if (max >= minBrightness) {
-			return argb;
-		}
-		float scale = minBrightness / (float) max;
-		r = Math.min(255, Math.round(r * scale));
-		g = Math.min(255, Math.round(g * scale));
-		b = Math.min(255, Math.round(b * scale));
-		return (a << 24) | (r << 16) | (g << 8) | b;
-	}
 
-	private PlayerSkin resolvePartyEditorSkin(Waypoint waypoint) {
-		Minecraft mc = this.minecraft;
-		if (waypoint == null || mc == null) {
-			return null;
-		}
-		var partySync = wWaypointsClient.getPartyLinkSync();
-		if (partySync == null) {
-			return null;
-		}
-		String node = waypoint.getPartyLastEditorNode();
-		UUID uuid = parseUuidOrNull(waypoint.getPartyLastEditorUuid());
-		String storedName = waypoint.getPartyLastEditorName();
-		UUID localUuid = resolveLocalUuid(mc);
-		String canonicalName = (node != null && !node.isBlank())
-			? partySync.resolveKnownPeerName(node)
-			: "";
-		String displayHint = (node != null && !node.isBlank())
-			? partySync.resolveKnownPeerDisplayHint(node)
-			: "";
-		if (partySync != null && partySync.isLikelyLocalNode(node)) {
-			if (localUuid != null) {
-				String localName = (mc.getUser() != null && mc.getUser().getName() != null && !mc.getUser().getName().isBlank())
-					? mc.getUser().getName()
-					: storedName;
-				waypoint.setPartyLastEditor(node, localUuid.toString(), localName, waypoint.getPartyLastEditAtMs());
-				uuid = localUuid;
-				canonicalName = localName;
-			}
-		}
-		if (uuid == null) {
-			if (node != null && !node.isBlank()) {
-				partySync.requestActorDependencyForMarker(node);
-				String knownUuid = partySync.resolveKnownPeerUuid(node);
-				uuid = parseUuidOrNull(knownUuid);
-				if (uuid != null) {
-					waypoint.setPartyLastEditor(
-						node,
-						uuid.toString(),
-						(canonicalName != null && !canonicalName.isBlank()) ? canonicalName : waypoint.getPartyLastEditorName(),
-						waypoint.getPartyLastEditAtMs()
-					);
-				}
-			}
-		}
-		if (uuid == null) {
-			return null;
-		}
-		boolean localEditor = localUuid != null && localUuid.equals(uuid);
-		PlayerSkin cached = editorSkinByUuid.get(uuid);
-		if (cached != null) {
-			if (!isLikelyDefaultRemoteSkin(cached, uuid, mc)) {
-				return cached;
-			}
-			editorSkinByUuid.remove(uuid);
-		}
-		String lookupName = (canonicalName != null && !canonicalName.isBlank())
-			? canonicalName
-			: ((storedName != null && !storedName.isBlank())
-				? storedName
-				: (displayHint != null && !displayHint.isBlank() ? displayHint : null));
-		// Pull real textures by UUID when possible so receiver markers never depend on nick/disguise skins.
-		partySync.maybeWarmPeerSkinFromMojang(node, uuid.toString(), lookupName != null ? lookupName : "");
-		String textureValue = partySync.resolveKnownPeerSkinValue(node, uuid.toString());
-		String textureSignature = partySync.resolveKnownPeerSkinSignature(node, uuid.toString());
-		boolean authoritativeTexture = textureValue != null && !textureValue.isBlank();
-		if (localEditor) {
-			requestEditorSkinLookup(mc, uuid, lookupName, textureValue, textureSignature, true);
-			return null;
-		}
-		// Resolve by UUID first to avoid nick/display-name collisions that map to the wrong account.
-		requestEditorSkinLookup(mc, uuid, lookupName, textureValue, textureSignature, localEditor);
-		if (authoritativeTexture) {
-			return null;
-		}
-		// Never render the local player's potentially nick/disguise-modified tablist skin for Party Link markers.
-		// We'll show the cached/lookup skin (real UUID) once it resolves, otherwise render nothing.
-		return null;
-	}
 
 	private void requestEditorSkinLookup(
 		Minecraft mc,
@@ -11772,7 +10966,6 @@ private long lastDirtyAtMs;
 			profileName = "player";
 		}
 		// Mojang authlib 7+ PropertyMap is immutable (it copies into ImmutableMultimap in ctor).
-		// If we want to inject textures (from Party Link actor data), we must pre-build the map.
 		Multimap<String, Property> props = LinkedHashMultimap.create();
 		if (textureValue != null && !textureValue.isBlank()) {
 			Property textures = (textureSignature != null && !textureSignature.isBlank())
@@ -12045,15 +11238,13 @@ private long lastDirtyAtMs;
 		contextMenuActions.clear();
 		contextMenuEntry = entry;
 		boolean hasSelection = !selection.isEmpty();
-		boolean readOnlyPartyScope = isCurrentScopePartyLinkReadOnly();
-		boolean readOnlyPartySelection = selectionTouchesReadOnlyPartyLink(selection);
 
 		if (entry == null && !hasSelection) {
 			boolean root = nav() == null || nav().activeType() == WaypointMenuNavigation.ScopeType.ROOT;
-			if (!readOnlyPartyScope) {
+			if (true) {
 				contextMenuActions.add(new ContextAction("Create Waypoint", false, this::createQuickWaypointFromContext));
 			}
-			if (root && !readOnlyPartyScope) {
+			if (root && true) {
 				contextMenuActions.add(new ContextAction("New Folder", false, this::createFolderFromContext));
 			}
 			contextMenuActions.add(new ContextAction("Use template...", false, this::openTemplatePicker));
@@ -12069,7 +11260,7 @@ private long lastDirtyAtMs;
 			if (teleportTarget != null && canTeleportFromContextMenu()) {
 				contextMenuActions.add(new ContextAction("Teleport", false, () -> teleportToWaypoint(teleportTarget)));
 			}
-			if (selection.size() == 1 && entry != null && entry.waypoint != null && !readOnlyPartySelection
+			if (selection.size() == 1 && entry != null && entry.waypoint != null && true
 				&& !wWaypointsClient.waypointManager.isLockedIncludingContainers(entry.waypoint)) {
 				String convertLabel = conversionLabelForWaypoint(entry.waypoint);
 				DimensionOption convertTarget = conversionTargetForWaypoint(entry.waypoint);
@@ -12081,13 +11272,11 @@ private long lastDirtyAtMs;
 
 		if (hasSelection) {
 			boolean anyHideable = selection.stream().anyMatch(WaypointListScreen::isHideableInList);
-			if (anyHideable && !readOnlyPartySelection) {
+			if (anyHideable && true) {
 				boolean allHidden = selection.stream().filter(WaypointListScreen::isHideableInList).allMatch(WaypointListScreen::isHiddenInList);
 				contextMenuActions.add(new ContextAction(allHidden ? "Unhide" : "Hide", false, () -> setHidden(selection, !allHidden)));
 			}
-
-			boolean anyPartyProtectedForLock = selection.stream().anyMatch(this::isPartyLinkProtected);
-			if (!anyPartyProtectedForLock && !readOnlyPartySelection) {
+			if (true) {
 				boolean allLocked = selection.stream().allMatch(Waypoint::isLocked);
 				contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> toggleLockSelection(selection)));
 			}
@@ -12098,18 +11287,17 @@ private long lastDirtyAtMs;
 			}
 
 			boolean allClumps = selection.size() >= 2 && selection.stream().allMatch(w -> w != null && w.getType() == Waypoint.Type.CLUMP);
-			boolean anyInPartyFolder = selection.stream().anyMatch(this::isPartyLinkSelectionScope);
-			if (allClumps && !anyInPartyFolder && !readOnlyPartySelection) {
+			if (allClumps) {
 				contextMenuActions.add(new ContextAction("Combine clumps", false, () -> combineSelectedClumps(selection)));
 			}
 
 			String groupId = commonGroupId(selection);
-			if (groupId != null && !readOnlyPartySelection) {
+			if (groupId != null && true) {
 				contextMenuActions.add(new ContextAction("Remove from Group", false, CONTEXT_ACTION_ORANGE, () -> removeFromGroup(groupId, selection)));
 			}
 			String folderId = commonFolderId(selection);
-			if (folderId != null && !readOnlyPartySelection) {
-				if (!isDeathsFolderId(folderId) && !isPartyLinkFolderId(folderId)) {
+			if (folderId != null && true) {
+				if (!isDeathsFolderId(folderId) && !false) {
 					contextMenuActions.add(new ContextAction("Remove from Folder", false, CONTEXT_ACTION_ORANGE, () -> removeFromFolder(folderId, selection)));
 				}
 			}
@@ -12121,12 +11309,8 @@ private long lastDirtyAtMs;
 			if (selection.size() == 1 && entry != null && entry.waypoint.getType() == Waypoint.Type.FOLDER) {
 				deleteLabel = "Delete Folder";
 			}
-			boolean anyPartyProtectedForDelete = selection.stream().anyMatch(wp -> isPartyLinkProtected(wp, true));
-			if (!anyPartyProtectedForDelete && !readOnlyPartySelection) {
+			if (true) {
 				contextMenuActions.add(new ContextAction(deleteLabel, true, () -> deleteSelection(selection)));
-			}
-			if (selection.size() == 1 && entry != null && entry.waypoint != null && wWaypointsClient.isPartyLinkFolder(entry.waypoint) && !isPartyLinkReadOnlyActive()) {
-				contextMenuActions.add(new ContextAction("Clear Party Link", true, this::clearPartyLinkFromContext));
 			}
 		}
 		if (contextMenuActions.isEmpty()) {
@@ -12217,7 +11401,7 @@ private long lastDirtyAtMs;
 		if (selection == null || selection.isEmpty()) {
 			return;
 		}
-		if (blockIfPartyLinkReadOnlySelection(selection)) {
+		if (false) {
 			return;
 		}
 		boolean changed = false;
@@ -13243,5 +12427,4 @@ private long lastDirtyAtMs;
 			return new SelectedSnapshot(name, pos, color);
 		}
 	}
-
 }

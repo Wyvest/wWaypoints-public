@@ -15,9 +15,9 @@ import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointFadeDefaults;
-import com.wwaypoints.client.PartyLinkSync;
+import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
-import com.wwaypoints.client.screen.PartyLinkEnableConfirmScreen;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
 import net.fabricmc.api.ClientModInitializer;
@@ -72,9 +72,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -111,9 +109,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
 	
 	public static final WaypointManager waypointManager = new WaypointManager();
-	private static final PartyLinkSync partyLinkSync = new PartyLinkSync();
-	private static final long PARTY_LINK_AUTO_LOG_INTERVAL_MS = 30_000L;
-	private static long lastPartyLinkAutoLogAtMs;
 
 	private static final java.util.Map<String, java.util.Set<String>> FOLDED_GROUP_IDS_BY_CONTEXT = new java.util.HashMap<>();
 	private static final java.util.Map<String, java.util.Set<String>> FOLDED_FOLDER_IDS_BY_CONTEXT = new java.util.HashMap<>();
@@ -143,9 +138,13 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final double DEATH_WAYPOINT_DELETE_DIST_SQ = 5.0 * 5.0;
 	private static final String LATEST_DEATH_WAYPOINT_NAME = "\u2620 Latest Death";
 	private static final String OLD_DEATH_WAYPOINT_NAME = "\u2620 Old Death";
+	private static final String DEFAULT_DEATH_WAYPOINT_NAME_TEMPLATE = "\u2620 <status> Death";
 	private static final String DEATHS_FOLDER_NAME = "Deaths";
 	private static final String DEATHS_FOLDER_ICON_ID = "minecraft:structure_void";
 	private static final String DEATHS_FOLDER_ICON_ID_LEGACY = "wwaypoints:deaths_folder";
+	private static final String HOPLITE_FOLDER_NAME = "Hoplite";
+	private static final String HOPLITE_FOLDER_ICON_ID = "wwaypoints:autopick";
+	private static final int HOPLITE_FOLDER_COLOR = 0xFF8A00;
 
 	public static boolean isSystemDeathsFolder(Waypoint waypoint) {
 		return waypoint != null
@@ -792,38 +791,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		return -1;
 	}
 
-	public static PartyLinkSync getPartyLinkSync() {
-		return partyLinkSync;
-	}
-
-	public static boolean isPartyLinkEnabled() {
-		return partyLinkSync.isSessionActive();
-	}
-
-	public static boolean isPartyLinkFolder(Waypoint waypoint) {
-		return partyLinkSync.isPartyLinkFolder(waypoint);
-	}
-
-	public static boolean isPartyLinkManagedWaypoint(Waypoint waypoint) {
-		return partyLinkSync.isPartyLinkManaged(waypoint);
-	}
-
-	public static boolean isInPartyLinkFolder(Waypoint waypoint) {
-		if (waypoint == null) {
-			return false;
-		}
-		String folderId = waypointManager.getFolderIdForWaypoint(waypoint.getId());
-		if (folderId == null) {
-			return false;
-		}
-		Waypoint folder = waypointManager.getById(folderId);
-		return partyLinkSync.isPartyLinkFolder(folder);
-	}
-
-	public static void requestPartyLinkClearFromUi() {
-		partyLinkSync.requestClearFromUi(Minecraft.getInstance());
-	}
-
 	private static volatile boolean waypointsHidden;
 
 	public static boolean areWaypointsHidden() {
@@ -911,6 +878,7 @@ public class wWaypointsClient implements ClientModInitializer {
 					created.setAutoPickWaypoint(true);
 					applyHopliteAppearance(created, getConfig().hopliteAutoPickAppearance);
 					created.setDeleteOnArrivalOverride(false);
+					syncHopliteFolderInManager(waypointManager, true);
 					saveWaypoints();
 					mc.player.displayClientMessage(Component.literal("wWaypoints: Created AutoPick test waypoint."), true);
 					return 1;
@@ -991,42 +959,6 @@ public class wWaypointsClient implements ClientModInitializer {
 						})
 					)
 				)
-			);
-
-			dispatcher.register(ClientCommandManager.literal("wparty")
-				.then(ClientCommandManager.literal("start")
-					.executes(ctx -> {
-						partyLinkSync.startSession(Minecraft.getInstance());
-						return 1;
-					}))
-				.then(ClientCommandManager.literal("invite")
-					.executes(ctx -> {
-						partyLinkSync.inviteParty(Minecraft.getInstance());
-						return 1;
-					}))
-				.then(ClientCommandManager.literal("stop")
-					.executes(ctx -> {
-						partyLinkSync.stopSession(Minecraft.getInstance());
-						return 1;
-					}))
-			);
-
-			dispatcher.register(ClientCommandManager.literal("partylink")
-				.then(ClientCommandManager.literal("start")
-					.executes(ctx -> {
-						partyLinkSync.startSession(Minecraft.getInstance());
-						return 1;
-					}))
-				.then(ClientCommandManager.literal("invite")
-					.executes(ctx -> {
-						partyLinkSync.inviteParty(Minecraft.getInstance());
-						return 1;
-					}))
-				.then(ClientCommandManager.literal("stop")
-					.executes(ctx -> {
-						partyLinkSync.stopSession(Minecraft.getInstance());
-						return 1;
-					}))
 			);
 
 		});
@@ -1297,38 +1229,24 @@ public class wWaypointsClient implements ClientModInitializer {
 				}
 
 				Screen prev = client.screen;
-				boolean partyLinkEnabled = partyLinkSync.isSessionActive();
-				Component title = partyLinkEnabled
-					? Component.literal("Clear Party Link waypoints?")
-					: Component.literal("Clear unlocked waypoints?");
-				Component desc = partyLinkEnabled
-					? Component.literal("Clears Party Link waypoints for all linked members.")
-					: Component.literal("This cannot be undone.");
+				Component title = Component.literal("Clear unlocked waypoints?");
+				Component desc = Component.literal("This cannot be undone.");
 				client.setScreen(new ConfirmScreen(confirmed -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (confirmed) {
-						if (partyLinkEnabled) {
-							partyLinkSync.requestClearFromUiConfirmed(mc);
-						} else {
-							int before = waypointManager.getWaypoints().size();
-							waypointManager.clearUnlocked();
-							saveWaypoints();
-							if (mc.gui != null && mc.gui.getChat() != null) {
-								mc.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
-							}
+						waypointManager.clearUnlocked();
+						saveWaypoints();
+						if (mc.gui != null && mc.gui.getChat() != null) {
+							mc.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
 						}
 					}
 					mc.setScreen(prev);
 				}, title, desc));
 			}
-
-			partyLinkSync.tick(client);
-			autoSavePartyLinkDebugLogs(client);
 		});
 
 		// Chat integration: clickable "X Y Z" creates waypoint locally via intercepted command
 		ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
-			partyLinkSync.onOutgoingUserChatMessage(message);
 			return true;
 		});
 
@@ -1336,32 +1254,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			String raw = command != null ? command.trim() : "";
 			if (raw.startsWith("/")) {
 				raw = raw.substring(1);
-			}
-			partyLinkSync.onOutgoingUserChatMessage(raw);
-			String lowered = raw.toLowerCase(java.util.Locale.ROOT);
-			if ("wparty start".equals(lowered)) {
-				partyLinkSync.startSession(Minecraft.getInstance());
-				return false;
-			}
-			if ("partylink start".equals(lowered)) {
-				partyLinkSync.startSession(Minecraft.getInstance());
-				return false;
-			}
-			if ("wparty invite".equals(lowered)) {
-				partyLinkSync.inviteParty(Minecraft.getInstance());
-				return false;
-			}
-			if ("partylink invite".equals(lowered)) {
-				partyLinkSync.inviteParty(Minecraft.getInstance());
-				return false;
-			}
-			if ("wparty stop".equals(lowered)) {
-				partyLinkSync.stopSession(Minecraft.getInstance());
-				return false;
-			}
-			if ("partylink stop".equals(lowered)) {
-				partyLinkSync.stopSession(Minecraft.getInstance());
-				return false;
 			}
 			if (!raw.startsWith(CHAT_ADD_COMMAND)) {
 				return true;
@@ -1382,17 +1274,6 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		// Load/save per world
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-			// Party Link is client-session scoped. Preserve its folder + members across reconnects even when the first
-			// joined dimension is not Overworld (Hoplite lobby/custom dimensions), otherwise manual Sync responders
-			// can incorrectly believe "Party Link is empty" and wipe peers.
-			com.wwaypoints.client.PartyLinkSync.PartyLinkDimensionOverlay partyOverlay = null;
-			try {
-				if (partyLinkSync != null && partyLinkSync.isSessionActive()) {
-					partyOverlay = partyLinkSync.captureOverlayForDimensionSwap(waypointManager);
-				}
-			} catch (Throwable t) {
-			}
-
 			String resolvedWorldId = resolveWorldId(client);
 			String legacyWorldId = resolveLegacyWorldId(client);
 			currentWorldId = resolvedWorldId;
@@ -1401,13 +1282,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			WaypointStorage.setActiveLocation(resolveWorldLocation(client, resolvedWorldId));
 			LabelPresetStore.ensureLoaded();
 			menuDimensionOverrideActive = false;
-			partyLinkSync.onWorldJoin(client);
-			// If onWorldJoin stopped the session because we joined a different server, the captured
-			// overlay belongs to the previous server's Party Link and must not be merged into the
-			// new server's waypoints — otherwise party-linked items leak across servers.
-			if (partyOverlay != null && !partyLinkSync.isSessionActive()) {
-				partyOverlay = null;
-			}
 			clearQuickWaypointSessionCache();
 			lastPlayerDead = false;
 			lastDeathScreenOpen = false;
@@ -1450,31 +1324,22 @@ public class wWaypointsClient implements ClientModInitializer {
 				}
 			}
 			applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
-			java.util.List<com.wwaypoints.client.Waypoint> mergedWaypoints = new java.util.ArrayList<>(loaded.waypoints());
-			java.util.Map<String, com.wwaypoints.client.TrapData> mergedTraps = new java.util.HashMap<>(loaded.trapsById());
-			java.util.Map<String, com.wwaypoints.client.ClumpData> mergedClumps = new java.util.HashMap<>(loaded.clumpsById());
-			java.util.Map<String, com.wwaypoints.client.GroupData> mergedGroups = new java.util.HashMap<>(loaded.groupsById());
-			java.util.Map<String, com.wwaypoints.client.FolderData> mergedFolders = new java.util.HashMap<>(loaded.foldersById());
-			try {
-				if (partyLinkSync != null) {
-					partyLinkSync.mergeOverlayIntoLoadedForDimensionSwap(partyOverlay, mergedWaypoints, mergedTraps, mergedClumps, mergedGroups, mergedFolders);
-				}
-			} catch (Throwable t) {
-			}
-			waypointManager.replaceAll(mergedWaypoints, mergedTraps, mergedClumps, mergedGroups, mergedFolders);
+			waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 			sanitizeWaypointMenuNavigationForCurrentContext();
 			migrateLegacyRenderThroughWallsDefaults();
 			sanitizeLoadedWaypoints();
 			WwConfig cfg = getConfig();
-			syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
-			partyLinkSync.onWaypointsLoadedAfterJoin(client);
+			boolean folderChanged = syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
+			folderChanged |= syncHopliteFolderInManager(waypointManager, true);
+			if (folderChanged) {
+				saveWaypoints();
+			}
 			// Persist any on-load cleanup (e.g., removing legacy trap entries).
 			saveWaypoints();
 		});
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			saveWaypoints();
-			partyLinkSync.onWorldDisconnect();
 			clearQuickWaypointSessionCache();
 			lastPlayerDead = false;
 			lastDeathScreenOpen = false;
@@ -1663,7 +1528,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		Waypoint latest = null;
 		for (int i = deaths.size() - 1; i >= 0; i--) {
 			Waypoint wp = deaths.get(i);
-			if (wp != null && LATEST_DEATH_WAYPOINT_NAME.equals(wp.getName())) {
+			if (wp != null && isLatestDeathWaypointName(wp.getName())) {
 				latest = wp;
 				break;
 			}
@@ -2046,7 +1911,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			for (Waypoint wp : waypointManager.getInternal()) {
 				if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
 				if (!isDeathWaypointLike(wp)) continue;
-				if (!LATEST_DEATH_WAYPOINT_NAME.equals(wp.getName())) continue;
+				if (!isLatestDeathWaypointName(wp.getName())) continue;
 				latest = wp;
 				break;
 			}
@@ -2057,7 +1922,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				return;
 			}
 			latest.setPosition(targetPos);
-			applyDeathWaypointStyle(latest, LATEST_DEATH_WAYPOINT_NAME);
+			applyDeathWaypointStyle(latest, deathWaypointDisplayName("Latest", 1));
 			syncDeathsFolderInManager(waypointManager, true);
 			saveWaypoints();
 			return;
@@ -2070,7 +1935,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		for (Waypoint wp : mgr.getInternal()) {
 			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
 			if (!isDeathWaypointLike(wp)) continue;
-			if (!LATEST_DEATH_WAYPOINT_NAME.equals(wp.getName())) continue;
+			if (!isLatestDeathWaypointName(wp.getName())) continue;
 			latest = wp;
 			break;
 		}
@@ -2081,7 +1946,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		latest.setPosition(targetPos);
-		applyDeathWaypointStyle(latest, LATEST_DEATH_WAYPOINT_NAME);
+		applyDeathWaypointStyle(latest, deathWaypointDisplayName("Latest", 1));
 		syncDeathsFolderInManager(mgr, true);
 		WaypointStorage.saveByDimensionId(
 			currentWorldId,
@@ -2110,7 +1975,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				if (waypointManager.isOccupied(pos)) {
 					return;
 				}
-				target = waypointManager.createWaypoint(pos, LATEST_DEATH_WAYPOINT_NAME, DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+				target = waypointManager.createWaypoint(pos, deathWaypointDisplayName("Latest", 1), DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
 			} else if (existing.getType() == Waypoint.Type.NORMAL && isDeathWaypointLike(existing)) {
 				target = existing;
 			} else {
@@ -2118,7 +1983,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 
 			renameDeathWaypointsToOld(waypointManager);
-			applyDeathWaypointStyle(target, LATEST_DEATH_WAYPOINT_NAME);
+			applyDeathWaypointStyle(target, deathWaypointDisplayName("Latest", 1));
 			trimDeathWaypointsToLimit(waypointManager, deathWaypointLimit(getConfig()));
 			syncDeathsFolderInManager(waypointManager, true);
 			saveWaypoints();
@@ -2135,7 +2000,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			if (mgr.isOccupied(pos)) {
 				return;
 			}
-			target = mgr.createWaypoint(pos, LATEST_DEATH_WAYPOINT_NAME, DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+			target = mgr.createWaypoint(pos, deathWaypointDisplayName("Latest", 1), DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
 		} else if (existing.getType() == Waypoint.Type.NORMAL && isDeathWaypointLike(existing)) {
 			target = existing;
 		} else {
@@ -2143,7 +2008,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 
 		renameDeathWaypointsToOld(mgr);
-		applyDeathWaypointStyle(target, LATEST_DEATH_WAYPOINT_NAME);
+		applyDeathWaypointStyle(target, deathWaypointDisplayName("Latest", 1));
 		trimDeathWaypointsToLimit(mgr, deathWaypointLimit(getConfig()));
 		syncDeathsFolderInManager(mgr, true);
 		WaypointStorage.saveByDimensionId(
@@ -2169,6 +2034,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return false;
 		}
 		boolean changed = false;
+		int deathNumber = 2;
 		for (Waypoint wp : internal) {
 			if (wp == null || wp.getType() != Waypoint.Type.NORMAL || !isDeathWaypointLike(wp)) {
 				continue;
@@ -2177,12 +2043,121 @@ public class wWaypointsClient implements ClientModInitializer {
 				wp.setDeathWaypoint(true);
 				changed = true;
 			}
-			if (!OLD_DEATH_WAYPOINT_NAME.equals(wp.getName())) {
-				wp.setName(OLD_DEATH_WAYPOINT_NAME);
+			String oldName = deathWaypointDisplayName("Old", deathNumber++);
+			if (!oldName.equals(wp.getName())) {
+				wp.setName(oldName);
 				changed = true;
 			}
 		}
 		return changed;
+	}
+
+	public static boolean isSystemHopliteFolder(Waypoint waypoint) {
+		return waypoint != null
+			&& waypoint.getType() == Waypoint.Type.FOLDER
+			&& (HOPLITE_FOLDER_NAME.equals(waypoint.getName()) || HOPLITE_FOLDER_ICON_ID.equals(waypoint.getIconId()));
+	}
+
+	private static boolean syncHopliteFolderInManager(WaypointManager mgr, boolean enabled) {
+		if (mgr == null) return false;
+		java.util.ArrayList<Waypoint> hoplite = new java.util.ArrayList<>();
+		for (Waypoint wp : mgr.getInternal()) {
+			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
+			if (wp.isAutoSupplyDrop() || wp.isAutoPickWaypoint() || isAutoPickWaypoint(wp)) {
+				hoplite.add(wp);
+			}
+		}
+
+		Waypoint folder = null;
+		for (Waypoint wp : mgr.getWaypoints()) {
+			if (isSystemHopliteFolder(wp)) {
+				folder = wp;
+				break;
+			}
+		}
+
+		if (!enabled || hoplite.isEmpty()) {
+			if (folder == null) return false;
+			mgr.removeWaypoint(folder);
+			return true;
+		}
+
+		boolean changed = false;
+		if (folder == null) {
+			folder = mgr.createEmptyFolder(HOPLITE_FOLDER_NAME, HOPLITE_FOLDER_COLOR);
+			folder.setIconId(HOPLITE_FOLDER_ICON_ID);
+			changed = true;
+		} else {
+			if (!HOPLITE_FOLDER_NAME.equals(folder.getName())) {
+				folder.setName(HOPLITE_FOLDER_NAME);
+				changed = true;
+			}
+			if (!HOPLITE_FOLDER_ICON_ID.equals(folder.getIconId())) {
+				folder.setIconId(HOPLITE_FOLDER_ICON_ID);
+				changed = true;
+			}
+			if ((folder.getColor() & 0xFFFFFF) != (HOPLITE_FOLDER_COLOR & 0xFFFFFF)) {
+				folder.setColor(HOPLITE_FOLDER_COLOR);
+				changed = true;
+			}
+		}
+		if (folder.hasSourcePresetId() || folder.hasLabelComposition() || folder.hasLabelGlobals()) {
+			folder.clearSourcePresetId();
+			folder.clearLabelComposition();
+			folder.clearLabelGlobals();
+			folder.setLabelType(Waypoint.LabelType.TEXT);
+			changed = true;
+		}
+
+		FolderData data = mgr.getFolderData(folder.getId());
+		if (data != null) {
+			for (String memberId : new java.util.ArrayList<>(data.getMemberIds())) {
+				if (memberId == null) continue;
+				Waypoint member = mgr.getById(memberId);
+				if (member == null || member.getType() != Waypoint.Type.NORMAL || !(member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || isAutoPickWaypoint(member))) {
+					mgr.removeWaypointFromFolder(memberId);
+					changed = true;
+				}
+			}
+		}
+
+		for (Waypoint wp : hoplite) {
+			if (wp == null) continue;
+			if (!folder.getId().equals(mgr.getFolderIdForWaypoint(wp.getId()))) {
+				mgr.addMemberToFolder(folder, wp);
+				changed = true;
+			}
+		}
+
+		return changed;
+	}
+
+	public static void syncHopliteFolderStateNow() {
+		WwConfig cfg = getConfig();
+		if (cfg == null || currentWorldId == null || currentWorldId.isBlank()) {
+			return;
+		}
+		if (syncHopliteFolderInManager(waypointManager, true)) {
+			saveWaypoints();
+		}
+	}
+
+	private static boolean isLatestDeathWaypointName(String name) {
+		return LATEST_DEATH_WAYPOINT_NAME.equals(name) || deathWaypointDisplayName("Latest", 1).equals(name);
+	}
+
+	private static String deathWaypointDisplayName(String status, int number) {
+		WwConfig cfg = getConfig();
+		WwConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
+		String template = a != null ? a.waypointName : null;
+		if (template == null || template.isBlank()) {
+			template = DEFAULT_DEATH_WAYPOINT_NAME_TEMPLATE;
+		}
+		String resolvedStatus = status != null && !status.isBlank() ? status : "Death";
+		int resolvedNumber = Math.max(1, number);
+		return template
+			.replace("<status>", resolvedStatus)
+			.replace("<#>", Integer.toString(resolvedNumber));
 	}
 
 	private static void applyDeathWaypointStyle(Waypoint waypoint, String name) {
@@ -2323,59 +2298,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		String dimId = canonicalizeDimensionId(activeDimensionId);
-		boolean overworldLike = "minecraft:overworld".equals(dimId);
-
-		// Party Link scope is effectively global for the session. If we persist it into Nether/End files,
-		// stopping Party Link in Overworld would still leave it behind in those dimension files and it would
-		// reappear when switching dimensions. So: never write Party Link folder contents into non-Overworld saves.
-		if (!overworldLike && partyLinkSync != null) {
-			try {
-				PartyLinkSync.PartyLinkDimensionOverlay overlay = partyLinkSync.captureOverlayForDimensionSwap(waypointManager);
-				java.util.Set<String> removeIds = new java.util.HashSet<>();
-				if (overlay != null) {
-					for (com.wwaypoints.client.Waypoint wp : overlay.waypoints) {
-						if (wp != null && wp.getId() != null) {
-							removeIds.add(wp.getId());
-						}
-					}
-					removeIds.addAll(overlay.trapsById.keySet());
-					removeIds.addAll(overlay.clumpsById.keySet());
-					removeIds.addAll(overlay.groupsById.keySet());
-					removeIds.addAll(overlay.foldersById.keySet());
-				}
-				if (!removeIds.isEmpty()) {
-					java.util.List<com.wwaypoints.client.Waypoint> filteredWaypoints = new java.util.ArrayList<>();
-					for (com.wwaypoints.client.Waypoint wp : waypointManager.getInternal()) {
-						if (wp == null || wp.getId() == null || !removeIds.contains(wp.getId())) {
-							filteredWaypoints.add(wp);
-						}
-					}
-					java.util.Map<String, com.wwaypoints.client.TrapData> filteredTraps = new java.util.HashMap<>(waypointManager.getTrapsByIdInternal());
-					java.util.Map<String, com.wwaypoints.client.ClumpData> filteredClumps = new java.util.HashMap<>(waypointManager.getClumpsByIdInternal());
-					java.util.Map<String, com.wwaypoints.client.GroupData> filteredGroups = new java.util.HashMap<>(waypointManager.getGroupsByIdInternal());
-					java.util.Map<String, com.wwaypoints.client.FolderData> filteredFolders = new java.util.HashMap<>(waypointManager.getFoldersByIdInternal());
-					filteredTraps.entrySet().removeIf(e -> e != null && removeIds.contains(e.getKey()));
-					filteredClumps.entrySet().removeIf(e -> e != null && removeIds.contains(e.getKey()));
-					filteredGroups.entrySet().removeIf(e -> e != null && removeIds.contains(e.getKey()));
-					filteredFolders.entrySet().removeIf(e -> e != null && removeIds.contains(e.getKey()));
-
-					WaypointStorage.saveByDimensionId(
-						currentWorldId,
-						dimId,
-						filteredWaypoints,
-						filteredTraps,
-						filteredClumps,
-						filteredGroups,
-						filteredFolders,
-						getFoldedGroupIdsForCurrentContext(),
-						getFoldedFolderIdsForCurrentContext(),
-						getWaypointMenuNavigationForCurrentContext().stack()
-					);
-					return;
-				}
-			} catch (Throwable t) {
-			}
-		}
 
 		WaypointStorage.saveByDimensionId(
 			currentWorldId,
@@ -2405,7 +2327,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
 		WwConfig cfg = getConfig();
-		if (resolvedPendingBlockIcons || syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints)) {
+		boolean syncedSystemFolders = syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
+		syncedSystemFolders |= syncHopliteFolderInManager(waypointManager, true);
+		if (resolvedPendingBlockIcons || syncedSystemFolders) {
 			saveWaypoints();
 		}
 	}
@@ -2483,6 +2407,14 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (group.hasOutlineThicknessOverride()) g.outlineThicknessOverride = group.getOutlineThicknessOverride();
 		if (group.hasIconScaleOverride()) g.iconScaleOverride = group.getIconScaleOverride();
 		if (group.hasShowDistanceOverride()) g.showDistanceOverride = group.getShowDistanceOverride();
+		if (group.hasLabelFadeRangeOverride()) {
+			g.labelFadeStartBlocksOverride = group.getLabelFadeStartBlocksOverride();
+			g.labelFadeEndBlocksOverride = group.getLabelFadeEndBlocksOverride();
+		}
+		g.sourcePresetId = group.getSourcePresetId();
+		g.labelComposition = com.wwaypoints.client.label.compose.LabelCompositions.deepCopy(group.getLabelComposition());
+		g.labelGlobals = com.wwaypoints.client.label.preset.LabelGlobals.copy(group.getLabelGlobals());
+		g.pendingBlockIconResolution = group.hasPendingBlockIconResolution();
 		t.group = g;
 
 		List<WaypointTemplates.Member> members = new ArrayList<>();
@@ -2513,6 +2445,14 @@ public class wWaypointsClient implements ClientModInitializer {
 			if (wp.hasOutlineThicknessOverride()) m.outlineThicknessOverride = wp.getOutlineThicknessOverride();
 			if (wp.hasIconScaleOverride()) m.iconScaleOverride = wp.getIconScaleOverride();
 			if (wp.hasShowDistanceOverride()) m.showDistanceOverride = wp.getShowDistanceOverride();
+			if (wp.hasLabelFadeRangeOverride()) {
+				m.labelFadeStartBlocksOverride = wp.getLabelFadeStartBlocksOverride();
+				m.labelFadeEndBlocksOverride = wp.getLabelFadeEndBlocksOverride();
+			}
+			m.sourcePresetId = wp.getSourcePresetId();
+			m.labelComposition = com.wwaypoints.client.label.compose.LabelCompositions.deepCopy(wp.getLabelComposition());
+			m.labelGlobals = com.wwaypoints.client.label.preset.LabelGlobals.copy(wp.getLabelGlobals());
+			m.pendingBlockIconResolution = wp.hasPendingBlockIconResolution();
 
 			if (wp.getType() == Waypoint.Type.CLUMP) {
 				ClumpData cd = waypointManager.getClumpData(wp.getId());
@@ -2560,7 +2500,7 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		String groupName = WaypointTemplates.uniqueGroupNameForApply(waypointManager, template.name);
 		WaypointTemplates.Group tg = template.group;
-		boolean applyAsFolder = tg != null && !tg.collapsed;
+		boolean applyAsFolder = false;
 		Waypoint container = applyAsFolder
 			? waypointManager.createEmptyFolder(groupName, tg.colorRgb)
 			: waypointManager.createEmptyGroup(groupName, applyAnchorPos, tg.colorRgb);
@@ -2589,6 +2529,10 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (tg.outlineThicknessOverride != null) container.setOutlineThicknessOverride(tg.outlineThicknessOverride);
 		if (tg.iconScaleOverride != null) container.setIconScaleOverride(tg.iconScaleOverride);
 		if (tg.showDistanceOverride != null) container.setShowDistanceOverride(tg.showDistanceOverride);
+		if (tg.labelFadeStartBlocksOverride != null && tg.labelFadeEndBlocksOverride != null) {
+			container.setLabelFadeRangeOverride(tg.labelFadeStartBlocksOverride, tg.labelFadeEndBlocksOverride);
+		}
+		applyTemplateLabelStyle(container, tg.sourcePresetId, tg.labelComposition, tg.labelGlobals, tg.pendingBlockIconResolution);
 
 		for (WaypointTemplates.Member m : template.members) {
 			if (m == null) continue;
@@ -2623,6 +2567,10 @@ public class wWaypointsClient implements ClientModInitializer {
 				if (m.iconScaleOverride != null) wp.setIconScaleOverride(m.iconScaleOverride);
 				if (m.showDistanceOverride != null) wp.setShowDistanceOverride(m.showDistanceOverride);
 				if (m.renderThroughWallsOverride != null) wp.setRenderThroughWallsOverride(m.renderThroughWallsOverride);
+				if (m.labelFadeStartBlocksOverride != null && m.labelFadeEndBlocksOverride != null) {
+					wp.setLabelFadeRangeOverride(m.labelFadeStartBlocksOverride, m.labelFadeEndBlocksOverride);
+				}
+				applyTemplateLabelStyle(wp, m.sourcePresetId, m.labelComposition, m.labelGlobals, m.pendingBlockIconResolution);
 
 				ClumpData cd = waypointManager.getClumpData(wp.getId());
 				if (cd != null) {
@@ -2685,6 +2633,10 @@ public class wWaypointsClient implements ClientModInitializer {
 			if (m.iconScaleOverride != null) wp.setIconScaleOverride(m.iconScaleOverride);
 			if (m.showDistanceOverride != null) wp.setShowDistanceOverride(m.showDistanceOverride);
 			if (m.renderThroughWallsOverride != null) wp.setRenderThroughWallsOverride(m.renderThroughWallsOverride);
+			if (m.labelFadeStartBlocksOverride != null && m.labelFadeEndBlocksOverride != null) {
+				wp.setLabelFadeRangeOverride(m.labelFadeStartBlocksOverride, m.labelFadeEndBlocksOverride);
+			}
+			applyTemplateLabelStyle(wp, m.sourcePresetId, m.labelComposition, m.labelGlobals, m.pendingBlockIconResolution);
 
 			if (applyAsFolder) {
 				waypointManager.addMemberToFolder(container, wp);
@@ -2695,6 +2647,29 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		saveWaypoints();
 		return true;
+	}
+
+	private static void applyTemplateLabelStyle(
+		Waypoint waypoint,
+		String sourcePresetId,
+		com.wwaypoints.client.label.compose.LabelComposition labelComposition,
+		com.wwaypoints.client.label.preset.LabelGlobals labelGlobals,
+		boolean pendingBlockIconResolution
+	) {
+		if (waypoint == null) return;
+		if (sourcePresetId != null && !sourcePresetId.isBlank()) {
+			waypoint.setSourcePresetId(sourcePresetId);
+			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		}
+		if (labelComposition != null) {
+			waypoint.setLabelComposition(com.wwaypoints.client.label.compose.LabelCompositions.deepCopy(labelComposition));
+			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		}
+		if (labelGlobals != null) {
+			waypoint.setLabelGlobals(com.wwaypoints.client.label.preset.LabelGlobals.copy(labelGlobals));
+			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		}
+		waypoint.setPendingBlockIconResolution(pendingBlockIconResolution);
 	}
 
 	private static boolean hasTemplatePlacementCollision(WaypointTemplates.Template template, BlockPos applyAnchorPos, int turns) {
@@ -2913,10 +2888,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	public static void resetConfigToDefaults() {
 		config = WwConfigStorage.createDefaultConfig();
 		resetModKeyMappingsToDefaults();
-		Minecraft mc = Minecraft.getInstance();
-		if (mc != null && !config.partyLinkEnabled) {
-			partyLinkSync.stopSession(mc);
-		}
 		syncDeathWaypointsHiddenStateAfterToggle(config.deathWaypoints);
 		com.wwaypoints.render.WaypointOverlayLabelRenderer.clearSpriteCache();
 		saveConfig();
@@ -3027,18 +2998,22 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (waypoint == null) {
 			return;
 		}
+		if (waypoint.getType() == Waypoint.Type.FOLDER) {
+			waypoint.clearSourcePresetId();
+			waypoint.clearLabelComposition();
+			waypoint.clearLabelGlobals();
+			return;
+		}
 		WwConfig cfg = getConfig();
 		WwConfig.TypeDefaults defaults = null;
 		if (cfg != null) {
-			if (waypoint.getType() == Waypoint.Type.CLUMP) defaults = cfg.clumpDefaults;
-			else if (waypoint.getType() == Waypoint.Type.GROUP) defaults = cfg.groupDefaults;
-			else defaults = cfg.singleWaypointDefaults;
+			defaults = cfg.singleWaypointDefaults;
 		}
 		if (defaults == null) {
 			defaults = new WwConfig.TypeDefaults();
 		}
 
-		Waypoint.DisplayMode dm = defaults.displayMode != null ? defaults.displayMode : Waypoint.DisplayMode.BOTH;
+		Waypoint.DisplayMode dm = defaults.hiddenLabel ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
 		waypoint.setDisplayMode(dm);
 
 		boolean useLabelStylistDefaults = cfg != null && defaults != null && !defaults.overrideLabelStylist;
@@ -3130,11 +3105,12 @@ public class wWaypointsClient implements ClientModInitializer {
 			&& com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) != null
 			&& waypoint.getType() != Waypoint.Type.TRAP
 			&& waypoint.getType() != Waypoint.Type.FOLDER) {
+			boolean blockRender = com.wwaypoints.client.label.preset.LabelPresetStore.blockRenderForPresetId(presetId);
 			waypoint.setSourcePresetId(presetId);
 			waypoint.clearLabelComposition();
 			waypoint.clearLabelGlobals();
 			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-			waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
+			waypoint.setDisplayMode(defaults.hiddenLabel ? Waypoint.DisplayMode.BLOCK_ONLY : (blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY));
 		}
 	}
 
@@ -3215,34 +3191,12 @@ public class wWaypointsClient implements ClientModInitializer {
 		// Persist the current active dimension before swapping.
 		saveWaypoints();
 
-		// Party Link is session-scoped and must survive Hoplite lobby/dimension swaps. Capture the Party Link folder
-		// state from the outgoing dimension and overlay it into the incoming dimension load so we never "drop to empty"
-		// and broadcast mass deletes/clears to peers.
-		PartyLinkSync.PartyLinkDimensionOverlay partyOverlay = null;
-		try {
-			if (partyLinkSync != null && partyLinkSync.isSessionActive()) {
-				partyOverlay = partyLinkSync.captureOverlayForDimensionSwap(waypointManager);
-			}
-		} catch (Throwable t) {
-		}
-
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, canonical);
 		// Update activeDimensionId before any "current context" operations (folded state, navigation sanitization).
 		// Otherwise, we'll accidentally sanitize the wrong context against the newly loaded manager.
 		activeDimensionId = canonical;
 		applyFoldedStateFromLoad(currentWorldId, canonical, loaded);
-		java.util.List<com.wwaypoints.client.Waypoint> mergedWaypoints = new java.util.ArrayList<>(loaded.waypoints());
-		java.util.Map<String, com.wwaypoints.client.TrapData> mergedTraps = new java.util.HashMap<>(loaded.trapsById());
-		java.util.Map<String, com.wwaypoints.client.ClumpData> mergedClumps = new java.util.HashMap<>(loaded.clumpsById());
-		java.util.Map<String, com.wwaypoints.client.GroupData> mergedGroups = new java.util.HashMap<>(loaded.groupsById());
-		java.util.Map<String, com.wwaypoints.client.FolderData> mergedFolders = new java.util.HashMap<>(loaded.foldersById());
-		try {
-			if (partyLinkSync != null) {
-				partyLinkSync.mergeOverlayIntoLoadedForDimensionSwap(partyOverlay, mergedWaypoints, mergedTraps, mergedClumps, mergedGroups, mergedFolders);
-			}
-		} catch (Throwable t) {
-		}
-		waypointManager.replaceAll(mergedWaypoints, mergedTraps, mergedClumps, mergedGroups, mergedFolders);
+		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
 		if (resolvedPendingBlockIcons || migrateLegacyRenderThroughWallsDefaults()) {
@@ -3414,25 +3368,10 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (message == null) {
 			return true;
 		}
-		// Game-overlay/actionbar messages are local HUD text (including Party Link progress).
-		// Never feed them into transport parsing or chat suppression.
 		if (overlayMessage) {
 			return true;
 		}
-		partyLinkSync.onIncomingChat(message);
 		WwConfig cfg = getConfig();
-		String suppressionReason = partyLinkSync.classifyPayloadChatLine(message);
-		boolean alwaysSuppress = "transport".equalsIgnoreCase(suppressionReason);
-		boolean hidePayload = alwaysSuppress
-			|| (!suppressionReason.isBlank()
-				&& (cfg == null || !cfg.partyLinkEnabled || cfg.partyLinkHidePayloads));
-		if (hidePayload) {
-			partyLinkSync.logSuppressedChatLine(message.getString(), suppressionReason);
-			return false;
-		}
-		if ((cfg == null || cfg.partyLinkHidePayloads) && !suppressionReason.isBlank()) {
-			partyLinkSync.logLeakedPartyChatLine(message.getString());
-		}
 		String plain = message.getString().trim();
 		ParsedCoords coords = findCoordsInText(plain);
 		boolean autoSupply = cfg != null && cfg.hopliteEnabled && cfg.hopliteAutoSupplyDropWaypoints;
@@ -3734,10 +3673,11 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (waypointManager.isOccupied(pos)) {
 			return;
 		}
-		Waypoint created = waypointManager.createWaypoint(pos, "Supply Drop", HOPLITE_SUPPLY_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+		Waypoint created = waypointManager.createWaypoint(pos, supplyDropDisplayName(nextSupplyDropNumber(waypointManager)), HOPLITE_SUPPLY_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
 		created.setAutoSupplyDrop(true);
 		created.setDeleteOnArrivalOverride(hopliteSupplyDropDeleteOnArrivalDefault());
 		applyHopliteAppearance(created, cfg.hopliteSupplyDropAppearance);
+		syncHopliteFolderInManager(waypointManager, true);
 		saveWaypoints();
 
 		if (mc.player != null) {
@@ -3750,6 +3690,29 @@ public class wWaypointsClient implements ClientModInitializer {
 			} catch (Throwable ignored) {
 			}
 		}
+	}
+
+	private static int nextSupplyDropNumber(WaypointManager mgr) {
+		if (mgr == null || mgr.getInternal() == null) {
+			return 1;
+		}
+		int count = 0;
+		for (Waypoint wp : mgr.getInternal()) {
+			if (wp != null && wp.getType() == Waypoint.Type.NORMAL && wp.isAutoSupplyDrop()) {
+				count++;
+			}
+		}
+		return Math.max(1, count + 1);
+	}
+
+	private static String supplyDropDisplayName(int number) {
+		WwConfig cfg = getConfig();
+		WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
+		String template = a != null ? a.waypointName : null;
+		if (template == null || template.isBlank()) {
+			template = "Supply Drop <#>";
+		}
+		return template.replace("<#>", Integer.toString(Math.max(1, number)));
 	}
 
 	private static void handleAutoPickUse(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult providedHit) {
@@ -3803,6 +3766,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				existing.setDeleteOnArrivalOverride(hopliteAutoPickDeleteOnArrivalDefault());
 			}
 			applyHopliteAppearance(existing, getConfig().hopliteAutoPickAppearance);
+			syncHopliteFolderInManager(waypointManager, true);
 			saveWaypoints();
 			lastAutoPickCreatedAtMs = now;
 			return;
@@ -3815,6 +3779,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		created.setAutoPickWaypoint(true);
 		created.setDeleteOnArrivalOverride(hopliteAutoPickDeleteOnArrivalDefault());
 		applyHopliteAppearance(created, getConfig().hopliteAutoPickAppearance);
+		syncHopliteFolderInManager(waypointManager, true);
 		saveWaypoints();
 		lastAutoPickWaypointId = created.getId();
 		lastAutoPickCreatedAtMs = now;
@@ -3836,6 +3801,22 @@ public class wWaypointsClient implements ClientModInitializer {
 		waypoint.clearSourcePresetId();
 		waypoint.clearLabelComposition();
 		waypoint.clearLabelGlobals();
+		boolean specialLabelEditorStyle = waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || isAutoPickWaypoint(waypoint);
+		if (specialLabelEditorStyle && a.labelComposition != null) {
+			if (!waypoint.hasLabelComposition() || LabelCompositions.equals(waypoint.getLabelComposition(), a.labelComposition)) {
+				waypoint.clearLabelComposition();
+			}
+			if (!waypoint.hasLabelGlobals() || com.wwaypoints.client.label.preset.LabelGlobals.equals(waypoint.getLabelGlobals(), a.labelGlobals)) {
+				waypoint.clearLabelGlobals();
+			}
+			lt = Waypoint.LabelType.STYLIST;
+		} else if (a.labelComposition != null) {
+			waypoint.setLabelComposition(LabelCompositions.deepCopy(a.labelComposition));
+			if (a.labelGlobals != null) {
+				waypoint.setLabelGlobals(com.wwaypoints.client.label.preset.LabelGlobals.copy(a.labelGlobals));
+			}
+			lt = Waypoint.LabelType.STYLIST;
+		}
 		if (dm.includesLabel()) {
 			waypoint.setLabelType(lt);
 			waypoint.setShowDistanceOverride(a.showDistance);
@@ -3849,13 +3830,14 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (waypoint.getLabelType() == Waypoint.LabelType.ICON) {
 			waypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
 		}
-
-		WwConfig.DefaultColorRule rule = a.colorRule != null ? a.colorRule : WwConfig.DefaultColorRule.FIXED;
-		switch (rule) {
-			case FIXED -> waypoint.setColor(a.fixedColorRgb);
-			case RANDOM -> waypoint.setColor(pickNewWaypointColor(waypoint.getType()));
-			case INHERIT -> waypoint.setColor(a.fixedColorRgb);
+		if (waypoint.getLabelType() == Waypoint.LabelType.STYLIST && a.labelComposition != null && a.labelComposition.icon != null) {
+			IconElement icon = a.labelComposition.icon;
+			if (icon.source == IconElement.Source.BLOCK && icon.iconId != null && !icon.iconId.isBlank()) {
+				waypoint.setIconId(icon.iconId);
+			}
 		}
+
+		waypoint.setColor(a.fixedColorRgb);
 
 		waypoint.setRenderThroughWallsOverride(a.blockThroughWalls);
 		if (a.outlineOpacityPercent >= 0) waypoint.setOutlineOpacityPercentOverride(a.outlineOpacityPercent); else waypoint.clearOutlineOpacityPercentOverride();
@@ -4608,69 +4590,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (mc.gui != null && mc.gui.getChat() != null) {
 			mc.gui.getChat().addMessage(message);
 		}
-	}
-
-	private static void openPartyLinkEnablePrompt() {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null) {
-			return;
-		}
-		Screen parent = mc.screen;
-		mc.setScreen(new PartyLinkEnableConfirmScreen(parent, () -> {
-			WwConfig cfg = getConfig();
-			if (cfg != null && !cfg.partyLinkEnabled) {
-				cfg.partyLinkEnabled = true;
-				saveConfig();
-			}
-			partyLinkSync.startSession(Minecraft.getInstance());
-		}));
-	}
-
-	private static void autoSavePartyLinkDebugLogs(Minecraft client) {
-		if (client == null || client.player == null) {
-			return;
-		}
-		WwConfig cfg = getConfig();
-		if (cfg == null || !cfg.hopliteEnabled || !cfg.partyLinkEnabled) {
-			return;
-		}
-		long now = System.currentTimeMillis();
-		if (now - lastPartyLinkAutoLogAtMs < PARTY_LINK_AUTO_LOG_INTERVAL_MS) {
-			return;
-		}
-		lastPartyLinkAutoLogAtMs = now;
-		String playerTag = sanitizeDebugFilePart(client.player.getName().getString());
-		StringBuilder merged = new StringBuilder(8192);
-		merged.append("=== Runtime ===\n");
-		merged.append(partyLinkSync.buildDebugReport1() != null ? partyLinkSync.buildDebugReport1() : "");
-		merged.append("\n\n=== Snapshot ===\n");
-		merged.append(partyLinkSync.buildDebugReport2() != null ? partyLinkSync.buildDebugReport2() : "");
-		merged.append('\n');
-		writePartyLinkDebugSnapshot(client, "party-link-" + playerTag + "-latest.log", merged.toString());
-	}
-
-	private static void writePartyLinkDebugSnapshot(Minecraft client, String fileName, String body) {
-		if (fileName == null || fileName.isBlank()) {
-			return;
-		}
-		try {
-			Path gameDir = (client != null && client.gameDirectory != null)
-				? client.gameDirectory.toPath()
-				: Path.of(".");
-			Path logDir = gameDir.resolve("wWaypoints").resolve("party-link");
-			Files.createDirectories(logDir);
-			Path out = logDir.resolve(fileName);
-			Files.writeString(out, body != null ? body : "", StandardCharsets.UTF_8);
-		} catch (Exception ignored) {
-		}
-	}
-
-	private static String sanitizeDebugFilePart(String raw) {
-		if (raw == null || raw.isBlank()) {
-			return "client";
-		}
-		String cleaned = raw.replaceAll("[^A-Za-z0-9._-]", "_");
-		return cleaned.isBlank() ? "client" : cleaned;
 	}
 
 	private static Component onOffLine(String label, boolean enabled) {

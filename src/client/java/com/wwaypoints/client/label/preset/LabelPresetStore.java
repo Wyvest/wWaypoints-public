@@ -57,6 +57,10 @@ public final class LabelPresetStore {
 		return WwPaths.configDir().resolve("wwaypoints_label_presets.json");
 	}
 
+	private static Path getLegacyPath() {
+		return WwPaths.legacyConfigDir().resolve("wwaypoints_label_presets.json");
+	}
+
 	/** Loads from disk if not already loaded. Bootstraps default built-ins on first run. */
 	public static synchronized void ensureLoaded() {
 		if (loaded) return;
@@ -64,15 +68,24 @@ public final class LabelPresetStore {
 		MY_PRESETS.clear();
 
 		Path path = getPath();
-		if (Files.exists(path)) {
-			try (BufferedReader reader = Files.newBufferedReader(path)) {
+		Path readPath = path;
+		boolean loadedFromLegacyPath = false;
+		if (!Files.exists(readPath)) {
+			Path legacyPath = getLegacyPath();
+			if (Files.exists(legacyPath)) {
+				readPath = legacyPath;
+				loadedFromLegacyPath = true;
+			}
+		}
+		if (Files.exists(readPath)) {
+			try (BufferedReader reader = Files.newBufferedReader(readPath)) {
 				JsonElement root = GSON.fromJson(reader, JsonElement.class);
 				if (root != null && root.isJsonObject()) {
 					readFromJson(root.getAsJsonObject());
 				}
 			} catch (Exception e) {
-				LOGGER.warn("Failed to read label presets file {}", path, e);
-				Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
+				LOGGER.warn("Failed to read label presets file {}", readPath, e);
+				Path bak = readPath.resolveSibling(readPath.getFileName().toString() + ".bak");
 				if (Files.exists(bak)) {
 					try (BufferedReader reader = Files.newBufferedReader(bak)) {
 						JsonElement root = GSON.fromJson(reader, JsonElement.class);
@@ -108,7 +121,7 @@ public final class LabelPresetStore {
 		if (ensureAtLeastOneVisible()) {
 			migrated = true;
 		}
-		if (migrated) save();
+		if (migrated || loadedFromLegacyPath) save();
 	}
 
 	/**
@@ -807,10 +820,16 @@ public final class LabelPresetStore {
 		}
 		try {
 			Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} catch (IOException ignored) {
+		} catch (IOException atomicMoveError) {
 			try {
 				Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
-			} catch (IOException ignored2) {
+			} catch (IOException moveError) {
+				LOGGER.warn("Failed to move label presets save from {} to {}", tmp, path, moveError);
+				try {
+					Files.deleteIfExists(tmp);
+				} catch (IOException cleanupError) {
+					LOGGER.warn("Failed to clean up temporary label presets file {}", tmp, cleanupError);
+				}
 			}
 		}
 	}

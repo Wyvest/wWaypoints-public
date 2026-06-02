@@ -32,6 +32,7 @@ public final class IconPickerScreen extends Screen {
 	private final Screen parent;
 	private final Consumer<String> onSelect;
 	private final boolean returnToCreateMode;
+	private final String currentSelectedId;
 	private final String returnSelectedId;
 
 	private EditBox searchBox;
@@ -68,10 +69,15 @@ public final class IconPickerScreen extends Screen {
 	private record Entry(String id, String displayNameLower, String searchLower, ItemStack stack) {}
 
 	public IconPickerScreen(Screen parent, Consumer<String> onSelect, boolean returnToCreateMode, String returnSelectedId) {
+		this(parent, onSelect, returnToCreateMode, returnSelectedId, returnSelectedId);
+	}
+
+	public IconPickerScreen(Screen parent, Consumer<String> onSelect, boolean returnToCreateMode, String currentSelectedId, String returnSelectedId) {
 		super(Component.literal("Choose Icon"));
 		this.parent = parent;
 		this.onSelect = onSelect;
 		this.returnToCreateMode = returnToCreateMode;
+		this.currentSelectedId = currentSelectedId;
 		this.returnSelectedId = returnSelectedId;
 	}
 
@@ -453,6 +459,10 @@ public final class IconPickerScreen extends Screen {
 			boolean pinned = pinnedSet.contains(e.id);
 			if (pinned) {
 				guiGraphics.renderOutline(x + 1, y + 1, cell - 2, cell - 2, 0xFFE7C14D);
+			}
+			if (e.id.equals(currentSelectedId)) {
+				guiGraphics.renderOutline(x, y, cell, cell, 0xFFFFFFFF);
+				guiGraphics.renderOutline(x + 1, y + 1, cell - 2, cell - 2, 0xFF111111);
 			}
 			if (i == hoverIdx) {
 				guiGraphics.fill(x, y, x + cell, y + cell, 0x204C9AFF);

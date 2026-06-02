@@ -93,7 +93,7 @@ import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 @Environment(EnvType.CLIENT)
-public class WwSettingsScreen extends Screen {
+public class WwSettingsScreen extends Screen implements PresetLibraryScreen.PresetLibraryParent {
    private static final Gson COMPOSER_UNDO_GSON = new Gson();
    private static final int COMPOSER_UNDO_LIMIT = 80;
    private static final float COMPOSER_ELEMENT_SCALE_MAX = 2.0F;
@@ -4657,6 +4657,19 @@ public class WwSettingsScreen extends Screen {
       }
    }
 
+   @Override
+   public void onPresetLibraryClosed() {
+      LabelPresetStore.ensureLoaded();
+      if (this.detachedStylistActive()) {
+         Waypoint waypoint = this.detachedStylistWaypoint;
+         this.activeLabelPreset = waypoint != null && waypoint.hasSourcePresetId()
+            ? LabelPresetStore.findById(waypoint.getSourcePresetId())
+            : this.activeLabelPreset;
+         return;
+      }
+      this.syncActiveLabelPresetIntoConfig();
+   }
+
    private void prepareDetachedStylistConfig() {
       WwConfig cfg = wWaypointsClient.getConfig();
       Waypoint waypoint = this.detachedStylistWaypoint;
@@ -4751,6 +4764,40 @@ public class WwSettingsScreen extends Screen {
          if (!this.detachedWaypointElementMatchesPreset(kind)) return false;
       }
       return true;
+   }
+
+   private boolean primaryComposerSelectionMatchesPresetOrigin(LabelComposition comp) {
+      LabelPreset preset = this.activeLabelPreset;
+      if (preset == null || !preset.isBuiltIn() || comp == null) {
+         return false;
+      }
+      LabelComposition source = this.resetSourceCompositionForPreset(preset);
+      if (source == null) {
+         return false;
+      }
+      if (this.composerSelection.isEmpty()) {
+         return LabelCompositions.equals(comp, source);
+      }
+      for (String kind : this.composerSelection) {
+         Object current = this.composerElementForKind(comp, kind);
+         Object origin = this.composerElementForKind(source, kind);
+         if (!COMPOSER_UNDO_GSON.toJson(current).equals(COMPOSER_UNDO_GSON.toJson(origin))) {
+            return false;
+         }
+      }
+      return true;
+   }
+
+   private boolean primaryComposerGlobalsMatchPresetOrigin(WwConfig cfg) {
+      LabelPreset preset = this.activeLabelPreset;
+      if (preset == null || !preset.isBuiltIn() || cfg == null) {
+         return false;
+      }
+      LabelGlobals origin = this.resetSourceGlobalsForPreset(preset);
+      if (origin == null) {
+         return false;
+      }
+      return LabelGlobals.equals(this.currentLabelGlobalsSnapshot(cfg), origin);
    }
 
    private String detachedWaypointName() {
@@ -5917,6 +5964,10 @@ public class WwSettingsScreen extends Screen {
                resetPropsBtn.active = this.detachedStylistWaypoint != null
                   && (this.specialStylistActive() || this.detachedStylistWaypoint.hasSourcePresetId())
                   && !this.detachedSelectionMatchesPreset();
+            } else if (this.activeLabelPreset != null && this.activeLabelPreset.isBuiltIn()) {
+               resetPropsBtn.active = hasSelectionForReset
+                  ? !this.primaryComposerSelectionMatchesPresetOrigin(comp)
+                  : !this.primaryComposerGlobalsMatchPresetOrigin(cfg);
             }
             this.addRenderableWidget(resetPropsBtn);
             this.putTip(resetPropsBtn, detachedMode

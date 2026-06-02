@@ -210,8 +210,15 @@ public final class PresetLibraryScreen extends Screen {
 		int doneW = 80;
 		addRenderableWidget(new GlassyButton(panelX + panelW - PAD - doneW, panelY + panelH - PAD - BUTTON_H, doneW, BUTTON_H, Component.literal("Done"), () -> {
 			commitInlineRename();
+			if (parent instanceof PresetLibraryParent refreshable) {
+				refreshable.onPresetLibraryClosed();
+			}
 			if (this.minecraft != null) this.minecraft.setScreen(parent);
 		}, true));
+	}
+
+	public interface PresetLibraryParent {
+		void onPresetLibraryClosed();
 	}
 
 	private void rebuildRows() {

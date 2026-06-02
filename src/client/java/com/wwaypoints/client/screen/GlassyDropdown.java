@@ -26,17 +26,23 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		EMBEDDED_ROW
 	}
 
-	private final List<T> values;
+	private List<T> values;
 	private final Function<T, String> labeler;
 	private final Function<T, ItemStack> iconer;
 	private final java.util.function.Consumer<T> onChanged;
 	private final Style style;
 	private T value;
 	private Runnable headerDoubleClickHandler;
+	private boolean showHeaderIcon = true;
 
 	/** Optional: invoked when the user double-clicks the dropdown's header (instead of opening the menu). */
 	public GlassyDropdown<T> onHeaderDoubleClick(Runnable handler) {
 		this.headerDoubleClickHandler = handler;
+		return this;
+	}
+
+	public GlassyDropdown<T> showHeaderIcon(boolean show) {
+		this.showHeaderIcon = show;
 		return this;
 	}
 
@@ -108,6 +114,13 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 
 	public void setValue(T value) {
 		this.value = value;
+	}
+
+	public void setValues(List<T> values) {
+		this.values = values != null ? values : List.of();
+		if (openMenu != null && openMenu.owner == this) {
+			closeAnyMenu();
+		}
 	}
 
 	private String labelFor(T v) {
@@ -398,15 +411,11 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 
 		if (style == Style.EMBEDDED_ROW) {
 			WwUiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, openVisual > 0.0f, active);
-
-			int segW = 26;
-			int segX = x + w - segW;
-			guiGraphics.fill(segX, y, x + w, y + h, lerpArgb(0x18000000, 0x244C9AFF, openVisual * 0.55f));
-			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, lerpArgb(0x18FFFFFF, 0x32FFFFFF, openVisual * 0.40f));
-			drawDropdownCaret(guiGraphics, segX, y, segW, h, active, openVisual);
+			guiGraphics.fill(x, y, x + w, y + h, active ? 0x26000000 : 0x18000000);
+			guiGraphics.renderOutline(x, y, w, h, active ? 0x35FFFFFF : 0x20FFFFFF);
 
 			Minecraft mc = Minecraft.getInstance();
-			ItemStack icon = iconFor(value);
+			ItemStack icon = showHeaderIcon ? iconFor(value) : null;
 			int iconPad = icon != null ? 18 : 0;
 			if (icon != null) {
 				try {
@@ -415,12 +424,19 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 				}
 			}
 			String label = labelFor(value);
-			int maxW = Math.max(0, segX - 10 - (x + 10 + iconPad) - 8);
+			int labelX = x + 10 + iconPad;
+			int segW = 26;
+			int segX = x + w - segW;
+			int hardRight = segX - 6;
+			int maxW = Math.max(0, hardRight - labelX - 8);
 			if (mc.font.width(label) > maxW && maxW > mc.font.width("...")) {
 				label = mc.font.plainSubstrByWidth(label, maxW - mc.font.width("...")) + "...";
 			}
+			guiGraphics.fill(segX, y, x + w, y + h, lerpArgb(0x18000000, 0x244C9AFF, openVisual * 0.55f));
+			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, lerpArgb(0x18FFFFFF, 0x32FFFFFF, openVisual * 0.40f));
+			drawDropdownCaret(guiGraphics, segX, y, segW, h, active, openVisual);
 			int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
-			guiGraphics.drawString(mc.font, Component.literal(label), x + 10 + iconPad, textY, active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(mc.font, Component.literal(label), labelX, textY, active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
 			return;
 		}
 
@@ -439,7 +455,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		guiGraphics.renderOutline(x, y, w, h, border);
 
 		Minecraft mc = Minecraft.getInstance();
-		ItemStack icon = iconFor(value);
+		ItemStack icon = showHeaderIcon ? iconFor(value) : null;
 		int iconPad = icon != null ? 18 : 0;
 		if (icon != null) {
 			try {

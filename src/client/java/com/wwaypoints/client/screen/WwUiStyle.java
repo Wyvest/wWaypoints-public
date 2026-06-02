@@ -149,6 +149,16 @@ public final class WwUiStyle {
 		int border = active ? lerpArgb(0x22FFFFFF, 0x1A000000, pressDepth) : 0x22FFFFFF;
 		guiGraphics.renderOutline(px, py, pw, ph, border);
 
+		if (pw < 52) {
+			int knob = Math.max(8, ph - 4);
+			int offX = px + 2;
+			int onX = px + pw - knob - 2;
+			int knobX = offX + Math.round((onX - offX) * onVisual);
+			guiGraphics.fill(knobX, py + 2, knobX + knob, py + 2 + knob, active ? 0xFFE8EEF4 : 0xFF8A8A8A);
+			guiGraphics.renderOutline(knobX, py + 2, knob, knob, 0x33000000);
+			return;
+		}
+
 		String stateText = onVisual >= 0.5f ? "ON" : "OFF";
 		var font = Minecraft.getInstance().font;
 		int stateY = py + Math.max(0, (ph - font.lineHeight) / 2) + 1;

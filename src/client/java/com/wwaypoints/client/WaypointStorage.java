@@ -34,7 +34,7 @@ import java.util.UUID;
 public class WaypointStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final int CURRENT_VERSION = 10;
-	private static final int MAX_BACKUPS_PER_DIMENSION = 10;
+	private static final int MAX_BACKUPS_PER_DIMENSION = 3;
 	private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 	private static volatile WorldLocation activeLocation;
 
@@ -1155,6 +1155,14 @@ public class WaypointStorage {
 			return;
 		}
 		try {
+			if (Files.exists(path) && sameFileContent(path, tmp)) {
+				Files.deleteIfExists(tmp);
+				pruneBackups(path);
+				return;
+			}
+		} catch (IOException ignored) {
+		}
+		try {
 			if (Files.exists(path)) {
 				writeBackup(path);
 			}
@@ -1168,6 +1176,7 @@ public class WaypointStorage {
 			} catch (IOException ignored2) {
 			}
 		}
+		pruneBackups(path);
 	}
 
 	private static Path backupDir(Path path) {
@@ -1186,6 +1195,10 @@ public class WaypointStorage {
 	private static void writeBackup(Path path) throws IOException {
 		Path dir = backupDir(path);
 		Files.createDirectories(dir);
+		if (hasMatchingBackup(path)) {
+			pruneBackups(path);
+			return;
+		}
 		String stamp = LocalDateTime.now().format(BACKUP_TIMESTAMP);
 		Path backup = dir.resolve(backupPrefix(path) + stamp + ".json");
 		int suffix = 1;
@@ -1193,9 +1206,32 @@ public class WaypointStorage {
 			backup = dir.resolve(backupPrefix(path) + stamp + "-" + suffix++ + ".json");
 		}
 		Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES);
-		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
-		Files.copy(path, bak, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
 		pruneBackups(path);
+	}
+
+	private static boolean hasMatchingBackup(Path path) {
+		Path dir = backupDir(path);
+		if (!Files.isDirectory(dir)) {
+			return false;
+		}
+		String prefix = backupPrefix(path);
+		try (java.util.stream.Stream<Path> stream = Files.list(dir)) {
+			for (Path backup : stream
+				.filter(p -> {
+					String name = p.getFileName().toString();
+					return name.startsWith(prefix) && name.endsWith(".json");
+				})
+				.toList()) {
+				try {
+					if (sameFileContent(path, backup)) {
+						return true;
+					}
+				} catch (IOException ignored) {
+				}
+			}
+		} catch (IOException ignored) {
+		}
+		return false;
 	}
 
 	private static void pruneBackups(Path path) {
@@ -1218,13 +1254,44 @@ public class WaypointStorage {
 					}
 				})
 				.toList();
-			for (int i = MAX_BACKUPS_PER_DIMENSION; i < backups.size(); i++) {
+			List<Path> uniqueBackups = new ArrayList<>();
+			for (Path backup : backups) {
+				boolean duplicate = false;
+				for (Path kept : uniqueBackups) {
+					try {
+						if (sameFileContent(backup, kept)) {
+							duplicate = true;
+							break;
+						}
+					} catch (IOException ignored) {
+					}
+				}
+				if (duplicate) {
+					try {
+						Files.deleteIfExists(backup);
+					} catch (IOException ignored) {
+					}
+				} else {
+					uniqueBackups.add(backup);
+				}
+			}
+			for (int i = MAX_BACKUPS_PER_DIMENSION; i < uniqueBackups.size(); i++) {
 				try {
-					Files.deleteIfExists(backups.get(i));
+					Files.deleteIfExists(uniqueBackups.get(i));
 				} catch (IOException ignored) {
 				}
 			}
 		} catch (IOException ignored) {
 		}
+	}
+
+	private static boolean sameFileContent(Path a, Path b) throws IOException {
+		if (a == null || b == null || !Files.isRegularFile(a) || !Files.isRegularFile(b)) {
+			return false;
+		}
+		if (Files.size(a) != Files.size(b)) {
+			return false;
+		}
+		return Files.mismatch(a, b) == -1L;
 	}
 }

@@ -2629,6 +2629,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       }
       if (this.minecraft != null) {
          this.minecraft.setScreen(this.parent);
+         if (this.parent == null) {
+            wWaypointsClient.scheduleWaylandCursorRegrab(this.minecraft);
+         }
       }
    }
 

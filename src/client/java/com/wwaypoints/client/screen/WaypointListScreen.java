@@ -9150,6 +9150,7 @@ private long lastDirtyAtMs;
 		if (this.minecraft != null) {
 			wWaypointsClient.onWaypointMenuClosed(this.minecraft);
 			this.minecraft.setScreen(null);
+			wWaypointsClient.scheduleWaylandCursorRegrab(this.minecraft);
 		}
 	}
 
@@ -13080,6 +13081,7 @@ private long lastDirtyAtMs;
 				if (mc != null) {
 					wWaypointsClient.onWaypointMenuClosed(mc);
 					mc.setScreen(null);
+					wWaypointsClient.scheduleWaylandCursorRegrab(mc);
 				}
 			}, true, GlassyButton.Style.DANGER);
 			addRenderableWidget(close);
@@ -13092,6 +13094,7 @@ private long lastDirtyAtMs;
 				if (mc != null) {
 					wWaypointsClient.onWaypointMenuClosed(mc);
 					mc.setScreen(null);
+					wWaypointsClient.scheduleWaylandCursorRegrab(mc);
 				}
 				return true;
 			}

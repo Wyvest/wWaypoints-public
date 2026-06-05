@@ -107,6 +107,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static KeyMapping hideWaypointsKey;
 	private static KeyMapping clearUnlockedKey;
 	private static KeyMapping signGuiPopupToggleKey;
+	private static int pendingWaylandCursorRegrabTicks;
 	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "wwaypoints"));
 	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
 	
@@ -289,6 +290,51 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void log(String location, String message, Object data) {
 		// Dev log removed.
+	}
+
+	public static void scheduleWaylandCursorRegrab(Minecraft client) {
+		if (client == null || !isLinuxWaylandSession()) {
+			return;
+		}
+		pendingWaylandCursorRegrabTicks = Math.max(pendingWaylandCursorRegrabTicks, 1);
+	}
+
+	private static void tickWaylandCursorRegrab(Minecraft client) {
+		if (pendingWaylandCursorRegrabTicks <= 0) {
+			return;
+		}
+		if (client == null || !isLinuxWaylandSession()) {
+			pendingWaylandCursorRegrabTicks = 0;
+			return;
+		}
+		if (client.screen != null || client.player == null || client.level == null) {
+			pendingWaylandCursorRegrabTicks = 0;
+			return;
+		}
+		pendingWaylandCursorRegrabTicks--;
+		if (pendingWaylandCursorRegrabTicks > 0) {
+			return;
+		}
+		try {
+			client.mouseHandler.grabMouse();
+		} catch (Throwable t) {
+			LOGGER.warn("Failed to re-grab mouse after closing wWaypoints screen", t);
+		}
+	}
+
+	private static boolean isLinuxWaylandSession() {
+		String osName = System.getProperty("os.name", "");
+		if (osName == null || !osName.toLowerCase(java.util.Locale.ROOT).contains("linux")) {
+			return false;
+		}
+		try {
+			return GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_WAYLAND;
+		} catch (Throwable ignored) {
+		}
+		String sessionType = System.getenv("XDG_SESSION_TYPE");
+		String waylandDisplay = System.getenv("WAYLAND_DISPLAY");
+		return (sessionType != null && sessionType.equalsIgnoreCase("wayland"))
+			|| (waylandDisplay != null && !waylandDisplay.isBlank());
 	}
 
 	private static final float RANDOM_HUE_MIN_DELTA = 28.0f;
@@ -1030,6 +1076,8 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		// Handle keybind presses
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			tickWaylandCursorRegrab(client);
+
 			String dimNow = resolveDimensionId(client);
 			if (dimNow != null && !dimNow.equals(currentDimensionId)) {
 				currentDimensionId = dimNow;

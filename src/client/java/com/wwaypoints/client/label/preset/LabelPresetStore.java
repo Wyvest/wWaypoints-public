@@ -44,10 +44,11 @@ import java.util.UUID;
 @Environment(EnvType.CLIENT)
 public final class LabelPresetStore {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
-	private static final int FORMAT_VERSION = 1;
+	private static final int FORMAT_VERSION = 3;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
 	private static volatile boolean loaded = false;
+	private static int loadedFormatVersion = FORMAT_VERSION;
 	private static final List<LabelPreset> MY_PRESETS = new ArrayList<>();
 
 	private LabelPresetStore() {
@@ -117,6 +118,9 @@ public final class LabelPresetStore {
 			if (p != null && upgradeOldModernDefault(p)) {
 				migrated = true;
 			}
+		}
+		if (loadedFormatVersion < 3 && normalizeBuiltInPresetCopies()) {
+			migrated = true;
 		}
 		if (ensureAtLeastOneVisible()) {
 			migrated = true;
@@ -209,6 +213,7 @@ public final class LabelPresetStore {
 
 	private static void readFromJson(JsonObject obj) {
 		int ver = obj.has("formatVersion") ? obj.get("formatVersion").getAsInt() : FORMAT_VERSION;
+		loadedFormatVersion = ver;
 		if (ver > FORMAT_VERSION) {
 			LOGGER.warn("Label presets file is from a newer format version ({}); attempting best-effort load.", ver);
 		}
@@ -236,7 +241,7 @@ public final class LabelPresetStore {
 			save();
 		}
 		boolean changed = removeRetiredDevPresetCopies();
-		changed |= removeOldFallbackPresetCopies();
+		changed |= ensureDefaultInstalledPresets();
 		if (MY_PRESETS.isEmpty()) {
 			for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
 				useBuiltInNoSave(bid);
@@ -247,6 +252,19 @@ public final class LabelPresetStore {
 		if (changed) {
 			save();
 		}
+	}
+
+	private static boolean ensureDefaultInstalledPresets() {
+		boolean changed = false;
+		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
+			BuiltInPresets.Definition def = BuiltInPresets.find(bid);
+			if (def == null || findByBuiltInIdNoLoad(bid) != null || findByDisplayNameNoLoad(def.displayName()) != null) {
+				continue;
+			}
+			useBuiltInNoSave(bid);
+			changed = true;
+		}
+		return changed;
 	}
 
 	private static boolean removeRetiredDevPresetCopies() {
@@ -299,6 +317,48 @@ public final class LabelPresetStore {
 		return LabelCompositions.equals(p.composition, builtInComposition) && LabelGlobals.equals(p.globals, builtInGlobals);
 	}
 
+	private static boolean normalizeBuiltInPresetCopies() {
+		boolean changed = false;
+		for (LabelPreset p : MY_PRESETS) {
+			BuiltInPresets.Definition def = builtInDefinitionForPreset(p);
+			if (p == null || def == null) {
+				continue;
+			}
+			LabelComposition freshComposition = def.factory().get();
+			LabelGlobals freshGlobals = def.globalsFactory().get();
+			boolean presetChanged = false;
+			if (!def.builtInId().equals(p.builtInId)) {
+				p.builtInId = def.builtInId();
+				presetChanged = true;
+			}
+			if (!LabelCompositions.equals(p.composition, freshComposition)) {
+				p.composition = freshComposition;
+				presetChanged = true;
+			}
+			if (!LabelGlobals.equals(p.globals, freshGlobals)) {
+				p.globals = freshGlobals;
+				presetChanged = true;
+			}
+			if (presetChanged) {
+				p.lastModifiedMs = System.currentTimeMillis();
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	private static BuiltInPresets.Definition builtInDefinitionForPreset(LabelPreset p) {
+		if (p == null) {
+			return null;
+		}
+		BuiltInPresets.Definition def = p.builtInId != null ? BuiltInPresets.find(p.builtInId) : null;
+		if (def != null) {
+			return def;
+		}
+		String builtInId = builtInIdForDisplayName(p.name);
+		return builtInId != null ? BuiltInPresets.find(builtInId) : null;
+	}
+
 	private static boolean orderDefaultInstalledFirst() {
 		boolean changed = false;
 		int insertAt = 0;
@@ -337,6 +397,10 @@ public final class LabelPresetStore {
 	 */
 	public static synchronized void retuneScaleCurvesFromBuiltIns() {
 		ensureLoaded();
+		if (normalizeBuiltInPresetCopies()) {
+			save();
+			return;
+		}
 		boolean changed = false;
 		for (LabelPreset p : MY_PRESETS) {
 			if (p == null || p.globals == null) continue;
@@ -425,6 +489,14 @@ public final class LabelPresetStore {
 		return null;
 	}
 
+	private static LabelPreset findByBuiltInIdNoLoad(String builtInId) {
+		if (builtInId == null || builtInId.isBlank()) return null;
+		for (LabelPreset p : MY_PRESETS) {
+			if (p != null && builtInId.equals(p.builtInId)) return p;
+		}
+		return null;
+	}
+
 	private static String builtInIdForDisplayName(String name) {
 		if (name == null || name.isBlank()) return null;
 		String trimmed = name.trim();
@@ -495,7 +567,10 @@ public final class LabelPresetStore {
 		ensureLoaded();
 		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
 			BuiltInPresets.Definition def = BuiltInPresets.find(bid);
-			LabelPreset preset = def != null ? findByDisplayNameNoLoad(def.displayName()) : null;
+			LabelPreset preset = findByBuiltInIdNoLoad(bid);
+			if (preset == null) {
+				preset = def != null ? findByDisplayNameNoLoad(def.displayName()) : null;
+			}
 			if (preset != null) return preset;
 		}
 		return MY_PRESETS.isEmpty() ? null : MY_PRESETS.get(0);
@@ -693,6 +768,9 @@ public final class LabelPresetStore {
 		if (g == null && waypoint != null && waypoint.hasLabelGlobals()) {
 			g = waypoint.getLabelGlobals();
 		}
+		if (g == null) {
+			g = defaultGlobalsForWaypoint(waypoint, cfg);
+		}
 		if (g != null) {
 			return new CurveParams(g.scaleExp, g.scaleRefDistance, g.scaleMinPx, g.scaleMaxPx, g.scaleSizeAdaptStrength, g.scaleNearClamp,
 				g.scaleAnchorDistances, g.scaleAnchorSizes);
@@ -717,6 +795,10 @@ public final class LabelPresetStore {
 				return preset;
 			}
 		}
+		LabelComposition defaultPreset = defaultCompositionForWaypoint(waypoint, cfg);
+		if (defaultPreset != null) {
+			return defaultPreset;
+		}
 		return cfg != null ? cfg.defaultLabelComposition : null;
 	}
 
@@ -731,7 +813,41 @@ public final class LabelPresetStore {
 		if (waypoint != null && waypoint.hasSourcePresetId()) {
 			return getGlobalsForPresetId(waypoint.getSourcePresetId());
 		}
+		WwConfig cfg = wWaypointsClient.getConfig();
+		LabelGlobals defaultPresetGlobals = defaultGlobalsForWaypoint(waypoint, cfg);
+		if (defaultPresetGlobals != null) {
+			return defaultPresetGlobals;
+		}
 		return null;
+	}
+
+	private static LabelComposition defaultCompositionForWaypoint(Waypoint waypoint, WwConfig cfg) {
+		String presetId = defaultPresetIdForWaypoint(waypoint, cfg);
+		return presetId != null ? getCompositionForPresetId(presetId) : null;
+	}
+
+	private static LabelGlobals defaultGlobalsForWaypoint(Waypoint waypoint, WwConfig cfg) {
+		String presetId = defaultPresetIdForWaypoint(waypoint, cfg);
+		return presetId != null ? getGlobalsForPresetId(presetId) : null;
+	}
+
+	public static String defaultPresetIdForWaypoint(Waypoint waypoint, WwConfig cfg) {
+		if (waypoint == null || cfg == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+			return null;
+		}
+		if (specialAppearanceFor(waypoint, cfg) != null) {
+			return null;
+		}
+		WwConfig.TypeDefaults defaults = switch (waypoint.getType()) {
+			case CLUMP -> cfg.clumpDefaults;
+			case GROUP -> cfg.groupDefaults;
+			default -> cfg.singleWaypointDefaults;
+		};
+		String presetId = defaults != null ? defaults.defaultLabelPresetId : null;
+		if (presetId == null || presetId.isBlank() || findById(presetId) == null) {
+			return null;
+		}
+		return presetId;
 	}
 
 	private static WwConfig.HopliteAppearance specialAppearanceFor(Waypoint waypoint, WwConfig cfg) {

@@ -1,6 +1,7 @@
 package com.wwaypoints.client.label.preset;
 
 import com.wwaypoints.client.WwConfig;
+import java.util.Arrays;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
@@ -8,6 +9,8 @@ import net.fabricmc.api.Environment;
 public final class LabelGlobals {
 	public int formatVersion = 1;
 	public float totalScale = 1.0f;
+	public float labelContentScale = 1.0f;
+	public float distanceContentScale = 1.0f;
 	public float labelEyeOffset = 2.5f;
 	public boolean showDistance = true;
 	public boolean alwaysShowDistance = true;
@@ -41,6 +44,8 @@ public final class LabelGlobals {
 			return g;
 		}
 		g.totalScale = cfg.iconScale;
+		g.labelContentScale = cfg.labelContentScale;
+		g.distanceContentScale = cfg.distanceContentScale;
 		g.labelEyeOffset = cfg.labelEyeOffset;
 		g.showDistance = cfg.showDistance;
 		g.alwaysShowDistance = cfg.alwaysShowDistance;
@@ -67,6 +72,8 @@ public final class LabelGlobals {
 			return;
 		}
 		cfg.iconScale = totalScale;
+		cfg.labelContentScale = labelContentScale;
+		cfg.distanceContentScale = distanceContentScale;
 		cfg.labelEyeOffset = labelEyeOffset;
 		cfg.showDistance = showDistance;
 		cfg.alwaysShowDistance = alwaysShowDistance;
@@ -94,6 +101,8 @@ public final class LabelGlobals {
 		LabelGlobals g = new LabelGlobals();
 		g.formatVersion = src.formatVersion;
 		g.totalScale = src.totalScale;
+		g.labelContentScale = src.labelContentScale;
+		g.distanceContentScale = src.distanceContentScale;
 		g.labelEyeOffset = src.labelEyeOffset;
 		g.showDistance = src.showDistance;
 		g.alwaysShowDistance = src.alwaysShowDistance;
@@ -121,6 +130,8 @@ public final class LabelGlobals {
 		if (a == b) return true;
 		if (a == null || b == null) return false;
 		return Float.compare(a.totalScale, b.totalScale) == 0
+			&& Float.compare(a.labelContentScale, b.labelContentScale) == 0
+			&& Float.compare(a.distanceContentScale, b.distanceContentScale) == 0
 			&& Float.compare(a.labelEyeOffset, b.labelEyeOffset) == 0
 			&& a.showDistance == b.showDistance
 			&& a.alwaysShowDistance == b.alwaysShowDistance
@@ -130,8 +141,15 @@ public final class LabelGlobals {
 			&& java.util.Objects.equals(a.textShadow, b.textShadow)
 			&& a.textShadowOpacityPercent == b.textShadowOpacityPercent
 			&& Float.compare(a.textShadowDarkenMul, b.textShadowDarkenMul) == 0
-			&& a.previewColorRgb == b.previewColorRgb
 			&& a.alwaysCenterHorizontally == b.alwaysCenterHorizontally
-			&& a.centerWhenDone == b.centerWhenDone;
+			&& a.centerWhenDone == b.centerWhenDone
+			&& Double.compare(a.scaleExp, b.scaleExp) == 0
+			&& Double.compare(a.scaleRefDistance, b.scaleRefDistance) == 0
+			&& a.scaleMaxPx == b.scaleMaxPx
+			&& a.scaleMinPx == b.scaleMinPx
+			&& Double.compare(a.scaleSizeAdaptStrength, b.scaleSizeAdaptStrength) == 0
+			&& a.scaleNearClamp == b.scaleNearClamp
+			&& Arrays.equals(a.scaleAnchorDistances, b.scaleAnchorDistances)
+			&& Arrays.equals(a.scaleAnchorSizes, b.scaleAnchorSizes);
 	}
 }

@@ -112,7 +112,9 @@ public final class DefaultsTypeScreen extends Screen {
 
 		fixedColor = new EditBox(this.font, x, y, w, btnH, Component.literal("Fixed color"));
 		fixedColor.setHint(Component.literal("#RRGGBB"));
-		fixedColor.setValue(String.format(Locale.ROOT, "#%06X", d.fixedColorRgb & 0xFFFFFF));
+		fixedColor.setMaxLength(7);
+		fixedColor.setFilter(HexColorText::isValidEdit);
+		fixedColor.setValue(HexColorText.format(d.fixedColorRgb));
 		fixedColor.setResponder(v -> {
 			Integer rgb = parseRgb(v);
 			if (rgb != null) {

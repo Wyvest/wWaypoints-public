@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -45,14 +46,23 @@ public final class CustomIconPickerScreen extends Screen {
 
 	private EditBox searchBox;
 	private final List<String> all = new ArrayList<>();
-	private final List<String> filtered = new ArrayList<>();
+	private final List<String> pinnedFiltered = new ArrayList<>();
+	private final List<String> otherFiltered = new ArrayList<>();
+	private final List<String> cells = new ArrayList<>();
+	private final HashSet<String> pinnedSet = new HashSet<>();
 	private int scrollRow;
 	private int cell;
 	private int pad;
 	private float screenScale = 1.0f;
 	private float zoom = 1.0F;
 	private boolean zoomMenuOpen;
-	private final int[] zoomBadgeRect = new int[4];
+	private final int[] zoomButtonRect = new int[4];
+	private int separatorStartCell = -1;
+	private int separatorEndCell = -1;
+	private boolean contextMenuOpen;
+	private int contextX;
+	private int contextY;
+	private String contextEntry;
 
 	private int panelX;
 	private int panelY;
@@ -94,8 +104,12 @@ public final class CustomIconPickerScreen extends Screen {
 		panelY = (this.height - panelH) / 2;
 
 		int searchY = panelY + HEADER_H + headerGap;
-		int actionsW = 156;
-		searchBox = new EditBox(this.font, panelX + pad, searchY, panelW - pad * 2 - actionsW - 6, btnH, Component.literal("Search"));
+		int openW = 90;
+		int refreshW = 72;
+		int zoomW = 58;
+		int actionGap = 5;
+		int actionsW = openW + refreshW + zoomW + actionGap * 3;
+		searchBox = new EditBox(this.font, panelX + pad, searchY, Math.max(60, panelW - pad * 2 - actionsW), btnH, Component.literal("Search"));
 		searchBox.setHint(Component.literal("Search files..."));
 		searchBox.setResponder(v -> {
 			applyFilter(v);
@@ -103,17 +117,21 @@ public final class CustomIconPickerScreen extends Screen {
 		});
 		addRenderableWidget(searchBox);
 
-		int actionsX = panelX + panelW - pad - actionsW;
-		int openW = 90;
-		int refreshW = actionsW - openW - 4;
+		int actionsX = panelX + panelW - pad - openW - refreshW - zoomW - actionGap * 2;
 		GlassyButton openFolder = new GlassyButton(actionsX, searchY, openW, btnH, Component.literal("Open folder"), WwPaths::openCustomIconsInExplorer);
 		addRenderableWidget(openFolder);
-		GlassyButton refresh = new GlassyButton(actionsX + openW + 4, searchY, refreshW, btnH, Component.literal("Refresh"), () -> {
+		GlassyButton refresh = new GlassyButton(actionsX + openW + actionGap, searchY, refreshW, btnH, Component.literal("Refresh"), () -> {
 			CustomIcons.invalidateAll();
 			rebuildList();
 			applyFilter(searchBox != null ? searchBox.getValue() : "");
 		});
 		addRenderableWidget(refresh);
+		GlassyButton zoomButton = new GlassyButton(actionsX + openW + refreshW + actionGap * 2, searchY, zoomW, btnH, Component.literal(zoomLabel()), () -> zoomMenuOpen = !zoomMenuOpen);
+		zoomButtonRect[0] = zoomButton.getX();
+		zoomButtonRect[1] = zoomButton.getY();
+		zoomButtonRect[2] = zoomButton.getWidth();
+		zoomButtonRect[3] = zoomButton.getHeight();
+		addRenderableWidget(zoomButton);
 
 		gridX = panelX + pad;
 		gridY = searchY + btnH + searchGap;
@@ -136,6 +154,21 @@ public final class CustomIconPickerScreen extends Screen {
 		all.addAll(CustomIcons.listAvailable());
 	}
 
+	private void syncPinnedCache() {
+		pinnedSet.clear();
+		var cfg = wWaypointsClient.getConfig();
+		if (cfg == null || cfg.pinnedCustomIcons == null) {
+			return;
+		}
+		for (String name : cfg.pinnedCustomIcons) {
+			if (name == null) continue;
+			String trimmed = name.trim();
+			if (!trimmed.isEmpty()) {
+				pinnedSet.add(trimmed);
+			}
+		}
+	}
+
 	private void recomputeGrid() {
 		cell = Math.max(8, Math.round(CELL * zoom));
 		cols = Math.max(1, gridW / cell);
@@ -149,13 +182,55 @@ public final class CustomIconPickerScreen extends Screen {
 		recomputeGrid();
 	}
 
+	private String zoomLabel() {
+		return Math.round(zoom * 100.0F) + "%";
+	}
+
 	private void applyFilter(String query) {
+		syncPinnedCache();
 		String q = query != null ? query.trim().toLowerCase(Locale.ROOT) : "";
-		filtered.clear();
-		for (String name : all) {
-			if (q.isEmpty() || name.toLowerCase(Locale.ROOT).contains(q)) {
-				filtered.add(name);
+		pinnedFiltered.clear();
+		otherFiltered.clear();
+		cells.clear();
+		separatorStartCell = -1;
+		separatorEndCell = -1;
+		var cfg = wWaypointsClient.getConfig();
+		if (cfg != null && cfg.pinnedCustomIcons != null) {
+			for (String raw : cfg.pinnedCustomIcons) {
+				if (raw == null) continue;
+				String name = raw.trim();
+				if (name.isEmpty() || !all.contains(name)) continue;
+				if (!q.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(q)) continue;
+				pinnedFiltered.add(name);
 			}
+		}
+		for (String name : all) {
+			if (pinnedSet.contains(name)) continue;
+			if (q.isEmpty() || name.toLowerCase(Locale.ROOT).contains(q)) {
+				otherFiltered.add(name);
+			}
+		}
+
+		int pinnedRows = pinnedFiltered.isEmpty() ? 0 : (pinnedFiltered.size() + cols - 1) / cols;
+		boolean hasSeparatorRow = pinnedRows > 0 && !otherFiltered.isEmpty();
+		int totalRows = pinnedRows + (hasSeparatorRow ? 1 : 0) + ((otherFiltered.size() + cols - 1) / cols);
+		int totalCells = Math.max(0, totalRows * cols);
+		for (int i = 0; i < totalCells; i++) {
+			cells.add(null);
+		}
+		int write = 0;
+		for (String name : pinnedFiltered) {
+			if (write >= cells.size()) break;
+			cells.set(write++, name);
+		}
+		if (hasSeparatorRow) {
+			separatorStartCell = pinnedRows * cols;
+			separatorEndCell = separatorStartCell + cols;
+			write = separatorEndCell;
+		}
+		for (String name : otherFiltered) {
+			if (write >= cells.size()) break;
+			cells.set(write++, name);
 		}
 		int maxRow = Math.max(0, rowsTotal() - visibleRows);
 		scrollRow = Mth.clamp(scrollRow, 0, maxRow);
@@ -165,14 +240,25 @@ public final class CustomIconPickerScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
+		if (contextMenuOpen) {
+			closeContextMenu();
+			return true;
+		}
 		if (zoomMenuOpen) {
 			zoomMenuOpen = false;
+			return true;
+		}
+		if (isOverZoomButton(mx, my)) {
+			float factor = deltaY > 0 ? 1.1F : (deltaY < 0 ? 1.0F / 1.1F : 1.0F);
+			setZoom(zoom * factor);
+			this.init();
 			return true;
 		}
 		if (isMouseOverGrid(mx, my)) {
 			if (isCtrlDown()) {
 				float factor = deltaY > 0 ? 1.1F : (deltaY < 0 ? 1.0F / 1.1F : 1.0F);
 				setZoom(zoom * factor);
+				this.init();
 				return true;
 			}
 			int maxRow = Math.max(0, rowsTotal() - visibleRows);
@@ -188,47 +274,67 @@ public final class CustomIconPickerScreen extends Screen {
 			return false;
 		}
 		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (contextMenuOpen) {
+			if (handleContextMenuClick(e.x(), e.y(), e.button())) {
+				return true;
+			}
+			if (e.button() == 0) {
+				closeContextMenu();
+				return true;
+			}
+		}
 		if (zoomMenuOpen && e.button() == 0) {
 			int idx = zoomMenuIndexAt(e.x(), e.y());
 			if (idx >= 0) {
 				setZoom(ZOOM_PRESETS[idx]);
 				zoomMenuOpen = false;
+				this.init();
 				return true;
 			}
 			zoomMenuOpen = false;
 			// fall through so a click can still hit the badge or grid below
 		}
-		if (e.button() == 0 && isOverZoomBadge(e.x(), e.y())) {
+		if (e.button() == 0 && isOverZoomButton(e.x(), e.y())) {
 			if (doubleClick) {
 				setZoom(1.0F);
 				zoomMenuOpen = false;
+				this.init();
 			} else {
 				zoomMenuOpen = !zoomMenuOpen;
 			}
 			return true;
 		}
-		if (isMouseOverGrid(e.x(), e.y()) && e.button() == 0) {
+		if (isMouseOverGrid(e.x(), e.y())) {
 			int idx = indexAt(e.x(), e.y());
-			if (idx >= 0 && idx < filtered.size()) {
-				select(filtered.get(idx));
+			if (idx >= 0 && idx < cells.size()) {
+				String name = cells.get(idx);
+				if (name == null) return true;
+				if (e.button() == 0) {
+					select(name);
+					return true;
+				}
+				if (e.button() == 1) {
+					openContextMenu(name, (int)e.x(), (int)e.y());
+					return true;
+				}
 				return true;
 			}
 		}
 		return super.mouseClicked(e, doubleClick);
 	}
 
-	private boolean isOverZoomBadge(double mx, double my) {
-		return zoomBadgeRect[2] > 0
-			&& mx >= zoomBadgeRect[0] && mx <= zoomBadgeRect[0] + zoomBadgeRect[2]
-			&& my >= zoomBadgeRect[1] && my <= zoomBadgeRect[1] + zoomBadgeRect[3];
+	private boolean isOverZoomButton(double mx, double my) {
+		return zoomButtonRect[2] > 0
+			&& mx >= zoomButtonRect[0] && mx <= zoomButtonRect[0] + zoomButtonRect[2]
+			&& my >= zoomButtonRect[1] && my <= zoomButtonRect[1] + zoomButtonRect[3];
 	}
 
 	private int zoomMenuIndexAt(double mx, double my) {
 		if (!zoomMenuOpen) return -1;
 		int rowH = 14;
 		int w = zoomMenuWidth();
-		int x0 = zoomBadgeRect[0] + zoomBadgeRect[2] - w;
-		int y0 = zoomBadgeRect[1] + zoomBadgeRect[3] + 2;
+		int x0 = zoomButtonRect[0] + zoomButtonRect[2] - w;
+		int y0 = zoomButtonRect[1] + zoomButtonRect[3] + 2;
 		if (mx < x0 || mx > x0 + w) return -1;
 		int idx = (int) Math.floor((my - y0) / rowH);
 		return idx >= 0 && idx < ZOOM_PRESETS.length ? idx : -1;
@@ -236,6 +342,89 @@ public final class CustomIconPickerScreen extends Screen {
 
 	private int zoomMenuWidth() {
 		return 64;
+	}
+
+	private void openContextMenu(String name, int mouseX, int mouseY) {
+		if (name == null || name.isBlank()) return;
+		contextMenuOpen = true;
+		contextX = mouseX;
+		contextY = mouseY;
+		contextEntry = name;
+	}
+
+	private void closeContextMenu() {
+		contextMenuOpen = false;
+		contextEntry = null;
+	}
+
+	private boolean handleContextMenuClick(double mouseX, double mouseY, int button) {
+		if (!contextMenuOpen || contextEntry == null) return false;
+		int w = contextMenuWidth();
+		int h = contextMenuHeight();
+		int x0 = contextMenuLeft(w);
+		int y0 = contextMenuTop(h);
+		if (mouseX < x0 || mouseX > x0 + w || mouseY < y0 || mouseY > y0 + h) {
+			if (button == 1) {
+				contextX = (int)mouseX;
+				contextY = (int)mouseY;
+				return true;
+			}
+			return false;
+		}
+		if (button != 0) return true;
+		togglePinned(contextEntry);
+		applyFilter(searchBox != null ? searchBox.getValue() : "");
+		closeContextMenu();
+		return true;
+	}
+
+	private boolean isMouseOverContextMenu(double mouseX, double mouseY) {
+		if (!contextMenuOpen || contextEntry == null) return false;
+		int w = contextMenuWidth();
+		int h = contextMenuHeight();
+		int x0 = contextMenuLeft(w);
+		int y0 = contextMenuTop(h);
+		return mouseX >= x0 && mouseX <= x0 + w && mouseY >= y0 && mouseY <= y0 + h;
+	}
+
+	private int contextMenuWidth() {
+		String label = pinnedSet.contains(contextEntry) ? "Unfavorite" : "Favorite";
+		return Math.max(82, this.font.width(label) + 14);
+	}
+
+	private int contextMenuHeight() {
+		return Math.max(16, Math.round((cell > 0 ? cell : CELL) * 0.5f));
+	}
+
+	private int contextMenuLeft(int w) {
+		int min = panelX + 6;
+		int max = panelX + panelW - w - 6;
+		return Math.min(Math.max(contextX, min), Math.max(min, max));
+	}
+
+	private int contextMenuTop(int h) {
+		int min = panelY + HEADER_H + 4;
+		int max = panelY + panelH - h - 6;
+		return Math.min(Math.max(contextY, min), Math.max(min, max));
+	}
+
+	private void togglePinned(String name) {
+		if (name == null || name.isBlank()) return;
+		var cfg = wWaypointsClient.getConfig();
+		if (cfg == null) return;
+		if (cfg.pinnedCustomIcons == null) {
+			cfg.pinnedCustomIcons = new ArrayList<>();
+		}
+		String trimmed = name.trim();
+		boolean wasPinned = cfg.pinnedCustomIcons.removeIf(s -> s != null && s.trim().equals(trimmed));
+		if (!wasPinned) {
+			cfg.pinnedCustomIcons.add(0, trimmed);
+			if (cfg.pinnedCustomIcons.size() > 96) {
+				cfg.pinnedCustomIcons = new ArrayList<>(cfg.pinnedCustomIcons.subList(0, 96));
+			}
+		}
+		wWaypointsClient.saveConfig();
+		syncPinnedCache();
 	}
 
 	private static boolean isCtrlDown() {
@@ -257,7 +446,7 @@ public final class CustomIconPickerScreen extends Screen {
 	}
 
 	private int rowsTotal() {
-		return (filtered.size() + cols - 1) / cols;
+		return (cells.size() + cols - 1) / cols;
 	}
 
 	private int indexAt(double mouseX, double mouseY) {
@@ -284,10 +473,11 @@ public final class CustomIconPickerScreen extends Screen {
 
 		super.render(guiGraphics, mx, my, delta);
 
-		int hoverIdx = isMouseOverGrid(mx, my) ? indexAt(mx, my) : -1;
+		boolean overContext = isMouseOverContextMenu(mx, my);
+		int hoverIdx = (!overContext && isMouseOverGrid(mx, my)) ? indexAt(mx, my) : -1;
 		guiGraphics.enableScissor(gridX, gridY, gridX + gridW, gridY + gridH);
 		int start = scrollRow * cols;
-		int end = Math.min(filtered.size(), start + (visibleRows + 1) * cols);
+		int end = Math.min(cells.size(), start + (visibleRows + 1) * cols);
 		for (int i = start; i < end; i++) {
 			int local = i - start;
 			int row = local / cols;
@@ -295,13 +485,28 @@ public final class CustomIconPickerScreen extends Screen {
 			int x = gridX + col * cell;
 			int y = gridY + row * cell;
 
-			String name = filtered.get(i);
+			if (separatorStartCell >= 0 && i >= separatorStartCell && i < separatorEndCell) {
+				if (col == 0) {
+					int mid = y + cell / 2;
+					guiGraphics.fill(gridX, mid, gridX + gridW, mid + 1, 0x304C9AFF);
+					guiGraphics.drawString(this.font, Component.literal("All Images"), gridX + 2, y + 4, 0xFF8FA0B3, false);
+				}
+				continue;
+			}
+			String name = cells.get(i);
+			if (name == null) {
+				continue;
+			}
 			boolean isCurrent = currentSelected != null && currentSelected.equals(name);
 
 			guiGraphics.fill(x, y, x + cell, y + cell, 0x12000000);
 			guiGraphics.renderOutline(x, y, cell, cell, 0x20000000);
-			if (isCurrent) {
+			if (pinnedSet.contains(name)) {
 				guiGraphics.renderOutline(x + 1, y + 1, cell - 2, cell - 2, 0xFFE7C14D);
+			}
+			if (isCurrent) {
+				guiGraphics.renderOutline(x, y, cell, cell, 0xFFFFFFFF);
+				guiGraphics.renderOutline(x + 1, y + 1, cell - 2, cell - 2, 0xFF111111);
 			}
 			if (i == hoverIdx) {
 				guiGraphics.fill(x, y, x + cell, y + cell, 0x204C9AFF);
@@ -313,7 +518,7 @@ public final class CustomIconPickerScreen extends Screen {
 		guiGraphics.disableScissor();
 
 		// Empty state
-		if (filtered.isEmpty()) {
+		if (cells.isEmpty()) {
 			String msg = all.isEmpty()
 				? "Drag image files here, or click \"Open folder\"."
 				: "No matches.";
@@ -335,32 +540,29 @@ public final class CustomIconPickerScreen extends Screen {
 		}
 
 		// Hover tooltip
-		if (hoverIdx >= 0 && hoverIdx < filtered.size()) {
-			guiGraphics.setTooltipForNextFrame(Component.literal(filtered.get(hoverIdx)), mouseX, mouseY);
+		if (!overContext && hoverIdx >= 0 && hoverIdx < cells.size()) {
+			String name = cells.get(hoverIdx);
+			if (name != null) {
+				String hint = pinnedSet.contains(name) ? " (Favorited)" : "";
+				guiGraphics.setTooltipForNextFrame(Component.literal(name + hint), mouseX, mouseY);
+			}
 		}
 
-		renderZoomBadge(guiGraphics, mx, my);
+		if (contextMenuOpen && contextEntry != null) {
+			renderContextMenu(guiGraphics, mx, my);
+		}
+		if (zoomMenuOpen) {
+			renderZoomMenu(guiGraphics, mx, my);
+		}
 
 		guiGraphics.pose().popMatrix();
 	}
 
-	private void renderZoomBadge(GuiGraphics g, int mx, int my) {
-		String label = Math.round(zoom * 100.0F) + "%";
-		int textW = this.font.width(label);
-		int badgeW = textW + 12;
-		int badgeH = 14;
-		int badgeX = gridX + gridW - badgeW;
-		int badgeY = gridY - badgeH - 2;
-		zoomBadgeRect[0] = badgeX;
-		zoomBadgeRect[1] = badgeY;
-		zoomBadgeRect[2] = badgeW;
-		zoomBadgeRect[3] = badgeH;
-
-		boolean hovered = isOverZoomBadge(mx, my);
-		int bg = hovered ? 0xC04C9AFF : 0x80202833;
-		g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, bg);
-		g.renderOutline(badgeX, badgeY, badgeW, badgeH, 0x80FFFFFF);
-		g.drawString(this.font, Component.literal(label), badgeX + 6, badgeY + 3, 0xFFFFFFFF, false);
+	private void renderZoomMenu(GuiGraphics g, int mx, int my) {
+		int badgeX = zoomButtonRect[0];
+		int badgeY = zoomButtonRect[1];
+		int badgeW = zoomButtonRect[2];
+		int badgeH = zoomButtonRect[3];
 
 		if (zoomMenuOpen) {
 			int rowH = 14;
@@ -381,6 +583,23 @@ public final class CustomIconPickerScreen extends Screen {
 				g.drawString(this.font, Component.literal(pct), x0 + 6, rowY + 3, 0xFFE6E6E6, false);
 			}
 		}
+	}
+
+	private void renderContextMenu(GuiGraphics g, int mouseX, int mouseY) {
+		int w = contextMenuWidth();
+		int h = contextMenuHeight();
+		int x0 = contextMenuLeft(w);
+		int y0 = contextMenuTop(h);
+		String label = pinnedSet.contains(contextEntry) ? "Unfavorite" : "Favorite";
+		boolean hovered = isMouseOverContextMenu(mouseX, mouseY);
+		int bg = hovered ? 0xFF1A2633 : 0xE0101010;
+		g.fill(x0, y0, x0 + w, y0 + h, bg);
+		g.fill(x0, y0, x0 + w, y0 + 1, 0xFF4C9AFF);
+		g.fill(x0, y0 + h - 1, x0 + w, y0 + h, 0xFF4C9AFF);
+		if (hovered) {
+			g.renderOutline(x0, y0, w, h, 0xFF4C9AFF);
+		}
+		g.drawString(this.font, Component.literal(label), x0 + 7, y0 + Math.max(2, (h - 8) / 2), 0xFFE6E6E6, false);
 	}
 
 	private void drawTile(GuiGraphics g, String filename, int x, int y, int size) {

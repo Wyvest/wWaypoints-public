@@ -38,6 +38,12 @@ public class WwConfig {
 		GROUND
 	}
 
+	public enum ToggleSneakIndicatorMode {
+		OFF,
+		WHEN_CRAWLING,
+		ALWAYS
+	}
+
 	/**
 	 * Legacy config field (no longer user-configurable via UI).
 	 * Rendering uses a very large hard cap in {@link com.wwaypoints.client.WaypointWorldRenderer} for sanity/perf.
@@ -70,6 +76,8 @@ public class WwConfig {
 
 	/** Pinned block icons for the icon picker UI (item ids, e.g. "minecraft:grass_block"). */
 	public List<String> pinnedBlockIcons = new ArrayList<>();
+	/** Pinned custom icon filenames for the custom icon picker UI. */
+	public List<String> pinnedCustomIcons = new ArrayList<>();
 
 	/**
 	 * Feature tags are always-on when their feature is enabled (e.g. Death Waypoints / Hoplite).
@@ -102,8 +110,7 @@ public class WwConfig {
 		public boolean hiddenLabel = false;
 
 		/**
-		 * When OFF (default), label-related defaults pull from the Label Stylist for:
-		 * Label type, Total scale, and Show distance.
+		 * When OFF (default), label-related defaults pull from the Label Stylist composition.
 		 */
 		public boolean overrideLabelStylist = false;
 
@@ -184,9 +191,7 @@ public class WwConfig {
 	public Boolean hopliteAutoPickDeleteOnArrivalDefault = null;
 
 	public static final class PerWaypointEditorCustomization {
-		public boolean quickShowDistance = false;
 		public Boolean quickLabelFadeRange = false;
-		public boolean quickLabelScale = false;
 		public boolean quickBlockThroughWalls = true;
 		public boolean quickOutlineOpacity = true;
 		public boolean quickFillOpacity = true;
@@ -414,9 +419,10 @@ public class WwConfig {
 	public boolean sneakKeybindOverrides = false;
 
 	/**
-	 * When ON (default), show a persistent "Toggle Sneak Enabled" indicator above the hotbar while crawling with Toggle Sneak enabled.
+	 * Legacy toggle-sneak indicator field. Migrated to {@link #toggleSneakIndicatorMode}.
 	 */
-	public boolean crawlToggleSneakIndicator = true;
+	public boolean crawlToggleSneakIndicator = false;
+	public ToggleSneakIndicatorMode toggleSneakIndicatorMode = ToggleSneakIndicatorMode.OFF;
 
 	/**
 	 * Vanilla behavior: effects given with hideParticles=true also hide their HUD icon.

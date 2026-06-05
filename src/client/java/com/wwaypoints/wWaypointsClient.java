@@ -552,14 +552,17 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		WwConfig cfg = getConfig();
-		if (cfg == null || !cfg.toggleSneakImprovements || !cfg.crawlToggleSneakIndicator) {
+		WwConfig.ToggleSneakIndicatorMode indicatorMode = cfg != null && cfg.toggleSneakIndicatorMode != null
+			? cfg.toggleSneakIndicatorMode
+			: WwConfig.ToggleSneakIndicatorMode.OFF;
+		if (cfg == null || !cfg.toggleSneakImprovements || indicatorMode == WwConfig.ToggleSneakIndicatorMode.OFF) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.player == null || mc.font == null) {
 			return;
 		}
-		if (!isVisuallyCrawling(mc.player)) {
+		if (indicatorMode == WwConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING && !isVisuallyCrawling(mc.player)) {
 			return;
 		}
 		int w = mc.getWindow().getGuiScaledWidth();
@@ -861,8 +864,8 @@ public class wWaypointsClient implements ClientModInitializer {
 			config = WwConfigStorage.load();
 		}
 		// (Older destructive preset migrations intentionally removed.)
-		// Targeted scale-curve retune: ONLY updates scale-curve fields on built-in-tagged presets;
-		// composition + element scales are preserved.
+		// Targeted built-in preset retune: normalizes shipping built-in copies, then updates
+		// scale-curve fields for any remaining built-in-tagged presets.
 		if (config != null && !config.scaleCurvesTunedV3) {
 			com.wwaypoints.client.label.preset.LabelPresetStore.retuneScaleCurvesFromBuiltIns();
 			config.scaleCurvesTunedV3 = true;
@@ -3018,7 +3021,9 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		String id = defaults.defaultLabelPresetId;
-		if (id == null || id.isBlank() || com.wwaypoints.client.label.preset.LabelPresetStore.findById(id) == null) {
+		com.wwaypoints.client.label.preset.LabelPreset current =
+			id != null && !id.isBlank() ? com.wwaypoints.client.label.preset.LabelPresetStore.findById(id) : null;
+		if (id == null || id.isBlank() || current == null || "builtin.simple".equals(current.builtInId)) {
 			defaults.defaultLabelPresetId = fallbackPresetId;
 		}
 	}

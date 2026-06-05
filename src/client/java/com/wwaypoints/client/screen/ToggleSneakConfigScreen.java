@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
+import java.util.List;
 
 public final class ToggleSneakConfigScreen extends Screen {
 	private static final int PANEL_W = 520;
@@ -26,7 +27,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 	private int panelH;
 
 	private GlassyToggle sneakKeybindOverridesToggle;
-	private GlassyToggle crawlIndicatorToggle;
+	private GlassyDropdown<WwConfig.ToggleSneakIndicatorMode> toggleSneakIndicatorDropdown;
 	private GlassyButton toggleSneakKeybindButton;
 	private boolean capturingToggleSneakKeybind;
 
@@ -80,18 +81,21 @@ public final class ToggleSneakConfigScreen extends Screen {
 		addRenderableWidget(sneakKeybindOverridesToggle);
 		y += ROW_H + GAP + 16;
 
-		crawlIndicatorToggle = new GlassyToggle(
-			toggleX,
-			y + (ROW_H - toggleH) / 2,
-			toggleW,
-			toggleH,
-			() -> cfg.crawlToggleSneakIndicator,
+		toggleSneakIndicatorDropdown = new GlassyDropdown<>(
+			controlX,
+			y,
+			controlW,
+			ROW_H,
+			List.of(WwConfig.ToggleSneakIndicatorMode.OFF, WwConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING, WwConfig.ToggleSneakIndicatorMode.ALWAYS),
+			cfg.toggleSneakIndicatorMode != null ? cfg.toggleSneakIndicatorMode : WwConfig.ToggleSneakIndicatorMode.OFF,
+			ToggleSneakConfigScreen::indicatorLabel,
 			v -> {
-				cfg.crawlToggleSneakIndicator = v == null || v;
+				cfg.toggleSneakIndicatorMode = v != null ? v : WwConfig.ToggleSneakIndicatorMode.OFF;
+				cfg.crawlToggleSneakIndicator = cfg.toggleSneakIndicatorMode != WwConfig.ToggleSneakIndicatorMode.OFF;
 				wWaypointsClient.saveConfig();
 			}
 		);
-		addRenderableWidget(crawlIndicatorToggle);
+		addRenderableWidget(toggleSneakIndicatorDropdown);
 		y += ROW_H + GAP + 16;
 
 		toggleSneakKeybindButton = new GlassyButton(
@@ -150,8 +154,8 @@ public final class ToggleSneakConfigScreen extends Screen {
 			x,
 			y,
 			labelW,
-			"Crawl Toggle Sneak Indicator",
-			"While crawling, show a persistent \"Toggle Sneak Enabled\" indicator above the hotbar."
+			"Toggle Sneak Indicator",
+			"Show a persistent \"Toggle Sneak Enabled\" indicator above the hotbar."
 		);
 		y += ROW_H + GAP + 16;
 
@@ -165,6 +169,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		);
 
 		super.render(guiGraphics, mouseX, mouseY, delta);
+		GlassyDropdown.renderGlobalMenu(guiGraphics, mouseX, mouseY);
 		guiGraphics.pose().popMatrix();
 	}
 
@@ -182,6 +187,10 @@ public final class ToggleSneakConfigScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
+			GlassyDropdown.closeAnyMenu();
+			return true;
+		}
 		if (capturingToggleSneakKeybind) {
 			if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
 				wWaypointsClient.rebindKeyMapping(wWaypointsClient.getToggleSneakKey(), null);
@@ -222,6 +231,9 @@ public final class ToggleSneakConfigScreen extends Screen {
 		if (event != null) {
 			event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
 		}
+		if (GlassyDropdown.handleGlobalClick(event)) {
+			return true;
+		}
 		if (capturingToggleSneakKeybind && event != null) {
 			wWaypointsClient.rebindKeyMapping(wWaypointsClient.getToggleSneakKey(), com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(event.button()));
 			stopToggleSneakKeybindCapture();
@@ -248,6 +260,9 @@ public final class ToggleSneakConfigScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+		if (GlassyDropdown.handleGlobalScroll(mouseX / screenScale, mouseY / screenScale, deltaY)) {
+			return true;
+		}
 		return super.mouseScrolled(mouseX / screenScale, mouseY / screenScale, deltaX, deltaY);
 	}
 
@@ -283,5 +298,13 @@ public final class ToggleSneakConfigScreen extends Screen {
 			return Component.literal("> Press key <");
 		}
 		return wWaypointsClient.getKeybindDisplayLabel(wWaypointsClient.getToggleSneakKey());
+	}
+
+	private static String indicatorLabel(WwConfig.ToggleSneakIndicatorMode mode) {
+		return switch (mode != null ? mode : WwConfig.ToggleSneakIndicatorMode.OFF) {
+			case OFF -> "Off";
+			case WHEN_CRAWLING -> "When Crawling";
+			case ALWAYS -> "Always";
+		};
 	}
 }

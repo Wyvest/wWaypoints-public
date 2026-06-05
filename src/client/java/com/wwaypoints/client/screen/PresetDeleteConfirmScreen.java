@@ -14,9 +14,9 @@ public final class PresetDeleteConfirmScreen extends Screen {
 	private static final int PANEL_H = 126;
 	private static final int PAD = 12;
 
-	public record AffectCounts(int pristine, int customized) {
+	public record AffectCounts(int currentWorld, int otherWorlds) {
 		public int total() {
-			return pristine + customized;
+			return currentWorld + otherWorlds;
 		}
 	}
 
@@ -69,11 +69,11 @@ public final class PresetDeleteConfirmScreen extends Screen {
 
 		int btnY = panelY + panelH - 25;
 		int cancelW = 70;
-		int deleteW = 70;
+		int deleteW = 104;
 		int gap = 7;
 		int cancelX = panelX + panelW - PAD - cancelW;
 		int deleteX = cancelX - gap - deleteW;
-		GlassyButton delete = new GlassyButton(deleteX, btnY, deleteW, 18, Component.literal("Delete"), () -> resolve(true), false, GlassyButton.Style.DANGER);
+		GlassyButton delete = new GlassyButton(deleteX, btnY, deleteW, 18, Component.literal("Remap & Delete"), () -> resolve(true), false, GlassyButton.Style.DANGER);
 		delete.active = selectedReplacement != null;
 		addRenderableWidget(delete);
 		addRenderableWidget(new GlassyButton(cancelX, btnY, cancelW, 18, Component.literal("Cancel"), () -> resolve(false)));
@@ -141,9 +141,10 @@ public final class PresetDeleteConfirmScreen extends Screen {
 		y += 14;
 		g.drawString(this.font, Component.literal("Delete ").append(Component.literal(pname).withStyle(ChatFormatting.YELLOW)).append("?"), contentX, y, GlassyTheme.TEXT, false);
 
-		int total = counts.total();
 		y += 14;
-		g.drawString(this.font, Component.literal(total + " waypoint" + (total == 1 ? "" : "s") + " use this preset."), contentX, y, GlassyTheme.TEXT_MUTED, false);
+		g.drawString(this.font, Component.literal(formatCount(counts.currentWorld()) + " in this world use this preset."), contentX, y, GlassyTheme.TEXT_MUTED, false);
+		y += 12;
+		g.drawString(this.font, Component.literal(formatCount(counts.otherWorlds()) + " in other saves use this preset."), contentX, y, GlassyTheme.TEXT_MUTED, false);
 		y += 12;
 		g.drawString(this.font, Component.literal("Remap them to:"), contentX, y, GlassyTheme.TEXT_SUBTLE, false);
 
@@ -154,5 +155,9 @@ public final class PresetDeleteConfirmScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	private static String formatCount(int count) {
+		return count + " waypoint" + (count == 1 ? "" : "s");
 	}
 }

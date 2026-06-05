@@ -601,13 +601,26 @@ public class WaypointStorage {
 		if ("CLUMP".equals(type) && item.has("blocks") && item.get("blocks").isJsonArray()) {
 			JsonArray members = new JsonArray();
 			for (JsonElement blockEl : item.getAsJsonArray("blocks")) {
-				if (!blockEl.isJsonArray()) continue;
-				JsonArray block = blockEl.getAsJsonArray();
-				JsonObject member = new JsonObject();
-				member.addProperty("x", intAt(block, 0, 0));
-				member.addProperty("y", intAt(block, 1, 0));
-				member.addProperty("z", intAt(block, 2, 0));
-				members.add(member);
+				if (blockEl.isJsonArray()) {
+					JsonArray block = blockEl.getAsJsonArray();
+					JsonObject member = new JsonObject();
+					member.addProperty("x", intAt(block, 0, 0));
+					member.addProperty("y", intAt(block, 1, 0));
+					member.addProperty("z", intAt(block, 2, 0));
+					members.add(member);
+				} else if (blockEl.isJsonObject()) {
+					JsonObject block = blockEl.getAsJsonObject();
+					JsonObject member = new JsonObject();
+					JsonArray blockPos = block.has("pos") && block.get("pos").isJsonArray() ? block.getAsJsonArray("pos") : null;
+					member.addProperty("x", intAt(blockPos, 0, block.has("x") ? block.get("x").getAsInt() : 0));
+					member.addProperty("y", intAt(blockPos, 1, block.has("y") ? block.get("y").getAsInt() : 0));
+					member.addProperty("z", intAt(blockPos, 2, block.has("z") ? block.get("z").getAsInt() : 0));
+					if (block.has("name")) member.add("name", block.get("name"));
+					if (block.has("color")) member.add("color", block.get("color"));
+					if (block.has("icon")) member.add("iconId", block.get("icon"));
+					else if (block.has("iconId")) member.add("iconId", block.get("iconId"));
+					members.add(member);
+				}
 			}
 			obj.add("members", members);
 			if (item.has("open")) obj.add("open", item.get("open"));
@@ -844,6 +857,7 @@ public class WaypointStorage {
 			if (obj.has("open")) {
 				clumpData.setOpen(obj.get("open").getAsBoolean());
 			}
+			boolean explicitMemberVisuals = false;
 			if (obj.has("members") && obj.get("members").isJsonArray()) {
 				JsonArray members = obj.getAsJsonArray("members");
 				for (JsonElement memberEl : members) {
@@ -855,12 +869,15 @@ public class WaypointStorage {
 					String mName = memberObj.has("name") ? memberObj.get("name").getAsString() : (waypoint.getName() != null ? waypoint.getName() : "");
 					int mColor = memberObj.has("color") ? memberObj.get("color").getAsInt() : waypoint.getColor();
 					String mIcon = memberObj.has("iconId") ? memberObj.get("iconId").getAsString() : iconId;
+					explicitMemberVisuals |= memberObj.has("name") || memberObj.has("color") || memberObj.has("iconId");
 					clumpData.putMember(new ClumpData.Member(new BlockPos(mx, my, mz), mName, mColor, mIcon));
 				}
 			}
-			// Keep member visuals synced to the clump's current appearance.
-			clumpData.setAllColor(waypoint.getColor());
-			clumpData.setAllIcon(iconId);
+			if (!explicitMemberVisuals) {
+				// Legacy clump members only stored positions; keep them synced to the clump container.
+				clumpData.setAllColor(waypoint.getColor());
+				clumpData.setAllIcon(iconId);
+			}
 			clumpsById.put(id, clumpData);
 		}
 
@@ -1037,12 +1054,21 @@ public class WaypointStorage {
 			item.addProperty("open", clump == null || clump.isOpen());
 			JsonArray blocks = new JsonArray();
 			if (clump != null) {
-				for (BlockPos blockPos : clump.getMembersByPos().keySet()) {
-					if (blockPos == null) continue;
-					JsonArray block = new JsonArray();
-					block.add(blockPos.getX());
-					block.add(blockPos.getY());
-					block.add(blockPos.getZ());
+				for (ClumpData.Member member : clump.getMembersByPos().values()) {
+					if (member == null || member.pos() == null) continue;
+					JsonObject block = new JsonObject();
+					JsonArray blockPos = new JsonArray();
+					blockPos.add(member.pos().getX());
+					blockPos.add(member.pos().getY());
+					blockPos.add(member.pos().getZ());
+					block.add("pos", blockPos);
+					if (member.name() != null && !member.name().isBlank()) {
+						block.addProperty("name", member.name());
+					}
+					block.addProperty("color", member.color());
+					if (member.iconId() != null && !member.iconId().isBlank()) {
+						block.addProperty("icon", member.iconId());
+					}
 					blocks.add(block);
 				}
 			}

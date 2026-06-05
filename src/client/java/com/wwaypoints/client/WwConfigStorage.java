@@ -689,7 +689,17 @@ public class WwConfigStorage {
 		if (cfg.pinnedBlockIcons == null) {
 			cfg.pinnedBlockIcons = new java.util.ArrayList<>();
 		}
+		if (cfg.pinnedCustomIcons == null) {
+			cfg.pinnedCustomIcons = new java.util.ArrayList<>();
+		}
 		sanitizePinnedIcons(cfg);
+
+		if (cfg.toggleSneakIndicatorMode == null) {
+			cfg.toggleSneakIndicatorMode = cfg.crawlToggleSneakIndicator
+				? WwConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING
+				: WwConfig.ToggleSneakIndicatorMode.OFF;
+		}
+		cfg.crawlToggleSneakIndicator = cfg.toggleSneakIndicatorMode != WwConfig.ToggleSneakIndicatorMode.OFF;
 
 		cfg.waypointMenuGuiScale = sanitizeWaypointMenuGuiScale(cfg.waypointMenuGuiScale);
 
@@ -890,9 +900,11 @@ public class WwConfigStorage {
 	}
 
 	private static void sanitizePinnedIcons(WwConfig cfg) {
-		if (cfg == null || cfg.pinnedBlockIcons == null) {
+		if (cfg == null) {
 			return;
 		}
+		if (cfg.pinnedBlockIcons == null) cfg.pinnedBlockIcons = new java.util.ArrayList<>();
+		if (cfg.pinnedCustomIcons == null) cfg.pinnedCustomIcons = new java.util.ArrayList<>();
 		final int cap = 96;
 		LinkedHashSet<String> deduped = new LinkedHashSet<>();
 		for (String raw : cfg.pinnedBlockIcons) {
@@ -904,6 +916,17 @@ public class WwConfigStorage {
 		}
 		cfg.pinnedBlockIcons.clear();
 		cfg.pinnedBlockIcons.addAll(deduped);
+
+		deduped.clear();
+		for (String raw : cfg.pinnedCustomIcons) {
+			if (raw == null) continue;
+			String id = raw.trim();
+			if (id.isEmpty()) continue;
+			deduped.add(id);
+			if (deduped.size() >= cap) break;
+		}
+		cfg.pinnedCustomIcons.clear();
+		cfg.pinnedCustomIcons.addAll(deduped);
 	}
 
 	public static void save(WwConfig config) {

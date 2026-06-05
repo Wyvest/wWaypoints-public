@@ -980,7 +980,10 @@ public final class WaypointOverlayLabelRenderer {
 			labelType = Waypoint.LabelType.INITIAL;
 		}
 
-		boolean presetBackedStyle = labelType == Waypoint.LabelType.STYLIST || wp.hasSourcePresetId() || wp.hasLabelComposition();
+		boolean presetBackedStyle = labelType == Waypoint.LabelType.STYLIST
+			|| wp.hasSourcePresetId()
+			|| wp.hasLabelComposition()
+			|| LabelPresetStore.defaultPresetIdForWaypoint(wp, cfg) != null;
 		if (presetBackedStyle) {
 			LabelComposition comp = LabelPresetStore.effectiveComposition(wp, cfg);
 			if (comp != null) {
@@ -1013,8 +1016,9 @@ public final class WaypointOverlayLabelRenderer {
 				scale *= fovScaleMul;
 			}
 			scale = Mth.clamp(scale, 0.01f, 200.0f);
-			float labelContentScale = Mth.clamp(cfg.labelContentScale, 0.25f, 3.0f);
-			float distanceContentScale = Mth.clamp(cfg.distanceContentScale, 0.25f, 3.0f);
+			LabelGlobals legacyGlobals = LabelPresetStore.effectiveGlobals(wp);
+			float labelContentScale = Mth.clamp(legacyGlobals != null ? legacyGlobals.labelContentScale : cfg.labelContentScale, 0.25f, 3.0f);
+			float distanceContentScale = Mth.clamp(legacyGlobals != null ? legacyGlobals.distanceContentScale : cfg.distanceContentScale, 0.25f, 3.0f);
 
 		g.pose().pushMatrix();
 		g.pose().scale(scale, scale);
@@ -1824,9 +1828,12 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
-	private static float elementContentScaleFor(WwConfig cfg, String kind, Object el) {
+	private static float elementContentScaleFor(WwConfig cfg, Waypoint wp, String kind, Object el) {
 		if (cfg == null || el == null) return 1.0F;
-		float base = "distance".equals(kind) ? cfg.distanceContentScale : cfg.labelContentScale;
+		LabelGlobals globals = LabelPresetStore.effectiveGlobals(wp);
+		float base = "distance".equals(kind)
+			? (globals != null ? globals.distanceContentScale : cfg.distanceContentScale)
+			: (globals != null ? globals.labelContentScale : cfg.labelContentScale);
 		float elScale = 1.0F;
 		if (el instanceof IconElement ie) elScale = ie.scale;
 		else if (el instanceof TextElement te) elScale = te.scale;
@@ -1930,11 +1937,12 @@ public final class WaypointOverlayLabelRenderer {
 		}
 		ElementStyle style = getElStyle(el);
 		int padPercent = style != null ? Mth.clamp(style.paddingPercent, 0, 100) : 10;
-		float contentScale = elementContentScaleFor(cfg, kind, el);
+		float contentScale = elementContentScaleFor(cfg, wp, kind, el);
 		boolean shadow = hasVisibleTextShadow(style);
 
 		if ("shape".equals(kind) && el instanceof ShapeElement se) {
-			float baseScale = "distance".equals(kind) ? cfg.distanceContentScale : cfg.labelContentScale;
+			LabelGlobals globals = LabelPresetStore.effectiveGlobals(wp);
+			float baseScale = globals != null ? globals.labelContentScale : cfg.labelContentScale;
 			float sx = Mth.clamp(baseScale * compositionElementVisualScale(se.scaleX) * SHAPE_ICON_FOOTPRINT_SCALE, 0.1F, 8.0F);
 			float sy = Mth.clamp(baseScale * compositionElementVisualScale(se.scaleY) * SHAPE_ICON_FOOTPRINT_SCALE, 0.1F, 8.0F);
 			float fillW = Math.max(0.001F, BASE_ICON_PX * sx);

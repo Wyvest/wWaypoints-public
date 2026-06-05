@@ -32,7 +32,8 @@ public final class BuiltInPresets {
 	);
 
 	public static final List<String> DEFAULT_INSTALLED = List.of(
-		"builtin.simple"
+		"builtin.icon",
+		"builtin.text"
 	);
 
 	public static final List<String> RETIRED_BUILTIN_IDS = List.of(
@@ -101,42 +102,34 @@ public final class BuiltInPresets {
 	}
 
 	private static LabelComposition buildIconComposition() {
-		LabelComposition c = fullComposition(List.of("shape", "text", "distance", "icon"), 6.528247F, 88.84317F);
+		LabelComposition c = fullComposition(List.of("icon", "distance"), 0.0F, 0.0F);
 		c.icon.visible = true;
-		c.icon.offsetX = -6.528246F;
-		c.icon.offsetY = -101.16322F;
+		c.icon.source = IconElement.Source.FIRST_LETTER;
 		c.text.visible = false;
 		c.distance.visible = true;
 		c.distance.showOnlyWhenFacing = true;
 		c.distance.hideWhenNear = false;
-		c.distance.offsetX = -6.528246F;
-		c.distance.offsetY = -73.16312F;
 		c.distance.scale = 0.75F;
 		c.shape.visible = false;
 		return c;
 	}
 
 	private static LabelComposition buildTextComposition() {
-		LabelComposition c = fullComposition(List.of("distance", "text", "shape", "icon"), 6.528247F, 160.73723F);
+		LabelComposition c = fullComposition(List.of("text", "distance"), 0.0F, 0.0F);
 		c.icon.visible = false;
 		c.text.visible = true;
-		c.text.offsetX = -6.528246F;
-		c.text.offsetY = -173.40727F;
 		c.distance.visible = true;
 		c.distance.showOnlyWhenFacing = true;
 		c.distance.hideWhenNear = false;
-		c.distance.offsetX = -6.528246F;
-		c.distance.offsetY = -144.7072F;
 		c.distance.scale = 0.75F;
 		c.shape.visible = false;
 		return c;
 	}
 
 	private static LabelComposition buildIconColoredComposition() {
-		LabelComposition c = fullComposition(List.of("shape", "text", "distance", "icon"), 6.528247F, 89.403175F);
+		LabelComposition c = fullComposition(List.of("icon", "distance"), 0.0F, 0.0F);
 		c.icon.visible = true;
-		c.icon.offsetX = -6.528246F;
-		c.icon.offsetY = -101.16322F;
+		c.icon.source = IconElement.Source.FIRST_LETTER;
 		c.icon.style.coloredFill = true;
 		c.icon.style.outlineEnabled = true;
 		c.icon.style.outlineThicknessPercent = 50;
@@ -145,19 +138,15 @@ public final class BuiltInPresets {
 		c.distance.visible = true;
 		c.distance.showOnlyWhenFacing = true;
 		c.distance.hideWhenNear = false;
-		c.distance.offsetX = -6.528246F;
-		c.distance.offsetY = -72.04312F;
 		c.distance.scale = 0.75F;
 		c.shape.visible = false;
 		return c;
 	}
 
 	private static LabelComposition buildTextColoredComposition() {
-		LabelComposition c = fullComposition(List.of("shape", "icon", "distance", "text"), 6.528247F, 161.40923F);
+		LabelComposition c = fullComposition(List.of("text", "distance"), 0.0F, 0.0F);
 		c.icon.visible = false;
 		c.text.visible = true;
-		c.text.offsetX = -6.528246F;
-		c.text.offsetY = -173.40727F;
 		c.text.style.paddingPercent = 15;
 		c.text.style.coloredFill = true;
 		c.text.style.outlineEnabled = true;
@@ -166,8 +155,6 @@ public final class BuiltInPresets {
 		c.distance.visible = true;
 		c.distance.showOnlyWhenFacing = true;
 		c.distance.hideWhenNear = false;
-		c.distance.offsetX = -6.528246F;
-		c.distance.offsetY = -143.36319F;
 		c.distance.scale = 0.75F;
 		c.shape.visible = false;
 		return c;
@@ -178,6 +165,7 @@ public final class BuiltInPresets {
 		c.icon.visible = true;
 		c.icon.offsetX = -6.528246F;
 		c.icon.offsetY = -111.31004F;
+		c.icon.source = IconElement.Source.FIRST_LETTER;
 		c.text.visible = false;
 		c.text.offsetX = -6.528247F;
 		c.text.offsetY = -89.52191F;
@@ -208,6 +196,7 @@ public final class BuiltInPresets {
 		IconElement icon = new IconElement();
 		icon.visible = false;
 		icon.source = IconElement.Source.FIRST_LETTER;
+		// Preview-only fallback for the editor when the source is switched to BLOCK.
 		icon.iconId = "minecraft:grass_block";
 		icon.customIconFile = "";
 		icon.capitalizeInitial = true;

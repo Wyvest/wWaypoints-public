@@ -53,8 +53,8 @@ public final class GlassyToggle extends AbstractWidget {
 		}
 
 		int trackOff = active ? GlassyTheme.CONTROL_BG : GlassyTheme.CONTROL_BG_DISABLED;
-		int trackOn = 0x404C9AFF;
-		int track = lerpRgb(trackOff, trackOn, anim);
+		int trackOn = 0xCC4C9AFF;
+		int track = lerpArgb(trackOff, trackOn, anim);
 
 		int border = isHovered && active ? GlassyTheme.CONTROL_BORDER_HOVER : GlassyTheme.CONTROL_BORDER;
 		int knob = on ? 0xFFEAF4FF : 0xFFE6E6E6;
@@ -69,21 +69,20 @@ public final class GlassyToggle extends AbstractWidget {
 		guiGraphics.renderOutline(knobX, knobY, knobSize, knobSize, 0x60FFFFFF);
 	}
 
-	private static int lerpRgb(int a, int b, float t) {
+	private static int lerpArgb(int a, int b, float t) {
 		t = Mth.clamp(t, 0.0f, 1.0f);
+		int aa = (a >>> 24) & 0xFF;
 		int ar = (a >> 16) & 0xFF;
 		int ag = (a >> 8) & 0xFF;
 		int ab = a & 0xFF;
+		int ba = (b >>> 24) & 0xFF;
 		int br = (b >> 16) & 0xFF;
 		int bg = (b >> 8) & 0xFF;
 		int bb = b & 0xFF;
+		int alpha = (int) Math.round(Mth.lerp(t, aa, ba));
 		int r = (int) Math.round(Mth.lerp(t, ar, br));
 		int g = (int) Math.round(Mth.lerp(t, ag, bg));
 		int bl = (int) Math.round(Mth.lerp(t, ab, bb));
-		int alpha = (a >>> 24);
-		if (alpha == 0) {
-			alpha = 0x40;
-		}
 		return (alpha << 24) | (r << 16) | (g << 8) | bl;
 	}
 

@@ -706,8 +706,6 @@ public class WaypointManager {
 			}
 		}
 
-		data.setAllColor(clump.getColor());
-		data.setAllIcon(clump.getIconId());
 		if (keepFolderId != null) {
 			Waypoint folder = getById(keepFolderId);
 			if (folder != null && folder.getType() == Waypoint.Type.FOLDER) {
@@ -742,8 +740,6 @@ public class WaypointManager {
 					wp.getIconId() != null ? wp.getIconId() : "minecraft:grass_block"
 				));
 			}
-			data.setAllColor(clump.getColor());
-			data.setAllIcon(clump.getIconId());
 		}
 		if (keepFolderId != null) {
 			Waypoint folder = getById(keepFolderId);
@@ -1140,8 +1136,8 @@ public class WaypointManager {
 				for (ClumpData.Member m : other.getMembersByPos().values()) {
 					if (m == null || m.pos() == null) continue;
 					if (baseData.contains(m.pos())) continue;
-					String iconId = base.getIconId() != null ? base.getIconId() : "minecraft:grass_block";
-					baseData.putMember(new ClumpData.Member(m.pos(), m.name() != null ? m.name() : "", base.getColor(), iconId));
+					String iconId = m.iconId() != null && !m.iconId().isBlank() ? m.iconId() : (base.getIconId() != null ? base.getIconId() : "minecraft:grass_block");
+					baseData.putMember(new ClumpData.Member(m.pos(), m.name() != null ? m.name() : "", m.color(), iconId));
 				}
 			}
 			removeWaypoint(wp);
@@ -1160,11 +1156,6 @@ public class WaypointManager {
 				addMemberToFolder(folder, base);
 			}
 		}
-
-		// Keep member visuals in sync with the base clump.
-		String iconId = base.getIconId() != null ? base.getIconId() : "minecraft:grass_block";
-		baseData.setAllColor(base.getColor());
-		baseData.setAllIcon(iconId);
 
 		return base;
 	}

@@ -70,7 +70,7 @@ public final class WwImportExportScreen extends Screen {
 	private int statusTextY;
 
 	public WwImportExportScreen(Screen parent) {
-		super(Component.literal("wWaypoints Import/Export"));
+		super(Component.literal("Import / Export wWaypoints"));
 		this.parent = parent;
 	}
 

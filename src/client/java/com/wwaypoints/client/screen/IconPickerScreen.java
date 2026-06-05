@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.wWaypointsClient;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WwUiScale;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -25,9 +26,12 @@ import java.util.function.Consumer;
 public final class IconPickerScreen extends Screen {
 	private static final int PANEL_W = 420;
 	private static final int PANEL_H = 260;
-	private static final int CELL = 20;
+	private static final int CELL = 25;
 	private static final int PAD = 10;
 	private static final int HEADER_H = 24;
+	private static final float[] ZOOM_PRESETS = {0.5F, 0.75F, 1.0F, 1.5F, 2.0F, 3.0F};
+	private static final float ZOOM_MIN = 0.5F;
+	private static final float ZOOM_MAX = 3.0F;
 
 	private final Screen parent;
 	private final Consumer<String> onSelect;
@@ -49,6 +53,10 @@ public final class IconPickerScreen extends Screen {
 	private int separatorStartCell = -1;
 	private int separatorEndCell = -1;
 	private float screenScale = 1.0f;
+	private float zoom = 1.0F;
+	private boolean zoomMenuOpen;
+	private GlassyButton zoomButton;
+	private final int[] zoomButtonRect = new int[4];
 
 	private boolean contextMenuOpen;
 	private int contextX;
@@ -103,13 +111,21 @@ public final class IconPickerScreen extends Screen {
 		panelY = (this.height - panelH) / 2;
 
 		int searchY = panelY + HEADER_H + headerGap;
-		searchBox = new EditBox(this.font, panelX + pad, searchY, panelW - pad * 2, btnH, Component.literal("Search"));
+		int zoomW = 58;
+		int zoomGap = 5;
+		searchBox = new EditBox(this.font, panelX + pad, searchY, panelW - pad * 2 - zoomW - zoomGap, btnH, Component.literal("Search"));
 		searchBox.setHint(Component.literal("Search items..."));
 		searchBox.setResponder(v -> {
 			applyFilter(v);
 			scrollRow = 0;
 		});
 		addRenderableWidget(searchBox);
+		zoomButton = new GlassyButton(panelX + panelW - pad - zoomW, searchY, zoomW, btnH, Component.literal(zoomLabel()), () -> zoomMenuOpen = !zoomMenuOpen);
+		zoomButtonRect[0] = zoomButton.getX();
+		zoomButtonRect[1] = zoomButton.getY();
+		zoomButtonRect[2] = zoomButton.getWidth();
+		zoomButtonRect[3] = zoomButton.getHeight();
+		addRenderableWidget(zoomButton);
 
 		gridX = panelX + pad;
 		gridY = searchY + btnH + searchGap;
@@ -117,8 +133,7 @@ public final class IconPickerScreen extends Screen {
 		int gridBottom = panelY + panelH - pad - btnH - searchGap;
 		gridH = Math.max(0, gridBottom - gridY);
 
-		cols = Math.max(1, gridW / cell);
-		visibleRows = Math.max(1, gridH / cell);
+		recomputeGrid();
 
 		int backW = 60;
 		GlassyButton done = new GlassyButton(panelX + panelW - pad - backW, panelY + panelH - pad - btnH, backW, btnH, Component.literal("Back"), this::closeScreen);
@@ -128,6 +143,52 @@ public final class IconPickerScreen extends Screen {
 			buildAllEntries();
 		}
 		applyFilter(searchBox.getValue());
+	}
+
+	private void recomputeGrid() {
+		cell = Math.max(8, Math.round(CELL * zoom));
+		cols = Math.max(1, gridW / cell);
+		visibleRows = Math.max(1, gridH / cell);
+		int maxRow = Math.max(0, rowsTotal() - visibleRows);
+		scrollRow = Mth.clamp(scrollRow, 0, maxRow);
+	}
+
+	private void setZoom(float v) {
+		zoom = Mth.clamp(v, ZOOM_MIN, ZOOM_MAX);
+		recomputeGrid();
+	}
+
+	private void setZoomAnchored(float v, double anchorX, double anchorY) {
+		int anchorIdx = indexAt(anchorX, anchorY);
+		if (anchorIdx < 0) {
+			anchorIdx = indexAt(gridX + gridW / 2.0, gridY + gridH / 2.0);
+		}
+		if (anchorIdx < 0) {
+			anchorIdx = Math.max(0, Math.min(cells.size() - 1, (scrollRow + visibleRows / 2) * Math.max(1, cols)));
+		}
+		zoom = Mth.clamp(v, ZOOM_MIN, ZOOM_MAX);
+		recomputeGrid();
+		applyFilter(searchBox != null ? searchBox.getValue() : "");
+		if (anchorIdx >= 0 && !cells.isEmpty()) {
+			anchorIdx = Math.min(anchorIdx, cells.size() - 1);
+			int localRow = isMouseOverGrid(anchorX, anchorY)
+				? Math.max(0, Math.min(visibleRows - 1, (int)((anchorY - gridY) / Math.max(1, cell))))
+				: Math.max(0, visibleRows / 2);
+			int targetRow = anchorIdx / Math.max(1, cols);
+			int maxRow = Math.max(0, rowsTotal() - visibleRows);
+			scrollRow = Mth.clamp(targetRow - localRow, 0, maxRow);
+		}
+		updateZoomButtonLabel();
+	}
+
+	private void updateZoomButtonLabel() {
+		if (zoomButton != null) {
+			zoomButton.setMessage(Component.literal(zoomLabel()));
+		}
+	}
+
+	private String zoomLabel() {
+		return Math.round(zoom * 100.0F) + "%";
 	}
 
 	private int sc(int v) {
@@ -248,6 +309,15 @@ public final class IconPickerScreen extends Screen {
 			closeContextMenu();
 			return true;
 		}
+		if (zoomMenuOpen) {
+			zoomMenuOpen = false;
+			return true;
+		}
+		if (isOverZoomButton(mx, my) || (isMouseOverGrid(mx, my) && isCtrlDown())) {
+			float factor = deltaY > 0 ? 1.1F : (deltaY < 0 ? 1.0F / 1.1F : 1.0F);
+			setZoomAnchored(zoom * factor, mx, my);
+			return true;
+		}
 		if (isMouseOverGrid(mx, my)) {
 			int maxRow = Math.max(0, rowsTotal() - visibleRows);
 			scrollRow = Mth.clamp(scrollRow - (int) Math.signum(deltaY), 0, maxRow);
@@ -271,6 +341,23 @@ public final class IconPickerScreen extends Screen {
 				closeContextMenu();
 				return true;
 			}
+		}
+		if (zoomMenuOpen && e.button() == 0) {
+			int idx = zoomMenuIndexAt(e.x(), e.y());
+			if (idx >= 0) {
+				setZoomAnchored(ZOOM_PRESETS[idx], gridX + gridW / 2.0, gridY + gridH / 2.0);
+				zoomMenuOpen = false;
+				return true;
+			}
+			zoomMenuOpen = false;
+		}
+		if (e.button() == 0 && isOverZoomButton(e.x(), e.y())) {
+			if (doubleClick) {
+				setZoomAnchored(1.0F, gridX + gridW / 2.0, gridY + gridH / 2.0);
+			} else {
+				zoomMenuOpen = !zoomMenuOpen;
+			}
+			return true;
 		}
 		if (isMouseOverGrid(e.x(), e.y())) {
 			int idx = indexAt(e.x(), e.y());
@@ -298,6 +385,34 @@ public final class IconPickerScreen extends Screen {
 		contextX = mouseX;
 		contextY = mouseY;
 		contextEntry = entry;
+	}
+
+	private boolean isOverZoomButton(double mx, double my) {
+		return zoomButtonRect[2] > 0
+			&& mx >= zoomButtonRect[0] && mx <= zoomButtonRect[0] + zoomButtonRect[2]
+			&& my >= zoomButtonRect[1] && my <= zoomButtonRect[1] + zoomButtonRect[3];
+	}
+
+	private int zoomMenuIndexAt(double mx, double my) {
+		if (!zoomMenuOpen) return -1;
+		int rowH = 14;
+		int w = zoomMenuWidth();
+		int x0 = zoomButtonRect[0] + zoomButtonRect[2] - w;
+		int y0 = zoomButtonRect[1] + zoomButtonRect[3] + 2;
+		if (mx < x0 || mx > x0 + w) return -1;
+		int idx = (int) Math.floor((my - y0) / rowH);
+		return idx >= 0 && idx < ZOOM_PRESETS.length ? idx : -1;
+	}
+
+	private int zoomMenuWidth() {
+		return 64;
+	}
+
+	private static boolean isCtrlDown() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.getWindow() == null) return false;
+		com.mojang.blaze3d.platform.Window window = mc.getWindow();
+		return InputConstants.isKeyDown(window, 341) || InputConstants.isKeyDown(window, 345);
 	}
 
 	private void closeContextMenu() {
@@ -468,7 +583,13 @@ public final class IconPickerScreen extends Screen {
 				guiGraphics.fill(x, y, x + cell, y + cell, 0x204C9AFF);
 				guiGraphics.renderOutline(x, y, cell, cell, 0xFF4C9AFF);
 			}
-			guiGraphics.renderItem(e.stack, x + 2, y + 2);
+			int itemSize = Math.max(8, cell - 4);
+			float itemScale = itemSize / 16.0F;
+			guiGraphics.pose().pushMatrix();
+			guiGraphics.pose().translate(x + (cell - itemSize) / 2.0F, y + (cell - itemSize) / 2.0F);
+			guiGraphics.pose().scale(itemScale, itemScale);
+			guiGraphics.renderItem(e.stack, 0, 0);
+			guiGraphics.pose().popMatrix();
 		}
 		guiGraphics.disableScissor();
 
@@ -499,7 +620,30 @@ public final class IconPickerScreen extends Screen {
 		if (contextMenuOpen && contextEntry != null) {
 			renderContextMenu(guiGraphics, mx, my);
 		}
+		if (zoomMenuOpen) {
+			renderZoomMenu(guiGraphics, mx, my);
+		}
 		guiGraphics.pose().popMatrix();
+	}
+
+	private void renderZoomMenu(GuiGraphics g, int mx, int my) {
+		int rowH = 14;
+		int w = zoomMenuWidth();
+		int x0 = zoomButtonRect[0] + zoomButtonRect[2] - w;
+		int y0 = zoomButtonRect[1] + zoomButtonRect[3] + 2;
+		int h = rowH * ZOOM_PRESETS.length;
+		g.fill(x0, y0, x0 + w, y0 + h, 0xE8101010);
+		g.renderOutline(x0, y0, w, h, 0xFF4C9AFF);
+		for (int i = 0; i < ZOOM_PRESETS.length; i++) {
+			int rowY = y0 + i * rowH;
+			boolean rowHover = mx >= x0 && mx <= x0 + w && my >= rowY && my < rowY + rowH;
+			if (rowHover) {
+				g.fill(x0 + 1, rowY, x0 + w - 1, rowY + rowH, 0x404C9AFF);
+			}
+			boolean current = Math.abs(zoom - ZOOM_PRESETS[i]) < 0.005F;
+			String pct = (current ? "* " : "  ") + Math.round(ZOOM_PRESETS[i] * 100.0F) + "%";
+			g.drawString(this.font, Component.literal(pct), x0 + 6, rowY + 3, 0xFFE6E6E6, false);
+		}
 	}
 
 	private void renderContextMenu(GuiGraphics g, int mouseX, int mouseY) {

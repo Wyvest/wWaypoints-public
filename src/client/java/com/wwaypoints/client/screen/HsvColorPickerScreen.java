@@ -11,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.Locale;
 import java.util.function.IntConsumer;
 
 public final class HsvColorPickerScreen extends Screen {
@@ -94,15 +93,19 @@ public final class HsvColorPickerScreen extends Screen {
 		int rowY = squareY + squareSize + 8;
 		int swatchSize = 16;
 		hexBox = new EditBox(this.font, baseX + swatchSize + 6, rowY, Math.max(60, pickerW - swatchSize - 6), btnH, Component.literal("Hex"));
-		hexBox.setValue(String.format(Locale.ROOT, "#%06X", rgb));
+		hexBox.setMaxLength(64);
+		hexBox.setFilter(HexColorText::isValidEdit);
+		hexBox.setValue(HexColorText.format(rgb));
 		hexBox.setHint(Component.literal("#RRGGBB"));
 		hexBox.setResponder(v -> {
 			if (updatingHex) {
 				return;
 			}
-			Integer parsed = parseRgb(v);
+			Integer parsed = HexColorText.parseFlexible(v);
 			if (parsed != null) {
 				setRgb(parsed);
+			} else if (v != null && !v.isBlank() && !HexColorText.looksLikeIncompleteHex(v)) {
+				setRgb(0x000000);
 			}
 		});
 		addRenderableWidget(hexBox);
@@ -134,7 +137,7 @@ public final class HsvColorPickerScreen extends Screen {
 		this.value = hsv[2];
 		if (hexBox != null && !hexBox.isFocused()) {
 			updatingHex = true;
-			hexBox.setValue(String.format(Locale.ROOT, "#%06X", this.rgb));
+			hexBox.setValue(HexColorText.format(this.rgb));
 			updatingHex = false;
 		}
 	}
@@ -146,7 +149,7 @@ public final class HsvColorPickerScreen extends Screen {
 		this.rgb = ColorUtil.hsvToRgb(this.hueDeg, this.saturation, this.value) & 0xFFFFFF;
 		if (hexBox != null && !hexBox.isFocused()) {
 			updatingHex = true;
-			hexBox.setValue(String.format(Locale.ROOT, "#%06X", this.rgb));
+			hexBox.setValue(HexColorText.format(this.rgb));
 			updatingHex = false;
 		}
 	}
@@ -315,14 +318,6 @@ public final class HsvColorPickerScreen extends Screen {
 	}
 
 	private static Integer parseRgb(String hex) {
-		if (hex == null) return null;
-		String s = hex.trim();
-		if (s.startsWith("#")) s = s.substring(1);
-		if (s.length() != 6) return null;
-		try {
-			return Integer.parseInt(s, 16) & 0xFFFFFF;
-		} catch (Exception ignored) {
-			return null;
-		}
+		return HexColorText.parseFlexible(hex);
 	}
 }

@@ -66,6 +66,8 @@ public class Waypoint {
 
 	public enum LabelType {
 		NONE,
+		// TEXT/ICON/INITIAL are legacy serialized values. Do not remove them until a
+		// dedicated migration converts old waypoint/config/template data to presets.
 		TEXT,
 		ICON,
 		INITIAL,

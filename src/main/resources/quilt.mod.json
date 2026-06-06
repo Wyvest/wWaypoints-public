@@ -1,0 +1,41 @@
+{
+	"schema_version": 1,
+	"quilt_loader": {
+		"group": "com.wwaypoints",
+		"id": "wwaypoints",
+		"version": "${version}",
+		"metadata": {
+			"name": "wWaypoints",
+			"description": "In-world waypoints with clumps, groups, and a clean editor.",
+			"contributors": {
+				"wSmoothie": "Developer",
+				"Sheet_Ghost": "Developer"
+			},
+			"icon": "assets/wwaypoints/icon.png"
+		},
+		"intermediate_mappings": "net.fabricmc:intermediary",
+		"entrypoints": {
+			"init": "com.wwaypoints.wWaypoints",
+			"client_init": "com.wwaypoints.wWaypointsClient"
+		},
+		"depends": [
+			{
+				"id": "quilt_loader",
+				"versions": ">=0.29.2"
+			},
+			{
+				"id": "minecraft",
+				"versions": ">=1.21.11 <1.22"
+			},
+			{
+				"id": "java",
+				"versions": ">=21"
+			},
+			{
+				"id": "fabric-api",
+				"versions": "*"
+			}
+		]
+	},
+	"mixin": "wwaypoints.client.mixins.json"
+}

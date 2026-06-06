@@ -50,7 +50,7 @@ dependencies {
 	// Native OS file dialogs (TinyFD). Minecraft already ships lwjgl-tinyfd on its runtime
 	// classpath (1.18+), so we depend on it at compile time only. Bundling it via `include`
 	// duplicates LWJGL's cross-platform native-loader scaffolding (per-OS/arch native SHA1s,
-	// os.arch/os.name probes, retry-sleep loops) inside our jar — which trips heuristic AV
+	// os.arch/os.name probes, retry-sleep loops) inside our jar â€” which trips heuristic AV
 	// signatures (Bitdefender Trojan.GenericKD family) on the distributed jar even though
 	// the code is benign.
 	def lwjglVersion = "3.3.3"
@@ -77,6 +77,12 @@ processResources {
 			"minecraft_version": inputs.properties.minecraft_version,
 			"loader_version": inputs.properties.loader_version,
 			"modmenu_version": inputs.properties.modmenu_version
+		)
+	}
+
+	filesMatching("quilt.mod.json") {
+		expand(
+			"version": inputs.properties.version
 		)
 	}
 }
@@ -128,6 +134,18 @@ publishing {
 def downloadsDir = file("${System.getProperty('user.home')}/Downloads")
 def releaseMinecraftTag = project.findProperty('release_minecraft_tag') ?: project.minecraft_version
 def releaseJarName = "wWaypoints ${project.version} ${releaseMinecraftTag}.jar"
+def quiltPrismMinecraftDir = file(project.findProperty('quilt_prism_minecraft_dir') ?: "${System.getProperty('user.home')}/AppData/Roaming/PrismLauncher/instances/QUILT/minecraft")
+def quiltPrismModsDir = new File(quiltPrismMinecraftDir, "mods")
+def quiltCompatFabricLoaderVersion = "0.17.2"
+def quiltPatchedFabricApiJarName = "fabric-api-${project.fabric_version}-quilt-loader-${quiltCompatFabricLoaderVersion}.jar"
+def quiltPatchedFabricApiDir = layout.buildDirectory.dir("quilt-patched-fabric-api")
+def fabricApiDependencyFile = {
+	def jar = configurations.modImplementation.resolve().find { it.name == "fabric-api-${project.fabric_version}.jar" }
+	if (jar == null) {
+		throw new GradleException("Could not find Fabric API dependency jar for version ${project.fabric_version}")
+	}
+	jar
+}
 
 tasks.register('copyRemapJarToDownloads', Copy) {
 	dependsOn tasks.named('remapJar')
@@ -138,6 +156,105 @@ tasks.register('copyRemapJarToDownloads', Copy) {
 
 tasks.register('buildJarToDownloads') {
 	dependsOn tasks.named('copyRemapJarToDownloads')
+}
+
+tasks.register('deleteOldWwaypointsQuiltPrismJars', Delete) {
+	group = "distribution"
+	description = "Deletes old wWaypoints jars from the Quilt Prism instance mods folder."
+	delete fileTree(quiltPrismModsDir) {
+		include "wWaypoints*.jar"
+	}
+	onlyIf {
+		if (!quiltPrismModsDir.isDirectory()) {
+			throw new GradleException("Quilt Prism mods directory not found: ${quiltPrismModsDir}")
+		}
+		return true
+	}
+}
+
+tasks.register('deleteOldFabricApiQuiltPrismJars', Delete) {
+	group = "distribution"
+	description = "Deletes old Fabric API aggregate jars from the Quilt Prism instance mods folder."
+	delete fileTree(quiltPrismModsDir) {
+		include "fabric-api*.jar"
+	}
+	onlyIf {
+		if (!quiltPrismModsDir.isDirectory()) {
+			throw new GradleException("Quilt Prism mods directory not found: ${quiltPrismModsDir}")
+		}
+		return true
+	}
+}
+
+tasks.register('patchFabricApiForQuiltPrism') {
+	group = "distribution"
+	description = "Builds a Quilt-smoke-test Fabric API jar with relaxed Fabric loader metadata."
+	def outputFile = quiltPatchedFabricApiDir.map { it.file(quiltPatchedFabricApiJarName) }
+	inputs.file({ fabricApiDependencyFile() })
+	outputs.file(outputFile)
+	doLast {
+		def patchMetadata = { byte[] bytes ->
+			def json = new groovy.json.JsonSlurper().parseText(new String(bytes, java.nio.charset.StandardCharsets.UTF_8))
+			if (json.depends instanceof Map && json.depends.fabricloader != null) {
+				json.depends.fabricloader = ">=${quiltCompatFabricLoaderVersion}"
+			}
+			groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+		}
+
+		Closure<byte[]> patchJarBytes
+		patchJarBytes = { byte[] inputBytes ->
+			def out = new java.io.ByteArrayOutputStream()
+			def zipIn = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(inputBytes))
+			def zipOut = new java.util.zip.ZipOutputStream(out)
+			try {
+				java.util.zip.ZipEntry entry
+				while ((entry = zipIn.nextEntry) != null) {
+					def data = zipIn.readAllBytes()
+					if (entry.name == "fabric.mod.json") {
+						data = patchMetadata(data)
+					} else if (entry.name.startsWith("META-INF/jars/") && entry.name.endsWith(".jar")) {
+						data = patchJarBytes(data)
+					}
+					def next = new java.util.zip.ZipEntry(entry.name)
+					next.time = entry.time
+					zipOut.putNextEntry(next)
+					zipOut.write(data)
+					zipOut.closeEntry()
+				}
+			} finally {
+				zipIn.close()
+				zipOut.close()
+			}
+			out.toByteArray()
+		}
+
+		def outFile = outputFile.get().asFile
+		outFile.parentFile.mkdirs()
+		outFile.bytes = patchJarBytes(fabricApiDependencyFile().bytes)
+	}
+}
+
+tasks.register('copyFabricApiToQuiltPrism', Copy) {
+	dependsOn tasks.named('deleteOldFabricApiQuiltPrismJars'), tasks.named('patchFabricApiForQuiltPrism')
+	group = "distribution"
+	description = "Copies the Quilt-smoke-test Fabric API jar to the Quilt Prism instance mods folder."
+	from(quiltPatchedFabricApiDir.map { it.file(quiltPatchedFabricApiJarName) })
+	into quiltPrismModsDir
+}
+
+tasks.register('copyRemapJarToQuiltPrism', Copy) {
+	dependsOn tasks.named('remapJar'), tasks.named('deleteOldWwaypointsQuiltPrismJars')
+	group = "distribution"
+	description = "Copies the remapped jar to the Quilt Prism instance mods folder."
+	from(tasks.named('remapJar').flatMap { it.archiveFile })
+	into quiltPrismModsDir
+	rename { releaseJarName }
+}
+
+tasks.register('buildJarToQuiltPrism') {
+	dependsOn tasks.named('copyRemapJarToQuiltPrism'), tasks.named('copyFabricApiToQuiltPrism')
+	group = "distribution"
+	description = "Builds and installs the Fabric-compatible jar into the Quilt Prism instance."
 }
 
 def obfDir = layout.buildDirectory.dir("obf")

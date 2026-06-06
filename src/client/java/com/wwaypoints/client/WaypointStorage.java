@@ -1221,6 +1221,10 @@ public class WaypointStorage {
 	private static void writeBackup(Path path) throws IOException {
 		Path dir = backupDir(path);
 		Files.createDirectories(dir);
+		if (tryLoad(path) == null) {
+			pruneBackups(path);
+			return;
+		}
 		if (hasMatchingBackup(path)) {
 			pruneBackups(path);
 			return;
@@ -1260,6 +1264,10 @@ public class WaypointStorage {
 		return false;
 	}
 
+	private static boolean isLoadableBackup(Path backup) {
+		return tryLoad(backup) != null;
+	}
+
 	private static void pruneBackups(Path path) {
 		Path dir = backupDir(path);
 		if (!Files.isDirectory(dir)) {
@@ -1281,7 +1289,12 @@ public class WaypointStorage {
 				})
 				.toList();
 			List<Path> uniqueBackups = new ArrayList<>();
+			List<Path> invalidBackups = new ArrayList<>();
 			for (Path backup : backups) {
+				if (!isLoadableBackup(backup)) {
+					invalidBackups.add(backup);
+					continue;
+				}
 				boolean duplicate = false;
 				for (Path kept : uniqueBackups) {
 					try {
@@ -1299,6 +1312,14 @@ public class WaypointStorage {
 					}
 				} else {
 					uniqueBackups.add(backup);
+				}
+			}
+			if (!uniqueBackups.isEmpty()) {
+				for (Path backup : invalidBackups) {
+					try {
+						Files.deleteIfExists(backup);
+					} catch (IOException ignored) {
+					}
 				}
 			}
 			for (int i = MAX_BACKUPS_PER_DIMENSION; i < uniqueBackups.size(); i++) {

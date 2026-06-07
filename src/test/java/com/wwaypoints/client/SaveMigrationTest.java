@@ -63,6 +63,15 @@ class SaveMigrationTest {
 			  "colorLabels": true
 			}
 			""");
+		Path currentWorld = gameDir.resolve("wwaypoints").resolve("Worlds").resolve("Singleplayer").resolve("current");
+		Files.createDirectories(currentWorld);
+		Files.writeString(currentWorld.resolve("minecraft_overworld.json"), """
+			{
+			  "schema": "wwaypoints.dimension",
+			  "format": 10,
+			  "items": []
+			}
+			""");
 
 		WwConfig config = WwConfigStorage.load();
 		LabelPresetStore.ensureLoaded();
@@ -71,6 +80,9 @@ class SaveMigrationTest {
 
 		Path backup = gameDir.resolve("wwaypoints_old");
 		assertTrue(Files.exists(backup.resolve("worlds").resolve("demo").resolve("overworld.json")));
+		assertTrue(Files.exists(backup.resolve("config").resolve("wwaypoints.json")));
+		String backupTree = describeTree(backup);
+		assertFalse(backupTree.contains("Singleplayer"), backupTree);
 		assertTrue(Files.readString(backup.resolve("readme.txt")).contains("Rename .minecraft/wwaypoints_old"));
 		assertEquals(WwSaveMigration.CURRENT_SAVE_MIGRATION_VERSION, config.saveMigrationVersion);
 		assertEquals(Boolean.TRUE, config.legacyColorLabelsForPresetMigration);
@@ -87,6 +99,60 @@ class SaveMigrationTest {
 		LabelPresetStore.resetForTests();
 		LabelPresetStore.ensureLoaded();
 		assertEquals(presetCount, LabelPresetStore.myPresets().size());
+	}
+
+	@Test
+	void doesNotCreateOldBackupForOnlyCurrentFormatFiles() throws Exception {
+		Path configDir = gameDir.resolve("wwaypoints").resolve("config");
+		Files.createDirectories(configDir);
+		Files.writeString(configDir.resolve("wwaypoints.json"), """
+			{
+			  "saveMigrationVersion": 1,
+			  "colorLabels": false
+			}
+			""");
+		Files.writeString(configDir.resolve("wwaypoints_label_presets.json"), """
+			{
+			  "formatVersion": 3,
+			  "myPresets": []
+			}
+			""");
+		Path currentWorld = gameDir.resolve("wwaypoints").resolve("Worlds").resolve("Singleplayer").resolve("current");
+		Files.createDirectories(currentWorld);
+		Files.writeString(currentWorld.resolve("minecraft_overworld.json"), """
+			{
+			  "schema": "wwaypoints.dimension",
+			  "format": 10,
+			  "items": []
+			}
+			""");
+
+		WwSaveMigration.ensureOldDataBackupIfNeeded();
+
+		assertFalse(Files.exists(gameDir.resolve("wwaypoints_old")), () -> describeTree(gameDir));
+	}
+
+	@Test
+	void oldBackupSkipsCurrentPresetStoreFiles() throws Exception {
+		Path configDir = gameDir.resolve("wwaypoints").resolve("config");
+		Files.createDirectories(configDir);
+		Files.writeString(configDir.resolve("wwaypoints.json"), """
+			{
+			  "colorLabels": false
+			}
+			""");
+		Files.writeString(configDir.resolve("wwaypoints_label_presets.json"), """
+			{
+			  "formatVersion": 3,
+			  "myPresets": []
+			}
+			""");
+
+		WwSaveMigration.ensureOldDataBackupIfNeeded();
+
+		Path backup = gameDir.resolve("wwaypoints_old");
+		assertTrue(Files.exists(backup.resolve("config").resolve("wwaypoints.json")));
+		assertFalse(Files.exists(backup.resolve("config").resolve("wwaypoints_label_presets.json")));
 	}
 
 	@Test
@@ -228,5 +294,17 @@ class SaveMigrationTest {
 		LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
 		assertNotNull(preset);
 		assertEquals(builtInId, preset.builtInId);
+	}
+
+	private static String describeTree(Path root) {
+		try (java.util.stream.Stream<Path> stream = Files.walk(root)) {
+			return stream
+				.map(root::relativize)
+				.map(Path::toString)
+				.sorted()
+				.collect(Collectors.joining(System.lineSeparator()));
+		} catch (Exception e) {
+			return e.toString();
+		}
 	}
 }

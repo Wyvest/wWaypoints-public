@@ -135,6 +135,9 @@ public final class LabelPresetStore {
 		if (loadedFormatVersion < 3 && normalizeBuiltInPresetCopies()) {
 			migrated = true;
 		}
+		if (ensureDefaultInstalledPresets()) {
+			migrated = true;
+		}
 		if (ensureAtLeastOneVisible()) {
 			migrated = true;
 		}

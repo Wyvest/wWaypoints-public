@@ -1,6 +1,8 @@
 package com.wwaypoints.client;
 
 import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -125,6 +127,43 @@ class SaveMigrationTest {
 		assertEquals(IconElement.Source.BLOCK, byId.get("clump").getLabelComposition().icon.source);
 		assertEquals("initial", loaded.groupsById().get("group").getMemberIds().getFirst());
 		assertEquals("group", loaded.foldersById().get("folder").getMemberIds().getFirst());
+	}
+
+	@Test
+	void waypointClipboardPreservesStylistPresetAndIconSource() {
+		Waypoint source = new Waypoint("source", new BlockPos(10, 70, -4), "Source", 0xAA8844, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		source.setLabelType(Waypoint.LabelType.STYLIST);
+		source.setSourcePresetId("preset-custom");
+		source.setPendingBlockIconResolution(true);
+		LabelComposition composition = new LabelComposition();
+		IconElement icon = new IconElement();
+		icon.source = IconElement.Source.CUSTOM;
+		icon.iconId = "minecraft:diamond_block";
+		icon.customIconFile = "marker.png";
+		composition.icon = icon;
+		source.setLabelComposition(composition);
+		LabelGlobals globals = new LabelGlobals();
+		globals.totalScale = 1.75f;
+		globals.showDistance = false;
+		source.setLabelGlobals(globals);
+
+		String json = WaypointClipboard.toClipboardJson(List.of(source), Map.of(), Map.of(), Map.of());
+		WaypointClipboard.Parsed parsed = WaypointClipboard.parse(json);
+
+		assertNotNull(parsed);
+		assertEquals(1, parsed.waypoints().size());
+		Waypoint pasted = parsed.waypoints().getFirst();
+		assertEquals(Waypoint.LabelType.STYLIST, pasted.getLabelType());
+		assertEquals("preset-custom", pasted.getSourcePresetId());
+		assertTrue(pasted.hasPendingBlockIconResolution());
+		assertNotNull(pasted.getLabelComposition());
+		assertNotNull(pasted.getLabelComposition().icon);
+		assertEquals(IconElement.Source.CUSTOM, pasted.getLabelComposition().icon.source);
+		assertEquals("minecraft:diamond_block", pasted.getLabelComposition().icon.iconId);
+		assertEquals("marker.png", pasted.getLabelComposition().icon.customIconFile);
+		assertNotNull(pasted.getLabelGlobals());
+		assertEquals(1.75f, pasted.getLabelGlobals().totalScale);
+		assertFalse(pasted.getLabelGlobals().showDistance);
 	}
 
 	@Test

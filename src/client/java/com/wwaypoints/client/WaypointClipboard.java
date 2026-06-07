@@ -5,6 +5,9 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.label.preset.LabelGlobals;
 import net.minecraft.core.BlockPos;
 
 import java.util.ArrayList;
@@ -51,6 +54,18 @@ public final class WaypointClipboard {
 			obj.addProperty("labelType", waypoint.getLabelType().name());
 			obj.addProperty("locked", waypoint.isLocked());
 			obj.addProperty("type", waypoint.getType().name());
+			if (waypoint.hasSourcePresetId()) {
+				obj.addProperty("sourcePresetId", waypoint.getSourcePresetId());
+			}
+			if (waypoint.hasPendingBlockIconResolution()) {
+				obj.addProperty("pendingBlockIconResolution", true);
+			}
+			if (waypoint.hasLabelComposition()) {
+				obj.add("labelComposition", GSON.toJsonTree(waypoint.getLabelComposition()));
+			}
+			if (waypoint.hasLabelGlobals()) {
+				obj.add("labelGlobals", GSON.toJsonTree(waypoint.getLabelGlobals()));
+			}
 			if (waypoint.isHidden()) {
 				obj.addProperty("hidden", true);
 			}
@@ -230,6 +245,42 @@ public final class WaypointClipboard {
 		if (obj.has("iconLabelMode")) {
 			try {
 				waypoint.setIconLabelMode(Waypoint.IconLabelMode.valueOf(obj.get("iconLabelMode").getAsString().toUpperCase(Locale.ROOT)));
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("sourcePresetId")) {
+			try {
+				String presetId = obj.get("sourcePresetId").getAsString();
+				if (presetId != null && !presetId.isBlank()) {
+					waypoint.setSourcePresetId(presetId);
+					waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("pendingBlockIconResolution")) {
+			try {
+				waypoint.setPendingBlockIconResolution(obj.get("pendingBlockIconResolution").getAsBoolean());
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("labelComposition") && obj.get("labelComposition").isJsonObject()) {
+			try {
+				LabelComposition comp = GSON.fromJson(obj.get("labelComposition"), LabelComposition.class);
+				if (comp != null) {
+					waypoint.setLabelComposition(LabelCompositions.migrate(comp));
+					waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("labelGlobals") && obj.get("labelGlobals").isJsonObject()) {
+			try {
+				LabelGlobals globals = GSON.fromJson(obj.get("labelGlobals"), LabelGlobals.class);
+				if (globals != null) {
+					waypoint.setLabelGlobals(LabelGlobals.copy(globals));
+					waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+				}
 			} catch (Exception ignored) {
 			}
 		}

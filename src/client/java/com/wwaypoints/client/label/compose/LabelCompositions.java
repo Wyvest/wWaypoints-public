@@ -161,6 +161,48 @@ public final class LabelCompositions {
       return true;
    }
 
+   /**
+    * Source fields are waypoint data, not shared preset styling. This ignores fields that resolve
+    * content from a specific waypoint or user asset while still comparing layout, scale, colors,
+    * visibility, opacity, and other visual styling.
+    */
+   public static boolean equalsIgnoringSourcedFields(LabelComposition a, LabelComposition b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      if (Float.compare(a.groupOffsetX, b.groupOffsetX) != 0) return false;
+      if (Float.compare(a.groupOffsetY, b.groupOffsetY) != 0) return false;
+      if (!java.util.Objects.equals(a.layerOrder, b.layerOrder)) return false;
+      if (!equalsIconIgnoringSource(a.icon, b.icon)) return false;
+      if (!equalsTextIgnoringSource(a.text, b.text)) return false;
+      if (!equalsDist(a.distance, b.distance)) return false;
+      if (!equalsShape(a.shape, b.shape)) return false;
+      return true;
+   }
+
+   public static LabelComposition copyWithSourcedFieldsFrom(LabelComposition styleSource, LabelComposition sourcedFieldSource) {
+      LabelComposition out = deepCopy(styleSource);
+      if (out == null || sourcedFieldSource == null) {
+         return out;
+      }
+      preserveSourcedFields(out, sourcedFieldSource);
+      return out;
+   }
+
+   public static void preserveSourcedFields(LabelComposition target, LabelComposition source) {
+      if (target == null || source == null) {
+         return;
+      }
+      if (target.icon != null && source.icon != null) {
+         target.icon.source = source.icon.source;
+         target.icon.iconId = source.icon.iconId;
+         target.icon.customIconFile = source.icon.customIconFile;
+      }
+      if (target.text != null && source.text != null) {
+         target.text.source = source.text.source;
+         target.text.literalText = source.text.literalText;
+      }
+   }
+
    private static boolean equalsStyle(ElementStyle a, ElementStyle b) {
       if (a == b) return true;
       if (a == null || b == null) return false;
@@ -244,6 +286,19 @@ public final class LabelCompositions {
          && a.showOnlyWhenFacing == b.showOnlyWhenFacing
          && a.capitalizeInitial == b.capitalizeInitial
          && a.squareBackground == b.squareBackground
+         && Float.compare(a.offsetX, b.offsetX) == 0
+         && Float.compare(a.offsetY, b.offsetY) == 0
+         && Float.compare(a.scale, b.scale) == 0
+         && equalsStyle(a.style, b.style)
+         && equalsAngle(a.angleVisibility, b.angleVisibility);
+   }
+
+   private static boolean equalsTextIgnoringSource(TextElement a, TextElement b) {
+      if (a == b) return true;
+      if (a == null || b == null) return false;
+      return a.visible == b.visible
+         && a.hideWhenNear == b.hideWhenNear
+         && a.showOnlyWhenFacing == b.showOnlyWhenFacing
          && Float.compare(a.offsetX, b.offsetX) == 0
          && Float.compare(a.offsetY, b.offsetY) == 0
          && Float.compare(a.scale, b.scale) == 0

@@ -5237,6 +5237,23 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       return LabelCompositions.equals(wpComp, sourceComp) && LabelGlobals.equals(wpGlobals, sourceGlobals);
    }
 
+   private boolean detachedWaypointMatchesPresetIgnoringSourcedFields() {
+      Waypoint waypoint = this.detachedStylistWaypoint;
+      if (waypoint == null) return false;
+      HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
+      if (specialKind != null) {
+         LabelComposition comp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : null;
+         LabelGlobals globals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : null;
+         return LabelCompositions.equalsIgnoringSourcedFields(comp, this.specialPresetComposition(specialKind))
+            && LabelGlobals.equals(globals, this.specialPresetGlobals(specialKind));
+      }
+      LabelPreset preset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
+      if (preset == null) return false;
+      LabelComposition wpComp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : preset.composition;
+      LabelGlobals wpGlobals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : preset.globals;
+      return LabelCompositions.equalsIgnoringSourcedFields(wpComp, preset.composition) && LabelGlobals.equals(wpGlobals, preset.globals);
+   }
+
    private boolean detachedWaypointElementMatchesPreset(String kind) {
       Waypoint waypoint = this.detachedStylistWaypoint;
       WwConfig cfg = wWaypointsClient.getConfig();
@@ -5325,7 +5342,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       }
       boolean hasSelectionForReset = !this.composerSelection.isEmpty();
       boolean detachedMode = this.detachedStylistActive();
-      boolean detachedPresetCustomized = detachedMode && !hasSelectionForReset && !this.detachedSelectionMatchesPreset();
+      boolean detachedPresetCustomized = detachedMode && !hasSelectionForReset && !this.detachedWaypointMatchesPresetIgnoringSourcedFields();
       if (this.composerApplyPresetButton != null) {
          this.composerApplyPresetButton.active = detachedMode
             && !hasSelectionForReset
@@ -5405,8 +5422,14 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       Waypoint waypoint = this.detachedStylistWaypoint;
       WwConfig cfg = wWaypointsClient.getConfig();
       if (waypoint == null || preset == null || cfg == null) return;
+      LabelComposition currentComp = LabelPresetStore.effectiveComposition(waypoint, cfg);
+      LabelComposition nextComp = LabelCompositions.copyWithSourcedFieldsFrom(preset.composition, currentComp);
       waypoint.setSourcePresetId(preset.id);
-      waypoint.setLabelComposition(LabelCompositions.deepCopy(preset.composition));
+      if (LabelCompositions.equals(nextComp, preset.composition)) {
+         waypoint.clearLabelComposition();
+      } else {
+         waypoint.setLabelComposition(nextComp);
+      }
       waypoint.setLabelGlobals(LabelGlobals.copy(preset.globals));
       waypoint.setLabelType(Waypoint.LabelType.STYLIST);
       waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
@@ -5430,10 +5453,11 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       LabelComposition oldComp = LabelCompositions.deepCopy(preset.composition);
       LabelGlobals oldGlobals = LabelGlobals.copy(preset.globals);
       LabelGlobals newGlobals = LabelGlobals.fromConfig(cfg);
-      if (LabelCompositions.equals(comp, oldComp) && LabelGlobals.equals(newGlobals, oldGlobals)) {
+      LabelComposition presetComp = LabelCompositions.copyWithSourcedFieldsFrom(comp, oldComp);
+      if (LabelCompositions.equals(presetComp, oldComp) && LabelGlobals.equals(newGlobals, oldGlobals)) {
          return false;
       }
-      if (!LabelPresetStore.updatePreset(preset.id, comp, newGlobals)) {
+      if (!LabelPresetStore.updatePreset(preset.id, presetComp, newGlobals)) {
          return false;
       }
       this.activeLabelPreset = LabelPresetStore.findById(preset.id);
@@ -6458,7 +6482,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
 
             final boolean hasSelectionForReset = !this.composerSelection.isEmpty();
             final boolean detachedMode = this.detachedStylistActive();
-            final boolean detachedPresetCustomized = detachedMode && !hasSelectionForReset && !this.detachedSelectionMatchesPreset();
+            final boolean detachedPresetCustomized = detachedMode && !hasSelectionForReset && !this.detachedWaypointMatchesPresetIgnoringSourcedFields();
             int resetPropW = Math.min(240, this.composerPropsPanelW - 16);
             int resetPropX = this.composerPropsPanelX + (this.composerPropsPanelW - resetPropW) / 2;
             int resetPropY = this.composerPropsPanelY + this.composerPropsPanelH - rowH - 8;

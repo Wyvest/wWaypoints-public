@@ -47,6 +47,8 @@ public final class GlassyToggle extends AbstractWidget {
 		float target = on ? 1.0f : 0.0f;
 		if (!Float.isFinite(anim)) {
 			anim = target;
+		} else if (!WwAnimations.enabled()) {
+			anim = target;
 		} else {
 			float speed = (isHovered && active) ? 0.35f : 0.22f;
 			anim = Mth.lerp(speed, anim, target);

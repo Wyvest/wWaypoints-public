@@ -3397,6 +3397,10 @@ private long lastDirtyAtMs;
 		boolean shift = isShiftDown();
 		if (shift) {
 			if (waypoint != null) {
+				if (isWaypointSelected(waypoint)) {
+					shiftDeselectWaypoint(waypoint);
+					return false;
+				}
 				if (selected != null && multiSelectedIds.isEmpty()) {
 					multiSelectedIds.add(selected.getId());
 				}
@@ -3420,6 +3424,45 @@ private long lastDirtyAtMs;
 		clearMultiSelection();
 		selectWaypoint(waypoint);
 		return true;
+	}
+
+	private boolean isWaypointSelected(Waypoint waypoint) {
+		if (waypoint == null || waypoint.getId() == null) {
+			return false;
+		}
+		return (selected != null && waypoint.getId().equals(selected.getId())) || multiSelectedIds.contains(waypoint.getId());
+	}
+
+	private void shiftDeselectWaypoint(Waypoint waypoint) {
+		if (waypoint == null || waypoint.getId() == null) {
+			return;
+		}
+		String removedId = waypoint.getId();
+		boolean wasPrimary = selected != null && removedId.equals(selected.getId());
+		multiSelectedIds.remove(removedId);
+		if (multiSelectedIds.isEmpty()) {
+			if (wasPrimary) {
+				selected = null;
+				selectedSnapshot = null;
+				enterCreateMode(false);
+			}
+			updateActionButtons();
+			rebuildList();
+			return;
+		}
+		List<Waypoint> remaining = getMultiSelectedWaypoints();
+		if (remaining.size() == 1) {
+			multiSelectedIds.clear();
+			selectWaypoint(remaining.get(0));
+			updateActionButtons();
+			rebuildList();
+			return;
+		}
+		if (wasPrimary || selected == null || !multiSelectedIds.contains(selected.getId())) {
+			selectWaypoint(remaining.get(0));
+		}
+		updateActionButtons();
+		rebuildList();
 	}
 
 	private void startMarqueeSelection(double mouseX, double mouseY) {
@@ -7088,7 +7131,7 @@ private long lastDirtyAtMs;
 		if (!hasComposition && !hasGlobals) return false;
 		if (preset == null) return true;
 		boolean compositionMatches = !hasComposition
-			|| LabelCompositions.equalsIgnoringIconSource(waypoint.getLabelComposition(), preset.composition);
+			|| LabelCompositions.equalsIgnoringSourcedFields(waypoint.getLabelComposition(), preset.composition);
 		boolean globalsMatches = !hasGlobals || LabelGlobals.equals(waypoint.getLabelGlobals(), preset.globals);
 		return !compositionMatches || !globalsMatches;
 	}
@@ -8117,8 +8160,14 @@ private long lastDirtyAtMs;
 				waypoint.clearSourcePresetId();
 				continue;
 			}
+			LabelComposition currentComp = effectiveStyleComposition(waypoint);
+			LabelComposition nextComp = LabelCompositions.copyWithSourcedFieldsFrom(preset.composition, currentComp);
 			waypoint.setSourcePresetId(preset.id);
-			waypoint.clearLabelComposition();
+			if (LabelCompositions.equals(nextComp, preset.composition)) {
+				waypoint.clearLabelComposition();
+			} else {
+				waypoint.setLabelComposition(nextComp);
+			}
 			waypoint.clearLabelGlobals();
 			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
 			waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
@@ -10809,6 +10858,7 @@ private long lastDirtyAtMs;
 		}
 		int renderMx = draggingActive ? -99999 : mx;
 		int renderMy = draggingActive ? -99999 : my;
+		hideColorHexFieldFromWidgetPass();
 		super.render(guiGraphics, renderMx, renderMy, delta);
 		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
 			Boolean v = prevDetailsVisible.get(widget);
@@ -11267,6 +11317,7 @@ private long lastDirtyAtMs;
 		}
 		hsvDragSv = false;
 		hsvDragHue = false;
+		hideAndUnfocusColorHexField();
 		if (WwAnimations.all()) {
 			colorPickerClosing = true;
 			colorPickerAnimStartedAtMs = System.currentTimeMillis();
@@ -11292,6 +11343,7 @@ private long lastDirtyAtMs;
 				colorPickerExpanded = false;
 				colorPickerClosing = false;
 				colorPickerAnimStartedAtMs = 0L;
+				hideAndUnfocusColorHexField();
 				return 0.0F;
 			}
 		}
@@ -11972,8 +12024,7 @@ private long lastDirtyAtMs;
 		renderColorSwatches(guiGraphics);
 		renderBlockOpacityControls(guiGraphics, mouseX, mouseY);
 		if (!colorPickerExpanded && colorHexField != null) {
-			colorHexField.visible = false;
-			colorHexField.active = false;
+			hideAndUnfocusColorHexField();
 		}
 		if (colorPickerExpanded || !colorPickerExpanded) return;
 		int x = expandedColorPickerX();
@@ -12055,10 +12106,12 @@ private long lastDirtyAtMs;
 
 	private void renderExpandedColorPickerOverlay(GuiGraphics guiGraphics) {
 		if (!colorPickerExpanded || hsvSquareSize <= 0) {
+			hideColorHexFieldFromWidgetPass();
 			return;
 		}
 		float pickerT = colorPickerVisualProgress();
-		if (pickerT <= 0.001F) {
+		if (pickerT <= 0.06F) {
+			hideColorHexFieldFromWidgetPass();
 			return;
 		}
 		int pad = 6;
@@ -12072,9 +12125,9 @@ private long lastDirtyAtMs;
 		int hexH = 20;
 		int popupH = square + hexH + pad * 4;
 		boolean posePushed = false;
-		if (WwAnimations.all() && pickerT < 0.999F) {
-			float scaleY = 0.82F + 0.18F * pickerT;
-			float scaleX = 0.985F + 0.015F * pickerT;
+		if (WwAnimations.all() && !colorPickerClosing && pickerT < 0.999F) {
+			float scaleY = 0.94F + 0.06F * pickerT;
+			float scaleX = 0.992F + 0.008F * pickerT;
 			float originX = x + popupW / 2.0F;
 			float originY = y - pad;
 			guiGraphics.pose().pushMatrix();
@@ -12083,11 +12136,12 @@ private long lastDirtyAtMs;
 			guiGraphics.pose().translate(-originX, -originY);
 			posePushed = true;
 		}
-		guiGraphics.fill(x - pad, y - pad, x + popupW + pad, y - pad + popupH, 0xF0181818);
-		guiGraphics.renderOutline(x - pad, y - pad, popupW + pad * 2, popupH, 0x90FFFFFF);
+		float alpha = colorPickerClosing ? Mth.clamp(pickerT, 0.0F, 1.0F) : 1.0F;
+		guiGraphics.fill(x - pad, y - pad, x + popupW + pad, y - pad + popupH, scaleAlpha(0xF0181818, alpha));
+		guiGraphics.renderOutline(x - pad, y - pad, popupW + pad * 2, popupH, scaleAlpha(0x90FFFFFF, alpha));
 
 		int hueRgb = ColorUtil.hsvToRgb(currentHueDeg, 1.0f, 1.0f) & 0xFFFFFF;
-		guiGraphics.fill(x, y, x + square, y + square, 0xFF000000 | hueRgb);
+		guiGraphics.fill(x, y, x + square, y + square, scaleAlpha(0xFF000000 | hueRgb, alpha));
 		int strips = Math.min(64, square);
 		int stripW = Math.max(1, square / strips);
 		for (int i = 0; i < strips; i++) {
@@ -12095,10 +12149,10 @@ private long lastDirtyAtMs;
 			int x1 = (i == strips - 1) ? (x + square) : Math.min(x + square, x0 + stripW);
 			float t = strips <= 1 ? 1.0f : (float) i / (float) (strips - 1);
 			int a = Mth.clamp(Math.round(255.0f * (1.0f - t)), 0, 255);
-			guiGraphics.fill(x0, y, x1, y + square, (a << 24) | 0xFFFFFF);
+			guiGraphics.fill(x0, y, x1, y + square, scaleAlpha((a << 24) | 0xFFFFFF, alpha));
 		}
-		guiGraphics.fillGradient(x, y, x + square, y + square, 0x00000000, 0xFF000000);
-		guiGraphics.renderOutline(x, y, square, square, 0xC0FFFFFF);
+		guiGraphics.fillGradient(x, y, x + square, y + square, 0x00000000, scaleAlpha(0xFF000000, alpha));
+		guiGraphics.renderOutline(x, y, square, square, scaleAlpha(0xC0FFFFFF, alpha));
 
 		int hueX = x + square + 8;
 		int[] hueStops = { 0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000 };
@@ -12106,23 +12160,23 @@ private long lastDirtyAtMs;
 		for (int i = 0; i < 6; i++) {
 			int y0 = y + i * segH;
 			int y1 = (i == 5) ? (y + square) : Math.min(y + square, y0 + segH);
-			guiGraphics.fillGradient(hueX, y0, hueX + hueW, y1, hueStops[i], hueStops[i + 1]);
+			guiGraphics.fillGradient(hueX, y0, hueX + hueW, y1, scaleAlpha(hueStops[i], alpha), scaleAlpha(hueStops[i + 1], alpha));
 		}
-		guiGraphics.renderOutline(hueX, y, hueW, square, 0xC0FFFFFF);
+		guiGraphics.renderOutline(hueX, y, hueW, square, scaleAlpha(0xC0FFFFFF, alpha));
 
 		int selX = x + Math.round(Mth.clamp(currentSaturation, 0.0f, 1.0f) * (square - 1));
 		int selY = y + Math.round(Mth.clamp(1.0f - currentValue, 0.0f, 1.0f) * (square - 1));
-		guiGraphics.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
-		guiGraphics.fill(selX - 2, selY - 2, selX + 3, selY + 3, 0xFF000000);
+		guiGraphics.fill(selX - 3, selY - 3, selX + 4, selY + 4, scaleAlpha(0xFFFFFFFF, alpha));
+		guiGraphics.fill(selX - 2, selY - 2, selX + 3, selY + 3, scaleAlpha(0xFF000000, alpha));
 
 		float hueNorm = (currentHueDeg % 360.0f) / 360.0f;
 		if (hueNorm < 0.0f) hueNorm += 1.0f;
 		int markerY = y + Math.round(hueNorm * (square - 1));
 		markerY = Mth.clamp(markerY, y + 2, y + square - 3);
-		guiGraphics.fill(hueX - 2, markerY - 1, hueX + hueW + 2, markerY + 2, 0xFFFFFFFF);
+		guiGraphics.fill(hueX - 2, markerY - 1, hueX + hueW + 2, markerY + 2, scaleAlpha(0xFFFFFFFF, alpha));
 
 		int hexY = y + square + pad;
-		if (colorHexField != null) {
+		if (colorHexField != null && !colorPickerClosing) {
 			colorHexField.setX(x);
 			colorHexField.setY(hexY);
 			colorHexField.setWidth(square);
@@ -12130,12 +12184,33 @@ private long lastDirtyAtMs;
 			colorHexField.visible = true;
 			colorHexField.active = true;
 			colorHexField.render(guiGraphics, -99999, -99999, 0.0f);
+		} else {
+			hideColorHexFieldFromWidgetPass();
 		}
 		if (colorPresetEditMode) {
 			renderColorPresetResetButton(guiGraphics, hueX + (hueW - resetSize) / 2, hexY, resetSize);
 		}
 		if (posePushed) {
 			guiGraphics.pose().popMatrix();
+		}
+	}
+
+	private void hideColorHexFieldFromWidgetPass() {
+		if (colorHexField != null) {
+			colorHexField.visible = false;
+			colorHexField.active = false;
+		}
+	}
+
+	private void hideAndUnfocusColorHexField() {
+		if (colorHexField == null) {
+			return;
+		}
+		colorHexField.visible = false;
+		colorHexField.active = false;
+		colorHexField.setFocused(false);
+		if (getFocused() == colorHexField) {
+			setFocused(null);
 		}
 	}
 

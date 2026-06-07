@@ -36,14 +36,14 @@ public final class WaypointColors {
 	);
 	private static final List<Entry> DEFAULT_FOLDER_PRESET = List.of(
 		new Entry("White", 0xFFFFFF),
-		new Entry("Washed Black", 0x2B2C43),
-		new Entry("Red", 0xE63732),
-		new Entry("Coral", 0xF3856C),
-		new Entry("Blush", 0xFFC5E3),
+		new Entry("Washed Black", 0x2B2A43),
+		new Entry("Red", 0xE63232),
+		new Entry("Orange", 0xF38C2C),
+		new Entry("Yellow", 0xFFC043),
 		new Entry("Lime", 0x21D85B),
-		new Entry("Green", 0x57C435),
-		new Entry("Mauve", 0xB15E89),
-		new Entry("Rose", 0xF05DB5)
+		new Entry("Aqua", 0x57C4F5),
+		new Entry("Purple", 0xB15AE9),
+		new Entry("Pink", 0xF050D5)
 	);
 	private static final List<Entry> LEGACY_FOLDER_PRESET = List.of(
 		new Entry("Slate", 0x101722),

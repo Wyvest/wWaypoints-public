@@ -35,6 +35,17 @@ public final class WaypointColors {
 		new Entry("Pink", 0xF044B7)
 	);
 	private static final List<Entry> DEFAULT_FOLDER_PRESET = List.of(
+		new Entry("White", 0xFFFFFF),
+		new Entry("Washed Black", 0x2B2C43),
+		new Entry("Red", 0xE63732),
+		new Entry("Coral", 0xF3856C),
+		new Entry("Blush", 0xFFC5E3),
+		new Entry("Lime", 0x21D85B),
+		new Entry("Green", 0x57C435),
+		new Entry("Mauve", 0xB15E89),
+		new Entry("Rose", 0xF05DB5)
+	);
+	private static final List<Entry> LEGACY_FOLDER_PRESET = List.of(
 		new Entry("Slate", 0x101722),
 		new Entry("Graphite", 0x2B313A),
 		new Entry("Brick", 0x9D3B35),
@@ -168,7 +179,7 @@ public final class WaypointColors {
 				PaletteFile file = GSON.fromJson(reader, PaletteFile.class);
 				if (file != null) {
 					mergePalette(waypointPreset, DEFAULT_WAYPOINT_PRESET, file.waypointColors);
-					mergePalette(folderPreset, DEFAULT_FOLDER_PRESET, file.folderColors);
+					mergePalette(folderPreset, DEFAULT_FOLDER_PRESET, file.folderColors, LEGACY_FOLDER_PRESET);
 				}
 			} catch (Exception e) {
 				LOGGER.warn("Failed to read waypoint color palettes {}", path, e);
@@ -177,10 +188,27 @@ public final class WaypointColors {
 	}
 
 	private static void mergePalette(List<Entry> target, List<Entry> defaults, List<Integer> saved) {
+		mergePalette(target, defaults, saved, List.of());
+	}
+
+	@SafeVarargs
+	private static void mergePalette(List<Entry> target, List<Entry> defaults, List<Integer> saved, List<Entry>... legacyDefaults) {
 		if (target == null || defaults == null || saved == null) return;
 		for (int i = 0; i < Math.min(target.size(), saved.size()); i++) {
 			Integer rgb = saved.get(i);
 			if (rgb == null) continue;
+			if (legacyDefaults != null) {
+				boolean matchesLegacy = false;
+				for (List<Entry> legacy : legacyDefaults) {
+					if (legacy != null && i < legacy.size() && (rgb & 0xFFFFFF) == (legacy.get(i).rgb() & 0xFFFFFF)) {
+						matchesLegacy = true;
+						break;
+					}
+				}
+				if (matchesLegacy) {
+					continue;
+				}
+			}
 			target.set(i, new Entry(defaults.get(i).name(), rgb & 0xFFFFFF));
 		}
 	}

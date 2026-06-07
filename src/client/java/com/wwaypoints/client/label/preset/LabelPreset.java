@@ -14,8 +14,15 @@ public final class LabelPreset {
 	public String id;
 	public String name;
 	public String builtInId;
+	/** Built-in this preset was originally created from, if known. */
+	public String originBuiltInId;
+	/** Preset id this preset was originally copied from, if known. */
+	public String originPresetId;
 	public LabelComposition composition;
 	public LabelGlobals globals;
+	/** Snapshot used by Reset Preset so saved edits can still return to the original source. */
+	public LabelComposition originComposition;
+	public LabelGlobals originGlobals;
 	public int formatVersion = 1;
 	public long createdAtMs;
 	public long lastModifiedMs;

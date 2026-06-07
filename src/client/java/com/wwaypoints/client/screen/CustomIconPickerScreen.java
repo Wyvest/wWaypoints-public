@@ -29,8 +29,8 @@ import java.util.function.Consumer;
 
 public final class CustomIconPickerScreen extends Screen {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
-	private static final int PANEL_W = 480;
-	private static final int PANEL_H = 320;
+	private static final int PANEL_W = 620;
+	private static final int PANEL_H = 420;
 	private static final int CELL = 32;
 	private static final int PAD = 10;
 	private static final int HEADER_H = 24;

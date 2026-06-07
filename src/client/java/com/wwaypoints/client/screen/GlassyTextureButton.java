@@ -21,6 +21,8 @@ public final class GlassyTextureButton extends AbstractWidget {
    private final int iconPadding;
    private boolean pressedVisual;
    private boolean accentSquare;
+   private int clipTop = Integer.MIN_VALUE;
+   private int clipBottom = Integer.MAX_VALUE;
 
    public GlassyTextureButton(
       int x, int y, int w, int h, Component accessibleLabel, Supplier<Identifier> textureSupplier, int textureSize, int iconPadding, Runnable onPress
@@ -41,8 +43,18 @@ public final class GlassyTextureButton extends AbstractWidget {
       return this.accentSquare;
    }
 
+   public void setVerticalClip(int top, int bottom) {
+      this.clipTop = top;
+      this.clipBottom = bottom;
+   }
+
+   public void clearVerticalClip() {
+      this.clipTop = Integer.MIN_VALUE;
+      this.clipBottom = Integer.MAX_VALUE;
+   }
+
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-      if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
+      if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && event.y() >= this.clipTop && event.y() <= this.clipBottom) {
          this.pressedVisual = true;
          Minecraft mc = Minecraft.getInstance();
          if (mc != null) {

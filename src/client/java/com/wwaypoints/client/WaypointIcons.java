@@ -34,7 +34,18 @@ public final class WaypointIcons {
 	}
 
 	public static final String AUTOPICK_ICON_ID = "wwaypoints:autopick";
+	public static final String DEFAULT_BLOCK_ICON_ID = "wwaypoints:default_block";
 	public static final Identifier AUTOPICK_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/autopick.png");
+	private static final String[] DEFAULT_BLOCK_PREVIEW_IDS = {
+		"minecraft:grass_block",
+		"minecraft:stone",
+		"minecraft:dirt",
+		"minecraft:oak_log",
+		"minecraft:sand",
+		"minecraft:cobblestone",
+		"minecraft:deepslate",
+		"minecraft:water_bucket"
+	};
 	private static Boolean autopickIconPresent;
 	private static volatile GpuSampler NEAREST_SAMPLER;
 
@@ -54,6 +65,16 @@ public final class WaypointIcons {
 			return cfg.labelIconFallbackId;
 		}
 		return "minecraft:grass_block";
+	}
+
+	public static boolean isDefaultBlockIcon(String iconId) {
+		return iconId == null || iconId.isBlank() || DEFAULT_BLOCK_ICON_ID.equals(iconId);
+	}
+
+	public static String defaultBlockPreviewIconId() {
+		long bucket = System.currentTimeMillis() / 1000L;
+		int index = Math.floorMod((int) bucket, DEFAULT_BLOCK_PREVIEW_IDS.length);
+		return DEFAULT_BLOCK_PREVIEW_IDS[index];
 	}
 
 	private static void refreshFallbackCacheKey(String fallbackIconId) {
@@ -101,6 +122,9 @@ public final class WaypointIcons {
 	}
 
 	public static ItemStack stack(String iconId) {
+		if (DEFAULT_BLOCK_ICON_ID.equals(iconId)) {
+			iconId = defaultBlockPreviewIconId();
+		}
 		String fallback = fallbackIconId();
 		refreshFallbackCacheKey(fallback);
 		String key = iconId != null ? iconId : "";
@@ -114,6 +138,9 @@ public final class WaypointIcons {
 	}
 
 	public static String displayName(String iconId) {
+		if (DEFAULT_BLOCK_ICON_ID.equals(iconId)) {
+			return "Default Block";
+		}
 		if (AUTOPICK_ICON_ID.equals(iconId)) {
 			return "AutoPick";
 		}

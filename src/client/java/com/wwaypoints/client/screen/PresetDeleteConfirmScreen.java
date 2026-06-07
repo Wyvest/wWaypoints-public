@@ -154,7 +154,7 @@ public final class PresetDeleteConfirmScreen extends Screen {
 
 	@Override
 	public boolean isPauseScreen() {
-		return false;
+		return true;
 	}
 
 	private static String formatCount(int count) {

@@ -6,8 +6,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.minecraft.core.BlockPos;
@@ -37,6 +39,7 @@ public class WaypointStorage {
 	private static final int MAX_BACKUPS_PER_DIMENSION = 3;
 	private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 	private static volatile WorldLocation activeLocation;
+	private static volatile Boolean legacyColorLabelsOverrideForTests;
 
 	public record LoadResult(
 		List<Waypoint> waypoints,
@@ -66,6 +69,10 @@ public class WaypointStorage {
 
 	public static void clearActiveLocation() {
 		activeLocation = null;
+	}
+
+	public static void setLegacyColorLabelsOverrideForTests(Boolean value) {
+		legacyColorLabelsOverrideForTests = value;
 	}
 
 	public enum DimensionKey {
@@ -420,7 +427,7 @@ public class WaypointStorage {
 					if (!element.isJsonObject()) continue;
 					JsonObject obj = element.getAsJsonObject();
 					String id = UUID.randomUUID().toString();
-					readWaypointInto(id, obj, waypoints, clumpsById, groupsById, foldersById);
+					readWaypointInto(id, obj, waypoints, clumpsById, groupsById, foldersById, true);
 				}
 				return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 			}
@@ -473,7 +480,7 @@ public class WaypointStorage {
 				if (!element.isJsonObject()) continue;
 				JsonObject obj = element.getAsJsonObject();
 				String id = obj.has("id") ? obj.get("id").getAsString() : UUID.randomUUID().toString();
-				readWaypointInto(id, obj, waypoints, clumpsById, groupsById, foldersById);
+				readWaypointInto(id, obj, waypoints, clumpsById, groupsById, foldersById, true);
 			}
 
 			return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
@@ -528,7 +535,7 @@ public class WaypointStorage {
 			JsonObject item = el.getAsJsonObject();
 			String id = item.has("id") ? item.get("id").getAsString() : UUID.randomUUID().toString();
 			JsonObject legacy = v10ItemToLegacyWaypointJson(item);
-			readWaypointInto(id, legacy, waypoints, clumpsById, groupsById, foldersById);
+			readWaypointInto(id, legacy, waypoints, clumpsById, groupsById, foldersById, false);
 		}
 		return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 	}
@@ -651,7 +658,8 @@ public class WaypointStorage {
 		List<Waypoint> waypoints,
 		Map<String, ClumpData> clumpsById,
 		Map<String, GroupData> groupsById,
-		Map<String, FolderData> foldersById
+		Map<String, FolderData> foldersById,
+		boolean legacyLabelMigration
 	) {
 		String name = obj.has("name") ? obj.get("name").getAsString() : "";
 		if (name != null && name.matches("^\\s*WP\\s+\\d+\\s*$")) {
@@ -758,19 +766,19 @@ public class WaypointStorage {
 		if (obj.has("fillOpacity")) {
 			waypoint.setFillOpacityPercentOverride(obj.get("fillOpacity").getAsInt());
 		}
-		if (obj.has("outlineThickness")) {
+		if (!legacyLabelMigration && obj.has("outlineThickness")) {
 			waypoint.setOutlineThicknessOverride(obj.get("outlineThickness").getAsFloat());
 		}
-		if (obj.has("iconScale")) {
+		if (!legacyLabelMigration && obj.has("iconScale")) {
 			waypoint.setIconScaleOverride(obj.get("iconScale").getAsFloat());
 		}
-		if (obj.has("showDistance")) {
+		if (!legacyLabelMigration && obj.has("showDistance")) {
 			waypoint.setShowDistanceOverride(obj.get("showDistance").getAsBoolean());
 		}
 		if (obj.has("renderThroughWalls")) {
 			waypoint.setRenderThroughWallsOverride(obj.get("renderThroughWalls").getAsBoolean());
 		}
-		if (obj.has("labelFadeStart") && obj.has("labelFadeEnd")) {
+		if (!legacyLabelMigration && obj.has("labelFadeStart") && obj.has("labelFadeEnd")) {
 			try {
 				float start = obj.get("labelFadeStart").getAsFloat();
 				float end = obj.get("labelFadeEnd").getAsFloat();
@@ -850,6 +858,9 @@ public class WaypointStorage {
 			} catch (Exception ignored) {
 			}
 		}
+		if (legacyLabelMigration) {
+			applyLegacyLabelPresetMigration(waypoint, labelType, iconLabelMode);
+		}
 		waypoints.add(waypoint);
 
 		if (type == Waypoint.Type.CLUMP) {
@@ -911,6 +922,70 @@ public class WaypointStorage {
 				}
 			}
 			foldersById.put(id, folderData);
+		}
+	}
+
+	private static void applyLegacyLabelPresetMigration(
+		Waypoint waypoint,
+		Waypoint.LabelType legacyLabelType,
+		Waypoint.IconLabelMode legacyIconLabelMode
+	) {
+		if (waypoint == null) {
+			return;
+		}
+		waypoint.clearSourcePresetId();
+		waypoint.clearLabelComposition();
+		waypoint.clearLabelGlobals();
+		waypoint.clearPendingBlockIconResolution();
+
+		Waypoint.DisplayMode displayMode = waypoint.getDisplayMode();
+		if (legacyLabelType == null || legacyLabelType == Waypoint.LabelType.NONE || displayMode == null || !displayMode.includesLabel()) {
+			waypoint.setDisplayMode(Waypoint.DisplayMode.BLOCK_ONLY);
+			waypoint.setLabelType(Waypoint.LabelType.NONE);
+			return;
+		}
+
+		boolean colored = legacyColorLabelsEnabled();
+		String builtInId = switch (legacyLabelType) {
+			case TEXT -> colored ? "builtin.text_colored" : "builtin.text";
+			case ICON, INITIAL -> colored ? "builtin.icon_colored" : "builtin.icon";
+			default -> "";
+		};
+		if (builtInId.isBlank()) {
+			waypoint.setLabelType(legacyLabelType);
+			return;
+		}
+
+		String presetId = LabelPresetStore.builtInPresetId(builtInId);
+		if (presetId == null || presetId.isBlank()) {
+			waypoint.setLabelType(legacyLabelType);
+			return;
+		}
+
+		waypoint.setSourcePresetId(presetId);
+		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		if (legacyLabelType == Waypoint.LabelType.ICON && legacyIconLabelMode == Waypoint.IconLabelMode.BLOCK) {
+			LabelComposition blockIcon = BuiltInPresets.compositionFor(builtInId);
+			if (blockIcon != null && blockIcon.icon != null) {
+				blockIcon.icon.source = IconElement.Source.BLOCK;
+				blockIcon.icon.iconId = waypoint.getIconId();
+				waypoint.setLabelComposition(blockIcon);
+			}
+		}
+	}
+
+	private static boolean legacyColorLabelsEnabled() {
+		if (legacyColorLabelsOverrideForTests != null) {
+			return legacyColorLabelsOverrideForTests;
+		}
+		try {
+			WwConfig cfg = com.wwaypoints.wWaypointsClient.getConfig();
+			if (cfg != null && cfg.legacyColorLabelsForPresetMigration != null) {
+				return cfg.legacyColorLabelsForPresetMigration;
+			}
+			return cfg != null && cfg.colorLabels;
+		} catch (Throwable ignored) {
+			return false;
 		}
 	}
 
@@ -1162,6 +1237,7 @@ public class WaypointStorage {
 		Set<String> foldedFolderIds,
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {
+		WwSaveMigration.ensureOldDataBackupIfNeeded();
 		try {
 			Files.createDirectories(path.getParent());
 		} catch (IOException ignored) {}

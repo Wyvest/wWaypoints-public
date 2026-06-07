@@ -8,6 +8,8 @@ import net.fabricmc.api.Environment;
 
 @Environment(EnvType.CLIENT)
 public final class LabelCompositions {
+   private static final java.util.List<String> STANDARD_LAYER_ORDER = java.util.List.of("icon", "text", "distance", "shape");
+
    private LabelCompositions() {
    }
 
@@ -124,6 +126,23 @@ public final class LabelCompositions {
    }
 
    /**
+    * Equality for reset-origin checks. The stylist can append hidden schema layers to a preset at
+    * runtime; that bookkeeping must not make an unchanged preset look customized.
+    */
+   public static boolean equalsPresetOrigin(LabelComposition current, LabelComposition origin) {
+      if (current == origin) return true;
+      if (current == null || origin == null) return false;
+      if (Float.compare(current.groupOffsetX, origin.groupOffsetX) != 0) return false;
+      if (Float.compare(current.groupOffsetY, origin.groupOffsetY) != 0) return false;
+      if (!java.util.Objects.equals(visibleLayerOrder(current, origin), visibleLayerOrder(origin, current))) return false;
+      if (!equalsIcon(current.icon, origin.icon)) return false;
+      if (!equalsText(current.text, origin.text)) return false;
+      if (!equalsDist(current.distance, origin.distance)) return false;
+      if (!equalsShape(current.shape, origin.shape)) return false;
+      return true;
+   }
+
+   /**
     * Like {@link #equals(LabelComposition, LabelComposition)} but ignores the icon source/value
     * (icon.source, icon.iconId, icon.customIconFile). Picking a different icon source for a
     * waypoint isn't considered a Stylist-level customization for the purposes of the
@@ -157,6 +176,38 @@ public final class LabelCompositions {
          && a.coloredOutline == b.coloredOutline
          && a.shadowEnabled == b.shadowEnabled
          && a.shadowOpacityPercent == b.shadowOpacityPercent;
+   }
+
+   private static java.util.List<String> visibleLayerOrder(LabelComposition composition, LabelComposition peer) {
+      java.util.ArrayList<String> order = new java.util.ArrayList<>();
+      appendVisibleLayerOrder(order, composition.layerOrder, composition, peer);
+      appendVisibleLayerOrder(order, STANDARD_LAYER_ORDER, composition, peer);
+      return order;
+   }
+
+   private static void appendVisibleLayerOrder(
+      java.util.List<String> out,
+      java.util.List<String> layerOrder,
+      LabelComposition composition,
+      LabelComposition peer
+   ) {
+      if (layerOrder == null) return;
+      for (String kind : layerOrder) {
+         if (kind == null || out.contains(kind)) continue;
+         if (elementVisible(composition, kind) || elementVisible(peer, kind)) {
+            out.add(kind);
+         }
+      }
+   }
+
+   private static boolean elementVisible(LabelComposition composition, String kind) {
+      if (composition == null) return false;
+      Object el = composition.elementForKind(kind);
+      if (el instanceof IconElement ie) return ie.visible;
+      if (el instanceof TextElement te) return te.visible;
+      if (el instanceof DistanceElement de) return de.visible;
+      if (el instanceof ShapeElement se) return se.visible;
+      return false;
    }
 
    private static boolean equalsAngle(AngleVisibility a, AngleVisibility b) {

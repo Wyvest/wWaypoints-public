@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.WwPaths;
+import com.wwaypoints.client.WwSaveMigration;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.Waypoint;
@@ -54,6 +55,12 @@ public final class LabelPresetStore {
 	private LabelPresetStore() {
 	}
 
+	public static synchronized void resetForTests() {
+		loaded = false;
+		loadedFormatVersion = FORMAT_VERSION;
+		MY_PRESETS.clear();
+	}
+
 	private static Path getPath() {
 		return WwPaths.configDir().resolve("wwaypoints_label_presets.json");
 	}
@@ -65,17 +72,20 @@ public final class LabelPresetStore {
 	/** Loads from disk if not already loaded. Bootstraps default built-ins on first run. */
 	public static synchronized void ensureLoaded() {
 		if (loaded) return;
+		WwSaveMigration.ensureOldDataBackupIfNeeded();
 		loaded = true;
 		MY_PRESETS.clear();
 
 		Path path = getPath();
 		Path readPath = path;
 		boolean loadedFromLegacyPath = false;
+		boolean presetFileExists = Files.exists(readPath);
 		if (!Files.exists(readPath)) {
 			Path legacyPath = getLegacyPath();
 			if (Files.exists(legacyPath)) {
 				readPath = legacyPath;
 				loadedFromLegacyPath = true;
+				presetFileExists = true;
 			}
 		}
 		if (Files.exists(readPath)) {
@@ -98,16 +108,16 @@ public final class LabelPresetStore {
 				}
 			}
 		}
-		bootstrapDefaultsIfEmpty();
+		bootstrapDefaultsIfEmpty(!presetFileExists);
 		boolean migrated = false;
 		for (LabelPreset p : MY_PRESETS) {
 			if (p != null && p.composition != null) {
 				LabelCompositions.migrate(p.composition);
 			}
 			if (p != null && (p.builtInId == null || p.builtInId.isBlank())) {
-				String builtInId = builtInIdForDisplayName(p.name);
-				if (builtInId != null) {
-					p.builtInId = builtInId;
+				BuiltInPresets.Definition def = builtInDefinitionForUntouchedNameCopy(p);
+				if (def != null) {
+					p.builtInId = def.builtInId();
 					migrated = true;
 				}
 			}
@@ -118,6 +128,9 @@ public final class LabelPresetStore {
 			if (p != null && upgradeOldModernDefault(p)) {
 				migrated = true;
 			}
+			if (ensureOrigin(p)) {
+				migrated = true;
+			}
 		}
 		if (loadedFormatVersion < 3 && normalizeBuiltInPresetCopies()) {
 			migrated = true;
@@ -126,6 +139,57 @@ public final class LabelPresetStore {
 			migrated = true;
 		}
 		if (migrated || loadedFromLegacyPath) save();
+	}
+
+	private static boolean ensureOrigin(LabelPreset p) {
+		if (p == null) return false;
+		boolean changed = false;
+		if ((p.originBuiltInId == null || p.originBuiltInId.isBlank()) && p.builtInId != null && !p.builtInId.isBlank()) {
+			p.originBuiltInId = p.builtInId;
+			changed = true;
+		}
+		if (p.originComposition != null) {
+			LabelCompositions.migrate(p.originComposition);
+		}
+		if (p.originComposition == null) {
+			LabelComposition origin = null;
+			if (p.originBuiltInId != null && !p.originBuiltInId.isBlank()) {
+				origin = BuiltInPresets.compositionFor(p.originBuiltInId);
+			}
+			if (origin == null && p.composition != null) {
+				origin = p.composition;
+			}
+			p.originComposition = origin != null ? LabelCompositions.deepCopy(origin) : null;
+			changed = true;
+		}
+		if (p.originGlobals == null) {
+			LabelGlobals origin = null;
+			if (p.originBuiltInId != null && !p.originBuiltInId.isBlank()) {
+				origin = BuiltInPresets.globalsFor(p.originBuiltInId);
+			}
+			if (origin == null && p.globals != null) {
+				origin = p.globals;
+			}
+			p.originGlobals = LabelGlobals.copy(origin != null ? origin : new LabelGlobals());
+			changed = true;
+		}
+		return changed;
+	}
+
+	private static void setBuiltInOrigin(LabelPreset p, BuiltInPresets.Definition def) {
+		if (p == null || def == null) return;
+		p.originBuiltInId = def.builtInId();
+		p.originPresetId = null;
+		p.originComposition = LabelCompositions.deepCopy(def.factory().get());
+		p.originGlobals = LabelGlobals.copy(def.globalsFactory().get());
+	}
+
+	private static void setSelfOrigin(LabelPreset p) {
+		if (p == null) return;
+		p.originBuiltInId = null;
+		p.originPresetId = null;
+		p.originComposition = p.composition != null ? LabelCompositions.deepCopy(p.composition) : null;
+		p.originGlobals = LabelGlobals.copy(p.globals != null ? p.globals : new LabelGlobals());
 	}
 
 	/**
@@ -233,16 +297,15 @@ public final class LabelPresetStore {
 		// Older save files included a "library.installed" tracking list — silently ignored now.
 	}
 
-	private static void bootstrapDefaultsIfEmpty() {
-		if (MY_PRESETS.isEmpty()) {
+	private static void bootstrapDefaultsIfEmpty(boolean installShippingDefaults) {
+		if (MY_PRESETS.isEmpty() && installShippingDefaults) {
 			for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
 				useBuiltInNoSave(bid);
 			}
 			save();
 		}
 		boolean changed = removeRetiredDevPresetCopies();
-		changed |= ensureDefaultInstalledPresets();
-		if (MY_PRESETS.isEmpty()) {
+		if (MY_PRESETS.isEmpty() && installShippingDefaults) {
 			for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
 				useBuiltInNoSave(bid);
 			}
@@ -258,7 +321,16 @@ public final class LabelPresetStore {
 		boolean changed = false;
 		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
 			BuiltInPresets.Definition def = BuiltInPresets.find(bid);
-			if (def == null || findByBuiltInIdNoLoad(bid) != null || findByDisplayNameNoLoad(def.displayName()) != null) {
+			if (def == null || findByBuiltInIdNoLoad(bid) != null) {
+				continue;
+			}
+			LabelPreset sameName = findByDisplayNameNoLoad(def.displayName());
+			if (isUntouchedBuiltInCopy(sameName, def)) {
+				sameName.builtInId = def.builtInId();
+				sameName.composition = def.factory().get();
+				sameName.globals = def.globalsFactory().get();
+				sameName.lastModifiedMs = System.currentTimeMillis();
+				changed = true;
 				continue;
 			}
 			useBuiltInNoSave(bid);
@@ -324,6 +396,9 @@ public final class LabelPresetStore {
 			if (p == null || def == null) {
 				continue;
 			}
+			if (!isUntouchedBuiltInCopy(p, def)) {
+				continue;
+			}
 			LabelComposition freshComposition = def.factory().get();
 			LabelGlobals freshGlobals = def.globalsFactory().get();
 			boolean presetChanged = false;
@@ -355,16 +430,31 @@ public final class LabelPresetStore {
 		if (def != null) {
 			return def;
 		}
-		String builtInId = builtInIdForDisplayName(p.name);
-		return builtInId != null ? BuiltInPresets.find(builtInId) : null;
+		return builtInDefinitionForUntouchedNameCopy(p);
+	}
+
+	private static BuiltInPresets.Definition builtInDefinitionForUntouchedNameCopy(LabelPreset p) {
+		String builtInId = p != null ? builtInIdForDisplayName(p.name) : null;
+		BuiltInPresets.Definition def = builtInId != null ? BuiltInPresets.find(builtInId) : null;
+		return isUntouchedBuiltInCopy(p, def) ? def : null;
+	}
+
+	private static boolean isUntouchedBuiltInCopy(LabelPreset p, BuiltInPresets.Definition def) {
+		if (p == null || def == null) {
+			return false;
+		}
+		LabelComposition freshComposition = def.factory().get();
+		LabelGlobals freshGlobals = def.globalsFactory().get();
+		LabelGlobals globals = p.globals != null ? p.globals : freshGlobals;
+		return LabelCompositions.equals(p.composition, freshComposition)
+			&& LabelGlobals.equals(globals, freshGlobals);
 	}
 
 	private static boolean orderDefaultInstalledFirst() {
 		boolean changed = false;
 		int insertAt = 0;
 		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
-			BuiltInPresets.Definition def = BuiltInPresets.find(bid);
-			LabelPreset preset = def != null ? findByDisplayNameNoLoad(def.displayName()) : null;
+			LabelPreset preset = findByBuiltInIdNoLoad(bid);
 			if (preset == null) continue;
 			int current = MY_PRESETS.indexOf(preset);
 			if (current >= 0 && current != insertAt) {
@@ -409,16 +499,11 @@ public final class LabelPresetStore {
 			if (p.builtInId != null) {
 				def = BuiltInPresets.find(p.builtInId);
 			}
-			if (def == null && p.name != null) {
-				String trimmed = p.name.trim();
-				for (BuiltInPresets.Definition d : BuiltInPresets.all()) {
-					if (d.displayName() != null && d.displayName().equalsIgnoreCase(trimmed)) {
-						def = d;
-						break;
-					}
-				}
+			if (def == null) {
+				def = builtInDefinitionForUntouchedNameCopy(p);
 			}
 			if (def == null) continue;
+			if (!isUntouchedBuiltInCopy(p, def)) continue;
 			LabelGlobals shipping = def.globalsFactory().get();
 			if (shipping == null) continue;
 			p.globals.scaleExp = shipping.scaleExp;
@@ -448,6 +533,84 @@ public final class LabelPresetStore {
 		return p;
 	}
 
+	public static synchronized String suggestedNameForBuiltIn(String builtInId) {
+		ensureLoaded();
+		BuiltInPresets.Definition def = BuiltInPresets.find(builtInId);
+		return uniquePresetName(def != null ? def.displayName() : "Preset");
+	}
+
+	public static String normalizePresetName(String name) {
+		return name != null ? name.trim() : "";
+	}
+
+	public static boolean isValidPresetName(String name) {
+		return !normalizePresetName(name).isEmpty();
+	}
+
+	/** Creates a brand-new My Preset copied from a built-in using the user-confirmed name. */
+	public static synchronized LabelPreset createFromBuiltIn(String builtInId, String name) {
+		ensureLoaded();
+		BuiltInPresets.Definition def = BuiltInPresets.find(builtInId);
+		if (def == null) return null;
+		String normalized = normalizePresetName(name);
+		if (normalized.isEmpty()) {
+			normalized = uniquePresetName(def.displayName());
+		}
+		LabelPreset p = new LabelPreset(
+			UUID.randomUUID().toString(),
+			normalized,
+			def.builtInId(),
+			def.factory().get(),
+			def.globalsFactory().get()
+		);
+		setBuiltInOrigin(p, def);
+		MY_PRESETS.add(p);
+		save();
+		return p;
+	}
+
+	public static synchronized LabelPreset importPreset(
+		String name,
+		String sourceBuiltInId,
+		LabelComposition composition,
+		LabelGlobals globals,
+		boolean blockRender,
+		boolean visibleInLists,
+		String originBuiltInId,
+		String originPresetId,
+		LabelComposition originComposition,
+		LabelGlobals originGlobals
+	) {
+		ensureLoaded();
+		String normalized = normalizePresetName(name);
+		if (normalized.isEmpty()) {
+			normalized = "Imported Preset";
+		}
+		normalized = uniquePresetName(normalized);
+		LabelComposition importedComposition = composition != null ? LabelCompositions.deepCopy(composition) : new LabelComposition();
+		LabelCompositions.migrate(importedComposition);
+		LabelPreset p = new LabelPreset(
+			UUID.randomUUID().toString(),
+			normalized,
+			sourceBuiltInId != null && !sourceBuiltInId.isBlank() ? sourceBuiltInId : null,
+			importedComposition,
+			globals != null ? LabelGlobals.copy(globals) : new LabelGlobals()
+		);
+		p.blockRender = blockRender;
+		p.visibleInLists = visibleInLists;
+		p.originBuiltInId = originBuiltInId != null && !originBuiltInId.isBlank() ? originBuiltInId : null;
+		p.originPresetId = originPresetId != null && !originPresetId.isBlank() ? originPresetId : null;
+		p.originComposition = originComposition != null ? LabelCompositions.deepCopy(originComposition) : null;
+		if (p.originComposition != null) {
+			LabelCompositions.migrate(p.originComposition);
+		}
+		p.originGlobals = originGlobals != null ? LabelGlobals.copy(originGlobals) : null;
+		ensureOrigin(p);
+		MY_PRESETS.add(p);
+		save();
+		return p;
+	}
+
 	private static LabelPreset useBuiltInNoSave(String builtInId) {
 		BuiltInPresets.Definition def = BuiltInPresets.find(builtInId);
 		if (def == null) return null;
@@ -459,6 +622,7 @@ public final class LabelPresetStore {
 			def.factory().get(),
 			def.globalsFactory().get()
 		);
+		setBuiltInOrigin(p, def);
 		MY_PRESETS.add(p);
 		return p;
 	}
@@ -515,6 +679,7 @@ public final class LabelPresetStore {
 
 	public static synchronized void replaceMyPresets(List<LabelPreset> presets) {
 		ensureLoaded();
+		boolean installShippingDefaults = presets == null || presets.isEmpty();
 		MY_PRESETS.clear();
 		if (presets != null) {
 			for (LabelPreset p : presets) {
@@ -531,10 +696,11 @@ public final class LabelPresetStore {
 				if (p.globals == null) {
 					p.globals = new LabelGlobals();
 				}
+				ensureOrigin(p);
 				MY_PRESETS.add(p);
 			}
 		}
-		bootstrapDefaultsIfEmpty();
+		bootstrapDefaultsIfEmpty(false);
 		ensureAtLeastOneVisible();
 		save();
 	}
@@ -565,6 +731,10 @@ public final class LabelPresetStore {
 
 	public static synchronized LabelPreset defaultPreset() {
 		ensureLoaded();
+		LabelPreset icon = findByBuiltInIdNoLoad("builtin.icon");
+		if (icon != null) {
+			return icon;
+		}
 		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
 			BuiltInPresets.Definition def = BuiltInPresets.find(bid);
 			LabelPreset preset = findByBuiltInIdNoLoad(bid);
@@ -578,6 +748,22 @@ public final class LabelPresetStore {
 
 	public static synchronized String defaultPresetId() {
 		LabelPreset preset = defaultPreset();
+		return preset != null ? preset.id : "";
+	}
+
+	public static synchronized String builtInPresetId(String builtInId) {
+		ensureLoaded();
+		LabelPreset preset = findByBuiltInIdNoLoad(builtInId);
+		if (preset == null) {
+			BuiltInPresets.Definition def = BuiltInPresets.find(builtInId);
+			if (def == null) {
+				return "";
+			}
+			preset = useBuiltInNoSave(builtInId);
+			if (preset != null) {
+				save();
+			}
+		}
 		return preset != null ? preset.id : "";
 	}
 
@@ -609,6 +795,26 @@ public final class LabelPresetStore {
 	public static LabelGlobals builtInGlobalsForPreset(LabelPreset preset) {
 		if (preset == null || preset.builtInId == null || preset.builtInId.isBlank()) return null;
 		return BuiltInPresets.globalsFor(preset.builtInId);
+	}
+
+	public static LabelComposition originCompositionForPreset(LabelPreset preset) {
+		ensureLoaded();
+		if (preset == null) return null;
+		if (preset.originComposition != null) {
+			return LabelCompositions.deepCopy(preset.originComposition);
+		}
+		LabelComposition builtIn = builtInCompositionForPreset(preset);
+		return builtIn != null ? builtIn : (preset.composition != null ? LabelCompositions.deepCopy(preset.composition) : null);
+	}
+
+	public static LabelGlobals originGlobalsForPreset(LabelPreset preset) {
+		ensureLoaded();
+		if (preset == null) return null;
+		if (preset.originGlobals != null) {
+			return LabelGlobals.copy(preset.originGlobals);
+		}
+		LabelGlobals builtIn = builtInGlobalsForPreset(preset);
+		return LabelGlobals.copy(builtIn != null ? builtIn : (preset.globals != null ? preset.globals : new LabelGlobals()));
 	}
 
 	public static boolean blockRenderForPresetId(String presetId) {
@@ -646,15 +852,14 @@ public final class LabelPresetStore {
 			null,
 			LabelCompositions.deepCopy(composition),
 			LabelGlobals.copy(globals != null ? globals : new LabelGlobals()));
+		setSelfOrigin(p);
 		MY_PRESETS.add(p);
 		save();
 		return p;
 	}
 
 	public static synchronized LabelPreset createDefaultTextPreset(String name) {
-		LabelComposition composition = BuiltInPresets.compositionFor("builtin.text");
-		LabelGlobals globals = BuiltInPresets.globalsFor("builtin.text");
-		return saveAsNew(name, composition, globals);
+		return createFromBuiltIn("builtin.text", name);
 	}
 
 	/** Overwrite an existing preset's composition (used by "Update Preset" in the editor). */
@@ -881,6 +1086,22 @@ public final class LabelPresetStore {
 		return true;
 	}
 
+	public static synchronized boolean resetPresetToOrigin(String presetId) {
+		ensureLoaded();
+		LabelPreset p = findById(presetId);
+		if (p == null) return false;
+		LabelComposition originComp = originCompositionForPreset(p);
+		LabelGlobals originGlobals = originGlobalsForPreset(p);
+		if (originComp == null && originGlobals == null) return false;
+		if (originComp != null) {
+			p.composition = LabelCompositions.deepCopy(originComp);
+		}
+		p.globals = LabelGlobals.copy(originGlobals != null ? originGlobals : new LabelGlobals());
+		p.lastModifiedMs = System.currentTimeMillis();
+		save();
+		return true;
+	}
+
 	private static boolean ensureAtLeastOneVisible() {
 		if (MY_PRESETS.isEmpty()) {
 			return false;
@@ -911,6 +1132,7 @@ public final class LabelPresetStore {
 	}
 
 	public static synchronized void save() {
+		WwSaveMigration.ensureOldDataBackupIfNeeded();
 		Path path = getPath();
 		try {
 			Files.createDirectories(path.getParent());

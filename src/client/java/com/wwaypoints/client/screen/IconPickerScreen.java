@@ -24,8 +24,8 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 public final class IconPickerScreen extends Screen {
-	private static final int PANEL_W = 420;
-	private static final int PANEL_H = 260;
+	private static final int PANEL_W = 620;
+	private static final int PANEL_H = 420;
 	private static final int CELL = 25;
 	private static final int PAD = 10;
 	private static final int HEADER_H = 24;
@@ -75,6 +75,12 @@ public final class IconPickerScreen extends Screen {
 	private int visibleRows;
 
 	private record Entry(String id, String displayNameLower, String searchLower, ItemStack stack) {}
+	private static final Entry DEFAULT_BLOCK_ENTRY = new Entry(
+		WaypointIcons.DEFAULT_BLOCK_ICON_ID,
+		"default block",
+		"default block current block dynamic shuffle",
+		ItemStack.EMPTY
+	);
 
 	public IconPickerScreen(Screen parent, Consumer<String> onSelect, boolean returnToCreateMode, String returnSelectedId) {
 		this(parent, onSelect, returnToCreateMode, returnSelectedId, returnSelectedId);
@@ -229,7 +235,7 @@ public final class IconPickerScreen extends Screen {
 		for (String id : cfg.pinnedBlockIcons) {
 			if (id == null) continue;
 			String trimmed = id.trim();
-			if (!trimmed.isEmpty()) {
+			if (!trimmed.isEmpty() && !WaypointIcons.DEFAULT_BLOCK_ICON_ID.equals(trimmed)) {
 				pinnedSet.add(trimmed);
 			}
 		}
@@ -250,11 +256,15 @@ public final class IconPickerScreen extends Screen {
 				if (raw == null) continue;
 				String id = raw.trim();
 				if (id.isEmpty()) continue;
+				if (WaypointIcons.DEFAULT_BLOCK_ICON_ID.equals(id)) continue;
 				Entry e = byId.get(id);
 				if (e == null) continue;
 				if (!q.isEmpty() && !e.searchLower.contains(q)) continue;
 				pinnedFiltered.add(e);
 			}
+		}
+		if (q.isEmpty() || DEFAULT_BLOCK_ENTRY.searchLower.contains(q)) {
+			pinnedFiltered.add(0, DEFAULT_BLOCK_ENTRY);
 		}
 
 		if (q.isEmpty()) {
@@ -309,6 +319,7 @@ public final class IconPickerScreen extends Screen {
 			closeContextMenu();
 			return true;
 		}
+
 		if (zoomMenuOpen) {
 			zoomMenuOpen = false;
 			return true;
@@ -482,6 +493,9 @@ public final class IconPickerScreen extends Screen {
 		if (id == null || id.isBlank()) {
 			return;
 		}
+		if (WaypointIcons.DEFAULT_BLOCK_ICON_ID.equals(id)) {
+			return;
+		}
 		var cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
 			return;
@@ -503,7 +517,7 @@ public final class IconPickerScreen extends Screen {
 	}
 
 	private void select(String iconId) {
-		String id = iconId != null ? iconId : "minecraft:grass_block";
+		String id = iconId != null ? iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID;
 		if (onSelect != null) {
 			onSelect.accept(id);
 		}
@@ -588,7 +602,7 @@ public final class IconPickerScreen extends Screen {
 			guiGraphics.pose().pushMatrix();
 			guiGraphics.pose().translate(x + (cell - itemSize) / 2.0F, y + (cell - itemSize) / 2.0F);
 			guiGraphics.pose().scale(itemScale, itemScale);
-			guiGraphics.renderItem(e.stack, 0, 0);
+			guiGraphics.renderItem(stackForEntry(e), 0, 0);
 			guiGraphics.pose().popMatrix();
 		}
 		guiGraphics.disableScissor();
@@ -613,7 +627,7 @@ public final class IconPickerScreen extends Screen {
 			if (e != null) {
 				boolean pinned = pinnedSet.contains(e.id);
 				String hint = pinned ? " (Pinned)" : "";
-				guiGraphics.setTooltipForNextFrame(Component.literal(e.stack.getHoverName().getString() + hint), mouseX, mouseY);
+				guiGraphics.setTooltipForNextFrame(Component.literal(labelForEntry(e) + hint), mouseX, mouseY);
 			}
 		}
 
@@ -624,6 +638,21 @@ public final class IconPickerScreen extends Screen {
 			renderZoomMenu(guiGraphics, mx, my);
 		}
 		guiGraphics.pose().popMatrix();
+	}
+
+	private ItemStack stackForEntry(Entry entry) {
+		if (entry != null && WaypointIcons.DEFAULT_BLOCK_ICON_ID.equals(entry.id)) {
+			return WaypointIcons.stack(WaypointIcons.DEFAULT_BLOCK_ICON_ID);
+		}
+		return entry != null && entry.stack != null ? entry.stack : ItemStack.EMPTY;
+	}
+
+	private String labelForEntry(Entry entry) {
+		if (entry != null && WaypointIcons.DEFAULT_BLOCK_ICON_ID.equals(entry.id)) {
+			return "Default Block";
+		}
+		ItemStack stack = stackForEntry(entry);
+		return stack != null && !stack.isEmpty() ? stack.getHoverName().getString() : "";
 	}
 
 	private void renderZoomMenu(GuiGraphics g, int mx, int my) {

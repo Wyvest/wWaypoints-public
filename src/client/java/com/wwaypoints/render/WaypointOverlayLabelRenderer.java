@@ -1,6 +1,7 @@
 package com.wwaypoints.render;
 
 import com.mojang.blaze3d.opengl.GlSampler;
+import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointFadeDefaults;
@@ -38,10 +39,13 @@ import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.packs.resources.Resource;
 import org.joml.Quaternionf;
@@ -2314,7 +2318,7 @@ public final class WaypointOverlayLabelRenderer {
 		fillRectFloat(g, rect.x + rect.w - tX, rect.y + tY, tX, Math.max(0.0F, rect.h - tY * 2.0F), argb);
 	}
 
-	private static void drawBlockIconLayout(GuiGraphics g, Minecraft mc, CompositionElementLayout layout, int textArgb, boolean composerPreview) {
+	private static void drawBlockIconLayout(GuiGraphics g, Minecraft mc, CompositionElementLayout layout, Waypoint wp, int textArgb, boolean composerPreview) {
 		if (layout == null || !(layout.element instanceof IconElement ie)) {
 			return;
 		}
@@ -2338,7 +2342,7 @@ public final class WaypointOverlayLabelRenderer {
 			g.pose().popMatrix();
 			return;
 		}
-		String iconId = ie.iconId != null && !ie.iconId.isBlank() ? ie.iconId : "minecraft:grass_block";
+		String iconId = resolveBlockIconIdForRender(ie, wp, mc, composerPreview);
 		ItemStack item = WaypointIcons.stack(iconId);
 		net.minecraft.resources.Identifier tex = item == null ? WaypointIcons.texture(iconId) : null;
 		if (tex == null && item == null) {
@@ -2360,6 +2364,73 @@ public final class WaypointOverlayLabelRenderer {
 			blitNearest(g, mc, tex, 0, 0, BASE_ICON_PX, BASE_ICON_PX, textArgb);
 		}
 		g.pose().popMatrix();
+	}
+
+	private static String resolveBlockIconIdForRender(IconElement icon, Waypoint wp, Minecraft mc, boolean composerPreview) {
+		String iconId = icon != null ? icon.iconId : null;
+		if (!WaypointIcons.isDefaultBlockIcon(iconId)) {
+			return iconId != null && !iconId.isBlank() ? iconId : "minecraft:grass_block";
+		}
+		if (composerPreview) {
+			return WaypointIcons.defaultBlockPreviewIconId();
+		}
+		String clumpMajority = defaultClumpBlockIconId(wp, mc);
+		if (clumpMajority != null && !clumpMajority.isBlank()) {
+			return clumpMajority;
+		}
+		if (wp != null && wp.getPosition() != null && mc != null && mc.level != null) {
+			try {
+				Item item = mc.level.getBlockState(wp.getPosition()).getBlock().asItem();
+				if (item != null) {
+					Identifier id = BuiltInRegistries.ITEM.getKey(item);
+					if (id != null) {
+						return id.toString();
+					}
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		return WaypointIcons.defaultBlockPreviewIconId();
+	}
+
+	private static String defaultClumpBlockIconId(Waypoint wp, Minecraft mc) {
+		if (wp == null || wp.getType() != Waypoint.Type.CLUMP || mc == null || mc.level == null || wWaypointsClient.waypointManager == null) {
+			return null;
+		}
+		ClumpData data = wWaypointsClient.waypointManager.getClumpData(wp.getId());
+		if (data == null || data.getMembersByPos().isEmpty()) {
+			return null;
+		}
+		Map<String, Integer> counts = new HashMap<>();
+		for (ClumpData.Member member : data.getMembersByPos().values()) {
+			if (member == null || member.pos() == null) {
+				continue;
+			}
+			String id = null;
+			try {
+				Item item = mc.level.getBlockState(member.pos()).getBlock().asItem();
+				if (item == null || item == Items.AIR) {
+					continue;
+				}
+				Identifier itemId = item != null ? BuiltInRegistries.ITEM.getKey(item) : null;
+				id = itemId != null ? itemId.toString() : null;
+			} catch (Exception ignored) {
+				id = null;
+			}
+			if (id == null || id.isBlank()) {
+				continue;
+			}
+			counts.merge(id, 1, Integer::sum);
+		}
+		String best = null;
+		int bestCount = -1;
+		for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+			if (entry.getValue() > bestCount) {
+				best = entry.getKey();
+				bestCount = entry.getValue();
+			}
+		}
+		return best != null ? best : "minecraft:grass_block";
 	}
 
 	public static void drawLabelComposition(
@@ -2454,7 +2525,7 @@ public final class WaypointOverlayLabelRenderer {
 				switch (elementLayout.kind) {
 					case "icon" -> {
 						if (elementLayout.blockIcon) {
-							drawBlockIconLayout(g, mc, elementLayout, textArgb, composerPreview);
+							drawBlockIconLayout(g, mc, elementLayout, wp, textArgb, composerPreview);
 						} else {
 							drawTextLayout(g, font, elementLayout, textArgb, shadowArgbVal);
 						}

@@ -13,6 +13,7 @@ import java.util.Locale;
 
 public final class WwPaths {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
+	private static volatile Path gameDirOverrideForTests;
 
 	public enum WorldKind {
 		SINGLEPLAYER("Singleplayer"),
@@ -34,8 +35,15 @@ public final class WwPaths {
 	}
 
 	public static Path gameDir() {
+		if (gameDirOverrideForTests != null) {
+			return gameDirOverrideForTests;
+		}
 		Minecraft mc = Minecraft.getInstance();
 		return mc != null ? mc.gameDirectory.toPath() : Path.of(".");
+	}
+
+	public static void setGameDirOverrideForTests(Path path) {
+		gameDirOverrideForTests = path;
 	}
 
 	/** Base folder under the game dir for all wWaypoints data. */

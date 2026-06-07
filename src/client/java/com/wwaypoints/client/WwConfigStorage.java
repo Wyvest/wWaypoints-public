@@ -124,6 +124,7 @@ public class WwConfigStorage {
 	}
 
 	public static WwConfig load() {
+		WwSaveMigration.ensureOldDataBackupIfNeeded();
 		migrateLegacyConfigIfNeeded();
 		Path path = getPath();
 		if (!Files.exists(path)) {
@@ -134,9 +135,13 @@ public class WwConfigStorage {
 			WwConfig loaded = root != null ? GSON.fromJson(root, WwConfig.class) : null;
 			loaded = loaded != null ? loaded : new WwConfig();
 			String beforeNormalize = GSON.toJson(loaded);
+			captureSaveMigrationInputs(root, loaded);
 			boolean shouldSave = applyLegacyFields(root, loaded);
 			migrateLabelDefaults(loaded);
 			applyUiScaleDefaultsFromSystem(root, loaded);
+			if (markSaveMigrationApplied(loaded)) {
+				shouldSave = true;
+			}
 			if (shouldSave || !beforeNormalize.equals(GSON.toJson(loaded))) {
 				save(loaded);
 			}
@@ -150,9 +155,13 @@ public class WwConfigStorage {
 					WwConfig loaded = root != null ? GSON.fromJson(root, WwConfig.class) : null;
 					loaded = loaded != null ? loaded : new WwConfig();
 					String beforeNormalize = GSON.toJson(loaded);
+					captureSaveMigrationInputs(root, loaded);
 					boolean shouldSave = applyLegacyFields(root, loaded);
 					migrateLabelDefaults(loaded);
 					applyUiScaleDefaultsFromSystem(root, loaded);
+					if (markSaveMigrationApplied(loaded)) {
+						shouldSave = true;
+					}
 					if (shouldSave || !beforeNormalize.equals(GSON.toJson(loaded))) {
 						save(loaded);
 					}
@@ -195,9 +204,11 @@ public class WwConfigStorage {
 		if (cfg == null) {
 			return null;
 		}
+		captureSaveMigrationInputs(cfgElement, cfg);
 		applyLegacyFields(cfgElement, cfg);
 		migrateLabelDefaults(cfg);
 		applyUiScaleDefaultsFromSystem(cfgElement, cfg);
+		markSaveMigrationApplied(cfg);
 		if (obj.has("labelPresets") && obj.get("labelPresets").isJsonArray()) {
 			LabelPreset[] presets = GSON.fromJson(obj.get("labelPresets"), LabelPreset[].class);
 			List<LabelPreset> imported = presets != null ? Arrays.asList(presets) : List.of();
@@ -208,6 +219,8 @@ public class WwConfigStorage {
 
 	public static WwConfig createDefaultConfig() {
 		WwConfig cfg = new WwConfig();
+		cfg.saveMigrationVersion = WwSaveMigration.CURRENT_SAVE_MIGRATION_VERSION;
+		cfg.legacyColorLabelsForPresetMigration = false;
 		migrateLabelDefaults(cfg);
 		applyUiScaleDefaultsFromSystem(null, cfg);
 		sanitize(cfg);
@@ -270,6 +283,9 @@ public class WwConfigStorage {
 		sanitizeSpecialWaypointFadeDefaults(cfg);
 
 		cfg.menuBackgroundDarknessPercent = Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent));
+		if (cfg.uiAnimationMode == null) {
+			cfg.uiAnimationMode = WwConfig.UiAnimationMode.ALL;
+		}
 		if (cfg.importExportLastFolder == null) {
 			cfg.importExportLastFolder = "";
 		}
@@ -464,6 +480,38 @@ public class WwConfigStorage {
 		}
 
 		cfg.waypointMenuGuiScale = sanitizeWaypointMenuGuiScale(cfg.waypointMenuGuiScale);
+	}
+
+	private static void captureSaveMigrationInputs(JsonElement root, WwConfig cfg) {
+		if (cfg == null) {
+			return;
+		}
+		JsonObject obj = root != null && root.isJsonObject() ? root.getAsJsonObject() : null;
+		if (cfg.legacyColorLabelsForPresetMigration == null && obj != null && obj.has("colorLabels")) {
+			try {
+				cfg.legacyColorLabelsForPresetMigration = obj.get("colorLabels").getAsBoolean();
+			} catch (Exception ignored) {
+			}
+		}
+		if (cfg.legacyColorLabelsForPresetMigration == null && cfg.saveMigrationVersion <= 0) {
+			cfg.legacyColorLabelsForPresetMigration = cfg.colorLabels;
+		}
+	}
+
+	private static boolean markSaveMigrationApplied(WwConfig cfg) {
+		if (cfg == null) {
+			return false;
+		}
+		boolean changed = false;
+		if (cfg.legacyColorLabelsForPresetMigration == null) {
+			cfg.legacyColorLabelsForPresetMigration = cfg.colorLabels;
+			changed = true;
+		}
+		if (cfg.saveMigrationVersion < WwSaveMigration.CURRENT_SAVE_MIGRATION_VERSION) {
+			cfg.saveMigrationVersion = WwSaveMigration.CURRENT_SAVE_MIGRATION_VERSION;
+			changed = true;
+		}
+		return changed;
 	}
 
 	private static float recommendWaypointUiScale() {
@@ -930,6 +978,7 @@ public class WwConfigStorage {
 	}
 
 	public static void save(WwConfig config) {
+		WwSaveMigration.ensureOldDataBackupIfNeeded();
 		Path path = getPath();
 		try {
 			Files.createDirectories(path.getParent());

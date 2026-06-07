@@ -20,6 +20,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 	private static long menuAnimLastMillis = -1L;
 	private static final float MENU_OPEN_MS = 150.0f;
 	private static final float MENU_CLOSE_MS = 110.0f;
+	private static boolean renderingHeader;
 
 	public enum Style {
 		DEFAULT,
@@ -34,6 +35,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 	private T value;
 	private Runnable headerDoubleClickHandler;
 	private boolean showHeaderIcon = true;
+	private String headerLabelOverride;
 
 	/** Optional: invoked when the user double-clicks the dropdown's header (instead of opening the menu). */
 	public GlassyDropdown<T> onHeaderDoubleClick(Runnable handler) {
@@ -116,11 +118,23 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		this.value = value;
 	}
 
+	public void setHeaderLabelOverride(String label) {
+		this.headerLabelOverride = label != null && !label.isBlank() ? label : null;
+	}
+
 	public void setValues(List<T> values) {
-		this.values = values != null ? values : List.of();
+		List<T> next = values != null ? values : List.of();
+		if (Objects.equals(this.values, next)) {
+			return;
+		}
+		this.values = next;
 		if (openMenu != null && openMenu.owner == this) {
 			closeAnyMenu();
 		}
+	}
+
+	public static boolean isRenderingHeader() {
+		return renderingHeader;
 	}
 
 	private String labelFor(T v) {
@@ -154,7 +168,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 
 	private void closeMenu() {
 		if (isMenuOpen()) {
-			animateCloseMenu();
+			closeOpenMenuWithAnimationSetting();
 		}
 	}
 
@@ -198,7 +212,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		tickMenuAnimation();
 		// When any dropdown menu is open, capture mouse input so clicks don't leak to UI behind it.
 		if (event.button() != 0) {
-			animateCloseMenu();
+			closeOpenMenuWithAnimationSetting();
 			return true;
 		}
 
@@ -221,7 +235,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		boolean overField = owner.isMouseOver(mx, my);
 		boolean overMenu = mx >= menuX && mx <= (menuX + menuW) && my >= menuY && my <= (menuY + menuH);
 		if (!overField && !overMenu) {
-			animateCloseMenu();
+			closeOpenMenuWithAnimationSetting();
 			return true;
 		}
 		if (!overMenu) {
@@ -238,13 +252,13 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 			return true;
 		}
 		Object chosen = owner.values.get(idx);
-		if (!Objects.equals(chosen, owner.value)) {
+		if (!Objects.equals(chosen, owner.value) || owner.headerLabelOverride != null) {
 			owner.value = chosen;
 			if (owner.onChanged != null) {
 				owner.onChanged.accept(chosen);
 			}
 		}
-		animateCloseMenu();
+		closeOpenMenuWithAnimationSetting();
 		return true;
 	}
 
@@ -268,7 +282,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		int menuH = menuHeight(menu);
 		boolean overMenu = mouseX >= menuX && mouseX <= (menuX + menuW) && mouseY >= menuY && mouseY <= (menuY + menuH);
 		if (!overMenu) {
-			animateCloseMenu();
+			closeOpenMenuWithAnimationSetting();
 			return true;
 		}
 
@@ -423,7 +437,9 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 				} catch (Exception ignored) {
 				}
 			}
-			String label = labelFor(value);
+			renderingHeader = true;
+			String label = headerLabelOverride != null ? headerLabelOverride : labelFor(value);
+			renderingHeader = false;
 			int labelX = x + 10 + iconPad;
 			int segW = 26;
 			int segX = x + w - segW;
@@ -464,7 +480,9 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 			}
 		}
 
-		String label = labelFor(value);
+		renderingHeader = true;
+		String label = headerLabelOverride != null ? headerLabelOverride : labelFor(value);
+		renderingHeader = false;
 		int textW = mc.font.width(label);
 		int maxW = Math.max(0, w - 18 - 6 - iconPad);
 		if (textW > maxW && maxW > mc.font.width("…")) {
@@ -482,9 +500,17 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 			renderedMenu = menu;
 		}
 		if (restarting) {
-			menuVisualProgress = 0.0f;
+			menuVisualProgress = WwAnimations.enabled() ? 0.0f : 1.0f;
 		}
 		menuAnimLastMillis = System.currentTimeMillis();
+	}
+
+	private static void closeOpenMenuWithAnimationSetting() {
+		if (WwAnimations.enabled()) {
+			animateCloseMenu();
+		} else {
+			closeAnyMenu();
+		}
 	}
 
 	private static void animateCloseMenu() {
@@ -503,6 +529,15 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		float deltaMs = Math.max(0L, now - menuAnimLastMillis);
 		menuAnimLastMillis = now;
 		float target = openMenu != null ? 1.0f : 0.0f;
+		if (!WwAnimations.enabled()) {
+			menuVisualProgress = target;
+			if (openMenu != null) {
+				renderedMenu = openMenu;
+			} else {
+				renderedMenu = null;
+			}
+			return;
+		}
 		float duration = target > menuVisualProgress ? MENU_OPEN_MS : MENU_CLOSE_MS;
 		if (duration <= 0.0f) {
 			menuVisualProgress = target;

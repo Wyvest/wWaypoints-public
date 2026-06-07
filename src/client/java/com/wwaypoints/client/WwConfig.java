@@ -44,6 +44,12 @@ public class WwConfig {
 		ALWAYS
 	}
 
+	public enum UiAnimationMode {
+		ALL,
+		REDUCED,
+		NONE
+	}
+
 	/**
 	 * Legacy config field (no longer user-configurable via UI).
 	 * Rendering uses a very large hard cap in {@link com.wwaypoints.client.WaypointWorldRenderer} for sanity/perf.
@@ -202,6 +208,9 @@ public class WwConfig {
 
 	/** 0-100; how dark the menu backdrop is behind wWaypoints screens. */
 	public int menuBackgroundDarknessPercent = 50;
+
+	/** Controls UI motion. ALL is the default, REDUCED keeps legacy motion, NONE snaps UI changes. */
+	public UiAnimationMode uiAnimationMode = UiAnimationMode.ALL;
 
 	/** Last folder used by Import/Export screen native dialogs. */
 	public String importExportLastFolder = "";
@@ -480,6 +489,11 @@ public class WwConfig {
 
 	/** Saved tuning slots for /wwscale overlay (A/B/C/D). Each slot stores all six scale knobs. */
 	public ScaleSlot[] scaleSlots = new ScaleSlot[]{ new ScaleSlot(), new ScaleSlot(), new ScaleSlot(), new ScaleSlot() };
+
+	/** Save migration version applied to this config. 0/missing means pre-0.6.0 data may still need migration. */
+	public int saveMigrationVersion = 0;
+	/** Raw pre-0.6.0 Colored Labels value, captured before config normalization clears colorLabels. */
+	public Boolean legacyColorLabelsForPresetMigration = null;
 
 	/** One-shot migration flag: when false, the preset store gets cleared and reseeded with Small/Medium/Big. */
 	public boolean presetsMigratedToSizes = false;

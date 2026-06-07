@@ -72,6 +72,10 @@ public class WaypointListScreen extends Screen implements PresetLibraryScreen.Pr
 
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
+	private static final String DEFAULT_BLOCK_ICON_ID = WaypointIcons.DEFAULT_BLOCK_ICON_ID;
+	private static final String DEFAULT_BLOCK_DROPDOWN_ID = "__wwaypoints_default_block__";
+	private static final String MULTIPLE_BLOCKS_DROPDOWN_ID = "__wwaypoints_multiple_blocks__";
+	private static final String MULTIPLE_CUSTOM_ICONS_DROPDOWN_ID = "__wwaypoints_multiple_custom_icons__";
 	private static final int LIST_ROW_HEIGHT = 22;
 	private static final int LIST_ROW_GAP = 4;
 	private static final int LIST_SPACING = LIST_ROW_HEIGHT + LIST_ROW_GAP;
@@ -291,6 +295,8 @@ private long lastDirtyAtMs;
 	private boolean suppressOpacityFieldUpdate;
 	private boolean suppressColorHexFieldUpdate;
 	private boolean colorPickerExpanded;
+	private boolean colorPickerClosing;
+	private long colorPickerAnimStartedAtMs;
 	private double opacityDragMouseX;
 	private WwConfig.TypeDefaults createDraftDefaults;
 	private LabelComposition createDraftComposition;
@@ -421,6 +427,7 @@ private long lastDirtyAtMs;
 	private boolean editUndoCaptured;
 	private String editUndoKey;
 	private boolean undoHistoryLoaded;
+	private final long screenOpenAnimStartMs = System.currentTimeMillis();
 
 	private static final java.util.Map<String, UndoHistory> UNDO_HISTORY_BY_CONTEXT = new java.util.HashMap<>();
 
@@ -572,6 +579,11 @@ private long lastDirtyAtMs;
 	private boolean mixedSelectionWideLabelEditorActive() {
 		BulkEditProfile profile = currentBulkEditProfile();
 		return profile != null && profile.supportsLabels() && !profile.supportsBlocks();
+	}
+
+	private boolean commonBulkFieldsEditorActive() {
+		BulkEditProfile profile = currentBulkEditProfile();
+		return profile != null && !profile.supportsLabels() && !profile.supportsBlocks();
 	}
 
 	private boolean isWaypointLockedIncludingContainers(Waypoint waypoint) {
@@ -751,6 +763,9 @@ private long lastDirtyAtMs;
 	}
 
 	private float getEntryAnimProgress(ListEntry entry) {
+		if (!WwAnimations.enabled()) {
+			return 1.0f;
+		}
 		if (entry == null) {
 			return 1.0f;
 		}
@@ -785,6 +800,33 @@ private long lastDirtyAtMs;
 	}
 
 	private void updateFoldAnimations() {
+		if (!WwAnimations.enabled()) {
+			for (String id : new ArrayList<>(folderAnimTargets.keySet())) {
+				Boolean open = folderAnimTargets.get(id);
+				if (Boolean.FALSE.equals(open)) {
+					foldedFolderIds.add(id);
+					closingFolderIds.remove(id);
+					persistFoldedFoldersForCurrentContext();
+				}
+				folderAnimProgress.remove(id);
+			}
+			for (String id : new ArrayList<>(groupAnimTargets.keySet())) {
+				Boolean open = groupAnimTargets.get(id);
+				if (Boolean.FALSE.equals(open)) {
+					foldedGroupIds.add(id);
+					closingGroupIds.remove(id);
+				}
+				groupAnimProgress.remove(id);
+			}
+			if (!folderAnimTargets.isEmpty() || !groupAnimTargets.isEmpty()) {
+				foldAnimationRebuildPending = true;
+			}
+			folderAnimTargets.clear();
+			groupAnimTargets.clear();
+			clearFolderToggleAnimationTracking();
+			lastFoldAnimUpdateMs = System.currentTimeMillis();
+			return;
+		}
 		long now = System.currentTimeMillis();
 		if (lastFoldAnimUpdateMs == 0L) {
 			lastFoldAnimUpdateMs = now;
@@ -1698,7 +1740,10 @@ private long lastDirtyAtMs;
 		double actualGuiScale = mc.getWindow().getGuiScale();
 		if (actualGuiScale > 0.0) {
 			int effectivePx = Math.max(1, (int) Math.floor(screenScale * actualGuiScale));
-			screenScale = (float) (effectivePx / actualGuiScale);
+			float snappedScale = (float) (effectivePx / actualGuiScale);
+			if (snappedScale <= screenScale) {
+				screenScale = snappedScale;
+			}
 		}
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
@@ -1981,7 +2026,11 @@ private long lastDirtyAtMs;
 			if (colorPickerExpanded && colorPresetEditMode) {
 				closeColorPresetEditor();
 			}
-			colorPickerExpanded = !colorPickerExpanded;
+			if (colorPickerExpanded && !colorPickerClosing) {
+				closeExpandedColorPicker();
+			} else {
+				openExpandedColorPicker();
+			}
 			if (colorHexField != null && colorPickerExpanded) {
 				syncHexFieldToCurrentColor();
 				setFocused(colorHexField);
@@ -2146,9 +2195,9 @@ private long lastDirtyAtMs;
 			Math.max(0, detailsScrollWidth),
 			btnH,
 			pinnedBlockIconValues(),
-			currentBlockIconId(),
-			id -> WaypointIcons.displayName(id != null && !id.isBlank() ? id : DEFAULT_ICON_ID),
-			id -> WaypointIcons.stack(id != null && !id.isBlank() ? id : DEFAULT_ICON_ID),
+			currentBlockIconDropdownValue(),
+			this::blockIconDropdownLabel,
+			id -> WaypointIcons.stack(resolveBlockDropdownIconId(id)),
 			this::setQuickBlockIconId,
 			GlassyDropdown.Style.EMBEDDED_ROW
 		).showHeaderIcon(false);
@@ -2161,8 +2210,8 @@ private long lastDirtyAtMs;
 			Math.max(0, detailsScrollWidth),
 			btnH,
 			pinnedCustomIconValues(),
-			currentCustomIconFile(),
-			name -> name != null && !name.isBlank() ? name : "(none)",
+			currentCustomIconDropdownValue(),
+			this::customIconDropdownLabel,
 			this::setQuickCustomIconFile,
 			GlassyDropdown.Style.EMBEDDED_ROW
 		).showHeaderIcon(false);
@@ -3627,6 +3676,13 @@ private long lastDirtyAtMs;
 			pendingDeleteSelection = null;
 			pendingDeleteCommitAtMs = 0L;
 			deleteAnimStartAtMs.clear();
+		}
+		if (!WwAnimations.enabled()) {
+			deleteSelectionInternal(selection);
+			pendingDeleteSelection = null;
+			pendingDeleteCommitAtMs = 0L;
+			deleteAnimStartAtMs.clear();
+			return;
 		}
 
 		long now = System.currentTimeMillis();
@@ -6914,14 +6970,39 @@ private long lastDirtyAtMs;
 		if (preset == null) {
 			return currentWaypointStyleStatus();
 		}
-		LabelPreset current = currentSourcePreset();
-		if (current != null && preset.id != null && preset.id.equals(current.id)) {
-			return currentWaypointStyleStatus();
-		}
 		return presetNameForWaypointMenu(preset);
 	}
 
+	private List<LabelPreset> visibleLabelPresetChoices() {
+		LabelPresetStore.ensureLoaded();
+		ArrayList<LabelPreset> choices = new ArrayList<>();
+		for (LabelPreset preset : LabelPresetStore.visiblePresets()) {
+			addPresetChoiceIfValid(choices, preset);
+		}
+		return choices;
+	}
+
+	private void addPresetChoiceIfValid(List<LabelPreset> choices, LabelPreset preset) {
+		if (choices == null || preset == null || preset.id == null || preset.id.isBlank()) {
+			return;
+		}
+		String name = preset.name != null ? preset.name.trim() : "";
+		if ("Multiple presets".equalsIgnoreCase(name)) {
+			return;
+		}
+		for (LabelPreset existing : choices) {
+			if (existing != null && preset.id.equals(existing.id)) {
+				return;
+			}
+		}
+		choices.add(preset);
+	}
+
 	private String currentWaypointStyleStatus() {
+		String bulkStatus = currentBulkWaypointStyleStatus();
+		if (bulkStatus != null) {
+			return bulkStatus;
+		}
 		Waypoint waypoint = representativeStyleTarget();
 		String special = specialPresetLabelForWaypoint(waypoint);
 		if (special != null) {
@@ -6933,6 +7014,55 @@ private long lastDirtyAtMs;
 			return name + " [Customized]";
 		}
 		return name;
+	}
+
+	private String currentBulkWaypointStyleStatus() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null || !bulkSelectionSupportsLabels()) {
+			return null;
+		}
+		String sharedKey = null;
+		LabelPreset sharedPreset = null;
+		String sharedSpecial = null;
+		boolean mixed = false;
+		boolean customized = false;
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+				continue;
+			}
+			String key;
+			LabelPreset preset = null;
+			String special = specialPresetLabelForWaypoint(waypoint);
+			if (special != null) {
+				key = "special:" + special;
+			} else {
+				String presetId = effectiveSourcePresetId(waypoint);
+				preset = presetId != null ? LabelPresetStore.findById(presetId) : null;
+				key = preset != null && preset.id != null ? "preset:" + preset.id : "none";
+				key += waypointHasCustomStyle(waypoint, preset) ? ":customized" : ":preset";
+			}
+			if (sharedKey == null) {
+				sharedKey = key;
+				sharedPreset = preset;
+				sharedSpecial = special;
+			} else if (!sharedKey.equals(key)) {
+				mixed = true;
+			}
+			if (special == null && waypointHasCustomStyle(waypoint, preset)) {
+				customized = true;
+			}
+		}
+		if (sharedKey == null) {
+			return null;
+		}
+		if (mixed) {
+			return "Multiple presets";
+		}
+		if (sharedSpecial != null) {
+			return sharedSpecial;
+		}
+		String name = sharedPreset != null ? presetNameForWaypointMenu(sharedPreset) : "(no preset)";
+		return customized ? name + " [Customized]" : name;
 	}
 
 	private String specialPresetLabelForWaypoint(Waypoint waypoint) {
@@ -6965,7 +7095,10 @@ private long lastDirtyAtMs;
 
 	private Waypoint singleEditableStyleTarget() {
 		List<Waypoint> bulkSelection = currentBulkEditSelection();
-		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) return null;
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
+			if (isCurrentEditLocked() || !bulkSelectionSupportsLabels()) return null;
+			return representativeStyleTarget();
+		}
 		if (selected == null) return null;
 		if (isSelectedLockedIncludingContainers()) return null;
 		if (false && false) return null;
@@ -6974,8 +7107,24 @@ private long lastDirtyAtMs;
 
 	private Waypoint singleDisplayedStyleTarget() {
 		List<Waypoint> bulkSelection = currentBulkEditSelection();
-		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) return null;
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
+			return bulkSelectionSupportsLabels() ? representativeStyleTarget() : null;
+		}
 		return selected;
+	}
+
+	private List<Waypoint> currentEditableStyleTargets() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
+			if (isCurrentEditLocked() || !bulkSelectionSupportsLabels()) {
+				return List.of();
+			}
+			return bulkSelection.stream()
+				.filter(waypoint -> waypoint != null && waypoint.getType() != Waypoint.Type.FOLDER)
+				.toList();
+		}
+		Waypoint target = singleEditableStyleTarget();
+		return target != null ? List.of(target) : List.of();
 	}
 
 	private LabelComposition createDraftComposition() {
@@ -7066,16 +7215,65 @@ private long lastDirtyAtMs;
 		return icon != null && icon.source != null ? icon.source : IconElement.Source.FIRST_LETTER;
 	}
 
+	private boolean bulkHasMultipleIconTypes() {
+		return currentBulkIconSources().size() > 1;
+	}
+
+	private List<IconElement.Source> currentBulkIconSources() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null) {
+			return List.of();
+		}
+		ArrayList<IconElement.Source> sources = new ArrayList<>();
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+				continue;
+			}
+			IconElement icon = effectiveIconElement(waypoint);
+			IconElement.Source source = icon != null && icon.source != null ? icon.source : IconElement.Source.FIRST_LETTER;
+			if (!sources.contains(source)) {
+				sources.add(source);
+			}
+		}
+		return sources;
+	}
+
+	private Waypoint currentBulkIconPreviewWaypoint() {
+		List<Waypoint> targets = currentBulkIconPreviewTargets();
+		if (targets.isEmpty()) {
+			return null;
+		}
+		if (targets.size() == 1) {
+			return targets.get(0);
+		}
+		long bucket = System.currentTimeMillis() / 1000L;
+		int index = Math.floorMod((int) bucket, targets.size());
+		return targets.get(index);
+	}
+
+	private List<Waypoint> currentBulkIconPreviewTargets() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null) {
+			return List.of();
+		}
+		ArrayList<Waypoint> targets = new ArrayList<>();
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint != null && waypoint.getType() != Waypoint.Type.FOLDER) {
+				targets.add(waypoint);
+			}
+		}
+		return targets;
+	}
+
 	private List<String> pinnedBlockIconValues() {
 		ArrayList<String> values = new ArrayList<>();
-		Waypoint waypoint = singleDisplayedStyleTarget();
-		String realBlock = currentWorldBlockIconId(waypoint);
-		if (realBlock != null && !realBlock.isBlank()) {
-			values.add(realBlock);
-		}
-		String selectedIcon = currentBlockIconId();
-		if (selectedIcon != null && !selectedIcon.isBlank() && !values.contains(selectedIcon)) {
+		values.add(DEFAULT_BLOCK_DROPDOWN_ID);
+		String selectedIcon = currentBlockIconDropdownValue();
+		if (selectedIcon != null && !selectedIcon.isBlank() && !isDefaultBlockDropdownId(selectedIcon) && !isMultipleBlocksDropdownId(selectedIcon) && !values.contains(selectedIcon)) {
 			values.add(selectedIcon);
+		}
+		if (isMultipleBlocksDropdownId(selectedIcon)) {
+			values.add(MULTIPLE_BLOCKS_DROPDOWN_ID);
 		}
 		WwConfig cfg = wWaypointsClient.getConfig();
 		if (cfg != null && cfg.pinnedBlockIcons != null) {
@@ -7096,16 +7294,111 @@ private long lastDirtyAtMs;
 				}
 			}
 		}
-		if (values.isEmpty()) {
-			values.add(DEFAULT_ICON_ID);
-		}
 		return values;
+	}
+
+	private String currentBlockIconDropdownValue() {
+		String mixedBulk = currentMixedBulkBlockIconDropdownValue();
+		if (mixedBulk != null) {
+			return mixedBulk;
+		}
+		IconElement icon = currentQuickBlockIconElement();
+		if (icon == null || icon.iconId == null || icon.iconId.isBlank() || isDefaultIconId(icon.iconId)) {
+			return DEFAULT_BLOCK_DROPDOWN_ID;
+		}
+		return icon.iconId;
+	}
+
+	private String blockIconDropdownLabel(String iconId) {
+		if (isMultipleBlocksDropdownId(iconId)) {
+			return "Multiple Blocks";
+		}
+		if (isDefaultBlockDropdownId(iconId)) {
+			return GlassyDropdown.isRenderingHeader() ? WaypointIcons.displayName(currentDefaultBlockPreviewIconId()) : "Default Block";
+		}
+		return WaypointIcons.displayName(iconId != null && !iconId.isBlank() ? iconId : DEFAULT_ICON_ID);
+	}
+
+	private String resolveBlockDropdownIconId(String iconId) {
+		if (isMultipleBlocksDropdownId(iconId)) {
+			return currentMixedBulkBlockPreviewIconId();
+		}
+		if (isDefaultBlockDropdownId(iconId)) {
+			return currentDefaultBlockPreviewIconId();
+		}
+		return iconId != null && !iconId.isBlank() ? iconId : DEFAULT_ICON_ID;
+	}
+
+	private boolean isDefaultBlockDropdownId(String iconId) {
+		return DEFAULT_BLOCK_DROPDOWN_ID.equals(iconId);
+	}
+
+	private boolean isMultipleBlocksDropdownId(String iconId) {
+		return MULTIPLE_BLOCKS_DROPDOWN_ID.equals(iconId);
+	}
+
+	private String currentMixedBulkBlockIconDropdownValue() {
+		List<String> ids = currentExplicitBulkBlockIconIds();
+		return ids.size() > 1 ? MULTIPLE_BLOCKS_DROPDOWN_ID : null;
+	}
+
+	private String currentMixedBulkBlockPreviewIconId() {
+		List<String> ids = currentExplicitBulkBlockIconIds();
+		if (ids.isEmpty()) {
+			return DEFAULT_ICON_ID;
+		}
+		if (ids.size() == 1) {
+			return ids.get(0);
+		}
+		long bucket = System.currentTimeMillis() / 1000L;
+		int index = Math.floorMod((int) bucket, ids.size());
+		return ids.get(index);
+	}
+
+	private List<String> currentExplicitBulkBlockIconIds() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null) {
+			return List.of();
+		}
+		ArrayList<String> ids = new ArrayList<>();
+		boolean sawTarget = false;
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+				continue;
+			}
+			sawTarget = true;
+			IconElement icon = effectiveIconElement(waypoint);
+			String id = icon != null && icon.source == IconElement.Source.BLOCK ? icon.iconId : null;
+			if (id == null || id.isBlank() || isDefaultIconId(id)) {
+				return List.of();
+			}
+			if (!ids.contains(id)) {
+				ids.add(id);
+			}
+		}
+		return sawTarget ? ids : List.of();
+	}
+
+	private IconElement currentQuickBlockIconElement() {
+		Waypoint waypoint = singleDisplayedStyleTarget();
+		IconElement icon = waypoint != null ? effectiveIconElement(waypoint) : null;
+		if (icon == null && selected == null) {
+			LabelComposition draft = createDraftComposition();
+			icon = draft != null ? draft.icon : null;
+		}
+		if (icon == null) {
+			LabelPreset preset = currentSourcePreset();
+			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
+		}
+		return icon;
 	}
 
 	private List<String> pinnedCustomIconValues() {
 		ArrayList<String> values = new ArrayList<>();
-		String selectedIcon = currentCustomIconFile();
-		if (selectedIcon != null && !selectedIcon.isBlank()) {
+		String selectedIcon = currentCustomIconDropdownValue();
+		if (isMultipleCustomIconsDropdownId(selectedIcon)) {
+			values.add(MULTIPLE_CUSTOM_ICONS_DROPDOWN_ID);
+		} else if (selectedIcon != null && !selectedIcon.isBlank()) {
 			values.add(selectedIcon);
 		}
 		List<String> available = CustomIcons.listAvailable();
@@ -7137,18 +7430,76 @@ private long lastDirtyAtMs;
 		return values;
 	}
 
+	private String currentCustomIconDropdownValue() {
+		String mixedBulk = currentMixedBulkCustomIconDropdownValue();
+		if (mixedBulk != null) {
+			return mixedBulk;
+		}
+		return currentCustomIconFile();
+	}
+
+	private String customIconDropdownLabel(String name) {
+		if (isMultipleCustomIconsDropdownId(name)) {
+			return "Multiple";
+		}
+		return name != null && !name.isBlank() ? name : "(none)";
+	}
+
+	private boolean isMultipleCustomIconsDropdownId(String name) {
+		return MULTIPLE_CUSTOM_ICONS_DROPDOWN_ID.equals(name);
+	}
+
+	private String currentMixedBulkCustomIconDropdownValue() {
+		List<String> names = currentExplicitBulkCustomIconFiles();
+		return names.size() > 1 ? MULTIPLE_CUSTOM_ICONS_DROPDOWN_ID : null;
+	}
+
+	private String currentMixedBulkCustomPreviewFile() {
+		List<String> names = currentExplicitBulkCustomIconFiles();
+		names = names.stream().filter(name -> name != null && !name.isBlank()).toList();
+		if (names.isEmpty()) {
+			return "";
+		}
+		if (names.size() == 1) {
+			return names.get(0);
+		}
+		long bucket = System.currentTimeMillis() / 1000L;
+		int index = Math.floorMod((int) bucket, names.size());
+		return names.get(index);
+	}
+
+	private List<String> currentExplicitBulkCustomIconFiles() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null) {
+			return List.of();
+		}
+		ArrayList<String> names = new ArrayList<>();
+		boolean sawTarget = false;
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+				continue;
+			}
+			sawTarget = true;
+			IconElement icon = effectiveIconElement(waypoint);
+			String name = icon != null && icon.source == IconElement.Source.CUSTOM && icon.customIconFile != null ? icon.customIconFile.trim() : "";
+			if (!names.contains(name)) {
+				names.add(name);
+			}
+		}
+		return sawTarget ? names : List.of();
+	}
+
 	private String currentBlockIconId() {
+		String dropdownValue = blockIconDropdown != null ? blockIconDropdown.getValue() : null;
+		if (isMultipleBlocksDropdownId(dropdownValue)) {
+			return currentMixedBulkBlockPreviewIconId();
+		}
+		if (isDefaultBlockDropdownId(dropdownValue)) {
+			return currentDefaultBlockPreviewIconId();
+		}
 		Waypoint waypoint = singleDisplayedStyleTarget();
 		String worldBlock = currentWorldBlockIconId(waypoint);
-		IconElement icon = waypoint != null ? effectiveIconElement(waypoint) : null;
-		if (icon == null && selected == null) {
-			LabelComposition draft = createDraftComposition();
-			icon = draft != null ? draft.icon : null;
-		}
-		if (icon == null) {
-			LabelPreset preset = currentSourcePreset();
-			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
-		}
+		IconElement icon = currentQuickBlockIconElement();
 		if (worldBlock != null && !worldBlock.isBlank() && (icon == null || icon.iconId == null || icon.iconId.isBlank() || isDefaultIconId(icon.iconId))) {
 			return worldBlock;
 		}
@@ -7156,6 +7507,45 @@ private long lastDirtyAtMs;
 			return icon.iconId;
 		}
 		return DEFAULT_ICON_ID;
+	}
+
+	private String currentDefaultBlockPreviewIconId() {
+		List<String> defaults = currentDefaultBlockPreviewIconIds();
+		if (defaults.isEmpty()) {
+			return DEFAULT_ICON_ID;
+		}
+		if (defaults.size() == 1) {
+			return defaults.get(0);
+		}
+		long bucket = System.currentTimeMillis() / 1000L;
+		int index = Math.floorMod((int) bucket, defaults.size());
+		return defaults.get(index);
+	}
+
+	private List<String> currentDefaultBlockPreviewIconIds() {
+		ArrayList<String> ids = new ArrayList<>();
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
+			for (Waypoint waypoint : bulkSelection) {
+				if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+					continue;
+				}
+				String id = currentWorldBlockIconId(waypoint);
+				if (id != null && !id.isBlank() && !ids.contains(id)) {
+					ids.add(id);
+				}
+			}
+		} else {
+			Waypoint waypoint = singleDisplayedStyleTarget();
+			String id = currentWorldBlockIconId(waypoint);
+			if (id != null && !id.isBlank()) {
+				ids.add(id);
+			}
+		}
+		if (ids.isEmpty()) {
+			ids.add(DEFAULT_ICON_ID);
+		}
+		return ids;
 	}
 
 	private String currentCustomIconFile() {
@@ -7170,6 +7560,14 @@ private long lastDirtyAtMs;
 			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
 		}
 		return icon != null && icon.customIconFile != null ? icon.customIconFile : "";
+	}
+
+	private String currentCustomIconPreviewFile() {
+		String dropdownValue = customIconDropdown != null ? customIconDropdown.getValue() : null;
+		if (isMultipleCustomIconsDropdownId(dropdownValue)) {
+			return currentMixedBulkCustomPreviewFile();
+		}
+		return currentCustomIconFile();
 	}
 
 	private String currentWorldBlockIconId(Waypoint waypoint) {
@@ -7207,10 +7605,7 @@ private long lastDirtyAtMs;
 			if (member == null) {
 				continue;
 			}
-			String id = member.iconId();
-			if (id == null || id.isBlank() || isDefaultIconId(id)) {
-				id = iconIdForWorldBlock(member.pos());
-			}
+			String id = iconIdForWorldBlockIgnoringAir(member.pos());
 			if (id == null || id.isBlank()) {
 				continue;
 			}
@@ -7224,11 +7619,15 @@ private long lastDirtyAtMs;
 				bestCount = entry.getValue();
 			}
 		}
-		return best;
+		return best != null ? best : DEFAULT_ICON_ID;
 	}
 
 	private void setQuickBlockIconId(String iconId) {
-		String id = iconId != null && !iconId.isBlank() ? iconId : DEFAULT_ICON_ID;
+		if (isMultipleBlocksDropdownId(iconId)) {
+			updateActionButtons();
+			return;
+		}
+		String id = iconId != null && !iconId.isBlank() && !isDefaultBlockDropdownId(iconId) ? iconId : DEFAULT_BLOCK_ICON_ID;
 		if (selected == null && !isBulkEditActive()) {
 			LabelComposition draft = createDraftComposition();
 			if (draft != null) {
@@ -7245,17 +7644,28 @@ private long lastDirtyAtMs;
 			}
 			return;
 		}
-		Waypoint waypoint = ensureWaypointCustomStyleSnapshot();
-		IconElement icon = ensureWaypointCustomIconElement(waypoint);
-		if (icon == null) {
+		List<Waypoint> targets = currentEditableStyleTargets();
+		if (targets.isEmpty()) {
 			return;
 		}
-		icon.source = IconElement.Source.BLOCK;
-		icon.iconId = id;
+		pushUndoStateForEditIfNeeded("bulk-label-block-icon");
+		for (Waypoint waypoint : targets) {
+			Waypoint target = ensureWaypointCustomStyleSnapshot(waypoint);
+			IconElement icon = ensureWaypointCustomIconElement(target);
+			if (icon == null) {
+				continue;
+			}
+			icon.source = IconElement.Source.BLOCK;
+			icon.iconId = id;
+		}
 		saveWaypointCustomStyleChange();
 	}
 
 	private void setQuickCustomIconFile(String filename) {
+		if (isMultipleCustomIconsDropdownId(filename)) {
+			updateActionButtons();
+			return;
+		}
 		String name = filename != null ? filename.trim() : "";
 		if (selected == null && !isBulkEditActive()) {
 			LabelComposition draft = createDraftComposition();
@@ -7272,13 +7682,20 @@ private long lastDirtyAtMs;
 			}
 			return;
 		}
-		Waypoint waypoint = ensureWaypointCustomStyleSnapshot();
-		IconElement icon = ensureWaypointCustomIconElement(waypoint);
-		if (icon == null) {
+		List<Waypoint> targets = currentEditableStyleTargets();
+		if (targets.isEmpty()) {
 			return;
 		}
-		icon.source = IconElement.Source.CUSTOM;
-		icon.customIconFile = name;
+		pushUndoStateForEditIfNeeded("bulk-label-custom-icon");
+		for (Waypoint waypoint : targets) {
+			Waypoint target = ensureWaypointCustomStyleSnapshot(waypoint);
+			IconElement icon = ensureWaypointCustomIconElement(target);
+			if (icon == null) {
+				continue;
+			}
+			icon.source = IconElement.Source.CUSTOM;
+			icon.customIconFile = name;
+		}
 		saveWaypointCustomStyleChange();
 	}
 
@@ -7365,6 +7782,10 @@ private long lastDirtyAtMs;
 
 	private Waypoint ensureWaypointCustomStyleSnapshot() {
 		Waypoint waypoint = singleEditableStyleTarget();
+		return ensureWaypointCustomStyleSnapshot(waypoint);
+	}
+
+	private Waypoint ensureWaypointCustomStyleSnapshot(Waypoint waypoint) {
 		if (waypoint == null) return null;
 		ensureWaypointSourcePresetId(waypoint);
 		if (!waypoint.hasLabelComposition()) {
@@ -7374,7 +7795,6 @@ private long lastDirtyAtMs;
 			waypoint.setLabelGlobals(LabelGlobals.copy(effectiveStyleGlobals(waypoint)));
 		}
 		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-		waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
 		return waypoint;
 	}
 
@@ -7416,12 +7836,8 @@ private long lastDirtyAtMs;
 			LabelComposition draft = createDraftComposition();
 			if (draft == null) return;
 			draft.icon.source = next;
-			if (draft.icon.source == IconElement.Source.BLOCK && (draft.icon.iconId == null || draft.icon.iconId.isBlank() || isDefaultIconId(draft.icon.iconId))) {
-				BlockPos pos = readPosFromFields();
-				if (pos == null && this.minecraft != null && this.minecraft.player != null) {
-					pos = wWaypointsClient.standingWaypointPos(this.minecraft.player);
-				}
-				draft.icon.iconId = iconIdForWorldBlock(pos);
+			if (draft.icon.source == IconElement.Source.BLOCK && isDefaultIconId(draft.icon.iconId)) {
+				draft.icon.iconId = DEFAULT_BLOCK_ICON_ID;
 			}
 			WwConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null) {
@@ -7433,12 +7849,17 @@ private long lastDirtyAtMs;
 			updateActionButtons();
 			return;
 		}
-		Waypoint waypoint = ensureWaypointCustomStyleSnapshot();
-		IconElement icon = ensureWaypointCustomIconElement(waypoint);
-		if (icon == null) return;
-		icon.source = next;
-		if (icon.source == IconElement.Source.BLOCK && (icon.iconId == null || icon.iconId.isBlank() || isDefaultIconId(icon.iconId))) {
-			icon.iconId = iconIdForWorldBlock(waypoint.getPosition());
+		List<Waypoint> targets = currentEditableStyleTargets();
+		if (targets.isEmpty()) return;
+		pushUndoStateForEditIfNeeded("bulk-label-icon-source");
+		for (Waypoint waypoint : targets) {
+			Waypoint target = ensureWaypointCustomStyleSnapshot(waypoint);
+			IconElement icon = ensureWaypointCustomIconElement(target);
+			if (icon == null) continue;
+			icon.source = next;
+			if (icon.source == IconElement.Source.BLOCK && isDefaultIconId(icon.iconId)) {
+				icon.iconId = DEFAULT_BLOCK_ICON_ID;
+			}
 		}
 		saveWaypointCustomStyleChange();
 	}
@@ -7477,24 +7898,14 @@ private long lastDirtyAtMs;
 			this.resumeSelectedId = returnId;
 			this.minecraft.setScreen(new IconPickerScreen(this, id -> {
 				this.resumeSelectedId = returnId;
-				Waypoint wp = ensureWaypointCustomStyleSnapshot();
-				IconElement ie = ensureWaypointCustomIconElement(wp);
-				if (ie == null || id == null || id.isBlank()) return;
-				ie.source = IconElement.Source.BLOCK;
-				ie.iconId = id;
-				saveWaypointCustomStyleChange();
+				setQuickBlockIconId(id);
 			}, false, current, returnId));
 		} else if (icon.source == IconElement.Source.CUSTOM) {
-			String current = icon.customIconFile != null ? icon.customIconFile : "";
+			String current = currentCustomIconPreviewFile();
 			this.resumeSelectedId = returnId;
 			this.minecraft.setScreen(new CustomIconPickerScreen(this, name -> {
 				this.resumeSelectedId = returnId;
-				Waypoint wp = ensureWaypointCustomStyleSnapshot();
-				IconElement ie = ensureWaypointCustomIconElement(wp);
-				if (ie == null) return;
-				ie.source = IconElement.Source.CUSTOM;
-				ie.customIconFile = name != null ? name : "";
-				saveWaypointCustomStyleChange();
+				setQuickCustomIconFile(name);
 			}, current));
 		}
 	}
@@ -8229,16 +8640,22 @@ private long lastDirtyAtMs;
 
 	private boolean groupEditorActive() {
 		EditCollection bulkCollection = currentBulkEditCollection();
-		return bulkCollection == EditCollection.GROUPS || (selected != null && selected.getType() == Waypoint.Type.GROUP);
+		if (bulkCollection != null) {
+			return bulkCollection == EditCollection.GROUPS;
+		}
+		return selected != null && selected.getType() == Waypoint.Type.GROUP;
 	}
 
 	private boolean folderEditorActive() {
 		EditCollection bulkCollection = currentBulkEditCollection();
-		return bulkCollection == EditCollection.FOLDERS || (selected != null && selected.getType() == Waypoint.Type.FOLDER);
+		if (bulkCollection != null) {
+			return bulkCollection == EditCollection.FOLDERS;
+		}
+		return selected != null && selected.getType() == Waypoint.Type.FOLDER;
 	}
 
 	private boolean wideCollectionEditorActive() {
-		return groupEditorActive() || folderEditorActive() || mixedSelectionWideLabelEditorActive();
+		return groupEditorActive() || folderEditorActive() || mixedSelectionWideLabelEditorActive() || commonBulkFieldsEditorActive();
 	}
 
 	private int folderNamePanelBottom() {
@@ -8246,14 +8663,14 @@ private long lastDirtyAtMs;
 			return detailsTop;
 		}
 		int bottom = nameField.getY() + nameField.getHeight() + 12;
-		if (folderEditorActive() && colorEyedropperButton != null && colorEyedropperButton.visible) {
+		if ((folderEditorActive() || commonBulkFieldsEditorActive()) && colorEyedropperButton != null && colorEyedropperButton.visible) {
 			bottom = Math.max(bottom, hsvSquareY + colorSwatchSize() + 12);
 		}
 		return bottom;
 	}
 
 	private int advancedPanelTop() {
-		if (folderEditorActive()) {
+		if (folderEditorActive() || commonBulkFieldsEditorActive()) {
 			return folderNamePanelBottom() + 10;
 		}
 		return propertiesPanelTop;
@@ -8297,13 +8714,32 @@ private long lastDirtyAtMs;
 			}
 		}
 		String value = mixed ? "" : (common != null ? common : "");
-		String suggestion = mixed ? "Multiple names" : "";
 		if (!java.util.Objects.equals(nameField.getValue(), value)) {
 			suppressFieldUpdates = true;
 			nameField.setValue(value);
 			suppressFieldUpdates = false;
 		}
-		nameField.setSuggestion(suggestion);
+		nameField.setSuggestion("");
+	}
+
+	private boolean bulkNameFieldHasMixedNames() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null) {
+			return false;
+		}
+		String common = null;
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint == null) {
+				continue;
+			}
+			String name = waypoint.getName() != null ? waypoint.getName() : "";
+			if (common == null) {
+				common = name;
+			} else if (!common.equals(name)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void updateActionButtons() {
@@ -8321,8 +8757,8 @@ private long lastDirtyAtMs;
 		Waypoint.DisplayMode displayMode = getCurrentEditDisplayMode();
 		boolean labelEnabled = displayMode.includesLabel();
 		boolean blockEnabled = displayMode.includesBlock();
-		boolean groupSelected = bulkCollection == EditCollection.GROUPS || selectedType == Waypoint.Type.GROUP;
-		boolean folderSelected = bulkCollection == EditCollection.FOLDERS || selectedType == Waypoint.Type.FOLDER;
+		boolean groupSelected = bulkEditing ? bulkCollection == EditCollection.GROUPS : selectedType == Waypoint.Type.GROUP;
+		boolean folderSelected = bulkEditing ? bulkCollection == EditCollection.FOLDERS : selectedType == Waypoint.Type.FOLDER;
 		boolean supportsLabels = bulkEditing ? bulkProfile != null && bulkProfile.supportsLabels() : !folderSelected;
 		boolean supportsBlocks = bulkEditing ? bulkProfile != null && bulkProfile.supportsBlocks() : (!groupSelected && !folderSelected);
 		boolean showBlockSection = supportsBlocks;
@@ -8367,7 +8803,7 @@ private long lastDirtyAtMs;
 			createButton.active = false;
 			createButton.visible = false;
 			deleteButton.visible = true;
-			deleteButton.active = !selectionLocked;
+			deleteButton.active = bulkEditing || !selectionLocked;
 			deleteButton.setX(windowLeft + windowWidth - 16 - 166);
 			deleteButton.setY(windowTop + windowHeight - 30);
 			deleteButton.setWidth(80);
@@ -8517,7 +8953,7 @@ private long lastDirtyAtMs;
 			createButton.visible = false;
 			createButton.active = false;
 			deleteButton.visible = true;
-			deleteButton.active = !selectionLocked;
+			deleteButton.active = true;
 		} else {
 			createButton.visible = !hasSelection;
 		}
@@ -8561,6 +8997,9 @@ private long lastDirtyAtMs;
 		if (labelPresetDropdown != null) {
 			boolean folderStyleTarget = displayedStyleTarget != null && displayedStyleTarget.getType() == Waypoint.Type.FOLDER;
 			boolean lockedSpecialPreset = representativeUsesLockedSpecialPreset();
+			String bulkPresetStatus = currentBulkWaypointStyleStatus();
+			labelPresetDropdown.setValues(visibleLabelPresetChoices());
+			labelPresetDropdown.setHeaderLabelOverride("Multiple presets".equals(bulkPresetStatus) ? "Multiple presets" : null);
 			labelPresetDropdown.setValue(currentSourcePreset());
 			labelPresetDropdown.visible = supportsLabels && !folderStyleTarget;
 			labelPresetDropdown.active = labelEnabled && !selectionLocked && !lockedSpecialPreset && !folderStyleTarget;
@@ -8578,7 +9017,9 @@ private long lastDirtyAtMs;
 		boolean canCustomize = customizeTarget != null || createMode;
 		boolean hasIconLayer = showCustomizeControls && hasVisibleCurrentStyleIconLayer(displayedStyleTarget);
 		boolean labelControlsEnabled = labelEnabled && !selectionLocked;
+		boolean multipleIconTypes = bulkHasMultipleIconTypes();
 		if (labelIconTypeDropdown != null) {
+			labelIconTypeDropdown.setHeaderLabelOverride(multipleIconTypes ? "Multiple" : null);
 			labelIconTypeDropdown.setValue(currentQuickIconSource());
 			labelIconTypeDropdown.visible = hasIconLayer && !folderSelected;
 			labelIconTypeDropdown.active = labelIconTypeDropdown.visible && canCustomize && labelControlsEnabled;
@@ -8592,28 +9033,29 @@ private long lastDirtyAtMs;
 			colorEyedropperButton.active = colorEyedropperButton.visible && !selectionLocked;
 			if (selectionLocked) {
 				colorPickerExpanded = false;
+				colorPickerClosing = false;
 				closeColorPresetEditor();
 			}
 		}
 		if (colorCaptionWidget != null) {
-			colorCaptionWidget.visible = !groupSelected && !folderSelected && colorEyedropperButton != null && colorEyedropperButton.visible;
+			colorCaptionWidget.visible = !commonBulkFieldsEditorActive() && !groupSelected && !folderSelected && colorEyedropperButton != null && colorEyedropperButton.visible;
 			colorCaptionWidget.active = false;
 		}
 		IconElement.Source source = currentQuickIconSource();
 		if (blockIconDropdown != null) {
 			blockIconDropdown.setValues(pinnedBlockIconValues());
-			blockIconDropdown.setValue(currentBlockIconId());
-			blockIconDropdown.visible = hasIconLayer && source == IconElement.Source.BLOCK && !folderSelected;
+			blockIconDropdown.setValue(currentBlockIconDropdownValue());
+			blockIconDropdown.visible = hasIconLayer && !multipleIconTypes && source == IconElement.Source.BLOCK && !folderSelected;
 			blockIconDropdown.active = blockIconDropdown.visible && canCustomize && labelControlsEnabled;
 		}
 		if (customIconDropdown != null) {
 			customIconDropdown.setValues(pinnedCustomIconValues());
-			customIconDropdown.setValue(currentCustomIconFile());
-			customIconDropdown.visible = hasIconLayer && source == IconElement.Source.CUSTOM && !folderSelected;
+			customIconDropdown.setValue(currentCustomIconDropdownValue());
+			customIconDropdown.visible = hasIconLayer && !multipleIconTypes && source == IconElement.Source.CUSTOM && !folderSelected;
 			customIconDropdown.active = customIconDropdown.visible && canCustomize && labelControlsEnabled;
 		}
 		if (initialIconPreviewAnchor != null) {
-			initialIconPreviewAnchor.visible = hasIconLayer && source == IconElement.Source.FIRST_LETTER && !folderSelected;
+			initialIconPreviewAnchor.visible = hasIconLayer && (multipleIconTypes || source == IconElement.Source.FIRST_LETTER) && !folderSelected;
 			initialIconPreviewAnchor.active = false;
 		}
 		if (blockIconCaptionWidget != null) {
@@ -8621,7 +9063,8 @@ private long lastDirtyAtMs;
 			if (initialIconPreviewAnchor != null && initialIconPreviewAnchor.visible) {
 				blockIconCaptionWidget.visible = true;
 			}
-			String caption = switch (source) {
+			boolean genericBulkPreview = bulkEditing && initialIconPreviewAnchor != null && initialIconPreviewAnchor.visible;
+			String caption = (multipleIconTypes || genericBulkPreview) ? "Preview" : switch (source) {
 				case CUSTOM -> "Image";
 				case FIRST_LETTER -> "Initial Preview";
 				default -> "Block";
@@ -8630,7 +9073,7 @@ private long lastDirtyAtMs;
 			blockIconCaptionWidget.active = false;
 		}
 		if (labelIconValueButton != null) {
-			labelIconValueButton.visible = hasIconLayer && source != IconElement.Source.FIRST_LETTER && !folderSelected;
+			labelIconValueButton.visible = hasIconLayer && !multipleIconTypes && source != IconElement.Source.FIRST_LETTER && !folderSelected;
 			labelIconValueButton.active = labelIconValueButton.visible && canCustomize && labelControlsEnabled;
 			labelIconValueButton.setMessage(Component.literal("Browse"));
 		}
@@ -9243,7 +9686,7 @@ private long lastDirtyAtMs;
 	}
 
 	private static boolean isDefaultIconId(String iconId) {
-		return iconId == null || iconId.isBlank() || DEFAULT_ICON_ID.equals(iconId);
+		return WaypointIcons.isDefaultBlockIcon(iconId);
 	}
 
 	private String iconIdForWorldBlock(BlockPos pos) {
@@ -9270,6 +9713,30 @@ private long lastDirtyAtMs;
 		return id != null ? id.toString() : DEFAULT_ICON_ID;
 	}
 
+	private String iconIdForWorldBlockIgnoringAir(BlockPos pos) {
+		if (pos == null || this.minecraft == null || this.minecraft.level == null) {
+			return null;
+		}
+		net.minecraft.world.level.block.state.BlockState state = this.minecraft.level.getBlockState(pos);
+		var fluid = state.getFluidState();
+		if (fluid != null && !fluid.isEmpty()) {
+			if (fluid.is(net.minecraft.world.level.material.Fluids.WATER) || fluid.is(net.minecraft.world.level.material.Fluids.FLOWING_WATER)) {
+				var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(net.minecraft.world.item.Items.WATER_BUCKET);
+				return id != null ? id.toString() : "minecraft:water_bucket";
+			}
+			if (fluid.is(net.minecraft.world.level.material.Fluids.LAVA) || fluid.is(net.minecraft.world.level.material.Fluids.FLOWING_LAVA)) {
+				var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(net.minecraft.world.item.Items.LAVA_BUCKET);
+				return id != null ? id.toString() : "minecraft:lava_bucket";
+			}
+		}
+		net.minecraft.world.item.Item item = state.getBlock().asItem();
+		if (item == null || item == net.minecraft.world.item.Items.AIR) {
+			return null;
+		}
+		var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+		return id != null ? id.toString() : null;
+	}
+
 	private ClumpIconChoice mostCommonBlockIconForClump(String clumpId, String currentIconId) {
 		if (clumpId == null || this.minecraft == null || this.minecraft.level == null) {
 			return null;
@@ -9286,7 +9753,7 @@ private long lastDirtyAtMs;
 
 		for (com.wwaypoints.client.ClumpData.Member member : data.getMembersByPos().values()) {
 			if (member == null) continue;
-			String iconId = iconIdForWorldBlock(member.pos());
+			String iconId = iconIdForWorldBlockIgnoringAir(member.pos());
 			if (iconId == null || iconId.isBlank()) continue;
 			if (iconId.equals(currentIconId)) {
 				containsCurrent = true;
@@ -9312,7 +9779,7 @@ private long lastDirtyAtMs;
 		}
 
 		if (bestIds.isEmpty()) {
-			return null;
+			return new ClumpIconChoice(DEFAULT_ICON_ID, DEFAULT_ICON_ID.equals(currentIconId));
 		}
 		String picked = bestIds.size() == 1
 			? bestIds.getFirst()
@@ -9430,6 +9897,11 @@ private long lastDirtyAtMs;
 	}
 
 	private void deleteSelected() {
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
+			deleteSelection(bulkSelection);
+			return;
+		}
 		if (selected == null) {
 			return;
 		}
@@ -9963,7 +10435,9 @@ private long lastDirtyAtMs;
 		int colorRowY = 0;
 		boolean colorRowPlaced = false;
 		boolean folderEditor = folderEditorActive();
-		if (folderEditor && colorEyedropperButton != null && detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)) {
+		boolean commonBulkEditor = commonBulkFieldsEditorActive();
+		boolean folderLikeColorEditor = folderEditor || commonBulkEditor;
+		if (folderLikeColorEditor && colorEyedropperButton != null && detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)) {
 			hsvSquareX = nameField != null ? nameField.getX() : detailsLeft + 10;
 			hsvSquareY = nameField != null ? nameField.getY() + nameField.getHeight() + Math.max(10, gap + 4) : detailsTop + 42;
 			colorRowPlaced = true;
@@ -9985,7 +10459,7 @@ private long lastDirtyAtMs;
 			if (widget == settingsGroupSpacer) {
 				continue;
 			}
-			if (folderEditor && widget != lockedToggleRow) {
+			if (folderLikeColorEditor && widget != lockedToggleRow) {
 				if (widget == groupCollapseDistanceSlider || widget == openClumpToggleButton || widget == deleteOnArrivalToggleButton || widget == propertiesHeaderWidget) {
 					continue;
 				}
@@ -10004,7 +10478,7 @@ private long lastDirtyAtMs;
 				}
 				continue;
 			}
-			if (wideEditor && (widget == presetCaptionWidget || widget == iconTypeCaptionWidget) && !colorRowPlaced
+			if (wideEditor && !commonBulkEditor && (widget == presetCaptionWidget || widget == iconTypeCaptionWidget) && !colorRowPlaced
 				&& colorEyedropperButton != null && detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)
 				&& hsvSquareSize > 0) {
 				hsvSquareX = labelX + rowInset;
@@ -10292,6 +10766,23 @@ private long lastDirtyAtMs;
 
 		int panelRight = windowLeft + windowWidth;
 		int panelBottom = windowTop + windowHeight;
+		boolean openPosePushed = false;
+		if (WwAnimations.all()) {
+			WwAnimations.OpenProfile openProfile = WwAnimations.allOpenProfile();
+			float openT = WwAnimations.progress(screenOpenAnimStartMs, openProfile.durationMs());
+			if (openT < 1.0F) {
+				float e = WwAnimations.ease(openT, openProfile.curve());
+				float scale = openProfile.startScale() + (1.0F - openProfile.startScale()) * e + openProfile.overshoot() * (float)Math.sin(e * Math.PI);
+				float settleY = (1.0F - e) * openProfile.slideUpPx();
+				float cx = windowLeft + windowWidth / 2.0F;
+				float cy = windowTop + windowHeight / 2.0F;
+				guiGraphics.pose().pushMatrix();
+				guiGraphics.pose().translate(cx, cy + settleY);
+				guiGraphics.pose().scale(scale, scale);
+				guiGraphics.pose().translate(-cx, -cy);
+				openPosePushed = true;
+			}
+		}
 		guiGraphics.fill(windowLeft - 4, windowTop - 4, panelRight + 4, panelBottom + 4, 0x55000000);
 		guiGraphics.fill(windowLeft, windowTop, panelRight, panelBottom, 0xC0101010);
 		guiGraphics.fill(windowLeft, windowTop, panelRight, windowTop + 24, 0x80202020);
@@ -10359,6 +10850,9 @@ private long lastDirtyAtMs;
 			renderContextMenu(guiGraphics, mx, my);
 		}
 		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		if (openPosePushed) {
+			guiGraphics.pose().popMatrix();
+		}
 		guiGraphics.pose().popMatrix();
 	}
 
@@ -10378,13 +10872,14 @@ private long lastDirtyAtMs;
 		int cardPad = 10;
 		if (nameField != null && nameField.visible) {
 			int top = Math.max(detailsTop + 20, nameField.getY() - this.font.lineHeight - 10);
-			int bottom = folderEditorActive() ? folderNamePanelBottom() : nameField.getY() + nameField.getHeight() + 12;
+			int bottom = (folderEditorActive() || commonBulkFieldsEditorActive()) ? folderNamePanelBottom() : nameField.getY() + nameField.getHeight() + 12;
 			WwUiStyle.drawPanelContainer(guiGraphics, detailsLeft, top, detailsWidth, Math.max(1, bottom - top));
 		}
 		if (detailsScrollWidth <= 0 || detailsScrollBottom <= detailsScrollTop) {
 			return;
 		}
 		boolean folderEditor = folderEditorActive();
+		boolean commonBulkEditor = commonBulkFieldsEditorActive();
 		int colGap = 10;
 		int cardW = Math.max(120, (detailsScrollWidth - colGap) / 2);
 		int labelCardX = detailsScrollLeft;
@@ -10395,7 +10890,7 @@ private long lastDirtyAtMs;
 		int groupCardBottom = lockedToggleRow != null && lockedToggleRow.visible ? propertiesPanelTop - 10 : detailsScrollBottom;
 		int cardBottom = wideEditor ? groupCardBottom : normalCardBottom;
 		int cardH = Math.max(120, Math.min(detailsScrollBottom - cardTop, cardBottom - cardTop));
-		if (folderEditor) {
+		if (folderEditor || commonBulkEditor) {
 			// Folder editing only uses the Name/color panel plus Advanced.
 		} else if (wideEditor) {
 			WwUiStyle.drawPanelContainer(guiGraphics, labelCardX, cardTop, detailsScrollWidth, cardH);
@@ -10536,7 +11031,10 @@ private long lastDirtyAtMs;
 		}
 		AbstractWidget anchor = null;
 		IconElement.Source source = currentQuickIconSource();
-		if (source == IconElement.Source.BLOCK && blockIconDropdown != null && blockIconDropdown.visible) {
+		boolean multipleIconTypes = bulkHasMultipleIconTypes();
+		if (multipleIconTypes && initialIconPreviewAnchor != null && initialIconPreviewAnchor.visible) {
+			anchor = initialIconPreviewAnchor;
+		} else if (source == IconElement.Source.BLOCK && blockIconDropdown != null && blockIconDropdown.visible) {
 			anchor = blockIconDropdown;
 		} else if (source == IconElement.Source.CUSTOM && customIconDropdown != null && customIconDropdown.visible) {
 			anchor = customIconDropdown;
@@ -10552,7 +11050,9 @@ private long lastDirtyAtMs;
 		int w = h;
 		guiGraphics.fill(x, y, x + w, y + h, 0x32101010);
 		guiGraphics.renderOutline(x, y, w, h, 0x45FFFFFF);
-		if (source == IconElement.Source.BLOCK) {
+		if (multipleIconTypes) {
+			renderBulkMixedIconPreview(guiGraphics, x, y, w, h);
+		} else if (source == IconElement.Source.BLOCK) {
 			ItemStack stack = WaypointIcons.stack(currentBlockIconId());
 			if (stack != null && !stack.isEmpty()) {
 				try {
@@ -10561,7 +11061,7 @@ private long lastDirtyAtMs;
 				}
 			}
 		} else if (source == IconElement.Source.CUSTOM) {
-			renderCustomIconPreview(guiGraphics, currentCustomIconFile(), x + 2, y + 2, Math.max(1, w - 4), Math.max(1, h - 4));
+			renderCustomIconPreview(guiGraphics, currentCustomIconPreviewFile(), x + 2, y + 2, Math.max(1, w - 4), Math.max(1, h - 4));
 		} else {
 			String initial = currentInitialPreviewText();
 			int textW = this.font.width(initial);
@@ -10569,6 +11069,47 @@ private long lastDirtyAtMs;
 			int textY = y + Math.max(0, (h - this.font.lineHeight) / 2);
 			guiGraphics.drawString(this.font, Component.literal(initial), textX, textY, 0xFFFFFFFF, false);
 		}
+	}
+
+	private void renderBulkMixedIconPreview(GuiGraphics guiGraphics, int x, int y, int w, int h) {
+		Waypoint waypoint = currentBulkIconPreviewWaypoint();
+		if (waypoint == null) {
+			return;
+		}
+		IconElement icon = effectiveIconElement(waypoint);
+		IconElement.Source source = icon != null && icon.source != null ? icon.source : IconElement.Source.FIRST_LETTER;
+		if (source == IconElement.Source.BLOCK) {
+			String iconId = blockPreviewIconIdForWaypoint(waypoint, icon);
+			ItemStack stack = WaypointIcons.stack(iconId);
+			if (stack != null && !stack.isEmpty()) {
+				try {
+					guiGraphics.renderItem(stack, x + Math.max(0, (w - 16) / 2), y + Math.max(0, (h - 16) / 2));
+				} catch (Exception ignored) {
+				}
+			}
+			return;
+		}
+		if (source == IconElement.Source.CUSTOM) {
+			String filename = icon != null && icon.customIconFile != null ? icon.customIconFile : "";
+			renderCustomIconPreview(guiGraphics, filename, x + 2, y + 2, Math.max(1, w - 4), Math.max(1, h - 4));
+			return;
+		}
+		String initial = initialForWaypoint(waypoint);
+		int textW = this.font.width(initial);
+		int textX = x + Math.max(0, (w - textW) / 2);
+		int textY = y + Math.max(0, (h - this.font.lineHeight) / 2);
+		guiGraphics.drawString(this.font, Component.literal(initial), textX, textY, 0xFFFFFFFF, false);
+	}
+
+	private String blockPreviewIconIdForWaypoint(Waypoint waypoint, IconElement icon) {
+		String iconId = icon != null ? icon.iconId : null;
+		if (iconId == null || iconId.isBlank() || isDefaultIconId(iconId)) {
+			String worldBlock = currentWorldBlockIconId(waypoint);
+			if (worldBlock != null && !worldBlock.isBlank()) {
+				return worldBlock;
+			}
+		}
+		return iconId != null && !iconId.isBlank() ? iconId : DEFAULT_ICON_ID;
 	}
 
 	private void renderCustomIconPreview(GuiGraphics guiGraphics, String filename, int x, int y, int boxW, int boxH) {
@@ -10589,6 +11130,10 @@ private long lastDirtyAtMs;
 	}
 
 	private String currentInitialPreviewText() {
+		Waypoint bulkWaypoint = currentBulkIconPreviewWaypoint();
+		if (bulkWaypoint != null) {
+			return initialForWaypoint(bulkWaypoint);
+		}
 		Waypoint waypoint = singleDisplayedStyleTarget();
 		if (waypoint != null) {
 			return initialForWaypoint(waypoint);
@@ -10698,7 +11243,7 @@ private long lastDirtyAtMs;
 		colorPresetEditReturnHueDeg = currentHueDeg;
 		colorPresetEditReturnSaturation = currentSaturation;
 		colorPresetEditReturnValue = currentValue;
-		colorPickerExpanded = true;
+		openExpandedColorPicker();
 		float[] hsv = ColorUtil.rgbToHsv(WaypointColors.presetRgb(colorPresetEditFolder, colorPresetEditIndex));
 		setCurrentHsv(hsv[0], hsv[1], hsv[2], false);
 		if (colorHexField != null) {
@@ -10708,6 +11253,49 @@ private long lastDirtyAtMs;
 			colorHexField.setHighlightPos(0);
 			colorHexField.setCursorPosition(colorHexField.getValue().length());
 		}
+	}
+
+	private void openExpandedColorPicker() {
+		colorPickerExpanded = true;
+		colorPickerClosing = false;
+		colorPickerAnimStartedAtMs = WwAnimations.all() ? System.currentTimeMillis() : 0L;
+	}
+
+	private void closeExpandedColorPicker() {
+		if (!colorPickerExpanded) {
+			return;
+		}
+		hsvDragSv = false;
+		hsvDragHue = false;
+		if (WwAnimations.all()) {
+			colorPickerClosing = true;
+			colorPickerAnimStartedAtMs = System.currentTimeMillis();
+		} else {
+			colorPickerExpanded = false;
+			colorPickerClosing = false;
+			colorPickerAnimStartedAtMs = 0L;
+		}
+	}
+
+	private float colorPickerVisualProgress() {
+		if (!colorPickerExpanded) {
+			return 0.0F;
+		}
+		if (!WwAnimations.all()) {
+			return 1.0F;
+		}
+		float t = WwAnimations.progress(colorPickerAnimStartedAtMs, 145L);
+		float eased = WwAnimations.easeOutCubic(t);
+		if (colorPickerClosing) {
+			eased = 1.0F - eased;
+			if (t >= 1.0F) {
+				colorPickerExpanded = false;
+				colorPickerClosing = false;
+				colorPickerAnimStartedAtMs = 0L;
+				return 0.0F;
+			}
+		}
+		return Mth.clamp(eased, 0.0F, 1.0F);
 	}
 
 	private void closeColorPresetEditor() {
@@ -11138,6 +11726,10 @@ private long lastDirtyAtMs;
 				onVisualRaw = on ? 1.0f : 0.0f;
 				pressVisualRaw = pressedVisual ? 1.0f : 0.0f;
 				lastAnimMs = now;
+			} else if (!WwAnimations.enabled()) {
+				onVisualRaw = on ? 1.0f : 0.0f;
+				pressVisualRaw = pressedVisual ? 1.0f : 0.0f;
+				lastAnimMs = now;
 			} else {
 				long elapsedMs = now - lastAnimMs;
 				if (elapsedMs < 0L) elapsedMs = 0L;
@@ -11359,7 +11951,7 @@ private long lastDirtyAtMs;
 		if (v != null && !v.isBlank()) {
 			return;
 		}
-		String placeholder = "Name";
+		String placeholder = bulkNameFieldHasMixedNames() ? "Multiple names" : "Name";
 		int innerX = nameField.getX() + (nameField.isBordered() ? 4 : 0);
 		int x = innerX;
 		int y = nameField.isBordered() ? nameField.getY() + (nameField.getHeight() - 8) / 2 : nameField.getY();
@@ -11465,6 +12057,10 @@ private long lastDirtyAtMs;
 		if (!colorPickerExpanded || hsvSquareSize <= 0) {
 			return;
 		}
+		float pickerT = colorPickerVisualProgress();
+		if (pickerT <= 0.001F) {
+			return;
+		}
 		int pad = 6;
 		int size = expandedColorPickerSquareSize();
 		int square = size;
@@ -11475,6 +12071,18 @@ private long lastDirtyAtMs;
 		int popupW = Math.max(square + 8 + Math.max(hueW, colorPresetEditMode ? resetSize : hueW), 148);
 		int hexH = 20;
 		int popupH = square + hexH + pad * 4;
+		boolean posePushed = false;
+		if (WwAnimations.all() && pickerT < 0.999F) {
+			float scaleY = 0.82F + 0.18F * pickerT;
+			float scaleX = 0.985F + 0.015F * pickerT;
+			float originX = x + popupW / 2.0F;
+			float originY = y - pad;
+			guiGraphics.pose().pushMatrix();
+			guiGraphics.pose().translate(originX, originY);
+			guiGraphics.pose().scale(scaleX, scaleY);
+			guiGraphics.pose().translate(-originX, -originY);
+			posePushed = true;
+		}
 		guiGraphics.fill(x - pad, y - pad, x + popupW + pad, y - pad + popupH, 0xF0181818);
 		guiGraphics.renderOutline(x - pad, y - pad, popupW + pad * 2, popupH, 0x90FFFFFF);
 
@@ -11526,6 +12134,9 @@ private long lastDirtyAtMs;
 		if (colorPresetEditMode) {
 			renderColorPresetResetButton(guiGraphics, hueX + (hueW - resetSize) / 2, hexY, resetSize);
 		}
+		if (posePushed) {
+			guiGraphics.pose().popMatrix();
+		}
 	}
 
 	private boolean handleColorPickerOverlayClick(MouseButtonEvent event) {
@@ -11533,12 +12144,12 @@ private long lastDirtyAtMs;
 			return false;
 		}
 		if (colorEyedropperButton != null && colorEyedropperButton.visible && colorEyedropperButton.isMouseOver(event.x(), event.y())) {
-			colorPickerExpanded = false;
+			closeExpandedColorPicker();
 			closeColorPresetEditor();
 			return true;
 		}
 		if (!isMouseOverColorPickerOverlay(event.x(), event.y())) {
-			colorPickerExpanded = false;
+			closeExpandedColorPicker();
 			closeColorPresetEditor();
 			if (colorHexField != null) {
 				colorHexField.setFocused(false);
@@ -12036,7 +12647,7 @@ private long lastDirtyAtMs;
 
 	private int expandedColorPickerX() {
 		int size = expandedColorPickerSquareSize();
-		int popupW = size + 8 + Math.max(10, hsvHueWidth);
+		int popupW = size + 8 + Math.max(10, colorPresetEditMode ? 20 : hsvHueWidth);
 		if (colorEyedropperButton != null) {
 			return Math.max(hsvSquareX, colorEyedropperButton.getX() + colorEyedropperButton.getWidth() - popupW);
 		}
@@ -13394,7 +14005,7 @@ private long lastDirtyAtMs;
 
 	@Override
 	public boolean isPauseScreen() {
-		return false;
+		return true;
 	}
 
 	private static final class DimensionOption {
@@ -13645,7 +14256,10 @@ private long lastDirtyAtMs;
 			double actualGuiScale = mc.getWindow().getGuiScale();
 			if (actualGuiScale > 0.0) {
 				int effectivePx = Math.max(1, (int) Math.floor(screenScale * actualGuiScale));
-				screenScale = (float) (effectivePx / actualGuiScale);
+				float snappedScale = (float) (effectivePx / actualGuiScale);
+				if (snappedScale <= screenScale) {
+					screenScale = snappedScale;
+				}
 			}
 			this.width = Math.max(1, Math.round(actualW / screenScale));
 			this.height = Math.max(1, Math.round(actualH / screenScale));

@@ -167,6 +167,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    private static final Identifier NAV_GLOBAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_global.png");
    private static boolean windowedMode = true;
    private static final long MODE_ANIM_DURATION_MS = 200L;
+   private static final long STYLIST_OPEN_ANIM_DURATION_MS = 235L;
    private long modeAnimStartMs;
    private boolean modeAnimActive;
    private int animFromLeft;
@@ -180,6 +181,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    private int prevScreenW = -1;
    private int prevScreenH = -1;
    private AbstractWidget expandButton;
+   private long screenOpenAnimStartMs;
    private int contentScroll;
    private int contentMaxScroll;
    private final Map<AbstractWidget, Integer> contentBaseY = new IdentityHashMap<>();
@@ -404,6 +406,12 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    private final Map<String, WwSettingsScreen.ComposerDisclosureClip> composerDisclosureClips = new LinkedHashMap<>();
    private final Map<AbstractWidget, String> composerPropsDisclosureKeyByWidget = new IdentityHashMap<>();
    private final Map<WwSettingsScreen.RowText, String> composerPropsDisclosureKeyByRow = new IdentityHashMap<>();
+   private AbstractWidget composerPresetResetButton;
+   private AbstractWidget composerApplyPresetButton;
+   private PresetLibraryScreen embeddedPresetLibrary;
+   private boolean embeddedPresetMouseActive;
+   private boolean forceComposerStylist;
+   private long stylistOpenAnimStartMs;
    private String composerPropsActiveDisclosureKey;
    private final Map<String, Boolean> composerShapeUniformScaleByKind = new HashMap<>();
    private final int[] composerElScreenX = new int[4];
@@ -442,7 +450,6 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       return List.of(
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.GENERAL, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, 0),
-         new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.WAYPOINTS, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.KEYBINDS, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.HOPLITE, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.IMPORT, 0)
@@ -453,7 +460,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       return switch (page) {
          case GENERAL -> "General";
          case KEYBINDS -> "Controls";
-         case WAYPOINTS_LABEL_STYLIST -> "Label Stylist";
+         case WAYPOINTS_LABEL_STYLIST -> "Waypoint Presets";
          case WAYPOINTS -> "Defaults";
          default -> page.label;
          case HOPLITE -> "Integrations";
@@ -465,7 +472,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       return switch (page) {
          case GENERAL -> NAV_GENERAL_ICON;
          case KEYBINDS -> NAV_CONTROLS_ICON;
-         case WAYPOINTS_LABEL_STYLIST -> NAV_LABEL_STYLIST_ICON;
+         case WAYPOINTS_LABEL_STYLIST -> NAV_WAYPOINTS_ICON;
          case WAYPOINTS -> NAV_WAYPOINTS_ICON;
          case HOPLITE -> NAV_INTEGRATIONS_ICON;
          case IMPORT -> NAV_DATA_ICON;
@@ -810,6 +817,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    public WwSettingsScreen(Screen parent) {
       super(Component.literal("wWaypoints Settings"));
       this.parent = parent;
+      this.screenOpenAnimStartMs = System.currentTimeMillis();
    }
 
    public static WwSettingsScreen labelPresetStylist(Screen parent, String presetId) {
@@ -821,6 +829,8 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       WwSettingsScreen screen = new WwSettingsScreen(parent);
       screen.page = WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
       screen.lastPage = WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
+      screen.forceComposerStylist = true;
+      screen.stylistOpenAnimStartMs = System.currentTimeMillis();
       return screen;
    }
 
@@ -830,6 +840,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       screen.lastPage = WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
       screen.detachedStylistWaypoint = waypoint;
       screen.detachedStylistOnSave = onSave;
+      screen.stylistOpenAnimStartMs = System.currentTimeMillis();
       return screen;
    }
 
@@ -840,6 +851,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       screen.specialStylistKind = kind != null ? kind : HopliteAppearanceScreen.Kind.SUPPLY_DROP;
       screen.detachedStylistWaypoint = screen.createSpecialStylistWaypoint(screen.specialStylistKind);
       screen.detachedStylistOnSave = screen::persistSpecialStylistWaypoint;
+      screen.stylistOpenAnimStartMs = System.currentTimeMillis();
       return screen;
    }
 
@@ -1143,7 +1155,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
 
    protected void init() {
       GlassyDropdown.closeAnyMenu();
-      if (this.lastPage == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.lastPage != this.page) {
+      if (this.lastPage == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.lastPage != this.page && this.forceComposerStylist) {
          this.stylistMaybeSavePreviewColor(true);
       }
 
@@ -1180,14 +1192,28 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       this.composerPropsDisclosureKeyByWidget.clear();
       this.composerPropsDisclosureKeyByRow.clear();
       this.composerPropsActiveDisclosureKey = null;
+      this.embeddedPresetLibrary = null;
+      this.embeddedPresetMouseActive = false;
       this.searchEntries.clear();
       this.settingsSearchBox = null;
       this.jumpHighlightBaseX = -1;
       this.jumpHighlightBaseY = -1;
       Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
-      this.screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+      float baseScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
       int actualW = mc.getWindow().getGuiScaledWidth();
       int actualH = mc.getWindow().getGuiScaledHeight();
+      final float targetW = 980.0F;
+      final float targetH = 560.0F;
+      float fitScale = Math.min(1.0F, Math.min(actualW / targetW, actualH / targetH));
+      this.screenScale = Mth.clamp(Math.min(baseScale, fitScale), 0.25F, baseScale);
+      double actualGuiScale = mc.getWindow().getGuiScale();
+      if (actualGuiScale > 0.0) {
+         int effectivePx = Math.max(1, (int)Math.floor(this.screenScale * actualGuiScale));
+         float snappedScale = (float)(effectivePx / actualGuiScale);
+         if (snappedScale <= this.screenScale) {
+            this.screenScale = snappedScale;
+         }
+      }
       this.width = Math.max(1, Math.round(actualW / this.screenScale));
       this.height = Math.max(1, Math.round(actualH / this.screenScale));
       if (this.prevScreenW != this.width || this.prevScreenH != this.height) {
@@ -1264,7 +1290,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          return;
       }
       this.searchEntries.addAll(this.buildSettingsSearchIndexSnapshot(this.contentTop, btnH, rowGap));
-      if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+      if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !this.showingEmbeddedPresetLibrary()) {
          this.syncActiveLabelPresetIntoConfig();
       }
       int searchW = Math.min(360, Math.max(220, Math.round(this.panelWidth * 0.38F)));
@@ -1336,7 +1362,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       }
       this.addRenderableWidget(resetPageBtn);
       this.putTip(resetPageBtn, this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-         ? "Use the local reset buttons in Label Stylist."
+         ? "Use the local reset buttons in Waypoint Presets."
          : "Reset current page settings to defaults");
       this.fixedWidgets.add(resetPageBtn);
       if (this.isSearchActive() && this.settingsSearchBox != null) {
@@ -1363,6 +1389,10 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       this.floatingTooltip = null;
       int mx = Math.round(mouseX / this.screenScale);
       int my = Math.round(mouseY / this.screenScale);
+      boolean detachedStylistOverlay = this.detachedStylistActive() && this.stylistOpenAnimationActive() && this.parent != null;
+      if (detachedStylistOverlay) {
+         this.parent.render(guiGraphics, mouseX, mouseY, delta);
+      }
       if (this.updateComposerDisclosureAnimations()) {
          this.init();
       }
@@ -1371,10 +1401,29 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       guiGraphics.pose().scale(this.screenScale, this.screenScale);
       int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 55;
       int alpha = (int)Math.round(darkness / 100.0 * 255.0);
-      guiGraphics.fill(0, 0, this.width, this.height, alpha << 24);
+      if (!detachedStylistOverlay) {
+         guiGraphics.fill(0, 0, this.width, this.height, alpha << 24);
+      }
       float animT = 1.0F;
       boolean animPosePushed = false;
-      if (this.modeAnimActive) {
+      boolean screenOpenPosePushed = false;
+      if (WwAnimations.all() && !this.detachedStylistActive()) {
+         WwAnimations.OpenProfile openProfile = WwAnimations.allOpenProfile();
+         float openT = WwAnimations.progress(this.screenOpenAnimStartMs, openProfile.durationMs());
+         if (openT < 1.0F) {
+            float e = WwAnimations.ease(openT, openProfile.curve());
+            float scale = openProfile.startScale() + (1.0F - openProfile.startScale()) * e + openProfile.overshoot() * (float)Math.sin(e * Math.PI);
+            float settleY = (1.0F - e) * openProfile.slideUpPx();
+            float cx = this.frameLeft + Math.max(1, this.frameRight - this.frameLeft) / 2.0F;
+            float cy = this.frameTop + Math.max(1, this.frameBottom - this.frameTop) / 2.0F;
+            guiGraphics.pose().pushMatrix();
+            guiGraphics.pose().translate(cx, cy + settleY);
+            guiGraphics.pose().scale(scale, scale);
+            guiGraphics.pose().translate(-cx, -cy);
+            screenOpenPosePushed = true;
+         }
+      }
+      if (this.modeAnimActive && WwAnimations.enabled()) {
          long elapsed = System.currentTimeMillis() - this.modeAnimStartMs;
          animT = Math.max(0.0F, Math.min(1.0F, (float)elapsed / 280.0F));
          // easeInOutCubic — smoother than easeOutCubic: no snap-out at the end
@@ -1398,6 +1447,8 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          if (animT >= 1.0F) {
             this.modeAnimActive = false;
          }
+      } else if (this.modeAnimActive) {
+         this.modeAnimActive = false;
       }
 
       if (windowedMode || this.modeAnimActive) {
@@ -1410,11 +1461,24 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       }
 
       if (this.detachedStylistActive()) {
+         boolean stylistAnim = this.stylistOpenAnimationActive();
+         if (stylistAnim) {
+            float t = this.stylistOpenAnimationProgress();
+            this.renderStylistOpenAnimationBackdrop(guiGraphics, t);
+            this.pushStylistOpenAnimationPose(guiGraphics, t);
+         }
          this.renderDetachedStylistShell(guiGraphics, mx, my, delta);
+         if (stylistAnim) {
+            guiGraphics.pose().popMatrix();
+            this.renderStylistOpenAnimationForeground(guiGraphics, this.stylistOpenAnimationProgress());
+         }
          this.renderFocusOutlines(guiGraphics, mx, my);
          this.updatePointerCursor(mx, my);
          GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
          if (animPosePushed) {
+            guiGraphics.pose().popMatrix();
+         }
+         if (screenOpenPosePushed) {
             guiGraphics.pose().popMatrix();
          }
 
@@ -1508,38 +1572,53 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          }
       }
 
-      guiGraphics.enableScissor(this.scFloor(panelX0), this.scFloor(this.contentTop), this.scCeil(panelX1), this.scCeil(this.contentBottom));
-      if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
-         this.renderWaypointLabelStylistPanels(guiGraphics, mx, my);
-         this.renderRowTextsWrapped(guiGraphics);
-         this.renderComposerPropsWidgets(guiGraphics, mx, my, delta);
-
-         for (GuiEventListener childx : this.children()) {
-            if (childx instanceof AbstractWidget w && this.contentBaseY.containsKey(w) && childx instanceof Renderable r) {
-               r.render(guiGraphics, mx, my, delta);
-            }
+      if (this.showingEmbeddedPresetLibrary()) {
+         if (this.embeddedPresetLibrary != null) {
+            this.embeddedPresetLibrary.render(guiGraphics, mx, my, delta);
          }
-
-         this.renderComposerContextMenu(guiGraphics, mx, my);
       } else {
-         this.renderCards(guiGraphics);
-         if (this.page == WwSettingsScreen.Page.TEMPLATES) {
-            this.renderTemplatesList(guiGraphics, mx, my);
-            this.renderTemplatesContextMenu(guiGraphics, mx, my);
-         }
-
-         this.renderRowTextsWrapped(guiGraphics);
-
-         for (GuiEventListener childxx : this.children()) {
-            if (childxx instanceof AbstractWidget w && this.contentBaseY.containsKey(w) && childxx instanceof Renderable r) {
-               r.render(guiGraphics, mx, my, delta);
+         guiGraphics.enableScissor(this.scFloor(panelX0), this.scFloor(this.contentTop), this.scCeil(panelX1), this.scCeil(this.contentBottom));
+         if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+            boolean stylistAnim = this.stylistOpenAnimationActive();
+            if (stylistAnim) {
+               float t = this.stylistOpenAnimationProgress();
+               this.renderStylistOpenAnimationBackdrop(guiGraphics, t);
+               this.pushStylistOpenAnimationPose(guiGraphics, t);
             }
+            this.renderWaypointLabelStylistPanels(guiGraphics, mx, my);
+            this.renderRowTextsWrapped(guiGraphics);
+            this.renderComposerPropsWidgets(guiGraphics, mx, my, delta);
+
+            for (GuiEventListener childx : this.children()) {
+               if (childx instanceof AbstractWidget w && this.contentBaseY.containsKey(w) && childx instanceof Renderable r) {
+                  r.render(guiGraphics, mx, my, delta);
+               }
+            }
+
+            this.renderComposerContextMenu(guiGraphics, mx, my);
+            if (stylistAnim) {
+               guiGraphics.pose().popMatrix();
+               this.renderStylistOpenAnimationForeground(guiGraphics, this.stylistOpenAnimationProgress());
+            }
+         } else {
+            this.renderCards(guiGraphics);
+            if (this.page == WwSettingsScreen.Page.TEMPLATES) {
+               this.renderTemplatesList(guiGraphics, mx, my);
+               this.renderTemplatesContextMenu(guiGraphics, mx, my);
+            }
+
+            this.renderRowTextsWrapped(guiGraphics);
+
+            for (GuiEventListener childxx : this.children()) {
+               if (childxx instanceof AbstractWidget w && this.contentBaseY.containsKey(w) && childxx instanceof Renderable r) {
+                  r.render(guiGraphics, mx, my, delta);
+               }
+            }
+
+            this.renderJumpHighlight(guiGraphics);
          }
-
-         this.renderJumpHighlight(guiGraphics);
+         guiGraphics.disableScissor();
       }
-
-      guiGraphics.disableScissor();
 
       for (WwSettingsScreen.Header header : this.headers) {
          int yy = header.y - this.contentScroll;
@@ -1565,6 +1644,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       this.updatePointerCursor(mx, my);
       GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
       if (animPosePushed) {
+         guiGraphics.pose().popMatrix();
+      }
+      if (screenOpenPosePushed) {
          guiGraphics.pose().popMatrix();
       }
 
@@ -1606,6 +1688,10 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          return false;
       } else {
          net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / this.screenScale, event.y() / this.screenScale, event.buttonInfo());
+         if (this.embeddedPresetLibraryHit(scaled.x(), scaled.y())) {
+            this.embeddedPresetMouseActive = true;
+            return this.embeddedPresetLibrary.mouseClicked(scaled, doubleClick);
+         }
          if (scaled.button() == 0
             && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
             && this.composerPreviewColorPickerOpen
@@ -2090,6 +2176,13 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          return false;
       } else {
          net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / this.screenScale, event.y() / this.screenScale, event.buttonInfo());
+         if (this.embeddedPresetMouseActive && this.embeddedPresetLibrary != null) {
+            boolean handled = this.embeddedPresetLibrary.mouseReleased(scaled);
+            if (scaled.button() == 0) {
+               this.embeddedPresetMouseActive = false;
+            }
+            return handled;
+         }
          if (scaled.button() == 0 && this.pillPressGroup != WwSettingsScreen.PillGroup.NONE) {
             WwSettingsScreen.PillGroup group = this.pillPressGroup;
             int idx = this.pillPressHoverIdx;
@@ -2099,7 +2192,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
                int hit = this.sidebarIndexAt(scaled.x(), scaled.y());
                if (hit >= 0) {
                   WwSettingsScreen.SidebarRow row = this.sidebarRows.get(hit);
-                  if (this.isSearchActive() || sidebarOf(this.page) != row.page) {
+                  if (this.isSearchActive()
+                     || sidebarOf(this.page) != row.page
+                     || (row.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.forceComposerStylist)) {
                      if (row.page == WwSettingsScreen.Page.IMPORT) {
                         this.importSubTab = 0;
                      }
@@ -2221,6 +2316,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          return false;
       } else {
          net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / this.screenScale, event.y() / this.screenScale, event.buttonInfo());
+         if (this.embeddedPresetMouseActive && this.embeddedPresetLibrary != null) {
+            return this.embeddedPresetLibrary.mouseDragged(scaled, dragX / this.screenScale, dragY / this.screenScale);
+         }
          if (scaled.button() == 0 && this.pillPressGroup != WwSettingsScreen.PillGroup.NONE) {
             int hit = -1;
             if (this.pillPressGroup == WwSettingsScreen.PillGroup.SIDEBAR) {
@@ -2340,6 +2438,8 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       double my = mouseY / this.screenScale;
       if (GlassyDropdown.handleGlobalScroll(mx, my, deltaY)) {
          return true;
+      } else if (this.embeddedPresetLibraryHit(mx, my)) {
+         return this.embeddedPresetLibrary.mouseScrolled(mx, my, deltaX, deltaY);
       } else if (!this.isSearchActive()
          && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
          && isCtrlDown()
@@ -2387,6 +2487,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    }
 
    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+      if (this.showingEmbeddedPresetLibrary() && this.embeddedPresetLibrary != null && this.embeddedPresetLibrary.keyPressed(event)) {
+         return true;
+      }
       if (this.composerPresetRenameActive && event != null) {
          if (event.key() == 257 || event.key() == 335) { // Enter / Numpad Enter
             this.composerExitPresetRename(true);
@@ -2594,6 +2697,14 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       }
    }
 
+   @Override
+   public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+      if (this.showingEmbeddedPresetLibrary() && this.embeddedPresetLibrary != null && this.embeddedPresetLibrary.charTyped(event)) {
+         return true;
+      }
+      return super.charTyped(event);
+   }
+
    public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
       if (this.editingKeyMapping != null) {
          InputConstants.Key key = wWaypointsClient.resolveInputKey(event);
@@ -2614,9 +2725,16 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          this.deferredRefreshAtMs = 0L;
          this.init();
       } else {
-         if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+         if (!this.isSearchActive() && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !this.showingEmbeddedPresetLibrary()) {
             this.stylistMaybeSavePreviewColor(false);
          }
+      }
+   }
+
+   @Override
+   public void onFilesDrop(List<Path> paths) {
+      if (this.showingEmbeddedPresetLibrary() && this.embeddedPresetLibrary != null) {
+         this.embeddedPresetLibrary.onFilesDrop(paths);
       }
    }
 
@@ -2628,6 +2746,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       this.resetPointerCursor();
       WwConfig cfg = wWaypointsClient.getConfig();
       if (this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+         && !this.showingEmbeddedPresetLibrary()
          && cfg != null
          && cfg.defaultLabelComposition != null
          && cfg.labelStylistCenterWhenDone) {
@@ -2843,9 +2962,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    private void addSyntheticSearchEntries() {
       this.recordSyntheticSearchEntry(
          WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST,
-         "Label Stylist",
-         "Open Label Stylist",
-         "Opens the main Label Stylist for label appearance, composition layers, presets, color, scale, distance, shape, text, icon, and fade controls.",
+         "Waypoint Presets",
+         "Open Waypoint Presets",
+         "Opens preset management for label appearance presets, sharing, creating, editing, visibility, and reordering.",
          "label labels stylist composer composition global default style appearance preset editor menu text icon distance shape background outline shadow scale fade height preview color waypoint",
          WwSettingsScreen.SearchAction.OPEN_LABEL_STYLIST
       );
@@ -2901,7 +3020,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          WwSettingsScreen.Page.IMPORT,
          "Settings",
          "Save or Share Settings",
-         "Open Import / Export to save settings, defaults, pinned icons, and My Presets to a .wsettings file.",
+         "Open Import / Export to save settings, defaults, pinned icons, and Waypoint Presets to a .wsettings file.",
          "save saved saving send share export backup copy file download transfer settings defaults pinned icons presets config configuration",
          WwSettingsScreen.SearchAction.OPEN_IMPORT_EXPORT
       );
@@ -2909,7 +3028,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          WwSettingsScreen.Page.IMPORT,
          "Settings",
          "Load or Restore Settings",
-         "Open Import / Export to load settings, defaults, pinned icons, and My Presets from a .wsettings file.",
+         "Open Import / Export to load settings, defaults, pinned icons, and Waypoint Presets from a .wsettings file.",
          "load loaded receive import restore open backup file upload settings defaults pinned icons presets config configuration",
          WwSettingsScreen.SearchAction.OPEN_IMPORT_EXPORT
       );
@@ -3139,6 +3258,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       if (targetPage != null) {
          this.clearSearchState();
          this.contentScroll = 0;
+         if (targetPage == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+            this.forceComposerStylist = false;
+         }
          this.page = targetPage;
          String primarySig = stripSignature(this.tabStripRows);
          String secondarySig = stripSignature(this.secondaryTabStripRows);
@@ -3347,6 +3469,98 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       }
    }
 
+   private boolean showingEmbeddedPresetLibrary() {
+      return !this.searchIndexingMode
+         && !this.isSearchActive()
+         && !this.detachedStylistActive()
+         && !this.specialStylistActive()
+         && this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+         && !this.forceComposerStylist;
+   }
+
+   private boolean stylistOpenAnimationActive() {
+      return WwAnimations.enabled() && this.stylistOpenAnimStartMs > 0L && System.currentTimeMillis() - this.stylistOpenAnimStartMs < STYLIST_OPEN_ANIM_DURATION_MS;
+   }
+
+   private float stylistOpenAnimationProgress() {
+      if (this.stylistOpenAnimStartMs <= 0L) {
+         return 1.0F;
+      }
+      float t = Mth.clamp((System.currentTimeMillis() - this.stylistOpenAnimStartMs) / (float)STYLIST_OPEN_ANIM_DURATION_MS, 0.0F, 1.0F);
+      return 1.0F - (float)Math.pow(1.0F - t, 3.0F);
+   }
+
+   private void pushStylistOpenAnimationPose(GuiGraphics g, float t) {
+      float settle = Mth.clamp(t, 0.0F, 1.0F);
+      float overshoot = (float)Math.sin(settle * Math.PI) * 0.018F;
+      float scale = 0.935F + 0.065F * settle + overshoot;
+      float cx = this.panelLeft + this.panelWidth / 2.0F;
+      float cy = (this.contentTop + this.contentBottom) / 2.0F;
+      g.pose().pushMatrix();
+      g.pose().translate(cx, cy);
+      g.pose().scale(scale, scale);
+      g.pose().translate(-cx, -cy);
+   }
+
+   private void renderStylistOpenAnimationBackdrop(GuiGraphics g, float t) {
+      int x0 = this.panelLeft;
+      int y0 = this.contentTop;
+      int x1 = this.panelRight;
+      int y1 = this.contentBottom;
+      int cx = (x0 + x1) / 2;
+      int cy = (y0 + y1) / 2;
+      float frameT = 1.0F - (float)Math.pow(1.0F - Math.min(1.0F, t * 1.15F), 3.0F);
+      int halfW = Math.round((x1 - x0) * (0.30F + 0.22F * frameT));
+      int halfH = Math.round((y1 - y0) * (0.26F + 0.26F * frameT));
+      int fx0 = Math.max(x0 + 10, cx - halfW);
+      int fx1 = Math.min(x1 - 10, cx + halfW);
+      int fy0 = Math.max(y0 + 10, cy - halfH);
+      int fy1 = Math.min(y1 - 10, cy + halfH);
+      int pulse = Math.round((1.0F - t) * 78.0F);
+      int border = (Math.max(24, pulse) << 24) | 0x4CAEFF;
+      g.renderOutline(fx0, fy0, Math.max(1, fx1 - fx0), Math.max(1, fy1 - fy0), border);
+      if (pulse > 20) {
+         g.renderOutline(fx0 - 2, fy0 - 2, Math.max(1, fx1 - fx0 + 4), Math.max(1, fy1 - fy0 + 4), (Math.min(52, pulse) << 24) | 0x4CAEFF);
+      }
+   }
+
+   private void renderStylistOpenAnimationForeground(GuiGraphics g, float t) {
+      int x0 = this.panelLeft;
+      int y0 = this.contentTop;
+      int x1 = this.panelRight;
+      int y1 = this.contentBottom;
+      int flashAlpha = Math.round((1.0F - t) * 54.0F);
+      if (flashAlpha > 0) {
+         int inset = Math.round(5.0F + 8.0F * t);
+         int w = Math.max(1, x1 - x0 - inset * 2);
+         int h = Math.max(1, y1 - y0 - inset * 2);
+         g.renderOutline(x0 + inset, y0 + inset, w, h, (flashAlpha << 24) | 0x9DCCFF);
+         int innerAlpha = Math.max(0, flashAlpha - 28);
+         if (innerAlpha > 0) {
+            g.renderOutline(x0 + inset + 4, y0 + inset + 4, Math.max(1, w - 8), Math.max(1, h - 8), (innerAlpha << 24) | 0x4CAEFF);
+         }
+      }
+   }
+
+   private boolean embeddedPresetLibraryHit(double x, double y) {
+      if (!this.showingEmbeddedPresetLibrary() || this.embeddedPresetLibrary == null) {
+         return false;
+      }
+      if (this.embeddedPresetLibrary.hasOpenModal()) {
+         return x >= this.frameLeft && x <= this.frameRight && y >= this.frameTop && y <= this.frameBottom;
+      }
+      return x >= this.panelLeft && x <= this.panelRight && y >= this.contentTop && y <= this.contentBottom;
+   }
+
+   private void buildEmbeddedPresetLibraryPage(int startY, int btnH, int rowGap) {
+      int x = this.panelLeft + 8;
+      int y = startY;
+      int w = Math.max(320, this.panelWidth - 16);
+      int h = Math.max(260, this.contentBottom - y);
+      this.embeddedPresetLibrary = new PresetLibraryScreen(this, true);
+      this.embeddedPresetLibrary.initEmbedded(x, y, w, h, this.frameLeft, this.frameTop, Math.max(1, this.frameRight - this.frameLeft), Math.max(1, this.frameBottom - this.frameTop));
+   }
+
    private void buildPageRows(int startY, int btnH, int rowGap) {
       this.currentSectionHeader = this.page != null ? this.page.label : null;
       switch (this.page) {
@@ -3437,6 +3651,35 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
                wWaypointsClient.saveConfig();
             }, v -> Component.literal(v + "%"), 50);
             y = this.addSettingRow(y, btnH, rowGap, "Menu background darkness", "How dark the backdrop around menus is.", darkness);
+            GlassyDropdown<WwConfig.UiAnimationMode> animations = new GlassyDropdown<>(
+               0,
+               0,
+               10,
+               btnH,
+               List.of(WwConfig.UiAnimationMode.ALL, WwConfig.UiAnimationMode.REDUCED, WwConfig.UiAnimationMode.NONE),
+               cfg.uiAnimationMode != null ? cfg.uiAnimationMode : WwConfig.UiAnimationMode.ALL,
+               v -> switch (v) {
+                  case ALL -> "All";
+                  case REDUCED -> "Reduced";
+                  case NONE -> "None";
+               },
+               v -> {
+                  cfg.uiAnimationMode = v != null ? v : WwConfig.UiAnimationMode.ALL;
+                  wWaypointsClient.saveConfig();
+                  this.sidebarIndicator.reset();
+                  this.primaryTabIndicator.reset();
+                  this.secondaryTabIndicator.reset();
+               }
+            );
+            y = this.addSettingRow(y, btnH, rowGap, "Animations", "All enables full UI motion. Reduced stays non-disruptive and avoids motion that slows you down. None snaps UI changes.", animations);
+            y += 10;
+            if (cfg.defaultsMode != WwConfig.DefaultsMode.UNIFIED) {
+               cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
+               copyDefaultsInto(cfg.singleWaypointDefaults, cfg.clumpDefaults);
+               copyDefaultsInto(cfg.singleWaypointDefaults, cfg.groupDefaults);
+               wWaypointsClient.saveConfig();
+            }
+            y = this.buildDefaultsCompactSection(y, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, false);
             y += 10;
             y = this.addHeader(y, "Advanced");
             y = this.addToggleRow(
@@ -3457,7 +3700,11 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
             this.buildKeybindsPage(startY, btnH, rowGap);
             break;
          case WAYPOINTS_LABEL_STYLIST:
-            this.buildWaypointLabelStylistPage(startY, btnH, rowGap);
+            if (this.showingEmbeddedPresetLibrary()) {
+               this.buildEmbeddedPresetLibraryPage(startY, btnH, rowGap);
+            } else {
+               this.buildWaypointLabelStylistPage(startY, btnH, rowGap);
+            }
             break;
          case DEFAULTS:
          case WAYPOINTS:
@@ -3552,7 +3799,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       String label = resultCount == 1 ? "1 search result" : resultCount + " search results";
       String description = normalizedQuery != null && !normalizedQuery.isBlank()
          ? "Best matches for \"" + normalizedQuery + "\". Menu results open the right settings screen; direct results can be edited here."
-         : "Type to search settings, nested menus, and Label Stylist options.";
+         : "Type to search settings, nested menus, and Waypoint Preset options.";
       this.page = WwSettingsScreen.Page.GENERAL;
       this.currentSectionHeader = "Search";
       this.searchRowTextAllowed = true;
@@ -4820,9 +5067,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
 
          y = this.addHeader(y, "Settings");
          GlassyButton exportSettings = new GlassyButton(0, 0, 10, btnH, Component.literal("Save"), this::exportConfigToFile);
-         y = this.addSettingRow(y, btnH, rowGap, "Export settings", "Saves settings, defaults, pinned icons, and My Presets to a .wsettings file.", exportSettings);
+         y = this.addSettingRow(y, btnH, rowGap, "Export settings", "Saves settings, defaults, pinned icons, and Waypoint Presets to a .wsettings file.", exportSettings);
          GlassyButton importSettings = new GlassyButton(0, 0, 10, btnH, Component.literal("Open"), this::importConfigFromFile);
-         y = this.addSettingRow(y, btnH, rowGap, "Import settings", "Loads settings, defaults, pinned icons, and My Presets from a .wsettings file.", importSettings);
+         y = this.addSettingRow(y, btnH, rowGap, "Import settings", "Loads settings, defaults, pinned icons, and Waypoint Presets from a .wsettings file.", importSettings);
          y += 6;
          y = this.addHeader(y, "Reset");
          GlassyButton resetAllBtn = new GlassyButton(0, 0, 10, btnH, Component.literal("Reset All"), () -> {
@@ -4887,11 +5134,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       LabelGlobals sourceGlobals = this.resetSourceGlobalsForPreset(preset);
       if (sourceComp == null && sourceGlobals == null) return false;
 
-      if (preset.isBuiltIn()) {
-         LabelPresetStore.revertBuiltIn(preset.id);
-         preset = LabelPresetStore.findById(preset.id);
-         this.activeLabelPreset = preset;
-      }
+      LabelPresetStore.resetPresetToOrigin(preset.id);
+      preset = LabelPresetStore.findById(preset.id);
+      this.activeLabelPreset = preset;
       if (sourceComp != null) {
          cfg.defaultLabelComposition = LabelCompositions.deepCopy(sourceComp);
       }
@@ -4922,9 +5167,16 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
 
    @Override
    public void openPresetForEditing(String presetId) {
-      if (this.minecraft != null) {
-         this.minecraft.setScreen(WwSettingsScreen.labelPresetStylist(this.parent, presetId));
+      WwConfig cfg = wWaypointsClient.getConfig();
+      if (cfg != null && presetId != null && !presetId.isBlank()) {
+         cfg.activeLabelPresetId = presetId;
+         wWaypointsClient.saveConfig();
       }
+      this.forceComposerStylist = true;
+      this.stylistOpenAnimStartMs = System.currentTimeMillis();
+      this.page = WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
+      this.contentScroll = 0;
+      this.init();
    }
 
    private void prepareDetachedStylistConfig() {
@@ -5006,13 +5258,11 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    }
 
    private LabelComposition resetSourceCompositionForPreset(LabelPreset preset) {
-      LabelComposition builtIn = LabelPresetStore.builtInCompositionForPreset(preset);
-      return builtIn != null ? builtIn : (preset != null ? preset.composition : null);
+      return LabelPresetStore.originCompositionForPreset(preset);
    }
 
    private LabelGlobals resetSourceGlobalsForPreset(LabelPreset preset) {
-      LabelGlobals builtIn = LabelPresetStore.builtInGlobalsForPreset(preset);
-      return builtIn != null ? builtIn : (preset != null ? preset.globals : null);
+      return LabelPresetStore.originGlobalsForPreset(preset);
    }
 
    private boolean detachedSelectionMatchesPreset() {
@@ -5025,7 +5275,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
 
    private boolean primaryComposerSelectionMatchesPresetOrigin(LabelComposition comp) {
       LabelPreset preset = this.activeLabelPreset;
-      if (preset == null || !preset.isBuiltIn() || comp == null) {
+      if (preset == null || comp == null) {
          return false;
       }
       LabelComposition source = this.resetSourceCompositionForPreset(preset);
@@ -5033,7 +5283,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          return false;
       }
       if (this.composerSelection.isEmpty()) {
-         return LabelCompositions.equals(comp, source);
+         return LabelCompositions.equalsPresetOrigin(comp, source);
       }
       for (String kind : this.composerSelection) {
          Object current = this.composerElementForKind(comp, kind);
@@ -5047,7 +5297,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
 
    private boolean primaryComposerGlobalsMatchPresetOrigin(WwConfig cfg) {
       LabelPreset preset = this.activeLabelPreset;
-      if (preset == null || !preset.isBuiltIn() || cfg == null) {
+      if (preset == null || cfg == null) {
          return false;
       }
       LabelGlobals origin = this.resetSourceGlobalsForPreset(preset);
@@ -5064,9 +5314,40 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       }
       LabelComposition originComp = this.resetSourceCompositionForPreset(preset);
       LabelGlobals originGlobals = this.resetSourceGlobalsForPreset(preset);
-      boolean compositionMatches = originComp == null || LabelCompositions.equals(comp, originComp);
+      boolean compositionMatches = originComp == null || LabelCompositions.equalsPresetOrigin(comp, originComp);
       boolean globalsMatches = originGlobals == null || LabelGlobals.equals(this.currentLabelGlobalsSnapshot(cfg), originGlobals);
       return compositionMatches && globalsMatches;
+   }
+
+   private void refreshComposerPresetActionButtons(WwConfig cfg, LabelComposition comp) {
+      if (this.composerPresetResetButton == null && this.composerApplyPresetButton == null) {
+         return;
+      }
+      boolean hasSelectionForReset = !this.composerSelection.isEmpty();
+      boolean detachedMode = this.detachedStylistActive();
+      boolean detachedPresetCustomized = detachedMode && !hasSelectionForReset && !this.detachedSelectionMatchesPreset();
+      if (this.composerApplyPresetButton != null) {
+         this.composerApplyPresetButton.active = detachedMode
+            && !hasSelectionForReset
+            && !this.specialStylistActive()
+            && this.detachedStylistWaypoint != null
+            && this.detachedStylistWaypoint.hasSourcePresetId()
+            && detachedPresetCustomized;
+      }
+      if (this.composerPresetResetButton == null) {
+         return;
+      }
+      if (detachedMode) {
+         this.composerPresetResetButton.active = this.detachedStylistWaypoint != null
+            && (this.specialStylistActive() || this.detachedStylistWaypoint.hasSourcePresetId())
+            && (hasSelectionForReset ? !this.detachedSelectionMatchesPreset() : detachedPresetCustomized);
+      } else if (hasSelectionForReset) {
+         this.composerPresetResetButton.active = this.activeLabelPreset != null
+            && this.activeLabelPreset.isBuiltIn()
+            && !this.primaryComposerSelectionMatchesPresetOrigin(comp);
+      } else {
+         this.composerPresetResetButton.active = this.activeLabelPreset != null && !this.primaryComposerPresetMatchesResetSource(cfg, comp);
+      }
    }
 
    private String detachedWaypointName() {
@@ -5329,9 +5610,13 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          this.addRenderableWidget(presetDropdown);
       }
 
-      GlassyButton library = new GlassyButton(manageX, y, manageW, h, Component.literal("Manage Presets"), () -> {
-         this.minecraft.setScreen(new PresetLibraryScreen(this));
+      GlassyButton library = new GlassyButton(manageX, y, manageW, h, Component.literal("← Back to List"), () -> {
+         this.forceComposerStylist = false;
+         this.page = WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
+         this.contentScroll = 0;
+         this.init();
       });
+      this.putTip(library, "Return to Waypoint Presets");
       this.addRenderableWidget(library);
    }
 
@@ -5388,6 +5673,8 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       WwConfig cfg = wWaypointsClient.getConfig();
       this.composerPropsTitle = "";
       this.composerPropsTitleIcon = null;
+      this.composerPresetResetButton = null;
+      this.composerApplyPresetButton = null;
       if (cfg != null) {
          this.composerRowH = rowH;
          this.composerRowGap = rowGap;
@@ -5573,7 +5860,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
                               if (!animExpanding) {
                                  elapsed = Math.max(0L, System.currentTimeMillis() - animStart);
                               }
-                              float progress = Math.min(1.0F, (float)elapsed / 180.0F);
+                              float progress = !WwAnimations.enabled() ? 1.0F : Math.min(1.0F, (float)elapsed / 180.0F);
                               float openEased = 1.0F - (float)Math.pow(1.0F - (double)progress, 3.0);
                               float eased = animExpanding ? openEased : (1.0F - openEased);
                               if (eased <= 0.01F) {
@@ -6271,6 +6558,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
                applyPresetBtn.active = this.detachedStylistWaypoint != null
                   && this.detachedStylistWaypoint.hasSourcePresetId()
                   && detachedPresetCustomized;
+               this.composerApplyPresetButton = applyPresetBtn;
                this.addRenderableWidget(applyPresetBtn);
                this.putTip(applyPresetBtn, "Save changes to this preset.");
             }
@@ -6288,6 +6576,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
             } else {
                resetPropsBtn.active = this.activeLabelPreset != null && !this.primaryComposerPresetMatchesResetSource(cfg, comp);
             }
+            this.composerPresetResetButton = resetPropsBtn;
             this.addRenderableWidget(resetPropsBtn);
             this.putTip(resetPropsBtn, detachedMode
                ? (hasSelectionForReset ? "Restore selected properties." : "Restore from preset.")
@@ -6359,7 +6648,12 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
                default -> "Initial";
             },
             v -> {
-               icon.source = v != null ? v : IconElement.Source.FIRST_LETTER;
+               IconElement.Source next = v != null ? v : IconElement.Source.FIRST_LETTER;
+               boolean wasBlock = icon.source == IconElement.Source.BLOCK;
+               icon.source = next;
+               if (next == IconElement.Source.BLOCK && (!wasBlock || WaypointIcons.isDefaultBlockIcon(icon.iconId))) {
+                  icon.iconId = WaypointIcons.DEFAULT_BLOCK_ICON_ID;
+               }
                this.composerSave(cfg, comp);
                this.init();
             }
@@ -6373,15 +6667,15 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
             rowH,
             () -> {
                if (this.minecraft != null) {
-                  String current = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : "minecraft:grass_block";
+                  String current = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID;
                   this.minecraft.setScreen(new IconPickerScreen(this, id -> {
                      icon.iconId = id;
                      this.composerSave(cfg, comp);
                   }, false, current));
                }
             },
-            () -> icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : "minecraft:grass_block",
-            () -> Component.literal(WaypointIcons.displayName(icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : "minecraft:grass_block"))
+            () -> icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID,
+            () -> Component.literal(WaypointIcons.displayName(icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID))
          );
          chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Block icon", null, iconPicker);
       } else if (icon.source == IconElement.Source.CUSTOM) {
@@ -6546,6 +6840,19 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       if (key == null || key.isBlank()) {
          return;
       }
+      if (!WwAnimations.enabled()) {
+         WwSettingsScreen.ComposerDisclosureState state = this.composerDisclosureStates.get(key);
+         if (state == null) {
+            state = new WwSettingsScreen.ComposerDisclosureState(expanded ? 1.0F : 0.0F);
+            this.composerDisclosureStates.put(key, state);
+         }
+         state.progress = expanded ? 1.0F : 0.0F;
+         state.startProgress = state.progress;
+         state.targetProgress = state.progress;
+         state.targetExpanded = expanded;
+         state.active = false;
+         return;
+      }
       long now = System.currentTimeMillis();
       WwSettingsScreen.ComposerDisclosureState state = this.composerDisclosureStates.get(key);
       float current = state != null ? state.current(now) : (expanded ? 0.0F : 1.0F);
@@ -6564,6 +6871,18 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    private boolean updateComposerDisclosureAnimations() {
       if (this.page != WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || this.composerDisclosureStates.isEmpty()) {
          return false;
+      }
+      if (!WwAnimations.enabled()) {
+         boolean changed = false;
+         for (WwSettingsScreen.ComposerDisclosureState state : this.composerDisclosureStates.values()) {
+            if (state.active) {
+               state.progress = state.targetProgress;
+               state.startProgress = state.targetProgress;
+               state.active = false;
+               changed = true;
+            }
+         }
+         return changed;
       }
       long now = System.currentTimeMillis();
       boolean changed = false;
@@ -7612,6 +7931,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       } else if (this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
          this.persistActiveLabelPreset(cfg, comp);
       }
+      this.refreshComposerPresetActionButtons(cfg, comp);
       this.saveAfterStylistChange();
    }
 
@@ -7714,6 +8034,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       } else if (this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
          this.persistActiveLabelPreset(cfg, cfg.defaultLabelComposition);
       }
+      this.refreshComposerPresetActionButtons(cfg, cfg.defaultLabelComposition);
       this.saveAfterStylistChange();
       return true;
    }
@@ -7741,6 +8062,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       } else if (this.page == WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
          this.persistActiveLabelPreset(cfg, cfg.defaultLabelComposition);
       }
+      this.refreshComposerPresetActionButtons(cfg, cfg.defaultLabelComposition);
       this.saveAfterStylistChange();
       return true;
    }
@@ -7876,6 +8198,10 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       if (!this.composerContextMenuOpen || this.composerContextMenuClosing) {
          return;
       }
+      if (!WwAnimations.enabled()) {
+         this.closeComposerContextMenuImmediate();
+         return;
+      }
       long elapsed = Math.max(0L, System.currentTimeMillis() - this.composerContextMenuOpenedAtMs);
       float progress = Math.min(1.0F, (float) elapsed / (float) COMPOSER_CTX_MENU_ANIM_MS);
       this.composerContextMenuClosingFromEased = 1.0F - (float) Math.pow(1.0F - progress, 5.0);
@@ -7956,7 +8282,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          int y = this.composerContextMenuY;
          long now = System.currentTimeMillis();
          float eased;
-         if (this.composerContextMenuClosing) {
+         if (!WwAnimations.enabled()) {
+            eased = 1.0F;
+         } else if (this.composerContextMenuClosing) {
             long elapsed = Math.max(0L, now - this.composerContextMenuClosingAtMs);
             float progress = Math.min(1.0F, (float) elapsed / (float) COMPOSER_CTX_MENU_ANIM_MS);
             float closeEase = (float) Math.pow(1.0F - progress, 5.0);
@@ -9480,7 +9808,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
                int iconY = y + (layerRowH - 16) / 2;
                g.blit(RenderPipelines.GUI_TEXTURED, LAYER_BLOCK_RENDER_ICON, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
                int labelColor = vis ? -2039584 : -10066330;
-               g.drawString(this.font, Component.literal("Block Render"), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
+               g.drawString(this.font, Component.literal("Block Display"), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
                int cy = y + (layerRowH - checkSize) / 2;
                g.fill(checkX, cy, checkX + checkSize, cy + checkSize, -15000805);
                g.renderOutline(checkX, cy, checkSize, checkSize, vis ? -11756801 : -8947849);
@@ -12773,7 +13101,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    private static enum Page {
       GENERAL("General"),
       KEYBINDS("Keybinds"),
-      WAYPOINTS_LABEL_STYLIST("Label stylist"),
+      WAYPOINTS_LABEL_STYLIST("Waypoint Presets"),
       WAYPOINTS("Defaults"),
       DEFAULTS("Defaults"),
       DEFAULTS_SINGLE("Single"),
@@ -13081,7 +13409,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          this.ty0 = ny0;
          this.tx1 = nx1;
          this.ty1 = ny1;
-         if (!this.initialized) {
+         if (!this.initialized || !WwAnimations.enabled()) {
             this.x0 = this.tx0;
             this.y0 = this.ty0;
             this.x1 = this.tx1;
@@ -13092,6 +13420,13 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
 
       void tick(long dtMs) {
          if (this.initialized) {
+            if (!WwAnimations.enabled()) {
+               this.x0 = this.tx0;
+               this.y0 = this.ty0;
+               this.x1 = this.tx1;
+               this.y1 = this.ty1;
+               return;
+            }
             float k = 1.0F - (float)Math.pow(0.5, Math.max(0L, dtMs) / 55.0);
             if (k < 0.0F) {
                k = 0.0F;

@@ -179,7 +179,7 @@ public class WwConfigStorage {
 
 	public static String toSettingsJson(WwConfig config) {
 		JsonObject root = new JsonObject();
-		root.addProperty("formatVersion", 2);
+		root.addProperty("formatVersion", 1);
 		root.add("config", GSON.toJsonTree(config != null ? config : new WwConfig()));
 		root.add("labelPresets", GSON.toJsonTree(LabelPresetStore.myPresets()));
 		return GSON.toJson(root);

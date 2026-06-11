@@ -11,6 +11,7 @@ import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.minecraft.core.BlockPos;
 
@@ -429,6 +430,7 @@ public class WaypointStorage {
 					String id = UUID.randomUUID().toString();
 					readWaypointInto(id, obj, waypoints, clumpsById, groupsById, foldersById, true);
 				}
+				repairBuiltInPresetReferences(waypoints);
 				return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 			}
 
@@ -483,6 +485,7 @@ public class WaypointStorage {
 				readWaypointInto(id, obj, waypoints, clumpsById, groupsById, foldersById, true);
 			}
 
+			repairBuiltInPresetReferences(waypoints);
 			return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 		} catch (Exception ignored) {
 			return null;
@@ -537,7 +540,60 @@ public class WaypointStorage {
 			JsonObject legacy = v10ItemToLegacyWaypointJson(item);
 			readWaypointInto(id, legacy, waypoints, clumpsById, groupsById, foldersById, false);
 		}
+		repairBuiltInPresetReferences(waypoints);
 		return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
+	}
+
+	public static boolean repairBuiltInPresetReferences(List<Waypoint> waypoints) {
+		if (waypoints == null || waypoints.isEmpty()) {
+			return false;
+		}
+		boolean changed = false;
+		for (Waypoint waypoint : waypoints) {
+			if (waypoint == null || !waypoint.hasLabelComposition()) {
+				continue;
+			}
+			LabelPreset current = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
+			if (current != null && !current.isBuiltIn()) {
+				continue;
+			}
+			String builtInId = matchingBuiltInId(waypoint.getLabelComposition());
+			if (builtInId == null || builtInId.isBlank()) {
+				continue;
+			}
+			if (current != null && builtInId.equals(current.builtInId)) {
+				continue;
+			}
+			String presetId = LabelPresetStore.builtInPresetIdIfInstalled(builtInId);
+			if (presetId == null || presetId.isBlank()) {
+				continue;
+			}
+			waypoint.setSourcePresetId(presetId);
+			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+			LabelComposition builtIn = BuiltInPresets.compositionFor(builtInId);
+			if (LabelCompositions.equals(waypoint.getLabelComposition(), builtIn)) {
+				waypoint.clearLabelComposition();
+			}
+			changed = true;
+		}
+		return changed;
+	}
+
+	private static String matchingBuiltInId(LabelComposition composition) {
+		if (composition == null) {
+			return null;
+		}
+		for (BuiltInPresets.Definition def : BuiltInPresets.all()) {
+			if (def == null || def.builtInId() == null) {
+				continue;
+			}
+			LabelComposition builtIn = def.factory().get();
+			if (LabelCompositions.equals(composition, builtIn)
+				|| LabelCompositions.equalsIgnoringSourcedFields(composition, builtIn)) {
+				return def.builtInId();
+			}
+		}
+		return null;
 	}
 
 	private static void readCollapsedIds(JsonObject collapsed, String key, Set<String> out) {
@@ -1211,7 +1267,7 @@ public class WaypointStorage {
 		if (sourcePresetId != null && !sourcePresetId.isBlank()) {
 			LabelComposition presetComp = LabelPresetStore.getCompositionForPresetId(sourcePresetId);
 			LabelGlobals presetGlobals = LabelPresetStore.getGlobalsForPresetId(sourcePresetId);
-			if (wpComp != null && (presetComp == null || !LabelCompositions.equals(wpComp, presetComp))) {
+			if (wpComp != null) {
 				customizations.add("composition", GSON.toJsonTree(wpComp));
 			}
 			if (wpGlobals != null && (presetGlobals == null || !LabelGlobals.equals(wpGlobals, presetGlobals))) {

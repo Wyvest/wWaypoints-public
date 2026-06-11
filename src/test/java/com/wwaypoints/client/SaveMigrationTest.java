@@ -2,6 +2,7 @@ package com.wwaypoints.client;
 
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelPreset;
@@ -113,7 +114,7 @@ class SaveMigrationTest {
 			""");
 		Files.writeString(configDir.resolve("wwaypoints_label_presets.json"), """
 			{
-			  "formatVersion": 3,
+			  "formatVersion": 1,
 			  "myPresets": []
 			}
 			""");
@@ -133,6 +134,191 @@ class SaveMigrationTest {
 	}
 
 	@Test
+	void currentPresetStoreDoesNotReinstallDeletedShippingDefaults() throws Exception {
+		Path configDir = gameDir.resolve("wwaypoints").resolve("config");
+		Files.createDirectories(configDir);
+		Files.writeString(configDir.resolve("wwaypoints_label_presets.json"), """
+			{
+			  "formatVersion": 1,
+			  "myPresets": [
+			    {
+			      "id": "custom",
+			      "name": "Custom",
+			      "composition": {
+			        "layerOrder": ["icon"],
+			        "icon": {
+			          "visible": true,
+			          "source": "FIRST_LETTER"
+			        }
+			      },
+			      "globals": {},
+			      "visibleInLists": true
+			    }
+			  ]
+			}
+			""");
+
+		LabelPresetStore.ensureLoaded();
+
+		List<LabelPreset> presets = LabelPresetStore.myPresets();
+		assertEquals(1, presets.size());
+		assertEquals("custom", presets.getFirst().id);
+		assertNull(presets.getFirst().builtInId);
+	}
+
+	@Test
+	void convertedPresetStoreNormalizesLegacyModernIconDefault() throws Exception {
+		Path legacyConfigDir = gameDir.resolve("config");
+		Files.createDirectories(legacyConfigDir);
+		Files.writeString(legacyConfigDir.resolve("wwaypoints_label_presets.json"), """
+			{
+			  "formatVersion": 1,
+			  "myPresets": [
+			    {
+			      "id": "old-icon",
+			      "name": "Icon",
+			      "builtInId": "default.icon",
+			      "composition": {
+			        "layerOrder": ["icon", "distance"],
+			        "icon": {
+			          "visible": true,
+			          "source": "BLOCK",
+			          "iconId": "minecraft:grass_block",
+			          "scale": 1.0,
+			          "squareBackground": true,
+			          "style": {
+			            "opacityPercent": 90,
+			            "paddingPercent": 10,
+			            "backgroundEnabled": false,
+			            "shadowEnabled": true,
+			            "shadowOpacityPercent": 70
+			          }
+			        },
+			        "distance": {
+			          "visible": true,
+			          "alwaysShow": true,
+			          "scale": 0.65,
+			          "style": {
+			            "opacityPercent": 80,
+			            "paddingPercent": 6,
+			            "backgroundEnabled": false,
+			            "shadowEnabled": true,
+			            "shadowOpacityPercent": 70
+			          }
+			        }
+			      },
+			      "globals": {},
+			      "visibleInLists": true
+			    }
+			  ]
+			}
+			""");
+
+		LabelPresetStore.ensureLoaded();
+
+		LabelPreset icon = LabelPresetStore.myPresets().stream()
+			.filter(p -> "builtin.icon".equals(p.builtInId))
+			.findFirst()
+			.orElse(null);
+		assertNotNull(icon);
+		assertEquals("old-icon", icon.id);
+		assertTrue(LabelCompositions.equals(BuiltInPresets.compositionFor("builtin.icon"), icon.composition));
+		assertEquals(IconElement.Source.FIRST_LETTER, icon.composition.icon.source);
+		assertTrue(icon.composition.distance.showOnlyWhenFacing);
+		assertEquals(0.75f, icon.composition.distance.scale);
+		for (String builtInId : BuiltInPresets.DEFAULT_INSTALLED) {
+			assertTrue(LabelPresetStore.myPresets().stream().anyMatch(p -> builtInId.equals(p.builtInId)), builtInId);
+		}
+		assertTrue(Files.exists(gameDir.resolve("wwaypoints").resolve("config").resolve("wwaypoints_label_presets.json")));
+	}
+
+	@Test
+	void currentWaypointRepairDoesNotReinstallDeletedMatchingBuiltIn() throws Exception {
+		Path configDir = gameDir.resolve("wwaypoints").resolve("config");
+		Files.createDirectories(configDir);
+		Files.writeString(configDir.resolve("wwaypoints_label_presets.json"), """
+			{
+			  "formatVersion": 1,
+			  "myPresets": [
+			    {
+			      "id": "plain-icon",
+			      "name": "Icon",
+			      "builtInId": "builtin.icon",
+			      "composition": {
+			        "layerOrder": ["icon", "distance"],
+			        "icon": {
+			          "visible": true,
+			          "source": "FIRST_LETTER",
+			          "style": {}
+			        },
+			        "distance": {
+			          "visible": true,
+			          "showOnlyWhenFacing": true,
+			          "scale": 0.75,
+			          "style": {}
+			        },
+			        "text": {
+			          "visible": false,
+			          "style": {}
+			        },
+			        "shape": {
+			          "visible": false,
+			          "style": {}
+			        }
+			      },
+			      "globals": {},
+			      "visibleInLists": true
+			    }
+			  ]
+			}
+			""");
+		LabelPresetStore.ensureLoaded();
+		assertEquals(1, LabelPresetStore.myPresets().size());
+
+		LabelComposition coloredBlock = BuiltInPresets.compositionFor("builtin.icon_colored");
+		assertNotNull(coloredBlock);
+		assertNotNull(coloredBlock.icon);
+		coloredBlock.icon.source = IconElement.Source.BLOCK;
+		coloredBlock.icon.iconId = "minecraft:stone";
+
+		Waypoint waypoint = new Waypoint("colored-as-icon", new BlockPos(8, 64, 8), "Colored", 0x4CAEFF, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		waypoint.setSourcePresetId("plain-icon");
+		waypoint.setLabelComposition(coloredBlock);
+
+		assertFalse(WaypointStorage.repairBuiltInPresetReferences(List.of(waypoint)));
+		assertEquals("plain-icon", waypoint.getSourcePresetId());
+		assertEquals(1, LabelPresetStore.myPresets().size());
+		assertTrue(LabelPresetStore.myPresets().stream().noneMatch(p -> "builtin.icon_colored".equals(p.builtInId)));
+	}
+
+	@Test
+	void currentWaypointRepairDoesNotUnhideMatchingBuiltIn() {
+		LabelPresetStore.ensureLoaded();
+		String plainIconId = LabelPresetStore.builtInPresetId("builtin.icon");
+		String coloredIconId = LabelPresetStore.builtInPresetId("builtin.icon_colored");
+		assertFalse(coloredIconId.isBlank());
+		assertTrue(LabelPresetStore.setVisibleInLists(coloredIconId, false));
+
+		LabelComposition coloredBlock = BuiltInPresets.compositionFor("builtin.icon_colored");
+		assertNotNull(coloredBlock);
+		assertNotNull(coloredBlock.icon);
+		coloredBlock.icon.source = IconElement.Source.BLOCK;
+		coloredBlock.icon.iconId = "minecraft:stone";
+
+		Waypoint waypoint = new Waypoint("colored-as-icon", new BlockPos(8, 64, 8), "Colored", 0x4CAEFF, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		waypoint.setSourcePresetId(plainIconId);
+		waypoint.setLabelComposition(coloredBlock);
+
+		assertTrue(WaypointStorage.repairBuiltInPresetReferences(List.of(waypoint)));
+		assertEquals(coloredIconId, waypoint.getSourcePresetId());
+		LabelPreset colored = LabelPresetStore.findById(coloredIconId);
+		assertNotNull(colored);
+		assertFalse(colored.visibleInLists);
+	}
+
+	@Test
 	void oldBackupSkipsCurrentPresetStoreFiles() throws Exception {
 		Path configDir = gameDir.resolve("wwaypoints").resolve("config");
 		Files.createDirectories(configDir);
@@ -143,7 +329,7 @@ class SaveMigrationTest {
 			""");
 		Files.writeString(configDir.resolve("wwaypoints_label_presets.json"), """
 			{
-			  "formatVersion": 3,
+			  "formatVersion": 1,
 			  "myPresets": []
 			}
 			""");
@@ -193,6 +379,60 @@ class SaveMigrationTest {
 		assertEquals(IconElement.Source.BLOCK, byId.get("clump").getLabelComposition().icon.source);
 		assertEquals("initial", loaded.groupsById().get("group").getMemberIds().getFirst());
 		assertEquals("group", loaded.foldersById().get("folder").getMemberIds().getFirst());
+	}
+
+	@Test
+	void repairsPlainIconReferenceWithColoredBuiltInComposition() {
+		LabelPresetStore.ensureLoaded();
+		String plainIconId = LabelPresetStore.builtInPresetId("builtin.icon");
+		LabelComposition coloredBlock = BuiltInPresets.compositionFor("builtin.icon_colored");
+		assertNotNull(coloredBlock);
+		assertNotNull(coloredBlock.icon);
+		coloredBlock.icon.source = IconElement.Source.BLOCK;
+		coloredBlock.icon.iconId = "minecraft:stone";
+
+		Waypoint waypoint = new Waypoint("colored-as-icon", new BlockPos(8, 64, 8), "Colored", 0x4CAEFF, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		waypoint.setSourcePresetId(plainIconId);
+		waypoint.setLabelComposition(coloredBlock);
+
+		assertTrue(WaypointStorage.repairBuiltInPresetReferences(List.of(waypoint)));
+		LabelPreset repaired = LabelPresetStore.findById(waypoint.getSourcePresetId());
+		assertNotNull(repaired);
+		assertEquals("builtin.icon_colored", repaired.builtInId);
+		assertTrue(repaired.visibleInLists);
+		assertTrue(waypoint.hasLabelComposition());
+		assertEquals(IconElement.Source.BLOCK, waypoint.getLabelComposition().icon.source);
+		assertEquals("minecraft:stone", waypoint.getLabelComposition().icon.iconId);
+	}
+
+	@Test
+	void repairsInitialAndCustomIconCompositionsToInstalledIconPreset() {
+		LabelPresetStore.ensureLoaded();
+		String iconPresetId = LabelPresetStore.builtInPresetId("builtin.icon");
+
+		Waypoint initial = new Waypoint("initial", new BlockPos(8, 64, 8), "Initial", 0x4CAEFF, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		initial.setLabelType(Waypoint.LabelType.STYLIST);
+		initial.setLabelComposition(BuiltInPresets.compositionFor("builtin.icon"));
+
+		LabelComposition customIcon = BuiltInPresets.compositionFor("builtin.icon");
+		assertNotNull(customIcon);
+		assertNotNull(customIcon.icon);
+		customIcon.icon.source = IconElement.Source.CUSTOM;
+		customIcon.icon.iconId = "minecraft:diamond_block";
+		customIcon.icon.customIconFile = "marker.png";
+		Waypoint custom = new Waypoint("custom", new BlockPos(9, 64, 9), "Custom", 0x4CAEFF, "minecraft:diamond_block", false, Waypoint.Type.NORMAL);
+		custom.setLabelType(Waypoint.LabelType.STYLIST);
+		custom.setLabelComposition(customIcon);
+
+		assertTrue(WaypointStorage.repairBuiltInPresetReferences(List.of(initial, custom)));
+		assertEquals(iconPresetId, initial.getSourcePresetId());
+		assertFalse(initial.hasLabelComposition());
+		assertEquals(iconPresetId, custom.getSourcePresetId());
+		assertTrue(custom.hasLabelComposition());
+		assertEquals(IconElement.Source.CUSTOM, custom.getLabelComposition().icon.source);
+		assertEquals("minecraft:diamond_block", custom.getLabelComposition().icon.iconId);
+		assertEquals("marker.png", custom.getLabelComposition().icon.customIconFile);
 	}
 
 	@Test

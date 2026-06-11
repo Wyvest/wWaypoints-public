@@ -3115,7 +3115,10 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static String iconIdForWorldBlock(BlockPos pos) {
 		Minecraft mc = Minecraft.getInstance();
 		if (pos == null || mc == null || mc.level == null) {
-			return DEFAULT_ICON_ID;
+			return null;
+		}
+		if (!mc.level.hasChunkAt(pos)) {
+			return null;
 		}
 		net.minecraft.world.level.block.state.BlockState state = mc.level.getBlockState(pos);
 		var fluid = state.getFluidState();
@@ -3131,10 +3134,10 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		net.minecraft.world.item.Item item = state.getBlock().asItem();
 		if (item == null || item == net.minecraft.world.item.Items.AIR) {
-			return WaypointIcons.fallbackIconId();
+			return null;
 		}
 		var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
-		return id != null ? id.toString() : DEFAULT_ICON_ID;
+		return id != null ? id.toString() : null;
 	}
 
 	public static void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) {
@@ -3235,7 +3238,10 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypoint.setIconLabelMode(mode);
 		}
 		if (pos != null) {
-			waypoint.setIconId(iconIdForWorldBlock(pos));
+			String worldIconId = iconIdForWorldBlock(pos);
+			if (worldIconId != null && !worldIconId.isBlank()) {
+				waypoint.setIconId(worldIconId);
+			}
 		}
 		String presetId = defaults.defaultLabelPresetId;
 		if (presetId == null || presetId.isBlank()

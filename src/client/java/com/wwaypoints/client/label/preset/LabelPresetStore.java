@@ -45,7 +45,7 @@ import java.util.UUID;
 @Environment(EnvType.CLIENT)
 public final class LabelPresetStore {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
-	private static final int FORMAT_VERSION = 3;
+	private static final int FORMAT_VERSION = 1;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
 	private static volatile boolean loaded = false;
@@ -108,8 +108,9 @@ public final class LabelPresetStore {
 				}
 			}
 		}
-		bootstrapDefaultsIfEmpty(!presetFileExists);
-		boolean migrated = false;
+		boolean installShippingDefaults = !presetFileExists || loadedFromLegacyPath;
+		boolean migrated = normalizeLegacyDefaultPresetCopies();
+		bootstrapDefaultsIfEmpty(installShippingDefaults);
 		for (LabelPreset p : MY_PRESETS) {
 			if (p != null && p.composition != null) {
 				LabelCompositions.migrate(p.composition);
@@ -132,10 +133,7 @@ public final class LabelPresetStore {
 				migrated = true;
 			}
 		}
-		if (loadedFormatVersion < 3 && normalizeBuiltInPresetCopies()) {
-			migrated = true;
-		}
-		if (ensureDefaultInstalledPresets()) {
+		if (installShippingDefaults && ensureDefaultInstalledPresets()) {
 			migrated = true;
 		}
 		if (ensureAtLeastOneVisible()) {
@@ -195,6 +193,16 @@ public final class LabelPresetStore {
 		p.originGlobals = LabelGlobals.copy(p.globals != null ? p.globals : new LabelGlobals());
 	}
 
+	private static boolean normalizeLegacyDefaultPresetCopies() {
+		boolean changed = false;
+		for (LabelPreset p : MY_PRESETS) {
+			if (upgradeOldModernDefault(p)) {
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
 	/**
 	 * If {@code preset} is an unmodified copy of the pre-overhaul "Modern Text" / "Modern Icon"
 	 * built-in (i.e., its composition exactly matches the old factory output), rewrite it to the
@@ -204,19 +212,33 @@ public final class LabelPresetStore {
 	 * so the Library re-skin doesn't quietly stomp customizations.
 	 */
 	private static boolean upgradeOldModernDefault(LabelPreset p) {
-		if (p == null || p.builtInId == null) return false;
+		if (p == null) return false;
+		String targetBuiltInId = modernBuiltInIdForLegacyDefault(p);
+		if (targetBuiltInId == null) return false;
 		LabelComposition oldComp = oldModernCompositionFor(p.builtInId);
 		if (oldComp == null) return false;
 		if (!LabelCompositions.equals(p.composition, oldComp)) return false;
-		LabelComposition fresh = BuiltInPresets.compositionFor(p.builtInId);
-		if (fresh == null) return false;
-		p.composition = fresh;
+		BuiltInPresets.Definition def = BuiltInPresets.find(targetBuiltInId);
+		if (def == null) return false;
+		p.builtInId = def.builtInId();
+		p.composition = def.factory().get();
+		p.globals = def.globalsFactory().get();
+		setBuiltInOrigin(p, def);
+		p.lastModifiedMs = System.currentTimeMillis();
 		return true;
 	}
 
+	private static String modernBuiltInIdForLegacyDefault(LabelPreset p) {
+		if (p == null) return null;
+		String builtInId = p.builtInId != null ? p.builtInId.trim() : "";
+		if ("default.icon".equals(builtInId) || "builtin.icon".equals(builtInId)) return "builtin.icon";
+		if ("default.text".equals(builtInId) || "builtin.text".equals(builtInId)) return "builtin.text";
+		return null;
+	}
+
 	private static LabelComposition oldModernCompositionFor(String builtInId) {
-		if ("default.text".equals(builtInId)) return buildOldModernText();
-		if ("default.icon".equals(builtInId)) return buildOldModernIcon();
+		if ("default.text".equals(builtInId) || "builtin.text".equals(builtInId)) return buildOldModernText();
+		if ("default.icon".equals(builtInId) || "builtin.icon".equals(builtInId)) return buildOldModernIcon();
 		return null;
 	}
 
@@ -314,7 +336,9 @@ public final class LabelPresetStore {
 			}
 			changed = true;
 		}
-		changed |= orderDefaultInstalledFirst();
+		if (installShippingDefaults) {
+			changed |= orderDefaultInstalledFirst();
+		}
 		if (changed) {
 			save();
 		}
@@ -682,7 +706,6 @@ public final class LabelPresetStore {
 
 	public static synchronized void replaceMyPresets(List<LabelPreset> presets) {
 		ensureLoaded();
-		boolean installShippingDefaults = presets == null || presets.isEmpty();
 		MY_PRESETS.clear();
 		if (presets != null) {
 			for (LabelPreset p : presets) {
@@ -767,6 +790,12 @@ public final class LabelPresetStore {
 				save();
 			}
 		}
+		return preset != null ? preset.id : "";
+	}
+
+	public static synchronized String builtInPresetIdIfInstalled(String builtInId) {
+		ensureLoaded();
+		LabelPreset preset = findByBuiltInIdNoLoad(builtInId);
 		return preset != null ? preset.id : "";
 	}
 

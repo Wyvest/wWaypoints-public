@@ -94,6 +94,10 @@ public final class WaypointOverlayLabelRenderer {
 	// renders to that target height regardless of its natural composition size — element scales
 	// only affect proportions within the label.
 	private static final double MIN_FORWARD_DEPTH = 1e-3;
+	private static final double MIN_VALID_FOV_DEG = 0.01;
+	private static final double MAX_VALID_FOV_DEG = 179.0;
+	private static final float MAX_FOV_SCALE_MUL = 10_000.0F;
+	private static final float BASE_VIEWPORT_MARGIN_PX = 64.0F;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
 	private static final float LAYER_FACING_FADE_ANGLE_DEG = 5.0F;
 	private static final float LAYER_FACING_HIDE_ANGLE_DEG = 9.0F;
@@ -460,7 +464,8 @@ public final class WaypointOverlayLabelRenderer {
 		Quaternionf camRot = cam.rotation();
 
 		float partialTick = tickDelta != null ? tickDelta.getGameTimeDeltaPartialTick(true) : 0.0f;
-		float fovDeg = ((GameRendererAccessor) (Object) mc.gameRenderer).wwaypoints$invokeGetFov(cam, partialTick, true);
+		float rawFovDeg = ((GameRendererAccessor) (Object) mc.gameRenderer).wwaypoints$invokeGetFov(cam, partialTick, true);
+		float fovDeg = sanitizeFovDegrees(rawFovDeg, (float) mc.options.fov().get());
 		double focalLength = (screenH * 0.5) / Math.tan(Math.toRadians(fovDeg) * 0.5);
 		double centerX = screenW * 0.5;
 		double centerY = screenH * 0.5;
@@ -471,14 +476,9 @@ public final class WaypointOverlayLabelRenderer {
 			if (!Float.isFinite(referenceFovDeg) || referenceFovDeg < 10.0f || referenceFovDeg > 170.0f) {
 				referenceFovDeg = (float) mc.options.fov().get();
 			}
-			referenceFovDeg = Mth.clamp(referenceFovDeg, 10.0f, 170.0f);
-			double tanHalfCurrentFov = Math.tan(Math.toRadians(fovDeg) * 0.5);
-			double tanHalfReferenceFov = Math.tan(Math.toRadians(referenceFovDeg) * 0.5);
-			if (Double.isFinite(tanHalfCurrentFov) && Double.isFinite(tanHalfReferenceFov) && tanHalfCurrentFov > 1e-6 && tanHalfReferenceFov > 1e-6) {
-				labelFovScaleMul = (float) (tanHalfReferenceFov / tanHalfCurrentFov);
-				labelFovScaleMul = Mth.clamp(labelFovScaleMul, 0.05f, 20.0f);
-			}
+			labelFovScaleMul = fovScaleMultiplier(fovDeg, referenceFovDeg);
 		}
+		float viewportMargin = viewportMargin(screenW, screenH, labelFovScaleMul);
 
 		double playerX = mc.player.getX();
 		double playerY = mc.player.getY();
@@ -806,7 +806,8 @@ public final class WaypointOverlayLabelRenderer {
 			centerX,
 			centerY,
 			screenW,
-			screenH
+			screenH,
+			viewportMargin
 		);
 		updateAimTopAlphas(selected);
 		insertionSortByDistSq(tmpDistSq, selected);
@@ -838,7 +839,7 @@ public final class WaypointOverlayLabelRenderer {
 			}
 			float sx = TMP_SCREEN[0];
 			float sy = TMP_SCREEN[1];
-			if (sx < 0.0f || sx > screenW || sy < 0.0f || sy > screenH) {
+			if (!isWithinExpandedViewport(sx, sy, screenW, screenH, viewportMargin)) {
 				continue;
 			}
 
@@ -889,7 +890,7 @@ public final class WaypointOverlayLabelRenderer {
 			}
 			float sx = TMP_SCREEN[0];
 			float sy = TMP_SCREEN[1];
-			if (sx < 0.0f || sx > screenW || sy < 0.0f || sy > screenH) {
+			if (!isWithinExpandedViewport(sx, sy, screenW, screenH, viewportMargin)) {
 				continue;
 			}
 			drawLabel(
@@ -1473,7 +1474,8 @@ public final class WaypointOverlayLabelRenderer {
 		double centerX,
 		double centerY,
 		int screenW,
-		int screenH
+		int screenH,
+		float viewportMargin
 	) {
 		for (int i = 0; i < count; i++) {
 			tmpScreenVisible[i] = false;
@@ -1484,7 +1486,7 @@ public final class WaypointOverlayLabelRenderer {
 				float sy = TMP_SCREEN[1];
 				tmpScreenX[i] = sx;
 				tmpScreenY[i] = sy;
-				tmpScreenVisible[i] = sx >= 0.0F && sx <= screenW && sy >= 0.0F && sy <= screenH;
+				tmpScreenVisible[i] = isWithinExpandedViewport(sx, sy, screenW, screenH, viewportMargin);
 			}
 		}
 		for (int i = 0; i < count; i++) {
@@ -1501,6 +1503,40 @@ public final class WaypointOverlayLabelRenderer {
 				}
 			}
 		}
+	}
+
+	static float sanitizeFovDegrees(float fovDeg, float fallbackFovDeg) {
+		float fallback = Float.isFinite(fallbackFovDeg)
+			? (float) Mth.clamp(fallbackFovDeg, MIN_VALID_FOV_DEG, MAX_VALID_FOV_DEG)
+			: 70.0F;
+		if (!Float.isFinite(fovDeg) || fovDeg <= 0.0F || fovDeg >= 180.0F) {
+			return fallback;
+		}
+		return (float) Mth.clamp(fovDeg, MIN_VALID_FOV_DEG, MAX_VALID_FOV_DEG);
+	}
+
+	static float fovScaleMultiplier(float currentFovDeg, float referenceFovDeg) {
+		float current = sanitizeFovDegrees(currentFovDeg, referenceFovDeg);
+		float reference = sanitizeFovDegrees(referenceFovDeg, 70.0F);
+		double tanHalfCurrent = Math.tan(Math.toRadians(current) * 0.5);
+		double tanHalfReference = Math.tan(Math.toRadians(reference) * 0.5);
+		if (!Double.isFinite(tanHalfCurrent) || !Double.isFinite(tanHalfReference)
+			|| tanHalfCurrent <= 0.0 || tanHalfReference <= 0.0) {
+			return 1.0F;
+		}
+		return Mth.clamp((float) (tanHalfReference / tanHalfCurrent), 0.0001F, MAX_FOV_SCALE_MUL);
+	}
+
+	static float viewportMargin(int screenW, int screenH, float fovScaleMul) {
+		float zoomScale = Float.isFinite(fovScaleMul) ? Math.max(1.0F, fovScaleMul) : 1.0F;
+		float maxMargin = Math.max(BASE_VIEWPORT_MARGIN_PX, Math.max(screenW, screenH) * 2.0F);
+		return Mth.clamp(BASE_VIEWPORT_MARGIN_PX * zoomScale, BASE_VIEWPORT_MARGIN_PX, maxMargin);
+	}
+
+	static boolean isWithinExpandedViewport(float x, float y, int screenW, int screenH, float margin) {
+		return Float.isFinite(x) && Float.isFinite(y)
+			&& x >= -margin && x <= screenW + margin
+			&& y >= -margin && y <= screenH + margin;
 	}
 
 	private static float aimTopTargetAlpha(float dotProduct) {
@@ -2378,10 +2414,17 @@ public final class WaypointOverlayLabelRenderer {
 		if (clumpMajority != null && !clumpMajority.isBlank()) {
 			return clumpMajority;
 		}
+		String rememberedIconId = wp != null ? wp.getIconId() : null;
+		if (!WaypointIcons.isDefaultBlockIcon(rememberedIconId)) {
+			return rememberedIconId;
+		}
 		if (wp != null && wp.getPosition() != null && mc != null && mc.level != null) {
 			try {
+				if (!mc.level.hasChunkAt(wp.getPosition())) {
+					return WaypointIcons.DEFAULT_BLOCK_ICON_ID;
+				}
 				Item item = mc.level.getBlockState(wp.getPosition()).getBlock().asItem();
-				if (item != null) {
+				if (item != null && item != net.minecraft.world.item.Items.AIR) {
 					Identifier id = BuiltInRegistries.ITEM.getKey(item);
 					if (id != null) {
 						return id.toString();
@@ -2390,7 +2433,7 @@ public final class WaypointOverlayLabelRenderer {
 			} catch (Exception ignored) {
 			}
 		}
-		return WaypointIcons.defaultBlockPreviewIconId();
+		return WaypointIcons.DEFAULT_BLOCK_ICON_ID;
 	}
 
 	private static String defaultClumpBlockIconId(Waypoint wp, Minecraft mc) {

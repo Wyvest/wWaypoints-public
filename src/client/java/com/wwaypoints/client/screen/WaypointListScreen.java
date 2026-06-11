@@ -681,7 +681,8 @@ private long lastDirtyAtMs;
 			return;
 		}
 		waypoint.setSourcePresetId(presetId);
-		waypoint.clearLabelComposition();
+		LabelPreset preset = LabelPresetStore.findById(presetId);
+		waypoint.setLabelComposition(preset != null ? LabelCompositions.deepCopy(preset.composition) : null);
 		waypoint.clearLabelGlobals();
 		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
 		waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
@@ -1702,6 +1703,37 @@ private long lastDirtyAtMs;
 		this.resumeSelectedId = selectedId;
 	}
 
+	private static float computeMenuScreenScale(Minecraft mc, WwConfig cfg, int actualW, int actualH) {
+		float baseScale = WwUiScale.menuScaleFactor(mc, cfg);
+		if (actualW <= 0 || actualH <= 0 || mc == null || mc.getWindow() == null) {
+			return baseScale;
+		}
+
+		double actualGuiScale = mc.getWindow().getGuiScale();
+		float desiredGuiScale = cfg != null && cfg.ignoreMinecraftGuiScale
+			? Math.round(cfg.waypointMenuGuiScale)
+			: (float) actualGuiScale;
+		desiredGuiScale = Mth.clamp(desiredGuiScale, 1.0f, 5.0f);
+
+		float comfortableFit = Math.min(actualW / 980.0f, actualH / 620.0f);
+		float minimumLayoutFit = Math.min(actualW / 760.0f, actualH / 420.0f);
+		float fitScale = comfortableFit;
+		if (desiredGuiScale > 2.0f) {
+			float t = Mth.clamp((desiredGuiScale - 2.0f) / 3.0f, 0.0f, 1.0f);
+			fitScale = Mth.lerp(t, comfortableFit, Math.max(comfortableFit, minimumLayoutFit));
+		}
+
+		float scale = Mth.clamp(Math.min(baseScale, fitScale), 0.25f, baseScale);
+		if (actualGuiScale > 0.0) {
+			float snapped = (float) (Math.max(1, Math.round(scale * actualGuiScale)) / actualGuiScale);
+			float allowedMax = Math.min(baseScale, fitScale);
+			if (snapped <= allowedMax + 0.001f && Math.abs(snapped - scale) <= 0.08f) {
+				scale = snapped;
+			}
+		}
+		return scale;
+	}
+
 	@Override
 	protected void init() {
 		LOGGER.info("WaypointListScreen.init called - width: {}, height: {}", this.width, this.height);
@@ -1724,27 +1756,9 @@ private long lastDirtyAtMs;
 		}
 
 		Minecraft mc = Minecraft.getInstance();
-		float baseScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
-		final float TARGET_W = 980f;
-		final float TARGET_H = 620f;
-		float fitW = (float) actualW / TARGET_W;
-		float fitH = (float) actualH / TARGET_H;
-		float fitScale = Math.min(1.0f, Math.min(fitW, fitH));
-		screenScale = Math.min(baseScale, fitScale);
-		// Clamp to keep the menu usable even when the game window is extremely small.
-		screenScale = Mth.clamp(screenScale, 0.25f, baseScale);
-		// Snap to a value where screenScale * Minecraft GUI scale is a whole number, so the
-		// matrix scale wrapping the render does not sub-pixel-sample the bitmap font.
-		double actualGuiScale = mc.getWindow().getGuiScale();
-		if (actualGuiScale > 0.0) {
-			int effectivePx = Math.max(1, (int) Math.floor(screenScale * actualGuiScale));
-			float snappedScale = (float) (effectivePx / actualGuiScale);
-			if (snappedScale <= screenScale) {
-				screenScale = snappedScale;
-			}
-		}
+		screenScale = computeMenuScreenScale(mc, wWaypointsClient.getConfig(), actualW, actualH);
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 		uiScale = 1.0f;
@@ -5064,7 +5078,8 @@ private long lastDirtyAtMs;
 		Waypoint.LabelType lt = d != null ? normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL;
 		String iconId = d != null ? d.iconId : DEFAULT_ICON_ID;
 		if (lt == Waypoint.LabelType.ICON && isDefaultIconId(iconId)) {
-			iconId = iconIdForWorldBlock(pos);
+			String worldIconId = iconIdForWorldBlock(pos);
+			iconId = worldIconId != null && !worldIconId.isBlank() ? worldIconId : DEFAULT_BLOCK_ICON_ID;
 		}
 		Waypoint created = wWaypointsClient.waypointManager.createWaypoint(pos, name, currentColorRgb, iconId, false, Waypoint.Type.NORMAL);
 		created.setColorHsv(currentHueDeg, currentSaturation, currentValue);
@@ -6908,7 +6923,10 @@ private long lastDirtyAtMs;
 						}
 						wWaypointsClient.waypointManager.syncClumpMembersAppearance(waypoint.getId(), waypoint.getColor(), waypoint.getIconId());
 					} else if (isDefaultIconId(currentIconId)) {
-						waypoint.setIconId(iconIdForWorldBlock(waypoint.getPosition()));
+						String worldIconId = iconIdForWorldBlock(waypoint.getPosition());
+						if (worldIconId != null && !worldIconId.isBlank()) {
+							waypoint.setIconId(worldIconId);
+						}
 					}
 				}
 			}
@@ -6933,7 +6951,10 @@ private long lastDirtyAtMs;
 						wWaypointsClient.waypointManager.syncClumpMembersAppearance(selected.getId(), selected.getColor(), selected.getIconId());
 					}
 				} else if (isDefaultIconId(currentIconId)) {
-					selected.setIconId(iconIdForWorldBlock(selected.getPosition()));
+					String worldIconId = iconIdForWorldBlock(selected.getPosition());
+					if (worldIconId != null && !worldIconId.isBlank()) {
+						selected.setIconId(worldIconId);
+					}
 				}
 			}
 			markDirty();
@@ -6948,7 +6969,8 @@ private long lastDirtyAtMs;
 					pos = wWaypointsClient.standingWaypointPos(this.minecraft.player);
 				}
 				if (d != null) {
-					d.iconId = iconIdForWorldBlock(pos);
+					String worldIconId = iconIdForWorldBlock(pos);
+					d.iconId = worldIconId != null && !worldIconId.isBlank() ? worldIconId : DEFAULT_BLOCK_ICON_ID;
 				}
 			}
 		}
@@ -7546,16 +7568,24 @@ private long lastDirtyAtMs;
 		if (worldBlock != null && !worldBlock.isBlank() && (icon == null || icon.iconId == null || icon.iconId.isBlank() || isDefaultIconId(icon.iconId))) {
 			return worldBlock;
 		}
+		if (icon != null && isDefaultIconId(icon.iconId)) {
+			String remembered = rememberedBlockIconId(waypoint);
+			if (remembered != null && !remembered.isBlank()) {
+				return remembered;
+			}
+			return DEFAULT_BLOCK_ICON_ID;
+		}
 		if (icon != null && icon.iconId != null && !icon.iconId.isBlank()) {
 			return icon.iconId;
 		}
-		return DEFAULT_ICON_ID;
+		String remembered = rememberedBlockIconId(waypoint);
+		return remembered != null && !remembered.isBlank() ? remembered : DEFAULT_BLOCK_ICON_ID;
 	}
 
 	private String currentDefaultBlockPreviewIconId() {
 		List<String> defaults = currentDefaultBlockPreviewIconIds();
 		if (defaults.isEmpty()) {
-			return DEFAULT_ICON_ID;
+			return DEFAULT_BLOCK_ICON_ID;
 		}
 		if (defaults.size() == 1) {
 			return defaults.get(0);
@@ -7586,7 +7616,22 @@ private long lastDirtyAtMs;
 			}
 		}
 		if (ids.isEmpty()) {
-			ids.add(DEFAULT_ICON_ID);
+			if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
+				for (Waypoint waypoint : bulkSelection) {
+					String remembered = rememberedBlockIconId(waypoint);
+					if (remembered != null && !remembered.isBlank() && !ids.contains(remembered)) {
+						ids.add(remembered);
+					}
+				}
+			} else {
+				String remembered = rememberedBlockIconId(singleDisplayedStyleTarget());
+				if (remembered != null && !remembered.isBlank()) {
+					ids.add(remembered);
+				}
+			}
+		}
+		if (ids.isEmpty()) {
+			ids.add(DEFAULT_BLOCK_ICON_ID);
 		}
 		return ids;
 	}
@@ -7662,7 +7707,15 @@ private long lastDirtyAtMs;
 				bestCount = entry.getValue();
 			}
 		}
-		return best != null ? best : DEFAULT_ICON_ID;
+		return best;
+	}
+
+	private static String rememberedBlockIconId(Waypoint waypoint) {
+		if (waypoint == null) {
+			return null;
+		}
+		String iconId = waypoint.getIconId();
+		return !WaypointIcons.isDefaultBlockIcon(iconId) ? iconId : null;
 	}
 
 	private void setQuickBlockIconId(String iconId) {
@@ -7699,7 +7752,20 @@ private long lastDirtyAtMs;
 				continue;
 			}
 			icon.source = IconElement.Source.BLOCK;
-			icon.iconId = id;
+			if (isDefaultIconId(id)) {
+				String resolved = target != null ? iconIdForWorldBlock(target.getPosition()) : null;
+				icon.iconId = DEFAULT_BLOCK_ICON_ID;
+				if (resolved != null && !resolved.isBlank()) {
+					target.setIconId(resolved);
+					target.clearPendingBlockIconResolution();
+				} else {
+					target.setPendingBlockIconResolution(true);
+				}
+			} else {
+				icon.iconId = id;
+				target.setIconId(id);
+				target.clearPendingBlockIconResolution();
+			}
 		}
 		saveWaypointCustomStyleChange();
 	}
@@ -7915,6 +7981,9 @@ private long lastDirtyAtMs;
 			if (icon == null) return;
 			if (icon.source == IconElement.Source.BLOCK) {
 				String current = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : currentBlockIconId();
+				if (current == null || current.isBlank()) {
+					current = DEFAULT_BLOCK_ICON_ID;
+				}
 				this.resumeCreateMode = true;
 				this.minecraft.setScreen(new IconPickerScreen(this, id -> setQuickBlockIconId(id), true, current, null));
 			} else if (icon.source == IconElement.Source.CUSTOM) {
@@ -8024,7 +8093,7 @@ private long lastDirtyAtMs;
 
 	private String rowBlockIconId(Waypoint waypoint) {
 		if (waypoint == null) {
-			return DEFAULT_ICON_ID;
+			return DEFAULT_BLOCK_ICON_ID;
 		}
 		IconElement icon = effectiveIconElement(waypoint);
 		String iconId = icon != null ? icon.iconId : null;
@@ -8033,8 +8102,13 @@ private long lastDirtyAtMs;
 			if (worldBlock != null && !worldBlock.isBlank()) {
 				return worldBlock;
 			}
+			String remembered = rememberedBlockIconId(waypoint);
+			if (remembered != null && !remembered.isBlank()) {
+				return remembered;
+			}
+			return DEFAULT_BLOCK_ICON_ID;
 		}
-		return iconId != null && !iconId.isBlank() ? iconId : (waypoint.getIconId() != null && !waypoint.getIconId().isBlank() ? waypoint.getIconId() : DEFAULT_ICON_ID);
+		return iconId;
 	}
 
 	private String rowCustomIconFile(Waypoint waypoint) {
@@ -8160,14 +8234,8 @@ private long lastDirtyAtMs;
 				waypoint.clearSourcePresetId();
 				continue;
 			}
-			LabelComposition currentComp = effectiveStyleComposition(waypoint);
-			LabelComposition nextComp = LabelCompositions.copyWithSourcedFieldsFrom(preset.composition, currentComp);
 			waypoint.setSourcePresetId(preset.id);
-			if (LabelCompositions.equals(nextComp, preset.composition)) {
-				waypoint.clearLabelComposition();
-			} else {
-				waypoint.setLabelComposition(nextComp);
-			}
+			waypoint.setLabelComposition(LabelCompositions.deepCopy(preset.composition));
 			waypoint.clearLabelGlobals();
 			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
 			waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
@@ -9740,7 +9808,10 @@ private long lastDirtyAtMs;
 
 	private String iconIdForWorldBlock(BlockPos pos) {
 		if (pos == null || this.minecraft == null || this.minecraft.level == null) {
-			return DEFAULT_ICON_ID;
+			return null;
+		}
+		if (!this.minecraft.level.hasChunkAt(pos)) {
+			return null;
 		}
 		net.minecraft.world.level.block.state.BlockState state = this.minecraft.level.getBlockState(pos);
 		var fluid = state.getFluidState();
@@ -9756,10 +9827,10 @@ private long lastDirtyAtMs;
 		}
 		net.minecraft.world.item.Item item = state.getBlock().asItem();
 		if (item == null || item == net.minecraft.world.item.Items.AIR) {
-			return com.wwaypoints.client.WaypointIcons.fallbackIconId();
+			return null;
 		}
 		var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
-		return id != null ? id.toString() : DEFAULT_ICON_ID;
+		return id != null ? id.toString() : null;
 	}
 
 	private String iconIdForWorldBlockIgnoringAir(BlockPos pos) {
@@ -9876,7 +9947,8 @@ private long lastDirtyAtMs;
 			: ((!overrideLabelStylist && cfg != null) ? normalizeLabelType(cfg.defaultLabelType) : (d != null ? normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL));
 		String iconId = d != null ? d.iconId : DEFAULT_ICON_ID;
 		if (lt == Waypoint.LabelType.ICON && isDefaultIconId(iconId)) {
-			iconId = iconIdForWorldBlock(pos);
+			String worldIconId = iconIdForWorldBlock(pos);
+			iconId = worldIconId != null && !worldIconId.isBlank() ? worldIconId : DEFAULT_BLOCK_ICON_ID;
 		}
 		Waypoint created = wWaypointsClient.waypointManager.createWaypoint(pos, name, currentColorRgb, iconId, false, Waypoint.Type.NORMAL);
 		created.setColorHsv(currentHueDeg, currentSaturation, currentValue);
@@ -9896,7 +9968,7 @@ private long lastDirtyAtMs;
 				created.setLabelType(Waypoint.LabelType.STYLIST);
 				created.setDisplayMode(Waypoint.DisplayMode.BOTH);
 				IconElement icon = createDraftComposition != null ? createDraftComposition.icon : null;
-				if (icon != null && icon.iconId != null && !icon.iconId.isBlank()) {
+				if (icon != null && icon.iconId != null && !icon.iconId.isBlank() && !isDefaultIconId(icon.iconId)) {
 					created.setIconId(icon.iconId);
 				}
 			}
@@ -11158,8 +11230,13 @@ private long lastDirtyAtMs;
 			if (worldBlock != null && !worldBlock.isBlank()) {
 				return worldBlock;
 			}
+			String remembered = rememberedBlockIconId(waypoint);
+			if (remembered != null && !remembered.isBlank()) {
+				return remembered;
+			}
+			return DEFAULT_BLOCK_ICON_ID;
 		}
-		return iconId != null && !iconId.isBlank() ? iconId : DEFAULT_ICON_ID;
+		return iconId != null && !iconId.isBlank() ? iconId : DEFAULT_BLOCK_ICON_ID;
 	}
 
 	private void renderCustomIconPreview(GuiGraphics guiGraphics, String filename, int x, int y, int boxW, int boxH) {
@@ -14317,25 +14394,9 @@ private long lastDirtyAtMs;
 		protected void init() {
 			this.clearWidgets();
 			Minecraft mc = Minecraft.getInstance();
-			float baseScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 			int actualW = mc.getWindow().getGuiScaledWidth();
 			int actualH = mc.getWindow().getGuiScaledHeight();
-			final float TARGET_W = 980f;
-			final float TARGET_H = 620f;
-			float fitW = (float) actualW / TARGET_W;
-			float fitH = (float) actualH / TARGET_H;
-			float fitScale = Math.min(1.0f, Math.min(fitW, fitH));
-			screenScale = Math.min(baseScale, fitScale);
-			screenScale = Mth.clamp(screenScale, 0.25f, baseScale);
-			// Snap so screenScale * Minecraft GUI scale is a whole number — keeps bitmap text crisp.
-			double actualGuiScale = mc.getWindow().getGuiScale();
-			if (actualGuiScale > 0.0) {
-				int effectivePx = Math.max(1, (int) Math.floor(screenScale * actualGuiScale));
-				float snappedScale = (float) (effectivePx / actualGuiScale);
-				if (snappedScale <= screenScale) {
-					screenScale = snappedScale;
-				}
-			}
+			screenScale = computeMenuScreenScale(mc, wWaypointsClient.getConfig(), actualW, actualH);
 			this.width = Math.max(1, Math.round(actualW / screenScale));
 			this.height = Math.max(1, Math.round(actualH / screenScale));
 

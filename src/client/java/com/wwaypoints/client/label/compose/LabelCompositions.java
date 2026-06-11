@@ -90,7 +90,7 @@ public final class LabelCompositions {
    }
 
    /**
-    * Migrates an older composition to the current schema version. Currently a no-op for v2 — kept
+    * Migrates an older composition to the current schema version. Currently a no-op; kept
     * as a single chokepoint so future schema bumps have one place to land.
     */
    public static LabelComposition migrate(LabelComposition c) {

@@ -7,8 +7,8 @@ import net.fabricmc.api.Environment;
 
 @Environment(EnvType.CLIENT)
 public class LabelComposition {
-   public static final int CURRENT_SCHEMA_VERSION = 2;
-   public int schemaVersion = 2;
+   public static final int CURRENT_SCHEMA_VERSION = 1;
+   public int schemaVersion = 1;
    public List<String> layerOrder = new ArrayList<>(List.of("icon", "text", "distance", "shape"));
    public IconElement icon = null;
    public TextElement text = null;

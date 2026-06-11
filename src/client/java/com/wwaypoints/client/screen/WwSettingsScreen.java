@@ -1148,8 +1148,13 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    private WwSettingsScreen reopenCurrentPage() {
       WwSettingsScreen screen = new WwSettingsScreen(parent);
       screen.page = this.page;
+      screen.lastPage = this.lastPage;
       screen.importSubTab = this.importSubTab;
       screen.windowedMode = this.windowedMode;
+      screen.forceComposerStylist = this.forceComposerStylist;
+      screen.detachedStylistWaypoint = this.detachedStylistWaypoint;
+      screen.detachedStylistOnSave = this.detachedStylistOnSave;
+      screen.specialStylistKind = this.specialStylistKind;
       return screen;
    }
 
@@ -5145,7 +5150,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       }
       if (preset != null) {
          cfg.activeLabelPresetId = preset.id;
-         clearStaleBakedCopies(preset.id, oldComp, oldGlobals);
+         refreshPresetBackedWaypointCopies(preset.id, oldComp, preset.composition, oldGlobals);
       }
       this.composerResetCanvasView();
       this.saveAfterStylistChange();
@@ -5422,14 +5427,8 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       Waypoint waypoint = this.detachedStylistWaypoint;
       WwConfig cfg = wWaypointsClient.getConfig();
       if (waypoint == null || preset == null || cfg == null) return;
-      LabelComposition currentComp = LabelPresetStore.effectiveComposition(waypoint, cfg);
-      LabelComposition nextComp = LabelCompositions.copyWithSourcedFieldsFrom(preset.composition, currentComp);
       waypoint.setSourcePresetId(preset.id);
-      if (LabelCompositions.equals(nextComp, preset.composition)) {
-         waypoint.clearLabelComposition();
-      } else {
-         waypoint.setLabelComposition(nextComp);
-      }
+      waypoint.setLabelComposition(LabelCompositions.deepCopy(preset.composition));
       waypoint.setLabelGlobals(LabelGlobals.copy(preset.globals));
       waypoint.setLabelType(Waypoint.LabelType.STYLIST);
       waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
@@ -5461,7 +5460,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          return false;
       }
       this.activeLabelPreset = LabelPresetStore.findById(preset.id);
-      clearStaleBakedCopies(preset.id, oldComp, oldGlobals);
+      refreshPresetBackedWaypointCopies(preset.id, oldComp, presetComp, oldGlobals);
       waypoint.setSourcePresetId(preset.id);
       waypoint.clearLabelComposition();
       waypoint.clearLabelGlobals();
@@ -5551,7 +5550,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          LabelGlobals oldGlobals = LabelGlobals.copy(preset.globals);
          LabelPresetStore.updatePreset(preset.id, comp, currentLabelGlobalsSnapshot(cfg));
          this.activeLabelPreset = LabelPresetStore.findById(preset.id);
-         clearStaleBakedCopies(preset.id, oldComp, oldGlobals);
+         refreshPresetBackedWaypointCopies(preset.id, oldComp, comp, oldGlobals);
       }
    }
 
@@ -5560,13 +5559,14 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
     * still exactly matches the OLD preset is by definition uncustomized — clear its baked copy so
     * lazy resolution picks up the new preset on next render.
     */
-   private static void clearStaleBakedCopies(String presetId, LabelComposition oldComp, LabelGlobals oldGlobals) {
+   private static void refreshPresetBackedWaypointCopies(String presetId, LabelComposition oldComp, LabelComposition newComp, LabelGlobals oldGlobals) {
       if (presetId == null || wWaypointsClient.waypointManager == null) return;
       boolean changed = false;
       for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
          if (wp == null || !presetId.equals(wp.getSourcePresetId())) continue;
-         if (wp.hasLabelComposition() && LabelCompositions.equals(wp.getLabelComposition(), oldComp)) {
-            wp.clearLabelComposition();
+         LabelComposition wpComp = wp.hasLabelComposition() ? wp.getLabelComposition() : oldComp;
+         if (LabelCompositions.equalsIgnoringSourcedFields(wpComp, oldComp)) {
+            wp.setLabelComposition(LabelCompositions.copyWithSourcedFieldsFrom(newComp, wpComp));
             changed = true;
          }
          if (wp.hasLabelGlobals() && LabelGlobals.equals(wp.getLabelGlobals(), oldGlobals)) {

@@ -10,6 +10,18 @@
 	],
 	"license": "All Rights Reserved",
 	"icon": "assets/wwaypoints/icon.png",
+	"contact": {
+		"homepage": "https://modrinth.com/mod/wwaypoints",
+		"issues": "https://discord.gg/xpWYbftpgk"
+	},
+	"custom": {
+		"modmenu": {
+			"links": {
+				"modmenu.discord": "https://discord.gg/xpWYbftpgk",
+				"modmenu.patreon": "https://www.patreon.com/cw/wSmoothie"
+			}
+		}
+	},
 	"environment": "client",
 	"entrypoints": {
 		"main": [

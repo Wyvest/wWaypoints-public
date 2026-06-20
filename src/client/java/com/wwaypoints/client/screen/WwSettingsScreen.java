@@ -1213,11 +1213,9 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       this.screenScale = Mth.clamp(Math.min(baseScale, fitScale), 0.25F, baseScale);
       double actualGuiScale = mc.getWindow().getGuiScale();
       if (actualGuiScale > 0.0) {
-         int effectivePx = Math.max(1, (int)Math.floor(this.screenScale * actualGuiScale));
+         int effectivePx = Math.max(1, Math.round(this.screenScale * (float)actualGuiScale));
          float snappedScale = (float)(effectivePx / actualGuiScale);
-         if (snappedScale <= this.screenScale) {
-            this.screenScale = snappedScale;
-         }
+         this.screenScale = Mth.clamp(snappedScale, 0.25F, baseScale);
       }
       this.width = Math.max(1, Math.round(actualW / this.screenScale));
       this.height = Math.max(1, Math.round(actualH / this.screenScale));

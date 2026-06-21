@@ -10,6 +10,9 @@ import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.client.WwConfigStorage;
 import com.wwaypoints.client.WwPaths;
 import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.api.settings.WwSettingsPage;
+import com.wwaypoints.api.settings.WwSettingsPageContext;
+import com.wwaypoints.api.settings.WwSettingsPageRegistry;
 import com.wwaypoints.client.label.compose.AngleVisibility;
 import com.wwaypoints.client.label.compose.DistanceElement;
 import com.wwaypoints.client.label.compose.ElementStyle;
@@ -447,13 +450,17 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
    private float composerSnapStartB;
 
    private static List<WwSettingsScreen.SidebarEntry> sidebarEntries() {
-      return List.of(
+      List<WwSettingsScreen.SidebarEntry> entries = new ArrayList<>(List.of(
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.GENERAL, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.KEYBINDS, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.HOPLITE, 0),
          new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.IMPORT, 0)
-      );
+      ));
+      if (WwSettingsPageRegistry.hasPages()) {
+         entries.add(new WwSettingsScreen.SidebarEntry(WwSettingsScreen.Page.WORLD_MAP, 0));
+      }
+      return entries;
    }
 
    private static String sidebarLabelFor(WwSettingsScreen.Page page) {
@@ -465,6 +472,10 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          default -> page.label;
          case HOPLITE -> "Integrations";
          case IMPORT -> "Data";
+         case WORLD_MAP -> {
+            WwSettingsPage settingsPage = WwSettingsPageRegistry.firstPage();
+            yield settingsPage != null ? settingsPage.title().getString() : "World Map";
+         }
       };
    }
 
@@ -476,6 +487,7 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
          case WAYPOINTS -> NAV_WAYPOINTS_ICON;
          case HOPLITE -> NAV_INTEGRATIONS_ICON;
          case IMPORT -> NAV_DATA_ICON;
+         case WORLD_MAP -> NAV_GENERAL_ICON;
          default -> null;
       };
    }
@@ -3730,6 +3742,76 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
             break;
          case IMPORT:
             this.buildImportPage(startY, btnH, rowGap);
+            break;
+         case WORLD_MAP:
+            this.buildWorldMapExtensionPage(startY, btnH, rowGap);
+      }
+   }
+
+   private void buildWorldMapExtensionPage(int startY, int btnH, int rowGap) {
+      List<WwSettingsPage> pages = WwSettingsPageRegistry.pages();
+      if (pages.isEmpty()) {
+         int y = this.addHeader(startY, "World Map");
+         this.searchRowTextAllowed = true;
+         this.addRowText(y, "No world map settings", "Install a compatible world map mod to populate this shared settings page.", this.panelLeft + 14, Math.max(1, this.panelWidth - 28), btnH);
+         this.searchRowTextAllowed = false;
+         return;
+      }
+
+      WwSettingsScreen.ExtensionSettingsContext context = new WwSettingsScreen.ExtensionSettingsContext(startY, btnH, rowGap);
+      for (WwSettingsPage page : pages) {
+         page.build(context);
+      }
+   }
+
+   private final class ExtensionSettingsContext implements WwSettingsPageContext {
+      private int y;
+      private final int rowH;
+      private final int rowGap;
+
+      private ExtensionSettingsContext(int startY, int rowH, int rowGap) {
+         this.y = startY;
+         this.rowH = rowH;
+         this.rowGap = rowGap;
+      }
+
+      public void header(String text) {
+         this.y = WwSettingsScreen.this.addHeader(this.y, text);
+      }
+
+      public void text(String label, String description) {
+         this.y = WwSettingsScreen.this.addSettingRow(this.y, this.rowH, this.rowGap, label, description, null);
+      }
+
+      public void toggle(String label, String description, BooleanSupplier getter, Consumer<Boolean> setter, boolean enabled) {
+         this.y = WwSettingsScreen.this.addToggleRow(this.y, this.rowH, this.rowGap, label, description, getter, setter, enabled);
+      }
+
+      public void intSlider(
+         String label,
+         String description,
+         IntSupplier getter,
+         IntConsumer setter,
+         int min,
+         int max,
+         int step,
+         IntFunction<Component> valueLabel,
+         int defaultValue
+      ) {
+         this.y = WwSettingsScreen.this.addSettingRow(
+            this.y,
+            this.rowH,
+            this.rowGap,
+            label,
+            description,
+            new WwSettingsScreen.RangedIntSlider(0, 0, 10, this.rowH, getter, setter, min, max, step, valueLabel, defaultValue)
+         );
+      }
+
+      public void button(String label, String description, Component buttonLabel, Runnable action, boolean enabled) {
+         GlassyButton button = new GlassyButton(0, 0, 10, this.rowH, buttonLabel, action);
+         button.active = enabled;
+         this.y = WwSettingsScreen.this.addSettingRow(this.y, this.rowH, this.rowGap, label, description, button);
       }
    }
 
@@ -13133,7 +13215,8 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       TEMPLATES("Templates"),
       HOPLITE("Hoplite"),
       HOPLITE_EXTRAS("Extras"),
-      IMPORT("Import / Export");
+      IMPORT("Import / Export"),
+      WORLD_MAP("World Map");
 
       final String label;
 

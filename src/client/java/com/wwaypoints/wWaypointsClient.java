@@ -521,6 +521,16 @@ public class wWaypointsClient implements ClientModInitializer {
 			return null;
 		}
 		try {
+			String saved = mapping.saveString();
+			if (saved != null && !saved.isBlank()) {
+				InputConstants.Key key = InputConstants.getKey(saved);
+				if (key != null) {
+					return key;
+				}
+			}
+		} catch (Throwable ignored) {
+		}
+		try {
 			java.lang.reflect.Field f = KeyMapping.class.getDeclaredField("key");
 			f.setAccessible(true);
 			Object v = f.get(mapping);

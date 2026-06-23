@@ -45,17 +45,6 @@ public final class ImportExportScreen extends Screen {
 	private static final int FORMAT_VERSION = 1;
 	private static volatile Path lastNativeDialogDir;
 
-	private enum TargetMode {
-		CURRENT_WORLD,
-		ALL_WORLDS
-	}
-
-	private record ExportTarget(TargetMode mode, String label) {
-		private boolean isAllWorlds() {
-			return mode == TargetMode.ALL_WORLDS;
-		}
-	}
-
 	private final Screen parent;
 	private ExportTarget exportTarget = new ExportTarget(TargetMode.CURRENT_WORLD, "Current world/server");
 	private List<ExportTarget> exportTargets = List.of();
@@ -105,7 +94,7 @@ public final class ImportExportScreen extends Screen {
 		exportTargets.add(new ExportTarget(TargetMode.ALL_WORLDS, "All worlds/servers"));
 		ExportTarget preferred = exportTargets.getFirst();
 		for (ExportTarget t : exportTargets) {
-			if (t != null && exportTarget != null && t.mode == exportTarget.mode) {
+			if (t != null && exportTarget != null && t.mode() == exportTarget.mode()) {
 				preferred = t;
 				break;
 			}
@@ -141,7 +130,7 @@ public final class ImportExportScreen extends Screen {
 		UiDropdown<ExportTarget> world = new UiDropdown<>(xInner, y, fullW, rowH,
 			exportTargets,
 			exportTarget,
-			t -> t != null ? t.label : "",
+			t -> t != null ? t.label() : "",
 			t -> exportTarget = t != null ? t : exportTargets.getFirst()
 		);
 		addRenderableWidget(world);
@@ -373,34 +362,6 @@ public final class ImportExportScreen extends Screen {
 		return openSwingFileDialog(title, mode, defaultFile);
 	}
 
-	private enum FileDialogPickKind {
-		PICKED,
-		CANCELED,
-		FAILED
-	}
-
-	private record FileDialogPick(FileDialogPickKind kind, Path path) {
-		private static FileDialogPick picked(Path path) {
-			return new FileDialogPick(FileDialogPickKind.PICKED, path);
-		}
-
-		private static FileDialogPick canceled() {
-			return new FileDialogPick(FileDialogPickKind.CANCELED, null);
-		}
-
-		private static FileDialogPick failed() {
-			return new FileDialogPick(FileDialogPickKind.FAILED, null);
-		}
-
-		private boolean isPicked() {
-			return kind == FileDialogPickKind.PICKED && path != null;
-		}
-
-		private boolean isCanceled() {
-			return kind == FileDialogPickKind.CANCELED;
-		}
-	}
-
 	private static FileDialogPick openTinyFileDialog(String title, int mode, String defaultFile) {
 		try {
 			String initialDir = null;
@@ -593,7 +554,7 @@ public final class ImportExportScreen extends Screen {
 				return;
 			}
 			String msg = "This imports several worlds/servers. Continue?";
-			this.minecraft.setScreen(new ImportConfirmScreen(this, msg, () -> {
+			this.minecraft.setScreen(ImportDecisionScreen.confirm(this, msg, () -> {
 				boolean ok = applyImportMultipleWorldsAsStored(root);
 				setStatus(ok ? "Import complete." : "Import failed.");
 				if (this.minecraft != null) {
@@ -611,10 +572,10 @@ public final class ImportExportScreen extends Screen {
 			return;
 		}
 
-		String targetLabel = exportTarget != null && exportTarget.label != null && !exportTarget.label.isBlank()
-			? exportTarget.label
+		String targetLabel = exportTarget != null && exportTarget.label() != null && !exportTarget.label().isBlank()
+			? exportTarget.label()
 			: "current world/server";
-		this.minecraft.setScreen(new ImportChoiceScreen(this,
+		this.minecraft.setScreen(ImportDecisionScreen.choose(this,
 			"Would you like to add to " + targetLabel + " or override it?",
 			"Add to " + targetLabel,
 			"Override " + targetLabel,
@@ -650,8 +611,8 @@ public final class ImportExportScreen extends Screen {
 			}
 			return;
 		}
-		String targetLabel = exportTarget != null && exportTarget.label != null && !exportTarget.label.isBlank()
-			? exportTarget.label
+		String targetLabel = exportTarget != null && exportTarget.label() != null && !exportTarget.label().isBlank()
+			? exportTarget.label()
 			: "current world/server";
 
 		JsonObject dims = world.has("dimensions") && world.get("dimensions").isJsonObject()
@@ -668,7 +629,7 @@ public final class ImportExportScreen extends Screen {
 			return;
 		}
 
-		this.minecraft.setScreen(new ImportChoiceScreen(this,
+		this.minecraft.setScreen(ImportDecisionScreen.choose(this,
 			"Some waypoints will overlap in " + targetLabel + ". What would you like to do?",
 			"Keep Existing",
 			"Override Existing",
@@ -693,11 +654,6 @@ public final class ImportExportScreen extends Screen {
 				}
 			}
 		));
-	}
-
-	enum MergeConflictPolicy {
-		KEEP_CURRENT,
-		OVERRIDE_CONFLICTS
 	}
 
 	private static String defaultExportFileName(ExportTarget target) {
@@ -1292,214 +1248,6 @@ public final class ImportExportScreen extends Screen {
 			}
 		}
 		return out;
-	}
-
-	static final class ImportChoiceScreen extends Screen {
-		private final Screen parent;
-		private final String message;
-		private final String leftLabel;
-		private final String rightLabel;
-		private final String cancelLabel;
-		private final Runnable onLeft;
-		private final Runnable onRight;
-		private final Runnable onCancel;
-		private float screenScale = 1.0f;
-
-		ImportChoiceScreen(Screen parent, String message, String leftLabel, String rightLabel, Runnable onLeft, Runnable onRight, String cancelLabel, Runnable onCancel) {
-			super(Component.literal("wWaypoints"));
-			this.parent = parent;
-			this.message = message != null ? message : "";
-			this.leftLabel = leftLabel != null ? leftLabel : "Left";
-			this.rightLabel = rightLabel != null ? rightLabel : "Right";
-			this.cancelLabel = cancelLabel != null ? cancelLabel : "Cancel";
-			this.onLeft = onLeft;
-			this.onRight = onRight;
-			this.onCancel = onCancel;
-		}
-
-		@Override
-		protected void init() {
-			this.clearWidgets();
-			Minecraft mc = Minecraft.getInstance();
-			screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
-			int actualW = mc.getWindow().getGuiScaledWidth();
-			int actualH = mc.getWindow().getGuiScaledHeight();
-			this.width = Math.max(1, Math.round(actualW / screenScale));
-			this.height = Math.max(1, Math.round(actualH / screenScale));
-
-			int panelW = Math.min(this.width - 24, 520);
-			int pad = 14;
-			int rowH = 20;
-			int panelX = (this.width - panelW) / 2;
-			int panelY = (this.height - 150) / 2;
-
-			int y = panelY + 78;
-			int colGap = 8;
-			int colW = Math.max(80, (panelW - pad * 2 - colGap) / 2);
-			int colX0 = panelX + pad;
-			int colX1 = colX0 + colW + colGap;
-
-			addRenderableWidget(new UiButton(colX0, y, colW, rowH, Component.literal(leftLabel), () -> {
-				if (onLeft != null) onLeft.run();
-			}, true));
-			addRenderableWidget(new UiButton(colX1, y, colW, rowH, Component.literal(rightLabel), () -> {
-				if (onRight != null) onRight.run();
-			}, true));
-			y += rowH + 10;
-			addRenderableWidget(new UiButton(panelX + pad, y, panelW - pad * 2, rowH, Component.literal(cancelLabel), () -> {
-				if (onCancel != null) onCancel.run();
-				else if (mc != null) mc.setScreen(parent);
-			}));
-		}
-
-		@Override
-		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-			if (event != null) {
-				event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-			}
-			return super.mouseClicked(event, doubleClick);
-		}
-
-		@Override
-		public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-			if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
-				if (onCancel != null) {
-					onCancel.run();
-				} else if (this.minecraft != null) {
-					this.minecraft.setScreen(parent);
-				}
-				return true;
-			}
-			return super.keyPressed(event);
-		}
-
-		@Override
-		public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-			int mx = (int) Math.round(mouseX / screenScale);
-			int my = (int) Math.round(mouseY / screenScale);
-			guiGraphics.pose().pushMatrix();
-			guiGraphics.pose().scale(screenScale, screenScale);
-
-			guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
-			int panelW = Math.min(this.width - 24, 520);
-			int panelX = (this.width - panelW) / 2;
-			int panelY = (this.height - 150) / 2;
-			int x0 = panelX - 6;
-			int x1 = panelX + panelW + 6;
-			guiGraphics.fill(x0, panelY - 6, x1, panelY + 150, UiTheme.PANEL_BG);
-			guiGraphics.renderOutline(x0, panelY - 6, x1 - x0, 156, UiTheme.PANEL_BORDER);
-			guiGraphics.fill(x0, panelY - 6, x1, panelY + 18, UiTheme.PANEL_HEADER_BG);
-			guiGraphics.drawCenteredString(this.font, Component.literal("Import"), this.width / 2, panelY - 2, UiTheme.TEXT);
-
-			int textX = panelX + 14;
-			int textY = panelY + 26;
-			int textW = panelW - 28;
-			List<net.minecraft.util.FormattedCharSequence> lines = this.font.split(Component.literal(message), textW);
-			for (int i = 0; i < Math.min(lines.size(), 2); i++) {
-				guiGraphics.drawString(this.font, lines.get(i), textX, textY + i * 12, UiTheme.TEXT_MUTED, false);
-			}
-
-			super.render(guiGraphics, mx, my, partialTick);
-			guiGraphics.pose().popMatrix();
-		}
-	}
-
-	static final class ImportConfirmScreen extends Screen {
-		private final Screen parent;
-		private final String message;
-		private final Runnable onConfirm;
-		private final Runnable onCancel;
-		private float screenScale = 1.0f;
-
-		ImportConfirmScreen(Screen parent, String message, Runnable onConfirm, Runnable onCancel) {
-			super(Component.literal("wWaypoints"));
-			this.parent = parent;
-			this.message = message != null ? message : "";
-			this.onConfirm = onConfirm;
-			this.onCancel = onCancel;
-		}
-
-		@Override
-		protected void init() {
-			this.clearWidgets();
-			Minecraft mc = Minecraft.getInstance();
-			screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
-			int actualW = mc.getWindow().getGuiScaledWidth();
-			int actualH = mc.getWindow().getGuiScaledHeight();
-			this.width = Math.max(1, Math.round(actualW / screenScale));
-			this.height = Math.max(1, Math.round(actualH / screenScale));
-
-			int panelW = Math.min(this.width - 24, 520);
-			int pad = 14;
-			int rowH = 20;
-			int panelX = (this.width - panelW) / 2;
-			int panelY = (this.height - 140) / 2;
-
-			int y = panelY + 86;
-			int colGap = 8;
-			int colW = Math.max(80, (panelW - pad * 2 - colGap) / 2);
-			int colX0 = panelX + pad;
-			int colX1 = colX0 + colW + colGap;
-
-			addRenderableWidget(new UiButton(colX0, y, colW, rowH, Component.literal("Import"), () -> {
-				if (onConfirm != null) onConfirm.run();
-			}, true));
-			addRenderableWidget(new UiButton(colX1, y, colW, rowH, Component.literal("Cancel"), () -> {
-				if (onCancel != null) onCancel.run();
-				else if (mc != null) mc.setScreen(parent);
-			}));
-		}
-
-		@Override
-		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-			if (event != null) {
-				event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-			}
-			return super.mouseClicked(event, doubleClick);
-		}
-
-		@Override
-		public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-			if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
-				if (onCancel != null) {
-					onCancel.run();
-				} else if (this.minecraft != null) {
-					this.minecraft.setScreen(parent);
-				}
-				return true;
-			}
-			return super.keyPressed(event);
-		}
-
-		@Override
-		public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-			int mx = (int) Math.round(mouseX / screenScale);
-			int my = (int) Math.round(mouseY / screenScale);
-			guiGraphics.pose().pushMatrix();
-			guiGraphics.pose().scale(screenScale, screenScale);
-
-			guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
-			int panelW = Math.min(this.width - 24, 520);
-			int panelX = (this.width - panelW) / 2;
-			int panelY = (this.height - 140) / 2;
-			int x0 = panelX - 6;
-			int x1 = panelX + panelW + 6;
-			guiGraphics.fill(x0, panelY - 6, x1, panelY + 140, UiTheme.PANEL_BG);
-			guiGraphics.renderOutline(x0, panelY - 6, x1 - x0, 146, UiTheme.PANEL_BORDER);
-			guiGraphics.fill(x0, panelY - 6, x1, panelY + 18, UiTheme.PANEL_HEADER_BG);
-			guiGraphics.drawCenteredString(this.font, Component.literal("Import"), this.width / 2, panelY - 2, UiTheme.TEXT);
-
-			int textX = panelX + 14;
-			int textY = panelY + 26;
-			int textW = panelW - 28;
-			List<net.minecraft.util.FormattedCharSequence> lines = this.font.split(Component.literal(message), textW);
-			for (int i = 0; i < Math.min(lines.size(), 2); i++) {
-				guiGraphics.drawString(this.font, lines.get(i), textX, textY + i * 12, UiTheme.TEXT_MUTED, false);
-			}
-
-			super.render(guiGraphics, mx, my, partialTick);
-			guiGraphics.pose().popMatrix();
-		}
 	}
 
 	private static String buildExportJson(ExportTarget target) {

@@ -278,7 +278,7 @@ public final class ImportFromWorldScreen extends Screen {
 		}
 
 		String targetLabel = ImportExportScreen.currentWorldOrServerLabel(this.minecraft);
-		this.minecraft.setScreen(new ImportExportScreen.ImportChoiceScreen(
+		this.minecraft.setScreen(ImportDecisionScreen.choose(
 			this,
 			"Would you like to add to " + targetLabel + " or override it?",
 			"Add to " + targetLabel,
@@ -317,26 +317,26 @@ public final class ImportFromWorldScreen extends Screen {
 			: new JsonObject();
 		boolean hasOverlaps = ImportExportScreen.hasAnyOverlapsWithCurrentWorld(dims, currentWorldId);
 		if (!hasOverlaps) {
-			int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, ImportExportScreen.MergeConflictPolicy.KEEP_CURRENT);
+			int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
 			setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 			this.minecraft.setScreen(this);
 			return;
 		}
 
 		String targetLabel = ImportExportScreen.currentWorldOrServerLabel(this.minecraft);
-		this.minecraft.setScreen(new ImportExportScreen.ImportChoiceScreen(this,
+		this.minecraft.setScreen(ImportDecisionScreen.choose(this,
 			"Some waypoints will overlap in " + targetLabel + ". What would you like to do?",
 			"Keep Existing",
 			"Override Existing",
 			() -> {
-				int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, ImportExportScreen.MergeConflictPolicy.KEEP_CURRENT);
+				int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
 				setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
 					this.minecraft.setScreen(this);
 				}
 			},
 			() -> {
-				int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, ImportExportScreen.MergeConflictPolicy.OVERRIDE_CONFLICTS);
+				int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.OVERRIDE_CONFLICTS);
 				setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
 					this.minecraft.setScreen(this);

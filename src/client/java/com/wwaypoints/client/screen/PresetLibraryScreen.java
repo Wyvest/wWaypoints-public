@@ -310,16 +310,19 @@ public final class PresetLibraryScreen extends Screen {
 				registerMyPresetRowWidget(captured, visible);
 				addRenderableWidget(visible);
 			}
-			addRenderableWidget(new MyPresetViewportCover());
+			addRenderableWidget(new RenderCallbackWidget(panelX, panelY + HEADER_H, panelW, panelH - HEADER_H,
+				(graphics, mouseX, mouseY, delta) -> renderMyPresetReservedZoneCovers(graphics)));
 		}
 
 		initFooterButtons();
 		if (createModalOpen) {
-			addRenderableWidget(new CreateFromModalCover());
+			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
+				(graphics, mouseX, mouseY, delta) -> renderCreateFromView(graphics, renderMouseX, renderMouseY)));
 			initCreateFromNameField();
 		}
 		if (importModalOpen) {
-			addRenderableWidget(new ImportModalCover());
+			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
+				(graphics, mouseX, mouseY, delta) -> renderImportModal(graphics, renderMouseX, renderMouseY)));
 		}
 	}
 
@@ -2089,74 +2092,9 @@ public final class PresetLibraryScreen extends Screen {
 	) {
 	}
 
-	private static final class OffsetEditBox extends EditBox {
-		private final int textYOffset;
 
-		private OffsetEditBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height, Component message, int textYOffset) {
-			super(font, x, y, width, height, message);
-			this.textYOffset = textYOffset;
-		}
 
-		@Override
-		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-			if (guiGraphics != null && textYOffset != 0) {
-				guiGraphics.pose().pushMatrix();
-				guiGraphics.pose().translate(0.0F, textYOffset);
-				super.renderWidget(guiGraphics, mouseX, mouseY, delta);
-				guiGraphics.pose().popMatrix();
-			} else {
-				super.renderWidget(guiGraphics, mouseX, mouseY, delta);
-			}
-		}
-	}
 
-	private final class MyPresetViewportCover extends AbstractWidget {
-		private MyPresetViewportCover() {
-			super(panelX, panelY + HEADER_H, panelW, panelH - HEADER_H, Component.empty());
-			this.active = false;
-		}
-
-		@Override
-		public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-			renderMyPresetReservedZoneCovers(g);
-		}
-
-		@Override
-		protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {
-		}
-	}
-
-	private final class CreateFromModalCover extends AbstractWidget {
-		private CreateFromModalCover() {
-			super(panelX, panelY, panelW, panelH, Component.empty());
-			this.active = false;
-		}
-
-		@Override
-		protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-			renderCreateFromView(g, renderMouseX, renderMouseY);
-		}
-
-		@Override
-		protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {
-		}
-	}
-
-	private final class ImportModalCover extends AbstractWidget {
-		private ImportModalCover() {
-			super(panelX, panelY, panelW, panelH, Component.empty());
-			this.active = false;
-		}
-
-		@Override
-		protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-			renderImportModal(g, renderMouseX, renderMouseY);
-		}
-
-		@Override
-		protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {
-		}
-	}
 
 	private final class CreateNameEditBox extends EditBox {
 		private CreateNameEditBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height, Component message) {
@@ -2182,93 +2120,6 @@ public final class PresetLibraryScreen extends Screen {
 		}
 	}
 
-	private static final class PresetActionButton extends net.minecraft.client.gui.components.AbstractWidget {
-		private final Identifier icon;
-		private final Runnable onPress;
-		private final boolean danger;
-		private boolean pressedVisual;
-		private int clipTop = Integer.MIN_VALUE;
-		private int clipBottom = Integer.MAX_VALUE;
-
-		private PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger) {
-			super(x, y, width, height, label != null ? label : Component.empty());
-			this.icon = icon;
-			this.onPress = onPress;
-			this.danger = danger;
-		}
-
-		private void setVerticalClip(int top, int bottom) {
-			this.clipTop = top;
-			this.clipBottom = bottom;
-		}
-
-		private void clearVerticalClip() {
-			this.clipTop = Integer.MIN_VALUE;
-			this.clipBottom = Integer.MAX_VALUE;
-		}
-
-		@Override
-		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-			if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && event.y() >= this.clipTop && event.y() <= this.clipBottom) {
-				this.pressedVisual = true;
-				Minecraft mc = Minecraft.getInstance();
-				if (mc != null) {
-					this.playDownSound(mc.getSoundManager());
-				}
-				if (this.onPress != null) {
-					this.onPress.run();
-				}
-				return true;
-			}
-			return super.mouseClicked(event, doubleClick);
-		}
-
-		@Override
-		public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-			if (event != null && event.button() == 0) {
-				this.pressedVisual = false;
-			}
-			return super.mouseReleased(event);
-		}
-
-		@Override
-		protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-			int x = this.getX();
-			int y = this.getY();
-			int w = this.getWidth();
-			int h = this.getHeight();
-			int bg = !this.active ? UiTheme.CONTROL_BG_DISABLED : (this.pressedVisual && this.isHovered ? 0x60303030 : (this.isHovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG));
-			int border = this.danger
-				? (this.isHovered && this.active ? 0xFFFF5555 : 0xB0AA3333)
-				: (this.isHovered && this.active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
-			int textColor = this.danger ? (this.active ? 0xFFFF6666 : 0xFF7A4D4D) : (this.active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
-			int iconTint = this.danger ? (this.active ? 0xFFFF6666 : 0xFF7A4D4D) : (this.active ? 0xFFE8EEF6 : 0xFF6D7680);
-			g.fill(x, y, x + w, y + h, bg);
-			g.renderOutline(x, y, w, h, border);
-			g.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
-			if (this.icon != null) {
-				int iconSize = 16;
-				int ix = x + 10;
-				int iy = y + (h - iconSize) / 2;
-				g.blit(RenderPipelines.GUI_TEXTURED, this.icon, ix, iy, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, iconTint);
-			}
-			Minecraft mc = Minecraft.getInstance();
-			if (mc != null) {
-				String label = this.getMessage() != null ? this.getMessage().getString() : "";
-				int textX = x + 32;
-				int maxW = Math.max(0, x + w - 7 - textX);
-				if (mc.font.width(label) > maxW && maxW > mc.font.width("...")) {
-					label = mc.font.plainSubstrByWidth(label, maxW - mc.font.width("...")) + "...";
-				}
-				g.drawString(mc.font, Component.literal(label), textX, y + Math.max(0, (h - mc.font.lineHeight) / 2) + 1, textColor, false);
-			}
-		}
-
-		@Override
-		protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {
-			out.add(net.minecraft.client.gui.narration.NarratedElementType.TITLE, this.getMessage());
-		}
-	}
 
 	@Override
 	public boolean isPauseScreen() {

@@ -1,26 +1,26 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.util.Mth;
 
-final class WwAnimations {
+final class UiAnimations {
 	static final OpenProfile DEFAULT_ALL_OPEN_PROFILE = new OpenProfile("Balanced", 220L, 0.940F, 8.0F, 0.010F, Curve.OUT_QUART);
 
-	private WwAnimations() {
+	private UiAnimations() {
 	}
 
-	static WwConfig.UiAnimationMode mode() {
-		WwConfig cfg = wWaypointsClient.getConfig();
-		return cfg != null && cfg.uiAnimationMode != null ? cfg.uiAnimationMode : WwConfig.UiAnimationMode.ALL;
+	static ModConfig.UiAnimationMode mode() {
+		ModConfig cfg = wWaypointsClient.getConfig();
+		return cfg != null && cfg.uiAnimationMode != null ? cfg.uiAnimationMode : ModConfig.UiAnimationMode.ALL;
 	}
 
 	static boolean all() {
-		return mode() == WwConfig.UiAnimationMode.ALL;
+		return mode() == ModConfig.UiAnimationMode.ALL;
 	}
 
 	static boolean enabled() {
-		return mode() != WwConfig.UiAnimationMode.NONE;
+		return mode() != ModConfig.UiAnimationMode.NONE;
 	}
 
 	static float progress(long startedAtMs, long durationMs) {

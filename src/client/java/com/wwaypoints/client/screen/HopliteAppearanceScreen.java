@@ -2,8 +2,8 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
-import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -51,10 +51,10 @@ public final class HopliteAppearanceScreen extends Screen {
 		this.kind = kind != null ? kind : Kind.SUPPLY_DROP;
 	}
 
-	private WwConfig.HopliteAppearance appearance() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+	private ModConfig.HopliteAppearance appearance() {
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
-			return new WwConfig.HopliteAppearance();
+			return new ModConfig.HopliteAppearance();
 		}
 		return switch (kind) {
 			case AUTO_PICK -> cfg.hopliteAutoPickAppearance;
@@ -68,11 +68,11 @@ public final class HopliteAppearanceScreen extends Screen {
 		this.clearWidgets();
 		sections.clear();
 		rowTexts.clear();
-		GlassyDropdown.closeAnyMenu();
-		WwConfig.HopliteAppearance a = appearance();
+		UiDropdown.closeAnyMenu();
+		ModConfig.HopliteAppearance a = appearance();
 
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -119,7 +119,7 @@ public final class HopliteAppearanceScreen extends Screen {
 		boolean blockEnabled = !forceLabelOnly && dmValue.includesBlock();
 
 		if (!forceLabelOnly) {
-			var displayMode = new GlassyDropdown<>(0, 0, 10, rowH,
+			var displayMode = new UiDropdown<>(0, 0, 10, rowH,
 				List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY),
 				dmValue,
 				v -> switch (v) {
@@ -142,7 +142,7 @@ public final class HopliteAppearanceScreen extends Screen {
 
 		if (labelEnabled) {
 			Waypoint.LabelType ltValue = (a.labelType != null && a.labelType != Waypoint.LabelType.NONE) ? a.labelType : Waypoint.LabelType.INITIAL;
-			var labelType = new GlassyDropdown<>(0, 0, 10, rowH,
+			var labelType = new UiDropdown<>(0, 0, 10, rowH,
 				List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL),
 				ltValue,
 				v -> switch (v) {
@@ -164,13 +164,13 @@ public final class HopliteAppearanceScreen extends Screen {
 				AbstractWidget iconButton = new IconPickerRowWidget(0, 0, 10, rowH, Component.empty(), () -> {
 					if (this.minecraft == null) return;
 					this.minecraft.setScreen(new IconPickerScreen(this, id -> {
-						WwConfig.HopliteAppearance ap = appearance();
+						ModConfig.HopliteAppearance ap = appearance();
 						ap.iconId = id;
 						wWaypointsClient.saveConfig();
 						this.minecraft.setScreen(this);
 					}, true, null));
 				}, () -> {
-					WwConfig.HopliteAppearance ap = appearance();
+					ModConfig.HopliteAppearance ap = appearance();
 					return ap.iconId != null && !ap.iconId.isBlank() ? ap.iconId : "minecraft:grass_block";
 				});
 				y = addSettingRow(y, rowH, gap, labelX, labelW, "Icon", "Only used when Label type is Icon.", iconButton, controlX, controlW);
@@ -188,12 +188,12 @@ public final class HopliteAppearanceScreen extends Screen {
 
 			y += sectionGap;
 			sections.add(new Section(y - 12, "Color"));
-			WwConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : WwConfig.DefaultColorRule.FIXED;
-			if (crValue == WwConfig.DefaultColorRule.INHERIT) {
-				crValue = WwConfig.DefaultColorRule.FIXED;
+			ModConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : ModConfig.DefaultColorRule.FIXED;
+			if (crValue == ModConfig.DefaultColorRule.INHERIT) {
+				crValue = ModConfig.DefaultColorRule.FIXED;
 			}
-			var colorRule = new GlassyDropdown<>(0, 0, 10, rowH,
-				List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM),
+			var colorRule = new UiDropdown<>(0, 0, 10, rowH,
+				List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM),
 				crValue,
 				v -> switch (v) {
 					case FIXED -> "Fixed";
@@ -201,18 +201,18 @@ public final class HopliteAppearanceScreen extends Screen {
 					case INHERIT -> "Fixed";
 				},
 				v -> {
-					a.colorRule = (v == WwConfig.DefaultColorRule.INHERIT) ? WwConfig.DefaultColorRule.FIXED : v;
+					a.colorRule = (v == ModConfig.DefaultColorRule.INHERIT) ? ModConfig.DefaultColorRule.FIXED : v;
 					wWaypointsClient.saveConfig();
 					init();
 				}
 			);
 			y = addSettingRow(y, rowH, gap, labelX, labelW, "Color rule", null, colorRule, controlX, controlW);
 
-			if (crValue == WwConfig.DefaultColorRule.FIXED) {
+			if (crValue == ModConfig.DefaultColorRule.FIXED) {
 				Runnable openPicker = () -> {
 					if (this.minecraft == null) return;
 					this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), a.fixedColorRgb, rgb -> {
-						WwConfig.HopliteAppearance ap = appearance();
+						ModConfig.HopliteAppearance ap = appearance();
 						ap.fixedColorRgb = rgb;
 						wWaypointsClient.saveConfig();
 					}));
@@ -223,7 +223,7 @@ public final class HopliteAppearanceScreen extends Screen {
 				int swX = controlX + controlW - sw;
 				int pickW = Math.max(60, controlW - sw - 6);
 				String hex = String.format(Locale.ROOT, "#%06X", a.fixedColorRgb & 0xFFFFFF);
-				GlassyButton pick = new GlassyButton(controlX, y, pickW, rowH, Component.literal(hex), openPicker);
+				UiButton pick = new UiButton(controlX, y, pickW, rowH, Component.literal(hex), openPicker);
 				ColorSwatchButton swatch = new ColorSwatchButton(swX, y + (rowH - sw) / 2, sw, () -> a.fixedColorRgb, openPicker);
 				addRenderableWidget(pick);
 				addRenderableWidget(swatch);
@@ -252,7 +252,7 @@ public final class HopliteAppearanceScreen extends Screen {
 
 			float defStart = (float) com.wwaypoints.client.WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
 			float defEnd = (float) com.wwaypoints.client.WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
-			GlassyRangeSlider fadeRange = new GlassyRangeSlider(0, 0, 10, rowH,
+			UiRangeSlider fadeRange = new UiRangeSlider(0, 0, 10, rowH,
 				0.0f,
 				10.0f,
 				0.1f,
@@ -276,13 +276,13 @@ public final class HopliteAppearanceScreen extends Screen {
 			y += sectionGap;
 			sections.add(new Section(y - 12, "Properties"));
 
-			GlassyIntSlider limit = new GlassyIntSlider(0, 0, 10, rowH,
+			UiIntSlider limit = new UiIntSlider(0, 0, 10, rowH,
 				() -> {
-					WwConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = wWaypointsClient.getConfig();
 					return cfg != null ? cfg.deathWaypointLimit : 8;
 				},
 				v -> {
-					WwConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = wWaypointsClient.getConfig();
 					if (cfg == null) return;
 					cfg.deathWaypointLimit = v;
 					wWaypointsClient.saveConfig();
@@ -307,11 +307,11 @@ public final class HopliteAppearanceScreen extends Screen {
 				"Delete on arrival",
 				"When ON, death waypoints delete automatically when you return.",
 				() -> {
-					WwConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = wWaypointsClient.getConfig();
 					return cfg == null || cfg.deathWaypointDeleteOnArrivalDefault == null || cfg.deathWaypointDeleteOnArrivalDefault;
 				},
 				v -> {
-					WwConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = wWaypointsClient.getConfig();
 					if (cfg == null) return;
 					cfg.deathWaypointDeleteOnArrivalDefault = v;
 					wWaypointsClient.saveConfig();
@@ -321,12 +321,12 @@ public final class HopliteAppearanceScreen extends Screen {
 		} else {
 			y += sectionGap;
 			sections.add(new Section(y - 12, "Color"));
-			WwConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : WwConfig.DefaultColorRule.FIXED;
-			if (crValue == WwConfig.DefaultColorRule.INHERIT) {
-				crValue = WwConfig.DefaultColorRule.FIXED;
+			ModConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : ModConfig.DefaultColorRule.FIXED;
+			if (crValue == ModConfig.DefaultColorRule.INHERIT) {
+				crValue = ModConfig.DefaultColorRule.FIXED;
 			}
-			var colorRule = new GlassyDropdown<>(0, 0, 10, rowH,
-				List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM),
+			var colorRule = new UiDropdown<>(0, 0, 10, rowH,
+				List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM),
 				crValue,
 				v -> switch (v) {
 					case FIXED -> "Fixed";
@@ -334,18 +334,18 @@ public final class HopliteAppearanceScreen extends Screen {
 					case INHERIT -> "Fixed";
 				},
 				v -> {
-					a.colorRule = (v == WwConfig.DefaultColorRule.INHERIT) ? WwConfig.DefaultColorRule.FIXED : v;
+					a.colorRule = (v == ModConfig.DefaultColorRule.INHERIT) ? ModConfig.DefaultColorRule.FIXED : v;
 					wWaypointsClient.saveConfig();
 					init();
 				}
 			);
 			y = addSettingRow(y, rowH, gap, labelX, labelW, "Color rule", null, colorRule, controlX, controlW);
 
-			if (crValue == WwConfig.DefaultColorRule.FIXED) {
+			if (crValue == ModConfig.DefaultColorRule.FIXED) {
 				Runnable openPicker = () -> {
 					if (this.minecraft == null) return;
 					this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), a.fixedColorRgb, rgb -> {
-						WwConfig.HopliteAppearance ap = appearance();
+						ModConfig.HopliteAppearance ap = appearance();
 						ap.fixedColorRgb = rgb;
 						wWaypointsClient.saveConfig();
 					}));
@@ -356,7 +356,7 @@ public final class HopliteAppearanceScreen extends Screen {
 				int swX = controlX + controlW - sw;
 				int pickW = Math.max(60, controlW - sw - 6);
 				String hex = String.format(Locale.ROOT, "#%06X", a.fixedColorRgb & 0xFFFFFF);
-				GlassyButton pick = new GlassyButton(controlX, y, pickW, rowH, Component.literal(hex), openPicker);
+				UiButton pick = new UiButton(controlX, y, pickW, rowH, Component.literal(hex), openPicker);
 				ColorSwatchButton swatch = new ColorSwatchButton(swX, y + (rowH - sw) / 2, sw, () -> a.fixedColorRgb, openPicker);
 				addRenderableWidget(pick);
 				addRenderableWidget(swatch);
@@ -389,7 +389,7 @@ public final class HopliteAppearanceScreen extends Screen {
 			float defEnd = (float) (kind == Kind.SUPPLY_DROP
 				? com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS
 				: com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS);
-			GlassyRangeSlider fadeRange = new GlassyRangeSlider(0, 0, 10, rowH,
+			UiRangeSlider fadeRange = new UiRangeSlider(0, 0, 10, rowH,
 				0.0f,
 				10.0f,
 				0.1f,
@@ -437,7 +437,7 @@ public final class HopliteAppearanceScreen extends Screen {
 					? "When ON, auto pick waypoints delete automatically when you arrive."
 					: "When ON, supply drop waypoints delete automatically when you arrive.",
 				() -> {
-					WwConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = wWaypointsClient.getConfig();
 					if (cfg == null) return true;
 					if (kind == Kind.AUTO_PICK) {
 						return cfg.hopliteAutoPickDeleteOnArrivalDefault == null || cfg.hopliteAutoPickDeleteOnArrivalDefault;
@@ -445,7 +445,7 @@ public final class HopliteAppearanceScreen extends Screen {
 					return cfg.hopliteSupplyDropDeleteOnArrivalDefault == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault;
 				},
 				v -> {
-					WwConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = wWaypointsClient.getConfig();
 					if (cfg == null) return;
 					if (kind == Kind.AUTO_PICK) {
 						cfg.hopliteAutoPickDeleteOnArrivalDefault = v;
@@ -481,27 +481,27 @@ public final class HopliteAppearanceScreen extends Screen {
 		}
 
 		int backY = panelY + panelH - pad - rowH;
-		GlassyButton back = new GlassyButton(panelX + panelW - pad - 90, backY, 90, rowH, Component.literal("Back"), () -> {
+		UiButton back = new UiButton(panelX + panelW - pad - 90, backY, 90, rowH, Component.literal("Back"), () -> {
 			if (this.minecraft != null) {
 				this.minecraft.setScreen(parent);
 			}
 		});
 		addRenderableWidget(back);
 
-		GlassyButton reset = new GlassyButton(panelX + pad, backY, 110, rowH, Component.literal("Reset page"), () -> {
-			WwConfig cfg = wWaypointsClient.getConfig();
+		UiButton reset = new UiButton(panelX + pad, backY, 110, rowH, Component.literal("Reset page"), () -> {
+			ModConfig cfg = wWaypointsClient.getConfig();
 			if (cfg == null) {
 				return;
 			}
 			if (kind == Kind.AUTO_PICK) {
-				cfg.hopliteAutoPickAppearance = WwConfig.defaultHopliteAutoPickAppearance();
+				cfg.hopliteAutoPickAppearance = ModConfig.defaultHopliteAutoPickAppearance();
 				cfg.hopliteAutoPickDeleteOnArrivalDefault = true;
 			} else if (kind == Kind.DEATH) {
-				cfg.deathWaypointAppearance = WwConfig.defaultDeathWaypointAppearance();
+				cfg.deathWaypointAppearance = ModConfig.defaultDeathWaypointAppearance();
 				cfg.deathWaypointDeleteOnArrivalDefault = true;
 				cfg.deathWaypointLimit = 8;
 			} else {
-				cfg.hopliteSupplyDropAppearance = WwConfig.defaultHopliteSupplyDropAppearance();
+				cfg.hopliteSupplyDropAppearance = ModConfig.defaultHopliteSupplyDropAppearance();
 				cfg.hopliteSupplyDropDeleteOnArrivalDefault = true;
 			}
 			wWaypointsClient.saveConfig();
@@ -516,32 +516,32 @@ public final class HopliteAppearanceScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
+		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
 		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, GlassyTheme.TEXT);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
 		for (Section s : sections) {
-			guiGraphics.drawString(this.font, Component.literal(s.label), panelX + 14, s.y, GlassyTheme.ACCENT, false);
+			guiGraphics.drawString(this.font, Component.literal(s.label), panelX + 14, s.y, UiTheme.ACCENT, false);
 		}
 
 		for (RowText row : rowTexts) {
 			String label = fitRowText(row.label, row.w);
-			guiGraphics.drawString(this.font, Component.literal(label), row.x, row.y + 2, GlassyTheme.TEXT, false);
+			guiGraphics.drawString(this.font, Component.literal(label), row.x, row.y + 2, UiTheme.TEXT, false);
 			if (row.description != null && !row.description.isBlank()) {
 				List<FormattedCharSequence> descriptionLines = wrapDescriptionLines(row.description, row.w);
 				int ty = row.y + 12;
 				for (FormattedCharSequence line : descriptionLines) {
-					guiGraphics.drawString(this.font, line, row.x, ty, GlassyTheme.TEXT_SUBTLE, false);
+					guiGraphics.drawString(this.font, line, row.x, ty, UiTheme.TEXT_SUBTLE, false);
 					ty += this.font.lineHeight + 1;
 				}
 			}
 		}
 
 		super.render(guiGraphics, mx, my, partialTick);
-		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
 	}
 
@@ -549,7 +549,7 @@ public final class HopliteAppearanceScreen extends Screen {
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		if (GlassyDropdown.handleGlobalClick(scaled)) {
+		if (UiDropdown.handleGlobalClick(scaled)) {
 			return true;
 		}
 		return super.mouseClicked(scaled, doubleClick);
@@ -573,7 +573,7 @@ public final class HopliteAppearanceScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
-		if (GlassyDropdown.handleGlobalScroll(mx, my, deltaY)) {
+		if (UiDropdown.handleGlobalScroll(mx, my, deltaY)) {
 			return true;
 		}
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
@@ -581,8 +581,8 @@ public final class HopliteAppearanceScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
-			GlassyDropdown.closeAnyMenu();
+		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
+			UiDropdown.closeAnyMenu();
 			return true;
 		}
 		return super.keyPressed(event);
@@ -670,7 +670,7 @@ public final class HopliteAppearanceScreen extends Screen {
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
 		int toggleX = controlX + controlW - toggleW;
-		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+		UiToggle toggle = new UiToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
 		toggle.active = enabled;
 		addRenderableWidget(toggle);
 		addRowText(y, labelX, labelW, label, description);
@@ -715,15 +715,15 @@ public final class HopliteAppearanceScreen extends Screen {
 			int w = getWidth();
 			int h = getHeight();
 
-			WwUiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, pressedVisual, active);
+			UiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, pressedVisual, active);
 
 			// Right caret segment.
 			int segW = 26;
 			int segX = x + w - segW;
-			guiGraphics.fill(segX - 1, y + 1, segX, y + h - 1, WwUiStyle.SEGMENT_DIVIDER);
+			guiGraphics.fill(segX - 1, y + 1, segX, y + h - 1, UiStyle.SEGMENT_DIVIDER);
 			guiGraphics.fill(segX, y, x + w, y + h, 0x18000000);
 			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, 0x18FFFFFF);
-			WwUiStyle.drawDropdownCaret(guiGraphics, segX, y, segW, h, active);
+			UiStyle.drawDropdownCaret(guiGraphics, segX, y, segW, h, active);
 
 			// Icon + text.
 			int iconX = x + 10;
@@ -748,7 +748,7 @@ public final class HopliteAppearanceScreen extends Screen {
 			} else {
 				s = font.plainSubstrByWidth(s, textW);
 			}
-			int color = active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE;
+			int color = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
 			guiGraphics.drawString(font, Component.literal(s), textX, y + (h - 8) / 2, color, false);
 		}
 

@@ -64,7 +64,7 @@ public final class WaypointColors {
 	}
 
 	private static Path getPath() {
-		return WwPaths.configDir().resolve("colors").resolve("waypoint_menu_palettes.json");
+		return ModPaths.configDir().resolve("colors").resolve("waypoint_menu_palettes.json");
 	}
 
 	public static synchronized List<Entry> waypointPreset() {

@@ -14,7 +14,7 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 
 @Environment(EnvType.CLIENT)
-public final class GlassyTextureButton extends AbstractWidget {
+public final class UiTextureButton extends AbstractWidget {
    private final Runnable onPress;
    private final Supplier<Identifier> textureSupplier;
    private final int textureSize;
@@ -24,7 +24,7 @@ public final class GlassyTextureButton extends AbstractWidget {
    private int clipTop = Integer.MIN_VALUE;
    private int clipBottom = Integer.MAX_VALUE;
 
-   public GlassyTextureButton(
+   public UiTextureButton(
       int x, int y, int w, int h, Component accessibleLabel, Supplier<Identifier> textureSupplier, int textureSize, int iconPadding, Runnable onPress
    ) {
       super(x, y, w, h, (Component)(accessibleLabel != null ? accessibleLabel : Component.empty()));
@@ -34,7 +34,7 @@ public final class GlassyTextureButton extends AbstractWidget {
       this.iconPadding = Math.max(0, iconPadding);
    }
 
-   public GlassyTextureButton withAccentSquare() {
+   public UiTextureButton withAccentSquare() {
       this.accentSquare = true;
       return this;
    }

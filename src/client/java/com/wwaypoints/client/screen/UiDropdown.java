@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
-public final class GlassyDropdown<T> extends AbstractWidget {
+public final class UiDropdown<T> extends AbstractWidget {
 	private static OpenMenu<?> openMenu;
 	private static OpenMenu<?> renderedMenu;
 	private static float menuVisualProgress;
@@ -38,18 +38,18 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 	private String headerLabelOverride;
 
 	/** Optional: invoked when the user double-clicks the dropdown's header (instead of opening the menu). */
-	public GlassyDropdown<T> onHeaderDoubleClick(Runnable handler) {
+	public UiDropdown<T> onHeaderDoubleClick(Runnable handler) {
 		this.headerDoubleClickHandler = handler;
 		return this;
 	}
 
-	public GlassyDropdown<T> showHeaderIcon(boolean show) {
+	public UiDropdown<T> showHeaderIcon(boolean show) {
 		this.showHeaderIcon = show;
 		return this;
 	}
 
 	private record OpenMenu<T>(
-		GlassyDropdown<T> owner,
+		UiDropdown<T> owner,
 		int x,
 		int y,
 		int w,
@@ -57,11 +57,11 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		int scrollRow
 	) {}
 
-	public GlassyDropdown(int x, int y, int w, int h, List<T> values, T initialValue, Function<T, String> labeler, java.util.function.Consumer<T> onChanged) {
+	public UiDropdown(int x, int y, int w, int h, List<T> values, T initialValue, Function<T, String> labeler, java.util.function.Consumer<T> onChanged) {
 		this(x, y, w, h, values, initialValue, labeler, null, onChanged, Style.DEFAULT);
 	}
 
-	public GlassyDropdown(
+	public UiDropdown(
 		int x,
 		int y,
 		int w,
@@ -75,7 +75,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		this(x, y, w, h, values, initialValue, labeler, null, onChanged, style);
 	}
 
-	public GlassyDropdown(
+	public UiDropdown(
 		int x,
 		int y,
 		int w,
@@ -89,7 +89,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		this(x, y, w, h, values, initialValue, labeler, iconer, onChanged, Style.DEFAULT);
 	}
 
-	public GlassyDropdown(
+	public UiDropdown(
 		int x,
 		int y,
 		int w,
@@ -218,7 +218,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 
 		@SuppressWarnings("unchecked")
 		OpenMenu<Object> menu = (OpenMenu<Object>) openMenu;
-		GlassyDropdown<Object> owner = menu.owner;
+		UiDropdown<Object> owner = menu.owner;
 		if (owner == null) {
 			closeAnyMenu();
 			return false;
@@ -270,7 +270,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 
 		@SuppressWarnings("unchecked")
 		OpenMenu<Object> menu = (OpenMenu<Object>) openMenu;
-		GlassyDropdown<Object> owner = menu.owner;
+		UiDropdown<Object> owner = menu.owner;
 		if (owner == null) {
 			closeAnyMenu();
 			return true;
@@ -302,7 +302,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		guiGraphics.pose().pushMatrix();
 		@SuppressWarnings("unchecked")
 		OpenMenu<Object> menu = (OpenMenu<Object>) (openMenu != null ? openMenu : renderedMenu);
-		GlassyDropdown<Object> owner = menu.owner;
+		UiDropdown<Object> owner = menu.owner;
 		if (owner == null) {
 			openMenu = null;
 			renderedMenu = null;
@@ -325,7 +325,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		guiGraphics.pose().translate(0.0f, slideY);
 		guiGraphics.fill(x, y, x + w, y + h, multiplyAlpha(0xE0101010, 0.76f + 0.24f * reveal));
 		guiGraphics.fill(x + 1, y + 1, x + w - 1, y + 2, multiplyAlpha(0x30FFFFFF, 0.45f + 0.35f * reveal));
-		guiGraphics.renderOutline(x, y, w, h, multiplyAlpha(GlassyTheme.PANEL_BORDER_STRONG, 0.65f + 0.35f * reveal));
+		guiGraphics.renderOutline(x, y, w, h, multiplyAlpha(UiTheme.PANEL_BORDER_STRONG, 0.65f + 0.35f * reveal));
 
 		Minecraft mc = Minecraft.getInstance();
 		int textYPad = Math.max(0, (menu.rowH - mc.font.lineHeight) / 2);
@@ -340,10 +340,10 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 			boolean hovered = mouseX >= x && mouseX <= x + w && hoverMouseY >= rowY && hoverMouseY <= rowY + menu.rowH;
 			boolean selected = Objects.equals(v, owner.value);
 			if (selected) {
-				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, multiplyAlpha(GlassyTheme.ROW_SELECTED_BG, 0.60f + 0.40f * reveal));
-				guiGraphics.fill(x + 1, rowY, x + 3, rowY + menu.rowH, multiplyAlpha(GlassyTheme.ROW_SELECTED_STRIP, 0.80f + 0.20f * reveal));
+				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, multiplyAlpha(UiTheme.ROW_SELECTED_BG, 0.60f + 0.40f * reveal));
+				guiGraphics.fill(x + 1, rowY, x + 3, rowY + menu.rowH, multiplyAlpha(UiTheme.ROW_SELECTED_STRIP, 0.80f + 0.20f * reveal));
 			} else if (hovered) {
-				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, multiplyAlpha(GlassyTheme.ROW_HOVER_BG, 0.55f + 0.45f * reveal));
+				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, multiplyAlpha(UiTheme.ROW_HOVER_BG, 0.55f + 0.45f * reveal));
 			}
 			ItemStack icon = owner.iconFor(v);
 			int textX = x + 8;
@@ -355,7 +355,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 				textX = x + 24;
 			}
 			String text = owner.labelFor(v);
-			guiGraphics.drawString(mc.font, Component.literal(text), textX, rowY + textYPad, multiplyAlpha(GlassyTheme.TEXT, 0.55f + 0.45f * reveal), false);
+			guiGraphics.drawString(mc.font, Component.literal(text), textX, rowY + textYPad, multiplyAlpha(UiTheme.TEXT, 0.55f + 0.45f * reveal), false);
 			rowY += menu.rowH;
 		}
 
@@ -375,16 +375,16 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 
 	private static int menuVisibleRows(OpenMenu<?> menu) {
 		int max = 10;
-		GlassyDropdown<?> owner = menu.owner;
+		UiDropdown<?> owner = menu.owner;
 		int size = owner != null ? owner.values.size() : 0;
 		return Math.min(max, size);
 	}
 
 	private static int menuWidth(OpenMenu<?> menu) {
-		GlassyDropdown<?> owner = menu.owner;
+		UiDropdown<?> owner = menu.owner;
 		if (owner == null) return menu.w;
 		@SuppressWarnings("unchecked")
-		GlassyDropdown<Object> typed = (GlassyDropdown<Object>) owner;
+		UiDropdown<Object> typed = (UiDropdown<Object>) owner;
 		Minecraft mc = Minecraft.getInstance();
 		int w = menu.w;
 		for (Object v : owner.values) {
@@ -424,7 +424,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		float openVisual = visualOpenAmount(this);
 
 		if (style == Style.EMBEDDED_ROW) {
-			WwUiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, openVisual > 0.0f, active);
+			UiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, openVisual > 0.0f, active);
 			guiGraphics.fill(x, y, x + w, y + h, active ? 0x26000000 : 0x18000000);
 			guiGraphics.renderOutline(x, y, w, h, active ? 0x35FFFFFF : 0x20FFFFFF);
 
@@ -452,21 +452,21 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, lerpArgb(0x18FFFFFF, 0x32FFFFFF, openVisual * 0.40f));
 			drawDropdownCaret(guiGraphics, segX, y, segW, h, active, openVisual);
 			int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
-			guiGraphics.drawString(mc.font, Component.literal(label), labelX, textY, active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(mc.font, Component.literal(label), labelX, textY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
 			return;
 		}
 
 		int bg;
 		if (!active) {
-			bg = GlassyTheme.CONTROL_BG_DISABLED;
+			bg = UiTheme.CONTROL_BG_DISABLED;
 		} else if (isHovered) {
-			bg = GlassyTheme.CONTROL_BG_HOVER;
+			bg = UiTheme.CONTROL_BG_HOVER;
 		} else {
-			bg = GlassyTheme.CONTROL_BG;
+			bg = UiTheme.CONTROL_BG;
 		}
-		int border = isHovered && active ? GlassyTheme.CONTROL_BORDER_HOVER : GlassyTheme.CONTROL_BORDER;
-		bg = lerpArgb(bg, GlassyTheme.CONTROL_BG_STRONG, openVisual * 0.28f);
-		border = lerpArgb(border, GlassyTheme.ACCENT_DIM, openVisual * 0.65f);
+		int border = isHovered && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
+		bg = lerpArgb(bg, UiTheme.CONTROL_BG_STRONG, openVisual * 0.28f);
+		border = lerpArgb(border, UiTheme.ACCENT_DIM, openVisual * 0.65f);
 		guiGraphics.fill(x, y, x + w, y + h, bg);
 		guiGraphics.renderOutline(x, y, w, h, border);
 
@@ -489,7 +489,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 			label = mc.font.plainSubstrByWidth(label, maxW - mc.font.width("…")) + "…";
 		}
 		int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
-		guiGraphics.drawString(mc.font, Component.literal(label), x + 6 + iconPad, textY, active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
+		guiGraphics.drawString(mc.font, Component.literal(label), x + 6 + iconPad, textY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
 
 		drawDropdownCaret(guiGraphics, x + w - 13, y, 10, h, active, openVisual);
 	}
@@ -500,13 +500,13 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 			renderedMenu = menu;
 		}
 		if (restarting) {
-			menuVisualProgress = WwAnimations.enabled() ? 0.0f : 1.0f;
+			menuVisualProgress = UiAnimations.enabled() ? 0.0f : 1.0f;
 		}
 		menuAnimLastMillis = System.currentTimeMillis();
 	}
 
 	private static void closeOpenMenuWithAnimationSetting() {
-		if (WwAnimations.enabled()) {
+		if (UiAnimations.enabled()) {
 			animateCloseMenu();
 		} else {
 			closeAnyMenu();
@@ -529,7 +529,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		float deltaMs = Math.max(0L, now - menuAnimLastMillis);
 		menuAnimLastMillis = now;
 		float target = openMenu != null ? 1.0f : 0.0f;
-		if (!WwAnimations.enabled()) {
+		if (!UiAnimations.enabled()) {
 			menuVisualProgress = target;
 			if (openMenu != null) {
 				renderedMenu = openMenu;
@@ -554,7 +554,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		}
 	}
 
-	private static float visualOpenAmount(GlassyDropdown<?> dropdown) {
+	private static float visualOpenAmount(UiDropdown<?> dropdown) {
 		if (openMenu != null && openMenu.owner == dropdown) {
 			return easedMenuProgress();
 		}
@@ -604,7 +604,7 @@ public final class GlassyDropdown<T> extends AbstractWidget {
 		}
 		openAmount = Mth.clamp(openAmount, 0.0f, 1.0f);
 		int caret = active
-			? lerpArgb(0xCCFFFFFF, GlassyTheme.ACCENT, openAmount * 0.30f)
+			? lerpArgb(0xCCFFFFFF, UiTheme.ACCENT, openAmount * 0.30f)
 			: 0x55FFFFFF;
 		int cx = x + w / 2;
 		int cy = y + h / 2 + Math.round(openAmount * 0.6f);

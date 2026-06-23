@@ -52,11 +52,11 @@ public class WaypointStorage {
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {}
 
-	public record WorldLocation(WwPaths.WorldKind kind, String safeName) {
+	public record WorldLocation(ModPaths.WorldKind kind, String safeName) {
 		public WorldLocation {
-			if (kind == null) kind = WwPaths.WorldKind.SINGLEPLAYER;
+			if (kind == null) kind = ModPaths.WorldKind.SINGLEPLAYER;
 			if (safeName == null || safeName.isBlank()) safeName = "default";
-			safeName = WwPaths.sanitizeForFilename(safeName);
+			safeName = ModPaths.sanitizeForFilename(safeName);
 		}
 	}
 
@@ -109,35 +109,35 @@ public class WaypointStorage {
 	}
 
 	private static Path getLegacyPath(String worldId) {
-		return WwPaths.baseDir().resolve(worldId + ".json");
+		return ModPaths.baseDir().resolve(worldId + ".json");
 	}
 
 	public static Path getPath(String worldId, DimensionKey dimension) {
 		DimensionKey dim = dimension != null ? dimension : DimensionKey.OVERWORLD;
 		WorldLocation loc = activeLocation;
 		if (loc != null) {
-			return WwPaths.worldDir(loc.kind(), loc.safeName()).resolve(WwPaths.dimensionFileName(dim.id));
+			return ModPaths.worldDir(loc.kind(), loc.safeName()).resolve(ModPaths.dimensionFileName(dim.id));
 		}
-		Path dir = WwPaths.worldsDir().resolve(worldId);
+		Path dir = ModPaths.worldsDir().resolve(worldId);
 		return dir.resolve(dim.fileName);
 	}
 
 	public static Path getPathForDimensionId(String worldId, String dimensionId) {
 		WorldLocation loc = activeLocation;
 		if (loc != null) {
-			return WwPaths.worldDir(loc.kind(), loc.safeName()).resolve(WwPaths.dimensionFileName(dimensionId));
+			return ModPaths.worldDir(loc.kind(), loc.safeName()).resolve(ModPaths.dimensionFileName(dimensionId));
 		}
 		DimensionKey dim = DimensionKey.fromId(dimensionId);
 		if (dim.id.equals(dimensionId)) {
 			return getPath(worldId, dim);
 		}
-		return WwPaths.worldsDir().resolve(worldId).resolve(WwPaths.dimensionFileName(dimensionId));
+		return ModPaths.worldsDir().resolve(worldId).resolve(ModPaths.dimensionFileName(dimensionId));
 	}
 
 	public static List<String> listDimensionIdsForActiveLocation() {
 		WorldLocation loc = activeLocation;
 		if (loc == null) return List.of();
-		Path dir = WwPaths.worldDir(loc.kind(), loc.safeName());
+		Path dir = ModPaths.worldDir(loc.kind(), loc.safeName());
 		if (!Files.isDirectory(dir)) return List.of();
 		List<String> out = new ArrayList<>();
 		try (java.util.stream.Stream<Path> stream = Files.list(dir)) {
@@ -161,12 +161,12 @@ public class WaypointStorage {
 	}
 
 	private static Path getLegacyWorldDirPath(String worldId, DimensionKey dimension) {
-		Path dir = WwPaths.baseDir().resolve(worldId);
+		Path dir = ModPaths.baseDir().resolve(worldId);
 		return dir.resolve(dimension != null ? dimension.fileName : DimensionKey.OVERWORLD.fileName);
 	}
 
 	private static Path getLegacyWorldsPath(String worldId, DimensionKey dimension) {
-		Path dir = WwPaths.worldsDir().resolve(worldId);
+		Path dir = ModPaths.worldsDir().resolve(worldId);
 		return dir.resolve(dimension != null ? dimension.fileName : DimensionKey.OVERWORLD.fileName);
 	}
 
@@ -174,8 +174,8 @@ public class WaypointStorage {
 		if (worldId == null || worldId.isBlank()) {
 			return;
 		}
-		Path legacyDir = WwPaths.baseDir().resolve(worldId);
-		Path newDir = WwPaths.worldsDir().resolve(worldId);
+		Path legacyDir = ModPaths.baseDir().resolve(worldId);
+		Path newDir = ModPaths.worldsDir().resolve(worldId);
 		if (!Files.exists(legacyDir) || Files.exists(newDir)) {
 			return;
 		}
@@ -273,11 +273,11 @@ public class WaypointStorage {
 		migrateLegacyWorldFolderIfNeeded(fromWorldId);
 		migrateLegacyToOverworldIfNeeded(fromWorldId);
 
-		Path srcDir = WwPaths.worldsDir().resolve(fromWorldId);
+		Path srcDir = ModPaths.worldsDir().resolve(fromWorldId);
 		if (!Files.exists(srcDir)) {
 			return;
 		}
-		Path dstDir = WwPaths.worldsDir().resolve(toWorldId);
+		Path dstDir = ModPaths.worldsDir().resolve(toWorldId);
 		try {
 			Files.createDirectories(dstDir);
 		} catch (IOException ignored) {
@@ -1035,7 +1035,7 @@ public class WaypointStorage {
 			return legacyColorLabelsOverrideForTests;
 		}
 		try {
-			WwConfig cfg = com.wwaypoints.wWaypointsClient.getConfig();
+			ModConfig cfg = com.wwaypoints.wWaypointsClient.getConfig();
 			if (cfg != null && cfg.legacyColorLabelsForPresetMigration != null) {
 				return cfg.legacyColorLabelsForPresetMigration;
 			}
@@ -1293,7 +1293,7 @@ public class WaypointStorage {
 		Set<String> foldedFolderIds,
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {
-		WwSaveMigration.ensureOldDataBackupIfNeeded();
+		SaveMigration.ensureOldDataBackupIfNeeded();
 		try {
 			Files.createDirectories(path.getParent());
 		} catch (IOException ignored) {}

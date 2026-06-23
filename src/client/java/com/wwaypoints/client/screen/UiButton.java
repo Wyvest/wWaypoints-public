@@ -6,7 +6,7 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 
-public final class GlassyButton extends AbstractWidget {
+public final class UiButton extends AbstractWidget {
 	public enum Style {
 		DEFAULT,
 		PRIMARY,
@@ -18,15 +18,15 @@ public final class GlassyButton extends AbstractWidget {
 	private final Style style;
 	private boolean pressedVisual;
 
-	public GlassyButton(int x, int y, int w, int h, Component message, Runnable onPress) {
+	public UiButton(int x, int y, int w, int h, Component message, Runnable onPress) {
 		this(x, y, w, h, message, onPress, false);
 	}
 
-	public GlassyButton(int x, int y, int w, int h, Component message, Runnable onPress, boolean strong) {
+	public UiButton(int x, int y, int w, int h, Component message, Runnable onPress, boolean strong) {
 		this(x, y, w, h, message, onPress, strong, Style.DEFAULT);
 	}
 
-	public GlassyButton(int x, int y, int w, int h, Component message, Runnable onPress, boolean strong, Style style) {
+	public UiButton(int x, int y, int w, int h, Component message, Runnable onPress, boolean strong, Style style) {
 		super(x, y, w, h, message != null ? message : Component.empty());
 		this.onPress = onPress;
 		this.strong = strong;
@@ -63,8 +63,8 @@ public final class GlassyButton extends AbstractWidget {
 		int bg;
 		int border;
 		if (!active) {
-			bg = GlassyTheme.CONTROL_BG_DISABLED;
-			border = strong ? GlassyTheme.CONTROL_BORDER_STRONG : GlassyTheme.CONTROL_BORDER;
+			bg = UiTheme.CONTROL_BG_DISABLED;
+			border = strong ? UiTheme.CONTROL_BORDER_STRONG : UiTheme.CONTROL_BORDER;
 		} else if (pressedVisual && isHovered) {
 			bg = styleBgPressed();
 			border = styleBorderHover();
@@ -97,13 +97,13 @@ public final class GlassyButton extends AbstractWidget {
 		int textY = y + Math.max(0, (h - font.lineHeight) / 2) + (onOffToggle ? 4 : 2);
 
 		if (font.width(msg) <= maxW) {
-			int baseColor = active ? 0xFFFFFFFF : GlassyTheme.TEXT_SUBTLE;
+			int baseColor = active ? 0xFFFFFFFF : UiTheme.TEXT_SUBTLE;
 			guiGraphics.drawCenteredString(font, msg, x + w / 2, textY, baseColor);
 			return;
 		}
 
 		// Fallback truncation path for overlong labels. This loses per-span styles, but preserves layout.
-		int color = active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE;
+		int color = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
 		String s = msg.getString();
 		String ellipsis = "…";
 		if (font.width(s) > maxW && maxW > font.width(ellipsis)) {
@@ -121,7 +121,7 @@ public final class GlassyButton extends AbstractWidget {
 		return switch (style) {
 			case PRIMARY -> strong ? 0x7A2F4A72 : 0x60304058;
 			case DANGER -> strong ? 0x7A3A2020 : 0x60382020;
-			default -> strong ? 0x70303030 : GlassyTheme.CONTROL_BG;
+			default -> strong ? 0x70303030 : UiTheme.CONTROL_BG;
 		};
 	}
 
@@ -129,7 +129,7 @@ public final class GlassyButton extends AbstractWidget {
 		return switch (style) {
 			case PRIMARY -> strong ? 0x8C3A5A86 : 0x703A4A72;
 			case DANGER -> strong ? 0x8C4A2424 : 0x70402020;
-			default -> strong ? 0x8A404040 : GlassyTheme.CONTROL_BG_HOVER;
+			default -> strong ? 0x8A404040 : UiTheme.CONTROL_BG_HOVER;
 		};
 	}
 
@@ -145,7 +145,7 @@ public final class GlassyButton extends AbstractWidget {
 		return switch (style) {
 			case PRIMARY -> 0x4069B0FF;
 			case DANGER -> 0x40FF6B6B;
-			default -> strong ? 0x45FFFFFF : GlassyTheme.CONTROL_BORDER;
+			default -> strong ? 0x45FFFFFF : UiTheme.CONTROL_BORDER;
 		};
 	}
 
@@ -153,7 +153,7 @@ public final class GlassyButton extends AbstractWidget {
 		return switch (style) {
 			case PRIMARY -> 0x8069B0FF;
 			case DANGER -> 0x80FF6B6B;
-			default -> strong ? 0x70FFFFFF : GlassyTheme.CONTROL_BORDER_HOVER;
+			default -> strong ? 0x70FFFFFF : UiTheme.CONTROL_BORDER_HOVER;
 		};
 	}
 }

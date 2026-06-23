@@ -10,13 +10,13 @@ import net.minecraft.network.chat.Component;
 
 import java.util.function.Supplier;
 
-public final class GlassyIconButton extends AbstractWidget {
+public final class UiIconButton extends AbstractWidget {
 	private final Runnable onPress;
 	private final Supplier<String> iconIdSupplier;
 	private final Supplier<Component> labelSupplier;
 	private boolean pressedVisual;
 
-	public GlassyIconButton(int x, int y, int w, int h, Runnable onPress, Supplier<String> iconIdSupplier, Supplier<Component> labelSupplier) {
+	public UiIconButton(int x, int y, int w, int h, Runnable onPress, Supplier<String> iconIdSupplier, Supplier<Component> labelSupplier) {
 		super(x, y, w, h, Component.empty());
 		this.onPress = onPress;
 		this.iconIdSupplier = iconIdSupplier;
@@ -52,15 +52,15 @@ public final class GlassyIconButton extends AbstractWidget {
 
 		int bg;
 		if (!active) {
-			bg = GlassyTheme.CONTROL_BG_DISABLED;
+			bg = UiTheme.CONTROL_BG_DISABLED;
 		} else if (pressedVisual && isHovered) {
 			bg = 0x60202020;
 		} else if (isHovered) {
-			bg = GlassyTheme.CONTROL_BG_HOVER;
+			bg = UiTheme.CONTROL_BG_HOVER;
 		} else {
-			bg = GlassyTheme.CONTROL_BG;
+			bg = UiTheme.CONTROL_BG;
 		}
-		int border = isHovered && active ? GlassyTheme.CONTROL_BORDER_HOVER : GlassyTheme.CONTROL_BORDER;
+		int border = isHovered && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
 		guiGraphics.fill(x, y, x + w, y + h, bg);
 		guiGraphics.renderOutline(x, y, w, h, border);
 		guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
@@ -90,7 +90,7 @@ public final class GlassyIconButton extends AbstractWidget {
 			s = mc.font.plainSubstrByWidth(s, maxW - mc.font.width(ellipsis)) + ellipsis;
 		}
 		int textY = y + Math.max(0, (h - mc.font.lineHeight) / 2);
-		guiGraphics.drawString(mc.font, Component.literal(s), textX, textY, active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
+		guiGraphics.drawString(mc.font, Component.literal(s), textX, textY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
 	}
 
 	@Override

@@ -1,7 +1,7 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -26,9 +26,9 @@ public final class ToggleSneakConfigScreen extends Screen {
 	private int panelW;
 	private int panelH;
 
-	private GlassyToggle sneakKeybindOverridesToggle;
-	private GlassyDropdown<WwConfig.ToggleSneakIndicatorMode> toggleSneakIndicatorDropdown;
-	private GlassyButton toggleSneakKeybindButton;
+	private UiToggle sneakKeybindOverridesToggle;
+	private UiDropdown<ModConfig.ToggleSneakIndicatorMode> toggleSneakIndicatorDropdown;
+	private UiButton toggleSneakKeybindButton;
 	private boolean capturingToggleSneakKeybind;
 
 	public ToggleSneakConfigScreen(Screen parent) {
@@ -40,7 +40,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -51,7 +51,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
 
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
 			return;
 		}
@@ -67,7 +67,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		int controlX = x + w - controlW;
 		int toggleX = controlX + controlW - toggleW;
 
-		sneakKeybindOverridesToggle = new GlassyToggle(
+		sneakKeybindOverridesToggle = new UiToggle(
 			toggleX,
 			y + (ROW_H - toggleH) / 2,
 			toggleW,
@@ -81,24 +81,24 @@ public final class ToggleSneakConfigScreen extends Screen {
 		addRenderableWidget(sneakKeybindOverridesToggle);
 		y += ROW_H + GAP + 16;
 
-		toggleSneakIndicatorDropdown = new GlassyDropdown<>(
+		toggleSneakIndicatorDropdown = new UiDropdown<>(
 			controlX,
 			y,
 			controlW,
 			ROW_H,
-			List.of(WwConfig.ToggleSneakIndicatorMode.OFF, WwConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING, WwConfig.ToggleSneakIndicatorMode.ALWAYS),
-			cfg.toggleSneakIndicatorMode != null ? cfg.toggleSneakIndicatorMode : WwConfig.ToggleSneakIndicatorMode.OFF,
+			List.of(ModConfig.ToggleSneakIndicatorMode.OFF, ModConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING, ModConfig.ToggleSneakIndicatorMode.ALWAYS),
+			cfg.toggleSneakIndicatorMode != null ? cfg.toggleSneakIndicatorMode : ModConfig.ToggleSneakIndicatorMode.OFF,
 			ToggleSneakConfigScreen::indicatorLabel,
 			v -> {
-				cfg.toggleSneakIndicatorMode = v != null ? v : WwConfig.ToggleSneakIndicatorMode.OFF;
-				cfg.crawlToggleSneakIndicator = cfg.toggleSneakIndicatorMode != WwConfig.ToggleSneakIndicatorMode.OFF;
+				cfg.toggleSneakIndicatorMode = v != null ? v : ModConfig.ToggleSneakIndicatorMode.OFF;
+				cfg.crawlToggleSneakIndicator = cfg.toggleSneakIndicatorMode != ModConfig.ToggleSneakIndicatorMode.OFF;
 				wWaypointsClient.saveConfig();
 			}
 		);
 		addRenderableWidget(toggleSneakIndicatorDropdown);
 		y += ROW_H + GAP + 16;
 
-		toggleSneakKeybindButton = new GlassyButton(
+		toggleSneakKeybindButton = new UiButton(
 			controlX,
 			y,
 			controlW,
@@ -109,7 +109,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		addRenderableWidget(toggleSneakKeybindButton);
 
 		int doneW = 90;
-		GlassyButton done = new GlassyButton(panelX + panelW - PAD - doneW, panelY + panelH - PAD - ROW_H, doneW, ROW_H, Component.literal("Done"), this::closeScreen);
+		UiButton done = new UiButton(panelX + panelW - PAD - doneW, panelY + panelH - PAD - ROW_H, doneW, ROW_H, Component.literal("Done"), this::closeScreen);
 		addRenderableWidget(done);
 	}
 
@@ -120,7 +120,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 60;
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
@@ -129,10 +129,10 @@ public final class ToggleSneakConfigScreen extends Screen {
 		int y0 = panelY - 6;
 		int x1 = panelX + panelW + 6;
 		int y1 = panelY + panelH + 6;
-		guiGraphics.fill(x0, y0, x1, y1, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, GlassyTheme.PANEL_BORDER);
-		guiGraphics.fill(x0, y0, x1, panelY + HEADER_H, GlassyTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, GlassyTheme.TEXT);
+		guiGraphics.fill(x0, y0, x1, y1, UiTheme.PANEL_BG);
+		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(x0, y0, x1, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
 		int x = panelX + PAD;
 		int y = panelY + HEADER_H + PAD;
@@ -169,17 +169,17 @@ public final class ToggleSneakConfigScreen extends Screen {
 		);
 
 		super.render(guiGraphics, mouseX, mouseY, delta);
-		GlassyDropdown.renderGlobalMenu(guiGraphics, mouseX, mouseY);
+		UiDropdown.renderGlobalMenu(guiGraphics, mouseX, mouseY);
 		guiGraphics.pose().popMatrix();
 	}
 
 	private void drawSettingText(GuiGraphics g, int x, int y, int w, String title, String desc) {
-		g.drawString(this.font, Component.literal(title), x, y + 6, GlassyTheme.TEXT, false);
+		g.drawString(this.font, Component.literal(title), x, y + 6, UiTheme.TEXT, false);
 		if (desc != null && !desc.isBlank()) {
 			int dy = y + 20;
 			var lines = this.font.split(Component.literal(desc), w);
 			for (var line : lines) {
-				g.drawString(this.font, line, x, dy, GlassyTheme.TEXT_SUBTLE, false);
+				g.drawString(this.font, line, x, dy, UiTheme.TEXT_SUBTLE, false);
 				dy += 10;
 			}
 		}
@@ -187,8 +187,8 @@ public final class ToggleSneakConfigScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
-			GlassyDropdown.closeAnyMenu();
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
+			UiDropdown.closeAnyMenu();
 			return true;
 		}
 		if (capturingToggleSneakKeybind) {
@@ -231,7 +231,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		if (event != null) {
 			event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
 		}
-		if (GlassyDropdown.handleGlobalClick(event)) {
+		if (UiDropdown.handleGlobalClick(event)) {
 			return true;
 		}
 		if (capturingToggleSneakKeybind && event != null) {
@@ -260,7 +260,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
-		if (GlassyDropdown.handleGlobalScroll(mouseX / screenScale, mouseY / screenScale, deltaY)) {
+		if (UiDropdown.handleGlobalScroll(mouseX / screenScale, mouseY / screenScale, deltaY)) {
 			return true;
 		}
 		return super.mouseScrolled(mouseX / screenScale, mouseY / screenScale, deltaX, deltaY);
@@ -300,8 +300,8 @@ public final class ToggleSneakConfigScreen extends Screen {
 		return wWaypointsClient.getKeybindDisplayLabel(wWaypointsClient.getToggleSneakKey());
 	}
 
-	private static String indicatorLabel(WwConfig.ToggleSneakIndicatorMode mode) {
-		return switch (mode != null ? mode : WwConfig.ToggleSneakIndicatorMode.OFF) {
+	private static String indicatorLabel(ModConfig.ToggleSneakIndicatorMode mode) {
+		return switch (mode != null ? mode : ModConfig.ToggleSneakIndicatorMode.OFF) {
 			case OFF -> "Off";
 			case WHEN_CRAWLING -> "When Crawling";
 			case ALWAYS -> "Always";

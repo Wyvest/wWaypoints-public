@@ -1,7 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.Waypoint;
-import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -36,7 +36,7 @@ public final class DefaultsTypeScreen extends Screen {
 
 	private CycleButton<Waypoint.DisplayMode> displayMode;
 	private CycleButton<Waypoint.LabelType> labelType;
-	private CycleButton<WwConfig.DefaultColorRule> colorRule;
+	private CycleButton<ModConfig.DefaultColorRule> colorRule;
 	private EditBox fixedColor;
 	private Button showDistance;
 	private Button blockThroughWalls;
@@ -53,10 +53,10 @@ public final class DefaultsTypeScreen extends Screen {
 		this.kind = kind != null ? kind : Kind.SINGLE_WAYPOINT;
 	}
 
-	private WwConfig.TypeDefaults defaults() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+	private ModConfig.TypeDefaults defaults() {
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
-			return new WwConfig.TypeDefaults();
+			return new ModConfig.TypeDefaults();
 		}
 		return switch (kind) {
 			case SINGLE_WAYPOINT -> cfg.singleWaypointDefaults;
@@ -68,8 +68,8 @@ public final class DefaultsTypeScreen extends Screen {
 	@Override
 	protected void init() {
 		this.clearWidgets();
-		WwConfig cfg = wWaypointsClient.getConfig();
-		WwConfig.TypeDefaults d = defaults();
+		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig.TypeDefaults d = defaults();
 
 		int w = Math.min(this.width - 16, 420);
 		int x = (this.width - w) / 2;
@@ -100,8 +100,8 @@ public final class DefaultsTypeScreen extends Screen {
 		addRenderableWidget(labelType);
 		y += btnH + gap;
 
-		CycleButton.Builder<WwConfig.DefaultColorRule> crBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.colorRule != null ? d.colorRule : WwConfig.DefaultColorRule.RANDOM);
-		crBuilder.withValues(List.of(WwConfig.DefaultColorRule.FIXED, WwConfig.DefaultColorRule.RANDOM));
+		CycleButton.Builder<ModConfig.DefaultColorRule> crBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.colorRule != null ? d.colorRule : ModConfig.DefaultColorRule.RANDOM);
+		crBuilder.withValues(List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM));
 		colorRule = crBuilder.create(x, y, w, btnH, Component.literal("Color Rule"), (b, v) -> {
 			d.colorRule = v;
 			wWaypointsClient.saveConfig();
@@ -122,7 +122,7 @@ public final class DefaultsTypeScreen extends Screen {
 				wWaypointsClient.saveConfig();
 			}
 		});
-		fixedColor.visible = d.colorRule == WwConfig.DefaultColorRule.FIXED;
+		fixedColor.visible = d.colorRule == ModConfig.DefaultColorRule.FIXED;
 		fixedColor.active = fixedColor.visible;
 		addRenderableWidget(fixedColor);
 		y += btnH + gap;
@@ -146,7 +146,7 @@ public final class DefaultsTypeScreen extends Screen {
 		if (kind == Kind.CLUMP) {
 			boolean on = cfg != null && cfg.clumpEditDefault;
 			clumpEditDefault = Button.builder(Component.literal(onOff("Edit clumps by default", on)), b -> {
-				WwConfig c = wWaypointsClient.getConfig();
+				ModConfig c = wWaypointsClient.getConfig();
 				c.clumpEditDefault = !c.clumpEditDefault;
 				b.setMessage(Component.literal(onOff("Edit clumps by default", c.clumpEditDefault)));
 				wWaypointsClient.saveConfig();

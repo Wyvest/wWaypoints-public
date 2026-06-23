@@ -8,9 +8,9 @@ import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.FolderData;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointWorldRenderer;
-import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.WwConfigStorage;
-import com.wwaypoints.client.WwPaths;
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.ConfigStorage;
+import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaypointIcons;
@@ -99,7 +99,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static String sessionInitialRemoteAddress;
 	private static String sessionActiveRemoteAddress;
 	private static boolean menuDimensionOverrideActive;
-	private static WwConfig config;
+	private static ModConfig config;
 	private static KeyMapping createWaypointKey;
 	private static KeyMapping openWaypointMenuKey;
 	private static KeyMapping openWaypointSettingsKey;
@@ -353,25 +353,25 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static float lastGreyV = Float.NaN;
 
 	public static int pickNewWaypointColor(Waypoint.Type type) {
-		WwConfig cfg = getConfig();
-		WwConfig.RandomColorsMode mode = cfg != null && cfg.randomColorsMode != null ? cfg.randomColorsMode : WwConfig.RandomColorsMode.ON;
+		ModConfig cfg = getConfig();
+		ModConfig.RandomColorsMode mode = cfg != null && cfg.randomColorsMode != null ? cfg.randomColorsMode : ModConfig.RandomColorsMode.ON;
 		boolean isClump = type == Waypoint.Type.CLUMP;
-		if (mode == WwConfig.RandomColorsMode.OFF) {
+		if (mode == ModConfig.RandomColorsMode.OFF) {
 			if (!isClump) {
 				return userDefaultSingleColor(cfg);
 			}
 			return pickOffModeClumpGrey();
 		}
-		if (mode == WwConfig.RandomColorsMode.CLUMPS_ONLY && !isClump) {
+		if (mode == ModConfig.RandomColorsMode.CLUMPS_ONLY && !isClump) {
 			return userDefaultSingleColor(cfg);
 		}
-		if (mode == WwConfig.RandomColorsMode.CLUMPS_ONLY && isClump) {
+		if (mode == ModConfig.RandomColorsMode.CLUMPS_ONLY && isClump) {
 			return pickClumpsOnlyClumpColor();
 		}
 		return pickOnModeColor(isClump);
 	}
 
-	private static int userDefaultSingleColor(WwConfig cfg) {
+	private static int userDefaultSingleColor(ModConfig cfg) {
 		if (cfg == null) {
 			return DEFAULT_NORMAL_COLOR;
 		}
@@ -459,7 +459,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void tickToggleSneakKeybindOverrides(Minecraft client) {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		boolean enabled = cfg != null && cfg.toggleSneakImprovements && cfg.sneakKeybindOverrides;
 
 		boolean physicalSneakDown = isPhysicalSneakKeyDown(client);
@@ -561,18 +561,18 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (guiGraphics == null || !toggleSneakEnabled) {
 			return;
 		}
-		WwConfig cfg = getConfig();
-		WwConfig.ToggleSneakIndicatorMode indicatorMode = cfg != null && cfg.toggleSneakIndicatorMode != null
+		ModConfig cfg = getConfig();
+		ModConfig.ToggleSneakIndicatorMode indicatorMode = cfg != null && cfg.toggleSneakIndicatorMode != null
 			? cfg.toggleSneakIndicatorMode
-			: WwConfig.ToggleSneakIndicatorMode.OFF;
-		if (cfg == null || !cfg.toggleSneakImprovements || indicatorMode == WwConfig.ToggleSneakIndicatorMode.OFF) {
+			: ModConfig.ToggleSneakIndicatorMode.OFF;
+		if (cfg == null || !cfg.toggleSneakImprovements || indicatorMode == ModConfig.ToggleSneakIndicatorMode.OFF) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.player == null || mc.font == null) {
 			return;
 		}
-		if (indicatorMode == WwConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING && !isVisuallyCrawling(mc.player)) {
+		if (indicatorMode == ModConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING && !isVisuallyCrawling(mc.player)) {
 			return;
 		}
 		int w = mc.getWindow().getGuiScaledWidth();
@@ -604,7 +604,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static boolean areToggleSneakImprovementsEnabled() {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		return cfg != null && cfg.toggleSneakImprovements;
 	}
 
@@ -858,7 +858,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		return waypointsHidden;
 	}
 
-	public static void applyConfig(WwConfig cfg) {
+	public static void applyConfig(ModConfig cfg) {
 		if (cfg == null) {
 			return;
 		}
@@ -871,7 +871,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		log("wWaypointsClient.onInitializeClient", "Client initialization started", null);
 
 		if (config == null) {
-			config = WwConfigStorage.load();
+			config = ConfigStorage.load();
 		}
 		// (Older destructive preset migrations intentionally removed.)
 		// Targeted built-in preset retune: normalizes shipping built-in copies, then updates
@@ -879,7 +879,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (config != null && !config.scaleCurvesTunedV3) {
 			com.wwaypoints.client.label.preset.LabelPresetStore.retuneScaleCurvesFromBuiltIns();
 			config.scaleCurvesTunedV3 = true;
-			WwConfigStorage.save(config);
+			ConfigStorage.save(config);
 		}
 		// Install / re-tune anchor arrays on built-in-named presets (Small/Medium/Big).
 		if (config != null && (!config.scaleAnchorsInstalledV1 || !config.scaleAnchorsInstalledV2)) {
@@ -896,7 +896,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			com.wwaypoints.client.label.preset.LabelPresetStore.retuneScaleCurvesFromBuiltIns();
 			config.scaleAnchorsInstalledV1 = true;
 			config.scaleAnchorsInstalledV2 = true;
-			WwConfigStorage.save(config);
+			ConfigStorage.save(config);
 		}
 		// Sync cfg from the active preset's stored globals so the renderer reads the latest curve
 		// on startup.
@@ -916,7 +916,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				com.wwaypoints.client.label.preset.LabelPresetStore.findById(config.activeLabelPresetId);
 			if (active != null && active.globals != null) {
 				com.wwaypoints.client.label.preset.LabelGlobals.copy(active.globals).applyToConfig(config);
-				WwConfigStorage.save(config);
+				ConfigStorage.save(config);
 			}
 		}
 		WaypointTemplates.load();
@@ -1230,7 +1230,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				}
 				try {
 					Screen parent = client.screen;
-					client.setScreen(new com.wwaypoints.client.screen.WwSettingsScreen(parent));
+					client.setScreen(new com.wwaypoints.client.screen.SettingsScreen(parent));
 				} catch (Exception e) {
 					LOGGER.error("Exception opening settings screen", e);
 				}
@@ -1266,7 +1266,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 
 			while (signGuiPopupToggleKey.consumeClick()) {
-				WwConfig cfg = getConfig();
+				ModConfig cfg = getConfig();
 				if (cfg == null) {
 					continue;
 				}
@@ -1394,7 +1394,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			sanitizeWaypointMenuNavigationForCurrentContext();
 			migrateLegacyRenderThroughWallsDefaults();
 			sanitizeLoadedWaypoints();
-			WwConfig cfg = getConfig();
+			ModConfig cfg = getConfig();
 			boolean folderChanged = syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
 			folderChanged |= syncHopliteFolderInManager(waypointManager, true);
 			if (folderChanged) {
@@ -1427,7 +1427,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (client == null || client.player == null) {
 			return;
 		}
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoSupplyDropWaypoints) {
 			return;
 		}
@@ -1468,7 +1468,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void sanitizeLoadedWaypoints() {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		if (cfg == null) {
 			return;
 		}
@@ -1490,7 +1490,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (client == null || client.player == null) {
 			return;
 		}
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		if (cfg == null || !cfg.deathWaypoints) {
 			return;
 		}
@@ -1544,7 +1544,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static void enforceDeathWaypointLimitNow() {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		if (cfg == null) {
 			return;
 		}
@@ -1561,7 +1561,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 	}
 
-	private static int deathWaypointLimit(WwConfig cfg) {
+	private static int deathWaypointLimit(ModConfig cfg) {
 		int v = cfg != null ? cfg.deathWaypointLimit : 8;
 		if (v <= 0) return 8;
 		return Math.max(1, Math.min(32, v));
@@ -1625,7 +1625,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		return changed;
 	}
 
-	private static double resolveDeleteOnArrivalFadeEndBlocks(Waypoint wp, WwConfig cfg) {
+	private static double resolveDeleteOnArrivalFadeEndBlocks(Waypoint wp, ModConfig cfg) {
 		if (wp == null) {
 			return 0.0;
 		}
@@ -1634,17 +1634,17 @@ public class wWaypointsClient implements ClientModInitializer {
 			return Double.isFinite(v) ? Math.max(0.0, v) : 0.0;
 		}
 		if (wp.isAutoSupplyDrop()) {
-			WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
+			ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
 			Float v = a != null ? a.labelFadeEndBlocks : null;
 			return v != null && Float.isFinite(v) ? Math.max(0.0, v) : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
 		}
 		if (isDeathWaypointLike(wp)) {
-			WwConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
+			ModConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
 			Float v = a != null ? a.labelFadeEndBlocks : null;
 			return v != null && Float.isFinite(v) ? Math.max(0.0, v) : WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
 		}
 		if (isAutoPickWaypoint(wp)) {
-			WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteAutoPickAppearance : null;
+			ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteAutoPickAppearance : null;
 			Float v = a != null ? a.labelFadeEndBlocks : null;
 			return v != null && Float.isFinite(v) ? Math.max(0.0, v) : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
 		}
@@ -1652,7 +1652,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static void syncDeathWaypointsHiddenStateAfterToggle(boolean enabled) {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		if (cfg == null || currentWorldId == null || currentWorldId.isBlank()) {
 			return;
 		}
@@ -1771,7 +1771,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			AUTO_PICK_ARRIVAL_BY_ID.clear();
 			return;
 		}
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoPickCreatesWaypoint) {
 			AUTO_PICK_ARRIVAL_BY_ID.clear();
 			return;
@@ -1872,7 +1872,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			pendingDeathCreatedFromFallback = false;
 			return;
 		}
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		boolean enabled = cfg != null && cfg.deathWaypoints;
 
 		boolean deadNow = false;
@@ -2198,7 +2198,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static void syncHopliteFolderStateNow() {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		if (cfg == null || currentWorldId == null || currentWorldId.isBlank()) {
 			return;
 		}
@@ -2212,8 +2212,8 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static String deathWaypointDisplayName(String status, int number) {
-		WwConfig cfg = getConfig();
-		WwConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
+		ModConfig cfg = getConfig();
+		ModConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
 		String template = a != null ? a.waypointName : null;
 		if (template == null || template.isBlank()) {
 			template = DEFAULT_DEATH_WAYPOINT_NAME_TEMPLATE;
@@ -2233,8 +2233,8 @@ public class wWaypointsClient implements ClientModInitializer {
 		waypoint.setDeathWaypoint(true);
 		waypoint.setDeleteOnArrivalOverride(deathWaypointDeleteOnArrivalDefault());
 
-		WwConfig cfg = getConfig();
-		WwConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : WwConfig.defaultDeathWaypointAppearance();
+		ModConfig cfg = getConfig();
+		ModConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : ModConfig.defaultDeathWaypointAppearance();
 		applyHopliteAppearance(waypoint, a);
 
 		// Keep death waypoints label-only by design (styling is label-focused).
@@ -2245,17 +2245,17 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean deathWaypointDeleteOnArrivalDefault() {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		return cfg == null || cfg.deathWaypointDeleteOnArrivalDefault == null || cfg.deathWaypointDeleteOnArrivalDefault;
 	}
 
 	private static boolean hopliteSupplyDropDeleteOnArrivalDefault() {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		return cfg == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault;
 	}
 
 	private static boolean hopliteAutoPickDeleteOnArrivalDefault() {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		return cfg == null || cfg.hopliteAutoPickDeleteOnArrivalDefault == null || cfg.hopliteAutoPickDeleteOnArrivalDefault;
 	}
 
@@ -2284,22 +2284,22 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static WaypointStorage.WorldLocation resolveWorldLocation(Minecraft client, String resolvedWorldId) {
-		String safe = WwPaths.sanitizeForFilename(resolvedWorldId);
+		String safe = ModPaths.sanitizeForFilename(resolvedWorldId);
 		if (client == null) {
-			return new WaypointStorage.WorldLocation(WwPaths.WorldKind.SINGLEPLAYER, safe);
+			return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, safe);
 		}
 		if (client.getSingleplayerServer() != null) {
 			String folder = resolveSingleplayerSaveFolderName(client);
-			return new WaypointStorage.WorldLocation(WwPaths.WorldKind.SINGLEPLAYER, WwPaths.sanitizeForFilename(folder != null ? folder : safe));
+			return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, ModPaths.sanitizeForFilename(folder != null ? folder : safe));
 		}
 		if (client.getCurrentServer() != null) {
 			Object server = client.getCurrentServer();
 			if (isRealmServer(server)) {
-				return new WaypointStorage.WorldLocation(WwPaths.WorldKind.REALM, safe);
+				return new WaypointStorage.WorldLocation(ModPaths.WorldKind.REALM, safe);
 			}
-			return new WaypointStorage.WorldLocation(WwPaths.WorldKind.SERVER, safe);
+			return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SERVER, safe);
 		}
-		return new WaypointStorage.WorldLocation(WwPaths.WorldKind.SINGLEPLAYER, safe);
+		return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, safe);
 	}
 
 	private static void tickServerTransferDetection(Minecraft client) {
@@ -2355,12 +2355,12 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static String resolveTransferredServerWorldId(Minecraft client, String liveRemote) {
 		String base = resolveWorldId(client);
-		String hash = WwPaths.shortHash(liveRemote);
-		String remote = WwPaths.sanitizeForFilename(liveRemote);
+		String hash = ModPaths.shortHash(liveRemote);
+		String remote = ModPaths.sanitizeForFilename(liveRemote);
 		if (remote.length() > 48) {
 			remote = remote.substring(0, 48);
 		}
-		return WwPaths.sanitizeForFilename(base + "__transfer_" + remote + "_" + hash);
+		return ModPaths.sanitizeForFilename(base + "__transfer_" + remote + "_" + hash);
 	}
 
 	private static void switchServerBackendWorld(Minecraft client, String nextWorldId) {
@@ -2372,14 +2372,14 @@ public class wWaypointsClient implements ClientModInitializer {
 		currentDimensionId = resolveDimensionId(client);
 		activeDimensionId = currentDimensionId;
 		menuDimensionOverrideActive = false;
-		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(WwPaths.WorldKind.SERVER, WwPaths.sanitizeForFilename(nextWorldId)));
+		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(ModPaths.WorldKind.SERVER, ModPaths.sanitizeForFilename(nextWorldId)));
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
 		applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
 		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		boolean syncedSystemFolders = syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
 		syncedSystemFolders |= syncHopliteFolderInManager(waypointManager, true);
 		if (resolvedPendingBlockIcons || syncedSystemFolders) {
@@ -2477,7 +2477,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		boolean syncedSystemFolders = syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
 		syncedSystemFolders |= syncHopliteFolderInManager(waypointManager, true);
 		if (resolvedPendingBlockIcons || syncedSystemFolders) {
@@ -3012,9 +3012,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		switchActiveDimension(currentDimensionId);
 	}
 
-	public static WwConfig getConfig() {
+	public static ModConfig getConfig() {
 		if (config == null) {
-			config = WwConfigStorage.load();
+			config = ConfigStorage.load();
 		}
 		return config;
 	}
@@ -3023,10 +3023,10 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (config == null) {
 			return;
 		}
-		WwConfigStorage.save(config);
+		ConfigStorage.save(config);
 	}
 
-	private static void repairDefaultLabelPresetId(WwConfig.TypeDefaults defaults, String fallbackPresetId) {
+	private static void repairDefaultLabelPresetId(ModConfig.TypeDefaults defaults, String fallbackPresetId) {
 		if (defaults == null || fallbackPresetId == null || fallbackPresetId.isBlank()) {
 			return;
 		}
@@ -3039,7 +3039,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static void resetConfigToDefaults() {
-		config = WwConfigStorage.createDefaultConfig();
+		config = ConfigStorage.createDefaultConfig();
 		resetModKeyMappingsToDefaults();
 		syncDeathWaypointsHiddenStateAfterToggle(config.deathWaypoints);
 		com.wwaypoints.render.WaypointOverlayLabelRenderer.clearSpriteCache();
@@ -3160,13 +3160,13 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypoint.clearLabelGlobals();
 			return;
 		}
-		WwConfig cfg = getConfig();
-		WwConfig.TypeDefaults defaults = null;
+		ModConfig cfg = getConfig();
+		ModConfig.TypeDefaults defaults = null;
 		if (cfg != null) {
 			defaults = cfg.singleWaypointDefaults;
 		}
 		if (defaults == null) {
-			defaults = new WwConfig.TypeDefaults();
+			defaults = new ModConfig.TypeDefaults();
 		}
 
 		Waypoint.DisplayMode dm = defaults.hiddenLabel ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
@@ -3232,10 +3232,10 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 		}
 
-		WwConfig.DefaultColorRule rule = defaults.colorRule != null ? defaults.colorRule : WwConfig.DefaultColorRule.RANDOM;
-		if (rule == WwConfig.DefaultColorRule.FIXED) {
+		ModConfig.DefaultColorRule rule = defaults.colorRule != null ? defaults.colorRule : ModConfig.DefaultColorRule.RANDOM;
+		if (rule == ModConfig.DefaultColorRule.FIXED) {
 			waypoint.setColor(defaults.fixedColorRgb);
-		} else if (rule == WwConfig.DefaultColorRule.RANDOM) {
+		} else if (rule == ModConfig.DefaultColorRule.RANDOM) {
 			waypoint.setColor(pickNewWaypointColor(waypoint.getType()));
 		}
 
@@ -3403,7 +3403,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean migrateLegacyRenderThroughWallsDefaults() {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		boolean global = cfg != null && cfg.renderThroughWalls;
 		boolean changed = false;
 		List<Waypoint> waypoints = waypointManager.getInternal();
@@ -3529,7 +3529,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (overlayMessage) {
 			return true;
 		}
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		String plain = message.getString().trim();
 		ParsedCoords coords = findCoordsInText(plain);
 		boolean autoSupply = cfg != null && cfg.hopliteEnabled && cfg.hopliteAutoSupplyDropWaypoints;
@@ -3823,7 +3823,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (mc == null || mc.level == null) {
 			return;
 		}
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoSupplyDropWaypoints) {
 			return;
 		}
@@ -3864,8 +3864,8 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static String supplyDropDisplayName(int number) {
-		WwConfig cfg = getConfig();
-		WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
+		ModConfig cfg = getConfig();
+		ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
 		String template = a != null ? a.waypointName : null;
 		if (template == null || template.isBlank()) {
 			template = "Supply Drop <#>";
@@ -3877,7 +3877,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (player == null) {
 			return;
 		}
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoPickCreatesWaypoint) {
 			return;
 		}
@@ -3943,11 +3943,11 @@ public class wWaypointsClient implements ClientModInitializer {
 		lastAutoPickCreatedAtMs = now;
 	}
 
-	private static void applyHopliteAppearance(Waypoint waypoint, WwConfig.HopliteAppearance appearance) {
+	private static void applyHopliteAppearance(Waypoint waypoint, ModConfig.HopliteAppearance appearance) {
 		if (waypoint == null) {
 			return;
 		}
-		WwConfig.HopliteAppearance a = appearance != null ? appearance : new WwConfig.HopliteAppearance();
+		ModConfig.HopliteAppearance a = appearance != null ? appearance : new ModConfig.HopliteAppearance();
 
 		Waypoint.DisplayMode dm = a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.BOTH;
 		if (waypoint.isAutoSupplyDrop()) {
@@ -4170,7 +4170,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean areFoliageTargetsIgnored() {
-		WwConfig cfg = getConfig();
+		ModConfig cfg = getConfig();
 		return cfg == null || cfg.targetIgnoresFoliage == null || cfg.targetIgnoresFoliage;
 	}
 
@@ -4671,7 +4671,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypointManager.removeWaypoint(clump);
 			quickWaypointPaintDirty = true;
 		} else if (quickWaypointPaintOwnClump) {
-			WwConfig cfg = getConfig();
+			ModConfig cfg = getConfig();
 			boolean openDefault = cfg == null || cfg.clumpEditDefault;
 			waypointManager.setClumpOpen(quickWaypointPaintClumpId, openDefault);
 		}

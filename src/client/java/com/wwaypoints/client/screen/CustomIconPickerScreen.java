@@ -1,8 +1,8 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.wWaypointsClient;
-import com.wwaypoints.client.WwPaths;
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.ModPaths;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.label.CustomIcons;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
@@ -86,7 +86,7 @@ public final class CustomIconPickerScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -118,15 +118,15 @@ public final class CustomIconPickerScreen extends Screen {
 		addRenderableWidget(searchBox);
 
 		int actionsX = panelX + panelW - pad - openW - refreshW - zoomW - actionGap * 2;
-		GlassyButton openFolder = new GlassyButton(actionsX, searchY, openW, btnH, Component.literal("Open folder"), WwPaths::openCustomIconsInExplorer);
+		UiButton openFolder = new UiButton(actionsX, searchY, openW, btnH, Component.literal("Open folder"), ModPaths::openCustomIconsInExplorer);
 		addRenderableWidget(openFolder);
-		GlassyButton refresh = new GlassyButton(actionsX + openW + actionGap, searchY, refreshW, btnH, Component.literal("Refresh"), () -> {
+		UiButton refresh = new UiButton(actionsX + openW + actionGap, searchY, refreshW, btnH, Component.literal("Refresh"), () -> {
 			CustomIcons.invalidateAll();
 			rebuildList();
 			applyFilter(searchBox != null ? searchBox.getValue() : "");
 		});
 		addRenderableWidget(refresh);
-		GlassyButton zoomButton = new GlassyButton(actionsX + openW + refreshW + actionGap * 2, searchY, zoomW, btnH, Component.literal(zoomLabel()), () -> zoomMenuOpen = !zoomMenuOpen);
+		UiButton zoomButton = new UiButton(actionsX + openW + refreshW + actionGap * 2, searchY, zoomW, btnH, Component.literal(zoomLabel()), () -> zoomMenuOpen = !zoomMenuOpen);
 		zoomButtonRect[0] = zoomButton.getX();
 		zoomButtonRect[1] = zoomButton.getY();
 		zoomButtonRect[2] = zoomButton.getWidth();
@@ -142,7 +142,7 @@ public final class CustomIconPickerScreen extends Screen {
 		recomputeGrid();
 
 		int backW = 60;
-		GlassyButton done = new GlassyButton(panelX + panelW - pad - backW, panelY + panelH - pad - btnH, backW, btnH, Component.literal("Back"), this::closeScreen);
+		UiButton done = new UiButton(panelX + panelW - pad - backW, panelY + panelH - pad - btnH, backW, btnH, Component.literal("Back"), this::closeScreen);
 		addRenderableWidget(done);
 
 		rebuildList();
@@ -625,7 +625,7 @@ public final class CustomIconPickerScreen extends Screen {
 		if (paths == null || paths.isEmpty()) {
 			return;
 		}
-		Path destDir = WwPaths.ensureCustomIconsDir();
+		Path destDir = ModPaths.ensureCustomIconsDir();
 		String lastImported = null;
 		int imported = 0;
 		for (Path src : paths) {

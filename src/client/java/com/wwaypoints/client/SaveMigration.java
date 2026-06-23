@@ -19,20 +19,20 @@ import java.util.Locale;
 /**
  * One-time filesystem safety work for large save-format migrations.
  */
-public final class WwSaveMigration {
+public final class SaveMigration {
 	public static final int CURRENT_SAVE_MIGRATION_VERSION = 1;
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
 	private static final Gson GSON = new GsonBuilder().create();
 	private static final String OLD_BACKUP_FOLDER = "wwaypoints_old";
 	private static volatile boolean backupChecked;
 
-	private WwSaveMigration() {
+	private SaveMigration() {
 	}
 
 	public static Path oldBackupDir() {
-		Path base = WwPaths.baseDir();
+		Path base = ModPaths.baseDir();
 		Path parent = base.toAbsolutePath().normalize().getParent();
-		return (parent != null ? parent : WwPaths.gameDir()).resolve(OLD_BACKUP_FOLDER);
+		return (parent != null ? parent : ModPaths.gameDir()).resolve(OLD_BACKUP_FOLDER);
 	}
 
 	public static synchronized void ensureOldDataBackupIfNeeded() {
@@ -41,7 +41,7 @@ public final class WwSaveMigration {
 		}
 		backupChecked = true;
 
-		Path oldDir = WwPaths.baseDir();
+		Path oldDir = ModPaths.baseDir();
 		if (!Files.exists(oldDir)) {
 			return;
 		}

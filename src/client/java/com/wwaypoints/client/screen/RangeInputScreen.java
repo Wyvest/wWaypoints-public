@@ -1,6 +1,6 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -39,7 +39,7 @@ public final class RangeInputScreen extends Screen {
 
 	private EditBox startField;
 	private EditBox endField;
-	private GlassyButton okButton;
+	private UiButton okButton;
 	private String error;
 
 	public RangeInputScreen(
@@ -72,7 +72,7 @@ public final class RangeInputScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -112,13 +112,13 @@ public final class RangeInputScreen extends Screen {
 		int groupX = panelX + panelW - pad - groupW;
 		int by = panelY + panelH - pad - btnH;
 
-		okButton = new GlassyButton(groupX, by, bw, btnH, Component.literal("OK"), this::apply, true, GlassyButton.Style.PRIMARY);
+		okButton = new UiButton(groupX, by, bw, btnH, Component.literal("OK"), this::apply, true, UiButton.Style.PRIMARY);
 		addRenderableWidget(okButton);
 
-		GlassyButton reset = new GlassyButton(groupX + bw + gap, by, bw, btnH, Component.literal("Reset"), this::resetToDefault);
+		UiButton reset = new UiButton(groupX + bw + gap, by, bw, btnH, Component.literal("Reset"), this::resetToDefault);
 		addRenderableWidget(reset);
 
-		GlassyButton cancel = new GlassyButton(groupX + (bw + gap) * 2, by, bw, btnH, Component.literal("Cancel"), this::closeScreen);
+		UiButton cancel = new UiButton(groupX + (bw + gap) * 2, by, bw, btnH, Component.literal("Cancel"), this::closeScreen);
 		addRenderableWidget(cancel);
 
 		validateAndUpdate();
@@ -196,17 +196,17 @@ public final class RangeInputScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
+		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
 		int w = panelW > 0 ? panelW : PANEL_W;
 		int h = panelH > 0 ? panelH : PANEL_H;
 		guiGraphics.fill(panelX - 6, panelY - 6, panelX + w + 6, panelY + h + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, w, h, GlassyTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, GlassyTheme.TEXT);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, UiTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, w, h, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, UiTheme.TEXT);
 
-		guiGraphics.drawString(this.font, startPrompt, panelX + pad, panelY + 36, GlassyTheme.TEXT_MUTED, false);
-		guiGraphics.drawString(this.font, endPrompt, panelX + pad, panelY + 80, GlassyTheme.TEXT_MUTED, false);
+		guiGraphics.drawString(this.font, startPrompt, panelX + pad, panelY + 36, UiTheme.TEXT_MUTED, false);
+		guiGraphics.drawString(this.font, endPrompt, panelX + pad, panelY + 80, UiTheme.TEXT_MUTED, false);
 		if (error != null && !error.isBlank()) {
 			guiGraphics.drawString(this.font, Component.literal(error), panelX + pad, panelY + 124, 0xFFFF5555, false);
 		}

@@ -3,9 +3,9 @@ package com.wwaypoints.client.screen;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.WaypointStorage;
-import com.wwaypoints.client.WwPaths;
-import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.ModPaths;
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -23,7 +23,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-public final class WwImportFromWorldScreen extends Screen {
+public final class ImportFromWorldScreen extends Screen {
 	private enum SourceKind { SINGLEPLAYER, MULTIPLAYER }
 
 	private record WorldEntry(SourceKind kind, String worldId, WaypointStorage.WorldLocation location, String title, String subtitle, int waypointCount) {}
@@ -50,7 +50,7 @@ public final class WwImportFromWorldScreen extends Screen {
 	private String status;
 	private long statusUntilMs;
 
-	public WwImportFromWorldScreen(Screen parent) {
+	public ImportFromWorldScreen(Screen parent) {
 		super(Component.literal("Import From Another World"));
 		this.parent = parent;
 	}
@@ -58,10 +58,10 @@ public final class WwImportFromWorldScreen extends Screen {
 	@Override
 	protected void init() {
 		this.clearWidgets();
-		GlassyDropdown.closeAnyMenu();
+		UiDropdown.closeAnyMenu();
 
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -90,10 +90,10 @@ public final class WwImportFromWorldScreen extends Screen {
 		listW = innerW;
 		listH = Math.max(1, bottomY - btnGap - listY);
 
-		GlassyButton back = new GlassyButton(innerX, bottomY, btnW, rowH, Component.literal("Back"), this::closeToParent);
+		UiButton back = new UiButton(innerX, bottomY, btnW, rowH, Component.literal("Back"), this::closeToParent);
 		addRenderableWidget(back);
 
-		GlassyButton refresh = new GlassyButton(innerX + btnW + btnGap, bottomY, btnW, rowH, Component.literal("Refresh"), () -> {
+		UiButton refresh = new UiButton(innerX + btnW + btnGap, bottomY, btnW, rowH, Component.literal("Refresh"), () -> {
 			scrollPx = 0;
 			rebuildRows();
 		});
@@ -101,7 +101,7 @@ public final class WwImportFromWorldScreen extends Screen {
 
 		int importW = Math.max(140, innerW - (btnW * 2 + btnGap * 2));
 		int importX = panelX + panelW - pad - importW;
-		GlassyButton importBtn = new GlassyButton(importX, bottomY, importW, rowH, Component.literal("Import"), this::openImportChoice, true, GlassyButton.Style.PRIMARY);
+		UiButton importBtn = new UiButton(importX, bottomY, importW, rowH, Component.literal("Import"), this::openImportChoice, true, UiButton.Style.PRIMARY);
 		addRenderableWidget(importBtn);
 
 		rebuildRows();
@@ -190,7 +190,7 @@ public final class WwImportFromWorldScreen extends Screen {
 				}
 				if (folder == null || folder.isBlank()) continue;
 				String worldId = ("sp_" + folder.trim()).replaceAll("[^a-zA-Z0-9_.-]", "_");
-				WaypointStorage.WorldLocation location = new WaypointStorage.WorldLocation(WwPaths.WorldKind.SINGLEPLAYER, folder.trim());
+				WaypointStorage.WorldLocation location = new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, folder.trim());
 				int count = countWaypoints(worldId, location);
 				if (count <= 0) continue;
 				String title = (name != null && !name.isBlank()) ? name : folder.trim();
@@ -217,7 +217,7 @@ public final class WwImportFromWorldScreen extends Screen {
 				String ip = s.ip;
 				if (ip == null || ip.isBlank()) continue;
 				String worldId = ip.replaceAll("[^a-zA-Z0-9_.-]", "_");
-				WaypointStorage.WorldLocation location = new WaypointStorage.WorldLocation(WwPaths.WorldKind.SERVER, worldId);
+				WaypointStorage.WorldLocation location = new WaypointStorage.WorldLocation(ModPaths.WorldKind.SERVER, worldId);
 				int count = countWaypoints(worldId, location);
 				if (count <= 0) continue;
 				String title = s.name != null && !s.name.isBlank() ? s.name : ip;
@@ -234,7 +234,7 @@ public final class WwImportFromWorldScreen extends Screen {
 		if (worldId == null || worldId.isBlank()) {
 			return 0;
 		}
-		JsonObject w = WwImportExportScreen.exportWorld(location, worldId);
+		JsonObject w = ImportExportScreen.exportWorld(location, worldId);
 		if (w == null || !w.has("dimensions") || !w.get("dimensions").isJsonObject()) {
 			return 0;
 		}
@@ -266,7 +266,7 @@ public final class WwImportFromWorldScreen extends Screen {
 			setStatus("Join a world/server first.");
 			return;
 		}
-		JsonObject world = WwImportExportScreen.exportWorld(selected.location, selected.worldId);
+		JsonObject world = ImportExportScreen.exportWorld(selected.location, selected.worldId);
 		if (world == null || !world.has("dimensions") || !world.get("dimensions").isJsonObject()) {
 			setStatus("No waypoint data found.");
 			return;
@@ -277,8 +277,8 @@ public final class WwImportFromWorldScreen extends Screen {
 			return;
 		}
 
-		String targetLabel = WwImportExportScreen.currentWorldOrServerLabel(this.minecraft);
-		this.minecraft.setScreen(new WwImportExportScreen.ImportChoiceScreen(
+		String targetLabel = ImportExportScreen.currentWorldOrServerLabel(this.minecraft);
+		this.minecraft.setScreen(new ImportExportScreen.ImportChoiceScreen(
 			this,
 			"Would you like to add to " + targetLabel + " or override it?",
 			"Add to " + targetLabel,
@@ -291,11 +291,11 @@ public final class WwImportFromWorldScreen extends Screen {
 	}
 
 	private void onImportOverride(JsonObject world) {
-		int imported = WwImportExportScreen.applyImportSingleWorldOverrideCurrent(world);
+		int imported = ImportExportScreen.applyImportSingleWorldOverrideCurrent(world);
 		if (imported < 0) {
 			setStatus("Import failed.");
 		} else {
-			setStatus("Import complete (" + WwImportExportScreen.formatWaypointCount(imported) + ").");
+			setStatus("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").");
 		}
 		if (this.minecraft != null) {
 			this.minecraft.setScreen(this);
@@ -315,29 +315,29 @@ public final class WwImportFromWorldScreen extends Screen {
 		JsonObject dims = world.has("dimensions") && world.get("dimensions").isJsonObject()
 			? world.getAsJsonObject("dimensions")
 			: new JsonObject();
-		boolean hasOverlaps = WwImportExportScreen.hasAnyOverlapsWithCurrentWorld(dims, currentWorldId);
+		boolean hasOverlaps = ImportExportScreen.hasAnyOverlapsWithCurrentWorld(dims, currentWorldId);
 		if (!hasOverlaps) {
-			int imported = WwImportExportScreen.applyImportSingleWorldAddToCurrent(world, WwImportExportScreen.MergeConflictPolicy.KEEP_CURRENT);
-			setStatus(imported >= 0 ? ("Import complete (" + WwImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
+			int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, ImportExportScreen.MergeConflictPolicy.KEEP_CURRENT);
+			setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 			this.minecraft.setScreen(this);
 			return;
 		}
 
-		String targetLabel = WwImportExportScreen.currentWorldOrServerLabel(this.minecraft);
-		this.minecraft.setScreen(new WwImportExportScreen.ImportChoiceScreen(this,
+		String targetLabel = ImportExportScreen.currentWorldOrServerLabel(this.minecraft);
+		this.minecraft.setScreen(new ImportExportScreen.ImportChoiceScreen(this,
 			"Some waypoints will overlap in " + targetLabel + ". What would you like to do?",
 			"Keep Existing",
 			"Override Existing",
 			() -> {
-				int imported = WwImportExportScreen.applyImportSingleWorldAddToCurrent(world, WwImportExportScreen.MergeConflictPolicy.KEEP_CURRENT);
-				setStatus(imported >= 0 ? ("Import complete (" + WwImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
+				int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, ImportExportScreen.MergeConflictPolicy.KEEP_CURRENT);
+				setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
 					this.minecraft.setScreen(this);
 				}
 			},
 			() -> {
-				int imported = WwImportExportScreen.applyImportSingleWorldAddToCurrent(world, WwImportExportScreen.MergeConflictPolicy.OVERRIDE_CONFLICTS);
-				setStatus(imported >= 0 ? ("Import complete (" + WwImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
+				int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, ImportExportScreen.MergeConflictPolicy.OVERRIDE_CONFLICTS);
+				setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
 					this.minecraft.setScreen(this);
 				}
@@ -416,18 +416,18 @@ public final class WwImportFromWorldScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 60;
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
 
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, GlassyTheme.TEXT);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
-		guiGraphics.fill(listX, listY, listX + listW, listY + listH, GlassyTheme.CONTROL_BG_DISABLED);
-		guiGraphics.renderOutline(listX, listY, listW, listH, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.CONTROL_BG_DISABLED);
+		guiGraphics.renderOutline(listX, listY, listW, listH, UiTheme.PANEL_BORDER);
 
 		int y = listY + 6 - scrollPx;
 		boolean anyEntries = false;
@@ -444,18 +444,18 @@ public final class WwImportFromWorldScreen extends Screen {
 
 			if (row.header) {
 				String label = row.headerText != null ? row.headerText : "";
-				guiGraphics.drawString(this.font, Component.literal(label), listX + 10, y + 3, GlassyTheme.ACCENT, false);
+				guiGraphics.drawString(this.font, Component.literal(label), listX + 10, y + 3, UiTheme.ACCENT, false);
 			} else if (row.entry != null) {
 				anyEntries = true;
 				WorldEntry e = row.entry;
 				boolean hovered = mx >= listX && mx <= listX + listW && my >= y && my <= y + h;
 				boolean isSelected = selected != null && selected.worldId.equals(e.worldId);
-				int bg = isSelected ? GlassyTheme.ROW_SELECTED_BG : hovered ? GlassyTheme.ROW_HOVER_BG : 0;
+				int bg = isSelected ? UiTheme.ROW_SELECTED_BG : hovered ? UiTheme.ROW_HOVER_BG : 0;
 				if (bg != 0) {
 					guiGraphics.fill(listX + 1, y, listX + listW - 1, y + h, bg);
 				}
 				if (isSelected) {
-					guiGraphics.fill(listX + 1, y, listX + 3, y + h, GlassyTheme.ROW_SELECTED_STRIP);
+					guiGraphics.fill(listX + 1, y, listX + 3, y + h, UiTheme.ROW_SELECTED_STRIP);
 				}
 
 				String title = e.title != null ? e.title : "";
@@ -469,28 +469,28 @@ public final class WwImportFromWorldScreen extends Screen {
 				if (this.font.width(drawTitle) > titleMaxW && titleMaxW > this.font.width("ƒ?İ")) {
 					drawTitle = this.font.plainSubstrByWidth(drawTitle, titleMaxW - this.font.width("ƒ?İ")) + "ƒ?İ";
 				}
-				guiGraphics.drawString(this.font, Component.literal(drawTitle), listX + 10, y + 6, GlassyTheme.TEXT, false);
+				guiGraphics.drawString(this.font, Component.literal(drawTitle), listX + 10, y + 6, UiTheme.TEXT, false);
 
 				String drawSub = sub;
 				if (this.font.width(drawSub) > titleMaxW && titleMaxW > this.font.width("ƒ?İ")) {
 					drawSub = this.font.plainSubstrByWidth(drawSub, titleMaxW - this.font.width("ƒ?İ")) + "ƒ?İ";
 				}
-				guiGraphics.drawString(this.font, Component.literal(drawSub), listX + 10, y + 18, GlassyTheme.TEXT_SUBTLE, false);
+				guiGraphics.drawString(this.font, Component.literal(drawSub), listX + 10, y + 18, UiTheme.TEXT_SUBTLE, false);
 
-				guiGraphics.drawString(this.font, Component.literal(countText), rightX, y + 12, GlassyTheme.TEXT_MUTED, false);
+				guiGraphics.drawString(this.font, Component.literal(countText), rightX, y + 12, UiTheme.TEXT_MUTED, false);
 			}
 
 			y += h;
 		}
 
 		if (!anyEntries) {
-			guiGraphics.drawCenteredString(this.font, Component.literal("No worlds/servers with waypoints found."), listX + listW / 2, listY + listH / 2 - 4, GlassyTheme.TEXT_SUBTLE);
+			guiGraphics.drawCenteredString(this.font, Component.literal("No worlds/servers with waypoints found."), listX + listW / 2, listY + listH / 2 - 4, UiTheme.TEXT_SUBTLE);
 		}
 
 		super.render(guiGraphics, mx, my, partialTick);
 
 		if (status != null && System.currentTimeMillis() < statusUntilMs) {
-			guiGraphics.drawCenteredString(this.font, Component.literal(status), panelX + panelW / 2, panelY + panelH - 46, GlassyTheme.TEXT_MUTED);
+			guiGraphics.drawCenteredString(this.font, Component.literal(status), panelX + panelW / 2, panelY + panelH - 46, UiTheme.TEXT_MUTED);
 		}
 
 		guiGraphics.pose().popMatrix();

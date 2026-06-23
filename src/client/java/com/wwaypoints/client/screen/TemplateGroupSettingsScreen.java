@@ -3,7 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.wWaypointsClient;
@@ -38,7 +38,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 
 	private final List<RowText> rowTexts = new ArrayList<>();
 
-	private GlassyDropdown<LabelPreset> labelPresetDropdown;
+	private UiDropdown<LabelPreset> labelPresetDropdown;
 	private AbstractWidget iconRow;
 
 	public TemplateGroupSettingsScreen(Screen parent, String templateName, Runnable onClose) {
@@ -52,10 +52,10 @@ public final class TemplateGroupSettingsScreen extends Screen {
 	protected void init() {
 		clearWidgets();
 		rowTexts.clear();
-		GlassyDropdown.closeAnyMenu();
+		UiDropdown.closeAnyMenu();
 
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -103,7 +103,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			presets = withSelected;
 		}
 		final List<LabelPreset> presetChoices = presets;
-		labelPresetDropdown = new GlassyDropdown<>(0, 0, 10, rowH,
+		labelPresetDropdown = new UiDropdown<>(0, 0, 10, rowH,
 			presetChoices,
 			selectedPreset,
 			p -> p != null && p.name != null && !p.name.isBlank() ? p.name : "Preset",
@@ -118,10 +118,10 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		y = addSettingRow(y, rowH, gap, labelX, labelW, "Label Preset", "Applied to the template group label.", labelPresetDropdown, controlX, controlW);
 
 		int bottomY = panelY + panelH - PAD - rowH;
-		GlassyButton cancel = new GlassyButton(panelX + panelW - PAD - 150, bottomY, 70, rowH, Component.literal("Cancel"), this::closeScreen);
+		UiButton cancel = new UiButton(panelX + panelW - PAD - 150, bottomY, 70, rowH, Component.literal("Cancel"), this::closeScreen);
 		addRenderableWidget(cancel);
 
-		GlassyButton save = new GlassyButton(panelX + panelW - PAD - 70, bottomY, 70, rowH, Component.literal("Save"), this::saveAndClose, false, GlassyButton.Style.PRIMARY);
+		UiButton save = new UiButton(panelX + panelW - PAD - 70, bottomY, 70, rowH, Component.literal("Save"), this::saveAndClose, false, UiButton.Style.PRIMARY);
 		addRenderableWidget(save);
 	}
 
@@ -168,22 +168,22 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
+		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
 		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
-		guiGraphics.drawString(this.font, Component.literal("Template Group Settings"), panelX + PAD, panelY + 12, GlassyTheme.TEXT, false);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		guiGraphics.drawString(this.font, Component.literal("Template Group Settings"), panelX + PAD, panelY + 12, UiTheme.TEXT, false);
 
 		for (RowText t : rowTexts) {
 			if (t == null) continue;
-			guiGraphics.drawString(this.font, Component.literal(t.label != null ? t.label : ""), t.x, t.y + 6, GlassyTheme.TEXT, false);
+			guiGraphics.drawString(this.font, Component.literal(t.label != null ? t.label : ""), t.x, t.y + 6, UiTheme.TEXT, false);
 			if (t.description != null && !t.description.isBlank()) {
-				guiGraphics.drawString(this.font, Component.literal(t.description), t.x, t.y + 6 + this.font.lineHeight + 1, GlassyTheme.TEXT_SUBTLE, false);
+				guiGraphics.drawString(this.font, Component.literal(t.description), t.x, t.y + 6 + this.font.lineHeight + 1, UiTheme.TEXT_SUBTLE, false);
 			}
 		}
 
 		super.render(guiGraphics, mx, my, delta);
-		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
 	}
 
@@ -191,7 +191,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		if (GlassyDropdown.handleGlobalClick(scaled)) {
+		if (UiDropdown.handleGlobalClick(scaled)) {
 			return true;
 		}
 		return super.mouseClicked(scaled, doubleClick);
@@ -215,7 +215,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
-		if (GlassyDropdown.handleGlobalScroll(mx, my, deltaY)) {
+		if (UiDropdown.handleGlobalScroll(mx, my, deltaY)) {
 			return true;
 		}
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
@@ -223,8 +223,8 @@ public final class TemplateGroupSettingsScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
-			GlassyDropdown.closeAnyMenu();
+		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
+			UiDropdown.closeAnyMenu();
 			return true;
 		}
 		return super.keyPressed(event);
@@ -270,7 +270,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
 		int toggleX = controlX + controlW - toggleW;
-		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+		UiToggle toggle = new UiToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
 		toggle.active = enabled;
 		addRenderableWidget(toggle);
 		addRowText(y, labelX, labelW, label, description);
@@ -346,14 +346,14 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			int w = getWidth();
 			int h = getHeight();
 
-			WwUiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, pressedVisual, active);
+			UiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, pressedVisual, active);
 
 			int segW = 26;
 			int segX = x + w - segW;
-			guiGraphics.fill(segX - 1, y + 1, segX, y + h - 1, WwUiStyle.SEGMENT_DIVIDER);
+			guiGraphics.fill(segX - 1, y + 1, segX, y + h - 1, UiStyle.SEGMENT_DIVIDER);
 			guiGraphics.fill(segX, y, x + w, y + h, 0x18000000);
 			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, 0x18FFFFFF);
-			WwUiStyle.drawDropdownCaret(guiGraphics, segX, y, segW, h, active);
+			UiStyle.drawDropdownCaret(guiGraphics, segX, y, segW, h, active);
 
 			int iconX = x + 10;
 			int iconY = y + (h - 16) / 2;
@@ -376,7 +376,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 			} else {
 				s = TemplateGroupSettingsScreen.this.font.plainSubstrByWidth(s, textW);
 			}
-			int color = active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE;
+			int color = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
 			guiGraphics.drawString(TemplateGroupSettingsScreen.this.font, Component.literal(s), textX, y + (h - 8) / 2, color, false);
 		}
 

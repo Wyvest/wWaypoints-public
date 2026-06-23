@@ -7,8 +7,8 @@ import net.minecraft.network.chat.Component;
 /**
  * Small shared drawing helpers for wWaypoints UI so screens can keep a consistent look.
  */
-public final class WwUiStyle {
-	private WwUiStyle() {
+public final class UiStyle {
+	private UiStyle() {
 	}
 
 	// Panels
@@ -46,7 +46,7 @@ public final class WwUiStyle {
 		if (title != null && !title.isBlank()) {
 			var font = Minecraft.getInstance().font;
 			int ty = y + Math.max(0, (h - font.lineHeight) / 2);
-			guiGraphics.drawString(font, Component.literal(title), x + 10, ty, GlassyTheme.TEXT, false);
+			guiGraphics.drawString(font, Component.literal(title), x + 10, ty, UiTheme.TEXT, false);
 		}
 	}
 
@@ -56,7 +56,7 @@ public final class WwUiStyle {
 		}
 		int bg;
 		if (!active) {
-			bg = GlassyTheme.CONTROL_BG_DISABLED;
+			bg = UiTheme.CONTROL_BG_DISABLED;
 		} else if (pressed && hovered) {
 			bg = ROW_BG_PRESSED;
 		} else if (hovered) {
@@ -82,7 +82,7 @@ public final class WwUiStyle {
 		int text;
 		if (!active) {
 			bg = 0x40101010;
-			text = GlassyTheme.TEXT_SUBTLE;
+			text = UiTheme.TEXT_SUBTLE;
 		} else if (on) {
 			// More opaque fill to avoid underlying UI seams showing through.
 			bg = hovered ? 0xC0337F33 : 0xB0327A32;
@@ -130,7 +130,7 @@ public final class WwUiStyle {
 		int text;
 		if (!active) {
 			bg = 0x40101010;
-			text = GlassyTheme.TEXT_SUBTLE;
+			text = UiTheme.TEXT_SUBTLE;
 		} else {
 			bg = lerpArgb(offBg, onBg, onVisual);
 			text = lerpArgb(offText, onText, onVisual);

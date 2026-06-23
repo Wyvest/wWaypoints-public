@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Locale;
 
-public final class WwPaths {
+public final class ModPaths {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
 	private static volatile Path gameDirOverrideForTests;
 
@@ -31,7 +31,7 @@ public final class WwPaths {
 		}
 	}
 
-	private WwPaths() {
+	private ModPaths() {
 	}
 
 	public static Path gameDir() {

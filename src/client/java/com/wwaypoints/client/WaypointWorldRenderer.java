@@ -104,9 +104,9 @@ public final class WaypointWorldRenderer {
 	private static volatile RenderType DEPTH_ICON_BG;
 	private static volatile RenderType DEPTH_LINES;
 	private static volatile RenderType DEPTH_FILLED;
-	private static volatile WwConfig CURRENT_CONFIG;
+	private static volatile ModConfig CURRENT_CONFIG;
 	private static volatile WaypointManager REGISTERED_MANAGER;
-	private static volatile Supplier<WwConfig> REGISTERED_CONFIG_SUPPLIER;
+	private static volatile Supplier<ModConfig> REGISTERED_CONFIG_SUPPLIER;
 	private static final Map<RenderType, Map<Identifier, RenderType>> ITEM_XRAY_TYPES = new IdentityHashMap<>();
 	private static final Map<RenderType, RenderType> MAIN_TARGET_TYPES = new IdentityHashMap<>();
 	// Legacy caches (no longer used for label rendering; retained to avoid invasive deletions).
@@ -197,7 +197,7 @@ public final class WaypointWorldRenderer {
 	private WaypointWorldRenderer() {
 	}
 
-	public static void register(WaypointManager waypointManager, Supplier<WwConfig> configSupplier) {
+	public static void register(WaypointManager waypointManager, Supplier<ModConfig> configSupplier) {
 		REGISTERED_MANAGER = waypointManager;
 		REGISTERED_CONFIG_SUPPLIER = configSupplier;
 	}
@@ -207,7 +207,7 @@ public final class WaypointWorldRenderer {
 	 */
 	public static void renderAfterEntities(WorldRenderContext context) {
 		WaypointManager manager = REGISTERED_MANAGER;
-		Supplier<WwConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
+		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
 		if (context == null || manager == null || supplier == null) {
 			return;
 		}
@@ -228,7 +228,7 @@ public final class WaypointWorldRenderer {
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
 		render(matrices, consumers, needsEndBatch, submit, manager, supplier);
 
-		WwConfig cfg = supplier.get();
+		ModConfig cfg = supplier.get();
 		// Labels are rendered in screen-space HUD overlay now.
 	}
 
@@ -238,7 +238,7 @@ public final class WaypointWorldRenderer {
 	 */
 	public static void renderEndMainImmediate(WorldRenderContext context) {
 		WaypointManager manager = REGISTERED_MANAGER;
-		Supplier<WwConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
+		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
 		if (context == null || manager == null || supplier == null) {
 			return;
 		}
@@ -253,7 +253,7 @@ public final class WaypointWorldRenderer {
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
 		render(matrices, consumers, true, submit, manager, supplier);
 
-		WwConfig cfg = supplier.get();
+		ModConfig cfg = supplier.get();
 		// Labels are rendered in screen-space HUD overlay now.
 	}
 
@@ -263,9 +263,9 @@ public final class WaypointWorldRenderer {
 		boolean needsEndBatch,
 		OrderedSubmitNodeCollector submit,
 		WaypointManager waypointManager,
-		Supplier<WwConfig> configSupplier
+		Supplier<ModConfig> configSupplier
 	) {
-			WwConfig cfg = configSupplier.get();
+			ModConfig cfg = configSupplier.get();
 			CURRENT_CONFIG = cfg;
 			if (cfg == null) {
 				return;
@@ -817,7 +817,7 @@ public final class WaypointWorldRenderer {
 		return new String(Character.toChars(cp));
 	}
 
-	private static float distanceDisplayAlpha(WwConfig cfg, double distanceBlocks) {
+	private static float distanceDisplayAlpha(ModConfig cfg, double distanceBlocks) {
 		if (cfg == null || cfg.alwaysShowDistance) {
 			return 1.0f;
 		}
@@ -1726,7 +1726,7 @@ public final class WaypointWorldRenderer {
 			matrices.popPose();
 			return;
 		}
-		WwConfig cfg = CURRENT_CONFIG;
+		ModConfig cfg = CURRENT_CONFIG;
 		if (cfg == null) {
 			matrices.popPose();
 			return;
@@ -1893,7 +1893,7 @@ public final class WaypointWorldRenderer {
 			matrices.popPose();
 			return;
 		}
-		WwConfig cfg = CURRENT_CONFIG;
+		ModConfig cfg = CURRENT_CONFIG;
 		if (cfg == null) {
 			matrices.popPose();
 			return;
@@ -2025,7 +2025,7 @@ public final class WaypointWorldRenderer {
 		}
 
 		private static int computeShadowArgb(LabelRenderSettings settings, int waypointRgb, int textAlpha) {
-			WwConfig cfg = CURRENT_CONFIG;
+			ModConfig cfg = CURRENT_CONFIG;
 			boolean enabled = cfg == null || cfg.labelTextShadow == null || cfg.labelTextShadow;
 			if (!enabled) {
 				return 0;
@@ -2051,7 +2051,7 @@ public final class WaypointWorldRenderer {
 		}
 
 	private static void applyBillboard(PoseStack matrices, net.minecraft.client.Camera camera, LabelRenderSettings settings) {
-		if (settings.billboardMode == WwConfig.LabelBillboardMode.CAMERA) {
+		if (settings.billboardMode == ModConfig.LabelBillboardMode.CAMERA) {
 			matrices.mulPose(camera.rotation());
 		}
 		if (settings.yawOffsetDeg != 0.0f) {
@@ -2072,7 +2072,7 @@ public final class WaypointWorldRenderer {
 		final int bgAlpha;
 		final boolean colorLabels;
 		final boolean useConjugateRotation;
-		final WwConfig.LabelBillboardMode billboardMode;
+		final ModConfig.LabelBillboardMode billboardMode;
 		final float yawOffsetDeg;
 		final float pitchOffsetDeg;
 		final boolean scaleWithDistance;
@@ -2094,7 +2094,7 @@ public final class WaypointWorldRenderer {
 			int bgAlpha,
 			boolean colorLabels,
 			boolean useConjugateRotation,
-			WwConfig.LabelBillboardMode billboardMode,
+			ModConfig.LabelBillboardMode billboardMode,
 			float yawOffsetDeg,
 			float pitchOffsetDeg,
 			boolean scaleWithDistance,
@@ -2128,7 +2128,7 @@ public final class WaypointWorldRenderer {
 			this.itemDisplayContext = itemDisplayContext;
 		}
 
-		static LabelRenderSettings fromConfig(WwConfig cfg) {
+		static LabelRenderSettings fromConfig(ModConfig cfg) {
 			if (cfg == null) {
 				return new LabelRenderSettings(
 					true,
@@ -2140,7 +2140,7 @@ public final class WaypointWorldRenderer {
 					140,
 					false,
 					false,
-					WwConfig.LabelBillboardMode.CAMERA,
+					ModConfig.LabelBillboardMode.CAMERA,
 					0.0f,
 					0.0f,
 					true,
@@ -2166,7 +2166,7 @@ public final class WaypointWorldRenderer {
 				bgAlpha,
 				cfg.colorLabels,
 				false,
-				WwConfig.LabelBillboardMode.CAMERA,
+				ModConfig.LabelBillboardMode.CAMERA,
 				0.0f,
 				0.0f,
 				true,
@@ -2231,7 +2231,7 @@ public final class WaypointWorldRenderer {
 	}
 
 	private static Map<LabelRequest, OverlapStyle> computeOverlapStyles(List<LabelRequest> labelRequests, double eyeX, double eyeY, double eyeZ) {
-		WwConfig cfg = CURRENT_CONFIG;
+		ModConfig cfg = CURRENT_CONFIG;
 		if (cfg == null || labelRequests.size() < 2) {
 			return java.util.Collections.emptyMap();
 		}
@@ -2908,7 +2908,7 @@ public final class WaypointWorldRenderer {
 		return created;
 	}
 
-	private static ItemDisplayContext resolveItemTransform(WwConfig.LabelItemTransform transform) {
+	private static ItemDisplayContext resolveItemTransform(ModConfig.LabelItemTransform transform) {
 		if (transform == null) {
 			return ItemDisplayContext.GUI;
 		}
@@ -2934,8 +2934,8 @@ public final class WaypointWorldRenderer {
 		final float pitchOffset;
 		final boolean scaleWithDistance;
 		final boolean useConjugateRotation;
-		final WwConfig.LabelBillboardMode billboardMode;
-		final WwConfig.LabelItemTransform itemTransform;
+		final ModConfig.LabelBillboardMode billboardMode;
+		final ModConfig.LabelItemTransform itemTransform;
 
 		private LabelDebugSettings(
 			float baseScale,
@@ -2952,8 +2952,8 @@ public final class WaypointWorldRenderer {
 			float pitchOffset,
 			boolean scaleWithDistance,
 			boolean useConjugateRotation,
-			WwConfig.LabelBillboardMode billboardMode,
-			WwConfig.LabelItemTransform itemTransform
+			ModConfig.LabelBillboardMode billboardMode,
+			ModConfig.LabelItemTransform itemTransform
 		) {
 			this.baseScale = baseScale;
 			this.scaleMin = scaleMin;
@@ -2989,12 +2989,12 @@ public final class WaypointWorldRenderer {
 				0.0f,
 				true,
 				true,
-				WwConfig.LabelBillboardMode.CAMERA,
-				WwConfig.LabelItemTransform.GUI
+				ModConfig.LabelBillboardMode.CAMERA,
+				ModConfig.LabelItemTransform.GUI
 			);
 		}
 
-		static LabelDebugSettings from(WwConfig cfg) {
+		static LabelDebugSettings from(ModConfig cfg) {
 			float baseScale = cfg.debugLabelBaseScale > 0.0f ? cfg.debugLabelBaseScale : ICON_BASE_SCALE;
 			float scaleMin = Math.max(0.0f, cfg.debugLabelScaleMin);
 			float scaleMax = cfg.debugLabelScaleMax > 0.0f ? cfg.debugLabelScaleMax : Float.MAX_VALUE;
@@ -3013,12 +3013,12 @@ public final class WaypointWorldRenderer {
 			float eyeOffset = cfg.debugLabelEyeOffset;
 			float yawOffset = cfg.debugLabelYawOffset;
 			float pitchOffset = cfg.debugLabelPitchOffset;
-			WwConfig.LabelBillboardMode billboardMode = cfg.debugLabelBillboardMode != null
+			ModConfig.LabelBillboardMode billboardMode = cfg.debugLabelBillboardMode != null
 				? cfg.debugLabelBillboardMode
-				: WwConfig.LabelBillboardMode.CAMERA;
-			WwConfig.LabelItemTransform itemTransform = cfg.debugLabelItemTransform != null
+				: ModConfig.LabelBillboardMode.CAMERA;
+			ModConfig.LabelItemTransform itemTransform = cfg.debugLabelItemTransform != null
 				? cfg.debugLabelItemTransform
-				: WwConfig.LabelItemTransform.GUI;
+				: ModConfig.LabelItemTransform.GUI;
 
 			return new LabelDebugSettings(
 				baseScale,

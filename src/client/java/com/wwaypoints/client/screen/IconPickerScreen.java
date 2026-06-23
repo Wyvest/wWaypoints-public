@@ -2,7 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.wWaypointsClient;
 import com.wwaypoints.client.WaypointIcons;
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.UiScale;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -55,7 +55,7 @@ public final class IconPickerScreen extends Screen {
 	private float screenScale = 1.0f;
 	private float zoom = 1.0F;
 	private boolean zoomMenuOpen;
-	private GlassyButton zoomButton;
+	private UiButton zoomButton;
 	private final int[] zoomButtonRect = new int[4];
 
 	private boolean contextMenuOpen;
@@ -99,7 +99,7 @@ public final class IconPickerScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -126,7 +126,7 @@ public final class IconPickerScreen extends Screen {
 			scrollRow = 0;
 		});
 		addRenderableWidget(searchBox);
-		zoomButton = new GlassyButton(panelX + panelW - pad - zoomW, searchY, zoomW, btnH, Component.literal(zoomLabel()), () -> zoomMenuOpen = !zoomMenuOpen);
+		zoomButton = new UiButton(panelX + panelW - pad - zoomW, searchY, zoomW, btnH, Component.literal(zoomLabel()), () -> zoomMenuOpen = !zoomMenuOpen);
 		zoomButtonRect[0] = zoomButton.getX();
 		zoomButtonRect[1] = zoomButton.getY();
 		zoomButtonRect[2] = zoomButton.getWidth();
@@ -142,7 +142,7 @@ public final class IconPickerScreen extends Screen {
 		recomputeGrid();
 
 		int backW = 60;
-		GlassyButton done = new GlassyButton(panelX + panelW - pad - backW, panelY + panelH - pad - btnH, backW, btnH, Component.literal("Back"), this::closeScreen);
+		UiButton done = new UiButton(panelX + panelW - pad - backW, panelY + panelH - pad - btnH, backW, btnH, Component.literal("Back"), this::closeScreen);
 		addRenderableWidget(done);
 
 		if (all.isEmpty()) {

@@ -1,7 +1,7 @@
 package com.wwaypoints.client.screen;
 
-public final class GlassyTheme {
-	private GlassyTheme() {
+public final class UiTheme {
+	private UiTheme() {
 	}
 
 	public static final int OVERLAY_DIM = 0x8C000000;

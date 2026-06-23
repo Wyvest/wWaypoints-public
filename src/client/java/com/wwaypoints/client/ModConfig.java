@@ -8,7 +8,7 @@ import com.wwaypoints.client.label.preset.LabelGlobals;
 import java.util.ArrayList;
 import java.util.List;
 
-public class WwConfig {
+public class ModConfig {
 	public enum WaypointMenuSortOrder {
 		PROXIMITY,
 		ALPHABETICAL,

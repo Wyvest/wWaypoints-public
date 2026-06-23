@@ -65,33 +65,33 @@ public class WaypointManager {
 	}
 
 	public boolean applyWaypointMenuSortNow(BlockPos playerPos) {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
 			return false;
 		}
-		WwConfig.WaypointMenuSortOrder order = cfg.waypointMenuSortOrder != null ? cfg.waypointMenuSortOrder : WwConfig.WaypointMenuSortOrder.PROXIMITY;
+		ModConfig.WaypointMenuSortOrder order = cfg.waypointMenuSortOrder != null ? cfg.waypointMenuSortOrder : ModConfig.WaypointMenuSortOrder.PROXIMITY;
 		return applyWaypointMenuSort(order, playerPos);
 	}
 
 	public boolean applyWaypointMenuGroupMemberSortNow(BlockPos playerPos) {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
 			return false;
 		}
-		WwConfig.WaypointMenuSortOrder order = cfg.waypointMenuSortOrder != null ? cfg.waypointMenuSortOrder : WwConfig.WaypointMenuSortOrder.PROXIMITY;
-		if (order == WwConfig.WaypointMenuSortOrder.CUSTOM) {
+		ModConfig.WaypointMenuSortOrder order = cfg.waypointMenuSortOrder != null ? cfg.waypointMenuSortOrder : ModConfig.WaypointMenuSortOrder.PROXIMITY;
+		if (order == ModConfig.WaypointMenuSortOrder.CUSTOM) {
 			return false;
 		}
 		return applyWaypointMenuSortGroupMembers(order, playerPos);
 	}
 
 	private void maybeApplyWaypointMenuSortOnNewWaypoint() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
 			return;
 		}
-		WwConfig.WaypointMenuSortOrder order = cfg.waypointMenuSortOrder != null ? cfg.waypointMenuSortOrder : WwConfig.WaypointMenuSortOrder.PROXIMITY;
-		if (order == WwConfig.WaypointMenuSortOrder.CUSTOM) {
+		ModConfig.WaypointMenuSortOrder order = cfg.waypointMenuSortOrder != null ? cfg.waypointMenuSortOrder : ModConfig.WaypointMenuSortOrder.PROXIMITY;
+		if (order == ModConfig.WaypointMenuSortOrder.CUSTOM) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
@@ -104,8 +104,8 @@ public class WaypointManager {
 		applyWaypointMenuSort(order, mc.player.blockPosition());
 	}
 
-	private boolean applyWaypointMenuSort(WwConfig.WaypointMenuSortOrder order, BlockPos playerPos) {
-		if (order == null || order == WwConfig.WaypointMenuSortOrder.CUSTOM) {
+	private boolean applyWaypointMenuSort(ModConfig.WaypointMenuSortOrder order, BlockPos playerPos) {
+		if (order == null || order == ModConfig.WaypointMenuSortOrder.CUSTOM) {
 			return false;
 		}
 		BlockPos safePlayerPos = playerPos != null ? playerPos : BlockPos.ZERO;
@@ -122,7 +122,7 @@ public class WaypointManager {
 			if (wp == null) continue;
 			if (groupIdByWaypointId.containsKey(wp.getId())) continue;
 			if (folderIdByWaypointId.containsKey(wp.getId())) continue;
-			if (order == WwConfig.WaypointMenuSortOrder.PROXIMITY && wp.getType() == Waypoint.Type.FOLDER) {
+			if (order == ModConfig.WaypointMenuSortOrder.PROXIMITY && wp.getType() == Waypoint.Type.FOLDER) {
 				pinned.add(wp);
 				continue;
 			}
@@ -154,8 +154,8 @@ public class WaypointManager {
 		return changed;
 	}
 
-	private boolean applyWaypointMenuSortGroupMembers(WwConfig.WaypointMenuSortOrder order, BlockPos playerPos) {
-		if (order == null || order == WwConfig.WaypointMenuSortOrder.CUSTOM) {
+	private boolean applyWaypointMenuSortGroupMembers(ModConfig.WaypointMenuSortOrder order, BlockPos playerPos) {
+		if (order == null || order == ModConfig.WaypointMenuSortOrder.CUSTOM) {
 			return false;
 		}
 		BlockPos safePlayerPos = playerPos != null ? playerPos : BlockPos.ZERO;
@@ -178,7 +178,7 @@ public class WaypointManager {
 		return changed;
 	}
 
-	private java.util.Comparator<Waypoint> waypointMenuComparator(WwConfig.WaypointMenuSortOrder order, BlockPos safePlayerPos) {
+	private java.util.Comparator<Waypoint> waypointMenuComparator(ModConfig.WaypointMenuSortOrder order, BlockPos safePlayerPos) {
 		return switch (order) {
 			case PROXIMITY -> java.util.Comparator
 				.comparingLong((Waypoint wp) -> proximitySortDistanceSq(wp, safePlayerPos))
@@ -1618,7 +1618,7 @@ public class WaypointManager {
 		return waypoints.isEmpty();
 	}
 
-	public ResolvedSettings resolveSettings(Waypoint waypoint, WwConfig defaults) {
+	public ResolvedSettings resolveSettings(Waypoint waypoint, ModConfig defaults) {
 		boolean renderThroughWalls = defaults.renderThroughWalls;
 		int outlineOpacity = defaults.outlineOpacityPercent;
 		int fillOpacity = defaults.fillOpacityPercent;

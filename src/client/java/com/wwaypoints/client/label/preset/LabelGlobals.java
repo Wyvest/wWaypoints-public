@@ -1,6 +1,6 @@
 package com.wwaypoints.client.label.preset;
 
-import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.ModConfig;
 import java.util.Arrays;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -38,7 +38,7 @@ public final class LabelGlobals {
 	public int[] scaleAnchorDistances = DEFAULT_ANCHOR_DISTANCES.clone();
 	public int[] scaleAnchorSizes = new int[]{26, 18, 11, 7, 5, 4, 4};
 
-	public static LabelGlobals fromConfig(WwConfig cfg) {
+	public static LabelGlobals fromConfig(ModConfig cfg) {
 		LabelGlobals g = new LabelGlobals();
 		if (cfg == null) {
 			return g;
@@ -67,7 +67,7 @@ public final class LabelGlobals {
 		return g;
 	}
 
-	public void applyToConfig(WwConfig cfg) {
+	public void applyToConfig(ModConfig cfg) {
 		if (cfg == null) {
 			return;
 		}

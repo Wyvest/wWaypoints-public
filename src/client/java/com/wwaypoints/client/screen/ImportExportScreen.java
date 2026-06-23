@@ -6,9 +6,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.WaypointStorage;
-import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.WwPaths;
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.ModPaths;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 
-public final class WwImportExportScreen extends Screen {
+public final class ImportExportScreen extends Screen {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final String FORMAT_ID = "wwaypoints";
 	private static final int FORMAT_VERSION = 1;
@@ -69,7 +69,7 @@ public final class WwImportExportScreen extends Screen {
 	private int panelH;
 	private int statusTextY;
 
-	public WwImportExportScreen(Screen parent) {
+	public ImportExportScreen(Screen parent) {
 		super(Component.literal("Import / Export wWaypoints"));
 		this.parent = parent;
 	}
@@ -77,9 +77,9 @@ public final class WwImportExportScreen extends Screen {
 	@Override
 	protected void init() {
 		this.clearWidgets();
-		GlassyDropdown.closeAnyMenu();
+		UiDropdown.closeAnyMenu();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -138,7 +138,7 @@ public final class WwImportExportScreen extends Screen {
 		int xInner = panelX + pad;
 		int y = panelY + headerH + pad;
 
-		GlassyDropdown<ExportTarget> world = new GlassyDropdown<>(xInner, y, fullW, rowH,
+		UiDropdown<ExportTarget> world = new UiDropdown<>(xInner, y, fullW, rowH,
 			exportTargets,
 			exportTarget,
 			t -> t != null ? t.label : "",
@@ -150,20 +150,20 @@ public final class WwImportExportScreen extends Screen {
 		int colX0 = xInner;
 		int colX1 = xInner + colW + colGap;
 
-		GlassyButton copy = new GlassyButton(colX0, y, colW, rowH, Component.literal("Export to clipboard"), this::exportToClipboard);
-		GlassyButton save = new GlassyButton(colX1, y, colW, rowH, Component.literal("Export to file"), this::exportToFile);
+		UiButton copy = new UiButton(colX0, y, colW, rowH, Component.literal("Export to clipboard"), this::exportToClipboard);
+		UiButton save = new UiButton(colX1, y, colW, rowH, Component.literal("Export to file"), this::exportToFile);
 		addRenderableWidget(copy);
 		addRenderableWidget(save);
 		y += rowH + rowGap;
 
-		GlassyButton importClipboard = new GlassyButton(colX0, y, colW, rowH, Component.literal("Import clipboard"), this::importFromClipboard);
+		UiButton importClipboard = new UiButton(colX0, y, colW, rowH, Component.literal("Import clipboard"), this::importFromClipboard);
 		addRenderableWidget(importClipboard);
 
-		GlassyButton importFile = new GlassyButton(colX1, y, colW, rowH, Component.literal("Import from file"), this::importFromFile);
+		UiButton importFile = new UiButton(colX1, y, colW, rowH, Component.literal("Import from file"), this::importFromFile);
 		addRenderableWidget(importFile);
 		y += rowH + sectionGap;
 
-		GlassyButton done = new GlassyButton(xInner, y, fullW, rowH, Component.literal("Done"), this::closeScreen);
+		UiButton done = new UiButton(xInner, y, fullW, rowH, Component.literal("Done"), this::closeScreen);
 		addRenderableWidget(done);
 		statusTextY = y + rowH + 6;
 	}
@@ -174,7 +174,7 @@ public final class WwImportExportScreen extends Screen {
 			return false;
 		}
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		if (GlassyDropdown.handleGlobalClick(scaled)) {
+		if (UiDropdown.handleGlobalClick(scaled)) {
 			return true;
 		}
 		return super.mouseClicked(scaled, doubleClick);
@@ -184,7 +184,7 @@ public final class WwImportExportScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
-		if (GlassyDropdown.handleGlobalScroll(mx, my, deltaY)) {
+		if (UiDropdown.handleGlobalScroll(mx, my, deltaY)) {
 			return true;
 		}
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
@@ -192,8 +192,8 @@ public final class WwImportExportScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
-			GlassyDropdown.closeAnyMenu();
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
+			UiDropdown.closeAnyMenu();
 			return true;
 		}
 		return super.keyPressed(event);
@@ -206,7 +206,7 @@ public final class WwImportExportScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 60;
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
@@ -216,19 +216,19 @@ public final class WwImportExportScreen extends Screen {
 		int w = panelW > 0 ? panelW : 360;
 		int h = panelH > 0 ? panelH : 160;
 		int headerH = 20;
-		guiGraphics.fill(x0, y0, x0 + w, y0 + h, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(x0, y0, w, h, GlassyTheme.PANEL_BORDER);
-		guiGraphics.fill(x0, y0, x0 + w, y0 + headerH, GlassyTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, x0 + w / 2, y0 + 6, GlassyTheme.TEXT);
+		guiGraphics.fill(x0, y0, x0 + w, y0 + h, UiTheme.PANEL_BG);
+		guiGraphics.renderOutline(x0, y0, w, h, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(x0, y0, x0 + w, y0 + headerH, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, x0 + w / 2, y0 + 6, UiTheme.TEXT);
 
 		super.render(guiGraphics, mx, my, partialTick);
 
 		if (status != null && System.currentTimeMillis() < statusUntilMs) {
 			int sy = statusTextY > 0 ? statusTextY : (y0 + h - 18);
-			guiGraphics.drawCenteredString(this.font, Component.literal(status), x0 + w / 2, sy, GlassyTheme.TEXT_MUTED);
+			guiGraphics.drawCenteredString(this.font, Component.literal(status), x0 + w / 2, sy, UiTheme.TEXT_MUTED);
 		}
 
-		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
 	}
 
@@ -244,7 +244,7 @@ public final class WwImportExportScreen extends Screen {
 	}
 
 	private void syncLastNativeDialogDirFromConfig() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null || cfg.importExportLastFolder == null || cfg.importExportLastFolder.isBlank()) {
 			return;
 		}
@@ -264,7 +264,7 @@ public final class WwImportExportScreen extends Screen {
 			return;
 		}
 		lastNativeDialogDir = dir;
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
 			return;
 		}
@@ -407,7 +407,7 @@ public final class WwImportExportScreen extends Screen {
 			Path initial = lastNativeDialogDir;
 			if (initial == null) {
 				try {
-					initial = WwPaths.baseDir();
+					initial = ModPaths.baseDir();
 				} catch (Exception ignored) {
 				}
 			}
@@ -476,7 +476,7 @@ public final class WwImportExportScreen extends Screen {
 					Path initialDir = lastNativeDialogDir;
 					if (initialDir == null) {
 						try {
-							initialDir = WwPaths.baseDir();
+							initialDir = ModPaths.baseDir();
 						} catch (Exception ignored) {
 						}
 					}
@@ -537,7 +537,7 @@ public final class WwImportExportScreen extends Screen {
 			Path initialDir = lastNativeDialogDir;
 			if (initialDir == null) {
 				try {
-					initialDir = WwPaths.baseDir();
+					initialDir = ModPaths.baseDir();
 				} catch (Exception ignored) {
 				}
 			}
@@ -1111,8 +1111,8 @@ public final class WwImportExportScreen extends Screen {
 		String dimId = dimensionId == null || dimensionId.isBlank() ? WaypointStorage.DimensionKey.OVERWORLD.id : dimensionId;
 		WaypointStorage.DimensionKey vanilla = WaypointStorage.DimensionKey.fromId(dimId);
 		Path path = WaypointStorage.getPathForDimensionId(worldId, dimId);
-		Path legacyWorldDirPath = WwPaths.baseDir().resolve(worldId).resolve(vanilla.fileName);
-		Path legacyOverworldPath = WwPaths.baseDir().resolve(worldId + ".json");
+		Path legacyWorldDirPath = ModPaths.baseDir().resolve(worldId).resolve(vanilla.fileName);
+		Path legacyOverworldPath = ModPaths.baseDir().resolve(worldId + ".json");
 
 		Path chosen = null;
 		if (Files.exists(path)) {
@@ -1321,7 +1321,7 @@ public final class WwImportExportScreen extends Screen {
 		protected void init() {
 			this.clearWidgets();
 			Minecraft mc = Minecraft.getInstance();
-			screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+			screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 			int actualW = mc.getWindow().getGuiScaledWidth();
 			int actualH = mc.getWindow().getGuiScaledHeight();
 			this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -1339,14 +1339,14 @@ public final class WwImportExportScreen extends Screen {
 			int colX0 = panelX + pad;
 			int colX1 = colX0 + colW + colGap;
 
-			addRenderableWidget(new GlassyButton(colX0, y, colW, rowH, Component.literal(leftLabel), () -> {
+			addRenderableWidget(new UiButton(colX0, y, colW, rowH, Component.literal(leftLabel), () -> {
 				if (onLeft != null) onLeft.run();
 			}, true));
-			addRenderableWidget(new GlassyButton(colX1, y, colW, rowH, Component.literal(rightLabel), () -> {
+			addRenderableWidget(new UiButton(colX1, y, colW, rowH, Component.literal(rightLabel), () -> {
 				if (onRight != null) onRight.run();
 			}, true));
 			y += rowH + 10;
-			addRenderableWidget(new GlassyButton(panelX + pad, y, panelW - pad * 2, rowH, Component.literal(cancelLabel), () -> {
+			addRenderableWidget(new UiButton(panelX + pad, y, panelW - pad * 2, rowH, Component.literal(cancelLabel), () -> {
 				if (onCancel != null) onCancel.run();
 				else if (mc != null) mc.setScreen(parent);
 			}));
@@ -1386,17 +1386,17 @@ public final class WwImportExportScreen extends Screen {
 			int panelY = (this.height - 150) / 2;
 			int x0 = panelX - 6;
 			int x1 = panelX + panelW + 6;
-			guiGraphics.fill(x0, panelY - 6, x1, panelY + 150, GlassyTheme.PANEL_BG);
-			guiGraphics.renderOutline(x0, panelY - 6, x1 - x0, 156, GlassyTheme.PANEL_BORDER);
-			guiGraphics.fill(x0, panelY - 6, x1, panelY + 18, GlassyTheme.PANEL_HEADER_BG);
-			guiGraphics.drawCenteredString(this.font, Component.literal("Import"), this.width / 2, panelY - 2, GlassyTheme.TEXT);
+			guiGraphics.fill(x0, panelY - 6, x1, panelY + 150, UiTheme.PANEL_BG);
+			guiGraphics.renderOutline(x0, panelY - 6, x1 - x0, 156, UiTheme.PANEL_BORDER);
+			guiGraphics.fill(x0, panelY - 6, x1, panelY + 18, UiTheme.PANEL_HEADER_BG);
+			guiGraphics.drawCenteredString(this.font, Component.literal("Import"), this.width / 2, panelY - 2, UiTheme.TEXT);
 
 			int textX = panelX + 14;
 			int textY = panelY + 26;
 			int textW = panelW - 28;
 			List<net.minecraft.util.FormattedCharSequence> lines = this.font.split(Component.literal(message), textW);
 			for (int i = 0; i < Math.min(lines.size(), 2); i++) {
-				guiGraphics.drawString(this.font, lines.get(i), textX, textY + i * 12, GlassyTheme.TEXT_MUTED, false);
+				guiGraphics.drawString(this.font, lines.get(i), textX, textY + i * 12, UiTheme.TEXT_MUTED, false);
 			}
 
 			super.render(guiGraphics, mx, my, partialTick);
@@ -1423,7 +1423,7 @@ public final class WwImportExportScreen extends Screen {
 		protected void init() {
 			this.clearWidgets();
 			Minecraft mc = Minecraft.getInstance();
-			screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+			screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 			int actualW = mc.getWindow().getGuiScaledWidth();
 			int actualH = mc.getWindow().getGuiScaledHeight();
 			this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -1441,10 +1441,10 @@ public final class WwImportExportScreen extends Screen {
 			int colX0 = panelX + pad;
 			int colX1 = colX0 + colW + colGap;
 
-			addRenderableWidget(new GlassyButton(colX0, y, colW, rowH, Component.literal("Import"), () -> {
+			addRenderableWidget(new UiButton(colX0, y, colW, rowH, Component.literal("Import"), () -> {
 				if (onConfirm != null) onConfirm.run();
 			}, true));
-			addRenderableWidget(new GlassyButton(colX1, y, colW, rowH, Component.literal("Cancel"), () -> {
+			addRenderableWidget(new UiButton(colX1, y, colW, rowH, Component.literal("Cancel"), () -> {
 				if (onCancel != null) onCancel.run();
 				else if (mc != null) mc.setScreen(parent);
 			}));
@@ -1484,17 +1484,17 @@ public final class WwImportExportScreen extends Screen {
 			int panelY = (this.height - 140) / 2;
 			int x0 = panelX - 6;
 			int x1 = panelX + panelW + 6;
-			guiGraphics.fill(x0, panelY - 6, x1, panelY + 140, GlassyTheme.PANEL_BG);
-			guiGraphics.renderOutline(x0, panelY - 6, x1 - x0, 146, GlassyTheme.PANEL_BORDER);
-			guiGraphics.fill(x0, panelY - 6, x1, panelY + 18, GlassyTheme.PANEL_HEADER_BG);
-			guiGraphics.drawCenteredString(this.font, Component.literal("Import"), this.width / 2, panelY - 2, GlassyTheme.TEXT);
+			guiGraphics.fill(x0, panelY - 6, x1, panelY + 140, UiTheme.PANEL_BG);
+			guiGraphics.renderOutline(x0, panelY - 6, x1 - x0, 146, UiTheme.PANEL_BORDER);
+			guiGraphics.fill(x0, panelY - 6, x1, panelY + 18, UiTheme.PANEL_HEADER_BG);
+			guiGraphics.drawCenteredString(this.font, Component.literal("Import"), this.width / 2, panelY - 2, UiTheme.TEXT);
 
 			int textX = panelX + 14;
 			int textY = panelY + 26;
 			int textW = panelW - 28;
 			List<net.minecraft.util.FormattedCharSequence> lines = this.font.split(Component.literal(message), textW);
 			for (int i = 0; i < Math.min(lines.size(), 2); i++) {
-				guiGraphics.drawString(this.font, lines.get(i), textX, textY + i * 12, GlassyTheme.TEXT_MUTED, false);
+				guiGraphics.drawString(this.font, lines.get(i), textX, textY + i * 12, UiTheme.TEXT_MUTED, false);
 			}
 
 			super.render(guiGraphics, mx, my, partialTick);
@@ -1512,7 +1512,7 @@ public final class WwImportExportScreen extends Screen {
 
 			JsonArray worlds = new JsonArray();
 			if (target != null && target.isAllWorlds()) {
-				Path dir = com.wwaypoints.client.WwPaths.worldsDir();
+				Path dir = com.wwaypoints.client.ModPaths.worldsDir();
 				if (Files.exists(dir)) {
 					try (var stream = Files.list(dir)) {
 						stream.filter(Files::isDirectory).forEach(worldDir -> {
@@ -1524,11 +1524,11 @@ public final class WwImportExportScreen extends Screen {
 						});
 					}
 				}
-				Path worldsRoot = com.wwaypoints.client.WwPaths.worldsRootDir();
+				Path worldsRoot = com.wwaypoints.client.ModPaths.worldsRootDir();
 				if (Files.exists(worldsRoot)) {
 					try (var kindStream = Files.list(worldsRoot)) {
 						kindStream.filter(Files::isDirectory).forEach(kindDir -> {
-							WwPaths.WorldKind kind = worldKindFromFolder(kindDir.getFileName().toString());
+							ModPaths.WorldKind kind = worldKindFromFolder(kindDir.getFileName().toString());
 							if (kind == null) return;
 							try (var worldStream = Files.list(kindDir)) {
 								worldStream.filter(Files::isDirectory).forEach(worldDir -> {
@@ -1604,7 +1604,7 @@ public final class WwImportExportScreen extends Screen {
 			}
 		}
 		if (location != null) {
-			Path dir = WwPaths.worldDir(location.kind(), location.safeName());
+			Path dir = ModPaths.worldDir(location.kind(), location.safeName());
 			if (Files.isDirectory(dir)) {
 				try (var stream = Files.list(dir)) {
 					stream.forEach(path -> {
@@ -1622,7 +1622,7 @@ public final class WwImportExportScreen extends Screen {
 				}
 			}
 		}
-		Path legacyDir = WwPaths.worldsDir().resolve(worldId);
+		Path legacyDir = ModPaths.worldsDir().resolve(worldId);
 		if (Files.isDirectory(legacyDir)) {
 			try (var stream = Files.list(legacyDir)) {
 				stream.forEach(path -> {
@@ -1692,7 +1692,7 @@ public final class WwImportExportScreen extends Screen {
 
 	private static JsonObject readRawDimensionJson(WaypointStorage.WorldLocation location, String worldId, String dimId) {
 		Path path = location != null
-			? WwPaths.worldDir(location.kind(), location.safeName()).resolve(WwPaths.dimensionFileName(dimId))
+			? ModPaths.worldDir(location.kind(), location.safeName()).resolve(ModPaths.dimensionFileName(dimId))
 			: WaypointStorage.getPathForDimensionId(worldId, dimId);
 		if (!Files.exists(path)) {
 			return location != null ? readLegacyOnlyDimensionJson(worldId, dimId) : readExistingDimensionJson(worldId, dimId);
@@ -1715,9 +1715,9 @@ public final class WwImportExportScreen extends Screen {
 
 		String dimId = dimensionId == null || dimensionId.isBlank() ? WaypointStorage.DimensionKey.OVERWORLD.id : dimensionId;
 		WaypointStorage.DimensionKey vanilla = WaypointStorage.DimensionKey.fromId(dimId);
-		Path legacyWorldsPath = WwPaths.worldsDir().resolve(worldId).resolve(vanilla.fileName);
-		Path legacyWorldDirPath = WwPaths.baseDir().resolve(worldId).resolve(vanilla.fileName);
-		Path legacyOverworldPath = WwPaths.baseDir().resolve(worldId + ".json");
+		Path legacyWorldsPath = ModPaths.worldsDir().resolve(worldId).resolve(vanilla.fileName);
+		Path legacyWorldDirPath = ModPaths.baseDir().resolve(worldId).resolve(vanilla.fileName);
+		Path legacyOverworldPath = ModPaths.baseDir().resolve(worldId + ".json");
 		Path chosen = null;
 		if (Files.exists(legacyWorldsPath)) {
 			chosen = legacyWorldsPath;
@@ -1737,9 +1737,9 @@ public final class WwImportExportScreen extends Screen {
 		}
 	}
 
-	private static WwPaths.WorldKind worldKindFromFolder(String folderName) {
+	private static ModPaths.WorldKind worldKindFromFolder(String folderName) {
 		if (folderName == null) return null;
-		for (WwPaths.WorldKind kind : WwPaths.WorldKind.values()) {
+		for (ModPaths.WorldKind kind : ModPaths.WorldKind.values()) {
 			if (folderName.equals(kind.folderName())) {
 				return kind;
 			}

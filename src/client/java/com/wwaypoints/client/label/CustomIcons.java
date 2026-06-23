@@ -1,7 +1,7 @@
 package com.wwaypoints.client.label;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.wwaypoints.client.WwPaths;
+import com.wwaypoints.client.ModPaths;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -33,7 +33,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Loads user-supplied images from {@link WwPaths#customIconsDir()} as
+ * Loads user-supplied images from {@link ModPaths#customIconsDir()} as
  * {@link DynamicTexture}s registered with the texture manager. STB
  * ({@link NativeImage#read(InputStream)}) handles PNG/JPG/BMP/TGA. GIFs are
  * decoded via {@code javax.imageio} so all frames + per-frame delays survive,
@@ -70,7 +70,7 @@ public final class CustomIcons {
 	}
 
 	public static List<String> listAvailable() {
-		Path dir = WwPaths.ensureCustomIconsDir();
+		Path dir = ModPaths.ensureCustomIconsDir();
 		List<String> out = new ArrayList<>();
 		try (Stream<Path> stream = Files.list(dir)) {
 			stream
@@ -138,7 +138,7 @@ public final class CustomIcons {
 				return loaded;
 			}
 		}
-		Path file = placeholder ? PLACEHOLDER_FILE : WwPaths.customIconsDir().resolve(filename);
+		Path file = placeholder ? PLACEHOLDER_FILE : ModPaths.customIconsDir().resolve(filename);
 		if (!Files.isRegularFile(file)) {
 			invalidate(cacheKey);
 			return null;

@@ -60,7 +60,7 @@ public final class WaypointIcons {
 	private static String lastFallbackCacheKey;
 
 	public static String fallbackIconId() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg != null && cfg.labelIconFallbackId != null && !cfg.labelIconFallbackId.isBlank()) {
 			return cfg.labelIconFallbackId;
 		}

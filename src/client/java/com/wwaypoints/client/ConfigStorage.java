@@ -21,18 +21,18 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Objects;
 
-public class WwConfigStorage {
+public class ConfigStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final float LABEL_EYE_OFFSET_MIN = 1.0f;
 	private static final float LABEL_EYE_OFFSET_MAX = 3.0f;
 	private static final double FIXED_WAYPOINT_SCALE_EXPONENT = 0.14;
 
 	public static Path getPath() {
-		return WwPaths.configDir().resolve("wwaypoints.json");
+		return ModPaths.configDir().resolve("wwaypoints.json");
 	}
 
 	private static Path getLegacyPath() {
-		return WwPaths.legacyConfigDir().resolve("wwaypoints.json");
+		return ModPaths.legacyConfigDir().resolve("wwaypoints.json");
 	}
 
 	private static void migrateLegacyConfigIfNeeded() {
@@ -59,11 +59,11 @@ public class WwConfigStorage {
 		}
 	}
 
-	private static boolean defaultsDiffer(WwConfig.TypeDefaults single, WwConfig.TypeDefaults clump, WwConfig.TypeDefaults group) {
+	private static boolean defaultsDiffer(ModConfig.TypeDefaults single, ModConfig.TypeDefaults clump, ModConfig.TypeDefaults group) {
 		return !defaultsEquivalent(single, clump) || !defaultsEquivalent(single, group);
 	}
 
-	private static boolean defaultsEquivalent(WwConfig.TypeDefaults a, WwConfig.TypeDefaults b) {
+	private static boolean defaultsEquivalent(ModConfig.TypeDefaults a, ModConfig.TypeDefaults b) {
 		if (a == b) return true;
 		if (a == null || b == null) return false;
 		return a.displayMode == b.displayMode
@@ -84,7 +84,7 @@ public class WwConfigStorage {
 			&& Objects.equals(a.labelFadeEndBlocks, b.labelFadeEndBlocks);
 	}
 
-	private static boolean migrateHiddenLabelDefault(WwConfig.TypeDefaults d) {
+	private static boolean migrateHiddenLabelDefault(ModConfig.TypeDefaults d) {
 		if (d == null) return false;
 		boolean changed = false;
 		if (d.displayMode == Waypoint.DisplayMode.BLOCK_ONLY || d.labelType == Waypoint.LabelType.NONE) {
@@ -100,8 +100,8 @@ public class WwConfigStorage {
 		return changed;
 	}
 
-	public static WwConfig load() {
-		WwSaveMigration.ensureOldDataBackupIfNeeded();
+	public static ModConfig load() {
+		SaveMigration.ensureOldDataBackupIfNeeded();
 		migrateLegacyConfigIfNeeded();
 		Path path = getPath();
 		if (!Files.exists(path)) {
@@ -109,8 +109,8 @@ public class WwConfigStorage {
 		}
 		try (BufferedReader reader = Files.newBufferedReader(path)) {
 			JsonElement root = GSON.fromJson(reader, JsonElement.class);
-			WwConfig loaded = root != null ? GSON.fromJson(root, WwConfig.class) : null;
-			loaded = loaded != null ? loaded : new WwConfig();
+			ModConfig loaded = root != null ? GSON.fromJson(root, ModConfig.class) : null;
+			loaded = loaded != null ? loaded : new ModConfig();
 			String beforeNormalize = GSON.toJson(loaded);
 			captureSaveMigrationInputs(root, loaded);
 			boolean shouldSave = applyLegacyFields(root, loaded);
@@ -129,8 +129,8 @@ public class WwConfigStorage {
 			if (Files.exists(bak)) {
 				try (BufferedReader reader = Files.newBufferedReader(bak)) {
 					JsonElement root = GSON.fromJson(reader, JsonElement.class);
-					WwConfig loaded = root != null ? GSON.fromJson(root, WwConfig.class) : null;
-					loaded = loaded != null ? loaded : new WwConfig();
+					ModConfig loaded = root != null ? GSON.fromJson(root, ModConfig.class) : null;
+					loaded = loaded != null ? loaded : new ModConfig();
 					String beforeNormalize = GSON.toJson(loaded);
 					captureSaveMigrationInputs(root, loaded);
 					boolean shouldSave = applyLegacyFields(root, loaded);
@@ -146,23 +146,23 @@ public class WwConfigStorage {
 				} catch (Exception ignored) {
 				}
 			}
-			return new WwConfig();
+			return new ModConfig();
 		}
 	}
 
-	public static String toJson(WwConfig config) {
-		return GSON.toJson(config != null ? config : new WwConfig());
+	public static String toJson(ModConfig config) {
+		return GSON.toJson(config != null ? config : new ModConfig());
 	}
 
-	public static String toSettingsJson(WwConfig config) {
+	public static String toSettingsJson(ModConfig config) {
 		JsonObject root = new JsonObject();
 		root.addProperty("formatVersion", 1);
-		root.add("config", GSON.toJsonTree(config != null ? config : new WwConfig()));
+		root.add("config", GSON.toJsonTree(config != null ? config : new ModConfig()));
 		root.add("labelPresets", GSON.toJsonTree(LabelPresetStore.myPresets()));
 		return GSON.toJson(root);
 	}
 
-	public static WwConfig fromJson(String json) {
+	public static ModConfig fromJson(String json) {
 		if (json == null || json.isBlank()) {
 			return null;
 		}
@@ -177,7 +177,7 @@ public class WwConfigStorage {
 		}
 		JsonObject obj = root.getAsJsonObject();
 		JsonElement cfgElement = obj.has("config") && obj.get("config").isJsonObject() ? obj.get("config") : root;
-		WwConfig cfg = GSON.fromJson(cfgElement, WwConfig.class);
+		ModConfig cfg = GSON.fromJson(cfgElement, ModConfig.class);
 		if (cfg == null) {
 			return null;
 		}
@@ -194,9 +194,9 @@ public class WwConfigStorage {
 		return cfg;
 	}
 
-	public static WwConfig createDefaultConfig() {
-		WwConfig cfg = new WwConfig();
-		cfg.saveMigrationVersion = WwSaveMigration.CURRENT_SAVE_MIGRATION_VERSION;
+	public static ModConfig createDefaultConfig() {
+		ModConfig cfg = new ModConfig();
+		cfg.saveMigrationVersion = SaveMigration.CURRENT_SAVE_MIGRATION_VERSION;
 		cfg.legacyColorLabelsForPresetMigration = false;
 		migrateLabelDefaults(cfg);
 		applyUiScaleDefaultsFromSystem(null, cfg);
@@ -204,13 +204,13 @@ public class WwConfigStorage {
 		return cfg;
 	}
 
-	public static void sanitize(WwConfig cfg) {
+	public static void sanitize(ModConfig cfg) {
 		migrateLabelDefaults(cfg);
 		sanitizeNewFields(cfg);
 		sanitizeColorRules(cfg);
 	}
 
-	private static void sanitizeNewFields(WwConfig cfg) {
+	private static void sanitizeNewFields(ModConfig cfg) {
 		if (cfg == null) {
 			return;
 		}
@@ -224,7 +224,7 @@ public class WwConfigStorage {
 			cfg.targetIgnoresFoliage = true;
 		}
 		if (cfg.deathWaypointAppearance == null) {
-			cfg.deathWaypointAppearance = WwConfig.defaultDeathWaypointAppearance();
+			cfg.deathWaypointAppearance = ModConfig.defaultDeathWaypointAppearance();
 		}
 		if (cfg.deathWaypointDeleteOnArrivalDefault == null) {
 			cfg.deathWaypointDeleteOnArrivalDefault = true;
@@ -261,7 +261,7 @@ public class WwConfigStorage {
 
 		cfg.menuBackgroundDarknessPercent = Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent));
 		if (cfg.uiAnimationMode == null) {
-			cfg.uiAnimationMode = WwConfig.UiAnimationMode.ALL;
+			cfg.uiAnimationMode = ModConfig.UiAnimationMode.ALL;
 		}
 		if (cfg.importExportLastFolder == null) {
 			cfg.importExportLastFolder = "";
@@ -271,7 +271,7 @@ public class WwConfigStorage {
 		}
 
 		if (cfg.waypointMenuSortOrder == null) {
-			cfg.waypointMenuSortOrder = WwConfig.WaypointMenuSortOrder.PROXIMITY;
+			cfg.waypointMenuSortOrder = ModConfig.WaypointMenuSortOrder.PROXIMITY;
 		}
 
 		if (cfg.perWaypointEditor != null && cfg.perWaypointEditor.quickLabelFadeRange == null) {
@@ -313,7 +313,7 @@ public class WwConfigStorage {
 		return s;
 	}
 
-	private static void sanitizeTypeDefaultEyeOffsets(WwConfig cfg) {
+	private static void sanitizeTypeDefaultEyeOffsets(ModConfig cfg) {
 		if (cfg == null) {
 			return;
 		}
@@ -337,18 +337,18 @@ public class WwConfigStorage {
 		}
 	}
 
-	private static void sanitizeSpecialWaypointFadeDefaults(WwConfig cfg) {
+	private static void sanitizeSpecialWaypointFadeDefaults(ModConfig cfg) {
 		if (cfg == null) {
 			return;
 		}
 		if (cfg.deathWaypointAppearance == null) {
-			cfg.deathWaypointAppearance = WwConfig.defaultDeathWaypointAppearance();
+			cfg.deathWaypointAppearance = ModConfig.defaultDeathWaypointAppearance();
 		}
 		if (cfg.hopliteSupplyDropAppearance == null) {
-			cfg.hopliteSupplyDropAppearance = WwConfig.defaultHopliteSupplyDropAppearance();
+			cfg.hopliteSupplyDropAppearance = ModConfig.defaultHopliteSupplyDropAppearance();
 		}
 		if (cfg.hopliteAutoPickAppearance == null) {
-			cfg.hopliteAutoPickAppearance = WwConfig.defaultHopliteAutoPickAppearance();
+			cfg.hopliteAutoPickAppearance = ModConfig.defaultHopliteAutoPickAppearance();
 		}
 
 		// Special waypoint fade ranges: defaults must exist even for old configs that predate these fields.
@@ -367,14 +367,14 @@ public class WwConfigStorage {
 			(float) WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS,
 			(float) WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS
 		);
-		applySpecialStylistDefaultsIfMissing(cfg.deathWaypointAppearance, WwConfig.defaultDeathWaypointAppearance());
-		applySpecialStylistDefaultsIfMissing(cfg.hopliteSupplyDropAppearance, WwConfig.defaultHopliteSupplyDropAppearance());
-		applySpecialStylistDefaultsIfMissing(cfg.hopliteAutoPickAppearance, WwConfig.defaultHopliteAutoPickAppearance());
+		applySpecialStylistDefaultsIfMissing(cfg.deathWaypointAppearance, ModConfig.defaultDeathWaypointAppearance());
+		applySpecialStylistDefaultsIfMissing(cfg.hopliteSupplyDropAppearance, ModConfig.defaultHopliteSupplyDropAppearance());
+		applySpecialStylistDefaultsIfMissing(cfg.hopliteAutoPickAppearance, ModConfig.defaultHopliteAutoPickAppearance());
 	}
 
-	private static void applySpecialStylistDefaultsIfMissing(WwConfig.HopliteAppearance target, WwConfig.HopliteAppearance defaults) {
+	private static void applySpecialStylistDefaultsIfMissing(ModConfig.HopliteAppearance target, ModConfig.HopliteAppearance defaults) {
 		if (target == null || defaults == null) return;
-		target.colorRule = WwConfig.DefaultColorRule.FIXED;
+		target.colorRule = ModConfig.DefaultColorRule.FIXED;
 		target.labelType = Waypoint.LabelType.STYLIST;
 		if (target.labelComposition == null && defaults.labelComposition != null) {
 			target.labelComposition = LabelCompositions.deepCopy(defaults.labelComposition);
@@ -395,7 +395,7 @@ public class WwConfigStorage {
 		}
 	}
 
-	private static void applyFadeDefaultsIfMissing(WwConfig.HopliteAppearance a, float defStart, float defEnd) {
+	private static void applyFadeDefaultsIfMissing(ModConfig.HopliteAppearance a, float defStart, float defEnd) {
 		if (a == null) {
 			return;
 		}
@@ -413,35 +413,35 @@ public class WwConfigStorage {
 		}
 	}
 
-	private static boolean sanitizeColorRules(WwConfig cfg) {
+	private static boolean sanitizeColorRules(ModConfig cfg) {
 		if (cfg == null) {
 			return false;
 		}
 		boolean changed = false;
-		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.colorRule == WwConfig.DefaultColorRule.INHERIT) {
-			cfg.singleWaypointDefaults.colorRule = WwConfig.DefaultColorRule.FIXED;
+		if (cfg.singleWaypointDefaults != null && cfg.singleWaypointDefaults.colorRule == ModConfig.DefaultColorRule.INHERIT) {
+			cfg.singleWaypointDefaults.colorRule = ModConfig.DefaultColorRule.FIXED;
 			changed = true;
 		}
-		if (cfg.clumpDefaults != null && cfg.clumpDefaults.colorRule == WwConfig.DefaultColorRule.INHERIT) {
-			cfg.clumpDefaults.colorRule = WwConfig.DefaultColorRule.FIXED;
+		if (cfg.clumpDefaults != null && cfg.clumpDefaults.colorRule == ModConfig.DefaultColorRule.INHERIT) {
+			cfg.clumpDefaults.colorRule = ModConfig.DefaultColorRule.FIXED;
 			changed = true;
 		}
-		if (cfg.groupDefaults != null && cfg.groupDefaults.colorRule == WwConfig.DefaultColorRule.INHERIT) {
-			cfg.groupDefaults.colorRule = WwConfig.DefaultColorRule.FIXED;
+		if (cfg.groupDefaults != null && cfg.groupDefaults.colorRule == ModConfig.DefaultColorRule.INHERIT) {
+			cfg.groupDefaults.colorRule = ModConfig.DefaultColorRule.FIXED;
 			changed = true;
 		}
-		if (cfg.hopliteSupplyDropAppearance != null && cfg.hopliteSupplyDropAppearance.colorRule == WwConfig.DefaultColorRule.INHERIT) {
-			cfg.hopliteSupplyDropAppearance.colorRule = WwConfig.DefaultColorRule.FIXED;
+		if (cfg.hopliteSupplyDropAppearance != null && cfg.hopliteSupplyDropAppearance.colorRule == ModConfig.DefaultColorRule.INHERIT) {
+			cfg.hopliteSupplyDropAppearance.colorRule = ModConfig.DefaultColorRule.FIXED;
 			changed = true;
 		}
-		if (cfg.hopliteAutoPickAppearance != null && cfg.hopliteAutoPickAppearance.colorRule == WwConfig.DefaultColorRule.INHERIT) {
-			cfg.hopliteAutoPickAppearance.colorRule = WwConfig.DefaultColorRule.FIXED;
+		if (cfg.hopliteAutoPickAppearance != null && cfg.hopliteAutoPickAppearance.colorRule == ModConfig.DefaultColorRule.INHERIT) {
+			cfg.hopliteAutoPickAppearance.colorRule = ModConfig.DefaultColorRule.FIXED;
 			changed = true;
 		}
 		return changed;
 	}
 
-	private static void applyUiScaleDefaultsFromSystem(JsonElement root, WwConfig cfg) {
+	private static void applyUiScaleDefaultsFromSystem(JsonElement root, ModConfig cfg) {
 		if (cfg == null) {
 			return;
 		}
@@ -459,7 +459,7 @@ public class WwConfigStorage {
 		cfg.waypointMenuGuiScale = sanitizeWaypointMenuGuiScale(cfg.waypointMenuGuiScale);
 	}
 
-	private static void captureSaveMigrationInputs(JsonElement root, WwConfig cfg) {
+	private static void captureSaveMigrationInputs(JsonElement root, ModConfig cfg) {
 		if (cfg == null) {
 			return;
 		}
@@ -475,7 +475,7 @@ public class WwConfigStorage {
 		}
 	}
 
-	private static boolean markSaveMigrationApplied(WwConfig cfg) {
+	private static boolean markSaveMigrationApplied(ModConfig cfg) {
 		if (cfg == null) {
 			return false;
 		}
@@ -484,8 +484,8 @@ public class WwConfigStorage {
 			cfg.legacyColorLabelsForPresetMigration = cfg.colorLabels;
 			changed = true;
 		}
-		if (cfg.saveMigrationVersion < WwSaveMigration.CURRENT_SAVE_MIGRATION_VERSION) {
-			cfg.saveMigrationVersion = WwSaveMigration.CURRENT_SAVE_MIGRATION_VERSION;
+		if (cfg.saveMigrationVersion < SaveMigration.CURRENT_SAVE_MIGRATION_VERSION) {
+			cfg.saveMigrationVersion = SaveMigration.CURRENT_SAVE_MIGRATION_VERSION;
 			changed = true;
 		}
 		return changed;
@@ -504,7 +504,7 @@ public class WwConfigStorage {
 		return 2.0f;
 	}
 
-	private static boolean applyLegacyFields(JsonElement root, WwConfig cfg) {
+	private static boolean applyLegacyFields(JsonElement root, ModConfig cfg) {
 		if (cfg == null || root == null || !root.isJsonObject()) {
 			return false;
 		}
@@ -516,11 +516,11 @@ public class WwConfigStorage {
 			if (obj.has("randomColors")) {
 				try {
 					boolean enabled = obj.get("randomColors").getAsBoolean();
-					cfg.randomColorsMode = enabled ? WwConfig.RandomColorsMode.ON : WwConfig.RandomColorsMode.OFF;
+					cfg.randomColorsMode = enabled ? ModConfig.RandomColorsMode.ON : ModConfig.RandomColorsMode.OFF;
 				} catch (Exception ignored) {
 				}
 			} else if (cfg.randomColorsMode == null) {
-				cfg.randomColorsMode = WwConfig.RandomColorsMode.ON;
+				cfg.randomColorsMode = ModConfig.RandomColorsMode.ON;
 			}
 		}
 
@@ -557,49 +557,49 @@ public class WwConfigStorage {
 
 		// Migration: pre-defaults configs -> Defaults page structs.
 		if (!obj.has("singleWaypointDefaults")) {
-			WwConfig.TypeDefaults d = new WwConfig.TypeDefaults();
+			ModConfig.TypeDefaults d = new ModConfig.TypeDefaults();
 			Waypoint.LabelType lt = cfg.defaultLabelType != null ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
 			d.displayMode = (lt == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
 			d.labelType = (lt == Waypoint.LabelType.NONE) ? Waypoint.LabelType.INITIAL : lt;
 			d.showDistance = cfg.showDistance;
 			d.blockThroughWalls = cfg.renderThroughWalls;
-			WwConfig.RandomColorsMode rcm = cfg.randomColorsMode != null ? cfg.randomColorsMode : WwConfig.RandomColorsMode.ON;
-			d.colorRule = (rcm == WwConfig.RandomColorsMode.OFF) ? WwConfig.DefaultColorRule.FIXED : WwConfig.DefaultColorRule.RANDOM;
+			ModConfig.RandomColorsMode rcm = cfg.randomColorsMode != null ? cfg.randomColorsMode : ModConfig.RandomColorsMode.ON;
+			d.colorRule = (rcm == ModConfig.RandomColorsMode.OFF) ? ModConfig.DefaultColorRule.FIXED : ModConfig.DefaultColorRule.RANDOM;
 			d.fixedColorRgb = 0xFFFFFF;
 			cfg.singleWaypointDefaults = d;
 			shouldSave = true;
 		}
 		if (!obj.has("clumpDefaults")) {
-			WwConfig.TypeDefaults d = new WwConfig.TypeDefaults();
+			ModConfig.TypeDefaults d = new ModConfig.TypeDefaults();
 			d.displayMode = Waypoint.DisplayMode.BOTH;
 			d.labelType = Waypoint.LabelType.INITIAL;
 			d.showDistance = cfg.showDistance;
 			d.blockThroughWalls = cfg.renderThroughWalls;
-			WwConfig.RandomColorsMode rcm = cfg.randomColorsMode != null ? cfg.randomColorsMode : WwConfig.RandomColorsMode.ON;
-			d.colorRule = (rcm == WwConfig.RandomColorsMode.OFF) ? WwConfig.DefaultColorRule.FIXED : WwConfig.DefaultColorRule.RANDOM;
+			ModConfig.RandomColorsMode rcm = cfg.randomColorsMode != null ? cfg.randomColorsMode : ModConfig.RandomColorsMode.ON;
+			d.colorRule = (rcm == ModConfig.RandomColorsMode.OFF) ? ModConfig.DefaultColorRule.FIXED : ModConfig.DefaultColorRule.RANDOM;
 			d.fixedColorRgb = 0xAAAAAA;
 			cfg.clumpDefaults = d;
 			shouldSave = true;
 		}
 		if (!obj.has("groupDefaults")) {
-			WwConfig.TypeDefaults d = new WwConfig.TypeDefaults();
+			ModConfig.TypeDefaults d = new ModConfig.TypeDefaults();
 			d.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
 			d.labelType = Waypoint.LabelType.TEXT;
 			d.showDistance = cfg.showDistance;
 			d.blockThroughWalls = cfg.renderThroughWalls;
-			d.colorRule = WwConfig.DefaultColorRule.RANDOM;
+			d.colorRule = ModConfig.DefaultColorRule.RANDOM;
 			cfg.groupDefaults = d;
 			shouldSave = true;
 		}
 		if (!obj.has("defaultsMode")) {
-			cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
+			cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
 			shouldSave = true;
 		} else if (cfg.defaultsMode == null) {
-			cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
+			cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
 			shouldSave = true;
 		}
-		if (cfg.defaultsMode != WwConfig.DefaultsMode.UNIFIED) {
-			cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
+		if (cfg.defaultsMode != ModConfig.DefaultsMode.UNIFIED) {
+			cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
 			shouldSave = true;
 		}
 		if (migrateHiddenLabelDefault(cfg.singleWaypointDefaults)) shouldSave = true;
@@ -613,7 +613,7 @@ public class WwConfigStorage {
 			cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
 		}
 		if (!obj.has("perWaypointEditor")) {
-			cfg.perWaypointEditor = new WwConfig.PerWaypointEditorCustomization();
+			cfg.perWaypointEditor = new ModConfig.PerWaypointEditorCustomization();
 			shouldSave = true;
 		}
 
@@ -698,7 +698,7 @@ public class WwConfigStorage {
 		if (cfg.waypointRenderMode == null && obj.has("worldMarkersEnabled")) {
 			try {
 				boolean enabled = obj.get("worldMarkersEnabled").getAsBoolean();
-				cfg.waypointRenderMode = enabled ? WwConfig.WaypointRenderMode.ALL : WwConfig.WaypointRenderMode.NONE;
+				cfg.waypointRenderMode = enabled ? ModConfig.WaypointRenderMode.ALL : ModConfig.WaypointRenderMode.NONE;
 			} catch (Exception ignored) {
 			}
 		}
@@ -706,7 +706,7 @@ public class WwConfigStorage {
 		return shouldSave;
 	}
 
-	private static void migrateLabelDefaults(WwConfig cfg) {
+	private static void migrateLabelDefaults(ModConfig cfg) {
 		if (cfg == null) {
 			return;
 		}
@@ -721,37 +721,37 @@ public class WwConfigStorage {
 
 		if (cfg.toggleSneakIndicatorMode == null) {
 			cfg.toggleSneakIndicatorMode = cfg.crawlToggleSneakIndicator
-				? WwConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING
-				: WwConfig.ToggleSneakIndicatorMode.OFF;
+				? ModConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING
+				: ModConfig.ToggleSneakIndicatorMode.OFF;
 		}
-		cfg.crawlToggleSneakIndicator = cfg.toggleSneakIndicatorMode != WwConfig.ToggleSneakIndicatorMode.OFF;
+		cfg.crawlToggleSneakIndicator = cfg.toggleSneakIndicatorMode != ModConfig.ToggleSneakIndicatorMode.OFF;
 
 		cfg.waypointMenuGuiScale = sanitizeWaypointMenuGuiScale(cfg.waypointMenuGuiScale);
 
 		if (cfg.labelStyle == null) {
-			cfg.labelStyle = WwConfig.LabelStyle.TEXT;
+			cfg.labelStyle = ModConfig.LabelStyle.TEXT;
 		}
 
 		if (cfg.defaultLabelType == null) {
-			cfg.defaultLabelType = cfg.labelStyle == WwConfig.LabelStyle.TEXT ? Waypoint.LabelType.TEXT : Waypoint.LabelType.INITIAL;
+			cfg.defaultLabelType = cfg.labelStyle == ModConfig.LabelStyle.TEXT ? Waypoint.LabelType.TEXT : Waypoint.LabelType.INITIAL;
 		}
 		if (cfg.defaultIconLabelMode == null) {
 			cfg.defaultIconLabelMode = Waypoint.IconLabelMode.BLOCK;
 		}
 
 		if (cfg.waypointRenderMode == null) {
-			cfg.waypointRenderMode = WwConfig.WaypointRenderMode.ALL;
+			cfg.waypointRenderMode = ModConfig.WaypointRenderMode.ALL;
 		}
 
 		if (cfg.randomColorsMode == null) {
-			cfg.randomColorsMode = WwConfig.RandomColorsMode.ON;
+			cfg.randomColorsMode = ModConfig.RandomColorsMode.ON;
 		}
 
 		// These label behaviors are fixed now (kept out of settings UI).
-		cfg.debugLabelBillboardMode = WwConfig.LabelBillboardMode.CAMERA;
+		cfg.debugLabelBillboardMode = ModConfig.LabelBillboardMode.CAMERA;
 		cfg.debugLabelUseConjugateRotation = false;
 		cfg.debugLabelScaleWithDistance = true;
-		cfg.debugLabelItemTransform = WwConfig.LabelItemTransform.GUI;
+		cfg.debugLabelItemTransform = ModConfig.LabelItemTransform.GUI;
 		cfg.debugLabelScaleMin = 0.0f;
 		cfg.debugLabelScaleMax = 0.0f;
 		cfg.debugLabelDistanceExponent = 1.0f;
@@ -893,10 +893,10 @@ public class WwConfigStorage {
 		}
 		cfg.labelSizeAdaptStrength = Math.max(0.0, Math.min(0.5, cfg.labelSizeAdaptStrength));
 		if (cfg.scaleSlots == null || cfg.scaleSlots.length != 4) {
-			cfg.scaleSlots = new WwConfig.ScaleSlot[]{ new WwConfig.ScaleSlot(), new WwConfig.ScaleSlot(), new WwConfig.ScaleSlot(), new WwConfig.ScaleSlot() };
+			cfg.scaleSlots = new ModConfig.ScaleSlot[]{ new ModConfig.ScaleSlot(), new ModConfig.ScaleSlot(), new ModConfig.ScaleSlot(), new ModConfig.ScaleSlot() };
 		}
 		for (int i = 0; i < cfg.scaleSlots.length; i++) {
-			if (cfg.scaleSlots[i] == null) cfg.scaleSlots[i] = new WwConfig.ScaleSlot();
+			if (cfg.scaleSlots[i] == null) cfg.scaleSlots[i] = new ModConfig.ScaleSlot();
 		}
 
 		if (!Float.isFinite(cfg.ignoreFovBaselineDeg) || cfg.ignoreFovBaselineDeg < 10.0f || cfg.ignoreFovBaselineDeg > 170.0f) {
@@ -924,7 +924,7 @@ public class WwConfigStorage {
 		return (float) rounded;
 	}
 
-	private static void sanitizePinnedIcons(WwConfig cfg) {
+	private static void sanitizePinnedIcons(ModConfig cfg) {
 		if (cfg == null) {
 			return;
 		}
@@ -954,8 +954,8 @@ public class WwConfigStorage {
 		cfg.pinnedCustomIcons.addAll(deduped);
 	}
 
-	public static void save(WwConfig config) {
-		WwSaveMigration.ensureOldDataBackupIfNeeded();
-		AtomicJsonFile.write(getPath(), GSON, config != null ? config : new WwConfig());
+	public static void save(ModConfig config) {
+		SaveMigration.ensureOldDataBackupIfNeeded();
+		AtomicJsonFile.write(getPath(), GSON, config != null ? config : new ModConfig());
 	}
 }

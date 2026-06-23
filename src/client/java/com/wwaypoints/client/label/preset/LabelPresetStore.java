@@ -5,13 +5,13 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.wwaypoints.client.WwPaths;
-import com.wwaypoints.client.WwSaveMigration;
+import com.wwaypoints.client.ModPaths;
+import com.wwaypoints.client.SaveMigration;
 import com.wwaypoints.client.AtomicJsonFile;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.Waypoint;
-import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.wWaypointsClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -61,17 +61,17 @@ public final class LabelPresetStore {
 	}
 
 	private static Path getPath() {
-		return WwPaths.configDir().resolve("wwaypoints_label_presets.json");
+		return ModPaths.configDir().resolve("wwaypoints_label_presets.json");
 	}
 
 	private static Path getLegacyPath() {
-		return WwPaths.legacyConfigDir().resolve("wwaypoints_label_presets.json");
+		return ModPaths.legacyConfigDir().resolve("wwaypoints_label_presets.json");
 	}
 
 	/** Loads from disk if not already loaded. Bootstraps default built-ins on first run. */
 	public static synchronized void ensureLoaded() {
 		if (loaded) return;
-		WwSaveMigration.ensureOldDataBackupIfNeeded();
+		SaveMigration.ensureOldDataBackupIfNeeded();
 		loaded = true;
 		MY_PRESETS.clear();
 
@@ -495,7 +495,7 @@ public final class LabelPresetStore {
 
 	/**
 	 * One-shot wipe: clears every saved My Preset and reinstalls the current shipping defaults.
-	 * Called by the {@code presetsMigratedToSizes} flag in WwConfig.
+	 * Called by the {@code presetsMigratedToSizes} flag in ModConfig.
 	 */
 	public static synchronized void resetToShippingDefaults() {
 		ensureLoaded();
@@ -992,9 +992,9 @@ public final class LabelPresetStore {
 	 * copy is stale. By reading the preset directly, curve updates propagate to all bound waypoints.
 	 * Per-waypoint composition/color overrides aren't affected — those live elsewhere.
 	 */
-	public static CurveParams effectiveCurveFor(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.WwConfig cfg) {
+	public static CurveParams effectiveCurveFor(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.ModConfig cfg) {
 		LabelGlobals g = null;
-		WwConfig.HopliteAppearance special = specialAppearanceFor(waypoint, cfg);
+		ModConfig.HopliteAppearance special = specialAppearanceFor(waypoint, cfg);
 		if (special != null && special.labelGlobals != null && (waypoint == null || !waypoint.hasLabelGlobals())) {
 			g = special.labelGlobals;
 		}
@@ -1017,11 +1017,11 @@ public final class LabelPresetStore {
 		return new CurveParams(0.30, 5.0, 4, 26, 0.0, false, null, null);
 	}
 
-	public static LabelComposition effectiveComposition(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.WwConfig cfg) {
+	public static LabelComposition effectiveComposition(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.ModConfig cfg) {
 		if (waypoint != null && waypoint.hasLabelComposition()) {
 			return waypoint.getLabelComposition();
 		}
-		WwConfig.HopliteAppearance special = specialAppearanceFor(waypoint, cfg);
+		ModConfig.HopliteAppearance special = specialAppearanceFor(waypoint, cfg);
 		if (special != null && special.labelComposition != null) {
 			return special.labelComposition;
 		}
@@ -1042,14 +1042,14 @@ public final class LabelPresetStore {
 		if (waypoint != null && waypoint.hasLabelGlobals()) {
 			return waypoint.getLabelGlobals();
 		}
-		WwConfig.HopliteAppearance special = specialAppearanceFor(waypoint, wWaypointsClient.getConfig());
+		ModConfig.HopliteAppearance special = specialAppearanceFor(waypoint, wWaypointsClient.getConfig());
 		if (special != null && special.labelGlobals != null) {
 			return special.labelGlobals;
 		}
 		if (waypoint != null && waypoint.hasSourcePresetId()) {
 			return getGlobalsForPresetId(waypoint.getSourcePresetId());
 		}
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		LabelGlobals defaultPresetGlobals = defaultGlobalsForWaypoint(waypoint, cfg);
 		if (defaultPresetGlobals != null) {
 			return defaultPresetGlobals;
@@ -1057,24 +1057,24 @@ public final class LabelPresetStore {
 		return null;
 	}
 
-	private static LabelComposition defaultCompositionForWaypoint(Waypoint waypoint, WwConfig cfg) {
+	private static LabelComposition defaultCompositionForWaypoint(Waypoint waypoint, ModConfig cfg) {
 		String presetId = defaultPresetIdForWaypoint(waypoint, cfg);
 		return presetId != null ? getCompositionForPresetId(presetId) : null;
 	}
 
-	private static LabelGlobals defaultGlobalsForWaypoint(Waypoint waypoint, WwConfig cfg) {
+	private static LabelGlobals defaultGlobalsForWaypoint(Waypoint waypoint, ModConfig cfg) {
 		String presetId = defaultPresetIdForWaypoint(waypoint, cfg);
 		return presetId != null ? getGlobalsForPresetId(presetId) : null;
 	}
 
-	public static String defaultPresetIdForWaypoint(Waypoint waypoint, WwConfig cfg) {
+	public static String defaultPresetIdForWaypoint(Waypoint waypoint, ModConfig cfg) {
 		if (waypoint == null || cfg == null || waypoint.getType() == Waypoint.Type.FOLDER) {
 			return null;
 		}
 		if (specialAppearanceFor(waypoint, cfg) != null) {
 			return null;
 		}
-		WwConfig.TypeDefaults defaults = switch (waypoint.getType()) {
+		ModConfig.TypeDefaults defaults = switch (waypoint.getType()) {
 			case CLUMP -> cfg.clumpDefaults;
 			case GROUP -> cfg.groupDefaults;
 			default -> cfg.singleWaypointDefaults;
@@ -1086,7 +1086,7 @@ public final class LabelPresetStore {
 		return presetId;
 	}
 
-	private static WwConfig.HopliteAppearance specialAppearanceFor(Waypoint waypoint, WwConfig cfg) {
+	private static ModConfig.HopliteAppearance specialAppearanceFor(Waypoint waypoint, ModConfig cfg) {
 		if (waypoint == null || cfg == null || waypoint.getType() != Waypoint.Type.NORMAL) {
 			return null;
 		}
@@ -1163,7 +1163,7 @@ public final class LabelPresetStore {
 	}
 
 	public static synchronized void save() {
-		WwSaveMigration.ensureOldDataBackupIfNeeded();
+		SaveMigration.ensureOldDataBackupIfNeeded();
 		JsonObject root = new JsonObject();
 		root.addProperty("formatVersion", FORMAT_VERSION);
 		root.add("myPresets", GSON.toJsonTree(MY_PRESETS));

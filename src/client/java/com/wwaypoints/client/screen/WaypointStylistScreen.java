@@ -3,8 +3,8 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
-import com.wwaypoints.client.WwUiScale;
-import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.UiScale;
+import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.ChatFormatting;
@@ -52,7 +52,7 @@ public final class WaypointStylistScreen extends Screen {
 		return s;
 	}
 
-	private WwConfig cfg;
+	private ModConfig cfg;
 	private final Waypoint previewWaypoint = new Waypoint("stylist_preview", BlockPos.ZERO, "Sample Waypoint", 0xFFFFFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
 
 	private float previewHueDeg = 210.0f;
@@ -115,17 +115,17 @@ public final class WaypointStylistScreen extends Screen {
 
 		this.cfg = wWaypointsClient.getConfig();
 		if (this.cfg == null) {
-			wWaypointsClient.applyConfig(new WwConfig());
+			wWaypointsClient.applyConfig(new ModConfig());
 			this.cfg = wWaypointsClient.getConfig();
 		}
 		if (this.cfg == null) {
 			// Fallback (shouldn't happen).
-			this.cfg = new WwConfig();
+			this.cfg = new ModConfig();
 		}
 		restorePreviewColorFromConfig();
 
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, this.cfg);
+		screenScale = UiScale.menuScaleFactor(mc, this.cfg);
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -204,12 +204,12 @@ public final class WaypointStylistScreen extends Screen {
 			putTip(squareBg, "When ON, initial labels use a square background box.");
 			y += btnH + rowGap;
 		} else if (ltNow == Waypoint.LabelType.ICON) {
-			GlassyIconButton fallback = new GlassyIconButton(x, y, w, btnH, () -> {
+			UiIconButton fallback = new UiIconButton(x, y, w, btnH, () -> {
 				if (this.minecraft == null) return;
-				WwConfig c0 = wWaypointsClient.getConfig();
+				ModConfig c0 = wWaypointsClient.getConfig();
 				String current = (c0 != null && c0.labelIconFallbackId != null && !c0.labelIconFallbackId.isBlank()) ? c0.labelIconFallbackId : "minecraft:grass_block";
 				this.minecraft.setScreen(new IconPickerScreen(this, id -> {
-					WwConfig c = wWaypointsClient.getConfig();
+					ModConfig c = wWaypointsClient.getConfig();
 					if (c == null) return;
 					c.labelIconFallbackId = id;
 					saveAfterChange();
@@ -218,10 +218,10 @@ public final class WaypointStylistScreen extends Screen {
 					}
 				}, false, current));
 			}, () -> {
-				WwConfig c = wWaypointsClient.getConfig();
+				ModConfig c = wWaypointsClient.getConfig();
 				return (c != null && c.labelIconFallbackId != null && !c.labelIconFallbackId.isBlank()) ? c.labelIconFallbackId : "minecraft:grass_block";
 			}, () -> {
-				WwConfig c = wWaypointsClient.getConfig();
+				ModConfig c = wWaypointsClient.getConfig();
 				String id = (c != null && c.labelIconFallbackId != null && !c.labelIconFallbackId.isBlank()) ? c.labelIconFallbackId : "minecraft:grass_block";
 				return Component.literal("Fallback Icon: " + WaypointIcons.displayName(id));
 			});
@@ -393,16 +393,16 @@ public final class WaypointStylistScreen extends Screen {
 		}
 		y += 10;
 
-		int pickerSize = Math.min(WwUiScale.s(130, ui, 96), Math.max(WwUiScale.s(90, ui, 72), leftW - WwUiScale.s(60, ui, 44)));
+		int pickerSize = Math.min(UiScale.s(130, ui, 96), Math.max(UiScale.s(90, ui, 72), leftW - UiScale.s(60, ui, 44)));
 		hsvSquareSize = pickerSize;
-		hsvSquareX = leftX + (leftW - pickerSize) / 2 - WwUiScale.s(14, ui, 8);
+		hsvSquareX = leftX + (leftW - pickerSize) / 2 - UiScale.s(14, ui, 8);
 		hsvSquareBaseY = y;
 		hsvHueBaseY = y;
 		hsvSquareY = hsvSquareBaseY;
-		hsvHueX = hsvSquareX + pickerSize + WwUiScale.s(8, ui, 5);
+		hsvHueX = hsvSquareX + pickerSize + UiScale.s(8, ui, 5);
 		hsvHueY = hsvHueBaseY;
-		hsvHueWidth = WwUiScale.s(12, ui, 8);
-		y += pickerSize + WwUiScale.s(10, ui, 6);
+		hsvHueWidth = UiScale.s(12, ui, 8);
+		y += pickerSize + UiScale.s(10, ui, 6);
 
 		Button resetGlobalButton = Button.builder(Component.literal("Reset Defaults"), b -> {
 			resetDefaults();
@@ -422,7 +422,7 @@ public final class WaypointStylistScreen extends Screen {
 
 		int bottomY = this.height - bottomBarH;
 		int bottomW = this.width - margin * 2;
-		int bw = WwUiScale.s(90, ui, 70);
+		int bw = UiScale.s(90, ui, 70);
 
 		Button backButton = Button.builder(Component.literal("Back"), b -> closeToParent())
 			.bounds(margin + bottomW - bw, bottomY, bw, btnH).build();
@@ -490,7 +490,7 @@ public final class WaypointStylistScreen extends Screen {
 	}
 
 	private void resetDefaults() {
-		WwConfig defaults = new WwConfig();
+		ModConfig defaults = new ModConfig();
 		cfg.defaultLabelType = defaults.defaultLabelType;
 		cfg.defaultIconLabelMode = defaults.defaultIconLabelMode;
 		cfg.initialAlwaysCapitalize = defaults.initialAlwaysCapitalize;
@@ -827,7 +827,7 @@ public final class WaypointStylistScreen extends Screen {
 	}
 
 	private static boolean isSliderWidget(AbstractWidget widget) {
-		return widget instanceof AbstractSliderButton || widget instanceof GlassyRangeSlider;
+		return widget instanceof AbstractSliderButton || widget instanceof UiRangeSlider;
 	}
 
 	private static List<Component> withSliderHint(List<Component> existing) {

@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
-public final class GlassyRangeSlider extends AbstractWidget {
+public final class UiRangeSlider extends AbstractWidget {
 	private enum Handle {
 		START,
 		END
@@ -38,7 +38,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 	private double animEndX;
 	private boolean animInitialized;
 
-	public GlassyRangeSlider(
+	public UiRangeSlider(
 		int x,
 		int y,
 		int w,
@@ -55,7 +55,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 		this(x, y, w, h, min, max, step, exponent, startGetter, endGetter, setter, messageSupplier, null, null);
 	}
 
-	public GlassyRangeSlider(
+	public UiRangeSlider(
 		int x,
 		int y,
 		int w,
@@ -289,7 +289,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 		int renderEndX = Mth.clamp((int)Math.round(animEndX), tx, tx + tw);
 		int rangeX0 = Math.min(renderStartX, renderEndX);
 		int rangeX1 = Math.max(renderStartX, renderEndX);
-		guiGraphics.fill(rangeX0, ty, rangeX1, ty + th, active ? GlassyTheme.ACCENT : 0x40305078);
+		guiGraphics.fill(rangeX0, ty, rangeX1, ty + th, active ? UiTheme.ACCENT : 0x40305078);
 
 		int knobW = 6;
 		int knobH = 7;
@@ -298,7 +298,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 		drawKnob(guiGraphics, renderStartX - knobW / 2, knobY, knobW, knobH, active, hovered || draggingHandle == Handle.START);
 		drawKnob(guiGraphics, renderEndX - knobW / 2, knobY, knobW, knobH, active, hovered || draggingHandle == Handle.END);
 
-		int textColor = active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE;
+		int textColor = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
 		renderValueBox(guiGraphics, Handle.START, x, y, w, textColor);
 		renderArrow(guiGraphics, x, y, w, textColor);
 		renderValueBox(guiGraphics, Handle.END, x, y, w, textColor);
@@ -519,7 +519,7 @@ public final class GlassyRangeSlider extends AbstractWidget {
 		} else if (hot) {
 			bg = 0xFF73BCFF;
 		} else {
-			bg = GlassyTheme.ACCENT;
+			bg = UiTheme.ACCENT;
 		}
 		g.fill(x, y, x + w, y + h, bg);
 		g.renderOutline(x, y, w, h, active ? 0xCC9FD5FF : 0x40808080);

@@ -16,8 +16,8 @@ import com.wwaypoints.client.WaypointMenuNavigation;
 	import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
-import com.wwaypoints.client.WwUiScale;
-import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.UiScale;
+import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.CustomIcons;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
@@ -183,8 +183,8 @@ private long lastDirtyAtMs;
 	private int contextPad;
 	private int contextHpad;
 
-	private GlassyButton backButton;
-	private GlassyButton folderToggleButton;
+	private UiButton backButton;
+	private UiButton folderToggleButton;
 	private EditBox searchBox;
 	private EditBox nameField;
 	private EditBox xField;
@@ -202,7 +202,7 @@ private long lastDirtyAtMs;
 	private static final int CONTEXT_ACTION_RED = 0xFFFF6B6B;
 	private static final Component SLIDER_RIGHT_CLICK_HINT = Component.literal("Right click to set value.");
 	private static final java.util.regex.Pattern COORDS_TRIPLE = java.util.regex.Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
-	private GlassyDropdown<DimensionOption> dimensionButton;
+	private UiDropdown<DimensionOption> dimensionButton;
 	private DimensionOption menuDimension;
 	private WaypointMenuNavigation.State navState;
 
@@ -217,7 +217,7 @@ private long lastDirtyAtMs;
 	private ToggleRowWidget blockToggleRow;
 	private ToggleRowWidget throughWallsRow;
 	private ToggleRowWidget labelToggleRow;
-	private GlassyRangeSlider labelFadeRangeSlider;
+	private UiRangeSlider labelFadeRangeSlider;
 	private ToggleRowWidget showDistanceRow;
 	private SectionHeaderWidget blockHeaderWidget;
 	private SectionHeaderWidget labelHeaderWidget;
@@ -225,12 +225,12 @@ private long lastDirtyAtMs;
 	private CaptionWidget presetCaptionWidget;
 	private CaptionWidget iconTypeCaptionWidget;
 	private CaptionWidget blockIconCaptionWidget;
-	private GlassyDropdown<Waypoint.LabelType> labelTypeDropdown;
-	private GlassyDropdown<LabelPreset> labelPresetDropdown;
-	private GlassyButton managePresetsButton;
-	private GlassyDropdown<IconElement.Source> labelIconTypeDropdown;
-	private GlassyDropdown<String> blockIconDropdown;
-	private GlassyDropdown<String> customIconDropdown;
+	private UiDropdown<Waypoint.LabelType> labelTypeDropdown;
+	private UiDropdown<LabelPreset> labelPresetDropdown;
+	private UiButton managePresetsButton;
+	private UiDropdown<IconElement.Source> labelIconTypeDropdown;
+	private UiDropdown<String> blockIconDropdown;
+	private UiDropdown<String> customIconDropdown;
 	private AbstractWidget initialIconPreviewAnchor;
 	private AbstractWidget labelIconValueButton;
 	private AbstractWidget labelCustomizeButton;
@@ -238,7 +238,7 @@ private long lastDirtyAtMs;
 	private AbstractWidget settingsGroupSpacer;
 	private AbstractWidget openClumpToggleButton;
 	private AbstractWidget deleteOnArrivalToggleButton;
-	private GlassyDropdown<MultiAction> multiActionButton;
+	private UiDropdown<MultiAction> multiActionButton;
 	private RangedFloatSlider groupCollapseDistanceSlider;
 	private RangedFloatSlider outlineThicknessSlider;
 	private RangedFloatSlider iconScaleSlider;
@@ -298,7 +298,7 @@ private long lastDirtyAtMs;
 	private boolean colorPickerClosing;
 	private long colorPickerAnimStartedAtMs;
 	private double opacityDragMouseX;
-	private WwConfig.TypeDefaults createDraftDefaults;
+	private ModConfig.TypeDefaults createDraftDefaults;
 	private LabelComposition createDraftComposition;
 	private boolean resumeCreateMode;
 	private String resumeSelectedId;
@@ -461,9 +461,9 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean isCustomSortOrder() {
-		WwConfig cfg = wWaypointsClient.getConfig();
-		WwConfig.WaypointMenuSortOrder order = cfg != null ? cfg.waypointMenuSortOrder : null;
-		return order == null || order == WwConfig.WaypointMenuSortOrder.CUSTOM;
+		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig.WaypointMenuSortOrder order = cfg != null ? cfg.waypointMenuSortOrder : null;
+		return order == null || order == ModConfig.WaypointMenuSortOrder.CUSTOM;
 	}
 
 	private static Waypoint.Type normalizeType(Waypoint.Type type) {
@@ -473,12 +473,12 @@ private long lastDirtyAtMs;
 		return type;
 	}
 
-	private WwConfig.TypeDefaults quickDefaultsForType(Waypoint.Type type) {
-		WwConfig cfg = wWaypointsClient.getConfig();
+	private ModConfig.TypeDefaults quickDefaultsForType(Waypoint.Type type) {
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
 			return null;
 		}
-		if (cfg.defaultsMode == WwConfig.DefaultsMode.UNIFIED) {
+		if (cfg.defaultsMode == ModConfig.DefaultsMode.UNIFIED) {
 			return cfg.singleWaypointDefaults;
 		}
 		type = normalizeType(type);
@@ -489,7 +489,7 @@ private long lastDirtyAtMs;
 		};
 	}
 
-	private WwConfig.TypeDefaults createDraftDefaults() {
+	private ModConfig.TypeDefaults createDraftDefaults() {
 		if (selected != null) {
 			return null;
 		}
@@ -505,7 +505,7 @@ private long lastDirtyAtMs;
 			String id = anchor.getIconId();
 			return (id == null || id.isBlank()) ? DEFAULT_ICON_ID : id;
 		}
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		if (d == null || d.iconId == null || d.iconId.isBlank()) {
 			return DEFAULT_ICON_ID;
 		}
@@ -637,11 +637,11 @@ private long lastDirtyAtMs;
 		return selected;
 	}
 
-	private static WwConfig.TypeDefaults copyDefaults(WwConfig.TypeDefaults src) {
-		return src != null ? src.copy() : new WwConfig.TypeDefaults();
+	private static ModConfig.TypeDefaults copyDefaults(ModConfig.TypeDefaults src) {
+		return src != null ? src.copy() : new ModConfig.TypeDefaults();
 	}
 
-	private void applyDefaultLabelPreset(Waypoint waypoint, WwConfig.TypeDefaults defaults) {
+	private void applyDefaultLabelPreset(Waypoint waypoint, ModConfig.TypeDefaults defaults) {
 		if (waypoint == null || defaults == null) {
 			return;
 		}
@@ -744,7 +744,7 @@ private long lastDirtyAtMs;
 	}
 
 	private float getEntryAnimProgress(ListEntry entry) {
-		if (!WwAnimations.enabled()) {
+		if (!UiAnimations.enabled()) {
 			return 1.0f;
 		}
 		if (entry == null) {
@@ -781,7 +781,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void updateFoldAnimations() {
-		if (!WwAnimations.enabled()) {
+		if (!UiAnimations.enabled()) {
 			for (String id : new ArrayList<>(folderAnimTargets.keySet())) {
 				Boolean open = folderAnimTargets.get(id);
 				if (Boolean.FALSE.equals(open)) {
@@ -1327,7 +1327,7 @@ private long lastDirtyAtMs;
 		if (backButton == null || searchBox == null || dimensionButton == null || folderToggleButton == null) {
 			return;
 		}
-		int dimGap = WwUiScale.s(6, uiScale, 3);
+		int dimGap = UiScale.s(6, uiScale, 3);
 		int backW = backButton.getWidth();
 		int backGap = dimGap;
 		int folderToggleW = folderToggleButton.getWidth();
@@ -1683,8 +1683,8 @@ private long lastDirtyAtMs;
 		this.resumeSelectedId = selectedId;
 	}
 
-	private static float computeMenuScreenScale(Minecraft mc, WwConfig cfg, int actualW, int actualH) {
-		float baseScale = WwUiScale.menuScaleFactor(mc, cfg);
+	private static float computeMenuScreenScale(Minecraft mc, ModConfig cfg, int actualW, int actualH) {
+		float baseScale = UiScale.menuScaleFactor(mc, cfg);
 		if (actualW <= 0 || actualH <= 0 || mc == null || mc.getWindow() == null) {
 			return baseScale;
 		}
@@ -1729,7 +1729,7 @@ private long lastDirtyAtMs;
 		float prevVal = currentValue;
 
 		this.clearWidgets();
-		GlassyDropdown.closeAnyMenu();
+		UiDropdown.closeAnyMenu();
 
 		if (!prevInitialized) {
 			loadUndoHistoryForCurrentContextIfNeeded();
@@ -1742,14 +1742,14 @@ private long lastDirtyAtMs;
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 		uiScale = 1.0f;
-		listRowHeight = WwUiScale.s(LIST_ROW_HEIGHT, uiScale, 14);
-		listRowGap = WwUiScale.s(LIST_ROW_GAP, uiScale, 2);
+		listRowHeight = UiScale.s(LIST_ROW_HEIGHT, uiScale, 14);
+		listRowGap = UiScale.s(LIST_ROW_GAP, uiScale, 2);
 		listSpacing = listRowHeight + listRowGap;
-		listInnerPadding = WwUiScale.s(LIST_INNER_PADDING, uiScale, 4);
-		listScrollPadding = WwUiScale.s(LIST_SCROLL_PADDING, uiScale, 18);
-		contextRowHeight = WwUiScale.s(CONTEXT_ROW_HEIGHT, uiScale, 12);
-		contextPad = WwUiScale.s(CONTEXT_PAD, uiScale, 2);
-		contextHpad = WwUiScale.s(CONTEXT_HPAD, uiScale, 4);
+		listInnerPadding = UiScale.s(LIST_INNER_PADDING, uiScale, 4);
+		listScrollPadding = UiScale.s(LIST_SCROLL_PADDING, uiScale, 18);
+		contextRowHeight = UiScale.s(CONTEXT_ROW_HEIGHT, uiScale, 12);
+		contextPad = UiScale.s(CONTEXT_PAD, uiScale, 2);
+		contextHpad = UiScale.s(CONTEXT_HPAD, uiScale, 4);
 
 		int minDim = Math.min(this.width, this.height);
 		int windowMargin = Math.max(8, Math.min(24, minDim / 18));
@@ -1759,10 +1759,10 @@ private long lastDirtyAtMs;
 		windowTop = (this.height - windowHeight) / 2;
 
 		boolean compact = windowHeight < 420 || windowWidth < 720;
-		int panelPadding = WwUiScale.s(compact ? 12 : 16, uiScale, 8);
-		int headerHeight = WwUiScale.s(compact ? 16 : 18, uiScale, 12);
-		int headerGap = WwUiScale.s(compact ? 6 : 8, uiScale, 4);
-		int footerGap = WwUiScale.s(compact ? 6 : 8, uiScale, 4);
+		int panelPadding = UiScale.s(compact ? 12 : 16, uiScale, 8);
+		int headerHeight = UiScale.s(compact ? 16 : 18, uiScale, 12);
+		int headerGap = UiScale.s(compact ? 6 : 8, uiScale, 4);
+		int footerGap = UiScale.s(compact ? 6 : 8, uiScale, 4);
 
 		listLeft = windowLeft + panelPadding;
 		listWidth = Math.min(300, Math.max(260, (int) Math.round(windowWidth * 0.30)));
@@ -1771,11 +1771,11 @@ private long lastDirtyAtMs;
 		detailsTop = windowTop + panelPadding;
 
 		int searchY = detailsTop + headerHeight + headerGap;
-		int dimBtnW = WwUiScale.s(compact ? 112 : 124, uiScale, 92);
-		int dimBtnH = WwUiScale.s(20, uiScale, 14);
-		int dimGap = WwUiScale.s(6, uiScale, 3);
-		int minSearchW = WwUiScale.s(compact ? 86 : 96, uiScale, 64);
-		int minDimW = WwUiScale.s(compact ? 92 : 98, uiScale, 70);
+		int dimBtnW = UiScale.s(compact ? 112 : 124, uiScale, 92);
+		int dimBtnH = UiScale.s(20, uiScale, 14);
+		int dimGap = UiScale.s(6, uiScale, 3);
+		int minSearchW = UiScale.s(compact ? 86 : 96, uiScale, 64);
+		int minDimW = UiScale.s(compact ? 92 : 98, uiScale, 70);
 		int dimW = dimBtnW;
 		navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
 		int backW = dimBtnH;
@@ -1791,11 +1791,11 @@ private long lastDirtyAtMs;
 			searchW = Math.max(40, searchW);
 		}
 
-		backButton = new GlassyButton(listLeft, searchY, backW, dimBtnH, Component.literal("←"), this::goBackNavigation, true);
+		backButton = new UiButton(listLeft, searchY, backW, dimBtnH, Component.literal("←"), this::goBackNavigation, true);
 		backButton.active = navState != null && navState.canGoBack();
 		addRenderableWidget(backButton);
 
-		folderToggleButton = new GlassyButton(listLeft + backW + backGap, searchY, folderToggleW, dimBtnH, Component.empty(), this::toggleAllFoldersFolded, true);
+		folderToggleButton = new UiButton(listLeft + backW + backGap, searchY, folderToggleW, dimBtnH, Component.empty(), this::toggleAllFoldersFolded, true);
 		addRenderableWidget(folderToggleButton);
 		updateFolderToggleButtonState();
 
@@ -1810,7 +1810,7 @@ private long lastDirtyAtMs;
 		addRenderableWidget(searchBox);
 
 		menuDimension = DimensionOption.fromDimensionId(wWaypointsClient.getActiveDimensionId());
-		dimensionButton = new GlassyDropdown<>(
+		dimensionButton = new UiDropdown<>(
 			searchX + searchW + dimGap,
 			searchY,
 			dimW,
@@ -1858,23 +1858,23 @@ private long lastDirtyAtMs;
 		}
 		updateFolderToggleButtonState();
 
-		sectionTitleY = Math.max(windowTop + WwUiScale.s(26, uiScale, 18), searchBox.getY() - WwUiScale.s(14, uiScale, 10));
-		modeHintHeight = WwUiScale.s(compact ? 26 : 30, uiScale, 18);
+		sectionTitleY = Math.max(windowTop + UiScale.s(26, uiScale, 18), searchBox.getY() - UiScale.s(14, uiScale, 10));
+		modeHintHeight = UiScale.s(compact ? 26 : 30, uiScale, 18);
 		modeHintY = detailsTop + headerHeight + 2;
 
-		int rowGap = WwUiScale.s(compact ? 4 : 6, uiScale, 3);
-		listTop = searchBox.getY() + WwUiScale.s(28, uiScale, 20);
-		int baseBtnH = WwUiScale.s(compact ? 18 : 20, uiScale, 14);
+		int rowGap = UiScale.s(compact ? 4 : 6, uiScale, 3);
+		listTop = searchBox.getY() + UiScale.s(28, uiScale, 20);
+		int baseBtnH = UiScale.s(compact ? 18 : 20, uiScale, 14);
 		int listControlsHeight = baseBtnH + rowGap;
-		int availableListHeight = windowTop + windowHeight - panelPadding - footerGap - baseBtnH - WwUiScale.s(8, uiScale, 4) - listTop;
+		int availableListHeight = windowTop + windowHeight - panelPadding - footerGap - baseBtnH - UiScale.s(8, uiScale, 4) - listTop;
 		listHeight = Math.max(0, availableListHeight);
 
-		int fieldHeight = WwUiScale.s(compact ? 18 : 20, uiScale, 14);
-		int detailsCardPad = WwUiScale.s(compact ? 10 : 12, uiScale, 8);
-		int detailsCardTop = detailsTop + headerHeight + headerGap + modeHintHeight - WwUiScale.s(4, uiScale, 2);
-		int y = detailsCardTop + detailsCardPad + this.font.lineHeight + WwUiScale.s(5, uiScale, 3);
+		int fieldHeight = UiScale.s(compact ? 18 : 20, uiScale, 14);
+		int detailsCardPad = UiScale.s(compact ? 10 : 12, uiScale, 8);
+		int detailsCardTop = detailsTop + headerHeight + headerGap + modeHintHeight - UiScale.s(4, uiScale, 2);
+		int y = detailsCardTop + detailsCardPad + this.font.lineHeight + UiScale.s(5, uiScale, 3);
 		int coordGap = 10;
-		int copyBtnW = WwUiScale.s(112, uiScale, 88);
+		int copyBtnW = UiScale.s(112, uiScale, 88);
 		int nameW = Math.max(180, (int) Math.round(detailsWidth * 0.36));
 		int coordWidth = Math.max(66, Math.min(92, (detailsWidth - detailsCardPad * 2 - nameW - copyBtnW - coordGap * 4) / 3));
 		int nameX = detailsLeft + detailsCardPad;
@@ -1979,7 +1979,7 @@ private long lastDirtyAtMs;
 		int copyBtnH = baseBtnH;
 		int copyBtnX = Math.min(copyX, detailsLeft + detailsWidth - detailsCardPad - copyBtnW);
 		int copyBtnY = y;
-		copyCoordsButton = new GlassyButton(copyBtnX, copyBtnY, copyBtnW, copyBtnH, Component.literal("Copy Coords"), this::copySelectedCoordsToClipboard, true);
+		copyCoordsButton = new UiButton(copyBtnX, copyBtnY, copyBtnW, copyBtnH, Component.literal("Copy Coords"), this::copySelectedCoordsToClipboard, true);
 		addRenderableWidget(copyCoordsButton);
 		y += fieldHeight + detailsCardPad + rowGap;
 		customizeHeaderY = y + rowGap;
@@ -2001,11 +2001,11 @@ private long lastDirtyAtMs;
 		int labelCardX = detailsLeft;
 		int blockCardX = detailsLeft + labelCardW + 10;
 		int cardTop = y;
-		int cardPad = WwUiScale.s(12, uiScale, 8);
+		int cardPad = UiScale.s(12, uiScale, 8);
 		int maxPicker = Math.max(60, labelCardW - cardPad * 2 - extrasW);
 		hsvSquareSize = Math.min(preferredPicker, maxPicker);
 		hsvSquareX = labelCardX + cardPad;
-		hsvSquareY = cardTop + WwUiScale.s(compact ? 96 : 110, uiScale, 70);
+		hsvSquareY = cardTop + UiScale.s(compact ? 96 : 110, uiScale, 70);
 		hsvHueX = hsvSquareX + hsvSquareSize + pickerGap;
 		hsvHueY = hsvSquareY;
 
@@ -2013,7 +2013,7 @@ private long lastDirtyAtMs;
 		customizeSettingsX = 0;
 		customizeSettingsW = 0;
 
-		colorEyedropperButton = new GlassyButton(hsvSquareX + 8 * (btnH + 5), hsvSquareY, 28, btnH, Component.literal("..."), () -> {
+		colorEyedropperButton = new UiButton(hsvSquareX + 8 * (btnH + 5), hsvSquareY, 28, btnH, Component.literal("..."), () -> {
 			if (isCurrentEditLocked()) {
 				return;
 			}
@@ -2070,12 +2070,12 @@ private long lastDirtyAtMs;
 		int deleteY = createY - rowGap - btnH;
 
 		int actionGap = 8;
-		createButton = new GlassyButton(detailsLeft, createY, Math.max(0, detailsWidth), btnH, Component.literal("Create"), this::primaryAction, true, GlassyButton.Style.PRIMARY);
+		createButton = new UiButton(detailsLeft, createY, Math.max(0, detailsWidth), btnH, Component.literal("Create"), this::primaryAction, true, UiButton.Style.PRIMARY);
 		addRenderableWidget(createButton);
 
 		// Properties / advanced controls below the two-column cards.
 		propertiesPanelLeft = detailsLeft;
-		propertiesPanelTop = cardTop + WwUiScale.s(compact ? 235 : 255, uiScale, 182);
+		propertiesPanelTop = cardTop + UiScale.s(compact ? 235 : 255, uiScale, 182);
 		propertiesPanelWidth = detailsWidth;
 		propertiesPanelBottom = propertiesPanelTop;
 
@@ -2119,7 +2119,7 @@ private long lastDirtyAtMs;
 		openClumpToggleButton = new ToggleRowWidget(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), btnH, "Clump Edits", this::isCurrentClumpOpen, this::toggleOpenClump);
 		addRenderableWidget(openClumpToggleButton);
 
-		deleteOnArrivalToggleButton = new GlassyButton(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), btnH, deleteOnArrivalLabel(), this::toggleDeleteOnArrival, true);
+		deleteOnArrivalToggleButton = new UiButton(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), btnH, deleteOnArrivalLabel(), this::toggleDeleteOnArrival, true);
 		addRenderableWidget(deleteOnArrivalToggleButton);
 
 		labelHeaderWidget = new SectionHeaderWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), 20, "Label");
@@ -2139,7 +2139,7 @@ private long lastDirtyAtMs;
 		registerDetailsScrollWidget(presetCaptionWidget, DetailsColumn.LABEL);
 
 		LabelPresetStore.ensureLoaded();
-		labelPresetDropdown = new GlassyDropdown<>(
+		labelPresetDropdown = new UiDropdown<>(
 			detailsScrollLeft,
 			detailsScrollTop,
 			Math.max(0, detailsScrollWidth),
@@ -2148,12 +2148,12 @@ private long lastDirtyAtMs;
 			currentSourcePreset(),
 			this::labelPresetDropdownText,
 			this::applyPresetToCurrentSelection,
-			GlassyDropdown.Style.EMBEDDED_ROW
+			UiDropdown.Style.EMBEDDED_ROW
 		);
 		addRenderableWidget(labelPresetDropdown);
 		registerDetailsScrollWidget(labelPresetDropdown, DetailsColumn.LABEL);
 
-		managePresetsButton = new GlassyButton(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, Component.literal("Manage Presets"), this::openPresetLibrary, true);
+		managePresetsButton = new UiButton(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, Component.literal("Manage Presets"), this::openPresetLibrary, true);
 		addRenderableWidget(managePresetsButton);
 		registerDetailsScrollWidget(managePresetsButton, DetailsColumn.LABEL);
 
@@ -2161,7 +2161,7 @@ private long lastDirtyAtMs;
 		addRenderableWidget(iconTypeCaptionWidget);
 		registerDetailsScrollWidget(iconTypeCaptionWidget, DetailsColumn.LABEL);
 
-		labelIconTypeDropdown = new GlassyDropdown<>(
+		labelIconTypeDropdown = new UiDropdown<>(
 			detailsScrollLeft,
 			detailsScrollTop,
 			Math.max(0, detailsScrollWidth),
@@ -2174,7 +2174,7 @@ private long lastDirtyAtMs;
 				default -> "Initial";
 			},
 			this::setQuickIconSource,
-			GlassyDropdown.Style.EMBEDDED_ROW
+			UiDropdown.Style.EMBEDDED_ROW
 		);
 		addRenderableWidget(labelIconTypeDropdown);
 		registerDetailsScrollWidget(labelIconTypeDropdown, DetailsColumn.LABEL);
@@ -2183,7 +2183,7 @@ private long lastDirtyAtMs;
 		addRenderableWidget(blockIconCaptionWidget);
 		registerDetailsScrollWidget(blockIconCaptionWidget, DetailsColumn.LABEL);
 
-		blockIconDropdown = new GlassyDropdown<>(
+		blockIconDropdown = new UiDropdown<>(
 			detailsScrollLeft,
 			detailsScrollTop,
 			Math.max(0, detailsScrollWidth),
@@ -2193,12 +2193,12 @@ private long lastDirtyAtMs;
 			this::blockIconDropdownLabel,
 			id -> WaypointIcons.stack(resolveBlockDropdownIconId(id)),
 			this::setQuickBlockIconId,
-			GlassyDropdown.Style.EMBEDDED_ROW
+			UiDropdown.Style.EMBEDDED_ROW
 		).showHeaderIcon(false);
 		addRenderableWidget(blockIconDropdown);
 		registerDetailsScrollWidget(blockIconDropdown, DetailsColumn.LABEL);
 
-		customIconDropdown = new GlassyDropdown<>(
+		customIconDropdown = new UiDropdown<>(
 			detailsScrollLeft,
 			detailsScrollTop,
 			Math.max(0, detailsScrollWidth),
@@ -2207,7 +2207,7 @@ private long lastDirtyAtMs;
 			currentCustomIconDropdownValue(),
 			this::customIconDropdownLabel,
 			this::setQuickCustomIconFile,
-			GlassyDropdown.Style.EMBEDDED_ROW
+			UiDropdown.Style.EMBEDDED_ROW
 		).showHeaderIcon(false);
 		addRenderableWidget(customIconDropdown);
 		registerDetailsScrollWidget(customIconDropdown, DetailsColumn.LABEL);
@@ -2216,7 +2216,7 @@ private long lastDirtyAtMs;
 		addRenderableWidget(initialIconPreviewAnchor);
 		registerDetailsScrollWidget(initialIconPreviewAnchor, DetailsColumn.LABEL);
 
-		labelIconValueButton = new GlassyButton(
+		labelIconValueButton = new UiButton(
 			detailsScrollLeft,
 			detailsScrollTop,
 			Math.max(0, detailsScrollWidth),
@@ -2228,7 +2228,7 @@ private long lastDirtyAtMs;
 		addRenderableWidget(labelIconValueButton);
 		registerDetailsScrollWidget(labelIconValueButton, DetailsColumn.LABEL);
 
-		labelCustomizeButton = new GlassyButton(
+		labelCustomizeButton = new UiButton(
 			detailsScrollLeft,
 			detailsScrollTop,
 			Math.max(0, detailsScrollWidth),
@@ -2236,12 +2236,12 @@ private long lastDirtyAtMs;
 			Component.literal("Customize"),
 			this::openWaypointLabelCustomize,
 			true,
-			GlassyButton.Style.DEFAULT
+			UiButton.Style.DEFAULT
 		);
 		addRenderableWidget(labelCustomizeButton);
 		registerDetailsScrollWidget(labelCustomizeButton, DetailsColumn.LABEL);
 
-		labelTypeDropdown = new GlassyDropdown<>(
+		labelTypeDropdown = new UiDropdown<>(
 			detailsScrollLeft,
 			detailsScrollTop,
 			Math.max(0, detailsScrollWidth),
@@ -2256,7 +2256,7 @@ private long lastDirtyAtMs;
 				default -> "Initial";
 			},
 			v -> setEditLabelType(normalizeLabelType(v)),
-			GlassyDropdown.Style.EMBEDDED_ROW
+			UiDropdown.Style.EMBEDDED_ROW
 		);
 		addRenderableWidget(labelTypeDropdown);
 		registerDetailsScrollWidget(labelTypeDropdown, DetailsColumn.LABEL);
@@ -2281,7 +2281,7 @@ private long lastDirtyAtMs;
 		addRenderableWidget(showDistanceRow);
 		registerDetailsScrollWidget(showDistanceRow, DetailsColumn.LABEL);
 
-		labelFadeRangeSlider = new GlassyRangeSlider(
+		labelFadeRangeSlider = new UiRangeSlider(
 			detailsScrollLeft,
 			detailsScrollTop,
 			Math.max(0, detailsScrollWidth),
@@ -2339,7 +2339,7 @@ private long lastDirtyAtMs;
 		snapshotDetailsDesiredVisibility();
 		layoutDetailsScrollWidgets();
 
-		GlassyButton cancelButton = new GlassyButton(
+		UiButton cancelButton = new UiButton(
 			windowLeft + windowWidth - panelPadding - 166,
 			windowTop + windowHeight - 30,
 			80,
@@ -2347,12 +2347,12 @@ private long lastDirtyAtMs;
 			Component.literal("Delete"),
 			this::deleteSelected,
 			true,
-			GlassyButton.Style.DANGER
+			UiButton.Style.DANGER
 		);
 		addRenderableWidget(cancelButton);
 		deleteButton = cancelButton;
 
-		GlassyButton closeButton = new GlassyButton(
+		UiButton closeButton = new UiButton(
 			windowLeft + windowWidth - panelPadding - 80,
 			windowTop + windowHeight - 30,
 			80,
@@ -2366,7 +2366,7 @@ private long lastDirtyAtMs;
 
 		int listControlsY = listTop + listHeight + 8;
 
-		clearUnlockedButton = new GlassyButton(listLeft, listControlsY, listWidth, btnH, Component.literal("Clear Unlocked"), () -> {
+		clearUnlockedButton = new UiButton(listLeft, listControlsY, listWidth, btnH, Component.literal("Clear Unlocked"), () -> {
 			if (this.minecraft == null) {
 				return;
 			}
@@ -2740,18 +2740,18 @@ private long lastDirtyAtMs;
 		return false;
 	}
 
-	private WwConfig.WaypointMenuSortOrder currentSortOrder() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+	private ModConfig.WaypointMenuSortOrder currentSortOrder() {
+		ModConfig cfg = wWaypointsClient.getConfig();
 		return cfg != null && cfg.waypointMenuSortOrder != null
 			? cfg.waypointMenuSortOrder
-			: WwConfig.WaypointMenuSortOrder.PROXIMITY;
+			: ModConfig.WaypointMenuSortOrder.PROXIMITY;
 	}
 
 	private void warnSortOverrideIfNeeded() {
 		if (dragSortWarningShown || isCustomSortOrder()) {
 			return;
 		}
-		WwConfig.WaypointMenuSortOrder order = currentSortOrder();
+		ModConfig.WaypointMenuSortOrder order = currentSortOrder();
 		String label = switch (order) {
 			case ALPHABETICAL -> "Alphabetical";
 			case CUSTOM -> "Custom";
@@ -2763,7 +2763,7 @@ private long lastDirtyAtMs;
 
 	private void refreshListAfterNameEditIfNeeded() {
 		boolean filterActive = searchBox != null && !searchBox.getValue().isBlank();
-		if (currentSortOrder() == WwConfig.WaypointMenuSortOrder.ALPHABETICAL || filterActive) {
+		if (currentSortOrder() == ModConfig.WaypointMenuSortOrder.ALPHABETICAL || filterActive) {
 			applySearchFilter();
 			rebuildList();
 		}
@@ -2988,8 +2988,8 @@ private long lastDirtyAtMs;
 	private List<ListEntry> buildListEntries() {
 		List<ListEntry> entries = new ArrayList<>();
 		boolean filterActive = searchBox != null && !searchBox.getValue().isBlank();
-		boolean proximitySort = currentSortOrder() == WwConfig.WaypointMenuSortOrder.PROXIMITY;
-		boolean alphabeticalSort = currentSortOrder() == WwConfig.WaypointMenuSortOrder.ALPHABETICAL;
+		boolean proximitySort = currentSortOrder() == ModConfig.WaypointMenuSortOrder.PROXIMITY;
+		boolean alphabeticalSort = currentSortOrder() == ModConfig.WaypointMenuSortOrder.ALPHABETICAL;
 		BlockPos playerPos = currentPlayerPos();
 		WaypointMenuNavigation.State n = nav();
 		if (n != null && n.sanitize(wWaypointsClient.waypointManager)) {
@@ -3582,11 +3582,11 @@ private long lastDirtyAtMs;
 			|| InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
 	}
 
-	private GlassyDropdown<MultiAction> buildMultiActionButton(List<MultiAction> actions) {
+	private UiDropdown<MultiAction> buildMultiActionButton(List<MultiAction> actions) {
 		List<MultiAction> values = actions.isEmpty() ? List.of(MultiAction.GROUP) : actions;
 		int rightWidth = actionDeleteWidth + actionGap + actionApplyWidth;
 		int width = Math.max(0, listWidth - rightWidth - actionGap);
-		GlassyDropdown<MultiAction> button = new GlassyDropdown<>(
+		UiDropdown<MultiAction> button = new UiDropdown<>(
 			listLeft,
 			actionRowY,
 			width,
@@ -3645,9 +3645,9 @@ private long lastDirtyAtMs;
 		if (result == null) {
 			return;
 		}
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (result.getType() == Waypoint.Type.GROUP && cfg != null && cfg.groupDefaults != null) {
-			WwConfig.TypeDefaults d = cfg.groupDefaults;
+			ModConfig.TypeDefaults d = cfg.groupDefaults;
 			result.setDisplayMode(d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.LABEL_ONLY);
 			boolean useStylist = !d.overrideLabelStylist;
 			Waypoint.LabelType lt = useStylist
@@ -3667,9 +3667,9 @@ private long lastDirtyAtMs;
 			}
 			result.clearIconScaleOverride();
 			applyDefaultLabelPreset(result, d);
-			if (d.colorRule == WwConfig.DefaultColorRule.FIXED) {
+			if (d.colorRule == ModConfig.DefaultColorRule.FIXED) {
 				result.setColor(d.fixedColorRgb);
-			} else if (d.colorRule == WwConfig.DefaultColorRule.RANDOM) {
+			} else if (d.colorRule == ModConfig.DefaultColorRule.RANDOM) {
 				result.setColor(wWaypointsClient.pickNewWaypointColor(Waypoint.Type.GROUP));
 			}
 		}
@@ -3714,7 +3714,7 @@ private long lastDirtyAtMs;
 			pendingDeleteCommitAtMs = 0L;
 			deleteAnimStartAtMs.clear();
 		}
-		if (!WwAnimations.enabled()) {
+		if (!UiAnimations.enabled()) {
 			deleteSelectionInternal(selection);
 			pendingDeleteSelection = null;
 			pendingDeleteCommitAtMs = 0L;
@@ -4798,7 +4798,7 @@ private long lastDirtyAtMs;
 			return;
 		}
 		closeContextMenu();
-		GlassyDropdown.closeAnyMenu();
+		UiDropdown.closeAnyMenu();
 
 		wWaypointsClient.waypointManager.replaceAll(state.waypoints, state.clumpsById, state.groupsById, state.foldersById);
 		wWaypointsClient.saveWaypoints();
@@ -5044,8 +5044,8 @@ private long lastDirtyAtMs;
 		if (this.minecraft == null || this.minecraft.player == null) {
 			return;
 		}
-		WwConfig cfg = wWaypointsClient.getConfig();
-		WwConfig.TypeDefaults d = quickDefaultsForType(Waypoint.Type.NORMAL);
+		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig.TypeDefaults d = quickDefaultsForType(Waypoint.Type.NORMAL);
 		BlockPos pos = wWaypointsClient.standingWaypointPos(this.minecraft.player);
 		Waypoint existing = wWaypointsClient.waypointManager.getWaypointAt(pos);
 		if (existing != null) {
@@ -6601,7 +6601,7 @@ private long lastDirtyAtMs;
 		createDraftComposition = null;
 		createDraftLabelTouched = false;
 		createDraftGlobals = null;
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg != null && createDraftDefaults != null && !createDraftDefaults.overrideLabelStylist) {
 			Waypoint.LabelType lt = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
 			createDraftDefaults.labelType = lt;
@@ -6609,8 +6609,8 @@ private long lastDirtyAtMs;
 			createDraftDefaults.iconScale = null;
 		}
 
-		WwConfig.TypeDefaults d = createDraftDefaults;
-		int rgb = (d != null && d.colorRule == WwConfig.DefaultColorRule.FIXED) ? d.fixedColorRgb : wWaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL);
+		ModConfig.TypeDefaults d = createDraftDefaults;
+		int rgb = (d != null && d.colorRule == ModConfig.DefaultColorRule.FIXED) ? d.fixedColorRgb : wWaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL);
 		float[] hsv = ColorUtil.rgbToHsv(rgb);
 		setCurrentHsv(hsv[0], hsv[1], hsv[2], false);
 		clearCreateCoordHints();
@@ -6854,7 +6854,7 @@ private long lastDirtyAtMs;
 		if (anchor != null) {
 			return anchor.getLabelType();
 		}
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		return d != null ? normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL;
 	}
 
@@ -6863,7 +6863,7 @@ private long lastDirtyAtMs;
 		if (anchor != null) {
 			return normalizeDisplayMode(anchor.getDisplayMode());
 		}
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		return normalizeDisplayMode(d != null ? d.displayMode : null);
 	}
 
@@ -6939,7 +6939,7 @@ private long lastDirtyAtMs;
 			}
 			markDirty();
 		} else {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null) {
 				d.labelType = next;
 			}
@@ -6972,7 +6972,7 @@ private long lastDirtyAtMs;
 		} else if (selected != null) {
 			presetId = effectiveSourcePresetId(selected);
 		} else {
-			WwConfig.TypeDefaults defaults = createDraftDefaults != null ? createDraftDefaults : quickDefaultsForType(Waypoint.Type.NORMAL);
+			ModConfig.TypeDefaults defaults = createDraftDefaults != null ? createDraftDefaults : quickDefaultsForType(Waypoint.Type.NORMAL);
 			if (defaults != null && defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()) {
 				presetId = defaults.defaultLabelPresetId;
 			}
@@ -7000,7 +7000,7 @@ private long lastDirtyAtMs;
 			String id = waypoint.getSourcePresetId();
 			if (LabelPresetStore.findById(id) != null) return id;
 		}
-		WwConfig.TypeDefaults defaults = quickDefaultsForType(waypoint.getType());
+		ModConfig.TypeDefaults defaults = quickDefaultsForType(waypoint.getType());
 		if (defaults != null && defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()) {
 			if (LabelPresetStore.findById(defaults.defaultLabelPresetId) != null) {
 				return defaults.defaultLabelPresetId;
@@ -7209,7 +7209,7 @@ private long lastDirtyAtMs;
 	}
 
 	private LabelComposition effectiveStyleComposition(Waypoint waypoint) {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		LabelComposition comp = LabelPresetStore.effectiveComposition(waypoint, cfg);
 		if (comp == null && cfg != null) {
 			cfg.ensureLabelComposition();
@@ -7219,7 +7219,7 @@ private long lastDirtyAtMs;
 	}
 
 	private LabelGlobals effectiveStyleGlobals(Waypoint waypoint) {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		LabelGlobals globals = LabelPresetStore.effectiveGlobals(waypoint);
 		return globals != null ? globals : LabelGlobals.fromConfig(cfg);
 	}
@@ -7320,7 +7320,7 @@ private long lastDirtyAtMs;
 		if (isMultipleBlocksDropdownId(selectedIcon)) {
 			values.add(MULTIPLE_BLOCKS_DROPDOWN_ID);
 		}
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg != null && cfg.pinnedBlockIcons != null) {
 			for (String raw : cfg.pinnedBlockIcons) {
 				String id = raw != null ? raw.trim() : "";
@@ -7359,7 +7359,7 @@ private long lastDirtyAtMs;
 			return "Multiple Blocks";
 		}
 		if (isDefaultBlockDropdownId(iconId)) {
-			return GlassyDropdown.isRenderingHeader() ? WaypointIcons.displayName(currentDefaultBlockPreviewIconId()) : "Default Block";
+			return UiDropdown.isRenderingHeader() ? WaypointIcons.displayName(currentDefaultBlockPreviewIconId()) : "Default Block";
 		}
 		return WaypointIcons.displayName(iconId != null && !iconId.isBlank() ? iconId : DEFAULT_ICON_ID);
 	}
@@ -7447,7 +7447,7 @@ private long lastDirtyAtMs;
 			values.add(selectedIcon);
 		}
 		List<String> available = CustomIcons.listAvailable();
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		boolean hasPinnedAvailable = false;
 		if (cfg != null && cfg.pinnedCustomIcons != null) {
 			for (String raw : cfg.pinnedCustomIcons) {
@@ -7709,7 +7709,7 @@ private long lastDirtyAtMs;
 			if (draft != null) {
 				draft.icon.source = IconElement.Source.BLOCK;
 				draft.icon.iconId = id;
-				WwConfig.TypeDefaults d = createDraftDefaults();
+				ModConfig.TypeDefaults d = createDraftDefaults();
 				if (d != null) {
 					d.iconId = id;
 					d.labelType = Waypoint.LabelType.STYLIST;
@@ -7761,7 +7761,7 @@ private long lastDirtyAtMs;
 			if (draft != null) {
 				draft.icon.source = IconElement.Source.CUSTOM;
 				draft.icon.customIconFile = name;
-				WwConfig.TypeDefaults d = createDraftDefaults();
+				ModConfig.TypeDefaults d = createDraftDefaults();
 				if (d != null) {
 					d.labelType = Waypoint.LabelType.STYLIST;
 				}
@@ -7802,7 +7802,7 @@ private long lastDirtyAtMs;
 	@Override
 	public void openPresetForEditing(String presetId) {
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(WwSettingsScreen.labelPresetStylist(this, presetId));
+			this.minecraft.setScreen(SettingsScreen.labelPresetStylist(this, presetId));
 		}
 	}
 
@@ -7928,7 +7928,7 @@ private long lastDirtyAtMs;
 			if (draft.icon.source == IconElement.Source.BLOCK && isDefaultIconId(draft.icon.iconId)) {
 				draft.icon.iconId = DEFAULT_BLOCK_ICON_ID;
 			}
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null) {
 				d.labelType = Waypoint.LabelType.STYLIST;
 				d.iconId = draft.icon.iconId != null && !draft.icon.iconId.isBlank() ? draft.icon.iconId : DEFAULT_ICON_ID;
@@ -8100,7 +8100,7 @@ private long lastDirtyAtMs;
 		if (this.minecraft == null) return;
 		if (selected == null && !isBulkEditActive()) {
 			Waypoint draftWaypoint = createDraftStylistWaypoint();
-			this.minecraft.setScreen(WwSettingsScreen.waypointLabelStylist(this, draftWaypoint, () -> {
+			this.minecraft.setScreen(SettingsScreen.waypointLabelStylist(this, draftWaypoint, () -> {
 				copyDraftStylistWaypoint(draftWaypoint);
 				updateActionButtons();
 				rebuildList();
@@ -8110,7 +8110,7 @@ private long lastDirtyAtMs;
 		Waypoint waypoint = ensureWaypointCustomStyleSnapshot();
 		if (waypoint == null) return;
 		saveWaypointCustomStyleChange();
-		this.minecraft.setScreen(WwSettingsScreen.waypointLabelStylist(this, waypoint, () -> {
+		this.minecraft.setScreen(SettingsScreen.waypointLabelStylist(this, waypoint, () -> {
 			markDirty();
 			updateActionButtons();
 			rebuildList();
@@ -8164,7 +8164,7 @@ private long lastDirtyAtMs;
 			createDraftLabelTouched = (createDraftComposition != null && !LabelCompositions.equals(createDraftComposition, sourcePreset.composition))
 				|| (createDraftGlobals != null && !LabelGlobals.equals(createDraftGlobals, sourcePreset.globals));
 		}
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		if (d != null) {
 			d.labelType = Waypoint.LabelType.STYLIST;
 			d.displayMode = waypoint.getDisplayMode();
@@ -8195,7 +8195,7 @@ private long lastDirtyAtMs;
 			targets.add(selected);
 		}
 		if (selected == null && (bulkSelection == null || bulkSelection.isEmpty())) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null) {
 				d.defaultLabelPresetId = preset.id;
 				createDraftComposition = null;
@@ -8266,7 +8266,7 @@ private long lastDirtyAtMs;
 			}
 			markDirty();
 		} else {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null) {
 				d.displayMode = next;
 				if (next.includesLabel() && (d.labelType == null || d.labelType == Waypoint.LabelType.NONE)) {
@@ -8352,7 +8352,7 @@ private long lastDirtyAtMs;
 				? Boolean.TRUE.equals(anchor.getRenderThroughWallsOverride())
 				: global;
 		}
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		return d != null ? d.blockThroughWalls : global;
 	}
 
@@ -8364,12 +8364,12 @@ private long lastDirtyAtMs;
 				? Boolean.TRUE.equals(anchor.getShowDistanceOverride())
 				: global;
 		}
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		return d != null ? d.showDistance : global;
 	}
 
 	private float globalLabelFadeStart() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null || cfg.labelFadeStartBlocks == null || !Float.isFinite(cfg.labelFadeStartBlocks)) {
 			return 0.0f;
 		}
@@ -8377,7 +8377,7 @@ private long lastDirtyAtMs;
 	}
 
 	private float globalLabelFadeEnd() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null || cfg.labelFadeEndBlocks == null || !Float.isFinite(cfg.labelFadeEndBlocks)) {
 			return 0.0f;
 		}
@@ -8415,7 +8415,7 @@ private long lastDirtyAtMs;
 	private Float getCurrentEditLabelFadeStartEffective() {
 		Waypoint anchor = currentEditAnchor();
 		if (anchor == null) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null && d.labelFadeStartBlocks != null && Float.isFinite(d.labelFadeStartBlocks)) {
 				return Math.max(0.0f, d.labelFadeStartBlocks);
 			}
@@ -8433,7 +8433,7 @@ private long lastDirtyAtMs;
 	private Float getCurrentEditLabelFadeEndEffective() {
 		Waypoint anchor = currentEditAnchor();
 		if (anchor == null) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null && d.labelFadeEndBlocks != null && Float.isFinite(d.labelFadeEndBlocks)) {
 				return Math.max(0.0f, d.labelFadeEndBlocks);
 			}
@@ -8485,7 +8485,7 @@ private long lastDirtyAtMs;
 		}
 
 		if (selected == null) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d == null) {
 				return;
 			}
@@ -8524,7 +8524,7 @@ private long lastDirtyAtMs;
 		float start = getCurrentEditLabelFadeStartEffective();
 		float end = getCurrentEditLabelFadeEndEffective();
 		if (anchor == null) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			boolean overridden = d != null && d.labelFadeStartBlocks != null && d.labelFadeEndBlocks != null;
 			if (!overridden) {
 				float ds = defaultLabelFadeStartForSelected();
@@ -8673,7 +8673,7 @@ private long lastDirtyAtMs;
 			}
 			markDirty();
 		} else {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null) {
 				d.iconId = iconId;
 			}
@@ -8859,8 +8859,8 @@ private long lastDirtyAtMs;
 		boolean supportsLabels = bulkEditing ? bulkProfile != null && bulkProfile.supportsLabels() : !folderSelected;
 		boolean supportsBlocks = bulkEditing ? bulkProfile != null && bulkProfile.supportsBlocks() : (!groupSelected && !folderSelected);
 		boolean showBlockSection = supportsBlocks;
-		WwConfig cfg = wWaypointsClient.getConfig();
-		WwConfig.PerWaypointEditorCustomization qc = cfg != null ? cfg.perWaypointEditor : null;
+		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig.PerWaypointEditorCustomization qc = cfg != null ? cfg.perWaypointEditor : null;
 		boolean showQuickLabelFadeRange = qc == null || qc.quickLabelFadeRange == null || qc.quickLabelFadeRange;
 		boolean showQuickRenderThroughWalls = true;
 		boolean showQuickOutlineThickness = qc == null || qc.quickOutlineThickness;
@@ -9418,7 +9418,7 @@ private long lastDirtyAtMs;
 		if (waypoint.hasDeleteOnArrivalOverride()) {
 			return waypoint.isDeleteOnArrival();
 		}
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
 			return true;
 		}
@@ -9552,7 +9552,7 @@ private long lastDirtyAtMs;
 
 	private Component outlineThicknessLabel(float value) {
 		float global = wWaypointsClient.getConfig().outlineThickness;
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		Waypoint anchor = currentEditAnchor();
 		boolean overridden = anchor != null ? anchor.hasOutlineThicknessOverride() : (d != null && d.outlineThickness != null);
 		if (!overridden) {
@@ -9563,7 +9563,7 @@ private long lastDirtyAtMs;
 
 	private Component labelScaleOverrideLabel(float value) {
 		float global = wWaypointsClient.getConfig().iconScale;
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		Waypoint anchor = currentEditAnchor();
 		boolean overridden = anchor != null ? anchor.hasIconScaleOverride() : (d != null && d.iconScale != null);
 		if (!overridden) {
@@ -9573,7 +9573,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void toggleShowDistance() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		boolean global = cfg != null && cfg.showDistance;
 		boolean cur;
 		if (isBulkEditActive()) {
@@ -9618,7 +9618,7 @@ private long lastDirtyAtMs;
 			wWaypointsClient.saveWaypoints();
 		}
 		if (selected == null) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null) {
 				d.showDistance = next;
 			}
@@ -9627,7 +9627,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void toggleRenderThroughBlocks() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		boolean global = cfg != null && cfg.renderThroughWalls;
 		boolean cur;
 		if (isBulkEditActive()) {
@@ -9672,7 +9672,7 @@ private long lastDirtyAtMs;
 			wWaypointsClient.saveWaypoints();
 		}
 		if (selected == null) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null) {
 				d.blockThroughWalls = next;
 			}
@@ -9684,7 +9684,7 @@ private long lastDirtyAtMs;
 		float global = wWaypointsClient.getConfig().outlineThickness;
 		Waypoint anchor = currentEditAnchor();
 		if (anchor == null) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			return (d != null && d.outlineThickness != null && Float.isFinite(d.outlineThickness)) ? d.outlineThickness : global;
 		}
 		return anchor.hasOutlineThicknessOverride() ? anchor.getOutlineThicknessOverride() : global;
@@ -9693,7 +9693,7 @@ private long lastDirtyAtMs;
 	private void setSelectedOutlineThickness(float value) {
 		float global = wWaypointsClient.getConfig().outlineThickness;
 		if (selected == null && !isBulkEditActive()) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null) {
 				d.outlineThickness = Math.abs(value - global) < 0.0001f ? null : value;
 			}
@@ -9735,7 +9735,7 @@ private long lastDirtyAtMs;
 		float global = wWaypointsClient.getConfig().iconScale;
 		Waypoint anchor = currentEditAnchor();
 		if (anchor == null) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			return (d != null && d.iconScale != null && Float.isFinite(d.iconScale)) ? d.iconScale : global;
 		}
 		return anchor.hasIconScaleOverride() ? anchor.getIconScaleOverride() : global;
@@ -9744,7 +9744,7 @@ private long lastDirtyAtMs;
 	private void setSelectedIconScale(float value) {
 		float global = wWaypointsClient.getConfig().iconScale;
 		if (selected == null && !isBulkEditActive()) {
-			WwConfig.TypeDefaults d = createDraftDefaults();
+			ModConfig.TypeDefaults d = createDraftDefaults();
 			if (d != null) {
 				d.iconScale = Math.abs(value - global) < 0.0001f ? null : value;
 			}
@@ -9896,9 +9896,9 @@ private long lastDirtyAtMs;
 	}
 
 	private void createWaypoint() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		boolean usingDraft = createDraftDefaults != null;
-		WwConfig.TypeDefaults d = usingDraft ? createDraftDefaults : copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
+		ModConfig.TypeDefaults d = usingDraft ? createDraftDefaults : copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
 		BlockPos pos = readPosFromFields();
 		if (pos == null) {
 			return;
@@ -10019,7 +10019,7 @@ private long lastDirtyAtMs;
 			return true;
 		}
 		event = new MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		if (GlassyDropdown.handleGlobalClick(event)) {
+		if (UiDropdown.handleGlobalClick(event)) {
 			return true;
 		}
 		if (colorPickerExpanded && handleColorPickerOverlayClick(event)) {
@@ -10392,7 +10392,7 @@ private long lastDirtyAtMs;
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		mouseX = mouseX / screenScale;
 		mouseY = mouseY / screenScale;
-		if (GlassyDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) {
+		if (UiDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) {
 			return true;
 		}
 		if (contextMenuOpen) {
@@ -10752,8 +10752,8 @@ private long lastDirtyAtMs;
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && GlassyDropdown.isAnyMenuOpen()) {
-			GlassyDropdown.closeAnyMenu();
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
+			UiDropdown.closeAnyMenu();
 			return true;
 		}
 		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && contextMenuOpen) {
@@ -10854,8 +10854,8 @@ private long lastDirtyAtMs;
 		lastScaledMouseX = mx;
 		lastScaledMouseY = my;
 
-		WwConfig cfg = wWaypointsClient.getConfig();
-		boolean overlayOpen = contextMenuOpen || GlassyDropdown.isAnyMenuOpen();
+		ModConfig cfg = wWaypointsClient.getConfig();
+		boolean overlayOpen = contextMenuOpen || UiDropdown.isAnyMenuOpen();
 		updateFoldAnimations();
 		updateFolderToggleButtonState();
 
@@ -10868,11 +10868,11 @@ private long lastDirtyAtMs;
 		int panelRight = windowLeft + windowWidth;
 		int panelBottom = windowTop + windowHeight;
 		boolean openPosePushed = false;
-		if (WwAnimations.all()) {
-			WwAnimations.OpenProfile openProfile = WwAnimations.allOpenProfile();
-			float openT = WwAnimations.progress(screenOpenAnimStartMs, openProfile.durationMs());
+		if (UiAnimations.all()) {
+			UiAnimations.OpenProfile openProfile = UiAnimations.allOpenProfile();
+			float openT = UiAnimations.progress(screenOpenAnimStartMs, openProfile.durationMs());
 			if (openT < 1.0F) {
-				float e = WwAnimations.ease(openT, openProfile.curve());
+				float e = UiAnimations.ease(openT, openProfile.curve());
 				float scale = openProfile.startScale() + (1.0F - openProfile.startScale()) * e + openProfile.overshoot() * (float)Math.sin(e * Math.PI);
 				float settleY = (1.0F - e) * openProfile.slideUpPx();
 				float cx = windowLeft + windowWidth / 2.0F;
@@ -10951,7 +10951,7 @@ private long lastDirtyAtMs;
 		if (contextMenuOpen) {
 			renderContextMenu(guiGraphics, mx, my);
 		}
-		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		if (openPosePushed) {
 			guiGraphics.pose().popMatrix();
 		}
@@ -10975,7 +10975,7 @@ private long lastDirtyAtMs;
 		if (nameField != null && nameField.visible) {
 			int top = Math.max(detailsTop + 20, nameField.getY() - this.font.lineHeight - 10);
 			int bottom = (folderEditorActive() || commonBulkFieldsEditorActive()) ? folderNamePanelBottom() : nameField.getY() + nameField.getHeight() + 12;
-			WwUiStyle.drawPanelContainer(guiGraphics, detailsLeft, top, detailsWidth, Math.max(1, bottom - top));
+			UiStyle.drawPanelContainer(guiGraphics, detailsLeft, top, detailsWidth, Math.max(1, bottom - top));
 		}
 		if (detailsScrollWidth <= 0 || detailsScrollBottom <= detailsScrollTop) {
 			return;
@@ -10995,10 +10995,10 @@ private long lastDirtyAtMs;
 		if (folderEditor || commonBulkEditor) {
 			// Folder editing only uses the Name/color panel plus Advanced.
 		} else if (wideEditor) {
-			WwUiStyle.drawPanelContainer(guiGraphics, labelCardX, cardTop, detailsScrollWidth, cardH);
+			UiStyle.drawPanelContainer(guiGraphics, labelCardX, cardTop, detailsScrollWidth, cardH);
 		} else {
-			WwUiStyle.drawPanelContainer(guiGraphics, labelCardX, cardTop, cardW, cardH);
-			WwUiStyle.drawPanelContainer(guiGraphics, blockCardX, cardTop, Math.max(1, detailsScrollWidth - cardW - colGap), cardH);
+			UiStyle.drawPanelContainer(guiGraphics, labelCardX, cardTop, cardW, cardH);
+			UiStyle.drawPanelContainer(guiGraphics, blockCardX, cardTop, Math.max(1, detailsScrollWidth - cardW - colGap), cardH);
 		}
 		if (lockedToggleRow != null && lockedToggleRow.visible) {
 			int advTop = advancedPanelTop();
@@ -11007,8 +11007,8 @@ private long lastDirtyAtMs;
 				advBottom = Math.max(advBottom, groupCollapseDistanceSlider.getY() + groupCollapseDistanceSlider.getHeight());
 			}
 			int advH = Math.max(70, advBottom + cardPad - advTop);
-			WwUiStyle.drawPanelContainer(guiGraphics, detailsScrollLeft, advTop, detailsScrollWidth, advH);
-			guiGraphics.drawString(this.font, Component.literal("Advanced").withStyle(net.minecraft.network.chat.Style.EMPTY.withBold(true)), detailsScrollLeft + cardPad, advTop + 8, GlassyTheme.TEXT, false);
+			UiStyle.drawPanelContainer(guiGraphics, detailsScrollLeft, advTop, detailsScrollWidth, advH);
+			guiGraphics.drawString(this.font, Component.literal("Advanced").withStyle(net.minecraft.network.chat.Style.EMPTY.withBold(true)), detailsScrollLeft + cardPad, advTop + 8, UiTheme.TEXT, false);
 		}
 	}
 
@@ -11017,15 +11017,15 @@ private long lastDirtyAtMs;
 			return;
 		}
 		int labelY = nameField.getY() - this.font.lineHeight - 3;
-		guiGraphics.drawString(this.font, Component.literal("Name"), nameField.getX(), labelY, GlassyTheme.TEXT_SUBTLE, false);
+		guiGraphics.drawString(this.font, Component.literal("Name"), nameField.getX(), labelY, UiTheme.TEXT_SUBTLE, false);
 		if (xField != null && xField.visible) {
-			guiGraphics.drawString(this.font, Component.literal("X"), xField.getX(), labelY, GlassyTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(this.font, Component.literal("X"), xField.getX(), labelY, UiTheme.TEXT_SUBTLE, false);
 		}
 		if (yField != null && yField.visible) {
-			guiGraphics.drawString(this.font, Component.literal("Y"), yField.getX(), labelY, GlassyTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(this.font, Component.literal("Y"), yField.getX(), labelY, UiTheme.TEXT_SUBTLE, false);
 		}
 		if (zField != null && zField.visible) {
-			guiGraphics.drawString(this.font, Component.literal("Z"), zField.getX(), labelY, GlassyTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(this.font, Component.literal("Z"), zField.getX(), labelY, UiTheme.TEXT_SUBTLE, false);
 		}
 	}
 
@@ -11059,11 +11059,11 @@ private long lastDirtyAtMs;
 		}
 		int thickness = screenScale < 1.0f ? Math.max(1, (int) Math.ceil(1.0f / screenScale)) : 1;
 		if (draggingActive && isBackDropTarget(mouseX, mouseY) && backButton != null) {
-			renderThickOutline(guiGraphics, backButton.getX() - 1, backButton.getY() - 1, backButton.getWidth() + 2, backButton.getHeight() + 2, GlassyTheme.ACCENT, thickness);
+			renderThickOutline(guiGraphics, backButton.getX() - 1, backButton.getY() - 1, backButton.getWidth() + 2, backButton.getHeight() + 2, UiTheme.ACCENT, thickness);
 		}
 		if (draggingActive) {
 			if (isDragEligibleForDimensionDrop() && isDragOverDimensionButton(mouseX, mouseY) && dimensionButton != null) {
-				renderThickOutline(guiGraphics, dimensionButton.getX() - 1, dimensionButton.getY() - 1, dimensionButton.getWidth() + 2, dimensionButton.getHeight() + 2, GlassyTheme.ACCENT, thickness);
+				renderThickOutline(guiGraphics, dimensionButton.getX() - 1, dimensionButton.getY() - 1, dimensionButton.getWidth() + 2, dimensionButton.getHeight() + 2, UiTheme.ACCENT, thickness);
 			}
 			return;
 		}
@@ -11090,7 +11090,7 @@ private long lastDirtyAtMs;
 			) {
 				continue;
 			}
-			renderThickOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, GlassyTheme.ACCENT_DIM, thickness);
+			renderThickOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, UiTheme.ACCENT_DIM, thickness);
 		}
 	}
 
@@ -11265,7 +11265,7 @@ private long lastDirtyAtMs;
 			return;
 		}
 		boolean hovered = mouseX >= rowX && mouseX <= rowX + rowW && mouseY >= rowY && mouseY <= rowY + rowH;
-		WwUiStyle.drawRowBackground(guiGraphics, rowX, rowY, rowW, rowH, hovered, false, groupCollapseDistanceSlider.active);
+		UiStyle.drawRowBackground(guiGraphics, rowX, rowY, rowW, rowH, hovered, false, groupCollapseDistanceSlider.active);
 		int iconSize = 16;
 		int iconX = rowX + 10;
 		int iconY = rowY + Math.max(0, (rowH - iconSize) / 2) - 1;
@@ -11365,7 +11365,7 @@ private long lastDirtyAtMs;
 	private void openExpandedColorPicker() {
 		colorPickerExpanded = true;
 		colorPickerClosing = false;
-		colorPickerAnimStartedAtMs = WwAnimations.all() ? System.currentTimeMillis() : 0L;
+		colorPickerAnimStartedAtMs = UiAnimations.all() ? System.currentTimeMillis() : 0L;
 	}
 
 	private void closeExpandedColorPicker() {
@@ -11375,7 +11375,7 @@ private long lastDirtyAtMs;
 		hsvDragSv = false;
 		hsvDragHue = false;
 		hideAndUnfocusColorHexField();
-		if (WwAnimations.all()) {
+		if (UiAnimations.all()) {
 			colorPickerClosing = true;
 			colorPickerAnimStartedAtMs = System.currentTimeMillis();
 		} else {
@@ -11389,11 +11389,11 @@ private long lastDirtyAtMs;
 		if (!colorPickerExpanded) {
 			return 0.0F;
 		}
-		if (!WwAnimations.all()) {
+		if (!UiAnimations.all()) {
 			return 1.0F;
 		}
-		float t = WwAnimations.progress(colorPickerAnimStartedAtMs, 145L);
-		float eased = WwAnimations.easeOutCubic(t);
+		float t = UiAnimations.progress(colorPickerAnimStartedAtMs, 145L);
+		float eased = UiAnimations.easeOutCubic(t);
 		if (colorPickerClosing) {
 			eased = 1.0F - eased;
 			if (t >= 1.0F) {
@@ -11569,7 +11569,7 @@ private long lastDirtyAtMs;
 			if (w <= 0 || h <= 0) {
 				continue;
 			}
-			WwUiStyle.drawRowDivider(guiGraphics, x + 1, y + h - 1, w - 2);
+			UiStyle.drawRowDivider(guiGraphics, x + 1, y + h - 1, w - 2);
 		}
 	}
 
@@ -11688,7 +11688,7 @@ private long lastDirtyAtMs;
 			if (!widget.isMouseOver(mouseX, mouseY)) {
 				continue;
 			}
-			if (widget instanceof AbstractSliderButton || widget instanceof GlassyRangeSlider) {
+			if (widget instanceof AbstractSliderButton || widget instanceof UiRangeSlider) {
 				guiGraphics.setTooltipForNextFrame(SLIDER_RIGHT_CLICK_HINT, tooltipMouseX, tooltipMouseY);
 				return;
 			}
@@ -11732,7 +11732,7 @@ private long lastDirtyAtMs;
 			if (guiGraphics == null || text.isBlank()) {
 				return;
 			}
-			guiGraphics.drawString(WaypointListScreen.this.font, Component.literal(text), getX(), getY(), GlassyTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(WaypointListScreen.this.font, Component.literal(text), getX(), getY(), UiTheme.TEXT_SUBTLE, false);
 		}
 
 		@Override
@@ -11751,7 +11751,7 @@ private long lastDirtyAtMs;
 
 		@Override
 		protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-			WwUiStyle.drawSectionHeader(guiGraphics, getX(), getY(), getWidth(), getHeight(), "");
+			UiStyle.drawSectionHeader(guiGraphics, getX(), getY(), getWidth(), getHeight(), "");
 			if (title != null && !title.isBlank()) {
 				int ty = getY() + Math.max(0, (getHeight() - WaypointListScreen.this.font.lineHeight) / 2);
 				guiGraphics.drawString(
@@ -11759,7 +11759,7 @@ private long lastDirtyAtMs;
 					Component.literal(title).withStyle(net.minecraft.network.chat.Style.EMPTY.withBold(true)),
 					getX() + 10,
 					ty,
-					GlassyTheme.TEXT,
+					UiTheme.TEXT,
 					false
 				);
 			}
@@ -11820,7 +11820,7 @@ private long lastDirtyAtMs;
 
 			boolean switchOnly = w <= 56;
 			if (!switchOnly) {
-				WwUiStyle.drawRowBackground(guiGraphics, x, y, w, h, hovered, pressedVisual, active);
+				UiStyle.drawRowBackground(guiGraphics, x, y, w, h, hovered, pressedVisual, active);
 			}
 
 			int segmentW = 38;
@@ -11835,7 +11835,7 @@ private long lastDirtyAtMs;
 				onVisualRaw = on ? 1.0f : 0.0f;
 				pressVisualRaw = pressedVisual ? 1.0f : 0.0f;
 				lastAnimMs = now;
-			} else if (!WwAnimations.enabled()) {
+			} else if (!UiAnimations.enabled()) {
 				onVisualRaw = on ? 1.0f : 0.0f;
 				pressVisualRaw = pressedVisual ? 1.0f : 0.0f;
 				lastAnimMs = now;
@@ -11861,7 +11861,7 @@ private long lastDirtyAtMs;
 			float onVisual = Mth.clamp(onVisualRaw, 0.0f, 1.0f);
 			float onVisualEased = on ? easeOutCubic(onVisual) : easeInCubic(onVisual);
 			float pressDepth = easeOutCubic(Mth.clamp(pressVisualRaw, 0.0f, 1.0f));
-			WwUiStyle.drawToggleSegmentAnimated(guiGraphics, segmentX, segmentY, segmentW, segmentH, onVisualEased, pressDepth, hovered, active);
+			UiStyle.drawToggleSegmentAnimated(guiGraphics, segmentX, segmentY, segmentW, segmentH, onVisualEased, pressDepth, hovered, active);
 
 			if (w <= 56) {
 				return;
@@ -11937,14 +11937,14 @@ private long lastDirtyAtMs;
 			int w = getWidth();
 			int h = getHeight();
 
-			WwUiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, pressedVisual, active);
+			UiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, pressedVisual, active);
 
 			// Right caret segment.
 			int segW = 26;
 			int segX = x + w - segW;
 			guiGraphics.fill(segX, y, x + w, y + h, 0x18000000);
 			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, 0x18FFFFFF);
-			WwUiStyle.drawDropdownCaret(guiGraphics, segX, y, segW, h, active);
+			UiStyle.drawDropdownCaret(guiGraphics, segX, y, segW, h, active);
 
 			// Icon + text.
 			int iconX = x + 10;
@@ -11959,7 +11959,7 @@ private long lastDirtyAtMs;
 			Component msg = getMessage();
 			String raw = msg != null ? msg.getString() : "";
 			String trimmed = ellipsizeToWidth(raw, textW);
-			int color = active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE;
+			int color = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
 			int textY = y + Math.max(0, (h - WaypointListScreen.this.font.lineHeight) / 2) - 1;
 			guiGraphics.drawString(WaypointListScreen.this.font, Component.literal(trimmed), textX, textY, color, false);
 		}
@@ -11998,8 +11998,8 @@ private long lastDirtyAtMs;
 	private void renderModeHeaderBar(GuiGraphics guiGraphics, boolean createMode, String helperText) {
 		String title = createMode ? "Create waypoint" : currentEditHeaderTitle();
 		// Use wWaypoints' existing blue accent for create mode; keep edit mode calmer and not warning-like.
-		int titleColor = createMode ? GlassyTheme.ACCENT : 0xFFC98A3D;
-		int subtitleColor = GlassyTheme.TEXT_SUBTLE;
+		int titleColor = createMode ? UiTheme.ACCENT : 0xFFC98A3D;
+		int subtitleColor = UiTheme.TEXT_SUBTLE;
 		int separatorColor = 0x35FFFFFF;
 
 		int x = detailsLeft;
@@ -12182,7 +12182,7 @@ private long lastDirtyAtMs;
 		int hexH = 20;
 		int popupH = square + hexH + pad * 4;
 		boolean posePushed = false;
-		if (WwAnimations.all() && !colorPickerClosing && pickerT < 0.999F) {
+		if (UiAnimations.all() && !colorPickerClosing && pickerT < 0.999F) {
 			float scaleY = 0.94F + 0.06F * pickerT;
 			float scaleX = 0.992F + 0.008F * pickerT;
 			float originX = x + popupW / 2.0F;
@@ -12335,9 +12335,9 @@ private long lastDirtyAtMs;
 
 	private void renderColorPresetResetButton(GuiGraphics guiGraphics, int x, int y, int size) {
 		boolean canReset = colorPresetEditCanReset();
-		int bg = canReset ? (isMouseOverColorPresetResetButton(lastScaledMouseX, lastScaledMouseY) ? 0x70402020 : 0x60382020) : GlassyTheme.CONTROL_BG_DISABLED;
+		int bg = canReset ? (isMouseOverColorPresetResetButton(lastScaledMouseX, lastScaledMouseY) ? 0x70402020 : 0x60382020) : UiTheme.CONTROL_BG_DISABLED;
 		int border = canReset ? 0x70FF6B6B : 0x40555555;
-		int tint = canReset ? 0xFFFFD8D8 : GlassyTheme.TEXT_SUBTLE;
+		int tint = canReset ? 0xFFFFD8D8 : UiTheme.TEXT_SUBTLE;
 		guiGraphics.fill(x, y, x + size, y + size, bg);
 		guiGraphics.renderOutline(x, y, size, size, border);
 		int iconSize = Math.min(10, Math.max(8, size - 6));
@@ -12465,7 +12465,7 @@ private long lastDirtyAtMs;
 		int contentW = Math.min(Math.max(180, w - 70), 430);
 		int contentX = x + Math.max(22, (w - contentW) / 2);
 		int labelX = contentX;
-		guiGraphics.drawString(this.font, Component.literal(label), labelX, y, enabled ? GlassyTheme.TEXT : 0xFF596575, false);
+		guiGraphics.drawString(this.font, Component.literal(label), labelX, y, enabled ? UiTheme.TEXT : 0xFF596575, false);
 		int sliderX = labelX;
 		int sliderY = y + 20;
 		int sliderW = Math.max(90, contentW - valueW - percentW - 18);
@@ -12507,7 +12507,7 @@ private long lastDirtyAtMs;
 			field.setHeight(20);
 			field.visible = true;
 			field.active = enabled;
-			guiGraphics.drawString(this.font, Component.literal("%"), valueX + valueW + 4, y + 19, enabled ? GlassyTheme.TEXT_SUBTLE : 0xFF596575, false);
+			guiGraphics.drawString(this.font, Component.literal("%"), valueX + valueW + 4, y + 19, enabled ? UiTheme.TEXT_SUBTLE : 0xFF596575, false);
 		}
 	}
 
@@ -12654,7 +12654,7 @@ private long lastDirtyAtMs;
 		if (anchor != null) {
 			return anchor.hasFillOpacityPercentOverride() ? anchor.getFillOpacityPercentOverride() : global;
 		}
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		return (d != null && d.fillOpacityPercent >= 0) ? d.fillOpacityPercent : global;
 	}
 
@@ -12664,7 +12664,7 @@ private long lastDirtyAtMs;
 		if (anchor != null) {
 			return anchor.hasOutlineOpacityPercentOverride() ? anchor.getOutlineOpacityPercentOverride() : global;
 		}
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		return (d != null && d.outlineOpacityPercent >= 0) ? d.outlineOpacityPercent : global;
 	}
 
@@ -12707,7 +12707,7 @@ private long lastDirtyAtMs;
 			}
 			return;
 		}
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		if (d != null) {
 			d.fillOpacityPercent = pct == global ? -1 : pct;
 		}
@@ -12752,7 +12752,7 @@ private long lastDirtyAtMs;
 			}
 			return;
 		}
-		WwConfig.TypeDefaults d = createDraftDefaults();
+		ModConfig.TypeDefaults d = createDraftDefaults();
 		if (d != null) {
 			d.outlineOpacityPercent = pct == global ? -1 : pct;
 		}
@@ -13083,7 +13083,7 @@ private long lastDirtyAtMs;
 
 			IconElement.Source rowIconSource = rowIconSource(entry.waypoint);
 			if (rowIconSource == IconElement.Source.FIRST_LETTER) {
-				WwConfig cfg = wWaypointsClient.getConfig();
+				ModConfig cfg = wWaypointsClient.getConfig();
 				String letter = entry.waypoint.getFirstLetterOrW();
 				if (cfg != null && cfg.initialAlwaysCapitalize && letter != null && !letter.isEmpty()) {
 					letter = letter.toUpperCase(Locale.ROOT);
@@ -13324,7 +13324,7 @@ private long lastDirtyAtMs;
 		}
 
 		if (showInitial) {
-			WwConfig cfg = wWaypointsClient.getConfig();
+			ModConfig cfg = wWaypointsClient.getConfig();
 			String letter = entry.waypoint.getFirstLetterOrW();
 			if (cfg != null && cfg.initialAlwaysCapitalize && letter != null && !letter.isEmpty()) {
 				letter = letter.toUpperCase(Locale.ROOT);
@@ -13950,7 +13950,7 @@ private long lastDirtyAtMs;
 		if (group == null || group.getType() != Waypoint.Type.GROUP || this.minecraft == null || this.minecraft.player == null) {
 			return false;
 		}
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		double cutoff = cfg != null ? Math.max(0.0, cfg.groupCollapseDistance) : 0.0;
 		if (group.hasGroupCollapseDistanceOverride()) {
 			cutoff = Math.max(0.0, group.getGroupCollapseDistanceOverride());
@@ -14393,26 +14393,26 @@ private long lastDirtyAtMs;
 			buttonGroupTop = panelY + panelH - PAD - buttonsH;
 			int btnY = buttonGroupTop;
 
-			GlassyButton create = new GlassyButton(btnX, btnY, btnW, btnH, Component.literal("Create waypoint"), () -> {
+			UiButton create = new UiButton(btnX, btnY, btnW, btnH, Component.literal("Create waypoint"), () -> {
 				closeToParent();
 				if (parent != null) {
 					parent.primaryAction();
 				}
-			}, true, GlassyButton.Style.PRIMARY);
+			}, true, UiButton.Style.PRIMARY);
 			addRenderableWidget(create);
 
-			GlassyButton cont = new GlassyButton(btnX, btnY + btnH + gap, btnW, btnH, Component.literal("Continue editing"), () -> {
+			UiButton cont = new UiButton(btnX, btnY + btnH + gap, btnW, btnH, Component.literal("Continue editing"), () -> {
 				closeToParent();
 			}, true);
 			addRenderableWidget(cont);
 
-			GlassyButton close = new GlassyButton(btnX, btnY + (btnH + gap) * 2, btnW, btnH, Component.literal("Close"), () -> {
+			UiButton close = new UiButton(btnX, btnY + (btnH + gap) * 2, btnW, btnH, Component.literal("Close"), () -> {
 				if (mc != null) {
 					wWaypointsClient.onWaypointMenuClosed(mc);
 					mc.setScreen(null);
 					wWaypointsClient.scheduleWaylandCursorRegrab(mc);
 				}
-			}, true, GlassyButton.Style.DANGER);
+			}, true, UiButton.Style.DANGER);
 			addRenderableWidget(close);
 		}
 
@@ -14437,8 +14437,8 @@ private long lastDirtyAtMs;
 			guiGraphics.pose().pushMatrix();
 			guiGraphics.pose().scale(screenScale, screenScale);
 
-			guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
-			WwUiStyle.drawPanelContainer(guiGraphics, panelX, panelY, panelW, panelH);
+			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+			UiStyle.drawPanelContainer(guiGraphics, panelX, panelY, panelW, panelH);
 			guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, 0x80202020);
 
 			int titleY = panelY + Math.max(0, (HEADER_H - this.font.lineHeight) / 2);
@@ -14602,7 +14602,7 @@ private long lastDirtyAtMs;
 		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 			double speed = this.isHovered ? 0.55 : 0.30;
 			this.animValue = Mth.lerp(speed, this.animValue, this.value);
-			renderGlassySlider(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
+			renderUiSlider(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
 		}
 
 		private static int clampPercent(int v) {
@@ -14801,11 +14801,11 @@ private long lastDirtyAtMs;
 			this.animValue = Mth.lerp(speed, this.animValue, this.value);
 			if (inlineEditing) {
 				this.animValue = this.value;
-				renderGlassySliderInlineEdit(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.inlineText, this.inlineCaret, this.inlineSelectionAll, this.active, this.value, defaultValue01);
+				renderUiSliderInlineEdit(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.inlineText, this.inlineCaret, this.inlineSelectionAll, this.active, this.value, defaultValue01);
 			} else if (embeddedRow) {
-				renderGlassySliderContents(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
+				renderUiSliderContents(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
 			} else {
-				renderGlassySlider(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
+				renderUiSlider(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
 			}
 		}
 
@@ -14967,7 +14967,7 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private static void renderGlassySlider(
+	private static void renderUiSlider(
 		GuiGraphics guiGraphics,
 		int x,
 		int y,
@@ -14979,11 +14979,11 @@ private long lastDirtyAtMs;
 		boolean active,
 		boolean hovered
 	) {
-		WwUiStyle.drawRowBackground(guiGraphics, x, y, w, h, hovered, false, active);
-		renderGlassySliderContents(guiGraphics, x, y, w, h, value, defaultValue01, message, active, hovered);
+		UiStyle.drawRowBackground(guiGraphics, x, y, w, h, hovered, false, active);
+		renderUiSliderContents(guiGraphics, x, y, w, h, value, defaultValue01, message, active, hovered);
 	}
 
-	private static void renderGlassySliderContents(
+	private static void renderUiSliderContents(
 		GuiGraphics guiGraphics,
 		int x,
 		int y,
@@ -15021,7 +15021,7 @@ private long lastDirtyAtMs;
 
 		int fillX = knobX + knobW / 2;
 		if (fillX > trackX0) {
-			int fill = active ? GlassyTheme.ACCENT : 0x204C9AFF;
+			int fill = active ? UiTheme.ACCENT : 0x204C9AFF;
 			guiGraphics.fill(trackX0, trackY, Math.min(fillX, trackX1), trackY + trackH, fill);
 		}
 
@@ -15031,19 +15031,19 @@ private long lastDirtyAtMs;
 		} else if (hovered) {
 			knob = 0xFF69B0FF;
 		} else {
-			knob = GlassyTheme.ACCENT;
+			knob = UiTheme.ACCENT;
 		}
 		guiGraphics.fill(knobX, knobY, knobX + knobW, knobY + knobH, knob);
 		guiGraphics.renderOutline(knobX, knobY, knobW, knobH, active ? 0x60FFFFFF : 0x20FFFFFF);
 
 		if (message != null) {
-			int color = active ? GlassyTheme.TEXT : 0xFF6C7A8B;
+			int color = active ? UiTheme.TEXT : 0xFF6C7A8B;
 			var font = Minecraft.getInstance().font;
 			guiGraphics.drawCenteredString(font, message, x + w / 2, y + 4, color);
 		}
 	}
 
-	private static void renderGlassySliderInlineEdit(
+	private static void renderUiSliderInlineEdit(
 		GuiGraphics guiGraphics,
 		int x,
 		int y,
@@ -15056,7 +15056,7 @@ private long lastDirtyAtMs;
 		double sliderValue,
 		double defaultValue01
 	) {
-		renderGlassySliderContents(guiGraphics, x, y, w, h, sliderValue, defaultValue01, null, false, false);
+		renderUiSliderContents(guiGraphics, x, y, w, h, sliderValue, defaultValue01, null, false, false);
 		var font = Minecraft.getInstance().font;
 		String raw = value != null ? value : "";
 		int bw = Mth.clamp(font.width(raw) + 12, 38, Math.max(38, w - 32));

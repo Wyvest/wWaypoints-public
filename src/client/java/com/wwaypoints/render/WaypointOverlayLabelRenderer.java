@@ -7,7 +7,7 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
-import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.compose.AngleVisibility;
 import com.wwaypoints.client.label.compose.DistanceElement;
 import com.wwaypoints.client.label.compose.ElementStyle;
@@ -90,7 +90,7 @@ public final class WaypointOverlayLabelRenderer {
 
 	// ─── Universal scaling protocol ──────────────────────────────────────────
 	// ONE anchor table (cfg.universalAnchorSizes) defines target rendered label-height in pixels
-	// at each of the 7 distance buckets in WwConfig.UNIVERSAL_ANCHOR_DISTANCES. Every label
+	// at each of the 7 distance buckets in ModConfig.UNIVERSAL_ANCHOR_DISTANCES. Every label
 	// renders to that target height regardless of its natural composition size — element scales
 	// only affect proportions within the label.
 	private static final double MIN_FORWARD_DEPTH = 1e-3;
@@ -350,7 +350,7 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
-	private static double labelEyeOffsetFor(WwConfig cfg, Waypoint wp) {
+	private static double labelEyeOffsetFor(ModConfig cfg, Waypoint wp) {
 		if (cfg == null) {
 			return 0.0;
 		}
@@ -362,7 +362,7 @@ public final class WaypointOverlayLabelRenderer {
 		if (wp == null) {
 			return base;
 		}
-		WwConfig.TypeDefaults d;
+		ModConfig.TypeDefaults d;
 		if (wp.getType() == Waypoint.Type.CLUMP) {
 			d = cfg.clumpDefaults;
 		} else if (wp.getType() == Waypoint.Type.NORMAL) {
@@ -380,7 +380,7 @@ public final class WaypointOverlayLabelRenderer {
 		return false;
 	}
 
-	private static float distanceDisplayAlpha(WwConfig cfg, double distanceBlocks) {
+	private static float distanceDisplayAlpha(ModConfig cfg, double distanceBlocks) {
 		if (tunerOverrideActive()) return 1.0f;
 		if (cfg == null || cfg.alwaysShowDistance) {
 			return 1.0f;
@@ -396,7 +396,7 @@ public final class WaypointOverlayLabelRenderer {
 		return Mth.clamp(fade, 0.0f, 1.0f);
 	}
 
-	private static float distanceDisplayAlpha(WwConfig cfg, LabelGlobals globals, double distanceBlocks) {
+	private static float distanceDisplayAlpha(ModConfig cfg, LabelGlobals globals, double distanceBlocks) {
 		if (tunerOverrideActive()) return 1.0f;
 		if (globals == null) {
 			return distanceDisplayAlpha(cfg, distanceBlocks);
@@ -431,7 +431,7 @@ public final class WaypointOverlayLabelRenderer {
 		// no-op; icons are rendered via GuiGraphics#renderItem which uses vanilla caches
 	}
 
-	public static void render(GuiGraphics guiGraphics, DeltaTracker tickDelta, WaypointManager waypointManager, WwConfig cfg) {
+	public static void render(GuiGraphics guiGraphics, DeltaTracker tickDelta, WaypointManager waypointManager, ModConfig cfg) {
 		if (guiGraphics == null || waypointManager == null || cfg == null) {
 			return;
 		}
@@ -579,15 +579,15 @@ public final class WaypointOverlayLabelRenderer {
 					fadeStart = labelGlobals.labelFadeStartBlocks;
 					fadeEnd = labelGlobals.labelFadeEndBlocks;
 				} else if (wp.isAutoSupplyDrop()) {
-					WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
+					ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
 					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
 					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
 				} else if (wWaypointsClient.isAutoPickWaypoint(wp)) {
-					WwConfig.HopliteAppearance a = cfg != null ? cfg.hopliteAutoPickAppearance : null;
+					ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteAutoPickAppearance : null;
 					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
 					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
 				} else if (wp.isDeathWaypoint()) {
-					WwConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
+					ModConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
 					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
 					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
 				} else if (cfg != null) {
@@ -916,7 +916,7 @@ public final class WaypointOverlayLabelRenderer {
 
 	public static void renderPreview(
 		GuiGraphics guiGraphics,
-		WwConfig cfg,
+		ModConfig cfg,
 		Waypoint waypoint,
 		float screenX,
 		float screenY,
@@ -955,7 +955,7 @@ public final class WaypointOverlayLabelRenderer {
 			GuiGraphics g,
 		Font font,
 		Minecraft mc,
-		WwConfig cfg,
+		ModConfig cfg,
 		WaypointManager waypointManager,
 		Waypoint wp,
 		double playerX,
@@ -1679,7 +1679,7 @@ public final class WaypointOverlayLabelRenderer {
 	private static float computeFinalScale_LEGACY_UNUSED(float userScale, double camDistance, float compTotalPx,
 	                                       com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curve) {
 		double distance = Math.max(0.01, camDistance);
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		// Read curve params from the per-waypoint preset if supplied; otherwise fall back to cfg
 		// (legacy / unbound waypoints / stylist preview).
 		double baseExp = curve != null ? curve.exp() : (cfg != null ? cfg.waypointScaleExponent : SCALE_DISTANCE_EXPONENT_DEFAULT);
@@ -1713,7 +1713,7 @@ public final class WaypointOverlayLabelRenderer {
 		return (int) Math.round((Mth.clamp(percent, 0, 100) / 100.0) * 255.0);
 	}
 
-	private static int shadowColor(WwConfig cfg, int waypointRgb, int textAlpha) {
+	private static int shadowColor(ModConfig cfg, int waypointRgb, int textAlpha) {
 		if (cfg.labelTextShadow != null && !cfg.labelTextShadow) {
 			return 0;
 		}
@@ -1749,7 +1749,7 @@ public final class WaypointOverlayLabelRenderer {
 		GuiGraphics g,
 		Font font,
 		Minecraft mc,
-		WwConfig cfg,
+		ModConfig cfg,
 		LabelComposition comp,
 		Waypoint wp,
 		float screenX,
@@ -1868,7 +1868,7 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
-	private static float elementContentScaleFor(WwConfig cfg, Waypoint wp, String kind, Object el) {
+	private static float elementContentScaleFor(ModConfig cfg, Waypoint wp, String kind, Object el) {
 		if (cfg == null || el == null) return 1.0F;
 		LabelGlobals globals = LabelPresetStore.effectiveGlobals(wp);
 		float base = "distance".equals(kind)
@@ -1887,11 +1887,11 @@ public final class WaypointOverlayLabelRenderer {
 		return Mth.clamp(userScale, COMPOSITION_ELEMENT_SCALE_MIN, COMPOSITION_ELEMENT_SCALE_MAX) * COMPOSITION_ELEMENT_SCALE_BASELINE;
 	}
 
-	public static CompositionLayout layoutLabelComposition(Font font, WwConfig cfg, LabelComposition comp, Waypoint wp, int distBlocks) {
+	public static CompositionLayout layoutLabelComposition(Font font, ModConfig cfg, LabelComposition comp, Waypoint wp, int distBlocks) {
 		return layoutLabelComposition(font, cfg, comp, wp, distBlocks, distBlocks);
 	}
 
-	private static CompositionLayout layoutLabelComposition(Font font, WwConfig cfg, LabelComposition comp, Waypoint wp, int distBlocks, double exactDistanceBlocks) {
+	private static CompositionLayout layoutLabelComposition(Font font, ModConfig cfg, LabelComposition comp, Waypoint wp, int distBlocks, double exactDistanceBlocks) {
 		if (font == null || cfg == null || comp == null) {
 			return new CompositionLayout(new ArrayList<>(), 0.0F);
 		}
@@ -1971,7 +1971,7 @@ public final class WaypointOverlayLabelRenderer {
 		return new CompositionLayout(elements, totalH);
 	}
 
-	private static PendingCompositionElement measureLayoutElement(Object el, String kind, int idx, Font font, WwConfig cfg, Waypoint wp, int distBlocks, double exactDistanceBlocks) {
+	private static PendingCompositionElement measureLayoutElement(Object el, String kind, int idx, Font font, ModConfig cfg, Waypoint wp, int distBlocks, double exactDistanceBlocks) {
 		if (el == null) {
 			return null;
 		}
@@ -2293,7 +2293,7 @@ public final class WaypointOverlayLabelRenderer {
 		return 1.0F - (angleDeg - LAYER_FACING_FADE_ANGLE_DEG) / Math.max(1.0F, LAYER_FACING_HIDE_ANGLE_DEG - LAYER_FACING_FADE_ANGLE_DEG);
 	}
 
-	private static int shadowArgb(WwConfig cfg, int waypointColorRgb, int textA, int shadowOpPct) {
+	private static int shadowArgb(ModConfig cfg, int waypointColorRgb, int textA, int shadowOpPct) {
 		int a = Mth.clamp(Math.round(textA * (shadowOpPct / 100.0F)), 0, 255);
 		return a << 24;
 	}
@@ -2480,7 +2480,7 @@ public final class WaypointOverlayLabelRenderer {
 		GuiGraphics g,
 		Font font,
 		Minecraft mc,
-		WwConfig cfg,
+		ModConfig cfg,
 		LabelComposition comp,
 		Waypoint wp,
 		double exactDistanceBlocks,
@@ -2498,7 +2498,7 @@ public final class WaypointOverlayLabelRenderer {
 		GuiGraphics g,
 		Font font,
 		Minecraft mc,
-		WwConfig cfg,
+		ModConfig cfg,
 		LabelComposition comp,
 		Waypoint wp,
 		double exactDistanceBlocks,

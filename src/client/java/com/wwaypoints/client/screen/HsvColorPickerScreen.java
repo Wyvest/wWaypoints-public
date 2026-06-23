@@ -1,7 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ColorUtil;
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -57,7 +57,7 @@ public final class HsvColorPickerScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -113,10 +113,10 @@ public final class HsvColorPickerScreen extends Screen {
 		int bw = 88;
 		int groupW = bw * 2 + gap;
 		int groupX = panelX + (panelW - groupW) / 2;
-		GlassyButton cancel = new GlassyButton(groupX, bottomY, bw, btnH, Component.literal("Cancel"), () -> close(false));
+		UiButton cancel = new UiButton(groupX, bottomY, bw, btnH, Component.literal("Cancel"), () -> close(false));
 		addRenderableWidget(cancel);
 
-		GlassyButton done = new GlassyButton(groupX + bw + gap, bottomY, bw, btnH, Component.literal("Done"), () -> close(true));
+		UiButton done = new UiButton(groupX + bw + gap, bottomY, bw, btnH, Component.literal("Done"), () -> close(true));
 		addRenderableWidget(done);
 	}
 
@@ -160,12 +160,12 @@ public final class HsvColorPickerScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
+		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
 		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, GlassyTheme.TEXT);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
 		renderPicker(guiGraphics, mx, my);
 		renderPreview(guiGraphics);

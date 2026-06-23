@@ -20,11 +20,11 @@ public final class WaypointTemplatesStorage {
 	}
 
 	private static Path getPath() {
-		return WwPaths.configDir().resolve("wwaypoints_templates.json");
+		return ModPaths.configDir().resolve("wwaypoints_templates.json");
 	}
 
 	private static Path getLegacyPath() {
-		return WwPaths.legacyConfigDir().resolve("wwaypoints_templates.json");
+		return ModPaths.legacyConfigDir().resolve("wwaypoints_templates.json");
 	}
 
 	private static void migrateLegacyIfNeeded() {

@@ -39,9 +39,9 @@ public final class SimpleNameInputScreen extends Screen {
 		this.setInitialFocus(input);
 		addRenderableWidget(input);
 
-		addRenderableWidget(new GlassyButton(x, y + 28, 100, 20, Component.literal("Confirm"), this::doConfirm, true, GlassyButton.Style.PRIMARY));
+		addRenderableWidget(new UiButton(x, y + 28, 100, 20, Component.literal("Confirm"), this::doConfirm, true, UiButton.Style.PRIMARY));
 
-		addRenderableWidget(new GlassyButton(x + w - 100, y + 28, 100, 20, Component.literal("Cancel"), () -> {
+		addRenderableWidget(new UiButton(x + w - 100, y + 28, 100, 20, Component.literal("Cancel"), () -> {
 			if (this.minecraft != null) this.minecraft.setScreen(parent);
 		}));
 	}
@@ -77,8 +77,8 @@ public final class SimpleNameInputScreen extends Screen {
 		int panelH = 92;
 		int panelX = (this.width - panelW) / 2;
 		int panelY = this.height / 2 - 46;
-		WwUiStyle.drawPanelContainer(g, panelX, panelY, panelW, panelH);
-		g.drawCenteredString(this.font, Component.literal(prompt), this.width / 2, panelY + 14, GlassyTheme.TEXT);
+		UiStyle.drawPanelContainer(g, panelX, panelY, panelW, panelH);
+		g.drawCenteredString(this.font, Component.literal(prompt), this.width / 2, panelY + 14, UiTheme.TEXT);
 		super.render(g, mouseX, mouseY, delta);
 	}
 }

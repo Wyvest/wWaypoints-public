@@ -10,12 +10,12 @@ import net.minecraft.util.Mth;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-public final class GlassyToggle extends AbstractWidget {
+public final class UiToggle extends AbstractWidget {
 	private final BooleanSupplier getter;
 	private final Consumer<Boolean> setter;
 	private float anim = Float.NaN;
 
-	public GlassyToggle(int x, int y, int w, int h, BooleanSupplier getter, Consumer<Boolean> setter) {
+	public UiToggle(int x, int y, int w, int h, BooleanSupplier getter, Consumer<Boolean> setter) {
 		super(x, y, w, h, Component.empty());
 		this.getter = getter;
 		this.setter = setter;
@@ -47,18 +47,18 @@ public final class GlassyToggle extends AbstractWidget {
 		float target = on ? 1.0f : 0.0f;
 		if (!Float.isFinite(anim)) {
 			anim = target;
-		} else if (!WwAnimations.enabled()) {
+		} else if (!UiAnimations.enabled()) {
 			anim = target;
 		} else {
 			float speed = (isHovered && active) ? 0.35f : 0.22f;
 			anim = Mth.lerp(speed, anim, target);
 		}
 
-		int trackOff = active ? GlassyTheme.CONTROL_BG : GlassyTheme.CONTROL_BG_DISABLED;
+		int trackOff = active ? UiTheme.CONTROL_BG : UiTheme.CONTROL_BG_DISABLED;
 		int trackOn = 0xCC4C9AFF;
 		int track = lerpArgb(trackOff, trackOn, anim);
 
-		int border = isHovered && active ? GlassyTheme.CONTROL_BORDER_HOVER : GlassyTheme.CONTROL_BORDER;
+		int border = isHovered && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
 		int knob = on ? 0xFFEAF4FF : 0xFFE6E6E6;
 
 		guiGraphics.fill(x, y, x + w, y + h, track);

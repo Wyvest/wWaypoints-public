@@ -3,14 +3,14 @@ package com.wwaypoints.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
-public final class WwUiScale {
-	private WwUiScale() {}
+public final class UiScale {
+	private UiScale() {}
 
 	/**
-	 * Scale factor for waypoint menus. When enabled, menus render as if Minecraft GUI scale was {@link WwConfig#waypointMenuGuiScale}.
-	 * When {@link WwConfig#ignoreMinecraftGuiScale} is OFF, this returns 1.0.
+	 * Scale factor for waypoint menus. When enabled, menus render as if Minecraft GUI scale was {@link ModConfig#waypointMenuGuiScale}.
+	 * When {@link ModConfig#ignoreMinecraftGuiScale} is OFF, this returns 1.0.
 	 */
-	public static float menuScaleFactor(Minecraft mc, WwConfig cfg) {
+	public static float menuScaleFactor(Minecraft mc, ModConfig cfg) {
 		if (cfg == null || !cfg.ignoreMinecraftGuiScale) {
 			return 1.0f;
 		}

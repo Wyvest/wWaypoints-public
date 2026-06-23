@@ -16,7 +16,7 @@ class SharedPersistenceTest {
 
 	@Test
 	void typeDefaultsCopyIncludesUiAndLabelState() {
-		WwConfig.TypeDefaults source = new WwConfig.TypeDefaults();
+		ModConfig.TypeDefaults source = new ModConfig.TypeDefaults();
 		source.hiddenLabel = true;
 		source.extraOptions = true;
 		source.defaultLabelPresetId = "preset";
@@ -24,7 +24,7 @@ class SharedPersistenceTest {
 		source.labelFadeStartBlocks = 12.0f;
 		source.labelFadeEndBlocks = 48.0f;
 
-		WwConfig.TypeDefaults copy = source.copy();
+		ModConfig.TypeDefaults copy = source.copy();
 
 		assertNotSame(source, copy);
 		assertTrue(copy.hiddenLabel);

@@ -1,6 +1,6 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -40,7 +40,7 @@ public final class TemplateCreateScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -67,10 +67,10 @@ public final class TemplateCreateScreen extends Screen {
 		int groupX = panelX + (panelW - groupW) / 2;
 		int by = panelY + panelH - pad - btnH;
 
-		GlassyButton cancel = new GlassyButton(groupX, by, bw, btnH, Component.literal("Cancel"), this::closeScreen);
+		UiButton cancel = new UiButton(groupX, by, bw, btnH, Component.literal("Cancel"), this::closeScreen);
 		addRenderableWidget(cancel);
 
-		GlassyButton save = new GlassyButton(groupX + bw + gap, by, bw, btnH, Component.literal("Save"), this::apply, true, GlassyButton.Style.PRIMARY);
+		UiButton save = new UiButton(groupX + bw + gap, by, bw, btnH, Component.literal("Save"), this::apply, true, UiButton.Style.PRIMARY);
 		addRenderableWidget(save);
 	}
 
@@ -101,15 +101,15 @@ public final class TemplateCreateScreen extends Screen {
 		mouseY = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
+		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
 		int w = panelW > 0 ? panelW : PANEL_W;
 		int h = panelH > 0 ? panelH : PANEL_H;
 		guiGraphics.fill(panelX - 6, panelY - 6, panelX + w + 6, panelY + h + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, w, h, GlassyTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, GlassyTheme.TEXT);
-		guiGraphics.drawString(this.font, Component.literal("Template name"), panelX + pad, panelY + 34, GlassyTheme.TEXT_MUTED, false);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, UiTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, w, h, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, UiTheme.TEXT);
+		guiGraphics.drawString(this.font, Component.literal("Template name"), panelX + pad, panelY + 34, UiTheme.TEXT_MUTED, false);
 		super.render(guiGraphics, mouseX, mouseY, delta);
 		guiGraphics.pose().popMatrix();
 	}

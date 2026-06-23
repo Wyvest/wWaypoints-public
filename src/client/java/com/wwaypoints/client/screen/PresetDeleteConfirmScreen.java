@@ -57,7 +57,7 @@ public final class PresetDeleteConfirmScreen extends Screen {
 
 		int dropdownY = panelY + 70;
 		int dropdownW = panelW - PAD * 2;
-		GlassyDropdown<LabelPreset> replacement = new GlassyDropdown<>(
+		UiDropdown<LabelPreset> replacement = new UiDropdown<>(
 			panelX + PAD, dropdownY, dropdownW, 18,
 			replacements,
 			selectedReplacement,
@@ -73,10 +73,10 @@ public final class PresetDeleteConfirmScreen extends Screen {
 		int gap = 7;
 		int cancelX = panelX + panelW - PAD - cancelW;
 		int deleteX = cancelX - gap - deleteW;
-		GlassyButton delete = new GlassyButton(deleteX, btnY, deleteW, 18, Component.literal("Remap & Delete"), () -> resolve(true), false, GlassyButton.Style.DANGER);
+		UiButton delete = new UiButton(deleteX, btnY, deleteW, 18, Component.literal("Remap & Delete"), () -> resolve(true), false, UiButton.Style.DANGER);
 		delete.active = selectedReplacement != null;
 		addRenderableWidget(delete);
-		addRenderableWidget(new GlassyButton(cancelX, btnY, cancelW, 18, Component.literal("Cancel"), () -> resolve(false)));
+		addRenderableWidget(new UiButton(cancelX, btnY, cancelW, 18, Component.literal("Cancel"), () -> resolve(false)));
 	}
 
 	private void layoutPanel() {
@@ -98,8 +98,8 @@ public final class PresetDeleteConfirmScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event != null && event.key() == 256 && GlassyDropdown.isAnyMenuOpen()) {
-			GlassyDropdown.closeAnyMenu();
+		if (event != null && event.key() == 256 && UiDropdown.isAnyMenuOpen()) {
+			UiDropdown.closeAnyMenu();
 			return true;
 		}
 		if (event != null && event.key() == 256) {
@@ -111,7 +111,7 @@ public final class PresetDeleteConfirmScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-		if (GlassyDropdown.handleGlobalClick(event)) {
+		if (UiDropdown.handleGlobalClick(event)) {
 			return true;
 		}
 		return super.mouseClicked(event, doubleClick);
@@ -119,7 +119,7 @@ public final class PresetDeleteConfirmScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
-		if (GlassyDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) {
+		if (UiDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) {
 			return true;
 		}
 		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
@@ -137,19 +137,19 @@ public final class PresetDeleteConfirmScreen extends Screen {
 		String pname = preset != null && preset.name != null ? preset.name : "(unknown)";
 		int contentX = panelX + PAD;
 		int y = panelY + 11;
-		g.drawString(this.font, Component.literal("Delete preset"), contentX, y, GlassyTheme.TEXT_SUBTLE, false);
+		g.drawString(this.font, Component.literal("Delete preset"), contentX, y, UiTheme.TEXT_SUBTLE, false);
 		y += 14;
-		g.drawString(this.font, Component.literal("Delete ").append(Component.literal(pname).withStyle(ChatFormatting.YELLOW)).append("?"), contentX, y, GlassyTheme.TEXT, false);
+		g.drawString(this.font, Component.literal("Delete ").append(Component.literal(pname).withStyle(ChatFormatting.YELLOW)).append("?"), contentX, y, UiTheme.TEXT, false);
 
 		y += 14;
-		g.drawString(this.font, Component.literal(formatCount(counts.currentWorld()) + " in this world use this preset."), contentX, y, GlassyTheme.TEXT_MUTED, false);
+		g.drawString(this.font, Component.literal(formatCount(counts.currentWorld()) + " in this world use this preset."), contentX, y, UiTheme.TEXT_MUTED, false);
 		y += 12;
-		g.drawString(this.font, Component.literal(formatCount(counts.otherWorlds()) + " in other saves use this preset."), contentX, y, GlassyTheme.TEXT_MUTED, false);
+		g.drawString(this.font, Component.literal(formatCount(counts.otherWorlds()) + " in other saves use this preset."), contentX, y, UiTheme.TEXT_MUTED, false);
 		y += 12;
-		g.drawString(this.font, Component.literal("Remap them to:"), contentX, y, GlassyTheme.TEXT_SUBTLE, false);
+		g.drawString(this.font, Component.literal("Remap them to:"), contentX, y, UiTheme.TEXT_SUBTLE, false);
 
 		super.render(g, mouseX, mouseY, delta);
-		GlassyDropdown.renderGlobalMenu(g, mouseX, mouseY);
+		UiDropdown.renderGlobalMenu(g, mouseX, mouseY);
 	}
 
 	@Override

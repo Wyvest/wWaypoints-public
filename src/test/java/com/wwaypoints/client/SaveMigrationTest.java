@@ -31,8 +31,8 @@ class SaveMigrationTest {
 
 	@BeforeEach
 	void setUp() {
-		WwPaths.setGameDirOverrideForTests(gameDir);
-		WwSaveMigration.resetForTests();
+		ModPaths.setGameDirOverrideForTests(gameDir);
+		SaveMigration.resetForTests();
 		LabelPresetStore.resetForTests();
 		WaypointStorage.clearActiveLocation();
 		WaypointStorage.setLegacyColorLabelsOverrideForTests(null);
@@ -43,8 +43,8 @@ class SaveMigrationTest {
 		WaypointStorage.setLegacyColorLabelsOverrideForTests(null);
 		WaypointStorage.clearActiveLocation();
 		LabelPresetStore.resetForTests();
-		WwSaveMigration.resetForTests();
-		WwPaths.setGameDirOverrideForTests(null);
+		SaveMigration.resetForTests();
+		ModPaths.setGameDirOverrideForTests(null);
 	}
 
 	@Test
@@ -74,10 +74,10 @@ class SaveMigrationTest {
 			}
 			""");
 
-		WwConfig config = WwConfigStorage.load();
+		ModConfig config = ConfigStorage.load();
 		LabelPresetStore.ensureLoaded();
-		WwSaveMigration.ensureOldDataBackupIfNeeded();
-		WwSaveMigration.ensureOldDataBackupIfNeeded();
+		SaveMigration.ensureOldDataBackupIfNeeded();
+		SaveMigration.ensureOldDataBackupIfNeeded();
 
 		Path backup = gameDir.resolve("wwaypoints_old");
 		assertTrue(Files.exists(backup.resolve("worlds").resolve("demo").resolve("overworld.json")));
@@ -85,7 +85,7 @@ class SaveMigrationTest {
 		String backupTree = describeTree(backup);
 		assertFalse(backupTree.contains("Singleplayer"), backupTree);
 		assertTrue(Files.readString(backup.resolve("readme.txt")).contains("Rename .minecraft/wwaypoints_old"));
-		assertEquals(WwSaveMigration.CURRENT_SAVE_MIGRATION_VERSION, config.saveMigrationVersion);
+		assertEquals(SaveMigration.CURRENT_SAVE_MIGRATION_VERSION, config.saveMigrationVersion);
 		assertEquals(Boolean.TRUE, config.legacyColorLabelsForPresetMigration);
 
 		Map<String, LabelPreset> byBuiltIn = LabelPresetStore.myPresets().stream()
@@ -128,7 +128,7 @@ class SaveMigrationTest {
 			}
 			""");
 
-		WwSaveMigration.ensureOldDataBackupIfNeeded();
+		SaveMigration.ensureOldDataBackupIfNeeded();
 
 		assertFalse(Files.exists(gameDir.resolve("wwaypoints_old")), () -> describeTree(gameDir));
 	}
@@ -334,7 +334,7 @@ class SaveMigrationTest {
 			}
 			""");
 
-		WwSaveMigration.ensureOldDataBackupIfNeeded();
+		SaveMigration.ensureOldDataBackupIfNeeded();
 
 		Path backup = gameDir.resolve("wwaypoints_old");
 		assertTrue(Files.exists(backup.resolve("config").resolve("wwaypoints.json")));
@@ -474,7 +474,7 @@ class SaveMigrationTest {
 
 	@Test
 	void invalidBackupsDoNotDisplaceLoadableBackup() throws Exception {
-		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(WwPaths.WorldKind.SINGLEPLAYER, "demo"));
+		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, "demo"));
 		WaypointStorage.save(
 			"ignored",
 			WaypointStorage.DimensionKey.OVERWORLD,

@@ -1,7 +1,7 @@
 package com.wwaypoints.client.label.compose;
 
 import com.wwaypoints.client.Waypoint;
-import com.wwaypoints.client.WwConfig;
+import com.wwaypoints.client.ModConfig;
 import java.util.ArrayList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -13,7 +13,7 @@ public final class LabelCompositions {
    private LabelCompositions() {
    }
 
-   public static LabelComposition fromLegacy(WwConfig cfg) {
+   public static LabelComposition fromLegacy(ModConfig cfg) {
       LabelComposition c = new LabelComposition();
       IconElement icon = new IconElement();
       icon.visible = true;

@@ -14,7 +14,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
-public final class GlassyIntSlider extends AbstractSliderButton {
+public final class UiIntSlider extends AbstractSliderButton {
 	private final IntSupplier getter;
 	private final IntConsumer setter;
 	private final int min;
@@ -25,7 +25,7 @@ public final class GlassyIntSlider extends AbstractSliderButton {
 	private final double defaultValue01;
 	private final int defaultValue;
 
-	public GlassyIntSlider(
+	public UiIntSlider(
 		int x,
 		int y,
 		int width,
@@ -87,7 +87,7 @@ public final class GlassyIntSlider extends AbstractSliderButton {
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		double speed = this.isHovered ? 0.55 : 0.30;
 		this.animValue = Mth.lerp(speed, this.animValue, this.value);
-		renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
+		renderUiSlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
 	}
 
 	@Override
@@ -152,7 +152,7 @@ public final class GlassyIntSlider extends AbstractSliderButton {
 		return Math.max(min, Math.min(max, v));
 	}
 
-	private static void renderGlassySlider(
+	private static void renderUiSlider(
 		GuiGraphics guiGraphics,
 		int mouseX,
 		int mouseY,
@@ -168,17 +168,17 @@ public final class GlassyIntSlider extends AbstractSliderButton {
 	) {
 		int bg;
 		if (!active) {
-			bg = GlassyTheme.CONTROL_BG_DISABLED;
+			bg = UiTheme.CONTROL_BG_DISABLED;
 		} else if (hovered) {
-			bg = GlassyTheme.CONTROL_BG_HOVER;
+			bg = UiTheme.CONTROL_BG_HOVER;
 		} else {
-			bg = GlassyTheme.CONTROL_BG;
+			bg = UiTheme.CONTROL_BG;
 		}
 		int border;
 		if (!active) {
 			border = 0x20FFFFFF;
 		} else {
-			border = hovered ? GlassyTheme.CONTROL_BORDER_HOVER : GlassyTheme.CONTROL_BORDER;
+			border = hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
 		}
 		guiGraphics.fill(x, y, x + w, y + h, bg);
 		guiGraphics.renderOutline(x, y, w, h, border);
@@ -208,7 +208,7 @@ public final class GlassyIntSlider extends AbstractSliderButton {
 		int knobY = trackY - 2;
 		int fillX = knobX + knobW / 2;
 		if (fillX > trackX0) {
-			int fill = active ? GlassyTheme.ACCENT_DIM : 0x204C9AFF;
+			int fill = active ? UiTheme.ACCENT_DIM : 0x204C9AFF;
 			guiGraphics.fill(trackX0, trackY, Math.min(fillX, trackX1), trackY + trackH, fill);
 		}
 
@@ -218,13 +218,13 @@ public final class GlassyIntSlider extends AbstractSliderButton {
 		} else if (hovered) {
 			knob = 0xFF69B0FF;
 		} else {
-			knob = GlassyTheme.ACCENT;
+			knob = UiTheme.ACCENT;
 		}
 		guiGraphics.fill(knobX, knobY, knobX + knobW, knobY + knobH, knob);
 		guiGraphics.renderOutline(knobX, knobY, knobW, knobH, active ? 0x80FFFFFF : 0x30FFFFFF);
 
 		if (message != null) {
-			int color = active ? GlassyTheme.TEXT : 0xFF6C7A8B;
+			int color = active ? UiTheme.TEXT : 0xFF6C7A8B;
 			var font = Minecraft.getInstance().font;
 			guiGraphics.drawCenteredString(font, message, x + w / 2, y + 4, color);
 		}

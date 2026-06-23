@@ -1,6 +1,6 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -20,7 +20,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
-public class WwDebugLabelsScreen extends Screen {
+public class DebugLabelsScreen extends Screen {
 	private static final int ACCENT = 0xFF4C9AFF;
 	private static final int ACCENT_DIM = 0x804C9AFF;
 	private static final int TEXT_MUTED = 0xFFBFC7D0;
@@ -46,7 +46,7 @@ public class WwDebugLabelsScreen extends Screen {
 	private static final Component SLIDER_RIGHT_CLICK_HINT = Component.literal("Right click to set value.");
 	private float screenScale = 1.0f;
 
-	public WwDebugLabelsScreen(Screen parent) {
+	public DebugLabelsScreen(Screen parent) {
 		super(Component.literal("wWaypoints Label Tuning"));
 		this.parent = parent;
 	}
@@ -61,7 +61,7 @@ public class WwDebugLabelsScreen extends Screen {
 		debugToggleButton = null;
 
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -344,7 +344,7 @@ public class WwDebugLabelsScreen extends Screen {
 	}
 
 	private static boolean isSliderWidget(AbstractWidget widget) {
-		return widget instanceof AbstractSliderButton || widget instanceof GlassyRangeSlider;
+		return widget instanceof AbstractSliderButton || widget instanceof UiRangeSlider;
 	}
 
 	private static List<Component> withSliderHint(List<Component> existing) {

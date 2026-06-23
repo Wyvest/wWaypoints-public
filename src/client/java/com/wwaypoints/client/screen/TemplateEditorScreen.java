@@ -1,6 +1,6 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.wWaypointsClient;
@@ -44,10 +44,10 @@ public final class TemplateEditorScreen extends Screen {
 	private float ui;
 	private float screenScale = 1.0f;
 
-	private GlassyButton renameButton;
-	private GlassyButton deleteButton;
-	private GlassyButton editGroupButton;
-	private GlassyButton applyButton;
+	private UiButton renameButton;
+	private UiButton deleteButton;
+	private UiButton editGroupButton;
+	private UiButton applyButton;
 
 	private String statusToastText;
 	private long statusToastUntilMs;
@@ -73,7 +73,7 @@ public final class TemplateEditorScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -89,9 +89,9 @@ public final class TemplateEditorScreen extends Screen {
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
 		listX = panelX + pad;
-		listY = panelY + WwUiScale.s(34, ui, 28);
+		listY = panelY + UiScale.s(34, ui, 28);
 		listW = panelW - pad * 2;
-		listH = panelH - WwUiScale.s(34, ui, 28) - WwUiScale.s(44, ui, 34);
+		listH = panelH - UiScale.s(34, ui, 28) - UiScale.s(44, ui, 34);
 		visibleRows = Math.max(1, listH / rowH);
 
 		templates = new ArrayList<>(WaypointTemplates.all());
@@ -99,22 +99,22 @@ public final class TemplateEditorScreen extends Screen {
 
 		int bottomY = panelY + panelH - pad - btnH;
 		int right = panelX + panelW - pad;
-		int bw = WwUiScale.s(90, ui, 70);
-		int gap = WwUiScale.s(6, ui, 3);
+		int bw = UiScale.s(90, ui, 70);
+		int gap = UiScale.s(6, ui, 3);
 
-		applyButton = new GlassyButton(panelX + pad, bottomY, bw, btnH, Component.literal("Apply"), this::applySelected, false, GlassyButton.Style.PRIMARY);
+		applyButton = new UiButton(panelX + pad, bottomY, bw, btnH, Component.literal("Apply"), this::applySelected, false, UiButton.Style.PRIMARY);
 		addRenderableWidget(applyButton);
 
-		renameButton = new GlassyButton(panelX + pad + (bw + gap), bottomY, bw, btnH, Component.literal("Rename"), this::renameSelected);
+		renameButton = new UiButton(panelX + pad + (bw + gap), bottomY, bw, btnH, Component.literal("Rename"), this::renameSelected);
 		addRenderableWidget(renameButton);
 
-		editGroupButton = new GlassyButton(panelX + pad + (bw + gap) * 2, bottomY, bw, btnH, Component.literal("Edit Group"), this::editGroupSelected);
+		editGroupButton = new UiButton(panelX + pad + (bw + gap) * 2, bottomY, bw, btnH, Component.literal("Edit Group"), this::editGroupSelected);
 		addRenderableWidget(editGroupButton);
 
-		deleteButton = new GlassyButton(panelX + pad + (bw + gap) * 3, bottomY, bw, btnH, Component.literal("Delete"), this::deleteSelected, false, GlassyButton.Style.DANGER);
+		deleteButton = new UiButton(panelX + pad + (bw + gap) * 3, bottomY, bw, btnH, Component.literal("Delete"), this::deleteSelected, false, UiButton.Style.DANGER);
 		addRenderableWidget(deleteButton);
 
-		GlassyButton back = new GlassyButton(right - bw, bottomY, bw, btnH, Component.literal("Back"), this::closeScreen);
+		UiButton back = new UiButton(right - bw, bottomY, bw, btnH, Component.literal("Back"), this::closeScreen);
 		addRenderableWidget(back);
 
 		refreshButtons();
@@ -385,8 +385,8 @@ public final class TemplateEditorScreen extends Screen {
 		int w = contextMenuWidth();
 		int h = contextMenuHeight();
 		guiGraphics.fill(menuX, menuY, menuX + w, menuY + h, 0xE0101010);
-		guiGraphics.fill(menuX, menuY, menuX + w, menuY + 1, GlassyTheme.ACCENT);
-		guiGraphics.fill(menuX, menuY + h - 1, menuX + w, menuY + h, GlassyTheme.ACCENT);
+		guiGraphics.fill(menuX, menuY, menuX + w, menuY + 1, UiTheme.ACCENT);
+		guiGraphics.fill(menuX, menuY + h - 1, menuX + w, menuY + h, UiTheme.ACCENT);
 
 		int rowY = menuY + contextPad;
 		for (int i = 0; i < contextMenuActions.size(); i++) {
@@ -408,26 +408,26 @@ public final class TemplateEditorScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
+		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
 		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, GlassyTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, GlassyTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, GlassyTheme.TEXT);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
+		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
 		if (statusToastText != null && !statusToastText.isBlank() && System.currentTimeMillis() <= statusToastUntilMs) {
 			int w = this.font.width(statusToastText) + 10;
 			int x = panelX + (panelW - w) / 2;
 			int y = panelY + 26;
-			guiGraphics.fill(x, y, x + w, y + 14, GlassyTheme.PANEL_HEADER_BG);
-			guiGraphics.drawString(this.font, Component.literal(statusToastText), x + 5, y + 3, GlassyTheme.TEXT_MUTED, false);
+			guiGraphics.fill(x, y, x + w, y + 14, UiTheme.PANEL_HEADER_BG);
+			guiGraphics.drawString(this.font, Component.literal(statusToastText), x + 5, y + 3, UiTheme.TEXT_MUTED, false);
 		}
 
-		guiGraphics.fill(listX, listY, listX + listW, listY + listH, GlassyTheme.CONTROL_BG_DISABLED);
-		guiGraphics.renderOutline(listX, listY, listW, listH, GlassyTheme.PANEL_BORDER);
+		guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.CONTROL_BG_DISABLED);
+		guiGraphics.renderOutline(listX, listY, listW, listH, UiTheme.PANEL_BORDER);
 
 		if (templates.isEmpty()) {
-			guiGraphics.drawCenteredString(this.font, Component.literal("No templates yet"), panelX + panelW / 2, listY + listH / 2 - 4, GlassyTheme.TEXT_SUBTLE);
+			guiGraphics.drawCenteredString(this.font, Component.literal("No templates yet"), panelX + panelW / 2, listY + listH / 2 - 4, UiTheme.TEXT_SUBTLE);
 			super.render(guiGraphics, mx, my, delta);
 			guiGraphics.pose().popMatrix();
 			return;
@@ -439,29 +439,29 @@ public final class TemplateEditorScreen extends Screen {
 			int y = listY + (i - scrollRow) * rowH;
 			boolean hovered = isMouseOverList(mouseX, mouseY) && mouseY >= y && mouseY <= y + rowH;
 			boolean selected = i == selectedIdx;
-			int bg = selected ? GlassyTheme.ROW_SELECTED_BG : hovered ? GlassyTheme.ROW_HOVER_BG : 0;
+			int bg = selected ? UiTheme.ROW_SELECTED_BG : hovered ? UiTheme.ROW_HOVER_BG : 0;
 			if (bg != 0) {
 				guiGraphics.fill(listX + 1, y, listX + listW - 1, y + rowH, bg);
 			}
 			if (selected) {
-				guiGraphics.fill(listX + 1, y, listX + 3, y + rowH, GlassyTheme.ROW_SELECTED_STRIP);
+				guiGraphics.fill(listX + 1, y, listX + 3, y + rowH, UiTheme.ROW_SELECTED_STRIP);
 			}
 
 			WaypointTemplates.Template t = templates.get(i);
 			if (t == null) continue;
 			String iconId = t.group != null ? (t.group.iconId != null ? t.group.iconId : "minecraft:grass_block") : "minecraft:grass_block";
-			int iconX = listX + WwUiScale.s(4, ui, 2);
+			int iconX = listX + UiScale.s(4, ui, 2);
 			int iconY = y + Math.max(2, (rowH - 16) / 2);
 			WaypointIcons.renderIcon(guiGraphics, iconId, iconX, iconY);
 
 			int count = t.members != null ? t.members.size() : 0;
 			String name = t.name != null ? t.name : "Template";
-			int textX = listX + WwUiScale.s(26, ui, 18);
+			int textX = listX + UiScale.s(26, ui, 18);
 			int textY = y + Math.max(2, (rowH - 8) / 2);
-			guiGraphics.drawString(this.font, Component.literal(name), textX, textY, GlassyTheme.TEXT, false);
+			guiGraphics.drawString(this.font, Component.literal(name), textX, textY, UiTheme.TEXT, false);
 			String countText = count + " wp";
 			int countW = this.font.width(countText);
-			guiGraphics.drawString(this.font, Component.literal(countText), listX + listW - WwUiScale.s(6, ui, 4) - countW, textY, GlassyTheme.TEXT_SUBTLE, false);
+			guiGraphics.drawString(this.font, Component.literal(countText), listX + listW - UiScale.s(6, ui, 4) - countW, textY, UiTheme.TEXT_SUBTLE, false);
 		}
 		guiGraphics.disableScissor();
 

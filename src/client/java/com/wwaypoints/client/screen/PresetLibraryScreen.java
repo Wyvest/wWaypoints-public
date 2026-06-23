@@ -8,7 +8,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointStorage;
-import com.wwaypoints.client.WwPaths;
+import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
@@ -16,8 +16,8 @@ import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
-import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.wWaypointsClient;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.client.Minecraft;
@@ -141,7 +141,7 @@ public final class PresetLibraryScreen extends Screen {
 	private boolean suppressPresetNameResponder;
 	private String validationError = "";
 	private String statusMessage = "";
-	private int statusColor = GlassyTheme.TEXT_MUTED;
+	private int statusColor = UiTheme.TEXT_MUTED;
 	private long statusMessageUntilMs;
 	private final Waypoint createPreviewWaypoint = new Waypoint(
 		"preset_create_preview", BlockPos.ZERO, "w", 0x4CAEFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL
@@ -200,8 +200,8 @@ public final class PresetLibraryScreen extends Screen {
 			}
 		} else {
 			Minecraft mc = Minecraft.getInstance();
-			WwConfig cfg = wWaypointsClient.getConfig();
-			float baseScale = WwUiScale.menuScaleFactor(mc, cfg);
+			ModConfig cfg = wWaypointsClient.getConfig();
+			float baseScale = UiScale.menuScaleFactor(mc, cfg);
 			int actualW = mc.getWindow().getGuiScaledWidth();
 			int actualH = mc.getWindow().getGuiScaledHeight();
 			final float targetW = 760.0F;
@@ -291,7 +291,7 @@ public final class PresetLibraryScreen extends Screen {
 				del.active = totalPresets > 1;
 				registerMyPresetRowWidget(captured, del);
 				addRenderableWidget(del);
-				GlassyTextureButton visible = new GlassyTextureButton(
+				UiTextureButton visible = new UiTextureButton(
 					layout.visibilityX, rowY + (MY_PRESET_ROW_H - 28) / 2, layout.visibilityW, 28,
 					Component.literal(captured != null && captured.visibleInLists ? "Hide preset" : "Show preset"),
 					() -> captured != null && captured.visibleInLists ? EYE_ICON : EYE_CLOSED_ICON,
@@ -404,8 +404,8 @@ public final class PresetLibraryScreen extends Screen {
 			int createX = doneX - gap - createW;
 			int importX = createX - gap - importW;
 			addRenderableWidget(new PresetActionButton(importX, y, importW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Import"), IMPORT_ICON, this::openImportModal, false));
-			addRenderableWidget(new GlassyButton(createX, y, createW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Create New"), this::openCreateFrom, true, GlassyButton.Style.PRIMARY));
-			addRenderableWidget(new GlassyButton(doneX, y, doneW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Done"), this::closeToParent, true));
+			addRenderableWidget(new UiButton(createX, y, createW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Create New"), this::openCreateFrom, true, UiButton.Style.PRIMARY));
+			addRenderableWidget(new UiButton(doneX, y, doneW, MY_PRESET_FOOTER_BUTTON_H, Component.literal("Done"), this::closeToParent, true));
 		}
 	}
 
@@ -490,7 +490,7 @@ public final class PresetLibraryScreen extends Screen {
 		presetNameUserModified = false;
 		selectedBuiltIn = null;
 		statusMessage = "Created " + LabelPresetStore.displayName(created);
-		statusColor = GlassyTheme.TEXT;
+		statusColor = UiTheme.TEXT;
 		statusMessageUntilMs = System.currentTimeMillis() + 2200L;
 		if (parent instanceof PresetLibraryParent refreshable) {
 			refreshable.onPresetLibraryClosed();
@@ -787,7 +787,7 @@ public final class PresetLibraryScreen extends Screen {
 		}
 	}
 
-	private static boolean replaceDefaultPresetId(WwConfig.TypeDefaults defaults, String oldPresetId, String newPresetId) {
+	private static boolean replaceDefaultPresetId(ModConfig.TypeDefaults defaults, String oldPresetId, String newPresetId) {
 		if (defaults == null || oldPresetId == null || !oldPresetId.equals(defaults.defaultLabelPresetId)) {
 			return false;
 		}
@@ -905,7 +905,7 @@ public final class PresetLibraryScreen extends Screen {
 	private static List<Path> waypointSaveFiles() {
 		ArrayList<Path> out = new ArrayList<>();
 		Set<Path> seen = new HashSet<>();
-		for (Path root : List.of(WwPaths.worldsRootDir(), WwPaths.worldsDir(), WwPaths.baseDir())) {
+		for (Path root : List.of(ModPaths.worldsRootDir(), ModPaths.worldsDir(), ModPaths.baseDir())) {
 			if (!Files.isDirectory(root)) continue;
 			try (var stream = Files.walk(root)) {
 				stream
@@ -957,7 +957,7 @@ public final class PresetLibraryScreen extends Screen {
 		Path normalized = path.toAbsolutePath().normalize();
 		WaypointStorage.WorldLocation location = WaypointStorage.getActiveLocation();
 		if (location != null) {
-			Path currentRoot = WwPaths.worldDir(location.kind(), location.safeName()).toAbsolutePath().normalize();
+			Path currentRoot = ModPaths.worldDir(location.kind(), location.safeName()).toAbsolutePath().normalize();
 			if (normalized.startsWith(currentRoot)) {
 				return true;
 			}
@@ -966,15 +966,15 @@ public final class PresetLibraryScreen extends Screen {
 		if (worldId == null || worldId.isBlank()) {
 			return false;
 		}
-		Path legacyWorldsRoot = WwPaths.worldsDir().resolve(worldId).toAbsolutePath().normalize();
+		Path legacyWorldsRoot = ModPaths.worldsDir().resolve(worldId).toAbsolutePath().normalize();
 		if (normalized.startsWith(legacyWorldsRoot)) {
 			return true;
 		}
-		Path legacyPerWorldRoot = WwPaths.baseDir().resolve(worldId).toAbsolutePath().normalize();
+		Path legacyPerWorldRoot = ModPaths.baseDir().resolve(worldId).toAbsolutePath().normalize();
 		if (normalized.startsWith(legacyPerWorldRoot)) {
 			return true;
 		}
-		Path legacyFlatFile = WwPaths.baseDir().resolve(worldId + ".json").toAbsolutePath().normalize();
+		Path legacyFlatFile = ModPaths.baseDir().resolve(worldId + ".json").toAbsolutePath().normalize();
 		return normalized.equals(legacyFlatFile);
 	}
 
@@ -1249,9 +1249,9 @@ public final class PresetLibraryScreen extends Screen {
 		int bgMy = modalActive ? -100000 : my;
 		if (embeddedMode) {
 			g.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x70101010);
-			g.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
-			g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, GlassyTheme.PANEL_HEADER_BG);
-			g.drawCenteredString(this.font, Component.literal(titleText()), panelX + panelW / 2, panelY + 5, GlassyTheme.TEXT);
+			g.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+			g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
+			g.drawCenteredString(this.font, Component.literal(titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
 			renderMyPresetsView(g, bgMx, bgMy);
 			updateMyPresetRowWidgetPositions();
 			renderStatus(g);
@@ -1261,13 +1261,13 @@ public final class PresetLibraryScreen extends Screen {
 		}
 		g.pose().pushMatrix();
 		g.pose().scale(screenScale, screenScale);
-		g.fill(0, 0, this.width, this.height, GlassyTheme.OVERLAY_DIM);
+		g.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
 		boolean openPosePushed = false;
-		if (WwAnimations.all()) {
-			WwAnimations.OpenProfile openProfile = WwAnimations.allOpenProfile();
-			float openT = WwAnimations.progress(screenOpenAnimStartMs, openProfile.durationMs());
+		if (UiAnimations.all()) {
+			UiAnimations.OpenProfile openProfile = UiAnimations.allOpenProfile();
+			float openT = UiAnimations.progress(screenOpenAnimStartMs, openProfile.durationMs());
 			if (openT < 1.0F) {
-				float e = WwAnimations.ease(openT, openProfile.curve());
+				float e = UiAnimations.ease(openT, openProfile.curve());
 				float scale = openProfile.startScale() + (1.0F - openProfile.startScale()) * e + openProfile.overshoot() * (float)Math.sin(e * Math.PI);
 				float settleY = (1.0F - e) * openProfile.slideUpPx();
 				float cx = panelX + panelW / 2.0F;
@@ -1282,9 +1282,9 @@ public final class PresetLibraryScreen extends Screen {
 		g.fill(panelX - 8, panelY - 8, panelX + panelW + 8, panelY + panelH + 8, 0xE80B0D10);
 		g.renderOutline(panelX - 8, panelY - 8, panelW + 16, panelH + 16, 0x80606A75);
 		g.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x70101010);
-		g.renderOutline(panelX, panelY, panelW, panelH, GlassyTheme.PANEL_BORDER);
-		g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, GlassyTheme.PANEL_HEADER_BG);
-		g.drawCenteredString(this.font, Component.literal(titleText()), panelX + panelW / 2, panelY + 5, GlassyTheme.TEXT);
+		g.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
+		g.drawCenteredString(this.font, Component.literal(titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
 		if (activeView == View.MY_PRESETS) {
 			renderMyPresetsView(g, bgMx, bgMy);
 			updateMyPresetRowWidgetPositions();
@@ -1321,11 +1321,11 @@ public final class PresetLibraryScreen extends Screen {
 		g.fill(x, y, x + modalW, y + modalH, 0xF011161C);
 		g.renderOutline(x, y, modalW, modalH, 0x90606A75);
 
-		g.drawCenteredString(this.font, Component.literal("Create From"), x + modalW / 2, y + 14, GlassyTheme.TEXT);
+		g.drawCenteredString(this.font, Component.literal("Create From"), x + modalW / 2, y + 14, UiTheme.TEXT);
 		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
 		int contentX = x + 24;
 		int headerY = y + 45;
-		g.drawString(this.font, Component.literal("Choose a built-in preset to use as a starting point."), contentX, headerY, GlassyTheme.TEXT_MUTED, false);
+		g.drawString(this.font, Component.literal("Choose a built-in preset to use as a starting point."), contentX, headerY, UiTheme.TEXT_MUTED, false);
 		if (selectedBuiltIn == null && !builtInRows.isEmpty()) {
 			selectedBuiltIn = builtInRows.get(0);
 		}
@@ -1383,7 +1383,7 @@ public final class PresetLibraryScreen extends Screen {
 		g.fill(x, y, x + modalW, y + modalH, 0xF011161C);
 		g.renderOutline(x, y, modalW, modalH, 0x90606A75);
 
-		g.drawCenteredString(this.font, Component.literal("Import Preset"), x + modalW / 2, y + 16, GlassyTheme.TEXT);
+		g.drawCenteredString(this.font, Component.literal("Import Preset"), x + modalW / 2, y + 16, UiTheme.TEXT);
 		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
 
 		int dropX = x + 18;
@@ -1392,14 +1392,14 @@ public final class PresetLibraryScreen extends Screen {
 		int dropH = Math.max(118, modalH - 96);
 		boolean dropHovered = mouseX >= dropX && mouseX <= dropX + dropW && mouseY >= dropY && mouseY <= dropY + dropH;
 		g.fill(dropX, dropY, dropX + dropW, dropY + dropH, dropHovered ? 0x321F4D8D : 0x2A111820);
-		drawDashedOutline(g, dropX, dropY, dropW, dropH, dropHovered ? GlassyTheme.ACCENT : 0x907A8490);
+		drawDashedOutline(g, dropX, dropY, dropW, dropH, dropHovered ? UiTheme.ACCENT : 0x907A8490);
 
 		int iconSize = 34;
 		int iconX = x + modalW / 2 - iconSize / 2;
 		int iconY = dropY + 24;
-		g.blit(RenderPipelines.GUI_TEXTURED, IMPORT_DROP_ICON, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, GlassyTheme.TEXT);
-		g.drawCenteredString(this.font, Component.literal("Drag and drop your .wpreset file here"), x + modalW / 2, iconY + iconSize + 20, GlassyTheme.TEXT);
-		g.drawCenteredString(this.font, Component.literal("or click the button below to browse"), x + modalW / 2, iconY + iconSize + 38, GlassyTheme.TEXT_MUTED);
+		g.blit(RenderPipelines.GUI_TEXTURED, IMPORT_DROP_ICON, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, UiTheme.TEXT);
+		g.drawCenteredString(this.font, Component.literal("Drag and drop your .wpreset file here"), x + modalW / 2, iconY + iconSize + 20, UiTheme.TEXT);
+		g.drawCenteredString(this.font, Component.literal("or click the button below to browse"), x + modalW / 2, iconY + iconSize + 38, UiTheme.TEXT_MUTED);
 
 		int openW = 118;
 		int openH = 22;
@@ -1423,7 +1423,7 @@ public final class PresetLibraryScreen extends Screen {
 		int rowsTop = myPresetRowsTop();
 		int rowsBottom = myPresetRowsBottom();
 		if (myRows.isEmpty()) {
-			g.drawCenteredString(this.font, Component.literal("No presets saved"), panelX + panelW / 2, (rowsTop + rowsBottom) / 2, GlassyTheme.TEXT_SUBTLE);
+			g.drawCenteredString(this.font, Component.literal("No presets saved"), panelX + panelW / 2, (rowsTop + rowsBottom) / 2, UiTheme.TEXT_SUBTLE);
 			return;
 		}
 		MyPresetRowLayout layout = myPresetRowLayout();
@@ -1443,7 +1443,7 @@ public final class PresetLibraryScreen extends Screen {
 			boolean hovered = mouseX >= rowX && mouseX <= rowX + rowW && mouseY >= rowY && mouseY <= rowY + MY_PRESET_ROW_H;
 			int bg = hovered ? 0x4A202831 : 0x3813171B;
 			g.fill(rowX, rowY, rowX + rowW, rowY + MY_PRESET_ROW_H - 4, bg);
-			g.renderOutline(rowX, rowY, rowW, MY_PRESET_ROW_H - 4, hovered ? GlassyTheme.CONTROL_BORDER_HOVER : 0x604F5964);
+			g.renderOutline(rowX, rowY, rowW, MY_PRESET_ROW_H - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
 			if (preset != null && !preset.visibleInLists) {
 				g.fill(rowX + 1, rowY + 1, rowX + rowW - 1, rowY + MY_PRESET_ROW_H - 5, 0x26000000);
 			}
@@ -1456,7 +1456,7 @@ public final class PresetLibraryScreen extends Screen {
 					label = this.font.plainSubstrByWidth(label, nameMaxW - this.font.width("...")) + "...";
 				}
 				if (nameMaxW > 0) {
-					g.drawString(this.font, Component.literal(label), layout.nameX, rowY + (MY_PRESET_ROW_H - this.font.lineHeight) / 2 - 1, preset != null && preset.visibleInLists ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
+					g.drawString(this.font, Component.literal(label), layout.nameX, rowY + (MY_PRESET_ROW_H - this.font.lineHeight) / 2 - 1, preset != null && preset.visibleInLists ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
 				}
 			}
 		}
@@ -1496,15 +1496,15 @@ public final class PresetLibraryScreen extends Screen {
 		g.fill(x, y, x + modalW, y + modalH, 0xEE11161C);
 		g.renderOutline(x, y, modalW, modalH, 0x90606A75);
 
-		g.drawCenteredString(this.font, Component.literal("Delete Preset"), x + modalW / 2, y + 16, GlassyTheme.TEXT);
+		g.drawCenteredString(this.font, Component.literal("Delete Preset"), x + modalW / 2, y + 16, UiTheme.TEXT);
 		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
 
 		String name = deleteModalPreset.name != null && !deleteModalPreset.name.isBlank() ? deleteModalPreset.name : "Preset";
 		if (deleteModalShowImpact) {
-			g.drawString(this.font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 50, GlassyTheme.TEXT, false);
+			g.drawString(this.font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 50, UiTheme.TEXT, false);
 		} else {
-			g.drawString(this.font, Component.literal("You have modified this preset."), x + 18, y + 48, GlassyTheme.TEXT, false);
-			g.drawString(this.font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 64, GlassyTheme.TEXT_MUTED, false);
+			g.drawString(this.font, Component.literal("You have modified this preset."), x + 18, y + 48, UiTheme.TEXT, false);
+			g.drawString(this.font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 64, UiTheme.TEXT_MUTED, false);
 		}
 
 		int labelY = y + 72;
@@ -1515,13 +1515,13 @@ public final class PresetLibraryScreen extends Screen {
 			int countsH = 62;
 			g.fill(countsX, countsY, countsX + countsW, countsY + countsH, 0x3A111820);
 			g.renderOutline(countsX, countsY, countsW, countsH, 0x604F5964);
-			g.blit(RenderPipelines.GUI_TEXTURED, GLOBAL_ICON, countsX + 13, countsY + 12, 0.0F, 0.0F, 16, 16, 16, 16, GlassyTheme.TEXT);
-			g.blit(RenderPipelines.GUI_TEXTURED, DATA_ICON, countsX + 13, countsY + 38, 0.0F, 0.0F, 16, 16, 16, 16, GlassyTheme.TEXT);
-			g.drawString(this.font, Component.literal("This world: " + formatWaypointCount(deleteModalCounts.currentWorld())), countsX + 40, countsY + 16, GlassyTheme.TEXT_MUTED, false);
-			g.drawString(this.font, Component.literal("Other saves: " + formatWaypointCount(deleteModalCounts.otherWorlds())), countsX + 40, countsY + 42, GlassyTheme.TEXT_MUTED, false);
+			g.blit(RenderPipelines.GUI_TEXTURED, GLOBAL_ICON, countsX + 13, countsY + 12, 0.0F, 0.0F, 16, 16, 16, 16, UiTheme.TEXT);
+			g.blit(RenderPipelines.GUI_TEXTURED, DATA_ICON, countsX + 13, countsY + 38, 0.0F, 0.0F, 16, 16, 16, 16, UiTheme.TEXT);
+			g.drawString(this.font, Component.literal("This world: " + formatWaypointCount(deleteModalCounts.currentWorld())), countsX + 40, countsY + 16, UiTheme.TEXT_MUTED, false);
+			g.drawString(this.font, Component.literal("Other saves: " + formatWaypointCount(deleteModalCounts.otherWorlds())), countsX + 40, countsY + 42, UiTheme.TEXT_MUTED, false);
 
 			labelY = y + 152;
-			g.drawString(this.font, Component.literal("Remap these waypoints to:"), x + 18, labelY, GlassyTheme.TEXT_MUTED, false);
+			g.drawString(this.font, Component.literal("Remap these waypoints to:"), x + 18, labelY, UiTheme.TEXT_MUTED, false);
 			renderDeleteReplacementDropdown(g, x + 18, labelY + 18, modalW - 36, 46, mouseX, mouseY);
 		}
 
@@ -1728,9 +1728,9 @@ public final class PresetLibraryScreen extends Screen {
 			if (this.font.width(label) > maxW && maxW > this.font.width("...")) {
 				label = this.font.plainSubstrByWidth(label, maxW - this.font.width("...")) + "...";
 			}
-			g.drawString(this.font, Component.literal(label), labelX, y + (h - this.font.lineHeight) / 2, active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE, false);
+			g.drawString(this.font, Component.literal(label), labelX, y + (h - this.font.lineHeight) / 2, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
 		}
-		drawDownChevron(g, x + w - 18, y + h / 2 - 2, active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE);
+		drawDownChevron(g, x + w - 18, y + h / 2 - 2, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
 		if (!deleteModalDropdownOpen || !active) return;
 	}
 
@@ -1763,7 +1763,7 @@ public final class PresetLibraryScreen extends Screen {
 			if (this.font.width(label) > maxW && maxW > this.font.width("...")) {
 				label = this.font.plainSubstrByWidth(label, maxW - this.font.width("...")) + "...";
 			}
-			g.drawString(this.font, Component.literal(label), x + rowH + 10, rowY + (rowH - this.font.lineHeight) / 2, GlassyTheme.TEXT, false);
+			g.drawString(this.font, Component.literal(label), x + rowH + 10, rowY + (rowH - this.font.lineHeight) / 2, UiTheme.TEXT, false);
 		}
 		if (maxScroll > 0) {
 			int trackX = x + w - 5;
@@ -1783,18 +1783,18 @@ public final class PresetLibraryScreen extends Screen {
 	private void renderModalButton(GuiGraphics g, int x, int y, int w, int h, String label, boolean danger, boolean primary, boolean active, int mouseX, int mouseY) {
 		boolean hovered = active && mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
 		int bg = !active
-			? GlassyTheme.CONTROL_BG_DISABLED
+			? UiTheme.CONTROL_BG_DISABLED
 			: danger
 				? (hovered ? 0x60401C1C : 0x40241111)
 				: primary
 					? (hovered ? 0xC03575D8 : 0xAA1F4D8D)
-					: (hovered ? GlassyTheme.CONTROL_BG_HOVER : GlassyTheme.CONTROL_BG);
+					: (hovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG);
 		int border = danger
 			? (active ? 0xFFFF5555 : 0xB0AA3333)
 			: primary
-				? (active ? GlassyTheme.ACCENT : GlassyTheme.CONTROL_BORDER)
-				: (hovered ? GlassyTheme.CONTROL_BORDER_HOVER : GlassyTheme.CONTROL_BORDER);
-		int color = danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D) : (active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE);
+				? (active ? UiTheme.ACCENT : UiTheme.CONTROL_BORDER)
+				: (hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+		int color = danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D) : (active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
 		g.fill(x, y, x + w, y + h, bg);
 		g.renderOutline(x, y, w, h, border);
 		if (danger) {
@@ -1811,8 +1811,8 @@ public final class PresetLibraryScreen extends Screen {
 
 	private void renderImportOpenButton(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
 		boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-		int bg = hovered ? GlassyTheme.CONTROL_BG_HOVER : GlassyTheme.CONTROL_BG;
-		int border = hovered ? GlassyTheme.ACCENT : GlassyTheme.CONTROL_BORDER_HOVER;
+		int bg = hovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG;
+		int border = hovered ? UiTheme.ACCENT : UiTheme.CONTROL_BORDER_HOVER;
 		g.fill(x, y, x + w, y + h, bg);
 		g.renderOutline(x, y, w, h, border);
 		int iconSize = 16;
@@ -1822,7 +1822,7 @@ public final class PresetLibraryScreen extends Screen {
 		int groupX = x + (w - groupW) / 2;
 		int iconY = y + (h - iconSize) / 2;
 		g.blit(RenderPipelines.GUI_TEXTURED, FOLDER_OPEN_ICON, groupX, iconY, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, 0xFFE8EEF6);
-		g.drawString(this.font, Component.literal(label), groupX + iconSize + gap, y + (h - this.font.lineHeight) / 2 + 1, GlassyTheme.TEXT, false);
+		g.drawString(this.font, Component.literal(label), groupX + iconSize + gap, y + (h - this.font.lineHeight) / 2 + 1, UiTheme.TEXT, false);
 	}
 
 	private static void drawDashedOutline(GuiGraphics g, int x, int y, int w, int h, int color) {
@@ -1839,7 +1839,7 @@ public final class PresetLibraryScreen extends Screen {
 	}
 
 	private void drawModalCloseX(GuiGraphics g, int x, int y, int mouseX, int mouseY) {
-		int color = mouseX >= x - 6 && mouseX <= x + 14 && mouseY >= y - 6 && mouseY <= y + 14 ? 0xFFFFFFFF : GlassyTheme.TEXT_MUTED;
+		int color = mouseX >= x - 6 && mouseX <= x + 14 && mouseY >= y - 6 && mouseY <= y + 14 ? 0xFFFFFFFF : UiTheme.TEXT_MUTED;
 		g.pose().pushMatrix();
 		g.pose().translate(x, y);
 		for (int i = 0; i < 13; i++) {
@@ -1860,7 +1860,7 @@ public final class PresetLibraryScreen extends Screen {
 	}
 
 	private static float smoothAnimationProgress(long startedAtMs, long durationMs) {
-		if (!WwAnimations.enabled()) return 1.0F;
+		if (!UiAnimations.enabled()) return 1.0F;
 		if (startedAtMs <= 0L || durationMs <= 0L) return 1.0F;
 		float t = (System.currentTimeMillis() - startedAtMs) / (float)durationMs;
 		t = Mth.clamp(t, 0.0F, 1.0F);
@@ -1881,10 +1881,10 @@ public final class PresetLibraryScreen extends Screen {
 		int fieldW = createNameFieldW();
 		int fieldX = createNameFieldX(fieldW);
 		int fieldY = createNameFieldY();
-		g.drawString(this.font, Component.literal("Preset name"), fieldX, fieldY - 14, GlassyTheme.TEXT_SUBTLE, false);
+		g.drawString(this.font, Component.literal("Preset name"), fieldX, fieldY - 14, UiTheme.TEXT_SUBTLE, false);
 		String current = createNameBox != null ? createNameBox.getValue() : presetNameDraft;
 		String count = (current != null ? current.length() : 0) + "/32";
-		g.drawString(this.font, Component.literal(count), fieldX + fieldW + 8, fieldY + 6, GlassyTheme.TEXT_MUTED, false);
+		g.drawString(this.font, Component.literal(count), fieldX + fieldW + 8, fieldY + 6, UiTheme.TEXT_MUTED, false);
 		if (validationError != null && !validationError.isBlank()) {
 			g.drawString(this.font, Component.literal(validationError), fieldX, fieldY + NAME_FIELD_H + 6, 0xFFFF8A8A, false);
 		}
@@ -1901,7 +1901,7 @@ public final class PresetLibraryScreen extends Screen {
 		boolean hovered
 	) {
 		int bg = selected ? 0x5A111B29 : (hovered ? 0x4A202831 : 0x3813171B);
-		int border = selected ? GlassyTheme.ACCENT : (hovered ? GlassyTheme.CONTROL_BORDER_HOVER : 0x604F5964);
+		int border = selected ? UiTheme.ACCENT : (hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
 		g.fill(x, y, x + w, y + h, bg);
 		g.renderOutline(x, y, w, h, border);
 		int previewH = Math.max(58, h - 44);
@@ -1912,7 +1912,7 @@ public final class PresetLibraryScreen extends Screen {
 		if (this.font.width(label) > maxLabelW && maxLabelW > this.font.width("...")) {
 			label = this.font.plainSubstrByWidth(label, maxLabelW - this.font.width("...")) + "...";
 		}
-		g.drawCenteredString(this.font, Component.literal(label), x + w / 2, y + h - 22, selected ? GlassyTheme.TEXT : GlassyTheme.TEXT_MUTED);
+		g.drawCenteredString(this.font, Component.literal(label), x + w / 2, y + h - 22, selected ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
 	}
 
 	private void renderSelectedBuiltInPanel(GuiGraphics g, int x, int y, int w, int h) {
@@ -1921,11 +1921,11 @@ public final class PresetLibraryScreen extends Screen {
 		g.renderOutline(x, y, w, h, 0x604F5964);
 		int iconX = x + 24;
 		int iconY = y + 19;
-		drawSparkIcon(g, iconX, iconY, GlassyTheme.TEXT);
+		drawSparkIcon(g, iconX, iconY, UiTheme.TEXT);
 		String title = def != null ? def.displayName() : "Select a preset";
 		int textX = x + 68;
-		drawScaledString(g, title, textX, y + 13, 1.18F, GlassyTheme.TEXT);
-		g.drawString(this.font, Component.literal(descriptionForBuiltIn(def)), textX, y + 33, GlassyTheme.TEXT_MUTED, false);
+		drawScaledString(g, title, textX, y + 13, 1.18F, UiTheme.TEXT);
+		g.drawString(this.font, Component.literal(descriptionForBuiltIn(def)), textX, y + 33, UiTheme.TEXT_MUTED, false);
 	}
 
 	private void renderBuiltInPresetPreview(GuiGraphics g, BuiltInPresets.Definition def, int x, int y, int w, int h) {
@@ -1937,7 +1937,7 @@ public final class PresetLibraryScreen extends Screen {
 
 	private void renderPresetPreviewFit(GuiGraphics g, LabelComposition comp, LabelGlobals globals, int x, int y, int w, int h, int distanceBlocks) {
 		if (comp == null || w <= 0 || h <= 0) return;
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) return;
 		createPreviewWaypoint.setName("wWaypoint");
 		createPreviewWaypoint.setColor(globals != null ? globals.previewColorRgb : 0x4CAEFF);
@@ -2049,7 +2049,7 @@ public final class PresetLibraryScreen extends Screen {
 	private void renderMyPresetSubtitle(GuiGraphics g) {
 		int contentX = panelX + PAD + 8;
 		int subtitleY = panelY + HEADER_H + 18;
-		g.drawString(this.font, Component.literal("Manage, reorder, and share your waypoint presets."), contentX, subtitleY, GlassyTheme.TEXT_MUTED, false);
+		g.drawString(this.font, Component.literal("Manage, reorder, and share your waypoint presets."), contentX, subtitleY, UiTheme.TEXT_MUTED, false);
 	}
 
 	private void renderMyPresetFooterHint(GuiGraphics g) {
@@ -2065,7 +2065,7 @@ public final class PresetLibraryScreen extends Screen {
 		if (this.font.width(hint) > maxHintW && maxHintW > this.font.width("...")) {
 			hint = this.font.plainSubstrByWidth(hint, maxHintW - this.font.width("...")) + "...";
 		}
-		g.drawString(this.font, Component.literal(hint), contentX, myPresetFooterTextY(), GlassyTheme.TEXT_MUTED, false);
+		g.drawString(this.font, Component.literal(hint), contentX, myPresetFooterTextY(), UiTheme.TEXT_MUTED, false);
 	}
 
 	private void renderMyPresetReservedZoneCovers(GuiGraphics g) {
@@ -2182,7 +2182,7 @@ public final class PresetLibraryScreen extends Screen {
 		if (preset == null || preset.id == null) {
 			return targetY;
 		}
-		if (!WwAnimations.enabled()) {
+		if (!UiAnimations.enabled()) {
 			myPresetAnimatedRows.put(preset.id, (double)targetY);
 			return targetY;
 		}
@@ -2271,7 +2271,7 @@ public final class PresetLibraryScreen extends Screen {
 				widget.setY(rowY + (MY_PRESET_ROW_H - widget.getHeight()) / 2);
 				if (widget instanceof PresetActionButton actionButton) {
 					actionButton.setVerticalClip(rowsTop, rowsBottom);
-				} else if (widget instanceof GlassyTextureButton textureButton) {
+				} else if (widget instanceof UiTextureButton textureButton) {
 					textureButton.setVerticalClip(rowsTop, rowsBottom);
 				}
 			}
@@ -2284,7 +2284,7 @@ public final class PresetLibraryScreen extends Screen {
 		int rowX = layout.rowX;
 		int rowW = layout.rowW;
 		int targetY = myPresetRowTop(Math.max(0, dragTargetIndex));
-		g.fill(rowX + 4, targetY - 2, rowX + rowW - 4, targetY + 1, GlassyTheme.ACCENT);
+		g.fill(rowX + 4, targetY - 2, rowX + rowW - 4, targetY + 1, UiTheme.ACCENT);
 		LabelPreset dragging = null;
 		for (LabelPreset preset : myRows) {
 			if (preset != null && draggingPresetId.equals(preset.id)) {
@@ -2295,14 +2295,14 @@ public final class PresetLibraryScreen extends Screen {
 		if (dragging == null) return;
 		int y = (int)Math.round(dragCurrentY - MY_PRESET_ROW_H / 2.0);
 		y = Math.max(myPresetRowTop(0), Math.min(panelY + panelH - PAD - BUTTON_H - 30 - MY_PRESET_ROW_H, y));
-		g.fill(rowX, y, rowX + rowW, y + MY_PRESET_ROW_H - 4, GlassyTheme.ROW_SELECTED_BG);
-		g.renderOutline(rowX, y, rowW, MY_PRESET_ROW_H - 4, GlassyTheme.ACCENT);
+		g.fill(rowX, y, rowX + rowW, y + MY_PRESET_ROW_H - 4, UiTheme.ROW_SELECTED_BG);
+		g.renderOutline(rowX, y, rowW, MY_PRESET_ROW_H - 4, UiTheme.ACCENT);
 		String label = LabelPresetStore.displayNameWithState(dragging);
 		if (this.font.width(label) > nameW) {
 			label = this.font.plainSubstrByWidth(label, nameW - this.font.width("...")) + "...";
 		}
 		if (nameW > 0) {
-			g.drawString(this.font, Component.literal(label), layout.nameX, y + (MY_PRESET_ROW_H - this.font.lineHeight) / 2 - 1, GlassyTheme.TEXT, false);
+			g.drawString(this.font, Component.literal(label), layout.nameX, y + (MY_PRESET_ROW_H - this.font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
 		}
 	}
 
@@ -2594,14 +2594,14 @@ public final class PresetLibraryScreen extends Screen {
 		if (preset == null || this.minecraft == null) return;
 		String json = buildPresetExportJson(preset);
 		String defaultFile = defaultPresetExportFileName(preset);
-		setStatus("Opening save dialog...", GlassyTheme.TEXT_MUTED);
+		setStatus("Opening save dialog...", UiTheme.TEXT_MUTED);
 		Minecraft mc = this.minecraft;
 		new Thread(() -> {
 			syncLastNativeDialogDirFromConfig();
 			Path chosen = openPresetFileDialog("Share Preset", FileDialog.SAVE, defaultFile);
 			mc.execute(() -> {
 				if (chosen == null) {
-					setStatus("Share canceled.", GlassyTheme.TEXT_MUTED);
+					setStatus("Share canceled.", UiTheme.TEXT_MUTED);
 					return;
 				}
 				Path out = ensureExtension(chosen, ".wpreset");
@@ -2622,14 +2622,14 @@ public final class PresetLibraryScreen extends Screen {
 
 	private void browseImportPreset() {
 		if (this.minecraft == null) return;
-		setStatus("Opening import dialog...", GlassyTheme.TEXT_MUTED);
+		setStatus("Opening import dialog...", UiTheme.TEXT_MUTED);
 		Minecraft mc = this.minecraft;
 		new Thread(() -> {
 			syncLastNativeDialogDirFromConfig();
 			Path chosen = openPresetFileDialog("Import Preset", FileDialog.LOAD, "");
 			mc.execute(() -> {
 				if (chosen == null) {
-					setStatus("Import canceled.", GlassyTheme.TEXT_MUTED);
+					setStatus("Import canceled.", UiTheme.TEXT_MUTED);
 					return;
 				}
 				importPresetPath(chosen);
@@ -2639,7 +2639,7 @@ public final class PresetLibraryScreen extends Screen {
 
 	private void importPresetPath(Path path) {
 		if (path == null) {
-			setStatus("Import canceled.", GlassyTheme.TEXT_MUTED);
+			setStatus("Import canceled.", UiTheme.TEXT_MUTED);
 			return;
 		}
 		if (!Files.isRegularFile(path) || !path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".wpreset")) {
@@ -2873,7 +2873,7 @@ public final class PresetLibraryScreen extends Screen {
 			Path initial = lastNativeDialogDir;
 			if (initial == null) {
 				try {
-					initial = WwPaths.baseDir();
+					initial = ModPaths.baseDir();
 				} catch (Exception ignored) {
 				}
 			}
@@ -2982,7 +2982,7 @@ public final class PresetLibraryScreen extends Screen {
 	}
 
 	private static void syncLastNativeDialogDirFromConfig() {
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg != null && cfg.importExportLastFolder != null && !cfg.importExportLastFolder.isBlank()) {
 			try {
 				lastNativeDialogDir = Path.of(cfg.importExportLastFolder);
@@ -2996,7 +2996,7 @@ public final class PresetLibraryScreen extends Screen {
 		Path dir = pickedFile.toAbsolutePath().getParent();
 		if (dir == null) return;
 		lastNativeDialogDir = dir;
-		WwConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg != null) {
 			cfg.importExportLastFolder = dir.toString();
 			wWaypointsClient.saveConfig();
@@ -3198,11 +3198,11 @@ public final class PresetLibraryScreen extends Screen {
 			int y = this.getY();
 			int w = this.getWidth();
 			int h = this.getHeight();
-			int bg = !this.active ? GlassyTheme.CONTROL_BG_DISABLED : (this.pressedVisual && this.isHovered ? 0x60303030 : (this.isHovered ? GlassyTheme.CONTROL_BG_HOVER : GlassyTheme.CONTROL_BG));
+			int bg = !this.active ? UiTheme.CONTROL_BG_DISABLED : (this.pressedVisual && this.isHovered ? 0x60303030 : (this.isHovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG));
 			int border = this.danger
 				? (this.isHovered && this.active ? 0xFFFF5555 : 0xB0AA3333)
-				: (this.isHovered && this.active ? GlassyTheme.CONTROL_BORDER_HOVER : GlassyTheme.CONTROL_BORDER);
-			int textColor = this.danger ? (this.active ? 0xFFFF6666 : 0xFF7A4D4D) : (this.active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE);
+				: (this.isHovered && this.active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+			int textColor = this.danger ? (this.active ? 0xFFFF6666 : 0xFF7A4D4D) : (this.active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
 			int iconTint = this.danger ? (this.active ? 0xFFFF6666 : 0xFF7A4D4D) : (this.active ? 0xFFE8EEF6 : 0xFF6D7680);
 			g.fill(x, y, x + w, y + h, bg);
 			g.renderOutline(x, y, w, h, border);

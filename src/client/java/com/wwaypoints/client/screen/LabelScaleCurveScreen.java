@@ -2,8 +2,8 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.wWaypointsClient;
 import com.wwaypoints.client.Waypoint;
-import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -32,7 +32,7 @@ public final class LabelScaleCurveScreen extends Screen {
       new LabelScaleCurveScreen.Preset("Flat", 0.01), new LabelScaleCurveScreen.Preset("Balanced", 0.1), new LabelScaleCurveScreen.Preset("Strong", 0.25)
    };
    private final Screen parent;
-   private final WwConfig cfg;
+   private final ModConfig cfg;
    private final Waypoint previewWaypoint = new Waypoint(
       "scale_curve_preview", BlockPos.ZERO, "wWaypoint", 16777215, "minecraft:grass_block", false, Waypoint.Type.NORMAL
    );
@@ -43,7 +43,7 @@ public final class LabelScaleCurveScreen extends Screen {
    private int panelH;
    private int[] presetRects = new int[0];
 
-   public LabelScaleCurveScreen(Screen parent, WwConfig cfg) {
+   public LabelScaleCurveScreen(Screen parent, ModConfig cfg) {
       super(Component.literal("Scale curve"));
       this.parent = parent;
       this.cfg = cfg;
@@ -52,7 +52,7 @@ public final class LabelScaleCurveScreen extends Screen {
    protected void init() {
       this.clearWidgets();
       Minecraft mc = Minecraft.getInstance();
-      this.screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+      this.screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
       int actualW = mc.getWindow().getGuiScaledWidth();
       int actualH = mc.getWindow().getGuiScaledHeight();
       this.width = Math.max(1, Math.round(actualW / this.screenScale));
@@ -78,7 +78,7 @@ public final class LabelScaleCurveScreen extends Screen {
          this.presetRects[i * 4 + 1] = btnY;
          this.presetRects[i * 4 + 2] = btnW;
          this.presetRects[i * 4 + 3] = rowH;
-         GlassyButton b = new GlassyButton(bx, btnY, btnW, rowH, Component.literal(PRESETS[i].label()), () -> {
+         UiButton b = new UiButton(bx, btnY, btnW, rowH, Component.literal(PRESETS[i].label()), () -> {
             if (this.cfg != null) {
                this.cfg.waypointScaleExponent = PRESETS[idx].exponent();
                wWaypointsClient.saveConfig();
@@ -89,8 +89,8 @@ public final class LabelScaleCurveScreen extends Screen {
 
       int doneW = 80;
       int doneY = this.panelY + this.panelH - 18 - rowH;
-      GlassyButton done = new GlassyButton(
-         this.panelX + this.panelW - 18 - doneW, doneY, doneW, rowH, Component.literal("Done"), this::closeScreen, true, GlassyButton.Style.PRIMARY
+      UiButton done = new UiButton(
+         this.panelX + this.panelW - 18 - doneW, doneY, doneW, rowH, Component.literal("Done"), this::closeScreen, true, UiButton.Style.PRIMARY
       );
       this.addRenderableWidget(done);
    }

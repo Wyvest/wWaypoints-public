@@ -1965,20 +1965,20 @@ public final class PresetLibraryScreen extends Screen {
 
 	private void sharePreset(LabelPreset preset) {
 		if (preset == null || this.minecraft == null) return;
-		String json = buildPresetExportJson(preset);
-		String defaultFile = defaultPresetExportFileName(preset);
+		String json = PresetImportExportService.buildPresetExportJson(preset);
+		String defaultFile = PresetImportExportService.defaultPresetExportFileName(preset);
 		setStatus("Opening save dialog...", UiTheme.TEXT_MUTED);
 		Minecraft mc = this.minecraft;
 		new Thread(() -> {
-			syncLastNativeDialogDirFromConfig();
-			Path chosen = openPresetFileDialog("Share Preset", FileDialog.SAVE, defaultFile);
+			PresetImportExportService.syncLastNativeDialogDirFromConfig();
+			Path chosen = PresetImportExportService.openPresetFileDialog("Share Preset", PresetImportExportService.SAVE, defaultFile);
 			mc.execute(() -> {
 				if (chosen == null) {
 					setStatus("Share canceled.", UiTheme.TEXT_MUTED);
 					return;
 				}
-				Path out = ensureExtension(chosen, ".wpreset");
-				persistLastImportExportDir(out);
+				Path out = PresetImportExportService.ensureExtension(chosen, ".wpreset");
+				PresetImportExportService.persistLastImportExportDir(out);
 				try {
 					Path parentDir = out.toAbsolutePath().getParent();
 					if (parentDir != null) {
@@ -1998,8 +1998,8 @@ public final class PresetLibraryScreen extends Screen {
 		setStatus("Opening import dialog...", UiTheme.TEXT_MUTED);
 		Minecraft mc = this.minecraft;
 		new Thread(() -> {
-			syncLastNativeDialogDirFromConfig();
-			Path chosen = openPresetFileDialog("Import Preset", FileDialog.LOAD, "");
+			PresetImportExportService.syncLastNativeDialogDirFromConfig();
+			Path chosen = PresetImportExportService.openPresetFileDialog("Import Preset", PresetImportExportService.LOAD, "");
 			mc.execute(() -> {
 				if (chosen == null) {
 					setStatus("Import canceled.", UiTheme.TEXT_MUTED);
@@ -2019,9 +2019,9 @@ public final class PresetLibraryScreen extends Screen {
 			setStatus("Drop a .wpreset file to import.", 0xFFFFC36A);
 			return;
 		}
-		persistLastImportExportDir(path);
+		PresetImportExportService.persistLastImportExportDir(path);
 		try {
-			LabelPreset imported = importPresetFile(path);
+			LabelPreset imported = PresetImportExportService.importPresetFile(path);
 			if (imported == null) {
 				setStatus("Preset import failed.", 0xFFFF8A8A);
 				return;
@@ -2036,38 +2036,7 @@ public final class PresetLibraryScreen extends Screen {
 		}
 	}
 
-	private static LabelPreset importPresetFile(Path path) throws Exception {
-		if (path == null) return null;
-		JsonObject root = GSON.fromJson(Files.readString(path), JsonObject.class);
-		if (root == null || !"wwaypoints.labelPreset".equals(jsonString(root, "format", ""))) {
-			return null;
-		}
-		int formatVersion = jsonInt(root, "formatVersion", 0);
-		if (formatVersion < 1 || formatVersion > PRESET_EXPORT_FORMAT_VERSION) {
-			return null;
-		}
-		JsonObject data = jsonObject(root, "presetData");
-		if (data == null) return null;
-		String name = jsonString(data, "name", jsonString(root, "presetName", "Imported Preset"));
-		String sourceBuiltInId = jsonString(data, "sourceBuiltInId", null);
-		boolean blockRender = jsonBoolean(data, "blockRender", true);
-		JsonObject metadata = jsonObject(root, "metadata");
-		boolean visibleInLists = metadata == null || jsonBoolean(metadata, "visibleInLists", true);
-		LabelGlobals globals = fromJsonObject(data, "globals", LabelGlobals.class);
-		if (globals == null) globals = new LabelGlobals();
-		LabelComposition composition = fromJsonObject(data, "composition", LabelComposition.class);
-		if (composition == null) return null;
-		LabelCompositions.migrate(composition);
-		JsonObject origin = jsonObject(data, "origin");
-		String originBuiltInId = origin != null ? jsonString(origin, "builtInId", null) : null;
-		String originPresetId = origin != null ? jsonString(origin, "presetId", null) : null;
-		LabelGlobals originGlobals = origin != null ? fromJsonObject(origin, "globals", LabelGlobals.class) : null;
-		LabelComposition originComposition = origin != null ? fromJsonObject(origin, "composition", LabelComposition.class) : null;
-		if (originComposition != null) {
-			LabelCompositions.migrate(originComposition);
-		}
-		return LabelPresetStore.importPreset(name, sourceBuiltInId, composition, globals, blockRender, visibleInLists, originBuiltInId, originPresetId, originComposition, originGlobals);
-	}
+
 
 	@Override
 	public void onFilesDrop(List<Path> paths) {
@@ -2094,314 +2063,11 @@ public final class PresetLibraryScreen extends Screen {
 		setStatus("Drop a .wpreset file to import.", 0xFFFFC36A);
 	}
 
-	private static JsonObject jsonObject(JsonObject object, String key) {
-		if (object == null || key == null || !object.has(key)) return null;
-		JsonElement element = object.get(key);
-		return element != null && element.isJsonObject() ? element.getAsJsonObject() : null;
-	}
-
-	private static String jsonString(JsonObject object, String key, String fallback) {
-		if (object == null || key == null || !object.has(key)) return fallback;
-		JsonElement element = object.get(key);
-		if (element == null || element.isJsonNull()) return fallback;
-		try {
-			return element.getAsString();
-		} catch (Exception ignored) {
-			return fallback;
-		}
-	}
-
-	private static int jsonInt(JsonObject object, String key, int fallback) {
-		if (object == null || key == null || !object.has(key)) return fallback;
-		try {
-			return object.get(key).getAsInt();
-		} catch (Exception ignored) {
-			return fallback;
-		}
-	}
-
-	private static boolean jsonBoolean(JsonObject object, String key, boolean fallback) {
-		if (object == null || key == null || !object.has(key)) return fallback;
-		try {
-			return object.get(key).getAsBoolean();
-		} catch (Exception ignored) {
-			return fallback;
-		}
-	}
-
-	private static <T> T fromJsonObject(JsonObject object, String key, Class<T> type) {
-		if (object == null || key == null || type == null || !object.has(key)) return null;
-		JsonElement element = object.get(key);
-		if (element == null || element.isJsonNull()) return null;
-		try {
-			return GSON.fromJson(element, type);
-		} catch (Exception ignored) {
-			return null;
-		}
-	}
 
 	private void setStatus(String message, int color) {
 		this.statusMessage = message != null ? message : "";
 		this.statusColor = color;
 		this.statusMessageUntilMs = System.currentTimeMillis() + 4000L;
-	}
-
-	private static String buildPresetExportJson(LabelPreset preset) {
-		JsonObject root = new JsonObject();
-		root.addProperty("format", "wwaypoints.labelPreset");
-		root.addProperty("formatVersion", PRESET_EXPORT_FORMAT_VERSION);
-		root.addProperty("exportedAtMs", System.currentTimeMillis());
-		root.addProperty("presetName", preset != null && preset.name != null ? preset.name : "Preset");
-
-		JsonObject data = new JsonObject();
-		data.addProperty("name", preset != null && preset.name != null ? preset.name : "Preset");
-		if (preset != null && preset.builtInId != null && !preset.builtInId.isBlank()) {
-			data.addProperty("sourceBuiltInId", preset.builtInId);
-		}
-		data.addProperty("blockRender", preset == null || preset.blockRender);
-		data.add("globals", GSON.toJsonTree(preset != null && preset.globals != null ? LabelGlobals.copy(preset.globals) : new LabelGlobals()));
-		data.add("composition", GSON.toJsonTree(sanitizedExportComposition(preset)));
-		JsonObject origin = new JsonObject();
-		if (preset != null && preset.originBuiltInId != null && !preset.originBuiltInId.isBlank()) {
-			origin.addProperty("builtInId", preset.originBuiltInId);
-		}
-		if (preset != null && preset.originPresetId != null && !preset.originPresetId.isBlank()) {
-			origin.addProperty("presetId", preset.originPresetId);
-		}
-		origin.add("globals", GSON.toJsonTree(preset != null && preset.originGlobals != null ? LabelGlobals.copy(preset.originGlobals) : null));
-		origin.add("composition", GSON.toJsonTree(sanitizedExportOriginComposition(preset)));
-		data.add("origin", origin);
-		root.add("presetData", data);
-
-		JsonObject metadata = new JsonObject();
-		metadata.addProperty("app", "wWaypoints");
-		metadata.addProperty("presetFormatVersion", preset != null ? preset.formatVersion : 1);
-		metadata.addProperty("visibleInLists", preset == null || preset.visibleInLists);
-		root.add("metadata", metadata);
-		return GSON.toJson(root);
-	}
-
-	private static Object sanitizedExportComposition(LabelPreset preset) {
-		if (preset == null || preset.composition == null) return null;
-		var composition = LabelCompositions.deepCopy(preset.composition);
-		sanitizeCompositionForExport(composition);
-		return composition;
-	}
-
-	private static Object sanitizedExportOriginComposition(LabelPreset preset) {
-		if (preset == null || preset.originComposition == null) return null;
-		var composition = LabelCompositions.deepCopy(preset.originComposition);
-		sanitizeCompositionForExport(composition);
-		return composition;
-	}
-
-	private static void sanitizeCompositionForExport(com.wwaypoints.client.label.compose.LabelComposition composition) {
-		if (composition == null) return;
-		if (composition.icon != null && composition.icon.customIconFile != null && !composition.icon.customIconFile.isBlank()) {
-			composition.icon.customIconFile = portableCustomIconFile(composition.icon.customIconFile);
-			if (composition.icon.customIconFile.isBlank() && composition.icon.source == IconElement.Source.CUSTOM) {
-				composition.icon.source = IconElement.Source.FIRST_LETTER;
-			}
-		}
-	}
-
-	private static String portableCustomIconFile(String value) {
-		if (value == null || value.isBlank()) return "";
-		String s = value.trim().replace('\\', '/');
-		int slash = s.lastIndexOf('/');
-		if (slash >= 0) {
-			s = s.substring(slash + 1);
-		}
-		if (s.contains(":")) {
-			int colon = s.lastIndexOf(':');
-			s = colon >= 0 && colon + 1 < s.length() ? s.substring(colon + 1) : "";
-		}
-		return s.replaceAll("[\\\\/]", "").trim();
-	}
-
-	private static String defaultPresetExportFileName(LabelPreset preset) {
-		String base = preset != null && preset.name != null && !preset.name.isBlank() ? preset.name.trim() : "Preset";
-		base = base.replaceAll("[\\\\/:*?\"<>|]", "_").replaceAll("\\s+", " ").trim();
-		if (base.isBlank()) base = "Preset";
-		return base + ".wpreset";
-	}
-
-	private static Path ensureExtension(Path path, String ext) {
-		if (path == null || ext == null || ext.isBlank()) return path;
-		String name = path.getFileName() != null ? path.getFileName().toString() : "";
-		return name.toLowerCase(Locale.ROOT).endsWith(ext.toLowerCase(Locale.ROOT)) ? path : path.resolveSibling(name + ext);
-	}
-
-	private static Path openPresetFileDialog(String title, int mode, String defaultFile) {
-		FileDialogPick tiny = openTinyPresetFileDialog(title, mode, defaultFile);
-		if (tiny.isPicked()) return tiny.path();
-		if (tiny.isCanceled()) return null;
-		FileDialogPick awt = openAwtPresetFileDialog(title, mode, defaultFile);
-		if (awt.isPicked()) return awt.path();
-		return awt.isCanceled() ? null : openSwingPresetFileDialog(title, mode, defaultFile);
-	}
-
-	private static FileDialogPick openTinyPresetFileDialog(String title, int mode, String defaultFile) {
-		try {
-			Path initial = lastNativeDialogDir;
-			if (initial == null) {
-				try {
-					initial = ModPaths.baseDir();
-				} catch (Exception ignored) {
-				}
-			}
-			String initialDir = initial != null ? initial.toAbsolutePath().toString() : null;
-			String[] patterns = new String[]{"*.wpreset"};
-			String filterDesc = "wWaypoints preset (*.wpreset)";
-			String chosen;
-			try (MemoryStack stack = MemoryStack.stackPush()) {
-				PointerBuffer filterPatterns = stack.mallocPointer(patterns.length);
-				for (String pattern : patterns) {
-					filterPatterns.put(MemoryUtil.memAddress(stack.UTF8(pattern)));
-				}
-				filterPatterns.flip();
-				if (mode == FileDialog.LOAD) {
-					chosen = TinyFileDialogs.tinyfd_openFileDialog(title, initialDir, filterPatterns, filterDesc, false);
-				} else {
-					String suggested = defaultFile != null && !defaultFile.isBlank() ? defaultFile : "Preset.wpreset";
-					if (!suggested.toLowerCase(Locale.ROOT).endsWith(".wpreset")) {
-						suggested += ".wpreset";
-					}
-					String defaultPath = initialDir != null ? Path.of(initialDir).resolve(suggested).toString() : suggested;
-					chosen = TinyFileDialogs.tinyfd_saveFileDialog(title, defaultPath, filterPatterns, filterDesc);
-				}
-			}
-			if (chosen == null || chosen.isBlank()) return FileDialogPick.canceled();
-			Path picked = Path.of(chosen);
-			Path parent = picked.toAbsolutePath().getParent();
-			if (parent != null) lastNativeDialogDir = parent;
-			return FileDialogPick.picked(picked);
-		} catch (Throwable ignored) {
-			return FileDialogPick.failed();
-		}
-	}
-
-	private static FileDialogPick openAwtPresetFileDialog(String title, int mode, String defaultFile) {
-		AtomicReference<Path> chosen = new AtomicReference<>(null);
-		AtomicBoolean canceled = new AtomicBoolean(false);
-		try {
-			if (GraphicsEnvironment.isHeadless()) return FileDialogPick.failed();
-			EventQueue.invokeAndWait(() -> {
-				Frame owner = new Frame();
-				owner.setUndecorated(true);
-				owner.setAlwaysOnTop(true);
-				try {
-					owner.setVisible(true);
-					owner.toFront();
-					owner.requestFocus();
-				} catch (Exception ignored) {
-				}
-				FileDialog dialog = new FileDialog(owner, title, mode);
-				try {
-					dialog.setAlwaysOnTop(true);
-					dialog.setModal(true);
-					if (lastNativeDialogDir != null) {
-						dialog.setDirectory(lastNativeDialogDir.toAbsolutePath().toString());
-					}
-					if (defaultFile != null && !defaultFile.isBlank()) {
-						dialog.setFile(defaultFile);
-					}
-					dialog.setFilenameFilter((dir, name) -> mode == FileDialog.SAVE || (name != null && name.toLowerCase(Locale.ROOT).endsWith(".wpreset")));
-					dialog.setVisible(true);
-					String file = dialog.getFile();
-					String dir = dialog.getDirectory();
-					if (file == null || dir == null) {
-						canceled.set(true);
-						return;
-					}
-					Path picked = Path.of(dir).resolve(file);
-					chosen.set(picked);
-					Path parent = picked.toAbsolutePath().getParent();
-					if (parent != null) lastNativeDialogDir = parent;
-				} finally {
-					dialog.dispose();
-					owner.dispose();
-				}
-			});
-		} catch (Throwable ignored) {
-			return FileDialogPick.failed();
-		}
-		Path picked = chosen.get();
-		if (picked != null) return FileDialogPick.picked(picked);
-		return canceled.get() ? FileDialogPick.canceled() : FileDialogPick.failed();
-	}
-
-	private static Path openSwingPresetFileDialog(String title, int mode, String defaultFile) {
-		try {
-			if (GraphicsEnvironment.isHeadless()) return null;
-			JFileChooser chooser = new JFileChooser();
-			if (lastNativeDialogDir != null) {
-				chooser.setCurrentDirectory(lastNativeDialogDir.toFile());
-			}
-			chooser.setDialogTitle(title);
-			chooser.setFileFilter(new FileNameExtensionFilter("wWaypoints preset (*.wpreset)", "wpreset"));
-			if (mode == FileDialog.SAVE && defaultFile != null && !defaultFile.isBlank()) {
-				chooser.setSelectedFile(Path.of(defaultFile).toFile());
-			}
-			int result = mode == FileDialog.SAVE ? chooser.showSaveDialog(null) : chooser.showOpenDialog(null);
-			if (result != JFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) return null;
-			Path picked = chooser.getSelectedFile().toPath();
-			Path parent = picked.toAbsolutePath().getParent();
-			if (parent != null) lastNativeDialogDir = parent;
-			return picked;
-		} catch (Throwable ignored) {
-			return null;
-		}
-	}
-
-	private static void syncLastNativeDialogDirFromConfig() {
-		ModConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null && cfg.importExportLastFolder != null && !cfg.importExportLastFolder.isBlank()) {
-			try {
-				lastNativeDialogDir = Path.of(cfg.importExportLastFolder);
-			} catch (Exception ignored) {
-			}
-		}
-	}
-
-	private static void persistLastImportExportDir(Path pickedFile) {
-		if (pickedFile == null) return;
-		Path dir = pickedFile.toAbsolutePath().getParent();
-		if (dir == null) return;
-		lastNativeDialogDir = dir;
-		ModConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null) {
-			cfg.importExportLastFolder = dir.toString();
-			wWaypointsClient.saveConfig();
-		}
-	}
-
-	private enum FileDialogPickKind {
-		PICKED,
-		CANCELED,
-		FAILED
-	}
-
-	private record FileDialogPick(FileDialogPickKind kind, Path path) {
-		private static FileDialogPick picked(Path path) {
-			return new FileDialogPick(FileDialogPickKind.PICKED, path);
-		}
-
-		private static FileDialogPick canceled() {
-			return new FileDialogPick(FileDialogPickKind.CANCELED, null);
-		}
-
-		private static FileDialogPick failed() {
-			return new FileDialogPick(FileDialogPickKind.FAILED, null);
-		}
-
-		private boolean isPicked() {
-			return kind == FileDialogPickKind.PICKED && path != null;
-		}
-
-		private boolean isCanceled() {
-			return kind == FileDialogPickKind.CANCELED;
-		}
 	}
 
 	private record MyPresetRowLayout(

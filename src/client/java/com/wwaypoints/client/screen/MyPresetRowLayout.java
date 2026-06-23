@@ -1,0 +1,20 @@
+package com.wwaypoints.client.screen;
+
+record MyPresetRowLayout(
+	int rowX,
+	int rowW,
+	int dragX,
+	int previewX,
+	int previewSize,
+	int nameX,
+	int nameRight,
+	int visibilityX,
+	int visibilityW,
+	int editX,
+	int editW,
+	int shareX,
+	int shareW,
+	int deleteX,
+	int deleteW
+) {
+}

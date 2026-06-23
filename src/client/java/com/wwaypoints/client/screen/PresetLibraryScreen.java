@@ -55,101 +55,102 @@ import javax.swing.JFileChooser;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 public final class PresetLibraryScreen extends Screen {
-	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final int BASE_PANEL_W = 720;
-	private static final int BASE_PANEL_H = 520;
-	private static final int PAD = 12;
-	private static final int HEADER_H = 24;
-	private static final int ROW_H = 22;
-	private static final int MY_PRESET_ROW_H = 74;
-	private static final int BUTTON_H = 18;
-	private static final int MY_PRESET_FOOTER_BUTTON_H = 22;
-	private static final int NAME_FIELD_H = 20;
-	private static final int PRESET_EXPORT_FORMAT_VERSION = 1;
-	private static final Identifier EYE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/eye_icon.png");
-	private static final Identifier EYE_CLOSED_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/eye_closed_icon.png");
-	private static final Identifier SHARE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/share.png");
-	private static final Identifier IMPORT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/import.png");
-	private static final Identifier IMPORT_DROP_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/dragndrop.png");
-	private static final Identifier FOLDER_OPEN_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_open.png");
-	private static final Identifier EDIT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/pencil2.png");
-	private static final Identifier DELETE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/trash16.png");
-	private static final Identifier GLOBAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_global.png");
-	private static final Identifier DATA_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_data.png");
+	private final PresetLibraryRenderer renderer = new PresetLibraryRenderer(this);
+	static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	static final int BASE_PANEL_W = 720;
+	static final int BASE_PANEL_H = 520;
+	static final int PAD = 12;
+	static final int HEADER_H = 24;
+	static final int ROW_H = 22;
+	static final int MY_PRESET_ROW_H = 74;
+	static final int BUTTON_H = 18;
+	static final int MY_PRESET_FOOTER_BUTTON_H = 22;
+	static final int NAME_FIELD_H = 20;
+	static final int PRESET_EXPORT_FORMAT_VERSION = 1;
+	static final Identifier EYE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/eye_icon.png");
+	static final Identifier EYE_CLOSED_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/eye_closed_icon.png");
+	static final Identifier SHARE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/share.png");
+	static final Identifier IMPORT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/import.png");
+	static final Identifier IMPORT_DROP_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/dragndrop.png");
+	static final Identifier FOLDER_OPEN_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_open.png");
+	static final Identifier EDIT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/pencil2.png");
+	static final Identifier DELETE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/trash16.png");
+	static final Identifier GLOBAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_global.png");
+	static final Identifier DATA_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_data.png");
 
 	private enum View {
 		MY_PRESETS,
 		CREATE_FROM
 	}
 
-	private final Screen parent;
-	private final boolean embeddedMode;
-	private int embeddedX;
-	private int embeddedY;
-	private int embeddedW;
-	private int embeddedH;
-	private int modalViewportX;
-	private int modalViewportY;
-	private int modalViewportW;
-	private int modalViewportH;
-	private int panelX;
-	private int panelY;
-	private int panelW;
-	private int panelH;
-	private int listX;
-	private int listY;
-	private int listW;
-	private int listH;
-	private int contentTop;
-	private View activeView = View.MY_PRESETS;
-	private float screenScale = 1.0f;
-	private EditBox renameBox;
-	private EditBox createNameBox;
-	private String editingPresetId;
-	private String draggingPresetId;
-	private int dragStartIndex = -1;
-	private int dragTargetIndex = -1;
-	private double dragStartY;
-	private double dragCurrentY;
-	private boolean dragMoved;
-	private double myPresetsScroll;
-	private final Map<String, Double> myPresetAnimatedRows = new HashMap<>();
-	private final Map<String, List<AbstractWidget>> myPresetRowWidgets = new HashMap<>();
-	private boolean draggingMyPresetScrollbar;
-	private double myPresetScrollbarGrabOffset;
-	private String lastMyPresetNameClickId;
-	private long lastMyPresetNameClickMs;
-	private LabelPreset deleteModalPreset;
-	private PresetDeleteConfirmScreen.AffectCounts deleteModalCounts = new PresetDeleteConfirmScreen.AffectCounts(0, 0);
-	private List<LabelPreset> deleteModalReplacements = List.of();
-	private LabelPreset deleteModalReplacement;
-	private boolean deleteModalShowImpact;
-	private boolean deleteModalDropdownOpen;
-	private long deleteModalOpenedAtMs;
-	private long deleteModalDropdownOpenedAtMs;
-	private long deleteModalDropdownClosedAtMs;
-	private double deleteModalDropdownScroll;
-	private boolean createModalOpen;
-	private long createModalOpenedAtMs;
-	private boolean importModalOpen;
-	private long importModalOpenedAtMs;
-	private int renderMouseX;
-	private int renderMouseY;
-	private BuiltInPresets.Definition selectedBuiltIn;
-	private String presetNameDraft = "";
-	private boolean presetNameUserModified;
-	private boolean suppressPresetNameResponder;
-	private String validationError = "";
-	private String statusMessage = "";
-	private int statusColor = UiTheme.TEXT_MUTED;
-	private long statusMessageUntilMs;
-	private final Waypoint createPreviewWaypoint = new Waypoint(
+	final Screen parent;
+	final boolean embeddedMode;
+	int embeddedX;
+	int embeddedY;
+	int embeddedW;
+	int embeddedH;
+	int modalViewportX;
+	int modalViewportY;
+	int modalViewportW;
+	int modalViewportH;
+	int panelX;
+	int panelY;
+	int panelW;
+	int panelH;
+	int listX;
+	int listY;
+	int listW;
+	int listH;
+	int contentTop;
+	View activeView = View.MY_PRESETS;
+	float screenScale = 1.0f;
+	EditBox renameBox;
+	EditBox createNameBox;
+	String editingPresetId;
+	String draggingPresetId;
+	int dragStartIndex = -1;
+	int dragTargetIndex = -1;
+	double dragStartY;
+	double dragCurrentY;
+	boolean dragMoved;
+	double myPresetsScroll;
+	final Map<String, Double> myPresetAnimatedRows = new HashMap<>();
+	final Map<String, List<AbstractWidget>> myPresetRowWidgets = new HashMap<>();
+	boolean draggingMyPresetScrollbar;
+	double myPresetScrollbarGrabOffset;
+	String lastMyPresetNameClickId;
+	long lastMyPresetNameClickMs;
+	LabelPreset deleteModalPreset;
+	PresetDeleteConfirmScreen.AffectCounts deleteModalCounts = new PresetDeleteConfirmScreen.AffectCounts(0, 0);
+	List<LabelPreset> deleteModalReplacements = List.of();
+	LabelPreset deleteModalReplacement;
+	boolean deleteModalShowImpact;
+	boolean deleteModalDropdownOpen;
+	long deleteModalOpenedAtMs;
+	long deleteModalDropdownOpenedAtMs;
+	long deleteModalDropdownClosedAtMs;
+	double deleteModalDropdownScroll;
+	boolean createModalOpen;
+	long createModalOpenedAtMs;
+	boolean importModalOpen;
+	long importModalOpenedAtMs;
+	int renderMouseX;
+	int renderMouseY;
+	BuiltInPresets.Definition selectedBuiltIn;
+	String presetNameDraft = "";
+	boolean presetNameUserModified;
+	boolean suppressPresetNameResponder;
+	String validationError = "";
+	String statusMessage = "";
+	int statusColor = UiTheme.TEXT_MUTED;
+	long statusMessageUntilMs;
+	final Waypoint createPreviewWaypoint = new Waypoint(
 		"preset_create_preview", BlockPos.ZERO, "w", 0x4CAEFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL
 	);
-	private static volatile Path lastNativeDialogDir;
-	private List<BuiltInPresets.Definition> builtInRows = List.of();
-	private List<LabelPreset> myRows = List.of();
-	private final long screenOpenAnimStartMs = System.currentTimeMillis();
+	static volatile Path lastNativeDialogDir;
+	List<BuiltInPresets.Definition> builtInRows = List.of();
+	List<LabelPreset> myRows = List.of();
+	final long screenOpenAnimStartMs = System.currentTimeMillis();
 
 	public PresetLibraryScreen(Screen parent) {
 		this(parent, false);
@@ -159,6 +160,14 @@ public final class PresetLibraryScreen extends Screen {
 		super(Component.literal("Presets"));
 		this.parent = parent;
 		this.embeddedMode = embeddedMode;
+	}
+
+	net.minecraft.client.gui.Font uiFont() {
+		return this.font;
+	}
+
+	Minecraft minecraftClient() {
+		return this.minecraft;
 	}
 
 	public void initEmbedded(int x, int y, int w, int h) {
@@ -238,7 +247,7 @@ public final class PresetLibraryScreen extends Screen {
 			int rowsTop = myPresetRowsTop();
 			int rowsBottom = myPresetRowsBottom();
 			MyPresetRowLayout layout = myPresetRowLayout();
-			int renameW = Math.max(80, layout.nameRight - layout.nameX);
+			int renameW = Math.max(80, layout.nameRight() - layout.nameX());
 			for (int i = 0; i < myRows.size(); i++) {
 				LabelPreset preset = myRows.get(i);
 				int rowY = myPresetRowTop(i);
@@ -247,7 +256,7 @@ public final class PresetLibraryScreen extends Screen {
 				if (preset != null && preset.id != null && preset.id.equals(editingPresetId)) {
 					String renameValue = preset.name != null ? preset.name : "";
 					int inlineRenameW = Math.min(renameW, Math.max(Math.min(118, renameW), this.font.width(renameValue) + 34));
-					renameBox = new EditBox(this.font, layout.nameX - 4, rowY + (MY_PRESET_ROW_H - NAME_FIELD_H) / 2, inlineRenameW, NAME_FIELD_H, Component.literal("Preset name"));
+					renameBox = new EditBox(this.font, layout.nameX() - 4, rowY + (MY_PRESET_ROW_H - NAME_FIELD_H) / 2, inlineRenameW, NAME_FIELD_H, Component.literal("Preset name"));
 					renameBox.setMaxLength(64);
 					renameBox.setBordered(true);
 					renameBox.setValue(renameValue);
@@ -258,7 +267,7 @@ public final class PresetLibraryScreen extends Screen {
 					renameBox.setFocused(true);
 				}
 				PresetActionButton edit = new PresetActionButton(
-					layout.editX, rowY + (MY_PRESET_ROW_H - 28) / 2, layout.editW, 28,
+					layout.editX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.editW(), 28,
 					Component.literal("Edit"),
 					EDIT_ICON,
 					() -> {
@@ -272,7 +281,7 @@ public final class PresetLibraryScreen extends Screen {
 				registerMyPresetRowWidget(captured, edit);
 				addRenderableWidget(edit);
 				PresetActionButton share = new PresetActionButton(
-					layout.shareX, rowY + (MY_PRESET_ROW_H - 28) / 2, layout.shareW, 28,
+					layout.shareX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.shareW(), 28,
 					Component.literal("Share"),
 					SHARE_ICON,
 					() -> sharePreset(captured),
@@ -282,7 +291,7 @@ public final class PresetLibraryScreen extends Screen {
 				registerMyPresetRowWidget(captured, share);
 				addRenderableWidget(share);
 				PresetActionButton del = new PresetActionButton(
-					layout.deleteX, rowY + (MY_PRESET_ROW_H - 28) / 2, layout.deleteW, 28,
+					layout.deleteX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.deleteW(), 28,
 					Component.literal("Delete"),
 					DELETE_ICON,
 					() -> openDeleteConfirmation(captured),
@@ -292,7 +301,7 @@ public final class PresetLibraryScreen extends Screen {
 				registerMyPresetRowWidget(captured, del);
 				addRenderableWidget(del);
 				UiTextureButton visible = new UiTextureButton(
-					layout.visibilityX, rowY + (MY_PRESET_ROW_H - 28) / 2, layout.visibilityW, 28,
+					layout.visibilityX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.visibilityW(), 28,
 					Component.literal(captured != null && captured.visibleInLists ? "Hide preset" : "Show preset"),
 					() -> captured != null && captured.visibleInLists ? EYE_ICON : EYE_CLOSED_ICON,
 					14,
@@ -311,18 +320,18 @@ public final class PresetLibraryScreen extends Screen {
 				addRenderableWidget(visible);
 			}
 			addRenderableWidget(new RenderCallbackWidget(panelX, panelY + HEADER_H, panelW, panelH - HEADER_H,
-				(graphics, mouseX, mouseY, delta) -> renderMyPresetReservedZoneCovers(graphics)));
+				(graphics, mouseX, mouseY, delta) -> renderer.renderMyPresetReservedZoneCovers(graphics)));
 		}
 
 		initFooterButtons();
 		if (createModalOpen) {
 			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
-				(graphics, mouseX, mouseY, delta) -> renderCreateFromView(graphics, renderMouseX, renderMouseY)));
+				(graphics, mouseX, mouseY, delta) -> renderer.renderCreateFromView(graphics, renderMouseX, renderMouseY)));
 			initCreateFromNameField();
 		}
 		if (importModalOpen) {
 			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
-				(graphics, mouseX, mouseY, delta) -> renderImportModal(graphics, renderMouseX, renderMouseY)));
+				(graphics, mouseX, mouseY, delta) -> renderer.renderImportModal(graphics, renderMouseX, renderMouseY)));
 		}
 	}
 
@@ -348,7 +357,7 @@ public final class PresetLibraryScreen extends Screen {
 		myPresetRowWidgets.computeIfAbsent(preset.id, id -> new ArrayList<>()).add(widget);
 	}
 
-	private MyPresetRowLayout myPresetRowLayout() {
+	MyPresetRowLayout myPresetRowLayout() {
 		int rowX = listX + 8;
 		int rowW = Math.max(1, listW - 16);
 		int actionGap = 10;
@@ -502,59 +511,59 @@ public final class PresetLibraryScreen extends Screen {
 		this.init();
 	}
 
-	private int createNameFieldW() {
+	int createNameFieldW() {
 		return Math.min(410, Math.max(260, createModalW() - 144));
 	}
 
-	private int createNameFieldX(int fieldW) {
+	int createNameFieldX(int fieldW) {
 		return createModalX() + 24;
 	}
 
-	private int createNameFieldY() {
+	int createNameFieldY() {
 		return createModalY() + 78;
 	}
 
-	private int createModalW() {
+	int createModalW() {
 		int basisW = embeddedMode ? modalViewportW : panelW;
 		return Math.min(620, basisW - 80);
 	}
 
-	private int createModalH() {
+	int createModalH() {
 		int basisH = embeddedMode ? modalViewportH : panelH;
 		return Math.min(360, basisH - 88);
 	}
 
-	private int createModalX() {
+	int createModalX() {
 		return (embeddedMode ? modalViewportX : panelX) + ((embeddedMode ? modalViewportW : panelW) - createModalW()) / 2;
 	}
 
-	private int createModalY() {
+	int createModalY() {
 		return (embeddedMode ? modalViewportY : panelY) + ((embeddedMode ? modalViewportH : panelH) - createModalH()) / 2;
 	}
 
-	private int createCardTop() {
+	int createCardTop() {
 		return createNameFieldY() + NAME_FIELD_H + 26;
 	}
 
-	private int createDetailsY() {
+	int createDetailsY() {
 		return createModalY() + createModalH() - 104;
 	}
 
-	private int importModalW() {
+	int importModalW() {
 		int basisW = embeddedMode ? modalViewportW : panelW;
 		return Math.min(300, Math.max(236, basisW - 96));
 	}
 
-	private int importModalH() {
+	int importModalH() {
 		int basisH = embeddedMode ? modalViewportH : panelH;
 		return Math.min(248, Math.max(210, basisH - 96));
 	}
 
-	private int importModalX() {
+	int importModalX() {
 		return (embeddedMode ? modalViewportX : panelX) + ((embeddedMode ? modalViewportW : panelW) - importModalW()) / 2;
 	}
 
-	private int importModalY() {
+	int importModalY() {
 		return (embeddedMode ? modalViewportY : panelY) + ((embeddedMode ? modalViewportH : panelH) - importModalH()) / 2;
 	}
 
@@ -612,8 +621,6 @@ public final class PresetLibraryScreen extends Screen {
 		this.init();
 	}
 
-
-
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		int mx = (int)Math.round(mouseX / screenScale);
@@ -627,12 +634,12 @@ public final class PresetLibraryScreen extends Screen {
 			g.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x70101010);
 			g.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
 			g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
-			g.drawCenteredString(this.font, Component.literal(titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
-			renderMyPresetsView(g, bgMx, bgMy);
+			g.drawCenteredString(this.font, Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
+			renderer.renderMyPresetsView(g, bgMx, bgMy);
 			updateMyPresetRowWidgetPositions();
-			renderStatus(g);
+			renderer.renderStatus(g);
 			super.render(g, bgMx, bgMy, delta);
-			renderDeletePresetModal(g, mx, my);
+			renderer.renderDeletePresetModal(g, mx, my);
 			return;
 		}
 		g.pose().pushMatrix();
@@ -660,260 +667,243 @@ public final class PresetLibraryScreen extends Screen {
 		g.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x70101010);
 		g.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
 		g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
-		g.drawCenteredString(this.font, Component.literal(titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
+		g.drawCenteredString(this.font, Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
 		if (activeView == View.MY_PRESETS) {
-			renderMyPresetsView(g, bgMx, bgMy);
+			renderer.renderMyPresetsView(g, bgMx, bgMy);
 			updateMyPresetRowWidgetPositions();
 		}
-		renderStatus(g);
+		renderer.renderStatus(g);
 
 		super.render(g, bgMx, bgMy, delta);
-		renderDeletePresetModal(g, mx, my);
+		renderer.renderDeletePresetModal(g, mx, my);
 		if (openPosePushed) {
 			g.pose().popMatrix();
 		}
 		g.pose().popMatrix();
 	}
 
-	private void renderCreateFromView(GuiGraphics g, int mouseX, int mouseY) {
-		if (!createModalOpen) return;
-		int modalW = createModalW();
-		int modalH = createModalH();
-		int x = createModalX();
-		int y = createModalY();
-		float modalT = smoothAnimationProgress(createModalOpenedAtMs, 170L);
-		int dimAlpha = (int)(0x18 + 0x68 * modalT);
-		int dimX = embeddedMode ? modalViewportX : panelX;
-		int dimY = embeddedMode ? modalViewportY : panelY;
-		int dimW = embeddedMode ? modalViewportW : panelW;
-		int dimH = embeddedMode ? modalViewportH : panelH;
-		g.fill(dimX, dimY, dimX + dimW, dimY + dimH, (dimAlpha << 24));
-		float scale = 0.96F + 0.04F * modalT;
-		g.pose().pushMatrix();
-		g.pose().translate(x + modalW / 2.0F, y + modalH / 2.0F);
-		g.pose().scale(scale, scale);
-		g.pose().translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
-		g.fill(x - 3, y - 3, x + modalW + 3, y + modalH + 3, 0x70353D48);
-		g.fill(x, y, x + modalW, y + modalH, 0xF011161C);
-		g.renderOutline(x, y, modalW, modalH, 0x90606A75);
+	boolean hasActiveStatus() {
+		return statusMessage != null && !statusMessage.isBlank() && System.currentTimeMillis() <= statusMessageUntilMs;
+	}
 
-		g.drawCenteredString(this.font, Component.literal("Create From"), x + modalW / 2, y + 14, UiTheme.TEXT);
-		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
-		int contentX = x + 24;
-		int headerY = y + 45;
-		g.drawString(this.font, Component.literal("Choose a built-in preset to use as a starting point."), contentX, headerY, UiTheme.TEXT_MUTED, false);
-		if (selectedBuiltIn == null && !builtInRows.isEmpty()) {
-			selectedBuiltIn = builtInRows.get(0);
-		}
-		renderCreateFromNameField(g);
+	int myPresetFooterTextY() {
+		return panelY + panelH - PAD - MY_PRESET_FOOTER_BUTTON_H - 15;
+	}
 
-		int count = Math.max(1, builtInRows.size());
+	private BuiltInPresets.Definition builtInAt(double mouseX, double mouseY) {
+		if (builtInRows.isEmpty()) return null;
+		int count = builtInRows.size();
 		int gap = 12;
 		int cardTop = createCardTop();
 		int detailsH = 58;
 		int detailsY = createDetailsY();
-		int availableW = modalW - 48;
+		int availableW = createModalW() - 48;
 		int cardW = Math.max(104, Math.min(132, (availableW - gap * (count - 1)) / count));
 		int totalW = cardW * count + gap * (count - 1);
-		int cardX = x + (modalW - totalW) / 2;
+		int cardX = createModalX() + (createModalW() - totalW) / 2;
 		int cardH = Math.max(110, Math.min(150, detailsY - cardTop - 26));
-
 		for (int i = 0; i < builtInRows.size(); i++) {
-			BuiltInPresets.Definition def = builtInRows.get(i);
-			int cardXPos = cardX + i * (cardW + gap);
-			boolean selected = selectedBuiltIn != null && selectedBuiltIn.builtInId().equals(def.builtInId());
-			boolean hovered = mouseX >= cardXPos && mouseX <= cardXPos + cardW && mouseY >= cardTop && mouseY <= cardTop + cardH;
-			renderBuiltInPresetCard(g, def, cardXPos, cardTop, cardW, cardH, selected, hovered);
+			int x = cardX + i * (cardW + gap);
+			if (mouseX >= x && mouseX <= x + cardW && mouseY >= cardTop && mouseY <= cardTop + cardH) {
+				return builtInRows.get(i);
+			}
 		}
-		renderSelectedBuiltInPanel(g, contentX, detailsY, modalW - 48, detailsH);
-		int buttonY = y + modalH - 34;
-		int createW = 80;
-		int cancelW = 80;
-		int gapButtons = 8;
-		int createX = x + modalW - 24 - createW;
-		int cancelX = createX - gapButtons - cancelW;
-		renderModalButton(g, cancelX, buttonY, cancelW, 22, "Cancel", false, false, true, mouseX, mouseY);
-		renderModalButton(g, createX, buttonY, createW, 22, "Create", false, true, selectedBuiltIn != null, mouseX, mouseY);
-		g.pose().popMatrix();
+		return null;
 	}
 
-	private void renderImportModal(GuiGraphics g, int mouseX, int mouseY) {
-		if (!importModalOpen) return;
-		int modalW = importModalW();
-		int modalH = importModalH();
-		int x = importModalX();
-		int y = importModalY();
-		float modalT = smoothAnimationProgress(importModalOpenedAtMs, 170L);
-		int dimAlpha = (int)(0x18 + 0x68 * modalT);
-		int dimX = embeddedMode ? modalViewportX : panelX;
-		int dimY = embeddedMode ? modalViewportY : panelY;
-		int dimW = embeddedMode ? modalViewportW : panelW;
-		int dimH = embeddedMode ? modalViewportH : panelH;
-		g.fill(dimX, dimY, dimX + dimW, dimY + dimH, (dimAlpha << 24));
-		float scale = 0.96F + 0.04F * modalT;
-		g.pose().pushMatrix();
-		g.pose().translate(x + modalW / 2.0F, y + modalH / 2.0F);
-		g.pose().scale(scale, scale);
-		g.pose().translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
-		g.fill(x - 3, y - 3, x + modalW + 3, y + modalH + 3, 0x70353D48);
-		g.fill(x, y, x + modalW, y + modalH, 0xF011161C);
-		g.renderOutline(x, y, modalW, modalH, 0x90606A75);
-
-		g.drawCenteredString(this.font, Component.literal("Import Preset"), x + modalW / 2, y + 16, UiTheme.TEXT);
-		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
-
-		int dropX = x + 18;
-		int dropY = y + 46;
-		int dropW = modalW - 36;
-		int dropH = Math.max(118, modalH - 96);
-		boolean dropHovered = mouseX >= dropX && mouseX <= dropX + dropW && mouseY >= dropY && mouseY <= dropY + dropH;
-		g.fill(dropX, dropY, dropX + dropW, dropY + dropH, dropHovered ? 0x321F4D8D : 0x2A111820);
-		drawDashedOutline(g, dropX, dropY, dropW, dropH, dropHovered ? UiTheme.ACCENT : 0x907A8490);
-
-		int iconSize = 34;
-		int iconX = x + modalW / 2 - iconSize / 2;
-		int iconY = dropY + 24;
-		g.blit(RenderPipelines.GUI_TEXTURED, IMPORT_DROP_ICON, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, UiTheme.TEXT);
-		g.drawCenteredString(this.font, Component.literal("Drag and drop your .wpreset file here"), x + modalW / 2, iconY + iconSize + 20, UiTheme.TEXT);
-		g.drawCenteredString(this.font, Component.literal("or click the button below to browse"), x + modalW / 2, iconY + iconSize + 38, UiTheme.TEXT_MUTED);
-
-		int openW = 118;
-		int openH = 22;
-		int openX = x + modalW / 2 - openW / 2;
-		int openY = dropY + dropH - openH - 22;
-		renderImportOpenButton(g, openX, openY, openW, openH, mouseX, mouseY);
-
-		int cancelW = 82;
-		int cancelH = 24;
-		int cancelX = x + modalW - 18 - cancelW;
-		int cancelY = y + modalH - 34;
-		renderModalButton(g, cancelX, cancelY, cancelW, cancelH, "Cancel", false, false, true, mouseX, mouseY);
-		g.pose().popMatrix();
-	}
-
-	private void renderMyPresetsView(GuiGraphics g, int mouseX, int mouseY) {
-		int contentX = panelX + PAD + 8;
-		int subtitleY = panelY + HEADER_H + 18;
-		renderMyPresetSubtitle(g);
-
-		int rowsTop = myPresetRowsTop();
-		int rowsBottom = myPresetRowsBottom();
-		if (myRows.isEmpty()) {
-			g.drawCenteredString(this.font, Component.literal("No presets saved"), panelX + panelW / 2, (rowsTop + rowsBottom) / 2, UiTheme.TEXT_SUBTLE);
-			return;
-		}
+	private int myPresetNameIndexAt(double mouseX, double mouseY) {
+		if (mouseY < myPresetRowsTop() || mouseY > myPresetRowsBottom()) return -1;
 		MyPresetRowLayout layout = myPresetRowLayout();
-		int rowX = layout.rowX;
-		int rowW = layout.rowW;
-		int nameMaxW = Math.max(0, layout.nameRight - layout.nameX);
-		pruneMyPresetAnimations();
-		g.enableScissor(rowX, rowsTop, rowX + rowW + 8, rowsBottom);
+		if (mouseX < layout.nameX() - 8 || mouseX > layout.nameRight() + 8) return -1;
 		for (int i = 0; i < myRows.size(); i++) {
 			LabelPreset preset = myRows.get(i);
 			int visualIndex = visualMyPresetIndex(i, preset);
 			int targetY = myPresetRowTop(visualIndex);
-			if (targetY + MY_PRESET_ROW_H < rowsTop || targetY > rowsBottom) continue;
-			boolean dragging = preset != null && preset.id != null && preset.id.equals(draggingPresetId) && dragMoved;
-			if (dragging) continue;
+			int rowY = (int)Math.round(myPresetAnimatedRows.getOrDefault(preset != null && preset.id != null ? preset.id : "", (double)targetY));
+			if (mouseY >= rowY && mouseY <= rowY + MY_PRESET_ROW_H - 4) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private int myPresetDragHandleIndexAt(double mouseX, double mouseY) {
+		if (mouseY < myPresetRowsTop() || mouseY > myPresetRowsBottom()) return -1;
+		MyPresetRowLayout layout = myPresetRowLayout();
+		int handleRight = layout.previewX() + layout.previewSize() + 8;
+		if (mouseX < layout.rowX() || mouseX > handleRight) return -1;
+		for (int i = 0; i < myRows.size(); i++) {
+			LabelPreset preset = myRows.get(i);
+			int visualIndex = visualMyPresetIndex(i, preset);
+			int targetY = myPresetRowTop(visualIndex);
+			int rowY = (int)Math.round(myPresetAnimatedRows.getOrDefault(preset != null && preset.id != null ? preset.id : "", (double)targetY));
+			if (mouseY >= rowY && mouseY <= rowY + MY_PRESET_ROW_H - 4) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	int myPresetRowTop(int index) {
+		return myPresetRowsTop() + index * MY_PRESET_ROW_H - (int)Math.round(myPresetsScroll);
+	}
+
+	int visualMyPresetIndex(int index, LabelPreset preset) {
+		if (!dragMoved || draggingPresetId == null || dragStartIndex < 0 || dragTargetIndex < 0) {
+			return index;
+		}
+		if (preset != null && draggingPresetId.equals(preset.id)) {
+			return dragTargetIndex;
+		}
+		if (dragTargetIndex > dragStartIndex && index > dragStartIndex && index <= dragTargetIndex) {
+			return index - 1;
+		}
+		if (dragTargetIndex < dragStartIndex && index >= dragTargetIndex && index < dragStartIndex) {
+			return index + 1;
+		}
+		return index;
+	}
+
+	int myPresetRowsTop() {
+		return panelY + HEADER_H + 42;
+	}
+
+	int myPresetRowsBottom() {
+		return panelY + panelH - PAD - MY_PRESET_FOOTER_BUTTON_H - 30;
+	}
+
+	double myPresetMaxScroll() {
+		int viewportH = Math.max(1, myPresetRowsBottom() - myPresetRowsTop());
+		int contentH = Math.max(0, myRows.size() * MY_PRESET_ROW_H);
+		return Math.max(0, contentH - viewportH);
+	}
+
+	double animatedMyPresetRowY(LabelPreset preset, int targetY) {
+		if (preset == null || preset.id == null) {
+			return targetY;
+		}
+		if (!UiAnimations.enabled()) {
+			myPresetAnimatedRows.put(preset.id, (double)targetY);
+			return targetY;
+		}
+		double current = myPresetAnimatedRows.getOrDefault(preset.id, (double)targetY);
+		double alpha = 0.14;
+		double next = current + ((double)targetY - current) * alpha;
+		if (Math.abs(next - targetY) < 0.35) {
+			next = targetY;
+		}
+		myPresetAnimatedRows.put(preset.id, next);
+		return next;
+	}
+
+	void pruneMyPresetAnimations() {
+		Set<String> ids = new HashSet<>();
+		for (LabelPreset preset : myRows) {
+			if (preset != null && preset.id != null) ids.add(preset.id);
+		}
+		myPresetAnimatedRows.keySet().removeIf(id -> !ids.contains(id));
+	}
+
+	void renderMyPresetScrollbar(GuiGraphics g, int rowsTop, int rowsBottom) {
+		double maxScroll = myPresetMaxScroll();
+		if (maxScroll <= 0.5) return;
+		int trackX = myPresetScrollbarTrackX();
+		int trackY = rowsTop;
+		int trackH = myPresetScrollbarTrackH();
+		int thumbH = myPresetScrollbarThumbH();
+		int thumbY = myPresetScrollbarThumbY();
+		g.fill(trackX, trackY, trackX + 4, trackY + trackH, 0x301D232A);
+		g.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, draggingMyPresetScrollbar ? 0xFFE5EDF7 : 0xAA7A8490);
+	}
+
+	int myPresetScrollbarTrackX() {
+		return panelX + panelW - PAD - 6;
+	}
+
+	int myPresetScrollbarTrackH() {
+		return Math.max(24, myPresetRowsBottom() - myPresetRowsTop());
+	}
+
+	int myPresetScrollbarThumbH() {
+		int trackH = myPresetScrollbarTrackH();
+		int contentH = Math.max(1, myRows.size() * MY_PRESET_ROW_H);
+		return Math.max(24, (int)Math.round(trackH * (trackH / (double)contentH)));
+	}
+
+	int myPresetScrollbarThumbY() {
+		double maxScroll = myPresetMaxScroll();
+		int trackY = myPresetRowsTop();
+		int trackH = myPresetScrollbarTrackH();
+		int thumbH = myPresetScrollbarThumbH();
+		int thumbTravel = Math.max(1, trackH - thumbH);
+		return trackY + (int)Math.round((maxScroll <= 0.5 ? 0.0 : myPresetsScroll / maxScroll) * thumbTravel);
+	}
+
+	private void scrollMyPresetsToThumb(double thumbY) {
+		double maxScroll = myPresetMaxScroll();
+		if (maxScroll <= 0.5) return;
+		int trackY = myPresetRowsTop();
+		int trackH = myPresetScrollbarTrackH();
+		int thumbH = myPresetScrollbarThumbH();
+		int thumbTravel = Math.max(1, trackH - thumbH);
+		double clampedThumbY = Mth.clamp(thumbY, trackY, trackY + thumbTravel);
+		myPresetsScroll = Mth.clamp(((clampedThumbY - trackY) / thumbTravel) * maxScroll, 0.0, maxScroll);
+	}
+
+	private void updateMyPresetRowWidgetPositions() {
+		if (activeView != View.MY_PRESETS || myPresetRowWidgets.isEmpty()) return;
+		int rowsTop = myPresetRowsTop();
+		int rowsBottom = myPresetRowsBottom();
+		for (int i = 0; i < myRows.size(); i++) {
+			LabelPreset preset = myRows.get(i);
+			if (preset == null || preset.id == null) continue;
+			List<AbstractWidget> widgets = myPresetRowWidgets.get(preset.id);
+			if (widgets == null || widgets.isEmpty()) continue;
+			boolean dragging = preset.id.equals(draggingPresetId) && dragMoved;
+			int visualIndex = visualMyPresetIndex(i, preset);
+			int targetY = myPresetRowTop(visualIndex);
 			int rowY = (int)Math.round(animatedMyPresetRowY(preset, targetY));
-			boolean hovered = mouseX >= rowX && mouseX <= rowX + rowW && mouseY >= rowY && mouseY <= rowY + MY_PRESET_ROW_H;
-			int bg = hovered ? 0x4A202831 : 0x3813171B;
-			g.fill(rowX, rowY, rowX + rowW, rowY + MY_PRESET_ROW_H - 4, bg);
-			g.renderOutline(rowX, rowY, rowW, MY_PRESET_ROW_H - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
-			if (preset != null && !preset.visibleInLists) {
-				g.fill(rowX + 1, rowY + 1, rowX + rowW - 1, rowY + MY_PRESET_ROW_H - 5, 0x26000000);
-			}
-			renderDragDots(g, layout.dragX, rowY + 26, preset != null && preset.visibleInLists ? 0xFF7F8994 : 0xFF4E5660);
-			int previewY = rowY + (MY_PRESET_ROW_H - 4 - layout.previewSize) / 2;
-			renderPresetPreviewBox(g, preset, layout.previewX, previewY, layout.previewSize, layout.previewSize);
-			if (!dragging && (preset == null || preset.id == null || !preset.id.equals(editingPresetId))) {
-				String label = LabelPresetStore.displayNameWithState(preset);
-				if (this.font.width(label) > nameMaxW && nameMaxW > this.font.width("...")) {
-					label = this.font.plainSubstrByWidth(label, nameMaxW - this.font.width("...")) + "...";
-				}
-				if (nameMaxW > 0) {
-					g.drawString(this.font, Component.literal(label), layout.nameX, rowY + (MY_PRESET_ROW_H - this.font.lineHeight) / 2 - 1, preset != null && preset.visibleInLists ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+			boolean intersectsViewport = !dragging && rowY + MY_PRESET_ROW_H - 4 > rowsTop && rowY < rowsBottom;
+			for (AbstractWidget widget : widgets) {
+				if (widget == null) continue;
+				widget.visible = intersectsViewport;
+				if (!intersectsViewport) continue;
+				widget.setY(rowY + (MY_PRESET_ROW_H - widget.getHeight()) / 2);
+				if (widget instanceof PresetActionButton actionButton) {
+					actionButton.setVerticalClip(rowsTop, rowsBottom);
+				} else if (widget instanceof UiTextureButton textureButton) {
+					textureButton.setVerticalClip(rowsTop, rowsBottom);
 				}
 			}
 		}
-		renderMyPresetDragPreview(g, mouseY, nameMaxW);
-		g.disableScissor();
-		renderMyPresetScrollbar(g, rowsTop, rowsBottom);
-		renderMyPresetFooterHint(g);
 	}
 
-	private void renderPresetPreviewBox(GuiGraphics g, LabelPreset preset, int x, int y, int w, int h) {
-		g.fill(x, y, x + w, y + h, 0x3813171B);
-		g.renderOutline(x, y, w, h, 0x604F5964);
-		renderChecker(g, x + 1, y + 1, w - 2, h - 2, 8);
-		if (preset == null || preset.composition == null) return;
-		renderPresetPreviewFit(g, preset.composition, preset.globals, x + 5, y + 5, w - 10, h - 10, 50);
-	}
-
-	private void renderDeletePresetModal(GuiGraphics g, int mouseX, int mouseY) {
-		if (deleteModalPreset == null) return;
-		int modalW = deleteModalW();
-		int modalH = deleteModalH();
-		int x = deleteModalX();
-		int y = deleteModalY();
-		float modalT = smoothAnimationProgress(deleteModalOpenedAtMs, 170L);
-		int dimAlpha = (int)(0x22 + 0x66 * modalT);
-		int dimX = embeddedMode ? modalViewportX : panelX;
-		int dimY = embeddedMode ? modalViewportY : panelY;
-		int dimW = embeddedMode ? modalViewportW : panelW;
-		int dimH = embeddedMode ? modalViewportH : panelH;
-		g.fill(dimX, dimY, dimX + dimW, dimY + dimH, (dimAlpha << 24));
-		float scale = 0.94F + 0.06F * modalT;
-		g.pose().pushMatrix();
-		g.pose().translate(x + modalW / 2.0F, y + modalH / 2.0F);
-		g.pose().scale(scale, scale);
-		g.pose().translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
-		g.fill(x - 3, y - 3, x + modalW + 3, y + modalH + 3, 0x70353D48);
-		g.fill(x, y, x + modalW, y + modalH, 0xEE11161C);
-		g.renderOutline(x, y, modalW, modalH, 0x90606A75);
-
-		g.drawCenteredString(this.font, Component.literal("Delete Preset"), x + modalW / 2, y + 16, UiTheme.TEXT);
-		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
-
-		String name = deleteModalPreset.name != null && !deleteModalPreset.name.isBlank() ? deleteModalPreset.name : "Preset";
-		if (deleteModalShowImpact) {
-			g.drawString(this.font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 50, UiTheme.TEXT, false);
-		} else {
-			g.drawString(this.font, Component.literal("You have modified this preset."), x + 18, y + 48, UiTheme.TEXT, false);
-			g.drawString(this.font, Component.literal("Are you sure you want to delete " + name + "?"), x + 18, y + 64, UiTheme.TEXT_MUTED, false);
+	void renderMyPresetDragPreview(GuiGraphics g, int mouseY, int nameW) {
+		if (draggingPresetId == null || !dragMoved) return;
+		MyPresetRowLayout layout = myPresetRowLayout();
+		int rowX = layout.rowX();
+		int rowW = layout.rowW();
+		int targetY = myPresetRowTop(Math.max(0, dragTargetIndex));
+		g.fill(rowX + 4, targetY - 2, rowX + rowW - 4, targetY + 1, UiTheme.ACCENT);
+		LabelPreset dragging = null;
+		for (LabelPreset preset : myRows) {
+			if (preset != null && draggingPresetId.equals(preset.id)) {
+				dragging = preset;
+				break;
+			}
 		}
-
-		int labelY = y + 72;
-		if (deleteModalShowImpact) {
-			int countsX = x + 18;
-			int countsY = y + 72;
-			int countsW = modalW - 36;
-			int countsH = 62;
-			g.fill(countsX, countsY, countsX + countsW, countsY + countsH, 0x3A111820);
-			g.renderOutline(countsX, countsY, countsW, countsH, 0x604F5964);
-			g.blit(RenderPipelines.GUI_TEXTURED, GLOBAL_ICON, countsX + 13, countsY + 12, 0.0F, 0.0F, 16, 16, 16, 16, UiTheme.TEXT);
-			g.blit(RenderPipelines.GUI_TEXTURED, DATA_ICON, countsX + 13, countsY + 38, 0.0F, 0.0F, 16, 16, 16, 16, UiTheme.TEXT);
-			g.drawString(this.font, Component.literal("This world: " + formatWaypointCount(deleteModalCounts.currentWorld())), countsX + 40, countsY + 16, UiTheme.TEXT_MUTED, false);
-			g.drawString(this.font, Component.literal("Other saves: " + formatWaypointCount(deleteModalCounts.otherWorlds())), countsX + 40, countsY + 42, UiTheme.TEXT_MUTED, false);
-
-			labelY = y + 152;
-			g.drawString(this.font, Component.literal("Remap these waypoints to:"), x + 18, labelY, UiTheme.TEXT_MUTED, false);
-			renderDeleteReplacementDropdown(g, x + 18, labelY + 18, modalW - 36, 46, mouseX, mouseY);
+		if (dragging == null) return;
+		int y = (int)Math.round(dragCurrentY - MY_PRESET_ROW_H / 2.0);
+		y = Math.max(myPresetRowTop(0), Math.min(panelY + panelH - PAD - BUTTON_H - 30 - MY_PRESET_ROW_H, y));
+		g.fill(rowX, y, rowX + rowW, y + MY_PRESET_ROW_H - 4, UiTheme.ROW_SELECTED_BG);
+		g.renderOutline(rowX, y, rowW, MY_PRESET_ROW_H - 4, UiTheme.ACCENT);
+		String label = LabelPresetStore.displayNameWithState(dragging);
+		if (this.font.width(label) > nameW) {
+			label = this.font.plainSubstrByWidth(label, nameW - this.font.width("...")) + "...";
 		}
-
-		int buttonY = y + modalH - 42;
-		int deleteW = 146;
-		int cancelW = 102;
-		int gap = 10;
-		int deleteX = x + 18;
-		int cancelX = x + modalW - 18 - cancelW;
-		boolean deleteActive = deleteModalCounts.total() <= 0 || deleteModalReplacement != null;
-		renderModalButton(g, deleteX, buttonY, deleteW, 28, "Delete Preset", true, false, deleteActive, mouseX, mouseY);
-		renderModalButton(g, cancelX, buttonY, cancelW, 28, "Cancel", false, false, true, mouseX, mouseY);
-		if (deleteModalShowImpact) {
-			renderDeleteReplacementDropdownMenu(g, x + 18, labelY + 18, modalW - 36, 46, mouseX, mouseY);
+		if (nameW > 0) {
+			g.drawString(this.font, Component.literal(label), layout.nameX(), y + (MY_PRESET_ROW_H - this.font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
 		}
-		g.pose().popMatrix();
 	}
 
 	private boolean handleDeleteModalClick(double mouseX, double mouseY, int button) {
@@ -1059,627 +1049,26 @@ public final class PresetLibraryScreen extends Screen {
 		return true;
 	}
 
-	private void closeDeleteModalDropdown() {
+	void closeDeleteModalDropdown() {
 		if (!deleteModalDropdownOpen) return;
 		deleteModalDropdownOpen = false;
 		deleteModalDropdownClosedAtMs = System.currentTimeMillis();
 	}
 
-	private float deleteDropdownAnimationProgress() {
-		if (deleteModalDropdownOpen) {
-			return smoothAnimationProgress(deleteModalDropdownOpenedAtMs, 150L);
-		}
-		if (deleteModalDropdownClosedAtMs > 0L) {
-			return 1.0F - smoothAnimationProgress(deleteModalDropdownClosedAtMs, 130L);
-		}
-		return 0.0F;
-	}
-
-	private int deleteModalW() {
+	int deleteModalW() {
 		return Math.min(356, panelW - 96);
 	}
 
-	private int deleteModalH() {
+	int deleteModalH() {
 		return deleteModalShowImpact ? 292 : 152;
 	}
 
-	private int deleteModalX() {
+	int deleteModalX() {
 		return (embeddedMode ? modalViewportX : panelX) + ((embeddedMode ? modalViewportW : panelW) - deleteModalW()) / 2;
 	}
 
-	private int deleteModalY() {
+	int deleteModalY() {
 		return (embeddedMode ? modalViewportY : panelY) + ((embeddedMode ? modalViewportH : panelH) - deleteModalH()) / 2;
-	}
-
-	private void renderDeleteReplacementDropdown(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
-		boolean active = !deleteModalReplacements.isEmpty();
-		int bg = active ? 0x3A111820 : 0x24111820;
-		g.fill(x, y, x + w, y + h, bg);
-		g.renderOutline(x, y, w, h, active ? 0x604F5964 : 0x404F5964);
-		if (deleteModalReplacement != null) {
-			renderPresetPreviewBox(g, deleteModalReplacement, x + 1, y + 1, h - 2, h - 2);
-			String label = LabelPresetStore.displayName(deleteModalReplacement);
-			int labelX = x + h + 10;
-			int maxW = Math.max(20, w - h - 34);
-			if (this.font.width(label) > maxW && maxW > this.font.width("...")) {
-				label = this.font.plainSubstrByWidth(label, maxW - this.font.width("...")) + "...";
-			}
-			g.drawString(this.font, Component.literal(label), labelX, y + (h - this.font.lineHeight) / 2, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
-		}
-		drawDownChevron(g, x + w - 18, y + h / 2 - 2, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
-		if (!deleteModalDropdownOpen || !active) return;
-	}
-
-	private void renderDeleteReplacementDropdownMenu(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
-		boolean active = !deleteModalReplacements.isEmpty();
-		float openT = deleteDropdownAnimationProgress();
-		if (openT <= 0.01F || !active) return;
-		int rowH = 46;
-		int maxVisible = Math.min(4, deleteModalReplacements.size());
-		int menuY = y + h + 3;
-		int menuH = maxVisible * rowH;
-		int maxScroll = Math.max(0, deleteModalReplacements.size() * rowH - menuH);
-		deleteModalDropdownScroll = Mth.clamp(deleteModalDropdownScroll, 0.0, maxScroll);
-		int visibleH = Math.max(1, (int)Math.round(menuH * openT));
-		g.fill(x, menuY, x + w, menuY + visibleH, 0xF011161C);
-		g.renderOutline(x, menuY, w, visibleH, 0x90606A75);
-		g.enableScissor(x, menuY, x + w, menuY + visibleH);
-		int start = Math.max(0, (int)(deleteModalDropdownScroll / rowH));
-		int offset = -(int)Math.round(deleteModalDropdownScroll - start * rowH);
-		for (int i = start; i < deleteModalReplacements.size(); i++) {
-			LabelPreset preset = deleteModalReplacements.get(i);
-			int rowY = menuY + offset + (i - start) * rowH;
-			if (rowY >= menuY + menuH) break;
-			if (rowY + rowH <= menuY) continue;
-			boolean hovered = deleteModalDropdownOpen && mouseX >= x && mouseX <= x + w && mouseY >= Math.max(menuY, rowY) && mouseY <= Math.min(menuY + visibleH, rowY + rowH);
-			g.fill(x + 1, rowY + 1, x + w - 1, rowY + rowH - 1, hovered ? 0x4A202831 : 0x00111111);
-			renderPresetPreviewBox(g, preset, x + 1, rowY + 1, rowH - 2, rowH - 2);
-			String label = LabelPresetStore.displayName(preset);
-			int maxW = Math.max(20, w - rowH - 14);
-			if (this.font.width(label) > maxW && maxW > this.font.width("...")) {
-				label = this.font.plainSubstrByWidth(label, maxW - this.font.width("...")) + "...";
-			}
-			g.drawString(this.font, Component.literal(label), x + rowH + 10, rowY + (rowH - this.font.lineHeight) / 2, UiTheme.TEXT, false);
-		}
-		if (maxScroll > 0) {
-			int trackX = x + w - 5;
-			int thumbH = Math.max(18, (int)Math.round(menuH * (menuH / (double)(deleteModalReplacements.size() * rowH))));
-			int travel = Math.max(1, menuH - thumbH);
-			int thumbY = menuY + (int)Math.round((deleteModalDropdownScroll / maxScroll) * travel);
-			g.fill(trackX, menuY + 2, trackX + 2, menuY + visibleH - 2, 0x50353D48);
-			g.fill(trackX, thumbY, trackX + 2, Math.min(menuY + visibleH, thumbY + thumbH), 0xB0AEB8C4);
-		}
-		g.disableScissor();
-	}
-
-	private void renderModalButton(GuiGraphics g, int x, int y, int w, int h, String label, boolean danger, boolean active, int mouseX, int mouseY) {
-		renderModalButton(g, x, y, w, h, label, danger, false, active, mouseX, mouseY);
-	}
-
-	private void renderModalButton(GuiGraphics g, int x, int y, int w, int h, String label, boolean danger, boolean primary, boolean active, int mouseX, int mouseY) {
-		boolean hovered = active && mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-		int bg = !active
-			? UiTheme.CONTROL_BG_DISABLED
-			: danger
-				? (hovered ? 0x60401C1C : 0x40241111)
-				: primary
-					? (hovered ? 0xC03575D8 : 0xAA1F4D8D)
-					: (hovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG);
-		int border = danger
-			? (active ? 0xFFFF5555 : 0xB0AA3333)
-			: primary
-				? (active ? UiTheme.ACCENT : UiTheme.CONTROL_BORDER)
-				: (hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
-		int color = danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D) : (active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
-		g.fill(x, y, x + w, y + h, bg);
-		g.renderOutline(x, y, w, h, border);
-		if (danger) {
-			int iconSize = 16;
-			int gap = 8;
-			int groupW = iconSize + gap + this.font.width(label);
-			int groupX = x + (w - groupW) / 2;
-			g.blit(RenderPipelines.GUI_TEXTURED, DELETE_ICON, groupX, y + (h - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, color);
-			g.drawString(this.font, Component.literal(label), groupX + iconSize + gap, y + (h - this.font.lineHeight) / 2 + 1, color, false);
-		} else {
-			g.drawCenteredString(this.font, Component.literal(label), x + w / 2, y + (h - this.font.lineHeight) / 2 + 1, color);
-		}
-	}
-
-	private void renderImportOpenButton(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
-		boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-		int bg = hovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG;
-		int border = hovered ? UiTheme.ACCENT : UiTheme.CONTROL_BORDER_HOVER;
-		g.fill(x, y, x + w, y + h, bg);
-		g.renderOutline(x, y, w, h, border);
-		int iconSize = 16;
-		String label = "Open File...";
-		int gap = 7;
-		int groupW = iconSize + gap + this.font.width(label);
-		int groupX = x + (w - groupW) / 2;
-		int iconY = y + (h - iconSize) / 2;
-		g.blit(RenderPipelines.GUI_TEXTURED, FOLDER_OPEN_ICON, groupX, iconY, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, 0xFFE8EEF6);
-		g.drawString(this.font, Component.literal(label), groupX + iconSize + gap, y + (h - this.font.lineHeight) / 2 + 1, UiTheme.TEXT, false);
-	}
-
-	private static void drawDashedOutline(GuiGraphics g, int x, int y, int w, int h, int color) {
-		int dash = 5;
-		int gap = 4;
-		for (int px = x; px < x + w; px += dash + gap) {
-			g.fill(px, y, Math.min(px + dash, x + w), y + 1, color);
-			g.fill(px, y + h - 1, Math.min(px + dash, x + w), y + h, color);
-		}
-		for (int py = y; py < y + h; py += dash + gap) {
-			g.fill(x, py, x + 1, Math.min(py + dash, y + h), color);
-			g.fill(x + w - 1, py, x + w, Math.min(py + dash, y + h), color);
-		}
-	}
-
-	private void drawModalCloseX(GuiGraphics g, int x, int y, int mouseX, int mouseY) {
-		int color = mouseX >= x - 6 && mouseX <= x + 14 && mouseY >= y - 6 && mouseY <= y + 14 ? 0xFFFFFFFF : UiTheme.TEXT_MUTED;
-		g.pose().pushMatrix();
-		g.pose().translate(x, y);
-		for (int i = 0; i < 13; i++) {
-			g.fill(i, i, i + 2, i + 2, color);
-			g.fill(12 - i, i, 14 - i, i + 2, color);
-		}
-		g.pose().popMatrix();
-	}
-
-	private static void drawDownChevron(GuiGraphics g, int x, int y, int color) {
-		g.fill(x, y, x + 10, y + 2, color);
-		g.fill(x + 2, y + 2, x + 8, y + 4, color);
-		g.fill(x + 4, y + 4, x + 6, y + 6, color);
-	}
-
-	private static String formatWaypointCount(int count) {
-		return count + " waypoint" + (count == 1 ? "" : "s");
-	}
-
-	private static float smoothAnimationProgress(long startedAtMs, long durationMs) {
-		if (!UiAnimations.enabled()) return 1.0F;
-		if (startedAtMs <= 0L || durationMs <= 0L) return 1.0F;
-		float t = (System.currentTimeMillis() - startedAtMs) / (float)durationMs;
-		t = Mth.clamp(t, 0.0F, 1.0F);
-		return t * t * (3.0F - 2.0F * t);
-	}
-
-	private void renderDragDots(GuiGraphics g, int x, int y, int color) {
-		for (int row = 0; row < 3; row++) {
-			for (int col = 0; col < 2; col++) {
-				int px = x + col * 8;
-				int py = y + row * 8;
-				g.fill(px, py, px + 4, py + 4, color);
-			}
-		}
-	}
-
-	private void renderCreateFromNameField(GuiGraphics g) {
-		int fieldW = createNameFieldW();
-		int fieldX = createNameFieldX(fieldW);
-		int fieldY = createNameFieldY();
-		g.drawString(this.font, Component.literal("Preset name"), fieldX, fieldY - 14, UiTheme.TEXT_SUBTLE, false);
-		String current = createNameBox != null ? createNameBox.getValue() : presetNameDraft;
-		String count = (current != null ? current.length() : 0) + "/32";
-		g.drawString(this.font, Component.literal(count), fieldX + fieldW + 8, fieldY + 6, UiTheme.TEXT_MUTED, false);
-		if (validationError != null && !validationError.isBlank()) {
-			g.drawString(this.font, Component.literal(validationError), fieldX, fieldY + NAME_FIELD_H + 6, 0xFFFF8A8A, false);
-		}
-	}
-
-	private void renderBuiltInPresetCard(
-		GuiGraphics g,
-		BuiltInPresets.Definition def,
-		int x,
-		int y,
-		int w,
-		int h,
-		boolean selected,
-		boolean hovered
-	) {
-		int bg = selected ? 0x5A111B29 : (hovered ? 0x4A202831 : 0x3813171B);
-		int border = selected ? UiTheme.ACCENT : (hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
-		g.fill(x, y, x + w, y + h, bg);
-		g.renderOutline(x, y, w, h, border);
-		int previewH = Math.max(58, h - 44);
-		renderChecker(g, x + 1, y + 1, w - 2, previewH, 8);
-		renderBuiltInPresetPreview(g, def, x + 8, y + 10, w - 16, Math.max(34, previewH - 14));
-		String label = def != null ? def.displayName() : "";
-		int maxLabelW = Math.max(20, w - 14);
-		if (this.font.width(label) > maxLabelW && maxLabelW > this.font.width("...")) {
-			label = this.font.plainSubstrByWidth(label, maxLabelW - this.font.width("...")) + "...";
-		}
-		g.drawCenteredString(this.font, Component.literal(label), x + w / 2, y + h - 22, selected ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
-	}
-
-	private void renderSelectedBuiltInPanel(GuiGraphics g, int x, int y, int w, int h) {
-		BuiltInPresets.Definition def = selectedBuiltIn;
-		g.fill(x, y, x + w, y + h, 0x4213171B);
-		g.renderOutline(x, y, w, h, 0x604F5964);
-		int iconX = x + 24;
-		int iconY = y + 19;
-		drawSparkIcon(g, iconX, iconY, UiTheme.TEXT);
-		String title = def != null ? def.displayName() : "Select a preset";
-		int textX = x + 68;
-		drawScaledString(g, title, textX, y + 13, 1.18F, UiTheme.TEXT);
-		g.drawString(this.font, Component.literal(descriptionForBuiltIn(def)), textX, y + 33, UiTheme.TEXT_MUTED, false);
-	}
-
-	private void renderBuiltInPresetPreview(GuiGraphics g, BuiltInPresets.Definition def, int x, int y, int w, int h) {
-		if (def == null) return;
-		LabelComposition comp = def.factory().get();
-		LabelGlobals globals = def.globalsFactory().get();
-		renderPresetPreviewFit(g, comp, globals, x, y, w, h, 50);
-	}
-
-	private void renderPresetPreviewFit(GuiGraphics g, LabelComposition comp, LabelGlobals globals, int x, int y, int w, int h, int distanceBlocks) {
-		if (comp == null || w <= 0 || h <= 0) return;
-		ModConfig cfg = wWaypointsClient.getConfig();
-		if (cfg == null) return;
-		createPreviewWaypoint.setName("wWaypoint");
-		createPreviewWaypoint.setColor(globals != null ? globals.previewColorRgb : 0x4CAEFF);
-		createPreviewWaypoint.setIconId("minecraft:grass_block");
-		createPreviewWaypoint.setLabelType(Waypoint.LabelType.STYLIST);
-		createPreviewWaypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-		createPreviewWaypoint.setLabelGlobals(globals);
-		WaypointOverlayLabelRenderer.CompositionLayout layout = WaypointOverlayLabelRenderer.layoutLabelComposition(this.font, cfg, comp, createPreviewWaypoint, distanceBlocks);
-		float minX = Float.POSITIVE_INFINITY;
-		float minY = Float.POSITIVE_INFINITY;
-		float maxX = Float.NEGATIVE_INFINITY;
-		float maxY = Float.NEGATIVE_INFINITY;
-		if (layout != null) {
-			for (WaypointOverlayLabelRenderer.CompositionElementLayout element : layout.elements) {
-				if (element == null) continue;
-				if (element.bgRect != null) {
-					minX = Math.min(minX, element.bgRect.x);
-					minY = Math.min(minY, element.bgRect.y);
-					maxX = Math.max(maxX, element.bgRect.right());
-					maxY = Math.max(maxY, element.bgRect.bottom());
-				}
-				if (element.contentRect != null) {
-					minX = Math.min(minX, element.contentRect.x);
-					minY = Math.min(minY, element.contentRect.y);
-					maxX = Math.max(maxX, element.contentRect.right());
-					maxY = Math.max(maxY, element.contentRect.bottom());
-				}
-			}
-		}
-		if (!Float.isFinite(minX) || !Float.isFinite(minY) || !Float.isFinite(maxX) || !Float.isFinite(maxY)) {
-			minX = -12.0F;
-			minY = -12.0F;
-			maxX = 12.0F;
-			maxY = 12.0F;
-		}
-		float boundsW = Math.max(1.0F, maxX - minX);
-		float boundsH = Math.max(1.0F, maxY - minY);
-		float fit = Math.min(w / boundsW, h / boundsH);
-		fit = Mth.clamp(fit, 0.22F, 3.0F);
-		float cx = (minX + maxX) * 0.5F;
-		float cy = (minY + maxY) * 0.5F;
-		g.pose().pushMatrix();
-		g.pose().translate(x + w / 2.0F, y + h / 2.0F);
-		g.pose().scale(fit, fit);
-		WaypointOverlayLabelRenderer.renderCompositionPreview(g, this.font, this.minecraft, cfg, comp, createPreviewWaypoint, -cx, -cy, distanceBlocks, 1.0F);
-		g.pose().popMatrix();
-	}
-
-	private void drawScaledString(GuiGraphics g, String text, int x, int y, float scale, int color) {
-		if (text == null || text.isBlank()) return;
-		float s = Math.max(0.5F, scale);
-		g.pose().pushMatrix();
-		g.pose().translate(x, y);
-		g.pose().scale(s, s);
-		g.drawString(this.font, Component.literal(text), 0, 0, color, false);
-		g.pose().popMatrix();
-	}
-
-	private static void renderChecker(GuiGraphics g, int x, int y, int w, int h, int tile) {
-		if (w <= 0 || h <= 0) return;
-		int t = Math.max(4, tile);
-		for (int yy = y; yy < y + h; yy += t) {
-			for (int xx = x; xx < x + w; xx += t) {
-				boolean alt = ((xx - x) / t + (yy - y) / t & 1) == 0;
-				g.fill(xx, yy, Math.min(x + w, xx + t), Math.min(y + h, yy + t), alt ? 0x38363F47 : 0x302C343C);
-			}
-		}
-	}
-
-	private static void drawSparkIcon(GuiGraphics g, int x, int y, int color) {
-		g.fill(x + 6, y, x + 8, y + 14, color);
-		g.fill(x, y + 6, x + 14, y + 8, color);
-		g.fill(x + 18, y + 2, x + 20, y + 10, color);
-		g.fill(x + 15, y + 5, x + 23, y + 7, color);
-		g.fill(x + 13, y + 14, x + 15, y + 20, color);
-		g.fill(x + 11, y + 16, x + 17, y + 18, color);
-	}
-
-	private static String descriptionForBuiltIn(BuiltInPresets.Definition def) {
-		if (def == null) return "Choose a built-in preset to continue.";
-		return switch (def.builtInId()) {
-			case "builtin.icon" -> "Displays an icon above the distance label.";
-			case "builtin.text" -> "Displays waypoint text above the distance label.";
-			case "builtin.icon_colored" -> "Displays a colored icon above the distance label.";
-			case "builtin.text_colored" -> "Displays colored waypoint text above the distance label.";
-			case "builtin.simple" -> "Displays a compact simple marker style.";
-			default -> "Uses this built-in preset as a starting point.";
-		};
-	}
-
-	private String titleText() {
-		return "Waypoint Presets";
-	}
-
-	private void renderStatus(GuiGraphics g) {
-		if (!hasActiveStatus()) {
-			return;
-		}
-		int x = panelX + PAD;
-		int y = myPresetFooterTextY();
-		int maxW = Math.max(40, panelW - PAD * 2 - 292);
-		String s = statusMessage;
-		if (this.font.width(s) > maxW && maxW > this.font.width("...")) {
-			s = this.font.plainSubstrByWidth(s, maxW - this.font.width("...")) + "...";
-		}
-		g.drawString(this.font, Component.literal(s), x, y, statusColor, false);
-	}
-
-	private void renderMyPresetSubtitle(GuiGraphics g) {
-		int contentX = panelX + PAD + 8;
-		int subtitleY = panelY + HEADER_H + 18;
-		g.drawString(this.font, Component.literal("Manage, reorder, and share your waypoint presets."), contentX, subtitleY, UiTheme.TEXT_MUTED, false);
-	}
-
-	private void renderMyPresetFooterHint(GuiGraphics g) {
-		if (hasActiveStatus()) return;
-		int contentX = panelX + PAD + 8;
-		String hint = "Drag and drop to reorder presets.";
-		int doneW = 80;
-		int createW = 104;
-		int importW = 88;
-		int gap = 7;
-		int actionLeft = panelX + panelW - PAD - doneW - gap - createW - gap - importW;
-		int maxHintW = Math.max(40, actionLeft - contentX - 14);
-		if (this.font.width(hint) > maxHintW && maxHintW > this.font.width("...")) {
-			hint = this.font.plainSubstrByWidth(hint, maxHintW - this.font.width("...")) + "...";
-		}
-		g.drawString(this.font, Component.literal(hint), contentX, myPresetFooterTextY(), UiTheme.TEXT_MUTED, false);
-	}
-
-	private void renderMyPresetReservedZoneCovers(GuiGraphics g) {
-		int fill = 0xF00B0D10;
-		int left = panelX + 1;
-		int right = panelX + panelW - 1;
-		g.fill(left, panelY + HEADER_H, right, myPresetRowsTop(), fill);
-		g.fill(left, myPresetRowsBottom(), right, panelY + panelH - 1, fill);
-		renderMyPresetSubtitle(g);
-		if (hasActiveStatus()) {
-			renderStatus(g);
-		} else {
-			renderMyPresetFooterHint(g);
-		}
-	}
-
-	private boolean hasActiveStatus() {
-		return statusMessage != null && !statusMessage.isBlank() && System.currentTimeMillis() <= statusMessageUntilMs;
-	}
-
-	private int myPresetFooterTextY() {
-		return panelY + panelH - PAD - MY_PRESET_FOOTER_BUTTON_H - 15;
-	}
-
-	private BuiltInPresets.Definition builtInAt(double mouseX, double mouseY) {
-		if (builtInRows.isEmpty()) return null;
-		int count = builtInRows.size();
-		int gap = 12;
-		int cardTop = createCardTop();
-		int detailsH = 58;
-		int detailsY = createDetailsY();
-		int availableW = createModalW() - 48;
-		int cardW = Math.max(104, Math.min(132, (availableW - gap * (count - 1)) / count));
-		int totalW = cardW * count + gap * (count - 1);
-		int cardX = createModalX() + (createModalW() - totalW) / 2;
-		int cardH = Math.max(110, Math.min(150, detailsY - cardTop - 26));
-		for (int i = 0; i < builtInRows.size(); i++) {
-			int x = cardX + i * (cardW + gap);
-			if (mouseX >= x && mouseX <= x + cardW && mouseY >= cardTop && mouseY <= cardTop + cardH) {
-				return builtInRows.get(i);
-			}
-		}
-		return null;
-	}
-
-	private int myPresetNameIndexAt(double mouseX, double mouseY) {
-		if (mouseY < myPresetRowsTop() || mouseY > myPresetRowsBottom()) return -1;
-		MyPresetRowLayout layout = myPresetRowLayout();
-		if (mouseX < layout.nameX - 8 || mouseX > layout.nameRight + 8) return -1;
-		for (int i = 0; i < myRows.size(); i++) {
-			LabelPreset preset = myRows.get(i);
-			int visualIndex = visualMyPresetIndex(i, preset);
-			int targetY = myPresetRowTop(visualIndex);
-			int rowY = (int)Math.round(myPresetAnimatedRows.getOrDefault(preset != null && preset.id != null ? preset.id : "", (double)targetY));
-			if (mouseY >= rowY && mouseY <= rowY + MY_PRESET_ROW_H - 4) {
-				return i;
-			}
-		}
-		return -1;
-	}
-
-	private int myPresetDragHandleIndexAt(double mouseX, double mouseY) {
-		if (mouseY < myPresetRowsTop() || mouseY > myPresetRowsBottom()) return -1;
-		MyPresetRowLayout layout = myPresetRowLayout();
-		int handleRight = layout.previewX + layout.previewSize + 8;
-		if (mouseX < layout.rowX || mouseX > handleRight) return -1;
-		for (int i = 0; i < myRows.size(); i++) {
-			LabelPreset preset = myRows.get(i);
-			int visualIndex = visualMyPresetIndex(i, preset);
-			int targetY = myPresetRowTop(visualIndex);
-			int rowY = (int)Math.round(myPresetAnimatedRows.getOrDefault(preset != null && preset.id != null ? preset.id : "", (double)targetY));
-			if (mouseY >= rowY && mouseY <= rowY + MY_PRESET_ROW_H - 4) {
-				return i;
-			}
-		}
-		return -1;
-	}
-
-	private int myPresetRowTop(int index) {
-		return myPresetRowsTop() + index * MY_PRESET_ROW_H - (int)Math.round(myPresetsScroll);
-	}
-
-	private int visualMyPresetIndex(int index, LabelPreset preset) {
-		if (!dragMoved || draggingPresetId == null || dragStartIndex < 0 || dragTargetIndex < 0) {
-			return index;
-		}
-		if (preset != null && draggingPresetId.equals(preset.id)) {
-			return dragTargetIndex;
-		}
-		if (dragTargetIndex > dragStartIndex && index > dragStartIndex && index <= dragTargetIndex) {
-			return index - 1;
-		}
-		if (dragTargetIndex < dragStartIndex && index >= dragTargetIndex && index < dragStartIndex) {
-			return index + 1;
-		}
-		return index;
-	}
-
-	private int myPresetRowsTop() {
-		return panelY + HEADER_H + 42;
-	}
-
-	private int myPresetRowsBottom() {
-		return panelY + panelH - PAD - MY_PRESET_FOOTER_BUTTON_H - 30;
-	}
-
-	private double myPresetMaxScroll() {
-		int viewportH = Math.max(1, myPresetRowsBottom() - myPresetRowsTop());
-		int contentH = Math.max(0, myRows.size() * MY_PRESET_ROW_H);
-		return Math.max(0, contentH - viewportH);
-	}
-
-	private double animatedMyPresetRowY(LabelPreset preset, int targetY) {
-		if (preset == null || preset.id == null) {
-			return targetY;
-		}
-		if (!UiAnimations.enabled()) {
-			myPresetAnimatedRows.put(preset.id, (double)targetY);
-			return targetY;
-		}
-		double current = myPresetAnimatedRows.getOrDefault(preset.id, (double)targetY);
-		double alpha = 0.14;
-		double next = current + ((double)targetY - current) * alpha;
-		if (Math.abs(next - targetY) < 0.35) {
-			next = targetY;
-		}
-		myPresetAnimatedRows.put(preset.id, next);
-		return next;
-	}
-
-	private void pruneMyPresetAnimations() {
-		Set<String> ids = new HashSet<>();
-		for (LabelPreset preset : myRows) {
-			if (preset != null && preset.id != null) ids.add(preset.id);
-		}
-		myPresetAnimatedRows.keySet().removeIf(id -> !ids.contains(id));
-	}
-
-	private void renderMyPresetScrollbar(GuiGraphics g, int rowsTop, int rowsBottom) {
-		double maxScroll = myPresetMaxScroll();
-		if (maxScroll <= 0.5) return;
-		int trackX = myPresetScrollbarTrackX();
-		int trackY = rowsTop;
-		int trackH = myPresetScrollbarTrackH();
-		int thumbH = myPresetScrollbarThumbH();
-		int thumbY = myPresetScrollbarThumbY();
-		g.fill(trackX, trackY, trackX + 4, trackY + trackH, 0x301D232A);
-		g.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, draggingMyPresetScrollbar ? 0xFFE5EDF7 : 0xAA7A8490);
-	}
-
-	private int myPresetScrollbarTrackX() {
-		return panelX + panelW - PAD - 6;
-	}
-
-	private int myPresetScrollbarTrackH() {
-		return Math.max(24, myPresetRowsBottom() - myPresetRowsTop());
-	}
-
-	private int myPresetScrollbarThumbH() {
-		int trackH = myPresetScrollbarTrackH();
-		int contentH = Math.max(1, myRows.size() * MY_PRESET_ROW_H);
-		return Math.max(24, (int)Math.round(trackH * (trackH / (double)contentH)));
-	}
-
-	private int myPresetScrollbarThumbY() {
-		double maxScroll = myPresetMaxScroll();
-		int trackY = myPresetRowsTop();
-		int trackH = myPresetScrollbarTrackH();
-		int thumbH = myPresetScrollbarThumbH();
-		int thumbTravel = Math.max(1, trackH - thumbH);
-		return trackY + (int)Math.round((maxScroll <= 0.5 ? 0.0 : myPresetsScroll / maxScroll) * thumbTravel);
-	}
-
-	private void scrollMyPresetsToThumb(double thumbY) {
-		double maxScroll = myPresetMaxScroll();
-		if (maxScroll <= 0.5) return;
-		int trackY = myPresetRowsTop();
-		int trackH = myPresetScrollbarTrackH();
-		int thumbH = myPresetScrollbarThumbH();
-		int thumbTravel = Math.max(1, trackH - thumbH);
-		double clampedThumbY = Mth.clamp(thumbY, trackY, trackY + thumbTravel);
-		myPresetsScroll = Mth.clamp(((clampedThumbY - trackY) / thumbTravel) * maxScroll, 0.0, maxScroll);
-	}
-
-	private void updateMyPresetRowWidgetPositions() {
-		if (activeView != View.MY_PRESETS || myPresetRowWidgets.isEmpty()) return;
-		int rowsTop = myPresetRowsTop();
-		int rowsBottom = myPresetRowsBottom();
-		for (int i = 0; i < myRows.size(); i++) {
-			LabelPreset preset = myRows.get(i);
-			if (preset == null || preset.id == null) continue;
-			List<AbstractWidget> widgets = myPresetRowWidgets.get(preset.id);
-			if (widgets == null || widgets.isEmpty()) continue;
-			boolean dragging = preset.id.equals(draggingPresetId) && dragMoved;
-			int visualIndex = visualMyPresetIndex(i, preset);
-			int targetY = myPresetRowTop(visualIndex);
-			int rowY = (int)Math.round(animatedMyPresetRowY(preset, targetY));
-			boolean intersectsViewport = !dragging && rowY + MY_PRESET_ROW_H - 4 > rowsTop && rowY < rowsBottom;
-			for (AbstractWidget widget : widgets) {
-				if (widget == null) continue;
-				widget.visible = intersectsViewport;
-				if (!intersectsViewport) continue;
-				widget.setY(rowY + (MY_PRESET_ROW_H - widget.getHeight()) / 2);
-				if (widget instanceof PresetActionButton actionButton) {
-					actionButton.setVerticalClip(rowsTop, rowsBottom);
-				} else if (widget instanceof UiTextureButton textureButton) {
-					textureButton.setVerticalClip(rowsTop, rowsBottom);
-				}
-			}
-		}
-	}
-
-	private void renderMyPresetDragPreview(GuiGraphics g, int mouseY, int nameW) {
-		if (draggingPresetId == null || !dragMoved) return;
-		MyPresetRowLayout layout = myPresetRowLayout();
-		int rowX = layout.rowX;
-		int rowW = layout.rowW;
-		int targetY = myPresetRowTop(Math.max(0, dragTargetIndex));
-		g.fill(rowX + 4, targetY - 2, rowX + rowW - 4, targetY + 1, UiTheme.ACCENT);
-		LabelPreset dragging = null;
-		for (LabelPreset preset : myRows) {
-			if (preset != null && draggingPresetId.equals(preset.id)) {
-				dragging = preset;
-				break;
-			}
-		}
-		if (dragging == null) return;
-		int y = (int)Math.round(dragCurrentY - MY_PRESET_ROW_H / 2.0);
-		y = Math.max(myPresetRowTop(0), Math.min(panelY + panelH - PAD - BUTTON_H - 30 - MY_PRESET_ROW_H, y));
-		g.fill(rowX, y, rowX + rowW, y + MY_PRESET_ROW_H - 4, UiTheme.ROW_SELECTED_BG);
-		g.renderOutline(rowX, y, rowW, MY_PRESET_ROW_H - 4, UiTheme.ACCENT);
-		String label = LabelPresetStore.displayNameWithState(dragging);
-		if (this.font.width(label) > nameW) {
-			label = this.font.plainSubstrByWidth(label, nameW - this.font.width("...")) + "...";
-		}
-		if (nameW > 0) {
-			g.drawString(this.font, Component.literal(label), layout.nameX, y + (MY_PRESET_ROW_H - this.font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
-		}
 	}
 
 	@Override
@@ -2039,8 +1428,6 @@ public final class PresetLibraryScreen extends Screen {
 		}
 	}
 
-
-
 	@Override
 	public void onFilesDrop(List<Path> paths) {
 		if (paths == null || paths.isEmpty()) {
@@ -2066,35 +1453,11 @@ public final class PresetLibraryScreen extends Screen {
 		setStatus("Drop a .wpreset file to import.", 0xFFFFC36A);
 	}
 
-
 	private void setStatus(String message, int color) {
 		this.statusMessage = message != null ? message : "";
 		this.statusColor = color;
 		this.statusMessageUntilMs = System.currentTimeMillis() + 4000L;
 	}
-
-	private record MyPresetRowLayout(
-		int rowX,
-		int rowW,
-		int dragX,
-		int previewX,
-		int previewSize,
-		int nameX,
-		int nameRight,
-		int visibilityX,
-		int visibilityW,
-		int editX,
-		int editW,
-		int shareX,
-		int shareW,
-		int deleteX,
-		int deleteW
-	) {
-	}
-
-
-
-
 
 	private final class CreateNameEditBox extends EditBox {
 		private CreateNameEditBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height, Component message) {
@@ -2107,7 +1470,7 @@ public final class PresetLibraryScreen extends Screen {
 				super.renderWidget(g, mouseX, mouseY, partialTick);
 				return;
 			}
-			float modalT = smoothAnimationProgress(createModalOpenedAtMs, 170L);
+			float modalT = PresetLibraryRenderer.smoothAnimationProgress(createModalOpenedAtMs, 170L);
 			float scale = 0.96F + 0.04F * modalT;
 			int cx = createModalX() + createModalW() / 2;
 			int cy = createModalY() + createModalH() / 2;
@@ -2119,7 +1482,6 @@ public final class PresetLibraryScreen extends Screen {
 			g.pose().popMatrix();
 		}
 	}
-
 
 	@Override
 	public boolean isPauseScreen() {

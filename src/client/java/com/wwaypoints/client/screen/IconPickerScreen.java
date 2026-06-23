@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.wWaypointsClient;
 import com.wwaypoints.client.WaypointIcons;
+import com.wwaypoints.client.PinnedItems;
 import com.wwaypoints.client.UiScale;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
@@ -405,14 +406,7 @@ public final class IconPickerScreen extends Screen {
 	}
 
 	private int zoomMenuIndexAt(double mx, double my) {
-		if (!zoomMenuOpen) return -1;
-		int rowH = 14;
-		int w = zoomMenuWidth();
-		int x0 = zoomButtonRect[0] + zoomButtonRect[2] - w;
-		int y0 = zoomButtonRect[1] + zoomButtonRect[3] + 2;
-		if (mx < x0 || mx > x0 + w) return -1;
-		int idx = (int) Math.floor((my - y0) / rowH);
-		return idx >= 0 && idx < ZOOM_PRESETS.length ? idx : -1;
+		return IconGridLayout.menuIndexAt(mx, my, zoomMenuOpen, zoomButtonRect, zoomMenuWidth(), 14, ZOOM_PRESETS.length);
 	}
 
 	private int zoomMenuWidth() {
@@ -478,15 +472,11 @@ public final class IconPickerScreen extends Screen {
 	}
 
 	private int contextMenuLeft(int w) {
-		int min = panelX + 6;
-		int max = panelX + panelW - w - 6;
-		return Math.min(Math.max(contextX, min), Math.max(min, max));
+		return IconGridLayout.clampPopupX(contextX, w, panelX, panelW);
 	}
 
 	private int contextMenuTop(int h) {
-		int min = panelY + HEADER_H + 4;
-		int max = panelY + panelH - h - 6;
-		return Math.min(Math.max(contextY, min), Math.max(min, max));
+		return IconGridLayout.clampPopupY(contextY, h, panelY, panelH, HEADER_H);
 	}
 
 	private void togglePinned(String id) {
@@ -504,14 +494,7 @@ public final class IconPickerScreen extends Screen {
 			cfg.pinnedBlockIcons = new ArrayList<>();
 		}
 
-		String trimmed = id.trim();
-		boolean wasPinned = cfg.pinnedBlockIcons.removeIf(s -> s != null && s.trim().equals(trimmed));
-		if (!wasPinned) {
-			cfg.pinnedBlockIcons.add(0, trimmed);
-			if (cfg.pinnedBlockIcons.size() > 96) {
-				cfg.pinnedBlockIcons = new ArrayList<>(cfg.pinnedBlockIcons.subList(0, 96));
-			}
-		}
+		PinnedItems.toggle(cfg.pinnedBlockIcons, id, 96);
 		wWaypointsClient.saveConfig();
 		syncPinnedCache();
 	}
@@ -525,21 +508,15 @@ public final class IconPickerScreen extends Screen {
 	}
 
 	private boolean isMouseOverGrid(double mouseX, double mouseY) {
-		return mouseX >= gridX && mouseX <= (gridX + gridW) && mouseY >= gridY && mouseY <= (gridY + gridH);
+		return IconGridLayout.contains(mouseX, mouseY, gridX, gridY, gridW, gridH);
 	}
 
 	private int rowsTotal() {
-		return (cells.size() + cols - 1) / cols;
+		return IconGridLayout.rowCount(cells.size(), cols);
 	}
 
 	private int indexAt(double mouseX, double mouseY) {
-		int col = (int) ((mouseX - gridX) / cell);
-		int row = (int) ((mouseY - gridY) / cell);
-		if (col < 0 || col >= cols || row < 0 || row >= visibleRows) {
-			return -1;
-		}
-		int globalRow = scrollRow + row;
-		return globalRow * cols + col;
+		return IconGridLayout.indexAt(mouseX, mouseY, gridX, gridY, cell, cols, visibleRows, scrollRow);
 	}
 
 	@Override
@@ -608,18 +585,7 @@ public final class IconPickerScreen extends Screen {
 		guiGraphics.disableScissor();
 
 		// Scrollbar
-		int rows = rowsTotal();
-		if (rows > visibleRows) {
-			int trackX = gridX + gridW + 3;
-			int trackY0 = gridY;
-			int trackY1 = gridY + gridH;
-			int trackH = trackY1 - trackY0;
-			int thumbH = Math.max(18, (int) Math.round((double) visibleRows / (double) rows * trackH));
-			int maxRow = Math.max(1, rows - visibleRows);
-			int thumbY = trackY0 + (int) Math.round((scrollRow / (double) maxRow) * (trackH - thumbH));
-			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
-			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
-		}
+		IconGridLayout.renderScrollbar(guiGraphics, rowsTotal(), visibleRows, scrollRow, gridX, gridY, gridW, gridH);
 
 		// Hover tooltip
 		if (!overContext && hoverIdx >= 0 && hoverIdx < cells.size()) {

@@ -509,8 +509,18 @@ public class ConfigStorage {
 			return false;
 		}
 		JsonObject obj = root.getAsJsonObject();
-		boolean shouldSave = false;
+		boolean shouldSave = applyLegacyGeneralDefaults(obj, cfg);
+		shouldSave |= applyLegacyWaypointDefaults(obj, cfg);
+		shouldSave |= sanitizeColorRules(cfg);
+		sanitizeNewFields(cfg);
+		shouldSave |= captureLegacyFovBaseline(obj, cfg);
+		migrateLegacyLabelLayout(obj, cfg);
+		migrateLegacyWorldMarkerMode(obj, cfg);
+		return shouldSave;
+	}
 
+	private static boolean applyLegacyGeneralDefaults(JsonObject obj, ModConfig cfg) {
+		boolean shouldSave = false;
 		// Migration: Random Colors boolean -> RandomColorsMode enum.
 		if (!obj.has("randomColorsMode")) {
 			if (obj.has("randomColors")) {
@@ -554,7 +564,11 @@ public class ConfigStorage {
 			cfg.hopliteAutoPickAppearance.iconId = WaypointIcons.AUTOPICK_ICON_ID;
 			shouldSave = true;
 		}
+		return shouldSave;
+	}
 
+	private static boolean applyLegacyWaypointDefaults(JsonObject obj, ModConfig cfg) {
+		boolean shouldSave = false;
 		// Migration: pre-defaults configs -> Defaults page structs.
 		if (!obj.has("singleWaypointDefaults")) {
 			ModConfig.TypeDefaults d = new ModConfig.TypeDefaults();
@@ -616,13 +630,10 @@ public class ConfigStorage {
 			cfg.perWaypointEditor = new ModConfig.PerWaypointEditorCustomization();
 			shouldSave = true;
 		}
+		return shouldSave;
+	}
 
-		// Sanitize: remove INHERIT color rule (no longer used).
-		if (sanitizeColorRules(cfg)) {
-			shouldSave = true;
-		}
-		sanitizeNewFields(cfg);
-
+	private static boolean captureLegacyFovBaseline(JsonObject obj, ModConfig cfg) {
 		// Zoom With FOV baseline: if Zoom With FOV is already ON but baseline is missing (older configs),
 		// capture the user's normal FOV setting once and persist it.
 		if (cfg.ignoreFov && !obj.has("ignoreFovBaselineDeg")) {
@@ -632,13 +643,16 @@ public class ConfigStorage {
 					float v = (float) mc.options.fov().get();
 					if (Float.isFinite(v)) {
 						cfg.ignoreFovBaselineDeg = v;
-						shouldSave = true;
+						return true;
 					}
 				}
 			} catch (Throwable ignored) {
 			}
 		}
+		return false;
+	}
 
+	private static void migrateLegacyLabelLayout(JsonObject obj, ModConfig cfg) {
 		// Migration: older configs stored label sizing in debugLabel fields. If the new field is missing, carry it over.
 		// Migration: older configs used a "labelSizePixels" scalar. Map it into iconScale if iconScale is missing.
 		if (!obj.has("iconScale")) {
@@ -693,7 +707,9 @@ public class ConfigStorage {
 			} catch (Exception ignored) {
 			}
 		}
+	}
 
+	private static void migrateLegacyWorldMarkerMode(JsonObject obj, ModConfig cfg) {
 		// Legacy: worldMarkersEnabled boolean (replaced by waypointRenderMode).
 		if (cfg.waypointRenderMode == null && obj.has("worldMarkersEnabled")) {
 			try {
@@ -702,15 +718,20 @@ public class ConfigStorage {
 			} catch (Exception ignored) {
 			}
 		}
-
-		return shouldSave;
 	}
 
 	private static void migrateLabelDefaults(ModConfig cfg) {
 		if (cfg == null) {
 			return;
 		}
+		migrateBasicLabelDefaults(cfg);
+		migrateLabelAppearanceDefaults(cfg);
+		migrateLabelFadeAndScaleDefaults(cfg);
+		migrateAnchorSizeDefaults(cfg);
+		migrateTextShadowDefaults(cfg);
+	}
 
+	private static void migrateBasicLabelDefaults(ModConfig cfg) {
 		if (cfg.pinnedBlockIcons == null) {
 			cfg.pinnedBlockIcons = new java.util.ArrayList<>();
 		}
@@ -762,7 +783,9 @@ public class ConfigStorage {
 		if (cfg.waypointFadeOutRange < 0.5f || cfg.waypointFadeOutRange > 5.0f) {
 			cfg.waypointFadeOutRange = 1.5f;
 		}
+	}
 
+	private static void migrateLabelAppearanceDefaults(ModConfig cfg) {
 		// If the user previously tuned DEBUG LABELS, carry those values into the new non-debug label settings.
 		if (cfg.labelBgPad < 0.0f || (cfg.labelBgPad == 0.0f && cfg.debugLabelBgPad > 0.0f)) {
 			cfg.labelBgPad = cfg.debugLabelBgPad > 0.0f ? cfg.debugLabelBgPad : 1.0f;
@@ -827,7 +850,9 @@ public class ConfigStorage {
 			}
 			cfg.colorLabels = false;
 		}
+	}
 
+	private static void migrateLabelFadeAndScaleDefaults(ModConfig cfg) {
 		if (!Float.isFinite(cfg.labelFadeOutRange) || cfg.labelFadeOutRange < 0.0f || cfg.labelFadeOutRange > 1000.0f) {
 			cfg.labelFadeOutRange = 1.0f;
 		}
@@ -872,6 +897,9 @@ public class ConfigStorage {
 		if (!Double.isFinite(cfg.labelMinScaleFraction) || cfg.labelMinScaleFraction < 0.0 || cfg.labelMinScaleFraction > 1.0) {
 			cfg.labelMinScaleFraction = 0.5;
 		}
+	}
+
+	private static void migrateAnchorSizeDefaults(ModConfig cfg) {
 		if (cfg.universalAnchorSizes == null || cfg.universalAnchorSizes.length != 7) {
 			cfg.universalAnchorSizes = new int[]{100, 50, 30, 20, 15, 10, 10};
 		}
@@ -902,7 +930,9 @@ public class ConfigStorage {
 		if (!Float.isFinite(cfg.ignoreFovBaselineDeg) || cfg.ignoreFovBaselineDeg < 10.0f || cfg.ignoreFovBaselineDeg > 170.0f) {
 			cfg.ignoreFovBaselineDeg = 70.0f;
 		}
+	}
 
+	private static void migrateTextShadowDefaults(ModConfig cfg) {
 		// Text shadow defaults (new in 0.0.3+). Use wrappers so we can detect "missing" vs user choice.
 		if (cfg.labelTextShadow == null) {
 			cfg.labelTextShadow = true;

@@ -186,49 +186,7 @@ public final class HopliteAppearanceScreen extends Screen {
 			a.outlineOpacityPercent = 0;
 			a.fillOpacityPercent = 0;
 
-			y += sectionGap;
-			sections.add(new Section(y - 12, "Color"));
-			ModConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : ModConfig.DefaultColorRule.FIXED;
-			if (crValue == ModConfig.DefaultColorRule.INHERIT) {
-				crValue = ModConfig.DefaultColorRule.FIXED;
-			}
-			var colorRule = new UiDropdown<>(0, 0, 10, rowH,
-				List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM),
-				crValue,
-				v -> switch (v) {
-					case FIXED -> "Fixed";
-					case RANDOM -> "Random";
-					case INHERIT -> "Fixed";
-				},
-				v -> {
-					a.colorRule = (v == ModConfig.DefaultColorRule.INHERIT) ? ModConfig.DefaultColorRule.FIXED : v;
-					wWaypointsClient.saveConfig();
-					init();
-				}
-			);
-			y = addSettingRow(y, rowH, gap, labelX, labelW, "Color rule", null, colorRule, controlX, controlW);
-
-			if (crValue == ModConfig.DefaultColorRule.FIXED) {
-				Runnable openPicker = () -> {
-					if (this.minecraft == null) return;
-					this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), a.fixedColorRgb, rgb -> {
-						ModConfig.HopliteAppearance ap = appearance();
-						ap.fixedColorRgb = rgb;
-						wWaypointsClient.saveConfig();
-					}));
-				};
-
-				addRowText(y, labelX, labelW, "Fixed color", null);
-				int sw = Math.min(rowH, 18);
-				int swX = controlX + controlW - sw;
-				int pickW = Math.max(60, controlW - sw - 6);
-				String hex = String.format(Locale.ROOT, "#%06X", a.fixedColorRgb & 0xFFFFFF);
-				UiButton pick = new UiButton(controlX, y, pickW, rowH, Component.literal(hex), openPicker);
-				ColorSwatchButton swatch = new ColorSwatchButton(swX, y + (rowH - sw) / 2, sw, () -> a.fixedColorRgb, openPicker);
-				addRenderableWidget(pick);
-				addRenderableWidget(swatch);
-				y += rowH + gap;
-			}
+			y = addColorSection(y, sectionGap, rowH, gap, labelX, labelW, controlX, controlW, a);
 
 			y += sectionGap;
 			sections.add(new Section(y - 12, "Label"));
@@ -319,49 +277,7 @@ public final class HopliteAppearanceScreen extends Screen {
 				true
 			);
 		} else {
-			y += sectionGap;
-			sections.add(new Section(y - 12, "Color"));
-			ModConfig.DefaultColorRule crValue = a.colorRule != null ? a.colorRule : ModConfig.DefaultColorRule.FIXED;
-			if (crValue == ModConfig.DefaultColorRule.INHERIT) {
-				crValue = ModConfig.DefaultColorRule.FIXED;
-			}
-			var colorRule = new UiDropdown<>(0, 0, 10, rowH,
-				List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM),
-				crValue,
-				v -> switch (v) {
-					case FIXED -> "Fixed";
-					case RANDOM -> "Random";
-					case INHERIT -> "Fixed";
-				},
-				v -> {
-					a.colorRule = (v == ModConfig.DefaultColorRule.INHERIT) ? ModConfig.DefaultColorRule.FIXED : v;
-					wWaypointsClient.saveConfig();
-					init();
-				}
-			);
-			y = addSettingRow(y, rowH, gap, labelX, labelW, "Color rule", null, colorRule, controlX, controlW);
-
-			if (crValue == ModConfig.DefaultColorRule.FIXED) {
-				Runnable openPicker = () -> {
-					if (this.minecraft == null) return;
-					this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), a.fixedColorRgb, rgb -> {
-						ModConfig.HopliteAppearance ap = appearance();
-						ap.fixedColorRgb = rgb;
-						wWaypointsClient.saveConfig();
-					}));
-				};
-
-				addRowText(y, labelX, labelW, "Fixed color", null);
-				int sw = Math.min(rowH, 18);
-				int swX = controlX + controlW - sw;
-				int pickW = Math.max(60, controlW - sw - 6);
-				String hex = String.format(Locale.ROOT, "#%06X", a.fixedColorRgb & 0xFFFFFF);
-				UiButton pick = new UiButton(controlX, y, pickW, rowH, Component.literal(hex), openPicker);
-				ColorSwatchButton swatch = new ColorSwatchButton(swX, y + (rowH - sw) / 2, sw, () -> a.fixedColorRgb, openPicker);
-				addRenderableWidget(pick);
-				addRenderableWidget(swatch);
-				y += rowH + gap;
-			}
+			y = addColorSection(y, sectionGap, rowH, gap, labelX, labelW, controlX, controlW, a);
 
 			y += sectionGap;
 			sections.add(new Section(y - 12, "Label"));
@@ -508,6 +424,66 @@ public final class HopliteAppearanceScreen extends Screen {
 			init();
 		});
 		addRenderableWidget(reset);
+	}
+
+	private int addColorSection(
+		int y,
+		int sectionGap,
+		int rowHeight,
+		int gap,
+		int labelX,
+		int labelWidth,
+		int controlX,
+		int controlWidth,
+		ModConfig.HopliteAppearance appearance
+	) {
+		y += sectionGap;
+		sections.add(new Section(y - 12, "Color"));
+		ModConfig.DefaultColorRule selected = appearance.colorRule != null
+			? appearance.colorRule
+			: ModConfig.DefaultColorRule.FIXED;
+		if (selected == ModConfig.DefaultColorRule.INHERIT) {
+			selected = ModConfig.DefaultColorRule.FIXED;
+		}
+		UiDropdown<ModConfig.DefaultColorRule> colorRule = new UiDropdown<>(0, 0, 10, rowHeight,
+			List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM),
+			selected,
+			value -> value == ModConfig.DefaultColorRule.RANDOM ? "Random" : "Fixed",
+			value -> {
+				appearance.colorRule = value == ModConfig.DefaultColorRule.INHERIT
+					? ModConfig.DefaultColorRule.FIXED
+					: value;
+				wWaypointsClient.saveConfig();
+				init();
+			}
+		);
+		y = addSettingRow(y, rowHeight, gap, labelX, labelWidth, "Color rule", null, colorRule, controlX, controlWidth);
+		if (selected != ModConfig.DefaultColorRule.FIXED) {
+			return y;
+		}
+
+		Runnable openPicker = () -> {
+			if (minecraft == null) return;
+			minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), appearance.fixedColorRgb, rgb -> {
+				ModConfig.HopliteAppearance current = appearance();
+				current.fixedColorRgb = rgb;
+				wWaypointsClient.saveConfig();
+			}));
+		};
+		addRowText(y, labelX, labelWidth, "Fixed color", null);
+		int swatchWidth = Math.min(rowHeight, 18);
+		int swatchX = controlX + controlWidth - swatchWidth;
+		int pickerWidth = Math.max(60, controlWidth - swatchWidth - 6);
+		String hex = String.format(Locale.ROOT, "#%06X", appearance.fixedColorRgb & 0xFFFFFF);
+		addRenderableWidget(new UiButton(controlX, y, pickerWidth, rowHeight, Component.literal(hex), openPicker));
+		addRenderableWidget(new ColorSwatchButton(
+			swatchX,
+			y + (rowHeight - swatchWidth) / 2,
+			swatchWidth,
+			() -> appearance.fixedColorRgb,
+			openPicker
+		));
+		return y + rowHeight + gap;
 	}
 
 	@Override

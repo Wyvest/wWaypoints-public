@@ -295,6 +295,69 @@ tasks.register('buildObfuscatedJarToDownloads') {
 	dependsOn tasks.named('copyObfuscatedJarToDownloads')
 }
 
+tasks.register('codeHealth') {
+	group = "verification"
+	description = "Reports oversized Java files, long methods, legacy names, and repeated code windows."
+	doLast {
+		def javaFiles = fileTree('src') { include '**/*.java' }.files.sort()
+		def duplicateWindows = [:].withDefault { [] }
+		def forbiddenNames = ['Glassy', 'WwSettings', 'WwConfig', 'WwPaths', 'WwSave', 'WwUi']
+
+		javaFiles.each { source ->
+			def lines = source.readLines('UTF-8')
+			def relative = project.relativePath(source)
+			if (lines.size() > 1500) {
+				logger.warn("[code-health] Oversized class: ${relative} has ${lines.size()} lines (target: <= 1500)")
+			}
+			forbiddenNames.each { legacy ->
+				if (lines.any { it.contains(legacy) }) {
+					logger.warn("[code-health] Legacy name '${legacy}' remains in ${relative}")
+				}
+			}
+
+			def methodStart = -1
+			def methodDepth = 0
+			def depth = 0
+			lines.eachWithIndex { line, index ->
+				def trimmed = line.trim()
+				def looksLikeMethod = trimmed ==~ /(?:public|protected|private)\s+.*\([^;]*\)\s*(?:throws\s+[^{]+)?\{/
+				if (methodStart < 0 && looksLikeMethod) {
+					methodStart = index
+					methodDepth = depth
+				}
+				depth += line.count('{') - line.count('}')
+				if (methodStart >= 0 && depth == methodDepth) {
+					def length = index - methodStart + 1
+					if (length > 150) {
+						logger.warn("[code-health] Long method: ${relative}:${methodStart + 1} spans ${length} lines (target: <= 150)")
+					}
+					methodStart = -1
+				}
+			}
+
+			def normalized = lines.collect { it.trim().replaceAll(/\s+/, ' ') }
+			for (int i = 0; i + 11 < normalized.size(); i++) {
+				def window = normalized.subList(i, i + 12)
+				def tokenCount = window.join(' ').split(/\s+/).size()
+				if (tokenCount >= 75 && window.count { !it.isEmpty() } >= 8) {
+					duplicateWindows[window.join('\n')] << "${relative}:${i + 1}"
+				}
+			}
+		}
+
+		duplicateWindows.findAll { key, locations -> locations.collect { it.substring(0, it.lastIndexOf(':')) }.unique().size() > 1 }
+			.entrySet()
+			.take(30)
+			.each { entry ->
+				logger.warn("[code-health] Repeated code window: ${entry.value.join(', ')}")
+			}
+	}
+}
+
+tasks.named('check').configure {
+	dependsOn tasks.named('codeHealth')
+}
+
 // ---- wWaypoints branch guard (auto-added) ----
 // Fails the build if gradle.properties#minecraft_version is not in the set allowed for branch 'mc/1.21.11'.
 def __wwAllowedMcVersions = '1.21.11'.split(',') as Set

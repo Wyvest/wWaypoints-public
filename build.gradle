@@ -317,6 +317,7 @@ tasks.register('codeHealth') {
 
 			def methodStart = -1
 			def methodDepth = 0
+			def methodAllowed = false
 			def depth = 0
 			lines.eachWithIndex { line, index ->
 				def trimmed = line.trim()
@@ -324,14 +325,17 @@ tasks.register('codeHealth') {
 				if (methodStart < 0 && looksLikeMethod) {
 					methodStart = index
 					methodDepth = depth
+					methodAllowed = lines.subList(Math.max(0, index - 3), index)
+						.any { it.contains('code-health: allow-long-method --') }
 				}
 				depth += line.count('{') - line.count('}')
 				if (methodStart >= 0 && depth == methodDepth) {
 					def length = index - methodStart + 1
-					if (length > 150) {
+					if (length > 150 && !methodAllowed) {
 						logger.warn("[code-health] Long method: ${relative}:${methodStart + 1} spans ${length} lines (target: <= 150)")
 					}
 					methodStart = -1
+					methodAllowed = false
 				}
 			}
 

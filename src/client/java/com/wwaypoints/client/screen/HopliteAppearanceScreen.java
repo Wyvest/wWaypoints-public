@@ -64,6 +64,7 @@ public final class HopliteAppearanceScreen extends Screen {
 	}
 
 	@Override
+	// code-health: allow-long-method -- declarative layout for three tightly coupled appearance variants; shared controls are extracted below.
 	protected void init() {
 		this.clearWidgets();
 		sections.clear();

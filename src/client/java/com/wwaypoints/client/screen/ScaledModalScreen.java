@@ -1,0 +1,143 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.UiScale;
+import com.wwaypoints.wWaypointsClient;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * Shared foundation for centered modal screens that use the configured menu scale.
+ */
+abstract class ScaledModalScreen extends Screen {
+	protected static final int DEFAULT_PADDING = 10;
+	protected static final int DEFAULT_BUTTON_HEIGHT = 20;
+
+	protected final Screen parent;
+	protected final int preferredPanelWidth;
+	protected final int preferredPanelHeight;
+	protected final int minimumPanelHeight;
+
+	protected int panelX;
+	protected int panelY;
+	protected int panelWidth;
+	protected int panelHeight;
+	protected int padding = DEFAULT_PADDING;
+	protected int buttonHeight = DEFAULT_BUTTON_HEIGHT;
+	protected float screenScale = 1.0f;
+
+	protected ScaledModalScreen(
+		Screen parent,
+		Component title,
+		int preferredPanelWidth,
+		int preferredPanelHeight,
+		int minimumPanelHeight
+	) {
+		super(title);
+		this.parent = parent;
+		this.preferredPanelWidth = preferredPanelWidth;
+		this.preferredPanelHeight = preferredPanelHeight;
+		this.minimumPanelHeight = minimumPanelHeight;
+	}
+
+	@Override
+	protected final void init() {
+		clearWidgets();
+		Minecraft minecraft = Minecraft.getInstance();
+		screenScale = UiScale.menuScaleFactor(minecraft, wWaypointsClient.getConfig());
+		int actualWidth = minecraft.getWindow().getGuiScaledWidth();
+		int actualHeight = minecraft.getWindow().getGuiScaledHeight();
+		width = Math.max(1, Math.round(actualWidth / screenScale));
+		height = Math.max(1, Math.round(actualHeight / screenScale));
+		panelWidth = Math.min(preferredPanelWidth, Math.max(220, width - 24));
+		panelHeight = Math.min(preferredPanelHeight, Math.max(minimumPanelHeight, height - 24));
+		panelX = (width - panelWidth) / 2;
+		panelY = (height - panelHeight) / 2;
+		initModal();
+	}
+
+	protected abstract void initModal();
+
+	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	}
+
+	protected boolean submitOnEnter() {
+		return false;
+	}
+
+	protected void submitModal() {
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && submitOnEnter()
+			&& (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)) {
+			submitModal();
+			return true;
+		}
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
+			closeToParent();
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
+	public final void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		int scaledMouseX = (int)Math.round(mouseX / screenScale);
+		int scaledMouseY = (int)Math.round(mouseY / screenScale);
+		graphics.pose().pushMatrix();
+		graphics.pose().scale(screenScale, screenScale);
+		graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
+		graphics.fill(panelX - 6, panelY - 6, panelX + panelWidth + 6, panelY + panelHeight + 6, 0x30000000);
+		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, UiTheme.PANEL_BG);
+		graphics.renderOutline(panelX, panelY, panelWidth, panelHeight, UiTheme.PANEL_BORDER);
+		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		graphics.drawCenteredString(font, title, panelX + panelWidth / 2, panelY + 8, UiTheme.TEXT);
+		renderModalContent(graphics, scaledMouseX, scaledMouseY, delta);
+		super.render(graphics, scaledMouseX, scaledMouseY, delta);
+		graphics.pose().popMatrix();
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		return super.mouseClicked(scale(event), doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		return super.mouseDragged(scale(event), dragX / screenScale, dragY / screenScale);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		return super.mouseReleased(scale(event));
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+		return super.mouseScrolled(mouseX / screenScale, mouseY / screenScale, deltaX, deltaY);
+	}
+
+	private net.minecraft.client.input.MouseButtonEvent scale(net.minecraft.client.input.MouseButtonEvent event) {
+		return event == null ? null : new net.minecraft.client.input.MouseButtonEvent(
+			event.x() / screenScale,
+			event.y() / screenScale,
+			event.buttonInfo()
+		);
+	}
+
+	@Override
+	public final void onClose() {
+		closeToParent();
+	}
+
+	protected final void closeToParent() {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft != null) {
+			minecraft.setScreen(parent);
+		}
+	}
+}

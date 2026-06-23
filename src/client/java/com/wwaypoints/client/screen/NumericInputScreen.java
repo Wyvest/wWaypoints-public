@@ -1,24 +1,15 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.UiScale;
-import com.wwaypoints.wWaypointsClient;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public final class NumericInputScreen extends Screen {
-	private static final int PANEL_W = 360;
-	private static final int PANEL_H = 152;
-	private static final int PAD = 10;
-
-	private final Screen parent;
+public final class NumericInputScreen extends ScaledModalScreen {
 	private final Component prompt;
 	private final String initialValue;
 	private final String defaultValue;
@@ -26,14 +17,6 @@ public final class NumericInputScreen extends Screen {
 	private final Predicate<String> filter;
 	private final Function<String, String> liveValidate; // returns error message (null/blank = ok)
 	private final Function<String, String> onApply; // returns error message (null/blank = success)
-
-	private int panelX;
-	private int panelY;
-	private int panelW;
-	private int panelH;
-	private int pad;
-	private int btnH;
-	private float screenScale = 1.0f;
 
 	private EditBox field;
 	private UiButton okButton;
@@ -61,8 +44,7 @@ public final class NumericInputScreen extends Screen {
 		Function<String, String> liveValidate,
 		Function<String, String> onApply
 	) {
-		super(title != null ? title : Component.literal("Set Value"));
-		this.parent = parent;
+		super(parent, title != null ? title : Component.literal("Set Value"), 360, 152, 140);
 		this.prompt = prompt != null ? prompt : Component.literal("Value");
 		this.initialValue = initialValue != null ? initialValue : "";
 		this.defaultValue = defaultValue != null ? defaultValue : "";
@@ -98,25 +80,10 @@ public final class NumericInputScreen extends Screen {
 	}
 
 	@Override
-	protected void init() {
-		this.clearWidgets();
-		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
-		int actualW = mc.getWindow().getGuiScaledWidth();
-		int actualH = mc.getWindow().getGuiScaledHeight();
-		this.width = Math.max(1, Math.round(actualW / screenScale));
-		this.height = Math.max(1, Math.round(actualH / screenScale));
+	protected void initModal() {
+		int fieldH = buttonHeight;
 
-		pad = PAD;
-		btnH = 20;
-		int fieldH = btnH;
-
-		panelW = Math.min(PANEL_W, Math.max(220, this.width - 24));
-		panelH = Math.min(PANEL_H, Math.max(140, this.height - 24));
-		panelX = (this.width - panelW) / 2;
-		panelY = (this.height - panelH) / 2;
-
-		field = new EditBox(this.font, panelX + pad, panelY + 56, panelW - pad * 2, fieldH, Component.literal("Value"));
+		field = new EditBox(this.font, panelX + padding, panelY + 56, panelWidth - padding * 2, fieldH, Component.literal("Value"));
 		field.setValue(initialValue);
 		field.setFocused(true);
 		field.setCursorPosition(field.getValue().length());
@@ -130,16 +97,16 @@ public final class NumericInputScreen extends Screen {
 		int bw = 74;
 		int gap = 6;
 		int groupW = bw * 3 + gap * 2;
-		int groupX = panelX + panelW - pad - groupW;
-		int by = panelY + panelH - pad - btnH;
+		int groupX = panelX + panelWidth - padding - groupW;
+		int by = panelY + panelHeight - padding - buttonHeight;
 
-		okButton = new UiButton(groupX, by, bw, btnH, Component.literal("OK"), this::apply, true, UiButton.Style.PRIMARY);
+		okButton = new UiButton(groupX, by, bw, buttonHeight, Component.literal("OK"), this::apply, true, UiButton.Style.PRIMARY);
 		addRenderableWidget(okButton);
 
-		UiButton reset = new UiButton(groupX + bw + gap, by, bw, btnH, Component.literal("Reset"), this::resetToDefault);
+		UiButton reset = new UiButton(groupX + bw + gap, by, bw, buttonHeight, Component.literal("Reset"), this::resetToDefault);
 		addRenderableWidget(reset);
 
-		UiButton cancel = new UiButton(groupX + (bw + gap) * 2, by, bw, btnH, Component.literal("Cancel"), this::closeScreen);
+		UiButton cancel = new UiButton(groupX + (bw + gap) * 2, by, bw, buttonHeight, Component.literal("Cancel"), this::closeToParent);
 		addRenderableWidget(cancel);
 
 		validateAndUpdate();
@@ -172,7 +139,7 @@ public final class NumericInputScreen extends Screen {
 		String s = raw != null ? raw.trim() : "";
 		String err = onApply != null ? onApply.apply(s) : null;
 		if (err == null || err.isBlank()) {
-			closeScreen();
+			closeToParent();
 			return;
 		}
 		error = err;
@@ -189,82 +156,20 @@ public final class NumericInputScreen extends Screen {
 		apply();
 	}
 
-	@Override
-	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event != null && (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)) {
-			apply();
-			return true;
-		}
-		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
-			closeScreen();
-			return true;
-		}
-		return super.keyPressed(event);
+	protected boolean submitOnEnter() {
+		return true;
 	}
 
 	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-		mouseX = (int) Math.round(mouseX / screenScale);
-		mouseY = (int) Math.round(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
+	protected void submitModal() {
+		apply();
+	}
 
-		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
-		int w = panelW > 0 ? panelW : PANEL_W;
-		int h = panelH > 0 ? panelH : PANEL_H;
-		guiGraphics.fill(panelX - 6, panelY - 6, panelX + w + 6, panelY + h + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, UiTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, w, h, UiTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, UiTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, UiTheme.TEXT);
-
-		guiGraphics.drawString(this.font, prompt, panelX + pad, panelY + 36, UiTheme.TEXT_MUTED, false);
+	@Override
+	protected void renderModalContent(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+		guiGraphics.drawString(this.font, prompt, panelX + padding, panelY + 36, UiTheme.TEXT_MUTED, false);
 		if (error != null && !error.isBlank()) {
-			guiGraphics.drawString(this.font, Component.literal(error), panelX + pad, panelY + 80, 0xFFFF5555, false);
-		}
-
-		super.render(guiGraphics, mouseX, mouseY, delta);
-		guiGraphics.pose().popMatrix();
-	}
-
-	@Override
-	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-		if (event != null) {
-			event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		}
-		return super.mouseClicked(event, doubleClick);
-	}
-
-	@Override
-	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-		if (event != null) {
-			event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		}
-		return super.mouseDragged(event, dragX / screenScale, dragY / screenScale);
-	}
-
-	@Override
-	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-		if (event != null) {
-			event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		}
-		return super.mouseReleased(event);
-	}
-
-	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
-		return super.mouseScrolled(mouseX / screenScale, mouseY / screenScale, deltaX, deltaY);
-	}
-
-	@Override
-	public void onClose() {
-		closeScreen();
-	}
-
-	private void closeScreen() {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc != null) {
-			mc.setScreen(parent);
+			guiGraphics.drawString(this.font, Component.literal(error), panelX + padding, panelY + 80, 0xFFFF5555, false);
 		}
 	}
 

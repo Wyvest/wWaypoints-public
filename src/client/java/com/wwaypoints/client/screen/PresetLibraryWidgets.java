@@ -3,31 +3,9 @@ package com.wwaypoints.client.screen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-
-final class OffsetEditBox extends EditBox {
-	private final int textYOffset;
-
-	OffsetEditBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height, Component message, int textYOffset) {
-		super(font, x, y, width, height, message);
-		this.textYOffset = textYOffset;
-	}
-
-	@Override
-	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		if (graphics != null && textYOffset != 0) {
-			graphics.pose().pushMatrix();
-			graphics.pose().translate(0.0F, textYOffset);
-			super.renderWidget(graphics, mouseX, mouseY, delta);
-			graphics.pose().popMatrix();
-			return;
-		}
-		super.renderWidget(graphics, mouseX, mouseY, delta);
-	}
-}
 
 final class RenderCallbackWidget extends AbstractWidget {
 	interface Renderer {

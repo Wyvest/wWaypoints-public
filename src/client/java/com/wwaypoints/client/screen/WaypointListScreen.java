@@ -638,27 +638,7 @@ private long lastDirtyAtMs;
 	}
 
 	private static WwConfig.TypeDefaults copyDefaults(WwConfig.TypeDefaults src) {
-		WwConfig.TypeDefaults out = new WwConfig.TypeDefaults();
-		if (src == null) {
-			return out;
-		}
-		out.displayMode = src.displayMode;
-		out.labelType = src.labelType;
-		out.colorRule = src.colorRule;
-		out.fixedColorRgb = src.fixedColorRgb;
-		out.iconId = src.iconId;
-		out.defaultLabelPresetId = src.defaultLabelPresetId;
-		out.overrideLabelStylist = src.overrideLabelStylist;
-		out.showDistance = src.showDistance;
-		out.blockThroughWalls = src.blockThroughWalls;
-		out.outlineOpacityPercent = src.outlineOpacityPercent;
-		out.fillOpacityPercent = src.fillOpacityPercent;
-		out.outlineThickness = src.outlineThickness;
-		out.iconScale = src.iconScale;
-		out.labelEyeOffset = src.labelEyeOffset;
-		out.labelFadeStartBlocks = src.labelFadeStartBlocks;
-		out.labelFadeEndBlocks = src.labelFadeEndBlocks;
-		return out;
+		return src != null ? src.copy() : new WwConfig.TypeDefaults();
 	}
 
 	private void applyDefaultLabelPreset(Waypoint waypoint, WwConfig.TypeDefaults defaults) {

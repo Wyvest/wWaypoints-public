@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.WwPaths;
 import com.wwaypoints.client.WwSaveMigration;
+import com.wwaypoints.client.AtomicJsonFile;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.Waypoint;
@@ -18,11 +19,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -1165,42 +1164,9 @@ public final class LabelPresetStore {
 
 	public static synchronized void save() {
 		WwSaveMigration.ensureOldDataBackupIfNeeded();
-		Path path = getPath();
-		try {
-			Files.createDirectories(path.getParent());
-		} catch (IOException ignored) {
-		}
 		JsonObject root = new JsonObject();
 		root.addProperty("formatVersion", FORMAT_VERSION);
 		root.add("myPresets", GSON.toJsonTree(MY_PRESETS));
-
-		Path tmp = path.resolveSibling(path.getFileName().toString() + ".tmp");
-		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
-		try (BufferedWriter writer = Files.newBufferedWriter(tmp)) {
-			GSON.toJson(root, writer);
-		} catch (IOException e) {
-			LOGGER.warn("Failed to write label presets to {}", tmp, e);
-			return;
-		}
-		try {
-			if (Files.exists(path)) {
-				Files.copy(path, bak, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-			}
-		} catch (IOException ignored) {
-		}
-		try {
-			Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} catch (IOException atomicMoveError) {
-			try {
-				Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
-			} catch (IOException moveError) {
-				LOGGER.warn("Failed to move label presets save from {} to {}", tmp, path, moveError);
-				try {
-					Files.deleteIfExists(tmp);
-				} catch (IOException cleanupError) {
-					LOGGER.warn("Failed to clean up temporary label presets file {}", tmp, cleanupError);
-				}
-			}
-		}
+		AtomicJsonFile.write(getPath(), GSON, root, LOGGER, "label presets");
 	}
 }

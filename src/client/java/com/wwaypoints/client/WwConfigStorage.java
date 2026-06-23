@@ -14,7 +14,6 @@ import net.minecraft.util.Mth;
 import java.util.LinkedHashSet;
 import java.util.Arrays;
 import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -83,28 +82,6 @@ public class WwConfigStorage {
 			&& Objects.equals(a.labelEyeOffset, b.labelEyeOffset)
 			&& Objects.equals(a.labelFadeStartBlocks, b.labelFadeStartBlocks)
 			&& Objects.equals(a.labelFadeEndBlocks, b.labelFadeEndBlocks);
-	}
-
-	private static void copyDefaultsInto(WwConfig.TypeDefaults src, WwConfig.TypeDefaults dst) {
-		if (src == null || dst == null || src == dst) return;
-		dst.displayMode = src.displayMode;
-		dst.labelType = src.labelType;
-		dst.colorRule = src.colorRule;
-		dst.fixedColorRgb = src.fixedColorRgb;
-		dst.iconId = src.iconId;
-		dst.defaultLabelPresetId = src.defaultLabelPresetId;
-		dst.hiddenLabel = src.hiddenLabel;
-		dst.overrideLabelStylist = src.overrideLabelStylist;
-		dst.showDistance = src.showDistance;
-		dst.blockThroughWalls = src.blockThroughWalls;
-		dst.extraOptions = src.extraOptions;
-		dst.outlineOpacityPercent = src.outlineOpacityPercent;
-		dst.fillOpacityPercent = src.fillOpacityPercent;
-		dst.outlineThickness = src.outlineThickness;
-		dst.iconScale = src.iconScale;
-		dst.labelEyeOffset = src.labelEyeOffset;
-		dst.labelFadeStartBlocks = src.labelFadeStartBlocks;
-		dst.labelFadeEndBlocks = src.labelFadeEndBlocks;
 	}
 
 	private static boolean migrateHiddenLabelDefault(WwConfig.TypeDefaults d) {
@@ -632,8 +609,8 @@ public class WwConfigStorage {
 			if (defaultsDiffer(cfg.singleWaypointDefaults, cfg.clumpDefaults, cfg.groupDefaults)) {
 				shouldSave = true;
 			}
-			copyDefaultsInto(cfg.singleWaypointDefaults, cfg.clumpDefaults);
-			copyDefaultsInto(cfg.singleWaypointDefaults, cfg.groupDefaults);
+			cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
+			cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
 		}
 		if (!obj.has("perWaypointEditor")) {
 			cfg.perWaypointEditor = new WwConfig.PerWaypointEditorCustomization();
@@ -979,31 +956,6 @@ public class WwConfigStorage {
 
 	public static void save(WwConfig config) {
 		WwSaveMigration.ensureOldDataBackupIfNeeded();
-		Path path = getPath();
-		try {
-			Files.createDirectories(path.getParent());
-		} catch (IOException ignored) {
-		}
-		Path tmp = path.resolveSibling(path.getFileName().toString() + ".tmp");
-		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
-		try (BufferedWriter writer = Files.newBufferedWriter(tmp)) {
-			GSON.toJson(config != null ? config : new WwConfig(), writer);
-		} catch (IOException ignored) {
-			return;
-		}
-		try {
-			if (Files.exists(path)) {
-				Files.copy(path, bak, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-			}
-		} catch (IOException ignored) {
-		}
-		try {
-			Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} catch (IOException ignored) {
-			try {
-				Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
-			} catch (IOException ignored2) {
-			}
-		}
+		AtomicJsonFile.write(getPath(), GSON, config != null ? config : new WwConfig());
 	}
 }

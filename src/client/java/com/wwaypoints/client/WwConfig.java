@@ -140,6 +140,41 @@ public class WwConfig {
 		public Float labelFadeStartBlocks = null;
 		/** Null means "use global default". */
 		public Float labelFadeEndBlocks = null;
+
+		public TypeDefaults() {
+		}
+
+		public TypeDefaults(TypeDefaults source) {
+			copyFrom(source);
+		}
+
+		public TypeDefaults copy() {
+			return new TypeDefaults(this);
+		}
+
+		public void copyFrom(TypeDefaults source) {
+			if (source == null || source == this) {
+				return;
+			}
+			displayMode = source.displayMode;
+			labelType = source.labelType;
+			colorRule = source.colorRule;
+			fixedColorRgb = source.fixedColorRgb;
+			iconId = source.iconId;
+			defaultLabelPresetId = source.defaultLabelPresetId;
+			hiddenLabel = source.hiddenLabel;
+			overrideLabelStylist = source.overrideLabelStylist;
+			showDistance = source.showDistance;
+			blockThroughWalls = source.blockThroughWalls;
+			extraOptions = source.extraOptions;
+			outlineOpacityPercent = source.outlineOpacityPercent;
+			fillOpacityPercent = source.fillOpacityPercent;
+			outlineThickness = source.outlineThickness;
+			iconScale = source.iconScale;
+			labelEyeOffset = source.labelEyeOffset;
+			labelFadeStartBlocks = source.labelFadeStartBlocks;
+			labelFadeEndBlocks = source.labelFadeEndBlocks;
+		}
 	}
 
 	public TypeDefaults singleWaypointDefaults = defaultSingleWaypointDefaults();

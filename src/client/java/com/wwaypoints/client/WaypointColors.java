@@ -6,11 +6,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -214,39 +212,11 @@ public final class WaypointColors {
 	}
 
 	private static synchronized void save() {
-		Path path = getPath();
-		try {
-			Files.createDirectories(path.getParent());
-		} catch (IOException ignored) {
-		}
 		PaletteFile file = new PaletteFile();
 		file.formatVersion = FORMAT_VERSION;
 		file.waypointColors = toRgbList(waypointPreset);
 		file.folderColors = toRgbList(folderPreset);
-
-		Path tmp = path.resolveSibling(path.getFileName().toString() + ".tmp");
-		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
-		try (BufferedWriter writer = Files.newBufferedWriter(tmp)) {
-			GSON.toJson(file, writer);
-		} catch (IOException e) {
-			LOGGER.warn("Failed to write waypoint color palettes to {}", tmp, e);
-			return;
-		}
-		try {
-			if (Files.exists(path)) {
-				Files.copy(path, bak, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-			}
-		} catch (IOException ignored) {
-		}
-		try {
-			Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} catch (IOException atomicMoveError) {
-			try {
-				Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
-			} catch (IOException moveError) {
-				LOGGER.warn("Failed to move waypoint color palettes save from {} to {}", tmp, path, moveError);
-			}
-		}
+		AtomicJsonFile.write(getPath(), GSON, file, LOGGER, "waypoint color palettes");
 	}
 
 	private static List<Integer> toRgbList(List<Entry> entries) {

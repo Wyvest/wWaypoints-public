@@ -5,7 +5,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -122,35 +121,9 @@ public final class WaypointTemplatesStorage {
 	}
 
 	public static void save(List<WaypointTemplates.Template> templates) {
-		Path path = getPath();
-		try {
-			Files.createDirectories(path.getParent());
-		} catch (IOException ignored) {
-		}
 		JsonObject root = new JsonObject();
 		root.addProperty("formatVersion", FORMAT_VERSION);
 		root.add("templates", GSON.toJsonTree(templates != null ? templates : List.of()));
-
-		Path tmp = path.resolveSibling(path.getFileName().toString() + ".tmp");
-		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
-		try (BufferedWriter writer = Files.newBufferedWriter(tmp)) {
-			GSON.toJson(root, writer);
-		} catch (IOException ignored) {
-			return;
-		}
-		try {
-			if (Files.exists(path)) {
-				Files.copy(path, bak, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-			}
-		} catch (IOException ignored) {
-		}
-		try {
-			Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} catch (IOException ignored) {
-			try {
-				Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
-			} catch (IOException ignored2) {
-			}
-		}
+		AtomicJsonFile.write(getPath(), GSON, root);
 	}
 }

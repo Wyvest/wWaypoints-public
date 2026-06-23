@@ -3690,8 +3690,8 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
             y += 10;
             if (cfg.defaultsMode != WwConfig.DefaultsMode.UNIFIED) {
                cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
-               copyDefaultsInto(cfg.singleWaypointDefaults, cfg.clumpDefaults);
-               copyDefaultsInto(cfg.singleWaypointDefaults, cfg.groupDefaults);
+               cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
+               cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
                wWaypointsClient.saveConfig();
             }
             y = this.buildDefaultsCompactSection(y, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, false);
@@ -4071,8 +4071,8 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       if (cfg == null) return;
       if (cfg.defaultsMode != WwConfig.DefaultsMode.UNIFIED) {
          cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
-         copyDefaultsInto(cfg.singleWaypointDefaults, cfg.clumpDefaults);
-         copyDefaultsInto(cfg.singleWaypointDefaults, cfg.groupDefaults);
+         cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
+         cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
          wWaypointsClient.saveConfig();
       }
       this.buildDefaultsCompactSection(startY, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, true);
@@ -4237,33 +4237,11 @@ public class WwSettingsScreen extends Screen implements PresetLibraryScreen.Pres
       WwConfig cfg = wWaypointsClient.getConfig();
       if (cfg != null) {
          cfg.defaultsMode = WwConfig.DefaultsMode.UNIFIED;
-         copyDefaultsInto(changed, cfg.singleWaypointDefaults);
-         copyDefaultsInto(changed, cfg.clumpDefaults);
-         copyDefaultsInto(changed, cfg.groupDefaults);
+         cfg.singleWaypointDefaults.copyFrom(changed);
+         cfg.clumpDefaults.copyFrom(changed);
+         cfg.groupDefaults.copyFrom(changed);
       }
       wWaypointsClient.saveConfig();
-   }
-
-   private static void copyDefaultsInto(WwConfig.TypeDefaults src, WwConfig.TypeDefaults dst) {
-      if (src == null || dst == null || src == dst) return;
-      dst.displayMode = src.displayMode;
-      dst.labelType = src.labelType;
-      dst.colorRule = src.colorRule;
-      dst.fixedColorRgb = src.fixedColorRgb;
-      dst.iconId = src.iconId;
-      dst.defaultLabelPresetId = src.defaultLabelPresetId;
-      dst.hiddenLabel = src.hiddenLabel;
-      dst.overrideLabelStylist = src.overrideLabelStylist;
-      dst.showDistance = src.showDistance;
-      dst.blockThroughWalls = src.blockThroughWalls;
-      dst.extraOptions = src.extraOptions;
-      dst.outlineOpacityPercent = src.outlineOpacityPercent;
-      dst.fillOpacityPercent = src.fillOpacityPercent;
-      dst.outlineThickness = src.outlineThickness;
-      dst.iconScale = src.iconScale;
-      dst.labelEyeOffset = src.labelEyeOffset;
-      dst.labelFadeStartBlocks = src.labelFadeStartBlocks;
-      dst.labelFadeEndBlocks = src.labelFadeEndBlocks;
    }
 
    private WwConfig.TypeDefaults defaultsFor(WwSettingsScreen.DefaultsKind kind) {

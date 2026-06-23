@@ -307,7 +307,7 @@ public final class WaypointWorldRenderer {
 					continue;
 				}
 
-				WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(waypoint, cfg);
+				ResolvedWaypointSettings settings = waypointManager.resolveSettings(waypoint, cfg);
 				int outlineAlpha = opacityPercentToAlpha(settings.outlineOpacityPercent, 255);
 				int fillAlpha = opacityPercentToAlpha(settings.fillOpacityPercent, 64);
 				float outlineThickness = Mth.clamp(settings.outlineThickness, 0.0f, 10.0f);

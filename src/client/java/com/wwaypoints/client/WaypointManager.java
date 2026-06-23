@@ -23,7 +23,6 @@ public class WaypointManager {
 	private final Map<String, String> folderIdByWaypointId = new HashMap<>();
 	private final Map<String, String> unnamedClumpFallbackNameById = new HashMap<>();
 	private boolean unnamedClumpFallbackDirty = true;
-
 	public Waypoint createWaypoint(BlockPos position, String name, int color, String iconId, boolean locked, Waypoint.Type type) {
 		String id = UUID.randomUUID().toString();
 		return createWaypointWithId(id, position, name, color, iconId, locked, type);
@@ -63,7 +62,6 @@ public class WaypointManager {
 		maybeApplyWaypointMenuSortOnNewWaypoint();
 		return waypoint;
 	}
-
 	public boolean applyWaypointMenuSortNow(BlockPos playerPos) {
 		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
@@ -72,7 +70,6 @@ public class WaypointManager {
 		ModConfig.WaypointMenuSortOrder order = cfg.waypointMenuSortOrder != null ? cfg.waypointMenuSortOrder : ModConfig.WaypointMenuSortOrder.PROXIMITY;
 		return applyWaypointMenuSort(order, playerPos);
 	}
-
 	public boolean applyWaypointMenuGroupMemberSortNow(BlockPos playerPos) {
 		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
@@ -84,7 +81,6 @@ public class WaypointManager {
 		}
 		return applyWaypointMenuSortGroupMembers(order, playerPos);
 	}
-
 	private void maybeApplyWaypointMenuSortOnNewWaypoint() {
 		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
@@ -105,229 +101,11 @@ public class WaypointManager {
 	}
 
 	private boolean applyWaypointMenuSort(ModConfig.WaypointMenuSortOrder order, BlockPos playerPos) {
-		if (order == null || order == ModConfig.WaypointMenuSortOrder.CUSTOM) {
-			return false;
-		}
-		BlockPos safePlayerPos = playerPos != null ? playerPos : BlockPos.ZERO;
-		final java.util.Comparator<Waypoint> comparator = waypointMenuComparator(order, safePlayerPos);
-
-		boolean changed = false;
-
-		changed |= applyWaypointMenuSortGroupMembers(order, safePlayerPos);
-
-		// Sort top-level list entries (groups + ungrouped waypoints). Group members stay in their slots.
-		List<Waypoint> pinned = new ArrayList<>();
-		List<Waypoint> sortable = new ArrayList<>();
-		for (Waypoint wp : waypoints) {
-			if (wp == null) continue;
-			if (groupIdByWaypointId.containsKey(wp.getId())) continue;
-			if (folderIdByWaypointId.containsKey(wp.getId())) continue;
-			if (order == ModConfig.WaypointMenuSortOrder.PROXIMITY && wp.getType() == Waypoint.Type.FOLDER) {
-				pinned.add(wp);
-				continue;
-			}
-			sortable.add(wp);
-		}
-
-		if (sortable.size() >= 2) {
-			sortable.sort(comparator);
-		}
-		List<Waypoint> ordered = new ArrayList<>(pinned.size() + sortable.size());
-		ordered.addAll(pinned);
-		ordered.addAll(sortable);
-
-		if (!ordered.isEmpty()) {
-			int next = 0;
-			for (int i = 0; i < waypoints.size() && next < ordered.size(); i++) {
-				Waypoint current = waypoints.get(i);
-				if (current == null) continue;
-				if (groupIdByWaypointId.containsKey(current.getId())) continue;
-				if (folderIdByWaypointId.containsKey(current.getId())) continue;
-				Waypoint replacement = ordered.get(next++);
-				if (current != replacement) {
-					waypoints.set(i, replacement);
-					changed = true;
-				}
-			}
-		}
-
-		return changed;
+		return WaypointSortService.sortAll(this, order, playerPos);
 	}
 
 	private boolean applyWaypointMenuSortGroupMembers(ModConfig.WaypointMenuSortOrder order, BlockPos playerPos) {
-		if (order == null || order == ModConfig.WaypointMenuSortOrder.CUSTOM) {
-			return false;
-		}
-		BlockPos safePlayerPos = playerPos != null ? playerPos : BlockPos.ZERO;
-		final java.util.Comparator<Waypoint> comparator = waypointMenuComparator(order, safePlayerPos);
-		boolean changed = false;
-		for (GroupData group : groupsById.values()) {
-			if (group == null) continue;
-			List<String> ids = new ArrayList<>(group.getMemberIds());
-			if (ids.size() < 2) continue;
-			ids.sort((idA, idB) -> {
-				Waypoint a = getById(idA);
-				Waypoint b = getById(idB);
-				if (a == null && b == null) return 0;
-				if (a == null) return 1;
-				if (b == null) return -1;
-				return comparator.compare(a, b);
-			});
-			changed |= group.setMemberOrder(ids);
-		}
-		return changed;
-	}
-
-	private java.util.Comparator<Waypoint> waypointMenuComparator(ModConfig.WaypointMenuSortOrder order, BlockPos safePlayerPos) {
-		return switch (order) {
-			case PROXIMITY -> java.util.Comparator
-				.comparingLong((Waypoint wp) -> proximitySortDistanceSq(wp, safePlayerPos))
-				.thenComparing(Waypoint::getId);
-			case ALPHABETICAL -> (a, b) -> {
-				int at = sortTypeOrder(a);
-				int bt = sortTypeOrder(b);
-				if (at != bt) return Integer.compare(at, bt);
-				String an = sortName(a);
-				String bn = sortName(b);
-				int c = compareNatural(an, bn);
-				if (c != 0) return c;
-				return a.getId().compareTo(b.getId());
-			};
-			case CUSTOM -> java.util.Comparator.comparing(Waypoint::getId);
-		};
-	}
-
-	private static int sortTypeOrder(Waypoint wp) {
-		if (wp == null) return 1;
-		return wp.getType() == Waypoint.Type.FOLDER ? 0 : 1;
-	}
-
-	private long proximitySortDistanceSq(Waypoint wp, BlockPos playerPos) {
-		if (wp == null) {
-			return Long.MAX_VALUE;
-		}
-		if (wp.getType() == Waypoint.Type.GROUP) {
-			return groupMinLeafDistanceSq(wp.getId(), playerPos, new java.util.HashSet<>());
-		}
-		return distanceSq(wp, playerPos);
-	}
-
-	private long groupMinLeafDistanceSq(String groupId, BlockPos playerPos, java.util.Set<String> visiting) {
-		if (groupId == null || playerPos == null) {
-			return Long.MAX_VALUE;
-		}
-		if (visiting == null) {
-			visiting = new java.util.HashSet<>();
-		}
-		if (!visiting.add(groupId)) {
-			return Long.MAX_VALUE;
-		}
-		GroupData data = groupsById.get(groupId);
-		long best = Long.MAX_VALUE;
-		if (data != null) {
-			List<String> memberIds = data.getMemberIds();
-			for (int i = 0; i < memberIds.size(); i++) {
-				String memberId = memberIds.get(i);
-				Waypoint member = getById(memberId);
-				if (member == null) continue;
-				if (member.getType() == Waypoint.Type.GROUP) {
-					long sub = groupMinLeafDistanceSq(member.getId(), playerPos, visiting);
-					if (sub < best) {
-						best = sub;
-					}
-					continue;
-				}
-				if (member.getType() != Waypoint.Type.NORMAL && member.getType() != Waypoint.Type.CLUMP) continue;
-				long dist = distanceSq(member, playerPos);
-				if (dist < best) {
-					best = dist;
-				}
-			}
-		}
-		visiting.remove(groupId);
-		return best != Long.MAX_VALUE ? best : Long.MAX_VALUE;
-	}
-
-	private long distanceSq(Waypoint wp, BlockPos playerPos) {
-		if (wp == null || wp.getPosition() == null || playerPos == null) {
-			return Long.MAX_VALUE;
-		}
-		if (wp.getType() == Waypoint.Type.CLUMP) {
-			double[] avg = clumpAverage(wp.getId());
-			if (avg != null) {
-				double dx = avg[0] - playerPos.getX();
-				double dy = avg[1] - playerPos.getY();
-				double dz = avg[2] - playerPos.getZ();
-				double distSq = dx * dx + dy * dy + dz * dz;
-				if (!Double.isFinite(distSq) || distSq >= (double) Long.MAX_VALUE) {
-					return Long.MAX_VALUE;
-				}
-				return (long) Math.round(distSq);
-			}
-		}
-		BlockPos p = wp.getPosition();
-		long dx = (long) p.getX() - (long) playerPos.getX();
-		long dy = (long) p.getY() - (long) playerPos.getY();
-		long dz = (long) p.getZ() - (long) playerPos.getZ();
-		return dx * dx + dy * dy + dz * dz;
-	}
-
-	private String sortName(Waypoint wp) {
-		if (wp == null) return "";
-		if (wp.getType() == Waypoint.Type.CLUMP) {
-			return getClumpDisplayName(wp).trim();
-		}
-		String name = wp.getName();
-		return name != null ? name.trim() : "";
-	}
-
-	private static int compareNatural(String a, String b) {
-		if (a == null) a = "";
-		if (b == null) b = "";
-		int ai = 0;
-		int bi = 0;
-		int al = a.length();
-		int bl = b.length();
-		while (ai < al || bi < bl) {
-			if (ai >= al) return -1;
-			if (bi >= bl) return 1;
-			char ac = a.charAt(ai);
-			char bc = b.charAt(bi);
-			boolean ad = ac >= '0' && ac <= '9';
-			boolean bd = bc >= '0' && bc <= '9';
-			if (ad && bd) {
-				int aStart = ai;
-				int bStart = bi;
-				while (ai < al && a.charAt(ai) >= '0' && a.charAt(ai) <= '9') ai++;
-				while (bi < bl && b.charAt(bi) >= '0' && b.charAt(bi) <= '9') bi++;
-				String aNum = a.substring(aStart, ai);
-				String bNum = b.substring(bStart, bi);
-				int aTrim = 0;
-				while (aTrim < aNum.length() && aNum.charAt(aTrim) == '0') aTrim++;
-				int bTrim = 0;
-				while (bTrim < bNum.length() && bNum.charAt(bTrim) == '0') bTrim++;
-				String aCore = aNum.substring(aTrim);
-				String bCore = bNum.substring(bTrim);
-				if (aCore.length() != bCore.length()) {
-					return Integer.compare(aCore.length(), bCore.length());
-				}
-				int cmp = aCore.compareTo(bCore);
-				if (cmp != 0) return cmp;
-				// If numeric values are equal, shorter (fewer leading zeros) sorts first.
-				if (aNum.length() != bNum.length()) {
-					return Integer.compare(aNum.length(), bNum.length());
-				}
-				continue;
-			}
-			char au = Character.toUpperCase(ac);
-			char bu = Character.toUpperCase(bc);
-			if (au != bu) {
-				return au < bu ? -1 : 1;
-			}
-			ai++;
-			bi++;
-		}
-		return 0;
+		return WaypointSortService.sortGroupMembers(this, order, playerPos);
 	}
 
 	public String getClumpDisplayName(Waypoint waypoint) {
@@ -1618,38 +1396,8 @@ public class WaypointManager {
 		return waypoints.isEmpty();
 	}
 
-	public ResolvedSettings resolveSettings(Waypoint waypoint, ModConfig defaults) {
-		boolean renderThroughWalls = defaults.renderThroughWalls;
-		int outlineOpacity = defaults.outlineOpacityPercent;
-		int fillOpacity = defaults.fillOpacityPercent;
-		float outlineThickness = defaults.outlineThickness;
-		float iconScale = defaults.iconScale;
-		boolean showDistance = defaults.showDistance;
-
-		if (waypoint != null) {
-			if (waypoint.hasRenderThroughWallsOverride()) {
-				Boolean v = waypoint.getRenderThroughWallsOverride();
-				renderThroughWalls = v != null && v;
-			}
-			if (waypoint.hasOutlineOpacityPercentOverride()) {
-				outlineOpacity = waypoint.getOutlineOpacityPercentOverride();
-			}
-			if (waypoint.hasFillOpacityPercentOverride()) {
-				fillOpacity = waypoint.getFillOpacityPercentOverride();
-			}
-			if (waypoint.hasOutlineThicknessOverride()) {
-				outlineThickness = waypoint.getOutlineThicknessOverride();
-			}
-			if (waypoint.hasIconScaleOverride()) {
-				iconScale = waypoint.getIconScaleOverride();
-			}
-			if (waypoint.hasShowDistanceOverride()) {
-				Boolean v = waypoint.getShowDistanceOverride();
-				showDistance = v != null && v;
-			}
-		}
-
-		return new ResolvedSettings(renderThroughWalls, outlineOpacity, fillOpacity, outlineThickness, iconScale, showDistance);
+	public ResolvedWaypointSettings resolveSettings(Waypoint waypoint, ModConfig defaults) {
+		return WaypointSettingsResolver.resolve(waypoint, defaults);
 	}
 
 	private static boolean isHiddenByLegacyOrFlag(Waypoint waypoint) {
@@ -1749,21 +1497,4 @@ public class WaypointManager {
 		return folder != null && folder.isLocked() ? folder : null;
 	}
 
-	public static final class ResolvedSettings {
-		public final boolean renderThroughWalls;
-		public final int outlineOpacityPercent;
-		public final int fillOpacityPercent;
-		public final float outlineThickness;
-		public final float iconScale;
-		public final boolean showDistance;
-
-		private ResolvedSettings(boolean renderThroughWalls, int outlineOpacityPercent, int fillOpacityPercent, float outlineThickness, float iconScale, boolean showDistance) {
-			this.renderThroughWalls = renderThroughWalls;
-			this.outlineOpacityPercent = outlineOpacityPercent;
-			this.fillOpacityPercent = fillOpacityPercent;
-			this.outlineThickness = outlineThickness;
-			this.iconScale = iconScale;
-			this.showDistance = showDistance;
-		}
-	}
 }

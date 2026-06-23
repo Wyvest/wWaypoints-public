@@ -7,6 +7,7 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
+import com.wwaypoints.client.ResolvedWaypointSettings;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.compose.AngleVisibility;
 import com.wwaypoints.client.label.compose.DistanceElement;
@@ -634,7 +635,7 @@ public final class WaypointOverlayLabelRenderer {
 			double lz = wz - camPos.z;
 			double camDistSq = lx * lx + ly * ly + lz * lz;
 
-			WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(wp, cfg);
+			ResolvedWaypointSettings settings = waypointManager.resolveSettings(wp, cfg);
 			if (settings == null) continue;
 			float resolvedIconScale = settings.iconScale;
 			boolean resolvedShowDistance = settings.showDistance;
@@ -757,7 +758,7 @@ public final class WaypointOverlayLabelRenderer {
 			alphaMul *= hideFade;
 			if (alphaMul <= 0.02f) continue;
 
-			WaypointManager.ResolvedSettings settings = waypointManager.resolveSettings(group, cfg);
+			ResolvedWaypointSettings settings = waypointManager.resolveSettings(group, cfg);
 			if (settings == null) continue;
 			float facingDot = cameraFacingDot(camRot, gx - camPos.x, worldY - camPos.y, gz - camPos.z);
 

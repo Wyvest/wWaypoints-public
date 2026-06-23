@@ -229,6 +229,18 @@ public final class WaypointClipboard {
 			waypoint.setColorHsv(hue, sat, val);
 		}
 
+		applyLabelSettings(obj, waypoint);
+		applyVisibility(obj, waypoint);
+		applyRenderingOverrides(obj, waypoint);
+		waypoint.setAutoSupplyDrop(autoSupplyDrop);
+		waypoint.setAutoPickWaypoint(autoPickWaypoint);
+		waypoint.setDeathWaypoint(deathWaypoint);
+		waypoint.setDeleteOnArrivalOverride(deleteOnArrival);
+		readContainerData(obj, waypoint, type, id, legacyRgb, iconId, clumpsById, groupsById, foldersById);
+		return waypoint;
+	}
+
+	private static void applyLabelSettings(JsonObject obj, Waypoint waypoint) {
 		if (obj.has("displayMode")) {
 			try {
 				Waypoint.DisplayMode dm = Waypoint.DisplayMode.valueOf(obj.get("displayMode").getAsString().toUpperCase(Locale.ROOT));
@@ -284,6 +296,9 @@ public final class WaypointClipboard {
 			} catch (Exception ignored) {
 			}
 		}
+	}
+
+	private static void applyVisibility(JsonObject obj, Waypoint waypoint) {
 		boolean hidden = false;
 		if (obj.has("hidden")) {
 			try {
@@ -302,12 +317,9 @@ public final class WaypointClipboard {
 			}
 		}
 		waypoint.setHidden(hidden);
+	}
 
-		waypoint.setAutoSupplyDrop(autoSupplyDrop);
-		waypoint.setAutoPickWaypoint(autoPickWaypoint);
-		waypoint.setDeathWaypoint(deathWaypoint);
-		waypoint.setDeleteOnArrivalOverride(deleteOnArrival);
-
+	private static void applyRenderingOverrides(JsonObject obj, Waypoint waypoint) {
 		if (obj.has("outlineOpacity")) {
 			try {
 				waypoint.setOutlineOpacityPercentOverride(obj.get("outlineOpacity").getAsInt());
@@ -344,10 +356,10 @@ public final class WaypointClipboard {
 			} catch (Exception ignored) {
 			}
 		}
-			if (obj.has("labelFadeStart") && obj.has("labelFadeEnd")) {
-				try {
-					float start = obj.get("labelFadeStart").getAsFloat();
-					float end = obj.get("labelFadeEnd").getAsFloat();
+		if (obj.has("labelFadeStart") && obj.has("labelFadeEnd")) {
+			try {
+				float start = obj.get("labelFadeStart").getAsFloat();
+				float end = obj.get("labelFadeEnd").getAsFloat();
 				if (Float.isFinite(start) && Float.isFinite(end)) {
 					start = Math.max(0.0f, Math.min(100.0f, start));
 					end = Math.max(0.0f, Math.min(100.0f, end));
@@ -361,70 +373,90 @@ public final class WaypointClipboard {
 			} catch (Exception ignored) {
 			}
 		}
+	}
 
+	private static void readContainerData(
+		JsonObject obj,
+		Waypoint waypoint,
+		Waypoint.Type type,
+		String id,
+		int legacyRgb,
+		String iconId,
+		Map<String, ClumpData> clumpsById,
+		Map<String, GroupData> groupsById,
+		Map<String, FolderData> foldersById
+	) {
 		if (type == Waypoint.Type.CLUMP) {
-			ClumpData clumpData = new ClumpData(id);
-			if (obj.has("open")) {
-				try {
-					clumpData.setOpen(obj.get("open").getAsBoolean());
-				} catch (Exception ignored) {
-				}
-			}
-			if (type == Waypoint.Type.GROUP && obj.has("collapseDistance")) {
-				try {
-					float d = obj.get("collapseDistance").getAsFloat();
-					if (Float.isFinite(d)) {
-						waypoint.setGroupCollapseDistanceOverride(Math.max(0.0f, Math.min(128.0f, d)));
-					}
-				} catch (Exception ignored) {
-				}
-			}
-			if (obj.has("members") && obj.get("members").isJsonArray()) {
-				for (JsonElement memberEl : obj.getAsJsonArray("members")) {
-					if (memberEl == null || !memberEl.isJsonObject()) continue;
-					JsonObject memberObj = memberEl.getAsJsonObject();
-					int mx = memberObj.has("x") ? memberObj.get("x").getAsInt() : 0;
-					int my = memberObj.has("y") ? memberObj.get("y").getAsInt() : 0;
-					int mz = memberObj.has("z") ? memberObj.get("z").getAsInt() : 0;
-					String mName = memberObj.has("name") ? memberObj.get("name").getAsString() : "";
-					int mColor = memberObj.has("color") ? memberObj.get("color").getAsInt() : legacyRgb;
-					String mIcon = memberObj.has("iconId") ? memberObj.get("iconId").getAsString() : iconId;
-					clumpData.putMember(new ClumpData.Member(new BlockPos(mx, my, mz), mName, mColor, mIcon));
-				}
-			}
-			clumpData.setAllColor(waypoint.getColor());
-			clumpData.setAllIcon(iconId);
-			clumpsById.put(id, clumpData);
+			clumpsById.put(id, readClumpData(obj, waypoint, id, legacyRgb, iconId, type));
 		}
-
 		if (type == Waypoint.Type.GROUP) {
-			GroupData groupData = new GroupData(id);
-			if (obj.has("groupMembers") && obj.get("groupMembers").isJsonArray()) {
-				for (JsonElement memberEl : obj.getAsJsonArray("groupMembers")) {
-					if (memberEl == null || !memberEl.isJsonPrimitive()) continue;
-					groupData.addMember(memberEl.getAsString());
-				}
-			}
-			groupsById.put(id, groupData);
+			groupsById.put(id, readGroupData(obj, id));
 		}
-
 		if (type == Waypoint.Type.FOLDER) {
-			FolderData folderData = new FolderData(id);
-			JsonArray members = null;
-			if (obj.has("folderMembers") && obj.get("folderMembers").isJsonArray()) {
-				members = obj.getAsJsonArray("folderMembers");
-			} else if (obj.has("groupMembers") && obj.get("groupMembers").isJsonArray()) {
-				members = obj.getAsJsonArray("groupMembers");
-			}
-			if (members != null) {
-				for (JsonElement memberEl : members) {
-					if (memberEl == null || !memberEl.isJsonPrimitive()) continue;
-					folderData.addMember(memberEl.getAsString());
-				}
-			}
-			foldersById.put(id, folderData);
+			foldersById.put(id, readFolderData(obj, id));
 		}
+	}
 
-		return waypoint;
+	private static ClumpData readClumpData(JsonObject obj, Waypoint waypoint, String id, int legacyRgb, String iconId, Waypoint.Type type) {
+		ClumpData clumpData = new ClumpData(id);
+		if (obj.has("open")) {
+			try {
+				clumpData.setOpen(obj.get("open").getAsBoolean());
+			} catch (Exception ignored) {
+			}
+		}
+		if (type == Waypoint.Type.GROUP && obj.has("collapseDistance")) {
+			try {
+				float distance = obj.get("collapseDistance").getAsFloat();
+				if (Float.isFinite(distance)) {
+					waypoint.setGroupCollapseDistanceOverride(Math.max(0.0f, Math.min(128.0f, distance)));
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		if (obj.has("members") && obj.get("members").isJsonArray()) {
+			for (JsonElement memberEl : obj.getAsJsonArray("members")) {
+				if (memberEl == null || !memberEl.isJsonObject()) continue;
+				JsonObject member = memberEl.getAsJsonObject();
+				int x = member.has("x") ? member.get("x").getAsInt() : 0;
+				int y = member.has("y") ? member.get("y").getAsInt() : 0;
+				int z = member.has("z") ? member.get("z").getAsInt() : 0;
+				String name = member.has("name") ? member.get("name").getAsString() : "";
+				int color = member.has("color") ? member.get("color").getAsInt() : legacyRgb;
+				String memberIcon = member.has("iconId") ? member.get("iconId").getAsString() : iconId;
+				clumpData.putMember(new ClumpData.Member(new BlockPos(x, y, z), name, color, memberIcon));
+			}
+		}
+		clumpData.setAllColor(waypoint.getColor());
+		clumpData.setAllIcon(iconId);
+		return clumpData;
+	}
+
+	private static GroupData readGroupData(JsonObject obj, String id) {
+		GroupData groupData = new GroupData(id);
+		if (obj.has("groupMembers") && obj.get("groupMembers").isJsonArray()) {
+			for (JsonElement memberEl : obj.getAsJsonArray("groupMembers")) {
+				if (memberEl == null || !memberEl.isJsonPrimitive()) continue;
+				groupData.addMember(memberEl.getAsString());
+			}
+		}
+		return groupData;
+	}
+
+	private static FolderData readFolderData(JsonObject obj, String id) {
+		FolderData folderData = new FolderData(id);
+		JsonArray members = null;
+		if (obj.has("folderMembers") && obj.get("folderMembers").isJsonArray()) {
+			members = obj.getAsJsonArray("folderMembers");
+		} else if (obj.has("groupMembers") && obj.get("groupMembers").isJsonArray()) {
+			members = obj.getAsJsonArray("groupMembers");
+		}
+		if (members != null) {
+			for (JsonElement memberEl : members) {
+				if (memberEl == null || !memberEl.isJsonPrimitive()) continue;
+				folderData.addMember(memberEl.getAsString());
+			}
+		}
+		return folderData;
 	}
 }

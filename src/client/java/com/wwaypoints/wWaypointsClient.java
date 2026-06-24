@@ -20,6 +20,7 @@ import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.client.ChatCoordinateService;
 import com.wwaypoints.client.WaypointTemplateService;
 import com.wwaypoints.client.SystemFolderService;
+import com.wwaypoints.client.WaypointColorService;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -75,14 +76,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Random;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
 public class wWaypointsClient implements ClientModInitializer {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
-	private static final int DEFAULT_NORMAL_COLOR = 0xFFFFFF;
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
 	private static final String CHAT_ADD_COMMAND = "wwp_add";
 	private static String currentWorldId = "default";
@@ -108,8 +107,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final java.util.Map<String, java.util.Set<String>> FOLDED_GROUP_IDS_BY_CONTEXT = new java.util.HashMap<>();
 	private static final java.util.Map<String, java.util.Set<String>> FOLDED_FOLDER_IDS_BY_CONTEXT = new java.util.HashMap<>();
 	private static final java.util.Map<String, com.wwaypoints.client.WaypointMenuNavigation.State> WAYPOINT_MENU_NAV_BY_CONTEXT = new java.util.HashMap<>();
-
-	private static final Random RANDOM_COLOR_RNG = new Random();
 
 	private static final int HOPLITE_SUPPLY_DROP_Y = 64;
 	private static final int HOPLITE_SUPPLY_COLOR = 0xFFAA00;
@@ -233,125 +230,8 @@ public class wWaypointsClient implements ClientModInitializer {
 			|| (waylandDisplay != null && !waylandDisplay.isBlank());
 	}
 
-	private static final float RANDOM_HUE_MIN_DELTA = 28.0f;
-	private static final float RANDOM_HUE_MIN_DELTA_2 = 16.0f;
-	private static final float RANDOM_HUE_JITTER = 8.0f;
-
-	private static final float RANDOM_GREY_V_MIN = 0.15f;
-	private static final float RANDOM_GREY_V_MAX = 0.80f;
-	private static final float RANDOM_GREY_MIN_V_DELTA = 0.12f;
-	private static final float RANDOM_GREY_JITTER = 0.04f;
-	private static final float RANDOM_CLUMP_V_MIN_CLUMPS_ONLY = 0.55f;
-	private static final float RANDOM_CLUMP_V_MAX_CLUMPS_ONLY = 0.92f;
-
-	private static float lastHue = Float.NaN;
-	private static float lastHue2 = Float.NaN;
-	private static float lastGreyV = Float.NaN;
-
 	public static int pickNewWaypointColor(Waypoint.Type type) {
-		ModConfig cfg = getConfig();
-		ModConfig.RandomColorsMode mode = cfg != null && cfg.randomColorsMode != null ? cfg.randomColorsMode : ModConfig.RandomColorsMode.ON;
-		boolean isClump = type == Waypoint.Type.CLUMP;
-		if (mode == ModConfig.RandomColorsMode.OFF) {
-			if (!isClump) {
-				return userDefaultSingleColor(cfg);
-			}
-			return pickOffModeClumpGrey();
-		}
-		if (mode == ModConfig.RandomColorsMode.CLUMPS_ONLY && !isClump) {
-			return userDefaultSingleColor(cfg);
-		}
-		if (mode == ModConfig.RandomColorsMode.CLUMPS_ONLY && isClump) {
-			return pickClumpsOnlyClumpColor();
-		}
-		return pickOnModeColor(isClump);
-	}
-
-	private static int userDefaultSingleColor(ModConfig cfg) {
-		if (cfg == null) {
-			return DEFAULT_NORMAL_COLOR;
-		}
-		int rgb = cfg.labelStylistPreviewColorRgb;
-		return rgb >= 0 ? (rgb & 0xFFFFFF) : DEFAULT_NORMAL_COLOR;
-	}
-
-	private static int pickOffModeClumpGrey() {
-		float v = pickGreyVUnbiased();
-		return net.minecraft.util.Mth.hsvToRgb(0.0f, 0.0f, v) & 0xFFFFFF;
-	}
-
-	private static float pickGreyVUnbiased() {
-		float candidate = randomBetween(RANDOM_GREY_V_MIN, RANDOM_GREY_V_MAX);
-		if (!Float.isNaN(lastGreyV) && Math.abs(candidate - lastGreyV) < RANDOM_GREY_MIN_V_DELTA) {
-			float dir = RANDOM_COLOR_RNG.nextBoolean() ? 1.0f : -1.0f;
-			candidate = lastGreyV + dir * RANDOM_GREY_MIN_V_DELTA + randomBetween(-RANDOM_GREY_JITTER, RANDOM_GREY_JITTER);
-			candidate = net.minecraft.util.Mth.clamp(candidate, RANDOM_GREY_V_MIN, RANDOM_GREY_V_MAX);
-			if (Math.abs(candidate - lastGreyV) < RANDOM_GREY_MIN_V_DELTA) {
-				candidate = net.minecraft.util.Mth.clamp(lastGreyV - dir * RANDOM_GREY_MIN_V_DELTA, RANDOM_GREY_V_MIN, RANDOM_GREY_V_MAX);
-			}
-		}
-		lastGreyV = candidate;
-		return candidate;
-	}
-
-	private static int pickOnModeColor(boolean clump) {
-		float hue = pickHueUnbiased();
-		float saturation = clump ? randomBetween(0.80f, 1.00f) : randomBetween(0.45f, 0.65f);
-		float value = clump ? randomBetween(0.80f, 0.95f) : randomBetween(0.90f, 1.00f);
-		return net.minecraft.util.Mth.hsvToRgb(hue / 360.0f, saturation, value) & 0xFFFFFF;
-	}
-
-	private static int pickClumpsOnlyClumpColor() {
-		float hue = pickHueUnbiased();
-		float saturation = randomBetween(0.80f, 1.00f);
-		// Extend the existing clump range downward so CLUMPS_ONLY can produce some darker colors without going near-black.
-		float value = randomBetween(RANDOM_CLUMP_V_MIN_CLUMPS_ONLY, RANDOM_CLUMP_V_MAX_CLUMPS_ONLY);
-		return net.minecraft.util.Mth.hsvToRgb(hue / 360.0f, saturation, value) & 0xFFFFFF;
-	}
-
-	private static float pickHueUnbiased() {
-		float candidate = RANDOM_COLOR_RNG.nextFloat() * 360.0f;
-		if (!Float.isNaN(lastHue)) {
-			float d = angularDistanceDeg(candidate, lastHue);
-			if (d < RANDOM_HUE_MIN_DELTA) {
-				float dir = RANDOM_COLOR_RNG.nextBoolean() ? 1.0f : -1.0f;
-				candidate = normalizeHueDeg(lastHue + dir * RANDOM_HUE_MIN_DELTA + randomBetween(-RANDOM_HUE_JITTER, RANDOM_HUE_JITTER));
-			}
-			if (!Float.isNaN(lastHue2)) {
-				float d2 = angularDistanceDeg(candidate, lastHue2);
-				if (d2 < RANDOM_HUE_MIN_DELTA_2) {
-					float dir2 = RANDOM_COLOR_RNG.nextBoolean() ? 1.0f : -1.0f;
-					candidate = normalizeHueDeg(candidate + dir2 * (RANDOM_HUE_MIN_DELTA_2 - d2) + randomBetween(-RANDOM_HUE_JITTER, RANDOM_HUE_JITTER));
-				}
-			}
-			if (angularDistanceDeg(candidate, lastHue) < RANDOM_HUE_MIN_DELTA) {
-				float dir = RANDOM_COLOR_RNG.nextBoolean() ? 1.0f : -1.0f;
-				candidate = normalizeHueDeg(lastHue + dir * RANDOM_HUE_MIN_DELTA + randomBetween(-RANDOM_HUE_JITTER, RANDOM_HUE_JITTER));
-			}
-		}
-		lastHue2 = lastHue;
-		lastHue = candidate;
-		return candidate;
-	}
-
-	private static float angularDistanceDeg(float a, float b) {
-		float delta = Math.abs(a - b);
-		return Math.min(delta, 360.0f - delta);
-	}
-
-	private static float normalizeHueDeg(float hue) {
-		hue = hue % 360.0f;
-		if (hue < 0.0f) {
-			hue += 360.0f;
-		}
-		return hue;
-	}
-
-	private static float randomBetween(float min, float max) {
-		if (max <= min) {
-			return min;
-		}
-		return min + RANDOM_COLOR_RNG.nextFloat() * (max - min);
+		return WaypointColorService.pickNewWaypointColor(getConfig(), type);
 	}
 
 	public static KeyMapping getCreateWaypointKey() {

@@ -1345,31 +1345,6 @@ public final class WaypointOverlayLabelRenderer {
 		return Math.max(target, current - maxDelta);
 	}
 
-	public static float computeFinalScalePublic(float userScale, double camDistance, float compTotalPx) {
-		return LabelScaleMath.computeFinalScale(userScale, camDistance, compTotalPx, null);
-	}
-
-	private static float computeFinalScale(float userScale, double camDistance) {
-		return LabelScaleMath.computeFinalScaleDefault(userScale, camDistance, null);
-	}
-
-	private static float computeFinalScale(float userScale, double camDistance, float compTotalPx) {
-		return LabelScaleMath.computeFinalScale(userScale, camDistance, compTotalPx, null);
-	}
-
-	/** Log-distance interp through a sorted (distance â†’ size) table. */
-	/** Universal scale MULTIPLIER at {@code distance}. Smooth closed-form curve: a near clamp at
-	 *  2.0Ã— plus two sigmoid drop-offs â€” one in the 5mâ€“100m range, plateau, another in the 1kâ€“100k
-	 *  range. Applied as a pure multiplier on each label's natural composition size, so
-	 *  Small/Medium/Big preserve their built-in element-size differences. */
-	static float computeFinalScale(float userScale, double camDistance, float compTotalPx,
-	                                       com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curve) {
-		// Universal protocol: one anchor table of MULTIPLIERS (percent: 100 = 1.0Ã—) keyed by
-		// distance bucket. Multiplied straight into userScale â€” each preset's natural composition
-		// size (Small â‰ˆ 0.25Ã— elements, Medium 1.0Ã—, Big â‰ˆ 2.5Ã—) is preserved.
-		return LabelScaleMath.computeFinalScale(userScale, camDistance, compTotalPx, curve);
-	}
-
 	private static int shadowColor(ModConfig cfg, int waypointRgb, int textAlpha) {
 		if (cfg.labelTextShadow != null && !cfg.labelTextShadow) {
 			return 0;

@@ -874,7 +874,7 @@ public final class LabelCompositionRenderer {
 			: com.wwaypoints.client.label.preset.LabelPresetStore.effectiveCurveFor(wp, cfg);
 		float scale = composerPreview
 			? userScale
-			: WaypointOverlayLabelRenderer.computeFinalScale(userScale, exactDistanceBlocks, layout.totalH, curve);
+			: LabelScaleMath.computeFinalScale(userScale, exactDistanceBlocks, layout.totalH, curve);
 		if (Float.isFinite(fovScaleMul) && fovScaleMul > 1.0E-6F) scale *= fovScaleMul;
 		scale = Mth.clamp(scale, 0.01F, 200.0F);
 

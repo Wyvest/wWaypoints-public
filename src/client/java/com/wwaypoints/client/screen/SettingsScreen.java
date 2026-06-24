@@ -792,12 +792,12 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private static boolean isShiftDown() {
+   static boolean isShiftDown() {
       com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
       return InputConstants.isKeyDown(window, 340) || InputConstants.isKeyDown(window, 344);
    }
 
-   private static boolean isCtrlDown() {
+   static boolean isCtrlDown() {
       com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
       return InputConstants.isKeyDown(window, 341) || InputConstants.isKeyDown(window, 345);
    }
@@ -2220,9 +2220,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          return false;
       }
       boolean textField = widget instanceof EditBox;
-      boolean inlineSlider = widget instanceof SettingsScreen.PercentSlider
-         || widget instanceof SettingsScreen.RangedFloatSlider
-         || widget instanceof SettingsScreen.RangedIntSlider
+      boolean inlineSlider = widget instanceof PercentSlider
+         || widget instanceof RangedFloatSlider
+         || widget instanceof RangedIntSlider
          || widget instanceof UiRangeSlider;
       if (!textField && !inlineSlider) {
          return false;
@@ -2244,11 +2244,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (!(focused instanceof AbstractWidget widget) || !widget.visible || !widget.active) {
          return;
       }
-      boolean inlineSlider = widget instanceof SettingsScreen.PercentSlider
-         || widget instanceof SettingsScreen.RangedFloatSlider
-         || widget instanceof SettingsScreen.RangedIntSlider
-         || widget instanceof SettingsScreen.DefaultPercentSlider
-         || widget instanceof SettingsScreen.DefaultRangedFloatSlider
+      boolean inlineSlider = widget instanceof PercentSlider
+         || widget instanceof RangedFloatSlider
+         || widget instanceof RangedIntSlider
+         || widget instanceof DefaultPercentSlider
+         || widget instanceof DefaultRangedFloatSlider
          || widget instanceof UiRangeSlider;
       if (!inlineSlider) {
          return;
@@ -3850,7 +3850,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          },
          true
       );
-      AbstractSliderButton menuScaleSlider = new SettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> cfg.waypointMenuGuiScale, v -> {
+      AbstractSliderButton menuScaleSlider = new RangedFloatSlider(0, 0, 10, btnH, () -> cfg.waypointMenuGuiScale, v -> {
          cfg.waypointMenuGuiScale = v;
          wWaypointsClient.saveConfig();
       }, 1.0F, 5.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%d", Math.round(v))), 2.0F);
@@ -3864,7 +3864,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          menuScaleSlider
       );
       y += 6;
-      AbstractSliderButton darkness = new SettingsScreen.PercentSlider(0, 0, 10, btnH, () -> cfg.menuBackgroundDarknessPercent, v -> {
+      AbstractSliderButton darkness = new PercentSlider(0, 0, 10, btnH, () -> cfg.menuBackgroundDarknessPercent, v -> {
          cfg.menuBackgroundDarknessPercent = Math.max(0, Math.min(100, v));
          wWaypointsClient.saveConfig();
       }, v -> Component.literal(v + "%"), 50);
@@ -4151,7 +4151,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          y += 10;
          y = this.addHeader(y, "Hide Waypoints");
          y = this.addKeybindRow(y, btnH, rowGap, "Keybind", "Toggles the hide-threshold filter for waypoints.", wWaypointsClient.getHideWaypointsKey());
-         AbstractSliderButton hideThreshold = new SettingsScreen.RangedIntSlider(0, 0, 10, btnH, () -> Math.max(0, cfg.hideWaypointsDistanceThreshold), v -> {
+         AbstractSliderButton hideThreshold = new RangedIntSlider(0, 0, 10, btnH, () -> Math.max(0, cfg.hideWaypointsDistanceThreshold), v -> {
             cfg.hideWaypointsDistanceThreshold = Math.max(0, Math.min(100000, v));
             wWaypointsClient.saveConfig();
          }, 0, 1000, 1, v -> Component.literal(Integer.toString(Math.max(0, v))), 0);
@@ -4253,26 +4253,26 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }, blockEnabled);
       int globalOutlineOpacity = cfg.outlineOpacityPercent;
       int globalFillOpacity = cfg.fillOpacityPercent;
-      SettingsScreen.DefaultPercentSlider outlineOpacity = new SettingsScreen.DefaultPercentSlider(0, 0, 10, btnH, () -> d.outlineOpacityPercent, () -> globalOutlineOpacity, v -> {
+      DefaultPercentSlider outlineOpacity = new DefaultPercentSlider(0, 0, 10, btnH, () -> d.outlineOpacityPercent, () -> globalOutlineOpacity, v -> {
          d.outlineOpacityPercent = v;
          saveDefaultsAndMirrorIfUnified(d);
       }, v -> Component.literal(v + "%"));
       outlineOpacity.active = blockEnabled;
       y = this.addSettingRow(y, btnH, rowGap, "Outline opacity", null, outlineOpacity);
-      SettingsScreen.DefaultPercentSlider fillOpacity = new SettingsScreen.DefaultPercentSlider(0, 0, 10, btnH, () -> d.fillOpacityPercent, () -> globalFillOpacity, v -> {
+      DefaultPercentSlider fillOpacity = new DefaultPercentSlider(0, 0, 10, btnH, () -> d.fillOpacityPercent, () -> globalFillOpacity, v -> {
          d.fillOpacityPercent = v;
          saveDefaultsAndMirrorIfUnified(d);
       }, v -> Component.literal(v + "%"));
       fillOpacity.active = blockEnabled;
       y = this.addSettingRow(y, btnH, rowGap, "Fill opacity", null, fillOpacity);
-      SettingsScreen.DefaultRangedFloatSlider outlineThickness = new SettingsScreen.DefaultRangedFloatSlider(0, 0, 10, btnH, () -> d.outlineThickness, v -> {
+      DefaultRangedFloatSlider outlineThickness = new DefaultRangedFloatSlider(0, 0, 10, btnH, () -> d.outlineThickness, v -> {
          d.outlineThickness = v;
          saveDefaultsAndMirrorIfUnified(d);
       }, 0.0F, 10.0F, 0.5F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), 2.0F);
       outlineThickness.active = blockEnabled;
       y = this.addSettingRow(y, btnH, rowGap, "Outline thickness", null, outlineThickness);
       if ("Groups".equals(title)) {
-         AbstractSliderButton groupCollapseDistanceSlider = new SettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
+         AbstractSliderButton groupCollapseDistanceSlider = new RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
             cfg.groupCollapseDistance = v;
             wWaypointsClient.saveConfig();
          }, 8.0F, 128.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f", v)), 32.0F);
@@ -4494,7 +4494,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private int addItemDefaultsLabelOverrideRows(int y, int btnH, int rowGap, ModConfig cfg, ModConfig.TypeDefaults d) {
       float globalLabelHeight = cfg.labelEyeOffset;
-      AbstractSliderButton labelHeight = new SettingsScreen.DefaultRangedFloatSlider(0, 0, 10, btnH, () -> d.labelEyeOffset, v -> {
+      AbstractSliderButton labelHeight = new DefaultRangedFloatSlider(0, 0, 10, btnH, () -> d.labelEyeOffset, v -> {
          if (v != null && !(Math.abs(v - globalLabelHeight) < 0.01F)) {
             d.labelEyeOffset = v;
          } else {
@@ -4558,7 +4558,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       );
       int globalOutlineOpacity = cfg != null ? cfg.outlineOpacityPercent : 100;
       int globalFillOpacity = cfg != null ? cfg.fillOpacityPercent : 10;
-      SettingsScreen.DefaultPercentSlider outlineOpacity = new SettingsScreen.DefaultPercentSlider(
+      DefaultPercentSlider outlineOpacity = new DefaultPercentSlider(
          0, 0, 10, btnH, () -> d.outlineOpacityPercent, () -> globalOutlineOpacity, v -> {
             d.outlineOpacityPercent = v;
             wWaypointsClient.saveConfig();
@@ -4566,7 +4566,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       );
       outlineOpacity.active = blockEnabled;
       y = this.addSettingRow(y, btnH, rowGap, "Outline opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineOpacity);
-      SettingsScreen.DefaultPercentSlider fillOpacity = new SettingsScreen.DefaultPercentSlider(
+      DefaultPercentSlider fillOpacity = new DefaultPercentSlider(
          0, 0, 10, btnH, () -> d.fillOpacityPercent, () -> globalFillOpacity, v -> {
             d.fillOpacityPercent = v;
             wWaypointsClient.saveConfig();
@@ -4574,7 +4574,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       );
       fillOpacity.active = blockEnabled;
       y = this.addSettingRow(y, btnH, rowGap, "Fill opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", fillOpacity);
-      SettingsScreen.DefaultRangedFloatSlider outlineThickness = new SettingsScreen.DefaultRangedFloatSlider(
+      DefaultRangedFloatSlider outlineThickness = new DefaultRangedFloatSlider(
          0, 0, 10, btnH, () -> d.outlineThickness, v -> {
             d.outlineThickness = v;
             wWaypointsClient.saveConfig();
@@ -4654,7 +4654,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       y += 10;
       y = this.addHeader(y, "Properties");
       if (cfg != null) {
-         AbstractSliderButton groupCollapseDistanceSlider = new SettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
+         AbstractSliderButton groupCollapseDistanceSlider = new RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
             cfg.groupCollapseDistance = v;
             wWaypointsClient.saveConfig();
          }, 8.0F, 128.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f", v)), 32.0F);
@@ -6012,7 +6012,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          rowGap,
          "Scale",
          null,
-         new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> this.composerElementScale(selected), v -> {
+         new RangedFloatSlider(0, 0, 10, rowH, () -> this.composerElementScale(selected), v -> {
             this.composerMutatePreservingCenters(cfg, comp, () -> this.composerSetElementScale(selected, v));
             this.composerSave(cfg, comp);
          }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
@@ -6081,13 +6081,13 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             })
          );
          y = this.composerAddControlRow(
-            y, rowH, rowGap, "BG Opacity", null, new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.opacityPercent, v -> {
+            y, rowH, rowGap, "BG Opacity", null, new PercentSlider(0, 0, 10, rowH, () -> style.opacityPercent, v -> {
                style.opacityPercent = v;
                this.composerSave(cfg, comp);
             }, v -> Component.literal(v + "%"), 50)
          );
          y = this.composerAddControlRow(
-            y, rowH, rowGap, "Padding (%)", null, new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.paddingPercent, v -> {
+            y, rowH, rowGap, "Padding (%)", null, new PercentSlider(0, 0, 10, rowH, () -> style.paddingPercent, v -> {
                this.composerMutatePreservingCenters(cfg, comp, () -> style.paddingPercent = v);
                this.composerSave(cfg, comp);
             }, v -> Component.literal(v + "%"), 10)
@@ -6123,7 +6123,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             rowGap,
             "Outline Thickness",
             null,
-            new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> Mth.clamp(style.outlineThicknessPercent, 0, 100), v -> {
+            new PercentSlider(0, 0, 10, rowH, () -> Mth.clamp(style.outlineThicknessPercent, 0, 100), v -> {
                this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineThicknessPercent = Mth.clamp(v, 0, 100));
                this.composerSave(cfg, comp);
             }, v -> Component.literal(v + "%"), 50)
@@ -6193,7 +6193,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       );
       y = this.composerAddControlRow(
          y, rowH, rowGap, "Scale X", null,
-         new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleX, v -> {
+         new RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleX, v -> {
             float next = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
             this.composerMutatePreservingCenters(cfg, comp, () -> {
                shape.scaleX = next;
@@ -6210,7 +6210,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.composerBeginDisclosureGroup(shapeScaleDisclosureKey);
          y = this.composerAddControlRow(
             y, rowH, rowGap, "Scale Y", null,
-            new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleY, v -> {
+            new RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleY, v -> {
                this.composerMutatePreservingCenters(cfg, comp, () -> {
                   shape.scaleY = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
                });
@@ -6238,7 +6238,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       );
       y = this.composerAddControlRow(
          y, rowH, rowGap, "Fill opacity", null,
-         new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.fillOpacityPercent, v -> {
+         new PercentSlider(0, 0, 10, rowH, () -> shape.fillOpacityPercent, v -> {
             shape.fillOpacityPercent = v;
             this.composerSave(cfg, comp);
          }, v -> Component.literal(v + "%"), 50)
@@ -6270,14 +6270,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          y = this.composerAddSectionHeader(y, "Outline options");
          y = this.composerAddControlRow(
             y, rowH, rowGap, "Outline opacity", null,
-            new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.outlineOpacityPercent, v -> {
+            new PercentSlider(0, 0, 10, rowH, () -> shape.outlineOpacityPercent, v -> {
                shape.outlineOpacityPercent = v;
                this.composerSave(cfg, comp);
             }, v -> Component.literal(v + "%"), 100)
          );
          y = this.composerAddControlRow(
             y, rowH, rowGap, "Outline Thickness", null,
-            new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.outlineThicknessPercent, v -> {
+            new PercentSlider(0, 0, 10, rowH, () -> shape.outlineThicknessPercent, v -> {
                this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineThicknessPercent = v);
                this.composerSave(cfg, comp);
             }, v -> Component.literal(v + "%"), 50)
@@ -6365,7 +6365,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       y += 8;
       y = this.composerAddSectionHeader(y, "Label");
       y = this.composerAddControlRow(
-         y, rowH, rowGap, "Label height", null, new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> cfg.labelEyeOffset, v -> {
+         y, rowH, rowGap, "Label height", null, new RangedFloatSlider(0, 0, 10, rowH, () -> cfg.labelEyeOffset, v -> {
             cfg.labelEyeOffset = v;
             this.composerSave(cfg, comp);
          }, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f blocks", v)), COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS, true)
@@ -6687,7 +6687,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       };
       recaptureMultiScale.run();
 
-      SettingsScreen.RangedFloatSlider scaleAllSlider = new SettingsScreen.RangedFloatSlider(
+      RangedFloatSlider scaleAllSlider = new RangedFloatSlider(
          0, 0, 10, rowH, () -> multiScaleV[0], v -> {
             multiScaleV[0] = v;
             float effV = v;
@@ -7092,7 +7092,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return k + ":" + p;
    }
 
-   private static float easeInOutCubic(float t) {
+   static float easeInOutCubic(float t) {
       t = Mth.clamp(t, 0.0F, 1.0F);
       return t < 0.5F ? 4.0F * t * t * t : 1.0F - (float)Math.pow(-2.0F * t + 2.0F, 3.0) / 2.0F;
    }
@@ -7202,9 +7202,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int gap = 8;
       int controlX = x + labelW + gap;
       int controlW = Math.max(40, w - labelW - gap);
-      boolean numericSlider = control instanceof SettingsScreen.RangedFloatSlider
-         || control instanceof SettingsScreen.PercentSlider
-         || control instanceof SettingsScreen.RangedIntSlider
+      boolean numericSlider = control instanceof RangedFloatSlider
+         || control instanceof PercentSlider
+         || control instanceof RangedIntSlider
          || control instanceof UiRangeSlider;
       boolean squareToggle = control instanceof SettingsScreen.ComposerSquareToggle;
       boolean squareButton = control instanceof UiTextureButton textureButton && textureButton.prefersSquareControl();
@@ -7285,7 +7285,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       SettingsScreen.OffsetEditBox box = new SettingsScreen.OffsetEditBox(this.font, x, y, w, h, Component.literal("Value"), 2);
       box.setMaxLength(8);
       box.setValue(control.getMessage() != null ? control.getMessage().getString().replace("Ã—", "") : "");
-      if (control instanceof SettingsScreen.RangedFloatSlider slider) {
+      if (control instanceof RangedFloatSlider slider) {
          box.setResponder(s -> {
             try {
                String cleaned = s != null ? s.replace("Ã—", "").trim() : "";
@@ -7303,7 +7303,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             } catch (NumberFormatException ignored) {
             }
          });
-      } else if (control instanceof SettingsScreen.PercentSlider slider) {
+      } else if (control instanceof PercentSlider slider) {
          box.setResponder(s -> {
             try {
                String cleaned = s != null ? s.replace("%", "").trim() : "";
@@ -7314,7 +7314,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             } catch (NumberFormatException ignored) {
             }
          });
-      } else if (control instanceof SettingsScreen.RangedIntSlider slider) {
+      } else if (control instanceof RangedIntSlider slider) {
          box.setResponder(s -> {
             try {
                String cleaned = s != null ? s.trim() : "";
@@ -8349,14 +8349,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return comp == null ? "" : COMPOSER_UNDO_GSON.toJson(comp);
    }
 
-   private static void composerBeginUndoTransactionForActiveScreen() {
+   static void composerBeginUndoTransactionForActiveScreen() {
       Minecraft mc = Minecraft.getInstance();
       if (mc != null && mc.screen instanceof SettingsScreen screen && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
          screen.composerBeginUndoTransaction(wWaypointsClient.getConfig());
       }
    }
 
-   private static void composerEndUndoTransactionForActiveScreen() {
+   static void composerEndUndoTransactionForActiveScreen() {
       Minecraft mc = Minecraft.getInstance();
       if (mc != null && mc.screen instanceof SettingsScreen screen && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
          screen.composerEndUndoTransaction(wWaypointsClient.getConfig());
@@ -12398,7 +12398,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private static int clampPercent(int value) {
+   static int clampPercent(int value) {
       return Math.max(0, Math.min(100, value));
    }
 
@@ -12428,7 +12428,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private static void renderUiSlider(
+   static void renderUiSlider(
       GuiGraphics guiGraphics,
       int mouseX,
       int mouseY,
@@ -12494,7 +12494,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return showCaret ? v + "_" + s : v + s;
    }
 
-   private static void renderUiSliderInlineEdit(
+   static void renderUiSliderInlineEdit(
       GuiGraphics guiGraphics,
       int x,
       int y,
@@ -12537,7 +12537,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private static int inlineEditMoveCaret(String value, int caret, int key) {
+   static int inlineEditMoveCaret(String value, int caret, int key) {
       int len = value != null ? value.length() : 0;
       if (key == GLFW.GLFW_KEY_HOME) {
          return 0;
@@ -12554,7 +12554,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return Mth.clamp(caret, 0, len);
    }
 
-   private static String inlineNumberKeyText(int key, boolean allowDecimal, boolean allowMinus) {
+   static String inlineNumberKeyText(int key, boolean allowDecimal, boolean allowMinus) {
       if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9) {
          return Integer.toString(key - GLFW.GLFW_KEY_0);
       }
@@ -12570,7 +12570,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return null;
    }
 
-   private static boolean sliderInlineHotspot(AbstractWidget widget, double mouseX, double mouseY) {
+   static boolean sliderInlineHotspot(AbstractWidget widget, double mouseX, double mouseY) {
       return widget != null
          && mouseX >= widget.getX()
          && mouseX <= widget.getX() + widget.getWidth()
@@ -12595,625 +12595,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    @Environment(EnvType.CLIENT)
    private record ContentCard(int top, int bottom, String title) {
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static final class DefaultPercentSlider extends AbstractSliderButton {
-      private final IntSupplier getter;
-      private final IntSupplier defaultValue;
-      private final IntConsumer setter;
-      private final IntFunction<Component> label;
-      private double animValue;
-      private final double defaultValue01;
-      private boolean inlineEditing;
-      private String inlineText = "";
-      private int inlineCaret;
-      private boolean inlineSelectionAll;
-
-      private DefaultPercentSlider(
-         int x, int y, int width, int height, IntSupplier getter, IntSupplier defaultValue, IntConsumer setter, IntFunction<Component> label
-      ) {
-         super(x, y, width, height, Component.empty(), 0.0);
-         this.getter = getter;
-         this.defaultValue = defaultValue;
-         this.setter = setter;
-         this.label = label;
-         int shown = this.shownPercent();
-         this.value = Mth.clamp(shown / 100.0, 0.0, 1.0);
-         this.animValue = this.value;
-         this.defaultValue01 = this.shownDefaultPercent() / 100.0;
-         this.updateMessage();
-      }
-
-      private int shownDefaultPercent() {
-         return this.defaultValue != null ? SettingsScreen.clampPercent(this.defaultValue.getAsInt()) : 50;
-      }
-
-      private int shownPercent() {
-         int v = this.getter != null ? this.getter.getAsInt() : -1;
-         return v < 0 ? this.shownDefaultPercent() : SettingsScreen.clampPercent(v);
-      }
-
-      private void resetToDefault() {
-         if (this.setter != null) {
-            this.setter.accept(-1);
-         }
-
-         this.value = this.defaultValue01;
-         this.animValue = this.value;
-         this.updateMessage();
-      }
-
-      protected void updateMessage() {
-         int shown = this.shownPercent();
-         this.value = Mth.clamp(shown / 100.0, 0.0, 1.0);
-         this.setMessage((Component)(this.label != null ? this.label.apply(shown) : Component.literal("Opacity")));
-      }
-
-      protected void applyValue() {
-         int v = (int)Math.round(this.value * 100.0);
-         v = SettingsScreen.clampPercent(v);
-         if (this.setter != null) {
-            this.setter.accept(v);
-         }
-
-         this.updateMessage();
-      }
-
-      public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-         if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.isShiftDown()) {
-            this.resetToDefault();
-            return true;
-         } else {
-            return super.mouseDragged(event, dragX, dragY);
-         }
-      }
-
-      public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-         if (this.inlineEditing) {
-            this.animValue = this.value;
-            SettingsScreen.renderUiSliderInlineEdit(
-               guiGraphics,
-               this.getX(),
-               this.getY(),
-               this.getWidth(),
-               this.getHeight(),
-               this.inlineText,
-               "%",
-               this.inlineCaret,
-               this.inlineSelectionAll,
-               this.active,
-               this.value,
-               this.defaultValue01
-            );
-         } else {
-            double speed = this.isHovered ? 0.55 : 0.3;
-            this.animValue = Mth.lerp(speed, this.animValue, this.value);
-            SettingsScreen.renderUiSlider(
-               guiGraphics,
-               mouseX,
-               mouseY,
-               this.getX(),
-               this.getY(),
-               this.getWidth(),
-               this.getHeight(),
-               this.animValue,
-               this.defaultValue01,
-               this.getMessage(),
-               this.active,
-               this.isHovered
-            );
-         }
-      }
-
-      public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
-            return this.commitInlineEdit();
-         }
-         if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
-            if (doubleClick) {
-               this.beginInlineEdit(Integer.toString(this.shownPercent()));
-            }
-            return true;
-         }
-         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null) {
-               return true;
-            } else {
-               Screen parent = mc.screen;
-               int initialPct = this.shownPercent();
-               int defaultPct = this.shownDefaultPercent();
-               mc.setScreen(
-                  new NumericInputScreen(
-                     parent,
-                     Component.literal("Set Value"),
-                     Component.literal("Percent"),
-                     Integer.toString(initialPct),
-                     Integer.toString(defaultPct),
-                     true,
-                     NumericInputScreen.intFilter(),
-                     s -> {
-                        if (s != null && !s.isBlank()) {
-                           try {
-                              int v = Integer.parseInt(s);
-                              return v >= 0 && v <= 100 ? null : "Value outside allowed range (0-100).";
-                           } catch (NumberFormatException var2) {
-                              return "Invalid number.";
-                           }
-                        } else {
-                           return null;
-                        }
-                     },
-                     s -> {
-                        if (s != null && !s.isBlank()) {
-                           try {
-                              int v = Integer.parseInt(s);
-                              v = SettingsScreen.clampPercent(v);
-                              if (this.setter != null) {
-                                 this.setter.accept(v);
-                              }
-
-                              this.value = v / 100.0;
-                              this.animValue = this.value;
-                              this.updateMessage();
-                              return null;
-                           } catch (NumberFormatException var3x) {
-                              return "Invalid number.";
-                           }
-                        } else {
-                           this.resetToDefault();
-                           return null;
-                        }
-                     }
-                  )
-               );
-               return true;
-            }
-         } else if (event != null
-            && this.active
-            && this.visible
-            && event.button() == 0
-            && this.isMouseOver(event.x(), event.y())
-            && SettingsScreen.isShiftDown()) {
-            this.resetToDefault();
-            return true;
-         } else {
-            return super.mouseClicked(event, doubleClick);
-         }
-      }
-
-      private void beginInlineEdit(String text) {
-         this.inlineEditing = true;
-         this.inlineText = text != null ? text : "";
-         this.inlineCaret = this.inlineText.length();
-         this.inlineSelectionAll = true;
-         Minecraft mc = Minecraft.getInstance();
-         if (mc != null && mc.screen != null) {
-            mc.screen.setFocused(this);
-         }
-         this.setFocused(true);
-      }
-
-      private boolean commitInlineEdit() {
-         try {
-            String s = this.inlineText != null ? this.inlineText.trim() : "";
-            if (s.isBlank()) {
-               this.resetToDefault();
-            } else {
-               int v = SettingsScreen.clampPercent(Integer.parseInt(s));
-               if (this.setter != null) this.setter.accept(v);
-               this.value = v / 100.0;
-               this.animValue = this.value;
-               this.updateMessage();
-            }
-         } catch (NumberFormatException ignored) {
-         }
-         this.inlineEditing = false;
-         this.inlineSelectionAll = false;
-         this.setFocused(false);
-         return true;
-      }
-
-      public void setFocused(boolean focused) {
-         if (!focused && this.inlineEditing) {
-            this.commitInlineEdit();
-         } else {
-            super.setFocused(focused);
-         }
-      }
-
-      public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-         if (this.inlineEditing && event != null) {
-            int key = event.key();
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) return this.commitInlineEdit();
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-               this.inlineEditing = false;
-               this.inlineSelectionAll = false;
-               this.setFocused(false);
-               return true;
-            }
-            if (SettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
-               this.inlineCaret = this.inlineText.length();
-               this.inlineSelectionAll = true;
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
-               this.inlineSelectionAll = false;
-               this.inlineCaret = SettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
-               try {
-                  int current = this.inlineText.isBlank() ? this.shownPercent() : Integer.parseInt(this.inlineText.trim());
-                  current = SettingsScreen.clampPercent(current + (key == GLFW.GLFW_KEY_UP ? 1 : -1));
-                  this.inlineText = Integer.toString(current);
-                  this.inlineCaret = this.inlineText.length();
-                  this.inlineSelectionAll = true;
-               } catch (NumberFormatException ignored) {
-               }
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               } else if (this.inlineCaret > 0 && !this.inlineText.isEmpty()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret - 1) + this.inlineText.substring(this.inlineCaret);
-                  this.inlineCaret--;
-               }
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_DELETE) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               } else if (this.inlineCaret < this.inlineText.length()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + this.inlineText.substring(this.inlineCaret + 1);
-               }
-               return true;
-            }
-            String s = SettingsScreen.inlineNumberKeyText(key, false, false);
-            if (s != null) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               }
-               this.inlineText = this.inlineText.substring(0, this.inlineCaret) + s + this.inlineText.substring(this.inlineCaret);
-               this.inlineCaret += s.length();
-               return true;
-            }
-            return true;
-         }
-         return super.keyPressed(event);
-      }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static final class DefaultRangedFloatSlider extends AbstractSliderButton {
-      private final Supplier<Float> getter;
-      private final Consumer<Float> setter;
-      private final float min;
-      private final float max;
-      private final float step;
-      private final Function<Float, Component> label;
-      private final float defaultValue;
-      private final double defaultValue01;
-      private double animValue;
-      private boolean inlineEditing;
-      private String inlineText = "";
-      private int inlineCaret;
-      private boolean inlineSelectionAll;
-
-      private DefaultRangedFloatSlider(
-         int x,
-         int y,
-         int width,
-         int height,
-         Supplier<Float> getter,
-         Consumer<Float> setter,
-         float min,
-         float max,
-         float step,
-         Function<Float, Component> label,
-         float defaultValue
-      ) {
-         super(x, y, width, height, Component.empty(), 0.0);
-         this.getter = getter;
-         this.setter = setter;
-         this.min = min;
-         this.max = max;
-         this.step = step;
-         this.label = label;
-         this.defaultValue = clamp(defaultValue, min, max);
-         this.defaultValue01 = (this.defaultValue - min) / Math.max(1.0E-4F, max - min);
-         float shown = this.shownValue();
-         this.value = (shown - min) / Math.max(1.0E-4F, max - min);
-         this.animValue = this.value;
-         this.updateMessage();
-      }
-
-      private float shownValue() {
-         Float got = this.getter != null ? this.getter.get() : null;
-         return got != null && Float.isFinite(got) ? clamp(got, this.min, this.max) : this.defaultValue;
-      }
-
-      private void resetToDefault() {
-         if (this.setter != null) {
-            this.setter.accept(null);
-         }
-
-         this.value = this.defaultValue01;
-         this.animValue = this.value;
-         this.updateMessage();
-      }
-
-      protected void updateMessage() {
-         float shown = this.shownValue();
-         this.value = (shown - this.min) / Math.max(1.0E-4F, this.max - this.min);
-         this.setMessage((Component)(this.label != null ? this.label.apply(shown) : Component.literal(String.format(Locale.ROOT, "%.1f", shown))));
-      }
-
-      protected void applyValue() {
-         float raw = (float)(this.min + (this.max - this.min) * this.value);
-         float stepped = this.step <= 0.0F ? raw : Math.round(raw / this.step) * this.step;
-         float clamped = clamp(stepped, this.min, this.max);
-         this.value = (clamped - this.min) / Math.max(1.0E-4F, this.max - this.min);
-         if (this.setter != null) {
-            this.setter.accept(clamped);
-         }
-
-         this.updateMessage();
-      }
-
-      public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-         if (this.inlineEditing) {
-            this.animValue = this.value;
-            SettingsScreen.renderUiSliderInlineEdit(
-               guiGraphics,
-               this.getX(),
-               this.getY(),
-               this.getWidth(),
-               this.getHeight(),
-               this.inlineText,
-               "",
-               this.inlineCaret,
-               this.inlineSelectionAll,
-               this.active,
-               this.value,
-               this.defaultValue01
-            );
-         } else {
-            double speed = this.isHovered ? 0.55 : 0.3;
-            this.animValue = Mth.lerp(speed, this.animValue, this.value);
-            SettingsScreen.renderUiSlider(
-               guiGraphics,
-               mouseX,
-               mouseY,
-               this.getX(),
-               this.getY(),
-               this.getWidth(),
-               this.getHeight(),
-               this.animValue,
-               this.defaultValue01,
-               this.getMessage(),
-               this.active,
-               this.isHovered
-            );
-         }
-      }
-
-      public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
-            return this.commitInlineEdit();
-         }
-         if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
-            if (doubleClick) {
-               this.beginInlineEdit(String.format(Locale.ROOT, "%.2f", this.shownValue()));
-            }
-            return true;
-         }
-         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null) {
-               return true;
-            } else {
-               Screen parent = mc.screen;
-               float shown = this.shownValue();
-               mc.setScreen(
-                  new NumericInputScreen(
-                     parent,
-                     Component.literal("Set Value"),
-                     Component.literal("Value"),
-                     String.format(Locale.ROOT, "%.3f", shown),
-                     String.format(Locale.ROOT, "%.3f", this.defaultValue),
-                     true,
-                     NumericInputScreen.floatFilter(),
-                     s -> {
-                        if (s != null && !s.isBlank()) {
-                           try {
-                              float v = Float.parseFloat(s);
-                              if (!Float.isFinite(v)) {
-                                 return "Invalid number.";
-                              } else {
-                                 return !(v < this.min) && !(v > this.max) ? null : "Value outside allowed range.";
-                              }
-                           } catch (NumberFormatException var3x) {
-                              return "Invalid number.";
-                           }
-                        } else {
-                           return null;
-                        }
-                     },
-                     s -> {
-                        if (s != null && !s.isBlank()) {
-                           try {
-                              float v = Float.parseFloat(s);
-                              if (!Float.isFinite(v)) {
-                                 return "Invalid number.";
-                              } else {
-                                 float stepped = this.step <= 0.0F ? v : Math.round(v / this.step) * this.step;
-                                 float next = clamp(stepped, this.min, this.max);
-                                 if (this.setter != null) {
-                                    this.setter.accept(next);
-                                 }
-
-                                 this.updateMessage();
-                                 this.animValue = this.value;
-                                 return null;
-                              }
-                           } catch (NumberFormatException var5x) {
-                              return "Invalid number.";
-                           }
-                        } else {
-                           this.resetToDefault();
-                           return null;
-                        }
-                     }
-                  )
-               );
-               return true;
-            }
-         } else if (event != null
-            && this.active
-            && this.visible
-            && event.button() == 0
-            && this.isMouseOver(event.x(), event.y())
-            && SettingsScreen.isShiftDown()) {
-            this.resetToDefault();
-            return true;
-         } else {
-            return super.mouseClicked(event, doubleClick);
-         }
-      }
-
-      public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-         if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.isShiftDown()) {
-            this.resetToDefault();
-            return true;
-         } else {
-            return super.mouseDragged(event, dragX, dragY);
-         }
-      }
-
-      private static float clamp(float v, float min, float max) {
-         return Math.max(min, Math.min(max, v));
-      }
-
-      private void beginInlineEdit(String text) {
-         this.inlineEditing = true;
-         this.inlineText = text != null ? text : "";
-         this.inlineCaret = this.inlineText.length();
-         this.inlineSelectionAll = true;
-         Minecraft mc = Minecraft.getInstance();
-         if (mc != null && mc.screen != null) {
-            mc.screen.setFocused(this);
-         }
-         this.setFocused(true);
-      }
-
-      private boolean commitInlineEdit() {
-         try {
-            String s = this.inlineText != null ? this.inlineText.trim() : "";
-            if (s.isBlank()) {
-               this.resetToDefault();
-            } else {
-               float v = Float.parseFloat(s);
-               if (Float.isFinite(v)) {
-                  float stepped = this.step <= 0.0F ? v : Math.round(v / this.step) * this.step;
-                  float next = clamp(stepped, this.min, this.max);
-                  if (this.setter != null) this.setter.accept(next);
-                  this.updateMessage();
-                  this.animValue = this.value;
-               }
-            }
-         } catch (NumberFormatException ignored) {
-         }
-         this.inlineEditing = false;
-         this.inlineSelectionAll = false;
-         this.setFocused(false);
-         return true;
-      }
-
-      public void setFocused(boolean focused) {
-         if (!focused && this.inlineEditing) {
-            this.commitInlineEdit();
-         } else {
-            super.setFocused(focused);
-         }
-      }
-
-      public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-         if (this.inlineEditing && event != null) {
-            int key = event.key();
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) return this.commitInlineEdit();
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-               this.inlineEditing = false;
-               this.inlineSelectionAll = false;
-               this.setFocused(false);
-               return true;
-            }
-            if (SettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
-               this.inlineCaret = this.inlineText.length();
-               this.inlineSelectionAll = true;
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
-               this.inlineSelectionAll = false;
-               this.inlineCaret = SettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
-               try {
-                  float current = this.inlineText.isBlank() ? this.shownValue() : Float.parseFloat(this.inlineText.trim());
-                  float delta = this.step > 0.0F ? this.step : 0.05F;
-                  current = clamp(current + (key == GLFW.GLFW_KEY_UP ? delta : -delta), this.min, this.max);
-                  this.inlineText = String.format(Locale.ROOT, "%.2f", current);
-                  this.inlineCaret = this.inlineText.length();
-                  this.inlineSelectionAll = true;
-               } catch (NumberFormatException ignored) {
-               }
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               } else if (this.inlineCaret > 0 && !this.inlineText.isEmpty()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret - 1) + this.inlineText.substring(this.inlineCaret);
-                  this.inlineCaret--;
-               }
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_DELETE) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               } else if (this.inlineCaret < this.inlineText.length()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + this.inlineText.substring(this.inlineCaret + 1);
-               }
-               return true;
-            }
-            String s = SettingsScreen.inlineNumberKeyText(key, true, this.min < 0.0F);
-            if (s != null) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               }
-               this.inlineText = this.inlineText.substring(0, this.inlineCaret) + s + this.inlineText.substring(this.inlineCaret);
-               this.inlineCaret += s.length();
-               return true;
-            }
-            return true;
-         }
-         return super.keyPressed(event);
-      }
    }
 
    @Environment(EnvType.CLIENT)
@@ -13463,269 +12844,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    @Environment(EnvType.CLIENT)
-   private static final class PercentSlider extends AbstractSliderButton {
-      private final IntConsumer setter;
-      private final IntFunction<Component> label;
-      private double animValue;
-      private final double defaultValue01;
-      private boolean inlineEditing;
-      private String inlineText = "";
-      private int inlineCaret;
-      private boolean inlineSelectionAll;
-
-      private PercentSlider(int x, int y, int width, int height, IntSupplier getter, IntConsumer setter, IntFunction<Component> label, int defaultPercent) {
-         super(x, y, width, height, label.apply(SettingsScreen.clampPercent(getter.getAsInt())), SettingsScreen.clampPercent(getter.getAsInt()) / 100.0);
-         this.setter = setter;
-         this.label = label;
-         this.animValue = this.value;
-         this.defaultValue01 = SettingsScreen.clampPercent(defaultPercent) / 100.0;
-      }
-
-      protected void updateMessage() {
-         int pct = (int)Math.round(this.value * 100.0);
-         this.setMessage(this.label.apply(SettingsScreen.clampPercent(pct)));
-      }
-
-      protected void applyValue() {
-         int pct = (int)Math.round(this.value * 100.0);
-         this.setter.accept(SettingsScreen.clampPercent(pct));
-      }
-
-      private void setPercentDirect(int percent) {
-         this.value = SettingsScreen.clampPercent(percent) / 100.0;
-         this.applyValue();
-      }
-
-      public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-         if (!this.inlineEditing) {
-            this.updateMessage();
-         }
-         if (this.inlineEditing) {
-            this.animValue = this.value;
-            SettingsScreen.renderUiSliderInlineEdit(
-               guiGraphics,
-               this.getX(),
-               this.getY(),
-               this.getWidth(),
-               this.getHeight(),
-               this.inlineText,
-               "%",
-               this.inlineCaret,
-               this.inlineSelectionAll,
-               this.active,
-               this.value,
-               this.defaultValue01
-            );
-         } else {
-            double speed = this.isHovered ? 0.55 : 0.3;
-            this.animValue = Mth.lerp(speed, this.animValue, this.value);
-            SettingsScreen.renderUiSlider(
-               guiGraphics,
-               mouseX,
-               mouseY,
-               this.getX(),
-               this.getY(),
-               this.getWidth(),
-               this.getHeight(),
-               this.animValue,
-               this.defaultValue01,
-               this.getMessage(),
-               this.active,
-               this.isHovered
-            );
-         }
-      }
-
-      public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
-            return this.commitInlineEdit();
-         }
-         if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
-            if (doubleClick) {
-               this.beginInlineEdit(Integer.toString(SettingsScreen.clampPercent((int)Math.round(this.value * 100.0))));
-            }
-            return true;
-         }
-         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null) {
-               return true;
-            } else {
-               Screen parent = mc.screen;
-               int initialPct = SettingsScreen.clampPercent((int)Math.round(this.value * 100.0));
-               int defaultPct = Double.isFinite(this.defaultValue01) ? SettingsScreen.clampPercent((int)Math.round(this.defaultValue01 * 100.0)) : initialPct;
-               mc.setScreen(
-                  new NumericInputScreen(
-                     parent,
-                     Component.literal("Set Value"),
-                     Component.literal("Percent"),
-                     Integer.toString(initialPct),
-                     Integer.toString(defaultPct),
-                     false,
-                     NumericInputScreen.intFilter(),
-                     s -> {
-                        try {
-                           int v = Integer.parseInt(s);
-                           return v >= 0 && v <= 100 ? null : "Value outside allowed range (0-100).";
-                        } catch (NumberFormatException var2) {
-                           return "Invalid number.";
-                        }
-                     },
-                     s -> {
-                        try {
-                           int v = Integer.parseInt(s);
-                           v = SettingsScreen.clampPercent(v);
-                           this.value = v / 100.0;
-                           this.applyValue();
-                           this.updateMessage();
-                           return null;
-                        } catch (NumberFormatException var3x) {
-                           return "Invalid number.";
-                        }
-                     }
-                  )
-               );
-               return true;
-            }
-         } else if (event != null
-            && this.active
-            && this.visible
-            && event.button() == 0
-            && this.isMouseOver(event.x(), event.y())
-            && SettingsScreen.isShiftDown()) {
-            this.value = this.defaultValue01;
-            this.applyValue();
-            this.updateMessage();
-            return true;
-         } else {
-            return super.mouseClicked(event, doubleClick);
-         }
-      }
-
-      private void beginInlineEdit(String text) {
-         this.inlineEditing = true;
-         this.inlineText = text != null ? text : "";
-         this.inlineCaret = this.inlineText.length();
-         this.inlineSelectionAll = true;
-         Minecraft mc = Minecraft.getInstance();
-         if (mc != null && mc.screen != null) {
-            mc.screen.setFocused(this);
-         }
-         this.setFocused(true);
-      }
-
-      private boolean commitInlineEdit() {
-         try {
-            int v = SettingsScreen.clampPercent(Integer.parseInt(this.inlineText.trim()));
-            this.setPercentDirect(v);
-            this.updateMessage();
-         } catch (NumberFormatException ignored) {
-         }
-         this.inlineEditing = false;
-         this.inlineSelectionAll = false;
-         this.setFocused(false);
-         return true;
-      }
-
-      public void setFocused(boolean focused) {
-         if (!focused && this.inlineEditing) {
-            this.commitInlineEdit();
-         } else {
-            super.setFocused(focused);
-         }
-      }
-
-      public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-         if (this.inlineEditing && event != null) {
-            int key = event.key();
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-               return this.commitInlineEdit();
-            }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-               this.inlineEditing = false;
-               this.inlineSelectionAll = false;
-               this.setFocused(false);
-               return true;
-            }
-            if (SettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
-               this.inlineCaret = this.inlineText.length();
-               this.inlineSelectionAll = true;
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
-               this.inlineSelectionAll = false;
-               this.inlineCaret = SettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
-               try {
-                  int current = this.inlineText.isBlank() ? SettingsScreen.clampPercent((int)Math.round(this.value * 100.0)) : Integer.parseInt(this.inlineText.trim());
-                  current = SettingsScreen.clampPercent(current + (key == GLFW.GLFW_KEY_UP ? 1 : -1));
-                  this.inlineText = Integer.toString(current);
-                  this.inlineCaret = this.inlineText.length();
-                  this.inlineSelectionAll = true;
-               } catch (NumberFormatException ignored) {
-               }
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               } else if (this.inlineCaret > 0 && !this.inlineText.isEmpty()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret - 1) + this.inlineText.substring(this.inlineCaret);
-                  this.inlineCaret--;
-               }
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_DELETE) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               } else if (this.inlineCaret < this.inlineText.length()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + this.inlineText.substring(this.inlineCaret + 1);
-               }
-               return true;
-            }
-            String s = SettingsScreen.inlineNumberKeyText(key, false, false);
-            if (s != null) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               }
-               if (this.inlineCaret < this.inlineText.length()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + s + this.inlineText.substring(this.inlineCaret);
-               } else {
-                  this.inlineText += s;
-               }
-               this.inlineCaret += s.length();
-               return true;
-            }
-            return true;
-         }
-         return super.keyPressed(event);
-      }
-
-      public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-         if (this.inlineEditing) {
-            return true;
-         }
-         if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.isShiftDown()) {
-            this.value = this.defaultValue01;
-            this.applyValue();
-            this.updateMessage();
-            return true;
-         } else {
-            return super.mouseDragged(event, dragX, dragY);
-         }
-      }
-
-   }
-
-   @Environment(EnvType.CLIENT)
    private static enum PillGroup {
       NONE,
       SIDEBAR,
@@ -13796,710 +12914,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
       void reset() {
          this.initialized = false;
-      }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static final class RangedFloatSlider extends AbstractSliderButton {
-      private final Supplier<Float> getter;
-      private final Consumer<Float> setter;
-      private final float min;
-      private final float max;
-      private final float step;
-      private final Function<Float, Component> label;
-      private final boolean allowTypedOutsideRange;
-      private double animValue;
-      private final double defaultValue01;
-      private boolean defaultState;
-      private final float defaultValue;
-      private Runnable onPressStart;
-      private Runnable onRelease;
-      private boolean inlineEditing;
-      private String inlineText = "";
-      private int inlineCaret;
-      private boolean inlineSelectionAll;
-
-      public RangedFloatSlider withLifecycle(Runnable onPressStart, Runnable onRelease) {
-         this.onPressStart = onPressStart;
-         this.onRelease = onRelease;
-         return this;
-      }
-
-      private RangedFloatSlider(
-         int x,
-         int y,
-         int width,
-         int height,
-         Supplier<Float> getter,
-         Consumer<Float> setter,
-         float min,
-         float max,
-         float step,
-         Function<Float, Component> label,
-         float defaultValue
-      ) {
-         this(x, y, width, height, getter, setter, min, max, step, label, defaultValue, false);
-      }
-
-      private RangedFloatSlider(
-         int x,
-         int y,
-         int width,
-         int height,
-         Supplier<Float> getter,
-         Consumer<Float> setter,
-         float min,
-         float max,
-         float step,
-         Function<Float, Component> label,
-         float defaultValue,
-         boolean allowTypedOutsideRange
-      ) {
-         super(x, y, width, height, Component.empty(), 0.0);
-         this.getter = getter;
-         this.setter = setter;
-         this.min = min;
-         this.max = max;
-         this.step = step;
-         this.label = label;
-         this.allowTypedOutsideRange = allowTypedOutsideRange;
-         this.defaultValue = defaultValue;
-         this.defaultValue01 = Float.isFinite(defaultValue) ? (clamp(defaultValue, min, max) - min) / Math.max(1.0E-4F, max - min) : Double.NaN;
-         this.updateMessage();
-         this.animValue = this.value;
-      }
-
-      protected void updateMessage() {
-         float got = this.getter != null ? this.getter.get() : Float.NaN;
-         this.defaultState = !Float.isFinite(got);
-         if (this.defaultState) {
-            if (Double.isFinite(this.defaultValue01)) {
-               this.value = this.defaultValue01;
-            }
-
-            this.setMessage(this.label.apply(Float.NaN));
-         } else {
-            float knob = clamp(got, this.min, this.max);
-            if (!Float.isFinite(knob)) {
-               knob = (this.min + this.max) / 2.0F;
-            }
-
-            float denom = Math.max(1.0E-4F, this.max - this.min);
-            this.value = (knob - this.min) / denom;
-            this.setMessage(this.label.apply(got));
-         }
-      }
-
-      protected void applyValue() {
-         this.defaultState = false;
-         float raw = (float)(this.min + (this.max - this.min) * this.value);
-         float stepped = this.step <= 0.0F ? raw : Math.round(raw / this.step) * this.step;
-         float clamped = clamp(stepped, this.min, this.max);
-         float denom = Math.max(1.0E-4F, this.max - this.min);
-         this.value = (clamped - this.min) / denom;
-         this.setter.accept(clamped);
-         this.updateMessage();
-      }
-
-      private static float clamp(float v, float min, float max) {
-         return Math.max(min, Math.min(max, v));
-      }
-
-      public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-         if (!this.inlineEditing) {
-            this.updateMessage();
-         }
-         if (this.inlineEditing) {
-            this.animValue = this.value;
-            SettingsScreen.renderUiSliderInlineEdit(
-               guiGraphics,
-               this.getX(),
-               this.getY(),
-               this.getWidth(),
-               this.getHeight(),
-               this.inlineText,
-               "",
-               this.inlineCaret,
-               this.inlineSelectionAll,
-               this.active,
-               this.value,
-               this.defaultValue01
-            );
-         } else {
-            double speed = this.isHovered ? 0.55 : 0.3;
-            this.animValue = Mth.lerp(speed, this.animValue, this.value);
-            SettingsScreen.renderUiSlider(
-               guiGraphics,
-               mouseX,
-               mouseY,
-               this.getX(),
-               this.getY(),
-               this.getWidth(),
-               this.getHeight(),
-               this.animValue,
-               this.defaultValue01,
-               this.getMessage(),
-               this.active,
-               this.isHovered
-            );
-         }
-      }
-
-      public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
-            return this.commitInlineEdit();
-         }
-         if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
-            if (doubleClick) {
-               float got = this.getter != null ? this.getter.get() : Float.NaN;
-               this.beginInlineEdit(Float.isFinite(got) ? String.format(Locale.ROOT, "%.2f", got) : "");
-            }
-            return true;
-         }
-         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null) {
-               return true;
-            } else {
-               Screen parent = mc.screen;
-               float got = this.getter != null ? this.getter.get() : Float.NaN;
-               String initial = Float.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
-               String def = Float.isFinite(this.defaultValue) ? String.format(Locale.ROOT, "%.3f", this.defaultValue) : "";
-               mc.setScreen(
-                  new NumericInputScreen(
-                     parent,
-                     Component.literal("Set Value"),
-                     Component.literal("Value"),
-                     initial,
-                     def,
-                     false,
-                     NumericInputScreen.floatFilter(),
-                     this.allowTypedOutsideRange ? null : s -> {
-                        try {
-                           float v = Float.parseFloat(s);
-                           if (!Float.isFinite(v)) {
-                              return "Invalid number.";
-                           } else {
-                              return !(v < this.min) && !(v > this.max) ? null : "Value outside allowed range.";
-                           }
-                        } catch (NumberFormatException var3x) {
-                           return "Invalid number.";
-                        }
-                     },
-                     s -> {
-                        try {
-                           float v = Float.parseFloat(s);
-                           if (!Float.isFinite(v)) {
-                              return "Invalid number.";
-                           } else {
-                              SettingsScreen.composerBeginUndoTransactionForActiveScreen();
-                              float next;
-                              if (this.allowTypedOutsideRange) {
-                                 next = v;
-                              } else {
-                                 float stepped = this.step <= 0.0F ? v : Math.round(v / this.step) * this.step;
-                                 next = clamp(stepped, this.min, this.max);
-                              }
-
-                              if (this.setter != null) {
-                                 this.setter.accept(next);
-                              }
-
-                              this.updateMessage();
-                              this.animValue = this.value;
-                              SettingsScreen.composerEndUndoTransactionForActiveScreen();
-                              return null;
-                           }
-                        } catch (NumberFormatException var6x) {
-                           SettingsScreen.composerEndUndoTransactionForActiveScreen();
-                           return "Invalid number.";
-                        }
-                     }
-                  )
-               );
-               return true;
-            }
-         } else if (event != null
-            && this.active
-            && this.visible
-            && event.button() == 0
-            && this.isMouseOver(event.x(), event.y())
-            && Double.isFinite(this.defaultValue01)
-            && SettingsScreen.isShiftDown()) {
-            SettingsScreen.composerBeginUndoTransactionForActiveScreen();
-            this.value = this.defaultValue01;
-            this.applyValue();
-            this.updateMessage();
-            SettingsScreen.composerEndUndoTransactionForActiveScreen();
-            return true;
-         } else {
-            if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
-               SettingsScreen.composerBeginUndoTransactionForActiveScreen();
-               if (this.onPressStart != null) {
-                  this.onPressStart.run();
-               }
-            }
-            return super.mouseClicked(event, doubleClick);
-         }
-      }
-
-      public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-         boolean res = super.mouseReleased(event);
-         if (event != null && event.button() == 0 && this.onRelease != null) {
-            this.onRelease.run();
-         }
-         if (event != null && event.button() == 0) {
-            SettingsScreen.composerEndUndoTransactionForActiveScreen();
-         }
-         return res;
-      }
-
-      private void beginInlineEdit(String text) {
-         this.inlineEditing = true;
-         this.inlineText = text != null ? text : "";
-         this.inlineCaret = this.inlineText.length();
-         this.inlineSelectionAll = true;
-         Minecraft mc = Minecraft.getInstance();
-         if (mc != null && mc.screen != null) {
-            mc.screen.setFocused(this);
-         }
-         this.setFocused(true);
-      }
-
-      private boolean commitInlineEdit() {
-         try {
-            float v = Float.parseFloat(this.inlineText.trim());
-            if (Float.isFinite(v)) {
-               float next = this.allowTypedOutsideRange ? v : Mth.clamp(v, this.min, this.max);
-               if (this.step > 0.0F) {
-                  next = Math.round(next / this.step) * this.step;
-               }
-               if (!this.allowTypedOutsideRange) {
-                  next = Mth.clamp(next, this.min, this.max);
-               }
-               if (this.setter != null) {
-                  this.setter.accept(next);
-               }
-               this.updateMessage();
-            }
-         } catch (NumberFormatException ignored) {
-         }
-         this.inlineEditing = false;
-         this.inlineSelectionAll = false;
-         this.setFocused(false);
-         return true;
-      }
-
-      public void setFocused(boolean focused) {
-         if (!focused && this.inlineEditing) {
-            this.commitInlineEdit();
-         } else {
-            super.setFocused(focused);
-         }
-      }
-
-      public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-         if (this.inlineEditing && event != null) {
-            int key = event.key();
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-               return this.commitInlineEdit();
-            }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-               this.inlineEditing = false;
-               this.inlineSelectionAll = false;
-               this.setFocused(false);
-               return true;
-            }
-            if (SettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
-               this.inlineCaret = this.inlineText.length();
-               this.inlineSelectionAll = true;
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
-               this.inlineSelectionAll = false;
-               this.inlineCaret = SettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
-               try {
-                  float current = this.inlineText.isBlank() ? (this.getter != null ? this.getter.get() : this.defaultValue) : Float.parseFloat(this.inlineText.trim());
-                  float delta = this.step > 0.0F ? this.step : 0.05F;
-                  current += key == GLFW.GLFW_KEY_UP ? delta : -delta;
-                  if (!this.allowTypedOutsideRange) {
-                     current = Mth.clamp(current, this.min, this.max);
-                  }
-                  this.inlineText = String.format(Locale.ROOT, "%.2f", current);
-                  this.inlineCaret = this.inlineText.length();
-                  this.inlineSelectionAll = true;
-               } catch (NumberFormatException ignored) {
-               }
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               } else if (this.inlineCaret > 0 && !this.inlineText.isEmpty()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret - 1) + this.inlineText.substring(this.inlineCaret);
-                  this.inlineCaret--;
-               }
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_DELETE) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               } else if (this.inlineCaret < this.inlineText.length()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + this.inlineText.substring(this.inlineCaret + 1);
-               }
-               return true;
-            }
-            String s = SettingsScreen.inlineNumberKeyText(key, true, this.allowTypedOutsideRange || this.min < 0.0F);
-            if (s != null) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               }
-               if (this.inlineCaret < this.inlineText.length()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + s + this.inlineText.substring(this.inlineCaret);
-               } else {
-                  this.inlineText += s;
-               }
-               this.inlineCaret += s.length();
-               return true;
-            }
-            return true;
-         }
-         return super.keyPressed(event);
-      }
-
-      public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-         if (this.inlineEditing) {
-            return true;
-         }
-         if (event != null
-            && this.active
-            && this.visible
-            && event.button() == 0
-            && Double.isFinite(this.defaultValue01)
-            && SettingsScreen.isShiftDown()) {
-            SettingsScreen.composerBeginUndoTransactionForActiveScreen();
-            this.value = this.defaultValue01;
-            this.applyValue();
-            this.updateMessage();
-            return true;
-         } else {
-            return super.mouseDragged(event, dragX, dragY);
-         }
-      }
-
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static final class RangedIntSlider extends AbstractSliderButton {
-      private final IntSupplier getter;
-      private final IntConsumer setter;
-      private final int min;
-      private final int max;
-      private final int step;
-      private final IntFunction<Component> label;
-      private double animValue;
-      private final double defaultValue01;
-      private final int defaultValue;
-      private boolean inlineEditing;
-      private String inlineText = "";
-      private int inlineCaret;
-      private boolean inlineSelectionAll;
-
-      private RangedIntSlider(
-         int x,
-         int y,
-         int width,
-         int height,
-         IntSupplier getter,
-         IntConsumer setter,
-         int min,
-         int max,
-         int step,
-         IntFunction<Component> label,
-         int defaultValue
-      ) {
-         super(x, y, width, height, Component.empty(), 0.0);
-         this.getter = getter;
-         this.setter = setter;
-         this.min = min;
-         this.max = max;
-         this.step = step;
-         this.label = label;
-         this.defaultValue = defaultValue;
-         this.defaultValue01 = (clamp(defaultValue, min, max) - min) / Math.max(1.0, (double)(max - min));
-         int got = getter != null ? getter.getAsInt() : min;
-         int knob = clamp(got, min, max);
-         this.value = (knob - min) / Math.max(1.0, (double)(max - min));
-         this.animValue = this.value;
-         this.updateMessage();
-      }
-
-      void refreshFromConfig() {
-         this.updateMessage();
-      }
-
-      protected void updateMessage() {
-         int got = this.getter != null ? this.getter.getAsInt() : this.min;
-         int knob = clamp(got, this.min, this.max);
-         this.value = (knob - this.min) / Math.max(1.0, (double)(this.max - this.min));
-         if (this.label != null) {
-            this.setMessage(this.label.apply(got));
-         } else {
-            this.setMessage(Component.literal(Integer.toString(got)));
-         }
-      }
-
-      protected void applyValue() {
-         int raw = (int)Math.round(this.min + (this.max - this.min) * this.value);
-         int stepped = this.step <= 1 ? raw : (int)Math.round((double)raw / this.step) * this.step;
-         int clamped = clamp(stepped, this.min, this.max);
-         this.value = (clamped - this.min) / Math.max(1.0, (double)(this.max - this.min));
-         if (this.setter != null) {
-            this.setter.accept(clamped);
-         }
-
-         this.updateMessage();
-      }
-
-      private static int clamp(int v, int min, int max) {
-         return Math.max(min, Math.min(max, v));
-      }
-
-      public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-         if (!this.inlineEditing) {
-            this.updateMessage();
-         }
-         if (this.inlineEditing) {
-            this.animValue = this.value;
-            SettingsScreen.renderUiSliderInlineEdit(
-               guiGraphics,
-               this.getX(),
-               this.getY(),
-               this.getWidth(),
-               this.getHeight(),
-               this.inlineText,
-               "",
-               this.inlineCaret,
-               this.inlineSelectionAll,
-               this.active,
-               this.value,
-               this.defaultValue01
-            );
-         } else {
-            double speed = this.isHovered ? 0.55 : 0.3;
-            this.animValue = Mth.lerp(speed, this.animValue, this.value);
-            SettingsScreen.renderUiSlider(
-               guiGraphics,
-               mouseX,
-               mouseY,
-               this.getX(),
-               this.getY(),
-               this.getWidth(),
-               this.getHeight(),
-               this.animValue,
-               this.defaultValue01,
-               this.getMessage(),
-               this.active,
-               this.isHovered
-            );
-         }
-      }
-
-      public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
-            return this.commitInlineEdit();
-         }
-         if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
-            if (doubleClick) {
-               int initial = this.getter != null ? this.getter.getAsInt() : this.min;
-               this.beginInlineEdit(Integer.toString(initial));
-            }
-            return true;
-         }
-         if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null) {
-               return true;
-            } else {
-               Screen parent = mc.screen;
-               int initial = this.getter != null ? this.getter.getAsInt() : 0;
-               mc.setScreen(
-                  new NumericInputScreen(
-                     parent,
-                     Component.literal("Set Value"),
-                     Component.literal("Value"),
-                     Integer.toString(Math.max(0, initial)),
-                     Integer.toString(this.defaultValue),
-                     NumericInputScreen.intFilter(),
-                     s -> {
-                        try {
-                           int v = Integer.parseInt(s);
-                           v = Math.max(0, Math.min(100000, v));
-                           if (this.setter != null) {
-                              this.setter.accept(v);
-                           }
-
-                           this.updateMessage();
-                           return null;
-                        } catch (NumberFormatException var3x) {
-                           return "Invalid number.";
-                        }
-                     }
-                  )
-               );
-               return true;
-            }
-         } else if (event != null
-            && this.active
-            && this.visible
-            && event.button() == 0
-            && this.isMouseOver(event.x(), event.y())
-            && SettingsScreen.isShiftDown()) {
-            this.value = this.defaultValue01;
-            this.applyValue();
-            this.updateMessage();
-            return true;
-         } else {
-            return super.mouseClicked(event, doubleClick);
-         }
-      }
-
-      public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-         if (this.inlineEditing) {
-            return true;
-         }
-         if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.isShiftDown()) {
-            this.value = this.defaultValue01;
-            this.applyValue();
-            this.updateMessage();
-            return true;
-         } else {
-            return super.mouseDragged(event, dragX, dragY);
-         }
-      }
-
-      private void beginInlineEdit(String text) {
-         this.inlineEditing = true;
-         this.inlineText = text != null ? text : "";
-         this.inlineCaret = this.inlineText.length();
-         this.inlineSelectionAll = true;
-         Minecraft mc = Minecraft.getInstance();
-         if (mc != null && mc.screen != null) {
-            mc.screen.setFocused(this);
-         }
-         this.setFocused(true);
-      }
-
-      private boolean commitInlineEdit() {
-         try {
-            int v = Integer.parseInt(this.inlineText.trim());
-            v = clamp(v, this.min, this.max);
-            if (this.step > 1) {
-               v = (int)Math.round((double)v / this.step) * this.step;
-               v = clamp(v, this.min, this.max);
-            }
-            if (this.setter != null) {
-               this.setter.accept(v);
-            }
-            this.updateMessage();
-         } catch (NumberFormatException ignored) {
-         }
-         this.inlineEditing = false;
-         this.inlineSelectionAll = false;
-         this.setFocused(false);
-         return true;
-      }
-
-      public void setFocused(boolean focused) {
-         if (!focused && this.inlineEditing) {
-            this.commitInlineEdit();
-         } else {
-            super.setFocused(focused);
-         }
-      }
-
-      public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-         if (this.inlineEditing && event != null) {
-            int key = event.key();
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-               return this.commitInlineEdit();
-            }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-               this.inlineEditing = false;
-               this.inlineSelectionAll = false;
-               this.setFocused(false);
-               return true;
-            }
-            if (SettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
-               this.inlineCaret = this.inlineText.length();
-               this.inlineSelectionAll = true;
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
-               this.inlineSelectionAll = false;
-               this.inlineCaret = SettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
-               try {
-                  int current = this.inlineText.isBlank() ? (this.getter != null ? this.getter.getAsInt() : this.defaultValue) : Integer.parseInt(this.inlineText.trim());
-                  int delta = Math.max(1, this.step);
-                  current = clamp(current + (key == GLFW.GLFW_KEY_UP ? delta : -delta), this.min, this.max);
-                  this.inlineText = Integer.toString(current);
-                  this.inlineCaret = this.inlineText.length();
-                  this.inlineSelectionAll = true;
-               } catch (NumberFormatException ignored) {
-               }
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               } else if (this.inlineCaret > 0 && !this.inlineText.isEmpty()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret - 1) + this.inlineText.substring(this.inlineCaret);
-                  this.inlineCaret--;
-               }
-               return true;
-            }
-            if (key == GLFW.GLFW_KEY_DELETE) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               } else if (this.inlineCaret < this.inlineText.length()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + this.inlineText.substring(this.inlineCaret + 1);
-               }
-               return true;
-            }
-            String s = SettingsScreen.inlineNumberKeyText(key, false, this.min < 0);
-            if (s != null) {
-               if (this.inlineSelectionAll) {
-                  this.inlineText = "";
-                  this.inlineCaret = 0;
-                  this.inlineSelectionAll = false;
-               }
-               if (this.inlineCaret < this.inlineText.length()) {
-                  this.inlineText = this.inlineText.substring(0, this.inlineCaret) + s + this.inlineText.substring(this.inlineCaret);
-               } else {
-                  this.inlineText += s;
-               }
-               this.inlineCaret += s.length();
-               return true;
-            }
-            return true;
-         }
-         return super.keyPressed(event);
       }
    }
 

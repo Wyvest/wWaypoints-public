@@ -11763,50 +11763,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private static ModConfig.WaypointRenderMode nextRenderMode(ModConfig.WaypointRenderMode cur) {
-      ModConfig.WaypointRenderMode mode = cur != null ? cur : ModConfig.WaypointRenderMode.ALL;
-
-      return switch (mode) {
-         case ALL -> ModConfig.WaypointRenderMode.LABELS_ONLY;
-         case LABELS_ONLY -> ModConfig.WaypointRenderMode.BLOCKS_ONLY;
-         case BLOCKS_ONLY -> ModConfig.WaypointRenderMode.NONE;
-         case NONE -> ModConfig.WaypointRenderMode.ALL;
-      };
-   }
-
-   private static Component renderModeLabel() {
-      ModConfig.WaypointRenderMode mode = wWaypointsClient.getConfig().waypointRenderMode;
-      mode = mode != null ? mode : ModConfig.WaypointRenderMode.ALL;
-
-      return Component.literal("Render Waypoints: " + switch (mode) {
-         case ALL -> "Render All";
-         case LABELS_ONLY -> "Labels Only";
-         case BLOCKS_ONLY -> "Blocks Only";
-         case NONE -> "None";
-      });
-   }
-
-   private static ModConfig.RandomColorsMode nextRandomColorsMode(ModConfig.RandomColorsMode cur) {
-      ModConfig.RandomColorsMode mode = cur != null ? cur : ModConfig.RandomColorsMode.ON;
-
-      return switch (mode) {
-         case ON -> ModConfig.RandomColorsMode.CLUMPS_ONLY;
-         case CLUMPS_ONLY -> ModConfig.RandomColorsMode.OFF;
-         case OFF -> ModConfig.RandomColorsMode.ON;
-      };
-   }
-
-   private static Component randomColorsModeLabel() {
-      ModConfig.RandomColorsMode mode = wWaypointsClient.getConfig().randomColorsMode;
-      mode = mode != null ? mode : ModConfig.RandomColorsMode.ON;
-
-      return Component.literal("Random Colors: " + switch (mode) {
-         case ON -> "Always";
-         case CLUMPS_ONLY -> "Clumps Only";
-         case OFF -> "Never";
-      });
-   }
-
    private void showStatus(Component message, ChatFormatting color) {
       this.statusMessage = message.copy().withStyle(color);
       this.statusMessageUntilMs = System.currentTimeMillis() + 4000L;
@@ -11853,12 +11809,12 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          Minecraft mc = this.minecraft;
          new Thread(() -> {
             syncLastNativeDialogDirFromConfig();
-            Path chosen = openSettingsFileDialog("Export wWaypoints settings", 1, suggestedSettingsFileName());
+            Path chosen = openSettingsFileDialog("Export wWaypoints settings", 1, SettingsFileUtil.suggestedSettingsFileName(Minecraft.getInstance()));
             mc.execute(() -> {
                if (chosen == null) {
                   this.showStatus(Component.literal("Save canceled."), ChatFormatting.GRAY);
                } else {
-                  Path out = ensureExtension(chosen, ".wsettings");
+                  Path out = SettingsFileUtil.ensureExtension(chosen, ".wsettings");
                   persistLastImportExportDir(out);
 
                   try {
@@ -11916,45 +11872,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                });
             }
          }, "wwaypoints-settings-import-dialog").start();
-      }
-   }
-
-   private static String suggestedSettingsFileName() {
-      String base = "wwaypoints";
-
-      try {
-         Minecraft mc = Minecraft.getInstance();
-         String user = null;
-
-         try {
-            if (mc != null && mc.getUser() != null) {
-               user = mc.getUser().getName();
-            }
-         } catch (Throwable var4) {
-         }
-
-         if (user != null && !user.isBlank()) {
-            String safe = user.replaceAll("[^a-zA-Z0-9_.-]", "_");
-            if (!safe.isBlank()) {
-               base = safe;
-            }
-         }
-      } catch (Exception var5) {
-      }
-
-      return base + ".wsettings";
-   }
-
-   private static Path ensureExtension(Path path, String ext) {
-      if (path == null) {
-         return null;
-      } else if (ext != null && !ext.isBlank()) {
-         String name = path.getFileName() != null ? path.getFileName().toString() : "";
-         String lower = name.toLowerCase(Locale.ROOT);
-         String want = ext.toLowerCase(Locale.ROOT);
-         return lower.endsWith(want) ? path : path.resolveSibling(name + ext);
-      } else {
-         return path;
       }
    }
 

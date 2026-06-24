@@ -1028,7 +1028,7 @@ public final class WaypointOverlayLabelRenderer {
 			// Use this waypoint's bound preset curve (if any), else fall back to cfg.
 			com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curveLegacy =
 				com.wwaypoints.client.label.preset.LabelPresetStore.effectiveCurveFor(wp, cfg);
-			float scale = computeFinalScale(userScale, camDistance, SIZE_ADAPT_REF_PX, curveLegacy);
+			float scale = LabelScaleMath.computeFinalScaleDefault(userScale, camDistance, curveLegacy);
 			if (Float.isFinite(fovScaleMul) && fovScaleMul > 0.000001f) {
 				scale *= fovScaleMul;
 			}
@@ -1553,86 +1553,37 @@ public final class WaypointOverlayLabelRenderer {
 	}
 
 	public static float computeFinalScalePublic(float userScale, double camDistance, float compTotalPx) {
-		return computeFinalScale(userScale, camDistance, compTotalPx, null);
+		return LabelScaleMath.computeFinalScale(userScale, camDistance, compTotalPx, null);
 	}
 
 	private static float computeFinalScale(float userScale, double camDistance) {
-		return computeFinalScale(userScale, camDistance, SIZE_ADAPT_REF_PX, null);
+		return LabelScaleMath.computeFinalScaleDefault(userScale, camDistance, null);
 	}
 
 	private static float computeFinalScale(float userScale, double camDistance, float compTotalPx) {
-		return computeFinalScale(userScale, camDistance, compTotalPx, null);
+		return LabelScaleMath.computeFinalScale(userScale, camDistance, compTotalPx, null);
 	}
 
 	/** Log-distance interp through a sorted (distance → size) table. */
-	private static float anchorInterp(int[] dists, int[] sizes, double d) {
-		if (d <= dists[0]) return sizes[0];
-		int last = dists.length - 1;
-		if (d >= dists[last]) return sizes[last];
-		for (int i = 0; i < last; i++) {
-			if (dists[i] <= d && d <= dists[i + 1]) {
-				double logLo = Math.log(dists[i]);
-				double logHi = Math.log(dists[i + 1]);
-				double logD = Math.log(d);
-				double t = (logD - logLo) / Math.max(1e-9, logHi - logLo);
-				return (float)(sizes[i] + t * (sizes[i + 1] - sizes[i]));
-			}
-		}
-		return sizes[last];
-	}
-
 	/** Universal scale MULTIPLIER at {@code distance}. Smooth closed-form curve: a near clamp at
 	 *  2.0× plus two sigmoid drop-offs — one in the 5m–100m range, plateau, another in the 1k–100k
 	 *  range. Applied as a pure multiplier on each label's natural composition size, so
 	 *  Small/Medium/Big preserve their built-in element-size differences. */
 	private static float universalScaleMul(double distance) {
-		double d = Math.max(0.01, distance);
-		double x = Math.log10(d);
-		double s1 = 1.0 / (1.0 + Math.exp( 2.8 * (x - 1.4)));
-		double s2 = 1.0 / (1.0 + Math.exp( 2.5 * (x - 4.0)));
-		double percent = 33.0 + 43.0 * s1 + 27.0 * s2;
-		return (float)(percent / 100.0);
+		return LabelScaleMath.computeFinalScale(1.0F, distance, 32.0F, null);
 	}
 
 	private static float computeFinalScale(float userScale, double camDistance, float compTotalPx,
 	                                       com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curve) {
-		double distance = Math.max(0.01, camDistance);
 		// Universal protocol: one anchor table of MULTIPLIERS (percent: 100 = 1.0×) keyed by
 		// distance bucket. Multiplied straight into userScale — each preset's natural composition
 		// size (Small ≈ 0.25× elements, Medium 1.0×, Big ≈ 2.5×) is preserved.
-		float mul = universalScaleMul(distance);
-		float scale = mul * userScale;
-		return Mth.clamp(scale, 0.01F, 200.0F);
+		return LabelScaleMath.computeFinalScale(userScale, camDistance, compTotalPx, curve);
 	}
 
 	private static float computeFinalScale_LEGACY_UNUSED(float userScale, double camDistance, float compTotalPx,
 	                                       com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curve) {
-		double distance = Math.max(0.01, camDistance);
-		ModConfig cfg = wWaypointsClient.getConfig();
-		// Read curve params from the per-waypoint preset if supplied; otherwise fall back to cfg
-		// (legacy / unbound waypoints / stylist preview).
-		double baseExp = curve != null ? curve.exp() : (cfg != null ? cfg.waypointScaleExponent : SCALE_DISTANCE_EXPONENT_DEFAULT);
-		baseExp = Mth.clamp(baseExp, 0.0, 2.0);
-		double adapt = curve != null ? curve.sizeAdaptStrength() : (cfg != null ? cfg.labelSizeAdaptStrength : 0.0);
-		adapt = Mth.clamp(adapt, 0.0, 0.5);
-		float sizeMul = Mth.clamp(compTotalPx * userScale / SIZE_ADAPT_REF_PX, SIZE_ADAPT_SIZE_MUL_MIN, SIZE_ADAPT_SIZE_MUL_MAX);
-		double effExp = Math.max(0.0, baseExp + adapt * (sizeMul - 1.0));
-		double refDist = curve != null ? curve.refDistance() : (cfg != null ? cfg.labelScaleRefDistance : SCALE_REFERENCE_DISTANCE_BLOCKS);
-		refDist = Mth.clamp(refDist, 1.0, 500.0);
-		double ratio = refDist / distance;
-		boolean nearClamp = curve != null ? curve.nearClamp() : (cfg != null && cfg.labelScaleNearClamp);
-		if (nearClamp && ratio > 1.0) ratio = 1.0;
-		double distScale = Math.pow(ratio, effExp);
-		double desiredIconPx = BASE_ICON_PX * (double) userScale * distScale;
-		int maxPx = curve != null ? curve.maxPx() : (cfg != null ? cfg.labelIconMaxPx : MAX_ICON_PX);
-		maxPx = Mth.clamp(maxPx, 8, 96);
-		int absMinPx = curve != null ? curve.minPx() : (cfg != null ? cfg.labelIconMinPx : MIN_ICON_PX);
-		absMinPx = Mth.clamp(absMinPx, 1, 16);
-		double minFraction = cfg != null ? Mth.clamp(cfg.labelMinScaleFraction, 0.0, 1.0) : 0.5;
-		double sizeFloor = compTotalPx * (double) userScale * minFraction;
-		double effectiveMinPx = Math.max(absMinPx, sizeFloor);
-		double clampedIconPx = Mth.clamp(desiredIconPx, effectiveMinPx, maxPx);
-		return (float) (clampedIconPx / BASE_ICON_PX);
+		return LabelScaleMath.computeFinalScale(userScale, camDistance, compTotalPx, curve);
 	}
 
 	private static int alphaPercentToAlpha(int percent, int defaultAlpha) {

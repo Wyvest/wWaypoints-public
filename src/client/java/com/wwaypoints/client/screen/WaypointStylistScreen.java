@@ -41,16 +41,6 @@ public final class WaypointStylistScreen extends Screen {
 
 	private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
 	private static final Component SLIDER_RIGHT_CLICK_HINT = Component.literal("Right click to set value.");
-	private static String sanitizeDefaultNameInput(String raw) {
-		if (raw == null) {
-			return "";
-		}
-		String s = raw.trim();
-		if (s.equalsIgnoreCase("<default name>") || s.equalsIgnoreCase("<default empty>")) {
-			return "";
-		}
-		return s;
-	}
 
 	private ModConfig cfg;
 	private final Waypoint previewWaypoint = new Waypoint("stylist_preview", BlockPos.ZERO, "Sample Waypoint", 0xFFFFFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
@@ -247,13 +237,13 @@ public final class WaypointStylistScreen extends Screen {
 			EditBox defaultName = new EditBox(this.font, x, y, w, btnH, Component.literal("Default name"));
 			defaultName.setHint(Component.literal("Name"));
 			defaultName.setResponder(v -> {
-				cfg.labelTextDefaultName = sanitizeDefaultNameInput(v);
+				cfg.labelTextDefaultName = SettingsValueUtil.sanitizeDefaultNameInput(v);
 				saveAfterChange();
 			});
 			addRenderableWidget(defaultName);
 			registerLeftScrollWidget(defaultName);
 			putTip(defaultName, "Used for the live preview when Label type is Text.");
-			defaultName.setValue(sanitizeDefaultNameInput(cfg.labelTextDefaultName));
+			defaultName.setValue(SettingsValueUtil.sanitizeDefaultNameInput(cfg.labelTextDefaultName));
 			y += btnH + rowGap;
 		}
 		return y;

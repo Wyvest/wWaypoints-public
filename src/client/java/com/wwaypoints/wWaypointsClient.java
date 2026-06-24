@@ -865,47 +865,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void tickAutoSupplyDrops(Minecraft client) {
-		if (client == null || client.player == null) {
-			return;
-		}
-		ModConfig cfg = getConfig();
-		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoSupplyDropWaypoints) {
-			return;
-		}
-		if (waypointManager.getInternal().isEmpty()) {
-			return;
-		}
-		boolean changed = false;
-		double px = client.player.getX();
-		double pz = client.player.getZ();
-		List<Waypoint> internal = waypointManager.getInternal();
-		for (int i = internal.size() - 1; i >= 0; i--) {
-			Waypoint wp = internal.get(i);
-			if (wp == null || !wp.isAutoSupplyDrop() || wp.getType() != Waypoint.Type.NORMAL) {
-				continue;
-			}
-			if (wp.hasDeleteOnArrivalOverride()) {
-				if (!wp.isDeleteOnArrival()) {
-					continue;
-				}
-			} else if (!hopliteSupplyDropDeleteOnArrivalDefault()) {
-				continue;
-			}
-			double wx = wp.getX() + 0.5;
-			double wz = wp.getZ() + 0.5;
-			double dx = wx - px;
-			double dz = wz - pz;
-			double distSq = dx * dx + dz * dz;
-			double end = resolveDeleteOnArrivalFadeEndBlocks(wp, cfg);
-			double endSq = end * end;
-			if (distSq <= endSq) {
-				waypointManager.removeWaypoint(wp);
-				changed = true;
-			}
-		}
-		if (changed) {
-			saveWaypoints();
-		}
+		HopliteSupplyDropService.tickArrivalCleanup(client, waypointManager, getConfig(), wWaypointsClient::saveWaypoints, wp -> resolveDeleteOnArrivalFadeEndBlocks(wp, getConfig()));
 	}
 
 	private static void sanitizeLoadedWaypoints() {
@@ -1365,10 +1325,6 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static boolean deathWaypointDeleteOnArrivalDefault() {
 		return DeathWaypointService.deleteOnArrivalDefault(getConfig());
-	}
-
-	private static boolean hopliteSupplyDropDeleteOnArrivalDefault() {
-		return HopliteSupplyDropService.deleteOnArrivalDefault(getConfig());
 	}
 
 	private static boolean hopliteAutoPickDeleteOnArrivalDefault() {

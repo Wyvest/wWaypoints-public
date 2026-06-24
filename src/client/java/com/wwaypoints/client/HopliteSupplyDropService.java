@@ -6,6 +6,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
+import java.util.List;
+import java.util.function.ToDoubleFunction;
+
 public final class HopliteSupplyDropService {
 	private static final int SUPPLY_DROP_Y = 64;
 	private static final int SUPPLY_COLOR = 0xFFAA00;
@@ -59,6 +62,49 @@ public final class HopliteSupplyDropService {
 
 	public static boolean deleteOnArrivalDefault(ModConfig config) {
 		return config == null || config.hopliteSupplyDropDeleteOnArrivalDefault == null || config.hopliteSupplyDropDeleteOnArrivalDefault;
+	}
+
+	public static void tickArrivalCleanup(Minecraft client, WaypointManager manager, ModConfig config, Runnable saveWaypoints, ToDoubleFunction<Waypoint> arrivalDistanceBlocks) {
+		if (client == null || client.player == null) {
+			return;
+		}
+		if (manager == null || config == null || !config.hopliteEnabled || !config.hopliteAutoSupplyDropWaypoints) {
+			return;
+		}
+		List<Waypoint> internal = manager.getInternal();
+		if (internal == null || internal.isEmpty()) {
+			return;
+		}
+		boolean changed = false;
+		double px = client.player.getX();
+		double pz = client.player.getZ();
+		for (int i = internal.size() - 1; i >= 0; i--) {
+			Waypoint waypoint = internal.get(i);
+			if (waypoint == null || !waypoint.isAutoSupplyDrop() || waypoint.getType() != Waypoint.Type.NORMAL) {
+				continue;
+			}
+			if (waypoint.hasDeleteOnArrivalOverride()) {
+				if (!waypoint.isDeleteOnArrival()) {
+					continue;
+				}
+			} else if (!deleteOnArrivalDefault(config)) {
+				continue;
+			}
+			double wx = waypoint.getX() + 0.5;
+			double wz = waypoint.getZ() + 0.5;
+			double dx = wx - px;
+			double dz = wz - pz;
+			double distSq = dx * dx + dz * dz;
+			double end = arrivalDistanceBlocks.applyAsDouble(waypoint);
+			double endSq = end * end;
+			if (distSq <= endSq) {
+				manager.removeWaypoint(waypoint);
+				changed = true;
+			}
+		}
+		if (changed && saveWaypoints != null) {
+			saveWaypoints.run();
+		}
 	}
 
 	private static void playCreateSound(Minecraft mc) {

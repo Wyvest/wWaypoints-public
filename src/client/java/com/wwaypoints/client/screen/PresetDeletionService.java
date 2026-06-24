@@ -170,11 +170,10 @@ final class PresetDeletionService {
 						preserveRemappedIconSource(wp, replacement, remapIcon);
 						changedLiveWaypoints = true;
 					} else {
-						boolean customizedComposition = wp.hasLabelComposition() && !LabelCompositions.equals(wp.getLabelComposition(), preset.composition);
-						boolean customizedGlobals = wp.hasLabelGlobals() && !LabelGlobals.equals(wp.getLabelGlobals(), preset.globals);
+						boolean customized = LabelPresetStore.waypointHasExactCustomStyle(wp, preset);
 						wp.clearSourcePresetId();
 						changedLiveWaypoints = true;
-						if (!customizedComposition && !customizedGlobals) {
+						if (!customized) {
 							wp.clearLabelComposition();
 							wp.clearLabelGlobals();
 						}
@@ -262,9 +261,7 @@ final class PresetDeletionService {
 		try {
 			for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
 				if (wp == null || !preset.id.equals(wp.getSourcePresetId())) continue;
-				boolean customizedComposition = wp.hasLabelComposition() && !LabelCompositions.equals(wp.getLabelComposition(), preset.composition);
-				boolean customizedGlobals = wp.hasLabelGlobals() && !LabelGlobals.equals(wp.getLabelGlobals(), preset.globals);
-				if (customizedComposition || customizedGlobals) customized++;
+				if (LabelPresetStore.waypointHasExactCustomStyle(wp, preset)) customized++;
 				else pristine++;
 			}
 		} catch (Throwable ignored) {

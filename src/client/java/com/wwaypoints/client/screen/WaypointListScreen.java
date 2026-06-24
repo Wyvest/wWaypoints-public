@@ -6510,15 +6510,7 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean waypointHasCustomStyle(Waypoint waypoint, LabelPreset preset) {
-		if (waypoint == null) return false;
-		boolean hasComposition = waypoint.hasLabelComposition();
-		boolean hasGlobals = waypoint.hasLabelGlobals();
-		if (!hasComposition && !hasGlobals) return false;
-		if (preset == null) return true;
-		boolean compositionMatches = !hasComposition
-			|| LabelCompositions.equalsIgnoringSourcedFields(waypoint.getLabelComposition(), preset.composition);
-		boolean globalsMatches = !hasGlobals || LabelGlobals.equals(waypoint.getLabelGlobals(), preset.globals);
-		return !compositionMatches || !globalsMatches;
+		return LabelPresetStore.waypointHasDisplayCustomStyle(waypoint, preset);
 	}
 
 	private Waypoint singleEditableStyleTarget() {

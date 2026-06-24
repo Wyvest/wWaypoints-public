@@ -872,6 +872,29 @@ public final class LabelPresetStore {
 		return displayNameWithState(preset);
 	}
 
+	public static boolean waypointHasDisplayCustomStyle(Waypoint waypoint, LabelPreset preset) {
+		return waypointHasCustomStyle(waypoint, preset, true);
+	}
+
+	public static boolean waypointHasExactCustomStyle(Waypoint waypoint, LabelPreset preset) {
+		return waypointHasCustomStyle(waypoint, preset, false);
+	}
+
+	private static boolean waypointHasCustomStyle(Waypoint waypoint, LabelPreset preset, boolean ignoreSourcedCompositionFields) {
+		if (waypoint == null) return false;
+		boolean hasComposition = waypoint.hasLabelComposition();
+		boolean hasGlobals = waypoint.hasLabelGlobals();
+		if (!hasComposition && !hasGlobals) return false;
+		if (preset == null) return true;
+		boolean compositionMatches = !hasComposition || (
+			ignoreSourcedCompositionFields
+				? LabelCompositions.equalsIgnoringSourcedFields(waypoint.getLabelComposition(), preset.composition)
+				: LabelCompositions.equals(waypoint.getLabelComposition(), preset.composition)
+		);
+		boolean globalsMatches = !hasGlobals || LabelGlobals.equals(waypoint.getLabelGlobals(), preset.globals);
+		return !compositionMatches || !globalsMatches;
+	}
+
 	/** Save a brand-new user preset (no builtInId). Returns the created preset. */
 	public static synchronized LabelPreset saveAsNew(String name, LabelComposition composition) {
 		return saveAsNew(name, composition, null);

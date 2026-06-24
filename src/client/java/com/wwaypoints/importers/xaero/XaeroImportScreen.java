@@ -95,10 +95,21 @@ public final class XaeroImportScreen extends Screen {
 
 	@Override
 	protected void init() {
+		resetModalState();
+		configurePanelLayout();
+		int optionEndY = initImportOptions();
+		initProfileListAndFooter(optionEndY);
+		refreshScanState();
+	}
+
+	private void resetModalState() {
 		this.clearWidgets();
 		rowLabels.clear();
 		addBlockTipX = addBlockTipY = addBlockTipW = addBlockTipH = 0;
 		UiDropdown.closeAnyMenu();
+	}
+
+	private void configurePanelLayout() {
 		Minecraft mc = Minecraft.getInstance();
 		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
@@ -108,19 +119,10 @@ public final class XaeroImportScreen extends Screen {
 		normalizePresetSelection();
 
 		int margin = 16;
-		LabelPreset selectedPreset = LabelPresetStore.findById(selectedLabelPresetId);
-		boolean presetHasIcon = XaeroWaypointImporter.presetHasVisibleIcon(selectedPreset);
-		int optionsRows = 5
-			+ (createImportedFolder ? 1 : 0)
-			+ 1
-			+ (presetHasIcon ? 1 : 0)
-			+ (presetHasIcon && iconMode == XaeroWaypointImporter.IconMode.BLOCK ? 1 : 0)
-			+ (presetHasIcon && iconMode == XaeroWaypointImporter.IconMode.BLOCK && blockIconMode == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL ? 1 : 0)
-			+ (presetHasIcon && iconMode == XaeroWaypointImporter.IconMode.CUSTOM ? 1 : 0);
 		int desiredH = HEADER_H
 			+ PAD
 			+ 28
-			+ (ROW_H * optionsRows) + (GAP * Math.max(0, optionsRows - 1))
+			+ (ROW_H * optionRowCount()) + (GAP * Math.max(0, optionRowCount() - 1))
 			+ 148
 			+ GAP + 14
 			+ GAP + ROW_H
@@ -129,25 +131,38 @@ public final class XaeroImportScreen extends Screen {
 		panelH = Math.min(Math.max(1, this.height - margin * 2), Math.max(320, desiredH));
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
+		optionsX = panelX + PAD;
+		optionsY = panelY + HEADER_H + 8;
+		optionsW = panelW - PAD * 2;
+	}
 
-		int pad = PAD;
-		int rowH = ROW_H;
-		int gap = GAP;
+	private int optionRowCount() {
+		LabelPreset selectedPreset = LabelPresetStore.findById(selectedLabelPresetId);
+		boolean presetHasIcon = XaeroWaypointImporter.presetHasVisibleIcon(selectedPreset);
+		return 5
+			+ (createImportedFolder ? 1 : 0)
+			+ 1
+			+ (presetHasIcon ? 1 : 0)
+			+ (presetHasIcon && iconMode == XaeroWaypointImporter.IconMode.BLOCK ? 1 : 0)
+			+ (presetHasIcon && iconMode == XaeroWaypointImporter.IconMode.BLOCK && blockIconMode == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL ? 1 : 0)
+			+ (presetHasIcon && iconMode == XaeroWaypointImporter.IconMode.CUSTOM ? 1 : 0);
+	}
 
-		int x = panelX + pad;
-		int y = panelY + HEADER_H + 8;
-		int w = panelW - pad * 2;
-		optionsX = x;
-		optionsY = y;
-		optionsW = w;
-		y += 28;
-		x = optionsX + 12;
-		w = Math.max(1, optionsW - 24);
+	private int initImportOptions() {
+		int x = optionsX + 12;
+		int y = optionsY + 28;
+		int w = Math.max(1, optionsW - 24);
 		int labelW = 150;
 		int controlX = x + labelW;
 		int controlW = Math.max(160, w - labelW);
+		int yAfterCore = addCoreImportOptions(x, y, w, controlX, controlW);
+		int yAfterIcon = addIconImportOptions(x, yAfterCore, controlX, controlW);
+		optionsH = Math.max(1, yAfterIcon - optionsY - GAP + 14);
+		return yAfterIcon;
+	}
 
-		UiDropdown<ImportSource> sourceDd = new UiDropdown<>(controlX, y, controlW, rowH,
+	private int addCoreImportOptions(int x, int y, int w, int controlX, int controlW) {
+		UiDropdown<ImportSource> sourceDd = new UiDropdown<>(controlX, y, controlW, ROW_H,
 			List.of(ImportSource.CURRENT_WORLD, ImportSource.OTHER_WORLDS),
 			importSource,
 			v -> v == ImportSource.OTHER_WORLDS ? "Import from other worlds" : "Import from current world",
@@ -159,9 +174,9 @@ public final class XaeroImportScreen extends Screen {
 		);
 		addRenderableWidget(sourceDd);
 		rowLabels.add(new RowLabel("Source", x, y + 6));
-		y += rowH + gap;
+		y += ROW_H + GAP;
 
-		UiDropdown<XaeroWaypointImporter.DuplicateMode> dupDd = new UiDropdown<>(controlX, y, controlW, rowH,
+		UiDropdown<XaeroWaypointImporter.DuplicateMode> dupDd = new UiDropdown<>(controlX, y, controlW, ROW_H,
 			List.of(XaeroWaypointImporter.DuplicateMode.SKIP, XaeroWaypointImporter.DuplicateMode.OVERWRITE_EXISTING),
 			duplicateMode,
 			v -> v == XaeroWaypointImporter.DuplicateMode.OVERWRITE_EXISTING ? "Duplicates: Overwrite existing" : "Duplicates: Skip duplicates",
@@ -169,12 +184,12 @@ public final class XaeroImportScreen extends Screen {
 		);
 		addRenderableWidget(dupDd);
 		rowLabels.add(new RowLabel("Duplicates", x, y + 6));
-		y += rowH + gap;
+		y += ROW_H + GAP;
 
 		int toggleW = 44;
 		int toggleH = 14;
 		int toggleX = controlX + controlW - toggleW;
-		UiToggle groupToggle = new UiToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH,
+		UiToggle groupToggle = new UiToggle(toggleX, y + (ROW_H - toggleH) / 2, toggleW, toggleH,
 			() -> createImportedFolder,
 			v -> {
 				createImportedFolder = v != null && v;
@@ -183,19 +198,19 @@ public final class XaeroImportScreen extends Screen {
 		);
 		addRenderableWidget(groupToggle);
 		rowLabels.add(new RowLabel("Import to Folder", x, y + 6));
-		y += rowH + gap;
+		y += ROW_H + GAP;
 
 		if (createImportedFolder) {
-			EditBox groupName = new EditBox(this.font, controlX, y, controlW, rowH, Component.literal("Folder name"));
+			EditBox groupName = new EditBox(this.font, controlX, y, controlW, ROW_H, Component.literal("Folder name"));
 			groupName.setValue(importedFolderName != null && !importedFolderName.isBlank() ? importedFolderName : "Xaero Import");
 			groupName.setHint(Component.literal("Xaero Import"));
 			groupName.setResponder(v -> importedFolderName = v != null ? v.trim() : "");
 			addRenderableWidget(groupName);
 			rowLabels.add(new RowLabel("Folder Name", x, y + 6));
-			y += rowH + gap;
+			y += ROW_H + GAP;
 		}
 
-		UiToggle blockDisplaysToggle = new UiToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH,
+		UiToggle blockDisplaysToggle = new UiToggle(toggleX, y + (ROW_H - toggleH) / 2, toggleW, toggleH,
 			() -> addBlockDisplays,
 			v -> addBlockDisplays = v != null && v
 		);
@@ -204,11 +219,12 @@ public final class XaeroImportScreen extends Screen {
 		addBlockTipX = x;
 		addBlockTipY = y;
 		addBlockTipW = w;
-		addBlockTipH = rowH;
-		y += rowH + gap;
+		addBlockTipH = ROW_H;
+		y += ROW_H + GAP;
 
+		LabelPreset selectedPreset = LabelPresetStore.findById(selectedLabelPresetId);
 		List<LabelPreset> presets = visiblePresetChoices(selectedPreset);
-		UiDropdown<LabelPreset> presetDd = new UiDropdown<>(controlX, y, controlW, rowH,
+		UiDropdown<LabelPreset> presetDd = new UiDropdown<>(controlX, y, controlW, ROW_H,
 			presets,
 			selectedPreset,
 			p -> LabelPresetStore.displayName(p),
@@ -221,9 +237,9 @@ public final class XaeroImportScreen extends Screen {
 		);
 		addRenderableWidget(presetDd);
 		rowLabels.add(new RowLabel("Label Preset", x, y + 6));
-		y += rowH + gap;
+		y += ROW_H + GAP;
 
-		UiDropdown<XaeroWaypointImporter.LabelHeightSource> heightDd = new UiDropdown<>(controlX, y, controlW, rowH,
+		UiDropdown<XaeroWaypointImporter.LabelHeightSource> heightDd = new UiDropdown<>(controlX, y, controlW, ROW_H,
 			List.of(XaeroWaypointImporter.LabelHeightSource.PRESET, XaeroWaypointImporter.LabelHeightSource.XAERO),
 			labelHeightSource,
 			v -> v == XaeroWaypointImporter.LabelHeightSource.XAERO ? "Xaero height (1.0)" : "Preset height",
@@ -231,97 +247,106 @@ public final class XaeroImportScreen extends Screen {
 		);
 		addRenderableWidget(heightDd);
 		rowLabels.add(new RowLabel("Label Height Source", x, y + 6));
-		y += rowH + gap;
+		return y + ROW_H + GAP;
+	}
 
-		if (presetHasIcon) {
-			UiDropdown<XaeroWaypointImporter.IconMode> iconModeDd = new UiDropdown<>(controlX, y, controlW, rowH,
-				List.of(XaeroWaypointImporter.IconMode.INITIAL, XaeroWaypointImporter.IconMode.BLOCK, XaeroWaypointImporter.IconMode.CUSTOM),
-				iconMode,
-				v -> switch (v != null ? v : XaeroWaypointImporter.IconMode.INITIAL) {
-					case INITIAL -> "Initial";
-					case BLOCK -> "Block";
-					case CUSTOM -> "Custom image for all";
-				},
-				v -> {
-					iconMode = v != null ? v : XaeroWaypointImporter.IconMode.INITIAL;
-					init();
-				}
-			);
-			addRenderableWidget(iconModeDd);
-			rowLabels.add(new RowLabel("Icon Source", x, y + 6));
-			y += rowH + gap;
-
-			if (iconMode == XaeroWaypointImporter.IconMode.BLOCK) {
-				UiDropdown<XaeroWaypointImporter.BlockIconMode> blockModeDd = new UiDropdown<>(controlX, y, controlW, rowH,
-					List.of(XaeroWaypointImporter.BlockIconMode.WAYPOINT_BLOCK, XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL),
-					blockIconMode,
-					v -> v == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL ? "Set block for all" : "Use waypoint block",
-					v -> {
-						blockIconMode = v != null ? v : XaeroWaypointImporter.BlockIconMode.WAYPOINT_BLOCK;
-						init();
-					}
-				);
-				addRenderableWidget(blockModeDd);
-				rowLabels.add(new RowLabel("Block Mode", x, y + 6));
-				y += rowH + gap;
-
-				if (blockIconMode == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL) {
-					UiIconButton blockBtn = new UiIconButton(controlX, y, controlW, rowH, () -> {
-						if (this.minecraft != null) {
-							this.minecraft.setScreen(new IconPickerScreen(this, id -> {
-								if (id != null && !id.isBlank()) fixedBlockIconId = id;
-								this.minecraft.setScreen(this);
-								init();
-							}, false, null));
-						}
-					}, () -> fixedBlockIconId, () -> Component.literal(fixedBlockIconId));
-					addRenderableWidget(blockBtn);
-					rowLabels.add(new RowLabel("Block", x, y + 6));
-					y += rowH + gap;
-				}
-			} else if (iconMode == XaeroWaypointImporter.IconMode.CUSTOM) {
-				UiButton customBtn = new UiButton(controlX, y, controlW, rowH, Component.literal(customIconFile == null || customIconFile.isBlank() ? "Choose custom image" : customIconFile), () -> {
-					if (this.minecraft != null) {
-						this.minecraft.setScreen(new CustomIconPickerScreen(this, name -> {
-							customIconFile = name != null ? name : "";
-							this.minecraft.setScreen(this);
-							init();
-						}, customIconFile));
-					}
-				});
-				addRenderableWidget(customBtn);
-				rowLabels.add(new RowLabel("Custom Image", x, y + 6));
-				y += rowH + gap;
-			}
+	private int addIconImportOptions(int x, int y, int controlX, int controlW) {
+		LabelPreset selectedPreset = LabelPresetStore.findById(selectedLabelPresetId);
+		if (!XaeroWaypointImporter.presetHasVisibleIcon(selectedPreset)) {
+			return y;
 		}
-		optionsH = Math.max(1, y - optionsY - gap + 14);
+		UiDropdown<XaeroWaypointImporter.IconMode> iconModeDd = new UiDropdown<>(controlX, y, controlW, ROW_H,
+			List.of(XaeroWaypointImporter.IconMode.INITIAL, XaeroWaypointImporter.IconMode.BLOCK, XaeroWaypointImporter.IconMode.CUSTOM),
+			iconMode,
+			v -> switch (v != null ? v : XaeroWaypointImporter.IconMode.INITIAL) {
+				case INITIAL -> "Initial";
+				case BLOCK -> "Block";
+				case CUSTOM -> "Custom image for all";
+			},
+			v -> {
+				iconMode = v != null ? v : XaeroWaypointImporter.IconMode.INITIAL;
+				init();
+			}
+		);
+		addRenderableWidget(iconModeDd);
+		rowLabels.add(new RowLabel("Icon Source", x, y + 6));
+		y += ROW_H + GAP;
+		if (iconMode == XaeroWaypointImporter.IconMode.BLOCK) {
+			return addBlockIconOptions(x, y, controlX, controlW);
+		}
+		if (iconMode == XaeroWaypointImporter.IconMode.CUSTOM) {
+			UiButton customBtn = new UiButton(controlX, y, controlW, ROW_H, Component.literal(customIconFile == null || customIconFile.isBlank() ? "Choose custom image" : customIconFile), () -> {
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new CustomIconPickerScreen(this, name -> {
+						customIconFile = name != null ? name : "";
+						this.minecraft.setScreen(this);
+						init();
+					}, customIconFile));
+				}
+			});
+			addRenderableWidget(customBtn);
+			rowLabels.add(new RowLabel("Custom Image", x, y + 6));
+			y += ROW_H + GAP;
+		}
+		return y;
+	}
 
+	private int addBlockIconOptions(int x, int y, int controlX, int controlW) {
+		UiDropdown<XaeroWaypointImporter.BlockIconMode> blockModeDd = new UiDropdown<>(controlX, y, controlW, ROW_H,
+			List.of(XaeroWaypointImporter.BlockIconMode.WAYPOINT_BLOCK, XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL),
+			blockIconMode,
+			v -> v == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL ? "Set block for all" : "Use waypoint block",
+			v -> {
+				blockIconMode = v != null ? v : XaeroWaypointImporter.BlockIconMode.WAYPOINT_BLOCK;
+				init();
+			}
+		);
+		addRenderableWidget(blockModeDd);
+		rowLabels.add(new RowLabel("Block Mode", x, y + 6));
+		y += ROW_H + GAP;
+
+		if (blockIconMode == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL) {
+			UiIconButton blockBtn = new UiIconButton(controlX, y, controlW, ROW_H, () -> {
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new IconPickerScreen(this, id -> {
+						if (id != null && !id.isBlank()) fixedBlockIconId = id;
+						this.minecraft.setScreen(this);
+						init();
+					}, false, null));
+				}
+			}, () -> fixedBlockIconId, () -> Component.literal(fixedBlockIconId));
+			addRenderableWidget(blockBtn);
+			rowLabels.add(new RowLabel("Block", x, y + 6));
+			y += ROW_H + GAP;
+		}
+		return y;
+	}
+
+	private void initProfileListAndFooter(int optionsEndY) {
 		listX = optionsX;
-		listY = y + 8;
+		listY = optionsEndY + 8;
 		listW = optionsW;
-		int btnH = rowH;
-		int buttonsY = panelY + panelH - pad - btnH;
-		int statusH = 14;
-		int statusY = buttonsY - gap - statusH;
-		int listBottom = statusY - gap;
-		listH = Math.max(90, listBottom - listY);
+		int buttonsY = panelY + panelH - PAD - ROW_H;
+		int statusY = buttonsY - GAP - 14;
+		listH = Math.max(90, statusY - GAP - listY);
 
 		int doneW = 90;
 		int rescanW = 100;
 		int importW = 160;
 		int buttonsGap = 8;
 
-		UiButton doneBtn = new UiButton(panelX + pad, buttonsY, doneW, btnH, Component.literal("Done"), this::closeScreen);
-		addRenderableWidget(doneBtn);
+		addRenderableWidget(new UiButton(panelX + PAD, buttonsY, doneW, ROW_H, Component.literal("Done"), this::closeScreen));
 
-		UiButton rescanBtn = new UiButton(panelX + pad + doneW + buttonsGap, buttonsY, rescanW, btnH, Component.literal(scanning ? "Scanning..." : "Rescan"), this::startScan);
+		UiButton rescanBtn = new UiButton(panelX + PAD + doneW + buttonsGap, buttonsY, rescanW, ROW_H, Component.literal(scanning ? "Scanning..." : "Rescan"), this::startScan);
 		rescanBtn.active = !scanning;
 		addRenderableWidget(rescanBtn);
 
-		importButton = new UiButton(panelX + panelW - pad - importW, buttonsY, importW, btnH, Component.literal("Import"), this::startImport, true, UiButton.Style.PRIMARY);
+		importButton = new UiButton(panelX + panelW - PAD - importW, buttonsY, importW, ROW_H, Component.literal("Import"), this::startImport, true, UiButton.Style.PRIMARY);
 		importButton.active = false;
 		addRenderableWidget(importButton);
+	}
 
+	private void refreshScanState() {
 		if (scan == null && !scanning) {
 			startScan();
 		} else {
@@ -329,7 +354,6 @@ public final class XaeroImportScreen extends Screen {
 			normalizeSelection();
 		}
 	}
-
 	private void startScan() {
 		if (scanning) return;
 		Minecraft mc = Minecraft.getInstance();

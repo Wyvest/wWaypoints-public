@@ -154,11 +154,7 @@ private long lastDirtyAtMs;
 	private int propertiesPanelTop;
 	private int propertiesPanelWidth;
 	private int propertiesPanelBottom;
-	private final java.util.List<net.minecraft.client.gui.components.AbstractWidget> detailsScrollWidgets = new java.util.ArrayList<>();
-	private final java.util.Map<net.minecraft.client.gui.components.AbstractWidget, Integer> detailsScrollBaseY = new java.util.IdentityHashMap<>();
-	private final java.util.Map<net.minecraft.client.gui.components.AbstractWidget, Boolean> detailsScrollDesiredVisible = new java.util.IdentityHashMap<>();
-	private final java.util.Map<net.minecraft.client.gui.components.AbstractWidget, Boolean> detailsScrollDesiredActive = new java.util.IdentityHashMap<>();
-	private final java.util.Map<net.minecraft.client.gui.components.AbstractWidget, DetailsColumn> detailsScrollColumns = new java.util.IdentityHashMap<>();
+	private final DetailsScrollState detailsScrollState = new DetailsScrollState();
 	private int windowLeft;
 	private int windowTop;
 	private int windowWidth;
@@ -2123,11 +2119,7 @@ private long lastDirtyAtMs;
 		customizeSettingsW = blockCardW;
 		detailsScrollTop = cardTop;
 		detailsScrollBottom = Math.max(detailsScrollTop, deleteY - rowGap);
-		detailsScrollWidgets.clear();
-		detailsScrollColumns.clear();
-		detailsScrollBaseY.clear();
-		detailsScrollDesiredVisible.clear();
-		detailsScrollDesiredActive.clear();
+		detailsScrollState.clear();
 		detailsScroll = 0.0;
 		settingsRowGap = rowGap;
 
@@ -8365,7 +8357,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void disableLockedDetailWidgets() {
-		for (AbstractWidget widget : detailsScrollWidgets) {
+		for (AbstractWidget widget : detailsScrollState.widgets()) {
 			if (widget != null
 				&& widget.visible
 				&& widget != createButton
@@ -9595,7 +9587,7 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean isMouseOverDetailsScrollArea(double mouseX, double mouseY) {
-		if (detailsScrollWidgets.isEmpty()) {
+		if (detailsScrollState.isEmpty()) {
 			return false;
 		}
 		return UiListViewport.containsWithNonNegativeWidth(mouseX, mouseY, detailsScrollLeft, detailsScrollTop, detailsScrollWidth, detailsScrollBottom);
@@ -9609,11 +9601,7 @@ private long lastDirtyAtMs;
 		if (widget == null) {
 			return;
 		}
-		detailsScrollWidgets.add(widget);
-		detailsScrollColumns.put(widget, column != null ? column : DetailsColumn.LABEL);
-		detailsScrollBaseY.put(widget, detailsScrollTop);
-		detailsScrollDesiredVisible.put(widget, widget.visible);
-		detailsScrollDesiredActive.put(widget, widget.active);
+		detailsScrollState.add(widget, column, detailsScrollTop);
 	}
 
 	private void layoutPropertiesWidgets() {
@@ -9671,14 +9659,11 @@ private long lastDirtyAtMs;
 	}
 
 	private void snapshotDetailsDesiredVisibility() {
-		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
-			detailsScrollDesiredVisible.put(widget, widget.visible);
-			detailsScrollDesiredActive.put(widget, widget.active);
-		}
+		detailsScrollState.snapshotDesiredState();
 	}
 
 	private void layoutDetailsScrollWidgets() {
-		if (detailsScrollWidgets.isEmpty()) {
+		if (detailsScrollState.isEmpty()) {
 			return;
 		}
 		boolean wideEditor = wideCollectionEditorActive();
@@ -9694,23 +9679,23 @@ private long lastDirtyAtMs;
 			folderEditor
 		);
 		DetailsLayoutCursor cursor = DetailsLayoutCursor.startAt(detailsScrollTop);
-		if (metrics.folderLikeColorEditor && colorEyedropperButton != null && detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)) {
+		if (metrics.folderLikeColorEditor && colorEyedropperButton != null && detailsScrollState.desiredVisible(colorEyedropperButton)) {
 			hsvSquareX = nameField != null ? nameField.getX() : detailsLeft + 10;
 			hsvSquareY = nameField != null ? nameField.getY() + nameField.getHeight() + Math.max(10, metrics.gap + 4) : detailsTop + 42;
 			cursor.colorRowPlaced = true;
 		}
-		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
-			boolean desiredVisible = detailsScrollDesiredVisible.getOrDefault(widget, widget.visible);
+		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollState.widgets()) {
+			boolean desiredVisible = detailsScrollState.desiredVisible(widget);
 			if (!desiredVisible) {
 				continue;
 			}
-			if (widget == managePresetsButton && labelPresetDropdown != null && detailsScrollDesiredVisible.getOrDefault(labelPresetDropdown, labelPresetDropdown.visible)) {
+			if (widget == managePresetsButton && labelPresetDropdown != null && detailsScrollState.desiredVisible(labelPresetDropdown)) {
 				continue;
 			}
-			if (widget == labelToggleRow && labelHeaderWidget != null && detailsScrollDesiredVisible.getOrDefault(labelHeaderWidget, labelHeaderWidget.visible)) {
+			if (widget == labelToggleRow && labelHeaderWidget != null && detailsScrollState.desiredVisible(labelHeaderWidget)) {
 				continue;
 			}
-			if (widget == blockToggleRow && blockHeaderWidget != null && detailsScrollDesiredVisible.getOrDefault(blockHeaderWidget, blockHeaderWidget.visible)) {
+			if (widget == blockToggleRow && blockHeaderWidget != null && detailsScrollState.desiredVisible(blockHeaderWidget)) {
 				continue;
 			}
 			if (widget == settingsGroupSpacer) {
@@ -9725,14 +9710,14 @@ private long lastDirtyAtMs;
 				layoutGenericDetailsWidget(widget, metrics, cursor);
 			}
 		}
-		if (labelCustomizeButton != null && detailsScrollDesiredVisible.getOrDefault(labelCustomizeButton, labelCustomizeButton.visible)) {
+		if (labelCustomizeButton != null && detailsScrollState.desiredVisible(labelCustomizeButton)) {
 			int presetDropdownY = labelPresetDropdown != null
-				? detailsScrollBaseY.getOrDefault(labelPresetDropdown, detailsScrollTop + 30)
+				? detailsScrollState.baseYOr(labelPresetDropdown, detailsScrollTop + 30)
 				: detailsScrollTop + 30;
 			int editorY = metrics.labelCustomizeY(detailsScrollTop, presetDropdownY, propertiesPanelTop, labelCustomizeButton.getHeight());
 			labelCustomizeButton.setX(metrics.labelCustomizeX());
 			labelCustomizeButton.setWidth(metrics.labelCustomizeWidth());
-			detailsScrollBaseY.put(labelCustomizeButton, editorY);
+			detailsScrollState.putBaseY(labelCustomizeButton, editorY);
 			cursor.advanceAfterLabelCustomize(wideEditor, editorY, labelCustomizeButton.getHeight(), metrics.gap);
 		}
 		int yEnd = Math.max(cursor.blockY, cursor.labelY);
@@ -9759,7 +9744,7 @@ private long lastDirtyAtMs;
 			&& (widget == presetCaptionWidget || widget == iconTypeCaptionWidget)
 			&& !cursor.colorRowPlaced
 			&& colorEyedropperButton != null
-			&& detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)
+			&& detailsScrollState.desiredVisible(colorEyedropperButton)
 			&& hsvSquareSize > 0) {
 			hsvSquareX = metrics.labelX + metrics.rowInset;
 			hsvSquareY = cursor.takeColorRowY(colorSwatchSize(), metrics.gap);
@@ -9781,8 +9766,8 @@ private long lastDirtyAtMs;
 			labelToggleRow.setX(metrics.headerToggleX(metrics.labelX, width));
 			labelToggleRow.setWidth(metrics.headerToggleWidth());
 			int y = cursor.takeLabelY(widget.getHeight(), metrics.gap);
-			detailsScrollBaseY.put(labelHeaderWidget, y);
-			detailsScrollBaseY.put(labelToggleRow, y);
+			detailsScrollState.putBaseY(labelHeaderWidget, y);
+			detailsScrollState.putBaseY(labelToggleRow, y);
 			return true;
 		}
 		if (widget == blockHeaderWidget && blockToggleRow != null && isDesiredVisible(blockToggleRow)) {
@@ -9791,8 +9776,8 @@ private long lastDirtyAtMs;
 			blockToggleRow.setX(metrics.headerToggleX(metrics.blockX, metrics.blockW));
 			blockToggleRow.setWidth(metrics.headerToggleWidth());
 			int y = cursor.takeBlockY(widget.getHeight(), metrics.gap);
-			detailsScrollBaseY.put(blockHeaderWidget, y);
-			detailsScrollBaseY.put(blockToggleRow, y);
+			detailsScrollState.putBaseY(blockHeaderWidget, y);
+			detailsScrollState.putBaseY(blockToggleRow, y);
 			return true;
 		}
 		if (widget == labelPresetDropdown && managePresetsButton != null && isDesiredVisible(managePresetsButton)) {
@@ -9808,13 +9793,13 @@ private long lastDirtyAtMs;
 		if (widget == initialIconPreviewAnchor) {
 			widget.setX(metrics.initialIconPreviewX());
 			widget.setWidth(metrics.commonDropdownW);
-			detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
+			detailsScrollState.putBaseY(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
 			return true;
 		}
 		if (widget == labelIconTypeDropdown) {
 			widget.setX(metrics.primaryDropdownX());
 			widget.setWidth(metrics.commonDropdownW);
-			detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
+			detailsScrollState.putBaseY(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
 			return true;
 		}
 		return false;
@@ -9823,7 +9808,7 @@ private long lastDirtyAtMs;
 	private void layoutDetailsCaption(AbstractWidget widget, DetailsLayoutMetrics metrics, DetailsLayoutCursor cursor) {
 		widget.setX(metrics.captionX());
 		widget.setWidth(metrics.captionWidth());
-		detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), 5));
+		detailsScrollState.putBaseY(widget, cursor.takeLabelY(widget.getHeight(), 5));
 	}
 
 	private boolean visibleBlockOrCustomIconDropdown() {
@@ -9832,7 +9817,7 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean isDesiredVisible(AbstractWidget widget) {
-		return detailsScrollDesiredVisible.getOrDefault(widget, widget.visible);
+		return detailsScrollState.desiredVisible(widget);
 	}
 
 	private void layoutDropdownWithButton(
@@ -9849,8 +9834,8 @@ private long lastDirtyAtMs;
 		button.setX(metrics.dropdownButtonX(leadingWidth));
 		button.setWidth(buttonWidth);
 		int y = cursor.takeLabelY(dropdown.getHeight(), metrics.gap);
-		detailsScrollBaseY.put(dropdown, y);
-		detailsScrollBaseY.put(button, y);
+		detailsScrollState.putBaseY(dropdown, y);
+		detailsScrollState.putBaseY(button, y);
 	}
 
 	private void layoutGenericDetailsWidget(
@@ -9858,11 +9843,11 @@ private long lastDirtyAtMs;
 		DetailsLayoutMetrics metrics,
 		DetailsLayoutCursor cursor
 	) {
-		DetailsColumn column = detailsScrollColumns.getOrDefault(widget, DetailsColumn.LABEL);
+		DetailsColumn column = detailsScrollState.column(widget);
 		if (column == DetailsColumn.BLOCK) {
 			widget.setX(metrics.blockX);
 			widget.setWidth(metrics.blockW);
-			detailsScrollBaseY.put(widget, cursor.takeBlockY(widget.getHeight(), metrics.gap));
+			detailsScrollState.putBaseY(widget, cursor.takeBlockY(widget.getHeight(), metrics.gap));
 			return;
 		}
 		if (column == DetailsColumn.FULL) {
@@ -9871,7 +9856,7 @@ private long lastDirtyAtMs;
 		}
 		widget.setX(metrics.labelX);
 		widget.setWidth(metrics.labelW);
-		detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
+		detailsScrollState.putBaseY(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
 	}
 
 	private void layoutFullWidthDetailsWidget(
@@ -9894,7 +9879,7 @@ private long lastDirtyAtMs;
 		} else if (widget == lockedToggleRow) {
 			y = lockedToggleRowY(metrics);
 		}
-		detailsScrollBaseY.put(widget, y);
+		detailsScrollState.putBaseY(widget, y);
 		cursor.advanceBothFrom(y, widget.getHeight(), metrics.gap);
 	}
 
@@ -9910,19 +9895,19 @@ private long lastDirtyAtMs;
 	}
 
 	private void updateDetailsScrollPositions() {
-		if (detailsScrollWidgets.isEmpty()) {
+		if (detailsScrollState.isEmpty()) {
 			return;
 		}
-		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
-			Integer baseY = detailsScrollBaseY.get(widget);
+		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollState.widgets()) {
+			Integer baseY = detailsScrollState.baseY(widget);
 			if (baseY == null) {
 				continue;
 			}
 			int y = (int) Math.round(baseY - detailsScroll);
 			widget.setY(y);
 			boolean inViewport = y + widget.getHeight() >= detailsScrollTop && y <= detailsScrollBottom;
-			boolean desiredVisible = detailsScrollDesiredVisible.getOrDefault(widget, widget.visible);
-			boolean desiredActive = detailsScrollDesiredActive.getOrDefault(widget, widget.active);
+			boolean desiredVisible = detailsScrollState.desiredVisible(widget);
+			boolean desiredActive = detailsScrollState.desiredActive(widget);
 			widget.visible = desiredVisible && inViewport;
 			widget.active = desiredActive && inViewport;
 		}
@@ -10082,7 +10067,7 @@ private long lastDirtyAtMs;
 		}
 
 		java.util.Map<net.minecraft.client.gui.components.AbstractWidget, Boolean> prevDetailsVisible = new java.util.IdentityHashMap<>();
-		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
+		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollState.widgets()) {
 			prevDetailsVisible.put(widget, widget.visible);
 			widget.visible = false;
 		}
@@ -10090,7 +10075,7 @@ private long lastDirtyAtMs;
 		int renderMy = draggingActive ? -99999 : my;
 		hideColorHexFieldFromWidgetPass();
 		super.render(guiGraphics, renderMx, renderMy, delta);
-		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
+		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollState.widgets()) {
 			Boolean v = prevDetailsVisible.get(widget);
 			widget.visible = v != null ? v : widget.visible;
 		}
@@ -10273,7 +10258,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void renderDetailsScrollWidgets(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-		if (detailsScrollWidgets.isEmpty() || detailsScrollWidth <= 0 || detailsScrollBottom <= detailsScrollTop) {
+		if (detailsScrollState.isEmpty() || detailsScrollWidth <= 0 || detailsScrollBottom <= detailsScrollTop) {
 			return;
 		}
 		int clipLeft = detailsScrollLeft;
@@ -10284,7 +10269,7 @@ private long lastDirtyAtMs;
 		renderDetailsRowDividers(guiGraphics);
 		renderIconPreviewBox(guiGraphics);
 		renderAdvancedCollapseDistanceRow(guiGraphics, mouseX, mouseY);
-		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
+		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollState.widgets()) {
 			if (widget != null && widget.visible) {
 				widget.render(guiGraphics, mouseX, mouseY, delta);
 			}
@@ -10710,7 +10695,7 @@ private long lastDirtyAtMs;
 			return;
 		}
 		// Draw subtle 1px dividers between visible rows. Row widgets do their own backgrounds.
-		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
+		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollState.widgets()) {
 			if (widget == null || !widget.visible) {
 				continue;
 			}
@@ -10803,7 +10788,7 @@ private long lastDirtyAtMs;
 			return;
 		}
 		if (selected != null && isCurrentEditLocked() && (multiSelectedIds.size() <= 1 || isBulkEditActive())) {
-			for (AbstractWidget widget : detailsScrollWidgets) {
+			for (AbstractWidget widget : detailsScrollState.widgets()) {
 				if (widget == null || !widget.visible || widget.active) {
 					continue;
 				}
@@ -10837,7 +10822,7 @@ private long lastDirtyAtMs;
 			guiGraphics.setTooltipForNextFrame(Component.literal("Label Type: Initial, Text, or Icon."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
-		for (AbstractWidget widget : detailsScrollWidgets) {
+		for (AbstractWidget widget : detailsScrollState.widgets()) {
 			if (widget == null || !widget.visible) {
 				continue;
 			}
@@ -10852,7 +10837,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void renderDetailsScrollbar(GuiGraphics guiGraphics) {
-		if (detailsScrollWidgets.isEmpty() || detailsScrollWidth <= 0) {
+		if (detailsScrollState.isEmpty() || detailsScrollWidth <= 0) {
 			return;
 		}
 		int viewportH = detailsScrollBottom - detailsScrollTop;

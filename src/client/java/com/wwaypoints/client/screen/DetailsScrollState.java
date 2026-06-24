@@ -1,0 +1,74 @@
+package com.wwaypoints.client.screen;
+
+import net.minecraft.client.gui.components.AbstractWidget;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+final class DetailsScrollState {
+	private final List<AbstractWidget> widgets = new ArrayList<>();
+	private final Map<AbstractWidget, Integer> baseY = new IdentityHashMap<>();
+	private final Map<AbstractWidget, Boolean> desiredVisible = new IdentityHashMap<>();
+	private final Map<AbstractWidget, Boolean> desiredActive = new IdentityHashMap<>();
+	private final Map<AbstractWidget, DetailsColumn> columns = new IdentityHashMap<>();
+
+	boolean isEmpty() {
+		return widgets.isEmpty();
+	}
+
+	List<AbstractWidget> widgets() {
+		return widgets;
+	}
+
+	void clear() {
+		widgets.clear();
+		baseY.clear();
+		desiredVisible.clear();
+		desiredActive.clear();
+		columns.clear();
+	}
+
+	void add(AbstractWidget widget, DetailsColumn column, int initialBaseY) {
+		if (widget == null) {
+			return;
+		}
+		widgets.add(widget);
+		columns.put(widget, column != null ? column : DetailsColumn.LABEL);
+		baseY.put(widget, initialBaseY);
+		desiredVisible.put(widget, widget.visible);
+		desiredActive.put(widget, widget.active);
+	}
+
+	void snapshotDesiredState() {
+		for (AbstractWidget widget : widgets) {
+			desiredVisible.put(widget, widget.visible);
+			desiredActive.put(widget, widget.active);
+		}
+	}
+
+	DetailsColumn column(AbstractWidget widget) {
+		return columns.getOrDefault(widget, DetailsColumn.LABEL);
+	}
+
+	void putBaseY(AbstractWidget widget, int y) {
+		baseY.put(widget, y);
+	}
+
+	Integer baseY(AbstractWidget widget) {
+		return baseY.get(widget);
+	}
+
+	int baseYOr(AbstractWidget widget, int fallback) {
+		return baseY.getOrDefault(widget, fallback);
+	}
+
+	boolean desiredVisible(AbstractWidget widget) {
+		return desiredVisible.getOrDefault(widget, widget.visible);
+	}
+
+	boolean desiredActive(AbstractWidget widget) {
+		return desiredActive.getOrDefault(widget, widget.active);
+	}
+}

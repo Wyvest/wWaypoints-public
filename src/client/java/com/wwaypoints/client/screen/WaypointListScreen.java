@@ -9726,24 +9726,12 @@ private long lastDirtyAtMs;
 			}
 		}
 		if (labelCustomizeButton != null && detailsScrollDesiredVisible.getOrDefault(labelCustomizeButton, labelCustomizeButton.visible)) {
-			int editorY;
-			int editorX;
-			int editorW;
-			if (wideEditor) {
-				editorX = metrics.blockX + metrics.rowInset;
-				editorW = Math.max(140, metrics.blockW - metrics.rowInset * 2);
-				editorY = labelPresetDropdown != null
-					? detailsScrollBaseY.getOrDefault(labelPresetDropdown, detailsScrollTop + 30)
-					: detailsScrollTop + 30;
-			} else {
-				editorX = metrics.labelX + metrics.rowInset;
-				editorW = Math.max(140, metrics.labelW - metrics.rowInset * 2);
-				editorY = propertiesPanelTop - labelCustomizeButton.getHeight() - 20;
-				int minEditorY = detailsScrollTop + 24;
-				editorY = Math.max(minEditorY, editorY);
-			}
-			labelCustomizeButton.setX(editorX);
-			labelCustomizeButton.setWidth(editorW);
+			int presetDropdownY = labelPresetDropdown != null
+				? detailsScrollBaseY.getOrDefault(labelPresetDropdown, detailsScrollTop + 30)
+				: detailsScrollTop + 30;
+			int editorY = metrics.labelCustomizeY(detailsScrollTop, presetDropdownY, propertiesPanelTop, labelCustomizeButton.getHeight());
+			labelCustomizeButton.setX(metrics.labelCustomizeX());
+			labelCustomizeButton.setWidth(metrics.labelCustomizeWidth());
 			detailsScrollBaseY.put(labelCustomizeButton, editorY);
 			if (wideEditor) {
 				cursor.blockY = Math.max(cursor.blockY, editorY + labelCustomizeButton.getHeight() + metrics.gap);

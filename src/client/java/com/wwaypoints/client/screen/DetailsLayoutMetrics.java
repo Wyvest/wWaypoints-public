@@ -109,6 +109,22 @@ final class DetailsLayoutMetrics {
 		return Math.max(120, fullRowWidth() - fullRowLabelSpace());
 	}
 
+	int labelCustomizeX() {
+		return (this.wideEditor ? this.blockX : this.labelX) + this.rowInset;
+	}
+
+	int labelCustomizeWidth() {
+		int columnWidth = this.wideEditor ? this.blockW : this.labelW;
+		return Math.max(140, columnWidth - this.rowInset * 2);
+	}
+
+	int labelCustomizeY(int detailsScrollTop, int presetDropdownY, int propertiesPanelTop, int buttonHeight) {
+		if (this.wideEditor) {
+			return presetDropdownY;
+		}
+		return Math.max(detailsScrollTop + 24, propertiesPanelTop - buttonHeight - 20);
+	}
+
 	DetailsLayoutMetrics(
 		int labelX,
 		int detailsWidth,

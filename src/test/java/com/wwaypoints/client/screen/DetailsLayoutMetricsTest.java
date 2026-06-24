@@ -71,6 +71,25 @@ class DetailsLayoutMetricsTest {
 	}
 
 	@Test
+	void derivesNarrowLabelCustomizePlacementFromPropertiesPanel() {
+		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 500, 8, 22, false, false, false);
+
+		assertEquals(34, metrics.labelCustomizeX());
+		assertEquals(217, metrics.labelCustomizeWidth());
+		assertEquals(258, metrics.labelCustomizeY(100, 140, 300, 22));
+		assertEquals(124, metrics.labelCustomizeY(100, 140, 120, 22));
+	}
+
+	@Test
+	void derivesWideLabelCustomizePlacementFromPresetDropdown() {
+		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 500, 8, 22, true, false, false);
+
+		assertEquals(289, metrics.labelCustomizeX());
+		assertEquals(217, metrics.labelCustomizeWidth());
+		assertEquals(140, metrics.labelCustomizeY(100, 140, 300, 22));
+	}
+
+	@Test
 	void clampsSmallAndNegativeInputsLikeScreenLayoutDid() {
 		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(5, 80, -3, 6, true, true, false);
 

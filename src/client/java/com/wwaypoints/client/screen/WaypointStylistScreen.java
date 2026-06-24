@@ -647,39 +647,7 @@ public final class WaypointStylistScreen extends Screen {
 		int hueW = Math.max(10, hsvHueWidth);
 
 		guiGraphics.drawString(this.font, Component.literal("Default Color"), leftX, y - 12, TEXT_SUBTLE, false);
-
-		int hueRgb = ColorUtil.hsvToRgb(previewHueDeg, 1.0f, 1.0f) & 0xFFFFFF;
-		guiGraphics.fill(x, y, x + size, y + size, 0xFF000000 | hueRgb);
-
-		int strips = Math.min(64, size);
-		int stripW = Math.max(1, size / strips);
-		for (int i = 0; i < strips; i++) {
-			int x0 = x + i * stripW;
-			int x1 = (i == strips - 1) ? (x + size) : Math.min(x + size, x0 + stripW);
-			float t = strips <= 1 ? 1.0f : (float) i / (float) (strips - 1);
-			int a = Mth.clamp(Math.round(255.0f * (1.0f - t)), 0, 255);
-			guiGraphics.fill(x0, y, x1, y + size, (a << 24) | 0xFFFFFF);
-		}
-		guiGraphics.fillGradient(x, y, x + size, y + size, 0x00000000, 0xFF000000);
-		guiGraphics.renderOutline(x, y, size, size, 0x80FFFFFF);
-
-		int[] hueStops = new int[] { 0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000 };
-		int segH = Math.max(1, size / 6);
-		for (int i = 0; i < 6; i++) {
-			int y0 = hueY + i * segH;
-			int y1 = (i == 5) ? (hueY + size) : Math.min(hueY + size, y0 + segH);
-			guiGraphics.fillGradient(hueX, y0, hueX + hueW, y1, hueStops[i], hueStops[i + 1]);
-		}
-		guiGraphics.renderOutline(hueX, hueY, hueW, size, 0x80FFFFFF);
-
-		int selX = x + Math.round(Mth.clamp(previewS, 0.0f, 1.0f) * (size - 1));
-		int selY = y + Math.round(Mth.clamp(1.0f - previewV, 0.0f, 1.0f) * (size - 1));
-		guiGraphics.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
-		guiGraphics.fill(selX - 2, selY - 2, selX + 3, selY + 3, 0xFF000000);
-
-		int hueSelY = hueY + Math.round(Mth.clamp(previewHueDeg / 360.0f, 0.0f, 1.0f) * (size - 1));
-		guiGraphics.fill(hueX - 2, hueSelY - 2, hueX + hueW + 2, hueSelY + 3, 0xFFFFFFFF);
-		guiGraphics.fill(hueX - 1, hueSelY - 1, hueX + hueW + 1, hueSelY + 2, 0xFF000000);
+		HsvPickerRenderer.render(guiGraphics, x, y, size, hueX, hueY, hueW, previewHueDeg, previewS, previewV, true);
 
 		boolean hoverSv = mouseX >= x && mouseX < x + size && mouseY >= y && mouseY < y + size;
 		boolean hoverHue = mouseX >= hueX && mouseX < hueX + hueW && mouseY >= hueY && mouseY < hueY + size;

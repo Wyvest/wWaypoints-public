@@ -156,16 +156,11 @@ public final class HsvColorPickerScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-		int mx = (int) Math.round(mouseX / screenScale);
-		int my = (int) Math.round(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
-		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, UiTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
+		ScaledPanelFrame.Mouse mouse = ScaledPanelFrame.render(
+			guiGraphics, this.font, this.title, mouseX, mouseY, this.width, this.height, screenScale, panelX, panelY, panelW, panelH
+		);
+		int mx = mouse.x();
+		int my = mouse.y();
 
 		renderPicker(guiGraphics, mx, my);
 		renderPreview(guiGraphics);
@@ -187,47 +182,7 @@ public final class HsvColorPickerScreen extends Screen {
 		int y = squareY;
 		int size = squareSize;
 
-		int hueRgb = ColorUtil.hsvToRgb(hueDeg, 1.0f, 1.0f) & 0xFFFFFF;
-		guiGraphics.fill(x, y, x + size, y + size, 0xFF000000 | hueRgb);
-
-		int strips = Math.min(64, size);
-		int stripW = Math.max(1, size / strips);
-		for (int i = 0; i < strips; i++) {
-			int x0 = x + i * stripW;
-			int x1 = (i == strips - 1) ? (x + size) : Math.min(x + size, x0 + stripW);
-			float t = strips <= 1 ? 1.0f : (float) i / (float) (strips - 1);
-			int a = Mth.clamp(Math.round(255.0f * (1.0f - t)), 0, 255);
-			guiGraphics.fill(x0, y, x1, y + size, (a << 24) | 0xFFFFFF);
-		}
-		guiGraphics.fillGradient(x, y, x + size, y + size, 0x00000000, 0xFF000000);
-		guiGraphics.renderOutline(x, y, size, size, 0x80FFFFFF);
-
-		int[] hueStops = new int[] {
-			0xFFFF0000,
-			0xFFFFFF00,
-			0xFF00FF00,
-			0xFF00FFFF,
-			0xFF0000FF,
-			0xFFFF00FF,
-			0xFFFF0000
-		};
-		int segH = Math.max(1, size / 6);
-		for (int i = 0; i < 6; i++) {
-			int y0 = hueY + i * segH;
-			int y1 = (i == 5) ? (hueY + size) : Math.min(hueY + size, y0 + segH);
-			guiGraphics.fillGradient(hueX, y0, hueX + hueW, y1, hueStops[i], hueStops[i + 1]);
-		}
-		guiGraphics.renderOutline(hueX, hueY, hueW, size, 0x80FFFFFF);
-
-		int selX = x + Math.round(Mth.clamp(saturation, 0.0f, 1.0f) * (size - 1));
-		int selY = y + Math.round(Mth.clamp(1.0f - value, 0.0f, 1.0f) * (size - 1));
-		guiGraphics.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
-		guiGraphics.fill(selX - 2, selY - 2, selX + 3, selY + 3, 0xFF000000);
-
-		float hueNorm = (hueDeg % 360.0f) / 360.0f;
-		if (hueNorm < 0.0f) hueNorm += 1.0f;
-		int markerY = hueY + Math.round(hueNorm * (size - 1));
-		guiGraphics.fill(hueX - 2, markerY - 1, hueX + hueW + 2, markerY + 2, 0xFFFFFFFF);
+		HsvPickerRenderer.render(guiGraphics, x, y, size, hueX, hueY, hueW, hueDeg, saturation, value);
 
 		if (isMouseOverSquare(mouseX, mouseY)) {
 			guiGraphics.drawString(this.font, Component.literal("Pick S/V"), x, y - 10, 0xFF8FA0B3, false);

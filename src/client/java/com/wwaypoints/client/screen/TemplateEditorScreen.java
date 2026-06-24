@@ -404,16 +404,11 @@ public final class TemplateEditorScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-		int mx = (int) Math.round(mouseX / screenScale);
-		int my = (int) Math.round(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
-		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, UiTheme.PANEL_HEADER_BG);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
+		ScaledPanelFrame.Mouse mouse = ScaledPanelFrame.render(
+			guiGraphics, this.font, this.title, mouseX, mouseY, this.width, this.height, screenScale, panelX, panelY, panelW, panelH
+		);
+		int mx = mouse.x();
+		int my = mouse.y();
 
 		if (statusToastText != null && !statusToastText.isBlank() && System.currentTimeMillis() <= statusToastUntilMs) {
 			int w = this.font.width(statusToastText) + 10;

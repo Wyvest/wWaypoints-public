@@ -259,7 +259,7 @@ public class ConfigStorage {
 
 		sanitizeSpecialWaypointFadeDefaults(cfg);
 
-		cfg.menuBackgroundDarknessPercent = Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent));
+		cfg.menuBackgroundDarknessPercent = clampPercent(cfg.menuBackgroundDarknessPercent);
 		if (cfg.uiAnimationMode == null) {
 			cfg.uiAnimationMode = ModConfig.UiAnimationMode.ALL;
 		}
@@ -311,6 +311,14 @@ public class ConfigStorage {
 			return "";
 		}
 		return s;
+	}
+
+	private static int clampPercent(int value) {
+		return Mth.clamp(value, 0, 100);
+	}
+
+	private static int alphaToPercent(int alpha) {
+		return clampPercent(Math.round(ColorUtil.clampChannel(alpha) / 255.0f * 100.0f));
 	}
 
 	private static void sanitizeTypeDefaultEyeOffsets(ModConfig cfg) {
@@ -687,8 +695,7 @@ public class ConfigStorage {
 		}
 		if (!obj.has("labelOpacityPercent") && obj.has("debugLabelBgOpacity")) {
 			try {
-				int alpha = Math.max(0, Math.min(255, obj.get("debugLabelBgOpacity").getAsInt()));
-				cfg.labelOpacityPercent = Math.max(0, Math.min(100, Math.round(alpha / 255.0f * 100.0f)));
+				cfg.labelOpacityPercent = alphaToPercent(obj.get("debugLabelBgOpacity").getAsInt());
 			} catch (Exception ignored) {
 			}
 		}
@@ -799,7 +806,7 @@ public class ConfigStorage {
 		cfg.labelEyeOffset = Math.max(LABEL_EYE_OFFSET_MIN, Math.min(LABEL_EYE_OFFSET_MAX, cfg.labelEyeOffset));
 		if (cfg.labelOpacityPercent < 0 || cfg.labelOpacityPercent > 100) {
 			if (cfg.debugLabelBgOpacity > 0) {
-				cfg.labelOpacityPercent = Math.max(0, Math.min(100, Math.round(cfg.debugLabelBgOpacity / 255.0f * 100.0f)));
+				cfg.labelOpacityPercent = alphaToPercent(cfg.debugLabelBgOpacity);
 			} else {
 				cfg.labelOpacityPercent = 50;
 			}

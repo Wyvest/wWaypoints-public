@@ -5,7 +5,6 @@ import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.PinnedItems;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.label.CustomIcons;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -256,7 +255,7 @@ public final class CustomIconPickerScreen extends Screen {
 			return true;
 		}
 		if (isMouseOverGrid(mx, my)) {
-			if (isCtrlDown()) {
+			if (UiInputUtil.isCtrlDown()) {
 				float factor = deltaY > 0 ? 1.1F : (deltaY < 0 ? 1.0F / 1.1F : 1.0F);
 				setZoom(zoom * factor);
 				this.init();
@@ -408,13 +407,6 @@ public final class CustomIconPickerScreen extends Screen {
 		PinnedItems.toggle(cfg.pinnedCustomIcons, name, 96);
 		wWaypointsClient.saveConfig();
 		syncPinnedCache();
-	}
-
-	private static boolean isCtrlDown() {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.getWindow() == null) return false;
-		com.mojang.blaze3d.platform.Window window = mc.getWindow();
-		return InputConstants.isKeyDown(window, 341) || InputConstants.isKeyDown(window, 345);
 	}
 
 	private void select(String filename) {

@@ -4,7 +4,6 @@ import com.wwaypoints.wWaypointsClient;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.PinnedItems;
 import com.wwaypoints.client.UiScale;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -325,7 +324,7 @@ public final class IconPickerScreen extends Screen {
 			zoomMenuOpen = false;
 			return true;
 		}
-		if (isOverZoomButton(mx, my) || (isMouseOverGrid(mx, my) && isCtrlDown())) {
+		if (isOverZoomButton(mx, my) || (isMouseOverGrid(mx, my) && UiInputUtil.isCtrlDown())) {
 			float factor = deltaY > 0 ? 1.1F : (deltaY < 0 ? 1.0F / 1.1F : 1.0F);
 			setZoomAnchored(zoom * factor, mx, my);
 			return true;
@@ -411,13 +410,6 @@ public final class IconPickerScreen extends Screen {
 
 	private int zoomMenuWidth() {
 		return 64;
-	}
-
-	private static boolean isCtrlDown() {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.getWindow() == null) return false;
-		com.mojang.blaze3d.platform.Window window = mc.getWindow();
-		return InputConstants.isKeyDown(window, 341) || InputConstants.isKeyDown(window, 345);
 	}
 
 	private void closeContextMenu() {

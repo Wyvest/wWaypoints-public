@@ -1,7 +1,5 @@
 package com.wwaypoints.client.screen;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -116,7 +114,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 		if (event != null && inlineEditing && event.button() == 0 && !isMouseOver(event.x(), event.y())) {
 			return commitInlineEdit();
 		}
-		if (event != null && active && visible && event.button() == 0 && isSliderInlineHotspot(event.x(), event.y()) && !isShiftDown()) {
+		if (event != null && active && visible && event.button() == 0 && isSliderInlineHotspot(event.x(), event.y()) && !UiInputUtil.isShiftDown()) {
 			if (doubleClick) {
 				float got = getter != null ? getter.get() : Float.NaN;
 				beginInlineEdit(Float.isFinite(got) ? inlineSliderText(got) : "");
@@ -127,7 +125,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 			openNumericInput();
 			return true;
 		}
-		if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y()) && Double.isFinite(defaultValue01) && isShiftDown()) {
+		if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y()) && Double.isFinite(defaultValue01) && UiInputUtil.isShiftDown()) {
 			this.value = defaultValue01;
 			applyValue();
 			return true;
@@ -189,7 +187,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 		if (inlineEditing) {
 			return true;
 		}
-		if (event != null && active && visible && event.button() == 0 && Double.isFinite(defaultValue01) && isShiftDown()) {
+		if (event != null && active && visible && event.button() == 0 && Double.isFinite(defaultValue01) && UiInputUtil.isShiftDown()) {
 			this.value = defaultValue01;
 			applyValue();
 			return true;
@@ -296,7 +294,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 			setFocused(false);
 			return true;
 		}
-		if (isCtrlDown() && key == GLFW.GLFW_KEY_A) {
+		if (UiInputUtil.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
 			inlineCaret = inlineText.length();
 			inlineSelectionAll = true;
 			return true;
@@ -504,20 +502,4 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 		return null;
 	}
 
-	private static boolean isShiftDown() {
-		return isKeyDown(GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT);
-	}
-
-	private static boolean isCtrlDown() {
-		return isKeyDown(GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL);
-	}
-
-	private static boolean isKeyDown(int leftKey, int rightKey) {
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null) {
-			return false;
-		}
-		Window window = minecraft.getWindow();
-		return InputConstants.isKeyDown(window, leftKey) || InputConstants.isKeyDown(window, rightKey);
-	}
 }

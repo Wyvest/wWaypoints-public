@@ -1,7 +1,5 @@
 package com.wwaypoints.client.screen;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -122,7 +120,7 @@ public final class UiIntSlider extends AbstractSliderButton {
 			));
 			return true;
 		}
-		if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && isShiftDown()) {
+		if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && UiInputUtil.isShiftDown()) {
 			this.value = defaultValue01;
 			applyValue();
 			updateMessage();
@@ -133,19 +131,13 @@ public final class UiIntSlider extends AbstractSliderButton {
 
 	@Override
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-		if (event != null && this.active && this.visible && event.button() == 0 && isShiftDown()) {
+		if (event != null && this.active && this.visible && event.button() == 0 && UiInputUtil.isShiftDown()) {
 			this.value = defaultValue01;
 			applyValue();
 			updateMessage();
 			return true;
 		}
 		return super.mouseDragged(event, dragX, dragY);
-	}
-
-	private static boolean isShiftDown() {
-		Window window = Minecraft.getInstance().getWindow();
-		return InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT)
-			|| InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
 	}
 
 	private static int clamp(int v, int min, int max) {

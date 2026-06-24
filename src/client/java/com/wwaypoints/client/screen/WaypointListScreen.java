@@ -3541,7 +3541,7 @@ private long lastDirtyAtMs;
 	private int rowTopForIndex(int index) {
 		ensureLayoutCache();
 		if (layoutRowTops == null || index < 0 || index >= layoutRowTops.length) {
-			return (int) Math.round(listTop - listScroll + index * listSpacing);
+			return UiListViewport.rowTopForIndex(listTop, listScroll, listSpacing, index);
 		}
 		return (int) Math.round(layoutRowTops[index]);
 	}
@@ -9605,8 +9605,7 @@ private long lastDirtyAtMs;
 		if (detailsScrollWidgets.isEmpty()) {
 			return false;
 		}
-		int right = detailsScrollLeft + Math.max(0, detailsScrollWidth);
-		return mouseX >= detailsScrollLeft && mouseX <= right && mouseY >= detailsScrollTop && mouseY <= detailsScrollBottom;
+		return UiListViewport.containsWithNonNegativeWidth(mouseX, mouseY, detailsScrollLeft, detailsScrollTop, detailsScrollWidth, detailsScrollBottom);
 	}
 
 	private void registerDetailsScrollWidget(net.minecraft.client.gui.components.AbstractWidget widget, DetailsColumn column) {

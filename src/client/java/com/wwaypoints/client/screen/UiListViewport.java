@@ -28,4 +28,13 @@ final class UiListViewport {
       }
       return value;
    }
+
+   static int rowTopForIndex(int listTop, double listScroll, int listSpacing, int index) {
+      return (int)Math.round(listTop - listScroll + index * listSpacing);
+   }
+
+   static boolean containsWithNonNegativeWidth(double mouseX, double mouseY, int left, int top, int width, int bottom) {
+      int right = left + Math.max(0, width);
+      return mouseX >= left && mouseX <= right && mouseY >= top && mouseY <= bottom;
+   }
 }

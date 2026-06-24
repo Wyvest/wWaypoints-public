@@ -30,4 +30,19 @@ class UiListViewportTest {
 		assertEquals(120.0, UiListViewport.clampScroll(500.0, 200, 100, 20));
 		assertEquals(0.0, UiListViewport.clampScroll(50.0, 80, 100, 20));
 	}
+
+	@Test
+	void rowTopForIndexMatchesWaypointListFallbackMath() {
+		assertEquals(100, UiListViewport.rowTopForIndex(100, 0.0, 26, 0));
+		assertEquals(126, UiListViewport.rowTopForIndex(100, 0.0, 26, 1));
+		assertEquals(114, UiListViewport.rowTopForIndex(100, 12.5, 26, 1));
+	}
+
+	@Test
+	void containsWithNonNegativeWidthClampsOnlyWidth() {
+		assertTrue(UiListViewport.containsWithNonNegativeWidth(10.0, 20.0, 10, 20, -5, 40));
+		assertFalse(UiListViewport.containsWithNonNegativeWidth(10.1, 20.0, 10, 20, -5, 40));
+		assertTrue(UiListViewport.containsWithNonNegativeWidth(110.0, 40.0, 10, 20, 100, 40));
+		assertFalse(UiListViewport.containsWithNonNegativeWidth(110.0, 40.1, 10, 20, 100, 40));
+	}
 }

@@ -14,6 +14,7 @@ import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaylandCursorRecoveryService;
+import com.wwaypoints.client.WorldContextResolver;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.KeyInputService;
@@ -76,12 +77,10 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
-import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
 public class wWaypointsClient implements ClientModInitializer {
@@ -808,14 +807,14 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void handleWorldJoin(Minecraft client) {
-		String resolvedWorldId = resolveWorldId(client);
-		String legacyWorldId = resolveLegacyWorldId(client);
-		sessionInitialRemoteAddress = resolveRemoteAddressKey(client);
+		String resolvedWorldId = WorldContextResolver.worldId(client);
+		String legacyWorldId = WorldContextResolver.legacyWorldId(client);
+		sessionInitialRemoteAddress = WorldContextResolver.remoteAddressKey(client);
 		sessionActiveRemoteAddress = sessionInitialRemoteAddress;
 		currentWorldId = resolvedWorldId;
 		currentDimensionId = resolveDimensionId(client);
 		activeDimensionId = currentDimensionId;
-		WaypointStorage.setActiveLocation(resolveWorldLocation(client, resolvedWorldId));
+		WaypointStorage.setActiveLocation(WorldContextResolver.worldLocation(client, resolvedWorldId));
 		LabelPresetStore.ensureLoaded();
 		menuDimensionOverrideActive = false;
 		resetDeathTracking();
@@ -1662,49 +1661,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		return cfg == null || cfg.hopliteAutoPickDeleteOnArrivalDefault == null || cfg.hopliteAutoPickDeleteOnArrivalDefault;
 	}
 
-	private static String resolveWorldId(Minecraft client) {
-		if (client == null) {
-			return "default";
-		}
-		if (client.getCurrentServer() != null) {
-			String addr = client.getCurrentServer().ip;
-			return addr.replaceAll("[^a-zA-Z0-9_.-]", "_");
-		}
-		if (client.getSingleplayerServer() != null) {
-			String folder = resolveSingleplayerSaveFolderName(client);
-			if (folder != null && !folder.isBlank()) {
-				return ("sp_" + folder).replaceAll("[^a-zA-Z0-9_.-]", "_");
-			}
-			// Fallback: legacy behavior (display name).
-			try {
-				if (client.getSingleplayerServer().getWorldData() != null) {
-					return ("sp_" + client.getSingleplayerServer().getWorldData().getLevelName()).replaceAll("[^a-zA-Z0-9_.-]", "_");
-				}
-			} catch (Exception ignored) {
-			}
-		}
-		return "local";
-	}
-
-	private static WaypointStorage.WorldLocation resolveWorldLocation(Minecraft client, String resolvedWorldId) {
-		String safe = ModPaths.sanitizeForFilename(resolvedWorldId);
-		if (client == null) {
-			return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, safe);
-		}
-		if (client.getSingleplayerServer() != null) {
-			String folder = resolveSingleplayerSaveFolderName(client);
-			return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, ModPaths.sanitizeForFilename(folder != null ? folder : safe));
-		}
-		if (client.getCurrentServer() != null) {
-			Object server = client.getCurrentServer();
-			if (isRealmServer(server)) {
-				return new WaypointStorage.WorldLocation(ModPaths.WorldKind.REALM, safe);
-			}
-			return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SERVER, safe);
-		}
-		return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, safe);
-	}
-
 	private static void tickServerTransferDetection(Minecraft client) {
 		if (client == null || client.player == null || client.level == null || client.getCurrentServer() == null) {
 			return;
@@ -1712,7 +1668,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (sessionInitialRemoteAddress == null || sessionInitialRemoteAddress.isBlank()) {
 			return;
 		}
-		String liveRemote = resolveRemoteAddressKey(client);
+		String liveRemote = WorldContextResolver.remoteAddressKey(client);
 		if (liveRemote == null || liveRemote.isBlank()) {
 			return;
 		}
@@ -1732,32 +1688,8 @@ public class wWaypointsClient implements ClientModInitializer {
 		switchServerBackendWorld(client, transferWorldId);
 	}
 
-	private static String resolveRemoteAddressKey(Minecraft client) {
-		try {
-			if (client == null || client.getConnection() == null || client.getConnection().getConnection() == null) {
-				return null;
-			}
-			java.net.SocketAddress address = client.getConnection().getConnection().getRemoteAddress();
-			if (address instanceof java.net.InetSocketAddress inet) {
-				String host = inet.getHostString();
-				int port = inet.getPort();
-				if (host == null || host.isBlank()) {
-					java.net.InetAddress resolved = inet.getAddress();
-					host = resolved != null ? resolved.getHostAddress() : null;
-				}
-				if (host == null || host.isBlank()) {
-					return null;
-				}
-				return host.toLowerCase(java.util.Locale.ROOT) + ":" + port;
-			}
-			return address != null ? address.toString().toLowerCase(java.util.Locale.ROOT) : null;
-		} catch (Throwable ignored) {
-			return null;
-		}
-	}
-
 	private static String resolveTransferredServerWorldId(Minecraft client, String liveRemote) {
-		String base = resolveWorldId(client);
+		String base = WorldContextResolver.worldId(client);
 		String hash = ModPaths.shortHash(liveRemote);
 		String remote = ModPaths.sanitizeForFilename(liveRemote);
 		if (remote.length() > 48) {
@@ -1790,61 +1722,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		toast("wWaypoints: Detected server transfer; switched waypoint set.");
 		LOGGER.info("Detected server transfer; switched waypoint world id to {}", currentWorldId);
-	}
-
-	private static boolean isRealmServer(Object serverData) {
-		if (serverData == null) return false;
-		for (String fieldName : java.util.List.of("isRealm", "realm")) {
-			try {
-				java.lang.reflect.Field field = serverData.getClass().getDeclaredField(fieldName);
-				field.setAccessible(true);
-				Object value = field.get(serverData);
-				if (value instanceof Boolean b && b) {
-					return true;
-				}
-			} catch (Throwable ignored) {
-			}
-		}
-		return false;
-	}
-
-	private static String resolveLegacyWorldId(Minecraft client) {
-		if (client == null) {
-			return "default";
-		}
-		if (client.getCurrentServer() != null) {
-			String addr = client.getCurrentServer().ip;
-			return addr.replaceAll("[^a-zA-Z0-9_.-]", "_");
-		}
-		try {
-			if (client.getSingleplayerServer() != null && client.getSingleplayerServer().getWorldData() != null) {
-				return ("sp_" + client.getSingleplayerServer().getWorldData().getLevelName()).replaceAll("[^a-zA-Z0-9_.-]", "_");
-			}
-		} catch (Exception ignored) {
-		}
-		return "local";
-	}
-
-	private static String resolveSingleplayerSaveFolderName(Minecraft client) {
-		if (client == null || client.getSingleplayerServer() == null) {
-			return null;
-		}
-		try {
-			Path root = client.getSingleplayerServer().getWorldPath(LevelResource.ROOT);
-			if (root == null) {
-				return null;
-			}
-			// LevelResource.ROOT can resolve to "<worldDir>/." so normalize before taking file name.
-			Path normalized = root.toAbsolutePath().normalize();
-			Path folder = normalized.getFileName();
-			if (folder == null || folder.toString().isBlank() || ".".equals(folder.toString())) {
-				Path parent = normalized.getParent();
-				folder = parent != null ? parent.getFileName() : null;
-			}
-			return folder != null ? folder.toString() : null;
-		} catch (Throwable ignored) {
-			return null;
-		}
 	}
 
 	public static void saveWaypoints() {

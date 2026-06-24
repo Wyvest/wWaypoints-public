@@ -1,0 +1,137 @@
+package com.wwaypoints.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+
+public final class WorldContextResolver {
+	private WorldContextResolver() {
+	}
+
+	public static String worldId(Minecraft client) {
+		if (client == null) {
+			return "default";
+		}
+		if (client.getCurrentServer() != null) {
+			return sanitizeId(client.getCurrentServer().ip);
+		}
+		if (client.getSingleplayerServer() != null) {
+			String folder = singleplayerSaveFolderName(client);
+			if (folder != null && !folder.isBlank()) {
+				return sanitizeId("sp_" + folder);
+			}
+			try {
+				if (client.getSingleplayerServer().getWorldData() != null) {
+					return sanitizeId("sp_" + client.getSingleplayerServer().getWorldData().getLevelName());
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		return "local";
+	}
+
+	public static WaypointStorage.WorldLocation worldLocation(Minecraft client, String resolvedWorldId) {
+		String safe = ModPaths.sanitizeForFilename(resolvedWorldId);
+		if (client == null) {
+			return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, safe);
+		}
+		if (client.getSingleplayerServer() != null) {
+			String folder = singleplayerSaveFolderName(client);
+			return new WaypointStorage.WorldLocation(
+				ModPaths.WorldKind.SINGLEPLAYER,
+				ModPaths.sanitizeForFilename(folder != null ? folder : safe)
+			);
+		}
+		if (client.getCurrentServer() != null) {
+			ModPaths.WorldKind kind = isRealmServer(client.getCurrentServer())
+				? ModPaths.WorldKind.REALM
+				: ModPaths.WorldKind.SERVER;
+			return new WaypointStorage.WorldLocation(kind, safe);
+		}
+		return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, safe);
+	}
+
+	public static String remoteAddressKey(Minecraft client) {
+		try {
+			if (client == null || client.getConnection() == null || client.getConnection().getConnection() == null) {
+				return null;
+			}
+			SocketAddress address = client.getConnection().getConnection().getRemoteAddress();
+			if (address instanceof InetSocketAddress inet) {
+				String host = inet.getHostString();
+				if (host == null || host.isBlank()) {
+					host = inet.getAddress() != null ? inet.getAddress().getHostAddress() : null;
+				}
+				return host == null || host.isBlank()
+					? null
+					: host.toLowerCase(Locale.ROOT) + ":" + inet.getPort();
+			}
+			return address != null ? address.toString().toLowerCase(Locale.ROOT) : null;
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
+	public static String legacyWorldId(Minecraft client) {
+		if (client == null) {
+			return "default";
+		}
+		if (client.getCurrentServer() != null) {
+			return sanitizeId(client.getCurrentServer().ip);
+		}
+		try {
+			if (client.getSingleplayerServer() != null && client.getSingleplayerServer().getWorldData() != null) {
+				return sanitizeId("sp_" + client.getSingleplayerServer().getWorldData().getLevelName());
+			}
+		} catch (Exception ignored) {
+		}
+		return "local";
+	}
+
+	static String singleplayerSaveFolderName(Minecraft client) {
+		if (client == null || client.getSingleplayerServer() == null) {
+			return null;
+		}
+		try {
+			Path root = client.getSingleplayerServer().getWorldPath(LevelResource.ROOT);
+			if (root == null) {
+				return null;
+			}
+			Path normalized = root.toAbsolutePath().normalize();
+			Path folder = normalized.getFileName();
+			if (folder == null || folder.toString().isBlank() || ".".equals(folder.toString())) {
+				Path parent = normalized.getParent();
+				folder = parent != null ? parent.getFileName() : null;
+			}
+			return folder != null ? folder.toString() : null;
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
+	private static boolean isRealmServer(Object serverData) {
+		if (serverData == null) {
+			return false;
+		}
+		for (String fieldName : List.of("isRealm", "realm")) {
+			try {
+				java.lang.reflect.Field field = serverData.getClass().getDeclaredField(fieldName);
+				field.setAccessible(true);
+				if (field.get(serverData) instanceof Boolean value && value) {
+					return true;
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		return false;
+	}
+
+	private static String sanitizeId(String value) {
+		return value != null ? value.replaceAll("[^a-zA-Z0-9_.-]", "_") : "default";
+	}
+}

@@ -5904,8 +5904,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             this.composerSetRect(this.composerPreviewColorOverlayRect, 0, 0, 0, 0);
             int chkH = Math.max(16, this.composerRowH);
             int chkY = 0;
-            int labelW = 0;
-            int toggleX = 0;
             this.composerPreviewDistIdx = 1;
             chkH = this.composerPropsPanelY + 28;
             if (this.composerSelection.isEmpty()) {
@@ -5935,201 +5933,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                      : null;
                   chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Waypoint Name", nameHint, waypointName);
                }
-               if (this.composerHasPreviewColorUsers(comp)) {
-                  labelW = this.composerPropsPanelX + 8;
-                  toggleX = this.composerPropsPanelW - 16;
-                  final int pickerX = labelW;
-                  final int pickerW = toggleX;
-                  final int pickerGap = 6;
-                  final int hueW = 12;
-                  final int swatchSize = Math.max(14, rowH - 2);
-                  final int hexH = rowH;
-                  final int svSize = Math.min(Math.max(80, pickerW - hueW - pickerGap - 24), 128);
-                  final int pickerInnerW = svSize + pickerGap + hueW;
-                  final int svOffsetX = Math.max(0, (pickerW - pickerInnerW) / 2);
-                  final int hueOffsetX = svOffsetX + svSize + pickerGap;
-                  final int overlayPad = 8;
-                  final int overlayW = pickerInnerW + overlayPad * 2;
-                  final int overlayH = svSize + overlayPad * 2;
-                  this.addRowText(chkH, this.detachedStylistActive() ? "Waypoint Color" : "Preview Color", null, this.composerPropsPanelX + 8, this.composerPropsPanelW - 16, 12);
-                  chkH += 14;
-                  final long animStart = this.composerColorPreviewAnimMs;
-                  final boolean animExpanding = this.composerColorPreviewAnimExpanding;
-                  final boolean pickerOpen = this.composerPreviewColorPickerOpen;
-                  final boolean pickerVisible = pickerOpen || (!animExpanding && System.currentTimeMillis() - animStart < 180L);
-                  final EditBox[] previewHexBox = new EditBox[1];
-                  int hexBoxY = chkH;
-                  int swatchX = pickerX + svOffsetX;
-                  int swatchY = hexBoxY + Math.max(0, (hexH - swatchSize) / 2);
-                  this.composerSetRect(this.composerPreviewColorSwatchRect, swatchX, swatchY, swatchSize, swatchSize);
-                  this.addRenderableWidget(new AbstractWidget(swatchX, swatchY, swatchSize, swatchSize, Component.empty()) {
-                     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-                        int rgb = ColorUtil.hsvToRgb(
-                           SettingsScreen.this.stylistPreviewHueDeg,
-                           SettingsScreen.this.stylistPreviewS,
-                           SettingsScreen.this.stylistPreviewV
-                        ) & 0xFFFFFF;
-                        g.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), 0xFF000000 | rgb);
-                        g.renderOutline(this.getX(), this.getY(), this.getWidth(), this.getHeight(), 0x80FFFFFF);
-                     }
-
-                     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-                        if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
-                           if (SettingsScreen.this.composerPreviewColorPickerOpen) {
-                              SettingsScreen.this.composerClosePreviewColorPicker();
-                           } else {
-                              SettingsScreen.this.composerOpenPreviewColorPicker();
-                           }
-                           return true;
-                        }
-                        return false;
-                     }
-
-                     protected void updateWidgetNarration(NarrationElementOutput out) {
-                     }
-                  });
-                  EditBox hexBox = new EditBox(
-                     this.font,
-                     swatchX + swatchSize + pickerGap,
-                     hexBoxY,
-                     Math.max(60, pickerInnerW - swatchSize - pickerGap),
-                     hexH,
-                     Component.literal("Preview Hex")
-                  );
-                  this.composerSetRect(this.composerPreviewColorHexRect, hexBox.getX(), hexBox.getY(), hexBox.getWidth(), hexBox.getHeight());
-                  hexBox.setHint(Component.literal("#RRGGBB"));
-                  hexBox.setMaxLength(7);
-                  hexBox.setFilter(HexColorText::isValidEdit);
-                  this.composerSetPreviewHexValue(hexBox);
-                  hexBox.setResponder(v -> {
-                     Integer parsed = SettingsScreen.parsePreviewRgb(v);
-                     if (parsed != null) {
-                        SettingsScreen.this.composerSetPreviewRgb(parsed);
-                     }
-                  });
-                  previewHexBox[0] = hexBox;
-                  this.addRenderableWidget(hexBox);
-                  if (pickerVisible) {
-                     int overlayX = Math.min(
-                        Math.max(this.composerPropsPanelX + 8, swatchX - overlayPad),
-                        this.composerPropsPanelX + this.composerPropsPanelW - overlayW - 8
-                     );
-                     int overlayY = Math.min(hexBoxY + hexH + 4, this.composerPropsPanelY + this.composerPropsPanelH - overlayH - 10);
-                     overlayY = Math.max(this.composerPropsPanelY + 38, overlayY);
-                     this.composerSetRect(this.composerPreviewColorOverlayRect, overlayX, overlayY, overlayW, overlayH);
-                     this.addRenderableWidget(
-                        new AbstractWidget(overlayX, overlayY, overlayW, overlayH, Component.empty()) {
-                           private boolean draggingSv = false;
-                           private boolean draggingHue = false;
-
-                           protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-                              long elapsed = animExpanding ? Math.max(0L, System.currentTimeMillis() - animStart) : 200L;
-                              if (!animExpanding) {
-                                 elapsed = Math.max(0L, System.currentTimeMillis() - animStart);
-                              }
-                              float progress = !UiAnimations.enabled() ? 1.0F : Math.min(1.0F, (float)elapsed / 180.0F);
-                              float openEased = 1.0F - (float)Math.pow(1.0F - (double)progress, 3.0);
-                              float eased = animExpanding ? openEased : (1.0F - openEased);
-                              if (eased <= 0.01F) {
-                                 return;
-                              }
-                              int bx = this.getX();
-                              int by = this.getY() - Math.round((1.0F - eased) * 6.0F);
-                              int alpha = Mth.clamp(Math.round(232.0F * eased), 0, 232);
-                              int svX = bx + overlayPad;
-                              int svY = by + overlayPad;
-                              int hueX = svX + svSize + pickerGap;
-                              g.fill(bx - 2, by - 2, bx + overlayW + 2, by + overlayH + 2, Math.round(96.0F * eased) << 24);
-                              g.fill(bx, by, bx + overlayW, by + overlayH, alpha << 24 | 0x101416);
-                              g.renderOutline(bx, by, overlayW, overlayH, Math.round(255.0F * eased) << 24 | 0x4DA3FF);
-                              int hueRgb = ColorUtil.hsvToRgb(SettingsScreen.this.stylistPreviewHueDeg, 1.0F, 1.0F) & 0xFFFFFF;
-                              g.fill(svX, svY, svX + svSize, svY + svSize, 0xFF000000 | hueRgb);
-                              int strips = Math.min(64, svSize);
-                              int stripW = Math.max(1, svSize / strips);
-                              for (int i = 0; i < strips; i++) {
-                                 int x0 = svX + i * stripW;
-                                 int x1 = i == strips - 1 ? svX + svSize : Math.min(svX + svSize, x0 + stripW);
-                                 float t = strips <= 1 ? 1.0F : (float)i / (strips - 1);
-                                 int a = Mth.clamp(Math.round(255.0F * (1.0F - t)), 0, 255);
-                                 g.fill(x0, svY, x1, svY + svSize, (a << 24) | 0xFFFFFF);
-                              }
-                              g.fillGradient(svX, svY, svX + svSize, svY + svSize, 0, 0xFF000000);
-                              g.renderOutline(svX, svY, svSize, svSize, 0xA0808080);
-                              int selX = svX + Math.round(Mth.clamp(SettingsScreen.this.stylistPreviewS, 0.0F, 1.0F) * (svSize - 1));
-                              int selY = svY + Math.round(Mth.clamp(1.0F - SettingsScreen.this.stylistPreviewV, 0.0F, 1.0F) * (svSize - 1));
-                              g.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
-                              g.fill(selX - 2, selY - 2, selX + 3, selY + 3, 0xFF000000);
-                              for (int i = 0; i < svSize; i++) {
-                                 float hueDeg = (float)i / Math.max(1, svSize - 1) * 360.0F;
-                                 int rgb = ColorUtil.hsvToRgb(hueDeg, 1.0F, 1.0F) & 0xFFFFFF;
-                                 g.fill(hueX, svY + i, hueX + hueW, svY + i + 1, 0xFF000000 | rgb);
-                              }
-                              g.renderOutline(hueX, svY, hueW, svSize, 0xA0808080);
-                              int hueSelY = svY + Math.round(Mth.clamp(SettingsScreen.this.stylistPreviewHueDeg / 360.0F, 0.0F, 1.0F) * (svSize - 1));
-                              g.fill(hueX - 2, hueSelY - 1, hueX + hueW + 2, hueSelY + 2, 0xFFFFFFFF);
-                              g.fill(hueX - 1, hueSelY, hueX + hueW + 1, hueSelY + 1, 0xFF000000);
-                           }
-
-                           private void applyMouse(double mx, double my) {
-                              int svX = this.getX() + overlayPad;
-                              int svY = this.getY() + overlayPad;
-                              if (this.draggingSv) {
-                                 SettingsScreen.this.stylistPreviewS = (float)Mth.clamp((mx - svX) / Math.max(1, svSize), 0.0, 1.0);
-                                 SettingsScreen.this.stylistPreviewV = 1.0F - (float)Mth.clamp((my - svY) / Math.max(1, svSize), 0.0, 1.0);
-                              } else if (this.draggingHue) {
-                                 SettingsScreen.this.stylistPreviewHueDeg = (float)Mth.clamp((my - svY) / Math.max(1, svSize - 1), 0.0, 1.0) * 360.0F;
-                              }
-                              SettingsScreen.this.stylistOnPreviewColorChanged();
-                              SettingsScreen.this.composerSetPreviewHexValue(previewHexBox[0]);
-                           }
-
-                           public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-                              if (!SettingsScreen.this.composerPreviewColorPickerOpen) {
-                                 return false;
-                              }
-                              if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
-                                 int svX = this.getX() + overlayPad;
-                                 int svY = this.getY() + overlayPad;
-                                 int hueX = svX + svSize + pickerGap;
-                                 if (event.x() >= hueX && event.x() < hueX + hueW && event.y() >= svY && event.y() < svY + svSize) {
-                                    this.draggingHue = true;
-                                 } else if (event.x() >= svX && event.x() < svX + svSize && event.y() >= svY && event.y() < svY + svSize) {
-                                    this.draggingSv = true;
-                                 }
-                                 this.applyMouse(event.x(), event.y());
-                                 return true;
-                              }
-                              SettingsScreen.this.composerClosePreviewColorPicker();
-                              return false;
-                           }
-
-                           public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-                              if (event != null && event.button() == 0 && (this.draggingSv || this.draggingHue)) {
-                                 this.applyMouse(event.x(), event.y());
-                                 return true;
-                              }
-                              return false;
-                           }
-
-                           public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-                              if (event != null && event.button() == 0) {
-                                 this.draggingSv = false;
-                                 this.draggingHue = false;
-                              }
-                              return false;
-                           }
-
-                           public void setFocused(boolean focused) {
-                              super.setFocused(false);
-                           }
-
-                           protected void updateWidgetNarration(NarrationElementOutput out) {
-                           }
-                        }
-                     );
-                  }
-                  chkH += hexH + rowGap;
-               }
+                if (this.composerHasPreviewColorUsers(comp)) {
+                   chkH = this.composerAddPreviewColorControls(chkH, rowH, rowGap);
+                }
 
                if (this.specialStylistActive()) {
                   chkH += 8;
@@ -6753,6 +6559,225 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             this.updateComposerPropsScrollPositions();
          }
       }
+   }
+
+   private int composerAddPreviewColorControls(int y, int rowH, int rowGap) {
+      int pickerX = this.composerPropsPanelX + 8;
+      int pickerW = this.composerPropsPanelW - 16;
+      final int pickerGap = 6;
+      final int hueW = 12;
+      final int swatchSize = Math.max(14, rowH - 2);
+      final int hexH = rowH;
+      final int svSize = Math.min(Math.max(80, pickerW - hueW - pickerGap - 24), 128);
+      final int pickerInnerW = svSize + pickerGap + hueW;
+      final int svOffsetX = Math.max(0, (pickerW - pickerInnerW) / 2);
+      this.addRowText(y, this.detachedStylistActive() ? "Waypoint Color" : "Preview Color", null, this.composerPropsPanelX + 8, this.composerPropsPanelW - 16, 12);
+      y += 14;
+      final long animStart = this.composerColorPreviewAnimMs;
+      final boolean animExpanding = this.composerColorPreviewAnimExpanding;
+      final boolean pickerOpen = this.composerPreviewColorPickerOpen;
+      final boolean pickerVisible = pickerOpen || (!animExpanding && System.currentTimeMillis() - animStart < 180L);
+      final EditBox[] previewHexBox = new EditBox[1];
+      int hexBoxY = y;
+      int swatchX = pickerX + svOffsetX;
+      int swatchY = hexBoxY + Math.max(0, (hexH - swatchSize) / 2);
+      this.composerSetRect(this.composerPreviewColorSwatchRect, swatchX, swatchY, swatchSize, swatchSize);
+      this.addRenderableWidget(new AbstractWidget(swatchX, swatchY, swatchSize, swatchSize, Component.empty()) {
+         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            int rgb = ColorUtil.hsvToRgb(
+               SettingsScreen.this.stylistPreviewHueDeg,
+               SettingsScreen.this.stylistPreviewS,
+               SettingsScreen.this.stylistPreviewV
+            ) & 0xFFFFFF;
+            g.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), 0xFF000000 | rgb);
+            g.renderOutline(this.getX(), this.getY(), this.getWidth(), this.getHeight(), 0x80FFFFFF);
+         }
+
+         public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+            if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
+               if (SettingsScreen.this.composerPreviewColorPickerOpen) {
+                  SettingsScreen.this.composerClosePreviewColorPicker();
+               } else {
+                  SettingsScreen.this.composerOpenPreviewColorPicker();
+               }
+               return true;
+            }
+            return false;
+         }
+
+         protected void updateWidgetNarration(NarrationElementOutput out) {
+         }
+      });
+      EditBox hexBox = new EditBox(
+         this.font,
+         swatchX + swatchSize + pickerGap,
+         hexBoxY,
+         Math.max(60, pickerInnerW - swatchSize - pickerGap),
+         hexH,
+         Component.literal("Preview Hex")
+      );
+      this.composerSetRect(this.composerPreviewColorHexRect, hexBox.getX(), hexBox.getY(), hexBox.getWidth(), hexBox.getHeight());
+      hexBox.setHint(Component.literal("#RRGGBB"));
+      hexBox.setMaxLength(7);
+      hexBox.setFilter(HexColorText::isValidEdit);
+      this.composerSetPreviewHexValue(hexBox);
+      hexBox.setResponder(v -> {
+         Integer parsed = SettingsScreen.parsePreviewRgb(v);
+         if (parsed != null) {
+            SettingsScreen.this.composerSetPreviewRgb(parsed);
+         }
+      });
+      previewHexBox[0] = hexBox;
+      this.addRenderableWidget(hexBox);
+      if (pickerVisible) {
+         this.composerAddPreviewColorOverlay(
+            swatchX,
+            hexBoxY,
+            hexH,
+            svSize,
+            pickerGap,
+            hueW,
+            pickerInnerW,
+            animStart,
+            animExpanding,
+            previewHexBox
+         );
+      }
+      return y + hexH + rowGap;
+   }
+
+   private void composerAddPreviewColorOverlay(
+      int swatchX,
+      int hexBoxY,
+      int hexH,
+      int svSize,
+      int pickerGap,
+      int hueW,
+      int pickerInnerW,
+      long animStart,
+      boolean animExpanding,
+      EditBox[] previewHexBox
+   ) {
+      final int overlayPad = 8;
+      final int overlayW = pickerInnerW + overlayPad * 2;
+      final int overlayH = svSize + overlayPad * 2;
+      int overlayX = Math.min(
+         Math.max(this.composerPropsPanelX + 8, swatchX - overlayPad),
+         this.composerPropsPanelX + this.composerPropsPanelW - overlayW - 8
+      );
+      int overlayY = Math.min(hexBoxY + hexH + 4, this.composerPropsPanelY + this.composerPropsPanelH - overlayH - 10);
+      overlayY = Math.max(this.composerPropsPanelY + 38, overlayY);
+      this.composerSetRect(this.composerPreviewColorOverlayRect, overlayX, overlayY, overlayW, overlayH);
+      this.addRenderableWidget(
+         new AbstractWidget(overlayX, overlayY, overlayW, overlayH, Component.empty()) {
+            private boolean draggingSv = false;
+            private boolean draggingHue = false;
+
+            protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+               long elapsed = animExpanding ? Math.max(0L, System.currentTimeMillis() - animStart) : 200L;
+               if (!animExpanding) {
+                  elapsed = Math.max(0L, System.currentTimeMillis() - animStart);
+               }
+               float progress = !UiAnimations.enabled() ? 1.0F : Math.min(1.0F, (float)elapsed / 180.0F);
+               float openEased = 1.0F - (float)Math.pow(1.0F - (double)progress, 3.0);
+               float eased = animExpanding ? openEased : (1.0F - openEased);
+               if (eased <= 0.01F) {
+                  return;
+               }
+               int bx = this.getX();
+               int by = this.getY() - Math.round((1.0F - eased) * 6.0F);
+               int alpha = Mth.clamp(Math.round(232.0F * eased), 0, 232);
+               int svX = bx + overlayPad;
+               int svY = by + overlayPad;
+               int hueX = svX + svSize + pickerGap;
+               g.fill(bx - 2, by - 2, bx + overlayW + 2, by + overlayH + 2, Math.round(96.0F * eased) << 24);
+               g.fill(bx, by, bx + overlayW, by + overlayH, alpha << 24 | 0x101416);
+               g.renderOutline(bx, by, overlayW, overlayH, Math.round(255.0F * eased) << 24 | 0x4DA3FF);
+               int hueRgb = ColorUtil.hsvToRgb(SettingsScreen.this.stylistPreviewHueDeg, 1.0F, 1.0F) & 0xFFFFFF;
+               g.fill(svX, svY, svX + svSize, svY + svSize, 0xFF000000 | hueRgb);
+               int strips = Math.min(64, svSize);
+               int stripW = Math.max(1, svSize / strips);
+               for (int i = 0; i < strips; i++) {
+                  int x0 = svX + i * stripW;
+                  int x1 = i == strips - 1 ? svX + svSize : Math.min(svX + svSize, x0 + stripW);
+                  float t = strips <= 1 ? 1.0F : (float)i / (strips - 1);
+                  int a = Mth.clamp(Math.round(255.0F * (1.0F - t)), 0, 255);
+                  g.fill(x0, svY, x1, svY + svSize, (a << 24) | 0xFFFFFF);
+               }
+               g.fillGradient(svX, svY, svX + svSize, svY + svSize, 0, 0xFF000000);
+               g.renderOutline(svX, svY, svSize, svSize, 0xA0808080);
+               int selX = svX + Math.round(Mth.clamp(SettingsScreen.this.stylistPreviewS, 0.0F, 1.0F) * (svSize - 1));
+               int selY = svY + Math.round(Mth.clamp(1.0F - SettingsScreen.this.stylistPreviewV, 0.0F, 1.0F) * (svSize - 1));
+               g.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
+               g.fill(selX - 2, selY - 2, selX + 3, selY + 3, 0xFF000000);
+               for (int i = 0; i < svSize; i++) {
+                  float hueDeg = (float)i / Math.max(1, svSize - 1) * 360.0F;
+                  int rgb = ColorUtil.hsvToRgb(hueDeg, 1.0F, 1.0F) & 0xFFFFFF;
+                  g.fill(hueX, svY + i, hueX + hueW, svY + i + 1, 0xFF000000 | rgb);
+               }
+               g.renderOutline(hueX, svY, hueW, svSize, 0xA0808080);
+               int hueSelY = svY + Math.round(Mth.clamp(SettingsScreen.this.stylistPreviewHueDeg / 360.0F, 0.0F, 1.0F) * (svSize - 1));
+               g.fill(hueX - 2, hueSelY - 1, hueX + hueW + 2, hueSelY + 2, 0xFFFFFFFF);
+               g.fill(hueX - 1, hueSelY, hueX + hueW + 1, hueSelY + 1, 0xFF000000);
+            }
+
+            private void applyMouse(double mx, double my) {
+               int svX = this.getX() + overlayPad;
+               int svY = this.getY() + overlayPad;
+               if (this.draggingSv) {
+                  SettingsScreen.this.stylistPreviewS = (float)Mth.clamp((mx - svX) / Math.max(1, svSize), 0.0, 1.0);
+                  SettingsScreen.this.stylistPreviewV = 1.0F - (float)Mth.clamp((my - svY) / Math.max(1, svSize), 0.0, 1.0);
+               } else if (this.draggingHue) {
+                  SettingsScreen.this.stylistPreviewHueDeg = (float)Mth.clamp((my - svY) / Math.max(1, svSize - 1), 0.0, 1.0) * 360.0F;
+               }
+               SettingsScreen.this.stylistOnPreviewColorChanged();
+               SettingsScreen.this.composerSetPreviewHexValue(previewHexBox[0]);
+            }
+
+            public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+               if (!SettingsScreen.this.composerPreviewColorPickerOpen) {
+                  return false;
+               }
+               if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
+                  int svX = this.getX() + overlayPad;
+                  int svY = this.getY() + overlayPad;
+                  int hueX = svX + svSize + pickerGap;
+                  if (event.x() >= hueX && event.x() < hueX + hueW && event.y() >= svY && event.y() < svY + svSize) {
+                     this.draggingHue = true;
+                  } else if (event.x() >= svX && event.x() < svX + svSize && event.y() >= svY && event.y() < svY + svSize) {
+                     this.draggingSv = true;
+                  }
+                  this.applyMouse(event.x(), event.y());
+                  return true;
+               }
+               SettingsScreen.this.composerClosePreviewColorPicker();
+               return false;
+            }
+
+            public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+               if (event != null && event.button() == 0 && (this.draggingSv || this.draggingHue)) {
+                  this.applyMouse(event.x(), event.y());
+                  return true;
+               }
+               return false;
+            }
+
+            public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+               if (event != null && event.button() == 0) {
+                  this.draggingSv = false;
+                  this.draggingHue = false;
+               }
+               return false;
+            }
+
+            public void setFocused(boolean focused) {
+               super.setFocused(false);
+            }
+
+            protected void updateWidgetNarration(NarrationElementOutput out) {
+            }
+         }
+      );
    }
 
    private void buildSpecialLabelPresetBar(HopliteAppearanceScreen.Kind kind, int x, int y, int w, int h) {

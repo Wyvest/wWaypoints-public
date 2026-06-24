@@ -32,4 +32,57 @@ final class UiRenderUtil {
 		guiGraphics.fill(x, y, Math.min(x2, x + t), y2, color);
 		guiGraphics.fill(Math.max(x, x2 - t), y, x2, y2, color);
 	}
+
+	static void fillRounded(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
+		if (g == null || x1 <= x0 || y1 <= y0) {
+			return;
+		}
+		g.fill(x0 + 1, y0, x1 - 1, y1, color);
+		g.fill(x0, y0 + 1, x0 + 1, y1 - 1, color);
+		g.fill(x1 - 1, y0 + 1, x1, y1 - 1, color);
+	}
+
+	static void outlineRounded(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
+		if (g == null || x1 <= x0 + 1 || y1 <= y0 + 1) {
+			return;
+		}
+		g.fill(x0 + 1, y0, x1 - 1, y0 + 1, color);
+		g.fill(x0 + 1, y1 - 1, x1 - 1, y1, color);
+		g.fill(x0, y0 + 1, x0 + 1, y1 - 1, color);
+		g.fill(x1 - 1, y0 + 1, x1, y1 - 1, color);
+	}
+
+	static int argbLerp(int a, int b, float t) {
+		if (t <= 0.0F) {
+			return a;
+		}
+		if (t >= 1.0F) {
+			return b;
+		}
+		int aa = a >>> 24 & 0xFF;
+		int ar = a >>> 16 & 0xFF;
+		int ag = a >>> 8 & 0xFF;
+		int ab = a & 0xFF;
+		int ba = b >>> 24 & 0xFF;
+		int br = b >>> 16 & 0xFF;
+		int bg = b >>> 8 & 0xFF;
+		int bb = b & 0xFF;
+		int oa = aa + Math.round((ba - aa) * t);
+		int or = ar + Math.round((br - ar) * t);
+		int og = ag + Math.round((bg - ag) * t);
+		int ob = ab + Math.round((bb - ab) * t);
+		return oa << 24 | or << 16 | og << 8 | ob;
+	}
+
+	static float overlapRatio(int rx0, int ry0, int rx1, int ry1, float ix0, float iy0, float ix1, float iy1) {
+		float ox0 = Math.max((float)rx0, ix0);
+		float ox1 = Math.min((float)rx1, ix1);
+		float oy0 = Math.max((float)ry0, iy0);
+		float oy1 = Math.min((float)ry1, iy1);
+		float ow = Math.max(0.0F, ox1 - ox0);
+		float oh = Math.max(0.0F, oy1 - oy0);
+		float area = Math.max(1.0F, (float)(rx1 - rx0) * (ry1 - ry0));
+		float t = ow * oh / area;
+		return t < 0.0F ? 0.0F : (t > 1.0F ? 1.0F : t);
+	}
 }

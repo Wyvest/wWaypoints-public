@@ -550,8 +550,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int stripTop = rows.get(0).y;
          int stripBot = rows.get(0).y + rows.get(0).h;
          int containerBg = primary ? 1342703624 : 805832712;
-         fillRounded(g, stripLeft, stripTop, stripRight, stripBot, containerBg);
-         outlineRounded(g, stripLeft, stripTop, stripRight, stripBot, 822083583);
+         UiRenderUtil.fillRounded(g, stripLeft, stripTop, stripRight, stripBot, containerBg);
+         UiRenderUtil.outlineRounded(g, stripLeft, stripTop, stripRight, stripBot, 822083583);
          int pillPad = primary ? 3 : 2;
          PillIndicator ind = primary ? this.primaryTabIndicator : this.secondaryTabIndicator;
          SettingsScreen.PillGroup myGroup = primary ? SettingsScreen.PillGroup.PRIMARY_TAB : SettingsScreen.PillGroup.SECONDARY_TAB;
@@ -580,8 +580,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int iy0 = Math.round(ind.y0);
             int ix1 = Math.round(ind.x1);
             int iy1 = Math.round(ind.y1);
-            fillRounded(g, ix0, iy0, ix1, iy1, -14009771);
-            outlineRounded(g, ix0, iy0, ix1, iy1, -11756801);
+            UiRenderUtil.fillRounded(g, ix0, iy0, ix1, iy1, -14009771);
+            UiRenderUtil.outlineRounded(g, ix0, iy0, ix1, iy1, -11756801);
          }
 
          boolean pressingThisGroup = this.pillPressGroup == myGroup;
@@ -591,70 +591,19 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int py0 = r.y + pillPad;
             int px1 = r.x + r.w - pillPad;
             int py1 = r.y + r.h - pillPad;
-            float tOverlap = haveIndicator ? pillOverlapT(px0, py0, px1, py1, ind.x0, ind.y0, ind.x1, ind.y1) : 0.0F;
+            float tOverlap = haveIndicator ? UiRenderUtil.overlapRatio(px0, py0, px1, py1, ind.x0, ind.y0, ind.x1, ind.y1) : 0.0F;
             boolean hovered = mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h;
             if (!pressingThisGroup && hovered && tOverlap < 0.1F) {
-               fillRounded(g, px0, py0, px1, py1, 536870911);
+               UiRenderUtil.fillRounded(g, px0, py0, px1, py1, 536870911);
             }
 
-            int labelColor = argbLerp(-4208688, -1381654, tOverlap);
+            int labelColor = UiRenderUtil.argbLerp(-4208688, -1381654, tOverlap);
             int textW = this.font != null ? this.font.width(r.label) : 0;
             int textX = r.x + (r.w - textW) / 2;
             int textY = r.y + (r.h - 8) / 2;
             g.drawString(this.font, Component.literal(r.label), textX, textY, labelColor, false);
          }
       }
-   }
-
-   private static void fillRounded(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
-      if (x1 > x0 && y1 > y0) {
-         g.fill(x0 + 1, y0, x1 - 1, y1, color);
-         g.fill(x0, y0 + 1, x0 + 1, y1 - 1, color);
-         g.fill(x1 - 1, y0 + 1, x1, y1 - 1, color);
-      }
-   }
-
-   private static void outlineRounded(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
-      if (x1 > x0 + 1 && y1 > y0 + 1) {
-         g.fill(x0 + 1, y0, x1 - 1, y0 + 1, color);
-         g.fill(x0 + 1, y1 - 1, x1 - 1, y1, color);
-         g.fill(x0, y0 + 1, x0 + 1, y1 - 1, color);
-         g.fill(x1 - 1, y0 + 1, x1, y1 - 1, color);
-      }
-   }
-
-   private static int argbLerp(int a, int b, float t) {
-      if (t <= 0.0F) {
-         return a;
-      } else if (t >= 1.0F) {
-         return b;
-      } else {
-         int aa = a >>> 24 & 0xFF;
-         int ar = a >>> 16 & 0xFF;
-         int ag = a >>> 8 & 0xFF;
-         int ab = a & 0xFF;
-         int ba = b >>> 24 & 0xFF;
-         int br = b >>> 16 & 0xFF;
-         int bg = b >>> 8 & 0xFF;
-         int bb = b & 0xFF;
-         int oa = aa + Math.round((ba - aa) * t);
-         int or = ar + Math.round((br - ar) * t);
-         int og = ag + Math.round((bg - ag) * t);
-         int ob = ab + Math.round((bb - ab) * t);
-         return oa << 24 | or << 16 | og << 8 | ob;
-      }
-   }
-
-   private static float pillOverlapT(int rx0, int ry0, int rx1, int ry1, float ix0, float iy0, float ix1, float iy1) {
-      float ox0 = Math.max((float)rx0, ix0);
-      float ox1 = Math.min((float)rx1, ix1);
-      float oy0 = Math.max((float)ry0, iy0);
-      float oy1 = Math.min((float)ry1, iy1);
-      float ow = Math.max(0.0F, ox1 - ox0);
-      float oh = Math.max(0.0F, oy1 - oy0);
-      float pillArea = Math.max(1.0F, (float)(rx1 - rx0) * (ry1 - ry0));
-      float t = ow * oh / pillArea;
-      return t < 0.0F ? 0.0F : (t > 1.0F ? 1.0F : t);
    }
 
    private int sidebarIndexAt(double mx, double my) {
@@ -749,8 +698,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int top = c.top() - this.contentScroll;
             int bot = c.bottom() - this.contentScroll;
             if (bot >= this.contentTop && top <= this.contentBottom) {
-               fillRounded(g, cardLeft, top, cardRight, bot, 806622228);
-               outlineRounded(g, cardLeft, top, cardRight, bot, 822083583);
+               UiRenderUtil.fillRounded(g, cardLeft, top, cardRight, bot, 806622228);
+               UiRenderUtil.outlineRounded(g, cardLeft, top, cardRight, bot, 822083583);
             }
          }
       }
@@ -1618,8 +1567,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int iy0 = Math.round(this.sidebarIndicator.y0);
          int ix1 = Math.round(this.sidebarIndicator.x1);
          int iy1 = Math.round(this.sidebarIndicator.y1);
-         fillRounded(guiGraphics, ix0, iy0, ix1, iy1, -14009771);
-         outlineRounded(guiGraphics, ix0, iy0, ix1, iy1, -11756801);
+         UiRenderUtil.fillRounded(guiGraphics, ix0, iy0, ix1, iy1, -14009771);
+         UiRenderUtil.outlineRounded(guiGraphics, ix0, iy0, ix1, iy1, -11756801);
       }
       this.renderSidebarRows(guiGraphics, mx, my, haveSidebarInd);
       this.renderTabStrip(guiGraphics, mx, my, this.tabStripRows, true);
@@ -1635,21 +1584,21 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int pillY0 = row.y + 1;
          int pillY1 = row.y + row.h - 1;
          float tOverlap = haveSidebarInd
-            ? pillOverlapT(
+            ? UiRenderUtil.overlapRatio(
                pillX0, pillY0, pillX1, pillY1, this.sidebarIndicator.x0, this.sidebarIndicator.y0, this.sidebarIndicator.x1, this.sidebarIndicator.y1
             )
             : 0.0F;
          boolean hovered = mx >= row.x && mx <= row.x + row.w && my >= row.y && my <= row.y + row.h;
          if (!pressingSidebar && hovered && tOverlap < 0.1F) {
-            fillRounded(guiGraphics, pillX0, pillY0, pillX1, pillY1, 536870911);
+            UiRenderUtil.fillRounded(guiGraphics, pillX0, pillY0, pillX1, pillY1, 536870911);
          }
          String label = sidebarLabelFor(row.page);
-         int color = argbLerp(-4208688, -1381654, tOverlap);
+         int color = UiRenderUtil.argbLerp(-4208688, -1381654, tOverlap);
          Identifier navIcon = sidebarIconFor(row.page);
          int labelX = row.x + 12;
          if (navIcon != null) {
             int iconY = row.y + (row.h - 16) / 2;
-            int iconTint = argbLerp(0xFF8A93A0, ACCENT, tOverlap);
+            int iconTint = UiRenderUtil.argbLerp(0xFF8A93A0, ACCENT, tOverlap);
             guiGraphics.blit(RenderPipelines.GUI_TEXTURED, navIcon, labelX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, iconTint);
             labelX += 22;
          }
@@ -3998,17 +3947,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
 
       return maxY;
-   }
-
-   private static boolean canResetPage(SettingsScreen.Page page) {
-      if (page == null) {
-         return false;
-      } else {
-         return switch (page) {
-            case KEYBINDS, DEFAULTS, WAYPOINTS, TEMPLATES, IMPORT -> false;
-            default -> true;
-         };
-      }
    }
 
    private void resetThisPage() {

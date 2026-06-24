@@ -5903,7 +5903,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             this.composerSetRect(this.composerPreviewColorHexRect, 0, 0, 0, 0);
             this.composerSetRect(this.composerPreviewColorOverlayRect, 0, 0, 0, 0);
             int chkH = Math.max(16, this.composerRowH);
-            int chkY = 0;
             this.composerPreviewDistIdx = 1;
             chkH = this.composerPropsPanelY + 28;
             if (this.composerSelection.isEmpty()) {
@@ -6069,85 +6068,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   })
                );
             } else if (this.composerSelection.size() >= 2) {
-               chkY = this.composerSelection.size();
-               this.addRowText(chkH, chkY + " selected", null, this.composerPropsPanelX + 8, this.composerPropsPanelW - 16, 20);
-               chkH += 28;
-               this.composerComputeElementRects(cfg, comp);
-               float[] multiScaleCapturedScale = new float[4];
-               float[] multiScaleCapturedScaleY = new float[4];
-               float[] multiScaleCapturedOffX = new float[4];
-               float[] multiScaleCapturedOffY = new float[4];
-               float[] multiScaleCapturedWorldX = new float[4];
-               float[] multiScaleCapturedWorldY = new float[4];
-               double[] multiScaleCenterWorld = new double[]{0.0, 0.0};
-               float[] multiScaleV = new float[]{1.0F};
-               Runnable recaptureMultiScale = () -> {
-                  this.composerComputeElementRects(cfg, comp);
-                  Map<String, Float> natY = this.composerNaturalYWorld(cfg, comp);
-                  float[] b = this.composerSelectionBoundsF();
-                  float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
-                  if (b != null) {
-                     multiScaleCenterWorld[0] = (b[0] + b[2] * 0.5F - this.composerCanvasViewCenterX()) / previewScale;
-                     multiScaleCenterWorld[1] = (b[1] + b[3] * 0.5F - this.composerCanvasViewCenterY(cfg)) / previewScale;
-                  }
-                  for (int _si = 0; _si < 4; _si++) {
-                     String _sk = this.composerKindForIndex(_si);
-                     Object _any = this.composerElementForKind(comp, _sk);
-                     multiScaleCapturedScale[_si] = _any != null ? this.composerElementScale(_any) : 1.0F;
-                     multiScaleCapturedScaleY[_si] = _any != null ? this.composerElementScaleY(_any) : 1.0F;
-                     multiScaleCapturedOffX[_si] = _any != null ? this.composerOffsetX(_any) : 0.0F;
-                     multiScaleCapturedOffY[_si] = _any != null ? this.composerOffsetY(_any) : 0.0F;
-                     Float ny = natY.get(_sk);
-                     multiScaleCapturedWorldX[_si] = comp.groupOffsetX + multiScaleCapturedOffX[_si];
-                     multiScaleCapturedWorldY[_si] = (ny != null ? ny : 0.0F) + comp.groupOffsetY + multiScaleCapturedOffY[_si];
-                  }
-                  multiScaleV[0] = 1.0F;
-               };
-               recaptureMultiScale.run();
-
-               SettingsScreen.RangedFloatSlider scaleAllSlider = new SettingsScreen.RangedFloatSlider(
-                  0, 0, 10, rowH, () -> multiScaleV[0], v -> {
-                     multiScaleV[0] = v;
-                     float effV = v;
-                     for (int i = 0; i < 4; i++) {
-                        String kk = this.composerKindForIndex(i);
-                        if (!this.composerSelection.contains(kk)) continue;
-                        float cs = Math.max(1.0E-4F, multiScaleCapturedScale[i]);
-                        effV = Math.min(effV, COMPOSER_ELEMENT_SCALE_MAX / cs);
-                        effV = Math.max(effV, COMPOSER_ELEMENT_SCALE_MIN / cs);
-                     }
-                     final float fV = effV;
-                     this.composerApplySelectionScaleFromSnapshot(
-                        cfg,
-                        comp,
-                        this.composerSelection,
-                        multiScaleCapturedScale,
-                        multiScaleCapturedScaleY,
-                        multiScaleCapturedWorldX,
-                        multiScaleCapturedWorldY,
-                        multiScaleCenterWorld[0],
-                        multiScaleCenterWorld[1],
-                        fV
-                     );
-                     this.composerSave(cfg, comp);
-                  }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "×%.2f", v)), 1.0F
-               ).withLifecycle(recaptureMultiScale, () -> {
-                  this.composerSave(cfg, comp);
-                  recaptureMultiScale.run();
-               });
-               chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Scale all", null, scaleAllSlider);
-               UiButton reflow = new UiButton(0, 0, 10, rowH, Component.literal("Reset transforms"), () -> {
-                  for (String k : this.composerSelection) {
-                     Object el = this.composerElementForKind(comp, k);
-                     if (el != null) {
-                        this.composerSetOffsets(el, 0.0F, 0.0F);
-                        this.composerSetElementScale(el, 1.0F);
-                     }
-                  }
-
-                  this.composerSave(cfg, comp);
-               });
-               chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Reset", null, reflow);
+               chkH = this.composerAddMultiSelectionControls(chkH, rowH, rowGap, cfg, comp);
             } else {
                Object selected = this.composerElementForKind(comp, this.composerSelectedKind);
                if (selected != null) {
@@ -6661,6 +6582,87 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.composerResetCanvasView();
       this.loadDetachedComposerStateFromWaypoint(cfg);
       this.init();
+   }
+
+   private int composerAddMultiSelectionControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp) {
+      this.addRowText(y, this.composerSelection.size() + " selected", null, this.composerPropsPanelX + 8, this.composerPropsPanelW - 16, 20);
+      y += 28;
+      this.composerComputeElementRects(cfg, comp);
+      float[] multiScaleCapturedScale = new float[4];
+      float[] multiScaleCapturedScaleY = new float[4];
+      float[] multiScaleCapturedOffX = new float[4];
+      float[] multiScaleCapturedOffY = new float[4];
+      float[] multiScaleCapturedWorldX = new float[4];
+      float[] multiScaleCapturedWorldY = new float[4];
+      double[] multiScaleCenterWorld = new double[]{0.0, 0.0};
+      float[] multiScaleV = new float[]{1.0F};
+      Runnable recaptureMultiScale = () -> {
+         this.composerComputeElementRects(cfg, comp);
+         Map<String, Float> natY = this.composerNaturalYWorld(cfg, comp);
+         float[] b = this.composerSelectionBoundsF();
+         float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
+         if (b != null) {
+            multiScaleCenterWorld[0] = (b[0] + b[2] * 0.5F - this.composerCanvasViewCenterX()) / previewScale;
+            multiScaleCenterWorld[1] = (b[1] + b[3] * 0.5F - this.composerCanvasViewCenterY(cfg)) / previewScale;
+         }
+         for (int _si = 0; _si < 4; _si++) {
+            String _sk = this.composerKindForIndex(_si);
+            Object _any = this.composerElementForKind(comp, _sk);
+            multiScaleCapturedScale[_si] = _any != null ? this.composerElementScale(_any) : 1.0F;
+            multiScaleCapturedScaleY[_si] = _any != null ? this.composerElementScaleY(_any) : 1.0F;
+            multiScaleCapturedOffX[_si] = _any != null ? this.composerOffsetX(_any) : 0.0F;
+            multiScaleCapturedOffY[_si] = _any != null ? this.composerOffsetY(_any) : 0.0F;
+            Float ny = natY.get(_sk);
+            multiScaleCapturedWorldX[_si] = comp.groupOffsetX + multiScaleCapturedOffX[_si];
+            multiScaleCapturedWorldY[_si] = (ny != null ? ny : 0.0F) + comp.groupOffsetY + multiScaleCapturedOffY[_si];
+         }
+         multiScaleV[0] = 1.0F;
+      };
+      recaptureMultiScale.run();
+
+      SettingsScreen.RangedFloatSlider scaleAllSlider = new SettingsScreen.RangedFloatSlider(
+         0, 0, 10, rowH, () -> multiScaleV[0], v -> {
+            multiScaleV[0] = v;
+            float effV = v;
+            for (int i = 0; i < 4; i++) {
+               String kk = this.composerKindForIndex(i);
+               if (!this.composerSelection.contains(kk)) continue;
+               float cs = Math.max(1.0E-4F, multiScaleCapturedScale[i]);
+               effV = Math.min(effV, COMPOSER_ELEMENT_SCALE_MAX / cs);
+               effV = Math.max(effV, COMPOSER_ELEMENT_SCALE_MIN / cs);
+            }
+            final float fV = effV;
+            this.composerApplySelectionScaleFromSnapshot(
+               cfg,
+               comp,
+               this.composerSelection,
+               multiScaleCapturedScale,
+               multiScaleCapturedScaleY,
+               multiScaleCapturedWorldX,
+               multiScaleCapturedWorldY,
+               multiScaleCenterWorld[0],
+               multiScaleCenterWorld[1],
+               fV
+            );
+            this.composerSave(cfg, comp);
+         }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "×%.2f", v)), 1.0F
+      ).withLifecycle(recaptureMultiScale, () -> {
+         this.composerSave(cfg, comp);
+         recaptureMultiScale.run();
+      });
+      y = this.composerAddControlRow(y, rowH, rowGap, "Scale all", null, scaleAllSlider);
+      UiButton reflow = new UiButton(0, 0, 10, rowH, Component.literal("Reset transforms"), () -> {
+         for (String k : this.composerSelection) {
+            Object el = this.composerElementForKind(comp, k);
+            if (el != null) {
+               this.composerSetOffsets(el, 0.0F, 0.0F);
+               this.composerSetElementScale(el, 1.0F);
+            }
+         }
+
+         this.composerSave(cfg, comp);
+      });
+      return this.composerAddControlRow(y, rowH, rowGap, "Reset", null, reflow);
    }
 
    private void composerAddPreviewColorOverlay(

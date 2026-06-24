@@ -6361,8 +6361,7 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean hasVisibleEffectiveIconLayer(Waypoint waypoint) {
-		LabelComposition comp = effectiveStyleComposition(waypoint);
-		return comp != null && comp.icon != null && comp.icon.visible;
+		return WaypointLabelPresetService.hasVisibleIconLayer(effectiveStyleComposition(waypoint));
 	}
 
 	private boolean hasVisibleCurrentStyleIconLayer(Waypoint waypoint) {
@@ -6371,10 +6370,10 @@ private long lastDirtyAtMs;
 		}
 		if (selected == null) {
 			LabelComposition draft = createDraftComposition();
-			return draft != null && draft.icon != null && draft.icon.visible;
+			return WaypointLabelPresetService.hasVisibleIconLayer(draft);
 		}
 		LabelPreset preset = currentSourcePreset();
-		return preset != null && preset.composition != null && preset.composition.icon != null && preset.composition.icon.visible;
+		return WaypointLabelPresetService.hasVisiblePresetIconLayer(preset);
 	}
 
 	private IconElement effectiveIconElement(Waypoint waypoint) {
@@ -6383,16 +6382,11 @@ private long lastDirtyAtMs;
 
 	private IconElement.Source currentQuickIconSource() {
 		Waypoint waypoint = singleDisplayedStyleTarget();
-		IconElement icon = waypoint != null ? effectiveIconElement(waypoint) : null;
-		if (icon == null && selected == null) {
-			LabelComposition draft = createDraftComposition();
-			icon = draft != null ? draft.icon : null;
-		}
-		if (icon == null) {
-			LabelPreset preset = currentSourcePreset();
-			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
-		}
-		return icon != null && icon.source != null ? icon.source : IconElement.Source.FIRST_LETTER;
+		return WaypointLabelPresetService.currentQuickIconSource(
+			waypoint != null ? effectiveIconElement(waypoint) : null,
+			waypoint == null && selected == null ? createDraftComposition() : null,
+			currentSourcePreset()
+		);
 	}
 
 	private boolean bulkHasMultipleIconTypes() {
@@ -6410,7 +6404,7 @@ private long lastDirtyAtMs;
 				continue;
 			}
 			IconElement icon = effectiveIconElement(waypoint);
-			IconElement.Source source = icon != null && icon.source != null ? icon.source : IconElement.Source.FIRST_LETTER;
+			IconElement.Source source = WaypointLabelPresetService.iconSourceOrDefault(icon);
 			if (!sources.contains(source)) {
 				sources.add(source);
 			}

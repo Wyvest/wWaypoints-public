@@ -241,6 +241,29 @@ public final class WaypointLabelPresetService {
 		return composition != null ? composition.icon : null;
 	}
 
+	public static boolean hasVisibleIconLayer(LabelComposition composition) {
+		return composition != null && composition.icon != null && composition.icon.visible;
+	}
+
+	public static boolean hasVisiblePresetIconLayer(LabelPreset preset) {
+		return preset != null && hasVisibleIconLayer(preset.composition);
+	}
+
+	public static IconElement.Source iconSourceOrDefault(IconElement icon) {
+		return icon != null && icon.source != null ? icon.source : IconElement.Source.FIRST_LETTER;
+	}
+
+	public static IconElement.Source currentQuickIconSource(IconElement waypointIcon, LabelComposition draftComposition, LabelPreset preset) {
+		IconElement icon = waypointIcon;
+		if (icon == null) {
+			icon = draftComposition != null ? draftComposition.icon : null;
+		}
+		if (icon == null) {
+			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
+		}
+		return iconSourceOrDefault(icon);
+	}
+
 	private static String presetName(LabelPreset preset) {
 		return preset != null && preset.name != null && !preset.name.isBlank() ? preset.name : "Preset";
 	}

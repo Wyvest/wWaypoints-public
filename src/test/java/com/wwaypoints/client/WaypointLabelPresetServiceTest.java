@@ -2,6 +2,7 @@ package com.wwaypoints.client;
 
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -264,6 +265,38 @@ class WaypointLabelPresetServiceTest {
 		assertNotNull(globals);
 		assertFalse(globals.showDistance);
 		assertEquals(1.75f, globals.labelContentScale);
+	}
+
+	@Test
+	void iconHelpersPreserveVisibilityAndSourceFallbackRules() {
+		LabelComposition composition = new LabelComposition();
+		assertFalse(WaypointLabelPresetService.hasVisibleIconLayer(composition));
+		composition.icon = new IconElement();
+		composition.icon.visible = true;
+		assertTrue(WaypointLabelPresetService.hasVisibleIconLayer(composition));
+
+		assertEquals(IconElement.Source.FIRST_LETTER, WaypointLabelPresetService.iconSourceOrDefault(null));
+		assertEquals(IconElement.Source.FIRST_LETTER, WaypointLabelPresetService.iconSourceOrDefault(composition.icon));
+		composition.icon.source = IconElement.Source.BLOCK;
+		assertEquals(IconElement.Source.BLOCK, WaypointLabelPresetService.iconSourceOrDefault(composition.icon));
+	}
+
+	@Test
+	void currentQuickIconSourceUsesWaypointThenDraftThenPresetThenDefault() {
+		IconElement waypointIcon = new IconElement();
+		waypointIcon.source = IconElement.Source.BLOCK;
+		LabelComposition draft = new LabelComposition();
+		draft.icon = new IconElement();
+		draft.icon.source = IconElement.Source.FIRST_LETTER;
+		LabelComposition presetComposition = new LabelComposition();
+		presetComposition.icon = new IconElement();
+		presetComposition.icon.source = IconElement.Source.BLOCK;
+		LabelPreset preset = new LabelPreset("preset", "Preset", null, presetComposition, new LabelGlobals());
+
+		assertEquals(IconElement.Source.BLOCK, WaypointLabelPresetService.currentQuickIconSource(waypointIcon, draft, preset));
+		assertEquals(IconElement.Source.FIRST_LETTER, WaypointLabelPresetService.currentQuickIconSource(null, draft, preset));
+		assertEquals(IconElement.Source.BLOCK, WaypointLabelPresetService.currentQuickIconSource(null, null, preset));
+		assertEquals(IconElement.Source.FIRST_LETTER, WaypointLabelPresetService.currentQuickIconSource(null, null, null));
 	}
 
 	private static Waypoint waypoint(Waypoint.Type type) {

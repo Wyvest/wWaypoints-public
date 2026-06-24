@@ -9913,243 +9913,307 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             this.renderComposerPanel(g, this.composerCanvasX, this.composerCanvasY, this.composerCanvasW, this.composerCanvasH, "Canvas");
             this.renderComposerPanel(g, this.composerPropsPanelX, this.composerPropsPanelY, this.composerPropsPanelW, this.composerPropsPanelH, "Properties");
             this.renderComposerPropertiesSection(g);
-            int baseY = this.composerLayersPanelY + 30;
-            int layerRowH = Math.max(26, this.composerRowH + 6);
-            int layerRowGap = 8;
-            int stride = layerRowH + layerRowGap;
-            int rowLeft = this.composerLayersPanelX + 2;
-            int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
-            int handleX = this.composerLayersPanelX + 8;
-            int handleW = 16;
-            int checkSize = 14;
-            int checkX = rowRight - checkSize - 8;
-            int labelX = handleX + handleW + 6;
-            List<String> kinds = this.composerKinds(comp);
-            int n = kinds.size();
-
-            for (int disp = 0; disp < n; disp++) {
-               String kind = kinds.get(n - 1 - disp);
-               int y = baseY + disp * stride;
-               boolean selected = this.composerSelectionContains(kind);
-               boolean hovered = mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2;
-               boolean dragging = this.composerLayerDragActive && kind.equals(this.composerLayerDragKind);
-               boolean vis = this.composerIsVisible(comp, kind);
-               if (dragging) {
-                  g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 805306368);
-                  g.renderOutline(rowLeft, y - 2, rowRight - rowLeft, layerRowH + 4, 1615633151);
-               } else if (selected) {
-                  g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 642554623);
-                  g.fill(rowLeft, y - 2, rowLeft + 2, y + layerRowH + 2, -11756801);
-               } else if (hovered) {
-                  g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
-               }
-
-               Identifier layerIcon = this.composerLayerIcon(kind);
-               if (layerIcon != null) {
-                  int iconY = y + (layerRowH - 16) / 2;
-                  g.blit(RenderPipelines.GUI_TEXTURED, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
-               }
-
-               String label = this.composerKindLabel(kind);
-               int labelColor = vis ? (selected ? -1 : -2039584) : -10066330;
-               g.drawString(this.font, Component.literal(label), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
-               int cy = y + (layerRowH - checkSize) / 2;
-               g.fill(checkX, cy, checkX + checkSize, cy + checkSize, -15000805);
-               g.renderOutline(checkX, cy, checkSize, checkSize, vis ? -11756801 : -8947849);
-               if (vis) {
-                  g.fill(checkX + 2, cy + 2, checkX + checkSize - 2, cy + checkSize - 2, -11756801);
-               }
-            }
-
-            if (this.composerBlockRenderAvailable()) {
-               int y = this.composerBlockRenderRowY(comp);
-               boolean hovered = mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2;
-               boolean vis = this.composerCurrentBlockRender();
-               if (hovered) {
-                  g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
-               }
-               int iconY = y + (layerRowH - 16) / 2;
-               g.blit(RenderPipelines.GUI_TEXTURED, LAYER_BLOCK_RENDER_ICON, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
-               int labelColor = vis ? -2039584 : -10066330;
-               g.drawString(this.font, Component.literal("Block Display"), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
-               int cy = y + (layerRowH - checkSize) / 2;
-               g.fill(checkX, cy, checkX + checkSize, cy + checkSize, -15000805);
-               g.renderOutline(checkX, cy, checkSize, checkSize, vis ? -11756801 : -8947849);
-               if (vis) {
-                  g.fill(checkX + 2, cy + 2, checkX + checkSize - 2, cy + checkSize - 2, -11756801);
-               }
-            }
-
-            if (this.composerLayerDragActive && this.composerLayerDragMoved && !this.composerLayerDragKind.isEmpty()) {
-               int gy = (int)Math.round(this.composerLayerDragCurY - this.composerLayerDragAnchorOffY);
-               gy = Mth.clamp(gy, baseY - 8, baseY + n * stride);
-               g.renderOutline(rowLeft, gy - 1, rowRight - rowLeft, layerRowH + 2, -11756801);
-            }
-
-            String zoomText = Math.round(this.composerCanvasZoom * 100.0F) + "%";
-            layerRowH = this.font.width(zoomText);
-            layerRowGap = 5;
-            stride = layerRowH + layerRowGap * 2;
-            rowLeft = 14;
-            rowRight = this.composerCanvasX + this.composerCanvasW - stride - 6;
-            handleX = this.composerCanvasY - 4;
-            this.composerZoomBadgeRect[0] = rowRight;
-            this.composerZoomBadgeRect[1] = handleX;
-            this.composerZoomBadgeRect[2] = stride;
-            this.composerZoomBadgeRect[3] = rowLeft;
-            boolean hoveredx = mouseX >= rowRight && mouseX <= rowRight + stride && mouseY >= handleX && mouseY <= handleX + rowLeft;
-            boolean zoomed = Math.abs(this.composerCanvasZoom - 1.0F) > 1.0E-4F;
-            checkX = hoveredx ? 587202559 : (zoomed ? 352321535 : 0);
-            g.fill(rowRight, handleX, rowRight + stride, handleX + rowLeft, checkX);
-            g.renderOutline(rowRight, handleX, stride, rowLeft, hoveredx ? -7829368 : 0);
-            labelX = zoomed ? -11756801 : (hoveredx ? -1 : -4208688);
-            g.drawString(this.font, Component.literal(zoomText), rowRight + layerRowGap, handleX + (rowLeft - 9) / 2 + 1, labelX, false);
-            baseY = this.composerCanvasX + 10;
-            layerRowH = this.composerCanvasY + 26;
-            layerRowGap = Math.max(1, this.composerCanvasW - 20);
-            stride = Math.max(1, this.composerCanvasH - 34);
-            if (this.composerCheckerboard) {
-               int tile = this.composerCheckerTileSize(layerRowGap, stride);
-
-               for (int _cy = layerRowH; _cy < layerRowH + stride; _cy += tile) {
-                  handleX = Math.min(tile, layerRowH + stride - _cy);
-
-                  for (int _cx = baseY; _cx < baseY + layerRowGap; _cx += tile) {
-                     int tileW = Math.min(tile, baseY + layerRowGap - _cx);
-                     checkX = (_cy - layerRowH) / tile + (_cx - baseY) / tile & 1;
-                     g.fill(_cx, _cy, _cx + tileW, _cy + handleX, checkX == 0 ? -3618616 : -986896);
-                  }
-               }
-            } else {
-               g.fill(baseY, layerRowH, baseY + layerRowGap, layerRowH + stride, 637534208);
-            }
-
-            g.renderOutline(baseY, layerRowH, layerRowGap, stride, 822083583);
-            rowLeft = Math.round(this.composerCanvasViewCenterX());
-            rowRight = Math.round(this.composerLabelHeightGuideY(cfg));
-            if (this.composerCenterGuides) {
-               int guideColor = this.composerCheckerboard ? 0xB0202020 : 0xB0E8E8E8;
-               if (rowLeft >= baseY && rowLeft <= baseY + layerRowGap) {
-                  g.fill(rowLeft - 1, layerRowH, rowLeft + 1, layerRowH + stride, guideColor);
-               }
-               if (rowRight >= layerRowH && rowRight <= layerRowH + stride) {
-                  g.fill(baseY, rowRight - 1, baseY + layerRowGap, rowRight + 1, guideColor);
-               }
-            }
-            if (Float.isFinite(this.composerSnapGX)) {
-               handleX = Math.round(this.composerSnapGX);
-               int snapColor = -867394817;
-               g.fill(handleX, layerRowH + 4, handleX + 1, layerRowH + stride - 4, snapColor);
-            }
-
-            if (Float.isFinite(this.composerSnapGY)) {
-               handleX = Math.round(this.composerSnapGY);
-               int snapColor = -867394817;
-               g.fill(baseY + 4, handleX, baseY + layerRowGap - 4, handleX + 1, snapColor);
-            }
-
-            this.composerConfigurePreviewWaypoint(cfg, comp);
-            g.enableScissor(baseY, layerRowH, baseY + layerRowGap, layerRowH + stride);
-            WaypointOverlayLabelRenderer.drawLabelComposition(
-               g,
-               this.font,
-               this.minecraft != null ? this.minecraft : Minecraft.getInstance(),
-               cfg,
-               comp,
-               this.stylistPreviewWaypoint,
-               this.composerPreviewDistanceBlocks(),
-               1.0F,
-               this.composerCanvasScale,  // canvas is WYSIWYG: skip cfg.iconScale so all presets render at the same size
-               this.composerCanvasViewCenterX(),
-               this.composerCanvasViewCenterY(cfg),
-               this.composerCanvasZoom * STYLIST_CANVAS_BOOST,
-               1.0F,
-               true
-            );
-            g.disableScissor();
-            String hoverKind = "";
-            if (!this.composerDragActive && !this.composerResizeActive && !this.composerMarqueeActive && this.composerCanvasInnerContains(mouseX, mouseY)) {
-               hoverKind = this.composerHitElement(mouseX, mouseY, comp);
-            }
-
-            Set<String> marqueeCandidates = Collections.emptySet();
-            int[] marqueeR = this.composerMarqueeRect();
-            if (marqueeR != null) {
-               LinkedHashSet<String> cands = new LinkedHashSet<>();
-               labelX = marqueeR[0];
-               int my0 = marqueeR[1];
-               n = marqueeR[0] + marqueeR[2];
-               int my1 = marqueeR[1] + marqueeR[3];
-
-               for (int i = 0; i < 4; i++) {
-                  if (this.composerElScreenWF[i] > 0.0F && this.composerElScreenHF[i] > 0.0F) {
-                     float ex1 = this.composerElScreenXF[i] + this.composerElScreenWF[i];
-                     float ey1 = this.composerElScreenYF[i] + this.composerElScreenHF[i];
-                     if (ex1 >= labelX && this.composerElScreenXF[i] <= n && ey1 >= my0 && this.composerElScreenYF[i] <= my1) {
-                        cands.add(this.composerKindForIndex(i));
-                     }
-                  }
-               }
-
-               marqueeCandidates = cands;
-            }
-
-            g.enableScissor(baseY, layerRowH, baseY + layerRowGap, layerRowH + stride);
-            for (String kindx : this.composerKinds(comp)) {
-               int idx = this.composerKindIndex(kindx);
-               if (idx >= 0 && this.composerElScreenW[idx] > 0 && this.composerElScreenH[idx] > 0) {
-                  int x = this.composerElScreenX[idx];
-                  int yx = this.composerElScreenY[idx];
-                  int w = this.composerElScreenW[idx];
-                  int h = this.composerElScreenH[idx];
-                  if (x + w <= baseY || x >= baseY + layerRowGap || yx + h <= layerRowH || yx >= layerRowH + stride) {
-                     continue;
-                  }
-                  boolean selectedx = this.composerSelectionContains(kindx);
-                  boolean primary = kindx.equals(this.composerSelectedKind);
-                  boolean hover = kindx.equals(hoverKind) && !selectedx;
-                  boolean marqueeCand = marqueeCandidates.contains(kindx) && !selectedx;
-                  Object elx = this.composerElementForKind(comp, kindx);
-                  ShapeElement.Type shapeType = elx instanceof ShapeElement shx ? shx.type : null;
-                  int shapeRot = elx instanceof ShapeElement shx ? shx.rotationDeg : 0;
-                  if (selectedx) {
-                     this.renderComposerElementOutline(g, x - 1, yx - 1, w + 2, h + 2, shapeType, shapeRot, 1078762239);
-                     this.renderComposerElementOutline(g, x, yx, w, h, shapeType, shapeRot, -11756801);
-                  } else if (hover) {
-                     this.renderComposerElementOutline(g, x, yx, w, h, shapeType, shapeRot, 1716296447);
-                  } else if (marqueeCand) {
-                     this.renderComposerElementOutline(g, x, yx, w, h, shapeType, shapeRot, -1437820161);
-                  } else if (!this.composerCheckerboard) {
-                     this.renderComposerElementOutline(g, x, yx, w, h, shapeType, shapeRot, 1358954495);
-                  }
-
-                  if (selectedx && primary && this.composerSelectionSize() == 1) {
-                     this.renderComposerHandles(g, x, yx, w, h, this.composerHandleVisibilityForKind(comp, kindx));
-                  }
-               }
-            }
-
-            if (this.composerSelectionSize() >= 2) {
-               int[] b = this.composerSelectionBounds();
-               if (b != null) {
-                  labelX = 2;
-                  g.renderOutline(b[0] - labelX, b[1] - labelX, b[2] + labelX * 2, b[3] + labelX * 2, -11756801);
-                  this.renderComposerHandles(g, b[0] - labelX, b[1] - labelX, b[2] + labelX * 2, b[3] + labelX * 2);
-               }
-            }
-
-            if (marqueeR != null) {
-               checkX = marqueeR[0];
-               labelX = marqueeR[1];
-               int mw = marqueeR[2];
-               n = marqueeR[3];
-               g.fill(checkX, labelX, checkX + mw, labelX + n, 541891327);
-               g.renderOutline(checkX, labelX, mw, n, -867394817);
-            }
-
-            g.disableScissor();
+            this.renderComposerLayerList(g, comp, mouseX, mouseY);
+            this.renderComposerCanvasPreview(g, cfg, comp, mouseX, mouseY);
          }
       }
+   }
+
+   private void renderComposerLayerList(GuiGraphics g, LabelComposition comp, int mouseX, int mouseY) {
+      int baseY = this.composerLayersPanelY + 30;
+      int layerRowH = Math.max(26, this.composerRowH + 6);
+      int layerRowGap = 8;
+      int stride = layerRowH + layerRowGap;
+      int rowLeft = this.composerLayersPanelX + 2;
+      int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
+      int handleX = this.composerLayersPanelX + 8;
+      int handleW = 16;
+      int checkSize = 14;
+      int checkX = rowRight - checkSize - 8;
+      int labelX = handleX + handleW + 6;
+      List<String> kinds = this.composerKinds(comp);
+      int n = kinds.size();
+      for (int disp = 0; disp < n; disp++) {
+         String kind = kinds.get(n - 1 - disp);
+         this.renderComposerLayerRow(g, comp, kind, baseY + disp * stride, layerRowH, rowLeft, rowRight, handleX, checkX, checkSize, labelX, mouseX, mouseY);
+      }
+      this.renderComposerBlockDisplayLayerRow(g, comp, layerRowH, rowLeft, rowRight, handleX, checkX, checkSize, labelX, mouseX, mouseY);
+      if (this.composerLayerDragActive && this.composerLayerDragMoved && !this.composerLayerDragKind.isEmpty()) {
+         int gy = (int)Math.round(this.composerLayerDragCurY - this.composerLayerDragAnchorOffY);
+         gy = Mth.clamp(gy, baseY - 8, baseY + n * stride);
+         g.renderOutline(rowLeft, gy - 1, rowRight - rowLeft, layerRowH + 2, -11756801);
+      }
+   }
+
+   private void renderComposerLayerRow(
+      GuiGraphics g,
+      LabelComposition comp,
+      String kind,
+      int y,
+      int layerRowH,
+      int rowLeft,
+      int rowRight,
+      int handleX,
+      int checkX,
+      int checkSize,
+      int labelX,
+      int mouseX,
+      int mouseY
+   ) {
+      boolean selected = this.composerSelectionContains(kind);
+      boolean hovered = mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2;
+      boolean dragging = this.composerLayerDragActive && kind.equals(this.composerLayerDragKind);
+      boolean vis = this.composerIsVisible(comp, kind);
+      if (dragging) {
+         g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 805306368);
+         g.renderOutline(rowLeft, y - 2, rowRight - rowLeft, layerRowH + 4, 1615633151);
+      } else if (selected) {
+         g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 642554623);
+         g.fill(rowLeft, y - 2, rowLeft + 2, y + layerRowH + 2, -11756801);
+      } else if (hovered) {
+         g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
+      }
+      Identifier layerIcon = this.composerLayerIcon(kind);
+      if (layerIcon != null) {
+         int iconY = y + (layerRowH - 16) / 2;
+         g.blit(RenderPipelines.GUI_TEXTURED, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+      }
+      String label = this.composerKindLabel(kind);
+      int labelColor = vis ? (selected ? -1 : -2039584) : -10066330;
+      g.drawString(this.font, Component.literal(label), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
+      this.renderComposerVisibilityCheckbox(g, checkX, y + (layerRowH - checkSize) / 2, checkSize, vis);
+   }
+
+   private void renderComposerBlockDisplayLayerRow(
+      GuiGraphics g,
+      LabelComposition comp,
+      int layerRowH,
+      int rowLeft,
+      int rowRight,
+      int handleX,
+      int checkX,
+      int checkSize,
+      int labelX,
+      int mouseX,
+      int mouseY
+   ) {
+      if (!this.composerBlockRenderAvailable()) {
+         return;
+      }
+      int y = this.composerBlockRenderRowY(comp);
+      boolean hovered = mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2;
+      boolean vis = this.composerCurrentBlockRender();
+      if (hovered) {
+         g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
+      }
+      int iconY = y + (layerRowH - 16) / 2;
+      g.blit(RenderPipelines.GUI_TEXTURED, LAYER_BLOCK_RENDER_ICON, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+      int labelColor = vis ? -2039584 : -10066330;
+      g.drawString(this.font, Component.literal("Block Display"), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
+      this.renderComposerVisibilityCheckbox(g, checkX, y + (layerRowH - checkSize) / 2, checkSize, vis);
+   }
+
+   private void renderComposerVisibilityCheckbox(GuiGraphics g, int x, int y, int size, boolean visible) {
+      g.fill(x, y, x + size, y + size, -15000805);
+      g.renderOutline(x, y, size, size, visible ? -11756801 : -8947849);
+      if (visible) {
+         g.fill(x + 2, y + 2, x + size - 2, y + size - 2, -11756801);
+      }
+   }
+
+   private void renderComposerCanvasPreview(GuiGraphics g, ModConfig cfg, LabelComposition comp, int mouseX, int mouseY) {
+      this.renderComposerZoomBadge(g, mouseX, mouseY);
+      int canvasX = this.composerCanvasX + 10;
+      int canvasY = this.composerCanvasY + 26;
+      int canvasW = Math.max(1, this.composerCanvasW - 20);
+      int canvasH = Math.max(1, this.composerCanvasH - 34);
+      this.renderComposerCanvasBackground(g, canvasX, canvasY, canvasW, canvasH, cfg);
+      this.composerConfigurePreviewWaypoint(cfg, comp);
+      g.enableScissor(canvasX, canvasY, canvasX + canvasW, canvasY + canvasH);
+      WaypointOverlayLabelRenderer.drawLabelComposition(
+         g,
+         this.font,
+         this.minecraft != null ? this.minecraft : Minecraft.getInstance(),
+         cfg,
+         comp,
+         this.stylistPreviewWaypoint,
+         this.composerPreviewDistanceBlocks(),
+         1.0F,
+         this.composerCanvasScale,  // canvas is WYSIWYG: skip cfg.iconScale so all presets render at the same size
+         this.composerCanvasViewCenterX(),
+         this.composerCanvasViewCenterY(cfg),
+         this.composerCanvasZoom * STYLIST_CANVAS_BOOST,
+         1.0F,
+         true
+      );
+      g.disableScissor();
+      this.renderComposerCanvasSelectionOverlays(g, comp, mouseX, mouseY, canvasX, canvasY, canvasW, canvasH);
+   }
+
+   private void renderComposerZoomBadge(GuiGraphics g, int mouseX, int mouseY) {
+      String zoomText = Math.round(this.composerCanvasZoom * 100.0F) + "%";
+      int textW = this.font.width(zoomText);
+      int pad = 5;
+      int badgeW = textW + pad * 2;
+      int badgeH = 14;
+      int badgeX = this.composerCanvasX + this.composerCanvasW - badgeW - 6;
+      int badgeY = this.composerCanvasY - 4;
+      this.composerZoomBadgeRect[0] = badgeX;
+      this.composerZoomBadgeRect[1] = badgeY;
+      this.composerZoomBadgeRect[2] = badgeW;
+      this.composerZoomBadgeRect[3] = badgeH;
+      boolean hovered = mouseX >= badgeX && mouseX <= badgeX + badgeW && mouseY >= badgeY && mouseY <= badgeY + badgeH;
+      boolean zoomed = Math.abs(this.composerCanvasZoom - 1.0F) > 1.0E-4F;
+      int fill = hovered ? 587202559 : (zoomed ? 352321535 : 0);
+      g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, fill);
+      g.renderOutline(badgeX, badgeY, badgeW, badgeH, hovered ? -7829368 : 0);
+      int color = zoomed ? -11756801 : (hovered ? -1 : -4208688);
+      g.drawString(this.font, Component.literal(zoomText), badgeX + pad, badgeY + (badgeH - 9) / 2 + 1, color, false);
+   }
+
+   private void renderComposerCanvasBackground(GuiGraphics g, int x, int y, int w, int h, ModConfig cfg) {
+      if (this.composerCheckerboard) {
+         int tile = this.composerCheckerTileSize(w, h);
+         for (int cy = y; cy < y + h; cy += tile) {
+            int tileH = Math.min(tile, y + h - cy);
+            for (int cx = x; cx < x + w; cx += tile) {
+               int tileW = Math.min(tile, x + w - cx);
+               int parity = (cy - y) / tile + (cx - x) / tile & 1;
+               g.fill(cx, cy, cx + tileW, cy + tileH, parity == 0 ? -3618616 : -986896);
+            }
+         }
+      } else {
+         g.fill(x, y, x + w, y + h, 637534208);
+      }
+      g.renderOutline(x, y, w, h, 822083583);
+      this.renderComposerCanvasGuides(g, x, y, w, h, cfg);
+   }
+
+   private void renderComposerCanvasGuides(GuiGraphics g, int x, int y, int w, int h, ModConfig cfg) {
+      int centerX = Math.round(this.composerCanvasViewCenterX());
+      int labelGuideY = Math.round(this.composerLabelHeightGuideY(cfg));
+      if (this.composerCenterGuides) {
+         int guideColor = this.composerCheckerboard ? 0xB0202020 : 0xB0E8E8E8;
+         if (centerX >= x && centerX <= x + w) {
+            g.fill(centerX - 1, y, centerX + 1, y + h, guideColor);
+         }
+         if (labelGuideY >= y && labelGuideY <= y + h) {
+            g.fill(x, labelGuideY - 1, x + w, labelGuideY + 1, guideColor);
+         }
+      }
+      if (Float.isFinite(this.composerSnapGX)) {
+         int snapX = Math.round(this.composerSnapGX);
+         g.fill(snapX, y + 4, snapX + 1, y + h - 4, -867394817);
+      }
+      if (Float.isFinite(this.composerSnapGY)) {
+         int snapY = Math.round(this.composerSnapGY);
+         g.fill(x + 4, snapY, x + w - 4, snapY + 1, -867394817);
+      }
+   }
+
+   private void renderComposerCanvasSelectionOverlays(GuiGraphics g, LabelComposition comp, int mouseX, int mouseY, int canvasX, int canvasY, int canvasW, int canvasH) {
+      String hoverKind = "";
+      if (!this.composerDragActive && !this.composerResizeActive && !this.composerMarqueeActive && this.composerCanvasInnerContains(mouseX, mouseY)) {
+         hoverKind = this.composerHitElement(mouseX, mouseY, comp);
+      }
+      int[] marqueeR = this.composerMarqueeRect();
+      Set<String> marqueeCandidates = this.composerMarqueeCandidates(marqueeR);
+      g.enableScissor(canvasX, canvasY, canvasX + canvasW, canvasY + canvasH);
+      for (String kind : this.composerKinds(comp)) {
+         this.renderComposerElementSelectionOverlay(g, comp, kind, hoverKind, marqueeCandidates, canvasX, canvasY, canvasW, canvasH);
+      }
+      this.renderComposerMultiSelectionOverlay(g);
+      this.renderComposerMarqueeOverlay(g, marqueeR);
+      g.disableScissor();
+   }
+
+   private Set<String> composerMarqueeCandidates(int[] marqueeR) {
+      if (marqueeR == null) {
+         return Collections.emptySet();
+      }
+      LinkedHashSet<String> cands = new LinkedHashSet<>();
+      int x0 = marqueeR[0];
+      int y0 = marqueeR[1];
+      int x1 = marqueeR[0] + marqueeR[2];
+      int y1 = marqueeR[1] + marqueeR[3];
+      for (int i = 0; i < 4; i++) {
+         if (this.composerElScreenWF[i] > 0.0F && this.composerElScreenHF[i] > 0.0F) {
+            float ex1 = this.composerElScreenXF[i] + this.composerElScreenWF[i];
+            float ey1 = this.composerElScreenYF[i] + this.composerElScreenHF[i];
+            if (ex1 >= x0 && this.composerElScreenXF[i] <= x1 && ey1 >= y0 && this.composerElScreenYF[i] <= y1) {
+               cands.add(this.composerKindForIndex(i));
+            }
+         }
+      }
+      return cands;
+   }
+
+   private void renderComposerElementSelectionOverlay(
+      GuiGraphics g,
+      LabelComposition comp,
+      String kind,
+      String hoverKind,
+      Set<String> marqueeCandidates,
+      int canvasX,
+      int canvasY,
+      int canvasW,
+      int canvasH
+   ) {
+      int idx = this.composerKindIndex(kind);
+      if (idx < 0 || this.composerElScreenW[idx] <= 0 || this.composerElScreenH[idx] <= 0) {
+         return;
+      }
+      int x = this.composerElScreenX[idx];
+      int y = this.composerElScreenY[idx];
+      int w = this.composerElScreenW[idx];
+      int h = this.composerElScreenH[idx];
+      if (x + w <= canvasX || x >= canvasX + canvasW || y + h <= canvasY || y >= canvasY + canvasH) {
+         return;
+      }
+      boolean selected = this.composerSelectionContains(kind);
+      boolean primary = kind.equals(this.composerSelectedKind);
+      boolean hover = kind.equals(hoverKind) && !selected;
+      boolean marqueeCand = marqueeCandidates.contains(kind) && !selected;
+      Object el = this.composerElementForKind(comp, kind);
+      ShapeElement.Type shapeType = el instanceof ShapeElement sh ? sh.type : null;
+      int shapeRot = el instanceof ShapeElement sh ? sh.rotationDeg : 0;
+      if (selected) {
+         this.renderComposerElementOutline(g, x - 1, y - 1, w + 2, h + 2, shapeType, shapeRot, 1078762239);
+         this.renderComposerElementOutline(g, x, y, w, h, shapeType, shapeRot, -11756801);
+      } else if (hover) {
+         this.renderComposerElementOutline(g, x, y, w, h, shapeType, shapeRot, 1716296447);
+      } else if (marqueeCand) {
+         this.renderComposerElementOutline(g, x, y, w, h, shapeType, shapeRot, -1437820161);
+      } else if (!this.composerCheckerboard) {
+         this.renderComposerElementOutline(g, x, y, w, h, shapeType, shapeRot, 1358954495);
+      }
+      if (selected && primary && this.composerSelectionSize() == 1) {
+         this.renderComposerHandles(g, x, y, w, h, this.composerHandleVisibilityForKind(comp, kind));
+      }
+   }
+
+   private void renderComposerMultiSelectionOverlay(GuiGraphics g) {
+      if (this.composerSelectionSize() < 2) {
+         return;
+      }
+      int[] b = this.composerSelectionBounds();
+      if (b != null) {
+         int pad = 2;
+         g.renderOutline(b[0] - pad, b[1] - pad, b[2] + pad * 2, b[3] + pad * 2, -11756801);
+         this.renderComposerHandles(g, b[0] - pad, b[1] - pad, b[2] + pad * 2, b[3] + pad * 2);
+      }
+   }
+
+   private void renderComposerMarqueeOverlay(GuiGraphics g, int[] marqueeR) {
+      if (marqueeR == null) {
+         return;
+      }
+      int x = marqueeR[0];
+      int y = marqueeR[1];
+      int w = marqueeR[2];
+      int h = marqueeR[3];
+      g.fill(x, y, x + w, y + h, 541891327);
+      g.renderOutline(x, y, w, h, -867394817);
    }
 
    private void renderComposerPanel(GuiGraphics g, int x, int y, int w, int h, String title) {

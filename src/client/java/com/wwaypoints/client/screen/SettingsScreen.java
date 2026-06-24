@@ -129,7 +129,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private SettingsScreen.PillGroup pillPressGroup = SettingsScreen.PillGroup.NONE;
    private int pillPressHoverIdx = -1;
    private long pillLastTickMs = 0L;
-   private final List<SettingsScreen.ContentCard> contentCards = new ArrayList<>();
+   private final List<ContentCard> contentCards = new ArrayList<>();
    private int importSubTab = 0;
    private final Map<KeyMapping, UiButton> keybindButtons = new IdentityHashMap<>();
    private final List<SettingsScreen.SearchEntry> searchEntries = new ArrayList<>();
@@ -329,7 +329,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private boolean composerContextMenuOpen;
    private int composerContextMenuX;
    private int composerContextMenuY;
-   private final List<SettingsScreen.ComposerContextAction> composerContextMenuActions = new ArrayList<>();
+   private final List<ComposerContextAction> composerContextMenuActions = new ArrayList<>();
    private int composerPreviewDistIdx = 0;
    private float composerCanvasScale = 2.0F;
    /** Canvas-only multiplier so the stylist preview is editable-sized. Applied post-clamp via
@@ -749,7 +749,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                }
 
                if (bottom > top + 8) {
-                  this.contentCards.add(new SettingsScreen.ContentCard(top, bottom, h.text));
+                  this.contentCards.add(new ContentCard(top, bottom, h.text));
                }
             }
          }
@@ -761,9 +761,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int cardLeft = this.panelLeft + 8;
          int cardRight = this.panelRight - 8;
 
-         for (SettingsScreen.ContentCard c : this.contentCards) {
-            int top = c.top - this.contentScroll;
-            int bot = c.bottom - this.contentScroll;
+         for (ContentCard c : this.contentCards) {
+            int top = c.top() - this.contentScroll;
+            int bot = c.bottom() - this.contentScroll;
             if (bot >= this.contentTop && top <= this.contentBottom) {
                fillRounded(g, cardLeft, top, cardRight, bot, 806622228);
                outlineRounded(g, cardLeft, top, cardRight, bot, 822083583);
@@ -1845,13 +1845,13 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   this.closeComposerContextMenu();
                   return true;
                } else {
-                  List<SettingsScreen.ComposerContextAction> zoomActions = new ArrayList<>();
+                  List<ComposerContextAction> zoomActions = new ArrayList<>();
                   float[] presets = new float[]{0.25F, 0.5F, 0.75F, 1.0F, 1.5F, 2.0F, 3.0F, 4.0F};
 
                   for (float p : presets) {
                      String prefix = Math.abs(this.composerCanvasZoom - p) < 0.005F ? "â€¢ " : "   ";
                      zoomActions.add(
-                        new SettingsScreen.ComposerContextAction(prefix + Math.round(p * 100.0F) + "%", false, true, () -> this.composerCanvasZoom = p)
+                        new ComposerContextAction(prefix + Math.round(p * 100.0F) + "%", false, true, () -> this.composerCanvasZoom = p)
                      );
                   }
 
@@ -4281,20 +4281,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return y;
    }
 
-   private static final class DefaultLabelPresetChoice {
-      final LabelPreset preset;
-      final boolean hiddenLabel;
-
-      DefaultLabelPresetChoice(LabelPreset preset, boolean hiddenLabel) {
-         this.preset = preset;
-         this.hiddenLabel = hiddenLabel;
-      }
-
-      String id() {
-         return this.hiddenLabel ? "__hidden_label__" : (this.preset != null ? this.preset.id : "");
-      }
-   }
-
    private UiDropdown<DefaultLabelPresetChoice> defaultLabelPresetDropdown(ModConfig.TypeDefaults d, int rowH) {
       LabelPresetStore.ensureLoaded();
       List<LabelPreset> presets = LabelPresetStore.visiblePresets();
@@ -4352,7 +4338,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       wWaypointsClient.saveConfig();
    }
 
-   private ModConfig.TypeDefaults defaultsFor(SettingsScreen.DefaultsKind kind) {
+   private ModConfig.TypeDefaults defaultsFor(DefaultsKind kind) {
       ModConfig cfg = wWaypointsClient.getConfig();
       if (cfg == null) {
          return new ModConfig.TypeDefaults();
@@ -4365,7 +4351,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private void buildDefaultsTypePage(int startY, int btnH, int rowGap, SettingsScreen.DefaultsKind kind) {
+   private void buildDefaultsTypePage(int startY, int btnH, int rowGap, DefaultsKind kind) {
       ModConfig cfg = wWaypointsClient.getConfig();
       ModConfig.TypeDefaults d = this.defaultsFor(kind);
 
@@ -4375,7 +4361,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          case GROUP -> "Groups";
       };
       int y = this.addHeader(startY, title);
-      if (kind == SettingsScreen.DefaultsKind.GROUP) {
+      if (kind == DefaultsKind.GROUP) {
          this.buildGroupDefaultsTypeRows(y, btnH, rowGap, cfg, d);
       } else {
          Waypoint.DisplayMode dmValue = d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH;
@@ -4429,7 +4415,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             y = this.addDefaultsFixedColorRow(y, btnH, rowGap, d, "Fixed color", "Pick a fixed color for new items.", "Pick the fixed color for new items.");
          }
 
-         if (kind == SettingsScreen.DefaultsKind.CLUMP && cfg != null) {
+         if (kind == DefaultsKind.CLUMP && cfg != null) {
             y = this.addToggleRow(
                y, btnH, rowGap, "Edit clumps by default", "When ON, clumps open in the clump editor by default.", () -> cfg.clumpEditDefault, v -> {
                   cfg.clumpEditDefault = v;
@@ -4444,7 +4430,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private int addItemDefaultsLabelRows(
-      int y, int btnH, int rowGap, SettingsScreen.DefaultsKind kind, ModConfig cfg, ModConfig.TypeDefaults d, boolean labelEnabled
+      int y, int btnH, int rowGap, DefaultsKind kind, ModConfig cfg, ModConfig.TypeDefaults d, boolean labelEnabled
    ) {
       y += 10;
       y = this.addHeader(y, "Label");
@@ -4485,7 +4471,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             }
          );
          y = this.addSettingRow(y, btnH, rowGap, "Label type", "Only used when Display mode includes labels.", labelType);
-         if ((kind == SettingsScreen.DefaultsKind.SINGLE || kind == SettingsScreen.DefaultsKind.CLUMP) && cfg != null) {
+         if ((kind == DefaultsKind.SINGLE || kind == DefaultsKind.CLUMP) && cfg != null) {
             y = this.addItemDefaultsLabelOverrideRows(y, btnH, rowGap, cfg, d);
          }
       }
@@ -8461,7 +8447,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return kinds.isEmpty() ? 0 : Mth.clamp(kinds.size() - 1 - displayIdx, 0, kinds.size() - 1);
    }
 
-   private void openComposerContextMenu(int x, int y, List<SettingsScreen.ComposerContextAction> actions) {
+   private void openComposerContextMenu(int x, int y, List<ComposerContextAction> actions) {
       this.closeComposerContextMenuImmediate();
       if (actions != null && !actions.isEmpty()) {
          this.composerContextMenuOpen = true;
@@ -8500,7 +8486,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private int composerContextMenuWidth() {
       int w = 0;
 
-      for (SettingsScreen.ComposerContextAction a : this.composerContextMenuActions) {
+      for (ComposerContextAction a : this.composerContextMenuActions) {
          if (a != null && this.font != null) {
             w = Math.max(w, this.font.width(a.label));
          }
@@ -8538,7 +8524,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int pad = 4;
          int idx = (int)((mouseY - this.composerContextMenuY - pad) / rowHH);
          if (idx >= 0 && idx < this.composerContextMenuActions.size()) {
-            SettingsScreen.ComposerContextAction a = this.composerContextMenuActions.get(idx);
+            ComposerContextAction a = this.composerContextMenuActions.get(idx);
             if (a != null && a.enabled && a.action != null) {
                a.action.run();
             }
@@ -8590,7 +8576,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int textA = Math.round(255.0F * eased);
 
          for (int i = 0; i < this.composerContextMenuActions.size(); i++) {
-            SettingsScreen.ComposerContextAction a = this.composerContextMenuActions.get(i);
+            ComposerContextAction a = this.composerContextMenuActions.get(i);
             if (a != null) {
                boolean hovered = a.enabled && mouseX >= x && mouseX <= x + w && mouseY >= rowY && mouseY < rowY + rowHH;
                if (hovered) {
@@ -8607,14 +8593,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private List<SettingsScreen.ComposerContextAction> composerBuildLayerContextMenu(ModConfig cfg, LabelComposition comp, String kind) {
-      List<SettingsScreen.ComposerContextAction> actions = new ArrayList<>();
+   private List<ComposerContextAction> composerBuildLayerContextMenu(ModConfig cfg, LabelComposition comp, String kind) {
+      List<ComposerContextAction> actions = new ArrayList<>();
       boolean multi = this.composerSelectionSize() >= 2 && this.composerSelection.contains(kind);
       if (!multi) {
-         actions.add(new SettingsScreen.ComposerContextAction("Bring to Front", false, true, () -> this.composerMoveLayer(cfg, kind, Integer.MAX_VALUE)));
-         actions.add(new SettingsScreen.ComposerContextAction("Send to Back", false, true, () -> this.composerMoveLayer(cfg, kind, Integer.MIN_VALUE)));
+         actions.add(new ComposerContextAction("Bring to Front", false, true, () -> this.composerMoveLayer(cfg, kind, Integer.MAX_VALUE)));
+         actions.add(new ComposerContextAction("Send to Back", false, true, () -> this.composerMoveLayer(cfg, kind, Integer.MIN_VALUE)));
          actions.add(
-            new SettingsScreen.ComposerContextAction(
+            new ComposerContextAction(
                this.composerIsVisible(comp, kind) ? "Hide" : "Show", false, true, () -> {
                   this.composerToggleVisibilityPreserveY(cfg, comp, kind);
                   this.init();
@@ -8625,7 +8611,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             Object elH = this.composerElementForKind(comp, kind);
             boolean hEnabledSingle = elH != null && this.composerElementNeedsCentering(cfg, comp, List.of(kind), true, false);
             if (cfg == null || !cfg.labelStylistAlwaysCenterHorizontally) {
-               actions.add(new SettingsScreen.ComposerContextAction("Center X", false, hEnabledSingle, () -> {
+               actions.add(new ComposerContextAction("Center X", false, hEnabledSingle, () -> {
                   if (this.composerCenterElementKindsBounds(cfg, comp, List.of(kind), true, false)) {
                      this.composerSave(cfg, comp);
                      this.init();
@@ -8633,14 +8619,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                }));
             }
             boolean vEnabledSingle = elH != null && this.composerElementNeedsCentering(cfg, comp, List.of(kind), false, true);
-            actions.add(new SettingsScreen.ComposerContextAction("Center Y", false, vEnabledSingle, () -> {
+            actions.add(new ComposerContextAction("Center Y", false, vEnabledSingle, () -> {
                if (this.composerCenterElementKindsBounds(cfg, comp, List.of(kind), false, true)) {
                   this.composerSave(cfg, comp);
                   this.init();
                }
             }));
          }
-         actions.add(new SettingsScreen.ComposerContextAction("Reset transforms", false, true, () -> {
+         actions.add(new ComposerContextAction("Reset transforms", false, true, () -> {
             Object el = this.composerElementForKind(comp, kind);
             if (el != null) {
                this.composerSetOffsets(el, 0.0F, 0.0F);
@@ -8661,7 +8647,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          }
 
          boolean targetHide = anyVisible;
-         actions.add(new SettingsScreen.ComposerContextAction(targetHide ? "Hide selected" : "Show selected", false, true, () -> {
+         actions.add(new ComposerContextAction(targetHide ? "Hide selected" : "Show selected", false, true, () -> {
             for (String gx : group) {
                if (this.composerIsVisible(comp, gx) == targetHide) {
                   this.composerToggleVisibilityPreserveY(cfg, comp, gx);
@@ -8672,20 +8658,20 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          boolean hEnabled = this.composerElementNeedsCentering(cfg, comp, group, true, false);
          boolean vEnabled = this.composerElementNeedsCentering(cfg, comp, group, false, true);
          if (cfg == null || !cfg.labelStylistAlwaysCenterHorizontally) {
-            actions.add(new SettingsScreen.ComposerContextAction("Center X", false, hEnabled, () -> {
+            actions.add(new ComposerContextAction("Center X", false, hEnabled, () -> {
                if (this.composerCenterElementKindsBounds(cfg, comp, group, true, false)) {
                   this.composerSave(cfg, comp);
                   this.init();
                }
             }));
          }
-         actions.add(new SettingsScreen.ComposerContextAction("Center Y", false, vEnabled, () -> {
+         actions.add(new ComposerContextAction("Center Y", false, vEnabled, () -> {
             if (this.composerCenterElementKindsBounds(cfg, comp, group, false, true)) {
                this.composerSave(cfg, comp);
                this.init();
             }
          }));
-         actions.add(new SettingsScreen.ComposerContextAction("Reset transforms", false, true, () -> {
+         actions.add(new ComposerContextAction("Reset transforms", false, true, () -> {
             for (String gx : group) {
                Object el = this.composerElementForKind(comp, gx);
                if (el != null) {
@@ -8700,10 +8686,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private List<SettingsScreen.ComposerContextAction> composerBuildCanvasContextMenu(ModConfig cfg, LabelComposition comp) {
-      List<SettingsScreen.ComposerContextAction> actions = new ArrayList<>();
+   private List<ComposerContextAction> composerBuildCanvasContextMenu(ModConfig cfg, LabelComposition comp) {
+      List<ComposerContextAction> actions = new ArrayList<>();
       boolean hasSelection = !this.composerSelection.isEmpty();
-      actions.add(new SettingsScreen.ComposerContextAction("Select All", false, true, () -> {
+      actions.add(new ComposerContextAction("Select All", false, true, () -> {
          List<String> kinds = this.composerKinds(comp);
          this.composerSelection.clear();
 
@@ -8714,16 +8700,16 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.composerSelectedKind = this.composerSelection.isEmpty() ? "" : this.composerSelection.iterator().next();
          this.init();
       }));
-      actions.add(new SettingsScreen.ComposerContextAction("Clear Selection", false, hasSelection, () -> {
+      actions.add(new ComposerContextAction("Clear Selection", false, hasSelection, () -> {
          this.composerSelectClear();
          this.init();
       }));
       boolean viewChanged = this.composerCanvasViewChanged();
-      actions.add(new SettingsScreen.ComposerContextAction("Reset view", false, viewChanged, this::composerResetCanvasView));
-      actions.add(new SettingsScreen.ComposerContextAction(
+      actions.add(new ComposerContextAction("Reset view", false, viewChanged, this::composerResetCanvasView));
+      actions.add(new ComposerContextAction(
          (this.composerCenterGuides ? "Hide" : "Show") + " guides", false, true, () -> this.composerCenterGuides = !this.composerCenterGuides
       ));
-      actions.add(new SettingsScreen.ComposerContextAction(
+      actions.add(new ComposerContextAction(
          (this.composerCheckerboard ? "Hide" : "Show") + " checker", false, true, () -> this.composerCheckerboard = !this.composerCheckerboard
       ));
       return actions;
@@ -12083,13 +12069,13 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private static Path openSettingsFileDialog(String title, int mode, String defaultFile) {
-      SettingsScreen.FileDialogPick tiny = openTinySettingsFileDialog(title, mode, defaultFile);
+      FileDialogPick tiny = openTinySettingsFileDialog(title, mode, defaultFile);
       if (tiny.isPicked()) {
          return tiny.path();
       } else if (tiny.isCanceled()) {
          return null;
       } else {
-         SettingsScreen.FileDialogPick awt = openAwtSettingsFileDialog(title, mode, defaultFile);
+         FileDialogPick awt = openAwtSettingsFileDialog(title, mode, defaultFile);
          if (awt.isPicked()) {
             return awt.path();
          } else {
@@ -12098,7 +12084,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private static SettingsScreen.FileDialogPick openTinySettingsFileDialog(String title, int mode, String defaultFile) {
+   private static FileDialogPick openTinySettingsFileDialog(String title, int mode, String defaultFile) {
       try {
          String initialDir = null;
          Path initial = lastNativeDialogDir;
@@ -12162,22 +12148,22 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                lastNativeDialogDir = parent;
             }
 
-            return SettingsScreen.FileDialogPick.picked(picked);
+            return FileDialogPick.picked(picked);
          } else {
-            return SettingsScreen.FileDialogPick.canceled();
+            return FileDialogPick.canceled();
          }
       } catch (Throwable var17) {
-         return SettingsScreen.FileDialogPick.failed();
+         return FileDialogPick.failed();
       }
    }
 
-   private static SettingsScreen.FileDialogPick openAwtSettingsFileDialog(String title, int mode, String defaultFile) {
+   private static FileDialogPick openAwtSettingsFileDialog(String title, int mode, String defaultFile) {
       AtomicReference<Path> chosen = new AtomicReference<>(null);
       AtomicBoolean canceled = new AtomicBoolean(false);
 
       try {
          if (GraphicsEnvironment.isHeadless()) {
-            return SettingsScreen.FileDialogPick.failed();
+            return FileDialogPick.failed();
          }
 
          EventQueue.invokeAndWait(() -> {
@@ -12243,14 +12229,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             }
          });
       } catch (Throwable var6) {
-         return SettingsScreen.FileDialogPick.failed();
+         return FileDialogPick.failed();
       }
 
       Path picked = chosen.get();
       if (picked != null) {
-         return SettingsScreen.FileDialogPick.picked(picked);
+         return FileDialogPick.picked(picked);
       } else {
-         return canceled.get() ? SettingsScreen.FileDialogPick.canceled() : SettingsScreen.FileDialogPick.failed();
+         return canceled.get() ? FileDialogPick.canceled() : FileDialogPick.failed();
       }
    }
 
@@ -12576,62 +12562,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          && mouseX <= widget.getX() + widget.getWidth()
          && mouseY >= widget.getY()
          && mouseY <= widget.getY() + Math.max(10, widget.getHeight() - 10);
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static final class ComposerContextAction {
-      final String label;
-      final boolean destructive;
-      final boolean enabled;
-      final Runnable action;
-
-      ComposerContextAction(String label, boolean destructive, boolean enabled, Runnable action) {
-         this.label = label;
-         this.destructive = destructive;
-         this.enabled = enabled;
-         this.action = action;
-      }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record ContentCard(int top, int bottom, String title) {
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static enum DefaultsKind {
-      SINGLE,
-      CLUMP,
-      GROUP;
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record FileDialogPick(SettingsScreen.FileDialogPickKind kind, Path path) {
-      private static SettingsScreen.FileDialogPick picked(Path path) {
-         return new SettingsScreen.FileDialogPick(SettingsScreen.FileDialogPickKind.PICKED, path);
-      }
-
-      private static SettingsScreen.FileDialogPick canceled() {
-         return new SettingsScreen.FileDialogPick(SettingsScreen.FileDialogPickKind.CANCELED, null);
-      }
-
-      private static SettingsScreen.FileDialogPick failed() {
-         return new SettingsScreen.FileDialogPick(SettingsScreen.FileDialogPickKind.FAILED, null);
-      }
-
-      private boolean isPicked() {
-         return this.kind == SettingsScreen.FileDialogPickKind.PICKED && this.path != null;
-      }
-
-      private boolean isCanceled() {
-         return this.kind == SettingsScreen.FileDialogPickKind.CANCELED;
-      }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static enum FileDialogPickKind {
-      PICKED,
-      CANCELED,
-      FAILED;
    }
 
    @Environment(EnvType.CLIENT)

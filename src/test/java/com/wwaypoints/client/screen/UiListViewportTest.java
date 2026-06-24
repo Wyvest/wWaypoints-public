@@ -129,4 +129,13 @@ class UiListViewportTest {
 		assertEquals(69, last.y());
 		assertEquals(31, last.height());
 	}
+
+	@Test
+	void scrollForScrollbarThumbMatchesExistingDragMath() {
+		assertEquals(0.0, UiListViewport.scrollForScrollbarThumb(5.0, 10, 100, 40, 150.0));
+		assertEquals(75.0, UiListViewport.scrollForScrollbarThumb(40.0, 10, 100, 40, 150.0));
+		assertEquals(150.0, UiListViewport.scrollForScrollbarThumb(90.0, 10, 100, 40, 150.0));
+		assertEquals(150.0, UiListViewport.scrollForScrollbarThumb(120.0, 10, 100, 40, 150.0));
+		assertEquals(0.0, UiListViewport.scrollForScrollbarThumb(40.0, 10, 100, 40, -1.0));
+	}
 }

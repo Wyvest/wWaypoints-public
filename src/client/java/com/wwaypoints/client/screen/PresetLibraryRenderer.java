@@ -303,7 +303,7 @@ final class PresetLibraryRenderer {
 		int menuY = y + h + 3;
 		int menuH = maxVisible * rowH;
 		int maxScroll = Math.max(0, screen.deleteModalReplacements.size() * rowH - menuH);
-		screen.deleteModalDropdownScroll = Mth.clamp(screen.deleteModalDropdownScroll, 0.0, maxScroll);
+		screen.deleteModalDropdownScroll = UiListViewport.clampPixelScroll(screen.deleteModalDropdownScroll, maxScroll);
 		int visibleH = Math.max(1, (int)Math.round(menuH * openT));
 		g.fill(x, menuY, x + w, menuY + visibleH, 0xF011161C);
 		g.renderOutline(x, menuY, w, visibleH, 0x90606A75);
@@ -327,11 +327,18 @@ final class PresetLibraryRenderer {
 		}
 		if (maxScroll > 0) {
 			int trackX = x + w - 5;
-			int thumbH = Math.max(18, (int)Math.round(menuH * (menuH / (double)(screen.deleteModalReplacements.size() * rowH))));
-			int travel = Math.max(1, menuH - thumbH);
-			int thumbY = menuY + (int)Math.round((screen.deleteModalDropdownScroll / maxScroll) * travel);
+			UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
+				menuY,
+				menuH,
+				menuH,
+				screen.deleteModalReplacements.size() * rowH,
+				screen.deleteModalDropdownScroll,
+				18
+			);
 			g.fill(trackX, menuY + 2, trackX + 2, menuY + visibleH - 2, 0x50353D48);
-			g.fill(trackX, thumbY, trackX + 2, Math.min(menuY + visibleH, thumbY + thumbH), 0xB0AEB8C4);
+			if (thumb != null) {
+				g.fill(trackX, thumb.y(), trackX + 2, Math.min(menuY + visibleH, thumb.y() + thumb.height()), 0xB0AEB8C4);
+			}
 		}
 		g.disableScissor();
 	}

@@ -238,7 +238,7 @@ public final class PresetLibraryScreen extends Screen {
 		listY = contentTop;
 		listH = panelH - HEADER_H - PAD * 3 - BUTTON_H - 8;
 		rebuildRows();
-		myPresetsScroll = Mth.clamp(myPresetsScroll, 0.0, myPresetMaxScroll());
+		myPresetsScroll = UiListViewport.clampPixelScroll(myPresetsScroll, myPresetMaxScroll());
 
 		if (activeView == View.MY_PRESETS) {
 			int totalPresets = myRows.size();
@@ -826,16 +826,16 @@ public final class PresetLibraryScreen extends Screen {
 	int myPresetScrollbarThumbH() {
 		int trackH = myPresetScrollbarTrackH();
 		int contentH = Math.max(1, myRows.size() * MY_PRESET_ROW_H);
-		return Math.max(24, (int)Math.round(trackH * (trackH / (double)contentH)));
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(0, trackH, trackH, contentH, myPresetsScroll, 24);
+		return thumb != null ? thumb.height() : trackH;
 	}
 
 	int myPresetScrollbarThumbY() {
-		double maxScroll = myPresetMaxScroll();
 		int trackY = myPresetRowsTop();
 		int trackH = myPresetScrollbarTrackH();
-		int thumbH = myPresetScrollbarThumbH();
-		int thumbTravel = Math.max(1, trackH - thumbH);
-		return trackY + (int)Math.round((maxScroll <= 0.5 ? 0.0 : myPresetsScroll / maxScroll) * thumbTravel);
+		int contentH = Math.max(1, myRows.size() * MY_PRESET_ROW_H);
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY, trackH, trackH, contentH, myPresetsScroll, 24);
+		return thumb != null ? thumb.y() : trackY;
 	}
 
 	private void scrollMyPresetsToThumb(double thumbY) {
@@ -844,9 +844,7 @@ public final class PresetLibraryScreen extends Screen {
 		int trackY = myPresetRowsTop();
 		int trackH = myPresetScrollbarTrackH();
 		int thumbH = myPresetScrollbarThumbH();
-		int thumbTravel = Math.max(1, trackH - thumbH);
-		double clampedThumbY = Mth.clamp(thumbY, trackY, trackY + thumbTravel);
-		myPresetsScroll = Mth.clamp(((clampedThumbY - trackY) / thumbTravel) * maxScroll, 0.0, maxScroll);
+		myPresetsScroll = UiListViewport.scrollForScrollbarThumb(thumbY, trackY, trackH, thumbH, maxScroll);
 	}
 
 	private void updateMyPresetRowWidgetPositions() {
@@ -1161,7 +1159,7 @@ public final class PresetLibraryScreen extends Screen {
 				int menuH = Math.min(4, deleteModalReplacements.size()) * rowH;
 				if (mx >= dropdownX && mx <= dropdownX + dropdownW && my >= menuY && my <= menuY + menuH) {
 					int maxScroll = Math.max(0, deleteModalReplacements.size() * rowH - menuH);
-					deleteModalDropdownScroll = Mth.clamp(deleteModalDropdownScroll - deltaY * 24.0, 0.0, maxScroll);
+					deleteModalDropdownScroll = UiListViewport.scrollPixelsByWheel(deleteModalDropdownScroll, deltaY, 24.0, maxScroll);
 				}
 			}
 			return true;
@@ -1175,7 +1173,7 @@ public final class PresetLibraryScreen extends Screen {
 		if (activeView == View.MY_PRESETS && mx >= panelX && mx <= panelX + panelW && my >= myPresetRowsTop() && my <= myPresetRowsBottom()) {
 			double maxScroll = myPresetMaxScroll();
 			if (maxScroll > 0.5) {
-				myPresetsScroll = Mth.clamp(myPresetsScroll - deltaY * 28.0, 0.0, maxScroll);
+				myPresetsScroll = UiListViewport.scrollPixelsByWheel(myPresetsScroll, deltaY, 28.0, maxScroll);
 				draggingPresetId = null;
 				dragMoved = false;
 				this.init();
@@ -1304,7 +1302,7 @@ public final class PresetLibraryScreen extends Screen {
 		}
 		if (Math.abs(delta) < 0.01) return false;
 		double before = myPresetsScroll;
-		myPresetsScroll = Mth.clamp(myPresetsScroll + delta, 0.0, maxScroll);
+		myPresetsScroll = UiListViewport.clampPixelScroll(myPresetsScroll + delta, maxScroll);
 		return Math.abs(myPresetsScroll - before) > 0.01;
 	}
 

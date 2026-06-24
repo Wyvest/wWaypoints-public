@@ -103,4 +103,10 @@ final class UiListViewport {
       int thumbY = trackTop + (int)Math.round((scroll / maxScroll) * (trackHeight - thumbHeight));
       return new ScrollbarThumb(thumbY, thumbHeight);
    }
+
+   static double scrollForScrollbarThumb(double thumbY, int trackTop, int trackHeight, int thumbHeight, double maxScroll) {
+      int thumbTravel = Math.max(1, trackHeight - thumbHeight);
+      double clampedThumbOffset = clampPixelScroll(thumbY - trackTop, thumbTravel);
+      return clampPixelScroll((clampedThumbOffset / thumbTravel) * maxScroll, maxScroll);
+   }
 }

@@ -60,8 +60,6 @@ public final class WaypointOverlayLabelRenderer {
 	private static final int SOFT_CAP = 200;
 	private static final int BOX_GAP_PX = 3;
 	private static final int BASE_ICON_PX = 16;
-	private static final int MIN_ICON_PX = 6;
-	private static final int MAX_ICON_PX = 26;
 	// Normalize each label element to a unified visual height (icon natural size)
 	// so slider 1.00 means the same height for Text, Icon, and Distance.
 	private static final float UNIFIED_REF_PX = (float) BASE_ICON_PX;
@@ -72,11 +70,6 @@ public final class WaypointOverlayLabelRenderer {
 	private static final float COMPOSITION_ELEMENT_SCALE_BASELINE = 0.7F;
 	private static final float COMPOSITION_ELEMENT_SCALE_MIN = 0.25F;
 	private static final float COMPOSITION_ELEMENT_SCALE_MAX = 2.0F;
-	private static final float SCALE_REFERENCE_DISTANCE_BLOCKS = 50.0f;
-	private static final double SCALE_DISTANCE_EXPONENT_DEFAULT = 0.14;
-	private static final float SIZE_ADAPT_REF_PX = 32.0f;
-	private static final float SIZE_ADAPT_SIZE_MUL_MIN = 0.5f;
-	private static final float SIZE_ADAPT_SIZE_MUL_MAX = 4.0f;
 	private static final float AIM_TOP_FULL_ANGLE_DEG = 2.0F;
 	private static final float AIM_TOP_FADE_ANGLE_DEG = 7.0F;
 	private static final float AIM_TOP_ACTIVATE_MIN_ALPHA = 0.72F;
@@ -1569,20 +1562,11 @@ public final class WaypointOverlayLabelRenderer {
 	 *  2.0× plus two sigmoid drop-offs — one in the 5m–100m range, plateau, another in the 1k–100k
 	 *  range. Applied as a pure multiplier on each label's natural composition size, so
 	 *  Small/Medium/Big preserve their built-in element-size differences. */
-	private static float universalScaleMul(double distance) {
-		return LabelScaleMath.computeFinalScale(1.0F, distance, 32.0F, null);
-	}
-
 	private static float computeFinalScale(float userScale, double camDistance, float compTotalPx,
 	                                       com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curve) {
 		// Universal protocol: one anchor table of MULTIPLIERS (percent: 100 = 1.0×) keyed by
 		// distance bucket. Multiplied straight into userScale — each preset's natural composition
 		// size (Small ≈ 0.25× elements, Medium 1.0×, Big ≈ 2.5×) is preserved.
-		return LabelScaleMath.computeFinalScale(userScale, camDistance, compTotalPx, curve);
-	}
-
-	private static float computeFinalScale_LEGACY_UNUSED(float userScale, double camDistance, float compTotalPx,
-	                                       com.wwaypoints.client.label.preset.LabelPresetStore.CurveParams curve) {
 		return LabelScaleMath.computeFinalScale(userScale, camDistance, compTotalPx, curve);
 	}
 

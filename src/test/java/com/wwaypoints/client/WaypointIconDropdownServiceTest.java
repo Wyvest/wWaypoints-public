@@ -118,6 +118,28 @@ class WaypointIconDropdownServiceTest {
 		);
 	}
 
+	@Test
+	void currentBlockIconIdPreservesDropdownAndFallbackPrecedence() {
+		assertEquals("mixed", WaypointIconDropdownService.currentBlockIconId(
+			MULTIPLE, MULTIPLE, DEFAULT, "mixed", "default", "world", blockIcon("minecraft:stone"), "remembered", FALLBACK, FALLBACK::equals
+		));
+		assertEquals("default", WaypointIconDropdownService.currentBlockIconId(
+			DEFAULT, MULTIPLE, DEFAULT, "mixed", "default", "world", blockIcon("minecraft:stone"), "remembered", FALLBACK, FALLBACK::equals
+		));
+		assertEquals("world", WaypointIconDropdownService.currentBlockIconId(
+			"minecraft:stone", MULTIPLE, DEFAULT, "mixed", "default", "world", blockIcon(FALLBACK), "remembered", FALLBACK, FALLBACK::equals
+		));
+		assertEquals("remembered", WaypointIconDropdownService.currentBlockIconId(
+			"minecraft:stone", MULTIPLE, DEFAULT, "mixed", "default", "", blockIcon(FALLBACK), "remembered", FALLBACK, FALLBACK::equals
+		));
+		assertEquals("minecraft:stone", WaypointIconDropdownService.currentBlockIconId(
+			"minecraft:stone", MULTIPLE, DEFAULT, "mixed", "default", "", blockIcon("minecraft:stone"), "remembered", FALLBACK, FALLBACK::equals
+		));
+		assertEquals(FALLBACK, WaypointIconDropdownService.currentBlockIconId(
+			"minecraft:stone", MULTIPLE, DEFAULT, "mixed", "default", "", blockIcon(""), "", FALLBACK, FALLBACK::equals
+		));
+	}
+
 	private static IconElement blockIcon(String iconId) {
 		IconElement icon = new IconElement();
 		icon.source = IconElement.Source.BLOCK;

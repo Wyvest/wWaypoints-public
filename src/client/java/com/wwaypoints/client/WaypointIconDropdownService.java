@@ -146,6 +146,38 @@ public final class WaypointIconDropdownService {
 		return ids;
 	}
 
+	public static String currentBlockIconId(
+		String dropdownValue,
+		String multipleDropdownId,
+		String defaultDropdownId,
+		String mixedBulkPreviewIconId,
+		String defaultPreviewIconId,
+		String worldBlockIconId,
+		IconElement icon,
+		String rememberedIconId,
+		String fallbackIconId,
+		Predicate<String> defaultIconPredicate
+	) {
+		if (multipleDropdownId.equals(dropdownValue)) {
+			return mixedBulkPreviewIconId;
+		}
+		if (defaultDropdownId.equals(dropdownValue)) {
+			return defaultPreviewIconId;
+		}
+		String iconId = icon != null ? icon.iconId : null;
+		boolean defaultIcon = defaultIconPredicate != null && defaultIconPredicate.test(iconId);
+		if (worldBlockIconId != null && !worldBlockIconId.isBlank() && (icon == null || iconId == null || iconId.isBlank() || defaultIcon)) {
+			return worldBlockIconId;
+		}
+		if (icon != null && defaultIcon) {
+			return rememberedIconId != null && !rememberedIconId.isBlank() ? rememberedIconId : fallbackIconId;
+		}
+		if (iconId != null && !iconId.isBlank()) {
+			return iconId;
+		}
+		return rememberedIconId != null && !rememberedIconId.isBlank() ? rememberedIconId : fallbackIconId;
+	}
+
 	private static void addUniqueNonBlank(List<String> values, String value) {
 		if (value != null && !value.isBlank() && !values.contains(value)) {
 			values.add(value);

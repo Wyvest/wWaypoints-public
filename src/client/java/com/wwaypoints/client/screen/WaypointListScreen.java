@@ -6543,30 +6543,19 @@ private long lastDirtyAtMs;
 
 	private String currentBlockIconId() {
 		String dropdownValue = blockIconDropdown != null ? blockIconDropdown.getValue() : null;
-		if (isMultipleBlocksDropdownId(dropdownValue)) {
-			return currentMixedBulkBlockPreviewIconId();
-		}
-		if (isDefaultBlockDropdownId(dropdownValue)) {
-			return currentDefaultBlockPreviewIconId();
-		}
 		Waypoint waypoint = singleDisplayedStyleTarget();
-		String worldBlock = currentWorldBlockIconId(waypoint);
-		IconElement icon = currentQuickBlockIconElement();
-		if (worldBlock != null && !worldBlock.isBlank() && (icon == null || icon.iconId == null || icon.iconId.isBlank() || WaypointListRules.isDefaultIconId(icon.iconId))) {
-			return worldBlock;
-		}
-		if (icon != null && WaypointListRules.isDefaultIconId(icon.iconId)) {
-			String remembered = WaypointListRules.rememberedBlockIconId(waypoint);
-			if (remembered != null && !remembered.isBlank()) {
-				return remembered;
-			}
-			return DEFAULT_BLOCK_ICON_ID;
-		}
-		if (icon != null && icon.iconId != null && !icon.iconId.isBlank()) {
-			return icon.iconId;
-		}
-		String remembered = WaypointListRules.rememberedBlockIconId(waypoint);
-		return remembered != null && !remembered.isBlank() ? remembered : DEFAULT_BLOCK_ICON_ID;
+		return WaypointIconDropdownService.currentBlockIconId(
+			dropdownValue,
+			MULTIPLE_BLOCKS_DROPDOWN_ID,
+			DEFAULT_BLOCK_DROPDOWN_ID,
+			currentMixedBulkBlockPreviewIconId(),
+			currentDefaultBlockPreviewIconId(),
+			currentWorldBlockIconId(waypoint),
+			currentQuickBlockIconElement(),
+			WaypointListRules.rememberedBlockIconId(waypoint),
+			DEFAULT_BLOCK_ICON_ID,
+			WaypointListRules::isDefaultIconId
+		);
 	}
 
 	private String currentDefaultBlockPreviewIconId() {

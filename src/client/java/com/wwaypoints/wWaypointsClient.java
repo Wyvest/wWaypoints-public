@@ -32,6 +32,7 @@ import com.wwaypoints.client.HopliteAutoPickService;
 import com.wwaypoints.client.HopliteSupplyDropService;
 import com.wwaypoints.client.HopliteWaypointStyle;
 import com.wwaypoints.client.ModKeybindings;
+import com.wwaypoints.client.QuickCreateNavigationService;
 import com.wwaypoints.client.ServerTransferService;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
@@ -98,8 +99,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		return SystemFolderService.syncDeathsFolder(mgr, enabled, wWaypointsClient::isDeathWaypointLike);
 	}
 
-	private record QuickCreateContainer(String folderId, String groupId) {}
-
 	private static boolean quickWaypointDown;
 	private static long quickWaypointPressedAtMs;
 	private static boolean quickWaypointHeld;
@@ -112,7 +111,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static String quickWaypointPaintClumpId;
 	private static boolean quickWaypointPaintOwnClump;
 	private static boolean quickWaypointPaintDirty;
-	private static QuickCreateContainer quickWaypointPaintContainer;
+	private static QuickCreateNavigationService.QuickCreateContainer quickWaypointPaintContainer;
 	private static boolean quickWaypointPaintAllowClumpInteraction;
 	private static boolean quickWaypointTapPerformed;
 	private static long quickWaypointTapPosLong;
@@ -1395,7 +1394,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 
 		com.wwaypoints.client.WaypointMenuNavigation.State nav = WaypointMenuContextStore.peekMenuNavigation(foldedContextKeyForCurrent());
-		QuickCreateContainer container = resolveQuickCreateContainer(nav);
+		QuickCreateNavigationService.QuickCreateContainer container = resolveQuickCreateContainer(nav);
 		boolean allowClumpInteraction = nav == null || nav.stack().isEmpty() || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM;
 
 		Waypoint existing = waypointManager.getWaypointAt(pos);
@@ -1471,41 +1470,11 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean resetWaypointMenuNavigationIfDeathsFolderActive(com.wwaypoints.client.WaypointMenuNavigation.State nav) {
-		if (nav == null || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.FOLDER) {
-			return false;
-		}
-		String folderId = nav.activeId();
-		if (folderId == null || folderId.isBlank()) {
-			return false;
-		}
-		Waypoint folder = waypointManager.getById(folderId);
-		if (!isSystemDeathsFolder(folder)) {
-			return false;
-		}
-		nav.resetToRoot();
-		return true;
+		return QuickCreateNavigationService.resetIfDeathsFolderActive(nav, waypointManager);
 	}
 
-	private static boolean navigateToContainerAfterQuickCreateIfNeeded(com.wwaypoints.client.WaypointMenuNavigation.State nav, QuickCreateContainer container) {
-		if (nav == null || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM || container == null) {
-			return false;
-		}
-		java.util.List<com.wwaypoints.client.WaypointMenuNavigation.Entry> before = new java.util.ArrayList<>(nav.stack());
-
-		String groupId = container.groupId();
-		if (groupId != null && !groupId.isBlank()) {
-			nav.enterGroup(groupId, waypointManager);
-		} else {
-			String folderId = container.folderId();
-			if (folderId != null && !folderId.isBlank()) {
-				nav.enterFolder(folderId, waypointManager);
-			} else if (nav.canGoBack()) {
-				nav.goBack();
-			} else {
-				nav.resetToRoot();
-			}
-		}
-		return !before.equals(nav.stack());
+	private static boolean navigateToContainerAfterQuickCreateIfNeeded(com.wwaypoints.client.WaypointMenuNavigation.State nav, QuickCreateNavigationService.QuickCreateContainer container) {
+		return QuickCreateNavigationService.navigateToContainerAfterQuickCreate(nav, container, waypointManager);
 	}
 
 	private static void notifyWaypointMenuNavigationChangedIfOpen() {
@@ -1515,63 +1484,12 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 	}
 
-	private static QuickCreateContainer resolveQuickCreateContainer(com.wwaypoints.client.WaypointMenuNavigation.State nav) {
-		if (nav == null) {
-			return new QuickCreateContainer(null, null);
-		}
-		java.util.List<com.wwaypoints.client.WaypointMenuNavigation.Entry> stack = nav.stack();
-		if (stack.isEmpty()) {
-			return new QuickCreateContainer(null, null);
-		}
-
-		int start = stack.size() - 1;
-		com.wwaypoints.client.WaypointMenuNavigation.Entry last = stack.get(start);
-		if (last != null && last.type() == com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM) {
-			start--;
-		}
-
-		String folderCandidate = null;
-		for (int i = start; i >= 0; i--) {
-			com.wwaypoints.client.WaypointMenuNavigation.Entry e = stack.get(i);
-			if (e == null || e.id() == null || e.id().isBlank() || e.type() == null) {
-				continue;
-			}
-			if (e.type() == com.wwaypoints.client.WaypointMenuNavigation.ScopeType.GROUP) {
-				Waypoint wp = waypointManager.getById(e.id());
-				if (wp != null && wp.getType() == Waypoint.Type.GROUP) {
-					return new QuickCreateContainer(null, e.id());
-				}
-			} else if (e.type() == com.wwaypoints.client.WaypointMenuNavigation.ScopeType.FOLDER) {
-				Waypoint wp = waypointManager.getById(e.id());
-				if (wp != null && wp.getType() == Waypoint.Type.FOLDER && !isSystemDeathsFolder(wp)) {
-					folderCandidate = e.id();
-					// Keep searching in case there is a deeper group entry.
-				}
-			}
-		}
-
-		return new QuickCreateContainer(folderCandidate, null);
+	private static QuickCreateNavigationService.QuickCreateContainer resolveQuickCreateContainer(com.wwaypoints.client.WaypointMenuNavigation.State nav) {
+		return QuickCreateNavigationService.resolveContainer(nav, waypointManager);
 	}
 
-	private static void applyQuickCreateContainerToWaypoint(Waypoint created, QuickCreateContainer container) {
-		if (created == null || container == null) {
-			return;
-		}
-		String groupId = container.groupId();
-		if (groupId != null && !groupId.isBlank()) {
-			Waypoint group = waypointManager.getById(groupId);
-			if (group != null && group.getType() == Waypoint.Type.GROUP) {
-				waypointManager.addMemberToGroup(group, created);
-				return;
-			}
-		}
-		String folderId = container.folderId();
-		if (folderId != null && !folderId.isBlank()) {
-			Waypoint folder = waypointManager.getById(folderId);
-			if (folder != null && folder.getType() == Waypoint.Type.FOLDER) {
-				waypointManager.addMemberToFolder(folder, created);
-			}
-		}
+	private static void applyQuickCreateContainerToWaypoint(Waypoint created, QuickCreateNavigationService.QuickCreateContainer container) {
+		QuickCreateNavigationService.applyContainerToWaypoint(created, container, waypointManager);
 	}
 
 	private static void finishQuickWaypointHoldSession(Minecraft client) {

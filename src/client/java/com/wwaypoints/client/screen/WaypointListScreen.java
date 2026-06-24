@@ -1772,13 +1772,7 @@ private long lastDirtyAtMs;
 
 		initListHeaderControls(compact, detailsTop + headerHeight + headerGap);
 
-		loadFoldedGroupsForCurrentContext();
-		loadFoldedFoldersForCurrentContext();
-		navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
-		if (backButton != null) {
-			backButton.active = navState != null && navState.canGoBack();
-		}
-		updateFolderToggleButtonState();
+		refreshNavigationStateAfterHeaderInit();
 
 		sectionTitleY = Math.max(windowTop + UiScale.s(26, uiScale, 18), searchBox.getY() - UiScale.s(14, uiScale, 10));
 		modeHintHeight = UiScale.s(compact ? 26 : 30, uiScale, 18);
@@ -1856,229 +1850,15 @@ private long lastDirtyAtMs;
 		deleteOnArrivalToggleButton = new UiButton(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), btnH, deleteOnArrivalLabel(), this::toggleDeleteOnArrival, true);
 		addRenderableWidget(deleteOnArrivalToggleButton);
 
-		labelHeaderWidget = new SectionHeaderWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), 20, "Label");
-		addRenderableWidget(labelHeaderWidget);
-		registerDetailsScrollWidget(labelHeaderWidget, DetailsColumn.LABEL);
+		initLabelPresetControls(btnH);
 
-		labelToggleRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Visible", this::isLabelEnabled, this::toggleLabelEnabled);
-		addRenderableWidget(labelToggleRow);
-		registerDetailsScrollWidget(labelToggleRow, DetailsColumn.LABEL);
+		initLabelIconControls(btnH);
 
-		colorCaptionWidget = new CaptionWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), this.font.lineHeight, "Waypoint Color");
-		addRenderableWidget(colorCaptionWidget);
-		registerDetailsScrollWidget(colorCaptionWidget, DetailsColumn.LABEL);
+		initLabelBehaviorControls(btnH);
 
-		presetCaptionWidget = new CaptionWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), this.font.lineHeight, "Preset");
-		addRenderableWidget(presetCaptionWidget);
-		registerDetailsScrollWidget(presetCaptionWidget, DetailsColumn.LABEL);
+		initBlockAndFullWidthControls(btnH);
 
-		LabelPresetStore.ensureLoaded();
-		labelPresetDropdown = new UiDropdown<>(
-			detailsScrollLeft,
-			detailsScrollTop,
-			Math.max(0, detailsScrollWidth),
-			btnH,
-			LabelPresetStore.visiblePresets(),
-			currentSourcePreset(),
-			this::labelPresetDropdownText,
-			this::applyPresetToCurrentSelection,
-			UiDropdown.Style.EMBEDDED_ROW
-		);
-		addRenderableWidget(labelPresetDropdown);
-		registerDetailsScrollWidget(labelPresetDropdown, DetailsColumn.LABEL);
-
-		managePresetsButton = new UiButton(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, Component.literal("Manage Presets"), this::openPresetLibrary, true);
-		addRenderableWidget(managePresetsButton);
-		registerDetailsScrollWidget(managePresetsButton, DetailsColumn.LABEL);
-
-		iconTypeCaptionWidget = new CaptionWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), this.font.lineHeight, "Icon Type");
-		addRenderableWidget(iconTypeCaptionWidget);
-		registerDetailsScrollWidget(iconTypeCaptionWidget, DetailsColumn.LABEL);
-
-		labelIconTypeDropdown = new UiDropdown<>(
-			detailsScrollLeft,
-			detailsScrollTop,
-			Math.max(0, detailsScrollWidth),
-			btnH,
-			List.of(IconElement.Source.BLOCK, IconElement.Source.FIRST_LETTER, IconElement.Source.CUSTOM),
-			currentQuickIconSource(),
-			v -> switch (v != null ? v : IconElement.Source.FIRST_LETTER) {
-				case BLOCK -> "Block";
-				case CUSTOM -> "Custom";
-				default -> "Initial";
-			},
-			this::setQuickIconSource,
-			UiDropdown.Style.EMBEDDED_ROW
-		);
-		addRenderableWidget(labelIconTypeDropdown);
-		registerDetailsScrollWidget(labelIconTypeDropdown, DetailsColumn.LABEL);
-
-		blockIconCaptionWidget = new CaptionWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), this.font.lineHeight, "Block");
-		addRenderableWidget(blockIconCaptionWidget);
-		registerDetailsScrollWidget(blockIconCaptionWidget, DetailsColumn.LABEL);
-
-		blockIconDropdown = new UiDropdown<>(
-			detailsScrollLeft,
-			detailsScrollTop,
-			Math.max(0, detailsScrollWidth),
-			btnH,
-			pinnedBlockIconValues(),
-			currentBlockIconDropdownValue(),
-			this::blockIconDropdownLabel,
-			id -> WaypointIcons.stack(resolveBlockDropdownIconId(id)),
-			this::setQuickBlockIconId,
-			UiDropdown.Style.EMBEDDED_ROW
-		).showHeaderIcon(false);
-		addRenderableWidget(blockIconDropdown);
-		registerDetailsScrollWidget(blockIconDropdown, DetailsColumn.LABEL);
-
-		customIconDropdown = new UiDropdown<>(
-			detailsScrollLeft,
-			detailsScrollTop,
-			Math.max(0, detailsScrollWidth),
-			btnH,
-			pinnedCustomIconValues(),
-			currentCustomIconDropdownValue(),
-			this::customIconDropdownLabel,
-			this::setQuickCustomIconFile,
-			UiDropdown.Style.EMBEDDED_ROW
-		).showHeaderIcon(false);
-		addRenderableWidget(customIconDropdown);
-		registerDetailsScrollWidget(customIconDropdown, DetailsColumn.LABEL);
-
-		initialIconPreviewAnchor = new SpacerWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH);
-		addRenderableWidget(initialIconPreviewAnchor);
-		registerDetailsScrollWidget(initialIconPreviewAnchor, DetailsColumn.LABEL);
-
-		labelIconValueButton = new UiButton(
-			detailsScrollLeft,
-			detailsScrollTop,
-			Math.max(0, detailsScrollWidth),
-			btnH,
-			Component.literal("Browse"),
-			this::openQuickIconValuePicker,
-			true
-		);
-		addRenderableWidget(labelIconValueButton);
-		registerDetailsScrollWidget(labelIconValueButton, DetailsColumn.LABEL);
-
-		labelCustomizeButton = new UiButton(
-			detailsScrollLeft,
-			detailsScrollTop,
-			Math.max(0, detailsScrollWidth),
-			btnH,
-			Component.literal("Customize"),
-			this::openWaypointLabelCustomize,
-			true,
-			UiButton.Style.DEFAULT
-		);
-		addRenderableWidget(labelCustomizeButton);
-		registerDetailsScrollWidget(labelCustomizeButton, DetailsColumn.LABEL);
-
-		labelTypeDropdown = new UiDropdown<>(
-			detailsScrollLeft,
-			detailsScrollTop,
-			Math.max(0, detailsScrollWidth),
-			btnH,
-			List.of(Waypoint.LabelType.INITIAL, Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.STYLIST),
-			normalizeLabelType(getCurrentEditLabelType()),
-			v -> "Label Type: " + switch (v) {
-				case TEXT -> "Text";
-				case ICON -> "Icon";
-				case INITIAL -> "Initial";
-				case STYLIST -> "Stylist";
-				default -> "Initial";
-			},
-			v -> setEditLabelType(normalizeLabelType(v)),
-			UiDropdown.Style.EMBEDDED_ROW
-		);
-		addRenderableWidget(labelTypeDropdown);
-		registerDetailsScrollWidget(labelTypeDropdown, DetailsColumn.LABEL);
-
-		iconButton = new IconPickerRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, iconLabel(), this::toggleIcon);
-		addRenderableWidget(iconButton);
-		registerDetailsScrollWidget(iconButton, DetailsColumn.LABEL);
-
-		iconScaleSlider = new RangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
-			this::getSelectedIconScale,
-			this::setSelectedIconScale,
-			0.5f,
-			4.0f,
-			0.1f,
-			this::labelScaleOverrideLabel,
-			wWaypointsClient.getConfig().iconScale
-		);
-		addRenderableWidget(iconScaleSlider);
-		registerDetailsScrollWidget(iconScaleSlider, DetailsColumn.LABEL);
-
-		showDistanceRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Show Distance", this::getCurrentEditShowDistanceEffective, this::toggleShowDistance);
-		addRenderableWidget(showDistanceRow);
-		registerDetailsScrollWidget(showDistanceRow, DetailsColumn.LABEL);
-
-		labelFadeRangeSlider = new UiRangeSlider(
-			detailsScrollLeft,
-			detailsScrollTop,
-			Math.max(0, detailsScrollWidth),
-			btnH,
-			0.0f,
-			10.0f,
-			0.1f,
-			2.0f,
-			this::getCurrentEditLabelFadeStartEffective,
-			this::getCurrentEditLabelFadeEndEffective,
-			this::setCurrentEditLabelFadeRange,
-			this::labelFadeRangeLabel,
-			this::defaultLabelFadeStartForSelected,
-			this::defaultLabelFadeEndForSelected
-		);
-		addRenderableWidget(labelFadeRangeSlider);
-		registerDetailsScrollWidget(labelFadeRangeSlider, DetailsColumn.LABEL);
-
-		settingsGroupSpacer = new SpacerWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), 0);
-		addRenderableWidget(settingsGroupSpacer);
-		registerDetailsScrollWidget(settingsGroupSpacer, DetailsColumn.BLOCK);
-
-		blockHeaderWidget = new SectionHeaderWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), 20, "Block Display");
-		addRenderableWidget(blockHeaderWidget);
-		registerDetailsScrollWidget(blockHeaderWidget, DetailsColumn.BLOCK);
-
-		blockToggleRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Visible", this::isBlockEnabled, this::toggleBlockEnabled);
-		addRenderableWidget(blockToggleRow);
-		registerDetailsScrollWidget(blockToggleRow, DetailsColumn.BLOCK);
-
-		throughWallsRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Render Through Walls", this::getCurrentEditRenderThroughWallsEffective, this::toggleRenderThroughBlocks);
-		addRenderableWidget(throughWallsRow);
-		registerDetailsScrollWidget(throughWallsRow, DetailsColumn.BLOCK);
-
-		outlineThicknessSlider = new RangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
-			this::getSelectedOutlineThickness,
-			this::setSelectedOutlineThickness,
-			0.5f,
-			6.0f,
-			0.1f,
-			this::outlineThicknessLabel,
-			wWaypointsClient.getConfig().outlineThickness
-		);
-		addRenderableWidget(outlineThicknessSlider);
-		registerDetailsScrollWidget(outlineThicknessSlider, DetailsColumn.BLOCK);
-
-		registerDetailsScrollWidget(openClumpToggleButton, DetailsColumn.FULL);
-
-		lockedToggleRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Locked", this::isCurrentLockEnabled, this::toggleCurrentLock);
-		addRenderableWidget(lockedToggleRow);
-		registerDetailsScrollWidget(lockedToggleRow, DetailsColumn.FULL);
-		registerDetailsScrollWidget(groupCollapseDistanceSlider, DetailsColumn.FULL);
-
-		layoutPropertiesWidgets();
-		snapshotDetailsDesiredVisibility();
-		layoutDetailsScrollWidgets();
-
-		initFooterActionButtons(panelPadding, btnH);
-
-		applySearchFilter();
-		rebuildList();
-
-		restoreSelectionStateAfterInit(prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);
+		finishInitLayoutAndRestoreSelection(panelPadding, btnH, prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);
 	}
 
 	private void initListHeaderControls(boolean compact, int searchY) {
@@ -2158,6 +1938,16 @@ private long lastDirtyAtMs;
 			}
 		);
 		addRenderableWidget(dimensionButton);
+		updateFolderToggleButtonState();
+	}
+
+	private void refreshNavigationStateAfterHeaderInit() {
+		loadFoldedGroupsForCurrentContext();
+		loadFoldedFoldersForCurrentContext();
+		navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
+		if (backButton != null) {
+			backButton.active = navState != null && navState.canGoBack();
+		}
 		updateFolderToggleButtonState();
 	}
 
@@ -2365,6 +2155,249 @@ private long lastDirtyAtMs;
 		baseCustomizeSettingsW = customizeSettingsW;
 		baseDetailsScrollLeft = detailsScrollLeft;
 		baseDetailsScrollWidth = detailsScrollWidth;
+	}
+
+	private void initLabelPresetControls(int btnH) {
+		labelHeaderWidget = new SectionHeaderWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), 20, "Label");
+		addRenderableWidget(labelHeaderWidget);
+		registerDetailsScrollWidget(labelHeaderWidget, DetailsColumn.LABEL);
+
+		labelToggleRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Visible", this::isLabelEnabled, this::toggleLabelEnabled);
+		addRenderableWidget(labelToggleRow);
+		registerDetailsScrollWidget(labelToggleRow, DetailsColumn.LABEL);
+
+		colorCaptionWidget = new CaptionWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), this.font.lineHeight, "Waypoint Color");
+		addRenderableWidget(colorCaptionWidget);
+		registerDetailsScrollWidget(colorCaptionWidget, DetailsColumn.LABEL);
+
+		presetCaptionWidget = new CaptionWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), this.font.lineHeight, "Preset");
+		addRenderableWidget(presetCaptionWidget);
+		registerDetailsScrollWidget(presetCaptionWidget, DetailsColumn.LABEL);
+
+		LabelPresetStore.ensureLoaded();
+		labelPresetDropdown = new UiDropdown<>(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			LabelPresetStore.visiblePresets(),
+			currentSourcePreset(),
+			this::labelPresetDropdownText,
+			this::applyPresetToCurrentSelection,
+			UiDropdown.Style.EMBEDDED_ROW
+		);
+		addRenderableWidget(labelPresetDropdown);
+		registerDetailsScrollWidget(labelPresetDropdown, DetailsColumn.LABEL);
+
+		managePresetsButton = new UiButton(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, Component.literal("Manage Presets"), this::openPresetLibrary, true);
+		addRenderableWidget(managePresetsButton);
+		registerDetailsScrollWidget(managePresetsButton, DetailsColumn.LABEL);
+	}
+
+	private void initLabelIconControls(int btnH) {
+		iconTypeCaptionWidget = new CaptionWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), this.font.lineHeight, "Icon Type");
+		addRenderableWidget(iconTypeCaptionWidget);
+		registerDetailsScrollWidget(iconTypeCaptionWidget, DetailsColumn.LABEL);
+
+		labelIconTypeDropdown = new UiDropdown<>(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			List.of(IconElement.Source.BLOCK, IconElement.Source.FIRST_LETTER, IconElement.Source.CUSTOM),
+			currentQuickIconSource(),
+			v -> switch (v != null ? v : IconElement.Source.FIRST_LETTER) {
+				case BLOCK -> "Block";
+				case CUSTOM -> "Custom";
+				default -> "Initial";
+			},
+			this::setQuickIconSource,
+			UiDropdown.Style.EMBEDDED_ROW
+		);
+		addRenderableWidget(labelIconTypeDropdown);
+		registerDetailsScrollWidget(labelIconTypeDropdown, DetailsColumn.LABEL);
+
+		blockIconCaptionWidget = new CaptionWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), this.font.lineHeight, "Block");
+		addRenderableWidget(blockIconCaptionWidget);
+		registerDetailsScrollWidget(blockIconCaptionWidget, DetailsColumn.LABEL);
+
+		blockIconDropdown = new UiDropdown<>(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			pinnedBlockIconValues(),
+			currentBlockIconDropdownValue(),
+			this::blockIconDropdownLabel,
+			id -> WaypointIcons.stack(resolveBlockDropdownIconId(id)),
+			this::setQuickBlockIconId,
+			UiDropdown.Style.EMBEDDED_ROW
+		).showHeaderIcon(false);
+		addRenderableWidget(blockIconDropdown);
+		registerDetailsScrollWidget(blockIconDropdown, DetailsColumn.LABEL);
+
+		customIconDropdown = new UiDropdown<>(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			pinnedCustomIconValues(),
+			currentCustomIconDropdownValue(),
+			this::customIconDropdownLabel,
+			this::setQuickCustomIconFile,
+			UiDropdown.Style.EMBEDDED_ROW
+		).showHeaderIcon(false);
+		addRenderableWidget(customIconDropdown);
+		registerDetailsScrollWidget(customIconDropdown, DetailsColumn.LABEL);
+
+		initialIconPreviewAnchor = new SpacerWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH);
+		addRenderableWidget(initialIconPreviewAnchor);
+		registerDetailsScrollWidget(initialIconPreviewAnchor, DetailsColumn.LABEL);
+
+		labelIconValueButton = new UiButton(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			Component.literal("Browse"),
+			this::openQuickIconValuePicker,
+			true
+		);
+		addRenderableWidget(labelIconValueButton);
+		registerDetailsScrollWidget(labelIconValueButton, DetailsColumn.LABEL);
+	}
+
+	private void initLabelBehaviorControls(int btnH) {
+		labelCustomizeButton = new UiButton(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			Component.literal("Customize"),
+			this::openWaypointLabelCustomize,
+			true,
+			UiButton.Style.DEFAULT
+		);
+		addRenderableWidget(labelCustomizeButton);
+		registerDetailsScrollWidget(labelCustomizeButton, DetailsColumn.LABEL);
+
+		labelTypeDropdown = new UiDropdown<>(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			List.of(Waypoint.LabelType.INITIAL, Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.STYLIST),
+			normalizeLabelType(getCurrentEditLabelType()),
+			v -> "Label Type: " + switch (v) {
+				case TEXT -> "Text";
+				case ICON -> "Icon";
+				case INITIAL -> "Initial";
+				case STYLIST -> "Stylist";
+				default -> "Initial";
+			},
+			v -> setEditLabelType(normalizeLabelType(v)),
+			UiDropdown.Style.EMBEDDED_ROW
+		);
+		addRenderableWidget(labelTypeDropdown);
+		registerDetailsScrollWidget(labelTypeDropdown, DetailsColumn.LABEL);
+
+		iconButton = new IconPickerRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, iconLabel(), this::toggleIcon);
+		addRenderableWidget(iconButton);
+		registerDetailsScrollWidget(iconButton, DetailsColumn.LABEL);
+
+		iconScaleSlider = new RangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
+			this::getSelectedIconScale,
+			this::setSelectedIconScale,
+			0.5f,
+			4.0f,
+			0.1f,
+			this::labelScaleOverrideLabel,
+			wWaypointsClient.getConfig().iconScale
+		);
+		addRenderableWidget(iconScaleSlider);
+		registerDetailsScrollWidget(iconScaleSlider, DetailsColumn.LABEL);
+
+		showDistanceRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Show Distance", this::getCurrentEditShowDistanceEffective, this::toggleShowDistance);
+		addRenderableWidget(showDistanceRow);
+		registerDetailsScrollWidget(showDistanceRow, DetailsColumn.LABEL);
+
+		labelFadeRangeSlider = new UiRangeSlider(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			0.0f,
+			10.0f,
+			0.1f,
+			2.0f,
+			this::getCurrentEditLabelFadeStartEffective,
+			this::getCurrentEditLabelFadeEndEffective,
+			this::setCurrentEditLabelFadeRange,
+			this::labelFadeRangeLabel,
+			this::defaultLabelFadeStartForSelected,
+			this::defaultLabelFadeEndForSelected
+		);
+		addRenderableWidget(labelFadeRangeSlider);
+		registerDetailsScrollWidget(labelFadeRangeSlider, DetailsColumn.LABEL);
+	}
+
+	private void initBlockAndFullWidthControls(int btnH) {
+		settingsGroupSpacer = new SpacerWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), 0);
+		addRenderableWidget(settingsGroupSpacer);
+		registerDetailsScrollWidget(settingsGroupSpacer, DetailsColumn.BLOCK);
+
+		blockHeaderWidget = new SectionHeaderWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), 20, "Block Display");
+		addRenderableWidget(blockHeaderWidget);
+		registerDetailsScrollWidget(blockHeaderWidget, DetailsColumn.BLOCK);
+
+		blockToggleRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Visible", this::isBlockEnabled, this::toggleBlockEnabled);
+		addRenderableWidget(blockToggleRow);
+		registerDetailsScrollWidget(blockToggleRow, DetailsColumn.BLOCK);
+
+		throughWallsRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Render Through Walls", this::getCurrentEditRenderThroughWallsEffective, this::toggleRenderThroughBlocks);
+		addRenderableWidget(throughWallsRow);
+		registerDetailsScrollWidget(throughWallsRow, DetailsColumn.BLOCK);
+
+		outlineThicknessSlider = new RangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
+			this::getSelectedOutlineThickness,
+			this::setSelectedOutlineThickness,
+			0.5f,
+			6.0f,
+			0.1f,
+			this::outlineThicknessLabel,
+			wWaypointsClient.getConfig().outlineThickness
+		);
+		addRenderableWidget(outlineThicknessSlider);
+		registerDetailsScrollWidget(outlineThicknessSlider, DetailsColumn.BLOCK);
+
+		registerDetailsScrollWidget(openClumpToggleButton, DetailsColumn.FULL);
+
+		lockedToggleRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Locked", this::isCurrentLockEnabled, this::toggleCurrentLock);
+		addRenderableWidget(lockedToggleRow);
+		registerDetailsScrollWidget(lockedToggleRow, DetailsColumn.FULL);
+		registerDetailsScrollWidget(groupCollapseDistanceSlider, DetailsColumn.FULL);
+	}
+
+	private void finishInitLayoutAndRestoreSelection(
+		int panelPadding,
+		int btnH,
+		boolean prevInitialized,
+		String prevSelectedId,
+		String prevName,
+		String prevX,
+		String prevY,
+		String prevZ,
+		float prevHue,
+		float prevSat,
+		float prevVal
+	) {
+		layoutPropertiesWidgets();
+		snapshotDetailsDesiredVisibility();
+		layoutDetailsScrollWidgets();
+		initFooterActionButtons(panelPadding, btnH);
+		applySearchFilter();
+		rebuildList();
+		restoreSelectionStateAfterInit(prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);
 	}
 
 	private void onNameFieldChanged(String value) {

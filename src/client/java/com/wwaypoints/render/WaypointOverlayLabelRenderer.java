@@ -9,6 +9,7 @@ import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.ResolvedWaypointSettings;
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.PercentAlpha;
 import com.wwaypoints.client.label.compose.AngleVisibility;
 import com.wwaypoints.client.label.compose.DistanceElement;
 import com.wwaypoints.client.label.compose.ElementStyle;
@@ -817,7 +818,7 @@ public final class WaypointOverlayLabelRenderer {
 			float fovScaleMul,
 			float angleDotProduct
 		) {
-			int bgAlpha = alphaPercentToAlpha(cfg.labelOpacityPercent, 255);
+			int bgAlpha = PercentAlpha.toAlpha(cfg.labelOpacityPercent, 255);
 			int bgA = Mth.clamp(Math.round(bgAlpha * alphaMul), 0, 255);
 			int textA = Mth.clamp(Math.round(255.0f * alphaMul), 0, 255);
 		if (bgA <= 0 && textA <= 0) {
@@ -1383,13 +1384,6 @@ public final class WaypointOverlayLabelRenderer {
 		// distance bucket. Multiplied straight into userScale â€” each preset's natural composition
 		// size (Small â‰ˆ 0.25Ã— elements, Medium 1.0Ã—, Big â‰ˆ 2.5Ã—) is preserved.
 		return LabelScaleMath.computeFinalScale(userScale, camDistance, compTotalPx, curve);
-	}
-
-	static int alphaPercentToAlpha(int percent, int defaultAlpha) {
-		if (percent < 0) {
-			return defaultAlpha;
-		}
-		return (int) Math.round((Mth.clamp(percent, 0, 100) / 100.0) * 255.0);
 	}
 
 	private static int shadowColor(ModConfig cfg, int waypointRgb, int textAlpha) {

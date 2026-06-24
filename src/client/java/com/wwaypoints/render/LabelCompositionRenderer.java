@@ -9,6 +9,7 @@ import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.ResolvedWaypointSettings;
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.PercentAlpha;
 import com.wwaypoints.client.label.compose.AngleVisibility;
 import com.wwaypoints.client.label.compose.DistanceElement;
 import com.wwaypoints.client.label.compose.ElementStyle;
@@ -893,7 +894,7 @@ public final class LabelCompositionRenderer {
 				int bgRgb = style != null && style.coloredFill
 					? waypointColor
 					: (style != null && style.backgroundColorMode == 1 ? style.backgroundColorRgb : 0);
-				int bgA = Mth.clamp(Math.round(WaypointOverlayLabelRenderer.alphaPercentToAlpha(bgPercent, 255) * elAlpha), 0, 255);
+				int bgA = Mth.clamp(Math.round(PercentAlpha.toAlpha(bgPercent, 255) * elAlpha), 0, 255);
 				int textA = Mth.clamp(Math.round(255.0F * elAlpha), 0, 255);
 				boolean shadow = hasVisibleTextShadow(style);
 				boolean isShape = "shape".equals(elementLayout.kind);
@@ -952,8 +953,8 @@ public final class LabelCompositionRenderer {
 		float outerW = fillW + outline * 2.0F;
 		float outerH = fillH + outline * 2.0F;
 
-		int fillA = Mth.clamp(Math.round(WaypointOverlayLabelRenderer.alphaPercentToAlpha(sh.fillOpacityPercent, 255) * elAlpha), 0, 255);
-		int outlineA = sh.outlineEnabled ? Mth.clamp(Math.round(WaypointOverlayLabelRenderer.alphaPercentToAlpha(sh.outlineOpacityPercent, 255) * elAlpha), 0, 255) : 0;
+		int fillA = Mth.clamp(Math.round(PercentAlpha.toAlpha(sh.fillOpacityPercent, 255) * elAlpha), 0, 255);
+		int outlineA = sh.outlineEnabled ? Mth.clamp(Math.round(PercentAlpha.toAlpha(sh.outlineOpacityPercent, 255) * elAlpha), 0, 255) : 0;
 		int fillRgb = sh.coloredFill ? waypointColor : 0x000000;
 		int outlineRgb = sh.coloredOutline ? waypointColor : sh.outlineRgb;
 		int fillArgb = (fillA << 24) | (fillRgb & 0xFFFFFF);

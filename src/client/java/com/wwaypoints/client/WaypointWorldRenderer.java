@@ -267,8 +267,8 @@ public final class WaypointWorldRenderer {
 				}
 
 				ResolvedWaypointSettings settings = waypointManager.resolveSettings(waypoint, cfg);
-				int outlineAlpha = opacityPercentToAlpha(settings.outlineOpacityPercent, 255);
-				int fillAlpha = opacityPercentToAlpha(settings.fillOpacityPercent, 64);
+				int outlineAlpha = PercentAlpha.toAlpha(settings.outlineOpacityPercent, 255);
+				int fillAlpha = PercentAlpha.toAlpha(settings.fillOpacityPercent, 64);
 				float outlineThickness = Mth.clamp(settings.outlineThickness, 0.0f, 10.0f);
 
 				double wx;
@@ -826,19 +826,6 @@ public final class WaypointWorldRenderer {
 		if (a.x != b.x) return Integer.compare(a.x, b.x);
 		if (a.y != b.y) return Integer.compare(a.y, b.y);
 		return Integer.compare(a.z, b.z);
-	}
-
-	private static int opacityPercentToAlpha(int percent, int defaultAlpha) {
-		if (percent < 0) {
-			return defaultAlpha;
-		}
-		if (percent > 100) {
-			percent = 100;
-		}
-		if (percent == 0) {
-			return 0;
-		}
-		return (int) Math.round((percent / 100.0) * 255.0);
 	}
 
 	private static RenderType xrayLines() {

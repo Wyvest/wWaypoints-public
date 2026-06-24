@@ -123,9 +123,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private final List<SettingsScreen.SidebarRow> sidebarRows = new ArrayList<>();
    private final List<SettingsScreen.TabStripRow> tabStripRows = new ArrayList<>();
    private final List<SettingsScreen.TabStripRow> secondaryTabStripRows = new ArrayList<>();
-   private final SettingsScreen.PillIndicator sidebarIndicator = new SettingsScreen.PillIndicator();
-   private final SettingsScreen.PillIndicator primaryTabIndicator = new SettingsScreen.PillIndicator();
-   private final SettingsScreen.PillIndicator secondaryTabIndicator = new SettingsScreen.PillIndicator();
+   private final PillIndicator sidebarIndicator = new PillIndicator();
+   private final PillIndicator primaryTabIndicator = new PillIndicator();
+   private final PillIndicator secondaryTabIndicator = new PillIndicator();
    private SettingsScreen.PillGroup pillPressGroup = SettingsScreen.PillGroup.NONE;
    private int pillPressHoverIdx = -1;
    private long pillLastTickMs = 0L;
@@ -568,7 +568,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          fillRounded(g, stripLeft, stripTop, stripRight, stripBot, containerBg);
          outlineRounded(g, stripLeft, stripTop, stripRight, stripBot, 822083583);
          int pillPad = primary ? 3 : 2;
-         SettingsScreen.PillIndicator ind = primary ? this.primaryTabIndicator : this.secondaryTabIndicator;
+         PillIndicator ind = primary ? this.primaryTabIndicator : this.secondaryTabIndicator;
          SettingsScreen.PillGroup myGroup = primary ? SettingsScreen.PillGroup.PRIMARY_TAB : SettingsScreen.PillGroup.SECONDARY_TAB;
          int targetIdx = -1;
          if (this.pillPressGroup == myGroup && this.pillPressHoverIdx >= 0 && this.pillPressHoverIdx < rows.size()) {
@@ -12596,72 +12596,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       SIDEBAR,
       PRIMARY_TAB,
       SECONDARY_TAB;
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static final class PillIndicator {
-      private static final double HALF_LIFE_MS = 55.0;
-      float x0;
-      float y0;
-      float x1;
-      float y1;
-      float tx0;
-      float ty0;
-      float tx1;
-      float ty1;
-      boolean initialized;
-
-      void setTarget(int nx0, int ny0, int nx1, int ny1) {
-         this.tx0 = nx0;
-         this.ty0 = ny0;
-         this.tx1 = nx1;
-         this.ty1 = ny1;
-         if (!this.initialized || !UiAnimations.enabled()) {
-            this.x0 = this.tx0;
-            this.y0 = this.ty0;
-            this.x1 = this.tx1;
-            this.y1 = this.ty1;
-            this.initialized = true;
-         }
-      }
-
-      void tick(long dtMs) {
-         if (this.initialized) {
-            if (!UiAnimations.enabled()) {
-               this.x0 = this.tx0;
-               this.y0 = this.ty0;
-               this.x1 = this.tx1;
-               this.y1 = this.ty1;
-               return;
-            }
-            float k = 1.0F - (float)Math.pow(0.5, Math.max(0L, dtMs) / 55.0);
-            if (k < 0.0F) {
-               k = 0.0F;
-            }
-
-            if (k > 1.0F) {
-               k = 1.0F;
-            }
-
-            this.x0 = this.x0 + (this.tx0 - this.x0) * k;
-            this.y0 = this.y0 + (this.ty0 - this.y0) * k;
-            this.x1 = this.x1 + (this.tx1 - this.x1) * k;
-            this.y1 = this.y1 + (this.ty1 - this.y1) * k;
-         }
-      }
-
-      void snap() {
-         if (this.initialized) {
-            this.x0 = this.tx0;
-            this.y0 = this.ty0;
-            this.x1 = this.tx1;
-            this.y1 = this.ty1;
-         }
-      }
-
-      void reset() {
-         this.initialized = false;
-      }
    }
 
    @Environment(EnvType.CLIENT)

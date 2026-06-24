@@ -521,68 +521,45 @@ public final class IconPickerScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-		int mx = (int) Math.floor(mouseX / screenScale);
-		int my = (int) Math.floor(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
-		guiGraphics.fill(panelX - 4, panelY - 4, panelX + panelW + 4, panelY + panelH + 4, 0x50000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xC0101010);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, 0x80202020);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, 0xFFFFFFFF);
+		int mx = IconGridRenderer.scaledMouse(mouseX, screenScale);
+		int my = IconGridRenderer.scaledMouse(mouseY, screenScale);
+		IconGridRenderer.renderFrame(guiGraphics, this.font, this.title, this.width, this.height, screenScale, panelX, panelY, panelW, panelH);
 
 		super.render(guiGraphics, mx, my, delta);
 
 		// Grid
 		boolean overContext = isMouseOverContextMenu(mx, my);
 		int hoverIdx = (!overContext && isMouseOverGrid(mx, my)) ? indexAt(mx, my) : -1;
-		guiGraphics.enableScissor(sc(gridX), sc(gridY), scCeil(gridX + gridW), scCeil(gridY + gridH));
-		int start = scrollRow * cols;
-		int end = Math.min(cells.size(), start + (visibleRows + 1) * cols);
-		for (int i = start; i < end; i++) {
-			int local = i - start;
-			int row = local / cols;
-			int col = local % cols;
-			int x = gridX + col * cell;
-			int y = gridY + row * cell;
-
-			if (separatorStartCell >= 0 && i >= separatorStartCell && i < separatorEndCell) {
-				if (col == 0) {
-					int mid = y + cell / 2;
-					guiGraphics.fill(gridX, mid, gridX + gridW, mid + 1, 0x304C9AFF);
-					guiGraphics.drawString(this.font, Component.literal("All Items"), gridX + 2, y + 4, 0xFF8FA0B3, false);
+		IconGridRenderer.render(
+			guiGraphics,
+			this.font,
+			cells,
+			new IconGridRenderer.Grid(gridX, gridY, gridW, gridH, cell, cols, visibleRows, scrollRow, sc(gridX), sc(gridY), scCeil(gridX + gridW), scCeil(gridY + gridH)),
+			hoverIdx,
+			separatorStartCell,
+			separatorEndCell,
+			"All Items",
+			new IconGridRenderer.CellState<>() {
+				@Override
+				public boolean pinned(Entry entry) {
+					return pinnedSet.contains(entry.id);
 				}
-				continue;
-			}
 
-			Entry e = cells.get(i);
-			if (e == null) {
-				continue;
+				@Override
+				public boolean selected(Entry entry) {
+					return entry.id.equals(currentSelectedId);
+				}
+			},
+			(g, entry, x, y, cellSize) -> {
+				int itemSize = Math.max(8, cellSize - 4);
+				float itemScale = itemSize / 16.0F;
+				g.pose().pushMatrix();
+				g.pose().translate(x + (cellSize - itemSize) / 2.0F, y + (cellSize - itemSize) / 2.0F);
+				g.pose().scale(itemScale, itemScale);
+				g.renderItem(stackForEntry(entry), 0, 0);
+				g.pose().popMatrix();
 			}
-
-			guiGraphics.fill(x, y, x + cell, y + cell, 0x12000000);
-			guiGraphics.renderOutline(x, y, cell, cell, 0x20000000);
-			boolean pinned = pinnedSet.contains(e.id);
-			if (pinned) {
-				guiGraphics.renderOutline(x + 1, y + 1, cell - 2, cell - 2, 0xFFE7C14D);
-			}
-			if (e.id.equals(currentSelectedId)) {
-				guiGraphics.renderOutline(x, y, cell, cell, 0xFFFFFFFF);
-				guiGraphics.renderOutline(x + 1, y + 1, cell - 2, cell - 2, 0xFF111111);
-			}
-			if (i == hoverIdx) {
-				guiGraphics.fill(x, y, x + cell, y + cell, 0x204C9AFF);
-				guiGraphics.renderOutline(x, y, cell, cell, 0xFF4C9AFF);
-			}
-			int itemSize = Math.max(8, cell - 4);
-			float itemScale = itemSize / 16.0F;
-			guiGraphics.pose().pushMatrix();
-			guiGraphics.pose().translate(x + (cell - itemSize) / 2.0F, y + (cell - itemSize) / 2.0F);
-			guiGraphics.pose().scale(itemScale, itemScale);
-			guiGraphics.renderItem(stackForEntry(e), 0, 0);
-			guiGraphics.pose().popMatrix();
-		}
-		guiGraphics.disableScissor();
+		);
 
 		// Scrollbar
 		IconGridLayout.renderScrollbar(guiGraphics, rowsTotal(), visibleRows, scrollRow, gridX, gridY, gridW, gridH);

@@ -438,61 +438,36 @@ public final class CustomIconPickerScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-		int mx = (int) Math.floor(mouseX / screenScale);
-		int my = (int) Math.floor(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
-		guiGraphics.fill(panelX - 4, panelY - 4, panelX + panelW + 4, panelY + panelH + 4, 0x50000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xC0101010);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, 0x80202020);
-		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, 0xFFFFFFFF);
+		int mx = IconGridRenderer.scaledMouse(mouseX, screenScale);
+		int my = IconGridRenderer.scaledMouse(mouseY, screenScale);
+		IconGridRenderer.renderFrame(guiGraphics, this.font, this.title, this.width, this.height, screenScale, panelX, panelY, panelW, panelH);
 
 		super.render(guiGraphics, mx, my, delta);
 
 		boolean overContext = isMouseOverContextMenu(mx, my);
 		int hoverIdx = (!overContext && isMouseOverGrid(mx, my)) ? indexAt(mx, my) : -1;
-		guiGraphics.enableScissor(gridX, gridY, gridX + gridW, gridY + gridH);
-		int start = scrollRow * cols;
-		int end = Math.min(cells.size(), start + (visibleRows + 1) * cols);
-		for (int i = start; i < end; i++) {
-			int local = i - start;
-			int row = local / cols;
-			int col = local % cols;
-			int x = gridX + col * cell;
-			int y = gridY + row * cell;
-
-			if (separatorStartCell >= 0 && i >= separatorStartCell && i < separatorEndCell) {
-				if (col == 0) {
-					int mid = y + cell / 2;
-					guiGraphics.fill(gridX, mid, gridX + gridW, mid + 1, 0x304C9AFF);
-					guiGraphics.drawString(this.font, Component.literal("All Images"), gridX + 2, y + 4, 0xFF8FA0B3, false);
+		IconGridRenderer.render(
+			guiGraphics,
+			this.font,
+			cells,
+			new IconGridRenderer.Grid(gridX, gridY, gridW, gridH, cell, cols, visibleRows, scrollRow, gridX, gridY, gridX + gridW, gridY + gridH),
+			hoverIdx,
+			separatorStartCell,
+			separatorEndCell,
+			"All Images",
+			new IconGridRenderer.CellState<>() {
+				@Override
+				public boolean pinned(String name) {
+					return pinnedSet.contains(name);
 				}
-				continue;
-			}
-			String name = cells.get(i);
-			if (name == null) {
-				continue;
-			}
-			boolean isCurrent = currentSelected != null && currentSelected.equals(name);
 
-			guiGraphics.fill(x, y, x + cell, y + cell, 0x12000000);
-			guiGraphics.renderOutline(x, y, cell, cell, 0x20000000);
-			if (pinnedSet.contains(name)) {
-				guiGraphics.renderOutline(x + 1, y + 1, cell - 2, cell - 2, 0xFFE7C14D);
-			}
-			if (isCurrent) {
-				guiGraphics.renderOutline(x, y, cell, cell, 0xFFFFFFFF);
-				guiGraphics.renderOutline(x + 1, y + 1, cell - 2, cell - 2, 0xFF111111);
-			}
-			if (i == hoverIdx) {
-				guiGraphics.fill(x, y, x + cell, y + cell, 0x204C9AFF);
-				guiGraphics.renderOutline(x, y, cell, cell, 0xFF4C9AFF);
-			}
-
-			drawTile(guiGraphics, name, x + TILE_INSET, y + TILE_INSET, cell - TILE_INSET * 2);
-		}
-		guiGraphics.disableScissor();
+				@Override
+				public boolean selected(String name) {
+					return currentSelected != null && currentSelected.equals(name);
+				}
+			},
+			(g, name, x, y, cellSize) -> drawTile(g, name, x + TILE_INSET, y + TILE_INSET, cellSize - TILE_INSET * 2)
+		);
 
 		// Empty state
 		if (cells.isEmpty()) {

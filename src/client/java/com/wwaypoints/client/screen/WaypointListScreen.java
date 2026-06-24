@@ -9053,9 +9053,6 @@ private long lastDirtyAtMs;
 		return new ClumpIconChoice(picked, containsCurrent);
 	}
 
-	private record ClumpIconChoice(String iconId, boolean containsCurrent) {
-	}
-
 	private void createWaypoint() {
 		ModConfig cfg = wWaypointsClient.getConfig();
 		boolean usingDraft = createDraftDefaults != null;

@@ -36,6 +36,11 @@ final class UiAnimations {
 		return 1.0F - inv * inv * inv;
 	}
 
+	static float easeInCubic(float t) {
+		t = Mth.clamp(t, 0.0F, 1.0F);
+		return t * t * t;
+	}
+
 	static OpenProfile allOpenProfile() {
 		return DEFAULT_ALL_OPEN_PROFILE;
 	}

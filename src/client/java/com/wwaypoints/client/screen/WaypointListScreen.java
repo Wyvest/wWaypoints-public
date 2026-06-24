@@ -711,24 +711,13 @@ private long lastDirtyAtMs;
 		return foldedGroupIds.contains(groupId) ? 0.0f : 1.0f;
 	}
 
-	private static float easeOutCubic(float t) {
-		t = Mth.clamp(t, 0.0f, 1.0f);
-		float inv = 1.0f - t;
-		return 1.0f - inv * inv * inv;
-	}
-
-	private static float easeInCubic(float t) {
-		t = Mth.clamp(t, 0.0f, 1.0f);
-		return t * t * t;
-	}
-
 	private float getFolderAnimProgressEased(String folderId) {
 		float raw = getFolderAnimProgress(folderId);
 		Boolean target = folderAnimTargets.get(folderId);
 		if (target == null) {
 			return raw;
 		}
-		return target ? easeOutCubic(raw) : easeInCubic(raw);
+		return target ? UiAnimations.easeOutCubic(raw) : UiAnimations.easeInCubic(raw);
 	}
 
 	private float getGroupAnimProgressEased(String groupId) {
@@ -737,7 +726,7 @@ private long lastDirtyAtMs;
 		if (target == null) {
 			return raw;
 		}
-		return target ? easeOutCubic(raw) : easeInCubic(raw);
+		return target ? UiAnimations.easeOutCubic(raw) : UiAnimations.easeInCubic(raw);
 	}
 
 	private float getEntryAnimProgress(ListEntry entry) {
@@ -12079,7 +12068,7 @@ private long lastDirtyAtMs;
 					if (deleting) {
 						float t = (nowMs - deleteStart) / 160.0f;
 						t = Mth.clamp(t, 0.0f, 1.0f);
-						deleteEase = easeInCubic(t);
+						deleteEase = UiAnimations.easeInCubic(t);
 						deleteScale = 1.0f - (0.08f * deleteEase);
 						int overlayAlpha = Math.max(0, Math.min(255, Math.round(210.0f * deleteEase)));
 						deleteOverlay = (overlayAlpha << 24) | 0x101010;
@@ -12344,7 +12333,7 @@ private long lastDirtyAtMs;
 		}
 		// Item icons are rendered through a different pipeline and can visually pop during row reveal.
 		// Keep the icon tied to the row animation by easing scale and masking until it is nearly fully revealed.
-		float eased = easeOutCubic(t);
+		float eased = UiAnimations.easeOutCubic(t);
 		float scale = 0.88f + (0.12f * eased);
 		guiGraphics.pose().pushMatrix();
 		float cx = x + 8.0f;

@@ -784,17 +784,6 @@ public final class WaypointStylistScreen extends Screen {
 			.append(Component.literal(enabled ? "ON" : "OFF").withStyle(color));
 	}
 
-	private static String formatExponentForUi(double exponent) {
-		if (!Double.isFinite(exponent)) {
-			return "?";
-		}
-		String raw = String.format(Locale.ROOT, "%.2f", exponent);
-		int i = raw.length();
-		while (i > 0 && raw.charAt(i - 1) == '0') i--;
-		if (i > 0 && raw.charAt(i - 1) == '.') i--;
-		return raw.substring(0, Math.max(1, i));
-	}
-
 	private static final class PercentSlider extends AbstractSliderButton {
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
@@ -865,11 +854,6 @@ public final class WaypointStylistScreen extends Screen {
 	}
 
 	private static final class WaypointScaleExponentSlider extends AbstractSliderButton {
-		private static final double UI_MIN = 0.01;
-		private static final double UI_MAX = 0.60;
-		private static final double LN_MIN = Math.log(UI_MIN);
-		private static final double LN_RANGE = Math.log(UI_MAX) - LN_MIN;
-
 		private final java.util.function.DoubleSupplier getter;
 		private final java.util.function.DoubleConsumer setter;
 
@@ -890,23 +874,23 @@ public final class WaypointStylistScreen extends Screen {
 		void refreshFromConfig() {
 			double exp = getter.getAsDouble();
 			if (exp <= 0.0) {
-				exp = UI_MIN;
+				exp = WaypointScaleExponentMath.UI_MIN;
 			}
-			this.value = exponentToSlider(exp);
+			this.value = WaypointScaleExponentMath.exponentToSlider(exp);
 			updateMessage();
 		}
 
 		@Override
 		protected void updateMessage() {
-			double exp = sliderToExponent(this.value);
+			double exp = WaypointScaleExponentMath.sliderToExponent(this.value);
 			int curve = (int) Math.round(exp * 100.0);
-			String msg = "Waypoint Scale Exponent: " + formatExponentForUi(exp) + " (Curve: " + curve + ")";
+			String msg = "Waypoint Scale Exponent: " + WaypointScaleExponentMath.formatForUi(exp) + " (Curve: " + curve + ")";
 			this.setMessage(Component.literal(msg));
 		}
 
 		@Override
 		protected void applyValue() {
-			double exp = sliderToExponent(this.value);
+			double exp = WaypointScaleExponentMath.sliderToExponent(this.value);
 			setter.accept(exp);
 		}
 
@@ -920,10 +904,10 @@ public final class WaypointStylistScreen extends Screen {
 				net.minecraft.client.gui.screens.Screen parent = mc.screen;
 				double got = getter.getAsDouble();
 				if (!Double.isFinite(got) || got <= 0.0) {
-					got = UI_MIN;
+					got = WaypointScaleExponentMath.UI_MIN;
 				}
-				String initial = formatExponentForUi(got);
-				String def = formatExponentForUi(0.10);
+				String initial = WaypointScaleExponentMath.formatForUi(got);
+				String def = WaypointScaleExponentMath.formatForUi(0.10);
 				mc.setScreen(new NumericInputScreen(
 					parent,
 					Component.literal("Set Value"),
@@ -938,7 +922,7 @@ public final class WaypointStylistScreen extends Screen {
 							if (!Double.isFinite(v) || v <= 0.0) {
 								return "Enter a positive number.";
 							}
-							if (v < UI_MIN || v > UI_MAX) {
+							if (v < WaypointScaleExponentMath.UI_MIN || v > WaypointScaleExponentMath.UI_MAX) {
 								return "Value outside allowed range.";
 							}
 							return null;
@@ -952,7 +936,7 @@ public final class WaypointStylistScreen extends Screen {
 							if (!Double.isFinite(v) || v <= 0.0) {
 								return "Enter a positive number.";
 							}
-							setter.accept(Mth.clamp(v, UI_MIN, UI_MAX));
+							setter.accept(WaypointScaleExponentMath.clampExponent(v));
 							refreshFromConfig();
 							return null;
 						} catch (NumberFormatException ignored) {
@@ -963,16 +947,6 @@ public final class WaypointStylistScreen extends Screen {
 				return true;
 			}
 			return super.mouseClicked(event, doubleClick);
-		}
-
-		private static double sliderToExponent(double p01) {
-			double p = Mth.clamp(p01, 0.0, 1.0);
-			return Math.exp(LN_MIN + p * LN_RANGE);
-		}
-
-		private static double exponentToSlider(double exponent) {
-			double exp = Mth.clamp(exponent, UI_MIN, UI_MAX);
-			return Mth.clamp((Math.log(exp) - LN_MIN) / LN_RANGE, 0.0, 1.0);
 		}
 	}
 

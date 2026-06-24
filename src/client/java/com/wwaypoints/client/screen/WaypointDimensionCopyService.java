@@ -24,11 +24,11 @@ final class WaypointDimensionCopyService {
 		if (currentDimension == viewedDimension) {
 			return null;
 		}
-		if (currentDimension == DimensionOption.OVERWORLD && viewedDimension == DimensionOption.NETHER) {
-			return DimensionOption.OVERWORLD;
+		if (isOverworld(currentDimension) && isNether(viewedDimension)) {
+			return currentDimension;
 		}
-		if (currentDimension == DimensionOption.NETHER && viewedDimension == DimensionOption.OVERWORLD) {
-			return DimensionOption.NETHER;
+		if (isNether(currentDimension) && isOverworld(viewedDimension)) {
+			return currentDimension;
 		}
 		return null;
 	}
@@ -38,7 +38,15 @@ final class WaypointDimensionCopyService {
 		if (targetDimension == null) {
 			return null;
 		}
-		return targetDimension == DimensionOption.OVERWORLD ? "Convert to Overworld" : "Convert to Nether";
+		return isOverworld(targetDimension) ? "Convert to Overworld" : "Convert to Nether";
+	}
+
+	private static boolean isOverworld(DimensionOption dimension) {
+		return dimension != null && "minecraft:overworld".equals(dimension.dimensionId);
+	}
+
+	private static boolean isNether(DimensionOption dimension) {
+		return dimension != null && "minecraft:the_nether".equals(dimension.dimensionId);
 	}
 
 	static String copyWaypointToConvertedDimension(

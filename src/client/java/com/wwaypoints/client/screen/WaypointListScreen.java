@@ -578,9 +578,6 @@ private long lastDirtyAtMs;
 		if (waypoint == null) {
 			return false;
 		}
-		if (false && false) {
-			return true;
-		}
 		return wWaypointsClient.waypointManager.isLockedIncludingContainers(waypoint);
 	}
 
@@ -6534,7 +6531,6 @@ private long lastDirtyAtMs;
 		}
 		if (selected == null) return null;
 		if (isSelectedLockedIncludingContainers()) return null;
-		if (false && false) return null;
 		return selected;
 	}
 
@@ -7945,9 +7941,6 @@ private long lastDirtyAtMs;
 	}
 
 	private Component lockedEditTooltip() {
-		if (selected != null && false && false) {
-			return null;
-		}
 		Waypoint owner = selected != null ? wWaypointsClient.waypointManager.lockedContainerFor(selected) : null;
 		if (owner == null) {
 			return Component.literal("Unlock waypoint to edit.");
@@ -8457,8 +8450,7 @@ private long lastDirtyAtMs;
 		iconButton.setMessage(iconLabel());
 		boolean showBlockSettings = supportsBlocks && showQuickRenderThroughWalls;
 		setWidgetVisibleAndActive(throughWallsRow, showBlockSettings, showBlockSettings && blockEnabled);
-		boolean showBlockThickness = false && supportsBlocks && showQuickOutlineThickness;
-		setWidgetVisibleAndActive(outlineThicknessSlider, showBlockThickness, showBlockThickness && blockEnabled);
+		setWidgetVisibleAndActive(outlineThicknessSlider, false, false);
 		outlineThicknessSlider.refresh();
 		setWidgetVisibleAndActive(iconScaleSlider, false, false);
 		iconScaleSlider.refresh();

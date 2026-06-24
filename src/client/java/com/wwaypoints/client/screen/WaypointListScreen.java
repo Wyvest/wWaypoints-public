@@ -14,6 +14,7 @@ import com.wwaypoints.client.WaypointClipboard;
 import com.wwaypoints.client.WaypointClipboardSelectionService;
 import com.wwaypoints.client.WaypointCoordinateClipboardParser;
 import com.wwaypoints.client.WaypointColors;
+import com.wwaypoints.client.WaypointCustomIconDropdownService;
 import com.wwaypoints.client.WaypointMenuNavigation;
 	import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointFadeDefaults;
@@ -6495,48 +6496,20 @@ private long lastDirtyAtMs;
 	}
 
 	private List<String> pinnedCustomIconValues() {
-		ArrayList<String> values = new ArrayList<>();
-		String selectedIcon = currentCustomIconDropdownValue();
-		if (isMultipleCustomIconsDropdownId(selectedIcon)) {
-			values.add(MULTIPLE_CUSTOM_ICONS_DROPDOWN_ID);
-		} else if (selectedIcon != null && !selectedIcon.isBlank()) {
-			values.add(selectedIcon);
-		}
-		List<String> available = CustomIcons.listAvailable();
 		ModConfig cfg = wWaypointsClient.getConfig();
-		boolean hasPinnedAvailable = false;
-		if (cfg != null && cfg.pinnedCustomIcons != null) {
-			for (String raw : cfg.pinnedCustomIcons) {
-				String name = raw != null ? raw.trim() : "";
-				if (name.isBlank() || !available.contains(name)) {
-					continue;
-				}
-				hasPinnedAvailable = true;
-				if (values.contains(name)) {
-					continue;
-				}
-				values.add(name);
-			}
-		}
-		if (!hasPinnedAvailable) {
-			for (String name : available) {
-				if (name != null && !name.isBlank() && !values.contains(name)) {
-					values.add(name);
-				}
-			}
-		}
-		if (values.isEmpty()) {
-			values.add("");
-		}
-		return values;
+		return WaypointCustomIconDropdownService.pinnedCustomIconValues(
+			MULTIPLE_CUSTOM_ICONS_DROPDOWN_ID,
+			currentCustomIconDropdownValue(),
+			CustomIcons.listAvailable(),
+			cfg != null ? cfg.pinnedCustomIcons : null
+		);
 	}
 
 	private String currentCustomIconDropdownValue() {
-		String mixedBulk = currentMixedBulkCustomIconDropdownValue();
-		if (mixedBulk != null) {
-			return mixedBulk;
-		}
-		return currentCustomIconFile();
+		return WaypointCustomIconDropdownService.customDropdownValue(
+			currentMixedBulkCustomIconDropdownValue(),
+			currentCustomIconFile()
+		);
 	}
 
 	private String customIconDropdownLabel(String name) {
@@ -6552,21 +6525,12 @@ private long lastDirtyAtMs;
 
 	private String currentMixedBulkCustomIconDropdownValue() {
 		List<String> names = currentExplicitBulkCustomIconFiles();
-		return names.size() > 1 ? MULTIPLE_CUSTOM_ICONS_DROPDOWN_ID : null;
+		return WaypointCustomIconDropdownService.mixedBulkDropdownValue(names, MULTIPLE_CUSTOM_ICONS_DROPDOWN_ID);
 	}
 
 	private String currentMixedBulkCustomPreviewFile() {
 		List<String> names = currentExplicitBulkCustomIconFiles();
-		names = names.stream().filter(name -> name != null && !name.isBlank()).toList();
-		if (names.isEmpty()) {
-			return "";
-		}
-		if (names.size() == 1) {
-			return names.get(0);
-		}
-		long bucket = System.currentTimeMillis() / 1000L;
-		int index = Math.floorMod((int) bucket, names.size());
-		return names.get(index);
+		return WaypointCustomIconDropdownService.rotatingNonBlankValue(names, "", System.currentTimeMillis());
 	}
 
 	private List<String> currentExplicitBulkCustomIconFiles() {
@@ -6574,20 +6538,7 @@ private long lastDirtyAtMs;
 		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null) {
 			return List.of();
 		}
-		ArrayList<String> names = new ArrayList<>();
-		boolean sawTarget = false;
-		for (Waypoint waypoint : bulkSelection) {
-			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
-				continue;
-			}
-			sawTarget = true;
-			IconElement icon = effectiveIconElement(waypoint);
-			String name = icon != null && icon.source == IconElement.Source.CUSTOM && icon.customIconFile != null ? icon.customIconFile.trim() : "";
-			if (!names.contains(name)) {
-				names.add(name);
-			}
-		}
-		return sawTarget ? names : List.of();
+		return WaypointCustomIconDropdownService.explicitBulkCustomIconFiles(bulkSelection, this::effectiveIconElement);
 	}
 
 	private String currentBlockIconId() {

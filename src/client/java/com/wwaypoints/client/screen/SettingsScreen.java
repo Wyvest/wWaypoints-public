@@ -104,9 +104,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private final List<RowText> rowTexts = new ArrayList<>();
    private final List<RowText> stylistRowTexts = new ArrayList<>();
    private final List<AbstractWidget> fixedWidgets = new ArrayList<>();
-   private final List<SettingsScreen.SidebarRow> sidebarRows = new ArrayList<>();
-   private final List<SettingsScreen.TabStripRow> tabStripRows = new ArrayList<>();
-   private final List<SettingsScreen.TabStripRow> secondaryTabStripRows = new ArrayList<>();
+   private final List<SettingsSidebarRow> sidebarRows = new ArrayList<>();
+   private final List<SettingsTabStripRow> tabStripRows = new ArrayList<>();
+   private final List<SettingsTabStripRow> secondaryTabStripRows = new ArrayList<>();
    private final PillIndicator sidebarIndicator = new PillIndicator();
    private final PillIndicator primaryTabIndicator = new PillIndicator();
    private final PillIndicator secondaryTabIndicator = new PillIndicator();
@@ -430,13 +430,13 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private float composerSnapStartCY;
    private float composerSnapStartB;
 
-   private static List<SettingsScreen.SidebarEntry> sidebarEntries() {
-      List<SettingsScreen.SidebarEntry> entries = new ArrayList<>(List.of(
-         new SettingsScreen.SidebarEntry(SettingsScreen.Page.GENERAL, 0),
-         new SettingsScreen.SidebarEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, 0),
-         new SettingsScreen.SidebarEntry(SettingsScreen.Page.KEYBINDS, 0),
-         new SettingsScreen.SidebarEntry(SettingsScreen.Page.HOPLITE, 0),
-         new SettingsScreen.SidebarEntry(SettingsScreen.Page.IMPORT, 0)
+   private static List<SettingsSidebarEntry> sidebarEntries() {
+      List<SettingsSidebarEntry> entries = new ArrayList<>(List.of(
+         new SettingsSidebarEntry(SettingsScreen.Page.GENERAL, 0),
+         new SettingsSidebarEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, 0),
+         new SettingsSidebarEntry(SettingsScreen.Page.KEYBINDS, 0),
+         new SettingsSidebarEntry(SettingsScreen.Page.HOPLITE, 0),
+         new SettingsSidebarEntry(SettingsScreen.Page.IMPORT, 0)
       ));
       return entries;
    }
@@ -474,25 +474,25 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       };
    }
 
-   private static List<SettingsScreen.TabDef> tabsFor(SettingsScreen.Page sidebarPage) {
+   private static List<SettingsTabDef> tabsFor(SettingsScreen.Page sidebarPage) {
       return switch (sidebarPage) {
          case HOPLITE -> List.of(
-            new SettingsScreen.TabDef("Hoplite", SettingsScreen.Page.HOPLITE),
-            new SettingsScreen.TabDef("Templates", SettingsScreen.Page.TEMPLATES),
-            new SettingsScreen.TabDef("Extras", SettingsScreen.Page.HOPLITE_EXTRAS)
+            new SettingsTabDef("Hoplite", SettingsScreen.Page.HOPLITE),
+            new SettingsTabDef("Templates", SettingsScreen.Page.TEMPLATES),
+            new SettingsTabDef("Extras", SettingsScreen.Page.HOPLITE_EXTRAS)
          );
          case IMPORT -> List.of(
-            new SettingsScreen.TabDef("Waypoints", SettingsScreen.Page.IMPORT, 0), new SettingsScreen.TabDef("Settings", SettingsScreen.Page.IMPORT, 1)
+            new SettingsTabDef("Waypoints", SettingsScreen.Page.IMPORT, 0), new SettingsTabDef("Settings", SettingsScreen.Page.IMPORT, 1)
          );
          default -> List.of();
       };
    }
 
-   private static List<SettingsScreen.TabDef> secondaryTabsFor(SettingsScreen.Page page) {
+   private static List<SettingsTabDef> secondaryTabsFor(SettingsScreen.Page page) {
       return List.of();
    }
 
-   private static boolean isDefaultTabActive(SettingsScreen.Page activePage, SettingsScreen.TabDef tab) {
+   private static boolean isDefaultTabActive(SettingsScreen.Page activePage, SettingsTabDef tab) {
       return tab.target() == activePage || tab.target() == SettingsScreen.Page.DEFAULTS && activePage == SettingsScreen.Page.WAYPOINTS;
    }
 
@@ -501,8 +501,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.secondaryTabStripRows.clear();
       if (!this.isSearchActive()) {
          SettingsScreen.Page sidebarPage = sidebarOf(this.page);
-         List<SettingsScreen.TabDef> primary = tabsFor(sidebarPage);
-         List<SettingsScreen.TabDef> secondary = secondaryTabsFor(this.page);
+         List<SettingsTabDef> primary = tabsFor(sidebarPage);
+         List<SettingsTabDef> secondary = secondaryTabsFor(this.page);
          int baseY = this.contentTop;
          int stripLeft = this.panelLeft + 10;
          int stripRight = this.panelRight - 10;
@@ -512,9 +512,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int cx = stripLeft;
 
             for (int i = 0; i < primary.size(); i++) {
-               SettingsScreen.TabDef t = primary.get(i);
+               SettingsTabDef t = primary.get(i);
                int w = i == primary.size() - 1 ? stripRight - cx : tabW;
-               this.tabStripRows.add(new SettingsScreen.TabStripRow(t.label(), t.target(), t.subTab(), cx, baseY, w, 20));
+               this.tabStripRows.add(new SettingsTabStripRow(t.label(), t.target(), t.subTab(), cx, baseY, w, 20));
                cx += w;
             }
 
@@ -527,9 +527,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int cx = stripLeft;
 
             for (int i = 0; i < secondary.size(); i++) {
-               SettingsScreen.TabDef t = secondary.get(i);
+               SettingsTabDef t = secondary.get(i);
                int w = i == secondary.size() - 1 ? stripRight - cx : tabW;
-               this.secondaryTabStripRows.add(new SettingsScreen.TabStripRow(t.label(), t.target(), t.subTab(), cx, secondaryY, w, 18));
+               this.secondaryTabStripRows.add(new SettingsTabStripRow(t.label(), t.target(), t.subTab(), cx, secondaryY, w, 18));
                cx += w;
             }
 
@@ -542,7 +542,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private void renderTabStrip(GuiGraphics g, int mx, int my, List<SettingsScreen.TabStripRow> rows, boolean primary) {
+   private void renderTabStrip(GuiGraphics g, int mx, int my, List<SettingsTabStripRow> rows, boolean primary) {
       if (rows != null && !rows.isEmpty()) {
          int stripLeft = rows.get(0).x;
          int stripRight = rows.get(rows.size() - 1).x + rows.get(rows.size() - 1).w;
@@ -567,7 +567,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          }
 
          if (targetIdx >= 0) {
-            SettingsScreen.TabStripRow tr = rows.get(targetIdx);
+            SettingsTabStripRow tr = rows.get(targetIdx);
             ind.setTarget(tr.x + pillPad, tr.y + pillPad, tr.x + tr.w - pillPad, tr.y + tr.h - pillPad);
          } else {
             ind.reset();
@@ -585,7 +585,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
          boolean pressingThisGroup = this.pillPressGroup == myGroup;
 
-         for (SettingsScreen.TabStripRow r : rows) {
+         for (SettingsTabStripRow r : rows) {
             int px0 = r.x + pillPad;
             int py0 = r.y + pillPad;
             int px1 = r.x + r.w - pillPad;
@@ -607,7 +607,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private int sidebarIndexAt(double mx, double my) {
       for (int i = 0; i < this.sidebarRows.size(); i++) {
-         SettingsScreen.SidebarRow r = this.sidebarRows.get(i);
+      SettingsSidebarRow r = this.sidebarRows.get(i);
          if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
             return i;
          }
@@ -616,9 +616,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return -1;
    }
 
-   private static int tabStripIndexAt(List<SettingsScreen.TabStripRow> rows, double mx, double my) {
+   private static int tabStripIndexAt(List<SettingsTabStripRow> rows, double mx, double my) {
       for (int i = 0; i < rows.size(); i++) {
-         SettingsScreen.TabStripRow r = rows.get(i);
+         SettingsTabStripRow r = rows.get(i);
          if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
             return i;
          }
@@ -627,10 +627,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return -1;
    }
 
-   private static String stripSignature(List<SettingsScreen.TabStripRow> rows) {
+   private static String stripSignature(List<SettingsTabStripRow> rows) {
       StringBuilder sb = new StringBuilder();
 
-      for (SettingsScreen.TabStripRow r : rows) {
+      for (SettingsTabStripRow r : rows) {
          sb.append(r.label).append('|');
       }
 
@@ -704,7 +704,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private boolean isTabActive(SettingsScreen.TabStripRow r, boolean primary) {
+   private boolean isTabActive(SettingsTabStripRow r, boolean primary) {
       if (!primary) {
          return this.page == r.target;
       } else if (sidebarOf(this.page) == SettingsScreen.Page.IMPORT && r.target == SettingsScreen.Page.IMPORT) {
@@ -1267,12 +1267,12 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int sy = sidebarY;
       int indentStep = Math.max(10, Math.round(12.0F * ui));
 
-      for (SettingsScreen.SidebarEntry entry : sidebarEntries()) {
+      for (SettingsSidebarEntry entry : sidebarEntries()) {
          SettingsScreen.Page captured = entry.page;
          int indent = entry.indentLevel * indentStep;
          int bx = this.sidebarLeft + indent;
          int bw = Math.max(1, this.sidebarWidth - indent);
-         this.sidebarRows.add(new SettingsScreen.SidebarRow(captured, bx, sy, bw, sidebarRowH, entry.indentLevel));
+         this.sidebarRows.add(new SettingsSidebarRow(captured, bx, sy, bw, sidebarRowH, entry.indentLevel));
          sy += sidebarRowH + 2;
       }
    }
@@ -1540,7 +1540,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          }
       }
       if (sidebarTargetIdx >= 0) {
-         SettingsScreen.SidebarRow tr = this.sidebarRows.get(sidebarTargetIdx);
+         SettingsSidebarRow tr = this.sidebarRows.get(sidebarTargetIdx);
          this.sidebarIndicator.setTarget(tr.x + 4, tr.y + 1, tr.x + tr.w - 4, tr.y + tr.h - 1);
       } else {
          this.sidebarIndicator.reset();
@@ -1562,7 +1562,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void renderSidebarRows(GuiGraphics guiGraphics, int mx, int my, boolean haveSidebarInd) {
       boolean pressingSidebar = this.pillPressGroup == SettingsScreen.PillGroup.SIDEBAR;
-      for (SettingsScreen.SidebarRow row : this.sidebarRows) {
+      for (SettingsSidebarRow row : this.sidebarRows) {
          int pillX0 = row.x + 4;
          int pillX1 = row.x + row.w - 4;
          int pillY0 = row.y + 1;
@@ -2092,7 +2092,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private boolean handleSidebarClick(net.minecraft.client.input.MouseButtonEvent scaled) {
       for (int i = 0; i < this.sidebarRows.size(); i++) {
-         SettingsScreen.SidebarRow row = this.sidebarRows.get(i);
+         SettingsSidebarRow row = this.sidebarRows.get(i);
          if (scaled.x() >= row.x && scaled.x() <= row.x + row.w && scaled.y() >= row.y && scaled.y() <= row.y + row.h) {
             UiDropdown.closeAnyMenu();
             this.closeTemplatesContextMenu();
@@ -2106,10 +2106,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private boolean handleTabStripClick(
-      net.minecraft.client.input.MouseButtonEvent scaled, List<SettingsScreen.TabStripRow> rows, SettingsScreen.PillGroup group
+      net.minecraft.client.input.MouseButtonEvent scaled, List<SettingsTabStripRow> rows, SettingsScreen.PillGroup group
    ) {
       for (int i = 0; i < rows.size(); i++) {
-         SettingsScreen.TabStripRow tab = rows.get(i);
+         SettingsTabStripRow tab = rows.get(i);
          if (scaled.x() >= tab.x && scaled.x() <= tab.x + tab.w && scaled.y() >= tab.y && scaled.y() <= tab.y + tab.h) {
             UiDropdown.closeAnyMenu();
             this.closeTemplatesContextMenu();
@@ -2191,7 +2191,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             if (group == SettingsScreen.PillGroup.SIDEBAR && idx >= 0 && idx < this.sidebarRows.size()) {
                int hit = this.sidebarIndexAt(scaled.x(), scaled.y());
                if (hit >= 0) {
-                  SettingsScreen.SidebarRow row = this.sidebarRows.get(hit);
+                  SettingsSidebarRow row = this.sidebarRows.get(hit);
                   if (this.isSearchActive()
                      || sidebarOf(this.page) != row.page
                      || (row.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.forceComposerStylist)) {
@@ -2214,7 +2214,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             } else if (group == SettingsScreen.PillGroup.PRIMARY_TAB && idx >= 0 && idx < this.tabStripRows.size()) {
                int hit = tabStripIndexAt(this.tabStripRows, scaled.x(), scaled.y());
                if (hit >= 0) {
-                  SettingsScreen.TabStripRow tab = this.tabStripRows.get(hit);
+                  SettingsTabStripRow tab = this.tabStripRows.get(hit);
                   if (tab.target == SettingsScreen.Page.IMPORT) {
                      boolean changed = this.importSubTab != tab.subTab || this.page != SettingsScreen.Page.IMPORT || this.isSearchActive();
                      this.importSubTab = tab.subTab;
@@ -2230,7 +2230,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             } else if (group == SettingsScreen.PillGroup.SECONDARY_TAB && idx >= 0 && idx < this.secondaryTabStripRows.size()) {
                int hit = tabStripIndexAt(this.secondaryTabStripRows, scaled.x(), scaled.y());
                if (hit >= 0) {
-                  SettingsScreen.TabStripRow tab = this.secondaryTabStripRows.get(hit);
+                  SettingsTabStripRow tab = this.secondaryTabStripRows.get(hit);
                   if (this.isSearchActive() || this.page != tab.target) {
                      this.clearSearchAndOpenPage(tab.target);
                   }
@@ -3092,7 +3092,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       String previousIndexSection = this.searchIndexSection;
       this.searchIndexingMode = true;
 
-      for (SettingsScreen.SidebarEntry entry : sidebarEntries()) {
+      for (SettingsSidebarEntry entry : sidebarEntries()) {
          this.page = entry.page;
          this.searchIndexPage = entry.page;
          this.searchIndexSection = entry.page.label;
@@ -11799,25 +11799,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       SIDEBAR,
       PRIMARY_TAB,
       SECONDARY_TAB;
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record SidebarEntry(SettingsScreen.Page page, int indentLevel) {
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record SidebarRow(SettingsScreen.Page page, int x, int y, int w, int h, int indentLevel) {
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record TabDef(String label, SettingsScreen.Page target, int subTab) {
-      TabDef(String label, SettingsScreen.Page target) {
-         this(label, target, 0);
-      }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record TabStripRow(String label, SettingsScreen.Page target, int subTab, int x, int y, int w, int h) {
    }
 
 }

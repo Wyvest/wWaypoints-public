@@ -3569,136 +3569,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.currentSectionHeader = this.page != null ? this.page.label : null;
       switch (this.page) {
          case GENERAL:
-            int y = this.addHeader(startY, "General");
-            ModConfig cfg = wWaypointsClient.getConfig();
-            y += 6;
-            String zoomLabel = Component.translatable("wwaypoints.setting.zoom_with_fov").getString();
-            String zoomDesc = Component.translatable("wwaypoints.setting.zoom_with_fov.tip").getString();
-            y = this.addToggleRow(y, btnH, rowGap, zoomLabel, zoomDesc, () -> cfg.ignoreFov, v -> {
-               cfg.ignoreFov = v;
-               if (cfg.ignoreFov) {
-                  Minecraft mc = Minecraft.getInstance();
-                  if (mc != null && mc.options != null) {
-                     cfg.ignoreFovBaselineDeg = ((Integer)mc.options.fov().get()).intValue();
-                  }
-               }
-
-               wWaypointsClient.saveConfig();
-            }, true);
-            y = this.addToggleRowWithButton(
-               y, btnH, rowGap, "Death waypoints", "Create a temporary waypoint at your death location.", () -> cfg.deathWaypoints, v -> {
-                  boolean prev = cfg.deathWaypoints;
-                  cfg.deathWaypoints = v;
-                  wWaypointsClient.saveConfig();
-                  if (prev != v) {
-                     wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
-                  }
-               }, true, "Configure", () -> {
-                  if (this.minecraft != null) {
-                     this.minecraft.setScreen(SettingsScreen.specialLabelStylist(this, HopliteAppearanceScreen.Kind.DEATH));
-                  }
-               }
-            );
-            y += 6;
-            UiDropdown<ModConfig.WaypointMenuSortOrder> sortOrder = new UiDropdown<>(
-               0,
-               0,
-               10,
-               btnH,
-               List.of(ModConfig.WaypointMenuSortOrder.PROXIMITY, ModConfig.WaypointMenuSortOrder.ALPHABETICAL, ModConfig.WaypointMenuSortOrder.CUSTOM),
-               cfg.waypointMenuSortOrder != null ? cfg.waypointMenuSortOrder : ModConfig.WaypointMenuSortOrder.PROXIMITY,
-               v -> {
-                  return switch (v) {
-                     case PROXIMITY -> "Proximity";
-                     case ALPHABETICAL -> "Alphabetical";
-                     case CUSTOM -> "Custom";
-                  };
-               },
-               v -> {
-                  cfg.waypointMenuSortOrder = v;
-                  wWaypointsClient.saveConfig();
-               }
-            );
-            y = this.addSettingRow(y, btnH, rowGap, "Sort order", "Applies on new waypoints and when opening the Waypoints menu.", sortOrder);
-            y += 10;
-            y = this.addHeader(y, "UI");
-            y = this.addToggleRow(
-               y,
-               btnH,
-               rowGap,
-               "Ignore Minecraft GUI scale",
-               "When ON, waypoint-related menus use the configured UI scale instead.",
-               () -> cfg.ignoreMinecraftGuiScale,
-               v -> {
-                  cfg.ignoreMinecraftGuiScale = v;
-                  wWaypointsClient.saveConfig();
-                  this.scheduleDeferredRefresh();
-               },
-               true
-            );
-            AbstractSliderButton menuScaleSlider = new SettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> cfg.waypointMenuGuiScale, v -> {
-               cfg.waypointMenuGuiScale = v;
-               wWaypointsClient.saveConfig();
-            }, 1.0F, 5.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%d", Math.round(v))), 2.0F);
-            menuScaleSlider.active = cfg.ignoreMinecraftGuiScale;
-            y = this.addSettingRow(
-               y,
-               btnH,
-               rowGap,
-               "Scale",
-               cfg.ignoreMinecraftGuiScale ? "Only used when Ignore Minecraft GUI scale is ON." : "Disabled: enable Ignore Minecraft GUI scale.",
-               menuScaleSlider
-            );
-            y += 6;
-            AbstractSliderButton darkness = new SettingsScreen.PercentSlider(0, 0, 10, btnH, () -> cfg.menuBackgroundDarknessPercent, v -> {
-               cfg.menuBackgroundDarknessPercent = Math.max(0, Math.min(100, v));
-               wWaypointsClient.saveConfig();
-            }, v -> Component.literal(v + "%"), 50);
-            y = this.addSettingRow(y, btnH, rowGap, "Menu background darkness", "How dark the backdrop around menus is.", darkness);
-            UiDropdown<ModConfig.UiAnimationMode> animations = new UiDropdown<>(
-               0,
-               0,
-               10,
-               btnH,
-               List.of(ModConfig.UiAnimationMode.ALL, ModConfig.UiAnimationMode.REDUCED, ModConfig.UiAnimationMode.NONE),
-               cfg.uiAnimationMode != null ? cfg.uiAnimationMode : ModConfig.UiAnimationMode.ALL,
-               v -> switch (v) {
-                  case ALL -> "All";
-                  case REDUCED -> "Reduced";
-                  case NONE -> "None";
-               },
-               v -> {
-                  cfg.uiAnimationMode = v != null ? v : ModConfig.UiAnimationMode.ALL;
-                  wWaypointsClient.saveConfig();
-                  this.sidebarIndicator.reset();
-                  this.primaryTabIndicator.reset();
-                  this.secondaryTabIndicator.reset();
-               }
-            );
-            y = this.addSettingRow(y, btnH, rowGap, "Animations", "All enables full UI motion. Reduced stays non-disruptive and avoids motion that slows you down. None snaps UI changes.", animations);
-            y += 10;
-            if (cfg.defaultsMode != ModConfig.DefaultsMode.UNIFIED) {
-               cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
-               cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
-               cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
-               wWaypointsClient.saveConfig();
-            }
-            y = this.buildDefaultsCompactSection(y, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, false);
-            y += 10;
-            y = this.addHeader(y, "Advanced");
-            y = this.addToggleRow(
-               y,
-               btnH,
-               rowGap,
-               "Target ignores foliage",
-               "When ON, sneak targeting ignores short/tall grass, flowers, etc.",
-               () -> cfg.targetIgnoresFoliage == null || cfg.targetIgnoresFoliage,
-               v -> {
-                  cfg.targetIgnoresFoliage = v;
-                  wWaypointsClient.saveConfig();
-               },
-               true
-            );
+            this.buildGeneralPage(startY, btnH, rowGap);
             break;
          case KEYBINDS:
             this.buildKeybindsPage(startY, btnH, rowGap);
@@ -3733,6 +3604,164 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             this.buildImportPage(startY, btnH, rowGap);
             break;
       }
+   }
+
+   private void buildGeneralPage(int startY, int btnH, int rowGap) {
+      int y = this.addHeader(startY, "General");
+      ModConfig cfg = wWaypointsClient.getConfig();
+      y += 6;
+      y = this.addZoomWithFovRow(y, btnH, rowGap, cfg);
+      y = this.addDeathWaypointsRow(y, btnH, rowGap, cfg);
+      y += 6;
+      y = this.addSortOrderRow(y, btnH, rowGap, cfg);
+      y += 10;
+      y = this.addGeneralUiRows(y, btnH, rowGap, cfg);
+      y += 10;
+      y = this.addGeneralDefaultsRows(y, btnH, rowGap, cfg);
+      y += 10;
+      this.addGeneralAdvancedRows(y, btnH, rowGap, cfg);
+   }
+
+   private int addZoomWithFovRow(int y, int btnH, int rowGap, ModConfig cfg) {
+      String zoomLabel = Component.translatable("wwaypoints.setting.zoom_with_fov").getString();
+      String zoomDesc = Component.translatable("wwaypoints.setting.zoom_with_fov.tip").getString();
+      return this.addToggleRow(y, btnH, rowGap, zoomLabel, zoomDesc, () -> cfg.ignoreFov, v -> {
+         cfg.ignoreFov = v;
+         if (cfg.ignoreFov) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.options != null) {
+               cfg.ignoreFovBaselineDeg = ((Integer)mc.options.fov().get()).intValue();
+            }
+         }
+         wWaypointsClient.saveConfig();
+      }, true);
+   }
+
+   private int addDeathWaypointsRow(int y, int btnH, int rowGap, ModConfig cfg) {
+      return this.addToggleRowWithButton(
+         y, btnH, rowGap, "Death waypoints", "Create a temporary waypoint at your death location.", () -> cfg.deathWaypoints, v -> {
+            boolean prev = cfg.deathWaypoints;
+            cfg.deathWaypoints = v;
+            wWaypointsClient.saveConfig();
+            if (prev != v) {
+               wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
+            }
+         }, true, "Configure", () -> {
+            if (this.minecraft != null) {
+               this.minecraft.setScreen(SettingsScreen.specialLabelStylist(this, HopliteAppearanceScreen.Kind.DEATH));
+            }
+         }
+      );
+   }
+
+   private int addSortOrderRow(int y, int btnH, int rowGap, ModConfig cfg) {
+      UiDropdown<ModConfig.WaypointMenuSortOrder> sortOrder = new UiDropdown<>(
+         0,
+         0,
+         10,
+         btnH,
+         List.of(ModConfig.WaypointMenuSortOrder.PROXIMITY, ModConfig.WaypointMenuSortOrder.ALPHABETICAL, ModConfig.WaypointMenuSortOrder.CUSTOM),
+         cfg.waypointMenuSortOrder != null ? cfg.waypointMenuSortOrder : ModConfig.WaypointMenuSortOrder.PROXIMITY,
+         v -> switch (v) {
+            case PROXIMITY -> "Proximity";
+            case ALPHABETICAL -> "Alphabetical";
+            case CUSTOM -> "Custom";
+         },
+         v -> {
+            cfg.waypointMenuSortOrder = v;
+            wWaypointsClient.saveConfig();
+         }
+      );
+      return this.addSettingRow(y, btnH, rowGap, "Sort order", "Applies on new waypoints and when opening the Waypoints menu.", sortOrder);
+   }
+
+   private int addGeneralUiRows(int y, int btnH, int rowGap, ModConfig cfg) {
+      y = this.addHeader(y, "UI");
+      y = this.addToggleRow(
+         y,
+         btnH,
+         rowGap,
+         "Ignore Minecraft GUI scale",
+         "When ON, waypoint-related menus use the configured UI scale instead.",
+         () -> cfg.ignoreMinecraftGuiScale,
+         v -> {
+            cfg.ignoreMinecraftGuiScale = v;
+            wWaypointsClient.saveConfig();
+            this.scheduleDeferredRefresh();
+         },
+         true
+      );
+      AbstractSliderButton menuScaleSlider = new SettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> cfg.waypointMenuGuiScale, v -> {
+         cfg.waypointMenuGuiScale = v;
+         wWaypointsClient.saveConfig();
+      }, 1.0F, 5.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%d", Math.round(v))), 2.0F);
+      menuScaleSlider.active = cfg.ignoreMinecraftGuiScale;
+      y = this.addSettingRow(
+         y,
+         btnH,
+         rowGap,
+         "Scale",
+         cfg.ignoreMinecraftGuiScale ? "Only used when Ignore Minecraft GUI scale is ON." : "Disabled: enable Ignore Minecraft GUI scale.",
+         menuScaleSlider
+      );
+      y += 6;
+      AbstractSliderButton darkness = new SettingsScreen.PercentSlider(0, 0, 10, btnH, () -> cfg.menuBackgroundDarknessPercent, v -> {
+         cfg.menuBackgroundDarknessPercent = Math.max(0, Math.min(100, v));
+         wWaypointsClient.saveConfig();
+      }, v -> Component.literal(v + "%"), 50);
+      y = this.addSettingRow(y, btnH, rowGap, "Menu background darkness", "How dark the backdrop around menus is.", darkness);
+      return this.addAnimationsRow(y, btnH, rowGap, cfg);
+   }
+
+   private int addAnimationsRow(int y, int btnH, int rowGap, ModConfig cfg) {
+      UiDropdown<ModConfig.UiAnimationMode> animations = new UiDropdown<>(
+         0,
+         0,
+         10,
+         btnH,
+         List.of(ModConfig.UiAnimationMode.ALL, ModConfig.UiAnimationMode.REDUCED, ModConfig.UiAnimationMode.NONE),
+         cfg.uiAnimationMode != null ? cfg.uiAnimationMode : ModConfig.UiAnimationMode.ALL,
+         v -> switch (v) {
+            case ALL -> "All";
+            case REDUCED -> "Reduced";
+            case NONE -> "None";
+         },
+         v -> {
+            cfg.uiAnimationMode = v != null ? v : ModConfig.UiAnimationMode.ALL;
+            wWaypointsClient.saveConfig();
+            this.sidebarIndicator.reset();
+            this.primaryTabIndicator.reset();
+            this.secondaryTabIndicator.reset();
+         }
+      );
+      return this.addSettingRow(y, btnH, rowGap, "Animations", "All enables full UI motion. Reduced stays non-disruptive and avoids motion that slows you down. None snaps UI changes.", animations);
+   }
+
+   private int addGeneralDefaultsRows(int y, int btnH, int rowGap, ModConfig cfg) {
+      if (cfg.defaultsMode != ModConfig.DefaultsMode.UNIFIED) {
+         cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
+         cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
+         cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
+         wWaypointsClient.saveConfig();
+      }
+      return this.buildDefaultsCompactSection(y, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, false);
+   }
+
+   private int addGeneralAdvancedRows(int y, int btnH, int rowGap, ModConfig cfg) {
+      y = this.addHeader(y, "Advanced");
+      return this.addToggleRow(
+         y,
+         btnH,
+         rowGap,
+         "Target ignores foliage",
+         "When ON, sneak targeting ignores short/tall grass, flowers, etc.",
+         () -> cfg.targetIgnoresFoliage == null || cfg.targetIgnoresFoliage,
+         v -> {
+            cfg.targetIgnoresFoliage = v;
+            wWaypointsClient.saveConfig();
+         },
+         true
+      );
    }
 
    private void buildSearchResultsPage(int startY, int btnH, int rowGap) {

@@ -12735,6 +12735,8 @@ private long lastDirtyAtMs;
 		return (scaled << 24) | (argb & 0xFFFFFF);
 	}
 
+	// code-health: allow-long-method -- Ordered immediate-mode rendering owns nested scissor and pose lifetimes;
+	// splitting this pipeline would require shared mutable render state and make graphics-state leaks more likely.
 	private void renderList(GuiGraphics guiGraphics, int mouseX, int mouseY) {
 		int clipLeft = listLeft;
 		int clipTop = listTop;

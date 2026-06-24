@@ -70,11 +70,11 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 		this.allowTypedOutsideRange = allowTypedOutsideRange;
 		this.defaultValue = defaultValue;
 
-		float initial = clamp(getter.get());
+		float initial = clampOrMin(getter.get());
 		this.value = (initial - this.min) / (this.max - this.min);
 		this.animValue = this.value;
 		this.defaultValue01 = Float.isFinite(defaultValue)
-			? ((clamp(defaultValue) - this.min) / Math.max(0.0001f, this.max - this.min))
+			? ((clampOrMin(defaultValue) - this.min) / Math.max(0.0001f, this.max - this.min))
 			: Double.NaN;
 		updateMessage();
 	}
@@ -85,7 +85,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 
 	void refresh() {
 		float got = getter.get();
-		float clamped = clamp(got);
+		float clamped = clampOrMin(got);
 		this.value = (clamped - this.min) / (this.max - this.min);
 		this.animValue = this.value;
 		updateMessage();
@@ -95,7 +95,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 	protected void updateMessage() {
 		if (allowTypedOutsideRange) {
 			float got = getter != null ? getter.get() : Float.NaN;
-			float knob = clamp(got);
+			float knob = clampOrMin(got);
 			this.value = (knob - this.min) / (this.max - this.min);
 			this.setMessage(label.apply(got));
 			return;
@@ -173,7 +173,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 			if (!Float.isFinite(raw)) {
 				return "Invalid number.";
 			}
-			float next = allowTypedOutsideRange ? raw : clamp(Math.round(raw / step) * step);
+			float next = allowTypedOutsideRange ? raw : clampOrMin(Math.round(raw / step) * step);
 			setter.accept(next);
 			refresh();
 			return null;
@@ -365,12 +365,12 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 
 	private float getRounded() {
 		float raw = min + (float) value * (max - min);
-		return clamp(Math.round(raw / step) * step);
+		return clampOrMin(Math.round(raw / step) * step);
 	}
 
-	private float clamp(Float value) {
+	private float clampOrMin(Float value) {
 		float candidate = value != null ? value : min;
-		return Math.max(min, Math.min(max, candidate));
+		return Mth.clamp(candidate, min, max);
 	}
 
 	private static void renderUiSlider(

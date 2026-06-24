@@ -127,4 +127,78 @@ public final class WaypointLabelPresetService {
 		}
 		return presetId != null ? LabelPresetStore.findById(presetId) : null;
 	}
+
+	public static String waypointStyleStatus(Waypoint waypoint, LabelPreset preset, Predicate<Waypoint> extraAutoPickDetector) {
+		String special = specialPresetLabel(waypoint, extraAutoPickDetector);
+		if (special != null) {
+			return special;
+		}
+		String name = preset != null ? presetName(preset) : "(no preset)";
+		return LabelPresetStore.waypointHasDisplayCustomStyle(waypoint, preset) ? name + " [Customized]" : name;
+	}
+
+	public static String bulkWaypointStyleStatus(
+		List<Waypoint> bulkSelection,
+		boolean labelsSupported,
+		Function<Waypoint, String> effectiveSourcePresetId,
+		Predicate<Waypoint> extraAutoPickDetector
+	) {
+		if (bulkSelection == null || bulkSelection.isEmpty() || !labelsSupported) {
+			return null;
+		}
+		String sharedKey = null;
+		LabelPreset sharedPreset = null;
+		String sharedSpecial = null;
+		boolean mixed = false;
+		boolean customized = false;
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+				continue;
+			}
+			String key;
+			LabelPreset preset = null;
+			String special = specialPresetLabel(waypoint, extraAutoPickDetector);
+			if (special != null) {
+				key = "special:" + special;
+			} else {
+				String presetId = effectiveSourcePresetId != null ? effectiveSourcePresetId.apply(waypoint) : null;
+				preset = presetId != null ? LabelPresetStore.findById(presetId) : null;
+				key = preset != null && preset.id != null ? "preset:" + preset.id : "none";
+				key += LabelPresetStore.waypointHasDisplayCustomStyle(waypoint, preset) ? ":customized" : ":preset";
+			}
+			if (sharedKey == null) {
+				sharedKey = key;
+				sharedPreset = preset;
+				sharedSpecial = special;
+			} else if (!sharedKey.equals(key)) {
+				mixed = true;
+			}
+			if (special == null && LabelPresetStore.waypointHasDisplayCustomStyle(waypoint, preset)) {
+				customized = true;
+			}
+		}
+		if (sharedKey == null) {
+			return null;
+		}
+		if (mixed) {
+			return "Multiple presets";
+		}
+		if (sharedSpecial != null) {
+			return sharedSpecial;
+		}
+		String name = sharedPreset != null ? presetName(sharedPreset) : "(no preset)";
+		return customized ? name + " [Customized]" : name;
+	}
+
+	public static String specialPresetLabel(Waypoint waypoint, Predicate<Waypoint> extraAutoPickDetector) {
+		if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) return null;
+		if (waypoint.isDeathWaypoint()) return "Death";
+		if (waypoint.isAutoSupplyDrop()) return "Supply Drop";
+		if (waypoint.isAutoPickWaypoint() || (extraAutoPickDetector != null && extraAutoPickDetector.test(waypoint))) return "Autopick";
+		return null;
+	}
+
+	private static String presetName(LabelPreset preset) {
+		return preset != null && preset.name != null && !preset.name.isBlank() ? preset.name : "Preset";
+	}
 }

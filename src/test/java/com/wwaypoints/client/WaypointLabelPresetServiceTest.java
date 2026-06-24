@@ -180,6 +180,45 @@ class WaypointLabelPresetServiceTest {
 		assertEquals(fallback, defaults.defaultLabelPresetId);
 	}
 
+	@Test
+	void specialPresetLabelMatchesSystemWaypointLabels() {
+		Waypoint death = waypoint(Waypoint.Type.NORMAL);
+		death.setDeathWaypoint(true);
+		assertEquals("Death", WaypointLabelPresetService.specialPresetLabel(death, wp -> false));
+
+		Waypoint autoPick = waypoint(Waypoint.Type.NORMAL);
+		assertEquals("Autopick", WaypointLabelPresetService.specialPresetLabel(autoPick, wp -> true));
+		assertNull(WaypointLabelPresetService.specialPresetLabel(waypoint(Waypoint.Type.FOLDER), wp -> true));
+	}
+
+	@Test
+	void bulkWaypointStyleStatusReportsSharedAndMixedPresetStates() {
+		LabelPresetStore.ensureLoaded();
+		String fallback = LabelPresetStore.defaultPresetId();
+		String simple = LabelPresetStore.builtInPresetId("builtin.simple");
+		assertFalse(fallback.isBlank());
+
+		Waypoint first = waypoint(Waypoint.Type.NORMAL);
+		Waypoint second = waypoint(Waypoint.Type.NORMAL);
+		first.setSourcePresetId(fallback);
+		second.setSourcePresetId(fallback);
+		LabelPreset fallbackPreset = LabelPresetStore.findById(fallback);
+		assertNotNull(fallbackPreset);
+		assertEquals(
+			fallbackPreset.name,
+			WaypointLabelPresetService.bulkWaypointStyleStatus(List.of(first, second), true, Waypoint::getSourcePresetId, wp -> false)
+		);
+
+		if (simple != null && !simple.isBlank() && !simple.equals(fallback)) {
+			second.setSourcePresetId(simple);
+			assertEquals(
+				"Multiple presets",
+				WaypointLabelPresetService.bulkWaypointStyleStatus(List.of(first, second), true, Waypoint::getSourcePresetId, wp -> false)
+			);
+		}
+		assertNull(WaypointLabelPresetService.bulkWaypointStyleStatus(List.of(first), false, Waypoint::getSourcePresetId, wp -> false));
+	}
+
 	private static Waypoint waypoint(Waypoint.Type type) {
 		return new Waypoint("id", BlockPos.ZERO, "Waypoint", 0xFFFFFF, "minecraft:stone", false, type);
 	}

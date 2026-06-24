@@ -6265,73 +6265,21 @@ private long lastDirtyAtMs;
 			return bulkStatus;
 		}
 		Waypoint waypoint = representativeStyleTarget();
-		String special = specialPresetLabelForWaypoint(waypoint);
-		if (special != null) {
-			return special;
-		}
-		LabelPreset preset = currentSourcePreset();
-		String name = preset != null ? WaypointListRules.presetName(preset) : "(no preset)";
-		if (waypointHasCustomStyle(waypoint, preset)) {
-			return name + " [Customized]";
-		}
-		return name;
+		return WaypointLabelPresetService.waypointStyleStatus(waypoint, currentSourcePreset(), wWaypointsClient::isAutoPickWaypoint);
 	}
 
 	private String currentBulkWaypointStyleStatus() {
 		List<Waypoint> bulkSelection = currentBulkEditSelection();
-		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null || !bulkSelectionSupportsLabels()) {
-			return null;
-		}
-		String sharedKey = null;
-		LabelPreset sharedPreset = null;
-		String sharedSpecial = null;
-		boolean mixed = false;
-		boolean customized = false;
-		for (Waypoint waypoint : bulkSelection) {
-			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
-				continue;
-			}
-			String key;
-			LabelPreset preset = null;
-			String special = specialPresetLabelForWaypoint(waypoint);
-			if (special != null) {
-				key = "special:" + special;
-			} else {
-				String presetId = effectiveSourcePresetId(waypoint);
-				preset = presetId != null ? LabelPresetStore.findById(presetId) : null;
-				key = preset != null && preset.id != null ? "preset:" + preset.id : "none";
-				key += waypointHasCustomStyle(waypoint, preset) ? ":customized" : ":preset";
-			}
-			if (sharedKey == null) {
-				sharedKey = key;
-				sharedPreset = preset;
-				sharedSpecial = special;
-			} else if (!sharedKey.equals(key)) {
-				mixed = true;
-			}
-			if (special == null && waypointHasCustomStyle(waypoint, preset)) {
-				customized = true;
-			}
-		}
-		if (sharedKey == null) {
-			return null;
-		}
-		if (mixed) {
-			return "Multiple presets";
-		}
-		if (sharedSpecial != null) {
-			return sharedSpecial;
-		}
-		String name = sharedPreset != null ? WaypointListRules.presetName(sharedPreset) : "(no preset)";
-		return customized ? name + " [Customized]" : name;
+		return WaypointLabelPresetService.bulkWaypointStyleStatus(
+			currentBulkEditCollection() != null ? bulkSelection : null,
+			bulkSelectionSupportsLabels(),
+			this::effectiveSourcePresetId,
+			wWaypointsClient::isAutoPickWaypoint
+		);
 	}
 
 	private String specialPresetLabelForWaypoint(Waypoint waypoint) {
-		if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) return null;
-		if (waypoint.isDeathWaypoint()) return "Death";
-		if (waypoint.isAutoSupplyDrop()) return "Supply Drop";
-		if (waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint)) return "Autopick";
-		return null;
+		return WaypointLabelPresetService.specialPresetLabel(waypoint, wWaypointsClient::isAutoPickWaypoint);
 	}
 
 	private boolean representativeUsesLockedSpecialPreset() {

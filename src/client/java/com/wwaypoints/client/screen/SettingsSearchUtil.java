@@ -36,6 +36,41 @@ final class SettingsSearchUtil {
 		return normalizeText((pageLabel != null ? pageLabel : "") + " " + (section != null ? section : "") + " " + (label != null ? label : ""));
 	}
 
+	static String inferredKeywords(String pageLabel, String section, String label, String description) {
+		String text = normalizeText(
+			(pageLabel != null ? pageLabel : "")
+				+ " " + (section != null ? section : "")
+				+ " " + (label != null ? label : "")
+				+ " " + (description != null ? description : "")
+		);
+		StringBuilder keywords = new StringBuilder();
+		if (text.contains("import") || text.contains("load") || text.contains("open")) {
+			keywords.append(" receive restore bring paste upload migrate move transfer from file clipboard ");
+		}
+		if (text.contains("export") || text.contains("save") || text.contains("saves")) {
+			keywords.append(" send share backup copy download transfer to file clipboard ");
+		}
+		if (text.contains("clipboard")) {
+			keywords.append(" copy paste copied send share receive ");
+		}
+		if (text.contains("file") || text.contains("wwaypoint") || text.contains("wsettings")) {
+			keywords.append(" disk folder browse pick save open load backup restore ");
+		}
+		if (text.contains("preset") || text.contains("template")) {
+			keywords.append(" save saved reusable library manage collection ");
+		}
+		if (text.contains("keybind") || text.contains("key") || text.contains("shortcut")) {
+			keywords.append(" bind rebind controls hotkey button keyboard mouse ");
+		}
+		if (text.contains("color") || text.contains("colour")) {
+			keywords.append(" hue rgb hex picker swatch tint shade ");
+		}
+		if (text.contains("waypoint") || text.contains("world") || text.contains("xaero")) {
+			keywords.append(" point marker location coordinate coords migrate transfer share send receive ");
+		}
+		return keywords.toString().trim();
+	}
+
 	static int score(
 		String label,
 		String description,

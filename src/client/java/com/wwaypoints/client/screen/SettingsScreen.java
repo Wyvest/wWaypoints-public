@@ -2984,7 +2984,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             String keywords = action == SettingsScreen.SearchAction.OPEN_LABEL_STYLIST
                ? "label stylist labels composer composition style appearance text icon distance shape background outline shadow scale fade height preview preset"
                : "";
-            keywords = (keywords + " " + this.inferredSearchKeywords(this.searchIndexPage, this.searchIndexSection, cleanLabel, cleanDescription)).trim();
+            keywords = (keywords
+               + " "
+               + SettingsSearchUtil.inferredKeywords(
+                  this.searchIndexPage != null ? this.searchIndexPage.label : "",
+                  this.searchIndexSection,
+                  cleanLabel,
+                  cleanDescription
+               )).trim();
             this.searchEntries
                .add(
                   new SettingsScreen.SearchEntry(
@@ -3076,38 +3083,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "load loaded receive import restore open backup file upload settings defaults pinned icons presets config configuration",
          SettingsScreen.SearchAction.OPEN_IMPORT_EXPORT
       );
-   }
-
-   private String inferredSearchKeywords(SettingsScreen.Page page, String section, String label, String description) {
-      String text = SettingsSearchUtil.normalizeText(
-         (page != null ? page.label : "") + " " + (section != null ? section : "") + " " + (label != null ? label : "") + " " + (description != null ? description : "")
-      );
-      StringBuilder keywords = new StringBuilder();
-      if (text.contains("import") || text.contains("load") || text.contains("open")) {
-         keywords.append(" receive restore bring paste upload migrate move transfer from file clipboard ");
-      }
-      if (text.contains("export") || text.contains("save") || text.contains("saves")) {
-         keywords.append(" send share backup copy download transfer to file clipboard ");
-      }
-      if (text.contains("clipboard")) {
-         keywords.append(" copy paste copied send share receive ");
-      }
-      if (text.contains("file") || text.contains("wwaypoint") || text.contains("wsettings")) {
-         keywords.append(" disk folder browse pick save open load backup restore ");
-      }
-      if (text.contains("preset") || text.contains("template")) {
-         keywords.append(" save saved reusable library manage collection ");
-      }
-      if (text.contains("keybind") || text.contains("key") || text.contains("shortcut")) {
-         keywords.append(" bind rebind controls hotkey button keyboard mouse ");
-      }
-      if (text.contains("color") || text.contains("colour")) {
-         keywords.append(" hue rgb hex picker swatch tint shade ");
-      }
-      if (text.contains("waypoint") || text.contains("world") || text.contains("xaero")) {
-         keywords.append(" point marker location coordinate coords migrate transfer share send receive ");
-      }
-      return keywords.toString().trim();
    }
 
    private List<SettingsScreen.SearchEntry> buildSettingsSearchIndexSnapshot(int startY, int btnH, int rowGap) {

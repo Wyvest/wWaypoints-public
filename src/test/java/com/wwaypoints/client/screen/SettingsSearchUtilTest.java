@@ -26,6 +26,22 @@ class SettingsSearchUtilTest {
 	}
 
 	@Test
+	void inferredKeywordsAddSearchAliasesForCommonUserTerms() {
+		String transfer = SettingsSearchUtil.inferredKeywords("Import", "Waypoints", "Load Waypoints", "Open from .wwaypoint file and clipboard");
+		assertTrue(transfer.contains("receive"));
+		assertTrue(transfer.contains("restore"));
+		assertTrue(transfer.contains("paste"));
+		assertTrue(transfer.contains("browse"));
+		assertTrue(transfer.contains("marker"));
+
+		String presets = SettingsSearchUtil.inferredKeywords("Templates", "Preset Library", "Save Template", "Reusable label color keybind shortcut");
+		assertTrue(presets.contains("library"));
+		assertTrue(presets.contains("collection"));
+		assertTrue(presets.contains("hue"));
+		assertTrue(presets.contains("rebind"));
+	}
+
+	@Test
 	void scoreRanksExactLabelAndRequiresEveryToken() {
 		String query = SettingsSearchUtil.normalizeText("Show Distance");
 		String[] tokens = query.split("\\s+");

@@ -1,0 +1,594 @@
+package com.wwaypoints.client;
+
+import com.wwaypoints.client.screen.WaypointListScreen;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import org.slf4j.Logger;
+
+public final class QuickWaypointController {
+	public interface Context {
+		WaypointManager waypointManager();
+		ModConfig config();
+		KeyMapping createWaypointKey();
+		String foldedContextKeyForCurrent();
+		String defaultIconId();
+		boolean areFoliageTargetsIgnored();
+		boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId);
+		int pickNewWaypointColor(Waypoint.Type type);
+		void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint);
+		void saveWaypoints();
+		void notifyWaypointMenuNavigationChangedIfOpen();
+		Logger logger();
+	}
+
+	private enum TapResult {
+		NONE,
+		CREATED_NORMAL,
+		REMOVED_NORMAL,
+		RESTORED_NORMAL,
+		ADDED_TO_CLUMP,
+		MOVED_INTO_CLUMP,
+		REMOVED_FROM_CLUMP,
+		LOCKED
+	}
+
+	private static final int[][] NEIGHBOR_OFFSETS_6 = new int[][] {
+		{0, 0, -1},
+		{0, 0, 1},
+		{-1, 0, 0},
+		{1, 0, 0},
+		{0, -1, 0},
+		{0, 1, 0}
+	};
+
+	private final Context context;
+	private final BlockPos.MutableBlockPos tmpQuickPos = new BlockPos.MutableBlockPos();
+	private final BlockPos.MutableBlockPos tmpQuickNeighbor = new BlockPos.MutableBlockPos();
+	private boolean down;
+	private long pressedAtMs;
+	private boolean held;
+	private long hoverPosLong;
+	private boolean hoverValid;
+	private long lastPaintPosLong;
+	private boolean hasLastPaintPos;
+	private boolean paintSubtractMode;
+	private boolean paintSubtractSinglesOnly;
+	private String paintClumpId;
+	private boolean paintOwnClump;
+	private boolean paintDirty;
+	private QuickCreateNavigationService.QuickCreateContainer paintContainer;
+	private boolean paintAllowClumpInteraction;
+	private boolean tapPerformed;
+	private long tapPosLong;
+	private TapResult tapResult = TapResult.NONE;
+
+	public QuickWaypointController(Context context) {
+		this.context = context;
+	}
+
+	public void tick(Minecraft client) {
+		KeyMapping createWaypointKey = context.createWaypointKey();
+		if (createWaypointKey.isDown()) {
+			while (createWaypointKey.consumeClick()) {
+			}
+			if (!down) {
+				beginPress(client);
+			} else {
+				continuePress(client);
+			}
+		} else if (down) {
+			finishPress(client);
+		}
+	}
+
+	private void beginPress(Minecraft client) {
+		pressedAtMs = System.currentTimeMillis();
+		down = true;
+		held = false;
+		hoverValid = false;
+		hasLastPaintPos = false;
+		paintSubtractMode = false;
+		paintSubtractSinglesOnly = false;
+		paintClumpId = null;
+		paintOwnClump = false;
+		paintDirty = false;
+		tapPerformed = false;
+		tapPosLong = 0L;
+		tapResult = TapResult.NONE;
+		tickHover(client);
+		if (hoverValid) {
+			handleInitialHover(client);
+		}
+	}
+
+	private void handleInitialHover(Minecraft client) {
+		BlockPos hoverPos = blockPosFromLong(hoverPosLong);
+		if (client == null || client.player == null) {
+			return;
+		}
+		if (client.player.isShiftKeyDown()) {
+			tapPerformed = true;
+			tapPosLong = hoverPosLong;
+			tapResult = TapResult.NONE;
+			enterPaintMode(client, false, false);
+			return;
+		}
+		tapResult = safeHandleTap(client, hoverPos);
+		tapPerformed = true;
+		tapPosLong = hoverPosLong;
+	}
+
+	private void continuePress(Minecraft client) {
+		tickHover(client);
+		if (!tapPerformed && hoverValid) {
+			tapResult = safeHandleTap(client, blockPosFromLong(hoverPosLong));
+			tapPerformed = true;
+			tapPosLong = hoverPosLong;
+		}
+
+		if (!held) {
+			maybeEnterPaintModeOnMove(client);
+		}
+
+		if (held) {
+			tickPaintSession(client);
+		}
+		if (System.currentTimeMillis() - pressedAtMs > 15000L) {
+			safeFinishHoldSession(client);
+			resetHoldState();
+		}
+	}
+
+	private void maybeEnterPaintModeOnMove(Minecraft client) {
+		// Holding becomes paint mode once the cursor moves to another block after the initial tap.
+		if (!tapPerformed || !hoverValid || hoverPosLong == tapPosLong) {
+			return;
+		}
+		boolean forceAdd = tapResult == TapResult.CREATED_NORMAL
+			|| tapResult == TapResult.RESTORED_NORMAL
+			|| tapResult == TapResult.ADDED_TO_CLUMP
+			|| tapResult == TapResult.MOVED_INTO_CLUMP;
+		enterPaintMode(client, forceAdd, true);
+	}
+
+	private void finishPress(Minecraft client) {
+		tickHover(client);
+		if (!held) {
+			// Fallback for very quick taps where consumeClick/down state started and ended within one tick.
+			if (!tapPerformed && hoverValid) {
+				safeHandleTap(client, blockPosFromLong(hoverPosLong));
+			}
+		} else {
+			safeFinishHoldSession(client);
+		}
+		resetHoldState();
+	}
+
+	private void resetHoldState() {
+		down = false;
+		pressedAtMs = 0L;
+		held = false;
+		hoverPosLong = 0L;
+		hoverValid = false;
+		lastPaintPosLong = 0L;
+		hasLastPaintPos = false;
+		paintSubtractMode = false;
+		paintSubtractSinglesOnly = false;
+		paintClumpId = null;
+		paintOwnClump = false;
+		paintDirty = false;
+		tapPerformed = false;
+		tapPosLong = 0L;
+		tapResult = TapResult.NONE;
+	}
+
+	private static BlockPos blockPosFromLong(long packed) {
+		return new BlockPos(BlockPos.getX(packed), BlockPos.getY(packed), BlockPos.getZ(packed));
+	}
+
+	private Waypoint getSingleAdjacentOpenClumpFast(BlockPos.MutableBlockPos pos) {
+		if (pos == null) {
+			return null;
+		}
+		String foundId = null;
+		Waypoint found = null;
+
+		int x = pos.getX();
+		int y = pos.getY();
+		int z = pos.getZ();
+
+		for (int[] o : NEIGHBOR_OFFSETS_6) {
+			tmpQuickNeighbor.set(x + o[0], y + o[1], z + o[2]);
+			Waypoint w = context.waypointManager().getWaypointAt(tmpQuickNeighbor);
+			if (w == null || w.getType() != Waypoint.Type.CLUMP) {
+				continue;
+			}
+			if (!context.waypointManager().isClumpOpen(w.getId())) {
+				continue;
+			}
+			if (foundId == null) {
+				foundId = w.getId();
+				found = w;
+			} else if (!foundId.equals(w.getId())) {
+				return null;
+			}
+		}
+		return found;
+	}
+
+	private void tickHover(Minecraft client) {
+		boolean requireTargetWhenSneaking = held;
+		long packed = WaypointTargetingService.resolveQuickWaypointHoverPosLong(client, requireTargetWhenSneaking, context.areFoliageTargetsIgnored());
+		if (packed == Long.MIN_VALUE) {
+			hoverValid = false;
+			return;
+		}
+		hoverPosLong = packed;
+		hoverValid = true;
+	}
+
+	private TapResult handleTap(Minecraft client, BlockPos pos) {
+		WaypointManager waypointManager = context.waypointManager();
+		if (client == null || client.player == null || client.level == null) {
+			if (client != null && client.gui != null && client.gui.getChat() != null) {
+				client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
+			}
+			return TapResult.NONE;
+		}
+		if (pos == null) {
+			return TapResult.NONE;
+		}
+
+		WaypointMenuNavigation.State nav = WaypointMenuContextService.peekNavigation(context.foldedContextKeyForCurrent());
+		QuickCreateNavigationService.QuickCreateContainer container = resolveQuickCreateContainer(nav);
+		boolean allowClumpInteraction = nav == null || nav.stack().isEmpty() || nav.activeType() != WaypointMenuNavigation.ScopeType.ITEM;
+
+		Waypoint existing = waypointManager.getWaypointAt(pos);
+		if (existing != null) {
+			if (!context.allowsWaypointInWaypointMenuNavigationScope(existing.getId())) {
+				return TapResult.NONE;
+			}
+			if (existing.isLocked()) {
+				if (client.gui != null && client.gui.getChat() != null) {
+					client.gui.getChat().addMessage(Component.literal("wWaypoints: Waypoint is locked."));
+				}
+				return TapResult.LOCKED;
+			}
+			if (existing.getType() == Waypoint.Type.CLUMP) {
+				if (waypointManager.isClumpOpen(existing.getId())) {
+					ClumpData.Member removed = waypointManager.removeMemberFromClump(existing.getId(), pos);
+					if (removed != null) {
+						ClumpData data = waypointManager.getClumpData(existing.getId());
+						if (data == null || data.size() == 0) {
+							waypointManager.removeWaypoint(existing);
+						}
+						context.saveWaypoints();
+						return TapResult.REMOVED_FROM_CLUMP;
+					}
+				}
+				return TapResult.NONE;
+			}
+			if (existing.getType() == Waypoint.Type.NORMAL) {
+				Waypoint openClump = waypointManager.getSingleAdjacentOpenClump(pos);
+				if (openClump != null && (!allowClumpInteraction || !context.allowsWaypointInWaypointMenuNavigationScope(openClump.getId()))) {
+					openClump = null;
+				}
+				if (openClump != null && !openClump.isLocked()) {
+					String name = existing.getName() != null ? existing.getName() : "";
+					waypointManager.removeWaypoint(existing);
+					waypointManager.addMemberToClump(openClump, pos, name);
+					context.saveWaypoints();
+					return TapResult.MOVED_INTO_CLUMP;
+				}
+				waypointManager.removeWaypoint(existing);
+				context.saveWaypoints();
+				return TapResult.REMOVED_NORMAL;
+			}
+			return TapResult.NONE;
+		}
+
+		Waypoint openClump = waypointManager.getSingleAdjacentOpenClump(pos);
+		if (openClump != null && (!allowClumpInteraction || !context.allowsWaypointInWaypointMenuNavigationScope(openClump.getId()))) {
+			openClump = null;
+		}
+		if (openClump != null) {
+			if (openClump.isLocked()) {
+				if (client.gui != null && client.gui.getChat() != null) {
+					client.gui.getChat().addMessage(Component.literal("wWaypoints: Waypoint is locked."));
+				}
+				return TapResult.LOCKED;
+			}
+			waypointManager.addMemberToClump(openClump, pos, "");
+			context.saveWaypoints();
+			return TapResult.ADDED_TO_CLUMP;
+		}
+
+		Waypoint created = waypointManager.createWaypoint(pos, "", context.pickNewWaypointColor(Waypoint.Type.NORMAL), context.defaultIconId(), false, Waypoint.Type.NORMAL);
+		context.applyDefaultsToNewWaypoint(pos, created);
+		applyQuickCreateContainerToWaypoint(created, container);
+		boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(nav);
+		boolean navChanged = navigateToContainerAfterQuickCreateIfNeeded(nav, container);
+		context.saveWaypoints();
+		if (exitedDeaths || navChanged) {
+			context.notifyWaypointMenuNavigationChangedIfOpen();
+		}
+		return TapResult.CREATED_NORMAL;
+	}
+
+	private boolean resetWaypointMenuNavigationIfDeathsFolderActive(WaypointMenuNavigation.State nav) {
+		return QuickCreateNavigationService.resetIfDeathsFolderActive(nav, context.waypointManager());
+	}
+
+	private boolean navigateToContainerAfterQuickCreateIfNeeded(WaypointMenuNavigation.State nav, QuickCreateNavigationService.QuickCreateContainer container) {
+		return QuickCreateNavigationService.navigateToContainerAfterQuickCreate(nav, container, context.waypointManager());
+	}
+
+	private QuickCreateNavigationService.QuickCreateContainer resolveQuickCreateContainer(WaypointMenuNavigation.State nav) {
+		return QuickCreateNavigationService.resolveContainer(nav, context.waypointManager());
+	}
+
+	private void applyQuickCreateContainerToWaypoint(Waypoint created, QuickCreateNavigationService.QuickCreateContainer container) {
+		QuickCreateNavigationService.applyContainerToWaypoint(created, container, context.waypointManager());
+	}
+
+	private void finishHoldSession(Minecraft client) {
+		finishPaintSession();
+	}
+
+	private TapResult safeHandleTap(Minecraft client, BlockPos pos) {
+		try {
+			return handleTap(client, pos);
+		} catch (Throwable t) {
+			context.logger().error("Quick waypoint tap failed", t);
+			if (client != null && client.gui != null && client.gui.getChat() != null) {
+				client.gui.getChat().addMessage(Component.literal("wWaypoints: Quick create failed. Reopen the client and try again."));
+			}
+			return TapResult.NONE;
+		}
+	}
+
+	private void safeFinishHoldSession(Minecraft client) {
+		try {
+			finishHoldSession(client);
+		} catch (Throwable t) {
+			context.logger().error("Quick waypoint hold session finish failed", t);
+		}
+	}
+
+	private void enterPaintMode(Minecraft client, boolean forceAddMode, boolean paintCurrentImmediately) {
+		if (client == null || client.player == null || client.level == null) {
+			return;
+		}
+		if (!hoverValid && !tapPerformed) {
+			return;
+		}
+
+		long seedPosLong = tapPerformed ? tapPosLong : (hoverValid ? hoverPosLong : 0L);
+		if (seedPosLong == 0L) {
+			return;
+		}
+		long currentPosLong = hoverValid ? hoverPosLong : seedPosLong;
+
+		held = true;
+		startPaintSessionAt(client, seedPosLong, forceAddMode);
+
+		// Seed the paint session by ensuring the starting position is included.
+		hasLastPaintPos = true;
+		lastPaintPosLong = seedPosLong;
+		paintAt(client, seedPosLong);
+
+		if (paintCurrentImmediately && currentPosLong != seedPosLong) {
+			lastPaintPosLong = currentPosLong;
+			paintAt(client, currentPosLong);
+		}
+	}
+
+	private void tickPaintSession(Minecraft client) {
+		if (!hoverValid) {
+			return;
+		}
+		long posLong = hoverPosLong;
+		if (hasLastPaintPos && posLong == lastPaintPosLong) {
+			return;
+		}
+		hasLastPaintPos = true;
+		lastPaintPosLong = posLong;
+		paintAt(client, posLong);
+	}
+
+	private void startPaintSessionAt(Minecraft client, long seedPosLong, boolean forceAddMode) {
+		WaypointManager waypointManager = context.waypointManager();
+		paintSubtractMode = false;
+		paintSubtractSinglesOnly = false;
+		paintClumpId = null;
+		paintOwnClump = false;
+		paintDirty = false;
+		WaypointMenuNavigation.State nav = WaypointMenuContextService.peekNavigation(context.foldedContextKeyForCurrent());
+		paintContainer = resolveQuickCreateContainer(nav);
+		paintAllowClumpInteraction = nav == null || nav.stack().isEmpty() || nav.activeType() != WaypointMenuNavigation.ScopeType.ITEM;
+
+		if (client == null || client.player == null || client.level == null) {
+			return;
+		}
+		if (seedPosLong == 0L) return;
+		tmpQuickPos.set(BlockPos.getX(seedPosLong), BlockPos.getY(seedPosLong), BlockPos.getZ(seedPosLong));
+		if (forceAddMode) {
+			return;
+		}
+
+		Waypoint clumpAt = waypointManager.getClumpAt(tmpQuickPos);
+		if (clumpAt != null && clumpAt.getType() == Waypoint.Type.CLUMP) {
+			if (!context.allowsWaypointInWaypointMenuNavigationScope(clumpAt.getId())) {
+				clumpAt = null;
+			}
+		}
+		if (clumpAt != null && clumpAt.getType() == Waypoint.Type.CLUMP) {
+			if (!clumpAt.isLocked() && waypointManager.isClumpOpen(clumpAt.getId())) {
+				paintSubtractMode = true;
+				paintClumpId = clumpAt.getId();
+				return;
+			}
+		}
+
+		Waypoint normalAt = waypointManager.getNormalAt(tmpQuickPos);
+		if (normalAt != null && normalAt.getType() == Waypoint.Type.NORMAL && !normalAt.isLocked()) {
+			if (!context.allowsWaypointInWaypointMenuNavigationScope(normalAt.getId())) {
+				return;
+			}
+			paintSubtractMode = true;
+			paintSubtractSinglesOnly = true;
+		}
+	}
+
+	private void paintAt(Minecraft client, long posLong) {
+		WaypointManager waypointManager = context.waypointManager();
+		if (client == null || client.player == null || client.level == null) {
+			return;
+		}
+
+		tmpQuickPos.set(BlockPos.getX(posLong), BlockPos.getY(posLong), BlockPos.getZ(posLong));
+		String seedNameForNewMember = "";
+
+		if (paintSubtractMode) {
+			if (paintSubtractSinglesOnly) {
+				Waypoint normalAt = waypointManager.getNormalAt(tmpQuickPos);
+				if (normalAt == null || normalAt.isLocked()) {
+					return;
+				}
+				if (!context.allowsWaypointInWaypointMenuNavigationScope(normalAt.getId())) {
+					return;
+				}
+				waypointManager.removeWaypoint(normalAt);
+				paintDirty = true;
+				return;
+			}
+			if (paintClumpId == null) {
+				return;
+			}
+			Waypoint clump = waypointManager.getById(paintClumpId);
+			ClumpData data = clump != null ? waypointManager.getClumpData(paintClumpId) : null;
+			if (clump == null || data == null || clump.getType() != Waypoint.Type.CLUMP) {
+				return;
+			}
+			if (!waypointManager.isClumpOpen(paintClumpId) || clump.isLocked()) {
+				return;
+			}
+			if (!data.contains(tmpQuickPos)) {
+				return;
+			}
+			ClumpData.Member removed = waypointManager.removeMemberFromClump(paintClumpId, tmpQuickPos);
+			if (removed != null) {
+				paintDirty = true;
+				if (data.size() <= 0) {
+					// If the clump is fully erased, remove it immediately so no "origin" block can re-render mid-hold.
+					waypointManager.removeWaypoint(clump);
+					paintClumpId = null;
+					paintOwnClump = false;
+				}
+			}
+			return;
+		}
+
+		if (paintClumpId == null) {
+			Waypoint adjacent = getSingleAdjacentOpenClumpFast(tmpQuickPos);
+			if (adjacent != null && (!paintAllowClumpInteraction || !context.allowsWaypointInWaypointMenuNavigationScope(adjacent.getId()))) {
+				adjacent = null;
+			}
+			if (adjacent != null && adjacent.getType() == Waypoint.Type.CLUMP && !adjacent.isLocked()) {
+				paintClumpId = adjacent.getId();
+			} else {
+				if (waypointManager.isOccupied(tmpQuickPos)) {
+					Waypoint normalAt = waypointManager.getNormalAt(tmpQuickPos);
+					if (normalAt == null || normalAt.isLocked()) {
+						return;
+					}
+					if (!context.allowsWaypointInWaypointMenuNavigationScope(normalAt.getId())) {
+						return;
+					}
+					seedNameForNewMember = normalAt.getName() != null ? normalAt.getName() : "";
+					waypointManager.removeWaypoint(normalAt);
+				}
+				BlockPos stablePos = tmpQuickPos.immutable();
+				int clumpColor = context.pickNewWaypointColor(Waypoint.Type.CLUMP);
+				Waypoint createdClump = waypointManager.createWaypoint(stablePos, "", clumpColor, context.defaultIconId(), false, Waypoint.Type.CLUMP);
+				context.applyDefaultsToNewWaypoint(stablePos, createdClump);
+				applyQuickCreateContainerToWaypoint(createdClump, paintContainer);
+				WaypointMenuNavigation.State nav = WaypointMenuContextService.peekNavigation(context.foldedContextKeyForCurrent());
+				boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(nav);
+				boolean navChanged = navigateToContainerAfterQuickCreateIfNeeded(nav, paintContainer);
+				if (exitedDeaths || navChanged) {
+					context.notifyWaypointMenuNavigationChangedIfOpen();
+				}
+				paintClumpId = createdClump.getId();
+				paintOwnClump = true;
+				paintDirty = true;
+			}
+		}
+
+		Waypoint clump = waypointManager.getById(paintClumpId);
+		ClumpData data = clump != null ? waypointManager.getClumpData(paintClumpId) : null;
+		if (clump == null || data == null || clump.getType() != Waypoint.Type.CLUMP) {
+			return;
+		}
+		if (!waypointManager.isClumpOpen(paintClumpId) || clump.isLocked()) {
+			return;
+		}
+		if (data.contains(tmpQuickPos)) {
+			return;
+		}
+
+		Waypoint existing = waypointManager.getWaypointAt(tmpQuickPos);
+		if (existing != null) {
+			if (!context.allowsWaypointInWaypointMenuNavigationScope(existing.getId())) {
+				return;
+			}
+			if (existing.getType() == Waypoint.Type.NORMAL) {
+				if (existing.isLocked()) {
+					return;
+				}
+				String name = existing.getName() != null ? existing.getName() : "";
+				BlockPos stablePos = tmpQuickPos.immutable();
+				waypointManager.removeWaypoint(existing);
+				if (waypointManager.addMemberToClump(clump, stablePos, name)) {
+					paintDirty = true;
+				}
+				return;
+			}
+			return;
+		}
+		if (waypointManager.addMemberToClump(clump, tmpQuickPos.immutable(), seedNameForNewMember)) {
+			paintDirty = true;
+		}
+	}
+
+	private void finishPaintSession() {
+		WaypointManager waypointManager = context.waypointManager();
+		if (paintClumpId == null) {
+			if (paintDirty) {
+				context.saveWaypoints();
+			}
+			return;
+		}
+		Waypoint clump = waypointManager.getById(paintClumpId);
+		ClumpData data = clump != null ? waypointManager.getClumpData(paintClumpId) : null;
+		if (clump == null || data == null || clump.getType() != Waypoint.Type.CLUMP) {
+			if (paintDirty) {
+				context.saveWaypoints();
+			}
+			return;
+		}
+		if (data.size() <= 0) {
+			waypointManager.removeWaypoint(clump);
+			paintDirty = true;
+		} else if (paintOwnClump) {
+			ModConfig cfg = context.config();
+			boolean openDefault = cfg == null || cfg.clumpEditDefault;
+			waypointManager.setClumpOpen(paintClumpId, openDefault);
+		}
+		if (paintDirty) {
+			context.saveWaypoints();
+		}
+	}
+}

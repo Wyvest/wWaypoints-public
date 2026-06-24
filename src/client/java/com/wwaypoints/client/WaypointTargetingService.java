@@ -1,0 +1,139 @@
+package com.wwaypoints.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+public final class WaypointTargetingService {
+	private WaypointTargetingService() {
+	}
+
+	public record InteractionPosition(BlockPos pos, boolean targeted) {
+	}
+
+	public static BlockPos standingWaypointPos(Player player) {
+		if (player == null) {
+			return BlockPos.ZERO;
+		}
+		if (!player.onGround()) {
+			return player.blockPosition().below();
+		}
+		double y = player.getY();
+		if (!Double.isFinite(y)) {
+			return player.blockPosition().below();
+		}
+		int yFloor = Mth.floor(y);
+		double frac = y - (double) yFloor;
+		int placeY = frac >= 0.5 ? yFloor : (yFloor - 1);
+		return new BlockPos(Mth.floor(player.getX()), placeY, Mth.floor(player.getZ()));
+	}
+
+	public static InteractionPosition resolveInteractionPos(Minecraft client, boolean ignoreFoliageTargets) {
+		if (client == null || client.player == null) {
+			return new InteractionPosition(null, false);
+		}
+		if (client.player.isShiftKeyDown()) {
+			HitResult hit = client.hitResult;
+			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
+				BlockPos target = ((BlockHitResult) hit).getBlockPos();
+				BlockPos resolved = resolveQuickWaypointTargetPos(client, target, ignoreFoliageTargets);
+				if (resolved != null) {
+					return new InteractionPosition(resolved, true);
+				}
+			}
+		}
+		return new InteractionPosition(standingWaypointPos(client.player), false);
+	}
+
+	public static long resolveQuickWaypointHoverPosLong(Minecraft client, boolean requireTargetWhenSneaking, boolean ignoreFoliageTargets) {
+		if (client == null || client.player == null || client.level == null) {
+			return Long.MIN_VALUE;
+		}
+
+		boolean sneaking = client.player.isShiftKeyDown();
+		if (sneaking) {
+			HitResult hit = client.hitResult;
+			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
+				BlockPos target = ((BlockHitResult) hit).getBlockPos();
+				BlockPos resolved = resolveQuickWaypointTargetPos(client, target, ignoreFoliageTargets);
+				if (resolved != null) {
+					return resolved.asLong();
+				}
+			}
+			if (requireTargetWhenSneaking) {
+				return Long.MIN_VALUE;
+			}
+		}
+
+		return standingWaypointPos(client.player).asLong();
+	}
+
+	public static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos, boolean ignoreFoliageTargets) {
+		if (client == null || client.level == null || targetedPos == null) {
+			return null;
+		}
+		if (!ignoreFoliageTargets) {
+			return targetedPos;
+		}
+		if (!isFoliageBlock(client.level, targetedPos)) {
+			return targetedPos;
+		}
+
+		BlockHitResult reclip = raycastBlockCollider(client);
+		if (reclip == null || reclip.getType() != HitResult.Type.BLOCK) {
+			return null;
+		}
+		BlockPos pos = reclip.getBlockPos();
+		if (pos == null) {
+			return null;
+		}
+		if (isFoliageBlock(client.level, pos)) {
+			return null;
+		}
+		return pos;
+	}
+
+	public static boolean isFoliageBlock(Level level, BlockPos pos) {
+		if (level == null || pos == null) {
+			return false;
+		}
+		BlockState state = level.getBlockState(pos);
+		if (state == null || state.isAir()) {
+			return false;
+		}
+		if (state.getFluidState() != null && !state.getFluidState().isEmpty()) {
+			return false;
+		}
+		if (state.is(BlockTags.FLOWERS) || state.is(BlockTags.SMALL_FLOWERS)) {
+			return true;
+		}
+		if (state.getBlock() instanceof BushBlock) {
+			return true;
+		}
+		if (!state.canBeReplaced()) {
+			return false;
+		}
+		return state.getCollisionShape(level, pos).isEmpty();
+	}
+
+	private static BlockHitResult raycastBlockCollider(Minecraft client) {
+		if (client == null || client.player == null || client.level == null) {
+			return null;
+		}
+		double reach = client.player.blockInteractionRange();
+		Vec3 from = client.player.getEyePosition(1.0f);
+		Vec3 dir = client.player.getViewVector(1.0f);
+		Vec3 to = from.add(dir.x * reach, dir.y * reach, dir.z * reach);
+		ClipContext ctx = new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, client.player);
+		return client.level.clip(ctx);
+	}
+}

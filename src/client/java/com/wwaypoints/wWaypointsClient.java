@@ -25,6 +25,7 @@ import com.wwaypoints.client.WaypointColorService;
 import com.wwaypoints.client.WaypointMenuContextStore;
 import com.wwaypoints.client.WaypointDefaultsService;
 import com.wwaypoints.client.WorldBlockIconService;
+import com.wwaypoints.client.WaypointTargetingService;
 import com.wwaypoints.client.DeathWaypointService;
 import com.wwaypoints.client.DeathWaypointRuntime;
 import com.wwaypoints.client.HopliteAutoPickService;
@@ -53,20 +54,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.util.Mth;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BushBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.tags.BlockTags;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -74,7 +67,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.List;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
-import net.minecraft.world.phys.Vec3;
 
 public class wWaypointsClient implements ClientModInitializer {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
@@ -109,7 +101,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		return SystemFolderService.syncDeathsFolder(mgr, enabled, wWaypointsClient::isDeathWaypointLike);
 	}
 
-	private record InteractionPos(BlockPos pos, boolean targeted) {}
 	private record QuickCreateContainer(String folderId, String groupId) {}
 
 	private static boolean quickWaypointDown;
@@ -580,7 +571,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypointManager.applyWaypointMenuSortNow(client.player != null ? client.player.blockPosition() : null);
 		} catch (Throwable ignored) {
 		}
-		InteractionPos interaction = resolveInteractionPos(client);
+		WaypointTargetingService.InteractionPosition interaction = resolveInteractionPos(client);
 		BlockPos pos = interaction.pos();
 		Waypoint target = pos != null ? waypointManager.getWaypointAt(pos) : null;
 
@@ -1160,41 +1151,11 @@ public class wWaypointsClient implements ClientModInitializer {
 	 * while leaving thin blocks like carpet/snow unaffected.
 	 */
 	public static BlockPos standingWaypointPos(Player player) {
-		if (player == null) {
-			return BlockPos.ZERO;
-		}
-		// Only apply the rule when we're actually standing; for air/swim/fall keep the legacy "below" behavior.
-		if (!player.onGround()) {
-			return player.blockPosition().below();
-		}
-		double y = player.getY();
-		if (!Double.isFinite(y)) {
-			return player.blockPosition().below();
-		}
-		int yFloor = Mth.floor(y);
-		double frac = y - (double) yFloor;
-		int placeY = frac >= 0.5 ? yFloor : (yFloor - 1);
-		return new BlockPos(Mth.floor(player.getX()), placeY, Mth.floor(player.getZ()));
+		return WaypointTargetingService.standingWaypointPos(player);
 	}
 
-	private static InteractionPos resolveInteractionPos(Minecraft client) {
-		if (client == null || client.player == null) {
-			return new InteractionPos(null, false);
-		}
-
-		boolean useTarget = client.player.isShiftKeyDown();
-		if (useTarget) {
-			HitResult hit = client.hitResult;
-			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
-				BlockPos target = ((BlockHitResult) hit).getBlockPos();
-				BlockPos resolved = resolveQuickWaypointTargetPos(client, target);
-				if (resolved != null) {
-					return new InteractionPos(resolved, true);
-				}
-			}
-		}
-
-		return new InteractionPos(standingWaypointPos(client.player), false);
+	private static WaypointTargetingService.InteractionPosition resolveInteractionPos(Minecraft client) {
+		return WaypointTargetingService.resolveInteractionPos(client, areFoliageTargetsIgnored());
 	}
 
 	private static String iconIdForWorldBlock(BlockPos pos) {
@@ -1445,93 +1406,12 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static long resolveQuickWaypointHoverPosLong(Minecraft client, boolean requireTargetWhenSneaking) {
-		if (client == null || client.player == null || client.level == null) {
-			return Long.MIN_VALUE;
-		}
-
-		boolean sneaking = client.player.isShiftKeyDown();
-		boolean tryTarget = sneaking;
-		if (tryTarget) {
-			HitResult hit = client.hitResult;
-			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
-				BlockPos target = ((BlockHitResult) hit).getBlockPos();
-				BlockPos resolved = resolveQuickWaypointTargetPos(client, target);
-				if (resolved != null) {
-					return resolved.asLong();
-				}
-			}
-			if (requireTargetWhenSneaking) {
-				return Long.MIN_VALUE;
-			}
-		}
-
-		BlockPos pos = standingWaypointPos(client.player);
-		return pos.asLong();
-	}
-
-	private static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos) {
-		if (client == null || client.level == null || targetedPos == null) {
-			return null;
-		}
-		if (!areFoliageTargetsIgnored()) {
-			return targetedPos;
-		}
-		if (!isFoliageBlock(client.level, targetedPos)) {
-			return targetedPos;
-		}
-
-		BlockHitResult reclip = raycastBlockCollider(client);
-		if (reclip == null || reclip.getType() != HitResult.Type.BLOCK) {
-			return null;
-		}
-		BlockPos pos = reclip.getBlockPos();
-		if (pos == null) {
-			return null;
-		}
-		if (isFoliageBlock(client.level, pos)) {
-			return null;
-		}
-		return pos;
+		return WaypointTargetingService.resolveQuickWaypointHoverPosLong(client, requireTargetWhenSneaking, areFoliageTargetsIgnored());
 	}
 
 	private static boolean areFoliageTargetsIgnored() {
 		ModConfig cfg = getConfig();
 		return cfg == null || cfg.targetIgnoresFoliage == null || cfg.targetIgnoresFoliage;
-	}
-
-	private static boolean isFoliageBlock(Level level, BlockPos pos) {
-		if (level == null || pos == null) {
-			return false;
-		}
-		BlockState state = level.getBlockState(pos);
-		if (state == null || state.isAir()) {
-			return false;
-		}
-		if (state.getFluidState() != null && !state.getFluidState().isEmpty()) {
-			return false;
-		}
-		if (state.is(BlockTags.FLOWERS) || state.is(BlockTags.SMALL_FLOWERS)) {
-			return true;
-		}
-		if (state.getBlock() instanceof BushBlock) {
-			return true;
-		}
-		if (!state.canBeReplaced()) {
-			return false;
-		}
-		return state.getCollisionShape(level, pos).isEmpty();
-	}
-
-	private static BlockHitResult raycastBlockCollider(Minecraft client) {
-		if (client == null || client.player == null || client.level == null) {
-			return null;
-		}
-		double reach = client.player.blockInteractionRange();
-		Vec3 from = client.player.getEyePosition(1.0f);
-		Vec3 dir = client.player.getViewVector(1.0f);
-		Vec3 to = from.add(dir.x * reach, dir.y * reach, dir.z * reach);
-		ClipContext ctx = new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, client.player);
-		return client.level.clip(ctx);
 	}
 
 	private enum QuickWaypointTapResult {

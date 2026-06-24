@@ -173,7 +173,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
       if (this.inlineEditing) {
          this.animValue = this.value;
-         SettingsScreen.renderUiSliderInlineEdit(
+         UiSliderUtil.renderInlineEdit(
             guiGraphics,
             this.getX(),
             this.getY(),
@@ -190,7 +190,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
       } else {
          double speed = this.isHovered ? 0.55 : 0.3;
          this.animValue = Mth.lerp(speed, this.animValue, this.value);
-         SettingsScreen.renderUiSlider(
+         UiSliderUtil.renderSlider(
             guiGraphics,
             mouseX,
             mouseY,
@@ -211,7 +211,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
       if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
          return this.commitInlineEdit();
       }
-      if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
+      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
          if (doubleClick) {
             this.beginInlineEdit(String.format(Locale.ROOT, "%.2f", this.shownValue()));
          }
@@ -364,7 +364,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
          }
          if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
             this.inlineSelectionAll = false;
-            this.inlineCaret = SettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
+            this.inlineCaret = UiSliderUtil.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
             return true;
          }
          if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
@@ -400,7 +400,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
             }
             return true;
          }
-         String s = SettingsScreen.inlineNumberKeyText(key, true, this.min < 0.0F);
+         String s = UiSliderUtil.inlineNumberKeyText(key, true, this.min < 0.0F);
          if (s != null) {
             if (this.inlineSelectionAll) {
                this.inlineText = "";

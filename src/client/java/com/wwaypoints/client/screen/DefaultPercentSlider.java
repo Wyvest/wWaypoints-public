@@ -122,12 +122,12 @@ final class DefaultPercentSlider extends AbstractSliderButton {
    }
 
    private int shownDefaultPercent() {
-      return this.defaultValue != null ? SettingsScreen.clampPercent(this.defaultValue.getAsInt()) : 50;
+      return this.defaultValue != null ? UiSliderUtil.clampPercent(this.defaultValue.getAsInt()) : 50;
    }
 
    private int shownPercent() {
       int v = this.getter != null ? this.getter.getAsInt() : -1;
-      return v < 0 ? this.shownDefaultPercent() : SettingsScreen.clampPercent(v);
+      return v < 0 ? this.shownDefaultPercent() : UiSliderUtil.clampPercent(v);
    }
 
    private void resetToDefault() {
@@ -148,7 +148,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
 
    protected void applyValue() {
       int v = (int)Math.round(this.value * 100.0);
-      v = SettingsScreen.clampPercent(v);
+      v = UiSliderUtil.clampPercent(v);
       if (this.setter != null) {
          this.setter.accept(v);
       }
@@ -168,7 +168,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
       if (this.inlineEditing) {
          this.animValue = this.value;
-         SettingsScreen.renderUiSliderInlineEdit(
+         UiSliderUtil.renderInlineEdit(
             guiGraphics,
             this.getX(),
             this.getY(),
@@ -185,7 +185,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
       } else {
          double speed = this.isHovered ? 0.55 : 0.3;
          this.animValue = Mth.lerp(speed, this.animValue, this.value);
-         SettingsScreen.renderUiSlider(
+         UiSliderUtil.renderSlider(
             guiGraphics,
             mouseX,
             mouseY,
@@ -206,7 +206,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
       if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
          return this.commitInlineEdit();
       }
-      if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
+      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
          if (doubleClick) {
             this.beginInlineEdit(Integer.toString(this.shownPercent()));
          }
@@ -245,7 +245,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
                      if (s != null && !s.isBlank()) {
                         try {
                            int v = Integer.parseInt(s);
-                           v = SettingsScreen.clampPercent(v);
+                           v = UiSliderUtil.clampPercent(v);
                            if (this.setter != null) {
                               this.setter.accept(v);
                            }
@@ -297,7 +297,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
          if (s.isBlank()) {
             this.resetToDefault();
          } else {
-            int v = SettingsScreen.clampPercent(Integer.parseInt(s));
+            int v = UiSliderUtil.clampPercent(Integer.parseInt(s));
             if (this.setter != null) this.setter.accept(v);
             this.value = v / 100.0;
             this.animValue = this.value;
@@ -336,13 +336,13 @@ final class DefaultPercentSlider extends AbstractSliderButton {
          }
          if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
             this.inlineSelectionAll = false;
-            this.inlineCaret = SettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
+            this.inlineCaret = UiSliderUtil.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
             return true;
          }
          if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
             try {
                int current = this.inlineText.isBlank() ? this.shownPercent() : Integer.parseInt(this.inlineText.trim());
-               current = SettingsScreen.clampPercent(current + (key == GLFW.GLFW_KEY_UP ? 1 : -1));
+               current = UiSliderUtil.clampPercent(current + (key == GLFW.GLFW_KEY_UP ? 1 : -1));
                this.inlineText = Integer.toString(current);
                this.inlineCaret = this.inlineText.length();
                this.inlineSelectionAll = true;
@@ -371,7 +371,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
             }
             return true;
          }
-         String s = SettingsScreen.inlineNumberKeyText(key, false, false);
+         String s = UiSliderUtil.inlineNumberKeyText(key, false, false);
          if (s != null) {
             if (this.inlineSelectionAll) {
                this.inlineText = "";

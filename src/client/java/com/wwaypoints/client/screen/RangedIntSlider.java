@@ -175,7 +175,7 @@ final class RangedIntSlider extends AbstractSliderButton {
       }
       if (this.inlineEditing) {
          this.animValue = this.value;
-         SettingsScreen.renderUiSliderInlineEdit(
+         UiSliderUtil.renderInlineEdit(
             guiGraphics,
             this.getX(),
             this.getY(),
@@ -192,7 +192,7 @@ final class RangedIntSlider extends AbstractSliderButton {
       } else {
          double speed = this.isHovered ? 0.55 : 0.3;
          this.animValue = Mth.lerp(speed, this.animValue, this.value);
-         SettingsScreen.renderUiSlider(
+         UiSliderUtil.renderSlider(
             guiGraphics,
             mouseX,
             mouseY,
@@ -213,7 +213,7 @@ final class RangedIntSlider extends AbstractSliderButton {
       if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
          return this.commitInlineEdit();
       }
-      if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
+      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
          if (doubleClick) {
             int initial = this.getter != null ? this.getter.getAsInt() : this.min;
             this.beginInlineEdit(Integer.toString(initial));
@@ -341,7 +341,7 @@ final class RangedIntSlider extends AbstractSliderButton {
          }
          if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
             this.inlineSelectionAll = false;
-            this.inlineCaret = SettingsScreen.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
+            this.inlineCaret = UiSliderUtil.inlineEditMoveCaret(this.inlineText, this.inlineCaret, key);
             return true;
          }
          if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
@@ -377,7 +377,7 @@ final class RangedIntSlider extends AbstractSliderButton {
             }
             return true;
          }
-         String s = SettingsScreen.inlineNumberKeyText(key, false, this.min < 0);
+         String s = UiSliderUtil.inlineNumberKeyText(key, false, this.min < 0);
          if (s != null) {
             if (this.inlineSelectionAll) {
                this.inlineText = "";

@@ -60,7 +60,7 @@ final class WaypointScaleExponentSlider extends AbstractSliderButton {
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		double speed = this.isHovered ? 0.55 : 0.3;
 		this.animValue = Mth.lerp(speed, this.animValue, this.value);
-		SettingsScreen.renderUiSlider(
+		UiSliderUtil.renderSlider(
 			guiGraphics,
 			mouseX,
 			mouseY,

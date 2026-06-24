@@ -1805,43 +1805,7 @@ private long lastDirtyAtMs;
 		int zX = yX + coordWidth + coordGap;
 		int copyX = zX + coordWidth + coordGap;
 
-		nameField = new EditBox(this.font, nameX, y, nameW, fieldHeight, Component.literal("Name"));
-		baseNameFieldX = nameX;
-		baseNameFieldW = nameW;
-		nameField.setHint(Component.empty());
-		nameField.setSuggestion("");
-		nameField.setCentered(false);
-		nameField.setResponder(this::onNameFieldChanged);
-		addRenderableWidget(nameField);
-
-		xField = new EditBox(this.font, xX, y, coordWidth, fieldHeight, Component.empty());
-		yField = new EditBox(this.font, yX, y, coordWidth, fieldHeight, Component.empty());
-		zField = new EditBox(this.font, zX, y, coordWidth, fieldHeight, Component.empty());
-		xField.setHint(Component.empty());
-		yField.setHint(Component.empty());
-		zField.setHint(Component.empty());
-		xField.setSuggestion("");
-		yField.setSuggestion("");
-		zField.setSuggestion("");
-		xField.setCentered(true);
-		yField.setCentered(true);
-		zField.setCentered(true);
-		xField.setResponder(v -> onCoordsChanged());
-		yField.setResponder(v -> onCoordsChanged());
-		zField.setResponder(v -> onCoordsChanged());
-		addRenderableWidget(xField);
-		addRenderableWidget(yField);
-		addRenderableWidget(zField);
-		int copyBtnH = baseBtnH;
-		int copyBtnX = Math.min(copyX, detailsLeft + detailsWidth - detailsCardPad - copyBtnW);
-		int copyBtnY = y;
-		copyCoordsButton = new UiButton(copyBtnX, copyBtnY, copyBtnW, copyBtnH, Component.literal("Copy Coords"), this::copySelectedCoordsToClipboard, true);
-		addRenderableWidget(copyCoordsButton);
-		y += fieldHeight + detailsCardPad + rowGap;
-		customizeHeaderY = y + rowGap;
-
-		waypointVisibleToggle = new ToggleRowWidget(detailsLeft + detailsWidth - 118, modeHintY + 3, 112, baseBtnH, "Visible", this::isCurrentWaypointVisible, this::toggleCurrentWaypointVisible);
-		addRenderableWidget(waypointVisibleToggle);
+		y = initPrimaryEditFields(y, nameX, nameW, xX, yX, zX, coordWidth, fieldHeight, detailsCardPad, rowGap, copyX, copyBtnW, baseBtnH);
 
 		int btnH = baseBtnH;
 
@@ -2335,6 +2299,60 @@ private long lastDirtyAtMs;
 		outlineOpacityPercentField.visible = false;
 		outlineOpacityPercentField.active = false;
 		addRenderableWidget(outlineOpacityPercentField);
+	}
+
+	private int initPrimaryEditFields(
+		int y,
+		int nameX,
+		int nameW,
+		int xX,
+		int yX,
+		int zX,
+		int coordWidth,
+		int fieldHeight,
+		int detailsCardPad,
+		int rowGap,
+		int copyX,
+		int copyBtnW,
+		int baseBtnH
+	) {
+		nameField = new EditBox(this.font, nameX, y, nameW, fieldHeight, Component.literal("Name"));
+		baseNameFieldX = nameX;
+		baseNameFieldW = nameW;
+		nameField.setHint(Component.empty());
+		nameField.setSuggestion("");
+		nameField.setCentered(false);
+		nameField.setResponder(this::onNameFieldChanged);
+		addRenderableWidget(nameField);
+
+		xField = new EditBox(this.font, xX, y, coordWidth, fieldHeight, Component.empty());
+		yField = new EditBox(this.font, yX, y, coordWidth, fieldHeight, Component.empty());
+		zField = new EditBox(this.font, zX, y, coordWidth, fieldHeight, Component.empty());
+		xField.setHint(Component.empty());
+		yField.setHint(Component.empty());
+		zField.setHint(Component.empty());
+		xField.setSuggestion("");
+		yField.setSuggestion("");
+		zField.setSuggestion("");
+		xField.setCentered(true);
+		yField.setCentered(true);
+		zField.setCentered(true);
+		xField.setResponder(v -> onCoordsChanged());
+		yField.setResponder(v -> onCoordsChanged());
+		zField.setResponder(v -> onCoordsChanged());
+		addRenderableWidget(xField);
+		addRenderableWidget(yField);
+		addRenderableWidget(zField);
+
+		int copyBtnX = Math.min(copyX, detailsLeft + detailsWidth - detailsCardPad - copyBtnW);
+		copyCoordsButton = new UiButton(copyBtnX, y, copyBtnW, baseBtnH, Component.literal("Copy Coords"), this::copySelectedCoordsToClipboard, true);
+		addRenderableWidget(copyCoordsButton);
+		y += fieldHeight + detailsCardPad + rowGap;
+		customizeHeaderY = y + rowGap;
+
+		waypointVisibleToggle = new ToggleRowWidget(detailsLeft + detailsWidth - 118, modeHintY + 3, 112, baseBtnH, "Visible", this::isCurrentWaypointVisible, this::toggleCurrentWaypointVisible);
+		addRenderableWidget(waypointVisibleToggle);
+		return y;
 	}
 
 	private void onNameFieldChanged(String value) {

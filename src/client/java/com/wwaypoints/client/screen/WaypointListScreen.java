@@ -10643,12 +10643,9 @@ private long lastDirtyAtMs;
 		int labelW = Math.max(120, (detailsScrollWidth - colGap) / 2);
 		int blockX = labelX + labelW + colGap;
 		int blockW = Math.max(120, detailsScrollWidth - labelW - colGap);
-		int labelY = detailsScrollTop;
-		int blockY = detailsScrollTop;
 		int gap = Math.max(0, settingsRowGap);
 		int rowInset = 14;
 		int rowGap = Math.max(12, gap + 4);
-		boolean groupEditor = groupEditorActive();
 		boolean wideEditor = wideCollectionEditorActive();
 		int labelActionButtonW = Math.min(132, Math.max(112, labelW / 4 + 8));
 		int blockBrowseButtonW = Math.min(92, Math.max(70, labelW / 4));
@@ -10661,15 +10658,19 @@ private long lastDirtyAtMs;
 				labelW - rowInset - blockPreviewW - rowGap * 2 - blockBrowseButtonW - rowRightPad
 			)
 		));
-		int colorRowY = 0;
-		boolean colorRowPlaced = false;
 		boolean folderEditor = folderEditorActive();
 		boolean commonBulkEditor = commonBulkFieldsEditorActive();
 		boolean folderLikeColorEditor = folderEditor || commonBulkEditor;
+		DetailsLayoutMetrics metrics = new DetailsLayoutMetrics(
+			labelX, labelW, blockX, blockW, gap, rowInset, rowGap,
+			labelActionButtonW, blockBrowseButtonW, blockPreviewW, commonDropdownW,
+			wideEditor, commonBulkEditor, folderLikeColorEditor
+		);
+		DetailsLayoutCursor cursor = new DetailsLayoutCursor(detailsScrollTop, detailsScrollTop, false);
 		if (folderLikeColorEditor && colorEyedropperButton != null && detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)) {
 			hsvSquareX = nameField != null ? nameField.getX() : detailsLeft + 10;
 			hsvSquareY = nameField != null ? nameField.getY() + nameField.getHeight() + Math.max(10, gap + 4) : detailsTop + 42;
-			colorRowPlaced = true;
+			cursor.colorRowPlaced = true;
 		}
 		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
 			boolean desiredVisible = detailsScrollDesiredVisible.getOrDefault(widget, widget.visible);
@@ -10693,137 +10694,8 @@ private long lastDirtyAtMs;
 					continue;
 				}
 			}
-			if (widget == colorCaptionWidget) {
-				int captionInset = 14;
-				widget.setX(labelX + captionInset);
-				widget.setWidth(Math.max(0, labelW - captionInset * 2));
-				detailsScrollBaseY.put(widget, labelY);
-				labelY += widget.getHeight() + 5;
-				if (!colorRowPlaced && hsvSquareSize > 0) {
-					hsvSquareX = labelX + captionInset;
-					hsvSquareY = labelY;
-					labelY += colorSwatchSize() + Math.max(14, gap + 2);
-					colorRowPlaced = true;
-				}
-				continue;
-			}
-			if (wideEditor && !commonBulkEditor && (widget == presetCaptionWidget || widget == iconTypeCaptionWidget) && !colorRowPlaced
-				&& colorEyedropperButton != null && detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)
-				&& hsvSquareSize > 0) {
-				hsvSquareX = labelX + rowInset;
-				hsvSquareY = labelY;
-				labelY += colorSwatchSize() + Math.max(14, gap + 2);
-				colorRowPlaced = true;
-			}
-			if (widget == presetCaptionWidget || widget == iconTypeCaptionWidget || widget == blockIconCaptionWidget) {
-				int captionInset = 14;
-				widget.setX(labelX + captionInset);
-				widget.setWidth(Math.max(0, labelW - captionInset * 2));
-				detailsScrollBaseY.put(widget, labelY);
-				labelY += widget.getHeight() + 5;
-				continue;
-			}
-			if (widget == labelIconValueButton
-				&& ((blockIconDropdown != null && detailsScrollDesiredVisible.getOrDefault(blockIconDropdown, blockIconDropdown.visible))
-					|| (customIconDropdown != null && detailsScrollDesiredVisible.getOrDefault(customIconDropdown, customIconDropdown.visible)))) {
-				continue;
-			}
-			if (widget == labelCustomizeButton) {
-				continue;
-			}
-			if (widget == labelHeaderWidget && labelToggleRow != null && detailsScrollDesiredVisible.getOrDefault(labelToggleRow, labelToggleRow.visible)) {
-				widget.setX(labelX);
-				widget.setWidth(wideEditor ? detailsScrollWidth : labelW);
-				labelToggleRow.setX(labelX + (wideEditor ? detailsScrollWidth : labelW) - 49);
-				labelToggleRow.setWidth(44);
-				detailsScrollBaseY.put(labelHeaderWidget, labelY);
-				detailsScrollBaseY.put(labelToggleRow, labelY);
-				labelY += widget.getHeight() + gap;
-				continue;
-			}
-			if (widget == blockHeaderWidget && blockToggleRow != null && detailsScrollDesiredVisible.getOrDefault(blockToggleRow, blockToggleRow.visible)) {
-				widget.setX(blockX);
-				widget.setWidth(blockW);
-				blockToggleRow.setX(blockX + blockW - 49);
-				blockToggleRow.setWidth(44);
-				detailsScrollBaseY.put(blockHeaderWidget, blockY);
-				detailsScrollBaseY.put(blockToggleRow, blockY);
-				blockY += widget.getHeight() + gap;
-				continue;
-			}
-			if (widget == labelPresetDropdown && managePresetsButton != null && detailsScrollDesiredVisible.getOrDefault(managePresetsButton, managePresetsButton.visible)) {
-				labelPresetDropdown.setX(labelX + rowInset);
-				labelPresetDropdown.setWidth(commonDropdownW);
-				managePresetsButton.setX(labelX + rowInset + commonDropdownW + rowGap);
-				managePresetsButton.setWidth(labelActionButtonW);
-				detailsScrollBaseY.put(labelPresetDropdown, labelY);
-				detailsScrollBaseY.put(managePresetsButton, labelY);
-				labelY += widget.getHeight() + gap;
-				continue;
-			}
-			if ((widget == blockIconDropdown || widget == customIconDropdown) && labelIconValueButton != null && detailsScrollDesiredVisible.getOrDefault(labelIconValueButton, labelIconValueButton.visible)) {
-				widget.setX(labelX + rowInset + blockPreviewW + rowGap);
-				widget.setWidth(commonDropdownW);
-				labelIconValueButton.setX(labelX + rowInset + blockPreviewW + rowGap + commonDropdownW + rowGap);
-				labelIconValueButton.setWidth(blockBrowseButtonW);
-				detailsScrollBaseY.put(widget, labelY);
-				detailsScrollBaseY.put(labelIconValueButton, labelY);
-				labelY += widget.getHeight() + gap;
-				continue;
-			}
-			if (widget == initialIconPreviewAnchor) {
-				widget.setX(labelX + rowInset + blockPreviewW + rowGap);
-				widget.setWidth(commonDropdownW);
-				detailsScrollBaseY.put(widget, labelY);
-				labelY += widget.getHeight() + gap;
-				continue;
-			}
-			if (widget == labelIconTypeDropdown) {
-				widget.setX(labelX + rowInset);
-				widget.setWidth(commonDropdownW);
-				detailsScrollBaseY.put(widget, labelY);
-				labelY += widget.getHeight() + gap;
-				continue;
-			}
-			DetailsColumn col = detailsScrollColumns.getOrDefault(widget, DetailsColumn.LABEL);
-			if (col == DetailsColumn.BLOCK) {
-				widget.setX(blockX);
-				widget.setWidth(blockW);
-				detailsScrollBaseY.put(widget, blockY);
-				blockY += widget.getHeight() + gap;
-			} else if (col == DetailsColumn.FULL) {
-				int y = Math.max(blockY, labelY);
-				int rowX = detailsScrollLeft + 10;
-				int rowW = Math.max(0, detailsScrollWidth - 20);
-				widget.setX(rowX);
-				widget.setWidth(rowW);
-				if (widget == openClumpToggleButton) {
-					y = advancedPanelTop() + 34;
-				}
-				if (widget == groupCollapseDistanceSlider) {
-					y = advancedPanelTop() + 34;
-					int labelSpace = Math.min(260, Math.max(160, rowW / 3));
-					int sliderX = rowX + labelSpace;
-					widget.setX(sliderX);
-					widget.setWidth(Math.max(120, rowW - labelSpace));
-				}
-				if (widget == lockedToggleRow) {
-					y = advancedPanelTop() + 34;
-					if (openClumpToggleButton != null && detailsScrollDesiredVisible.getOrDefault(openClumpToggleButton, openClumpToggleButton.visible)) {
-						y += openClumpToggleButton.getHeight() + Math.max(6, gap);
-					}
-					if (groupCollapseDistanceSlider != null && detailsScrollDesiredVisible.getOrDefault(groupCollapseDistanceSlider, groupCollapseDistanceSlider.visible)) {
-						y += groupCollapseDistanceSlider.getHeight() + Math.max(6, gap);
-					}
-				}
-				detailsScrollBaseY.put(widget, y);
-				blockY = y + widget.getHeight() + gap;
-				labelY = blockY;
-			} else {
-				widget.setX(labelX);
-				widget.setWidth(labelW);
-				detailsScrollBaseY.put(widget, labelY);
-				labelY += widget.getHeight() + gap;
+			if (!layoutSpecialDetailsWidget(widget, metrics, cursor)) {
+				layoutGenericDetailsWidget(widget, metrics, cursor);
 			}
 		}
 		if (labelCustomizeButton != null && detailsScrollDesiredVisible.getOrDefault(labelCustomizeButton, labelCustomizeButton.visible)) {
@@ -10847,16 +10719,225 @@ private long lastDirtyAtMs;
 			labelCustomizeButton.setWidth(editorW);
 			detailsScrollBaseY.put(labelCustomizeButton, editorY);
 			if (wideEditor) {
-				blockY = Math.max(blockY, editorY + labelCustomizeButton.getHeight() + gap);
+				cursor.blockY = Math.max(cursor.blockY, editorY + labelCustomizeButton.getHeight() + gap);
 			} else {
-				labelY = Math.max(labelY, editorY + labelCustomizeButton.getHeight() + gap);
+				cursor.labelY = Math.max(cursor.labelY, editorY + labelCustomizeButton.getHeight() + gap);
 			}
 		}
-		int yEnd = Math.max(blockY, labelY);
+		int yEnd = Math.max(cursor.blockY, cursor.labelY);
 		detailsScrollContentHeight = Math.max(0, yEnd - gap - detailsScrollTop);
 		double maxScroll = Math.max(0.0, detailsScrollContentHeight - (detailsScrollBottom - detailsScrollTop));
 		detailsScroll = clamp(detailsScroll, 0.0, maxScroll);
 		updateDetailsScrollPositions();
+	}
+
+	private boolean layoutSpecialDetailsWidget(
+		AbstractWidget widget,
+		DetailsLayoutMetrics metrics,
+		DetailsLayoutCursor cursor
+	) {
+		if (widget == colorCaptionWidget) {
+			layoutDetailsCaption(widget, metrics, cursor);
+			if (!cursor.colorRowPlaced && hsvSquareSize > 0) {
+				hsvSquareX = metrics.labelX + 14;
+				hsvSquareY = cursor.labelY;
+				cursor.labelY += colorSwatchSize() + Math.max(14, metrics.gap + 2);
+				cursor.colorRowPlaced = true;
+			}
+			return true;
+		}
+		if (metrics.wideEditor
+			&& !metrics.commonBulkEditor
+			&& (widget == presetCaptionWidget || widget == iconTypeCaptionWidget)
+			&& !cursor.colorRowPlaced
+			&& colorEyedropperButton != null
+			&& detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)
+			&& hsvSquareSize > 0) {
+			hsvSquareX = metrics.labelX + metrics.rowInset;
+			hsvSquareY = cursor.labelY;
+			cursor.labelY += colorSwatchSize() + Math.max(14, metrics.gap + 2);
+			cursor.colorRowPlaced = true;
+		}
+		if (widget == presetCaptionWidget || widget == iconTypeCaptionWidget || widget == blockIconCaptionWidget) {
+			layoutDetailsCaption(widget, metrics, cursor);
+			return true;
+		}
+		if (widget == labelIconValueButton && visibleBlockOrCustomIconDropdown()) {
+			return true;
+		}
+		if (widget == labelCustomizeButton) {
+			return true;
+		}
+		if (widget == labelHeaderWidget && labelToggleRow != null && isDesiredVisible(labelToggleRow)) {
+			int width = metrics.wideEditor ? detailsScrollWidth : metrics.labelW;
+			widget.setX(metrics.labelX);
+			widget.setWidth(width);
+			labelToggleRow.setX(metrics.labelX + width - 49);
+			labelToggleRow.setWidth(44);
+			detailsScrollBaseY.put(labelHeaderWidget, cursor.labelY);
+			detailsScrollBaseY.put(labelToggleRow, cursor.labelY);
+			cursor.labelY += widget.getHeight() + metrics.gap;
+			return true;
+		}
+		if (widget == blockHeaderWidget && blockToggleRow != null && isDesiredVisible(blockToggleRow)) {
+			widget.setX(metrics.blockX);
+			widget.setWidth(metrics.blockW);
+			blockToggleRow.setX(metrics.blockX + metrics.blockW - 49);
+			blockToggleRow.setWidth(44);
+			detailsScrollBaseY.put(blockHeaderWidget, cursor.blockY);
+			detailsScrollBaseY.put(blockToggleRow, cursor.blockY);
+			cursor.blockY += widget.getHeight() + metrics.gap;
+			return true;
+		}
+		if (widget == labelPresetDropdown && managePresetsButton != null && isDesiredVisible(managePresetsButton)) {
+			layoutDropdownWithButton(widget, managePresetsButton, metrics, cursor, 0, metrics.labelActionButtonW);
+			return true;
+		}
+		if ((widget == blockIconDropdown || widget == customIconDropdown)
+			&& labelIconValueButton != null
+			&& isDesiredVisible(labelIconValueButton)) {
+			layoutDropdownWithButton(widget, labelIconValueButton, metrics, cursor, metrics.blockPreviewW + metrics.rowGap, metrics.blockBrowseButtonW);
+			return true;
+		}
+		if (widget == initialIconPreviewAnchor) {
+			widget.setX(metrics.labelX + metrics.rowInset + metrics.blockPreviewW + metrics.rowGap);
+			widget.setWidth(metrics.commonDropdownW);
+			detailsScrollBaseY.put(widget, cursor.labelY);
+			cursor.labelY += widget.getHeight() + metrics.gap;
+			return true;
+		}
+		if (widget == labelIconTypeDropdown) {
+			widget.setX(metrics.labelX + metrics.rowInset);
+			widget.setWidth(metrics.commonDropdownW);
+			detailsScrollBaseY.put(widget, cursor.labelY);
+			cursor.labelY += widget.getHeight() + metrics.gap;
+			return true;
+		}
+		return false;
+	}
+
+	private void layoutDetailsCaption(AbstractWidget widget, DetailsLayoutMetrics metrics, DetailsLayoutCursor cursor) {
+		int inset = 14;
+		widget.setX(metrics.labelX + inset);
+		widget.setWidth(Math.max(0, metrics.labelW - inset * 2));
+		detailsScrollBaseY.put(widget, cursor.labelY);
+		cursor.labelY += widget.getHeight() + 5;
+	}
+
+	private boolean visibleBlockOrCustomIconDropdown() {
+		return (blockIconDropdown != null && isDesiredVisible(blockIconDropdown))
+			|| (customIconDropdown != null && isDesiredVisible(customIconDropdown));
+	}
+
+	private boolean isDesiredVisible(AbstractWidget widget) {
+		return detailsScrollDesiredVisible.getOrDefault(widget, widget.visible);
+	}
+
+	private void layoutDropdownWithButton(
+		AbstractWidget dropdown,
+		AbstractWidget button,
+		DetailsLayoutMetrics metrics,
+		DetailsLayoutCursor cursor,
+		int leadingWidth,
+		int buttonWidth
+	) {
+		int dropdownX = metrics.labelX + metrics.rowInset + leadingWidth;
+		dropdown.setX(dropdownX);
+		dropdown.setWidth(metrics.commonDropdownW);
+		button.setX(dropdownX + metrics.commonDropdownW + metrics.rowGap);
+		button.setWidth(buttonWidth);
+		detailsScrollBaseY.put(dropdown, cursor.labelY);
+		detailsScrollBaseY.put(button, cursor.labelY);
+		cursor.labelY += dropdown.getHeight() + metrics.gap;
+	}
+
+	private void layoutGenericDetailsWidget(
+		AbstractWidget widget,
+		DetailsLayoutMetrics metrics,
+		DetailsLayoutCursor cursor
+	) {
+		DetailsColumn column = detailsScrollColumns.getOrDefault(widget, DetailsColumn.LABEL);
+		if (column == DetailsColumn.BLOCK) {
+			widget.setX(metrics.blockX);
+			widget.setWidth(metrics.blockW);
+			detailsScrollBaseY.put(widget, cursor.blockY);
+			cursor.blockY += widget.getHeight() + metrics.gap;
+			return;
+		}
+		if (column == DetailsColumn.FULL) {
+			layoutFullWidthDetailsWidget(widget, metrics, cursor);
+			return;
+		}
+		widget.setX(metrics.labelX);
+		widget.setWidth(metrics.labelW);
+		detailsScrollBaseY.put(widget, cursor.labelY);
+		cursor.labelY += widget.getHeight() + metrics.gap;
+	}
+
+	private void layoutFullWidthDetailsWidget(
+		AbstractWidget widget,
+		DetailsLayoutMetrics metrics,
+		DetailsLayoutCursor cursor
+	) {
+		int y = Math.max(cursor.blockY, cursor.labelY);
+		int rowX = detailsScrollLeft + 10;
+		int rowW = Math.max(0, detailsScrollWidth - 20);
+		widget.setX(rowX);
+		widget.setWidth(rowW);
+		if (widget == openClumpToggleButton) {
+			y = advancedPanelTop() + 34;
+		} else if (widget == groupCollapseDistanceSlider) {
+			y = advancedPanelTop() + 34;
+			int labelSpace = Math.min(260, Math.max(160, rowW / 3));
+			widget.setX(rowX + labelSpace);
+			widget.setWidth(Math.max(120, rowW - labelSpace));
+		} else if (widget == lockedToggleRow) {
+			y = lockedToggleRowY(metrics.gap);
+		}
+		detailsScrollBaseY.put(widget, y);
+		cursor.blockY = y + widget.getHeight() + metrics.gap;
+		cursor.labelY = cursor.blockY;
+	}
+
+	private int lockedToggleRowY(int gap) {
+		int y = advancedPanelTop() + 34;
+		if (openClumpToggleButton != null && isDesiredVisible(openClumpToggleButton)) {
+			y += openClumpToggleButton.getHeight() + Math.max(6, gap);
+		}
+		if (groupCollapseDistanceSlider != null && isDesiredVisible(groupCollapseDistanceSlider)) {
+			y += groupCollapseDistanceSlider.getHeight() + Math.max(6, gap);
+		}
+		return y;
+	}
+
+	private record DetailsLayoutMetrics(
+		int labelX,
+		int labelW,
+		int blockX,
+		int blockW,
+		int gap,
+		int rowInset,
+		int rowGap,
+		int labelActionButtonW,
+		int blockBrowseButtonW,
+		int blockPreviewW,
+		int commonDropdownW,
+		boolean wideEditor,
+		boolean commonBulkEditor,
+		boolean folderLikeColorEditor
+	) {
+	}
+
+	private static final class DetailsLayoutCursor {
+		int labelY;
+		int blockY;
+		boolean colorRowPlaced;
+
+		DetailsLayoutCursor(int labelY, int blockY, boolean colorRowPlaced) {
+			this.labelY = labelY;
+			this.blockY = blockY;
+			this.colorRowPlaced = colorRowPlaced;
+		}
 	}
 
 	private void updateDetailsScrollPositions() {

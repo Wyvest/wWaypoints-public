@@ -4294,7 +4294,7 @@ private long lastDirtyAtMs;
 		pushUndoState();
 
 		var mgr = wWaypointsClient.waypointManager;
-		ClipboardImportBatch batch = prepareClipboardImport(parsed, mgr);
+		ClipboardImportBatch batch = WaypointClipboardImportService.prepareBatch(parsed, mgr);
 		if (batch.imported.isEmpty()) {
 			if (batch.skippedOverlapCount > 0) {
 				showOverlapSkippedToast(batch.skippedOverlapCount);
@@ -4302,165 +4302,11 @@ private long lastDirtyAtMs;
 			return 0;
 		}
 
-		copyClipboardContainerData(parsed, batch);
-		removeUnsupportedNestedContainers(batch);
 		mgr.replaceAll(batch.newWaypoints, batch.newClumps, batch.newGroups, batch.newFolders);
 		attachImportedWaypointsToActiveScope(mgr, batch.imported);
 		removePendingCutSourcesIfNeeded(mgr, applyCut);
 		finishClipboardImport(batch);
 		return batch.imported.size();
-	}
-
-	private ClipboardImportBatch prepareClipboardImport(WaypointClipboard.Parsed parsed, com.wwaypoints.client.WaypointManager mgr) {
-		ClipboardImportBatch batch = new ClipboardImportBatch(mgr);
-		java.util.Set<String> occupiedKeys = occupiedClipboardPositionKeys(batch.newWaypoints);
-		for (Waypoint source : parsed.waypoints()) {
-			if (source == null || source.getId() == null) {
-				continue;
-			}
-			if (isPositionedWaypoint(source) && !occupiedKeys.add(clipboardPositionKey(source))) {
-				batch.skippedOverlapCount++;
-				continue;
-			}
-			batch.idMap.put(source.getId(), java.util.UUID.randomUUID().toString());
-		}
-		for (Waypoint source : parsed.waypoints()) {
-			if (source == null || source.getId() == null) {
-				continue;
-			}
-			String newId = batch.idMap.get(source.getId());
-			Waypoint copy = newId != null ? WaypointDimensionCopyService.copyWaypointWithNewId(source, newId) : null;
-			if (copy == null) {
-				continue;
-			}
-			batch.newWaypointById.put(newId, copy);
-			batch.imported.add(copy);
-			batch.newWaypoints.add(copy);
-		}
-		return batch;
-	}
-
-	private static java.util.Set<String> occupiedClipboardPositionKeys(List<Waypoint> waypoints) {
-		java.util.Set<String> keys = new java.util.HashSet<>();
-		for (Waypoint waypoint : waypoints) {
-			if (isPositionedWaypoint(waypoint)) {
-				keys.add(clipboardPositionKey(waypoint));
-			}
-		}
-		return keys;
-	}
-
-	private static boolean isPositionedWaypoint(Waypoint waypoint) {
-		return waypoint != null
-			&& (waypoint.getType() == Waypoint.Type.NORMAL || waypoint.getType() == Waypoint.Type.CLUMP);
-	}
-
-	private static String clipboardPositionKey(Waypoint waypoint) {
-		return waypoint.getType() + "|" + waypoint.getX() + "|" + waypoint.getY() + "|" + waypoint.getZ();
-	}
-
-	private void copyClipboardContainerData(WaypointClipboard.Parsed parsed, ClipboardImportBatch batch) {
-		for (Waypoint source : parsed.waypoints()) {
-			if (source == null || source.getId() == null) {
-				continue;
-			}
-			String newId = batch.idMap.get(source.getId());
-			if (newId == null) {
-				continue;
-			}
-			switch (source.getType()) {
-				case CLUMP -> copyClipboardClump(parsed, batch, source, newId);
-				case GROUP -> batch.newGroups.put(newId, copyClipboardGroup(parsed, batch.idMap, source, newId));
-				case FOLDER -> batch.newFolders.put(newId, copyClipboardFolder(parsed, batch.idMap, source, newId));
-				default -> {
-				}
-			}
-		}
-	}
-
-	private static void copyClipboardClump(WaypointClipboard.Parsed parsed, ClipboardImportBatch batch, Waypoint source, String newId) {
-		com.wwaypoints.client.ClumpData sourceClump = parsed.clumpsById() != null ? parsed.clumpsById().get(source.getId()) : null;
-		com.wwaypoints.client.ClumpData copy = new com.wwaypoints.client.ClumpData(newId);
-		if (sourceClump == null) {
-			copy.setOpen(true);
-		} else {
-			copy.setOpen(sourceClump.isOpen());
-			for (com.wwaypoints.client.ClumpData.Member member : sourceClump.getMembersByPos().values()) {
-				if (member == null || member.pos() == null) {
-					continue;
-				}
-				BlockPos position = new BlockPos(member.pos().getX(), member.pos().getY(), member.pos().getZ());
-				copy.putMember(new com.wwaypoints.client.ClumpData.Member(position, member.name(), member.color(), member.iconId()));
-			}
-		}
-		Waypoint copiedWaypoint = batch.newWaypointById.get(newId);
-		if (copiedWaypoint != null) {
-			copy.setAllColor(copiedWaypoint.getColor());
-			copy.setAllIcon(copiedWaypoint.getIconId());
-		}
-		batch.newClumps.put(newId, copy);
-	}
-
-	private static GroupData copyClipboardGroup(
-		WaypointClipboard.Parsed parsed,
-		java.util.Map<String, String> idMap,
-		Waypoint source,
-		String newId
-	) {
-		GroupData copy = new GroupData(newId);
-		GroupData sourceGroup = parsed.groupsById() != null ? parsed.groupsById().get(source.getId()) : null;
-		copyMappedMembers(sourceGroup != null ? sourceGroup.getMemberIds() : List.of(), idMap, copy::addMember);
-		return copy;
-	}
-
-	private static FolderData copyClipboardFolder(
-		WaypointClipboard.Parsed parsed,
-		java.util.Map<String, String> idMap,
-		Waypoint source,
-		String newId
-	) {
-		FolderData copy = new FolderData(newId);
-		FolderData sourceFolder = parsed.foldersById() != null ? parsed.foldersById().get(source.getId()) : null;
-		copyMappedMembers(sourceFolder != null ? sourceFolder.getMemberIds() : List.of(), idMap, copy::addMember);
-		return copy;
-	}
-
-	private static void copyMappedMembers(
-		List<String> sourceIds,
-		java.util.Map<String, String> idMap,
-		java.util.function.Predicate<String> addMember
-	) {
-		for (String sourceId : sourceIds) {
-			String mapped = sourceId != null ? idMap.get(sourceId) : null;
-			if (mapped != null && !mapped.isBlank()) {
-				addMember.test(mapped);
-			}
-		}
-	}
-
-	private static void removeUnsupportedNestedContainers(ClipboardImportBatch batch) {
-		for (GroupData group : batch.newGroups.values()) {
-			if (group == null) {
-				continue;
-			}
-			for (String memberId : new java.util.ArrayList<>(group.getMemberIds())) {
-				Waypoint member = batch.newWaypointById.get(memberId);
-				if (member != null && (member.getType() == Waypoint.Type.GROUP || member.getType() == Waypoint.Type.FOLDER)) {
-					group.removeMember(memberId);
-				}
-			}
-		}
-		for (FolderData folder : batch.newFolders.values()) {
-			if (folder == null) {
-				continue;
-			}
-			for (String memberId : new java.util.ArrayList<>(folder.getMemberIds())) {
-				Waypoint member = batch.newWaypointById.get(memberId);
-				if (member != null && member.getType() == Waypoint.Type.FOLDER) {
-					folder.removeMember(memberId);
-				}
-			}
-		}
 	}
 
 	private void attachImportedWaypointsToActiveScope(

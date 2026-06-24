@@ -293,6 +293,11 @@ class WaypointLabelPresetServiceTest {
 		presetComposition.icon.source = IconElement.Source.BLOCK;
 		LabelPreset preset = new LabelPreset("preset", "Preset", null, presetComposition, new LabelGlobals());
 
+		assertSame(waypointIcon, WaypointLabelPresetService.currentQuickIconElement(waypointIcon, draft, preset));
+		assertSame(draft.icon, WaypointLabelPresetService.currentQuickIconElement(null, draft, preset));
+		assertSame(presetComposition.icon, WaypointLabelPresetService.currentQuickIconElement(null, null, preset));
+		assertNull(WaypointLabelPresetService.currentQuickIconElement(null, null, null));
+
 		assertEquals(IconElement.Source.BLOCK, WaypointLabelPresetService.currentQuickIconSource(waypointIcon, draft, preset));
 		assertEquals(IconElement.Source.FIRST_LETTER, WaypointLabelPresetService.currentQuickIconSource(null, draft, preset));
 		assertEquals(IconElement.Source.BLOCK, WaypointLabelPresetService.currentQuickIconSource(null, null, preset));

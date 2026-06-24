@@ -254,14 +254,18 @@ public final class WaypointLabelPresetService {
 	}
 
 	public static IconElement.Source currentQuickIconSource(IconElement waypointIcon, LabelComposition draftComposition, LabelPreset preset) {
-		IconElement icon = waypointIcon;
-		if (icon == null) {
-			icon = draftComposition != null ? draftComposition.icon : null;
+		return iconSourceOrDefault(currentQuickIconElement(waypointIcon, draftComposition, preset));
+	}
+
+	public static IconElement currentQuickIconElement(IconElement waypointIcon, LabelComposition draftComposition, LabelPreset preset) {
+		if (waypointIcon != null) {
+			return waypointIcon;
 		}
-		if (icon == null) {
-			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
+		IconElement draftIcon = draftComposition != null ? draftComposition.icon : null;
+		if (draftIcon != null) {
+			return draftIcon;
 		}
-		return iconSourceOrDefault(icon);
+		return preset != null && preset.composition != null ? preset.composition.icon : null;
 	}
 
 	public static List<IconElement.Source> bulkIconSources(List<Waypoint> bulkSelection, Function<Waypoint, IconElement> iconResolver) {

@@ -6530,16 +6530,11 @@ private long lastDirtyAtMs;
 
 	private IconElement currentQuickBlockIconElement() {
 		Waypoint waypoint = singleDisplayedStyleTarget();
-		IconElement icon = waypoint != null ? effectiveIconElement(waypoint) : null;
-		if (icon == null && selected == null) {
-			LabelComposition draft = createDraftComposition();
-			icon = draft != null ? draft.icon : null;
-		}
-		if (icon == null) {
-			LabelPreset preset = currentSourcePreset();
-			icon = preset != null && preset.composition != null ? preset.composition.icon : null;
-		}
-		return icon;
+		return WaypointLabelPresetService.currentQuickIconElement(
+			waypoint != null ? effectiveIconElement(waypoint) : null,
+			waypoint == null && selected == null ? createDraftComposition() : null,
+			currentSourcePreset()
+		);
 	}
 
 	private List<String> pinnedCustomIconValues() {

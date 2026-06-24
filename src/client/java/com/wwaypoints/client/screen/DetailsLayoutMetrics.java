@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 final class DetailsLayoutMetrics {
 	final int labelX;
+	final int detailsWidth;
 	final int labelW;
 	final int blockX;
 	final int blockW;
@@ -46,7 +47,7 @@ final class DetailsLayoutMetrics {
 		));
 		boolean folderLikeColorEditor = folderEditor || commonBulkEditor;
 		return new DetailsLayoutMetrics(
-			labelX, labelW, blockX, blockW, gap, rowInset, rowGap,
+			labelX, detailsScrollWidth, labelW, blockX, blockW, gap, rowInset, rowGap,
 			labelActionButtonW, blockBrowseButtonW, blockPreviewW, commonDropdownW,
 			wideEditor, commonBulkEditor, folderLikeColorEditor
 		);
@@ -72,8 +73,21 @@ final class DetailsLayoutMetrics {
 		return dropdownX(this.blockPreviewW + this.rowGap);
 	}
 
+	int fullRowX() {
+		return this.labelX + 10;
+	}
+
+	int fullRowWidth() {
+		return Math.max(0, this.detailsWidth - 20);
+	}
+
+	int fullRowLabelSpace() {
+		return Math.min(260, Math.max(160, fullRowWidth() / 3));
+	}
+
 	DetailsLayoutMetrics(
 		int labelX,
+		int detailsWidth,
 		int labelW,
 		int blockX,
 		int blockW,
@@ -89,6 +103,7 @@ final class DetailsLayoutMetrics {
 		boolean folderLikeColorEditor
 	) {
 		this.labelX = labelX;
+		this.detailsWidth = detailsWidth;
 		this.labelW = labelW;
 		this.blockX = blockX;
 		this.blockW = blockW;

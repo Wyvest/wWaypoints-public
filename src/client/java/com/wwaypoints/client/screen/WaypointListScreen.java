@@ -9900,15 +9900,15 @@ private long lastDirtyAtMs;
 		DetailsLayoutCursor cursor
 	) {
 		int y = Math.max(cursor.blockY, cursor.labelY);
-		int rowX = detailsScrollLeft + 10;
-		int rowW = Math.max(0, detailsScrollWidth - 20);
+		int rowX = metrics.fullRowX();
+		int rowW = metrics.fullRowWidth();
 		widget.setX(rowX);
 		widget.setWidth(rowW);
 		if (widget == openClumpToggleButton) {
 			y = advancedPanelTop() + 34;
 		} else if (widget == groupCollapseDistanceSlider) {
 			y = advancedPanelTop() + 34;
-			int labelSpace = Math.min(260, Math.max(160, rowW / 3));
+			int labelSpace = metrics.fullRowLabelSpace();
 			widget.setX(rowX + labelSpace);
 			widget.setWidth(Math.max(120, rowW - labelSpace));
 		} else if (widget == lockedToggleRow) {

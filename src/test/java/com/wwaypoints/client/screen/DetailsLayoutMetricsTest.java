@@ -12,6 +12,7 @@ class DetailsLayoutMetricsTest {
 		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 500, 8, 22, false, false, false);
 
 		assertEquals(20, metrics.labelX);
+		assertEquals(500, metrics.detailsWidth);
 		assertEquals(245, metrics.labelW);
 		assertEquals(275, metrics.blockX);
 		assertEquals(245, metrics.blockW);
@@ -38,6 +39,15 @@ class DetailsLayoutMetricsTest {
 		assertEquals(139, metrics.dropdownButtonX(0));
 		assertEquals(173, metrics.dropdownButtonX(34));
 		assertEquals(68, metrics.initialIconPreviewX());
+	}
+
+	@Test
+	void derivesFullWidthRowMetricsFromPanelWidth() {
+		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 500, 8, 22, false, false, false);
+
+		assertEquals(30, metrics.fullRowX());
+		assertEquals(480, metrics.fullRowWidth());
+		assertEquals(160, metrics.fullRowLabelSpace());
 	}
 
 	@Test

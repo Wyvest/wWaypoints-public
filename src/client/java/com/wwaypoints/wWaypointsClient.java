@@ -19,6 +19,7 @@ import com.wwaypoints.client.KeyInputService;
 import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.client.ChatCoordinateService;
 import com.wwaypoints.client.WaypointTemplateService;
+import com.wwaypoints.client.SystemFolderService;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -117,89 +118,13 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final String LATEST_DEATH_WAYPOINT_NAME = "\u2620 Latest Death";
 	private static final String OLD_DEATH_WAYPOINT_NAME = "\u2620 Old Death";
 	private static final String DEFAULT_DEATH_WAYPOINT_NAME_TEMPLATE = "\u2620 <status> Death";
-	private static final String DEATHS_FOLDER_NAME = "Deaths";
-	private static final String DEATHS_FOLDER_ICON_ID = "minecraft:structure_void";
-	private static final String DEATHS_FOLDER_ICON_ID_LEGACY = "wwaypoints:deaths_folder";
-	private static final String HOPLITE_FOLDER_NAME = "Hoplite";
-	private static final String HOPLITE_FOLDER_ICON_ID = "wwaypoints:autopick";
-	private static final int HOPLITE_FOLDER_COLOR = 0xFF8A00;
 
 	public static boolean isSystemDeathsFolder(Waypoint waypoint) {
-		return waypoint != null
-			&& waypoint.getType() == Waypoint.Type.FOLDER
-			&& (DEATHS_FOLDER_ICON_ID.equals(waypoint.getIconId()) || DEATHS_FOLDER_ICON_ID_LEGACY.equals(waypoint.getIconId()));
+		return SystemFolderService.isDeathsFolder(waypoint);
 	}
 
 	private static boolean syncDeathsFolderInManager(WaypointManager mgr, boolean enabled) {
-		if (mgr == null) {
-			return false;
-		}
-
-		java.util.ArrayList<Waypoint> deaths = new java.util.ArrayList<>();
-		for (Waypoint wp : mgr.getInternal()) {
-			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
-			if (isDeathWaypointLike(wp)) {
-				deaths.add(wp);
-			}
-		}
-
-		Waypoint deathsFolder = null;
-		for (Waypoint wp : mgr.getWaypoints()) {
-			if (isSystemDeathsFolder(wp)) {
-				deathsFolder = wp;
-				break;
-			}
-		}
-
-		if (!enabled || deaths.isEmpty()) {
-			if (deathsFolder == null) {
-				return false;
-			}
-			mgr.removeWaypoint(deathsFolder);
-			return true;
-		}
-
-		boolean changed = false;
-		if (deathsFolder == null) {
-			deathsFolder = mgr.createEmptyFolder(DEATHS_FOLDER_NAME, DEATH_WAYPOINT_COLOR);
-			deathsFolder.setIconId(DEATHS_FOLDER_ICON_ID);
-			changed = true;
-		} else {
-			if (!DEATHS_FOLDER_ICON_ID.equals(deathsFolder.getIconId())) {
-				deathsFolder.setIconId(DEATHS_FOLDER_ICON_ID);
-				changed = true;
-			}
-			if (!DEATHS_FOLDER_NAME.equals(deathsFolder.getName())) {
-				deathsFolder.setName(DEATHS_FOLDER_NAME);
-				changed = true;
-			}
-			if ((deathsFolder.getColor() & 0xFFFFFF) != (DEATH_WAYPOINT_COLOR & 0xFFFFFF)) {
-				deathsFolder.setColor(DEATH_WAYPOINT_COLOR);
-				changed = true;
-			}
-		}
-
-		FolderData data = mgr.getFolderData(deathsFolder.getId());
-		if (data != null) {
-			for (String memberId : new java.util.ArrayList<>(data.getMemberIds())) {
-				if (memberId == null) continue;
-				Waypoint member = mgr.getById(memberId);
-				if (member == null || member.getType() != Waypoint.Type.NORMAL || !isDeathWaypointLike(member)) {
-					mgr.removeWaypointFromFolder(memberId);
-					changed = true;
-				}
-			}
-		}
-
-		for (Waypoint wp : deaths) {
-			if (wp == null) continue;
-			if (!deathsFolder.getId().equals(mgr.getFolderIdForWaypoint(wp.getId()))) {
-				mgr.addMemberToFolder(deathsFolder, wp);
-				changed = true;
-			}
-		}
-
-		return changed;
+		return SystemFolderService.syncDeathsFolder(mgr, enabled, wWaypointsClient::isDeathWaypointLike);
 	}
 
 	private static boolean lastPlayerDead;
@@ -1826,83 +1751,15 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static boolean isSystemHopliteFolder(Waypoint waypoint) {
-		return waypoint != null
-			&& waypoint.getType() == Waypoint.Type.FOLDER
-			&& (HOPLITE_FOLDER_NAME.equals(waypoint.getName()) || HOPLITE_FOLDER_ICON_ID.equals(waypoint.getIconId()));
+		return SystemFolderService.isHopliteFolder(waypoint);
+	}
+
+	private static boolean isHopliteWaypoint(Waypoint waypoint) {
+		return waypoint != null && (waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || isAutoPickWaypoint(waypoint));
 	}
 
 	private static boolean syncHopliteFolderInManager(WaypointManager mgr, boolean enabled) {
-		if (mgr == null) return false;
-		java.util.ArrayList<Waypoint> hoplite = new java.util.ArrayList<>();
-		for (Waypoint wp : mgr.getInternal()) {
-			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
-			if (wp.isAutoSupplyDrop() || wp.isAutoPickWaypoint() || isAutoPickWaypoint(wp)) {
-				hoplite.add(wp);
-			}
-		}
-
-		Waypoint folder = null;
-		for (Waypoint wp : mgr.getWaypoints()) {
-			if (isSystemHopliteFolder(wp)) {
-				folder = wp;
-				break;
-			}
-		}
-
-		if (!enabled || hoplite.isEmpty()) {
-			if (folder == null) return false;
-			mgr.removeWaypoint(folder);
-			return true;
-		}
-
-		boolean changed = false;
-		if (folder == null) {
-			folder = mgr.createEmptyFolder(HOPLITE_FOLDER_NAME, HOPLITE_FOLDER_COLOR);
-			folder.setIconId(HOPLITE_FOLDER_ICON_ID);
-			changed = true;
-		} else {
-			if (!HOPLITE_FOLDER_NAME.equals(folder.getName())) {
-				folder.setName(HOPLITE_FOLDER_NAME);
-				changed = true;
-			}
-			if (!HOPLITE_FOLDER_ICON_ID.equals(folder.getIconId())) {
-				folder.setIconId(HOPLITE_FOLDER_ICON_ID);
-				changed = true;
-			}
-			if ((folder.getColor() & 0xFFFFFF) != (HOPLITE_FOLDER_COLOR & 0xFFFFFF)) {
-				folder.setColor(HOPLITE_FOLDER_COLOR);
-				changed = true;
-			}
-		}
-		if (folder.hasSourcePresetId() || folder.hasLabelComposition() || folder.hasLabelGlobals()) {
-			folder.clearSourcePresetId();
-			folder.clearLabelComposition();
-			folder.clearLabelGlobals();
-			folder.setLabelType(Waypoint.LabelType.TEXT);
-			changed = true;
-		}
-
-		FolderData data = mgr.getFolderData(folder.getId());
-		if (data != null) {
-			for (String memberId : new java.util.ArrayList<>(data.getMemberIds())) {
-				if (memberId == null) continue;
-				Waypoint member = mgr.getById(memberId);
-				if (member == null || member.getType() != Waypoint.Type.NORMAL || !(member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || isAutoPickWaypoint(member))) {
-					mgr.removeWaypointFromFolder(memberId);
-					changed = true;
-				}
-			}
-		}
-
-		for (Waypoint wp : hoplite) {
-			if (wp == null) continue;
-			if (!folder.getId().equals(mgr.getFolderIdForWaypoint(wp.getId()))) {
-				mgr.addMemberToFolder(folder, wp);
-				changed = true;
-			}
-		}
-
-		return changed;
+		return SystemFolderService.syncHopliteFolder(mgr, enabled, wWaypointsClient::isHopliteWaypoint);
 	}
 
 	public static void syncHopliteFolderStateNow() {

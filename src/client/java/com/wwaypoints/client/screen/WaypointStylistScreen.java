@@ -39,7 +39,7 @@ public final class WaypointStylistScreen extends Screen {
 
 	private final Screen parent;
 
-	private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
+	private final UiTooltips tooltips = new UiTooltips();
 
 	private ModConfig cfg;
 	private final Waypoint previewWaypoint = new Waypoint("stylist_preview", BlockPos.ZERO, "Sample Waypoint", 0xFFFFFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
@@ -716,45 +716,11 @@ public final class WaypointStylistScreen extends Screen {
 	}
 
 	private void putTip(AbstractWidget widget, String... lines) {
-		if (widget == null || lines == null || lines.length == 0) {
-			return;
-		}
-		List<Component> components = new ArrayList<>();
-		for (String line : lines) {
-			if (line == null || line.isBlank()) continue;
-			components.add(Component.literal(line));
-		}
-		if (components.isEmpty()) {
-			return;
-		}
-		tooltips.put(widget, components);
+		tooltips.put(widget, lines);
 	}
 
 	private void renderTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-		for (Map.Entry<AbstractWidget, List<Component>> entry : tooltips.entrySet()) {
-			AbstractWidget widget = entry.getKey();
-			if (widget == null || !widget.visible || !widget.isHovered()) {
-				continue;
-			}
-			List<Component> lines = entry.getValue();
-			if (lines != null && UiSliderTooltip.isSliderWidget(widget)) {
-				lines = UiSliderTooltip.withHint(lines);
-			}
-			guiGraphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
-			return;
-		}
-		for (var child : this.children()) {
-			if (!(child instanceof AbstractWidget widget) || !widget.visible) {
-				continue;
-			}
-			if (!widget.isHovered()) {
-				continue;
-			}
-			if (UiSliderTooltip.isSliderWidget(widget)) {
-				UiSliderTooltip.setHintTooltipForNextFrame(guiGraphics, mouseX, mouseY);
-				return;
-			}
-		}
+		tooltips.renderRegisteredWithSliderHints(this, guiGraphics, this.font, mouseX, mouseY);
 	}
 
 	private static Component onOffLabel(String label, boolean enabled) {

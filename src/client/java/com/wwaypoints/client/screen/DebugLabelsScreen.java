@@ -43,7 +43,7 @@ public class DebugLabelsScreen extends Screen {
 
 	private final List<AbstractWidget> scrollWidgets = new ArrayList<>();
 	private final Map<AbstractWidget, Integer> baseYByWidget = new IdentityHashMap<>();
-	private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
+	private final UiTooltips tooltips = new UiTooltips();
 	private final List<Header> headers = new ArrayList<>();
 	private float screenScale = 1.0f;
 
@@ -303,45 +303,11 @@ public class DebugLabelsScreen extends Screen {
 	}
 
 	private void putTip(AbstractWidget widget, String... lines) {
-		if (widget == null || lines == null || lines.length == 0) {
-			return;
-		}
-		List<Component> components = new ArrayList<>();
-		for (String line : lines) {
-			if (line == null || line.isBlank()) continue;
-			components.add(Component.literal(line));
-		}
-		if (components.isEmpty()) {
-			return;
-		}
-		tooltips.put(widget, components);
+		tooltips.put(widget, lines);
 	}
 
 	private void renderTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-		for (Map.Entry<AbstractWidget, List<Component>> entry : tooltips.entrySet()) {
-			AbstractWidget widget = entry.getKey();
-			if (widget == null || !widget.visible || !widget.isHovered()) {
-				continue;
-			}
-			List<Component> lines = entry.getValue();
-			if (lines != null && UiSliderTooltip.isSliderWidget(widget)) {
-				lines = UiSliderTooltip.withHint(lines);
-			}
-			guiGraphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
-			return;
-		}
-		for (var child : this.children()) {
-			if (!(child instanceof AbstractWidget widget) || !widget.visible) {
-				continue;
-			}
-			if (!widget.isHovered()) {
-				continue;
-			}
-			if (UiSliderTooltip.isSliderWidget(widget)) {
-				UiSliderTooltip.setHintTooltipForNextFrame(guiGraphics, mouseX, mouseY);
-				return;
-			}
-		}
+		tooltips.renderRegisteredWithSliderHints(this, guiGraphics, this.font, mouseX, mouseY);
 	}
 
 	private static Component debugLabelsLabel() {

@@ -99,7 +99,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private SettingsScreen.Page page = SettingsScreen.Page.GENERAL;
    private Component statusMessage;
    private long statusMessageUntilMs;
-   private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
+   private final UiTooltips tooltips = new UiTooltips();
    private final List<SettingsHeader> headers = new ArrayList<>();
    private final List<RowText> rowTexts = new ArrayList<>();
    private final List<RowText> stylistRowTexts = new ArrayList<>();
@@ -11692,51 +11692,18 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void putTip(AbstractWidget widget, String... lines) {
-      if (widget != null && lines != null && lines.length != 0) {
-         List<Component> components = new ArrayList<>();
-
-         for (String line : lines) {
-            if (line != null && !line.isBlank()) {
-               components.add(Component.literal(line));
-            }
-         }
-
-         if (!components.isEmpty()) {
-            this.tooltips.put(widget, components);
-         }
-      }
+      this.tooltips.put(widget, lines);
    }
 
    private void putTip(AbstractWidget widget, Component... lines) {
-      if (widget != null && lines != null && lines.length != 0) {
-         List<Component> components = new ArrayList<>();
-
-         for (Component line : lines) {
-            if (line != null) {
-               String s = line.getString();
-               if (s != null && !s.isBlank()) {
-                  components.add(line);
-               }
-            }
-         }
-
-         if (!components.isEmpty()) {
-            this.tooltips.put(widget, components);
-         }
-      }
+      this.tooltips.put(widget, lines);
    }
 
    private void renderTooltips(GuiGraphics guiGraphics, int hoverMouseX, int hoverMouseY, int tooltipMouseX, int tooltipMouseY) {
       if (this.floatingTooltip != null && !this.floatingTooltip.isEmpty()) {
          guiGraphics.setComponentTooltipForNextFrame(this.font, this.floatingTooltip, tooltipMouseX, tooltipMouseY);
       } else {
-         for (Entry<AbstractWidget, List<Component>> entry : this.tooltips.entrySet()) {
-            AbstractWidget widget = entry.getKey();
-            if (widget != null && widget.visible && widget.isMouseOver(hoverMouseX, hoverMouseY)) {
-                guiGraphics.setComponentTooltipForNextFrame(this.font, entry.getValue(), tooltipMouseX, tooltipMouseY);
-                return;
-             }
-          }
+         this.tooltips.renderRegistered(guiGraphics, this.font, hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
        }
    }
 

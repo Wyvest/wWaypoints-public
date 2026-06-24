@@ -34,6 +34,7 @@ import com.wwaypoints.client.HopliteWaypointStyle;
 import com.wwaypoints.client.ModKeybindings;
 import com.wwaypoints.client.QuickWaypointController;
 import com.wwaypoints.client.ServerTransferService;
+import com.wwaypoints.client.StartupStateService;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
@@ -209,56 +210,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void loadStartupState() {
-		if (config == null) {
-			config = ConfigStorage.load();
-		}
-		// (Older destructive preset migrations intentionally removed.)
-		// Targeted built-in preset retune: normalizes shipping built-in copies, then updates
-		// scale-curve fields for any remaining built-in-tagged presets.
-		if (config != null && !config.scaleCurvesTunedV3) {
-			com.wwaypoints.client.label.preset.LabelPresetStore.retuneScaleCurvesFromBuiltIns();
-			config.scaleCurvesTunedV3 = true;
-			ConfigStorage.save(config);
-		}
-		// Install / re-tune anchor arrays on built-in-named presets (Small/Medium/Big).
-		if (config != null && (!config.scaleAnchorsInstalledV1 || !config.scaleAnchorsInstalledV2)) {
-			// Force re-install by clearing the user's existing anchors so the migration overwrites
-			// them with the new shipping values (otherwise the "don't stomp tuning" guard skips).
-			for (com.wwaypoints.client.label.preset.LabelPreset p : com.wwaypoints.client.label.preset.LabelPresetStore.myPresets()) {
-				if (p == null || p.globals == null || p.name == null) continue;
-				String nm = p.name.trim();
-				if (nm.equalsIgnoreCase("Small") || nm.equalsIgnoreCase("Medium") || nm.equalsIgnoreCase("Big")) {
-					p.globals.scaleAnchorDistances = null;
-					p.globals.scaleAnchorSizes = null;
-				}
-			}
-			com.wwaypoints.client.label.preset.LabelPresetStore.retuneScaleCurvesFromBuiltIns();
-			config.scaleAnchorsInstalledV1 = true;
-			config.scaleAnchorsInstalledV2 = true;
-			ConfigStorage.save(config);
-		}
-		// Sync cfg from the active preset's stored globals so the renderer reads the latest curve
-		// on startup.
-		if (config != null) {
-			com.wwaypoints.client.label.preset.LabelPreset defaultPreset =
-				com.wwaypoints.client.label.preset.LabelPresetStore.defaultPreset();
-			if (defaultPreset != null) {
-				if (config.activeLabelPresetId == null || config.activeLabelPresetId.isBlank()
-					|| com.wwaypoints.client.label.preset.LabelPresetStore.findById(config.activeLabelPresetId) == null) {
-					config.activeLabelPresetId = defaultPreset.id;
-				}
-				LabelPresetStore.repairDefaultPresetId(config.singleWaypointDefaults, defaultPreset.id, true);
-				LabelPresetStore.repairDefaultPresetId(config.clumpDefaults, defaultPreset.id, true);
-				LabelPresetStore.repairDefaultPresetId(config.groupDefaults, defaultPreset.id, true);
-			}
-			com.wwaypoints.client.label.preset.LabelPreset active =
-				com.wwaypoints.client.label.preset.LabelPresetStore.findById(config.activeLabelPresetId);
-			if (active != null && active.globals != null) {
-				com.wwaypoints.client.label.preset.LabelGlobals.copy(active.globals).applyToConfig(config);
-				ConfigStorage.save(config);
-			}
-		}
-		WaypointTemplates.load();
+		config = StartupStateService.load(config);
 	}
 
 	private static void registerClientCommands() {

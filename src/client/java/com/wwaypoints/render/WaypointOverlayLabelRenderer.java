@@ -1160,30 +1160,6 @@ public final class WaypointOverlayLabelRenderer {
 		g.pose().popMatrix();
 	}
 
-	private static String firstLetterOrW(String name) {
-		if (name == null) {
-			return "W";
-		}
-		String trimmed = name.trim();
-		if (trimmed.isEmpty()) {
-			return "W";
-		}
-		int cp = trimmed.codePointAt(0);
-		return new String(Character.toChars(cp));
-	}
-
-	private static void renderItemWithAlpha(GuiGraphics g, Minecraft mc, ItemStack item, int x, int y, float alphaMul) {
-		if (g == null || item == null || item.isEmpty()) {
-			return;
-		}
-		int iconA = Mth.clamp(Math.round(255.0f * Mth.clamp(alphaMul, 0.0f, 1.0f)), 0, 255);
-		if (iconA >= 255) {
-			renderItemWithAlphaKeyed(g, mc, item, "item", x, y, 255);
-			return;
-		}
-		renderItemWithAlphaKeyed(g, mc, item, "item", x, y, iconA);
-	}
-
 	private static void renderItemWithAlphaKeyed(GuiGraphics g, Minecraft mc, ItemStack item, String cacheKey, int x, int y, int iconA) {
 		if (g == null || item == null || item.isEmpty()) {
 			return;
@@ -1589,13 +1565,6 @@ public final class WaypointOverlayLabelRenderer {
 		return a << 24;
 	}
 
-	private static int darkenRgb(int rgb, float mul) {
-		int r = Mth.clamp(Math.round(((rgb >> 16) & 0xFF) * mul), 0, 255);
-		int g = Mth.clamp(Math.round(((rgb >> 8) & 0xFF) * mul), 0, 255);
-		int b = Mth.clamp(Math.round((rgb & 0xFF) * mul), 0, 255);
-		return (r << 16) | (g << 8) | b;
-	}
-
 	private static double distanceToPlayerDistance(double worldX, double worldY, double worldZ, double playerX, double playerY, double playerZ) {
 		double dx = worldX - playerX;
 		double dy = worldY - playerY;
@@ -1693,18 +1662,6 @@ public final class WaypointOverlayLabelRenderer {
 			return de.offsetY;
 		} else {
 			return el instanceof ShapeElement se ? se.offsetY : 0.0F;
-		}
-	}
-
-	private static float getElScale(Object el) {
-		if (el instanceof IconElement ie) {
-			return ie.scale;
-		} else if (el instanceof TextElement te) {
-			return te.scale;
-		} else if (el instanceof DistanceElement de) {
-			return de.scale;
-		} else {
-			return el instanceof ShapeElement se ? Math.max(se.scaleX, se.scaleY) : 1.0F;
 		}
 	}
 

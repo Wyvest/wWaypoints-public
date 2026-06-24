@@ -2261,54 +2261,7 @@ private long lastDirtyAtMs;
 		snapshotDetailsDesiredVisibility();
 		layoutDetailsScrollWidgets();
 
-		UiButton cancelButton = new UiButton(
-			windowLeft + windowWidth - panelPadding - 166,
-			windowTop + windowHeight - 30,
-			80,
-			20,
-			Component.literal("Delete"),
-			this::deleteSelected,
-			true,
-			UiButton.Style.DANGER
-		);
-		addRenderableWidget(cancelButton);
-		deleteButton = cancelButton;
-
-		UiButton closeButton = new UiButton(
-			windowLeft + windowWidth - panelPadding - 80,
-			windowTop + windowHeight - 30,
-			80,
-			20,
-			Component.literal("Cancel"),
-			this::closeScreen,
-			true
-		);
-		addRenderableWidget(closeButton);
-		this.closeButton = closeButton;
-
-		int listControlsY = listTop + listHeight + 8;
-
-		clearUnlockedButton = new UiButton(listLeft, listControlsY, listWidth, btnH, Component.literal("Clear Unlocked"), () -> {
-			if (this.minecraft == null) {
-				return;
-			}
-			Component title = Component.literal("Clear unlocked waypoints?");
-			Component desc = Component.literal("You can undo with Ctrl+Z.");
-			ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
-				if (confirmed) {
-					pushUndoState();
-					wWaypointsClient.waypointManager.clearUnlocked();
-					wWaypointsClient.saveWaypoints();
-					enterCreateMode(true);
-					applySearchFilter();
-					rebuildList();
-					updateActionButtons();
-				}
-				this.minecraft.setScreen(this);
-			}, title, desc);
-			this.minecraft.setScreen(confirm);
-		}, true);
-		addRenderableWidget(clearUnlockedButton);
+		initFooterActionButtons(panelPadding, btnH);
 
 		applySearchFilter();
 		rebuildList();
@@ -2394,6 +2347,56 @@ private long lastDirtyAtMs;
 		);
 		addRenderableWidget(dimensionButton);
 		updateFolderToggleButtonState();
+	}
+
+	private void initFooterActionButtons(int panelPadding, int btnH) {
+		UiButton cancelButton = new UiButton(
+			windowLeft + windowWidth - panelPadding - 166,
+			windowTop + windowHeight - 30,
+			80,
+			20,
+			Component.literal("Delete"),
+			this::deleteSelected,
+			true,
+			UiButton.Style.DANGER
+		);
+		addRenderableWidget(cancelButton);
+		deleteButton = cancelButton;
+
+		UiButton closeButton = new UiButton(
+			windowLeft + windowWidth - panelPadding - 80,
+			windowTop + windowHeight - 30,
+			80,
+			20,
+			Component.literal("Cancel"),
+			this::closeScreen,
+			true
+		);
+		addRenderableWidget(closeButton);
+		this.closeButton = closeButton;
+
+		int listControlsY = listTop + listHeight + 8;
+		clearUnlockedButton = new UiButton(listLeft, listControlsY, listWidth, btnH, Component.literal("Clear Unlocked"), () -> {
+			if (this.minecraft == null) {
+				return;
+			}
+			Component title = Component.literal("Clear unlocked waypoints?");
+			Component desc = Component.literal("You can undo with Ctrl+Z.");
+			ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
+				if (confirmed) {
+					pushUndoState();
+					wWaypointsClient.waypointManager.clearUnlocked();
+					wWaypointsClient.saveWaypoints();
+					enterCreateMode(true);
+					applySearchFilter();
+					rebuildList();
+					updateActionButtons();
+				}
+				this.minecraft.setScreen(this);
+			}, title, desc);
+			this.minecraft.setScreen(confirm);
+		}, true);
+		addRenderableWidget(clearUnlockedButton);
 	}
 
 	private void restoreSelectionStateAfterInit(

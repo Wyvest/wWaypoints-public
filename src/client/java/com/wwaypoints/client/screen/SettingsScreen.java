@@ -805,15 +805,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return InputConstants.isKeyDown(window, 342) || InputConstants.isKeyDown(window, 346);
    }
 
-   private static String sanitizeDefaultNameInput(String raw) {
-      if (raw == null) {
-         return "";
-      } else {
-         String s = raw.trim();
-         return !s.equalsIgnoreCase("<default name>") && !s.equalsIgnoreCase("<default empty>") ? s : "";
-      }
-   }
-
    public SettingsScreen(Screen parent) {
       super(Component.literal("wWaypoints Settings"));
       this.parent = parent;
@@ -6003,7 +5994,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          if (detachedText) {
             this.setDetachedWaypointName(v);
          } else {
-            this.composerDefaultTextDraft = sanitizeDefaultNameInput(v);
+            this.composerDefaultTextDraft = SettingsValueUtil.sanitizeDefaultNameInput(v);
             cfg.labelTextDefaultName = this.composerDefaultTextDraft;
             this.composerSave(cfg, comp);
          }
@@ -6441,7 +6432,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       hexBox.setFilter(HexColorText::isValidEdit);
       this.composerSetPreviewHexValue(hexBox);
       hexBox.setResponder(v -> {
-         Integer parsed = SettingsScreen.parsePreviewRgb(v);
+         Integer parsed = SettingsValueUtil.parseStrictRgb(v);
          if (parsed != null) {
             SettingsScreen.this.composerSetPreviewRgb(parsed);
          }
@@ -10717,7 +10708,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          for (int i = 0; i < STYLIST_PREVIEW_DISTANCES.length; i++) {
             int dist = STYLIST_PREVIEW_DISTANCES[i];
             int labelY = y + rowH / 2;
-            g.drawString(this.font, Component.literal(formatDistanceForUi(dist)), this.stylistRightX, labelY - 9 / 2, -7364429, false);
+            g.drawString(this.font, Component.literal(SettingsValueUtil.formatDistanceForUi(dist)), this.stylistRightX, labelY - 9 / 2, -7364429, false);
             WaypointOverlayLabelRenderer.renderPreview(g, cfg, this.stylistPreviewWaypoint, cx, labelY, dist, cfg.iconScale, cfg.showDistance);
             y += rowH + rowGap;
             if (i == 0) {
@@ -10897,24 +10888,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private static Integer parsePreviewRgb(String hex) {
-      if (hex == null) {
-         return null;
-      }
-      String s = hex.trim();
-      if (s.startsWith("#")) {
-         s = s.substring(1);
-      }
-      if (s.length() != 6) {
-         return null;
-      }
-      try {
-         return Integer.parseInt(s, 16) & 0xFFFFFF;
-      } catch (Exception ignored) {
-         return null;
-      }
-   }
-
    private void stylistMaybeSavePreviewColor(boolean force) {
       if (this.stylistPreviewColorDirty) {
          long now = System.currentTimeMillis();
@@ -10954,25 +10927,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          cfg.labelStylistPreviewColorRgb = defaults.labelStylistPreviewColorRgb;
          this.restoreStylistPreviewColorFromConfig(cfg);
          WaypointOverlayLabelRenderer.clearSpriteCache();
-      }
-   }
-
-   private static String formatDistanceForUi(int blocks) {
-      int m = Math.max(0, blocks);
-      if (m < 1000) {
-         return m + "m";
-      } else if (m < 10000) {
-         int tenths = (m + 50) / 100;
-         int whole = tenths / 10;
-         int frac = tenths % 10;
-         return whole >= 10 ? "10K" : whole + "." + frac + "K";
-      } else if (m < 1000000) {
-         return (m + 500) / 1000 + "K";
-      } else {
-         int tenths = (m + 50000) / 100000;
-         int whole = tenths / 10;
-         int frac = tenths % 10;
-         return whole >= 10 ? whole + "M" : whole + "." + frac + "M";
       }
    }
 
@@ -12296,27 +12250,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          Component c = mapping.getTranslatedKeyMessage();
          String s = c != null ? c.getString() : null;
          return s != null && !s.isBlank() ? s : "?";
-      }
-   }
-
-   private static Integer parseRgb(String hex) {
-      if (hex == null) {
-         return null;
-      } else {
-         String s = hex.trim();
-         if (s.startsWith("#")) {
-            s = s.substring(1);
-         }
-
-         if (s.length() != 6) {
-            return null;
-         } else {
-            try {
-               return Integer.parseInt(s, 16) & 16777215;
-            } catch (Exception var3) {
-               return null;
-            }
-         }
       }
    }
 

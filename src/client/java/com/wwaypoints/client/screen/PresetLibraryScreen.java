@@ -1368,7 +1368,7 @@ public final class PresetLibraryScreen extends Screen {
 					setStatus("Share canceled.", UiTheme.TEXT_MUTED);
 					return;
 				}
-				Path out = PresetImportExportService.ensureExtension(chosen, ".wpreset");
+				Path out = ExportFileUtil.ensureExtension(chosen, ".wpreset");
 				PresetImportExportService.persistLastImportExportDir(out);
 				try {
 					Path parentDir = out.toAbsolutePath().getParent();

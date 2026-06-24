@@ -198,10 +198,6 @@ final class PresetImportExportService {
 		return base + ".wpreset";
 	}
 
-	static Path ensureExtension(Path path, String ext) {
-		return ExportFileUtil.ensureExtension(path, ext);
-	}
-
 	static Path openPresetFileDialog(String title, int mode, String defaultFile) {
 		FileDialogPick tiny = openTinyPresetFileDialog(title, mode, defaultFile);
 		if (tiny.isPicked()) return tiny.path();

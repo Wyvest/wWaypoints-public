@@ -2,8 +2,6 @@ package com.wwaypoints.client.screen;
 
 import net.minecraft.client.Minecraft;
 
-import java.nio.file.Path;
-
 final class SettingsFileUtil {
 	private SettingsFileUtil() {
 	}
@@ -29,7 +27,4 @@ final class SettingsFileUtil {
 		return base + ".wsettings";
 	}
 
-	static Path ensureExtension(Path path, String ext) {
-		return ExportFileUtil.ensureExtension(path, ext);
-	}
 }

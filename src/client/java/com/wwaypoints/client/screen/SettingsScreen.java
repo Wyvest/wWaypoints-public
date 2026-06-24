@@ -11717,7 +11717,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                if (chosen == null) {
                   this.showStatus(Component.literal("Save canceled."), ChatFormatting.GRAY);
                } else {
-                  Path out = SettingsFileUtil.ensureExtension(chosen, ".wsettings");
+                  Path out = ExportFileUtil.ensureExtension(chosen, ".wsettings");
                   SettingsFileDialogService.persistLastImportExportDir(out);
 
                   try {

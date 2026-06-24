@@ -46,7 +46,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -1407,7 +1406,7 @@ public final class PresetLibraryScreen extends Screen {
 			setStatus("Import canceled.", UiTheme.TEXT_MUTED);
 			return;
 		}
-		if (!Files.isRegularFile(path) || !path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".wpreset")) {
+		if (!Files.isRegularFile(path) || !ExportFileUtil.hasExtension(path.getFileName().toString(), ".wpreset")) {
 			setStatus("Drop a .wpreset file to import.", 0xFFFFC36A);
 			return;
 		}
@@ -1438,7 +1437,7 @@ public final class PresetLibraryScreen extends Screen {
 			return;
 		}
 		for (Path path : paths) {
-			if (path != null && Files.isRegularFile(path) && path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".wpreset")) {
+			if (path != null && Files.isRegularFile(path) && ExportFileUtil.hasExtension(path.getFileName().toString(), ".wpreset")) {
 				if (!importModalOpen) {
 					importModalOpen = true;
 					importModalOpenedAtMs = System.currentTimeMillis();

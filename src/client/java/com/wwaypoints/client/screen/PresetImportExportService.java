@@ -26,7 +26,6 @@ import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -235,7 +234,7 @@ final class PresetImportExportService {
 					chosen = TinyFileDialogs.tinyfd_openFileDialog(title, initialDir, filterPatterns, filterDesc, false);
 				} else {
 					String suggested = defaultFile != null && !defaultFile.isBlank() ? defaultFile : "Preset.wpreset";
-					if (!suggested.toLowerCase(Locale.ROOT).endsWith(".wpreset")) {
+					if (!ExportFileUtil.hasExtension(suggested, ".wpreset")) {
 						suggested += ".wpreset";
 					}
 					String defaultPath = initialDir != null ? Path.of(initialDir).resolve(suggested).toString() : suggested;
@@ -277,7 +276,7 @@ final class PresetImportExportService {
 					if (defaultFile != null && !defaultFile.isBlank()) {
 						dialog.setFile(defaultFile);
 					}
-					dialog.setFilenameFilter((dir, name) -> mode == FileDialog.SAVE || (name != null && name.toLowerCase(Locale.ROOT).endsWith(".wpreset")));
+					dialog.setFilenameFilter((dir, name) -> mode == FileDialog.SAVE || ExportFileUtil.hasExtension(name, ".wpreset"));
 					dialog.setVisible(true);
 					String file = dialog.getFile();
 					String dir = dialog.getDirectory();

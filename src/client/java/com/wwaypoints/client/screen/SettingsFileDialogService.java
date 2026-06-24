@@ -15,7 +15,6 @@ import java.awt.FileDialog;
 import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Path;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -94,7 +93,7 @@ final class SettingsFileDialogService {
 				filterPatterns.flip();
 				if (mode == FileDialog.SAVE) {
 					String suggested = defaultFile != null && !defaultFile.isBlank() ? defaultFile : "wwaypoints-settings.wsettings";
-					if (!suggested.toLowerCase(Locale.ROOT).endsWith(".wsettings")) {
+					if (!ExportFileUtil.hasExtension(suggested, ".wsettings")) {
 						suggested = suggested + ".wsettings";
 					}
 					String defaultPath = initialDir != null ? Path.of(initialDir).resolve(suggested).toString() : suggested;
@@ -163,7 +162,7 @@ final class SettingsFileDialogService {
 						if (mode == FileDialog.SAVE) {
 							return true;
 						}
-						return name != null && name.toLowerCase(Locale.ROOT).endsWith(".wsettings");
+						return ExportFileUtil.hasExtension(name, ".wsettings");
 					});
 					try {
 						dialog.setLocationRelativeTo(owner);

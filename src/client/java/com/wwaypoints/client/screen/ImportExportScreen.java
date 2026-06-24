@@ -300,7 +300,7 @@ public final class ImportExportScreen extends Screen {
 				}
 				Path out = chosen;
 				String name = out.getFileName() != null ? out.getFileName().toString() : "";
-				if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".wwaypoint")) {
+				if (!ExportFileUtil.hasExtension(name, ".wwaypoint")) {
 					out = out.resolveSibling(name + ".wwaypoint");
 				}
 				persistLastNativeDialogDir(out);
@@ -391,7 +391,7 @@ public final class ImportExportScreen extends Screen {
 				String suggested = defaultFile != null && !defaultFile.isBlank()
 					? defaultFile
 					: "export.wwaypoint";
-				if (!suggested.toLowerCase(Locale.ROOT).endsWith(".wwaypoint")) {
+				if (!ExportFileUtil.hasExtension(suggested, ".wwaypoint")) {
 					suggested = suggested + ".wwaypoint";
 				}
 				String defaultPath = initialDir != null ? Path.of(initialDir).resolve(suggested).toString() : suggested;
@@ -451,9 +451,7 @@ public final class ImportExportScreen extends Screen {
 						if (mode == FileDialog.SAVE) {
 							return true;
 						}
-						if (name == null) return false;
-						String lower = name.toLowerCase(Locale.ROOT);
-						return lower.endsWith(".wwaypoint");
+						return ExportFileUtil.hasExtension(name, ".wwaypoint");
 					});
 					try {
 						dialog.setLocationRelativeTo(owner);

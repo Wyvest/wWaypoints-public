@@ -18,6 +18,7 @@ import com.wwaypoints.client.WaypointMenuNavigation;
 	import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
+import com.wwaypoints.client.WaypointIconDropdownService;
 import com.wwaypoints.client.WaypointLabelPresetService;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.ModConfig;
@@ -6415,47 +6416,22 @@ private long lastDirtyAtMs;
 	}
 
 	private List<String> pinnedBlockIconValues() {
-		ArrayList<String> values = new ArrayList<>();
-		values.add(DEFAULT_BLOCK_DROPDOWN_ID);
-		String selectedIcon = currentBlockIconDropdownValue();
-		if (selectedIcon != null && !selectedIcon.isBlank() && !isDefaultBlockDropdownId(selectedIcon) && !isMultipleBlocksDropdownId(selectedIcon) && !values.contains(selectedIcon)) {
-			values.add(selectedIcon);
-		}
-		if (isMultipleBlocksDropdownId(selectedIcon)) {
-			values.add(MULTIPLE_BLOCKS_DROPDOWN_ID);
-		}
 		ModConfig cfg = wWaypointsClient.getConfig();
-		if (cfg != null && cfg.pinnedBlockIcons != null) {
-			for (String raw : cfg.pinnedBlockIcons) {
-				String id = raw != null ? raw.trim() : "";
-				if (id.isBlank()) {
-					continue;
-				}
-				boolean exists = false;
-				for (String value : values) {
-					if (id.equals(value)) {
-						exists = true;
-						break;
-					}
-				}
-				if (!exists) {
-					values.add(id);
-				}
-			}
-		}
-		return values;
+		return WaypointIconDropdownService.pinnedBlockIconValues(
+			DEFAULT_BLOCK_DROPDOWN_ID,
+			MULTIPLE_BLOCKS_DROPDOWN_ID,
+			currentBlockIconDropdownValue(),
+			cfg != null ? cfg.pinnedBlockIcons : null
+		);
 	}
 
 	private String currentBlockIconDropdownValue() {
-		String mixedBulk = currentMixedBulkBlockIconDropdownValue();
-		if (mixedBulk != null) {
-			return mixedBulk;
-		}
-		IconElement icon = currentQuickBlockIconElement();
-		if (icon == null || icon.iconId == null || icon.iconId.isBlank() || WaypointListRules.isDefaultIconId(icon.iconId)) {
-			return DEFAULT_BLOCK_DROPDOWN_ID;
-		}
-		return icon.iconId;
+		return WaypointIconDropdownService.blockDropdownValue(
+			currentMixedBulkBlockIconDropdownValue(),
+			currentQuickBlockIconElement(),
+			DEFAULT_BLOCK_DROPDOWN_ID,
+			WaypointListRules::isDefaultIconId
+		);
 	}
 
 	private String blockIconDropdownLabel(String iconId) {
@@ -6469,13 +6445,14 @@ private long lastDirtyAtMs;
 	}
 
 	private String resolveBlockDropdownIconId(String iconId) {
-		if (isMultipleBlocksDropdownId(iconId)) {
-			return currentMixedBulkBlockPreviewIconId();
-		}
-		if (isDefaultBlockDropdownId(iconId)) {
-			return currentDefaultBlockPreviewIconId();
-		}
-		return iconId != null && !iconId.isBlank() ? iconId : DEFAULT_ICON_ID;
+		return WaypointIconDropdownService.resolveBlockDropdownIconId(
+			iconId,
+			MULTIPLE_BLOCKS_DROPDOWN_ID,
+			DEFAULT_BLOCK_DROPDOWN_ID,
+			currentMixedBulkBlockPreviewIconId(),
+			currentDefaultBlockPreviewIconId(),
+			DEFAULT_ICON_ID
+		);
 	}
 
 	private boolean isDefaultBlockDropdownId(String iconId) {
@@ -6488,20 +6465,12 @@ private long lastDirtyAtMs;
 
 	private String currentMixedBulkBlockIconDropdownValue() {
 		List<String> ids = currentExplicitBulkBlockIconIds();
-		return ids.size() > 1 ? MULTIPLE_BLOCKS_DROPDOWN_ID : null;
+		return WaypointIconDropdownService.mixedBulkDropdownValue(ids, MULTIPLE_BLOCKS_DROPDOWN_ID);
 	}
 
 	private String currentMixedBulkBlockPreviewIconId() {
 		List<String> ids = currentExplicitBulkBlockIconIds();
-		if (ids.isEmpty()) {
-			return DEFAULT_ICON_ID;
-		}
-		if (ids.size() == 1) {
-			return ids.get(0);
-		}
-		long bucket = System.currentTimeMillis() / 1000L;
-		int index = Math.floorMod((int) bucket, ids.size());
-		return ids.get(index);
+		return WaypointIconDropdownService.rotatingValue(ids, DEFAULT_ICON_ID, System.currentTimeMillis());
 	}
 
 	private List<String> currentExplicitBulkBlockIconIds() {
@@ -6509,23 +6478,11 @@ private long lastDirtyAtMs;
 		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null) {
 			return List.of();
 		}
-		ArrayList<String> ids = new ArrayList<>();
-		boolean sawTarget = false;
-		for (Waypoint waypoint : bulkSelection) {
-			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
-				continue;
-			}
-			sawTarget = true;
-			IconElement icon = effectiveIconElement(waypoint);
-			String id = icon != null && icon.source == IconElement.Source.BLOCK ? icon.iconId : null;
-			if (id == null || id.isBlank() || WaypointListRules.isDefaultIconId(id)) {
-				return List.of();
-			}
-			if (!ids.contains(id)) {
-				ids.add(id);
-			}
-		}
-		return sawTarget ? ids : List.of();
+		return WaypointIconDropdownService.explicitBulkBlockIconIds(
+			bulkSelection,
+			this::effectiveIconElement,
+			WaypointListRules::isDefaultIconId
+		);
 	}
 
 	private IconElement currentQuickBlockIconElement() {

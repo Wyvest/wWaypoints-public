@@ -14,4 +14,27 @@ class DetailsLayoutCursorTest {
 		assertEquals(42, cursor.blockY);
 		assertFalse(cursor.colorRowPlaced);
 	}
+
+	@Test
+	void takeMethodsReturnCurrentPositionThenAdvanceColumn() {
+		DetailsLayoutCursor cursor = DetailsLayoutCursor.startAt(10);
+
+		assertEquals(10, cursor.takeLabelY(20, 5));
+		assertEquals(35, cursor.labelY);
+		assertEquals(10, cursor.blockY);
+
+		assertEquals(10, cursor.takeBlockY(12, 3));
+		assertEquals(25, cursor.blockY);
+		assertEquals(35, cursor.labelY);
+	}
+
+	@Test
+	void advanceBothFromMovesBothColumnsTogether() {
+		DetailsLayoutCursor cursor = DetailsLayoutCursor.startAt(10);
+
+		cursor.advanceBothFrom(40, 8, 6);
+
+		assertEquals(54, cursor.labelY);
+		assertEquals(54, cursor.blockY);
+	}
 }

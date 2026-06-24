@@ -9,6 +9,23 @@ final class DetailsLayoutCursor {
 		return new DetailsLayoutCursor(y, y, false);
 	}
 
+	int takeLabelY(int height, int gap) {
+		int y = this.labelY;
+		this.labelY += height + gap;
+		return y;
+	}
+
+	int takeBlockY(int height, int gap) {
+		int y = this.blockY;
+		this.blockY += height + gap;
+		return y;
+	}
+
+	void advanceBothFrom(int y, int height, int gap) {
+		this.blockY = y + height + gap;
+		this.labelY = this.blockY;
+	}
+
 	DetailsLayoutCursor(int labelY, int blockY, boolean colorRowPlaced) {
 		this.labelY = labelY;
 		this.blockY = blockY;

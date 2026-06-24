@@ -9800,9 +9800,9 @@ private long lastDirtyAtMs;
 			widget.setWidth(width);
 			labelToggleRow.setX(metrics.labelX + width - 49);
 			labelToggleRow.setWidth(44);
-			detailsScrollBaseY.put(labelHeaderWidget, cursor.labelY);
-			detailsScrollBaseY.put(labelToggleRow, cursor.labelY);
-			cursor.labelY += widget.getHeight() + metrics.gap;
+			int y = cursor.takeLabelY(widget.getHeight(), metrics.gap);
+			detailsScrollBaseY.put(labelHeaderWidget, y);
+			detailsScrollBaseY.put(labelToggleRow, y);
 			return true;
 		}
 		if (widget == blockHeaderWidget && blockToggleRow != null && isDesiredVisible(blockToggleRow)) {
@@ -9810,9 +9810,9 @@ private long lastDirtyAtMs;
 			widget.setWidth(metrics.blockW);
 			blockToggleRow.setX(metrics.blockX + metrics.blockW - 49);
 			blockToggleRow.setWidth(44);
-			detailsScrollBaseY.put(blockHeaderWidget, cursor.blockY);
-			detailsScrollBaseY.put(blockToggleRow, cursor.blockY);
-			cursor.blockY += widget.getHeight() + metrics.gap;
+			int y = cursor.takeBlockY(widget.getHeight(), metrics.gap);
+			detailsScrollBaseY.put(blockHeaderWidget, y);
+			detailsScrollBaseY.put(blockToggleRow, y);
 			return true;
 		}
 		if (widget == labelPresetDropdown && managePresetsButton != null && isDesiredVisible(managePresetsButton)) {
@@ -9828,15 +9828,13 @@ private long lastDirtyAtMs;
 		if (widget == initialIconPreviewAnchor) {
 			widget.setX(metrics.labelX + metrics.rowInset + metrics.blockPreviewW + metrics.rowGap);
 			widget.setWidth(metrics.commonDropdownW);
-			detailsScrollBaseY.put(widget, cursor.labelY);
-			cursor.labelY += widget.getHeight() + metrics.gap;
+			detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
 			return true;
 		}
 		if (widget == labelIconTypeDropdown) {
 			widget.setX(metrics.labelX + metrics.rowInset);
 			widget.setWidth(metrics.commonDropdownW);
-			detailsScrollBaseY.put(widget, cursor.labelY);
-			cursor.labelY += widget.getHeight() + metrics.gap;
+			detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
 			return true;
 		}
 		return false;
@@ -9846,8 +9844,7 @@ private long lastDirtyAtMs;
 		int inset = 14;
 		widget.setX(metrics.labelX + inset);
 		widget.setWidth(Math.max(0, metrics.labelW - inset * 2));
-		detailsScrollBaseY.put(widget, cursor.labelY);
-		cursor.labelY += widget.getHeight() + 5;
+		detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), 5));
 	}
 
 	private boolean visibleBlockOrCustomIconDropdown() {
@@ -9872,9 +9869,9 @@ private long lastDirtyAtMs;
 		dropdown.setWidth(metrics.commonDropdownW);
 		button.setX(dropdownX + metrics.commonDropdownW + metrics.rowGap);
 		button.setWidth(buttonWidth);
-		detailsScrollBaseY.put(dropdown, cursor.labelY);
-		detailsScrollBaseY.put(button, cursor.labelY);
-		cursor.labelY += dropdown.getHeight() + metrics.gap;
+		int y = cursor.takeLabelY(dropdown.getHeight(), metrics.gap);
+		detailsScrollBaseY.put(dropdown, y);
+		detailsScrollBaseY.put(button, y);
 	}
 
 	private void layoutGenericDetailsWidget(
@@ -9886,8 +9883,7 @@ private long lastDirtyAtMs;
 		if (column == DetailsColumn.BLOCK) {
 			widget.setX(metrics.blockX);
 			widget.setWidth(metrics.blockW);
-			detailsScrollBaseY.put(widget, cursor.blockY);
-			cursor.blockY += widget.getHeight() + metrics.gap;
+			detailsScrollBaseY.put(widget, cursor.takeBlockY(widget.getHeight(), metrics.gap));
 			return;
 		}
 		if (column == DetailsColumn.FULL) {
@@ -9896,8 +9892,7 @@ private long lastDirtyAtMs;
 		}
 		widget.setX(metrics.labelX);
 		widget.setWidth(metrics.labelW);
-		detailsScrollBaseY.put(widget, cursor.labelY);
-		cursor.labelY += widget.getHeight() + metrics.gap;
+		detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
 	}
 
 	private void layoutFullWidthDetailsWidget(
@@ -9921,8 +9916,7 @@ private long lastDirtyAtMs;
 			y = lockedToggleRowY(metrics.gap);
 		}
 		detailsScrollBaseY.put(widget, y);
-		cursor.blockY = y + widget.getHeight() + metrics.gap;
-		cursor.labelY = cursor.blockY;
+		cursor.advanceBothFrom(y, widget.getHeight(), metrics.gap);
 	}
 
 	private int lockedToggleRowY(int gap) {

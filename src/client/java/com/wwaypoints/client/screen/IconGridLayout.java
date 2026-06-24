@@ -51,13 +51,13 @@ final class IconGridLayout {
 	static int clampPopupX(int requestedX, int width, int panelX, int panelWidth) {
 		int minimum = panelX + 6;
 		int maximum = panelX + panelWidth - width - 6;
-		return Math.min(Math.max(requestedX, minimum), Math.max(minimum, maximum));
+		return UiRenderUtil.clampInt(requestedX, minimum, Math.max(minimum, maximum));
 	}
 
 	static int clampPopupY(int requestedY, int height, int panelY, int panelHeight, int headerHeight) {
 		int minimum = panelY + headerHeight + 4;
 		int maximum = panelY + panelHeight - height - 6;
-		return Math.min(Math.max(requestedY, minimum), Math.max(minimum, maximum));
+		return UiRenderUtil.clampInt(requestedY, minimum, Math.max(minimum, maximum));
 	}
 
 	static void renderScrollbar(

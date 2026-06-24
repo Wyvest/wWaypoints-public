@@ -1811,73 +1811,7 @@ private long lastDirtyAtMs;
 		nameField.setHint(Component.empty());
 		nameField.setSuggestion("");
 		nameField.setCentered(false);
-		nameField.setResponder(v -> {
-			if (suppressFieldUpdates) {
-				return;
-			}
-			List<Waypoint> bulkSelection = currentBulkEditSelection();
-			if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
-				String nextName = v != null ? v.trim() : "";
-				if (isCurrentEditLocked()) {
-					syncBulkNameField();
-					updateActionButtons();
-					return;
-				}
-				boolean changed = false;
-				for (Waypoint waypoint : bulkSelection) {
-					if (waypoint == null) {
-						continue;
-					}
-					String priorName = waypoint.getName() != null ? waypoint.getName() : "";
-					if (!nextName.equals(priorName)) {
-						changed = true;
-						break;
-					}
-				}
-				if (changed) {
-					pushUndoStateForEditIfNeeded("bulk-name");
-					for (Waypoint waypoint : bulkSelection) {
-						if (waypoint == null) {
-							continue;
-						}
-						waypoint.setName(nextName);
-						if (waypoint.getType() == Waypoint.Type.CLUMP) {
-							wWaypointsClient.waypointManager.markClumpDisplayNamesDirty();
-						}
-					}
-					markDirty();
-					refreshListAfterNameEditIfNeeded();
-				}
-				updateActionButtons();
-				return;
-			}
-			if (selected == null && v != null && !v.isBlank()) {
-				createDraftTouched = true;
-			}
-			if (selected != null) {
-				String nextName = v != null ? v.trim() : "";
-				String priorName = selected.getName() != null ? selected.getName() : "";
-				if (isSelectedLockedIncludingContainers()) {
-					if (nameField != null && !java.util.Objects.equals(v, priorName)) {
-						suppressFieldUpdates = true;
-						nameField.setValue(priorName);
-						suppressFieldUpdates = false;
-					}
-					updateActionButtons();
-					return;
-				}
-				if (!nextName.equals(priorName)) {
-					pushUndoStateForEditIfNeeded("name");
-					selected.setName(nextName);
-				}
-				if (selected.getType() == Waypoint.Type.CLUMP) {
-					wWaypointsClient.waypointManager.markClumpDisplayNamesDirty();
-				}
-				markDirty();
-				refreshListAfterNameEditIfNeeded();
-			}
-			updateActionButtons();
-		});
+		nameField.setResponder(this::onNameFieldChanged);
 		addRenderableWidget(nameField);
 
 		xField = new EditBox(this.font, xX, y, coordWidth, fieldHeight, Component.empty());
@@ -2401,6 +2335,82 @@ private long lastDirtyAtMs;
 		outlineOpacityPercentField.visible = false;
 		outlineOpacityPercentField.active = false;
 		addRenderableWidget(outlineOpacityPercentField);
+	}
+
+	private void onNameFieldChanged(String value) {
+		if (suppressFieldUpdates) {
+			return;
+		}
+		List<Waypoint> bulkSelection = currentBulkEditSelection();
+		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
+			applyBulkNameFieldChange(value, bulkSelection);
+			return;
+		}
+		if (selected == null && value != null && !value.isBlank()) {
+			createDraftTouched = true;
+		}
+		if (selected != null) {
+			applySelectedNameFieldChange(value);
+		}
+		updateActionButtons();
+	}
+
+	private void applyBulkNameFieldChange(String value, List<Waypoint> bulkSelection) {
+		String nextName = value != null ? value.trim() : "";
+		if (isCurrentEditLocked()) {
+			syncBulkNameField();
+			updateActionButtons();
+			return;
+		}
+		boolean changed = false;
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint == null) {
+				continue;
+			}
+			String priorName = waypoint.getName() != null ? waypoint.getName() : "";
+			if (!nextName.equals(priorName)) {
+				changed = true;
+				break;
+			}
+		}
+		if (changed) {
+			pushUndoStateForEditIfNeeded("bulk-name");
+			for (Waypoint waypoint : bulkSelection) {
+				if (waypoint == null) {
+					continue;
+				}
+				waypoint.setName(nextName);
+				if (waypoint.getType() == Waypoint.Type.CLUMP) {
+					wWaypointsClient.waypointManager.markClumpDisplayNamesDirty();
+				}
+			}
+			markDirty();
+			refreshListAfterNameEditIfNeeded();
+		}
+		updateActionButtons();
+	}
+
+	private void applySelectedNameFieldChange(String value) {
+		String nextName = value != null ? value.trim() : "";
+		String priorName = selected.getName() != null ? selected.getName() : "";
+		if (isSelectedLockedIncludingContainers()) {
+			if (nameField != null && !java.util.Objects.equals(value, priorName)) {
+				suppressFieldUpdates = true;
+				nameField.setValue(priorName);
+				suppressFieldUpdates = false;
+			}
+			updateActionButtons();
+			return;
+		}
+		if (!nextName.equals(priorName)) {
+			pushUndoStateForEditIfNeeded("name");
+			selected.setName(nextName);
+		}
+		if (selected.getType() == Waypoint.Type.CLUMP) {
+			wWaypointsClient.waypointManager.markClumpDisplayNamesDirty();
+		}
+		markDirty();
+		refreshListAfterNameEditIfNeeded();
 	}
 
 	private void restoreSelectionStateAfterInit(

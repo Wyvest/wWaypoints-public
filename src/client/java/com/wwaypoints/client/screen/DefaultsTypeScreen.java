@@ -116,7 +116,7 @@ public final class DefaultsTypeScreen extends Screen {
 		fixedColor.setFilter(HexColorText::isValidEdit);
 		fixedColor.setValue(HexColorText.format(d.fixedColorRgb));
 		fixedColor.setResponder(v -> {
-			Integer rgb = parseRgb(v);
+			Integer rgb = SettingsValueUtil.parseStrictRgb(v);
 			if (rgb != null) {
 				d.fixedColorRgb = rgb;
 				wWaypointsClient.saveConfig();
@@ -250,18 +250,6 @@ public final class DefaultsTypeScreen extends Screen {
 
 	private static String onOff(String label, boolean on) {
 		return label + ": " + (on ? "ON" : "OFF");
-	}
-
-	private static Integer parseRgb(String hex) {
-		if (hex == null) return null;
-		String s = hex.trim();
-		if (s.startsWith("#")) s = s.substring(1);
-		if (s.length() != 6) return null;
-		try {
-			return Integer.parseInt(s, 16) & 0xFFFFFF;
-		} catch (Exception ignored) {
-			return null;
-		}
 	}
 
 	private static final class PercentSlider extends AbstractSliderButton {

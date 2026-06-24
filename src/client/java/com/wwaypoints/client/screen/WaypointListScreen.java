@@ -1045,7 +1045,7 @@ private long lastDirtyAtMs;
 			if (member == null || member.getType() != Waypoint.Type.GROUP) {
 				continue;
 			}
-			if (isHiddenInList(member)) {
+			if (WaypointListRules.isHiddenInList(member)) {
 				continue;
 			}
 			return true;
@@ -1072,7 +1072,7 @@ private long lastDirtyAtMs;
 			if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) {
 				continue;
 			}
-			if (isHiddenInList(waypoint)) {
+			if (WaypointListRules.isHiddenInList(waypoint)) {
 				continue;
 			}
 			if (!foldedFolderIds.contains(waypoint.getId()) || closingFolderIds.contains(waypoint.getId())) {
@@ -1093,7 +1093,7 @@ private long lastDirtyAtMs;
 		if (group == null || group.getType() != Waypoint.Type.GROUP) {
 			return;
 		}
-		if (isHiddenInList(group)) {
+		if (WaypointListRules.isHiddenInList(group)) {
 			return;
 		}
 		out.add(groupId);
@@ -1152,7 +1152,7 @@ private long lastDirtyAtMs;
 		if (n == null || !n.canGoBack()) {
 			return false;
 		}
-		return isMouseOverRect(mouseX, mouseY, backButton.getX(), backButton.getY(), backButton.getWidth(), backButton.getHeight());
+		return WaypointListRules.isMouseOverRect(mouseX, mouseY, backButton.getX(), backButton.getY(), backButton.getWidth(), backButton.getHeight());
 	}
 
 	private boolean isEmptyListSpaceDrop(double mouseX, double mouseY) {
@@ -1271,7 +1271,7 @@ private long lastDirtyAtMs;
 			if (member == null || member.getType() != Waypoint.Type.GROUP) {
 				continue;
 			}
-			if (isHiddenInList(member)) {
+			if (WaypointListRules.isHiddenInList(member)) {
 				continue;
 			}
 			if (!foldedGroupIds.contains(member.getId()) || closingGroupIds.contains(member.getId())) {
@@ -1357,7 +1357,7 @@ private long lastDirtyAtMs;
 			if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) {
 				continue;
 			}
-			if (isHiddenInList(waypoint)) {
+			if (WaypointListRules.isHiddenInList(waypoint)) {
 				continue;
 			}
 			folderIds.add(waypoint.getId());
@@ -2308,7 +2308,7 @@ private long lastDirtyAtMs;
 			Math.max(0, detailsScrollWidth),
 			btnH,
 			List.of(Waypoint.LabelType.INITIAL, Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.STYLIST),
-			normalizeLabelType(getCurrentEditLabelType()),
+			WaypointListRules.normalizeLabelType(getCurrentEditLabelType()),
 			v -> "Label Type: " + switch (v) {
 				case TEXT -> "Text";
 				case ICON -> "Icon";
@@ -2316,7 +2316,7 @@ private long lastDirtyAtMs;
 				case STYLIST -> "Stylist";
 				default -> "Initial";
 			},
-			v -> setEditLabelType(normalizeLabelType(v)),
+			v -> setEditLabelType(WaypointListRules.normalizeLabelType(v)),
 			UiDropdown.Style.EMBEDDED_ROW
 		);
 		addRenderableWidget(labelTypeDropdown);
@@ -2793,7 +2793,7 @@ private long lastDirtyAtMs;
 			results = wWaypointsClient.waypointManager.getWaypoints();
 		} else {
 			String queryLower = query.toLowerCase(Locale.ROOT).trim();
-			String queryNormalized = normalizeSearchText(queryLower);
+			String queryNormalized = WaypointListRules.normalizeSearchText(queryLower);
 			results = wWaypointsClient.waypointManager.getWaypoints()
 				.stream()
 				.filter(wp -> waypointMatchesSearchQuery(wp, queryLower, queryNormalized))
@@ -2840,20 +2840,6 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private static String normalizeSearchText(String input) {
-		if (input == null || input.isBlank()) {
-			return "";
-		}
-		StringBuilder sb = new StringBuilder(input.length());
-		for (int i = 0; i < input.length(); i++) {
-			char c = input.charAt(i);
-			if (Character.isLetterOrDigit(c)) {
-				sb.append(Character.toLowerCase(c));
-			}
-		}
-		return sb.toString();
-	}
-
 	private boolean textMatchesSearchQuery(String text, String queryLower, String queryNormalized) {
 		if (text == null || text.isBlank()) {
 			return false;
@@ -2863,7 +2849,7 @@ private long lastDirtyAtMs;
 			return true;
 		}
 		if (!queryNormalized.isEmpty()) {
-			String normalized = normalizeSearchText(lower);
+			String normalized = WaypointListRules.normalizeSearchText(lower);
 			return !normalized.isEmpty() && normalized.contains(queryNormalized);
 		}
 		return false;
@@ -2942,7 +2928,7 @@ private long lastDirtyAtMs;
 		if (leaf.getType() != Waypoint.Type.NORMAL && leaf.getType() != Waypoint.Type.CLUMP) {
 			return false;
 		}
-		if (isHiddenInList(leaf)) {
+		if (WaypointListRules.isHiddenInList(leaf)) {
 			return false;
 		}
 		return !filterActive || filteredIds.contains(leaf.getId());
@@ -3026,75 +3012,6 @@ private long lastDirtyAtMs;
 			.thenComparing(Waypoint::getId);
 	}
 
-	private static int compareNaturalText(String a, String b) {
-		if (a == null) {
-			a = "";
-		}
-		if (b == null) {
-			b = "";
-		}
-		int aLen = a.length();
-		int bLen = b.length();
-		int i = 0;
-		int j = 0;
-		while (i < aLen && j < bLen) {
-			char ca = a.charAt(i);
-			char cb = b.charAt(j);
-			boolean da = Character.isDigit(ca);
-			boolean db = Character.isDigit(cb);
-			if (da && db) {
-				int startA = i;
-				int startB = j;
-				while (i < aLen && Character.isDigit(a.charAt(i))) {
-					i++;
-				}
-				while (j < bLen && Character.isDigit(b.charAt(j))) {
-					j++;
-				}
-				int zeroA = startA;
-				while (zeroA < i && a.charAt(zeroA) == '0') {
-					zeroA++;
-				}
-				int zeroB = startB;
-				while (zeroB < j && b.charAt(zeroB) == '0') {
-					zeroB++;
-				}
-				int lenA = i - zeroA;
-				int lenB = j - zeroB;
-				if (lenA != lenB) {
-					return lenA - lenB;
-				}
-				if (lenA == 0) {
-					int zeroCmp = (i - startA) - (j - startB);
-					if (zeroCmp != 0) {
-						return zeroCmp;
-					}
-				} else {
-					for (int k = 0; k < lenA; k++) {
-						char na = a.charAt(zeroA + k);
-						char nb = b.charAt(zeroB + k);
-						if (na != nb) {
-							return na - nb;
-						}
-					}
-					int zeroCmp = (i - startA) - (j - startB);
-					if (zeroCmp != 0) {
-						return zeroCmp;
-					}
-				}
-				continue;
-			}
-			int la = Character.toLowerCase(ca);
-			int lb = Character.toLowerCase(cb);
-			if (la != lb) {
-				return la - lb;
-			}
-			i++;
-			j++;
-		}
-		return (aLen - i) - (bLen - j);
-	}
-
 	private java.util.Comparator<Waypoint> alphabeticalComparator() {
 		return (a, b) -> {
 			String nameA = a != null ? a.getName() : "";
@@ -3106,7 +3023,7 @@ private long lastDirtyAtMs;
 			if (emptyA != emptyB) {
 				return emptyA ? -1 : 1;
 			}
-			int cmp = compareNaturalText(nameA, nameB);
+			int cmp = WaypointListRules.compareNaturalText(nameA, nameB);
 			if (cmp != 0) {
 				return cmp;
 			}
@@ -3351,7 +3268,7 @@ private long lastDirtyAtMs;
 		}
 		out.add(new ListEntry(folder, null, folder.getId(), 0, false, true));
 
-		boolean hidden = isHiddenInList(folder);
+		boolean hidden = WaypointListRules.isHiddenInList(folder);
 		boolean folded = hidden
 			|| (!filterActive && foldedFolderIds.contains(folder.getId()) && !closingFolderIds.contains(folder.getId()));
 		if (hidden) {
@@ -3422,7 +3339,7 @@ private long lastDirtyAtMs;
 		}
 		out.add(new ListEntry(group, groupId, folderId, baseIndent, true, false));
 
-		boolean hidden = isHiddenInList(group);
+		boolean hidden = WaypointListRules.isHiddenInList(group);
 		boolean folded = hidden
 			|| (!filterActive && foldedGroupIds.contains(groupId) && !closingGroupIds.contains(groupId));
 		if (hidden) {
@@ -3538,7 +3455,7 @@ private long lastDirtyAtMs;
 				if (isSearchActive()) {
 					return true;
 				}
-				if (isHiddenInList(entry.waypoint)) {
+				if (WaypointListRules.isHiddenInList(entry.waypoint)) {
 					return true;
 				}
 				String id = entry.waypoint.getId();
@@ -4675,9 +4592,9 @@ private long lastDirtyAtMs;
 		pushUndoState();
 		String name = nameField != null ? nameField.getValue().trim() : "";
 		Waypoint.DisplayMode dm = d != null && d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH;
-		Waypoint.LabelType lt = d != null ? normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL;
+		Waypoint.LabelType lt = d != null ? WaypointListRules.normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL;
 		String iconId = d != null ? d.iconId : DEFAULT_ICON_ID;
-		if (lt == Waypoint.LabelType.ICON && isDefaultIconId(iconId)) {
+		if (lt == Waypoint.LabelType.ICON && WaypointListRules.isDefaultIconId(iconId)) {
 			String worldIconId = iconIdForWorldBlock(pos);
 			iconId = worldIconId != null && !worldIconId.isBlank() ? worldIconId : DEFAULT_BLOCK_ICON_ID;
 		}
@@ -6453,16 +6370,16 @@ private long lastDirtyAtMs;
 			return anchor.getLabelType();
 		}
 		ModConfig.TypeDefaults d = createDraftDefaults();
-		return d != null ? normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL;
+		return d != null ? WaypointListRules.normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL;
 	}
 
 	private Waypoint.DisplayMode getCurrentEditDisplayMode() {
 		Waypoint anchor = currentEditAnchor();
 		if (anchor != null) {
-			return normalizeDisplayMode(anchor.getDisplayMode());
+			return WaypointListRules.normalizeDisplayMode(anchor.getDisplayMode());
 		}
 		ModConfig.TypeDefaults d = createDraftDefaults();
-		return normalizeDisplayMode(d != null ? d.displayMode : null);
+		return WaypointListRules.normalizeDisplayMode(d != null ? d.displayMode : null);
 	}
 
 	private boolean isCurrentNameBlank() {
@@ -6496,11 +6413,11 @@ private long lastDirtyAtMs;
 					String currentIconId = waypoint.getIconId();
 					if (waypoint.getType() == Waypoint.Type.CLUMP) {
 						ClumpIconChoice choice = mostCommonBlockIconForClump(waypoint.getId(), currentIconId);
-						if (choice != null && isDefaultIconId(currentIconId)) {
+						if (choice != null && WaypointListRules.isDefaultIconId(currentIconId)) {
 							waypoint.setIconId(choice.iconId);
 						}
 						wWaypointsClient.waypointManager.syncClumpMembersAppearance(waypoint.getId(), waypoint.getColor(), waypoint.getIconId());
-					} else if (isDefaultIconId(currentIconId)) {
+					} else if (WaypointListRules.isDefaultIconId(currentIconId)) {
 						String worldIconId = iconIdForWorldBlock(waypoint.getPosition());
 						if (worldIconId != null && !worldIconId.isBlank()) {
 							waypoint.setIconId(worldIconId);
@@ -6524,11 +6441,11 @@ private long lastDirtyAtMs;
 				String currentIconId = selected.getIconId();
 				if (selected.getType() == Waypoint.Type.CLUMP) {
 					ClumpIconChoice choice = mostCommonBlockIconForClump(selected.getId(), currentIconId);
-					if (choice != null && isDefaultIconId(currentIconId)) {
+					if (choice != null && WaypointListRules.isDefaultIconId(currentIconId)) {
 						selected.setIconId(choice.iconId);
 						wWaypointsClient.waypointManager.syncClumpMembersAppearance(selected.getId(), selected.getColor(), selected.getIconId());
 					}
-				} else if (isDefaultIconId(currentIconId)) {
+				} else if (WaypointListRules.isDefaultIconId(currentIconId)) {
 					String worldIconId = iconIdForWorldBlock(selected.getPosition());
 					if (worldIconId != null && !worldIconId.isBlank()) {
 						selected.setIconId(worldIconId);
@@ -6541,7 +6458,7 @@ private long lastDirtyAtMs;
 			if (d != null) {
 				d.labelType = next;
 			}
-			if (next == Waypoint.LabelType.ICON && isDefaultIconId(getCurrentEditIconId())) {
+			if (next == Waypoint.LabelType.ICON && WaypointListRules.isDefaultIconId(getCurrentEditIconId())) {
 				BlockPos pos = readPosFromFields();
 				if (pos == null && this.minecraft != null && this.minecraft.player != null) {
 					pos = wWaypointsClient.standingWaypointPos(this.minecraft.player);
@@ -6613,7 +6530,7 @@ private long lastDirtyAtMs;
 		if (preset == null) {
 			return currentWaypointStyleStatus();
 		}
-		return presetNameForWaypointMenu(preset);
+		return WaypointListRules.presetName(preset);
 	}
 
 	private List<LabelPreset> visibleLabelPresetChoices() {
@@ -6652,7 +6569,7 @@ private long lastDirtyAtMs;
 			return special;
 		}
 		LabelPreset preset = currentSourcePreset();
-		String name = preset != null ? presetNameForWaypointMenu(preset) : "(no preset)";
+		String name = preset != null ? WaypointListRules.presetName(preset) : "(no preset)";
 		if (waypointHasCustomStyle(waypoint, preset)) {
 			return name + " [Customized]";
 		}
@@ -6704,7 +6621,7 @@ private long lastDirtyAtMs;
 		if (sharedSpecial != null) {
 			return sharedSpecial;
 		}
-		String name = sharedPreset != null ? presetNameForWaypointMenu(sharedPreset) : "(no preset)";
+		String name = sharedPreset != null ? WaypointListRules.presetName(sharedPreset) : "(no preset)";
 		return customized ? name + " [Customized]" : name;
 	}
 
@@ -6718,10 +6635,6 @@ private long lastDirtyAtMs;
 
 	private boolean representativeUsesLockedSpecialPreset() {
 		return specialPresetLabelForWaypoint(representativeStyleTarget()) != null;
-	}
-
-	private static String presetNameForWaypointMenu(LabelPreset preset) {
-		return preset != null && preset.name != null && !preset.name.isBlank() ? preset.name : "Preset";
 	}
 
 	private boolean waypointHasCustomStyle(Waypoint waypoint, LabelPreset preset) {
@@ -6946,7 +6859,7 @@ private long lastDirtyAtMs;
 			return mixedBulk;
 		}
 		IconElement icon = currentQuickBlockIconElement();
-		if (icon == null || icon.iconId == null || icon.iconId.isBlank() || isDefaultIconId(icon.iconId)) {
+		if (icon == null || icon.iconId == null || icon.iconId.isBlank() || WaypointListRules.isDefaultIconId(icon.iconId)) {
 			return DEFAULT_BLOCK_DROPDOWN_ID;
 		}
 		return icon.iconId;
@@ -7012,7 +6925,7 @@ private long lastDirtyAtMs;
 			sawTarget = true;
 			IconElement icon = effectiveIconElement(waypoint);
 			String id = icon != null && icon.source == IconElement.Source.BLOCK ? icon.iconId : null;
-			if (id == null || id.isBlank() || isDefaultIconId(id)) {
+			if (id == null || id.isBlank() || WaypointListRules.isDefaultIconId(id)) {
 				return List.of();
 			}
 			if (!ids.contains(id)) {
@@ -7143,11 +7056,11 @@ private long lastDirtyAtMs;
 		Waypoint waypoint = singleDisplayedStyleTarget();
 		String worldBlock = currentWorldBlockIconId(waypoint);
 		IconElement icon = currentQuickBlockIconElement();
-		if (worldBlock != null && !worldBlock.isBlank() && (icon == null || icon.iconId == null || icon.iconId.isBlank() || isDefaultIconId(icon.iconId))) {
+		if (worldBlock != null && !worldBlock.isBlank() && (icon == null || icon.iconId == null || icon.iconId.isBlank() || WaypointListRules.isDefaultIconId(icon.iconId))) {
 			return worldBlock;
 		}
-		if (icon != null && isDefaultIconId(icon.iconId)) {
-			String remembered = rememberedBlockIconId(waypoint);
+		if (icon != null && WaypointListRules.isDefaultIconId(icon.iconId)) {
+			String remembered = WaypointListRules.rememberedBlockIconId(waypoint);
 			if (remembered != null && !remembered.isBlank()) {
 				return remembered;
 			}
@@ -7156,7 +7069,7 @@ private long lastDirtyAtMs;
 		if (icon != null && icon.iconId != null && !icon.iconId.isBlank()) {
 			return icon.iconId;
 		}
-		String remembered = rememberedBlockIconId(waypoint);
+		String remembered = WaypointListRules.rememberedBlockIconId(waypoint);
 		return remembered != null && !remembered.isBlank() ? remembered : DEFAULT_BLOCK_ICON_ID;
 	}
 
@@ -7196,13 +7109,13 @@ private long lastDirtyAtMs;
 		if (ids.isEmpty()) {
 			if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
 				for (Waypoint waypoint : bulkSelection) {
-					String remembered = rememberedBlockIconId(waypoint);
+					String remembered = WaypointListRules.rememberedBlockIconId(waypoint);
 					if (remembered != null && !remembered.isBlank() && !ids.contains(remembered)) {
 						ids.add(remembered);
 					}
 				}
 			} else {
-				String remembered = rememberedBlockIconId(singleDisplayedStyleTarget());
+				String remembered = WaypointListRules.rememberedBlockIconId(singleDisplayedStyleTarget());
 				if (remembered != null && !remembered.isBlank()) {
 					ids.add(remembered);
 				}
@@ -7288,14 +7201,6 @@ private long lastDirtyAtMs;
 		return best;
 	}
 
-	private static String rememberedBlockIconId(Waypoint waypoint) {
-		if (waypoint == null) {
-			return null;
-		}
-		String iconId = waypoint.getIconId();
-		return !WaypointIcons.isDefaultBlockIcon(iconId) ? iconId : null;
-	}
-
 	private void setQuickBlockIconId(String iconId) {
 		if (isMultipleBlocksDropdownId(iconId)) {
 			updateActionButtons();
@@ -7330,7 +7235,7 @@ private long lastDirtyAtMs;
 				continue;
 			}
 			icon.source = IconElement.Source.BLOCK;
-			if (isDefaultIconId(id)) {
+			if (WaypointListRules.isDefaultIconId(id)) {
 				String resolved = target != null ? iconIdForWorldBlock(target.getPosition()) : null;
 				icon.iconId = DEFAULT_BLOCK_ICON_ID;
 				if (resolved != null && !resolved.isBlank()) {
@@ -7415,9 +7320,9 @@ private long lastDirtyAtMs;
 	private boolean isCurrentWaypointVisible() {
 		List<Waypoint> bulkSelection = currentBulkEditSelection();
 		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
-			return bulkSelection.stream().noneMatch(WaypointListScreen::isHiddenInList);
+		return bulkSelection.stream().noneMatch(WaypointListRules::isHiddenInList);
 		}
-		return selected == null || !isHiddenInList(selected);
+		return selected == null || !WaypointListRules.isHiddenInList(selected);
 	}
 
 	private void toggleCurrentWaypointVisible() {
@@ -7523,7 +7428,7 @@ private long lastDirtyAtMs;
 			LabelComposition draft = createDraftComposition();
 			if (draft == null) return;
 			draft.icon.source = next;
-			if (draft.icon.source == IconElement.Source.BLOCK && isDefaultIconId(draft.icon.iconId)) {
+			if (draft.icon.source == IconElement.Source.BLOCK && WaypointListRules.isDefaultIconId(draft.icon.iconId)) {
 				draft.icon.iconId = DEFAULT_BLOCK_ICON_ID;
 			}
 			ModConfig.TypeDefaults d = createDraftDefaults();
@@ -7544,7 +7449,7 @@ private long lastDirtyAtMs;
 			IconElement icon = ensureWaypointCustomIconElement(target);
 			if (icon == null) continue;
 			icon.source = next;
-			if (icon.source == IconElement.Source.BLOCK && isDefaultIconId(icon.iconId)) {
+			if (icon.source == IconElement.Source.BLOCK && WaypointListRules.isDefaultIconId(icon.iconId)) {
 				icon.iconId = DEFAULT_BLOCK_ICON_ID;
 			}
 		}
@@ -7635,15 +7540,8 @@ private long lastDirtyAtMs;
 			String name = icon.customIconFile != null && !icon.customIconFile.isBlank() ? icon.customIconFile : "(none)";
 			return Component.literal(name);
 		}
-		String initial = waypoint != null ? initialForWaypoint(waypoint) : "W";
+		String initial = waypoint != null ? WaypointListRules.initialFor(waypoint) : "W";
 		return Component.literal("Initial: " + initial);
-	}
-
-	private static String initialForWaypoint(Waypoint waypoint) {
-		String name = waypoint != null ? waypoint.getName() : null;
-		if (name == null || name.isBlank()) return "W";
-		String trimmed = name.trim();
-		return trimmed.isEmpty() ? "W" : trimmed.substring(0, 1).toUpperCase(Locale.ROOT);
 	}
 
 	private IconElement.Source rowIconSource(Waypoint waypoint) {
@@ -7675,12 +7573,12 @@ private long lastDirtyAtMs;
 		}
 		IconElement icon = effectiveIconElement(waypoint);
 		String iconId = icon != null ? icon.iconId : null;
-		if (iconId == null || iconId.isBlank() || isDefaultIconId(iconId)) {
+		if (iconId == null || iconId.isBlank() || WaypointListRules.isDefaultIconId(iconId)) {
 			String worldBlock = currentWorldBlockIconId(waypoint);
 			if (worldBlock != null && !worldBlock.isBlank()) {
 				return worldBlock;
 			}
-			String remembered = rememberedBlockIconId(waypoint);
+			String remembered = WaypointListRules.rememberedBlockIconId(waypoint);
 			if (remembered != null && !remembered.isBlank()) {
 				return remembered;
 			}
@@ -7832,7 +7730,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void setEditDisplayMode(Waypoint.DisplayMode mode) {
-		Waypoint.DisplayMode next = normalizeDisplayMode(mode);
+		Waypoint.DisplayMode next = WaypointListRules.normalizeDisplayMode(mode);
 		List<Waypoint> bulkSelection = currentBulkEditSelection();
 		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
 			if (isCurrentEditLocked()) {
@@ -7875,37 +7773,12 @@ private long lastDirtyAtMs;
 		updateActionButtons();
 	}
 
-	private static Waypoint.DisplayMode normalizeDisplayMode(Waypoint.DisplayMode mode) {
-		Waypoint.DisplayMode dm = mode != null ? mode : Waypoint.DisplayMode.BOTH;
-		if (!dm.includesLabel() && !dm.includesBlock()) {
-			return Waypoint.DisplayMode.BOTH;
-		}
-		return dm;
-	}
-
-	private static Waypoint.LabelType normalizeLabelType(Waypoint.LabelType type) {
-		return (type != null && type != Waypoint.LabelType.NONE) ? type : Waypoint.LabelType.INITIAL;
-	}
-
-	private static Waypoint.DisplayMode displayModeFromBooleans(boolean labelEnabled, boolean blockEnabled) {
-		if (labelEnabled && blockEnabled) {
-			return Waypoint.DisplayMode.BOTH;
-		}
-		if (labelEnabled) {
-			return Waypoint.DisplayMode.LABEL_ONLY;
-		}
-		if (blockEnabled) {
-			return Waypoint.DisplayMode.BLOCK_ONLY;
-		}
-		return Waypoint.DisplayMode.HIDDEN;
-	}
-
 	private Component blockToggleLabel() {
-		return onOffLabel("Block", getCurrentEditDisplayMode().includesBlock());
+		return WaypointListRules.onOffLabel("Block", getCurrentEditDisplayMode().includesBlock());
 	}
 
 	private Component labelToggleLabel() {
-		return onOffLabel("Label", getCurrentEditDisplayMode().includesLabel());
+		return WaypointListRules.onOffLabel("Label", getCurrentEditDisplayMode().includesLabel());
 	}
 
 	private void toggleBlockEnabled() {
@@ -8188,25 +8061,6 @@ private long lastDirtyAtMs;
 		String iconId = getCurrentEditIconId();
 		String iconName = WaypointIcons.displayName(iconId);
 		return Component.literal("Icon: " + iconName);
-	}
-
-	private static boolean isHiddenInList(Waypoint waypoint) {
-		// Legacy fallback: older saves may still use displayMode HIDDEN; treat as hidden and migrate on save.
-		return wWaypointsClient.waypointManager.isHiddenIncludingGroup(
-			waypoint,
-			wWaypointsClient.getWaypointMenuNavigationForCurrentContext()
-		);
-	}
-
-	private static int brightenColor(int argb, float amount) {
-		amount = Mth.clamp(amount, 0.0f, 1.0f);
-		int r = (argb >> 16) & 0xFF;
-		int g = (argb >> 8) & 0xFF;
-		int b = argb & 0xFF;
-		r = Math.min(255, Math.round(r + (255 - r) * amount));
-		g = Math.min(255, Math.round(g + (255 - g) * amount));
-		b = Math.min(255, Math.round(b + (255 - b) * amount));
-		return (argb & 0xFF000000) | (r << 16) | (g << 8) | b;
 	}
 
 	private boolean isSelectedLockedIncludingContainers() {
@@ -8609,7 +8463,7 @@ private long lastDirtyAtMs;
 			labelCustomizeButton.setMessage(Component.empty());
 		}
 		if (labelTypeDropdown != null) {
-			labelTypeDropdown.setValue(normalizeLabelType(labelType));
+			labelTypeDropdown.setValue(WaypointListRules.normalizeLabelType(labelType));
 			setWidgetVisibleAndActive(labelTypeDropdown, false, false);
 		}
 	}
@@ -8864,22 +8718,22 @@ private long lastDirtyAtMs;
 	private Component openClumpLabel() {
 		if (isBulkEditActive()) {
 			if (!bulkSelectionAllType(Waypoint.Type.CLUMP)) {
-				return onOffLabel("Clump Edits", false);
+				return WaypointListRules.onOffLabel("Clump Edits", false);
 			}
 			if (isCurrentEditLocked()) {
-				return onOffLabel("Clump Edits", false);
+				return WaypointListRules.onOffLabel("Clump Edits", false);
 			}
 			boolean open = currentBulkEditSelection().stream().allMatch(waypoint -> wWaypointsClient.waypointManager.isClumpOpen(waypoint.getId()));
-			return onOffLabel("Clump Edits", open);
+			return WaypointListRules.onOffLabel("Clump Edits", open);
 		}
 		if (selected == null || selected.getType() != Waypoint.Type.CLUMP) {
-			return onOffLabel("Clump Edits", false);
+			return WaypointListRules.onOffLabel("Clump Edits", false);
 		}
 		if (isSelectedLockedIncludingContainers()) {
-			return onOffLabel("Clump Edits", false);
+			return WaypointListRules.onOffLabel("Clump Edits", false);
 		}
 		boolean open = wWaypointsClient.waypointManager.isClumpOpen(selected.getId());
-		return onOffLabel("Clump Edits", open);
+		return WaypointListRules.onOffLabel("Clump Edits", open);
 	}
 
 	private boolean isCurrentClumpOpen() {
@@ -8964,7 +8818,7 @@ private long lastDirtyAtMs;
 	}
 
 	private Component deleteOnArrivalLabel() {
-		return onOffLabel("Delete on arrival", effectiveDeleteOnArrivalForSelected());
+		return WaypointListRules.onOffLabel("Delete on arrival", effectiveDeleteOnArrivalForSelected());
 	}
 
 	private void toggleDeleteOnArrival() {
@@ -9306,10 +9160,6 @@ private long lastDirtyAtMs;
 		wWaypointsClient.saveWaypoints();
 	}
 
-	private static boolean isDefaultIconId(String iconId) {
-		return WaypointIcons.isDefaultBlockIcon(iconId);
-	}
-
 	private String iconIdForWorldBlock(BlockPos pos) {
 		if (pos == null || this.minecraft == null || this.minecraft.level == null) {
 			return null;
@@ -9414,11 +9264,6 @@ private long lastDirtyAtMs;
 	private record ClumpIconChoice(String iconId, boolean containsCurrent) {
 	}
 
-	private static Component onOffLabel(String label, boolean enabled) {
-		return Component.literal(label + ": ")
-			.append(Component.literal(enabled ? "ON" : "OFF").withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED));
-	}
-
 	private void createWaypoint() {
 		ModConfig cfg = wWaypointsClient.getConfig();
 		boolean usingDraft = createDraftDefaults != null;
@@ -9447,10 +9292,10 @@ private long lastDirtyAtMs;
 		boolean overrideLabelStylist = d != null && d.overrideLabelStylist;
 		boolean allowLabelOverrides = usingDraft || overrideLabelStylist;
 		Waypoint.LabelType lt = usingDraft
-			? (d != null ? normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL)
-			: ((!overrideLabelStylist && cfg != null) ? normalizeLabelType(cfg.defaultLabelType) : (d != null ? normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL));
+			? (d != null ? WaypointListRules.normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL)
+			: ((!overrideLabelStylist && cfg != null) ? WaypointListRules.normalizeLabelType(cfg.defaultLabelType) : (d != null ? WaypointListRules.normalizeLabelType(d.labelType) : Waypoint.LabelType.INITIAL));
 		String iconId = d != null ? d.iconId : DEFAULT_ICON_ID;
-		if (lt == Waypoint.LabelType.ICON && isDefaultIconId(iconId)) {
+		if (lt == Waypoint.LabelType.ICON && WaypointListRules.isDefaultIconId(iconId)) {
 			String worldIconId = iconIdForWorldBlock(pos);
 			iconId = worldIconId != null && !worldIconId.isBlank() ? worldIconId : DEFAULT_BLOCK_ICON_ID;
 		}
@@ -9472,7 +9317,7 @@ private long lastDirtyAtMs;
 				created.setLabelType(Waypoint.LabelType.STYLIST);
 				created.setDisplayMode(Waypoint.DisplayMode.BOTH);
 				IconElement icon = createDraftComposition != null ? createDraftComposition.icon : null;
-				if (icon != null && icon.iconId != null && !icon.iconId.isBlank() && !isDefaultIconId(icon.iconId)) {
+				if (icon != null && icon.iconId != null && !icon.iconId.isBlank() && !WaypointListRules.isDefaultIconId(icon.iconId)) {
 					created.setIconId(icon.iconId);
 				}
 			}
@@ -10797,7 +10642,7 @@ private long lastDirtyAtMs;
 			renderCustomIconPreview(guiGraphics, filename, x + 2, y + 2, Math.max(1, w - 4), Math.max(1, h - 4));
 			return;
 		}
-		String initial = initialForWaypoint(waypoint);
+		String initial = WaypointListRules.initialFor(waypoint);
 		int textW = this.font.width(initial);
 		int textX = x + Math.max(0, (w - textW) / 2);
 		int textY = y + Math.max(0, (h - this.font.lineHeight) / 2);
@@ -10806,12 +10651,12 @@ private long lastDirtyAtMs;
 
 	private String blockPreviewIconIdForWaypoint(Waypoint waypoint, IconElement icon) {
 		String iconId = icon != null ? icon.iconId : null;
-		if (iconId == null || iconId.isBlank() || isDefaultIconId(iconId)) {
+		if (iconId == null || iconId.isBlank() || WaypointListRules.isDefaultIconId(iconId)) {
 			String worldBlock = currentWorldBlockIconId(waypoint);
 			if (worldBlock != null && !worldBlock.isBlank()) {
 				return worldBlock;
 			}
-			String remembered = rememberedBlockIconId(waypoint);
+			String remembered = WaypointListRules.rememberedBlockIconId(waypoint);
 			if (remembered != null && !remembered.isBlank()) {
 				return remembered;
 			}
@@ -10840,11 +10685,11 @@ private long lastDirtyAtMs;
 	private String currentInitialPreviewText() {
 		Waypoint bulkWaypoint = currentBulkIconPreviewWaypoint();
 		if (bulkWaypoint != null) {
-			return initialForWaypoint(bulkWaypoint);
+			return WaypointListRules.initialFor(bulkWaypoint);
 		}
 		Waypoint waypoint = singleDisplayedStyleTarget();
 		if (waypoint != null) {
-			return initialForWaypoint(waypoint);
+			return WaypointListRules.initialFor(waypoint);
 		}
 		String name = nameField != null ? nameField.getValue() : null;
 		if (name == null || name.isBlank()) {
@@ -10927,7 +10772,7 @@ private long lastDirtyAtMs;
 		int y = hsvSquareY;
 		for (int i = 0; i < QUICK_COLOR_SWATCH_COUNT; i++) {
 			int x = hsvSquareX + i * (size + gap);
-			if (isMouseOverRect(mouseX, mouseY, x, y, size, size)) {
+			if (WaypointListRules.isMouseOverRect(mouseX, mouseY, x, y, size, size)) {
 				if (doubleClick) {
 					openColorPresetEditor(i);
 					return true;
@@ -11287,10 +11132,6 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private static boolean isMouseOverRect(double mouseX, double mouseY, int x, int y, int w, int h) {
-		return w > 0 && h > 0 && mouseX >= x && mouseX <= (x + w) && mouseY >= y && mouseY <= (y + h);
-	}
-
 	private void renderDetailsScrollbar(GuiGraphics guiGraphics) {
 		if (detailsScrollWidgets.isEmpty() || detailsScrollWidth <= 0) {
 			return;
@@ -11610,7 +11451,7 @@ private long lastDirtyAtMs;
 			}
 			return true;
 		}
-		if (colorHexField != null && isMouseOverRect(event.x(), event.y(), colorHexField.getX(), colorHexField.getY(), colorHexField.getWidth(), colorHexField.getHeight())) {
+		if (colorHexField != null && WaypointListRules.isMouseOverRect(event.x(), event.y(), colorHexField.getX(), colorHexField.getY(), colorHexField.getWidth(), colorHexField.getHeight())) {
 			setFocused(colorHexField);
 			colorHexField.setFocused(true);
 			return colorHexField.mouseClicked(event, false);
@@ -11652,7 +11493,7 @@ private long lastDirtyAtMs;
 		int y = expandedColorPickerY();
 		int popupW = Math.max(size + 8 + Math.max(10, colorPresetEditMode ? 20 : hsvHueWidth), 148);
 		int popupH = size + 20 + pad * 4;
-		return isMouseOverRect(mouseX, mouseY, x - pad, y - pad, popupW + pad * 2, popupH);
+		return WaypointListRules.isMouseOverRect(mouseX, mouseY, x - pad, y - pad, popupW + pad * 2, popupH);
 	}
 
 	private void renderColorPresetResetButton(GuiGraphics guiGraphics, int x, int y, int size) {
@@ -11675,7 +11516,7 @@ private long lastDirtyAtMs;
 		int resetSize = 20;
 		int x = expandedColorPickerX() + size + 8 + (hueW - resetSize) / 2;
 		int y = expandedColorPickerY() + size + 6;
-		return isMouseOverRect(mouseX, mouseY, x, y, resetSize, resetSize);
+		return WaypointListRules.isMouseOverRect(mouseX, mouseY, x, y, resetSize, resetSize);
 	}
 
 	private void syncHexFieldToCurrentColor() {
@@ -11687,11 +11528,11 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean isMouseOverOutlineOpacityValue(double mouseX, double mouseY) {
-		return isMouseOverRect(mouseX, mouseY, outlineOpacityValueX, outlineOpacityValueY, outlineOpacityValueW, outlineOpacityValueH);
+		return WaypointListRules.isMouseOverRect(mouseX, mouseY, outlineOpacityValueX, outlineOpacityValueY, outlineOpacityValueW, outlineOpacityValueH);
 	}
 
 	private boolean isMouseOverFillOpacityValue(double mouseX, double mouseY) {
-		return isMouseOverRect(mouseX, mouseY, fillOpacityValueX, fillOpacityValueY, fillOpacityValueW, fillOpacityValueH);
+		return WaypointListRules.isMouseOverRect(mouseX, mouseY, fillOpacityValueX, fillOpacityValueY, fillOpacityValueW, fillOpacityValueH);
 	}
 
 	private void hideInlineOpacityFields() {
@@ -11713,10 +11554,10 @@ private long lastDirtyAtMs;
 		}
 		boolean overFill = fillOpacityPercentField != null
 			&& fillOpacityPercentField.visible
-			&& isMouseOverRect(mouseX, mouseY, fillOpacityPercentField.getX(), fillOpacityPercentField.getY(), fillOpacityPercentField.getWidth(), fillOpacityPercentField.getHeight());
+			&& WaypointListRules.isMouseOverRect(mouseX, mouseY, fillOpacityPercentField.getX(), fillOpacityPercentField.getY(), fillOpacityPercentField.getWidth(), fillOpacityPercentField.getHeight());
 		boolean overOutline = outlineOpacityPercentField != null
 			&& outlineOpacityPercentField.visible
-			&& isMouseOverRect(mouseX, mouseY, outlineOpacityPercentField.getX(), outlineOpacityPercentField.getY(), outlineOpacityPercentField.getWidth(), outlineOpacityPercentField.getHeight());
+			&& WaypointListRules.isMouseOverRect(mouseX, mouseY, outlineOpacityPercentField.getX(), outlineOpacityPercentField.getY(), outlineOpacityPercentField.getWidth(), outlineOpacityPercentField.getHeight());
 		if (overFill || overOutline) {
 			return;
 		}
@@ -12328,11 +12169,11 @@ private long lastDirtyAtMs;
 				if (entry.folderHeader) {
 					String folderId = entry.waypoint != null ? entry.waypoint.getId() : null;
 					boolean folded = (folderId != null && !filterActive && (foldedFolderIds.contains(folderId) || closingFolderIds.contains(folderId)))
-						|| isHiddenInList(entry.waypoint);
+						|| WaypointListRules.isHiddenInList(entry.waypoint);
 					Identifier icon = folderIconTexture(folderId, folded);
 					int tintArgb = 0xFF000000 | (entry.waypoint.getColor() & 0xFFFFFF);
 					if (showDropIntoRow && isDropTarget) {
-						tintArgb = brightenColor(tintArgb, 0.35f);
+						tintArgb = WaypointListRules.brightenColor(tintArgb, 0.35f);
 					}
 					tintArgb = scaleAlpha(tintArgb, entryAnim);
 				int iconW = Math.max(1, FOLDER_FOLD_BUTTON_W);
@@ -12344,7 +12185,7 @@ private long lastDirtyAtMs;
 				} else if (entry.groupHeader) {
 					String groupId = entry.waypoint != null ? entry.waypoint.getId() : null;
 					boolean folded = (groupId != null && !filterActive && (foldedGroupIds.contains(groupId) || closingGroupIds.contains(groupId)))
-						|| isHiddenInList(entry.waypoint);
+						|| WaypointListRules.isHiddenInList(entry.waypoint);
 					String glyph = folded ? ">" : "v";
 					int glyphColor = showDropIntoRow && isDropTarget ? 0xFFEAF6FF : 0xFFB8B8B8;
 					guiGraphics.drawString(this.font, Component.literal(glyph), textX, drawY + 7, scaleAlpha(glyphColor, entryAnim), false);
@@ -12401,7 +12242,7 @@ private long lastDirtyAtMs;
 			int sendingTagWidth = sendingTag.isEmpty() ? 0 : this.font.width(" " + sendingTag);
 			label = ellipsizeToWidth(label, Math.max(0, labelRightLimit - textX - tagWidth - sendingTagWidth));
 
-			boolean hidden = isHiddenInList(entry.waypoint);
+			boolean hidden = WaypointListRules.isHiddenInList(entry.waypoint);
 			int textColor = hidden ? 0xFF8FA0B3 : 0xFFE6E6E6;
 			int labelY = drawY + 7;
 			guiGraphics.drawString(this.font, Component.literal(label), textX, labelY, scaleAlpha(textColor, entryAnim), false);
@@ -12580,7 +12421,7 @@ private long lastDirtyAtMs;
 
 		if (entry.folderHeader) {
 			Identifier icon = FOLDER_OPEN_ICON_TEX;
-			int tintArgb = brightenColor(0xFF000000 | (entry.waypoint.getColor() & 0xFFFFFF), 0.2f);
+			int tintArgb = WaypointListRules.brightenColor(0xFF000000 | (entry.waypoint.getColor() & 0xFFFFFF), 0.2f);
 			int iconW = Math.max(1, Math.min(FOLDER_FOLD_BUTTON_W, previewH - 6));
 			int iconH = iconW;
 			int iconX = textX + 1;
@@ -12877,7 +12718,7 @@ private long lastDirtyAtMs;
 				contextMenuActions.add(new ContextAction("Create template", false, () -> createTemplateFromGroup(entry.waypoint)));
 			}
 		} else if (hasSelection) {
-			Waypoint teleportTarget = getTeleportContextTarget(entry, selection);
+		Waypoint teleportTarget = WaypointListRules.getTeleportContextTarget(selection);
 			if (teleportTarget != null && canTeleportFromContextMenu()) {
 				contextMenuActions.add(new ContextAction("Teleport", false, () -> teleportToWaypoint(teleportTarget)));
 			}
@@ -12892,9 +12733,9 @@ private long lastDirtyAtMs;
 		}
 
 		if (hasSelection) {
-			boolean anyHideable = selection.stream().anyMatch(WaypointListScreen::isHideableInList);
+			boolean anyHideable = selection.stream().anyMatch(WaypointListRules::isHideableInList);
 			if (anyHideable) {
-				boolean allHidden = selection.stream().filter(WaypointListScreen::isHideableInList).allMatch(WaypointListScreen::isHiddenInList);
+				boolean allHidden = selection.stream().filter(WaypointListRules::isHideableInList).allMatch(WaypointListRules::isHiddenInList);
 				contextMenuActions.add(new ContextAction(allHidden ? "Unhide" : "Hide", false, () -> setHidden(selection, !allHidden)));
 			}
 			boolean allLocked = selection.stream().allMatch(Waypoint::isLocked);
@@ -12943,25 +12784,7 @@ private long lastDirtyAtMs;
 		if (this.minecraft == null || this.minecraft.player == null || this.minecraft.player.connection == null) {
 			return false;
 		}
-		return canTeleportWithCurrentPlayer(this.minecraft.player);
-	}
-
-	private static boolean canTeleportWithCurrentPlayer(net.minecraft.client.player.LocalPlayer player) {
-		if (player == null) {
-			return false;
-		}
-		net.minecraft.server.permissions.PermissionSet perms = player.permissions();
-		boolean hasOp = player.canUseGameMasterBlocks()
-			|| (perms != null && perms.hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER));
-		return hasOp && (player.isCreative() || player.isSpectator());
-	}
-
-	private static Waypoint getTeleportContextTarget(ListEntry entry, List<Waypoint> selection) {
-		if (selection == null || selection.isEmpty()) return null;
-		// Disable teleport if multi-select is active with 2+ waypoints (right-click should not teleport).
-		if (selection.size() > 1) return null;
-		Waypoint only = selection.getFirst();
-		return isTeleportableInList(only) ? only : null;
+		return WaypointListRules.canTeleportWithCurrentPlayer(this.minecraft.player);
 	}
 
 	private void teleportToWaypoint(Waypoint waypoint) {
@@ -12997,30 +12820,13 @@ private long lastDirtyAtMs;
 		this.minecraft.player.connection.sendCommand(command);
 	}
 
-	private static boolean isTeleportableInList(Waypoint waypoint) {
-		if (waypoint == null) {
-			return false;
-		}
-		return waypoint.getType() == Waypoint.Type.NORMAL || waypoint.getType() == Waypoint.Type.CLUMP;
-	}
-
-	private static boolean isHideableInList(Waypoint waypoint) {
-		if (waypoint == null) {
-			return false;
-		}
-		return waypoint.getType() == Waypoint.Type.NORMAL
-			|| waypoint.getType() == Waypoint.Type.CLUMP
-			|| waypoint.getType() == Waypoint.Type.GROUP
-			|| waypoint.getType() == Waypoint.Type.FOLDER;
-	}
-
 	private void setHidden(List<Waypoint> selection, boolean hidden) {
 		if (selection == null || selection.isEmpty()) {
 			return;
 		}
 		boolean changed = false;
 		for (Waypoint wp : selection) {
-			if (!isHideableInList(wp)) continue;
+			if (!WaypointListRules.isHideableInList(wp)) continue;
 			boolean curHidden = wp.isHidden() || wp.getDisplayMode() == Waypoint.DisplayMode.HIDDEN;
 			if (curHidden != hidden) {
 				changed = true;
@@ -13035,7 +12841,7 @@ private long lastDirtyAtMs;
 		changed = false;
 		boolean foldChanged = false;
 		for (Waypoint wp : selection) {
-			if (!isHideableInList(wp)) continue;
+			if (!WaypointListRules.isHideableInList(wp)) continue;
 			if (hidden) {
 				if (!wp.isHidden()) {
 					wp.setHidden(true);
@@ -13098,7 +12904,7 @@ private long lastDirtyAtMs;
 		}
 		final int mx = contextMenuX;
 		final int my = contextMenuY;
-		String base = group.getName() != null ? stripTrailingCountSuffix(group.getName().trim()) : "";
+		String base = group.getName() != null ? WaypointListRules.stripTrailingCountSuffix(group.getName().trim()) : "";
 		if (base.isBlank()) {
 			base = "Group";
 		}
@@ -13108,21 +12914,6 @@ private long lastDirtyAtMs;
 				showStatusToastAtMouse("Template saved: " + name, mx, my);
 			}
 		}));
-	}
-
-	private static String stripTrailingCountSuffix(String name) {
-		if (name == null) return "";
-		String n = name.trim();
-		if (!n.endsWith(")")) return n;
-		int open = n.lastIndexOf('(');
-		if (open < 0) return n;
-		String inner = n.substring(open + 1, n.length() - 1).trim();
-		if (inner.isEmpty()) return n;
-		for (int i = 0; i < inner.length(); i++) {
-			if (!Character.isDigit(inner.charAt(i))) return n;
-		}
-		String before = n.substring(0, open).trim();
-		return before.isEmpty() ? n : before;
 	}
 
 	private void refreshWaypointsList() {

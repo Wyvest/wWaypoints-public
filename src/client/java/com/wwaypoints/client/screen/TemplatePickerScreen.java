@@ -134,14 +134,11 @@ public final class TemplatePickerScreen extends Screen {
 	}
 
 	private boolean isMouseOverList(double mouseX, double mouseY) {
-		return mouseX >= listX && mouseX <= (listX + listW) && mouseY >= listY && mouseY <= (listY + listH);
+		return TemplateListUi.contains(mouseX, mouseY, listX, listY, listW, listH);
 	}
 
 	private int indexAt(double mouseX, double mouseY) {
-		int row = (int) ((mouseY - listY) / rowH);
-		if (row < 0 || row >= visibleRows) return -1;
-		int idx = scrollRow + row;
-		return idx >= 0 && idx < templates.size() ? idx : -1;
+		return TemplateListUi.indexAt(mouseY, listY, rowH, visibleRows, scrollRow, templates.size());
 	}
 
 	private void applySelected() {
@@ -220,18 +217,7 @@ public final class TemplatePickerScreen extends Screen {
 		}
 		guiGraphics.disableScissor();
 
-		// Scrollbar
-		if (templates.size() > visibleRows) {
-			int trackX = listX + listW + 3;
-			int trackY0 = listY;
-			int trackY1 = listY + listH;
-			int trackH = trackY1 - trackY0;
-			int thumbH = Math.max(18, (int) Math.round((double) visibleRows / (double) templates.size() * trackH));
-			int maxRow = Math.max(1, templates.size() - visibleRows);
-			int thumbY = trackY0 + (int) Math.round((scrollRow / (double) maxRow) * (trackH - thumbH));
-			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
-			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
-		}
+		TemplateListUi.renderScrollbar(guiGraphics, templates.size(), visibleRows, scrollRow, listX, listY, listW, listH);
 
 		super.render(guiGraphics, mx, my, delta);
 		guiGraphics.pose().popMatrix();

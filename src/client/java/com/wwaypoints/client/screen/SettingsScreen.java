@@ -116,8 +116,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private final List<ContentCard> contentCards = new ArrayList<>();
    private int importSubTab = 0;
    private final Map<KeyMapping, UiButton> keybindButtons = new IdentityHashMap<>();
-   private final List<SettingsScreen.SearchEntry> searchEntries = new ArrayList<>();
-   private final List<SettingsScreen.SearchJumpTarget> searchJumpTargets = new ArrayList<>();
+   private final List<SettingsSearchEntry> searchEntries = new ArrayList<>();
+   private final List<SettingsSearchJumpTarget> searchJumpTargets = new ArrayList<>();
    private final List<RowActionTarget> rowActionTargets = new ArrayList<>();
    private final Set<String> activeSearchResultKeys = new LinkedHashSet<>();
    private List<Component> floatingTooltip;
@@ -177,7 +177,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private EditBox settingsSearchBox;
    private String settingsSearchQuery = "";
    private int savedContentScrollBeforeSearch;
-   private List<SettingsScreen.SearchResult> cachedSearchResults = List.of();
+   private List<SettingsSearchResult> cachedSearchResults = List.of();
    private boolean searchFilterMode;
    private boolean searchRowTextAllowed;
    private boolean searchIndexingMode;
@@ -2069,10 +2069,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          rowActionTarget.action().run();
          return true;
       }
-      SettingsScreen.SearchJumpTarget searchTarget = this.findSearchJumpTargetAt((int)scaled.x(), (int)scaled.y());
+      SettingsSearchJumpTarget searchTarget = this.findSearchJumpTargetAt((int)scaled.x(), (int)scaled.y());
       if (searchTarget != null) {
          this.cancelKeybindCapture(false);
-         this.openSearchResult(new SettingsScreen.SearchEntry(searchTarget.page(), searchTarget.section(), searchTarget.label(), "", 0));
+         this.openSearchResult(new SettingsSearchEntry(searchTarget.page(), searchTarget.section(), searchTarget.label(), "", 0));
          return true;
       }
       SettingsScreen.Header headerLink = this.findClickableHeaderAt((int)scaled.x(), (int)scaled.y());
@@ -2885,7 +2885,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       } else if (!this.activeSearchResultKeys.isEmpty()) {
          return this.activeSearchResultKeys.contains(normalizedSettingKey(this.searchBuildPage, this.currentSectionHeader, label));
       } else {
-         SettingsScreen.SearchEntry entry = new SettingsScreen.SearchEntry(this.searchBuildPage, this.currentSectionHeader, label, description, 0);
+         SettingsSearchEntry entry = new SettingsSearchEntry(this.searchBuildPage, this.currentSectionHeader, label, description, 0);
          String normalizedQuery = SettingsSearchUtil.normalizeText(this.settingsSearchQuery);
          return normalizedQuery.isEmpty() ? true : this.searchScore(entry, normalizedQuery, normalizedQuery.split("\\s+")) > Integer.MIN_VALUE;
       }
@@ -2978,10 +2978,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          String cleanLabel = label != null ? label.trim() : "";
          String cleanDescription = description != null ? description.trim() : "";
          if (!cleanLabel.isEmpty() || !cleanDescription.isEmpty()) {
-            SettingsScreen.SearchAction action = this.searchIndexPage == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-               ? SettingsScreen.SearchAction.OPEN_LABEL_STYLIST
-               : SettingsScreen.SearchAction.JUMP;
-            String keywords = action == SettingsScreen.SearchAction.OPEN_LABEL_STYLIST
+            SettingsSearchAction action = this.searchIndexPage == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+               ? SettingsSearchAction.OPEN_LABEL_STYLIST
+               : SettingsSearchAction.JUMP;
+            String keywords = action == SettingsSearchAction.OPEN_LABEL_STYLIST
                ? "label stylist labels composer composition style appearance text icon distance shape background outline shadow scale fade height preview preset"
                : "";
             keywords = (keywords
@@ -2994,7 +2994,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                )).trim();
             this.searchEntries
                .add(
-                  new SettingsScreen.SearchEntry(
+                  new SettingsSearchEntry(
                      this.searchIndexPage, this.searchIndexSection, cleanLabel, cleanDescription, this.searchEntries.size(), action, keywords
                   )
                );
@@ -3003,10 +3003,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void recordSyntheticSearchEntry(
-      SettingsScreen.Page page, String section, String label, String description, String keywords, SettingsScreen.SearchAction action
+      SettingsScreen.Page page, String section, String label, String description, String keywords, SettingsSearchAction action
    ) {
       if (page != null && label != null && !label.isBlank()) {
-         this.searchEntries.add(new SettingsScreen.SearchEntry(page, section, label, description, this.searchEntries.size(), action, keywords));
+         this.searchEntries.add(new SettingsSearchEntry(page, section, label, description, this.searchEntries.size(), action, keywords));
       }
    }
 
@@ -3017,7 +3017,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "Open Waypoint Presets",
          "Opens preset management for label appearance presets, sharing, creating, editing, visibility, and reordering.",
          "label labels stylist composer composition global default style appearance preset editor menu text icon distance shape background outline shadow scale fade height preview color waypoint",
-         SettingsScreen.SearchAction.OPEN_LABEL_STYLIST
+         SettingsSearchAction.OPEN_LABEL_STYLIST
       );
       this.recordSyntheticSearchEntry(
          SettingsScreen.Page.KEYBINDS,
@@ -3025,7 +3025,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "Toggle Sneak Options",
          "Opens advanced Toggle Sneak settings: Sneak cancel behavior, HUD indicator, and the Toggle Sneak keybind.",
          "toggle sneak options menu configure config improvements advanced keybind overrides cancel release crawling crawl indicator hotbar persistent hud",
-         SettingsScreen.SearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
+         SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
       );
       this.recordSyntheticSearchEntry(
          SettingsScreen.Page.KEYBINDS,
@@ -3033,7 +3033,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "Sneak Keybind Overrides",
          "Open Toggle Sneak options to make the normal Sneak key cancel Toggle Sneak when released.",
          "toggle sneak normal key shift cancel release keybind overrides tap disable",
-         SettingsScreen.SearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
+         SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
       );
       this.recordSyntheticSearchEntry(
          SettingsScreen.Page.KEYBINDS,
@@ -3041,7 +3041,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "Toggle Sneak Indicator",
          "Open Toggle Sneak options to control the persistent indicator above the hotbar.",
          "toggle sneak indicator hud hotbar crawl crawling always persistent enabled message",
-         SettingsScreen.SearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
+         SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
       );
       this.recordSyntheticSearchEntry(
          SettingsScreen.Page.KEYBINDS,
@@ -3049,7 +3049,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "Toggle Sneak Keybind",
          "Open Toggle Sneak options to rebind the key used to toggle sneak on or off.",
          "toggle sneak key keybind bind rebind controls shortcut",
-         SettingsScreen.SearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
+         SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
       );
       this.recordSyntheticSearchEntry(
          SettingsScreen.Page.IMPORT,
@@ -3057,7 +3057,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "Save or Send Waypoints",
          "Open Import / Export to export waypoint data to a file or clipboard so you can back it up or send it to someone.",
          "save saved saving send share export backup copy copied clipboard file download transfer give upload waypoint waypoints data",
-         SettingsScreen.SearchAction.OPEN_IMPORT_EXPORT
+         SettingsSearchAction.OPEN_IMPORT_EXPORT
       );
       this.recordSyntheticSearchEntry(
          SettingsScreen.Page.IMPORT,
@@ -3065,7 +3065,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "Receive or Load Waypoints",
          "Open Import / Export to import waypoint data from a file, clipboard, another world, or Xaero's Minimap.",
          "receive received load loaded open import restore bring copy paste clipboard file upload transfer move migrate world xaero waypoint waypoints data",
-         SettingsScreen.SearchAction.OPEN_IMPORT_EXPORT
+         SettingsSearchAction.OPEN_IMPORT_EXPORT
       );
       this.recordSyntheticSearchEntry(
          SettingsScreen.Page.IMPORT,
@@ -3073,7 +3073,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "Save or Share Settings",
          "Open Import / Export to save settings, defaults, pinned icons, and Waypoint Presets to a .wsettings file.",
          "save saved saving send share export backup copy file download transfer settings defaults pinned icons presets config configuration",
-         SettingsScreen.SearchAction.OPEN_IMPORT_EXPORT
+         SettingsSearchAction.OPEN_IMPORT_EXPORT
       );
       this.recordSyntheticSearchEntry(
          SettingsScreen.Page.IMPORT,
@@ -3081,11 +3081,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "Load or Restore Settings",
          "Open Import / Export to load settings, defaults, pinned icons, and Waypoint Presets from a .wsettings file.",
          "load loaded receive import restore open backup file upload settings defaults pinned icons presets config configuration",
-         SettingsScreen.SearchAction.OPEN_IMPORT_EXPORT
+         SettingsSearchAction.OPEN_IMPORT_EXPORT
       );
    }
 
-   private List<SettingsScreen.SearchEntry> buildSettingsSearchIndexSnapshot(int startY, int btnH, int rowGap) {
+   private List<SettingsSearchEntry> buildSettingsSearchIndexSnapshot(int startY, int btnH, int rowGap) {
       SettingsScreen.Page previousPage = this.page;
       boolean previousIndexingMode = this.searchIndexingMode;
       SettingsScreen.Page previousIndexPage = this.searchIndexPage;
@@ -3101,7 +3101,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
 
       this.addSyntheticSearchEntries();
-      List<SettingsScreen.SearchEntry> snapshot = List.copyOf(this.searchEntries);
+      List<SettingsSearchEntry> snapshot = List.copyOf(this.searchEntries);
       this.searchEntries.clear();
       this.searchIndexingMode = previousIndexingMode;
       this.searchIndexPage = previousIndexPage;
@@ -3130,7 +3130,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return snapshot;
    }
 
-   private int searchScore(SettingsScreen.SearchEntry entry, String normalizedQuery, String[] tokens) {
+   private int searchScore(SettingsSearchEntry entry, String normalizedQuery, String[] tokens) {
       if (entry == null) {
          return Integer.MIN_VALUE;
       }
@@ -3140,31 +3140,31 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          entry.section(),
          entry.page() != null ? entry.page().label : "",
          entry.keywords(),
-         entry.action() == SettingsScreen.SearchAction.JUMP,
+         entry.action() == SettingsSearchAction.JUMP,
          entry.ordinal(),
          normalizedQuery,
          tokens
       );
    }
 
-   private List<SettingsScreen.SearchResult> currentSearchResults() {
+   private List<SettingsSearchResult> currentSearchResults() {
       String normalizedQuery = SettingsSearchUtil.normalizeText(this.settingsSearchQuery);
       if (normalizedQuery.isEmpty()) {
          this.cachedSearchResults = List.of();
          return this.cachedSearchResults;
       } else {
          String[] tokens = normalizedQuery.split("\\s+");
-         List<SettingsScreen.SearchResult> results = new ArrayList<>();
+         List<SettingsSearchResult> results = new ArrayList<>();
 
-         for (SettingsScreen.SearchEntry entry : this.searchEntries) {
+         for (SettingsSearchEntry entry : this.searchEntries) {
             int score = this.searchScore(entry, normalizedQuery, tokens);
             if (score > Integer.MIN_VALUE) {
-               results.add(new SettingsScreen.SearchResult(entry, score));
+               results.add(new SettingsSearchResult(entry, score));
             }
          }
 
          results.sort(
-            Comparator.comparingInt(SettingsScreen.SearchResult::score)
+            Comparator.comparingInt(SettingsSearchResult::score)
                .reversed()
                .thenComparing(r -> r.entry().label(), String.CASE_INSENSITIVE_ORDER)
                .thenComparingInt(r -> r.entry().ordinal())
@@ -3174,13 +3174,13 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private void openSearchResult(SettingsScreen.SearchEntry entry) {
+   private void openSearchResult(SettingsSearchEntry entry) {
       if (entry != null && entry.page() != null) {
-         if (entry.action() == SettingsScreen.SearchAction.OPEN_LABEL_STYLIST) {
+         if (entry.action() == SettingsSearchAction.OPEN_LABEL_STYLIST) {
             this.clearSearchAndOpenPage(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST);
-         } else if (entry.action() == SettingsScreen.SearchAction.OPEN_TOGGLE_SNEAK_OPTIONS) {
+         } else if (entry.action() == SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS) {
             this.openToggleSneakOptionsFromSearch();
-         } else if (entry.action() == SettingsScreen.SearchAction.OPEN_IMPORT_EXPORT) {
+         } else if (entry.action() == SettingsSearchAction.OPEN_IMPORT_EXPORT) {
             this.clearSearchAndOpenPage(SettingsScreen.Page.IMPORT);
          } else {
             this.page = entry.page();
@@ -3232,8 +3232,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private SettingsScreen.SearchJumpTarget findSearchJumpTargetAt(int mouseX, int mouseY) {
-      for (SettingsScreen.SearchJumpTarget target : this.searchJumpTargets) {
+   private SettingsSearchJumpTarget findSearchJumpTargetAt(int mouseX, int mouseY) {
+      for (SettingsSearchJumpTarget target : this.searchJumpTargets) {
          int yy = target.y() - this.contentScroll;
          if (yy + target.h() >= this.contentTop
             && yy <= this.contentBottom
@@ -3248,11 +3248,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return null;
    }
 
-   private SettingsScreen.SearchJumpTarget findSearchJumpTargetForRow(RowText row) {
+   private SettingsSearchJumpTarget findSearchJumpTargetForRow(RowText row) {
       if (row == null) {
          return null;
       } else {
-         for (SettingsScreen.SearchJumpTarget target : this.searchJumpTargets) {
+         for (SettingsSearchJumpTarget target : this.searchJumpTargets) {
             if (target.page() == this.page
                && target.x() == row.x
                && target.label().equals(row.label)
@@ -3718,7 +3718,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void buildSearchResultsPage(int startY, int btnH, int rowGap) {
-      List<SettingsScreen.SearchResult> results = this.currentSearchResults();
+      List<SettingsSearchResult> results = this.currentSearchResults();
       int y = startY + 2;
       this.searchJumpTargets.clear();
       this.activeSearchResultKeys.clear();
@@ -3738,9 +3738,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.searchFilterMode = true;
       y = this.addSearchSummary(y, results.size(), normalizedQuery, btnH, rowGap);
 
-      for (SettingsScreen.SearchResult result : results) {
-         SettingsScreen.SearchEntry entry = result.entry();
-         if (entry.action() != SettingsScreen.SearchAction.JUMP) {
+      for (SettingsSearchResult result : results) {
+         SettingsSearchEntry entry = result.entry();
+         if (entry.action() != SettingsSearchAction.JUMP) {
             if (actionCount < actionLimit) {
                y = this.addSearchActionResult(y, result, btnH, rowGap);
                actionCount++;
@@ -3795,8 +3795,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return y + rowH + extra + rowGap + this.searchResultExtraGap();
    }
 
-   private int addSearchActionResult(int y, SettingsScreen.SearchResult result, int rowH, int rowGap) {
-      SettingsScreen.SearchEntry entry = result != null ? result.entry() : null;
+   private int addSearchActionResult(int y, SettingsSearchResult result, int rowH, int rowGap) {
+      SettingsSearchEntry entry = result != null ? result.entry() : null;
       if (entry == null) {
          return y;
       }
@@ -3822,8 +3822,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return y + rowHeight + rowGap + this.searchResultExtraGap();
    }
 
-   private String searchActionButtonLabel(SettingsScreen.SearchAction action) {
-      return action == SettingsScreen.SearchAction.OPEN_TOGGLE_SNEAK_OPTIONS ? "Open Options" : "Open Menu";
+   private String searchActionButtonLabel(SettingsSearchAction action) {
+      return action == SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS ? "Open Options" : "Open Menu";
    }
 
    private int currentBuiltContentBottom(int floorY) {
@@ -9529,7 +9529,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int targetY = y + this.searchTitleOffset(meta, searchLabelW);
             this.searchJumpTargets
                .add(
-                  new SettingsScreen.SearchJumpTarget(
+                  new SettingsSearchJumpTarget(
                      this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, searchLabelW), this.font != null ? 9 + 4 : rowH
                   )
                );
@@ -9555,7 +9555,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                int targetY = y + this.searchTitleOffset(meta, this.stylistRowLabelW);
                this.searchJumpTargets
                   .add(
-                     new SettingsScreen.SearchJumpTarget(
+                     new SettingsSearchJumpTarget(
                         this.page,
                         this.currentSectionHeader,
                         label,
@@ -9596,7 +9596,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                int targetY = y + this.searchTitleOffset(metax, labelW);
                this.searchJumpTargets
                   .add(
-                     new SettingsScreen.SearchJumpTarget(
+                     new SettingsSearchJumpTarget(
                         this.page, this.currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
                      )
                   );
@@ -9657,7 +9657,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int targetY = y + this.searchTitleOffset(meta, searchLabelW);
             this.searchJumpTargets
                .add(
-                  new SettingsScreen.SearchJumpTarget(
+                  new SettingsSearchJumpTarget(
                      this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, searchLabelW), this.font != null ? 9 + 4 : rowH
                   )
                );
@@ -9680,7 +9680,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                int targetY = y + this.searchTitleOffset(meta, this.stylistRowLabelW);
                this.searchJumpTargets
                   .add(
-                     new SettingsScreen.SearchJumpTarget(
+                     new SettingsSearchJumpTarget(
                         this.page,
                         this.currentSectionHeader,
                         label,
@@ -9715,7 +9715,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                int targetY = y + this.searchTitleOffset(meta, labelW);
                this.searchJumpTargets
                   .add(
-                     new SettingsScreen.SearchJumpTarget(
+                     new SettingsSearchJumpTarget(
                         this.page, this.currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
                      )
                   );
@@ -10936,7 +10936,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int targetY = y + this.searchTitleOffset(meta, labelW);
             this.searchJumpTargets
                .add(
-                  new SettingsScreen.SearchJumpTarget(
+                  new SettingsSearchJumpTarget(
                      this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
                   )
                );
@@ -11012,7 +11012,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int targetY = y + this.searchTitleOffset(meta, labelW);
             this.searchJumpTargets
                .add(
-                  new SettingsScreen.SearchJumpTarget(
+                  new SettingsSearchJumpTarget(
                      this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
                   )
                );
@@ -11099,7 +11099,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int targetY = y + this.searchTitleOffset(meta, labelW);
             this.searchJumpTargets
                .add(
-                  new SettingsScreen.SearchJumpTarget(
+                  new SettingsSearchJumpTarget(
                      this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
                   )
                );
@@ -11160,7 +11160,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int targetY = y + this.searchTitleOffset(meta, labelW);
             this.searchJumpTargets
                .add(
-                  new SettingsScreen.SearchJumpTarget(
+                  new SettingsSearchJumpTarget(
                      this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
                   )
                );
@@ -11218,7 +11218,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int targetY = y + this.searchTitleOffset(meta, labelW);
             this.searchJumpTargets
                .add(
-                  new SettingsScreen.SearchJumpTarget(
+                  new SettingsSearchJumpTarget(
                      this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
                   )
                );
@@ -11378,7 +11378,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   label = this.font.plainSubstrByWidth(label, w - this.font.width("...")) + "...";
                }
 
-               SettingsScreen.SearchJumpTarget jumpTarget = this.searchFilterMode ? this.findSearchJumpTargetForRow(row) : null;
+               SettingsSearchJumpTarget jumpTarget = this.searchFilterMode ? this.findSearchJumpTargetForRow(row) : null;
                Component labelComponent = this.searchFilterMode
                   ? Component.literal(label).withStyle(ChatFormatting.UNDERLINE)
                   : Component.literal(label);
@@ -11451,7 +11451,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   label = this.font.plainSubstrByWidth(label, w - this.font.width("...")) + "...";
                }
 
-               SettingsScreen.SearchJumpTarget jumpTarget = this.searchFilterMode ? this.findSearchJumpTargetForRow(row) : null;
+               SettingsSearchJumpTarget jumpTarget = this.searchFilterMode ? this.findSearchJumpTargetForRow(row) : null;
                Component labelComponent = this.searchFilterMode
                   ? Component.literal(label).withStyle(ChatFormatting.UNDERLINE)
                   : Component.literal(label);
@@ -11771,7 +11771,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    @Environment(EnvType.CLIENT)
-   private static enum Page {
+   static enum Page {
       GENERAL("General"),
       KEYBINDS("Keybinds"),
       WAYPOINTS_LABEL_STYLIST("Waypoint Presets"),
@@ -11799,42 +11799,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       SIDEBAR,
       PRIMARY_TAB,
       SECONDARY_TAB;
-   }
-
-   @Environment(EnvType.CLIENT)
-   private enum SearchAction {
-      JUMP,
-      OPEN_LABEL_STYLIST,
-      OPEN_TOGGLE_SNEAK_OPTIONS,
-      OPEN_IMPORT_EXPORT
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record SearchEntry(
-      SettingsScreen.Page page,
-      String section,
-      String label,
-      String description,
-      int ordinal,
-      SettingsScreen.SearchAction action,
-      String keywords
-   ) {
-      private SearchEntry(SettingsScreen.Page page, String section, String label, String description, int ordinal) {
-         this(page, section, label, description, ordinal, SettingsScreen.SearchAction.JUMP, "");
-      }
-
-      private SearchEntry {
-         action = action != null ? action : SettingsScreen.SearchAction.JUMP;
-         keywords = keywords != null ? keywords : "";
-      }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record SearchJumpTarget(SettingsScreen.Page page, String section, String label, int x, int y, int w, int h) {
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record SearchResult(SettingsScreen.SearchEntry entry, int score) {
    }
 
    @Environment(EnvType.CLIENT)

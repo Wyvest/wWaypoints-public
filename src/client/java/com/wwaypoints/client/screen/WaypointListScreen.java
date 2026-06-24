@@ -9590,8 +9590,7 @@ private long lastDirtyAtMs;
 				return true;
 			}
 		} else if (isMouseOverDetailsScrollArea(mouseX, mouseY)) {
-			double maxScroll = Math.max(0.0, detailsScrollContentHeight - (detailsScrollBottom - detailsScrollTop));
-			double next = UiRenderUtil.clampDouble(detailsScroll - deltaY * 12.0, 0.0, maxScroll);
+			double next = clampDetailsScroll(detailsScroll - deltaY * 12.0);
 			if (next != detailsScroll) {
 				detailsScroll = next;
 				updateDetailsScrollPositions();
@@ -9606,6 +9605,10 @@ private long lastDirtyAtMs;
 			return false;
 		}
 		return UiListViewport.containsWithNonNegativeWidth(mouseX, mouseY, detailsScrollLeft, detailsScrollTop, detailsScrollWidth, detailsScrollBottom);
+	}
+
+	private double clampDetailsScroll(double value) {
+		return UiListViewport.clampScroll(value, detailsScrollContentHeight, detailsScrollBottom - detailsScrollTop, 0);
 	}
 
 	private void registerDetailsScrollWidget(net.minecraft.client.gui.components.AbstractWidget widget, DetailsColumn column) {
@@ -9772,8 +9775,7 @@ private long lastDirtyAtMs;
 		}
 		int yEnd = Math.max(cursor.blockY, cursor.labelY);
 		detailsScrollContentHeight = Math.max(0, yEnd - gap - detailsScrollTop);
-		double maxScroll = Math.max(0.0, detailsScrollContentHeight - (detailsScrollBottom - detailsScrollTop));
-		detailsScroll = UiRenderUtil.clampDouble(detailsScroll, 0.0, maxScroll);
+		detailsScroll = clampDetailsScroll(detailsScroll);
 		updateDetailsScrollPositions();
 	}
 

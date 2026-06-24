@@ -4349,123 +4349,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       };
       int y = this.addHeader(startY, title);
       if (kind == SettingsScreen.DefaultsKind.GROUP) {
-         if (d.displayMode != Waypoint.DisplayMode.LABEL_ONLY) {
-            d.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-            wWaypointsClient.saveConfig();
-         }
-
-         y = this.addHeader(y, "Label");
-         Waypoint.LabelType stylistLabelType = cfg != null && cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE
-            ? cfg.defaultLabelType
-            : Waypoint.LabelType.INITIAL;
-         y = this.addToggleRow(
-            y,
-            btnH,
-            rowGap,
-            "Override label stylist",
-            "When OFF, uses Label stylist for label composition.",
-            () -> d.overrideLabelStylist,
-            v -> {
-               d.overrideLabelStylist = v;
-               if (v) {
-                  if (d.labelType == null || d.labelType == Waypoint.LabelType.NONE) {
-                     d.labelType = stylistLabelType;
-                  }
-               }
-
-               wWaypointsClient.saveConfig();
-               this.scheduleDeferredRefresh();
-            },
-            true
-         );
-         if (d.overrideLabelStylist) {
-            Waypoint.LabelType ltValue = d.labelType != null && d.labelType != Waypoint.LabelType.NONE ? d.labelType : Waypoint.LabelType.TEXT;
-            UiDropdown<Waypoint.LabelType> labelType = new UiDropdown<>(
-               0, 0, 10, btnH, List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL), ltValue, v -> {
-                  return switch (v) {
-                     case TEXT -> "Text";
-                     case ICON -> "Icon";
-                     case INITIAL -> "Initial";
-                     case STYLIST -> "Stylist";
-                     case NONE -> "None";
-                  };
-               }, v -> {
-                  d.labelType = v;
-                  wWaypointsClient.saveConfig();
-               }
-            );
-            y = this.addSettingRow(y, btnH, rowGap, "Label type", null, labelType);
-         }
-
-         ModConfig.DefaultColorRule crValue = d.colorRule != null ? d.colorRule : ModConfig.DefaultColorRule.FIXED;
-         if (crValue == ModConfig.DefaultColorRule.INHERIT) {
-            crValue = ModConfig.DefaultColorRule.FIXED;
-         }
-
-         UiDropdown<ModConfig.DefaultColorRule> colorRule = new UiDropdown<>(
-            0, 0, 10, btnH, List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM), crValue, v -> {
-               return switch (v) {
-                  case FIXED -> "Fixed";
-                  case RANDOM -> "Random";
-                  case INHERIT -> "Fixed";
-               };
-            }, v -> {
-               d.colorRule = v == ModConfig.DefaultColorRule.INHERIT ? ModConfig.DefaultColorRule.FIXED : v;
-               wWaypointsClient.saveConfig();
-               this.init();
-            }
-         );
-         y = this.addSettingRow(y, btnH, rowGap, "Color rule", "How colors are chosen for new group labels.", colorRule);
-         if (crValue == ModConfig.DefaultColorRule.FIXED) {
-            int pad = 14;
-            int innerX = this.panelLeft + pad;
-            int innerW = Math.max(1, this.panelWidth - pad * 2);
-            int controlW = Math.min(this.controlWidthForRows(), innerW);
-            int gap = 12;
-            boolean stackControl = innerW < controlW + gap + 160;
-            int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-            int controlX = innerX + labelW + gap;
-            if (controlX + controlW > this.panelRight - pad) {
-               controlX = this.panelRight - pad - controlW;
-               labelW = Math.max(0, controlX - innerX - gap);
-            }
-            if (stackControl) {
-               labelW = innerW;
-               controlX = innerX;
-            }
-
-            int fixedColorExtra = this.addRowText(y, "Fixed color", "Pick a fixed color for group labels.", innerX, labelW, btnH);
-            Runnable openPicker = () -> {
-               if (this.minecraft != null) {
-                  this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
-                     d.fixedColorRgb = rgb;
-                     wWaypointsClient.saveConfig();
-                  }));
-               }
-            };
-            int sw = Math.min(btnH, 18);
-            int swX = controlX + controlW - sw;
-            int pickW = Math.max(60, controlW - sw - 6);
-            String hex = String.format(Locale.ROOT, "#%06X", d.fixedColorRgb & 16777215);
-            int controlY = stackControl ? y + btnH + fixedColorExtra + 4 : y;
-            UiButton pick = new UiButton(controlX, controlY, pickW, btnH, Component.literal(hex), openPicker);
-            ColorSwatchButton swatch = new ColorSwatchButton(swX, controlY + (btnH - sw) / 2, sw, () -> d.fixedColorRgb, openPicker);
-            this.addRenderableWidget(pick);
-            this.addRenderableWidget(swatch);
-            y += (stackControl ? controlY + btnH - y : btnH + fixedColorExtra) + rowGap;
-         }
-
-         y += 10;
-         y = this.addHeader(y, "Properties");
-         if (cfg != null) {
-            AbstractSliderButton groupCollapseDistanceSlider = new SettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
-               cfg.groupCollapseDistance = v;
-               wWaypointsClient.saveConfig();
-            }, 8.0F, 128.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f", v)), 32.0F);
-            y = this.addSettingRow(
-               y, btnH, rowGap, "Collapse Distance", "Beyond this distance, group members collapse into the group label.", groupCollapseDistanceSlider
-            );
-         }
+         this.buildGroupDefaultsTypeRows(y, btnH, rowGap, cfg, d);
       } else {
          Waypoint.DisplayMode dmValue = d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH;
          if (dmValue == Waypoint.DisplayMode.HIDDEN) {
@@ -4515,44 +4399,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          );
          y = this.addSettingRow(y, btnH, rowGap, "Color rule", "How colors are chosen for new items.", colorRulex);
          if (crValuex == ModConfig.DefaultColorRule.FIXED) {
-            int pad = 14;
-            int innerX = this.panelLeft + pad;
-            int innerW = Math.max(1, this.panelWidth - pad * 2);
-            int controlW = Math.min(this.controlWidthForRows(), innerW);
-            int gap = 12;
-            boolean stackControl = innerW < controlW + gap + 160;
-            int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-            int controlX = innerX + labelW + gap;
-            if (controlX + controlW > this.panelRight - pad) {
-               controlX = this.panelRight - pad - controlW;
-               labelW = Math.max(0, controlX - innerX - gap);
-            }
-            if (stackControl) {
-               labelW = innerW;
-               controlX = innerX;
-            }
-
-            int fixedColorExtra = this.addRowText(y, "Fixed color", "Pick a fixed color for new items.", innerX, labelW, btnH);
-            Runnable openPicker = () -> {
-               if (this.minecraft != null) {
-                  this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
-                     d.fixedColorRgb = rgb;
-                     wWaypointsClient.saveConfig();
-                  }));
-               }
-            };
-            int sw = Math.min(btnH, 18);
-            int swX = controlX + controlW - sw;
-            int pickW = Math.max(60, controlW - sw - 6);
-            String hex = String.format(Locale.ROOT, "#%06X", d.fixedColorRgb & 16777215);
-            int controlY = stackControl ? y + btnH + fixedColorExtra + 4 : y;
-            UiButton pick = new UiButton(controlX, controlY, pickW, btnH, Component.literal(hex), openPicker);
-            ColorSwatchButton swatch = new ColorSwatchButton(swX, controlY + (btnH - sw) / 2, sw, () -> d.fixedColorRgb, openPicker);
-            this.addRenderableWidget(pick);
-            this.addRenderableWidget(swatch);
-            this.putTip(pick, "Pick the fixed color for new items.");
-            this.putTip(swatch, "Pick the fixed color for new items.");
-            y += (stackControl ? controlY + btnH - y : btnH + fixedColorExtra) + rowGap;
+            y = this.addDefaultsFixedColorRow(y, btnH, rowGap, d, "Fixed color", "Pick a fixed color for new items.", "Pick the fixed color for new items.");
          }
 
          if (kind == SettingsScreen.DefaultsKind.CLUMP && cfg != null) {
@@ -4564,141 +4411,272 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             );
          }
 
-         y += 10;
-         y = this.addHeader(y, "Label");
-         Waypoint.LabelType stylistLabelTypex = cfg != null && cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE
-            ? cfg.defaultLabelType
-            : Waypoint.LabelType.INITIAL;
-         y = this.addToggleRow(
-            y,
-            btnH,
-            rowGap,
-            "Override label stylist",
-            labelEnabled ? "When OFF, uses Label stylist for label composition." : "Disabled: Display mode does not include labels.",
-            () -> d.overrideLabelStylist,
-            v -> {
-               d.overrideLabelStylist = v;
-               if (v) {
-                  if (d.labelType == null || d.labelType == Waypoint.LabelType.NONE) {
-                     d.labelType = stylistLabelTypex;
-                  }
-               }
-
-               wWaypointsClient.saveConfig();
-               this.scheduleDeferredRefresh();
-            },
-            labelEnabled
-         );
-         if (labelEnabled && d.overrideLabelStylist) {
-            Waypoint.LabelType ltValue = d.labelType != null && d.labelType != Waypoint.LabelType.NONE ? d.labelType : Waypoint.LabelType.INITIAL;
-            UiDropdown<Waypoint.LabelType> labelType = new UiDropdown<>(
-               0, 0, 10, btnH, List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL), ltValue, v -> {
-                  return switch (v) {
-                     case TEXT -> "Text";
-                     case ICON -> "Icon";
-                     case INITIAL -> "Initial";
-                     case STYLIST -> "Stylist";
-                     case NONE -> "None";
-                  };
-               }, v -> {
-                  d.labelType = v;
-                  wWaypointsClient.saveConfig();
-               }
-            );
-            y = this.addSettingRow(y, btnH, rowGap, "Label type", "Only used when Display mode includes labels.", labelType);
-            if ((kind == SettingsScreen.DefaultsKind.SINGLE || kind == SettingsScreen.DefaultsKind.CLUMP) && cfg != null) {
-               float globalLabelHeight = cfg.labelEyeOffset;
-               AbstractSliderButton labelHeight = new SettingsScreen.DefaultRangedFloatSlider(0, 0, 10, btnH, () -> d.labelEyeOffset, v -> {
-                  if (v != null && !(Math.abs(v - globalLabelHeight) < 0.01F)) {
-                     d.labelEyeOffset = v;
-                  } else {
-                     d.labelEyeOffset = null;
-                  }
-
-                  wWaypointsClient.saveConfig();
-               }, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), globalLabelHeight);
-               y = this.addSettingRow(y, btnH, rowGap, "Label height", "Overrides the global Label height for this type.", labelHeight);
-               float rawGlobalFadeStart = cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F;
-               float rawGlobalFadeEnd = cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F;
-               float globalFadeStart = Math.max(rawGlobalFadeStart, rawGlobalFadeEnd);
-               float globalFadeEnd = Math.min(rawGlobalFadeStart, rawGlobalFadeEnd);
-               UiRangeSlider labelFade = new UiRangeSlider(
-                  0,
-                  0,
-                  10,
-                  btnH,
-                  0.0F,
-                  10.0F,
-                  0.1F,
-                  2.0F,
-                  () -> d.labelFadeStartBlocks != null ? d.labelFadeStartBlocks : globalFadeStart,
-                  () -> d.labelFadeEndBlocks != null ? d.labelFadeEndBlocks : globalFadeEnd,
-                  (start, end) -> {
-                     boolean matchesDefault = Math.abs(start - globalFadeStart) < 0.05F && Math.abs(end - globalFadeEnd) < 0.05F;
-                     if (matchesDefault) {
-                        d.labelFadeStartBlocks = null;
-                        d.labelFadeEndBlocks = null;
-                     } else {
-                        d.labelFadeStartBlocks = start;
-                        d.labelFadeEndBlocks = end;
-                     }
-
-                     wWaypointsClient.saveConfig();
-                  },
-                  () -> {
-                     float start = d.labelFadeStartBlocks != null ? d.labelFadeStartBlocks : globalFadeStart;
-                     float end = d.labelFadeEndBlocks != null ? d.labelFadeEndBlocks : globalFadeEnd;
-                     return Component.literal(String.format(Locale.ROOT, "Start %.1f  End %.1f", start, end));
-                  },
-                  () -> globalFadeStart,
-                  () -> globalFadeEnd
-               );
-               y = this.addSettingRow(y, btnH, rowGap, "Label fade range", "Fade labels when close (blocks). Set where fade starts and ends.", labelFade);
-            }
-         }
-
-         y += 10;
-         y = this.addHeader(y, "Block");
-         y = this.addToggleRow(
-            y,
-            btnH,
-            rowGap,
-            "Block through walls",
-            blockEnabled ? "Only affects block rendering." : "Disabled: Display mode does not include blocks.",
-            () -> d.blockThroughWalls,
-            v -> {
-               d.blockThroughWalls = v;
-               wWaypointsClient.saveConfig();
-            },
-            blockEnabled
-         );
-         int globalOutlineOpacity = cfg != null ? cfg.outlineOpacityPercent : 100;
-         int globalFillOpacity = cfg != null ? cfg.fillOpacityPercent : 10;
-         SettingsScreen.DefaultPercentSlider outlineOpacity = new SettingsScreen.DefaultPercentSlider(
-            0, 0, 10, btnH, () -> d.outlineOpacityPercent, () -> globalOutlineOpacity, v -> {
-               d.outlineOpacityPercent = v;
-               wWaypointsClient.saveConfig();
-            }, v -> Component.literal(v + "%")
-         );
-         outlineOpacity.active = blockEnabled;
-         y = this.addSettingRow(y, btnH, rowGap, "Outline opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineOpacity);
-         SettingsScreen.DefaultPercentSlider fillOpacity = new SettingsScreen.DefaultPercentSlider(
-            0, 0, 10, btnH, () -> d.fillOpacityPercent, () -> globalFillOpacity, v -> {
-               d.fillOpacityPercent = v;
-               wWaypointsClient.saveConfig();
-            }, v -> Component.literal(v + "%")
-         );
-         fillOpacity.active = blockEnabled;
-         y = this.addSettingRow(y, btnH, rowGap, "Fill opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", fillOpacity);
-         SettingsScreen.DefaultRangedFloatSlider outlineThickness = new SettingsScreen.DefaultRangedFloatSlider(
-            0, 0, 10, btnH, () -> d.outlineThickness, v -> {
-               d.outlineThickness = v;
-               wWaypointsClient.saveConfig();
-            }, 0.0F, 10.0F, 0.5F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), 2.0F
-         );
-         outlineThickness.active = blockEnabled;
-         y = this.addSettingRow(y, btnH, rowGap, "Outline thickness", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineThickness);
+         y = this.addItemDefaultsLabelRows(y, btnH, rowGap, kind, cfg, d, labelEnabled);
+         this.addItemDefaultsBlockRows(y, btnH, rowGap, cfg, d, blockEnabled);
       }
+   }
+
+   private int addItemDefaultsLabelRows(
+      int y, int btnH, int rowGap, SettingsScreen.DefaultsKind kind, ModConfig cfg, ModConfig.TypeDefaults d, boolean labelEnabled
+   ) {
+      y += 10;
+      y = this.addHeader(y, "Label");
+      Waypoint.LabelType stylistLabelType = cfg != null && cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE
+         ? cfg.defaultLabelType
+         : Waypoint.LabelType.INITIAL;
+      y = this.addToggleRow(
+         y,
+         btnH,
+         rowGap,
+         "Override label stylist",
+         labelEnabled ? "When OFF, uses Label stylist for label composition." : "Disabled: Display mode does not include labels.",
+         () -> d.overrideLabelStylist,
+         v -> {
+            d.overrideLabelStylist = v;
+            if (v && (d.labelType == null || d.labelType == Waypoint.LabelType.NONE)) {
+               d.labelType = stylistLabelType;
+            }
+            wWaypointsClient.saveConfig();
+            this.scheduleDeferredRefresh();
+         },
+         labelEnabled
+      );
+      if (labelEnabled && d.overrideLabelStylist) {
+         Waypoint.LabelType ltValue = d.labelType != null && d.labelType != Waypoint.LabelType.NONE ? d.labelType : Waypoint.LabelType.INITIAL;
+         UiDropdown<Waypoint.LabelType> labelType = new UiDropdown<>(
+            0, 0, 10, btnH, List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL), ltValue, v -> {
+               return switch (v) {
+                  case TEXT -> "Text";
+                  case ICON -> "Icon";
+                  case INITIAL -> "Initial";
+                  case STYLIST -> "Stylist";
+                  case NONE -> "None";
+               };
+            }, v -> {
+               d.labelType = v;
+               wWaypointsClient.saveConfig();
+            }
+         );
+         y = this.addSettingRow(y, btnH, rowGap, "Label type", "Only used when Display mode includes labels.", labelType);
+         if ((kind == SettingsScreen.DefaultsKind.SINGLE || kind == SettingsScreen.DefaultsKind.CLUMP) && cfg != null) {
+            y = this.addItemDefaultsLabelOverrideRows(y, btnH, rowGap, cfg, d);
+         }
+      }
+      return y;
+   }
+
+   private int addItemDefaultsLabelOverrideRows(int y, int btnH, int rowGap, ModConfig cfg, ModConfig.TypeDefaults d) {
+      float globalLabelHeight = cfg.labelEyeOffset;
+      AbstractSliderButton labelHeight = new SettingsScreen.DefaultRangedFloatSlider(0, 0, 10, btnH, () -> d.labelEyeOffset, v -> {
+         if (v != null && !(Math.abs(v - globalLabelHeight) < 0.01F)) {
+            d.labelEyeOffset = v;
+         } else {
+            d.labelEyeOffset = null;
+         }
+         wWaypointsClient.saveConfig();
+      }, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), globalLabelHeight);
+      y = this.addSettingRow(y, btnH, rowGap, "Label height", "Overrides the global Label height for this type.", labelHeight);
+      float rawGlobalFadeStart = cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F;
+      float rawGlobalFadeEnd = cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F;
+      float globalFadeStart = Math.max(rawGlobalFadeStart, rawGlobalFadeEnd);
+      float globalFadeEnd = Math.min(rawGlobalFadeStart, rawGlobalFadeEnd);
+      UiRangeSlider labelFade = new UiRangeSlider(
+         0,
+         0,
+         10,
+         btnH,
+         0.0F,
+         10.0F,
+         0.1F,
+         2.0F,
+         () -> d.labelFadeStartBlocks != null ? d.labelFadeStartBlocks : globalFadeStart,
+         () -> d.labelFadeEndBlocks != null ? d.labelFadeEndBlocks : globalFadeEnd,
+         (start, end) -> {
+            boolean matchesDefault = Math.abs(start - globalFadeStart) < 0.05F && Math.abs(end - globalFadeEnd) < 0.05F;
+            if (matchesDefault) {
+               d.labelFadeStartBlocks = null;
+               d.labelFadeEndBlocks = null;
+            } else {
+               d.labelFadeStartBlocks = start;
+               d.labelFadeEndBlocks = end;
+            }
+            wWaypointsClient.saveConfig();
+         },
+         () -> {
+            float start = d.labelFadeStartBlocks != null ? d.labelFadeStartBlocks : globalFadeStart;
+            float end = d.labelFadeEndBlocks != null ? d.labelFadeEndBlocks : globalFadeEnd;
+            return Component.literal(String.format(Locale.ROOT, "Start %.1f  End %.1f", start, end));
+         },
+         () -> globalFadeStart,
+         () -> globalFadeEnd
+      );
+      return this.addSettingRow(y, btnH, rowGap, "Label fade range", "Fade labels when close (blocks). Set where fade starts and ends.", labelFade);
+   }
+
+   private int addItemDefaultsBlockRows(int y, int btnH, int rowGap, ModConfig cfg, ModConfig.TypeDefaults d, boolean blockEnabled) {
+      y += 10;
+      y = this.addHeader(y, "Block");
+      y = this.addToggleRow(
+         y,
+         btnH,
+         rowGap,
+         "Block through walls",
+         blockEnabled ? "Only affects block rendering." : "Disabled: Display mode does not include blocks.",
+         () -> d.blockThroughWalls,
+         v -> {
+            d.blockThroughWalls = v;
+            wWaypointsClient.saveConfig();
+         },
+         blockEnabled
+      );
+      int globalOutlineOpacity = cfg != null ? cfg.outlineOpacityPercent : 100;
+      int globalFillOpacity = cfg != null ? cfg.fillOpacityPercent : 10;
+      SettingsScreen.DefaultPercentSlider outlineOpacity = new SettingsScreen.DefaultPercentSlider(
+         0, 0, 10, btnH, () -> d.outlineOpacityPercent, () -> globalOutlineOpacity, v -> {
+            d.outlineOpacityPercent = v;
+            wWaypointsClient.saveConfig();
+         }, v -> Component.literal(v + "%")
+      );
+      outlineOpacity.active = blockEnabled;
+      y = this.addSettingRow(y, btnH, rowGap, "Outline opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineOpacity);
+      SettingsScreen.DefaultPercentSlider fillOpacity = new SettingsScreen.DefaultPercentSlider(
+         0, 0, 10, btnH, () -> d.fillOpacityPercent, () -> globalFillOpacity, v -> {
+            d.fillOpacityPercent = v;
+            wWaypointsClient.saveConfig();
+         }, v -> Component.literal(v + "%")
+      );
+      fillOpacity.active = blockEnabled;
+      y = this.addSettingRow(y, btnH, rowGap, "Fill opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", fillOpacity);
+      SettingsScreen.DefaultRangedFloatSlider outlineThickness = new SettingsScreen.DefaultRangedFloatSlider(
+         0, 0, 10, btnH, () -> d.outlineThickness, v -> {
+            d.outlineThickness = v;
+            wWaypointsClient.saveConfig();
+         }, 0.0F, 10.0F, 0.5F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), 2.0F
+      );
+      outlineThickness.active = blockEnabled;
+      return this.addSettingRow(y, btnH, rowGap, "Outline thickness", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineThickness);
+   }
+
+   private void buildGroupDefaultsTypeRows(int y, int btnH, int rowGap, ModConfig cfg, ModConfig.TypeDefaults d) {
+      if (d.displayMode != Waypoint.DisplayMode.LABEL_ONLY) {
+         d.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
+         wWaypointsClient.saveConfig();
+      }
+      y = this.addHeader(y, "Label");
+      Waypoint.LabelType stylistLabelType = cfg != null && cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE
+         ? cfg.defaultLabelType
+         : Waypoint.LabelType.INITIAL;
+      y = this.addToggleRow(
+         y,
+         btnH,
+         rowGap,
+         "Override label stylist",
+         "When OFF, uses Label stylist for label composition.",
+         () -> d.overrideLabelStylist,
+         v -> {
+            d.overrideLabelStylist = v;
+            if (v) {
+               if (d.labelType == null || d.labelType == Waypoint.LabelType.NONE) {
+                  d.labelType = stylistLabelType;
+               }
+            }
+            wWaypointsClient.saveConfig();
+            this.scheduleDeferredRefresh();
+         },
+         true
+      );
+      if (d.overrideLabelStylist) {
+         Waypoint.LabelType ltValue = d.labelType != null && d.labelType != Waypoint.LabelType.NONE ? d.labelType : Waypoint.LabelType.TEXT;
+         UiDropdown<Waypoint.LabelType> labelType = new UiDropdown<>(
+            0, 0, 10, btnH, List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL), ltValue, v -> {
+               return switch (v) {
+                  case TEXT -> "Text";
+                  case ICON -> "Icon";
+                  case INITIAL -> "Initial";
+                  case STYLIST -> "Stylist";
+                  case NONE -> "None";
+               };
+            }, v -> {
+               d.labelType = v;
+               wWaypointsClient.saveConfig();
+            }
+         );
+         y = this.addSettingRow(y, btnH, rowGap, "Label type", null, labelType);
+      }
+      ModConfig.DefaultColorRule crValue = d.colorRule != null ? d.colorRule : ModConfig.DefaultColorRule.FIXED;
+      if (crValue == ModConfig.DefaultColorRule.INHERIT) {
+         crValue = ModConfig.DefaultColorRule.FIXED;
+      }
+      UiDropdown<ModConfig.DefaultColorRule> colorRule = new UiDropdown<>(
+         0, 0, 10, btnH, List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM), crValue, v -> {
+            return switch (v) {
+               case FIXED -> "Fixed";
+               case RANDOM -> "Random";
+               case INHERIT -> "Fixed";
+            };
+         }, v -> {
+            d.colorRule = v == ModConfig.DefaultColorRule.INHERIT ? ModConfig.DefaultColorRule.FIXED : v;
+            wWaypointsClient.saveConfig();
+            this.init();
+         }
+      );
+      y = this.addSettingRow(y, btnH, rowGap, "Color rule", "How colors are chosen for new group labels.", colorRule);
+      if (crValue == ModConfig.DefaultColorRule.FIXED) {
+         y = this.addDefaultsFixedColorRow(y, btnH, rowGap, d, "Fixed color", "Pick a fixed color for group labels.", null);
+      }
+      y += 10;
+      y = this.addHeader(y, "Properties");
+      if (cfg != null) {
+         AbstractSliderButton groupCollapseDistanceSlider = new SettingsScreen.RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
+            cfg.groupCollapseDistance = v;
+            wWaypointsClient.saveConfig();
+         }, 8.0F, 128.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f", v)), 32.0F);
+         this.addSettingRow(
+            y, btnH, rowGap, "Collapse Distance", "Beyond this distance, group members collapse into the group label.", groupCollapseDistanceSlider
+         );
+      }
+   }
+
+   private int addDefaultsFixedColorRow(int y, int btnH, int rowGap, ModConfig.TypeDefaults d, String label, String description, String tooltip) {
+      int pad = 14;
+      int innerX = this.panelLeft + pad;
+      int innerW = Math.max(1, this.panelWidth - pad * 2);
+      int controlW = Math.min(this.controlWidthForRows(), innerW);
+      int gap = 12;
+      boolean stackControl = innerW < controlW + gap + 160;
+      int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
+      int controlX = innerX + labelW + gap;
+      if (controlX + controlW > this.panelRight - pad) {
+         controlX = this.panelRight - pad - controlW;
+         labelW = Math.max(0, controlX - innerX - gap);
+      }
+      if (stackControl) {
+         labelW = innerW;
+         controlX = innerX;
+      }
+      int fixedColorExtra = this.addRowText(y, label, description, innerX, labelW, btnH);
+      Runnable openPicker = () -> {
+         if (this.minecraft != null) {
+            this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
+               d.fixedColorRgb = rgb;
+               wWaypointsClient.saveConfig();
+            }));
+         }
+      };
+      int sw = Math.min(btnH, 18);
+      int swX = controlX + controlW - sw;
+      int pickW = Math.max(60, controlW - sw - 6);
+      String hex = String.format(Locale.ROOT, "#%06X", d.fixedColorRgb & 16777215);
+      int controlY = stackControl ? y + btnH + fixedColorExtra + 4 : y;
+      UiButton pick = new UiButton(controlX, controlY, pickW, btnH, Component.literal(hex), openPicker);
+      ColorSwatchButton swatch = new ColorSwatchButton(swX, controlY + (btnH - sw) / 2, sw, () -> d.fixedColorRgb, openPicker);
+      this.addRenderableWidget(pick);
+      this.addRenderableWidget(swatch);
+      if (tooltip != null && !tooltip.isBlank()) {
+         this.putTip(pick, tooltip);
+         this.putTip(swatch, tooltip);
+      }
+      return y + (stackControl ? controlY + btnH - y : btnH + fixedColorExtra) + rowGap;
    }
 
    private void buildQuickControlsPage(int startY, int btnH, int rowGap) {

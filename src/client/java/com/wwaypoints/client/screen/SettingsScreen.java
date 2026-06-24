@@ -110,7 +110,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private final PillIndicator sidebarIndicator = new PillIndicator();
    private final PillIndicator primaryTabIndicator = new PillIndicator();
    private final PillIndicator secondaryTabIndicator = new PillIndicator();
-   private SettingsScreen.PillGroup pillPressGroup = SettingsScreen.PillGroup.NONE;
+   private SettingsPillGroup pillPressGroup = SettingsPillGroup.NONE;
    private int pillPressHoverIdx = -1;
    private long pillLastTickMs = 0L;
    private final List<ContentCard> contentCards = new ArrayList<>();
@@ -553,7 +553,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          UiRenderUtil.outlineRounded(g, stripLeft, stripTop, stripRight, stripBot, 822083583);
          int pillPad = primary ? 3 : 2;
          PillIndicator ind = primary ? this.primaryTabIndicator : this.secondaryTabIndicator;
-         SettingsScreen.PillGroup myGroup = primary ? SettingsScreen.PillGroup.PRIMARY_TAB : SettingsScreen.PillGroup.SECONDARY_TAB;
+         SettingsPillGroup myGroup = primary ? SettingsPillGroup.PRIMARY_TAB : SettingsPillGroup.SECONDARY_TAB;
          int targetIdx = -1;
          if (this.pillPressGroup == myGroup && this.pillPressHoverIdx >= 0 && this.pillPressHoverIdx < rows.size()) {
             targetIdx = this.pillPressHoverIdx;
@@ -1529,7 +1529,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.tickPillIndicators();
       SettingsScreen.Page activeSidebar = sidebarOf(this.page);
       int sidebarTargetIdx = -1;
-      if (this.pillPressGroup == SettingsScreen.PillGroup.SIDEBAR && this.pillPressHoverIdx >= 0 && this.pillPressHoverIdx < this.sidebarRows.size()) {
+      if (this.pillPressGroup == SettingsPillGroup.SIDEBAR && this.pillPressHoverIdx >= 0 && this.pillPressHoverIdx < this.sidebarRows.size()) {
          sidebarTargetIdx = this.pillPressHoverIdx;
       } else if (!this.isSearchActive()) {
          for (int i = 0; i < this.sidebarRows.size(); i++) {
@@ -1561,7 +1561,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void renderSidebarRows(GuiGraphics guiGraphics, int mx, int my, boolean haveSidebarInd) {
-      boolean pressingSidebar = this.pillPressGroup == SettingsScreen.PillGroup.SIDEBAR;
+      boolean pressingSidebar = this.pillPressGroup == SettingsPillGroup.SIDEBAR;
       for (SettingsSidebarRow row : this.sidebarRows) {
          int pillX0 = row.x + 4;
          int pillX1 = row.x + row.w - 4;
@@ -2084,10 +2084,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (this.handleSidebarClick(scaled)) {
          return true;
       }
-      if (this.handleTabStripClick(scaled, this.tabStripRows, SettingsScreen.PillGroup.PRIMARY_TAB)) {
+      if (this.handleTabStripClick(scaled, this.tabStripRows, SettingsPillGroup.PRIMARY_TAB)) {
          return true;
       }
-      return this.handleTabStripClick(scaled, this.secondaryTabStripRows, SettingsScreen.PillGroup.SECONDARY_TAB);
+      return this.handleTabStripClick(scaled, this.secondaryTabStripRows, SettingsPillGroup.SECONDARY_TAB);
    }
 
    private boolean handleSidebarClick(net.minecraft.client.input.MouseButtonEvent scaled) {
@@ -2097,7 +2097,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             UiDropdown.closeAnyMenu();
             this.closeTemplatesContextMenu();
             this.cancelKeybindCapture(false);
-            this.pillPressGroup = SettingsScreen.PillGroup.SIDEBAR;
+            this.pillPressGroup = SettingsPillGroup.SIDEBAR;
             this.pillPressHoverIdx = i;
             return true;
          }
@@ -2106,7 +2106,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private boolean handleTabStripClick(
-      net.minecraft.client.input.MouseButtonEvent scaled, List<SettingsTabStripRow> rows, SettingsScreen.PillGroup group
+      net.minecraft.client.input.MouseButtonEvent scaled, List<SettingsTabStripRow> rows, SettingsPillGroup group
    ) {
       for (int i = 0; i < rows.size(); i++) {
          SettingsTabStripRow tab = rows.get(i);
@@ -2183,12 +2183,12 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             }
             return handled;
          }
-         if (scaled.button() == 0 && this.pillPressGroup != SettingsScreen.PillGroup.NONE) {
-            SettingsScreen.PillGroup group = this.pillPressGroup;
+         if (scaled.button() == 0 && this.pillPressGroup != SettingsPillGroup.NONE) {
+            SettingsPillGroup group = this.pillPressGroup;
             int idx = this.pillPressHoverIdx;
-            this.pillPressGroup = SettingsScreen.PillGroup.NONE;
+            this.pillPressGroup = SettingsPillGroup.NONE;
             this.pillPressHoverIdx = -1;
-            if (group == SettingsScreen.PillGroup.SIDEBAR && idx >= 0 && idx < this.sidebarRows.size()) {
+            if (group == SettingsPillGroup.SIDEBAR && idx >= 0 && idx < this.sidebarRows.size()) {
                int hit = this.sidebarIndexAt(scaled.x(), scaled.y());
                if (hit >= 0) {
                   SettingsSidebarRow row = this.sidebarRows.get(hit);
@@ -2211,7 +2211,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                }
 
                return true;
-            } else if (group == SettingsScreen.PillGroup.PRIMARY_TAB && idx >= 0 && idx < this.tabStripRows.size()) {
+            } else if (group == SettingsPillGroup.PRIMARY_TAB && idx >= 0 && idx < this.tabStripRows.size()) {
                int hit = tabStripIndexAt(this.tabStripRows, scaled.x(), scaled.y());
                if (hit >= 0) {
                   SettingsTabStripRow tab = this.tabStripRows.get(hit);
@@ -2227,7 +2227,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                }
 
                return true;
-            } else if (group == SettingsScreen.PillGroup.SECONDARY_TAB && idx >= 0 && idx < this.secondaryTabStripRows.size()) {
+            } else if (group == SettingsPillGroup.SECONDARY_TAB && idx >= 0 && idx < this.secondaryTabStripRows.size()) {
                int hit = tabStripIndexAt(this.secondaryTabStripRows, scaled.x(), scaled.y());
                if (hit >= 0) {
                   SettingsTabStripRow tab = this.secondaryTabStripRows.get(hit);
@@ -2319,13 +2319,13 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          if (this.embeddedPresetMouseActive && this.embeddedPresetLibrary != null) {
             return this.embeddedPresetLibrary.mouseDragged(scaled, dragX / this.screenScale, dragY / this.screenScale);
          }
-         if (scaled.button() == 0 && this.pillPressGroup != SettingsScreen.PillGroup.NONE) {
+         if (scaled.button() == 0 && this.pillPressGroup != SettingsPillGroup.NONE) {
             int hit = -1;
-            if (this.pillPressGroup == SettingsScreen.PillGroup.SIDEBAR) {
+            if (this.pillPressGroup == SettingsPillGroup.SIDEBAR) {
                hit = this.sidebarIndexAt(scaled.x(), scaled.y());
-            } else if (this.pillPressGroup == SettingsScreen.PillGroup.PRIMARY_TAB) {
+            } else if (this.pillPressGroup == SettingsPillGroup.PRIMARY_TAB) {
                hit = tabStripIndexAt(this.tabStripRows, scaled.x(), scaled.y());
-            } else if (this.pillPressGroup == SettingsScreen.PillGroup.SECONDARY_TAB) {
+            } else if (this.pillPressGroup == SettingsPillGroup.SECONDARY_TAB) {
                hit = tabStripIndexAt(this.secondaryTabStripRows, scaled.x(), scaled.y());
             }
 
@@ -11754,14 +11754,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       private Page(String label) {
          this.label = label;
       }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static enum PillGroup {
-      NONE,
-      SIDEBAR,
-      PRIMARY_TAB,
-      SECONDARY_TAB;
    }
 
 }

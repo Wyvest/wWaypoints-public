@@ -26,8 +26,8 @@ import com.wwaypoints.client.WaypointColorService;
 import com.wwaypoints.client.WaypointMenuContextStore;
 import com.wwaypoints.client.WaypointDefaultsService;
 import com.wwaypoints.client.WorldBlockIconService;
-import com.wwaypoints.client.label.compose.IconElement;
-import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.DeathWaypointService;
+import com.wwaypoints.client.HopliteWaypointStyle;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
@@ -108,11 +108,6 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static final int HOPLITE_SUPPLY_DROP_Y = 64;
 	private static final int HOPLITE_SUPPLY_COLOR = 0xFFAA00;
-
-	private static final int DEATH_WAYPOINT_COLOR = 0xC8C8C8;
-	private static final String LATEST_DEATH_WAYPOINT_NAME = "\u2620 Latest Death";
-	private static final String OLD_DEATH_WAYPOINT_NAME = "\u2620 Old Death";
-	private static final String DEFAULT_DEATH_WAYPOINT_NAME_TEMPLATE = "\u2620 <status> Death";
 
 	public static boolean isSystemDeathsFolder(Waypoint waypoint) {
 		return SystemFolderService.isDeathsFolder(waypoint);
@@ -1003,14 +998,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean isDeathWaypointLike(Waypoint wp) {
-		if (wp == null || wp.getType() != Waypoint.Type.NORMAL) {
-			return false;
-		}
-		if (wp.isDeathWaypoint()) {
-			return true;
-		}
-		String n = wp.getName();
-		return LATEST_DEATH_WAYPOINT_NAME.equals(n) || OLD_DEATH_WAYPOINT_NAME.equals(n);
+		return DeathWaypointService.isDeathWaypointLike(wp);
 	}
 
 	public static void enforceDeathWaypointLimitNow() {
@@ -1032,67 +1020,11 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static int deathWaypointLimit(ModConfig cfg) {
-		int v = cfg != null ? cfg.deathWaypointLimit : 8;
-		if (v <= 0) return 8;
-		return Math.max(1, Math.min(32, v));
+		return DeathWaypointService.limit(cfg);
 	}
 
 	private static boolean trimDeathWaypointsToLimit(WaypointManager mgr, int limit) {
-		if (mgr == null) {
-			return false;
-		}
-		List<Waypoint> internal = mgr.getInternal();
-		if (internal == null || internal.isEmpty()) {
-			return false;
-		}
-		int capped = Math.max(1, Math.min(32, limit));
-
-		java.util.ArrayList<Waypoint> deaths = new java.util.ArrayList<>();
-		for (Waypoint wp : internal) {
-			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
-			boolean isDeath = wp.isDeathWaypoint();
-			if (!isDeath) {
-				String n = wp.getName();
-				isDeath = LATEST_DEATH_WAYPOINT_NAME.equals(n) || OLD_DEATH_WAYPOINT_NAME.equals(n);
-			}
-			if (isDeath) {
-				deaths.add(wp);
-			}
-		}
-		if (deaths.size() <= capped) {
-			return false;
-		}
-
-		Waypoint latest = null;
-		for (int i = deaths.size() - 1; i >= 0; i--) {
-			Waypoint wp = deaths.get(i);
-			if (wp != null && isLatestDeathWaypointName(wp.getName())) {
-				latest = wp;
-				break;
-			}
-		}
-		if (latest == null) {
-			latest = deaths.get(deaths.size() - 1);
-		}
-
-		java.util.LinkedHashSet<String> keepIds = new java.util.LinkedHashSet<>();
-		if (latest != null) {
-			keepIds.add(latest.getId());
-		}
-		for (int i = deaths.size() - 1; i >= 0 && keepIds.size() < capped; i--) {
-			Waypoint wp = deaths.get(i);
-			if (wp == null) continue;
-			keepIds.add(wp.getId());
-		}
-
-		boolean changed = false;
-		for (Waypoint wp : deaths) {
-			if (wp == null) continue;
-			if (keepIds.contains(wp.getId())) continue;
-			mgr.removeWaypoint(wp);
-			changed = true;
-		}
-		return changed;
+		return DeathWaypointService.trimToLimit(mgr, limit);
 	}
 
 	private static double resolveDeleteOnArrivalFadeEndBlocks(Waypoint wp, ModConfig cfg) {
@@ -1179,61 +1111,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean updateDeathWaypointVisibilityInManager(WaypointManager mgr, boolean enabled, java.util.LinkedHashSet<String> autoHiddenIds) {
-		if (mgr == null) {
-			return false;
-		}
-		List<Waypoint> internal = mgr.getInternal();
-		if (internal == null || internal.isEmpty()) {
-			return false;
-		}
-		boolean changed = false;
-		for (Waypoint wp : internal) {
-			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) {
-				continue;
-			}
-			boolean isDeath = wp.isDeathWaypoint();
-			if (!isDeath) {
-				String name = wp.getName();
-				isDeath = LATEST_DEATH_WAYPOINT_NAME.equals(name) || OLD_DEATH_WAYPOINT_NAME.equals(name);
-			}
-			if (!isDeath) {
-				continue;
-			}
-
-			String id = wp.getId();
-			if (!enabled) {
-				if (wp.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
-					wp.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
-					changed = true;
-				}
-				if (!wp.isHidden()) {
-					wp.setHidden(true);
-					changed = true;
-					if (id != null && !id.isBlank()) {
-						autoHiddenIds.add(id);
-					}
-				}
-				continue;
-			}
-
-			if (id == null || id.isBlank()) {
-				continue;
-			}
-			if (!autoHiddenIds.contains(id)) {
-				continue;
-			}
-			// Only unhide waypoints we auto-hid (do not override user-hidden waypoints).
-			if (wp.isHidden()) {
-				wp.setHidden(false);
-				changed = true;
-			}
-			if (wp.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
-				wp.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
-				changed = true;
-			}
-			autoHiddenIds.remove(id);
-		}
-		return changed;
+		return DeathWaypointService.updateVisibility(mgr, enabled, autoHiddenIds);
 	}
 
 	private static void tickAutoPickWaypoints(Minecraft client) {
@@ -1511,7 +1389,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				if (waypointManager.isOccupied(pos)) {
 					return;
 				}
-				target = waypointManager.createWaypoint(pos, deathWaypointDisplayName("Latest", 1), DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+				target = waypointManager.createWaypoint(pos, deathWaypointDisplayName("Latest", 1), DeathWaypointService.COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
 			} else if (existing.getType() == Waypoint.Type.NORMAL && isDeathWaypointLike(existing)) {
 				target = existing;
 			} else {
@@ -1536,7 +1414,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			if (mgr.isOccupied(pos)) {
 				return;
 			}
-			target = mgr.createWaypoint(pos, deathWaypointDisplayName("Latest", 1), DEATH_WAYPOINT_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
+			target = mgr.createWaypoint(pos, deathWaypointDisplayName("Latest", 1), DeathWaypointService.COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
 		} else if (existing.getType() == Waypoint.Type.NORMAL && isDeathWaypointLike(existing)) {
 			target = existing;
 		} else {
@@ -1561,30 +1439,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean renameDeathWaypointsToOld(WaypointManager mgr) {
-		if (mgr == null) {
-			return false;
-		}
-		List<Waypoint> internal = mgr.getInternal();
-		if (internal == null || internal.isEmpty()) {
-			return false;
-		}
-		boolean changed = false;
-		int deathNumber = 2;
-		for (Waypoint wp : internal) {
-			if (wp == null || wp.getType() != Waypoint.Type.NORMAL || !isDeathWaypointLike(wp)) {
-				continue;
-			}
-			if (!wp.isDeathWaypoint()) {
-				wp.setDeathWaypoint(true);
-				changed = true;
-			}
-			String oldName = deathWaypointDisplayName("Old", deathNumber++);
-			if (!oldName.equals(wp.getName())) {
-				wp.setName(oldName);
-				changed = true;
-			}
-		}
-		return changed;
+		return DeathWaypointService.renameExistingToOld(mgr, getConfig());
 	}
 
 	public static boolean isSystemHopliteFolder(Waypoint waypoint) {
@@ -1610,45 +1465,19 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean isLatestDeathWaypointName(String name) {
-		return LATEST_DEATH_WAYPOINT_NAME.equals(name) || deathWaypointDisplayName("Latest", 1).equals(name);
+		return DeathWaypointService.isLatestName(name, getConfig());
 	}
 
 	private static String deathWaypointDisplayName(String status, int number) {
-		ModConfig cfg = getConfig();
-		ModConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
-		String template = a != null ? a.waypointName : null;
-		if (template == null || template.isBlank()) {
-			template = DEFAULT_DEATH_WAYPOINT_NAME_TEMPLATE;
-		}
-		String resolvedStatus = status != null && !status.isBlank() ? status : "Death";
-		int resolvedNumber = Math.max(1, number);
-		return template
-			.replace("<status>", resolvedStatus)
-			.replace("<#>", Integer.toString(resolvedNumber));
+		return DeathWaypointService.displayName(getConfig(), status, number);
 	}
 
 	private static void applyDeathWaypointStyle(Waypoint waypoint, String name) {
-		if (waypoint == null) return;
-		if (name != null) {
-			waypoint.setName(name);
-		}
-		waypoint.setDeathWaypoint(true);
-		waypoint.setDeleteOnArrivalOverride(deathWaypointDeleteOnArrivalDefault());
-
-		ModConfig cfg = getConfig();
-		ModConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : ModConfig.defaultDeathWaypointAppearance();
-		applyHopliteAppearance(waypoint, a);
-
-		// Keep death waypoints label-only by design (styling is label-focused).
-		waypoint.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
-		waypoint.setRenderThroughWallsOverride(Boolean.FALSE);
-		waypoint.setFillOpacityPercentOverride(0);
-		waypoint.setOutlineOpacityPercentOverride(0);
+		DeathWaypointService.applyStyle(waypoint, name, getConfig());
 	}
 
 	private static boolean deathWaypointDeleteOnArrivalDefault() {
-		ModConfig cfg = getConfig();
-		return cfg == null || cfg.deathWaypointDeleteOnArrivalDefault == null || cfg.deathWaypointDeleteOnArrivalDefault;
+		return DeathWaypointService.deleteOnArrivalDefault(getConfig());
 	}
 
 	private static boolean hopliteSupplyDropDeleteOnArrivalDefault() {
@@ -2300,72 +2129,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void applyHopliteAppearance(Waypoint waypoint, ModConfig.HopliteAppearance appearance) {
-		if (waypoint == null) {
-			return;
-		}
-		ModConfig.HopliteAppearance a = appearance != null ? appearance : new ModConfig.HopliteAppearance();
-
-		Waypoint.DisplayMode dm = a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.BOTH;
-		if (waypoint.isAutoSupplyDrop()) {
-			dm = Waypoint.DisplayMode.LABEL_ONLY;
-		}
-		waypoint.setDisplayMode(dm);
-
-		Waypoint.LabelType lt = (a.labelType != null && a.labelType != Waypoint.LabelType.NONE) ? a.labelType : Waypoint.LabelType.INITIAL;
-		waypoint.clearSourcePresetId();
-		waypoint.clearLabelComposition();
-		waypoint.clearLabelGlobals();
-		boolean specialLabelEditorStyle = waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || isAutoPickWaypoint(waypoint);
-		if (specialLabelEditorStyle && a.labelComposition != null) {
-			if (!waypoint.hasLabelComposition() || LabelCompositions.equals(waypoint.getLabelComposition(), a.labelComposition)) {
-				waypoint.clearLabelComposition();
-			}
-			if (!waypoint.hasLabelGlobals() || com.wwaypoints.client.label.preset.LabelGlobals.equals(waypoint.getLabelGlobals(), a.labelGlobals)) {
-				waypoint.clearLabelGlobals();
-			}
-			lt = Waypoint.LabelType.STYLIST;
-		} else if (a.labelComposition != null) {
-			waypoint.setLabelComposition(LabelCompositions.deepCopy(a.labelComposition));
-			if (a.labelGlobals != null) {
-				waypoint.setLabelGlobals(com.wwaypoints.client.label.preset.LabelGlobals.copy(a.labelGlobals));
-			}
-			lt = Waypoint.LabelType.STYLIST;
-		}
-		if (dm.includesLabel()) {
-			waypoint.setLabelType(lt);
-			waypoint.setShowDistanceOverride(a.showDistance);
-		} else {
-			waypoint.setLabelType(lt);
-		}
-
-		if (a.iconId != null && !a.iconId.isBlank()) {
-			waypoint.setIconId(a.iconId);
-		}
-		if (waypoint.getLabelType() == Waypoint.LabelType.ICON) {
-			waypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-		}
-		if (waypoint.getLabelType() == Waypoint.LabelType.STYLIST && a.labelComposition != null && a.labelComposition.icon != null) {
-			IconElement icon = a.labelComposition.icon;
-			if (icon.source == IconElement.Source.BLOCK && icon.iconId != null && !icon.iconId.isBlank()) {
-				waypoint.setIconId(icon.iconId);
-			}
-		}
-
-		waypoint.setColor(a.fixedColorRgb);
-
-		waypoint.setRenderThroughWallsOverride(a.blockThroughWalls);
-		if (a.outlineOpacityPercent >= 0) waypoint.setOutlineOpacityPercentOverride(a.outlineOpacityPercent); else waypoint.clearOutlineOpacityPercentOverride();
-		if (a.fillOpacityPercent >= 0) waypoint.setFillOpacityPercentOverride(a.fillOpacityPercent); else waypoint.clearFillOpacityPercentOverride();
-		if (a.outlineThickness != null && Float.isFinite(a.outlineThickness)) {
-			waypoint.setOutlineThicknessOverride(a.outlineThickness);
-		} else {
-			waypoint.clearOutlineThicknessOverride();
-		}
-		if (a.iconScale != null && Float.isFinite(a.iconScale)) {
-			waypoint.setIconScaleOverride(a.iconScale);
-		} else {
-			waypoint.clearIconScaleOverride();
-		}
+		HopliteWaypointStyle.apply(waypoint, appearance, isAutoPickWaypoint(waypoint));
 	}
 
 	public static boolean isAutoPickWaypoint(Waypoint waypoint) {

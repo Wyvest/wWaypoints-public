@@ -12829,14 +12829,14 @@ private long lastDirtyAtMs;
 		int width = contextMenuWidth();
 		int minX = windowLeft + 6;
 		int maxX = windowLeft + windowWidth - width - 6;
-		return Math.min(Math.max(contextMenuX, minX), Math.max(minX, maxX));
+		return UiRenderUtil.clampInt(contextMenuX, minX, Math.max(minX, maxX));
 	}
 
 	private int contextMenuTop() {
 		int height = contextMenuHeight();
 		int minY = windowTop + 6;
 		int maxY = windowTop + windowHeight - height - 6;
-		return Math.min(Math.max(contextMenuY, minY), Math.max(minY, maxY));
+		return UiRenderUtil.clampInt(contextMenuY, minY, Math.max(minY, maxY));
 	}
 
 	private void renderActionCenter(GuiGraphics guiGraphics) {

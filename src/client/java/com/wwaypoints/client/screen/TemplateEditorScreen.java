@@ -331,7 +331,7 @@ public final class TemplateEditorScreen extends Screen {
 		int width = contextMenuWidth();
 		int minX = listX;
 		int maxX = listX + listW - width;
-		return Math.min(Math.max(contextMenuX, minX), Math.max(minX, maxX));
+		return UiRenderUtil.clampInt(contextMenuX, minX, Math.max(minX, maxX));
 	}
 
 	private int contextMenuTop() {
@@ -340,7 +340,7 @@ public final class TemplateEditorScreen extends Screen {
 		int top = bottom - height;
 		int minY = listY;
 		int maxY = bottom - height;
-		return Math.min(Math.max(top, minY), Math.max(minY, maxY));
+		return UiRenderUtil.clampInt(top, minY, Math.max(minY, maxY));
 	}
 
 	private boolean isMouseOverContextMenu(double mouseX, double mouseY) {

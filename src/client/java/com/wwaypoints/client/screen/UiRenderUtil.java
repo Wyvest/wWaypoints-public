@@ -89,4 +89,8 @@ final class UiRenderUtil {
 	static double clampDouble(double value, double min, double max) {
 		return Math.max(min, Math.min(max, value));
 	}
+
+	static int clampInt(int value, int min, int max) {
+		return Math.max(min, Math.min(max, value));
+	}
 }

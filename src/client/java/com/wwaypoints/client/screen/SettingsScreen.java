@@ -23,6 +23,7 @@ import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.importers.xaero.XaeroImportScreen;
+import com.wwaypoints.render.LabelCompositionRenderer;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import java.awt.EventQueue;
 import java.awt.FileDialog;
@@ -333,7 +334,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private float composerCanvasScale = 2.0F;
    /** Canvas-only multiplier so the stylist preview is editable-sized. Applied post-clamp via
     *  fovScaleMul and also into composerBaseScale so the bbox matches the rendered visual.
-    *  Set to 1.4 so the canvas at 100% zoom shows what 35% of the prior 4.0× boost did. */
+    *  Set to 1.4 so the canvas at 100% zoom shows what 35% of the prior 4.0Ã— boost did. */
    private static final float STYLIST_CANVAS_BOOST = 1.4F;
    /** Rename mode for the preset selector header. When ON, the dropdown is replaced by an EditBox. */
    private boolean composerPresetRenameActive = false;
@@ -1449,7 +1450,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (this.modeAnimActive && UiAnimations.enabled()) {
          long elapsed = System.currentTimeMillis() - this.modeAnimStartMs;
          animT = Math.max(0.0F, Math.min(1.0F, (float)elapsed / 280.0F));
-         // easeInOutCubic — smoother than easeOutCubic: no snap-out at the end
+         // easeInOutCubic â€” smoother than easeOutCubic: no snap-out at the end
          float e = animT < 0.5F
             ? 4.0F * animT * animT * animT
             : 1.0F - (float)Math.pow(-2.0F * animT + 2.0F, 3.0) / 2.0F;
@@ -1848,7 +1849,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   float[] presets = new float[]{0.25F, 0.5F, 0.75F, 1.0F, 1.5F, 2.0F, 3.0F, 4.0F};
 
                   for (float p : presets) {
-                     String prefix = Math.abs(this.composerCanvasZoom - p) < 0.005F ? "• " : "   ";
+                     String prefix = Math.abs(this.composerCanvasZoom - p) < 0.005F ? "â€¢ " : "   ";
                      zoomActions.add(
                         new SettingsScreen.ComposerContextAction(prefix + Math.round(p * 100.0F) + "%", false, true, () -> this.composerCanvasZoom = p)
                      );
@@ -5079,8 +5080,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   int textY = rowY + Math.max(2, (this.templatesRowH - 8) / 2);
                   int maxNameW = Math.max(0, this.templatesListW - 6 - countW - (textX - this.templatesListX) - 6);
                   String drawName = name;
-                  if (this.font.width(name) > maxNameW && maxNameW > this.font.width("…")) {
-                     drawName = this.font.plainSubstrByWidth(name, maxNameW - this.font.width("…")) + "…";
+                  if (this.font.width(name) > maxNameW && maxNameW > this.font.width("â€¦")) {
+                     drawName = this.font.plainSubstrByWidth(name, maxNameW - this.font.width("â€¦")) + "â€¦";
                   }
 
                   guiGraphics.drawString(this.font, Component.literal(drawName), textX, textY, -1381654, false);
@@ -5699,7 +5700,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    /**
     * After a preset is saved, any waypoint that points to this preset and whose stored composition
-    * still exactly matches the OLD preset is by definition uncustomized — clear its baked copy so
+    * still exactly matches the OLD preset is by definition uncustomized â€” clear its baked copy so
     * lazy resolution picks up the new preset on next render.
     */
    private static void refreshPresetBackedWaypointCopies(String presetId, LabelComposition oldComp, LabelComposition newComp, LabelGlobals oldGlobals) {
@@ -5777,7 +5778,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.addRenderableWidget(presetDropdown);
       }
 
-      UiButton library = new UiButton(manageX, y, manageW, h, Component.literal("← Back to List"), () -> {
+      UiButton library = new UiButton(manageX, y, manageW, h, Component.literal("â† Back to List"), () -> {
          this.forceComposerStylist = false;
          this.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
          this.contentScroll = 0;
@@ -6395,7 +6396,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             () -> Component.literal(
                String.format(
                   Locale.ROOT,
-                  "%.1f → %.1f blocks",
+                  "%.1f â†’ %.1f blocks",
                   cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F,
                   cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F
                )
@@ -6711,7 +6712,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                fV
             );
             this.composerSave(cfg, comp);
-         }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "×%.2f", v)), 1.0F
+         }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "Ã—%.2f", v)), 1.0F
       ).withLifecycle(recaptureMultiScale, () -> {
          this.composerSave(cfg, comp);
          recaptureMultiScale.run();
@@ -7067,7 +7068,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.recordSearchEntry("Colored Fill", "Use the waypoint color for this element's fill.");
       this.recordSearchEntry("Colored Outline", "Use the waypoint color for this element's outline.");
       this.recordSearchEntry("Outline", "Toggle, color, and width of the shape outline.");
-      this.recordSearchEntry("Rotate", "Rotate the shape 90° clockwise.");
+      this.recordSearchEntry("Rotate", "Rotate the shape 90Â° clockwise.");
       this.recordSearchEntry("Preview Color", "Sets the editor preview color for colored fills and outlines.");
       this.recordSearchEntry("Label height", "How high above the waypoint the label appears.");
       this.recordSearchEntry("Fade Range (Blocks)", "Fade labels when close.");
@@ -7283,11 +7284,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private SettingsScreen.OffsetEditBox composerCreateValueBoxForSlider(AbstractWidget control, int x, int y, int w, int h) {
       SettingsScreen.OffsetEditBox box = new SettingsScreen.OffsetEditBox(this.font, x, y, w, h, Component.literal("Value"), 2);
       box.setMaxLength(8);
-      box.setValue(control.getMessage() != null ? control.getMessage().getString().replace("×", "") : "");
+      box.setValue(control.getMessage() != null ? control.getMessage().getString().replace("Ã—", "") : "");
       if (control instanceof SettingsScreen.RangedFloatSlider slider) {
          box.setResponder(s -> {
             try {
-               String cleaned = s != null ? s.replace("×", "").trim() : "";
+               String cleaned = s != null ? s.replace("Ã—", "").trim() : "";
                if (cleaned.isEmpty()) return;
                float v = Float.parseFloat(cleaned);
                if (!Float.isFinite(v)) return;
@@ -8019,9 +8020,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private Map<String, Float> composerNaturalYWorld(ModConfig cfg, LabelComposition comp) {
       LinkedHashMap<String, Float> out = new LinkedHashMap<>();
-      WaypointOverlayLabelRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
+      LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
       if (layout != null) {
-         for (WaypointOverlayLabelRenderer.CompositionElementLayout element : layout.elements) {
+         for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
             out.put(element.kind, element.naturalCenterY);
          }
       }
@@ -8032,7 +8033,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (cfg == null || comp == null || (!horizontal && !vertical)) {
          return false;
       }
-      WaypointOverlayLabelRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
+      LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
       if (layout == null || layout.elements.isEmpty()) {
          return false;
       }
@@ -8040,7 +8041,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       float minY = Float.POSITIVE_INFINITY;
       float maxX = Float.NEGATIVE_INFINITY;
       float maxY = Float.NEGATIVE_INFINITY;
-      for (WaypointOverlayLabelRenderer.CompositionElementLayout element : layout.elements) {
+      for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
          if (element == null || element.bgRect == null) {
             continue;
          }
@@ -8077,7 +8078,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (cfg == null || comp == null || kinds == null || kinds.isEmpty() || (!horizontal && !vertical)) {
          return false;
       }
-      WaypointOverlayLabelRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
+      LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
       if (layout == null || layout.elements.isEmpty()) {
          return false;
       }
@@ -8086,7 +8087,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       float minY = Float.POSITIVE_INFINITY;
       float maxX = Float.NEGATIVE_INFINITY;
       float maxY = Float.NEGATIVE_INFINITY;
-      for (WaypointOverlayLabelRenderer.CompositionElementLayout element : layout.elements) {
+      for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
          if (element == null || element.bgRect == null || !targets.contains(element.kind)) {
             continue;
          }
@@ -8121,7 +8122,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (cfg == null || comp == null || kinds == null || kinds.isEmpty() || (!horizontal && !vertical)) {
          return false;
       }
-      WaypointOverlayLabelRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
+      LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
       if (layout == null || layout.elements.isEmpty()) {
          return false;
       }
@@ -8130,7 +8131,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       float minY = Float.POSITIVE_INFINITY;
       float maxX = Float.NEGATIVE_INFINITY;
       float maxY = Float.NEGATIVE_INFINITY;
-      for (WaypointOverlayLabelRenderer.CompositionElementLayout element : layout.elements) {
+      for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
          if (element == null || element.bgRect == null || !targets.contains(element.kind)) {
             continue;
          }
@@ -8924,9 +8925,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private float composerStackCenterY(ModConfig cfg, LabelComposition comp, String kind) {
-      WaypointOverlayLabelRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
+      LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
       if (cfg != null && comp != null && layout != null) {
-         WaypointOverlayLabelRenderer.CompositionElementLayout element = layout.elementForKind(kind);
+         LabelCompositionRenderer.CompositionElementLayout element = layout.elementForKind(kind);
          if (element != null) {
             float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
             return this.composerCanvasViewCenterY(cfg) + (element.naturalCenterY + comp.groupOffsetY) * previewScale;
@@ -9599,7 +9600,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   fY = Mth.clamp(fY, 0.05F, 16.0F);
                }
                // Map screen-axis factors to un-rotated scaleX/scaleY based on rotation.
-               // For 90°/270°, the rotated bbox swaps axes: screen-X stretches un-rotated Y and vice versa.
+               // For 90Â°/270Â°, the rotated bbox swaps axes: screen-X stretches un-rotated Y and vice versa.
                int rotMod = ((sh.rotationDeg % 360) + 360) % 360;
                float scaleXNew;
                float scaleYNew;
@@ -10144,7 +10145,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.renderComposerCanvasBackground(g, canvasX, canvasY, canvasW, canvasH, cfg);
       this.composerConfigurePreviewWaypoint(cfg, comp);
       g.enableScissor(canvasX, canvasY, canvasX + canvasW, canvasY + canvasH);
-      WaypointOverlayLabelRenderer.drawLabelComposition(
+      LabelCompositionRenderer.drawLabelComposition(
          g,
          this.font,
          this.minecraft != null ? this.minecraft : Minecraft.getInstance(),
@@ -10554,19 +10555,19 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private float composerBaseScale(ModConfig cfg) {
       // Stylist canvas is a proportional preview: independent of the distance curve, tuner override,
       // and min/max clamps. AND independent of the preset's totalScale (= cfg.iconScale), so that
-      // the same element-scale value (e.g. 1.0×) always renders at the same on-canvas size
+      // the same element-scale value (e.g. 1.0Ã—) always renders at the same on-canvas size
       // regardless of which preset is active. Bbox math here must exactly match
       // drawLabelComposition's composerPreview branch.
       return this.composerCanvasScale * STYLIST_CANVAS_BOOST;
    }
 
-   private WaypointOverlayLabelRenderer.CompositionLayout composerLayout(ModConfig cfg, LabelComposition comp) {
+   private LabelCompositionRenderer.CompositionLayout composerLayout(ModConfig cfg, LabelComposition comp) {
       if (cfg == null || comp == null || this.font == null) {
          return null;
       }
       this.composerConfigurePreviewWaypoint(cfg, comp);
       int dist = this.composerPreviewDistanceBlocks();
-      return WaypointOverlayLabelRenderer.layoutLabelComposition(this.font, cfg, comp, this.stylistPreviewWaypoint, dist);
+      return LabelCompositionRenderer.layoutLabelComposition(this.font, cfg, comp, this.stylistPreviewWaypoint, dist);
    }
 
    private void composerComputeElementRects(ModConfig cfg, LabelComposition comp) {
@@ -10585,14 +10586,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          float previewScale = this.composerPreviewScale(cfg);
          float canvasCenterX = this.composerCanvasViewCenterX();
          float canvasCenterY = this.composerCanvasViewCenterY(cfg);
-         WaypointOverlayLabelRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
+         LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
          if (layout == null) {
             return;
          }
 
-         for (WaypointOverlayLabelRenderer.CompositionElementLayout element : layout.elements) {
+         for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
             if (element != null && element.index >= 0 && element.index < 4) {
-               WaypointOverlayLabelRenderer.CompositionRect rect = element.bgRect;
+               LabelCompositionRenderer.CompositionRect rect = element.bgRect;
                float fx0 = canvasCenterX + rect.x * previewScale;
                float fy0 = canvasCenterY + rect.y * previewScale;
                float fx1 = canvasCenterX + rect.right() * previewScale;
@@ -11751,15 +11752,15 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                int x = row.x;
                int w = row.w;
                String label = row.label != null ? row.label : "";
-               if (w > 0 && this.font.width(label) > w && w > this.font.width("…")) {
-                  label = this.font.plainSubstrByWidth(label, w - this.font.width("…")) + "…";
+               if (w > 0 && this.font.width(label) > w && w > this.font.width("â€¦")) {
+                  label = this.font.plainSubstrByWidth(label, w - this.font.width("â€¦")) + "â€¦";
                }
 
                guiGraphics.drawString(this.font, Component.literal(label), x, yy + 2, row.labelColor, false);
                if (row.description != null && !row.description.isBlank()) {
                   String desc = row.description;
-                  if (w > 0 && this.font.width(desc) > w && w > this.font.width("…")) {
-                     desc = this.font.plainSubstrByWidth(desc, w - this.font.width("…")) + "…";
+                  if (w > 0 && this.font.width(desc) > w && w > this.font.width("â€¦")) {
+                     desc = this.font.plainSubstrByWidth(desc, w - this.font.width("â€¦")) + "â€¦";
                   }
 
                   guiGraphics.drawString(this.font, Component.literal(desc), x, yy + 12, row.descColor, false);
@@ -12409,15 +12410,15 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                int x = row.x;
                int w = row.w;
                String label = row.label != null ? row.label : "";
-               if (w > 0 && this.font.width(label) > w && w > this.font.width("ƒ?İ")) {
-                  label = this.font.plainSubstrByWidth(label, w - this.font.width("ƒ?İ")) + "ƒ?İ";
+               if (w > 0 && this.font.width(label) > w && w > this.font.width("Æ’?Ä°")) {
+                  label = this.font.plainSubstrByWidth(label, w - this.font.width("Æ’?Ä°")) + "Æ’?Ä°";
                }
 
                guiGraphics.drawString(this.font, Component.literal(label), x, yy + 2, row.labelColor, false);
                if (row.description != null && !row.description.isBlank()) {
                   String desc = row.description;
-                  if (w > 0 && this.font.width(desc) > w && w > this.font.width("ƒ?İ")) {
-                     desc = this.font.plainSubstrByWidth(desc, w - this.font.width("ƒ?İ")) + "ƒ?İ";
+                  if (w > 0 && this.font.width(desc) > w && w > this.font.width("Æ’?Ä°")) {
+                     desc = this.font.plainSubstrByWidth(desc, w - this.font.width("Æ’?Ä°")) + "Æ’?Ä°";
                   }
 
                   guiGraphics.drawString(this.font, Component.literal(desc), x, yy + 12, row.descColor, false);

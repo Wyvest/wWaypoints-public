@@ -4,6 +4,7 @@ import com.wwaypoints.wWaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
+import com.wwaypoints.render.LabelCompositionRenderer;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -226,7 +227,7 @@ public final class LabelScaleCurveScreen extends Screen {
             g.pose().translate(cx, cy);
             g.pose().scale(previewMag, previewMag);
             g.pose().translate(-cx, -cy);
-            WaypointOverlayLabelRenderer.renderCompositionPreview(
+            LabelCompositionRenderer.renderCompositionPreview(
                g, this.font, mc, this.cfg, this.cfg.defaultLabelComposition, this.previewWaypoint, cx, cy, d, this.cfg.iconScale
             );
             g.pose().popMatrix();

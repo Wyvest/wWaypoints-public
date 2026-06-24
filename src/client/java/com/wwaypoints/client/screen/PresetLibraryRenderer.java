@@ -7,6 +7,7 @@ import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.render.LabelCompositionRenderer;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.gui.Font;
@@ -504,13 +505,13 @@ final class PresetLibraryRenderer {
 		screen.createPreviewWaypoint.setLabelType(Waypoint.LabelType.STYLIST);
 		screen.createPreviewWaypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
 		screen.createPreviewWaypoint.setLabelGlobals(globals);
-		WaypointOverlayLabelRenderer.CompositionLayout layout = WaypointOverlayLabelRenderer.layoutLabelComposition(font, cfg, comp, screen.createPreviewWaypoint, distanceBlocks);
+		LabelCompositionRenderer.CompositionLayout layout = LabelCompositionRenderer.layoutLabelComposition(font, cfg, comp, screen.createPreviewWaypoint, distanceBlocks);
 		float minX = Float.POSITIVE_INFINITY;
 		float minY = Float.POSITIVE_INFINITY;
 		float maxX = Float.NEGATIVE_INFINITY;
 		float maxY = Float.NEGATIVE_INFINITY;
 		if (layout != null) {
-			for (WaypointOverlayLabelRenderer.CompositionElementLayout element : layout.elements) {
+			for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
 				if (element == null) continue;
 				if (element.bgRect != null) {
 					minX = Math.min(minX, element.bgRect.x);
@@ -541,7 +542,7 @@ final class PresetLibraryRenderer {
 		g.pose().pushMatrix();
 		g.pose().translate(x + w / 2.0F, y + h / 2.0F);
 		g.pose().scale(fit, fit);
-		WaypointOverlayLabelRenderer.renderCompositionPreview(g, font, screen.minecraftClient(), cfg, comp, screen.createPreviewWaypoint, -cx, -cy, distanceBlocks, 1.0F);
+		LabelCompositionRenderer.renderCompositionPreview(g, font, screen.minecraftClient(), cfg, comp, screen.createPreviewWaypoint, -cx, -cy, distanceBlocks, 1.0F);
 		g.pose().popMatrix();
 	}
 

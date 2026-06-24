@@ -2324,7 +2324,15 @@ private long lastDirtyAtMs;
 		addRenderableWidget(labelTypeDropdown);
 		registerDetailsScrollWidget(labelTypeDropdown, DetailsColumn.LABEL);
 
-		iconButton = new IconPickerRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, iconLabel(), this::toggleIcon);
+		iconButton = new IconPickerRowWidget(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			iconLabel(),
+			this::toggleIcon,
+			this::getCurrentEditIconId
+		);
 		addRenderableWidget(iconButton);
 		registerDetailsScrollWidget(iconButton, DetailsColumn.LABEL);
 
@@ -11836,74 +11844,6 @@ private long lastDirtyAtMs;
 
 	private static boolean isMouseOverRect(double mouseX, double mouseY, int x, int y, int w, int h) {
 		return w > 0 && h > 0 && mouseX >= x && mouseX <= (x + w) && mouseY >= y && mouseY <= (y + h);
-	}
-
-	private final class IconPickerRowWidget extends AbstractWidget {
-		private final Runnable onClick;
-		private boolean pressedVisual;
-
-		private IconPickerRowWidget(int x, int y, int w, int h, Component message, Runnable onClick) {
-			super(x, y, w, h, message != null ? message : Component.empty());
-			this.onClick = onClick;
-		}
-
-		@Override
-		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-			if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y())) {
-				pressedVisual = true;
-				if (onClick != null) {
-					onClick.run();
-				}
-				return true;
-			}
-			return super.mouseClicked(event, doubleClick);
-		}
-
-		@Override
-		public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-			if (event != null && event.button() == 0) {
-				pressedVisual = false;
-			}
-			return super.mouseReleased(event);
-		}
-
-		@Override
-		protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-			int x = getX();
-			int y = getY();
-			int w = getWidth();
-			int h = getHeight();
-
-			UiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, pressedVisual, active);
-
-			// Right caret segment.
-			int segW = 26;
-			int segX = x + w - segW;
-			guiGraphics.fill(segX, y, x + w, y + h, 0x18000000);
-			guiGraphics.fill(segX + 1, y + 1, x + w - 1, y + 2, 0x18FFFFFF);
-			UiStyle.drawDropdownCaret(guiGraphics, segX, y, segW, h, active);
-
-			// Icon + text.
-			int iconX = x + 10;
-			int iconY = y + (h - 16) / 2;
-			try {
-				WaypointIcons.renderIcon(guiGraphics, getCurrentEditIconId(), iconX, iconY);
-			} catch (Exception ignored) {
-			}
-
-			int textX = iconX + 18 + 6;
-			int textW = Math.max(0, segX - 8 - textX);
-			Component msg = getMessage();
-			String raw = msg != null ? msg.getString() : "";
-			String trimmed = ellipsizeToWidth(raw, textW);
-			int color = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
-			int textY = y + Math.max(0, (h - WaypointListScreen.this.font.lineHeight) / 2) - 1;
-			guiGraphics.drawString(WaypointListScreen.this.font, Component.literal(trimmed), textX, textY, color, false);
-		}
-
-		@Override
-		protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput narrationElementOutput) {
-		}
 	}
 
 	private void renderDetailsScrollbar(GuiGraphics guiGraphics) {

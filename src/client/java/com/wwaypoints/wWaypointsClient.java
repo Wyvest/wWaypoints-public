@@ -12,6 +12,7 @@ import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.ConfigStorage;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.ClumpData;
+import com.wwaypoints.client.ClientCommandRegistrar;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaylandCursorRecoveryService;
 import com.wwaypoints.client.WorldContextResolver;
@@ -38,8 +39,6 @@ import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
@@ -57,11 +56,8 @@ import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.world.entity.player.Player;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.List;
@@ -281,108 +277,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void registerClientCommands() {
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-			var addRoot = ClientCommandManager.literal(ChatWaypointIntegration.ADD_COMMAND);
-
-			addRoot = addRoot.then(ClientCommandManager.literal("autopick")
-				.executes(ctx -> {
-					Minecraft mc = Minecraft.getInstance();
-					if (mc.level == null || mc.player == null) {
-						return 0;
-					}
-					BlockPos pos = mc.player.blockPosition();
-					if (waypointManager.isOccupied(pos)) {
-						mc.player.displayClientMessage(Component.literal("wWaypoints: Block is already occupied by a waypoint."), true);
-						return 0;
-					}
-					Waypoint created = waypointManager.createWaypoint(pos, "AutoPick Test", HopliteAutoPickService.WAYPOINT_COLOR, HopliteAutoPickService.waypointIconId(), false, Waypoint.Type.NORMAL);
-					created.setAutoPickWaypoint(true);
-					applyHopliteAppearance(created, getConfig().hopliteAutoPickAppearance);
-					created.setDeleteOnArrivalOverride(false);
-					syncHopliteFolderInManager(waypointManager, true);
-					saveWaypoints();
-					mc.player.displayClientMessage(Component.literal("wWaypoints: Created AutoPick test waypoint."), true);
-					return 1;
-				})
-			);
-
-			addRoot = addRoot.then(ClientCommandManager.argument("x", IntegerArgumentType.integer())
-				.then(ClientCommandManager.argument("z", IntegerArgumentType.integer())
-					.executes(ctx -> {
-						int x = IntegerArgumentType.getInteger(ctx, "x");
-						int z = IntegerArgumentType.getInteger(ctx, "z");
-						Minecraft mc = Minecraft.getInstance();
-						if (mc.level == null || mc.player == null) {
-							return 0;
-						}
-						openWaypointMenuCreateFromChatCoords(x, null, z, true);
-						return 1;
-					})
-				)
-				.then(ClientCommandManager.argument("y", IntegerArgumentType.integer())
-					.then(ClientCommandManager.argument("z", IntegerArgumentType.integer())
-						.executes(ctx -> {
-							int x = IntegerArgumentType.getInteger(ctx, "x");
-							int y = IntegerArgumentType.getInteger(ctx, "y");
-							int z = IntegerArgumentType.getInteger(ctx, "z");
-							openWaypointMenuCreateFromChatCoords(x, y, z, false);
-							return 1;
-						})
-					)
-				)
-			);
-
-			var addNode = dispatcher.register(addRoot);
-			// Common typo alias (so "/add_add ..." still works).
-			dispatcher.register(ClientCommandManager.literal("add_add").redirect(addNode));
-
-			dispatcher.register(ClientCommandManager.literal("coords")
-				.executes(ctx -> {
-					Minecraft mc = Minecraft.getInstance();
-					if (mc.level == null || mc.player == null) {
-						return 0;
-					}
-					BlockPos pos = mc.player.blockPosition();
-					mc.player.connection.sendChat(pos.getX() + " " + pos.getY() + " " + pos.getZ());
-					return 1;
-				})
-				.then(ClientCommandManager.argument("player", StringArgumentType.word())
-					.suggests((ctx, builder) -> {
-						Minecraft mc = Minecraft.getInstance();
-						if (mc != null && mc.getConnection() != null) {
-							java.util.ArrayList<String> names = new java.util.ArrayList<>();
-							for (var info : mc.getConnection().getOnlinePlayers()) {
-								if (info == null || info.getProfile() == null) continue;
-								String name = info.getProfile().name();
-								if (name != null && !name.isBlank()) {
-									names.add(name);
-								}
-							}
-							names.sort(String.CASE_INSENSITIVE_ORDER);
-							return SharedSuggestionProvider.suggest(names, builder);
-						}
-						return builder.buildFuture();
-					})
-					.executes(ctx -> {
-						Minecraft mc = Minecraft.getInstance();
-						if (mc.level == null || mc.player == null) {
-							return 0;
-						}
-						String player = StringArgumentType.getString(ctx, "player");
-						BlockPos pos = mc.player.blockPosition();
-						mc.player.connection.sendCommand("msg " + player + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
-						return 1;
-					})
-					.then(ClientCommandManager.argument("rest", StringArgumentType.greedyString())
-						.executes(ctx -> {
-							sendChat(Component.literal("Usage: /coords or /coords <player>"));
-							return 0;
-						})
-					)
-				)
-			);
-
-		});
+		ClientCommandRegistrar.register(wWaypointsClient::openWaypointMenuCreateFromChatCoords, wWaypointsClient::createAutoPickTestWaypoint);
 	}
 
 	private static void registerRenderCallbacks() {
@@ -1274,6 +1169,24 @@ public class wWaypointsClient implements ClientModInitializer {
 		});
 	}
 
+	private static boolean createAutoPickTestWaypoint(Minecraft client) {
+		if (client == null || client.player == null) {
+			return false;
+		}
+		BlockPos pos = client.player.blockPosition();
+		if (waypointManager.isOccupied(pos)) {
+			client.player.displayClientMessage(Component.literal("wWaypoints: Block is already occupied by a waypoint."), true);
+			return false;
+		}
+		Waypoint created = waypointManager.createWaypoint(pos, "AutoPick Test", HopliteAutoPickService.WAYPOINT_COLOR, HopliteAutoPickService.waypointIconId(), false, Waypoint.Type.NORMAL);
+		created.setAutoPickWaypoint(true);
+		applyHopliteAppearance(created, getConfig().hopliteAutoPickAppearance);
+		created.setDeleteOnArrivalOverride(false);
+		syncHopliteFolderInManager(waypointManager, true);
+		saveWaypoints();
+		return true;
+	}
+
 	private static void handleAutoPickUse(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult providedHit) {
 		HopliteAutoPickService.handleUse(player, providedHit, waypointManager, getConfig(), () -> {
 			syncHopliteFolderInManager(waypointManager, true);
@@ -1743,13 +1656,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 		if (quickWaypointPaintDirty) {
 			saveWaypoints();
-		}
-	}
-
-	private static void sendChat(Component message) {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.gui != null && mc.gui.getChat() != null) {
-			mc.gui.getChat().addMessage(message);
 		}
 	}
 

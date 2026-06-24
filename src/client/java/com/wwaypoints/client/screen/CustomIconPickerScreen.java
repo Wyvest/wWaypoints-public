@@ -172,8 +172,7 @@ public final class CustomIconPickerScreen extends Screen {
 		cell = Math.max(8, Math.round(CELL * zoom));
 		cols = Math.max(1, gridW / cell);
 		visibleRows = Math.max(1, gridH / cell);
-		int maxRow = Math.max(0, rowsTotal() - visibleRows);
-		scrollRow = Mth.clamp(scrollRow, 0, maxRow);
+		scrollRow = UiListViewport.clampScrollRow(scrollRow, rowsTotal(), visibleRows);
 	}
 
 	private void setZoom(float v) {
@@ -231,8 +230,7 @@ public final class CustomIconPickerScreen extends Screen {
 			if (write >= cells.size()) break;
 			cells.set(write++, name);
 		}
-		int maxRow = Math.max(0, rowsTotal() - visibleRows);
-		scrollRow = Mth.clamp(scrollRow, 0, maxRow);
+		scrollRow = UiListViewport.clampScrollRow(scrollRow, rowsTotal(), visibleRows);
 	}
 
 	@Override
@@ -260,8 +258,7 @@ public final class CustomIconPickerScreen extends Screen {
 				this.init();
 				return true;
 			}
-			int maxRow = Math.max(0, rowsTotal() - visibleRows);
-			scrollRow = Mth.clamp(scrollRow - (int) Math.signum(deltaY), 0, maxRow);
+			scrollRow = UiListViewport.scrollRowByWheel(scrollRow, deltaY, rowsTotal(), visibleRows);
 			return true;
 		}
 		return super.mouseScrolled(mx, my, deltaX, deltaY);

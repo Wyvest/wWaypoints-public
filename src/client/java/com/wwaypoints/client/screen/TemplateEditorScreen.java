@@ -129,8 +129,7 @@ public final class TemplateEditorScreen extends Screen {
 	private void reload() {
 		templates = new ArrayList<>(WaypointTemplates.all());
 		if (selectedIdx >= templates.size()) selectedIdx = -1;
-		int maxRow = Math.max(0, templates.size() - visibleRows);
-		scrollRow = Mth.clamp(scrollRow, 0, maxRow);
+		scrollRow = UiListViewport.clampScrollRow(scrollRow, templates.size(), visibleRows);
 		refreshButtons();
 	}
 
@@ -166,8 +165,7 @@ public final class TemplateEditorScreen extends Screen {
 			closeContextMenu();
 		}
 		if (isMouseOverList(mx, my)) {
-			int maxRow = Math.max(0, templates.size() - visibleRows);
-			scrollRow = Mth.clamp(scrollRow - (int) Math.signum(deltaY), 0, maxRow);
+			scrollRow = UiListViewport.scrollRowByWheel(scrollRow, deltaY, templates.size(), visibleRows);
 			return true;
 		}
 		return super.mouseScrolled(mx, my, deltaX, deltaY);

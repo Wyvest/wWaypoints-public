@@ -108,8 +108,7 @@ public final class TemplatePickerScreen extends Screen {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (isMouseOverList(mx, my)) {
-			int maxRow = Math.max(0, templates.size() - visibleRows);
-			scrollRow = Mth.clamp(scrollRow - (int) Math.signum(deltaY), 0, maxRow);
+			scrollRow = UiListViewport.scrollRowByWheel(scrollRow, deltaY, templates.size(), visibleRows);
 			return true;
 		}
 		return super.mouseScrolled(mx, my, deltaX, deltaY);

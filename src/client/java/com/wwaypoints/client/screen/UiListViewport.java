@@ -32,6 +32,18 @@ final class UiListViewport {
       return value;
    }
 
+   static int maxScrollRow(int totalRows, int visibleRows) {
+      return Math.max(0, totalRows - visibleRows);
+   }
+
+   static int clampScrollRow(int scrollRow, int totalRows, int visibleRows) {
+      return clampInt(scrollRow, 0, maxScrollRow(totalRows, visibleRows));
+   }
+
+   static int scrollRowByWheel(int scrollRow, double deltaY, int totalRows, int visibleRows) {
+      return clampScrollRow(scrollRow - (int)Math.signum(deltaY), totalRows, visibleRows);
+   }
+
    static int rowTopForIndex(int listTop, double listScroll, int listSpacing, int index) {
       return (int)Math.round(listTop - listScroll + index * listSpacing);
    }
@@ -46,6 +58,16 @@ final class UiListViewport {
          && y >= viewportTop
          && x + width <= viewportLeft + viewportWidth
          && y + height <= viewportTop + viewportHeight;
+   }
+
+   private static int clampInt(int value, int min, int max) {
+      if (value < min) {
+         return min;
+      }
+      if (value > max) {
+         return max;
+      }
+      return value;
    }
 
    static ScrollbarThumb scrollbarThumb(int trackTop, int trackHeight, int viewportHeight, int contentHeight, double scroll, int minThumbHeight) {

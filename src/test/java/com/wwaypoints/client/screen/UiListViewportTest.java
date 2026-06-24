@@ -33,6 +33,20 @@ class UiListViewportTest {
 	}
 
 	@Test
+	void rowScrollHelpersPreserveExistingClampAndWheelRules() {
+		assertEquals(0, UiListViewport.maxScrollRow(4, 5));
+		assertEquals(8, UiListViewport.maxScrollRow(13, 5));
+		assertEquals(0, UiListViewport.clampScrollRow(-2, 13, 5));
+		assertEquals(4, UiListViewport.clampScrollRow(4, 13, 5));
+		assertEquals(8, UiListViewport.clampScrollRow(99, 13, 5));
+		assertEquals(3, UiListViewport.scrollRowByWheel(4, 1.0, 13, 5));
+		assertEquals(5, UiListViewport.scrollRowByWheel(4, -1.0, 13, 5));
+		assertEquals(4, UiListViewport.scrollRowByWheel(4, 0.0, 13, 5));
+		assertEquals(0, UiListViewport.scrollRowByWheel(0, 1.0, 13, 5));
+		assertEquals(8, UiListViewport.scrollRowByWheel(8, -1.0, 13, 5));
+	}
+
+	@Test
 	void rowTopForIndexMatchesWaypointListFallbackMath() {
 		assertEquals(100, UiListViewport.rowTopForIndex(100, 0.0, 26, 0));
 		assertEquals(126, UiListViewport.rowTopForIndex(100, 0.0, 26, 1));

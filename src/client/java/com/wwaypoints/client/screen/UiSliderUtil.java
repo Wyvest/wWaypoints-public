@@ -15,7 +15,7 @@ final class UiSliderUtil {
 	}
 
 	static int clampPercent(int value) {
-		return Math.max(0, Math.min(100, value));
+		return UiConfigValues.percent(value);
 	}
 
 	static void renderSlider(

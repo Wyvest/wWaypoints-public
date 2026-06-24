@@ -379,22 +379,18 @@ public class DebugLabelsScreen extends Screen {
 	}
 
 	private static int percentToAlpha(int percent) {
-		percent = Math.max(0, Math.min(100, percent));
+		percent = UiSliderUtil.clampPercent(percent);
 		return Math.round(percent / 100.0f * 255.0f);
 	}
 
 	private record Header(int baseY, String text) {}
-
-	private static int clampPercent(int value) {
-		return Math.max(0, Math.min(100, value));
-	}
 
 	private static final class PercentSlider extends AbstractSliderButton {
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
 
 		private PercentSlider(int x, int y, int width, int height, IntSupplier getter, IntConsumer setter, IntFunction<Component> label) {
-			super(x, y, width, height, label.apply(clampPercent(getter.getAsInt())), clampPercent(getter.getAsInt()) / 100.0);
+			super(x, y, width, height, label.apply(UiSliderUtil.clampPercent(getter.getAsInt())), UiSliderUtil.clampPercent(getter.getAsInt()) / 100.0);
 			this.setter = setter;
 			this.label = label;
 		}
@@ -402,13 +398,13 @@ public class DebugLabelsScreen extends Screen {
 		@Override
 		protected void updateMessage() {
 			int pct = (int) Math.round(this.value * 100.0);
-			this.setMessage(label.apply(clampPercent(pct)));
+			this.setMessage(label.apply(UiSliderUtil.clampPercent(pct)));
 		}
 
 		@Override
 		protected void applyValue() {
 			int pct = (int) Math.round(this.value * 100.0);
-			setter.accept(clampPercent(pct));
+			setter.accept(UiSliderUtil.clampPercent(pct));
 		}
 
 		@Override
@@ -419,7 +415,7 @@ public class DebugLabelsScreen extends Screen {
 					return true;
 				}
 				net.minecraft.client.gui.screens.Screen parent = mc.screen;
-				int initial = clampPercent((int) Math.round(this.value * 100.0));
+				int initial = UiSliderUtil.clampPercent((int) Math.round(this.value * 100.0));
 				mc.setScreen(new NumericInputScreen(
 					parent,
 					Component.literal("Set Value"),
@@ -442,7 +438,7 @@ public class DebugLabelsScreen extends Screen {
 					s -> {
 						try {
 							int v = Integer.parseInt(s);
-							v = clampPercent(v);
+							v = UiSliderUtil.clampPercent(v);
 							this.value = v / 100.0;
 							applyValue();
 							updateMessage();

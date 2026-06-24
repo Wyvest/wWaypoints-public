@@ -4329,7 +4329,7 @@ private long lastDirtyAtMs;
 				continue;
 			}
 			String newId = batch.idMap.get(source.getId());
-			Waypoint copy = newId != null ? copyWaypointWithNewId(source, newId) : null;
+			Waypoint copy = newId != null ? WaypointDimensionCopyService.copyWaypointWithNewId(source, newId) : null;
 			if (copy == null) {
 				continue;
 			}
@@ -4550,102 +4550,6 @@ private long lastDirtyAtMs;
 		showStatusToast("Skipped " + count + " overlapping waypoint" + (count == 1 ? "" : "s") + ".");
 	}
 
-	private static Waypoint copyWaypointWithNewId(Waypoint src, String newId) {
-		if (src == null || newId == null || newId.isBlank()) {
-			return null;
-		}
-		BlockPos pos = new BlockPos(src.getX(), src.getY(), src.getZ());
-		Waypoint dst = new Waypoint(newId, pos, src.getName(), src.getColor(), src.getIconId(), src.isLocked(), src.getType());
-		dst.setColorHsv(src.getHueDeg(), src.getSaturation(), src.getValue());
-		dst.setDisplayMode(src.getDisplayMode());
-		dst.setLabelType(src.getLabelType());
-		dst.setIconLabelMode(src.getIconLabelMode());
-		dst.setHidden(src.isHidden());
-		dst.setSourcePresetId(src.getSourcePresetId());
-		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
-		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));
-
-		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
-		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
-		if (src.hasOutlineThicknessOverride()) dst.setOutlineThicknessOverride(src.getOutlineThicknessOverride());
-		if (src.hasIconScaleOverride()) dst.setIconScaleOverride(src.getIconScaleOverride());
-		if (src.hasShowDistanceOverride()) dst.setShowDistanceOverride(src.getShowDistanceOverride());
-		if (src.hasRenderThroughWallsOverride()) dst.setRenderThroughWallsOverride(src.getRenderThroughWallsOverride());
-		if (src.hasLabelFadeRangeOverride()) dst.setLabelFadeRangeOverride(src.getLabelFadeStartBlocksOverride(), src.getLabelFadeEndBlocksOverride());
-		if (src.getType() == Waypoint.Type.GROUP && src.hasGroupCollapseDistanceOverride()) dst.setGroupCollapseDistanceOverride(src.getGroupCollapseDistanceOverride());
-
-		dst.setAutoSupplyDrop(src.isAutoSupplyDrop());
-		dst.setAutoPickWaypoint(src.isAutoPickWaypoint());
-		dst.setDeathWaypoint(src.isDeathWaypoint());
-		return dst;
-	}
-
-	private static String convertedWaypointName(String name) {
-		String base = name != null ? name.trim() : "";
-		if (base.isEmpty()) {
-			base = "Waypoint";
-		}
-		return base.endsWith(" (Converted)") ? base : (base + " (Converted)");
-	}
-
-	private static BlockPos convertWaypointPositionToDimension(BlockPos sourcePos, DimensionOption targetDimension) {
-		if (sourcePos == null || targetDimension == null) {
-			return sourcePos;
-		}
-		if (targetDimension == DimensionOption.OVERWORLD) {
-			return new BlockPos(sourcePos.getX() * 8, sourcePos.getY(), sourcePos.getZ() * 8);
-		}
-		if (targetDimension == DimensionOption.NETHER) {
-			return new BlockPos(Math.floorDiv(sourcePos.getX(), 8), sourcePos.getY(), Math.floorDiv(sourcePos.getZ(), 8));
-		}
-		return sourcePos;
-	}
-
-	private static boolean hasWaypointAtPosition(List<Waypoint> waypoints, BlockPos pos) {
-		if (waypoints == null || pos == null) {
-			return false;
-		}
-		for (Waypoint waypoint : waypoints) {
-			if (waypoint == null) {
-				continue;
-			}
-			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
-				continue;
-			}
-			if (pos.equals(waypoint.getPosition())) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static boolean containsWaypointId(List<Waypoint> waypoints, String id) {
-		if (waypoints == null || id == null || id.isBlank()) {
-			return false;
-		}
-		for (Waypoint waypoint : waypoints) {
-			if (waypoint != null && id.equals(waypoint.getId())) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static Waypoint copyWaypointForConvertedDimension(Waypoint src, String newId, BlockPos newPos, String newName) {
-		Waypoint dst = copyWaypointWithNewId(src, newId);
-		if (dst == null || newPos == null) {
-			return dst;
-		}
-		dst.setPosition(newPos);
-		dst.setName(newName);
-		if (src.hasDeleteOnArrivalOverride()) {
-			dst.setDeleteOnArrivalOverride(src.getDeleteOnArrivalOverride());
-		} else {
-			dst.clearDeleteOnArrivalOverride();
-		}
-		return dst;
-	}
-
 	private DimensionOption getMenuDimensionForActions() {
 		if (menuDimension != null) {
 			return menuDimension;
@@ -4654,103 +4558,29 @@ private long lastDirtyAtMs;
 	}
 
 	private DimensionOption conversionTargetForWaypoint(Waypoint waypoint) {
-		if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) {
-			return null;
-		}
-		DimensionOption currentDimension = DimensionOption.fromDimensionId(wWaypointsClient.getCurrentDimensionId());
-		DimensionOption viewedDimension = getMenuDimensionForActions();
-		if (currentDimension == viewedDimension) {
-			return null;
-		}
-		if (currentDimension == DimensionOption.OVERWORLD && viewedDimension == DimensionOption.NETHER) {
-			return DimensionOption.OVERWORLD;
-		}
-		if (currentDimension == DimensionOption.NETHER && viewedDimension == DimensionOption.OVERWORLD) {
-			return DimensionOption.NETHER;
-		}
-		return null;
+		return WaypointDimensionCopyService.conversionTargetForWaypoint(
+			waypoint,
+			DimensionOption.fromDimensionId(wWaypointsClient.getCurrentDimensionId()),
+			getMenuDimensionForActions()
+		);
 	}
 
 	private String conversionLabelForWaypoint(Waypoint waypoint) {
-		DimensionOption targetDimension = conversionTargetForWaypoint(waypoint);
-		if (targetDimension == null) {
-			return null;
-		}
-		return targetDimension == DimensionOption.OVERWORLD ? "Convert to Overworld" : "Convert to Nether";
+		return WaypointDimensionCopyService.conversionLabelForWaypoint(
+			waypoint,
+			DimensionOption.fromDimensionId(wWaypointsClient.getCurrentDimensionId()),
+			getMenuDimensionForActions()
+		);
 	}
 
 	private String copyWaypointToConvertedDimension(Waypoint waypoint, DimensionOption targetDimension) {
-		if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL || targetDimension == null) {
-			return null;
-		}
-		if (wWaypointsClient.waypointManager.isLockedIncludingContainers(waypoint)) {
-			Waypoint owner = wWaypointsClient.waypointManager.lockedContainerFor(waypoint);
-			if (owner == null) {
-				showStatusToast("Waypoint is locked.");
-			} else {
-				String type = switch (owner.getType()) {
-					case FOLDER -> "Folder";
-					case GROUP -> "Group";
-					default -> "Waypoint";
-				};
-				showStatusToast(type + " is locked.");
-			}
-			return null;
-		}
-
-		String worldId = wWaypointsClient.getCurrentWorldId();
-		if (worldId == null || worldId.isBlank()) {
-			showStatusToast("World is not ready.");
-			return null;
-		}
-
-		BlockPos targetPos = convertWaypointPositionToDimension(waypoint.getPosition(), targetDimension);
-		if (targetPos == null) {
-			showStatusToast("Could not convert waypoint.");
-			return null;
-		}
-
-		WaypointStorage.DimensionKey targetKey = WaypointStorage.DimensionKey.fromId(targetDimension.dimensionId);
-		WaypointStorage.LoadResult loaded = WaypointStorage.load(worldId, targetKey);
-		List<Waypoint> targetWaypoints = new ArrayList<>(loaded.waypoints());
-		if (hasWaypointAtPosition(targetWaypoints, targetPos)) {
-			showStatusToast("That location already has a waypoint.");
-			return null;
-		}
-
-		String newId = waypoint.getId();
-		if (containsWaypointId(targetWaypoints, newId)) {
-			do {
-				newId = UUID.randomUUID().toString();
-			} while (containsWaypointId(targetWaypoints, newId));
-		}
-
-		Waypoint converted = copyWaypointForConvertedDimension(
+		return WaypointDimensionCopyService.copyWaypointToConvertedDimension(
 			waypoint,
-			newId,
-			targetPos,
-			convertedWaypointName(waypoint.getName())
+			targetDimension,
+			wWaypointsClient.waypointManager,
+			wWaypointsClient.getCurrentWorldId(),
+			this::showStatusToast
 		);
-		if (converted == null) {
-			showStatusToast("Could not convert waypoint.");
-			return null;
-		}
-
-		targetWaypoints.add(converted);
-		WaypointStorage.save(
-			worldId,
-			targetKey,
-			targetWaypoints,
-			new HashMap<>(loaded.clumpsById()),
-			new HashMap<>(loaded.groupsById()),
-			new HashMap<>(loaded.foldersById()),
-			new HashSet<>(loaded.foldedGroupIds()),
-			new HashSet<>(loaded.foldedFolderIds()),
-			loaded.waypointMenuNavStack() != null ? new ArrayList<>(loaded.waypointMenuNavStack()) : null
-		);
-
-		showStatusToast("Copied to " + targetDimension.label + ".");
-		return newId;
 	}
 
 	private void copyWaypointToConvertedDimensionAndNavigate(Waypoint waypoint, DimensionOption targetDimension) {

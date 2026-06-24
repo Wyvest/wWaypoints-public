@@ -45,8 +45,6 @@ public final class CustomIcons {
 	private static final String NAMESPACE = "wwaypoints-custom";
 	private static final Set<String> SUPPORTED_EXTS = Set.of("png", "jpg", "jpeg", "bmp", "gif", "tga");
 	private static final int CACHE_MAX = 64;
-	private static final String PLACEHOLDER_KEY = "__wwaypoints_placeholder_custom_icon__";
-	private static final Path PLACEHOLDER_FILE = Path.of("placeholder.png");
 	private static final Map<String, String> BUNDLED_CUSTOM_ICONS = Map.of(
 		"autopick.png", "assets/wwaypoints/textures/gui/icons/autopick.png",
 		"supply_drop.png", "assets/wwaypoints/textures/gui/icons/supply_drop.png"
@@ -118,27 +116,27 @@ public final class CustomIcons {
 	}
 
 	private static Entry entryFor(String filename) {
-		boolean placeholder = filename == null || filename.isBlank();
-		String cacheKey = placeholder ? PLACEHOLDER_KEY : filename;
-		if (!placeholder) {
-			String bundledPath = BUNDLED_CUSTOM_ICONS.get(filename.toLowerCase(Locale.ROOT));
-			if (bundledPath != null) {
-				Entry cached = CACHE.get(cacheKey);
-				if (cached != null && cached.lastModified == -1L) {
-					return cached;
-				}
-				if (cached != null) {
-					closeEntry(cached);
-					CACHE.remove(cacheKey);
-				}
-				Entry loaded = loadBundled(cacheKey, bundledPath);
-				if (loaded != null) {
-					CACHE.put(cacheKey, loaded);
-				}
-				return loaded;
-			}
+		if (filename == null || filename.isBlank()) {
+			return null;
 		}
-		Path file = placeholder ? PLACEHOLDER_FILE : ModPaths.customIconsDir().resolve(filename);
+		String cacheKey = filename;
+		String bundledPath = BUNDLED_CUSTOM_ICONS.get(filename.toLowerCase(Locale.ROOT));
+		if (bundledPath != null) {
+			Entry cached = CACHE.get(cacheKey);
+			if (cached != null && cached.lastModified == -1L) {
+				return cached;
+			}
+			if (cached != null) {
+				closeEntry(cached);
+				CACHE.remove(cacheKey);
+			}
+			Entry loaded = loadBundled(cacheKey, bundledPath);
+			if (loaded != null) {
+				CACHE.put(cacheKey, loaded);
+			}
+			return loaded;
+		}
+		Path file = ModPaths.customIconsDir().resolve(filename);
 		if (!Files.isRegularFile(file)) {
 			invalidate(cacheKey);
 			return null;

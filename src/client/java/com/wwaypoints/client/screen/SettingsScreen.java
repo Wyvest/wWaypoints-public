@@ -2467,8 +2467,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             if (overTemplatesContent) {
                this.closeTemplatesContextMenu();
                if (this.templates.size() > this.templatesVisibleRows) {
-                  int maxRow = Math.max(0, this.templates.size() - this.templatesVisibleRows);
-                  this.templatesScrollRow = Mth.clamp(this.templatesScrollRow - (int)Math.signum(deltaY), 0, maxRow);
+                  this.templatesScrollRow = UiListViewport.scrollRowByWheel(this.templatesScrollRow, deltaY, this.templates.size(), this.templatesVisibleRows);
                }
 
                return true;
@@ -4532,8 +4531,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int listH = Math.max(40, this.contentBottom - listY - (btnH + rowGap + 2));
       this.templatesRowH = Math.max(18, btnH + 6);
       this.templatesVisibleRows = Math.max(1, listH / this.templatesRowH);
-      int maxRow = Math.max(0, this.templates.size() - this.templatesVisibleRows);
-      this.templatesScrollRow = Mth.clamp(this.templatesScrollRow, 0, maxRow);
+      this.templatesScrollRow = UiListViewport.clampScrollRow(this.templatesScrollRow, this.templates.size(), this.templatesVisibleRows);
       this.templatesListX = this.panelLeft;
       this.templatesListY = listY;
       this.templatesListW = this.panelWidth;
@@ -4732,7 +4730,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void maybeAutoScrollTemplatesForDrag(double mouseY) {
       if (!this.templates.isEmpty() && this.templatesVisibleRows > 0) {
-         int maxRow = Math.max(0, this.templates.size() - this.templatesVisibleRows);
+         int maxRow = UiListViewport.maxScrollRow(this.templates.size(), this.templatesVisibleRows);
          int edge = 10;
          if (mouseY <= this.templatesListY + edge && this.templatesScrollRow > 0) {
             this.templatesScrollRow = Math.max(0, this.templatesScrollRow - 1);
@@ -4865,11 +4863,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                int trackY0 = this.templatesListY + 1;
                int trackY1 = this.templatesListY + this.templatesListH - 1;
                int trackH = trackY1 - trackY0;
-               int thumbH = Math.max(18, (int)Math.round((double)this.templatesVisibleRows / this.templates.size() * trackH));
-               int maxRow = Math.max(1, this.templates.size() - this.templatesVisibleRows);
-               int thumbY = trackY0 + (int)Math.round((double)this.templatesScrollRow / maxRow * (trackH - thumbH));
+               UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY0, trackH, this.templatesVisibleRows, this.templates.size(), this.templatesScrollRow, 18);
                guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 1073741823);
-               guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, -1325400065);
+               if (thumb != null) {
+                  guiGraphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), -1325400065);
+               }
             }
          }
       }

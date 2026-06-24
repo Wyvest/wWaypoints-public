@@ -2062,7 +2062,7 @@ private long lastDirtyAtMs;
 		fillOpacityPercentField = new EditBox(this.font, hsvSquareX, hsvSquareY, 44, btnH, Component.literal("Fill opacity percent"));
 		fillOpacityPercentField.setMaxLength(3);
 		fillOpacityPercentField.setCentered(true);
-		fillOpacityPercentField.setFilter(WaypointListScreen::isOpacityPercentText);
+		fillOpacityPercentField.setFilter(WaypointListRenderUtil::isOpacityPercentText);
 		fillOpacityPercentField.setResponder(value -> applyOpacityPercentField(false, value));
 		fillOpacityPercentField.visible = false;
 		fillOpacityPercentField.active = false;
@@ -2071,7 +2071,7 @@ private long lastDirtyAtMs;
 		outlineOpacityPercentField = new EditBox(this.font, hsvSquareX, hsvSquareY, 44, btnH, Component.literal("Outline opacity percent"));
 		outlineOpacityPercentField.setMaxLength(3);
 		outlineOpacityPercentField.setCentered(true);
-		outlineOpacityPercentField.setFilter(WaypointListScreen::isOpacityPercentText);
+		outlineOpacityPercentField.setFilter(WaypointListRenderUtil::isOpacityPercentText);
 		outlineOpacityPercentField.setResponder(value -> applyOpacityPercentField(true, value));
 		outlineOpacityPercentField.visible = false;
 		outlineOpacityPercentField.active = false;
@@ -10676,11 +10676,11 @@ private long lastDirtyAtMs;
 		}
 		int thickness = screenScale < 1.0f ? Math.max(1, (int) Math.ceil(1.0f / screenScale)) : 1;
 		if (draggingActive && isBackDropTarget(mouseX, mouseY) && backButton != null) {
-			renderThickOutline(guiGraphics, backButton.getX() - 1, backButton.getY() - 1, backButton.getWidth() + 2, backButton.getHeight() + 2, UiTheme.ACCENT, thickness);
+			WaypointListRenderUtil.renderThickOutline(guiGraphics, backButton.getX() - 1, backButton.getY() - 1, backButton.getWidth() + 2, backButton.getHeight() + 2, UiTheme.ACCENT, thickness);
 		}
 		if (draggingActive) {
 			if (isDragEligibleForDimensionDrop() && isDragOverDimensionButton(mouseX, mouseY) && dimensionButton != null) {
-				renderThickOutline(guiGraphics, dimensionButton.getX() - 1, dimensionButton.getY() - 1, dimensionButton.getWidth() + 2, dimensionButton.getHeight() + 2, UiTheme.ACCENT, thickness);
+				WaypointListRenderUtil.renderThickOutline(guiGraphics, dimensionButton.getX() - 1, dimensionButton.getY() - 1, dimensionButton.getWidth() + 2, dimensionButton.getHeight() + 2, UiTheme.ACCENT, thickness);
 			}
 			return;
 		}
@@ -10707,21 +10707,8 @@ private long lastDirtyAtMs;
 			) {
 				continue;
 			}
-			renderThickOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, UiTheme.ACCENT_DIM, thickness);
+			WaypointListRenderUtil.renderThickOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, UiTheme.ACCENT_DIM, thickness);
 		}
-	}
-
-	private static void renderThickOutline(GuiGraphics guiGraphics, int x, int y, int w, int h, int color, int thickness) {
-		if (guiGraphics == null || w <= 0 || h <= 0) {
-			return;
-		}
-		int t = Math.max(1, thickness);
-		int x2 = x + w;
-		int y2 = y + h;
-		guiGraphics.fill(x, y, x2, Math.min(y2, y + t), color);
-		guiGraphics.fill(x, Math.max(y, y2 - t), x2, y2, color);
-		guiGraphics.fill(x, y, Math.min(x2, x + t), y2, color);
-		guiGraphics.fill(Math.max(x, x2 - t), y, x2, y2, color);
 	}
 
 	private void renderDetailsScrollWidgets(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
@@ -11097,7 +11084,7 @@ private long lastDirtyAtMs;
 			int y = hsvSquareY;
 			int rgb = quickColorSwatchRgb(i);
 			boolean locked = isCurrentEditLocked();
-			int fill = locked ? (0xFF000000 | desaturatedGray(rgb)) : (0xFF000000 | rgb);
+			int fill = locked ? (0xFF000000 | WaypointListRenderUtil.desaturatedGray(rgb)) : (0xFF000000 | rgb);
 			guiGraphics.fill(x, y, x + size, y + size, fill);
 			boolean selected = Math.abs((currentColorRgb & 0xFFFFFF) - rgb) < 2;
 			int border = selected ? (rgb == 0xFFFFFF ? 0xFF000000 : 0xFFFFFFFF) : 0x55FFFFFF;
@@ -11105,11 +11092,11 @@ private long lastDirtyAtMs;
 				border = 0x44555555;
 			}
 			if (selected && rgb == 0xFFFFFF && !locked) {
-				renderThickOutline(guiGraphics, x - 1, y - 1, size + 2, size + 2, 0xFFFFFFFF, 2);
-				renderThickOutline(guiGraphics, x + 1, y + 1, size - 2, size - 2, 0xFF000000, 1);
+				WaypointListRenderUtil.renderThickOutline(guiGraphics, x - 1, y - 1, size + 2, size + 2, 0xFFFFFFFF, 2);
+				WaypointListRenderUtil.renderThickOutline(guiGraphics, x + 1, y + 1, size - 2, size - 2, 0xFF000000, 1);
 			} else {
 				int t = selected ? 2 : 1;
-				renderThickOutline(guiGraphics, x, y, size, size, border, t);
+				WaypointListRenderUtil.renderThickOutline(guiGraphics, x, y, size, size, border, t);
 			}
 		}
 		if (colorEyedropperButton != null) {
@@ -11123,19 +11110,10 @@ private long lastDirtyAtMs;
 			int indicatorW = wideEditor ? Math.max(size + 12, size * 2) : Math.max(7, size / 3);
 			int indicatorH = wideEditor ? size : size + 4;
 			int indicatorY = wideEditor ? hsvSquareY : hsvSquareY - 2;
-			int indicatorColor = isCurrentEditLocked() ? desaturatedGray(currentColorRgb & 0xFFFFFF) : (currentColorRgb & 0xFFFFFF);
+			int indicatorColor = isCurrentEditLocked() ? WaypointListRenderUtil.desaturatedGray(currentColorRgb & 0xFFFFFF) : (currentColorRgb & 0xFFFFFF);
 			guiGraphics.fill(indicatorX, indicatorY, indicatorX + indicatorW, indicatorY + indicatorH, 0xFF000000 | indicatorColor);
 			guiGraphics.renderOutline(indicatorX, indicatorY, indicatorW, indicatorH, 0x77FFFFFF);
 		}
-	}
-
-	private static int desaturatedGray(int rgb) {
-		int r = (rgb >> 16) & 0xFF;
-		int g = (rgb >> 8) & 0xFF;
-		int b = rgb & 0xFF;
-		int lum = Math.round(r * 0.299f + g * 0.587f + b * 0.114f);
-		lum = Mth.clamp(lum, 36, 205);
-		return (lum << 16) | (lum << 8) | lum;
 	}
 
 	private boolean isCurrentColorQuickSwatch() {
@@ -11758,19 +11736,6 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private static boolean isOpacityPercentText(String value) {
-		if (value == null || value.length() > 3) {
-			return false;
-		}
-		for (int i = 0; i < value.length(); i++) {
-			char c = value.charAt(i);
-			if (c < '0' || c > '9') {
-				return false;
-			}
-		}
-		return true;
-	}
-
 	private void syncOpacityPercentField(EditBox field, int pct) {
 		if (field == null || field.isFocused()) {
 			return;
@@ -11856,47 +11821,6 @@ private long lastDirtyAtMs;
 			field.active = enabled;
 			guiGraphics.drawString(this.font, Component.literal("%"), valueX + valueW + 4, y + 19, enabled ? UiTheme.TEXT_SUBTLE : 0xFF596575, false);
 		}
-	}
-
-	private static void drawOpacitySlider(GuiGraphics guiGraphics, int x, int y, int w, int h, int c0, int c1, int rgb) {
-		if (guiGraphics == null || w <= 0 || h <= 0) {
-			return;
-		}
-		int cell = 4;
-		int cols = (w + cell - 1) / cell;
-		int rows = (h + cell - 1) / cell;
-		for (int row = 0; row < rows; row++) {
-			for (int col = 0; col < cols; col++) {
-				int cx0 = x + col * cell;
-				int cy0 = y + row * cell;
-				int cx1 = Math.min(cx0 + cell, x + w);
-				int cy1 = Math.min(cy0 + cell, y + h);
-				guiGraphics.fill(cx0, cy0, cx1, cy1, (row + col) % 2 == 0 ? c0 : c1);
-			}
-		}
-
-		int denom = Math.max(1, h - 1);
-		for (int i = 0; i < h; i++) {
-			float t = 1.0f - (i / (float) denom);
-			int a = Mth.clamp(Math.round(t * 255.0f), 0, 255);
-			guiGraphics.fill(x, y + i, x + w, y + i + 1, (a << 24) | rgb);
-		}
-		guiGraphics.renderOutline(x, y, w, h, 0x80FFFFFF);
-	}
-
-	private static void drawOpacityHandle(GuiGraphics guiGraphics, int x, int y, int w, int h, int pct) {
-		if (guiGraphics == null || w <= 0 || h <= 0) {
-			return;
-		}
-		int clamped = Mth.clamp(pct, 0, 100);
-		float norm = 1.0f - (clamped / 100.0f);
-		int handleY = y + Math.round(norm * (h - 1));
-		int handleH = 7;
-		int handleY0 = Mth.clamp(handleY - handleH / 2, y, y + h - handleH);
-		// Keep the handle fully inside the picker gutter so it doesn't appear clipped on the right.
-		int pad = 1;
-		guiGraphics.fill(x - pad, handleY0, x + w + pad, handleY0 + handleH, 0xFF101010);
-		guiGraphics.renderOutline(x - pad, handleY0, w + pad * 2, handleH, 0x90FFFFFF);
 	}
 
 	private boolean isMouseOverHsvSquare(double mouseX, double mouseY) {

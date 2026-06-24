@@ -6353,19 +6353,11 @@ private long lastDirtyAtMs;
 	}
 
 	private LabelComposition effectiveStyleComposition(Waypoint waypoint) {
-		ModConfig cfg = wWaypointsClient.getConfig();
-		LabelComposition comp = LabelPresetStore.effectiveComposition(waypoint, cfg);
-		if (comp == null && cfg != null) {
-			cfg.ensureLabelComposition();
-			comp = cfg.defaultLabelComposition;
-		}
-		return comp != null ? comp : LabelCompositions.defaultComposition();
+		return WaypointLabelPresetService.effectiveStyleComposition(waypoint, wWaypointsClient.getConfig());
 	}
 
 	private LabelGlobals effectiveStyleGlobals(Waypoint waypoint) {
-		ModConfig cfg = wWaypointsClient.getConfig();
-		LabelGlobals globals = LabelPresetStore.effectiveGlobals(waypoint);
-		return globals != null ? globals : LabelGlobals.fromConfig(cfg);
+		return WaypointLabelPresetService.effectiveStyleGlobals(waypoint, wWaypointsClient.getConfig());
 	}
 
 	private boolean hasVisibleEffectiveIconLayer(Waypoint waypoint) {
@@ -6386,8 +6378,7 @@ private long lastDirtyAtMs;
 	}
 
 	private IconElement effectiveIconElement(Waypoint waypoint) {
-		LabelComposition comp = effectiveStyleComposition(waypoint);
-		return comp != null ? comp.icon : null;
+		return WaypointLabelPresetService.effectiveIconElement(waypoint, wWaypointsClient.getConfig());
 	}
 
 	private IconElement.Source currentQuickIconSource() {

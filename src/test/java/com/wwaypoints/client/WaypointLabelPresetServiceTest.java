@@ -239,6 +239,33 @@ class WaypointLabelPresetServiceTest {
 		assertTrue(WaypointLabelPresetService.draftLabelDiffersFromPreset(true, matchingComposition, changedGlobals, preset));
 	}
 
+	@Test
+	void effectiveStyleCompositionFallsBackToConfigThenBuiltInDefault() {
+		ModConfig config = new ModConfig();
+		config.defaultLabelComposition = null;
+
+		LabelComposition fromConfig = WaypointLabelPresetService.effectiveStyleComposition(null, config);
+		assertNotNull(fromConfig);
+		assertSame(config.defaultLabelComposition, fromConfig);
+
+		LabelComposition withoutConfig = WaypointLabelPresetService.effectiveStyleComposition(null, null);
+		assertNotNull(withoutConfig);
+		assertNotNull(withoutConfig.icon);
+	}
+
+	@Test
+	void effectiveStyleGlobalsFallsBackToConfigValues() {
+		ModConfig config = new ModConfig();
+		config.showDistance = false;
+		config.labelContentScale = 1.75f;
+
+		LabelGlobals globals = WaypointLabelPresetService.effectiveStyleGlobals(null, config);
+
+		assertNotNull(globals);
+		assertFalse(globals.showDistance);
+		assertEquals(1.75f, globals.labelContentScale);
+	}
+
 	private static Waypoint waypoint(Waypoint.Type type) {
 		return new Waypoint("id", BlockPos.ZERO, "Waypoint", 0xFFFFFF, "minecraft:stone", false, type);
 	}

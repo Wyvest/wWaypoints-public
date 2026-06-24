@@ -2,6 +2,7 @@ package com.wwaypoints.client;
 
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -219,6 +220,25 @@ public final class WaypointLabelPresetService {
 			&& !LabelCompositions.equals(draftComposition, preset.composition);
 		boolean globalsDiffers = draftGlobals != null && !LabelGlobals.equals(draftGlobals, preset.globals);
 		return compositionDiffers || globalsDiffers;
+	}
+
+	public static LabelComposition effectiveStyleComposition(Waypoint waypoint, ModConfig config) {
+		LabelComposition composition = LabelPresetStore.effectiveComposition(waypoint, config);
+		if (composition == null && config != null) {
+			config.ensureLabelComposition();
+			composition = config.defaultLabelComposition;
+		}
+		return composition != null ? composition : LabelCompositions.defaultComposition();
+	}
+
+	public static LabelGlobals effectiveStyleGlobals(Waypoint waypoint, ModConfig config) {
+		LabelGlobals globals = LabelPresetStore.effectiveGlobals(waypoint);
+		return globals != null ? globals : LabelGlobals.fromConfig(config);
+	}
+
+	public static IconElement effectiveIconElement(Waypoint waypoint, ModConfig config) {
+		LabelComposition composition = effectiveStyleComposition(waypoint, config);
+		return composition != null ? composition.icon : null;
 	}
 
 	private static String presetName(LabelPreset preset) {

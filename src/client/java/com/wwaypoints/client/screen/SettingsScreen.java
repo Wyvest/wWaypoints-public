@@ -1336,7 +1336,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private void addSettingsSearchBox() {
       int searchW = Math.min(360, Math.max(220, Math.round(this.panelWidth * 0.38F)));
       int searchX = this.panelLeft + 14;
-      this.settingsSearchBox = new SettingsScreen.OffsetEditBox(
+      this.settingsSearchBox = new OffsetEditBox(
          this.font, searchX + 4, this.panelTop + 2, searchW - 8, 16, Component.literal("Settings search"), 1
       ).withUiChrome();
       this.settingsSearchBox.setMaxLength(80);
@@ -3492,7 +3492,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void renderSearchBoxChrome(GuiGraphics guiGraphics) {
       if (this.settingsSearchBox != null) {
-         if (this.settingsSearchBox instanceof SettingsScreen.OffsetEditBox box && box.glassyChrome) {
+         if (this.settingsSearchBox instanceof OffsetEditBox box && box.glassyChrome) {
             return;
          }
          int x = this.settingsSearchBox.getX() - 4;
@@ -5721,7 +5721,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int manageX = barX + barW - manageW;
 
       if (this.composerPresetRenameActive && preset != null) {
-         this.composerPresetRenameBox = new SettingsScreen.OffsetEditBox(this.font, selectorX, y, selectorW, h, Component.literal("Preset name"), 2)
+         this.composerPresetRenameBox = new OffsetEditBox(this.font, selectorX, y, selectorW, h, Component.literal("Preset name"), 2)
             .withUiChrome()
             .withCompactChrome();
          this.composerPresetRenameBox.setMaxLength(64);
@@ -5929,7 +5929,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private int composerAddDetachedWaypointNameControl(int y, int rowH, int rowGap) {
-      SettingsScreen.OffsetEditBox waypointName = new SettingsScreen.OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal("Waypoint Name"), 0)
+      OffsetEditBox waypointName = new OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal("Waypoint Name"), 0)
          .withUiChrome()
          .withCompactChrome();
       waypointName.setMaxLength(64);
@@ -6019,7 +6019,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private int composerAddTextElementControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ElementStyle style) {
       boolean detachedText = this.detachedStylistActive();
-      SettingsScreen.OffsetEditBox defaultText = new SettingsScreen.OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal(detachedText ? "Waypoint Name" : "Default Text"), 0)
+      OffsetEditBox defaultText = new OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal(detachedText ? "Waypoint Name" : "Default Text"), 0)
          .withUiChrome()
          .withCompactChrome();
       defaultText.setMaxLength(64);
@@ -7267,8 +7267,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.init();
    }
 
-   private SettingsScreen.OffsetEditBox composerCreateValueBoxForSlider(AbstractWidget control, int x, int y, int w, int h) {
-      SettingsScreen.OffsetEditBox box = new SettingsScreen.OffsetEditBox(this.font, x, y, w, h, Component.literal("Value"), 2);
+   private OffsetEditBox composerCreateValueBoxForSlider(AbstractWidget control, int x, int y, int w, int h) {
+      OffsetEditBox box = new OffsetEditBox(this.font, x, y, w, h, Component.literal("Value"), 2);
       box.setMaxLength(8);
       box.setValue(control.getMessage() != null ? control.getMessage().getString().replace("Ã—", "") : "");
       if (control instanceof RangedFloatSlider slider) {
@@ -7387,7 +7387,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void composerPrepareCompactEditBox(AbstractWidget control) {
-      if (control instanceof SettingsScreen.OffsetEditBox box && box.compactChrome) {
+      if (control instanceof OffsetEditBox box && box.compactChrome) {
          control.setX(control.getX() + 2);
          control.setWidth(Math.max(20, control.getWidth() - 4));
       }
@@ -12704,49 +12704,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
 
       protected void updateWidgetNarration(NarrationElementOutput out) {
-      }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static final class OffsetEditBox extends EditBox {
-      private final int textYOffset;
-      private boolean glassyChrome;
-      private boolean compactChrome;
-
-      private OffsetEditBox(Font font, int x, int y, int width, int height, Component message, int textYOffset) {
-         super(font, x, y, width, height, message);
-         this.textYOffset = textYOffset;
-      }
-
-      private SettingsScreen.OffsetEditBox withUiChrome() {
-         this.glassyChrome = true;
-         return this;
-      }
-
-      private SettingsScreen.OffsetEditBox withCompactChrome() {
-         this.compactChrome = true;
-         return this;
-      }
-
-      public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-         if (guiGraphics != null && this.glassyChrome) {
-            int x = this.compactChrome ? this.getX() : this.getX() - 4;
-            int y = this.compactChrome ? this.getY() : this.getY() - 2;
-            int w = this.compactChrome ? this.getWidth() : this.getWidth() + 8;
-            int h = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
-            guiGraphics.fill(x, y, x + w, y + h, this.isFocused() ? 0x70101010 : 0x58101010);
-            guiGraphics.renderOutline(x, y, w, h, this.isFocused() ? -11756801 : 822083583);
-         }
-         int yOffset = this.compactChrome ? Math.max(0, (this.getHeight() - Minecraft.getInstance().font.lineHeight) / 2) + 1 : this.textYOffset;
-         int xOffset = this.compactChrome ? 4 : 0;
-         if (guiGraphics != null && (xOffset != 0 || yOffset != 0)) {
-            guiGraphics.pose().pushMatrix();
-            guiGraphics.pose().translate(xOffset, yOffset);
-            super.renderWidget(guiGraphics, mouseX, mouseY, delta);
-            guiGraphics.pose().popMatrix();
-         } else {
-            super.renderWidget(guiGraphics, mouseX, mouseY, delta);
-         }
       }
    }
 

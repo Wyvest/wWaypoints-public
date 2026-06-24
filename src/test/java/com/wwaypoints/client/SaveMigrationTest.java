@@ -48,6 +48,30 @@ class SaveMigrationTest {
 	}
 
 	@Test
+	void defaultPresetRepairUsesInstalledDefaultAndOptionallyReplacesSimpleBuiltIn() {
+		LabelPresetStore.ensureLoaded();
+		String fallback = LabelPresetStore.defaultPresetId();
+		assertNotNull(fallback);
+		assertFalse(fallback.isBlank());
+
+		ModConfig.TypeDefaults missing = new ModConfig.TypeDefaults();
+		missing.defaultLabelPresetId = "missing-preset";
+		assertTrue(LabelPresetStore.repairDefaultPresetId(missing, fallback, false));
+		assertEquals(fallback, missing.defaultLabelPresetId);
+		assertFalse(LabelPresetStore.repairDefaultPresetId(missing, fallback, false));
+
+		String simple = LabelPresetStore.builtInPresetId("builtin.simple");
+		if (simple != null && !simple.isBlank() && !simple.equals(fallback)) {
+			ModConfig.TypeDefaults oldSimple = new ModConfig.TypeDefaults();
+			oldSimple.defaultLabelPresetId = simple;
+			assertFalse(LabelPresetStore.repairDefaultPresetId(oldSimple, fallback, false));
+			assertEquals(simple, oldSimple.defaultLabelPresetId);
+			assertTrue(LabelPresetStore.repairDefaultPresetId(oldSimple, fallback, true));
+			assertEquals(fallback, oldSimple.defaultLabelPresetId);
+		}
+	}
+
+	@Test
 	void backsUpOldFolderAndBootstrapsBuiltInsIdempotently() throws Exception {
 		Path oldWorld = gameDir.resolve("wwaypoints").resolve("worlds").resolve("demo");
 		Files.createDirectories(oldWorld);

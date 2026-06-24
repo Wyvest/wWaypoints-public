@@ -619,9 +619,8 @@ private long lastDirtyAtMs;
 			return;
 		}
 		String presetId = defaults.defaultLabelPresetId;
-		if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {
-			presetId = LabelPresetStore.defaultPresetId();
-			defaults.defaultLabelPresetId = presetId;
+		if (LabelPresetStore.repairDefaultPresetId(defaults, LabelPresetStore.defaultPresetId(), false)) {
+			presetId = defaults.defaultLabelPresetId;
 			wWaypointsClient.saveConfig();
 		}
 		if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {

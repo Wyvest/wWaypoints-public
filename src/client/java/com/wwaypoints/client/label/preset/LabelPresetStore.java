@@ -777,6 +777,39 @@ public final class LabelPresetStore {
 		return preset != null ? preset.id : "";
 	}
 
+	public static synchronized String validPresetIdOrDefault(String presetId) {
+		ensureLoaded();
+		if (presetId != null && !presetId.isBlank()) {
+			LabelPreset preset = findById(presetId);
+			if (preset != null) {
+				return preset.id;
+			}
+		}
+		return defaultPresetId();
+	}
+
+	public static synchronized boolean repairDefaultPresetId(ModConfig.TypeDefaults defaults, String fallbackPresetId, boolean replaceSimpleBuiltIn) {
+		if (defaults == null) {
+			return false;
+		}
+		ensureLoaded();
+		LabelPreset current = defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()
+			? findById(defaults.defaultLabelPresetId)
+			: null;
+		boolean needsRepair = current == null || (replaceSimpleBuiltIn && "builtin.simple".equals(current.builtInId));
+		if (!needsRepair) {
+			return false;
+		}
+		String fallback = fallbackPresetId != null && !fallbackPresetId.isBlank() && findById(fallbackPresetId) != null
+			? fallbackPresetId
+			: defaultPresetId();
+		if (fallback == null || fallback.isBlank() || fallback.equals(defaults.defaultLabelPresetId)) {
+			return false;
+		}
+		defaults.defaultLabelPresetId = fallback;
+		return true;
+	}
+
 	public static synchronized String builtInPresetId(String builtInId) {
 		ensureLoaded();
 		LabelPreset preset = findByBuiltInIdNoLoad(builtInId);

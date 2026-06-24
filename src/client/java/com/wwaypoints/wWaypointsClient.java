@@ -247,9 +247,9 @@ public class wWaypointsClient implements ClientModInitializer {
 					|| com.wwaypoints.client.label.preset.LabelPresetStore.findById(config.activeLabelPresetId) == null) {
 					config.activeLabelPresetId = defaultPreset.id;
 				}
-				repairDefaultLabelPresetId(config.singleWaypointDefaults, defaultPreset.id);
-				repairDefaultLabelPresetId(config.clumpDefaults, defaultPreset.id);
-				repairDefaultLabelPresetId(config.groupDefaults, defaultPreset.id);
+				LabelPresetStore.repairDefaultPresetId(config.singleWaypointDefaults, defaultPreset.id, true);
+				LabelPresetStore.repairDefaultPresetId(config.clumpDefaults, defaultPreset.id, true);
+				LabelPresetStore.repairDefaultPresetId(config.groupDefaults, defaultPreset.id, true);
 			}
 			com.wwaypoints.client.label.preset.LabelPreset active =
 				com.wwaypoints.client.label.preset.LabelPresetStore.findById(config.activeLabelPresetId);
@@ -866,18 +866,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		ConfigStorage.save(config);
-	}
-
-	private static void repairDefaultLabelPresetId(ModConfig.TypeDefaults defaults, String fallbackPresetId) {
-		if (defaults == null || fallbackPresetId == null || fallbackPresetId.isBlank()) {
-			return;
-		}
-		String id = defaults.defaultLabelPresetId;
-		com.wwaypoints.client.label.preset.LabelPreset current =
-			id != null && !id.isBlank() ? com.wwaypoints.client.label.preset.LabelPresetStore.findById(id) : null;
-		if (id == null || id.isBlank() || current == null || "builtin.simple".equals(current.builtInId)) {
-			defaults.defaultLabelPresetId = fallbackPresetId;
-		}
 	}
 
 	public static void resetConfigToDefaults() {

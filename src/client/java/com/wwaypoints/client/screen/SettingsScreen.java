@@ -4066,13 +4066,12 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private UiDropdown<DefaultLabelPresetChoice> defaultLabelPresetDropdown(ModConfig.TypeDefaults d, int rowH) {
       LabelPresetStore.ensureLoaded();
       List<LabelPreset> presets = LabelPresetStore.visiblePresets();
+      if (LabelPresetStore.repairDefaultPresetId(d, LabelPresetStore.defaultPresetId(), false)) {
+         saveDefaultsAndMirrorIfUnified(d);
+      }
       LabelPreset selected = d.defaultLabelPresetId != null && !d.defaultLabelPresetId.isBlank() ? LabelPresetStore.findById(d.defaultLabelPresetId) : null;
       if (selected == null) {
          selected = LabelPresetStore.defaultPreset();
-         if (selected != null && d != null) {
-            d.defaultLabelPresetId = selected.id;
-            saveDefaultsAndMirrorIfUnified(d);
-         }
       }
       ArrayList<DefaultLabelPresetChoice> choices = new ArrayList<>();
       DefaultLabelPresetChoice selectedChoice = null;
@@ -5015,13 +5014,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       ModConfig cfg = wWaypointsClient.getConfig();
       if (cfg == null) return;
       LabelPresetStore.ensureLoaded();
-      LabelPreset preset = null;
-      if (cfg.activeLabelPresetId != null && !cfg.activeLabelPresetId.isBlank()) {
-         preset = LabelPresetStore.findById(cfg.activeLabelPresetId);
-      }
-      if (preset == null) {
-         preset = LabelPresetStore.defaultPreset();
-      }
+      String activePresetId = LabelPresetStore.validPresetIdOrDefault(cfg.activeLabelPresetId);
+      LabelPreset preset = activePresetId != null && !activePresetId.isBlank() ? LabelPresetStore.findById(activePresetId) : null;
       if (preset != null) {
          cfg.activeLabelPresetId = preset.id;
       }

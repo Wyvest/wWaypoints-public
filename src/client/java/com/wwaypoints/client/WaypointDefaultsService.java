@@ -2,9 +2,10 @@ package com.wwaypoints.client;
 
 import net.minecraft.core.BlockPos;
 
+import com.wwaypoints.client.label.preset.LabelPresetStore;
+
 import java.util.function.BiConsumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 public final class WaypointDefaultsService {
 	private WaypointDefaultsService() {
@@ -115,18 +116,16 @@ public final class WaypointDefaultsService {
 		}
 
 		String presetId = defaults.defaultLabelPresetId;
-		if (presetId == null || presetId.isBlank()
-			|| com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) == null) {
-			presetId = com.wwaypoints.client.label.preset.LabelPresetStore.defaultPresetId();
-			defaults.defaultLabelPresetId = presetId != null ? presetId : "";
+		if (LabelPresetStore.repairDefaultPresetId(defaults, LabelPresetStore.defaultPresetId(), false)) {
+			presetId = defaults.defaultLabelPresetId;
 			if (saveConfig != null) {
 				saveConfig.run();
 			}
 		}
 		if (presetId != null && !presetId.isBlank()
-			&& com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) != null
+			&& LabelPresetStore.findById(presetId) != null
 			&& waypoint.getType() != Waypoint.Type.FOLDER) {
-			boolean blockRender = com.wwaypoints.client.label.preset.LabelPresetStore.blockRenderForPresetId(presetId);
+			boolean blockRender = LabelPresetStore.blockRenderForPresetId(presetId);
 			waypoint.setSourcePresetId(presetId);
 			waypoint.clearLabelComposition();
 			waypoint.clearLabelGlobals();

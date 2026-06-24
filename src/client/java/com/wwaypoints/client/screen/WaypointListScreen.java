@@ -4851,35 +4851,11 @@ private long lastDirtyAtMs;
 	}
 
 	private String commonGroupId(List<Waypoint> selection) {
-		String groupId = null;
-		for (Waypoint waypoint : selection) {
-			String current = wWaypointsClient.waypointManager.getGroupIdForWaypoint(waypoint.getId());
-			if (current == null) {
-				return null;
-			}
-			if (groupId == null) {
-				groupId = current;
-			} else if (!groupId.equals(current)) {
-				return null;
-			}
-		}
-		return groupId;
+		return WaypointMultiActionService.commonGroupId(selection, wWaypointsClient.waypointManager);
 	}
 
 	private String commonFolderId(List<Waypoint> selection) {
-		String folderId = null;
-		for (Waypoint waypoint : selection) {
-			String current = wWaypointsClient.waypointManager.getFolderIdForWaypoint(waypoint.getId());
-			if (current == null) {
-				return null;
-			}
-			if (folderId == null) {
-				folderId = current;
-			} else if (!folderId.equals(current)) {
-				return null;
-			}
-		}
-		return folderId;
+		return WaypointMultiActionService.commonFolderId(selection, wWaypointsClient.waypointManager);
 	}
 
 	private List<Waypoint> getMultiSelectedWaypoints() {
@@ -4898,38 +4874,7 @@ private long lastDirtyAtMs;
 	}
 
 	private List<MultiAction> getAvailableMultiActions(List<Waypoint> selection) {
-		if (selection.isEmpty()) {
-			return List.of();
-		}
-		if (selection.stream().anyMatch(w -> w != null && w.isDeathWaypoint())) {
-			return List.of();
-		}
-		boolean allNormal = true;
-		boolean allNormalOrClump = true;
-		for (Waypoint waypoint : selection) {
-			if (waypoint.getType() != Waypoint.Type.NORMAL) {
-				allNormal = false;
-			}
-			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
-				allNormalOrClump = false;
-			}
-		}
-		List<MultiAction> actions = new ArrayList<>();
-		if (selection.size() == 2 && allNormal) {
-			BlockPos a = selection.get(0).getPosition();
-			BlockPos b = selection.get(1).getPosition();
-			int dx = a.getX() - b.getX();
-			int dy = a.getY() - b.getY();
-			int dz = a.getZ() - b.getZ();
-			long distSq = (long) dx * (long) dx + (long) dy * (long) dy + (long) dz * (long) dz;
-			if (distSq <= 32L * 32L) {
-				actions.add(MultiAction.CONNECT);
-			}
-		}
-		if (selection.size() >= 2 && allNormalOrClump) {
-			actions.add(MultiAction.GROUP);
-		}
-		return actions;
+		return WaypointMultiActionService.availableActions(selection);
 	}
 
 	private boolean isDeathsFolderId(String folderId) {

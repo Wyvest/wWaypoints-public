@@ -17,6 +17,7 @@ import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.KeyInputService;
 import com.wwaypoints.client.ToggleSneakService;
+import com.wwaypoints.client.ChatCoordinateService;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -39,11 +40,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.phys.BlockHitResult;
@@ -77,8 +74,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
@@ -113,14 +108,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final java.util.Map<String, com.wwaypoints.client.WaypointMenuNavigation.State> WAYPOINT_MENU_NAV_BY_CONTEXT = new java.util.HashMap<>();
 
 	private static final Random RANDOM_COLOR_RNG = new Random();
-
-	private static final Pattern XYZ_ONLY = Pattern.compile("^\\s*([+-]?\\d+)\\s+([+-]?\\d+)\\s+([+-]?\\d+)\\s*$");
-	// Require an explicit separator so we don't accidentally match things like "x2" in chat.
-	private static final Pattern LABEL_X = Pattern.compile("(?i)\\bx\\s*[:=]\\s*([+-]?\\d+)");
-	private static final Pattern LABEL_Y = Pattern.compile("(?i)\\by\\s*[:=]\\s*([+-]?\\d+)");
-	private static final Pattern LABEL_Z = Pattern.compile("(?i)\\bz\\s*[:=]\\s*([+-]?\\d+)");
-	private static final Pattern TRIPLE_INT = Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
-	private static final Pattern DOUBLE_INT = Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
 
 	private static final int HOPLITE_SUPPLY_DROP_Y = 64;
 	private static final int HOPLITE_SUPPLY_COLOR = 0xFFAA00;
@@ -225,8 +212,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static boolean pendingDeathCreatedFromFallback;
 
 	private record InteractionPos(BlockPos pos, boolean targeted) {}
-	private record IntMatch(int value, int start, int end) {}
-	private record ParsedCoords(int x, Integer y, int z, int start, int end) {}
 	private record QuickCreateContainer(String folderId, String groupId) {}
 
 	private static final boolean AUTO_PICK_INCLUDES_START = true;
@@ -1038,13 +1023,13 @@ public class wWaypointsClient implements ClientModInitializer {
 				return true;
 			}
 			String args = raw.substring(CHAT_ADD_COMMAND.length()).trim();
-			ParsedCoords coords = findCoordsInText(args);
+			ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(args);
 			if (coords == null) {
 				// Not a coordinate payload (e.g. subcommands like "/wwp_add autopick").
 				// Allow normal command processing (including client commands).
 				return true;
 			}
-			openWaypointMenuCreateFromChatCoords(coords.x, coords.y, coords.z, coords.y == null);
+			openWaypointMenuCreateFromChatCoords(coords.x(), coords.y(), coords.z(), coords.y() == null);
 			return false;
 		});
 
@@ -3158,205 +3143,21 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean handleIncomingMessage(Component message, boolean overlayMessage) {
-		if (message == null) {
-			return true;
-		}
-		if (overlayMessage) {
+		if (message == null || overlayMessage) {
 			return true;
 		}
 		ModConfig cfg = getConfig();
 		String plain = message.getString().trim();
-		ParsedCoords coords = findCoordsInText(plain);
+		ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(plain);
 		boolean autoSupply = cfg != null && cfg.hopliteEnabled && cfg.hopliteAutoSupplyDropWaypoints;
-		if (autoSupply && !plain.isBlank() && plain.toLowerCase(java.util.Locale.ROOT).contains("supply drop")) {
-			if (coords != null) {
-				maybeCreateHopliteSupplyDrop(coords.x, coords.z);
-			}
+		if (autoSupply && coords != null && !plain.isBlank() && plain.toLowerCase(java.util.Locale.ROOT).contains("supply drop")) {
+			maybeCreateHopliteSupplyDrop(coords.x(), coords.z());
 		}
 		return true;
 	}
 
 	public static Component withClickableCoords(Component message) {
-		if (message == null) {
-			return null;
-		}
-		String plain = message.getString();
-		ParsedCoords coords = findCoordsInText(plain);
-		if (coords == null) {
-			return message;
-		}
-
-		String cmd = coords.y != null
-			? ("/" + CHAT_ADD_COMMAND + " " + coords.x + " " + coords.y + " " + coords.z)
-			: ("/" + CHAT_ADD_COMMAND + " " + coords.x + " " + coords.z);
-		ClickEvent click = new ClickEvent.RunCommand(cmd);
-		HoverEvent hover = new HoverEvent.ShowText(Component.literal("Click to create a waypoint (opens menu)"));
-
-		int start = Math.max(0, Math.min(coords.start, plain.length()));
-		int end = Math.max(start, Math.min(coords.end, plain.length()));
-		if (start == end) {
-			return message;
-		}
-		return applyEventsToPlainRange(message, start, end, click, hover);
-	}
-
-	private record StyledRun(String text, Style style) {}
-
-	private static Component applyEventsToPlainRange(Component message, int start, int end, ClickEvent click, HoverEvent hover) {
-		if (message == null) {
-			return null;
-		}
-		if (start >= end) {
-			return message;
-		}
-
-		List<StyledRun> runs = new ArrayList<>();
-		message.visit((style, text) -> {
-			if (text != null && !text.isEmpty()) {
-				runs.add(new StyledRun(text, style));
-			}
-			return java.util.Optional.empty();
-		}, Style.EMPTY);
-
-		int cursor = 0;
-		MutableComponent out = Component.empty();
-		for (StyledRun run : runs) {
-			String t = run.text;
-			int runStart = cursor;
-			int runEnd = cursor + t.length();
-
-			if (runEnd <= start || runStart >= end) {
-				out.append(Component.literal(t).withStyle(run.style));
-				cursor = runEnd;
-				continue;
-			}
-
-			int localStart = Math.max(0, start - runStart);
-			int localEnd = Math.min(t.length(), end - runStart);
-
-			if (localStart > 0) {
-				out.append(Component.literal(t.substring(0, localStart)).withStyle(run.style));
-			}
-
-			Style midStyle = run.style;
-			if (midStyle.getClickEvent() == null) {
-				midStyle = midStyle.withClickEvent(click);
-			}
-			if (midStyle.getHoverEvent() == null) {
-				midStyle = midStyle.withHoverEvent(hover);
-			}
-			out.append(Component.literal(t.substring(localStart, localEnd)).withStyle(midStyle));
-
-			if (localEnd < t.length()) {
-				out.append(Component.literal(t.substring(localEnd)).withStyle(run.style));
-			}
-
-			cursor = runEnd;
-		}
-		return out;
-	}
-
-	private static ParsedCoords findCoordsInText(String raw) {
-		if (raw == null || raw.isBlank()) {
-			return null;
-		}
-
-		String text = raw.trim();
-		text = text.replaceAll("\u00a7.", "");
-
-		Matcher xyzOnly = XYZ_ONLY.matcher(text);
-		if (xyzOnly.matches()) {
-			Integer xVal = parseIntInRangeOrNull(xyzOnly.group(1));
-			Integer yVal = parseIntInRangeOrNull(xyzOnly.group(2));
-			Integer zVal = parseIntInRangeOrNull(xyzOnly.group(3));
-			if (xVal == null || yVal == null || zVal == null) {
-				return null;
-			}
-			return new ParsedCoords(
-				xVal,
-				yVal,
-				zVal,
-				0,
-				text.length()
-			);
-		}
-
-		IntMatch x = findFirstIntMatch(text, LABEL_X);
-		IntMatch y = findFirstIntMatch(text, LABEL_Y);
-		IntMatch z = findFirstIntMatch(text, LABEL_Z);
-		if (x != null && z != null) {
-			int start = Math.min(x.start, z.start);
-			int end = Math.max(x.end, z.end);
-			Integer yVal = null;
-			if (y != null) {
-				start = Math.min(start, y.start);
-				end = Math.max(end, y.end);
-				yVal = y.value;
-			}
-			return new ParsedCoords(x.value, yVal, z.value, start, end);
-		}
-
-		// Fallback: find the first "10 20 30" triple even inside a longer message (e.g. "<player> 10 20 30").
-		Matcher triple = TRIPLE_INT.matcher(text);
-		if (triple.find()) {
-			Integer xVal = parseIntInRangeOrNull(triple.group(1));
-			Integer yVal = parseIntInRangeOrNull(triple.group(2));
-			Integer zVal = parseIntInRangeOrNull(triple.group(3));
-			if (xVal == null || yVal == null || zVal == null) {
-				return null;
-			}
-			return new ParsedCoords(
-				xVal,
-				yVal,
-				zVal,
-				triple.start(),
-				triple.end()
-			);
-		}
-
-		Matcher dbl = DOUBLE_INT.matcher(text);
-		if (dbl.find()) {
-			Integer xVal = parseIntInRangeOrNull(dbl.group(1));
-			Integer zVal = parseIntInRangeOrNull(dbl.group(2));
-			if (xVal == null || zVal == null) {
-				return null;
-			}
-			return new ParsedCoords(
-				xVal,
-				null,
-				zVal,
-				dbl.start(),
-				dbl.end()
-			);
-		}
-		return null;
-	}
-
-	private static Integer parseIntInRangeOrNull(String raw) {
-		if (raw == null || raw.isBlank()) {
-			return null;
-		}
-		try {
-			long v = Long.parseLong(raw.trim());
-			if (v < Integer.MIN_VALUE || v > Integer.MAX_VALUE) {
-				return null;
-			}
-			return (int) v;
-		} catch (NumberFormatException e) {
-			return null;
-		}
-	}
-
-	private static IntMatch findFirstIntMatch(String text, Pattern pattern) {
-		Matcher m = pattern.matcher(text);
-		if (!m.find()) {
-			return null;
-		}
-		try {
-			return new IntMatch(Integer.parseInt(m.group(1)), m.start(), m.end());
-		} catch (NumberFormatException e) {
-			return null;
-		}
+		return ChatCoordinateService.withClickableCoordinates(message, CHAT_ADD_COMMAND);
 	}
 
 	private static void openWaypointMenuCreateFromChatCoords(int x, Integer y, int z, boolean yAsHint) {

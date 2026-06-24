@@ -432,32 +432,88 @@ public final class WaypointOverlayLabelRenderer {
 		// no-op; icons are rendered via GuiGraphics#renderItem which uses vanilla caches
 	}
 
+	private record RenderFrame(
+		Minecraft mc,
+		Font font,
+		Vec3 camPos,
+		Quaternionf camRot,
+		int screenW,
+		int screenH,
+		double focalLength,
+		double centerX,
+		double centerY,
+		float labelFovScaleMul,
+		float viewportMargin,
+		double playerX,
+		double playerY,
+		double playerZ,
+		boolean hideActive,
+		int hideThreshold,
+		double hideThresholdSq,
+		boolean itemFocus,
+		com.wwaypoints.client.WaypointMenuNavigation.State navState
+	) {}
+
+	private record SelectionState(int selected, double farthest, int farthestIdx) {}
+
 	public static void render(GuiGraphics guiGraphics, DeltaTracker tickDelta, WaypointManager waypointManager, ModConfig cfg) {
 		if (guiGraphics == null || waypointManager == null || cfg == null) {
 			return;
 		}
 
+		RenderFrame frame = createRenderFrame(tickDelta, cfg);
+		if (frame == null) {
+			return;
+		}
+
+		resetGroupMinDistSq();
+		updateGroupMinDistSq(waypointManager, frame.playerX, frame.playerY, frame.playerZ, frame.navState);
+
+		SelectionState state = new SelectionState(0, Double.NEGATIVE_INFINITY, -1);
+		state = gatherWaypointLabels(waypointManager, cfg, frame, state);
+		state = gatherCollapsedGroupLabels(waypointManager, cfg, frame, state);
+		int selected = state.selected();
+
+		updateScreenFocusEligibility(
+			selected,
+			frame.camPos.x, frame.camPos.y, frame.camPos.z,
+			frame.camRot,
+			frame.focalLength,
+			frame.centerX,
+			frame.centerY,
+			frame.screenW,
+			frame.screenH,
+			frame.viewportMargin
+		);
+		updateAimTopAlphas(selected);
+		insertionSortByDistSq(tmpDistSq, selected);
+
+		drawBaseLabelPass(guiGraphics, waypointManager, cfg, frame, selected);
+		drawAimOverlayLabelPass(guiGraphics, waypointManager, cfg, frame, selected);
+	}
+
+	private static RenderFrame createRenderFrame(DeltaTracker tickDelta, ModConfig cfg) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.level == null || mc.player == null) {
-			return;
+			return null;
 		}
 
 		boolean hideActive = wWaypointsClient.areWaypointsHidden();
 		int hideThreshold = Math.max(0, cfg.hideWaypointsDistanceThreshold);
 		double hideThresholdSq = (double) hideThreshold * (double) hideThreshold;
 		if (hideActive && hideThreshold <= 0) {
-			return;
+			return null;
 		}
 
 		Font font = mc.font;
 		if (font == null) {
-			return;
+			return null;
 		}
 
 		int screenW = mc.getWindow().getGuiScaledWidth();
 		int screenH = mc.getWindow().getGuiScaledHeight();
 		if (screenW <= 0 || screenH <= 0) {
-			return;
+			return null;
 		}
 
 		Camera cam = mc.gameRenderer.getMainCamera();
@@ -481,30 +537,42 @@ public final class WaypointOverlayLabelRenderer {
 		}
 		float viewportMargin = viewportMargin(screenW, screenH, labelFovScaleMul);
 
-		double playerX = mc.player.getX();
-		double playerY = mc.player.getY();
-		double playerZ = mc.player.getZ();
-		boolean itemFocus = wWaypointsClient.isWaypointMenuItemFocusActive();
-		com.wwaypoints.client.WaypointMenuNavigation.State navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
+		return new RenderFrame(
+			mc,
+			font,
+			camPos,
+			camRot,
+			screenW,
+			screenH,
+			focalLength,
+			centerX,
+			centerY,
+			labelFovScaleMul,
+			viewportMargin,
+			mc.player.getX(),
+			mc.player.getY(),
+			mc.player.getZ(),
+			hideActive,
+			hideThreshold,
+			hideThresholdSq,
+			wWaypointsClient.isWaypointMenuItemFocusActive(),
+			wWaypointsClient.getWaypointMenuNavigationForCurrentContext()
+		);
+	}
 
-		resetGroupMinDistSq();
-		updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState);
-
-		int selected = 0;
-		double farthest = Double.NEGATIVE_INFINITY;
-		int farthestIdx = -1;
+	private static SelectionState gatherWaypointLabels(WaypointManager waypointManager, ModConfig cfg, RenderFrame frame, SelectionState state) {
 
 		List<Waypoint> waypoints = waypointManager.getInternal();
 		for (int i = 0; i < waypoints.size(); i++) {
 			Waypoint wp = waypoints.get(i);
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
-			if (waypointManager.isHiddenIncludingGroup(wp, navState)) continue;
+			if (waypointManager.isHiddenIncludingGroup(wp, frame.navState)) continue;
 			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(wp.getId())) continue;
 			if (!wp.getDisplayMode().includesLabel()) continue;
 
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
-			boolean groupCollapseEnabled = groupId != null && !itemFocus;
+			boolean groupCollapseEnabled = groupId != null && !frame.itemFocus;
 			if (groupCollapseEnabled) {
 				double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
 				Waypoint group = groupId != null ? waypointManager.getById(groupId) : null;
@@ -523,116 +591,21 @@ public final class WaypointOverlayLabelRenderer {
 			double wy = TMP_POS3[1];
 			double wz = TMP_POS3[2];
 
-			double dxP = wx - playerX;
-			double dyP = wy - playerY;
-			double dzP = wz - playerZ;
+			double dxP = wx - frame.playerX;
+			double dyP = wy - frame.playerY;
+			double dzP = wz - frame.playerZ;
 			double playerDistSq = dxP * dxP + dyP * dyP + dzP * dzP;
-			float hideFade = 1.0f;
 			double playerDist = Math.sqrt(playerDistSq);
-			if (hideActive) {
-				if (playerDistSq > hideThresholdSq) {
-					continue;
-				}
-				double fadeStart = Math.max(0.0, hideThreshold - HIDE_FADE_RANGE_BLOCKS);
-				if (playerDist > fadeStart) {
-					hideFade = (float) ((hideThreshold - playerDist) / Math.max(0.001, HIDE_FADE_RANGE_BLOCKS));
-					hideFade = Mth.clamp(hideFade, 0.0f, 1.0f);
-					if (hideFade <= 0.02f) {
-						continue;
-					}
-				}
-			}
-
-			float groupFade = 1.0f;
-			if (groupCollapseEnabled) {
-				double groupDist = playerDist;
-				if (groupId != null) {
-					double minSq = groupMinDistSq(groupId);
-					if (minSq != Double.POSITIVE_INFINITY) {
-						groupDist = Math.sqrt(minSq);
-					}
-				}
-				double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
-				Waypoint group = groupId != null ? waypointManager.getById(groupId) : null;
-				if (group != null && group.getType() == Waypoint.Type.GROUP && group.hasGroupCollapseDistanceOverride()) {
-					cutoff = Math.max(0.0, group.getGroupCollapseDistanceOverride());
-				}
-				double start = Math.max(0.0, cutoff - 6.0);
-				if (groupDist >= cutoff) {
-					groupFade = 0.0f;
-				} else if (groupDist > start) {
-					groupFade = (float) (1.0 - (groupDist - start) / (cutoff - start));
-				}
-				if (groupFade <= 0.0f) {
-					continue;
-				}
-			}
-
-			float alphaMul = groupFade * hideFade;
 			LabelGlobals labelGlobals = LabelPresetStore.effectiveGlobals(wp);
-			if (wp.getType() != Waypoint.Type.GROUP) {
-				double fadeStart = 0.0;
-				double fadeEnd = 0.0;
-				if (wp.hasLabelFadeRangeOverride()) {
-					fadeStart = wp.getLabelFadeStartBlocksOverride();
-					fadeEnd = wp.getLabelFadeEndBlocksOverride();
-				} else if (labelGlobals != null && labelGlobals.labelFadeStartBlocks != null && labelGlobals.labelFadeEndBlocks != null) {
-					fadeStart = labelGlobals.labelFadeStartBlocks;
-					fadeEnd = labelGlobals.labelFadeEndBlocks;
-				} else if (wp.isAutoSupplyDrop()) {
-					ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
-					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
-					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
-				} else if (wWaypointsClient.isAutoPickWaypoint(wp)) {
-					ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteAutoPickAppearance : null;
-					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
-					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
-				} else if (wp.isDeathWaypoint()) {
-					ModConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
-					fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
-					fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
-				} else if (cfg != null) {
-					fadeStart = cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0;
-					fadeEnd = cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0;
-				}
-
-				fadeStart = Math.max(0.0, fadeStart);
-				fadeEnd = Math.max(0.0, fadeEnd);
-				if (fadeStart < fadeEnd) {
-					double tmp = fadeStart;
-					fadeStart = fadeEnd;
-					fadeEnd = tmp;
-				}
-
-				if (fadeStart > 0.0 || fadeEnd > 0.0) {
-					double distForFade = playerDist;
-					if (wp.isAutoSupplyDrop()) {
-						distForFade = Math.sqrt(dxP * dxP + dzP * dzP);
-					}
-
-					if (distForFade <= fadeEnd) {
-						continue;
-					}
-					if (distForFade < fadeStart && fadeStart > fadeEnd) {
-						double t = (distForFade - fadeEnd) / Math.max(0.001, (fadeStart - fadeEnd));
-						alphaMul *= (float) Mth.clamp(t, 0.0, 1.0);
-					}
-				}
-			}
-			if (wp.isAutoSupplyDrop()) {
-				// Auto supply drop fade is handled by the unified label fade range (with legacy defaults when unset).
-			}
-			if (wp.isDeathWaypoint()) {
-				// Death fade is handled by the unified label fade range (with legacy defaults when unset).
-			}
+			float alphaMul = waypointLabelAlpha(waypointManager, cfg, frame, wp, groupId, groupCollapseEnabled, labelGlobals, playerDistSq, playerDist, dxP, dzP);
 			if (alphaMul <= 0.02f) {
 				continue;
 			}
 
 			double worldY = wy + labelEyeOffsetFor(cfg, wp);
-			double lx = wx - camPos.x;
-			double ly = worldY - camPos.y;
-			double lz = wz - camPos.z;
+			double lx = wx - frame.camPos.x;
+			double ly = worldY - frame.camPos.y;
+			double lz = wz - frame.camPos.z;
 			double camDistSq = lx * lx + ly * ly + lz * lz;
 
 			ResolvedWaypointSettings settings = waypointManager.resolveSettings(wp, cfg);
@@ -643,44 +616,128 @@ public final class WaypointOverlayLabelRenderer {
 				resolvedIconScale = labelGlobals.totalScale;
 				resolvedShowDistance = labelGlobals.showDistance;
 			}
-			float facingDot = cameraFacingDot(camRot, wx - camPos.x, worldY - camPos.y, wz - camPos.z);
+			float facingDot = cameraFacingDot(frame.camRot, wx - frame.camPos.x, worldY - frame.camPos.y, wz - frame.camPos.z);
+			state = addSelectedLabel(state, wp, camDistSq, wx, worldY, wz, alphaMul, resolvedIconScale, resolvedShowDistance, facingDot);
+		}
+		return state;
+	}
 
-			if (selected < SOFT_CAP) {
-				tmpWaypoints[selected] = wp;
-				tmpDistSq[selected] = camDistSq;
-				tmpWorldX[selected] = wx;
-				tmpWorldY[selected] = worldY;
-				tmpWorldZ[selected] = wz;
-				tmpAlpha[selected] = alphaMul;
-				tmpIconScale[selected] = resolvedIconScale;
-				tmpShowDistance[selected] = resolvedShowDistance;
-				tmpFacingDot[selected] = facingDot;
-				if (camDistSq > farthest) {
-					farthest = camDistSq;
-					farthestIdx = selected;
-				}
-				selected++;
-			} else if (camDistSq < farthest && farthestIdx >= 0) {
-				tmpWaypoints[farthestIdx] = wp;
-				tmpDistSq[farthestIdx] = camDistSq;
-				tmpWorldX[farthestIdx] = wx;
-				tmpWorldY[farthestIdx] = worldY;
-				tmpWorldZ[farthestIdx] = wz;
-				tmpAlpha[farthestIdx] = alphaMul;
-				tmpIconScale[farthestIdx] = resolvedIconScale;
-				tmpShowDistance[farthestIdx] = resolvedShowDistance;
-				tmpFacingDot[farthestIdx] = facingDot;
+	private static float waypointLabelAlpha(
+		WaypointManager waypointManager,
+		ModConfig cfg,
+		RenderFrame frame,
+		Waypoint wp,
+		String groupId,
+		boolean groupCollapseEnabled,
+		LabelGlobals labelGlobals,
+		double playerDistSq,
+		double playerDist,
+		double dxP,
+		double dzP
+	) {
+		float hideFade = hiddenWaypointFade(frame, playerDistSq, playerDist);
+		if (hideFade <= 0.02f) {
+			return 0.0f;
+		}
+		float groupFade = groupCollapsedMemberFade(waypointManager, cfg, groupId, groupCollapseEnabled, playerDist);
+		if (groupFade <= 0.0f) {
+			return 0.0f;
+		}
+		float alphaMul = groupFade * hideFade;
+		if (wp.getType() != Waypoint.Type.GROUP) {
+			alphaMul *= waypointDistanceFadeAlpha(cfg, wp, labelGlobals, playerDist, dxP, dzP);
+		}
+		return alphaMul;
+	}
 
-				farthest = tmpDistSq[0];
-				farthestIdx = 0;
-				for (int j = 1; j < selected; j++) {
-					if (tmpDistSq[j] > farthest) {
-						farthest = tmpDistSq[j];
-						farthestIdx = j;
-					}
-				}
+	private static float hiddenWaypointFade(RenderFrame frame, double playerDistSq, double playerDist) {
+		if (!frame.hideActive) {
+			return 1.0f;
+		}
+		if (playerDistSq > frame.hideThresholdSq) {
+			return 0.0f;
+		}
+		double fadeStart = Math.max(0.0, frame.hideThreshold - HIDE_FADE_RANGE_BLOCKS);
+		if (playerDist <= fadeStart) {
+			return 1.0f;
+		}
+		float hideFade = (float) ((frame.hideThreshold - playerDist) / Math.max(0.001, HIDE_FADE_RANGE_BLOCKS));
+		return Mth.clamp(hideFade, 0.0f, 1.0f);
+	}
+
+	private static float groupCollapsedMemberFade(WaypointManager waypointManager, ModConfig cfg, String groupId, boolean enabled, double playerDist) {
+		if (!enabled) {
+			return 1.0f;
+		}
+		double groupDist = playerDist;
+		if (groupId != null) {
+			double minSq = groupMinDistSq(groupId);
+			if (minSq != Double.POSITIVE_INFINITY) {
+				groupDist = Math.sqrt(minSq);
 			}
 		}
+		double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
+		Waypoint group = groupId != null ? waypointManager.getById(groupId) : null;
+		if (group != null && group.getType() == Waypoint.Type.GROUP && group.hasGroupCollapseDistanceOverride()) {
+			cutoff = Math.max(0.0, group.getGroupCollapseDistanceOverride());
+		}
+		double start = Math.max(0.0, cutoff - 6.0);
+		if (groupDist >= cutoff) {
+			return 0.0f;
+		}
+		if (groupDist > start) {
+			return (float) (1.0 - (groupDist - start) / (cutoff - start));
+		}
+		return 1.0f;
+	}
+
+	private static float waypointDistanceFadeAlpha(ModConfig cfg, Waypoint wp, LabelGlobals labelGlobals, double playerDist, double dxP, double dzP) {
+		double fadeStart = 0.0;
+		double fadeEnd = 0.0;
+		if (wp.hasLabelFadeRangeOverride()) {
+			fadeStart = wp.getLabelFadeStartBlocksOverride();
+			fadeEnd = wp.getLabelFadeEndBlocksOverride();
+		} else if (labelGlobals != null && labelGlobals.labelFadeStartBlocks != null && labelGlobals.labelFadeEndBlocks != null) {
+			fadeStart = labelGlobals.labelFadeStartBlocks;
+			fadeEnd = labelGlobals.labelFadeEndBlocks;
+		} else if (wp.isAutoSupplyDrop()) {
+			ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
+			fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
+			fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
+		} else if (wWaypointsClient.isAutoPickWaypoint(wp)) {
+			ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteAutoPickAppearance : null;
+			fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
+			fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
+		} else if (wp.isDeathWaypoint()) {
+			ModConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
+			fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
+			fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
+		} else if (cfg != null) {
+			fadeStart = cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0;
+			fadeEnd = cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0;
+		}
+		fadeStart = Math.max(0.0, fadeStart);
+		fadeEnd = Math.max(0.0, fadeEnd);
+		if (fadeStart < fadeEnd) {
+			double tmp = fadeStart;
+			fadeStart = fadeEnd;
+			fadeEnd = tmp;
+		}
+		if (fadeStart <= 0.0 && fadeEnd <= 0.0) {
+			return 1.0f;
+		}
+		double distForFade = wp.isAutoSupplyDrop() ? Math.sqrt(dxP * dxP + dzP * dzP) : playerDist;
+		if (distForFade <= fadeEnd) {
+			return 0.0f;
+		}
+		if (distForFade < fadeStart && fadeStart > fadeEnd) {
+			double t = (distForFade - fadeEnd) / Math.max(0.001, (fadeStart - fadeEnd));
+			return (float) Mth.clamp(t, 0.0, 1.0);
+		}
+		return 1.0f;
+	}
+
+	private static SelectionState gatherCollapsedGroupLabels(WaypointManager waypointManager, ModConfig cfg, RenderFrame frame, SelectionState state) {
 
 		for (Map.Entry<String, GroupData> entry : waypointManager.getGroupsByIdInternal().entrySet()) {
 			String groupId = entry.getKey();
@@ -692,7 +749,7 @@ public final class WaypointOverlayLabelRenderer {
 
 			Waypoint group = waypointManager.getById(groupId);
 			if (group == null || group.getType() != Waypoint.Type.GROUP) continue;
-			if (waypointManager.isHiddenIncludingGroup(group, navState)) continue;
+			if (waypointManager.isHiddenIncludingGroup(group, frame.navState)) continue;
 			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(groupId)) continue;
 			if (!group.getDisplayMode().includesLabel()) continue;
 
@@ -707,7 +764,7 @@ public final class WaypointOverlayLabelRenderer {
 				Waypoint member = waypointManager.getById(memberIds.get(i));
 				if (member == null) continue;
 				if (member.getType() != Waypoint.Type.NORMAL && member.getType() != Waypoint.Type.CLUMP) continue;
-				if (waypointManager.isHiddenIncludingGroup(member, navState)) continue;
+				if (waypointManager.isHiddenIncludingGroup(member, frame.navState)) continue;
 				if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(member.getId())) continue;
 				if (!member.getDisplayMode().includesLabel() && !member.getDisplayMode().includesBlock()) continue;
 				labelBasePos(waypointManager, member, TMP_POS3);
@@ -723,9 +780,9 @@ public final class WaypointOverlayLabelRenderer {
 			double gz = sumZ / count;
 			double worldY = gy + labelEyeOffsetFor(cfg, group);
 
-			double dx = gx - camPos.x;
-			double dy = worldY - camPos.y;
-			double dz = gz - camPos.z;
+			double dx = gx - frame.camPos.x;
+			double dy = worldY - frame.camPos.y;
+			double dz = gz - frame.camPos.z;
 			double camDistSq = dx * dx + dy * dy + dz * dz;
 
 			double cutoff = Math.max(0.0, cfg.groupCollapseDistance);
@@ -738,13 +795,13 @@ public final class WaypointOverlayLabelRenderer {
 				continue;
 			}
 			float hideFade = 1.0f;
-			if (hideActive) {
-				if (minSq > hideThresholdSq) {
+			if (frame.hideActive) {
+				if (minSq > frame.hideThresholdSq) {
 					continue;
 				}
-				double fadeStart = Math.max(0.0, hideThreshold - HIDE_FADE_RANGE_BLOCKS);
+				double fadeStart = Math.max(0.0, frame.hideThreshold - HIDE_FADE_RANGE_BLOCKS);
 				if (minDist > fadeStart) {
-					hideFade = (float) ((hideThreshold - minDist) / Math.max(0.001, HIDE_FADE_RANGE_BLOCKS));
+					hideFade = (float) ((frame.hideThreshold - minDist) / Math.max(0.001, HIDE_FADE_RANGE_BLOCKS));
 					hideFade = Mth.clamp(hideFade, 0.0f, 1.0f);
 					if (hideFade <= 0.02f) {
 						continue;
@@ -760,59 +817,78 @@ public final class WaypointOverlayLabelRenderer {
 
 			ResolvedWaypointSettings settings = waypointManager.resolveSettings(group, cfg);
 			if (settings == null) continue;
-			float facingDot = cameraFacingDot(camRot, gx - camPos.x, worldY - camPos.y, gz - camPos.z);
+			float facingDot = cameraFacingDot(frame.camRot, gx - frame.camPos.x, worldY - frame.camPos.y, gz - frame.camPos.z);
+			state = addSelectedLabel(state, group, camDistSq, gx, worldY, gz, alphaMul, settings.iconScale, settings.showDistance, facingDot);
+		}
+		return state;
+	}
 
-			if (selected < SOFT_CAP) {
-				tmpWaypoints[selected] = group;
-				tmpDistSq[selected] = camDistSq;
-				tmpWorldX[selected] = gx;
-				tmpWorldY[selected] = worldY;
-				tmpWorldZ[selected] = gz;
-				tmpAlpha[selected] = alphaMul;
-				tmpIconScale[selected] = settings.iconScale;
-				tmpShowDistance[selected] = settings.showDistance;
-				tmpFacingDot[selected] = facingDot;
-				if (camDistSq > farthest) {
-					farthest = camDistSq;
-					farthestIdx = selected;
-				}
-				selected++;
-			} else if (camDistSq < farthest && farthestIdx >= 0) {
-				tmpWaypoints[farthestIdx] = group;
-				tmpDistSq[farthestIdx] = camDistSq;
-				tmpWorldX[farthestIdx] = gx;
-				tmpWorldY[farthestIdx] = worldY;
-				tmpWorldZ[farthestIdx] = gz;
-				tmpAlpha[farthestIdx] = alphaMul;
-				tmpIconScale[farthestIdx] = settings.iconScale;
-				tmpShowDistance[farthestIdx] = settings.showDistance;
-				tmpFacingDot[farthestIdx] = facingDot;
+	private static SelectionState addSelectedLabel(
+		SelectionState state,
+		Waypoint waypoint,
+		double camDistSq,
+		double worldX,
+		double worldY,
+		double worldZ,
+		float alpha,
+		float iconScale,
+		boolean showDistance,
+		float facingDot
+	) {
+		int selected = state.selected();
+		if (selected < SOFT_CAP) {
+			storeSelectedLabel(selected, waypoint, camDistSq, worldX, worldY, worldZ, alpha, iconScale, showDistance, facingDot);
+			double farthest = state.farthest();
+			int farthestIdx = state.farthestIdx();
+			if (camDistSq > farthest) {
+				farthest = camDistSq;
+				farthestIdx = selected;
+			}
+			return new SelectionState(selected + 1, farthest, farthestIdx);
+		}
+		if (camDistSq >= state.farthest() || state.farthestIdx() < 0) {
+			return state;
+		}
+		storeSelectedLabel(state.farthestIdx(), waypoint, camDistSq, worldX, worldY, worldZ, alpha, iconScale, showDistance, facingDot);
+		return recomputeFarthestSelected(selected);
+	}
 
-				farthest = tmpDistSq[0];
-				farthestIdx = 0;
-				for (int j = 1; j < selected; j++) {
-					if (tmpDistSq[j] > farthest) {
-						farthest = tmpDistSq[j];
-						farthestIdx = j;
-					}
-				}
+	private static void storeSelectedLabel(
+		int index,
+		Waypoint waypoint,
+		double camDistSq,
+		double worldX,
+		double worldY,
+		double worldZ,
+		float alpha,
+		float iconScale,
+		boolean showDistance,
+		float facingDot
+	) {
+		tmpWaypoints[index] = waypoint;
+		tmpDistSq[index] = camDistSq;
+		tmpWorldX[index] = worldX;
+		tmpWorldY[index] = worldY;
+		tmpWorldZ[index] = worldZ;
+		tmpAlpha[index] = alpha;
+		tmpIconScale[index] = iconScale;
+		tmpShowDistance[index] = showDistance;
+		tmpFacingDot[index] = facingDot;
+	}
+
+	private static SelectionState recomputeFarthestSelected(int selected) {
+		double farthest = tmpDistSq[0];
+		int farthestIdx = 0;
+		for (int j = 1; j < selected; j++) {
+			if (tmpDistSq[j] > farthest) {
+				farthest = tmpDistSq[j];
+				farthestIdx = j;
 			}
 		}
+		return new SelectionState(selected, farthest, farthestIdx);
+	}
 
-		updateScreenFocusEligibility(
-			selected,
-			camPos.x, camPos.y, camPos.z,
-			camRot,
-			focalLength,
-			centerX,
-			centerY,
-			screenW,
-			screenH,
-			viewportMargin
-		);
-		updateAimTopAlphas(selected);
-		insertionSortByDistSq(tmpDistSq, selected);
-
+	private static void drawBaseLabelPass(GuiGraphics guiGraphics, WaypointManager waypointManager, ModConfig cfg, RenderFrame frame, int selected) {
 		for (int i = selected - 1; i >= 0; i--) {
 			Waypoint wp = tmpWaypoints[i];
 			if (wp == null) continue;
@@ -828,30 +904,30 @@ public final class WaypointOverlayLabelRenderer {
 			boolean showDistance = tmpShowDistance[i];
 
 			if (!worldToScreen(
-				camPos.x, camPos.y, camPos.z,
-				camRot,
+				frame.camPos.x, frame.camPos.y, frame.camPos.z,
+				frame.camRot,
 				worldX, worldY, worldZ,
-				focalLength,
-				centerX,
-				centerY,
+				frame.focalLength,
+				frame.centerX,
+				frame.centerY,
 				TMP_SCREEN
 			)) {
 				continue;
 			}
 			float sx = TMP_SCREEN[0];
 			float sy = TMP_SCREEN[1];
-			if (!isWithinExpandedViewport(sx, sy, screenW, screenH, viewportMargin)) {
+			if (!isWithinExpandedViewport(sx, sy, frame.screenW, frame.screenH, frame.viewportMargin)) {
 				continue;
 			}
 
 				drawLabel(
 					guiGraphics,
-					font,
-					mc,
+					frame.font,
+					frame.mc,
 					cfg,
 				waypointManager,
 				wp,
-				playerX, playerY, playerZ,
+				frame.playerX, frame.playerY, frame.playerZ,
 				worldX, worldY, worldZ,
 				Math.sqrt(distSq),
 				baseAlphaMul,
@@ -859,11 +935,13 @@ public final class WaypointOverlayLabelRenderer {
 					showDistance,
 					sx,
 					sy,
-					labelFovScaleMul,
+					frame.labelFovScaleMul,
 					tmpFacingDot[i]
 				);
 			}
+	}
 
+	private static void drawAimOverlayLabelPass(GuiGraphics guiGraphics, WaypointManager waypointManager, ModConfig cfg, RenderFrame frame, int selected) {
 		for (int i = 0; i < selected; i++) {
 			tmpOverlayDrawn[i] = false;
 		}
@@ -879,29 +957,29 @@ public final class WaypointOverlayLabelRenderer {
 			double worldY = tmpWorldY[i];
 			double worldZ = tmpWorldZ[i];
 			if (!worldToScreen(
-				camPos.x, camPos.y, camPos.z,
-				camRot,
+				frame.camPos.x, frame.camPos.y, frame.camPos.z,
+				frame.camRot,
 				worldX, worldY, worldZ,
-				focalLength,
-				centerX,
-				centerY,
+				frame.focalLength,
+				frame.centerX,
+				frame.centerY,
 				TMP_SCREEN
 			)) {
 				continue;
 			}
 			float sx = TMP_SCREEN[0];
 			float sy = TMP_SCREEN[1];
-			if (!isWithinExpandedViewport(sx, sy, screenW, screenH, viewportMargin)) {
+			if (!isWithinExpandedViewport(sx, sy, frame.screenW, frame.screenH, frame.viewportMargin)) {
 				continue;
 			}
 			drawLabel(
 				guiGraphics,
-				font,
-				mc,
+				frame.font,
+				frame.mc,
 				cfg,
 				waypointManager,
 				wp,
-				playerX, playerY, playerZ,
+				frame.playerX, frame.playerY, frame.playerZ,
 				worldX, worldY, worldZ,
 				Math.sqrt(tmpDistSq[i]),
 				tmpAlpha[i] * topAlpha,
@@ -909,11 +987,11 @@ public final class WaypointOverlayLabelRenderer {
 				tmpShowDistance[i],
 				sx,
 				sy,
-				labelFovScaleMul,
+				frame.labelFovScaleMul,
 				tmpFacingDot[i]
 			);
 		}
-		}
+	}
 
 	public static void renderPreview(
 		GuiGraphics guiGraphics,

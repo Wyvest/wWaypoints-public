@@ -8,6 +8,9 @@ final class UiListViewport {
    private UiListViewport() {
    }
 
+   record ScrollbarThumb(int y, int height) {
+   }
+
    static boolean contains(double mouseX, double mouseY, int left, int top, int width, int height) {
       return mouseX >= left && mouseX <= left + width
          && mouseY >= top && mouseY <= top + height;
@@ -43,5 +46,15 @@ final class UiListViewport {
          && y >= viewportTop
          && x + width <= viewportLeft + viewportWidth
          && y + height <= viewportTop + viewportHeight;
+   }
+
+   static ScrollbarThumb scrollbarThumb(int trackTop, int trackHeight, int viewportHeight, int contentHeight, double scroll, int minThumbHeight) {
+      if (viewportHeight <= 0 || contentHeight <= viewportHeight) {
+         return null;
+      }
+      int thumbHeight = Math.max(minThumbHeight, (int)Math.round((double)viewportHeight / (double)contentHeight * trackHeight));
+      double maxScroll = Math.max(1.0, contentHeight - viewportHeight);
+      int thumbY = trackTop + (int)Math.round((scroll / maxScroll) * (trackHeight - thumbHeight));
+      return new ScrollbarThumb(thumbY, thumbHeight);
    }
 }

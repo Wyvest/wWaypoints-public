@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UiListViewportTest {
@@ -54,5 +55,34 @@ class UiListViewportTest {
 		assertFalse(UiListViewport.fullyContainsRect(10, 19, 16, 16, 10, 20, 100, 50));
 		assertFalse(UiListViewport.fullyContainsRect(95, 54, 16, 16, 10, 20, 100, 50));
 		assertFalse(UiListViewport.fullyContainsRect(94, 55, 16, 16, 10, 20, 100, 50));
+	}
+
+	@Test
+	void scrollbarThumbReturnsNullWhenViewportCannotScroll() {
+		assertNull(UiListViewport.scrollbarThumb(10, 100, 0, 200, 0.0, 18));
+		assertNull(UiListViewport.scrollbarThumb(10, 100, 100, 100, 0.0, 18));
+		assertNull(UiListViewport.scrollbarThumb(10, 100, 120, 100, 0.0, 18));
+	}
+
+	@Test
+	void scrollbarThumbMatchesExistingProportionalMath() {
+		UiListViewport.ScrollbarThumb top = UiListViewport.scrollbarThumb(10, 100, 100, 250, 0.0, 18);
+		UiListViewport.ScrollbarThumb middle = UiListViewport.scrollbarThumb(10, 100, 100, 250, 75.0, 18);
+		UiListViewport.ScrollbarThumb bottom = UiListViewport.scrollbarThumb(10, 100, 100, 250, 150.0, 18);
+
+		assertEquals(10, top.y());
+		assertEquals(40, top.height());
+		assertEquals(40, middle.y());
+		assertEquals(40, middle.height());
+		assertEquals(70, bottom.y());
+		assertEquals(40, bottom.height());
+	}
+
+	@Test
+	void scrollbarThumbAppliesMinimumThumbHeight() {
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(10, 100, 20, 1000, 490.0, 22);
+
+		assertEquals(49, thumb.y());
+		assertEquals(22, thumb.height());
 	}
 }

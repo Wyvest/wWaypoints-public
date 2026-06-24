@@ -10834,12 +10834,13 @@ private long lastDirtyAtMs;
 		int trackTop = detailsScrollTop;
 		int trackBottom = detailsScrollBottom;
 		int trackH = trackBottom - trackTop;
-		int thumbH = Math.max(18, (int) Math.round((double) viewportH / (double) detailsScrollContentHeight * trackH));
-		double maxScroll = Math.max(1.0, detailsScrollContentHeight - viewportH);
-		int thumbY = trackTop + (int) Math.round((detailsScroll / maxScroll) * (trackH - thumbH));
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackTop, trackH, viewportH, detailsScrollContentHeight, detailsScroll, 18);
+		if (thumb == null) {
+			return;
+		}
 
 		guiGraphics.fill(trackX, trackTop, trackX + 2, trackBottom, 0x3FFFFFFF);
-		guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
+		guiGraphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xB0FFFFFF);
 	}
 
 	@Override
@@ -12280,12 +12281,13 @@ private long lastDirtyAtMs;
 		int trackTop = listTop + 2;
 		int trackBottom = listTop + listHeight - 2;
 		int trackHeight = trackBottom - trackTop;
-		int thumbHeight = Math.max(22, (int) Math.round((double) listHeight / (double) scrollHeight * trackHeight));
-		int maxScroll = Math.max(1, scrollHeight - listHeight);
-		int thumbY = trackTop + (int) Math.round((listScroll / maxScroll) * (trackHeight - thumbHeight));
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackTop, trackHeight, listHeight, scrollHeight, listScroll, 22);
+		if (thumb == null) {
+			return;
+		}
 
 		guiGraphics.fill(trackX, trackTop, trackX + 2, trackBottom, 0x3FFFFFFF);
-		guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbHeight, 0xB0FFFFFF);
+		guiGraphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xB0FFFFFF);
 	}
 
 	private void openContextMenu(ListEntry entry, int mouseX, int mouseY) {

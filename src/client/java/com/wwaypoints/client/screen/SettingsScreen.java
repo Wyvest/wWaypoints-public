@@ -4771,7 +4771,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int width = this.templatesContextMenuWidth();
       int minX = this.templatesListX;
       int maxX = this.templatesListX + this.templatesListW - width;
-      return Math.min(Math.max(this.templatesContextMenuX, minX), Math.max(minX, maxX));
+      return UiRenderUtil.clampInt(this.templatesContextMenuX, minX, Math.max(minX, maxX));
    }
 
    private int templatesContextMenuTop() {
@@ -4784,7 +4784,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
       int minY = this.templatesListY;
       int maxY = bottom - height;
-      return Math.min(Math.max(desiredTop, minY), Math.max(minY, maxY));
+      return UiRenderUtil.clampInt(desiredTop, minY, Math.max(minY, maxY));
    }
 
    private int templatesIndexForDrag(double mouseY) {

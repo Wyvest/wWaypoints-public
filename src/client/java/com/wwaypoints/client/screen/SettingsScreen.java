@@ -6047,7 +6047,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       y += 4;
       String backgroundDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "background");
       y = this.composerAddLeadControlRow(
-         y, rowH, rowGap, "Background", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.backgroundEnabled, v -> {
+         y, rowH, rowGap, "Background", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.backgroundEnabled, v -> {
             this.composerStartDisclosureAnimation(backgroundDisclosureKey, v);
             this.composerMutatePreservingCenters(cfg, comp, () -> style.backgroundEnabled = v);
             this.composerSave(cfg, comp);
@@ -6059,7 +6059,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int groupStart = y;
          this.composerBeginDisclosureGroup(backgroundDisclosureKey);
          y = this.composerAddControlRow(
-            y, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredFill, v -> {
+            y, rowH, rowGap, "Use waypoint color", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredFill, v -> {
                style.coloredFill = v;
                this.composerColorPreviewAnimMs = System.currentTimeMillis();
                this.composerSave(cfg, comp);
@@ -6087,7 +6087,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       y += 8;
       y = this.composerAddSectionHeader(y, "Outline");
       String outlineDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "outline");
-      y = this.composerAddLeadControlRow(y, rowH, rowGap, "Outline", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.outlineEnabled, v -> {
+      y = this.composerAddLeadControlRow(y, rowH, rowGap, "Outline", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.outlineEnabled, v -> {
          this.composerStartDisclosureAnimation(outlineDisclosureKey, v);
          this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineEnabled = v);
          this.composerSave(cfg, comp);
@@ -6097,7 +6097,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (style.outlineEnabled || outlineProgress > 0.001F) {
          int groupStart = y;
          this.composerBeginDisclosureGroup(outlineDisclosureKey);
-         y = this.composerAddControlRow(y, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredOutline, v -> {
+         y = this.composerAddControlRow(y, rowH, rowGap, "Use waypoint color", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredOutline, v -> {
             style.coloredOutline = v;
             this.composerColorPreviewAnimMs = System.currentTimeMillis();
             this.composerSave(cfg, comp);
@@ -6124,7 +6124,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       y = this.composerAddSectionHeader(y, "Text");
       y = this.composerAddTextShadowControl(y, rowH, rowGap, cfg, comp, style);
       if (selected instanceof DistanceElement distance) {
-         y = this.composerAddControlRow(y, rowH, rowGap, "Shorten Distance", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> distance.shortenDistance, v -> {
+         y = this.composerAddControlRow(y, rowH, rowGap, "Shorten Distance", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> distance.shortenDistance, v -> {
             distance.shortenDistance = v != null && v;
             this.composerSave(cfg, comp);
          }));
@@ -6133,7 +6133,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private int composerAddTextShadowControl(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ElementStyle style) {
-      return this.composerAddControlRow(y, rowH, rowGap, "Text Shadow", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
+      return this.composerAddControlRow(y, rowH, rowGap, "Text Shadow", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
          style.shadowEnabled = v;
          if (v) {
             style.shadowOpacityPercent = 70;
@@ -6167,7 +6167,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       String shapeScaleDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "shape-scale-axis");
       y = this.composerAddControlRow(
          y, rowH, rowGap, "Uniform Scale", null,
-         new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> uniformScale, v -> {
+         new ComposerSquareToggle(0, 0, rowH, rowH, () -> uniformScale, v -> {
             this.composerShapeUniformScaleByKind.put(this.composerSelectedKind, v);
             this.composerStartDisclosureAnimation(shapeScaleDisclosureKey, !v);
             if (v) {
@@ -6215,7 +6215,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       y += 6;
       y = this.composerAddSectionHeader(y, "Fill");
       y = this.composerAddControlRow(
-         y, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredFill, v -> {
+         y, rowH, rowGap, "Use waypoint color", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredFill, v -> {
             shape.coloredFill = v;
             this.composerColorPreviewAnimMs = System.currentTimeMillis();
             this.composerSave(cfg, comp);
@@ -6234,7 +6234,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       String shapeOutlineDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "shape-outline");
       y = this.composerAddLeadControlRow(
          y, rowH, rowGap, "Outline", null,
-         new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.outlineEnabled, v -> {
+         new ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.outlineEnabled, v -> {
             this.composerStartDisclosureAnimation(shapeOutlineDisclosureKey, v);
             this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineEnabled = v);
             this.composerSave(cfg, comp);
@@ -6246,7 +6246,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int groupStart = y;
          this.composerBeginDisclosureGroup(shapeOutlineDisclosureKey);
          y = this.composerAddControlRow(
-            y, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredOutline, v -> {
+            y, rowH, rowGap, "Use waypoint color", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredOutline, v -> {
                shape.coloredOutline = v;
                this.composerColorPreviewAnimMs = System.currentTimeMillis();
                this.composerSave(cfg, comp);
@@ -6313,7 +6313,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          rowGap,
          "Delete on arrival",
          null,
-         new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> {
+         new ComposerSquareToggle(0, 0, rowH, rowH, () -> {
             ModConfig c = wWaypointsClient.getConfig();
             if (c == null) return true;
             return switch (this.specialStylistKind) {
@@ -6343,7 +6343,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          rowGap,
          "Delete on arrival",
          null,
-         new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, this::detachedWaypointDeleteOnArrival, this::setDetachedWaypointDeleteOnArrival)
+         new ComposerSquareToggle(0, 0, rowH, rowH, this::detachedWaypointDeleteOnArrival, this::setDetachedWaypointDeleteOnArrival)
       );
    }
 
@@ -6392,7 +6392,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       y += 8;
       y = this.composerAddSectionHeader(y, "Centering");
       y = this.composerAddControlRow(
-         y, rowH, rowGap, "Always Center X", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistAlwaysCenterHorizontally, v -> {
+         y, rowH, rowGap, "Always Center X", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistAlwaysCenterHorizontally, v -> {
             cfg.labelStylistAlwaysCenterHorizontally = v;
             if (v) {
                this.composerCenterAllElementKindsX(cfg, comp);
@@ -6402,7 +6402,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          })
       );
       return this.composerAddControlRow(
-         y, rowH, rowGap, "Center When Done", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistCenterWhenDone, v -> {
+         y, rowH, rowGap, "Center When Done", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistCenterWhenDone, v -> {
             cfg.labelStylistCenterWhenDone = v;
             this.composerSave(cfg, comp);
          })
@@ -6961,7 +6961,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          );
          chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Custom icon", null, customPicker);
       } else {
-         chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
+         chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
             style.shadowEnabled = v;
             if (v) {
                style.shadowOpacityPercent = 70;
@@ -6969,13 +6969,13 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             this.composerSave(cfg, comp);
          }));
          chkH = this.composerAddControlRow(
-            chkH, rowH, rowGap, "Capitalize", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.capitalizeInitial, v -> {
+            chkH, rowH, rowGap, "Capitalize", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.capitalizeInitial, v -> {
                icon.capitalizeInitial = v;
                this.composerSave(cfg, comp);
             })
          );
          chkH = this.composerAddControlRow(
-            chkH, rowH, rowGap, "Square BG", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.squareBackground, v -> {
+            chkH, rowH, rowGap, "Square BG", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.squareBackground, v -> {
                icon.squareBackground = v;
                this.composerSave(cfg, comp);
             })
@@ -7192,7 +7192,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          || control instanceof PercentSlider
          || control instanceof RangedIntSlider
          || control instanceof UiRangeSlider;
-      boolean squareToggle = control instanceof SettingsScreen.ComposerSquareToggle;
+      boolean squareToggle = control instanceof ComposerSquareToggle;
       boolean squareButton = control instanceof UiTextureButton textureButton && textureButton.prefersSquareControl();
       if (numericSlider) {
          labelW = w;
@@ -7844,11 +7844,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private int composerAddVisibilityRules(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, Object element) {
       y += 4;
       y = this.composerAddSectionHeader(y, "Visibility");
-      y = this.composerAddControlRow(y, rowH, rowGap, "Hide when near", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> this.composerHideWhenNear(element), v -> {
+      y = this.composerAddControlRow(y, rowH, rowGap, "Hide when near", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> this.composerHideWhenNear(element), v -> {
          this.composerSetHideWhenNear(element, v);
          this.composerSave(cfg, comp);
       }));
-      y = this.composerAddControlRow(y, rowH, rowGap, "Show only when facing", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> this.composerShowOnlyWhenFacing(element), v -> {
+      y = this.composerAddControlRow(y, rowH, rowGap, "Show only when facing", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> this.composerShowOnlyWhenFacing(element), v -> {
          this.composerSetShowOnlyWhenFacing(element, v);
          this.composerSave(cfg, comp);
       }));
@@ -12653,54 +12653,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          g.pose().popMatrix();
          int textX = iconX + iconSize + 8;
          g.drawString(font, Component.literal(label), textX, y + Math.max(0, (h - font.lineHeight) / 2) + 1, textColor, false);
-      }
-
-      protected void updateWidgetNarration(NarrationElementOutput out) {
-      }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static final class ComposerSquareToggle extends AbstractWidget {
-      private final BooleanSupplier getter;
-      private final Consumer<Boolean> setter;
-
-      private ComposerSquareToggle(int x, int y, int width, int height, BooleanSupplier getter, Consumer<Boolean> setter) {
-         super(x, y, width, height, Component.empty());
-         this.getter = getter;
-         this.setter = setter;
-      }
-
-      private boolean value() {
-         return this.getter != null && this.getter.getAsBoolean();
-      }
-
-      public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-         if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
-            if (this.setter != null) {
-               this.setter.accept(!this.value());
-            }
-            return true;
-         }
-         return super.mouseClicked(event, doubleClick);
-      }
-
-      protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-         boolean on = this.value();
-         int x = this.getX();
-         int y = this.getY();
-         int size = Math.min(this.getWidth(), this.getHeight());
-         int boxX = x + Math.max(0, (this.getWidth() - size) / 2);
-         int boxY = y + Math.max(0, (this.getHeight() - size) / 2);
-         int bg = -15000805;
-         int border = on ? -11756801 : -8947849;
-         if (!on && this.isHovered && this.active) {
-            border = -6250336;
-         }
-         g.fill(boxX, boxY, boxX + size, boxY + size, bg);
-         g.renderOutline(boxX, boxY, size, size, border);
-         if (on) {
-            g.fill(boxX + 2, boxY + 2, boxX + size - 2, boxY + size - 2, -11756801);
-         }
       }
 
       protected void updateWidgetNarration(NarrationElementOutput out) {

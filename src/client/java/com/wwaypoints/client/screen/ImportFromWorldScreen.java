@@ -6,7 +6,7 @@ import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -60,7 +60,7 @@ public final class ImportFromWorldScreen extends Screen {
 		UiDropdown.closeAnyMenu();
 
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -260,7 +260,7 @@ public final class ImportFromWorldScreen extends Screen {
 			setStatus("Select a world/server first.");
 			return;
 		}
-		String currentWorldId = wWaypointsClient.getCurrentWorldId();
+		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank()) {
 			setStatus("Join a world/server first.");
 			return;
@@ -305,7 +305,7 @@ public final class ImportFromWorldScreen extends Screen {
 		if (this.minecraft == null) {
 			return;
 		}
-		String currentWorldId = wWaypointsClient.getCurrentWorldId();
+		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank()) {
 			setStatus("Join a world/server first.");
 			this.minecraft.setScreen(this);
@@ -414,7 +414,7 @@ public final class ImportFromWorldScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));

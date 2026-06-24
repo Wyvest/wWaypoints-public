@@ -1,6 +1,6 @@
 package com.wwaypoints.client.mixin;
 
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.world.effect.MobEffectInstance;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,7 +14,7 @@ public class GuiHiddenPotionEffectsMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/effect/MobEffectInstance;showIcon()Z")
 	)
 	private boolean wwaypoints$showHiddenEffectsOnHud(MobEffectInstance instance) {
-		if (wWaypointsClient.getConfig().showHiddenPotionEffectsOnHud) {
+		if (WaypointsClient.getConfig().showHiddenPotionEffectsOnHud) {
 			return true;
 		}
 		return instance.showIcon();

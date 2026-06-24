@@ -2,7 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -40,7 +40,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -51,7 +51,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
 
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null) {
 			return;
 		}
@@ -75,7 +75,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 			() -> cfg.sneakKeybindOverrides,
 			v -> {
 				cfg.sneakKeybindOverrides = v != null && v;
-				wWaypointsClient.saveConfig();
+				WaypointsClient.saveConfig();
 			}
 		);
 		addRenderableWidget(sneakKeybindOverridesToggle);
@@ -92,7 +92,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 			v -> {
 				cfg.toggleSneakIndicatorMode = v != null ? v : ModConfig.ToggleSneakIndicatorMode.OFF;
 				cfg.crawlToggleSneakIndicator = cfg.toggleSneakIndicatorMode != ModConfig.ToggleSneakIndicatorMode.OFF;
-				wWaypointsClient.saveConfig();
+				WaypointsClient.saveConfig();
 			}
 		);
 		addRenderableWidget(toggleSneakIndicatorDropdown);
@@ -120,7 +120,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
@@ -193,13 +193,13 @@ public final class ToggleSneakConfigScreen extends Screen {
 		}
 		if (capturingToggleSneakKeybind) {
 			if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
-				wWaypointsClient.rebindKeyMapping(wWaypointsClient.getToggleSneakKey(), null);
+				WaypointsClient.rebindKeyMapping(WaypointsClient.getToggleSneakKey(), null);
 				stopToggleSneakKeybindCapture();
 				return true;
 			}
-			var key = wWaypointsClient.resolveInputKey(event);
+			var key = WaypointsClient.resolveInputKey(event);
 			if (key != null) {
-				wWaypointsClient.rebindKeyMapping(wWaypointsClient.getToggleSneakKey(), key);
+				WaypointsClient.rebindKeyMapping(WaypointsClient.getToggleSneakKey(), key);
 				stopToggleSneakKeybindCapture();
 				return true;
 			}
@@ -215,9 +215,9 @@ public final class ToggleSneakConfigScreen extends Screen {
 	@Override
 	public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
 		if (capturingToggleSneakKeybind) {
-			var key = wWaypointsClient.resolveInputKey(event);
+			var key = WaypointsClient.resolveInputKey(event);
 			if (key != null) {
-				wWaypointsClient.rebindKeyMapping(wWaypointsClient.getToggleSneakKey(), key);
+				WaypointsClient.rebindKeyMapping(WaypointsClient.getToggleSneakKey(), key);
 				stopToggleSneakKeybindCapture();
 				return true;
 			}
@@ -235,7 +235,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 			return true;
 		}
 		if (capturingToggleSneakKeybind && event != null) {
-			wWaypointsClient.rebindKeyMapping(wWaypointsClient.getToggleSneakKey(), com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(event.button()));
+			WaypointsClient.rebindKeyMapping(WaypointsClient.getToggleSneakKey(), com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(event.button()));
 			stopToggleSneakKeybindCapture();
 			return true;
 		}
@@ -297,7 +297,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		if (capturingToggleSneakKeybind) {
 			return Component.literal("> Press key <");
 		}
-		return wWaypointsClient.getKeybindDisplayLabel(wWaypointsClient.getToggleSneakKey());
+		return WaypointsClient.getKeybindDisplayLabel(WaypointsClient.getToggleSneakKey());
 	}
 
 	private static String indicatorLabel(ModConfig.ToggleSneakIndicatorMode mode) {

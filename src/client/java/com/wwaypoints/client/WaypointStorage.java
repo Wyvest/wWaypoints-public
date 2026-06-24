@@ -813,7 +813,7 @@ public class WaypointStorage {
 		waypoint.setAutoPickWaypoint(autoPickWaypoint);
 		waypoint.setDeathWaypoint(deathWaypoint);
 		waypoint.setDeleteOnArrivalOverride(deleteOnArrival);
-		if (!autoPickWaypoint && !obj.has("autoPickWaypoint") && com.wwaypoints.wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+		if (!autoPickWaypoint && !obj.has("autoPickWaypoint") && com.wwaypoints.WaypointsClient.isAutoPickWaypoint(waypoint)) {
 			waypoint.setAutoPickWaypoint(true);
 		}
 		if (obj.has("outlineOpacity")) {
@@ -1035,7 +1035,7 @@ public class WaypointStorage {
 			return legacyColorLabelsOverrideForTests;
 		}
 		try {
-			ModConfig cfg = com.wwaypoints.wWaypointsClient.getConfig();
+			ModConfig cfg = com.wwaypoints.WaypointsClient.getConfig();
 			if (cfg != null && cfg.legacyColorLabelsForPresetMigration != null) {
 				return cfg.legacyColorLabelsForPresetMigration;
 			}

@@ -1,7 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.UiScale;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -72,7 +72,7 @@ final class ImportDecisionScreen extends Screen {
 	protected void init() {
 		clearWidgets();
 		Minecraft minecraft = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(minecraft, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(minecraft, WaypointsClient.getConfig());
 		width = Math.max(1, Math.round(minecraft.getWindow().getGuiScaledWidth() / screenScale));
 		height = Math.max(1, Math.round(minecraft.getWindow().getGuiScaledHeight() / screenScale));
 

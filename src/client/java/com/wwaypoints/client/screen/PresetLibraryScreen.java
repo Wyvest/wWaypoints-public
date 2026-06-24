@@ -18,7 +18,7 @@ import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -208,7 +208,7 @@ public final class PresetLibraryScreen extends Screen {
 			}
 		} else {
 			Minecraft mc = Minecraft.getInstance();
-			ModConfig cfg = wWaypointsClient.getConfig();
+			ModConfig cfg = WaypointsClient.getConfig();
 			float baseScale = UiScale.menuScaleFactor(mc, cfg);
 			int actualW = mc.getWindow().getGuiScaledWidth();
 			int actualH = mc.getWindow().getGuiScaledHeight();
@@ -580,7 +580,7 @@ public final class PresetLibraryScreen extends Screen {
 			return;
 		}
 		if (hasSavedReferences && replacements.isEmpty()) {
-			wWaypointsClient.toast("At least one other label preset is required.");
+			WaypointsClient.toast("At least one other label preset is required.");
 			return;
 		}
 		deleteModalPreset = preset;

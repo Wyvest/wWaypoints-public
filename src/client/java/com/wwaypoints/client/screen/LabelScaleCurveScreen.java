@@ -1,6 +1,6 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
@@ -53,7 +53,7 @@ public final class LabelScaleCurveScreen extends Screen {
    protected void init() {
       this.clearWidgets();
       Minecraft mc = Minecraft.getInstance();
-      this.screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+      this.screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
       int actualW = mc.getWindow().getGuiScaledWidth();
       int actualH = mc.getWindow().getGuiScaledHeight();
       this.width = Math.max(1, Math.round(actualW / this.screenScale));
@@ -82,7 +82,7 @@ public final class LabelScaleCurveScreen extends Screen {
          UiButton b = new UiButton(bx, btnY, btnW, rowH, Component.literal(PRESETS[i].label()), () -> {
             if (this.cfg != null) {
                this.cfg.waypointScaleExponent = PRESETS[idx].exponent();
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
             }
          });
          this.addRenderableWidget(b);

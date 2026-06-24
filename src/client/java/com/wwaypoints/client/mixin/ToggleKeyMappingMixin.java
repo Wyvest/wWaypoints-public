@@ -1,6 +1,6 @@
 package com.wwaypoints.client.mixin;
 
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.ToggleKeyMapping;
 import org.spongepowered.asm.mixin.Final;
@@ -21,7 +21,7 @@ public abstract class ToggleKeyMappingMixin {
 
 	@Inject(method = "setDown", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$ignoreNormalSneakWhileToggleSneakEnabled(boolean down, CallbackInfo ci) {
-		if (!wWaypointsClient.isToggleSneakEnabled()) {
+		if (!WaypointsClient.isToggleSneakEnabled()) {
 			return;
 		}
 		String name = ((KeyMapping) (Object) this).getName();
@@ -33,7 +33,7 @@ public abstract class ToggleKeyMappingMixin {
 
 	@Inject(method = "release", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$dontUntoggleSneakWhileInGuis(CallbackInfo ci) {
-		if (!wWaypointsClient.areToggleSneakImprovementsEnabled()) {
+		if (!WaypointsClient.areToggleSneakImprovementsEnabled()) {
 			return;
 		}
 		String name = ((KeyMapping) (Object) this).getName();
@@ -55,7 +55,7 @@ public abstract class ToggleKeyMappingMixin {
 
 	@Inject(method = "shouldRestoreStateOnScreenClosed", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$restoreCrouchSprintRegardlessOfKeyType(CallbackInfoReturnable<Boolean> cir) {
-		if (!wWaypointsClient.areToggleSneakImprovementsEnabled()) {
+		if (!WaypointsClient.areToggleSneakImprovementsEnabled()) {
 			return;
 		}
 		String name = ((KeyMapping) (Object) this).getName();

@@ -1,6 +1,6 @@
 package com.wwaypoints.client.mixin;
 
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.world.entity.player.Input;
@@ -19,13 +19,13 @@ public abstract class KeyboardInputToggleSneakMixin {
 
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void wwaypoints$applyToggleSneakAfterVanillaInputTick(CallbackInfo ci) {
-		if (!wWaypointsClient.isToggleSneakEnabled()) {
+		if (!WaypointsClient.isToggleSneakEnabled()) {
 			return;
 		}
-		if (wWaypointsClient.isToggleSneakInteractionSuppressed()) {
+		if (WaypointsClient.isToggleSneakInteractionSuppressed()) {
 			return;
 		}
-		if (!wWaypointsClient.areToggleSneakImprovementsEnabled()) {
+		if (!WaypointsClient.areToggleSneakImprovementsEnabled()) {
 			Minecraft mc = Minecraft.getInstance();
 			if (mc != null && mc.screen != null) {
 				return;

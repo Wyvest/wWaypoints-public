@@ -6,7 +6,7 @@ import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -55,7 +55,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		UiDropdown.closeAnyMenu();
 
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));

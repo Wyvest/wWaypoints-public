@@ -1,7 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.google.gson.Gson;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
@@ -731,10 +731,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    public static SettingsScreen labelPresetStylist(Screen parent, String presetId) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null && presetId != null && !presetId.isBlank()) {
          cfg.activeLabelPresetId = presetId;
-         wWaypointsClient.saveConfig();
+         WaypointsClient.saveConfig();
       }
       SettingsScreen screen = new SettingsScreen(parent);
       screen.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
@@ -787,14 +787,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (waypoint.isAutoSupplyDrop()) {
          return HopliteAppearanceScreen.Kind.SUPPLY_DROP;
       }
-      if (waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+      if (waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint)) {
          return HopliteAppearanceScreen.Kind.AUTO_PICK;
       }
       return null;
    }
 
    private ModConfig.HopliteAppearance specialAppearance(HopliteAppearanceScreen.Kind kind) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg == null || kind == null) return null;
       return switch (kind) {
          case AUTO_PICK -> cfg.hopliteAutoPickAppearance;
@@ -939,7 +939,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private LabelGlobals defaultSpecialGlobals(HopliteAppearanceScreen.Kind kind) {
       LabelGlobals globals = BuiltInPresets.globalsFor("builtin.icon");
       if (globals == null) {
-         globals = LabelGlobals.fromConfig(wWaypointsClient.getConfig());
+         globals = LabelGlobals.fromConfig(WaypointsClient.getConfig());
       }
       if (kind == HopliteAppearanceScreen.Kind.AUTO_PICK) {
          globals.labelFadeStartBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
@@ -985,13 +985,13 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          a.iconId = a.labelComposition.icon.iconId != null ? a.labelComposition.icon.iconId : "";
       }
       this.clearStaleSpecialBakedCopies(this.specialStylistKind, oldComp, oldGlobals);
-      wWaypointsClient.saveConfig();
+      WaypointsClient.saveConfig();
    }
 
    private void clearStaleSpecialBakedCopies(HopliteAppearanceScreen.Kind kind, LabelComposition oldComp, LabelGlobals oldGlobals) {
-      if (kind == null || wWaypointsClient.waypointManager == null) return;
+      if (kind == null || WaypointsClient.waypointManager == null) return;
       boolean changed = false;
-      for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
+      for (Waypoint wp : WaypointsClient.waypointManager.getInternal()) {
          if (wp == null || wp.getType() != Waypoint.Type.NORMAL || !this.specialKindMatchesWaypoint(kind, wp)) continue;
          if (oldComp != null && wp.hasLabelComposition() && LabelCompositions.equals(wp.getLabelComposition(), oldComp)) {
             wp.clearLabelComposition();
@@ -1005,14 +1005,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          }
       }
       if (changed) {
-         wWaypointsClient.saveWaypoints();
+         WaypointsClient.saveWaypoints();
       }
    }
 
    private boolean specialKindMatchesWaypoint(HopliteAppearanceScreen.Kind kind, Waypoint waypoint) {
       if (kind == null || waypoint == null) return false;
       return switch (kind) {
-         case AUTO_PICK -> waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint);
+         case AUTO_PICK -> waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint);
          case DEATH -> waypoint.isDeathWaypoint();
          case SUPPLY_DROP -> waypoint.isAutoSupplyDrop();
       };
@@ -1020,7 +1020,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private boolean detachedWaypointSupportsDeleteOnArrival() {
       Waypoint waypoint = this.detachedStylistWaypoint;
-      return waypoint != null && (waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint));
+      return waypoint != null && (waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint));
    }
 
    private boolean detachedWaypointDeleteOnArrival() {
@@ -1032,7 +1032,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (waypoint.hasDeleteOnArrivalOverride()) {
          return waypoint.isDeleteOnArrival();
       }
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg == null) return true;
       if (waypoint.isAutoSupplyDrop()) {
          return cfg.hopliteSupplyDropDeleteOnArrivalDefault == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault;
@@ -1044,11 +1044,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       Waypoint waypoint = this.detachedStylistWaypoint;
       if (waypoint == null || !this.detachedWaypointSupportsDeleteOnArrival()) return;
       waypoint.setDeleteOnArrivalOverride(enabled);
-      if (!waypoint.isAutoPickWaypoint() && wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+      if (!waypoint.isAutoPickWaypoint() && WaypointsClient.isAutoPickWaypoint(waypoint)) {
          waypoint.setAutoPickWaypoint(true);
       }
       if (!this.specialStylistActive()) {
-         wWaypointsClient.saveWaypoints();
+         WaypointsClient.saveWaypoints();
       }
       if (this.detachedStylistOnSave != null) {
          this.detachedStylistOnSave.run();
@@ -1135,7 +1135,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void computeScaledLayout() {
       Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
-      float baseScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+      float baseScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
       int actualW = mc.getWindow().getGuiScaledWidth();
       int actualH = mc.getWindow().getGuiScaledHeight();
       final float targetW = 980.0F;
@@ -1344,7 +1344,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (this.updateComposerDisclosureAnimations()) {
          this.init();
       }
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       guiGraphics.pose().pushMatrix();
       guiGraphics.pose().scale(this.screenScale, this.screenScale);
       int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 55);
@@ -1725,7 +1725,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             }
 
             if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 2) {
-               ModConfig cfg = wWaypointsClient.getConfig();
+               ModConfig cfg = WaypointsClient.getConfig();
                if (cfg != null && cfg.defaultLabelComposition != null && this.composerCanvasInnerContains(scaled.x(), scaled.y())) {
                   this.closeComposerContextMenu();
                   this.composerPanActive = true;
@@ -1836,7 +1836,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (this.isSearchActive() || this.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || scaled.button() != 1) {
          return false;
       }
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
       if (cfg == null || comp == null) {
          return false;
@@ -1884,7 +1884,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (!this.composerIsOverLayerPanel(scaled.x(), scaled.y())) {
          return false;
       }
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
       if (cfg == null || comp == null) {
          return false;
@@ -1929,7 +1929,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private boolean handleComposerColorPickerClick(net.minecraft.client.input.MouseButtonEvent scaled) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       boolean colorEditable = cfg != null && cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
       if (this.stylistHitSv(scaled.x(), scaled.y())) {
          UiDropdown.closeAnyMenu();
@@ -1954,7 +1954,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (this.isSearchActive() || this.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || scaled.button() != 0) {
          return false;
       }
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg == null || cfg.defaultLabelComposition == null || !this.composerCanvasContains(scaled.x(), scaled.y())) {
          return false;
       }
@@ -2271,7 +2271,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                }
 
                if (this.composerLayerDragActive && this.composerLayerDragMoved) {
-                  ModConfig cfgLd = wWaypointsClient.getConfig();
+                  ModConfig cfgLd = WaypointsClient.getConfig();
                   LabelComposition compLd = cfgLd != null ? cfgLd.defaultLabelComposition : null;
                   if (cfgLd != null && compLd != null) {
                      this.composerSave(cfgLd, compLd);
@@ -2282,7 +2282,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                this.composerLayerDragKind = "";
                this.composerLayerDragMoved = false;
                if (wasComposerDrag || wasComposerResize || wasHeightDrag) {
-                  ModConfig cfg = wWaypointsClient.getConfig();
+                  ModConfig cfg = WaypointsClient.getConfig();
                   LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
                   if (cfg != null && comp != null) {
                      this.composerEndUndoTransaction(cfg);
@@ -2363,7 +2363,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             }
 
             if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
-               ModConfig cfg = wWaypointsClient.getConfig();
+               ModConfig cfg = WaypointsClient.getConfig();
                if (cfg != null && cfg.defaultLabelComposition != null) {
                   if (this.composerLabelHeightDragActive) {
                      this.composerUpdateLabelHeightDrag(cfg, scaled.y());
@@ -2407,7 +2407,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             }
 
             if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
-               ModConfig cfg = wWaypointsClient.getConfig();
+               ModConfig cfg = WaypointsClient.getConfig();
                boolean colorEditable = cfg != null && cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
                if (!colorEditable && (this.stylistHsvDragSv || this.stylistHsvDragHue)) {
                   this.stylistHsvDragSv = false;
@@ -2530,7 +2530,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.completeKeybindCapture(null);
          return true;
       }
-      InputConstants.Key key = wWaypointsClient.resolveInputKey(event);
+      InputConstants.Key key = WaypointsClient.resolveInputKey(event);
       if (key != null) {
          this.completeKeybindCapture(key);
       }
@@ -2577,7 +2577,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (!this.composerShortcutContextActive(event)) {
          return false;
       }
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
       if (cfg == null || comp == null) {
          return false;
@@ -2777,7 +2777,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
       if (this.editingKeyMapping != null) {
-         InputConstants.Key key = wWaypointsClient.resolveInputKey(event);
+         InputConstants.Key key = WaypointsClient.resolveInputKey(event);
          if (key != null) {
             this.completeKeybindCapture(key);
             return true;
@@ -2814,7 +2814,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void closeScreen() {
       this.resetPointerCursor();
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
          && !this.showingEmbeddedPresetLibrary()
          && cfg != null
@@ -2832,7 +2832,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (this.minecraft != null) {
          this.minecraft.setScreen(this.parent);
          if (this.parent == null) {
-            wWaypointsClient.scheduleWaylandCursorRegrab(this.minecraft);
+            WaypointsClient.scheduleWaylandCursorRegrab(this.minecraft);
          }
       }
    }
@@ -2860,7 +2860,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          String pageLabel = this.page != null ? this.page.label : "current page";
          ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
             if (confirmed) {
-               wWaypointsClient.resetConfigToDefaults();
+               WaypointsClient.resetConfigToDefaults();
             }
             SettingsScreen next = new SettingsScreen(this.parent);
             next.page = this.page;
@@ -3329,7 +3329,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private void completeKeybindCapture(InputConstants.Key key) {
       KeyMapping mapping = this.editingKeyMapping;
       if (mapping != null) {
-         wWaypointsClient.rebindKeyMapping(mapping, key);
+         WaypointsClient.rebindKeyMapping(mapping, key);
          this.cancelKeybindCapture(true);
       }
    }
@@ -3346,7 +3346,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private Component keybindButtonLabel(KeyMapping mapping) {
       return (Component)(mapping != null && mapping == this.editingKeyMapping
          ? Component.literal("> Press key <")
-         : wWaypointsClient.getKeybindDisplayLabel(mapping));
+         : WaypointsClient.getKeybindDisplayLabel(mapping));
    }
 
    private SettingsHeader findClickableHeaderAt(int mouseX, int mouseY) {
@@ -3560,7 +3560,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void buildGeneralPage(int startY, int btnH, int rowGap) {
       int y = this.addHeader(startY, "General");
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       y += 6;
       y = this.addZoomWithFovRow(y, btnH, rowGap, cfg);
       y = this.addDeathWaypointsRow(y, btnH, rowGap, cfg);
@@ -3585,7 +3585,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                cfg.ignoreFovBaselineDeg = ((Integer)mc.options.fov().get()).intValue();
             }
          }
-         wWaypointsClient.saveConfig();
+         WaypointsClient.saveConfig();
       }, true);
    }
 
@@ -3594,9 +3594,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          y, btnH, rowGap, "Death waypoints", "Create a temporary waypoint at your death location.", () -> cfg.deathWaypoints, v -> {
             boolean prev = cfg.deathWaypoints;
             cfg.deathWaypoints = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
             if (prev != v) {
-               wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
+               WaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
             }
          }, true, "Configure", () -> {
             if (this.minecraft != null) {
@@ -3621,7 +3621,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          },
          v -> {
             cfg.waypointMenuSortOrder = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          }
       );
       return this.addSettingRow(y, btnH, rowGap, "Sort order", "Applies on new waypoints and when opening the Waypoints menu.", sortOrder);
@@ -3638,14 +3638,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          () -> cfg.ignoreMinecraftGuiScale,
          v -> {
             cfg.ignoreMinecraftGuiScale = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
             this.scheduleDeferredRefresh();
          },
          true
       );
       AbstractSliderButton menuScaleSlider = new RangedFloatSlider(0, 0, 10, btnH, () -> cfg.waypointMenuGuiScale, v -> {
          cfg.waypointMenuGuiScale = v;
-         wWaypointsClient.saveConfig();
+         WaypointsClient.saveConfig();
       }, 1.0F, 5.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%d", Math.round(v))), 2.0F);
       menuScaleSlider.active = cfg.ignoreMinecraftGuiScale;
       y = this.addSettingRow(
@@ -3659,7 +3659,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       y += 6;
       AbstractSliderButton darkness = new PercentSlider(0, 0, 10, btnH, () -> cfg.menuBackgroundDarknessPercent, v -> {
          cfg.menuBackgroundDarknessPercent = UiConfigValues.percent(v);
-         wWaypointsClient.saveConfig();
+         WaypointsClient.saveConfig();
       }, v -> Component.literal(v + "%"), 50);
       y = this.addSettingRow(y, btnH, rowGap, "Menu background darkness", "How dark the backdrop around menus is.", darkness);
       return this.addAnimationsRow(y, btnH, rowGap, cfg);
@@ -3680,7 +3680,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          },
          v -> {
             cfg.uiAnimationMode = v != null ? v : ModConfig.UiAnimationMode.ALL;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
             this.sidebarIndicator.reset();
             this.primaryTabIndicator.reset();
             this.secondaryTabIndicator.reset();
@@ -3694,7 +3694,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
          cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
          cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
-         wWaypointsClient.saveConfig();
+         WaypointsClient.saveConfig();
       }
       return this.buildDefaultsCompactSection(y, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, false);
    }
@@ -3710,7 +3710,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          () -> cfg.targetIgnoresFoliage == null || cfg.targetIgnoresFoliage,
          v -> {
             cfg.targetIgnoresFoliage = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          },
          true
       );
@@ -3846,7 +3846,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void resetThisPage() {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null) {
          ModConfig defaults = ConfigStorage.createDefaultConfig();
          boolean prevDeathWaypoints = cfg.deathWaypoints;
@@ -3915,39 +3915,39 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
          ConfigStorage.sanitize(cfg);
          if (this.page == SettingsScreen.Page.GENERAL && prevDeathWaypoints != cfg.deathWaypoints) {
-            wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(cfg.deathWaypoints);
+            WaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(cfg.deathWaypoints);
          }
       }
    }
 
    private void buildKeybindsPage(int startY, int btnH, int rowGap) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null) {
          int y = this.addHeader(startY, "wWaypoints");
          y = this.addKeybindRow(
-            y, btnH, rowGap, "Create waypoint", "Creates a waypoint at your target or current position.", wWaypointsClient.getCreateWaypointKey()
+            y, btnH, rowGap, "Create waypoint", "Creates a waypoint at your target or current position.", WaypointsClient.getCreateWaypointKey()
          );
-         y = this.addKeybindRow(y, btnH, rowGap, "Open waypoint menu", "Opens the waypoint list/menu.", wWaypointsClient.getOpenWaypointMenuKey());
-         y = this.addKeybindRow(y, btnH, rowGap, "Open settings", "Opens wWaypoints settings.", wWaypointsClient.getOpenWaypointSettingsKey());
-         y = this.addKeybindRow(y, btnH, rowGap, "Clear unlocked", "Prompts to clear unlocked waypoints.", wWaypointsClient.getClearUnlockedKey());
+         y = this.addKeybindRow(y, btnH, rowGap, "Open waypoint menu", "Opens the waypoint list/menu.", WaypointsClient.getOpenWaypointMenuKey());
+         y = this.addKeybindRow(y, btnH, rowGap, "Open settings", "Opens wWaypoints settings.", WaypointsClient.getOpenWaypointSettingsKey());
+         y = this.addKeybindRow(y, btnH, rowGap, "Clear unlocked", "Prompts to clear unlocked waypoints.", WaypointsClient.getClearUnlockedKey());
          y += 10;
          y = this.addHeader(y, "Hide Waypoints");
-         y = this.addKeybindRow(y, btnH, rowGap, "Keybind", "Toggles the hide-threshold filter for waypoints.", wWaypointsClient.getHideWaypointsKey());
+         y = this.addKeybindRow(y, btnH, rowGap, "Keybind", "Toggles the hide-threshold filter for waypoints.", WaypointsClient.getHideWaypointsKey());
          AbstractSliderButton hideThreshold = new RangedIntSlider(0, 0, 10, btnH, () -> Math.max(0, cfg.hideWaypointsDistanceThreshold), v -> {
             cfg.hideWaypointsDistanceThreshold = Math.max(0, Math.min(100000, v));
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          }, 0, 1000, 1, v -> Component.literal(Integer.toString(Math.max(0, v))), 0);
          y = this.addSettingRow(
             y, btnH, rowGap, "Threshold", "Used by the Hide Waypoints keybind: while active, hide items farther than this (0 = hide all).", hideThreshold
          );
          y += 10;
          y = this.addHeaderLink(y, "Extras", SettingsScreen.Page.HOPLITE_EXTRAS);
-         y = this.addKeybindRow(y, btnH, rowGap, "Toggle Sneak", "Toggles sneak on or off.", wWaypointsClient.getToggleSneakKey(), () -> {
+         y = this.addKeybindRow(y, btnH, rowGap, "Toggle Sneak", "Toggles sneak on or off.", WaypointsClient.getToggleSneakKey(), () -> {
             if (this.minecraft != null) {
                this.minecraft.setScreen(new ToggleSneakConfigScreen(this));
             }
          });
-         y = this.addKeybindRow(y, btnH, rowGap, "Sign GUI popup", "Toggles the Sign GUI popup feature on or off.", wWaypointsClient.getSignGuiPopupToggleKey());
+         y = this.addKeybindRow(y, btnH, rowGap, "Sign GUI popup", "Toggles the Sign GUI popup feature on or off.", WaypointsClient.getSignGuiPopupToggleKey());
       }
    }
 
@@ -3957,19 +3957,19 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void buildDefaultsUnifiedPage(int startY, int btnH, int rowGap) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg == null) return;
       if (cfg.defaultsMode != ModConfig.DefaultsMode.UNIFIED) {
          cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
          cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
          cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
-         wWaypointsClient.saveConfig();
+         WaypointsClient.saveConfig();
       }
       this.buildDefaultsCompactSection(startY, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, true);
    }
 
    private int buildDefaultsCompactSection(int y, int btnH, int rowGap, String title, ModConfig.TypeDefaults d, boolean showClumpEdit) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg == null || d == null) return y;
       y = this.addHeader(y, title);
       y = this.addSettingRow(y, btnH, rowGap, "Default Label Preset", "Preset applied to newly created items.", defaultLabelPresetDropdown(d, btnH));
@@ -4025,7 +4025,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (showClumpEdit && title.equals("Clumps")) {
          y = this.addToggleRow(y, btnH, rowGap, "Edit clumps by default", "When ON, clumps open in the clump editor by default.", () -> cfg.clumpEditDefault, v -> {
             cfg.clumpEditDefault = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          }, true);
       }
       boolean blockEnabled = true;
@@ -4056,7 +4056,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if ("Groups".equals(title)) {
          AbstractSliderButton groupCollapseDistanceSlider = new RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
             cfg.groupCollapseDistance = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          }, 8.0F, 128.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f", v)), 32.0F);
          y = this.addSettingRow(y, btnH, rowGap, "Collapse Distance", "Beyond this distance, group members collapse into the group label.", groupCollapseDistanceSlider);
       }
@@ -4109,18 +4109,18 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void saveDefaultsAndMirrorIfUnified(ModConfig.TypeDefaults changed) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null) {
          cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
          cfg.singleWaypointDefaults.copyFrom(changed);
          cfg.clumpDefaults.copyFrom(changed);
          cfg.groupDefaults.copyFrom(changed);
       }
-      wWaypointsClient.saveConfig();
+      WaypointsClient.saveConfig();
    }
 
    private ModConfig.TypeDefaults defaultsFor(DefaultsKind kind) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg == null) {
          return new ModConfig.TypeDefaults();
       } else {
@@ -4133,7 +4133,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void buildDefaultsTypePage(int startY, int btnH, int rowGap, DefaultsKind kind) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       ModConfig.TypeDefaults d = this.defaultsFor(kind);
 
       String title = "Defaults: " + switch (kind) {
@@ -4166,7 +4166,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   d.labelType = Waypoint.LabelType.INITIAL;
                }
 
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
                this.init();
             }
          );
@@ -4187,7 +4187,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                };
             }, v -> {
                d.colorRule = v == ModConfig.DefaultColorRule.INHERIT ? ModConfig.DefaultColorRule.FIXED : v;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
                this.init();
             }
          );
@@ -4200,7 +4200,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             y = this.addToggleRow(
                y, btnH, rowGap, "Edit clumps by default", "When ON, clumps open in the clump editor by default.", () -> cfg.clumpEditDefault, v -> {
                   cfg.clumpEditDefault = v;
-                  wWaypointsClient.saveConfig();
+                  WaypointsClient.saveConfig();
                }, true
             );
          }
@@ -4230,7 +4230,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             if (v && (d.labelType == null || d.labelType == Waypoint.LabelType.NONE)) {
                d.labelType = stylistLabelType;
             }
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
             this.scheduleDeferredRefresh();
          },
          labelEnabled
@@ -4248,7 +4248,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                };
             }, v -> {
                d.labelType = v;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
             }
          );
          y = this.addSettingRow(y, btnH, rowGap, "Label type", "Only used when Display mode includes labels.", labelType);
@@ -4267,7 +4267,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          } else {
             d.labelEyeOffset = null;
          }
-         wWaypointsClient.saveConfig();
+         WaypointsClient.saveConfig();
       }, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), globalLabelHeight);
       y = this.addSettingRow(y, btnH, rowGap, "Label height", "Overrides the global Label height for this type.", labelHeight);
       float rawGlobalFadeStart = cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F;
@@ -4294,7 +4294,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                d.labelFadeStartBlocks = start;
                d.labelFadeEndBlocks = end;
             }
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          },
          () -> {
             float start = d.labelFadeStartBlocks != null ? d.labelFadeStartBlocks : globalFadeStart;
@@ -4319,7 +4319,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          () -> d.blockThroughWalls,
          v -> {
             d.blockThroughWalls = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          },
          blockEnabled
       );
@@ -4328,7 +4328,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       DefaultPercentSlider outlineOpacity = new DefaultPercentSlider(
          0, 0, 10, btnH, () -> d.outlineOpacityPercent, () -> globalOutlineOpacity, v -> {
             d.outlineOpacityPercent = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          }, v -> Component.literal(v + "%")
       );
       outlineOpacity.active = blockEnabled;
@@ -4336,7 +4336,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       DefaultPercentSlider fillOpacity = new DefaultPercentSlider(
          0, 0, 10, btnH, () -> d.fillOpacityPercent, () -> globalFillOpacity, v -> {
             d.fillOpacityPercent = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          }, v -> Component.literal(v + "%")
       );
       fillOpacity.active = blockEnabled;
@@ -4344,7 +4344,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       DefaultRangedFloatSlider outlineThickness = new DefaultRangedFloatSlider(
          0, 0, 10, btnH, () -> d.outlineThickness, v -> {
             d.outlineThickness = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          }, 0.0F, 10.0F, 0.5F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), 2.0F
       );
       outlineThickness.active = blockEnabled;
@@ -4354,7 +4354,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private void buildGroupDefaultsTypeRows(int y, int btnH, int rowGap, ModConfig cfg, ModConfig.TypeDefaults d) {
       if (d.displayMode != Waypoint.DisplayMode.LABEL_ONLY) {
          d.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-         wWaypointsClient.saveConfig();
+         WaypointsClient.saveConfig();
       }
       y = this.addHeader(y, "Label");
       Waypoint.LabelType stylistLabelType = cfg != null && cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE
@@ -4374,7 +4374,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   d.labelType = stylistLabelType;
                }
             }
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
             this.scheduleDeferredRefresh();
          },
          true
@@ -4392,7 +4392,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                };
             }, v -> {
                d.labelType = v;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
             }
          );
          y = this.addSettingRow(y, btnH, rowGap, "Label type", null, labelType);
@@ -4410,7 +4410,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             };
          }, v -> {
             d.colorRule = v == ModConfig.DefaultColorRule.INHERIT ? ModConfig.DefaultColorRule.FIXED : v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
             this.init();
          }
       );
@@ -4423,7 +4423,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (cfg != null) {
          AbstractSliderButton groupCollapseDistanceSlider = new RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
             cfg.groupCollapseDistance = v;
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          }, 8.0F, 128.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f", v)), 32.0F);
          this.addSettingRow(
             y, btnH, rowGap, "Collapse Distance", "Beyond this distance, group members collapse into the group label.", groupCollapseDistanceSlider
@@ -4453,7 +4453,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          if (this.minecraft != null) {
             this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
                d.fixedColorRgb = rgb;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
             }));
          }
       };
@@ -4475,7 +4475,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void buildQuickControlsPage(int startY, int btnH, int rowGap) {
       int y = this.addHeader(startY, "Quick Settings");
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null) {
          int pad = 14;
          int introExtra = this.addRowText(
@@ -4498,7 +4498,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             () -> cfg.perWaypointEditor.quickLabelFadeRange == null || cfg.perWaypointEditor.quickLabelFadeRange,
             v -> {
                cfg.perWaypointEditor.quickLabelFadeRange = v;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
             },
             true
          );
@@ -4507,13 +4507,13 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          y = this.addToggleRow(
             y, btnH, rowGap, "Render Through Walls", "Quick override in the waypoint editor.", () -> cfg.perWaypointEditor.quickBlockThroughWalls, v -> {
                cfg.perWaypointEditor.quickBlockThroughWalls = v;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
             }, true
          );
          y = this.addToggleRow(
             y, btnH, rowGap, "Outline Thickness", "Quick override in the waypoint editor.", () -> cfg.perWaypointEditor.quickOutlineThickness, v -> {
                cfg.perWaypointEditor.quickOutlineThickness = v;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
             }, true
          );
       }
@@ -4592,7 +4592,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private void applySelectedTemplate() {
       WaypointTemplates.Template t = this.selectedTemplate();
       if (t != null) {
-         if (wWaypointsClient.applyTemplate(t)) {
+         if (WaypointsClient.applyTemplate(t)) {
             String name = t.name != null ? t.name : "Template";
             this.showStatus(Component.literal("Template applied: " + name), ChatFormatting.GREEN);
          } else {
@@ -4874,12 +4874,12 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void buildHoplitePage(int startY, int btnH, int rowGap) {
       int y = startY;
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null) {
          y = this.addToggleRow(
             y, btnH, rowGap, "Enable Hoplite features", "Master switch for Hoplite-related waypoints and tagging.", () -> cfg.hopliteEnabled, v -> {
                cfg.hopliteEnabled = v;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
                this.scheduleDeferredRefresh();
             }, true
          );
@@ -4888,7 +4888,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             y = this.addToggleRowWithButton(
                y, btnH, rowGap, "Create waypoints", "Automatically creates supply drop waypoints.", () -> cfg.hopliteAutoSupplyDropWaypoints, v -> {
                   cfg.hopliteAutoSupplyDropWaypoints = v;
-                  wWaypointsClient.saveConfig();
+                  WaypointsClient.saveConfig();
                }, true, "Configure", () -> {
                   if (this.minecraft != null) {
                      this.minecraft.setScreen(SettingsScreen.specialLabelStylist(this, HopliteAppearanceScreen.Kind.SUPPLY_DROP));
@@ -4900,7 +4900,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             y = this.addToggleRowWithButton(
                y, btnH, rowGap, "Create waypoints", "Creates a waypoint when you auto-pick an item.", () -> cfg.hopliteAutoPickCreatesWaypoint, v -> {
                   cfg.hopliteAutoPickCreatesWaypoint = v;
-                  wWaypointsClient.saveConfig();
+                  WaypointsClient.saveConfig();
                }, true, "Configure", () -> {
                   if (this.minecraft != null) {
                      this.minecraft.setScreen(SettingsScreen.specialLabelStylist(this, HopliteAppearanceScreen.Kind.AUTO_PICK));
@@ -4913,12 +4913,12 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void buildHopliteExtrasPage(int startY, int btnH, int rowGap) {
       int y = startY;
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null) {
          y = this.addToggleRowWithButton(
             y, btnH, rowGap, "Toggle Sneak Improvements", "Improvements to toggle sneak.", () -> cfg.toggleSneakImprovements, v -> {
                cfg.toggleSneakImprovements = v;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
             }, true, "Configure", () -> {
                if (this.minecraft != null) {
                   this.minecraft.setScreen(new ToggleSneakConfigScreen(this));
@@ -4928,8 +4928,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          y = this.addToggleRowWithKeybindButton(
             y, btnH, rowGap, "Sign GUI popup", "When OFF, placing signs will not open the sign editor.", () -> cfg.signGuiPopup, v -> {
                cfg.signGuiPopup = v;
-               wWaypointsClient.saveConfig();
-            }, true, wWaypointsClient.getSignGuiPopupToggleKey()
+               WaypointsClient.saveConfig();
+            }, true, WaypointsClient.getSignGuiPopupToggleKey()
          );
          y = this.addToggleRow(
             y,
@@ -4940,7 +4940,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             () -> cfg.showHiddenPotionEffectsOnHud,
             v -> {
                cfg.showHiddenPotionEffectsOnHud = v;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
             },
             true
          );
@@ -4991,7 +4991,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             if (this.minecraft != null) {
                ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
                   if (confirmed) {
-                     wWaypointsClient.resetConfigToDefaults();
+                     WaypointsClient.resetConfigToDefaults();
                   }
 
                   SettingsScreen next = new SettingsScreen(this.parent);
@@ -5011,7 +5011,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void syncActiveLabelPresetIntoConfig() {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg == null) return;
       LabelPresetStore.ensureLoaded();
       String activePresetId = LabelPresetStore.validPresetIdOrDefault(cfg.activeLabelPresetId);
@@ -5077,10 +5077,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    @Override
    public void openPresetForEditing(String presetId) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null && presetId != null && !presetId.isBlank()) {
          cfg.activeLabelPresetId = presetId;
-         wWaypointsClient.saveConfig();
+         WaypointsClient.saveConfig();
       }
       this.forceComposerStylist = true;
       this.stylistOpenAnimStartMs = System.currentTimeMillis();
@@ -5090,7 +5090,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void prepareDetachedStylistConfig() {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       Waypoint waypoint = this.detachedStylistWaypoint;
       if (cfg == null || waypoint == null) return;
       cfg.ensureLabelComposition();
@@ -5166,7 +5166,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private boolean detachedWaypointElementMatchesPreset(String kind) {
       Waypoint waypoint = this.detachedStylistWaypoint;
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (waypoint == null || cfg == null || kind == null) return false;
       HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
       if (specialKind != null) {
@@ -5296,7 +5296,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          if (a != null) {
             a.waypointName = next;
             waypoint.setName(this.specialPreviewName(this.specialStylistKind, next));
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
             if (this.detachedStylistOnSave != null) {
                this.detachedStylistOnSave.run();
             }
@@ -5306,7 +5306,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (!next.equals(waypoint.getName())) {
          waypoint.setName(next);
          if (!this.specialStylistActive()) {
-            wWaypointsClient.saveWaypoints();
+            WaypointsClient.saveWaypoints();
          }
          if (this.detachedStylistOnSave != null) {
             this.detachedStylistOnSave.run();
@@ -5330,14 +5330,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void applyDetachedWaypointPreset(LabelPreset preset) {
       Waypoint waypoint = this.detachedStylistWaypoint;
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (waypoint == null || preset == null || cfg == null) return;
       waypoint.setSourcePresetId(preset.id);
       waypoint.setLabelComposition(LabelCompositions.deepCopy(preset.composition));
       waypoint.setLabelGlobals(LabelGlobals.copy(preset.globals));
       waypoint.setLabelType(Waypoint.LabelType.STYLIST);
       waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
-      wWaypointsClient.saveWaypoints();
+      WaypointsClient.saveWaypoints();
       if (this.detachedStylistOnSave != null) {
          this.detachedStylistOnSave.run();
       }
@@ -5370,7 +5370,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       waypoint.clearLabelComposition();
       waypoint.clearLabelGlobals();
       waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-      wWaypointsClient.saveWaypoints();
+      WaypointsClient.saveWaypoints();
       if (this.detachedStylistOnSave != null) {
          this.detachedStylistOnSave.run();
       }
@@ -5422,7 +5422,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          }
          return;
       }
-      wWaypointsClient.saveWaypoints();
+      WaypointsClient.saveWaypoints();
       if (this.detachedStylistOnSave != null) {
          this.detachedStylistOnSave.run();
       }
@@ -5430,7 +5430,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void restoreDetachedStylistConfig() {
       if (!this.detachedStylistConfigPrepared) return;
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null) {
          cfg.defaultLabelComposition = LabelCompositions.deepCopy(this.detachedOriginalDefaultComposition);
          if (this.detachedOriginalGlobals != null) {
@@ -5465,9 +5465,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
     * lazy resolution picks up the new preset on next render.
     */
    private static void refreshPresetBackedWaypointCopies(String presetId, LabelComposition oldComp, LabelComposition newComp, LabelGlobals oldGlobals) {
-      if (presetId == null || wWaypointsClient.waypointManager == null) return;
+      if (presetId == null || WaypointsClient.waypointManager == null) return;
       boolean changed = false;
-      for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
+      for (Waypoint wp : WaypointsClient.waypointManager.getInternal()) {
          if (wp == null || !presetId.equals(wp.getSourcePresetId())) continue;
          LabelComposition wpComp = wp.hasLabelComposition() ? wp.getLabelComposition() : oldComp;
          if (LabelCompositions.equalsIgnoringSourcedFields(wpComp, oldComp)) {
@@ -5479,7 +5479,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             changed = true;
          }
       }
-      if (changed) wWaypointsClient.saveWaypoints();
+      if (changed) WaypointsClient.saveWaypoints();
    }
 
    private void buildLabelPresetBar(ModConfig cfg, int x, int y, int w, int h) {
@@ -5525,7 +5525,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             p -> {
                if (p == null) return;
                cfg.activeLabelPresetId = p.id;
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
                this.minecraft.setScreen(reopenCurrentPage());
             }
          );
@@ -5599,7 +5599,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void buildLabelComposerPage(int startY, int rowH, int rowGap) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       this.composerPropsTitle = "";
       this.composerPropsTitleIcon = null;
       this.composerPresetResetButton = null;
@@ -6064,15 +6064,15 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                10,
                rowH,
                () -> {
-                  ModConfig c = wWaypointsClient.getConfig();
+                  ModConfig c = WaypointsClient.getConfig();
                   return c != null ? c.deathWaypointLimit : 8;
                },
                v -> {
-                  ModConfig c = wWaypointsClient.getConfig();
+                  ModConfig c = WaypointsClient.getConfig();
                   if (c == null) return;
                   c.deathWaypointLimit = v;
-                  wWaypointsClient.saveConfig();
-                  wWaypointsClient.enforceDeathWaypointLimitNow();
+                  WaypointsClient.saveConfig();
+                  WaypointsClient.enforceDeathWaypointLimitNow();
                },
                1,
                32,
@@ -6089,7 +6089,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          "Delete on arrival",
          null,
          new ComposerSquareToggle(0, 0, rowH, rowH, () -> {
-            ModConfig c = wWaypointsClient.getConfig();
+            ModConfig c = WaypointsClient.getConfig();
             if (c == null) return true;
             return switch (this.specialStylistKind) {
                case AUTO_PICK -> c.hopliteAutoPickDeleteOnArrivalDefault == null || c.hopliteAutoPickDeleteOnArrivalDefault;
@@ -6097,14 +6097,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                case SUPPLY_DROP -> c.hopliteSupplyDropDeleteOnArrivalDefault == null || c.hopliteSupplyDropDeleteOnArrivalDefault;
             };
          }, v -> {
-            ModConfig c = wWaypointsClient.getConfig();
+            ModConfig c = WaypointsClient.getConfig();
             if (c == null) return;
             switch (this.specialStylistKind) {
                case AUTO_PICK -> c.hopliteAutoPickDeleteOnArrivalDefault = v;
                case DEATH -> c.deathWaypointDeleteOnArrivalDefault = v;
                case SUPPLY_DROP -> c.hopliteSupplyDropDeleteOnArrivalDefault = v;
             }
-            wWaypointsClient.saveConfig();
+            WaypointsClient.saveConfig();
          })
       );
    }
@@ -6401,7 +6401,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             waypoint.clearLabelComposition();
             waypoint.clearLabelGlobals();
             waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-            wWaypointsClient.saveWaypoints();
+            WaypointsClient.saveWaypoints();
          }
       }
       if (this.detachedStylistOnSave != null) {
@@ -8108,14 +8108,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    static void composerBeginUndoTransactionForActiveScreen() {
       Minecraft mc = Minecraft.getInstance();
       if (mc != null && mc.screen instanceof SettingsScreen screen && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
-         screen.composerBeginUndoTransaction(wWaypointsClient.getConfig());
+         screen.composerBeginUndoTransaction(WaypointsClient.getConfig());
       }
    }
 
    static void composerEndUndoTransactionForActiveScreen() {
       Minecraft mc = Minecraft.getInstance();
       if (mc != null && mc.screen instanceof SettingsScreen screen && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
-         screen.composerEndUndoTransaction(wWaypointsClient.getConfig());
+         screen.composerEndUndoTransaction(WaypointsClient.getConfig());
       }
    }
 
@@ -8186,7 +8186,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          Waypoint.DisplayMode current = waypoint.getDisplayMode() != null ? waypoint.getDisplayMode() : Waypoint.DisplayMode.BOTH;
          boolean labelVisible = current.includesLabel();
          waypoint.setDisplayMode(visible ? (labelVisible ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.BLOCK_ONLY) : (labelVisible ? Waypoint.DisplayMode.LABEL_ONLY : Waypoint.DisplayMode.HIDDEN));
-         wWaypointsClient.saveWaypoints();
+         WaypointsClient.saveWaypoints();
          if (this.detachedStylistOnSave != null) {
             this.detachedStylistOnSave.run();
          }
@@ -9145,7 +9145,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int[] c = this.composerHandleCenters(
          this.composerElScreenX[idx], this.composerElScreenY[idx], this.composerElScreenW[idx], this.composerElScreenH[idx]
       );
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       boolean[] visibleMask = cfg != null && cfg.defaultLabelComposition != null
          ? this.composerHandleVisibilityForKind(cfg.defaultLabelComposition, this.composerSelectedKind)
          : null;
@@ -9468,7 +9468,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void updateStylistColorLabelsDependentUi() {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null) {
          boolean enabled = cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
          if (!enabled) {
@@ -9773,7 +9773,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void renderWaypointLabelStylistPanels(GuiGraphics g, int mouseX, int mouseY) {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       if (cfg != null && this.font != null) {
          cfg.ensureLabelComposition();
          LabelComposition comp = cfg.defaultLabelComposition;
@@ -10625,7 +10625,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void saveAfterStylistChange() {
       if (!this.detachedStylistActive()) {
-         wWaypointsClient.saveConfig();
+         WaypointsClient.saveConfig();
       }
       WaypointOverlayLabelRenderer.clearSpriteCache();
    }
@@ -10654,14 +10654,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private void stylistOnPreviewColorChanged() {
-      ModConfig cfg = wWaypointsClient.getConfig();
+      ModConfig cfg = WaypointsClient.getConfig();
       int rgb = ColorUtil.hsvToRgb(this.stylistPreviewHueDeg, this.stylistPreviewS, this.stylistPreviewV) & 16777215;
       if (this.detachedStylistActive() && this.detachedStylistWaypoint != null) {
          if (this.detachedStylistWaypoint.getColor() != rgb) {
             this.detachedStylistWaypoint.setColor(rgb);
             this.stylistPreviewColorDirty = true;
             this.stylistLastPreviewColorChangeAtMs = System.currentTimeMillis();
-            wWaypointsClient.saveWaypoints();
+            WaypointsClient.saveWaypoints();
             if (this.detachedStylistOnSave != null) {
                this.detachedStylistOnSave.run();
             }
@@ -10701,9 +10701,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          if (force || now - this.stylistLastPreviewColorChangeAtMs >= 250L) {
             this.stylistPreviewColorDirty = false;
             if (this.detachedStylistActive()) {
-               wWaypointsClient.saveWaypoints();
+               WaypointsClient.saveWaypoints();
             } else {
-               wWaypointsClient.saveConfig();
+               WaypointsClient.saveConfig();
             }
          }
       }
@@ -11577,7 +11577,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void exportConfigToClipboard() {
       if (this.minecraft != null && this.minecraft.keyboardHandler != null) {
-         String json = ConfigStorage.toSettingsJson(wWaypointsClient.getConfig());
+         String json = ConfigStorage.toSettingsJson(WaypointsClient.getConfig());
          this.minecraft.keyboardHandler.setClipboard(json);
          this.showStatus(Component.literal("Exported settings to clipboard."), ChatFormatting.GREEN);
       } else {
@@ -11599,7 +11599,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          if (cfg == null) {
             this.showStatus(Component.literal("Invalid JSON in clipboard."), ChatFormatting.RED);
          } else {
-            wWaypointsClient.applyConfig(cfg);
+            WaypointsClient.applyConfig(cfg);
             this.showStatus(Component.literal("Imported settings from clipboard."), ChatFormatting.GREEN);
             this.init();
          }
@@ -11610,7 +11610,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void exportConfigToFile() {
       if (this.minecraft != null) {
-         ModConfig cfg = wWaypointsClient.getConfig();
+         ModConfig cfg = WaypointsClient.getConfig();
          String json = ConfigStorage.toSettingsJson(cfg);
          this.showStatus(Component.literal("Opening save dialog..."), ChatFormatting.GRAY);
          Minecraft mc = this.minecraft;
@@ -11672,7 +11672,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   if (imported == null) {
                      this.showStatus(Component.literal("Invalid .wsettings file."), ChatFormatting.RED);
                   } else {
-                     wWaypointsClient.applyConfig(imported);
+                     WaypointsClient.applyConfig(imported);
                      this.showStatus(Component.literal("Imported settings."), ChatFormatting.GREEN);
                      this.init();
                   }

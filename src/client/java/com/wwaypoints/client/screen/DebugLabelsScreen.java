@@ -2,7 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.ColorUtil;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -62,7 +62,7 @@ public class DebugLabelsScreen extends Screen {
 		debugToggleButton = null;
 
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -85,9 +85,9 @@ public class DebugLabelsScreen extends Screen {
 		addHeader(y - 16, "Debug label tuning");
 
 		debugToggleButton = Button.builder(debugLabelsLabel(), b -> {
-			wWaypointsClient.getConfig().debugLabels = !wWaypointsClient.getConfig().debugLabels;
+			WaypointsClient.getConfig().debugLabels = !WaypointsClient.getConfig().debugLabels;
 			b.setMessage(debugLabelsLabel());
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 			updateScrollPositions();
 		}).bounds(panelLeft, y, panelWidth, btnH).build();
 		addScrollWidget(debugToggleButton, y);
@@ -99,10 +99,10 @@ public class DebugLabelsScreen extends Screen {
 		addHeader(y - 12, "Overlap tuning");
 
 		AbstractSliderButton frontBgOpacity = new PercentSlider(panelLeft, y, panelWidth, btnH,
-			() -> alphaToPercent(wWaypointsClient.getConfig().debugLabelOverlapFrontBgOpacity),
+			() -> alphaToPercent(WaypointsClient.getConfig().debugLabelOverlapFrontBgOpacity),
 			v -> {
-				wWaypointsClient.getConfig().debugLabelOverlapFrontBgOpacity = percentToAlpha(v);
-				wWaypointsClient.saveConfig();
+				WaypointsClient.getConfig().debugLabelOverlapFrontBgOpacity = percentToAlpha(v);
+				WaypointsClient.saveConfig();
 			},
 			v -> Component.literal("Front BG Opacity: " + v + "%")
 		);
@@ -113,10 +113,10 @@ public class DebugLabelsScreen extends Screen {
 		y += btnH + rowGap;
 
 		AbstractSliderButton frontBgPad = new RangedFloatSlider(panelLeft, y, panelWidth, btnH,
-			() -> wWaypointsClient.getConfig().debugLabelOverlapFrontBgPad,
+			() -> WaypointsClient.getConfig().debugLabelOverlapFrontBgPad,
 			v -> {
-				wWaypointsClient.getConfig().debugLabelOverlapFrontBgPad = v;
-				wWaypointsClient.saveConfig();
+				WaypointsClient.getConfig().debugLabelOverlapFrontBgPad = v;
+				WaypointsClient.saveConfig();
 			},
 			0.0f,
 			24.0f,
@@ -128,10 +128,10 @@ public class DebugLabelsScreen extends Screen {
 		y += btnH + rowGap;
 
 		AbstractSliderButton backBgOpacity = new PercentSlider(panelLeft, y, panelWidth, btnH,
-			() -> alphaToPercent(wWaypointsClient.getConfig().debugLabelOverlapBackBgOpacity),
+			() -> alphaToPercent(WaypointsClient.getConfig().debugLabelOverlapBackBgOpacity),
 			v -> {
-				wWaypointsClient.getConfig().debugLabelOverlapBackBgOpacity = percentToAlpha(v);
-				wWaypointsClient.saveConfig();
+				WaypointsClient.getConfig().debugLabelOverlapBackBgOpacity = percentToAlpha(v);
+				WaypointsClient.saveConfig();
 			},
 			v -> Component.literal("Back BG Opacity: " + v + "%")
 		);
@@ -140,10 +140,10 @@ public class DebugLabelsScreen extends Screen {
 		y += btnH + rowGap;
 
 		AbstractSliderButton backScale = new RangedFloatSlider(panelLeft, y, panelWidth, btnH,
-			() -> wWaypointsClient.getConfig().debugLabelOverlapBackScale,
+			() -> WaypointsClient.getConfig().debugLabelOverlapBackScale,
 			v -> {
-				wWaypointsClient.getConfig().debugLabelOverlapBackScale = v;
-				wWaypointsClient.saveConfig();
+				WaypointsClient.getConfig().debugLabelOverlapBackScale = v;
+				WaypointsClient.saveConfig();
 			},
 			0.1f,
 			1.0f,
@@ -157,10 +157,10 @@ public class DebugLabelsScreen extends Screen {
 		y += btnH + rowGap;
 
 		AbstractSliderButton backDim = new PercentSlider(panelLeft, y, panelWidth, btnH,
-			() -> alphaToPercent(wWaypointsClient.getConfig().debugLabelOverlapBackDimAlpha),
+			() -> alphaToPercent(WaypointsClient.getConfig().debugLabelOverlapBackDimAlpha),
 			v -> {
-				wWaypointsClient.getConfig().debugLabelOverlapBackDimAlpha = percentToAlpha(v);
-				wWaypointsClient.saveConfig();
+				WaypointsClient.getConfig().debugLabelOverlapBackDimAlpha = percentToAlpha(v);
+				WaypointsClient.saveConfig();
 			},
 			v -> Component.literal("Back Dim: " + v + "%")
 		);
@@ -267,7 +267,7 @@ public class DebugLabelsScreen extends Screen {
 	}
 
 	private void updateScrollPositions() {
-		boolean editable = wWaypointsClient.getConfig().debugLabels;
+		boolean editable = WaypointsClient.getConfig().debugLabels;
 		for (AbstractWidget widget : scrollWidgets) {
 			Integer baseY = baseYByWidget.get(widget);
 			if (baseY == null) continue;
@@ -311,7 +311,7 @@ public class DebugLabelsScreen extends Screen {
 	}
 
 	private static Component debugLabelsLabel() {
-		return onOffLabel("Debug Labels", wWaypointsClient.getConfig().debugLabels);
+		return onOffLabel("Debug Labels", WaypointsClient.getConfig().debugLabels);
 	}
 
 	private static Component onOffLabel(String label, boolean enabled) {

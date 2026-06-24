@@ -54,8 +54,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
-import com.wwaypoints.wWaypoints;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
@@ -229,7 +228,7 @@ public final class WaypointWorldRenderer {
 			if (cfg == null) {
 				return;
 			}
-			boolean hideActive = wWaypointsClient.areWaypointsHidden();
+			boolean hideActive = WaypointsClient.areWaypointsHidden();
 			int hideThreshold = Math.max(0, cfg.hideWaypointsDistanceThreshold);
 			double hideThresholdSq = (double) hideThreshold * (double) hideThreshold;
 			if (hideActive && hideThreshold <= 0) {
@@ -250,18 +249,18 @@ public final class WaypointWorldRenderer {
 			double playerEyeY = mc.player.getEyeY();
 			double playerZ = mc.player.getZ();
 			double fadeOutRange = Math.max(0.0, cfg.waypointFadeOutRange);
-			com.wwaypoints.client.WaypointMenuNavigation.State navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
+			com.wwaypoints.client.WaypointMenuNavigation.State navState = WaypointsClient.getWaypointMenuNavigationForCurrentContext();
 			resetGroupMinDistSq();
 			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState);
 			boolean renderBlocks = true;
-			boolean itemFocus = wWaypointsClient.isWaypointMenuItemFocusActive();
+			boolean itemFocus = WaypointsClient.isWaypointMenuItemFocusActive();
 
 			for (Waypoint waypoint : waypointManager.getInternal()) {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
 					continue;
 				}
 				if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
-				if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
+				if (!WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
 				if (!waypoint.getDisplayMode().includesBlock()) {
 					continue;
 				}
@@ -363,7 +362,7 @@ public final class WaypointWorldRenderer {
 							alphaMul *= Mth.clamp((float) t, 0.0f, 1.0f);
 						}
 					}
-					alphaMul *= wWaypointsClient.autoPickArrivalAlphaMul(waypoint);
+					alphaMul *= WaypointsClient.autoPickArrivalAlphaMul(waypoint);
 					int outlineAlpha2 = (int) (outlineAlpha * alphaMul);
 					int fillAlpha2 = (int) (fillAlpha * alphaMul);
 					if (renderBlocks) {
@@ -395,7 +394,7 @@ public final class WaypointWorldRenderer {
 			if (waypoint == null) continue;
 			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
 			if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
-			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
+			if (!WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
 			if (!waypoint.getDisplayMode().includesBlock()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());
 			if (groupId == null) continue;

@@ -6,7 +6,7 @@ import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -121,10 +121,10 @@ public final class WaypointStylistScreen extends Screen {
 	}
 
 	private void loadConfigForStylist() {
-		this.cfg = wWaypointsClient.getConfig();
+		this.cfg = WaypointsClient.getConfig();
 		if (this.cfg == null) {
-			wWaypointsClient.applyConfig(new ModConfig());
-			this.cfg = wWaypointsClient.getConfig();
+			WaypointsClient.applyConfig(new ModConfig());
+			this.cfg = WaypointsClient.getConfig();
 		}
 		if (this.cfg == null) {
 			// Fallback (shouldn't happen).
@@ -211,20 +211,20 @@ public final class WaypointStylistScreen extends Screen {
 		} else if (ltNow == Waypoint.LabelType.ICON) {
 			UiIconButton fallback = new UiIconButton(x, y, w, btnH, () -> {
 				if (this.minecraft == null) return;
-				ModConfig c0 = wWaypointsClient.getConfig();
+				ModConfig c0 = WaypointsClient.getConfig();
 				String current = (c0 != null && c0.labelIconFallbackId != null && !c0.labelIconFallbackId.isBlank()) ? c0.labelIconFallbackId : "minecraft:grass_block";
 				this.minecraft.setScreen(new IconPickerScreen(this, id -> {
-					ModConfig c = wWaypointsClient.getConfig();
+					ModConfig c = WaypointsClient.getConfig();
 					if (c == null) return;
 					c.labelIconFallbackId = id;
 					saveAfterChange();
 					reopenStylist();
 				}, false, current));
 			}, () -> {
-				ModConfig c = wWaypointsClient.getConfig();
+				ModConfig c = WaypointsClient.getConfig();
 				return (c != null && c.labelIconFallbackId != null && !c.labelIconFallbackId.isBlank()) ? c.labelIconFallbackId : "minecraft:grass_block";
 			}, () -> {
-				ModConfig c = wWaypointsClient.getConfig();
+				ModConfig c = WaypointsClient.getConfig();
 				String id = (c != null && c.labelIconFallbackId != null && !c.labelIconFallbackId.isBlank()) ? c.labelIconFallbackId : "minecraft:grass_block";
 				return Component.literal("Fallback Icon: " + WaypointIcons.displayName(id));
 			});
@@ -406,7 +406,7 @@ public final class WaypointStylistScreen extends Screen {
 	}
 
 	private void saveAfterChange() {
-		wWaypointsClient.saveConfig();
+		WaypointsClient.saveConfig();
 		WaypointOverlayLabelRenderer.clearSpriteCache();
 	}
 
@@ -449,7 +449,7 @@ public final class WaypointStylistScreen extends Screen {
 			return;
 		}
 		previewColorDirty = false;
-		wWaypointsClient.saveConfig();
+		WaypointsClient.saveConfig();
 	}
 
 	private void resetDefaults() {

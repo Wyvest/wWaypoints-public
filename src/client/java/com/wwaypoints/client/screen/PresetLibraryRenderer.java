@@ -9,7 +9,7 @@ import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.render.LabelCompositionRenderer;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -504,7 +504,7 @@ final class PresetLibraryRenderer {
 
 	void renderPresetPreviewFit(GuiGraphics g, LabelComposition comp, LabelGlobals globals, int x, int y, int w, int h, int distanceBlocks) {
 		if (comp == null || w <= 0 || h <= 0) return;
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null) return;
 		screen.createPreviewWaypoint.setName("wWaypoint");
 		screen.createPreviewWaypoint.setColor(globals != null ? globals.previewColorRgb : 0x4CAEFF);

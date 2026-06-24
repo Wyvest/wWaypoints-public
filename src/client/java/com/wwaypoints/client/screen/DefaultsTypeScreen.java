@@ -2,7 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.ModConfig;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -54,7 +54,7 @@ public final class DefaultsTypeScreen extends Screen {
 	}
 
 	private ModConfig.TypeDefaults defaults() {
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null) {
 			return new ModConfig.TypeDefaults();
 		}
@@ -68,7 +68,7 @@ public final class DefaultsTypeScreen extends Screen {
 	@Override
 	protected void init() {
 		this.clearWidgets();
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		ModConfig.TypeDefaults d = defaults();
 
 		int w = Math.min(this.width - 16, 420);
@@ -84,7 +84,7 @@ public final class DefaultsTypeScreen extends Screen {
 			if ((v == Waypoint.DisplayMode.BOTH || v == Waypoint.DisplayMode.LABEL_ONLY) && (d.labelType == null || d.labelType == Waypoint.LabelType.NONE)) {
 				d.labelType = Waypoint.LabelType.INITIAL;
 			}
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 			init();
 		});
 		addRenderableWidget(displayMode);
@@ -94,7 +94,7 @@ public final class DefaultsTypeScreen extends Screen {
 		ltBuilder.withValues(List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL));
 		labelType = ltBuilder.create(x, y, w, btnH, Component.literal("Label Type"), (b, v) -> {
 			d.labelType = v;
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 		});
 		labelType.active = d.displayMode == Waypoint.DisplayMode.BOTH || d.displayMode == Waypoint.DisplayMode.LABEL_ONLY;
 		addRenderableWidget(labelType);
@@ -104,7 +104,7 @@ public final class DefaultsTypeScreen extends Screen {
 		crBuilder.withValues(List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM));
 		colorRule = crBuilder.create(x, y, w, btnH, Component.literal("Color Rule"), (b, v) -> {
 			d.colorRule = v;
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 			init();
 		});
 		addRenderableWidget(colorRule);
@@ -119,7 +119,7 @@ public final class DefaultsTypeScreen extends Screen {
 			Integer rgb = SettingsValueUtil.parseStrictRgb(v);
 			if (rgb != null) {
 				d.fixedColorRgb = rgb;
-				wWaypointsClient.saveConfig();
+				WaypointsClient.saveConfig();
 			}
 		});
 		fixedColor.visible = d.colorRule == ModConfig.DefaultColorRule.FIXED;
@@ -130,7 +130,7 @@ public final class DefaultsTypeScreen extends Screen {
 		showDistance = Button.builder(Component.literal(onOff("Show Distance", d.showDistance)), b -> {
 			d.showDistance = !d.showDistance;
 			b.setMessage(Component.literal(onOff("Show Distance", d.showDistance)));
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 		}).bounds(x, y, w, btnH).build();
 		addRenderableWidget(showDistance);
 		y += btnH + gap;
@@ -138,7 +138,7 @@ public final class DefaultsTypeScreen extends Screen {
 		blockThroughWalls = Button.builder(Component.literal(onOff("Block Through Walls", d.blockThroughWalls)), b -> {
 			d.blockThroughWalls = !d.blockThroughWalls;
 			b.setMessage(Component.literal(onOff("Block Through Walls", d.blockThroughWalls)));
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 		}).bounds(x, y, w, btnH).build();
 		addRenderableWidget(blockThroughWalls);
 		y += btnH + gap;
@@ -146,10 +146,10 @@ public final class DefaultsTypeScreen extends Screen {
 		if (kind == Kind.CLUMP) {
 			boolean on = cfg != null && cfg.clumpEditDefault;
 			clumpEditDefault = Button.builder(Component.literal(onOff("Edit clumps by default", on)), b -> {
-				ModConfig c = wWaypointsClient.getConfig();
+				ModConfig c = WaypointsClient.getConfig();
 				c.clumpEditDefault = !c.clumpEditDefault;
 				b.setMessage(Component.literal(onOff("Edit clumps by default", c.clumpEditDefault)));
-				wWaypointsClient.saveConfig();
+				WaypointsClient.saveConfig();
 			}).bounds(x, y, w, btnH).build();
 			addRenderableWidget(clumpEditDefault);
 			y += btnH + gap;
@@ -162,14 +162,14 @@ public final class DefaultsTypeScreen extends Screen {
 
 		outlineOpacity = new PercentSlider(x, y, w, btnH, () -> d.outlineOpacityPercent, v -> {
 			d.outlineOpacityPercent = v;
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 		}, v -> Component.literal((v < 0 ? globalOutlineOpacity : v) + "%"));
 		addRenderableWidget(outlineOpacity);
 		y += btnH + gap;
 
 		fillOpacity = new PercentSlider(x, y, w, btnH, () -> d.fillOpacityPercent, v -> {
 			d.fillOpacityPercent = v;
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 		}, v -> Component.literal((v < 0 ? globalFillOpacity : v) + "%"));
 		addRenderableWidget(fillOpacity);
 		y += btnH + gap;
@@ -180,7 +180,7 @@ public final class DefaultsTypeScreen extends Screen {
 			} else {
 				d.outlineThickness = v;
 			}
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 		}, 0.0f, 10.0f, 0.5f, v -> Component.literal(String.format(Locale.ROOT, "Outline Thickness: %.1f", v)));
 		addRenderableWidget(outlineThickness);
 		y += btnH + gap;
@@ -191,7 +191,7 @@ public final class DefaultsTypeScreen extends Screen {
 			} else {
 				d.iconScale = v;
 			}
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 		}, 0.5f, 4.0f, 0.1f, v -> Component.literal(String.format(Locale.ROOT, "Label Scale: %.1f", v)));
 		addRenderableWidget(iconScale);
 		y += btnH + gap;

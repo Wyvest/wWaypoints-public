@@ -25,10 +25,10 @@
 	"environment": "client",
 	"entrypoints": {
 		"main": [
-			"com.wwaypoints.wWaypoints"
+			"com.wwaypoints.WaypointsMod"
 		],
 		"client": [
-			"com.wwaypoints.wWaypointsClient"
+			"com.wwaypoints.WaypointsClient"
 		],
 		"modmenu": [
 			"com.wwaypoints.client.ModMenuEntry"

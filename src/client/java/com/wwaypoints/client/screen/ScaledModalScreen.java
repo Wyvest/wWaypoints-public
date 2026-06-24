@@ -1,7 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.UiScale;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -46,7 +46,7 @@ abstract class ScaledModalScreen extends Screen {
 	protected final void init() {
 		clearWidgets();
 		Minecraft minecraft = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(minecraft, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(minecraft, WaypointsClient.getConfig());
 		int actualWidth = minecraft.getWindow().getGuiScaledWidth();
 		int actualHeight = minecraft.getWindow().getGuiScaledHeight();
 		width = Math.max(1, Math.round(actualWidth / screenScale));

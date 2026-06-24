@@ -12,7 +12,7 @@ import com.wwaypoints.client.screen.UiIconButton;
 import com.wwaypoints.client.screen.UiTheme;
 import com.wwaypoints.client.screen.UiToggle;
 import com.wwaypoints.client.screen.IconPickerScreen;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -112,7 +112,7 @@ public final class XaeroImportScreen extends Screen {
 
 	private void configurePanelLayout() {
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -436,7 +436,7 @@ public final class XaeroImportScreen extends Screen {
 			normalizeSelection();
 			return;
 		}
-		wWaypointsClient.saveWaypoints();
+		WaypointsClient.saveWaypoints();
 
 		XaeroWaypointImporter.Profile sourceProfile;
 		if (importSource == ImportSource.CURRENT_WORLD) {
@@ -481,7 +481,7 @@ public final class XaeroImportScreen extends Screen {
 					+ " | Skipped: " + res.skippedDuplicates()
 					+ " | Overwritten: " + res.overwritten()
 					+ " | Failed lines: " + res.failedLines();
-				wWaypointsClient.toast("Xaero import complete: " + res.imported() + " imported");
+				WaypointsClient.toast("Xaero import complete: " + res.imported() + " imported");
 			});
 		});
 	}
@@ -496,7 +496,7 @@ public final class XaeroImportScreen extends Screen {
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
 
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);

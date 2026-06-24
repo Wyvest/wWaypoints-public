@@ -26,7 +26,7 @@ import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
@@ -92,7 +92,7 @@ final class CreateExitConfirmScreen extends Screen {
 		Minecraft mc = Minecraft.getInstance();
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
-		screenScale = WaypointListScreen.computeMenuScreenScale(mc, wWaypointsClient.getConfig(), actualW, actualH);
+		screenScale = WaypointListScreen.computeMenuScreenScale(mc, WaypointsClient.getConfig(), actualW, actualH);
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 
@@ -124,9 +124,9 @@ final class CreateExitConfirmScreen extends Screen {
 
 		UiButton close = new UiButton(btnX, btnY + (btnH + gap) * 2, btnW, btnH, Component.literal("Close"), () -> {
 			if (mc != null) {
-				wWaypointsClient.onWaypointMenuClosed(mc);
+				WaypointsClient.onWaypointMenuClosed(mc);
 				mc.setScreen(null);
-				wWaypointsClient.scheduleWaylandCursorRegrab(mc);
+				WaypointsClient.scheduleWaylandCursorRegrab(mc);
 			}
 		}, true, UiButton.Style.DANGER);
 		addRenderableWidget(close);
@@ -137,9 +137,9 @@ final class CreateExitConfirmScreen extends Screen {
 		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
 			Minecraft mc = Minecraft.getInstance();
 			if (mc != null) {
-				wWaypointsClient.onWaypointMenuClosed(mc);
+				WaypointsClient.onWaypointMenuClosed(mc);
 				mc.setScreen(null);
-				wWaypointsClient.scheduleWaylandCursorRegrab(mc);
+				WaypointsClient.scheduleWaylandCursorRegrab(mc);
 			}
 			return true;
 		}

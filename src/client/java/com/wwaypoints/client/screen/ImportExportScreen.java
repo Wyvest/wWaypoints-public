@@ -9,7 +9,7 @@ import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.UiScale;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -68,7 +68,7 @@ public final class ImportExportScreen extends Screen {
 		this.clearWidgets();
 		UiDropdown.closeAnyMenu();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -195,7 +195,7 @@ public final class ImportExportScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
@@ -233,7 +233,7 @@ public final class ImportExportScreen extends Screen {
 	}
 
 	private void syncLastNativeDialogDirFromConfig() {
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null || cfg.importExportLastFolder == null || cfg.importExportLastFolder.isBlank()) {
 			return;
 		}
@@ -253,12 +253,12 @@ public final class ImportExportScreen extends Screen {
 			return;
 		}
 		lastNativeDialogDir = dir;
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null) {
 			return;
 		}
 		cfg.importExportLastFolder = dir.toString();
-		wWaypointsClient.saveConfig();
+		WaypointsClient.saveConfig();
 	}
 
 	static String formatWaypointCount(int count) {
@@ -585,7 +585,7 @@ public final class ImportExportScreen extends Screen {
 	}
 
 	private void onImportSingleWorldOverride(JsonObject world) {
-		String currentWorldId = wWaypointsClient.getCurrentWorldId();
+		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank()) {
 			setStatus("Join a world first.");
 			if (this.minecraft != null) {
@@ -601,7 +601,7 @@ public final class ImportExportScreen extends Screen {
 	}
 
 	private void onImportSingleWorldAdd(JsonObject world) {
-		String currentWorldId = wWaypointsClient.getCurrentWorldId();
+		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank()) {
 			setStatus("Join a world first.");
 			if (this.minecraft != null) {
@@ -788,7 +788,7 @@ public final class ImportExportScreen extends Screen {
 		if (root == null || !root.has("worlds") || !root.get("worlds").isJsonArray()) {
 			return false;
 		}
-		String currentWorldId = wWaypointsClient.getCurrentWorldId();
+		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		boolean touchedCurrent = false;
 		JsonArray worlds = root.getAsJsonArray("worlds");
 		for (JsonElement wEl : worlds) {
@@ -817,8 +817,8 @@ public final class ImportExportScreen extends Screen {
 		}
 		if (touchedCurrent) {
 			try {
-				wWaypointsClient.reloadActiveDimensionWaypoints();
-				wWaypointsClient.saveWaypoints();
+				WaypointsClient.reloadActiveDimensionWaypoints();
+				WaypointsClient.saveWaypoints();
 			} catch (Exception ignored) {
 			}
 		}
@@ -826,7 +826,7 @@ public final class ImportExportScreen extends Screen {
 	}
 
 	static int applyImportSingleWorldOverrideCurrent(JsonObject world) {
-		String currentWorldId = wWaypointsClient.getCurrentWorldId();
+		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank() || world == null) {
 			return -1;
 		}
@@ -851,8 +851,8 @@ public final class ImportExportScreen extends Screen {
 			}
 		}
 		try {
-			wWaypointsClient.reloadActiveDimensionWaypoints();
-			wWaypointsClient.saveWaypoints();
+			WaypointsClient.reloadActiveDimensionWaypoints();
+			WaypointsClient.saveWaypoints();
 		} catch (Exception ignored) {
 		}
 		return imported;
@@ -882,7 +882,7 @@ public final class ImportExportScreen extends Screen {
 	}
 
 	static int applyImportSingleWorldAddToCurrent(JsonObject world, MergeConflictPolicy policy) {
-		String currentWorldId = wWaypointsClient.getCurrentWorldId();
+		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank() || world == null) {
 			return -1;
 		}
@@ -1009,8 +1009,8 @@ public final class ImportExportScreen extends Screen {
 		}
 
 		try {
-			wWaypointsClient.reloadActiveDimensionWaypoints();
-			wWaypointsClient.saveWaypoints();
+			WaypointsClient.reloadActiveDimensionWaypoints();
+			WaypointsClient.saveWaypoints();
 		} catch (Exception ignored) {
 		}
 
@@ -1290,7 +1290,7 @@ public final class ImportExportScreen extends Screen {
 					}
 				}
 			} else {
-				String worldId = wWaypointsClient.getCurrentWorldId();
+				String worldId = WaypointsClient.getCurrentWorldId();
 				if (worldId == null || worldId.isBlank()) {
 					return null;
 				}
@@ -1308,7 +1308,7 @@ public final class ImportExportScreen extends Screen {
 
 	static JsonObject exportWorld(String worldId) {
 		WaypointStorage.WorldLocation location = null;
-		if (worldId != null && worldId.equals(wWaypointsClient.getCurrentWorldId())) {
+		if (worldId != null && worldId.equals(WaypointsClient.getCurrentWorldId())) {
 			location = WaypointStorage.getActiveLocation();
 		}
 		return exportWorld(location, worldId);
@@ -1336,7 +1336,7 @@ public final class ImportExportScreen extends Screen {
 
 	private static List<String> exportDimensionIds(String worldId) {
 		WaypointStorage.WorldLocation location = null;
-		if (worldId != null && worldId.equals(wWaypointsClient.getCurrentWorldId())) {
+		if (worldId != null && worldId.equals(WaypointsClient.getCurrentWorldId())) {
 			location = WaypointStorage.getActiveLocation();
 		}
 		return exportDimensionIds(location, worldId);
@@ -1344,8 +1344,8 @@ public final class ImportExportScreen extends Screen {
 
 	private static List<String> exportDimensionIds(WaypointStorage.WorldLocation location, String worldId) {
 		java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
-		if (worldId != null && worldId.equals(wWaypointsClient.getCurrentWorldId())) {
-			for (String id : wWaypointsClient.getKnownDimensionIds()) {
+		if (worldId != null && worldId.equals(WaypointsClient.getCurrentWorldId())) {
+			for (String id : WaypointsClient.getKnownDimensionIds()) {
 				out.add(canonicalizeDimensionId(id));
 			}
 		}
@@ -1430,7 +1430,7 @@ public final class ImportExportScreen extends Screen {
 
 	private static JsonObject readRawDimensionJson(String worldId, String dimId) {
 		WaypointStorage.WorldLocation location = null;
-		if (worldId != null && worldId.equals(wWaypointsClient.getCurrentWorldId())) {
+		if (worldId != null && worldId.equals(WaypointsClient.getCurrentWorldId())) {
 			location = WaypointStorage.getActiveLocation();
 		}
 		return readRawDimensionJson(location, worldId, dimId);

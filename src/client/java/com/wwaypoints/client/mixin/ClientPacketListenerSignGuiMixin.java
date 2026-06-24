@@ -1,6 +1,6 @@
 package com.wwaypoints.client.mixin;
 
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundOpenSignEditorPacket;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class ClientPacketListenerSignGuiMixin {
 	@Inject(method = "handleOpenSignEditor", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$disableSignEditorPopup(ClientboundOpenSignEditorPacket packet, CallbackInfo ci) {
-		if (!wWaypointsClient.getConfig().signGuiPopup) {
+		if (!WaypointsClient.getConfig().signGuiPopup) {
 			ci.cancel();
 		}
 	}

@@ -1,6 +1,6 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -39,7 +39,7 @@ final class DimensionOption {
 
 	static List<DimensionOption> valuesList() {
 		ArrayList<DimensionOption> out = new ArrayList<>();
-		for (String id : wWaypointsClient.getKnownDimensionIds()) {
+		for (String id : WaypointsClient.getKnownDimensionIds()) {
 			DimensionOption option = fromDimensionId(id);
 			boolean exists = false;
 			for (DimensionOption current : out) {

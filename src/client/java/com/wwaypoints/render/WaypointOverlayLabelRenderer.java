@@ -21,7 +21,7 @@ import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.GameRendererAccessor;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
@@ -264,7 +264,7 @@ public final class WaypointOverlayLabelRenderer {
 			return null;
 		}
 
-		boolean hideActive = wWaypointsClient.areWaypointsHidden();
+		boolean hideActive = WaypointsClient.areWaypointsHidden();
 		int hideThreshold = Math.max(0, cfg.hideWaypointsDistanceThreshold);
 		double hideThresholdSq = (double) hideThreshold * (double) hideThreshold;
 		if (hideActive && hideThreshold <= 0) {
@@ -321,8 +321,8 @@ public final class WaypointOverlayLabelRenderer {
 			hideActive,
 			hideThreshold,
 			hideThresholdSq,
-			wWaypointsClient.isWaypointMenuItemFocusActive(),
-			wWaypointsClient.getWaypointMenuNavigationForCurrentContext()
+			WaypointsClient.isWaypointMenuItemFocusActive(),
+			WaypointsClient.getWaypointMenuNavigationForCurrentContext()
 		);
 	}
 
@@ -334,7 +334,7 @@ public final class WaypointOverlayLabelRenderer {
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
 			if (waypointManager.isHiddenIncludingGroup(wp, frame.navState)) continue;
-			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(wp.getId())) continue;
+			if (!WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(wp.getId())) continue;
 			if (!wp.getDisplayMode().includesLabel()) continue;
 
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
@@ -470,7 +470,7 @@ public final class WaypointOverlayLabelRenderer {
 			ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
 			fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
 			fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
-		} else if (wWaypointsClient.isAutoPickWaypoint(wp)) {
+		} else if (WaypointsClient.isAutoPickWaypoint(wp)) {
 			ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteAutoPickAppearance : null;
 			fadeStart = (a != null && a.labelFadeStartBlocks != null) ? a.labelFadeStartBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
 			fadeEnd = (a != null && a.labelFadeEndBlocks != null) ? a.labelFadeEndBlocks : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
@@ -516,7 +516,7 @@ public final class WaypointOverlayLabelRenderer {
 			Waypoint group = waypointManager.getById(groupId);
 			if (group == null || group.getType() != Waypoint.Type.GROUP) continue;
 			if (waypointManager.isHiddenIncludingGroup(group, frame.navState)) continue;
-			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(groupId)) continue;
+			if (!WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(groupId)) continue;
 			if (!group.getDisplayMode().includesLabel()) continue;
 
 			if (data.size() <= 0) continue;
@@ -531,7 +531,7 @@ public final class WaypointOverlayLabelRenderer {
 				if (member == null) continue;
 				if (member.getType() != Waypoint.Type.NORMAL && member.getType() != Waypoint.Type.CLUMP) continue;
 				if (waypointManager.isHiddenIncludingGroup(member, frame.navState)) continue;
-				if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(member.getId())) continue;
+				if (!WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(member.getId())) continue;
 				if (!member.getDisplayMode().includesLabel() && !member.getDisplayMode().includesBlock()) continue;
 				labelBasePos(waypointManager, member, TMP_POS3);
 				sumX += TMP_POS3[0];
@@ -1135,7 +1135,7 @@ public final class WaypointOverlayLabelRenderer {
 			if (wp == null) continue;
 			if (wp.getType() != Waypoint.Type.NORMAL && wp.getType() != Waypoint.Type.CLUMP) continue;
 			if (waypointManager.isHiddenIncludingGroup(wp, navState)) continue;
-			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(wp.getId())) continue;
+			if (!WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(wp.getId())) continue;
 			if (!wp.getDisplayMode().includesLabel() && !wp.getDisplayMode().includesBlock()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(wp.getId());
 			if (groupId == null) continue;

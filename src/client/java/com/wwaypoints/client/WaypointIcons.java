@@ -2,7 +2,7 @@ package com.wwaypoints.client;
 
 import com.mojang.blaze3d.opengl.GlSampler;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
@@ -60,7 +60,7 @@ public final class WaypointIcons {
 	private static String lastFallbackCacheKey;
 
 	public static String fallbackIconId() {
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg != null && cfg.labelIconFallbackId != null && !cfg.labelIconFallbackId.isBlank()) {
 			return cfg.labelIconFallbackId;
 		}

@@ -12,7 +12,7 @@ import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.ModConfig;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.util.Mth;
@@ -1099,14 +1099,14 @@ public final class LabelPresetStore {
 		if (waypoint != null && waypoint.hasLabelGlobals()) {
 			return waypoint.getLabelGlobals();
 		}
-		ModConfig.HopliteAppearance special = specialAppearanceFor(waypoint, wWaypointsClient.getConfig());
+		ModConfig.HopliteAppearance special = specialAppearanceFor(waypoint, WaypointsClient.getConfig());
 		if (special != null && special.labelGlobals != null) {
 			return special.labelGlobals;
 		}
 		if (waypoint != null && waypoint.hasSourcePresetId()) {
 			return getGlobalsForPresetId(waypoint.getSourcePresetId());
 		}
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		LabelGlobals defaultPresetGlobals = defaultGlobalsForWaypoint(waypoint, cfg);
 		if (defaultPresetGlobals != null) {
 			return defaultPresetGlobals;
@@ -1153,7 +1153,7 @@ public final class LabelPresetStore {
 		if (waypoint.isAutoSupplyDrop()) {
 			return cfg.hopliteSupplyDropAppearance;
 		}
-		if (waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint)) {
+		if (waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint)) {
 			return cfg.hopliteAutoPickAppearance;
 		}
 		return null;

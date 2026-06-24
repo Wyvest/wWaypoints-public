@@ -3,7 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.label.preset.LabelPreset;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -211,9 +211,9 @@ final class WaypointListRules {
 	}
 
 	static boolean isHiddenInList(Waypoint waypoint) {
-		return wWaypointsClient.waypointManager.isHiddenIncludingGroup(
+		return WaypointsClient.waypointManager.isHiddenIncludingGroup(
 			waypoint,
-			wWaypointsClient.getWaypointMenuNavigationForCurrentContext()
+			WaypointsClient.getWaypointMenuNavigationForCurrentContext()
 		);
 	}
 

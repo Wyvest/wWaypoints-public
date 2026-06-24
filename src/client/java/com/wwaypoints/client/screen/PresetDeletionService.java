@@ -16,7 +16,7 @@ import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -159,9 +159,9 @@ final class PresetDeletionService {
 		if (preset == null || preset.id == null) return;
 		String replacementId = replacement != null ? replacement.id : "";
 		try {
-			if (wWaypointsClient.waypointManager != null) {
+			if (WaypointsClient.waypointManager != null) {
 				boolean changedLiveWaypoints = false;
-				for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
+				for (Waypoint wp : WaypointsClient.waypointManager.getInternal()) {
 					if (wp == null || !preset.id.equals(wp.getSourcePresetId())) continue;
 					if (replacementId != null && !replacementId.isBlank()) {
 						IconElement remapIcon = effectiveRemapIcon(wp, preset);
@@ -180,7 +180,7 @@ final class PresetDeletionService {
 					}
 				}
 				if (changedLiveWaypoints) {
-					wWaypointsClient.saveWaypoints();
+					WaypointsClient.saveWaypoints();
 				}
 			}
 		} catch (Throwable ignored) {
@@ -188,7 +188,7 @@ final class PresetDeletionService {
 		if (replacementId != null && !replacementId.isBlank()) {
 			replacePresetReferencesInAllSaves(preset, replacement);
 		}
-		var cfg = wWaypointsClient.getConfig();
+		var cfg = WaypointsClient.getConfig();
 		if (cfg != null) {
 			boolean configChanged = false;
 			String newConfigPresetId = replacementId != null ? replacementId : "";
@@ -200,11 +200,11 @@ final class PresetDeletionService {
 			configChanged |= replaceDefaultPresetId(cfg.clumpDefaults, preset.id, newConfigPresetId);
 			configChanged |= replaceDefaultPresetId(cfg.groupDefaults, preset.id, newConfigPresetId);
 			if (configChanged) {
-				wWaypointsClient.saveConfig();
+				WaypointsClient.saveConfig();
 			}
 		}
 		if (!LabelPresetStore.deletePreset(preset.id)) {
-			wWaypointsClient.toast("At least one label preset must exist.");
+			WaypointsClient.toast("At least one label preset must exist.");
 		}
 	}
 
@@ -253,13 +253,13 @@ final class PresetDeletionService {
 	}
 
 	static ReferenceCounts countLivePresetReferences(LabelPreset preset) {
-		if (preset == null || preset.id == null || wWaypointsClient.waypointManager == null) {
+		if (preset == null || preset.id == null || WaypointsClient.waypointManager == null) {
 			return new ReferenceCounts(0, 0);
 		}
 		int pristine = 0;
 		int customized = 0;
 		try {
-			for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
+			for (Waypoint wp : WaypointsClient.waypointManager.getInternal()) {
 				if (wp == null || !preset.id.equals(wp.getSourcePresetId())) continue;
 				if (LabelPresetStore.waypointHasExactCustomStyle(wp, preset)) customized++;
 				else pristine++;
@@ -342,8 +342,8 @@ final class PresetDeletionService {
 
 	static Path activeWaypointSavePath() {
 		try {
-			String worldId = wWaypointsClient.getCurrentWorldId();
-			String dimensionId = wWaypointsClient.getActiveDimensionId();
+			String worldId = WaypointsClient.getCurrentWorldId();
+			String dimensionId = WaypointsClient.getActiveDimensionId();
 			if (worldId == null || worldId.isBlank()) {
 				return null;
 			}
@@ -381,7 +381,7 @@ final class PresetDeletionService {
 				return true;
 			}
 		}
-		String worldId = wWaypointsClient.getCurrentWorldId();
+		String worldId = WaypointsClient.getCurrentWorldId();
 		if (worldId == null || worldId.isBlank()) {
 			return false;
 		}

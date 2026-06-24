@@ -63,7 +63,7 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 
-public class wWaypointsClient implements ClientModInitializer {
+public class WaypointsClient implements ClientModInitializer {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
 	private static String currentWorldId = "default";
@@ -76,14 +76,14 @@ public class wWaypointsClient implements ClientModInitializer {
 		@Override public WaypointManager waypointManager() { return waypointManager; }
 		@Override public ModConfig config() { return getConfig(); }
 		@Override public KeyMapping createWaypointKey() { return keybindings.createWaypoint(); }
-		@Override public String foldedContextKeyForCurrent() { return wWaypointsClient.foldedContextKeyForCurrent(); }
+		@Override public String foldedContextKeyForCurrent() { return WaypointsClient.foldedContextKeyForCurrent(); }
 		@Override public String defaultIconId() { return DEFAULT_ICON_ID; }
-		@Override public boolean areFoliageTargetsIgnored() { return wWaypointsClient.areFoliageTargetsIgnored(); }
-		@Override public boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId) { return wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypointId); }
-		@Override public int pickNewWaypointColor(Waypoint.Type type) { return wWaypointsClient.pickNewWaypointColor(type); }
-		@Override public void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) { wWaypointsClient.applyDefaultsToNewWaypoint(pos, waypoint); }
-		@Override public void saveWaypoints() { wWaypointsClient.saveWaypoints(); }
-		@Override public void notifyWaypointMenuNavigationChangedIfOpen() { wWaypointsClient.notifyWaypointMenuNavigationChangedIfOpen(); }
+		@Override public boolean areFoliageTargetsIgnored() { return WaypointsClient.areFoliageTargetsIgnored(); }
+		@Override public boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId) { return WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypointId); }
+		@Override public int pickNewWaypointColor(Waypoint.Type type) { return WaypointsClient.pickNewWaypointColor(type); }
+		@Override public void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) { WaypointsClient.applyDefaultsToNewWaypoint(pos, waypoint); }
+		@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
+		@Override public void notifyWaypointMenuNavigationChangedIfOpen() { WaypointsClient.notifyWaypointMenuNavigationChangedIfOpen(); }
 		@Override public Logger logger() { return LOGGER; }
 	});
 	
@@ -94,11 +94,11 @@ public class wWaypointsClient implements ClientModInitializer {
 		@Override public ModConfig config() { return getConfig(); }
 		@Override public String currentWorldId() { return currentWorldId; }
 		@Override public String activeDimensionId() { return activeDimensionId; }
-		@Override public String resolveDimensionId(Minecraft client) { return wWaypointsClient.resolveDimensionId(client); }
-		@Override public String canonicalizeDimensionId(String raw) { return wWaypointsClient.canonicalizeDimensionId(raw); }
+		@Override public String resolveDimensionId(Minecraft client) { return WaypointsClient.resolveDimensionId(client); }
+		@Override public String canonicalizeDimensionId(String raw) { return WaypointsClient.canonicalizeDimensionId(raw); }
 		@Override public boolean syncDeathsFolder(WaypointManager manager, boolean enabled) { return syncDeathsFolderInManager(manager, enabled); }
-		@Override public void saveWaypoints() { wWaypointsClient.saveWaypoints(); }
-		@Override public void saveConfig() { wWaypointsClient.saveConfig(); }
+		@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
+		@Override public void saveConfig() { WaypointsClient.saveConfig(); }
 	});
 
 	public static boolean isSystemDeathsFolder(Waypoint waypoint) {
@@ -106,7 +106,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean syncDeathsFolderInManager(WaypointManager mgr, boolean enabled) {
-		return SystemFolderService.syncDeathsFolder(mgr, enabled, wWaypointsClient::isDeathWaypointLike);
+		return SystemFolderService.syncDeathsFolder(mgr, enabled, WaypointsClient::isDeathWaypointLike);
 	}
 
 	private static void log(String location, String message, Object data) {
@@ -197,7 +197,7 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		log("wWaypointsClient.onInitializeClient", "Client initialization started", null);
+		log("WaypointsClient.onInitializeClient", "Client initialization started", null);
 
 		loadStartupState();
 		registerClientCommands();
@@ -214,7 +214,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void registerClientCommands() {
-		ClientCommandRegistrar.register(wWaypointsClient::openWaypointMenuCreateFromChatCoords, wWaypointsClient::createAutoPickTestWaypoint);
+		ClientCommandRegistrar.register(WaypointsClient::openWaypointMenuCreateFromChatCoords, WaypointsClient::createAutoPickTestWaypoint);
 	}
 
 	private static void registerRenderCallbacks() {
@@ -242,7 +242,7 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void registerClientTickHandlers() {
 		// Handle keybind presses
-		ClientTickEvents.END_CLIENT_TICK.register(wWaypointsClient::tickClient);
+		ClientTickEvents.END_CLIENT_TICK.register(WaypointsClient::tickClient);
 	}
 
 	private static void tickClient(Minecraft client) {
@@ -407,7 +407,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void registerChatHandlers() {
-		ChatWaypointIntegration.register(wWaypointsClient::getConfig, wWaypointsClient::openWaypointMenuCreateFromChatCoords, wWaypointsClient::maybeCreateHopliteSupplyDrop);
+		ChatWaypointIntegration.register(WaypointsClient::getConfig, WaypointsClient::openWaypointMenuCreateFromChatCoords, WaypointsClient::maybeCreateHopliteSupplyDrop);
 	}
 
 	private static void registerWorldLifecycleHandlers() {
@@ -494,7 +494,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void tickAutoSupplyDrops(Minecraft client) {
-		HopliteSupplyDropService.tickArrivalCleanup(client, waypointManager, getConfig(), wWaypointsClient::saveWaypoints, wp -> resolveDeleteOnArrivalFadeEndBlocks(wp, getConfig()));
+		HopliteSupplyDropService.tickArrivalCleanup(client, waypointManager, getConfig(), WaypointsClient::saveWaypoints, wp -> resolveDeleteOnArrivalFadeEndBlocks(wp, getConfig()));
 	}
 
 	private static void sanitizeLoadedWaypoints() {
@@ -559,7 +559,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void tickAutoPickWaypoints(Minecraft client) {
-		HopliteAutoPickService.tickArrivalCleanup(client, waypointManager, getConfig(), wWaypointsClient::saveWaypoints, wp -> resolveDeleteOnArrivalFadeEndBlocks(wp, getConfig()));
+		HopliteAutoPickService.tickArrivalCleanup(client, waypointManager, getConfig(), WaypointsClient::saveWaypoints, wp -> resolveDeleteOnArrivalFadeEndBlocks(wp, getConfig()));
 	}
 
 	private static void maybeCreateDeathWaypointOnDeath(Minecraft client) {
@@ -575,7 +575,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean syncHopliteFolderInManager(WaypointManager mgr, boolean enabled) {
-		return SystemFolderService.syncHopliteFolder(mgr, enabled, wWaypointsClient::isHopliteWaypoint);
+		return SystemFolderService.syncHopliteFolder(mgr, enabled, WaypointsClient::isHopliteWaypoint);
 	}
 
 	public static void syncHopliteFolderStateNow() {
@@ -744,7 +744,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static String foldedContextKey(String worldId, String dimensionId) {
-		return WaypointMenuContextService.contextKey(worldId, dimensionId, wWaypointsClient::canonicalizeDimensionId);
+		return WaypointMenuContextService.contextKey(worldId, dimensionId, WaypointsClient::canonicalizeDimensionId);
 	}
 
 	private static String foldedContextKeyForCurrent() {
@@ -857,9 +857,9 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypoint,
 			getConfig(),
 			waypointManager,
-			wWaypointsClient::iconIdForWorldBlock,
+			WaypointsClient::iconIdForWorldBlock,
 			(ignoredPos, target) -> target.setColor(pickNewWaypointColor(target.getType())),
-			wWaypointsClient::saveConfig
+			WaypointsClient::saveConfig
 		);
 	}
 

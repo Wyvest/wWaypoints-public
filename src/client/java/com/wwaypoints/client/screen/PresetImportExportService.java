@@ -12,7 +12,7 @@ import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -321,7 +321,7 @@ final class PresetImportExportService {
 	}
 
 	static void syncLastNativeDialogDirFromConfig() {
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg != null && cfg.importExportLastFolder != null && !cfg.importExportLastFolder.isBlank()) {
 			try {
 				lastNativeDialogDir = Path.of(cfg.importExportLastFolder);
@@ -335,10 +335,10 @@ final class PresetImportExportService {
 		Path dir = pickedFile.toAbsolutePath().getParent();
 		if (dir == null) return;
 		lastNativeDialogDir = dir;
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg != null) {
 			cfg.importExportLastFolder = dir.toString();
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 		}
 	}
 

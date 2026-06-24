@@ -2,7 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.ModPaths;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -40,7 +40,7 @@ final class SettingsFileDialogService {
 	}
 
 	static void syncLastNativeDialogDirFromConfig() {
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg != null && cfg.importExportLastFolder != null && !cfg.importExportLastFolder.isBlank()) {
 			try {
 				lastNativeDialogDir = Path.of(cfg.importExportLastFolder);
@@ -58,10 +58,10 @@ final class SettingsFileDialogService {
 			return;
 		}
 		lastNativeDialogDir = dir;
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg != null) {
 			cfg.importExportLastFolder = dir.toString();
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 		}
 	}
 

@@ -21,7 +21,7 @@ import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.GameRendererAccessor;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
@@ -782,10 +782,10 @@ public final class LabelCompositionRenderer {
 	}
 
 	private static String defaultClumpBlockIconId(Waypoint wp, Minecraft mc) {
-		if (wp == null || wp.getType() != Waypoint.Type.CLUMP || mc == null || mc.level == null || wWaypointsClient.waypointManager == null) {
+		if (wp == null || wp.getType() != Waypoint.Type.CLUMP || mc == null || mc.level == null || WaypointsClient.waypointManager == null) {
 			return null;
 		}
-		ClumpData data = wWaypointsClient.waypointManager.getClumpData(wp.getId());
+		ClumpData data = WaypointsClient.waypointManager.getClumpData(wp.getId());
 		if (data == null || data.getMembersByPos().isEmpty()) {
 			return null;
 		}

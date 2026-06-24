@@ -1,7 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ModConfig;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.util.Mth;
 
 final class UiAnimations {
@@ -11,7 +11,7 @@ final class UiAnimations {
 	}
 
 	static ModConfig.UiAnimationMode mode() {
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		return cfg != null && cfg.uiAnimationMode != null ? cfg.uiAnimationMode : ModConfig.UiAnimationMode.ALL;
 	}
 

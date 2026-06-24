@@ -9,7 +9,7 @@ import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -516,7 +516,7 @@ public final class XaeroWaypointImporter {
 			List<XaeroWaypointParser.Parsed> sourceList = psSource.byDimension.get(dim);
 			if (sourceList == null || sourceList.isEmpty()) continue;
 
-			boolean active = dim.id.equals(wWaypointsClient.getActiveDimensionId());
+			boolean active = dim.id.equals(WaypointsClient.getActiveDimensionId());
 			WaypointStorage.LoadResult loaded = WaypointStorage.load(worldId, dim);
 			WaypointManager mgr = new WaypointManager();
 			mgr.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
@@ -586,7 +586,7 @@ public final class XaeroWaypointImporter {
 
 		if (reloadActiveAfter) {
 			// Import runs off-thread; apply the saved result back into the live manager on the client thread.
-			Minecraft.getInstance().execute(wWaypointsClient::reloadActiveDimensionWaypoints);
+			Minecraft.getInstance().execute(WaypointsClient::reloadActiveDimensionWaypoints);
 		}
 
 		LOGGER.info(
@@ -764,6 +764,6 @@ public final class XaeroWaypointImporter {
 	}
 
 	private static String getWorldId() {
-		return wWaypointsClient.getCurrentWorldId();
+		return WaypointsClient.getCurrentWorldId();
 	}
 }

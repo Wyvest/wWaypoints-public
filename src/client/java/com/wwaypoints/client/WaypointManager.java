@@ -1,7 +1,7 @@
 package com.wwaypoints.client;
 
 import com.wwaypoints.client.screen.WaypointListScreen;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 
@@ -58,12 +58,12 @@ public class WaypointManager {
 		if (type == Waypoint.Type.FOLDER) {
 			foldersById.put(id, new FolderData(id));
 		}
-		wWaypointsClient.applyDefaultsToNewWaypoint(position, waypoint);
+		WaypointsClient.applyDefaultsToNewWaypoint(position, waypoint);
 		maybeApplyWaypointMenuSortOnNewWaypoint();
 		return waypoint;
 	}
 	public boolean applyWaypointMenuSortNow(BlockPos playerPos) {
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null) {
 			return false;
 		}
@@ -71,7 +71,7 @@ public class WaypointManager {
 		return applyWaypointMenuSort(order, playerPos);
 	}
 	public boolean applyWaypointMenuGroupMemberSortNow(BlockPos playerPos) {
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null) {
 			return false;
 		}
@@ -82,7 +82,7 @@ public class WaypointManager {
 		return applyWaypointMenuSortGroupMembers(order, playerPos);
 	}
 	private void maybeApplyWaypointMenuSortOnNewWaypoint() {
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null) {
 			return;
 		}
@@ -758,7 +758,7 @@ public class WaypointManager {
 		if (member.getType() == Waypoint.Type.FOLDER) {
 			return false;
 		}
-		boolean isDeathsFolder = wWaypointsClient.isSystemDeathsFolder(folder);
+		boolean isDeathsFolder = WaypointsClient.isSystemDeathsFolder(folder);
 		if (isDeathsFolder) {
 			// Deaths is a special system folder; only death waypoints can live there.
 			if (!member.isDeathWaypoint()) {
@@ -767,13 +767,13 @@ public class WaypointManager {
 			if (member.getType() == Waypoint.Type.GROUP) {
 				return false;
 			}
-		} else if (wWaypointsClient.isSystemHopliteFolder(folder)) {
-			if (member.getType() == Waypoint.Type.GROUP || !(member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(member))) {
+		} else if (WaypointsClient.isSystemHopliteFolder(folder)) {
+			if (member.getType() == Waypoint.Type.GROUP || !(member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(member))) {
 				return false;
 			}
 		} else if (member.isDeathWaypoint()) {
 			return false;
-		} else if (member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(member)) {
+		} else if (member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(member)) {
 			return false;
 		}
 		FolderData data = foldersById.get(folder.getId());

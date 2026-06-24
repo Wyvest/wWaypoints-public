@@ -15,8 +15,8 @@
 		},
 		"intermediate_mappings": "net.fabricmc:intermediary",
 		"entrypoints": {
-			"init": "com.wwaypoints.wWaypoints",
-			"client_init": "com.wwaypoints.wWaypointsClient"
+			"init": "com.wwaypoints.WaypointsMod",
+			"client_init": "com.wwaypoints.WaypointsClient"
 		},
 		"depends": [
 			{

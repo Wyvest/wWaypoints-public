@@ -4,7 +4,7 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -52,7 +52,7 @@ public final class HopliteAppearanceScreen extends Screen {
 	}
 
 	private ModConfig.HopliteAppearance appearance() {
-		ModConfig cfg = wWaypointsClient.getConfig();
+		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null) {
 			return new ModConfig.HopliteAppearance();
 		}
@@ -73,7 +73,7 @@ public final class HopliteAppearanceScreen extends Screen {
 		ModConfig.HopliteAppearance a = appearance();
 
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -111,7 +111,7 @@ public final class HopliteAppearanceScreen extends Screen {
 			dmValue = Waypoint.DisplayMode.LABEL_ONLY;
 			if (a.displayMode != Waypoint.DisplayMode.LABEL_ONLY) {
 				a.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-				wWaypointsClient.saveConfig();
+				WaypointsClient.saveConfig();
 			}
 		} else if (dmValue == Waypoint.DisplayMode.HIDDEN) {
 			dmValue = Waypoint.DisplayMode.BOTH;
@@ -134,7 +134,7 @@ public final class HopliteAppearanceScreen extends Screen {
 					if (v != null && v.includesLabel() && (a.labelType == null || a.labelType == Waypoint.LabelType.NONE)) {
 						a.labelType = Waypoint.LabelType.INITIAL;
 					}
-					wWaypointsClient.saveConfig();
+					WaypointsClient.saveConfig();
 					init();
 				}
 			);
@@ -155,7 +155,7 @@ public final class HopliteAppearanceScreen extends Screen {
 				},
 				v -> {
 					a.labelType = v;
-					wWaypointsClient.saveConfig();
+					WaypointsClient.saveConfig();
 					init();
 				}
 			);
@@ -167,7 +167,7 @@ public final class HopliteAppearanceScreen extends Screen {
 					this.minecraft.setScreen(new IconPickerScreen(this, id -> {
 						ModConfig.HopliteAppearance ap = appearance();
 						ap.iconId = id;
-						wWaypointsClient.saveConfig();
+						WaypointsClient.saveConfig();
 						this.minecraft.setScreen(this);
 					}, true, null));
 				}, () -> {
@@ -181,7 +181,7 @@ public final class HopliteAppearanceScreen extends Screen {
 		if (isDeath) {
 			if (a.displayMode != Waypoint.DisplayMode.LABEL_ONLY) {
 				a.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-				wWaypointsClient.saveConfig();
+				WaypointsClient.saveConfig();
 			}
 			a.blockThroughWalls = false;
 			a.outlineOpacityPercent = 0;
@@ -204,7 +204,7 @@ public final class HopliteAppearanceScreen extends Screen {
 				() -> a.showDistance,
 				v -> {
 					a.showDistance = v;
-					wWaypointsClient.saveConfig();
+					WaypointsClient.saveConfig();
 				},
 				true
 			);
@@ -221,7 +221,7 @@ public final class HopliteAppearanceScreen extends Screen {
 				(start, end) -> {
 					a.labelFadeStartBlocks = start;
 					a.labelFadeEndBlocks = end;
-					wWaypointsClient.saveConfig();
+					WaypointsClient.saveConfig();
 				},
 				() -> Component.literal(String.format(Locale.ROOT, "Start %.1f  End %.1f",
 					a.labelFadeStartBlocks != null ? a.labelFadeStartBlocks : defStart,
@@ -237,15 +237,15 @@ public final class HopliteAppearanceScreen extends Screen {
 
 			UiIntSlider limit = new UiIntSlider(0, 0, 10, rowH,
 				() -> {
-					ModConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = WaypointsClient.getConfig();
 					return cfg != null ? cfg.deathWaypointLimit : 8;
 				},
 				v -> {
-					ModConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = WaypointsClient.getConfig();
 					if (cfg == null) return;
 					cfg.deathWaypointLimit = v;
-					wWaypointsClient.saveConfig();
-					wWaypointsClient.enforceDeathWaypointLimitNow();
+					WaypointsClient.saveConfig();
+					WaypointsClient.enforceDeathWaypointLimitNow();
 				},
 				1,
 				32,
@@ -266,14 +266,14 @@ public final class HopliteAppearanceScreen extends Screen {
 				"Delete on arrival",
 				"When ON, death waypoints delete automatically when you return.",
 				() -> {
-					ModConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = WaypointsClient.getConfig();
 					return cfg == null || cfg.deathWaypointDeleteOnArrivalDefault == null || cfg.deathWaypointDeleteOnArrivalDefault;
 				},
 				v -> {
-					ModConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = WaypointsClient.getConfig();
 					if (cfg == null) return;
 					cfg.deathWaypointDeleteOnArrivalDefault = v;
-					wWaypointsClient.saveConfig();
+					WaypointsClient.saveConfig();
 				},
 				true
 			);
@@ -295,7 +295,7 @@ public final class HopliteAppearanceScreen extends Screen {
 				() -> a.showDistance,
 				v -> {
 					a.showDistance = v;
-					wWaypointsClient.saveConfig();
+					WaypointsClient.saveConfig();
 				},
 				labelEnabled
 			);
@@ -316,7 +316,7 @@ public final class HopliteAppearanceScreen extends Screen {
 				(start, end) -> {
 					a.labelFadeStartBlocks = start;
 					a.labelFadeEndBlocks = end;
-					wWaypointsClient.saveConfig();
+					WaypointsClient.saveConfig();
 				},
 				() -> Component.literal(String.format(Locale.ROOT, "Start %.1f  End %.1f",
 					a.labelFadeStartBlocks != null ? a.labelFadeStartBlocks : defStart,
@@ -354,7 +354,7 @@ public final class HopliteAppearanceScreen extends Screen {
 					? "When ON, auto pick waypoints delete automatically when you arrive."
 					: "When ON, supply drop waypoints delete automatically when you arrive.",
 				() -> {
-					ModConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = WaypointsClient.getConfig();
 					if (cfg == null) return true;
 					if (kind == Kind.AUTO_PICK) {
 						return cfg.hopliteAutoPickDeleteOnArrivalDefault == null || cfg.hopliteAutoPickDeleteOnArrivalDefault;
@@ -362,14 +362,14 @@ public final class HopliteAppearanceScreen extends Screen {
 					return cfg.hopliteSupplyDropDeleteOnArrivalDefault == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault;
 				},
 				v -> {
-					ModConfig cfg = wWaypointsClient.getConfig();
+					ModConfig cfg = WaypointsClient.getConfig();
 					if (cfg == null) return;
 					if (kind == Kind.AUTO_PICK) {
 						cfg.hopliteAutoPickDeleteOnArrivalDefault = v;
 					} else {
 						cfg.hopliteSupplyDropDeleteOnArrivalDefault = v;
 					}
-					wWaypointsClient.saveConfig();
+					WaypointsClient.saveConfig();
 				},
 				true
 			);
@@ -390,7 +390,7 @@ public final class HopliteAppearanceScreen extends Screen {
 					() -> a.blockThroughWalls,
 					v -> {
 						a.blockThroughWalls = v;
-						wWaypointsClient.saveConfig();
+						WaypointsClient.saveConfig();
 					},
 					blockEnabled
 				);
@@ -406,7 +406,7 @@ public final class HopliteAppearanceScreen extends Screen {
 		addRenderableWidget(back);
 
 		UiButton reset = new UiButton(panelX + pad, backY, 110, rowH, Component.literal("Reset page"), () -> {
-			ModConfig cfg = wWaypointsClient.getConfig();
+			ModConfig cfg = WaypointsClient.getConfig();
 			if (cfg == null) {
 				return;
 			}
@@ -421,7 +421,7 @@ public final class HopliteAppearanceScreen extends Screen {
 				cfg.hopliteSupplyDropAppearance = ModConfig.defaultHopliteSupplyDropAppearance();
 				cfg.hopliteSupplyDropDeleteOnArrivalDefault = true;
 			}
-			wWaypointsClient.saveConfig();
+			WaypointsClient.saveConfig();
 			init();
 		});
 		addRenderableWidget(reset);
@@ -454,7 +454,7 @@ public final class HopliteAppearanceScreen extends Screen {
 				appearance.colorRule = value == ModConfig.DefaultColorRule.INHERIT
 					? ModConfig.DefaultColorRule.FIXED
 					: value;
-				wWaypointsClient.saveConfig();
+				WaypointsClient.saveConfig();
 				init();
 			}
 		);
@@ -468,7 +468,7 @@ public final class HopliteAppearanceScreen extends Screen {
 			minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), appearance.fixedColorRgb, rgb -> {
 				ModConfig.HopliteAppearance current = appearance();
 				current.fixedColorRgb = rgb;
-				wWaypointsClient.saveConfig();
+				WaypointsClient.saveConfig();
 			}));
 		};
 		addRowText(y, labelX, labelWidth, "Fixed color", null);

@@ -3,7 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -73,7 +73,7 @@ public final class TemplateEditorScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -232,7 +232,7 @@ public final class TemplateEditorScreen extends Screen {
 	private void applySelected() {
 		WaypointTemplates.Template t = selected();
 		if (t == null) return;
-		if (wWaypointsClient.applyTemplate(t)) {
+		if (WaypointsClient.applyTemplate(t)) {
 			String name = t.name != null ? t.name : "Template";
 			showStatusToast("Template applied: " + name);
 			if (parent instanceof WaypointListScreen list) {

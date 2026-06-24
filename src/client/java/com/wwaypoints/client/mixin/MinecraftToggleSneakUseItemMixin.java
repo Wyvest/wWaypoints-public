@@ -1,6 +1,6 @@
 package com.wwaypoints.client.mixin;
 
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
@@ -48,7 +48,7 @@ public class MinecraftToggleSneakUseItemMixin {
 		)
 	)
 	private InteractionResult wwaypoints$toggleSneakImprove_useItemOn(MultiPlayerGameMode gameMode, LocalPlayer player, InteractionHand hand, BlockHitResult hit) {
-		if (!wWaypointsClient.areToggleSneakImprovementsEnabled() || !wWaypointsClient.isToggleSneakEnabled()) {
+		if (!WaypointsClient.areToggleSneakImprovementsEnabled() || !WaypointsClient.isToggleSneakEnabled()) {
 			return gameMode.useItemOn(player, hand, hit);
 		}
 		if (gameMode == null || player == null || hit == null) {
@@ -182,11 +182,11 @@ public class MinecraftToggleSneakUseItemMixin {
 			if (shouldSendInputPackets) {
 				player.connection.send(new ServerboundPlayerInputPacket(noShift));
 			}
-			wWaypointsClient.pushToggleSneakInteractionSuppression();
+			WaypointsClient.pushToggleSneakInteractionSuppression();
 			try {
 				return gameMode.useItemOn(player, hand, hit);
 			} finally {
-				wWaypointsClient.popToggleSneakInteractionSuppression();
+				WaypointsClient.popToggleSneakInteractionSuppression();
 			}
 		} finally {
 			if (shouldSendInputPackets) {

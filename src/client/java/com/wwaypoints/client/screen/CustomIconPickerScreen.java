@@ -1,6 +1,6 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.wWaypointsClient;
+import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.PinnedItems;
 import com.wwaypoints.client.UiScale;
@@ -85,7 +85,7 @@ public final class CustomIconPickerScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		Minecraft mc = Minecraft.getInstance();
-		screenScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
+		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		this.width = Math.max(1, Math.round(actualW / screenScale));
@@ -155,7 +155,7 @@ public final class CustomIconPickerScreen extends Screen {
 
 	private void syncPinnedCache() {
 		pinnedSet.clear();
-		var cfg = wWaypointsClient.getConfig();
+		var cfg = WaypointsClient.getConfig();
 		if (cfg == null || cfg.pinnedCustomIcons == null) {
 			return;
 		}
@@ -192,7 +192,7 @@ public final class CustomIconPickerScreen extends Screen {
 		cells.clear();
 		separatorStartCell = -1;
 		separatorEndCell = -1;
-		var cfg = wWaypointsClient.getConfig();
+		var cfg = WaypointsClient.getConfig();
 		if (cfg != null && cfg.pinnedCustomIcons != null) {
 			for (String raw : cfg.pinnedCustomIcons) {
 				if (raw == null) continue;
@@ -395,13 +395,13 @@ public final class CustomIconPickerScreen extends Screen {
 
 	private void togglePinned(String name) {
 		if (name == null || name.isBlank()) return;
-		var cfg = wWaypointsClient.getConfig();
+		var cfg = WaypointsClient.getConfig();
 		if (cfg == null) return;
 		if (cfg.pinnedCustomIcons == null) {
 			cfg.pinnedCustomIcons = new ArrayList<>();
 		}
 		PinnedItems.toggle(cfg.pinnedCustomIcons, name, 96);
-		wWaypointsClient.saveConfig();
+		WaypointsClient.saveConfig();
 		syncPinnedCache();
 	}
 

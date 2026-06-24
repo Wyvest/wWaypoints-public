@@ -23,6 +23,7 @@ import com.wwaypoints.client.SystemFolderService;
 import com.wwaypoints.client.WaypointColorService;
 import com.wwaypoints.client.WaypointMenuContextStore;
 import com.wwaypoints.client.WaypointDefaultsService;
+import com.wwaypoints.client.WorldBlockIconService;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -2184,31 +2185,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static String iconIdForWorldBlock(BlockPos pos) {
-		Minecraft mc = Minecraft.getInstance();
-		if (pos == null || mc == null || mc.level == null) {
-			return null;
-		}
-		if (!mc.level.hasChunkAt(pos)) {
-			return null;
-		}
-		net.minecraft.world.level.block.state.BlockState state = mc.level.getBlockState(pos);
-		var fluid = state.getFluidState();
-		if (fluid != null && !fluid.isEmpty()) {
-			if (fluid.is(Fluids.WATER) || fluid.is(Fluids.FLOWING_WATER)) {
-				var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(net.minecraft.world.item.Items.WATER_BUCKET);
-				return id != null ? id.toString() : "minecraft:water_bucket";
-			}
-			if (fluid.is(Fluids.LAVA) || fluid.is(Fluids.FLOWING_LAVA)) {
-				var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(net.minecraft.world.item.Items.LAVA_BUCKET);
-				return id != null ? id.toString() : "minecraft:lava_bucket";
-			}
-		}
-		net.minecraft.world.item.Item item = state.getBlock().asItem();
-		if (item == null || item == net.minecraft.world.item.Items.AIR) {
-			return null;
-		}
-		var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
-		return id != null ? id.toString() : null;
+		return WorldBlockIconService.iconIdForWorldBlock(pos);
 	}
 
 	public static void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) {
@@ -2296,43 +2273,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean resolvePendingBlockIconImports() {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.level == null) {
-			return false;
-		}
-		boolean changed = false;
-		for (Waypoint waypoint : waypointManager.getInternal()) {
-			if (waypoint == null || !waypoint.hasPendingBlockIconResolution() || waypoint.getPosition() == null) {
-				continue;
-			}
-			if (!mc.level.hasChunkAt(waypoint.getPosition())) {
-				continue;
-			}
-			String iconId = iconIdForWorldBlock(waypoint.getPosition());
-			if (iconId == null || iconId.isBlank()) {
-				continue;
-			}
-			waypoint.setIconId(iconId);
-			waypoint.clearPendingBlockIconResolution();
-			com.wwaypoints.client.label.compose.LabelComposition comp = waypoint.getLabelComposition();
-			if (comp == null && waypoint.getSourcePresetId() != null && !waypoint.getSourcePresetId().isBlank()) {
-				comp = com.wwaypoints.client.label.compose.LabelCompositions.deepCopy(
-					com.wwaypoints.client.label.preset.LabelPresetStore.getCompositionForPresetId(waypoint.getSourcePresetId())
-				);
-			}
-			if (comp != null) {
-				if (comp.icon == null) {
-					comp.icon = new com.wwaypoints.client.label.compose.IconElement();
-				}
-				comp.icon.visible = true;
-				comp.icon.source = com.wwaypoints.client.label.compose.IconElement.Source.BLOCK;
-				comp.icon.iconId = iconId;
-				comp.icon.customIconFile = "";
-				waypoint.setLabelComposition(comp);
-			}
-			changed = true;
-		}
-		return changed;
+		return WorldBlockIconService.resolvePendingBlockIconImports(waypointManager);
 	}
 
 	private static boolean migrateLegacyRenderThroughWallsDefaults() {

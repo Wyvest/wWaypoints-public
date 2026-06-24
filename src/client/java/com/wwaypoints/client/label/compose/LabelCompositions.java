@@ -5,6 +5,7 @@ import com.wwaypoints.client.ModConfig;
 import java.util.ArrayList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.util.Mth;
 
 @Environment(EnvType.CLIENT)
 public final class LabelCompositions {
@@ -28,7 +29,7 @@ public final class LabelCompositions {
       icon.squareBackground = cfg.initialSquareBackground;
       icon.scale = cfg.labelContentScale;
       icon.style.opacityPercent = cfg.labelOpacityPercent;
-      icon.style.paddingPercent = Math.max(0, Math.min(100, Math.round(cfg.labelBgPad * 10.0F)));
+      icon.style.paddingPercent = legacyPaddingPercent(cfg);
       icon.style.backgroundEnabled = true;
       icon.style.backgroundColorMode = 0;
       icon.style.shadowEnabled = cfg.labelTextShadow != null ? cfg.labelTextShadow : true;
@@ -40,7 +41,7 @@ public final class LabelCompositions {
          text.source = TextElement.Source.WAYPOINT_NAME;
          text.scale = cfg.labelContentScale;
          text.style.opacityPercent = cfg.labelOpacityPercent;
-         text.style.paddingPercent = Math.max(0, Math.min(100, Math.round(cfg.labelBgPad * 10.0F)));
+         text.style.paddingPercent = legacyPaddingPercent(cfg);
          text.style.backgroundEnabled = true;
          text.style.backgroundColorMode = 0;
          text.style.shadowEnabled = cfg.labelTextShadow != null ? cfg.labelTextShadow : true;
@@ -54,7 +55,7 @@ public final class LabelCompositions {
       dist.alwaysShow = cfg.alwaysShowDistance;
       dist.scale = 1.0F;
       dist.style.opacityPercent = cfg.labelOpacityPercent;
-      dist.style.paddingPercent = Math.max(0, Math.min(100, Math.round(cfg.labelBgPad * 10.0F)));
+      dist.style.paddingPercent = legacyPaddingPercent(cfg);
       dist.style.backgroundEnabled = true;
       dist.style.backgroundColorMode = 0;
       dist.style.shadowEnabled = cfg.labelTextShadow != null ? cfg.labelTextShadow : true;
@@ -69,6 +70,10 @@ public final class LabelCompositions {
 
       c.layerOrder.add("distance");
       return c;
+   }
+
+   private static int legacyPaddingPercent(ModConfig cfg) {
+      return Mth.clamp(Math.round(cfg.labelBgPad * 10.0F), 0, 100);
    }
 
    public static LabelComposition defaultComposition() {

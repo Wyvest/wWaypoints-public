@@ -5913,160 +5913,19 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                this.composerPropsTitleW = this.composerPropsPanelW - 16;
                chkH += 42;
                if (this.detachedStylistActive()) {
-                  SettingsScreen.OffsetEditBox waypointName = new SettingsScreen.OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal("Waypoint Name"), 0)
-                     .withUiChrome()
-                     .withCompactChrome();
-                  waypointName.setMaxLength(64);
-                  waypointName.setBordered(false);
-                  waypointName.setHint(Component.literal("Waypoint"));
-                  waypointName.setValue(this.detachedWaypointName());
-                  waypointName.setCursorPosition(0);
-                  waypointName.setHighlightPos(0);
-                  waypointName.setResponder(this::setDetachedWaypointName);
-                  String nameHint = this.specialStylistActive()
-                     ? switch (this.specialStylistKind) {
-                        case DEATH -> "Death-only inserts: <status> becomes Latest/Old, <#> becomes the death number.";
-                        case SUPPLY_DROP -> "Supply-drop insert: <#> becomes the supply drop number.";
-                        default -> null;
-                     }
-                     : null;
-                  chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Waypoint Name", nameHint, waypointName);
+                  chkH = this.composerAddDetachedWaypointNameControl(chkH, rowH, rowGap);
                }
                 if (this.composerHasPreviewColorUsers(comp)) {
                    chkH = this.composerAddPreviewColorControls(chkH, rowH, rowGap);
                 }
 
                if (this.specialStylistActive()) {
-                  chkH += 8;
-                  chkH = this.composerAddSectionHeader(chkH, "Properties");
-                  if (this.specialStylistKind == HopliteAppearanceScreen.Kind.DEATH) {
-                     chkH = this.composerAddControlRow(
-                        chkH,
-                        rowH,
-                        rowGap,
-                        "Max limit",
-                        null,
-                        new UiIntSlider(
-                           0,
-                           0,
-                           10,
-                           rowH,
-                           () -> {
-                              ModConfig c = wWaypointsClient.getConfig();
-                              return c != null ? c.deathWaypointLimit : 8;
-                           },
-                           v -> {
-                              ModConfig c = wWaypointsClient.getConfig();
-                              if (c == null) return;
-                              c.deathWaypointLimit = v;
-                              wWaypointsClient.saveConfig();
-                              wWaypointsClient.enforceDeathWaypointLimitNow();
-                           },
-                           1,
-                           32,
-                           1,
-                           v -> Component.literal(Integer.toString(v)),
-                           8
-                        )
-                     );
-                  }
-                  chkH = this.composerAddControlRow(
-                     chkH,
-                     rowH,
-                     rowGap,
-                     "Delete on arrival",
-                     null,
-                     new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> {
-                        ModConfig c = wWaypointsClient.getConfig();
-                        if (c == null) return true;
-                        return switch (this.specialStylistKind) {
-                           case AUTO_PICK -> c.hopliteAutoPickDeleteOnArrivalDefault == null || c.hopliteAutoPickDeleteOnArrivalDefault;
-                           case DEATH -> c.deathWaypointDeleteOnArrivalDefault == null || c.deathWaypointDeleteOnArrivalDefault;
-                           case SUPPLY_DROP -> c.hopliteSupplyDropDeleteOnArrivalDefault == null || c.hopliteSupplyDropDeleteOnArrivalDefault;
-                        };
-                     }, v -> {
-                        ModConfig c = wWaypointsClient.getConfig();
-                        if (c == null) return;
-                        switch (this.specialStylistKind) {
-                           case AUTO_PICK -> c.hopliteAutoPickDeleteOnArrivalDefault = v;
-                           case DEATH -> c.deathWaypointDeleteOnArrivalDefault = v;
-                           case SUPPLY_DROP -> c.hopliteSupplyDropDeleteOnArrivalDefault = v;
-                        }
-                        wWaypointsClient.saveConfig();
-                     })
-                  );
+                  chkH = this.composerAddSpecialStylistPropertyControls(chkH, rowH, rowGap);
                } else if (this.detachedStylistActive() && this.detachedWaypointSupportsDeleteOnArrival()) {
-                  chkH += 8;
-                  chkH = this.composerAddSectionHeader(chkH, "Properties");
-                  chkH = this.composerAddControlRow(
-                     chkH,
-                     rowH,
-                     rowGap,
-                     "Delete on arrival",
-                     null,
-                     new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, this::detachedWaypointDeleteOnArrival, this::setDetachedWaypointDeleteOnArrival)
-                  );
+                  chkH = this.composerAddDetachedDeleteOnArrivalControl(chkH, rowH, rowGap);
                }
 
-               chkH += 8;
-               chkH = this.composerAddSectionHeader(chkH, "Label");
-               chkH = this.composerAddControlRow(
-                  chkH, rowH, rowGap, "Label height", null, new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> cfg.labelEyeOffset, v -> {
-                     cfg.labelEyeOffset = v;
-                     this.composerSave(cfg, comp);
-                  }, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f blocks", v)), COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS, true)
-               );
-               chkH += 8;
-               chkH = this.composerAddControlRow(
-                  chkH,
-                  rowH,
-                  rowGap,
-                  "Fade Range (Blocks)",
-                  null,
-                  new UiRangeSlider(
-                     0,
-                     0,
-                     10,
-                     rowH,
-                     0.0F,
-                     10.0F,
-                     0.1F,
-                     2.0F,
-                     () -> cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F,
-                     () -> cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F,
-                     (start, end) -> {
-                        cfg.labelFadeStartBlocks = start;
-                        cfg.labelFadeEndBlocks = end;
-                        this.composerSave(cfg, comp);
-                     },
-                     () -> Component.literal(
-                        String.format(
-                           Locale.ROOT,
-                           "%.1f → %.1f blocks",
-                           cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F,
-                           cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F
-                        )
-                     )
-                  )
-               );
-               chkH += 8;
-               chkH = this.composerAddSectionHeader(chkH, "Centering");
-               chkH = this.composerAddControlRow(
-                  chkH, rowH, rowGap, "Always Center X", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistAlwaysCenterHorizontally, v -> {
-                     cfg.labelStylistAlwaysCenterHorizontally = v;
-                     if (v) {
-                        this.composerCenterAllElementKindsX(cfg, comp);
-                     }
-                     this.composerSave(cfg, comp);
-                     this.composerComputeElementRects(cfg, comp);
-                  })
-               );
-               chkH = this.composerAddControlRow(
-                  chkH, rowH, rowGap, "Center When Done", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistCenterWhenDone, v -> {
-                     cfg.labelStylistCenterWhenDone = v;
-                     this.composerSave(cfg, comp);
-                  })
-               );
+               chkH = this.composerAddGlobalLabelLayoutControls(chkH, rowH, rowGap, cfg, comp);
             } else if (this.composerSelection.size() >= 2) {
                chkH = this.composerAddMultiSelectionControls(chkH, rowH, rowGap, cfg, comp);
             } else {
@@ -6354,6 +6213,163 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             this.updateComposerPropsScrollPositions();
          }
       }
+   }
+
+   private int composerAddDetachedWaypointNameControl(int y, int rowH, int rowGap) {
+      SettingsScreen.OffsetEditBox waypointName = new SettingsScreen.OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal("Waypoint Name"), 0)
+         .withUiChrome()
+         .withCompactChrome();
+      waypointName.setMaxLength(64);
+      waypointName.setBordered(false);
+      waypointName.setHint(Component.literal("Waypoint"));
+      waypointName.setValue(this.detachedWaypointName());
+      waypointName.setCursorPosition(0);
+      waypointName.setHighlightPos(0);
+      waypointName.setResponder(this::setDetachedWaypointName);
+      String nameHint = this.specialStylistActive()
+         ? switch (this.specialStylistKind) {
+            case DEATH -> "Death-only inserts: <status> becomes Latest/Old, <#> becomes the death number.";
+            case SUPPLY_DROP -> "Supply-drop insert: <#> becomes the supply drop number.";
+            default -> null;
+         }
+         : null;
+      return this.composerAddControlRow(y, rowH, rowGap, "Waypoint Name", nameHint, waypointName);
+   }
+
+   private int composerAddSpecialStylistPropertyControls(int y, int rowH, int rowGap) {
+      y += 8;
+      y = this.composerAddSectionHeader(y, "Properties");
+      if (this.specialStylistKind == HopliteAppearanceScreen.Kind.DEATH) {
+         y = this.composerAddControlRow(
+            y,
+            rowH,
+            rowGap,
+            "Max limit",
+            null,
+            new UiIntSlider(
+               0,
+               0,
+               10,
+               rowH,
+               () -> {
+                  ModConfig c = wWaypointsClient.getConfig();
+                  return c != null ? c.deathWaypointLimit : 8;
+               },
+               v -> {
+                  ModConfig c = wWaypointsClient.getConfig();
+                  if (c == null) return;
+                  c.deathWaypointLimit = v;
+                  wWaypointsClient.saveConfig();
+                  wWaypointsClient.enforceDeathWaypointLimitNow();
+               },
+               1,
+               32,
+               1,
+               v -> Component.literal(Integer.toString(v)),
+               8
+            )
+         );
+      }
+      return this.composerAddControlRow(
+         y,
+         rowH,
+         rowGap,
+         "Delete on arrival",
+         null,
+         new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> {
+            ModConfig c = wWaypointsClient.getConfig();
+            if (c == null) return true;
+            return switch (this.specialStylistKind) {
+               case AUTO_PICK -> c.hopliteAutoPickDeleteOnArrivalDefault == null || c.hopliteAutoPickDeleteOnArrivalDefault;
+               case DEATH -> c.deathWaypointDeleteOnArrivalDefault == null || c.deathWaypointDeleteOnArrivalDefault;
+               case SUPPLY_DROP -> c.hopliteSupplyDropDeleteOnArrivalDefault == null || c.hopliteSupplyDropDeleteOnArrivalDefault;
+            };
+         }, v -> {
+            ModConfig c = wWaypointsClient.getConfig();
+            if (c == null) return;
+            switch (this.specialStylistKind) {
+               case AUTO_PICK -> c.hopliteAutoPickDeleteOnArrivalDefault = v;
+               case DEATH -> c.deathWaypointDeleteOnArrivalDefault = v;
+               case SUPPLY_DROP -> c.hopliteSupplyDropDeleteOnArrivalDefault = v;
+            }
+            wWaypointsClient.saveConfig();
+         })
+      );
+   }
+
+   private int composerAddDetachedDeleteOnArrivalControl(int y, int rowH, int rowGap) {
+      y += 8;
+      y = this.composerAddSectionHeader(y, "Properties");
+      return this.composerAddControlRow(
+         y,
+         rowH,
+         rowGap,
+         "Delete on arrival",
+         null,
+         new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, this::detachedWaypointDeleteOnArrival, this::setDetachedWaypointDeleteOnArrival)
+      );
+   }
+
+   private int composerAddGlobalLabelLayoutControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp) {
+      y += 8;
+      y = this.composerAddSectionHeader(y, "Label");
+      y = this.composerAddControlRow(
+         y, rowH, rowGap, "Label height", null, new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> cfg.labelEyeOffset, v -> {
+            cfg.labelEyeOffset = v;
+            this.composerSave(cfg, comp);
+         }, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f blocks", v)), COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS, true)
+      );
+      y += 8;
+      y = this.composerAddControlRow(
+         y,
+         rowH,
+         rowGap,
+         "Fade Range (Blocks)",
+         null,
+         new UiRangeSlider(
+            0,
+            0,
+            10,
+            rowH,
+            0.0F,
+            10.0F,
+            0.1F,
+            2.0F,
+            () -> cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F,
+            () -> cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F,
+            (start, end) -> {
+               cfg.labelFadeStartBlocks = start;
+               cfg.labelFadeEndBlocks = end;
+               this.composerSave(cfg, comp);
+            },
+            () -> Component.literal(
+               String.format(
+                  Locale.ROOT,
+                  "%.1f → %.1f blocks",
+                  cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F,
+                  cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F
+               )
+            )
+         )
+      );
+      y += 8;
+      y = this.composerAddSectionHeader(y, "Centering");
+      y = this.composerAddControlRow(
+         y, rowH, rowGap, "Always Center X", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistAlwaysCenterHorizontally, v -> {
+            cfg.labelStylistAlwaysCenterHorizontally = v;
+            if (v) {
+               this.composerCenterAllElementKindsX(cfg, comp);
+            }
+            this.composerSave(cfg, comp);
+            this.composerComputeElementRects(cfg, comp);
+         })
+      );
+      return this.composerAddControlRow(
+         y, rowH, rowGap, "Center When Done", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistCenterWhenDone, v -> {
+            cfg.labelStylistCenterWhenDone = v;
+            this.composerSave(cfg, comp);
+         })
+      );
    }
 
    private int composerAddPreviewColorControls(int y, int rowH, int rowGap) {

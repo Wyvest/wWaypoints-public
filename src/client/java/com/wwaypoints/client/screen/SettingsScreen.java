@@ -225,7 +225,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private boolean templatesContextMenuOpen;
    private int templatesContextMenuX;
    private int templatesContextMenuY;
-   private final List<SettingsScreen.TemplatesContextAction> templatesContextMenuActions = new ArrayList<>();
+   private final List<TemplatesContextAction> templatesContextMenuActions = new ArrayList<>();
    private boolean templatesDragActive;
    private boolean templatesDragMoved;
    private int templatesDragStartIdx;
@@ -402,7 +402,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private final Map<AbstractWidget, Boolean> composerPropsScrollDesiredVisible = new IdentityHashMap<>();
    private final Map<AbstractWidget, Boolean> composerPropsScrollDesiredActive = new IdentityHashMap<>();
    private final List<SettingsScreen.RowText> composerPropRowTexts = new ArrayList<>();
-   private final Map<String, SettingsScreen.ComposerDisclosureState> composerDisclosureStates = new LinkedHashMap<>();
+   private final Map<String, ComposerDisclosureState> composerDisclosureStates = new LinkedHashMap<>();
    private final Map<String, SettingsScreen.ComposerDisclosureClip> composerDisclosureClips = new LinkedHashMap<>();
    private final Map<AbstractWidget, String> composerPropsDisclosureKeyByWidget = new IdentityHashMap<>();
    private final Map<SettingsScreen.RowText, String> composerPropsDisclosureKeyByRow = new IdentityHashMap<>();
@@ -4866,9 +4866,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.templatesContextMenuX = x;
          this.templatesContextMenuY = y;
          this.templatesContextMenuActions.clear();
-         this.templatesContextMenuActions.add(new SettingsScreen.TemplatesContextAction("Rename", false, this::renameSelectedTemplate));
-         this.templatesContextMenuActions.add(new SettingsScreen.TemplatesContextAction("Edit", false, this::editSelectedTemplateGroup));
-         this.templatesContextMenuActions.add(new SettingsScreen.TemplatesContextAction("Delete", true, this::deleteSelectedTemplate));
+         this.templatesContextMenuActions.add(new TemplatesContextAction("Rename", false, this::renameSelectedTemplate));
+         this.templatesContextMenuActions.add(new TemplatesContextAction("Edit", false, this::editSelectedTemplateGroup));
+         this.templatesContextMenuActions.add(new TemplatesContextAction("Delete", true, this::deleteSelectedTemplate));
       }
    }
 
@@ -4880,7 +4880,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private int templatesContextMenuWidth() {
       int width = 0;
 
-      for (SettingsScreen.TemplatesContextAction a : this.templatesContextMenuActions) {
+      for (TemplatesContextAction a : this.templatesContextMenuActions) {
          if (a != null) {
             width = Math.max(width, this.font.width(a.label));
          }
@@ -4980,7 +4980,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int pad = 4;
          int idx = (int)((mouseY - this.templatesContextMenuTop() - pad) / rowH);
          if (idx >= 0 && idx < this.templatesContextMenuActions.size()) {
-            SettingsScreen.TemplatesContextAction action = this.templatesContextMenuActions.get(idx);
+            TemplatesContextAction action = this.templatesContextMenuActions.get(idx);
             if (action != null && action.action != null) {
                action.action.run();
             }
@@ -5007,7 +5007,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int rowY = menuY + pad;
 
          for (int i = 0; i < this.templatesContextMenuActions.size(); i++) {
-            SettingsScreen.TemplatesContextAction action = this.templatesContextMenuActions.get(i);
+            TemplatesContextAction action = this.templatesContextMenuActions.get(i);
             boolean hovered = mouseX >= menuX && mouseX <= menuX + width && mouseY >= rowY && mouseY <= rowY + rowH;
             if (hovered) {
                guiGraphics.fill(menuX + 1, rowY, menuX + width - 1, rowY + rowH, 709663487);
@@ -7086,9 +7086,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (key == null || key.isBlank()) {
          return expanded ? 1.0F : 0.0F;
       }
-      SettingsScreen.ComposerDisclosureState state = this.composerDisclosureStates.get(key);
+      ComposerDisclosureState state = this.composerDisclosureStates.get(key);
       if (state == null) {
-         state = new SettingsScreen.ComposerDisclosureState(expanded ? 1.0F : 0.0F);
+         state = new ComposerDisclosureState(expanded ? 1.0F : 0.0F);
          this.composerDisclosureStates.put(key, state);
       } else if (!state.active && state.targetExpanded != expanded) {
          state.progress = expanded ? 1.0F : 0.0F;
@@ -7104,9 +7104,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          return;
       }
       if (!UiAnimations.enabled()) {
-         SettingsScreen.ComposerDisclosureState state = this.composerDisclosureStates.get(key);
+         ComposerDisclosureState state = this.composerDisclosureStates.get(key);
          if (state == null) {
-            state = new SettingsScreen.ComposerDisclosureState(expanded ? 1.0F : 0.0F);
+            state = new ComposerDisclosureState(expanded ? 1.0F : 0.0F);
             this.composerDisclosureStates.put(key, state);
          }
          state.progress = expanded ? 1.0F : 0.0F;
@@ -7117,10 +7117,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          return;
       }
       long now = System.currentTimeMillis();
-      SettingsScreen.ComposerDisclosureState state = this.composerDisclosureStates.get(key);
+      ComposerDisclosureState state = this.composerDisclosureStates.get(key);
       float current = state != null ? state.current(now) : (expanded ? 0.0F : 1.0F);
       if (state == null) {
-         state = new SettingsScreen.ComposerDisclosureState(current);
+         state = new ComposerDisclosureState(current);
          this.composerDisclosureStates.put(key, state);
       }
       state.startProgress = current;
@@ -7137,7 +7137,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
       if (!UiAnimations.enabled()) {
          boolean changed = false;
-         for (SettingsScreen.ComposerDisclosureState state : this.composerDisclosureStates.values()) {
+         for (ComposerDisclosureState state : this.composerDisclosureStates.values()) {
             if (state.active) {
                state.progress = state.targetProgress;
                state.startProgress = state.targetProgress;
@@ -7149,14 +7149,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
       long now = System.currentTimeMillis();
       boolean changed = false;
-      for (SettingsScreen.ComposerDisclosureState state : this.composerDisclosureStates.values()) {
+      for (ComposerDisclosureState state : this.composerDisclosureStates.values()) {
          if (state.active) {
             float before = state.progress;
             state.progress = state.current(now);
             if (Math.abs(before - state.progress) > 0.001F) {
                changed = true;
             }
-            if (now - state.startMs >= SettingsScreen.ComposerDisclosureState.DURATION_MS) {
+            if (now - state.startMs >= ComposerDisclosureState.DURATION_MS) {
                state.progress = state.targetProgress;
                state.active = false;
                changed = true;
@@ -12665,33 +12665,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    @Environment(EnvType.CLIENT)
-   private static final class ComposerDisclosureState {
-      static final long DURATION_MS = 220L;
-      float progress;
-      float startProgress;
-      float targetProgress;
-      boolean targetExpanded;
-      long startMs;
-      boolean active;
-
-      private ComposerDisclosureState(float progress) {
-         this.progress = Mth.clamp(progress, 0.0F, 1.0F);
-         this.startProgress = this.progress;
-         this.targetProgress = this.progress;
-         this.targetExpanded = this.progress >= 0.5F;
-      }
-
-      private float current(long now) {
-         if (!this.active) {
-            return this.progress;
-         }
-         float t = (float)Math.max(0L, now - this.startMs) / DURATION_MS;
-         float eased = SettingsScreen.easeInOutCubic(t);
-         return Mth.lerp(eased, this.startProgress, this.targetProgress);
-      }
-   }
-
-   @Environment(EnvType.CLIENT)
    private record ComposerDisclosureClip(int startY, int fullBottom, int animatedBottom) {
    }
 
@@ -12756,19 +12729,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    @Environment(EnvType.CLIENT)
    private record TabStripRow(String label, SettingsScreen.Page target, int subTab, int x, int y, int w, int h) {
-   }
-
-   @Environment(EnvType.CLIENT)
-   private static final class TemplatesContextAction {
-      private final String label;
-      private final boolean destructive;
-      private final Runnable action;
-
-      private TemplatesContextAction(String label, boolean destructive, Runnable action) {
-         this.label = label;
-         this.destructive = destructive;
-         this.action = action;
-      }
    }
 
    @Environment(EnvType.CLIENT)

@@ -4550,24 +4550,6 @@ private long lastDirtyAtMs;
 		showStatusToast("Skipped " + count + " overlapping waypoint" + (count == 1 ? "" : "s") + ".");
 	}
 
-	private static final class ClipboardImportBatch {
-		final java.util.List<Waypoint> newWaypoints;
-		final java.util.Map<String, com.wwaypoints.client.ClumpData> newClumps;
-		final java.util.Map<String, GroupData> newGroups;
-		final java.util.Map<String, FolderData> newFolders;
-		final java.util.Map<String, String> idMap = new java.util.HashMap<>();
-		final java.util.Map<String, Waypoint> newWaypointById = new java.util.HashMap<>();
-		final java.util.List<Waypoint> imported = new java.util.ArrayList<>();
-		int skippedOverlapCount;
-
-		ClipboardImportBatch(com.wwaypoints.client.WaypointManager manager) {
-			newWaypoints = new java.util.ArrayList<>(manager.getInternal());
-			newClumps = new java.util.HashMap<>(manager.getClumpsByIdInternal());
-			newGroups = new java.util.HashMap<>(manager.getGroupsByIdInternal());
-			newFolders = new java.util.HashMap<>(manager.getFoldersByIdInternal());
-		}
-	}
-
 	private static Waypoint copyWaypointWithNewId(Waypoint src, String newId) {
 		if (src == null || newId == null || newId.isBlank()) {
 			return null;
@@ -6129,43 +6111,6 @@ private long lastDirtyAtMs;
 		updateActionButtons();
 	}
 
-	private static final class SingleDropContext {
-		final ListEntry dragged;
-		final ListEntry target;
-		final Waypoint draggedWaypoint;
-		final Waypoint targetWaypoint;
-		final String draggedGroupId;
-		final String draggedFolderId;
-		final String targetGroupId;
-		final String targetFolderId;
-		final String targetTopId;
-		final boolean forceRoot;
-
-		SingleDropContext(
-			ListEntry dragged,
-			ListEntry target,
-			Waypoint draggedWaypoint,
-			Waypoint targetWaypoint,
-			String draggedGroupId,
-			String draggedFolderId,
-			String targetGroupId,
-			String targetFolderId,
-			String targetTopId,
-			boolean forceRoot
-		) {
-			this.dragged = dragged;
-			this.target = target;
-			this.draggedWaypoint = draggedWaypoint;
-			this.targetWaypoint = targetWaypoint;
-			this.draggedGroupId = draggedGroupId;
-			this.draggedFolderId = draggedFolderId;
-			this.targetGroupId = targetGroupId;
-			this.targetFolderId = targetFolderId;
-			this.targetTopId = targetTopId;
-			this.forceRoot = forceRoot;
-		}
-	}
-
 	private List<ListEntry> getMultiDragEntriesInListOrder() {
 		if (dragSelectionOrderedIds.isEmpty()) {
 			if (multiSelectedIds.size() <= 1) {
@@ -6441,9 +6386,6 @@ private long lastDirtyAtMs;
 				anchorId = id;
 			}
 		}
-	}
-
-	private record MultiDropTarget(String groupId, String folderId, String topId, boolean forceRoot) {
 	}
 
 	private WaypointMenuNavigation.Entry parentNavigationEntry() {
@@ -10907,36 +10849,6 @@ private long lastDirtyAtMs;
 			y += groupCollapseDistanceSlider.getHeight() + Math.max(6, gap);
 		}
 		return y;
-	}
-
-	private record DetailsLayoutMetrics(
-		int labelX,
-		int labelW,
-		int blockX,
-		int blockW,
-		int gap,
-		int rowInset,
-		int rowGap,
-		int labelActionButtonW,
-		int blockBrowseButtonW,
-		int blockPreviewW,
-		int commonDropdownW,
-		boolean wideEditor,
-		boolean commonBulkEditor,
-		boolean folderLikeColorEditor
-	) {
-	}
-
-	private static final class DetailsLayoutCursor {
-		int labelY;
-		int blockY;
-		boolean colorRowPlaced;
-
-		DetailsLayoutCursor(int labelY, int blockY, boolean colorRowPlaced) {
-			this.labelY = labelY;
-			this.blockY = blockY;
-			this.colorRowPlaced = colorRowPlaced;
-		}
 	}
 
 	private void updateDetailsScrollPositions() {

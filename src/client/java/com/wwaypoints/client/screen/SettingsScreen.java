@@ -2961,39 +2961,12 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private static String normalizedSearchQuery(String query) {
-      return query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-   }
-
-   private static String normalizedSearchText(String value) {
-      if (value == null) {
-         return "";
-      } else {
-         String lower = value.toLowerCase(Locale.ROOT);
-         StringBuilder sb = new StringBuilder(lower.length());
-         boolean lastSpace = true;
-
-         for (int i = 0; i < lower.length(); i++) {
-            char c = lower.charAt(i);
-            if (Character.isLetterOrDigit(c)) {
-               sb.append(c);
-               lastSpace = false;
-            } else if (!lastSpace) {
-               sb.append(' ');
-               lastSpace = true;
-            }
-         }
-
-         return sb.toString().trim();
-      }
-   }
-
    private boolean isSearchActive() {
-      return !normalizedSearchQuery(this.settingsSearchQuery).isEmpty();
+      return !SettingsSearchUtil.normalizeQuery(this.settingsSearchQuery).isEmpty();
    }
 
    private static String normalizedSettingKey(SettingsScreen.Page page, String section, String label) {
-      return normalizedSearchText((page != null ? page.label : "") + " " + (section != null ? section : "") + " " + (label != null ? label : ""));
+      return SettingsSearchUtil.settingKey(page != null ? page.label : "", section, label);
    }
 
    private boolean matchesSearchRow(String label, String description) {
@@ -3003,7 +2976,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          return this.activeSearchResultKeys.contains(normalizedSettingKey(this.searchBuildPage, this.currentSectionHeader, label));
       } else {
          SettingsScreen.SearchEntry entry = new SettingsScreen.SearchEntry(this.searchBuildPage, this.currentSectionHeader, label, description, 0);
-         String normalizedQuery = normalizedSearchText(this.settingsSearchQuery);
+         String normalizedQuery = SettingsSearchUtil.normalizeText(this.settingsSearchQuery);
          return normalizedQuery.isEmpty() ? true : this.searchScore(entry, normalizedQuery, normalizedQuery.split("\\s+")) > Integer.MIN_VALUE;
       }
    }
@@ -3196,7 +3169,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private String inferredSearchKeywords(SettingsScreen.Page page, String section, String label, String description) {
-      String text = normalizedSearchText(
+      String text = SettingsSearchUtil.normalizeText(
          (page != null ? page.label : "") + " " + (section != null ? section : "") + " " + (label != null ? label : "") + " " + (description != null ? description : "")
       );
       StringBuilder keywords = new StringBuilder();
@@ -3276,11 +3249,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (entry == null) {
          return Integer.MIN_VALUE;
       } else {
-         String label = normalizedSearchText(entry.label());
-         String description = normalizedSearchText(entry.description());
-         String section = normalizedSearchText(entry.section());
-         String pageName = entry.page() != null ? normalizedSearchText(entry.page().label) : "";
-         String keywords = normalizedSearchText(entry.keywords());
+         String label = SettingsSearchUtil.normalizeText(entry.label());
+         String description = SettingsSearchUtil.normalizeText(entry.description());
+         String section = SettingsSearchUtil.normalizeText(entry.section());
+         String pageName = entry.page() != null ? SettingsSearchUtil.normalizeText(entry.page().label) : "";
+         String keywords = SettingsSearchUtil.normalizeText(entry.keywords());
          String whole = (label + " " + section + " " + pageName + " " + description + " " + keywords).trim();
          if (whole.isEmpty()) {
             return Integer.MIN_VALUE;
@@ -3352,7 +3325,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private List<SettingsScreen.SearchResult> currentSearchResults() {
-      String normalizedQuery = normalizedSearchText(this.settingsSearchQuery);
+      String normalizedQuery = SettingsSearchUtil.normalizeText(this.settingsSearchQuery);
       if (normalizedQuery.isEmpty()) {
          this.cachedSearchResults = List.of();
          return this.cachedSearchResults;
@@ -3933,7 +3906,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       String previousPendingSearchSectionHeader = this.pendingSearchSectionHeader;
       String previousCurrentSectionHeader = this.currentSectionHeader;
       LinkedHashSet<SettingsScreen.Page> searchPages = new LinkedHashSet<>();
-      String normalizedQuery = normalizedSearchText(this.settingsSearchQuery);
+      String normalizedQuery = SettingsSearchUtil.normalizeText(this.settingsSearchQuery);
       int directLimit = normalizedQuery.length() <= 1 ? 5 : 8;
       int actionLimit = normalizedQuery.length() <= 1 ? 2 : 4;
       int actionCount = 0;

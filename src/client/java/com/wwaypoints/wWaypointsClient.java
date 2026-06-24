@@ -30,6 +30,7 @@ import com.wwaypoints.client.DeathWaypointService;
 import com.wwaypoints.client.HopliteAutoPickService;
 import com.wwaypoints.client.HopliteSupplyDropService;
 import com.wwaypoints.client.HopliteWaypointStyle;
+import com.wwaypoints.client.ServerTransferService;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
@@ -87,8 +88,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static String currentWorldId = "default";
 	private static String currentDimensionId = "minecraft:overworld";
 	private static String activeDimensionId = "minecraft:overworld";
-	private static String sessionInitialRemoteAddress;
-	private static String sessionActiveRemoteAddress;
 	private static boolean menuDimensionOverrideActive;
 	private static ModConfig config;
 	private static KeyMapping createWaypointKey;
@@ -102,6 +101,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
 	
 	public static final WaypointManager waypointManager = new WaypointManager();
+	private static final ServerTransferService serverTransferService = new ServerTransferService();
 
 	public static boolean isSystemDeathsFolder(Waypoint waypoint) {
 		return SystemFolderService.isDeathsFolder(waypoint);
@@ -782,8 +782,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static void handleWorldJoin(Minecraft client) {
 		String resolvedWorldId = WorldContextResolver.worldId(client);
 		String legacyWorldId = WorldContextResolver.legacyWorldId(client);
-		sessionInitialRemoteAddress = WorldContextResolver.remoteAddressKey(client);
-		sessionActiveRemoteAddress = sessionInitialRemoteAddress;
+		serverTransferService.onWorldJoin(client);
 		currentWorldId = resolvedWorldId;
 		currentDimensionId = resolveDimensionId(client);
 		activeDimensionId = currentDimensionId;
@@ -848,8 +847,7 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void handleWorldDisconnect() {
 		saveWaypoints();
-		sessionInitialRemoteAddress = null;
-		sessionActiveRemoteAddress = null;
+		serverTransferService.onWorldDisconnect();
 		resetDeathTracking();
 		WaypointStorage.clearActiveLocation();
 	}
@@ -1378,40 +1376,11 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void tickServerTransferDetection(Minecraft client) {
-		if (client == null || client.player == null || client.level == null || client.getCurrentServer() == null) {
-			return;
-		}
-		if (sessionInitialRemoteAddress == null || sessionInitialRemoteAddress.isBlank()) {
-			return;
-		}
-		String liveRemote = WorldContextResolver.remoteAddressKey(client);
-		if (liveRemote == null || liveRemote.isBlank()) {
-			return;
-		}
-		if (liveRemote.equals(sessionActiveRemoteAddress)) {
-			return;
-		}
-
-		sessionActiveRemoteAddress = liveRemote;
-		if (liveRemote.equals(sessionInitialRemoteAddress)) {
-			return;
-		}
-
-		String transferWorldId = resolveTransferredServerWorldId(client, liveRemote);
+		String transferWorldId = serverTransferService.detectTransferredWorldId(client, currentWorldId);
 		if (transferWorldId == null || transferWorldId.isBlank() || transferWorldId.equals(currentWorldId)) {
 			return;
 		}
 		switchServerBackendWorld(client, transferWorldId);
-	}
-
-	private static String resolveTransferredServerWorldId(Minecraft client, String liveRemote) {
-		String base = WorldContextResolver.worldId(client);
-		String hash = ModPaths.shortHash(liveRemote);
-		String remote = ModPaths.sanitizeForFilename(liveRemote);
-		if (remote.length() > 48) {
-			remote = remote.substring(0, 48);
-		}
-		return ModPaths.sanitizeForFilename(base + "__transfer_" + remote + "_" + hash);
 	}
 
 	private static void switchServerBackendWorld(Minecraft client, String nextWorldId) {

@@ -5140,8 +5140,7 @@ private long lastDirtyAtMs;
 		if (entry == null) {
 			return false;
 		}
-		int rightLimit = listLeft + listWidth - 28;
-		return mouseX <= rightLimit;
+		return WaypointListRules.isDragStartAllowed(mouseX, listLeft, listWidth);
 	}
 
 	private double clampListScroll(double value, int contentHeight) {
@@ -5149,15 +5148,7 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean isDragOutOfContainer(double mouseX, int indent, boolean inContainer) {
-		if (!inContainer) {
-			return false;
-		}
-		if (indent <= 0) {
-			return false;
-		}
-		int boundaryIndent = Math.max(0, indent - 1);
-		int boundaryX = listLeft + listInnerPadding + boundaryIndent * 14 + 4;
-		return mouseX < boundaryX;
+		return WaypointListRules.isDragOutOfContainer(mouseX, listLeft, listInnerPadding, indent, inContainer);
 	}
 
 	private boolean isMouseInContainerMoveIntoZone(ListEntry entry, double mouseX) {

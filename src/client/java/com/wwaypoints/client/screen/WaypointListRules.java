@@ -241,6 +241,23 @@ final class WaypointListRules {
 		return w > 0 && h > 0 && mouseX >= x && mouseX <= (x + w) && mouseY >= y && mouseY <= (y + h);
 	}
 
+	static boolean isDragStartAllowed(double mouseX, int listLeft, int listWidth) {
+		int rightLimit = listLeft + listWidth - 28;
+		return mouseX <= rightLimit;
+	}
+
+	static boolean isDragOutOfContainer(double mouseX, int listLeft, int listInnerPadding, int indent, boolean inContainer) {
+		if (!inContainer) {
+			return false;
+		}
+		if (indent <= 0) {
+			return false;
+		}
+		int boundaryIndent = Math.max(0, indent - 1);
+		int boundaryX = listLeft + listInnerPadding + boundaryIndent * 14 + 4;
+		return mouseX < boundaryX;
+	}
+
 	static boolean canTeleportWithCurrentPlayer(LocalPlayer player) {
 		if (player == null) {
 			return false;

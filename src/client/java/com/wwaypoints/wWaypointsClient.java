@@ -2,7 +2,7 @@ package com.wwaypoints;
 
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.screen.WaypointListScreen;
-import com.wwaypoints.client.screen.WaypointListScreen.CreatePreset;
+import com.wwaypoints.client.screen.WaypointCreatePreset;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.FolderData;
@@ -1042,7 +1042,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			if (mc2 == null) {
 				return;
 			}
-			CreatePreset preset = new CreatePreset("Chat waypoint", x, y, z, yAsHint);
+			WaypointCreatePreset preset = new WaypointCreatePreset("Chat waypoint", x, y, z, yAsHint);
 			mc2.setScreen(new WaypointListScreen(null, null, preset));
 		});
 	}

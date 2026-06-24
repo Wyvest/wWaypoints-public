@@ -66,8 +66,6 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class WaypointListScreen extends Screen implements PresetLibraryScreen.PresetLibraryParent {
-	public record CreatePreset(String name, int x, Integer y, int z, boolean yAsHint) {}
-
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
 	private static final String DEFAULT_BLOCK_ICON_ID = WaypointIcons.DEFAULT_BLOCK_ICON_ID;
@@ -124,7 +122,7 @@ public class WaypointListScreen extends Screen implements PresetLibraryScreen.Pr
 	private String passiveSelectedId;
 	private final String initialSelectedId;
 	private final BlockPos initialCreatePos;
-	private final CreatePreset initialCreatePreset;
+	private final WaypointCreatePreset initialCreatePreset;
 	private SelectedSnapshot selectedSnapshot;
 private boolean dirty;
 private boolean createDraftTouched;
@@ -436,7 +434,7 @@ private long lastDirtyAtMs;
 		this(initialSelectedId, initialCreatePos, null);
 	}
 
-	public WaypointListScreen(String initialSelectedId, BlockPos initialCreatePos, CreatePreset initialCreatePreset) {
+	public WaypointListScreen(String initialSelectedId, BlockPos initialCreatePos, WaypointCreatePreset initialCreatePreset) {
 		super(Component.literal("wWaypoints"));
 		this.initialSelectedId = initialSelectedId;
 		this.initialCreatePos = initialCreatePos;
@@ -6046,7 +6044,7 @@ private long lastDirtyAtMs;
 		applyCreateCoordHints(pos);
 	}
 
-	private void enterCreateModeFromPreset(CreatePreset preset) {
+	private void enterCreateModeFromPreset(WaypointCreatePreset preset) {
 		enterCreateMode(false);
 		if (preset == null) {
 			return;

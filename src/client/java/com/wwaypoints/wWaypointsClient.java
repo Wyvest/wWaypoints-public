@@ -27,6 +27,7 @@ import com.wwaypoints.client.WaypointMenuContextStore;
 import com.wwaypoints.client.WaypointDefaultsService;
 import com.wwaypoints.client.WorldBlockIconService;
 import com.wwaypoints.client.DeathWaypointService;
+import com.wwaypoints.client.HopliteAutoPickService;
 import com.wwaypoints.client.HopliteWaypointStyle;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
@@ -60,9 +61,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.world.entity.player.Player;
@@ -129,22 +127,6 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private record InteractionPos(BlockPos pos, boolean targeted) {}
 	private record QuickCreateContainer(String folderId, String groupId) {}
-
-	private static final boolean AUTO_PICK_INCLUDES_START = true;
-	private static final long AUTO_PICK_UPDATE_WINDOW_MS = 250L;
-	private static final int AUTO_PICK_COLOR_BROWN = 0x8B5A2B;
-	private static final String AUTO_PICK_CIVID = "trapper_pickaxe";
-	private static final String AUTO_PICK_NAME_PREFIX = "AutoPick x";
-	private static final String AUTO_PICK_WAYPOINT_ICON_ID = WaypointIcons.AUTOPICK_ICON_ID;
-	private static final String AUTO_PICK_WAYPOINT_ICON_ID_LEGACY = "minecraft:wooden_pickaxe";
-	private static final int AUTO_PICK_BLOCKS_MIN = 1;
-	private static final int AUTO_PICK_BLOCKS_MAX = 64;
-
-	private static String lastAutoPickWaypointId;
-	private static long lastAutoPickCreatedAtMs;
-	private static final int AUTO_PICK_CLOSE_CONFIRM_TICKS = 6;
-	private static final long AUTO_PICK_CLOSE_FADE_MS = 220L;
-	private static final java.util.HashMap<String, AutoPickArrivalState> AUTO_PICK_ARRIVAL_BY_ID = new java.util.HashMap<>();
 
 	private static boolean quickWaypointDown;
 	private static long quickWaypointPressedAtMs;
@@ -342,7 +324,7 @@ public class wWaypointsClient implements ClientModInitializer {
 						mc.player.displayClientMessage(Component.literal("wWaypoints: Block is already occupied by a waypoint."), true);
 						return 0;
 					}
-					Waypoint created = waypointManager.createWaypoint(pos, "AutoPick Test", AUTO_PICK_COLOR_BROWN, autoPickIconId(), false, Waypoint.Type.NORMAL);
+					Waypoint created = waypointManager.createWaypoint(pos, "AutoPick Test", HopliteAutoPickService.WAYPOINT_COLOR, HopliteAutoPickService.waypointIconId(), false, Waypoint.Type.NORMAL);
 					created.setAutoPickWaypoint(true);
 					applyHopliteAppearance(created, getConfig().hopliteAutoPickAppearance);
 					created.setDeleteOnArrivalOverride(false);
@@ -1115,96 +1097,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void tickAutoPickWaypoints(Minecraft client) {
-		if (client == null || client.player == null || client.level == null) {
-			AUTO_PICK_ARRIVAL_BY_ID.clear();
-			return;
-		}
-		ModConfig cfg = getConfig();
-		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoPickCreatesWaypoint) {
-			AUTO_PICK_ARRIVAL_BY_ID.clear();
-			return;
-		}
-		List<Waypoint> internal = waypointManager.getInternal();
-		if (internal.isEmpty()) {
-			AUTO_PICK_ARRIVAL_BY_ID.clear();
-			return;
-		}
-
-		long gameTick = client.level.getGameTime();
-		long nowMs = System.currentTimeMillis();
-		double px = client.player.getX();
-		double py = client.player.getY();
-		double pz = client.player.getZ();
-
-		boolean changed = false;
-		for (int i = internal.size() - 1; i >= 0; i--) {
-			Waypoint wp = internal.get(i);
-			if (!isAutoPickWaypoint(wp)) {
-				continue;
-			}
-			String id = wp.getId();
-			boolean deleteOnArrival = wp.hasDeleteOnArrivalOverride() ? wp.isDeleteOnArrival() : hopliteAutoPickDeleteOnArrivalDefault();
-			if (!deleteOnArrival) {
-				AUTO_PICK_ARRIVAL_BY_ID.remove(id);
-				continue;
-			}
-			AutoPickArrivalState state = AUTO_PICK_ARRIVAL_BY_ID.get(id);
-			if (state == null) {
-				state = new AutoPickArrivalState();
-				AUTO_PICK_ARRIVAL_BY_ID.put(id, state);
-			}
-			state.lastSeenGameTick = gameTick;
-
-			double wx = wp.getX() + 0.5;
-			double wy = wp.getY() + 0.5;
-			double wz = wp.getZ() + 0.5;
-			double dx = wx - px;
-			double dy = wy - py;
-			double dz = wz - pz;
-			double distSq = dx * dx + dy * dy + dz * dz;
-
-			double closeDist = resolveDeleteOnArrivalFadeEndBlocks(wp, cfg);
-			double closeDistSq = closeDist * closeDist;
-			double hystDistSq = (closeDist * 1.2) * (closeDist * 1.2);
-
-			if (distSq <= closeDistSq) {
-				if (state.insideTicks == 0) {
-					state.fadeStartAtMs = nowMs;
-				}
-				if (state.insideTicks < AUTO_PICK_CLOSE_CONFIRM_TICKS + 8) {
-					state.insideTicks++;
-				}
-				if (state.insideTicks >= AUTO_PICK_CLOSE_CONFIRM_TICKS) {
-					waypointManager.removeWaypoint(wp);
-					AUTO_PICK_ARRIVAL_BY_ID.remove(id);
-					changed = true;
-				}
-				continue;
-			}
-
-			if (distSq <= hystDistSq && state.insideTicks > 0) {
-				state.insideTicks = Math.max(0, state.insideTicks - 1);
-				if (state.insideTicks == 0) {
-					state.fadeStartAtMs = 0L;
-				}
-				continue;
-			}
-
-			state.insideTicks = 0;
-			state.fadeStartAtMs = 0L;
-		}
-
-		for (java.util.Iterator<java.util.Map.Entry<String, AutoPickArrivalState>> it = AUTO_PICK_ARRIVAL_BY_ID.entrySet().iterator(); it.hasNext(); ) {
-			java.util.Map.Entry<String, AutoPickArrivalState> e = it.next();
-			AutoPickArrivalState st = e.getValue();
-			if (st == null || st.lastSeenGameTick != gameTick) {
-				it.remove();
-			}
-		}
-
-		if (changed) {
-			saveWaypoints();
-		}
+		HopliteAutoPickService.tickArrivalCleanup(client, waypointManager, getConfig(), wWaypointsClient::saveWaypoints, wp -> resolveDeleteOnArrivalFadeEndBlocks(wp, getConfig()));
 	}
 
 	private static void maybeCreateDeathWaypointOnDeath(Minecraft client) {
@@ -1486,8 +1379,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean hopliteAutoPickDeleteOnArrivalDefault() {
-		ModConfig cfg = getConfig();
-		return cfg == null || cfg.hopliteAutoPickDeleteOnArrivalDefault == null || cfg.hopliteAutoPickDeleteOnArrivalDefault;
+		return HopliteAutoPickService.deleteOnArrivalDefault(getConfig());
 	}
 
 	private static void tickServerTransferDetection(Minecraft client) {
@@ -2059,73 +1951,10 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void handleAutoPickUse(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult providedHit) {
-		if (player == null) {
-			return;
-		}
-		ModConfig cfg = getConfig();
-		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoPickCreatesWaypoint) {
-			return;
-		}
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.level == null) {
-			return;
-		}
-
-		ItemStack stack = findAutoPickStack(player);
-		if (stack == null || stack.isEmpty()) {
-			return;
-		}
-
-		net.minecraft.world.phys.HitResult hr = mc.hitResult;
-		net.minecraft.world.phys.BlockHitResult hit = (hr instanceof net.minecraft.world.phys.BlockHitResult bhr) ? bhr : providedHit;
-		if (hit == null || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
-			return;
-		}
-
-		int blocks = readAutoPickBlocks(stack);
-		if (blocks <= 0) {
-			return;
-		}
-		BlockPos start = hit.getBlockPos();
-		// BlockHitResult#getDirection is the clicked face; Auto Pick mines INTO the block (opposite direction).
-		net.minecraft.core.Direction side = hit.getDirection().getOpposite();
-		int dist = AUTO_PICK_INCLUDES_START ? Math.max(0, blocks - 1) : blocks;
-		BlockPos end = start.relative(side, dist);
-
-		String name = AUTO_PICK_NAME_PREFIX + blocks;
-		String iconId = autoPickIconId();
-
-		long now = System.currentTimeMillis();
-		String updateId = (now - lastAutoPickCreatedAtMs) <= AUTO_PICK_UPDATE_WINDOW_MS ? lastAutoPickWaypointId : null;
-		Waypoint existing = updateId != null ? waypointManager.getById(updateId) : null;
-		if (existing != null && existing.getType() == Waypoint.Type.NORMAL) {
-			if (waypointManager.hasNormalAt(end, existing.getId())) {
-				return;
-			}
-			existing.setPosition(end);
-			existing.setName(name);
-			existing.setAutoPickWaypoint(true);
-			if (!existing.hasDeleteOnArrivalOverride()) {
-				existing.setDeleteOnArrivalOverride(hopliteAutoPickDeleteOnArrivalDefault());
-			}
-			applyHopliteAppearance(existing, getConfig().hopliteAutoPickAppearance);
+		HopliteAutoPickService.handleUse(player, providedHit, waypointManager, getConfig(), () -> {
 			syncHopliteFolderInManager(waypointManager, true);
 			saveWaypoints();
-			lastAutoPickCreatedAtMs = now;
-			return;
-		}
-
-		if (waypointManager.isOccupied(end)) {
-			return;
-		}
-		Waypoint created = waypointManager.createWaypoint(end, name, AUTO_PICK_COLOR_BROWN, iconId, false, Waypoint.Type.NORMAL);
-		created.setAutoPickWaypoint(true);
-		created.setDeleteOnArrivalOverride(hopliteAutoPickDeleteOnArrivalDefault());
-		applyHopliteAppearance(created, getConfig().hopliteAutoPickAppearance);
-		syncHopliteFolderInManager(waypointManager, true);
-		saveWaypoints();
-		lastAutoPickWaypointId = created.getId();
-		lastAutoPickCreatedAtMs = now;
+		});
 	}
 
 	private static void applyHopliteAppearance(Waypoint waypoint, ModConfig.HopliteAppearance appearance) {
@@ -2133,43 +1962,11 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static boolean isAutoPickWaypoint(Waypoint waypoint) {
-		if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) {
-			return false;
-		}
-		if (waypoint.isAutoPickWaypoint()) {
-			return true;
-		}
-		String name = waypoint.getName();
-		if (name == null || !name.startsWith(AUTO_PICK_NAME_PREFIX)) {
-			return false;
-		}
-		if ((waypoint.getColor() & 0xFFFFFF) != AUTO_PICK_COLOR_BROWN) {
-			return false;
-		}
-		String iconId = waypoint.getIconId();
-		return iconId != null && (iconId.equals(AUTO_PICK_WAYPOINT_ICON_ID) || iconId.equals(AUTO_PICK_WAYPOINT_ICON_ID_LEGACY));
+		return HopliteAutoPickService.isWaypoint(waypoint);
 	}
 
 	public static float autoPickArrivalAlphaMul(Waypoint waypoint) {
-		if (!isAutoPickWaypoint(waypoint)) {
-			return 1.0f;
-		}
-		AutoPickArrivalState st = AUTO_PICK_ARRIVAL_BY_ID.get(waypoint.getId());
-		if (st == null || st.fadeStartAtMs <= 0L) {
-			return 1.0f;
-		}
-		long elapsedMs = System.currentTimeMillis() - st.fadeStartAtMs;
-		if (elapsedMs <= 0L) {
-			return 1.0f;
-		}
-		float t = 1.0f - (elapsedMs / (float) Math.max(1L, AUTO_PICK_CLOSE_FADE_MS));
-		return Mth.clamp(t, 0.0f, 1.0f);
-	}
-
-	private static final class AutoPickArrivalState {
-		int insideTicks;
-		long fadeStartAtMs;
-		long lastSeenGameTick;
+		return HopliteAutoPickService.arrivalAlphaMul(waypoint);
 	}
 
 	private static void resetQuickWaypointHoldState() {
@@ -2785,69 +2582,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (quickWaypointPaintDirty) {
 			saveWaypoints();
 		}
-	}
-
-	private static ItemStack findAutoPickStack(net.minecraft.world.entity.player.Player player) {
-		if (player == null) return ItemStack.EMPTY;
-		ItemStack main = player.getMainHandItem();
-		if (isAutoPickStack(main)) {
-			return main;
-		}
-		ItemStack off = player.getOffhandItem();
-		if (isAutoPickStack(off)) {
-			return off;
-		}
-		return ItemStack.EMPTY;
-	}
-
-	private static boolean isAutoPickStack(ItemStack stack) {
-		if (stack == null || stack.isEmpty()) {
-			return false;
-		}
-		try {
-			var cd = stack.getComponents().get(DataComponents.CUSTOM_DATA);
-			if (cd == null || cd.isEmpty()) {
-				return false;
-			}
-			CompoundTag tag = cd.copyTag();
-			if (tag == null || tag.isEmpty()) {
-				return false;
-			}
-			CompoundTag pbv = tag.getCompoundOrEmpty("PublicBukkitValues");
-			if (pbv.isEmpty()) {
-				return false;
-			}
-			String civid = pbv.getStringOr("hoplite:civid", "");
-			return AUTO_PICK_CIVID.equals(civid);
-		} catch (Throwable ignored) {
-			return false;
-		}
-	}
-
-	private static int readAutoPickBlocks(ItemStack stack) {
-		try {
-			var cd = stack.getComponents().get(DataComponents.CUSTOM_DATA);
-			if (cd == null || cd.isEmpty()) return 0;
-			CompoundTag tag = cd.copyTag();
-			if (tag == null || tag.isEmpty()) return 0;
-			CompoundTag pbv = tag.getCompoundOrEmpty("PublicBukkitValues");
-			if (pbv.isEmpty()) return 0;
-			String key = "hoplite:trapper_pickaxe_blocks";
-			int v = pbv.getIntOr(key, 0);
-			if (v <= 0) {
-				String s = pbv.getStringOr(key, "");
-				v = s != null && !s.isBlank() ? Integer.parseInt(s.trim()) : 0;
-			}
-			if (v < AUTO_PICK_BLOCKS_MIN) v = AUTO_PICK_BLOCKS_MIN;
-			if (v > AUTO_PICK_BLOCKS_MAX) v = AUTO_PICK_BLOCKS_MAX;
-			return v;
-		} catch (Throwable ignored) {
-			return 0;
-		}
-	}
-
-	private static String autoPickIconId() {
-		return AUTO_PICK_WAYPOINT_ICON_ID;
 	}
 
 	private static void sendChat(Component message) {

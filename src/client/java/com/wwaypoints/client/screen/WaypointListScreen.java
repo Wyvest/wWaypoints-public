@@ -18,6 +18,7 @@ import com.wwaypoints.client.WaypointMenuNavigation;
 	import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
+import com.wwaypoints.client.WaypointLabelPresetService;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.CustomIcons;
@@ -609,29 +610,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void applyDefaultLabelPreset(Waypoint waypoint, ModConfig.TypeDefaults defaults) {
-		if (waypoint == null || defaults == null) {
-			return;
-		}
-		if (waypoint.getType() == Waypoint.Type.FOLDER) {
-			waypoint.clearSourcePresetId();
-			waypoint.clearLabelComposition();
-			waypoint.clearLabelGlobals();
-			return;
-		}
-		String presetId = defaults.defaultLabelPresetId;
-		if (LabelPresetStore.repairDefaultPresetId(defaults, LabelPresetStore.defaultPresetId(), false)) {
-			presetId = defaults.defaultLabelPresetId;
-			wWaypointsClient.saveConfig();
-		}
-		if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {
-			return;
-		}
-		waypoint.setSourcePresetId(presetId);
-		LabelPreset preset = LabelPresetStore.findById(presetId);
-		waypoint.setLabelComposition(preset != null ? LabelCompositions.deepCopy(preset.composition) : null);
-		waypoint.clearLabelGlobals();
-		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-		waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
+		WaypointLabelPresetService.applyDefaultLabelPreset(waypoint, defaults, wWaypointsClient::saveConfig);
 	}
 
 	private void loadFoldedGroupsForCurrentContext() {

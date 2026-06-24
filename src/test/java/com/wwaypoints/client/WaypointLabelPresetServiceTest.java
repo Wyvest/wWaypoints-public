@@ -1,0 +1,76 @@
+package com.wwaypoints.client;
+
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
+import net.minecraft.core.BlockPos;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class WaypointLabelPresetServiceTest {
+	@TempDir
+	Path gameDir;
+
+	@BeforeEach
+	void setUp() {
+		ModPaths.setGameDirOverrideForTests(gameDir);
+		LabelPresetStore.resetForTests();
+	}
+
+	@AfterEach
+	void tearDown() {
+		LabelPresetStore.resetForTests();
+		ModPaths.setGameDirOverrideForTests(null);
+	}
+
+	@Test
+	void applyDefaultLabelPresetRepairsMissingDefaultAndAppliesPresetStyle() {
+		LabelPresetStore.ensureLoaded();
+		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
+		defaults.defaultLabelPresetId = "missing";
+		Waypoint waypoint = waypoint(Waypoint.Type.NORMAL);
+		AtomicInteger saves = new AtomicInteger();
+
+		assertTrue(WaypointLabelPresetService.applyDefaultLabelPreset(waypoint, defaults, saves::incrementAndGet));
+
+		assertEquals(1, saves.get());
+		assertFalse(defaults.defaultLabelPresetId.isBlank());
+		assertEquals(defaults.defaultLabelPresetId, waypoint.getSourcePresetId());
+		assertEquals(Waypoint.LabelType.STYLIST, waypoint.getLabelType());
+		assertEquals(Waypoint.DisplayMode.BOTH, waypoint.getDisplayMode());
+		assertNotNull(waypoint.getLabelComposition());
+		assertNull(waypoint.getLabelGlobals());
+
+		LabelPreset preset = LabelPresetStore.findById(defaults.defaultLabelPresetId);
+		assertNotNull(preset);
+		assertNotSame(preset.composition, waypoint.getLabelComposition());
+	}
+
+	@Test
+	void folderClearsPresetBackedStyleWithoutSaving() {
+		Waypoint folder = waypoint(Waypoint.Type.FOLDER);
+		folder.setSourcePresetId("preset");
+		folder.setLabelComposition(new LabelComposition());
+		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
+		defaults.defaultLabelPresetId = "preset";
+		AtomicInteger saves = new AtomicInteger();
+
+		assertFalse(WaypointLabelPresetService.applyDefaultLabelPreset(folder, defaults, saves::incrementAndGet));
+
+		assertEquals(0, saves.get());
+		assertFalse(folder.hasSourcePresetId());
+		assertNull(folder.getLabelComposition());
+		assertNull(folder.getLabelGlobals());
+	}
+
+	private static Waypoint waypoint(Waypoint.Type type) {
+		return new Waypoint("id", BlockPos.ZERO, "Waypoint", 0xFFFFFF, "minecraft:stone", false, type);
+	}
+}

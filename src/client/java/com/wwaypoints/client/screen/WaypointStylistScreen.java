@@ -1055,7 +1055,7 @@ public final class WaypointStylistScreen extends Screen {
 		@Override
 		protected void updateMessage() {
 			float got = getter != null ? getter.get() : Float.NaN;
-			float knob = Float.isFinite(got) ? clamp(got, min, max) : min;
+			float knob = Float.isFinite(got) ? Mth.clamp(got, min, max) : min;
 			this.value = (knob - min) / Math.max(0.0001f, (max - min));
 			this.setMessage(label.apply(got));
 		}
@@ -1064,13 +1064,9 @@ public final class WaypointStylistScreen extends Screen {
 		protected void applyValue() {
 			float raw = (float) (min + (max - min) * this.value);
 			float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
-			float clamped = clamp(stepped, min, max);
+			float clamped = Mth.clamp(stepped, min, max);
 			setter.accept(clamped);
 			updateMessage();
-		}
-
-		private static float clamp(float v, float min, float max) {
-			return Math.max(min, Math.min(max, v));
 		}
 
 		@Override
@@ -1116,7 +1112,7 @@ public final class WaypointStylistScreen extends Screen {
 								next = raw;
 							} else {
 								float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
-								next = clamp(stepped, min, max);
+								next = Mth.clamp(stepped, min, max);
 							}
 							setter.accept(next);
 							updateMessage();

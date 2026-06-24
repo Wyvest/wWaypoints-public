@@ -10,6 +10,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -182,7 +183,7 @@ public class DebugLabelsScreen extends Screen {
 		mouseY = mouseY / screenScale;
 		if (isMouseOverPanel(mouseX, mouseY)) {
 			double maxScroll = Math.max(0.0, contentHeight - (panelBottom - panelTop - 10));
-			scrollY = clamp(scrollY - deltaY * 12.0, 0.0, maxScroll);
+			scrollY = Mth.clamp(scrollY - deltaY * 12.0, 0.0, maxScroll);
 			updateScrollPositions();
 			return true;
 		}
@@ -363,10 +364,6 @@ public class DebugLabelsScreen extends Screen {
 		return out;
 	}
 
-	private static double clamp(double value, double min, double max) {
-		return Math.max(min, Math.min(max, value));
-	}
-
 	private static Component debugLabelsLabel() {
 		return onOffLabel("Debug Labels", wWaypointsClient.getConfig().debugLabels);
 	}
@@ -488,7 +485,7 @@ public class DebugLabelsScreen extends Screen {
 			this.max = max;
 			this.step = step;
 			this.label = label;
-			float v = clamp(getter.get(), min, max);
+			float v = Mth.clamp(getter.get(), min, max);
 			this.value = (v - min) / Math.max(0.0001f, (max - min));
 			updateMessage();
 		}
@@ -497,7 +494,7 @@ public class DebugLabelsScreen extends Screen {
 		protected void updateMessage() {
 			float raw = (float) (min + (max - min) * this.value);
 			float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
-			stepped = clamp(stepped, min, max);
+			stepped = Mth.clamp(stepped, min, max);
 			this.setMessage(label.apply(stepped));
 		}
 
@@ -505,12 +502,8 @@ public class DebugLabelsScreen extends Screen {
 		protected void applyValue() {
 			float raw = (float) (min + (max - min) * this.value);
 			float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
-			stepped = clamp(stepped, min, max);
+			stepped = Mth.clamp(stepped, min, max);
 			setter.accept(stepped);
-		}
-
-		private static float clamp(float v, float min, float max) {
-			return Math.max(min, Math.min(max, v));
 		}
 
 		@Override
@@ -552,7 +545,7 @@ public class DebugLabelsScreen extends Screen {
 								return "Invalid number.";
 							}
 							float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
-							float clamped = clamp(stepped, min, max);
+							float clamped = Mth.clamp(stepped, min, max);
 							if (setter != null) {
 								setter.accept(clamped);
 							}

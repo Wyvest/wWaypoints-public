@@ -287,8 +287,7 @@ public final class UiDropdown<T> extends AbstractWidget {
 		}
 
 		int visible = menuVisibleRows(menu);
-		int maxRow = Math.max(0, owner.values.size() - visible);
-		int next = Mth.clamp(menu.scrollRow - (int) Math.signum(deltaY), 0, maxRow);
+		int next = UiListViewport.scrollRowByWheel(menu.scrollRow, deltaY, owner.values.size(), visible);
 		setOpenMenu(new OpenMenu<>(owner, menu.x, menu.y, menu.w, menu.rowH, next), false);
 		return true;
 	}

@@ -10163,12 +10163,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int trackX = this.composerPropsPanelX + this.composerPropsPanelW + 2;
          int trackY = this.composerPropsScrollTop;
          int trackH = viewportH;
-         int thumbH = Math.max(18, Math.round((float)viewportH / Math.max(1, contentH) * trackH));
-         int maxThumbY = Math.max(trackY, trackY + trackH - thumbH);
-         int thumbY = trackY + (int)Math.round(this.composerPropsScroll / Math.max(1.0, contentH - viewportH) * Math.max(0, trackH - thumbH));
-         thumbY = Mth.clamp(thumbY, trackY, maxThumbY);
+         UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY, trackH, viewportH, contentH, this.composerPropsScroll, 18);
          g.fill(trackX, trackY, trackX + 2, trackY + trackH, 0x30303030);
-         g.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xAA4C9AFF);
+         if (thumb != null) {
+            g.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xAA4C9AFF);
+         }
       }
    }
 

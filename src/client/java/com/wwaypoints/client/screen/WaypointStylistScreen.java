@@ -516,7 +516,7 @@ public final class WaypointStylistScreen extends Screen {
 			int viewportH = leftScrollBottom - leftScrollTop;
 			int contentH = Math.max(0, leftScrollContentBottom - leftScrollTop);
 			double maxScroll = Math.max(0.0, contentH - viewportH);
-			leftScroll = Mth.clamp(leftScroll - deltaY * 12.0, 0.0, maxScroll);
+			leftScroll = UiListViewport.scrollPixelsByWheel(leftScroll, deltaY, 12.0, maxScroll);
 			updateLeftScrollPositions();
 			return true;
 		}

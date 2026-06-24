@@ -12,6 +12,7 @@ import com.google.common.collect.Multimap;
 	import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointClipboard;
 import com.wwaypoints.client.WaypointClipboardSelectionService;
+import com.wwaypoints.client.WaypointCoordinateClipboardParser;
 import com.wwaypoints.client.WaypointColors;
 import com.wwaypoints.client.WaypointMenuNavigation;
 	import com.wwaypoints.client.WaypointStorage;
@@ -202,7 +203,6 @@ private long lastDirtyAtMs;
 	private static final int CONTEXT_ACTION_ORANGE = 0xFFFFB14C;
 	private static final int CONTEXT_ACTION_RED = 0xFFFF6B6B;
 	private static final Component SLIDER_RIGHT_CLICK_HINT = Component.literal("Right click to set value.");
-	private static final java.util.regex.Pattern COORDS_TRIPLE = java.util.regex.Pattern.compile("([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)\\s*[ ,/|;]+\\s*([+-]?\\d+)");
 	private UiDropdown<DimensionOption> dimensionButton;
 	private DimensionOption menuDimension;
 	private WaypointMenuNavigation.State navState;
@@ -4150,22 +4150,6 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private static String sanitizeCoordPasteNamePrefix(String prefixRaw) {
-		if (prefixRaw == null) {
-			return "";
-		}
-		String t = prefixRaw.trim();
-		while (!t.isEmpty()) {
-			char c = t.charAt(t.length() - 1);
-			if (c == '(' || c == '[' || c == '{' || c == ':' || c == ',' || c == '-' || c == '–' || c == '—') {
-				t = t.substring(0, t.length() - 1).trim();
-				continue;
-			}
-			break;
-		}
-		return t;
-	}
-
 	private boolean tryPasteCoordsIntoCreateDraftFromClipboard() {
 		if (this.minecraft == null || selected != null) {
 			return false;
@@ -4183,43 +4167,18 @@ private long lastDirtyAtMs;
 		} catch (Exception e) {
 			return false;
 		}
-		if (text == null) {
+		WaypointCoordinateClipboardParser.Parsed parsed = WaypointCoordinateClipboardParser.parse(text);
+		if (parsed == null) {
 			return false;
 		}
-		String raw = text.trim();
-		if (raw.isEmpty()) {
-			return false;
-		}
-		char first = raw.charAt(0);
-		if (first == '{' || first == '[') {
-			return false;
-		}
-
-		var m = COORDS_TRIPLE.matcher(raw);
-		if (!m.find()) {
-			return false;
-		}
-
-		int x;
-		int y;
-		int z;
-		try {
-			x = Integer.parseInt(m.group(1));
-			y = Integer.parseInt(m.group(2));
-			z = Integer.parseInt(m.group(3));
-		} catch (NumberFormatException e) {
-			return false;
-		}
-
-		BlockPos newPos = new BlockPos(x, y, z);
+		BlockPos newPos = parsed.position();
 		Waypoint occupied = wWaypointsClient.waypointManager.getWaypointAt(newPos);
 		if (occupied != null && occupied.getId() != null) {
 			showStatusToast("That location already has a waypoint.");
 			return true;
 		}
 
-		String prefix = raw.substring(0, m.start());
-		String nameCandidate = sanitizeCoordPasteNamePrefix(prefix);
+		String nameCandidate = parsed.namePrefix();
 		if (nameCandidate.isEmpty()) {
 			nameCandidate = "Pasted Waypoint";
 		}
@@ -4257,43 +4216,18 @@ private long lastDirtyAtMs;
 		} catch (Exception e) {
 			return false;
 		}
-		if (text == null) {
+		WaypointCoordinateClipboardParser.Parsed parsed = WaypointCoordinateClipboardParser.parse(text);
+		if (parsed == null) {
 			return false;
 		}
-		String raw = text.trim();
-		if (raw.isEmpty()) {
-			return false;
-		}
-		char first = raw.charAt(0);
-		if (first == '{' || first == '[') {
-			return false;
-		}
-
-		var m = COORDS_TRIPLE.matcher(raw);
-		if (!m.find()) {
-			return false;
-		}
-
-		int x;
-		int y;
-		int z;
-		try {
-			x = Integer.parseInt(m.group(1));
-			y = Integer.parseInt(m.group(2));
-			z = Integer.parseInt(m.group(3));
-		} catch (NumberFormatException e) {
-			return false;
-		}
-
-		BlockPos newPos = new BlockPos(x, y, z);
+		BlockPos newPos = parsed.position();
 		Waypoint occupied = wWaypointsClient.waypointManager.getWaypointAt(newPos);
 		if (occupied != null && occupied.getId() != null && !occupied.getId().equals(selected.getId())) {
 			showStatusToast("That location already has a waypoint.");
 			return true;
 		}
 
-		String prefix = raw.substring(0, m.start());
-		String nameCandidate = sanitizeCoordPasteNamePrefix(prefix);
+		String nameCandidate = parsed.namePrefix();
 		String priorName = selected.getName() != null ? selected.getName().trim() : "";
 		boolean changeName = !nameCandidate.isEmpty() && !nameCandidate.equals(priorName);
 		boolean changePos = !newPos.equals(selected.getPosition());

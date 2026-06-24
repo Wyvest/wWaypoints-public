@@ -22,6 +22,7 @@ import com.wwaypoints.client.WaypointTemplateService;
 import com.wwaypoints.client.SystemFolderService;
 import com.wwaypoints.client.WaypointColorService;
 import com.wwaypoints.client.WaypointMenuContextStore;
+import com.wwaypoints.client.WaypointDefaultsService;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -2211,125 +2212,15 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) {
-		if (waypoint == null) {
-			return;
-		}
-		if (waypoint.getType() == Waypoint.Type.FOLDER) {
-			waypoint.clearSourcePresetId();
-			waypoint.clearLabelComposition();
-			waypoint.clearLabelGlobals();
-			return;
-		}
-		ModConfig cfg = getConfig();
-		ModConfig.TypeDefaults defaults = null;
-		if (cfg != null) {
-			defaults = cfg.singleWaypointDefaults;
-		}
-		if (defaults == null) {
-			defaults = new ModConfig.TypeDefaults();
-		}
-
-		Waypoint.DisplayMode dm = defaults.hiddenLabel ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
-		waypoint.setDisplayMode(dm);
-
-		boolean useLabelStylistDefaults = cfg != null && defaults != null && !defaults.overrideLabelStylist;
-		Waypoint.LabelType stylistLt = (cfg != null && cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE)
-			? cfg.defaultLabelType
-			: Waypoint.LabelType.INITIAL;
-
-		Waypoint.LabelType lt = useLabelStylistDefaults
-			? stylistLt
-			: ((defaults.labelType != null && defaults.labelType != Waypoint.LabelType.NONE) ? defaults.labelType : Waypoint.LabelType.INITIAL);
-		if (dm.includesLabel()) {
-			waypoint.setLabelType(lt);
-		} else {
-			waypoint.setLabelType(lt);
-		}
-
-		String name = waypoint.getName();
-		if (name == null || name.isBlank()) {
-			String def = cfg != null ? cfg.labelTextDefaultName : "";
-			if (def != null && !def.isBlank()) {
-				waypoint.setName(def);
-			}
-		}
-
-		if (useLabelStylistDefaults) {
-			waypoint.clearShowDistanceOverride();
-		} else {
-			waypoint.setShowDistanceOverride(defaults.showDistance);
-		}
-		waypoint.setRenderThroughWallsOverride(defaults.blockThroughWalls);
-		if (defaults.outlineOpacityPercent >= 0) waypoint.setOutlineOpacityPercentOverride(defaults.outlineOpacityPercent);
-		if (defaults.fillOpacityPercent >= 0) waypoint.setFillOpacityPercentOverride(defaults.fillOpacityPercent);
-		if (defaults.outlineThickness != null && Float.isFinite(defaults.outlineThickness)) {
-			waypoint.setOutlineThicknessOverride(defaults.outlineThickness);
-		}
-		if (useLabelStylistDefaults) {
-			waypoint.clearIconScaleOverride();
-		} else if (defaults.iconScale != null && Float.isFinite(defaults.iconScale)) {
-			waypoint.setIconScaleOverride(defaults.iconScale);
-		} else {
-			waypoint.clearIconScaleOverride();
-		}
-
-		if (waypoint.getType() != Waypoint.Type.GROUP) {
-			if (defaults.overrideLabelStylist
-				&& defaults.labelFadeStartBlocks != null
-				&& defaults.labelFadeEndBlocks != null
-				&& Float.isFinite(defaults.labelFadeStartBlocks)
-				&& Float.isFinite(defaults.labelFadeEndBlocks)) {
-				float start = Math.max(0.0f, defaults.labelFadeStartBlocks);
-				float end = Math.max(0.0f, defaults.labelFadeEndBlocks);
-				if (start < end) {
-					float tmp = start;
-					start = end;
-					end = tmp;
-				}
-				waypoint.setLabelFadeRangeOverride(start, end);
-			} else {
-				waypoint.clearLabelFadeRangeOverride();
-			}
-		}
-
-		ModConfig.DefaultColorRule rule = defaults.colorRule != null ? defaults.colorRule : ModConfig.DefaultColorRule.RANDOM;
-		if (rule == ModConfig.DefaultColorRule.FIXED) {
-			waypoint.setColor(defaults.fixedColorRgb);
-		} else if (rule == ModConfig.DefaultColorRule.RANDOM) {
-			waypoint.setColor(pickNewWaypointColor(waypoint.getType()));
-		}
-
-		if (waypoint.getType() == Waypoint.Type.CLUMP && cfg != null) {
-			waypointManager.setClumpOpen(waypoint.getId(), cfg.clumpEditDefault);
-		}
-
-		if (waypoint.getLabelType() == Waypoint.LabelType.ICON) {
-			Waypoint.IconLabelMode mode = cfg != null && cfg.defaultIconLabelMode != null ? cfg.defaultIconLabelMode : Waypoint.IconLabelMode.BLOCK;
-			waypoint.setIconLabelMode(mode);
-		}
-		if (pos != null) {
-			String worldIconId = iconIdForWorldBlock(pos);
-			if (worldIconId != null && !worldIconId.isBlank()) {
-				waypoint.setIconId(worldIconId);
-			}
-		}
-		String presetId = defaults.defaultLabelPresetId;
-		if (presetId == null || presetId.isBlank()
-			|| com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) == null) {
-			presetId = com.wwaypoints.client.label.preset.LabelPresetStore.defaultPresetId();
-			defaults.defaultLabelPresetId = presetId != null ? presetId : "";
-			saveConfig();
-		}
-		if (presetId != null && !presetId.isBlank()
-			&& com.wwaypoints.client.label.preset.LabelPresetStore.findById(presetId) != null
-			&& waypoint.getType() != Waypoint.Type.FOLDER) {
-			boolean blockRender = com.wwaypoints.client.label.preset.LabelPresetStore.blockRenderForPresetId(presetId);
-			waypoint.setSourcePresetId(presetId);
-			waypoint.clearLabelComposition();
-			waypoint.clearLabelGlobals();
-			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-			waypoint.setDisplayMode(defaults.hiddenLabel ? Waypoint.DisplayMode.BLOCK_ONLY : (blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY));
-		}
+		WaypointDefaultsService.applyDefaultsToNewWaypoint(
+			pos,
+			waypoint,
+			getConfig(),
+			waypointManager,
+			wWaypointsClient::iconIdForWorldBlock,
+			(ignoredPos, target) -> target.setColor(pickNewWaypointColor(target.getType())),
+			wWaypointsClient::saveConfig
+		);
 	}
 
 	private static int resolveVanillaSneakOrder() {

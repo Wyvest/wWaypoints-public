@@ -8,7 +8,6 @@ import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.ConfigStorage;
-import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.label.compose.AngleVisibility;
 import com.wwaypoints.client.label.compose.DistanceElement;
@@ -25,10 +24,6 @@ import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.importers.xaero.XaeroImportScreen;
 import com.wwaypoints.render.LabelCompositionRenderer;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
-import java.awt.EventQueue;
-import java.awt.FileDialog;
-import java.awt.Frame;
-import java.awt.GraphicsEnvironment;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -46,8 +41,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.Map.Entry;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
@@ -57,8 +50,6 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
-import javax.swing.JFileChooser;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 // net.minecraft.client.Options unused
@@ -86,11 +77,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 // InputConstants.Key (InputConstants.Key is nested)
 // InputConstants.Type (InputConstants.Type is nested)
-import org.lwjgl.PointerBuffer;
 import org.lwjgl.glfw.GLFW;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 @Environment(EnvType.CLIENT)
 public class SettingsScreen extends Screen implements PresetLibraryScreen.PresetLibraryParent {
@@ -113,7 +100,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private SettingsScreen.Page page = SettingsScreen.Page.GENERAL;
    private Component statusMessage;
    private long statusMessageUntilMs;
-   private static volatile Path lastNativeDialogDir;
    private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
    private final List<SettingsScreen.Header> headers = new ArrayList<>();
    private final List<RowText> rowTexts = new ArrayList<>();
@@ -11808,14 +11794,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.showStatus(Component.literal("Opening save dialog..."), ChatFormatting.GRAY);
          Minecraft mc = this.minecraft;
          new Thread(() -> {
-            syncLastNativeDialogDirFromConfig();
-            Path chosen = openSettingsFileDialog("Export wWaypoints settings", 1, SettingsFileUtil.suggestedSettingsFileName(Minecraft.getInstance()));
+            SettingsFileDialogService.syncLastNativeDialogDirFromConfig();
+            Path chosen = SettingsFileDialogService.openSettingsFileDialog("Export wWaypoints settings", 1, SettingsFileUtil.suggestedSettingsFileName(Minecraft.getInstance()));
             mc.execute(() -> {
                if (chosen == null) {
                   this.showStatus(Component.literal("Save canceled."), ChatFormatting.GRAY);
                } else {
                   Path out = SettingsFileUtil.ensureExtension(chosen, ".wsettings");
-                  persistLastImportExportDir(out);
+                  SettingsFileDialogService.persistLastImportExportDir(out);
 
                   try {
                      Path parent = out.toAbsolutePath().getParent();
@@ -11839,8 +11825,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.showStatus(Component.literal("Opening open dialog..."), ChatFormatting.GRAY);
          Minecraft mc = this.minecraft;
          new Thread(() -> {
-            syncLastNativeDialogDirFromConfig();
-            Path chosen = openSettingsFileDialog("Import wWaypoints settings", 0, null);
+            SettingsFileDialogService.syncLastNativeDialogDirFromConfig();
+            Path chosen = SettingsFileDialogService.openSettingsFileDialog("Import wWaypoints settings", 0, null);
             if (chosen == null) {
                mc.execute(() -> this.showStatus(Component.literal("Open canceled."), ChatFormatting.GRAY));
             } else {
@@ -11861,7 +11847,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
                ModConfig imported = importedTemp;
                mc.execute(() -> {
-                  persistLastImportExportDir(chosen);
+                  SettingsFileDialogService.persistLastImportExportDir(chosen);
                   if (imported == null) {
                      this.showStatus(Component.literal("Invalid .wsettings file."), ChatFormatting.RED);
                   } else {
@@ -11872,242 +11858,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                });
             }
          }, "wwaypoints-settings-import-dialog").start();
-      }
-   }
-
-   private static Path openSettingsFileDialog(String title, int mode, String defaultFile) {
-      FileDialogPick tiny = openTinySettingsFileDialog(title, mode, defaultFile);
-      if (tiny.isPicked()) {
-         return tiny.path();
-      } else if (tiny.isCanceled()) {
-         return null;
-      } else {
-         FileDialogPick awt = openAwtSettingsFileDialog(title, mode, defaultFile);
-         if (awt.isPicked()) {
-            return awt.path();
-         } else {
-            return awt.isCanceled() ? null : openSwingSettingsFileDialog(title, mode, defaultFile);
-         }
-      }
-   }
-
-   private static FileDialogPick openTinySettingsFileDialog(String title, int mode, String defaultFile) {
-      try {
-         String initialDir = null;
-         Path initial = lastNativeDialogDir;
-         if (initial == null) {
-            try {
-               initial = ModPaths.baseDir();
-            } catch (Exception var15) {
-            }
-         }
-
-         if (initial != null) {
-            initialDir = initial.toAbsolutePath().toString();
-         }
-
-         String[] patterns = new String[]{"*.wsettings"};
-         String filterDesc = "wWaypoints settings (*.wsettings)";
-         MemoryStack stack = MemoryStack.stackPush();
-
-         String chosen;
-         try {
-            PointerBuffer filterPatterns = stack.mallocPointer(patterns.length);
-
-            for (String p : patterns) {
-               if (p != null && !p.isBlank()) {
-                  filterPatterns.put(MemoryUtil.memAddress(stack.UTF8(p)));
-               }
-            }
-
-            filterPatterns.flip();
-            if (mode == 1) {
-               String suggested = defaultFile != null && !defaultFile.isBlank() ? defaultFile : "wwaypoints-settings.wsettings";
-               if (!suggested.toLowerCase(Locale.ROOT).endsWith(".wsettings")) {
-                  suggested = suggested + ".wsettings";
-               }
-
-               String defaultPath = initialDir != null ? Path.of(initialDir).resolve(suggested).toString() : suggested;
-               chosen = TinyFileDialogs.tinyfd_saveFileDialog(title, defaultPath, filterPatterns, filterDesc);
-            } else {
-               chosen = TinyFileDialogs.tinyfd_openFileDialog(title, initialDir, filterPatterns, filterDesc, false);
-            }
-         } catch (Throwable var16) {
-            if (stack != null) {
-               try {
-                  stack.close();
-               } catch (Throwable var14) {
-                  var16.addSuppressed(var14);
-               }
-            }
-
-            throw var16;
-         }
-
-         if (stack != null) {
-            stack.close();
-         }
-
-         if (chosen != null && !chosen.isBlank()) {
-            Path picked = Path.of(chosen);
-            Path parent = picked.toAbsolutePath().getParent();
-            if (parent != null) {
-               lastNativeDialogDir = parent;
-            }
-
-            return FileDialogPick.picked(picked);
-         } else {
-            return FileDialogPick.canceled();
-         }
-      } catch (Throwable var17) {
-         return FileDialogPick.failed();
-      }
-   }
-
-   private static FileDialogPick openAwtSettingsFileDialog(String title, int mode, String defaultFile) {
-      AtomicReference<Path> chosen = new AtomicReference<>(null);
-      AtomicBoolean canceled = new AtomicBoolean(false);
-
-      try {
-         if (GraphicsEnvironment.isHeadless()) {
-            return FileDialogPick.failed();
-         }
-
-         EventQueue.invokeAndWait(() -> {
-            Frame owner = new Frame();
-            owner.setUndecorated(true);
-            owner.setAlwaysOnTop(true);
-
-            try {
-               owner.setVisible(true);
-               owner.toFront();
-               owner.requestFocus();
-            } catch (Exception var22) {
-            }
-
-            FileDialog dialog = new FileDialog(owner, title, mode);
-
-            try {
-               dialog.setAlwaysOnTop(true);
-               dialog.setModal(true);
-               Path initialDir = lastNativeDialogDir;
-               if (initialDir != null) {
-                  dialog.setDirectory(initialDir.toAbsolutePath().toString());
-               }
-
-               if (defaultFile != null && !defaultFile.isBlank()) {
-                  dialog.setFile(defaultFile);
-               }
-
-               dialog.setFilenameFilter((dirx, name) -> {
-                  if (mode == 1) {
-                     return true;
-                  } else {
-                     return name == null ? false : name.toLowerCase(Locale.ROOT).endsWith(".wsettings");
-                  }
-               });
-
-               try {
-                  dialog.setLocationRelativeTo(owner);
-               } catch (Exception var21) {
-               }
-
-               dialog.setVisible(true);
-               String file = dialog.getFile();
-               String dir = dialog.getDirectory();
-               if (file == null || dir == null) {
-                  canceled.set(true);
-                  return;
-               }
-
-               Path pickedx = Path.of(dir).resolve(file);
-               chosen.set(pickedx);
-               Path parent = pickedx.toAbsolutePath().getParent();
-               if (parent != null) {
-                  lastNativeDialogDir = parent;
-               }
-            } finally {
-               dialog.dispose();
-
-               try {
-                  owner.dispose();
-               } catch (Exception var20) {
-               }
-            }
-         });
-      } catch (Throwable var6) {
-         return FileDialogPick.failed();
-      }
-
-      Path picked = chosen.get();
-      if (picked != null) {
-         return FileDialogPick.picked(picked);
-      } else {
-         return canceled.get() ? FileDialogPick.canceled() : FileDialogPick.failed();
-      }
-   }
-
-   private static Path openSwingSettingsFileDialog(String title, int mode, String defaultFile) {
-      try {
-         if (GraphicsEnvironment.isHeadless()) {
-            return null;
-         } else {
-            JFileChooser chooser = new JFileChooser();
-            Path initialDir = lastNativeDialogDir;
-            if (initialDir != null) {
-               chooser.setCurrentDirectory(initialDir.toFile());
-            }
-
-            chooser.setDialogTitle(title);
-            chooser.setFileFilter(new FileNameExtensionFilter("wWaypoints settings (*.wsettings)", "wsettings"));
-            if (mode == 1 && defaultFile != null && !defaultFile.isBlank()) {
-               chooser.setSelectedFile(Path.of(defaultFile).toFile());
-            }
-
-            int result = mode == 1 ? chooser.showSaveDialog(null) : chooser.showOpenDialog(null);
-            if (result != 0) {
-               return null;
-            } else {
-               Path picked = chooser.getSelectedFile() != null ? chooser.getSelectedFile().toPath() : null;
-               if (picked == null) {
-                  return null;
-               } else {
-                  Path parent = picked.toAbsolutePath().getParent();
-                  if (parent != null) {
-                     lastNativeDialogDir = parent;
-                  }
-
-                  return picked;
-               }
-            }
-         }
-      } catch (Throwable var8) {
-         return null;
-      }
-   }
-
-   private static void syncLastNativeDialogDirFromConfig() {
-      ModConfig cfg = wWaypointsClient.getConfig();
-      if (cfg != null && cfg.importExportLastFolder != null && !cfg.importExportLastFolder.isBlank()) {
-         try {
-            Path dir = Path.of(cfg.importExportLastFolder);
-            lastNativeDialogDir = dir;
-         } catch (Exception var2) {
-         }
-      }
-   }
-
-   private static void persistLastImportExportDir(Path pickedFile) {
-      if (pickedFile != null) {
-         Path dir = pickedFile.toAbsolutePath().getParent();
-         if (dir != null) {
-            lastNativeDialogDir = dir;
-            ModConfig cfg = wWaypointsClient.getConfig();
-            if (cfg != null) {
-               cfg.importExportLastFolder = dir.toString();
-               wWaypointsClient.saveConfig();
-            }
-         }
       }
    }
 
@@ -12158,16 +11908,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
              }
           }
        }
-   }
-
-   private static String keyName(KeyMapping mapping) {
-      if (mapping == null) {
-         return "?";
-      } else {
-         Component c = mapping.getTranslatedKeyMessage();
-         String s = c != null ? c.getString() : null;
-         return s != null && !s.isBlank() ? s : "?";
-      }
    }
 
    private void renderStylistRowTexts(GuiGraphics guiGraphics) {

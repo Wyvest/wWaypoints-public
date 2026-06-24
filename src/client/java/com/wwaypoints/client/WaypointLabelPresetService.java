@@ -6,6 +6,8 @@ import com.wwaypoints.client.label.preset.LabelPresetStore;
 
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class WaypointLabelPresetService {
 	private WaypointLabelPresetService() {
@@ -66,5 +68,30 @@ public final class WaypointLabelPresetService {
 		String fallback = LabelPresetStore.defaultPresetId();
 		if (fallback != null && !fallback.isBlank()) return fallback;
 		return null;
+	}
+
+	public static List<LabelPreset> visibleLabelPresetChoices() {
+		LabelPresetStore.ensureLoaded();
+		ArrayList<LabelPreset> choices = new ArrayList<>();
+		for (LabelPreset preset : LabelPresetStore.visiblePresets()) {
+			addPresetChoiceIfValid(choices, preset);
+		}
+		return choices;
+	}
+
+	static void addPresetChoiceIfValid(List<LabelPreset> choices, LabelPreset preset) {
+		if (choices == null || preset == null || preset.id == null || preset.id.isBlank()) {
+			return;
+		}
+		String name = preset.name != null ? preset.name.trim() : "";
+		if ("Multiple presets".equalsIgnoreCase(name)) {
+			return;
+		}
+		for (LabelPreset existing : choices) {
+			if (existing != null && preset.id.equals(existing.id)) {
+				return;
+			}
+		}
+		choices.add(preset);
 	}
 }

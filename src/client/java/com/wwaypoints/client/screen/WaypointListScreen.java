@@ -6273,28 +6273,7 @@ private long lastDirtyAtMs;
 	}
 
 	private List<LabelPreset> visibleLabelPresetChoices() {
-		LabelPresetStore.ensureLoaded();
-		ArrayList<LabelPreset> choices = new ArrayList<>();
-		for (LabelPreset preset : LabelPresetStore.visiblePresets()) {
-			addPresetChoiceIfValid(choices, preset);
-		}
-		return choices;
-	}
-
-	private void addPresetChoiceIfValid(List<LabelPreset> choices, LabelPreset preset) {
-		if (choices == null || preset == null || preset.id == null || preset.id.isBlank()) {
-			return;
-		}
-		String name = preset.name != null ? preset.name.trim() : "";
-		if ("Multiple presets".equalsIgnoreCase(name)) {
-			return;
-		}
-		for (LabelPreset existing : choices) {
-			if (existing != null && preset.id.equals(existing.id)) {
-				return;
-			}
-		}
-		choices.add(preset);
+		return WaypointLabelPresetService.visibleLabelPresetChoices();
 	}
 
 	private String currentWaypointStyleStatus() {

@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -106,6 +108,22 @@ class WaypointLabelPresetServiceTest {
 		Waypoint death = waypoint(Waypoint.Type.NORMAL);
 		death.setDeathWaypoint(true);
 		assertNull(WaypointLabelPresetService.effectiveSourcePresetId(death, type -> defaults, wp -> false));
+	}
+
+	@Test
+	void addPresetChoiceIfValidSkipsSyntheticMultipleLabelAndDuplicateIds() {
+		ArrayList<LabelPreset> choices = new ArrayList<>();
+		LabelPreset valid = new LabelPreset("one", "One", null, null, null);
+		LabelPreset duplicate = new LabelPreset("one", "Duplicate", null, null, null);
+		LabelPreset synthetic = new LabelPreset("multi", " Multiple presets ", null, null, null);
+
+		WaypointLabelPresetService.addPresetChoiceIfValid(choices, null);
+		WaypointLabelPresetService.addPresetChoiceIfValid(choices, new LabelPreset("", "Blank", null, null, null));
+		WaypointLabelPresetService.addPresetChoiceIfValid(choices, valid);
+		WaypointLabelPresetService.addPresetChoiceIfValid(choices, duplicate);
+		WaypointLabelPresetService.addPresetChoiceIfValid(choices, synthetic);
+
+		assertEquals(List.of(valid), choices);
 	}
 
 	private static Waypoint waypoint(Waypoint.Type type) {

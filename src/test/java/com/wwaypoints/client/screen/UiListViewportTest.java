@@ -1,0 +1,33 @@
+package com.wwaypoints.client.screen;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class UiListViewportTest {
+	@Test
+	void containsUsesInclusiveListBounds() {
+		assertTrue(UiListViewport.contains(10.0, 20.0, 10, 20, 100, 50));
+		assertTrue(UiListViewport.contains(110.0, 70.0, 10, 20, 100, 50));
+		assertFalse(UiListViewport.contains(110.1, 70.0, 10, 20, 100, 50));
+		assertFalse(UiListViewport.contains(110.0, 70.1, 10, 20, 100, 50));
+	}
+
+	@Test
+	void containsWithExtraTopExtendsOnlyUpward() {
+		assertTrue(UiListViewport.containsWithExtraTop(10.0, 15.0, 10, 20, 100, 50, 5));
+		assertFalse(UiListViewport.containsWithExtraTop(10.0, 14.9, 10, 20, 100, 50, 5));
+		assertTrue(UiListViewport.containsWithExtraTop(110.0, 70.0, 10, 20, 100, 50, 5));
+		assertFalse(UiListViewport.containsWithExtraTop(110.0, 70.1, 10, 20, 100, 50, 5));
+	}
+
+	@Test
+	void clampScrollPreservesExistingMinAndPaddingMax() {
+		assertEquals(0.0, UiListViewport.clampScroll(-1.0, 200, 100, 20));
+		assertEquals(50.0, UiListViewport.clampScroll(50.0, 200, 100, 20));
+		assertEquals(120.0, UiListViewport.clampScroll(500.0, 200, 100, 20));
+		assertEquals(0.0, UiListViewport.clampScroll(50.0, 80, 100, 20));
+	}
+}

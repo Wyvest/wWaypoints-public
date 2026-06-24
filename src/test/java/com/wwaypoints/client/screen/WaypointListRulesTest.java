@@ -69,6 +69,20 @@ class WaypointListRulesTest {
 	}
 
 	@Test
+	void dragStartBoundaryPreservesRightSideControlDeadZone() {
+		assertTrue(WaypointListRules.isDragStartAllowed(171.0, 100, 100));
+		assertFalse(WaypointListRules.isDragStartAllowed(173.0, 100, 100));
+	}
+
+	@Test
+	void dragOutOfContainerUsesIndentBoundary() {
+		assertFalse(WaypointListRules.isDragOutOfContainer(115.0, 100, 8, 2, false));
+		assertFalse(WaypointListRules.isDragOutOfContainer(115.0, 100, 8, 0, true));
+		assertTrue(WaypointListRules.isDragOutOfContainer(125.0, 100, 8, 2, true));
+		assertFalse(WaypointListRules.isDragOutOfContainer(126.0, 100, 8, 2, true));
+	}
+
+	@Test
 	void waypointInitialAndTemplateBaseStayStable() {
 		Waypoint waypoint = new Waypoint("id", new BlockPos(1, 2, 3), " delta", 0x336699, "minecraft:stone", false, Waypoint.Type.NORMAL);
 

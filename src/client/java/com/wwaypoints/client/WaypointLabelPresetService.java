@@ -264,6 +264,49 @@ public final class WaypointLabelPresetService {
 		return iconSourceOrDefault(icon);
 	}
 
+	public static List<IconElement.Source> bulkIconSources(List<Waypoint> bulkSelection, Function<Waypoint, IconElement> iconResolver) {
+		if (bulkSelection == null || bulkSelection.isEmpty()) {
+			return List.of();
+		}
+		ArrayList<IconElement.Source> sources = new ArrayList<>();
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+				continue;
+			}
+			IconElement icon = iconResolver != null ? iconResolver.apply(waypoint) : null;
+			IconElement.Source source = iconSourceOrDefault(icon);
+			if (!sources.contains(source)) {
+				sources.add(source);
+			}
+		}
+		return sources;
+	}
+
+	public static List<Waypoint> bulkIconPreviewTargets(List<Waypoint> bulkSelection) {
+		if (bulkSelection == null || bulkSelection.isEmpty()) {
+			return List.of();
+		}
+		ArrayList<Waypoint> targets = new ArrayList<>();
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint != null && waypoint.getType() != Waypoint.Type.FOLDER) {
+				targets.add(waypoint);
+			}
+		}
+		return targets;
+	}
+
+	public static Waypoint bulkIconPreviewWaypoint(List<Waypoint> targets, long nowMs) {
+		if (targets == null || targets.isEmpty()) {
+			return null;
+		}
+		if (targets.size() == 1) {
+			return targets.get(0);
+		}
+		long bucket = nowMs / 1000L;
+		int index = Math.floorMod((int) bucket, targets.size());
+		return targets.get(index);
+	}
+
 	private static String presetName(LabelPreset preset) {
 		return preset != null && preset.name != null && !preset.name.isBlank() ? preset.name : "Preset";
 	}

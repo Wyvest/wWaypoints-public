@@ -6398,31 +6398,12 @@ private long lastDirtyAtMs;
 		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null) {
 			return List.of();
 		}
-		ArrayList<IconElement.Source> sources = new ArrayList<>();
-		for (Waypoint waypoint : bulkSelection) {
-			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
-				continue;
-			}
-			IconElement icon = effectiveIconElement(waypoint);
-			IconElement.Source source = WaypointLabelPresetService.iconSourceOrDefault(icon);
-			if (!sources.contains(source)) {
-				sources.add(source);
-			}
-		}
-		return sources;
+		return WaypointLabelPresetService.bulkIconSources(bulkSelection, this::effectiveIconElement);
 	}
 
 	private Waypoint currentBulkIconPreviewWaypoint() {
 		List<Waypoint> targets = currentBulkIconPreviewTargets();
-		if (targets.isEmpty()) {
-			return null;
-		}
-		if (targets.size() == 1) {
-			return targets.get(0);
-		}
-		long bucket = System.currentTimeMillis() / 1000L;
-		int index = Math.floorMod((int) bucket, targets.size());
-		return targets.get(index);
+		return WaypointLabelPresetService.bulkIconPreviewWaypoint(targets, System.currentTimeMillis());
 	}
 
 	private List<Waypoint> currentBulkIconPreviewTargets() {
@@ -6430,13 +6411,7 @@ private long lastDirtyAtMs;
 		if (bulkSelection.isEmpty() || currentBulkEditCollection() == null) {
 			return List.of();
 		}
-		ArrayList<Waypoint> targets = new ArrayList<>();
-		for (Waypoint waypoint : bulkSelection) {
-			if (waypoint != null && waypoint.getType() != Waypoint.Type.FOLDER) {
-				targets.add(waypoint);
-			}
-		}
-		return targets;
+		return WaypointLabelPresetService.bulkIconPreviewTargets(bulkSelection);
 	}
 
 	private List<String> pinnedBlockIconValues() {

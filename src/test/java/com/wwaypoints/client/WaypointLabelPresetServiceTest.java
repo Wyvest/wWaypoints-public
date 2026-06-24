@@ -299,6 +299,39 @@ class WaypointLabelPresetServiceTest {
 		assertEquals(IconElement.Source.FIRST_LETTER, WaypointLabelPresetService.currentQuickIconSource(null, null, null));
 	}
 
+	@Test
+	void bulkIconSourcesDeduplicatesAndSkipsFolders() {
+		Waypoint first = waypoint(Waypoint.Type.NORMAL);
+		Waypoint second = waypoint(Waypoint.Type.NORMAL);
+		Waypoint folder = waypoint(Waypoint.Type.FOLDER);
+		IconElement block = new IconElement();
+		block.source = IconElement.Source.BLOCK;
+		IconElement letter = new IconElement();
+		letter.source = IconElement.Source.FIRST_LETTER;
+
+		List<IconElement.Source> sources = WaypointLabelPresetService.bulkIconSources(
+			List.of(first, second, folder),
+			wp -> wp == first ? block : letter
+		);
+
+		assertEquals(List.of(IconElement.Source.BLOCK, IconElement.Source.FIRST_LETTER), sources);
+		assertTrue(WaypointLabelPresetService.bulkIconSources(null, wp -> block).isEmpty());
+	}
+
+	@Test
+	void bulkIconPreviewTargetsSkipFoldersAndPreviewRotatesBySecond() {
+		Waypoint first = waypoint(Waypoint.Type.NORMAL);
+		Waypoint second = waypoint(Waypoint.Type.NORMAL);
+		Waypoint folder = waypoint(Waypoint.Type.FOLDER);
+		List<Waypoint> targets = WaypointLabelPresetService.bulkIconPreviewTargets(List.of(folder, first, second));
+
+		assertEquals(List.of(first, second), targets);
+		assertEquals(first, WaypointLabelPresetService.bulkIconPreviewWaypoint(targets, 0L));
+		assertEquals(second, WaypointLabelPresetService.bulkIconPreviewWaypoint(targets, 1000L));
+		assertEquals(first, WaypointLabelPresetService.bulkIconPreviewWaypoint(targets, 2000L));
+		assertNull(WaypointLabelPresetService.bulkIconPreviewWaypoint(List.of(), 0L));
+	}
+
 	private static Waypoint waypoint(Waypoint.Type type) {
 		return new Waypoint("id", BlockPos.ZERO, "Waypoint", 0xFFFFFF, "minecraft:stone", false, type);
 	}

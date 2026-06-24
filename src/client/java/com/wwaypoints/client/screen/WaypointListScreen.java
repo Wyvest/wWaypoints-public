@@ -29,8 +29,6 @@ import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import com.wwaypoints.wWaypointsClient;
-import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphics;
@@ -3471,7 +3469,7 @@ private long lastDirtyAtMs;
 			}
 		}
 		Waypoint waypoint = entry.waypoint;
-		boolean shift = isShiftDown();
+		boolean shift = UiInputUtil.isShiftDown();
 		if (shift) {
 			if (waypoint != null) {
 				if (isWaypointSelected(waypoint)) {
@@ -3545,7 +3543,7 @@ private long lastDirtyAtMs;
 	private void startMarqueeSelection(double mouseX, double mouseY) {
 		marqueeActive = true;
 		marqueeDragging = false;
-		marqueeAdditive = isShiftDown();
+		marqueeAdditive = UiInputUtil.isShiftDown();
 		marqueeStartX = (int) mouseX;
 		marqueeStartY = (int) mouseY;
 		marqueeEndX = marqueeStartX;
@@ -3653,16 +3651,6 @@ private long lastDirtyAtMs;
 
 	private boolean canAddToMultiSelection(Waypoint candidate) {
 		return candidate != null;
-	}
-
-
-	private boolean isShiftDown() {
-		if (this.minecraft == null) {
-			return false;
-		}
-		Window window = this.minecraft.getWindow();
-		return InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT)
-			|| InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
 	}
 
 	private UiDropdown<MultiAction> buildMultiActionButton(List<MultiAction> actions) {
@@ -9471,7 +9459,7 @@ private long lastDirtyAtMs;
 				pendingListBlankClick = false;
 				clearTextInputFocus();
 				boolean startDrag = onListEntryClick(entry, event.x());
-				if (doubleClick && !isShiftDown() && !isOverFoldControl(entry, event.x())) {
+				if (doubleClick && !UiInputUtil.isShiftDown() && !isOverFoldControl(entry, event.x())) {
 					draggingEntry = null;
 					draggingActive = false;
 					pendingMultiSelectClick = false;
@@ -10199,7 +10187,7 @@ private long lastDirtyAtMs;
 		if (this.getFocused() instanceof EditBox && super.keyPressed(event)) {
 			return true;
 		}
-		if (event != null && isCtrlHeld()) {
+		if (event != null && UiInputUtil.isCtrlDown()) {
 			if (event.key() == GLFW.GLFW_KEY_V) {
 				if (tryPasteCoordsIntoCreateDraftFromClipboard()) {
 					return true;
@@ -10229,7 +10217,7 @@ private long lastDirtyAtMs;
 				if (event.key() == GLFW.GLFW_KEY_Z) {
 					if (!undoRedoHeld) {
 						undoRedoHeld = true;
-						if (isShiftHeld()) {
+						if (UiInputUtil.isShiftDown()) {
 							redo();
 						} else {
 							undo();
@@ -11675,7 +11663,7 @@ private long lastDirtyAtMs;
 			: 1.0 - ((mouseY - fillOpacityHeaderY) / Math.max(1.0, fillOpacityHeaderH));
 		int pct = Mth.clamp((int) Math.round(t * 100.0), 0, 100);
 		int global = wWaypointsClient.getConfig().fillOpacityPercent;
-		if (isShiftHeld() && Math.abs(pct - global) <= 6) {
+		if (UiInputUtil.isShiftDown() && Math.abs(pct - global) <= 6) {
 			pct = global;
 		}
 		setFillOpacityHeaderPercent(pct, forceSave);
@@ -11690,28 +11678,10 @@ private long lastDirtyAtMs;
 			: 1.0 - ((mouseY - outlineOpacityHeaderY) / Math.max(1.0, outlineOpacityHeaderH));
 		int pct = Mth.clamp((int) Math.round(t * 100.0), 0, 100);
 		int global = wWaypointsClient.getConfig().outlineOpacityPercent;
-		if (isShiftHeld() && Math.abs(pct - global) <= 6) {
+		if (UiInputUtil.isShiftDown() && Math.abs(pct - global) <= 6) {
 			pct = global;
 		}
 		setOutlineOpacityHeaderPercent(pct, forceSave);
-	}
-
-	private boolean isShiftHeld() {
-		if (this.minecraft == null) {
-			return false;
-		}
-		Window window = this.minecraft.getWindow();
-		return InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT)
-			|| InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
-	}
-
-	private boolean isCtrlHeld() {
-		if (this.minecraft == null) {
-			return false;
-		}
-		Window window = this.minecraft.getWindow();
-		return InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL)
-			|| InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL);
 	}
 
 	private boolean blockOpacityControlsEnabled() {

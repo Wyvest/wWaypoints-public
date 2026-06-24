@@ -1,0 +1,31 @@
+package com.wwaypoints.client.screen;
+
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+
+@Environment(EnvType.CLIENT)
+final class UiListViewport {
+   private UiListViewport() {
+   }
+
+   static boolean contains(double mouseX, double mouseY, int left, int top, int width, int height) {
+      return mouseX >= left && mouseX <= left + width
+         && mouseY >= top && mouseY <= top + height;
+   }
+
+   static boolean containsWithExtraTop(double mouseX, double mouseY, int left, int top, int width, int height, int extraTopPx) {
+      return mouseX >= left && mouseX <= left + width
+         && mouseY >= top - extraTopPx && mouseY <= top + height;
+   }
+
+   static double clampScroll(double value, int contentHeight, int viewportHeight, int scrollPadding) {
+      int max = Math.max(0, contentHeight - viewportHeight + scrollPadding);
+      if (value < 0) {
+         return 0;
+      }
+      if (value > max) {
+         return max;
+      }
+      return value;
+   }
+}

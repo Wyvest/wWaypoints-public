@@ -1140,8 +1140,7 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean isMouseOverListExtendedTop(double mouseX, double mouseY, int extraTopPx) {
-		return mouseX >= listLeft && mouseX <= listLeft + listWidth
-			&& mouseY >= listTop - extraTopPx && mouseY <= listTop + listHeight;
+		return UiListViewport.containsWithExtraTop(mouseX, mouseY, listLeft, listTop, listWidth, listHeight, extraTopPx);
 	}
 
 	private List<Integer> folderIndicesInList() {
@@ -5134,8 +5133,7 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean isMouseOverList(double mouseX, double mouseY) {
-		return mouseX >= listLeft && mouseX <= listLeft + listWidth
-			&& mouseY >= listTop && mouseY <= listTop + listHeight;
+		return UiListViewport.contains(mouseX, mouseY, listLeft, listTop, listWidth, listHeight);
 	}
 
 	private boolean isDragStartAllowed(ListEntry entry, double mouseX) {
@@ -5147,14 +5145,7 @@ private long lastDirtyAtMs;
 	}
 
 	private double clampListScroll(double value, int contentHeight) {
-		int max = Math.max(0, contentHeight - listHeight + listScrollPadding);
-		if (value < 0) {
-			return 0;
-		}
-		if (value > max) {
-			return max;
-		}
-		return value;
+		return UiListViewport.clampScroll(value, contentHeight, listHeight, listScrollPadding);
 	}
 
 	private boolean isDragOutOfContainer(double mouseX, int indent, boolean inContainer) {

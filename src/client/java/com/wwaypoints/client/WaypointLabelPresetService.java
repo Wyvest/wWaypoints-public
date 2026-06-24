@@ -4,6 +4,9 @@ import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 
+import java.util.function.Function;
+import java.util.function.Predicate;
+
 public final class WaypointLabelPresetService {
 	private WaypointLabelPresetService() {
 	}
@@ -35,5 +38,33 @@ public final class WaypointLabelPresetService {
 		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
 		waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
 		return true;
+	}
+
+	public static String effectiveSourcePresetId(
+		Waypoint waypoint,
+		Function<Waypoint.Type, ModConfig.TypeDefaults> defaultsForType,
+		Predicate<Waypoint> extraAutoPickDetector
+	) {
+		if (waypoint == null) return null;
+		if (waypoint.getType() == Waypoint.Type.FOLDER
+			|| waypoint.isDeathWaypoint()
+			|| waypoint.isAutoSupplyDrop()
+			|| waypoint.isAutoPickWaypoint()
+			|| (extraAutoPickDetector != null && extraAutoPickDetector.test(waypoint))) {
+			return null;
+		}
+		if (waypoint.hasSourcePresetId()) {
+			String id = waypoint.getSourcePresetId();
+			if (LabelPresetStore.findById(id) != null) return id;
+		}
+		ModConfig.TypeDefaults defaults = defaultsForType != null ? defaultsForType.apply(waypoint.getType()) : null;
+		if (defaults != null && defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()) {
+			if (LabelPresetStore.findById(defaults.defaultLabelPresetId) != null) {
+				return defaults.defaultLabelPresetId;
+			}
+		}
+		String fallback = LabelPresetStore.defaultPresetId();
+		if (fallback != null && !fallback.isBlank()) return fallback;
+		return null;
 	}
 }

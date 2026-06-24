@@ -6258,23 +6258,11 @@ private long lastDirtyAtMs;
 	 * dropdown always shows an active preset rather than "Custom style".
 	 */
 	private String effectiveSourcePresetId(Waypoint waypoint) {
-		if (waypoint == null) return null;
-		if (waypoint.getType() == Waypoint.Type.FOLDER || waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || wWaypointsClient.isAutoPickWaypoint(waypoint)) {
-			return null;
-		}
-		if (waypoint.hasSourcePresetId()) {
-			String id = waypoint.getSourcePresetId();
-			if (LabelPresetStore.findById(id) != null) return id;
-		}
-		ModConfig.TypeDefaults defaults = quickDefaultsForType(waypoint.getType());
-		if (defaults != null && defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()) {
-			if (LabelPresetStore.findById(defaults.defaultLabelPresetId) != null) {
-				return defaults.defaultLabelPresetId;
-			}
-		}
-		String fallback = LabelPresetStore.defaultPresetId();
-		if (fallback != null && !fallback.isBlank()) return fallback;
-		return null;
+		return WaypointLabelPresetService.effectiveSourcePresetId(
+			waypoint,
+			this::quickDefaultsForType,
+			wWaypointsClient::isAutoPickWaypoint
+		);
 	}
 
 	private String labelPresetDropdownText(LabelPreset preset) {

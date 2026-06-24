@@ -70,6 +70,44 @@ class WaypointLabelPresetServiceTest {
 		assertNull(folder.getLabelGlobals());
 	}
 
+	@Test
+	void effectiveSourcePresetIdPrefersValidWaypointSourceThenDefaultsThenFallback() {
+		LabelPresetStore.ensureLoaded();
+		String fallback = LabelPresetStore.defaultPresetId();
+		assertFalse(fallback.isBlank());
+
+		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
+		defaults.defaultLabelPresetId = fallback;
+		Waypoint fromDefaults = waypoint(Waypoint.Type.NORMAL);
+		assertEquals(fallback, WaypointLabelPresetService.effectiveSourcePresetId(fromDefaults, type -> defaults, wp -> false));
+
+		Waypoint missingSource = waypoint(Waypoint.Type.NORMAL);
+		missingSource.setSourcePresetId("missing");
+		assertEquals(fallback, WaypointLabelPresetService.effectiveSourcePresetId(missingSource, type -> null, wp -> false));
+
+		String simple = LabelPresetStore.builtInPresetId("builtin.simple");
+		if (simple != null && !simple.isBlank()) {
+			Waypoint sourced = waypoint(Waypoint.Type.NORMAL);
+			sourced.setSourcePresetId(simple);
+			assertEquals(simple, WaypointLabelPresetService.effectiveSourcePresetId(sourced, type -> defaults, wp -> false));
+		}
+	}
+
+	@Test
+	void effectiveSourcePresetIdIgnoresFoldersAndSystemWaypoints() {
+		LabelPresetStore.ensureLoaded();
+		String fallback = LabelPresetStore.defaultPresetId();
+		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
+		defaults.defaultLabelPresetId = fallback;
+
+		assertNull(WaypointLabelPresetService.effectiveSourcePresetId(waypoint(Waypoint.Type.FOLDER), type -> defaults, wp -> false));
+		assertNull(WaypointLabelPresetService.effectiveSourcePresetId(waypoint(Waypoint.Type.NORMAL), type -> defaults, wp -> true));
+
+		Waypoint death = waypoint(Waypoint.Type.NORMAL);
+		death.setDeathWaypoint(true);
+		assertNull(WaypointLabelPresetService.effectiveSourcePresetId(death, type -> defaults, wp -> false));
+	}
+
 	private static Waypoint waypoint(Waypoint.Type type) {
 		return new Waypoint("id", BlockPos.ZERO, "Waypoint", 0xFFFFFF, "minecraft:stone", false, type);
 	}

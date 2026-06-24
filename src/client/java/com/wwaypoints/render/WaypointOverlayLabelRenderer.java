@@ -88,11 +88,6 @@ public final class WaypointOverlayLabelRenderer {
 	// at each of the 7 distance buckets in ModConfig.UNIVERSAL_ANCHOR_DISTANCES. Every label
 	// renders to that target height regardless of its natural composition size — element scales
 	// only affect proportions within the label.
-	private static final double MIN_FORWARD_DEPTH = 1e-3;
-	private static final double MIN_VALID_FOV_DEG = 0.01;
-	private static final double MAX_VALID_FOV_DEG = 179.0;
-	private static final float MAX_FOV_SCALE_MUL = 10_000.0F;
-	private static final float BASE_VIEWPORT_MARGIN_PX = 64.0F;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
 	private static final float LAYER_FACING_FADE_ANGLE_DEG = 5.0F;
 	private static final float LAYER_FACING_HIDE_ANGLE_DEG = 9.0F;
@@ -460,7 +455,7 @@ public final class WaypointOverlayLabelRenderer {
 
 		float partialTick = tickDelta != null ? tickDelta.getGameTimeDeltaPartialTick(true) : 0.0f;
 		float rawFovDeg = ((GameRendererAccessor) (Object) mc.gameRenderer).wwaypoints$invokeGetFov(cam, partialTick, true);
-		float fovDeg = sanitizeFovDegrees(rawFovDeg, (float) mc.options.fov().get());
+		float fovDeg = LabelProjection.sanitizeFovDegrees(rawFovDeg, (float) mc.options.fov().get());
 		double focalLength = (screenH * 0.5) / Math.tan(Math.toRadians(fovDeg) * 0.5);
 		double centerX = screenW * 0.5;
 		double centerY = screenH * 0.5;
@@ -471,9 +466,9 @@ public final class WaypointOverlayLabelRenderer {
 			if (!Float.isFinite(referenceFovDeg) || referenceFovDeg < 10.0f || referenceFovDeg > 170.0f) {
 				referenceFovDeg = (float) mc.options.fov().get();
 			}
-			labelFovScaleMul = fovScaleMultiplier(fovDeg, referenceFovDeg);
+			labelFovScaleMul = LabelProjection.fovScaleMultiplier(fovDeg, referenceFovDeg);
 		}
-		float viewportMargin = viewportMargin(screenW, screenH, labelFovScaleMul);
+		float viewportMargin = LabelProjection.viewportMargin(screenW, screenH, labelFovScaleMul);
 
 		return new RenderFrame(
 			mc,
@@ -554,7 +549,7 @@ public final class WaypointOverlayLabelRenderer {
 				resolvedIconScale = labelGlobals.totalScale;
 				resolvedShowDistance = labelGlobals.showDistance;
 			}
-			float facingDot = cameraFacingDot(frame.camRot, wx - frame.camPos.x, worldY - frame.camPos.y, wz - frame.camPos.z);
+			float facingDot = LabelProjection.cameraFacingDot(frame.camRot, wx - frame.camPos.x, worldY - frame.camPos.y, wz - frame.camPos.z);
 			state = addSelectedLabel(state, wp, camDistSq, wx, worldY, wz, alphaMul, resolvedIconScale, resolvedShowDistance, facingDot);
 		}
 		return state;
@@ -755,7 +750,7 @@ public final class WaypointOverlayLabelRenderer {
 
 			ResolvedWaypointSettings settings = waypointManager.resolveSettings(group, cfg);
 			if (settings == null) continue;
-			float facingDot = cameraFacingDot(frame.camRot, gx - frame.camPos.x, worldY - frame.camPos.y, gz - frame.camPos.z);
+			float facingDot = LabelProjection.cameraFacingDot(frame.camRot, gx - frame.camPos.x, worldY - frame.camPos.y, gz - frame.camPos.z);
 			state = addSelectedLabel(state, group, camDistSq, gx, worldY, gz, alphaMul, settings.iconScale, settings.showDistance, facingDot);
 		}
 		return state;
@@ -841,7 +836,7 @@ public final class WaypointOverlayLabelRenderer {
 			float iconScale = tmpIconScale[i];
 			boolean showDistance = tmpShowDistance[i];
 
-			if (!worldToScreen(
+			if (!LabelProjection.worldToScreen(
 				frame.camPos.x, frame.camPos.y, frame.camPos.z,
 				frame.camRot,
 				worldX, worldY, worldZ,
@@ -854,7 +849,7 @@ public final class WaypointOverlayLabelRenderer {
 			}
 			float sx = TMP_SCREEN[0];
 			float sy = TMP_SCREEN[1];
-			if (!isWithinExpandedViewport(sx, sy, frame.screenW, frame.screenH, frame.viewportMargin)) {
+			if (!LabelProjection.isWithinExpandedViewport(sx, sy, frame.screenW, frame.screenH, frame.viewportMargin)) {
 				continue;
 			}
 
@@ -894,7 +889,7 @@ public final class WaypointOverlayLabelRenderer {
 			double worldX = tmpWorldX[i];
 			double worldY = tmpWorldY[i];
 			double worldZ = tmpWorldZ[i];
-			if (!worldToScreen(
+			if (!LabelProjection.worldToScreen(
 				frame.camPos.x, frame.camPos.y, frame.camPos.z,
 				frame.camRot,
 				worldX, worldY, worldZ,
@@ -907,7 +902,7 @@ public final class WaypointOverlayLabelRenderer {
 			}
 			float sx = TMP_SCREEN[0];
 			float sy = TMP_SCREEN[1];
-			if (!isWithinExpandedViewport(sx, sy, frame.screenW, frame.screenH, frame.viewportMargin)) {
+			if (!LabelProjection.isWithinExpandedViewport(sx, sy, frame.screenW, frame.screenH, frame.viewportMargin)) {
 				continue;
 			}
 			drawLabel(
@@ -1498,12 +1493,12 @@ public final class WaypointOverlayLabelRenderer {
 			tmpScreenVisible[i] = false;
 			tmpAimTopEligible[i] = false;
 			tmpOverlapDimAlpha[i] = 0.0F;
-			if (worldToScreen(camX, camY, camZ, camRot, tmpWorldX[i], tmpWorldY[i], tmpWorldZ[i], focalLength, centerX, centerY, TMP_SCREEN)) {
+			if (LabelProjection.worldToScreen(camX, camY, camZ, camRot, tmpWorldX[i], tmpWorldY[i], tmpWorldZ[i], focalLength, centerX, centerY, TMP_SCREEN)) {
 				float sx = TMP_SCREEN[0];
 				float sy = TMP_SCREEN[1];
 				tmpScreenX[i] = sx;
 				tmpScreenY[i] = sy;
-				tmpScreenVisible[i] = isWithinExpandedViewport(sx, sy, screenW, screenH, viewportMargin);
+				tmpScreenVisible[i] = LabelProjection.isWithinExpandedViewport(sx, sy, screenW, screenH, viewportMargin);
 			}
 		}
 		for (int i = 0; i < count; i++) {
@@ -1523,37 +1518,19 @@ public final class WaypointOverlayLabelRenderer {
 	}
 
 	static float sanitizeFovDegrees(float fovDeg, float fallbackFovDeg) {
-		float fallback = Float.isFinite(fallbackFovDeg)
-			? (float) Mth.clamp(fallbackFovDeg, MIN_VALID_FOV_DEG, MAX_VALID_FOV_DEG)
-			: 70.0F;
-		if (!Float.isFinite(fovDeg) || fovDeg <= 0.0F || fovDeg >= 180.0F) {
-			return fallback;
-		}
-		return (float) Mth.clamp(fovDeg, MIN_VALID_FOV_DEG, MAX_VALID_FOV_DEG);
+		return LabelProjection.sanitizeFovDegrees(fovDeg, fallbackFovDeg);
 	}
 
 	static float fovScaleMultiplier(float currentFovDeg, float referenceFovDeg) {
-		float current = sanitizeFovDegrees(currentFovDeg, referenceFovDeg);
-		float reference = sanitizeFovDegrees(referenceFovDeg, 70.0F);
-		double tanHalfCurrent = Math.tan(Math.toRadians(current) * 0.5);
-		double tanHalfReference = Math.tan(Math.toRadians(reference) * 0.5);
-		if (!Double.isFinite(tanHalfCurrent) || !Double.isFinite(tanHalfReference)
-			|| tanHalfCurrent <= 0.0 || tanHalfReference <= 0.0) {
-			return 1.0F;
-		}
-		return Mth.clamp((float) (tanHalfReference / tanHalfCurrent), 0.0001F, MAX_FOV_SCALE_MUL);
+		return LabelProjection.fovScaleMultiplier(currentFovDeg, referenceFovDeg);
 	}
 
 	static float viewportMargin(int screenW, int screenH, float fovScaleMul) {
-		float zoomScale = Float.isFinite(fovScaleMul) ? Math.max(1.0F, fovScaleMul) : 1.0F;
-		float maxMargin = Math.max(BASE_VIEWPORT_MARGIN_PX, Math.max(screenW, screenH) * 2.0F);
-		return Mth.clamp(BASE_VIEWPORT_MARGIN_PX * zoomScale, BASE_VIEWPORT_MARGIN_PX, maxMargin);
+		return LabelProjection.viewportMargin(screenW, screenH, fovScaleMul);
 	}
 
 	static boolean isWithinExpandedViewport(float x, float y, int screenW, int screenH, float margin) {
-		return Float.isFinite(x) && Float.isFinite(y)
-			&& x >= -margin && x <= screenW + margin
-			&& y >= -margin && y <= screenH + margin;
+		return LabelProjection.isWithinExpandedViewport(x, y, screenW, screenH, margin);
 	}
 
 	private static float aimTopTargetAlpha(float dotProduct) {
@@ -1573,71 +1550,6 @@ public final class WaypointOverlayLabelRenderer {
 			return Math.min(target, current + maxDelta);
 		}
 		return Math.max(target, current - maxDelta);
-	}
-
-	private static boolean worldToScreen(
-		double camX,
-		double camY,
-		double camZ,
-		Quaternionf camRot,
-		double worldX,
-		double worldY,
-		double worldZ,
-		double focalLength,
-		double centerX,
-		double centerY,
-		float[] out2
-	) {
-		if (out2 == null || out2.length < 2) return false;
-		double rx = worldX - camX;
-		double ry = worldY - camY;
-		double rz = worldZ - camZ;
-
-		// Camera.rotation() is used as a billboard rotation (camera->world). For view/projection we need world->camera.
-		// For a unit quaternion, inverse == conjugate.
-		double qx = -camRot.x;
-		double qy = -camRot.y;
-		double qz = -camRot.z;
-		double qw = camRot.w;
-
-		double tx = 2.0 * (qy * rz - qz * ry);
-		double ty = 2.0 * (qz * rx - qx * rz);
-		double tz = 2.0 * (qx * ry - qy * rx);
-
-		double vx = rx + qw * tx + (qy * tz - qz * ty);
-		double vy = ry + qw * ty + (qz * tx - qx * tz);
-		double vz = rz + qw * tz + (qx * ty - qy * tx);
-
-		// Vanilla view space looks down -Z.
-		double forward = -vz;
-		if (!(forward > MIN_FORWARD_DEPTH)) {
-			return false;
-		}
-
-		double sx = centerX + (vx / forward) * focalLength;
-		double sy = centerY - (vy / forward) * focalLength;
-		if (!Double.isFinite(sx) || !Double.isFinite(sy)) {
-			return false;
-		}
-		out2[0] = (float) sx;
-		out2[1] = (float) sy;
-		return true;
-	}
-
-	private static float cameraFacingDot(Quaternionf camRot, double dx, double dy, double dz) {
-		double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-		if (!(len > 1.0E-6) || camRot == null) {
-			return 1.0F;
-		}
-		double qx = -camRot.x;
-		double qy = -camRot.y;
-		double qz = -camRot.z;
-		double qw = camRot.w;
-		double tx = 2.0 * (qy * dz - qz * dy);
-		double ty = 2.0 * (qz * dx - qx * dz);
-		double tz = 2.0 * (qx * dy - qy * dx);
-		double vz = dz + qw * tz + (qx * ty - qy * tx);
-		return Mth.clamp((float)(-vz / len), -1.0F, 1.0F);
 	}
 
 	public static float computeFinalScalePublic(float userScale, double camDistance, float compTotalPx) {

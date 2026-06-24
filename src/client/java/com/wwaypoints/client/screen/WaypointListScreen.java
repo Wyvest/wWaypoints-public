@@ -10327,28 +10327,8 @@ private long lastDirtyAtMs;
 			return false;
 		}
 		event = new MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
-		boolean allowDetailsEditing = (multiSelectedIds.size() <= 1 || isBulkEditActive()) && !isCurrentEditLocked();
-		if (allowDetailsEditing) {
-			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && fillOpacityHeaderDrag) {
-				fillOpacityHeaderDrag = false;
-				updateFillOpacityFromHeader(event.y(), true);
-				return true;
-			}
-			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && outlineOpacityHeaderDrag) {
-				outlineOpacityHeaderDrag = false;
-				updateOutlineOpacityFromHeader(event.y(), true);
-				return true;
-			}
-			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && (hsvDragSv || hsvDragHue)) {
-				hsvDragSv = false;
-				hsvDragHue = false;
-				return true;
-			}
-		} else {
-			outlineOpacityHeaderDrag = false;
-			fillOpacityHeaderDrag = false;
-			hsvDragSv = false;
-			hsvDragHue = false;
+		if (finishDetailsDrag(event)) {
+			return true;
 		}
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && pendingListBlankClick) {
 			pendingListBlankClick = false;
@@ -10360,108 +10340,9 @@ private long lastDirtyAtMs;
 			return true;
 		}
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && draggingEntry != null) {
-			if (draggingActive) {
-				boolean multiDragging = dragSelectionIds.size() > 1;
-				if (isDragEligibleForDimensionDrop() && isDragOverDimensionButton(event.x(), event.y())) {
-					DimensionOption dimTarget = dragDropConvertTarget();
-					if (dimTarget != null) {
-						copyWaypointToConvertedDimensionAndNavigate(draggingEntry.waypoint, dimTarget);
-					}
-					restoreDragCollapsedContainers();
-					draggingEntry = null;
-					draggingActive = false;
-					clearDragSelection();
-					dragSortWarningShown = false;
-					return true;
-				}
-				boolean backDrop = isBackDropTarget(event.x(), event.y());
-				if (backDrop) {
-					boolean changed = moveDragSelectionToParent();
-					if (changed) {
-						registerDropSuccess(null, multiDragging);
-						goBackNavigation();
-					} else {
-						registerDropRejected(multiDragging);
-					}
-					restoreDragCollapsedContainers();
-					draggingEntry = null;
-					draggingActive = false;
-					clearDragSelection();
-					dragSortWarningShown = false;
-					return true;
-				}
-				ensureLayoutCache();
-				ResolvedDropTarget resolved = currentDropTarget != null
-					? currentDropTarget
-					: computeDropTarget(event.x(), event.y(), multiDragging);
-				DropTarget dropTarget = resolved != null ? resolved.target : null;
-				boolean greenActive = resolved != null && resolved.greenActive;
-				DropMode dropMode = greenActive ? DropMode.MOVE_INTO : (resolved != null ? resolved.mode : DropMode.NONE);
-				DragIntent dragIntent = switch (dropMode) {
-					case MOVE_INTO -> DragIntent.DROP_INTO;
-					case REORDER -> DragIntent.REORDER;
-					case INVALID -> DragIntent.INVALID;
-					default -> DragIntent.NONE;
-				};
-				DragIntentState dragState = new DragIntentState(dragIntent, dropTarget, dropMode == DropMode.MOVE_INTO,
-					resolved != null ? resolved.invalidReason : null, resolved != null ? resolved.rowY : 0);
-				boolean changed = false;
-				if (dropTarget != null) {
-					if (dragState.intent == DragIntent.REORDER && !dragSelectionHasFolder) {
-						warnSortOverrideIfNeeded();
-					}
-					if (dragState.intent != DragIntent.INVALID && dragState.intent != DragIntent.NONE) {
-						changed = handleDropMulti(draggingEntry, dropTarget.entry, dropTarget.dropAfter, event.x(), event.y(), greenActive);
-					}
-				} else if (isRootScope() && isEmptyListSpaceDrop(event.x(), event.y())
-					&& (dragSelectionGroupId != null || dragSelectionFolderId != null)) {
-					changed = moveDragSelectionToRootFromContainer();
-					if (!changed) {
-						registerDropRejected(multiDragging);
-					}
-				} else if (isContainerScope() && isEmptyListSpaceDrop(event.x(), event.y())) {
-					if (isCustomSortOrder()) {
-						DropTarget emptyTarget = resolveEmptySpaceDropTargetForDrag();
-						if (emptyTarget != null) {
-							dragState = resolveDragIntent(emptyTarget, event.x(), event.y(), multiDragging);
-							if (dragState.intent == DragIntent.REORDER && !dragSelectionHasFolder) {
-								warnSortOverrideIfNeeded();
-							}
-							if (dragState.intent != DragIntent.INVALID && dragState.intent != DragIntent.NONE) {
-								double safeX = listLeft + listInnerPadding + (dragSelectionMinIndent * 14) + 8;
-								changed = handleDropMulti(draggingEntry, emptyTarget.entry, emptyTarget.dropAfter, safeX, event.y(), dragState.intent == DragIntent.DROP_INTO);
-							}
-						}
-					}
-				} else {
-					if (isContainerScope() && !isMouseOverList(event.x(), event.y())) {
-						// Ignore drops outside the list while inside a container.
-					} else {
-					DropTarget emptyTarget = resolveEmptySpaceDropTargetForDrag();
-					if (emptyTarget != null) {
-						// Dropped outside list area: treat it like dropping after the last top-level item,
-						// and force root so members pop out of groups/folders.
-						dragState = resolveDragIntent(emptyTarget, 0.0, listTop + listHeight, multiDragging);
-						if (dragState.intent == DragIntent.REORDER && !dragSelectionHasFolder) {
-							warnSortOverrideIfNeeded();
-						}
-						if (dragState.intent != DragIntent.INVALID && dragState.intent != DragIntent.NONE) {
-							changed = handleDropMulti(draggingEntry, emptyTarget.entry, emptyTarget.dropAfter, 0.0, listTop + listHeight, dragState.intent == DragIntent.DROP_INTO);
-						}
-					}
-					}
-				}
-				if (changed) {
-					registerDropSuccess(dragState, multiDragging);
-				} else if (dragState.intent == DragIntent.INVALID) {
-					registerDropRejected(multiDragging);
-				}
-				restoreDragCollapsedContainers();
+			if (finishListDrag(event)) {
+				return true;
 			}
-			draggingEntry = null;
-			draggingActive = false;
-			clearDragSelection();
-			dragSortWarningShown = false;
 		}
 		if (pendingMultiSelectClick && !draggingActive) {
 			pendingMultiSelectClick = false;
@@ -10476,6 +10357,164 @@ private long lastDirtyAtMs;
 			}
 		}
 		return super.mouseReleased(event);
+	}
+
+	private boolean finishDetailsDrag(MouseButtonEvent event) {
+		boolean editable = (multiSelectedIds.size() <= 1 || isBulkEditActive()) && !isCurrentEditLocked();
+		if (!editable) {
+			outlineOpacityHeaderDrag = false;
+			fillOpacityHeaderDrag = false;
+			hsvDragSv = false;
+			hsvDragHue = false;
+			return false;
+		}
+		if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			return false;
+		}
+		if (fillOpacityHeaderDrag) {
+			fillOpacityHeaderDrag = false;
+			updateFillOpacityFromHeader(event.y(), true);
+			return true;
+		}
+		if (outlineOpacityHeaderDrag) {
+			outlineOpacityHeaderDrag = false;
+			updateOutlineOpacityFromHeader(event.y(), true);
+			return true;
+		}
+		if (hsvDragSv || hsvDragHue) {
+			hsvDragSv = false;
+			hsvDragHue = false;
+			return true;
+		}
+		return false;
+	}
+
+	private boolean finishListDrag(MouseButtonEvent event) {
+		boolean returnImmediately = false;
+		if (draggingActive) {
+			returnImmediately = completeActiveListDrag(event);
+			restoreDragCollapsedContainers();
+		}
+		draggingEntry = null;
+		draggingActive = false;
+		clearDragSelection();
+		dragSortWarningShown = false;
+		return returnImmediately;
+	}
+
+	private boolean completeActiveListDrag(MouseButtonEvent event) {
+		boolean multiDragging = dragSelectionIds.size() > 1;
+		if (isDragEligibleForDimensionDrop() && isDragOverDimensionButton(event.x(), event.y())) {
+			DimensionOption target = dragDropConvertTarget();
+			if (target != null) {
+				copyWaypointToConvertedDimensionAndNavigate(draggingEntry.waypoint, target);
+			}
+			return true;
+		}
+		if (isBackDropTarget(event.x(), event.y())) {
+			boolean changed = moveDragSelectionToParent();
+			if (changed) {
+				registerDropSuccess(null, multiDragging);
+				goBackNavigation();
+			} else {
+				registerDropRejected(multiDragging);
+			}
+			return true;
+		}
+		ensureLayoutCache();
+		ResolvedDropTarget resolved = currentDropTarget != null
+			? currentDropTarget
+			: computeDropTarget(event.x(), event.y(), multiDragging);
+		DragIntentState dragState = dragIntentState(resolved);
+		boolean changed = applyResolvedListDrop(event, resolved, dragState, multiDragging);
+		if (changed) {
+			registerDropSuccess(dragState, multiDragging);
+		} else if (dragState.intent == DragIntent.INVALID) {
+			registerDropRejected(multiDragging);
+		}
+		return false;
+	}
+
+	private static DragIntentState dragIntentState(ResolvedDropTarget resolved) {
+		DropTarget target = resolved != null ? resolved.target : null;
+		boolean moveInto = resolved != null && resolved.greenActive;
+		DropMode mode = moveInto ? DropMode.MOVE_INTO : (resolved != null ? resolved.mode : DropMode.NONE);
+		DragIntent intent = switch (mode) {
+			case MOVE_INTO -> DragIntent.DROP_INTO;
+			case REORDER -> DragIntent.REORDER;
+			case INVALID -> DragIntent.INVALID;
+			default -> DragIntent.NONE;
+		};
+		return new DragIntentState(
+			intent,
+			target,
+			mode == DropMode.MOVE_INTO,
+			resolved != null ? resolved.invalidReason : null,
+			resolved != null ? resolved.rowY : 0
+		);
+	}
+
+	private boolean applyResolvedListDrop(
+		MouseButtonEvent event,
+		ResolvedDropTarget resolved,
+		DragIntentState dragState,
+		boolean multiDragging
+	) {
+		DropTarget target = resolved != null ? resolved.target : null;
+		if (target != null) {
+			warnForReorderIfNeeded(dragState);
+			return dragState.intent != DragIntent.INVALID && dragState.intent != DragIntent.NONE
+				&& handleDropMulti(draggingEntry, target.entry, target.dropAfter, event.x(), event.y(), resolved.greenActive);
+		}
+		if (isRootScope() && isEmptyListSpaceDrop(event.x(), event.y())
+			&& (dragSelectionGroupId != null || dragSelectionFolderId != null)) {
+			boolean changed = moveDragSelectionToRootFromContainer();
+			if (!changed) {
+				registerDropRejected(multiDragging);
+			}
+			return changed;
+		}
+		if (isContainerScope() && isEmptyListSpaceDrop(event.x(), event.y())) {
+			return applyEmptyContainerDrop(event, multiDragging);
+		}
+		if (isContainerScope() && !isMouseOverList(event.x(), event.y())) {
+			return false;
+		}
+		return applyOutsideListDrop(multiDragging);
+	}
+
+	private boolean applyEmptyContainerDrop(MouseButtonEvent event, boolean multiDragging) {
+		if (!isCustomSortOrder()) {
+			return false;
+		}
+		DropTarget target = resolveEmptySpaceDropTargetForDrag();
+		if (target == null) {
+			return false;
+		}
+		DragIntentState state = resolveDragIntent(target, event.x(), event.y(), multiDragging);
+		warnForReorderIfNeeded(state);
+		if (state.intent == DragIntent.INVALID || state.intent == DragIntent.NONE) {
+			return false;
+		}
+		double safeX = listLeft + listInnerPadding + (dragSelectionMinIndent * 14) + 8;
+		return handleDropMulti(draggingEntry, target.entry, target.dropAfter, safeX, event.y(), state.intent == DragIntent.DROP_INTO);
+	}
+
+	private boolean applyOutsideListDrop(boolean multiDragging) {
+		DropTarget target = resolveEmptySpaceDropTargetForDrag();
+		if (target == null) {
+			return false;
+		}
+		DragIntentState state = resolveDragIntent(target, 0.0, listTop + listHeight, multiDragging);
+		warnForReorderIfNeeded(state);
+		return state.intent != DragIntent.INVALID && state.intent != DragIntent.NONE
+			&& handleDropMulti(draggingEntry, target.entry, target.dropAfter, 0.0, listTop + listHeight, state.intent == DragIntent.DROP_INTO);
+	}
+
+	private void warnForReorderIfNeeded(DragIntentState state) {
+		if (state.intent == DragIntent.REORDER && !dragSelectionHasFolder) {
+			warnSortOverrideIfNeeded();
+		}
 	}
 
 	@Override

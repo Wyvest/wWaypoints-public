@@ -6344,19 +6344,12 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean createDraftLabelDiffersFromPreset(LabelPreset preset) {
-		if (!createDraftLabelTouched) {
-			return false;
-		}
-		if (createDraftComposition == null && createDraftGlobals == null) {
-			return false;
-		}
-		if (preset == null) {
-			return createDraftComposition != null || createDraftGlobals != null;
-		}
-		boolean compositionDiffers = createDraftComposition != null
-			&& !LabelCompositions.equals(createDraftComposition, preset.composition);
-		boolean globalsDiffers = createDraftGlobals != null && !LabelGlobals.equals(createDraftGlobals, preset.globals);
-		return compositionDiffers || globalsDiffers;
+		return WaypointLabelPresetService.draftLabelDiffersFromPreset(
+			createDraftLabelTouched,
+			createDraftComposition,
+			createDraftGlobals,
+			preset
+		);
 	}
 
 	private LabelComposition effectiveStyleComposition(Waypoint waypoint) {

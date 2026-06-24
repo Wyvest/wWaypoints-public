@@ -1,6 +1,8 @@
 package com.wwaypoints.client;
 
 import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.minecraft.core.BlockPos;
@@ -217,6 +219,24 @@ class WaypointLabelPresetServiceTest {
 			);
 		}
 		assertNull(WaypointLabelPresetService.bulkWaypointStyleStatus(List.of(first), false, Waypoint::getSourcePresetId, wp -> false));
+	}
+
+	@Test
+	void draftLabelDiffersFromPresetRequiresTouchedDraftAndDetectsCompositionOrGlobalsDiffs() {
+		LabelComposition presetComposition = new LabelComposition();
+		LabelGlobals presetGlobals = new LabelGlobals();
+		LabelPreset preset = new LabelPreset("preset", "Preset", null, presetComposition, presetGlobals);
+
+		assertFalse(WaypointLabelPresetService.draftLabelDiffersFromPreset(false, new LabelComposition(), null, preset));
+		assertFalse(WaypointLabelPresetService.draftLabelDiffersFromPreset(true, null, null, preset));
+		assertTrue(WaypointLabelPresetService.draftLabelDiffersFromPreset(true, new LabelComposition(), null, null));
+
+		LabelComposition matchingComposition = LabelCompositions.deepCopy(presetComposition);
+		assertFalse(WaypointLabelPresetService.draftLabelDiffersFromPreset(true, matchingComposition, LabelGlobals.copy(presetGlobals), preset));
+
+		LabelGlobals changedGlobals = LabelGlobals.copy(presetGlobals);
+		changedGlobals.textShadowOpacityPercent = presetGlobals.textShadowOpacityPercent + 1;
+		assertTrue(WaypointLabelPresetService.draftLabelDiffersFromPreset(true, matchingComposition, changedGlobals, preset));
 	}
 
 	private static Waypoint waypoint(Waypoint.Type type) {

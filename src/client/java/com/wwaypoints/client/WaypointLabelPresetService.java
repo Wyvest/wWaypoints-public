@@ -1,6 +1,8 @@
 package com.wwaypoints.client;
 
 import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 
@@ -196,6 +198,27 @@ public final class WaypointLabelPresetService {
 		if (waypoint.isAutoSupplyDrop()) return "Supply Drop";
 		if (waypoint.isAutoPickWaypoint() || (extraAutoPickDetector != null && extraAutoPickDetector.test(waypoint))) return "Autopick";
 		return null;
+	}
+
+	public static boolean draftLabelDiffersFromPreset(
+		boolean draftTouched,
+		LabelComposition draftComposition,
+		LabelGlobals draftGlobals,
+		LabelPreset preset
+	) {
+		if (!draftTouched) {
+			return false;
+		}
+		if (draftComposition == null && draftGlobals == null) {
+			return false;
+		}
+		if (preset == null) {
+			return draftComposition != null || draftGlobals != null;
+		}
+		boolean compositionDiffers = draftComposition != null
+			&& !LabelCompositions.equals(draftComposition, preset.composition);
+		boolean globalsDiffers = draftGlobals != null && !LabelGlobals.equals(draftGlobals, preset.globals);
+		return compositionDiffers || globalsDiffers;
 	}
 
 	private static String presetName(LabelPreset preset) {

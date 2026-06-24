@@ -1,9 +1,16 @@
 package com.wwaypoints.client.screen;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 final class WaypointListRenderUtil {
+	private static final int FOLDER_ICON_TEX_SIZE = 32;
+	private static final int LOCK_ICON_TEX_SIZE = 32;
+	private static Boolean lockIconPresent;
+
 	private WaypointListRenderUtil() {
 	}
 
@@ -40,6 +47,76 @@ final class WaypointListRenderUtil {
 			}
 		}
 		return true;
+	}
+
+	static void blitTintedScaledIcon(
+		GuiGraphics guiGraphics,
+		Identifier texture,
+		int x,
+		int y,
+		int drawW,
+		int drawH,
+		int textureSize,
+		int tintArgb
+	) {
+		if (guiGraphics == null || texture == null || drawW <= 0 || drawH <= 0 || textureSize <= 0) {
+			return;
+		}
+		guiGraphics.pose().pushMatrix();
+		guiGraphics.pose().translate(x, y);
+		guiGraphics.pose().scale(drawW / (float) textureSize, drawH / (float) textureSize);
+		guiGraphics.blit(
+			RenderPipelines.GUI_TEXTURED,
+			texture,
+			0,
+			0,
+			0.0f,
+			0.0f,
+			textureSize,
+			textureSize,
+			textureSize,
+			textureSize,
+			tintArgb
+		);
+		guiGraphics.pose().popMatrix();
+	}
+
+	static void blitTintedScaledFolderIcon(
+		GuiGraphics guiGraphics,
+		Identifier texture,
+		int x,
+		int y,
+		int drawW,
+		int drawH,
+		int tintArgb
+	) {
+		if (guiGraphics == null || texture == null || drawW <= 0 || drawH <= 0) {
+			return;
+		}
+		blitTintedScaledIcon(guiGraphics, texture, x, y, drawW, drawH, FOLDER_ICON_TEX_SIZE, tintArgb);
+	}
+
+	static void renderLockIcon(GuiGraphics guiGraphics, Identifier lockTexture, int x, int y, int w, int h, int tintRgb, float alpha) {
+		if (guiGraphics == null || lockTexture == null || w <= 0 || h <= 0) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null) {
+			return;
+		}
+		if (lockIconPresent == null || !lockIconPresent) {
+			try {
+				lockIconPresent = mc.getResourceManager().getResource(lockTexture).isPresent();
+			} catch (Throwable t) {
+				lockIconPresent = false;
+			}
+		}
+		if (!lockIconPresent) {
+			return;
+		}
+		int rgb = tintRgb & 0xFFFFFF;
+		int a = Math.max(0, Math.min(255, Math.round(255.0f * alpha)));
+		blitTintedScaledIcon(guiGraphics, lockTexture, x, y, w, h, LOCK_ICON_TEX_SIZE, (a << 24) | rgb);
 	}
 
 }

@@ -89,8 +89,6 @@ public class WaypointListScreen extends Screen implements PresetLibraryScreen.Pr
 	private static final int GROUP_FOLD_BUTTON_W = 12;
 	private static final int FOLDER_FOLD_BUTTON_W = 16;
 	private static final int FOLDER_ICON_TEXT_GAP = 5;
-	private static final int FOLDER_ICON_TEX_SIZE = 32;
-	private static final int LOCK_ICON_TEX_SIZE = 32;
 	private static final Identifier LOCK_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/lock.png");
 	private static final Identifier COLLAPSE_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/collapse.png");
 	private static final Identifier EYEDROPPER_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/eyedropper.png");
@@ -102,7 +100,6 @@ public class WaypointListScreen extends Screen implements PresetLibraryScreen.Pr
 	private static final Identifier FOLDER_CLOSED_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_closed.png");
 	private static final boolean DEBUG_FOLDER_TOP_DROP = false;
 	private static final boolean DEBUG_DROP_TARGET = false;
-	private static Boolean lockIconPresent;
 	private final Map<UUID, PlayerSkin> editorSkinByUuid = new HashMap<>();
 	private final Set<UUID> editorSkinLookupInFlight = new HashSet<>();
 
@@ -2442,7 +2439,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void renderClumpToggleIcon(GuiGraphics guiGraphics, int x, int y, int size, boolean active) {
-		blitTintedScaledIcon(
+		WaypointListRenderUtil.blitTintedScaledIcon(
 			guiGraphics,
 			LABEL_STYLIST_ICON_TEX,
 			x,
@@ -2455,7 +2452,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void renderLockToggleIcon(GuiGraphics guiGraphics, int x, int y, int size, boolean active) {
-		renderLockIcon(guiGraphics, x, y, size, size, active ? 0xFF9AA0A8 : 0xFF6C727A, 1.0f);
+		WaypointListRenderUtil.renderLockIcon(guiGraphics, LOCK_ICON_TEX, x, y, size, size, active ? 0xFF9AA0A8 : 0xFF6C727A, 1.0f);
 	}
 
 	private void onNameFieldChanged(String value) {
@@ -10667,7 +10664,7 @@ private long lastDirtyAtMs;
 		int iconH = Math.max(1, Math.min(16, h - 8));
 		int iconX = x + (w - iconW) / 2;
 		int iconY = y + (h - iconH) / 2;
-		blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, enabled ? 0xFFFFFFFF : 0xFF8A8A8A);
+		WaypointListRenderUtil.blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, enabled ? 0xFFFFFFFF : 0xFF8A8A8A);
 	}
 
 	private void renderHoverOutlines(GuiGraphics guiGraphics, int mouseX, int mouseY) {
@@ -10873,7 +10870,7 @@ private long lastDirtyAtMs;
 		int iconSize = 16;
 		int iconX = rowX + 10;
 		int iconY = rowY + Math.max(0, (rowH - iconSize) / 2) - 1;
-		blitTintedScaledIcon(guiGraphics, COLLAPSE_ICON_TEX, iconX, iconY, iconSize, iconSize, 32, groupCollapseDistanceSlider.active ? 0xFF9AA0A8 : 0xFF6C727A);
+		WaypointListRenderUtil.blitTintedScaledIcon(guiGraphics, COLLAPSE_ICON_TEX, iconX, iconY, iconSize, iconSize, 32, groupCollapseDistanceSlider.active ? 0xFF9AA0A8 : 0xFF6C727A);
 		Component label = groupCollapseDistanceSlider.active
 			? Component.literal("Collapse Distance")
 			: Component.literal("Collapse Distance").withStyle(ChatFormatting.GRAY);
@@ -10895,7 +10892,7 @@ private long lastDirtyAtMs;
 		int size = Math.min(16, Math.max(10, Math.min(colorEyedropperButton.getWidth() - 4, colorEyedropperButton.getHeight() - 4)));
 		int x = colorEyedropperButton.getX() + Math.max(0, (colorEyedropperButton.getWidth() - size) / 2);
 		int y = colorEyedropperButton.getY() + Math.max(0, (colorEyedropperButton.getHeight() - size) / 2);
-		blitTintedScaledIcon(guiGraphics, EYEDROPPER_ICON_TEX, x, y, size, size, 16, colorEyedropperButton.active ? 0xFFFFFFFF : 0xFF777777);
+		WaypointListRenderUtil.blitTintedScaledIcon(guiGraphics, EYEDROPPER_ICON_TEX, x, y, size, size, 16, colorEyedropperButton.active ? 0xFFFFFFFF : 0xFF777777);
 	}
 
 	private void renderOpenLabelEditorIcon(GuiGraphics guiGraphics) {
@@ -10910,7 +10907,7 @@ private long lastDirtyAtMs;
 		int x = labelCustomizeButton.getX() + Math.max(0, (labelCustomizeButton.getWidth() - groupW) / 2);
 		int y = labelCustomizeButton.getY() + Math.max(0, (labelCustomizeButton.getHeight() - size) / 2);
 		int color = labelCustomizeButton.active ? 0xFFFFFFFF : 0xFF777777;
-		blitTintedScaledIcon(guiGraphics, OPEN_MENU_ICON_TEX, x, y, size, size, 16, color);
+		WaypointListRenderUtil.blitTintedScaledIcon(guiGraphics, OPEN_MENU_ICON_TEX, x, y, size, size, 16, color);
 		int textY = labelCustomizeButton.getY() + Math.max(0, (labelCustomizeButton.getHeight() - this.font.lineHeight) / 2) + 1;
 		guiGraphics.drawString(this.font, Component.literal(label), x + size + gap, textY, color, false);
 	}
@@ -11666,7 +11663,7 @@ private long lastDirtyAtMs;
 		guiGraphics.fill(x, y, x + size, y + size, bg);
 		guiGraphics.renderOutline(x, y, size, size, border);
 		int iconSize = Math.min(10, Math.max(8, size - 6));
-		blitTintedScaledIcon(guiGraphics, RESET_ICON_TEX, x + (size - iconSize) / 2, y + (size - iconSize) / 2, iconSize, iconSize, 10, tint);
+		WaypointListRenderUtil.blitTintedScaledIcon(guiGraphics, RESET_ICON_TEX, x + (size - iconSize) / 2, y + (size - iconSize) / 2, iconSize, iconSize, 10, tint);
 	}
 
 	private boolean isMouseOverColorPresetResetButton(double mouseX, double mouseY) {
@@ -12342,7 +12339,7 @@ private long lastDirtyAtMs;
 				int iconH = Math.max(1, FOLDER_FOLD_BUTTON_W);
 				int iconX = textX;
 				int iconY = drawY + (listRowHeight - iconH) / 2;
-				blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
+				WaypointListRenderUtil.blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 				textX += FOLDER_FOLD_BUTTON_W + FOLDER_ICON_TEXT_GAP;
 				} else if (entry.groupHeader) {
 					String groupId = entry.waypoint != null ? entry.waypoint.getId() : null;
@@ -12442,7 +12439,7 @@ private long lastDirtyAtMs;
 						guiGraphics.drawString(this.font, Component.literal(arrow), arrowX, drawY + 7, scaleAlpha(0xFFB9E6C8, entryAnim), false);
 					}
 					if (showLock) {
-						renderLockIcon(guiGraphics, markerX, markerY, lockRenderSize, lockRenderSize, entry.waypoint.getColor(), entryAnim);
+						WaypointListRenderUtil.renderLockIcon(guiGraphics, LOCK_ICON_TEX, markerX, markerY, lockRenderSize, lockRenderSize, entry.waypoint.getColor(), entryAnim);
 					}
 					if (deleting) {
 						// Fade-out by covering with the list background color (keeps changes localized and avoids touching all draw calls).
@@ -12588,7 +12585,7 @@ private long lastDirtyAtMs;
 			int iconH = iconW;
 			int iconX = textX + 1;
 			int iconY = previewY + (previewH - iconH) / 2;
-			blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
+			WaypointListRenderUtil.blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 			textX += FOLDER_FOLD_BUTTON_W + FOLDER_ICON_TEXT_GAP;
 		} else if (entry.groupHeader) {
 			String glyph = ">";
@@ -12838,91 +12835,6 @@ private long lastDirtyAtMs;
 		folderToggleAnimFolderIds.clear();
 		folderToggleAnimGroupIds.clear();
 		folderToggleAnimTargetOpen = null;
-	}
-
-	private static void blitTintedScaledIcon(
-		GuiGraphics guiGraphics,
-		Identifier texture,
-		int x,
-		int y,
-		int drawW,
-		int drawH,
-		int textureSize,
-		int tintArgb
-	) {
-		if (guiGraphics == null || texture == null || drawW <= 0 || drawH <= 0 || textureSize <= 0) {
-			return;
-		}
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().translate(x, y);
-		guiGraphics.pose().scale(drawW / (float) textureSize, drawH / (float) textureSize);
-		guiGraphics.blit(
-			RenderPipelines.GUI_TEXTURED,
-			texture,
-			0,
-			0,
-			0.0f,
-			0.0f,
-			textureSize,
-			textureSize,
-			textureSize,
-			textureSize,
-			tintArgb
-		);
-		guiGraphics.pose().popMatrix();
-	}
-
-	private static void blitTintedScaledFolderIcon(
-		GuiGraphics guiGraphics,
-		Identifier texture,
-		int x,
-		int y,
-		int drawW,
-		int drawH,
-		int tintArgb
-	) {
-		if (guiGraphics == null || texture == null || drawW <= 0 || drawH <= 0) {
-			return;
-		}
-		blitTintedScaledIcon(guiGraphics, texture, x, y, drawW, drawH, FOLDER_ICON_TEX_SIZE, tintArgb);
-	}
-
-	private static void blitTintedScaledLockIcon(
-		GuiGraphics guiGraphics,
-		Identifier texture,
-		int x,
-		int y,
-		int drawW,
-		int drawH,
-		int tintArgb
-	) {
-		if (guiGraphics == null || texture == null || drawW <= 0 || drawH <= 0) {
-			return;
-		}
-		blitTintedScaledIcon(guiGraphics, texture, x, y, drawW, drawH, LOCK_ICON_TEX_SIZE, tintArgb);
-	}
-
-	private static void renderLockIcon(GuiGraphics guiGraphics, int x, int y, int w, int h, int tintRgb, float alpha) {
-		if (guiGraphics == null || w <= 0 || h <= 0) {
-			return;
-		}
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null) {
-			return;
-		}
-		if (lockIconPresent == null || !lockIconPresent) {
-			try {
-				lockIconPresent = mc.getResourceManager().getResource(LOCK_ICON_TEX).isPresent();
-			} catch (Throwable t) {
-				lockIconPresent = false;
-			}
-		}
-		if (!lockIconPresent) {
-			return;
-		}
-		int rgb = tintRgb & 0xFFFFFF;
-		int a = Math.max(0, Math.min(255, Math.round(255.0f * alpha)));
-		blitTintedScaledLockIcon(guiGraphics, LOCK_ICON_TEX, x, y, w, h, (a << 24) | rgb);
 	}
 
 	private void renderListScrollbar(GuiGraphics guiGraphics) {

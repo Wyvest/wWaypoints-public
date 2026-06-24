@@ -9905,26 +9905,26 @@ private long lastDirtyAtMs;
 		widget.setX(rowX);
 		widget.setWidth(rowW);
 		if (widget == openClumpToggleButton) {
-			y = advancedPanelTop() + 34;
+			y = metrics.advancedRowY(advancedPanelTop());
 		} else if (widget == groupCollapseDistanceSlider) {
-			y = advancedPanelTop() + 34;
+			y = metrics.advancedRowY(advancedPanelTop());
 			int labelSpace = metrics.fullRowLabelSpace();
 			widget.setX(rowX + labelSpace);
-			widget.setWidth(Math.max(120, rowW - labelSpace));
+			widget.setWidth(metrics.fullRowControlWidthAfterLabel());
 		} else if (widget == lockedToggleRow) {
-			y = lockedToggleRowY(metrics.gap);
+			y = lockedToggleRowY(metrics);
 		}
 		detailsScrollBaseY.put(widget, y);
 		cursor.advanceBothFrom(y, widget.getHeight(), metrics.gap);
 	}
 
-	private int lockedToggleRowY(int gap) {
-		int y = advancedPanelTop() + 34;
+	private int lockedToggleRowY(DetailsLayoutMetrics metrics) {
+		int y = metrics.advancedRowY(advancedPanelTop());
 		if (openClumpToggleButton != null && isDesiredVisible(openClumpToggleButton)) {
-			y += openClumpToggleButton.getHeight() + Math.max(6, gap);
+			y += openClumpToggleButton.getHeight() + Math.max(6, metrics.gap);
 		}
 		if (groupCollapseDistanceSlider != null && isDesiredVisible(groupCollapseDistanceSlider)) {
-			y += groupCollapseDistanceSlider.getHeight() + Math.max(6, gap);
+			y += groupCollapseDistanceSlider.getHeight() + Math.max(6, metrics.gap);
 		}
 		return y;
 	}

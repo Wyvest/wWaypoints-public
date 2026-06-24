@@ -62,6 +62,14 @@ class DetailsLayoutMetricsTest {
 	}
 
 	@Test
+	void derivesAdvancedFullRowMetrics() {
+		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 500, 8, 22, false, false, false);
+
+		assertEquals(134, metrics.advancedRowY(100));
+		assertEquals(320, metrics.fullRowControlWidthAfterLabel());
+	}
+
+	@Test
 	void clampsSmallAndNegativeInputsLikeScreenLayoutDid() {
 		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(5, 80, -3, 6, true, true, false);
 

@@ -97,6 +97,14 @@ final class DetailsLayoutMetrics {
 		return 44;
 	}
 
+	int advancedRowY(int advancedPanelTop) {
+		return advancedPanelTop + 34;
+	}
+
+	int fullRowControlWidthAfterLabel() {
+		return Math.max(120, fullRowWidth() - fullRowLabelSpace());
+	}
+
 	DetailsLayoutMetrics(
 		int labelX,
 		int detailsWidth,

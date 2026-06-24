@@ -68,6 +68,56 @@ class WaypointIconDropdownServiceTest {
 		assertTrue(WaypointIconDropdownService.explicitBulkBlockIconIds(List.of(folder), wp -> blockIcon("minecraft:stone"), FALLBACK::equals).isEmpty());
 	}
 
+	@Test
+	void defaultBlockPreviewIconIdsPreferWorldBlocksThenRememberedBlocksThenFallback() {
+		Waypoint first = waypoint(Waypoint.Type.NORMAL);
+		Waypoint second = waypoint(Waypoint.Type.NORMAL);
+		Waypoint folder = waypoint(Waypoint.Type.FOLDER);
+		assertEquals(
+			List.of("minecraft:stone", "minecraft:dirt"),
+			WaypointIconDropdownService.defaultBlockPreviewIconIds(
+				List.of(first, folder, second),
+				true,
+				null,
+				wp -> wp == first ? "minecraft:stone" : wp == second ? "minecraft:dirt" : "minecraft:ignored",
+				wp -> "minecraft:remembered",
+				FALLBACK
+			)
+		);
+		assertEquals(
+			List.of("minecraft:remembered"),
+			WaypointIconDropdownService.defaultBlockPreviewIconIds(
+				List.of(first, second),
+				true,
+				null,
+				wp -> "",
+				wp -> wp == first ? "minecraft:remembered" : "",
+				FALLBACK
+			)
+		);
+		assertEquals(
+			List.of(FALLBACK),
+			WaypointIconDropdownService.defaultBlockPreviewIconIds(List.of(first), true, null, wp -> null, wp -> "", FALLBACK)
+		);
+	}
+
+	@Test
+	void defaultBlockPreviewIconIdsUseSingleTargetOutsideBulkEditing() {
+		Waypoint single = waypoint(Waypoint.Type.NORMAL);
+		Waypoint ignoredBulk = waypoint(Waypoint.Type.NORMAL);
+		assertEquals(
+			List.of("minecraft:single"),
+			WaypointIconDropdownService.defaultBlockPreviewIconIds(
+				List.of(ignoredBulk),
+				false,
+				single,
+				wp -> wp == single ? "minecraft:single" : "minecraft:bulk",
+				wp -> "minecraft:remembered",
+				FALLBACK
+			)
+		);
+	}
+
 	private static IconElement blockIcon(String iconId) {
 		IconElement icon = new IconElement();
 		icon.source = IconElement.Source.BLOCK;

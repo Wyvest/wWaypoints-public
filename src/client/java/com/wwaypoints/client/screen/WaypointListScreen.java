@@ -6571,56 +6571,20 @@ private long lastDirtyAtMs;
 
 	private String currentDefaultBlockPreviewIconId() {
 		List<String> defaults = currentDefaultBlockPreviewIconIds();
-		if (defaults.isEmpty()) {
-			return DEFAULT_BLOCK_ICON_ID;
-		}
-		if (defaults.size() == 1) {
-			return defaults.get(0);
-		}
-		long bucket = System.currentTimeMillis() / 1000L;
-		int index = Math.floorMod((int) bucket, defaults.size());
-		return defaults.get(index);
+		return WaypointIconDropdownService.rotatingValue(defaults, DEFAULT_BLOCK_ICON_ID, System.currentTimeMillis());
 	}
 
 	private List<String> currentDefaultBlockPreviewIconIds() {
-		ArrayList<String> ids = new ArrayList<>();
 		List<Waypoint> bulkSelection = currentBulkEditSelection();
-		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
-			for (Waypoint waypoint : bulkSelection) {
-				if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
-					continue;
-				}
-				String id = currentWorldBlockIconId(waypoint);
-				if (id != null && !id.isBlank() && !ids.contains(id)) {
-					ids.add(id);
-				}
-			}
-		} else {
-			Waypoint waypoint = singleDisplayedStyleTarget();
-			String id = currentWorldBlockIconId(waypoint);
-			if (id != null && !id.isBlank()) {
-				ids.add(id);
-			}
-		}
-		if (ids.isEmpty()) {
-			if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
-				for (Waypoint waypoint : bulkSelection) {
-					String remembered = WaypointListRules.rememberedBlockIconId(waypoint);
-					if (remembered != null && !remembered.isBlank() && !ids.contains(remembered)) {
-						ids.add(remembered);
-					}
-				}
-			} else {
-				String remembered = WaypointListRules.rememberedBlockIconId(singleDisplayedStyleTarget());
-				if (remembered != null && !remembered.isBlank()) {
-					ids.add(remembered);
-				}
-			}
-		}
-		if (ids.isEmpty()) {
-			ids.add(DEFAULT_BLOCK_ICON_ID);
-		}
-		return ids;
+		boolean bulkEditing = !bulkSelection.isEmpty() && currentBulkEditCollection() != null;
+		return WaypointIconDropdownService.defaultBlockPreviewIconIds(
+			bulkSelection,
+			bulkEditing,
+			singleDisplayedStyleTarget(),
+			this::currentWorldBlockIconId,
+			WaypointListRules::rememberedBlockIconId,
+			DEFAULT_BLOCK_ICON_ID
+		);
 	}
 
 	private String currentCustomIconFile() {

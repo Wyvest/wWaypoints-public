@@ -111,4 +111,44 @@ public final class WaypointIconDropdownService {
 		}
 		return sawTarget ? ids : List.of();
 	}
+
+	public static List<String> defaultBlockPreviewIconIds(
+		List<Waypoint> bulkSelection,
+		boolean bulkEditing,
+		Waypoint singleTarget,
+		Function<Waypoint, String> worldIconResolver,
+		Function<Waypoint, String> rememberedIconResolver,
+		String fallbackIconId
+	) {
+		ArrayList<String> ids = new ArrayList<>();
+		if (bulkEditing && bulkSelection != null && !bulkSelection.isEmpty()) {
+			for (Waypoint waypoint : bulkSelection) {
+				if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+					continue;
+				}
+				addUniqueNonBlank(ids, worldIconResolver != null ? worldIconResolver.apply(waypoint) : null);
+			}
+		} else {
+			addUniqueNonBlank(ids, worldIconResolver != null ? worldIconResolver.apply(singleTarget) : null);
+		}
+		if (ids.isEmpty()) {
+			if (bulkEditing && bulkSelection != null && !bulkSelection.isEmpty()) {
+				for (Waypoint waypoint : bulkSelection) {
+					addUniqueNonBlank(ids, rememberedIconResolver != null ? rememberedIconResolver.apply(waypoint) : null);
+				}
+			} else {
+				addUniqueNonBlank(ids, rememberedIconResolver != null ? rememberedIconResolver.apply(singleTarget) : null);
+			}
+		}
+		if (ids.isEmpty()) {
+			ids.add(fallbackIconId);
+		}
+		return ids;
+	}
+
+	private static void addUniqueNonBlank(List<String> values, String value) {
+		if (value != null && !value.isBlank() && !values.contains(value)) {
+			values.add(value);
+		}
+	}
 }

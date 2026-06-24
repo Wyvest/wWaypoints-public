@@ -9733,11 +9733,7 @@ private long lastDirtyAtMs;
 			labelCustomizeButton.setX(metrics.labelCustomizeX());
 			labelCustomizeButton.setWidth(metrics.labelCustomizeWidth());
 			detailsScrollBaseY.put(labelCustomizeButton, editorY);
-			if (wideEditor) {
-				cursor.blockY = Math.max(cursor.blockY, editorY + labelCustomizeButton.getHeight() + metrics.gap);
-			} else {
-				cursor.labelY = Math.max(cursor.labelY, editorY + labelCustomizeButton.getHeight() + metrics.gap);
-			}
+			cursor.advanceAfterLabelCustomize(wideEditor, editorY, labelCustomizeButton.getHeight(), metrics.gap);
 		}
 		int yEnd = Math.max(cursor.blockY, cursor.labelY);
 		detailsScrollContentHeight = Math.max(0, yEnd - metrics.gap - detailsScrollTop);

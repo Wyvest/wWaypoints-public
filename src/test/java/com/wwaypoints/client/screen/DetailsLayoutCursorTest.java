@@ -49,4 +49,29 @@ class DetailsLayoutCursorTest {
 		assertEquals(20, cursor.blockY);
 		assertTrue(cursor.colorRowPlaced);
 	}
+
+	@Test
+	void advanceAfterLabelCustomizeMovesOnlyActiveColumn() {
+		DetailsLayoutCursor narrow = DetailsLayoutCursor.startAt(10);
+		DetailsLayoutCursor wide = DetailsLayoutCursor.startAt(10);
+
+		narrow.advanceAfterLabelCustomize(false, 40, 22, 8);
+		wide.advanceAfterLabelCustomize(true, 40, 22, 8);
+
+		assertEquals(70, narrow.labelY);
+		assertEquals(10, narrow.blockY);
+		assertEquals(10, wide.labelY);
+		assertEquals(70, wide.blockY);
+	}
+
+	@Test
+	void advanceAfterLabelCustomizeDoesNotMoveColumnBackwards() {
+		DetailsLayoutCursor cursor = DetailsLayoutCursor.startAt(100);
+
+		cursor.advanceAfterLabelCustomize(false, 40, 22, 8);
+		cursor.advanceAfterLabelCustomize(true, 40, 22, 8);
+
+		assertEquals(100, cursor.labelY);
+		assertEquals(100, cursor.blockY);
+	}
 }

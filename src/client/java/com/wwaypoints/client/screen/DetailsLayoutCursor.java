@@ -33,6 +33,15 @@ final class DetailsLayoutCursor {
 		return y;
 	}
 
+	void advanceAfterLabelCustomize(boolean wideEditor, int y, int height, int gap) {
+		int nextY = y + height + gap;
+		if (wideEditor) {
+			this.blockY = Math.max(this.blockY, nextY);
+		} else {
+			this.labelY = Math.max(this.labelY, nextY);
+		}
+	}
+
 	DetailsLayoutCursor(int labelY, int blockY, boolean colorRowPlaced) {
 		this.labelY = labelY;
 		this.blockY = blockY;

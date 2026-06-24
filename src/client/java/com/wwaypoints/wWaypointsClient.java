@@ -28,6 +28,7 @@ import com.wwaypoints.client.WaypointDefaultsService;
 import com.wwaypoints.client.WorldBlockIconService;
 import com.wwaypoints.client.DeathWaypointService;
 import com.wwaypoints.client.HopliteAutoPickService;
+import com.wwaypoints.client.HopliteSupplyDropService;
 import com.wwaypoints.client.HopliteWaypointStyle;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
@@ -58,8 +59,6 @@ import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.util.Mth;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -103,9 +102,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
 	
 	public static final WaypointManager waypointManager = new WaypointManager();
-
-	private static final int HOPLITE_SUPPLY_DROP_Y = 64;
-	private static final int HOPLITE_SUPPLY_COLOR = 0xFFAA00;
 
 	public static boolean isSystemDeathsFolder(Waypoint waypoint) {
 		return SystemFolderService.isDeathsFolder(waypoint);
@@ -1374,8 +1370,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static boolean hopliteSupplyDropDeleteOnArrivalDefault() {
-		ModConfig cfg = getConfig();
-		return cfg == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault;
+		return HopliteSupplyDropService.deleteOnArrivalDefault(getConfig());
 	}
 
 	private static boolean hopliteAutoPickDeleteOnArrivalDefault() {
@@ -1896,58 +1891,10 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void maybeCreateHopliteSupplyDrop(int x, int z) {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.level == null) {
-			return;
-		}
-		ModConfig cfg = getConfig();
-		if (cfg == null || !cfg.hopliteEnabled || !cfg.hopliteAutoSupplyDropWaypoints) {
-			return;
-		}
-		BlockPos pos = new BlockPos(x, HOPLITE_SUPPLY_DROP_Y, z);
-		if (waypointManager.isOccupied(pos)) {
-			return;
-		}
-		Waypoint created = waypointManager.createWaypoint(pos, supplyDropDisplayName(nextSupplyDropNumber(waypointManager)), HOPLITE_SUPPLY_COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
-		created.setAutoSupplyDrop(true);
-		created.setDeleteOnArrivalOverride(hopliteSupplyDropDeleteOnArrivalDefault());
-		applyHopliteAppearance(created, cfg.hopliteSupplyDropAppearance);
-		syncHopliteFolderInManager(waypointManager, true);
-		saveWaypoints();
-
-		if (mc.player != null) {
-			try {
-				var refOpt = BuiltInRegistries.SOUND_EVENT.get(Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling"));
-				if (refOpt != null && refOpt.isPresent()) {
-					SoundEvent snd = refOpt.get().value();
-					if (snd != null) mc.player.playSound(snd, 0.9f, 1.3f);
-				}
-			} catch (Throwable ignored) {
-			}
-		}
-	}
-
-	private static int nextSupplyDropNumber(WaypointManager mgr) {
-		if (mgr == null || mgr.getInternal() == null) {
-			return 1;
-		}
-		int count = 0;
-		for (Waypoint wp : mgr.getInternal()) {
-			if (wp != null && wp.getType() == Waypoint.Type.NORMAL && wp.isAutoSupplyDrop()) {
-				count++;
-			}
-		}
-		return Math.max(1, count + 1);
-	}
-
-	private static String supplyDropDisplayName(int number) {
-		ModConfig cfg = getConfig();
-		ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
-		String template = a != null ? a.waypointName : null;
-		if (template == null || template.isBlank()) {
-			template = "Supply Drop <#>";
-		}
-		return template.replace("<#>", Integer.toString(Math.max(1, number)));
+		HopliteSupplyDropService.maybeCreate(x, z, waypointManager, getConfig(), DEFAULT_ICON_ID, () -> {
+			syncHopliteFolderInManager(waypointManager, true);
+			saveWaypoints();
+		});
 	}
 
 	private static void handleAutoPickUse(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult providedHit) {

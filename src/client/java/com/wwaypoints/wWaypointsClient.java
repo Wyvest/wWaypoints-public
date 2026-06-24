@@ -15,6 +15,8 @@ import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointFadeDefaults;
+import com.wwaypoints.client.KeyInputService;
+import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -34,7 +36,6 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.ChatFormatting;
@@ -59,7 +60,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
 import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -86,13 +86,8 @@ import net.minecraft.world.phys.Vec3;
 public class wWaypointsClient implements ClientModInitializer {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
 	private static final int DEFAULT_NORMAL_COLOR = 0xFFFFFF;
-	private static final int DEFAULT_CLUMP_COLOR_OFF = 0x000000;
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
 	private static final String CHAT_ADD_COMMAND = "wwp_add";
-	private static final String DEV_NOTES_TEXT =
-		"Purpose: finalize a clean default label setup. Labels now support TEXT or ICON style, include overlap clipping so back labels don’t bleed through, add a full RGB color picker, add optional Color Labels backgrounds, and add group collapse markers beyond the group distance. K opens settings.";
-	private static final String DEV_NOTES_TEXT_V2 =
-		"Purpose: fix label rendering defaults. Labels now render in-world (xray-style) by default, support per-waypoint label types (None/Text/Icon), and the waypoint menu includes an integrated HSV picker for colors. K opens settings.";
 	private static String currentWorldId = "default";
 	private static String currentDimensionId = "minecraft:overworld";
 	private static String activeDimensionId = "minecraft:overworld";
@@ -117,12 +112,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final java.util.Map<String, java.util.Set<String>> FOLDED_FOLDER_IDS_BY_CONTEXT = new java.util.HashMap<>();
 	private static final java.util.Map<String, com.wwaypoints.client.WaypointMenuNavigation.State> WAYPOINT_MENU_NAV_BY_CONTEXT = new java.util.HashMap<>();
 
-	// Session-only cache for quick-waypoint toggles (not persisted).
-	private static final java.util.Map<QuickWaypointKey, QuickWaypointSnapshot> QUICK_WAYPOINT_SESSION_CACHE = new java.util.HashMap<>();
-	private static volatile boolean toggleSneakEnabled;
-	private static boolean toggleSneakNormalKeyWasDown;
-	private static boolean toggleSneakCancelArmed;
-
 	private static final Random RANDOM_COLOR_RNG = new Random();
 
 	private static final Pattern XYZ_ONLY = Pattern.compile("^\\s*([+-]?\\d+)\\s+([+-]?\\d+)\\s+([+-]?\\d+)\\s*$");
@@ -135,10 +124,8 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static final int HOPLITE_SUPPLY_DROP_Y = 64;
 	private static final int HOPLITE_SUPPLY_COLOR = 0xFFAA00;
-	private static final double HOPLITE_SUPPLY_DELETE_DIST_SQ = 10.0 * 10.0;
 
 	private static final int DEATH_WAYPOINT_COLOR = 0xC8C8C8;
-	private static final double DEATH_WAYPOINT_DELETE_DIST_SQ = 5.0 * 5.0;
 	private static final String LATEST_DEATH_WAYPOINT_NAME = "\u2620 Latest Death";
 	private static final String OLD_DEATH_WAYPOINT_NAME = "\u2620 Old Death";
 	private static final String DEFAULT_DEATH_WAYPOINT_NAME_TEMPLATE = "\u2620 <status> Death";
@@ -254,8 +241,6 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static String lastAutoPickWaypointId;
 	private static long lastAutoPickCreatedAtMs;
-	private static final double AUTO_PICK_CLOSE_DIST_SQ = 1.5 * 1.5; // ~1.5 blocks
-	private static final double AUTO_PICK_CLOSE_HYSTERESIS_DIST_SQ = (1.5 * 1.2) * (1.5 * 1.2);
 	private static final int AUTO_PICK_CLOSE_CONFIRM_TICKS = 6;
 	private static final long AUTO_PICK_CLOSE_FADE_MS = 220L;
 	private static final java.util.HashMap<String, AutoPickArrivalState> AUTO_PICK_ARRIVAL_BY_ID = new java.util.HashMap<>();
@@ -458,131 +443,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		return min + RANDOM_COLOR_RNG.nextFloat() * (max - min);
 	}
 
-	private static void tickToggleSneakKeybindOverrides(Minecraft client) {
-		ModConfig cfg = getConfig();
-		boolean enabled = cfg != null && cfg.toggleSneakImprovements && cfg.sneakKeybindOverrides;
-
-		boolean physicalSneakDown = isPhysicalSneakKeyDown(client);
-		if (client != null && client.screen != null) {
-			toggleSneakCancelArmed = false;
-			toggleSneakNormalKeyWasDown = physicalSneakDown;
-			return;
-		}
-		if (!enabled || !toggleSneakEnabled) {
-			toggleSneakCancelArmed = false;
-			toggleSneakNormalKeyWasDown = physicalSneakDown;
-			return;
-		}
-
-		if (!toggleSneakNormalKeyWasDown && physicalSneakDown) {
-			toggleSneakCancelArmed = true;
-		}
-		if (toggleSneakNormalKeyWasDown && !physicalSneakDown && toggleSneakCancelArmed) {
-			toggleSneakEnabled = false;
-			toggleSneakCancelArmed = false;
-			if (client != null && client.options != null && client.options.keyShift != null) {
-				client.options.keyShift.setDown(false);
-			}
-		}
-		toggleSneakNormalKeyWasDown = physicalSneakDown;
-	}
-
-	private static boolean isPhysicalSneakKeyDown(Minecraft client) {
-		if (client == null || client.options == null || client.options.keyShift == null) {
-			return false;
-		}
-		if (client.getWindow() == null) {
-			return false;
-		}
-		try {
-			InputConstants.Key key = getCurrentKeyForKeyMapping(client.options.keyShift);
-			if (key == null) {
-				return false;
-			}
-			if (key.getType() == InputConstants.Type.MOUSE) {
-				int button = key.getValue();
-				return button >= 0 && GLFW.glfwGetMouseButton(client.getWindow().handle(), button) == GLFW.GLFW_PRESS;
-			}
-			if (key.getType() == InputConstants.Type.SCANCODE) {
-				return false;
-			}
-			int code = key.getValue();
-			if (code <= 0) {
-				return false;
-			}
-			return InputConstants.isKeyDown(client.getWindow(), code);
-		} catch (Throwable ignored) {
-			return false;
-		}
-	}
-
-	private static InputConstants.Key getCurrentKeyForKeyMapping(KeyMapping mapping) {
-		if (mapping == null) {
-			return null;
-		}
-		try {
-			String saved = mapping.saveString();
-			if (saved != null && !saved.isBlank()) {
-				InputConstants.Key key = InputConstants.getKey(saved);
-				if (key != null) {
-					return key;
-				}
-			}
-		} catch (Throwable ignored) {
-		}
-		try {
-			java.lang.reflect.Field f = KeyMapping.class.getDeclaredField("key");
-			f.setAccessible(true);
-			Object v = f.get(mapping);
-			if (v instanceof InputConstants.Key k) {
-				return k;
-			}
-		} catch (Throwable ignored) {
-		}
-		try {
-			return mapping.getDefaultKey();
-		} catch (Throwable ignored) {
-			return null;
-		}
-	}
-
-	private static boolean isVisuallyCrawling(Player player) {
-		if (player == null) {
-			return false;
-		}
-		try {
-			return player.getPose() == Pose.SWIMMING && player.onGround() && !player.isInWater();
-		} catch (Throwable ignored) {
-			return false;
-		}
-	}
-
-	private static void renderToggleSneakIndicator(GuiGraphics guiGraphics) {
-		if (guiGraphics == null || !toggleSneakEnabled) {
-			return;
-		}
-		ModConfig cfg = getConfig();
-		ModConfig.ToggleSneakIndicatorMode indicatorMode = cfg != null && cfg.toggleSneakIndicatorMode != null
-			? cfg.toggleSneakIndicatorMode
-			: ModConfig.ToggleSneakIndicatorMode.OFF;
-		if (cfg == null || !cfg.toggleSneakImprovements || indicatorMode == ModConfig.ToggleSneakIndicatorMode.OFF) {
-			return;
-		}
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.player == null || mc.font == null) {
-			return;
-		}
-		if (indicatorMode == ModConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING && !isVisuallyCrawling(mc.player)) {
-			return;
-		}
-		int w = mc.getWindow().getGuiScaledWidth();
-		int h = mc.getWindow().getGuiScaledHeight();
-		Component text = Component.literal("Toggle Sneak Enabled").withStyle(ChatFormatting.GRAY);
-		int x = (w - mc.font.width(text)) / 2;
-		int y = h - 59;
-		guiGraphics.drawString(mc.font, text, x, y, 0xFF9A9A9A, false);
-	}
-
 	public static KeyMapping getCreateWaypointKey() {
 		return createWaypointKey;
 	}
@@ -600,33 +460,23 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static boolean isToggleSneakEnabled() {
-		return toggleSneakEnabled;
+		return ToggleSneakService.isEnabled();
 	}
 
 	public static boolean areToggleSneakImprovementsEnabled() {
-		ModConfig cfg = getConfig();
-		return cfg != null && cfg.toggleSneakImprovements;
+		return ToggleSneakService.improvementsEnabled(getConfig());
 	}
 
-	private static final ThreadLocal<Integer> TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH = ThreadLocal.withInitial(() -> 0);
-
 	public static boolean isToggleSneakInteractionSuppressed() {
-		Integer depth = TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.get();
-		return depth != null && depth > 0;
+		return ToggleSneakService.interactionSuppressed();
 	}
 
 	public static void pushToggleSneakInteractionSuppression() {
-		int depth = TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.get();
-		TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.set(depth + 1);
+		ToggleSneakService.pushInteractionSuppression();
 	}
 
 	public static void popToggleSneakInteractionSuppression() {
-		int depth = TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.get();
-		if (depth <= 1) {
-			TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.set(0);
-			return;
-		}
-		TOGGLE_SNEAK_INTERACTION_SUPPRESS_DEPTH.set(depth - 1);
+		ToggleSneakService.popInteractionSuppression();
 	}
 
 	public static KeyMapping getHideWaypointsKey() {
@@ -642,214 +492,15 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static Component getKeybindDisplayLabel(KeyMapping mapping) {
-		if (mapping == null) {
-			return Component.literal("Unbound");
-		}
-		String saved = null;
-		try {
-			saved = mapping.saveString();
-		} catch (Throwable ignored) {
-		}
-		boolean savedUnknown = saved == null
-			|| saved.isBlank()
-			|| "key.keyboard.unknown".equalsIgnoreCase(saved)
-			|| "key.mouse.unknown".equalsIgnoreCase(saved);
-		InputConstants.Key key = getCurrentKeyForKeyMapping(mapping);
-		try {
-			Component label = mapping.getTranslatedKeyMessage();
-			String text = label != null ? label.getString().trim() : "";
-			if (!savedUnknown && !text.isBlank() && !"None".equalsIgnoreCase(text) && !"Unbound".equalsIgnoreCase(text) && !"Unknown".equalsIgnoreCase(text)) {
-				return label;
-			}
-		} catch (Throwable ignored) {
-		}
-		if (key == null || isUnknownKey(key)) {
-			if (!savedUnknown) {
-				String prettySaved = prettySavedKeyName(saved);
-				if (prettySaved != null && !prettySaved.isBlank()) {
-					return Component.literal(prettySaved);
-				}
-			}
-			return Component.literal("Unbound");
-		}
-		try {
-			Component label = key.getDisplayName();
-			if (label != null && !label.getString().isBlank() && !"None".equalsIgnoreCase(label.getString().trim()) && !"Unbound".equalsIgnoreCase(label.getString().trim())) {
-				return label;
-			}
-		} catch (Throwable ignored) {
-		}
-		String pretty = prettyInputKeyName(key);
-		if (pretty != null && !pretty.isBlank()) {
-			return Component.literal(pretty);
-		}
-		String prettySaved = prettySavedKeyName(saved);
-		if (prettySaved != null && !prettySaved.isBlank()) {
-			return Component.literal(prettySaved);
-		}
-		return Component.literal("Unbound");
+		return KeyInputService.displayLabel(mapping);
 	}
 
 	public static InputConstants.Key resolveInputKey(net.minecraft.client.input.KeyEvent event) {
-		if (event == null) {
-			return null;
-		}
-		int keyCode = event.key();
-		int scanCode = extractKeyEventScanCode(event);
-		try {
-			InputConstants.Key resolved = InputConstants.getKey(event);
-			if (resolved != null && !isUnknownKey(resolved)) {
-				return resolved;
-			}
-		} catch (Throwable ignored) {
-		}
-		if (keyCode != GLFW.GLFW_KEY_UNKNOWN) {
-			return InputConstants.Type.KEYSYM.getOrCreate(keyCode);
-		}
-		if (scanCode >= 0) {
-			try {
-				return InputConstants.Type.SCANCODE.getOrCreate(scanCode);
-			} catch (Throwable ignored) {
-			}
-		}
-		return null;
+		return KeyInputService.resolve(event);
 	}
 
 	public static void rebindKeyMapping(KeyMapping mapping, InputConstants.Key key) {
-		if (mapping == null) {
-			return;
-		}
-		InputConstants.Key next = key != null ? key : unknownInputKey();
-		try {
-			Minecraft mc = Minecraft.getInstance();
-			mapping.setKey(next);
-			KeyMapping.resetMapping();
-			if (mc != null && mc.options != null) {
-				mc.options.save();
-			}
-		} catch (Throwable ignored) {
-		}
-	}
-
-	private static boolean isUnknownKey(InputConstants.Key key) {
-		if (key == null) {
-			return true;
-		}
-		return key.getType() == InputConstants.Type.KEYSYM && key.getValue() == GLFW.GLFW_KEY_UNKNOWN;
-	}
-
-	private static String prettyInputKeyName(InputConstants.Key key) {
-		if (key == null) {
-			return null;
-		}
-		String raw;
-		try {
-			raw = key.getName();
-		} catch (Throwable ignored) {
-			return null;
-		}
-		if (raw == null || raw.isBlank()) {
-			return null;
-		}
-		String name = raw.trim();
-		if (name.startsWith("key.keyboard.")) {
-			name = name.substring("key.keyboard.".length());
-		} else if (name.startsWith("key.mouse.")) {
-			name = "mouse." + name.substring("key.mouse.".length());
-		}
-		name = name.replace('_', ' ').replace('.', ' ').trim();
-		if (name.isBlank()) {
-			return null;
-		}
-		String[] parts = name.split("\\s+");
-		StringBuilder sb = new StringBuilder(name.length() + 4);
-		for (int i = 0; i < parts.length; i++) {
-			String part = parts[i];
-			if (part.isEmpty()) {
-				continue;
-			}
-			if (sb.length() > 0) {
-				sb.append(' ');
-			}
-			if (part.length() == 1) {
-				sb.append(part.toUpperCase(java.util.Locale.ROOT));
-				continue;
-			}
-			if ("kp".equals(part) || "keypad".equals(part)) {
-				sb.append("Numpad");
-				continue;
-			}
-			if (part.length() >= 2 && part.length() <= 3 && (part.charAt(0) == 'f' || part.charAt(0) == 'F') && Character.isDigit(part.charAt(1))) {
-				sb.append(part.toUpperCase(java.util.Locale.ROOT));
-				continue;
-			}
-			sb.append(Character.toUpperCase(part.charAt(0)));
-			if (part.length() > 1) {
-				sb.append(part.substring(1));
-			}
-		}
-		return sb.toString();
-	}
-
-	private static String prettySavedKeyName(String raw) {
-		if (raw == null || raw.isBlank() || "key.keyboard.unknown".equalsIgnoreCase(raw) || "key.mouse.unknown".equalsIgnoreCase(raw)) {
-			return null;
-		}
-		return prettyInputKeyName(InputConstants.getKey(raw));
-	}
-
-	private static InputConstants.Key unknownInputKey() {
-		return InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_UNKNOWN);
-	}
-
-	private static int extractKeyEventScanCode(net.minecraft.client.input.KeyEvent event) {
-		if (event == null) {
-			return -1;
-		}
-		for (String methodName : new String[] { "scanCode", "scancode", "scan_code" }) {
-			try {
-				java.lang.reflect.Method method = event.getClass().getMethod(methodName);
-				Object result = method.invoke(event);
-				if (result instanceof Number number) {
-					return number.intValue();
-				}
-			} catch (Throwable ignored) {
-			}
-		}
-		for (String fieldName : new String[] { "scanCode", "scancode", "scan_code" }) {
-			try {
-				java.lang.reflect.Field field = event.getClass().getDeclaredField(fieldName);
-				field.setAccessible(true);
-				Object result = field.get(event);
-				if (result instanceof Number number) {
-					return number.intValue();
-				}
-			} catch (Throwable ignored) {
-			}
-		}
-		try {
-			if (event.getClass().isRecord()) {
-				for (java.lang.reflect.RecordComponent component : event.getClass().getRecordComponents()) {
-					if (component == null) {
-						continue;
-					}
-					String name = component.getName();
-					if (!"scanCode".equalsIgnoreCase(name) && !"scancode".equalsIgnoreCase(name) && !"scan_code".equalsIgnoreCase(name)) {
-						continue;
-					}
-					java.lang.reflect.Method accessor = component.getAccessor();
-					if (accessor == null) {
-						continue;
-					}
-					Object result = accessor.invoke(event);
-					if (result instanceof Number number) {
-						return number.intValue();
-					}
-				}
-			}
-		} catch (Throwable ignored) {
-		}
-		return -1;
+		KeyInputService.rebind(mapping, key);
 	}
 
 	private static volatile boolean waypointsHidden;
@@ -1044,7 +695,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		WorldRenderEvents.AFTER_ENTITIES.register(WaypointWorldRenderer::renderAfterEntities);
 		// Labels render in screen-space HUD overlay (not world geometry).
 		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> WaypointOverlayLabelRenderer.render(guiGraphics, tickDelta, waypointManager, getConfig()));
-		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> renderToggleSneakIndicator(guiGraphics));
+		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> ToggleSneakService.renderIndicator(guiGraphics, getConfig()));
 	}
 
 	private static void registerBlockInteractionCallbacks() {
@@ -1297,14 +948,9 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void handleToggleSneakKey(Minecraft client) {
 		while (toggleSneakKey.consumeClick()) {
-			boolean next = !toggleSneakEnabled;
-			// Clear the normal Sneak key state so it can't fight our toggle.
-			if (next && client.options != null && client.options.keyShift != null) {
-				client.options.keyShift.setDown(false);
-			}
-			toggleSneakEnabled = next;
+			ToggleSneakService.toggle(client);
 		}
-		tickToggleSneakKeybindOverrides(client);
+		ToggleSneakService.tickKeybindOverrides(client, getConfig());
 	}
 
 	private static void handleHideWaypointsKey(Minecraft client) {
@@ -1423,7 +1069,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		WaypointStorage.setActiveLocation(resolveWorldLocation(client, resolvedWorldId));
 		LabelPresetStore.ensureLoaded();
 		menuDimensionOverrideActive = false;
-		clearQuickWaypointSessionCache();
 		resetDeathTracking();
 
 		migrateWorldIdsIfNeeded(client, resolvedWorldId, legacyWorldId);
@@ -1484,7 +1129,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		saveWaypoints();
 		sessionInitialRemoteAddress = null;
 		sessionActiveRemoteAddress = null;
-		clearQuickWaypointSessionCache();
 		resetDeathTracking();
 		WaypointStorage.clearActiveLocation();
 	}
@@ -3513,97 +3157,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		switchActiveDimension(currentDimensionId);
 	}
 
-	private static void clearQuickWaypointSessionCache() {
-		QUICK_WAYPOINT_SESSION_CACHE.clear();
-	}
-
-	private static QuickWaypointKey quickWaypointKey(Minecraft client, BlockPos pos) {
-		if (client == null || client.level == null || pos == null) {
-			return null;
-		}
-		String dim = client.level.dimension() != null ? client.level.dimension().toString() : "unknown";
-		return new QuickWaypointKey(dim, pos.asLong());
-	}
-
-	private static void cacheQuickWaypointForSession(QuickWaypointKey key, Waypoint waypoint) {
-		if (key == null || waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) {
-			return;
-		}
-		String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());
-		QUICK_WAYPOINT_SESSION_CACHE.put(key, QuickWaypointSnapshot.from(waypoint, groupId));
-	}
-
-	private static void restoreQuickWaypointFromSession(BlockPos pos, QuickWaypointSnapshot cached) {
-		if (pos == null || cached == null) {
-			return;
-		}
-		Waypoint created = waypointManager.createWaypoint(pos, cached.name, cached.rgb, cached.iconId, cached.locked, Waypoint.Type.NORMAL);
-		created.setColorHsv(cached.hueDeg, cached.saturation, cached.value);
-		created.setLabelType(cached.labelType);
-		created.setIconLabelMode(cached.iconLabelMode);
-		if (cached.outlineOpacityPercentOverride >= 0) {
-			created.setOutlineOpacityPercentOverride(cached.outlineOpacityPercentOverride);
-		}
-		if (cached.fillOpacityPercentOverride >= 0) {
-			created.setFillOpacityPercentOverride(cached.fillOpacityPercentOverride);
-		}
-		if (!Float.isNaN(cached.outlineThicknessOverride)) {
-			created.setOutlineThicknessOverride(cached.outlineThicknessOverride);
-		}
-		if (!Float.isNaN(cached.iconScaleOverride)) {
-			created.setIconScaleOverride(cached.iconScaleOverride);
-		}
-		if (cached.showDistanceOverride != null) {
-			created.setShowDistanceOverride(cached.showDistanceOverride);
-		}
-		if (cached.groupId != null) {
-			Waypoint group = waypointManager.getById(cached.groupId);
-			if (group != null && group.getType() == Waypoint.Type.GROUP) {
-				waypointManager.addMemberToGroup(group, created);
-			}
-		}
-	}
-
-	private record QuickWaypointKey(String dimensionId, long posLong) {}
-
-	private record QuickWaypointSnapshot(
-		String name,
-		int rgb,
-		float hueDeg,
-		float saturation,
-		float value,
-		String iconId,
-		Waypoint.LabelType labelType,
-		Waypoint.IconLabelMode iconLabelMode,
-		boolean locked,
-		int outlineOpacityPercentOverride,
-		int fillOpacityPercentOverride,
-		float outlineThicknessOverride,
-		float iconScaleOverride,
-		Boolean showDistanceOverride,
-		String groupId
-	) {
-		private static QuickWaypointSnapshot from(Waypoint waypoint, String groupId) {
-			return new QuickWaypointSnapshot(
-				waypoint.getName() != null ? waypoint.getName() : "",
-				waypoint.getColor(),
-				waypoint.getHueDeg(),
-				waypoint.getSaturation(),
-				waypoint.getValue(),
-				waypoint.getIconId() != null ? waypoint.getIconId() : DEFAULT_ICON_ID,
-				waypoint.getLabelType(),
-				waypoint.getIconLabelMode(),
-				waypoint.isLocked(),
-				waypoint.hasOutlineOpacityPercentOverride() ? waypoint.getOutlineOpacityPercentOverride() : -1,
-				waypoint.hasFillOpacityPercentOverride() ? waypoint.getFillOpacityPercentOverride() : -1,
-				waypoint.hasOutlineThicknessOverride() ? waypoint.getOutlineThicknessOverride() : Float.NaN,
-				waypoint.hasIconScaleOverride() ? waypoint.getIconScaleOverride() : Float.NaN,
-				waypoint.getShowDistanceOverride(),
-				groupId
-			);
-		}
-	}
-
 	private static boolean handleIncomingMessage(Component message, boolean overlayMessage) {
 		if (message == null) {
 			return true;
@@ -3779,18 +3332,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		return null;
 	}
 
-	private static Integer findFirstInt(String text, Pattern pattern) {
-		Matcher m = pattern.matcher(text);
-		if (!m.find()) {
-			return null;
-		}
-		try {
-			return Integer.parseInt(m.group(1));
-		} catch (NumberFormatException e) {
-			return null;
-		}
-	}
-
 	private static Integer parseIntInRangeOrNull(String raw) {
 		if (raw == null || raw.isBlank()) {
 			return null;
@@ -3831,73 +3372,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			CreatePreset preset = new CreatePreset("Chat waypoint", x, y, z, yAsHint);
 			mc2.setScreen(new WaypointListScreen(null, null, preset));
 		});
-	}
-
-	private static BlockPos parseCoordinates(String raw) {
-		if (raw == null || raw.isBlank()) {
-			return null;
-		}
-		String text = raw.trim();
-		text = text.replaceAll("\u00a7.", "");
-
-		Matcher xyzOnly = XYZ_ONLY.matcher(text);
-		if (xyzOnly.matches()) {
-			Integer xVal = parseIntInRangeOrNull(xyzOnly.group(1));
-			Integer yVal = parseIntInRangeOrNull(xyzOnly.group(2));
-			Integer zVal = parseIntInRangeOrNull(xyzOnly.group(3));
-			if (xVal == null || yVal == null || zVal == null) {
-				return null;
-			}
-			return new BlockPos(
-				xVal,
-				yVal,
-				zVal
-			);
-		}
-
-		Integer x = findFirstInt(text, LABEL_X);
-		Integer y = findFirstInt(text, LABEL_Y);
-		Integer z = findFirstInt(text, LABEL_Z);
-		if (x != null && z != null) {
-			if (y == null) {
-				Minecraft mc = Minecraft.getInstance();
-				if (mc != null && mc.player != null) {
-					y = mc.player.blockPosition().getY();
-				} else {
-					y = 64;
-				}
-			}
-			return new BlockPos(x, y, z);
-		}
-
-		Matcher triple = TRIPLE_INT.matcher(text);
-		if (triple.find()) {
-			Integer xVal = parseIntInRangeOrNull(triple.group(1));
-			Integer yVal = parseIntInRangeOrNull(triple.group(2));
-			Integer zVal = parseIntInRangeOrNull(triple.group(3));
-			if (xVal == null || yVal == null || zVal == null) {
-				return null;
-			}
-			return new BlockPos(
-				xVal,
-				yVal,
-				zVal
-			);
-		}
-
-		Matcher dbl = DOUBLE_INT.matcher(text);
-		if (dbl.find()) {
-			Integer xx = parseIntInRangeOrNull(dbl.group(1));
-			Integer zz = parseIntInRangeOrNull(dbl.group(2));
-			if (xx == null || zz == null) {
-				return null;
-			}
-			Minecraft mc = Minecraft.getInstance();
-			int yy = (mc != null && mc.player != null) ? mc.player.blockPosition().getY() : 64;
-			return new BlockPos(xx, yy, zz);
-		}
-
-		return null;
 	}
 
 	private static void maybeCreateHopliteSupplyDrop(int x, int z) {
@@ -4317,7 +3791,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		QuickCreateContainer container = resolveQuickCreateContainer(nav);
 		boolean allowClumpInteraction = nav == null || nav.stack().isEmpty() || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM;
 
-		QuickWaypointKey quickKey = quickWaypointKey(client, pos);
 		Waypoint existing = waypointManager.getWaypointAt(pos);
 		if (existing != null) {
 			if (!allowsWaypointInWaypointMenuNavigationScope(existing.getId())) {
@@ -4355,9 +3828,6 @@ public class wWaypointsClient implements ClientModInitializer {
 					saveWaypoints();
 					return QuickWaypointTapResult.MOVED_INTO_CLUMP;
 				}
-				if (quickKey != null) {
-					QUICK_WAYPOINT_SESSION_CACHE.remove(quickKey);
-				}
 				waypointManager.removeWaypoint(existing);
 				saveWaypoints();
 				return QuickWaypointTapResult.REMOVED_NORMAL;
@@ -4379,10 +3849,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			waypointManager.addMemberToClump(openClump, pos, "");
 			saveWaypoints();
 			return QuickWaypointTapResult.ADDED_TO_CLUMP;
-		}
-
-		if (quickKey != null) {
-			QUICK_WAYPOINT_SESSION_CACHE.remove(quickKey);
 		}
 
 		Waypoint created = waypointManager.createWaypoint(pos, "", pickNewWaypointColor(Waypoint.Type.NORMAL), DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
@@ -4499,11 +3965,6 @@ public class wWaypointsClient implements ClientModInitializer {
 				waypointManager.addMemberToFolder(folder, created);
 			}
 		}
-	}
-
-	private static void startQuickWaypointHoldSession(Minecraft client) {
-		// Legacy entry point; current behavior uses enterQuickWaypointPaintMode.
-		enterQuickWaypointPaintMode(client, false, false);
 	}
 
 	private static void finishQuickWaypointHoldSession(Minecraft client) {
@@ -4830,11 +4291,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (mc.gui != null && mc.gui.getChat() != null) {
 			mc.gui.getChat().addMessage(message);
 		}
-	}
-
-	private static Component onOffLine(String label, boolean enabled) {
-		return Component.literal(label + ": ")
-			.append(Component.literal(enabled ? "ON" : "OFF").withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED));
 	}
 
 	// (intentionally no "contains letters" guard; we support triples inside messages like "<player> 10 20 30")

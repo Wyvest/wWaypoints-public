@@ -1,0 +1,129 @@
+package com.wwaypoints.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
+import org.lwjgl.glfw.GLFW;
+
+public final class ToggleSneakService {
+	private static final ThreadLocal<Integer> INTERACTION_SUPPRESS_DEPTH = ThreadLocal.withInitial(() -> 0);
+	private static volatile boolean enabled;
+	private static boolean normalKeyWasDown;
+	private static boolean cancelArmed;
+
+	private ToggleSneakService() {
+	}
+
+	public static boolean isEnabled() {
+		return enabled;
+	}
+
+	public static boolean improvementsEnabled(ModConfig config) {
+		return config != null && config.toggleSneakImprovements;
+	}
+
+	public static void toggle(Minecraft client) {
+		boolean next = !enabled;
+		if (next && client != null && client.options != null && client.options.keyShift != null) {
+			client.options.keyShift.setDown(false);
+		}
+		enabled = next;
+	}
+
+	public static void tickKeybindOverrides(Minecraft client, ModConfig config) {
+		boolean overridesEnabled = config != null && config.toggleSneakImprovements && config.sneakKeybindOverrides;
+		boolean physicalSneakDown = isPhysicalSneakKeyDown(client);
+		if (client != null && client.screen != null) {
+			cancelArmed = false;
+			normalKeyWasDown = physicalSneakDown;
+			return;
+		}
+		if (!overridesEnabled || !enabled) {
+			cancelArmed = false;
+			normalKeyWasDown = physicalSneakDown;
+			return;
+		}
+		if (!normalKeyWasDown && physicalSneakDown) {
+			cancelArmed = true;
+		}
+		if (normalKeyWasDown && !physicalSneakDown && cancelArmed) {
+			enabled = false;
+			cancelArmed = false;
+			if (client != null && client.options != null && client.options.keyShift != null) {
+				client.options.keyShift.setDown(false);
+			}
+		}
+		normalKeyWasDown = physicalSneakDown;
+	}
+
+	public static void renderIndicator(GuiGraphics graphics, ModConfig config) {
+		if (graphics == null || !enabled) {
+			return;
+		}
+		ModConfig.ToggleSneakIndicatorMode mode = config != null && config.toggleSneakIndicatorMode != null
+			? config.toggleSneakIndicatorMode
+			: ModConfig.ToggleSneakIndicatorMode.OFF;
+		if (config == null || !config.toggleSneakImprovements || mode == ModConfig.ToggleSneakIndicatorMode.OFF) {
+			return;
+		}
+		Minecraft client = Minecraft.getInstance();
+		if (client == null || client.player == null || client.font == null) {
+			return;
+		}
+		if (mode == ModConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING && !isVisuallyCrawling(client.player)) {
+			return;
+		}
+		int x = (client.getWindow().getGuiScaledWidth() - client.font.width("Toggle Sneak Enabled")) / 2;
+		int y = client.getWindow().getGuiScaledHeight() - 59;
+		Component text = Component.literal("Toggle Sneak Enabled").withStyle(ChatFormatting.GRAY);
+		graphics.drawString(client.font, text, x, y, 0xFF9A9A9A, false);
+	}
+
+	public static boolean interactionSuppressed() {
+		Integer depth = INTERACTION_SUPPRESS_DEPTH.get();
+		return depth != null && depth > 0;
+	}
+
+	public static void pushInteractionSuppression() {
+		INTERACTION_SUPPRESS_DEPTH.set(INTERACTION_SUPPRESS_DEPTH.get() + 1);
+	}
+
+	public static void popInteractionSuppression() {
+		int depth = INTERACTION_SUPPRESS_DEPTH.get();
+		INTERACTION_SUPPRESS_DEPTH.set(Math.max(0, depth - 1));
+	}
+
+	private static boolean isPhysicalSneakKeyDown(Minecraft client) {
+		if (client == null || client.options == null || client.options.keyShift == null || client.getWindow() == null) {
+			return false;
+		}
+		try {
+			InputConstants.Key key = KeyInputService.currentKey(client.options.keyShift);
+			if (key == null) {
+				return false;
+			}
+			if (key.getType() == InputConstants.Type.MOUSE) {
+				int button = key.getValue();
+				return button >= 0 && GLFW.glfwGetMouseButton(client.getWindow().handle(), button) == GLFW.GLFW_PRESS;
+			}
+			if (key.getType() == InputConstants.Type.SCANCODE) {
+				return false;
+			}
+			return key.getValue() > 0 && InputConstants.isKeyDown(client.getWindow(), key.getValue());
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
+	private static boolean isVisuallyCrawling(Player player) {
+		try {
+			return player != null && player.getPose() == Pose.SWIMMING && player.onGround() && !player.isInWater();
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+}

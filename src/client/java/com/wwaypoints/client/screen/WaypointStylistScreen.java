@@ -585,7 +585,7 @@ public final class WaypointStylistScreen extends Screen {
 		for (int i = 0; i < PREVIEW_DISTANCES.length; i++) {
 			int dist = PREVIEW_DISTANCES[i];
 			int labelY = y + rowH / 2;
-			g.drawString(this.font, Component.literal(formatDistanceForUi(dist)), rightX, labelY - this.font.lineHeight / 2, TEXT_SUBTLE, false);
+			g.drawString(this.font, Component.literal(SettingsValueUtil.formatDistanceForUi(dist)), rightX, labelY - this.font.lineHeight / 2, TEXT_SUBTLE, false);
 			WaypointOverlayLabelRenderer.renderPreview(g, cfg, previewWaypoint, cx, labelY, dist, cfg.iconScale, cfg.showDistance);
 			y += rowH + rowGap;
 			if (i == 0) {
@@ -782,24 +782,6 @@ public final class WaypointStylistScreen extends Screen {
 		ChatFormatting color = enabled ? ChatFormatting.GREEN : ChatFormatting.RED;
 		return Component.literal(label + ": ")
 			.append(Component.literal(enabled ? "ON" : "OFF").withStyle(color));
-	}
-
-	private static String formatDistanceForUi(int blocks) {
-		int m = Math.max(0, blocks);
-		if (m < 1000) return m + "m";
-		if (m < 10_000) {
-			int tenths = (m + 50) / 100;
-			int whole = tenths / 10;
-			int frac = tenths % 10;
-			if (whole >= 10) return "10K";
-			return whole + "." + frac + "K";
-		}
-		if (m < 1_000_000) return ((m + 500) / 1000) + "K";
-		int tenths = (m + 50_000) / 100_000;
-		int whole = tenths / 10;
-		int frac = tenths % 10;
-		if (whole >= 10) return whole + "M";
-		return whole + "." + frac + "M";
 	}
 
 	private static String formatExponentForUi(double exponent) {

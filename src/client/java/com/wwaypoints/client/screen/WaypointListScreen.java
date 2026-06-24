@@ -10281,7 +10281,7 @@ private long lastDirtyAtMs;
 
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 60;
+		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
 

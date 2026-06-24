@@ -1,6 +1,7 @@
 package com.wwaypoints.importers.xaero;
 
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.screen.UiConfigValues;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -500,7 +501,7 @@ public final class XaeroImportScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 60;
+		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
 

@@ -1348,7 +1348,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       ModConfig cfg = wWaypointsClient.getConfig();
       guiGraphics.pose().pushMatrix();
       guiGraphics.pose().scale(this.screenScale, this.screenScale);
-      int darkness = cfg != null ? Math.max(0, Math.min(100, cfg.menuBackgroundDarknessPercent)) : 55;
+      int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 55);
       int alpha = (int)Math.round(darkness / 100.0 * 255.0);
       if (!detachedStylistOverlay) {
          guiGraphics.fill(0, 0, this.width, this.height, alpha << 24);
@@ -3747,7 +3747,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       );
       y += 6;
       AbstractSliderButton darkness = new PercentSlider(0, 0, 10, btnH, () -> cfg.menuBackgroundDarknessPercent, v -> {
-         cfg.menuBackgroundDarknessPercent = Math.max(0, Math.min(100, v));
+         cfg.menuBackgroundDarknessPercent = UiConfigValues.percent(v);
          wWaypointsClient.saveConfig();
       }, v -> Component.literal(v + "%"), 50);
       y = this.addSettingRow(y, btnH, rowGap, "Menu background darkness", "How dark the backdrop around menus is.", darkness);

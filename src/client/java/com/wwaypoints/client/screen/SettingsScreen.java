@@ -100,7 +100,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private Component statusMessage;
    private long statusMessageUntilMs;
    private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
-   private final List<SettingsScreen.Header> headers = new ArrayList<>();
+   private final List<SettingsHeader> headers = new ArrayList<>();
    private final List<RowText> rowTexts = new ArrayList<>();
    private final List<RowText> stylistRowTexts = new ArrayList<>();
    private final List<AbstractWidget> fixedWidgets = new ArrayList<>();
@@ -671,7 +671,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             int padBottom = 8;
 
             for (int i = 0; i < this.headers.size(); i++) {
-               SettingsScreen.Header h = this.headers.get(i);
+               SettingsHeader h = this.headers.get(i);
                int top = h.y - padTop;
                int bottom;
                if (i + 1 < this.headers.size()) {
@@ -1453,7 +1453,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          guiGraphics.disableScissor();
       }
 
-      for (SettingsScreen.Header header : this.headers) {
+      for (SettingsHeader header : this.headers) {
          int yy = header.y - this.contentScroll;
          if (yy >= this.contentTop && yy <= this.contentBottom) {
             Component text = header.targetPage() != null
@@ -2075,7 +2075,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.openSearchResult(new SettingsSearchEntry(searchTarget.page(), searchTarget.section(), searchTarget.label(), "", 0));
          return true;
       }
-      SettingsScreen.Header headerLink = this.findClickableHeaderAt((int)scaled.x(), (int)scaled.y());
+      SettingsHeader headerLink = this.findClickableHeaderAt((int)scaled.x(), (int)scaled.y());
       if (headerLink != null && headerLink.targetPage() != null) {
          this.cancelKeybindCapture(false);
          this.clearSearchAndOpenPage(headerLink.targetPage());
@@ -3350,8 +3350,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          : wWaypointsClient.getKeybindDisplayLabel(mapping));
    }
 
-   private SettingsScreen.Header findClickableHeaderAt(int mouseX, int mouseY) {
-      for (SettingsScreen.Header header : this.headers) {
+   private SettingsHeader findClickableHeaderAt(int mouseX, int mouseY) {
+      for (SettingsHeader header : this.headers) {
          if (header.targetPage() != null) {
             int yy = header.y - this.contentScroll;
             if (yy >= this.contentTop && yy <= this.contentBottom) {
@@ -3833,7 +3833,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          maxY = Math.max(maxY, row.y + this.rowTextRenderHeight(row));
       }
 
-      for (SettingsScreen.Header header : this.headers) {
+      for (SettingsHeader header : this.headers) {
          maxY = Math.max(maxY, header.y + 9 + 2);
       }
 
@@ -10776,7 +10776,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          maxY = Math.max(maxY, rowBottom);
       }
 
-      for (SettingsScreen.Header header : this.headers) {
+      for (SettingsHeader header : this.headers) {
          maxY = Math.max(maxY, header.y + 9 + 2);
       }
 
@@ -10838,7 +10838,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.pendingSearchSectionHeader = text;
          return y;
       } else {
-         this.headers.add(new SettingsScreen.Header(y, text, null, -11756801));
+         this.headers.add(new SettingsHeader(y, text, null, -11756801));
          return y + 16;
       }
    }
@@ -10853,7 +10853,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.pendingSearchSectionHeader = text;
          return y;
       } else {
-         this.headers.add(new SettingsScreen.Header(y, text, targetPage, -11756801));
+         this.headers.add(new SettingsHeader(y, text, targetPage, -11756801));
          return y + 16;
       }
    }
@@ -11764,10 +11764,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             }
          }
       }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record Header(int y, String text, SettingsScreen.Page targetPage, int color) {
    }
 
    @Environment(EnvType.CLIENT)

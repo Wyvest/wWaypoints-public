@@ -12861,32 +12861,30 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean rowIntersectsMarquee(int rowY) {
-		int minX = Math.min(marqueeStartX, marqueeEndX);
-		int maxX = Math.max(marqueeStartX, marqueeEndX);
-		int minY = Math.min(marqueeStartY, marqueeEndY);
-		int maxY = Math.max(marqueeStartY, marqueeEndY);
-		int rowLeft = listLeft;
-		int rowRight = listLeft + listWidth;
-		int rowBottom = rowY + listRowHeight;
-		return maxX >= rowLeft && minX <= rowRight && maxY >= rowY && minY <= rowBottom;
+		return WaypointMarqueeRenderer.rowIntersects(
+			rowY,
+			listRowHeight,
+			listLeft,
+			listWidth,
+			marqueeStartX,
+			marqueeStartY,
+			marqueeEndX,
+			marqueeEndY
+		);
 	}
 
 	private void renderMarquee(GuiGraphics guiGraphics) {
-		int minX = Math.min(marqueeStartX, marqueeEndX);
-		int maxX = Math.max(marqueeStartX, marqueeEndX);
-		int minY = Math.min(marqueeStartY, marqueeEndY);
-		int maxY = Math.max(marqueeStartY, marqueeEndY);
-
-		minX = Math.max(minX, listLeft);
-		maxX = Math.min(maxX, listLeft + listWidth);
-		minY = Math.max(minY, listTop);
-		maxY = Math.min(maxY, listTop + listHeight);
-
-		guiGraphics.fill(minX, minY, maxX, maxY, 0x20358AD6);
-		guiGraphics.fill(minX, minY, maxX, minY + 1, 0xFF4C9AFF);
-		guiGraphics.fill(minX, maxY - 1, maxX, maxY, 0xFF4C9AFF);
-		guiGraphics.fill(minX, minY, minX + 1, maxY, 0xFF4C9AFF);
-		guiGraphics.fill(maxX - 1, minY, maxX, maxY, 0xFF4C9AFF);
+		WaypointMarqueeRenderer.render(
+			guiGraphics,
+			listLeft,
+			listTop,
+			listWidth,
+			listHeight,
+			marqueeStartX,
+			marqueeStartY,
+			marqueeEndX,
+			marqueeEndY
+		);
 	}
 
 	@Override

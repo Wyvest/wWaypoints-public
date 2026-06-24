@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ColorUtil;
+import com.wwaypoints.client.HsvPickerMath;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
@@ -261,15 +262,18 @@ public final class HsvColorPickerScreen extends Screen {
 	}
 
 	private void updateFromSquare(double mouseX, double mouseY) {
-		float s = (float) ((mouseX - squareX) / Math.max(1.0, squareSize));
-		float v = 1.0f - (float) ((mouseY - squareY) / Math.max(1.0, squareSize));
-		setHsv(hueDeg, Mth.clamp(s, 0.0f, 1.0f), Mth.clamp(v, 0.0f, 1.0f));
+		HsvPickerMath.SaturationValue point = HsvPickerMath.saturationValue(
+			mouseX,
+			mouseY,
+			squareX,
+			squareY,
+			squareSize
+		);
+		setHsv(hueDeg, point.saturation(), point.value());
 	}
 
 	private void updateFromHue(double mouseY) {
-		float t = (float) ((mouseY - hueY) / Math.max(1.0, squareSize));
-		t = Mth.clamp(t, 0.0f, 1.0f);
-		setHsv(t * 360.0f, saturation, value);
+		setHsv(HsvPickerMath.hueDegrees(mouseY, hueY, squareSize), saturation, value);
 	}
 
 	private static Integer parseRgb(String hex) {

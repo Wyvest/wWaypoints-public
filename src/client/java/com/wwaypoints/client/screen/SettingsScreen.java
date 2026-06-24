@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.google.gson.Gson;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ColorUtil;
+import com.wwaypoints.client.HsvPickerMath;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
@@ -6572,10 +6573,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                int svX = this.getX() + overlayPad;
                int svY = this.getY() + overlayPad;
                if (this.draggingSv) {
-                  SettingsScreen.this.stylistPreviewS = (float)Mth.clamp((mx - svX) / Math.max(1, svSize), 0.0, 1.0);
-                  SettingsScreen.this.stylistPreviewV = 1.0F - (float)Mth.clamp((my - svY) / Math.max(1, svSize), 0.0, 1.0);
+                  HsvPickerMath.SaturationValue point = HsvPickerMath.saturationValue(mx, my, svX, svY, svSize);
+                  SettingsScreen.this.stylistPreviewS = point.saturation();
+                  SettingsScreen.this.stylistPreviewV = point.value();
                } else if (this.draggingHue) {
-                  SettingsScreen.this.stylistPreviewHueDeg = (float)Mth.clamp((my - svY) / Math.max(1, svSize - 1), 0.0, 1.0) * 360.0F;
+                  SettingsScreen.this.stylistPreviewHueDeg = HsvPickerMath.hueDegrees(my, svY, svSize - 1);
                }
                SettingsScreen.this.stylistOnPreviewColorChanged();
                SettingsScreen.this.composerSetPreviewHexValue(previewHexBox[0]);
@@ -10608,18 +10610,16 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int x = this.stylistHsvSquareX;
       int y = this.stylistHsvSquareY;
       int s = this.stylistHsvSquareSize;
-      double u = (mouseX - x) / Math.max(1.0, s - 1.0);
-      double v = (mouseY - y) / Math.max(1.0, s - 1.0);
-      this.stylistPreviewS = (float)Mth.clamp(u, 0.0, 1.0);
-      this.stylistPreviewV = (float)Mth.clamp(1.0 - v, 0.0, 1.0);
+      HsvPickerMath.SaturationValue point = HsvPickerMath.saturationValue(mouseX, mouseY, x, y, s - 1.0);
+      this.stylistPreviewS = point.saturation();
+      this.stylistPreviewV = point.value();
       this.stylistOnPreviewColorChanged();
    }
 
    private void stylistUpdateHue(double mouseY) {
       int y = this.stylistHsvHueY;
       int s = this.stylistHsvSquareSize;
-      double t = (mouseY - y) / Math.max(1.0, s - 1.0);
-      this.stylistPreviewHueDeg = (float)(Mth.clamp(t, 0.0, 1.0) * 360.0);
+      this.stylistPreviewHueDeg = HsvPickerMath.hueDegrees(mouseY, y, s - 1.0);
       this.stylistOnPreviewColorChanged();
    }
 

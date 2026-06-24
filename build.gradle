@@ -301,7 +301,7 @@ tasks.register('codeHealth') {
 	doLast {
 		def javaFiles = fileTree('src') { include '**/*.java' }.files.sort()
 		def duplicateWindows = [:].withDefault { [] }
-		def forbiddenNames = ['Glassy', 'WwSettings', 'WwConfig', 'WwPaths', 'WwSave', 'WwUi']
+		def forbiddenNames = ['Glassy', 'WwSettings', 'WwConfig', 'WwPaths', 'WwSave', 'WwUi', 'wWaypointsClient', 'class wWaypoints']
 
 		javaFiles.each { source ->
 			def lines = source.readLines('UTF-8')

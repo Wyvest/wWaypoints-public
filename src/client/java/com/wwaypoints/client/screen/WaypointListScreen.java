@@ -8,7 +8,8 @@ import com.google.common.collect.Multimap;
 	import com.wwaypoints.client.GroupData;
 	import com.wwaypoints.client.FolderData;
 	import com.wwaypoints.client.ClumpData;
-	import com.wwaypoints.client.ColorUtil;
+import com.wwaypoints.client.ColorUtil;
+import com.wwaypoints.client.HsvPickerMath;
 	import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointClipboard;
 import com.wwaypoints.client.WaypointClipboardSelectionService;
@@ -10206,15 +10207,23 @@ private long lastDirtyAtMs;
 	private void updateColorPresetHsvFromSquare(double mouseX, double mouseY) {
 		int pickerY = expandedColorPickerY();
 		int size = expandedColorPickerSquareSize();
-		float saturation = (float) ((mouseX - expandedColorPickerX()) / Math.max(1.0, size));
-		float value = 1.0f - (float) ((mouseY - pickerY) / Math.max(1.0, size));
-		updateColorPresetEditHsv(currentHueDeg, saturation, value);
+		HsvPickerMath.SaturationValue point = HsvPickerMath.saturationValue(
+			mouseX,
+			mouseY,
+			expandedColorPickerX(),
+			pickerY,
+			size
+		);
+		updateColorPresetEditHsv(currentHueDeg, point.saturation(), point.value());
 	}
 
 	private void updateColorPresetHueFromSlider(double mouseY) {
 		int pickerY = expandedColorPickerY();
-		float t = (float) ((mouseY - pickerY) / Math.max(1.0, expandedColorPickerSquareSize()));
-		updateColorPresetEditHsv(Mth.clamp(t, 0.0f, 1.0f) * 360.0f, currentSaturation, currentValue);
+		updateColorPresetEditHsv(
+			HsvPickerMath.hueDegrees(mouseY, pickerY, expandedColorPickerSquareSize()),
+			currentSaturation,
+			currentValue
+		);
 	}
 
 	private boolean colorPresetEditCanReset() {
@@ -11178,16 +11187,24 @@ private long lastDirtyAtMs;
 	private void updateHsvFromSquare(double mouseX, double mouseY, boolean applyToSelected) {
 		int pickerY = expandedColorPickerY();
 		int size = expandedColorPickerSquareSize();
-		float s = (float) ((mouseX - expandedColorPickerX()) / Math.max(1.0, size));
-		float v = 1.0f - (float) ((mouseY - pickerY) / Math.max(1.0, size));
-		setCurrentHsv(currentHueDeg, Mth.clamp(s, 0.0f, 1.0f), Mth.clamp(v, 0.0f, 1.0f), applyToSelected);
+		HsvPickerMath.SaturationValue point = HsvPickerMath.saturationValue(
+			mouseX,
+			mouseY,
+			expandedColorPickerX(),
+			pickerY,
+			size
+		);
+		setCurrentHsv(currentHueDeg, point.saturation(), point.value(), applyToSelected);
 	}
 
 	private void updateHueFromSlider(double mouseY, boolean applyToSelected) {
 		int pickerY = expandedColorPickerY();
-		float t = (float) ((mouseY - pickerY) / Math.max(1.0, expandedColorPickerSquareSize()));
-		float hue = Mth.clamp(t, 0.0f, 1.0f) * 360.0f;
-		setCurrentHsv(hue, currentSaturation, currentValue, applyToSelected);
+		setCurrentHsv(
+			HsvPickerMath.hueDegrees(mouseY, pickerY, expandedColorPickerSquareSize()),
+			currentSaturation,
+			currentValue,
+			applyToSelected
+		);
 	}
 
 	private int expandedColorPickerY() {

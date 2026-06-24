@@ -239,9 +239,9 @@ private long lastDirtyAtMs;
 	private AbstractWidget openClumpToggleButton;
 	private AbstractWidget deleteOnArrivalToggleButton;
 	private UiDropdown<MultiAction> multiActionButton;
-	private RangedFloatSlider groupCollapseDistanceSlider;
-	private RangedFloatSlider outlineThicknessSlider;
-	private RangedFloatSlider iconScaleSlider;
+	private WaypointRangedFloatSlider groupCollapseDistanceSlider;
+	private WaypointRangedFloatSlider outlineThicknessSlider;
+	private WaypointRangedFloatSlider iconScaleSlider;
 
 	private int currentColorRgb = 0xFFFFFF;
 	private float currentHueDeg = 0.0f;
@@ -1832,7 +1832,7 @@ private long lastDirtyAtMs;
 		propertiesHeaderWidget = new SectionHeaderWidget(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), 20, "Properties");
 		addRenderableWidget(propertiesHeaderWidget);
 
-		groupCollapseDistanceSlider = new RangedFloatSlider(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), btnH,
+		groupCollapseDistanceSlider = new WaypointRangedFloatSlider(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), btnH,
 			this::getSelectedGroupCollapseDistance,
 			this::setSelectedGroupCollapseDistance,
 			8.0f,
@@ -2305,7 +2305,7 @@ private long lastDirtyAtMs;
 		addRenderableWidget(iconButton);
 		registerDetailsScrollWidget(iconButton, DetailsColumn.LABEL);
 
-		iconScaleSlider = new RangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
+		iconScaleSlider = new WaypointRangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
 			this::getSelectedIconScale,
 			this::setSelectedIconScale,
 			0.5f,
@@ -2358,7 +2358,7 @@ private long lastDirtyAtMs;
 		addRenderableWidget(throughWallsRow);
 		registerDetailsScrollWidget(throughWallsRow, DetailsColumn.BLOCK);
 
-		outlineThicknessSlider = new RangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
+		outlineThicknessSlider = new WaypointRangedFloatSlider(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH,
 			this::getSelectedOutlineThickness,
 			this::setSelectedOutlineThickness,
 			0.5f,
@@ -14230,355 +14230,7 @@ private long lastDirtyAtMs;
 		return true;
 	}
 
-	private final class RangedFloatSlider extends AbstractSliderButton {
-		private final Supplier<Float> getter;
-		private final Consumer<Float> setter;
-		private final float min;
-		private final float max;
-		private final float step;
-		private final java.util.function.Function<Float, Component> label;
-		private final boolean allowTypedOutsideRange;
-		private final double defaultValue01;
-		private final float defaultValue;
-		private double animValue;
-		private boolean embeddedRow;
-		private boolean inlineEditing;
-		private String inlineText = "";
-		private int inlineCaret;
-		private boolean inlineSelectionAll;
-
-		private RangedFloatSlider(
-			int x,
-			int y,
-			int width,
-			int height,
-			Supplier<Float> getter,
-			Consumer<Float> setter,
-			float min,
-			float max,
-			float step,
-			java.util.function.Function<Float, Component> label,
-			float defaultValue
-		) {
-			this(x, y, width, height, getter, setter, min, max, step, label, defaultValue, false);
-		}
-
-		private RangedFloatSlider(
-			int x,
-			int y,
-			int width,
-			int height,
-			Supplier<Float> getter,
-			Consumer<Float> setter,
-			float min,
-			float max,
-			float step,
-			java.util.function.Function<Float, Component> label,
-			float defaultValue,
-			boolean allowTypedOutsideRange
-		) {
-			super(x, y, width, height, Component.empty(), 0.0);
-			this.getter = getter;
-			this.setter = setter;
-			this.min = min;
-			this.max = max;
-			this.step = step <= 0 ? 0.5f : step;
-			this.label = label;
-			this.allowTypedOutsideRange = allowTypedOutsideRange;
-			this.defaultValue = defaultValue;
-
-			float initial = clamp(getter.get());
-			this.value = (initial - this.min) / (this.max - this.min);
-			this.animValue = this.value;
-			this.defaultValue01 = Float.isFinite(defaultValue) ? ((clamp(defaultValue) - this.min) / Math.max(0.0001f, (this.max - this.min))) : Double.NaN;
-			updateMessage();
-		}
-
-		private void setEmbeddedRow(boolean embeddedRow) {
-			this.embeddedRow = embeddedRow;
-		}
-
-		@Override
-		protected void updateMessage() {
-			if (allowTypedOutsideRange) {
-				float got = getter != null ? getter.get() : Float.NaN;
-				float knob = clamp(got);
-				this.value = (knob - this.min) / (this.max - this.min);
-				this.setMessage(label.apply(got));
-				return;
-			}
-			this.setMessage(label.apply(getRounded()));
-		}
-
-		@Override
-		protected void applyValue() {
-			setter.accept(getRounded());
-			updateMessage();
-		}
-
-		@Override
-		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-			if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
-				return commitInlineEdit();
-			}
-			if (event != null && this.active && this.visible && event.button() == 0 && isSliderInlineHotspot(event.x(), event.y()) && !isShiftDown()) {
-				if (doubleClick) {
-					float got = getter != null ? getter.get() : Float.NaN;
-					beginInlineEdit(Float.isFinite(got) ? inlineSliderText(got) : "");
-				}
-				return true;
-			}
-			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
-				Minecraft mc = Minecraft.getInstance();
-				if (mc == null) {
-					return true;
-				}
-				Screen parent = mc.screen;
-				float got = getter != null ? getter.get() : Float.NaN;
-				String initial = Float.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
-				String def = Float.isFinite(defaultValue) ? String.format(Locale.ROOT, "%.3f", defaultValue) : "";
-				mc.setScreen(new NumericInputScreen(
-					parent,
-					Component.literal("Set Value"),
-					Component.literal("Value"),
-					initial,
-					def,
-					false,
-					NumericInputScreen.floatFilter(),
-					allowTypedOutsideRange ? null : (s -> {
-						try {
-							float v = Float.parseFloat(s);
-							if (!Float.isFinite(v)) {
-								return "Invalid number.";
-							}
-							if (v < min || v > max) {
-								return "Value outside allowed range.";
-							}
-							return null;
-						} catch (NumberFormatException ignored) {
-							return "Invalid number.";
-						}
-					}),
-					s -> {
-						try {
-							float raw = Float.parseFloat(s);
-							if (!Float.isFinite(raw)) {
-								return "Invalid number.";
-							}
-							float next;
-							if (allowTypedOutsideRange) {
-								next = raw;
-							} else {
-								float stepped = Math.round(raw / step) * step;
-								next = clamp(stepped);
-							}
-							setter.accept(next);
-							refresh();
-							return null;
-						} catch (NumberFormatException ignored) {
-							return "Invalid number.";
-						}
-					}
-				));
-				return true;
-			}
-			if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && Double.isFinite(defaultValue01) && isShiftDown()) {
-				this.value = defaultValue01;
-				applyValue();
-				return true;
-			}
-			return super.mouseClicked(event, doubleClick);
-		}
-
-		@Override
-		public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-			if (inlineEditing) {
-				return true;
-			}
-			if (event != null && this.active && this.visible && event.button() == 0 && Double.isFinite(defaultValue01) && isShiftDown()) {
-				this.value = defaultValue01;
-				applyValue();
-				return true;
-			}
-			return super.mouseDragged(event, dragX, dragY);
-		}
-
-		@Override
-		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-			if (!inlineEditing) {
-				updateMessage();
-			}
-			double speed = this.isHovered ? 0.55 : 0.30;
-			this.animValue = Mth.lerp(speed, this.animValue, this.value);
-			if (inlineEditing) {
-				this.animValue = this.value;
-				renderUiSliderInlineEdit(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.inlineText, this.inlineCaret, this.inlineSelectionAll, this.active, this.value, defaultValue01);
-			} else if (embeddedRow) {
-				renderUiSliderContents(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
-			} else {
-				renderUiSlider(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
-			}
-		}
-
-		private boolean isSliderInlineHotspot(double mouseX, double mouseY) {
-			return mouseX >= this.getX()
-				&& mouseX <= this.getX() + this.getWidth()
-				&& mouseY >= this.getY()
-				&& mouseY <= this.getY() + Math.max(10, this.getHeight() - 10);
-		}
-
-		private String inlineSliderText(float value) {
-			if (step >= 1.0f) {
-				return String.format(Locale.ROOT, "%.0f", value);
-			}
-			return String.format(Locale.ROOT, "%.2f", value);
-		}
-
-		private void beginInlineEdit(String text) {
-			inlineEditing = true;
-			inlineText = text != null ? text : "";
-			inlineCaret = inlineText.length();
-			inlineSelectionAll = true;
-			Minecraft mc = Minecraft.getInstance();
-			if (mc != null && mc.screen != null) {
-				mc.screen.setFocused(this);
-			}
-			setFocused(true);
-		}
-
-		private boolean commitInlineEdit() {
-			try {
-				float raw = Float.parseFloat(inlineText.trim());
-				if (Float.isFinite(raw)) {
-					float next = allowTypedOutsideRange ? raw : Mth.clamp(raw, min, max);
-					if (step > 0.0f) {
-						next = Math.round(next / step) * step;
-					}
-					if (!allowTypedOutsideRange) {
-						next = Mth.clamp(next, min, max);
-					}
-					if (setter != null) {
-						setter.accept(next);
-					}
-					refresh();
-				}
-			} catch (NumberFormatException ignored) {
-			}
-			inlineEditing = false;
-			inlineSelectionAll = false;
-			setFocused(false);
-			return true;
-		}
-
-		@Override
-		public void setFocused(boolean focused) {
-			if (!focused && inlineEditing) {
-				commitInlineEdit();
-			} else {
-				super.setFocused(focused);
-			}
-		}
-
-		@Override
-		public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-			if (inlineEditing && event != null) {
-				int key = event.key();
-				if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-					return commitInlineEdit();
-				}
-				if (key == GLFW.GLFW_KEY_ESCAPE) {
-					inlineEditing = false;
-					inlineSelectionAll = false;
-					setFocused(false);
-					return true;
-				}
-				if (isCtrlHeld() && key == GLFW.GLFW_KEY_A) {
-					inlineCaret = inlineText.length();
-					inlineSelectionAll = true;
-					return true;
-				}
-				if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
-					inlineSelectionAll = false;
-					inlineCaret = moveInlineCaret(inlineText, inlineCaret, key);
-					return true;
-				}
-				if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
-					try {
-						float current = inlineText.isBlank() ? (getter != null ? getter.get() : defaultValue) : Float.parseFloat(inlineText.trim());
-						float delta = step > 0.0f ? step : 0.1f;
-						current += key == GLFW.GLFW_KEY_UP ? delta : -delta;
-						current = allowTypedOutsideRange ? current : Mth.clamp(current, min, max);
-						inlineText = inlineSliderText(current);
-						inlineCaret = inlineText.length();
-						inlineSelectionAll = true;
-					} catch (NumberFormatException ignored) {
-					}
-					return true;
-				}
-				if (key == GLFW.GLFW_KEY_BACKSPACE) {
-					if (inlineSelectionAll) {
-						inlineText = "";
-						inlineCaret = 0;
-						inlineSelectionAll = false;
-					} else if (inlineCaret > 0 && !inlineText.isEmpty()) {
-						inlineText = inlineText.substring(0, inlineCaret - 1) + inlineText.substring(inlineCaret);
-						inlineCaret--;
-					}
-					return true;
-				}
-				if (key == GLFW.GLFW_KEY_DELETE) {
-					if (inlineSelectionAll) {
-						inlineText = "";
-						inlineCaret = 0;
-						inlineSelectionAll = false;
-					} else if (inlineCaret < inlineText.length()) {
-						inlineText = inlineText.substring(0, inlineCaret) + inlineText.substring(inlineCaret + 1);
-					}
-					return true;
-				}
-				String s = inlineNumberKeyText(key, true, allowTypedOutsideRange || min < 0.0f);
-				if (s != null) {
-					if (inlineSelectionAll) {
-						inlineText = "";
-						inlineCaret = 0;
-						inlineSelectionAll = false;
-					}
-					if (inlineCaret < inlineText.length()) {
-						inlineText = inlineText.substring(0, inlineCaret) + s + inlineText.substring(inlineCaret);
-					} else {
-						inlineText += s;
-					}
-					inlineCaret += s.length();
-					return true;
-				}
-				return true;
-			}
-			return super.keyPressed(event);
-		}
-
-		private float getRounded() {
-			float raw = this.min + (float) this.value * (this.max - this.min);
-			float snapped = Math.round(raw / step) * step;
-			return clamp(snapped);
-		}
-
-		private float clamp(Float v) {
-			float f = v != null ? v : min;
-			if (f < min) return min;
-			if (f > max) return max;
-			return f;
-		}
-
-		private void refresh() {
-			float got = getter.get();
-			float clamped = clamp(got);
-			this.value = (clamped - this.min) / (this.max - this.min);
-			this.animValue = this.value;
-			updateMessage();
-		}
-	}
-
-	private static void renderUiSlider(
+	static void renderUiSlider(
 		GuiGraphics guiGraphics,
 		int x,
 		int y,
@@ -14594,7 +14246,7 @@ private long lastDirtyAtMs;
 		renderUiSliderContents(guiGraphics, x, y, w, h, value, defaultValue01, message, active, hovered);
 	}
 
-	private static void renderUiSliderContents(
+	static void renderUiSliderContents(
 		GuiGraphics guiGraphics,
 		int x,
 		int y,
@@ -14654,7 +14306,7 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private static void renderUiSliderInlineEdit(
+	static void renderUiSliderInlineEdit(
 		GuiGraphics guiGraphics,
 		int x,
 		int y,
@@ -14695,7 +14347,7 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private static int moveInlineCaret(String value, int caret, int key) {
+	static int moveInlineCaret(String value, int caret, int key) {
 		int len = value != null ? value.length() : 0;
 		if (key == GLFW.GLFW_KEY_HOME) {
 			return 0;
@@ -14712,7 +14364,7 @@ private long lastDirtyAtMs;
 		return Mth.clamp(caret, 0, len);
 	}
 
-	private static String inlineNumberKeyText(int key, boolean allowDecimal, boolean allowMinus) {
+	static String inlineNumberKeyText(int key, boolean allowDecimal, boolean allowMinus) {
 		if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9) {
 			return Integer.toString(key - GLFW.GLFW_KEY_0);
 		}

@@ -18,7 +18,7 @@ import com.wwaypoints.client.WorldContextResolver;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.KeyInputService;
 import com.wwaypoints.client.ToggleSneakService;
-import com.wwaypoints.client.ChatCoordinateService;
+import com.wwaypoints.client.ChatWaypointIntegration;
 import com.wwaypoints.client.WaypointTemplateService;
 import com.wwaypoints.client.SystemFolderService;
 import com.wwaypoints.client.WaypointColorService;
@@ -41,8 +41,6 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -71,7 +69,6 @@ import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 public class wWaypointsClient implements ClientModInitializer {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
-	private static final String CHAT_ADD_COMMAND = "wwp_add";
 	private static String currentWorldId = "default";
 	private static String currentDimensionId = "minecraft:overworld";
 	private static String activeDimensionId = "minecraft:overworld";
@@ -286,7 +283,7 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void registerClientCommands() {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-			var addRoot = ClientCommandManager.literal(CHAT_ADD_COMMAND);
+			var addRoot = ClientCommandManager.literal(ChatWaypointIntegration.ADD_COMMAND);
 
 			addRoot = addRoot.then(ClientCommandManager.literal("autopick")
 				.executes(ctx -> {
@@ -679,32 +676,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void registerChatHandlers() {
-		// Chat integration: clickable "X Y Z" creates waypoint locally via intercepted command
-		ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
-			return true;
-		});
-
-		ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
-			String raw = command != null ? command.trim() : "";
-			if (raw.startsWith("/")) {
-				raw = raw.substring(1);
-			}
-			if (!raw.startsWith(CHAT_ADD_COMMAND)) {
-				return true;
-			}
-			String args = raw.substring(CHAT_ADD_COMMAND.length()).trim();
-			ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(args);
-			if (coords == null) {
-				// Not a coordinate payload (e.g. subcommands like "/wwp_add autopick").
-				// Allow normal command processing (including client commands).
-				return true;
-			}
-			openWaypointMenuCreateFromChatCoords(coords.x(), coords.y(), coords.z(), coords.y() == null);
-			return false;
-		});
-
-		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signedMessage, sender, params, timestamp) -> handleIncomingMessage(message, false));
-		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> handleIncomingMessage(message, overlay));
+		ChatWaypointIntegration.register(wWaypointsClient::getConfig, wWaypointsClient::openWaypointMenuCreateFromChatCoords, wWaypointsClient::maybeCreateHopliteSupplyDrop);
 	}
 
 	private static void registerWorldLifecycleHandlers() {
@@ -1279,22 +1251,8 @@ public class wWaypointsClient implements ClientModInitializer {
 		switchActiveDimension(currentDimensionId);
 	}
 
-	private static boolean handleIncomingMessage(Component message, boolean overlayMessage) {
-		if (message == null || overlayMessage) {
-			return true;
-		}
-		ModConfig cfg = getConfig();
-		String plain = message.getString().trim();
-		ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(plain);
-		boolean autoSupply = cfg != null && cfg.hopliteEnabled && cfg.hopliteAutoSupplyDropWaypoints;
-		if (autoSupply && coords != null && !plain.isBlank() && plain.toLowerCase(java.util.Locale.ROOT).contains("supply drop")) {
-			maybeCreateHopliteSupplyDrop(coords.x(), coords.z());
-		}
-		return true;
-	}
-
 	public static Component withClickableCoords(Component message) {
-		return ChatCoordinateService.withClickableCoordinates(message, CHAT_ADD_COMMAND);
+		return ChatWaypointIntegration.withClickableCoords(message);
 	}
 
 	private static void openWaypointMenuCreateFromChatCoords(int x, Integer y, int z, boolean yAsHint) {

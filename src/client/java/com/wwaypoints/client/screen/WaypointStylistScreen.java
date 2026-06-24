@@ -112,7 +112,26 @@ public final class WaypointStylistScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		tooltips.clear();
+		loadConfigForStylist();
+		configureScaledLayout(14, 28);
+		resetLeftScrollState();
 
+		float ui = 1.0f;
+		int x = leftX;
+		int y = leftY;
+		int w = leftW;
+		int btnH = 20;
+		int rowGap = 6;
+
+		y = addLabelTypeControls(x, y, w, btnH, rowGap);
+		y = addDistanceAndScaleControls(x, y, w, btnH, rowGap);
+		y = addColorAndShadowControls(x, y, w, btnH, rowGap);
+		y = addHsvPickerAndResetControls(x, y, w, btnH, rowGap, ui);
+		finalizeLeftScroll(y);
+		addFooterControls(14, 28, btnH, ui);
+	}
+
+	private void loadConfigForStylist() {
 		this.cfg = wWaypointsClient.getConfig();
 		if (this.cfg == null) {
 			wWaypointsClient.applyConfig(new ModConfig());
@@ -123,7 +142,9 @@ public final class WaypointStylistScreen extends Screen {
 			this.cfg = new ModConfig();
 		}
 		restorePreviewColorFromConfig();
+	}
 
+	private void configureScaledLayout(int margin, int bottomBarH) {
 		Minecraft mc = Minecraft.getInstance();
 		screenScale = UiScale.menuScaleFactor(mc, this.cfg);
 		int actualW = mc.getWindow().getGuiScaledWidth();
@@ -131,25 +152,17 @@ public final class WaypointStylistScreen extends Screen {
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 
-		float ui = 1.0f;
-		int margin = 14;
-		int bottomBarH = 28;
 		leftX = margin;
 		leftY = 40;
-		leftW = Math.min(420, Math.max(320, (int) Math.round(this.width * 0.42)));
+		leftW = Math.min(420, Math.max(320, (int)Math.round(this.width * 0.42)));
 		leftH = this.height - leftY - bottomBarH - margin;
-
 		rightX = leftX + leftW + margin;
 		rightY = leftY;
 		rightW = this.width - rightX - margin;
 		rightH = leftH;
+	}
 
-		int x = leftX;
-		int y = leftY;
-		int w = leftW;
-		int btnH = 20;
-		int rowGap = 6;
-
+	private void resetLeftScrollState() {
 		leftScroll = 0.0;
 		leftScrollWidgets.clear();
 		leftScrollBaseYByWidget.clear();
@@ -158,7 +171,9 @@ public final class WaypointStylistScreen extends Screen {
 		leftScrollTop = leftY;
 		leftScrollBottom = leftY + leftH - 6;
 		leftScrollContentBottom = leftScrollTop;
+	}
 
+	private int addLabelTypeControls(int x, int y, int w, int btnH, int rowGap) {
 		CycleButton.Builder<Waypoint.LabelType> labelTypeBuilder = CycleButton.builder(
 			v -> Component.literal(switch (v) {
 				case NONE -> "None";
@@ -173,15 +188,16 @@ public final class WaypointStylistScreen extends Screen {
 		CycleButton<Waypoint.LabelType> labelType = labelTypeBuilder.create(x, y, w, btnH, Component.literal("Default Label Type"), (b, v) -> {
 			cfg.defaultLabelType = (v != null && v != Waypoint.LabelType.NONE) ? v : Waypoint.LabelType.INITIAL;
 			saveAfterChange();
-			if (this.minecraft != null) {
-				this.minecraft.setScreen(new WaypointStylistScreen(parent));
-			}
+			reopenStylist();
 		});
 		addRenderableWidget(labelType);
 		registerLeftScrollWidget(labelType);
 		putTip(labelType, "Sets the default label type for newly created waypoints.", "Preview updates live.");
 		y += btnH + rowGap;
+		return addLabelTypeSpecificControls(x, y, w, btnH, rowGap);
+	}
 
+	private int addLabelTypeSpecificControls(int x, int y, int w, int btnH, int rowGap) {
 		Waypoint.LabelType ltNow = (cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL;
 		if (ltNow == Waypoint.LabelType.INITIAL) {
 			Button cap = Button.builder(onOffLabel("Always Capitalize", cfg.initialAlwaysCapitalize), b -> {
@@ -213,9 +229,7 @@ public final class WaypointStylistScreen extends Screen {
 					if (c == null) return;
 					c.labelIconFallbackId = id;
 					saveAfterChange();
-					if (this.minecraft != null) {
-						this.minecraft.setScreen(new WaypointStylistScreen(parent));
-					}
+					reopenStylist();
 				}, false, current));
 			}, () -> {
 				ModConfig c = wWaypointsClient.getConfig();
@@ -242,14 +256,15 @@ public final class WaypointStylistScreen extends Screen {
 			defaultName.setValue(sanitizeDefaultNameInput(cfg.labelTextDefaultName));
 			y += btnH + rowGap;
 		}
+		return y;
+	}
 
+	private int addDistanceAndScaleControls(int x, int y, int w, int btnH, int rowGap) {
 		Button showDistance = Button.builder(onOffLabel("Show Distance", cfg.showDistance), b -> {
 			cfg.showDistance = !cfg.showDistance;
 			b.setMessage(onOffLabel("Show Distance", cfg.showDistance));
 			saveAfterChange();
-			if (this.minecraft != null) {
-				this.minecraft.setScreen(new WaypointStylistScreen(parent));
-			}
+			reopenStylist();
 		}).bounds(x, y, w, btnH).build();
 		addRenderableWidget(showDistance);
 		registerLeftScrollWidget(showDistance);
@@ -271,90 +286,29 @@ public final class WaypointStylistScreen extends Screen {
 			y += btnH + rowGap;
 		}
 
-		AbstractSliderButton bgOpacity = new PercentSlider(x, y, w, btnH,
-			() -> cfg.labelOpacityPercent,
-			v -> {
-				cfg.labelOpacityPercent = v;
-				saveAfterChange();
-			},
-			v -> Component.literal("Background Opacity: " + v + "%")
-		);
-		addRenderableWidget(bgOpacity);
-		registerLeftScrollWidget(bgOpacity);
-		putTip(bgOpacity, "Default is 50%. Applies to both the label and distance backgrounds.");
-		y += btnH + rowGap;
-
-		AbstractSliderButton bgPad = new RangedFloatSlider(x, y, w, btnH,
-			() -> cfg.labelBgPad,
-			v -> {
-				cfg.labelBgPad = v;
-				saveAfterChange();
-			},
-			0.0f,
-			12.0f,
-			0.25f,
-			v -> Component.literal(String.format(Locale.ROOT, "Padding: %.1fpx", v))
-		);
-		addRenderableWidget(bgPad);
-		registerLeftScrollWidget(bgPad);
-		putTip(bgPad, "Inner padding inside the label and distance boxes.", "Lower = tighter boxes.");
-		y += btnH + rowGap;
-
-		AbstractSliderButton labelSize = new RangedFloatSlider(x, y, w, btnH,
-			() -> cfg.labelContentScale,
-			v -> {
-				cfg.labelContentScale = v;
-				saveAfterChange();
-			},
-			0.50f,
-			1.75f,
-			0.05f,
-			v -> Component.literal(String.format(Locale.ROOT, "Label Size: %.2f", v))
-		);
-		addRenderableWidget(labelSize);
-		registerLeftScrollWidget(labelSize);
-		putTip(labelSize, "Scales the main label content (text/icon) inside the label box.");
-		y += btnH + rowGap;
-
+		y = addPercentSlider(x, y, w, btnH, rowGap, () -> cfg.labelOpacityPercent, v -> cfg.labelOpacityPercent = v,
+			v -> Component.literal("Background Opacity: " + v + "%"),
+			"Default is 50%. Applies to both the label and distance backgrounds.");
+		y = addFloatSlider(x, y, w, btnH, rowGap, () -> cfg.labelBgPad, v -> cfg.labelBgPad = v,
+			0.0f, 12.0f, 0.25f, v -> Component.literal(String.format(Locale.ROOT, "Padding: %.1fpx", v)),
+			false, "Inner padding inside the label and distance boxes.", "Lower = tighter boxes.");
+		y = addFloatSlider(x, y, w, btnH, rowGap, () -> cfg.labelContentScale, v -> cfg.labelContentScale = v,
+			0.50f, 1.75f, 0.05f, v -> Component.literal(String.format(Locale.ROOT, "Label Size: %.2f", v)),
+			false, "Scales the main label content (text/icon) inside the label box.");
 		if (cfg.showDistance) {
-			AbstractSliderButton distanceSize = new RangedFloatSlider(x, y, w, btnH,
-				() -> cfg.distanceContentScale,
-				v -> {
-					cfg.distanceContentScale = v;
-					saveAfterChange();
-				},
-				0.50f,
-				2.25f,
-				0.05f,
-				v -> Component.literal(String.format(Locale.ROOT, "Distance Size: %.2f", v))
-			);
-			addRenderableWidget(distanceSize);
-			registerLeftScrollWidget(distanceSize);
-			putTip(distanceSize, "Scales the distance text inside the distance box.");
-			y += btnH + rowGap;
+			y = addFloatSlider(x, y, w, btnH, rowGap, () -> cfg.distanceContentScale, v -> cfg.distanceContentScale = v,
+				0.50f, 2.25f, 0.05f, v -> Component.literal(String.format(Locale.ROOT, "Distance Size: %.2f", v)),
+				false, "Scales the distance text inside the distance box.");
 		}
-
-		AbstractSliderButton totalScale = new RangedFloatSlider(x, y, w, btnH,
-			() -> cfg.iconScale,
-			v -> {
-				cfg.iconScale = v;
-				saveAfterChange();
-			},
-			0.5f,
-			5.0f,
-			0.1f,
-			v -> Component.literal(String.format(Locale.ROOT, "Total Scale: %.1f", v)),
-			true
-		);
-		addRenderableWidget(totalScale);
-		registerLeftScrollWidget(totalScale);
-		putTip(totalScale,
+		return addFloatSlider(x, y, w, btnH, rowGap, () -> cfg.iconScale, v -> cfg.iconScale = v,
+			0.5f, 5.0f, 0.1f, v -> Component.literal(String.format(Locale.ROOT, "Total Scale: %.1f", v)),
+			true,
 			"Global multiplier applied on top of label size, distance size, and distance scaling.",
 			"Default: 1.0");
-		y += btnH + rowGap;
+	}
 
+	private int addColorAndShadowControls(int x, int y, int w, int btnH, int rowGap) {
 		y += 10;
-
 		Button colorLabels = Button.builder(onOffLabel("Color Labels", cfg.colorLabels), b -> {
 			cfg.colorLabels = !cfg.colorLabels;
 			b.setMessage(onOffLabel("Color Labels", cfg.colorLabels));
@@ -376,23 +330,15 @@ public final class WaypointStylistScreen extends Screen {
 		registerLeftScrollWidget(shadow);
 		putTip(shadow, "Drop shadow for readability.");
 		y += btnH + rowGap;
-
 		if (shadowOn) {
-			AbstractSliderButton shadowOpacity = new PercentSlider(x, y, w, btnH,
-				() -> cfg.labelTextShadowOpacityPercent,
-				v -> {
-					cfg.labelTextShadowOpacityPercent = v;
-					saveAfterChange();
-				},
-				v -> Component.literal("Shadow Opacity: " + v + "%")
-			);
-			addRenderableWidget(shadowOpacity);
-			registerLeftScrollWidget(shadowOpacity);
-			putTip(shadowOpacity, "Shadow alpha as a percentage of main text alpha.");
-			y += btnH + rowGap;
+			y = addPercentSlider(x, y, w, btnH, rowGap, () -> cfg.labelTextShadowOpacityPercent, v -> cfg.labelTextShadowOpacityPercent = v,
+				v -> Component.literal("Shadow Opacity: " + v + "%"),
+				"Shadow alpha as a percentage of main text alpha.");
 		}
-		y += 10;
+		return y + 10;
+	}
 
+	private int addHsvPickerAndResetControls(int x, int y, int w, int btnH, int rowGap, float ui) {
 		int pickerSize = Math.min(UiScale.s(130, ui, 96), Math.max(UiScale.s(90, ui, 72), leftW - UiScale.s(60, ui, 44)));
 		hsvSquareSize = pickerSize;
 		hsvSquareX = leftX + (leftW - pickerSize) / 2 - UiScale.s(14, ui, 8);
@@ -406,27 +352,55 @@ public final class WaypointStylistScreen extends Screen {
 
 		Button resetGlobalButton = Button.builder(Component.literal("Reset Defaults"), b -> {
 			resetDefaults();
-			if (this.minecraft != null) {
-				this.minecraft.setScreen(new WaypointStylistScreen(parent));
-			}
+			reopenStylist();
 		}).bounds(x, y, w, btnH).build();
 		addRenderableWidget(resetGlobalButton);
 		registerLeftScrollWidget(resetGlobalButton);
 		putTip(resetGlobalButton, "Resets global label defaults to built-in defaults.");
-		y += btnH + rowGap;
+		return y + btnH + rowGap;
+	}
 
-		// Scroll bounds (include HSV picker region).
+	private int addPercentSlider(int x, int y, int w, int btnH, int rowGap, IntSupplier getter, IntConsumer setter, IntFunction<Component> labeler, String... tooltip) {
+		AbstractSliderButton slider = new PercentSlider(x, y, w, btnH, getter, v -> {
+			setter.accept(v);
+			saveAfterChange();
+		}, labeler);
+		addRenderableWidget(slider);
+		registerLeftScrollWidget(slider);
+		putTip(slider, tooltip);
+		return y + btnH + rowGap;
+	}
+
+	private int addFloatSlider(int x, int y, int w, int btnH, int rowGap, java.util.function.Supplier<Float> getter, java.util.function.Consumer<Float> setter, float min, float max, float step, java.util.function.Function<Float, Component> labeler, boolean exponential, String... tooltip) {
+		AbstractSliderButton slider = new RangedFloatSlider(x, y, w, btnH, getter, v -> {
+			setter.accept(v);
+			saveAfterChange();
+		}, min, max, step, labeler, exponential);
+		addRenderableWidget(slider);
+		registerLeftScrollWidget(slider);
+		putTip(slider, tooltip);
+		return y + btnH + rowGap;
+	}
+
+	private void finalizeLeftScroll(int y) {
 		leftScrollContentBottom = Math.max(leftScrollContentBottom, y);
 		leftScrollContentBottom = Math.max(leftScrollContentBottom, hsvSquareBaseY + hsvSquareSize + 10);
 		updateLeftScrollPositions();
+	}
 
+	private void addFooterControls(int margin, int bottomBarH, int btnH, float ui) {
 		int bottomY = this.height - bottomBarH;
 		int bottomW = this.width - margin * 2;
 		int bw = UiScale.s(90, ui, 70);
-
 		Button backButton = Button.builder(Component.literal("Back"), b -> closeToParent())
 			.bounds(margin + bottomW - bw, bottomY, bw, btnH).build();
 		addRenderableWidget(backButton);
+	}
+
+	private void reopenStylist() {
+		if (this.minecraft != null) {
+			this.minecraft.setScreen(new WaypointStylistScreen(parent));
+		}
 	}
 
 	private void closeToParent() {

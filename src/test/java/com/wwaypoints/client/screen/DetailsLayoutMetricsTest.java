@@ -28,6 +28,18 @@ class DetailsLayoutMetricsTest {
 	}
 
 	@Test
+	void derivesCaptionAndDropdownPositionsFromSharedMetrics() {
+		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 500, 8, 22, false, false, false);
+
+		assertEquals(34, metrics.captionX());
+		assertEquals(217, metrics.captionWidth());
+		assertEquals(34, metrics.dropdownX(0));
+		assertEquals(68, metrics.dropdownX(34));
+		assertEquals(139, metrics.dropdownButtonX(0));
+		assertEquals(173, metrics.dropdownButtonX(34));
+	}
+
+	@Test
 	void clampsSmallAndNegativeInputsLikeScreenLayoutDid() {
 		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(5, 80, -3, 6, true, true, false);
 

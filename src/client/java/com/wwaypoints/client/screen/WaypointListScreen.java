@@ -9841,9 +9841,8 @@ private long lastDirtyAtMs;
 	}
 
 	private void layoutDetailsCaption(AbstractWidget widget, DetailsLayoutMetrics metrics, DetailsLayoutCursor cursor) {
-		int inset = 14;
-		widget.setX(metrics.labelX + inset);
-		widget.setWidth(Math.max(0, metrics.labelW - inset * 2));
+		widget.setX(metrics.captionX());
+		widget.setWidth(metrics.captionWidth());
 		detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), 5));
 	}
 
@@ -9864,10 +9863,10 @@ private long lastDirtyAtMs;
 		int leadingWidth,
 		int buttonWidth
 	) {
-		int dropdownX = metrics.labelX + metrics.rowInset + leadingWidth;
+		int dropdownX = metrics.dropdownX(leadingWidth);
 		dropdown.setX(dropdownX);
 		dropdown.setWidth(metrics.commonDropdownW);
-		button.setX(dropdownX + metrics.commonDropdownW + metrics.rowGap);
+		button.setX(metrics.dropdownButtonX(leadingWidth));
 		button.setWidth(buttonWidth);
 		int y = cursor.takeLabelY(dropdown.getHeight(), metrics.gap);
 		detailsScrollBaseY.put(dropdown, y);

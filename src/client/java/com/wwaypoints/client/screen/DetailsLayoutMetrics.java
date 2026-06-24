@@ -52,6 +52,22 @@ final class DetailsLayoutMetrics {
 		);
 	}
 
+	int captionX() {
+		return this.labelX + this.rowInset;
+	}
+
+	int captionWidth() {
+		return Math.max(0, this.labelW - this.rowInset * 2);
+	}
+
+	int dropdownX(int leadingWidth) {
+		return this.labelX + this.rowInset + leadingWidth;
+	}
+
+	int dropdownButtonX(int leadingWidth) {
+		return dropdownX(leadingWidth) + this.commonDropdownW + this.rowGap;
+	}
+
 	DetailsLayoutMetrics(
 		int labelX,
 		int labelW,

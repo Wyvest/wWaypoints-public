@@ -65,6 +65,10 @@ final class DetailsLayoutMetrics {
 		return this.labelX + this.rowInset + leadingWidth;
 	}
 
+	int primaryDropdownX() {
+		return dropdownX(0);
+	}
+
 	int dropdownButtonX(int leadingWidth) {
 		return dropdownX(leadingWidth) + this.commonDropdownW + this.rowGap;
 	}

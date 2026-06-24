@@ -9832,7 +9832,7 @@ private long lastDirtyAtMs;
 			return true;
 		}
 		if (widget == labelIconTypeDropdown) {
-			widget.setX(metrics.labelX + metrics.rowInset);
+			widget.setX(metrics.primaryDropdownX());
 			widget.setWidth(metrics.commonDropdownW);
 			detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
 			return true;

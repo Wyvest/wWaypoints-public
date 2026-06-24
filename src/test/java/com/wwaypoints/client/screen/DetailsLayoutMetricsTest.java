@@ -35,6 +35,7 @@ class DetailsLayoutMetricsTest {
 		assertEquals(34, metrics.captionX());
 		assertEquals(217, metrics.captionWidth());
 		assertEquals(34, metrics.dropdownX(0));
+		assertEquals(34, metrics.primaryDropdownX());
 		assertEquals(68, metrics.dropdownX(34));
 		assertEquals(139, metrics.dropdownButtonX(0));
 		assertEquals(173, metrics.dropdownButtonX(34));

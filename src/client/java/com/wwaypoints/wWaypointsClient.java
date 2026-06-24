@@ -870,6 +870,17 @@ public class wWaypointsClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		log("wWaypointsClient.onInitializeClient", "Client initialization started", null);
 
+		loadStartupState();
+		registerClientCommands();
+		registerRenderCallbacks();
+		registerBlockInteractionCallbacks();
+		registerKeybinds();
+		registerClientTickHandlers();
+		registerChatHandlers();
+		registerWorldLifecycleHandlers();
+	}
+
+	private static void loadStartupState() {
 		if (config == null) {
 			config = ConfigStorage.load();
 		}
@@ -920,7 +931,9 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 		}
 		WaypointTemplates.load();
+	}
 
+	private static void registerClientCommands() {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
 			var addRoot = ClientCommandManager.literal(CHAT_ADD_COMMAND);
 
@@ -1023,14 +1036,18 @@ public class wWaypointsClient implements ClientModInitializer {
 			);
 
 		});
+	}
 
+	private static void registerRenderCallbacks() {
 		WaypointWorldRenderer.register(waypointManager, () -> config);
 		// Render after entities so we are still inside vanilla's main BufferSource lifetime (text/icon layers flush correctly).
 		WorldRenderEvents.AFTER_ENTITIES.register(WaypointWorldRenderer::renderAfterEntities);
 		// Labels render in screen-space HUD overlay (not world geometry).
 		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> WaypointOverlayLabelRenderer.render(guiGraphics, tickDelta, waypointManager, getConfig()));
 		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> renderToggleSneakIndicator(guiGraphics));
+	}
 
+	private static void registerBlockInteractionCallbacks() {
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
 			try {
 				handleAutoPickUse(player, hitResult);
@@ -1038,7 +1055,9 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 			return net.minecraft.world.InteractionResult.PASS;
 		});
+	}
 
+	private static void registerKeybinds() {
 		// Register keybinds
 		createWaypointKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 			"key.wwaypoints.create_waypoint",
@@ -1086,229 +1105,279 @@ public class wWaypointsClient implements ClientModInitializer {
 			GLFW.GLFW_KEY_UNKNOWN,
 			KEY_CATEGORY_EXTRAS
 		));
+	}
 
+	private static void registerClientTickHandlers() {
 		// Handle keybind presses
-		ClientTickEvents.END_CLIENT_TICK.register(client -> {
-			tickWaylandCursorRegrab(client);
+		ClientTickEvents.END_CLIENT_TICK.register(wWaypointsClient::tickClient);
+	}
 
-			String dimNow = resolveDimensionId(client);
-			if (dimNow != null && !dimNow.equals(currentDimensionId)) {
-				currentDimensionId = dimNow;
-				if (!menuDimensionOverrideActive) {
-					switchActiveDimension(currentDimensionId);
-				}
+	private static void tickClient(Minecraft client) {
+		tickWaylandCursorRegrab(client);
+		tickWorldContext(client);
+		tickServerTransferDetection(client);
+		tickAutoSupplyDrops(client);
+		tickDeathWaypoints(client);
+		tickAutoPickWaypoints(client);
+		maybeCreateDeathWaypointOnDeath(client);
+		tickQuickWaypointKey(client);
+		handleOpenWaypointMenuKey(client);
+		handleOpenWaypointSettingsKey(client);
+		handleToggleSneakKey(client);
+		handleHideWaypointsKey(client);
+		handleSignGuiPopupToggleKey(client);
+		handleClearUnlockedKey(client);
+	}
+
+	private static void tickWorldContext(Minecraft client) {
+		String dimNow = resolveDimensionId(client);
+		if (dimNow != null && !dimNow.equals(currentDimensionId)) {
+			currentDimensionId = dimNow;
+			if (!menuDimensionOverrideActive) {
+				switchActiveDimension(currentDimensionId);
 			}
-			if (menuDimensionOverrideActive && client != null && client.screen == null) {
-				clearWaypointMenuDimensionOverride(client);
+		}
+		if (menuDimensionOverrideActive && client != null && client.screen == null) {
+			clearWaypointMenuDimensionOverride(client);
+		}
+	}
+
+	private static void tickQuickWaypointKey(Minecraft client) {
+		// Handle create waypoint keybind (debounced + hold modes)
+		if (createWaypointKey.isDown()) {
+			while (createWaypointKey.consumeClick()) {
+			}
+			if (!quickWaypointDown) {
+				beginQuickWaypointPress(client);
+			} else {
+				continueQuickWaypointPress(client);
+			}
+		} else if (quickWaypointDown) {
+			finishQuickWaypointPress(client);
+		}
+	}
+
+	private static void beginQuickWaypointPress(Minecraft client) {
+		quickWaypointPressedAtMs = System.currentTimeMillis();
+		quickWaypointDown = true;
+		quickWaypointHeld = false;
+		quickWaypointHoverValid = false;
+		quickWaypointHasLastPaintPos = false;
+		quickWaypointPaintSubtractMode = false;
+		quickWaypointPaintSubtractSinglesOnly = false;
+		quickWaypointPaintClumpId = null;
+		quickWaypointPaintOwnClump = false;
+		quickWaypointPaintDirty = false;
+		quickWaypointTapPerformed = false;
+		quickWaypointTapPosLong = 0L;
+		quickWaypointTapResult = QuickWaypointTapResult.NONE;
+		tickQuickWaypointHover(client);
+		if (quickWaypointHoverValid) {
+			handleInitialQuickWaypointHover(client);
+		}
+	}
+
+	private static void handleInitialQuickWaypointHover(Minecraft client) {
+		BlockPos hoverPos = blockPosFromLong(quickWaypointHoverPosLong);
+		Waypoint clumpAt = hoverPos != null ? waypointManager.getClumpAt(hoverPos) : null;
+		if (clumpAt != null
+			&& clumpAt.getType() == Waypoint.Type.CLUMP
+			&& !clumpAt.isLocked()
+			&& waypointManager.isClumpOpen(clumpAt.getId())) {
+			// Holding on an open clump should immediately enter subtract paint mode (no tap-toggle).
+			quickWaypointTapPerformed = true;
+			quickWaypointTapPosLong = quickWaypointHoverPosLong;
+			quickWaypointTapResult = QuickWaypointTapResult.NONE;
+			enterQuickWaypointPaintMode(client, false, false);
+			return;
+		}
+		quickWaypointTapResult = safeHandleQuickWaypointTap(client, hoverPos);
+		quickWaypointTapPerformed = true;
+		quickWaypointTapPosLong = quickWaypointHoverPosLong;
+	}
+
+	private static void continueQuickWaypointPress(Minecraft client) {
+		tickQuickWaypointHover(client);
+		if (!quickWaypointTapPerformed && quickWaypointHoverValid) {
+			quickWaypointTapResult = safeHandleQuickWaypointTap(client, blockPosFromLong(quickWaypointHoverPosLong));
+			quickWaypointTapPerformed = true;
+			quickWaypointTapPosLong = quickWaypointHoverPosLong;
+		}
+
+		if (!quickWaypointHeld) {
+			maybeEnterQuickWaypointPaintModeOnMove(client);
+			return;
+		}
+		try {
+			tickQuickWaypointPaintSession(client);
+		} catch (Throwable t) {
+			LOGGER.error("Quick waypoint paint tick failed", t);
+			resetQuickWaypointHoldState();
+		}
+	}
+
+	private static void maybeEnterQuickWaypointPaintModeOnMove(Minecraft client) {
+		// If the user moves their standing/targeted block while holding, assume they want to paint immediately.
+		if (!quickWaypointTapPerformed || !quickWaypointHoverValid || quickWaypointHoverPosLong == quickWaypointTapPosLong) {
+			return;
+		}
+		boolean forceAdd = quickWaypointTapResult == QuickWaypointTapResult.CREATED_NORMAL
+			|| quickWaypointTapResult == QuickWaypointTapResult.RESTORED_NORMAL
+			|| quickWaypointTapResult == QuickWaypointTapResult.ADDED_TO_CLUMP
+			|| quickWaypointTapResult == QuickWaypointTapResult.MOVED_INTO_CLUMP;
+		enterQuickWaypointPaintMode(client, forceAdd, true);
+	}
+
+	private static void finishQuickWaypointPress(Minecraft client) {
+		tickQuickWaypointHover(client);
+		if (!quickWaypointHeld) {
+			// If we never got a valid hover while the key was down, fall back to the old behavior on release.
+			if (!quickWaypointTapPerformed && quickWaypointHoverValid) {
+				safeHandleQuickWaypointTap(client, blockPosFromLong(quickWaypointHoverPosLong));
+			}
+		} else {
+			safeFinishQuickWaypointHoldSession(client);
+		}
+		resetQuickWaypointHoldState();
+	}
+
+	private static void handleOpenWaypointMenuKey(Minecraft client) {
+		while (openWaypointMenuKey.consumeClick()) {
+			if (client.player == null || client.level == null) {
+				showJoinWorldFirst(client);
+				continue;
+			}
+			try {
+				openWaypointMenuFromKeybind(client);
+			} catch (Exception e) {
+				LOGGER.error("Exception opening screen", e);
+			}
+		}
+	}
+
+	private static void openWaypointMenuFromKeybind(Minecraft client) {
+		// Only treat "menu dimension override" as active when the user explicitly selects a dimension in the UI.
+		// Opening the menu normally should not put us into override mode.
+		menuDimensionOverrideActive = false;
+		currentDimensionId = resolveDimensionId(client);
+		switchActiveDimension(currentDimensionId);
+		try {
+			waypointManager.applyWaypointMenuSortNow(client.player != null ? client.player.blockPosition() : null);
+		} catch (Throwable ignored) {
+		}
+		InteractionPos interaction = resolveInteractionPos(client);
+		BlockPos pos = interaction.pos();
+		Waypoint target = pos != null ? waypointManager.getWaypointAt(pos) : null;
+
+		WaypointListScreen screen;
+		if (target != null) {
+			screen = new WaypointListScreen(target.getId());
+		} else if (interaction.targeted() && pos != null) {
+			screen = new WaypointListScreen(null, pos);
+		} else {
+			screen = new WaypointListScreen(null);
+		}
+		client.setScreen(screen);
+	}
+
+	private static void handleOpenWaypointSettingsKey(Minecraft client) {
+		while (openWaypointSettingsKey.consumeClick()) {
+			if (client.player == null || client.level == null) {
+				showJoinWorldFirst(client);
+				continue;
+			}
+			try {
+				Screen parent = client.screen;
+				client.setScreen(new com.wwaypoints.client.screen.SettingsScreen(parent));
+			} catch (Exception e) {
+				LOGGER.error("Exception opening settings screen", e);
+			}
+		}
+	}
+
+	private static void handleToggleSneakKey(Minecraft client) {
+		while (toggleSneakKey.consumeClick()) {
+			boolean next = !toggleSneakEnabled;
+			// Clear the normal Sneak key state so it can't fight our toggle.
+			if (next && client.options != null && client.options.keyShift != null) {
+				client.options.keyShift.setDown(false);
+			}
+			toggleSneakEnabled = next;
+		}
+		tickToggleSneakKeybindOverrides(client);
+	}
+
+	private static void handleHideWaypointsKey(Minecraft client) {
+		while (hideWaypointsKey.consumeClick()) {
+			waypointsHidden = !waypointsHidden;
+			if (client.gui == null) {
+				continue;
+			}
+			int threshold = Math.max(0, getConfig().hideWaypointsDistanceThreshold);
+			Component msg = waypointsHidden
+				? (threshold <= 0
+					? Component.literal("Hiding all waypoints")
+					: Component.literal("Hiding waypoints " + threshold + "+ blocks away"))
+				: Component.literal("Showing waypoints");
+			showActionbarStyleFeedback(client, msg);
+		}
+	}
+
+	private static void handleSignGuiPopupToggleKey(Minecraft client) {
+		while (signGuiPopupToggleKey.consumeClick()) {
+			ModConfig cfg = getConfig();
+			if (cfg == null) {
+				continue;
+			}
+			cfg.signGuiPopup = !cfg.signGuiPopup;
+			saveConfig();
+			if (client.gui != null) {
+				showActionbarStyleFeedback(client, Component.literal("Sign GUI Popup: " + (cfg.signGuiPopup ? "ON" : "OFF")));
+			}
+		}
+	}
+
+	private static void showActionbarStyleFeedback(Minecraft client, Component msg) {
+		Component styled = msg.copy().withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
+		// Single-line "subtitle-style" feedback (actionbar), no title/subtitle overlay.
+		if (client.player != null) {
+			client.player.displayClientMessage(styled, true);
+		} else {
+			client.gui.setOverlayMessage(styled, false);
+		}
+	}
+
+	private static void handleClearUnlockedKey(Minecraft client) {
+		while (clearUnlockedKey.consumeClick()) {
+			if (client.player == null || client.level == null) {
+				showJoinWorldFirst(client);
+				continue;
 			}
 
-			tickServerTransferDetection(client);
-			tickAutoSupplyDrops(client);
-			tickDeathWaypoints(client);
-			tickAutoPickWaypoints(client);
-			maybeCreateDeathWaypointOnDeath(client);
+			Screen prev = client.screen;
+			Component title = Component.literal("Clear unlocked waypoints?");
+			Component desc = Component.literal("This cannot be undone.");
+			client.setScreen(new ConfirmScreen(confirmed -> {
+				Minecraft mc = Minecraft.getInstance();
+				if (confirmed) {
+					waypointManager.clearUnlocked();
+					saveWaypoints();
+					if (mc.gui != null && mc.gui.getChat() != null) {
+						mc.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
+					}
+				}
+				mc.setScreen(prev);
+			}, title, desc));
+		}
+	}
 
-			// Handle create waypoint keybind (debounced + hold modes)
-			if (createWaypointKey.isDown()) {
-				// Drain key-repeat clicks so they can't queue up and spam-toggle on release.
-				while (createWaypointKey.consumeClick()) {
-				}
-				if (!quickWaypointDown) {
-					quickWaypointPressedAtMs = System.currentTimeMillis();
-					quickWaypointDown = true;
-					quickWaypointHeld = false;
-					quickWaypointHoverValid = false;
-					quickWaypointHasLastPaintPos = false;
-					quickWaypointPaintSubtractMode = false;
-					quickWaypointPaintSubtractSinglesOnly = false;
-					quickWaypointPaintClumpId = null;
-					quickWaypointPaintOwnClump = false;
-					quickWaypointPaintDirty = false;
-					quickWaypointTapPerformed = false;
-					quickWaypointTapPosLong = 0L;
-					quickWaypointTapResult = QuickWaypointTapResult.NONE;
-					tickQuickWaypointHover(client);
-					if (quickWaypointHoverValid) {
-						BlockPos hoverPos = blockPosFromLong(quickWaypointHoverPosLong);
-						Waypoint clumpAt = hoverPos != null ? waypointManager.getClumpAt(hoverPos) : null;
-						if (clumpAt != null
-							&& clumpAt.getType() == Waypoint.Type.CLUMP
-							&& !clumpAt.isLocked()
-							&& waypointManager.isClumpOpen(clumpAt.getId())) {
-							// Holding on an open clump should immediately enter subtract paint mode (no tap-toggle).
-							quickWaypointTapPerformed = true;
-							quickWaypointTapPosLong = quickWaypointHoverPosLong;
-							quickWaypointTapResult = QuickWaypointTapResult.NONE;
-							enterQuickWaypointPaintMode(client, false, false);
-						} else {
-							quickWaypointTapResult = safeHandleQuickWaypointTap(client, hoverPos);
-							quickWaypointTapPerformed = true;
-							quickWaypointTapPosLong = quickWaypointHoverPosLong;
-						}
-					}
-				} else {
-					tickQuickWaypointHover(client);
-					if (!quickWaypointTapPerformed && quickWaypointHoverValid) {
-						quickWaypointTapResult = safeHandleQuickWaypointTap(client, blockPosFromLong(quickWaypointHoverPosLong));
-						quickWaypointTapPerformed = true;
-						quickWaypointTapPosLong = quickWaypointHoverPosLong;
-					}
+	private static void showJoinWorldFirst(Minecraft client) {
+		if (client.gui != null && client.gui.getChat() != null) {
+			client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
+		}
+	}
 
-					if (!quickWaypointHeld) {
-						// If the user moves their standing/targeted block while holding, assume they want to paint immediately.
-						if (quickWaypointTapPerformed && quickWaypointHoverValid && quickWaypointHoverPosLong != quickWaypointTapPosLong) {
-							boolean forceAdd = quickWaypointTapResult == QuickWaypointTapResult.CREATED_NORMAL
-								|| quickWaypointTapResult == QuickWaypointTapResult.RESTORED_NORMAL
-								|| quickWaypointTapResult == QuickWaypointTapResult.ADDED_TO_CLUMP
-								|| quickWaypointTapResult == QuickWaypointTapResult.MOVED_INTO_CLUMP;
-							enterQuickWaypointPaintMode(client, forceAdd, true);
-						}
-					} else {
-						try {
-							tickQuickWaypointPaintSession(client);
-						} catch (Throwable t) {
-							LOGGER.error("Quick waypoint paint tick failed", t);
-							resetQuickWaypointHoldState();
-						}
-					}
-				}
-			} else if (quickWaypointDown) {
-				tickQuickWaypointHover(client);
-				if (!quickWaypointHeld) {
-					// If we never got a valid hover while the key was down, fall back to the old behavior on release.
-					if (!quickWaypointTapPerformed && quickWaypointHoverValid) {
-						safeHandleQuickWaypointTap(client, blockPosFromLong(quickWaypointHoverPosLong));
-					}
-				} else {
-					safeFinishQuickWaypointHoldSession(client);
-				}
-				resetQuickWaypointHoldState();
-			}
-			
-			// Handle open menu keybind
-			while (openWaypointMenuKey.consumeClick()) {
-				if (client.player == null || client.level == null) {
-					if (client.gui != null && client.gui.getChat() != null) {
-						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
-					}
-					continue;
-				}
-				try {
-					// Only treat "menu dimension override" as active when the user explicitly selects a dimension in the UI.
-					// Opening the menu normally should not put us into override mode.
-					menuDimensionOverrideActive = false;
-					currentDimensionId = resolveDimensionId(client);
-					switchActiveDimension(currentDimensionId);
-					try {
-						waypointManager.applyWaypointMenuSortNow(client.player != null ? client.player.blockPosition() : null);
-					} catch (Throwable ignored) {
-					}
-					InteractionPos interaction = resolveInteractionPos(client);
-					BlockPos pos = interaction.pos();
-					Waypoint target = pos != null ? waypointManager.getWaypointAt(pos) : null;
-
-					WaypointListScreen screen;
-					if (target != null) {
-						screen = new WaypointListScreen(target.getId());
-					} else if (interaction.targeted() && pos != null) {
-						screen = new WaypointListScreen(null, pos);
-					} else {
-						screen = new WaypointListScreen(null);
-					}
-					client.setScreen(screen);
-				} catch (Exception e) {
-					LOGGER.error("Exception opening screen", e);
-				}
-			}
-
-			while (openWaypointSettingsKey.consumeClick()) {
-				if (client.player == null || client.level == null) {
-					if (client.gui != null && client.gui.getChat() != null) {
-						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
-					}
-					continue;
-				}
-				try {
-					Screen parent = client.screen;
-					client.setScreen(new com.wwaypoints.client.screen.SettingsScreen(parent));
-				} catch (Exception e) {
-					LOGGER.error("Exception opening settings screen", e);
-				}
-			}
-
-			while (toggleSneakKey.consumeClick()) {
-				boolean next = !toggleSneakEnabled;
-				// Clear the normal Sneak key state so it can't fight our toggle.
-				if (next && client.options != null && client.options.keyShift != null) {
-					client.options.keyShift.setDown(false);
-				}
-				toggleSneakEnabled = next;
-			}
-			tickToggleSneakKeybindOverrides(client);
-
-			while (hideWaypointsKey.consumeClick()) {
-				waypointsHidden = !waypointsHidden;
-				if (client.gui != null) {
-					int threshold = Math.max(0, getConfig().hideWaypointsDistanceThreshold);
-					Component msg = waypointsHidden
-						? (threshold <= 0
-							? Component.literal("Hiding all waypoints")
-							: Component.literal("Hiding waypoints " + threshold + "+ blocks away"))
-						: Component.literal("Showing waypoints");
-					Component styled = msg.copy().withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
-					// Single-line "subtitle-style" feedback (actionbar), no title/subtitle overlay.
-					if (client.player != null) {
-						client.player.displayClientMessage(styled, true);
-					} else {
-						client.gui.setOverlayMessage(styled, false);
-					}
-				}
-			}
-
-			while (signGuiPopupToggleKey.consumeClick()) {
-				ModConfig cfg = getConfig();
-				if (cfg == null) {
-					continue;
-				}
-				cfg.signGuiPopup = !cfg.signGuiPopup;
-				saveConfig();
-				if (client.gui != null) {
-					Component msg = Component.literal("Sign GUI Popup: " + (cfg.signGuiPopup ? "ON" : "OFF"));
-					Component styled = msg.copy().withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
-					if (client.player != null) {
-						client.player.displayClientMessage(styled, true);
-					} else {
-						client.gui.setOverlayMessage(styled, false);
-					}
-				}
-			}
-
-			// Handle clear unlocked keybind
-			while (clearUnlockedKey.consumeClick()) {
-				if (client.player == null || client.level == null) {
-					if (client.gui != null && client.gui.getChat() != null) {
-						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
-					}
-					continue;
-				}
-
-				Screen prev = client.screen;
-				Component title = Component.literal("Clear unlocked waypoints?");
-				Component desc = Component.literal("This cannot be undone.");
-				client.setScreen(new ConfirmScreen(confirmed -> {
-					Minecraft mc = Minecraft.getInstance();
-					if (confirmed) {
-						waypointManager.clearUnlocked();
-						saveWaypoints();
-						if (mc.gui != null && mc.gui.getChat() != null) {
-							mc.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
-						}
-					}
-					mc.setScreen(prev);
-				}, title, desc));
-			}
-		});
-
+	private static void registerChatHandlers() {
 		// Chat integration: clickable "X Y Z" creates waypoint locally via intercepted command
 		ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
 			return true;
@@ -1335,92 +1404,101 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signedMessage, sender, params, timestamp) -> handleIncomingMessage(message, false));
 		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> handleIncomingMessage(message, overlay));
+	}
 
+	private static void registerWorldLifecycleHandlers() {
 		// Load/save per world
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-			String resolvedWorldId = resolveWorldId(client);
-			String legacyWorldId = resolveLegacyWorldId(client);
-			sessionInitialRemoteAddress = resolveRemoteAddressKey(client);
-			sessionActiveRemoteAddress = sessionInitialRemoteAddress;
-			currentWorldId = resolvedWorldId;
-			currentDimensionId = resolveDimensionId(client);
-			activeDimensionId = currentDimensionId;
-			WaypointStorage.setActiveLocation(resolveWorldLocation(client, resolvedWorldId));
-			LabelPresetStore.ensureLoaded();
-			menuDimensionOverrideActive = false;
-			clearQuickWaypointSessionCache();
-			lastPlayerDead = false;
-			lastDeathScreenOpen = false;
-			lastAlivePos = null;
-			lastRecordedDeathLocation = null;
-			pendingDeathWaypoint = false;
-			pendingDeathAtMs = 0L;
-			pendingDeathFallbackPos = null;
-			pendingDeathFallbackDimensionId = null;
-			pendingDeathCreatedFromFallback = false;
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> handleWorldJoin(client));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> handleWorldDisconnect());
+	}
 
-			if (resolvedWorldId != null && !resolvedWorldId.isBlank()) {
-				// Migrate from legacy singleplayer id (display-name-based) to the new id (save-folder-based).
-				if (legacyWorldId != null && !legacyWorldId.isBlank() && !legacyWorldId.equals(resolvedWorldId)) {
-					boolean hasNewAny = WaypointStorage.hasAnyData(resolvedWorldId);
-					boolean hasLegacyAny = WaypointStorage.hasAnyData(legacyWorldId);
-					if (!hasNewAny && hasLegacyAny) {
-						WaypointStorage.migrateWorldIdIfNeeded(legacyWorldId, resolvedWorldId);
-					}
-				}
+	private static void handleWorldJoin(Minecraft client) {
+		String resolvedWorldId = resolveWorldId(client);
+		String legacyWorldId = resolveLegacyWorldId(client);
+		sessionInitialRemoteAddress = resolveRemoteAddressKey(client);
+		sessionActiveRemoteAddress = sessionInitialRemoteAddress;
+		currentWorldId = resolvedWorldId;
+		currentDimensionId = resolveDimensionId(client);
+		activeDimensionId = currentDimensionId;
+		WaypointStorage.setActiveLocation(resolveWorldLocation(client, resolvedWorldId));
+		LabelPresetStore.ensureLoaded();
+		menuDimensionOverrideActive = false;
+		clearQuickWaypointSessionCache();
+		resetDeathTracking();
 
-				// Migration safety net: a buggy id resolver may have produced a constant "sp_." id. If it exists and
-				// the new id is empty, copy it once so users don't lose data (even if it was mixed).
-				if (client != null && client.getCurrentServer() == null && client.getSingleplayerServer() != null) {
-					String dotId = "sp_.";
-					if (!dotId.equals(resolvedWorldId) && !WaypointStorage.hasAnyData(resolvedWorldId) && WaypointStorage.hasAnyData(dotId)) {
-						WaypointStorage.migrateWorldIdIfNeeded(dotId, resolvedWorldId);
-					}
-				}
-			}
-
-			WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
-			if (legacyWorldId != null && !legacyWorldId.isBlank() && !legacyWorldId.equals(currentWorldId)) {
-				// If the new id has no data but the legacy id does, load legacy once and persist under the new id.
-				WaypointStorage.DimensionKey dimKey = WaypointStorage.DimensionKey.fromId(currentDimensionId);
-				boolean hasNew = WaypointStorage.hasData(currentWorldId, dimKey);
-				boolean hasLegacy = WaypointStorage.hasData(legacyWorldId, dimKey);
-				if (!hasNew && hasLegacy) {
-					loaded = WaypointStorage.load(legacyWorldId, dimKey);
-				}
-			}
-			applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
-			waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
-			sanitizeWaypointMenuNavigationForCurrentContext();
-			migrateLegacyRenderThroughWallsDefaults();
-			sanitizeLoadedWaypoints();
-			ModConfig cfg = getConfig();
-			boolean folderChanged = syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
-			folderChanged |= syncHopliteFolderInManager(waypointManager, true);
-			if (folderChanged) {
-				saveWaypoints();
-			}
-			// Persist any on-load cleanup (e.g., removing legacy trap entries).
+		migrateWorldIdsIfNeeded(client, resolvedWorldId, legacyWorldId);
+		WaypointStorage.LoadResult loaded = loadCurrentWorldWaypoints(legacyWorldId);
+		applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
+		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		sanitizeWaypointMenuNavigationForCurrentContext();
+		migrateLegacyRenderThroughWallsDefaults();
+		sanitizeLoadedWaypoints();
+		ModConfig cfg = getConfig();
+		boolean folderChanged = syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
+		folderChanged |= syncHopliteFolderInManager(waypointManager, true);
+		if (folderChanged) {
 			saveWaypoints();
-		});
+		}
+		// Persist any on-load cleanup (e.g., removing legacy trap entries).
+		saveWaypoints();
+	}
 
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-			saveWaypoints();
-			sessionInitialRemoteAddress = null;
-			sessionActiveRemoteAddress = null;
-			clearQuickWaypointSessionCache();
-			lastPlayerDead = false;
-			lastDeathScreenOpen = false;
-			lastAlivePos = null;
-			lastRecordedDeathLocation = null;
-			pendingDeathWaypoint = false;
-			pendingDeathAtMs = 0L;
-			pendingDeathFallbackPos = null;
-			pendingDeathFallbackDimensionId = null;
-			pendingDeathCreatedFromFallback = false;
-			WaypointStorage.clearActiveLocation();
-		});
+	private static void migrateWorldIdsIfNeeded(Minecraft client, String resolvedWorldId, String legacyWorldId) {
+		if (resolvedWorldId == null || resolvedWorldId.isBlank()) {
+			return;
+		}
+		// Migrate from legacy singleplayer id (display-name-based) to the new id (save-folder-based).
+		if (legacyWorldId != null && !legacyWorldId.isBlank() && !legacyWorldId.equals(resolvedWorldId)) {
+			boolean hasNewAny = WaypointStorage.hasAnyData(resolvedWorldId);
+			boolean hasLegacyAny = WaypointStorage.hasAnyData(legacyWorldId);
+			if (!hasNewAny && hasLegacyAny) {
+				WaypointStorage.migrateWorldIdIfNeeded(legacyWorldId, resolvedWorldId);
+			}
+		}
 
+		// Migration safety net: a buggy id resolver may have produced a constant "sp_." id. If it exists and
+		// the new id is empty, copy it once so users don't lose data (even if it was mixed).
+		if (client != null && client.getCurrentServer() == null && client.getSingleplayerServer() != null) {
+			String dotId = "sp_.";
+			if (!dotId.equals(resolvedWorldId) && !WaypointStorage.hasAnyData(resolvedWorldId) && WaypointStorage.hasAnyData(dotId)) {
+				WaypointStorage.migrateWorldIdIfNeeded(dotId, resolvedWorldId);
+			}
+		}
+	}
+
+	private static WaypointStorage.LoadResult loadCurrentWorldWaypoints(String legacyWorldId) {
+		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
+		if (legacyWorldId != null && !legacyWorldId.isBlank() && !legacyWorldId.equals(currentWorldId)) {
+			// If the new id has no data but the legacy id does, load legacy once and persist under the new id.
+			WaypointStorage.DimensionKey dimKey = WaypointStorage.DimensionKey.fromId(currentDimensionId);
+			boolean hasNew = WaypointStorage.hasData(currentWorldId, dimKey);
+			boolean hasLegacy = WaypointStorage.hasData(legacyWorldId, dimKey);
+			if (!hasNew && hasLegacy) {
+				loaded = WaypointStorage.load(legacyWorldId, dimKey);
+			}
+		}
+		return loaded;
+	}
+
+	private static void handleWorldDisconnect() {
+		saveWaypoints();
+		sessionInitialRemoteAddress = null;
+		sessionActiveRemoteAddress = null;
+		clearQuickWaypointSessionCache();
+		resetDeathTracking();
+		WaypointStorage.clearActiveLocation();
+	}
+
+	private static void resetDeathTracking() {
+		lastPlayerDead = false;
+		lastDeathScreenOpen = false;
+		lastAlivePos = null;
+		lastRecordedDeathLocation = null;
+		pendingDeathWaypoint = false;
+		pendingDeathAtMs = 0L;
+		pendingDeathFallbackPos = null;
+		pendingDeathFallbackDimensionId = null;
+		pendingDeathCreatedFromFallback = false;
 	}
 
 	private static void tickAutoSupplyDrops(Minecraft client) {

@@ -1,0 +1,44 @@
+package com.wwaypoints.client.screen;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class DetailsLayoutMetricsTest {
+	@Test
+	void createsTwoColumnMetricsFromExistingFormula() {
+		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 500, 8, 22, false, false, false);
+
+		assertEquals(20, metrics.labelX);
+		assertEquals(245, metrics.labelW);
+		assertEquals(275, metrics.blockX);
+		assertEquals(245, metrics.blockW);
+		assertEquals(8, metrics.gap);
+		assertEquals(14, metrics.rowInset);
+		assertEquals(12, metrics.rowGap);
+		assertEquals(112, metrics.labelActionButtonW);
+		assertEquals(70, metrics.blockBrowseButtonW);
+		assertEquals(22, metrics.blockPreviewW);
+		assertEquals(93, metrics.commonDropdownW);
+		assertFalse(metrics.wideEditor);
+		assertFalse(metrics.commonBulkEditor);
+		assertFalse(metrics.folderLikeColorEditor);
+	}
+
+	@Test
+	void clampsSmallAndNegativeInputsLikeScreenLayoutDid() {
+		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(5, 80, -3, 6, true, true, false);
+
+		assertEquals(120, metrics.labelW);
+		assertEquals(120, metrics.blockW);
+		assertEquals(0, metrics.gap);
+		assertEquals(12, metrics.rowGap);
+		assertEquals(18, metrics.blockPreviewW);
+		assertEquals(80, metrics.commonDropdownW);
+		assertTrue(metrics.wideEditor);
+		assertTrue(metrics.commonBulkEditor);
+		assertTrue(metrics.folderLikeColorEditor);
+	}
+}

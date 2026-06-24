@@ -16,6 +16,42 @@ final class DetailsLayoutMetrics {
 	final boolean commonBulkEditor;
 	final boolean folderLikeColorEditor;
 
+	static DetailsLayoutMetrics from(
+		int detailsScrollLeft,
+		int detailsScrollWidth,
+		int settingsRowGap,
+		int labelIconValueButtonHeight,
+		boolean wideEditor,
+		boolean commonBulkEditor,
+		boolean folderEditor
+	) {
+		int colGap = 10;
+		int labelX = detailsScrollLeft;
+		int labelW = Math.max(120, (detailsScrollWidth - colGap) / 2);
+		int blockX = labelX + labelW + colGap;
+		int blockW = Math.max(120, detailsScrollWidth - labelW - colGap);
+		int gap = Math.max(0, settingsRowGap);
+		int rowInset = 14;
+		int rowGap = Math.max(12, gap + 4);
+		int labelActionButtonW = Math.min(132, Math.max(112, labelW / 4 + 8));
+		int blockBrowseButtonW = Math.min(92, Math.max(70, labelW / 4));
+		int blockPreviewW = Math.max(18, Math.min(28, labelIconValueButtonHeight));
+		int rowRightPad = 14;
+		int commonDropdownW = Math.max(80, Math.min(
+			labelW - rowInset * 2,
+			Math.min(
+				labelW - rowInset - labelActionButtonW - rowGap - rowRightPad,
+				labelW - rowInset - blockPreviewW - rowGap * 2 - blockBrowseButtonW - rowRightPad
+			)
+		));
+		boolean folderLikeColorEditor = folderEditor || commonBulkEditor;
+		return new DetailsLayoutMetrics(
+			labelX, labelW, blockX, blockW, gap, rowInset, rowGap,
+			labelActionButtonW, blockBrowseButtonW, blockPreviewW, commonDropdownW,
+			wideEditor, commonBulkEditor, folderLikeColorEditor
+		);
+	}
+
 	DetailsLayoutMetrics(
 		int labelX,
 		int labelW,

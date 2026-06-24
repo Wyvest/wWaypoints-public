@@ -9681,38 +9681,22 @@ private long lastDirtyAtMs;
 		if (detailsScrollWidgets.isEmpty()) {
 			return;
 		}
-		int colGap = 10;
-		int labelX = detailsScrollLeft;
-		int labelW = Math.max(120, (detailsScrollWidth - colGap) / 2);
-		int blockX = labelX + labelW + colGap;
-		int blockW = Math.max(120, detailsScrollWidth - labelW - colGap);
-		int gap = Math.max(0, settingsRowGap);
-		int rowInset = 14;
-		int rowGap = Math.max(12, gap + 4);
 		boolean wideEditor = wideCollectionEditorActive();
-		int labelActionButtonW = Math.min(132, Math.max(112, labelW / 4 + 8));
-		int blockBrowseButtonW = Math.min(92, Math.max(70, labelW / 4));
-		int blockPreviewW = Math.max(18, Math.min(28, labelIconValueButton != null ? labelIconValueButton.getHeight() : 22));
-		int rowRightPad = 14;
-		int commonDropdownW = Math.max(80, Math.min(
-			labelW - rowInset * 2,
-			Math.min(
-				labelW - rowInset - labelActionButtonW - rowGap - rowRightPad,
-				labelW - rowInset - blockPreviewW - rowGap * 2 - blockBrowseButtonW - rowRightPad
-			)
-		));
 		boolean folderEditor = folderEditorActive();
 		boolean commonBulkEditor = commonBulkFieldsEditorActive();
-		boolean folderLikeColorEditor = folderEditor || commonBulkEditor;
-		DetailsLayoutMetrics metrics = new DetailsLayoutMetrics(
-			labelX, labelW, blockX, blockW, gap, rowInset, rowGap,
-			labelActionButtonW, blockBrowseButtonW, blockPreviewW, commonDropdownW,
-			wideEditor, commonBulkEditor, folderLikeColorEditor
+		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(
+			detailsScrollLeft,
+			detailsScrollWidth,
+			settingsRowGap,
+			labelIconValueButton != null ? labelIconValueButton.getHeight() : 22,
+			wideEditor,
+			commonBulkEditor,
+			folderEditor
 		);
 		DetailsLayoutCursor cursor = new DetailsLayoutCursor(detailsScrollTop, detailsScrollTop, false);
-		if (folderLikeColorEditor && colorEyedropperButton != null && detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)) {
+		if (metrics.folderLikeColorEditor && colorEyedropperButton != null && detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)) {
 			hsvSquareX = nameField != null ? nameField.getX() : detailsLeft + 10;
-			hsvSquareY = nameField != null ? nameField.getY() + nameField.getHeight() + Math.max(10, gap + 4) : detailsTop + 42;
+			hsvSquareY = nameField != null ? nameField.getY() + nameField.getHeight() + Math.max(10, metrics.gap + 4) : detailsTop + 42;
 			cursor.colorRowPlaced = true;
 		}
 		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
@@ -9732,7 +9716,7 @@ private long lastDirtyAtMs;
 			if (widget == settingsGroupSpacer) {
 				continue;
 			}
-			if (folderLikeColorEditor && widget != lockedToggleRow) {
+			if (metrics.folderLikeColorEditor && widget != lockedToggleRow) {
 				if (widget == groupCollapseDistanceSlider || widget == openClumpToggleButton || widget == deleteOnArrivalToggleButton || widget == propertiesHeaderWidget) {
 					continue;
 				}
@@ -9746,14 +9730,14 @@ private long lastDirtyAtMs;
 			int editorX;
 			int editorW;
 			if (wideEditor) {
-				editorX = blockX + rowInset;
-				editorW = Math.max(140, blockW - rowInset * 2);
+				editorX = metrics.blockX + metrics.rowInset;
+				editorW = Math.max(140, metrics.blockW - metrics.rowInset * 2);
 				editorY = labelPresetDropdown != null
 					? detailsScrollBaseY.getOrDefault(labelPresetDropdown, detailsScrollTop + 30)
 					: detailsScrollTop + 30;
 			} else {
-				editorX = labelX + rowInset;
-				editorW = Math.max(140, labelW - rowInset * 2);
+				editorX = metrics.labelX + metrics.rowInset;
+				editorW = Math.max(140, metrics.labelW - metrics.rowInset * 2);
 				editorY = propertiesPanelTop - labelCustomizeButton.getHeight() - 20;
 				int minEditorY = detailsScrollTop + 24;
 				editorY = Math.max(minEditorY, editorY);
@@ -9762,13 +9746,13 @@ private long lastDirtyAtMs;
 			labelCustomizeButton.setWidth(editorW);
 			detailsScrollBaseY.put(labelCustomizeButton, editorY);
 			if (wideEditor) {
-				cursor.blockY = Math.max(cursor.blockY, editorY + labelCustomizeButton.getHeight() + gap);
+				cursor.blockY = Math.max(cursor.blockY, editorY + labelCustomizeButton.getHeight() + metrics.gap);
 			} else {
-				cursor.labelY = Math.max(cursor.labelY, editorY + labelCustomizeButton.getHeight() + gap);
+				cursor.labelY = Math.max(cursor.labelY, editorY + labelCustomizeButton.getHeight() + metrics.gap);
 			}
 		}
 		int yEnd = Math.max(cursor.blockY, cursor.labelY);
-		detailsScrollContentHeight = Math.max(0, yEnd - gap - detailsScrollTop);
+		detailsScrollContentHeight = Math.max(0, yEnd - metrics.gap - detailsScrollTop);
 		detailsScroll = clampDetailsScroll(detailsScroll);
 		updateDetailsScrollPositions();
 	}

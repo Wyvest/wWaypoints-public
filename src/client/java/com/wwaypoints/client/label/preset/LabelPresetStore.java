@@ -15,6 +15,7 @@ import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.wWaypointsClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.util.Mth;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -949,7 +950,7 @@ public final class LabelPresetStore {
 			}
 		}
 		if (from < 0) return false;
-		targetIndex = Math.max(0, Math.min(MY_PRESETS.size() - 1, targetIndex));
+		targetIndex = Mth.clamp(targetIndex, 0, MY_PRESETS.size() - 1);
 		if (from == targetIndex) return false;
 		LabelPreset p = MY_PRESETS.remove(from);
 		MY_PRESETS.add(targetIndex, p);

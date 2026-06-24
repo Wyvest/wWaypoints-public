@@ -3,6 +3,7 @@ package com.wwaypoints.client;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import net.minecraft.util.Mth;
 
 public final class GroupData {
 	private final String id;
@@ -107,7 +108,7 @@ public final class GroupData {
 		if (waypointIds == null || waypointIds.isEmpty()) {
 			return;
 		}
-		int at = Math.max(0, Math.min(memberIds.size(), index));
+		int at = Mth.clamp(index, 0, memberIds.size());
 		for (String id : waypointIds) {
 			if (id == null || memberIds.contains(id)) {
 				continue;

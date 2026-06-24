@@ -2947,42 +2947,12 @@ private long lastDirtyAtMs;
 			.thenComparing(Waypoint::getId);
 	}
 
-	private java.util.Comparator<Waypoint> alphabeticalComparator() {
-		return (a, b) -> {
-			String nameA = a != null ? a.getName() : "";
-			String nameB = b != null ? b.getName() : "";
-			nameA = nameA != null ? nameA.trim() : "";
-			nameB = nameB != null ? nameB.trim() : "";
-			boolean emptyA = nameA.isEmpty();
-			boolean emptyB = nameB.isEmpty();
-			if (emptyA != emptyB) {
-				return emptyA ? -1 : 1;
-			}
-			int cmp = WaypointListRules.compareNaturalText(nameA, nameB);
-			if (cmp != 0) {
-				return cmp;
-			}
-			String idA = a != null ? a.getId() : "";
-			String idB = b != null ? b.getId() : "";
-			return idA.compareTo(idB);
-		};
-	}
-
 	private List<Waypoint> sortProximityItems(List<Waypoint> items, BlockPos playerPos, boolean filterActive) {
 		if (items == null || items.size() < 2) {
 			return items;
 		}
 		List<Waypoint> sorted = new ArrayList<>(items);
 		sorted.sort(proximityComparator(playerPos, filterActive));
-		return sorted;
-	}
-
-	private List<Waypoint> sortAlphabeticalItems(List<Waypoint> items) {
-		if (items == null || items.size() < 2) {
-			return items;
-		}
-		List<Waypoint> sorted = new ArrayList<>(items);
-		sorted.sort(alphabeticalComparator());
 		return sorted;
 	}
 
@@ -3047,7 +3017,7 @@ private long lastDirtyAtMs;
 			List<Waypoint> visibleMembers = visibleGroupScopeMembers(members, filterActive);
 			members = proximitySort
 				? sortProximityItems(visibleMembers, playerPos, filterActive)
-				: sortAlphabeticalItems(visibleMembers);
+				: WaypointListRules.sortAlphabeticalItems(visibleMembers);
 		}
 		for (Waypoint member : members) {
 			if (member == null) continue;
@@ -3091,7 +3061,7 @@ private long lastDirtyAtMs;
 				}
 				folders.add(waypoint);
 			}
-			folders = sortAlphabeticalItems(folders);
+			folders = WaypointListRules.sortAlphabeticalItems(folders);
 			for (Waypoint folder : folders) {
 				appendFolder(entries, folder, filterActive, proximitySort, alphabeticalSort, playerPos);
 			}
@@ -3130,7 +3100,7 @@ private long lastDirtyAtMs;
 			List<Waypoint> proximityItems = collectSortableRootItems(all, filterActive);
 			List<Waypoint> sorted = proximitySort
 				? sortProximityItems(proximityItems, playerPos, filterActive)
-				: sortAlphabeticalItems(proximityItems);
+				: WaypointListRules.sortAlphabeticalItems(proximityItems);
 			for (Waypoint waypoint : sorted) {
 				if (waypoint == null) continue;
 				if (waypoint.getType() == Waypoint.Type.GROUP) {
@@ -3246,7 +3216,7 @@ private long lastDirtyAtMs;
 		if (proximitySort) {
 			members = sortProximityItems(members, playerPos, filterActive);
 		} else if (alphabeticalSort) {
-			members = sortAlphabeticalItems(members);
+			members = WaypointListRules.sortAlphabeticalItems(members);
 		}
 		for (Waypoint member : members) {
 			if (member == null) {
@@ -3303,7 +3273,7 @@ private long lastDirtyAtMs;
 			}
 			members = proximitySort
 				? sortProximityItems(visibleMembers, playerPos, filterActive)
-				: sortAlphabeticalItems(visibleMembers);
+				: WaypointListRules.sortAlphabeticalItems(visibleMembers);
 		}
 		for (Waypoint member : members) {
 			if (member == null) {

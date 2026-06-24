@@ -4,6 +4,8 @@ import com.wwaypoints.client.Waypoint;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -44,6 +46,18 @@ class WaypointListRulesTest {
 	}
 
 	@Test
+	void alphabeticalSortKeepsMenuOrderingRules() {
+		Waypoint empty = waypoint("4", "");
+		Waypoint point10 = waypoint("3", "Point 10");
+		Waypoint point2b = waypoint("2", "Point 2");
+		Waypoint point2a = waypoint("1", "Point 2");
+
+		List<Waypoint> sorted = WaypointListRules.sortAlphabeticalItems(List.of(point10, point2b, empty, point2a));
+
+		assertEquals(List.of(empty, point2a, point2b, point10), sorted);
+	}
+
+	@Test
 	void displayAndLabelDefaultsMatchMenuBehavior() {
 		assertEquals(Waypoint.DisplayMode.BOTH, WaypointListRules.normalizeDisplayMode(null));
 		assertEquals(Waypoint.DisplayMode.BOTH, WaypointListRules.normalizeDisplayMode(Waypoint.DisplayMode.HIDDEN));
@@ -62,5 +76,9 @@ class WaypointListRulesTest {
 		assertEquals("W", WaypointListRules.initialFor(null));
 		assertEquals("Group", WaypointListRules.stripTrailingCountSuffix("Group (12)"));
 		assertEquals("Group (east)", WaypointListRules.stripTrailingCountSuffix("Group (east)"));
+	}
+
+	private static Waypoint waypoint(String id, String name) {
+		return new Waypoint(id, BlockPos.ZERO, name, 0xFFFFFF, "minecraft:stone", false, Waypoint.Type.NORMAL);
 	}
 }

@@ -9,6 +9,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -130,6 +132,36 @@ final class WaypointListRules {
 			j++;
 		}
 		return (aLen - i) - (bLen - j);
+	}
+
+	static Comparator<Waypoint> alphabeticalComparator() {
+		return (a, b) -> {
+			String nameA = a != null ? a.getName() : "";
+			String nameB = b != null ? b.getName() : "";
+			nameA = nameA != null ? nameA.trim() : "";
+			nameB = nameB != null ? nameB.trim() : "";
+			boolean emptyA = nameA.isEmpty();
+			boolean emptyB = nameB.isEmpty();
+			if (emptyA != emptyB) {
+				return emptyA ? -1 : 1;
+			}
+			int cmp = compareNaturalText(nameA, nameB);
+			if (cmp != 0) {
+				return cmp;
+			}
+			String idA = a != null ? a.getId() : "";
+			String idB = b != null ? b.getId() : "";
+			return idA.compareTo(idB);
+		};
+	}
+
+	static List<Waypoint> sortAlphabeticalItems(List<Waypoint> items) {
+		if (items == null || items.size() < 2) {
+			return items;
+		}
+		List<Waypoint> sorted = new ArrayList<>(items);
+		sorted.sort(alphabeticalComparator());
+		return sorted;
 	}
 
 	static String presetName(LabelPreset preset) {

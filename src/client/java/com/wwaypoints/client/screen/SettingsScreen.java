@@ -1322,7 +1322,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.captureContentBaseY();
       this.recomputeContentScrollBounds();
       if (!this.isSearchActive() && this.jumpHighlightUntilMs > System.currentTimeMillis() && this.jumpHighlightBaseY >= 0) {
-         this.contentScroll = Mth.clamp(this.jumpHighlightBaseY - this.contentTop - 12, 0, this.contentMaxScroll);
+         this.contentScroll = UiListViewport.clampPixelScroll(this.jumpHighlightBaseY - this.contentTop - 12, this.contentMaxScroll);
       }
 
       if (!this.isSearchActive() && (this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || this.page == SettingsScreen.Page.TEMPLATES)) {
@@ -2451,14 +2451,14 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int viewportH = this.stylistLeftScrollBottom - this.stylistLeftScrollTop;
          int contentH = Math.max(0, this.stylistLeftScrollContentBottom - this.stylistLeftScrollTop);
          double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
-         this.stylistLeftScroll = Mth.clamp(this.stylistLeftScroll - deltaY * 12.0, 0.0, maxScroll);
+         this.stylistLeftScroll = UiListViewport.scrollPixelsByWheel(this.stylistLeftScroll, deltaY, 12.0, maxScroll);
          this.updateStylistLeftScrollPositions();
          return true;
       } else if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.isMouseOverComposerPropsPanel(mx, my)) {
          int viewportH = Math.max(1, this.composerPropsScrollBottom - this.composerPropsScrollTop);
          int contentH = Math.max(0, this.composerPropsScrollContentBottom - this.composerPropsScrollTop);
          double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
-         this.composerPropsScroll = Mth.clamp(this.composerPropsScroll - deltaY * 14.0, 0.0, maxScroll);
+         this.composerPropsScroll = UiListViewport.scrollPixelsByWheel(this.composerPropsScroll, deltaY, 14.0, maxScroll);
          this.updateComposerPropsScrollPositions();
          return true;
       } else {
@@ -2476,7 +2476,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
          if (this.contentMaxScroll > 0) {
             int step = 12;
-            this.contentScroll = Mth.clamp(this.contentScroll - (int)Math.round(deltaY * step), 0, this.contentMaxScroll);
+            this.contentScroll = UiListViewport.clampPixelScroll(this.contentScroll - (int)Math.round(deltaY * step), this.contentMaxScroll);
             this.applyContentScroll();
             return true;
          } else {
@@ -7210,7 +7210,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int viewportH = Math.max(1, this.composerPropsScrollBottom - this.composerPropsScrollTop);
       int contentH = Math.max(0, this.composerPropsScrollContentBottom - this.composerPropsScrollTop);
       double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
-      this.composerPropsScroll = Mth.clamp(this.composerPropsScroll, 0.0, maxScroll);
+      this.composerPropsScroll = UiListViewport.clampPixelScroll(this.composerPropsScroll, maxScroll);
       for (AbstractWidget widget : this.composerPropsScrollWidgets) {
          Integer baseY = this.composerPropsScrollBaseYByWidget.get(widget);
          if (baseY != null) {
@@ -9743,7 +9743,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int viewportH = this.stylistLeftScrollBottom - this.stylistLeftScrollTop;
       int contentH = Math.max(0, this.stylistLeftScrollContentBottom - this.stylistLeftScrollTop);
       double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
-      this.stylistLeftScroll = Mth.clamp(this.stylistLeftScroll, 0.0, maxScroll);
+      this.stylistLeftScroll = UiListViewport.clampPixelScroll(this.stylistLeftScroll, maxScroll);
 
       for (AbstractWidget widget : this.stylistLeftScrollWidgets) {
          Integer baseY = this.stylistLeftScrollBaseYByWidget.get(widget);
@@ -10780,7 +10780,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
       int contentH = Math.max(0, maxY - this.contentTop);
       this.contentMaxScroll = Math.max(0, contentH - viewH + 8);
-      this.contentScroll = Mth.clamp(this.contentScroll, 0, this.contentMaxScroll);
+      this.contentScroll = UiListViewport.clampPixelScroll(this.contentScroll, this.contentMaxScroll);
    }
 
    private int rowTextRenderHeight(RowText row) {

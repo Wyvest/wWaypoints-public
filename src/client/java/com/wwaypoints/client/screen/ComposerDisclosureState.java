@@ -23,7 +23,7 @@ final class ComposerDisclosureState {
 			return this.progress;
 		}
 		float t = (float)Math.max(0L, now - this.startMs) / DURATION_MS;
-		float eased = SettingsScreen.easeInOutCubic(t);
+		float eased = UiAnimations.easeInOutCubic(t);
 		return Mth.lerp(eased, this.startProgress, this.targetProgress);
 	}
 }

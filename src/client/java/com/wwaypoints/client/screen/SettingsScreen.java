@@ -6964,11 +6964,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return k + ":" + p;
    }
 
-   static float easeInOutCubic(float t) {
-      t = Mth.clamp(t, 0.0F, 1.0F);
-      return t < 0.5F ? 4.0F * t * t * t : 1.0F - (float)Math.pow(-2.0F * t + 2.0F, 3.0) / 2.0F;
-   }
-
    private float composerDisclosureProgress(String key, boolean expanded) {
       if (key == null || key.isBlank()) {
          return expanded ? 1.0F : 0.0F;

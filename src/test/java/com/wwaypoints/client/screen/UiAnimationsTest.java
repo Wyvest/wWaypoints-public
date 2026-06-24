@@ -14,5 +14,9 @@ class UiAnimationsTest {
 		assertEquals(0.0f, UiAnimations.easeOutCubic(-1.0f));
 		assertEquals(0.875f, UiAnimations.easeOutCubic(0.5f));
 		assertEquals(1.0f, UiAnimations.easeOutCubic(2.0f));
+
+		assertEquals(0.0f, UiAnimations.easeInOutCubic(-1.0f));
+		assertEquals(0.5f, UiAnimations.easeInOutCubic(0.5f));
+		assertEquals(1.0f, UiAnimations.easeInOutCubic(2.0f));
 	}
 }

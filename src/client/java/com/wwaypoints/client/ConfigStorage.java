@@ -299,18 +299,8 @@ public class ConfigStorage {
 	}
 
 	private static String sanitizeLabelTextDefaultName(String raw) {
-		if (raw == null) {
-			return "";
-		}
-		String s = raw.trim();
-		if (s.length() > 128) {
-			s = s.substring(0, 128);
-		}
 		// Defensive: some Minecraft edit boxes render "<...>" placeholders; never persist them as real values.
-		if (s.equalsIgnoreCase("<default name>") || s.equalsIgnoreCase("<default empty>")) {
-			return "";
-		}
-		return s;
+		return DefaultLabelNameSanitizer.sanitizeStored(raw);
 	}
 
 	private static int clampPercent(int value) {

@@ -12,6 +12,7 @@ class SettingsValueUtilTest {
 		assertEquals("", SettingsValueUtil.sanitizeDefaultNameInput(" <default name> "));
 		assertEquals("", SettingsValueUtil.sanitizeDefaultNameInput("<DEFAULT EMPTY>"));
 		assertEquals("Home", SettingsValueUtil.sanitizeDefaultNameInput(" Home "));
+		assertEquals("x".repeat(129), SettingsValueUtil.sanitizeDefaultNameInput("x".repeat(129)));
 	}
 
 	@Test

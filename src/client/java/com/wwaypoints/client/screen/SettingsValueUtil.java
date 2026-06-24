@@ -1,15 +1,13 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.DefaultLabelNameSanitizer;
+
 final class SettingsValueUtil {
 	private SettingsValueUtil() {
 	}
 
 	static String sanitizeDefaultNameInput(String raw) {
-		if (raw == null) {
-			return "";
-		}
-		String s = raw.trim();
-		return !s.equalsIgnoreCase("<default name>") && !s.equalsIgnoreCase("<default empty>") ? s : "";
+		return DefaultLabelNameSanitizer.sanitizeInput(raw);
 	}
 
 	static Integer parseStrictRgb(String hex) {

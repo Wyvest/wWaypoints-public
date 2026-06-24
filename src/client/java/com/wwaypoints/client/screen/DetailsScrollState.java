@@ -71,4 +71,21 @@ final class DetailsScrollState {
 	boolean desiredActive(AbstractWidget widget) {
 		return desiredActive.getOrDefault(widget, widget.active);
 	}
+
+	void applyScrollPositions(double scroll, int viewportTop, int viewportBottom) {
+		if (isEmpty()) {
+			return;
+		}
+		for (AbstractWidget widget : widgets) {
+			Integer base = baseY.get(widget);
+			if (base == null) {
+				continue;
+			}
+			int y = (int) Math.round(base - scroll);
+			widget.setY(y);
+			boolean inViewport = y + widget.getHeight() >= viewportTop && y <= viewportBottom;
+			widget.visible = desiredVisible(widget) && inViewport;
+			widget.active = desiredActive(widget) && inViewport;
+		}
+	}
 }

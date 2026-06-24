@@ -68,4 +68,59 @@ class DetailsScrollStateTest {
 		assertEquals(DetailsColumn.LABEL, state.column(widget));
 		assertNull(state.baseY(widget));
 	}
+
+	@Test
+	void applyScrollPositionsMovesWidgetAndKeepsVisibleActiveInsideViewport() {
+		DetailsScrollState state = new DetailsScrollState();
+		SpacerWidget widget = new SpacerWidget(1, 0, 3, 10);
+		widget.visible = true;
+		widget.active = true;
+
+		state.add(widget, DetailsColumn.LABEL, 42);
+		state.applyScrollPositions(2.4, 30, 60);
+
+		assertEquals(40, widget.getY());
+		assertTrue(widget.visible);
+		assertTrue(widget.active);
+	}
+
+	@Test
+	void applyScrollPositionsUsesExistingInclusiveViewportEdges() {
+		DetailsScrollState state = new DetailsScrollState();
+		SpacerWidget topEdge = new SpacerWidget(1, 0, 3, 10);
+		SpacerWidget bottomEdge = new SpacerWidget(1, 0, 3, 10);
+		SpacerWidget above = new SpacerWidget(1, 0, 3, 10);
+		SpacerWidget below = new SpacerWidget(1, 0, 3, 10);
+
+		state.add(topEdge, null, 20);
+		state.add(bottomEdge, null, 60);
+		state.add(above, null, 19);
+		state.add(below, null, 61);
+		state.applyScrollPositions(0.0, 30, 60);
+
+		assertTrue(topEdge.visible);
+		assertTrue(bottomEdge.visible);
+		assertFalse(above.visible);
+		assertFalse(below.visible);
+	}
+
+	@Test
+	void applyScrollPositionsPreservesDesiredHiddenAndInactiveState() {
+		DetailsScrollState state = new DetailsScrollState();
+		SpacerWidget hidden = new SpacerWidget(1, 0, 3, 10);
+		SpacerWidget inactive = new SpacerWidget(1, 0, 3, 10);
+		hidden.visible = false;
+		hidden.active = true;
+		inactive.visible = true;
+		inactive.active = false;
+
+		state.add(hidden, null, 40);
+		state.add(inactive, null, 40);
+		state.applyScrollPositions(0.0, 30, 60);
+
+		assertFalse(hidden.visible);
+		assertTrue(hidden.active);
+		assertTrue(inactive.visible);
+		assertFalse(inactive.active);
+	}
 }

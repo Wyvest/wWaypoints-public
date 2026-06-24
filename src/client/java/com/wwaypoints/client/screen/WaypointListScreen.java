@@ -9895,22 +9895,7 @@ private long lastDirtyAtMs;
 	}
 
 	private void updateDetailsScrollPositions() {
-		if (detailsScrollState.isEmpty()) {
-			return;
-		}
-		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollState.widgets()) {
-			Integer baseY = detailsScrollState.baseY(widget);
-			if (baseY == null) {
-				continue;
-			}
-			int y = (int) Math.round(baseY - detailsScroll);
-			widget.setY(y);
-			boolean inViewport = y + widget.getHeight() >= detailsScrollTop && y <= detailsScrollBottom;
-			boolean desiredVisible = detailsScrollState.desiredVisible(widget);
-			boolean desiredActive = detailsScrollState.desiredActive(widget);
-			widget.visible = desiredVisible && inViewport;
-			widget.active = desiredActive && inViewport;
-		}
+		detailsScrollState.applyScrollPositions(detailsScroll, detailsScrollTop, detailsScrollBottom);
 	}
 
 	@Override

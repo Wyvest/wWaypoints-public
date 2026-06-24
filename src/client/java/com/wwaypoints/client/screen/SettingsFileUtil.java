@@ -3,7 +3,6 @@ package com.wwaypoints.client.screen;
 import net.minecraft.client.Minecraft;
 
 import java.nio.file.Path;
-import java.util.Locale;
 
 final class SettingsFileUtil {
 	private SettingsFileUtil() {
@@ -31,15 +30,6 @@ final class SettingsFileUtil {
 	}
 
 	static Path ensureExtension(Path path, String ext) {
-		if (path == null) {
-			return null;
-		}
-		if (ext == null || ext.isBlank()) {
-			return path;
-		}
-		String name = path.getFileName() != null ? path.getFileName().toString() : "";
-		String lower = name.toLowerCase(Locale.ROOT);
-		String want = ext.toLowerCase(Locale.ROOT);
-		return lower.endsWith(want) ? path : path.resolveSibling(name + ext);
+		return ExportFileUtil.ensureExtension(path, ext);
 	}
 }

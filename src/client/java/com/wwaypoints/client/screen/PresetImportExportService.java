@@ -200,9 +200,7 @@ final class PresetImportExportService {
 	}
 
 	static Path ensureExtension(Path path, String ext) {
-		if (path == null || ext == null || ext.isBlank()) return path;
-		String name = path.getFileName() != null ? path.getFileName().toString() : "";
-		return name.toLowerCase(Locale.ROOT).endsWith(ext.toLowerCase(Locale.ROOT)) ? path : path.resolveSibling(name + ext);
+		return ExportFileUtil.ensureExtension(path, ext);
 	}
 
 	static Path openPresetFileDialog(String title, int mode, String defaultFile) {

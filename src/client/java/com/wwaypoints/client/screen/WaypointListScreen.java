@@ -1935,56 +1935,7 @@ private long lastDirtyAtMs;
 		customizeSettingsX = 0;
 		customizeSettingsW = 0;
 
-		colorEyedropperButton = new UiButton(hsvSquareX + 8 * (btnH + 5), hsvSquareY, 28, btnH, Component.literal("..."), () -> {
-			if (isCurrentEditLocked()) {
-				return;
-			}
-			if (colorPickerExpanded && colorPresetEditMode) {
-				closeColorPresetEditor();
-			}
-			if (colorPickerExpanded && !colorPickerClosing) {
-				closeExpandedColorPicker();
-			} else {
-				openExpandedColorPicker();
-			}
-			if (colorHexField != null && colorPickerExpanded) {
-				syncHexFieldToCurrentColor();
-				setFocused(colorHexField);
-				colorHexField.setFocused(true);
-				colorHexField.setHighlightPos(0);
-				colorHexField.setCursorPosition(colorHexField.getValue().length());
-			}
-		}, true);
-		colorEyedropperButton.visible = false;
-		colorEyedropperButton.active = false;
-		addRenderableWidget(colorEyedropperButton);
-
-		colorHexField = new EditBox(this.font, hsvSquareX, hsvSquareY, 100, btnH, Component.literal("Hex Color"));
-		colorHexField.setMaxLength(64);
-		colorHexField.setFilter(HexColorText::isValidEdit);
-		colorHexField.setValue(HexColorText.format(currentColorRgb));
-		colorHexField.setResponder(this::applyHexColorIfValid);
-		colorHexField.visible = false;
-		colorHexField.active = false;
-		addRenderableWidget(colorHexField);
-
-		fillOpacityPercentField = new EditBox(this.font, hsvSquareX, hsvSquareY, 44, btnH, Component.literal("Fill opacity percent"));
-		fillOpacityPercentField.setMaxLength(3);
-		fillOpacityPercentField.setCentered(true);
-		fillOpacityPercentField.setFilter(WaypointListScreen::isOpacityPercentText);
-		fillOpacityPercentField.setResponder(value -> applyOpacityPercentField(false, value));
-		fillOpacityPercentField.visible = false;
-		fillOpacityPercentField.active = false;
-		addRenderableWidget(fillOpacityPercentField);
-
-		outlineOpacityPercentField = new EditBox(this.font, hsvSquareX, hsvSquareY, 44, btnH, Component.literal("Outline opacity percent"));
-		outlineOpacityPercentField.setMaxLength(3);
-		outlineOpacityPercentField.setCentered(true);
-		outlineOpacityPercentField.setFilter(WaypointListScreen::isOpacityPercentText);
-		outlineOpacityPercentField.setResponder(value -> applyOpacityPercentField(true, value));
-		outlineOpacityPercentField.visible = false;
-		outlineOpacityPercentField.active = false;
-		addRenderableWidget(outlineOpacityPercentField);
+		initHiddenColorEditControls(btnH);
 
 		// Bottom anchors: Create/Delete row
 		int closeY = windowTop + windowHeight - 30;
@@ -2397,6 +2348,59 @@ private long lastDirtyAtMs;
 			this.minecraft.setScreen(confirm);
 		}, true);
 		addRenderableWidget(clearUnlockedButton);
+	}
+
+	private void initHiddenColorEditControls(int btnH) {
+		colorEyedropperButton = new UiButton(hsvSquareX + 8 * (btnH + 5), hsvSquareY, 28, btnH, Component.literal("..."), () -> {
+			if (isCurrentEditLocked()) {
+				return;
+			}
+			if (colorPickerExpanded && colorPresetEditMode) {
+				closeColorPresetEditor();
+			}
+			if (colorPickerExpanded && !colorPickerClosing) {
+				closeExpandedColorPicker();
+			} else {
+				openExpandedColorPicker();
+			}
+			if (colorHexField != null && colorPickerExpanded) {
+				syncHexFieldToCurrentColor();
+				setFocused(colorHexField);
+				colorHexField.setFocused(true);
+				colorHexField.setHighlightPos(0);
+				colorHexField.setCursorPosition(colorHexField.getValue().length());
+			}
+		}, true);
+		colorEyedropperButton.visible = false;
+		colorEyedropperButton.active = false;
+		addRenderableWidget(colorEyedropperButton);
+
+		colorHexField = new EditBox(this.font, hsvSquareX, hsvSquareY, 100, btnH, Component.literal("Hex Color"));
+		colorHexField.setMaxLength(64);
+		colorHexField.setFilter(HexColorText::isValidEdit);
+		colorHexField.setValue(HexColorText.format(currentColorRgb));
+		colorHexField.setResponder(this::applyHexColorIfValid);
+		colorHexField.visible = false;
+		colorHexField.active = false;
+		addRenderableWidget(colorHexField);
+
+		fillOpacityPercentField = new EditBox(this.font, hsvSquareX, hsvSquareY, 44, btnH, Component.literal("Fill opacity percent"));
+		fillOpacityPercentField.setMaxLength(3);
+		fillOpacityPercentField.setCentered(true);
+		fillOpacityPercentField.setFilter(WaypointListScreen::isOpacityPercentText);
+		fillOpacityPercentField.setResponder(value -> applyOpacityPercentField(false, value));
+		fillOpacityPercentField.visible = false;
+		fillOpacityPercentField.active = false;
+		addRenderableWidget(fillOpacityPercentField);
+
+		outlineOpacityPercentField = new EditBox(this.font, hsvSquareX, hsvSquareY, 44, btnH, Component.literal("Outline opacity percent"));
+		outlineOpacityPercentField.setMaxLength(3);
+		outlineOpacityPercentField.setCentered(true);
+		outlineOpacityPercentField.setFilter(WaypointListScreen::isOpacityPercentText);
+		outlineOpacityPercentField.setResponder(value -> applyOpacityPercentField(true, value));
+		outlineOpacityPercentField.visible = false;
+		outlineOpacityPercentField.active = false;
+		addRenderableWidget(outlineOpacityPercentField);
 	}
 
 	private void restoreSelectionStateAfterInit(

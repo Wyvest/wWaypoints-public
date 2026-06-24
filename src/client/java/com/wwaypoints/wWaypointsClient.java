@@ -2636,7 +2636,7 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	public static boolean applyTemplate(WaypointTemplates.Template template) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.player == null || template == null || template.anchor == null || template.group == null || template.members == null) {
+		if (!canApplyTemplate(mc, template)) {
 			return false;
 		}
 
@@ -2649,157 +2649,161 @@ public class wWaypointsClient implements ClientModInitializer {
 			return false;
 		}
 
-		String groupName = WaypointTemplates.uniqueGroupNameForApply(waypointManager, template.name);
-		WaypointTemplates.Group tg = template.group;
 		boolean applyAsFolder = false;
-		Waypoint container = applyAsFolder
-			? waypointManager.createEmptyFolder(groupName, tg.colorRgb)
-			: waypointManager.createEmptyGroup(groupName, applyAnchorPos, tg.colorRgb);
-		container.setColorHsv(tg.hueDeg, tg.saturation, tg.value);
-		container.setLocked(tg.locked);
-		Waypoint.DisplayMode groupDisplayMode = tg.displayMode != null
-			? tg.displayMode
-			: ((tg.labelType != null && tg.labelType == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH);
-		container.setDisplayMode(groupDisplayMode);
-		Waypoint.LabelType groupLabelType = tg.labelType != null ? tg.labelType : Waypoint.LabelType.INITIAL;
-		if (groupLabelType == Waypoint.LabelType.ICON && tg.iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
-			groupLabelType = Waypoint.LabelType.INITIAL;
-		}
-		if (container.getDisplayMode().includesLabel() && groupLabelType == Waypoint.LabelType.NONE) {
-			groupLabelType = Waypoint.LabelType.INITIAL;
-		}
-		container.setLabelType(groupLabelType);
-		container.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-		String groupIcon = (tg.iconId != null && !tg.iconId.isBlank()) ? tg.iconId : DEFAULT_ICON_ID;
-		if (groupIcon != null && !groupIcon.isBlank()) {
-			container.setIconId(groupIcon);
-		}
-		if (tg.renderThroughWallsOverride != null) container.setRenderThroughWallsOverride(tg.renderThroughWallsOverride);
-		if (tg.outlineOpacityPercentOverride != null) container.setOutlineOpacityPercentOverride(tg.outlineOpacityPercentOverride);
-		if (tg.fillOpacityPercentOverride != null) container.setFillOpacityPercentOverride(tg.fillOpacityPercentOverride);
-		if (tg.outlineThicknessOverride != null) container.setOutlineThicknessOverride(tg.outlineThicknessOverride);
-		if (tg.iconScaleOverride != null) container.setIconScaleOverride(tg.iconScaleOverride);
-		if (tg.showDistanceOverride != null) container.setShowDistanceOverride(tg.showDistanceOverride);
-		if (tg.labelFadeStartBlocksOverride != null && tg.labelFadeEndBlocksOverride != null) {
-			container.setLabelFadeRangeOverride(tg.labelFadeStartBlocksOverride, tg.labelFadeEndBlocksOverride);
-		}
-		applyTemplateLabelStyle(container, tg.sourcePresetId, tg.labelComposition, tg.labelGlobals, tg.pendingBlockIconResolution);
-
-		for (WaypointTemplates.Member m : template.members) {
-			if (m == null) continue;
-			BlockPos off = new BlockPos(m.dx, m.dy, m.dz);
-			BlockPos rotated = WaypointTemplates.rotateOffset(off, turns);
-			BlockPos pos = applyAnchorPos.offset(rotated.getX(), rotated.getY(), rotated.getZ());
-
-			Waypoint.Type type = m.type != null ? m.type : Waypoint.Type.NORMAL;
-			if (type == Waypoint.Type.GROUP) {
-				type = Waypoint.Type.NORMAL;
-			}
-
-			if (type == Waypoint.Type.CLUMP) {
-				Waypoint wp = waypointManager.createWaypoint(pos, m.name != null ? m.name : "", m.colorRgb, m.iconId, m.locked, Waypoint.Type.CLUMP);
-				wp.setColorHsv(m.hueDeg, m.saturation, m.value);
-				Waypoint.DisplayMode displayMode = m.displayMode != null
-					? m.displayMode
-					: ((m.labelType != null && m.labelType == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH);
-				wp.setDisplayMode(displayMode);
-				Waypoint.LabelType lt = m.labelType != null ? m.labelType : Waypoint.LabelType.INITIAL;
-				if (lt == Waypoint.LabelType.ICON && m.iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
-					lt = Waypoint.LabelType.INITIAL;
-				}
-				if (wp.getDisplayMode().includesLabel() && lt == Waypoint.LabelType.NONE) {
-					lt = Waypoint.LabelType.INITIAL;
-				}
-				wp.setLabelType(lt);
-				wp.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-				if (m.outlineOpacityPercentOverride != null) wp.setOutlineOpacityPercentOverride(m.outlineOpacityPercentOverride);
-				if (m.fillOpacityPercentOverride != null) wp.setFillOpacityPercentOverride(m.fillOpacityPercentOverride);
-				if (m.outlineThicknessOverride != null) wp.setOutlineThicknessOverride(m.outlineThicknessOverride);
-				if (m.iconScaleOverride != null) wp.setIconScaleOverride(m.iconScaleOverride);
-				if (m.showDistanceOverride != null) wp.setShowDistanceOverride(m.showDistanceOverride);
-				if (m.renderThroughWallsOverride != null) wp.setRenderThroughWallsOverride(m.renderThroughWallsOverride);
-				if (m.labelFadeStartBlocksOverride != null && m.labelFadeEndBlocksOverride != null) {
-					wp.setLabelFadeRangeOverride(m.labelFadeStartBlocksOverride, m.labelFadeEndBlocksOverride);
-				}
-				applyTemplateLabelStyle(wp, m.sourcePresetId, m.labelComposition, m.labelGlobals, m.pendingBlockIconResolution);
-
-				ClumpData cd = waypointManager.getClumpData(wp.getId());
-				if (cd != null) {
-					cd.setOpen(m.clumpOpen == null ? true : Boolean.TRUE.equals(m.clumpOpen));
-					cd.clear();
-					// Apply all saved clump member blocks (relative to the template anchor).
-					java.util.ArrayList<ClumpData.Member> membersToAdd = new java.util.ArrayList<>();
-					boolean hasRoot = false;
-					if (m.clumpMembers != null) {
-						for (WaypointTemplates.ClumpMember cm : m.clumpMembers) {
-							if (cm == null) continue;
-							BlockPos cmOff = new BlockPos(cm.dx, cm.dy, cm.dz);
-							BlockPos cmRot = WaypointTemplates.rotateOffset(cmOff, turns);
-							BlockPos cmPos = applyAnchorPos.offset(cmRot.getX(), cmRot.getY(), cmRot.getZ());
-							if (pos.equals(cmPos)) {
-								hasRoot = true;
-							}
-							membersToAdd.add(new ClumpData.Member(
-								cmPos,
-								cm.name != null ? cm.name : "",
-								cm.colorRgb,
-								(cm.iconId != null && !cm.iconId.isBlank()) ? cm.iconId : DEFAULT_ICON_ID
-							));
-						}
-					}
-					if (!hasRoot) {
-						membersToAdd.add(new ClumpData.Member(pos, "", m.colorRgb, (m.iconId != null && !m.iconId.isBlank()) ? m.iconId : DEFAULT_ICON_ID));
-					}
-					for (ClumpData.Member cm : membersToAdd) {
-						cd.putMember(cm);
-					}
-				}
-
-				if (applyAsFolder) {
-					waypointManager.addMemberToFolder(container, wp);
-				} else {
-					waypointManager.addMemberToGroup(container, wp);
-				}
-				continue;
-			}
-
-			Waypoint wp = waypointManager.createWaypoint(pos, m.name != null ? m.name : "", m.colorRgb, m.iconId, m.locked, type);
-			wp.setColorHsv(m.hueDeg, m.saturation, m.value);
-			Waypoint.DisplayMode displayMode = m.displayMode != null
-				? m.displayMode
-				: ((m.labelType != null && m.labelType == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH);
-			wp.setDisplayMode(displayMode);
-			Waypoint.LabelType lt = m.labelType != null ? m.labelType : Waypoint.LabelType.INITIAL;
-			if (lt == Waypoint.LabelType.ICON && m.iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
-				lt = Waypoint.LabelType.INITIAL;
-			}
-			if (wp.getDisplayMode().includesLabel() && lt == Waypoint.LabelType.NONE) {
-				lt = Waypoint.LabelType.INITIAL;
-			}
-			wp.setLabelType(lt);
-			wp.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-			if (m.outlineOpacityPercentOverride != null) wp.setOutlineOpacityPercentOverride(m.outlineOpacityPercentOverride);
-			if (m.fillOpacityPercentOverride != null) wp.setFillOpacityPercentOverride(m.fillOpacityPercentOverride);
-			if (m.outlineThicknessOverride != null) wp.setOutlineThicknessOverride(m.outlineThicknessOverride);
-			if (m.iconScaleOverride != null) wp.setIconScaleOverride(m.iconScaleOverride);
-			if (m.showDistanceOverride != null) wp.setShowDistanceOverride(m.showDistanceOverride);
-			if (m.renderThroughWallsOverride != null) wp.setRenderThroughWallsOverride(m.renderThroughWallsOverride);
-			if (m.labelFadeStartBlocksOverride != null && m.labelFadeEndBlocksOverride != null) {
-				wp.setLabelFadeRangeOverride(m.labelFadeStartBlocksOverride, m.labelFadeEndBlocksOverride);
-			}
-			applyTemplateLabelStyle(wp, m.sourcePresetId, m.labelComposition, m.labelGlobals, m.pendingBlockIconResolution);
-
-			if (applyAsFolder) {
-				waypointManager.addMemberToFolder(container, wp);
-			} else {
-				waypointManager.addMemberToGroup(container, wp);
-			}
+		Waypoint container = createTemplateContainer(template, applyAnchorPos, applyAsFolder);
+		for (WaypointTemplates.Member member : template.members) {
+			applyTemplateMember(container, applyAsFolder, member, applyAnchorPos, turns);
 		}
 
 		saveWaypoints();
 		return true;
 	}
 
+	private static boolean canApplyTemplate(Minecraft mc, WaypointTemplates.Template template) {
+		return mc != null && mc.player != null && template != null && template.anchor != null && template.group != null && template.members != null;
+	}
+
+	private static Waypoint createTemplateContainer(WaypointTemplates.Template template, BlockPos applyAnchorPos, boolean applyAsFolder) {
+		String groupName = WaypointTemplates.uniqueGroupNameForApply(waypointManager, template.name);
+		WaypointTemplates.Group group = template.group;
+		Waypoint container = applyAsFolder
+			? waypointManager.createEmptyFolder(groupName, group.colorRgb)
+			: waypointManager.createEmptyGroup(groupName, applyAnchorPos, group.colorRgb);
+		applyTemplateGroupStyle(container, group);
+		return container;
+	}
+
+	private static void applyTemplateGroupStyle(Waypoint container, WaypointTemplates.Group group) {
+		container.setColorHsv(group.hueDeg, group.saturation, group.value);
+		container.setLocked(group.locked);
+		Waypoint.DisplayMode displayMode = group.displayMode != null
+			? group.displayMode
+			: ((group.labelType != null && group.labelType == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH);
+		container.setDisplayMode(displayMode);
+		container.setLabelType(safeTemplateLabelType(group.labelType, group.iconLabelMode, container.getDisplayMode()));
+		container.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+		String groupIcon = (group.iconId != null && !group.iconId.isBlank()) ? group.iconId : DEFAULT_ICON_ID;
+		if (groupIcon != null && !groupIcon.isBlank()) {
+			container.setIconId(groupIcon);
+		}
+		if (group.renderThroughWallsOverride != null) container.setRenderThroughWallsOverride(group.renderThroughWallsOverride);
+		if (group.outlineOpacityPercentOverride != null) container.setOutlineOpacityPercentOverride(group.outlineOpacityPercentOverride);
+		if (group.fillOpacityPercentOverride != null) container.setFillOpacityPercentOverride(group.fillOpacityPercentOverride);
+		if (group.outlineThicknessOverride != null) container.setOutlineThicknessOverride(group.outlineThicknessOverride);
+		if (group.iconScaleOverride != null) container.setIconScaleOverride(group.iconScaleOverride);
+		if (group.showDistanceOverride != null) container.setShowDistanceOverride(group.showDistanceOverride);
+		if (group.labelFadeStartBlocksOverride != null && group.labelFadeEndBlocksOverride != null) {
+			container.setLabelFadeRangeOverride(group.labelFadeStartBlocksOverride, group.labelFadeEndBlocksOverride);
+		}
+		applyTemplateLabelStyle(container, group.sourcePresetId, group.labelComposition, group.labelGlobals, group.pendingBlockIconResolution);
+	}
+
+	private static void applyTemplateMember(Waypoint container, boolean applyAsFolder, WaypointTemplates.Member member, BlockPos anchorPos, int turns) {
+		if (member == null) return;
+		BlockPos pos = templateMemberPosition(member, anchorPos, turns);
+		Waypoint.Type type = templateMemberType(member);
+		if (type == Waypoint.Type.CLUMP) {
+			applyTemplateClumpMember(container, applyAsFolder, member, pos, anchorPos, turns);
+			return;
+		}
+		Waypoint waypoint = waypointManager.createWaypoint(pos, member.name != null ? member.name : "", member.colorRgb, member.iconId, member.locked, type);
+		applyTemplateMemberStyle(waypoint, member);
+		addTemplateWaypointToContainer(container, waypoint, applyAsFolder);
+	}
+
+	private static BlockPos templateMemberPosition(WaypointTemplates.Member member, BlockPos anchorPos, int turns) {
+		BlockPos offset = new BlockPos(member.dx, member.dy, member.dz);
+		BlockPos rotated = WaypointTemplates.rotateOffset(offset, turns);
+		return anchorPos.offset(rotated.getX(), rotated.getY(), rotated.getZ());
+	}
+
+	private static Waypoint.Type templateMemberType(WaypointTemplates.Member member) {
+		Waypoint.Type type = member.type != null ? member.type : Waypoint.Type.NORMAL;
+		return type == Waypoint.Type.GROUP ? Waypoint.Type.NORMAL : type;
+	}
+
+	private static void applyTemplateClumpMember(Waypoint container, boolean applyAsFolder, WaypointTemplates.Member member, BlockPos pos, BlockPos anchorPos, int turns) {
+		Waypoint waypoint = waypointManager.createWaypoint(pos, member.name != null ? member.name : "", member.colorRgb, member.iconId, member.locked, Waypoint.Type.CLUMP);
+		applyTemplateMemberStyle(waypoint, member);
+		ClumpData clumpData = waypointManager.getClumpData(waypoint.getId());
+		if (clumpData != null) {
+			applyTemplateClumpMembers(clumpData, member, pos, anchorPos, turns);
+		}
+		addTemplateWaypointToContainer(container, waypoint, applyAsFolder);
+	}
+
+	private static void applyTemplateMemberStyle(Waypoint waypoint, WaypointTemplates.Member member) {
+		waypoint.setColorHsv(member.hueDeg, member.saturation, member.value);
+		Waypoint.DisplayMode displayMode = member.displayMode != null
+			? member.displayMode
+			: ((member.labelType != null && member.labelType == Waypoint.LabelType.NONE) ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH);
+		waypoint.setDisplayMode(displayMode);
+		waypoint.setLabelType(safeTemplateLabelType(member.labelType, member.iconLabelMode, waypoint.getDisplayMode()));
+		waypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
+		if (member.outlineOpacityPercentOverride != null) waypoint.setOutlineOpacityPercentOverride(member.outlineOpacityPercentOverride);
+		if (member.fillOpacityPercentOverride != null) waypoint.setFillOpacityPercentOverride(member.fillOpacityPercentOverride);
+		if (member.outlineThicknessOverride != null) waypoint.setOutlineThicknessOverride(member.outlineThicknessOverride);
+		if (member.iconScaleOverride != null) waypoint.setIconScaleOverride(member.iconScaleOverride);
+		if (member.showDistanceOverride != null) waypoint.setShowDistanceOverride(member.showDistanceOverride);
+		if (member.renderThroughWallsOverride != null) waypoint.setRenderThroughWallsOverride(member.renderThroughWallsOverride);
+		if (member.labelFadeStartBlocksOverride != null && member.labelFadeEndBlocksOverride != null) {
+			waypoint.setLabelFadeRangeOverride(member.labelFadeStartBlocksOverride, member.labelFadeEndBlocksOverride);
+		}
+		applyTemplateLabelStyle(waypoint, member.sourcePresetId, member.labelComposition, member.labelGlobals, member.pendingBlockIconResolution);
+	}
+
+	private static Waypoint.LabelType safeTemplateLabelType(Waypoint.LabelType labelType, Waypoint.IconLabelMode iconLabelMode, Waypoint.DisplayMode displayMode) {
+		Waypoint.LabelType result = labelType != null ? labelType : Waypoint.LabelType.INITIAL;
+		if (result == Waypoint.LabelType.ICON && iconLabelMode == Waypoint.IconLabelMode.FIRST_LETTER) {
+			result = Waypoint.LabelType.INITIAL;
+		}
+		if (displayMode.includesLabel() && result == Waypoint.LabelType.NONE) {
+			result = Waypoint.LabelType.INITIAL;
+		}
+		return result;
+	}
+
+	private static void applyTemplateClumpMembers(ClumpData clumpData, WaypointTemplates.Member member, BlockPos rootPos, BlockPos anchorPos, int turns) {
+		clumpData.setOpen(member.clumpOpen == null ? true : Boolean.TRUE.equals(member.clumpOpen));
+		clumpData.clear();
+		java.util.ArrayList<ClumpData.Member> membersToAdd = new java.util.ArrayList<>();
+		boolean hasRoot = false;
+		if (member.clumpMembers != null) {
+			for (WaypointTemplates.ClumpMember clumpMember : member.clumpMembers) {
+				if (clumpMember == null) continue;
+				BlockPos memberPos = templateClumpMemberPosition(clumpMember, anchorPos, turns);
+				if (rootPos.equals(memberPos)) {
+					hasRoot = true;
+				}
+				membersToAdd.add(new ClumpData.Member(
+					memberPos,
+					clumpMember.name != null ? clumpMember.name : "",
+					clumpMember.colorRgb,
+					(clumpMember.iconId != null && !clumpMember.iconId.isBlank()) ? clumpMember.iconId : DEFAULT_ICON_ID
+				));
+			}
+		}
+		if (!hasRoot) {
+			membersToAdd.add(new ClumpData.Member(rootPos, "", member.colorRgb, (member.iconId != null && !member.iconId.isBlank()) ? member.iconId : DEFAULT_ICON_ID));
+		}
+		for (ClumpData.Member clumpMember : membersToAdd) {
+			clumpData.putMember(clumpMember);
+		}
+	}
+
+	private static BlockPos templateClumpMemberPosition(WaypointTemplates.ClumpMember member, BlockPos anchorPos, int turns) {
+		BlockPos offset = new BlockPos(member.dx, member.dy, member.dz);
+		BlockPos rotated = WaypointTemplates.rotateOffset(offset, turns);
+		return anchorPos.offset(rotated.getX(), rotated.getY(), rotated.getZ());
+	}
+
+	private static void addTemplateWaypointToContainer(Waypoint container, Waypoint waypoint, boolean applyAsFolder) {
+		if (applyAsFolder) {
+			waypointManager.addMemberToFolder(container, waypoint);
+		} else {
+			waypointManager.addMemberToGroup(container, waypoint);
+		}
+	}
 	private static void applyTemplateLabelStyle(
 		Waypoint waypoint,
 		String sourcePresetId,

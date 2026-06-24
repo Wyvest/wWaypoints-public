@@ -11,6 +11,7 @@ import com.google.common.collect.Multimap;
 	import com.wwaypoints.client.ColorUtil;
 	import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointClipboard;
+import com.wwaypoints.client.WaypointClipboardSelectionService;
 import com.wwaypoints.client.WaypointColors;
 import com.wwaypoints.client.WaypointMenuNavigation;
 	import com.wwaypoints.client.WaypointStorage;
@@ -4041,53 +4042,7 @@ private long lastDirtyAtMs;
 		return List.of();
 	}
 
-	private java.util.Set<String> expandSelectionIdsForClipboard(List<Waypoint> selection) {
-		java.util.Set<String> ids = new java.util.HashSet<>();
-		if (selection == null || selection.isEmpty()) {
-			return ids;
-		}
-		java.util.ArrayDeque<String> containerQueue = new java.util.ArrayDeque<>();
-		for (Waypoint wp : selection) {
-			if (wp == null || wp.getId() == null) continue;
-			if (ids.add(wp.getId()) && (wp.getType() == Waypoint.Type.GROUP || wp.getType() == Waypoint.Type.FOLDER)) {
-				containerQueue.add(wp.getId());
-			}
-		}
-
-		while (!containerQueue.isEmpty()) {
-			String id = containerQueue.removeFirst();
-			Waypoint container = wWaypointsClient.waypointManager.getById(id);
-			if (container == null) continue;
-			if (container.getType() == Waypoint.Type.GROUP) {
-				GroupData group = wWaypointsClient.waypointManager.getGroupsByIdInternal().get(id);
-				if (group == null) continue;
-				for (String memberId : group.getMemberIds()) {
-					if (memberId == null || memberId.isBlank()) continue;
-					if (!ids.add(memberId)) continue;
-					Waypoint member = wWaypointsClient.waypointManager.getById(memberId);
-					if (member != null && (member.getType() == Waypoint.Type.GROUP || member.getType() == Waypoint.Type.FOLDER)) {
-						containerQueue.add(memberId);
-					}
-				}
-			} else if (container.getType() == Waypoint.Type.FOLDER) {
-				FolderData folder = wWaypointsClient.waypointManager.getFoldersByIdInternal().get(id);
-				if (folder == null) continue;
-				for (String memberId : folder.getMemberIds()) {
-					if (memberId == null || memberId.isBlank()) continue;
-					if (!ids.add(memberId)) continue;
-					Waypoint member = wWaypointsClient.waypointManager.getById(memberId);
-					if (member != null && (member.getType() == Waypoint.Type.GROUP || member.getType() == Waypoint.Type.FOLDER)) {
-						containerQueue.add(memberId);
-					}
-				}
-			}
-		}
-		return ids;
-	}
-
-	private record ClipboardPayload(String json, java.util.Set<String> ids, int count) {}
-
-	private ClipboardPayload buildClipboardPayload() {
+	private WaypointClipboardSelectionService.Payload buildClipboardPayload() {
 		if (this.minecraft == null) {
 			return null;
 		}
@@ -4095,31 +4050,17 @@ private long lastDirtyAtMs;
 		if (selection.isEmpty()) {
 			return null;
 		}
-		java.util.Set<String> idsToCopy = expandSelectionIdsForClipboard(selection);
-		if (idsToCopy.isEmpty()) {
-			return null;
-		}
-
-		java.util.List<Waypoint> ordered = new java.util.ArrayList<>();
-		for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
-			if (wp != null && idsToCopy.contains(wp.getId())) {
-				ordered.add(wp);
-			}
-		}
-		String json = WaypointClipboard.toClipboardJson(
-			ordered,
+		return WaypointClipboardSelectionService.buildPayload(
+			selection,
+			wWaypointsClient.waypointManager.getInternal(),
 			wWaypointsClient.waypointManager.getClumpsByIdInternal(),
 			wWaypointsClient.waypointManager.getGroupsByIdInternal(),
 			wWaypointsClient.waypointManager.getFoldersByIdInternal()
 		);
-		if (json == null || json.isBlank()) {
-			return null;
-		}
-		return new ClipboardPayload(json, idsToCopy, ordered.size());
 	}
 
 	private boolean copySelectionToClipboard() {
-		ClipboardPayload payload = buildClipboardPayload();
+		WaypointClipboardSelectionService.Payload payload = buildClipboardPayload();
 		if (payload == null) {
 			return false;
 		}
@@ -4146,7 +4087,7 @@ private long lastDirtyAtMs;
 			showStatusToast("Cannot cut locked items.");
 			return true;
 		}
-		ClipboardPayload payload = buildClipboardPayload();
+		WaypointClipboardSelectionService.Payload payload = buildClipboardPayload();
 		if (payload == null) {
 			return false;
 		}

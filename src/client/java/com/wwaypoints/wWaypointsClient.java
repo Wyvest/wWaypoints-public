@@ -22,7 +22,7 @@ import com.wwaypoints.client.ChatWaypointIntegration;
 import com.wwaypoints.client.WaypointTemplateService;
 import com.wwaypoints.client.SystemFolderService;
 import com.wwaypoints.client.WaypointColorService;
-import com.wwaypoints.client.WaypointMenuContextStore;
+import com.wwaypoints.client.WaypointMenuContextService;
 import com.wwaypoints.client.WaypointDefaultsService;
 import com.wwaypoints.client.WorldBlockIconService;
 import com.wwaypoints.client.WaypointTargetingService;
@@ -1012,9 +1012,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static String foldedContextKey(String worldId, String dimensionId) {
-		String wid = (worldId == null || worldId.isBlank()) ? "unknown" : worldId;
-		String dim = (dimensionId == null || dimensionId.isBlank()) ? "minecraft:overworld" : canonicalizeDimensionId(dimensionId);
-		return wid + "|" + dim;
+		return WaypointMenuContextService.contextKey(worldId, dimensionId, wWaypointsClient::canonicalizeDimensionId);
 	}
 
 	private static String foldedContextKeyForCurrent() {
@@ -1022,39 +1020,39 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static java.util.Set<String> getFoldedGroupIdsForCurrentContext() {
-		return WaypointMenuContextStore.foldedGroupIds(foldedContextKeyForCurrent());
+		return WaypointMenuContextService.foldedGroupIds(foldedContextKeyForCurrent());
 	}
 
 	public static java.util.Set<String> getFoldedFolderIdsForCurrentContext() {
-		return WaypointMenuContextStore.foldedFolderIds(foldedContextKeyForCurrent());
+		return WaypointMenuContextService.foldedFolderIds(foldedContextKeyForCurrent());
 	}
 
 	public static com.wwaypoints.client.WaypointMenuNavigation.State getWaypointMenuNavigationForCurrentContext() {
-		return WaypointMenuContextStore.menuNavigation(foldedContextKeyForCurrent());
+		return WaypointMenuContextService.navigation(foldedContextKeyForCurrent());
 	}
 
 	public static boolean isWaypointMenuItemFocusActive() {
-		return getWaypointMenuNavigationForCurrentContext().activeType() == com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM;
+		return WaypointMenuContextService.itemFocusActive(foldedContextKeyForCurrent());
 	}
 
 	public static void setWaypointMenuNavigationForCurrentContext(List<com.wwaypoints.client.WaypointMenuNavigation.Entry> stack) {
-		WaypointMenuContextStore.setMenuNavigation(foldedContextKeyForCurrent(), stack);
+		WaypointMenuContextService.setNavigation(foldedContextKeyForCurrent(), stack);
 	}
 
 	public static boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId) {
-		return WaypointMenuContextStore.allowsWaypoint(foldedContextKeyForCurrent(), waypointManager, waypointId);
+		return WaypointMenuContextService.allowsWaypoint(foldedContextKeyForCurrent(), waypointManager, waypointId);
 	}
 
 	private static void sanitizeWaypointMenuNavigationForCurrentContext() {
-		WaypointMenuContextStore.sanitizeMenuNavigation(foldedContextKeyForCurrent(), waypointManager);
+		WaypointMenuContextService.sanitizeNavigation(foldedContextKeyForCurrent(), waypointManager);
 	}
 
 	public static void setFoldedGroupIdsForCurrentContext(java.util.Set<String> foldedIds) {
-		WaypointMenuContextStore.setFoldedGroupIds(foldedContextKeyForCurrent(), foldedIds);
+		WaypointMenuContextService.setFoldedGroupIds(foldedContextKeyForCurrent(), foldedIds);
 	}
 
 	public static void setFoldedFolderIdsForCurrentContext(java.util.Set<String> foldedIds) {
-		WaypointMenuContextStore.setFoldedFolderIds(foldedContextKeyForCurrent(), foldedIds);
+		WaypointMenuContextService.setFoldedFolderIds(foldedContextKeyForCurrent(), foldedIds);
 	}
 
 	public static void setWaypointMenuDimensionOverride(String dimensionId) {
@@ -1189,7 +1187,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void applyFoldedStateFromLoad(String worldId, String dimensionId, WaypointStorage.LoadResult loaded) {
-		WaypointMenuContextStore.applyLoadedState(foldedContextKey(worldId, dimensionId), loaded);
+		WaypointMenuContextService.applyFoldedState(foldedContextKey(worldId, dimensionId), loaded);
 	}
 
 	private static void switchActiveDimension(String newDimensionId) {
@@ -1393,7 +1391,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			return QuickWaypointTapResult.NONE;
 		}
 
-		com.wwaypoints.client.WaypointMenuNavigation.State nav = WaypointMenuContextStore.peekMenuNavigation(foldedContextKeyForCurrent());
+		com.wwaypoints.client.WaypointMenuNavigation.State nav = WaypointMenuContextService.peekNavigation(foldedContextKeyForCurrent());
 		QuickCreateNavigationService.QuickCreateContainer container = resolveQuickCreateContainer(nav);
 		boolean allowClumpInteraction = nav == null || nav.stack().isEmpty() || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM;
 
@@ -1563,7 +1561,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		quickWaypointPaintClumpId = null;
 		quickWaypointPaintOwnClump = false;
 		quickWaypointPaintDirty = false;
-		com.wwaypoints.client.WaypointMenuNavigation.State nav = WaypointMenuContextStore.peekMenuNavigation(foldedContextKeyForCurrent());
+		com.wwaypoints.client.WaypointMenuNavigation.State nav = WaypointMenuContextService.peekNavigation(foldedContextKeyForCurrent());
 		quickWaypointPaintContainer = resolveQuickCreateContainer(nav);
 		quickWaypointPaintAllowClumpInteraction = nav == null || nav.stack().isEmpty() || nav.activeType() != com.wwaypoints.client.WaypointMenuNavigation.ScopeType.ITEM;
 
@@ -1672,7 +1670,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				Waypoint createdClump = waypointManager.createWaypoint(stablePos, "", clumpColor, DEFAULT_ICON_ID, false, Waypoint.Type.CLUMP);
 				applyDefaultsToNewWaypoint(stablePos, createdClump);
 				applyQuickCreateContainerToWaypoint(createdClump, quickWaypointPaintContainer);
-				com.wwaypoints.client.WaypointMenuNavigation.State nav = WaypointMenuContextStore.peekMenuNavigation(foldedContextKeyForCurrent());
+				com.wwaypoints.client.WaypointMenuNavigation.State nav = WaypointMenuContextService.peekNavigation(foldedContextKeyForCurrent());
 				boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(nav);
 				boolean navChanged = navigateToContainerAfterQuickCreateIfNeeded(nav, quickWaypointPaintContainer);
 				if (exitedDeaths || navChanged) {

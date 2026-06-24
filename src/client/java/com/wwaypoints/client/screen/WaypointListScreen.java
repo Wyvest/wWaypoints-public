@@ -4551,37 +4551,16 @@ private long lastDirtyAtMs;
 	}
 
 	private UndoState captureUndoState() {
-		var mgr = wWaypointsClient.waypointManager;
-		List<Waypoint> waypoints = new ArrayList<>();
-		for (Waypoint wp : mgr.getInternal()) {
-			Waypoint copy = copyWaypoint(wp);
-			if (copy != null) {
-				waypoints.add(copy);
-			}
-		}
-
-		java.util.Map<String, com.wwaypoints.client.ClumpData> clumps = new java.util.HashMap<>();
-		for (java.util.Map.Entry<String, com.wwaypoints.client.ClumpData> e : mgr.getClumpsByIdInternal().entrySet()) {
-			if (e.getKey() == null || e.getValue() == null) continue;
-			clumps.put(e.getKey(), copyClumpData(e.getValue()));
-		}
-
-		java.util.Map<String, GroupData> groups = new java.util.HashMap<>();
-		for (java.util.Map.Entry<String, GroupData> e : mgr.getGroupsByIdInternal().entrySet()) {
-			if (e.getKey() == null || e.getValue() == null) continue;
-			groups.put(e.getKey(), copyGroupData(e.getValue()));
-		}
-
-		java.util.Map<String, FolderData> folders = new java.util.HashMap<>();
-		for (java.util.Map.Entry<String, FolderData> e : mgr.getFoldersByIdInternal().entrySet()) {
-			if (e.getKey() == null || e.getValue() == null) continue;
-			folders.put(e.getKey(), copyFolderData(e.getValue()));
-		}
-
 		String selectedId = selected != null ? selected.getId() : null;
-		java.util.Set<String> multi = new java.util.HashSet<>(multiSelectedIds);
 		String search = searchBox != null ? searchBox.getValue() : "";
-		return new UndoState(waypoints, clumps, groups, folders, selectedId, multi, listScroll, detailsScroll, search);
+		return WaypointUndoSnapshotService.capture(
+			wWaypointsClient.waypointManager,
+			selectedId,
+			multiSelectedIds,
+			listScroll,
+			detailsScroll,
+			search
+		);
 	}
 
 	private void restoreUndoState(UndoState state) {
@@ -4622,62 +4601,6 @@ private long lastDirtyAtMs;
 		}
 		updateActionButtons();
 		requestRefresh();
-	}
-
-	private static Waypoint copyWaypoint(Waypoint src) {
-		if (src == null) {
-			return null;
-		}
-		BlockPos pos = new BlockPos(src.getX(), src.getY(), src.getZ());
-		Waypoint dst = new Waypoint(src.getId(), pos, src.getName(), src.getColor(), src.getIconId(), src.isLocked(), src.getType());
-		dst.setColorHsv(src.getHueDeg(), src.getSaturation(), src.getValue());
-		dst.setDisplayMode(src.getDisplayMode());
-		dst.setLabelType(src.getLabelType());
-		dst.setIconLabelMode(src.getIconLabelMode());
-		dst.setHidden(src.isHidden());
-		dst.setSourcePresetId(src.getSourcePresetId());
-		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
-		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));
-
-		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
-		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
-		if (src.hasOutlineThicknessOverride()) dst.setOutlineThicknessOverride(src.getOutlineThicknessOverride());
-		if (src.hasIconScaleOverride()) dst.setIconScaleOverride(src.getIconScaleOverride());
-		if (src.hasShowDistanceOverride()) dst.setShowDistanceOverride(src.getShowDistanceOverride());
-		if (src.hasRenderThroughWallsOverride()) dst.setRenderThroughWallsOverride(src.getRenderThroughWallsOverride());
-		if (src.hasLabelFadeRangeOverride()) dst.setLabelFadeRangeOverride(src.getLabelFadeStartBlocksOverride(), src.getLabelFadeEndBlocksOverride());
-
-		dst.setAutoSupplyDrop(src.isAutoSupplyDrop());
-		dst.setAutoPickWaypoint(src.isAutoPickWaypoint());
-		dst.setDeathWaypoint(src.isDeathWaypoint());
-		return dst;
-	}
-
-	private static com.wwaypoints.client.ClumpData copyClumpData(com.wwaypoints.client.ClumpData src) {
-		com.wwaypoints.client.ClumpData dst = new com.wwaypoints.client.ClumpData(src.getId());
-		dst.setOpen(src.isOpen());
-		for (com.wwaypoints.client.ClumpData.Member m : src.getMembersByPos().values()) {
-			if (m == null || m.pos() == null) continue;
-			BlockPos pos = new BlockPos(m.pos().getX(), m.pos().getY(), m.pos().getZ());
-			dst.putMember(new com.wwaypoints.client.ClumpData.Member(pos, m.name(), m.color(), m.iconId()));
-		}
-		return dst;
-	}
-
-	private static GroupData copyGroupData(GroupData src) {
-		GroupData dst = new GroupData(src.getId());
-		for (String id : src.getMemberIds()) {
-			dst.addMember(id);
-		}
-		return dst;
-	}
-
-	private static FolderData copyFolderData(FolderData src) {
-		FolderData dst = new FolderData(src.getId());
-		for (String id : src.getMemberIds()) {
-			dst.addMember(id);
-		}
-		return dst;
 	}
 
 	private void deleteSelectionInternal(List<Waypoint> selection) {

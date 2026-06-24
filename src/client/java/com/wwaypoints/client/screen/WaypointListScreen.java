@@ -6191,7 +6191,7 @@ private long lastDirtyAtMs;
 		nameField.setValue(waypoint.getName() == null ? "" : waypoint.getName());
 
 		if (waypoint.getType() == Waypoint.Type.GROUP) {
-			double[] avg = groupAverage(waypoint.getId());
+			double[] avg = WaypointListFormat.groupAverage(waypoint.getId(), wWaypointsClient.waypointManager);
 			if (avg != null) {
 				xField.setValue(Integer.toString((int) Math.round(avg[0])));
 				yField.setValue(Integer.toString((int) Math.round(avg[1])));
@@ -6226,103 +6226,15 @@ private long lastDirtyAtMs;
 	}
 
 	private String formatWaypointLabel(Waypoint waypoint) {
-		if (waypoint.getType() == Waypoint.Type.GROUP) {
-			String name = waypoint.getName() != null ? waypoint.getName().trim() : "";
-			return name.isEmpty() ? "Group" : name;
-		}
-		if (waypoint.getType() == Waypoint.Type.FOLDER) {
-			String name = waypoint.getName() != null ? waypoint.getName().trim() : "";
-			return name.isEmpty() ? "Folder" : name;
-		}
-		if (waypoint.getType() == Waypoint.Type.CLUMP) {
-			return wWaypointsClient.waypointManager.getClumpDisplayName(waypoint);
-		}
-
-		String coords = waypoint.getX() + ", " + waypoint.getY() + ", " + waypoint.getZ();
-		String name = waypoint.getName() != null ? waypoint.getName().trim() : "";
-		if (name.isEmpty()) {
-			return "(" + coords + ")";
-		}
-		return name + " (" + coords + ")";
+		return WaypointListFormat.waypointLabel(waypoint, wWaypointsClient.waypointManager);
 	}
 
 	private int groupMemberCount(String groupId) {
-		if (groupId == null) {
-			return 0;
-		}
-		GroupData data = wWaypointsClient.waypointManager.getGroupData(groupId);
-		if (data == null) {
-			return 0;
-		}
-		int count = 0;
-		for (String memberId : data.getMemberIds()) {
-			if (memberId != null && wWaypointsClient.waypointManager.getById(memberId) != null) {
-				count++;
-			}
-		}
-		return count;
-	}
-
-	private double[] groupAverage(String groupId) {
-		if (groupId == null || groupId.isBlank()) {
-			return null;
-		}
-		List<Waypoint> members = wWaypointsClient.waypointManager.getGroupMembers(groupId);
-		if (members == null || members.isEmpty()) {
-			return null;
-		}
-		int minX = Integer.MAX_VALUE;
-		int minY = Integer.MAX_VALUE;
-		int minZ = Integer.MAX_VALUE;
-		int maxX = Integer.MIN_VALUE;
-		int maxY = Integer.MIN_VALUE;
-		int maxZ = Integer.MIN_VALUE;
-		boolean any = false;
-		for (Waypoint wp : members) {
-			if (wp == null || wp.getType() == Waypoint.Type.GROUP) continue;
-			BlockPos p = wp.getPosition();
-			minX = Math.min(minX, p.getX());
-			minY = Math.min(minY, p.getY());
-			minZ = Math.min(minZ, p.getZ());
-			maxX = Math.max(maxX, p.getX());
-			maxY = Math.max(maxY, p.getY());
-			maxZ = Math.max(maxZ, p.getZ());
-			any = true;
-		}
-		if (!any) {
-			return null;
-		}
-		double centerX = (minX + maxX) / 2.0;
-		double centerY = (minY + maxY) / 2.0;
-		double centerZ = (minZ + maxZ) / 2.0;
-		return new double[] { centerX, centerY, centerZ };
+		return WaypointListFormat.groupMemberCount(groupId, wWaypointsClient.waypointManager);
 	}
 
 	private String ellipsizeToWidth(String text, int maxWidthPx) {
-		if (text == null) {
-			return "";
-		}
-		if (maxWidthPx <= 0) {
-			return "";
-		}
-		if (this.font == null || this.font.width(text) <= maxWidthPx) {
-			return text;
-		}
-		String ellipsis = "...";
-		int ellW = this.font.width(ellipsis);
-		if (ellW >= maxWidthPx) {
-			// Best-effort fall back without ellipsis if there's no room.
-			return text;
-		}
-		String base = this.font.plainSubstrByWidth(text, Math.max(0, maxWidthPx - ellW));
-		if (base == null || base.isEmpty()) {
-			return ellipsis;
-		}
-		return base + ellipsis;
-	}
-
-	private String formatEntryLabel(ListEntry entry) {
-		return formatWaypointLabel(entry.waypoint);
+		return WaypointListFormat.ellipsize(this.font, text, maxWidthPx);
 	}
 
 
@@ -12163,7 +12075,7 @@ private long lastDirtyAtMs;
 				textX += 18;
 			}
 
-			String label = formatEntryLabel(entry);
+			String label = formatWaypointLabel(entry.waypoint);
 			String sessionTag = "";
 			int sessionTagColor = 0xFF7EDC98;
 			String sendingTag = "";
@@ -12327,7 +12239,7 @@ private long lastDirtyAtMs;
 		}
 
 		int indentPixels = entry.indent * 14;
-		String label = formatEntryLabel(entry);
+		String label = formatWaypointLabel(entry.waypoint);
 		int maxLabelW = Math.min(listWidth - 40, 240);
 		label = ellipsizeToWidth(label, maxLabelW);
 		int labelW = this.font.width(label);

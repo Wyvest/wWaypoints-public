@@ -157,7 +157,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
    }
 
    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-      if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.isShiftDown()) {
+      if (event != null && this.active && this.visible && event.button() == 0 && UiInputUtil.isShiftDown()) {
          this.resetToDefault();
          return true;
       } else {
@@ -206,7 +206,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
       if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
          return this.commitInlineEdit();
       }
-      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
+      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !UiInputUtil.isShiftDown()) {
          if (doubleClick) {
             this.beginInlineEdit(Integer.toString(this.shownPercent()));
          }
@@ -271,7 +271,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
          && this.visible
          && event.button() == 0
          && this.isMouseOver(event.x(), event.y())
-         && SettingsScreen.isShiftDown()) {
+         && UiInputUtil.isShiftDown()) {
          this.resetToDefault();
          return true;
       } else {
@@ -329,7 +329,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
             this.setFocused(false);
             return true;
          }
-         if (SettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
+         if (UiInputUtil.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
             this.inlineCaret = this.inlineText.length();
             this.inlineSelectionAll = true;
             return true;

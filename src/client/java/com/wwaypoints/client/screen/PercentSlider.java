@@ -93,7 +93,7 @@ final class PercentSlider extends AbstractSliderButton {
       if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
          return this.commitInlineEdit();
       }
-      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
+      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !UiInputUtil.isShiftDown()) {
          if (doubleClick) {
             this.beginInlineEdit(Integer.toString(UiSliderUtil.clampPercent((int)Math.round(this.value * 100.0))));
          }
@@ -145,7 +145,7 @@ final class PercentSlider extends AbstractSliderButton {
          && this.visible
          && event.button() == 0
          && this.isMouseOver(event.x(), event.y())
-         && SettingsScreen.isShiftDown()) {
+         && UiInputUtil.isShiftDown()) {
          this.value = this.defaultValue01;
          this.applyValue();
          this.updateMessage();
@@ -200,7 +200,7 @@ final class PercentSlider extends AbstractSliderButton {
             this.setFocused(false);
             return true;
          }
-         if (SettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
+         if (UiInputUtil.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
             this.inlineCaret = this.inlineText.length();
             this.inlineSelectionAll = true;
             return true;
@@ -266,7 +266,7 @@ final class PercentSlider extends AbstractSliderButton {
       if (this.inlineEditing) {
          return true;
       }
-      if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.isShiftDown()) {
+      if (event != null && this.active && this.visible && event.button() == 0 && UiInputUtil.isShiftDown()) {
          this.value = this.defaultValue01;
          this.applyValue();
          this.updateMessage();

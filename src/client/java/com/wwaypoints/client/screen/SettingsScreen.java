@@ -725,21 +725,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   static boolean isShiftDown() {
-      com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
-      return InputConstants.isKeyDown(window, 340) || InputConstants.isKeyDown(window, 344);
-   }
-
-   static boolean isCtrlDown() {
-      com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
-      return InputConstants.isKeyDown(window, 341) || InputConstants.isKeyDown(window, 345);
-   }
-
-   private static boolean isAltDown() {
-      com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
-      return InputConstants.isKeyDown(window, 342) || InputConstants.isKeyDown(window, 346);
-   }
-
    public SettingsScreen(Screen parent) {
       super(Component.literal("wWaypoints Settings"));
       this.parent = parent;
@@ -1928,7 +1913,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.init();
          return true;
       }
-      if (isShiftDown()) {
+      if (UiInputUtil.isShiftDown()) {
          this.composerSelectToggle(kind);
       } else {
          this.composerSelectSingle(kind);
@@ -1976,7 +1961,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
       LabelComposition comp = cfg.defaultLabelComposition;
       this.composerComputeElementRects(cfg, comp);
-      boolean shift = isShiftDown();
+      boolean shift = UiInputUtil.isShiftDown();
       String prehit = this.composerHitElement(scaled.x(), scaled.y(), comp);
       if (prehit.isEmpty() && this.composerHitLabelHeightGuide(cfg, scaled.x(), scaled.y())) {
          this.composerBeginUndoTransaction(cfg);
@@ -2458,7 +2443,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          return this.embeddedPresetLibrary.mouseScrolled(mx, my, deltaX, deltaY);
       } else if (!this.isSearchActive()
          && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-         && isCtrlDown()
+         && UiInputUtil.isCtrlDown()
          && this.composerCanvasInnerContains(mx, my)) {
          float factor = (float)Math.pow(1.06, deltaY);
          this.composerCanvasZoom = Mth.clamp(this.composerCanvasZoom * factor, 0.25F, 4.0F);
@@ -2619,8 +2604,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private boolean handleComposerUndoRedoKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg) {
-      if (isCtrlDown() && event.key() == 90) {
-         boolean changed = isShiftDown() ? this.composerRedo(cfg) : this.composerUndo(cfg);
+      if (UiInputUtil.isCtrlDown() && event.key() == 90) {
+         boolean changed = UiInputUtil.isShiftDown() ? this.composerRedo(cfg) : this.composerUndo(cfg);
          if (changed) {
             this.init();
          }
@@ -2663,7 +2648,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
       String primary = this.composerSelectionPrimary();
       int idx = primary.isEmpty() ? -1 : kinds.indexOf(primary);
-      int dir = isShiftDown() ? -1 : 1;
+      int dir = UiInputUtil.isShiftDown() ? -1 : 1;
       int next = idx < 0 ? 0 : (idx + dir + kinds.size()) % kinds.size();
       this.composerSelectSingle(kinds.get(next));
       this.init();
@@ -2671,7 +2656,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private boolean handleComposerSelectAllKey(net.minecraft.client.input.KeyEvent event, LabelComposition comp) {
-      if (!isCtrlDown() || event.key() != 65) {
+      if (!UiInputUtil.isCtrlDown() || event.key() != 65) {
          return false;
       }
       List<String> kinds = this.composerKinds(comp);
@@ -2685,7 +2670,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private boolean handleComposerRotateKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg, LabelComposition comp) {
-      if (!isCtrlDown() && event.key() == 82 && this.composerSelectionContains("shape") && comp.shape != null) {
+      if (!UiInputUtil.isCtrlDown() && event.key() == 82 && this.composerSelectionContains("shape") && comp.shape != null) {
          this.composerMutatePreservingCenters(cfg, comp, () -> comp.shape.rotationDeg = ((comp.shape.rotationDeg + 90) % 360 + 360) % 360);
          this.composerSave(cfg, comp);
          this.init();
@@ -2698,8 +2683,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (this.composerSelection.isEmpty()) {
          return false;
       }
-      boolean bracketLayerKey = !isCtrlDown() && (event.key() == 91 || event.key() == 93);
-      boolean ctrlArrowLayerKey = isCtrlDown() && (event.key() == 265 || event.key() == 264);
+      boolean bracketLayerKey = !UiInputUtil.isCtrlDown() && (event.key() == 91 || event.key() == 93);
+      boolean ctrlArrowLayerKey = UiInputUtil.isCtrlDown() && (event.key() == 265 || event.key() == 264);
       if (!bracketLayerKey && !ctrlArrowLayerKey) {
          return false;
       }
@@ -2714,10 +2699,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    private boolean handleComposerMoveKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg, LabelComposition comp) {
-      if (isCtrlDown()) {
+      if (UiInputUtil.isCtrlDown()) {
          return false;
       }
-      float worldStep = isShiftDown() ? 10.0F : 1.0F;
+      float worldStep = UiInputUtil.isShiftDown() ? 10.0F : 1.0F;
       float dx = 0.0F;
       float dy = 0.0F;
       switch (event.key()) {
@@ -9283,7 +9268,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          }
          this.composerSnapGX = Float.NaN;
          this.composerSnapGY = Float.NaN;
-         if (!isCtrlDown()) {
+         if (!UiInputUtil.isCtrlDown()) {
             float[] b = this.composerSelectionBoundsF();
             if (b != null) {
                float[] snapped = this.composerComputeSnap(b, dxPixels, dyPixels);

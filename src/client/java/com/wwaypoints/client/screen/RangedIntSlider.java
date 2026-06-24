@@ -213,7 +213,7 @@ final class RangedIntSlider extends AbstractSliderButton {
       if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
          return this.commitInlineEdit();
       }
-      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
+      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !UiInputUtil.isShiftDown()) {
          if (doubleClick) {
             int initial = this.getter != null ? this.getter.getAsInt() : this.min;
             this.beginInlineEdit(Integer.toString(initial));
@@ -258,7 +258,7 @@ final class RangedIntSlider extends AbstractSliderButton {
          && this.visible
          && event.button() == 0
          && this.isMouseOver(event.x(), event.y())
-         && SettingsScreen.isShiftDown()) {
+         && UiInputUtil.isShiftDown()) {
          this.value = this.defaultValue01;
          this.applyValue();
          this.updateMessage();
@@ -272,7 +272,7 @@ final class RangedIntSlider extends AbstractSliderButton {
       if (this.inlineEditing) {
          return true;
       }
-      if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.isShiftDown()) {
+      if (event != null && this.active && this.visible && event.button() == 0 && UiInputUtil.isShiftDown()) {
          this.value = this.defaultValue01;
          this.applyValue();
          this.updateMessage();
@@ -334,7 +334,7 @@ final class RangedIntSlider extends AbstractSliderButton {
             this.setFocused(false);
             return true;
          }
-         if (SettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
+         if (UiInputUtil.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
             this.inlineCaret = this.inlineText.length();
             this.inlineSelectionAll = true;
             return true;

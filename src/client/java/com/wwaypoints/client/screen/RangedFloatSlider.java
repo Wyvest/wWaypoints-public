@@ -243,7 +243,7 @@ final class RangedFloatSlider extends AbstractSliderButton {
       if (event != null && this.inlineEditing && event.button() == 0 && !this.isMouseOver(event.x(), event.y())) {
          return this.commitInlineEdit();
       }
-      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !SettingsScreen.isShiftDown()) {
+      if (event != null && this.active && this.visible && event.button() == 0 && UiSliderUtil.sliderInlineHotspot(this, event.x(), event.y()) && !UiInputUtil.isShiftDown()) {
          if (doubleClick) {
             float got = this.getter != null ? this.getter.get() : Float.NaN;
             this.beginInlineEdit(Float.isFinite(got) ? String.format(Locale.ROOT, "%.2f", got) : "");
@@ -319,7 +319,7 @@ final class RangedFloatSlider extends AbstractSliderButton {
          && event.button() == 0
          && this.isMouseOver(event.x(), event.y())
          && Double.isFinite(this.defaultValue01)
-         && SettingsScreen.isShiftDown()) {
+         && UiInputUtil.isShiftDown()) {
          SettingsScreen.composerBeginUndoTransactionForActiveScreen();
          this.value = this.defaultValue01;
          this.applyValue();
@@ -404,7 +404,7 @@ final class RangedFloatSlider extends AbstractSliderButton {
             this.setFocused(false);
             return true;
          }
-         if (SettingsScreen.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
+         if (UiInputUtil.isCtrlDown() && key == GLFW.GLFW_KEY_A) {
             this.inlineCaret = this.inlineText.length();
             this.inlineSelectionAll = true;
             return true;
@@ -479,7 +479,7 @@ final class RangedFloatSlider extends AbstractSliderButton {
          && this.visible
          && event.button() == 0
          && Double.isFinite(this.defaultValue01)
-         && SettingsScreen.isShiftDown()) {
+         && UiInputUtil.isShiftDown()) {
          SettingsScreen.composerBeginUndoTransactionForActiveScreen();
          this.value = this.defaultValue01;
          this.applyValue();

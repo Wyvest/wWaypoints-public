@@ -137,7 +137,7 @@ final class WaypointScaleExponentSlider extends AbstractSliderButton {
 			&& this.visible
 			&& event.button() == 0
 			&& this.isMouseOver(event.x(), event.y())
-			&& SettingsScreen.isShiftDown()) {
+			&& UiInputUtil.isShiftDown()) {
 			this.value = this.defaultValue01;
 			this.applyValue();
 			this.updateMessage();
@@ -147,7 +147,7 @@ final class WaypointScaleExponentSlider extends AbstractSliderButton {
 	}
 
 	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-		if (event != null && this.active && this.visible && event.button() == 0 && SettingsScreen.isShiftDown()) {
+		if (event != null && this.active && this.visible && event.button() == 0 && UiInputUtil.isShiftDown()) {
 			this.value = this.defaultValue01;
 			this.applyValue();
 			this.updateMessage();

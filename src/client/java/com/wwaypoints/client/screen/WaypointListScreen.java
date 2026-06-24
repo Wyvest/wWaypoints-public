@@ -1822,55 +1822,18 @@ private long lastDirtyAtMs;
 		int blockCardX = detailsLeft + labelCardW + 10;
 		int cardTop = y;
 		int cardPad = UiScale.s(12, uiScale, 8);
-		int maxPicker = Math.max(60, labelCardW - cardPad * 2 - extrasW);
-		hsvSquareSize = Math.min(preferredPicker, maxPicker);
-		hsvSquareX = labelCardX + cardPad;
-		hsvSquareY = cardTop + UiScale.s(compact ? 96 : 110, uiScale, 70);
-		hsvHueX = hsvSquareX + hsvSquareSize + pickerGap;
-		hsvHueY = hsvSquareY;
-
-		customizePickerTotalW = hsvSquareSize + extrasW;
-		customizeSettingsX = 0;
-		customizeSettingsW = 0;
-
-		initHiddenColorEditControls(btnH);
 
 		// Bottom anchors: Create/Delete row
 		int closeY = windowTop + windowHeight - 30;
 		int createY = closeY - rowGap - btnH;
 		int deleteY = createY - rowGap - btnH;
+		initEditCardGeometry(compact, rowGap, deleteY, preferredPicker, labelCardW, blockCardW, labelCardX, blockCardX, cardTop, cardPad, extrasW, pickerGap);
+
+		initHiddenColorEditControls(btnH);
 
 		int actionGap = 8;
 		createButton = new UiButton(detailsLeft, createY, Math.max(0, detailsWidth), btnH, Component.literal("Create"), this::primaryAction, true, UiButton.Style.PRIMARY);
 		addRenderableWidget(createButton);
-
-		// Properties / advanced controls below the two-column cards.
-		propertiesPanelLeft = detailsLeft;
-		propertiesPanelTop = cardTop + UiScale.s(compact ? 235 : 255, uiScale, 182);
-		propertiesPanelWidth = detailsWidth;
-		propertiesPanelBottom = propertiesPanelTop;
-
-		// Settings - the cards scroll together if the window is small.
-		detailsScrollLeft = detailsLeft;
-		detailsScrollWidth = detailsWidth;
-		customizeSettingsX = blockCardX;
-		customizeSettingsW = blockCardW;
-		detailsScrollTop = cardTop;
-		detailsScrollBottom = Math.max(detailsScrollTop, deleteY - rowGap);
-		detailsScrollWidgets.clear();
-		detailsScrollColumns.clear();
-		detailsScrollBaseY.clear();
-		detailsScrollDesiredVisible.clear();
-		detailsScrollDesiredActive.clear();
-		detailsScroll = 0.0;
-		settingsRowGap = rowGap;
-
-		baseHsvSquareX = hsvSquareX;
-		baseHsvHueX = hsvHueX;
-		baseCustomizeSettingsX = customizeSettingsX;
-		baseCustomizeSettingsW = customizeSettingsW;
-		baseDetailsScrollLeft = detailsScrollLeft;
-		baseDetailsScrollWidth = detailsScrollWidth;
 
 		propertiesHeaderWidget = new SectionHeaderWidget(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), 20, "Properties");
 		addRenderableWidget(propertiesHeaderWidget);
@@ -2353,6 +2316,55 @@ private long lastDirtyAtMs;
 		waypointVisibleToggle = new ToggleRowWidget(detailsLeft + detailsWidth - 118, modeHintY + 3, 112, baseBtnH, "Visible", this::isCurrentWaypointVisible, this::toggleCurrentWaypointVisible);
 		addRenderableWidget(waypointVisibleToggle);
 		return y;
+	}
+
+	private void initEditCardGeometry(
+		boolean compact,
+		int rowGap,
+		int deleteY,
+		int preferredPicker,
+		int labelCardW,
+		int blockCardW,
+		int labelCardX,
+		int blockCardX,
+		int cardTop,
+		int cardPad,
+		int extrasW,
+		int pickerGap
+	) {
+		int maxPicker = Math.max(60, labelCardW - cardPad * 2 - extrasW);
+		hsvSquareSize = Math.min(preferredPicker, maxPicker);
+		hsvSquareX = labelCardX + cardPad;
+		hsvSquareY = cardTop + UiScale.s(compact ? 96 : 110, uiScale, 70);
+		hsvHueX = hsvSquareX + hsvSquareSize + pickerGap;
+		hsvHueY = hsvSquareY;
+		customizePickerTotalW = hsvSquareSize + extrasW;
+
+		propertiesPanelLeft = detailsLeft;
+		propertiesPanelTop = cardTop + UiScale.s(compact ? 235 : 255, uiScale, 182);
+		propertiesPanelWidth = detailsWidth;
+		propertiesPanelBottom = propertiesPanelTop;
+
+		detailsScrollLeft = detailsLeft;
+		detailsScrollWidth = detailsWidth;
+		customizeSettingsX = blockCardX;
+		customizeSettingsW = blockCardW;
+		detailsScrollTop = cardTop;
+		detailsScrollBottom = Math.max(detailsScrollTop, deleteY - rowGap);
+		detailsScrollWidgets.clear();
+		detailsScrollColumns.clear();
+		detailsScrollBaseY.clear();
+		detailsScrollDesiredVisible.clear();
+		detailsScrollDesiredActive.clear();
+		detailsScroll = 0.0;
+		settingsRowGap = rowGap;
+
+		baseHsvSquareX = hsvSquareX;
+		baseHsvHueX = hsvHueX;
+		baseCustomizeSettingsX = customizeSettingsX;
+		baseCustomizeSettingsW = customizeSettingsW;
+		baseDetailsScrollLeft = detailsScrollLeft;
+		baseDetailsScrollWidth = detailsScrollWidth;
 	}
 
 	private void onNameFieldChanged(String value) {

@@ -2494,35 +2494,71 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (this.showingEmbeddedPresetLibrary() && this.embeddedPresetLibrary != null && this.embeddedPresetLibrary.keyPressed(event)) {
          return true;
       }
-      if (this.composerPresetRenameActive && event != null) {
-         if (event.key() == 257 || event.key() == 335) { // Enter / Numpad Enter
-            this.composerExitPresetRename(true);
-            return true;
-         } else if (event.key() == 256) { // Escape
-            this.composerExitPresetRename(false);
-            return true;
-         }
+      if (this.handleComposerPresetRenameKey(event)) {
+         return true;
       }
       if (this.editingKeyMapping != null) {
-         if (event != null && event.key() == 256) {
-            this.completeKeybindCapture(null);
-            return true;
-         } else {
-            InputConstants.Key key = wWaypointsClient.resolveInputKey(event);
-            if (key != null) {
-               this.completeKeybindCapture(key);
-               return true;
-            } else {
-               return true;
-            }
-         }
-      } else if (event != null && event.key() == 256 && this.templatesContextMenuOpen) {
+         return this.handleKeybindCaptureKey(event);
+      }
+      if (this.handleGlobalEscapeKey(event)) {
+         return true;
+      }
+      if (this.handleStylistEditBoxEnterKey(event)) {
+         return true;
+      }
+      if (this.handleSearchEnterKey(event)) {
+         return true;
+      }
+      if (this.handleComposerShortcutKey(event)) {
+         return true;
+      }
+      return super.keyPressed(event);
+   }
+
+   private boolean handleComposerPresetRenameKey(net.minecraft.client.input.KeyEvent event) {
+      if (!this.composerPresetRenameActive || event == null) {
+         return false;
+      }
+      if (event.key() == 257 || event.key() == 335) {
+         this.composerExitPresetRename(true);
+         return true;
+      }
+      if (event.key() == 256) {
+         this.composerExitPresetRename(false);
+         return true;
+      }
+      return false;
+   }
+
+   private boolean handleKeybindCaptureKey(net.minecraft.client.input.KeyEvent event) {
+      if (event != null && event.key() == 256) {
+         this.completeKeybindCapture(null);
+         return true;
+      }
+      InputConstants.Key key = wWaypointsClient.resolveInputKey(event);
+      if (key != null) {
+         this.completeKeybindCapture(key);
+      }
+      return true;
+   }
+
+   private boolean handleGlobalEscapeKey(net.minecraft.client.input.KeyEvent event) {
+      if (event == null || event.key() != 256) {
+         return false;
+      }
+      if (this.templatesContextMenuOpen) {
          this.closeTemplatesContextMenu();
          return true;
-      } else if (event != null && event.key() == 256 && UiDropdown.isAnyMenuOpen()) {
+      }
+      if (UiDropdown.isAnyMenuOpen()) {
          UiDropdown.closeAnyMenu();
          return true;
-      } else if (!this.isSearchActive()
+      }
+      return false;
+   }
+
+   private boolean handleStylistEditBoxEnterKey(net.minecraft.client.input.KeyEvent event) {
+      if (!this.isSearchActive()
          && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
          && event != null
          && (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)
@@ -2530,175 +2566,210 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          box.setFocused(false);
          this.setFocused(null);
          return true;
-      } else if (this.isSearchActive() && event != null && event.key() == 257 && !this.cachedSearchResults.isEmpty()) {
+      }
+      return false;
+   }
+
+   private boolean handleSearchEnterKey(net.minecraft.client.input.KeyEvent event) {
+      if (this.isSearchActive() && event != null && event.key() == 257 && !this.cachedSearchResults.isEmpty()) {
          this.openSearchResult(this.cachedSearchResults.get(0).entry());
          return true;
-      } else {
-         if (!this.isSearchActive()
-            && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-            && event != null
-            && !(this.getFocused() instanceof EditBox)
-            && !(this.getFocused() instanceof AbstractSliderButton)
-            && !(this.getFocused() instanceof UiRangeSlider)) {
-            ModConfig cfg = wWaypointsClient.getConfig();
-            LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-            if (cfg != null && comp != null) {
-               if (isCtrlDown() && event.key() == 90) {
-                  boolean changed = isShiftDown() ? this.composerRedo(cfg) : this.composerUndo(cfg);
-                  if (changed) {
-                     this.init();
-                  }
-                  return true;
-               }
-
-               if (event.key() == 256 && this.composerContextMenuActive()) {
-                  this.closeComposerContextMenu();
-                  return true;
-               }
-
-               if (event.key() == 256 && !this.composerSelection.isEmpty()) {
-                  this.composerSelectClear();
-                  this.init();
-                  return true;
-               }
-
-               if ((event.key() == 261 || event.key() == 259) && !this.composerSelection.isEmpty()) {
-                  for (String k : new ArrayList<>(this.composerSelection)) {
-                     this.composerRemoveElement(cfg, k);
-                  }
-
-                  this.init();
-                  return true;
-               }
-
-               if (event.key() == 258) {
-                  List<String> kinds = this.composerKinds(comp);
-                  if (!kinds.isEmpty()) {
-                     String primary = this.composerSelectionPrimary();
-                     int idx = primary.isEmpty() ? -1 : kinds.indexOf(primary);
-                     int dir = isShiftDown() ? -1 : 1;
-                     int next = idx < 0 ? 0 : (idx + dir + kinds.size()) % kinds.size();
-                     this.composerSelectSingle(kinds.get(next));
-                     this.init();
-                     return true;
-                  }
-               }
-
-               if (isCtrlDown() && event.key() == 65) {
-                  List<String> kinds = this.composerKinds(comp);
-                  this.composerSelection.clear();
-
-                  for (String k : kinds) {
-                     this.composerSelection.add(k);
-                  }
-
-                  this.composerSelectedKind = this.composerSelection.isEmpty() ? "" : this.composerSelection.iterator().next();
-                  this.init();
-                  return true;
-               }
-
-               if (!isCtrlDown() && event.key() == 82 && this.composerSelectionContains("shape") && comp.shape != null) {
-                  this.composerMutatePreservingCenters(cfg, comp, () -> comp.shape.rotationDeg = ((comp.shape.rotationDeg + 90) % 360 + 360) % 360);
-                  this.composerSave(cfg, comp);
-                  this.init();
-                  return true;
-               }
-
-               if (!isCtrlDown() || this.composerSelection.isEmpty() || event.key() != 265 && event.key() != 264) {
-                  if (this.composerSelection.isEmpty() || event.key() != 91 && event.key() != 93) {
-                     float worldStep = isShiftDown() ? 10.0F : 1.0F;
-                     float dx = 0.0F;
-                     float dy = 0.0F;
-                     switch (event.key()) {
-                        case 262:
-                           dx = worldStep;
-                           break;
-                        case 263:
-                           dx = -worldStep;
-                           break;
-                        case 264:
-                           dy = worldStep;
-                           break;
-                        case 265:
-                           dy = -worldStep;
-                     }
-                     if (cfg.labelStylistAlwaysCenterHorizontally) {
-                        dx = 0.0F;
-                     }
-
-                     if (dx == 0.0F && dy == 0.0F) {
-                        return super.keyPressed(event);
-                     }
-
-                     if (!this.composerSelection.isEmpty()) {
-                        this.composerComputeElementRects(cfg, comp);
-                        float[] startX = new float[4];
-                        float[] startY = new float[4];
-
-                        for (String kind : this.composerSelection) {
-                           int i = this.composerKindIndex(kind);
-                           Object selected = this.composerElementForKind(comp, kind);
-                           if (i >= 0 && selected != null) {
-                              startX[i] = this.composerOffsetX(selected);
-                              startY[i] = this.composerOffsetY(selected);
-                           }
-                        }
-
-                        float[] clamped = this.composerClampGroupDelta(cfg, comp, startX, startY, dx, dy);
-                        float cdx = clamped[0];
-                        float cdy = clamped[1];
-                        if (cdx == 0.0F && cdy == 0.0F) {
-                           return true;
-                        }
-
-                        for (String kindx : this.composerSelection) {
-                           Object selected = this.composerElementForKind(comp, kindx);
-                           if (selected != null) {
-                              this.composerSetOffsets(selected, this.composerOffsetX(selected) + cdx, this.composerOffsetY(selected) + cdy);
-                           }
-                        }
-
-                        if (cfg.labelStylistAlwaysCenterHorizontally) {
-                           this.composerCenterElementKindsIndividuallyX(cfg, comp, this.composerSelection);
-                        }
-                        this.composerComputeElementRects(cfg, comp);
-                        this.composerSave(cfg, comp);
-                        return true;
-                     }
-
-                     comp.groupOffsetX += dx;
-                     comp.groupOffsetY += dy;
-                     if (cfg.labelStylistAlwaysCenterHorizontally) {
-                        this.composerCenterAllElementKindsX(cfg, comp);
-                     }
-                     this.composerComputeElementRects(cfg, comp);
-                     this.composerSave(cfg, comp);
-                     return true;
-                  }
-
-                  int dir = event.key() == 91 ? -1 : 1;
-
-                  for (String k : new ArrayList<>(this.composerSelection)) {
-                     this.composerMoveLayer(cfg, k, dir);
-                  }
-
-                  this.init();
-                  return true;
-               }
-
-               int dir = event.key() == 265 ? -1 : 1;
-
-               for (String k : new ArrayList<>(this.composerSelection)) {
-                  this.composerMoveLayer(cfg, k, dir);
-               }
-
-               this.init();
-               return true;
-            }
-         }
-
-         return super.keyPressed(event);
       }
+      return false;
+   }
+
+   private boolean handleComposerShortcutKey(net.minecraft.client.input.KeyEvent event) {
+      if (!this.composerShortcutContextActive(event)) {
+         return false;
+      }
+      ModConfig cfg = wWaypointsClient.getConfig();
+      LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
+      if (cfg == null || comp == null) {
+         return false;
+      }
+      if (this.handleComposerUndoRedoKey(event, cfg)) return true;
+      if (this.handleComposerEscapeKey(event)) return true;
+      if (this.handleComposerDeleteKey(event, cfg)) return true;
+      if (this.handleComposerTabKey(event, comp)) return true;
+      if (this.handleComposerSelectAllKey(event, comp)) return true;
+      if (this.handleComposerRotateKey(event, cfg, comp)) return true;
+      if (this.handleComposerLayerKey(event, cfg)) return true;
+      return this.handleComposerMoveKey(event, cfg, comp);
+   }
+
+   private boolean composerShortcutContextActive(net.minecraft.client.input.KeyEvent event) {
+      return !this.isSearchActive()
+         && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+         && event != null
+         && !(this.getFocused() instanceof EditBox)
+         && !(this.getFocused() instanceof AbstractSliderButton)
+         && !(this.getFocused() instanceof UiRangeSlider);
+   }
+
+   private boolean handleComposerUndoRedoKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg) {
+      if (isCtrlDown() && event.key() == 90) {
+         boolean changed = isShiftDown() ? this.composerRedo(cfg) : this.composerUndo(cfg);
+         if (changed) {
+            this.init();
+         }
+         return true;
+      }
+      return false;
+   }
+
+   private boolean handleComposerEscapeKey(net.minecraft.client.input.KeyEvent event) {
+      if (event.key() == 256 && this.composerContextMenuActive()) {
+         this.closeComposerContextMenu();
+         return true;
+      }
+      if (event.key() == 256 && !this.composerSelection.isEmpty()) {
+         this.composerSelectClear();
+         this.init();
+         return true;
+      }
+      return false;
+   }
+
+   private boolean handleComposerDeleteKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg) {
+      if ((event.key() == 261 || event.key() == 259) && !this.composerSelection.isEmpty()) {
+         for (String k : new ArrayList<>(this.composerSelection)) {
+            this.composerRemoveElement(cfg, k);
+         }
+         this.init();
+         return true;
+      }
+      return false;
+   }
+
+   private boolean handleComposerTabKey(net.minecraft.client.input.KeyEvent event, LabelComposition comp) {
+      if (event.key() != 258) {
+         return false;
+      }
+      List<String> kinds = this.composerKinds(comp);
+      if (kinds.isEmpty()) {
+         return false;
+      }
+      String primary = this.composerSelectionPrimary();
+      int idx = primary.isEmpty() ? -1 : kinds.indexOf(primary);
+      int dir = isShiftDown() ? -1 : 1;
+      int next = idx < 0 ? 0 : (idx + dir + kinds.size()) % kinds.size();
+      this.composerSelectSingle(kinds.get(next));
+      this.init();
+      return true;
+   }
+
+   private boolean handleComposerSelectAllKey(net.minecraft.client.input.KeyEvent event, LabelComposition comp) {
+      if (!isCtrlDown() || event.key() != 65) {
+         return false;
+      }
+      List<String> kinds = this.composerKinds(comp);
+      this.composerSelection.clear();
+      for (String k : kinds) {
+         this.composerSelection.add(k);
+      }
+      this.composerSelectedKind = this.composerSelection.isEmpty() ? "" : this.composerSelection.iterator().next();
+      this.init();
+      return true;
+   }
+
+   private boolean handleComposerRotateKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg, LabelComposition comp) {
+      if (!isCtrlDown() && event.key() == 82 && this.composerSelectionContains("shape") && comp.shape != null) {
+         this.composerMutatePreservingCenters(cfg, comp, () -> comp.shape.rotationDeg = ((comp.shape.rotationDeg + 90) % 360 + 360) % 360);
+         this.composerSave(cfg, comp);
+         this.init();
+         return true;
+      }
+      return false;
+   }
+
+   private boolean handleComposerLayerKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg) {
+      if (this.composerSelection.isEmpty()) {
+         return false;
+      }
+      boolean bracketLayerKey = !isCtrlDown() && (event.key() == 91 || event.key() == 93);
+      boolean ctrlArrowLayerKey = isCtrlDown() && (event.key() == 265 || event.key() == 264);
+      if (!bracketLayerKey && !ctrlArrowLayerKey) {
+         return false;
+      }
+      int dir = bracketLayerKey
+         ? (event.key() == 91 ? -1 : 1)
+         : (event.key() == 265 ? -1 : 1);
+      for (String k : new ArrayList<>(this.composerSelection)) {
+         this.composerMoveLayer(cfg, k, dir);
+      }
+      this.init();
+      return true;
+   }
+
+   private boolean handleComposerMoveKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg, LabelComposition comp) {
+      if (isCtrlDown()) {
+         return false;
+      }
+      float worldStep = isShiftDown() ? 10.0F : 1.0F;
+      float dx = 0.0F;
+      float dy = 0.0F;
+      switch (event.key()) {
+         case 262:
+            dx = worldStep;
+            break;
+         case 263:
+            dx = -worldStep;
+            break;
+         case 264:
+            dy = worldStep;
+            break;
+         case 265:
+            dy = -worldStep;
+      }
+      if (cfg.labelStylistAlwaysCenterHorizontally) {
+         dx = 0.0F;
+      }
+      if (dx == 0.0F && dy == 0.0F) {
+         return false;
+      }
+      if (!this.composerSelection.isEmpty()) {
+         return this.moveSelectedComposerElements(cfg, comp, dx, dy);
+      }
+      comp.groupOffsetX += dx;
+      comp.groupOffsetY += dy;
+      if (cfg.labelStylistAlwaysCenterHorizontally) {
+         this.composerCenterAllElementKindsX(cfg, comp);
+      }
+      this.composerComputeElementRects(cfg, comp);
+      this.composerSave(cfg, comp);
+      return true;
+   }
+
+   private boolean moveSelectedComposerElements(ModConfig cfg, LabelComposition comp, float dx, float dy) {
+      this.composerComputeElementRects(cfg, comp);
+      float[] startX = new float[4];
+      float[] startY = new float[4];
+      for (String kind : this.composerSelection) {
+         int i = this.composerKindIndex(kind);
+         Object selected = this.composerElementForKind(comp, kind);
+         if (i >= 0 && selected != null) {
+            startX[i] = this.composerOffsetX(selected);
+            startY[i] = this.composerOffsetY(selected);
+         }
+      }
+      float[] clamped = this.composerClampGroupDelta(cfg, comp, startX, startY, dx, dy);
+      float cdx = clamped[0];
+      float cdy = clamped[1];
+      if (cdx == 0.0F && cdy == 0.0F) {
+         return true;
+      }
+      for (String kindx : this.composerSelection) {
+         Object selected = this.composerElementForKind(comp, kindx);
+         if (selected != null) {
+            this.composerSetOffsets(selected, this.composerOffsetX(selected) + cdx, this.composerOffsetY(selected) + cdy);
+         }
+      }
+      if (cfg.labelStylistAlwaysCenterHorizontally) {
+         this.composerCenterElementKindsIndividuallyX(cfg, comp, this.composerSelection);
+      }
+      this.composerComputeElementRects(cfg, comp);
+      this.composerSave(cfg, comp);
+      return true;
    }
 
    @Override

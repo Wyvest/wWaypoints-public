@@ -94,21 +94,7 @@ public final class NumericInputScreen extends ScaledModalScreen {
 		addRenderableWidget(field);
 		setFocused(field);
 
-		int bw = 74;
-		int gap = 6;
-		int groupW = bw * 3 + gap * 2;
-		int groupX = panelX + panelWidth - padding - groupW;
-		int by = panelY + panelHeight - padding - buttonHeight;
-
-		okButton = new UiButton(groupX, by, bw, buttonHeight, Component.literal("OK"), this::apply, true, UiButton.Style.PRIMARY);
-		addRenderableWidget(okButton);
-
-		UiButton reset = new UiButton(groupX + bw + gap, by, bw, buttonHeight, Component.literal("Reset"), this::resetToDefault);
-		addRenderableWidget(reset);
-
-		UiButton cancel = new UiButton(groupX + (bw + gap) * 2, by, bw, buttonHeight, Component.literal("Cancel"), this::closeToParent);
-		addRenderableWidget(cancel);
-
+		okButton = ModalFormActions.addOkResetCancel(this, this::apply, this::resetToDefault, this::closeToParent);
 		validateAndUpdate();
 	}
 

@@ -60,6 +60,10 @@ abstract class ScaledModalScreen extends Screen {
 
 	protected abstract void initModal();
 
+	final <T extends net.minecraft.client.gui.components.events.GuiEventListener & net.minecraft.client.gui.components.Renderable & net.minecraft.client.gui.narration.NarratableEntry> T addModalWidget(T widget) {
+		return addRenderableWidget(widget);
+	}
+
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 	}
 

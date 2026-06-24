@@ -4,6 +4,7 @@ import com.wwaypoints.wWaypointsClient;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.PinnedItems;
 import com.wwaypoints.client.UiScale;
+import com.wwaypoints.client.label.CustomIconFiles;
 import com.wwaypoints.client.label.CustomIcons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -24,7 +25,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.function.Consumer;
 
 public final class CustomIconPickerScreen extends Screen {
@@ -35,7 +35,6 @@ public final class CustomIconPickerScreen extends Screen {
 	private static final int PAD = 10;
 	private static final int HEADER_H = 24;
 	private static final int TILE_INSET = 2;
-	private static final Set<String> SUPPORTED_EXTS = Set.of("png", "jpg", "jpeg", "bmp", "gif", "tga");
 	private static final float[] ZOOM_PRESETS = {0.5F, 0.75F, 1.0F, 1.5F, 2.0F, 3.0F};
 	private static final float ZOOM_MIN = 0.5F;
 	private static final float ZOOM_MAX = 3.0F;
@@ -566,7 +565,7 @@ public final class CustomIconPickerScreen extends Screen {
 				continue;
 			}
 			String name = src.getFileName().toString();
-			if (!SUPPORTED_EXTS.contains(extension(name))) {
+			if (!CustomIconFiles.isSupportedImageName(name)) {
 				continue;
 			}
 			Path dest = destDir.resolve(name);
@@ -583,11 +582,6 @@ public final class CustomIconPickerScreen extends Screen {
 			rebuildList();
 			applyFilter(searchBox != null ? searchBox.getValue() : "");
 		}
-	}
-
-	private static String extension(String name) {
-		int dot = name.lastIndexOf('.');
-		return dot >= 0 ? name.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
 	}
 
 	@Override

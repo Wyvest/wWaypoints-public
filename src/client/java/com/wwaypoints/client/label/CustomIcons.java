@@ -29,7 +29,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -43,7 +42,6 @@ import java.util.stream.Stream;
 public final class CustomIcons {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
 	private static final String NAMESPACE = "wwaypoints-custom";
-	private static final Set<String> SUPPORTED_EXTS = Set.of("png", "jpg", "jpeg", "bmp", "gif", "tga");
 	private static final int CACHE_MAX = 64;
 	private static final Map<String, String> BUNDLED_CUSTOM_ICONS = Map.of(
 		"autopick.png", "assets/wwaypoints/textures/gui/icons/autopick.png",
@@ -74,7 +72,7 @@ public final class CustomIcons {
 			stream
 				.filter(Files::isRegularFile)
 				.map(p -> p.getFileName().toString())
-				.filter(name -> SUPPORTED_EXTS.contains(extension(name)))
+				.filter(CustomIconFiles::isSupportedImageName)
 				.sorted(String.CASE_INSENSITIVE_ORDER)
 				.forEach(out::add);
 		} catch (IOException e) {
@@ -186,7 +184,7 @@ public final class CustomIcons {
 		if (mc == null || mc.getTextureManager() == null) {
 			return null;
 		}
-		String ext = extension(filename);
+		String ext = CustomIconFiles.extension(filename);
 		try {
 			if ("gif".equals(ext)) {
 				List<Frame> frames = loadGif(filename, file);
@@ -381,11 +379,6 @@ public final class CustomIcons {
 		if (sb.length() == 0) sb.append("icon");
 		if (frameIdx > 0) sb.append('_').append(frameIdx);
 		return Identifier.fromNamespaceAndPath(NAMESPACE, sb.toString());
-	}
-
-	private static String extension(String name) {
-		int dot = name.lastIndexOf('.');
-		return dot >= 0 ? name.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
 	}
 
 	private static void closeEntry(Entry e) {

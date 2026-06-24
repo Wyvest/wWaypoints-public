@@ -5931,281 +5931,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             } else {
                Object selected = this.composerElementForKind(comp, this.composerSelectedKind);
                if (selected != null) {
-                  ElementStyle style = this.composerStyle(selected);
-                  this.composerPropsTitle = this.composerKindLabel(this.composerSelectedKind);
-                  this.composerPropsTitleIcon = this.composerLayerIcon(this.composerSelectedKind);
-                  this.composerPropsTitleX = this.composerPropsPanelX + 8;
-                  this.composerPropsTitleY = chkH;
-                  this.composerPropsTitleW = this.composerPropsPanelW - 16;
-                  chkH += 42;
-                  if (!this.composerIsVisible(comp, this.composerSelectedKind)) {
-                     chkH = this.composerAddDisabledLayerNotice(chkH, rowH, rowGap, cfg, comp, this.composerSelectedKind);
-                  } else {
-                  boolean isShape = selected instanceof ShapeElement;
-                  if (!isShape) {
-                     chkH = this.composerAddControlRow(
-                        chkH,
-                        rowH,
-                        rowGap,
-                        "Scale",
-                        null,
-                        new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> this.composerElementScale(selected), v -> {
-                           this.composerMutatePreservingCenters(cfg, comp, () -> this.composerSetElementScale(selected, v));
-                           this.composerSave(cfg, comp);
-                        }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
-                     );
-                     if (selected instanceof TextElement) {
-                        boolean detachedText = this.detachedStylistActive();
-                        SettingsScreen.OffsetEditBox defaultText = new SettingsScreen.OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal(detachedText ? "Waypoint Name" : "Default Text"), 0)
-                           .withUiChrome()
-                           .withCompactChrome();
-                        defaultText.setMaxLength(64);
-                        defaultText.setBordered(false);
-                        defaultText.setHint(Component.literal(detachedText ? "Waypoint" : "wWaypoint"));
-                        defaultText.setValue(detachedText ? this.detachedWaypointName() : this.composerDefaultTextFieldValue(cfg));
-                        defaultText.setCursorPosition(0);
-                        defaultText.setHighlightPos(0);
-                        defaultText.setResponder(v -> {
-                           if (detachedText) {
-                              this.setDetachedWaypointName(v);
-                           } else {
-                              this.composerDefaultTextDraft = sanitizeDefaultNameInput(v);
-                              cfg.labelTextDefaultName = this.composerDefaultTextDraft;
-                              this.composerSave(cfg, comp);
-                           }
-                        });
-                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, detachedText ? "Waypoint Name" : "Default Text", null, defaultText);
-                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
-                           style.shadowEnabled = v;
-                           if (v) {
-                              style.shadowOpacityPercent = 70;
-                           }
-                           this.composerSave(cfg, comp);
-                        }));
-                     }
-                     if (selected instanceof IconElement icon) {
-                        chkH = this.composerAddIconTextAndSourceControls(chkH, rowH, rowGap, cfg, comp, icon, style);
-                     }
-                      chkH += 4;
-                      chkH = this.composerAddSectionHeader(chkH, "Element options");
-                      chkH += 4;
-                      String backgroundDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "background");
-                      chkH = this.composerAddLeadControlRow(
-                        chkH, rowH, rowGap, "Background", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.backgroundEnabled, v -> {
-                           this.composerStartDisclosureAnimation(backgroundDisclosureKey, v);
-                           this.composerMutatePreservingCenters(cfg, comp, () -> style.backgroundEnabled = v);
-                           this.composerSave(cfg, comp);
-                           this.init();
-                        })
-                      );
-                      float backgroundProgress = this.composerDisclosureProgress(backgroundDisclosureKey, style.backgroundEnabled);
-                      if (style.backgroundEnabled || backgroundProgress > 0.001F) {
-                        int groupStart = chkH;
-                        this.composerBeginDisclosureGroup(backgroundDisclosureKey);
-                        chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredFill, v -> {
-                              style.coloredFill = v;
-                              this.composerColorPreviewAnimMs = System.currentTimeMillis();
-                              this.composerSave(cfg, comp);
-                              this.init();
-                           })
-                        );
-                        chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "BG Opacity", null, new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.opacityPercent, v -> {
-                              style.opacityPercent = v;
-                              this.composerSave(cfg, comp);
-                           }, v -> Component.literal(v + "%"), 50)
-                        );
-                        chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Padding (%)", null, new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.paddingPercent, v -> {
-                              this.composerMutatePreservingCenters(cfg, comp, () -> style.paddingPercent = v);
-                              this.composerSave(cfg, comp);
-                           }, v -> Component.literal(v + "%"), 10)
-                        );
-                        chkH = this.composerEndDisclosureGroup(backgroundDisclosureKey, groupStart, chkH, style.backgroundEnabled);
-                      }
-                      chkH += 8;
-                      chkH = this.composerAddSectionHeader(chkH, "Outline");
-                      String outlineDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "outline");
-                      chkH = this.composerAddLeadControlRow(chkH, rowH, rowGap, "Outline", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.outlineEnabled, v -> {
-                        this.composerStartDisclosureAnimation(outlineDisclosureKey, v);
-                        this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineEnabled = v);
-                        this.composerSave(cfg, comp);
-                        this.init();
-                      }));
-                      float outlineProgress = this.composerDisclosureProgress(outlineDisclosureKey, style.outlineEnabled);
-                      if (style.outlineEnabled || outlineProgress > 0.001F) {
-                        int groupStart = chkH;
-                        this.composerBeginDisclosureGroup(outlineDisclosureKey);
-                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredOutline, v -> {
-                           style.coloredOutline = v;
-                           this.composerColorPreviewAnimMs = System.currentTimeMillis();
-                           this.composerSave(cfg, comp);
-                           this.init();
-                        }));
-                        chkH = this.composerAddControlRow(
-                           chkH,
-                           rowH,
-                           rowGap,
-                           "Outline Thickness",
-                           null,
-                        new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> Mth.clamp(style.outlineThicknessPercent, 0, 100), v -> {
-                              this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineThicknessPercent = Mth.clamp(v, 0, 100));
-                              this.composerSave(cfg, comp);
-                           }, v -> Component.literal(v + "%"), 50)
-                        );
-                        chkH = this.composerEndDisclosureGroup(outlineDisclosureKey, groupStart, chkH, style.outlineEnabled);
-                      }
-                     if (!(selected instanceof TextElement) && !(selected instanceof IconElement)) {
-                        chkH += 6;
-                        chkH = this.composerAddSectionHeader(chkH, "Text");
-                        chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
-                           style.shadowEnabled = v;
-                           if (v) {
-                              style.shadowOpacityPercent = 70;
-                           }
-                           this.composerSave(cfg, comp);
-                        }));
-                        if (selected instanceof DistanceElement distance) {
-                           chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Shorten Distance", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> distance.shortenDistance, v -> {
-                              distance.shortenDistance = v != null && v;
-                              this.composerSave(cfg, comp);
-                           }));
-                        }
-                     }
-                  }
-
-                  if (selected instanceof ShapeElement shape) {
-                     chkH = this.composerAddSectionHeader(chkH, "Shape");
-                     chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Type", null,
-                        new UiDropdown<>(
-                           0, 0, 10, rowH,
-                           List.of(ShapeElement.Type.SQUARE, ShapeElement.Type.CIRCLE, ShapeElement.Type.DIAMOND, ShapeElement.Type.TRIANGLE),
-                           shape.type,
-                           t -> switch (t) {
-                              case SQUARE -> "Square";
-                              case CIRCLE -> "Circle";
-                              case DIAMOND -> "Diamond";
-                              case TRIANGLE -> "Triangle";
-                           },
-                           t -> {
-                              this.composerMutatePreservingCenters(cfg, comp, () -> shape.type = t != null ? t : ShapeElement.Type.SQUARE);
-                              this.composerSave(cfg, comp);
-                           }
-                        )
-                     );
-                     boolean inferredUniformScale = Math.abs(shape.scaleX - shape.scaleY) < 0.001F;
-                     boolean uniformScale = this.composerShapeUniformScaleByKind.getOrDefault(this.composerSelectedKind, inferredUniformScale);
-                     String shapeScaleDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "shape-scale-axis");
-                     chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Uniform Scale", null,
-                        new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> uniformScale, v -> {
-                           this.composerShapeUniformScaleByKind.put(this.composerSelectedKind, v);
-                           this.composerStartDisclosureAnimation(shapeScaleDisclosureKey, !v);
-                           if (v) {
-                              this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleY = shape.scaleX);
-                              this.composerSave(cfg, comp);
-                           }
-                           this.init();
-                        })
-                     );
-                     chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Scale X", null,
-                        new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleX, v -> {
-                           float next = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
-                           this.composerMutatePreservingCenters(cfg, comp, () -> {
-                              shape.scaleX = next;
-                              if (uniformScale) {
-                                 shape.scaleY = next;
-                              }
-                           });
-                           this.composerSave(cfg, comp);
-                        }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
-                     );
-                     float shapeScaleProgress = this.composerDisclosureProgress(shapeScaleDisclosureKey, !uniformScale);
-                     if (!uniformScale || shapeScaleProgress > 0.001F) {
-                        int groupStart = chkH;
-                        this.composerBeginDisclosureGroup(shapeScaleDisclosureKey);
-                        chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Scale Y", null,
-                           new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleY, v -> {
-                              this.composerMutatePreservingCenters(cfg, comp, () -> {
-                                 shape.scaleY = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
-                              });
-                              this.composerSave(cfg, comp);
-                           }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
-                        );
-                        chkH = this.composerEndDisclosureGroup(shapeScaleDisclosureKey, groupStart, chkH, !uniformScale);
-                     }
-                     chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Rotate", null,
-                        new UiTextureButton(0, 0, 10, rowH, Component.literal("Rotate 90 degrees"), () -> ROTATE_ICON, 16, 2, () -> {
-                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.rotationDeg = ((shape.rotationDeg + 90) % 360 + 360) % 360);
-                           this.composerSave(cfg, comp);
-                        }).withAccentSquare()
-                     );
-                     chkH += 6;
-                     chkH = this.composerAddSectionHeader(chkH, "Fill");
-                     chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredFill, v -> {
-                           shape.coloredFill = v;
-                           this.composerColorPreviewAnimMs = System.currentTimeMillis();
-                           this.composerSave(cfg, comp);
-                           this.init();
-                        })
-                     );
-                     chkH = this.composerAddControlRow(
-                        chkH, rowH, rowGap, "Fill opacity", null,
-                        new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.fillOpacityPercent, v -> {
-                           shape.fillOpacityPercent = v;
-                           this.composerSave(cfg, comp);
-                        }, v -> Component.literal(v + "%"), 50)
-                     );
-                     chkH += 8;
-                     chkH = this.composerAddSectionHeader(chkH, "Outline");
-                     String shapeOutlineDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "shape-outline");
-                     chkH = this.composerAddLeadControlRow(
-                        chkH, rowH, rowGap, "Outline", null,
-                        new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.outlineEnabled, v -> {
-                           this.composerStartDisclosureAnimation(shapeOutlineDisclosureKey, v);
-                           this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineEnabled = v);
-                           this.composerSave(cfg, comp);
-                           this.init();
-                        })
-                     );
-                     float shapeOutlineProgress = this.composerDisclosureProgress(shapeOutlineDisclosureKey, shape.outlineEnabled);
-                     if (shape.outlineEnabled || shapeOutlineProgress > 0.001F) {
-                        int groupStart = chkH;
-                        this.composerBeginDisclosureGroup(shapeOutlineDisclosureKey);
-                        chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredOutline, v -> {
-                              shape.coloredOutline = v;
-                              this.composerColorPreviewAnimMs = System.currentTimeMillis();
-                              this.composerSave(cfg, comp);
-                              this.init();
-                           })
-                        );
-                        chkH = this.composerAddSectionHeader(chkH, "Outline options");
-                        chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Outline opacity", null,
-                           new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.outlineOpacityPercent, v -> {
-                              shape.outlineOpacityPercent = v;
-                              this.composerSave(cfg, comp);
-                           }, v -> Component.literal(v + "%"), 100)
-                        );
-                        chkH = this.composerAddControlRow(
-                           chkH, rowH, rowGap, "Outline Thickness", null,
-                           new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.outlineThicknessPercent, v -> {
-                              this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineThicknessPercent = v);
-                              this.composerSave(cfg, comp);
-                           }, v -> Component.literal(v + "%"), 50)
-                        );
-                        chkH = this.composerEndDisclosureGroup(shapeOutlineDisclosureKey, groupStart, chkH, shape.outlineEnabled);
-                     }
-                  }
-                  chkH = this.composerAddVisibilityRules(chkH, rowH, rowGap, cfg, comp, selected);
-                  }
+                  chkH = this.composerAddSelectedElementControls(chkH, rowH, rowGap, cfg, comp, selected);
                }
             }
 
@@ -6234,6 +5960,330 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          }
          : null;
       return this.composerAddControlRow(y, rowH, rowGap, "Waypoint Name", nameHint, waypointName);
+   }
+
+   private int composerAddSelectedElementControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, Object selected) {
+      ElementStyle style = this.composerStyle(selected);
+      this.composerPropsTitle = this.composerKindLabel(this.composerSelectedKind);
+      this.composerPropsTitleIcon = this.composerLayerIcon(this.composerSelectedKind);
+      this.composerPropsTitleX = this.composerPropsPanelX + 8;
+      this.composerPropsTitleY = y;
+      this.composerPropsTitleW = this.composerPropsPanelW - 16;
+      y += 42;
+      if (!this.composerIsVisible(comp, this.composerSelectedKind)) {
+         return this.composerAddDisabledLayerNotice(y, rowH, rowGap, cfg, comp, this.composerSelectedKind);
+      }
+
+      y = this.composerAddVisibleSelectedElementControls(y, rowH, rowGap, cfg, comp, selected, style);
+      return this.composerAddVisibilityRules(y, rowH, rowGap, cfg, comp, selected);
+   }
+
+   private int composerAddVisibleSelectedElementControls(
+      int y,
+      int rowH,
+      int rowGap,
+      ModConfig cfg,
+      LabelComposition comp,
+      Object selected,
+      ElementStyle style
+   ) {
+      if (!(selected instanceof ShapeElement)) {
+         y = this.composerAddNonShapeElementControls(y, rowH, rowGap, cfg, comp, selected, style);
+      }
+      if (selected instanceof ShapeElement shape) {
+         y = this.composerAddShapeElementControls(y, rowH, rowGap, cfg, comp, shape);
+      }
+      return y;
+   }
+
+   private int composerAddNonShapeElementControls(
+      int y,
+      int rowH,
+      int rowGap,
+      ModConfig cfg,
+      LabelComposition comp,
+      Object selected,
+      ElementStyle style
+   ) {
+      y = this.composerAddControlRow(
+         y,
+         rowH,
+         rowGap,
+         "Scale",
+         null,
+         new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> this.composerElementScale(selected), v -> {
+            this.composerMutatePreservingCenters(cfg, comp, () -> this.composerSetElementScale(selected, v));
+            this.composerSave(cfg, comp);
+         }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+      );
+      if (selected instanceof TextElement) {
+         y = this.composerAddTextElementControls(y, rowH, rowGap, cfg, comp, style);
+      }
+      if (selected instanceof IconElement icon) {
+         y = this.composerAddIconTextAndSourceControls(y, rowH, rowGap, cfg, comp, icon, style);
+      }
+      y = this.composerAddElementBackgroundControls(y, rowH, rowGap, cfg, comp, style);
+      y = this.composerAddElementOutlineControls(y, rowH, rowGap, cfg, comp, style);
+      if (!(selected instanceof TextElement) && !(selected instanceof IconElement)) {
+         y = this.composerAddNonTextElementTextControls(y, rowH, rowGap, cfg, comp, selected, style);
+      }
+      return y;
+   }
+
+   private int composerAddTextElementControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ElementStyle style) {
+      boolean detachedText = this.detachedStylistActive();
+      SettingsScreen.OffsetEditBox defaultText = new SettingsScreen.OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal(detachedText ? "Waypoint Name" : "Default Text"), 0)
+         .withUiChrome()
+         .withCompactChrome();
+      defaultText.setMaxLength(64);
+      defaultText.setBordered(false);
+      defaultText.setHint(Component.literal(detachedText ? "Waypoint" : "wWaypoint"));
+      defaultText.setValue(detachedText ? this.detachedWaypointName() : this.composerDefaultTextFieldValue(cfg));
+      defaultText.setCursorPosition(0);
+      defaultText.setHighlightPos(0);
+      defaultText.setResponder(v -> {
+         if (detachedText) {
+            this.setDetachedWaypointName(v);
+         } else {
+            this.composerDefaultTextDraft = sanitizeDefaultNameInput(v);
+            cfg.labelTextDefaultName = this.composerDefaultTextDraft;
+            this.composerSave(cfg, comp);
+         }
+      });
+      y = this.composerAddControlRow(y, rowH, rowGap, detachedText ? "Waypoint Name" : "Default Text", null, defaultText);
+      return this.composerAddTextShadowControl(y, rowH, rowGap, cfg, comp, style);
+   }
+
+   private int composerAddElementBackgroundControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ElementStyle style) {
+      y += 4;
+      y = this.composerAddSectionHeader(y, "Element options");
+      y += 4;
+      String backgroundDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "background");
+      y = this.composerAddLeadControlRow(
+         y, rowH, rowGap, "Background", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.backgroundEnabled, v -> {
+            this.composerStartDisclosureAnimation(backgroundDisclosureKey, v);
+            this.composerMutatePreservingCenters(cfg, comp, () -> style.backgroundEnabled = v);
+            this.composerSave(cfg, comp);
+            this.init();
+         })
+      );
+      float backgroundProgress = this.composerDisclosureProgress(backgroundDisclosureKey, style.backgroundEnabled);
+      if (style.backgroundEnabled || backgroundProgress > 0.001F) {
+         int groupStart = y;
+         this.composerBeginDisclosureGroup(backgroundDisclosureKey);
+         y = this.composerAddControlRow(
+            y, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredFill, v -> {
+               style.coloredFill = v;
+               this.composerColorPreviewAnimMs = System.currentTimeMillis();
+               this.composerSave(cfg, comp);
+               this.init();
+            })
+         );
+         y = this.composerAddControlRow(
+            y, rowH, rowGap, "BG Opacity", null, new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.opacityPercent, v -> {
+               style.opacityPercent = v;
+               this.composerSave(cfg, comp);
+            }, v -> Component.literal(v + "%"), 50)
+         );
+         y = this.composerAddControlRow(
+            y, rowH, rowGap, "Padding (%)", null, new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> style.paddingPercent, v -> {
+               this.composerMutatePreservingCenters(cfg, comp, () -> style.paddingPercent = v);
+               this.composerSave(cfg, comp);
+            }, v -> Component.literal(v + "%"), 10)
+         );
+         y = this.composerEndDisclosureGroup(backgroundDisclosureKey, groupStart, y, style.backgroundEnabled);
+      }
+      return y;
+   }
+
+   private int composerAddElementOutlineControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ElementStyle style) {
+      y += 8;
+      y = this.composerAddSectionHeader(y, "Outline");
+      String outlineDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "outline");
+      y = this.composerAddLeadControlRow(y, rowH, rowGap, "Outline", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.outlineEnabled, v -> {
+         this.composerStartDisclosureAnimation(outlineDisclosureKey, v);
+         this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineEnabled = v);
+         this.composerSave(cfg, comp);
+         this.init();
+      }));
+      float outlineProgress = this.composerDisclosureProgress(outlineDisclosureKey, style.outlineEnabled);
+      if (style.outlineEnabled || outlineProgress > 0.001F) {
+         int groupStart = y;
+         this.composerBeginDisclosureGroup(outlineDisclosureKey);
+         y = this.composerAddControlRow(y, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredOutline, v -> {
+            style.coloredOutline = v;
+            this.composerColorPreviewAnimMs = System.currentTimeMillis();
+            this.composerSave(cfg, comp);
+            this.init();
+         }));
+         y = this.composerAddControlRow(
+            y,
+            rowH,
+            rowGap,
+            "Outline Thickness",
+            null,
+            new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> Mth.clamp(style.outlineThicknessPercent, 0, 100), v -> {
+               this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineThicknessPercent = Mth.clamp(v, 0, 100));
+               this.composerSave(cfg, comp);
+            }, v -> Component.literal(v + "%"), 50)
+         );
+         y = this.composerEndDisclosureGroup(outlineDisclosureKey, groupStart, y, style.outlineEnabled);
+      }
+      return y;
+   }
+
+   private int composerAddNonTextElementTextControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, Object selected, ElementStyle style) {
+      y += 6;
+      y = this.composerAddSectionHeader(y, "Text");
+      y = this.composerAddTextShadowControl(y, rowH, rowGap, cfg, comp, style);
+      if (selected instanceof DistanceElement distance) {
+         y = this.composerAddControlRow(y, rowH, rowGap, "Shorten Distance", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> distance.shortenDistance, v -> {
+            distance.shortenDistance = v != null && v;
+            this.composerSave(cfg, comp);
+         }));
+      }
+      return y;
+   }
+
+   private int composerAddTextShadowControl(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ElementStyle style) {
+      return this.composerAddControlRow(y, rowH, rowGap, "Text Shadow", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
+         style.shadowEnabled = v;
+         if (v) {
+            style.shadowOpacityPercent = 70;
+         }
+         this.composerSave(cfg, comp);
+      }));
+   }
+
+   private int composerAddShapeElementControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ShapeElement shape) {
+      y = this.composerAddSectionHeader(y, "Shape");
+      y = this.composerAddControlRow(
+         y, rowH, rowGap, "Type", null,
+         new UiDropdown<>(
+            0, 0, 10, rowH,
+            List.of(ShapeElement.Type.SQUARE, ShapeElement.Type.CIRCLE, ShapeElement.Type.DIAMOND, ShapeElement.Type.TRIANGLE),
+            shape.type,
+            t -> switch (t) {
+               case SQUARE -> "Square";
+               case CIRCLE -> "Circle";
+               case DIAMOND -> "Diamond";
+               case TRIANGLE -> "Triangle";
+            },
+            t -> {
+               this.composerMutatePreservingCenters(cfg, comp, () -> shape.type = t != null ? t : ShapeElement.Type.SQUARE);
+               this.composerSave(cfg, comp);
+            }
+         )
+      );
+      boolean inferredUniformScale = Math.abs(shape.scaleX - shape.scaleY) < 0.001F;
+      boolean uniformScale = this.composerShapeUniformScaleByKind.getOrDefault(this.composerSelectedKind, inferredUniformScale);
+      String shapeScaleDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "shape-scale-axis");
+      y = this.composerAddControlRow(
+         y, rowH, rowGap, "Uniform Scale", null,
+         new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> uniformScale, v -> {
+            this.composerShapeUniformScaleByKind.put(this.composerSelectedKind, v);
+            this.composerStartDisclosureAnimation(shapeScaleDisclosureKey, !v);
+            if (v) {
+               this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleY = shape.scaleX);
+               this.composerSave(cfg, comp);
+            }
+            this.init();
+         })
+      );
+      y = this.composerAddControlRow(
+         y, rowH, rowGap, "Scale X", null,
+         new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleX, v -> {
+            float next = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
+            this.composerMutatePreservingCenters(cfg, comp, () -> {
+               shape.scaleX = next;
+               if (uniformScale) {
+                  shape.scaleY = next;
+               }
+            });
+            this.composerSave(cfg, comp);
+         }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+      );
+      float shapeScaleProgress = this.composerDisclosureProgress(shapeScaleDisclosureKey, !uniformScale);
+      if (!uniformScale || shapeScaleProgress > 0.001F) {
+         int groupStart = y;
+         this.composerBeginDisclosureGroup(shapeScaleDisclosureKey);
+         y = this.composerAddControlRow(
+            y, rowH, rowGap, "Scale Y", null,
+            new SettingsScreen.RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleY, v -> {
+               this.composerMutatePreservingCenters(cfg, comp, () -> {
+                  shape.scaleY = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
+               });
+               this.composerSave(cfg, comp);
+            }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
+         );
+         y = this.composerEndDisclosureGroup(shapeScaleDisclosureKey, groupStart, y, !uniformScale);
+      }
+      y = this.composerAddControlRow(
+         y, rowH, rowGap, "Rotate", null,
+         new UiTextureButton(0, 0, 10, rowH, Component.literal("Rotate 90 degrees"), () -> ROTATE_ICON, 16, 2, () -> {
+            this.composerMutatePreservingCenters(cfg, comp, () -> shape.rotationDeg = ((shape.rotationDeg + 90) % 360 + 360) % 360);
+            this.composerSave(cfg, comp);
+         }).withAccentSquare()
+      );
+      y += 6;
+      y = this.composerAddSectionHeader(y, "Fill");
+      y = this.composerAddControlRow(
+         y, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredFill, v -> {
+            shape.coloredFill = v;
+            this.composerColorPreviewAnimMs = System.currentTimeMillis();
+            this.composerSave(cfg, comp);
+            this.init();
+         })
+      );
+      y = this.composerAddControlRow(
+         y, rowH, rowGap, "Fill opacity", null,
+         new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.fillOpacityPercent, v -> {
+            shape.fillOpacityPercent = v;
+            this.composerSave(cfg, comp);
+         }, v -> Component.literal(v + "%"), 50)
+      );
+      y += 8;
+      y = this.composerAddSectionHeader(y, "Outline");
+      String shapeOutlineDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "shape-outline");
+      y = this.composerAddLeadControlRow(
+         y, rowH, rowGap, "Outline", null,
+         new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.outlineEnabled, v -> {
+            this.composerStartDisclosureAnimation(shapeOutlineDisclosureKey, v);
+            this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineEnabled = v);
+            this.composerSave(cfg, comp);
+            this.init();
+         })
+      );
+      float shapeOutlineProgress = this.composerDisclosureProgress(shapeOutlineDisclosureKey, shape.outlineEnabled);
+      if (shape.outlineEnabled || shapeOutlineProgress > 0.001F) {
+         int groupStart = y;
+         this.composerBeginDisclosureGroup(shapeOutlineDisclosureKey);
+         y = this.composerAddControlRow(
+            y, rowH, rowGap, "Use waypoint color", null, new SettingsScreen.ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredOutline, v -> {
+               shape.coloredOutline = v;
+               this.composerColorPreviewAnimMs = System.currentTimeMillis();
+               this.composerSave(cfg, comp);
+               this.init();
+            })
+         );
+         y = this.composerAddSectionHeader(y, "Outline options");
+         y = this.composerAddControlRow(
+            y, rowH, rowGap, "Outline opacity", null,
+            new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.outlineOpacityPercent, v -> {
+               shape.outlineOpacityPercent = v;
+               this.composerSave(cfg, comp);
+            }, v -> Component.literal(v + "%"), 100)
+         );
+         y = this.composerAddControlRow(
+            y, rowH, rowGap, "Outline Thickness", null,
+            new SettingsScreen.PercentSlider(0, 0, 10, rowH, () -> shape.outlineThicknessPercent, v -> {
+               this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineThicknessPercent = v);
+               this.composerSave(cfg, comp);
+            }, v -> Component.literal(v + "%"), 50)
+         );
+         y = this.composerEndDisclosureGroup(shapeOutlineDisclosureKey, groupStart, y, shape.outlineEnabled);
+      }
+      return y;
    }
 
    private int composerAddSpecialStylistPropertyControls(int y, int rowH, int rowGap) {

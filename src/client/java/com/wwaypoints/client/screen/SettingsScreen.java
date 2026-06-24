@@ -1445,23 +1445,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
       float animT = 1.0F;
       boolean animPosePushed = false;
-      boolean screenOpenPosePushed = false;
-      if (UiAnimations.all() && !this.detachedStylistActive()) {
-         UiAnimations.OpenProfile openProfile = UiAnimations.allOpenProfile();
-         float openT = UiAnimations.progress(this.screenOpenAnimStartMs, openProfile.durationMs());
-         if (openT < 1.0F) {
-            float e = UiAnimations.ease(openT, openProfile.curve());
-            float scale = openProfile.startScale() + (1.0F - openProfile.startScale()) * e + openProfile.overshoot() * (float)Math.sin(e * Math.PI);
-            float settleY = (1.0F - e) * openProfile.slideUpPx();
-            float cx = this.frameLeft + Math.max(1, this.frameRight - this.frameLeft) / 2.0F;
-            float cy = this.frameTop + Math.max(1, this.frameBottom - this.frameTop) / 2.0F;
-            guiGraphics.pose().pushMatrix();
-            guiGraphics.pose().translate(cx, cy + settleY);
-            guiGraphics.pose().scale(scale, scale);
-            guiGraphics.pose().translate(-cx, -cy);
-            screenOpenPosePushed = true;
-         }
-      }
+      boolean screenOpenPosePushed = this.pushScreenOpenAnimationPose(guiGraphics);
       if (this.modeAnimActive && UiAnimations.enabled()) {
          long elapsed = System.currentTimeMillis() - this.modeAnimStartMs;
          animT = Math.max(0.0F, Math.min(1.0F, (float)elapsed / 280.0F));
@@ -1491,38 +1475,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
 
       if (windowedMode || this.modeAnimActive) {
-         int wfx0 = this.frameLeft;
-         int wfy0 = this.frameTop;
-         int wfx1 = this.frameRight;
-         int wfy1 = this.frameBottom;
-         guiGraphics.fill(wfx0 - 4, wfy0 - 4, wfx1 + 4, wfy1 + 4, 1426063360);
-         guiGraphics.fill(wfx0, wfy0, wfx1, wfy1, -1341124592);
+         this.renderWindowFrame(guiGraphics);
       }
 
       if (this.detachedStylistActive()) {
-         boolean stylistAnim = this.stylistOpenAnimationActive();
-         if (stylistAnim) {
-            float t = this.stylistOpenAnimationProgress();
-            this.renderStylistOpenAnimationBackdrop(guiGraphics, t);
-            this.pushStylistOpenAnimationPose(guiGraphics, t);
-         }
-         this.renderDetachedStylistShell(guiGraphics, mx, my, delta);
-         if (stylistAnim) {
-            guiGraphics.pose().popMatrix();
-            this.renderStylistOpenAnimationForeground(guiGraphics, this.stylistOpenAnimationProgress());
-         }
-         this.renderFocusOutlines(guiGraphics, mx, my);
-         this.updatePointerCursor(mx, my);
-         UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
-         if (animPosePushed) {
-            guiGraphics.pose().popMatrix();
-         }
-         if (screenOpenPosePushed) {
-            guiGraphics.pose().popMatrix();
-         }
-
-         guiGraphics.pose().popMatrix();
-         this.renderTooltips(guiGraphics, mx, my, mouseX, mouseY);
+         this.renderDetachedStylist(guiGraphics, mx, my, mouseX, mouseY, delta, animPosePushed, screenOpenPosePushed);
          return;
       }
 
@@ -1530,80 +1487,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int sidebarX1 = this.sidebarRight + 6;
       int panelX0 = this.panelLeft - 6;
       int panelX1 = this.panelRight + 6;
-      int y0 = this.panelTop - 6;
-      int y1 = this.panelBottom;
-      guiGraphics.fill(sidebarX0, y0, sidebarX1, y1, -1341124592);
-      guiGraphics.renderOutline(sidebarX0, y0, sidebarX1 - sidebarX0, y1 - y0, 822083583);
-      guiGraphics.fill(sidebarX0, y0, sidebarX1, y0 + 24, -2145378272);
-      guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
-      guiGraphics.renderOutline(panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
-      guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
-      guiGraphics.drawCenteredString(this.font, Component.literal("wWaypoints"), this.sidebarLeft + this.sidebarWidth / 2, this.panelTop + 2, -1381654);
-      this.renderSearchBoxChrome(guiGraphics);
-      this.tickPillIndicators();
-      SettingsScreen.Page activeSidebar = sidebarOf(this.page);
-      int sidebarTargetIdx = -1;
-      if (this.pillPressGroup == SettingsScreen.PillGroup.SIDEBAR && this.pillPressHoverIdx >= 0 && this.pillPressHoverIdx < this.sidebarRows.size()) {
-         sidebarTargetIdx = this.pillPressHoverIdx;
-      } else if (!this.isSearchActive()) {
-         for (int i = 0; i < this.sidebarRows.size(); i++) {
-            if (this.sidebarRows.get(i).page == activeSidebar) {
-               sidebarTargetIdx = i;
-               break;
-            }
-         }
-      }
-
-      if (sidebarTargetIdx >= 0) {
-         SettingsScreen.SidebarRow tr = this.sidebarRows.get(sidebarTargetIdx);
-         this.sidebarIndicator.setTarget(tr.x + 4, tr.y + 1, tr.x + tr.w - 4, tr.y + tr.h - 1);
-      } else {
-         this.sidebarIndicator.reset();
-      }
-
-      boolean haveSidebarInd = sidebarTargetIdx >= 0 && this.sidebarIndicator.initialized;
-      if (haveSidebarInd) {
-         int ix0 = Math.round(this.sidebarIndicator.x0);
-         int iy0 = Math.round(this.sidebarIndicator.y0);
-         int ix1 = Math.round(this.sidebarIndicator.x1);
-         int iy1 = Math.round(this.sidebarIndicator.y1);
-         fillRounded(guiGraphics, ix0, iy0, ix1, iy1, -14009771);
-         outlineRounded(guiGraphics, ix0, iy0, ix1, iy1, -11756801);
-      }
-
-      boolean pressingSidebar = this.pillPressGroup == SettingsScreen.PillGroup.SIDEBAR;
-
-      for (SettingsScreen.SidebarRow row : this.sidebarRows) {
-         int pillX0 = row.x + 4;
-         int pillX1 = row.x + row.w - 4;
-         int pillY0 = row.y + 1;
-         int pillY1 = row.y + row.h - 1;
-         float tOverlap = haveSidebarInd
-            ? pillOverlapT(
-               pillX0, pillY0, pillX1, pillY1, this.sidebarIndicator.x0, this.sidebarIndicator.y0, this.sidebarIndicator.x1, this.sidebarIndicator.y1
-            )
-            : 0.0F;
-         boolean hovered = mx >= row.x && mx <= row.x + row.w && my >= row.y && my <= row.y + row.h;
-         if (!pressingSidebar && hovered && tOverlap < 0.1F) {
-            fillRounded(guiGraphics, pillX0, pillY0, pillX1, pillY1, 536870911);
-         }
-
-         String label = sidebarLabelFor(row.page);
-         int color = argbLerp(-4208688, -1381654, tOverlap);
-         Identifier navIcon = sidebarIconFor(row.page);
-         int labelX = row.x + 12;
-         if (navIcon != null) {
-            int iconY = row.y + (row.h - 16) / 2;
-            int iconTint = argbLerp(0xFF8A93A0, ACCENT, tOverlap);
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, navIcon, labelX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, iconTint);
-            labelX += 22;
-         }
-         guiGraphics.drawString(this.font, Component.literal(label), labelX, row.y + (row.h - 8) / 2, color, false);
-      }
-
-      this.renderTabStrip(guiGraphics, mx, my, this.tabStripRows, true);
-      this.renderTabStrip(guiGraphics, mx, my, this.secondaryTabStripRows, false);
-      this.applyContentScroll();
+      this.renderSettingsShell(guiGraphics, sidebarX0, sidebarX1, panelX0, panelX1);
+      this.renderSettingsNavigation(guiGraphics, mx, my);
 
       for (GuiEventListener child : this.children()) {
          if (!(child instanceof AbstractWidget w && (this.contentBaseY.containsKey(w) || this.composerPropsScrollWidgets.contains(w))) && child instanceof Renderable r) {
@@ -1682,15 +1567,156 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.renderFocusOutlines(guiGraphics, mx, my);
       this.updatePointerCursor(mx, my);
       UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
+      this.popRenderAnimationPoses(guiGraphics, animPosePushed, screenOpenPosePushed);
+
+      guiGraphics.pose().popMatrix();
+      this.renderTooltips(guiGraphics, mx, my, mouseX, mouseY);
+   }
+
+   private boolean pushScreenOpenAnimationPose(GuiGraphics guiGraphics) {
+      if (!UiAnimations.all() || this.detachedStylistActive()) {
+         return false;
+      }
+      UiAnimations.OpenProfile openProfile = UiAnimations.allOpenProfile();
+      float openT = UiAnimations.progress(this.screenOpenAnimStartMs, openProfile.durationMs());
+      if (openT >= 1.0F) {
+         return false;
+      }
+      float e = UiAnimations.ease(openT, openProfile.curve());
+      float scale = openProfile.startScale() + (1.0F - openProfile.startScale()) * e + openProfile.overshoot() * (float)Math.sin(e * Math.PI);
+      float settleY = (1.0F - e) * openProfile.slideUpPx();
+      float cx = this.frameLeft + Math.max(1, this.frameRight - this.frameLeft) / 2.0F;
+      float cy = this.frameTop + Math.max(1, this.frameBottom - this.frameTop) / 2.0F;
+      guiGraphics.pose().pushMatrix();
+      guiGraphics.pose().translate(cx, cy + settleY);
+      guiGraphics.pose().scale(scale, scale);
+      guiGraphics.pose().translate(-cx, -cy);
+      return true;
+   }
+
+   private void renderSettingsShell(GuiGraphics guiGraphics, int sidebarX0, int sidebarX1, int panelX0, int panelX1) {
+      int y0 = this.panelTop - 6;
+      int y1 = this.panelBottom;
+      guiGraphics.fill(sidebarX0, y0, sidebarX1, y1, -1341124592);
+      guiGraphics.renderOutline(sidebarX0, y0, sidebarX1 - sidebarX0, y1 - y0, 822083583);
+      guiGraphics.fill(sidebarX0, y0, sidebarX1, y0 + 24, -2145378272);
+      guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
+      guiGraphics.renderOutline(panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
+      guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
+      guiGraphics.drawCenteredString(this.font, Component.literal("wWaypoints"), this.sidebarLeft + this.sidebarWidth / 2, this.panelTop + 2, -1381654);
+      this.renderSearchBoxChrome(guiGraphics);
+   }
+
+   private void renderWindowFrame(GuiGraphics guiGraphics) {
+      int wfx0 = this.frameLeft;
+      int wfy0 = this.frameTop;
+      int wfx1 = this.frameRight;
+      int wfy1 = this.frameBottom;
+      guiGraphics.fill(wfx0 - 4, wfy0 - 4, wfx1 + 4, wfy1 + 4, 1426063360);
+      guiGraphics.fill(wfx0, wfy0, wfx1, wfy1, -1341124592);
+   }
+
+   private void renderSettingsNavigation(GuiGraphics guiGraphics, int mx, int my) {
+      this.tickPillIndicators();
+      SettingsScreen.Page activeSidebar = sidebarOf(this.page);
+      int sidebarTargetIdx = -1;
+      if (this.pillPressGroup == SettingsScreen.PillGroup.SIDEBAR && this.pillPressHoverIdx >= 0 && this.pillPressHoverIdx < this.sidebarRows.size()) {
+         sidebarTargetIdx = this.pillPressHoverIdx;
+      } else if (!this.isSearchActive()) {
+         for (int i = 0; i < this.sidebarRows.size(); i++) {
+            if (this.sidebarRows.get(i).page == activeSidebar) {
+               sidebarTargetIdx = i;
+               break;
+            }
+         }
+      }
+      if (sidebarTargetIdx >= 0) {
+         SettingsScreen.SidebarRow tr = this.sidebarRows.get(sidebarTargetIdx);
+         this.sidebarIndicator.setTarget(tr.x + 4, tr.y + 1, tr.x + tr.w - 4, tr.y + tr.h - 1);
+      } else {
+         this.sidebarIndicator.reset();
+      }
+      boolean haveSidebarInd = sidebarTargetIdx >= 0 && this.sidebarIndicator.initialized;
+      if (haveSidebarInd) {
+         int ix0 = Math.round(this.sidebarIndicator.x0);
+         int iy0 = Math.round(this.sidebarIndicator.y0);
+         int ix1 = Math.round(this.sidebarIndicator.x1);
+         int iy1 = Math.round(this.sidebarIndicator.y1);
+         fillRounded(guiGraphics, ix0, iy0, ix1, iy1, -14009771);
+         outlineRounded(guiGraphics, ix0, iy0, ix1, iy1, -11756801);
+      }
+      this.renderSidebarRows(guiGraphics, mx, my, haveSidebarInd);
+      this.renderTabStrip(guiGraphics, mx, my, this.tabStripRows, true);
+      this.renderTabStrip(guiGraphics, mx, my, this.secondaryTabStripRows, false);
+      this.applyContentScroll();
+   }
+
+   private void renderSidebarRows(GuiGraphics guiGraphics, int mx, int my, boolean haveSidebarInd) {
+      boolean pressingSidebar = this.pillPressGroup == SettingsScreen.PillGroup.SIDEBAR;
+      for (SettingsScreen.SidebarRow row : this.sidebarRows) {
+         int pillX0 = row.x + 4;
+         int pillX1 = row.x + row.w - 4;
+         int pillY0 = row.y + 1;
+         int pillY1 = row.y + row.h - 1;
+         float tOverlap = haveSidebarInd
+            ? pillOverlapT(
+               pillX0, pillY0, pillX1, pillY1, this.sidebarIndicator.x0, this.sidebarIndicator.y0, this.sidebarIndicator.x1, this.sidebarIndicator.y1
+            )
+            : 0.0F;
+         boolean hovered = mx >= row.x && mx <= row.x + row.w && my >= row.y && my <= row.y + row.h;
+         if (!pressingSidebar && hovered && tOverlap < 0.1F) {
+            fillRounded(guiGraphics, pillX0, pillY0, pillX1, pillY1, 536870911);
+         }
+         String label = sidebarLabelFor(row.page);
+         int color = argbLerp(-4208688, -1381654, tOverlap);
+         Identifier navIcon = sidebarIconFor(row.page);
+         int labelX = row.x + 12;
+         if (navIcon != null) {
+            int iconY = row.y + (row.h - 16) / 2;
+            int iconTint = argbLerp(0xFF8A93A0, ACCENT, tOverlap);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, navIcon, labelX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, iconTint);
+            labelX += 22;
+         }
+         guiGraphics.drawString(this.font, Component.literal(label), labelX, row.y + (row.h - 8) / 2, color, false);
+      }
+   }
+
+   private void renderDetachedStylist(
+      GuiGraphics guiGraphics,
+      int mx,
+      int my,
+      int rawMouseX,
+      int rawMouseY,
+      float delta,
+      boolean animPosePushed,
+      boolean screenOpenPosePushed
+   ) {
+      boolean stylistAnim = this.stylistOpenAnimationActive();
+      if (stylistAnim) {
+         float t = this.stylistOpenAnimationProgress();
+         this.renderStylistOpenAnimationBackdrop(guiGraphics, t);
+         this.pushStylistOpenAnimationPose(guiGraphics, t);
+      }
+      this.renderDetachedStylistShell(guiGraphics, mx, my, delta);
+      if (stylistAnim) {
+         guiGraphics.pose().popMatrix();
+         this.renderStylistOpenAnimationForeground(guiGraphics, this.stylistOpenAnimationProgress());
+      }
+      this.renderFocusOutlines(guiGraphics, mx, my);
+      this.updatePointerCursor(mx, my);
+      UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
+      this.popRenderAnimationPoses(guiGraphics, animPosePushed, screenOpenPosePushed);
+      guiGraphics.pose().popMatrix();
+      this.renderTooltips(guiGraphics, mx, my, rawMouseX, rawMouseY);
+   }
+
+   private void popRenderAnimationPoses(GuiGraphics guiGraphics, boolean animPosePushed, boolean screenOpenPosePushed) {
       if (animPosePushed) {
          guiGraphics.pose().popMatrix();
       }
       if (screenOpenPosePushed) {
          guiGraphics.pose().popMatrix();
       }
-
-      guiGraphics.pose().popMatrix();
-      this.renderTooltips(guiGraphics, mx, my, mouseX, mouseY);
    }
 
    private void renderDetachedStylistShell(GuiGraphics guiGraphics, int mx, int my, float delta) {

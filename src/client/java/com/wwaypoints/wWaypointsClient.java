@@ -13,6 +13,7 @@ import com.wwaypoints.client.ConfigStorage;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.WaypointTemplates;
+import com.wwaypoints.client.WaylandCursorRecoveryService;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.KeyInputService;
@@ -101,7 +102,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static KeyMapping hideWaypointsKey;
 	private static KeyMapping clearUnlockedKey;
 	private static KeyMapping signGuiPopupToggleKey;
-	private static int pendingWaylandCursorRegrabTicks;
 	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "wwaypoints"));
 	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
 	
@@ -185,48 +185,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static void scheduleWaylandCursorRegrab(Minecraft client) {
-		if (client == null || !isLinuxWaylandSession()) {
-			return;
-		}
-		pendingWaylandCursorRegrabTicks = Math.max(pendingWaylandCursorRegrabTicks, 1);
-	}
-
-	private static void tickWaylandCursorRegrab(Minecraft client) {
-		if (pendingWaylandCursorRegrabTicks <= 0) {
-			return;
-		}
-		if (client == null || !isLinuxWaylandSession()) {
-			pendingWaylandCursorRegrabTicks = 0;
-			return;
-		}
-		if (client.screen != null || client.player == null || client.level == null) {
-			pendingWaylandCursorRegrabTicks = 0;
-			return;
-		}
-		pendingWaylandCursorRegrabTicks--;
-		if (pendingWaylandCursorRegrabTicks > 0) {
-			return;
-		}
-		try {
-			client.mouseHandler.grabMouse();
-		} catch (Throwable t) {
-			LOGGER.warn("Failed to re-grab mouse after closing wWaypoints screen", t);
-		}
-	}
-
-	private static boolean isLinuxWaylandSession() {
-		String osName = System.getProperty("os.name", "");
-		if (osName == null || !osName.toLowerCase(java.util.Locale.ROOT).contains("linux")) {
-			return false;
-		}
-		try {
-			return GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_WAYLAND;
-		} catch (Throwable ignored) {
-		}
-		String sessionType = System.getenv("XDG_SESSION_TYPE");
-		String waylandDisplay = System.getenv("WAYLAND_DISPLAY");
-		return (sessionType != null && sessionType.equalsIgnoreCase("wayland"))
-			|| (waylandDisplay != null && !waylandDisplay.isBlank());
+		WaylandCursorRecoveryService.schedule(client);
 	}
 
 	public static int pickNewWaypointColor(Waypoint.Type type) {
@@ -554,7 +513,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void tickClient(Minecraft client) {
-		tickWaylandCursorRegrab(client);
+		WaylandCursorRecoveryService.tick(client);
 		tickWorldContext(client);
 		tickServerTransferDetection(client);
 		tickAutoSupplyDrops(client);

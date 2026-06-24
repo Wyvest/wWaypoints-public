@@ -61,7 +61,6 @@ import javax.swing.JFileChooser;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-// net.minecraft.client.Options unused
 import net.minecraft.client.input.KeyEvent;
 // MouseButtonEvent - used fully qualified
 import net.minecraft.ChatFormatting;
@@ -246,70 +245,7 @@ final class RangedFloatSlider extends AbstractSliderButton {
          }
          return true;
       }
-      if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
-         Minecraft mc = Minecraft.getInstance();
-         if (mc == null) {
-            return true;
-         } else {
-            Screen parent = mc.screen;
-            float got = this.getter != null ? this.getter.get() : Float.NaN;
-            String initial = Float.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
-            String def = Float.isFinite(this.defaultValue) ? String.format(Locale.ROOT, "%.3f", this.defaultValue) : "";
-            mc.setScreen(
-               new NumericInputScreen(
-                  parent,
-                  Component.literal("Set Value"),
-                  Component.literal("Value"),
-                  initial,
-                  def,
-                  false,
-                  NumericInputScreen.floatFilter(),
-                  this.allowTypedOutsideRange ? null : s -> {
-                     try {
-                        float v = Float.parseFloat(s);
-                        if (!Float.isFinite(v)) {
-                           return "Invalid number.";
-                        } else {
-                           return !(v < this.min) && !(v > this.max) ? null : "Value outside allowed range.";
-                        }
-                     } catch (NumberFormatException var3x) {
-                        return "Invalid number.";
-                     }
-                  },
-                  s -> {
-                     try {
-                        float v = Float.parseFloat(s);
-                        if (!Float.isFinite(v)) {
-                           return "Invalid number.";
-                        } else {
-                           SettingsScreen.composerBeginUndoTransactionForActiveScreen();
-                           float next;
-                           if (this.allowTypedOutsideRange) {
-                              next = v;
-                           } else {
-                              float stepped = this.step <= 0.0F ? v : Math.round(v / this.step) * this.step;
-                              next = Mth.clamp(stepped, this.min, this.max);
-                           }
-
-                           if (this.setter != null) {
-                              this.setter.accept(next);
-                           }
-
-                           this.updateMessage();
-                           this.animValue = this.value;
-                           SettingsScreen.composerEndUndoTransactionForActiveScreen();
-                           return null;
-                        }
-                     } catch (NumberFormatException var6x) {
-                        SettingsScreen.composerEndUndoTransactionForActiveScreen();
-                        return "Invalid number.";
-                     }
-                  }
-               )
-            );
-            return true;
-         }
-      } else if (event != null
+      if (event != null
          && this.active
          && this.visible
          && event.button() == 0

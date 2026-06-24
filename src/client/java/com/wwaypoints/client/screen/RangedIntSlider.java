@@ -61,7 +61,6 @@ import javax.swing.JFileChooser;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-// net.minecraft.client.Options unused
 import net.minecraft.client.input.KeyEvent;
 // MouseButtonEvent - used fully qualified
 import net.minecraft.ChatFormatting;
@@ -216,40 +215,7 @@ final class RangedIntSlider extends AbstractSliderButton {
          }
          return true;
       }
-      if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
-         Minecraft mc = Minecraft.getInstance();
-         if (mc == null) {
-            return true;
-         } else {
-            Screen parent = mc.screen;
-            int initial = this.getter != null ? this.getter.getAsInt() : 0;
-            mc.setScreen(
-               new NumericInputScreen(
-                  parent,
-                  Component.literal("Set Value"),
-                  Component.literal("Value"),
-                  Integer.toString(Math.max(0, initial)),
-                  Integer.toString(this.defaultValue),
-                  NumericInputScreen.intFilter(),
-                  s -> {
-                     try {
-                        int v = Integer.parseInt(s);
-                        v = Math.max(0, Math.min(100000, v));
-                        if (this.setter != null) {
-                           this.setter.accept(v);
-                        }
-
-                        this.updateMessage();
-                        return null;
-                     } catch (NumberFormatException var3x) {
-                        return "Invalid number.";
-                     }
-                  }
-               )
-            );
-            return true;
-         }
-      } else if (event != null
+      if (event != null
          && this.active
          && this.visible
          && event.button() == 0

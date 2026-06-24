@@ -61,7 +61,6 @@ import javax.swing.JFileChooser;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-// net.minecraft.client.Options unused
 import net.minecraft.client.input.KeyEvent;
 // MouseButtonEvent - used fully qualified
 import net.minecraft.ChatFormatting;
@@ -212,61 +211,7 @@ final class DefaultPercentSlider extends AbstractSliderButton {
          }
          return true;
       }
-      if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
-         Minecraft mc = Minecraft.getInstance();
-         if (mc == null) {
-            return true;
-         } else {
-            Screen parent = mc.screen;
-            int initialPct = this.shownPercent();
-            int defaultPct = this.shownDefaultPercent();
-            mc.setScreen(
-               new NumericInputScreen(
-                  parent,
-                  Component.literal("Set Value"),
-                  Component.literal("Percent"),
-                  Integer.toString(initialPct),
-                  Integer.toString(defaultPct),
-                  true,
-                  NumericInputScreen.intFilter(),
-                  s -> {
-                     if (s != null && !s.isBlank()) {
-                        try {
-                           int v = Integer.parseInt(s);
-                           return v >= 0 && v <= 100 ? null : "Value outside allowed range (0-100).";
-                        } catch (NumberFormatException var2) {
-                           return "Invalid number.";
-                        }
-                     } else {
-                        return null;
-                     }
-                  },
-                  s -> {
-                     if (s != null && !s.isBlank()) {
-                        try {
-                           int v = Integer.parseInt(s);
-                           v = UiSliderUtil.clampPercent(v);
-                           if (this.setter != null) {
-                              this.setter.accept(v);
-                           }
-
-                           this.value = v / 100.0;
-                           this.animValue = this.value;
-                           this.updateMessage();
-                           return null;
-                        } catch (NumberFormatException var3x) {
-                           return "Invalid number.";
-                        }
-                     } else {
-                        this.resetToDefault();
-                        return null;
-                     }
-                  }
-               )
-            );
-            return true;
-         }
-      } else if (event != null
+      if (event != null
          && this.active
          && this.visible
          && event.button() == 0

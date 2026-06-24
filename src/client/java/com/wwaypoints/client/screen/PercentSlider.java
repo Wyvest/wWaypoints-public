@@ -99,48 +99,7 @@ final class PercentSlider extends AbstractSliderButton {
          }
          return true;
       }
-      if (false && event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
-         Minecraft mc = Minecraft.getInstance();
-         if (mc == null) {
-            return true;
-         } else {
-            Screen parent = mc.screen;
-            int initialPct = UiSliderUtil.clampPercent((int)Math.round(this.value * 100.0));
-            int defaultPct = Double.isFinite(this.defaultValue01) ? UiSliderUtil.clampPercent((int)Math.round(this.defaultValue01 * 100.0)) : initialPct;
-            mc.setScreen(
-               new NumericInputScreen(
-                  parent,
-                  Component.literal("Set Value"),
-                  Component.literal("Percent"),
-                  Integer.toString(initialPct),
-                  Integer.toString(defaultPct),
-                  false,
-                  NumericInputScreen.intFilter(),
-                  s -> {
-                     try {
-                        int v = Integer.parseInt(s);
-                        return v >= 0 && v <= 100 ? null : "Value outside allowed range (0-100).";
-                     } catch (NumberFormatException var2) {
-                        return "Invalid number.";
-                     }
-                  },
-                  s -> {
-                     try {
-                        int v = Integer.parseInt(s);
-                        v = UiSliderUtil.clampPercent(v);
-                        this.value = v / 100.0;
-                        this.applyValue();
-                        this.updateMessage();
-                        return null;
-                     } catch (NumberFormatException var3x) {
-                        return "Invalid number.";
-                     }
-                  }
-               )
-            );
-            return true;
-         }
-      } else if (event != null
+      if (event != null
          && this.active
          && this.visible
          && event.button() == 0

@@ -52,7 +52,6 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-// net.minecraft.client.Options unused
 import net.minecraft.client.input.KeyEvent;
 // MouseButtonEvent - used fully qualified
 import net.minecraft.ChatFormatting;

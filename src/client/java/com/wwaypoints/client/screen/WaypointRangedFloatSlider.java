@@ -206,17 +206,17 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 		animValue = Mth.lerp(speed, animValue, value);
 		if (inlineEditing) {
 			animValue = value;
-			WaypointListScreen.renderUiSliderInlineEdit(
+			renderUiSliderInlineEdit(
 				guiGraphics, getX(), getY(), getWidth(), getHeight(),
 				inlineText, inlineCaret, inlineSelectionAll, active, value, defaultValue01
 			);
 		} else if (embeddedRow) {
-			WaypointListScreen.renderUiSliderContents(
+			renderUiSliderContents(
 				guiGraphics, getX(), getY(), getWidth(), getHeight(),
 				animValue, defaultValue01, getMessage(), active, isHovered
 			);
 		} else {
-			WaypointListScreen.renderUiSlider(
+			renderUiSlider(
 				guiGraphics, getX(), getY(), getWidth(), getHeight(),
 				animValue, defaultValue01, getMessage(), active, isHovered
 			);
@@ -303,7 +303,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 		}
 		if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
 			inlineSelectionAll = false;
-			inlineCaret = WaypointListScreen.moveInlineCaret(inlineText, inlineCaret, key);
+			inlineCaret = moveInlineCaret(inlineText, inlineCaret, key);
 			return true;
 		}
 		if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
@@ -318,7 +318,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 			deleteInlineCharacter(false);
 			return true;
 		}
-		String text = WaypointListScreen.inlineNumberKeyText(key, true, allowTypedOutsideRange || min < 0.0f);
+		String text = inlineNumberKeyText(key, true, allowTypedOutsideRange || min < 0.0f);
 		if (text != null) {
 			insertInlineText(text);
 		}
@@ -373,6 +373,135 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 	private float clamp(Float value) {
 		float candidate = value != null ? value : min;
 		return Math.max(min, Math.min(max, candidate));
+	}
+
+	private static void renderUiSlider(
+		GuiGraphics guiGraphics,
+		int x,
+		int y,
+		int width,
+		int height,
+		double value,
+		double defaultValue01,
+		Component message,
+		boolean active,
+		boolean hovered
+	) {
+		UiStyle.drawRowBackground(guiGraphics, x, y, width, height, hovered, false, active);
+		renderUiSliderContents(guiGraphics, x, y, width, height, value, defaultValue01, message, active, hovered);
+	}
+
+	private static void renderUiSliderContents(
+		GuiGraphics guiGraphics,
+		int x,
+		int y,
+		int width,
+		int height,
+		double value,
+		double defaultValue01,
+		Component message,
+		boolean active,
+		boolean hovered
+	) {
+		int padding = 10;
+		int trackHeight = 3;
+		int trackStart = x + padding;
+		int trackEnd = x + width - padding;
+		int trackY = y + height - 7;
+		guiGraphics.fill(trackStart, trackY, trackEnd, trackY + trackHeight, active ? 0x30FFFFFF : 0x14FFFFFF);
+
+		int knobWidth = 6;
+		int knobHeight = 7;
+		int knobHalf = knobWidth / 2;
+		int centerMin = trackStart + knobHalf;
+		int centerMax = trackEnd - knobHalf;
+		int centerX = (int) Math.round(Mth.lerp(Mth.clamp(value, 0.0, 1.0), centerMin, Math.max(centerMin, centerMax)));
+
+		if (Double.isFinite(defaultValue01)) {
+			int notchX = (int) Math.round(Mth.lerp(Mth.clamp(defaultValue01, 0.0, 1.0), centerMin, Math.max(centerMin, centerMax)));
+			guiGraphics.fill(notchX, trackY - 4, notchX + 1, trackY + trackHeight + 4, active ? 0x80FFFFFF : 0x40FFFFFF);
+		}
+
+		int knobX = centerX - knobHalf;
+		int knobY = trackY - 2;
+		int fillX = knobX + knobWidth / 2;
+		if (fillX > trackStart) {
+			guiGraphics.fill(trackStart, trackY, Math.min(fillX, trackEnd), trackY + trackHeight, active ? UiTheme.ACCENT : 0x204C9AFF);
+		}
+
+		int knobColor = !active ? 0x40FFFFFF : hovered ? 0xFF69B0FF : UiTheme.ACCENT;
+		guiGraphics.fill(knobX, knobY, knobX + knobWidth, knobY + knobHeight, knobColor);
+		guiGraphics.renderOutline(knobX, knobY, knobWidth, knobHeight, active ? 0x60FFFFFF : 0x20FFFFFF);
+
+		if (message != null) {
+			var font = Minecraft.getInstance().font;
+			guiGraphics.drawCenteredString(font, message, x + width / 2, y + 4, active ? UiTheme.TEXT : 0xFF6C7A8B);
+		}
+	}
+
+	private static void renderUiSliderInlineEdit(
+		GuiGraphics guiGraphics,
+		int x,
+		int y,
+		int width,
+		int height,
+		String value,
+		int caret,
+		boolean selectionAll,
+		boolean active,
+		double sliderValue,
+		double defaultValue01
+	) {
+		renderUiSliderContents(guiGraphics, x, y, width, height, sliderValue, defaultValue01, null, false, false);
+		var font = Minecraft.getInstance().font;
+		String raw = value != null ? value : "";
+		int boxWidth = Mth.clamp(font.width(raw) + 12, 38, Math.max(38, width - 32));
+		int boxHeight = Math.max(14, Math.min(16, height - 8));
+		int boxX = x + Math.max(0, (width - boxWidth) / 2);
+		int boxY = y + 2;
+		guiGraphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, active ? 0xB0101010 : 0x70101010);
+		guiGraphics.renderOutline(boxX, boxY, boxWidth, boxHeight, active ? 0xCC69B0FF : 0x60708090);
+		int textX = boxX + Math.max(3, (boxWidth - font.width(raw)) / 2);
+		int textY = boxY + Math.max(0, (boxHeight - font.lineHeight) / 2);
+		if (selectionAll && !raw.isEmpty()) {
+			int selectionWidth = Math.min(boxWidth - 10, font.width(raw));
+			guiGraphics.fill(textX - 1, textY - 1, textX + selectionWidth + 1, textY + font.lineHeight, 0x904C8FD8);
+		}
+		guiGraphics.drawString(font, Component.literal(raw), textX, textY, active ? 0xFFFFFFFF : 0xFFB8C4D0, false);
+		if ((System.currentTimeMillis() / 450L) % 2L == 0L && !selectionAll) {
+			int clampedCaret = Mth.clamp(caret, 0, raw.length());
+			int caretX = textX + font.width(raw.substring(0, clampedCaret));
+			if (clampedCaret < raw.length()) {
+				guiGraphics.fill(caretX, textY - 1, caretX + 1, textY + font.lineHeight, 0xFFFFFFFF);
+			} else {
+				guiGraphics.fill(caretX, textY + font.lineHeight, caretX + Math.max(4, font.width("_")), textY + font.lineHeight + 1, 0xFFFFFFFF);
+			}
+		}
+	}
+
+	private static int moveInlineCaret(String value, int caret, int key) {
+		int length = value != null ? value.length() : 0;
+		if (key == GLFW.GLFW_KEY_HOME) return 0;
+		if (key == GLFW.GLFW_KEY_END) return length;
+		if (key == GLFW.GLFW_KEY_LEFT) return Math.max(0, caret - 1);
+		if (key == GLFW.GLFW_KEY_RIGHT) return Math.min(length, caret + 1);
+		return Mth.clamp(caret, 0, length);
+	}
+
+	private static String inlineNumberKeyText(int key, boolean allowDecimal, boolean allowMinus) {
+		if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9) {
+			return Integer.toString(key - GLFW.GLFW_KEY_0);
+		}
+		if (key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_9) {
+			return Integer.toString(key - GLFW.GLFW_KEY_KP_0);
+		}
+		if (allowDecimal && (key == GLFW.GLFW_KEY_PERIOD || key == GLFW.GLFW_KEY_KP_DECIMAL)) {
+			return ".";
+		}
+		if (allowMinus && (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT)) {
+			return "-";
+		}
+		return null;
 	}
 
 	private static boolean isShiftDown() {

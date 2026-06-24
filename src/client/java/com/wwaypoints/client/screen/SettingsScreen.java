@@ -1161,15 +1161,33 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    protected void init() {
       UiDropdown.closeAnyMenu();
+      this.resetInitState();
+      this.computeScaledLayout();
+      float ui = this.computeUiScale();
+      int margin = 8;
+      this.computeFrameLayout(margin);
+      int headerHeight = Math.max(16, Math.round(18.0F * ui));
+      int headerGap = Math.max(4, Math.round(6.0F * ui));
+      int btnH = Math.max(14, Math.round(20.0F * ui));
+      int rowGap = Math.max(3, Math.round(6.0F * ui));
+      this.contentBottom = this.panelBottom - 6;
+      this.contentTop = this.panelTop + 2 + headerHeight + headerGap;
+      if (this.detachedStylistActive()) {
+         this.buildDetachedStylistInit(margin, headerHeight, headerGap, btnH, rowGap);
+         return;
+      }
+      this.buildSettingsInitContent(headerHeight, headerGap, btnH, rowGap);
+      this.finalizeInitScroll();
+   }
+
+   private void resetInitState() {
       if (this.lastPage == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.lastPage != this.page && this.forceComposerStylist) {
          this.stylistMaybeSavePreviewColor(true);
       }
-
       if (this.lastPage != this.page) {
          this.contentScroll = 0;
          this.lastPage = this.page;
       }
-
       this.clearWidgets();
       this.tooltips.clear();
       this.headers.clear();
@@ -1204,6 +1222,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.settingsSearchBox = null;
       this.jumpHighlightBaseX = -1;
       this.jumpHighlightBaseY = -1;
+   }
+
+   private void computeScaledLayout() {
       Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
       float baseScale = UiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
       int actualW = mc.getWindow().getGuiScaledWidth();
@@ -1227,8 +1248,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
       this.prevScreenW = this.width;
       this.prevScreenH = this.height;
-      float ui = this.computeUiScale();
-      int margin = 8;
+   }
+
+   private void computeFrameLayout(int margin) {
       if (windowedMode) {
          int minDim = Math.min(this.width, this.height);
          int windowMargin = Math.max(8, Math.min(24, minDim / 18));
@@ -1244,7 +1266,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.frameRight = this.width;
          this.frameBottom = this.height;
       }
-
       this.panelTop = this.frameTop + 6;
       this.panelBottom = this.frameBottom - 6;
       int frameW = Math.max(1, this.frameRight - this.frameLeft);
@@ -1255,51 +1276,65 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.panelLeft = this.sidebarRight + gap;
       this.panelRight = Math.max(this.panelLeft + 1, this.frameRight - margin);
       this.panelWidth = Math.max(1, this.panelRight - this.panelLeft);
-      int headerHeight = Math.max(16, Math.round(18.0F * ui));
-      int headerGap = Math.max(4, Math.round(6.0F * ui));
-      int btnH = Math.max(14, Math.round(20.0F * ui));
-      int rowGap = Math.max(3, Math.round(6.0F * ui));
+   }
+
+   private void buildDetachedStylistInit(int margin, int headerHeight, int headerGap, int btnH, int rowGap) {
+      this.panelLeft = this.frameLeft + margin;
+      this.panelRight = Math.max(this.panelLeft + 1, this.frameRight - margin);
+      this.panelWidth = Math.max(1, this.panelRight - this.panelLeft);
+      this.sidebarLeft = this.frameLeft + margin;
+      this.sidebarRight = this.sidebarLeft;
+      this.sidebarWidth = 0;
       this.contentBottom = this.panelBottom - 6;
       this.contentTop = this.panelTop + 2 + headerHeight + headerGap;
-      if (this.detachedStylistActive()) {
-         this.panelLeft = this.frameLeft + margin;
-         this.panelRight = Math.max(this.panelLeft + 1, this.frameRight - margin);
-         this.panelWidth = Math.max(1, this.panelRight - this.panelLeft);
-         this.sidebarLeft = this.frameLeft + margin;
-         this.sidebarRight = this.sidebarLeft;
-         this.sidebarWidth = 0;
-         this.contentBottom = this.panelBottom - 6;
-         this.contentTop = this.panelTop + 2 + headerHeight + headerGap;
-         this.prepareDetachedStylistConfig();
-         this.buildLabelComposerPage(this.contentTop, btnH, rowGap);
-         int closeSize = 14;
-         UiTextureButton closeBtn = new UiTextureButton(
-            this.frameRight - closeSize - 6,
-            this.frameTop + 5,
-            closeSize,
-            closeSize,
-            Component.literal("Close label editor"),
-            () -> CLOSE_ICON,
-            10,
-            0,
-            this::closeScreen
-         );
-         this.addRenderableWidget(closeBtn);
-         this.putTip(closeBtn, "Close label editor");
-         this.fixedWidgets.add(closeBtn);
-         this.captureContentBaseY();
-         this.contentScroll = 0;
-         this.contentMaxScroll = 0;
-         this.applyContentScroll();
-         return;
-      }
+      this.prepareDetachedStylistConfig();
+      this.buildLabelComposerPage(this.contentTop, btnH, rowGap);
+      this.addDetachedStylistCloseButton();
+      this.captureContentBaseY();
+      this.contentScroll = 0;
+      this.contentMaxScroll = 0;
+      this.applyContentScroll();
+   }
+
+   private void addDetachedStylistCloseButton() {
+      int closeSize = 14;
+      UiTextureButton closeBtn = new UiTextureButton(
+         this.frameRight - closeSize - 6,
+         this.frameTop + 5,
+         closeSize,
+         closeSize,
+         Component.literal("Close label editor"),
+         () -> CLOSE_ICON,
+         10,
+         0,
+         this::closeScreen
+      );
+      this.addRenderableWidget(closeBtn);
+      this.putTip(closeBtn, "Close label editor");
+      this.fixedWidgets.add(closeBtn);
+   }
+
+   private void buildSettingsInitContent(int headerHeight, int headerGap, int btnH, int rowGap) {
       this.searchEntries.addAll(this.buildSettingsSearchIndexSnapshot(this.contentTop, btnH, rowGap));
       if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !this.showingEmbeddedPresetLibrary()) {
          this.syncActiveLabelPresetIntoConfig();
       }
+      this.addSettingsSearchBox();
+      this.buildSidebarRows(headerHeight, headerGap);
+      this.layoutTabStrips();
+      this.buildPageContent(this.contentTop, btnH, rowGap);
+      this.buildCards();
+      this.addTopButtons();
+      if (this.isSearchActive() && this.settingsSearchBox != null) {
+         this.settingsSearchBox.setFocused(true);
+         this.settingsSearchBox.setCursorPosition(this.settingsSearchBox.getValue().length());
+         this.settingsSearchBox.setHighlightPos(this.settingsSearchBox.getCursorPosition());
+      }
+   }
+
+   private void addSettingsSearchBox() {
       int searchW = Math.min(360, Math.max(220, Math.round(this.panelWidth * 0.38F)));
       int searchX = this.panelLeft + 14;
-      int searchY = this.panelTop - 1;
       this.settingsSearchBox = new SettingsScreen.OffsetEditBox(
          this.font, searchX + 4, this.panelTop + 2, searchW - 8, 16, Component.literal("Settings search"), 1
       ).withUiChrome();
@@ -1312,6 +1347,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.settingsSearchBox.setResponder(this::onSearchQueryChanged);
       this.addRenderableWidget(this.settingsSearchBox);
       this.fixedWidgets.add(this.settingsSearchBox);
+   }
+
+   private void buildSidebarRows(int headerHeight, int headerGap) {
+      float ui = this.computeUiScale();
       int sidebarTop = this.panelTop + 2;
       int sidebarRowH = 18;
       int sidebarPad = 8;
@@ -1327,10 +1366,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.sidebarRows.add(new SettingsScreen.SidebarRow(captured, bx, sy, bw, sidebarRowH, entry.indentLevel));
          sy += sidebarRowH + 2;
       }
+   }
 
-      this.layoutTabStrips();
-      this.buildPageContent(this.contentTop, btnH, rowGap);
-      this.buildCards();
+   private void addTopButtons() {
       int topBtnSize = 14;
       int topBtnY = this.frameTop + 5;
       int topBtnGap = 3;
@@ -1369,12 +1407,9 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          ? "Use the local reset buttons in Waypoint Presets."
          : "Reset current page settings to defaults");
       this.fixedWidgets.add(resetPageBtn);
-      if (this.isSearchActive() && this.settingsSearchBox != null) {
-         this.settingsSearchBox.setFocused(true);
-         this.settingsSearchBox.setCursorPosition(this.settingsSearchBox.getValue().length());
-         this.settingsSearchBox.setHighlightPos(this.settingsSearchBox.getCursorPosition());
-      }
+   }
 
+   private void finalizeInitScroll() {
       this.captureContentBaseY();
       this.recomputeContentScrollBounds();
       if (!this.isSearchActive() && this.jumpHighlightUntilMs > System.currentTimeMillis() && this.jumpHighlightBaseY >= 0) {

@@ -1770,85 +1770,7 @@ private long lastDirtyAtMs;
 		detailsWidth = windowLeft + windowWidth - panelPadding - detailsLeft;
 		detailsTop = windowTop + panelPadding;
 
-		int searchY = detailsTop + headerHeight + headerGap;
-		int dimBtnW = UiScale.s(compact ? 112 : 124, uiScale, 92);
-		int dimBtnH = UiScale.s(20, uiScale, 14);
-		int dimGap = UiScale.s(6, uiScale, 3);
-		int minSearchW = UiScale.s(compact ? 86 : 96, uiScale, 64);
-		int minDimW = UiScale.s(compact ? 92 : 98, uiScale, 70);
-		int dimW = dimBtnW;
-		navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
-		int backW = dimBtnH;
-		int backGap = dimGap;
-		int folderToggleW = dimBtnH;
-		int folderToggleGap = dimGap;
-		int searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - dimW - dimGap;
-		if (searchW < minSearchW) {
-			int deficit = minSearchW - searchW;
-			int reduceDim = Math.min(deficit, Math.max(0, dimW - minDimW));
-			dimW -= reduceDim;
-			searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - dimW - dimGap;
-			searchW = Math.max(40, searchW);
-		}
-
-		backButton = new UiButton(listLeft, searchY, backW, dimBtnH, Component.literal("←"), this::goBackNavigation, true);
-		backButton.active = navState != null && navState.canGoBack();
-		addRenderableWidget(backButton);
-
-		folderToggleButton = new UiButton(listLeft + backW + backGap, searchY, folderToggleW, dimBtnH, Component.empty(), this::toggleAllFoldersFolded, true);
-		addRenderableWidget(folderToggleButton);
-		updateFolderToggleButtonState();
-
-		int searchX = listLeft + backW + backGap + folderToggleW + folderToggleGap;
-		searchBox = new EditBox(this.font, searchX, searchY, searchW, dimBtnH, Component.literal("Search"));
-		searchBox.setHint(Component.literal("Search..."));
-		searchBox.setResponder(query -> {
-			applySearchFilter();
-			rebuildList();
-			updateFolderToggleButtonState();
-		});
-		addRenderableWidget(searchBox);
-
-		menuDimension = DimensionOption.fromDimensionId(wWaypointsClient.getActiveDimensionId());
-		dimensionButton = new UiDropdown<>(
-			searchX + searchW + dimGap,
-			searchY,
-			dimW,
-			dimBtnH,
-			DimensionOption.valuesList(),
-			menuDimension,
-			v -> v != null ? v.label : "",
-			v -> v != null ? v.icon : null,
-			value -> {
-				menuDimension = value != null ? value : DimensionOption.OVERWORLD;
-				wWaypointsClient.setWaypointMenuDimensionOverride(menuDimension.dimensionId);
-				// Switching dimensions should feel like opening a fresh list: reset list state/selection/scroll.
-				contextMenuOpen = false;
-				draggingActive = false;
-				draggingEntry = null;
-				marqueeActive = false;
-				marqueeDragging = false;
-				loadFoldedGroupsForCurrentContext();
-				loadFoldedFoldersForCurrentContext();
-				navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
-				if (backButton != null) {
-					backButton.active = navState != null && navState.canGoBack();
-				}
-				updateFolderToggleButtonState();
-				listScroll = 0.0;
-				detailsScroll = 0.0;
-				clearMultiSelection();
-				selected = null;
-				selectedSnapshot = null;
-				dirty = false;
-				enterCreateMode(true);
-				applySearchFilter();
-				rebuildList();
-				updateActionButtons();
-			}
-		);
-		addRenderableWidget(dimensionButton);
-		updateFolderToggleButtonState();
+		initListHeaderControls(compact, detailsTop + headerHeight + headerGap);
 
 		loadFoldedGroupsForCurrentContext();
 		loadFoldedFoldersForCurrentContext();
@@ -2455,6 +2377,86 @@ private long lastDirtyAtMs;
 			nameField.setFocused(true);
 			nameField.setCursorPosition(nameField.getValue().length());
 		}
+	}
+
+	private void initListHeaderControls(boolean compact, int searchY) {
+		int dimBtnW = UiScale.s(compact ? 112 : 124, uiScale, 92);
+		int dimBtnH = UiScale.s(20, uiScale, 14);
+		int dimGap = UiScale.s(6, uiScale, 3);
+		int minSearchW = UiScale.s(compact ? 86 : 96, uiScale, 64);
+		int minDimW = UiScale.s(compact ? 92 : 98, uiScale, 70);
+		int dimW = dimBtnW;
+		navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
+		int backW = dimBtnH;
+		int backGap = dimGap;
+		int folderToggleW = dimBtnH;
+		int folderToggleGap = dimGap;
+		int searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - dimW - dimGap;
+		if (searchW < minSearchW) {
+			int deficit = minSearchW - searchW;
+			int reduceDim = Math.min(deficit, Math.max(0, dimW - minDimW));
+			dimW -= reduceDim;
+			searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - dimW - dimGap;
+			searchW = Math.max(40, searchW);
+		}
+
+		backButton = new UiButton(listLeft, searchY, backW, dimBtnH, Component.literal("←"), this::goBackNavigation, true);
+		backButton.active = navState != null && navState.canGoBack();
+		addRenderableWidget(backButton);
+
+		folderToggleButton = new UiButton(listLeft + backW + backGap, searchY, folderToggleW, dimBtnH, Component.empty(), this::toggleAllFoldersFolded, true);
+		addRenderableWidget(folderToggleButton);
+		updateFolderToggleButtonState();
+
+		int searchX = listLeft + backW + backGap + folderToggleW + folderToggleGap;
+		searchBox = new EditBox(this.font, searchX, searchY, searchW, dimBtnH, Component.literal("Search"));
+		searchBox.setHint(Component.literal("Search..."));
+		searchBox.setResponder(query -> {
+			applySearchFilter();
+			rebuildList();
+			updateFolderToggleButtonState();
+		});
+		addRenderableWidget(searchBox);
+
+		menuDimension = DimensionOption.fromDimensionId(wWaypointsClient.getActiveDimensionId());
+		dimensionButton = new UiDropdown<>(
+			searchX + searchW + dimGap,
+			searchY,
+			dimW,
+			dimBtnH,
+			DimensionOption.valuesList(),
+			menuDimension,
+			v -> v != null ? v.label : "",
+			v -> v != null ? v.icon : null,
+			value -> {
+				menuDimension = value != null ? value : DimensionOption.OVERWORLD;
+				wWaypointsClient.setWaypointMenuDimensionOverride(menuDimension.dimensionId);
+				contextMenuOpen = false;
+				draggingActive = false;
+				draggingEntry = null;
+				marqueeActive = false;
+				marqueeDragging = false;
+				loadFoldedGroupsForCurrentContext();
+				loadFoldedFoldersForCurrentContext();
+				navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
+				if (backButton != null) {
+					backButton.active = navState != null && navState.canGoBack();
+				}
+				updateFolderToggleButtonState();
+				listScroll = 0.0;
+				detailsScroll = 0.0;
+				clearMultiSelection();
+				selected = null;
+				selectedSnapshot = null;
+				dirty = false;
+				enterCreateMode(true);
+				applySearchFilter();
+				rebuildList();
+				updateActionButtons();
+			}
+		);
+		addRenderableWidget(dimensionButton);
+		updateFolderToggleButtonState();
 	}
 
 	@Override

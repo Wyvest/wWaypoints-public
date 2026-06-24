@@ -1326,22 +1326,6 @@ public final class WaypointOverlayLabelRenderer {
 		}
 	}
 
-	static float sanitizeFovDegrees(float fovDeg, float fallbackFovDeg) {
-		return LabelProjection.sanitizeFovDegrees(fovDeg, fallbackFovDeg);
-	}
-
-	static float fovScaleMultiplier(float currentFovDeg, float referenceFovDeg) {
-		return LabelProjection.fovScaleMultiplier(currentFovDeg, referenceFovDeg);
-	}
-
-	static float viewportMargin(int screenW, int screenH, float fovScaleMul) {
-		return LabelProjection.viewportMargin(screenW, screenH, fovScaleMul);
-	}
-
-	static boolean isWithinExpandedViewport(float x, float y, int screenW, int screenH, float margin) {
-		return LabelProjection.isWithinExpandedViewport(x, y, screenW, screenH, margin);
-	}
-
 	private static float aimTopTargetAlpha(float dotProduct) {
 		float angleDeg = (float)Math.toDegrees(Math.acos(Mth.clamp(dotProduct, -1.0F, 1.0F)));
 		if (angleDeg <= AIM_TOP_FULL_ANGLE_DEG) {

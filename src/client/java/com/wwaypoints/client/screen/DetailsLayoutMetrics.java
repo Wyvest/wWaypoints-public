@@ -85,6 +85,18 @@ final class DetailsLayoutMetrics {
 		return Math.min(260, Math.max(160, fullRowWidth() / 3));
 	}
 
+	int labelHeaderWidth() {
+		return this.wideEditor ? this.detailsWidth : this.labelW;
+	}
+
+	int headerToggleX(int headerX, int headerWidth) {
+		return headerX + headerWidth - 49;
+	}
+
+	int headerToggleWidth() {
+		return 44;
+	}
+
 	DetailsLayoutMetrics(
 		int labelX,
 		int detailsWidth,

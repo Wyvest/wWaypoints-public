@@ -51,6 +51,17 @@ class DetailsLayoutMetricsTest {
 	}
 
 	@Test
+	void derivesHeaderToggleMetricsFromHeaderBounds() {
+		DetailsLayoutMetrics narrow = DetailsLayoutMetrics.from(20, 500, 8, 22, false, false, false);
+		DetailsLayoutMetrics wide = DetailsLayoutMetrics.from(20, 500, 8, 22, true, false, false);
+
+		assertEquals(245, narrow.labelHeaderWidth());
+		assertEquals(500, wide.labelHeaderWidth());
+		assertEquals(216, narrow.headerToggleX(20, 245));
+		assertEquals(44, narrow.headerToggleWidth());
+	}
+
+	@Test
 	void clampsSmallAndNegativeInputsLikeScreenLayoutDid() {
 		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(5, 80, -3, 6, true, true, false);
 

@@ -9795,11 +9795,11 @@ private long lastDirtyAtMs;
 			return true;
 		}
 		if (widget == labelHeaderWidget && labelToggleRow != null && isDesiredVisible(labelToggleRow)) {
-			int width = metrics.wideEditor ? detailsScrollWidth : metrics.labelW;
+			int width = metrics.labelHeaderWidth();
 			widget.setX(metrics.labelX);
 			widget.setWidth(width);
-			labelToggleRow.setX(metrics.labelX + width - 49);
-			labelToggleRow.setWidth(44);
+			labelToggleRow.setX(metrics.headerToggleX(metrics.labelX, width));
+			labelToggleRow.setWidth(metrics.headerToggleWidth());
 			int y = cursor.takeLabelY(widget.getHeight(), metrics.gap);
 			detailsScrollBaseY.put(labelHeaderWidget, y);
 			detailsScrollBaseY.put(labelToggleRow, y);
@@ -9808,8 +9808,8 @@ private long lastDirtyAtMs;
 		if (widget == blockHeaderWidget && blockToggleRow != null && isDesiredVisible(blockToggleRow)) {
 			widget.setX(metrics.blockX);
 			widget.setWidth(metrics.blockW);
-			blockToggleRow.setX(metrics.blockX + metrics.blockW - 49);
-			blockToggleRow.setWidth(44);
+			blockToggleRow.setX(metrics.headerToggleX(metrics.blockX, metrics.blockW));
+			blockToggleRow.setWidth(metrics.headerToggleWidth());
 			int y = cursor.takeBlockY(widget.getHeight(), metrics.gap);
 			detailsScrollBaseY.put(blockHeaderWidget, y);
 			detailsScrollBaseY.put(blockToggleRow, y);

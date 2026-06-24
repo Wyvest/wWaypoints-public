@@ -117,8 +117,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private static volatile Path lastNativeDialogDir;
    private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
    private final List<SettingsScreen.Header> headers = new ArrayList<>();
-   private final List<SettingsScreen.RowText> rowTexts = new ArrayList<>();
-   private final List<SettingsScreen.RowText> stylistRowTexts = new ArrayList<>();
+   private final List<RowText> rowTexts = new ArrayList<>();
+   private final List<RowText> stylistRowTexts = new ArrayList<>();
    private final List<AbstractWidget> fixedWidgets = new ArrayList<>();
    private final List<SettingsScreen.SidebarRow> sidebarRows = new ArrayList<>();
    private final List<SettingsScreen.TabStripRow> tabStripRows = new ArrayList<>();
@@ -134,7 +134,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private final Map<KeyMapping, UiButton> keybindButtons = new IdentityHashMap<>();
    private final List<SettingsScreen.SearchEntry> searchEntries = new ArrayList<>();
    private final List<SettingsScreen.SearchJumpTarget> searchJumpTargets = new ArrayList<>();
-   private final List<SettingsScreen.RowActionTarget> rowActionTargets = new ArrayList<>();
+   private final List<RowActionTarget> rowActionTargets = new ArrayList<>();
    private final Set<String> activeSearchResultKeys = new LinkedHashSet<>();
    private List<Component> floatingTooltip;
    private int panelLeft;
@@ -401,11 +401,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private final Map<AbstractWidget, Integer> composerPropsScrollBaseYByWidget = new IdentityHashMap<>();
    private final Map<AbstractWidget, Boolean> composerPropsScrollDesiredVisible = new IdentityHashMap<>();
    private final Map<AbstractWidget, Boolean> composerPropsScrollDesiredActive = new IdentityHashMap<>();
-   private final List<SettingsScreen.RowText> composerPropRowTexts = new ArrayList<>();
+   private final List<RowText> composerPropRowTexts = new ArrayList<>();
    private final Map<String, ComposerDisclosureState> composerDisclosureStates = new LinkedHashMap<>();
-   private final Map<String, SettingsScreen.ComposerDisclosureClip> composerDisclosureClips = new LinkedHashMap<>();
+   private final Map<String, ComposerDisclosureClip> composerDisclosureClips = new LinkedHashMap<>();
    private final Map<AbstractWidget, String> composerPropsDisclosureKeyByWidget = new IdentityHashMap<>();
-   private final Map<SettingsScreen.RowText, String> composerPropsDisclosureKeyByRow = new IdentityHashMap<>();
+   private final Map<RowText, String> composerPropsDisclosureKeyByRow = new IdentityHashMap<>();
    private AbstractWidget composerPresetResetButton;
    private AbstractWidget composerApplyPresetButton;
    private PresetLibraryScreen embeddedPresetLibrary;
@@ -729,7 +729,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                maxY = Math.max(maxY, baseY + w.getHeight());
             }
 
-            for (SettingsScreen.RowText r : this.rowTexts) {
+            for (RowText r : this.rowTexts) {
                maxY = Math.max(maxY, r.y + r.boxHeight);
             }
 
@@ -2154,7 +2154,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       if (scaled.button() != 0) {
          return false;
       }
-      SettingsScreen.RowActionTarget rowActionTarget = this.findRowActionTargetAt((int)scaled.x(), (int)scaled.y());
+      RowActionTarget rowActionTarget = this.findRowActionTargetAt((int)scaled.x(), (int)scaled.y());
       if (rowActionTarget != null && rowActionTarget.action() != null) {
          this.cancelKeybindCapture(false);
          rowActionTarget.action().run();
@@ -3453,7 +3453,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return null;
    }
 
-   private SettingsScreen.SearchJumpTarget findSearchJumpTargetForRow(SettingsScreen.RowText row) {
+   private SettingsScreen.SearchJumpTarget findSearchJumpTargetForRow(RowText row) {
       if (row == null) {
          return null;
       } else {
@@ -3573,8 +3573,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       return null;
    }
 
-   private SettingsScreen.RowActionTarget findRowActionTargetAt(int mouseX, int mouseY) {
-      for (SettingsScreen.RowActionTarget target : this.rowActionTargets) {
+   private RowActionTarget findRowActionTargetAt(int mouseX, int mouseY) {
+      for (RowActionTarget target : this.rowActionTargets) {
          int yy = target.y() - this.contentScroll;
          if (yy + target.h() >= this.contentTop
             && yy <= this.contentBottom
@@ -4023,7 +4023,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int rowHeight = rowH + extra;
       UiButton open = new UiButton(buttonX, y + Math.max(0, (rowHeight - rowH) / 2), buttonW, rowH, Component.literal(buttonText), () -> this.openSearchResult(entry));
       this.addRenderableWidget(open);
-      this.rowActionTargets.add(new SettingsScreen.RowActionTarget(this.resultCardX(), y - 6, this.resultCardW(), rowHeight + 10, () -> this.openSearchResult(entry)));
+      this.rowActionTargets.add(new RowActionTarget(this.resultCardX(), y - 6, this.resultCardW(), rowHeight + 10, () -> this.openSearchResult(entry)));
       return y + rowHeight + rowGap + this.searchResultExtraGap();
    }
 
@@ -4034,7 +4034,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private int currentBuiltContentBottom(int floorY) {
       int maxY = floorY;
 
-      for (SettingsScreen.RowText row : this.rowTexts) {
+      for (RowText row : this.rowTexts) {
          maxY = Math.max(maxY, row.y + this.rowTextRenderHeight(row));
       }
 
@@ -7174,7 +7174,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.composerPropsActiveDisclosureKey = null;
       float progress = this.composerDisclosureProgress(key, expanded);
       int animatedBottom = startY + Math.round(Math.max(0, fullY - startY) * progress);
-      this.composerDisclosureClips.put(key, new SettingsScreen.ComposerDisclosureClip(startY, fullY, animatedBottom));
+      this.composerDisclosureClips.put(key, new ComposerDisclosureClip(startY, fullY, animatedBottom));
       this.composerPropsScrollContentBottom = Math.max(this.composerPropsScrollContentBottom, animatedBottom);
       return animatedBottom;
    }
@@ -7327,7 +7327,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          description = null;
       }
       this.recordSearchEntry(label, description);
-      SettingsScreen.RowText row = new SettingsScreen.RowText(y, label, description, null, rowH, x, Math.max(0, w), 0xFFEAEAEA, 0xFF8FA0B3, null);
+      RowText row = new RowText(y, label, description, null, rowH, x, Math.max(0, w), 0xFFEAEAEA, 0xFF8FA0B3, null);
       this.composerPropRowTexts.add(row);
       if (this.composerPropsActiveDisclosureKey != null) {
          this.composerPropsDisclosureKeyByRow.put(row, this.composerPropsActiveDisclosureKey);
@@ -7443,7 +7443,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             boolean desiredActive = this.composerPropsScrollDesiredActive.getOrDefault(widget, widget.active);
             String disclosureKey = this.composerPropsDisclosureKeyByWidget.get(widget);
             if (disclosureKey != null) {
-               SettingsScreen.ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
+               ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
                if (clip != null) {
                   int clipTop = (int)Math.round(clip.startY - this.composerPropsScroll);
                   int clipBottom = (int)Math.round(clip.animatedBottom - this.composerPropsScroll);
@@ -9691,7 +9691,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.pendingSearchSectionHeader = text;
          return y;
       } else {
-         this.stylistRowTexts.add(new SettingsScreen.RowText(y, text, null, null, 0, x, Math.max(0, w), -11756801, -7364429, null));
+         this.stylistRowTexts.add(new RowText(y, text, null, null, 0, x, Math.max(0, w), -11756801, -7364429, null));
          return y + 16;
       }
    }
@@ -10347,7 +10347,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       int titleY = sectionY + (headerH - 9) / 2 + 1;
       g.drawString(this.font, Component.literal(title), titleX, titleY, -2039584, false);
 
-      for (SettingsScreen.RowText row : this.composerPropRowTexts) {
+      for (RowText row : this.composerPropRowTexts) {
          int yy = (int)Math.round(row.y - this.composerPropsScroll);
          if (yy + row.boxHeight < this.composerPropsScrollTop || yy > this.composerPropsScrollBottom) {
             continue;
@@ -10356,7 +10356,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int clipTop = this.composerPropsScrollTop;
          int clipBottom = this.composerPropsScrollBottom;
          if (disclosureKey != null) {
-            SettingsScreen.ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
+            ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
             if (clip == null) {
                continue;
             }
@@ -10409,7 +10409,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int clipTop = this.composerPropsScrollTop;
          int clipBottom = this.composerPropsScrollBottom;
          if (disclosureKey != null) {
-            SettingsScreen.ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
+            ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
             if (clip == null) {
                continue;
             }
@@ -11029,7 +11029,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          maxY = Math.max(maxY, by + w.getHeight());
       }
 
-      for (SettingsScreen.RowText row : this.rowTexts) {
+      for (RowText row : this.rowTexts) {
          int rowBottom = row.y + this.rowTextRenderHeight(row);
          maxY = Math.max(maxY, rowBottom);
       }
@@ -11043,7 +11043,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.contentScroll = Mth.clamp(this.contentScroll, 0, this.contentMaxScroll);
    }
 
-   private int rowTextRenderHeight(SettingsScreen.RowText row) {
+   private int rowTextRenderHeight(RowText row) {
       if (row != null && this.font != null) {
          int lineH = 9;
          int lineGap = 1;
@@ -11208,7 +11208,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          if (!this.searchFilterMode && labelAction != null && this.font != null) {
             this.rowActionTargets
                .add(
-                  new SettingsScreen.RowActionTarget(
+                  new RowActionTarget(
                      innerX, y + 2, Math.max(18, Math.min(labelW, this.font.width(label != null ? label : ""))), 9 + 4, labelAction
                   )
                );
@@ -11519,7 +11519,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int width = Math.max(0, w);
          String meta = this.currentSearchMetaLine();
          int extra = this.computeRowTextExtraHeight(meta, description, width, rowH);
-         this.rowTexts.add(new SettingsScreen.RowText(y, label, description, meta, rowH + extra, x, width, labelColor, descColor, action));
+         this.rowTexts.add(new RowText(y, label, description, meta, rowH + extra, x, width, labelColor, descColor, action));
          return extra;
       }
    }
@@ -11548,7 +11548,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int width = Math.max(0, w);
          String meta = this.currentSearchMetaLine();
          int extra = this.computeRowTextExtraHeight(meta, description, width, rowH);
-         this.stylistRowTexts.add(new SettingsScreen.RowText(y, label, description, meta, rowH + extra, x, width, -1381654, -7364429, null));
+         this.stylistRowTexts.add(new RowText(y, label, description, meta, rowH + extra, x, width, -1381654, -7364429, null));
          return extra;
       }
    }
@@ -11590,7 +11590,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int lineGap = 1;
          int padTop = 2;
 
-         for (SettingsScreen.RowText row : this.rowTexts) {
+         for (RowText row : this.rowTexts) {
             int yy = row.y - this.contentScroll;
             int h = 14;
             int cursorY = yy + 2;
@@ -11663,7 +11663,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          int lineGap = 1;
          int padTop = 2;
 
-         for (SettingsScreen.RowText row : this.stylistRowTexts) {
+         for (RowText row : this.stylistRowTexts) {
             int yy = (int)Math.round(row.y - this.stylistLeftScroll);
             int h = 14;
             int cursorY = yy + 2;
@@ -11731,7 +11731,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void renderRowTexts(GuiGraphics guiGraphics) {
       if (guiGraphics != null && this.font != null) {
-         for (SettingsScreen.RowText row : this.rowTexts) {
+         for (RowText row : this.rowTexts) {
             int yy = row.y - this.contentScroll;
             if (yy + 14 >= this.contentTop && yy <= this.contentBottom) {
                int x = row.x;
@@ -12389,7 +12389,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    private void renderStylistRowTexts(GuiGraphics guiGraphics) {
       if (guiGraphics != null && this.font != null && !this.stylistRowTexts.isEmpty()) {
-         for (SettingsScreen.RowText row : this.stylistRowTexts) {
+         for (RowText row : this.stylistRowTexts) {
             int yy = (int)Math.round(row.y - this.stylistLeftScroll);
             if (yy + 14 >= this.stylistLeftScrollTop && yy <= this.stylistLeftScrollBottom) {
                int x = row.x;
@@ -12662,18 +12662,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       void reset() {
          this.initialized = false;
       }
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record ComposerDisclosureClip(int startY, int fullBottom, int animatedBottom) {
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record RowActionTarget(int x, int y, int w, int h, Runnable action) {
-   }
-
-   @Environment(EnvType.CLIENT)
-   private record RowText(int y, String label, String description, String meta, int boxHeight, int x, int w, int labelColor, int descColor, Runnable action) {
    }
 
    @Environment(EnvType.CLIENT)

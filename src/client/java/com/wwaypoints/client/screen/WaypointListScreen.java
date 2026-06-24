@@ -3967,54 +3967,7 @@ private long lastDirtyAtMs;
 	}
 
 	private List<Waypoint> expandSelectionForDeletion(List<Waypoint> selection) {
-		if (selection == null || selection.isEmpty() || wWaypointsClient.waypointManager == null) {
-			return selection != null ? selection : List.of();
-		}
-		java.util.Set<String> ids = new java.util.HashSet<>();
-		java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
-		for (Waypoint wp : selection) {
-			if (wp == null || wp.getId() == null) continue;
-			if (ids.add(wp.getId()) && (wp.getType() == Waypoint.Type.GROUP || wp.getType() == Waypoint.Type.FOLDER)) {
-				queue.add(wp.getId());
-			}
-		}
-
-		while (!queue.isEmpty()) {
-			String id = queue.removeFirst();
-			Waypoint container = wWaypointsClient.waypointManager.getById(id);
-			if (container == null) continue;
-			if (container.getType() == Waypoint.Type.GROUP) {
-				GroupData data = wWaypointsClient.waypointManager.getGroupData(id);
-				if (data == null) continue;
-				for (String memberId : data.getMemberIds()) {
-					if (memberId == null || memberId.isBlank()) continue;
-					if (!ids.add(memberId)) continue;
-					Waypoint member = wWaypointsClient.waypointManager.getById(memberId);
-					if (member != null && (member.getType() == Waypoint.Type.GROUP || member.getType() == Waypoint.Type.FOLDER)) {
-						queue.add(memberId);
-					}
-				}
-			} else if (container.getType() == Waypoint.Type.FOLDER) {
-				FolderData data = wWaypointsClient.waypointManager.getFolderData(id);
-				if (data == null) continue;
-				for (String memberId : data.getMemberIds()) {
-					if (memberId == null || memberId.isBlank()) continue;
-					if (!ids.add(memberId)) continue;
-					Waypoint member = wWaypointsClient.waypointManager.getById(memberId);
-					if (member != null && (member.getType() == Waypoint.Type.GROUP || member.getType() == Waypoint.Type.FOLDER)) {
-						queue.add(memberId);
-					}
-				}
-			}
-		}
-
-		java.util.List<Waypoint> expanded = new java.util.ArrayList<>();
-		for (Waypoint wp : wWaypointsClient.waypointManager.getInternal()) {
-			if (wp != null && wp.getId() != null && ids.contains(wp.getId())) {
-				expanded.add(wp);
-			}
-		}
-		return expanded;
+		return WaypointDeletionSelectionService.expandSelectionForDeletion(selection, wWaypointsClient.waypointManager);
 	}
 
 	private void selectAllInScope() {

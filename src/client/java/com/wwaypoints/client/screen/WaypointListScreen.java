@@ -1829,26 +1829,7 @@ private long lastDirtyAtMs;
 		createButton = new UiButton(detailsLeft, createY, Math.max(0, detailsWidth), btnH, Component.literal("Create"), this::primaryAction, true, UiButton.Style.PRIMARY);
 		addRenderableWidget(createButton);
 
-		propertiesHeaderWidget = new SectionHeaderWidget(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), 20, "Properties");
-		addRenderableWidget(propertiesHeaderWidget);
-
-		groupCollapseDistanceSlider = new WaypointRangedFloatSlider(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), btnH,
-			this::getSelectedGroupCollapseDistance,
-			this::setSelectedGroupCollapseDistance,
-			8.0f,
-			128.0f,
-			1.0f,
-			this::groupCollapseDistanceLabel,
-			wWaypointsClient.getConfig().groupCollapseDistance
-		);
-		groupCollapseDistanceSlider.setEmbeddedRow(true);
-		addRenderableWidget(groupCollapseDistanceSlider);
-
-		openClumpToggleButton = new ToggleRowWidget(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), btnH, "Clump Edits", this::isCurrentClumpOpen, this::toggleOpenClump);
-		addRenderableWidget(openClumpToggleButton);
-
-		deleteOnArrivalToggleButton = new UiButton(propertiesPanelLeft, propertiesPanelTop, Math.max(0, propertiesPanelWidth), btnH, deleteOnArrivalLabel(), this::toggleDeleteOnArrival, true);
-		addRenderableWidget(deleteOnArrivalToggleButton);
+		initPropertyControls(btnH);
 
 		initLabelPresetControls(btnH);
 
@@ -1859,6 +1840,48 @@ private long lastDirtyAtMs;
 		initBlockAndFullWidthControls(btnH);
 
 		finishInitLayoutAndRestoreSelection(panelPadding, btnH, prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);
+	}
+
+	private void initPropertyControls(int buttonHeight) {
+		int width = Math.max(0, propertiesPanelWidth);
+		propertiesHeaderWidget = new SectionHeaderWidget(propertiesPanelLeft, propertiesPanelTop, width, 20, "Properties");
+		addRenderableWidget(propertiesHeaderWidget);
+		groupCollapseDistanceSlider = new WaypointRangedFloatSlider(
+			propertiesPanelLeft,
+			propertiesPanelTop,
+			width,
+			buttonHeight,
+			this::getSelectedGroupCollapseDistance,
+			this::setSelectedGroupCollapseDistance,
+			8.0f,
+			128.0f,
+			1.0f,
+			this::groupCollapseDistanceLabel,
+			wWaypointsClient.getConfig().groupCollapseDistance
+		);
+		groupCollapseDistanceSlider.setEmbeddedRow(true);
+		addRenderableWidget(groupCollapseDistanceSlider);
+		openClumpToggleButton = new ToggleRowWidget(
+			propertiesPanelLeft,
+			propertiesPanelTop,
+			width,
+			buttonHeight,
+			"Clump Edits",
+			this::isCurrentClumpOpen,
+			this::toggleOpenClump,
+			this::renderClumpToggleIcon
+		);
+		addRenderableWidget(openClumpToggleButton);
+		deleteOnArrivalToggleButton = new UiButton(
+			propertiesPanelLeft,
+			propertiesPanelTop,
+			width,
+			buttonHeight,
+			deleteOnArrivalLabel(),
+			this::toggleDeleteOnArrival,
+			true
+		);
+		addRenderableWidget(deleteOnArrivalToggleButton);
 	}
 
 	private void initListHeaderControls(boolean compact, int searchY) {
@@ -2372,7 +2395,16 @@ private long lastDirtyAtMs;
 
 		registerDetailsScrollWidget(openClumpToggleButton, DetailsColumn.FULL);
 
-		lockedToggleRow = new ToggleRowWidget(detailsScrollLeft, detailsScrollTop, Math.max(0, detailsScrollWidth), btnH, "Locked", this::isCurrentLockEnabled, this::toggleCurrentLock);
+		lockedToggleRow = new ToggleRowWidget(
+			detailsScrollLeft,
+			detailsScrollTop,
+			Math.max(0, detailsScrollWidth),
+			btnH,
+			"Locked",
+			this::isCurrentLockEnabled,
+			this::toggleCurrentLock,
+			this::renderLockToggleIcon
+		);
 		addRenderableWidget(lockedToggleRow);
 		registerDetailsScrollWidget(lockedToggleRow, DetailsColumn.FULL);
 		registerDetailsScrollWidget(groupCollapseDistanceSlider, DetailsColumn.FULL);
@@ -2398,6 +2430,23 @@ private long lastDirtyAtMs;
 		applySearchFilter();
 		rebuildList();
 		restoreSelectionStateAfterInit(prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);
+	}
+
+	private void renderClumpToggleIcon(GuiGraphics guiGraphics, int x, int y, int size, boolean active) {
+		blitTintedScaledIcon(
+			guiGraphics,
+			LABEL_STYLIST_ICON_TEX,
+			x,
+			y,
+			size,
+			size,
+			32,
+			active ? 0xFF9AA0A8 : 0xFF6C727A
+		);
+	}
+
+	private void renderLockToggleIcon(GuiGraphics guiGraphics, int x, int y, int size, boolean active) {
+		renderLockIcon(guiGraphics, x, y, size, size, active ? 0xFF9AA0A8 : 0xFF6C727A, 1.0f);
 	}
 
 	private void onNameFieldChanged(String value) {
@@ -11787,137 +11836,6 @@ private long lastDirtyAtMs;
 
 	private static boolean isMouseOverRect(double mouseX, double mouseY, int x, int y, int w, int h) {
 		return w > 0 && h > 0 && mouseX >= x && mouseX <= (x + w) && mouseY >= y && mouseY <= (y + h);
-	}
-
-	private final class ToggleRowWidget extends AbstractWidget {
-		private final String label;
-		private final BooleanSupplier isEnabled;
-		private final Runnable onToggle;
-		private boolean pressedVisual;
-		private boolean animInit;
-		private float onVisualRaw;
-		private float pressVisualRaw;
-		private long lastAnimMs;
-
-		private ToggleRowWidget(int x, int y, int w, int h, String label, BooleanSupplier isEnabled, Runnable onToggle) {
-			super(x, y, w, h, Component.empty());
-			this.label = label != null ? label : "";
-			this.isEnabled = isEnabled != null ? isEnabled : () -> false;
-			this.onToggle = onToggle;
-		}
-
-		@Override
-		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-			if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y())) {
-				pressedVisual = true;
-				pressVisualRaw = 1.0f;
-				if (onToggle != null) {
-					onToggle.run();
-				}
-				return true;
-			}
-			return super.mouseClicked(event, doubleClick);
-		}
-
-		@Override
-		public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-			if (event != null && event.button() == 0) {
-				pressedVisual = false;
-			}
-			return super.mouseReleased(event);
-		}
-
-		@Override
-		protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-			int x = getX();
-			int y = getY();
-			int w = getWidth();
-			int h = getHeight();
-
-			boolean hovered = isHovered;
-			boolean on = isEnabled.getAsBoolean();
-
-			boolean switchOnly = w <= 56;
-			if (!switchOnly) {
-				UiStyle.drawRowBackground(guiGraphics, x, y, w, h, hovered, pressedVisual, active);
-			}
-
-			int segmentW = 38;
-			int segmentH = Math.max(12, Math.min(16, h - 8));
-			int segmentX = switchOnly ? x + Math.max(0, (w - segmentW) / 2) : x + w - 8 - segmentW;
-			int segmentY = y + ((h - segmentH) / 2);
-
-			// Avoid drawing a hard divider line next to the segment (it reads as a stray 1px seam).
-			long now = System.currentTimeMillis();
-			if (!animInit) {
-				animInit = true;
-				onVisualRaw = on ? 1.0f : 0.0f;
-				pressVisualRaw = pressedVisual ? 1.0f : 0.0f;
-				lastAnimMs = now;
-			} else if (!UiAnimations.enabled()) {
-				onVisualRaw = on ? 1.0f : 0.0f;
-				pressVisualRaw = pressedVisual ? 1.0f : 0.0f;
-				lastAnimMs = now;
-			} else {
-				long elapsedMs = now - lastAnimMs;
-				if (elapsedMs < 0L) elapsedMs = 0L;
-				lastAnimMs = now;
-				float dt = elapsedMs / 1000.0f;
-				float target = on ? 1.0f : 0.0f;
-				float duration = 0.10f;
-				float step = duration <= 0.0f ? 1.0f : (dt / duration);
-				step = Mth.clamp(step, 0.0f, 1.0f);
-				onVisualRaw = onVisualRaw + (target - onVisualRaw) * step;
-				if (pressedVisual) {
-					pressVisualRaw = 1.0f;
-				} else {
-					float pressDuration = 0.035f;
-					float pressStep = pressDuration <= 0.0f ? 1.0f : (dt / pressDuration);
-					pressStep = Mth.clamp(pressStep, 0.0f, 1.0f);
-					pressVisualRaw = pressVisualRaw + (0.0f - pressVisualRaw) * pressStep;
-				}
-			}
-			float onVisual = Mth.clamp(onVisualRaw, 0.0f, 1.0f);
-			float onVisualEased = on ? easeOutCubic(onVisual) : easeInCubic(onVisual);
-			float pressDepth = easeOutCubic(Mth.clamp(pressVisualRaw, 0.0f, 1.0f));
-			UiStyle.drawToggleSegmentAnimated(guiGraphics, segmentX, segmentY, segmentW, segmentH, onVisualEased, pressDepth, hovered, active);
-
-			if (w <= 56) {
-				return;
-			}
-
-			Component left = active
-				? Component.literal(label)
-				: Component.literal(label).withStyle(ChatFormatting.GRAY);
-			int leftX = x + 10;
-			if ("Locked".equals(label)) {
-				int iconSize = 16;
-				int iconY = y + Math.max(0, (h - iconSize) / 2) - 1;
-				renderLockIcon(guiGraphics, leftX, iconY, iconSize, iconSize, active ? 0xFF9AA0A8 : 0xFF6C727A, 1.0f);
-				leftX += iconSize + 7;
-			} else if ("Clump Edits".equals(label)) {
-				int iconSize = 16;
-				int iconY = y + Math.max(0, (h - iconSize) / 2) - 1;
-				blitTintedScaledIcon(guiGraphics, LABEL_STYLIST_ICON_TEX, leftX, iconY, iconSize, iconSize, 32, active ? 0xFF9AA0A8 : 0xFF6C727A);
-				leftX += iconSize + 7;
-			}
-			int leftY = y + Math.max(0, (h - WaypointListScreen.this.font.lineHeight) / 2) - 1;
-			int maxLeftW = Math.max(0, segmentX - leftX - 8);
-			if (WaypointListScreen.this.font.width(left) <= maxLeftW) {
-				guiGraphics.drawString(WaypointListScreen.this.font, left, leftX, leftY, 0xFFFFFFFF, false);
-			} else {
-				String s = left.getString();
-				String ellipsis = "...";
-				if (WaypointListScreen.this.font.width(s) > maxLeftW && maxLeftW > WaypointListScreen.this.font.width(ellipsis)) {
-					s = WaypointListScreen.this.font.plainSubstrByWidth(s, maxLeftW - WaypointListScreen.this.font.width(ellipsis)) + ellipsis;
-				}
-				guiGraphics.drawString(WaypointListScreen.this.font, Component.literal(s), leftX, leftY, 0xFFFFFFFF, false);
-			}
-		}
-
-		@Override
-		protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput narrationElementOutput) {
-		}
 	}
 
 	private final class IconPickerRowWidget extends AbstractWidget {

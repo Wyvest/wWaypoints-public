@@ -10518,11 +10518,11 @@ private long lastDirtyAtMs;
 		}
 		int thickness = screenScale < 1.0f ? Math.max(1, (int) Math.ceil(1.0f / screenScale)) : 1;
 		if (draggingActive && isBackDropTarget(mouseX, mouseY) && backButton != null) {
-			WaypointListRenderUtil.renderThickOutline(guiGraphics, backButton.getX() - 1, backButton.getY() - 1, backButton.getWidth() + 2, backButton.getHeight() + 2, UiTheme.ACCENT, thickness);
+			UiRenderUtil.renderThickOutline(guiGraphics, backButton.getX() - 1, backButton.getY() - 1, backButton.getWidth() + 2, backButton.getHeight() + 2, UiTheme.ACCENT, thickness);
 		}
 		if (draggingActive) {
 			if (isDragEligibleForDimensionDrop() && isDragOverDimensionButton(mouseX, mouseY) && dimensionButton != null) {
-				WaypointListRenderUtil.renderThickOutline(guiGraphics, dimensionButton.getX() - 1, dimensionButton.getY() - 1, dimensionButton.getWidth() + 2, dimensionButton.getHeight() + 2, UiTheme.ACCENT, thickness);
+				UiRenderUtil.renderThickOutline(guiGraphics, dimensionButton.getX() - 1, dimensionButton.getY() - 1, dimensionButton.getWidth() + 2, dimensionButton.getHeight() + 2, UiTheme.ACCENT, thickness);
 			}
 			return;
 		}
@@ -10549,7 +10549,7 @@ private long lastDirtyAtMs;
 			) {
 				continue;
 			}
-			WaypointListRenderUtil.renderThickOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, UiTheme.ACCENT_DIM, thickness);
+			UiRenderUtil.renderThickOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, UiTheme.ACCENT_DIM, thickness);
 		}
 	}
 
@@ -10934,11 +10934,11 @@ private long lastDirtyAtMs;
 				border = 0x44555555;
 			}
 			if (selected && rgb == 0xFFFFFF && !locked) {
-				WaypointListRenderUtil.renderThickOutline(guiGraphics, x - 1, y - 1, size + 2, size + 2, 0xFFFFFFFF, 2);
-				WaypointListRenderUtil.renderThickOutline(guiGraphics, x + 1, y + 1, size - 2, size - 2, 0xFF000000, 1);
+				UiRenderUtil.renderThickOutline(guiGraphics, x - 1, y - 1, size + 2, size + 2, 0xFFFFFFFF, 2);
+				UiRenderUtil.renderThickOutline(guiGraphics, x + 1, y + 1, size - 2, size - 2, 0xFF000000, 1);
 			} else {
 				int t = selected ? 2 : 1;
-				WaypointListRenderUtil.renderThickOutline(guiGraphics, x, y, size, size, border, t);
+				UiRenderUtil.renderThickOutline(guiGraphics, x, y, size, size, border, t);
 			}
 		}
 		if (colorEyedropperButton != null) {

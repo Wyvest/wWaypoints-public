@@ -82,7 +82,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 // InputConstants.Key (InputConstants.Key is nested)
@@ -3483,7 +3482,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             if (y + this.jumpHighlightH >= this.contentTop && y <= this.contentBottom) {
                float t = Mth.clamp((float)remaining / 1000.0F, 0.0F, 1.0F);
                int alpha = Mth.clamp(Math.round(255.0F * t), 0, 255);
-               renderThickOutline(guiGraphics, this.jumpHighlightBaseX, y, this.jumpHighlightW, this.jumpHighlightH, alpha << 24 | 16777215, 2);
+               UiRenderUtil.renderThickOutline(guiGraphics, this.jumpHighlightBaseX, y, this.jumpHighlightW, this.jumpHighlightH, alpha << 24 | 16777215, 2);
             }
          }
       }
@@ -11774,7 +11773,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
             && widget.active) {
             boolean hovered = widget.isMouseOver(mouseX, mouseY);
             if (hovered || widget.isFocused()) {
-               renderCleanOutline(
+               UiRenderUtil.renderCleanOutline(
                   guiGraphics,
                   widget.getX() - 1,
                   widget.getY() - 1,
@@ -11784,31 +11783,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                );
             }
          }
-      }
-   }
-
-   private static void renderCleanOutline(GuiGraphics guiGraphics, int x, int y, int w, int h, int color) {
-      if (guiGraphics != null && w > 0 && h > 0) {
-         int x2 = x + w;
-         int y2 = y + h;
-         guiGraphics.fill(x, y, x2, y + 1, color);
-         guiGraphics.fill(x, y2 - 1, x2, y2, color);
-         if (h > 2) {
-            guiGraphics.fill(x, y + 1, x + 1, y2 - 1, color);
-            guiGraphics.fill(x2 - 1, y + 1, x2, y2 - 1, color);
-         }
-      }
-   }
-
-   private static void renderThickOutline(GuiGraphics guiGraphics, int x, int y, int w, int h, int color, int thickness) {
-      if (guiGraphics != null && w > 0 && h > 0) {
-         int t = Math.max(1, thickness);
-         int x2 = x + w;
-         int y2 = y + h;
-         guiGraphics.fill(x, y, x2, Math.min(y2, y + t), color);
-         guiGraphics.fill(x, Math.max(y, y2 - t), x2, y2, color);
-         guiGraphics.fill(x, y, Math.min(x2, x + t), y2, color);
-         guiGraphics.fill(Math.max(x, x2 - t), y, x2, y2, color);
       }
    }
 
@@ -11860,16 +11834,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
          return var13;
       }
-   }
-
-   private static Component onOffLabel(String label, boolean enabled) {
-      return Component.literal(label + ": ")
-         .append(Component.literal(enabled ? "ON" : "OFF").withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED));
-   }
-
-   private static Component onOffLabel(Component label, boolean enabled) {
-      MutableComponent base = (label != null ? label.copy() : Component.empty().copy()).append(Component.literal(": "));
-      return base.append(Component.literal(enabled ? "ON" : "OFF").withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED));
    }
 
    private static ModConfig.WaypointRenderMode nextRenderMode(ModConfig.WaypointRenderMode cur) {

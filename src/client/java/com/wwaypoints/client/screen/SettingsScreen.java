@@ -6429,133 +6429,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                }
             }
 
-            final boolean hasSelectionForReset = !this.composerSelection.isEmpty();
-            final boolean detachedMode = this.detachedStylistActive();
-            final boolean detachedPresetCustomized = detachedMode && !hasSelectionForReset && !this.detachedWaypointMatchesPresetIgnoringSourcedFields();
-            int resetPropW = Math.min(240, this.composerPropsPanelW - 16);
-            int resetPropX = this.composerPropsPanelX + (this.composerPropsPanelW - resetPropW) / 2;
-            int resetPropY = this.composerPropsPanelY + this.composerPropsPanelH - rowH - 8;
-            String resetPropLabel;
-            if (detachedMode && !hasSelectionForReset) {
-               resetPropLabel = "Restore Preset";
-            } else if (detachedMode && this.composerSelection.size() == 1) {
-               resetPropLabel = "Restore " + this.composerKindLabel(this.composerSelection.iterator().next()) + " Properties";
-            } else if (detachedMode) {
-               resetPropLabel = "Restore Selected Properties";
-            } else if (!hasSelectionForReset) {
-               resetPropLabel = "Reset Preset";
-            } else if (this.composerSelection.size() == 1) {
-               resetPropLabel = "Reset " + this.composerKindLabel(this.composerSelection.iterator().next()) + " Properties";
-            } else {
-               resetPropLabel = "Reset Selected Properties";
-            }
-            Runnable resetPropsAction;
-            if (detachedMode) {
-               resetPropsAction = () -> {
-                  Waypoint w = this.detachedStylistWaypoint;
-                  if (w == null) return;
-                  if (hasSelectionForReset) {
-                     boolean changed = false;
-                     for (String kind : this.composerSelection) {
-                        changed |= this.restoreDetachedWaypointElementFromPreset(cfg, comp, kind);
-                     }
-                     if (changed) {
-                        this.init();
-                     }
-                  } else {
-                     HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
-                     if (specialKind != null) {
-                        if (this.specialStylistActive()) {
-                           ModConfig.HopliteAppearance defaults = this.defaultSpecialAppearance(specialKind);
-                           ModConfig.HopliteAppearance target = this.specialAppearance(specialKind);
-                           this.copySpecialAppearanceInto(defaults, target);
-                           w.setName(this.specialPreviewName(specialKind, target != null ? target.waypointName : ""));
-                           w.setColor(target != null ? target.fixedColorRgb : w.getColor());
-                           w.setDisplayMode(target != null && target.displayMode != null ? target.displayMode : Waypoint.DisplayMode.LABEL_ONLY);
-                           w.setShowDistanceOverride(target == null || target.showDistance);
-                        }
-                        w.clearSourcePresetId();
-                        w.setLabelComposition(this.specialPresetComposition(specialKind));
-                        w.setLabelGlobals(this.specialPresetGlobals(specialKind));
-                        w.setLabelType(Waypoint.LabelType.STYLIST);
-                     } else {
-                        LabelPreset preset = w.hasSourcePresetId() ? LabelPresetStore.findById(w.getSourcePresetId()) : null;
-                        if (preset != null) {
-                           w.clearLabelComposition();
-                           w.clearLabelGlobals();
-                           w.setLabelType(Waypoint.LabelType.STYLIST);
-                           wWaypointsClient.saveWaypoints();
-                        }
-                     }
-                     if (this.detachedStylistOnSave != null) {
-                        this.detachedStylistOnSave.run();
-                     }
-                     this.composerResetCanvasView();
-                     this.loadDetachedComposerStateFromWaypoint(cfg);
-                     this.init();
-                  }
-               };
-            } else {
-               resetPropsAction = () -> {
-                  if (hasSelectionForReset) {
-                     for (String kind : this.composerSelection) {
-                        if (!this.composerResetElementFromPresetOrigin(comp, kind)) {
-                           this.composerResetElement(comp, kind);
-                        }
-                     }
-                  } else {
-                     this.resetActiveLabelPreset(cfg);
-                     this.init();
-                     return;
-                  }
-                  this.composerSave(cfg, comp);
-                  this.init();
-               };
-            }
-            if (detachedMode && !hasSelectionForReset && !this.specialStylistActive()) {
-               int applyY = resetPropY - rowH - 6;
-               AbstractWidget applyPresetBtn = new SettingsScreen.ComposerResetButton(
-                  resetPropX,
-                  applyY,
-                  resetPropW,
-                  rowH,
-                  Component.literal("Apply Changes to Preset"),
-                  () -> {
-                     if (this.applyDetachedWaypointChangesToPreset(cfg, comp)) {
-                        this.init();
-                     }
-                  },
-                  true,
-                  APPLY_TO_ALL_ICON
-               );
-               applyPresetBtn.active = this.detachedStylistWaypoint != null
-                  && this.detachedStylistWaypoint.hasSourcePresetId()
-                  && detachedPresetCustomized;
-               this.composerApplyPresetButton = applyPresetBtn;
-               this.addRenderableWidget(applyPresetBtn);
-               this.putTip(applyPresetBtn, "Save changes to this preset.");
-            }
-            AbstractWidget resetPropsBtn = detachedMode
-               ? new SettingsScreen.ComposerResetButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction, true)
-               : new SettingsScreen.ComposerResetButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction);
-            if (detachedMode) {
-               resetPropsBtn.active = this.detachedStylistWaypoint != null
-                  && (this.specialStylistActive() || this.detachedStylistWaypoint.hasSourcePresetId())
-                  && (hasSelectionForReset ? !this.detachedSelectionMatchesPreset() : detachedPresetCustomized);
-            } else if (hasSelectionForReset) {
-               resetPropsBtn.active = this.activeLabelPreset != null
-                  && this.activeLabelPreset.isBuiltIn()
-                  && !this.primaryComposerSelectionMatchesPresetOrigin(comp);
-            } else {
-               resetPropsBtn.active = this.activeLabelPreset != null && !this.primaryComposerPresetMatchesResetSource(cfg, comp);
-            }
-            this.composerPresetResetButton = resetPropsBtn;
-            this.addRenderableWidget(resetPropsBtn);
-            this.putTip(resetPropsBtn, detachedMode
-               ? (hasSelectionForReset ? "Restore selected properties." : "Restore from preset.")
-               : (hasSelectionForReset
-                  ? "Resets the selected element's properties to defaults."
-                  : "Resets this preset's composition and globals to its saved source."));
+            this.composerAddPresetResetControls(cfg, comp, rowH);
             this.updateComposerPropsScrollPositions();
          }
       }
@@ -6644,6 +6518,149 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          );
       }
       return y + hexH + rowGap;
+   }
+
+   private void composerAddPresetResetControls(ModConfig cfg, LabelComposition comp, int rowH) {
+      final boolean hasSelectionForReset = !this.composerSelection.isEmpty();
+      final boolean detachedMode = this.detachedStylistActive();
+      final boolean detachedPresetCustomized = detachedMode && !hasSelectionForReset && !this.detachedWaypointMatchesPresetIgnoringSourcedFields();
+      int resetPropW = Math.min(240, this.composerPropsPanelW - 16);
+      int resetPropX = this.composerPropsPanelX + (this.composerPropsPanelW - resetPropW) / 2;
+      int resetPropY = this.composerPropsPanelY + this.composerPropsPanelH - rowH - 8;
+      String resetPropLabel = this.composerPresetResetLabel(detachedMode, hasSelectionForReset);
+      Runnable resetPropsAction = detachedMode
+         ? this.composerDetachedResetAction(cfg, comp, hasSelectionForReset)
+         : this.composerPrimaryResetAction(cfg, comp, hasSelectionForReset);
+
+      if (detachedMode && !hasSelectionForReset && !this.specialStylistActive()) {
+         int applyY = resetPropY - rowH - 6;
+         AbstractWidget applyPresetBtn = new SettingsScreen.ComposerResetButton(
+            resetPropX,
+            applyY,
+            resetPropW,
+            rowH,
+            Component.literal("Apply Changes to Preset"),
+            () -> {
+               if (this.applyDetachedWaypointChangesToPreset(cfg, comp)) {
+                  this.init();
+               }
+            },
+            true,
+            APPLY_TO_ALL_ICON
+         );
+         applyPresetBtn.active = this.detachedStylistWaypoint != null
+            && this.detachedStylistWaypoint.hasSourcePresetId()
+            && detachedPresetCustomized;
+         this.composerApplyPresetButton = applyPresetBtn;
+         this.addRenderableWidget(applyPresetBtn);
+         this.putTip(applyPresetBtn, "Save changes to this preset.");
+      }
+
+      AbstractWidget resetPropsBtn = detachedMode
+         ? new SettingsScreen.ComposerResetButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction, true)
+         : new SettingsScreen.ComposerResetButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction);
+      if (detachedMode) {
+         resetPropsBtn.active = this.detachedStylistWaypoint != null
+            && (this.specialStylistActive() || this.detachedStylistWaypoint.hasSourcePresetId())
+            && (hasSelectionForReset ? !this.detachedSelectionMatchesPreset() : detachedPresetCustomized);
+      } else if (hasSelectionForReset) {
+         resetPropsBtn.active = this.activeLabelPreset != null
+            && this.activeLabelPreset.isBuiltIn()
+            && !this.primaryComposerSelectionMatchesPresetOrigin(comp);
+      } else {
+         resetPropsBtn.active = this.activeLabelPreset != null && !this.primaryComposerPresetMatchesResetSource(cfg, comp);
+      }
+      this.composerPresetResetButton = resetPropsBtn;
+      this.addRenderableWidget(resetPropsBtn);
+      this.putTip(resetPropsBtn, detachedMode
+         ? (hasSelectionForReset ? "Restore selected properties." : "Restore from preset.")
+         : (hasSelectionForReset
+            ? "Resets the selected element's properties to defaults."
+            : "Resets this preset's composition and globals to its saved source."));
+   }
+
+   private String composerPresetResetLabel(boolean detachedMode, boolean hasSelectionForReset) {
+      if (detachedMode && !hasSelectionForReset) {
+         return "Restore Preset";
+      } else if (detachedMode && this.composerSelection.size() == 1) {
+         return "Restore " + this.composerKindLabel(this.composerSelection.iterator().next()) + " Properties";
+      } else if (detachedMode) {
+         return "Restore Selected Properties";
+      } else if (!hasSelectionForReset) {
+         return "Reset Preset";
+      } else if (this.composerSelection.size() == 1) {
+         return "Reset " + this.composerKindLabel(this.composerSelection.iterator().next()) + " Properties";
+      }
+      return "Reset Selected Properties";
+   }
+
+   private Runnable composerDetachedResetAction(ModConfig cfg, LabelComposition comp, boolean hasSelectionForReset) {
+      return () -> {
+         Waypoint w = this.detachedStylistWaypoint;
+         if (w == null) return;
+         if (hasSelectionForReset) {
+            boolean changed = false;
+            for (String kind : this.composerSelection) {
+               changed |= this.restoreDetachedWaypointElementFromPreset(cfg, comp, kind);
+            }
+            if (changed) {
+               this.init();
+            }
+         } else {
+            this.composerRestoreDetachedPresetState(cfg, w);
+         }
+      };
+   }
+
+   private Runnable composerPrimaryResetAction(ModConfig cfg, LabelComposition comp, boolean hasSelectionForReset) {
+      return () -> {
+         if (hasSelectionForReset) {
+            for (String kind : this.composerSelection) {
+               if (!this.composerResetElementFromPresetOrigin(comp, kind)) {
+                  this.composerResetElement(comp, kind);
+               }
+            }
+         } else {
+            this.resetActiveLabelPreset(cfg);
+            this.init();
+            return;
+         }
+         this.composerSave(cfg, comp);
+         this.init();
+      };
+   }
+
+   private void composerRestoreDetachedPresetState(ModConfig cfg, Waypoint waypoint) {
+      HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
+      if (specialKind != null) {
+         if (this.specialStylistActive()) {
+            ModConfig.HopliteAppearance defaults = this.defaultSpecialAppearance(specialKind);
+            ModConfig.HopliteAppearance target = this.specialAppearance(specialKind);
+            this.copySpecialAppearanceInto(defaults, target);
+            waypoint.setName(this.specialPreviewName(specialKind, target != null ? target.waypointName : ""));
+            waypoint.setColor(target != null ? target.fixedColorRgb : waypoint.getColor());
+            waypoint.setDisplayMode(target != null && target.displayMode != null ? target.displayMode : Waypoint.DisplayMode.LABEL_ONLY);
+            waypoint.setShowDistanceOverride(target == null || target.showDistance);
+         }
+         waypoint.clearSourcePresetId();
+         waypoint.setLabelComposition(this.specialPresetComposition(specialKind));
+         waypoint.setLabelGlobals(this.specialPresetGlobals(specialKind));
+         waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+      } else {
+         LabelPreset preset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
+         if (preset != null) {
+            waypoint.clearLabelComposition();
+            waypoint.clearLabelGlobals();
+            waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+            wWaypointsClient.saveWaypoints();
+         }
+      }
+      if (this.detachedStylistOnSave != null) {
+         this.detachedStylistOnSave.run();
+      }
+      this.composerResetCanvasView();
+      this.loadDetachedComposerStateFromWaypoint(cfg);
+      this.init();
    }
 
    private void composerAddPreviewColorOverlay(

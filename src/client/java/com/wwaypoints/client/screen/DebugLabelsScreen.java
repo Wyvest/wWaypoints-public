@@ -183,7 +183,7 @@ public class DebugLabelsScreen extends Screen {
 		mouseY = mouseY / screenScale;
 		if (isMouseOverPanel(mouseX, mouseY)) {
 			double maxScroll = Math.max(0.0, contentHeight - (panelBottom - panelTop - 10));
-			scrollY = Mth.clamp(scrollY - deltaY * 12.0, 0.0, maxScroll);
+			scrollY = UiListViewport.scrollPixelsByWheel(scrollY, deltaY, 12.0, maxScroll);
 			updateScrollPositions();
 			return true;
 		}

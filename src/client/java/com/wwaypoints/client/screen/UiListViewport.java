@@ -32,6 +32,30 @@ final class UiListViewport {
       return value;
    }
 
+   static double clampPixelScroll(double value, double maxScroll) {
+      double max = Math.max(0.0, maxScroll);
+      if (value < 0.0) {
+         return 0.0;
+      }
+      if (value > max) {
+         return max;
+      }
+      return value;
+   }
+
+   static double scrollPixelsByWheel(double scroll, double deltaY, double pixelsPerWheel, double maxScroll) {
+      return clampPixelScroll(scroll - deltaY * pixelsPerWheel, maxScroll);
+   }
+
+   static int clampPixelScroll(int value, int maxScroll) {
+      return clampInt(value, 0, Math.max(0, maxScroll));
+   }
+
+   static int scrollPixelsByWheel(int scroll, double deltaY, int pixelsPerWheel, int maxScroll) {
+      int step = (int)Math.round(pixelsPerWheel * Math.signum(deltaY));
+      return clampPixelScroll(scroll - step, maxScroll);
+   }
+
    static int maxScrollRow(int totalRows, int visibleRows) {
       return Math.max(0, totalRows - visibleRows);
    }

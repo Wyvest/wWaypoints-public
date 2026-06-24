@@ -33,6 +33,22 @@ class UiListViewportTest {
 	}
 
 	@Test
+	void pixelScrollHelpersPreserveExistingClampAndWheelRules() {
+		assertEquals(0.0, UiListViewport.clampPixelScroll(-1.0, 100.0));
+		assertEquals(40.5, UiListViewport.clampPixelScroll(40.5, 100.0));
+		assertEquals(100.0, UiListViewport.clampPixelScroll(140.5, 100.0));
+		assertEquals(0.0, UiListViewport.clampPixelScroll(40.5, -1.0));
+		assertEquals(28.0, UiListViewport.scrollPixelsByWheel(40.0, 1.0, 12.0, 100.0));
+		assertEquals(52.0, UiListViewport.scrollPixelsByWheel(40.0, -1.0, 12.0, 100.0));
+		assertEquals(40.0, UiListViewport.scrollPixelsByWheel(40.0, 0.0, 12.0, 100.0));
+		assertEquals(0, UiListViewport.clampPixelScroll(-1, 100));
+		assertEquals(40, UiListViewport.clampPixelScroll(40, 100));
+		assertEquals(100, UiListViewport.clampPixelScroll(140, 100));
+		assertEquals(22, UiListViewport.scrollPixelsByWheel(40, 1.0, 18, 100));
+		assertEquals(58, UiListViewport.scrollPixelsByWheel(40, -1.0, 18, 100));
+	}
+
+	@Test
 	void rowScrollHelpersPreserveExistingClampAndWheelRules() {
 		assertEquals(0, UiListViewport.maxScrollRow(4, 5));
 		assertEquals(8, UiListViewport.maxScrollRow(13, 5));

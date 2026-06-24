@@ -13,7 +13,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.LevelSummary;
 import org.lwjgl.glfw.GLFW;
@@ -141,7 +140,7 @@ public final class ImportFromWorldScreen extends Screen {
 	private void recomputeScrollBounds() {
 		int contentH = rowsHeight();
 		maxScrollPx = Math.max(0, contentH - listH);
-		scrollPx = Math.max(0, Math.min(maxScrollPx, scrollPx));
+		scrollPx = UiListViewport.clampPixelScroll(scrollPx, maxScrollPx);
 	}
 
 	private int rowsHeight() {
@@ -393,8 +392,7 @@ public final class ImportFromWorldScreen extends Screen {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (mx >= listX && mx <= listX + listW && my >= listY && my <= listY + listH) {
-			int step = (int) Math.round(18 * Math.signum(deltaY));
-			scrollPx = Mth.clamp(scrollPx - step, 0, maxScrollPx);
+			scrollPx = UiListViewport.scrollPixelsByWheel(scrollPx, deltaY, 18, maxScrollPx);
 			return true;
 		}
 		return super.mouseScrolled(mx, my, deltaX, deltaY);

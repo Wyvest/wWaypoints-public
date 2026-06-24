@@ -463,13 +463,6 @@ private long lastDirtyAtMs;
 		return order == null || order == ModConfig.WaypointMenuSortOrder.CUSTOM;
 	}
 
-	private static Waypoint.Type normalizeType(Waypoint.Type type) {
-		if (type == null) {
-			return Waypoint.Type.NORMAL;
-		}
-		return type;
-	}
-
 	private ModConfig.TypeDefaults quickDefaultsForType(Waypoint.Type type) {
 		ModConfig cfg = wWaypointsClient.getConfig();
 		if (cfg == null) {
@@ -478,7 +471,7 @@ private long lastDirtyAtMs;
 		if (cfg.defaultsMode == ModConfig.DefaultsMode.UNIFIED) {
 			return cfg.singleWaypointDefaults;
 		}
-		type = normalizeType(type);
+		type = WaypointTypeDefaultsUtil.normalizeType(type);
 		return switch (type) {
 			case CLUMP -> cfg.clumpDefaults;
 			case GROUP -> cfg.groupDefaults;
@@ -491,7 +484,7 @@ private long lastDirtyAtMs;
 			return null;
 		}
 		if (createDraftDefaults == null) {
-			createDraftDefaults = copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
+			createDraftDefaults = WaypointTypeDefaultsUtil.copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
 		}
 		return createDraftDefaults;
 	}
@@ -632,10 +625,6 @@ private long lastDirtyAtMs;
 			return bulkSelection.get(0);
 		}
 		return selected;
-	}
-
-	private static ModConfig.TypeDefaults copyDefaults(ModConfig.TypeDefaults src) {
-		return src != null ? src.copy() : new ModConfig.TypeDefaults();
 	}
 
 	private void applyDefaultLabelPreset(Waypoint waypoint, ModConfig.TypeDefaults defaults) {
@@ -6100,7 +6089,7 @@ private long lastDirtyAtMs;
 		editUndoCaptured = false;
 		nameField.setValue("");
 
-		createDraftDefaults = copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
+		createDraftDefaults = WaypointTypeDefaultsUtil.copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
 		createDraftComposition = null;
 		createDraftLabelTouched = false;
 		createDraftGlobals = null;
@@ -9255,7 +9244,7 @@ private long lastDirtyAtMs;
 	private void createWaypoint() {
 		ModConfig cfg = wWaypointsClient.getConfig();
 		boolean usingDraft = createDraftDefaults != null;
-		ModConfig.TypeDefaults d = usingDraft ? createDraftDefaults : copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
+		ModConfig.TypeDefaults d = usingDraft ? createDraftDefaults : WaypointTypeDefaultsUtil.copyDefaults(quickDefaultsForType(Waypoint.Type.NORMAL));
 		BlockPos pos = readPosFromFields();
 		if (pos == null) {
 			return;

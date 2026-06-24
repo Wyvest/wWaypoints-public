@@ -9693,7 +9693,7 @@ private long lastDirtyAtMs;
 			commonBulkEditor,
 			folderEditor
 		);
-		DetailsLayoutCursor cursor = new DetailsLayoutCursor(detailsScrollTop, detailsScrollTop, false);
+		DetailsLayoutCursor cursor = DetailsLayoutCursor.startAt(detailsScrollTop);
 		if (metrics.folderLikeColorEditor && colorEyedropperButton != null && detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)) {
 			hsvSquareX = nameField != null ? nameField.getX() : detailsLeft + 10;
 			hsvSquareY = nameField != null ? nameField.getY() + nameField.getHeight() + Math.max(10, metrics.gap + 4) : detailsTop + 42;

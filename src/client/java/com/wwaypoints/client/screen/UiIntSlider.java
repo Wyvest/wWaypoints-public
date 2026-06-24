@@ -44,10 +44,10 @@ public final class UiIntSlider extends AbstractSliderButton {
 		this.step = step;
 		this.label = label;
 		this.defaultValue = defaultValue;
-		this.defaultValue01 = (clamp(defaultValue, min, max) - min) / Math.max(1.0, (max - min));
+		this.defaultValue01 = (Mth.clamp(defaultValue, min, max) - min) / Math.max(1.0, (max - min));
 
 		int got = getter != null ? getter.getAsInt() : min;
-		int knob = clamp(got, min, max);
+		int knob = Mth.clamp(got, min, max);
 		this.value = (knob - min) / Math.max(1.0, (max - min));
 		this.animValue = this.value;
 		updateMessage();
@@ -60,7 +60,7 @@ public final class UiIntSlider extends AbstractSliderButton {
 	@Override
 	protected void updateMessage() {
 		int got = getter != null ? getter.getAsInt() : min;
-		int knob = clamp(got, min, max);
+		int knob = Mth.clamp(got, min, max);
 		this.value = (knob - min) / Math.max(1.0, (max - min));
 		if (label != null) {
 			this.setMessage(label.apply(knob));
@@ -73,7 +73,7 @@ public final class UiIntSlider extends AbstractSliderButton {
 	protected void applyValue() {
 		int raw = (int) Math.round(min + (max - min) * this.value);
 		int stepped = step <= 1 ? raw : (int) Math.round(raw / (double) step) * step;
-		int clamped = clamp(stepped, min, max);
+		int clamped = Mth.clamp(stepped, min, max);
 		this.value = (clamped - min) / Math.max(1.0, (max - min));
 		if (setter != null) {
 			setter.accept(clamped);
@@ -101,13 +101,13 @@ public final class UiIntSlider extends AbstractSliderButton {
 				parent,
 				Component.literal("Set Value"),
 				Component.literal("Value"),
-				Integer.toString(clamp(initial, min, max)),
-				Integer.toString(clamp(defaultValue, min, max)),
+				Integer.toString(Mth.clamp(initial, min, max)),
+				Integer.toString(Mth.clamp(defaultValue, min, max)),
 				NumericInputScreen.intFilter(),
 				s -> {
 					try {
 						int v = Integer.parseInt(s);
-						v = clamp(v, min, max);
+						v = Mth.clamp(v, min, max);
 						if (setter != null) {
 							setter.accept(v);
 						}
@@ -138,10 +138,6 @@ public final class UiIntSlider extends AbstractSliderButton {
 			return true;
 		}
 		return super.mouseDragged(event, dragX, dragY);
-	}
-
-	private static int clamp(int v, int min, int max) {
-		return Math.max(min, Math.min(max, v));
 	}
 
 	private static void renderUiSlider(

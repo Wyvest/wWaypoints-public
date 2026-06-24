@@ -130,9 +130,9 @@ final class RangedIntSlider extends AbstractSliderButton {
       this.step = step;
       this.label = label;
       this.defaultValue = defaultValue;
-      this.defaultValue01 = (clamp(defaultValue, min, max) - min) / Math.max(1.0, (double)(max - min));
+      this.defaultValue01 = (Mth.clamp(defaultValue, min, max) - min) / Math.max(1.0, (double)(max - min));
       int got = getter != null ? getter.getAsInt() : min;
-      int knob = clamp(got, min, max);
+      int knob = Mth.clamp(got, min, max);
       this.value = (knob - min) / Math.max(1.0, (double)(max - min));
       this.animValue = this.value;
       this.updateMessage();
@@ -144,7 +144,7 @@ final class RangedIntSlider extends AbstractSliderButton {
 
    protected void updateMessage() {
       int got = this.getter != null ? this.getter.getAsInt() : this.min;
-      int knob = clamp(got, this.min, this.max);
+      int knob = Mth.clamp(got, this.min, this.max);
       this.value = (knob - this.min) / Math.max(1.0, (double)(this.max - this.min));
       if (this.label != null) {
          this.setMessage(this.label.apply(got));
@@ -156,17 +156,13 @@ final class RangedIntSlider extends AbstractSliderButton {
    protected void applyValue() {
       int raw = (int)Math.round(this.min + (this.max - this.min) * this.value);
       int stepped = this.step <= 1 ? raw : (int)Math.round((double)raw / this.step) * this.step;
-      int clamped = clamp(stepped, this.min, this.max);
+      int clamped = Mth.clamp(stepped, this.min, this.max);
       this.value = (clamped - this.min) / Math.max(1.0, (double)(this.max - this.min));
       if (this.setter != null) {
          this.setter.accept(clamped);
       }
 
       this.updateMessage();
-   }
-
-   private static int clamp(int v, int min, int max) {
-      return Math.max(min, Math.min(max, v));
    }
 
    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
@@ -297,10 +293,10 @@ final class RangedIntSlider extends AbstractSliderButton {
    private boolean commitInlineEdit() {
       try {
          int v = Integer.parseInt(this.inlineText.trim());
-         v = clamp(v, this.min, this.max);
+         v = Mth.clamp(v, this.min, this.max);
          if (this.step > 1) {
             v = (int)Math.round((double)v / this.step) * this.step;
-            v = clamp(v, this.min, this.max);
+            v = Mth.clamp(v, this.min, this.max);
          }
          if (this.setter != null) {
             this.setter.accept(v);
@@ -348,7 +344,7 @@ final class RangedIntSlider extends AbstractSliderButton {
             try {
                int current = this.inlineText.isBlank() ? (this.getter != null ? this.getter.getAsInt() : this.defaultValue) : Integer.parseInt(this.inlineText.trim());
                int delta = Math.max(1, this.step);
-               current = clamp(current + (key == GLFW.GLFW_KEY_UP ? delta : -delta), this.min, this.max);
+               current = Mth.clamp(current + (key == GLFW.GLFW_KEY_UP ? delta : -delta), this.min, this.max);
                this.inlineText = Integer.toString(current);
                this.inlineCaret = this.inlineText.length();
                this.inlineSelectionAll = true;

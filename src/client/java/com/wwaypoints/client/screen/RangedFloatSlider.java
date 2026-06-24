@@ -158,7 +158,7 @@ final class RangedFloatSlider extends AbstractSliderButton {
       this.label = label;
       this.allowTypedOutsideRange = allowTypedOutsideRange;
       this.defaultValue = defaultValue;
-      this.defaultValue01 = Float.isFinite(defaultValue) ? (clamp(defaultValue, min, max) - min) / Math.max(1.0E-4F, max - min) : Double.NaN;
+      this.defaultValue01 = Float.isFinite(defaultValue) ? (Mth.clamp(defaultValue, min, max) - min) / Math.max(1.0E-4F, max - min) : Double.NaN;
       this.updateMessage();
       this.animValue = this.value;
    }
@@ -173,7 +173,7 @@ final class RangedFloatSlider extends AbstractSliderButton {
 
          this.setMessage(this.label.apply(Float.NaN));
       } else {
-         float knob = clamp(got, this.min, this.max);
+         float knob = Mth.clamp(got, this.min, this.max);
          if (!Float.isFinite(knob)) {
             knob = (this.min + this.max) / 2.0F;
          }
@@ -188,15 +188,11 @@ final class RangedFloatSlider extends AbstractSliderButton {
       this.defaultState = false;
       float raw = (float)(this.min + (this.max - this.min) * this.value);
       float stepped = this.step <= 0.0F ? raw : Math.round(raw / this.step) * this.step;
-      float clamped = clamp(stepped, this.min, this.max);
+      float clamped = Mth.clamp(stepped, this.min, this.max);
       float denom = Math.max(1.0E-4F, this.max - this.min);
       this.value = (clamped - this.min) / denom;
       this.setter.accept(clamped);
       this.updateMessage();
-   }
-
-   private static float clamp(float v, float min, float max) {
-      return Math.max(min, Math.min(max, v));
    }
 
    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
@@ -292,7 +288,7 @@ final class RangedFloatSlider extends AbstractSliderButton {
                               next = v;
                            } else {
                               float stepped = this.step <= 0.0F ? v : Math.round(v / this.step) * this.step;
-                              next = clamp(stepped, this.min, this.max);
+                              next = Mth.clamp(stepped, this.min, this.max);
                            }
 
                            if (this.setter != null) {

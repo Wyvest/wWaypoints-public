@@ -129,7 +129,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
       this.max = max;
       this.step = step;
       this.label = label;
-      this.defaultValue = clamp(defaultValue, min, max);
+      this.defaultValue = Mth.clamp(defaultValue, min, max);
       this.defaultValue01 = (this.defaultValue - min) / Math.max(1.0E-4F, max - min);
       float shown = this.shownValue();
       this.value = (shown - min) / Math.max(1.0E-4F, max - min);
@@ -139,7 +139,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
 
    private float shownValue() {
       Float got = this.getter != null ? this.getter.get() : null;
-      return got != null && Float.isFinite(got) ? clamp(got, this.min, this.max) : this.defaultValue;
+      return got != null && Float.isFinite(got) ? Mth.clamp(got, this.min, this.max) : this.defaultValue;
    }
 
    private void resetToDefault() {
@@ -161,7 +161,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
    protected void applyValue() {
       float raw = (float)(this.min + (this.max - this.min) * this.value);
       float stepped = this.step <= 0.0F ? raw : Math.round(raw / this.step) * this.step;
-      float clamped = clamp(stepped, this.min, this.max);
+      float clamped = Mth.clamp(stepped, this.min, this.max);
       this.value = (clamped - this.min) / Math.max(1.0E-4F, this.max - this.min);
       if (this.setter != null) {
          this.setter.accept(clamped);
@@ -257,7 +257,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
                               return "Invalid number.";
                            } else {
                               float stepped = this.step <= 0.0F ? v : Math.round(v / this.step) * this.step;
-                              float next = clamp(stepped, this.min, this.max);
+                              float next = Mth.clamp(stepped, this.min, this.max);
                               if (this.setter != null) {
                                  this.setter.accept(next);
                               }
@@ -300,10 +300,6 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
       }
    }
 
-   private static float clamp(float v, float min, float max) {
-      return Math.max(min, Math.min(max, v));
-   }
-
    private void beginInlineEdit(String text) {
       this.inlineEditing = true;
       this.inlineText = text != null ? text : "";
@@ -325,7 +321,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
             float v = Float.parseFloat(s);
             if (Float.isFinite(v)) {
                float stepped = this.step <= 0.0F ? v : Math.round(v / this.step) * this.step;
-               float next = clamp(stepped, this.min, this.max);
+               float next = Mth.clamp(stepped, this.min, this.max);
                if (this.setter != null) this.setter.accept(next);
                this.updateMessage();
                this.animValue = this.value;
@@ -371,7 +367,7 @@ final class DefaultRangedFloatSlider extends AbstractSliderButton {
             try {
                float current = this.inlineText.isBlank() ? this.shownValue() : Float.parseFloat(this.inlineText.trim());
                float delta = this.step > 0.0F ? this.step : 0.05F;
-               current = clamp(current + (key == GLFW.GLFW_KEY_UP ? delta : -delta), this.min, this.max);
+               current = Mth.clamp(current + (key == GLFW.GLFW_KEY_UP ? delta : -delta), this.min, this.max);
                this.inlineText = String.format(Locale.ROOT, "%.2f", current);
                this.inlineCaret = this.inlineText.length();
                this.inlineSelectionAll = true;

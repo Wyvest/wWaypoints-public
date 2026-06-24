@@ -94,4 +94,37 @@ public final class WaypointLabelPresetService {
 		}
 		choices.add(preset);
 	}
+
+	public static LabelPreset currentSourcePreset(
+		List<Waypoint> bulkSelection,
+		Waypoint selected,
+		ModConfig.TypeDefaults defaults,
+		boolean updateDefaults,
+		Function<Waypoint, String> effectiveSourcePresetId
+	) {
+		LabelPresetStore.ensureLoaded();
+		String presetId = null;
+		if (bulkSelection != null && !bulkSelection.isEmpty()) {
+			for (Waypoint waypoint : bulkSelection) {
+				if (waypoint == null) return null;
+				String id = effectiveSourcePresetId != null ? effectiveSourcePresetId.apply(waypoint) : null;
+				if (id == null) return null;
+				if (presetId == null) presetId = id;
+				else if (!presetId.equals(id)) return null;
+			}
+		} else if (selected != null) {
+			presetId = effectiveSourcePresetId != null ? effectiveSourcePresetId.apply(selected) : null;
+		} else {
+			if (defaults != null && defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()) {
+				presetId = defaults.defaultLabelPresetId;
+			}
+			if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {
+				presetId = LabelPresetStore.defaultPresetId();
+				if (updateDefaults && defaults != null) {
+					defaults.defaultLabelPresetId = presetId;
+				}
+			}
+		}
+		return presetId != null ? LabelPresetStore.findById(presetId) : null;
+	}
 }

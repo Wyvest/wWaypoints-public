@@ -6224,32 +6224,15 @@ private long lastDirtyAtMs;
 	}
 
 	private LabelPreset currentSourcePreset() {
-		LabelPresetStore.ensureLoaded();
-		String presetId = null;
 		List<Waypoint> bulkSelection = currentBulkEditSelection();
-		if (!bulkSelection.isEmpty() && currentBulkEditCollection() != null) {
-			for (Waypoint waypoint : bulkSelection) {
-				if (waypoint == null) return null;
-				String id = effectiveSourcePresetId(waypoint);
-				if (id == null) return null;
-				if (presetId == null) presetId = id;
-				else if (!presetId.equals(id)) return null;
-			}
-		} else if (selected != null) {
-			presetId = effectiveSourcePresetId(selected);
-		} else {
-			ModConfig.TypeDefaults defaults = createDraftDefaults != null ? createDraftDefaults : quickDefaultsForType(Waypoint.Type.NORMAL);
-			if (defaults != null && defaults.defaultLabelPresetId != null && !defaults.defaultLabelPresetId.isBlank()) {
-				presetId = defaults.defaultLabelPresetId;
-			}
-			if (presetId == null || presetId.isBlank() || LabelPresetStore.findById(presetId) == null) {
-				presetId = LabelPresetStore.defaultPresetId();
-				if (createDraftDefaults != null) {
-					createDraftDefaults.defaultLabelPresetId = presetId;
-				}
-			}
-		}
-		return presetId != null ? LabelPresetStore.findById(presetId) : null;
+		ModConfig.TypeDefaults defaults = createDraftDefaults != null ? createDraftDefaults : quickDefaultsForType(Waypoint.Type.NORMAL);
+		return WaypointLabelPresetService.currentSourcePreset(
+			!bulkSelection.isEmpty() && currentBulkEditCollection() != null ? bulkSelection : null,
+			selected,
+			defaults,
+			createDraftDefaults != null,
+			this::effectiveSourcePresetId
+		);
 	}
 
 	/**

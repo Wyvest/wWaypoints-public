@@ -126,6 +126,60 @@ class WaypointLabelPresetServiceTest {
 		assertEquals(List.of(valid), choices);
 	}
 
+	@Test
+	void currentSourcePresetRequiresBulkSelectionToSharePreset() {
+		LabelPresetStore.ensureLoaded();
+		String fallback = LabelPresetStore.defaultPresetId();
+		String simple = LabelPresetStore.builtInPresetId("builtin.simple");
+		assertFalse(fallback.isBlank());
+
+		Waypoint first = waypoint(Waypoint.Type.NORMAL);
+		Waypoint second = waypoint(Waypoint.Type.NORMAL);
+		first.setSourcePresetId(fallback);
+		second.setSourcePresetId(fallback);
+
+		LabelPreset shared = WaypointLabelPresetService.currentSourcePreset(
+			List.of(first, second),
+			null,
+			null,
+			false,
+			wp -> wp.getSourcePresetId()
+		);
+		assertNotNull(shared);
+		assertEquals(fallback, shared.id);
+
+		if (simple != null && !simple.isBlank() && !simple.equals(fallback)) {
+			second.setSourcePresetId(simple);
+			assertNull(WaypointLabelPresetService.currentSourcePreset(
+				List.of(first, second),
+				null,
+				null,
+				false,
+				wp -> wp.getSourcePresetId()
+			));
+		}
+	}
+
+	@Test
+	void currentSourcePresetFallsBackForCreateDefaultsAndCanUpdateThem() {
+		LabelPresetStore.ensureLoaded();
+		String fallback = LabelPresetStore.defaultPresetId();
+		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
+		defaults.defaultLabelPresetId = "missing";
+
+		LabelPreset preset = WaypointLabelPresetService.currentSourcePreset(
+			null,
+			null,
+			defaults,
+			true,
+			wp -> null
+		);
+
+		assertNotNull(preset);
+		assertEquals(fallback, preset.id);
+		assertEquals(fallback, defaults.defaultLabelPresetId);
+	}
+
 	private static Waypoint waypoint(Waypoint.Type type) {
 		return new Waypoint("id", BlockPos.ZERO, "Waypoint", 0xFFFFFF, "minecraft:stone", false, type);
 	}

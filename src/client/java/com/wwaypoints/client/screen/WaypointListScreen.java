@@ -9082,178 +9082,44 @@ private long lastDirtyAtMs;
 		}
 
 		if (multiEditing && !bulkEditing) {
-			createButton.visible = false;
-			createButton.active = false;
-			deleteButton.visible = false;
-			deleteButton.active = false;
-
-			if (blockHeaderWidget != null) {
-				blockHeaderWidget.visible = false;
-				blockHeaderWidget.active = false;
-			}
-			if (blockToggleRow != null) {
-				blockToggleRow.visible = false;
-				blockToggleRow.active = false;
-			}
-			if (throughWallsRow != null) {
-				throughWallsRow.visible = false;
-				throughWallsRow.active = false;
-			}
-			if (outlineThicknessSlider != null) {
-				outlineThicknessSlider.visible = false;
-				outlineThicknessSlider.active = false;
-			}
-			if (settingsGroupSpacer != null) {
-				settingsGroupSpacer.visible = false;
-				settingsGroupSpacer.active = false;
-			}
-			if (labelHeaderWidget != null) {
-				labelHeaderWidget.visible = false;
-				labelHeaderWidget.active = false;
-			}
-			if (labelToggleRow != null) {
-				labelToggleRow.visible = false;
-				labelToggleRow.active = false;
-			}
-			if (colorCaptionWidget != null) {
-				colorCaptionWidget.visible = false;
-				colorCaptionWidget.active = false;
-			}
-			if (labelPresetDropdown != null) {
-				labelPresetDropdown.visible = false;
-				labelPresetDropdown.active = false;
-			}
-			if (presetCaptionWidget != null) {
-				presetCaptionWidget.visible = false;
-				presetCaptionWidget.active = false;
-			}
-			if (managePresetsButton != null) {
-				managePresetsButton.visible = false;
-				managePresetsButton.active = false;
-			}
-			if (labelIconTypeDropdown != null) {
-				labelIconTypeDropdown.visible = false;
-				labelIconTypeDropdown.active = false;
-			}
-			if (iconTypeCaptionWidget != null) {
-				iconTypeCaptionWidget.visible = false;
-				iconTypeCaptionWidget.active = false;
-			}
-			if (blockIconDropdown != null) {
-				blockIconDropdown.visible = false;
-				blockIconDropdown.active = false;
-			}
-			if (customIconDropdown != null) {
-				customIconDropdown.visible = false;
-				customIconDropdown.active = false;
-			}
-			if (initialIconPreviewAnchor != null) {
-				initialIconPreviewAnchor.visible = false;
-				initialIconPreviewAnchor.active = false;
-			}
-			if (blockIconCaptionWidget != null) {
-				blockIconCaptionWidget.visible = false;
-				blockIconCaptionWidget.active = false;
-			}
-			if (labelIconValueButton != null) {
-				labelIconValueButton.visible = false;
-				labelIconValueButton.active = false;
-			}
-			if (labelCustomizeButton != null) {
-				labelCustomizeButton.visible = false;
-				labelCustomizeButton.active = false;
-			}
-			if (labelTypeDropdown != null) {
-				labelTypeDropdown.visible = false;
-				labelTypeDropdown.active = false;
-			}
-			if (iconButton != null) {
-				iconButton.visible = false;
-				iconButton.active = false;
-			}
-			if (labelFadeRangeSlider != null) {
-				labelFadeRangeSlider.visible = false;
-				labelFadeRangeSlider.active = false;
-			}
-			if (showDistanceRow != null) {
-				showDistanceRow.visible = false;
-				showDistanceRow.active = false;
-			}
-			if (iconScaleSlider != null) {
-				iconScaleSlider.visible = false;
-				iconScaleSlider.active = false;
-			}
-			if (openClumpToggleButton != null) {
-				openClumpToggleButton.visible = false;
-				openClumpToggleButton.active = false;
-			}
-			if (deleteOnArrivalToggleButton != null) {
-				deleteOnArrivalToggleButton.visible = false;
-				deleteOnArrivalToggleButton.active = false;
-			}
-			if (propertiesHeaderWidget != null) {
-				propertiesHeaderWidget.visible = false;
-				propertiesHeaderWidget.active = false;
-			}
-			if (groupCollapseDistanceSlider != null) {
-				groupCollapseDistanceSlider.visible = false;
-				groupCollapseDistanceSlider.active = false;
-			}
-			if (lockedToggleRow != null) {
-				lockedToggleRow.visible = false;
-				lockedToggleRow.active = false;
-			}
-
+			hideDetailsForMultiSelection();
 			snapshotDetailsDesiredVisibility();
 			layoutDetailsScrollWidgets();
 			return;
 		}
 
+		Waypoint displayedStyleTarget = singleDisplayedStyleTarget();
+		Waypoint customizeTarget = singleEditableStyleTarget();
+		updateSectionAndPresetControls(bulkEditing, hasSelection, showBlockSection, supportsLabels, labelEnabled, selectionLocked, displayedStyleTarget);
+		updateIconCustomizationControls(hasSelection, bulkEditing, groupSelected, folderSelected, labelEnabled, selectionLocked, labelType, displayedStyleTarget, customizeTarget);
+		updatePropertyAndQuickControls(hasSelection, bulkEditing, groupSelected, supportsLabels, supportsBlocks, blockEnabled, labelEnabled, selectionLocked, folderSelected, labelType, showQuickLabelFadeRange, showQuickRenderThroughWalls, showQuickOutlineThickness);
+		layoutPropertiesWidgets();
+		snapshotDetailsDesiredVisibility();
+		layoutDetailsScrollWidgets();
+		updateBackButtonState();
+	}
+
+	private void updateSectionAndPresetControls(
+		boolean bulkEditing,
+		boolean hasSelection,
+		boolean showBlockSection,
+		boolean supportsLabels,
+		boolean labelEnabled,
+		boolean selectionLocked,
+		Waypoint displayedStyleTarget
+	) {
 		if (bulkEditing) {
-			createButton.visible = false;
-			createButton.active = false;
-			deleteButton.visible = true;
-			deleteButton.active = true;
+			setWidgetVisibleAndActive(createButton, false, false);
+			setWidgetVisibleAndActive(deleteButton, true, true);
 		} else {
 			createButton.visible = !hasSelection;
 		}
-
-		if (blockHeaderWidget != null) {
-			blockHeaderWidget.active = showBlockSection;
-			blockHeaderWidget.visible = showBlockSection;
-		}
-		if (blockToggleRow != null) {
-			blockToggleRow.active = showBlockSection;
-			blockToggleRow.visible = showBlockSection;
-		}
-		if (settingsGroupSpacer != null) {
-			settingsGroupSpacer.active = showBlockSection;
-			settingsGroupSpacer.visible = showBlockSection;
-		}
-		if (propertiesHeaderWidget != null) {
-			propertiesHeaderWidget.visible = true;
-			propertiesHeaderWidget.active = false;
-		}
-		if (labelHeaderWidget != null) {
-			labelHeaderWidget.active = supportsLabels;
-			labelHeaderWidget.visible = supportsLabels;
-		}
-		if (labelToggleRow != null) {
-			labelToggleRow.active = supportsLabels;
-			labelToggleRow.visible = supportsLabels;
-		}
-		if (!supportsLabels) {
-			if (labelHeaderWidget != null) {
-				labelHeaderWidget.visible = false;
-				labelHeaderWidget.active = false;
-			}
-			if (labelToggleRow != null) {
-				labelToggleRow.visible = false;
-				labelToggleRow.active = false;
-			}
-		}
-		Waypoint displayedStyleTarget = singleDisplayedStyleTarget();
-		Waypoint customizeTarget = singleEditableStyleTarget();
+		setWidgetVisibleAndActive(blockHeaderWidget, showBlockSection, showBlockSection);
+		setWidgetVisibleAndActive(blockToggleRow, showBlockSection, showBlockSection);
+		setWidgetVisibleAndActive(settingsGroupSpacer, showBlockSection, showBlockSection);
+		setWidgetVisibleAndActive(propertiesHeaderWidget, true, false);
+		setWidgetVisibleAndActive(labelHeaderWidget, supportsLabels, supportsLabels);
+		setWidgetVisibleAndActive(labelToggleRow, supportsLabels, supportsLabels);
 		if (labelPresetDropdown != null) {
 			boolean folderStyleTarget = displayedStyleTarget != null && displayedStyleTarget.getType() == Waypoint.Type.FOLDER;
 			boolean lockedSpecialPreset = representativeUsesLockedSpecialPreset();
@@ -9264,30 +9130,62 @@ private long lastDirtyAtMs;
 			labelPresetDropdown.visible = supportsLabels && !folderStyleTarget;
 			labelPresetDropdown.active = labelEnabled && !selectionLocked && !lockedSpecialPreset && !folderStyleTarget;
 		}
-		if (presetCaptionWidget != null) {
-			presetCaptionWidget.visible = labelPresetDropdown != null && labelPresetDropdown.visible;
-			presetCaptionWidget.active = false;
-		}
+		setWidgetVisibleAndActive(
+			presetCaptionWidget,
+			labelPresetDropdown != null && labelPresetDropdown.visible,
+			false
+		);
 		if (managePresetsButton != null) {
 			managePresetsButton.visible = labelPresetDropdown != null && labelPresetDropdown.visible;
 			managePresetsButton.active = managePresetsButton.visible;
 		}
+	}
+
+	private void updateIconCustomizationControls(
+		boolean hasSelection,
+		boolean bulkEditing,
+		boolean groupSelected,
+		boolean folderSelected,
+		boolean labelEnabled,
+		boolean selectionLocked,
+		Waypoint.LabelType labelType,
+		Waypoint displayedStyleTarget,
+		Waypoint customizeTarget
+	) {
 		boolean createMode = !hasSelection && !bulkEditing;
 		boolean showCustomizeControls = displayedStyleTarget != null || createMode;
 		boolean canCustomize = customizeTarget != null || createMode;
 		boolean hasIconLayer = showCustomizeControls && hasVisibleCurrentStyleIconLayer(displayedStyleTarget);
 		boolean labelControlsEnabled = labelEnabled && !selectionLocked;
 		boolean multipleIconTypes = bulkHasMultipleIconTypes();
+		IconElement.Source source = currentQuickIconSource();
 		if (labelIconTypeDropdown != null) {
 			labelIconTypeDropdown.setHeaderLabelOverride(multipleIconTypes ? "Multiple" : null);
-			labelIconTypeDropdown.setValue(currentQuickIconSource());
+			labelIconTypeDropdown.setValue(source);
 			labelIconTypeDropdown.visible = hasIconLayer && !folderSelected;
 			labelIconTypeDropdown.active = labelIconTypeDropdown.visible && canCustomize && labelControlsEnabled;
 		}
-		if (iconTypeCaptionWidget != null) {
-			iconTypeCaptionWidget.visible = labelIconTypeDropdown != null && labelIconTypeDropdown.visible;
-			iconTypeCaptionWidget.active = false;
+		setWidgetVisibleAndActive(iconTypeCaptionWidget, labelIconTypeDropdown != null && labelIconTypeDropdown.visible, false);
+		updateColorPickerControls(hasSelection, bulkEditing, groupSelected, folderSelected, selectionLocked);
+		updateIconSourceControls(bulkEditing, folderSelected, canCustomize, hasIconLayer, labelControlsEnabled, multipleIconTypes, source);
+		if (labelCustomizeButton != null) {
+			labelCustomizeButton.visible = showCustomizeControls && !folderSelected;
+			labelCustomizeButton.active = canCustomize && labelControlsEnabled;
+			labelCustomizeButton.setMessage(Component.empty());
 		}
+		if (labelTypeDropdown != null) {
+			labelTypeDropdown.setValue(normalizeLabelType(labelType));
+			setWidgetVisibleAndActive(labelTypeDropdown, false, false);
+		}
+	}
+
+	private void updateColorPickerControls(
+		boolean hasSelection,
+		boolean bulkEditing,
+		boolean groupSelected,
+		boolean folderSelected,
+		boolean selectionLocked
+	) {
 		if (colorEyedropperButton != null) {
 			colorEyedropperButton.visible = hasSelection || bulkEditing || !bulkEditing;
 			colorEyedropperButton.active = colorEyedropperButton.visible && !selectionLocked;
@@ -9298,10 +9196,24 @@ private long lastDirtyAtMs;
 			}
 		}
 		if (colorCaptionWidget != null) {
-			colorCaptionWidget.visible = !commonBulkFieldsEditorActive() && !groupSelected && !folderSelected && colorEyedropperButton != null && colorEyedropperButton.visible;
+			colorCaptionWidget.visible = !commonBulkFieldsEditorActive()
+				&& !groupSelected
+				&& !folderSelected
+				&& colorEyedropperButton != null
+				&& colorEyedropperButton.visible;
 			colorCaptionWidget.active = false;
 		}
-		IconElement.Source source = currentQuickIconSource();
+	}
+
+	private void updateIconSourceControls(
+		boolean bulkEditing,
+		boolean folderSelected,
+		boolean canCustomize,
+		boolean hasIconLayer,
+		boolean labelControlsEnabled,
+		boolean multipleIconTypes,
+		IconElement.Source source
+	) {
 		if (blockIconDropdown != null) {
 			blockIconDropdown.setValues(pinnedBlockIconValues());
 			blockIconDropdown.setValue(currentBlockIconDropdownValue());
@@ -9315,123 +9227,137 @@ private long lastDirtyAtMs;
 			customIconDropdown.active = customIconDropdown.visible && canCustomize && labelControlsEnabled;
 		}
 		if (initialIconPreviewAnchor != null) {
-			initialIconPreviewAnchor.visible = hasIconLayer && (multipleIconTypes || source == IconElement.Source.FIRST_LETTER) && !folderSelected;
+			initialIconPreviewAnchor.visible = hasIconLayer
+				&& (multipleIconTypes || source == IconElement.Source.FIRST_LETTER)
+				&& !folderSelected;
 			initialIconPreviewAnchor.active = false;
 		}
-		if (blockIconCaptionWidget != null) {
-			blockIconCaptionWidget.visible = (blockIconDropdown != null && blockIconDropdown.visible) || (customIconDropdown != null && customIconDropdown.visible);
-			if (initialIconPreviewAnchor != null && initialIconPreviewAnchor.visible) {
-				blockIconCaptionWidget.visible = true;
-			}
-			boolean genericBulkPreview = bulkEditing && initialIconPreviewAnchor != null && initialIconPreviewAnchor.visible;
-			String caption = (multipleIconTypes || genericBulkPreview) ? "Preview" : switch (source) {
-				case CUSTOM -> "Image";
-				case FIRST_LETTER -> "Initial Preview";
-				default -> "Block";
-			};
-			blockIconCaptionWidget.setText(caption);
-			blockIconCaptionWidget.active = false;
-		}
+		updateIconSourceCaption(bulkEditing, multipleIconTypes, source);
 		if (labelIconValueButton != null) {
-			labelIconValueButton.visible = hasIconLayer && !multipleIconTypes && source != IconElement.Source.FIRST_LETTER && !folderSelected;
+			labelIconValueButton.visible = hasIconLayer
+				&& !multipleIconTypes
+				&& source != IconElement.Source.FIRST_LETTER
+				&& !folderSelected;
 			labelIconValueButton.active = labelIconValueButton.visible && canCustomize && labelControlsEnabled;
 			labelIconValueButton.setMessage(Component.literal("Browse"));
 		}
-		if (labelCustomizeButton != null) {
-			labelCustomizeButton.visible = showCustomizeControls && !folderSelected;
-			labelCustomizeButton.active = canCustomize && labelControlsEnabled;
-			labelCustomizeButton.setMessage(Component.empty());
-		}
-		if (labelTypeDropdown != null) {
-			labelTypeDropdown.setValue(normalizeLabelType(labelType));
-			labelTypeDropdown.visible = false;
-			labelTypeDropdown.active = false;
-		}
+	}
 
-		boolean clumpSelected = bulkEditing ? bulkSelectionAllType(Waypoint.Type.CLUMP) : selected != null && selected.getType() == Waypoint.Type.CLUMP;
-		openClumpToggleButton.visible = clumpSelected;
-		openClumpToggleButton.active = clumpSelected && !selectionLocked;
+	private void updateIconSourceCaption(boolean bulkEditing, boolean multipleIconTypes, IconElement.Source source) {
+		if (blockIconCaptionWidget == null) {
+			return;
+		}
+		blockIconCaptionWidget.visible = (blockIconDropdown != null && blockIconDropdown.visible)
+			|| (customIconDropdown != null && customIconDropdown.visible)
+			|| (initialIconPreviewAnchor != null && initialIconPreviewAnchor.visible);
+		boolean genericBulkPreview = bulkEditing && initialIconPreviewAnchor != null && initialIconPreviewAnchor.visible;
+		String caption = (multipleIconTypes || genericBulkPreview) ? "Preview" : switch (source) {
+			case CUSTOM -> "Image";
+			case FIRST_LETTER -> "Initial Preview";
+			default -> "Block";
+		};
+		blockIconCaptionWidget.setText(caption);
+		blockIconCaptionWidget.active = false;
+	}
 
-		boolean deleteOnArrivalSelected = bulkEditing
-			? bulkSelectionAllType(Waypoint.Type.NORMAL) && currentBulkEditSelection().stream().allMatch(this::supportsDeleteOnArrival)
-			: selectedSupportsDeleteOnArrival();
-		deleteOnArrivalSelected = false;
-		deleteOnArrivalToggleButton.visible = deleteOnArrivalSelected;
-		deleteOnArrivalToggleButton.active = deleteOnArrivalSelected && (selected != null || bulkEditing) && !selectionLocked;
+	private void updatePropertyAndQuickControls(
+		boolean hasSelection,
+		boolean bulkEditing,
+		boolean groupSelected,
+		boolean supportsLabels,
+		boolean supportsBlocks,
+		boolean blockEnabled,
+		boolean labelEnabled,
+		boolean selectionLocked,
+		boolean folderSelected,
+		Waypoint.LabelType labelType,
+		boolean showQuickLabelFadeRange,
+		boolean showQuickRenderThroughWalls,
+		boolean showQuickOutlineThickness
+	) {
+		boolean clumpSelected = bulkEditing
+			? bulkSelectionAllType(Waypoint.Type.CLUMP)
+			: selected != null && selected.getType() == Waypoint.Type.CLUMP;
+		setWidgetVisibleAndActive(openClumpToggleButton, clumpSelected, clumpSelected && !selectionLocked);
+		setWidgetVisibleAndActive(deleteOnArrivalToggleButton, false, false);
 		deleteOnArrivalToggleButton.setMessage(deleteOnArrivalLabel());
-		boolean showCollapseDistance = groupSelected;
-		groupCollapseDistanceSlider.visible = showCollapseDistance;
-		groupCollapseDistanceSlider.active = showCollapseDistance && !selectionLocked;
-		if (showCollapseDistance) {
+		setWidgetVisibleAndActive(groupCollapseDistanceSlider, groupSelected, groupSelected && !selectionLocked);
+		if (groupSelected) {
 			groupCollapseDistanceSlider.refresh();
 		}
-
-		boolean showProperties = deleteOnArrivalSelected;
-		if (propertiesHeaderWidget != null) {
-			propertiesHeaderWidget.visible = showProperties;
-			propertiesHeaderWidget.active = false;
-		}
-		if (lockedToggleRow != null) {
-			lockedToggleRow.visible = hasSelection || bulkEditing;
-			lockedToggleRow.active = lockedToggleRow.visible;
-		}
-
-		boolean stylistDriven = labelType == Waypoint.LabelType.STYLIST;
-		boolean showIconMode = false;
-		iconButton.visible = false;
-		iconButton.active = false;
+		setWidgetVisibleAndActive(propertiesHeaderWidget, false, false);
+		setWidgetVisibleAndActive(lockedToggleRow, hasSelection || bulkEditing, hasSelection || bulkEditing);
+		setWidgetVisibleAndActive(iconButton, false, false);
 		iconButton.setMessage(iconLabel());
-
 		boolean showBlockSettings = supportsBlocks && showQuickRenderThroughWalls;
-		if (throughWallsRow != null) {
-			throughWallsRow.visible = showBlockSettings;
-			throughWallsRow.active = showBlockSettings && blockEnabled;
-		}
-
+		setWidgetVisibleAndActive(throughWallsRow, showBlockSettings, showBlockSettings && blockEnabled);
 		boolean showBlockThickness = false && supportsBlocks && showQuickOutlineThickness;
-		outlineThicknessSlider.visible = showBlockThickness;
-		outlineThicknessSlider.active = showBlockThickness && blockEnabled;
+		setWidgetVisibleAndActive(outlineThicknessSlider, showBlockThickness, showBlockThickness && blockEnabled);
 		outlineThicknessSlider.refresh();
-
-		boolean showIconScale = false;
-		iconScaleSlider.visible = showIconScale;
-		iconScaleSlider.active = showIconScale && labelEnabled;
+		setWidgetVisibleAndActive(iconScaleSlider, false, false);
 		iconScaleSlider.refresh();
-
-		if (showDistanceRow != null) {
-			showDistanceRow.visible = false;
-			showDistanceRow.active = false;
-		}
-
-		if (labelFadeRangeSlider != null) {
-			boolean showFade = showQuickLabelFadeRange && supportsLabels && !folderSelected && !stylistDriven;
-			labelFadeRangeSlider.visible = showFade;
-			labelFadeRangeSlider.active = showFade && labelEnabled && !selectionLocked;
-		}
-
+		setWidgetVisibleAndActive(showDistanceRow, false, false);
+		boolean showFade = showQuickLabelFadeRange
+			&& supportsLabels
+			&& !folderSelected
+			&& labelType != Waypoint.LabelType.STYLIST;
+		setWidgetVisibleAndActive(labelFadeRangeSlider, showFade, showFade && labelEnabled && !selectionLocked);
 		if (selectionLocked) {
-			for (AbstractWidget widget : detailsScrollWidgets) {
-				if (widget == null || !widget.visible) {
-					continue;
-				}
-				if (widget == createButton || widget == deleteButton) {
-					continue;
-				}
-				if (widget == lockedToggleRow) {
-					continue;
-				}
+			disableLockedDetailWidgets();
+		}
+	}
+
+	private void disableLockedDetailWidgets() {
+		for (AbstractWidget widget : detailsScrollWidgets) {
+			if (widget != null
+				&& widget.visible
+				&& widget != createButton
+				&& widget != deleteButton
+				&& widget != lockedToggleRow) {
 				widget.active = false;
 			}
 		}
-		if (clearUnlockedButton != null && false) {
-			boolean syncBusy = false;
-			clearUnlockedButton.setMessage(Component.literal(syncBusy ? "Syncing..." : "Sync"));
-			clearUnlockedButton.active = true;
+	}
+
+	private void hideDetailsForMultiSelection() {
+		setWidgetVisibleAndActive(createButton, false, false);
+		setWidgetVisibleAndActive(deleteButton, false, false);
+		setWidgetVisibleAndActive(blockHeaderWidget, false, false);
+		setWidgetVisibleAndActive(blockToggleRow, false, false);
+		setWidgetVisibleAndActive(throughWallsRow, false, false);
+		setWidgetVisibleAndActive(outlineThicknessSlider, false, false);
+		setWidgetVisibleAndActive(settingsGroupSpacer, false, false);
+		setWidgetVisibleAndActive(labelHeaderWidget, false, false);
+		setWidgetVisibleAndActive(labelToggleRow, false, false);
+		setWidgetVisibleAndActive(colorCaptionWidget, false, false);
+		setWidgetVisibleAndActive(labelPresetDropdown, false, false);
+		setWidgetVisibleAndActive(presetCaptionWidget, false, false);
+		setWidgetVisibleAndActive(managePresetsButton, false, false);
+		setWidgetVisibleAndActive(labelIconTypeDropdown, false, false);
+		setWidgetVisibleAndActive(iconTypeCaptionWidget, false, false);
+		setWidgetVisibleAndActive(blockIconDropdown, false, false);
+		setWidgetVisibleAndActive(customIconDropdown, false, false);
+		setWidgetVisibleAndActive(initialIconPreviewAnchor, false, false);
+		setWidgetVisibleAndActive(blockIconCaptionWidget, false, false);
+		setWidgetVisibleAndActive(labelIconValueButton, false, false);
+		setWidgetVisibleAndActive(labelCustomizeButton, false, false);
+		setWidgetVisibleAndActive(labelTypeDropdown, false, false);
+		setWidgetVisibleAndActive(iconButton, false, false);
+		setWidgetVisibleAndActive(labelFadeRangeSlider, false, false);
+		setWidgetVisibleAndActive(showDistanceRow, false, false);
+		setWidgetVisibleAndActive(iconScaleSlider, false, false);
+		setWidgetVisibleAndActive(openClumpToggleButton, false, false);
+		setWidgetVisibleAndActive(deleteOnArrivalToggleButton, false, false);
+		setWidgetVisibleAndActive(propertiesHeaderWidget, false, false);
+		setWidgetVisibleAndActive(groupCollapseDistanceSlider, false, false);
+		setWidgetVisibleAndActive(lockedToggleRow, false, false);
+	}
+
+	private static void setWidgetVisibleAndActive(AbstractWidget widget, boolean visible, boolean active) {
+		if (widget != null) {
+			widget.visible = visible;
+			widget.active = active;
 		}
-		layoutPropertiesWidgets();
-		snapshotDetailsDesiredVisibility();
-		layoutDetailsScrollWidgets();
-		updateBackButtonState();
 	}
 
 

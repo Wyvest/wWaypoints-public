@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SettingsSearchUtilTest {
 	@Test
@@ -22,5 +23,31 @@ class SettingsSearchUtilTest {
 	void settingKeyCombinesPageSectionAndLabel() {
 		assertEquals("general rendering show distance", SettingsSearchUtil.settingKey("General", "Rendering", "Show Distance"));
 		assertEquals("show distance", SettingsSearchUtil.settingKey(null, null, "Show Distance"));
+	}
+
+	@Test
+	void scoreRanksExactLabelAndRequiresEveryToken() {
+		String query = SettingsSearchUtil.normalizeText("Show Distance");
+		String[] tokens = query.split("\\s+");
+
+		int exact = SettingsSearchUtil.score("Show Distance", "", "Rendering", "General", "", true, 0, query, tokens);
+		int partial = SettingsSearchUtil.score("Distance", "Show compact distance", "Rendering", "General", "", true, 1, query, tokens);
+		int missingToken = SettingsSearchUtil.score("Show Label", "", "Rendering", "General", "", true, 0, query, tokens);
+
+		assertTrue(exact > partial);
+		assertEquals(Integer.MIN_VALUE, missingToken);
+	}
+
+	@Test
+	void scoreBoostsNonJumpActionsAndKeywordMatches() {
+		String query = SettingsSearchUtil.normalizeText("import");
+		String[] tokens = query.split("\\s+");
+
+		int jump = SettingsSearchUtil.score("Import", "", "Files", "Settings", "", true, 0, query, tokens);
+		int action = SettingsSearchUtil.score("Import", "", "Files", "Settings", "", false, 0, query, tokens);
+		int keyword = SettingsSearchUtil.score("Files", "", "Advanced", "Settings", "import export", true, 0, query, tokens);
+
+		assertTrue(action > jump);
+		assertTrue(keyword > Integer.MIN_VALUE);
 	}
 }

@@ -35,4 +35,90 @@ final class SettingsSearchUtil {
 	static String settingKey(String pageLabel, String section, String label) {
 		return normalizeText((pageLabel != null ? pageLabel : "") + " " + (section != null ? section : "") + " " + (label != null ? label : ""));
 	}
+
+	static int score(
+		String label,
+		String description,
+		String section,
+		String pageName,
+		String keywords,
+		boolean actionIsJump,
+		int ordinal,
+		String normalizedQuery,
+		String[] tokens
+	) {
+		label = normalizeText(label);
+		description = normalizeText(description);
+		section = normalizeText(section);
+		pageName = normalizeText(pageName);
+		keywords = normalizeText(keywords);
+		String whole = (label + " " + section + " " + pageName + " " + description + " " + keywords).trim();
+		if (whole.isEmpty()) {
+			return Integer.MIN_VALUE;
+		}
+
+		int score = actionIsJump ? 0 : 140;
+		if (normalizedQuery != null && !normalizedQuery.isEmpty()) {
+			if (label.equals(normalizedQuery)) {
+				score += 1200;
+			} else if (label.startsWith(normalizedQuery)) {
+				score += 800;
+			} else if (label.contains(normalizedQuery)) {
+				score += 600;
+			} else if (section.equals(normalizedQuery) || pageName.equals(normalizedQuery)) {
+				score += 460;
+			} else if (keywords.contains(normalizedQuery)) {
+				score += 340;
+			} else if (whole.contains(normalizedQuery)) {
+				score += 250;
+			}
+		}
+
+		int matchedTokens = 0;
+		if (tokens != null) {
+			for (String token : tokens) {
+				if (token != null && !token.isBlank()) {
+					boolean matched = false;
+					if (label.equals(token)) {
+						score += 420;
+						matched = true;
+					} else if (label.startsWith(token)) {
+						score += 260;
+						matched = true;
+					} else if (label.contains(token)) {
+						score += 180;
+						matched = true;
+					}
+
+					if (section.contains(token)) {
+						score += 90;
+						matched = true;
+					}
+
+					if (pageName.contains(token)) {
+						score += 90;
+						matched = true;
+					}
+
+					if (description.contains(token)) {
+						score += 70;
+						matched = true;
+					}
+
+					if (keywords.contains(token)) {
+						score += 110;
+						matched = true;
+					}
+
+					if (!matched) {
+						return Integer.MIN_VALUE;
+					}
+
+					matchedTokens++;
+				}
+			}
+		}
+
+		return matchedTokens == 0 && normalizedQuery != null && !normalizedQuery.isEmpty() ? Integer.MIN_VALUE : score - ordinal;
+	}
 }

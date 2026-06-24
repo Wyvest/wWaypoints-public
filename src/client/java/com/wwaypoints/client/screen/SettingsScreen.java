@@ -1811,41 +1811,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                }
             }
 
-            if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 1) {
-               ModConfig cfg = wWaypointsClient.getConfig();
-               LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-               if (cfg != null && comp != null) {
-                  if (this.composerIsOverLayerPanel(scaled.x(), scaled.y())) {
-                     int idx = this.composerLayerIndexAt(scaled.y());
-                     String k = this.composerLayerKindAtRow(comp, idx);
-                     if (!k.isEmpty()) {
-                        if (!this.composerSelectionContains(k)) {
-                           this.composerSelectSingle(k);
-                        }
-
-                        this.openComposerContextMenu((int)scaled.x(), (int)scaled.y(), this.composerBuildLayerContextMenu(cfg, comp, k));
-                        this.init();
-                        return true;
-                     }
-                  }
-
-                  if (this.composerCanvasContains(scaled.x(), scaled.y())) {
-                     this.composerComputeElementRects(cfg, comp);
-                     String hit = this.composerHitElement(scaled.x(), scaled.y(), comp);
-                     if (!hit.isEmpty()) {
-                        if (!this.composerSelectionContains(hit)) {
-                           this.composerSelectSingle(hit);
-                        }
-
-                        this.openComposerContextMenu((int)scaled.x(), (int)scaled.y(), this.composerBuildLayerContextMenu(cfg, comp, hit));
-                        this.init();
-                        return true;
-                     }
-
-                     this.openComposerContextMenu((int)scaled.x(), (int)scaled.y(), this.composerBuildCanvasContextMenu(cfg, comp));
-                     return true;
-                  }
-               }
+            if (this.handleComposerRightClick(scaled)) {
+               return true;
             }
 
             if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 2) {
@@ -1891,300 +1858,359 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
                   return true;
                }
             } else {
-               if (!this.isSearchActive()
-                  && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-                  && scaled.button() == 0
-                  && this.composerIsOverLayerPanel(scaled.x(), scaled.y())) {
-                  ModConfig cfg = wWaypointsClient.getConfig();
-                  LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-                  if (cfg != null && comp != null) {
-                     if (this.composerBlockRenderRowContains(comp, scaled.x(), scaled.y())) {
-                        this.composerSetBlockRender(!this.composerCurrentBlockRender());
-                        this.composerSelection.clear();
-                        this.composerSelectedKind = "";
-                        this.init();
-                        return true;
-                     }
-                     int displayIdx = this.composerLayerIndexAt(scaled.y());
-                     String k = this.composerLayerKindAtRow(comp, displayIdx);
-                     if (!k.isEmpty()) {
-                        int layerRowH = Math.max(26, this.composerRowH + 6);
-                        int layerRowGap = 8;
-                        int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
-                        int checkSize = 14;
-                        int checkX = rowRight - checkSize - 8;
-                        boolean inCheck = scaled.x() >= checkX - 4 && scaled.x() <= checkX + checkSize + 4;
-                        if (inCheck) {
-                           this.composerToggleVisibilityPreserveY(cfg, comp, k);
-                           this.init();
-                           return true;
-                        }
-
-                        if (isShiftDown()) {
-                           this.composerSelectToggle(k);
-                        } else {
-                           this.composerSelectSingle(k);
-                        }
-
-                        this.composerLayerDragKind = k;
-                        this.composerLayerDragStartY = scaled.y();
-                        this.composerLayerDragCurY = scaled.y();
-                        int rowTop = this.composerLayersPanelY + 30 + displayIdx * (layerRowH + layerRowGap);
-                        this.composerLayerDragAnchorOffY = scaled.y() - rowTop;
-                        this.composerLayerDragMoved = false;
-                        this.composerLayerDragActive = false;
-                        this.init();
-                        return true;
-                     }
-                  }
+               if (this.handleComposerLayerOrColorClick(scaled)) {
+                  return true;
                }
 
-               if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
-                  ModConfig cfg = wWaypointsClient.getConfig();
-                  boolean colorEditable = cfg != null && cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
-                  if (this.stylistHitSv(scaled.x(), scaled.y())) {
-                     UiDropdown.closeAnyMenu();
-                     if (colorEditable) {
-                        this.stylistHsvDragSv = true;
-                        this.stylistUpdateSv(scaled.x(), scaled.y());
-                     }
-
-                     return true;
-                  }
-
-                  if (this.stylistHitHue(scaled.x(), scaled.y())) {
-                     UiDropdown.closeAnyMenu();
-                     if (colorEditable) {
-                        this.stylistHsvDragHue = true;
-                        this.stylistUpdateHue(scaled.y());
-                     }
-
-                     return true;
-                  }
+               if (this.handleSettingsNavigationClick(scaled)) {
+                  return true;
                }
 
-               if (scaled.button() == 0) {
-                  SettingsScreen.RowActionTarget rowActionTarget = this.findRowActionTargetAt((int)scaled.x(), (int)scaled.y());
-                  if (rowActionTarget != null && rowActionTarget.action() != null) {
-                     this.cancelKeybindCapture(false);
-                     rowActionTarget.action().run();
-                     return true;
-                  }
-
-                  SettingsScreen.SearchJumpTarget searchTarget = this.findSearchJumpTargetAt((int)scaled.x(), (int)scaled.y());
-                  if (searchTarget != null) {
-                     this.cancelKeybindCapture(false);
-                     this.openSearchResult(new SettingsScreen.SearchEntry(searchTarget.page(), searchTarget.section(), searchTarget.label(), "", 0));
-                     return true;
-                  }
-
-                  SettingsScreen.Header headerLink = this.findClickableHeaderAt((int)scaled.x(), (int)scaled.y());
-                  if (headerLink != null && headerLink.targetPage() != null) {
-                     this.cancelKeybindCapture(false);
-                     this.clearSearchAndOpenPage(headerLink.targetPage());
-                     return true;
-                  }
-
-                  for (int i = 0; i < this.sidebarRows.size(); i++) {
-                     SettingsScreen.SidebarRow row = this.sidebarRows.get(i);
-                     if (scaled.x() >= row.x
-                        && scaled.x() <= row.x + row.w
-                        && scaled.y() >= row.y
-                        && scaled.y() <= row.y + row.h) {
-                        UiDropdown.closeAnyMenu();
-                        this.closeTemplatesContextMenu();
-                        this.cancelKeybindCapture(false);
-                        this.pillPressGroup = SettingsScreen.PillGroup.SIDEBAR;
-                        this.pillPressHoverIdx = i;
-                        return true;
-                     }
-                  }
-
-                  for (int ix = 0; ix < this.tabStripRows.size(); ix++) {
-                     SettingsScreen.TabStripRow tab = this.tabStripRows.get(ix);
-                     if (scaled.x() >= tab.x
-                        && scaled.x() <= tab.x + tab.w
-                        && scaled.y() >= tab.y
-                        && scaled.y() <= tab.y + tab.h) {
-                        UiDropdown.closeAnyMenu();
-                        this.closeTemplatesContextMenu();
-                        this.cancelKeybindCapture(false);
-                        this.pillPressGroup = SettingsScreen.PillGroup.PRIMARY_TAB;
-                        this.pillPressHoverIdx = ix;
-                        return true;
-                     }
-                  }
-
-                  for (int ixx = 0; ixx < this.secondaryTabStripRows.size(); ixx++) {
-                     SettingsScreen.TabStripRow tab = this.secondaryTabStripRows.get(ixx);
-                     if (scaled.x() >= tab.x
-                        && scaled.x() <= tab.x + tab.w
-                        && scaled.y() >= tab.y
-                        && scaled.y() <= tab.y + tab.h) {
-                        UiDropdown.closeAnyMenu();
-                        this.closeTemplatesContextMenu();
-                        this.cancelKeybindCapture(false);
-                        this.pillPressGroup = SettingsScreen.PillGroup.SECONDARY_TAB;
-                        this.pillPressHoverIdx = ixx;
-                        return true;
-                     }
-                  }
+               if (this.handleComposerCanvasClick(scaled)) {
+                  return true;
                }
 
-               if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
-                  ModConfig cfgx = wWaypointsClient.getConfig();
-                  if (cfgx != null && cfgx.defaultLabelComposition != null && this.composerCanvasContains(scaled.x(), scaled.y())) {
-                     LabelComposition comp = cfgx.defaultLabelComposition;
-                     this.composerComputeElementRects(cfgx, comp);
-                     boolean shift = isShiftDown();
-                     // If an element is under the cursor, favour the element drag over the height guide.
-                     String prehit = this.composerHitElement(scaled.x(), scaled.y(), comp);
-                     if (prehit.isEmpty() && this.composerHitLabelHeightGuide(cfgx, scaled.x(), scaled.y())) {
-                        this.composerBeginUndoTransaction(cfgx);
-                        this.composerLabelHeightDragActive = true;
-                        this.composerLabelHeightDragStartY = scaled.y();
-                        this.composerLabelHeightDragStartValue = cfgx.labelEyeOffset;
-                        return true;
-                     }
-                     if (this.composerSelectionSize() >= 2 && this.composerHitGroupHandle(scaled.x(), scaled.y())) {
-                        this.composerBeginUndoTransaction(cfgx);
-                        this.composerBeginGroupResize(cfgx, comp, scaled.x(), scaled.y());
-                        return true;
-                     }
-
-                     if (this.composerSelectionSize() == 1) {
-                        String primary = this.composerSelectionPrimary();
-                        Object primaryEl = this.composerElementForKind(comp, primary);
-                        int handleIdx = this.composerHitSelectedHandleIndex(scaled.x(), scaled.y());
-                        if (primaryEl != null && handleIdx >= 0) {
-                           this.composerBeginUndoTransaction(cfgx);
-                           this.composerResizeActive = true;
-                           this.composerResizeHandleIdx = handleIdx;
-                           this.composerResizeStartScale = this.composerElementScale(primaryEl);
-                           this.composerResizeStartScaleY = this.composerElementScaleY(primaryEl);
-                           int idx = this.composerKindIndex(primary);
-                           double centerX = this.composerElScreenXF[idx] + this.composerElScreenWF[idx] / 2.0;
-                           double centerY = this.composerElScreenYF[idx] + this.composerElScreenHF[idx] / 2.0;
-                           double startR = Math.max(6.0, Math.hypot(scaled.x() - centerX, scaled.y() - centerY));
-                           this.composerResizeStartDistance = startR;
-                           this.composerResizeCenterX = centerX;
-                           this.composerResizeCenterY = centerY;
-                           this.composerResizeOutX = (scaled.x() - centerX) / startR;
-                           this.composerResizeOutY = (scaled.y() - centerY) / startR;
-                           this.composerResizeStartProj = startR;
-                           this.composerResizeStartHalfW = this.composerElScreenWF[idx] * 0.5F;
-                           this.composerResizeStartHalfH = this.composerElScreenHF[idx] * 0.5F;
-                           float previewScale = Math.max(0.01F, this.composerPreviewScale(cfgx));
-                           this.composerResizeStartCenterWorldX = (centerX - this.composerCanvasViewCenterX()) / previewScale;
-                           this.composerResizeStartCenterWorldY = (centerY - this.composerCanvasViewCenterY(cfgx)) / previewScale;
-                           Map<String, Float> startNatY = this.composerNaturalYWorld(cfgx, comp);
-                           for (int i = 0; i < 4; i++) {
-                              String kindK = this.composerKindForIndex(i);
-                              Object elK = this.composerElementForKind(comp, kindK);
-                              this.composerResizeStartScaleMulti[i] = elK != null ? this.composerElementScale(elK) : 1.0F;
-                              this.composerResizeStartScaleMultiY[i] = elK != null ? this.composerElementScaleY(elK) : 1.0F;
-                              this.composerResizeStartOffX[i] = elK != null ? this.composerOffsetX(elK) : 0.0F;
-                              this.composerResizeStartOffY[i] = elK != null ? this.composerOffsetY(elK) : 0.0F;
-                              Float natY = startNatY.get(kindK);
-                              this.composerResizeStartWorldX[i] = comp.groupOffsetX + this.composerResizeStartOffX[i];
-                              this.composerResizeStartWorldY[i] = (natY != null ? natY : 0.0F) + comp.groupOffsetY + this.composerResizeStartOffY[i];
-                           }
-                           return true;
-                        }
-                     }
-
-                     String hit = this.composerHitElement(scaled.x(), scaled.y(), comp);
-                     if (hit.isEmpty()) {
-                        this.composerMarqueeActive = true;
-                        this.composerMarqueeAdditive = shift;
-                        this.composerMarqueeStartX = scaled.x();
-                        this.composerMarqueeStartY = scaled.y();
-                        this.composerMarqueeCurX = scaled.x();
-                        this.composerMarqueeCurY = scaled.y();
-                        this.composerMarqueeBaseline.clear();
-                        if (shift) {
-                           this.composerMarqueeBaseline.addAll(this.composerSelection);
-                        }
-
-                        if (!shift && !this.composerSelection.isEmpty()) {
-                           this.composerSelectClear();
-                           this.composerSelectionNeedsInitOnRelease = true;
-                        }
-
-                        return true;
-                     }
-
-                     boolean selectionChanged = false;
-                     if (shift) {
-                        this.composerSelectToggle(hit);
-                        selectionChanged = true;
-                     } else if (!this.composerSelectionContains(hit)) {
-                        this.composerSelectSingle(hit);
-                        selectionChanged = true;
-                     }
-
-                     if (this.composerSelectionContains(hit)) {
-                        this.composerBeginUndoTransaction(cfgx);
-                        this.composerBeginGroupDrag(comp, scaled.x(), scaled.y());
-                     }
-
-                     if (selectionChanged) {
-                        this.composerSelectionNeedsInitOnRelease = true;
-                     }
-
-                     return true;
-                  }
-               }
-
-               if (this.page == SettingsScreen.Page.TEMPLATES) {
-                  if (this.templatesContextMenuOpen && scaled.button() == 0) {
-                     if (this.handleTemplatesContextMenuClick(scaled.x(), scaled.y())) {
-                        return true;
-                     }
-
-                     if (!this.isMouseOverTemplatesContextMenu(scaled.x(), scaled.y())) {
-                        this.closeTemplatesContextMenu();
-                     }
-                  }
-
-                  if (scaled.button() == 1 && this.isMouseOverTemplatesList(scaled.x(), scaled.y())) {
-                     int idx = this.templatesIndexAt(scaled.x(), scaled.y());
-                     if (idx >= 0) {
-                        this.templatesSelectedIdx = idx;
-                        this.init();
-                        this.openTemplatesContextMenu((int)scaled.x(), (int)scaled.y());
-                     }
-
-                     return true;
-                  }
-
-                  if (scaled.button() == 0 && this.isMouseOverTemplatesList(scaled.x(), scaled.y())) {
-                     this.closeTemplatesContextMenu();
-                     int idx = this.templatesIndexAt(scaled.x(), scaled.y());
-                     if (idx >= 0) {
-                        this.templatesSelectedIdx = idx;
-                        if (doubleClick) {
-                           this.editSelectedTemplateGroup();
-                           return true;
-                        }
-
-                        this.templatesDragActive = true;
-                        this.templatesDragMoved = false;
-                        this.templatesDragStartIdx = idx;
-                        this.templatesDragLastIdx = idx;
-                        this.templatesDragStartY = scaled.y();
-                        this.init();
-                        return true;
-                     }
-
-                     return true;
-                  }
+               if (this.handleTemplatesPageClick(scaled, doubleClick)) {
+                  return true;
                }
 
                return this.runWithScrollableWidgetsDisabledIfOutside(scaled.y(), () -> super.mouseClicked(scaled, doubleClick));
             }
          }
       }
+   }
+
+   private boolean handleTemplatesPageClick(net.minecraft.client.input.MouseButtonEvent scaled, boolean doubleClick) {
+      if (this.page != SettingsScreen.Page.TEMPLATES) {
+         return false;
+      }
+      if (this.templatesContextMenuOpen && scaled.button() == 0) {
+         if (this.handleTemplatesContextMenuClick(scaled.x(), scaled.y())) {
+            return true;
+         }
+         if (!this.isMouseOverTemplatesContextMenu(scaled.x(), scaled.y())) {
+            this.closeTemplatesContextMenu();
+         }
+      }
+      if (scaled.button() == 1 && this.isMouseOverTemplatesList(scaled.x(), scaled.y())) {
+         int idx = this.templatesIndexAt(scaled.x(), scaled.y());
+         if (idx >= 0) {
+            this.templatesSelectedIdx = idx;
+            this.init();
+            this.openTemplatesContextMenu((int)scaled.x(), (int)scaled.y());
+         }
+         return true;
+      }
+      if (scaled.button() == 0 && this.isMouseOverTemplatesList(scaled.x(), scaled.y())) {
+         this.closeTemplatesContextMenu();
+         int idx = this.templatesIndexAt(scaled.x(), scaled.y());
+         if (idx >= 0) {
+            this.templatesSelectedIdx = idx;
+            if (doubleClick) {
+               this.editSelectedTemplateGroup();
+               return true;
+            }
+            this.templatesDragActive = true;
+            this.templatesDragMoved = false;
+            this.templatesDragStartIdx = idx;
+            this.templatesDragLastIdx = idx;
+            this.templatesDragStartY = scaled.y();
+            this.init();
+            return true;
+         }
+         return true;
+      }
+      return false;
+   }
+
+   private boolean handleComposerRightClick(net.minecraft.client.input.MouseButtonEvent scaled) {
+      if (this.isSearchActive() || this.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || scaled.button() != 1) {
+         return false;
+      }
+      ModConfig cfg = wWaypointsClient.getConfig();
+      LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
+      if (cfg == null || comp == null) {
+         return false;
+      }
+      if (this.composerIsOverLayerPanel(scaled.x(), scaled.y())) {
+         int idx = this.composerLayerIndexAt(scaled.y());
+         String kind = this.composerLayerKindAtRow(comp, idx);
+         if (!kind.isEmpty()) {
+            if (!this.composerSelectionContains(kind)) {
+               this.composerSelectSingle(kind);
+            }
+            this.openComposerContextMenu((int)scaled.x(), (int)scaled.y(), this.composerBuildLayerContextMenu(cfg, comp, kind));
+            this.init();
+            return true;
+         }
+      }
+      if (this.composerCanvasContains(scaled.x(), scaled.y())) {
+         this.composerComputeElementRects(cfg, comp);
+         String hit = this.composerHitElement(scaled.x(), scaled.y(), comp);
+         if (!hit.isEmpty()) {
+            if (!this.composerSelectionContains(hit)) {
+               this.composerSelectSingle(hit);
+            }
+            this.openComposerContextMenu((int)scaled.x(), (int)scaled.y(), this.composerBuildLayerContextMenu(cfg, comp, hit));
+            this.init();
+            return true;
+         }
+         this.openComposerContextMenu((int)scaled.x(), (int)scaled.y(), this.composerBuildCanvasContextMenu(cfg, comp));
+         return true;
+      }
+      return false;
+   }
+
+   private boolean handleComposerLayerOrColorClick(net.minecraft.client.input.MouseButtonEvent scaled) {
+      if (this.isSearchActive() || this.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || scaled.button() != 0) {
+         return false;
+      }
+      if (this.handleComposerLayerPanelClick(scaled)) {
+         return true;
+      }
+      return this.handleComposerColorPickerClick(scaled);
+   }
+
+   private boolean handleComposerLayerPanelClick(net.minecraft.client.input.MouseButtonEvent scaled) {
+      if (!this.composerIsOverLayerPanel(scaled.x(), scaled.y())) {
+         return false;
+      }
+      ModConfig cfg = wWaypointsClient.getConfig();
+      LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
+      if (cfg == null || comp == null) {
+         return false;
+      }
+      if (this.composerBlockRenderRowContains(comp, scaled.x(), scaled.y())) {
+         this.composerSetBlockRender(!this.composerCurrentBlockRender());
+         this.composerSelection.clear();
+         this.composerSelectedKind = "";
+         this.init();
+         return true;
+      }
+      int displayIdx = this.composerLayerIndexAt(scaled.y());
+      String kind = this.composerLayerKindAtRow(comp, displayIdx);
+      if (kind.isEmpty()) {
+         return false;
+      }
+      int layerRowH = Math.max(26, this.composerRowH + 6);
+      int layerRowGap = 8;
+      int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
+      int checkSize = 14;
+      int checkX = rowRight - checkSize - 8;
+      boolean inCheck = scaled.x() >= checkX - 4 && scaled.x() <= checkX + checkSize + 4;
+      if (inCheck) {
+         this.composerToggleVisibilityPreserveY(cfg, comp, kind);
+         this.init();
+         return true;
+      }
+      if (isShiftDown()) {
+         this.composerSelectToggle(kind);
+      } else {
+         this.composerSelectSingle(kind);
+      }
+      this.composerLayerDragKind = kind;
+      this.composerLayerDragStartY = scaled.y();
+      this.composerLayerDragCurY = scaled.y();
+      int rowTop = this.composerLayersPanelY + 30 + displayIdx * (layerRowH + layerRowGap);
+      this.composerLayerDragAnchorOffY = scaled.y() - rowTop;
+      this.composerLayerDragMoved = false;
+      this.composerLayerDragActive = false;
+      this.init();
+      return true;
+   }
+
+   private boolean handleComposerColorPickerClick(net.minecraft.client.input.MouseButtonEvent scaled) {
+      ModConfig cfg = wWaypointsClient.getConfig();
+      boolean colorEditable = cfg != null && cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
+      if (this.stylistHitSv(scaled.x(), scaled.y())) {
+         UiDropdown.closeAnyMenu();
+         if (colorEditable) {
+            this.stylistHsvDragSv = true;
+            this.stylistUpdateSv(scaled.x(), scaled.y());
+         }
+         return true;
+      }
+      if (this.stylistHitHue(scaled.x(), scaled.y())) {
+         UiDropdown.closeAnyMenu();
+         if (colorEditable) {
+            this.stylistHsvDragHue = true;
+            this.stylistUpdateHue(scaled.y());
+         }
+         return true;
+      }
+      return false;
+   }
+
+   private boolean handleComposerCanvasClick(net.minecraft.client.input.MouseButtonEvent scaled) {
+      if (this.isSearchActive() || this.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || scaled.button() != 0) {
+         return false;
+      }
+      ModConfig cfg = wWaypointsClient.getConfig();
+      if (cfg == null || cfg.defaultLabelComposition == null || !this.composerCanvasContains(scaled.x(), scaled.y())) {
+         return false;
+      }
+      LabelComposition comp = cfg.defaultLabelComposition;
+      this.composerComputeElementRects(cfg, comp);
+      boolean shift = isShiftDown();
+      String prehit = this.composerHitElement(scaled.x(), scaled.y(), comp);
+      if (prehit.isEmpty() && this.composerHitLabelHeightGuide(cfg, scaled.x(), scaled.y())) {
+         this.composerBeginUndoTransaction(cfg);
+         this.composerLabelHeightDragActive = true;
+         this.composerLabelHeightDragStartY = scaled.y();
+         this.composerLabelHeightDragStartValue = cfg.labelEyeOffset;
+         return true;
+      }
+      if (this.composerSelectionSize() >= 2 && this.composerHitGroupHandle(scaled.x(), scaled.y())) {
+         this.composerBeginUndoTransaction(cfg);
+         this.composerBeginGroupResize(cfg, comp, scaled.x(), scaled.y());
+         return true;
+      }
+      if (this.composerSelectionSize() == 1 && this.handleComposerResizeHandleClick(scaled, cfg, comp)) {
+         return true;
+      }
+      String hit = this.composerHitElement(scaled.x(), scaled.y(), comp);
+      if (hit.isEmpty()) {
+         this.composerBeginMarqueeSelection(scaled, shift);
+         return true;
+      }
+      boolean selectionChanged = false;
+      if (shift) {
+         this.composerSelectToggle(hit);
+         selectionChanged = true;
+      } else if (!this.composerSelectionContains(hit)) {
+         this.composerSelectSingle(hit);
+         selectionChanged = true;
+      }
+      if (this.composerSelectionContains(hit)) {
+         this.composerBeginUndoTransaction(cfg);
+         this.composerBeginGroupDrag(comp, scaled.x(), scaled.y());
+      }
+      if (selectionChanged) {
+         this.composerSelectionNeedsInitOnRelease = true;
+      }
+      return true;
+   }
+
+   private boolean handleComposerResizeHandleClick(net.minecraft.client.input.MouseButtonEvent scaled, ModConfig cfg, LabelComposition comp) {
+      String primary = this.composerSelectionPrimary();
+      Object primaryEl = this.composerElementForKind(comp, primary);
+      int handleIdx = this.composerHitSelectedHandleIndex(scaled.x(), scaled.y());
+      if (primaryEl == null || handleIdx < 0) {
+         return false;
+      }
+      this.composerBeginUndoTransaction(cfg);
+      this.composerResizeActive = true;
+      this.composerResizeHandleIdx = handleIdx;
+      this.composerResizeStartScale = this.composerElementScale(primaryEl);
+      this.composerResizeStartScaleY = this.composerElementScaleY(primaryEl);
+      int idx = this.composerKindIndex(primary);
+      double centerX = this.composerElScreenXF[idx] + this.composerElScreenWF[idx] / 2.0;
+      double centerY = this.composerElScreenYF[idx] + this.composerElScreenHF[idx] / 2.0;
+      double startR = Math.max(6.0, Math.hypot(scaled.x() - centerX, scaled.y() - centerY));
+      this.composerResizeStartDistance = startR;
+      this.composerResizeCenterX = centerX;
+      this.composerResizeCenterY = centerY;
+      this.composerResizeOutX = (scaled.x() - centerX) / startR;
+      this.composerResizeOutY = (scaled.y() - centerY) / startR;
+      this.composerResizeStartProj = startR;
+      this.composerResizeStartHalfW = this.composerElScreenWF[idx] * 0.5F;
+      this.composerResizeStartHalfH = this.composerElScreenHF[idx] * 0.5F;
+      float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
+      this.composerResizeStartCenterWorldX = (centerX - this.composerCanvasViewCenterX()) / previewScale;
+      this.composerResizeStartCenterWorldY = (centerY - this.composerCanvasViewCenterY(cfg)) / previewScale;
+      Map<String, Float> startNatY = this.composerNaturalYWorld(cfg, comp);
+      for (int i = 0; i < 4; i++) {
+         String kind = this.composerKindForIndex(i);
+         Object element = this.composerElementForKind(comp, kind);
+         this.composerResizeStartScaleMulti[i] = element != null ? this.composerElementScale(element) : 1.0F;
+         this.composerResizeStartScaleMultiY[i] = element != null ? this.composerElementScaleY(element) : 1.0F;
+         this.composerResizeStartOffX[i] = element != null ? this.composerOffsetX(element) : 0.0F;
+         this.composerResizeStartOffY[i] = element != null ? this.composerOffsetY(element) : 0.0F;
+         Float natY = startNatY.get(kind);
+         this.composerResizeStartWorldX[i] = comp.groupOffsetX + this.composerResizeStartOffX[i];
+         this.composerResizeStartWorldY[i] = (natY != null ? natY : 0.0F) + comp.groupOffsetY + this.composerResizeStartOffY[i];
+      }
+      return true;
+   }
+
+   private void composerBeginMarqueeSelection(net.minecraft.client.input.MouseButtonEvent scaled, boolean shift) {
+      this.composerMarqueeActive = true;
+      this.composerMarqueeAdditive = shift;
+      this.composerMarqueeStartX = scaled.x();
+      this.composerMarqueeStartY = scaled.y();
+      this.composerMarqueeCurX = scaled.x();
+      this.composerMarqueeCurY = scaled.y();
+      this.composerMarqueeBaseline.clear();
+      if (shift) {
+         this.composerMarqueeBaseline.addAll(this.composerSelection);
+      }
+      if (!shift && !this.composerSelection.isEmpty()) {
+         this.composerSelectClear();
+         this.composerSelectionNeedsInitOnRelease = true;
+      }
+   }
+
+   private boolean handleSettingsNavigationClick(net.minecraft.client.input.MouseButtonEvent scaled) {
+      if (scaled.button() != 0) {
+         return false;
+      }
+      SettingsScreen.RowActionTarget rowActionTarget = this.findRowActionTargetAt((int)scaled.x(), (int)scaled.y());
+      if (rowActionTarget != null && rowActionTarget.action() != null) {
+         this.cancelKeybindCapture(false);
+         rowActionTarget.action().run();
+         return true;
+      }
+      SettingsScreen.SearchJumpTarget searchTarget = this.findSearchJumpTargetAt((int)scaled.x(), (int)scaled.y());
+      if (searchTarget != null) {
+         this.cancelKeybindCapture(false);
+         this.openSearchResult(new SettingsScreen.SearchEntry(searchTarget.page(), searchTarget.section(), searchTarget.label(), "", 0));
+         return true;
+      }
+      SettingsScreen.Header headerLink = this.findClickableHeaderAt((int)scaled.x(), (int)scaled.y());
+      if (headerLink != null && headerLink.targetPage() != null) {
+         this.cancelKeybindCapture(false);
+         this.clearSearchAndOpenPage(headerLink.targetPage());
+         return true;
+      }
+      if (this.handleSidebarClick(scaled)) {
+         return true;
+      }
+      if (this.handleTabStripClick(scaled, this.tabStripRows, SettingsScreen.PillGroup.PRIMARY_TAB)) {
+         return true;
+      }
+      return this.handleTabStripClick(scaled, this.secondaryTabStripRows, SettingsScreen.PillGroup.SECONDARY_TAB);
+   }
+
+   private boolean handleSidebarClick(net.minecraft.client.input.MouseButtonEvent scaled) {
+      for (int i = 0; i < this.sidebarRows.size(); i++) {
+         SettingsScreen.SidebarRow row = this.sidebarRows.get(i);
+         if (scaled.x() >= row.x && scaled.x() <= row.x + row.w && scaled.y() >= row.y && scaled.y() <= row.y + row.h) {
+            UiDropdown.closeAnyMenu();
+            this.closeTemplatesContextMenu();
+            this.cancelKeybindCapture(false);
+            this.pillPressGroup = SettingsScreen.PillGroup.SIDEBAR;
+            this.pillPressHoverIdx = i;
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private boolean handleTabStripClick(
+      net.minecraft.client.input.MouseButtonEvent scaled, List<SettingsScreen.TabStripRow> rows, SettingsScreen.PillGroup group
+   ) {
+      for (int i = 0; i < rows.size(); i++) {
+         SettingsScreen.TabStripRow tab = rows.get(i);
+         if (scaled.x() >= tab.x && scaled.x() <= tab.x + tab.w && scaled.y() >= tab.y && scaled.y() <= tab.y + tab.h) {
+            UiDropdown.closeAnyMenu();
+            this.closeTemplatesContextMenu();
+            this.cancelKeybindCapture(false);
+            this.pillPressGroup = group;
+            this.pillPressHoverIdx = i;
+            return true;
+         }
+      }
+      return false;
    }
 
    private boolean composerUnfocusActiveFieldIfClickOutside(double mouseX, double mouseY) {

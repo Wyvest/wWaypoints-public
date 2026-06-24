@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.UiScale;
+import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -374,7 +375,7 @@ public class DebugLabelsScreen extends Screen {
 	}
 
 	private static int alphaToPercent(int alpha) {
-		alpha = Math.max(0, Math.min(255, alpha));
+		alpha = ColorUtil.clampChannel(alpha);
 		return Math.round(alpha / 255.0f * 100.0f);
 	}
 

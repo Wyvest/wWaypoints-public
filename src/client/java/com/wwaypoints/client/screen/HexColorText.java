@@ -3,7 +3,7 @@ package com.wwaypoints.client.screen;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.minecraft.util.Mth;
+import com.wwaypoints.client.ColorUtil;
 
 final class HexColorText {
 	private static final Pattern RGB_FUNCTION = Pattern.compile("(?i)rgba?\\s*\\(\\s*(\\d{1,3})\\s*[, ]\\s*(\\d{1,3})\\s*[, ]\\s*(\\d{1,3})");
@@ -80,6 +80,6 @@ final class HexColorText {
 	}
 
 	private static int clamp255(int value) {
-		return Mth.clamp(value, 0, 255);
+		return ColorUtil.clampChannel(value);
 	}
 }

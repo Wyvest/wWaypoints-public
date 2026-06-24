@@ -11137,7 +11137,7 @@ private long lastDirtyAtMs;
 			int x0 = x + i * stripW;
 			int x1 = (i == strips - 1) ? (x + size) : Math.min(x + size, x0 + stripW);
 			float t = strips <= 1 ? 1.0f : (float) i / (float) (strips - 1);
-			int a = Mth.clamp(Math.round(255.0f * (1.0f - t)), 0, 255);
+			int a = ColorUtil.clampChannel(Math.round(255.0f * (1.0f - t)));
 			guiGraphics.fill(x0, y, x1, y + size, (a << 24) | 0xFFFFFF);
 		}
 		guiGraphics.fillGradient(x, y, x + size, y + size, 0x00000000, 0xFF000000);
@@ -11241,7 +11241,7 @@ private long lastDirtyAtMs;
 			int x0 = x + i * stripW;
 			int x1 = (i == strips - 1) ? (x + square) : Math.min(x + square, x0 + stripW);
 			float t = strips <= 1 ? 1.0f : (float) i / (float) (strips - 1);
-			int a = Mth.clamp(Math.round(255.0f * (1.0f - t)), 0, 255);
+			int a = ColorUtil.clampChannel(Math.round(255.0f * (1.0f - t)));
 			guiGraphics.fill(x0, y, x1, y + square, scaleAlpha((a << 24) | 0xFFFFFF, alpha));
 		}
 		guiGraphics.fillGradient(x, y, x + square, y + square, 0x00000000, scaleAlpha(0xFF000000, alpha));
@@ -11756,7 +11756,7 @@ private long lastDirtyAtMs;
 
 	private int scaleAlpha(int argb, float scale) {
 		int a = (argb >>> 24) & 0xFF;
-		int scaled = Math.max(0, Math.min(255, Math.round(a * scale)));
+		int scaled = ColorUtil.clampChannel(Math.round(a * scale));
 		return (scaled << 24) | (argb & 0xFFFFFF);
 	}
 
@@ -11937,7 +11937,7 @@ private long lastDirtyAtMs;
 						t = Mth.clamp(t, 0.0f, 1.0f);
 						deleteEase = UiAnimations.easeInCubic(t);
 						deleteScale = 1.0f - (0.08f * deleteEase);
-						int overlayAlpha = Math.max(0, Math.min(255, Math.round(210.0f * deleteEase)));
+						int overlayAlpha = ColorUtil.clampChannel(Math.round(210.0f * deleteEase));
 						deleteOverlay = (overlayAlpha << 24) | 0x101010;
 						float cx = rowLeft + (listWidth / 2.0f);
 						float cy = drawY + (listRowHeight / 2.0f);
@@ -12214,7 +12214,7 @@ private long lastDirtyAtMs;
 		} catch (Exception ignored) {
 		}
 		guiGraphics.pose().popMatrix();
-		int maskAlpha = Math.max(0, Math.min(255, Math.round((1.0f - t) * 160.0f)));
+		int maskAlpha = ColorUtil.clampChannel(Math.round((1.0f - t) * 160.0f));
 		if (maskAlpha > 0) {
 			guiGraphics.fill(x, y, x + 16, y + 16, (maskAlpha << 24) | (fadeMaskRgb & 0x00FFFFFF));
 		}

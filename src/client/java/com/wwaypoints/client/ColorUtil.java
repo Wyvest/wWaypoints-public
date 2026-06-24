@@ -6,6 +6,10 @@ public final class ColorUtil {
 	private ColorUtil() {
 	}
 
+	public static int clampChannel(int value) {
+		return Mth.clamp(value, 0, 255);
+	}
+
 	public static int hsvToRgb(float hueDeg, float saturation, float value) {
 		float h = hueDeg % 360.0f;
 		if (h < 0.0f) h += 360.0f;
@@ -13,7 +17,7 @@ public final class ColorUtil {
 		float v = Mth.clamp(value, 0.0f, 1.0f);
 
 		if (s <= 0.000001f) {
-			int gray = Mth.clamp(Math.round(v * 255.0f), 0, 255);
+			int gray = clampChannel(Math.round(v * 255.0f));
 			return (gray << 16) | (gray << 8) | gray;
 		}
 
@@ -61,9 +65,9 @@ public final class ColorUtil {
 			}
 		}
 
-		int ir = Mth.clamp(Math.round(r * 255.0f), 0, 255);
-		int ig = Mth.clamp(Math.round(g * 255.0f), 0, 255);
-		int ib = Mth.clamp(Math.round(b * 255.0f), 0, 255);
+		int ir = clampChannel(Math.round(r * 255.0f));
+		int ig = clampChannel(Math.round(g * 255.0f));
+		int ib = clampChannel(Math.round(b * 255.0f));
 		return (ir << 16) | (ig << 8) | ib;
 	}
 

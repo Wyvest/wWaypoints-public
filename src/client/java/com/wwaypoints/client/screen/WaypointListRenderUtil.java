@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.ColorUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -102,7 +103,7 @@ final class WaypointListRenderUtil {
 			return;
 		}
 		int rgb = tintRgb & 0xFFFFFF;
-		int a = Math.max(0, Math.min(255, Math.round(255.0f * alpha)));
+		int a = ColorUtil.clampChannel(Math.round(255.0f * alpha));
 		blitTintedScaledIcon(guiGraphics, lockTexture, x, y, w, h, LOCK_ICON_TEX_SIZE, (a << 24) | rgb);
 	}
 

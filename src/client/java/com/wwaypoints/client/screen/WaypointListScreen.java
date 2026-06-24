@@ -2313,70 +2313,7 @@ private long lastDirtyAtMs;
 		applySearchFilter();
 		rebuildList();
 
-		String targetId = null;
-		boolean restoreCreate = false;
-		if (resumeSelectedId != null) {
-			targetId = resumeSelectedId;
-		} else if (resumeCreateMode) {
-			restoreCreate = true;
-		} else if (initialSelectedId != null) {
-			targetId = initialSelectedId;
-		} else if (prevSelectedId != null) {
-			targetId = prevSelectedId;
-		} else if (prevInitialized) {
-			restoreCreate = true;
-		}
-
-		if (targetId != null) {
-			Waypoint initial = wWaypointsClient.waypointManager.getById(targetId);
-			if (initial != null) {
-				selectWaypoint(initial);
-			} else {
-				restoreCreate = true;
-			}
-		}
-
-		if (restoreCreate) {
-			clearMultiSelection();
-			selected = null;
-			selectedSnapshot = null;
-			dirty = false;
-			suppressFieldUpdates = true;
-			nameField.setValue(prevName != null ? prevName : "");
-			xField.setValue(prevX != null ? prevX : "");
-			yField.setValue(prevY != null ? prevY : "");
-			zField.setValue(prevZ != null ? prevZ : "");
-			suppressFieldUpdates = false;
-			setCurrentHsv(prevHue, prevSat, prevVal, false);
-
-			// Preserve the "create mode defaults" UX across screen re-inits (resize / GUI scale changes):
-			// if the coord fields are blank, restore the current-player coordinate hints instead of falling back to X/Y/Z.
-			if (this.minecraft != null && this.minecraft.player != null
-				&& (prevX == null || prevX.isBlank())
-				&& (prevY == null || prevY.isBlank())
-				&& (prevZ == null || prevZ.isBlank())
-			) {
-				applyCreateCoordHints(wWaypointsClient.standingWaypointPos(this.minecraft.player));
-			}
-		} else if (selected == null && !prevInitialized) {
-			if (initialCreatePreset != null) {
-				enterCreateModeFromPreset(initialCreatePreset);
-			} else if (initialCreatePos != null) {
-				enterCreateModeAt(initialCreatePos);
-			} else {
-				enterCreateMode(true);
-			}
-		}
-		resumeCreateMode = false;
-		resumeSelectedId = null;
-
-		updateActionButtons();
-		editUndoCaptured = false;
-		if (!prevInitialized && nameField != null) {
-			setFocused(nameField);
-			nameField.setFocused(true);
-			nameField.setCursorPosition(nameField.getValue().length());
-		}
+		restoreSelectionStateAfterInit(prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);
 	}
 
 	private void initListHeaderControls(boolean compact, int searchY) {
@@ -2457,6 +2394,81 @@ private long lastDirtyAtMs;
 		);
 		addRenderableWidget(dimensionButton);
 		updateFolderToggleButtonState();
+	}
+
+	private void restoreSelectionStateAfterInit(
+		boolean prevInitialized,
+		String prevSelectedId,
+		String prevName,
+		String prevX,
+		String prevY,
+		String prevZ,
+		float prevHue,
+		float prevSat,
+		float prevVal
+	) {
+		String targetId = null;
+		boolean restoreCreate = false;
+		if (resumeSelectedId != null) {
+			targetId = resumeSelectedId;
+		} else if (resumeCreateMode) {
+			restoreCreate = true;
+		} else if (initialSelectedId != null) {
+			targetId = initialSelectedId;
+		} else if (prevSelectedId != null) {
+			targetId = prevSelectedId;
+		} else if (prevInitialized) {
+			restoreCreate = true;
+		}
+
+		if (targetId != null) {
+			Waypoint initial = wWaypointsClient.waypointManager.getById(targetId);
+			if (initial != null) {
+				selectWaypoint(initial);
+			} else {
+				restoreCreate = true;
+			}
+		}
+
+		if (restoreCreate) {
+			clearMultiSelection();
+			selected = null;
+			selectedSnapshot = null;
+			dirty = false;
+			suppressFieldUpdates = true;
+			nameField.setValue(prevName != null ? prevName : "");
+			xField.setValue(prevX != null ? prevX : "");
+			yField.setValue(prevY != null ? prevY : "");
+			zField.setValue(prevZ != null ? prevZ : "");
+			suppressFieldUpdates = false;
+			setCurrentHsv(prevHue, prevSat, prevVal, false);
+
+			if (this.minecraft != null && this.minecraft.player != null
+				&& (prevX == null || prevX.isBlank())
+				&& (prevY == null || prevY.isBlank())
+				&& (prevZ == null || prevZ.isBlank())
+			) {
+				applyCreateCoordHints(wWaypointsClient.standingWaypointPos(this.minecraft.player));
+			}
+		} else if (selected == null && !prevInitialized) {
+			if (initialCreatePreset != null) {
+				enterCreateModeFromPreset(initialCreatePreset);
+			} else if (initialCreatePos != null) {
+				enterCreateModeAt(initialCreatePos);
+			} else {
+				enterCreateMode(true);
+			}
+		}
+		resumeCreateMode = false;
+		resumeSelectedId = null;
+
+		updateActionButtons();
+		editUndoCaptured = false;
+		if (!prevInitialized && nameField != null) {
+			setFocused(nameField);
+			nameField.setFocused(true);
+			nameField.setCursorPosition(nameField.getValue().length());
+		}
 	}
 
 	@Override

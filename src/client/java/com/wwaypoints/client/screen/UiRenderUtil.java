@@ -85,4 +85,8 @@ final class UiRenderUtil {
 		float t = ow * oh / area;
 		return t < 0.0F ? 0.0F : (t > 1.0F ? 1.0F : t);
 	}
+
+	static double clampDouble(double value, double min, double max) {
+		return Math.max(min, Math.min(max, value));
+	}
 }

@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointListRulesTest {
 	@Test
@@ -12,6 +14,26 @@ class WaypointListRulesTest {
 		assertEquals("base42", WaypointListRules.normalizeSearchText(" Base #42! "));
 		assertEquals("", WaypointListRules.normalizeSearchText(null));
 		assertEquals("", WaypointListRules.normalizeSearchText(" -- "));
+	}
+
+	@Test
+	void textSearchMatchesLiteralAndPunctuationNormalizedText() {
+		assertTrue(WaypointListRules.textMatchesSearchQuery("Base Camp", "base", "base"));
+		assertTrue(WaypointListRules.textMatchesSearchQuery("Base-Camp #42", "basecamp42", "basecamp42"));
+		assertFalse(WaypointListRules.textMatchesSearchQuery("Base Camp", "mine", "mine"));
+		assertFalse(WaypointListRules.textMatchesSearchQuery(null, "base", "base"));
+	}
+
+	@Test
+	void waypointSearchMatchesNameFormattedLabelAndCoordinates() {
+		Waypoint waypoint = new Waypoint("id", new BlockPos(12, 64, -9), "Home Base", 0x336699, "minecraft:stone", false, Waypoint.Type.NORMAL);
+
+		assertTrue(WaypointListRules.waypointMatchesSearchQuery(waypoint, "home", "home", "ignored"));
+		assertTrue(WaypointListRules.waypointMatchesSearchQuery(waypoint, "overworld", "overworld", "Overworld / Home"));
+		assertTrue(WaypointListRules.waypointMatchesSearchQuery(waypoint, "12,64,-9", "12649", "ignored"));
+		assertTrue(WaypointListRules.waypointMatchesSearchQuery(waypoint, "12649", "12649", "ignored"));
+		assertFalse(WaypointListRules.waypointMatchesSearchQuery(waypoint, "nether", "nether", "ignored"));
+		assertFalse(WaypointListRules.waypointMatchesSearchQuery(null, "home", "home", "Home"));
 	}
 
 	@Test

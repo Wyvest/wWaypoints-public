@@ -2766,7 +2766,7 @@ private long lastDirtyAtMs;
 			String queryNormalized = WaypointListRules.normalizeSearchText(queryLower);
 			results = wWaypointsClient.waypointManager.getWaypoints()
 				.stream()
-				.filter(wp -> waypointMatchesSearchQuery(wp, queryLower, queryNormalized))
+				.filter(wp -> WaypointListRules.waypointMatchesSearchQuery(wp, queryLower, queryNormalized, formatWaypointLabel(wp)))
 				.toList();
 		}
 
@@ -2808,41 +2808,6 @@ private long lastDirtyAtMs;
 				groupAnimProgress.put(id, 1.0f);
 			}
 		}
-	}
-
-	private boolean textMatchesSearchQuery(String text, String queryLower, String queryNormalized) {
-		if (text == null || text.isBlank()) {
-			return false;
-		}
-		String lower = text.toLowerCase(Locale.ROOT);
-		if (lower.contains(queryLower)) {
-			return true;
-		}
-		if (!queryNormalized.isEmpty()) {
-			String normalized = WaypointListRules.normalizeSearchText(lower);
-			return !normalized.isEmpty() && normalized.contains(queryNormalized);
-		}
-		return false;
-	}
-
-	private boolean waypointMatchesSearchQuery(Waypoint waypoint, String queryLower, String queryNormalized) {
-		if (waypoint == null) {
-			return false;
-		}
-		if (textMatchesSearchQuery(waypoint.getName(), queryLower, queryNormalized)) {
-			return true;
-		}
-		if (textMatchesSearchQuery(formatWaypointLabel(waypoint), queryLower, queryNormalized)) {
-			return true;
-		}
-		// Provide a stable coordinate search key even when labels differ by punctuation/spacing.
-		if (waypoint.getType() == Waypoint.Type.NORMAL || waypoint.getType() == Waypoint.Type.CLUMP) {
-			String coordText = waypoint.getX() + "," + waypoint.getY() + "," + waypoint.getZ();
-			if (textMatchesSearchQuery(coordText, queryLower, queryNormalized)) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	private ModConfig.WaypointMenuSortOrder currentSortOrder() {

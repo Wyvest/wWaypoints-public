@@ -27,6 +27,7 @@ import com.wwaypoints.client.WaypointMenuContextStore;
 import com.wwaypoints.client.WaypointDefaultsService;
 import com.wwaypoints.client.WorldBlockIconService;
 import com.wwaypoints.client.DeathWaypointService;
+import com.wwaypoints.client.DeathWaypointRuntime;
 import com.wwaypoints.client.HopliteAutoPickService;
 import com.wwaypoints.client.HopliteSupplyDropService;
 import com.wwaypoints.client.HopliteWaypointStyle;
@@ -53,7 +54,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
@@ -102,6 +102,17 @@ public class wWaypointsClient implements ClientModInitializer {
 	
 	public static final WaypointManager waypointManager = new WaypointManager();
 	private static final ServerTransferService serverTransferService = new ServerTransferService();
+	private static final DeathWaypointRuntime deathWaypointRuntime = new DeathWaypointRuntime(new DeathWaypointRuntime.Context() {
+		@Override public WaypointManager activeManager() { return waypointManager; }
+		@Override public ModConfig config() { return getConfig(); }
+		@Override public String currentWorldId() { return currentWorldId; }
+		@Override public String activeDimensionId() { return activeDimensionId; }
+		@Override public String resolveDimensionId(Minecraft client) { return wWaypointsClient.resolveDimensionId(client); }
+		@Override public String canonicalizeDimensionId(String raw) { return wWaypointsClient.canonicalizeDimensionId(raw); }
+		@Override public boolean syncDeathsFolder(WaypointManager manager, boolean enabled) { return syncDeathsFolderInManager(manager, enabled); }
+		@Override public void saveWaypoints() { wWaypointsClient.saveWaypoints(); }
+		@Override public void saveConfig() { wWaypointsClient.saveConfig(); }
+	});
 
 	public static boolean isSystemDeathsFolder(Waypoint waypoint) {
 		return SystemFolderService.isDeathsFolder(waypoint);
@@ -110,16 +121,6 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static boolean syncDeathsFolderInManager(WaypointManager mgr, boolean enabled) {
 		return SystemFolderService.syncDeathsFolder(mgr, enabled, wWaypointsClient::isDeathWaypointLike);
 	}
-
-	private static boolean lastPlayerDead;
-	private static boolean lastDeathScreenOpen;
-	private static BlockPos lastAlivePos;
-	private static GlobalPos lastRecordedDeathLocation;
-	private static boolean pendingDeathWaypoint;
-	private static long pendingDeathAtMs;
-	private static BlockPos pendingDeathFallbackPos;
-	private static String pendingDeathFallbackDimensionId;
-	private static boolean pendingDeathCreatedFromFallback;
 
 	private record InteractionPos(BlockPos pos, boolean targeted) {}
 	private record QuickCreateContainer(String folderId, String groupId) {}
@@ -853,15 +854,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void resetDeathTracking() {
-		lastPlayerDead = false;
-		lastDeathScreenOpen = false;
-		lastAlivePos = null;
-		lastRecordedDeathLocation = null;
-		pendingDeathWaypoint = false;
-		pendingDeathAtMs = 0L;
-		pendingDeathFallbackPos = null;
-		pendingDeathFallbackDimensionId = null;
-		pendingDeathCreatedFromFallback = false;
+		deathWaypointRuntime.reset();
 	}
 
 	private static void tickAutoSupplyDrops(Minecraft client) {
@@ -888,49 +881,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void tickDeathWaypoints(Minecraft client) {
-		if (client == null || client.player == null) {
-			return;
-		}
-		ModConfig cfg = getConfig();
-		if (cfg == null || !cfg.deathWaypoints) {
-			return;
-		}
-		if (waypointManager.getInternal().isEmpty()) {
-			return;
-		}
-		boolean changed = false;
-		changed |= trimDeathWaypointsToLimit(waypointManager, deathWaypointLimit(cfg));
-		double px = client.player.getX();
-		double py = client.player.getY();
-		double pz = client.player.getZ();
-		List<Waypoint> internal = waypointManager.getInternal();
-		for (int i = internal.size() - 1; i >= 0; i--) {
-			Waypoint wp = internal.get(i);
-			if (wp == null || wp.getType() != Waypoint.Type.NORMAL || !isDeathWaypointLike(wp)) {
-				continue;
-			}
-			boolean deleteOnArrival = wp.hasDeleteOnArrivalOverride() ? wp.isDeleteOnArrival() : deathWaypointDeleteOnArrivalDefault();
-			if (!deleteOnArrival) {
-				continue;
-			}
-			double wx = wp.getX() + 0.5;
-			double wy = wp.getY() + 0.5;
-			double wz = wp.getZ() + 0.5;
-			double dx = wx - px;
-			double dy = wy - py;
-			double dz = wz - pz;
-			double distSq = dx * dx + dy * dy + dz * dz;
-			double end = resolveDeleteOnArrivalFadeEndBlocks(wp, cfg);
-			double endSq = end * end;
-			if (distSq <= endSq) {
-				waypointManager.removeWaypoint(wp);
-				changed = true;
-			}
-		}
-		changed |= syncDeathsFolderInManager(waypointManager, true);
-		if (changed) {
-			saveWaypoints();
-		}
+		deathWaypointRuntime.tickCleanup(client);
 	}
 
 	private static boolean isDeathWaypointLike(Waypoint wp) {
@@ -938,29 +889,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static void enforceDeathWaypointLimitNow() {
-		ModConfig cfg = getConfig();
-		if (cfg == null) {
-			return;
-		}
-		if (currentWorldId == null) {
-			return;
-		}
-		if (waypointManager.getInternal().isEmpty()) {
-			return;
-		}
-		boolean changed = trimDeathWaypointsToLimit(waypointManager, deathWaypointLimit(cfg));
-		changed |= syncDeathsFolderInManager(waypointManager, cfg.deathWaypoints);
-		if (changed) {
-			saveWaypoints();
-		}
-	}
-
-	private static int deathWaypointLimit(ModConfig cfg) {
-		return DeathWaypointService.limit(cfg);
-	}
-
-	private static boolean trimDeathWaypointsToLimit(WaypointManager mgr, int limit) {
-		return DeathWaypointService.trimToLimit(mgr, limit);
+		deathWaypointRuntime.enforceLimitNow();
 	}
 
 	private static double resolveDeleteOnArrivalFadeEndBlocks(Waypoint wp, ModConfig cfg) {
@@ -990,64 +919,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static void syncDeathWaypointsHiddenStateAfterToggle(boolean enabled) {
-		ModConfig cfg = getConfig();
-		if (cfg == null || currentWorldId == null || currentWorldId.isBlank()) {
-			return;
-		}
-		if (cfg.deathWaypointsAutoHiddenIds == null) {
-			cfg.deathWaypointsAutoHiddenIds = new java.util.ArrayList<>();
-		}
-
-		WaypointStorage.DimensionKey activeKey = WaypointStorage.DimensionKey.fromId(activeDimensionId);
-		java.util.LinkedHashSet<String> autoHidden = new java.util.LinkedHashSet<>(cfg.deathWaypointsAutoHiddenIds);
-		boolean cfgChanged = false;
-
-		boolean activeChanged = updateDeathWaypointVisibilityInManager(waypointManager, enabled, autoHidden);
-		activeChanged |= syncDeathsFolderInManager(waypointManager, enabled);
-		if (activeChanged) {
-			saveWaypoints();
-		}
-
-		for (WaypointStorage.DimensionKey key : WaypointStorage.DimensionKey.values()) {
-			if (key == null || key == activeKey) {
-				continue;
-			}
-			if (!WaypointStorage.hasData(currentWorldId, key)) {
-				continue;
-			}
-			WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, key);
-			WaypointManager mgr = new WaypointManager();
-			mgr.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
-			boolean changed = updateDeathWaypointVisibilityInManager(mgr, enabled, autoHidden);
-			changed |= syncDeathsFolderInManager(mgr, enabled);
-			if (!changed) {
-				continue;
-			}
-			WaypointStorage.save(
-				currentWorldId,
-				key,
-				mgr.getInternal(),
-				mgr.getClumpsByIdInternal(),
-				mgr.getGroupsByIdInternal(),
-				mgr.getFoldersByIdInternal(),
-				loaded.foldedGroupIds(),
-				loaded.foldedFolderIds(),
-				loaded.waypointMenuNavStack()
-			);
-		}
-
-		if (!cfg.deathWaypointsAutoHiddenIds.equals(new java.util.ArrayList<>(autoHidden))) {
-			cfg.deathWaypointsAutoHiddenIds.clear();
-			cfg.deathWaypointsAutoHiddenIds.addAll(autoHidden);
-			cfgChanged = true;
-		}
-		if (cfgChanged) {
-			saveConfig();
-		}
-	}
-
-	private static boolean updateDeathWaypointVisibilityInManager(WaypointManager mgr, boolean enabled, java.util.LinkedHashSet<String> autoHiddenIds) {
-		return DeathWaypointService.updateVisibility(mgr, enabled, autoHiddenIds);
+		deathWaypointRuntime.syncHiddenStateAfterToggle(enabled);
 	}
 
 	private static void tickAutoPickWaypoints(Minecraft client) {
@@ -1055,238 +927,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void maybeCreateDeathWaypointOnDeath(Minecraft client) {
-		if (client == null || client.level == null) {
-			lastPlayerDead = false;
-			lastDeathScreenOpen = false;
-			lastAlivePos = null;
-			lastRecordedDeathLocation = null;
-			pendingDeathWaypoint = false;
-			pendingDeathAtMs = 0L;
-			pendingDeathFallbackPos = null;
-			pendingDeathFallbackDimensionId = null;
-			pendingDeathCreatedFromFallback = false;
-			return;
-		}
-		ModConfig cfg = getConfig();
-		boolean enabled = cfg != null && cfg.deathWaypoints;
-
-		boolean deadNow = false;
-		net.minecraft.client.player.LocalPlayer player = client.player;
-		if (player == null) {
-			lastPlayerDead = false;
-			lastDeathScreenOpen = false;
-			lastAlivePos = null;
-			lastRecordedDeathLocation = null;
-			pendingDeathWaypoint = false;
-			pendingDeathAtMs = 0L;
-			pendingDeathFallbackPos = null;
-			pendingDeathFallbackDimensionId = null;
-			pendingDeathCreatedFromFallback = false;
-			return;
-		}
-		try {
-			deadNow = player.getHealth() <= 0.0f || player.isDeadOrDying() || !player.isAlive();
-		} catch (Throwable t) {
-			deadNow = false;
-		}
-
-		GlobalPos deathLoc = null;
-		try {
-			Optional<GlobalPos> opt = (Optional<GlobalPos>) (Object) player.getLastDeathLocation();
-			if (opt != null && opt.isPresent()) {
-				deathLoc = opt.get();
-			}
-		} catch (Throwable ignored) {
-		}
-
-		if (!deadNow) {
-			lastAlivePos = player.blockPosition();
-		}
-
-		boolean deathScreenNow = client.screen instanceof net.minecraft.client.gui.screens.DeathScreen;
-		boolean deathEvent = (enabled && !lastPlayerDead && deadNow) || (enabled && !lastDeathScreenOpen && deathScreenNow);
-		long nowMs = System.currentTimeMillis();
-
-		// On join/rejoin, Minecraft can still have a last-death location from a previous session.
-		// Don't auto-recreate a death waypoint just because it exists; only create on an actual death event.
-		if (enabled && deathLoc != null && lastRecordedDeathLocation == null && !deadNow && !deathScreenNow && !lastPlayerDead && !lastDeathScreenOpen) {
-			lastRecordedDeathLocation = deathLoc;
-		}
-
-		if (!enabled) {
-			pendingDeathWaypoint = false;
-			pendingDeathAtMs = 0L;
-			pendingDeathFallbackPos = null;
-			pendingDeathFallbackDimensionId = null;
-			pendingDeathCreatedFromFallback = false;
-		}
-
-		if (enabled && deathEvent) {
-			// Defer creation until the death location updates (it can lag by a few ticks and still point at the previous death).
-			pendingDeathWaypoint = true;
-			pendingDeathAtMs = nowMs;
-			pendingDeathFallbackPos = lastAlivePos != null ? lastAlivePos : player.blockPosition();
-			pendingDeathFallbackDimensionId = resolveDimensionId(client);
-			pendingDeathCreatedFromFallback = false;
-		}
-
-		boolean deathLocChanged = enabled && deathLoc != null && !deathLoc.equals(lastRecordedDeathLocation);
-		if (enabled && pendingDeathCreatedFromFallback && deathLocChanged) {
-			// If the true death location arrives after we created a fallback waypoint, move the latest death waypoint
-			// instead of creating a second one (which would resurrect previously deleted deaths as "Old Death").
-			lastRecordedDeathLocation = deathLoc;
-			pendingDeathCreatedFromFallback = false;
-			moveLatestDeathWaypointTo(deathLoc);
-		} else if (deathLocChanged && (deadNow || deathScreenNow || pendingDeathWaypoint)) {
-			lastRecordedDeathLocation = deathLoc;
-			pendingDeathWaypoint = false;
-			pendingDeathAtMs = 0L;
-			pendingDeathFallbackPos = null;
-			pendingDeathFallbackDimensionId = null;
-			pendingDeathCreatedFromFallback = false;
-			createDeathWaypointAt(deathLoc.pos(), deathLoc.dimension().identifier().toString());
-		} else if (enabled && pendingDeathWaypoint && nowMs - pendingDeathAtMs >= 1500L) {
-			// Timeout fallback: create at last known alive position if the game never updates lastDeathLocation promptly.
-			BlockPos pos = pendingDeathFallbackPos != null ? pendingDeathFallbackPos : player.blockPosition();
-			String dim = pendingDeathFallbackDimensionId != null ? pendingDeathFallbackDimensionId : resolveDimensionId(client);
-			pendingDeathWaypoint = false;
-			pendingDeathAtMs = 0L;
-			pendingDeathFallbackPos = null;
-			pendingDeathFallbackDimensionId = null;
-			pendingDeathCreatedFromFallback = true;
-			createDeathWaypointAt(pos, dim);
-		}
-
-		lastPlayerDead = deadNow;
-		lastDeathScreenOpen = deathScreenNow;
-	}
-
-	private static void moveLatestDeathWaypointTo(GlobalPos deathLoc) {
-		if (deathLoc == null || deathLoc.pos() == null || currentWorldId == null) {
-			return;
-		}
-		String dimId = canonicalizeDimensionId(deathLoc.dimension().identifier().toString());
-		BlockPos targetPos = deathLoc.pos();
-
-		if (dimId != null && dimId.equals(activeDimensionId)) {
-			Waypoint latest = null;
-			for (Waypoint wp : waypointManager.getInternal()) {
-				if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
-				if (!isDeathWaypointLike(wp)) continue;
-				if (!isLatestDeathWaypointName(wp.getName())) continue;
-				latest = wp;
-				break;
-			}
-			if (latest == null) {
-				return;
-			}
-			if (!targetPos.equals(latest.getPosition()) && waypointManager.isOccupied(targetPos)) {
-				return;
-			}
-			latest.setPosition(targetPos);
-			applyDeathWaypointStyle(latest, deathWaypointDisplayName("Latest", 1));
-			syncDeathsFolderInManager(waypointManager, true);
-			saveWaypoints();
-			return;
-		}
-
-		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, dimId);
-		WaypointManager mgr = new WaypointManager();
-		mgr.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
-		Waypoint latest = null;
-		for (Waypoint wp : mgr.getInternal()) {
-			if (wp == null || wp.getType() != Waypoint.Type.NORMAL) continue;
-			if (!isDeathWaypointLike(wp)) continue;
-			if (!isLatestDeathWaypointName(wp.getName())) continue;
-			latest = wp;
-			break;
-		}
-		if (latest == null) {
-			return;
-		}
-		if (!targetPos.equals(latest.getPosition()) && mgr.isOccupied(targetPos)) {
-			return;
-		}
-		latest.setPosition(targetPos);
-		applyDeathWaypointStyle(latest, deathWaypointDisplayName("Latest", 1));
-		syncDeathsFolderInManager(mgr, true);
-		WaypointStorage.saveByDimensionId(
-			currentWorldId,
-			dimId,
-			mgr.getInternal(),
-			mgr.getClumpsByIdInternal(),
-			mgr.getGroupsByIdInternal(),
-			mgr.getFoldersByIdInternal(),
-			loaded.foldedGroupIds(),
-			loaded.foldedFolderIds(),
-			loaded.waypointMenuNavStack()
-		);
-	}
-
-	private static void createDeathWaypointAt(BlockPos pos, String dimensionIdRaw) {
-		if (pos == null || currentWorldId == null) {
-			return;
-		}
-		String dimId = dimensionIdRaw != null ? canonicalizeDimensionId(dimensionIdRaw) : activeDimensionId;
-
-		if (dimId != null && dimId.equals(activeDimensionId)) {
-			Waypoint target = null;
-			Waypoint existing = waypointManager.getWaypointAt(pos);
-			if (existing == null) {
-				if (waypointManager.isOccupied(pos)) {
-					return;
-				}
-				target = waypointManager.createWaypoint(pos, deathWaypointDisplayName("Latest", 1), DeathWaypointService.COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
-			} else if (existing.getType() == Waypoint.Type.NORMAL && isDeathWaypointLike(existing)) {
-				target = existing;
-			} else {
-				return;
-			}
-
-			renameDeathWaypointsToOld(waypointManager);
-			applyDeathWaypointStyle(target, deathWaypointDisplayName("Latest", 1));
-			trimDeathWaypointsToLimit(waypointManager, deathWaypointLimit(getConfig()));
-			syncDeathsFolderInManager(waypointManager, true);
-			saveWaypoints();
-			return;
-		}
-
-		// Non-active dimension: load/modify/save in-place.
-		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, dimId);
-		WaypointManager mgr = new WaypointManager();
-		mgr.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
-		Waypoint target = null;
-		Waypoint existing = mgr.getWaypointAt(pos);
-		if (existing == null) {
-			if (mgr.isOccupied(pos)) {
-				return;
-			}
-			target = mgr.createWaypoint(pos, deathWaypointDisplayName("Latest", 1), DeathWaypointService.COLOR, DEFAULT_ICON_ID, false, Waypoint.Type.NORMAL);
-		} else if (existing.getType() == Waypoint.Type.NORMAL && isDeathWaypointLike(existing)) {
-			target = existing;
-		} else {
-			return;
-		}
-
-		renameDeathWaypointsToOld(mgr);
-		applyDeathWaypointStyle(target, deathWaypointDisplayName("Latest", 1));
-		trimDeathWaypointsToLimit(mgr, deathWaypointLimit(getConfig()));
-		syncDeathsFolderInManager(mgr, true);
-		WaypointStorage.saveByDimensionId(
-			currentWorldId,
-			dimId,
-			mgr.getInternal(),
-			mgr.getClumpsByIdInternal(),
-			mgr.getGroupsByIdInternal(),
-			mgr.getFoldersByIdInternal(),
-			loaded.foldedGroupIds(),
-			loaded.foldedFolderIds(),
-			loaded.waypointMenuNavStack()
-		);
-	}
-
-	private static boolean renameDeathWaypointsToOld(WaypointManager mgr) {
-		return DeathWaypointService.renameExistingToOld(mgr, getConfig());
+		deathWaypointRuntime.maybeCreateOnDeath(client);
 	}
 
 	public static boolean isSystemHopliteFolder(Waypoint waypoint) {
@@ -1309,26 +950,6 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (syncHopliteFolderInManager(waypointManager, true)) {
 			saveWaypoints();
 		}
-	}
-
-	private static boolean isLatestDeathWaypointName(String name) {
-		return DeathWaypointService.isLatestName(name, getConfig());
-	}
-
-	private static String deathWaypointDisplayName(String status, int number) {
-		return DeathWaypointService.displayName(getConfig(), status, number);
-	}
-
-	private static void applyDeathWaypointStyle(Waypoint waypoint, String name) {
-		DeathWaypointService.applyStyle(waypoint, name, getConfig());
-	}
-
-	private static boolean deathWaypointDeleteOnArrivalDefault() {
-		return DeathWaypointService.deleteOnArrivalDefault(getConfig());
-	}
-
-	private static boolean hopliteAutoPickDeleteOnArrivalDefault() {
-		return HopliteAutoPickService.deleteOnArrivalDefault(getConfig());
 	}
 
 	private static void tickServerTransferDetection(Minecraft client) {

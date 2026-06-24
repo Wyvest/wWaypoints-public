@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DetailsLayoutCursorTest {
 	@Test
@@ -36,5 +37,16 @@ class DetailsLayoutCursorTest {
 
 		assertEquals(54, cursor.labelY);
 		assertEquals(54, cursor.blockY);
+	}
+
+	@Test
+	void takeColorRowUsesExistingPaddingRuleAndMarksPlaced() {
+		DetailsLayoutCursor cursor = DetailsLayoutCursor.startAt(20);
+
+		assertEquals(20, cursor.takeColorRowY(16, 4));
+
+		assertEquals(50, cursor.labelY);
+		assertEquals(20, cursor.blockY);
+		assertTrue(cursor.colorRowPlaced);
 	}
 }

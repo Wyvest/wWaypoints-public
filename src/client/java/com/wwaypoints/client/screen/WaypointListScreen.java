@@ -9766,9 +9766,7 @@ private long lastDirtyAtMs;
 			layoutDetailsCaption(widget, metrics, cursor);
 			if (!cursor.colorRowPlaced && hsvSquareSize > 0) {
 				hsvSquareX = metrics.labelX + 14;
-				hsvSquareY = cursor.labelY;
-				cursor.labelY += colorSwatchSize() + Math.max(14, metrics.gap + 2);
-				cursor.colorRowPlaced = true;
+				hsvSquareY = cursor.takeColorRowY(colorSwatchSize(), metrics.gap);
 			}
 			return true;
 		}
@@ -9780,9 +9778,7 @@ private long lastDirtyAtMs;
 			&& detailsScrollDesiredVisible.getOrDefault(colorEyedropperButton, colorEyedropperButton.visible)
 			&& hsvSquareSize > 0) {
 			hsvSquareX = metrics.labelX + metrics.rowInset;
-			hsvSquareY = cursor.labelY;
-			cursor.labelY += colorSwatchSize() + Math.max(14, metrics.gap + 2);
-			cursor.colorRowPlaced = true;
+			hsvSquareY = cursor.takeColorRowY(colorSwatchSize(), metrics.gap);
 		}
 		if (widget == presetCaptionWidget || widget == iconTypeCaptionWidget || widget == blockIconCaptionWidget) {
 			layoutDetailsCaption(widget, metrics, cursor);

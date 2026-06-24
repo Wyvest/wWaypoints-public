@@ -26,6 +26,13 @@ final class DetailsLayoutCursor {
 		this.labelY = this.blockY;
 	}
 
+	int takeColorRowY(int height, int gap) {
+		int y = this.labelY;
+		this.labelY += height + Math.max(14, gap + 2);
+		this.colorRowPlaced = true;
+		return y;
+	}
+
 	DetailsLayoutCursor(int labelY, int blockY, boolean colorRowPlaced) {
 		this.labelY = labelY;
 		this.blockY = blockY;

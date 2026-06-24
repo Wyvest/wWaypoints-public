@@ -31,6 +31,7 @@ import com.wwaypoints.client.DeathWaypointRuntime;
 import com.wwaypoints.client.HopliteAutoPickService;
 import com.wwaypoints.client.HopliteSupplyDropService;
 import com.wwaypoints.client.HopliteWaypointStyle;
+import com.wwaypoints.client.ModKeybindings;
 import com.wwaypoints.client.ServerTransferService;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
@@ -39,7 +40,6 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
@@ -72,7 +72,6 @@ import net.minecraft.tags.BlockTags;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
@@ -90,15 +89,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static String activeDimensionId = "minecraft:overworld";
 	private static boolean menuDimensionOverrideActive;
 	private static ModConfig config;
-	private static KeyMapping createWaypointKey;
-	private static KeyMapping openWaypointMenuKey;
-	private static KeyMapping openWaypointSettingsKey;
-	private static KeyMapping toggleSneakKey;
-	private static KeyMapping hideWaypointsKey;
-	private static KeyMapping clearUnlockedKey;
-	private static KeyMapping signGuiPopupToggleKey;
-	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "wwaypoints"));
-	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
+	private static final ModKeybindings keybindings = new ModKeybindings();
 	
 	public static final WaypointManager waypointManager = new WaypointManager();
 	private static final ServerTransferService serverTransferService = new ServerTransferService();
@@ -166,19 +157,19 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static KeyMapping getCreateWaypointKey() {
-		return createWaypointKey;
+		return keybindings.createWaypoint();
 	}
 
 	public static KeyMapping getOpenWaypointMenuKey() {
-		return openWaypointMenuKey;
+		return keybindings.openWaypointMenu();
 	}
 
 	public static KeyMapping getOpenWaypointSettingsKey() {
-		return openWaypointSettingsKey;
+		return keybindings.openWaypointSettings();
 	}
 
 	public static KeyMapping getToggleSneakKey() {
-		return toggleSneakKey;
+		return keybindings.toggleSneak();
 	}
 
 	public static boolean isToggleSneakEnabled() {
@@ -202,15 +193,15 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static KeyMapping getHideWaypointsKey() {
-		return hideWaypointsKey;
+		return keybindings.hideWaypoints();
 	}
 
 	public static KeyMapping getClearUnlockedKey() {
-		return clearUnlockedKey;
+		return keybindings.clearUnlocked();
 	}
 
 	public static KeyMapping getSignGuiPopupToggleKey() {
-		return signGuiPopupToggleKey;
+		return keybindings.signGuiPopupToggle();
 	}
 
 	public static Component getKeybindDisplayLabel(KeyMapping mapping) {
@@ -431,53 +422,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void registerKeybinds() {
-		// Register keybinds
-		createWaypointKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-			"key.wwaypoints.create_waypoint",
-			InputConstants.Type.KEYSYM,
-			GLFW.GLFW_KEY_N,
-			KEY_CATEGORY
-		));
-		openWaypointMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-			"key.wwaypoints.open_menu",
-			InputConstants.Type.KEYSYM,
-			GLFW.GLFW_KEY_M,
-			KEY_CATEGORY
-		));
-		openWaypointSettingsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-			"key.wwaypoints.open_settings",
-			InputConstants.Type.KEYSYM,
-			GLFW.GLFW_KEY_K,
-			KEY_CATEGORY
-		));
-		int sneakOrder = resolveVanillaSneakOrder();
-		toggleSneakKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-			"key.wwaypoints.toggle_sneak",
-			InputConstants.Type.KEYSYM,
-			GLFW.GLFW_KEY_UNKNOWN,
-			KEY_CATEGORY_EXTRAS,
-			sneakOrder
-		));
-
-		hideWaypointsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-			"key.wwaypoints.hide_waypoints",
-			InputConstants.Type.KEYSYM,
-			GLFW.GLFW_KEY_UNKNOWN,
-			KEY_CATEGORY
-		));
-
-		clearUnlockedKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-			"key.wwaypoints.clear_unlocked",
-			InputConstants.Type.KEYSYM,
-			GLFW.GLFW_KEY_MINUS,
-			KEY_CATEGORY
-		));
-		signGuiPopupToggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-			"key.wwaypoints.sign_gui_popup_toggle",
-			InputConstants.Type.KEYSYM,
-			GLFW.GLFW_KEY_UNKNOWN,
-			KEY_CATEGORY_EXTRAS
-		));
+		keybindings.register(resolveVanillaSneakOrder());
 	}
 
 	private static void registerClientTickHandlers() {
@@ -517,6 +462,7 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void tickQuickWaypointKey(Minecraft client) {
 		// Handle create waypoint keybind (debounced + hold modes)
+		KeyMapping createWaypointKey = keybindings.createWaypoint();
 		if (createWaypointKey.isDown()) {
 			while (createWaypointKey.consumeClick()) {
 			}
@@ -615,7 +561,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void handleOpenWaypointMenuKey(Minecraft client) {
-		while (openWaypointMenuKey.consumeClick()) {
+		while (keybindings.openWaypointMenu().consumeClick()) {
 			if (client.player == null || client.level == null) {
 				showJoinWorldFirst(client);
 				continue;
@@ -654,7 +600,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void handleOpenWaypointSettingsKey(Minecraft client) {
-		while (openWaypointSettingsKey.consumeClick()) {
+		while (keybindings.openWaypointSettings().consumeClick()) {
 			if (client.player == null || client.level == null) {
 				showJoinWorldFirst(client);
 				continue;
@@ -669,14 +615,14 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void handleToggleSneakKey(Minecraft client) {
-		while (toggleSneakKey.consumeClick()) {
+		while (keybindings.toggleSneak().consumeClick()) {
 			ToggleSneakService.toggle(client);
 		}
 		ToggleSneakService.tickKeybindOverrides(client, getConfig());
 	}
 
 	private static void handleHideWaypointsKey(Minecraft client) {
-		while (hideWaypointsKey.consumeClick()) {
+		while (keybindings.hideWaypoints().consumeClick()) {
 			waypointsHidden = !waypointsHidden;
 			if (client.gui == null) {
 				continue;
@@ -692,7 +638,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void handleSignGuiPopupToggleKey(Minecraft client) {
-		while (signGuiPopupToggleKey.consumeClick()) {
+		while (keybindings.signGuiPopupToggle().consumeClick()) {
 			ModConfig cfg = getConfig();
 			if (cfg == null) {
 				continue;
@@ -716,7 +662,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void handleClearUnlockedKey(Minecraft client) {
-		while (clearUnlockedKey.consumeClick()) {
+		while (keybindings.clearUnlocked().consumeClick()) {
 			if (client.player == null || client.level == null) {
 				showJoinWorldFirst(client);
 				continue;
@@ -1207,34 +1153,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static void resetModKeyMappingsToDefaults() {
-		Minecraft mc = Minecraft.getInstance();
-		for (KeyMapping mapping : new KeyMapping[] {
-			createWaypointKey,
-			openWaypointMenuKey,
-			openWaypointSettingsKey,
-			toggleSneakKey,
-			hideWaypointsKey,
-			clearUnlockedKey,
-			signGuiPopupToggleKey
-		}) {
-			if (mapping == null) {
-				continue;
-			}
-			try {
-				mapping.setKey(mapping.getDefaultKey());
-			} catch (Throwable ignored) {
-			}
-		}
-		try {
-			KeyMapping.resetMapping();
-		} catch (Throwable ignored) {
-		}
-		try {
-			if (mc != null && mc.options != null) {
-				mc.options.save();
-			}
-		} catch (Throwable ignored) {
-		}
+		keybindings.resetToDefaults();
 	}
 
 	/**

@@ -45,4 +45,14 @@ class UiListViewportTest {
 		assertTrue(UiListViewport.containsWithNonNegativeWidth(110.0, 40.0, 10, 20, 100, 40));
 		assertFalse(UiListViewport.containsWithNonNegativeWidth(110.0, 40.1, 10, 20, 100, 40));
 	}
+
+	@Test
+	void fullyContainsRectRequiresAllEdgesInsideViewport() {
+		assertTrue(UiListViewport.fullyContainsRect(10, 20, 16, 16, 10, 20, 100, 50));
+		assertTrue(UiListViewport.fullyContainsRect(94, 54, 16, 16, 10, 20, 100, 50));
+		assertFalse(UiListViewport.fullyContainsRect(9, 20, 16, 16, 10, 20, 100, 50));
+		assertFalse(UiListViewport.fullyContainsRect(10, 19, 16, 16, 10, 20, 100, 50));
+		assertFalse(UiListViewport.fullyContainsRect(95, 54, 16, 16, 10, 20, 100, 50));
+		assertFalse(UiListViewport.fullyContainsRect(94, 55, 16, 16, 10, 20, 100, 50));
+	}
 }

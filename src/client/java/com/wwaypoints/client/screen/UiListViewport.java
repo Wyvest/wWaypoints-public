@@ -37,4 +37,11 @@ final class UiListViewport {
       int right = left + Math.max(0, width);
       return mouseX >= left && mouseX <= right && mouseY >= top && mouseY <= bottom;
    }
+
+   static boolean fullyContainsRect(int x, int y, int width, int height, int viewportLeft, int viewportTop, int viewportWidth, int viewportHeight) {
+      return x >= viewportLeft
+         && y >= viewportTop
+         && x + width <= viewportLeft + viewportWidth
+         && y + height <= viewportTop + viewportHeight;
+   }
 }

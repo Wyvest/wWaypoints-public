@@ -12230,10 +12230,7 @@ private long lastDirtyAtMs;
 	}
 
 	private boolean isRectFullyInsideListViewport(int x, int y, int w, int h) {
-		return x >= listLeft
-			&& y >= listTop
-			&& x + w <= listLeft + listWidth
-			&& y + h <= listTop + listHeight;
+		return UiListViewport.fullyContainsRect(x, y, w, h, listLeft, listTop, listWidth, listHeight);
 	}
 
 

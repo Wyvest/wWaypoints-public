@@ -6628,26 +6628,10 @@ private long lastDirtyAtMs;
 		if (data == null || data.getMembersByPos().isEmpty()) {
 			return null;
 		}
-		Map<String, Integer> counts = new HashMap<>();
-		for (ClumpData.Member member : data.getMembersByPos().values()) {
-			if (member == null) {
-				continue;
-			}
-			String id = iconIdForWorldBlockIgnoringAir(member.pos());
-			if (id == null || id.isBlank()) {
-				continue;
-			}
-			counts.merge(id, 1, Integer::sum);
-		}
-		String best = null;
-		int bestCount = -1;
-		for (Map.Entry<String, Integer> entry : counts.entrySet()) {
-			if (entry.getValue() > bestCount) {
-				best = entry.getKey();
-				bestCount = entry.getValue();
-			}
-		}
-		return best;
+		return ClumpBlockIconService.majorityIconId(
+			data.getMembersByPos().values(),
+			this::iconIdForWorldBlockIgnoringAir
+		);
 	}
 
 	private void setQuickBlockIconId(String iconId) {
@@ -8664,46 +8648,13 @@ private long lastDirtyAtMs;
 		if (data == null || data.size() <= 0) {
 			return null;
 		}
-
-		java.util.HashMap<String, Integer> counts = new java.util.HashMap<>();
-		int bestCount = 0;
-		java.util.ArrayList<String> bestIds = new java.util.ArrayList<>();
-		boolean containsCurrent = false;
-
-		for (com.wwaypoints.client.ClumpData.Member member : data.getMembersByPos().values()) {
-			if (member == null) continue;
-			String iconId = iconIdForWorldBlockIgnoringAir(member.pos());
-			if (iconId == null || iconId.isBlank()) continue;
-			if (iconId.equals(currentIconId)) {
-				containsCurrent = true;
-			}
-			int next = counts.getOrDefault(iconId, 0) + 1;
-			counts.put(iconId, next);
-			if (next > bestCount) {
-				bestCount = next;
-				bestIds.clear();
-				bestIds.add(iconId);
-			} else if (next == bestCount) {
-				boolean already = false;
-				for (String id : bestIds) {
-					if (id.equals(iconId)) {
-						already = true;
-						break;
-					}
-				}
-				if (!already) {
-					bestIds.add(iconId);
-				}
-			}
-		}
-
-		if (bestIds.isEmpty()) {
-			return new ClumpIconChoice(DEFAULT_ICON_ID, DEFAULT_ICON_ID.equals(currentIconId));
-		}
-		String picked = bestIds.size() == 1
-			? bestIds.getFirst()
-			: bestIds.get(net.minecraft.util.RandomSource.create().nextInt(bestIds.size()));
-		return new ClumpIconChoice(picked, containsCurrent);
+		return ClumpBlockIconService.mostCommonIcon(
+			data.getMembersByPos().values(),
+			currentIconId,
+			this::iconIdForWorldBlockIgnoringAir,
+			DEFAULT_ICON_ID,
+			bound -> net.minecraft.util.RandomSource.create().nextInt(bound)
+		);
 	}
 
 	private void createWaypoint() {

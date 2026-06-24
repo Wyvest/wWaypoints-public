@@ -25,10 +25,11 @@ final class TemplateListUi {
 		int trackY0 = listY;
 		int trackY1 = listY + listH;
 		int trackH = trackY1 - trackY0;
-		int thumbH = Math.max(18, (int)Math.round((double)visibleRows / (double)size * trackH));
-		int maxRow = Math.max(1, size - visibleRows);
-		int thumbY = trackY0 + (int)Math.round((scrollRow / (double)maxRow) * (trackH - thumbH));
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY0, trackH, visibleRows, size, scrollRow, 18);
+		if (thumb == null) {
+			return;
+		}
 		g.fill(trackX, trackY0, trackX + 2, trackY1, 0x3FFFFFFF);
-		g.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xB0FFFFFF);
+		g.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xB0FFFFFF);
 	}
 }

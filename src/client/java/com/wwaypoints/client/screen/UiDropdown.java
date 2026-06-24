@@ -364,11 +364,13 @@ public final class UiDropdown<T> extends AbstractWidget {
 			int trackY0 = y + 2;
 			int trackY1 = y + h - 2;
 			int trackH = trackY1 - trackY0;
-			int thumbH = Math.max(18, (int) Math.round((double) visible / (double) owner.values.size() * trackH));
-			int maxRow = Math.max(1, owner.values.size() - visible);
-			int thumbY = trackY0 + (int) Math.round((menu.scrollRow / (double) maxRow) * (trackH - thumbH));
+			UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY0, trackH, visible, owner.values.size(), menu.scrollRow, 18);
+			if (thumb == null) {
+				guiGraphics.pose().popMatrix();
+				return;
+			}
 			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, multiplyAlpha(0x3FFFFFFF, 0.40f + 0.25f * reveal));
-			guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, multiplyAlpha(0xB0FFFFFF, 0.60f + 0.40f * reveal));
+			guiGraphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), multiplyAlpha(0xB0FFFFFF, 0.60f + 0.40f * reveal));
 		}
 		guiGraphics.pose().popMatrix();
 	}

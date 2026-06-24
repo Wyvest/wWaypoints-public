@@ -75,10 +75,11 @@ final class IconGridLayout {
 		}
 		int trackX = gridX + gridWidth + 3;
 		int trackBottom = gridY + gridHeight;
-		int thumbHeight = Math.max(18, (int)Math.round((double)visibleRows / rows * gridHeight));
-		int maximumRow = Math.max(1, rows - visibleRows);
-		int thumbY = gridY + (int)Math.round((scrollRow / (double)maximumRow) * (gridHeight - thumbHeight));
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(gridY, gridHeight, visibleRows, rows, scrollRow, 18);
+		if (thumb == null) {
+			return;
+		}
 		graphics.fill(trackX, gridY, trackX + 2, trackBottom, 0x3FFFFFFF);
-		graphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbHeight, 0xB0FFFFFF);
+		graphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xB0FFFFFF);
 	}
 }

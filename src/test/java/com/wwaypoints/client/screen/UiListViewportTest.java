@@ -85,4 +85,18 @@ class UiListViewportTest {
 		assertEquals(49, thumb.y());
 		assertEquals(22, thumb.height());
 	}
+
+	@Test
+	void scrollbarThumbMatchesExistingRowScrollbarMath() {
+		UiListViewport.ScrollbarThumb first = UiListViewport.scrollbarThumb(20, 80, 5, 13, 0.0, 18);
+		UiListViewport.ScrollbarThumb middle = UiListViewport.scrollbarThumb(20, 80, 5, 13, 4.0, 18);
+		UiListViewport.ScrollbarThumb last = UiListViewport.scrollbarThumb(20, 80, 5, 13, 8.0, 18);
+
+		assertEquals(20, first.y());
+		assertEquals(31, first.height());
+		assertEquals(45, middle.y());
+		assertEquals(31, middle.height());
+		assertEquals(69, last.y());
+		assertEquals(31, last.height());
+	}
 }

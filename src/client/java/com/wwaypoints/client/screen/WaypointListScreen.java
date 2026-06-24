@@ -32,7 +32,6 @@ import com.wwaypoints.wWaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
@@ -196,7 +195,6 @@ private long lastDirtyAtMs;
 	private static final int HINT_TEXT_RGB = 0xFF575757;
 	private static final int CONTEXT_ACTION_ORANGE = 0xFFFFB14C;
 	private static final int CONTEXT_ACTION_RED = 0xFFFF6B6B;
-	private static final Component SLIDER_RIGHT_CLICK_HINT = Component.literal("Right click to set value.");
 	private UiDropdown<DimensionOption> dimensionButton;
 	private DimensionOption menuDimension;
 	private WaypointMenuNavigation.State navState;
@@ -10990,8 +10988,8 @@ private long lastDirtyAtMs;
 			if (!widget.isMouseOver(mouseX, mouseY)) {
 				continue;
 			}
-			if (widget instanceof AbstractSliderButton || widget instanceof UiRangeSlider) {
-				guiGraphics.setTooltipForNextFrame(SLIDER_RIGHT_CLICK_HINT, tooltipMouseX, tooltipMouseY);
+			if (UiSliderTooltip.isSliderWidget(widget)) {
+				UiSliderTooltip.setHintTooltipForNextFrame(guiGraphics, tooltipMouseX, tooltipMouseY);
 				return;
 			}
 		}

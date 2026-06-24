@@ -40,7 +40,6 @@ public final class WaypointStylistScreen extends Screen {
 	private final Screen parent;
 
 	private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
-	private static final Component SLIDER_RIGHT_CLICK_HINT = Component.literal("Right click to set value.");
 
 	private ModConfig cfg;
 	private final Waypoint previewWaypoint = new Waypoint("stylist_preview", BlockPos.ZERO, "Sample Waypoint", 0xFFFFFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
@@ -738,8 +737,8 @@ public final class WaypointStylistScreen extends Screen {
 				continue;
 			}
 			List<Component> lines = entry.getValue();
-			if (lines != null && isSliderWidget(widget)) {
-				lines = withSliderHint(lines);
+			if (lines != null && UiSliderTooltip.isSliderWidget(widget)) {
+				lines = UiSliderTooltip.withHint(lines);
 			}
 			guiGraphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
 			return;
@@ -751,31 +750,11 @@ public final class WaypointStylistScreen extends Screen {
 			if (!widget.isHovered()) {
 				continue;
 			}
-			if (isSliderWidget(widget)) {
-				guiGraphics.setTooltipForNextFrame(SLIDER_RIGHT_CLICK_HINT, mouseX, mouseY);
+			if (UiSliderTooltip.isSliderWidget(widget)) {
+				UiSliderTooltip.setHintTooltipForNextFrame(guiGraphics, mouseX, mouseY);
 				return;
 			}
 		}
-	}
-
-	private static boolean isSliderWidget(AbstractWidget widget) {
-		return widget instanceof AbstractSliderButton || widget instanceof UiRangeSlider;
-	}
-
-	private static List<Component> withSliderHint(List<Component> existing) {
-		if (existing == null || existing.isEmpty()) {
-			return List.of(SLIDER_RIGHT_CLICK_HINT);
-		}
-		for (Component c : existing) {
-			if (c == null) continue;
-			if (SLIDER_RIGHT_CLICK_HINT.getString().equals(c.getString())) {
-				return existing;
-			}
-		}
-		ArrayList<Component> out = new ArrayList<>(existing.size() + 1);
-		out.addAll(existing);
-		out.add(SLIDER_RIGHT_CLICK_HINT);
-		return out;
 	}
 
 	private static Component onOffLabel(String label, boolean enabled) {

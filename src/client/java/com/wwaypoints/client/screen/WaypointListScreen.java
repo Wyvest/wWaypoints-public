@@ -357,12 +357,6 @@ private long lastDirtyAtMs;
 	private long nextLiveRefreshCheckAtMs = 0L;
 	private boolean undoRedoHeld;
 
-	private enum DetailsColumn {
-		BLOCK,
-		LABEL,
-		FULL
-	}
-
 	// Small in-menu status toast (for actions like templates).
 	private String statusToastText;
 	private long statusToastUntilMs;

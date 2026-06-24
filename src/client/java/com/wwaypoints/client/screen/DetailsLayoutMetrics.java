@@ -68,6 +68,10 @@ final class DetailsLayoutMetrics {
 		return dropdownX(leadingWidth) + this.commonDropdownW + this.rowGap;
 	}
 
+	int initialIconPreviewX() {
+		return dropdownX(this.blockPreviewW + this.rowGap);
+	}
+
 	DetailsLayoutMetrics(
 		int labelX,
 		int labelW,

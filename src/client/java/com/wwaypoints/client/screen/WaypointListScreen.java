@@ -9826,7 +9826,7 @@ private long lastDirtyAtMs;
 			return true;
 		}
 		if (widget == initialIconPreviewAnchor) {
-			widget.setX(metrics.labelX + metrics.rowInset + metrics.blockPreviewW + metrics.rowGap);
+			widget.setX(metrics.initialIconPreviewX());
 			widget.setWidth(metrics.commonDropdownW);
 			detailsScrollBaseY.put(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
 			return true;

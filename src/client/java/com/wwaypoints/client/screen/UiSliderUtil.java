@@ -32,20 +32,15 @@ final class UiSliderUtil {
 		boolean active,
 		boolean hovered
 	) {
-		int body = active ? 0xA0181818 : 0x50181818;
-		int border = active ? 0x805A6470 : 0x40485058;
-		guiGraphics.fill(x, y, x + w, y + h, body);
-		guiGraphics.renderOutline(x, y, w, h, border);
-
 		int pad = 8;
 		int trackH = 3;
 		int trackX0 = x + pad;
 		int trackX1 = x + w - pad;
-		int trackY = y + Math.max(1, (h - trackH) / 2);
+		int trackY = y + h - 7;
 		int trackBg = active ? 0x66383838 : 0x30303030;
 		guiGraphics.fill(trackX0, trackY, trackX1, trackY + trackH, trackBg);
-		int knobW = 8;
-		int knobH = Math.max(10, h - 4);
+		int knobW = 6;
+		int knobH = 7;
 		int knobHalf = knobW / 2;
 		double clampedValue = Mth.clamp(value, 0.0, 1.0);
 		int centerMin = trackX0 + knobHalf;
@@ -57,7 +52,7 @@ final class UiSliderUtil {
 		}
 
 		int knobX = centerX - knobHalf;
-		int knobY = y + Math.max(1, (h - knobH) / 2);
+		int knobY = trackY - 2;
 		int fillX = knobX + knobW / 2;
 		if (fillX > trackX0) {
 			int fill = active ? ACCENT : 0x40305078;
@@ -78,7 +73,7 @@ final class UiSliderUtil {
 		if (message != null) {
 			int color = active ? -1381654 : -9667957;
 			Font font = Minecraft.getInstance().font;
-			guiGraphics.drawCenteredString(font, message, x + w / 2, y + Math.max(0, (h - font.lineHeight) / 2), color);
+			guiGraphics.drawCenteredString(font, message, x + w / 2, y + 4, color);
 		}
 	}
 

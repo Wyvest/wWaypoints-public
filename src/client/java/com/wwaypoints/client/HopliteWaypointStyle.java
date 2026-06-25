@@ -20,15 +20,25 @@ public final class HopliteWaypointStyle {
 		waypoint.setDisplayMode(dm);
 
 		Waypoint.LabelType lt = (a.labelType != null && a.labelType != Waypoint.LabelType.NONE) ? a.labelType : Waypoint.LabelType.INITIAL;
+		com.wwaypoints.client.label.compose.LabelComposition existingComposition = waypoint.hasLabelComposition()
+			? LabelCompositions.deepCopy(waypoint.getLabelComposition())
+			: null;
+		com.wwaypoints.client.label.preset.LabelGlobals existingGlobals = waypoint.hasLabelGlobals()
+			? com.wwaypoints.client.label.preset.LabelGlobals.copy(waypoint.getLabelGlobals())
+			: null;
 		waypoint.clearSourcePresetId();
 		waypoint.clearLabelComposition();
 		waypoint.clearLabelGlobals();
 		boolean specialLabelEditorStyle = waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || autoPickLike;
 		if (specialLabelEditorStyle && a.labelComposition != null) {
-			if (!waypoint.hasLabelComposition() || LabelCompositions.equals(waypoint.getLabelComposition(), a.labelComposition)) {
+			if (existingComposition != null && !LabelCompositions.equals(existingComposition, a.labelComposition)) {
+				waypoint.setLabelComposition(existingComposition);
+			} else {
 				waypoint.clearLabelComposition();
 			}
-			if (!waypoint.hasLabelGlobals() || com.wwaypoints.client.label.preset.LabelGlobals.equals(waypoint.getLabelGlobals(), a.labelGlobals)) {
+			if (existingGlobals != null && !com.wwaypoints.client.label.preset.LabelGlobals.equals(existingGlobals, a.labelGlobals)) {
+				waypoint.setLabelGlobals(existingGlobals);
+			} else {
 				waypoint.clearLabelGlobals();
 			}
 			lt = Waypoint.LabelType.STYLIST;

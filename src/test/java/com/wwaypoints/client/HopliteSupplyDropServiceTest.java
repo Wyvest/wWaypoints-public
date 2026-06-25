@@ -21,7 +21,18 @@ class HopliteSupplyDropServiceTest {
 		WaypointManager manager = new WaypointManager();
 		manager.replaceAll(List.of(firstSupply, normal, secondSupply), Map.of(), Map.of(), Map.of());
 
-		assertEquals(3, HopliteSupplyDropService.nextNumber(manager));
+		assertEquals(3, HopliteSupplyDropService.nextNumber(manager, null));
+	}
+
+	@Test
+	void nextNumberUsesLargestExistingSupplyDropNumber() {
+		Waypoint secondSupply = waypoint("second");
+		secondSupply.setName("Supply Drop 2");
+		secondSupply.setAutoSupplyDrop(true);
+		WaypointManager manager = new WaypointManager();
+		manager.replaceAll(List.of(secondSupply), Map.of(), Map.of(), Map.of());
+
+		assertEquals(3, HopliteSupplyDropService.nextNumber(manager, null));
 	}
 
 	@Test

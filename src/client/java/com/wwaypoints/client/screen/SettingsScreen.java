@@ -853,7 +853,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          name = a.waypointName;
       }
       name = this.specialPreviewName(kind, name);
-      Waypoint wp = new Waypoint("special_stylist_" + kind.name().toLowerCase(Locale.ROOT), BlockPos.ZERO, name, color, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
+      String iconId = a.iconId != null && !a.iconId.isBlank() ? a.iconId : "minecraft:grass_block";
+      Waypoint wp = new Waypoint("special_stylist_" + kind.name().toLowerCase(Locale.ROOT), BlockPos.ZERO, name, color, iconId, false, Waypoint.Type.NORMAL);
       wp.setDisplayMode(a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.LABEL_ONLY);
       wp.setLabelType(Waypoint.LabelType.STYLIST);
       wp.setShowDistanceOverride(a.showDistance);
@@ -10752,6 +10753,16 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
+   private void setContentWidgetActive(AbstractWidget widget, boolean active) {
+      if (widget == null) {
+         return;
+      }
+      widget.active = active;
+      if (this.contentBaseActive.containsKey(widget)) {
+         this.contentBaseActive.put(widget, active);
+      }
+   }
+
    private void recomputeContentScrollBounds() {
       int viewH = Math.max(1, this.contentBottom - this.contentTop);
       int maxY = this.contentTop;
@@ -11067,7 +11078,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
             UiButton linkedButton = buttonRef[0];
             if (linkedButton != null) {
-               linkedButton.active = enabled && getter != null && getter.getAsBoolean();
+               boolean linkedActive = enabled && (getter != null ? getter.getAsBoolean() : v);
+               this.setContentWidgetActive(linkedButton, linkedActive);
             }
          });
          toggle.active = enabled;

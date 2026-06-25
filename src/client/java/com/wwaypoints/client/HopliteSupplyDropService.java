@@ -7,6 +7,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.function.ToDoubleFunction;
 
 public final class HopliteSupplyDropService {
@@ -28,7 +30,7 @@ public final class HopliteSupplyDropService {
 		if (manager.isOccupied(pos)) {
 			return;
 		}
-		Waypoint created = manager.createWaypoint(pos, displayName(config, nextNumber(manager)), SUPPLY_COLOR, defaultIconId, false, Waypoint.Type.NORMAL);
+		Waypoint created = manager.createWaypoint(pos, displayName(config, nextNumber(manager, config)), SUPPLY_COLOR, defaultIconId, false, Waypoint.Type.NORMAL);
 		created.setAutoSupplyDrop(true);
 		created.setDeleteOnArrivalOverride(deleteOnArrivalDefault(config));
 		HopliteWaypointStyle.apply(created, config.hopliteSupplyDropAppearance, false);
@@ -38,17 +40,66 @@ public final class HopliteSupplyDropService {
 		playCreateSound(mc);
 	}
 
-	public static int nextNumber(WaypointManager manager) {
+	public static int nextNumber(WaypointManager manager, ModConfig config) {
 		if (manager == null || manager.getInternal() == null) {
 			return 1;
 		}
 		int count = 0;
+		int maxNumber = 0;
 		for (Waypoint waypoint : manager.getInternal()) {
 			if (waypoint != null && waypoint.getType() == Waypoint.Type.NORMAL && waypoint.isAutoSupplyDrop()) {
 				count++;
+				maxNumber = Math.max(maxNumber, numberFromName(config, waypoint.getName()));
 			}
 		}
-		return Math.max(1, count + 1);
+		return Math.max(1, Math.max(count, maxNumber) + 1);
+	}
+
+	private static int numberFromName(ModConfig config, String name) {
+		if (name == null || name.isBlank()) {
+			return 0;
+		}
+		int templated = numberFromTemplate(name, config != null && config.hopliteSupplyDropAppearance != null ? config.hopliteSupplyDropAppearance.waypointName : null);
+		if (templated > 0) {
+			return templated;
+		}
+		int fallback = numberFromTemplate(name, "Supply Drop <#>");
+		if (fallback > 0) {
+			return fallback;
+		}
+		Matcher trailing = Pattern.compile("(\\d+)\\s*$").matcher(name);
+		if (!trailing.find()) {
+			return 0;
+		}
+		try {
+			return Math.max(0, Integer.parseInt(trailing.group(1)));
+		} catch (NumberFormatException ignored) {
+			return 0;
+		}
+	}
+
+	private static int numberFromTemplate(String name, String template) {
+		if (name == null || template == null || template.isBlank() || !template.contains("<#>")) {
+			return 0;
+		}
+		String[] parts = template.split(Pattern.quote("<#>"), -1);
+		StringBuilder regex = new StringBuilder("^");
+		for (int i = 0; i < parts.length; i++) {
+			regex.append(Pattern.quote(parts[i]));
+			if (i < parts.length - 1) {
+				regex.append("(\\d+)");
+			}
+		}
+		regex.append("$");
+		Matcher matcher = Pattern.compile(regex.toString()).matcher(name);
+		if (!matcher.matches()) {
+			return 0;
+		}
+		try {
+			return Math.max(0, Integer.parseInt(matcher.group(1)));
+		} catch (NumberFormatException ignored) {
+			return 0;
+		}
 	}
 
 	public static String displayName(ModConfig config, int number) {

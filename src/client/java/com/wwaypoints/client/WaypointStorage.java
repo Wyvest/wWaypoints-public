@@ -1263,6 +1263,16 @@ public class WaypointStorage {
 		}
 		LabelComposition wpComp = waypoint.getLabelComposition();
 		LabelGlobals wpGlobals = waypoint.getLabelGlobals();
+		if (isSpecialWaypoint(waypoint)) {
+			if (wpComp == null) {
+				LabelComposition effective = LabelPresetStore.effectiveComposition(waypoint, com.wwaypoints.WaypointsClient.getConfig());
+				wpComp = effective != null ? LabelCompositions.deepCopy(effective) : null;
+			}
+			if (wpGlobals == null) {
+				LabelGlobals effective = LabelPresetStore.effectiveGlobals(waypoint);
+				wpGlobals = effective != null ? LabelGlobals.copy(effective) : null;
+			}
+		}
 		JsonObject customizations = new JsonObject();
 		if (sourcePresetId != null && !sourcePresetId.isBlank()) {
 			LabelComposition presetComp = LabelPresetStore.getCompositionForPresetId(sourcePresetId);
@@ -1281,6 +1291,15 @@ public class WaypointStorage {
 		label.addProperty("customized", customized);
 		label.add("customizations", customized ? customizations : JsonNull.INSTANCE);
 		return label;
+	}
+
+	private static boolean isSpecialWaypoint(Waypoint waypoint) {
+		return waypoint != null
+			&& waypoint.getType() == Waypoint.Type.NORMAL
+			&& (waypoint.isDeathWaypoint()
+				|| waypoint.isAutoSupplyDrop()
+				|| waypoint.isAutoPickWaypoint()
+				|| com.wwaypoints.WaypointsClient.isAutoPickWaypoint(waypoint));
 	}
 
 	private static void writeRoot(

@@ -105,14 +105,20 @@ public final class QuickWaypointController {
 
 	private void handleInitialHover(Minecraft client) {
 		BlockPos hoverPos = blockPosFromLong(hoverPosLong);
-		if (client == null || client.player == null) {
-			return;
-		}
-		if (client.player.isShiftKeyDown()) {
+		WaypointManager waypointManager = context.waypointManager();
+		Waypoint clumpAt = hoverPos != null && waypointManager != null ? waypointManager.getClumpAt(hoverPos) : null;
+		if (clumpAt != null
+			&& clumpAt.getType() == Waypoint.Type.CLUMP
+			&& !clumpAt.isLocked()
+			&& waypointManager.isClumpOpen(clumpAt.getId())) {
+			// Holding on an open clump should immediately enter subtract paint mode (no tap-toggle).
 			tapPerformed = true;
 			tapPosLong = hoverPosLong;
 			tapResult = TapResult.NONE;
 			enterPaintMode(client, false, false);
+			return;
+		}
+		if (client == null || client.player == null) {
 			return;
 		}
 		tapResult = safeHandleTap(client, hoverPos);

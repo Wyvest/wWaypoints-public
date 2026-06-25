@@ -752,6 +752,15 @@ public final class WaypointStylistScreen extends Screen {
 		}
 
 		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			updateMessage();
+			UiSliderUtil.renderSlider(
+				guiGraphics, mouseX, mouseY, getX(), getY(), getWidth(), getHeight(),
+				this.value, Double.NaN, getMessage(), active, isHovered
+			);
+		}
+
+		@Override
 		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
 				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -837,6 +846,15 @@ public final class WaypointStylistScreen extends Screen {
 		protected void applyValue() {
 			double exp = WaypointScaleExponentMath.sliderToExponent(this.value);
 			setter.accept(exp);
+		}
+
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			updateMessage();
+			UiSliderUtil.renderSlider(
+				guiGraphics, mouseX, mouseY, getX(), getY(), getWidth(), getHeight(),
+				this.value, Double.NaN, getMessage(), active, isHovered
+			);
 		}
 
 		@Override
@@ -958,6 +976,15 @@ public final class WaypointStylistScreen extends Screen {
 			float clamped = Mth.clamp(stepped, min, max);
 			setter.accept(clamped);
 			updateMessage();
+		}
+
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			updateMessage();
+			UiSliderUtil.renderSlider(
+				guiGraphics, mouseX, mouseY, getX(), getY(), getWidth(), getHeight(),
+				this.value, Double.NaN, getMessage(), active, isHovered
+			);
 		}
 
 		@Override

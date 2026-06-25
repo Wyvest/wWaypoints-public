@@ -354,6 +354,15 @@ public class DebugLabelsScreen extends Screen {
 		}
 
 		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			updateMessage();
+			UiSliderUtil.renderSlider(
+				guiGraphics, mouseX, mouseY, getX(), getY(), getWidth(), getHeight(),
+				this.value, Double.NaN, getMessage(), active, isHovered
+			);
+		}
+
+		@Override
 		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
 				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -446,6 +455,15 @@ public class DebugLabelsScreen extends Screen {
 			float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
 			stepped = Mth.clamp(stepped, min, max);
 			setter.accept(stepped);
+		}
+
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			updateMessage();
+			UiSliderUtil.renderSlider(
+				guiGraphics, mouseX, mouseY, getX(), getY(), getWidth(), getHeight(),
+				this.value, Double.NaN, getMessage(), active, isHovered
+			);
 		}
 
 		@Override

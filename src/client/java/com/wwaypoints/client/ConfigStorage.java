@@ -444,12 +444,9 @@ public class ConfigStorage {
 			return;
 		}
 		JsonObject obj = (root != null && root.isJsonObject()) ? root.getAsJsonObject() : null;
-		boolean missingIgnore = obj == null || !obj.has("ignoreMinecraftGuiScale");
 		boolean missingScale = obj == null || !obj.has("waypointMenuGuiScale");
 
-		if (missingIgnore) {
-			cfg.ignoreMinecraftGuiScale = true;
-		}
+		cfg.ignoreMinecraftGuiScale = true;
 		if (missingScale) {
 			cfg.waypointMenuGuiScale = recommendWaypointUiScale();
 		}
@@ -490,15 +487,6 @@ public class ConfigStorage {
 	}
 
 	private static float recommendWaypointUiScale() {
-		try {
-			net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-			if (mc != null && mc.getWindow() != null) {
-				int h = mc.getWindow().getScreenHeight();
-				// Requested defaults: 2 for 1080p, 3 for 1440p.
-				return h >= 1400 ? 3.0f : 2.0f;
-			}
-		} catch (Throwable ignored) {
-		}
 		return 2.0f;
 	}
 
@@ -745,6 +733,7 @@ public class ConfigStorage {
 		cfg.crawlToggleSneakIndicator = cfg.toggleSneakIndicatorMode != ModConfig.ToggleSneakIndicatorMode.OFF;
 
 		cfg.waypointMenuGuiScale = sanitizeWaypointMenuGuiScale(cfg.waypointMenuGuiScale);
+		cfg.ignoreMinecraftGuiScale = true;
 
 		if (cfg.labelStyle == null) {
 			cfg.labelStyle = ModConfig.LabelStyle.TEXT;
@@ -943,11 +932,11 @@ public class ConfigStorage {
 
 	private static float sanitizeWaypointMenuGuiScale(float v) {
 		if (!Float.isFinite(v)) {
-			return 3.0f;
+			return 2.0f;
 		}
 		int rounded = Math.round(v);
 		if (rounded < 1) rounded = 1;
-		if (rounded > 5) rounded = 5;
+		if (rounded > 3) rounded = 3;
 		return (float) rounded;
 	}
 

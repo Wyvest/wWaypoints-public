@@ -1,0 +1,137 @@
+package com.wwaypoints.client.screen;
+
+import java.util.List;
+import java.util.function.Function;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+final class SettingsRowTextRenderer {
+	private SettingsRowTextRenderer() {
+	}
+
+	static int extraHeight(Font font, String meta, String description, int w, int rowH) {
+		if ((description != null && !description.isBlank() || meta != null && !meta.isBlank()) && font != null) {
+			int base = Math.max(1, rowH);
+			int width = Math.max(1, w);
+			int lineH = 9;
+			int lineGap = 1;
+			int padTop = 2;
+			int needed = padTop + lineH + 2;
+			if (meta != null && !meta.isBlank()) {
+				List<FormattedCharSequence> metaLines = font.split(Component.literal(meta), width);
+				int metaCount = Math.max(1, metaLines.size());
+				needed += metaCount * lineH + Math.max(0, metaCount - 1) * lineGap + 3;
+			}
+			if (description != null && !description.isBlank()) {
+				List<FormattedCharSequence> lines = font.split(Component.literal(description), width);
+				int n = Math.max(1, lines.size());
+				needed += n * lineH + Math.max(0, n - 1) * lineGap + 2;
+			}
+			return Math.max(0, needed - base);
+		}
+		return 0;
+	}
+
+	static void renderWrapped(
+		GuiGraphics guiGraphics,
+		Font font,
+		List<RowText> rows,
+		double scroll,
+		int viewportTop,
+		int viewportBottom,
+		boolean searchFilterMode,
+		int resultCardX,
+		int resultCardW,
+		Function<RowText, SettingsSearchJumpTarget> jumpTargetForRow
+	) {
+		if (guiGraphics == null || font == null || rows == null || rows.isEmpty()) {
+			return;
+		}
+		int lineH = 9;
+		for (RowText row : rows) {
+			int yy = (int)Math.round(row.y - scroll);
+			int h = 14;
+			int cursorY = yy + 2;
+			List<FormattedCharSequence> metaLines = List.of();
+			if (row.meta != null && !row.meta.isBlank()) {
+				metaLines = font.split(Component.literal(row.meta), Math.max(1, row.w));
+				int metaCount = Math.max(1, metaLines.size());
+				h = Math.max(h, 2 + metaCount * lineH + Math.max(0, metaCount - 1));
+			}
+			int labelY = cursorY;
+			if (!metaLines.isEmpty()) {
+				labelY = cursorY + metaLines.size() * lineH + Math.max(0, metaLines.size() - 1) + 3;
+				h = Math.max(h, labelY - yy);
+			}
+			int descStartOff = labelY - yy + lineH + 1;
+			if (row.description != null && !row.description.isBlank()) {
+				List<FormattedCharSequence> lines = font.split(Component.literal(row.description), Math.max(1, row.w));
+				int n = Math.max(1, lines.size());
+				h = Math.max(h, descStartOff + n * lineH + Math.max(0, n - 1) + 2);
+			}
+			if (yy + h >= viewportTop && yy <= viewportBottom) {
+				renderWrappedRow(guiGraphics, font, row, yy, h, cursorY, labelY, descStartOff, metaLines, searchFilterMode, resultCardX, resultCardW, jumpTargetForRow);
+			}
+		}
+	}
+
+	private static void renderWrappedRow(
+		GuiGraphics guiGraphics,
+		Font font,
+		RowText row,
+		int yy,
+		int h,
+		int cursorY,
+		int labelY,
+		int descStartOff,
+		List<FormattedCharSequence> metaLines,
+		boolean searchFilterMode,
+		int resultCardX,
+		int resultCardW,
+		Function<RowText, SettingsSearchJumpTarget> jumpTargetForRow
+	) {
+		int x = row.x;
+		int w = row.w;
+		if (searchFilterMode && row.boxHeight > 0) {
+			int cardY = yy - 6;
+			int cardH = Math.max(row.boxHeight, h) + 10;
+			guiGraphics.fill(resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 639048482);
+			guiGraphics.renderOutline(resultCardX, cardY, resultCardW, cardH, 911301736);
+			guiGraphics.hLine(resultCardX + 1, resultCardX + resultCardW - 2, cardY + 1, 419430399);
+		}
+		for (int i = 0; i < metaLines.size(); i++) {
+			guiGraphics.drawString(font, metaLines.get(i), x, cursorY + i * 10, -4208688, false);
+		}
+		String label = fit(font, row.label != null ? row.label : "", w, "...");
+		SettingsSearchJumpTarget jumpTarget = searchFilterMode && jumpTargetForRow != null ? jumpTargetForRow.apply(row) : null;
+		Component labelComponent = searchFilterMode ? Component.literal(label).withStyle(ChatFormatting.UNDERLINE) : Component.literal(label);
+		int labelColor = jumpTarget != null ? -1381654 : row.labelColor;
+		guiGraphics.drawString(font, labelComponent, x, labelY, labelColor, false);
+		if (row.description != null && !row.description.isBlank()) {
+			List<FormattedCharSequence> lines = font.split(Component.literal(row.description), Math.max(1, w));
+			int ty = yy + descStartOff;
+			for (int i = 0; i < lines.size(); i++) {
+				guiGraphics.drawString(font, lines.get(i), x, ty + i * 10, row.descColor, false);
+			}
+		}
+	}
+
+	private static String fit(Font font, String text, int width, String ellipsis) {
+		String value = text != null ? text : "";
+		String suffix = ellipsis != null ? ellipsis : "";
+		if (width > 0 && font.width(value) > width && width > font.width(suffix)) {
+			return font.plainSubstrByWidth(value, width - font.width(suffix)) + suffix;
+		}
+		return value;
+	}
+}
+
+
+
+
+
+
+

@@ -1,0 +1,212 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.UiScale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+
+final class SettingsContentRows {
+	private SettingsContentRows() {
+	}
+
+	static void captureContentBaseY(SettingsScreen screen) {
+		SettingsContentLayout.captureBaseY(screen.children(), screen.fixedWidgets, screen.contentBaseY, screen.contentBaseActive, screen.contentTop);
+	}
+
+	static void setContentWidgetActive(SettingsScreen screen, AbstractWidget widget, boolean active) {
+		SettingsContentLayout.setWidgetActive(widget, active, screen.contentBaseActive);
+	}
+
+	static void recomputeContentScrollBounds(SettingsScreen screen) {
+		screen.contentMaxScroll = SettingsContentLayout.contentMaxScroll(
+			screen.contentBaseY, screen.rowTexts, screen.headers, screen.contentTop, screen.contentBottom, row -> row.boxHeight
+		);
+		screen.contentScroll = UiListViewport.clampPixelScroll(screen.contentScroll, screen.contentMaxScroll);
+	}
+
+	static void applyContentScroll(SettingsScreen screen) {
+		SettingsContentLayout.applyContentScroll(
+			screen.contentBaseY,
+			screen.contentBaseActive,
+			screen.stylistLeftScrollBaseYByWidget,
+			screen.isSearchActive(),
+			screen.page,
+			screen.contentScroll,
+			screen.contentTop,
+			screen.contentBottom
+		);
+	}
+
+	static int addHeader(SettingsScreen screen, int y, String text) {
+		screen.currentSectionHeader = text;
+		if (screen.searchIndexingMode) {
+			screen.searchIndexSection = text;
+		}
+
+		if (screen.searchFilterMode) {
+			screen.pendingSearchSectionHeader = text;
+			return y;
+		}
+		screen.headers.add(new SettingsHeader(y, text, null, -11756801));
+		return y + 16;
+	}
+
+	static int addHeaderLink(SettingsScreen screen, int y, String text, SettingsScreen.Page targetPage) {
+		screen.currentSectionHeader = text;
+		if (screen.searchIndexingMode) {
+			screen.searchIndexSection = text;
+		}
+
+		if (screen.searchFilterMode) {
+			screen.pendingSearchSectionHeader = text;
+			return y;
+		}
+		screen.headers.add(new SettingsHeader(y, text, targetPage, -11756801));
+		return y + 16;
+	}
+
+	static int controlWidthForRows(SettingsScreen screen) {
+		return SettingsContentLayout.controlWidthForRows(screen.panelWidth);
+	}
+
+	static int preferredSearchControlWidth(SettingsScreen screen, AbstractWidget control, int fallback) {
+		return SettingsContentLayout.preferredSearchControlWidth(screen.screenFont(), control, fallback, screen.searchFilterMode);
+	}
+
+	static int addSettingRow(SettingsScreen screen, int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
+		return addSettingRow(screen, y, rowH, rowGap, label, description, control, null);
+	}
+
+	static int addSettingRow(SettingsScreen screen, int y, int rowH, int rowGap, String label, String description, AbstractWidget control, Runnable labelAction) {
+		return SettingsRowControls.addSettingRow(screen, y, rowH, rowGap, label, description, control, labelAction);
+	}
+
+	static int addKeybindRow(SettingsScreen screen, int y, int rowH, int rowGap, String label, String description, KeyMapping mapping) {
+		return addKeybindRow(screen, y, rowH, rowGap, label, description, mapping, null);
+	}
+
+	static int addKeybindRow(SettingsScreen screen, int y, int rowH, int rowGap, String label, String description, KeyMapping mapping, Runnable labelAction) {
+		return SettingsRowControls.addKeybindRow(screen, y, rowH, rowGap, label, description, mapping, labelAction);
+	}
+
+	static int addToggleRow(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		BooleanSupplier getter,
+		Consumer<Boolean> setter,
+		boolean enabled
+	) {
+		return SettingsRowControls.addToggleRow(screen, y, rowH, rowGap, label, description, getter, setter, enabled);
+	}
+
+	static int addToggleRowWithButton(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		BooleanSupplier getter,
+		Consumer<Boolean> setter,
+		boolean enabled,
+		String buttonLabel,
+		Runnable buttonAction
+	) {
+		return SettingsRowControls.addToggleRowWithButton(screen, y, rowH, rowGap, label, description, getter, setter, enabled, buttonLabel, buttonAction);
+	}
+
+	static int addToggleRowWithKeybindButton(
+		SettingsScreen screen, int y, int rowH, int rowGap, String label, String description, BooleanSupplier getter, Consumer<Boolean> setter, boolean enabled, KeyMapping mapping
+	) {
+		return SettingsRowControls.addToggleRowWithKeybindButton(screen, y, rowH, rowGap, label, description, getter, setter, enabled, mapping);
+	}
+
+	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int rowH) {
+		return addRowText(screen, y, label, description, x, w, -1381654, -7364429, rowH, null);
+	}
+
+	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH) {
+		return addRowText(screen, y, label, description, x, w, labelColor, descColor, rowH, null);
+	}
+
+	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int rowH, Runnable action) {
+		return addRowText(screen, y, label, description, x, w, -1381654, -7364429, rowH, action);
+	}
+
+	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH, Runnable action) {
+		return SettingsRowTextModel.add(
+			screen.rowTexts,
+			screen.screenFont(),
+			screen.searchFilterMode,
+			screen.searchRowTextAllowed,
+			screen::currentSearchMetaLine,
+			screen::recordSearchEntry,
+			y,
+			label,
+			description,
+			x,
+			w,
+			labelColor,
+			descColor,
+			rowH,
+			action
+		);
+	}
+
+	static void addRowText(SettingsScreen screen, int y, String label, String description, int x, int w) {
+		addRowText(screen, y, label, description, x, w, 20);
+	}
+
+	static void addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int labelColor, int descColor) {
+		addRowText(screen, y, label, description, x, w, labelColor, descColor, 20);
+	}
+
+	static int addStylistRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int rowH) {
+		return SettingsRowTextModel.add(
+			screen.stylistRowTexts,
+			screen.screenFont(),
+			screen.searchFilterMode,
+			screen.searchRowTextAllowed,
+			screen::currentSearchMetaLine,
+			screen::recordSearchEntry,
+			y,
+			label,
+			description,
+			x,
+			w,
+			-1381654,
+			-7364429,
+			rowH,
+			null
+		);
+	}
+
+	static void addStylistRowText(SettingsScreen screen, int y, String label, String description, int x, int w) {
+		addStylistRowText(screen, y, label, description, x, w, 20);
+	}
+
+	static void renderRowTextsWrapped(SettingsScreen screen, GuiGraphics guiGraphics) {
+		SettingsRowTextRenderer.renderWrapped(
+			guiGraphics,
+			screen.screenFont(),
+			screen.rowTexts,
+			screen.contentScroll,
+			screen.contentTop,
+			screen.contentBottom,
+			screen.searchFilterMode,
+			screen.resultCardX(),
+			screen.resultCardW(),
+			row -> SettingsSearchInteractionCoordinator.findSearchJumpTargetForRow(screen, row)
+		);
+	}
+
+	static boolean runWithScrollableWidgetsDisabledIfOutside(SettingsScreen screen, double mouseY, BooleanSupplier action) {
+		return SettingsContentLayout.runWithScrollableWidgetsDisabledIfOutside(screen.contentBaseY.keySet(), mouseY, screen.contentTop, screen.contentBottom, action);
+	}
+}

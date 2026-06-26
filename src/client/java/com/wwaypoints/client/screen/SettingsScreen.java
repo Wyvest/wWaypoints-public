@@ -8,9 +8,7 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.ModConfig;
-import com.wwaypoints.client.ConfigStorage;
 import com.wwaypoints.client.UiScale;
-import com.wwaypoints.client.label.compose.AngleVisibility;
 import com.wwaypoints.client.label.compose.DistanceElement;
 import com.wwaypoints.client.label.compose.ElementStyle;
 import com.wwaypoints.client.label.compose.IconElement;
@@ -22,17 +20,11 @@ import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
-import com.wwaypoints.importers.xaero.XaeroImportScreen;
 import com.wwaypoints.render.LabelCompositionRenderer;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -42,11 +34,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.Map.Entry;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
-import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
@@ -66,29 +55,25 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.util.Mth;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.renderer.RenderPipelines;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.Renderable;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 // InputConstants.Key (InputConstants.Key is nested)
 // InputConstants.Type (InputConstants.Type is nested)
 import org.lwjgl.glfw.GLFW;
 
 @Environment(EnvType.CLIENT)
 public class SettingsScreen extends Screen implements PresetLibraryScreen.PresetLibraryParent {
-   private static final Gson COMPOSER_UNDO_GSON = new Gson();
+   static final Gson COMPOSER_UNDO_GSON = new Gson();
    private static final int COMPOSER_UNDO_LIMIT = 80;
-   private static final float COMPOSER_ELEMENT_SCALE_MAX = 2.0F;
-   private static final float COMPOSER_ELEMENT_SCALE_MIN = 0.25F;
-   private static final float COMPOSER_LABEL_HEIGHT_MIN_BLOCKS = 1.0F;
-   private static final float COMPOSER_LABEL_HEIGHT_MAX_BLOCKS = 3.0F;
-   private static final float COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS = 2.5F;
-   private static final float COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK = 32.0F;
+   static final float COMPOSER_ELEMENT_SCALE_MAX = 2.0F;
+   static final float COMPOSER_ELEMENT_SCALE_MIN = 0.25F;
+   static final float COMPOSER_LABEL_HEIGHT_MIN_BLOCKS = 1.0F;
+   static final float COMPOSER_LABEL_HEIGHT_MAX_BLOCKS = 3.0F;
+   static final float COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS = 2.5F;
+   static final float COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK = 32.0F;
    private static final int ACCENT = -11756801;
    private static final int ACCENT_DIM = -2142463233;
    private static final int TEXT_MUTED = -4208688;
@@ -96,135 +81,141 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private static final long TOGGLE_REFRESH_DELAY_MS = 140L;
    private static final int TAB_STRIP_HEIGHT = 24;
    private static final int TAB_STRIP_GAP = 4;
-   private final Screen parent;
-   private SettingsScreen.Page page = SettingsScreen.Page.GENERAL;
-   private Component statusMessage;
-   private long statusMessageUntilMs;
-   private final UiTooltips tooltips = new UiTooltips();
-   private final List<SettingsHeader> headers = new ArrayList<>();
-   private final List<RowText> rowTexts = new ArrayList<>();
-   private final List<RowText> stylistRowTexts = new ArrayList<>();
-   private final List<AbstractWidget> fixedWidgets = new ArrayList<>();
-   private final List<SettingsSidebarRow> sidebarRows = new ArrayList<>();
-   private final List<SettingsTabStripRow> tabStripRows = new ArrayList<>();
-   private final List<SettingsTabStripRow> secondaryTabStripRows = new ArrayList<>();
-   private final PillIndicator sidebarIndicator = new PillIndicator();
-   private final PillIndicator primaryTabIndicator = new PillIndicator();
-   private final PillIndicator secondaryTabIndicator = new PillIndicator();
-   private SettingsPillGroup pillPressGroup = SettingsPillGroup.NONE;
-   private int pillPressHoverIdx = -1;
-   private long pillLastTickMs = 0L;
-   private final List<ContentCard> contentCards = new ArrayList<>();
-   private int importSubTab = 0;
-   private final Map<KeyMapping, UiButton> keybindButtons = new IdentityHashMap<>();
-   private final List<SettingsSearchEntry> searchEntries = new ArrayList<>();
-   private final List<SettingsSearchJumpTarget> searchJumpTargets = new ArrayList<>();
-   private final List<RowActionTarget> rowActionTargets = new ArrayList<>();
-   private final Set<String> activeSearchResultKeys = new LinkedHashSet<>();
-   private List<Component> floatingTooltip;
-   private int panelLeft;
-   private int panelTop;
-   private int panelWidth;
-   private int panelBottom;
-   private int panelRight;
-   private int sidebarLeft;
-   private int sidebarRight;
-   private int sidebarWidth;
-   private int contentTop;
-   private int contentBottom;
-   private float screenScale = 1.0F;
-   private static final Identifier EXPAND_ICON_WINDOWED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_windowed.png");
-   private static final Identifier EXPAND_ICON_MAXIMIZED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_maximized.png");
-   private static final Identifier CLOSE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/close.png");
+   final Screen parent;
+   SettingsScreen.Page page = SettingsScreen.Page.GENERAL;
+   Component statusMessage;
+   long statusMessageUntilMs;
+   final UiTooltips tooltips = new UiTooltips();
+   final List<SettingsHeader> headers = new ArrayList<>();
+   final List<RowText> rowTexts = new ArrayList<>();
+   final List<RowText> stylistRowTexts = new ArrayList<>();
+   final List<AbstractWidget> fixedWidgets = new ArrayList<>();
+   final List<SettingsSidebarRow> sidebarRows = new ArrayList<>();
+   final List<SettingsTabStripRow> tabStripRows = new ArrayList<>();
+   final List<SettingsTabStripRow> secondaryTabStripRows = new ArrayList<>();
+   final PillIndicator sidebarIndicator = new PillIndicator();
+   final PillIndicator primaryTabIndicator = new PillIndicator();
+   final PillIndicator secondaryTabIndicator = new PillIndicator();
+   SettingsPillGroup pillPressGroup = SettingsPillGroup.NONE;
+   int pillPressHoverIdx = -1;
+   long pillLastTickMs = 0L;
+   final List<ContentCard> contentCards = new ArrayList<>();
+   int importSubTab = 0;
+   final Map<KeyMapping, UiButton> keybindButtons = new IdentityHashMap<>();
+   final SettingsSearchState searchState = new SettingsSearchState();
+   final List<RowActionTarget> rowActionTargets = new ArrayList<>();
+   List<Component> floatingTooltip;
+   int panelLeft;
+   int panelTop;
+   int panelWidth;
+   int panelBottom;
+   int panelRight;
+   int sidebarLeft;
+   int sidebarRight;
+   int sidebarWidth;
+   int contentTop;
+   int contentBottom;
+   float screenScale = 1.0F;
+   static final Identifier EXPAND_ICON_WINDOWED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_windowed.png");
+   static final Identifier EXPAND_ICON_MAXIMIZED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_maximized.png");
+   static final Identifier CLOSE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/close.png");
    private static final Identifier LAYER_TEXT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_text.png");
    private static final Identifier LAYER_DISTANCE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_distance.png");
    private static final Identifier LAYER_PINPOINT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_icon.png");
    private static final Identifier LAYER_SHAPE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_shape.png");
-   private static final Identifier LAYER_BLOCK_RENDER_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/block_render.png");
-   private static final Identifier APPLY_TO_ALL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/apply_to_all.png");
-   private static final Identifier ROTATE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/rotate.png");
-   private static final Identifier NAV_GENERAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_general.png");
-   private static final Identifier NAV_LABEL_STYLIST_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_label_stylist.png");
-   private static final Identifier NAV_WAYPOINTS_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_waypoints.png");
-   private static final Identifier NAV_CONTROLS_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_controls.png");
-   private static final Identifier NAV_INTEGRATIONS_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_integrations.png");
-   private static final Identifier NAV_DATA_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_data.png");
-   private static final Identifier NAV_GLOBAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_global.png");
-   private static boolean windowedMode = true;
+   static final Identifier LAYER_BLOCK_RENDER_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/block_render.png");
+   static final Identifier APPLY_TO_ALL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/apply_to_all.png");
+   static final Identifier ROTATE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/rotate.png");
+   static final Identifier NAV_GLOBAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_global.png");
+   static boolean windowedMode = true;
    private static final long MODE_ANIM_DURATION_MS = 200L;
-   private static final long STYLIST_OPEN_ANIM_DURATION_MS = 235L;
-   private long modeAnimStartMs;
-   private boolean modeAnimActive;
-   private int animFromLeft;
-   private int animFromTop;
-   private int animFromRight;
-   private int animFromBottom;
-   private int frameLeft;
-   private int frameTop;
-   private int frameRight;
-   private int frameBottom;
-   private int prevScreenW = -1;
-   private int prevScreenH = -1;
-   private AbstractWidget expandButton;
-   private long screenOpenAnimStartMs;
-   private int contentScroll;
-   private int contentMaxScroll;
-   private final Map<AbstractWidget, Integer> contentBaseY = new IdentityHashMap<>();
-   private final Map<AbstractWidget, Boolean> contentBaseActive = new IdentityHashMap<>();
-   private SettingsScreen.Page lastPage = SettingsScreen.Page.GENERAL;
-   private long deferredRefreshAtMs;
-   private KeyMapping editingKeyMapping;
-   private SettingsScreen.Page editingKeybindPage;
-   private EditBox settingsSearchBox;
-   private String settingsSearchQuery = "";
-   private int savedContentScrollBeforeSearch;
-   private List<SettingsSearchResult> cachedSearchResults = List.of();
-   private boolean searchFilterMode;
-   private boolean searchRowTextAllowed;
-   private boolean searchIndexingMode;
-   private SettingsScreen.Page searchIndexPage;
-   private String searchIndexSection;
-   private SettingsScreen.Page searchBuildPage;
-   private boolean searchBuildPageHeaderAdded;
-   private String pendingSearchSectionHeader;
-   private String currentSectionHeader;
-   private SettingsScreen.Page jumpHighlightPage;
-   private String jumpHighlightSection;
-   private String jumpHighlightLabel;
-   private long jumpHighlightUntilMs;
-   private int jumpHighlightBaseX = -1;
-   private int jumpHighlightBaseY = -1;
-   private int jumpHighlightW;
-   private int jumpHighlightH;
-   private static long handCursorHandle;
-   private static long arrowCursorHandle;
-   private List<WaypointTemplates.Template> templates = List.of();
-   private int templatesScrollRow;
-   private int templatesSelectedIdx = -1;
-   private int templatesListX;
-   private int templatesListY;
-   private int templatesListW;
-   private int templatesListH;
-   private int templatesVisibleRows;
-   private int templatesRowH;
-   private boolean templatesContextMenuOpen;
-   private int templatesContextMenuX;
-   private int templatesContextMenuY;
-   private final List<TemplatesContextAction> templatesContextMenuActions = new ArrayList<>();
-   private boolean templatesDragActive;
-   private boolean templatesDragMoved;
-   private int templatesDragStartIdx;
-   private int templatesDragLastIdx;
-   private double templatesDragStartY;
+   static final long SCALE_ANIM_DURATION_MS = 240L;
+   static final long STYLIST_OPEN_ANIM_DURATION_MS = 235L;
+   long modeAnimStartMs;
+   boolean modeAnimActive;
+   long scaleAnimStartMs;
+   boolean scaleAnimActive;
+   float scaleAnimFromScaleX = 1.0F;
+   float scaleAnimFromScaleY = 1.0F;
+   float scaleAnimFromTranslateX;
+   float scaleAnimFromTranslateY;
+   float scaleAnimToScaleX = 1.0F;
+   float scaleAnimToScaleY = 1.0F;
+   float scaleAnimToTranslateX;
+   float scaleAnimToTranslateY;
+   boolean scaleVisualOverrideActive;
+   float scaleVisualOverrideScaleX = 1.0F;
+   float scaleVisualOverrideScaleY = 1.0F;
+   float scaleVisualOverrideTranslateX;
+   float scaleVisualOverrideTranslateY;
+   Runnable pendingUiScaleChange;
+   int animFromLeft;
+   int animFromTop;
+   int animFromRight;
+   int animFromBottom;
+   int frameLeft;
+   int frameTop;
+   int frameRight;
+   int frameBottom;
+   int prevScreenW = -1;
+   int prevScreenH = -1;
+   AbstractWidget expandButton;
+   long screenOpenAnimStartMs;
+   int contentScroll;
+   int contentMaxScroll;
+   final Map<AbstractWidget, Integer> contentBaseY = new IdentityHashMap<>();
+   final Map<AbstractWidget, Boolean> contentBaseActive = new IdentityHashMap<>();
+   SettingsScreen.Page lastPage = SettingsScreen.Page.GENERAL;
+   long deferredRefreshAtMs;
+   KeyMapping editingKeyMapping;
+   SettingsScreen.Page editingKeybindPage;
+   EditBox settingsSearchBox;
+   boolean searchFilterMode;
+   boolean searchRowTextAllowed;
+   boolean searchIndexingMode;
+   SettingsScreen.Page searchIndexPage;
+   String searchIndexSection;
+   SettingsScreen.Page searchBuildPage;
+   boolean searchBuildPageHeaderAdded;
+   String pendingSearchSectionHeader;
+   String currentSectionHeader;
+   SettingsScreen.Page jumpHighlightPage;
+   String jumpHighlightSection;
+   String jumpHighlightLabel;
+   long jumpHighlightUntilMs;
+   int jumpHighlightBaseX = -1;
+   int jumpHighlightBaseY = -1;
+   int jumpHighlightW;
+   int jumpHighlightH;
+   static long handCursorHandle;
+   static long arrowCursorHandle;
+   List<WaypointTemplates.Template> templates = List.of();
+   int templatesScrollRow;
+   int templatesSelectedIdx = -1;
+   int templatesListX;
+   int templatesListY;
+   int templatesListW;
+   int templatesListH;
+   int templatesVisibleRows;
+   int templatesRowH;
+   boolean templatesContextMenuOpen;
+   int templatesContextMenuX;
+   int templatesContextMenuY;
+   final List<TemplatesContextAction> templatesContextMenuActions = new ArrayList<>();
+   boolean templatesDragActive;
+   boolean templatesDragMoved;
+   int templatesDragStartIdx;
+   int templatesDragLastIdx;
+   double templatesDragStartY;
    private static final int[] STYLIST_PREVIEW_DISTANCES = new int[]{10, 50, 200, 1000, 10000, 100000};
-   private final Waypoint stylistPreviewWaypoint = new Waypoint(
+   final Waypoint stylistPreviewWaypoint = new Waypoint(
       "stylist_preview", BlockPos.ZERO, "wWaypoint", 16777215, "minecraft:grass_block", false, Waypoint.Type.NORMAL
    );
-   private float stylistPreviewHueDeg = 209.0F;
-   private float stylistPreviewS = 0.70F;
-   private float stylistPreviewV = 1.0F;
-   private boolean stylistPreviewColorDirty;
-   private long stylistLastPreviewColorChangeAtMs;
+   float stylistPreviewHueDeg = 209.0F;
+   float stylistPreviewS = 0.70F;
+   float stylistPreviewV = 1.0F;
+   boolean stylistPreviewColorDirty;
+   long stylistLastPreviewColorChangeAtMs;
    private int stylistLeftX;
    private int stylistLeftY;
    private int stylistLeftW;
@@ -233,182 +224,176 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private int stylistRightY;
    private int stylistRightW;
    private int stylistRightH;
-   private boolean stylistCompactRows;
+   boolean stylistCompactRows;
    private int stylistRowGap;
-   private int stylistRowLabelX;
-   private int stylistRowLabelW;
-   private int stylistRowControlX;
-   private int stylistRowControlW;
-   private int stylistHsvSquareX;
-   private int stylistHsvSquareY;
-   private int stylistHsvSquareSize;
-   private int stylistHsvHueX;
-   private int stylistHsvHueY;
-   private int stylistHsvHueW;
-   private boolean stylistHsvDragSv;
-   private boolean stylistHsvDragHue;
-   private double stylistLeftScroll;
-   private int stylistLeftScrollTop;
-   private int stylistLeftScrollBottom;
-   private int stylistLeftScrollContentBottom;
+   int stylistRowLabelX;
+   int stylistRowLabelW;
+   int stylistRowControlX;
+   int stylistRowControlW;
+   int stylistHsvSquareX;
+   int stylistHsvSquareY;
+   int stylistHsvSquareSize;
+   int stylistHsvHueX;
+   int stylistHsvHueY;
+   int stylistHsvHueW;
+   boolean stylistHsvDragSv;
+   boolean stylistHsvDragHue;
+   double stylistLeftScroll;
+   int stylistLeftScrollTop;
+   int stylistLeftScrollBottom;
+   int stylistLeftScrollContentBottom;
    private int stylistHsvSquareBaseY;
    private int stylistHsvHueBaseY;
-   private final List<AbstractWidget> stylistLeftScrollWidgets = new ArrayList<>();
-   private final Map<AbstractWidget, Integer> stylistLeftScrollBaseYByWidget = new IdentityHashMap<>();
-   private final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredVisible = new IdentityHashMap<>();
-   private final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredActive = new IdentityHashMap<>();
-   private String composerSelectedKind = "";
-   private String composerDefaultTextDraft = "";
-   private final LinkedHashSet<String> composerSelection = new LinkedHashSet<>();
-   private boolean composerDragActive;
-   private final Deque<LabelComposition> composerUndoStack = new ArrayDeque<>();
-   private final Deque<LabelComposition> composerRedoStack = new ArrayDeque<>();
-   private LabelComposition composerUndoBaseline;
-   private String composerUndoBaselineKey = "";
-   private boolean composerUndoTransactionActive;
-   private LabelComposition composerUndoTransactionBefore;
-   private String composerUndoTransactionBeforeKey = "";
-   private boolean composerSelectionNeedsInitOnRelease;
-   private double composerDragStartMx;
-   private double composerDragStartMy;
-   private final float[] composerDragStartOffX = new float[4];
-   private final float[] composerDragStartOffY = new float[4];
-   private boolean composerResizeActive;
-   private int composerResizeHandleIdx = -1;
-   private double composerResizeStartDistance;
-   private float composerResizeStartScale;
-   private float composerResizeStartScaleY;
-   private float composerResizeStartHalfW;
-   private float composerResizeStartHalfH;
-   private final float[] composerResizeStartScaleMulti = new float[4];
-   private final float[] composerResizeStartScaleMultiY = new float[4];
-   private final float[] composerResizeStartOffX = new float[4];
-   private final float[] composerResizeStartOffY = new float[4];
-   private final float[] composerResizeStartWorldX = new float[4];
-   private final float[] composerResizeStartWorldY = new float[4];
-   private float composerResizeStartGroupOffX;
-   private float composerResizeStartGroupOffY;
-   private double composerResizeGroupCenterX;
-   private double composerResizeGroupCenterY;
-   private double composerResizeCenterX;
-   private double composerResizeCenterY;
-   private double composerResizeOutX;
-   private double composerResizeOutY;
-   private double composerResizeStartProj;
-   private double composerResizeStartCenterWorldX;
-   private double composerResizeStartCenterWorldY;
-   private boolean composerMarqueeActive;
-   private boolean composerMarqueeAdditive;
-   private double composerMarqueeStartX;
-   private double composerMarqueeStartY;
-   private double composerMarqueeCurX;
-   private double composerMarqueeCurY;
-   private final LinkedHashSet<String> composerMarqueeBaseline = new LinkedHashSet<>();
-   private boolean composerLayerDragActive;
-   private String composerLayerDragKind = "";
-   private double composerLayerDragStartY;
-   private double composerLayerDragCurY;
-   private double composerLayerDragAnchorOffY;
-   private boolean composerLayerDragMoved;
-   private boolean composerContextMenuOpen;
-   private int composerContextMenuX;
-   private int composerContextMenuY;
-   private final List<ComposerContextAction> composerContextMenuActions = new ArrayList<>();
-   private int composerPreviewDistIdx = 0;
-   private float composerCanvasScale = 2.0F;
+   final List<AbstractWidget> stylistLeftScrollWidgets = new ArrayList<>();
+   final Map<AbstractWidget, Integer> stylistLeftScrollBaseYByWidget = new IdentityHashMap<>();
+   final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredVisible = new IdentityHashMap<>();
+   final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredActive = new IdentityHashMap<>();
+   String composerSelectedKind = "";
+   String composerDefaultTextDraft = "";
+   final LinkedHashSet<String> composerSelection = new LinkedHashSet<>();
+   boolean composerDragActive;
+   final SettingsComposerUndoModel composerUndoModel = new SettingsComposerUndoModel(COMPOSER_UNDO_LIMIT);
+   boolean composerSelectionNeedsInitOnRelease;
+   double composerDragStartMx;
+   double composerDragStartMy;
+   final float[] composerDragStartOffX = new float[4];
+   final float[] composerDragStartOffY = new float[4];
+   boolean composerResizeActive;
+   int composerResizeHandleIdx = -1;
+   double composerResizeStartDistance;
+   float composerResizeStartScale;
+   float composerResizeStartScaleY;
+   float composerResizeStartHalfW;
+   float composerResizeStartHalfH;
+   final float[] composerResizeStartScaleMulti = new float[4];
+   final float[] composerResizeStartScaleMultiY = new float[4];
+   final float[] composerResizeStartOffX = new float[4];
+   final float[] composerResizeStartOffY = new float[4];
+   final float[] composerResizeStartWorldX = new float[4];
+   final float[] composerResizeStartWorldY = new float[4];
+   float composerResizeStartGroupOffX;
+   float composerResizeStartGroupOffY;
+   double composerResizeGroupCenterX;
+   double composerResizeGroupCenterY;
+   double composerResizeCenterX;
+   double composerResizeCenterY;
+   double composerResizeOutX;
+   double composerResizeOutY;
+   double composerResizeStartProj;
+   double composerResizeStartCenterWorldX;
+   double composerResizeStartCenterWorldY;
+   boolean composerMarqueeActive;
+   boolean composerMarqueeAdditive;
+   double composerMarqueeStartX;
+   double composerMarqueeStartY;
+   double composerMarqueeCurX;
+   double composerMarqueeCurY;
+   final LinkedHashSet<String> composerMarqueeBaseline = new LinkedHashSet<>();
+   boolean composerLayerDragActive;
+   String composerLayerDragKind = "";
+   double composerLayerDragStartY;
+   double composerLayerDragCurY;
+   double composerLayerDragAnchorOffY;
+   boolean composerLayerDragMoved;
+   boolean composerContextMenuOpen;
+   int composerContextMenuX;
+   int composerContextMenuY;
+   final List<ComposerContextAction> composerContextMenuActions = new ArrayList<>();
+   int composerPreviewDistIdx = 0;
+   float composerCanvasScale = 2.0F;
    /** Canvas-only multiplier so the stylist preview is editable-sized. Applied post-clamp via
-    *  fovScaleMul and also into composerBaseScale so the bbox matches the rendered visual.
+    *  fovScaleMul so the bbox matches the rendered visual.
     *  Set to 1.4 so the canvas at 100% zoom shows what 35% of the prior 4.0Ã— boost did. */
-   private static final float STYLIST_CANVAS_BOOST = 1.4F;
+   static final float STYLIST_CANVAS_BOOST = 1.4F;
    /** Rename mode for the preset selector header. When ON, the dropdown is replaced by an EditBox. */
-   private boolean composerPresetRenameActive = false;
-   private EditBox composerPresetRenameBox = null;
-   private float composerCanvasZoom = 1.0F;
-   private float composerCanvasPanX = 0.0F;
-   private float composerCanvasPanY = 0.0F;
-   private boolean composerPanActive;
-   private double composerPanStartMx;
-   private double composerPanStartMy;
-   private float composerPanStartX;
-   private float composerPanStartY;
-   private boolean composerLabelHeightDragActive;
-   private double composerLabelHeightDragStartY;
-   private float composerLabelHeightDragStartValue;
-   private boolean composerCheckerboard = true;
-   private boolean composerCenterGuides = true;
-   private long composerColorPreviewAnimMs = 0L;
-   private boolean composerColorPreviewAnimExpanding = false;
-   private boolean composerPreviewColorPickerOpen = false;
-   private final int[] composerPreviewColorSwatchRect = new int[4];
-   private final int[] composerPreviewColorHexRect = new int[4];
-   private final int[] composerPreviewColorOverlayRect = new int[4];
-   private final int[] composerZoomBadgeRect = new int[4];
-   private long composerContextMenuOpenedAtMs = 0L;
-   private boolean composerContextMenuClosing;
-   private long composerContextMenuClosingAtMs = 0L;
-   private float composerContextMenuClosingFromEased = 1.0F;
-   private LabelPreset activeLabelPreset;
-   private Waypoint detachedStylistWaypoint;
-   private Runnable detachedStylistOnSave;
-   private HopliteAppearanceScreen.Kind specialStylistKind;
-   private boolean detachedStylistConfigPrepared;
-   private LabelComposition detachedOriginalDefaultComposition;
-   private LabelGlobals detachedOriginalGlobals;
-   private static final long COMPOSER_CTX_MENU_ANIM_MS = 150L;
-   private int composerRowH = 20;
-   private int composerRowGap = 4;
-   private int composerPalettePanelX;
-   private int composerPalettePanelY;
-   private int composerPalettePanelW;
-   private int composerPalettePanelH;
-   private int composerLayersPanelX;
-   private int composerLayersPanelY;
-   private int composerLayersPanelW;
-   private int composerLayersPanelH;
-   private int composerCanvasX;
-   private int composerCanvasY;
-   private int composerCanvasW;
-   private int composerCanvasH;
-   private int composerPropsPanelX;
-   private int composerPropsPanelY;
-   private int composerPropsPanelW;
-   private int composerPropsPanelH;
-   private String composerPropsTitle = "";
-   private Identifier composerPropsTitleIcon;
-   private int composerPropsTitleX;
-   private int composerPropsTitleY;
-   private int composerPropsTitleW;
-   private double composerPropsScroll;
-   private int composerPropsScrollTop;
-   private int composerPropsScrollBottom;
-   private int composerPropsScrollContentBottom;
-   private final List<AbstractWidget> composerPropsScrollWidgets = new ArrayList<>();
-   private final Map<AbstractWidget, Integer> composerPropsScrollBaseYByWidget = new IdentityHashMap<>();
-   private final Map<AbstractWidget, Boolean> composerPropsScrollDesiredVisible = new IdentityHashMap<>();
-   private final Map<AbstractWidget, Boolean> composerPropsScrollDesiredActive = new IdentityHashMap<>();
-   private final List<RowText> composerPropRowTexts = new ArrayList<>();
-   private final Map<String, ComposerDisclosureState> composerDisclosureStates = new LinkedHashMap<>();
-   private final Map<String, ComposerDisclosureClip> composerDisclosureClips = new LinkedHashMap<>();
-   private final Map<AbstractWidget, String> composerPropsDisclosureKeyByWidget = new IdentityHashMap<>();
-   private final Map<RowText, String> composerPropsDisclosureKeyByRow = new IdentityHashMap<>();
-   private AbstractWidget composerPresetResetButton;
-   private AbstractWidget composerApplyPresetButton;
-   private PresetLibraryScreen embeddedPresetLibrary;
-   private boolean embeddedPresetMouseActive;
-   private boolean forceComposerStylist;
-   private long stylistOpenAnimStartMs;
-   private String composerPropsActiveDisclosureKey;
-   private final Map<String, Boolean> composerShapeUniformScaleByKind = new HashMap<>();
-   private final int[] composerElScreenX = new int[4];
-   private final int[] composerElScreenY = new int[4];
-   private final int[] composerElScreenW = new int[4];
-   private final int[] composerElScreenH = new int[4];
-   private final float[] composerElScreenXF = new float[4];
-   private final float[] composerElScreenYF = new float[4];
-   private final float[] composerElScreenWF = new float[4];
-   private final float[] composerElScreenHF = new float[4];
-   private float composerSnapGX = Float.NaN;
-   private float composerSnapGY = Float.NaN;
+   boolean composerPresetRenameActive = false;
+   EditBox composerPresetRenameBox = null;
+   float composerCanvasZoom = 1.0F;
+   float composerCanvasPanX = 0.0F;
+   float composerCanvasPanY = 0.0F;
+   boolean composerPanActive;
+   double composerPanStartMx;
+   double composerPanStartMy;
+   float composerPanStartX;
+   float composerPanStartY;
+   boolean composerLabelHeightDragActive;
+   double composerLabelHeightDragStartY;
+   float composerLabelHeightDragStartValue;
+   boolean composerCheckerboard = true;
+   boolean composerCenterGuides = true;
+   long composerColorPreviewAnimMs = 0L;
+   boolean composerColorPreviewAnimExpanding = false;
+   boolean composerPreviewColorPickerOpen = false;
+   final int[] composerPreviewColorSwatchRect = new int[4];
+   final int[] composerPreviewColorHexRect = new int[4];
+   final int[] composerPreviewColorOverlayRect = new int[4];
+   final int[] composerZoomBadgeRect = new int[4];
+   long composerContextMenuOpenedAtMs = 0L;
+   boolean composerContextMenuClosing;
+   long composerContextMenuClosingAtMs = 0L;
+   float composerContextMenuClosingFromEased = 1.0F;
+   LabelPreset activeLabelPreset;
+   Waypoint detachedStylistWaypoint;
+   Runnable detachedStylistOnSave;
+   HopliteAppearanceScreen.Kind specialStylistKind;
+   boolean detachedStylistConfigPrepared;
+   LabelComposition detachedOriginalDefaultComposition;
+   LabelGlobals detachedOriginalGlobals;
+   static final long COMPOSER_CTX_MENU_ANIM_MS = 150L;
+   int composerRowH = 20;
+   int composerRowGap = 4;
+   int composerPalettePanelX;
+   int composerPalettePanelY;
+   int composerPalettePanelW;
+   int composerPalettePanelH;
+   int composerLayersPanelX;
+   int composerLayersPanelY;
+   int composerLayersPanelW;
+   int composerLayersPanelH;
+   int composerCanvasX;
+   int composerCanvasY;
+   int composerCanvasW;
+   int composerCanvasH;
+   int composerPropsPanelX;
+   int composerPropsPanelY;
+   int composerPropsPanelW;
+   int composerPropsPanelH;
+   String composerPropsTitle = "";
+   Identifier composerPropsTitleIcon;
+   int composerPropsTitleX;
+   int composerPropsTitleY;
+   int composerPropsTitleW;
+   double composerPropsScroll;
+   int composerPropsScrollTop;
+   int composerPropsScrollBottom;
+   int composerPropsScrollContentBottom;
+   final List<AbstractWidget> composerPropsScrollWidgets = new ArrayList<>();
+   final Map<AbstractWidget, Integer> composerPropsScrollBaseYByWidget = new IdentityHashMap<>();
+   final Map<AbstractWidget, Boolean> composerPropsScrollDesiredVisible = new IdentityHashMap<>();
+   final Map<AbstractWidget, Boolean> composerPropsScrollDesiredActive = new IdentityHashMap<>();
+   final List<RowText> composerPropRowTexts = new ArrayList<>();
+   final Map<String, ComposerDisclosureState> composerDisclosureStates = new LinkedHashMap<>();
+   final Map<String, ComposerDisclosureClip> composerDisclosureClips = new LinkedHashMap<>();
+   final Map<AbstractWidget, String> composerPropsDisclosureKeyByWidget = new IdentityHashMap<>();
+   final Map<RowText, String> composerPropsDisclosureKeyByRow = new IdentityHashMap<>();
+   AbstractWidget composerPresetResetButton;
+   AbstractWidget composerApplyPresetButton;
+   PresetLibraryScreen embeddedPresetLibrary;
+   boolean embeddedPresetMouseActive;
+   boolean forceComposerStylist;
+   long stylistOpenAnimStartMs;
+   String composerPropsActiveDisclosureKey;
+   final Map<String, Boolean> composerShapeUniformScaleByKind = new HashMap<>();
+   final int[] composerElScreenX = new int[4];
+   final int[] composerElScreenY = new int[4];
+   final int[] composerElScreenW = new int[4];
+   final int[] composerElScreenH = new int[4];
+   final float[] composerElScreenXF = new float[4];
+   final float[] composerElScreenYF = new float[4];
+   final float[] composerElScreenWF = new float[4];
+   final float[] composerElScreenHF = new float[4];
+   float composerSnapGX = Float.NaN;
+   float composerSnapGY = Float.NaN;
    private static final int SNAP_NONE = 0;
    private static final int SNAP_L = 1;
    private static final int SNAP_CX = 2;
@@ -418,312 +403,18 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    private static final int SNAP_B = 3;
    private static final int SNAP_TIER_CANVAS_CENTER = 0;
    private static final int SNAP_TIER_OTHER = 1;
-   private int composerSnapLockAnchorX = 0;
-   private int composerSnapLockAnchorY = 0;
-   private int composerSnapLockTierX = 1;
-   private int composerSnapLockTierY = 1;
-   private float composerSnapLockTargetX = Float.NaN;
-   private float composerSnapLockTargetY = Float.NaN;
-   private float composerSnapStartL;
-   private float composerSnapStartCX;
-   private float composerSnapStartR;
-   private float composerSnapStartT;
-   private float composerSnapStartCY;
-   private float composerSnapStartB;
-
-   private static List<SettingsSidebarEntry> sidebarEntries() {
-      List<SettingsSidebarEntry> entries = new ArrayList<>(List.of(
-         new SettingsSidebarEntry(SettingsScreen.Page.GENERAL, 0),
-         new SettingsSidebarEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, 0),
-         new SettingsSidebarEntry(SettingsScreen.Page.KEYBINDS, 0),
-         new SettingsSidebarEntry(SettingsScreen.Page.HOPLITE, 0),
-         new SettingsSidebarEntry(SettingsScreen.Page.IMPORT, 0)
-      ));
-      return entries;
-   }
-
-   private static String sidebarLabelFor(SettingsScreen.Page page) {
-      return switch (page) {
-         case GENERAL -> "General";
-         case KEYBINDS -> "Controls";
-         case WAYPOINTS_LABEL_STYLIST -> "Waypoint Presets";
-         case WAYPOINTS -> "Defaults";
-         default -> page.label;
-         case HOPLITE -> "Integrations";
-         case IMPORT -> "Data";
-      };
-   }
-
-   private static Identifier sidebarIconFor(SettingsScreen.Page page) {
-      return switch (page) {
-         case GENERAL -> NAV_GENERAL_ICON;
-         case KEYBINDS -> NAV_CONTROLS_ICON;
-         case WAYPOINTS_LABEL_STYLIST -> NAV_WAYPOINTS_ICON;
-         case WAYPOINTS -> NAV_WAYPOINTS_ICON;
-         case HOPLITE -> NAV_INTEGRATIONS_ICON;
-         case IMPORT -> NAV_DATA_ICON;
-         default -> null;
-      };
-   }
-
-   private static SettingsScreen.Page sidebarOf(SettingsScreen.Page page) {
-      return switch (page) {
-         case WAYPOINTS_LABEL_STYLIST -> SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-         case WAYPOINTS, DEFAULTS, DEFAULTS_SINGLE, DEFAULTS_CLUMP, DEFAULTS_GROUP, QUICK_SETTINGS -> SettingsScreen.Page.WAYPOINTS;
-         case HOPLITE, HOPLITE_EXTRAS, TEMPLATES -> SettingsScreen.Page.HOPLITE;
-         default -> page;
-      };
-   }
-
-   private static List<SettingsTabDef> tabsFor(SettingsScreen.Page sidebarPage) {
-      return switch (sidebarPage) {
-         case HOPLITE -> List.of(
-            new SettingsTabDef("Hoplite", SettingsScreen.Page.HOPLITE),
-            new SettingsTabDef("Templates", SettingsScreen.Page.TEMPLATES),
-            new SettingsTabDef("Extras", SettingsScreen.Page.HOPLITE_EXTRAS)
-         );
-         case IMPORT -> List.of(
-            new SettingsTabDef("Waypoints", SettingsScreen.Page.IMPORT, 0), new SettingsTabDef("Settings", SettingsScreen.Page.IMPORT, 1)
-         );
-         default -> List.of();
-      };
-   }
-
-   private static List<SettingsTabDef> secondaryTabsFor(SettingsScreen.Page page) {
-      return List.of();
-   }
-
-   private static boolean isDefaultTabActive(SettingsScreen.Page activePage, SettingsTabDef tab) {
-      return tab.target() == activePage || tab.target() == SettingsScreen.Page.DEFAULTS && activePage == SettingsScreen.Page.WAYPOINTS;
-   }
-
-   private void layoutTabStrips() {
-      this.tabStripRows.clear();
-      this.secondaryTabStripRows.clear();
-      if (!this.isSearchActive()) {
-         SettingsScreen.Page sidebarPage = sidebarOf(this.page);
-         List<SettingsTabDef> primary = tabsFor(sidebarPage);
-         List<SettingsTabDef> secondary = secondaryTabsFor(this.page);
-         int baseY = this.contentTop;
-         int stripLeft = this.panelLeft + 10;
-         int stripRight = this.panelRight - 10;
-         int stripW = Math.max(40, stripRight - stripLeft);
-         if (!primary.isEmpty()) {
-            int tabW = Math.max(40, stripW / primary.size());
-            int cx = stripLeft;
-
-            for (int i = 0; i < primary.size(); i++) {
-               SettingsTabDef t = primary.get(i);
-               int w = i == primary.size() - 1 ? stripRight - cx : tabW;
-               this.tabStripRows.add(new SettingsTabStripRow(t.label(), t.target(), t.subTab(), cx, baseY, w, 20));
-               cx += w;
-            }
-
-            this.contentTop += 24;
-         }
-
-         if (!secondary.isEmpty()) {
-            int secondaryY = this.contentTop;
-            int tabW = Math.max(40, stripW / secondary.size());
-            int cx = stripLeft;
-
-            for (int i = 0; i < secondary.size(); i++) {
-               SettingsTabDef t = secondary.get(i);
-               int w = i == secondary.size() - 1 ? stripRight - cx : tabW;
-               this.secondaryTabStripRows.add(new SettingsTabStripRow(t.label(), t.target(), t.subTab(), cx, secondaryY, w, 18));
-               cx += w;
-            }
-
-            this.contentTop += 22;
-         }
-
-         if (!primary.isEmpty() || !secondary.isEmpty()) {
-            this.contentTop += 4;
-         }
-      }
-   }
-
-   private void renderTabStrip(GuiGraphics g, int mx, int my, List<SettingsTabStripRow> rows, boolean primary) {
-      if (rows != null && !rows.isEmpty()) {
-         int stripLeft = rows.get(0).x;
-         int stripRight = rows.get(rows.size() - 1).x + rows.get(rows.size() - 1).w;
-         int stripTop = rows.get(0).y;
-         int stripBot = rows.get(0).y + rows.get(0).h;
-         int containerBg = primary ? 1342703624 : 805832712;
-         UiRenderUtil.fillRounded(g, stripLeft, stripTop, stripRight, stripBot, containerBg);
-         UiRenderUtil.outlineRounded(g, stripLeft, stripTop, stripRight, stripBot, 822083583);
-         int pillPad = primary ? 3 : 2;
-         PillIndicator ind = primary ? this.primaryTabIndicator : this.secondaryTabIndicator;
-         SettingsPillGroup myGroup = primary ? SettingsPillGroup.PRIMARY_TAB : SettingsPillGroup.SECONDARY_TAB;
-         int targetIdx = -1;
-         if (this.pillPressGroup == myGroup && this.pillPressHoverIdx >= 0 && this.pillPressHoverIdx < rows.size()) {
-            targetIdx = this.pillPressHoverIdx;
-         } else {
-            for (int i = 0; i < rows.size(); i++) {
-               if (this.isTabActive(rows.get(i), primary)) {
-                  targetIdx = i;
-                  break;
-               }
-            }
-         }
-
-         if (targetIdx >= 0) {
-            SettingsTabStripRow tr = rows.get(targetIdx);
-            ind.setTarget(tr.x + pillPad, tr.y + pillPad, tr.x + tr.w - pillPad, tr.y + tr.h - pillPad);
-         } else {
-            ind.reset();
-         }
-
-         boolean haveIndicator = targetIdx >= 0 && ind.initialized;
-         if (haveIndicator) {
-            int ix0 = Math.round(ind.x0);
-            int iy0 = Math.round(ind.y0);
-            int ix1 = Math.round(ind.x1);
-            int iy1 = Math.round(ind.y1);
-            UiRenderUtil.fillRounded(g, ix0, iy0, ix1, iy1, -14009771);
-            UiRenderUtil.outlineRounded(g, ix0, iy0, ix1, iy1, -11756801);
-         }
-
-         boolean pressingThisGroup = this.pillPressGroup == myGroup;
-
-         for (SettingsTabStripRow r : rows) {
-            int px0 = r.x + pillPad;
-            int py0 = r.y + pillPad;
-            int px1 = r.x + r.w - pillPad;
-            int py1 = r.y + r.h - pillPad;
-            float tOverlap = haveIndicator ? UiRenderUtil.overlapRatio(px0, py0, px1, py1, ind.x0, ind.y0, ind.x1, ind.y1) : 0.0F;
-            boolean hovered = mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h;
-            if (!pressingThisGroup && hovered && tOverlap < 0.1F) {
-               UiRenderUtil.fillRounded(g, px0, py0, px1, py1, 536870911);
-            }
-
-            int labelColor = UiRenderUtil.argbLerp(-4208688, -1381654, tOverlap);
-            int textW = this.font != null ? this.font.width(r.label) : 0;
-            int textX = r.x + (r.w - textW) / 2;
-            int textY = r.y + (r.h - 8) / 2;
-            g.drawString(this.font, Component.literal(r.label), textX, textY, labelColor, false);
-         }
-      }
-   }
-
-   private int sidebarIndexAt(double mx, double my) {
-      for (int i = 0; i < this.sidebarRows.size(); i++) {
-      SettingsSidebarRow r = this.sidebarRows.get(i);
-         if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
-            return i;
-         }
-      }
-
-      return -1;
-   }
-
-   private static int tabStripIndexAt(List<SettingsTabStripRow> rows, double mx, double my) {
-      for (int i = 0; i < rows.size(); i++) {
-         SettingsTabStripRow r = rows.get(i);
-         if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
-            return i;
-         }
-      }
-
-      return -1;
-   }
-
-   private static String stripSignature(List<SettingsTabStripRow> rows) {
-      StringBuilder sb = new StringBuilder();
-
-      for (SettingsTabStripRow r : rows) {
-         sb.append(r.label).append('|');
-      }
-
-      return sb.toString();
-   }
-
-   private void tickPillIndicators() {
-      long now = System.currentTimeMillis();
-      long dt = this.pillLastTickMs == 0L ? 0L : now - this.pillLastTickMs;
-      this.pillLastTickMs = now;
-      this.sidebarIndicator.tick(dt);
-      this.primaryTabIndicator.tick(dt);
-      this.secondaryTabIndicator.tick(dt);
-   }
-
-   private boolean pageUsesCards(SettingsScreen.Page p) {
-      return p != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && p != SettingsScreen.Page.TEMPLATES && !this.isSearchActive();
-   }
-
-   private void buildCards() {
-      this.contentCards.clear();
-      if (this.pageUsesCards(this.page)) {
-         if (!this.headers.isEmpty()) {
-            int maxY = this.contentTop;
-
-            for (Entry<AbstractWidget, Integer> e : this.contentBaseY.entrySet()) {
-               AbstractWidget w = e.getKey();
-               int baseY = e.getValue();
-               maxY = Math.max(maxY, baseY + w.getHeight());
-            }
-
-            for (RowText r : this.rowTexts) {
-               maxY = Math.max(maxY, r.y + r.boxHeight);
-            }
-
-            int cardGap = 10;
-            int padTop = 6;
-            int padBottom = 8;
-
-            for (int i = 0; i < this.headers.size(); i++) {
-               SettingsHeader h = this.headers.get(i);
-               int top = h.y - padTop;
-               int bottom;
-               if (i + 1 < this.headers.size()) {
-                  bottom = this.headers.get(i + 1).y - cardGap;
-               } else {
-                  bottom = maxY + padBottom;
-               }
-
-               if (bottom > top + 8) {
-                  this.contentCards.add(new ContentCard(top, bottom, h.text));
-               }
-            }
-         }
-      }
-   }
-
-   private void renderCards(GuiGraphics g) {
-      if (!this.contentCards.isEmpty()) {
-         int cardLeft = this.panelLeft + 8;
-         int cardRight = this.panelRight - 8;
-
-         for (ContentCard c : this.contentCards) {
-            int top = c.top() - this.contentScroll;
-            int bot = c.bottom() - this.contentScroll;
-            if (bot >= this.contentTop && top <= this.contentBottom) {
-               UiRenderUtil.fillRounded(g, cardLeft, top, cardRight, bot, 806622228);
-               UiRenderUtil.outlineRounded(g, cardLeft, top, cardRight, bot, 822083583);
-            }
-         }
-      }
-   }
-
-   private boolean isTabActive(SettingsTabStripRow r, boolean primary) {
-      if (!primary) {
-         return this.page == r.target;
-      } else if (sidebarOf(this.page) == SettingsScreen.Page.IMPORT && r.target == SettingsScreen.Page.IMPORT) {
-         return this.importSubTab == r.subTab;
-      } else {
-         if (r.target == SettingsScreen.Page.DEFAULTS_SINGLE) {
-            SettingsScreen.Page s = sidebarOf(this.page);
-            if (s == SettingsScreen.Page.WAYPOINTS) {
-               return this.page == SettingsScreen.Page.DEFAULTS
-                  || this.page == SettingsScreen.Page.DEFAULTS_SINGLE
-                  || this.page == SettingsScreen.Page.DEFAULTS_CLUMP
-                  || this.page == SettingsScreen.Page.DEFAULTS_GROUP;
-            }
-         }
-
-         return this.page == r.target;
-      }
-   }
+   int composerSnapLockAnchorX = 0;
+   int composerSnapLockAnchorY = 0;
+   int composerSnapLockTierX = 1;
+   int composerSnapLockTierY = 1;
+   float composerSnapLockTargetX = Float.NaN;
+   float composerSnapLockTargetY = Float.NaN;
+   float composerSnapStartL;
+   float composerSnapStartCX;
+   float composerSnapStartR;
+   float composerSnapStartT;
+   float composerSnapStartCY;
+   float composerSnapStartB;
 
    public SettingsScreen(Screen parent) {
       super(Component.literal("wWaypoints Settings"));
@@ -760,304 +451,65 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       screen.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
       screen.lastPage = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
       screen.specialStylistKind = kind != null ? kind : HopliteAppearanceScreen.Kind.SUPPLY_DROP;
-      screen.detachedStylistWaypoint = screen.createSpecialStylistWaypoint(screen.specialStylistKind);
+      screen.detachedStylistWaypoint = SettingsSpecialAppearanceModel.createPreviewWaypoint(
+         screen.specialStylistKind,
+         SettingsSpecialAppearanceModel.appearance(screen.specialStylistKind, WaypointsClient.getConfig())
+      );
       screen.detachedStylistOnSave = screen::persistSpecialStylistWaypoint;
       screen.stylistOpenAnimStartMs = System.currentTimeMillis();
       return screen;
    }
 
-   private boolean detachedStylistActive() {
+   boolean detachedStylistActive() {
       return this.detachedStylistWaypoint != null;
    }
 
-   private boolean specialStylistActive() {
+   boolean specialStylistActive() {
       return this.specialStylistKind != null;
    }
 
-   private HopliteAppearanceScreen.Kind detachedSpecialWaypointKind() {
+   HopliteAppearanceScreen.Kind detachedSpecialWaypointKind() {
       if (this.specialStylistActive()) {
          return this.specialStylistKind;
       }
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) {
-         return null;
-      }
-      if (waypoint.isDeathWaypoint()) {
-         return HopliteAppearanceScreen.Kind.DEATH;
-      }
-      if (waypoint.isAutoSupplyDrop()) {
-         return HopliteAppearanceScreen.Kind.SUPPLY_DROP;
-      }
-      if (waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint)) {
-         return HopliteAppearanceScreen.Kind.AUTO_PICK;
-      }
-      return null;
+      return SettingsSpecialAppearanceModel.kindForWaypoint(this.detachedStylistWaypoint);
    }
 
-   private ModConfig.HopliteAppearance specialAppearance(HopliteAppearanceScreen.Kind kind) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg == null || kind == null) return null;
-      return switch (kind) {
-         case AUTO_PICK -> cfg.hopliteAutoPickAppearance;
-         case DEATH -> cfg.deathWaypointAppearance;
-         case SUPPLY_DROP -> cfg.hopliteSupplyDropAppearance;
-      };
+   LabelComposition specialPresetComposition(HopliteAppearanceScreen.Kind kind) {
+      return SettingsSpecialAppearanceModel.presetComposition(
+         kind,
+         this.specialStylistActive(),
+         SettingsSpecialAppearanceModel.appearance(kind, WaypointsClient.getConfig()),
+         WaypointsClient.getConfig()
+      );
    }
 
-   private ModConfig.HopliteAppearance defaultSpecialAppearance(HopliteAppearanceScreen.Kind kind) {
-      return switch (kind) {
-         case AUTO_PICK -> ModConfig.defaultHopliteAutoPickAppearance();
-         case DEATH -> ModConfig.defaultDeathWaypointAppearance();
-         case SUPPLY_DROP -> ModConfig.defaultHopliteSupplyDropAppearance();
-      };
-   }
-
-   private void copySpecialAppearanceInto(ModConfig.HopliteAppearance src, ModConfig.HopliteAppearance dst) {
-      if (src == null || dst == null) return;
-      dst.displayMode = src.displayMode;
-      dst.labelType = src.labelType;
-      dst.colorRule = src.colorRule;
-      dst.fixedColorRgb = src.fixedColorRgb;
-      dst.iconId = src.iconId;
-      dst.customIconFile = src.customIconFile;
-      dst.waypointName = src.waypointName;
-      dst.showDistance = src.showDistance;
-      dst.blockThroughWalls = src.blockThroughWalls;
-      dst.labelFadeStartBlocks = src.labelFadeStartBlocks;
-      dst.labelFadeEndBlocks = src.labelFadeEndBlocks;
-      dst.outlineOpacityPercent = src.outlineOpacityPercent;
-      dst.fillOpacityPercent = src.fillOpacityPercent;
-      dst.outlineThickness = src.outlineThickness;
-      dst.iconScale = src.iconScale;
-      dst.labelComposition = src.labelComposition != null ? LabelCompositions.deepCopy(src.labelComposition) : null;
-      dst.labelGlobals = src.labelGlobals != null ? LabelGlobals.copy(src.labelGlobals) : null;
-   }
-
-   private Waypoint createSpecialStylistWaypoint(HopliteAppearanceScreen.Kind kind) {
-      ModConfig.HopliteAppearance a = this.specialAppearance(kind);
-      if (a == null) {
-         a = switch (kind) {
-            case AUTO_PICK -> ModConfig.defaultHopliteAutoPickAppearance();
-            case DEATH -> ModConfig.defaultDeathWaypointAppearance();
-            case SUPPLY_DROP -> ModConfig.defaultHopliteSupplyDropAppearance();
-         };
-      }
-      this.ensureSpecialAppearanceStyle(kind, a);
-      int color = a.fixedColorRgb & 0xFFFFFF;
-      String name = switch (kind) {
-         case AUTO_PICK -> "AutoPick";
-         case DEATH -> "\u2620 Latest Death";
-         case SUPPLY_DROP -> "Supply Drop 1";
-      };
-      if (a.waypointName != null && !a.waypointName.isBlank()) {
-         name = a.waypointName;
-      }
-      name = this.specialPreviewName(kind, name);
-      String iconId = a.iconId != null && !a.iconId.isBlank() ? a.iconId : "minecraft:grass_block";
-      Waypoint wp = new Waypoint("special_stylist_" + kind.name().toLowerCase(Locale.ROOT), BlockPos.ZERO, name, color, iconId, false, Waypoint.Type.NORMAL);
-      wp.setDisplayMode(a.displayMode != null ? a.displayMode : Waypoint.DisplayMode.LABEL_ONLY);
-      wp.setLabelType(Waypoint.LabelType.STYLIST);
-      wp.setShowDistanceOverride(a.showDistance);
-      wp.setLabelComposition(LabelCompositions.deepCopy(a.labelComposition));
-      wp.setLabelGlobals(LabelGlobals.copy(a.labelGlobals));
-      if (kind == HopliteAppearanceScreen.Kind.DEATH) {
-         wp.setDeathWaypoint(true);
-      } else if (kind == HopliteAppearanceScreen.Kind.SUPPLY_DROP) {
-         wp.setAutoSupplyDrop(true);
-      } else if (kind == HopliteAppearanceScreen.Kind.AUTO_PICK) {
-         wp.setAutoPickWaypoint(true);
-      }
-      return wp;
-   }
-
-   private void ensureSpecialAppearanceStyle(HopliteAppearanceScreen.Kind kind, ModConfig.HopliteAppearance a) {
-      if (a == null || kind == null) return;
-      a.colorRule = ModConfig.DefaultColorRule.FIXED;
-      a.displayMode = kind == HopliteAppearanceScreen.Kind.AUTO_PICK ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY;
-      a.labelType = Waypoint.LabelType.STYLIST;
-      if (kind == HopliteAppearanceScreen.Kind.DEATH && (a.waypointName == null || a.waypointName.isBlank() || "Death".equals(a.waypointName))) {
-         a.waypointName = "\u2620 <status> Death";
-      }
-      if (kind == HopliteAppearanceScreen.Kind.SUPPLY_DROP && (a.waypointName == null || a.waypointName.isBlank() || "Supply Drop".equals(a.waypointName))) {
-         a.waypointName = "Supply Drop <#>";
-      }
-      if (a.labelComposition == null) {
-         a.labelComposition = this.defaultSpecialComposition(kind);
-      }
-      if (a.labelGlobals == null) {
-         a.labelGlobals = this.defaultSpecialGlobals(kind);
-      }
-   }
-
-   private LabelComposition defaultSpecialComposition(HopliteAppearanceScreen.Kind kind) {
-      LabelComposition comp = BuiltInPresets.compositionFor("builtin.icon");
-      if (comp == null) {
-         comp = LabelCompositions.defaultComposition();
-      }
-      if (comp.icon != null) {
-         comp.icon.source = IconElement.Source.FIRST_LETTER;
-         comp.icon.customIconFile = "";
-         comp.icon.iconId = "minecraft:grass_block";
-         comp.icon.capitalizeInitial = true;
-         if (kind == HopliteAppearanceScreen.Kind.AUTO_PICK) {
-            comp.icon.source = IconElement.Source.CUSTOM;
-            comp.icon.customIconFile = "autopick.png";
-         } else if (kind == HopliteAppearanceScreen.Kind.SUPPLY_DROP) {
-            comp.icon.source = IconElement.Source.CUSTOM;
-            comp.icon.customIconFile = "supply_drop.png";
-         }
-      }
-      return comp;
-   }
-
-   private LabelComposition specialPresetComposition(HopliteAppearanceScreen.Kind kind) {
-      if (this.specialStylistActive()) {
-         ModConfig.HopliteAppearance defaults = this.defaultSpecialAppearance(kind);
-         if (defaults != null && defaults.labelComposition != null) {
-            return LabelCompositions.deepCopy(defaults.labelComposition);
-         }
-      }
-      ModConfig.HopliteAppearance appearance = this.specialAppearance(kind);
-      if (appearance != null && appearance.labelComposition != null) {
-         return LabelCompositions.deepCopy(appearance.labelComposition);
-      }
-      return this.defaultSpecialComposition(kind);
-   }
-
-   private LabelGlobals specialPresetGlobals(HopliteAppearanceScreen.Kind kind) {
-      if (this.specialStylistActive()) {
-         ModConfig.HopliteAppearance defaults = this.defaultSpecialAppearance(kind);
-         if (defaults != null && defaults.labelGlobals != null) {
-            return LabelGlobals.copy(defaults.labelGlobals);
-         }
-      }
-      ModConfig.HopliteAppearance appearance = this.specialAppearance(kind);
-      if (appearance != null && appearance.labelGlobals != null) {
-         return LabelGlobals.copy(appearance.labelGlobals);
-      }
-      return this.defaultSpecialGlobals(kind);
-   }
-
-   private LabelGlobals defaultSpecialGlobals(HopliteAppearanceScreen.Kind kind) {
-      LabelGlobals globals = BuiltInPresets.globalsFor("builtin.icon");
-      if (globals == null) {
-         globals = LabelGlobals.fromConfig(WaypointsClient.getConfig());
-      }
-      if (kind == HopliteAppearanceScreen.Kind.AUTO_PICK) {
-         globals.labelFadeStartBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_START_BLOCKS;
-         globals.labelFadeEndBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
-      } else if (kind == HopliteAppearanceScreen.Kind.SUPPLY_DROP) {
-         globals.labelFadeStartBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_START_BLOCKS;
-         globals.labelFadeEndBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
-      } else if (kind == HopliteAppearanceScreen.Kind.DEATH) {
-         globals.labelFadeStartBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.DEATH_LABEL_FADE_START_BLOCKS;
-         globals.labelFadeEndBlocks = (float) com.wwaypoints.client.WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
-      }
-      return globals;
+   LabelGlobals specialPresetGlobals(HopliteAppearanceScreen.Kind kind) {
+      return SettingsSpecialAppearanceModel.presetGlobals(
+         kind,
+         this.specialStylistActive(),
+         SettingsSpecialAppearanceModel.appearance(kind, WaypointsClient.getConfig()),
+         WaypointsClient.getConfig()
+      );
    }
 
    private void persistSpecialStylistWaypoint() {
-      ModConfig.HopliteAppearance a = this.specialAppearance(this.specialStylistKind);
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (a == null || waypoint == null) return;
-      LabelComposition oldComp = a.labelComposition != null ? LabelCompositions.deepCopy(a.labelComposition) : null;
-      LabelGlobals oldGlobals = a.labelGlobals != null ? LabelGlobals.copy(a.labelGlobals) : null;
-      a.colorRule = ModConfig.DefaultColorRule.FIXED;
-      a.fixedColorRgb = waypoint.getColor() & 0xFFFFFF;
-      if (!this.specialStylistActive()) {
-         a.waypointName = waypoint.getName() != null ? waypoint.getName() : "";
-      } else if (a.waypointName == null || a.waypointName.isBlank()) {
-         a.waypointName = waypoint.getName() != null ? waypoint.getName() : "";
-      }
-      a.displayMode = waypoint.getDisplayMode() != null ? waypoint.getDisplayMode() : Waypoint.DisplayMode.LABEL_ONLY;
-      a.labelType = Waypoint.LabelType.STYLIST;
-      a.showDistance = waypoint.getShowDistanceOverride() == null || waypoint.getShowDistanceOverride();
-      a.labelComposition = waypoint.hasLabelComposition()
-         ? LabelCompositions.deepCopy(waypoint.getLabelComposition())
-         : this.defaultSpecialComposition(this.specialStylistKind);
-      a.labelGlobals = waypoint.hasLabelGlobals()
-         ? LabelGlobals.copy(waypoint.getLabelGlobals())
-         : this.defaultSpecialGlobals(this.specialStylistKind);
-      if (a.labelGlobals != null) {
-         a.labelFadeStartBlocks = a.labelGlobals.labelFadeStartBlocks;
-         a.labelFadeEndBlocks = a.labelGlobals.labelFadeEndBlocks;
-      }
-      if (a.labelComposition != null && a.labelComposition.icon != null) {
-         a.customIconFile = a.labelComposition.icon.customIconFile != null ? a.labelComposition.icon.customIconFile : "";
-         a.iconId = a.labelComposition.icon.iconId != null ? a.labelComposition.icon.iconId : "";
-      }
-      this.clearStaleSpecialBakedCopies(this.specialStylistKind, oldComp, oldGlobals);
-      WaypointsClient.saveConfig();
+      SettingsDetachedStylistState.persistSpecialStylistWaypoint(this);
    }
 
-   private void clearStaleSpecialBakedCopies(HopliteAppearanceScreen.Kind kind, LabelComposition oldComp, LabelGlobals oldGlobals) {
-      if (kind == null || WaypointsClient.waypointManager == null) return;
-      boolean changed = false;
-      for (Waypoint wp : WaypointsClient.waypointManager.getInternal()) {
-         if (wp == null || wp.getType() != Waypoint.Type.NORMAL || !this.specialKindMatchesWaypoint(kind, wp)) continue;
-         if (oldComp != null && wp.hasLabelComposition() && LabelCompositions.equals(wp.getLabelComposition(), oldComp)) {
-            wp.clearLabelComposition();
-            wp.setLabelType(Waypoint.LabelType.STYLIST);
-            changed = true;
-         }
-         if (oldGlobals != null && wp.hasLabelGlobals() && LabelGlobals.equals(wp.getLabelGlobals(), oldGlobals)) {
-            wp.clearLabelGlobals();
-            wp.setLabelType(Waypoint.LabelType.STYLIST);
-            changed = true;
-         }
-      }
-      if (changed) {
-         WaypointsClient.saveWaypoints();
-      }
-   }
-
-   private boolean specialKindMatchesWaypoint(HopliteAppearanceScreen.Kind kind, Waypoint waypoint) {
-      if (kind == null || waypoint == null) return false;
-      return switch (kind) {
-         case AUTO_PICK -> waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint);
-         case DEATH -> waypoint.isDeathWaypoint();
-         case SUPPLY_DROP -> waypoint.isAutoSupplyDrop();
-      };
-   }
-
-   private boolean detachedWaypointSupportsDeleteOnArrival() {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      return waypoint != null && (waypoint.isDeathWaypoint() || waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint));
+   boolean detachedWaypointSupportsDeleteOnArrival() {
+      return SettingsDetachedStylistState.supportsDeleteOnArrival(this);
    }
 
    private boolean detachedWaypointDeleteOnArrival() {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (waypoint == null) return true;
-      if (waypoint.isDeathWaypoint()) {
-         return waypoint.isDeleteOnArrival();
-      }
-      if (waypoint.hasDeleteOnArrivalOverride()) {
-         return waypoint.isDeleteOnArrival();
-      }
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg == null) return true;
-      if (waypoint.isAutoSupplyDrop()) {
-         return cfg.hopliteSupplyDropDeleteOnArrivalDefault == null || cfg.hopliteSupplyDropDeleteOnArrivalDefault;
-      }
-      return cfg.hopliteAutoPickDeleteOnArrivalDefault == null || cfg.hopliteAutoPickDeleteOnArrivalDefault;
+      return SettingsDetachedStylistState.deleteOnArrival(this);
    }
 
    private void setDetachedWaypointDeleteOnArrival(boolean enabled) {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (waypoint == null || !this.detachedWaypointSupportsDeleteOnArrival()) return;
-      waypoint.setDeleteOnArrivalOverride(enabled);
-      if (!waypoint.isAutoPickWaypoint() && WaypointsClient.isAutoPickWaypoint(waypoint)) {
-         waypoint.setAutoPickWaypoint(true);
-      }
-      if (!this.specialStylistActive()) {
-         WaypointsClient.saveWaypoints();
-      }
-      if (this.detachedStylistOnSave != null) {
-         this.detachedStylistOnSave.run();
-      }
+      SettingsDetachedStylistState.setDeleteOnArrival(this, enabled);
    }
 
-   private SettingsScreen reopenCurrentPage() {
+   SettingsScreen reopenCurrentPage() {
       SettingsScreen screen = new SettingsScreen(parent);
       screen.page = this.page;
       screen.lastPage = this.lastPage;
@@ -1071,1721 +523,47 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    protected void init() {
-      UiDropdown.closeAnyMenu();
-      this.resetInitState();
-      this.computeScaledLayout();
-      float ui = this.computeUiScale();
-      int margin = 8;
-      this.computeFrameLayout(margin);
-      int headerHeight = Math.max(16, Math.round(18.0F * ui));
-      int headerGap = Math.max(4, Math.round(6.0F * ui));
-      int btnH = Math.max(14, Math.round(20.0F * ui));
-      int rowGap = Math.max(3, Math.round(6.0F * ui));
-      this.contentBottom = this.panelBottom - 6;
-      this.contentTop = this.panelTop + 2 + headerHeight + headerGap;
-      if (this.detachedStylistActive()) {
-         this.buildDetachedStylistInit(margin, headerHeight, headerGap, btnH, rowGap);
-         return;
-      }
-      this.buildSettingsInitContent(headerHeight, headerGap, btnH, rowGap);
-      this.finalizeInitScroll();
-   }
-
-   private void resetInitState() {
-      if (this.lastPage == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.lastPage != this.page && this.forceComposerStylist) {
-         this.stylistMaybeSavePreviewColor(true);
-      }
-      if (this.lastPage != this.page) {
-         this.contentScroll = 0;
-         this.lastPage = this.page;
-      }
-      this.clearWidgets();
-      this.tooltips.clear();
-      this.headers.clear();
-      this.rowTexts.clear();
-      this.stylistRowTexts.clear();
-      this.composerPropRowTexts.clear();
-      this.fixedWidgets.clear();
-      this.keybindButtons.clear();
-      this.contentBaseY.clear();
-      this.contentBaseActive.clear();
-      this.sidebarRows.clear();
-      this.tabStripRows.clear();
-      this.secondaryTabStripRows.clear();
-      this.contentCards.clear();
-      this.searchJumpTargets.clear();
-      this.rowActionTargets.clear();
-      this.stylistLeftScrollWidgets.clear();
-      this.stylistLeftScrollBaseYByWidget.clear();
-      this.stylistLeftScrollDesiredVisible.clear();
-      this.stylistLeftScrollDesiredActive.clear();
-      this.composerPropsScrollWidgets.clear();
-      this.composerPropsScrollBaseYByWidget.clear();
-      this.composerPropsScrollDesiredVisible.clear();
-      this.composerPropsScrollDesiredActive.clear();
-      this.composerDisclosureClips.clear();
-      this.composerPropsDisclosureKeyByWidget.clear();
-      this.composerPropsDisclosureKeyByRow.clear();
-      this.composerPropsActiveDisclosureKey = null;
-      this.embeddedPresetLibrary = null;
-      this.embeddedPresetMouseActive = false;
-      this.searchEntries.clear();
-      this.settingsSearchBox = null;
-      this.jumpHighlightBaseX = -1;
-      this.jumpHighlightBaseY = -1;
-   }
-
-   private void computeScaledLayout() {
-      Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
-      float baseScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
-      int actualW = mc.getWindow().getGuiScaledWidth();
-      int actualH = mc.getWindow().getGuiScaledHeight();
-      final float targetW = 980.0F;
-      final float targetH = 560.0F;
-      float fitScale = Math.min(1.0F, Math.min(actualW / targetW, actualH / targetH));
-      this.screenScale = Mth.clamp(Math.min(baseScale, fitScale), 0.25F, baseScale);
-      double actualGuiScale = mc.getWindow().getGuiScale();
-      if (actualGuiScale > 0.0) {
-         int effectivePx = Math.max(1, Math.round(this.screenScale * (float)actualGuiScale));
-         float snappedScale = (float)(effectivePx / actualGuiScale);
-         this.screenScale = Mth.clamp(snappedScale, 0.25F, baseScale);
-      }
-      this.width = Math.max(1, Math.round(actualW / this.screenScale));
-      this.height = Math.max(1, Math.round(actualH / this.screenScale));
-      if (this.prevScreenW != this.width || this.prevScreenH != this.height) {
-         this.sidebarIndicator.reset();
-         this.primaryTabIndicator.reset();
-         this.secondaryTabIndicator.reset();
-      }
-      this.prevScreenW = this.width;
-      this.prevScreenH = this.height;
-   }
-
-   private void computeFrameLayout(int margin) {
-      if (windowedMode) {
-         int minDim = Math.min(this.width, this.height);
-         int windowMargin = Math.max(8, Math.min(24, minDim / 18));
-         int wWin = Math.min(this.width - windowMargin * 2, 920);
-         int hWin = Math.min(this.height - windowMargin * 2, 560);
-         this.frameLeft = (this.width - wWin) / 2;
-         this.frameTop = (this.height - hWin) / 2;
-         this.frameRight = this.frameLeft + wWin;
-         this.frameBottom = this.frameTop + hWin;
-      } else {
-         this.frameLeft = 0;
-         this.frameTop = 0;
-         this.frameRight = this.width;
-         this.frameBottom = this.height;
-      }
-      this.panelTop = this.frameTop + 6;
-      this.panelBottom = this.frameBottom - 6;
-      int frameW = Math.max(1, this.frameRight - this.frameLeft);
-      this.sidebarWidth = Math.min(190, Math.max(130, frameW / 6));
-      int gap = 8;
-      this.sidebarLeft = this.frameLeft + margin;
-      this.sidebarRight = this.sidebarLeft + this.sidebarWidth;
-      this.panelLeft = this.sidebarRight + gap;
-      this.panelRight = Math.max(this.panelLeft + 1, this.frameRight - margin);
-      this.panelWidth = Math.max(1, this.panelRight - this.panelLeft);
-   }
-
-   private void buildDetachedStylistInit(int margin, int headerHeight, int headerGap, int btnH, int rowGap) {
-      this.panelLeft = this.frameLeft + margin;
-      this.panelRight = Math.max(this.panelLeft + 1, this.frameRight - margin);
-      this.panelWidth = Math.max(1, this.panelRight - this.panelLeft);
-      this.sidebarLeft = this.frameLeft + margin;
-      this.sidebarRight = this.sidebarLeft;
-      this.sidebarWidth = 0;
-      this.contentBottom = this.panelBottom - 6;
-      this.contentTop = this.panelTop + 2 + headerHeight + headerGap;
-      this.prepareDetachedStylistConfig();
-      this.buildLabelComposerPage(this.contentTop, btnH, rowGap);
-      this.addDetachedStylistCloseButton();
-      this.captureContentBaseY();
-      this.contentScroll = 0;
-      this.contentMaxScroll = 0;
-      this.applyContentScroll();
-   }
-
-   private void addDetachedStylistCloseButton() {
-      int closeSize = 14;
-      UiTextureButton closeBtn = new UiTextureButton(
-         this.frameRight - closeSize - 6,
-         this.frameTop + 5,
-         closeSize,
-         closeSize,
-         Component.literal("Close label editor"),
-         () -> CLOSE_ICON,
-         10,
-         0,
-         this::closeScreen
-      );
-      this.addRenderableWidget(closeBtn);
-      this.putTip(closeBtn, "Close label editor");
-      this.fixedWidgets.add(closeBtn);
-   }
-
-   private void buildSettingsInitContent(int headerHeight, int headerGap, int btnH, int rowGap) {
-      this.searchEntries.addAll(this.buildSettingsSearchIndexSnapshot(this.contentTop, btnH, rowGap));
-      if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !this.showingEmbeddedPresetLibrary()) {
-         this.syncActiveLabelPresetIntoConfig();
-      }
-      this.addSettingsSearchBox();
-      this.buildSidebarRows(headerHeight, headerGap);
-      this.layoutTabStrips();
-      this.buildPageContent(this.contentTop, btnH, rowGap);
-      this.buildCards();
-      this.addTopButtons();
-      if (this.isSearchActive() && this.settingsSearchBox != null) {
-         this.settingsSearchBox.setFocused(true);
-         this.settingsSearchBox.setCursorPosition(this.settingsSearchBox.getValue().length());
-         this.settingsSearchBox.setHighlightPos(this.settingsSearchBox.getCursorPosition());
-      }
-   }
-
-   private void addSettingsSearchBox() {
-      int searchW = Math.min(360, Math.max(220, Math.round(this.panelWidth * 0.38F)));
-      int searchX = this.panelLeft + 14;
-      this.settingsSearchBox = new OffsetEditBox(
-         this.font, searchX + 4, this.panelTop + 2, searchW - 8, 16, Component.literal("Settings search"), 1
-      ).withUiChrome();
-      this.settingsSearchBox.setMaxLength(80);
-      this.settingsSearchBox.setValue(this.settingsSearchQuery != null ? this.settingsSearchQuery : "");
-      this.settingsSearchBox.setHint(Component.literal("Search settings..."));
-      this.settingsSearchBox.setBordered(false);
-      this.settingsSearchBox.setTextColor(-1381654);
-      this.settingsSearchBox.setTextColorUneditable(-7364429);
-      this.settingsSearchBox.setResponder(this::onSearchQueryChanged);
-      this.addRenderableWidget(this.settingsSearchBox);
-      this.fixedWidgets.add(this.settingsSearchBox);
-   }
-
-   private void buildSidebarRows(int headerHeight, int headerGap) {
-      float ui = this.computeUiScale();
-      int sidebarTop = this.panelTop + 2;
-      int sidebarRowH = 18;
-      int sidebarPad = 8;
-      int sidebarY = sidebarTop + sidebarPad + headerHeight + headerGap;
-      int sy = sidebarY;
-      int indentStep = Math.max(10, Math.round(12.0F * ui));
-
-      for (SettingsSidebarEntry entry : sidebarEntries()) {
-         SettingsScreen.Page captured = entry.page;
-         int indent = entry.indentLevel * indentStep;
-         int bx = this.sidebarLeft + indent;
-         int bw = Math.max(1, this.sidebarWidth - indent);
-         this.sidebarRows.add(new SettingsSidebarRow(captured, bx, sy, bw, sidebarRowH, entry.indentLevel));
-         sy += sidebarRowH + 2;
-      }
-   }
-
-   private void addTopButtons() {
-      int topBtnSize = 14;
-      int topBtnY = this.frameTop + 5;
-      int topBtnGap = 3;
-      int topBtnPad = 0;
-      int closeBtnX = this.frameRight - topBtnSize - 6;
-      UiTextureButton closeBtn = new UiTextureButton(
-         closeBtnX, topBtnY, topBtnSize, topBtnSize,
-         Component.literal("Close settings"),
-         () -> CLOSE_ICON, 10, topBtnPad, this::closeScreen
-      );
-      this.addRenderableWidget(closeBtn);
-      this.putTip(closeBtn, "Close settings");
-      this.fixedWidgets.add(closeBtn);
-      int expandBtnX = closeBtnX - topBtnSize - topBtnGap;
-      UiTextureButton expandBtn = new UiTextureButton(
-         expandBtnX, topBtnY, topBtnSize, topBtnSize,
-         Component.literal(windowedMode ? "Expand to fullscreen" : "Shrink to window"),
-         () -> windowedMode ? EXPAND_ICON_WINDOWED : EXPAND_ICON_MAXIMIZED,
-         10, topBtnPad, this::toggleWindowedMode
-      );
-      this.addRenderableWidget(expandBtn);
-      this.putTip(expandBtn, windowedMode ? "Expand to fullscreen" : "Shrink to window");
-      this.expandButton = expandBtn;
-      this.fixedWidgets.add(expandBtn);
-      int resetPageBtnX = expandBtnX - topBtnSize - topBtnGap;
-      UiTextureButton resetPageBtn = new UiTextureButton(
-         resetPageBtnX, topBtnY, topBtnSize, topBtnSize,
-         Component.literal("Reset page to defaults"),
-         () -> ComposerResetButton.RESET_ICON, 10, topBtnPad, this::resetCurrentPageToDefaults
-      );
-      if (this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
-         resetPageBtn.active = false;
-      }
-      this.addRenderableWidget(resetPageBtn);
-      this.putTip(resetPageBtn, this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-         ? "Use the local reset buttons in Waypoint Presets."
-         : "Reset current page settings to defaults");
-      this.fixedWidgets.add(resetPageBtn);
-   }
-
-   private void finalizeInitScroll() {
-      this.captureContentBaseY();
-      this.recomputeContentScrollBounds();
-      if (!this.isSearchActive() && this.jumpHighlightUntilMs > System.currentTimeMillis() && this.jumpHighlightBaseY >= 0) {
-         this.contentScroll = UiListViewport.clampPixelScroll(this.jumpHighlightBaseY - this.contentTop - 12, this.contentMaxScroll);
-      }
-
-      if (!this.isSearchActive() && (this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || this.page == SettingsScreen.Page.TEMPLATES)) {
-         this.contentScroll = 0;
-         this.contentMaxScroll = 0;
-      }
-
-      this.applyContentScroll();
+      SettingsInitCoordinator.init(this);
    }
 
    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-      this.floatingTooltip = null;
-      int mx = Math.round(mouseX / this.screenScale);
-      int my = Math.round(mouseY / this.screenScale);
-      boolean detachedStylistOverlay = this.detachedStylistActive() && this.stylistOpenAnimationActive() && this.parent != null;
-      if (detachedStylistOverlay) {
-         this.parent.render(guiGraphics, mouseX, mouseY, delta);
-      }
-      if (this.updateComposerDisclosureAnimations()) {
-         this.init();
-      }
-      ModConfig cfg = WaypointsClient.getConfig();
-      guiGraphics.pose().pushMatrix();
-      guiGraphics.pose().scale(this.screenScale, this.screenScale);
-      int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 55);
-      int alpha = (int)Math.round(darkness / 100.0 * 255.0);
-      if (!detachedStylistOverlay) {
-         guiGraphics.fill(0, 0, this.width, this.height, alpha << 24);
-      }
-      float animT = 1.0F;
-      boolean animPosePushed = false;
-      boolean screenOpenPosePushed = this.pushScreenOpenAnimationPose(guiGraphics);
-      if (this.modeAnimActive && UiAnimations.enabled()) {
-         long elapsed = System.currentTimeMillis() - this.modeAnimStartMs;
-         animT = Math.max(0.0F, Math.min(1.0F, (float)elapsed / 280.0F));
-         // easeInOutCubic â€” smoother than easeOutCubic: no snap-out at the end
-         float e = animT < 0.5F
-            ? 4.0F * animT * animT * animT
-            : 1.0F - (float)Math.pow(-2.0F * animT + 2.0F, 3.0) / 2.0F;
-         int fW = Math.max(1, this.frameRight - this.frameLeft);
-         int fH = Math.max(1, this.frameBottom - this.frameTop);
-         int oW = Math.max(1, this.animFromRight - this.animFromLeft);
-         int oH = Math.max(1, this.animFromBottom - this.animFromTop);
-         float iLeft = this.animFromLeft + (this.frameLeft - this.animFromLeft) * e;
-         float iTop = this.animFromTop + (this.frameTop - this.animFromTop) * e;
-         float iW = oW + (fW - oW) * e;
-         float iH = oH + (fH - oH) * e;
-         float sx = iW / fW;
-         float sy = iH / fH;
-         guiGraphics.pose().pushMatrix();
-         guiGraphics.pose().translate(iLeft - this.frameLeft * sx, iTop - this.frameTop * sy);
-         guiGraphics.pose().scale(sx, sy);
-         animPosePushed = true;
-         if (animT >= 1.0F) {
-            this.modeAnimActive = false;
-         }
-      } else if (this.modeAnimActive) {
-         this.modeAnimActive = false;
-      }
-
-      if (windowedMode || this.modeAnimActive) {
-         this.renderWindowFrame(guiGraphics);
-      }
-
-      if (this.detachedStylistActive()) {
-         this.renderDetachedStylist(guiGraphics, mx, my, mouseX, mouseY, delta, animPosePushed, screenOpenPosePushed);
-         return;
-      }
-
-      int sidebarX0 = this.sidebarLeft - 6;
-      int sidebarX1 = this.sidebarRight + 6;
-      int panelX0 = this.panelLeft - 6;
-      int panelX1 = this.panelRight + 6;
-      this.renderSettingsShell(guiGraphics, sidebarX0, sidebarX1, panelX0, panelX1);
-      this.renderSettingsNavigation(guiGraphics, mx, my);
-
-      for (GuiEventListener child : this.children()) {
-         if (!(child instanceof AbstractWidget w && (this.contentBaseY.containsKey(w) || this.composerPropsScrollWidgets.contains(w))) && child instanceof Renderable r) {
-            r.render(guiGraphics, mx, my, delta);
-         }
-      }
-
-      if (this.showingEmbeddedPresetLibrary()) {
-         if (this.embeddedPresetLibrary != null) {
-            this.embeddedPresetLibrary.render(guiGraphics, mx, my, delta);
-         }
-      } else {
-         guiGraphics.enableScissor(this.scFloor(panelX0), this.scFloor(this.contentTop), this.scCeil(panelX1), this.scCeil(this.contentBottom));
-         if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
-            boolean stylistAnim = this.stylistOpenAnimationActive();
-            if (stylistAnim) {
-               float t = this.stylistOpenAnimationProgress();
-               this.renderStylistOpenAnimationBackdrop(guiGraphics, t);
-               this.pushStylistOpenAnimationPose(guiGraphics, t);
-            }
-            this.renderWaypointLabelStylistPanels(guiGraphics, mx, my);
-            this.renderRowTextsWrapped(guiGraphics);
-            this.renderComposerPropsWidgets(guiGraphics, mx, my, delta);
-
-            for (GuiEventListener childx : this.children()) {
-               if (childx instanceof AbstractWidget w && this.contentBaseY.containsKey(w) && childx instanceof Renderable r) {
-                  r.render(guiGraphics, mx, my, delta);
-               }
-            }
-
-            this.renderComposerContextMenu(guiGraphics, mx, my);
-            if (stylistAnim) {
-               guiGraphics.pose().popMatrix();
-               this.renderStylistOpenAnimationForeground(guiGraphics, this.stylistOpenAnimationProgress());
-            }
-         } else {
-            this.renderCards(guiGraphics);
-            if (this.page == SettingsScreen.Page.TEMPLATES) {
-               this.renderTemplatesList(guiGraphics, mx, my);
-               this.renderTemplatesContextMenu(guiGraphics, mx, my);
-            }
-
-            this.renderRowTextsWrapped(guiGraphics);
-
-            for (GuiEventListener childxx : this.children()) {
-               if (childxx instanceof AbstractWidget w && this.contentBaseY.containsKey(w) && childxx instanceof Renderable r) {
-                  r.render(guiGraphics, mx, my, delta);
-               }
-            }
-
-            this.renderJumpHighlight(guiGraphics);
-         }
-         guiGraphics.disableScissor();
-      }
-
-      for (SettingsHeader header : this.headers) {
-         int yy = header.y - this.contentScroll;
-         if (yy >= this.contentTop && yy <= this.contentBottom) {
-            Component text = header.targetPage() != null
-               ? Component.literal(header.text).withStyle(ChatFormatting.UNDERLINE)
-               : Component.literal(header.text);
-            guiGraphics.drawString(this.font, text, this.panelLeft + 14, yy, header.color(), false);
-            if (this.pageUsesCards(this.page)) {
-               int sepY = yy + 11;
-               if (sepY >= this.contentTop && sepY <= this.contentBottom) {
-                  guiGraphics.fill(this.panelLeft + 16, sepY, this.panelRight - 16, sepY + 1, 822083583);
-               }
-            }
-         }
-      }
-
-      if (this.statusMessage != null && System.currentTimeMillis() < this.statusMessageUntilMs) {
-         guiGraphics.drawCenteredString(this.font, this.statusMessage, this.width / 2, this.height - 72, -1);
-      }
-
-      this.renderFocusOutlines(guiGraphics, mx, my);
-      this.updatePointerCursor(mx, my);
-      UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
-      this.popRenderAnimationPoses(guiGraphics, animPosePushed, screenOpenPosePushed);
-
-      guiGraphics.pose().popMatrix();
-      this.renderTooltips(guiGraphics, mx, my, mouseX, mouseY);
-   }
-
-   private boolean pushScreenOpenAnimationPose(GuiGraphics guiGraphics) {
-      if (!UiAnimations.all() || this.detachedStylistActive()) {
-         return false;
-      }
-      UiAnimations.OpenProfile openProfile = UiAnimations.allOpenProfile();
-      float openT = UiAnimations.progress(this.screenOpenAnimStartMs, openProfile.durationMs());
-      if (openT >= 1.0F) {
-         return false;
-      }
-      float e = UiAnimations.ease(openT, openProfile.curve());
-      float scale = openProfile.startScale() + (1.0F - openProfile.startScale()) * e + openProfile.overshoot() * (float)Math.sin(e * Math.PI);
-      float settleY = (1.0F - e) * openProfile.slideUpPx();
-      float cx = this.frameLeft + Math.max(1, this.frameRight - this.frameLeft) / 2.0F;
-      float cy = this.frameTop + Math.max(1, this.frameBottom - this.frameTop) / 2.0F;
-      guiGraphics.pose().pushMatrix();
-      guiGraphics.pose().translate(cx, cy + settleY);
-      guiGraphics.pose().scale(scale, scale);
-      guiGraphics.pose().translate(-cx, -cy);
-      return true;
-   }
-
-   private void renderSettingsShell(GuiGraphics guiGraphics, int sidebarX0, int sidebarX1, int panelX0, int panelX1) {
-      int y0 = this.panelTop - 6;
-      int y1 = this.panelBottom;
-      guiGraphics.fill(sidebarX0, y0, sidebarX1, y1, -1341124592);
-      guiGraphics.renderOutline(sidebarX0, y0, sidebarX1 - sidebarX0, y1 - y0, 822083583);
-      guiGraphics.fill(sidebarX0, y0, sidebarX1, y0 + 24, -2145378272);
-      guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
-      guiGraphics.renderOutline(panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
-      guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
-      guiGraphics.drawCenteredString(this.font, Component.literal("wWaypoints"), this.sidebarLeft + this.sidebarWidth / 2, this.panelTop + 2, -1381654);
-      this.renderSearchBoxChrome(guiGraphics);
-   }
-
-   private void renderWindowFrame(GuiGraphics guiGraphics) {
-      int wfx0 = this.frameLeft;
-      int wfy0 = this.frameTop;
-      int wfx1 = this.frameRight;
-      int wfy1 = this.frameBottom;
-      guiGraphics.fill(wfx0 - 4, wfy0 - 4, wfx1 + 4, wfy1 + 4, 1426063360);
-      guiGraphics.fill(wfx0, wfy0, wfx1, wfy1, -1341124592);
-   }
-
-   private void renderSettingsNavigation(GuiGraphics guiGraphics, int mx, int my) {
-      this.tickPillIndicators();
-      SettingsScreen.Page activeSidebar = sidebarOf(this.page);
-      int sidebarTargetIdx = -1;
-      if (this.pillPressGroup == SettingsPillGroup.SIDEBAR && this.pillPressHoverIdx >= 0 && this.pillPressHoverIdx < this.sidebarRows.size()) {
-         sidebarTargetIdx = this.pillPressHoverIdx;
-      } else if (!this.isSearchActive()) {
-         for (int i = 0; i < this.sidebarRows.size(); i++) {
-            if (this.sidebarRows.get(i).page == activeSidebar) {
-               sidebarTargetIdx = i;
-               break;
-            }
-         }
-      }
-      if (sidebarTargetIdx >= 0) {
-         SettingsSidebarRow tr = this.sidebarRows.get(sidebarTargetIdx);
-         this.sidebarIndicator.setTarget(tr.x + 4, tr.y + 1, tr.x + tr.w - 4, tr.y + tr.h - 1);
-      } else {
-         this.sidebarIndicator.reset();
-      }
-      boolean haveSidebarInd = sidebarTargetIdx >= 0 && this.sidebarIndicator.initialized;
-      if (haveSidebarInd) {
-         int ix0 = Math.round(this.sidebarIndicator.x0);
-         int iy0 = Math.round(this.sidebarIndicator.y0);
-         int ix1 = Math.round(this.sidebarIndicator.x1);
-         int iy1 = Math.round(this.sidebarIndicator.y1);
-         UiRenderUtil.fillRounded(guiGraphics, ix0, iy0, ix1, iy1, -14009771);
-         UiRenderUtil.outlineRounded(guiGraphics, ix0, iy0, ix1, iy1, -11756801);
-      }
-      this.renderSidebarRows(guiGraphics, mx, my, haveSidebarInd);
-      this.renderTabStrip(guiGraphics, mx, my, this.tabStripRows, true);
-      this.renderTabStrip(guiGraphics, mx, my, this.secondaryTabStripRows, false);
-      this.applyContentScroll();
-   }
-
-   private void renderSidebarRows(GuiGraphics guiGraphics, int mx, int my, boolean haveSidebarInd) {
-      boolean pressingSidebar = this.pillPressGroup == SettingsPillGroup.SIDEBAR;
-      for (SettingsSidebarRow row : this.sidebarRows) {
-         int pillX0 = row.x + 4;
-         int pillX1 = row.x + row.w - 4;
-         int pillY0 = row.y + 1;
-         int pillY1 = row.y + row.h - 1;
-         float tOverlap = haveSidebarInd
-            ? UiRenderUtil.overlapRatio(
-               pillX0, pillY0, pillX1, pillY1, this.sidebarIndicator.x0, this.sidebarIndicator.y0, this.sidebarIndicator.x1, this.sidebarIndicator.y1
-            )
-            : 0.0F;
-         boolean hovered = mx >= row.x && mx <= row.x + row.w && my >= row.y && my <= row.y + row.h;
-         if (!pressingSidebar && hovered && tOverlap < 0.1F) {
-            UiRenderUtil.fillRounded(guiGraphics, pillX0, pillY0, pillX1, pillY1, 536870911);
-         }
-         String label = sidebarLabelFor(row.page);
-         int color = UiRenderUtil.argbLerp(-4208688, -1381654, tOverlap);
-         Identifier navIcon = sidebarIconFor(row.page);
-         int labelX = row.x + 12;
-         if (navIcon != null) {
-            int iconY = row.y + (row.h - 16) / 2;
-            int iconTint = UiRenderUtil.argbLerp(0xFF8A93A0, ACCENT, tOverlap);
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, navIcon, labelX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, iconTint);
-            labelX += 22;
-         }
-         guiGraphics.drawString(this.font, Component.literal(label), labelX, row.y + (row.h - 8) / 2, color, false);
-      }
-   }
-
-   private void renderDetachedStylist(
-      GuiGraphics guiGraphics,
-      int mx,
-      int my,
-      int rawMouseX,
-      int rawMouseY,
-      float delta,
-      boolean animPosePushed,
-      boolean screenOpenPosePushed
-   ) {
-      boolean stylistAnim = this.stylistOpenAnimationActive();
-      if (stylistAnim) {
-         float t = this.stylistOpenAnimationProgress();
-         this.renderStylistOpenAnimationBackdrop(guiGraphics, t);
-         this.pushStylistOpenAnimationPose(guiGraphics, t);
-      }
-      this.renderDetachedStylistShell(guiGraphics, mx, my, delta);
-      if (stylistAnim) {
-         guiGraphics.pose().popMatrix();
-         this.renderStylistOpenAnimationForeground(guiGraphics, this.stylistOpenAnimationProgress());
-      }
-      this.renderFocusOutlines(guiGraphics, mx, my);
-      this.updatePointerCursor(mx, my);
-      UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
-      this.popRenderAnimationPoses(guiGraphics, animPosePushed, screenOpenPosePushed);
-      guiGraphics.pose().popMatrix();
-      this.renderTooltips(guiGraphics, mx, my, rawMouseX, rawMouseY);
-   }
-
-   private void popRenderAnimationPoses(GuiGraphics guiGraphics, boolean animPosePushed, boolean screenOpenPosePushed) {
-      if (animPosePushed) {
-         guiGraphics.pose().popMatrix();
-      }
-      if (screenOpenPosePushed) {
-         guiGraphics.pose().popMatrix();
-      }
-   }
-
-   private void renderDetachedStylistShell(GuiGraphics guiGraphics, int mx, int my, float delta) {
-      int panelX0 = this.panelLeft - 6;
-      int panelX1 = this.panelRight + 6;
-      int y0 = this.panelTop - 6;
-      int y1 = this.panelBottom;
-      guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
-      guiGraphics.renderOutline(panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
-      guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
-      guiGraphics.drawCenteredString(this.font, Component.literal("Label Editor"), this.panelLeft + this.panelWidth / 2, this.panelTop + 2, -1381654);
-
-      for (GuiEventListener child : this.children()) {
-         if (!(child instanceof AbstractWidget w && this.contentBaseY.containsKey(w)) && child instanceof Renderable r) {
-            r.render(guiGraphics, mx, my, delta);
-         }
-      }
-
-      this.applyContentScroll();
-      guiGraphics.enableScissor(this.scFloor(panelX0), this.scFloor(this.contentTop), this.scCeil(panelX1), this.scCeil(this.contentBottom));
-      this.renderWaypointLabelStylistPanels(guiGraphics, mx, my);
-      this.renderRowTextsWrapped(guiGraphics);
-      for (GuiEventListener child : this.children()) {
-         if (child instanceof AbstractWidget w && this.contentBaseY.containsKey(w) && child instanceof Renderable r) {
-            r.render(guiGraphics, mx, my, delta);
-         }
-      }
-      guiGraphics.disableScissor();
-      this.renderComposerContextMenu(guiGraphics, mx, my);
+      SettingsScreenRenderCoordinator.render(this, guiGraphics, mouseX, mouseY, delta);
    }
 
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-      if (event == null) {
-         return false;
-      } else {
-         net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / this.screenScale, event.y() / this.screenScale, event.buttonInfo());
-         if (this.embeddedPresetLibraryHit(scaled.x(), scaled.y())) {
-            this.embeddedPresetMouseActive = true;
-            return this.embeddedPresetLibrary.mouseClicked(scaled, doubleClick);
-         }
-         if (scaled.button() == 0
-            && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-            && this.composerPreviewColorPickerOpen
-            && !this.composerPreviewColorHit(scaled.x(), scaled.y())) {
-            this.composerClosePreviewColorPicker();
-            return true;
-         }
-         if (scaled.button() == 0
-            && !this.isSearchActive()
-            && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-            && this.composerUnfocusActiveFieldIfClickOutside(scaled.x(), scaled.y())) {
-            return true;
-         }
-         if (scaled.button() == 0) {
-            this.unfocusActiveInlineSliderIfClickOutside(scaled.x(), scaled.y());
-         }
-         // If preset rename is active and the click lands outside the rename EditBox, commit + exit rename mode.
-         if (this.composerPresetRenameActive && this.composerPresetRenameBox != null) {
-            EditBox box = this.composerPresetRenameBox;
-            double mx = scaled.x();
-            double my = scaled.y();
-            boolean overBox = mx >= box.getX() && mx <= box.getX() + box.getWidth()
-               && my >= box.getY() && my <= box.getY() + box.getHeight();
-            if (!overBox) {
-               this.composerExitPresetRename(true);
-               // Fall through so the click still routes to whatever else got hit.
-            }
-         }
-         if (this.editingKeyMapping != null) {
-            this.completeKeybindCapture(InputConstants.Type.MOUSE.getOrCreate(scaled.button()));
-            return true;
-         } else if (UiDropdown.handleGlobalClick(scaled)) {
-            return true;
-         } else {
-            if (this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.composerContextMenuActive()) {
-               if (scaled.button() == 0) {
-                  if (this.handleComposerContextMenuClick(scaled.x(), scaled.y())) {
-                     return true;
-                  }
-
-                  boolean overBadge = this.composerZoomBadgeRect[2] > 0
-                     && scaled.x() >= this.composerZoomBadgeRect[0]
-                     && scaled.x() <= this.composerZoomBadgeRect[0] + this.composerZoomBadgeRect[2]
-                     && scaled.y() >= this.composerZoomBadgeRect[1]
-                     && scaled.y() <= this.composerZoomBadgeRect[1] + this.composerZoomBadgeRect[3];
-                  this.closeComposerContextMenu();
-                  if (overBadge) {
-                     return true;
-                  }
-               } else {
-                  this.closeComposerContextMenu();
-               }
-            }
-
-            if (this.handleComposerRightClick(scaled)) {
-               return true;
-            }
-
-            if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 2) {
-               ModConfig cfg = WaypointsClient.getConfig();
-               if (cfg != null && cfg.defaultLabelComposition != null && this.composerCanvasInnerContains(scaled.x(), scaled.y())) {
-                  this.closeComposerContextMenu();
-                  this.composerPanActive = true;
-                  this.composerPanStartMx = scaled.x();
-                  this.composerPanStartMy = scaled.y();
-                  this.composerPanStartX = this.composerCanvasPanX;
-                  this.composerPanStartY = this.composerCanvasPanY;
-                  return true;
-               }
-            }
-
-            if (!this.isSearchActive()
-               && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-               && scaled.button() == 0
-               && this.composerZoomBadgeRect[2] > 0
-               && scaled.x() >= this.composerZoomBadgeRect[0]
-               && scaled.x() <= this.composerZoomBadgeRect[0] + this.composerZoomBadgeRect[2]
-               && scaled.y() >= this.composerZoomBadgeRect[1]
-               && scaled.y() <= this.composerZoomBadgeRect[1] + this.composerZoomBadgeRect[3]) {
-               if (doubleClick) {
-                  this.composerResetCanvasView();
-                  this.closeComposerContextMenu();
-                  return true;
-               } else if (this.composerContextMenuActive()) {
-                  this.closeComposerContextMenu();
-                  return true;
-               } else {
-                  List<ComposerContextAction> zoomActions = new ArrayList<>();
-                  float[] presets = new float[]{0.25F, 0.5F, 0.75F, 1.0F, 1.5F, 2.0F, 3.0F, 4.0F};
-
-                  for (float p : presets) {
-                     String prefix = Math.abs(this.composerCanvasZoom - p) < 0.005F ? "â€¢ " : "   ";
-                     zoomActions.add(
-                        new ComposerContextAction(prefix + Math.round(p * 100.0F) + "%", false, true, () -> this.composerCanvasZoom = p)
-                     );
-                  }
-
-                  this.openComposerContextMenu(this.composerZoomBadgeRect[0], this.composerZoomBadgeRect[1] + this.composerZoomBadgeRect[3] + 2, zoomActions);
-                  return true;
-               }
-            } else {
-               if (this.handleComposerLayerOrColorClick(scaled)) {
-                  return true;
-               }
-
-               if (this.handleSettingsNavigationClick(scaled)) {
-                  return true;
-               }
-
-               if (this.handleComposerCanvasClick(scaled)) {
-                  return true;
-               }
-
-               if (this.handleTemplatesPageClick(scaled, doubleClick)) {
-                  return true;
-               }
-
-               return this.runWithScrollableWidgetsDisabledIfOutside(scaled.y(), () -> super.mouseClicked(scaled, doubleClick));
-            }
-         }
-      }
+      return SettingsComposerMouseController.mouseClicked(this, event, doubleClick, super::mouseClicked);
    }
-
-   private boolean handleTemplatesPageClick(net.minecraft.client.input.MouseButtonEvent scaled, boolean doubleClick) {
-      if (this.page != SettingsScreen.Page.TEMPLATES) {
-         return false;
-      }
-      if (this.templatesContextMenuOpen && scaled.button() == 0) {
-         if (this.handleTemplatesContextMenuClick(scaled.x(), scaled.y())) {
-            return true;
-         }
-         if (!this.isMouseOverTemplatesContextMenu(scaled.x(), scaled.y())) {
-            this.closeTemplatesContextMenu();
-         }
-      }
-      if (scaled.button() == 1 && this.isMouseOverTemplatesList(scaled.x(), scaled.y())) {
-         int idx = this.templatesIndexAt(scaled.x(), scaled.y());
-         if (idx >= 0) {
-            this.templatesSelectedIdx = idx;
-            this.init();
-            this.openTemplatesContextMenu((int)scaled.x(), (int)scaled.y());
-         }
-         return true;
-      }
-      if (scaled.button() == 0 && this.isMouseOverTemplatesList(scaled.x(), scaled.y())) {
-         this.closeTemplatesContextMenu();
-         int idx = this.templatesIndexAt(scaled.x(), scaled.y());
-         if (idx >= 0) {
-            this.templatesSelectedIdx = idx;
-            if (doubleClick) {
-               this.editSelectedTemplateGroup();
-               return true;
-            }
-            this.templatesDragActive = true;
-            this.templatesDragMoved = false;
-            this.templatesDragStartIdx = idx;
-            this.templatesDragLastIdx = idx;
-            this.templatesDragStartY = scaled.y();
-            this.init();
-            return true;
-         }
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleComposerRightClick(net.minecraft.client.input.MouseButtonEvent scaled) {
-      if (this.isSearchActive() || this.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || scaled.button() != 1) {
-         return false;
-      }
-      ModConfig cfg = WaypointsClient.getConfig();
-      LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-      if (cfg == null || comp == null) {
-         return false;
-      }
-      if (this.composerIsOverLayerPanel(scaled.x(), scaled.y())) {
-         int idx = this.composerLayerIndexAt(scaled.y());
-         String kind = this.composerLayerKindAtRow(comp, idx);
-         if (!kind.isEmpty()) {
-            if (!this.composerSelectionContains(kind)) {
-               this.composerSelectSingle(kind);
-            }
-            this.openComposerContextMenu((int)scaled.x(), (int)scaled.y(), this.composerBuildLayerContextMenu(cfg, comp, kind));
-            this.init();
-            return true;
-         }
-      }
-      if (this.composerCanvasContains(scaled.x(), scaled.y())) {
-         this.composerComputeElementRects(cfg, comp);
-         String hit = this.composerHitElement(scaled.x(), scaled.y(), comp);
-         if (!hit.isEmpty()) {
-            if (!this.composerSelectionContains(hit)) {
-               this.composerSelectSingle(hit);
-            }
-            this.openComposerContextMenu((int)scaled.x(), (int)scaled.y(), this.composerBuildLayerContextMenu(cfg, comp, hit));
-            this.init();
-            return true;
-         }
-         this.openComposerContextMenu((int)scaled.x(), (int)scaled.y(), this.composerBuildCanvasContextMenu(cfg, comp));
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleComposerLayerOrColorClick(net.minecraft.client.input.MouseButtonEvent scaled) {
-      if (this.isSearchActive() || this.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || scaled.button() != 0) {
-         return false;
-      }
-      if (this.handleComposerLayerPanelClick(scaled)) {
-         return true;
-      }
-      return this.handleComposerColorPickerClick(scaled);
-   }
-
-   private boolean handleComposerLayerPanelClick(net.minecraft.client.input.MouseButtonEvent scaled) {
-      if (!this.composerIsOverLayerPanel(scaled.x(), scaled.y())) {
-         return false;
-      }
-      ModConfig cfg = WaypointsClient.getConfig();
-      LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-      if (cfg == null || comp == null) {
-         return false;
-      }
-      if (this.composerBlockRenderRowContains(comp, scaled.x(), scaled.y())) {
-         this.composerSetBlockRender(!this.composerCurrentBlockRender());
-         this.composerSelection.clear();
-         this.composerSelectedKind = "";
-         this.init();
-         return true;
-      }
-      int displayIdx = this.composerLayerIndexAt(scaled.y());
-      String kind = this.composerLayerKindAtRow(comp, displayIdx);
-      if (kind.isEmpty()) {
-         return false;
-      }
-      int layerRowH = Math.max(26, this.composerRowH + 6);
-      int layerRowGap = 8;
-      int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
-      int checkSize = 14;
-      int checkX = rowRight - checkSize - 8;
-      boolean inCheck = scaled.x() >= checkX - 4 && scaled.x() <= checkX + checkSize + 4;
-      if (inCheck) {
-         this.composerToggleVisibilityPreserveY(cfg, comp, kind);
-         this.init();
-         return true;
-      }
-      if (UiInputUtil.isShiftDown()) {
-         this.composerSelectToggle(kind);
-      } else {
-         this.composerSelectSingle(kind);
-      }
-      this.composerLayerDragKind = kind;
-      this.composerLayerDragStartY = scaled.y();
-      this.composerLayerDragCurY = scaled.y();
-      int rowTop = this.composerLayersPanelY + 30 + displayIdx * (layerRowH + layerRowGap);
-      this.composerLayerDragAnchorOffY = scaled.y() - rowTop;
-      this.composerLayerDragMoved = false;
-      this.composerLayerDragActive = false;
-      this.init();
-      return true;
-   }
-
-   private boolean handleComposerColorPickerClick(net.minecraft.client.input.MouseButtonEvent scaled) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      boolean colorEditable = cfg != null && cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
-      if (this.stylistHitSv(scaled.x(), scaled.y())) {
-         UiDropdown.closeAnyMenu();
-         if (colorEditable) {
-            this.stylistHsvDragSv = true;
-            this.stylistUpdateSv(scaled.x(), scaled.y());
-         }
-         return true;
-      }
-      if (this.stylistHitHue(scaled.x(), scaled.y())) {
-         UiDropdown.closeAnyMenu();
-         if (colorEditable) {
-            this.stylistHsvDragHue = true;
-            this.stylistUpdateHue(scaled.y());
-         }
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleComposerCanvasClick(net.minecraft.client.input.MouseButtonEvent scaled) {
-      if (this.isSearchActive() || this.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || scaled.button() != 0) {
-         return false;
-      }
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg == null || cfg.defaultLabelComposition == null || !this.composerCanvasContains(scaled.x(), scaled.y())) {
-         return false;
-      }
-      LabelComposition comp = cfg.defaultLabelComposition;
-      this.composerComputeElementRects(cfg, comp);
-      boolean shift = UiInputUtil.isShiftDown();
-      String prehit = this.composerHitElement(scaled.x(), scaled.y(), comp);
-      if (prehit.isEmpty() && this.composerHitLabelHeightGuide(cfg, scaled.x(), scaled.y())) {
-         this.composerBeginUndoTransaction(cfg);
-         this.composerLabelHeightDragActive = true;
-         this.composerLabelHeightDragStartY = scaled.y();
-         this.composerLabelHeightDragStartValue = cfg.labelEyeOffset;
-         return true;
-      }
-      if (this.composerSelectionSize() >= 2 && this.composerHitGroupHandle(scaled.x(), scaled.y())) {
-         this.composerBeginUndoTransaction(cfg);
-         this.composerBeginGroupResize(cfg, comp, scaled.x(), scaled.y());
-         return true;
-      }
-      if (this.composerSelectionSize() == 1 && this.handleComposerResizeHandleClick(scaled, cfg, comp)) {
-         return true;
-      }
-      String hit = this.composerHitElement(scaled.x(), scaled.y(), comp);
-      if (hit.isEmpty()) {
-         this.composerBeginMarqueeSelection(scaled, shift);
-         return true;
-      }
-      boolean selectionChanged = false;
-      if (shift) {
-         this.composerSelectToggle(hit);
-         selectionChanged = true;
-      } else if (!this.composerSelectionContains(hit)) {
-         this.composerSelectSingle(hit);
-         selectionChanged = true;
-      }
-      if (this.composerSelectionContains(hit)) {
-         this.composerBeginUndoTransaction(cfg);
-         this.composerBeginGroupDrag(comp, scaled.x(), scaled.y());
-      }
-      if (selectionChanged) {
-         this.composerSelectionNeedsInitOnRelease = true;
-      }
-      return true;
-   }
-
-   private boolean handleComposerResizeHandleClick(net.minecraft.client.input.MouseButtonEvent scaled, ModConfig cfg, LabelComposition comp) {
-      String primary = this.composerSelectionPrimary();
-      Object primaryEl = this.composerElementForKind(comp, primary);
-      int handleIdx = this.composerHitSelectedHandleIndex(scaled.x(), scaled.y());
-      if (primaryEl == null || handleIdx < 0) {
-         return false;
-      }
-      this.composerBeginUndoTransaction(cfg);
-      this.composerResizeActive = true;
-      this.composerResizeHandleIdx = handleIdx;
-      this.composerResizeStartScale = this.composerElementScale(primaryEl);
-      this.composerResizeStartScaleY = this.composerElementScaleY(primaryEl);
-      int idx = this.composerKindIndex(primary);
-      double centerX = this.composerElScreenXF[idx] + this.composerElScreenWF[idx] / 2.0;
-      double centerY = this.composerElScreenYF[idx] + this.composerElScreenHF[idx] / 2.0;
-      double startR = Math.max(6.0, Math.hypot(scaled.x() - centerX, scaled.y() - centerY));
-      this.composerResizeStartDistance = startR;
-      this.composerResizeCenterX = centerX;
-      this.composerResizeCenterY = centerY;
-      this.composerResizeOutX = (scaled.x() - centerX) / startR;
-      this.composerResizeOutY = (scaled.y() - centerY) / startR;
-      this.composerResizeStartProj = startR;
-      this.composerResizeStartHalfW = this.composerElScreenWF[idx] * 0.5F;
-      this.composerResizeStartHalfH = this.composerElScreenHF[idx] * 0.5F;
-      float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
-      this.composerResizeStartCenterWorldX = (centerX - this.composerCanvasViewCenterX()) / previewScale;
-      this.composerResizeStartCenterWorldY = (centerY - this.composerCanvasViewCenterY(cfg)) / previewScale;
-      Map<String, Float> startNatY = this.composerNaturalYWorld(cfg, comp);
-      for (int i = 0; i < 4; i++) {
-         String kind = this.composerKindForIndex(i);
-         Object element = this.composerElementForKind(comp, kind);
-         this.composerResizeStartScaleMulti[i] = element != null ? this.composerElementScale(element) : 1.0F;
-         this.composerResizeStartScaleMultiY[i] = element != null ? this.composerElementScaleY(element) : 1.0F;
-         this.composerResizeStartOffX[i] = element != null ? this.composerOffsetX(element) : 0.0F;
-         this.composerResizeStartOffY[i] = element != null ? this.composerOffsetY(element) : 0.0F;
-         Float natY = startNatY.get(kind);
-         this.composerResizeStartWorldX[i] = comp.groupOffsetX + this.composerResizeStartOffX[i];
-         this.composerResizeStartWorldY[i] = (natY != null ? natY : 0.0F) + comp.groupOffsetY + this.composerResizeStartOffY[i];
-      }
-      return true;
-   }
-
-   private void composerBeginMarqueeSelection(net.minecraft.client.input.MouseButtonEvent scaled, boolean shift) {
-      this.composerMarqueeActive = true;
-      this.composerMarqueeAdditive = shift;
-      this.composerMarqueeStartX = scaled.x();
-      this.composerMarqueeStartY = scaled.y();
-      this.composerMarqueeCurX = scaled.x();
-      this.composerMarqueeCurY = scaled.y();
-      this.composerMarqueeBaseline.clear();
-      if (shift) {
-         this.composerMarqueeBaseline.addAll(this.composerSelection);
-      }
-      if (!shift && !this.composerSelection.isEmpty()) {
-         this.composerSelectClear();
-         this.composerSelectionNeedsInitOnRelease = true;
-      }
-   }
-
-   private boolean handleSettingsNavigationClick(net.minecraft.client.input.MouseButtonEvent scaled) {
-      if (scaled.button() != 0) {
-         return false;
-      }
-      RowActionTarget rowActionTarget = this.findRowActionTargetAt((int)scaled.x(), (int)scaled.y());
-      if (rowActionTarget != null && rowActionTarget.action() != null) {
-         this.cancelKeybindCapture(false);
-         rowActionTarget.action().run();
-         return true;
-      }
-      SettingsSearchJumpTarget searchTarget = this.findSearchJumpTargetAt((int)scaled.x(), (int)scaled.y());
-      if (searchTarget != null) {
-         this.cancelKeybindCapture(false);
-         this.openSearchResult(new SettingsSearchEntry(searchTarget.page(), searchTarget.section(), searchTarget.label(), "", 0));
-         return true;
-      }
-      SettingsHeader headerLink = this.findClickableHeaderAt((int)scaled.x(), (int)scaled.y());
-      if (headerLink != null && headerLink.targetPage() != null) {
-         this.cancelKeybindCapture(false);
-         this.clearSearchAndOpenPage(headerLink.targetPage());
-         return true;
-      }
-      if (this.handleSidebarClick(scaled)) {
-         return true;
-      }
-      if (this.handleTabStripClick(scaled, this.tabStripRows, SettingsPillGroup.PRIMARY_TAB)) {
-         return true;
-      }
-      return this.handleTabStripClick(scaled, this.secondaryTabStripRows, SettingsPillGroup.SECONDARY_TAB);
-   }
-
-   private boolean handleSidebarClick(net.minecraft.client.input.MouseButtonEvent scaled) {
-      for (int i = 0; i < this.sidebarRows.size(); i++) {
-         SettingsSidebarRow row = this.sidebarRows.get(i);
-         if (scaled.x() >= row.x && scaled.x() <= row.x + row.w && scaled.y() >= row.y && scaled.y() <= row.y + row.h) {
-            UiDropdown.closeAnyMenu();
-            this.closeTemplatesContextMenu();
-            this.cancelKeybindCapture(false);
-            this.pillPressGroup = SettingsPillGroup.SIDEBAR;
-            this.pillPressHoverIdx = i;
-            return true;
-         }
-      }
-      return false;
-   }
-
-   private boolean handleTabStripClick(
-      net.minecraft.client.input.MouseButtonEvent scaled, List<SettingsTabStripRow> rows, SettingsPillGroup group
-   ) {
-      for (int i = 0; i < rows.size(); i++) {
-         SettingsTabStripRow tab = rows.get(i);
-         if (scaled.x() >= tab.x && scaled.x() <= tab.x + tab.w && scaled.y() >= tab.y && scaled.y() <= tab.y + tab.h) {
-            UiDropdown.closeAnyMenu();
-            this.closeTemplatesContextMenu();
-            this.cancelKeybindCapture(false);
-            this.pillPressGroup = group;
-            this.pillPressHoverIdx = i;
-            return true;
-         }
-      }
-      return false;
-   }
-
-   private boolean composerUnfocusActiveFieldIfClickOutside(double mouseX, double mouseY) {
-      GuiEventListener focused = this.getFocused();
-      if (!(focused instanceof AbstractWidget widget) || !widget.visible || !widget.active) {
-         return false;
-      }
-      boolean textField = widget instanceof EditBox;
-      boolean inlineSlider = widget instanceof PercentSlider
-         || widget instanceof RangedFloatSlider
-         || widget instanceof RangedIntSlider
-         || widget instanceof UiRangeSlider;
-      if (!textField && !inlineSlider) {
-         return false;
-      }
-      boolean inside = mouseX >= widget.getX()
-         && mouseX <= widget.getX() + widget.getWidth()
-         && mouseY >= widget.getY()
-         && mouseY <= widget.getY() + widget.getHeight();
-      if (inside) {
-         return false;
-      }
-      widget.setFocused(false);
-      this.setFocused(null);
-      return false;
-   }
-
-   private void unfocusActiveInlineSliderIfClickOutside(double mouseX, double mouseY) {
-      GuiEventListener focused = this.getFocused();
-      if (!(focused instanceof AbstractWidget widget) || !widget.visible || !widget.active) {
-         return;
-      }
-      boolean inlineSlider = widget instanceof PercentSlider
-         || widget instanceof RangedFloatSlider
-         || widget instanceof RangedIntSlider
-         || widget instanceof DefaultPercentSlider
-         || widget instanceof DefaultRangedFloatSlider
-         || widget instanceof UiRangeSlider;
-      if (!inlineSlider) {
-         return;
-      }
-      boolean inside = mouseX >= widget.getX()
-         && mouseX <= widget.getX() + widget.getWidth()
-         && mouseY >= widget.getY()
-         && mouseY <= widget.getY() + widget.getHeight();
-      if (!inside) {
-         widget.setFocused(false);
-         this.setFocused(null);
-      }
-   }
-
    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-      if (event == null) {
-         return false;
-      } else {
-         net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / this.screenScale, event.y() / this.screenScale, event.buttonInfo());
-         if (this.embeddedPresetMouseActive && this.embeddedPresetLibrary != null) {
-            boolean handled = this.embeddedPresetLibrary.mouseReleased(scaled);
-            if (scaled.button() == 0) {
-               this.embeddedPresetMouseActive = false;
-            }
-            return handled;
-         }
-         if (scaled.button() == 0 && this.pillPressGroup != SettingsPillGroup.NONE) {
-            SettingsPillGroup group = this.pillPressGroup;
-            int idx = this.pillPressHoverIdx;
-            this.pillPressGroup = SettingsPillGroup.NONE;
-            this.pillPressHoverIdx = -1;
-            if (group == SettingsPillGroup.SIDEBAR && idx >= 0 && idx < this.sidebarRows.size()) {
-               int hit = this.sidebarIndexAt(scaled.x(), scaled.y());
-               if (hit >= 0) {
-                  SettingsSidebarRow row = this.sidebarRows.get(hit);
-                  if (this.isSearchActive()
-                     || sidebarOf(this.page) != row.page
-                     || (row.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.forceComposerStylist)) {
-                     if (row.page == SettingsScreen.Page.IMPORT) {
-                        this.importSubTab = 0;
-                     }
-
-                     SettingsScreen.Page target = row.page;
-                     if (target == SettingsScreen.Page.WAYPOINTS) {
-                        target = SettingsScreen.Page.DEFAULTS;
-                     } else if (target == SettingsScreen.Page.HOPLITE) {
-                        target = SettingsScreen.Page.HOPLITE;
-                     }
-
-                     this.clearSearchAndOpenPage(target);
-                  }
-               }
-
-               return true;
-            } else if (group == SettingsPillGroup.PRIMARY_TAB && idx >= 0 && idx < this.tabStripRows.size()) {
-               int hit = tabStripIndexAt(this.tabStripRows, scaled.x(), scaled.y());
-               if (hit >= 0) {
-                  SettingsTabStripRow tab = this.tabStripRows.get(hit);
-                  if (tab.target == SettingsScreen.Page.IMPORT) {
-                     boolean changed = this.importSubTab != tab.subTab || this.page != SettingsScreen.Page.IMPORT || this.isSearchActive();
-                     this.importSubTab = tab.subTab;
-                     if (changed) {
-                        this.clearSearchAndOpenPage(SettingsScreen.Page.IMPORT);
-                     }
-                  } else if (this.isSearchActive() || this.page != tab.target) {
-                     this.clearSearchAndOpenPage(tab.target);
-                  }
-               }
-
-               return true;
-            } else if (group == SettingsPillGroup.SECONDARY_TAB && idx >= 0 && idx < this.secondaryTabStripRows.size()) {
-               int hit = tabStripIndexAt(this.secondaryTabStripRows, scaled.x(), scaled.y());
-               if (hit >= 0) {
-                  SettingsTabStripRow tab = this.secondaryTabStripRows.get(hit);
-                  if (this.isSearchActive() || this.page != tab.target) {
-                     this.clearSearchAndOpenPage(tab.target);
-                  }
-               }
-
-               return true;
-            } else {
-               return true;
-            }
-         } else {
-            if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && (scaled.button() == 0 || scaled.button() == 2)) {
-               if (scaled.button() == 2 && this.composerPanActive) {
-                  this.composerPanActive = false;
-                  return true;
-               }
-               if (scaled.button() != 0) {
-                  return this.runWithScrollableWidgetsDisabledIfOutside(scaled.y(), () -> super.mouseReleased(scaled));
-               }
-               boolean wasComposerDrag = this.composerDragActive;
-               boolean wasComposerResize = this.composerResizeActive;
-               boolean wasHeightDrag = this.composerLabelHeightDragActive;
-               this.composerDragActive = false;
-               this.composerResizeActive = false;
-               this.composerLabelHeightDragActive = false;
-               this.composerResizeHandleIdx = -1;
-               this.composerSnapGX = Float.NaN;
-               this.composerSnapGY = Float.NaN;
-               this.composerSnapLockAnchorX = 0;
-               this.composerSnapLockAnchorY = 0;
-               this.composerSnapLockTierX = 1;
-               this.composerSnapLockTierY = 1;
-               this.composerSnapLockTargetX = Float.NaN;
-               this.composerSnapLockTargetY = Float.NaN;
-               if (this.composerMarqueeActive) {
-                  this.composerCommitMarquee();
-                  this.composerMarqueeActive = false;
-                  this.init();
-               }
-
-               if (this.composerLayerDragActive && this.composerLayerDragMoved) {
-                  ModConfig cfgLd = WaypointsClient.getConfig();
-                  LabelComposition compLd = cfgLd != null ? cfgLd.defaultLabelComposition : null;
-                  if (cfgLd != null && compLd != null) {
-                     this.composerSave(cfgLd, compLd);
-                  }
-               }
-
-               this.composerLayerDragActive = false;
-               this.composerLayerDragKind = "";
-               this.composerLayerDragMoved = false;
-               if (wasComposerDrag || wasComposerResize || wasHeightDrag) {
-                  ModConfig cfg = WaypointsClient.getConfig();
-                  LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-                  if (cfg != null && comp != null) {
-                     this.composerEndUndoTransaction(cfg);
-                     this.composerSave(cfg, comp);
-                  }
-               }
-               if (this.composerSelectionNeedsInitOnRelease) {
-                  this.composerSelectionNeedsInitOnRelease = false;
-                  this.init();
-                  return true;
-               }
-            }
-
-            if (this.page == SettingsScreen.Page.TEMPLATES && scaled.button() == 0) {
-               this.templatesDragActive = false;
-               this.templatesDragMoved = false;
-            }
-
-            if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
-               this.stylistHsvDragSv = false;
-               this.stylistHsvDragHue = false;
-            }
-
-            return this.runWithScrollableWidgetsDisabledIfOutside(scaled.y(), () -> super.mouseReleased(scaled));
-         }
-      }
+      return SettingsComposerMouseController.mouseReleased(this, event, super::mouseReleased);
    }
 
    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-      if (event == null) {
-         return false;
-      } else {
-         net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / this.screenScale, event.y() / this.screenScale, event.buttonInfo());
-         if (this.embeddedPresetMouseActive && this.embeddedPresetLibrary != null) {
-            return this.embeddedPresetLibrary.mouseDragged(scaled, dragX / this.screenScale, dragY / this.screenScale);
-         }
-         if (scaled.button() == 0 && this.pillPressGroup != SettingsPillGroup.NONE) {
-            int hit = -1;
-            if (this.pillPressGroup == SettingsPillGroup.SIDEBAR) {
-               hit = this.sidebarIndexAt(scaled.x(), scaled.y());
-            } else if (this.pillPressGroup == SettingsPillGroup.PRIMARY_TAB) {
-               hit = tabStripIndexAt(this.tabStripRows, scaled.x(), scaled.y());
-            } else if (this.pillPressGroup == SettingsPillGroup.SECONDARY_TAB) {
-               hit = tabStripIndexAt(this.secondaryTabStripRows, scaled.x(), scaled.y());
-            }
-
-            if (hit >= 0) {
-               this.pillPressHoverIdx = hit;
-            }
-
-            return true;
-         } else {
-            if (this.page == SettingsScreen.Page.TEMPLATES
-               && scaled.button() == 0
-               && this.templatesDragActive
-               && this.templatesSelectedIdx >= 0
-               && this.templatesSelectedIdx < this.templates.size()) {
-               int idx = this.templatesIndexForDrag(scaled.y());
-               if (idx >= 0) {
-                  if (!this.templatesDragMoved && Math.abs(scaled.y() - this.templatesDragStartY) > 6.0) {
-                     this.templatesDragMoved = true;
-                  }
-
-                  if (this.templatesDragMoved && idx != this.templatesDragLastIdx) {
-                     this.moveSelectedTemplateToIndex(idx);
-                     this.templatesDragLastIdx = idx;
-                     return true;
-                  }
-
-                  this.maybeAutoScrollTemplatesForDrag(scaled.y());
-               }
-            }
-
-            if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 2 && this.composerPanActive) {
-               this.composerCanvasPanX = this.composerPanStartX + (float)(scaled.x() - this.composerPanStartMx);
-               this.composerCanvasPanY = this.composerPanStartY + (float)(scaled.y() - this.composerPanStartMy);
-               return true;
-            }
-
-            if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
-               ModConfig cfg = WaypointsClient.getConfig();
-               if (cfg != null && cfg.defaultLabelComposition != null) {
-                  if (this.composerLabelHeightDragActive) {
-                     this.composerUpdateLabelHeightDrag(cfg, scaled.y());
-                     return true;
-                  }
-
-                  if (this.composerMarqueeActive) {
-                     this.composerMarqueeCurX = scaled.x();
-                     this.composerMarqueeCurY = scaled.y();
-                     return true;
-                  }
-
-                  if (!this.composerLayerDragKind.isEmpty() && this.composerIsOverLayerPanel(scaled.x(), scaled.y())) {
-                     if (!this.composerLayerDragMoved && Math.abs(scaled.y() - this.composerLayerDragStartY) > 3.0) {
-                        this.composerLayerDragMoved = true;
-                        this.composerLayerDragActive = true;
-                     }
-
-                     this.composerLayerDragCurY = scaled.y();
-                     if (this.composerLayerDragActive) {
-                        int displayIdx = this.composerLayerIndexAt(scaled.y());
-                        if (displayIdx >= 0) {
-                           int dataIdx = this.composerDataIdxFromDisplay(cfg.defaultLabelComposition, displayIdx);
-                           this.composerMoveLayerToIndexNoSave(cfg, this.composerLayerDragKind, dataIdx);
-                        }
-
-                        return true;
-                     }
-                  }
-
-                  if (this.composerResizeActive) {
-                     this.composerUpdateResize(cfg, cfg.defaultLabelComposition, scaled.x(), scaled.y());
-                     return true;
-                  }
-
-                  if (this.composerDragActive) {
-                     this.composerUpdateDrag(cfg, cfg.defaultLabelComposition, scaled.x(), scaled.y());
-                     return true;
-                  }
-               }
-            }
-
-            if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == 0) {
-               ModConfig cfg = WaypointsClient.getConfig();
-               boolean colorEditable = cfg != null && cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
-               if (!colorEditable && (this.stylistHsvDragSv || this.stylistHsvDragHue)) {
-                  this.stylistHsvDragSv = false;
-                  this.stylistHsvDragHue = false;
-                  return true;
-               }
-
-               if (this.stylistHsvDragSv) {
-                  this.stylistUpdateSv(scaled.x(), scaled.y());
-                  return true;
-               }
-
-               if (this.stylistHsvDragHue) {
-                  this.stylistUpdateHue(scaled.y());
-                  return true;
-               }
-            }
-
-            return this.runWithScrollableWidgetsDisabledIfOutside(
-               scaled.y(), () -> super.mouseDragged(scaled, dragX / this.screenScale, dragY / this.screenScale)
-            );
-         }
-      }
+      return SettingsComposerMouseController.mouseDragged(this, event, dragX, dragY, super::mouseDragged);
    }
 
    public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
-      double mx = mouseX / this.screenScale;
-      double my = mouseY / this.screenScale;
-      if (UiDropdown.handleGlobalScroll(mx, my, deltaY)) {
-         return true;
-      } else if (this.embeddedPresetLibraryHit(mx, my)) {
-         return this.embeddedPresetLibrary.mouseScrolled(mx, my, deltaX, deltaY);
-      } else if (!this.isSearchActive()
-         && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-         && UiInputUtil.isCtrlDown()
-         && this.composerCanvasInnerContains(mx, my)) {
-         float factor = (float)Math.pow(1.06, deltaY);
-         this.composerCanvasZoom = Mth.clamp(this.composerCanvasZoom * factor, 0.25F, 4.0F);
-         return true;
-      } else if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.isMouseOverStylistLeftPanel(mx, my)) {
-         int viewportH = this.stylistLeftScrollBottom - this.stylistLeftScrollTop;
-         int contentH = Math.max(0, this.stylistLeftScrollContentBottom - this.stylistLeftScrollTop);
-         double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
-         this.stylistLeftScroll = UiListViewport.scrollPixelsByWheel(this.stylistLeftScroll, deltaY, 12.0, maxScroll);
-         this.updateStylistLeftScrollPositions();
-         return true;
-      } else if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && this.isMouseOverComposerPropsPanel(mx, my)) {
-         int viewportH = Math.max(1, this.composerPropsScrollBottom - this.composerPropsScrollTop);
-         int contentH = Math.max(0, this.composerPropsScrollContentBottom - this.composerPropsScrollTop);
-         double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
-         this.composerPropsScroll = UiListViewport.scrollPixelsByWheel(this.composerPropsScroll, deltaY, 14.0, maxScroll);
-         this.updateComposerPropsScrollPositions();
-         return true;
-      } else {
-         if (!this.isSearchActive() && this.page == SettingsScreen.Page.TEMPLATES) {
-            boolean overTemplatesContent = mx >= this.panelLeft && mx <= this.panelRight && my >= this.contentTop && my <= this.contentBottom;
-            if (overTemplatesContent) {
-               this.closeTemplatesContextMenu();
-               if (this.templates.size() > this.templatesVisibleRows) {
-                  this.templatesScrollRow = UiListViewport.scrollRowByWheel(this.templatesScrollRow, deltaY, this.templates.size(), this.templatesVisibleRows);
-               }
-
-               return true;
-            }
-         }
-
-         if (this.contentMaxScroll > 0) {
-            int step = 12;
-            this.contentScroll = UiListViewport.clampPixelScroll(this.contentScroll - (int)Math.round(deltaY * step), this.contentMaxScroll);
-            this.applyContentScroll();
-            return true;
-         } else {
-            return super.mouseScrolled(mx, my, deltaX, deltaY);
-         }
-      }
+      return SettingsScrollHandler.mouseScrolled(this, mouseX, mouseY, deltaX, deltaY, super::mouseScrolled);
    }
 
    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-      if (this.showingEmbeddedPresetLibrary() && this.embeddedPresetLibrary != null && this.embeddedPresetLibrary.keyPressed(event)) {
-         return true;
-      }
-      if (this.handleComposerPresetRenameKey(event)) {
-         return true;
-      }
-      if (this.editingKeyMapping != null) {
-         return this.handleKeybindCaptureKey(event);
-      }
-      if (this.handleGlobalEscapeKey(event)) {
-         return true;
-      }
-      if (this.handleStylistEditBoxEnterKey(event)) {
-         return true;
-      }
-      if (this.handleSearchEnterKey(event)) {
-         return true;
-      }
-      if (this.handleComposerShortcutKey(event)) {
-         return true;
-      }
-      return super.keyPressed(event);
+      return SettingsKeyboardHandler.keyPressed(this, event, super::keyPressed);
    }
 
-   private boolean handleComposerPresetRenameKey(net.minecraft.client.input.KeyEvent event) {
-      if (!this.composerPresetRenameActive || event == null) {
-         return false;
-      }
-      if (event.key() == 257 || event.key() == 335) {
-         this.composerExitPresetRename(true);
-         return true;
-      }
-      if (event.key() == 256) {
-         this.composerExitPresetRename(false);
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleKeybindCaptureKey(net.minecraft.client.input.KeyEvent event) {
-      if (event != null && event.key() == 256) {
-         this.completeKeybindCapture(null);
-         return true;
-      }
-      InputConstants.Key key = WaypointsClient.resolveInputKey(event);
-      if (key != null) {
-         this.completeKeybindCapture(key);
-      }
-      return true;
-   }
-
-   private boolean handleGlobalEscapeKey(net.minecraft.client.input.KeyEvent event) {
-      if (event == null || event.key() != 256) {
-         return false;
-      }
-      if (this.templatesContextMenuOpen) {
-         this.closeTemplatesContextMenu();
-         return true;
-      }
-      if (UiDropdown.isAnyMenuOpen()) {
-         UiDropdown.closeAnyMenu();
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleStylistEditBoxEnterKey(net.minecraft.client.input.KeyEvent event) {
-      if (!this.isSearchActive()
-         && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-         && event != null
-         && (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)
-         && this.getFocused() instanceof EditBox box) {
-         box.setFocused(false);
-         this.setFocused(null);
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleSearchEnterKey(net.minecraft.client.input.KeyEvent event) {
-      if (this.isSearchActive() && event != null && event.key() == 257 && !this.cachedSearchResults.isEmpty()) {
-         this.openSearchResult(this.cachedSearchResults.get(0).entry());
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleComposerShortcutKey(net.minecraft.client.input.KeyEvent event) {
-      if (!this.composerShortcutContextActive(event)) {
-         return false;
-      }
-      ModConfig cfg = WaypointsClient.getConfig();
-      LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-      if (cfg == null || comp == null) {
-         return false;
-      }
-      if (this.handleComposerUndoRedoKey(event, cfg)) return true;
-      if (this.handleComposerEscapeKey(event)) return true;
-      if (this.handleComposerDeleteKey(event, cfg)) return true;
-      if (this.handleComposerTabKey(event, comp)) return true;
-      if (this.handleComposerSelectAllKey(event, comp)) return true;
-      if (this.handleComposerRotateKey(event, cfg, comp)) return true;
-      if (this.handleComposerLayerKey(event, cfg)) return true;
-      return this.handleComposerMoveKey(event, cfg, comp);
-   }
-
-   private boolean composerShortcutContextActive(net.minecraft.client.input.KeyEvent event) {
-      return !this.isSearchActive()
-         && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-         && event != null
-         && !(this.getFocused() instanceof EditBox)
-         && !(this.getFocused() instanceof AbstractSliderButton)
-         && !(this.getFocused() instanceof UiRangeSlider);
-   }
-
-   private boolean handleComposerUndoRedoKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg) {
-      if (UiInputUtil.isCtrlDown() && event.key() == 90) {
-         boolean changed = UiInputUtil.isShiftDown() ? this.composerRedo(cfg) : this.composerUndo(cfg);
-         if (changed) {
-            this.init();
-         }
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleComposerEscapeKey(net.minecraft.client.input.KeyEvent event) {
-      if (event.key() == 256 && this.composerContextMenuActive()) {
-         this.closeComposerContextMenu();
-         return true;
-      }
-      if (event.key() == 256 && !this.composerSelection.isEmpty()) {
-         this.composerSelectClear();
-         this.init();
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleComposerDeleteKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg) {
-      if ((event.key() == 261 || event.key() == 259) && !this.composerSelection.isEmpty()) {
-         for (String k : new ArrayList<>(this.composerSelection)) {
-            this.composerRemoveElement(cfg, k);
-         }
-         this.init();
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleComposerTabKey(net.minecraft.client.input.KeyEvent event, LabelComposition comp) {
-      if (event.key() != 258) {
-         return false;
-      }
-      List<String> kinds = this.composerKinds(comp);
-      if (kinds.isEmpty()) {
-         return false;
-      }
-      String primary = this.composerSelectionPrimary();
-      int idx = primary.isEmpty() ? -1 : kinds.indexOf(primary);
-      int dir = UiInputUtil.isShiftDown() ? -1 : 1;
-      int next = idx < 0 ? 0 : (idx + dir + kinds.size()) % kinds.size();
-      this.composerSelectSingle(kinds.get(next));
-      this.init();
-      return true;
-   }
-
-   private boolean handleComposerSelectAllKey(net.minecraft.client.input.KeyEvent event, LabelComposition comp) {
-      if (!UiInputUtil.isCtrlDown() || event.key() != 65) {
-         return false;
-      }
-      List<String> kinds = this.composerKinds(comp);
-      this.composerSelection.clear();
-      for (String k : kinds) {
-         this.composerSelection.add(k);
-      }
-      this.composerSelectedKind = this.composerSelection.isEmpty() ? "" : this.composerSelection.iterator().next();
-      this.init();
-      return true;
-   }
-
-   private boolean handleComposerRotateKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg, LabelComposition comp) {
-      if (!UiInputUtil.isCtrlDown() && event.key() == 82 && this.composerSelectionContains("shape") && comp.shape != null) {
-         this.composerMutatePreservingCenters(cfg, comp, () -> comp.shape.rotationDeg = ((comp.shape.rotationDeg + 90) % 360 + 360) % 360);
-         this.composerSave(cfg, comp);
-         this.init();
-         return true;
-      }
-      return false;
-   }
-
-   private boolean handleComposerLayerKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg) {
-      if (this.composerSelection.isEmpty()) {
-         return false;
-      }
-      boolean bracketLayerKey = !UiInputUtil.isCtrlDown() && (event.key() == 91 || event.key() == 93);
-      boolean ctrlArrowLayerKey = UiInputUtil.isCtrlDown() && (event.key() == 265 || event.key() == 264);
-      if (!bracketLayerKey && !ctrlArrowLayerKey) {
-         return false;
-      }
-      int dir = bracketLayerKey
-         ? (event.key() == 91 ? -1 : 1)
-         : (event.key() == 265 ? -1 : 1);
-      for (String k : new ArrayList<>(this.composerSelection)) {
-         this.composerMoveLayer(cfg, k, dir);
-      }
-      this.init();
-      return true;
-   }
-
-   private boolean handleComposerMoveKey(net.minecraft.client.input.KeyEvent event, ModConfig cfg, LabelComposition comp) {
-      if (UiInputUtil.isCtrlDown()) {
-         return false;
-      }
-      float worldStep = UiInputUtil.isShiftDown() ? 10.0F : 1.0F;
-      float dx = 0.0F;
-      float dy = 0.0F;
-      switch (event.key()) {
-         case 262:
-            dx = worldStep;
-            break;
-         case 263:
-            dx = -worldStep;
-            break;
-         case 264:
-            dy = worldStep;
-            break;
-         case 265:
-            dy = -worldStep;
-      }
-      if (cfg.labelStylistAlwaysCenterHorizontally) {
-         dx = 0.0F;
-      }
-      if (dx == 0.0F && dy == 0.0F) {
-         return false;
-      }
-      if (!this.composerSelection.isEmpty()) {
-         return this.moveSelectedComposerElements(cfg, comp, dx, dy);
-      }
-      comp.groupOffsetX += dx;
-      comp.groupOffsetY += dy;
-      if (cfg.labelStylistAlwaysCenterHorizontally) {
-         this.composerCenterAllElementKindsX(cfg, comp);
-      }
-      this.composerComputeElementRects(cfg, comp);
-      this.composerSave(cfg, comp);
-      return true;
-   }
-
-   private boolean moveSelectedComposerElements(ModConfig cfg, LabelComposition comp, float dx, float dy) {
-      this.composerComputeElementRects(cfg, comp);
-      float[] startX = new float[4];
-      float[] startY = new float[4];
-      for (String kind : this.composerSelection) {
-         int i = this.composerKindIndex(kind);
-         Object selected = this.composerElementForKind(comp, kind);
-         if (i >= 0 && selected != null) {
-            startX[i] = this.composerOffsetX(selected);
-            startY[i] = this.composerOffsetY(selected);
-         }
-      }
-      float[] clamped = this.composerClampGroupDelta(cfg, comp, startX, startY, dx, dy);
-      float cdx = clamped[0];
-      float cdy = clamped[1];
-      if (cdx == 0.0F && cdy == 0.0F) {
-         return true;
-      }
-      for (String kindx : this.composerSelection) {
-         Object selected = this.composerElementForKind(comp, kindx);
-         if (selected != null) {
-            this.composerSetOffsets(selected, this.composerOffsetX(selected) + cdx, this.composerOffsetY(selected) + cdy);
-         }
-      }
-      if (cfg.labelStylistAlwaysCenterHorizontally) {
-         this.composerCenterElementKindsIndividuallyX(cfg, comp, this.composerSelection);
-      }
-      this.composerComputeElementRects(cfg, comp);
-      this.composerSave(cfg, comp);
-      return true;
+   boolean moveSelectedComposerElements(ModConfig cfg, LabelComposition comp, float dx, float dy) {
+      return SettingsKeyboardHandler.moveSelectedComposerElements(this, cfg, comp, dx, dy);
    }
 
    @Override
    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
-      if (this.showingEmbeddedPresetLibrary() && this.embeddedPresetLibrary != null && this.embeddedPresetLibrary.charTyped(event)) {
+      if (SettingsPageRouter.showingEmbeddedPresetLibrary(this) && this.embeddedPresetLibrary != null && this.embeddedPresetLibrary.charTyped(event)) {
          return true;
       }
       return super.charTyped(event);
    }
 
    public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
-      if (this.editingKeyMapping != null) {
-         InputConstants.Key key = WaypointsClient.resolveInputKey(event);
-         if (key != null) {
-            this.completeKeybindCapture(key);
-            return true;
-         } else {
-            return true;
-         }
+      if (SettingsKeybindCaptureController.active(this)) {
+         return SettingsKeybindCaptureController.handleKeyReleased(this, event);
       } else {
          return super.keyReleased(event);
       }
@@ -2797,15 +575,15 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.deferredRefreshAtMs = 0L;
          this.init();
       } else {
-         if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !this.showingEmbeddedPresetLibrary()) {
-            this.stylistMaybeSavePreviewColor(false);
+         if (!this.isSearchActive() && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !SettingsPageRouter.showingEmbeddedPresetLibrary(this)) {
+            SettingsStylistPreviewColorController.maybeSavePreviewColor(this, false);
          }
       }
    }
 
    @Override
    public void onFilesDrop(List<Path> paths) {
-      if (this.showingEmbeddedPresetLibrary() && this.embeddedPresetLibrary != null) {
+      if (SettingsPageRouter.showingEmbeddedPresetLibrary(this) && this.embeddedPresetLibrary != null) {
          this.embeddedPresetLibrary.onFilesDrop(paths);
       }
    }
@@ -2814,20 +592,26 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.closeScreen();
    }
 
-   private void closeScreen() {
-      this.resetPointerCursor();
+   void closeScreen() {
+      SettingsSearchInteractionCoordinator.resetPointerCursor(this);
       ModConfig cfg = WaypointsClient.getConfig();
       if (this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-         && !this.showingEmbeddedPresetLibrary()
+         && !SettingsPageRouter.showingEmbeddedPresetLibrary(this)
          && cfg != null
          && cfg.defaultLabelComposition != null
          && cfg.labelStylistCenterWhenDone) {
-         if (this.composerCenterCompositionBounds(cfg, cfg.defaultLabelComposition, true, true)) {
-            this.composerSave(cfg, cfg.defaultLabelComposition);
+         if (SettingsComposerTransformModel.centerCompositionBounds(
+            cfg.defaultLabelComposition,
+            () -> this.composerLayout(cfg, cfg.defaultLabelComposition),
+            true,
+            true,
+            () -> SettingsComposerCanvasViewport.computeElementRects(this, cfg, cfg.defaultLabelComposition)
+         )) {
+            SettingsComposerChangeCoordinator.save(this, cfg, cfg.defaultLabelComposition);
          }
       }
       if (this.detachedStylistActive()) {
-         this.stylistMaybeSavePreviewColor(true);
+         SettingsStylistPreviewColorController.maybeSavePreviewColor(this, true);
          this.restoreDetachedStylistConfig();
          this.detachedStylistWaypoint = null;
       }
@@ -2839,7 +623,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       }
    }
 
-   private void toggleWindowedMode() {
+   void toggleWindowedMode() {
       this.animFromLeft = this.frameLeft;
       this.animFromTop = this.frameTop;
       this.animFromRight = this.frameRight;
@@ -2857,257 +641,59 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.secondaryTabIndicator.reset();
    }
 
-   private void resetCurrentPageToDefaults() {
-      if (this.minecraft != null) {
-         String pageLabel = this.page != null ? this.page.label : "current page";
-         ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
-            if (confirmed) {
-               WaypointsClient.resetConfigToDefaults();
-            }
-            SettingsScreen next = new SettingsScreen(this.parent);
-            next.page = this.page;
-            this.minecraft.setScreen(next);
-         }, Component.literal("Reset " + pageLabel + " settings to default?"), Component.literal("This cannot be undone."));
-         this.minecraft.setScreen(confirm);
-      }
+   void resetCurrentPageToDefaults() {
+      SettingsConfigActions.resetCurrentPageToDefaults(this.minecraft, this.parent, this.page);
    }
 
-   private boolean isSearchActive() {
-      return !SettingsSearchUtil.normalizeQuery(this.settingsSearchQuery).isEmpty();
+   boolean isSearchActive() {
+      return this.searchState.isActive();
    }
 
-   private static String normalizedSettingKey(SettingsScreen.Page page, String section, String label) {
-      return SettingsSearchUtil.settingKey(page != null ? page.label : "", section, label);
+   boolean matchesSearchRow(String label, String description) {
+      return SettingsSearchCoordinator.matchesRow(this, label, description);
    }
 
-   private boolean matchesSearchRow(String label, String description) {
-      if (!this.searchFilterMode || !this.isSearchActive()) {
-         return true;
-      } else if (!this.activeSearchResultKeys.isEmpty()) {
-         return this.activeSearchResultKeys.contains(normalizedSettingKey(this.searchBuildPage, this.currentSectionHeader, label));
-      } else {
-         SettingsSearchEntry entry = new SettingsSearchEntry(this.searchBuildPage, this.currentSectionHeader, label, description, 0);
-         String normalizedQuery = SettingsSearchUtil.normalizeText(this.settingsSearchQuery);
-         return normalizedQuery.isEmpty() ? true : this.searchScore(entry, normalizedQuery, normalizedQuery.split("\\s+")) > Integer.MIN_VALUE;
-      }
+   int flushSearchHeaders(int y) {
+      return SettingsSearchCoordinator.flushHeaders(this, y);
    }
 
-   private int flushSearchHeaders(int y) {
-      if (this.searchFilterMode && this.searchBuildPage != null) {
-         this.searchBuildPageHeaderAdded = true;
-         this.pendingSearchSectionHeader = null;
-         return y;
-      } else {
-         return y;
-      }
+   String currentSearchMetaLine() {
+      return SettingsSearchCoordinator.currentMetaLine(this);
    }
 
-   private String currentSearchMetaLine() {
-      if (this.searchFilterMode && this.page != null) {
-         String pageLabel = this.page.label;
-         String section = this.currentSectionHeader;
-         return section != null && !section.isBlank() && !section.equalsIgnoreCase(pageLabel) ? pageLabel + " / " + section : pageLabel;
-      } else {
-         return null;
-      }
+   void addSearchJumpTarget(String meta, String label, int x, int y, int width, int rowH) {
+      SettingsSearchCoordinator.addJumpTarget(this, meta, label, x, y, width, rowH);
    }
 
-   private int searchMetaLineHeight(String meta, int width) {
-      if (meta != null && !meta.isBlank() && this.font != null) {
-         int w = Math.max(1, width);
-         int lineH = 9;
-         int lineGap = 1;
-         List<FormattedCharSequence> metaLines = this.font.split(Component.literal(meta), w);
-         int metaCount = Math.max(1, metaLines.size());
-         return metaCount * lineH + Math.max(0, metaCount - 1) * lineGap + 3;
-      } else {
-         return 0;
-      }
+   int searchResultExtraGap() {
+      return SettingsSearchCoordinator.resultExtraGap(this);
    }
 
-   private int searchTitleOffset(String meta, int width) {
-      return 2 + this.searchMetaLineHeight(meta, width);
+   int resultCardX() {
+      return SettingsSearchCoordinator.resultCardX(this);
    }
 
-   private int searchResultExtraGap() {
-      return this.searchFilterMode ? 8 : 0;
+   int resultCardW() {
+      return SettingsSearchCoordinator.resultCardW(this);
    }
 
-   private int resultCardX() {
-      return this.panelLeft + 8;
+   boolean matchesJumpHighlight(String label) {
+      return SettingsSearchCoordinator.matchesJumpHighlight(this, label);
    }
 
-   private int resultCardW() {
-      return Math.max(1, this.panelRight - this.panelLeft - 16);
+   void onSearchQueryChanged(String query) {
+      SettingsSearchCoordinator.onQueryChanged(this, query);
    }
 
-   private boolean matchesJumpHighlight(String label) {
-      return this.jumpHighlightUntilMs > 0L && System.currentTimeMillis() <= this.jumpHighlightUntilMs
-         ? this.page == this.jumpHighlightPage
-            && normalizedSettingKey(this.page, this.currentSectionHeader, label)
-               .equals(normalizedSettingKey(this.jumpHighlightPage, this.jumpHighlightSection, this.jumpHighlightLabel))
-         : false;
+   void recordSearchEntry(String label, String description) {
+      SettingsSearchInteractionCoordinator.recordSearchEntry(this, label, description);
    }
 
-   private void onSearchQueryChanged(String query) {
-      String next = query != null ? query : "";
-      if (!next.equals(this.settingsSearchQuery)) {
-         boolean wasActive = this.isSearchActive();
-         boolean wasFocused = this.settingsSearchBox != null && this.settingsSearchBox.isFocused();
-         this.settingsSearchQuery = next;
-         boolean nowActive = this.isSearchActive();
-         if (!wasActive && nowActive) {
-            this.savedContentScrollBeforeSearch = this.contentScroll;
-            this.contentScroll = 0;
-         } else if (wasActive && nowActive) {
-            this.contentScroll = 0;
-         } else if (wasActive) {
-            this.contentScroll = this.savedContentScrollBeforeSearch;
-         }
-
-         this.init();
-         if (wasFocused && this.settingsSearchBox != null) {
-            this.settingsSearchBox.setFocused(true);
-            this.settingsSearchBox.setCursorPosition(this.settingsSearchBox.getValue().length());
-            this.settingsSearchBox.setHighlightPos(this.settingsSearchBox.getCursorPosition());
-         }
-      }
+   void refreshPage() {
+      this.init();
    }
 
-   private void recordSearchEntry(String label, String description) {
-      if (this.searchIndexingMode && this.searchIndexPage != null) {
-         String cleanLabel = label != null ? label.trim() : "";
-         String cleanDescription = description != null ? description.trim() : "";
-         if (!cleanLabel.isEmpty() || !cleanDescription.isEmpty()) {
-            SettingsSearchAction action = this.searchIndexPage == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-               ? SettingsSearchAction.OPEN_LABEL_STYLIST
-               : SettingsSearchAction.JUMP;
-            String keywords = action == SettingsSearchAction.OPEN_LABEL_STYLIST
-               ? "label stylist labels composer composition style appearance text icon distance shape background outline shadow scale fade height preview preset"
-               : "";
-            keywords = (keywords
-               + " "
-               + SettingsSearchUtil.inferredKeywords(
-                  this.searchIndexPage != null ? this.searchIndexPage.label : "",
-                  this.searchIndexSection,
-                  cleanLabel,
-                  cleanDescription
-               )).trim();
-            this.searchEntries
-               .add(
-                  new SettingsSearchEntry(
-                     this.searchIndexPage, this.searchIndexSection, cleanLabel, cleanDescription, this.searchEntries.size(), action, keywords
-                  )
-               );
-         }
-      }
-   }
-
-   private void recordSyntheticSearchEntry(
-      SettingsScreen.Page page, String section, String label, String description, String keywords, SettingsSearchAction action
-   ) {
-      if (page != null && label != null && !label.isBlank()) {
-         this.searchEntries.add(new SettingsSearchEntry(page, section, label, description, this.searchEntries.size(), action, keywords));
-      }
-   }
-
-   private void addSyntheticSearchEntries() {
-      this.recordSyntheticSearchEntry(
-         SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST,
-         "Waypoint Presets",
-         "Open Waypoint Presets",
-         "Opens preset management for label appearance presets, sharing, creating, editing, visibility, and reordering.",
-         "label labels stylist composer composition global default style appearance preset editor menu text icon distance shape background outline shadow scale fade height preview color waypoint",
-         SettingsSearchAction.OPEN_LABEL_STYLIST
-      );
-      this.recordSyntheticSearchEntry(
-         SettingsScreen.Page.KEYBINDS,
-         "Extras",
-         "Toggle Sneak Options",
-         "Opens advanced Toggle Sneak settings: Sneak cancel behavior, HUD indicator, and the Toggle Sneak keybind.",
-         "toggle sneak options menu configure config improvements advanced keybind overrides cancel release crawling crawl indicator hotbar persistent hud",
-         SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-      );
-      this.recordSyntheticSearchEntry(
-         SettingsScreen.Page.KEYBINDS,
-         "Toggle Sneak Improvements",
-         "Sneak Keybind Overrides",
-         "Open Toggle Sneak options to make the normal Sneak key cancel Toggle Sneak when released.",
-         "toggle sneak normal key shift cancel release keybind overrides tap disable",
-         SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-      );
-      this.recordSyntheticSearchEntry(
-         SettingsScreen.Page.KEYBINDS,
-         "Toggle Sneak Improvements",
-         "Toggle Sneak Indicator",
-         "Open Toggle Sneak options to control the persistent indicator above the hotbar.",
-         "toggle sneak indicator hud hotbar crawl crawling always persistent enabled message",
-         SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-      );
-      this.recordSyntheticSearchEntry(
-         SettingsScreen.Page.KEYBINDS,
-         "Toggle Sneak Improvements",
-         "Toggle Sneak Keybind",
-         "Open Toggle Sneak options to rebind the key used to toggle sneak on or off.",
-         "toggle sneak key keybind bind rebind controls shortcut",
-         SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-      );
-      this.recordSyntheticSearchEntry(
-         SettingsScreen.Page.IMPORT,
-         "Waypoints",
-         "Save or Send Waypoints",
-         "Open Import / Export to export waypoint data to a file or clipboard so you can back it up or send it to someone.",
-         "save saved saving send share export backup copy copied clipboard file download transfer give upload waypoint waypoints data",
-         SettingsSearchAction.OPEN_IMPORT_EXPORT
-      );
-      this.recordSyntheticSearchEntry(
-         SettingsScreen.Page.IMPORT,
-         "Waypoints",
-         "Receive or Load Waypoints",
-         "Open Import / Export to import waypoint data from a file, clipboard, another world, or Xaero's Minimap.",
-         "receive received load loaded open import restore bring copy paste clipboard file upload transfer move migrate world xaero waypoint waypoints data",
-         SettingsSearchAction.OPEN_IMPORT_EXPORT
-      );
-      this.recordSyntheticSearchEntry(
-         SettingsScreen.Page.IMPORT,
-         "Settings",
-         "Save or Share Settings",
-         "Open Import / Export to save settings, defaults, pinned icons, and Waypoint Presets to a .wsettings file.",
-         "save saved saving send share export backup copy file download transfer settings defaults pinned icons presets config configuration",
-         SettingsSearchAction.OPEN_IMPORT_EXPORT
-      );
-      this.recordSyntheticSearchEntry(
-         SettingsScreen.Page.IMPORT,
-         "Settings",
-         "Load or Restore Settings",
-         "Open Import / Export to load settings, defaults, pinned icons, and Waypoint Presets from a .wsettings file.",
-         "load loaded receive import restore open backup file upload settings defaults pinned icons presets config configuration",
-         SettingsSearchAction.OPEN_IMPORT_EXPORT
-      );
-   }
-
-   private List<SettingsSearchEntry> buildSettingsSearchIndexSnapshot(int startY, int btnH, int rowGap) {
-      SettingsScreen.Page previousPage = this.page;
-      boolean previousIndexingMode = this.searchIndexingMode;
-      SettingsScreen.Page previousIndexPage = this.searchIndexPage;
-      String previousIndexSection = this.searchIndexSection;
-      this.searchIndexingMode = true;
-
-      for (SettingsSidebarEntry entry : sidebarEntries()) {
-         this.page = entry.page;
-         this.searchIndexPage = entry.page;
-         this.searchIndexSection = entry.page.label;
-         this.currentSectionHeader = entry.page.label;
-         this.buildPageRows(startY, btnH, rowGap);
-      }
-
-      this.addSyntheticSearchEntries();
-      List<SettingsSearchEntry> snapshot = List.copyOf(this.searchEntries);
-      this.searchEntries.clear();
-      this.searchIndexingMode = previousIndexingMode;
-      this.searchIndexPage = previousIndexPage;
-      this.searchIndexSection = previousIndexSection;
-      this.page = previousPage;
+   void clearSearchIndexBuildArtifacts() {
       this.clearWidgets();
       this.tooltips.clear();
       this.floatingTooltip = null;
@@ -3122,2007 +708,143 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.tabStripRows.clear();
       this.secondaryTabStripRows.clear();
       this.contentCards.clear();
-      this.searchJumpTargets.clear();
+      this.searchState.clearJumpTargets();
       this.rowActionTargets.clear();
       this.stylistLeftScrollWidgets.clear();
       this.stylistLeftScrollBaseYByWidget.clear();
       this.stylistLeftScrollDesiredVisible.clear();
       this.stylistLeftScrollDesiredActive.clear();
-      return snapshot;
    }
 
-   private int searchScore(SettingsSearchEntry entry, String normalizedQuery, String[] tokens) {
-      if (entry == null) {
-         return Integer.MIN_VALUE;
-      }
-      return SettingsSearchUtil.score(
-         entry.label(),
-         entry.description(),
-         entry.section(),
-         entry.page() != null ? entry.page().label : "",
-         entry.keywords(),
-         entry.action() == SettingsSearchAction.JUMP,
-         entry.ordinal(),
-         normalizedQuery,
-         tokens
-      );
+   List<SettingsSearchResult> currentSearchResults() {
+      return this.searchState.currentResults();
    }
 
-   private List<SettingsSearchResult> currentSearchResults() {
-      String normalizedQuery = SettingsSearchUtil.normalizeText(this.settingsSearchQuery);
-      if (normalizedQuery.isEmpty()) {
-         this.cachedSearchResults = List.of();
-         return this.cachedSearchResults;
-      } else {
-         String[] tokens = normalizedQuery.split("\\s+");
-         List<SettingsSearchResult> results = new ArrayList<>();
-
-         for (SettingsSearchEntry entry : this.searchEntries) {
-            int score = this.searchScore(entry, normalizedQuery, tokens);
-            if (score > Integer.MIN_VALUE) {
-               results.add(new SettingsSearchResult(entry, score));
-            }
-         }
-
-         results.sort(
-            Comparator.comparingInt(SettingsSearchResult::score)
-               .reversed()
-               .thenComparing(r -> r.entry().label(), String.CASE_INSENSITIVE_ORDER)
-               .thenComparingInt(r -> r.entry().ordinal())
-         );
-         this.cachedSearchResults = List.copyOf(results);
-         return this.cachedSearchResults;
-      }
+   void renderJumpHighlight(GuiGraphics guiGraphics) {
+      SettingsSearchInteractionCoordinator.renderJumpHighlight(this, guiGraphics);
    }
 
-   private void openSearchResult(SettingsSearchEntry entry) {
-      if (entry != null && entry.page() != null) {
-         if (entry.action() == SettingsSearchAction.OPEN_LABEL_STYLIST) {
-            this.clearSearchAndOpenPage(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST);
-         } else if (entry.action() == SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS) {
-            this.openToggleSneakOptionsFromSearch();
-         } else if (entry.action() == SettingsSearchAction.OPEN_IMPORT_EXPORT) {
-            this.clearSearchAndOpenPage(SettingsScreen.Page.IMPORT);
-         } else {
-            this.page = entry.page();
-            this.jumpHighlightPage = entry.page();
-            this.jumpHighlightSection = entry.section();
-            this.jumpHighlightLabel = entry.label();
-            this.jumpHighlightUntilMs = System.currentTimeMillis() + 1000L;
-            this.settingsSearchQuery = "";
-            this.contentScroll = 0;
-            this.init();
-         }
-      }
-   }
-
-   private void clearSearchState() {
-      this.settingsSearchQuery = "";
-      this.searchJumpTargets.clear();
-      this.activeSearchResultKeys.clear();
-      this.cachedSearchResults = List.of();
-   }
-
-   private void openToggleSneakOptionsFromSearch() {
-      this.clearSearchState();
-      this.contentScroll = 0;
-      this.page = SettingsScreen.Page.HOPLITE_EXTRAS;
-      if (this.minecraft != null) {
-         this.minecraft.setScreen(new ToggleSneakConfigScreen(this));
-      }
-   }
-
-   private void clearSearchAndOpenPage(SettingsScreen.Page targetPage) {
-      if (targetPage != null) {
-         this.clearSearchState();
-         this.contentScroll = 0;
-         if (targetPage == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
-            this.forceComposerStylist = false;
-         }
-         this.page = targetPage;
-         String primarySig = stripSignature(this.tabStripRows);
-         String secondarySig = stripSignature(this.secondaryTabStripRows);
-         this.init();
-         if (!primarySig.equals(stripSignature(this.tabStripRows))) {
-            this.primaryTabIndicator.reset();
-         }
-
-         if (!secondarySig.equals(stripSignature(this.secondaryTabStripRows))) {
-            this.secondaryTabIndicator.reset();
-         }
-      }
-   }
-
-   private SettingsSearchJumpTarget findSearchJumpTargetAt(int mouseX, int mouseY) {
-      for (SettingsSearchJumpTarget target : this.searchJumpTargets) {
-         int yy = target.y() - this.contentScroll;
-         if (yy + target.h() >= this.contentTop
-            && yy <= this.contentBottom
-            && mouseX >= target.x()
-            && mouseX <= target.x() + target.w()
-            && mouseY >= yy
-            && mouseY <= yy + target.h()) {
-            return target;
-         }
-      }
-
-      return null;
-   }
-
-   private SettingsSearchJumpTarget findSearchJumpTargetForRow(RowText row) {
-      if (row == null) {
-         return null;
-      } else {
-         for (SettingsSearchJumpTarget target : this.searchJumpTargets) {
-            if (target.page() == this.page
-               && target.x() == row.x
-               && target.label().equals(row.label)
-               && target.y() >= row.y
-               && target.y() <= row.y + Math.max(1, row.boxHeight)) {
-               return target;
-            }
-         }
-
-         return null;
-      }
-   }
-
-   private void renderJumpHighlight(GuiGraphics guiGraphics) {
-      if (this.jumpHighlightUntilMs > 0L && this.jumpHighlightBaseX >= 0 && this.jumpHighlightBaseY >= 0) {
-         long remaining = this.jumpHighlightUntilMs - System.currentTimeMillis();
-         if (remaining <= 0L) {
-            this.jumpHighlightUntilMs = 0L;
-            this.jumpHighlightBaseX = -1;
-            this.jumpHighlightBaseY = -1;
-         } else {
-            int y = this.jumpHighlightBaseY - this.contentScroll;
-            if (y + this.jumpHighlightH >= this.contentTop && y <= this.contentBottom) {
-               float t = Mth.clamp((float)remaining / 1000.0F, 0.0F, 1.0F);
-               int alpha = Mth.clamp(Math.round(255.0F * t), 0, 255);
-               UiRenderUtil.renderThickOutline(guiGraphics, this.jumpHighlightBaseX, y, this.jumpHighlightW, this.jumpHighlightH, alpha << 24 | 16777215, 2);
-            }
-         }
-      }
-   }
-
-   private void renderSearchBoxChrome(GuiGraphics guiGraphics) {
-      if (this.settingsSearchBox != null) {
-         if (this.settingsSearchBox instanceof OffsetEditBox box && box.glassyChrome) {
-            return;
-         }
-         int x = this.settingsSearchBox.getX() - 4;
-         int y = this.settingsSearchBox.getY() - 2;
-         int w = this.settingsSearchBox.getWidth() + 8;
-         int h = this.settingsSearchBox.getHeight() + 4;
-         boolean active = this.settingsSearchBox.isFocused() || this.isSearchActive();
-         guiGraphics.fill(x, y, x + w, y + h, active ? 0x70101010 : 0x58101010);
-         guiGraphics.renderOutline(x, y, w, h, active ? -11756801 : 822083583);
-      }
-   }
-
-   private void scheduleDeferredRefresh() {
+   void scheduleDeferredRefresh() {
       this.deferredRefreshAtMs = System.currentTimeMillis() + 140L;
    }
 
-   private void beginKeybindCapture(KeyMapping mapping) {
-      if (mapping != null) {
-         KeyMapping previous = this.editingKeyMapping;
-         this.setFocused(null);
-         if (this.settingsSearchBox != null) {
-            this.settingsSearchBox.setFocused(false);
-         }
+   void resetNavigationIndicators() {
+      this.sidebarIndicator.reset();
+      this.primaryTabIndicator.reset();
+      this.secondaryTabIndicator.reset();
+   }
 
-         this.editingKeyMapping = mapping;
-         this.editingKeybindPage = this.page;
-         this.updateKeybindButton(previous);
-         this.updateKeybindButton(mapping);
+   void openSpecialLabelStylist(HopliteAppearanceScreen.Kind kind) {
+      if (this.minecraft != null) {
+         this.minecraft.setScreen(SettingsScreen.specialLabelStylist(this, kind));
       }
    }
 
-   private void cancelKeybindCapture(boolean refreshButton) {
-      KeyMapping previous = this.editingKeyMapping;
-      this.editingKeyMapping = null;
-      this.editingKeybindPage = null;
-      if (refreshButton) {
-         this.updateKeybindButton(previous);
+   void openChildScreen(Screen screen) {
+      if (this.minecraft != null && screen != null) {
+         this.minecraft.setScreen(screen);
       }
    }
 
-   private void completeKeybindCapture(InputConstants.Key key) {
-      KeyMapping mapping = this.editingKeyMapping;
-      if (mapping != null) {
-         WaypointsClient.rebindKeyMapping(mapping, key);
-         this.cancelKeybindCapture(true);
-      }
+   int panelLeft() {
+      return this.panelLeft;
    }
 
-   private void updateKeybindButton(KeyMapping mapping) {
-      if (mapping != null) {
-         UiButton button = this.keybindButtons.get(mapping);
-         if (button != null) {
-            button.setMessage(this.keybindButtonLabel(mapping));
-         }
-      }
+   int panelRight() {
+      return this.panelRight;
    }
 
-   private Component keybindButtonLabel(KeyMapping mapping) {
-      return (Component)(mapping != null && mapping == this.editingKeyMapping
-         ? Component.literal("> Press key <")
-         : WaypointsClient.getKeybindDisplayLabel(mapping));
+   int panelWidth() {
+      return this.panelWidth;
    }
 
-   private SettingsHeader findClickableHeaderAt(int mouseX, int mouseY) {
-      for (SettingsHeader header : this.headers) {
-         if (header.targetPage() != null) {
-            int yy = header.y - this.contentScroll;
-            if (yy >= this.contentTop && yy <= this.contentBottom) {
-               int x = this.panelLeft + 14;
-               int w = this.font.width(header.text());
-               int h = 9;
-               if (mouseX >= x && mouseX <= x + w && mouseY >= yy && mouseY <= yy + h) {
-                  return header;
-               }
-            }
-         }
-      }
-
-      return null;
+   int contentBottom() {
+      return this.contentBottom;
    }
 
-   private RowActionTarget findRowActionTargetAt(int mouseX, int mouseY) {
-      for (RowActionTarget target : this.rowActionTargets) {
-         int yy = target.y() - this.contentScroll;
-         if (yy + target.h() >= this.contentTop
-            && yy <= this.contentBottom
-            && mouseX >= target.x()
-            && mouseX <= target.x() + target.w()
-            && mouseY >= yy
-            && mouseY <= yy + target.h()) {
-            return target;
-         }
-      }
-
-      return null;
+   Font screenFont() {
+      return this.font;
    }
 
-   private void updatePointerCursor(int mouseX, int mouseY) {
-      if (this.minecraft != null && this.minecraft.getWindow() != null) {
-         long windowHandle = this.minecraft.getWindow().handle();
-         boolean useHand = this.findClickableHeaderAt(mouseX, mouseY) != null
-            || this.findSearchJumpTargetAt(mouseX, mouseY) != null
-            || this.findRowActionTargetAt(mouseX, mouseY) != null;
-         if (useHand) {
-            if (handCursorHandle == 0L) {
-               handCursorHandle = GLFW.glfwCreateStandardCursor(221188);
-            }
-
-            if (handCursorHandle != 0L) {
-               GLFW.glfwSetCursor(windowHandle, handCursorHandle);
-            }
-         } else {
-            this.resetPointerCursor();
-         }
-      }
+   Minecraft minecraftClient() {
+      return this.minecraft;
    }
 
-   private void resetPointerCursor() {
-      if (this.minecraft != null && this.minecraft.getWindow() != null) {
-         long windowHandle = this.minecraft.getWindow().handle();
-         if (arrowCursorHandle == 0L) {
-            arrowCursorHandle = GLFW.glfwCreateStandardCursor(221185);
-         }
-
-         GLFW.glfwSetCursor(windowHandle, arrowCursorHandle);
-      }
+   void addSettingsWidget(AbstractWidget widget) {
+      this.addRenderableWidget(widget);
    }
 
-   private void buildPageContent(int startY, int btnH, int rowGap) {
-      if (!this.searchIndexingMode && this.isSearchActive()) {
-         this.buildSearchResultsPage(startY, btnH, rowGap);
-      } else {
-         if (this.pageUsesCards(this.page)) {
-            startY += 6;
-         }
-         this.buildPageRows(startY, btnH, rowGap);
-      }
+   void clearSettingsWidgets() {
+      this.clearWidgets();
    }
 
-   private boolean showingEmbeddedPresetLibrary() {
-      return !this.searchIndexingMode
-         && !this.isSearchActive()
-         && !this.detachedStylistActive()
-         && !this.specialStylistActive()
-         && this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-         && !this.forceComposerStylist;
+   void setSearchPageAndSection(SettingsScreen.Page page, String section) {
+      this.page = page;
+      this.currentSectionHeader = section;
    }
 
-   private boolean stylistOpenAnimationActive() {
-      return UiAnimations.enabled() && this.stylistOpenAnimStartMs > 0L && System.currentTimeMillis() - this.stylistOpenAnimStartMs < STYLIST_OPEN_ANIM_DURATION_MS;
+   void setSearchRowTextAllowed(boolean allowed) {
+      this.searchRowTextAllowed = allowed;
    }
 
-   private float stylistOpenAnimationProgress() {
-      if (this.stylistOpenAnimStartMs <= 0L) {
-         return 1.0F;
-      }
-      float t = Mth.clamp((System.currentTimeMillis() - this.stylistOpenAnimStartMs) / (float)STYLIST_OPEN_ANIM_DURATION_MS, 0.0F, 1.0F);
-      return 1.0F - (float)Math.pow(1.0F - t, 3.0F);
+   void addRowActionTarget(RowActionTarget target) {
+      this.rowActionTargets.add(target);
    }
 
-   private void pushStylistOpenAnimationPose(GuiGraphics g, float t) {
-      float settle = Mth.clamp(t, 0.0F, 1.0F);
-      float overshoot = (float)Math.sin(settle * Math.PI) * 0.018F;
-      float scale = 0.935F + 0.065F * settle + overshoot;
-      float cx = this.panelLeft + this.panelWidth / 2.0F;
-      float cy = (this.contentTop + this.contentBottom) / 2.0F;
-      g.pose().pushMatrix();
-      g.pose().translate(cx, cy);
-      g.pose().scale(scale, scale);
-      g.pose().translate(-cx, -cy);
+   void setJumpHighlightBounds(int x, int y, int w, int h) {
+      this.jumpHighlightBaseX = x;
+      this.jumpHighlightBaseY = y;
+      this.jumpHighlightW = w;
+      this.jumpHighlightH = h;
    }
 
-   private void renderStylistOpenAnimationBackdrop(GuiGraphics g, float t) {
-      int x0 = this.panelLeft;
-      int y0 = this.contentTop;
-      int x1 = this.panelRight;
-      int y1 = this.contentBottom;
-      int cx = (x0 + x1) / 2;
-      int cy = (y0 + y1) / 2;
-      float frameT = 1.0F - (float)Math.pow(1.0F - Math.min(1.0F, t * 1.15F), 3.0F);
-      int halfW = Math.round((x1 - x0) * (0.30F + 0.22F * frameT));
-      int halfH = Math.round((y1 - y0) * (0.26F + 0.26F * frameT));
-      int fx0 = Math.max(x0 + 10, cx - halfW);
-      int fx1 = Math.min(x1 - 10, cx + halfW);
-      int fy0 = Math.max(y0 + 10, cy - halfH);
-      int fy1 = Math.min(y1 - 10, cy + halfH);
-      int pulse = Math.round((1.0F - t) * 78.0F);
-      int border = (Math.max(24, pulse) << 24) | 0x4CAEFF;
-      g.renderOutline(fx0, fy0, Math.max(1, fx1 - fx0), Math.max(1, fy1 - fy0), border);
-      if (pulse > 20) {
-         g.renderOutline(fx0 - 2, fy0 - 2, Math.max(1, fx1 - fx0 + 4), Math.max(1, fy1 - fy0 + 4), (Math.min(52, pulse) << 24) | 0x4CAEFF);
-      }
+   void confirmResetAllSettings() {
+      SettingsConfigActions.resetAllSettings(this.minecraft, this.parent, this.page);
    }
 
-   private void renderStylistOpenAnimationForeground(GuiGraphics g, float t) {
-      int x0 = this.panelLeft;
-      int y0 = this.contentTop;
-      int x1 = this.panelRight;
-      int y1 = this.contentBottom;
-      int flashAlpha = Math.round((1.0F - t) * 54.0F);
-      if (flashAlpha > 0) {
-         int inset = Math.round(5.0F + 8.0F * t);
-         int w = Math.max(1, x1 - x0 - inset * 2);
-         int h = Math.max(1, y1 - y0 - inset * 2);
-         g.renderOutline(x0 + inset, y0 + inset, w, h, (flashAlpha << 24) | 0x9DCCFF);
-         int innerAlpha = Math.max(0, flashAlpha - 28);
-         if (innerAlpha > 0) {
-            g.renderOutline(x0 + inset + 4, y0 + inset + 4, Math.max(1, w - 8), Math.max(1, h - 8), (innerAlpha << 24) | 0x4CAEFF);
-         }
-      }
+   void updatePointerCursor(int mouseX, int mouseY) {
+      SettingsSearchInteractionCoordinator.updatePointerCursor(this, mouseX, mouseY);
    }
 
-   private boolean embeddedPresetLibraryHit(double x, double y) {
-      if (!this.showingEmbeddedPresetLibrary() || this.embeddedPresetLibrary == null) {
-         return false;
-      }
-      if (this.embeddedPresetLibrary.hasOpenModal()) {
-         return x >= this.frameLeft && x <= this.frameRight && y >= this.frameTop && y <= this.frameBottom;
-      }
-      return x >= this.panelLeft && x <= this.panelRight && y >= this.contentTop && y <= this.contentBottom;
+   boolean embeddedPresetLibraryHit(double x, double y) {
+      return SettingsPageRouter.embeddedPresetLibraryHit(this, x, y);
    }
 
-   private void buildEmbeddedPresetLibraryPage(int startY, int btnH, int rowGap) {
-      int x = this.panelLeft + 8;
-      int y = startY;
-      int w = Math.max(320, this.panelWidth - 16);
-      int h = Math.max(260, this.contentBottom - y);
-      this.embeddedPresetLibrary = new PresetLibraryScreen(this, true);
-      this.embeddedPresetLibrary.initEmbedded(x, y, w, h, this.frameLeft, this.frameTop, Math.max(1, this.frameRight - this.frameLeft), Math.max(1, this.frameBottom - this.frameTop));
-   }
-
-   private void buildPageRows(int startY, int btnH, int rowGap) {
-      this.currentSectionHeader = this.page != null ? this.page.label : null;
-      switch (this.page) {
-         case GENERAL:
-            this.buildGeneralPage(startY, btnH, rowGap);
-            break;
-         case KEYBINDS:
-            this.buildKeybindsPage(startY, btnH, rowGap);
-            break;
-         case WAYPOINTS_LABEL_STYLIST:
-            if (this.showingEmbeddedPresetLibrary()) {
-               this.buildEmbeddedPresetLibraryPage(startY, btnH, rowGap);
-            } else {
-               this.buildWaypointLabelStylistPage(startY, btnH, rowGap);
-            }
-            break;
-         case DEFAULTS:
-         case WAYPOINTS:
-         case DEFAULTS_SINGLE:
-         case DEFAULTS_CLUMP:
-         case DEFAULTS_GROUP:
-            this.buildDefaultsUnifiedPage(startY, btnH, rowGap);
-            break;
-         case QUICK_SETTINGS:
-            this.buildQuickControlsPage(startY, btnH, rowGap);
-            break;
-         case TEMPLATES:
-            this.buildTemplatesEmbeddedPage(startY, btnH, rowGap);
-            break;
-         case HOPLITE:
-            this.buildHoplitePage(startY, btnH, rowGap);
-            break;
-         case HOPLITE_EXTRAS:
-            this.buildHopliteExtrasPage(startY, btnH, rowGap);
-            break;
-         case IMPORT:
-            this.buildImportPage(startY, btnH, rowGap);
-            break;
-      }
-   }
-
-   private void buildGeneralPage(int startY, int btnH, int rowGap) {
-      int y = this.addHeader(startY, "General");
-      ModConfig cfg = WaypointsClient.getConfig();
-      y += 6;
-      y = this.addZoomWithFovRow(y, btnH, rowGap, cfg);
-      y = this.addDeathWaypointsRow(y, btnH, rowGap, cfg);
-      y += 6;
-      y = this.addSortOrderRow(y, btnH, rowGap, cfg);
-      y += 10;
-      y = this.addGeneralUiRows(y, btnH, rowGap, cfg);
-      y += 10;
-      y = this.addGeneralDefaultsRows(y, btnH, rowGap, cfg);
-      y += 10;
-      this.addGeneralAdvancedRows(y, btnH, rowGap, cfg);
-   }
-
-   private int addZoomWithFovRow(int y, int btnH, int rowGap, ModConfig cfg) {
-      String zoomLabel = Component.translatable("wwaypoints.setting.zoom_with_fov").getString();
-      String zoomDesc = Component.translatable("wwaypoints.setting.zoom_with_fov.tip").getString();
-      return this.addToggleRow(y, btnH, rowGap, zoomLabel, zoomDesc, () -> cfg.ignoreFov, v -> {
-         cfg.ignoreFov = v;
-         if (cfg.ignoreFov) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc != null && mc.options != null) {
-               cfg.ignoreFovBaselineDeg = ((Integer)mc.options.fov().get()).intValue();
-            }
-         }
-         WaypointsClient.saveConfig();
-      }, true);
-   }
-
-   private int addDeathWaypointsRow(int y, int btnH, int rowGap, ModConfig cfg) {
-      return this.addToggleRowWithButton(
-         y, btnH, rowGap, "Death waypoints", "Create a temporary waypoint at your death location.", () -> cfg.deathWaypoints, v -> {
-            boolean prev = cfg.deathWaypoints;
-            cfg.deathWaypoints = v;
-            WaypointsClient.saveConfig();
-            if (prev != v) {
-               WaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
-            }
-         }, true, "Configure", () -> {
-            if (this.minecraft != null) {
-               this.minecraft.setScreen(SettingsScreen.specialLabelStylist(this, HopliteAppearanceScreen.Kind.DEATH));
-            }
-         }
+   int currentBuiltContentBottom(int floorY) {
+      return SettingsContentLayout.currentBuiltBottom(
+         floorY, this.rowTexts, this.headers, this.children(), this.fixedWidgets, row -> row.boxHeight
       );
    }
 
-   private int addSortOrderRow(int y, int btnH, int rowGap, ModConfig cfg) {
-      UiDropdown<ModConfig.WaypointMenuSortOrder> sortOrder = new UiDropdown<>(
-         0,
-         0,
-         10,
-         btnH,
-         List.of(ModConfig.WaypointMenuSortOrder.PROXIMITY, ModConfig.WaypointMenuSortOrder.ALPHABETICAL, ModConfig.WaypointMenuSortOrder.CUSTOM),
-         cfg.waypointMenuSortOrder != null ? cfg.waypointMenuSortOrder : ModConfig.WaypointMenuSortOrder.PROXIMITY,
-         v -> switch (v) {
-            case PROXIMITY -> "Proximity";
-            case ALPHABETICAL -> "Alphabetical";
-            case CUSTOM -> "Custom";
-         },
-         v -> {
-            cfg.waypointMenuSortOrder = v;
-            WaypointsClient.saveConfig();
-         }
-      );
-      return this.addSettingRow(y, btnH, rowGap, "Sort order", "Applies on new waypoints and when opening the Waypoints menu.", sortOrder);
-   }
-
-   private int addGeneralUiRows(int y, int btnH, int rowGap, ModConfig cfg) {
-      y = this.addHeader(y, "UI");
-      y = this.addToggleRow(
-         y,
-         btnH,
-         rowGap,
-         "Ignore Minecraft GUI scale",
-         "When ON, waypoint-related menus use the configured UI scale instead.",
-         () -> cfg.ignoreMinecraftGuiScale,
-         v -> {
-            cfg.ignoreMinecraftGuiScale = v;
-            WaypointsClient.saveConfig();
-            this.scheduleDeferredRefresh();
-         },
-         true
-      );
-      AbstractSliderButton menuScaleSlider = new RangedFloatSlider(0, 0, 10, btnH, () -> cfg.waypointMenuGuiScale, v -> {
-         cfg.waypointMenuGuiScale = v;
-         WaypointsClient.saveConfig();
-      }, 1.0F, 5.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%d", Math.round(v))), 2.0F);
-      menuScaleSlider.active = cfg.ignoreMinecraftGuiScale;
-      y = this.addSettingRow(
-         y,
-         btnH,
-         rowGap,
-         "Scale",
-         cfg.ignoreMinecraftGuiScale ? "Only used when Ignore Minecraft GUI scale is ON." : "Disabled: enable Ignore Minecraft GUI scale.",
-         menuScaleSlider
-      );
-      y += 6;
-      AbstractSliderButton darkness = new PercentSlider(0, 0, 10, btnH, () -> cfg.menuBackgroundDarknessPercent, v -> {
-         cfg.menuBackgroundDarknessPercent = UiConfigValues.percent(v);
-         WaypointsClient.saveConfig();
-      }, v -> Component.literal(v + "%"), 50);
-      y = this.addSettingRow(y, btnH, rowGap, "Menu background darkness", "How dark the backdrop around menus is.", darkness);
-      return this.addAnimationsRow(y, btnH, rowGap, cfg);
-   }
-
-   private int addAnimationsRow(int y, int btnH, int rowGap, ModConfig cfg) {
-      UiDropdown<ModConfig.UiAnimationMode> animations = new UiDropdown<>(
-         0,
-         0,
-         10,
-         btnH,
-         List.of(ModConfig.UiAnimationMode.ALL, ModConfig.UiAnimationMode.REDUCED, ModConfig.UiAnimationMode.NONE),
-         cfg.uiAnimationMode != null ? cfg.uiAnimationMode : ModConfig.UiAnimationMode.ALL,
-         v -> switch (v) {
-            case ALL -> "All";
-            case REDUCED -> "Reduced";
-            case NONE -> "None";
-         },
-         v -> {
-            cfg.uiAnimationMode = v != null ? v : ModConfig.UiAnimationMode.ALL;
-            WaypointsClient.saveConfig();
-            this.sidebarIndicator.reset();
-            this.primaryTabIndicator.reset();
-            this.secondaryTabIndicator.reset();
-         }
-      );
-      return this.addSettingRow(y, btnH, rowGap, "Animations", "All enables full UI motion. Reduced stays non-disruptive and avoids motion that slows you down. None snaps UI changes.", animations);
-   }
-
-   private int addGeneralDefaultsRows(int y, int btnH, int rowGap, ModConfig cfg) {
-      if (cfg.defaultsMode != ModConfig.DefaultsMode.UNIFIED) {
-         cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
-         cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
-         cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
-         WaypointsClient.saveConfig();
-      }
-      return this.buildDefaultsCompactSection(y, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, false);
-   }
-
-   private int addGeneralAdvancedRows(int y, int btnH, int rowGap, ModConfig cfg) {
-      y = this.addHeader(y, "Advanced");
-      return this.addToggleRow(
-         y,
-         btnH,
-         rowGap,
-         "Target ignores foliage",
-         "When ON, sneak targeting ignores short/tall grass, flowers, etc.",
-         () -> cfg.targetIgnoresFoliage == null || cfg.targetIgnoresFoliage,
-         v -> {
-            cfg.targetIgnoresFoliage = v;
-            WaypointsClient.saveConfig();
-         },
-         true
-      );
-   }
-
-   private void buildSearchResultsPage(int startY, int btnH, int rowGap) {
-      List<SettingsSearchResult> results = this.currentSearchResults();
-      int y = startY + 2;
-      this.searchJumpTargets.clear();
-      this.activeSearchResultKeys.clear();
-      SettingsScreen.Page previousPage = this.page;
-      boolean previousSearchFilterMode = this.searchFilterMode;
-      SettingsScreen.Page previousSearchBuildPage = this.searchBuildPage;
-      boolean previousSearchBuildPageHeaderAdded = this.searchBuildPageHeaderAdded;
-      String previousPendingSearchSectionHeader = this.pendingSearchSectionHeader;
-      String previousCurrentSectionHeader = this.currentSectionHeader;
-      LinkedHashSet<SettingsScreen.Page> searchPages = new LinkedHashSet<>();
-      String normalizedQuery = SettingsSearchUtil.normalizeText(this.settingsSearchQuery);
-      int directLimit = normalizedQuery.length() <= 1 ? 5 : 8;
-      int actionLimit = normalizedQuery.length() <= 1 ? 2 : 4;
-      int actionCount = 0;
-      int directCount = 0;
-
-      this.searchFilterMode = true;
-      y = this.addSearchSummary(y, results.size(), normalizedQuery, btnH, rowGap);
-
-      for (SettingsSearchResult result : results) {
-         SettingsSearchEntry entry = result.entry();
-         if (entry.action() != SettingsSearchAction.JUMP) {
-            if (actionCount < actionLimit) {
-               y = this.addSearchActionResult(y, result, btnH, rowGap);
-               actionCount++;
-            }
-         } else if (directCount < directLimit) {
-            this.activeSearchResultKeys.add(normalizedSettingKey(entry.page(), entry.section(), entry.label()));
-            if (entry.page() != null) {
-               searchPages.add(entry.page());
-            }
-            directCount++;
-         }
-      }
-
-      for (SettingsScreen.Page searchPage : searchPages) {
-         this.page = searchPage;
-         this.searchBuildPage = searchPage;
-         this.searchBuildPageHeaderAdded = false;
-         this.pendingSearchSectionHeader = searchPage.label;
-         this.currentSectionHeader = searchPage.label;
-         int before = this.currentBuiltContentBottom(startY);
-         this.buildPageRows(y, btnH, rowGap);
-         y = this.currentBuiltContentBottom(startY);
-         if (y > before) {
-            y += 4;
-         }
-      }
-
-      this.searchFilterMode = previousSearchFilterMode;
-      this.searchBuildPage = previousSearchBuildPage;
-      this.searchBuildPageHeaderAdded = previousSearchBuildPageHeaderAdded;
-      this.pendingSearchSectionHeader = previousPendingSearchSectionHeader;
-      this.currentSectionHeader = previousCurrentSectionHeader;
-      this.page = previousPage;
-      this.activeSearchResultKeys.clear();
-      if (results.isEmpty()) {
-         this.searchRowTextAllowed = true;
-         this.addRowText(y, "No matches", "Try a narrower or different query.", this.panelLeft + 20, this.panelWidth - 40, btnH);
-         this.searchRowTextAllowed = false;
-      }
-   }
-
-   private int addSearchSummary(int y, int resultCount, String normalizedQuery, int rowH, int rowGap) {
-      String label = resultCount == 1 ? "1 search result" : resultCount + " search results";
-      String description = normalizedQuery != null && !normalizedQuery.isBlank()
-         ? "Best matches for \"" + normalizedQuery + "\". Menu results open the right settings screen; direct results can be edited here."
-         : "Type to search settings, nested menus, and Waypoint Preset options.";
-      this.page = SettingsScreen.Page.GENERAL;
-      this.currentSectionHeader = "Search";
-      this.searchRowTextAllowed = true;
-      int extra = this.addRowText(y, label, description, this.panelLeft + 20, Math.max(1, this.panelWidth - 40), rowH);
-      this.searchRowTextAllowed = false;
-      return y + rowH + extra + rowGap + this.searchResultExtraGap();
-   }
-
-   private int addSearchActionResult(int y, SettingsSearchResult result, int rowH, int rowGap) {
-      SettingsSearchEntry entry = result != null ? result.entry() : null;
-      if (entry == null) {
-         return y;
-      }
-
-      int pad = 20;
-      int innerX = this.panelLeft + pad;
-      int innerW = Math.max(1, this.panelWidth - pad * 2);
-      String buttonText = this.searchActionButtonLabel(entry.action());
-      int buttonW = Math.max(96, Math.min(150, (this.font != null ? this.font.width(buttonText) : 60) + 34));
-      int gap = 18;
-      int labelW = Math.max(120, innerW - buttonW - gap);
-      int buttonX = innerX + labelW + gap;
-      this.page = entry.page();
-      this.currentSectionHeader = entry.section();
-      this.searchRowTextAllowed = true;
-      String description = entry.description();
-      int extra = this.addRowText(y, entry.label(), description, innerX, labelW, rowH, () -> this.openSearchResult(entry));
-      this.searchRowTextAllowed = false;
-      int rowHeight = rowH + extra;
-      UiButton open = new UiButton(buttonX, y + Math.max(0, (rowHeight - rowH) / 2), buttonW, rowH, Component.literal(buttonText), () -> this.openSearchResult(entry));
-      this.addRenderableWidget(open);
-      this.rowActionTargets.add(new RowActionTarget(this.resultCardX(), y - 6, this.resultCardW(), rowHeight + 10, () -> this.openSearchResult(entry)));
-      return y + rowHeight + rowGap + this.searchResultExtraGap();
-   }
-
-   private String searchActionButtonLabel(SettingsSearchAction action) {
-      return action == SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS ? "Open Options" : "Open Menu";
-   }
-
-   private int currentBuiltContentBottom(int floorY) {
-      int maxY = floorY;
-
-      for (RowText row : this.rowTexts) {
-         maxY = Math.max(maxY, row.y + this.rowTextRenderHeight(row));
-      }
-
-      for (SettingsHeader header : this.headers) {
-         maxY = Math.max(maxY, header.y + 9 + 2);
-      }
-
-      for (GuiEventListener child : this.children()) {
-         if (child instanceof AbstractWidget widget && !this.fixedWidgets.contains(widget)) {
-            maxY = Math.max(maxY, widget.getY() + widget.getHeight());
-         }
-      }
-
-      return maxY;
-   }
-
-   private void resetThisPage() {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null) {
-         ModConfig defaults = ConfigStorage.createDefaultConfig();
-         boolean prevDeathWaypoints = cfg.deathWaypoints;
-         switch (this.page) {
-            case GENERAL:
-               cfg.deathWaypoints = defaults.deathWaypoints;
-               cfg.deathWaypointAppearance = defaults.deathWaypointAppearance;
-               cfg.deathWaypointDeleteOnArrivalDefault = defaults.deathWaypointDeleteOnArrivalDefault;
-               cfg.targetIgnoresFoliage = defaults.targetIgnoresFoliage;
-               cfg.waypointRenderMode = defaults.waypointRenderMode;
-               cfg.ignoreFov = defaults.ignoreFov;
-               cfg.ignoreFovBaselineDeg = defaults.ignoreFovBaselineDeg;
-               cfg.ignoreMinecraftGuiScale = defaults.ignoreMinecraftGuiScale;
-               cfg.waypointMenuGuiScale = defaults.waypointMenuGuiScale;
-               cfg.menuBackgroundDarknessPercent = defaults.menuBackgroundDarknessPercent;
-               cfg.hideWaypointsDistanceThreshold = defaults.hideWaypointsDistanceThreshold;
-               cfg.waypointMenuSortOrder = defaults.waypointMenuSortOrder;
-               break;
-            case KEYBINDS:
-               cfg.hideWaypointsDistanceThreshold = defaults.hideWaypointsDistanceThreshold;
-               break;
-            case WAYPOINTS_LABEL_STYLIST:
-               this.resetStylistDefaults(cfg, defaults);
-            case DEFAULTS:
-            case TEMPLATES:
-            case IMPORT:
-            default:
-               break;
-            case DEFAULTS_SINGLE:
-               cfg.singleWaypointDefaults = defaults.singleWaypointDefaults;
-               cfg.labelEyeOffset = defaults.labelEyeOffset;
-               cfg.labelFadeOutRange = defaults.labelFadeOutRange;
-               cfg.labelFadeStartBlocks = defaults.labelFadeStartBlocks;
-               cfg.labelFadeEndBlocks = defaults.labelFadeEndBlocks;
-               break;
-            case DEFAULTS_CLUMP:
-               cfg.clumpDefaults = defaults.clumpDefaults;
-               cfg.clumpEditDefault = defaults.clumpEditDefault;
-               cfg.labelEyeOffset = defaults.labelEyeOffset;
-               cfg.labelFadeOutRange = defaults.labelFadeOutRange;
-               cfg.labelFadeStartBlocks = defaults.labelFadeStartBlocks;
-               cfg.labelFadeEndBlocks = defaults.labelFadeEndBlocks;
-               break;
-            case DEFAULTS_GROUP:
-               cfg.groupDefaults = defaults.groupDefaults;
-               cfg.groupCollapseDistance = defaults.groupCollapseDistance;
-               break;
-            case QUICK_SETTINGS:
-               cfg.perWaypointEditor = defaults.perWaypointEditor;
-               break;
-            case HOPLITE:
-               cfg.hopliteEnabled = defaults.hopliteEnabled;
-               cfg.hopliteAutoSupplyDropWaypoints = defaults.hopliteAutoSupplyDropWaypoints;
-               cfg.hopliteAutoPickCreatesWaypoint = defaults.hopliteAutoPickCreatesWaypoint;
-               cfg.hopliteSupplyDropAppearance = defaults.hopliteSupplyDropAppearance;
-               cfg.hopliteAutoPickAppearance = defaults.hopliteAutoPickAppearance;
-               break;
-            case HOPLITE_EXTRAS:
-               cfg.toggleSneakImprovements = defaults.toggleSneakImprovements;
-               cfg.sneakKeybindOverrides = defaults.sneakKeybindOverrides;
-               cfg.crawlToggleSneakIndicator = defaults.crawlToggleSneakIndicator;
-               cfg.toggleSneakIndicatorMode = defaults.toggleSneakIndicatorMode;
-               cfg.signGuiPopup = defaults.signGuiPopup;
-               cfg.showHiddenPotionEffectsOnHud = defaults.showHiddenPotionEffectsOnHud;
-         }
-
-         ConfigStorage.sanitize(cfg);
-         if (this.page == SettingsScreen.Page.GENERAL && prevDeathWaypoints != cfg.deathWaypoints) {
-            WaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(cfg.deathWaypoints);
-         }
-      }
-   }
-
-   private void buildKeybindsPage(int startY, int btnH, int rowGap) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null) {
-         int y = this.addHeader(startY, "wWaypoints");
-         y = this.addKeybindRow(
-            y, btnH, rowGap, "Create waypoint", "Creates a waypoint at your target or current position.", WaypointsClient.getCreateWaypointKey()
-         );
-         y = this.addKeybindRow(y, btnH, rowGap, "Open waypoint menu", "Opens the waypoint list/menu.", WaypointsClient.getOpenWaypointMenuKey());
-         y = this.addKeybindRow(y, btnH, rowGap, "Open settings", "Opens wWaypoints settings.", WaypointsClient.getOpenWaypointSettingsKey());
-         y = this.addKeybindRow(y, btnH, rowGap, "Clear unlocked", "Prompts to clear unlocked waypoints.", WaypointsClient.getClearUnlockedKey());
-         y += 10;
-         y = this.addHeader(y, "Hide Waypoints");
-         y = this.addKeybindRow(y, btnH, rowGap, "Keybind", "Toggles the hide-threshold filter for waypoints.", WaypointsClient.getHideWaypointsKey());
-         AbstractSliderButton hideThreshold = new RangedIntSlider(0, 0, 10, btnH, () -> Math.max(0, cfg.hideWaypointsDistanceThreshold), v -> {
-            cfg.hideWaypointsDistanceThreshold = Math.max(0, Math.min(100000, v));
-            WaypointsClient.saveConfig();
-         }, 0, 1000, 1, v -> Component.literal(Integer.toString(Math.max(0, v))), 0);
-         y = this.addSettingRow(
-            y, btnH, rowGap, "Threshold", "Used by the Hide Waypoints keybind: while active, hide items farther than this (0 = hide all).", hideThreshold
-         );
-         y += 10;
-         y = this.addHeaderLink(y, "Extras", SettingsScreen.Page.HOPLITE_EXTRAS);
-         y = this.addKeybindRow(y, btnH, rowGap, "Toggle Sneak", "Toggles sneak on or off.", WaypointsClient.getToggleSneakKey(), () -> {
-            if (this.minecraft != null) {
-               this.minecraft.setScreen(new ToggleSneakConfigScreen(this));
-            }
-         });
-         y = this.addKeybindRow(y, btnH, rowGap, "Sign GUI popup", "Toggles the Sign GUI popup feature on or off.", WaypointsClient.getSignGuiPopupToggleKey());
-      }
-   }
-
-   private void buildDefaultsLandingPage(int startY, int btnH, int rowGap) {
-      int y = this.addHeader(startY, "Defaults");
-      this.addRowText(y, "Select a Defaults page in the sidebar", "Defaults affect newly created items.", this.panelLeft + 14, this.panelWidth - 28, btnH);
-   }
-
-   private void buildDefaultsUnifiedPage(int startY, int btnH, int rowGap) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg == null) return;
-      if (cfg.defaultsMode != ModConfig.DefaultsMode.UNIFIED) {
-         cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
-         cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
-         cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
-         WaypointsClient.saveConfig();
-      }
-      this.buildDefaultsCompactSection(startY, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, true);
-   }
-
-   private int buildDefaultsCompactSection(int y, int btnH, int rowGap, String title, ModConfig.TypeDefaults d, boolean showClumpEdit) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg == null || d == null) return y;
-      y = this.addHeader(y, title);
-      y = this.addSettingRow(y, btnH, rowGap, "Default Label Preset", "Preset applied to newly created items.", defaultLabelPresetDropdown(d, btnH));
-      ModConfig.DefaultColorRule crValue = d.colorRule != null && d.colorRule != ModConfig.DefaultColorRule.INHERIT ? d.colorRule : ModConfig.DefaultColorRule.RANDOM;
-      UiDropdown<ModConfig.DefaultColorRule> colorRule = new UiDropdown<>(
-         0, 0, 10, btnH,
-         List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM),
-         crValue,
-         v -> v == ModConfig.DefaultColorRule.FIXED ? "Fixed" : "Random",
-         v -> {
-            d.colorRule = v == ModConfig.DefaultColorRule.FIXED ? ModConfig.DefaultColorRule.FIXED : ModConfig.DefaultColorRule.RANDOM;
-            saveDefaultsAndMirrorIfUnified(d);
-            this.minecraft.setScreen(reopenCurrentPage());
-         }
-      );
-      y = this.addSettingRow(y, btnH, rowGap, "Color rule", "How colors are chosen for new items.", colorRule);
-      if (crValue == ModConfig.DefaultColorRule.FIXED) {
-         Runnable openPicker = () -> {
-            if (this.minecraft != null) {
-               this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
-                  d.fixedColorRgb = rgb;
-                  saveDefaultsAndMirrorIfUnified(d);
-               }));
-            }
-         };
-         int rowPad = 14;
-         int innerX = this.panelLeft + rowPad;
-         int innerW = Math.max(1, this.panelWidth - rowPad * 2);
-         int controlW = Math.min(this.controlWidthForRows(), innerW);
-         int gap = 12;
-         boolean stackControl = innerW < controlW + gap + 160;
-         int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-         int controlX = innerX + labelW + gap;
-         if (controlX + controlW > this.panelRight - rowPad) {
-            controlX = this.panelRight - rowPad - controlW;
-            labelW = Math.max(0, controlX - innerX - gap);
-         }
-         if (stackControl) {
-            labelW = innerW;
-            controlX = innerX;
-         }
-         int sw = Math.min(btnH, 18);
-         int pickW = Math.max(60, controlW - sw - 6);
-         String hex = String.format(Locale.ROOT, "#%06X", d.fixedColorRgb & 16777215);
-         int extra = this.addRowText(y, "Fixed color", "Pick a fixed color for new items.", innerX, labelW, btnH);
-         int controlY = stackControl ? y + btnH + extra + 4 : y;
-         UiButton pick = new UiButton(controlX, controlY, pickW, btnH, Component.literal(hex), openPicker);
-         ColorSwatchButton swatch = new ColorSwatchButton(controlX + controlW - sw, controlY + (btnH - sw) / 2, sw, () -> d.fixedColorRgb, openPicker);
-         this.addRenderableWidget(pick);
-         this.addRenderableWidget(swatch);
-         y += (stackControl ? controlY + btnH - y : btnH + extra) + rowGap;
-      }
-      if (showClumpEdit && title.equals("Clumps")) {
-         y = this.addToggleRow(y, btnH, rowGap, "Edit clumps by default", "When ON, clumps open in the clump editor by default.", () -> cfg.clumpEditDefault, v -> {
-            cfg.clumpEditDefault = v;
-            WaypointsClient.saveConfig();
-         }, true);
-      }
-      boolean blockEnabled = true;
-      y = this.addToggleRow(y, btnH, rowGap, "Block through walls", "Only affects block rendering.", () -> d.blockThroughWalls, v -> {
-         d.blockThroughWalls = v;
-         saveDefaultsAndMirrorIfUnified(d);
-      }, blockEnabled);
-      int globalOutlineOpacity = cfg.outlineOpacityPercent;
-      int globalFillOpacity = cfg.fillOpacityPercent;
-      DefaultPercentSlider outlineOpacity = new DefaultPercentSlider(0, 0, 10, btnH, () -> d.outlineOpacityPercent, () -> globalOutlineOpacity, v -> {
-         d.outlineOpacityPercent = v;
-         saveDefaultsAndMirrorIfUnified(d);
-      }, v -> Component.literal(v + "%"));
-      outlineOpacity.active = blockEnabled;
-      y = this.addSettingRow(y, btnH, rowGap, "Outline opacity", null, outlineOpacity);
-      DefaultPercentSlider fillOpacity = new DefaultPercentSlider(0, 0, 10, btnH, () -> d.fillOpacityPercent, () -> globalFillOpacity, v -> {
-         d.fillOpacityPercent = v;
-         saveDefaultsAndMirrorIfUnified(d);
-      }, v -> Component.literal(v + "%"));
-      fillOpacity.active = blockEnabled;
-      y = this.addSettingRow(y, btnH, rowGap, "Fill opacity", null, fillOpacity);
-      DefaultRangedFloatSlider outlineThickness = new DefaultRangedFloatSlider(0, 0, 10, btnH, () -> d.outlineThickness, v -> {
-         d.outlineThickness = v;
-         saveDefaultsAndMirrorIfUnified(d);
-      }, 0.0F, 10.0F, 0.5F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), 2.0F);
-      outlineThickness.active = blockEnabled;
-      y = this.addSettingRow(y, btnH, rowGap, "Outline thickness", null, outlineThickness);
-      if ("Groups".equals(title)) {
-         AbstractSliderButton groupCollapseDistanceSlider = new RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
-            cfg.groupCollapseDistance = v;
-            WaypointsClient.saveConfig();
-         }, 8.0F, 128.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f", v)), 32.0F);
-         y = this.addSettingRow(y, btnH, rowGap, "Collapse Distance", "Beyond this distance, group members collapse into the group label.", groupCollapseDistanceSlider);
-      }
-      return y;
-   }
-
-   private UiDropdown<DefaultLabelPresetChoice> defaultLabelPresetDropdown(ModConfig.TypeDefaults d, int rowH) {
-      LabelPresetStore.ensureLoaded();
-      List<LabelPreset> presets = LabelPresetStore.visiblePresets();
-      if (LabelPresetStore.repairDefaultPresetId(d, LabelPresetStore.defaultPresetId(), false)) {
-         saveDefaultsAndMirrorIfUnified(d);
-      }
-      LabelPreset selected = d.defaultLabelPresetId != null && !d.defaultLabelPresetId.isBlank() ? LabelPresetStore.findById(d.defaultLabelPresetId) : null;
-      if (selected == null) {
-         selected = LabelPresetStore.defaultPreset();
-      }
-      ArrayList<DefaultLabelPresetChoice> choices = new ArrayList<>();
-      DefaultLabelPresetChoice selectedChoice = null;
-      for (LabelPreset preset : presets) {
-         DefaultLabelPresetChoice choice = new DefaultLabelPresetChoice(preset, false);
-         choices.add(choice);
-         if (selected != null && selected.id != null && selected.id.equals(choice.id())) {
-            selectedChoice = choice;
-         }
-      }
-      DefaultLabelPresetChoice hiddenChoice = new DefaultLabelPresetChoice(selected != null ? selected : LabelPresetStore.defaultPreset(), true);
-      choices.add(hiddenChoice);
-      if (d.hiddenLabel) {
-         selectedChoice = hiddenChoice;
-      } else if (selectedChoice == null && !choices.isEmpty()) {
-         selectedChoice = choices.get(0);
-      }
-      return new UiDropdown<>(0, 0, 10, rowH, choices, selectedChoice, choice -> {
-         if (choice == null) return "Icon";
-         if (choice.hiddenLabel) return "Label Off";
-         return LabelPresetStore.displayName(choice.preset);
-      }, choice -> {
-         DefaultLabelPresetChoice nextChoice = choice != null ? choice : (choices.isEmpty() ? null : choices.get(0));
-         if (nextChoice != null && nextChoice.hiddenLabel) {
-            LabelPreset fallback = nextChoice.preset != null ? nextChoice.preset : LabelPresetStore.defaultPreset();
-            d.defaultLabelPresetId = fallback != null ? fallback.id : "";
-            d.hiddenLabel = true;
-         } else {
-            LabelPreset next = nextChoice != null && nextChoice.preset != null ? nextChoice.preset : LabelPresetStore.defaultPreset();
-            d.defaultLabelPresetId = next != null ? next.id : "";
-            d.hiddenLabel = false;
-         }
-         saveDefaultsAndMirrorIfUnified(d);
-      });
-   }
-
-   private void saveDefaultsAndMirrorIfUnified(ModConfig.TypeDefaults changed) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null) {
-         cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
-         cfg.singleWaypointDefaults.copyFrom(changed);
-         cfg.clumpDefaults.copyFrom(changed);
-         cfg.groupDefaults.copyFrom(changed);
-      }
-      WaypointsClient.saveConfig();
-   }
-
-   private ModConfig.TypeDefaults defaultsFor(DefaultsKind kind) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg == null) {
-         return new ModConfig.TypeDefaults();
-      } else {
-         return switch (kind) {
-            case SINGLE -> cfg.singleWaypointDefaults;
-            case CLUMP -> cfg.clumpDefaults;
-            case GROUP -> cfg.groupDefaults;
-         };
-      }
-   }
-
-   private void buildDefaultsTypePage(int startY, int btnH, int rowGap, DefaultsKind kind) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      ModConfig.TypeDefaults d = this.defaultsFor(kind);
-
-      String title = "Defaults: " + switch (kind) {
-         case SINGLE -> "Single";
-         case CLUMP -> "Clumps";
-         case GROUP -> "Groups";
-      };
-      int y = this.addHeader(startY, title);
-      if (kind == DefaultsKind.GROUP) {
-         this.buildGroupDefaultsTypeRows(y, btnH, rowGap, cfg, d);
-      } else {
-         Waypoint.DisplayMode dmValue = d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH;
-         if (dmValue == Waypoint.DisplayMode.HIDDEN) {
-            dmValue = Waypoint.DisplayMode.BOTH;
-         }
-
-         boolean labelEnabled = dmValue.includesLabel();
-         boolean blockEnabled = dmValue.includesBlock();
-         UiDropdown<Waypoint.DisplayMode> displayMode = new UiDropdown<>(
-            0, 0, 10, btnH, List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY), dmValue, v -> {
-               return switch (v) {
-                  case BOTH -> "Block + Label";
-                  case LABEL_ONLY -> "Label only";
-                  case BLOCK_ONLY -> "Block only";
-                  case HIDDEN -> "Hidden";
-               };
-            }, v -> {
-               d.displayMode = v == Waypoint.DisplayMode.HIDDEN ? Waypoint.DisplayMode.BOTH : v;
-               if (v != null && v.includesLabel() && (d.labelType == null || d.labelType == Waypoint.LabelType.NONE)) {
-                  d.labelType = Waypoint.LabelType.INITIAL;
-               }
-
-               WaypointsClient.saveConfig();
-               this.init();
-            }
-         );
-         y += 10;
-         y = this.addHeader(y, "Properties");
-         y = this.addSettingRow(y, btnH, rowGap, "Display mode", "How new items render in-world.", displayMode);
-         ModConfig.DefaultColorRule crValuex = d.colorRule != null ? d.colorRule : ModConfig.DefaultColorRule.RANDOM;
-         if (crValuex == ModConfig.DefaultColorRule.INHERIT) {
-            crValuex = ModConfig.DefaultColorRule.FIXED;
-         }
-
-         UiDropdown<ModConfig.DefaultColorRule> colorRulex = new UiDropdown<>(
-            0, 0, 10, btnH, List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM), crValuex, v -> {
-               return switch (v) {
-                  case FIXED -> "Fixed";
-                  case RANDOM -> "Random";
-                  case INHERIT -> "Fixed";
-               };
-            }, v -> {
-               d.colorRule = v == ModConfig.DefaultColorRule.INHERIT ? ModConfig.DefaultColorRule.FIXED : v;
-               WaypointsClient.saveConfig();
-               this.init();
-            }
-         );
-         y = this.addSettingRow(y, btnH, rowGap, "Color rule", "How colors are chosen for new items.", colorRulex);
-         if (crValuex == ModConfig.DefaultColorRule.FIXED) {
-            y = this.addDefaultsFixedColorRow(y, btnH, rowGap, d, "Fixed color", "Pick a fixed color for new items.", "Pick the fixed color for new items.");
-         }
-
-         if (kind == DefaultsKind.CLUMP && cfg != null) {
-            y = this.addToggleRow(
-               y, btnH, rowGap, "Edit clumps by default", "When ON, clumps open in the clump editor by default.", () -> cfg.clumpEditDefault, v -> {
-                  cfg.clumpEditDefault = v;
-                  WaypointsClient.saveConfig();
-               }, true
-            );
-         }
-
-         y = this.addItemDefaultsLabelRows(y, btnH, rowGap, kind, cfg, d, labelEnabled);
-         this.addItemDefaultsBlockRows(y, btnH, rowGap, cfg, d, blockEnabled);
-      }
-   }
-
-   private int addItemDefaultsLabelRows(
-      int y, int btnH, int rowGap, DefaultsKind kind, ModConfig cfg, ModConfig.TypeDefaults d, boolean labelEnabled
-   ) {
-      y += 10;
-      y = this.addHeader(y, "Label");
-      Waypoint.LabelType stylistLabelType = cfg != null && cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE
-         ? cfg.defaultLabelType
-         : Waypoint.LabelType.INITIAL;
-      y = this.addToggleRow(
-         y,
-         btnH,
-         rowGap,
-         "Override label stylist",
-         labelEnabled ? "When OFF, uses Label stylist for label composition." : "Disabled: Display mode does not include labels.",
-         () -> d.overrideLabelStylist,
-         v -> {
-            d.overrideLabelStylist = v;
-            if (v && (d.labelType == null || d.labelType == Waypoint.LabelType.NONE)) {
-               d.labelType = stylistLabelType;
-            }
-            WaypointsClient.saveConfig();
-            this.scheduleDeferredRefresh();
-         },
-         labelEnabled
-      );
-      if (labelEnabled && d.overrideLabelStylist) {
-         Waypoint.LabelType ltValue = d.labelType != null && d.labelType != Waypoint.LabelType.NONE ? d.labelType : Waypoint.LabelType.INITIAL;
-         UiDropdown<Waypoint.LabelType> labelType = new UiDropdown<>(
-            0, 0, 10, btnH, List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL), ltValue, v -> {
-               return switch (v) {
-                  case TEXT -> "Text";
-                  case ICON -> "Icon";
-                  case INITIAL -> "Initial";
-                  case STYLIST -> "Stylist";
-                  case NONE -> "None";
-               };
-            }, v -> {
-               d.labelType = v;
-               WaypointsClient.saveConfig();
-            }
-         );
-         y = this.addSettingRow(y, btnH, rowGap, "Label type", "Only used when Display mode includes labels.", labelType);
-         if ((kind == DefaultsKind.SINGLE || kind == DefaultsKind.CLUMP) && cfg != null) {
-            y = this.addItemDefaultsLabelOverrideRows(y, btnH, rowGap, cfg, d);
-         }
-      }
-      return y;
-   }
-
-   private int addItemDefaultsLabelOverrideRows(int y, int btnH, int rowGap, ModConfig cfg, ModConfig.TypeDefaults d) {
-      float globalLabelHeight = cfg.labelEyeOffset;
-      AbstractSliderButton labelHeight = new DefaultRangedFloatSlider(0, 0, 10, btnH, () -> d.labelEyeOffset, v -> {
-         if (v != null && !(Math.abs(v - globalLabelHeight) < 0.01F)) {
-            d.labelEyeOffset = v;
-         } else {
-            d.labelEyeOffset = null;
-         }
-         WaypointsClient.saveConfig();
-      }, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), globalLabelHeight);
-      y = this.addSettingRow(y, btnH, rowGap, "Label height", "Overrides the global Label height for this type.", labelHeight);
-      float rawGlobalFadeStart = cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F;
-      float rawGlobalFadeEnd = cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F;
-      float globalFadeStart = Math.max(rawGlobalFadeStart, rawGlobalFadeEnd);
-      float globalFadeEnd = Math.min(rawGlobalFadeStart, rawGlobalFadeEnd);
-      UiRangeSlider labelFade = new UiRangeSlider(
-         0,
-         0,
-         10,
-         btnH,
-         0.0F,
-         10.0F,
-         0.1F,
-         2.0F,
-         () -> d.labelFadeStartBlocks != null ? d.labelFadeStartBlocks : globalFadeStart,
-         () -> d.labelFadeEndBlocks != null ? d.labelFadeEndBlocks : globalFadeEnd,
-         (start, end) -> {
-            boolean matchesDefault = Math.abs(start - globalFadeStart) < 0.05F && Math.abs(end - globalFadeEnd) < 0.05F;
-            if (matchesDefault) {
-               d.labelFadeStartBlocks = null;
-               d.labelFadeEndBlocks = null;
-            } else {
-               d.labelFadeStartBlocks = start;
-               d.labelFadeEndBlocks = end;
-            }
-            WaypointsClient.saveConfig();
-         },
-         () -> {
-            float start = d.labelFadeStartBlocks != null ? d.labelFadeStartBlocks : globalFadeStart;
-            float end = d.labelFadeEndBlocks != null ? d.labelFadeEndBlocks : globalFadeEnd;
-            return Component.literal(String.format(Locale.ROOT, "Start %.1f  End %.1f", start, end));
-         },
-         () -> globalFadeStart,
-         () -> globalFadeEnd
-      );
-      return this.addSettingRow(y, btnH, rowGap, "Label fade range", "Fade labels when close (blocks). Set where fade starts and ends.", labelFade);
-   }
-
-   private int addItemDefaultsBlockRows(int y, int btnH, int rowGap, ModConfig cfg, ModConfig.TypeDefaults d, boolean blockEnabled) {
-      y += 10;
-      y = this.addHeader(y, "Block");
-      y = this.addToggleRow(
-         y,
-         btnH,
-         rowGap,
-         "Block through walls",
-         blockEnabled ? "Only affects block rendering." : "Disabled: Display mode does not include blocks.",
-         () -> d.blockThroughWalls,
-         v -> {
-            d.blockThroughWalls = v;
-            WaypointsClient.saveConfig();
-         },
-         blockEnabled
-      );
-      int globalOutlineOpacity = cfg != null ? cfg.outlineOpacityPercent : 100;
-      int globalFillOpacity = cfg != null ? cfg.fillOpacityPercent : 10;
-      DefaultPercentSlider outlineOpacity = new DefaultPercentSlider(
-         0, 0, 10, btnH, () -> d.outlineOpacityPercent, () -> globalOutlineOpacity, v -> {
-            d.outlineOpacityPercent = v;
-            WaypointsClient.saveConfig();
-         }, v -> Component.literal(v + "%")
-      );
-      outlineOpacity.active = blockEnabled;
-      y = this.addSettingRow(y, btnH, rowGap, "Outline opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineOpacity);
-      DefaultPercentSlider fillOpacity = new DefaultPercentSlider(
-         0, 0, 10, btnH, () -> d.fillOpacityPercent, () -> globalFillOpacity, v -> {
-            d.fillOpacityPercent = v;
-            WaypointsClient.saveConfig();
-         }, v -> Component.literal(v + "%")
-      );
-      fillOpacity.active = blockEnabled;
-      y = this.addSettingRow(y, btnH, rowGap, "Fill opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", fillOpacity);
-      DefaultRangedFloatSlider outlineThickness = new DefaultRangedFloatSlider(
-         0, 0, 10, btnH, () -> d.outlineThickness, v -> {
-            d.outlineThickness = v;
-            WaypointsClient.saveConfig();
-         }, 0.0F, 10.0F, 0.5F, v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)), 2.0F
-      );
-      outlineThickness.active = blockEnabled;
-      return this.addSettingRow(y, btnH, rowGap, "Outline thickness", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineThickness);
-   }
-
-   private void buildGroupDefaultsTypeRows(int y, int btnH, int rowGap, ModConfig cfg, ModConfig.TypeDefaults d) {
-      if (d.displayMode != Waypoint.DisplayMode.LABEL_ONLY) {
-         d.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-         WaypointsClient.saveConfig();
-      }
-      y = this.addHeader(y, "Label");
-      Waypoint.LabelType stylistLabelType = cfg != null && cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE
-         ? cfg.defaultLabelType
-         : Waypoint.LabelType.INITIAL;
-      y = this.addToggleRow(
-         y,
-         btnH,
-         rowGap,
-         "Override label stylist",
-         "When OFF, uses Label stylist for label composition.",
-         () -> d.overrideLabelStylist,
-         v -> {
-            d.overrideLabelStylist = v;
-            if (v) {
-               if (d.labelType == null || d.labelType == Waypoint.LabelType.NONE) {
-                  d.labelType = stylistLabelType;
-               }
-            }
-            WaypointsClient.saveConfig();
-            this.scheduleDeferredRefresh();
-         },
-         true
-      );
-      if (d.overrideLabelStylist) {
-         Waypoint.LabelType ltValue = d.labelType != null && d.labelType != Waypoint.LabelType.NONE ? d.labelType : Waypoint.LabelType.TEXT;
-         UiDropdown<Waypoint.LabelType> labelType = new UiDropdown<>(
-            0, 0, 10, btnH, List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL), ltValue, v -> {
-               return switch (v) {
-                  case TEXT -> "Text";
-                  case ICON -> "Icon";
-                  case INITIAL -> "Initial";
-                  case STYLIST -> "Stylist";
-                  case NONE -> "None";
-               };
-            }, v -> {
-               d.labelType = v;
-               WaypointsClient.saveConfig();
-            }
-         );
-         y = this.addSettingRow(y, btnH, rowGap, "Label type", null, labelType);
-      }
-      ModConfig.DefaultColorRule crValue = d.colorRule != null ? d.colorRule : ModConfig.DefaultColorRule.FIXED;
-      if (crValue == ModConfig.DefaultColorRule.INHERIT) {
-         crValue = ModConfig.DefaultColorRule.FIXED;
-      }
-      UiDropdown<ModConfig.DefaultColorRule> colorRule = new UiDropdown<>(
-         0, 0, 10, btnH, List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM), crValue, v -> {
-            return switch (v) {
-               case FIXED -> "Fixed";
-               case RANDOM -> "Random";
-               case INHERIT -> "Fixed";
-            };
-         }, v -> {
-            d.colorRule = v == ModConfig.DefaultColorRule.INHERIT ? ModConfig.DefaultColorRule.FIXED : v;
-            WaypointsClient.saveConfig();
-            this.init();
-         }
-      );
-      y = this.addSettingRow(y, btnH, rowGap, "Color rule", "How colors are chosen for new group labels.", colorRule);
-      if (crValue == ModConfig.DefaultColorRule.FIXED) {
-         y = this.addDefaultsFixedColorRow(y, btnH, rowGap, d, "Fixed color", "Pick a fixed color for group labels.", null);
-      }
-      y += 10;
-      y = this.addHeader(y, "Properties");
-      if (cfg != null) {
-         AbstractSliderButton groupCollapseDistanceSlider = new RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {
-            cfg.groupCollapseDistance = v;
-            WaypointsClient.saveConfig();
-         }, 8.0F, 128.0F, 1.0F, v -> Component.literal(String.format(Locale.ROOT, "%.0f", v)), 32.0F);
-         this.addSettingRow(
-            y, btnH, rowGap, "Collapse Distance", "Beyond this distance, group members collapse into the group label.", groupCollapseDistanceSlider
-         );
-      }
-   }
-
-   private int addDefaultsFixedColorRow(int y, int btnH, int rowGap, ModConfig.TypeDefaults d, String label, String description, String tooltip) {
-      int pad = 14;
-      int innerX = this.panelLeft + pad;
-      int innerW = Math.max(1, this.panelWidth - pad * 2);
-      int controlW = Math.min(this.controlWidthForRows(), innerW);
-      int gap = 12;
-      boolean stackControl = innerW < controlW + gap + 160;
-      int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-      int controlX = innerX + labelW + gap;
-      if (controlX + controlW > this.panelRight - pad) {
-         controlX = this.panelRight - pad - controlW;
-         labelW = Math.max(0, controlX - innerX - gap);
-      }
-      if (stackControl) {
-         labelW = innerW;
-         controlX = innerX;
-      }
-      int fixedColorExtra = this.addRowText(y, label, description, innerX, labelW, btnH);
-      Runnable openPicker = () -> {
-         if (this.minecraft != null) {
-            this.minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
-               d.fixedColorRgb = rgb;
-               WaypointsClient.saveConfig();
-            }));
-         }
-      };
-      int sw = Math.min(btnH, 18);
-      int swX = controlX + controlW - sw;
-      int pickW = Math.max(60, controlW - sw - 6);
-      String hex = String.format(Locale.ROOT, "#%06X", d.fixedColorRgb & 16777215);
-      int controlY = stackControl ? y + btnH + fixedColorExtra + 4 : y;
-      UiButton pick = new UiButton(controlX, controlY, pickW, btnH, Component.literal(hex), openPicker);
-      ColorSwatchButton swatch = new ColorSwatchButton(swX, controlY + (btnH - sw) / 2, sw, () -> d.fixedColorRgb, openPicker);
-      this.addRenderableWidget(pick);
-      this.addRenderableWidget(swatch);
-      if (tooltip != null && !tooltip.isBlank()) {
-         this.putTip(pick, tooltip);
-         this.putTip(swatch, tooltip);
-      }
-      return y + (stackControl ? controlY + btnH - y : btnH + fixedColorExtra) + rowGap;
-   }
-
-   private void buildQuickControlsPage(int startY, int btnH, int rowGap) {
-      int y = this.addHeader(startY, "Quick Settings");
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null) {
-         int pad = 14;
-         int introExtra = this.addRowText(
-            y,
-            "Choose which overrides appear in the waypoint editor",
-            "Unchecked controls are hidden in the waypoint editor.",
-            this.panelLeft + pad,
-            this.panelWidth - pad * 2,
-            btnH
-         );
-         y += btnH + rowGap + 6 + introExtra;
-         y += 6;
-         y = this.addHeader(y, "Label");
-         y = this.addToggleRow(
-            y,
-            btnH,
-            rowGap,
-            "Label Fade Range",
-            "Quick override in the waypoint editor.",
-            () -> cfg.perWaypointEditor.quickLabelFadeRange == null || cfg.perWaypointEditor.quickLabelFadeRange,
-            v -> {
-               cfg.perWaypointEditor.quickLabelFadeRange = v;
-               WaypointsClient.saveConfig();
-            },
-            true
-         );
-         y += 6;
-         y = this.addHeader(y, "Block");
-         y = this.addToggleRow(
-            y, btnH, rowGap, "Render Through Walls", "Quick override in the waypoint editor.", () -> cfg.perWaypointEditor.quickBlockThroughWalls, v -> {
-               cfg.perWaypointEditor.quickBlockThroughWalls = v;
-               WaypointsClient.saveConfig();
-            }, true
-         );
-         y = this.addToggleRow(
-            y, btnH, rowGap, "Outline Thickness", "Quick override in the waypoint editor.", () -> cfg.perWaypointEditor.quickOutlineThickness, v -> {
-               cfg.perWaypointEditor.quickOutlineThickness = v;
-               WaypointsClient.saveConfig();
-            }, true
-         );
-      }
-   }
-
-   private void buildTemplatesEmbeddedPage(int startY, int btnH, int rowGap) {
-      int y = this.addHeader(startY, "Templates");
-      this.templates = new ArrayList<>(WaypointTemplates.all());
-      if (this.templatesSelectedIdx >= this.templates.size()) {
-         this.templatesSelectedIdx = -1;
-      }
-
-      int listY = y + 4;
-      int listH = Math.max(40, this.contentBottom - listY - (btnH + rowGap + 2));
-      this.templatesRowH = Math.max(18, btnH + 6);
-      this.templatesVisibleRows = Math.max(1, listH / this.templatesRowH);
-      this.templatesScrollRow = UiListViewport.clampScrollRow(this.templatesScrollRow, this.templates.size(), this.templatesVisibleRows);
-      this.templatesListX = this.panelLeft;
-      this.templatesListY = listY;
-      this.templatesListW = this.panelWidth;
-      this.templatesListH = listH;
-      int btnY = this.templatesListY + this.templatesListH + rowGap;
-      int btnW = 92;
-      int btnGap = 6;
-      UiButton rename = new UiButton(this.panelLeft, btnY, btnW, btnH, Component.literal("Rename"), this::renameSelectedTemplate);
-      this.addRenderableWidget(rename);
-      UiButton editGroup = new UiButton(
-         this.panelLeft + btnW + btnGap, btnY, btnW, btnH, Component.literal("Edit"), this::editSelectedTemplateGroup
-      );
-      this.addRenderableWidget(editGroup);
-      UiButton delete = new UiButton(
-         this.panelLeft + (btnW + btnGap) * 2,
-         btnY,
-         btnW,
-         btnH,
-         Component.literal("Delete"),
-         this::deleteSelectedTemplate,
-         true,
-         UiButton.Style.DANGER
-      );
-      this.addRenderableWidget(delete);
-      boolean ok = this.templatesSelectedIdx >= 0 && this.templatesSelectedIdx < this.templates.size();
-      rename.active = ok;
-      editGroup.active = ok;
-      delete.active = ok;
-   }
-
-   private boolean isMouseOverTemplatesList(double mouseX, double mouseY) {
-      return this.page == SettingsScreen.Page.TEMPLATES
-         && this.templatesListW > 0
-         && this.templatesListH > 0
-         && mouseX >= this.templatesListX
-         && mouseX <= this.templatesListX + this.templatesListW
-         && mouseY >= this.templatesListY
-         && mouseY <= this.templatesListY + this.templatesListH;
-   }
-
-   private int templatesIndexAt(double mouseX, double mouseY) {
-      if (this.isMouseOverTemplatesList(mouseX, mouseY) && this.templatesRowH > 0) {
-         int row = (int)((mouseY - this.templatesListY) / this.templatesRowH);
-         if (row >= 0 && row < this.templatesVisibleRows) {
-            int idx = this.templatesScrollRow + row;
-            return idx >= 0 && idx < this.templates.size() ? idx : -1;
-         } else {
-            return -1;
-         }
-      } else {
-         return -1;
-      }
-   }
-
-   private WaypointTemplates.Template selectedTemplate() {
-      return this.templatesSelectedIdx >= 0 && this.templatesSelectedIdx < this.templates.size() ? this.templates.get(this.templatesSelectedIdx) : null;
-   }
-
-   private void applySelectedTemplate() {
-      WaypointTemplates.Template t = this.selectedTemplate();
-      if (t != null) {
-         if (WaypointsClient.applyTemplate(t)) {
-            String name = t.name != null ? t.name : "Template";
-            this.showStatus(Component.literal("Template applied: " + name), ChatFormatting.GREEN);
-         } else {
-            this.showStatus(Component.literal("Cannot apply template: waypoints in the way"), ChatFormatting.RED);
-         }
-      }
-   }
-
-   private void renameSelectedTemplate() {
-      WaypointTemplates.Template t = this.selectedTemplate();
-      if (t != null && t.name != null && this.minecraft != null) {
-         this.minecraft.setScreen(new TemplateRenameScreen(this, t.name, newName -> {
-            if (newName != null && !newName.isBlank()) {
-               WaypointTemplates.renameTemplate(t.name, newName);
-            }
-         }));
-      }
-   }
-
-   private void editSelectedTemplateGroup() {
-      WaypointTemplates.Template t = this.selectedTemplate();
-      if (t != null && t.name != null && this.minecraft != null) {
-         this.minecraft.setScreen(new TemplateGroupSettingsScreen(this, t.name, () -> {
-            if (this.minecraft != null) {
-               this.minecraft.setScreen(this);
-            }
-         }));
-      }
-   }
-
-   private void deleteSelectedTemplate() {
-      WaypointTemplates.Template t = this.selectedTemplate();
-      if (t != null && t.name != null && this.minecraft != null) {
-         this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
-            Minecraft mc = Minecraft.getInstance();
-            if (confirmed) {
-               WaypointTemplates.deleteTemplate(t.name);
-               this.templatesSelectedIdx = -1;
-            }
-
-            if (mc != null) {
-               mc.setScreen(this);
-            }
-         }, Component.literal("Delete template?"), Component.literal("This cannot be undone.")));
-      }
-   }
-
-   private void openTemplatesContextMenu(int x, int y) {
-      this.closeTemplatesContextMenu();
-      if (this.selectedTemplate() != null) {
-         this.templatesContextMenuOpen = true;
-         this.templatesContextMenuX = x;
-         this.templatesContextMenuY = y;
-         this.templatesContextMenuActions.clear();
-         this.templatesContextMenuActions.add(new TemplatesContextAction("Rename", false, this::renameSelectedTemplate));
-         this.templatesContextMenuActions.add(new TemplatesContextAction("Edit", false, this::editSelectedTemplateGroup));
-         this.templatesContextMenuActions.add(new TemplatesContextAction("Delete", true, this::deleteSelectedTemplate));
-      }
-   }
-
-   private void closeTemplatesContextMenu() {
-      this.templatesContextMenuOpen = false;
-      this.templatesContextMenuActions.clear();
-   }
-
-   private int templatesContextMenuWidth() {
-      int width = 0;
-
-      for (TemplatesContextAction a : this.templatesContextMenuActions) {
-         if (a != null) {
-            width = Math.max(width, this.font.width(a.label));
-         }
-      }
-
-      return Math.max(120, width + 16);
-   }
-
-   private int templatesContextMenuHeight() {
-      int pad = 4;
-      int rowH = 18;
-      return pad * 2 + this.templatesContextMenuActions.size() * rowH;
-   }
-
-   private int templatesContextMenuLeft() {
-      int width = this.templatesContextMenuWidth();
-      int minX = this.templatesListX;
-      int maxX = this.templatesListX + this.templatesListW - width;
-      return UiRenderUtil.clampInt(this.templatesContextMenuX, minX, Math.max(minX, maxX));
-   }
-
-   private int templatesContextMenuTop() {
-      int height = this.templatesContextMenuHeight();
-      int bottom = this.templatesListY + this.templatesListH;
-      int desiredTop = this.templatesContextMenuY;
-      if (desiredTop + height > bottom) {
-         desiredTop = this.templatesContextMenuY - height;
-      }
-
-      int minY = this.templatesListY;
-      int maxY = bottom - height;
-      return UiRenderUtil.clampInt(desiredTop, minY, Math.max(minY, maxY));
-   }
-
-   private int templatesIndexForDrag(double mouseY) {
-      if (this.page == SettingsScreen.Page.TEMPLATES
-         && this.templatesRowH > 0
-         && this.templatesListW > 0
-         && this.templatesListH > 0
-         && !this.templates.isEmpty()) {
-         int row = (int)((mouseY - this.templatesListY) / this.templatesRowH);
-         row = Mth.clamp(row, 0, Math.max(0, this.templatesVisibleRows - 1));
-         int idx = this.templatesScrollRow + row;
-         return Mth.clamp(idx, 0, this.templates.size() - 1);
-      } else {
-         return -1;
-      }
-   }
-
-   private void moveSelectedTemplateToIndex(int toIdx) {
-      WaypointTemplates.Template t = this.selectedTemplate();
-      if (t != null && t.name != null && !t.name.isBlank()) {
-         int fromIdx = this.templatesSelectedIdx;
-         toIdx = Mth.clamp(toIdx, 0, this.templates.size() - 1);
-         if (fromIdx >= 0 && fromIdx < this.templates.size() && fromIdx != toIdx) {
-            WaypointTemplates.moveTemplateToIndex(t.name, toIdx);
-            ArrayList<WaypointTemplates.Template> next = new ArrayList<>(this.templates);
-            WaypointTemplates.Template moved = next.remove(fromIdx);
-            next.add(toIdx, moved);
-            this.templates = next;
-            this.templatesSelectedIdx = toIdx;
-         }
-      }
-   }
-
-   private void maybeAutoScrollTemplatesForDrag(double mouseY) {
-      if (!this.templates.isEmpty() && this.templatesVisibleRows > 0) {
-         int maxRow = UiListViewport.maxScrollRow(this.templates.size(), this.templatesVisibleRows);
-         int edge = 10;
-         if (mouseY <= this.templatesListY + edge && this.templatesScrollRow > 0) {
-            this.templatesScrollRow = Math.max(0, this.templatesScrollRow - 1);
-         } else if (mouseY >= this.templatesListY + this.templatesListH - edge && this.templatesScrollRow < maxRow) {
-            this.templatesScrollRow = Math.min(maxRow, this.templatesScrollRow + 1);
-         }
-      }
-   }
-
-   private boolean isMouseOverTemplatesContextMenu(double mouseX, double mouseY) {
-      if (this.templatesContextMenuOpen && !this.templatesContextMenuActions.isEmpty()) {
-         int menuX = this.templatesContextMenuLeft();
-         int menuY = this.templatesContextMenuTop();
-         int width = this.templatesContextMenuWidth();
-         int height = this.templatesContextMenuHeight();
-         return mouseX >= menuX && mouseX <= menuX + width && mouseY >= menuY && mouseY <= menuY + height;
-      } else {
-         return false;
-      }
-   }
-
-   private boolean handleTemplatesContextMenuClick(double mouseX, double mouseY) {
-      if (!this.templatesContextMenuOpen || this.templatesContextMenuActions.isEmpty()) {
-         return false;
-      } else if (!this.isMouseOverTemplatesContextMenu(mouseX, mouseY)) {
-         return false;
-      } else {
-         int rowH = 18;
-         int pad = 4;
-         int idx = (int)((mouseY - this.templatesContextMenuTop() - pad) / rowH);
-         if (idx >= 0 && idx < this.templatesContextMenuActions.size()) {
-            TemplatesContextAction action = this.templatesContextMenuActions.get(idx);
-            if (action != null && action.action != null) {
-               action.action.run();
-            }
-
-            this.closeTemplatesContextMenu();
-            return true;
-         } else {
-            return true;
-         }
-      }
-   }
-
-   private void renderTemplatesContextMenu(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-      if (this.page == SettingsScreen.Page.TEMPLATES && this.templatesContextMenuOpen && !this.templatesContextMenuActions.isEmpty()) {
-         int menuX = this.templatesContextMenuLeft();
-         int menuY = this.templatesContextMenuTop();
-         int width = this.templatesContextMenuWidth();
-         int height = this.templatesContextMenuHeight();
-         guiGraphics.fill(menuX, menuY, menuX + width, menuY + height, -535818224);
-         guiGraphics.fill(menuX, menuY, menuX + width, menuY + 1, -11756801);
-         guiGraphics.fill(menuX, menuY + height - 1, menuX + width, menuY + height, -11756801);
-         int pad = 4;
-         int rowH = 18;
-         int rowY = menuY + pad;
-
-         for (int i = 0; i < this.templatesContextMenuActions.size(); i++) {
-            TemplatesContextAction action = this.templatesContextMenuActions.get(i);
-            boolean hovered = mouseX >= menuX && mouseX <= menuX + width && mouseY >= rowY && mouseY <= rowY + rowH;
-            if (hovered) {
-               guiGraphics.fill(menuX + 1, rowY, menuX + width - 1, rowY + rowH, 709663487);
-            }
-
-            int color = action != null && action.destructive ? -2266261 : -1644826;
-            String label = action != null ? action.label : "";
-            guiGraphics.drawString(this.font, Component.literal(label), menuX + 8, rowY + 5, color, false);
-            rowY += rowH;
-         }
-      }
-   }
-
-   private void renderTemplatesList(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-      if (this.templatesListW > 0 && this.templatesListH > 0) {
-         guiGraphics.fill(
-            this.templatesListX, this.templatesListY, this.templatesListX + this.templatesListW, this.templatesListY + this.templatesListH, 537923600
-         );
-         guiGraphics.renderOutline(this.templatesListX, this.templatesListY, this.templatesListW, this.templatesListH, 822083583);
-         if (this.templates.isEmpty()) {
-            guiGraphics.drawCenteredString(
-               this.font,
-               Component.literal("No templates yet"),
-               this.templatesListX + this.templatesListW / 2,
-               this.templatesListY + this.templatesListH / 2 - 4,
-               -7364429
-            );
-         } else {
-            int end = Math.min(this.templates.size(), this.templatesScrollRow + this.templatesVisibleRows);
-
-            for (int i = this.templatesScrollRow; i < end; i++) {
-               int rowY = this.templatesListY + (i - this.templatesScrollRow) * this.templatesRowH;
-               boolean hovered = this.isMouseOverTemplatesList(mouseX, mouseY) && mouseY >= rowY && mouseY <= rowY + this.templatesRowH;
-               boolean selected = i == this.templatesSelectedIdx;
-               int bg = selected ? 573789032 : (hovered ? 536870911 : 0);
-               if (bg != 0) {
-                  guiGraphics.fill(this.templatesListX + 1, rowY, this.templatesListX + this.templatesListW - 1, rowY + this.templatesRowH, bg);
-               }
-
-               if (selected) {
-                  guiGraphics.fill(this.templatesListX + 1, rowY, this.templatesListX + 3, rowY + this.templatesRowH, -11756801);
-               }
-
-               WaypointTemplates.Template t = this.templates.get(i);
-               if (t != null) {
-                  String iconId = t.group != null ? (t.group.iconId != null ? t.group.iconId : "minecraft:grass_block") : "minecraft:grass_block";
-                  int iconX = this.templatesListX + 4;
-                  int iconY = rowY + Math.max(2, (this.templatesRowH - 16) / 2);
-                  WaypointIcons.renderIcon(guiGraphics, iconId, iconX, iconY);
-                  int count = t.members != null ? t.members.size() : 0;
-                  String name = t.name != null ? t.name : "Template";
-                  String countText = count + " wp";
-                  int countW = this.font.width(countText);
-                  int textX = this.templatesListX + 26;
-                  int textY = rowY + Math.max(2, (this.templatesRowH - 8) / 2);
-                  int maxNameW = Math.max(0, this.templatesListW - 6 - countW - (textX - this.templatesListX) - 6);
-                  String drawName = name;
-                  if (this.font.width(name) > maxNameW && maxNameW > this.font.width("â€¦")) {
-                     drawName = this.font.plainSubstrByWidth(name, maxNameW - this.font.width("â€¦")) + "â€¦";
-                  }
-
-                  guiGraphics.drawString(this.font, Component.literal(drawName), textX, textY, -1381654, false);
-                  guiGraphics.drawString(
-                     this.font, Component.literal(countText), this.templatesListX + this.templatesListW - 6 - countW, textY, -7364429, false
-                  );
-               }
-            }
-
-            if (this.templates.size() > this.templatesVisibleRows) {
-               int trackX = this.templatesListX + this.templatesListW - 3;
-               int trackY0 = this.templatesListY + 1;
-               int trackY1 = this.templatesListY + this.templatesListH - 1;
-               int trackH = trackY1 - trackY0;
-               UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY0, trackH, this.templatesVisibleRows, this.templates.size(), this.templatesScrollRow, 18);
-               guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 1073741823);
-               if (thumb != null) {
-                  guiGraphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), -1325400065);
-               }
-            }
-         }
-      }
-   }
-
-   private void buildHoplitePage(int startY, int btnH, int rowGap) {
-      int y = startY;
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null) {
-         y = this.addToggleRow(
-            y, btnH, rowGap, "Enable Hoplite features", "Master switch for Hoplite-related waypoints and tagging.", () -> cfg.hopliteEnabled, v -> {
-               cfg.hopliteEnabled = v;
-               WaypointsClient.saveConfig();
-               this.scheduleDeferredRefresh();
-            }, true
-         );
-         if (cfg.hopliteEnabled) {
-            y = this.addHeader(y, "Auto supply drop");
-            y = this.addToggleRowWithButton(
-               y, btnH, rowGap, "Create waypoints", "Automatically creates supply drop waypoints.", () -> cfg.hopliteAutoSupplyDropWaypoints, v -> {
-                  cfg.hopliteAutoSupplyDropWaypoints = v;
-                  WaypointsClient.saveConfig();
-               }, true, "Configure", () -> {
-                  if (this.minecraft != null) {
-                     this.minecraft.setScreen(SettingsScreen.specialLabelStylist(this, HopliteAppearanceScreen.Kind.SUPPLY_DROP));
-                  }
-               }
-            );
-            y += 10;
-            y = this.addHeader(y, "Auto pick");
-            y = this.addToggleRowWithButton(
-               y, btnH, rowGap, "Create waypoints", "Creates a waypoint when you auto-pick an item.", () -> cfg.hopliteAutoPickCreatesWaypoint, v -> {
-                  cfg.hopliteAutoPickCreatesWaypoint = v;
-                  WaypointsClient.saveConfig();
-               }, true, "Configure", () -> {
-                  if (this.minecraft != null) {
-                     this.minecraft.setScreen(SettingsScreen.specialLabelStylist(this, HopliteAppearanceScreen.Kind.AUTO_PICK));
-                  }
-               }
-            );
-         }
-      }
-   }
-
-   private void buildHopliteExtrasPage(int startY, int btnH, int rowGap) {
-      int y = startY;
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null) {
-         y = this.addToggleRowWithButton(
-            y, btnH, rowGap, "Toggle Sneak Improvements", "Improvements to toggle sneak.", () -> cfg.toggleSneakImprovements, v -> {
-               cfg.toggleSneakImprovements = v;
-               WaypointsClient.saveConfig();
-            }, true, "Configure", () -> {
-               if (this.minecraft != null) {
-                  this.minecraft.setScreen(new ToggleSneakConfigScreen(this));
-               }
-            }
-         );
-         y = this.addToggleRowWithKeybindButton(
-            y, btnH, rowGap, "Sign GUI popup", "When OFF, placing signs will not open the sign editor.", () -> cfg.signGuiPopup, v -> {
-               cfg.signGuiPopup = v;
-               WaypointsClient.saveConfig();
-            }, true, WaypointsClient.getSignGuiPopupToggleKey()
-         );
-         y = this.addToggleRow(
-            y,
-            btnH,
-            rowGap,
-            "Show hidden potion effects (HUD)",
-            "When ON, effects with hideParticles=true still show on the HUD.",
-            () -> cfg.showHiddenPotionEffectsOnHud,
-            v -> {
-               cfg.showHiddenPotionEffectsOnHud = v;
-               WaypointsClient.saveConfig();
-            },
-            true
-         );
-      }
-   }
-
-   private void buildImportPage(int startY, int btnH, int rowGap) {
-      int y = startY;
-      boolean showWaypoints = this.searchIndexingMode || this.importSubTab == 0;
-      boolean showSettings = this.searchIndexingMode || this.importSubTab == 1;
-      if (showWaypoints) {
-         y = this.addHeader(startY, "Waypoints");
-         UiButton wwaypointsIo = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> {
-            if (this.minecraft != null) {
-               this.minecraft.setScreen(new ImportExportScreen(this));
-            }
-         });
-         y = this.addSettingRow(y, btnH, rowGap, "Import / Export wWaypoints", "Import/export your wWaypoints data to .wwaypoint files or clipboard.", wwaypointsIo);
-         this.putTip(wwaypointsIo, "Exports current world or all worlds.", "Imports from clipboard or file.");
-         UiButton otherWorld = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> {
-            if (this.minecraft != null) {
-               this.minecraft.setScreen(new ImportFromWorldScreen(this));
-            }
-         });
-         y = this.addSettingRow(y, btnH, rowGap, "Import From Another World", "Import waypoints from a different world/server into the current one.", otherWorld);
-         UiButton xaeroImport = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> {
-            if (this.minecraft != null) {
-               this.minecraft.setScreen(new XaeroImportScreen(this));
-            }
-         });
-         y = this.addSettingRow(y, btnH, rowGap, "Import from Xaero's Minimap", "Imports Xaero minimap waypoints (xaero/minimap or mods/XaeroWaypoints).", xaeroImport);
-         this.putTip(xaeroImport, "Read-only: does not modify Xaero files.");
-      }
-
-      if (showSettings) {
-         if (showWaypoints) {
-            y += 10;
-         }
-
-         y = this.addHeader(y, "Settings");
-         UiButton exportSettings = new UiButton(0, 0, 10, btnH, Component.literal("Save"), this::exportConfigToFile);
-         y = this.addSettingRow(y, btnH, rowGap, "Export settings", "Saves settings, defaults, pinned icons, and Waypoint Presets to a .wsettings file.", exportSettings);
-         UiButton importSettings = new UiButton(0, 0, 10, btnH, Component.literal("Open"), this::importConfigFromFile);
-         y = this.addSettingRow(y, btnH, rowGap, "Import settings", "Loads settings, defaults, pinned icons, and Waypoint Presets from a .wsettings file.", importSettings);
-         y += 6;
-         y = this.addHeader(y, "Reset");
-         UiButton resetAllBtn = new UiButton(0, 0, 10, btnH, Component.literal("Reset All"), () -> {
-            if (this.minecraft != null) {
-               ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
-                  if (confirmed) {
-                     WaypointsClient.resetConfigToDefaults();
-                  }
-
-                  SettingsScreen next = new SettingsScreen(this.parent);
-                  next.page = this.page;
-                  this.minecraft.setScreen(next);
-               }, Component.literal("Reset all settings to default?"), Component.literal("This cannot be undone."));
-               this.minecraft.setScreen(confirm);
-            }
-         });
-         y = this.addSettingRow(y, btnH, rowGap, "Reset All Settings", "Resets all wWaypoints settings to defaults.", resetAllBtn);
-         this.putTip(resetAllBtn, "Resets all wWaypoints settings to defaults.");
-      }
-   }
-
-   private void buildWaypointLabelStylistPage(int startY, int rowH, int rowGap) {
+   void buildWaypointLabelStylistPage(int startY, int rowH, int rowGap) {
       this.buildLabelComposerPage(startY, rowH, rowGap);
    }
 
-   private void syncActiveLabelPresetIntoConfig() {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg == null) return;
-      LabelPresetStore.ensureLoaded();
-      String activePresetId = LabelPresetStore.validPresetIdOrDefault(cfg.activeLabelPresetId);
-      LabelPreset preset = activePresetId != null && !activePresetId.isBlank() ? LabelPresetStore.findById(activePresetId) : null;
-      if (preset != null) {
-         cfg.activeLabelPresetId = preset.id;
-      }
-      this.activeLabelPreset = preset;
-      if (preset != null) {
-         if (preset.composition != null) {
-            cfg.defaultLabelComposition = LabelCompositions.deepCopy(preset.composition);
-         }
-         if (preset.globals != null) {
-            LabelGlobals.copy(preset.globals).applyToConfig(cfg);
-         }
-      }
+   void syncActiveLabelPresetIntoConfig() {
+      SettingsActiveLabelPresetState.syncIntoConfig(this);
    }
 
-   private boolean resetActiveLabelPreset(ModConfig cfg) {
-      if (cfg == null) return false;
-      LabelPreset preset = this.activeLabelPreset;
-      if (preset == null && cfg.activeLabelPresetId != null && !cfg.activeLabelPresetId.isBlank()) {
-         preset = LabelPresetStore.findById(cfg.activeLabelPresetId);
-      }
-      if (preset == null) return false;
-
-      LabelComposition oldComp = LabelCompositions.deepCopy(preset.composition);
-      LabelGlobals oldGlobals = LabelGlobals.copy(preset.globals);
-      LabelComposition sourceComp = this.resetSourceCompositionForPreset(preset);
-      LabelGlobals sourceGlobals = this.resetSourceGlobalsForPreset(preset);
-      if (sourceComp == null && sourceGlobals == null) return false;
-
-      LabelPresetStore.resetPresetToOrigin(preset.id);
-      preset = LabelPresetStore.findById(preset.id);
-      this.activeLabelPreset = preset;
-      if (sourceComp != null) {
-         cfg.defaultLabelComposition = LabelCompositions.deepCopy(sourceComp);
-      }
-      if (sourceGlobals != null) {
-         LabelGlobals.copy(sourceGlobals).applyToConfig(cfg);
-      }
-      if (preset != null) {
-         cfg.activeLabelPresetId = preset.id;
-         refreshPresetBackedWaypointCopies(preset.id, oldComp, preset.composition, oldGlobals);
-      }
-      this.composerResetCanvasView();
-      this.saveAfterStylistChange();
-      return true;
+   boolean resetActiveLabelPreset(ModConfig cfg) {
+      return SettingsActiveLabelPresetState.resetActiveLabelPreset(this, cfg);
    }
 
    @Override
    public void onPresetLibraryClosed() {
-      LabelPresetStore.ensureLoaded();
-      if (this.detachedStylistActive()) {
-         Waypoint waypoint = this.detachedStylistWaypoint;
-         this.activeLabelPreset = waypoint != null && waypoint.hasSourcePresetId()
-            ? LabelPresetStore.findById(waypoint.getSourcePresetId())
-            : this.activeLabelPreset;
-         return;
-      }
-      this.syncActiveLabelPresetIntoConfig();
+      SettingsActiveLabelPresetState.onPresetLibraryClosed(this);
    }
 
    @Override
    public void openPresetForEditing(String presetId) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null && presetId != null && !presetId.isBlank()) {
-         cfg.activeLabelPresetId = presetId;
-         WaypointsClient.saveConfig();
-      }
-      this.forceComposerStylist = true;
-      this.stylistOpenAnimStartMs = System.currentTimeMillis();
-      this.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-      this.contentScroll = 0;
-      this.init();
+      SettingsActiveLabelPresetState.openPresetForEditing(this, presetId);
    }
 
-   private void prepareDetachedStylistConfig() {
-      ModConfig cfg = WaypointsClient.getConfig();
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (cfg == null || waypoint == null) return;
-      cfg.ensureLabelComposition();
-      if (!this.detachedStylistConfigPrepared) {
-         this.detachedOriginalDefaultComposition = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
-         this.detachedOriginalGlobals = LabelGlobals.fromConfig(cfg);
-         this.detachedStylistConfigPrepared = true;
-      }
-      this.loadDetachedComposerStateFromWaypoint(cfg);
+   void prepareDetachedStylistConfig() {
+      SettingsDetachedStylistState.prepareConfig(this);
    }
 
    /** Refreshes the in-screen composer state from the current waypoint without re-snapshotting originals. */
-   private void loadDetachedComposerStateFromWaypoint(ModConfig cfg) {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (cfg == null || waypoint == null) return;
-      LabelComposition comp = waypoint.hasLabelComposition()
-         ? waypoint.getLabelComposition()
-         : LabelPresetStore.effectiveComposition(waypoint, cfg);
-      if (comp == null) {
-         comp = LabelCompositions.defaultComposition();
-      }
-      cfg.defaultLabelComposition = LabelCompositions.deepCopy(comp);
-      LabelGlobals globals = waypoint.hasLabelGlobals()
-         ? waypoint.getLabelGlobals()
-         : LabelPresetStore.effectiveGlobals(waypoint);
-      if (globals == null) {
-         globals = this.detachedOriginalGlobals != null ? this.detachedOriginalGlobals : LabelGlobals.fromConfig(cfg);
-      }
-      LabelGlobals.copy(globals).applyToConfig(cfg);
-      this.activeLabelPreset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
+   void loadDetachedComposerStateFromWaypoint(ModConfig cfg) {
+      SettingsDetachedStylistState.loadComposerStateFromWaypoint(this, cfg);
    }
 
    /**
@@ -5130,335 +852,71 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
     * icon source). Used to decide whether the standalone-Stylist "Restore Preset" button is
     * actionable.
     */
-   private boolean detachedWaypointMatchesPreset() {
+   boolean detachedWaypointMatchesPreset() {
       Waypoint waypoint = this.detachedStylistWaypoint;
-      if (waypoint == null) return false;
       HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
-      if (specialKind != null) {
-         LabelComposition comp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : null;
-         LabelGlobals globals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : null;
-         return LabelCompositions.equals(comp, this.specialPresetComposition(specialKind))
-            && LabelGlobals.equals(globals, this.specialPresetGlobals(specialKind));
-      }
-      LabelPreset preset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
-      if (preset == null) return false;
-      LabelComposition sourceComp = preset.composition;
-      LabelGlobals sourceGlobals = preset.globals;
-      LabelComposition wpComp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : preset.composition;
-      LabelGlobals wpGlobals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : preset.globals;
-      return LabelCompositions.equals(wpComp, sourceComp) && LabelGlobals.equals(wpGlobals, sourceGlobals);
+      return SettingsComposerPresetActions.detachedWaypointMatchesPreset(
+         waypoint,
+         specialKind,
+         specialKind != null ? this.specialPresetComposition(specialKind) : null,
+         specialKind != null ? this.specialPresetGlobals(specialKind) : null
+      );
    }
 
-   private boolean detachedWaypointMatchesPresetIgnoringSourcedFields() {
+   boolean detachedWaypointMatchesPresetIgnoringSourcedFields() {
       Waypoint waypoint = this.detachedStylistWaypoint;
-      if (waypoint == null) return false;
       HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
-      if (specialKind != null) {
-         LabelComposition comp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : null;
-         LabelGlobals globals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : null;
-         return LabelCompositions.equalsIgnoringSourcedFields(comp, this.specialPresetComposition(specialKind))
-            && LabelGlobals.equals(globals, this.specialPresetGlobals(specialKind));
-      }
-      LabelPreset preset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
-      if (preset == null) return false;
-      LabelComposition wpComp = waypoint.hasLabelComposition() ? waypoint.getLabelComposition() : preset.composition;
-      LabelGlobals wpGlobals = waypoint.hasLabelGlobals() ? waypoint.getLabelGlobals() : preset.globals;
-      return LabelCompositions.equalsIgnoringSourcedFields(wpComp, preset.composition) && LabelGlobals.equals(wpGlobals, preset.globals);
+      return SettingsComposerPresetActions.detachedWaypointMatchesPresetIgnoringSourcedFields(
+         waypoint,
+         specialKind,
+         specialKind != null ? this.specialPresetComposition(specialKind) : null,
+         specialKind != null ? this.specialPresetGlobals(specialKind) : null
+      );
    }
 
-   private boolean detachedWaypointElementMatchesPreset(String kind) {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (waypoint == null || cfg == null || kind == null) return false;
-      HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
-      if (specialKind != null) {
-         LabelComposition presetComp = this.specialPresetComposition(specialKind);
-         if (presetComp == null || cfg.defaultLabelComposition == null) return false;
-         Object current = this.composerElementForKind(cfg.defaultLabelComposition, kind);
-         Object source = this.composerElementForKind(presetComp, kind);
-         return COMPOSER_UNDO_GSON.toJson(current).equals(COMPOSER_UNDO_GSON.toJson(source));
-      }
-      if (!waypoint.hasSourcePresetId()) return false;
-      LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
-      if (preset == null || preset.composition == null || cfg.defaultLabelComposition == null) return false;
-      Object current = this.composerElementForKind(cfg.defaultLabelComposition, kind);
-      Object source = this.composerElementForKind(preset.composition, kind);
-      return COMPOSER_UNDO_GSON.toJson(current).equals(COMPOSER_UNDO_GSON.toJson(source));
+   boolean primaryComposerSelectionMatchesPresetOrigin(LabelComposition comp) {
+      return SettingsComposerPresetActions.primarySelectionMatchesPresetOrigin(
+         this.activeLabelPreset,
+         comp,
+         this.composerSelection,
+         COMPOSER_UNDO_GSON
+      );
    }
 
-   private LabelComposition resetSourceCompositionForPreset(LabelPreset preset) {
-      return LabelPresetStore.originCompositionForPreset(preset);
+   boolean primaryComposerPresetMatchesResetSource(ModConfig cfg, LabelComposition comp) {
+      return SettingsComposerPresetActions.primaryPresetMatchesResetSource(this.activeLabelPreset, cfg, comp);
    }
 
-   private LabelGlobals resetSourceGlobalsForPreset(LabelPreset preset) {
-      return LabelPresetStore.originGlobalsForPreset(preset);
+   String detachedWaypointName() {
+      return SettingsDetachedStylistState.waypointName(this);
    }
 
-   private boolean detachedSelectionMatchesPreset() {
-      if (this.composerSelection.isEmpty()) return this.detachedWaypointMatchesPreset();
-      for (String kind : this.composerSelection) {
-         if (!this.detachedWaypointElementMatchesPreset(kind)) return false;
-      }
-      return true;
+   void setDetachedWaypointName(String raw) {
+      SettingsDetachedStylistState.setWaypointName(this, raw);
    }
 
-   private boolean primaryComposerSelectionMatchesPresetOrigin(LabelComposition comp) {
-      LabelPreset preset = this.activeLabelPreset;
-      if (preset == null || comp == null) {
-         return false;
-      }
-      LabelComposition source = this.resetSourceCompositionForPreset(preset);
-      if (source == null) {
-         return false;
-      }
-      if (this.composerSelection.isEmpty()) {
-         return LabelCompositions.equalsPresetOrigin(comp, source);
-      }
-      for (String kind : this.composerSelection) {
-         Object current = this.composerElementForKind(comp, kind);
-         Object origin = this.composerElementForKind(source, kind);
-         if (!COMPOSER_UNDO_GSON.toJson(current).equals(COMPOSER_UNDO_GSON.toJson(origin))) {
-            return false;
-         }
-      }
-      return true;
+   void applyDetachedWaypointPreset(LabelPreset preset) {
+      SettingsComposerPresetActions.applyDetachedWaypointPreset(this, preset);
    }
 
-   private boolean primaryComposerGlobalsMatchPresetOrigin(ModConfig cfg) {
-      LabelPreset preset = this.activeLabelPreset;
-      if (preset == null || cfg == null) {
-         return false;
-      }
-      LabelGlobals origin = this.resetSourceGlobalsForPreset(preset);
-      if (origin == null) {
-         return false;
-      }
-      return LabelGlobals.equals(this.currentLabelGlobalsSnapshot(cfg), origin);
+   boolean applyDetachedWaypointChangesToPreset(ModConfig cfg, LabelComposition comp) {
+      return SettingsDetachedStylistState.applyChangesToPreset(this, cfg, comp);
    }
 
-   private boolean primaryComposerPresetMatchesResetSource(ModConfig cfg, LabelComposition comp) {
-      LabelPreset preset = this.activeLabelPreset;
-      if (preset == null || cfg == null) {
-         return false;
-      }
-      LabelComposition originComp = this.resetSourceCompositionForPreset(preset);
-      LabelGlobals originGlobals = this.resetSourceGlobalsForPreset(preset);
-      boolean compositionMatches = originComp == null || LabelCompositions.equalsPresetOrigin(comp, originComp);
-      boolean globalsMatches = originGlobals == null || LabelGlobals.equals(this.currentLabelGlobalsSnapshot(cfg), originGlobals);
-      return compositionMatches && globalsMatches;
+   boolean restoreDetachedWaypointElementFromPreset(ModConfig cfg, LabelComposition comp, String kind) {
+      return SettingsDetachedStylistState.restoreElementFromPreset(this, cfg, comp, kind);
    }
 
-   private void refreshComposerPresetActionButtons(ModConfig cfg, LabelComposition comp) {
-      if (this.composerPresetResetButton == null && this.composerApplyPresetButton == null) {
-         return;
-      }
-      boolean hasSelectionForReset = !this.composerSelection.isEmpty();
-      boolean detachedMode = this.detachedStylistActive();
-      boolean detachedPresetCustomized = detachedMode && !hasSelectionForReset && !this.detachedWaypointMatchesPresetIgnoringSourcedFields();
-      if (this.composerApplyPresetButton != null) {
-         this.composerApplyPresetButton.active = detachedMode
-            && !hasSelectionForReset
-            && !this.specialStylistActive()
-            && this.detachedStylistWaypoint != null
-            && this.detachedStylistWaypoint.hasSourcePresetId()
-            && detachedPresetCustomized;
-      }
-      if (this.composerPresetResetButton == null) {
-         return;
-      }
-      if (detachedMode) {
-         this.composerPresetResetButton.active = this.detachedStylistWaypoint != null
-            && (this.specialStylistActive() || this.detachedStylistWaypoint.hasSourcePresetId())
-            && (hasSelectionForReset ? !this.detachedSelectionMatchesPreset() : detachedPresetCustomized);
-      } else if (hasSelectionForReset) {
-         this.composerPresetResetButton.active = this.activeLabelPreset != null
-            && this.activeLabelPreset.isBuiltIn()
-            && !this.primaryComposerSelectionMatchesPresetOrigin(comp);
-      } else {
-         this.composerPresetResetButton.active = this.activeLabelPreset != null && !this.primaryComposerPresetMatchesResetSource(cfg, comp);
-      }
+   void persistDetachedWaypointStyle(ModConfig cfg, LabelComposition comp) {
+      SettingsDetachedStylistState.persistWaypointStyle(this, cfg, comp);
    }
 
-   private String detachedWaypointName() {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (this.specialStylistActive()) {
-         ModConfig.HopliteAppearance a = this.specialAppearance(this.specialStylistKind);
-         return a != null && a.waypointName != null ? a.waypointName : "";
-      }
-      String name = waypoint != null ? waypoint.getName() : null;
-      return name != null ? name : "";
+   void restoreDetachedStylistConfig() {
+      SettingsDetachedStylistState.restoreConfig(this);
    }
 
-   private void setDetachedWaypointName(String raw) {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (waypoint == null) return;
-      String next = raw != null ? raw : "";
-      if (this.specialStylistActive()) {
-         ModConfig.HopliteAppearance a = this.specialAppearance(this.specialStylistKind);
-         if (a != null) {
-            a.waypointName = next;
-            waypoint.setName(this.specialPreviewName(this.specialStylistKind, next));
-            WaypointsClient.saveConfig();
-            if (this.detachedStylistOnSave != null) {
-               this.detachedStylistOnSave.run();
-            }
-         }
-         return;
-      }
-      if (!next.equals(waypoint.getName())) {
-         waypoint.setName(next);
-         if (!this.specialStylistActive()) {
-            WaypointsClient.saveWaypoints();
-         }
-         if (this.detachedStylistOnSave != null) {
-            this.detachedStylistOnSave.run();
-         }
-      }
-   }
-
-   private String specialPreviewName(HopliteAppearanceScreen.Kind kind, String template) {
-      String value = template != null && !template.isBlank() ? template : switch (kind) {
-         case AUTO_PICK -> "AutoPick";
-         case DEATH -> "\u2620 <status> Death";
-         case SUPPLY_DROP -> "Supply Drop <#>";
-      };
-      if (kind == HopliteAppearanceScreen.Kind.DEATH) {
-         value = value.replace("<status>", "Latest").replace("<#>", "1");
-      } else if (kind == HopliteAppearanceScreen.Kind.SUPPLY_DROP) {
-         value = value.replace("<#>", "1");
-      }
-      return value;
-   }
-
-   private void applyDetachedWaypointPreset(LabelPreset preset) {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (waypoint == null || preset == null || cfg == null) return;
-      waypoint.setSourcePresetId(preset.id);
-      waypoint.setLabelComposition(LabelCompositions.deepCopy(preset.composition));
-      waypoint.setLabelGlobals(LabelGlobals.copy(preset.globals));
-      waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-      waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
-      WaypointsClient.saveWaypoints();
-      if (this.detachedStylistOnSave != null) {
-         this.detachedStylistOnSave.run();
-      }
-      this.loadDetachedComposerStateFromWaypoint(cfg);
-      this.composerUndoStack.clear();
-      this.composerRedoStack.clear();
-      this.composerUndoBaseline = null;
-      this.composerUndoBaselineKey = "";
-      this.init();
-   }
-
-   private boolean applyDetachedWaypointChangesToPreset(ModConfig cfg, LabelComposition comp) {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (waypoint == null || cfg == null || comp == null || !waypoint.hasSourcePresetId()) return false;
-      LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
-      if (preset == null) return false;
-      LabelComposition oldComp = LabelCompositions.deepCopy(preset.composition);
-      LabelGlobals oldGlobals = LabelGlobals.copy(preset.globals);
-      LabelGlobals newGlobals = LabelGlobals.fromConfig(cfg);
-      LabelComposition presetComp = LabelCompositions.copyWithSourcedFieldsFrom(comp, oldComp);
-      if (LabelCompositions.equals(presetComp, oldComp) && LabelGlobals.equals(newGlobals, oldGlobals)) {
-         return false;
-      }
-      if (!LabelPresetStore.updatePreset(preset.id, presetComp, newGlobals)) {
-         return false;
-      }
-      this.activeLabelPreset = LabelPresetStore.findById(preset.id);
-      refreshPresetBackedWaypointCopies(preset.id, oldComp, presetComp, oldGlobals);
-      waypoint.setSourcePresetId(preset.id);
-      waypoint.clearLabelComposition();
-      waypoint.clearLabelGlobals();
-      waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-      WaypointsClient.saveWaypoints();
-      if (this.detachedStylistOnSave != null) {
-         this.detachedStylistOnSave.run();
-      }
-      this.loadDetachedComposerStateFromWaypoint(cfg);
-      this.composerUndoStack.clear();
-      this.composerRedoStack.clear();
-      this.composerUndoBaseline = null;
-      this.composerUndoBaselineKey = "";
-      this.composerResetCanvasView();
-      return true;
-   }
-
-   private boolean restoreDetachedWaypointElementFromPreset(ModConfig cfg, LabelComposition comp, String kind) {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (waypoint == null || comp == null || kind == null) return false;
-      LabelComposition presetComp;
-      HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
-      if (specialKind != null) {
-         presetComp = this.specialPresetComposition(specialKind);
-      } else {
-         if (!waypoint.hasSourcePresetId()) return false;
-         LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
-         if (preset == null || preset.composition == null) return false;
-         presetComp = LabelCompositions.deepCopy(preset.composition);
-      }
-      switch (kind) {
-         case "icon" -> comp.icon = presetComp.icon;
-         case "text" -> comp.text = presetComp.text;
-         case "distance" -> comp.distance = presetComp.distance;
-         case "shape" -> comp.shape = presetComp.shape;
-         default -> {
-            return false;
-         }
-      }
-      this.composerSave(cfg, comp);
-      return true;
-   }
-
-   private void persistDetachedWaypointStyle(ModConfig cfg, LabelComposition comp) {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      if (waypoint == null || comp == null) return;
-      waypoint.setLabelComposition(LabelCompositions.deepCopy(comp));
-      waypoint.setLabelGlobals(LabelGlobals.fromConfig(cfg));
-      waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-      waypoint.setDisplayMode(waypoint.getDisplayMode() != null && waypoint.getDisplayMode().includesBlock() ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
-      if (this.specialStylistActive()) {
-         if (this.detachedStylistOnSave != null) {
-            this.detachedStylistOnSave.run();
-         }
-         return;
-      }
-      WaypointsClient.saveWaypoints();
-      if (this.detachedStylistOnSave != null) {
-         this.detachedStylistOnSave.run();
-      }
-   }
-
-   private void restoreDetachedStylistConfig() {
-      if (!this.detachedStylistConfigPrepared) return;
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null) {
-         cfg.defaultLabelComposition = LabelCompositions.deepCopy(this.detachedOriginalDefaultComposition);
-         if (this.detachedOriginalGlobals != null) {
-            LabelGlobals.copy(this.detachedOriginalGlobals).applyToConfig(cfg);
-         }
-      }
-      this.detachedStylistConfigPrepared = false;
-   }
-
-   private LabelGlobals currentLabelGlobalsSnapshot(ModConfig cfg) {
-      return LabelGlobals.fromConfig(cfg);
-   }
-
-   private void persistActiveLabelPreset(ModConfig cfg, LabelComposition comp) {
-      if (cfg == null || comp == null) return;
-      LabelPreset preset = this.activeLabelPreset;
-      if (preset == null && cfg.activeLabelPresetId != null && !cfg.activeLabelPresetId.isBlank()) {
-         preset = LabelPresetStore.findById(cfg.activeLabelPresetId);
-      }
-      if (preset != null) {
-         LabelComposition oldComp = LabelCompositions.deepCopy(preset.composition);
-         LabelGlobals oldGlobals = LabelGlobals.copy(preset.globals);
-         LabelPresetStore.updatePreset(preset.id, comp, currentLabelGlobalsSnapshot(cfg));
-         this.activeLabelPreset = LabelPresetStore.findById(preset.id);
-         refreshPresetBackedWaypointCopies(preset.id, oldComp, comp, oldGlobals);
-      }
+   void persistActiveLabelPreset(ModConfig cfg, LabelComposition comp) {
+      SettingsActiveLabelPresetState.persistActiveLabelPreset(this, cfg, comp);
    }
 
    /**
@@ -5466,131 +924,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
     * still exactly matches the OLD preset is by definition uncustomized â€” clear its baked copy so
     * lazy resolution picks up the new preset on next render.
     */
-   private static void refreshPresetBackedWaypointCopies(String presetId, LabelComposition oldComp, LabelComposition newComp, LabelGlobals oldGlobals) {
-      if (presetId == null || WaypointsClient.waypointManager == null) return;
-      boolean changed = false;
-      for (Waypoint wp : WaypointsClient.waypointManager.getInternal()) {
-         if (wp == null || !presetId.equals(wp.getSourcePresetId())) continue;
-         LabelComposition wpComp = wp.hasLabelComposition() ? wp.getLabelComposition() : oldComp;
-         if (LabelCompositions.equalsIgnoringSourcedFields(wpComp, oldComp)) {
-            wp.setLabelComposition(LabelCompositions.copyWithSourcedFieldsFrom(newComp, wpComp));
-            changed = true;
-         }
-         if (wp.hasLabelGlobals() && LabelGlobals.equals(wp.getLabelGlobals(), oldGlobals)) {
-            wp.clearLabelGlobals();
-            changed = true;
-         }
-      }
-      if (changed) WaypointsClient.saveWaypoints();
-   }
-
-   private void buildLabelPresetBar(ModConfig cfg, int x, int y, int w, int h) {
-      LabelPresetStore.ensureLoaded();
-      java.util.List<LabelPreset> presets = LabelPresetStore.visiblePresets();
-      LabelPreset preset = this.activeLabelPreset;
-      // Composer panels render their frame 6px outside the logical panel bounds.
-      int barX = x - 6;
-      int barW = w + 12;
-      int manageW = Math.min(260, Math.max(210, Math.round(w * 0.28F)));
-      int gap = 8;
-      int selectorW = Math.max(140, barW - manageW - gap);
-      int selectorX = barX;
-      int manageX = barX + barW - manageW;
-
-      if (this.composerPresetRenameActive && preset != null) {
-         this.composerPresetRenameBox = new OffsetEditBox(this.font, selectorX, y, selectorW, h, Component.literal("Preset name"), 2)
-            .withUiChrome()
-            .withCompactChrome();
-         this.composerPresetRenameBox.setMaxLength(64);
-         this.composerPresetRenameBox.setBordered(false);
-         this.composerPresetRenameBox.setValue(preset.name != null ? preset.name : "");
-         this.composerPresetRenameBox.setResponder(v -> {
-            LabelPreset current = this.activeLabelPreset;
-            String n = v != null ? v.trim() : "";
-            if (current != null && !n.isEmpty() && !n.equals(current.name)) {
-               LabelPresetStore.renamePreset(current.id, n);
-               current.name = n;
-            }
-         });
-         this.addRenderableWidget(this.composerPresetRenameBox);
-         this.composerPresetRenameBox.setFocused(true);
-         this.setFocused(this.composerPresetRenameBox);
-         this.composerPresetRenameBox.moveCursorToEnd(false);
-         this.composerPresetRenameBox.setHighlightPos(0);
-      } else {
-         this.composerPresetRenameBox = null;
-         UiDropdown<LabelPreset> presetDropdown = new UiDropdown<>(
-            selectorX, y, selectorW, h,
-            presets,
-            preset,
-            LabelPresetStore::displayName,
-            p -> {
-               if (p == null) return;
-               cfg.activeLabelPresetId = p.id;
-               WaypointsClient.saveConfig();
-               this.minecraft.setScreen(reopenCurrentPage());
-            }
-         );
-         presetDropdown.active = !presets.isEmpty();
-         if (preset != null) {
-            presetDropdown.onHeaderDoubleClick(() -> {
-               this.composerPresetRenameActive = true;
-               this.init();
-            });
-         }
-         this.addRenderableWidget(presetDropdown);
-      }
-
-      UiButton library = new UiButton(manageX, y, manageW, h, Component.literal("â† Back to List"), () -> {
-         this.forceComposerStylist = false;
-         this.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-         this.contentScroll = 0;
-         this.init();
-      });
-      this.putTip(library, "Return to Waypoint Presets");
-      this.addRenderableWidget(library);
-   }
-
-   private void buildDetachedLabelPresetBar(ModConfig cfg, int x, int y, int w, int h) {
-      LabelPresetStore.ensureLoaded();
-      java.util.List<LabelPreset> presets = LabelPresetStore.visiblePresets();
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      LabelPreset preset = waypoint != null && waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : this.activeLabelPreset;
-      this.activeLabelPreset = preset;
-      int barX = x - 6;
-      int barW = w + 12;
-      int manageW = Math.min(260, Math.max(210, Math.round(w * 0.28F)));
-      int gap = 8;
-      int selectorW = Math.max(140, barW - manageW - gap);
-      int selectorX = barX;
-      int manageX = barX + barW - manageW;
-      boolean waypointCustomized = waypoint != null && preset != null && !this.detachedWaypointMatchesPreset();
-      Function<LabelPreset, String> detachedPresetLabel = p -> {
-         String label = LabelPresetStore.displayName(p);
-         return waypointCustomized && p != null && preset != null && p.id.equals(preset.id) ? label + " [Customized]" : label;
-      };
-
-      UiDropdown<LabelPreset> presetDropdown = new UiDropdown<>(
-         selectorX, y, selectorW, h,
-         presets,
-         preset,
-         detachedPresetLabel,
-         p -> {
-            if (p != null) {
-               this.applyDetachedWaypointPreset(p);
-            }
-         }
-      );
-      presetDropdown.active = !presets.isEmpty();
-      this.addRenderableWidget(presetDropdown);
-
-      UiButton library = new UiButton(manageX, y, manageW, h, Component.literal("Manage Presets"), () -> {
-         this.minecraft.setScreen(new PresetLibraryScreen(this));
-      });
-      this.addRenderableWidget(library);
-   }
-
-   private void composerExitPresetRename(boolean commit) {
+   void composerExitPresetRename(boolean commit) {
       if (!this.composerPresetRenameActive) return;
       if (!commit && this.composerPresetRenameBox != null && this.activeLabelPreset != null) {
          // Cancel: revert to last-committed name. (Responder writes live so we'd need to remember old name; for simplicity, leave whatever was typed.)
@@ -5600,3617 +934,399 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.init();
    }
 
-   private void buildLabelComposerPage(int startY, int rowH, int rowGap) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      this.composerPropsTitle = "";
-      this.composerPropsTitleIcon = null;
-      this.composerPresetResetButton = null;
-      this.composerApplyPresetButton = null;
-      if (cfg != null) {
-         this.composerRowH = rowH;
-         this.composerRowGap = rowGap;
-         cfg.ensureLabelComposition();
-         if (cfg.defaultLabelComposition == null) {
-            cfg.defaultLabelComposition = LabelCompositions.defaultComposition();
-         }
-
-         this.restoreStylistPreviewColorFromConfig(cfg);
-         this.composerEnsureAllElements(cfg);
-         LabelComposition comp = cfg.defaultLabelComposition;
-         this.composerEnsureSelection(comp);
-         if (this.searchIndexingMode) {
-            this.buildLabelComposerSearchIndex();
-         } else {
-            int outerX = this.panelLeft + 10;
-            int outerW = Math.max(1, this.panelRight - this.panelLeft - 20);
-            int outerGap = 12;
-            int presetBarY = startY;
-            int areaY;
-            if (this.specialStylistActive()) {
-               areaY = startY + 10;
-            } else if (this.detachedStylistActive()) {
-               HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
-               if (specialKind != null) {
-                  this.buildSpecialLabelPresetBar(specialKind, outerX, presetBarY, outerW, Math.max(18, rowH));
-               } else {
-                  this.buildDetachedLabelPresetBar(cfg, outerX, presetBarY, outerW, Math.max(18, rowH));
-               }
-               areaY = startY + Math.max(18, rowH) + 10;
-            } else {
-               this.buildLabelPresetBar(cfg, outerX, presetBarY, outerW, Math.max(18, rowH));
-               areaY = startY + Math.max(18, rowH) + 10;
-            }
-            int areaH = Math.max(120, this.contentBottom - areaY);
-            int layersW = Math.min(160, Math.max(130, Math.round(outerW * 0.18F)));
-            int propsW = Math.min(260, Math.max(210, Math.round(outerW * 0.28F)));
-            int canvasW = Math.max(160, outerW - layersW - propsW - outerGap * 2);
-            this.composerPalettePanelX = outerX;
-            this.composerPalettePanelY = areaY;
-            this.composerPalettePanelW = 0;
-            this.composerPalettePanelH = 0;
-            this.composerLayersPanelX = outerX;
-            this.composerLayersPanelY = areaY;
-            this.composerLayersPanelW = layersW;
-            this.composerLayersPanelH = areaH;
-            this.composerCanvasX = this.composerLayersPanelX + this.composerLayersPanelW + outerGap;
-            this.composerCanvasY = areaY;
-            this.composerCanvasW = canvasW;
-            this.composerCanvasH = areaH;
-            this.composerPropsPanelX = this.composerCanvasX + this.composerCanvasW + outerGap;
-            this.composerPropsPanelY = areaY;
-            this.composerPropsPanelW = propsW;
-            this.composerPropsPanelH = areaH;
-            this.composerPropsScrollTop = this.composerPropsPanelY + 74;
-            this.composerPropsScrollBottom = this.composerPropsPanelY + this.composerPropsPanelH - Math.max(16, rowH) - 32;
-            this.composerPropsScrollContentBottom = this.composerPropsScrollTop;
-            this.composerSetRect(this.composerPreviewColorSwatchRect, 0, 0, 0, 0);
-            this.composerSetRect(this.composerPreviewColorHexRect, 0, 0, 0, 0);
-            this.composerSetRect(this.composerPreviewColorOverlayRect, 0, 0, 0, 0);
-            int chkH = Math.max(16, this.composerRowH);
-            this.composerPreviewDistIdx = 1;
-            chkH = this.composerPropsPanelY + 28;
-            if (this.composerSelection.isEmpty()) {
-               this.composerPropsTitle = "Global";
-               this.composerPropsTitleIcon = NAV_GLOBAL_ICON;
-               this.composerPropsTitleX = this.composerPropsPanelX + 8;
-               this.composerPropsTitleY = chkH;
-               this.composerPropsTitleW = this.composerPropsPanelW - 16;
-               chkH += 42;
-               if (this.detachedStylistActive()) {
-                  chkH = this.composerAddDetachedWaypointNameControl(chkH, rowH, rowGap);
-               }
-                if (this.composerHasPreviewColorUsers(comp)) {
-                   chkH = this.composerAddPreviewColorControls(chkH, rowH, rowGap);
-                }
-
-               if (this.specialStylistActive()) {
-                  chkH = this.composerAddSpecialStylistPropertyControls(chkH, rowH, rowGap);
-               } else if (this.detachedStylistActive() && this.detachedWaypointSupportsDeleteOnArrival()) {
-                  chkH = this.composerAddDetachedDeleteOnArrivalControl(chkH, rowH, rowGap);
-               }
-
-               chkH = this.composerAddGlobalLabelLayoutControls(chkH, rowH, rowGap, cfg, comp);
-            } else if (this.composerSelection.size() >= 2) {
-               chkH = this.composerAddMultiSelectionControls(chkH, rowH, rowGap, cfg, comp);
-            } else {
-               Object selected = this.composerElementForKind(comp, this.composerSelectedKind);
-               if (selected != null) {
-                  chkH = this.composerAddSelectedElementControls(chkH, rowH, rowGap, cfg, comp, selected);
-               }
-            }
-
-            this.composerAddPresetResetControls(cfg, comp, rowH);
-            this.updateComposerPropsScrollPositions();
-         }
-      }
+   void buildLabelComposerPage(int startY, int rowH, int rowGap) {
+      SettingsComposerPanelBuilder.buildLabelComposerPage(this, startY, rowH, rowGap);
    }
 
-   private int composerAddDetachedWaypointNameControl(int y, int rowH, int rowGap) {
-      OffsetEditBox waypointName = new OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal("Waypoint Name"), 0)
-         .withUiChrome()
-         .withCompactChrome();
-      waypointName.setMaxLength(64);
-      waypointName.setBordered(false);
-      waypointName.setHint(Component.literal("Waypoint"));
-      waypointName.setValue(this.detachedWaypointName());
-      waypointName.setCursorPosition(0);
-      waypointName.setHighlightPos(0);
-      waypointName.setResponder(this::setDetachedWaypointName);
-      String nameHint = this.specialStylistActive()
-         ? switch (this.specialStylistKind) {
-            case DEATH -> "Death-only inserts: <status> becomes Latest/Old, <#> becomes the death number.";
-            case SUPPLY_DROP -> "Supply-drop insert: <#> becomes the supply drop number.";
-            default -> null;
-         }
-         : null;
-      return this.composerAddControlRow(y, rowH, rowGap, "Waypoint Name", nameHint, waypointName);
-   }
-
-   private int composerAddSelectedElementControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, Object selected) {
-      ElementStyle style = this.composerStyle(selected);
-      this.composerPropsTitle = this.composerKindLabel(this.composerSelectedKind);
-      this.composerPropsTitleIcon = this.composerLayerIcon(this.composerSelectedKind);
-      this.composerPropsTitleX = this.composerPropsPanelX + 8;
-      this.composerPropsTitleY = y;
-      this.composerPropsTitleW = this.composerPropsPanelW - 16;
-      y += 42;
-      if (!this.composerIsVisible(comp, this.composerSelectedKind)) {
-         return this.composerAddDisabledLayerNotice(y, rowH, rowGap, cfg, comp, this.composerSelectedKind);
-      }
-
-      y = this.composerAddVisibleSelectedElementControls(y, rowH, rowGap, cfg, comp, selected, style);
-      return this.composerAddVisibilityRules(y, rowH, rowGap, cfg, comp, selected);
-   }
-
-   private int composerAddVisibleSelectedElementControls(
-      int y,
-      int rowH,
-      int rowGap,
-      ModConfig cfg,
-      LabelComposition comp,
-      Object selected,
-      ElementStyle style
-   ) {
-      if (!(selected instanceof ShapeElement)) {
-         y = this.composerAddNonShapeElementControls(y, rowH, rowGap, cfg, comp, selected, style);
-      }
-      if (selected instanceof ShapeElement shape) {
-         y = this.composerAddShapeElementControls(y, rowH, rowGap, cfg, comp, shape);
-      }
-      return y;
-   }
-
-   private int composerAddNonShapeElementControls(
-      int y,
-      int rowH,
-      int rowGap,
-      ModConfig cfg,
-      LabelComposition comp,
-      Object selected,
-      ElementStyle style
-   ) {
-      y = this.composerAddControlRow(
-         y,
-         rowH,
-         rowGap,
-         "Scale",
-         null,
-         new RangedFloatSlider(0, 0, 10, rowH, () -> this.composerElementScale(selected), v -> {
-            this.composerMutatePreservingCenters(cfg, comp, () -> this.composerSetElementScale(selected, v));
-            this.composerSave(cfg, comp);
-         }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
-      );
-      if (selected instanceof TextElement) {
-         y = this.composerAddTextElementControls(y, rowH, rowGap, cfg, comp, style);
-      }
-      if (selected instanceof IconElement icon) {
-         y = this.composerAddIconTextAndSourceControls(y, rowH, rowGap, cfg, comp, icon, style);
-      }
-      y = this.composerAddElementBackgroundControls(y, rowH, rowGap, cfg, comp, style);
-      y = this.composerAddElementOutlineControls(y, rowH, rowGap, cfg, comp, style);
-      if (!(selected instanceof TextElement) && !(selected instanceof IconElement)) {
-         y = this.composerAddNonTextElementTextControls(y, rowH, rowGap, cfg, comp, selected, style);
-      }
-      return y;
-   }
-
-   private int composerAddTextElementControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ElementStyle style) {
-      boolean detachedText = this.detachedStylistActive();
-      OffsetEditBox defaultText = new OffsetEditBox(this.font, 0, 0, 10, rowH, Component.literal(detachedText ? "Waypoint Name" : "Default Text"), 0)
-         .withUiChrome()
-         .withCompactChrome();
-      defaultText.setMaxLength(64);
-      defaultText.setBordered(false);
-      defaultText.setHint(Component.literal(detachedText ? "Waypoint" : "wWaypoint"));
-      defaultText.setValue(detachedText ? this.detachedWaypointName() : this.composerDefaultTextFieldValue(cfg));
-      defaultText.setCursorPosition(0);
-      defaultText.setHighlightPos(0);
-      defaultText.setResponder(v -> {
-         if (detachedText) {
-            this.setDetachedWaypointName(v);
-         } else {
-            this.composerDefaultTextDraft = SettingsValueUtil.sanitizeDefaultNameInput(v);
-            cfg.labelTextDefaultName = this.composerDefaultTextDraft;
-            this.composerSave(cfg, comp);
-         }
-      });
-      y = this.composerAddControlRow(y, rowH, rowGap, detachedText ? "Waypoint Name" : "Default Text", null, defaultText);
-      return this.composerAddTextShadowControl(y, rowH, rowGap, cfg, comp, style);
-   }
-
-   private int composerAddElementBackgroundControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ElementStyle style) {
-      y += 4;
-      y = this.composerAddSectionHeader(y, "Element options");
-      y += 4;
-      String backgroundDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "background");
-      y = this.composerAddLeadControlRow(
-         y, rowH, rowGap, "Background", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.backgroundEnabled, v -> {
-            this.composerStartDisclosureAnimation(backgroundDisclosureKey, v);
-            this.composerMutatePreservingCenters(cfg, comp, () -> style.backgroundEnabled = v);
-            this.composerSave(cfg, comp);
-            this.init();
-         })
-      );
-      float backgroundProgress = this.composerDisclosureProgress(backgroundDisclosureKey, style.backgroundEnabled);
-      if (style.backgroundEnabled || backgroundProgress > 0.001F) {
-         int groupStart = y;
-         this.composerBeginDisclosureGroup(backgroundDisclosureKey);
-         y = this.composerAddControlRow(
-            y, rowH, rowGap, "Use waypoint color", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredFill, v -> {
-               style.coloredFill = v;
-               this.composerColorPreviewAnimMs = System.currentTimeMillis();
-               this.composerSave(cfg, comp);
-               this.init();
-            })
-         );
-         y = this.composerAddControlRow(
-            y, rowH, rowGap, "BG Opacity", null, new PercentSlider(0, 0, 10, rowH, () -> style.opacityPercent, v -> {
-               style.opacityPercent = v;
-               this.composerSave(cfg, comp);
-            }, v -> Component.literal(v + "%"), 50)
-         );
-         y = this.composerAddControlRow(
-            y, rowH, rowGap, "Padding (%)", null, new PercentSlider(0, 0, 10, rowH, () -> style.paddingPercent, v -> {
-               this.composerMutatePreservingCenters(cfg, comp, () -> style.paddingPercent = v);
-               this.composerSave(cfg, comp);
-            }, v -> Component.literal(v + "%"), 10)
-         );
-         y = this.composerEndDisclosureGroup(backgroundDisclosureKey, groupStart, y, style.backgroundEnabled);
-      }
-      return y;
-   }
-
-   private int composerAddElementOutlineControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ElementStyle style) {
-      y += 8;
-      y = this.composerAddSectionHeader(y, "Outline");
-      String outlineDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "outline");
-      y = this.composerAddLeadControlRow(y, rowH, rowGap, "Outline", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.outlineEnabled, v -> {
-         this.composerStartDisclosureAnimation(outlineDisclosureKey, v);
-         this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineEnabled = v);
-         this.composerSave(cfg, comp);
-         this.init();
-      }));
-      float outlineProgress = this.composerDisclosureProgress(outlineDisclosureKey, style.outlineEnabled);
-      if (style.outlineEnabled || outlineProgress > 0.001F) {
-         int groupStart = y;
-         this.composerBeginDisclosureGroup(outlineDisclosureKey);
-         y = this.composerAddControlRow(y, rowH, rowGap, "Use waypoint color", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.coloredOutline, v -> {
-            style.coloredOutline = v;
-            this.composerColorPreviewAnimMs = System.currentTimeMillis();
-            this.composerSave(cfg, comp);
-            this.init();
-         }));
-         y = this.composerAddControlRow(
-            y,
-            rowH,
-            rowGap,
-            "Outline Thickness",
-            null,
-            new PercentSlider(0, 0, 10, rowH, () -> Mth.clamp(style.outlineThicknessPercent, 0, 100), v -> {
-               this.composerMutatePreservingCenters(cfg, comp, () -> style.outlineThicknessPercent = Mth.clamp(v, 0, 100));
-               this.composerSave(cfg, comp);
-            }, v -> Component.literal(v + "%"), 50)
-         );
-         y = this.composerEndDisclosureGroup(outlineDisclosureKey, groupStart, y, style.outlineEnabled);
-      }
-      return y;
-   }
-
-   private int composerAddNonTextElementTextControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, Object selected, ElementStyle style) {
-      y += 6;
-      y = this.composerAddSectionHeader(y, "Text");
-      y = this.composerAddTextShadowControl(y, rowH, rowGap, cfg, comp, style);
-      if (selected instanceof DistanceElement distance) {
-         y = this.composerAddControlRow(y, rowH, rowGap, "Shorten Distance", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> distance.shortenDistance, v -> {
-            distance.shortenDistance = v != null && v;
-            this.composerSave(cfg, comp);
-         }));
-      }
-      return y;
-   }
-
-   private int composerAddTextShadowControl(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ElementStyle style) {
-      return this.composerAddControlRow(y, rowH, rowGap, "Text Shadow", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
-         style.shadowEnabled = v;
-         if (v) {
-            style.shadowOpacityPercent = 70;
-         }
-         this.composerSave(cfg, comp);
-      }));
-   }
-
-   private int composerAddShapeElementControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, ShapeElement shape) {
-      y = this.composerAddSectionHeader(y, "Shape");
-      y = this.composerAddControlRow(
-         y, rowH, rowGap, "Type", null,
-         new UiDropdown<>(
-            0, 0, 10, rowH,
-            List.of(ShapeElement.Type.SQUARE, ShapeElement.Type.CIRCLE, ShapeElement.Type.DIAMOND, ShapeElement.Type.TRIANGLE),
-            shape.type,
-            t -> switch (t) {
-               case SQUARE -> "Square";
-               case CIRCLE -> "Circle";
-               case DIAMOND -> "Diamond";
-               case TRIANGLE -> "Triangle";
-            },
-            t -> {
-               this.composerMutatePreservingCenters(cfg, comp, () -> shape.type = t != null ? t : ShapeElement.Type.SQUARE);
-               this.composerSave(cfg, comp);
-            }
-         )
-      );
-      boolean inferredUniformScale = Math.abs(shape.scaleX - shape.scaleY) < 0.001F;
-      boolean uniformScale = this.composerShapeUniformScaleByKind.getOrDefault(this.composerSelectedKind, inferredUniformScale);
-      String shapeScaleDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "shape-scale-axis");
-      y = this.composerAddControlRow(
-         y, rowH, rowGap, "Uniform Scale", null,
-         new ComposerSquareToggle(0, 0, rowH, rowH, () -> uniformScale, v -> {
-            this.composerShapeUniformScaleByKind.put(this.composerSelectedKind, v);
-            this.composerStartDisclosureAnimation(shapeScaleDisclosureKey, !v);
-            if (v) {
-               this.composerMutatePreservingCenters(cfg, comp, () -> shape.scaleY = shape.scaleX);
-               this.composerSave(cfg, comp);
-            }
-            this.init();
-         })
-      );
-      y = this.composerAddControlRow(
-         y, rowH, rowGap, "Scale X", null,
-         new RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleX, v -> {
-            float next = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
-            this.composerMutatePreservingCenters(cfg, comp, () -> {
-               shape.scaleX = next;
-               if (uniformScale) {
-                  shape.scaleY = next;
-               }
-            });
-            this.composerSave(cfg, comp);
-         }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
-      );
-      float shapeScaleProgress = this.composerDisclosureProgress(shapeScaleDisclosureKey, !uniformScale);
-      if (!uniformScale || shapeScaleProgress > 0.001F) {
-         int groupStart = y;
-         this.composerBeginDisclosureGroup(shapeScaleDisclosureKey);
-         y = this.composerAddControlRow(
-            y, rowH, rowGap, "Scale Y", null,
-            new RangedFloatSlider(0, 0, 10, rowH, () -> shape.scaleY, v -> {
-               this.composerMutatePreservingCenters(cfg, comp, () -> {
-                  shape.scaleY = Mth.clamp(v, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
-               });
-               this.composerSave(cfg, comp);
-            }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "%.2f", v)), 1.0F)
-         );
-         y = this.composerEndDisclosureGroup(shapeScaleDisclosureKey, groupStart, y, !uniformScale);
-      }
-      y = this.composerAddControlRow(
-         y, rowH, rowGap, "Rotate", null,
-         new UiTextureButton(0, 0, 10, rowH, Component.literal("Rotate 90 degrees"), () -> ROTATE_ICON, 16, 2, () -> {
-            this.composerMutatePreservingCenters(cfg, comp, () -> shape.rotationDeg = ((shape.rotationDeg + 90) % 360 + 360) % 360);
-            this.composerSave(cfg, comp);
-         }).withAccentSquare()
-      );
-      y += 6;
-      y = this.composerAddSectionHeader(y, "Fill");
-      y = this.composerAddControlRow(
-         y, rowH, rowGap, "Use waypoint color", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredFill, v -> {
-            shape.coloredFill = v;
-            this.composerColorPreviewAnimMs = System.currentTimeMillis();
-            this.composerSave(cfg, comp);
-            this.init();
-         })
-      );
-      y = this.composerAddControlRow(
-         y, rowH, rowGap, "Fill opacity", null,
-         new PercentSlider(0, 0, 10, rowH, () -> shape.fillOpacityPercent, v -> {
-            shape.fillOpacityPercent = v;
-            this.composerSave(cfg, comp);
-         }, v -> Component.literal(v + "%"), 50)
-      );
-      y += 8;
-      y = this.composerAddSectionHeader(y, "Outline");
-      String shapeOutlineDisclosureKey = this.composerDisclosureKey(this.composerSelectedKind, "shape-outline");
-      y = this.composerAddLeadControlRow(
-         y, rowH, rowGap, "Outline", null,
-         new ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.outlineEnabled, v -> {
-            this.composerStartDisclosureAnimation(shapeOutlineDisclosureKey, v);
-            this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineEnabled = v);
-            this.composerSave(cfg, comp);
-            this.init();
-         })
-      );
-      float shapeOutlineProgress = this.composerDisclosureProgress(shapeOutlineDisclosureKey, shape.outlineEnabled);
-      if (shape.outlineEnabled || shapeOutlineProgress > 0.001F) {
-         int groupStart = y;
-         this.composerBeginDisclosureGroup(shapeOutlineDisclosureKey);
-         y = this.composerAddControlRow(
-            y, rowH, rowGap, "Use waypoint color", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> shape.coloredOutline, v -> {
-               shape.coloredOutline = v;
-               this.composerColorPreviewAnimMs = System.currentTimeMillis();
-               this.composerSave(cfg, comp);
-               this.init();
-            })
-         );
-         y = this.composerAddSectionHeader(y, "Outline options");
-         y = this.composerAddControlRow(
-            y, rowH, rowGap, "Outline opacity", null,
-            new PercentSlider(0, 0, 10, rowH, () -> shape.outlineOpacityPercent, v -> {
-               shape.outlineOpacityPercent = v;
-               this.composerSave(cfg, comp);
-            }, v -> Component.literal(v + "%"), 100)
-         );
-         y = this.composerAddControlRow(
-            y, rowH, rowGap, "Outline Thickness", null,
-            new PercentSlider(0, 0, 10, rowH, () -> shape.outlineThicknessPercent, v -> {
-               this.composerMutatePreservingCenters(cfg, comp, () -> shape.outlineThicknessPercent = v);
-               this.composerSave(cfg, comp);
-            }, v -> Component.literal(v + "%"), 50)
-         );
-         y = this.composerEndDisclosureGroup(shapeOutlineDisclosureKey, groupStart, y, shape.outlineEnabled);
-      }
-      return y;
-   }
-
-   private int composerAddSpecialStylistPropertyControls(int y, int rowH, int rowGap) {
-      y += 8;
-      y = this.composerAddSectionHeader(y, "Properties");
-      if (this.specialStylistKind == HopliteAppearanceScreen.Kind.DEATH) {
-         y = this.composerAddControlRow(
-            y,
-            rowH,
-            rowGap,
-            "Max limit",
-            null,
-            new UiIntSlider(
-               0,
-               0,
-               10,
-               rowH,
-               () -> {
-                  ModConfig c = WaypointsClient.getConfig();
-                  return c != null ? c.deathWaypointLimit : 8;
-               },
-               v -> {
-                  ModConfig c = WaypointsClient.getConfig();
-                  if (c == null) return;
-                  c.deathWaypointLimit = v;
-                  WaypointsClient.saveConfig();
-                  WaypointsClient.enforceDeathWaypointLimitNow();
-               },
-               1,
-               32,
-               1,
-               v -> Component.literal(Integer.toString(v)),
-               8
-            )
-         );
-      }
-      return this.composerAddControlRow(
-         y,
-         rowH,
-         rowGap,
-         "Delete on arrival",
-         null,
-         new ComposerSquareToggle(0, 0, rowH, rowH, () -> {
-            ModConfig c = WaypointsClient.getConfig();
-            if (c == null) return true;
-            return switch (this.specialStylistKind) {
-               case AUTO_PICK -> c.hopliteAutoPickDeleteOnArrivalDefault == null || c.hopliteAutoPickDeleteOnArrivalDefault;
-               case DEATH -> c.deathWaypointDeleteOnArrivalDefault == null || c.deathWaypointDeleteOnArrivalDefault;
-               case SUPPLY_DROP -> c.hopliteSupplyDropDeleteOnArrivalDefault == null || c.hopliteSupplyDropDeleteOnArrivalDefault;
-            };
-         }, v -> {
-            ModConfig c = WaypointsClient.getConfig();
-            if (c == null) return;
-            switch (this.specialStylistKind) {
-               case AUTO_PICK -> c.hopliteAutoPickDeleteOnArrivalDefault = v;
-               case DEATH -> c.deathWaypointDeleteOnArrivalDefault = v;
-               case SUPPLY_DROP -> c.hopliteSupplyDropDeleteOnArrivalDefault = v;
-            }
-            WaypointsClient.saveConfig();
-         })
-      );
-   }
-
-   private int composerAddDetachedDeleteOnArrivalControl(int y, int rowH, int rowGap) {
-      y += 8;
-      y = this.composerAddSectionHeader(y, "Properties");
-      return this.composerAddControlRow(
-         y,
-         rowH,
-         rowGap,
-         "Delete on arrival",
-         null,
-         new ComposerSquareToggle(0, 0, rowH, rowH, this::detachedWaypointDeleteOnArrival, this::setDetachedWaypointDeleteOnArrival)
-      );
-   }
-
-   private int composerAddGlobalLabelLayoutControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp) {
-      y += 8;
-      y = this.composerAddSectionHeader(y, "Label");
-      y = this.composerAddControlRow(
-         y, rowH, rowGap, "Label height", null, new RangedFloatSlider(0, 0, 10, rowH, () -> cfg.labelEyeOffset, v -> {
-            cfg.labelEyeOffset = v;
-            this.composerSave(cfg, comp);
-         }, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS, 0.1F, v -> Component.literal(String.format(Locale.ROOT, "%.1f blocks", v)), COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS, true)
-      );
-      y += 8;
-      y = this.composerAddControlRow(
-         y,
-         rowH,
-         rowGap,
-         "Fade Range (Blocks)",
-         null,
-         new UiRangeSlider(
-            0,
-            0,
-            10,
-            rowH,
-            0.0F,
-            10.0F,
-            0.1F,
-            2.0F,
-            () -> cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F,
-            () -> cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F,
-            (start, end) -> {
-               cfg.labelFadeStartBlocks = start;
-               cfg.labelFadeEndBlocks = end;
-               this.composerSave(cfg, comp);
-            },
-            () -> Component.literal(
-               String.format(
-                  Locale.ROOT,
-                  "%.1f â†’ %.1f blocks",
-                  cfg.labelFadeStartBlocks != null ? cfg.labelFadeStartBlocks : 0.0F,
-                  cfg.labelFadeEndBlocks != null ? cfg.labelFadeEndBlocks : 0.0F
-               )
-            )
-         )
-      );
-      y += 8;
-      y = this.composerAddSectionHeader(y, "Centering");
-      y = this.composerAddControlRow(
-         y, rowH, rowGap, "Always Center X", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistAlwaysCenterHorizontally, v -> {
-            cfg.labelStylistAlwaysCenterHorizontally = v;
-            if (v) {
-               this.composerCenterAllElementKindsX(cfg, comp);
-            }
-            this.composerSave(cfg, comp);
-            this.composerComputeElementRects(cfg, comp);
-         })
-      );
-      return this.composerAddControlRow(
-         y, rowH, rowGap, "Center When Done", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistCenterWhenDone, v -> {
-            cfg.labelStylistCenterWhenDone = v;
-            this.composerSave(cfg, comp);
-         })
-      );
-   }
-
-   private int composerAddPreviewColorControls(int y, int rowH, int rowGap) {
-      int pickerX = this.composerPropsPanelX + 8;
-      int pickerW = this.composerPropsPanelW - 16;
-      final int pickerGap = 6;
-      final int hueW = 12;
-      final int swatchSize = Math.max(14, rowH - 2);
-      final int hexH = rowH;
-      final int svSize = Math.min(Math.max(80, pickerW - hueW - pickerGap - 24), 128);
-      final int pickerInnerW = svSize + pickerGap + hueW;
-      final int svOffsetX = Math.max(0, (pickerW - pickerInnerW) / 2);
-      this.addRowText(y, this.detachedStylistActive() ? "Waypoint Color" : "Preview Color", null, this.composerPropsPanelX + 8, this.composerPropsPanelW - 16, 12);
-      y += 14;
-      final long animStart = this.composerColorPreviewAnimMs;
-      final boolean animExpanding = this.composerColorPreviewAnimExpanding;
-      final boolean pickerOpen = this.composerPreviewColorPickerOpen;
-      final boolean pickerVisible = pickerOpen || (!animExpanding && System.currentTimeMillis() - animStart < 180L);
-      final EditBox[] previewHexBox = new EditBox[1];
-      int hexBoxY = y;
-      int swatchX = pickerX + svOffsetX;
-      int swatchY = hexBoxY + Math.max(0, (hexH - swatchSize) / 2);
-      this.composerSetRect(this.composerPreviewColorSwatchRect, swatchX, swatchY, swatchSize, swatchSize);
-      this.addRenderableWidget(new AbstractWidget(swatchX, swatchY, swatchSize, swatchSize, Component.empty()) {
-         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-            int rgb = ColorUtil.hsvToRgb(
-               SettingsScreen.this.stylistPreviewHueDeg,
-               SettingsScreen.this.stylistPreviewS,
-               SettingsScreen.this.stylistPreviewV
-            ) & 0xFFFFFF;
-            g.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), 0xFF000000 | rgb);
-            g.renderOutline(this.getX(), this.getY(), this.getWidth(), this.getHeight(), 0x80FFFFFF);
-         }
-
-         public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-            if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
-               if (SettingsScreen.this.composerPreviewColorPickerOpen) {
-                  SettingsScreen.this.composerClosePreviewColorPicker();
-               } else {
-                  SettingsScreen.this.composerOpenPreviewColorPicker();
-               }
-               return true;
-            }
-            return false;
-         }
-
-         protected void updateWidgetNarration(NarrationElementOutput out) {
-         }
-      });
-      EditBox hexBox = new EditBox(
+   int composerAddDetachedWaypointNameControl(int y, int rowH, int rowGap) {
+      return SettingsComposerDetachedControls.addWaypointName(
          this.font,
-         swatchX + swatchSize + pickerGap,
-         hexBoxY,
-         Math.max(60, pickerInnerW - swatchSize - pickerGap),
-         hexH,
-         Component.literal("Preview Hex")
-      );
-      this.composerSetRect(this.composerPreviewColorHexRect, hexBox.getX(), hexBox.getY(), hexBox.getWidth(), hexBox.getHeight());
-      hexBox.setHint(Component.literal("#RRGGBB"));
-      hexBox.setMaxLength(7);
-      hexBox.setFilter(HexColorText::isValidEdit);
-      this.composerSetPreviewHexValue(hexBox);
-      hexBox.setResponder(v -> {
-         Integer parsed = SettingsValueUtil.parseStrictRgb(v);
-         if (parsed != null) {
-            SettingsScreen.this.composerSetPreviewRgb(parsed);
-         }
-      });
-      previewHexBox[0] = hexBox;
-      this.addRenderableWidget(hexBox);
-      if (pickerVisible) {
-         this.composerAddPreviewColorOverlay(
-            swatchX,
-            hexBoxY,
-            hexH,
-            svSize,
-            pickerGap,
-            hueW,
-            pickerInnerW,
-            animStart,
-            animExpanding,
-            previewHexBox
-         );
-      }
-      return y + hexH + rowGap;
-   }
-
-   private void composerAddPresetResetControls(ModConfig cfg, LabelComposition comp, int rowH) {
-      final boolean hasSelectionForReset = !this.composerSelection.isEmpty();
-      final boolean detachedMode = this.detachedStylistActive();
-      final boolean detachedPresetCustomized = detachedMode && !hasSelectionForReset && !this.detachedWaypointMatchesPresetIgnoringSourcedFields();
-      int resetPropW = Math.min(240, this.composerPropsPanelW - 16);
-      int resetPropX = this.composerPropsPanelX + (this.composerPropsPanelW - resetPropW) / 2;
-      int resetPropY = this.composerPropsPanelY + this.composerPropsPanelH - rowH - 8;
-      String resetPropLabel = this.composerPresetResetLabel(detachedMode, hasSelectionForReset);
-      Runnable resetPropsAction = detachedMode
-         ? this.composerDetachedResetAction(cfg, comp, hasSelectionForReset)
-         : this.composerPrimaryResetAction(cfg, comp, hasSelectionForReset);
-
-      if (detachedMode && !hasSelectionForReset && !this.specialStylistActive()) {
-         int applyY = resetPropY - rowH - 6;
-         AbstractWidget applyPresetBtn = new ComposerResetButton(
-            resetPropX,
-            applyY,
-            resetPropW,
-            rowH,
-            Component.literal("Apply Changes to Preset"),
-            () -> {
-               if (this.applyDetachedWaypointChangesToPreset(cfg, comp)) {
-                  this.init();
-               }
-            },
-            true,
-            APPLY_TO_ALL_ICON
-         );
-         applyPresetBtn.active = this.detachedStylistWaypoint != null
-            && this.detachedStylistWaypoint.hasSourcePresetId()
-            && detachedPresetCustomized;
-         this.composerApplyPresetButton = applyPresetBtn;
-         this.addRenderableWidget(applyPresetBtn);
-         this.putTip(applyPresetBtn, "Save changes to this preset.");
-      }
-
-      AbstractWidget resetPropsBtn = detachedMode
-         ? new ComposerResetButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction, true)
-         : new ComposerResetButton(resetPropX, resetPropY, resetPropW, rowH, Component.literal(resetPropLabel), resetPropsAction);
-      if (detachedMode) {
-         resetPropsBtn.active = this.detachedStylistWaypoint != null
-            && (this.specialStylistActive() || this.detachedStylistWaypoint.hasSourcePresetId())
-            && (hasSelectionForReset ? !this.detachedSelectionMatchesPreset() : detachedPresetCustomized);
-      } else if (hasSelectionForReset) {
-         resetPropsBtn.active = this.activeLabelPreset != null
-            && this.activeLabelPreset.isBuiltIn()
-            && !this.primaryComposerSelectionMatchesPresetOrigin(comp);
-      } else {
-         resetPropsBtn.active = this.activeLabelPreset != null && !this.primaryComposerPresetMatchesResetSource(cfg, comp);
-      }
-      this.composerPresetResetButton = resetPropsBtn;
-      this.addRenderableWidget(resetPropsBtn);
-      this.putTip(resetPropsBtn, detachedMode
-         ? (hasSelectionForReset ? "Restore selected properties." : "Restore from preset.")
-         : (hasSelectionForReset
-            ? "Resets the selected element's properties to defaults."
-            : "Resets this preset's composition and globals to its saved source."));
-   }
-
-   private String composerPresetResetLabel(boolean detachedMode, boolean hasSelectionForReset) {
-      if (detachedMode && !hasSelectionForReset) {
-         return "Restore Preset";
-      } else if (detachedMode && this.composerSelection.size() == 1) {
-         return "Restore " + this.composerKindLabel(this.composerSelection.iterator().next()) + " Properties";
-      } else if (detachedMode) {
-         return "Restore Selected Properties";
-      } else if (!hasSelectionForReset) {
-         return "Reset Preset";
-      } else if (this.composerSelection.size() == 1) {
-         return "Reset " + this.composerKindLabel(this.composerSelection.iterator().next()) + " Properties";
-      }
-      return "Reset Selected Properties";
-   }
-
-   private Runnable composerDetachedResetAction(ModConfig cfg, LabelComposition comp, boolean hasSelectionForReset) {
-      return () -> {
-         Waypoint w = this.detachedStylistWaypoint;
-         if (w == null) return;
-         if (hasSelectionForReset) {
-            boolean changed = false;
-            for (String kind : this.composerSelection) {
-               changed |= this.restoreDetachedWaypointElementFromPreset(cfg, comp, kind);
-            }
-            if (changed) {
-               this.init();
-            }
-         } else {
-            this.composerRestoreDetachedPresetState(cfg, w);
-         }
-      };
-   }
-
-   private Runnable composerPrimaryResetAction(ModConfig cfg, LabelComposition comp, boolean hasSelectionForReset) {
-      return () -> {
-         if (hasSelectionForReset) {
-            for (String kind : this.composerSelection) {
-               if (!this.composerResetElementFromPresetOrigin(comp, kind)) {
-                  this.composerResetElement(comp, kind);
-               }
-            }
-         } else {
-            this.resetActiveLabelPreset(cfg);
-            this.init();
-            return;
-         }
-         this.composerSave(cfg, comp);
-         this.init();
-      };
-   }
-
-   private void composerRestoreDetachedPresetState(ModConfig cfg, Waypoint waypoint) {
-      HopliteAppearanceScreen.Kind specialKind = this.detachedSpecialWaypointKind();
-      if (specialKind != null) {
-         if (this.specialStylistActive()) {
-            ModConfig.HopliteAppearance defaults = this.defaultSpecialAppearance(specialKind);
-            ModConfig.HopliteAppearance target = this.specialAppearance(specialKind);
-            this.copySpecialAppearanceInto(defaults, target);
-            waypoint.setName(this.specialPreviewName(specialKind, target != null ? target.waypointName : ""));
-            waypoint.setColor(target != null ? target.fixedColorRgb : waypoint.getColor());
-            waypoint.setDisplayMode(target != null && target.displayMode != null ? target.displayMode : Waypoint.DisplayMode.LABEL_ONLY);
-            waypoint.setShowDistanceOverride(target == null || target.showDistance);
-         }
-         waypoint.clearSourcePresetId();
-         waypoint.setLabelComposition(this.specialPresetComposition(specialKind));
-         waypoint.setLabelGlobals(this.specialPresetGlobals(specialKind));
-         waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-      } else {
-         LabelPreset preset = waypoint.hasSourcePresetId() ? LabelPresetStore.findById(waypoint.getSourcePresetId()) : null;
-         if (preset != null) {
-            waypoint.clearLabelComposition();
-            waypoint.clearLabelGlobals();
-            waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-            WaypointsClient.saveWaypoints();
-         }
-      }
-      if (this.detachedStylistOnSave != null) {
-         this.detachedStylistOnSave.run();
-      }
-      this.composerResetCanvasView();
-      this.loadDetachedComposerStateFromWaypoint(cfg);
-      this.init();
-   }
-
-   private int composerAddMultiSelectionControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp) {
-      this.addRowText(y, this.composerSelection.size() + " selected", null, this.composerPropsPanelX + 8, this.composerPropsPanelW - 16, 20);
-      y += 28;
-      this.composerComputeElementRects(cfg, comp);
-      float[] multiScaleCapturedScale = new float[4];
-      float[] multiScaleCapturedScaleY = new float[4];
-      float[] multiScaleCapturedOffX = new float[4];
-      float[] multiScaleCapturedOffY = new float[4];
-      float[] multiScaleCapturedWorldX = new float[4];
-      float[] multiScaleCapturedWorldY = new float[4];
-      double[] multiScaleCenterWorld = new double[]{0.0, 0.0};
-      float[] multiScaleV = new float[]{1.0F};
-      Runnable recaptureMultiScale = () -> {
-         this.composerComputeElementRects(cfg, comp);
-         Map<String, Float> natY = this.composerNaturalYWorld(cfg, comp);
-         float[] b = this.composerSelectionBoundsF();
-         float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
-         if (b != null) {
-            multiScaleCenterWorld[0] = (b[0] + b[2] * 0.5F - this.composerCanvasViewCenterX()) / previewScale;
-            multiScaleCenterWorld[1] = (b[1] + b[3] * 0.5F - this.composerCanvasViewCenterY(cfg)) / previewScale;
-         }
-         for (int _si = 0; _si < 4; _si++) {
-            String _sk = this.composerKindForIndex(_si);
-            Object _any = this.composerElementForKind(comp, _sk);
-            multiScaleCapturedScale[_si] = _any != null ? this.composerElementScale(_any) : 1.0F;
-            multiScaleCapturedScaleY[_si] = _any != null ? this.composerElementScaleY(_any) : 1.0F;
-            multiScaleCapturedOffX[_si] = _any != null ? this.composerOffsetX(_any) : 0.0F;
-            multiScaleCapturedOffY[_si] = _any != null ? this.composerOffsetY(_any) : 0.0F;
-            Float ny = natY.get(_sk);
-            multiScaleCapturedWorldX[_si] = comp.groupOffsetX + multiScaleCapturedOffX[_si];
-            multiScaleCapturedWorldY[_si] = (ny != null ? ny : 0.0F) + comp.groupOffsetY + multiScaleCapturedOffY[_si];
-         }
-         multiScaleV[0] = 1.0F;
-      };
-      recaptureMultiScale.run();
-
-      RangedFloatSlider scaleAllSlider = new RangedFloatSlider(
-         0, 0, 10, rowH, () -> multiScaleV[0], v -> {
-            multiScaleV[0] = v;
-            float effV = v;
-            for (int i = 0; i < 4; i++) {
-               String kk = this.composerKindForIndex(i);
-               if (!this.composerSelection.contains(kk)) continue;
-               float cs = Math.max(1.0E-4F, multiScaleCapturedScale[i]);
-               effV = Math.min(effV, COMPOSER_ELEMENT_SCALE_MAX / cs);
-               effV = Math.max(effV, COMPOSER_ELEMENT_SCALE_MIN / cs);
-            }
-            final float fV = effV;
-            this.composerApplySelectionScaleFromSnapshot(
-               cfg,
-               comp,
-               this.composerSelection,
-               multiScaleCapturedScale,
-               multiScaleCapturedScaleY,
-               multiScaleCapturedWorldX,
-               multiScaleCapturedWorldY,
-               multiScaleCenterWorld[0],
-               multiScaleCenterWorld[1],
-               fV
-            );
-            this.composerSave(cfg, comp);
-         }, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "Ã—%.2f", v)), 1.0F
-      ).withLifecycle(recaptureMultiScale, () -> {
-         this.composerSave(cfg, comp);
-         recaptureMultiScale.run();
-      });
-      y = this.composerAddControlRow(y, rowH, rowGap, "Scale all", null, scaleAllSlider);
-      UiButton reflow = new UiButton(0, 0, 10, rowH, Component.literal("Reset transforms"), () -> {
-         for (String k : this.composerSelection) {
-            Object el = this.composerElementForKind(comp, k);
-            if (el != null) {
-               this.composerSetOffsets(el, 0.0F, 0.0F);
-               this.composerSetElementScale(el, 1.0F);
-            }
-         }
-
-         this.composerSave(cfg, comp);
-      });
-      return this.composerAddControlRow(y, rowH, rowGap, "Reset", null, reflow);
-   }
-
-   private void composerAddPreviewColorOverlay(
-      int swatchX,
-      int hexBoxY,
-      int hexH,
-      int svSize,
-      int pickerGap,
-      int hueW,
-      int pickerInnerW,
-      long animStart,
-      boolean animExpanding,
-      EditBox[] previewHexBox
-   ) {
-      final int overlayPad = 8;
-      final int overlayW = pickerInnerW + overlayPad * 2;
-      final int overlayH = svSize + overlayPad * 2;
-      int overlayX = Math.min(
-         Math.max(this.composerPropsPanelX + 8, swatchX - overlayPad),
-         this.composerPropsPanelX + this.composerPropsPanelW - overlayW - 8
-      );
-      int overlayY = Math.min(hexBoxY + hexH + 4, this.composerPropsPanelY + this.composerPropsPanelH - overlayH - 10);
-      overlayY = Math.max(this.composerPropsPanelY + 38, overlayY);
-      this.composerSetRect(this.composerPreviewColorOverlayRect, overlayX, overlayY, overlayW, overlayH);
-      this.addRenderableWidget(
-         new AbstractWidget(overlayX, overlayY, overlayW, overlayH, Component.empty()) {
-            private boolean draggingSv = false;
-            private boolean draggingHue = false;
-
-            protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-               long elapsed = animExpanding ? Math.max(0L, System.currentTimeMillis() - animStart) : 200L;
-               if (!animExpanding) {
-                  elapsed = Math.max(0L, System.currentTimeMillis() - animStart);
-               }
-               float progress = !UiAnimations.enabled() ? 1.0F : Math.min(1.0F, (float)elapsed / 180.0F);
-               float openEased = 1.0F - (float)Math.pow(1.0F - (double)progress, 3.0);
-               float eased = animExpanding ? openEased : (1.0F - openEased);
-               if (eased <= 0.01F) {
-                  return;
-               }
-               int bx = this.getX();
-               int by = this.getY() - Math.round((1.0F - eased) * 6.0F);
-               int alpha = Mth.clamp(Math.round(232.0F * eased), 0, 232);
-               int svX = bx + overlayPad;
-               int svY = by + overlayPad;
-               int hueX = svX + svSize + pickerGap;
-               g.fill(bx - 2, by - 2, bx + overlayW + 2, by + overlayH + 2, Math.round(96.0F * eased) << 24);
-               g.fill(bx, by, bx + overlayW, by + overlayH, alpha << 24 | 0x101416);
-               g.renderOutline(bx, by, overlayW, overlayH, Math.round(255.0F * eased) << 24 | 0x4DA3FF);
-               int hueRgb = ColorUtil.hsvToRgb(SettingsScreen.this.stylistPreviewHueDeg, 1.0F, 1.0F) & 0xFFFFFF;
-               g.fill(svX, svY, svX + svSize, svY + svSize, 0xFF000000 | hueRgb);
-               int strips = Math.min(64, svSize);
-               int stripW = Math.max(1, svSize / strips);
-               for (int i = 0; i < strips; i++) {
-                  int x0 = svX + i * stripW;
-                  int x1 = i == strips - 1 ? svX + svSize : Math.min(svX + svSize, x0 + stripW);
-                  float t = strips <= 1 ? 1.0F : (float)i / (strips - 1);
-                  int a = Mth.clamp(Math.round(255.0F * (1.0F - t)), 0, 255);
-                  g.fill(x0, svY, x1, svY + svSize, (a << 24) | 0xFFFFFF);
-               }
-               g.fillGradient(svX, svY, svX + svSize, svY + svSize, 0, 0xFF000000);
-               g.renderOutline(svX, svY, svSize, svSize, 0xA0808080);
-               int selX = svX + Math.round(Mth.clamp(SettingsScreen.this.stylistPreviewS, 0.0F, 1.0F) * (svSize - 1));
-               int selY = svY + Math.round(Mth.clamp(1.0F - SettingsScreen.this.stylistPreviewV, 0.0F, 1.0F) * (svSize - 1));
-               g.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
-               g.fill(selX - 2, selY - 2, selX + 3, selY + 3, 0xFF000000);
-               for (int i = 0; i < svSize; i++) {
-                  float hueDeg = (float)i / Math.max(1, svSize - 1) * 360.0F;
-                  int rgb = ColorUtil.hsvToRgb(hueDeg, 1.0F, 1.0F) & 0xFFFFFF;
-                  g.fill(hueX, svY + i, hueX + hueW, svY + i + 1, 0xFF000000 | rgb);
-               }
-               g.renderOutline(hueX, svY, hueW, svSize, 0xA0808080);
-               int hueSelY = svY + Math.round(Mth.clamp(SettingsScreen.this.stylistPreviewHueDeg / 360.0F, 0.0F, 1.0F) * (svSize - 1));
-               g.fill(hueX - 2, hueSelY - 1, hueX + hueW + 2, hueSelY + 2, 0xFFFFFFFF);
-               g.fill(hueX - 1, hueSelY, hueX + hueW + 1, hueSelY + 1, 0xFF000000);
-            }
-
-            private void applyMouse(double mx, double my) {
-               int svX = this.getX() + overlayPad;
-               int svY = this.getY() + overlayPad;
-               if (this.draggingSv) {
-                  HsvPickerMath.SaturationValue point = HsvPickerMath.saturationValue(mx, my, svX, svY, svSize);
-                  SettingsScreen.this.stylistPreviewS = point.saturation();
-                  SettingsScreen.this.stylistPreviewV = point.value();
-               } else if (this.draggingHue) {
-                  SettingsScreen.this.stylistPreviewHueDeg = HsvPickerMath.hueDegrees(my, svY, svSize - 1);
-               }
-               SettingsScreen.this.stylistOnPreviewColorChanged();
-               SettingsScreen.this.composerSetPreviewHexValue(previewHexBox[0]);
-            }
-
-            public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-               if (!SettingsScreen.this.composerPreviewColorPickerOpen) {
-                  return false;
-               }
-               if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
-                  int svX = this.getX() + overlayPad;
-                  int svY = this.getY() + overlayPad;
-                  int hueX = svX + svSize + pickerGap;
-                  if (event.x() >= hueX && event.x() < hueX + hueW && event.y() >= svY && event.y() < svY + svSize) {
-                     this.draggingHue = true;
-                  } else if (event.x() >= svX && event.x() < svX + svSize && event.y() >= svY && event.y() < svY + svSize) {
-                     this.draggingSv = true;
-                  }
-                  this.applyMouse(event.x(), event.y());
-                  return true;
-               }
-               SettingsScreen.this.composerClosePreviewColorPicker();
-               return false;
-            }
-
-            public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-               if (event != null && event.button() == 0 && (this.draggingSv || this.draggingHue)) {
-                  this.applyMouse(event.x(), event.y());
-                  return true;
-               }
-               return false;
-            }
-
-            public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-               if (event != null && event.button() == 0) {
-                  this.draggingSv = false;
-                  this.draggingHue = false;
-               }
-               return false;
-            }
-
-            public void setFocused(boolean focused) {
-               super.setFocused(false);
-            }
-
-            protected void updateWidgetNarration(NarrationElementOutput out) {
-            }
-         }
-      );
-   }
-
-   private void buildSpecialLabelPresetBar(HopliteAppearanceScreen.Kind kind, int x, int y, int w, int h) {
-      String label = switch (kind) {
-         case DEATH -> "Preset: Death";
-         case SUPPLY_DROP -> "Preset: Supply Drop";
-         case AUTO_PICK -> "Preset: Autopick";
-         default -> "Preset";
-      };
-      AbstractWidget locked = new AbstractWidget(x, y, w, h, Component.literal(label)) {
-         @Override
-         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-            int bx = this.getX();
-            int by = this.getY();
-            int bw = this.getWidth();
-            int bh = this.getHeight();
-            g.fill(bx, by, bx + bw, by + bh, 0x30101010);
-            g.fill(bx, by, bx + bw, by + 1, 0x804C9AFF);
-            g.fill(bx, by + bh - 1, bx + bw, by + bh, 0x404C9AFF);
-            g.fill(bx, by, bx + 1, by + bh, 0x404C9AFF);
-            g.fill(bx + bw - 1, by, bx + bw, by + bh, 0x404C9AFF);
-            g.drawString(SettingsScreen.this.font, this.getMessage(), bx + 8, by + (bh - 8) / 2, UiTheme.TEXT, false);
-         }
-
-         @Override
-         protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
-         }
-      };
-      locked.active = false;
-      this.addRenderableWidget(locked);
-   }
-
-   private int composerAddIconTextAndSourceControls(
-      int chkH,
-      int rowH,
-      int rowGap,
-      ModConfig cfg,
-      LabelComposition comp,
-      IconElement icon,
-      ElementStyle style
-   ) {
-      chkH += 6;
-      chkH = this.composerAddSectionHeader(chkH, "Text");
-      chkH = this.composerAddControlRow(
-         chkH,
+         y,
          rowH,
          rowGap,
-         "Icon source",
-         null,
-         new UiDropdown<>(
-            0,
-            0,
-            10,
-            rowH,
-            List.of(IconElement.Source.FIRST_LETTER, IconElement.Source.BLOCK, IconElement.Source.CUSTOM),
-            icon.source,
-            v -> switch (v) {
-               case BLOCK -> "Block";
-               case CUSTOM -> "Custom";
-               default -> "Initial";
-            },
-            v -> {
-               IconElement.Source next = v != null ? v : IconElement.Source.FIRST_LETTER;
-               boolean wasBlock = icon.source == IconElement.Source.BLOCK;
-               icon.source = next;
-               if (next == IconElement.Source.BLOCK && (!wasBlock || WaypointIcons.isDefaultBlockIcon(icon.iconId))) {
-                  icon.iconId = WaypointIcons.DEFAULT_BLOCK_ICON_ID;
-               }
-               this.composerSave(cfg, comp);
-               this.init();
-            }
-         )
+         this.specialStylistActive(),
+         this.specialStylistKind,
+         this::detachedWaypointName,
+         this::setDetachedWaypointName,
+         this::composerAddControlRow
       );
-      if (icon.source == IconElement.Source.BLOCK) {
-         UiIconButton iconPicker = new UiIconButton(
-            0,
-            0,
-            10,
-            rowH,
-            () -> {
-               if (this.minecraft != null) {
-                  String current = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID;
-                  this.minecraft.setScreen(new IconPickerScreen(this, id -> {
-                     icon.iconId = id;
-                     this.composerSave(cfg, comp);
-                  }, false, current));
-               }
-            },
-            () -> icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID,
-            () -> Component.literal(WaypointIcons.displayName(icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID))
-         );
-         chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Block icon", null, iconPicker);
-      } else if (icon.source == IconElement.Source.CUSTOM) {
-         UiButton customPicker = new UiButton(
-            0,
-            0,
-            10,
-            rowH,
-            Component.literal(icon.customIconFile != null && !icon.customIconFile.isBlank() ? icon.customIconFile : "(none)"),
-            () -> {
-               if (this.minecraft != null) {
-                  String current = icon.customIconFile != null ? icon.customIconFile : "";
-                  this.minecraft.setScreen(new CustomIconPickerScreen(this, name -> {
-                     icon.customIconFile = name != null ? name : "";
-                     this.composerSave(cfg, comp);
-                  }, current));
-               }
-            }
-         );
-         chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Custom icon", null, customPicker);
-      } else {
-         chkH = this.composerAddControlRow(chkH, rowH, rowGap, "Text Shadow", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
-            style.shadowEnabled = v;
-            if (v) {
-               style.shadowOpacityPercent = 70;
-            }
-            this.composerSave(cfg, comp);
-         }));
-         chkH = this.composerAddControlRow(
-            chkH, rowH, rowGap, "Capitalize", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.capitalizeInitial, v -> {
-               icon.capitalizeInitial = v;
-               this.composerSave(cfg, comp);
-            })
-         );
-         chkH = this.composerAddControlRow(
-            chkH, rowH, rowGap, "Square BG", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.squareBackground, v -> {
-               icon.squareBackground = v;
-               this.composerSave(cfg, comp);
-            })
-         );
-      }
-      return chkH;
    }
 
-   private void composerResetElement(LabelComposition comp, String kind) {
-      if (comp == null || kind == null) {
-         return;
-      }
-      switch (kind) {
-         case "icon" -> {
-            IconElement n = new IconElement();
-            n.visible = true;
-            n.source = IconElement.Source.FIRST_LETTER;
-            n.capitalizeInitial = true;
-            n.squareBackground = true;
-            this.composerNormalizeEnabledElementPosition(comp, n, true);
-            comp.icon = n;
-         }
-         case "text" -> {
-            TextElement n = new TextElement();
-            n.visible = true;
-            n.source = TextElement.Source.WAYPOINT_NAME;
-            this.composerNormalizeEnabledElementPosition(comp, n, true);
-            comp.text = n;
-         }
-         case "distance" -> {
-            DistanceElement n = new DistanceElement();
-            n.visible = true;
-            n.alwaysShow = true;
-            this.composerNormalizeEnabledElementPosition(comp, n, true);
-            comp.distance = n;
-         }
-         case "shape" -> {
-            ShapeElement n = new ShapeElement();
-            n.visible = true;
-            this.composerNormalizeEnabledElementPosition(comp, n, true);
-            comp.shape = n;
-         }
-         default -> {
-         }
-      }
+   int composerAddSelectedElementControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, Object selected) {
+      return SettingsComposerSelectionControls.addSelectedElementControls(this, y, rowH, rowGap, cfg, comp, selected);
    }
 
-   private boolean composerResetElementFromPresetOrigin(LabelComposition comp, String kind) {
-      LabelComposition source = this.resetSourceCompositionForPreset(this.activeLabelPreset);
-      if (comp == null || source == null || kind == null) {
-         return false;
-      }
-      Object sourceElement = this.composerElementForKind(source, kind);
-      if (sourceElement == null) {
-         return false;
-      }
-      switch (kind) {
-         case "icon" -> comp.icon = COMPOSER_UNDO_GSON.fromJson(COMPOSER_UNDO_GSON.toJson(sourceElement), IconElement.class);
-         case "text" -> comp.text = COMPOSER_UNDO_GSON.fromJson(COMPOSER_UNDO_GSON.toJson(sourceElement), TextElement.class);
-         case "distance" -> comp.distance = COMPOSER_UNDO_GSON.fromJson(COMPOSER_UNDO_GSON.toJson(sourceElement), DistanceElement.class);
-         case "shape" -> comp.shape = COMPOSER_UNDO_GSON.fromJson(COMPOSER_UNDO_GSON.toJson(sourceElement), ShapeElement.class);
-         default -> {
-            return false;
-         }
-      }
-      return true;
+   int composerAddDetachedDeleteOnArrivalControl(int y, int rowH, int rowGap) {
+      return SettingsComposerDetachedControls.addDeleteOnArrival(
+         y,
+         rowH,
+         rowGap,
+         this::composerAddSectionHeader,
+         this::composerAddControlRow,
+         this::detachedWaypointDeleteOnArrival,
+         this::setDetachedWaypointDeleteOnArrival
+      );
    }
 
-   private void buildLabelComposerSearchIndex() {
+   void composerAddPresetResetControls(ModConfig cfg, LabelComposition comp, int rowH) {
+      SettingsComposerPresetActions.addPresetResetControls(this, cfg, comp, rowH);
+   }
+
+   int composerAddMultiSelectionControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp) {
+      return SettingsComposerSelectionControls.addMultiSelectionControls(this, y, rowH, rowGap, cfg, comp);
+   }
+
+   void composerResetElement(LabelComposition comp, String kind) {
+      SettingsComposerElementActions.resetElement(this, comp, kind);
+   }
+
+   boolean composerResetElementFromPresetOrigin(LabelComposition comp, String kind) {
+      return SettingsComposerElementActions.resetElementFromPresetOrigin(this, comp, kind);
+   }
+
+   void buildLabelComposerSearchIndex() {
       this.currentSectionHeader = "Labels";
-      this.recordSearchEntry("Add icon", "Restore the icon element to the composition.");
-      this.recordSearchEntry("Add text", "Restore the text element to the composition.");
-      this.recordSearchEntry("Add distance", "Restore the distance element to the composition.");
-      this.recordSearchEntry("Add shape", "Show the shape element in the composition.");
-      this.recordSearchEntry("Shape type", "Pick the shape primitive (square, circle, diamond, triangle).");
-      this.recordSearchEntry("Colored Fill", "Use the waypoint color for this element's fill.");
-      this.recordSearchEntry("Colored Outline", "Use the waypoint color for this element's outline.");
-      this.recordSearchEntry("Outline", "Toggle, color, and width of the shape outline.");
-      this.recordSearchEntry("Rotate", "Rotate the shape 90Â° clockwise.");
-      this.recordSearchEntry("Preview Color", "Sets the editor preview color for colored fills and outlines.");
-      this.recordSearchEntry("Label height", "How high above the waypoint the label appears.");
-      this.recordSearchEntry("Fade Range (Blocks)", "Fade labels when close.");
-      this.recordSearchEntry("Always Center X", "Keep elements centered on the X axis while editing.");
-      this.recordSearchEntry("Center When Done", "Center the full composition when closing the stylist.");
-      this.recordSearchEntry("Scale", "Scales the selected element.");
-      this.recordSearchEntry("Hide when near", "Hide the selected layer within 20 blocks.");
-      this.recordSearchEntry("Show only when facing", "Only show the selected layer while facing the waypoint.");
-      this.recordSearchEntry("Background", "Show or hide the selected element background.");
-      this.recordSearchEntry("BG Opacity", "Background opacity for the selected element.");
-      this.recordSearchEntry("Padding", "Background padding for the selected element.");
-      this.recordSearchEntry("Text Shadow", "Enable a shadow for the selected element.");
-      this.recordSearchEntry("Icon source", "Switch between initial and block icon.");
-      this.recordSearchEntry("Capitalize", "Capitalize the first-letter initial.");
-      this.recordSearchEntry("Square BG", "Use a square background for the initial icon.");
+      SettingsSearchIndex.addLabelComposerEntries(this::recordSearchEntry);
    }
 
-   private String composerDisclosureKey(String kind, String property) {
-      String k = kind != null && !kind.isBlank() ? kind : "global";
-      String p = property != null && !property.isBlank() ? property : "group";
-      return k + ":" + p;
+   String composerDisclosureKey(String kind, String property) {
+      return SettingsComposerPropsCoordinator.disclosureKey(kind, property);
    }
 
-   private float composerDisclosureProgress(String key, boolean expanded) {
-      if (key == null || key.isBlank()) {
-         return expanded ? 1.0F : 0.0F;
-      }
-      ComposerDisclosureState state = this.composerDisclosureStates.get(key);
-      if (state == null) {
-         state = new ComposerDisclosureState(expanded ? 1.0F : 0.0F);
-         this.composerDisclosureStates.put(key, state);
-      } else if (!state.active && state.targetExpanded != expanded) {
-         state.progress = expanded ? 1.0F : 0.0F;
-         state.startProgress = state.progress;
-         state.targetProgress = state.progress;
-         state.targetExpanded = expanded;
-      }
-      return state.progress;
+   float composerDisclosureProgress(String key, boolean expanded) {
+      return SettingsComposerPropsCoordinator.disclosureProgress(this, key, expanded);
    }
 
-   private void composerStartDisclosureAnimation(String key, boolean expanded) {
-      if (key == null || key.isBlank()) {
-         return;
-      }
-      if (!UiAnimations.enabled()) {
-         ComposerDisclosureState state = this.composerDisclosureStates.get(key);
-         if (state == null) {
-            state = new ComposerDisclosureState(expanded ? 1.0F : 0.0F);
-            this.composerDisclosureStates.put(key, state);
-         }
-         state.progress = expanded ? 1.0F : 0.0F;
-         state.startProgress = state.progress;
-         state.targetProgress = state.progress;
-         state.targetExpanded = expanded;
-         state.active = false;
-         return;
-      }
-      long now = System.currentTimeMillis();
-      ComposerDisclosureState state = this.composerDisclosureStates.get(key);
-      float current = state != null ? state.current(now) : (expanded ? 0.0F : 1.0F);
-      if (state == null) {
-         state = new ComposerDisclosureState(current);
-         this.composerDisclosureStates.put(key, state);
-      }
-      state.startProgress = current;
-      state.progress = current;
-      state.targetProgress = expanded ? 1.0F : 0.0F;
-      state.targetExpanded = expanded;
-      state.startMs = now;
-      state.active = Math.abs(state.targetProgress - state.startProgress) > 0.001F;
+   void composerStartDisclosureAnimation(String key, boolean expanded) {
+      SettingsComposerPropsCoordinator.startDisclosureAnimation(this, key, expanded);
    }
 
-   private boolean updateComposerDisclosureAnimations() {
-      if (this.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || this.composerDisclosureStates.isEmpty()) {
-         return false;
-      }
-      if (!UiAnimations.enabled()) {
-         boolean changed = false;
-         for (ComposerDisclosureState state : this.composerDisclosureStates.values()) {
-            if (state.active) {
-               state.progress = state.targetProgress;
-               state.startProgress = state.targetProgress;
-               state.active = false;
-               changed = true;
-            }
-         }
-         return changed;
-      }
-      long now = System.currentTimeMillis();
-      boolean changed = false;
-      for (ComposerDisclosureState state : this.composerDisclosureStates.values()) {
-         if (state.active) {
-            float before = state.progress;
-            state.progress = state.current(now);
-            if (Math.abs(before - state.progress) > 0.001F) {
-               changed = true;
-            }
-            if (now - state.startMs >= ComposerDisclosureState.DURATION_MS) {
-               state.progress = state.targetProgress;
-               state.active = false;
-               changed = true;
-            }
-         }
-      }
-      return changed;
+   boolean updateComposerDisclosureAnimations() {
+      return SettingsComposerPropsCoordinator.updateDisclosureAnimations(this);
    }
 
-   private void composerBeginDisclosureGroup(String key) {
-      this.composerPropsActiveDisclosureKey = key;
+   void composerBeginDisclosureGroup(String key) {
+      SettingsComposerPropsCoordinator.beginDisclosureGroup(this, key);
    }
 
-   private int composerEndDisclosureGroup(String key, int startY, int fullY, boolean expanded) {
-      this.composerPropsActiveDisclosureKey = null;
-      float progress = this.composerDisclosureProgress(key, expanded);
-      int animatedBottom = startY + Math.round(Math.max(0, fullY - startY) * progress);
-      this.composerDisclosureClips.put(key, new ComposerDisclosureClip(startY, fullY, animatedBottom));
-      this.composerPropsScrollContentBottom = Math.max(this.composerPropsScrollContentBottom, animatedBottom);
-      return animatedBottom;
+   int composerEndDisclosureGroup(String key, int startY, int fullY, boolean expanded) {
+      return SettingsComposerPropsCoordinator.endDisclosureGroup(this, key, startY, fullY, expanded);
    }
 
-   private int composerAddControlRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
-      int x = this.composerPropsPanelX + 8;
-      int w = Math.max(1, this.composerPropsPanelW - 16);
-      boolean wideControl = control instanceof EditBox;
-      int labelW = wideControl ? Math.max(48, Math.round(w * 0.35F)) : Math.min(110, Math.round(w * 0.5F));
-      int gap = 8;
-      int controlX = x + labelW + gap;
-      int controlW = Math.max(40, w - labelW - gap);
-      boolean numericSlider = control instanceof RangedFloatSlider
-         || control instanceof PercentSlider
-         || control instanceof RangedIntSlider
-         || control instanceof UiRangeSlider;
-      boolean squareToggle = control instanceof ComposerSquareToggle;
-      boolean squareButton = control instanceof UiTextureButton textureButton && textureButton.prefersSquareControl();
-      if (numericSlider) {
-         labelW = w;
-         controlX = x + 4;
-         controlW = Math.max(60, w - 8);
-      } else if (squareToggle) {
-         controlW = 14;
-         controlX = x + w - controlW - 8;
-         labelW = Math.max(40, controlX - x - gap);
-      } else if (squareButton) {
-         controlW = rowH;
-         controlX = x + w - controlW - 8;
-         labelW = Math.max(40, controlX - x - gap);
-      }
-      this.composerAddRowText(y, label, description, x, labelW, rowH);
-      int sliderH = Math.max(rowH, 20);
-      int controlY = numericSlider ? y + rowH - 3 : (squareToggle || squareButton ? y + Math.max(0, (rowH - controlW) / 2) : y);
-      control.setX(controlX);
-      control.setY(controlY);
-      control.setWidth(controlW);
-      control.setHeight(numericSlider ? sliderH : (squareToggle || squareButton ? controlW : rowH));
-      this.composerPrepareCompactEditBox(control);
-      this.addRenderableWidget(control);
-      this.registerComposerPropsScrollWidget(control);
-      if (numericSlider) {
-         return y + rowH + sliderH + rowGap + 1;
-      }
-      return y + rowH + (squareToggle ? Math.max(2, rowGap / 2) : rowGap);
+   int composerAddControlRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
+      return SettingsComposerPropsLayout.addControlRow(
+         y,
+         rowH,
+         rowGap,
+         label,
+         description,
+         control,
+         this.composerPropsPanelX,
+         this.composerPropsPanelW,
+         (rowY, labelText, rowDescription, rowX, rowW, rowHeight) -> SettingsComposerPropsCoordinator.addRowText(this, rowY, labelText, rowDescription, rowX, rowW, rowHeight),
+         this::addRenderableWidget,
+         widget -> SettingsComposerPropsCoordinator.registerScrollWidget(this, widget)
+      );
    }
 
-   private int composerAddLeadControlRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
+   int composerAddLeadControlRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
       return this.composerAddControlRow(y, rowH, rowGap, label, description, control);
    }
 
-   private void composerSetRect(int[] rect, int x, int y, int w, int h) {
-      if (rect != null && rect.length >= 4) {
-         rect[0] = x;
-         rect[1] = y;
-         rect[2] = w;
-         rect[3] = h;
-      }
+   void composerSetRect(int[] rect, int x, int y, int w, int h) {
+      SettingsComposerHitModel.setRect(rect, x, y, w, h);
    }
 
-   private boolean composerRectContains(int[] rect, double mouseX, double mouseY) {
-      return rect != null
-         && rect.length >= 4
-         && rect[2] > 0
-         && rect[3] > 0
-         && mouseX >= rect[0]
-         && mouseX <= rect[0] + rect[2]
-         && mouseY >= rect[1]
-         && mouseY <= rect[1] + rect[3];
+   boolean composerPreviewColorHit(double mouseX, double mouseY) {
+      return SettingsComposerHitModel.previewColorHit(
+         mouseX,
+         mouseY,
+         this.composerPreviewColorSwatchRect,
+         this.composerPreviewColorHexRect,
+         this.composerPreviewColorOverlayRect
+      );
    }
 
-   private boolean composerPreviewColorHit(double mouseX, double mouseY) {
-      return this.composerRectContains(this.composerPreviewColorSwatchRect, mouseX, mouseY)
-         || this.composerRectContains(this.composerPreviewColorHexRect, mouseX, mouseY)
-         || this.composerRectContains(this.composerPreviewColorOverlayRect, mouseX, mouseY);
-   }
-
-   private void composerOpenPreviewColorPicker() {
+   void composerOpenPreviewColorPicker() {
       this.composerPreviewColorPickerOpen = true;
       this.composerColorPreviewAnimExpanding = true;
       this.composerColorPreviewAnimMs = System.currentTimeMillis();
       this.init();
    }
 
-   private void composerClosePreviewColorPicker() {
+   void composerClosePreviewColorPicker() {
       this.composerPreviewColorPickerOpen = false;
       this.composerColorPreviewAnimExpanding = false;
       this.composerColorPreviewAnimMs = System.currentTimeMillis();
       this.init();
    }
 
-   private OffsetEditBox composerCreateValueBoxForSlider(AbstractWidget control, int x, int y, int w, int h) {
-      OffsetEditBox box = new OffsetEditBox(this.font, x, y, w, h, Component.literal("Value"), 2);
-      box.setMaxLength(8);
-      box.setValue(control.getMessage() != null ? control.getMessage().getString().replace("Ã—", "") : "");
-      if (control instanceof RangedFloatSlider slider) {
-         box.setResponder(s -> {
-            try {
-               String cleaned = s != null ? s.replace("Ã—", "").trim() : "";
-               if (cleaned.isEmpty()) return;
-               float v = Float.parseFloat(cleaned);
-               if (!Float.isFinite(v)) return;
-               if (!slider.allowTypedOutsideRange) {
-                  v = Mth.clamp(v, slider.min, slider.max);
-               }
-               if (slider.step > 0.0F) {
-                  v = Math.round(v / slider.step) * slider.step;
-               }
-               slider.setter.accept(v);
-               slider.updateMessage();
-            } catch (NumberFormatException ignored) {
-            }
-         });
-      } else if (control instanceof PercentSlider slider) {
-         box.setResponder(s -> {
-            try {
-               String cleaned = s != null ? s.replace("%", "").trim() : "";
-               if (cleaned.isEmpty()) return;
-               int v = UiSliderUtil.clampPercent(Integer.parseInt(cleaned));
-               slider.setPercentDirect(v);
-               slider.updateMessage();
-            } catch (NumberFormatException ignored) {
-            }
-         });
-      } else if (control instanceof RangedIntSlider slider) {
-         box.setResponder(s -> {
-            try {
-               String cleaned = s != null ? s.trim() : "";
-               if (cleaned.isEmpty()) return;
-               int v = Integer.parseInt(cleaned);
-               v = Math.max(slider.min, Math.min(slider.max, v));
-               if (slider.step > 1) {
-                  v = (int)Math.round((double)v / slider.step) * slider.step;
-                  v = Math.max(slider.min, Math.min(slider.max, v));
-               }
-               slider.setter.accept(v);
-               slider.updateMessage();
-            } catch (NumberFormatException ignored) {
-            }
-         });
-      }
-      return box;
+   Font composerFont() {
+      return this.font;
    }
 
-   private void composerAddRowText(int y, String label, String description, int x, int w, int rowH) {
-      if (label == null) {
-         label = "";
-      }
-      if (description != null && description.isBlank()) {
-         description = null;
-      }
-      this.recordSearchEntry(label, description);
-      RowText row = new RowText(y, label, description, null, rowH, x, Math.max(0, w), 0xFFEAEAEA, 0xFF8FA0B3, null);
-      this.composerPropRowTexts.add(row);
-      if (this.composerPropsActiveDisclosureKey != null) {
-         this.composerPropsDisclosureKeyByRow.put(row, this.composerPropsActiveDisclosureKey);
-      } else {
-         this.composerPropsScrollContentBottom = Math.max(this.composerPropsScrollContentBottom, y + rowH);
+   void composerAddRenderableWidget(AbstractWidget widget) {
+      this.addRenderableWidget(widget);
+   }
+
+   void focusSettingsWidget(AbstractWidget widget) {
+      this.setFocused(widget);
+   }
+
+   GuiEventListener focusedWidget() {
+      return this.getFocused();
+   }
+
+   void openSettingsScreen(Screen screen) {
+      if (this.minecraft != null) {
+         this.minecraft.setScreen(screen);
       }
    }
 
-   private String composerDefaultTextFieldValue(ModConfig cfg) {
-      String value = cfg != null && cfg.labelTextDefaultName != null ? cfg.labelTextDefaultName : "";
-      if ("t".equals(value)) {
-         cfg.labelTextDefaultName = "";
-         this.saveAfterStylistChange();
-         value = "";
-      }
-      if (this.composerDefaultTextDraft == null || this.composerDefaultTextDraft.isEmpty() || !this.composerDefaultTextDraft.equals(value)) {
-         this.composerDefaultTextDraft = value;
-      }
-      return this.composerDefaultTextDraft;
+   String composerDefaultTextFieldValue(ModConfig cfg) {
+      return SettingsComposerElementActions.defaultTextFieldValue(this, cfg);
    }
 
-   private int composerAddDisabledLayerNotice(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, String kind) {
-      int x = this.composerPropsPanelX + 12;
-      int w = Math.max(1, this.composerPropsPanelW - 24);
-      int h = Math.max(72, rowH * 3 + 18);
-      AbstractWidget notice = new AbstractWidget(x, y, w, h, Component.empty()) {
-         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-            int bx = this.getX();
-            int by = this.getY();
-            int bw = this.getWidth();
-            Font font = Minecraft.getInstance().font;
-            String label = "Enable this layer to edit its properties.";
-            int textY = by + 14;
-            g.drawCenteredString(font, Component.literal(label), bx + bw / 2, textY, 0xFFB8C4D0);
-         }
-
-         protected void updateWidgetNarration(NarrationElementOutput out) {
-         }
-      };
-      notice.active = false;
-      this.addRenderableWidget(notice);
-      this.registerComposerPropsScrollWidget(notice);
-      UiButton enable = new UiButton(0, 0, 10, rowH, Component.literal("Enable " + this.composerKindLabel(kind)), () -> {
-         this.composerSetVisible(comp, kind, true);
-         this.composerSave(cfg, comp);
-         this.init();
-      }, false, UiButton.Style.PRIMARY);
-      int buttonW = Math.min(160, Math.max(96, w - 32));
-      enable.setX(x + (w - buttonW) / 2);
-      enable.setY(y + h - rowH - 12);
-      enable.setWidth(buttonW);
-      enable.setHeight(rowH);
-      this.addRenderableWidget(enable);
-      this.registerComposerPropsScrollWidget(enable);
-      return y + h + rowGap;
+   int composerAddDisabledLayerNotice(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, String kind) {
+      return SettingsComposerDisabledLayerControls.add(
+         y,
+         rowH,
+         rowGap,
+         this.composerPropsPanelX,
+         this.composerPropsPanelW,
+         this.composerKindLabel(kind),
+         () -> {
+            this.composerSetVisible(comp, kind, true);
+            SettingsComposerChangeCoordinator.save(this, cfg, comp);
+            this.init();
+         },
+         this::addRenderableWidget,
+         widget -> SettingsComposerPropsCoordinator.registerScrollWidget(this, widget)
+      );
    }
 
-   private void composerPrepareCompactEditBox(AbstractWidget control) {
-      if (control instanceof OffsetEditBox box && box.compactChrome) {
-         control.setX(control.getX() + 2);
-         control.setWidth(Math.max(20, control.getWidth() - 4));
-      }
+   int composerAddSectionHeader(int y, String title) {
+      return SettingsComposerPropsLayout.addSectionHeader(
+         y,
+         this.composerPropsPanelX,
+         this.composerPropsPanelW,
+         this::addRenderableWidget,
+         widget -> SettingsComposerPropsCoordinator.registerScrollWidget(this, widget)
+      );
    }
 
-   private int composerAddSectionHeader(int y, String title) {
-      int x = this.composerPropsPanelX + 8;
-      int w = Math.max(1, this.composerPropsPanelW - 16);
-      int h = 9;
-      AbstractWidget divider = new AbstractWidget(x, y, w, h, Component.empty()) {
-         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-            int yy = this.getY() + this.getHeight() / 2;
-            g.fill(this.getX(), yy, this.getX() + this.getWidth(), yy + 1, 0x30FFFFFF);
-         }
-
-         protected void updateWidgetNarration(NarrationElementOutput out) {
-         }
-      };
-      divider.active = false;
-      this.addRenderableWidget(divider);
-      this.registerComposerPropsScrollWidget(divider);
-      return y + h + 7;
+   void updateComposerPropsScrollPositions() {
+      SettingsComposerPropsCoordinator.updateScrollPositions(this);
    }
 
-   private void registerComposerPropsScrollWidget(AbstractWidget widget) {
-      if (widget == null) {
-         return;
-      }
-      this.composerPropsScrollWidgets.add(widget);
-      this.composerPropsScrollBaseYByWidget.put(widget, widget.getY());
-      this.composerPropsScrollDesiredVisible.put(widget, widget.visible);
-      this.composerPropsScrollDesiredActive.put(widget, widget.active);
-      if (this.composerPropsActiveDisclosureKey != null) {
-         this.composerPropsDisclosureKeyByWidget.put(widget, this.composerPropsActiveDisclosureKey);
-      } else {
-         this.composerPropsScrollContentBottom = Math.max(this.composerPropsScrollContentBottom, widget.getY() + widget.getHeight());
-      }
-      if (!this.fixedWidgets.contains(widget)) {
-         this.fixedWidgets.add(widget);
-      }
+   void composerEnsureSelection(LabelComposition comp) {
+      SettingsComposerElementActions.ensureSelection(this, comp);
    }
 
-   private void updateComposerPropsScrollPositions() {
-      int viewportH = Math.max(1, this.composerPropsScrollBottom - this.composerPropsScrollTop);
-      int contentH = Math.max(0, this.composerPropsScrollContentBottom - this.composerPropsScrollTop);
-      double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
-      this.composerPropsScroll = UiListViewport.clampPixelScroll(this.composerPropsScroll, maxScroll);
-      for (AbstractWidget widget : this.composerPropsScrollWidgets) {
-         Integer baseY = this.composerPropsScrollBaseYByWidget.get(widget);
-         if (baseY != null) {
-            int yy = (int)Math.round(baseY - this.composerPropsScroll);
-            boolean inViewport = yy + widget.getHeight() >= this.composerPropsScrollTop && yy <= this.composerPropsScrollBottom;
-            boolean desiredVisible = this.composerPropsScrollDesiredVisible.getOrDefault(widget, widget.visible);
-            boolean desiredActive = this.composerPropsScrollDesiredActive.getOrDefault(widget, widget.active);
-            String disclosureKey = this.composerPropsDisclosureKeyByWidget.get(widget);
-            if (disclosureKey != null) {
-               ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
-               if (clip != null) {
-                  int clipTop = (int)Math.round(clip.startY - this.composerPropsScroll);
-                  int clipBottom = (int)Math.round(clip.animatedBottom - this.composerPropsScroll);
-                  boolean inDisclosure = clipBottom > clipTop && yy < clipBottom && yy + widget.getHeight() > clipTop;
-                  boolean interactive = clip.animatedBottom >= clip.fullBottom - 1;
-                  inViewport = inViewport && inDisclosure;
-                  desiredActive = desiredActive && interactive;
-               }
-            }
-            widget.setY(yy);
-            widget.visible = desiredVisible && inViewport;
-            widget.active = desiredActive && inViewport;
-         }
-      }
+   void composerToggleVisibilityPreserveY(ModConfig cfg, LabelComposition comp, String kind) {
+      SettingsComposerElementActions.toggleVisibilityPreserveY(this, cfg, comp, kind);
    }
 
-   private void composerEnsureSelection(LabelComposition comp) {
-      if (comp == null) {
-         this.composerSelectClear();
-      } else {
-         this.composerSelection.removeIf(k -> this.composerElementForKind(comp, k) == null);
-         if (this.composerSelection.isEmpty()) {
-            this.composerSelectedKind = "";
-         } else if (this.composerSelectedKind.isEmpty() || !this.composerSelection.contains(this.composerSelectedKind)) {
-            this.composerSelectedKind = this.composerSelection.iterator().next();
-         }
-      }
+   void composerEnsureAllElements(ModConfig cfg) {
+      SettingsComposerElementActions.ensureAllElements(this, cfg);
    }
 
-   private void composerToggleVisibilityPreserveY(ModConfig cfg, LabelComposition comp, String kind) {
-      if (cfg != null && comp != null && kind != null && !kind.isEmpty()) {
-         Map<String, Float> preY = this.composerNaturalYWorld(cfg, comp);
-         boolean nowVisible = !this.composerIsVisible(comp, kind);
-         this.composerSetVisible(comp, kind, nowVisible);
-         Map<String, Float> postY = this.composerNaturalYWorld(cfg, comp);
-
-         for (Entry<String, Float> e : preY.entrySet()) {
-            String k = e.getKey();
-            if (!k.equals(kind)) {
-               Float post = postY.get(k);
-               if (post != null) {
-                  float shift = e.getValue() - post;
-                  if (shift != 0.0F) {
-                     Object el = this.composerElementForKind(comp, k);
-                     if (el != null) {
-                        this.composerSetOffsets(el, this.composerOffsetX(el), this.composerOffsetY(el) + shift);
-                     }
-                  }
-               }
-            }
-         }
-
-         this.composerSave(cfg, comp);
-      }
+   List<String> composerKinds(LabelComposition comp) {
+      return SettingsComposerSelectionModel.kinds(comp);
    }
 
-   private void composerEnsureAllElements(ModConfig cfg) {
-      if (cfg != null && cfg.defaultLabelComposition != null) {
-         LabelComposition comp = cfg.defaultLabelComposition;
-         boolean changed = false;
-         if (comp.icon == null) {
-            comp.icon = new IconElement();
-            comp.icon.visible = false;
-            changed = true;
-         }
-
-         if (comp.text == null) {
-            comp.text = new TextElement();
-            comp.text.visible = false;
-            changed = true;
-         }
-
-         if (comp.distance == null) {
-            comp.distance = new DistanceElement();
-            comp.distance.visible = false;
-            changed = true;
-         }
-
-         if (comp.shape == null) {
-            comp.shape = new ShapeElement();
-            comp.shape.visible = false;
-            changed = true;
-         }
-
-         if (comp.text != null && comp.text.source != TextElement.Source.WAYPOINT_NAME) {
-            comp.text.source = TextElement.Source.WAYPOINT_NAME;
-            changed = true;
-         }
-
-         if (comp.layerOrder == null) {
-            comp.layerOrder = new ArrayList<>();
-            changed = true;
-         }
-
-         for (String kind : new String[]{"icon", "text", "distance", "shape"}) {
-            if (!comp.layerOrder.contains(kind)) {
-               comp.layerOrder.add(kind);
-               changed = true;
-            }
-         }
-
-         if (changed) {
-            this.composerSave(cfg, comp);
-         }
-      }
-   }
-
-   private List<String> composerKinds(LabelComposition comp) {
-      List<String> ordered = new ArrayList<>();
-      if (comp == null) {
-         return ordered;
-      } else {
-         if (comp.layerOrder == null) {
-            comp.layerOrder = new ArrayList<>();
-         }
-
-         for (String kind : comp.layerOrder) {
-            if (this.composerElementForKind(comp, kind) != null && !ordered.contains(kind)) {
-               ordered.add(kind);
-            }
-         }
-
-         if (comp.icon != null && !ordered.contains("icon")) {
-            ordered.add("icon");
-         }
-
-         if (comp.text != null && !ordered.contains("text")) {
-            ordered.add("text");
-         }
-
-         if (comp.distance != null && !ordered.contains("distance")) {
-            ordered.add("distance");
-         }
-
-         if (comp.shape != null && !ordered.contains("shape")) {
-            ordered.add("shape");
-         }
-
-         comp.layerOrder.clear();
-         comp.layerOrder.addAll(ordered);
-         return ordered;
-      }
-   }
-
-   private Object composerElementForKind(LabelComposition comp, String kind) {
+   Object composerElementForKind(LabelComposition comp, String kind) {
       return comp != null ? comp.elementForKind(kind) : null;
    }
 
-   private String composerKindLabel(String kind) {
-      return switch (kind) {
-         case "icon" -> "Icon";
-         case "text" -> "Text";
-         case "distance" -> "Distance";
-         case "shape" -> "Shape";
-         default -> "Element";
-      };
+   String composerKindLabel(String kind) {
+      return SettingsComposerSelectionModel.label(kind);
    }
 
-   private boolean composerIsVisible(LabelComposition comp, String kind) {
-      Object element = this.composerElementForKind(comp, kind);
-      if (element instanceof IconElement icon) {
-         return icon.visible;
-      } else if (element instanceof TextElement text) {
-         return text.visible;
-      } else if (element instanceof DistanceElement distance) {
-         return distance.visible;
-      } else {
-         return element instanceof ShapeElement shape ? shape.visible : false;
-      }
+   boolean composerIsVisible(LabelComposition comp, String kind) {
+      return SettingsComposerElementModel.visible(this.composerElementForKind(comp, kind));
    }
 
-   private void composerSetVisible(LabelComposition comp, String kind, boolean visible) {
-      Object element = this.composerElementForKind(comp, kind);
-      boolean wasVisible = this.composerIsVisible(comp, kind);
-      if (element instanceof IconElement icon) {
-         icon.visible = visible;
-      }
-
-      if (element instanceof TextElement text) {
-         text.visible = visible;
-      }
-
-      if (element instanceof DistanceElement distance) {
-         distance.visible = visible;
-      }
-
-      if (element instanceof ShapeElement shape) {
-         shape.visible = visible;
-      }
-      if (visible && !wasVisible) {
-         this.composerNormalizeEnabledElementPosition(comp, element, false);
-      }
-   }
-
-   private void composerNormalizeEnabledElementPosition(LabelComposition comp, Object element, boolean force) {
-      if (comp == null || element == null) {
-         return;
-      }
-      float x = this.composerOffsetX(element);
-      float y = this.composerOffsetY(element);
-      boolean unset = Math.abs(x) <= 0.001F && Math.abs(y) <= 0.001F;
-      boolean invalid = !Float.isFinite(x) || !Float.isFinite(y);
-      if (force || invalid || unset) {
-         this.composerSetOffsets(element, -comp.groupOffsetX, -comp.groupOffsetY);
-      }
-   }
-
-   private float composerElementContentScale(ModConfig cfg, String kind, Object element) {
-      if (cfg == null || element == null) return 1.0F;
-      float base = "distance".equals(kind) ? cfg.distanceContentScale : cfg.labelContentScale;
-      return Mth.clamp(base * this.composerElementScale(element), 0.1F, 8.0F);
-   }
-
-   private float composerElementScale(Object element) {
-      if (element instanceof IconElement icon) {
-         return icon.scale;
-      } else if (element instanceof TextElement text) {
-         return text.scale;
-      } else if (element instanceof DistanceElement distance) {
-         return distance.scale;
-      } else {
-         return element instanceof ShapeElement shape ? shape.scaleX : 1.0F;
-      }
-   }
-
-   private float composerElementScaleY(Object element) {
-      if (element instanceof ShapeElement shape) {
-         return shape.scaleY;
-      }
-      return this.composerElementScale(element);
-   }
-
-   private void composerSetElementScale(Object element, float scale) {
-      float clamped = Mth.clamp(scale, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
-      if (element instanceof IconElement icon) {
-         icon.scale = clamped;
-      }
-
-      if (element instanceof TextElement text) {
-         text.scale = clamped;
-      }
-
-      if (element instanceof DistanceElement distance) {
-         distance.scale = clamped;
-      }
-
-      if (element instanceof ShapeElement shape) {
-         shape.scaleX = clamped;
-         shape.scaleY = clamped;
-      }
-   }
-
-   private void composerSetShapeScale(ShapeElement shape, float sx, float sy) {
-      shape.scaleX = Mth.clamp(sx, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
-      shape.scaleY = Mth.clamp(sy, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
-   }
-
-   private float composerOffsetX(Object element) {
-      if (element instanceof IconElement icon) {
-         return icon.offsetX;
-      } else if (element instanceof TextElement text) {
-         return text.offsetX;
-      } else if (element instanceof DistanceElement distance) {
-         return distance.offsetX;
-      } else {
-         return element instanceof ShapeElement shape ? shape.offsetX : 0.0F;
-      }
-   }
-
-   private float composerOffsetY(Object element) {
-      if (element instanceof IconElement icon) {
-         return icon.offsetY;
-      } else if (element instanceof TextElement text) {
-         return text.offsetY;
-      } else if (element instanceof DistanceElement distance) {
-         return distance.offsetY;
-      } else {
-         return element instanceof ShapeElement shape ? shape.offsetY : 0.0F;
-      }
-   }
-
-   private void composerSetOffsets(Object element, float x, float y) {
-      if (element instanceof IconElement icon) {
-         icon.offsetX = x;
-         icon.offsetY = y;
-      }
-
-      if (element instanceof TextElement text) {
-         text.offsetX = x;
-         text.offsetY = y;
-      }
-
-      if (element instanceof DistanceElement distance) {
-         distance.offsetX = x;
-         distance.offsetY = y;
-      }
-
-      if (element instanceof ShapeElement shape) {
-         shape.offsetX = x;
-         shape.offsetY = y;
-      }
-   }
-
-   private ElementStyle composerStyle(Object element) {
-      if (element instanceof IconElement icon) {
-         return icon.style;
-      } else if (element instanceof TextElement text) {
-         return text.style;
-      } else if (element instanceof DistanceElement distance) {
-         return distance.style;
-      } else {
-         return element instanceof ShapeElement shape ? shape.style : new ElementStyle();
-      }
-   }
-
-   private boolean composerHasPreviewColorUsers(LabelComposition comp) {
-      if (comp == null) {
-         return false;
-      }
-      for (String kind : new String[]{"icon", "text", "distance"}) {
-         Object el = this.composerElementForKind(comp, kind);
-         ElementStyle style = el != null ? this.composerStyle(el) : null;
-         if (style != null && (style.coloredFill || style.coloredOutline)) {
-            return true;
-         }
-      }
-      ShapeElement shape = comp.shape;
-      return shape != null && (shape.coloredFill || shape.coloredOutline);
-   }
-
-   private AngleVisibility composerAngleVisibility(Object element) {
-      if (element instanceof IconElement icon) {
-         return icon.angleVisibility;
-      } else if (element instanceof TextElement text) {
-         return text.angleVisibility;
-      } else if (element instanceof DistanceElement distance) {
-         return distance.angleVisibility;
-      } else {
-         return element instanceof ShapeElement shape ? shape.angleVisibility : new AngleVisibility();
-      }
-   }
-
-   private boolean composerHideWhenNear(Object element) {
-      if (element instanceof IconElement icon) {
-         return icon.hideWhenNear;
-      } else if (element instanceof TextElement text) {
-         return text.hideWhenNear;
-      } else if (element instanceof DistanceElement distance) {
-         return distance.hideWhenNear;
-      } else {
-         return element instanceof ShapeElement shape && shape.hideWhenNear;
-      }
-   }
-
-   private void composerSetHideWhenNear(Object element, boolean value) {
-      if (element instanceof IconElement icon) {
-         icon.hideWhenNear = value;
-      }
-      if (element instanceof TextElement text) {
-         text.hideWhenNear = value;
-      }
-      if (element instanceof DistanceElement distance) {
-         distance.hideWhenNear = value;
-      }
-      if (element instanceof ShapeElement shape) {
-         shape.hideWhenNear = value;
-      }
-   }
-
-   private boolean composerShowOnlyWhenFacing(Object element) {
-      if (element instanceof IconElement icon) {
-         return icon.showOnlyWhenFacing;
-      } else if (element instanceof TextElement text) {
-         return text.showOnlyWhenFacing;
-      } else if (element instanceof DistanceElement distance) {
-         return distance.showOnlyWhenFacing;
-      } else {
-         return element instanceof ShapeElement shape && shape.showOnlyWhenFacing;
-      }
-   }
-
-   private void composerSetShowOnlyWhenFacing(Object element, boolean value) {
-      if (element instanceof IconElement icon) {
-         icon.showOnlyWhenFacing = value;
-      }
-      if (element instanceof TextElement text) {
-         text.showOnlyWhenFacing = value;
-      }
-      if (element instanceof DistanceElement distance) {
-         distance.showOnlyWhenFacing = value;
-      }
-      if (element instanceof ShapeElement shape) {
-         shape.showOnlyWhenFacing = value;
-      }
-   }
-
-   private int composerAddVisibilityRules(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, Object element) {
-      y += 4;
-      y = this.composerAddSectionHeader(y, "Visibility");
-      y = this.composerAddControlRow(y, rowH, rowGap, "Hide when near", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> this.composerHideWhenNear(element), v -> {
-         this.composerSetHideWhenNear(element, v);
-         this.composerSave(cfg, comp);
-      }));
-      y = this.composerAddControlRow(y, rowH, rowGap, "Show only when facing", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> this.composerShowOnlyWhenFacing(element), v -> {
-         this.composerSetShowOnlyWhenFacing(element, v);
-         this.composerSave(cfg, comp);
-      }));
-      return y;
-   }
-
-   private void composerAddElement(ModConfig cfg, String kind) {
-      if (cfg != null) {
-         cfg.ensureLabelComposition();
-         LabelComposition comp = cfg.defaultLabelComposition;
-         if (comp == null) {
-            comp = LabelCompositions.defaultComposition();
-            cfg.defaultLabelComposition = comp;
-         }
-
-         switch (kind) {
-            case "icon":
-               if (comp.icon == null) {
-                  comp.icon = new IconElement();
-               }
-               break;
-            case "text":
-               if (comp.text == null) {
-                  comp.text = new TextElement();
-               }
-               break;
-            case "distance":
-               if (comp.distance == null) {
-                  comp.distance = new DistanceElement();
-               }
-               break;
-            case "shape":
-               if (comp.shape == null) {
-                  comp.shape = new ShapeElement();
-               }
-               break;
-            default:
-               return;
-         }
-
-         if (!comp.layerOrder.contains(kind)) {
-            comp.layerOrder.add(kind);
-         }
-
-         this.composerSelectSingle(kind);
-         this.composerSave(cfg, comp);
-      }
-   }
-
-   private void composerRemoveElement(ModConfig cfg, String kind) {
-      if (cfg != null && kind != null && !kind.isBlank() && cfg.defaultLabelComposition != null) {
-         LabelComposition comp = cfg.defaultLabelComposition;
-         switch (kind) {
-            case "icon":
-               comp.icon = null;
-               break;
-            case "text":
-               comp.text = null;
-               break;
-            case "distance":
-               comp.distance = null;
-               break;
-            case "shape":
-               comp.shape = null;
-               break;
-            default:
-               return;
-         }
-
-         comp.layerOrder.remove(kind);
-         this.composerSelection.remove(kind);
-         this.composerEnsureSelection(comp);
-         this.composerSave(cfg, comp);
-      }
-   }
-
-   private void composerMoveLayer(ModConfig cfg, String kind, int delta) {
-      if (cfg != null && cfg.defaultLabelComposition != null && kind != null && !kind.isBlank() && delta != 0) {
-         LabelComposition comp = cfg.defaultLabelComposition;
-         List<String> kinds = this.composerKinds(comp);
-         int idx = kinds.indexOf(kind);
-         if (idx >= 0) {
-            int next;
-            if (delta == Integer.MAX_VALUE) {
-               next = kinds.size() - 1;
-            } else if (delta == Integer.MIN_VALUE) {
-               next = 0;
-            } else {
-               next = Mth.clamp(idx + Integer.signum(delta), 0, kinds.size() - 1);
-            }
-
-            if (next != idx) {
-               this.composerReorderPreservingY(cfg, comp, () -> {
-                  kinds.remove(idx);
-                  kinds.add(next, kind);
-                  comp.layerOrder.clear();
-                  comp.layerOrder.addAll(kinds);
-               });
-               this.composerSave(cfg, comp);
-            }
-         }
-      }
-   }
-
-   private void composerMoveLayerToIndex(ModConfig cfg, String kind, int targetIdx) {
-      if (this.composerMoveLayerToIndexNoSave(cfg, kind, targetIdx) && cfg != null && cfg.defaultLabelComposition != null) {
-         this.composerSave(cfg, cfg.defaultLabelComposition);
-      }
-   }
-
-   private boolean composerMoveLayerToIndexNoSave(ModConfig cfg, String kind, int targetIdx) {
-      if (cfg != null && cfg.defaultLabelComposition != null && kind != null && !kind.isBlank()) {
-         LabelComposition comp = cfg.defaultLabelComposition;
-         List<String> kinds = this.composerKinds(comp);
-         int idx = kinds.indexOf(kind);
-         if (idx < 0) {
-            return false;
-         } else {
-            int target = Mth.clamp(targetIdx, 0, kinds.size() - 1);
-            if (target == idx) {
-               return false;
-            } else {
-               this.composerReorderPreservingY(cfg, comp, () -> {
-                  kinds.remove(idx);
-                  kinds.add(target, kind);
-                  comp.layerOrder.clear();
-                  comp.layerOrder.addAll(kinds);
-               });
-               return true;
-            }
-         }
-      } else {
-         return false;
-      }
-   }
-
-   private void composerReorderPreservingY(ModConfig cfg, LabelComposition comp, Runnable mutate) {
-      Map<String, Float> preY = this.composerNaturalYWorld(cfg, comp);
-      mutate.run();
-      Map<String, Float> postY = this.composerNaturalYWorld(cfg, comp);
-
-      for (Entry<String, Float> e : preY.entrySet()) {
-         Float post = postY.get(e.getKey());
-         if (post != null) {
-            float shift = e.getValue() - post;
-            if (shift != 0.0F) {
-               Object el = this.composerElementForKind(comp, e.getKey());
-               if (el != null) {
-                  this.composerSetOffsets(el, this.composerOffsetX(el), this.composerOffsetY(el) + shift);
-               }
-            }
-         }
-      }
-   }
-
-   private Map<String, Float> composerNaturalYWorld(ModConfig cfg, LabelComposition comp) {
-      LinkedHashMap<String, Float> out = new LinkedHashMap<>();
-      LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
-      if (layout != null) {
-         for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
-            out.put(element.kind, element.naturalCenterY);
-         }
-      }
-      return out;
-   }
-
-   private boolean composerCenterCompositionBounds(ModConfig cfg, LabelComposition comp, boolean horizontal, boolean vertical) {
-      if (cfg == null || comp == null || (!horizontal && !vertical)) {
-         return false;
-      }
-      LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
-      if (layout == null || layout.elements.isEmpty()) {
-         return false;
-      }
-      float minX = Float.POSITIVE_INFINITY;
-      float minY = Float.POSITIVE_INFINITY;
-      float maxX = Float.NEGATIVE_INFINITY;
-      float maxY = Float.NEGATIVE_INFINITY;
-      for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
-         if (element == null || element.bgRect == null) {
-            continue;
-         }
-         minX = Math.min(minX, element.bgRect.x);
-         minY = Math.min(minY, element.bgRect.y);
-         maxX = Math.max(maxX, element.bgRect.right());
-         maxY = Math.max(maxY, element.bgRect.bottom());
-      }
-      if (!Float.isFinite(minX) || !Float.isFinite(minY) || !Float.isFinite(maxX) || !Float.isFinite(maxY)) {
-         return false;
-      }
-      boolean changed = false;
-      if (horizontal) {
-         float centerX = (minX + maxX) * 0.5F;
-         if (Math.abs(centerX) > 0.001F) {
-            comp.groupOffsetX -= centerX;
-            changed = true;
-         }
-      }
-      if (vertical) {
-         float centerY = (minY + maxY) * 0.5F;
-         if (Math.abs(centerY) > 0.001F) {
-            comp.groupOffsetY -= centerY;
-            changed = true;
-         }
-      }
-      if (changed) {
-         this.composerComputeElementRects(cfg, comp);
-      }
-      return changed;
+   void composerSetVisible(LabelComposition comp, String kind, boolean visible) {
+      SettingsComposerElementActions.setVisible(this, comp, kind, visible);
    }
 
-   private boolean composerCenterElementKindsBounds(ModConfig cfg, LabelComposition comp, Collection<String> kinds, boolean horizontal, boolean vertical) {
-      if (cfg == null || comp == null || kinds == null || kinds.isEmpty() || (!horizontal && !vertical)) {
-         return false;
-      }
-      LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
-      if (layout == null || layout.elements.isEmpty()) {
-         return false;
-      }
-      Set<String> targets = new LinkedHashSet<>(kinds);
-      float minX = Float.POSITIVE_INFINITY;
-      float minY = Float.POSITIVE_INFINITY;
-      float maxX = Float.NEGATIVE_INFINITY;
-      float maxY = Float.NEGATIVE_INFINITY;
-      for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
-         if (element == null || element.bgRect == null || !targets.contains(element.kind)) {
-            continue;
-         }
-         minX = Math.min(minX, element.bgRect.x);
-         minY = Math.min(minY, element.bgRect.y);
-         maxX = Math.max(maxX, element.bgRect.right());
-         maxY = Math.max(maxY, element.bgRect.bottom());
-      }
-      if (!Float.isFinite(minX) || !Float.isFinite(minY) || !Float.isFinite(maxX) || !Float.isFinite(maxY)) {
-         return false;
-      }
-      float dx = horizontal ? -((minX + maxX) * 0.5F) : 0.0F;
-      float dy = vertical ? -((minY + maxY) * 0.5F) : 0.0F;
-      if (Math.abs(dx) <= 0.001F && Math.abs(dy) <= 0.001F) {
-         return false;
-      }
-      boolean changed = false;
-      for (String kind : targets) {
-         Object el = this.composerElementForKind(comp, kind);
-         if (el != null) {
-            this.composerSetOffsets(el, this.composerOffsetX(el) + dx, this.composerOffsetY(el) + dy);
-            changed = true;
-         }
-      }
-      if (changed) {
-         this.composerComputeElementRects(cfg, comp);
-      }
-      return changed;
+   void composerNormalizeEnabledElementPosition(LabelComposition comp, Object element, boolean force) {
+      SettingsComposerElementActions.normalizeEnabledElementPosition(this, comp, element, force);
    }
 
-   private boolean composerElementNeedsCentering(ModConfig cfg, LabelComposition comp, Collection<String> kinds, boolean horizontal, boolean vertical) {
-      if (cfg == null || comp == null || kinds == null || kinds.isEmpty() || (!horizontal && !vertical)) {
-         return false;
-      }
-      LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
-      if (layout == null || layout.elements.isEmpty()) {
-         return false;
-      }
-      Set<String> targets = new LinkedHashSet<>(kinds);
-      float minX = Float.POSITIVE_INFINITY;
-      float minY = Float.POSITIVE_INFINITY;
-      float maxX = Float.NEGATIVE_INFINITY;
-      float maxY = Float.NEGATIVE_INFINITY;
-      for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
-         if (element == null || element.bgRect == null || !targets.contains(element.kind)) {
-            continue;
-         }
-         minX = Math.min(minX, element.bgRect.x);
-         minY = Math.min(minY, element.bgRect.y);
-         maxX = Math.max(maxX, element.bgRect.right());
-         maxY = Math.max(maxY, element.bgRect.bottom());
-      }
-      if (!Float.isFinite(minX) || !Float.isFinite(minY) || !Float.isFinite(maxX) || !Float.isFinite(maxY)) {
-         return false;
-      }
-      return horizontal && Math.abs((minX + maxX) * 0.5F) > 0.001F || vertical && Math.abs((minY + maxY) * 0.5F) > 0.001F;
+   float composerElementScale(Object element) {
+      return SettingsComposerElementModel.scale(element);
    }
 
-   private boolean composerCenterElementKindsIndividuallyX(ModConfig cfg, LabelComposition comp, Collection<String> kinds) {
-      if (kinds == null || kinds.isEmpty()) {
-         return false;
-      }
-      boolean changed = false;
-      for (String kind : new ArrayList<>(kinds)) {
-         changed |= this.composerCenterElementKindsBounds(cfg, comp, List.of(kind), true, false);
-      }
-      return changed;
+   float composerElementScaleY(Object element) {
+      return SettingsComposerElementModel.scaleY(element);
    }
 
-   private boolean composerCenterAllElementKindsX(ModConfig cfg, LabelComposition comp) {
-      return this.composerCenterElementKindsIndividuallyX(cfg, comp, this.composerKinds(comp));
+   void composerSetElementScale(Object element, float scale) {
+      SettingsComposerElementModel.setScale(element, scale, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
    }
 
-   private void composerMutatePreservingCenters(ModConfig cfg, LabelComposition comp, Runnable mutate) {
-      if (cfg == null || comp == null || mutate == null) {
-         if (mutate != null) {
-            mutate.run();
-         }
-         return;
-      }
-      Map<String, Float> preNat = this.composerNaturalYWorld(cfg, comp);
-      float[] worldX = new float[4];
-      float[] worldY = new float[4];
-      boolean[] seen = new boolean[4];
-      for (int i = 0; i < 4; i++) {
-         String kind = this.composerKindForIndex(i);
-         Object el = this.composerElementForKind(comp, kind);
-         Float nat = preNat.get(kind);
-         if (el != null && nat != null) {
-            seen[i] = true;
-            worldX[i] = comp.groupOffsetX + this.composerOffsetX(el);
-            worldY[i] = nat + comp.groupOffsetY + this.composerOffsetY(el);
-         }
-      }
-      mutate.run();
-      Map<String, Float> postNat = this.composerNaturalYWorld(cfg, comp);
-      for (int i = 0; i < 4; i++) {
-         if (!seen[i]) {
-            continue;
-         }
-         String kind = this.composerKindForIndex(i);
-         Object el = this.composerElementForKind(comp, kind);
-         Float nat = postNat.get(kind);
-         if (el != null && nat != null) {
-            this.composerSetOffsets(el, worldX[i] - comp.groupOffsetX, worldY[i] - nat - comp.groupOffsetY);
-         }
-      }
+   void composerSetShapeScale(ShapeElement shape, float sx, float sy) {
+      SettingsComposerElementModel.setShapeScale(shape, sx, sy, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
    }
 
-   private void composerSyncLegacyConfig(ModConfig cfg, LabelComposition comp) {
-      // Legacy label type fields stay untouched; preset rendering uses the composition directly.
+   float composerOffsetX(Object element) {
+      return SettingsComposerElementModel.offsetX(element);
    }
 
-   private void composerSave(ModConfig cfg, LabelComposition comp) {
-      this.composerRecordUndoIfChanged(comp);
-      this.composerSyncLegacyConfig(cfg, comp);
-      if (this.detachedStylistActive()) {
-         this.persistDetachedWaypointStyle(cfg, comp);
-      } else if (this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
-         this.persistActiveLabelPreset(cfg, comp);
-      }
-      this.refreshComposerPresetActionButtons(cfg, comp);
-      this.saveAfterStylistChange();
+   float composerOffsetY(Object element) {
+      return SettingsComposerElementModel.offsetY(element);
    }
 
-   private void composerBeginUndoTransaction(ModConfig cfg) {
-      LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-      if (comp == null || this.composerUndoTransactionActive) {
-         return;
-      }
-      this.composerEnsureUndoBaseline(comp);
-      this.composerUndoTransactionActive = true;
-      this.composerUndoTransactionBefore = LabelCompositions.deepCopy(comp);
-      this.composerUndoTransactionBeforeKey = this.composerSnapshotKey(comp);
+   void composerSetOffsets(Object element, float x, float y) {
+      SettingsComposerElementModel.setOffsets(element, x, y);
    }
 
-   private void composerEndUndoTransaction(ModConfig cfg) {
-      LabelComposition comp = cfg != null ? cfg.defaultLabelComposition : null;
-      if (!this.composerUndoTransactionActive) {
-         return;
-      }
-      LabelComposition before = this.composerUndoTransactionBefore;
-      String beforeKey = this.composerUndoTransactionBeforeKey;
-      this.composerUndoTransactionActive = false;
-      this.composerUndoTransactionBefore = null;
-      this.composerUndoTransactionBeforeKey = "";
-      if (comp == null || before == null || beforeKey == null || beforeKey.isEmpty()) {
-         return;
-      }
-      String currentKey = this.composerSnapshotKey(comp);
-      if (currentKey.equals(beforeKey)) {
-         this.composerUndoBaseline = LabelCompositions.deepCopy(comp);
-         this.composerUndoBaselineKey = currentKey;
-         return;
-      }
-      this.composerUndoStack.push(LabelCompositions.deepCopy(before));
-      while (this.composerUndoStack.size() > COMPOSER_UNDO_LIMIT) {
-         this.composerUndoStack.removeLast();
-      }
-      this.composerRedoStack.clear();
-      this.composerUndoBaseline = LabelCompositions.deepCopy(comp);
-      this.composerUndoBaselineKey = currentKey;
+   ElementStyle composerStyle(Object element) {
+      return SettingsComposerElementModel.style(element);
    }
 
-   private void composerCancelUndoTransaction() {
-      this.composerUndoTransactionActive = false;
-      this.composerUndoTransactionBefore = null;
-      this.composerUndoTransactionBeforeKey = "";
+   boolean composerHasPreviewColorUsers(LabelComposition comp) {
+      return SettingsComposerElementModel.hasPreviewColorUsers(comp);
    }
 
-   private void composerEnsureUndoBaseline(LabelComposition comp) {
-      if (comp == null) {
-         this.composerUndoBaseline = null;
-         this.composerUndoBaselineKey = "";
-         return;
-      }
-      String key = this.composerSnapshotKey(comp);
-      if (this.composerUndoBaseline == null || this.composerUndoBaselineKey == null || this.composerUndoBaselineKey.isEmpty()) {
-         this.composerUndoBaseline = LabelCompositions.deepCopy(comp);
-         this.composerUndoBaselineKey = key;
-      }
+   void composerRemoveElement(ModConfig cfg, String kind) {
+      SettingsComposerElementActions.removeElement(this, cfg, kind);
    }
 
-   private void composerRecordUndoIfChanged(LabelComposition comp) {
-      if (comp == null) {
-         return;
-      }
-      if (this.composerUndoTransactionActive) {
-         return;
-      }
-      this.composerEnsureUndoBaseline(comp);
-      String currentKey = this.composerSnapshotKey(comp);
-      if (currentKey.equals(this.composerUndoBaselineKey)) {
-         return;
-      }
-      this.composerUndoStack.push(LabelCompositions.deepCopy(this.composerUndoBaseline));
-      while (this.composerUndoStack.size() > COMPOSER_UNDO_LIMIT) {
-         this.composerUndoStack.removeLast();
-      }
-      this.composerRedoStack.clear();
-      this.composerUndoBaseline = LabelCompositions.deepCopy(comp);
-      this.composerUndoBaselineKey = currentKey;
+   void composerMoveLayer(ModConfig cfg, String kind, int delta) {
+      SettingsComposerLayerActions.moveLayer(this, cfg, kind, delta);
    }
 
-   private boolean composerUndo(ModConfig cfg) {
-      if (cfg == null || cfg.defaultLabelComposition == null) {
-         return false;
-      }
-      this.composerCancelUndoTransaction();
-      this.composerEnsureUndoBaseline(cfg.defaultLabelComposition);
-      if (this.composerUndoStack.isEmpty()) {
-         return false;
-      }
-      LabelComposition current = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
-      LabelComposition previous = this.composerUndoStack.pop();
-      this.composerRedoStack.push(current);
-      cfg.defaultLabelComposition = LabelCompositions.deepCopy(previous);
-      this.composerUndoBaseline = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
-      this.composerUndoBaselineKey = this.composerSnapshotKey(cfg.defaultLabelComposition);
-      if (this.detachedStylistActive()) {
-         this.persistDetachedWaypointStyle(cfg, cfg.defaultLabelComposition);
-      } else if (this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
-         this.persistActiveLabelPreset(cfg, cfg.defaultLabelComposition);
-      }
-      this.refreshComposerPresetActionButtons(cfg, cfg.defaultLabelComposition);
-      this.saveAfterStylistChange();
-      return true;
+   boolean composerMoveLayerToIndexNoSave(ModConfig cfg, String kind, int targetIdx) {
+      return SettingsComposerLayerActions.moveLayerToIndexNoSave(this, cfg, kind, targetIdx);
    }
 
-   private boolean composerRedo(ModConfig cfg) {
-      if (cfg == null || cfg.defaultLabelComposition == null) {
-         return false;
-      }
-      this.composerCancelUndoTransaction();
-      this.composerEnsureUndoBaseline(cfg.defaultLabelComposition);
-      if (this.composerRedoStack.isEmpty()) {
-         return false;
-      }
-      LabelComposition current = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
-      LabelComposition next = this.composerRedoStack.pop();
-      this.composerUndoStack.push(current);
-      while (this.composerUndoStack.size() > COMPOSER_UNDO_LIMIT) {
-         this.composerUndoStack.removeLast();
-      }
-      cfg.defaultLabelComposition = LabelCompositions.deepCopy(next);
-      this.composerUndoBaseline = LabelCompositions.deepCopy(cfg.defaultLabelComposition);
-      this.composerUndoBaselineKey = this.composerSnapshotKey(cfg.defaultLabelComposition);
-      if (this.detachedStylistActive()) {
-         this.persistDetachedWaypointStyle(cfg, cfg.defaultLabelComposition);
-      } else if (this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
-         this.persistActiveLabelPreset(cfg, cfg.defaultLabelComposition);
-      }
-      this.refreshComposerPresetActionButtons(cfg, cfg.defaultLabelComposition);
-      this.saveAfterStylistChange();
-      return true;
+   void composerSelectClear() {
+      SettingsComposerSelectionModel.SelectedKind selectedKind = new SettingsComposerSelectionModel.SelectedKind(this.composerSelectedKind);
+      SettingsComposerSelectionModel.clear(this.composerSelection, selectedKind);
+      this.composerSelectedKind = selectedKind.value;
    }
-
-   private String composerSnapshotKey(LabelComposition comp) {
-      return comp == null ? "" : COMPOSER_UNDO_GSON.toJson(comp);
-   }
-
-   static void composerBeginUndoTransactionForActiveScreen() {
-      Minecraft mc = Minecraft.getInstance();
-      if (mc != null && mc.screen instanceof SettingsScreen screen && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
-         screen.composerBeginUndoTransaction(WaypointsClient.getConfig());
-      }
-   }
-
-   static void composerEndUndoTransactionForActiveScreen() {
-      Minecraft mc = Minecraft.getInstance();
-      if (mc != null && mc.screen instanceof SettingsScreen screen && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
-         screen.composerEndUndoTransaction(WaypointsClient.getConfig());
-      }
-   }
-
-   private boolean composerCanvasContains(double mouseX, double mouseY) {
-      return mouseX >= this.composerCanvasX
-         && mouseX <= this.composerCanvasX + this.composerCanvasW
-         && mouseY >= this.composerCanvasY
-         && mouseY <= this.composerCanvasY + this.composerCanvasH;
-   }
-
-   private int composerLayerIndexAt(double mouseY) {
-      int baseY = this.composerLayersPanelY + 30;
-      int layerRowH = Math.max(26, this.composerRowH + 6);
-      int layerRowGap = 8;
-      int rel = (int)(mouseY - baseY);
-      if (rel < 0) {
-         return -1;
-      } else {
-         int stride = layerRowH + layerRowGap;
-         return rel / stride;
-      }
-   }
-
-   private int composerBlockRenderRowY(LabelComposition comp) {
-      int baseY = this.composerLayersPanelY + 30;
-      int layerRowH = Math.max(26, this.composerRowH + 6);
-      int layerRowGap = 8;
-      int n = this.composerKinds(comp).size();
-      int naturalY = baseY + n * (layerRowH + layerRowGap) + 10;
-      int bottomY = this.composerLayersPanelY + this.composerLayersPanelH - layerRowH - 14;
-      return Math.max(naturalY, bottomY);
-   }
-
-   private boolean composerBlockRenderAvailable() {
-      return this.detachedStylistActive() ? this.detachedStylistWaypoint != null : this.activeLabelPreset != null;
-   }
-
-   private boolean composerBlockRenderRowContains(LabelComposition comp, double mouseX, double mouseY) {
-      if (!this.composerBlockRenderAvailable()) return false;
-      int layerRowH = Math.max(26, this.composerRowH + 6);
-      int y = this.composerBlockRenderRowY(comp);
-      int rowLeft = this.composerLayersPanelX + 2;
-      int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
-      return mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2;
-   }
-
-   private boolean composerBlockRenderCheckContains(LabelComposition comp, double mouseX, double mouseY) {
-      if (!this.composerBlockRenderRowContains(comp, mouseX, mouseY)) return false;
-      int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
-      int checkSize = 14;
-      int checkX = rowRight - checkSize - 8;
-      return mouseX >= checkX - 4 && mouseX <= checkX + checkSize + 4;
-   }
-
-   private boolean composerCurrentBlockRender() {
-      if (this.detachedStylistActive()) {
-         Waypoint waypoint = this.detachedStylistWaypoint;
-         return waypoint != null && waypoint.getDisplayMode() != null && waypoint.getDisplayMode().includesBlock();
-      }
-      LabelPreset preset = this.activeLabelPreset;
-      return preset == null || preset.blockRender;
-   }
-
-   private void composerSetBlockRender(boolean visible) {
-      if (this.detachedStylistActive()) {
-         Waypoint waypoint = this.detachedStylistWaypoint;
-         if (waypoint == null) return;
-         Waypoint.DisplayMode current = waypoint.getDisplayMode() != null ? waypoint.getDisplayMode() : Waypoint.DisplayMode.BOTH;
-         boolean labelVisible = current.includesLabel();
-         waypoint.setDisplayMode(visible ? (labelVisible ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.BLOCK_ONLY) : (labelVisible ? Waypoint.DisplayMode.LABEL_ONLY : Waypoint.DisplayMode.HIDDEN));
-         WaypointsClient.saveWaypoints();
-         if (this.detachedStylistOnSave != null) {
-            this.detachedStylistOnSave.run();
-         }
-      } else {
-         LabelPreset preset = this.activeLabelPreset;
-         if (preset == null) return;
-         preset.blockRender = visible;
-         preset.lastModifiedMs = System.currentTimeMillis();
-         LabelPresetStore.save();
-         this.activeLabelPreset = LabelPresetStore.findById(preset.id);
-      }
-   }
-
-   private boolean composerIsOverLayerPanel(double mouseX, double mouseY) {
-      return mouseX >= this.composerLayersPanelX
-         && mouseX <= this.composerLayersPanelX + this.composerLayersPanelW
-         && mouseY >= this.composerLayersPanelY
-         && mouseY <= this.composerLayersPanelY + this.composerLayersPanelH;
-   }
-
-   private String composerLayerKindAtRow(LabelComposition comp, int displayIdx) {
-      List<String> kinds = this.composerKinds(comp);
-      return displayIdx >= 0 && displayIdx < kinds.size() ? kinds.get(kinds.size() - 1 - displayIdx) : "";
-   }
-
-   private int composerDataIdxFromDisplay(LabelComposition comp, int displayIdx) {
-      List<String> kinds = this.composerKinds(comp);
-      return kinds.isEmpty() ? 0 : Mth.clamp(kinds.size() - 1 - displayIdx, 0, kinds.size() - 1);
-   }
-
-   private void openComposerContextMenu(int x, int y, List<ComposerContextAction> actions) {
-      this.closeComposerContextMenuImmediate();
-      if (actions != null && !actions.isEmpty()) {
-         this.composerContextMenuOpen = true;
-         this.composerContextMenuX = x;
-         this.composerContextMenuY = y;
-         this.composerContextMenuActions.addAll(actions);
-         this.composerContextMenuOpenedAtMs = System.currentTimeMillis();
-      }
-   }
-
-   private void closeComposerContextMenu() {
-      if (!this.composerContextMenuOpen || this.composerContextMenuClosing) {
-         return;
-      }
-      if (!UiAnimations.enabled()) {
-         this.closeComposerContextMenuImmediate();
-         return;
-      }
-      long elapsed = Math.max(0L, System.currentTimeMillis() - this.composerContextMenuOpenedAtMs);
-      float progress = Math.min(1.0F, (float) elapsed / (float) COMPOSER_CTX_MENU_ANIM_MS);
-      this.composerContextMenuClosingFromEased = 1.0F - (float) Math.pow(1.0F - progress, 5.0);
-      this.composerContextMenuClosing = true;
-      this.composerContextMenuClosingAtMs = System.currentTimeMillis();
-   }
-
-   private void closeComposerContextMenuImmediate() {
-      this.composerContextMenuOpen = false;
-      this.composerContextMenuClosing = false;
-      this.composerContextMenuActions.clear();
-   }
-
-   private boolean composerContextMenuActive() {
-      return this.composerContextMenuOpen && !this.composerContextMenuClosing;
-   }
-
-   private int composerContextMenuWidth() {
-      int w = 0;
-
-      for (ComposerContextAction a : this.composerContextMenuActions) {
-         if (a != null && this.font != null) {
-            w = Math.max(w, this.font.width(a.label));
-         }
-      }
-
-      return Math.max(140, w + 24);
-   }
-
-   private int composerContextMenuHeight() {
-      int pad = 4;
-      int rowHH = 18;
-      return pad * 2 + this.composerContextMenuActions.size() * rowHH;
-   }
-
-   private boolean isMouseOverComposerContextMenu(double mouseX, double mouseY) {
-      if (this.composerContextMenuActive() && !this.composerContextMenuActions.isEmpty()) {
-         int w = this.composerContextMenuWidth();
-         int h = this.composerContextMenuHeight();
-         return mouseX >= this.composerContextMenuX
-            && mouseX <= this.composerContextMenuX + w
-            && mouseY >= this.composerContextMenuY
-            && mouseY <= this.composerContextMenuY + h;
-      } else {
-         return false;
-      }
-   }
-
-   private boolean handleComposerContextMenuClick(double mouseX, double mouseY) {
-      if (!this.composerContextMenuActive() || this.composerContextMenuActions.isEmpty()) {
-         return false;
-      } else if (!this.isMouseOverComposerContextMenu(mouseX, mouseY)) {
-         return false;
-      } else {
-         int rowHH = 18;
-         int pad = 4;
-         int idx = (int)((mouseY - this.composerContextMenuY - pad) / rowHH);
-         if (idx >= 0 && idx < this.composerContextMenuActions.size()) {
-            ComposerContextAction a = this.composerContextMenuActions.get(idx);
-            if (a != null && a.enabled && a.action != null) {
-               a.action.run();
-            }
-
-            this.closeComposerContextMenu();
-            return true;
-         } else {
-            this.closeComposerContextMenu();
-            return true;
-         }
-      }
-   }
-
-   private void renderComposerContextMenu(GuiGraphics g, int mouseX, int mouseY) {
-      if (this.composerContextMenuOpen && !this.composerContextMenuActions.isEmpty() && this.font != null) {
-         int w = this.composerContextMenuWidth();
-         int h = this.composerContextMenuHeight();
-         int x = this.composerContextMenuX;
-         int y = this.composerContextMenuY;
-         long now = System.currentTimeMillis();
-         float eased;
-         if (!UiAnimations.enabled()) {
-            eased = 1.0F;
-         } else if (this.composerContextMenuClosing) {
-            long elapsed = Math.max(0L, now - this.composerContextMenuClosingAtMs);
-            float progress = Math.min(1.0F, (float) elapsed / (float) COMPOSER_CTX_MENU_ANIM_MS);
-            float closeEase = (float) Math.pow(1.0F - progress, 5.0);
-            eased = this.composerContextMenuClosingFromEased * closeEase;
-            if (progress >= 1.0F) {
-               this.closeComposerContextMenuImmediate();
-               return;
-            }
-         } else {
-            long elapsed = Math.max(0L, now - this.composerContextMenuOpenedAtMs);
-            float progress = Math.min(1.0F, (float) elapsed / (float) COMPOSER_CTX_MENU_ANIM_MS);
-            eased = 1.0F - (float) Math.pow(1.0F - progress, 5.0);
-         }
-         int visibleH = Math.max(1, Math.round(h * eased));
-         int alpha = Math.round(224.0F * eased);
-         g.enableScissor(x - 2, y - 2, x + w + 2, y + visibleH + 2);
-         int bodyBg = (alpha & 0xFF) << 24;
-         g.fill(x - 1, y - 1, x + w + 1, y + h + 1, bodyBg);
-         g.fill(x, y, x + w, y + h, (alpha & 0xFF) << 24);
-         g.renderOutline(x, y, w, h, Math.round(255.0F * eased) << 24 | 5020415);
-         g.fill(x, y, x + w, y + 1, Math.round(255.0F * eased) << 24 | 5020415);
-         int pad = 4;
-         int rowHH = 18;
-         int rowY = y + pad;
-         int textA = Math.round(255.0F * eased);
-
-         for (int i = 0; i < this.composerContextMenuActions.size(); i++) {
-            ComposerContextAction a = this.composerContextMenuActions.get(i);
-            if (a != null) {
-               boolean hovered = a.enabled && mouseX >= x && mouseX <= x + w && mouseY >= rowY && mouseY < rowY + rowHH;
-               if (hovered) {
-                  g.fill(x + 1, rowY, x + w - 1, rowY + rowHH, Math.round(51.0F * eased) << 24 | 5020415);
-               }
-
-               int rgb = !a.enabled ? 5592405 : (a.destructive ? 14510955 : 15132390);
-               g.drawString(this.font, Component.literal(a.label), x + 10, rowY + 5, textA << 24 | rgb, false);
-               rowY += rowHH;
-            }
-         }
-
-         g.disableScissor();
-      }
-   }
-
-   private List<ComposerContextAction> composerBuildLayerContextMenu(ModConfig cfg, LabelComposition comp, String kind) {
-      List<ComposerContextAction> actions = new ArrayList<>();
-      boolean multi = this.composerSelectionSize() >= 2 && this.composerSelection.contains(kind);
-      if (!multi) {
-         actions.add(new ComposerContextAction("Bring to Front", false, true, () -> this.composerMoveLayer(cfg, kind, Integer.MAX_VALUE)));
-         actions.add(new ComposerContextAction("Send to Back", false, true, () -> this.composerMoveLayer(cfg, kind, Integer.MIN_VALUE)));
-         actions.add(
-            new ComposerContextAction(
-               this.composerIsVisible(comp, kind) ? "Hide" : "Show", false, true, () -> {
-                  this.composerToggleVisibilityPreserveY(cfg, comp, kind);
-                  this.init();
-               }
-            )
-         );
-         {
-            Object elH = this.composerElementForKind(comp, kind);
-            boolean hEnabledSingle = elH != null && this.composerElementNeedsCentering(cfg, comp, List.of(kind), true, false);
-            if (cfg == null || !cfg.labelStylistAlwaysCenterHorizontally) {
-               actions.add(new ComposerContextAction("Center X", false, hEnabledSingle, () -> {
-                  if (this.composerCenterElementKindsBounds(cfg, comp, List.of(kind), true, false)) {
-                     this.composerSave(cfg, comp);
-                     this.init();
-                  }
-               }));
-            }
-            boolean vEnabledSingle = elH != null && this.composerElementNeedsCentering(cfg, comp, List.of(kind), false, true);
-            actions.add(new ComposerContextAction("Center Y", false, vEnabledSingle, () -> {
-               if (this.composerCenterElementKindsBounds(cfg, comp, List.of(kind), false, true)) {
-                  this.composerSave(cfg, comp);
-                  this.init();
-               }
-            }));
-         }
-         actions.add(new ComposerContextAction("Reset transforms", false, true, () -> {
-            Object el = this.composerElementForKind(comp, kind);
-            if (el != null) {
-               this.composerSetOffsets(el, 0.0F, 0.0F);
-               this.composerSetElementScale(el, 1.0F);
-               this.composerSave(cfg, comp);
-            }
-         }));
-         return actions;
-      } else {
-         List<String> group = new ArrayList<>(this.composerSelection);
-         boolean anyVisible = false;
-
-         for (String g : group) {
-            if (this.composerIsVisible(comp, g)) {
-               anyVisible = true;
-               break;
-            }
-         }
-
-         boolean targetHide = anyVisible;
-         actions.add(new ComposerContextAction(targetHide ? "Hide selected" : "Show selected", false, true, () -> {
-            for (String gx : group) {
-               if (this.composerIsVisible(comp, gx) == targetHide) {
-                  this.composerToggleVisibilityPreserveY(cfg, comp, gx);
-               }
-            }
-            this.init();
-         }));
-         boolean hEnabled = this.composerElementNeedsCentering(cfg, comp, group, true, false);
-         boolean vEnabled = this.composerElementNeedsCentering(cfg, comp, group, false, true);
-         if (cfg == null || !cfg.labelStylistAlwaysCenterHorizontally) {
-            actions.add(new ComposerContextAction("Center X", false, hEnabled, () -> {
-               if (this.composerCenterElementKindsBounds(cfg, comp, group, true, false)) {
-                  this.composerSave(cfg, comp);
-                  this.init();
-               }
-            }));
-         }
-         actions.add(new ComposerContextAction("Center Y", false, vEnabled, () -> {
-            if (this.composerCenterElementKindsBounds(cfg, comp, group, false, true)) {
-               this.composerSave(cfg, comp);
-               this.init();
-            }
-         }));
-         actions.add(new ComposerContextAction("Reset transforms", false, true, () -> {
-            for (String gx : group) {
-               Object el = this.composerElementForKind(comp, gx);
-               if (el != null) {
-                  this.composerSetOffsets(el, 0.0F, 0.0F);
-                  this.composerSetElementScale(el, 1.0F);
-               }
-            }
-
-            this.composerSave(cfg, comp);
-         }));
-         return actions;
-      }
-   }
-
-   private List<ComposerContextAction> composerBuildCanvasContextMenu(ModConfig cfg, LabelComposition comp) {
-      List<ComposerContextAction> actions = new ArrayList<>();
-      boolean hasSelection = !this.composerSelection.isEmpty();
-      actions.add(new ComposerContextAction("Select All", false, true, () -> {
-         List<String> kinds = this.composerKinds(comp);
-         this.composerSelection.clear();
-
-         for (String k : kinds) {
-            this.composerSelection.add(k);
-         }
-
-         this.composerSelectedKind = this.composerSelection.isEmpty() ? "" : this.composerSelection.iterator().next();
-         this.init();
-      }));
-      actions.add(new ComposerContextAction("Clear Selection", false, hasSelection, () -> {
-         this.composerSelectClear();
-         this.init();
-      }));
-      boolean viewChanged = this.composerCanvasViewChanged();
-      actions.add(new ComposerContextAction("Reset view", false, viewChanged, this::composerResetCanvasView));
-      actions.add(new ComposerContextAction(
-         (this.composerCenterGuides ? "Hide" : "Show") + " guides", false, true, () -> this.composerCenterGuides = !this.composerCenterGuides
-      ));
-      actions.add(new ComposerContextAction(
-         (this.composerCheckerboard ? "Hide" : "Show") + " checker", false, true, () -> this.composerCheckerboard = !this.composerCheckerboard
-      ));
-      return actions;
-   }
-
-   private void composerSelectClear() {
-      this.composerSelection.clear();
-      this.composerSelectedKind = "";
-   }
-
-   private void composerSelectSingle(String kind) {
-      this.composerSelection.clear();
-      if (kind != null && !kind.isEmpty()) {
-         this.composerSelection.add(kind);
-         this.composerSelectedKind = kind;
-      } else {
-         this.composerSelectedKind = "";
-      }
-   }
-
-   private void composerSelectToggle(String kind) {
-      if (kind != null && !kind.isEmpty()) {
-         if (this.composerSelection.contains(kind)) {
-            this.composerSelection.remove(kind);
-         } else {
-            this.composerSelection.add(kind);
-         }
 
-         this.composerSelectedKind = this.composerSelection.isEmpty() ? "" : this.composerSelection.iterator().next();
-      }
+   void composerSelectSingle(String kind) {
+      SettingsComposerSelectionModel.SelectedKind selectedKind = new SettingsComposerSelectionModel.SelectedKind(this.composerSelectedKind);
+      SettingsComposerSelectionModel.single(this.composerSelection, selectedKind, kind);
+      this.composerSelectedKind = selectedKind.value;
    }
 
-   private void composerSelectAdd(String kind) {
-      if (kind != null && !kind.isEmpty()) {
-         this.composerSelection.add(kind);
-         if (this.composerSelectedKind.isEmpty()) {
-            this.composerSelectedKind = kind;
-         }
-      }
+   void composerSelectToggle(String kind) {
+      SettingsComposerSelectionModel.SelectedKind selectedKind = new SettingsComposerSelectionModel.SelectedKind(this.composerSelectedKind);
+      SettingsComposerSelectionModel.toggle(this.composerSelection, selectedKind, kind);
+      this.composerSelectedKind = selectedKind.value;
    }
 
-   private boolean composerSelectionContains(String kind) {
-      return kind != null && !kind.isEmpty() && this.composerSelection.contains(kind);
+   boolean composerSelectionContains(String kind) {
+      return SettingsComposerSelectionModel.contains(this.composerSelection, kind);
    }
 
-   private int composerSelectionSize() {
+   int composerSelectionSize() {
       return this.composerSelection.size();
    }
 
-   private String composerSelectionPrimary() {
-      return this.composerSelection.isEmpty() ? "" : this.composerSelection.iterator().next();
+   String composerSelectionPrimary() {
+      return SettingsComposerSelectionModel.primary(this.composerSelection);
    }
 
-   private int[] composerSelectionBounds() {
-      float[] precise = this.composerSelectionBoundsF();
-      if (precise == null) {
-         return null;
-      }
-      int minX = (int)Math.floor(precise[0]);
-      int minY = (int)Math.floor(precise[1]);
-      int maxX = (int)Math.ceil(precise[0] + precise[2]);
-      int maxY = (int)Math.ceil(precise[1] + precise[3]);
-      return new int[]{minX, minY, Math.max(1, maxX - minX), Math.max(1, maxY - minY)};
+   int[] composerSelectionBounds() {
+      return SettingsComposerSelectionModel.bounds(this.composerSelectionBoundsF());
    }
 
-   private float[] composerSelectionBoundsF() {
-      if (this.composerSelection.isEmpty()) {
-         return null;
-      } else {
-         float minX = Float.POSITIVE_INFINITY;
-         float minY = Float.POSITIVE_INFINITY;
-         float maxX = Float.NEGATIVE_INFINITY;
-         float maxY = Float.NEGATIVE_INFINITY;
-         boolean any = false;
-
-         for (String kind : this.composerSelection) {
-            int idx = this.composerKindIndex(kind);
-            if (idx >= 0 && this.composerElScreenWF[idx] > 0.0F && this.composerElScreenHF[idx] > 0.0F) {
-               any = true;
-               minX = Math.min(minX, this.composerElScreenXF[idx]);
-               minY = Math.min(minY, this.composerElScreenYF[idx]);
-               maxX = Math.max(maxX, this.composerElScreenXF[idx] + this.composerElScreenWF[idx]);
-               maxY = Math.max(maxY, this.composerElScreenYF[idx] + this.composerElScreenHF[idx]);
-            }
-         }
-
-         return !any ? null : new float[]{minX, minY, Math.max(0.001F, maxX - minX), Math.max(0.001F, maxY - minY)};
-      }
+   float[] composerSelectionBoundsF() {
+      return SettingsComposerSelectionModel.boundsF(
+         this.composerSelection,
+         this.composerElScreenXF,
+         this.composerElScreenYF,
+         this.composerElScreenWF,
+         this.composerElScreenHF
+      );
    }
 
-   private boolean composerHitGroupHandle(double mouseX, double mouseY) {
-      int[] b = this.composerSelectionBounds();
-      if (b == null) {
-         return false;
-      } else {
-         int pad = 2;
-         int[] c = this.composerHandleCenters(b[0] - pad, b[1] - pad, b[2] + pad * 2, b[3] + pad * 2);
-         int handle = this.composerHandleHit();
-
-         for (int i = 0; i < c.length; i += 2) {
-            if (Math.abs(mouseX - c[i]) <= handle && Math.abs(mouseY - c[i + 1]) <= handle) {
-               return true;
-            }
-         }
-
-         return false;
-      }
+   boolean composerHitGroupHandle(double mouseX, double mouseY) {
+      return SettingsComposerTransformModel.hitGroupHandle(this, mouseX, mouseY);
    }
 
-   private void composerBeginGroupDrag(LabelComposition comp, double mouseX, double mouseY) {
-      this.composerDragActive = true;
-      this.composerDragStartMx = mouseX;
-      this.composerDragStartMy = mouseY;
-      this.composerSnapLockAnchorX = 0;
-      this.composerSnapLockAnchorY = 0;
-      this.composerSnapLockTierX = 1;
-      this.composerSnapLockTierY = 1;
-      this.composerSnapLockTargetX = Float.NaN;
-      this.composerSnapLockTargetY = Float.NaN;
-      float[] b = this.composerSelectionBoundsF();
-      if (b != null) {
-         this.composerSnapStartL = b[0];
-         this.composerSnapStartCX = b[0] + b[2] / 2.0F;
-         this.composerSnapStartR = b[0] + b[2];
-         this.composerSnapStartT = b[1];
-         this.composerSnapStartCY = b[1] + b[3] / 2.0F;
-         this.composerSnapStartB = b[1] + b[3];
-      }
-
-      for (int i = 0; i < 4; i++) {
-         this.composerDragStartOffX[i] = 0.0F;
-         this.composerDragStartOffY[i] = 0.0F;
-      }
-
-      for (String kind : this.composerSelection) {
-         int idx = this.composerKindIndex(kind);
-         if (idx >= 0) {
-            Object el = this.composerElementForKind(comp, kind);
-            if (el != null) {
-               this.composerDragStartOffX[idx] = this.composerOffsetX(el);
-               this.composerDragStartOffY[idx] = this.composerOffsetY(el);
-            }
-         }
-      }
+   void composerBeginGroupDrag(LabelComposition comp, double mouseX, double mouseY) {
+      SettingsComposerTransformModel.beginGroupDrag(this, comp, mouseX, mouseY);
    }
 
-   private void composerBeginGroupResize(ModConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
-      this.composerResizeActive = true;
-      float[] b = this.composerSelectionBoundsF();
-      if (b != null) {
-         this.composerResizeGroupCenterX = b[0] + b[2] / 2.0;
-         this.composerResizeGroupCenterY = b[1] + b[3] / 2.0;
-         float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
-         this.composerResizeStartCenterWorldX = (this.composerResizeGroupCenterX - this.composerCanvasViewCenterX()) / previewScale;
-         this.composerResizeStartCenterWorldY = (this.composerResizeGroupCenterY - this.composerCanvasViewCenterY(cfg)) / previewScale;
-         double startR = Math.max(6.0, Math.hypot(mouseX - this.composerResizeGroupCenterX, mouseY - this.composerResizeGroupCenterY));
-         this.composerResizeStartDistance = startR;
-         this.composerResizeCenterX = this.composerResizeGroupCenterX;
-         this.composerResizeCenterY = this.composerResizeGroupCenterY;
-         this.composerResizeOutX = (mouseX - this.composerResizeGroupCenterX) / startR;
-         this.composerResizeOutY = (mouseY - this.composerResizeGroupCenterY) / startR;
-         this.composerResizeStartProj = startR;
-
-         this.composerResizeStartGroupOffX = comp.groupOffsetX;
-         this.composerResizeStartGroupOffY = comp.groupOffsetY;
-         Map<String, Float> startNatY = this.composerNaturalYWorld(cfg, comp);
-         for (int i = 0; i < 4; i++) {
-            String kindK = this.composerKindForIndex(i);
-            Object elK = this.composerElementForKind(comp, kindK);
-            this.composerResizeStartScaleMulti[i] = elK != null ? this.composerElementScale(elK) : 1.0F;
-            this.composerResizeStartScaleMultiY[i] = elK != null ? this.composerElementScaleY(elK) : 1.0F;
-            this.composerResizeStartOffX[i] = elK != null ? this.composerOffsetX(elK) : 0.0F;
-            this.composerResizeStartOffY[i] = elK != null ? this.composerOffsetY(elK) : 0.0F;
-            Float natY = startNatY.get(kindK);
-            this.composerResizeStartWorldX[i] = this.composerResizeStartGroupOffX + this.composerResizeStartOffX[i];
-            this.composerResizeStartWorldY[i] = (natY != null ? natY : 0.0F) + this.composerResizeStartGroupOffY + this.composerResizeStartOffY[i];
-         }
-      }
+   void composerBeginGroupResize(ModConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
+      SettingsComposerTransformModel.beginGroupResize(this, cfg, comp, mouseX, mouseY);
    }
 
-   private int[] composerCanvasInnerRect() {
-      int x0 = this.composerCanvasX + 10;
-      int y0 = this.composerCanvasY + 26;
-      int x1 = x0 + Math.max(1, this.composerCanvasW - 20);
-      int y1 = y0 + Math.max(1, this.composerCanvasH - 34);
-      return new int[]{x0, y0, x1, y1};
+   int[] composerCanvasInnerRect() {
+      return SettingsComposerCanvasViewport.innerRect(this);
    }
 
-   private int composerGutterPx() {
-      return Math.max(4, Math.round(6.0F * Math.max(1.0F, this.screenScale)));
+   int composerGutterPx() {
+      return SettingsComposerCanvasViewport.gutterPx(this);
    }
 
-   private float[] composerOffsetXRange(ModConfig cfg, LabelComposition comp, int elemScreenW) {
-      return new float[]{-100000.0F, 100000.0F};
+   float[] composerClampGroupDelta(ModConfig cfg, LabelComposition comp, float[] startOffX, float[] startOffY, float dxWorld, float dyWorld) {
+      return SettingsComposerCanvasViewport.clampGroupDelta(this, startOffX, startOffY, dxWorld, dyWorld);
    }
 
-   private float[] composerOffsetYRange(ModConfig cfg, LabelComposition comp, String kind, int elemScreenH) {
-      return new float[]{-100000.0F, 100000.0F};
+   void composerClampElementOffsets(ModConfig cfg, LabelComposition comp, String kind) {
+      SettingsComposerCanvasViewport.clampElementOffsets(this, cfg, comp, kind);
    }
 
-   private float composerStackCenterY(ModConfig cfg, LabelComposition comp, String kind) {
-      LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
-      if (cfg != null && comp != null && layout != null) {
-         LabelCompositionRenderer.CompositionElementLayout element = layout.elementForKind(kind);
-         if (element != null) {
-            float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
-            return this.composerCanvasViewCenterY(cfg) + (element.naturalCenterY + comp.groupOffsetY) * previewScale;
-         }
-      }
-      return this.composerCanvasViewCenterY(cfg);
+   boolean composerCanvasInnerContains(double mouseX, double mouseY) {
+      return SettingsComposerCanvasViewport.innerContains(this, mouseX, mouseY);
    }
 
-   private float[] composerClampGroupDelta(ModConfig cfg, LabelComposition comp, float[] startOffX, float[] startOffY, float dxWorld, float dyWorld) {
-      float outDx = dxWorld;
-      float outDy = dyWorld;
-
-      for (String k : this.composerSelection) {
-         int i = this.composerKindIndex(k);
-         if (i >= 0 && this.composerElScreenW[i] > 0 && this.composerElScreenH[i] > 0) {
-            float[] rx = this.composerOffsetXRange(cfg, comp, this.composerElScreenW[i]);
-            float[] ry = this.composerOffsetYRange(cfg, comp, k, this.composerElScreenH[i]);
-            float sx = startOffX[i];
-            float sy = startOffY[i];
-            if (outDx > 0.0F) {
-               outDx = Math.min(outDx, rx[1] - sx);
-            } else if (outDx < 0.0F) {
-               outDx = Math.max(outDx, rx[0] - sx);
-            }
-
-            if (outDy > 0.0F) {
-               outDy = Math.min(outDy, ry[1] - sy);
-            } else if (outDy < 0.0F) {
-               outDy = Math.max(outDy, ry[0] - sy);
-            }
-         }
-      }
-
-      return new float[]{outDx, outDy};
+   int composerHandleDraw() {
+      return SettingsComposerCanvasViewport.handleDraw(this);
    }
 
-   private void composerClampElementOffsets(ModConfig cfg, LabelComposition comp, String kind) {
-      Object el = this.composerElementForKind(comp, kind);
-      if (el != null) {
-         int idx = this.composerKindIndex(kind);
-         if (idx >= 0) {
-            if (this.composerElScreenW[idx] <= 0 || this.composerElScreenH[idx] <= 0) {
-               this.composerComputeElementRects(cfg, comp);
-            }
-
-            float[] rx = this.composerOffsetXRange(cfg, comp, Math.max(1, this.composerElScreenW[idx]));
-            float[] ry = this.composerOffsetYRange(cfg, comp, kind, Math.max(1, this.composerElScreenH[idx]));
-            float ox = Mth.clamp(this.composerOffsetX(el), rx[0], rx[1]);
-            float oy = Mth.clamp(this.composerOffsetY(el), ry[0], ry[1]);
-            this.composerSetOffsets(el, ox, oy);
-         }
-      }
+   int composerHandleHit() {
+      return SettingsComposerCanvasViewport.handleHit(this);
    }
 
-   private boolean composerCanvasInnerContains(double mouseX, double mouseY) {
-      int canvasInnerX = this.composerCanvasX + 10;
-      int canvasInnerY = this.composerCanvasY + 26;
-      int canvasInnerW = Math.max(1, this.composerCanvasW - 20);
-      int canvasInnerH = Math.max(1, this.composerCanvasH - 34);
-      return mouseX >= canvasInnerX && mouseX <= canvasInnerX + canvasInnerW && mouseY >= canvasInnerY && mouseY <= canvasInnerY + canvasInnerH;
+   float composerSnapThreshold() {
+      return SettingsComposerCanvasViewport.snapThreshold(this);
    }
 
-   private int composerHandleDraw() {
-      return Math.max(4, Math.round(4.0F * Math.max(1.0F, this.screenScale)));
+   int composerCheckerTileSize(int w, int h) {
+      return SettingsComposerCanvasViewport.checkerTileSize(w, h);
    }
 
-   private int composerHandleHit() {
-      return Math.max(9, Math.round(7.0F * Math.max(1.0F, this.screenScale)));
-   }
-
-   private float composerSnapThreshold() {
-      return Math.max(5.0F, 4.0F * Math.max(1.0F, this.screenScale));
-   }
-
-   private int composerCheckerTileSize(int w, int h) {
-      int area = Math.max(0, w) * Math.max(0, h);
-      if (area > 900000) {
-         return 32;
-      }
-      if (area > 450000) {
-         return 24;
-      }
-      if (area > 220000) {
-         return 16;
-      }
-      return 8;
-   }
-
-   private float[] composerComputeSnap(float[] startBox, float dxIn, float dyIn) {
-      this.composerSnapGX = Float.NaN;
-      this.composerSnapGY = Float.NaN;
-      if (startBox != null && startBox[2] > 0.0F && startBox[3] > 0.0F) {
-         float thr = this.composerSnapThreshold();
-         float rawL = this.composerSnapStartL + dxIn;
-         float rawCX = this.composerSnapStartCX + dxIn;
-         float rawR = this.composerSnapStartR + dxIn;
-         float rawT = this.composerSnapStartT + dyIn;
-         float rawCY = this.composerSnapStartCY + dyIn;
-         float rawB = this.composerSnapStartB + dyIn;
-         float dxOut = dxIn;
-         float dyOut = dyIn;
-         float sxDelta = Float.NaN;
-         float sxGuide = Float.NaN;
-         if (this.composerSnapLockAnchorX != 0 && Float.isFinite(this.composerSnapLockTargetX)) {
-            float startA = this.anchorXStart(this.composerSnapLockAnchorX);
-            float rawA = this.anchorXRaw(this.composerSnapLockAnchorX, rawL, rawCX, rawR);
-            float exit = this.composerSnapLockTierX == 0 ? thr * 4.0F : thr * 2.0F;
-            if (Math.abs(this.composerSnapLockTargetX - rawA) <= exit) {
-               sxDelta = this.composerSnapLockTargetX - startA;
-               sxGuide = this.composerSnapLockTargetX;
-            } else {
-               this.composerSnapLockAnchorX = 0;
-               this.composerSnapLockTargetX = Float.NaN;
-            }
-         }
-
-         if (!Float.isFinite(sxDelta)) {
-            float[] sx = this.composerPickSnapX(rawL, rawCX, rawR, thr);
-            if (Float.isFinite(sx[0])) {
-               int anchor = (int)sx[2];
-               int tier = (int)sx[3];
-               float startA = this.anchorXStart(anchor);
-               sxDelta = sx[1] - startA;
-               sxGuide = sx[1];
-               this.composerSnapLockAnchorX = anchor;
-               this.composerSnapLockTierX = tier;
-               this.composerSnapLockTargetX = sx[1];
-            }
-         }
-
-         if (Float.isFinite(sxDelta)) {
-            dxOut = sxDelta;
-            this.composerSnapGX = sxGuide;
-         }
-
-         float syDelta = Float.NaN;
-         float syGuide = Float.NaN;
-         if (this.composerSnapLockAnchorY != 0 && Float.isFinite(this.composerSnapLockTargetY)) {
-            float startA = this.anchorYStart(this.composerSnapLockAnchorY);
-            float rawA = this.anchorYRaw(this.composerSnapLockAnchorY, rawT, rawCY, rawB);
-            float exit = this.composerSnapLockTierY == 0 ? thr * 4.0F : thr * 2.0F;
-            if (Math.abs(this.composerSnapLockTargetY - rawA) <= exit) {
-               syDelta = this.composerSnapLockTargetY - startA;
-               syGuide = this.composerSnapLockTargetY;
-            } else {
-               this.composerSnapLockAnchorY = 0;
-               this.composerSnapLockTargetY = Float.NaN;
-            }
-         }
-
-         if (!Float.isFinite(syDelta)) {
-            float[] sy = this.composerPickSnapY(rawT, rawCY, rawB, thr);
-            if (Float.isFinite(sy[0])) {
-               int anchor = (int)sy[2];
-               int tier = (int)sy[3];
-               float startA = this.anchorYStart(anchor);
-               syDelta = sy[1] - startA;
-               syGuide = sy[1];
-               this.composerSnapLockAnchorY = anchor;
-               this.composerSnapLockTierY = tier;
-               this.composerSnapLockTargetY = sy[1];
-            }
-         }
-
-         if (Float.isFinite(syDelta)) {
-            dyOut = syDelta;
-            this.composerSnapGY = syGuide;
-         }
-
-         return new float[]{dxOut, dyOut};
-      } else {
-         return new float[]{dxIn, dyIn};
-      }
-   }
-
-   private float anchorXStart(int anchor) {
-      return switch (anchor) {
-         case 1 -> this.composerSnapStartL;
-         case 2 -> this.composerSnapStartCX;
-         case 3 -> this.composerSnapStartR;
-         default -> this.composerSnapStartCX;
-      };
-   }
-
-   private float anchorXRaw(int anchor, float L, float CX, float R) {
-      return switch (anchor) {
-         case 1 -> L;
-         case 2 -> CX;
-         case 3 -> R;
-         default -> CX;
-      };
-   }
-
-   private float anchorYStart(int anchor) {
-      return switch (anchor) {
-         case 1 -> this.composerSnapStartT;
-         case 2 -> this.composerSnapStartCY;
-         case 3 -> this.composerSnapStartB;
-         default -> this.composerSnapStartCY;
-      };
-   }
-
-   private float anchorYRaw(int anchor, float T, float CY, float B) {
-      return switch (anchor) {
-         case 1 -> T;
-         case 2 -> CY;
-         case 3 -> B;
-         default -> CY;
-      };
-   }
-
-   private float[] composerPickSnapX(float L, float CX, float R, float thr) {
-      float t = this.composerCanvasCenterX();
-      float d = t - CX;
-      if (Math.abs(d) <= thr) {
-         return new float[]{d, t, 2.0F, 0.0F};
-      } else {
-         t = Float.NaN;
-         d = Float.NaN;
-
-         for (int other = 0; other < 3; other++) {
-            String ok = this.composerKindForIndex(other);
-            if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenWF[other] > 0.0F && this.composerElScreenHF[other] > 0.0F) {
-               float tx = this.composerElScreenXF[other] + this.composerElScreenWF[other] / 2.0F;
-               float dx = tx - CX;
-               if (Math.abs(dx) <= thr && (!Float.isFinite(t) || Math.abs(dx) < Math.abs(t))) {
-                  t = dx;
-                  d = tx;
-               }
-            }
-         }
-
-         if (Float.isFinite(t)) {
-            return new float[]{t, d, 2.0F, 1.0F};
-         } else {
-            int[] inner = this.composerCanvasInnerRect();
-            int gutter = this.composerGutterPx();
-            float leftTarget = inner[0] + gutter;
-            float rightTarget = inner[2] - gutter;
-            float bestD = Float.NaN;
-            float bestT = Float.NaN;
-            int bestA = 1;
-            float dx = leftTarget - L;
-            if (Math.abs(dx) <= thr) {
-               bestD = dx;
-               bestT = leftTarget;
-               bestA = 1;
-            }
-
-            dx = rightTarget - R;
-            if (Math.abs(dx) <= thr && (!Float.isFinite(bestD) || Math.abs(dx) < Math.abs(bestD))) {
-               bestD = dx;
-               bestT = rightTarget;
-               bestA = 3;
-            }
-
-            if (Float.isFinite(bestD)) {
-               return new float[]{bestD, bestT, bestA, 1.0F};
-            } else {
-               t = Float.NaN;
-               d = Float.NaN;
-               int bestAx = 1;
-
-               for (int otherx = 0; otherx < 3; otherx++) {
-                  String ok = this.composerKindForIndex(otherx);
-                  if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenWF[otherx] > 0.0F && this.composerElScreenHF[otherx] > 0.0F) {
-                     bestT = this.composerElScreenXF[otherx];
-                     float pR = bestT + this.composerElScreenWF[otherx];
-                     float[][] pairs = new float[][]{{bestT, L, 1.0F}, {bestT, R, 3.0F}, {pR, L, 1.0F}, {pR, R, 3.0F}};
-
-                     for (float[] pair : pairs) {
-                        float tx = pair[0];
-                        float p = pair[1];
-                        int anchorId = (int)pair[2];
-                        float dxx = tx - p;
-                        if (Math.abs(dxx) <= thr && (!Float.isFinite(t) || Math.abs(dxx) < Math.abs(t))) {
-                           t = dxx;
-                           d = tx;
-                           bestAx = anchorId;
-                        }
-                     }
-                  }
-               }
-
-               return Float.isFinite(t) ? new float[]{t, d, bestAx, 1.0F} : new float[]{Float.NaN, Float.NaN, 0.0F, 1.0F};
-            }
-         }
-      }
-   }
-
-   private float[] composerPickSnapY(float T, float CY, float B, float thr) {
-      float t = this.composerCanvasCenterY();
-      float d = t - CY;
-      if (Math.abs(d) <= thr) {
-         return new float[]{d, t, 2.0F, 0.0F};
-      } else {
-         t = Float.NaN;
-         d = Float.NaN;
-
-         for (int other = 0; other < 3; other++) {
-            String ok = this.composerKindForIndex(other);
-            if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenWF[other] > 0.0F && this.composerElScreenHF[other] > 0.0F) {
-               float tx = this.composerElScreenYF[other] + this.composerElScreenHF[other] / 2.0F;
-               float dx = tx - CY;
-               if (Math.abs(dx) <= thr && (!Float.isFinite(t) || Math.abs(dx) < Math.abs(t))) {
-                  t = dx;
-                  d = tx;
-               }
-            }
-         }
-
-         if (Float.isFinite(t)) {
-            return new float[]{t, d, 2.0F, 1.0F};
-         } else {
-            int[] inner = this.composerCanvasInnerRect();
-            int gutter = this.composerGutterPx();
-            float topTarget = inner[1] + gutter;
-            float bottomTarget = inner[3] - gutter;
-            float bestD = Float.NaN;
-            float bestT = Float.NaN;
-            int bestA = 1;
-            float dx = topTarget - T;
-            if (Math.abs(dx) <= thr) {
-               bestD = dx;
-               bestT = topTarget;
-               bestA = 1;
-            }
-
-            dx = bottomTarget - B;
-            if (Math.abs(dx) <= thr && (!Float.isFinite(bestD) || Math.abs(dx) < Math.abs(bestD))) {
-               bestD = dx;
-               bestT = bottomTarget;
-               bestA = 3;
-            }
-
-            if (Float.isFinite(bestD)) {
-               return new float[]{bestD, bestT, bestA, 1.0F};
-            } else {
-               t = Float.NaN;
-               d = Float.NaN;
-               int bestAx = 1;
-
-               for (int otherx = 0; otherx < 3; otherx++) {
-                  String ok = this.composerKindForIndex(otherx);
-                  if (!ok.isEmpty() && !this.composerSelection.contains(ok) && this.composerElScreenWF[otherx] > 0.0F && this.composerElScreenHF[otherx] > 0.0F) {
-                     bestT = this.composerElScreenYF[otherx];
-                     float pB = bestT + this.composerElScreenHF[otherx];
-                     float[][] pairs = new float[][]{{bestT, T, 1.0F}, {bestT, B, 3.0F}, {pB, T, 1.0F}, {pB, B, 3.0F}};
-
-                     for (float[] pair : pairs) {
-                        float tx = pair[0];
-                        float p = pair[1];
-                        int anchorId = (int)pair[2];
-                        float dxx = tx - p;
-                        if (Math.abs(dxx) <= thr && (!Float.isFinite(t) || Math.abs(dxx) < Math.abs(t))) {
-                           t = dxx;
-                           d = tx;
-                           bestAx = anchorId;
-                        }
-                     }
-                  }
-               }
-
-               return Float.isFinite(t) ? new float[]{t, d, bestAx, 1.0F} : new float[]{Float.NaN, Float.NaN, 0.0F, 1.0F};
-            }
-         }
-      }
-   }
-
-   private int composerMarqueeThreshold() {
-      return Math.max(3, Math.round(2.0F * Math.max(1.0F, this.screenScale)));
-   }
-
-   private String composerHitElement(double mouseX, double mouseY, LabelComposition comp) {
-      List<String> kinds = this.composerKinds(comp);
-
-      for (int i = kinds.size() - 1; i >= 0; i--) {
-         String kind = kinds.get(i);
-         int idx = this.composerKindIndex(kind);
-         if (idx < 0 || this.composerElScreenWF[idx] <= 0.0F || this.composerElScreenHF[idx] <= 0.0F) {
-            continue;
-         }
-         float halfW = this.composerElScreenWF[idx] * 0.5F;
-         float halfH = this.composerElScreenHF[idx] * 0.5F;
-         // Tolerance scales with element so tiny elements don't get a hitbox that dwarfs the visual.
-         float tol = Math.min(2.0F, 0.25F * Math.min(halfW, halfH));
-         float cx = this.composerElScreenXF[idx] + halfW;
-         float cy = this.composerElScreenYF[idx] + halfH;
-         Object el = this.composerElementForKind(comp, kind);
-         if (el instanceof ShapeElement sh) {
-            // Un-rotate the cursor into the shape's local frame, then test against the primitive
-            float lx = (float)(mouseX - cx);
-            float ly = (float)(mouseY - cy);
-            if (sh.rotationDeg != 0) {
-               double rad = -Math.toRadians(sh.rotationDeg);
-               double rc = Math.cos(rad);
-               double rs = Math.sin(rad);
-               float nx = (float)(lx * rc - ly * rs);
-               float ny = (float)(lx * rs + ly * rc);
-               lx = nx;
-               ly = ny;
-            }
-            if (this.shapePrimitiveContains(sh.type, lx, ly, halfW, halfH, tol)) {
-               return kind;
-            }
-         } else if (mouseX >= cx - halfW - tol
-            && mouseX <= cx + halfW + tol
-            && mouseY >= cy - halfH - tol
-            && mouseY <= cy + halfH + tol) {
-            return kind;
-         }
-      }
-
-      return "";
-   }
-
-   private boolean shapePrimitiveContains(ShapeElement.Type type, float lx, float ly, float halfW, float halfH, float tol) {
-      float ax = halfW + tol;
-      float ay = halfH + tol;
-      if (Math.abs(lx) > ax || Math.abs(ly) > ay) return false;
-      switch (type) {
-         case SQUARE:
-            return true;
-         case CIRCLE: {
-            if (ax <= 0.0F || ay <= 0.0F) return false;
-            float nx = lx / ax;
-            float ny = ly / ay;
-            return nx * nx + ny * ny <= 1.0F;
-         }
-         case DIAMOND: {
-            if (ax <= 0.0F || ay <= 0.0F) return false;
-            return Math.abs(lx) / ax + Math.abs(ly) / ay <= 1.0F;
-         }
-         case TRIANGLE: {
-            // Point-up: apex at (0, -halfH), base at y = +halfH.
-            if (ay <= 0.0F) return false;
-            float yT = (ly + ay) / (2.0F * ay);
-            yT = Mth.clamp(yT, 0.0F, 1.0F);
-            float xMax = ax * yT;
-            return Math.abs(lx) <= xMax + tol;
-         }
-         default:
-            return true;
-      }
-   }
-
-   private boolean composerHitSelectedHandle(double mouseX, double mouseY) {
-      return this.composerHitSelectedHandleIndex(mouseX, mouseY) >= 0;
+   String composerHitElement(double mouseX, double mouseY, LabelComposition comp) {
+      return SettingsComposerHitModel.hitElement(
+         mouseX,
+         mouseY,
+         comp,
+         this.composerKinds(comp),
+         this.composerElScreenXF,
+         this.composerElScreenYF,
+         this.composerElScreenWF,
+         this.composerElScreenHF
+      );
    }
 
    /**
     * Returns the handle index 0..7 (TL, T, TR, R, BR, B, BL, L) that contains the cursor,
-    * or -1 if none. Indices match {@link #composerHandleCenters}.
+    * or -1 if none.
     */
-   private int composerHitSelectedHandleIndex(double mouseX, double mouseY) {
+   int composerHitSelectedHandleIndex(double mouseX, double mouseY) {
       if (this.composerSelectedKind == null || this.composerSelectedKind.isBlank()) return -1;
       int idx = this.composerKindIndex(this.composerSelectedKind);
       if (idx < 0 || this.composerElScreenW[idx] <= 0 || this.composerElScreenH[idx] <= 0) return -1;
-      int[] c = this.composerHandleCenters(
-         this.composerElScreenX[idx], this.composerElScreenY[idx], this.composerElScreenW[idx], this.composerElScreenH[idx]
+      int[] c = SettingsComposerCanvasViewport.handleCenters(
+         this, this.composerElScreenX[idx], this.composerElScreenY[idx], this.composerElScreenW[idx], this.composerElScreenH[idx]
       );
-      ModConfig cfg = WaypointsClient.getConfig();
-      boolean[] visibleMask = cfg != null && cfg.defaultLabelComposition != null
-         ? this.composerHandleVisibilityForKind(cfg.defaultLabelComposition, this.composerSelectedKind)
-         : null;
-      int handle = this.composerHandleHit();
-      for (int i = 0; i < c.length; i += 2) {
-         int handleIdx = i / 2;
-         if (visibleMask != null && handleIdx < visibleMask.length && !visibleMask[handleIdx]) {
-            continue;
-         }
-         if (Math.abs(mouseX - c[i]) <= handle && Math.abs(mouseY - c[i + 1]) <= handle) {
-            return handleIdx;
-         }
-      }
-      return -1;
+      return SettingsComposerHitModel.hitHandleIndex(mouseX, mouseY, c, this.composerHandleHit(), null);
    }
 
-   private void composerUpdateDrag(ModConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
-      if (!this.composerSelection.isEmpty()) {
-         float previewScale = Math.max(0.01F, this.composerPreviewScale(cfg));
-         float dxPixels = (float)(mouseX - this.composerDragStartMx);
-         float dyPixels = (float)(mouseY - this.composerDragStartMy);
-         if (cfg != null && cfg.labelStylistAlwaysCenterHorizontally) {
-            dxPixels = 0.0F;
-         }
-         this.composerSnapGX = Float.NaN;
-         this.composerSnapGY = Float.NaN;
-         if (!UiInputUtil.isCtrlDown()) {
-            float[] b = this.composerSelectionBoundsF();
-            if (b != null) {
-               float[] snapped = this.composerComputeSnap(b, dxPixels, dyPixels);
-               dxPixels = snapped[0];
-               dyPixels = snapped[1];
-            }
-         }
-
-         float worldDx = dxPixels / previewScale;
-         float worldDy = dyPixels / previewScale;
-         if (cfg != null && cfg.labelStylistAlwaysCenterHorizontally) {
-            worldDx = 0.0F;
-         }
-         float[] clamped = this.composerClampGroupDelta(cfg, comp, this.composerDragStartOffX, this.composerDragStartOffY, worldDx, worldDy);
-         worldDx = clamped[0];
-         worldDy = clamped[1];
-
-         for (String kind : this.composerSelection) {
-            int idx = this.composerKindIndex(kind);
-            if (idx >= 0) {
-               Object el = this.composerElementForKind(comp, kind);
-               if (el != null) {
-                  this.composerSetOffsets(el, this.composerDragStartOffX[idx] + worldDx, this.composerDragStartOffY[idx] + worldDy);
-               }
-            }
-         }
-
-         if (cfg != null && cfg.labelStylistAlwaysCenterHorizontally) {
-            this.composerCenterElementKindsIndividuallyX(cfg, comp, this.composerSelection);
-         }
-         this.composerComputeElementRects(cfg, comp);
-      }
+   void composerUpdateDrag(ModConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
+      SettingsComposerTransformModel.updateDrag(this, cfg, comp, mouseX, mouseY);
    }
 
-   private void composerApplySelectionScaleFromSnapshot(
+   void composerApplySelectionScaleFromSnapshot(
       ModConfig cfg,
       LabelComposition comp,
       Set<String> selectedKinds,
@@ -9222,1024 +1338,105 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       double centerWorldY,
       float factor
    ) {
-      if (cfg == null || comp == null || selectedKinds == null || selectedKinds.isEmpty()) {
-         return;
-      }
-      float f = Math.max(0.02F, factor);
-      for (int i = 0; i < 4; i++) {
-         String kind = this.composerKindForIndex(i);
-         Object el = this.composerElementForKind(comp, kind);
-         if (el == null) {
-            continue;
-         }
-         if (selectedKinds.contains(kind)) {
-            if (el instanceof ShapeElement sh) {
-               this.composerSetShapeScale(sh, startScaleX[i] * f, startScaleY[i] * f);
-            } else {
-               this.composerSetElementScale(el, startScaleX[i] * f);
-            }
-         } else {
-            if (el instanceof ShapeElement sh) {
-               this.composerSetShapeScale(sh, startScaleX[i], startScaleY[i]);
-            } else {
-               this.composerSetElementScale(el, startScaleX[i]);
-            }
-         }
-      }
-
-      Map<String, Float> postNat = this.composerNaturalYWorld(cfg, comp);
-      for (int i = 0; i < 4; i++) {
-         String kind = this.composerKindForIndex(i);
-         Object el = this.composerElementForKind(comp, kind);
-         if (el == null) {
-            continue;
-         }
-         Float natY = postNat.get(kind);
-         float targetX = startWorldX[i];
-         float targetY = startWorldY[i];
-         if (selectedKinds.contains(kind)) {
-            targetX = (float)(centerWorldX + (startWorldX[i] - centerWorldX) * f);
-            targetY = (float)(centerWorldY + (startWorldY[i] - centerWorldY) * f);
-         }
-         this.composerSetOffsets(el, targetX - comp.groupOffsetX, targetY - (natY != null ? natY : 0.0F) - comp.groupOffsetY);
-      }
-
-      this.composerComputeElementRects(cfg, comp);
-   }
-
-   private void composerRestoreCentersFromResizeSnapshot(ModConfig cfg, LabelComposition comp) {
-      if (cfg == null || comp == null) {
-         return;
-      }
-      Map<String, Float> postNat = this.composerNaturalYWorld(cfg, comp);
-      for (int i = 0; i < 4; i++) {
-         String kind = this.composerKindForIndex(i);
-         Object el = this.composerElementForKind(comp, kind);
-         if (el == null) {
-            continue;
-         }
-         Float natY = postNat.get(kind);
-         this.composerSetOffsets(
-            el,
-            this.composerResizeStartWorldX[i] - comp.groupOffsetX,
-            this.composerResizeStartWorldY[i] - (natY != null ? natY : 0.0F) - comp.groupOffsetY
-         );
-      }
-   }
-
-   private void composerUpdateResize(ModConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
-      if (!this.composerSelection.isEmpty()) {
-         double curOffX = mouseX - this.composerResizeCenterX;
-         double curOffY = mouseY - this.composerResizeCenterY;
-         double projRaw = curOffX * this.composerResizeOutX + curOffY * this.composerResizeOutY;
-         double proj = Math.max(6.0, projRaw);
-         double startProj = Math.max(6.0, this.composerResizeStartProj);
-         float f = (float)(proj / startProj);
-         f = Math.max(0.02F, f);
-         boolean singleSelect = this.composerSelectionSize() < 2;
-         if (!singleSelect) {
-            float effF = f;
-            for (int i = 0; i < 4; i++) {
-               String kk = this.composerKindForIndex(i);
-               if (!this.composerSelection.contains(kk)) continue;
-               float cs = Math.max(1.0E-4F, this.composerResizeStartScaleMulti[i]);
-               effF = Math.min(effF, COMPOSER_ELEMENT_SCALE_MAX / cs);
-               effF = Math.max(effF, COMPOSER_ELEMENT_SCALE_MIN / cs);
-            }
-            this.composerApplySelectionScaleFromSnapshot(
-               cfg,
-               comp,
-               this.composerSelection,
-               this.composerResizeStartScaleMulti,
-               this.composerResizeStartScaleMultiY,
-               this.composerResizeStartWorldX,
-               this.composerResizeStartWorldY,
-               this.composerResizeStartCenterWorldX,
-               this.composerResizeStartCenterWorldY,
-               effF
-            );
-            for (String kindx : this.composerSelection) {
-               this.composerClampElementOffsets(cfg, comp, kindx);
-            }
-            this.composerComputeElementRects(cfg, comp);
-            return;
-         } else {
-            String primary = this.composerSelectionPrimary();
-            Object selected = this.composerElementForKind(comp, primary);
-            if (selected == null) {
-               return;
-            }
-
-            if (selected instanceof ShapeElement sh && this.composerResizeHandleIdx >= 0) {
-               // Handle indices: 0=TL, 1=T, 2=TR, 3=R, 4=BR, 5=B, 6=BL, 7=L
-               int hi = this.composerResizeHandleIdx;
-               boolean corner = hi == 0 || hi == 2 || hi == 4 || hi == 6;
-               boolean affectsX = !corner && (hi == 3 || hi == 7);
-               boolean affectsY = !corner && (hi == 1 || hi == 5);
-               int signX = (hi == 2 || hi == 3 || hi == 4) ? 1 : (hi == 0 || hi == 6 || hi == 7) ? -1 : 0;
-               int signY = (hi == 4 || hi == 5 || hi == 6) ? 1 : (hi == 0 || hi == 1 || hi == 2) ? -1 : 0;
-               float fX = 1.0F;
-               float fY = 1.0F;
-               if (corner) {
-                  this.composerSetShapeScale(sh, this.composerResizeStartScale * f, this.composerResizeStartScaleY * f);
-                  this.composerRestoreCentersFromResizeSnapshot(cfg, comp);
-                  this.composerComputeElementRects(cfg, comp);
-                  for (String kindx : this.composerSelection) {
-                     this.composerClampElementOffsets(cfg, comp, kindx);
-                  }
-                  this.composerComputeElementRects(cfg, comp);
-                  return;
-               }
-               if (affectsX && this.composerResizeStartHalfW > 1.0E-3F) {
-                  fX = (float)(signX * curOffX) / this.composerResizeStartHalfW;
-                  fX = Mth.clamp(fX, 0.05F, 16.0F);
-               }
-               if (affectsY && this.composerResizeStartHalfH > 1.0E-3F) {
-                  fY = (float)(signY * curOffY) / this.composerResizeStartHalfH;
-                  fY = Mth.clamp(fY, 0.05F, 16.0F);
-               }
-               // Map screen-axis factors to un-rotated scaleX/scaleY based on rotation.
-               // For 90Â°/270Â°, the rotated bbox swaps axes: screen-X stretches un-rotated Y and vice versa.
-               int rotMod = ((sh.rotationDeg % 360) + 360) % 360;
-               float scaleXNew;
-               float scaleYNew;
-               if (rotMod == 90 || rotMod == 270) {
-                  scaleXNew = this.composerResizeStartScale  * fY;
-                  scaleYNew = this.composerResizeStartScaleY * fX;
-               } else {
-                  scaleXNew = this.composerResizeStartScale  * fX;
-                  scaleYNew = this.composerResizeStartScaleY * fY;
-               }
-               this.composerSetShapeScale(sh, scaleXNew, scaleYNew);
-            } else {
-               this.composerSetElementScale(selected, this.composerResizeStartScale * f);
-            }
-         }
-
-         this.composerRestoreCentersFromResizeSnapshot(cfg, comp);
-         this.composerComputeElementRects(cfg, comp);
-
-         for (String kindx : this.composerSelection) {
-            this.composerClampElementOffsets(cfg, comp, kindx);
-         }
-
-         this.composerComputeElementRects(cfg, comp);
-      }
-   }
-
-   private String composerKindForIndex(int idx) {
-      return switch (idx) {
-         case 0 -> "icon";
-         case 1 -> "text";
-         case 2 -> "distance";
-         case 3 -> "shape";
-         default -> "";
-      };
-   }
-
-   private int[] composerMarqueeRect() {
-      if (!this.composerMarqueeActive) {
-         return null;
-      } else {
-         double dx = this.composerMarqueeCurX - this.composerMarqueeStartX;
-         double dy = this.composerMarqueeCurY - this.composerMarqueeStartY;
-         if (Math.hypot(dx, dy) < this.composerMarqueeThreshold()) {
-            return null;
-         } else {
-            int x0 = (int)Math.round(Math.min(this.composerMarqueeStartX, this.composerMarqueeCurX));
-            int y0 = (int)Math.round(Math.min(this.composerMarqueeStartY, this.composerMarqueeCurY));
-            int x1 = (int)Math.round(Math.max(this.composerMarqueeStartX, this.composerMarqueeCurX));
-            int y1 = (int)Math.round(Math.max(this.composerMarqueeStartY, this.composerMarqueeCurY));
-            return new int[]{x0, y0, x1 - x0, y1 - y0};
-         }
-      }
-   }
-
-   private void composerCommitMarquee() {
-      int[] r = this.composerMarqueeRect();
-      if (r != null) {
-         int mx0 = r[0];
-         int my0 = r[1];
-         int mx1 = r[0] + r[2];
-         int my1 = r[1] + r[3];
-         LinkedHashSet<String> hits = new LinkedHashSet<>();
-
-         for (int i = 0; i < 4; i++) {
-            if (this.composerElScreenWF[i] > 0.0F && this.composerElScreenHF[i] > 0.0F) {
-               float ex0 = this.composerElScreenXF[i];
-               float ey0 = this.composerElScreenYF[i];
-               float ex1 = ex0 + this.composerElScreenWF[i];
-               float ey1 = ey0 + this.composerElScreenHF[i];
-               if (ex1 >= mx0 && ex0 <= mx1 && ey1 >= my0 && ey0 <= my1) {
-                  hits.add(this.composerKindForIndex(i));
-               }
-            }
-         }
-
-         this.composerSelection.clear();
-         if (this.composerMarqueeAdditive) {
-            this.composerSelection.addAll(this.composerMarqueeBaseline);
-
-            for (String k : hits) {
-               if (this.composerMarqueeBaseline.contains(k)) {
-                  this.composerSelection.remove(k);
-               } else {
-                  this.composerSelection.add(k);
-               }
-            }
-         } else {
-            this.composerSelection.addAll(hits);
-         }
-
-         this.composerSelectedKind = this.composerSelection.isEmpty() ? "" : this.composerSelection.iterator().next();
-      }
-   }
-
-   private int addStylistSectionHeader(int y, String text, int x, int w) {
-      if (text == null) {
-         text = "";
-      }
-
-      this.currentSectionHeader = text;
-      if (this.searchFilterMode) {
-         this.pendingSearchSectionHeader = text;
-         return y;
-      } else {
-         this.stylistRowTexts.add(new RowText(y, text, null, null, 0, x, Math.max(0, w), -11756801, -7364429, null));
-         return y + 16;
-      }
-   }
-
-   private void updateStylistColorLabelsDependentUi() {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null) {
-         boolean enabled = cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
-         if (!enabled) {
-            this.stylistHsvDragSv = false;
-            this.stylistHsvDragHue = false;
-         }
-
-         this.updateStylistLeftScrollPositions();
-      }
-   }
-
-   private int addStylistSettingRow(
-      int y, int rowH, int rowGap, int labelX, int labelW, int controlX, int controlW, String label, String description, AbstractWidget control
-   ) {
-      if (!this.matchesSearchRow(label, description)) {
-         return y;
-      } else {
-         y = this.flushSearchHeaders(y);
-         if (this.searchFilterMode) {
-            int pad = 20;
-            int innerX = this.panelLeft + pad;
-            int innerW = Math.max(1, this.panelWidth - pad * 2);
-            int searchControlW = this.preferredSearchControlWidth(control, Math.max(140, controlW));
-            int gap = 18;
-            int searchLabelW = Math.min(420, Math.max(200, innerW - searchControlW - gap));
-            int searchControlX = innerX + searchLabelW + gap;
-            if (searchControlX + searchControlW > this.panelRight - pad) {
-               searchControlX = this.panelRight - pad - searchControlW;
-               searchLabelW = Math.max(0, searchControlX - innerX - gap);
-            }
-
-            if (control != null) {
-               control.setX(searchControlX);
-               control.setY(y);
-               control.setWidth(searchControlW);
-               control.setHeight(rowH);
-               this.addRenderableWidget(control);
-               this.registerStylistLeftScrollWidget(control);
-            }
-
-            this.searchRowTextAllowed = true;
-            int extra = this.addStylistRowText(y, label, description, innerX, searchLabelW, rowH);
-            this.searchRowTextAllowed = false;
-            int rowHeight = rowH + extra;
-            if (control != null) {
-               control.setY(y + Math.max(0, (rowHeight - rowH) / 2));
-            }
-
-            String meta = this.currentSearchMetaLine();
-            int targetY = y + this.searchTitleOffset(meta, searchLabelW);
-            this.searchJumpTargets
-               .add(
-                  new SettingsSearchJumpTarget(
-                     this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, searchLabelW), this.font != null ? 9 + 4 : rowH
-                  )
-               );
-            return y + rowHeight + rowGap + this.searchResultExtraGap();
-         } else if (this.stylistCompactRows) {
-            String meta = this.currentSearchMetaLine();
-            this.searchRowTextAllowed = true;
-            int extra = this.addStylistRowText(y, label, description, this.stylistRowLabelX, this.stylistRowLabelW, rowH);
-            this.searchRowTextAllowed = false;
-            int textBlockHeight = rowH + extra;
-            int compactControlY = y + textBlockHeight + 4;
-            if (control != null) {
-               control.setX(this.stylistRowControlX);
-               control.setY(compactControlY);
-               control.setWidth(this.stylistRowControlW);
-               control.setHeight(rowH);
-               this.addRenderableWidget(control);
-               this.registerStylistLeftScrollWidget(control);
-            }
-
-            int rowHeight = compactControlY + rowH - y;
-            if (this.searchFilterMode) {
-               int targetY = y + this.searchTitleOffset(meta, this.stylistRowLabelW);
-               this.searchJumpTargets
-                  .add(
-                     new SettingsSearchJumpTarget(
-                        this.page,
-                        this.currentSectionHeader,
-                        label,
-                        this.stylistRowLabelX,
-                        targetY,
-                        Math.max(18, this.stylistRowLabelW),
-                        this.font != null ? 9 + 4 : rowH
-                     )
-                  );
-            } else if (this.matchesJumpHighlight(label)) {
-               this.jumpHighlightBaseX = this.stylistRowLabelX - 6;
-               this.jumpHighlightBaseY = y - 3;
-               this.jumpHighlightW = Math.max(1, this.stylistRowControlX + this.stylistRowControlW - this.stylistRowLabelX + 12);
-               this.jumpHighlightH = rowHeight + 6;
-            }
-
-            return compactControlY + rowH + rowGap + this.searchResultExtraGap();
-         } else {
-            if (control != null) {
-               control.setX(controlX);
-               control.setY(y);
-               control.setWidth(controlW);
-               control.setHeight(rowH);
-               this.addRenderableWidget(control);
-               this.registerStylistLeftScrollWidget(control);
-            }
-
-            this.searchRowTextAllowed = true;
-            int extrax = this.addStylistRowText(y, label, description, labelX, labelW, rowH);
-            this.searchRowTextAllowed = false;
-            int rowHeight = rowH + extrax;
-            if (this.searchFilterMode) {
-               if (control != null) {
-                  control.setY(y + Math.max(0, (rowHeight - rowH) / 2));
-               }
-
-               String metax = this.currentSearchMetaLine();
-               int targetY = y + this.searchTitleOffset(metax, labelW);
-               this.searchJumpTargets
-                  .add(
-                     new SettingsSearchJumpTarget(
-                        this.page, this.currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
-                     )
-                  );
-            } else if (this.matchesJumpHighlight(label)) {
-               this.jumpHighlightBaseX = labelX - 6;
-               this.jumpHighlightBaseY = y - 3;
-               this.jumpHighlightW = Math.max(1, controlX + controlW - labelX + 12);
-               this.jumpHighlightH = rowHeight + 6;
-            }
-
-            return y + rowH + rowGap + extrax + this.searchResultExtraGap();
-         }
-      }
-   }
-
-   private int addStylistToggleRow(
-      int y,
-      int rowH,
-      int rowGap,
-      int labelX,
-      int labelW,
-      int controlX,
-      int controlW,
-      String label,
-      String description,
-      BooleanSupplier getter,
-      Consumer<Boolean> setter,
-      boolean enabled
-   ) {
-      if (!this.matchesSearchRow(label, description)) {
-         return y;
-      } else {
-         y = this.flushSearchHeaders(y);
-         if (this.searchFilterMode) {
-            int pad = 20;
-            int innerX = this.panelLeft + pad;
-            int innerW = Math.max(1, this.panelWidth - pad * 2);
-            int toggleW = Math.max(42, rowH * 2);
-            int toggleH = Math.max(14, rowH - 2);
-            int gap = 18;
-            int searchLabelW = Math.min(420, Math.max(200, innerW - toggleW - gap));
-            int searchControlX = innerX + searchLabelW + gap;
-            if (searchControlX + toggleW > this.panelRight - pad) {
-               searchControlX = this.panelRight - pad - toggleW;
-               searchLabelW = Math.max(0, searchControlX - innerX - gap);
-            }
-
-            UiToggle toggle = new UiToggle(searchControlX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
-            toggle.active = enabled;
-            this.addRenderableWidget(toggle);
-            this.registerStylistLeftScrollWidget(toggle);
-            this.searchRowTextAllowed = true;
-            int extra = this.addStylistRowText(y, label, description, innerX, searchLabelW, rowH);
-            this.searchRowTextAllowed = false;
-            int rowHeight = rowH + extra;
-            toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
-            String meta = this.currentSearchMetaLine();
-            int targetY = y + this.searchTitleOffset(meta, searchLabelW);
-            this.searchJumpTargets
-               .add(
-                  new SettingsSearchJumpTarget(
-                     this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, searchLabelW), this.font != null ? 9 + 4 : rowH
-                  )
-               );
-            return y + rowHeight + rowGap + this.searchResultExtraGap();
-         } else if (this.stylistCompactRows) {
-            int toggleW = Math.max(42, rowH * 2);
-            int toggleH = Math.max(14, rowH - 2);
-            String meta = this.currentSearchMetaLine();
-            this.searchRowTextAllowed = true;
-            int extra = this.addStylistRowText(y, label, description, this.stylistRowLabelX, this.stylistRowLabelW, rowH);
-            this.searchRowTextAllowed = false;
-            int textBlockHeight = rowH + extra;
-            int compactControlY = y + textBlockHeight + 4;
-            UiToggle toggle = new UiToggle(this.stylistRowControlX, compactControlY + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
-            toggle.active = enabled;
-            this.addRenderableWidget(toggle);
-            this.registerStylistLeftScrollWidget(toggle);
-            int rowHeight = compactControlY + rowH - y;
-            if (this.searchFilterMode) {
-               int targetY = y + this.searchTitleOffset(meta, this.stylistRowLabelW);
-               this.searchJumpTargets
-                  .add(
-                     new SettingsSearchJumpTarget(
-                        this.page,
-                        this.currentSectionHeader,
-                        label,
-                        this.stylistRowLabelX,
-                        targetY,
-                        Math.max(18, this.stylistRowLabelW),
-                        this.font != null ? 9 + 4 : rowH
-                     )
-                  );
-            } else if (this.matchesJumpHighlight(label)) {
-               this.jumpHighlightBaseX = this.stylistRowLabelX - 6;
-               this.jumpHighlightBaseY = y - 3;
-               this.jumpHighlightW = Math.max(1, this.stylistRowControlX + toggleW - this.stylistRowLabelX + 12);
-               this.jumpHighlightH = rowHeight + 6;
-            }
-
-            return compactControlY + rowH + rowGap + this.searchResultExtraGap();
-         } else {
-            int toggleW = Math.max(42, rowH * 2);
-            int toggleH = Math.max(14, rowH - 2);
-            UiToggle toggle = new UiToggle(controlX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
-            toggle.active = enabled;
-            this.addRenderableWidget(toggle);
-            this.registerStylistLeftScrollWidget(toggle);
-            this.searchRowTextAllowed = true;
-            int extra = this.addStylistRowText(y, label, description, labelX, labelW, rowH);
-            this.searchRowTextAllowed = false;
-            int rowHeight = rowH + extra;
-            if (this.searchFilterMode) {
-               toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
-               String meta = this.currentSearchMetaLine();
-               int targetY = y + this.searchTitleOffset(meta, labelW);
-               this.searchJumpTargets
-                  .add(
-                     new SettingsSearchJumpTarget(
-                        this.page, this.currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
-                     )
-                  );
-            } else if (this.matchesJumpHighlight(label)) {
-               this.jumpHighlightBaseX = labelX - 6;
-               this.jumpHighlightBaseY = y - 3;
-               this.jumpHighlightW = Math.max(1, controlX + toggleW - labelX + 12);
-               this.jumpHighlightH = rowHeight + 6;
-            }
-
-            return y + rowH + rowGap + extra + this.searchResultExtraGap();
-         }
-      }
-   }
-
-   private void registerStylistLeftScrollWidget(AbstractWidget widget) {
-      if (widget != null) {
-         this.stylistLeftScrollWidgets.add(widget);
-         this.stylistLeftScrollBaseYByWidget.put(widget, widget.getY());
-         this.stylistLeftScrollDesiredVisible.put(widget, widget.visible);
-         this.stylistLeftScrollDesiredActive.put(widget, widget.active);
-         this.stylistLeftScrollContentBottom = Math.max(this.stylistLeftScrollContentBottom, widget.getY() + widget.getHeight());
-      }
-   }
-
-   private void updateStylistLeftScrollPositions() {
-      int viewportH = this.stylistLeftScrollBottom - this.stylistLeftScrollTop;
-      int contentH = Math.max(0, this.stylistLeftScrollContentBottom - this.stylistLeftScrollTop);
-      double maxScroll = Math.max(0.0, (double)(contentH - viewportH));
-      this.stylistLeftScroll = UiListViewport.clampPixelScroll(this.stylistLeftScroll, maxScroll);
-
-      for (AbstractWidget widget : this.stylistLeftScrollWidgets) {
-         Integer baseY = this.stylistLeftScrollBaseYByWidget.get(widget);
-         if (baseY != null) {
-            int yy = (int)Math.round(baseY.intValue() - this.stylistLeftScroll);
-            widget.setY(yy);
-            boolean inViewport = yy + widget.getHeight() >= this.stylistLeftScrollTop && yy <= this.stylistLeftScrollBottom;
-            boolean desiredVisible = this.stylistLeftScrollDesiredVisible.getOrDefault(widget, widget.visible);
-            boolean desiredActive = this.stylistLeftScrollDesiredActive.getOrDefault(widget, widget.active);
-            widget.visible = desiredVisible && inViewport;
-            widget.active = desiredActive && inViewport;
-         }
-      }
-
-      this.stylistHsvSquareY = (int)Math.round(this.stylistHsvSquareBaseY - this.stylistLeftScroll);
-      this.stylistHsvHueY = (int)Math.round(this.stylistHsvHueBaseY - this.stylistLeftScroll);
-   }
-
-   private boolean isMouseOverStylistLeftPanel(double mouseX, double mouseY) {
-      int x0 = this.stylistLeftX - 6;
-      int y0 = this.stylistLeftY - 6;
-      int x1 = this.stylistLeftX + this.stylistLeftW + 6;
-      int y1 = this.stylistLeftY + this.stylistLeftH;
-      return mouseX >= x0 && mouseX <= x1 && mouseY >= y0 && mouseY <= y1;
-   }
-
-   private boolean isMouseOverComposerPropsPanel(double mouseX, double mouseY) {
-      int x0 = this.composerPropsPanelX - 6;
-      int y0 = this.composerPropsPanelY - 6;
-      int x1 = this.composerPropsPanelX + this.composerPropsPanelW + 6;
-      int y1 = this.composerPropsPanelY + this.composerPropsPanelH;
-      return mouseX >= x0 && mouseX <= x1 && mouseY >= y0 && mouseY <= y1;
-   }
-
-   private void renderWaypointLabelStylistPanels(GuiGraphics g, int mouseX, int mouseY) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null && this.font != null) {
-         cfg.ensureLabelComposition();
-         LabelComposition comp = cfg.defaultLabelComposition;
-         if (comp != null) {
-            this.restoreStylistPreviewColorFromConfig(cfg);
-            this.composerComputeElementRects(cfg, comp);
-            this.renderComposerPanel(g, this.composerLayersPanelX, this.composerLayersPanelY, this.composerLayersPanelW, this.composerLayersPanelH, "Layers");
-            this.renderComposerPanel(g, this.composerCanvasX, this.composerCanvasY, this.composerCanvasW, this.composerCanvasH, "Canvas");
-            this.renderComposerPanel(g, this.composerPropsPanelX, this.composerPropsPanelY, this.composerPropsPanelW, this.composerPropsPanelH, "Properties");
-            this.renderComposerPropertiesSection(g);
-            this.renderComposerLayerList(g, comp, mouseX, mouseY);
-            this.renderComposerCanvasPreview(g, cfg, comp, mouseX, mouseY);
-         }
-      }
-   }
-
-   private void renderComposerLayerList(GuiGraphics g, LabelComposition comp, int mouseX, int mouseY) {
-      int baseY = this.composerLayersPanelY + 30;
-      int layerRowH = Math.max(26, this.composerRowH + 6);
-      int layerRowGap = 8;
-      int stride = layerRowH + layerRowGap;
-      int rowLeft = this.composerLayersPanelX + 2;
-      int rowRight = this.composerLayersPanelX + this.composerLayersPanelW - 2;
-      int handleX = this.composerLayersPanelX + 8;
-      int handleW = 16;
-      int checkSize = 14;
-      int checkX = rowRight - checkSize - 8;
-      int labelX = handleX + handleW + 6;
-      List<String> kinds = this.composerKinds(comp);
-      int n = kinds.size();
-      for (int disp = 0; disp < n; disp++) {
-         String kind = kinds.get(n - 1 - disp);
-         this.renderComposerLayerRow(g, comp, kind, baseY + disp * stride, layerRowH, rowLeft, rowRight, handleX, checkX, checkSize, labelX, mouseX, mouseY);
-      }
-      this.renderComposerBlockDisplayLayerRow(g, comp, layerRowH, rowLeft, rowRight, handleX, checkX, checkSize, labelX, mouseX, mouseY);
-      if (this.composerLayerDragActive && this.composerLayerDragMoved && !this.composerLayerDragKind.isEmpty()) {
-         int gy = (int)Math.round(this.composerLayerDragCurY - this.composerLayerDragAnchorOffY);
-         gy = Mth.clamp(gy, baseY - 8, baseY + n * stride);
-         g.renderOutline(rowLeft, gy - 1, rowRight - rowLeft, layerRowH + 2, -11756801);
-      }
-   }
-
-   private void renderComposerLayerRow(
-      GuiGraphics g,
-      LabelComposition comp,
-      String kind,
-      int y,
-      int layerRowH,
-      int rowLeft,
-      int rowRight,
-      int handleX,
-      int checkX,
-      int checkSize,
-      int labelX,
-      int mouseX,
-      int mouseY
-   ) {
-      boolean selected = this.composerSelectionContains(kind);
-      boolean hovered = mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2;
-      boolean dragging = this.composerLayerDragActive && kind.equals(this.composerLayerDragKind);
-      boolean vis = this.composerIsVisible(comp, kind);
-      if (dragging) {
-         g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 805306368);
-         g.renderOutline(rowLeft, y - 2, rowRight - rowLeft, layerRowH + 4, 1615633151);
-      } else if (selected) {
-         g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 642554623);
-         g.fill(rowLeft, y - 2, rowLeft + 2, y + layerRowH + 2, -11756801);
-      } else if (hovered) {
-         g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
-      }
-      Identifier layerIcon = this.composerLayerIcon(kind);
-      if (layerIcon != null) {
-         int iconY = y + (layerRowH - 16) / 2;
-         g.blit(RenderPipelines.GUI_TEXTURED, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
-      }
-      String label = this.composerKindLabel(kind);
-      int labelColor = vis ? (selected ? -1 : -2039584) : -10066330;
-      g.drawString(this.font, Component.literal(label), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
-      this.renderComposerVisibilityCheckbox(g, checkX, y + (layerRowH - checkSize) / 2, checkSize, vis);
-   }
-
-   private void renderComposerBlockDisplayLayerRow(
-      GuiGraphics g,
-      LabelComposition comp,
-      int layerRowH,
-      int rowLeft,
-      int rowRight,
-      int handleX,
-      int checkX,
-      int checkSize,
-      int labelX,
-      int mouseX,
-      int mouseY
-   ) {
-      if (!this.composerBlockRenderAvailable()) {
-         return;
-      }
-      int y = this.composerBlockRenderRowY(comp);
-      boolean hovered = mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2;
-      boolean vis = this.composerCurrentBlockRender();
-      if (hovered) {
-         g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
-      }
-      int iconY = y + (layerRowH - 16) / 2;
-      g.blit(RenderPipelines.GUI_TEXTURED, LAYER_BLOCK_RENDER_ICON, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
-      int labelColor = vis ? -2039584 : -10066330;
-      g.drawString(this.font, Component.literal("Block Display"), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
-      this.renderComposerVisibilityCheckbox(g, checkX, y + (layerRowH - checkSize) / 2, checkSize, vis);
-   }
-
-   private void renderComposerVisibilityCheckbox(GuiGraphics g, int x, int y, int size, boolean visible) {
-      g.fill(x, y, x + size, y + size, -15000805);
-      g.renderOutline(x, y, size, size, visible ? -11756801 : -8947849);
-      if (visible) {
-         g.fill(x + 2, y + 2, x + size - 2, y + size - 2, -11756801);
-      }
-   }
-
-   private void renderComposerCanvasPreview(GuiGraphics g, ModConfig cfg, LabelComposition comp, int mouseX, int mouseY) {
-      this.renderComposerZoomBadge(g, mouseX, mouseY);
-      int canvasX = this.composerCanvasX + 10;
-      int canvasY = this.composerCanvasY + 26;
-      int canvasW = Math.max(1, this.composerCanvasW - 20);
-      int canvasH = Math.max(1, this.composerCanvasH - 34);
-      this.renderComposerCanvasBackground(g, canvasX, canvasY, canvasW, canvasH, cfg);
-      this.composerConfigurePreviewWaypoint(cfg, comp);
-      g.enableScissor(canvasX, canvasY, canvasX + canvasW, canvasY + canvasH);
-      LabelCompositionRenderer.drawLabelComposition(
-         g,
-         this.font,
-         this.minecraft != null ? this.minecraft : Minecraft.getInstance(),
+      SettingsComposerTransformModel.applySelectionScaleFromSnapshot(
+         this,
          cfg,
          comp,
-         this.stylistPreviewWaypoint,
-         this.composerPreviewDistanceBlocks(),
-         1.0F,
-         this.composerCanvasScale,  // canvas is WYSIWYG: skip cfg.iconScale so all presets render at the same size
-         this.composerCanvasViewCenterX(),
-         this.composerCanvasViewCenterY(cfg),
-         this.composerCanvasZoom * STYLIST_CANVAS_BOOST,
-         1.0F,
-         true
+         selectedKinds,
+         startScaleX,
+         startScaleY,
+         startWorldX,
+         startWorldY,
+         centerWorldX,
+         centerWorldY,
+         factor
       );
-      g.disableScissor();
-      this.renderComposerCanvasSelectionOverlays(g, comp, mouseX, mouseY, canvasX, canvasY, canvasW, canvasH);
    }
 
-   private void renderComposerZoomBadge(GuiGraphics g, int mouseX, int mouseY) {
-      String zoomText = Math.round(this.composerCanvasZoom * 100.0F) + "%";
-      int textW = this.font.width(zoomText);
-      int pad = 5;
-      int badgeW = textW + pad * 2;
-      int badgeH = 14;
-      int badgeX = this.composerCanvasX + this.composerCanvasW - badgeW - 6;
-      int badgeY = this.composerCanvasY - 4;
-      this.composerZoomBadgeRect[0] = badgeX;
-      this.composerZoomBadgeRect[1] = badgeY;
-      this.composerZoomBadgeRect[2] = badgeW;
-      this.composerZoomBadgeRect[3] = badgeH;
-      boolean hovered = mouseX >= badgeX && mouseX <= badgeX + badgeW && mouseY >= badgeY && mouseY <= badgeY + badgeH;
-      boolean zoomed = Math.abs(this.composerCanvasZoom - 1.0F) > 1.0E-4F;
-      int fill = hovered ? 587202559 : (zoomed ? 352321535 : 0);
-      g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, fill);
-      g.renderOutline(badgeX, badgeY, badgeW, badgeH, hovered ? -7829368 : 0);
-      int color = zoomed ? -11756801 : (hovered ? -1 : -4208688);
-      g.drawString(this.font, Component.literal(zoomText), badgeX + pad, badgeY + (badgeH - 9) / 2 + 1, color, false);
+   void composerUpdateResize(ModConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
+      SettingsComposerTransformModel.updateResize(this, cfg, comp, mouseX, mouseY);
    }
 
-   private void renderComposerCanvasBackground(GuiGraphics g, int x, int y, int w, int h, ModConfig cfg) {
-      if (this.composerCheckerboard) {
-         int tile = this.composerCheckerTileSize(w, h);
-         for (int cy = y; cy < y + h; cy += tile) {
-            int tileH = Math.min(tile, y + h - cy);
-            for (int cx = x; cx < x + w; cx += tile) {
-               int tileW = Math.min(tile, x + w - cx);
-               int parity = (cy - y) / tile + (cx - x) / tile & 1;
-               g.fill(cx, cy, cx + tileW, cy + tileH, parity == 0 ? -3618616 : -986896);
-            }
-         }
-      } else {
-         g.fill(x, y, x + w, y + h, 637534208);
-      }
-      g.renderOutline(x, y, w, h, 822083583);
-      this.renderComposerCanvasGuides(g, x, y, w, h, cfg);
+   String composerKindForIndex(int idx) {
+      return SettingsComposerSelectionModel.kindForIndex(idx);
    }
 
-   private void renderComposerCanvasGuides(GuiGraphics g, int x, int y, int w, int h, ModConfig cfg) {
-      int centerX = Math.round(this.composerCanvasViewCenterX());
-      int labelGuideY = Math.round(this.composerLabelHeightGuideY(cfg));
-      if (this.composerCenterGuides) {
-         int guideColor = this.composerCheckerboard ? 0xB0202020 : 0xB0E8E8E8;
-         if (centerX >= x && centerX <= x + w) {
-            g.fill(centerX - 1, y, centerX + 1, y + h, guideColor);
-         }
-         if (labelGuideY >= y && labelGuideY <= y + h) {
-            g.fill(x, labelGuideY - 1, x + w, labelGuideY + 1, guideColor);
-         }
-      }
-      if (Float.isFinite(this.composerSnapGX)) {
-         int snapX = Math.round(this.composerSnapGX);
-         g.fill(snapX, y + 4, snapX + 1, y + h - 4, -867394817);
-      }
-      if (Float.isFinite(this.composerSnapGY)) {
-         int snapY = Math.round(this.composerSnapGY);
-         g.fill(x + 4, snapY, x + w - 4, snapY + 1, -867394817);
-      }
+   int[] composerMarqueeRect() {
+      return SettingsComposerTransformModel.marqueeRect(this);
    }
 
-   private void renderComposerCanvasSelectionOverlays(GuiGraphics g, LabelComposition comp, int mouseX, int mouseY, int canvasX, int canvasY, int canvasW, int canvasH) {
-      String hoverKind = "";
-      if (!this.composerDragActive && !this.composerResizeActive && !this.composerMarqueeActive && this.composerCanvasInnerContains(mouseX, mouseY)) {
-         hoverKind = this.composerHitElement(mouseX, mouseY, comp);
-      }
-      int[] marqueeR = this.composerMarqueeRect();
-      Set<String> marqueeCandidates = this.composerMarqueeCandidates(marqueeR);
-      g.enableScissor(canvasX, canvasY, canvasX + canvasW, canvasY + canvasH);
-      for (String kind : this.composerKinds(comp)) {
-         this.renderComposerElementSelectionOverlay(g, comp, kind, hoverKind, marqueeCandidates, canvasX, canvasY, canvasW, canvasH);
-      }
-      this.renderComposerMultiSelectionOverlay(g);
-      this.renderComposerMarqueeOverlay(g, marqueeR);
-      g.disableScissor();
+   void composerCommitMarquee() {
+      SettingsComposerTransformModel.commitMarquee(this);
    }
 
-   private Set<String> composerMarqueeCandidates(int[] marqueeR) {
-      if (marqueeR == null) {
-         return Collections.emptySet();
-      }
-      LinkedHashSet<String> cands = new LinkedHashSet<>();
-      int x0 = marqueeR[0];
-      int y0 = marqueeR[1];
-      int x1 = marqueeR[0] + marqueeR[2];
-      int y1 = marqueeR[1] + marqueeR[3];
-      for (int i = 0; i < 4; i++) {
-         if (this.composerElScreenWF[i] > 0.0F && this.composerElScreenHF[i] > 0.0F) {
-            float ex1 = this.composerElScreenXF[i] + this.composerElScreenWF[i];
-            float ey1 = this.composerElScreenYF[i] + this.composerElScreenHF[i];
-            if (ex1 >= x0 && this.composerElScreenXF[i] <= x1 && ey1 >= y0 && this.composerElScreenYF[i] <= y1) {
-               cands.add(this.composerKindForIndex(i));
-            }
-         }
-      }
-      return cands;
+   void registerStylistLeftScrollWidget(AbstractWidget widget) {
+      this.stylistLeftScrollContentBottom = SettingsStylistLeftScrollModel.registerWidget(
+         widget,
+         this.stylistLeftScrollWidgets,
+         this.stylistLeftScrollBaseYByWidget,
+         this.stylistLeftScrollDesiredVisible,
+         this.stylistLeftScrollDesiredActive,
+         this.stylistLeftScrollContentBottom
+      );
    }
 
-   private void renderComposerElementSelectionOverlay(
-      GuiGraphics g,
-      LabelComposition comp,
-      String kind,
-      String hoverKind,
-      Set<String> marqueeCandidates,
-      int canvasX,
-      int canvasY,
-      int canvasW,
-      int canvasH
-   ) {
-      int idx = this.composerKindIndex(kind);
-      if (idx < 0 || this.composerElScreenW[idx] <= 0 || this.composerElScreenH[idx] <= 0) {
-         return;
-      }
-      int x = this.composerElScreenX[idx];
-      int y = this.composerElScreenY[idx];
-      int w = this.composerElScreenW[idx];
-      int h = this.composerElScreenH[idx];
-      if (x + w <= canvasX || x >= canvasX + canvasW || y + h <= canvasY || y >= canvasY + canvasH) {
-         return;
-      }
-      boolean selected = this.composerSelectionContains(kind);
-      boolean primary = kind.equals(this.composerSelectedKind);
-      boolean hover = kind.equals(hoverKind) && !selected;
-      boolean marqueeCand = marqueeCandidates.contains(kind) && !selected;
-      Object el = this.composerElementForKind(comp, kind);
-      ShapeElement.Type shapeType = el instanceof ShapeElement sh ? sh.type : null;
-      int shapeRot = el instanceof ShapeElement sh ? sh.rotationDeg : 0;
-      if (selected) {
-         this.renderComposerElementOutline(g, x - 1, y - 1, w + 2, h + 2, shapeType, shapeRot, 1078762239);
-         this.renderComposerElementOutline(g, x, y, w, h, shapeType, shapeRot, -11756801);
-      } else if (hover) {
-         this.renderComposerElementOutline(g, x, y, w, h, shapeType, shapeRot, 1716296447);
-      } else if (marqueeCand) {
-         this.renderComposerElementOutline(g, x, y, w, h, shapeType, shapeRot, -1437820161);
-      } else if (!this.composerCheckerboard) {
-         this.renderComposerElementOutline(g, x, y, w, h, shapeType, shapeRot, 1358954495);
-      }
-      if (selected && primary && this.composerSelectionSize() == 1) {
-         this.renderComposerHandles(g, x, y, w, h, this.composerHandleVisibilityForKind(comp, kind));
-      }
+   void updateStylistLeftScrollPositions() {
+      SettingsStylistLeftScrollModel.UpdateResult result = SettingsStylistLeftScrollModel.updatePositions(
+         this.stylistLeftScrollWidgets,
+         this.stylistLeftScrollBaseYByWidget,
+         this.stylistLeftScrollDesiredVisible,
+         this.stylistLeftScrollDesiredActive,
+         this.stylistLeftScroll,
+         this.stylistLeftScrollTop,
+         this.stylistLeftScrollBottom,
+         this.stylistLeftScrollContentBottom,
+         this.stylistHsvSquareBaseY,
+         this.stylistHsvHueBaseY
+      );
+      this.stylistLeftScroll = result.scroll();
+      this.stylistHsvSquareY = result.hsvSquareY();
+      this.stylistHsvHueY = result.hsvHueY();
    }
 
-   private void renderComposerMultiSelectionOverlay(GuiGraphics g) {
-      if (this.composerSelectionSize() < 2) {
-         return;
-      }
-      int[] b = this.composerSelectionBounds();
-      if (b != null) {
-         int pad = 2;
-         g.renderOutline(b[0] - pad, b[1] - pad, b[2] + pad * 2, b[3] + pad * 2, -11756801);
-         this.renderComposerHandles(g, b[0] - pad, b[1] - pad, b[2] + pad * 2, b[3] + pad * 2);
-      }
+   boolean isMouseOverStylistLeftPanel(double mouseX, double mouseY) {
+      return SettingsComposerPanelGeometry.paddedPanelContains(this.stylistLeftX, this.stylistLeftY, this.stylistLeftW, this.stylistLeftH, 6, 6, 0, mouseX, mouseY);
    }
 
-   private void renderComposerMarqueeOverlay(GuiGraphics g, int[] marqueeR) {
-      if (marqueeR == null) {
-         return;
-      }
-      int x = marqueeR[0];
-      int y = marqueeR[1];
-      int w = marqueeR[2];
-      int h = marqueeR[3];
-      g.fill(x, y, x + w, y + h, 541891327);
-      g.renderOutline(x, y, w, h, -867394817);
+   boolean isMouseOverComposerPropsPanel(double mouseX, double mouseY) {
+      return SettingsComposerPanelGeometry.paddedPanelContains(
+         this.composerPropsPanelX, this.composerPropsPanelY, this.composerPropsPanelW, this.composerPropsPanelH, 6, 6, 0, mouseX, mouseY
+      );
    }
 
-   private void renderComposerPanel(GuiGraphics g, int x, int y, int w, int h, String title) {
-      int x0 = x - 6;
-      int y0 = y - 6;
-      int x1 = x + w + 6;
-      int y1 = y + h;
-      g.fill(x0, y0, x1, y1, 536870912);
-      g.renderOutline(x0, y0, x1 - x0, y1 - y0, 822083583);
-      if (title != null && !title.isEmpty()) {
-         g.drawString(this.font, Component.literal(title), x + 2, y0 + 5, -2039584, false);
-      }
+   void renderWaypointLabelStylistPanels(GuiGraphics g, int mouseX, int mouseY) {
+      SettingsStylistRenderCoordinator.renderWaypointLabelStylistPanels(this, g, mouseX, mouseY);
    }
 
-   private void renderComposerPropertiesSection(GuiGraphics g) {
-      String title = this.composerPropsTitle;
-      if (g == null || this.font == null || title == null || title.isEmpty()) {
-         return;
-      }
-      int sectionX = this.composerPropsPanelX + 4;
-      int sectionY = this.composerPropsTitleY - 6;
-      int headerH = 34;
-
-      Identifier icon = this.composerPropsTitleIcon;
-      int iconX = sectionX + 14;
-      int iconY = sectionY + (headerH - 16) / 2;
-      if (icon != null) {
-         g.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
-      }
-      int titleX = icon != null ? iconX + 26 : sectionX + 14;
-      int titleY = sectionY + (headerH - 9) / 2 + 1;
-      g.drawString(this.font, Component.literal(title), titleX, titleY, -2039584, false);
-
-      for (RowText row : this.composerPropRowTexts) {
-         int yy = (int)Math.round(row.y - this.composerPropsScroll);
-         if (yy + row.boxHeight < this.composerPropsScrollTop || yy > this.composerPropsScrollBottom) {
-            continue;
-         }
-         String disclosureKey = this.composerPropsDisclosureKeyByRow.get(row);
-         int clipTop = this.composerPropsScrollTop;
-         int clipBottom = this.composerPropsScrollBottom;
-         if (disclosureKey != null) {
-            ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
-            if (clip == null) {
-               continue;
-            }
-            clipTop = Math.max(clipTop, (int)Math.round(clip.startY - this.composerPropsScroll));
-            clipBottom = Math.min(clipBottom, (int)Math.round(clip.animatedBottom - this.composerPropsScroll));
-            if (clipBottom <= clipTop || yy >= clipBottom || yy + row.boxHeight <= clipTop) {
-               continue;
-            }
-         }
-         String label = row.label != null ? row.label : "";
-         if (row.w > 0 && this.font.width(label) > row.w && row.w > this.font.width("...")) {
-            label = this.font.plainSubstrByWidth(label, row.w - this.font.width("...")) + "...";
-         }
-         boolean clipRow = disclosureKey != null && (yy < clipTop || yy + row.boxHeight > clipBottom);
-         if (clipRow) {
-            g.enableScissor(this.scFloor(this.composerPropsPanelX), this.scFloor(clipTop), this.scCeil(this.composerPropsPanelX + this.composerPropsPanelW), this.scCeil(clipBottom));
-         }
-         g.drawString(this.font, Component.literal(label), row.x, yy + Math.max(0, (row.boxHeight - this.font.lineHeight) / 2) + 1, row.labelColor, false);
-         if (clipRow) {
-            g.disableScissor();
-         }
-      }
-
-      int viewportH = Math.max(1, this.composerPropsScrollBottom - this.composerPropsScrollTop);
-      int contentH = Math.max(0, this.composerPropsScrollContentBottom - this.composerPropsScrollTop);
-      if (contentH > viewportH) {
-         int trackX = this.composerPropsPanelX + this.composerPropsPanelW + 2;
-         int trackY = this.composerPropsScrollTop;
-         int trackH = viewportH;
-         UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY, trackH, viewportH, contentH, this.composerPropsScroll, 18);
-         g.fill(trackX, trackY, trackX + 2, trackY + trackH, 0x30303030);
-         if (thumb != null) {
-            g.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xAA4C9AFF);
-         }
-      }
+   void renderComposerPropsWidgets(GuiGraphics g, int mouseX, int mouseY, float delta) {
+      SettingsStylistRenderCoordinator.renderComposerPropsWidgets(this, g, mouseX, mouseY, delta);
    }
 
-   private void renderComposerPropsWidgets(GuiGraphics g, int mouseX, int mouseY, float delta) {
-      if (g == null || this.composerPropsScrollWidgets.isEmpty()) {
-         return;
-      }
-      int panelLeft = this.composerPropsPanelX;
-      int panelRight = this.composerPropsPanelX + this.composerPropsPanelW;
-      for (GuiEventListener child : this.children()) {
-         if (!(child instanceof AbstractWidget widget) || !this.composerPropsScrollWidgets.contains(widget) || !(child instanceof Renderable renderable)) {
-            continue;
-         }
-         String disclosureKey = this.composerPropsDisclosureKeyByWidget.get(widget);
-         int clipTop = this.composerPropsScrollTop;
-         int clipBottom = this.composerPropsScrollBottom;
-         if (disclosureKey != null) {
-            ComposerDisclosureClip clip = this.composerDisclosureClips.get(disclosureKey);
-            if (clip == null) {
-               continue;
-            }
-            clipTop = Math.max(clipTop, (int)Math.round(clip.startY - this.composerPropsScroll));
-            clipBottom = Math.min(clipBottom, (int)Math.round(clip.animatedBottom - this.composerPropsScroll));
-         }
-         if (clipBottom <= clipTop || widget.getY() + widget.getHeight() < clipTop || widget.getY() > clipBottom) {
-            continue;
-         }
-         g.enableScissor(this.scFloor(panelLeft), this.scFloor(clipTop), this.scCeil(panelRight), this.scCeil(clipBottom));
-         renderable.render(g, mouseX, mouseY, delta);
-         g.disableScissor();
-      }
+   void composerConfigurePreviewWaypoint(ModConfig cfg, LabelComposition comp) {
+      SettingsComposerPreviewModel.configurePreviewWaypoint(
+         this.stylistPreviewWaypoint,
+         this.detachedStylistWaypoint,
+         cfg,
+         comp,
+         this.stylistPreviewHueDeg,
+         this.stylistPreviewS,
+         this.stylistPreviewV
+      );
    }
 
-   private void composerConfigurePreviewWaypoint(ModConfig cfg, LabelComposition comp) {
-      Waypoint detached = this.detachedStylistWaypoint;
-      if (detached != null) {
-         this.stylistPreviewWaypoint.setColor(detached.getColor());
-         this.stylistPreviewWaypoint.setName(detached.getName() != null && !detached.getName().isBlank() ? detached.getName() : "Waypoint");
-         this.stylistPreviewWaypoint
-            .setIconId(detached.getIconId() != null && !detached.getIconId().isBlank() ? detached.getIconId() : "minecraft:grass_block");
-      } else {
-         int previewRgb = ColorUtil.hsvToRgb(this.stylistPreviewHueDeg, this.stylistPreviewS, this.stylistPreviewV) & 16777215;
-         this.stylistPreviewWaypoint.setColor(previewRgb);
-         this.stylistPreviewWaypoint.setName(cfg.labelTextDefaultName != null && !cfg.labelTextDefaultName.isBlank() ? cfg.labelTextDefaultName : "wWaypoint");
-         this.stylistPreviewWaypoint
-            .setIconId(comp.icon != null && comp.icon.iconId != null && !comp.icon.iconId.isBlank() ? comp.icon.iconId : "minecraft:grass_block");
-      }
-      this.stylistPreviewWaypoint.setLabelType(Waypoint.LabelType.TEXT);
-      this.stylistPreviewWaypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-      this.stylistPreviewWaypoint.setLabelGlobals(LabelGlobals.fromConfig(cfg));
+   int composerPreviewDistanceBlocks() {
+      return SettingsComposerPreviewModel.previewDistanceBlocks(this.detachedStylistWaypoint, this.minecraft, this.composerPreviewDistIdx, STYLIST_PREVIEW_DISTANCES);
    }
 
-   private int composerPreviewDistanceBlocks() {
-      Waypoint waypoint = this.detachedStylistWaypoint;
-      Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
-      if (waypoint != null && mc != null && mc.player != null && waypoint.getPosition() != null) {
-         double dx = waypoint.getPosition().getX() + 0.5 - mc.player.getX();
-         double dy = waypoint.getPosition().getY() + 0.5 - mc.player.getY();
-         double dz = waypoint.getPosition().getZ() + 0.5 - mc.player.getZ();
-         return Math.max(0, Mth.floor(Math.sqrt(dx * dx + dy * dy + dz * dz)));
-      }
-      return STYLIST_PREVIEW_DISTANCES[Mth.clamp(this.composerPreviewDistIdx, 0, STYLIST_PREVIEW_DISTANCES.length - 1)];
+   int composerKindIndex(String kind) {
+      return SettingsComposerSelectionModel.index(kind);
    }
 
-   private int composerKindIndex(String kind) {
-      return switch (kind) {
-         case "icon" -> 0;
-         case "text" -> 1;
-         case "distance" -> 2;
-         case "shape" -> 3;
-         default -> -1;
-      };
-   }
-
-   private Identifier composerLayerIcon(String kind) {
+   Identifier composerLayerIcon(String kind) {
       return switch (kind) {
          case "icon" -> LAYER_PINPOINT_ICON;
          case "text" -> LAYER_TEXT_ICON;
@@ -10249,1491 +1446,30 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       };
    }
 
-   private int composerCanvasCenterX() {
-      return this.composerCanvasX + this.composerCanvasW / 2;
-   }
-
-   private int composerCanvasCenterY() {
-      return this.composerCanvasY + Math.max(20, this.composerCanvasH / 2);
-   }
-
-   private float composerLabelHeightOffsetPx(ModConfig cfg) {
-      float labelHeight = cfg != null && Float.isFinite(cfg.labelEyeOffset) ? cfg.labelEyeOffset : COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS;
-      return (COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS - labelHeight) * COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK * Math.max(0.25F, this.composerCanvasZoom);
-   }
-
-   /** World-Y of the Label Height guide line, in the same composer coords used by element offsets. */
-   private float composerLabelHeightWorldY(ModConfig cfg) {
-      float labelHeight = cfg != null && Float.isFinite(cfg.labelEyeOffset) ? cfg.labelEyeOffset : COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS;
-      return (COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS - labelHeight) * COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK;
-   }
-
-   private float composerLabelHeightGuideY(ModConfig cfg) {
-      return this.composerCanvasViewCenterY(cfg);
-   }
-
-   private float composerCanvasViewCenterX() {
-      return this.composerCanvasCenterX() + this.composerCanvasPanX;
-   }
-
-   private float composerCanvasViewCenterY(ModConfig cfg) {
-      return this.composerCanvasCenterY() + this.composerCanvasPanY + this.composerLabelHeightOffsetPx(cfg);
-   }
-
-   private boolean composerHitLabelHeightGuide(ModConfig cfg, double mouseX, double mouseY) {
-      return this.composerCanvasInnerContains(mouseX, mouseY)
-         && Math.abs(mouseY - this.composerLabelHeightGuideY(cfg)) <= Math.max(5.0F, 4.0F * Math.max(1.0F, this.screenScale));
-   }
-
-   private boolean composerCanvasViewChanged() {
-      return Math.abs(this.composerCanvasZoom - 1.0F) > 1.0E-4F
-         || Math.abs(this.composerCanvasPanX) > 0.5F
-         || Math.abs(this.composerCanvasPanY) > 0.5F;
-   }
-
-   private void composerResetCanvasView() {
-      this.composerCanvasZoom = 1.0F;
-      this.composerCanvasPanX = 0.0F;
-      this.composerCanvasPanY = 0.0F;
-   }
-
-   private void composerUpdateLabelHeightDrag(ModConfig cfg, double mouseY) {
-      if (cfg == null) {
-         return;
-      }
-      float pxPerBlock = COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK * Math.max(0.25F, this.composerCanvasZoom);
-      float deltaBlocks = (float)((this.composerLabelHeightDragStartY - mouseY) / Math.max(1.0F, pxPerBlock));
-      cfg.labelEyeOffset = Mth.clamp(this.composerLabelHeightDragStartValue + deltaBlocks, COMPOSER_LABEL_HEIGHT_MIN_BLOCKS, COMPOSER_LABEL_HEIGHT_MAX_BLOCKS);
-   }
-
-   private float composerPreviewScale(ModConfig cfg) {
-      return this.composerBaseScale(cfg) * this.composerCanvasZoom;
-   }
-
-   private float composerBaseScale(ModConfig cfg) {
-      // Stylist canvas is a proportional preview: independent of the distance curve, tuner override,
-      // and min/max clamps. AND independent of the preset's totalScale (= cfg.iconScale), so that
-      // the same element-scale value (e.g. 1.0Ã—) always renders at the same on-canvas size
-      // regardless of which preset is active. Bbox math here must exactly match
-      // drawLabelComposition's composerPreview branch.
-      return this.composerCanvasScale * STYLIST_CANVAS_BOOST;
-   }
-
-   private LabelCompositionRenderer.CompositionLayout composerLayout(ModConfig cfg, LabelComposition comp) {
+   LabelCompositionRenderer.CompositionLayout composerLayout(ModConfig cfg, LabelComposition comp) {
       if (cfg == null || comp == null || this.font == null) {
          return null;
       }
       this.composerConfigurePreviewWaypoint(cfg, comp);
       int dist = this.composerPreviewDistanceBlocks();
-      return LabelCompositionRenderer.layoutLabelComposition(this.font, cfg, comp, this.stylistPreviewWaypoint, dist);
+      return SettingsComposerCanvasModel.layout(this.font, cfg, comp, this.stylistPreviewWaypoint, dist);
    }
 
-   private void composerComputeElementRects(ModConfig cfg, LabelComposition comp) {
-      for (int i = 0; i < 4; i++) {
-         this.composerElScreenX[i] = 0;
-         this.composerElScreenY[i] = 0;
-         this.composerElScreenW[i] = 0;
-         this.composerElScreenH[i] = 0;
-         this.composerElScreenXF[i] = 0.0F;
-         this.composerElScreenYF[i] = 0.0F;
-         this.composerElScreenWF[i] = 0.0F;
-         this.composerElScreenHF[i] = 0.0F;
-      }
-
-      if (cfg != null && comp != null) {
-         float previewScale = this.composerPreviewScale(cfg);
-         float canvasCenterX = this.composerCanvasViewCenterX();
-         float canvasCenterY = this.composerCanvasViewCenterY(cfg);
-         LabelCompositionRenderer.CompositionLayout layout = this.composerLayout(cfg, comp);
-         if (layout == null) {
-            return;
-         }
-
-         for (LabelCompositionRenderer.CompositionElementLayout element : layout.elements) {
-            if (element != null && element.index >= 0 && element.index < 4) {
-               LabelCompositionRenderer.CompositionRect rect = element.bgRect;
-               float fx0 = canvasCenterX + rect.x * previewScale;
-               float fy0 = canvasCenterY + rect.y * previewScale;
-               float fx1 = canvasCenterX + rect.right() * previewScale;
-               float fy1 = canvasCenterY + rect.bottom() * previewScale;
-               int sx0 = (int)Math.floor(fx0);
-               int sy0 = (int)Math.floor(fy0);
-               int sx1 = (int)Math.ceil(fx1);
-               int sy1 = (int)Math.ceil(fy1);
-               int idx = element.index;
-               this.composerElScreenXF[idx] = fx0;
-               this.composerElScreenYF[idx] = fy0;
-               this.composerElScreenWF[idx] = Math.max(0.001F, fx1 - fx0);
-               this.composerElScreenHF[idx] = Math.max(0.001F, fy1 - fy0);
-               this.composerElScreenX[idx] = sx0;
-               this.composerElScreenY[idx] = sy0;
-               this.composerElScreenW[idx] = Math.max(1, sx1 - sx0);
-               this.composerElScreenH[idx] = Math.max(1, sy1 - sy0);
-            }
-         }
-      }
-   }
-
-   private int[] composerHandleCenters(int x, int y, int w, int h) {
-      int o = this.composerHandleOutset();
-      return new int[]{
-         x - o, y - o, x + w / 2, y - o, x + w + o, y - o, x + w + o, y + h / 2, x + w + o, y + h + o, x + w / 2, y + h + o, x - o, y + h + o, x - o, y + h / 2
-      };
-   }
-
-   private int composerHandleOutset() {
-      // Guarantee handles draw OUTSIDE the element bbox: outset >= handleHit + 1 so the hit-test
-      // region never overlaps the element interior even when the element is rendered very small.
-      return Math.max(this.composerHandleDraw() + 3, this.composerHandleHit() + 2);
-   }
-
-   private void renderComposerHandles(GuiGraphics g, int x, int y, int w, int h) {
-      this.renderComposerHandles(g, x, y, w, h, null);
-   }
-
-   private void renderComposerHandles(GuiGraphics g, int x, int y, int w, int h, boolean[] visibleMask) {
-      int handle = this.composerHandleDraw();
-      int[] c = this.composerHandleCenters(x, y, w, h);
-
-      for (int i = 0; i < c.length; i += 2) {
-         int idx = i / 2;
-         if (visibleMask != null && idx < visibleMask.length && !visibleMask[idx]) continue;
-         int cx = c[i];
-         int cy = c[i + 1];
-         g.renderOutline(cx - handle - 1, cy - handle - 1, handle * 2 + 3, handle * 2 + 3, -16116702);
-         g.fill(cx - handle, cy - handle, cx + handle + 1, cy + handle + 1, -1379073);
-         g.renderOutline(cx - handle, cy - handle, handle * 2 + 1, handle * 2 + 1, -14797739);
-      }
-   }
-
-   private boolean[] composerHandleVisibilityForKind(LabelComposition comp, String kind) {
-      return null;
-   }
-
-   private void renderComposerElementOutline(GuiGraphics g, int x, int y, int w, int h, ShapeElement.Type type, int rotationDeg, int color) {
-      if (type == null || type == ShapeElement.Type.SQUARE) {
-         g.renderOutline(x, y, w, h, color);
-         return;
-      }
-      switch (type) {
-         case CIRCLE -> drawEllipseOutline(g, x, y, w, h, color);
-         case DIAMOND -> {
-            int cx = x + w / 2;
-            int cy = y + h / 2;
-            int xr = x + w - 1;
-            int yb = y + h - 1;
-            drawComposerLine(g, cx, y, xr, cy, color);
-            drawComposerLine(g, xr, cy, cx, yb, color);
-            drawComposerLine(g, cx, yb, x, cy, color);
-            drawComposerLine(g, x, cy, cx, y, color);
-         }
-         case TRIANGLE -> {
-            int cx = x + w / 2;
-            int cy = y + h / 2;
-            int xr = x + w - 1;
-            int yb = y + h - 1;
-            int rotMod = ((rotationDeg % 360) + 360) % 360;
-            int ax;
-            int ay;
-            int b1x;
-            int b1y;
-            int b2x;
-            int b2y;
-            switch (rotMod) {
-               case 90 -> { ax = xr; ay = cy; b1x = x;  b1y = y;  b2x = x;  b2y = yb; }
-               case 180 -> { ax = cx; ay = yb; b1x = xr; b1y = y;  b2x = x;  b2y = y;  }
-               case 270 -> { ax = x;  ay = cy; b1x = xr; b1y = yb; b2x = xr; b2y = y;  }
-               default -> { ax = cx; ay = y;  b1x = x;  b1y = yb; b2x = xr; b2y = yb; }
-            }
-            drawComposerLine(g, ax, ay, b1x, b1y, color);
-            drawComposerLine(g, b1x, b1y, b2x, b2y, color);
-            drawComposerLine(g, b2x, b2y, ax, ay, color);
-         }
-         default -> g.renderOutline(x, y, w, h, color);
-      }
-   }
-
-   private void drawEllipseOutline(GuiGraphics g, int x, int y, int w, int h, int color) {
-      int segments = Math.max(24, Math.min(64, (int)(Math.max(w, h) * 0.6F)));
-      double cx = x + w / 2.0;
-      double cy = y + h / 2.0;
-      double rx = Math.max(1.0, (w - 1) / 2.0);
-      double ry = Math.max(1.0, (h - 1) / 2.0);
-      int prevX = (int)Math.round(cx + rx);
-      int prevY = (int)Math.round(cy);
-      for (int i = 1; i <= segments; i++) {
-         double theta = 2.0 * Math.PI * i / segments;
-         int nx = (int)Math.round(cx + rx * Math.cos(theta));
-         int ny = (int)Math.round(cy + ry * Math.sin(theta));
-         drawComposerLine(g, prevX, prevY, nx, ny, color);
-         prevX = nx;
-         prevY = ny;
-      }
-   }
-
-   private void drawComposerLine(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
-      int dx = Math.abs(x1 - x0);
-      int dy = Math.abs(y1 - y0);
-      int sx = x0 < x1 ? 1 : -1;
-      int sy = y0 < y1 ? 1 : -1;
-      int err = dx - dy;
-      int x = x0;
-      int y = y0;
-      int safety = dx + dy + 2;
-      while (safety-- > 0) {
-         g.fill(x, y, x + 1, y + 1, color);
-         if (x == x1 && y == y1) break;
-         int e2 = 2 * err;
-         if (e2 > -dy) { err -= dy; x += sx; }
-         if (e2 < dx)  { err += dx; y += sy; }
-      }
-   }
-
-   private void renderStylistPreview(GuiGraphics g, ModConfig cfg) {
-      if (cfg != null && this.stylistRightW > 40 && this.stylistRightH > 40) {
-         int cx = this.stylistRightX + this.stylistRightW / 2;
-         int startY = this.stylistRightY + 40;
-         int rowGap = 12;
-         int rowH = 30;
-         int previewRgb = ColorUtil.hsvToRgb(this.stylistPreviewHueDeg, this.stylistPreviewS, this.stylistPreviewV) & 16777215;
-         this.stylistPreviewWaypoint.setColor(previewRgb);
-         Waypoint.LabelType labelType = cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE
-            ? cfg.defaultLabelType
-            : Waypoint.LabelType.INITIAL;
-         this.stylistPreviewWaypoint.setLabelType(labelType);
-         this.stylistPreviewWaypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);
-         if (labelType == Waypoint.LabelType.INITIAL) {
-            this.stylistPreviewWaypoint.setName("w");
-         } else if (labelType == Waypoint.LabelType.ICON) {
-            String fallback = cfg.labelIconFallbackId != null && !cfg.labelIconFallbackId.isBlank() ? cfg.labelIconFallbackId : "minecraft:grass_block";
-            this.stylistPreviewWaypoint.setIconId(fallback);
-         } else if (labelType == Waypoint.LabelType.TEXT) {
-            String sample = cfg.labelTextDefaultName != null && !cfg.labelTextDefaultName.isBlank() ? cfg.labelTextDefaultName : "wWaypoint";
-            this.stylistPreviewWaypoint.setName(sample);
-         }
-
-         g.drawCenteredString(this.font, Component.literal("Preview (in-game HUD renderer)"), cx, this.stylistRightY + 22, -7364429);
-         int y = startY;
-
-         for (int i = 0; i < STYLIST_PREVIEW_DISTANCES.length; i++) {
-            int dist = STYLIST_PREVIEW_DISTANCES[i];
-            int labelY = y + rowH / 2;
-            g.drawString(this.font, Component.literal(SettingsValueUtil.formatDistanceForUi(dist)), this.stylistRightX, labelY - 9 / 2, -7364429, false);
-            WaypointOverlayLabelRenderer.renderPreview(g, cfg, this.stylistPreviewWaypoint, cx, labelY, dist, cfg.iconScale, cfg.showDistance);
-            y += rowH + rowGap;
-            if (i == 0) {
-               y += 18;
-            }
-
-            if (y > this.stylistRightY + this.stylistRightH - 10) {
-               break;
-            }
-         }
-      }
-   }
-
-   private void renderStylistHsvPicker(GuiGraphics g, ModConfig cfg, int mouseX, int mouseY) {
-      if (this.stylistHsvSquareSize > 0) {
-         int x = this.stylistHsvSquareX;
-         int y = this.stylistHsvSquareY;
-         int size = this.stylistHsvSquareSize;
-         int hueX = this.stylistHsvHueX;
-         int hueY = this.stylistHsvHueY;
-         int hueW = Math.max(10, this.stylistHsvHueW);
-         boolean enabled = cfg != null && cfg.defaultLabelComposition != null && this.composerHasPreviewColorUsers(cfg.defaultLabelComposition);
-         g.drawString(this.font, Component.literal("Preview color"), this.stylistLeftX + 6, y - 14, enabled ? -7364429 : -4208688, false);
-         int hueRgb = ColorUtil.hsvToRgb(this.stylistPreviewHueDeg, 1.0F, 1.0F) & 16777215;
-         g.fill(x, y, x + size, y + size, 0xFF000000 | hueRgb);
-         int strips = Math.min(64, size);
-         int stripW = Math.max(1, size / strips);
-
-         for (int i = 0; i < strips; i++) {
-            int x0 = x + i * stripW;
-            int x1 = i == strips - 1 ? x + size : Math.min(x + size, x0 + stripW);
-            float t = strips <= 1 ? 1.0F : (float)i / (strips - 1);
-            int a = Mth.clamp(Math.round(255.0F * (1.0F - t)), 0, 255);
-            g.fill(x0, y, x1, y + size, a << 24 | 16777215);
-         }
-
-         g.fillGradient(x, y, x + size, y + size, 0, -16777216);
-         g.renderOutline(x, y, size, size, -2130706433);
-         int[] hueStops = new int[]{-65536, -256, -16711936, -16711681, -16776961, -65281, -65536};
-         int segH = Math.max(1, size / 6);
-
-         for (int i = 0; i < 6; i++) {
-            int y0 = hueY + i * segH;
-            int y1 = i == 5 ? hueY + size : Math.min(hueY + size, y0 + segH);
-            g.fillGradient(hueX, y0, hueX + hueW, y1, hueStops[i], hueStops[i + 1]);
-         }
-
-         g.renderOutline(hueX, hueY, hueW, size, -2130706433);
-         int selX = x + Math.round(Mth.clamp(this.stylistPreviewS, 0.0F, 1.0F) * (size - 1));
-         int selY = y + Math.round(Mth.clamp(1.0F - this.stylistPreviewV, 0.0F, 1.0F) * (size - 1));
-         g.fill(selX - 3, selY - 3, selX + 4, selY + 4, -1);
-         g.fill(selX - 2, selY - 2, selX + 3, selY + 3, -16777216);
-         int hueSelY = hueY + Math.round(Mth.clamp(this.stylistPreviewHueDeg / 360.0F, 0.0F, 1.0F) * (size - 1));
-         g.fill(hueX - 2, hueSelY - 2, hueX + hueW + 2, hueSelY + 3, -1);
-         g.fill(hueX - 1, hueSelY - 1, hueX + hueW + 1, hueSelY + 2, -16777216);
-         boolean hoverSv = mouseX >= x && mouseX < x + size && mouseY >= y && mouseY < y + size;
-         boolean hoverHue = mouseX >= hueX && mouseX < hueX + hueW && mouseY >= hueY && mouseY < hueY + size;
-         if (!enabled) {
-            int shade = -1610612736;
-            g.fill(x, y, x + size, y + size, shade);
-            g.fill(hueX, hueY, hueX + hueW, hueY + size, shade);
-         }
-
-         if (hoverSv || hoverHue) {
-            this.floatingTooltip = List.of(
-               Component.literal(
-                  enabled ? (hoverHue ? "Drag to change Hue" : "Drag to change Saturation/Value") : "Enable a colored fill or outline to edit preview color"
-               )
-            );
-         }
-      }
-   }
-
-   private boolean stylistHitSv(double mouseX, double mouseY) {
-      int x = this.stylistHsvSquareX;
-      int y = this.stylistHsvSquareY;
-      int s = this.stylistHsvSquareSize;
-      return mouseX >= x && mouseX < x + s && mouseY >= y && mouseY < y + s;
-   }
-
-   private boolean stylistHitHue(double mouseX, double mouseY) {
-      int x = this.stylistHsvHueX;
-      int y = this.stylistHsvHueY;
-      int s = this.stylistHsvSquareSize;
-      int w = Math.max(10, this.stylistHsvHueW);
-      return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + s;
-   }
-
-   private void stylistUpdateSv(double mouseX, double mouseY) {
-      int x = this.stylistHsvSquareX;
-      int y = this.stylistHsvSquareY;
-      int s = this.stylistHsvSquareSize;
-      HsvPickerMath.SaturationValue point = HsvPickerMath.saturationValue(mouseX, mouseY, x, y, s - 1.0);
-      this.stylistPreviewS = point.saturation();
-      this.stylistPreviewV = point.value();
-      this.stylistOnPreviewColorChanged();
-   }
-
-   private void stylistUpdateHue(double mouseY) {
-      int y = this.stylistHsvHueY;
-      int s = this.stylistHsvSquareSize;
-      this.stylistPreviewHueDeg = HsvPickerMath.hueDegrees(mouseY, y, s - 1.0);
-      this.stylistOnPreviewColorChanged();
-   }
-
-   private void saveAfterStylistChange() {
-      if (!this.detachedStylistActive()) {
-         WaypointsClient.saveConfig();
-      }
-      WaypointOverlayLabelRenderer.clearSpriteCache();
-   }
-
-   private void restoreStylistPreviewColorFromConfig(ModConfig cfg) {
-      if (this.detachedStylistActive() && this.detachedStylistWaypoint != null) {
-         float[] hsv = ColorUtil.rgbToHsv(this.detachedStylistWaypoint.getColor() & 16777215);
-         if (hsv != null && hsv.length >= 3) {
-            this.stylistPreviewHueDeg = hsv[0];
-            this.stylistPreviewS = hsv[1];
-            this.stylistPreviewV = hsv[2];
-         }
-         return;
-      }
-      if (cfg != null) {
-         int rgb = cfg.labelStylistPreviewColorRgb;
-         if (rgb >= 0) {
-            float[] hsv = ColorUtil.rgbToHsv(rgb & 16777215);
-            if (hsv != null && hsv.length >= 3) {
-               this.stylistPreviewHueDeg = hsv[0];
-               this.stylistPreviewS = hsv[1];
-               this.stylistPreviewV = hsv[2];
-            }
-         }
-      }
-   }
-
-   private void stylistOnPreviewColorChanged() {
-      ModConfig cfg = WaypointsClient.getConfig();
-      int rgb = ColorUtil.hsvToRgb(this.stylistPreviewHueDeg, this.stylistPreviewS, this.stylistPreviewV) & 16777215;
-      if (this.detachedStylistActive() && this.detachedStylistWaypoint != null) {
-         if (this.detachedStylistWaypoint.getColor() != rgb) {
-            this.detachedStylistWaypoint.setColor(rgb);
-            this.stylistPreviewColorDirty = true;
-            this.stylistLastPreviewColorChangeAtMs = System.currentTimeMillis();
-            WaypointsClient.saveWaypoints();
-            if (this.detachedStylistOnSave != null) {
-               this.detachedStylistOnSave.run();
-            }
-         }
-         return;
-      }
-      if (cfg != null) {
-         if (cfg.labelStylistPreviewColorRgb != rgb) {
-            cfg.labelStylistPreviewColorRgb = rgb;
-            this.stylistPreviewColorDirty = true;
-            this.stylistLastPreviewColorChangeAtMs = System.currentTimeMillis();
-         }
-      }
-   }
-
-   private void composerSetPreviewRgb(int rgb) {
-      int clean = rgb & 0xFFFFFF;
-      float[] hsv = ColorUtil.rgbToHsv(clean);
-      if (hsv != null && hsv.length >= 3) {
-         this.stylistPreviewHueDeg = hsv[0];
-         this.stylistPreviewS = hsv[1];
-         this.stylistPreviewV = hsv[2];
-         this.stylistOnPreviewColorChanged();
-      }
-   }
-
-   private void composerSetPreviewHexValue(EditBox hexBox) {
-      if (hexBox != null && !hexBox.isFocused()) {
-         int rgb = ColorUtil.hsvToRgb(this.stylistPreviewHueDeg, this.stylistPreviewS, this.stylistPreviewV) & 0xFFFFFF;
-         hexBox.setValue(HexColorText.format(rgb));
-      }
-   }
-
-   private void stylistMaybeSavePreviewColor(boolean force) {
-      if (this.stylistPreviewColorDirty) {
-         long now = System.currentTimeMillis();
-         if (force || now - this.stylistLastPreviewColorChangeAtMs >= 250L) {
-            this.stylistPreviewColorDirty = false;
-            if (this.detachedStylistActive()) {
-               WaypointsClient.saveWaypoints();
-            } else {
-               WaypointsClient.saveConfig();
-            }
-         }
-      }
-   }
-
-   private void resetStylistDefaults(ModConfig cfg, ModConfig defaults) {
-      if (cfg != null) {
-         if (defaults == null) {
-            defaults = ConfigStorage.createDefaultConfig();
-         }
-
-         cfg.defaultLabelType = defaults.defaultLabelType;
-         cfg.initialAlwaysCapitalize = defaults.initialAlwaysCapitalize;
-         cfg.initialSquareBackground = defaults.initialSquareBackground;
-         cfg.labelIconFallbackId = defaults.labelIconFallbackId;
-         cfg.labelTextDefaultName = defaults.labelTextDefaultName;
-         cfg.showDistance = defaults.showDistance;
-         cfg.alwaysShowDistance = defaults.alwaysShowDistance;
-         cfg.labelOpacityPercent = defaults.labelOpacityPercent;
-         cfg.labelBgPad = defaults.labelBgPad;
-         cfg.labelContentScale = defaults.labelContentScale;
-         cfg.distanceContentScale = defaults.distanceContentScale;
-         cfg.iconScale = defaults.iconScale;
-         cfg.labelTextShadow = defaults.labelTextShadow;
-         cfg.labelTextShadowOpacityPercent = defaults.labelTextShadowOpacityPercent;
-         cfg.labelTextShadowDarkenMul = defaults.labelTextShadowDarkenMul;
-         cfg.waypointScaleExponent = defaults.waypointScaleExponent;
-         cfg.labelStylistPreviewColorRgb = defaults.labelStylistPreviewColorRgb;
-         this.restoreStylistPreviewColorFromConfig(cfg);
-         WaypointOverlayLabelRenderer.clearSpriteCache();
-      }
-   }
-
-   private void captureContentBaseY() {
-      this.contentBaseY.clear();
-      this.contentBaseActive.clear();
-
-      for (GuiEventListener child : this.children()) {
-         if (child instanceof AbstractWidget w) {
-            int y = w.getY();
-            if (y >= this.contentTop && !this.fixedWidgets.contains(w)) {
-               this.contentBaseY.put(w, y);
-               this.contentBaseActive.put(w, w.active);
-            }
-         }
-      }
-   }
-
-   private void setContentWidgetActive(AbstractWidget widget, boolean active) {
-      if (widget == null) {
-         return;
-      }
-      widget.active = active;
-      if (this.contentBaseActive.containsKey(widget)) {
-         this.contentBaseActive.put(widget, active);
-      }
-   }
-
-   private void recomputeContentScrollBounds() {
-      int viewH = Math.max(1, this.contentBottom - this.contentTop);
-      int maxY = this.contentTop;
-
-      for (Entry<AbstractWidget, Integer> e : this.contentBaseY.entrySet()) {
-         AbstractWidget w = e.getKey();
-         int by = e.getValue();
-         maxY = Math.max(maxY, by + w.getHeight());
-      }
-
-      for (RowText row : this.rowTexts) {
-         int rowBottom = row.y + this.rowTextRenderHeight(row);
-         maxY = Math.max(maxY, rowBottom);
-      }
-
-      for (SettingsHeader header : this.headers) {
-         maxY = Math.max(maxY, header.y + 9 + 2);
-      }
-
-      int contentH = Math.max(0, maxY - this.contentTop);
-      this.contentMaxScroll = Math.max(0, contentH - viewH + 8);
-      this.contentScroll = UiListViewport.clampPixelScroll(this.contentScroll, this.contentMaxScroll);
-   }
-
-   private int rowTextRenderHeight(RowText row) {
-      if (row != null && this.font != null) {
-         int lineH = 9;
-         int lineGap = 1;
-         int padTop = 2;
-         int h = 14;
-         int cursorY = 2;
-         if (row.meta != null && !row.meta.isBlank()) {
-            List<FormattedCharSequence> metaLines = this.font.split(Component.literal(row.meta), Math.max(1, row.w));
-            int metaCount = Math.max(1, metaLines.size());
-            cursorY += metaCount * lineH + Math.max(0, metaCount - 1) * 1 + 3;
-            h = Math.max(h, cursorY);
-         }
-
-         cursorY += lineH + 1;
-         h = Math.max(h, cursorY);
-         if (row.description != null && !row.description.isBlank()) {
-            List<FormattedCharSequence> lines = this.font.split(Component.literal(row.description), Math.max(1, row.w));
-            int n = Math.max(1, lines.size());
-            h = Math.max(h, cursorY + n * lineH + Math.max(0, n - 1) * 1 + 2);
-         }
-
-         return h;
-      } else {
-         return 14;
-      }
-   }
-
-   private void applyContentScroll() {
-      for (Entry<AbstractWidget, Integer> e : this.contentBaseY.entrySet()) {
-         AbstractWidget w = e.getKey();
-         if (this.isSearchActive() || this.page != SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || !this.stylistLeftScrollBaseYByWidget.containsKey(w)) {
-            int by = e.getValue();
-            int ny = by - this.contentScroll;
-            w.setY(ny);
-            boolean visible = ny + w.getHeight() >= this.contentTop && ny <= this.contentBottom;
-            w.visible = visible;
-            boolean baseActive = this.contentBaseActive.getOrDefault(w, Boolean.TRUE);
-            w.active = visible && baseActive;
-         }
-      }
-   }
-
-   private int addHeader(int y, String text) {
-      this.currentSectionHeader = text;
-      if (this.searchIndexingMode) {
-         this.searchIndexSection = text;
-      }
-
-      if (this.searchFilterMode) {
-         this.pendingSearchSectionHeader = text;
-         return y;
-      } else {
-         this.headers.add(new SettingsHeader(y, text, null, -11756801));
-         return y + 16;
-      }
-   }
-
-   private int addHeaderLink(int y, String text, SettingsScreen.Page targetPage) {
-      this.currentSectionHeader = text;
-      if (this.searchIndexingMode) {
-         this.searchIndexSection = text;
-      }
-
-      if (this.searchFilterMode) {
-         this.pendingSearchSectionHeader = text;
-         return y;
-      } else {
-         this.headers.add(new SettingsHeader(y, text, targetPage, -11756801));
-         return y + 16;
-      }
-   }
-
-   private int controlWidthForRows() {
-      int innerW = Math.max(1, this.panelWidth - 28);
-      return Math.min(260, Math.max(160, (int)Math.round(innerW * 0.34)));
-   }
-
-   private int preferredSearchControlWidth(AbstractWidget control, int fallback) {
-      if (this.searchFilterMode && control != null) {
-         String className = control.getClass().getSimpleName();
-         if (control instanceof AbstractSliderButton) {
-            return Math.min(320, Math.max(240, fallback));
-         } else if (className != null && className.toLowerCase(Locale.ROOT).contains("dropdown")) {
-            return Math.min(320, Math.max(240, fallback));
-         } else if (control instanceof UiButton button) {
-            int textW = this.font != null ? this.font.width(button.getMessage()) : 80;
-            return Math.min(220, Math.max(132, textW + 34));
-         } else {
-            return Math.min(220, Math.max(164, fallback));
-         }
-      } else {
-         return fallback;
-      }
-   }
-
-   private int addSettingRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
-      return this.addSettingRow(y, rowH, rowGap, label, description, control, null);
-   }
-
-   private int addSettingRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control, Runnable labelAction) {
-      if (!this.matchesSearchRow(label, description)) {
-         return y;
-      } else {
-         y = this.flushSearchHeaders(y);
-         int pad = this.searchFilterMode ? 20 : 14;
-         int innerX = this.panelLeft + pad;
-         int innerW = Math.max(1, this.panelWidth - pad * 2);
-         int controlW = this.searchFilterMode ? this.preferredSearchControlWidth(control, this.controlWidthForRows()) : this.controlWidthForRows();
-         int gap = this.searchFilterMode ? 18 : 12;
-         boolean stackControl = !this.searchFilterMode && innerW < controlW + gap + 160;
-         int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-         int controlX = innerX + labelW + gap;
-         if (controlX + controlW > this.panelRight - pad) {
-            controlX = this.panelRight - pad - controlW;
-            labelW = Math.max(0, controlX - innerX - gap);
-         }
-         if (stackControl) {
-            labelW = innerW;
-            controlW = Math.min(controlW, innerW);
-            controlX = innerX;
-         }
-
-         if (control != null) {
-            control.setX(controlX);
-            control.setY(y);
-            control.setWidth(controlW);
-            control.setHeight(rowH);
-            this.addRenderableWidget(control);
-         }
-
-         this.searchRowTextAllowed = true;
-         int extra = this.addRowText(y, label, description, innerX, labelW, rowH, labelAction);
-         this.searchRowTextAllowed = false;
-         int rowHeight = rowH + extra;
-         if (stackControl) {
-            int controlY = y + rowH + extra + 4;
-            if (control != null) {
-               control.setY(controlY);
-            }
-            rowHeight = controlY + rowH - y;
-         }
-         if (this.searchFilterMode) {
-            if (control != null) {
-               control.setY(y + Math.max(0, (rowHeight - rowH) / 2));
-            }
-
-            String meta = this.currentSearchMetaLine();
-            int targetY = y + this.searchTitleOffset(meta, labelW);
-            this.searchJumpTargets
-               .add(
-                  new SettingsSearchJumpTarget(
-                     this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
-                  )
-               );
-         } else if (this.matchesJumpHighlight(label)) {
-            this.jumpHighlightBaseX = innerX - 6;
-            this.jumpHighlightBaseY = y - 3;
-            this.jumpHighlightW = Math.max(1, controlX + controlW - innerX + 12);
-            this.jumpHighlightH = rowHeight + 6;
-         }
-
-         if (!this.searchFilterMode && labelAction != null && this.font != null) {
-            this.rowActionTargets
-               .add(
-                  new RowActionTarget(
-                     innerX, y + 2, Math.max(18, Math.min(labelW, this.font.width(label != null ? label : ""))), 9 + 4, labelAction
-                  )
-               );
-         }
-
-         return y + rowHeight + rowGap + this.searchResultExtraGap();
-      }
-   }
-
-   private int addKeybindRow(int y, int rowH, int rowGap, String label, String description, KeyMapping mapping) {
-      return this.addKeybindRow(y, rowH, rowGap, label, description, mapping, null);
-   }
-
-   private int addKeybindRow(int y, int rowH, int rowGap, String label, String description, KeyMapping mapping, Runnable labelAction) {
-      UiButton button = new UiButton(0, 0, 10, rowH, this.keybindButtonLabel(mapping), () -> this.beginKeybindCapture(mapping));
-      this.keybindButtons.put(mapping, button);
-      this.putTip(button, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
-      return this.addSettingRow(y, rowH, rowGap, label, description, button, labelAction);
-   }
-
-   private int addToggleRow(int y, int rowH, int rowGap, String label, String description, BooleanSupplier getter, Consumer<Boolean> setter, boolean enabled) {
-      if (!this.matchesSearchRow(label, description)) {
-         return y;
-      } else {
-         y = this.flushSearchHeaders(y);
-         int pad = this.searchFilterMode ? 20 : 14;
-         int innerX = this.panelLeft + pad;
-         int innerW = Math.max(1, this.panelWidth - pad * 2);
-         int toggleW = Math.max(42, rowH * 2);
-         int toggleH = Math.max(14, rowH - 2);
-         int controlW = this.searchFilterMode ? toggleW : Math.max(toggleW, this.controlWidthForRows());
-         int gap = this.searchFilterMode ? 18 : 12;
-         boolean stackControl = !this.searchFilterMode && innerW < controlW + gap + 160;
-         int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-         int controlX = innerX + labelW + gap;
-         if (controlX + controlW > this.panelRight - pad) {
-            controlX = this.panelRight - pad - controlW;
-            labelW = Math.max(0, controlX - innerX - gap);
-         }
-         if (stackControl) {
-            labelW = innerW;
-            controlX = innerX;
-         }
-
-         UiToggle toggle = new UiToggle(controlX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
-         toggle.active = enabled;
-         this.addRenderableWidget(toggle);
-         this.searchRowTextAllowed = true;
-         int extra = this.addRowText(y, label, description, innerX, labelW, rowH);
-         this.searchRowTextAllowed = false;
-         int rowHeight = rowH + extra;
-         if (stackControl) {
-            toggle.setY(y + rowH + extra + 4 + (rowH - toggleH) / 2);
-            rowHeight = toggle.getY() + toggleH - y;
-         }
-         if (this.searchFilterMode) {
-            toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
-            String meta = this.currentSearchMetaLine();
-            int targetY = y + this.searchTitleOffset(meta, labelW);
-            this.searchJumpTargets
-               .add(
-                  new SettingsSearchJumpTarget(
-                     this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
-                  )
-               );
-         } else if (this.matchesJumpHighlight(label)) {
-            this.jumpHighlightBaseX = innerX - 6;
-            this.jumpHighlightBaseY = y - 3;
-            this.jumpHighlightW = Math.max(1, controlX + controlW - innerX + 12);
-            this.jumpHighlightH = rowHeight + 6;
-         }
-
-         return y + rowHeight + rowGap + this.searchResultExtraGap();
-      }
-   }
-
-   private int addToggleRowWithButton(
-      int y,
-      int rowH,
-      int rowGap,
-      String label,
-      String description,
-      BooleanSupplier getter,
-      Consumer<Boolean> setter,
-      boolean enabled,
-      String buttonLabel,
-      Runnable buttonAction
-   ) {
-      if (!this.matchesSearchRow(label, description)) {
-         return y;
-      } else {
-         y = this.flushSearchHeaders(y);
-         int pad = this.searchFilterMode ? 20 : 14;
-         int innerX = this.panelLeft + pad;
-         int innerW = Math.max(1, this.panelWidth - pad * 2);
-         int toggleW = Math.max(42, rowH * 2);
-         int toggleH = Math.max(14, rowH - 2);
-         int preferredButtonW = this.searchFilterMode
-            ? Math.max(
-               92,
-               Math.min(
-                  164,
-                  (this.font != null ? this.font.width(Component.literal(buttonLabel != null ? buttonLabel : "Edit")) : 48) + 34
-               )
-            )
-            : 74;
-         int controlW = this.searchFilterMode ? toggleW + 12 + preferredButtonW : Math.max(this.controlWidthForRows(), toggleW + 8 + preferredButtonW);
-         int gap = this.searchFilterMode ? 18 : 12;
-         int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-         int controlX = innerX + labelW + gap;
-         if (controlX + controlW > this.panelRight - pad) {
-            controlX = this.panelRight - pad - controlW;
-            labelW = Math.max(0, controlX - innerX - gap);
-         }
-
-         int buttonX = controlX + toggleW + (this.searchFilterMode ? 12 : 8);
-         int buttonW = Math.max(54, Math.min(96, controlX + controlW - buttonX));
-         UiButton[] buttonRef = new UiButton[1];
-         UiToggle toggle = new UiToggle(controlX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, v -> {
-            if (setter != null) {
-               setter.accept(v);
-            }
-
-            UiButton linkedButton = buttonRef[0];
-            if (linkedButton != null) {
-               boolean linkedActive = enabled && (getter != null ? getter.getAsBoolean() : v);
-               this.setContentWidgetActive(linkedButton, linkedActive);
-            }
-         });
-         toggle.active = enabled;
-         this.addRenderableWidget(toggle);
-         UiButton btn = new UiButton(
-            buttonX, y, buttonW, rowH, Component.literal(buttonLabel != null ? buttonLabel : "Edit"), buttonAction != null ? buttonAction : () -> {}
-         );
-         btn.active = enabled && getter.getAsBoolean();
-         buttonRef[0] = btn;
-         this.addRenderableWidget(btn);
-         this.searchRowTextAllowed = true;
-         int extra = this.addRowText(y, label, description, innerX, labelW, rowH);
-         this.searchRowTextAllowed = false;
-         int rowHeight = rowH + extra;
-         if (this.searchFilterMode) {
-            int centeredY = y + Math.max(0, (rowHeight - rowH) / 2);
-            toggle.setY(centeredY + (rowH - toggleH) / 2);
-            btn.setY(centeredY);
-            String meta = this.currentSearchMetaLine();
-            int targetY = y + this.searchTitleOffset(meta, labelW);
-            this.searchJumpTargets
-               .add(
-                  new SettingsSearchJumpTarget(
-                     this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
-                  )
-               );
-         } else if (this.matchesJumpHighlight(label)) {
-            this.jumpHighlightBaseX = innerX - 6;
-            this.jumpHighlightBaseY = y - 3;
-            this.jumpHighlightW = Math.max(1, controlX + controlW - innerX + 12);
-            this.jumpHighlightH = rowHeight + 6;
-         }
-
-         return y + rowH + rowGap + extra + this.searchResultExtraGap();
-      }
-   }
-
-   private int addToggleRowWithKeybindButton(
-      int y, int rowH, int rowGap, String label, String description, BooleanSupplier getter, Consumer<Boolean> setter, boolean enabled, KeyMapping mapping
-   ) {
-      if (!this.matchesSearchRow(label, description)) {
-         return y;
-      } else {
-         y = this.flushSearchHeaders(y);
-         int pad = this.searchFilterMode ? 20 : 14;
-         int innerX = this.panelLeft + pad;
-         int innerW = Math.max(1, this.panelWidth - pad * 2);
-         int toggleW = Math.max(42, rowH * 2);
-         int toggleH = Math.max(14, rowH - 2);
-         int preferredButtonW = this.searchFilterMode
-            ? Math.max(92, Math.min(164, (this.font != null ? this.font.width(this.keybindButtonLabel(mapping)) : 48) + 34))
-            : 74;
-         int controlW = this.searchFilterMode ? toggleW + 12 + preferredButtonW : Math.max(this.controlWidthForRows(), toggleW + 8 + preferredButtonW);
-         int gap = this.searchFilterMode ? 18 : 12;
-         int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-         int controlX = innerX + labelW + gap;
-         if (controlX + controlW > this.panelRight - pad) {
-            controlX = this.panelRight - pad - controlW;
-            labelW = Math.max(0, controlX - innerX - gap);
-         }
-
-         int buttonX = controlX + toggleW + (this.searchFilterMode ? 12 : 8);
-         int buttonW = Math.max(54, Math.min(96, controlX + controlW - buttonX));
-         UiToggle toggle = new UiToggle(controlX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
-         toggle.active = enabled;
-         this.addRenderableWidget(toggle);
-         UiButton btn = new UiButton(buttonX, y, buttonW, rowH, this.keybindButtonLabel(mapping), () -> this.beginKeybindCapture(mapping));
-         this.keybindButtons.put(mapping, btn);
-         btn.active = enabled;
-         this.addRenderableWidget(btn);
-         this.putTip(btn, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
-         this.searchRowTextAllowed = true;
-         int extra = this.addRowText(y, label, description, innerX, labelW, rowH);
-         this.searchRowTextAllowed = false;
-         int rowHeight = rowH + extra;
-         if (this.searchFilterMode) {
-            int centeredY = y + Math.max(0, (rowHeight - rowH) / 2);
-            toggle.setY(centeredY + (rowH - toggleH) / 2);
-            btn.setY(centeredY);
-            String meta = this.currentSearchMetaLine();
-            int targetY = y + this.searchTitleOffset(meta, labelW);
-            this.searchJumpTargets
-               .add(
-                  new SettingsSearchJumpTarget(
-                     this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
-                  )
-               );
-         } else if (this.matchesJumpHighlight(label)) {
-            this.jumpHighlightBaseX = innerX - 6;
-            this.jumpHighlightBaseY = y - 3;
-            this.jumpHighlightW = Math.max(1, controlX + controlW - innerX + 12);
-            this.jumpHighlightH = rowHeight + 6;
-         }
-
-         return y + rowH + rowGap + extra + this.searchResultExtraGap();
-      }
-   }
-
-   private int addToggleRowColored(
-      int y,
-      int rowH,
-      int rowGap,
-      String label,
-      String description,
-      BooleanSupplier getter,
-      Consumer<Boolean> setter,
-      boolean enabled,
-      int labelColor,
-      int descColor
-   ) {
-      if (!this.matchesSearchRow(label, description)) {
-         return y;
-      } else {
-         y = this.flushSearchHeaders(y);
-         int pad = this.searchFilterMode ? 20 : 14;
-         int innerX = this.panelLeft + pad;
-         int innerW = Math.max(1, this.panelWidth - pad * 2);
-         int toggleW = Math.max(42, rowH * 2);
-         int toggleH = Math.max(14, rowH - 2);
-         int controlW = this.searchFilterMode ? toggleW : Math.max(toggleW, this.controlWidthForRows());
-         int gap = this.searchFilterMode ? 18 : 12;
-         int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-         int controlX = innerX + labelW + gap;
-         if (controlX + controlW > this.panelRight - pad) {
-            controlX = this.panelRight - pad - controlW;
-            labelW = Math.max(0, controlX - innerX - gap);
-         }
-
-         UiToggle toggle = new UiToggle(controlX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
-         toggle.active = enabled;
-         this.addRenderableWidget(toggle);
-         this.searchRowTextAllowed = true;
-         int extra = this.addRowText(y, label, description, innerX, labelW, labelColor, descColor, rowH);
-         this.searchRowTextAllowed = false;
-         int rowHeight = rowH + extra;
-         if (this.searchFilterMode) {
-            toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
-            String meta = this.currentSearchMetaLine();
-            int targetY = y + this.searchTitleOffset(meta, labelW);
-            this.searchJumpTargets
-               .add(
-                  new SettingsSearchJumpTarget(
-                     this.page, this.currentSectionHeader, label, innerX, targetY, Math.max(18, labelW), this.font != null ? 9 + 4 : rowH
-                  )
-               );
-         } else if (this.matchesJumpHighlight(label)) {
-            this.jumpHighlightBaseX = innerX - 6;
-            this.jumpHighlightBaseY = y - 3;
-            this.jumpHighlightW = Math.max(1, controlX + controlW - innerX + 12);
-            this.jumpHighlightH = rowHeight + 6;
-         }
-
-         return y + rowH + rowGap + extra + this.searchResultExtraGap();
-      }
-   }
-
-   private int addRowText(int y, String label, String description, int x, int w, int rowH) {
-      return this.addRowText(y, label, description, x, w, -1381654, -7364429, rowH, null);
-   }
-
-   private int addRowText(int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH) {
-      return this.addRowText(y, label, description, x, w, labelColor, descColor, rowH, null);
-   }
-
-   private int addRowText(int y, String label, String description, int x, int w, int rowH, Runnable action) {
-      return this.addRowText(y, label, description, x, w, -1381654, -7364429, rowH, action);
-   }
-
-   private int addRowText(int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH, Runnable action) {
-      if (label == null) {
-         label = "";
-      }
-
-      if (description != null && description.isBlank()) {
-         description = null;
-      }
-
-      if (this.searchFilterMode && !this.searchRowTextAllowed) {
-         return 0;
-      } else {
-         this.recordSearchEntry(label, description);
-         int width = Math.max(0, w);
-         String meta = this.currentSearchMetaLine();
-         int extra = this.computeRowTextExtraHeight(meta, description, width, rowH);
-         this.rowTexts.add(new RowText(y, label, description, meta, rowH + extra, x, width, labelColor, descColor, action));
-         return extra;
-      }
-   }
-
-   private void addRowText(int y, String label, String description, int x, int w) {
-      this.addRowText(y, label, description, x, w, 20);
-   }
-
-   private void addRowText(int y, String label, String description, int x, int w, int labelColor, int descColor) {
-      this.addRowText(y, label, description, x, w, labelColor, descColor, 20);
-   }
-
-   private int addStylistRowText(int y, String label, String description, int x, int w, int rowH) {
-      if (label == null) {
-         label = "";
-      }
-
-      if (description != null && description.isBlank()) {
-         description = null;
-      }
-
-      if (this.searchFilterMode && !this.searchRowTextAllowed) {
-         return 0;
-      } else {
-         this.recordSearchEntry(label, description);
-         int width = Math.max(0, w);
-         String meta = this.currentSearchMetaLine();
-         int extra = this.computeRowTextExtraHeight(meta, description, width, rowH);
-         this.stylistRowTexts.add(new RowText(y, label, description, meta, rowH + extra, x, width, -1381654, -7364429, null));
-         return extra;
-      }
-   }
-
-   private void addStylistRowText(int y, String label, String description, int x, int w) {
-      this.addStylistRowText(y, label, description, x, w, 20);
-   }
-
-   private int computeRowTextExtraHeight(String meta, String description, int w, int rowH) {
-      if ((description != null && !description.isBlank() || meta != null && !meta.isBlank()) && this.font != null) {
-         int base = Math.max(1, rowH);
-         int width = Math.max(1, w);
-         int lineH = 9;
-         int lineGap = 1;
-         int padTop = 2;
-         int needed = padTop + lineH + 2;
-         if (meta != null && !meta.isBlank()) {
-            List<FormattedCharSequence> metaLines = this.font.split(Component.literal(meta), width);
-            int metaCount = Math.max(1, metaLines.size());
-            needed += metaCount * lineH + Math.max(0, metaCount - 1) * lineGap + 3;
-         }
-
-         if (description != null && !description.isBlank()) {
-            List<FormattedCharSequence> lines = this.font.split(Component.literal(description), width);
-            int n = Math.max(1, lines.size());
-            needed += n * lineH + Math.max(0, n - 1) * lineGap + 2;
-         }
-
-         return Math.max(0, needed - base);
-      } else {
-         return 0;
-      }
-   }
-
-   private void renderRowTextsWrapped(GuiGraphics guiGraphics) {
-      if (guiGraphics != null && this.font != null) {
-         String ellipsis = "...";
-         int lineH = 9;
-         int lineGap = 1;
-         int padTop = 2;
-
-         for (RowText row : this.rowTexts) {
-            int yy = row.y - this.contentScroll;
-            int h = 14;
-            int cursorY = yy + 2;
-            List<FormattedCharSequence> metaLines = List.of();
-            if (row.meta != null && !row.meta.isBlank()) {
-               metaLines = this.font.split(Component.literal(row.meta), Math.max(1, row.w));
-               int metaCount = Math.max(1, metaLines.size());
-               h = Math.max(h, 2 + metaCount * lineH + Math.max(0, metaCount - 1) * 1);
-            }
-
-            int labelY = cursorY;
-            if (!metaLines.isEmpty()) {
-               labelY = cursorY + metaLines.size() * lineH + Math.max(0, metaLines.size() - 1) * 1 + 3;
-               h = Math.max(h, labelY - yy);
-            }
-
-            int descStartOff = labelY - yy + lineH + 1;
-            if (row.description != null && !row.description.isBlank()) {
-               List<FormattedCharSequence> lines = this.font.split(Component.literal(row.description), Math.max(1, row.w));
-               int n = Math.max(1, lines.size());
-               h = Math.max(h, descStartOff + n * lineH + Math.max(0, n - 1) * 1 + 2);
-            }
-
-            if (yy + h >= this.contentTop && yy <= this.contentBottom) {
-               int x = row.x;
-               int w = row.w;
-               if (this.searchFilterMode && row.boxHeight > 0) {
-                  int cardX = this.resultCardX();
-                  int cardW = this.resultCardW();
-                  int cardY = yy - 6;
-                  int cardH = Math.max(row.boxHeight, h) + 10;
-                  guiGraphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, 639048482);
-                  guiGraphics.renderOutline(cardX, cardY, cardW, cardH, 911301736);
-                  guiGraphics.hLine(cardX + 1, cardX + cardW - 2, cardY + 1, 419430399);
-               }
-
-               for (int i = 0; i < metaLines.size(); i++) {
-                  guiGraphics.drawString(this.font, metaLines.get(i), x, cursorY + i * (lineH + 1), -4208688, false);
-               }
-
-               String label = row.label != null ? row.label : "";
-               if (w > 0 && this.font.width(label) > w && w > this.font.width("...")) {
-                  label = this.font.plainSubstrByWidth(label, w - this.font.width("...")) + "...";
-               }
-
-               SettingsSearchJumpTarget jumpTarget = this.searchFilterMode ? this.findSearchJumpTargetForRow(row) : null;
-               Component labelComponent = this.searchFilterMode
-                  ? Component.literal(label).withStyle(ChatFormatting.UNDERLINE)
-                  : Component.literal(label);
-               int labelColor = jumpTarget != null ? -1381654 : row.labelColor;
-               guiGraphics.drawString(this.font, labelComponent, x, labelY, labelColor, false);
-               if (row.description != null && !row.description.isBlank()) {
-                  List<FormattedCharSequence> lines = this.font.split(Component.literal(row.description), Math.max(1, w));
-                  int ty = yy + descStartOff;
-                  int dy = lineH + 1;
-
-                  for (int i = 0; i < lines.size(); i++) {
-                     guiGraphics.drawString(this.font, lines.get(i), x, ty + i * dy, row.descColor, false);
-                  }
-               }
-            }
-         }
-      }
-   }
-
-   private void renderStylistRowTextsWrapped(GuiGraphics guiGraphics) {
-      if (guiGraphics != null && this.font != null && !this.stylistRowTexts.isEmpty()) {
-         String ellipsis = "...";
-         int lineH = 9;
-         int lineGap = 1;
-         int padTop = 2;
-
-         for (RowText row : this.stylistRowTexts) {
-            int yy = (int)Math.round(row.y - this.stylistLeftScroll);
-            int h = 14;
-            int cursorY = yy + 2;
-            List<FormattedCharSequence> metaLines = List.of();
-            if (row.meta != null && !row.meta.isBlank()) {
-               metaLines = this.font.split(Component.literal(row.meta), Math.max(1, row.w));
-               int metaCount = Math.max(1, metaLines.size());
-               h = Math.max(h, 2 + metaCount * lineH + Math.max(0, metaCount - 1) * 1);
-            }
-
-            int labelY = cursorY;
-            if (!metaLines.isEmpty()) {
-               labelY = cursorY + metaLines.size() * lineH + Math.max(0, metaLines.size() - 1) * 1 + 3;
-               h = Math.max(h, labelY - yy);
-            }
-
-            int descStartOff = labelY - yy + lineH + 1;
-            if (row.description != null && !row.description.isBlank()) {
-               List<FormattedCharSequence> lines = this.font.split(Component.literal(row.description), Math.max(1, row.w));
-               int n = Math.max(1, lines.size());
-               h = Math.max(h, descStartOff + n * lineH + Math.max(0, n - 1) * 1 + 2);
-            }
-
-            if (yy + h >= this.stylistLeftScrollTop && yy <= this.stylistLeftScrollBottom) {
-               int x = row.x;
-               int w = row.w;
-               if (this.searchFilterMode && row.boxHeight > 0) {
-                  int cardX = this.resultCardX();
-                  int cardW = this.resultCardW();
-                  int cardY = yy - 6;
-                  int cardH = Math.max(row.boxHeight, h) + 10;
-                  guiGraphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, 639048482);
-                  guiGraphics.renderOutline(cardX, cardY, cardW, cardH, 911301736);
-                  guiGraphics.hLine(cardX + 1, cardX + cardW - 2, cardY + 1, 419430399);
-               }
-
-               for (int i = 0; i < metaLines.size(); i++) {
-                  guiGraphics.drawString(this.font, metaLines.get(i), x, cursorY + i * (lineH + 1), -4208688, false);
-               }
-
-               String label = row.label != null ? row.label : "";
-               if (w > 0 && this.font.width(label) > w && w > this.font.width("...")) {
-                  label = this.font.plainSubstrByWidth(label, w - this.font.width("...")) + "...";
-               }
-
-               SettingsSearchJumpTarget jumpTarget = this.searchFilterMode ? this.findSearchJumpTargetForRow(row) : null;
-               Component labelComponent = this.searchFilterMode
-                  ? Component.literal(label).withStyle(ChatFormatting.UNDERLINE)
-                  : Component.literal(label);
-               int labelColor = jumpTarget != null ? -1381654 : row.labelColor;
-               guiGraphics.drawString(this.font, labelComponent, x, labelY, labelColor, false);
-               if (row.description != null && !row.description.isBlank()) {
-                  List<FormattedCharSequence> lines = this.font.split(Component.literal(row.description), Math.max(1, w));
-                  int ty = yy + descStartOff;
-                  int dy = lineH + 1;
-
-                  for (int i = 0; i < lines.size(); i++) {
-                     guiGraphics.drawString(this.font, lines.get(i), x, ty + i * dy, row.descColor, false);
-                  }
-               }
-            }
-         }
-      }
-   }
-
-   private void renderRowTexts(GuiGraphics guiGraphics) {
-      if (guiGraphics != null && this.font != null) {
-         for (RowText row : this.rowTexts) {
-            int yy = row.y - this.contentScroll;
-            if (yy + 14 >= this.contentTop && yy <= this.contentBottom) {
-               int x = row.x;
-               int w = row.w;
-               String label = row.label != null ? row.label : "";
-               if (w > 0 && this.font.width(label) > w && w > this.font.width("â€¦")) {
-                  label = this.font.plainSubstrByWidth(label, w - this.font.width("â€¦")) + "â€¦";
-               }
-
-               guiGraphics.drawString(this.font, Component.literal(label), x, yy + 2, row.labelColor, false);
-               if (row.description != null && !row.description.isBlank()) {
-                  String desc = row.description;
-                  if (w > 0 && this.font.width(desc) > w && w > this.font.width("â€¦")) {
-                     desc = this.font.plainSubstrByWidth(desc, w - this.font.width("â€¦")) + "â€¦";
-                  }
-
-                  guiGraphics.drawString(this.font, Component.literal(desc), x, yy + 12, row.descColor, false);
-               }
-            }
-         }
-      }
-   }
-
-   private float computeUiScale() {
-      if (this.width <= 0) {
-         return 1.0F;
-      } else {
-         float t = this.width / 520.0F;
-         return Math.max(0.75F, Math.min(1.0F, t));
-      }
-   }
-
-   private void renderFocusOutlines(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-      for (GuiEventListener child : this.children()) {
-         if (child instanceof AbstractWidget widget
-            && widget != this.settingsSearchBox
-            && !(widget instanceof AbstractSliderButton)
-            && !(widget instanceof UiRangeSlider)
-            && widget.visible
-            && widget.active) {
-            boolean hovered = widget.isMouseOver(mouseX, mouseY);
-            if (hovered || widget.isFocused()) {
-               UiRenderUtil.renderCleanOutline(
-                  guiGraphics,
-                  widget.getX() - 1,
-                  widget.getY() - 1,
-                  widget.getWidth() + 2,
-                  widget.getHeight() + 2,
-                  -2142463233
-               );
-            }
-         }
-      }
-   }
-
-   private int scFloor(int v) {
-      return v;
-   }
-
-   private int scCeil(int v) {
-      return v;
-   }
-
-   // $VF: Could not verify finally blocks. A semaphore variable has been added to preserve control flow.
-   // Please report this to the Vineflower issue tracker, at https://github.com/Vineflower/vineflower/issues with a copy of the class file (if you have the rights to distribute it!)
-   private boolean runWithScrollableWidgetsDisabledIfOutside(double mouseY, BooleanSupplier action) {
-      if (action == null) {
-         return false;
-      } else if (mouseY >= this.contentTop && mouseY <= this.contentBottom) {
-         return action.getAsBoolean();
-      } else {
-         ArrayList<AbstractWidget> disabled = new ArrayList<>();
-         ArrayList<Boolean> prev = new ArrayList<>();
-
-         for (AbstractWidget w : this.contentBaseY.keySet()) {
-            if (w != null) {
-               disabled.add(w);
-               prev.add(w.active);
-               w.active = false;
-            }
-         }
-
-         boolean var11 = false /* VF: Semaphore variable */;
-
-         boolean var13;
-         try {
-            var11 = true;
-            var13 = action.getAsBoolean();
-            var11 = false;
-         } finally {
-            if (var11) {
-               for (int i = 0; i < disabled.size(); i++) {
-                  disabled.get(i).active = prev.get(i);
-               }
-            }
-         }
-
-         for (int i = 0; i < disabled.size(); i++) {
-            disabled.get(i).active = prev.get(i);
-         }
-
-         return var13;
-      }
-   }
-
-   private void showStatus(Component message, ChatFormatting color) {
+   void showStatus(Component message, ChatFormatting color) {
       this.statusMessage = message.copy().withStyle(color);
       this.statusMessageUntilMs = System.currentTimeMillis() + 4000L;
    }
 
-   private void exportConfigToClipboard() {
-      if (this.minecraft != null && this.minecraft.keyboardHandler != null) {
-         String json = ConfigStorage.toSettingsJson(WaypointsClient.getConfig());
-         this.minecraft.keyboardHandler.setClipboard(json);
-         this.showStatus(Component.literal("Exported settings to clipboard."), ChatFormatting.GREEN);
-      } else {
-         this.showStatus(Component.literal("Clipboard not available."), ChatFormatting.RED);
-      }
+   void exportConfigToFile() {
+      SettingsConfigActions.exportToFile(this.minecraft, this::showStatus);
    }
 
-   private void importConfigFromClipboard() {
-      if (this.minecraft != null && this.minecraft.keyboardHandler != null) {
-         String text = this.minecraft.keyboardHandler.getClipboard();
-
-         ModConfig cfg;
-         try {
-            cfg = ConfigStorage.fromJson(text);
-         } catch (Exception var4) {
-            cfg = null;
-         }
-
-         if (cfg == null) {
-            this.showStatus(Component.literal("Invalid JSON in clipboard."), ChatFormatting.RED);
-         } else {
-            WaypointsClient.applyConfig(cfg);
-            this.showStatus(Component.literal("Imported settings from clipboard."), ChatFormatting.GREEN);
-            this.init();
-         }
-      } else {
-         this.showStatus(Component.literal("Clipboard not available."), ChatFormatting.RED);
-      }
+   void importConfigFromFile() {
+      SettingsConfigActions.importFromFile(this.minecraft, this::showStatus, this::init);
    }
 
-   private void exportConfigToFile() {
-      if (this.minecraft != null) {
-         ModConfig cfg = WaypointsClient.getConfig();
-         String json = ConfigStorage.toSettingsJson(cfg);
-         this.showStatus(Component.literal("Opening save dialog..."), ChatFormatting.GRAY);
-         Minecraft mc = this.minecraft;
-         new Thread(() -> {
-            SettingsFileDialogService.syncLastNativeDialogDirFromConfig();
-            Path chosen = SettingsFileDialogService.openSettingsFileDialog("Export wWaypoints settings", 1, SettingsFileUtil.suggestedSettingsFileName(Minecraft.getInstance()));
-            mc.execute(() -> {
-               if (chosen == null) {
-                  this.showStatus(Component.literal("Save canceled."), ChatFormatting.GRAY);
-               } else {
-                  Path out = ExportFileUtil.ensureExtension(chosen, ".wsettings");
-                  SettingsFileDialogService.persistLastImportExportDir(out);
-
-                  try {
-                     Path parent = out.toAbsolutePath().getParent();
-                     if (parent != null) {
-                        Files.createDirectories(parent);
-                     }
-
-                     Files.writeString(out, json != null ? json : "");
-                     this.showStatus(Component.literal("Saved: " + out.getFileName()), ChatFormatting.GREEN);
-                  } catch (Exception var5) {
-                     this.showStatus(Component.literal("Save failed."), ChatFormatting.RED);
-                  }
-               }
-            });
-         }, "wwaypoints-settings-export-dialog").start();
-      }
-   }
-
-   private void importConfigFromFile() {
-      if (this.minecraft != null) {
-         this.showStatus(Component.literal("Opening open dialog..."), ChatFormatting.GRAY);
-         Minecraft mc = this.minecraft;
-         new Thread(() -> {
-            SettingsFileDialogService.syncLastNativeDialogDirFromConfig();
-            Path chosen = SettingsFileDialogService.openSettingsFileDialog("Import wWaypoints settings", 0, null);
-            if (chosen == null) {
-               mc.execute(() -> this.showStatus(Component.literal("Open canceled."), ChatFormatting.GRAY));
-            } else {
-               String text;
-               try {
-                  text = Files.readString(chosen);
-               } catch (Exception var7) {
-                  mc.execute(() -> this.showStatus(Component.literal("Failed to read file."), ChatFormatting.RED));
-                  return;
-               }
-
-               ModConfig importedTemp;
-               try {
-                  importedTemp = ConfigStorage.fromJson(text);
-               } catch (Exception var6) {
-                  importedTemp = null;
-               }
-
-               ModConfig imported = importedTemp;
-               mc.execute(() -> {
-                  SettingsFileDialogService.persistLastImportExportDir(chosen);
-                  if (imported == null) {
-                     this.showStatus(Component.literal("Invalid .wsettings file."), ChatFormatting.RED);
-                  } else {
-                     WaypointsClient.applyConfig(imported);
-                     this.showStatus(Component.literal("Imported settings."), ChatFormatting.GREEN);
-                     this.init();
-                  }
-               });
-            }
-         }, "wwaypoints-settings-import-dialog").start();
-      }
-   }
-
-   private void putTip(AbstractWidget widget, String... lines) {
+   void putTip(AbstractWidget widget, String... lines) {
       this.tooltips.put(widget, lines);
-   }
-
-   private void putTip(AbstractWidget widget, Component... lines) {
-      this.tooltips.put(widget, lines);
-   }
-
-   private void renderTooltips(GuiGraphics guiGraphics, int hoverMouseX, int hoverMouseY, int tooltipMouseX, int tooltipMouseY) {
-      if (this.floatingTooltip != null && !this.floatingTooltip.isEmpty()) {
-         guiGraphics.setComponentTooltipForNextFrame(this.font, this.floatingTooltip, tooltipMouseX, tooltipMouseY);
-      } else {
-         this.tooltips.renderRegistered(guiGraphics, this.font, hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
-       }
-   }
-
-   private void renderStylistRowTexts(GuiGraphics guiGraphics) {
-      if (guiGraphics != null && this.font != null && !this.stylistRowTexts.isEmpty()) {
-         for (RowText row : this.stylistRowTexts) {
-            int yy = (int)Math.round(row.y - this.stylistLeftScroll);
-            if (yy + 14 >= this.stylistLeftScrollTop && yy <= this.stylistLeftScrollBottom) {
-               int x = row.x;
-               int w = row.w;
-               String label = row.label != null ? row.label : "";
-               if (w > 0 && this.font.width(label) > w && w > this.font.width("Æ’?Ä°")) {
-                  label = this.font.plainSubstrByWidth(label, w - this.font.width("Æ’?Ä°")) + "Æ’?Ä°";
-               }
-
-               guiGraphics.drawString(this.font, Component.literal(label), x, yy + 2, row.labelColor, false);
-               if (row.description != null && !row.description.isBlank()) {
-                  String desc = row.description;
-                  if (w > 0 && this.font.width(desc) > w && w > this.font.width("Æ’?Ä°")) {
-                     desc = this.font.plainSubstrByWidth(desc, w - this.font.width("Æ’?Ä°")) + "Æ’?Ä°";
-                  }
-
-                  guiGraphics.drawString(this.font, Component.literal(desc), x, yy + 12, row.descColor, false);
-               }
-            }
-         }
-      }
    }
 
    @Environment(EnvType.CLIENT)

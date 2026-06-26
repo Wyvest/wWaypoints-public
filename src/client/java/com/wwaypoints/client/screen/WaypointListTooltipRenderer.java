@@ -1,0 +1,141 @@
+package com.wwaypoints.client.screen;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
+
+final class WaypointListTooltipRenderer {
+	private WaypointListTooltipRenderer() {
+	}
+
+	static void renderCustomizeTooltips(
+		WaypointListScreen screen,
+		GuiGraphics guiGraphics,
+		int mouseX,
+		int mouseY,
+		int tooltipMouseX,
+		int tooltipMouseY
+	) {
+		if (screen == null || guiGraphics == null) {
+			return;
+		}
+		boolean draggingBackDropTarget = screen.draggingActive && screen.isBackDropTarget(mouseX, mouseY);
+		boolean folderToggleOpenNow = screen.folderToggleButton != null && screen.folderToggleButton.visible && screen.isFolderToggleOpen();
+		boolean lockedEditActive = screen.selected != null && screen.isCurrentEditLocked() && (screen.multiSelectedIds.size() <= 1 || screen.isBulkEditActive());
+		Component lockedTooltip = lockedEditActive ? screen.lockedEditTooltip() : Component.empty();
+		boolean lockedColorControlHovered = lockedEditActive
+			&& (WaypointListColorPickerController.isMouseOverHsvSquare(screen, mouseX, mouseY) || WaypointListColorPickerController.isMouseOverHsvHue(screen, mouseX, mouseY)
+				|| WaypointListBlockOpacityController.isMouseOverOutlineOpacityHeader(screen, mouseX, mouseY)
+				|| WaypointListBlockOpacityController.isMouseOverFillOpacityHeader(screen, mouseX, mouseY));
+		renderCustomizeTooltips(
+			guiGraphics,
+			mouseX,
+			mouseY,
+			tooltipMouseX,
+			tooltipMouseY,
+			screen.backButton,
+			draggingBackDropTarget,
+			screen.folderToggleButton,
+			folderToggleOpenNow,
+			lockedEditActive,
+			lockedTooltip,
+			lockedColorControlHovered,
+			screen.detailsScrollState.widgets(),
+			screen.createButton,
+			screen.deleteButton,
+			screen.iconButton,
+			screen.showDistanceRow,
+			screen.throughWallsRow,
+			screen.labelTypeDropdown
+		);
+	}
+
+	static void renderCustomizeTooltips(
+		GuiGraphics guiGraphics,
+		int mouseX,
+		int mouseY,
+		int tooltipMouseX,
+		int tooltipMouseY,
+		AbstractWidget backButton,
+		boolean draggingBackDropTarget,
+		AbstractWidget folderToggleButton,
+		boolean folderToggleOpen,
+		boolean lockedEditActive,
+		Component lockedEditTooltip,
+		boolean lockedColorControlHovered,
+		Iterable<AbstractWidget> detailsWidgets,
+		AbstractWidget createButton,
+		AbstractWidget deleteButton,
+		AbstractWidget iconButton,
+		AbstractWidget showDistanceRow,
+		AbstractWidget throughWallsRow,
+		AbstractWidget labelTypeDropdown
+	) {
+		if (guiGraphics == null) {
+			return;
+		}
+		if (backButton != null && backButton.visible && backButton.isMouseOver(mouseX, mouseY)) {
+			String label = draggingBackDropTarget ? "Move back" : "Back";
+			guiGraphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
+			return;
+		}
+		if (folderToggleButton != null && folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
+			String label = folderToggleButton.active ? (folderToggleOpen ? "Close all" : "Open all") : "Search is active";
+			guiGraphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
+			return;
+		}
+		if (lockedEditActive) {
+			for (AbstractWidget widget : detailsWidgets) {
+				if (widget == null || !widget.visible || widget.active) {
+					continue;
+				}
+				if (widget == createButton || widget == deleteButton) {
+					continue;
+				}
+				if (widget.isMouseOver(mouseX, mouseY)) {
+					guiGraphics.setTooltipForNextFrame(lockedEditTooltip, tooltipMouseX, tooltipMouseY);
+					return;
+				}
+			}
+			if (lockedColorControlHovered) {
+				guiGraphics.setTooltipForNextFrame(lockedEditTooltip, tooltipMouseX, tooltipMouseY);
+				return;
+			}
+		}
+		if (iconButton != null && iconButton.visible && iconButton.isHovered()) {
+			guiGraphics.setTooltipForNextFrame(Component.literal("Choose which block icon to render."), tooltipMouseX, tooltipMouseY);
+			return;
+		}
+		if (showDistanceRow != null && showDistanceRow.visible && showDistanceRow.isHovered()) {
+			guiGraphics.setTooltipForNextFrame(Component.literal("Show Distance: shows compact distance below labels (e.g. \"1.0K\")."), tooltipMouseX, tooltipMouseY);
+			return;
+		}
+		if (throughWallsRow != null && throughWallsRow.visible && throughWallsRow.isHovered()) {
+			guiGraphics.setTooltipForNextFrame(Component.literal("Render Through Walls: when ON, this waypoint renders through walls."), tooltipMouseX, tooltipMouseY);
+			return;
+		}
+		if (labelTypeDropdown != null && labelTypeDropdown.visible && labelTypeDropdown.isHovered()) {
+			guiGraphics.setTooltipForNextFrame(Component.literal("Label Type: Initial, Text, or Icon."), tooltipMouseX, tooltipMouseY);
+			return;
+		}
+		for (AbstractWidget widget : detailsWidgets) {
+			if (widget == null || !widget.visible) {
+				continue;
+			}
+			if (!widget.isMouseOver(mouseX, mouseY)) {
+				continue;
+			}
+			if (UiSliderTooltip.isSliderWidget(widget)) {
+				UiSliderTooltip.setHintTooltipForNextFrame(guiGraphics, tooltipMouseX, tooltipMouseY);
+				return;
+			}
+		}
+	}
+}
+
+
+
+
+
+
+

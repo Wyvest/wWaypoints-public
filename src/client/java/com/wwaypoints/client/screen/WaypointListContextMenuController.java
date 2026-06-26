@@ -1,0 +1,180 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.WaypointMenuNavigation;
+import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+
+final class WaypointListContextMenuController {
+	private WaypointListContextMenuController() {
+	}
+
+	static void open(WaypointListScreen screen, ListEntry entry, int mouseX, int mouseY) {
+		List<Waypoint> selection = getContextSelection(screen, entry);
+		screen.contextMenuActions.clear();
+		screen.contextMenuEntry = entry;
+		boolean hasSelection = !selection.isEmpty();
+
+		if (entry == null && !hasSelection) {
+			boolean root = screen.nav() == null || screen.nav().activeType() == WaypointMenuNavigation.ScopeType.ROOT;
+			screen.contextMenuActions.add(new ContextAction("Create Waypoint", false, screen::createQuickWaypointFromContext));
+			if (root) {
+				screen.contextMenuActions.add(new ContextAction("New Folder", false, screen::createFolderFromContext));
+			}
+			screen.contextMenuActions.add(new ContextAction("Use template...", false, screen::openTemplatePicker));
+		}
+
+		if (entry != null && entry.waypoint.getType() == Waypoint.Type.GROUP) {
+			// Group rows are always expanded now.
+			if (screen.canCreateTemplateFromGroup(entry.waypoint)) {
+				screen.contextMenuActions.add(new ContextAction("Create template", false, () -> screen.createTemplateFromGroup(entry.waypoint)));
+			}
+		} else if (hasSelection) {
+			Waypoint teleportTarget = WaypointListRules.getTeleportContextTarget(selection);
+			if (teleportTarget != null && screen.canTeleportFromContextMenu()) {
+				screen.contextMenuActions.add(new ContextAction("Teleport", false, () -> screen.teleportToWaypoint(teleportTarget)));
+			}
+			if (selection.size() == 1 && entry != null && entry.waypoint != null
+				&& !WaypointsClient.waypointManager.isLockedIncludingContainers(entry.waypoint)) {
+				String convertLabel = screen.conversionLabelForWaypoint(entry.waypoint);
+				DimensionOption convertTarget = screen.conversionTargetForWaypoint(entry.waypoint);
+				if (convertLabel != null && convertTarget != null) {
+					screen.contextMenuActions.add(new ContextAction(convertLabel, false, () -> screen.copyWaypointToConvertedDimensionAndNavigate(entry.waypoint, convertTarget)));
+				}
+			}
+		}
+
+		if (hasSelection) {
+			boolean anyHideable = selection.stream().anyMatch(WaypointListRules::isHideableInList);
+			if (anyHideable) {
+				boolean allHidden = selection.stream().filter(WaypointListRules::isHideableInList).allMatch(WaypointListRules::isHiddenInList);
+				screen.contextMenuActions.add(new ContextAction(allHidden ? "Unhide" : "Hide", false, () -> screen.setHidden(selection, !allHidden)));
+			}
+			boolean allLocked = selection.stream().allMatch(Waypoint::isLocked);
+			screen.contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> screen.toggleLockSelection(selection)));
+
+			List<MultiAction> actions = WaypointMultiActionService.availableActions(selection);
+			for (MultiAction action : actions) {
+				screen.contextMenuActions.add(new ContextAction(action.label, false, () -> screen.applyMultiAction(action, selection)));
+			}
+
+			boolean allClumps = selection.size() >= 2 && selection.stream().allMatch(w -> w != null && w.getType() == Waypoint.Type.CLUMP);
+			if (allClumps) {
+				screen.contextMenuActions.add(new ContextAction("Combine clumps", false, () -> screen.combineSelectedClumps(selection)));
+			}
+
+			String groupId = WaypointMultiActionService.commonGroupId(selection, WaypointsClient.waypointManager);
+			if (groupId != null) {
+				screen.contextMenuActions.add(new ContextAction("Remove from Group", false, WaypointListScreen.CONTEXT_ACTION_ORANGE, () -> screen.removeFromGroup(groupId, selection)));
+			}
+			String folderId = WaypointMultiActionService.commonFolderId(selection, WaypointsClient.waypointManager);
+			if (folderId != null) {
+				if (!screen.isDeathsFolderId(folderId)) {
+					screen.contextMenuActions.add(new ContextAction("Remove from Folder", false, WaypointListScreen.CONTEXT_ACTION_ORANGE, () -> screen.removeFromFolder(folderId, selection)));
+				}
+			}
+
+			String deleteLabel = selection.size() > 1 ? "Delete Selected" : "Delete Waypoint";
+			if (selection.size() == 1 && entry != null && entry.waypoint.getType() == Waypoint.Type.GROUP) {
+				deleteLabel = "Delete Group";
+			}
+			if (selection.size() == 1 && entry != null && entry.waypoint.getType() == Waypoint.Type.FOLDER) {
+				deleteLabel = "Delete Folder";
+			}
+			screen.contextMenuActions.add(new ContextAction(deleteLabel, true, () -> screen.deleteSelection(selection)));
+		}
+		if (screen.contextMenuActions.isEmpty()) {
+			return;
+		}
+
+		screen.contextMenuX = mouseX;
+		screen.contextMenuY = mouseY;
+		screen.contextMenuOpen = true;
+	}
+
+	static void close(WaypointListScreen screen) {
+		screen.contextMenuOpen = false;
+		screen.contextMenuEntry = null;
+		screen.contextMenuActions.clear();
+	}
+
+	static boolean handleClick(WaypointListScreen screen, double mouseX, double mouseY) {
+		return WaypointListContextMenu.handleClick(
+			screen.contextMenuOpen,
+			screen.contextMenuActions,
+			screen.waypointListFont(),
+			screen.contextMenuX,
+			screen.contextMenuY,
+			screen.windowLeft,
+			screen.windowTop,
+			screen.windowWidth,
+			screen.windowHeight,
+			screen.contextPad,
+			screen.contextRowHeight,
+			screen.contextHpad,
+			mouseX,
+			mouseY,
+			() -> close(screen)
+		);
+	}
+
+	static boolean isMouseOver(WaypointListScreen screen, double mouseX, double mouseY) {
+		return WaypointListContextMenu.isMouseOver(
+			screen.contextMenuOpen,
+			screen.contextMenuActions,
+			screen.waypointListFont(),
+			screen.contextMenuX,
+			screen.contextMenuY,
+			screen.windowLeft,
+			screen.windowTop,
+			screen.windowWidth,
+			screen.windowHeight,
+			screen.contextPad,
+			screen.contextRowHeight,
+			screen.contextHpad,
+			mouseX,
+			mouseY
+		);
+	}
+
+	static void render(WaypointListScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY) {
+		WaypointListContextMenu.render(
+			guiGraphics,
+			screen.waypointListFont(),
+			screen.contextMenuOpen,
+			screen.contextMenuActions,
+			screen.contextMenuX,
+			screen.contextMenuY,
+			screen.windowLeft,
+			screen.windowTop,
+			screen.windowWidth,
+			screen.windowHeight,
+			screen.contextPad,
+			screen.contextRowHeight,
+			screen.contextHpad,
+			mouseX,
+			mouseY
+		);
+	}
+
+	private static List<Waypoint> getContextSelection(WaypointListScreen screen, ListEntry entry) {
+		if (!screen.multiSelectedIds.isEmpty()) {
+			return WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager);
+		}
+		if (entry != null) {
+			return List.of(entry.waypoint);
+		}
+		if (screen.selected != null) {
+			return List.of(screen.selected);
+		}
+		return List.of();
+	}
+}
+
+
+
+
+
+
+

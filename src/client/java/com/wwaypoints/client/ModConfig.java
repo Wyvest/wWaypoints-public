@@ -413,13 +413,13 @@ public class ModConfig {
 	}
 
 	/**
-	 * When enabled, waypoint-related screens ignore Minecraft's GUI scale and use the configured scale instead.
-	 * Default OFF: screens follow Minecraft's GUI scale.
+	 * Legacy storage flag. Waypoint-related screens now always use the configured,
+	 * resolution-aware menu scale.
 	 */
 	public boolean ignoreMinecraftGuiScale = true;
 	/**
-	 * Desired GUI scale to use for waypoint screens when {@link #ignoreMinecraftGuiScale} is ON.
-	 * Range: 1 - 5 (smaller = more screen space).
+	 * Reference GUI scale preset for waypoint screens.
+	 * 1 = Small, 2 = Medium, 3 = Large.
 	 */
 	public float waypointMenuGuiScale = 2.0f;
 

@@ -174,15 +174,15 @@ final class RangedFloatSlider extends AbstractSliderButton {
          && this.isMouseOver(event.x(), event.y())
          && Double.isFinite(this.defaultValue01)
          && UiInputUtil.isShiftDown()) {
-         SettingsScreen.composerBeginUndoTransactionForActiveScreen();
+         SettingsComposerChangeCoordinator.beginUndoTransactionForActiveScreen();
          this.value = this.defaultValue01;
          this.applyValue();
          this.updateMessage();
-         SettingsScreen.composerEndUndoTransactionForActiveScreen();
+         SettingsComposerChangeCoordinator.endUndoTransactionForActiveScreen();
          return true;
       } else {
          if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y())) {
-            SettingsScreen.composerBeginUndoTransactionForActiveScreen();
+            SettingsComposerChangeCoordinator.beginUndoTransactionForActiveScreen();
             if (this.onPressStart != null) {
                this.onPressStart.run();
             }
@@ -197,7 +197,7 @@ final class RangedFloatSlider extends AbstractSliderButton {
          this.onRelease.run();
       }
       if (event != null && event.button() == 0) {
-         SettingsScreen.composerEndUndoTransactionForActiveScreen();
+         SettingsComposerChangeCoordinator.endUndoTransactionForActiveScreen();
       }
       return res;
    }
@@ -334,7 +334,7 @@ final class RangedFloatSlider extends AbstractSliderButton {
          && event.button() == 0
          && Double.isFinite(this.defaultValue01)
          && UiInputUtil.isShiftDown()) {
-         SettingsScreen.composerBeginUndoTransactionForActiveScreen();
+         SettingsComposerChangeCoordinator.beginUndoTransactionForActiveScreen();
          this.value = this.defaultValue01;
          this.applyValue();
          this.updateMessage();

@@ -39,6 +39,31 @@ public final class WorldBlockIconService {
 		return id != null ? id.toString() : null;
 	}
 
+	public static String iconIdForWorldBlockIgnoringAir(BlockPos pos) {
+		Minecraft mc = Minecraft.getInstance();
+		if (pos == null || mc == null || mc.level == null) {
+			return null;
+		}
+		net.minecraft.world.level.block.state.BlockState state = mc.level.getBlockState(pos);
+		var fluid = state.getFluidState();
+		if (fluid != null && !fluid.isEmpty()) {
+			if (fluid.is(Fluids.WATER) || fluid.is(Fluids.FLOWING_WATER)) {
+				var id = BuiltInRegistries.ITEM.getKey(net.minecraft.world.item.Items.WATER_BUCKET);
+				return id != null ? id.toString() : "minecraft:water_bucket";
+			}
+			if (fluid.is(Fluids.LAVA) || fluid.is(Fluids.FLOWING_LAVA)) {
+				var id = BuiltInRegistries.ITEM.getKey(net.minecraft.world.item.Items.LAVA_BUCKET);
+				return id != null ? id.toString() : "minecraft:lava_bucket";
+			}
+		}
+		net.minecraft.world.item.Item item = state.getBlock().asItem();
+		if (item == null || item == net.minecraft.world.item.Items.AIR) {
+			return null;
+		}
+		var id = BuiltInRegistries.ITEM.getKey(item);
+		return id != null ? id.toString() : null;
+	}
+
 	public static boolean resolvePendingBlockIconImports(WaypointManager waypointManager) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.level == null || waypointManager == null) {

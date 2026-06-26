@@ -99,4 +99,3 @@ public final class UiIconButton extends AbstractWidget {
 		narrationElementOutput.add(NarratedElementType.TITLE, label != null ? label : Component.empty());
 	}
 }
-

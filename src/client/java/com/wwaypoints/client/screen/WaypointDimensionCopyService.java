@@ -41,6 +41,12 @@ final class WaypointDimensionCopyService {
 		return isOverworld(targetDimension) ? "Convert to Overworld" : "Convert to Nether";
 	}
 
+	static DimensionOption dragDropConvertTarget(DimensionOption menuDimension) {
+		if (menuDimension == DimensionOption.OVERWORLD) return DimensionOption.NETHER;
+		if (menuDimension == DimensionOption.NETHER) return DimensionOption.OVERWORLD;
+		return null;
+	}
+
 	private static boolean isOverworld(DimensionOption dimension) {
 		return dimension != null && "minecraft:overworld".equals(dimension.dimensionId);
 	}

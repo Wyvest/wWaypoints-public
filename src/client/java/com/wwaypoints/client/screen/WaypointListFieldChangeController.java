@@ -1,0 +1,150 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.Waypoint;
+import net.minecraft.core.BlockPos;
+
+import java.util.List;
+
+final class WaypointListFieldChangeController {
+	private WaypointListFieldChangeController() {
+	}
+
+	static void onNameFieldChanged(WaypointListScreen screen, String value) {
+		if (screen.suppressFieldUpdates) {
+			return;
+		}
+		List<Waypoint> bulkSelection = screen.currentBulkEditSelection();
+		if (!bulkSelection.isEmpty() && screen.currentBulkEditCollection() != null) {
+			applyBulkNameFieldChange(screen, value, bulkSelection);
+			return;
+		}
+		if (screen.selected == null && value != null && !value.isBlank()) {
+			screen.createDraftTouched = true;
+		}
+		if (screen.selected != null) {
+			applySelectedNameFieldChange(screen, value);
+		}
+		screen.updateActionButtons();
+	}
+
+	private static void applyBulkNameFieldChange(WaypointListScreen screen, String value, List<Waypoint> bulkSelection) {
+		String nextName = value != null ? value.trim() : "";
+		if (screen.isCurrentEditLocked()) {
+			WaypointListDetailsStateController.syncBulkNameField(screen);
+			screen.updateActionButtons();
+			return;
+		}
+		boolean changed = false;
+		for (Waypoint waypoint : bulkSelection) {
+			if (waypoint == null) {
+				continue;
+			}
+			String priorName = waypoint.getName() != null ? waypoint.getName() : "";
+			if (!nextName.equals(priorName)) {
+				changed = true;
+				break;
+			}
+		}
+		if (changed) {
+			screen.pushUndoStateForEditIfNeeded("bulk-name");
+			for (Waypoint waypoint : bulkSelection) {
+				if (waypoint == null) {
+					continue;
+				}
+				waypoint.setName(nextName);
+				if (waypoint.getType() == Waypoint.Type.CLUMP) {
+					WaypointsClient.waypointManager.markClumpDisplayNamesDirty();
+				}
+			}
+			screen.markDirty();
+			refreshListAfterNameEditIfNeeded(screen);
+		}
+		screen.updateActionButtons();
+	}
+
+	private static void applySelectedNameFieldChange(WaypointListScreen screen, String value) {
+		String nextName = value != null ? value.trim() : "";
+		String priorName = screen.selected.getName() != null ? screen.selected.getName() : "";
+		if (screen.isSelectedLockedIncludingContainers()) {
+			if (screen.nameField != null && !java.util.Objects.equals(value, priorName)) {
+				screen.suppressFieldUpdates = true;
+				screen.nameField.setValue(priorName);
+				screen.suppressFieldUpdates = false;
+			}
+			screen.updateActionButtons();
+			return;
+		}
+		if (!nextName.equals(priorName)) {
+			screen.pushUndoStateForEditIfNeeded("name");
+			screen.selected.setName(nextName);
+		}
+		if (screen.selected.getType() == Waypoint.Type.CLUMP) {
+			WaypointsClient.waypointManager.markClumpDisplayNamesDirty();
+		}
+		screen.markDirty();
+		refreshListAfterNameEditIfNeeded(screen);
+	}
+
+	static void refreshListAfterNameEditIfNeeded(WaypointListScreen screen) {
+		if (WaypointListSearchListModel.shouldRefreshAfterNameEdit(screen.currentSortOrder(), screen.searchBox != null ? screen.searchBox.getValue() : null)) {
+			screen.applySearchFilter();
+			screen.rebuildList();
+		}
+	}
+
+	static void onCoordsChanged(WaypointListScreen screen) {
+		if (screen.suppressFieldUpdates) {
+			return;
+		}
+		if (screen.selected == null) {
+			boolean anyCoords = (screen.xField != null && !screen.xField.getValue().isBlank())
+				|| (screen.yField != null && !screen.yField.getValue().isBlank())
+				|| (screen.zField != null && !screen.zField.getValue().isBlank());
+			if (anyCoords) {
+				screen.createDraftTouched = true;
+			}
+			screen.updateActionButtons();
+			return;
+		}
+		if (screen.selected == null || screen.selected.getType() != Waypoint.Type.NORMAL) {
+			screen.updateActionButtons();
+			return;
+		}
+		if (screen.isSelectedLockedIncludingContainers()) {
+			screen.suppressFieldUpdates = true;
+			if (screen.xField != null) screen.xField.setValue(Integer.toString(screen.selected.getX()));
+			if (screen.yField != null) screen.yField.setValue(Integer.toString(screen.selected.getY()));
+			if (screen.zField != null) screen.zField.setValue(Integer.toString(screen.selected.getZ()));
+			screen.suppressFieldUpdates = false;
+			screen.updateActionButtons();
+			return;
+		}
+
+		BlockPos newPos = screen.readPosFromFields();
+		if (newPos == null) {
+			screen.updateActionButtons();
+			return;
+		}
+
+		Waypoint occupied = WaypointsClient.waypointManager.getWaypointAt(newPos);
+		if (occupied != null && !occupied.getId().equals(screen.selected.getId())) {
+			screen.updateActionButtons();
+			return;
+		}
+
+		if (!newPos.equals(screen.selected.getPosition())) {
+			screen.pushUndoStateForEditIfNeeded("coords");
+			screen.selected.setPosition(newPos);
+		}
+		screen.markDirty();
+		screen.updateActionButtons();
+	}
+}
+
+
+
+
+
+
+

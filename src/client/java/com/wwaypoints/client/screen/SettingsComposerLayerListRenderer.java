@@ -1,0 +1,178 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.label.compose.LabelComposition;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+
+final class SettingsComposerLayerListRenderer {
+	private SettingsComposerLayerListRenderer() {
+	}
+
+	static void renderLayerList(
+		GuiGraphics g,
+		Font font,
+		LabelComposition comp,
+		int panelX,
+		int panelY,
+		int panelW,
+		int composerRowH,
+		int mouseX,
+		int mouseY,
+		List<String> kinds,
+		Function<String, Identifier> layerIcon,
+		Function<String, String> layerLabel,
+		Predicate<String> selected,
+		Predicate<String> visible,
+		boolean layerDragActive,
+		boolean layerDragMoved,
+		String layerDragKind,
+		double layerDragCurY,
+		double layerDragAnchorOffY,
+		boolean blockRenderAvailable,
+		int blockRenderRowY,
+		boolean blockRenderVisible,
+		Identifier blockRenderIcon
+	) {
+		int baseY = panelY + 30;
+		int layerRowH = Math.max(26, composerRowH + 6);
+		int layerRowGap = 8;
+		int stride = layerRowH + layerRowGap;
+		int rowLeft = panelX + 2;
+		int rowRight = panelX + panelW - 2;
+		int handleX = panelX + 8;
+		int handleW = 16;
+		int checkSize = 14;
+		int checkX = rowRight - checkSize - 8;
+		int labelX = handleX + handleW + 6;
+		int n = kinds.size();
+		for (int disp = 0; disp < n; disp++) {
+			String kind = kinds.get(n - 1 - disp);
+			int y = baseY + disp * stride;
+			renderLayerRow(
+				g,
+				font,
+				layerIcon.apply(kind),
+				layerLabel.apply(kind),
+				selected.test(kind),
+				mouseX >= rowLeft && mouseX <= rowRight && mouseY >= y - 2 && mouseY <= y + layerRowH + 2,
+				layerDragActive && kind.equals(layerDragKind),
+				visible.test(kind),
+				y,
+				layerRowH,
+				rowLeft,
+				rowRight,
+				handleX,
+				checkX,
+				checkSize,
+				labelX
+			);
+		}
+		if (blockRenderAvailable) {
+			renderBlockDisplayLayerRow(
+				g,
+				font,
+				blockRenderIcon,
+				mouseX >= rowLeft && mouseX <= rowRight && mouseY >= blockRenderRowY - 2 && mouseY <= blockRenderRowY + layerRowH + 2,
+				blockRenderVisible,
+				blockRenderRowY,
+				layerRowH,
+				rowLeft,
+				rowRight,
+				handleX,
+				checkX,
+				checkSize,
+				labelX
+			);
+		}
+		if (layerDragActive && layerDragMoved && layerDragKind != null && !layerDragKind.isEmpty()) {
+			int gy = (int)Math.round(layerDragCurY - layerDragAnchorOffY);
+			gy = Mth.clamp(gy, baseY - 8, baseY + n * stride);
+			g.renderOutline(rowLeft, gy - 1, rowRight - rowLeft, layerRowH + 2, -11756801);
+		}
+	}
+
+	static void renderLayerRow(
+		GuiGraphics g,
+		Font font,
+		Identifier layerIcon,
+		String label,
+		boolean selected,
+		boolean hovered,
+		boolean dragging,
+		boolean visible,
+		int y,
+		int layerRowH,
+		int rowLeft,
+		int rowRight,
+		int handleX,
+		int checkX,
+		int checkSize,
+		int labelX
+	) {
+		if (dragging) {
+			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 805306368);
+			g.renderOutline(rowLeft, y - 2, rowRight - rowLeft, layerRowH + 4, 1615633151);
+		} else if (selected) {
+			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 642554623);
+			g.fill(rowLeft, y - 2, rowLeft + 2, y + layerRowH + 2, -11756801);
+		} else if (hovered) {
+			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
+		}
+		if (layerIcon != null) {
+			int iconY = y + (layerRowH - 16) / 2;
+			g.blit(RenderPipelines.GUI_TEXTURED, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+		}
+		int labelColor = visible ? (selected ? -1 : -2039584) : -10066330;
+		g.drawString(font, Component.literal(label), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
+		renderVisibilityCheckbox(g, checkX, y + (layerRowH - checkSize) / 2, checkSize, visible);
+	}
+
+	static void renderBlockDisplayLayerRow(
+		GuiGraphics g,
+		Font font,
+		Identifier layerIcon,
+		boolean hovered,
+		boolean visible,
+		int y,
+		int layerRowH,
+		int rowLeft,
+		int rowRight,
+		int handleX,
+		int checkX,
+		int checkSize,
+		int labelX
+	) {
+		if (hovered) {
+			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
+		}
+		if (layerIcon != null) {
+			int iconY = y + (layerRowH - 16) / 2;
+			g.blit(RenderPipelines.GUI_TEXTURED, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+		}
+		int labelColor = visible ? -2039584 : -10066330;
+		g.drawString(font, Component.literal("Block Display"), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
+		renderVisibilityCheckbox(g, checkX, y + (layerRowH - checkSize) / 2, checkSize, visible);
+	}
+
+	private static void renderVisibilityCheckbox(GuiGraphics g, int x, int y, int size, boolean visible) {
+		g.fill(x, y, x + size, y + size, -15000805);
+		g.renderOutline(x, y, size, size, visible ? -11756801 : -8947849);
+		if (visible) {
+			g.fill(x + 2, y + 2, x + size - 2, y + size - 2, -11756801);
+		}
+	}
+}
+
+
+
+
+
+
+

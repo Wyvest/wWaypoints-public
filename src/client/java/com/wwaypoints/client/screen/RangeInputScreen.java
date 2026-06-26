@@ -147,4 +147,3 @@ public final class RangeInputScreen extends ScaledModalScreen {
 		}
 	}
 }
-

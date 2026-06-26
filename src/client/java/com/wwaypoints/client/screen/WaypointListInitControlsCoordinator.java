@@ -1,0 +1,642 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.WaypointIcons;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
+
+final class WaypointListInitControlsCoordinator {
+	private WaypointListInitControlsCoordinator() {
+	}
+
+	static void initScreen(WaypointListScreen screen) {
+		boolean prevInitialized = screen.nameField != null;
+		WaypointListScaleAnimation.Rect previousWindowRect = prevInitialized
+			? WaypointListScaleAnimation.currentWindowRect(screen)
+			: WaypointListScaleAnimation.Rect.empty();
+		String prevSelectedId = screen.selected != null ? screen.selected.getId() : null;
+		String prevName = prevInitialized && screen.nameField != null ? screen.nameField.getValue() : null;
+		String prevX = prevInitialized && screen.xField != null ? screen.xField.getValue() : null;
+		String prevY = prevInitialized && screen.yField != null ? screen.yField.getValue() : null;
+		String prevZ = prevInitialized && screen.zField != null ? screen.zField.getValue() : null;
+		float prevHue = screen.currentHueDeg;
+		float prevSat = screen.currentSaturation;
+		float prevVal = screen.currentValue;
+
+		screen.clearWaypointWidgets();
+		UiDropdown.closeAnyMenu();
+
+		if (!prevInitialized) {
+			screen.loadUndoHistoryForCurrentContextIfNeeded();
+		}
+
+		Minecraft mc = Minecraft.getInstance();
+		int actualW = mc.getWindow().getGuiScaledWidth();
+		int actualH = mc.getWindow().getGuiScaledHeight();
+		screen.screenScale = WaypointListScreen.computeMenuScreenScale(mc, WaypointsClient.getConfig(), actualW, actualH);
+		screen.width = Math.max(1, Math.round(actualW / screen.screenScale));
+		screen.height = Math.max(1, Math.round(actualH / screen.screenScale));
+		screen.uiScale = 1.0f;
+		WaypointListInitLayout.Frame frameLayout = WaypointListInitLayout.frame(screen.width, screen.height, screen.uiScale);
+		screen.listRowHeight = frameLayout.listRowHeight();
+		screen.listRowGap = frameLayout.listRowGap();
+		screen.listSpacing = frameLayout.listSpacing();
+		screen.listInnerPadding = frameLayout.listInnerPadding();
+		screen.listScrollPadding = frameLayout.listScrollPadding();
+		screen.contextRowHeight = frameLayout.contextRowHeight();
+		screen.contextPad = frameLayout.contextPad();
+		screen.contextHpad = frameLayout.contextHpad();
+		screen.windowWidth = frameLayout.windowWidth();
+		screen.windowHeight = frameLayout.windowHeight();
+		screen.windowLeft = frameLayout.windowLeft();
+		screen.windowTop = frameLayout.windowTop();
+		boolean compact = frameLayout.compact();
+		int panelPadding = frameLayout.panelPadding();
+		int headerHeight = frameLayout.headerHeight();
+		int headerGap = frameLayout.headerGap();
+		screen.listLeft = frameLayout.listLeft();
+		screen.listWidth = frameLayout.listWidth();
+		screen.detailsLeft = frameLayout.detailsLeft();
+		screen.detailsWidth = frameLayout.detailsWidth();
+		screen.detailsTop = frameLayout.detailsTop();
+
+		initListHeaderControls(screen, compact, screen.detailsTop + headerHeight + headerGap);
+		refreshNavigationStateAfterHeaderInit(screen);
+
+		WaypointListInitLayout.Content contentLayout = WaypointListInitLayout.content(frameLayout, screen.uiScale, screen.searchBox.getY(), screen.screenFont().lineHeight);
+		screen.sectionTitleY = contentLayout.sectionTitleY();
+		screen.modeHintHeight = contentLayout.modeHintHeight();
+		screen.modeHintY = contentLayout.modeHintY();
+		int rowGap = contentLayout.rowGap();
+		screen.listTop = contentLayout.listTop();
+		int baseBtnH = contentLayout.baseButtonHeight();
+		screen.listHeight = contentLayout.listHeight();
+		int fieldHeight = contentLayout.fieldHeight();
+		int detailsCardPad = contentLayout.detailsCardPad();
+		int y = contentLayout.firstFieldY();
+		int coordGap = 10;
+		int copyBtnW = contentLayout.copyButtonWidth();
+		int nameW = Math.max(180, (int)Math.round(screen.detailsWidth * 0.36));
+		int coordWidth = Math.max(66, Math.min(92, (screen.detailsWidth - detailsCardPad * 2 - nameW - copyBtnW - coordGap * 4) / 3));
+		int nameX = screen.detailsLeft + detailsCardPad;
+		int xX = nameX + nameW + coordGap;
+		int yX = xX + coordWidth + coordGap;
+		int zX = yX + coordWidth + coordGap;
+		int copyX = zX + coordWidth + coordGap;
+
+		y = initPrimaryEditFields(screen, y, nameX, nameW, xX, yX, zX, coordWidth, fieldHeight, detailsCardPad, rowGap, copyX, copyBtnW, baseBtnH);
+
+		int btnH = baseBtnH;
+		int pickerGap = 6;
+		screen.hsvHueWidth = 14;
+		int opacityW = 14;
+		int opacityGap = 4;
+		int extrasW = pickerGap + screen.hsvHueWidth + pickerGap + (opacityW * 2) + opacityGap;
+		int preferredPicker = contentLayout.preferredPicker();
+		int labelCardW = Math.max(240, (screen.detailsWidth - 10) / 2);
+		int blockCardW = Math.max(220, screen.detailsWidth - labelCardW - 10);
+		int labelCardX = screen.detailsLeft;
+		int blockCardX = screen.detailsLeft + labelCardW + 10;
+		int cardTop = y;
+		int cardPad = contentLayout.cardPad();
+
+		int createY = contentLayout.createY();
+		int deleteY = contentLayout.deleteY();
+		initEditCardGeometry(screen, compact, rowGap, deleteY, preferredPicker, labelCardW, blockCardW, labelCardX, blockCardX, cardTop, cardPad, extrasW, pickerGap);
+		initHiddenColorEditControls(screen, btnH);
+
+		screen.createButton = new UiButton(screen.detailsLeft, createY, Math.max(0, screen.detailsWidth), btnH, Component.literal("Create"), screen::primaryAction, true, UiButton.Style.PRIMARY);
+		screen.addWaypointWidget(screen.createButton);
+
+		initPropertyControls(screen, btnH);
+		initLabelPresetControls(screen, btnH);
+		initLabelIconControls(screen, btnH);
+		initLabelBehaviorControls(screen, btnH);
+		initBlockAndFullWidthControls(screen, btnH);
+		screen.finishInitLayoutAndRestoreSelection(panelPadding, btnH, prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);
+		WaypointListScaleAnimation.startFromRect(screen, previousWindowRect, prevInitialized);
+	}
+
+	static void initPropertyControls(WaypointListScreen screen, int buttonHeight) {
+		int width = Math.max(0, screen.propertiesPanelWidth);
+		screen.propertiesHeaderWidget = new SectionHeaderWidget(screen.propertiesPanelLeft, screen.propertiesPanelTop, width, 20, "Properties");
+		screen.addWaypointWidget(screen.propertiesHeaderWidget);
+		screen.groupCollapseDistanceSlider = new WaypointRangedFloatSlider(
+			screen.propertiesPanelLeft,
+			screen.propertiesPanelTop,
+			width,
+			buttonHeight,
+			() -> WaypointListSpecialPropertyActions.getSelectedGroupCollapseDistance(screen),
+			value -> WaypointListSpecialPropertyActions.setSelectedGroupCollapseDistance(screen, value),
+			8.0f,
+			128.0f,
+			1.0f,
+			value -> WaypointListSpecialPropertyActions.groupCollapseDistanceLabel(screen, value),
+			WaypointsClient.getConfig().groupCollapseDistance
+		);
+		screen.groupCollapseDistanceSlider.setEmbeddedRow(true);
+		screen.addWaypointWidget(screen.groupCollapseDistanceSlider);
+		screen.openClumpToggleButton = new ToggleRowWidget(
+			screen.propertiesPanelLeft,
+			screen.propertiesPanelTop,
+			width,
+			buttonHeight,
+			"Clump Edits",
+			() -> WaypointListSpecialPropertyActions.isCurrentClumpOpen(screen),
+			() -> WaypointListSpecialPropertyActions.toggleOpenClump(screen),
+			(guiGraphics, x, y, size, active) -> WaypointDetailsPanelRenderer.renderClumpToggleIcon(guiGraphics, WaypointListScreen.LABEL_STYLIST_ICON_TEX, x, y, size, active)
+		);
+		screen.addWaypointWidget(screen.openClumpToggleButton);
+		screen.deleteOnArrivalToggleButton = new UiButton(
+			screen.propertiesPanelLeft,
+			screen.propertiesPanelTop,
+			width,
+			buttonHeight,
+			WaypointListSpecialPropertyActions.deleteOnArrivalLabel(screen),
+			() -> WaypointListSpecialPropertyActions.toggleDeleteOnArrival(screen),
+			true
+		);
+		screen.addWaypointWidget(screen.deleteOnArrivalToggleButton);
+	}
+
+	static void initListHeaderControls(WaypointListScreen screen, boolean compact, int searchY) {
+		WaypointListHeaderLayout.Initial layout = WaypointListHeaderLayout.initial(compact, screen.uiScale, screen.listWidth);
+		int dimBtnH = layout.buttonHeight();
+		int dimGap = layout.gap();
+		int dimW = layout.dimensionWidth();
+		screen.navState = WaypointsClient.getWaypointMenuNavigationForCurrentContext();
+		int backW = layout.backWidth();
+		int backGap = layout.backGap();
+		int folderToggleW = layout.folderToggleWidth();
+		int folderToggleGap = layout.folderToggleGap();
+		int searchW = layout.searchWidth();
+
+		screen.backButton = new UiButton(screen.listLeft, searchY, backW, dimBtnH, Component.literal("←"), screen::goBackNavigation, true);
+		screen.backButton.active = screen.navState != null && screen.navState.canGoBack();
+		screen.addWaypointWidget(screen.backButton);
+
+		screen.folderToggleButton = new UiButton(screen.listLeft + backW + backGap, searchY, folderToggleW, dimBtnH, Component.empty(), screen::toggleAllFoldersFolded, true);
+		screen.addWaypointWidget(screen.folderToggleButton);
+		screen.updateFolderToggleButtonState();
+
+		int searchX = screen.listLeft + backW + backGap + folderToggleW + folderToggleGap;
+		screen.searchBox = new EditBox(screen.waypointListFont(), searchX, searchY, searchW, dimBtnH, Component.literal("Search"));
+		screen.searchBox.setHint(Component.literal("Search..."));
+		screen.searchBox.setResponder(query -> {
+			screen.applySearchFilter();
+			screen.rebuildList();
+			screen.updateFolderToggleButtonState();
+		});
+		screen.addWaypointWidget(screen.searchBox);
+
+		screen.menuDimension = DimensionOption.fromDimensionId(WaypointsClient.getActiveDimensionId());
+		screen.dimensionButton = new UiDropdown<>(
+			searchX + searchW + dimGap,
+			searchY,
+			dimW,
+			dimBtnH,
+			DimensionOption.valuesList(),
+			screen.menuDimension,
+			v -> v != null ? v.label : "",
+			v -> v != null ? v.icon : null,
+			value -> {
+				screen.menuDimension = value != null ? value : DimensionOption.OVERWORLD;
+				WaypointsClient.setWaypointMenuDimensionOverride(screen.menuDimension.dimensionId);
+				screen.contextMenuOpen = false;
+				screen.draggingActive = false;
+				screen.draggingEntry = null;
+				screen.marqueeActive = false;
+				screen.marqueeDragging = false;
+				screen.loadFoldedGroupsForCurrentContext();
+				screen.loadFoldedFoldersForCurrentContext();
+				screen.navState = WaypointsClient.getWaypointMenuNavigationForCurrentContext();
+				if (screen.backButton != null) {
+					screen.backButton.active = screen.navState != null && screen.navState.canGoBack();
+				}
+				screen.updateFolderToggleButtonState();
+				screen.listScroll = 0.0;
+				screen.detailsScroll = 0.0;
+				screen.clearMultiSelection();
+				screen.selected = null;
+				screen.selectedSnapshot = null;
+				screen.dirty = false;
+				screen.enterCreateMode(true);
+				screen.applySearchFilter();
+				screen.rebuildList();
+				screen.updateActionButtons();
+			}
+		);
+		screen.addWaypointWidget(screen.dimensionButton);
+		screen.updateFolderToggleButtonState();
+	}
+
+	static void refreshNavigationStateAfterHeaderInit(WaypointListScreen screen) {
+		screen.loadFoldedGroupsForCurrentContext();
+		screen.loadFoldedFoldersForCurrentContext();
+		screen.navState = WaypointsClient.getWaypointMenuNavigationForCurrentContext();
+		if (screen.backButton != null) {
+			screen.backButton.active = screen.navState != null && screen.navState.canGoBack();
+		}
+		screen.updateFolderToggleButtonState();
+	}
+
+	static void initFooterActionButtons(WaypointListScreen screen, int panelPadding, int btnH) {
+		UiButton cancelButton = new UiButton(
+			screen.windowLeft + screen.windowWidth - panelPadding - 166,
+			screen.windowTop + screen.windowHeight - 30,
+			80,
+			20,
+			Component.literal("Delete"),
+			screen::deleteSelected,
+			true,
+			UiButton.Style.DANGER
+		);
+		screen.addWaypointWidget(cancelButton);
+		screen.deleteButton = cancelButton;
+
+		UiButton closeButton = new UiButton(
+			screen.windowLeft + screen.windowWidth - panelPadding - 80,
+			screen.windowTop + screen.windowHeight - 30,
+			80,
+			20,
+			Component.literal("Cancel"),
+			screen::closeScreen,
+			true
+		);
+		screen.addWaypointWidget(closeButton);
+		screen.closeButton = closeButton;
+
+		int listControlsY = screen.listTop + screen.listHeight + 8;
+		screen.clearUnlockedButton = new UiButton(
+			screen.listLeft,
+			listControlsY,
+			screen.listWidth,
+			btnH,
+			Component.literal("Clear Unlocked"),
+			() -> WaypointListDeleteActions.clearUnlocked(screen, screen::minecraftClient),
+			true
+		);
+		screen.addWaypointWidget(screen.clearUnlockedButton);
+	}
+
+	static void initHiddenColorEditControls(WaypointListScreen screen, int btnH) {
+		screen.colorEyedropperButton = new UiButton(screen.hsvSquareX + 8 * (btnH + 5), screen.hsvSquareY, 28, btnH, Component.literal("..."), () -> {
+			if (screen.isCurrentEditLocked()) {
+				return;
+			}
+			if (screen.colorPickerExpanded && screen.colorPresetEditMode) {
+				WaypointListColorPickerController.closeColorPresetEditor(screen);
+			}
+			if (screen.colorPickerExpanded && !screen.colorPickerClosing) {
+				WaypointListColorPickerController.closeExpandedColorPicker(screen);
+			} else {
+				WaypointListColorPickerController.openExpandedColorPicker(screen);
+			}
+			if (screen.colorHexField != null && screen.colorPickerExpanded) {
+				WaypointListColorPickerController.syncHexFieldToCurrentColor(screen);
+				screen.setFocused(screen.colorHexField);
+				screen.colorHexField.setFocused(true);
+				screen.colorHexField.setHighlightPos(0);
+				screen.colorHexField.setCursorPosition(screen.colorHexField.getValue().length());
+			}
+		}, true);
+		screen.colorEyedropperButton.visible = false;
+		screen.colorEyedropperButton.active = false;
+		screen.addWaypointWidget(screen.colorEyedropperButton);
+
+		screen.colorHexField = new EditBox(screen.waypointListFont(), screen.hsvSquareX, screen.hsvSquareY, 100, btnH, Component.literal("Hex Color"));
+		screen.colorHexField.setMaxLength(64);
+		screen.colorHexField.setFilter(HexColorText::isValidEdit);
+		screen.colorHexField.setValue(HexColorText.format(screen.currentColorRgb));
+		screen.colorHexField.setResponder(screen::applyHexColorIfValid);
+		screen.colorHexField.visible = false;
+		screen.colorHexField.active = false;
+		screen.addWaypointWidget(screen.colorHexField);
+
+		screen.fillOpacityPercentField = new EditBox(screen.waypointListFont(), screen.hsvSquareX, screen.hsvSquareY, 44, btnH, Component.literal("Fill opacity percent"));
+		screen.fillOpacityPercentField.setMaxLength(3);
+		screen.fillOpacityPercentField.setCentered(true);
+		screen.fillOpacityPercentField.setFilter(WaypointListRenderUtil::isOpacityPercentText);
+		screen.fillOpacityPercentField.setResponder(value -> WaypointListBlockOpacityController.applyOpacityPercentField(screen, false, value));
+		screen.fillOpacityPercentField.visible = false;
+		screen.fillOpacityPercentField.active = false;
+		screen.addWaypointWidget(screen.fillOpacityPercentField);
+
+		screen.outlineOpacityPercentField = new EditBox(screen.waypointListFont(), screen.hsvSquareX, screen.hsvSquareY, 44, btnH, Component.literal("Outline opacity percent"));
+		screen.outlineOpacityPercentField.setMaxLength(3);
+		screen.outlineOpacityPercentField.setCentered(true);
+		screen.outlineOpacityPercentField.setFilter(WaypointListRenderUtil::isOpacityPercentText);
+		screen.outlineOpacityPercentField.setResponder(value -> WaypointListBlockOpacityController.applyOpacityPercentField(screen, true, value));
+		screen.outlineOpacityPercentField.visible = false;
+		screen.outlineOpacityPercentField.active = false;
+		screen.addWaypointWidget(screen.outlineOpacityPercentField);
+	}
+
+	static int initPrimaryEditFields(
+		WaypointListScreen screen,
+		int y,
+		int nameX,
+		int nameW,
+		int xX,
+		int yX,
+		int zX,
+		int coordWidth,
+		int fieldHeight,
+		int detailsCardPad,
+		int rowGap,
+		int copyX,
+		int copyBtnW,
+		int baseBtnH
+	) {
+		screen.nameField = new EditBox(screen.waypointListFont(), nameX, y, nameW, fieldHeight, Component.literal("Name"));
+		screen.baseNameFieldX = nameX;
+		screen.baseNameFieldW = nameW;
+		screen.nameField.setHint(Component.empty());
+		screen.nameField.setSuggestion("");
+		screen.nameField.setCentered(false);
+		screen.nameField.setResponder(screen::onNameFieldChanged);
+		screen.addWaypointWidget(screen.nameField);
+
+		screen.xField = new EditBox(screen.waypointListFont(), xX, y, coordWidth, fieldHeight, Component.empty());
+		screen.yField = new EditBox(screen.waypointListFont(), yX, y, coordWidth, fieldHeight, Component.empty());
+		screen.zField = new EditBox(screen.waypointListFont(), zX, y, coordWidth, fieldHeight, Component.empty());
+		screen.xField.setHint(Component.empty());
+		screen.yField.setHint(Component.empty());
+		screen.zField.setHint(Component.empty());
+		screen.xField.setSuggestion("");
+		screen.yField.setSuggestion("");
+		screen.zField.setSuggestion("");
+		screen.xField.setFilter(WaypointListCoordinateFields::isCoordinateFieldValue);
+		screen.yField.setFilter(WaypointListCoordinateFields::isCoordinateFieldValue);
+		screen.zField.setFilter(WaypointListCoordinateFields::isCoordinateFieldValue);
+		screen.xField.setCentered(true);
+		screen.yField.setCentered(true);
+		screen.zField.setCentered(true);
+		screen.xField.setResponder(v -> screen.onCoordsChanged());
+		screen.yField.setResponder(v -> screen.onCoordsChanged());
+		screen.zField.setResponder(v -> screen.onCoordsChanged());
+		screen.addWaypointWidget(screen.xField);
+		screen.addWaypointWidget(screen.yField);
+		screen.addWaypointWidget(screen.zField);
+
+		int copyBtnX = Math.min(copyX, screen.detailsLeft + screen.detailsWidth - detailsCardPad - copyBtnW);
+		screen.copyCoordsButton = new UiButton(copyBtnX, y, copyBtnW, baseBtnH, Component.literal("Copy Coords"), screen::copySelectedCoordsToClipboard, true);
+		screen.addWaypointWidget(screen.copyCoordsButton);
+		y += fieldHeight + detailsCardPad + rowGap;
+		screen.customizeHeaderY = y + rowGap;
+
+		screen.waypointVisibleToggle = new ToggleRowWidget(screen.detailsLeft + screen.detailsWidth - 118, screen.modeHintY + 3, 112, baseBtnH, "Visible", screen::isCurrentWaypointVisible, screen::toggleCurrentWaypointVisible);
+		screen.addWaypointWidget(screen.waypointVisibleToggle);
+		return y;
+	}
+
+	static void initEditCardGeometry(
+		WaypointListScreen screen,
+		boolean compact,
+		int rowGap,
+		int deleteY,
+		int preferredPicker,
+		int labelCardW,
+		int blockCardW,
+		int labelCardX,
+		int blockCardX,
+		int cardTop,
+		int cardPad,
+		int extrasW,
+		int pickerGap
+	) {
+		int maxPicker = Math.max(60, labelCardW - cardPad * 2 - extrasW);
+		screen.hsvSquareSize = Math.min(preferredPicker, maxPicker);
+		screen.hsvSquareX = labelCardX + cardPad;
+		screen.hsvSquareY = cardTop + com.wwaypoints.client.UiScale.s(compact ? 96 : 110, screen.uiScale, 70);
+		screen.hsvHueX = screen.hsvSquareX + screen.hsvSquareSize + pickerGap;
+		screen.hsvHueY = screen.hsvSquareY;
+		screen.customizePickerTotalW = screen.hsvSquareSize + extrasW;
+
+		screen.propertiesPanelLeft = screen.detailsLeft;
+		screen.propertiesPanelTop = cardTop + com.wwaypoints.client.UiScale.s(compact ? 235 : 255, screen.uiScale, 182);
+		screen.propertiesPanelWidth = screen.detailsWidth;
+		screen.propertiesPanelBottom = screen.propertiesPanelTop;
+
+		screen.detailsScrollLeft = screen.detailsLeft;
+		screen.detailsScrollWidth = screen.detailsWidth;
+		screen.customizeSettingsX = blockCardX;
+		screen.customizeSettingsW = blockCardW;
+		screen.detailsScrollTop = cardTop;
+		screen.detailsScrollBottom = Math.max(screen.detailsScrollTop, deleteY - rowGap);
+		screen.detailsScrollState.clear();
+		screen.detailsScroll = 0.0;
+		screen.settingsRowGap = rowGap;
+
+		screen.baseHsvSquareX = screen.hsvSquareX;
+		screen.baseHsvHueX = screen.hsvHueX;
+		screen.baseCustomizeSettingsX = screen.customizeSettingsX;
+		screen.baseCustomizeSettingsW = screen.customizeSettingsW;
+		screen.baseDetailsScrollLeft = screen.detailsScrollLeft;
+		screen.baseDetailsScrollWidth = screen.detailsScrollWidth;
+	}
+
+	static void initLabelPresetControls(WaypointListScreen screen, int btnH) {
+		WaypointDetailsControlsFactory.LabelPresetControls controls = WaypointDetailsControlsFactory.labelPresetControls(
+			screen.detailsScrollLeft,
+			screen.detailsScrollTop,
+			screen.detailsScrollWidth,
+			btnH,
+			screen.waypointListFont(),
+			WaypointListStyleEditingController.currentSourcePreset(screen),
+			() -> WaypointListBlockLabelEditActions.isLabelEnabled(screen),
+			() -> WaypointListBlockLabelEditActions.toggleLabelEnabled(screen),
+			preset -> WaypointListStyleEditingController.labelPresetDropdownText(screen, preset),
+			preset -> WaypointListStylistPresetActions.applyPresetToCurrentSelection(screen, preset),
+			() -> WaypointListStyleEditingController.openPresetLibrary(screen),
+			screen::addWaypointWidget,
+			(widget, column) -> WaypointListDetailsStateController.registerDetailsScrollWidget(screen, widget, column)
+		);
+		screen.labelHeaderWidget = controls.labelHeaderWidget();
+		screen.labelToggleRow = controls.labelToggleRow();
+		screen.colorCaptionWidget = controls.colorCaptionWidget();
+		screen.presetCaptionWidget = controls.presetCaptionWidget();
+		screen.labelPresetDropdown = controls.labelPresetDropdown();
+		screen.managePresetsButton = controls.managePresetsButton();
+	}
+
+	static void initLabelIconControls(WaypointListScreen screen, int btnH) {
+		WaypointDetailsControlsFactory.LabelIconControls controls = WaypointDetailsControlsFactory.labelIconControls(
+			screen.detailsScrollLeft,
+			screen.detailsScrollTop,
+			screen.detailsScrollWidth,
+			btnH,
+			screen.waypointListFont(),
+			WaypointListIconDropdownState.currentQuickIconSource(screen),
+			source -> WaypointListLabelStyleActions.setQuickIconSource(screen, source),
+			WaypointListIconDropdownState.pinnedBlockIconValues(screen),
+			WaypointListIconDropdownState.currentBlockIconDropdownValue(screen),
+			id -> WaypointListIconDropdownState.blockIconDropdownLabel(screen, id),
+			id -> WaypointIcons.stack(WaypointListIconDropdownState.resolveBlockDropdownIconId(screen, id)),
+			iconId -> WaypointListLabelStyleActions.setQuickBlockIconId(screen, iconId),
+			WaypointListIconDropdownState.pinnedCustomIconValues(screen),
+			WaypointListIconDropdownState.currentCustomIconDropdownValue(screen),
+			WaypointListIconDropdownState::customIconDropdownLabel,
+			filename -> WaypointListLabelStyleActions.setQuickCustomIconFile(screen, filename),
+			() -> WaypointListLabelStyleActions.openQuickIconValuePicker(screen),
+			screen::addWaypointWidget,
+			(widget, column) -> WaypointListDetailsStateController.registerDetailsScrollWidget(screen, widget, column)
+		);
+		screen.iconTypeCaptionWidget = controls.iconTypeCaptionWidget();
+		screen.labelIconTypeDropdown = controls.labelIconTypeDropdown();
+		screen.blockIconCaptionWidget = controls.blockIconCaptionWidget();
+		screen.blockIconDropdown = controls.blockIconDropdown();
+		screen.customIconDropdown = controls.customIconDropdown();
+		screen.initialIconPreviewAnchor = controls.initialIconPreviewAnchor();
+		screen.labelIconValueButton = controls.labelIconValueButton();
+	}
+
+	static void initLabelBehaviorControls(WaypointListScreen screen, int btnH) {
+		WaypointDetailsControlsFactory.LabelBehaviorControls controls = WaypointDetailsControlsFactory.labelBehaviorControls(
+			screen.detailsScrollLeft,
+			screen.detailsScrollTop,
+			screen.detailsScrollWidth,
+			btnH,
+			() -> WaypointListLabelStyleActions.openWaypointLabelCustomize(screen),
+			screen.getCurrentEditLabelType(),
+			screen::setEditLabelType,
+			WaypointListDisplayText.iconLabel(screen.getCurrentEditIconId()),
+			() -> WaypointListLabelStyleActions.toggleIcon(screen),
+			screen::getCurrentEditIconId,
+			() -> WaypointListBlockLabelEditActions.getSelectedIconScale(screen),
+			value -> WaypointListBlockLabelEditActions.setSelectedIconScale(screen, value),
+			value -> WaypointListBlockLabelEditActions.labelScaleOverrideLabel(screen, value),
+			WaypointsClient.getConfig().iconScale,
+			() -> WaypointListBlockLabelEditActions.getCurrentEditShowDistanceEffective(screen),
+			() -> WaypointListBlockLabelEditActions.toggleShowDistance(screen),
+			() -> WaypointListBlockLabelEditActions.getCurrentEditLabelFadeStartEffective(screen),
+			() -> WaypointListBlockLabelEditActions.getCurrentEditLabelFadeEndEffective(screen),
+			(startBlocks, endBlocks) -> WaypointListBlockLabelEditActions.setCurrentEditLabelFadeRange(screen, startBlocks, endBlocks),
+			() -> WaypointListBlockLabelEditActions.labelFadeRangeLabel(screen),
+			() -> WaypointListBlockLabelEditActions.defaultLabelFadeStartForSelected(screen),
+			() -> WaypointListBlockLabelEditActions.defaultLabelFadeEndForSelected(screen),
+			screen::addWaypointWidget,
+			(widget, column) -> WaypointListDetailsStateController.registerDetailsScrollWidget(screen, widget, column)
+		);
+		screen.labelCustomizeButton = controls.labelCustomizeButton();
+		screen.labelTypeDropdown = controls.labelTypeDropdown();
+		screen.iconButton = controls.iconButton();
+		screen.iconScaleSlider = controls.iconScaleSlider();
+		screen.showDistanceRow = controls.showDistanceRow();
+		screen.labelFadeRangeSlider = controls.labelFadeRangeSlider();
+	}
+
+	static void initBlockAndFullWidthControls(WaypointListScreen screen, int btnH) {
+		WaypointDetailsControlsFactory.BlockAndFullControls controls = WaypointDetailsControlsFactory.blockAndFullControls(
+			screen.detailsScrollLeft,
+			screen.detailsScrollTop,
+			screen.detailsScrollWidth,
+			btnH,
+			() -> WaypointListBlockLabelEditActions.isBlockEnabled(screen),
+			() -> WaypointListBlockLabelEditActions.toggleBlockEnabled(screen),
+			() -> WaypointListBlockLabelEditActions.getCurrentEditRenderThroughWallsEffective(screen),
+			() -> WaypointListBlockLabelEditActions.toggleRenderThroughBlocks(screen),
+			() -> WaypointListBlockLabelEditActions.getSelectedOutlineThickness(screen),
+			value -> WaypointListBlockLabelEditActions.setSelectedOutlineThickness(screen, value),
+			value -> WaypointListBlockLabelEditActions.outlineThicknessLabel(screen, value),
+			WaypointsClient.getConfig().outlineThickness,
+			screen.openClumpToggleButton,
+			screen::isCurrentLockEnabled,
+			screen::toggleCurrentLock,
+			(guiGraphics, x, y, size, active) -> WaypointDetailsPanelRenderer.renderLockToggleIcon(guiGraphics, WaypointListScreen.LOCK_ICON_TEX, x, y, size, active),
+			screen.groupCollapseDistanceSlider,
+			screen::addWaypointWidget,
+			(widget, column) -> WaypointListDetailsStateController.registerDetailsScrollWidget(screen, widget, column)
+		);
+		screen.settingsGroupSpacer = controls.settingsGroupSpacer();
+		screen.blockHeaderWidget = controls.blockHeaderWidget();
+		screen.blockToggleRow = controls.blockToggleRow();
+		screen.throughWallsRow = controls.throughWallsRow();
+		screen.outlineThicknessSlider = controls.outlineThicknessSlider();
+		screen.lockedToggleRow = controls.lockedToggleRow();
+	}
+
+	static void restoreSelectionStateAfterInit(
+		WaypointListScreen screen,
+		boolean prevInitialized,
+		String prevSelectedId,
+		String prevName,
+		String prevX,
+		String prevY,
+		String prevZ,
+		float prevHue,
+		float prevSat,
+		float prevVal
+	) {
+		String targetId = null;
+		boolean restoreCreate = false;
+		if (screen.resumeSelectedId != null) {
+			targetId = screen.resumeSelectedId;
+		} else if (screen.resumeCreateMode) {
+			restoreCreate = true;
+		} else if (screen.initialSelectedId != null) {
+			targetId = screen.initialSelectedId;
+		} else if (prevSelectedId != null) {
+			targetId = prevSelectedId;
+		} else if (prevInitialized) {
+			restoreCreate = true;
+		}
+
+		if (targetId != null) {
+			com.wwaypoints.client.Waypoint initial = WaypointsClient.waypointManager.getById(targetId);
+			if (initial != null) {
+				screen.selectWaypoint(initial);
+			} else {
+				restoreCreate = true;
+			}
+		}
+
+		if (restoreCreate) {
+			screen.clearMultiSelection();
+			screen.selected = null;
+			screen.selectedSnapshot = null;
+			screen.dirty = false;
+			screen.suppressFieldUpdates = true;
+			screen.nameField.setValue(prevName != null ? prevName : "");
+			screen.xField.setValue(prevX != null ? prevX : "");
+			screen.yField.setValue(prevY != null ? prevY : "");
+			screen.zField.setValue(prevZ != null ? prevZ : "");
+			screen.suppressFieldUpdates = false;
+			WaypointListColorPickerController.setCurrentHsv(screen, prevHue, prevSat, prevVal, false);
+
+			if (screen.minecraftClient() != null && screen.minecraftClient().player != null
+				&& (prevX == null || prevX.isBlank())
+				&& (prevY == null || prevY.isBlank())
+				&& (prevZ == null || prevZ.isBlank())
+			) {
+				screen.applyCreateCoordHints(WaypointsClient.standingWaypointPos(screen.minecraftClient().player));
+			}
+		} else if (screen.selected == null && !prevInitialized) {
+			if (screen.initialCreatePreset != null) {
+				screen.enterCreateModeFromPreset(screen.initialCreatePreset);
+			} else if (screen.initialCreatePos != null) {
+				screen.enterCreateModeAt(screen.initialCreatePos);
+			} else {
+				screen.enterCreateMode(true);
+			}
+		}
+		screen.resumeCreateMode = false;
+		screen.resumeSelectedId = null;
+
+		screen.updateActionButtons();
+		screen.editUndoCaptured = false;
+		if (!prevInitialized && screen.nameField != null) {
+			screen.setFocused(screen.nameField);
+			screen.nameField.setFocused(true);
+			screen.nameField.setCursorPosition(screen.nameField.getValue().length());
+		}
+	}
+}
+
+
+
+
+
+
+

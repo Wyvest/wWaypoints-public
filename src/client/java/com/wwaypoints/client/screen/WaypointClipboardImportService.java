@@ -6,6 +6,7 @@ import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointClipboard;
 import com.wwaypoints.client.WaypointManager;
+import com.wwaypoints.client.WaypointMenuNavigation;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -23,6 +24,73 @@ final class WaypointClipboardImportService {
 		copyClipboardContainerData(parsed, batch);
 		removeUnsupportedNestedContainers(batch);
 		return batch;
+	}
+
+	static void attachImportedToScope(
+		WaypointManager manager,
+		List<Waypoint> imported,
+		WaypointMenuNavigation.ScopeType scope,
+		String scopeId
+	) {
+		if (manager == null || imported == null || imported.isEmpty()) {
+			return;
+		}
+		String targetGroupId = null;
+		String targetFolderId = null;
+		if (scope == WaypointMenuNavigation.ScopeType.FOLDER) {
+			targetFolderId = scopeId;
+		} else if (scope == WaypointMenuNavigation.ScopeType.GROUP) {
+			targetGroupId = scopeId;
+			targetFolderId = targetGroupId != null ? manager.getFolderIdForWaypoint(targetGroupId) : null;
+		} else if (scope == WaypointMenuNavigation.ScopeType.ITEM && scopeId != null) {
+			targetGroupId = manager.getGroupIdForWaypoint(scopeId);
+			targetFolderId = targetGroupId != null ? manager.getFolderIdForWaypoint(targetGroupId) : manager.getFolderIdForWaypoint(scopeId);
+		}
+		Waypoint targetGroup = targetGroupId != null ? manager.getById(targetGroupId) : null;
+		if (targetGroup != null && targetGroup.getType() != Waypoint.Type.GROUP) {
+			targetGroup = null;
+		}
+		Waypoint targetFolder = targetFolderId != null ? manager.getById(targetFolderId) : null;
+		if (targetFolder != null && targetFolder.getType() != Waypoint.Type.FOLDER) {
+			targetFolder = null;
+		}
+
+		if (targetGroup != null) {
+			for (Waypoint waypoint : imported) {
+				if (waypoint == null) continue;
+				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
+				if (manager.getGroupIdForWaypoint(waypoint.getId()) != null) continue;
+				manager.addMemberToGroup(targetGroup, waypoint);
+			}
+		}
+		if (targetFolder != null) {
+			for (Waypoint waypoint : imported) {
+				if (waypoint == null) continue;
+				if (waypoint.getType() == Waypoint.Type.FOLDER) continue;
+				if (waypoint.getType() != Waypoint.Type.GROUP) {
+					if (manager.getGroupIdForWaypoint(waypoint.getId()) != null) {
+						continue;
+					}
+				}
+				if (manager.getFolderIdForWaypoint(waypoint.getId()) != null) {
+					continue;
+				}
+				manager.addMemberToFolder(targetFolder, waypoint);
+			}
+		}
+	}
+
+	static boolean removePendingCutSources(WaypointManager manager, boolean applyCut, String pendingCutClipboard, java.util.Set<String> pendingCutIds) {
+		if (!applyCut || pendingCutClipboard == null || pendingCutIds == null || pendingCutIds.isEmpty()) {
+			return false;
+		}
+		for (String id : pendingCutIds) {
+			Waypoint toRemove = manager != null ? manager.getById(id) : null;
+			if (toRemove != null) {
+				manager.removeWaypoint(toRemove);
+			}
+		}
+		return true;
 	}
 
 	private static ClipboardImportBatch prepareClipboardImport(WaypointClipboard.Parsed parsed, WaypointManager manager) {

@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointIcons;
+import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.WaypointsClient;
 import net.minecraft.ChatFormatting;
@@ -30,6 +31,29 @@ final class WaypointListRules {
 			}
 		}
 		return sb.toString();
+	}
+
+	static String currentSearchQuery(String value) {
+		return value == null ? "" : value.trim();
+	}
+
+	static boolean searchActive(String value) {
+		return !currentSearchQuery(value).isEmpty();
+	}
+
+	static boolean isCustomSortOrder(ModConfig cfg) {
+		ModConfig.WaypointMenuSortOrder order = cfg != null ? cfg.waypointMenuSortOrder : null;
+		return order == null || order == ModConfig.WaypointMenuSortOrder.CUSTOM;
+	}
+
+	static ModConfig.WaypointMenuSortOrder currentSortOrder(ModConfig cfg) {
+		return cfg != null && cfg.waypointMenuSortOrder != null
+			? cfg.waypointMenuSortOrder
+			: ModConfig.WaypointMenuSortOrder.PROXIMITY;
+	}
+
+	static boolean shouldRefreshAfterNameEdit(ModConfig.WaypointMenuSortOrder sortOrder, String searchValue) {
+		return sortOrder == ModConfig.WaypointMenuSortOrder.ALPHABETICAL || (searchValue != null && !searchValue.isBlank());
 	}
 
 	static boolean textMatchesSearchQuery(String text, String queryLower, String queryNormalized) {

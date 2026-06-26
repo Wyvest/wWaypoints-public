@@ -1,0 +1,196 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointCoordinateClipboardParser;
+import com.wwaypoints.client.WaypointManager;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.core.BlockPos;
+
+final class WaypointClipboardCoordinateActions {
+	private WaypointClipboardCoordinateActions() {
+	}
+
+	static void copySelectedCoords(
+		Minecraft minecraft,
+		Waypoint selected,
+		int multiSelectedCount,
+		Supplier<BlockPos> draftPosition,
+		WaypointManager manager,
+		Consumer<String> showStatusToast
+	) {
+		if (minecraft == null) {
+			return;
+		}
+		if (multiSelectedCount > 1) {
+			return;
+		}
+		BlockPos draft = null;
+		double[] selectedClumpAverage = null;
+		if (selected == null) {
+			draft = draftPosition.get();
+			if (draft == null) {
+				showStatusToast.accept("Enter coordinates first.");
+				return;
+			}
+		} else if (selected.getType() == Waypoint.Type.CLUMP) {
+			selectedClumpAverage = manager.clumpAverage(selected.getId());
+		}
+		String coords = WaypointClipboardActions.coordinateString(selected, draft, selectedClumpAverage);
+		if (coords == null) {
+			return;
+		}
+		try {
+			minecraft.keyboardHandler.setClipboard(coords);
+			showStatusToast.accept("Copied coords.");
+		} catch (Exception e) {
+			showStatusToast.accept("Clipboard copy failed.");
+		}
+	}
+
+	static boolean pasteIntoCreateDraft(
+		Minecraft minecraft,
+		Waypoint selected,
+		EditBox nameField,
+		EditBox xField,
+		EditBox yField,
+		EditBox zField,
+		WaypointManager manager,
+		Consumer<Boolean> setSuppressFieldUpdates,
+		Runnable updateActionButtons,
+		Consumer<String> showStatusToast
+	) {
+		if (minecraft == null || selected != null) {
+			return false;
+		}
+		if (nameField == null || xField == null || yField == null || zField == null) {
+			return false;
+		}
+		if (!nameField.visible || !xField.visible || !yField.visible || !zField.visible) {
+			return false;
+		}
+
+		String text;
+		try {
+			text = minecraft.keyboardHandler.getClipboard();
+		} catch (Exception e) {
+			return false;
+		}
+		WaypointCoordinateClipboardParser.Parsed parsed = WaypointCoordinateClipboardParser.parse(text);
+		if (parsed == null) {
+			return false;
+		}
+		BlockPos newPos = parsed.position();
+		Waypoint occupied = manager.getWaypointAt(newPos);
+		if (occupied != null && occupied.getId() != null) {
+			showStatusToast.accept("That location already has a waypoint.");
+			return true;
+		}
+
+		String nameCandidate = parsed.namePrefix();
+		if (nameCandidate.isEmpty()) {
+			nameCandidate = "Pasted Waypoint";
+		}
+
+		setSuppressFieldUpdates.accept(true);
+		nameField.setValue(nameCandidate);
+		xField.setValue(Integer.toString(newPos.getX()));
+		yField.setValue(Integer.toString(newPos.getY()));
+		zField.setValue(Integer.toString(newPos.getZ()));
+		setSuppressFieldUpdates.accept(false);
+
+		updateActionButtons.run();
+		showStatusToast.accept("Pasted coords.");
+		return true;
+	}
+
+	static boolean pasteIntoSelectedNormal(
+		Minecraft minecraft,
+		Waypoint selected,
+		int multiSelectedCount,
+		BooleanSupplier isSelectedLockedIncludingContainers,
+		Supplier<String> lockedEditTooltip,
+		EditBox nameField,
+		EditBox xField,
+		EditBox yField,
+		EditBox zField,
+		WaypointManager manager,
+		Runnable pushUndoStateForEdit,
+		Runnable markDirty,
+		Consumer<Boolean> setSuppressFieldUpdates,
+		Runnable updateActionButtons,
+		Runnable rebuildList,
+		Consumer<String> showStatusToast
+	) {
+		if (minecraft == null || selected == null) {
+			return false;
+		}
+		if (selected.getType() != Waypoint.Type.NORMAL) {
+			return false;
+		}
+		if (multiSelectedCount > 1) {
+			return false;
+		}
+		if (isSelectedLockedIncludingContainers.getAsBoolean()) {
+			showStatusToast.accept(lockedEditTooltip.get());
+			return true;
+		}
+
+		String text;
+		try {
+			text = minecraft.keyboardHandler.getClipboard();
+		} catch (Exception e) {
+			return false;
+		}
+		WaypointCoordinateClipboardParser.Parsed parsed = WaypointCoordinateClipboardParser.parse(text);
+		if (parsed == null) {
+			return false;
+		}
+		BlockPos newPos = parsed.position();
+		Waypoint occupied = manager.getWaypointAt(newPos);
+		if (occupied != null && occupied.getId() != null && !occupied.getId().equals(selected.getId())) {
+			showStatusToast.accept("That location already has a waypoint.");
+			return true;
+		}
+
+		String nameCandidate = parsed.namePrefix();
+		String priorName = selected.getName() != null ? selected.getName().trim() : "";
+		boolean changeName = !nameCandidate.isEmpty() && !nameCandidate.equals(priorName);
+		boolean changePos = !newPos.equals(selected.getPosition());
+
+		if (changeName || changePos) {
+			pushUndoStateForEdit.run();
+			if (changeName) {
+				selected.setName(nameCandidate);
+			}
+			if (changePos) {
+				selected.setPosition(newPos);
+			}
+			markDirty.run();
+		}
+
+		setSuppressFieldUpdates.accept(true);
+		if (changeName && nameField != null) {
+			nameField.setValue(nameCandidate);
+		}
+		if (xField != null) xField.setValue(Integer.toString(newPos.getX()));
+		if (yField != null) yField.setValue(Integer.toString(newPos.getY()));
+		if (zField != null) zField.setValue(Integer.toString(newPos.getZ()));
+		setSuppressFieldUpdates.accept(false);
+
+		updateActionButtons.run();
+		rebuildList.run();
+		showStatusToast.accept("Pasted coords.");
+		return true;
+	}
+}
+
+
+
+
+
+
+

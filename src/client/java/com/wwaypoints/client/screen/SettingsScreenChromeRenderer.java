@@ -1,0 +1,154 @@
+package com.wwaypoints.client.screen;
+
+import java.util.List;
+import java.util.Map;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.network.chat.Component;
+
+final class SettingsScreenChromeRenderer {
+	private SettingsScreenChromeRenderer() {
+	}
+
+	static void renderFocusOutlines(GuiGraphics guiGraphics, List<? extends GuiEventListener> children, AbstractWidget settingsSearchBox, int mouseX, int mouseY) {
+		if (guiGraphics == null || children == null) {
+			return;
+		}
+		for (GuiEventListener child : children) {
+			if (child instanceof AbstractWidget widget
+				&& widget != settingsSearchBox
+				&& !(widget instanceof AbstractSliderButton)
+				&& !(widget instanceof UiRangeSlider)
+				&& widget.visible
+				&& widget.active) {
+				boolean hovered = widget.isMouseOver(mouseX, mouseY);
+				if (hovered || widget.isFocused()) {
+					UiRenderUtil.renderCleanOutline(
+						guiGraphics,
+						widget.getX() - 1,
+						widget.getY() - 1,
+						widget.getWidth() + 2,
+						widget.getHeight() + 2,
+						-2142463233
+					);
+				}
+			}
+		}
+	}
+
+	static void renderTooltips(
+		GuiGraphics guiGraphics,
+		Font font,
+		List<Component> floatingTooltip,
+		UiTooltips tooltips,
+		int hoverMouseX,
+		int hoverMouseY,
+		int tooltipMouseX,
+		int tooltipMouseY
+	) {
+		if (floatingTooltip != null && !floatingTooltip.isEmpty()) {
+			guiGraphics.setComponentTooltipForNextFrame(font, floatingTooltip, tooltipMouseX, tooltipMouseY);
+		} else {
+			tooltips.renderRegistered(guiGraphics, font, hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
+		}
+	}
+
+	static void renderHeaders(
+		GuiGraphics guiGraphics,
+		Font font,
+		List<SettingsHeader> headers,
+		int contentScroll,
+		int contentTop,
+		int contentBottom,
+		int panelLeft,
+		int panelRight,
+		boolean pageUsesCards
+	) {
+		for (SettingsHeader header : headers) {
+			int yy = header.y - contentScroll;
+			if (yy >= contentTop && yy <= contentBottom) {
+				Component text = header.targetPage() != null
+					? Component.literal(header.text).withStyle(ChatFormatting.UNDERLINE)
+					: Component.literal(header.text);
+				guiGraphics.drawString(font, text, panelLeft + 14, yy, header.color(), false);
+				if (pageUsesCards) {
+					int sepY = yy + 11;
+					if (sepY >= contentTop && sepY <= contentBottom) {
+						guiGraphics.fill(panelLeft + 16, sepY, panelRight - 16, sepY + 1, 822083583);
+					}
+				}
+			}
+		}
+	}
+
+	static void renderStatus(GuiGraphics guiGraphics, Font font, Component statusMessage, long statusUntilMs, int width, int height) {
+		if (statusMessage != null && System.currentTimeMillis() < statusUntilMs) {
+			guiGraphics.drawCenteredString(font, statusMessage, width / 2, height - 72, -1);
+		}
+	}
+
+	static void renderDetachedStylistShell(
+		GuiGraphics guiGraphics,
+		Font font,
+		List<? extends GuiEventListener> children,
+		Map<AbstractWidget, Integer> contentBaseY,
+		int panelLeft,
+		int panelTop,
+		int panelRight,
+		int panelBottom,
+		int panelWidth,
+		int contentTop,
+		int contentBottom,
+		int mouseX,
+		int mouseY,
+		float delta,
+		Runnable applyContentScroll,
+		Runnable renderContentPanels,
+		Runnable renderRowTexts,
+		Runnable renderContextMenu
+	) {
+		int panelX0 = panelLeft - 6;
+		int panelX1 = panelRight + 6;
+		int y0 = panelTop - 6;
+		int y1 = panelBottom;
+		guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
+		guiGraphics.renderOutline(panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
+		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
+		guiGraphics.drawCenteredString(font, Component.literal("Label Editor"), panelLeft + panelWidth / 2, panelTop + 2, -1381654);
+
+		for (GuiEventListener child : children) {
+			if (!(child instanceof AbstractWidget w && contentBaseY.containsKey(w)) && child instanceof Renderable r) {
+				r.render(guiGraphics, mouseX, mouseY, delta);
+			}
+		}
+
+		applyContentScroll.run();
+		guiGraphics.enableScissor(
+			SettingsContentLayout.scFloor(panelX0),
+			SettingsContentLayout.scFloor(contentTop),
+			SettingsContentLayout.scCeil(panelX1),
+			SettingsContentLayout.scCeil(contentBottom)
+		);
+		renderContentPanels.run();
+		renderRowTexts.run();
+		for (GuiEventListener child : children) {
+			if (child instanceof AbstractWidget w && contentBaseY.containsKey(w) && child instanceof Renderable r) {
+				r.render(guiGraphics, mouseX, mouseY, delta);
+			}
+		}
+		guiGraphics.disableScissor();
+		renderContextMenu.run();
+	}
+}
+
+
+
+
+
+
+

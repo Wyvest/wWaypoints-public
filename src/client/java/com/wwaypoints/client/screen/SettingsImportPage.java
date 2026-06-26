@@ -1,0 +1,50 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.importers.xaero.XaeroImportScreen;
+import net.minecraft.network.chat.Component;
+
+final class SettingsImportPage {
+	private SettingsImportPage() {
+	}
+
+	static void build(SettingsScreen screen, int startY, int btnH, int rowGap, boolean searchIndexingMode, int importSubTab) {
+		int y = startY;
+		boolean showWaypoints = searchIndexingMode || importSubTab == 0;
+		boolean showSettings = searchIndexingMode || importSubTab == 1;
+		if (showWaypoints) {
+			y = SettingsContentRows.addHeader(screen, startY, "Waypoints");
+			UiButton wwaypointsIo = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> screen.openChildScreen(new ImportExportScreen(screen)));
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import / Export wWaypoints", "Import/export your wWaypoints data to .wwaypoint files or clipboard.", wwaypointsIo);
+			screen.putTip(wwaypointsIo, "Exports current world or all worlds.", "Imports from clipboard or file.");
+			UiButton otherWorld = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> screen.openChildScreen(new ImportFromWorldScreen(screen)));
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import From Another World", "Import waypoints from a different world/server into the current one.", otherWorld);
+			UiButton xaeroImport = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> screen.openChildScreen(new XaeroImportScreen(screen)));
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import from Xaero's Minimap", "Imports Xaero minimap waypoints (xaero/minimap or mods/XaeroWaypoints).", xaeroImport);
+			screen.putTip(xaeroImport, "Read-only: does not modify Xaero files.");
+		}
+
+		if (showSettings) {
+			if (showWaypoints) {
+				y += 10;
+			}
+
+			y = SettingsContentRows.addHeader(screen, y, "Settings");
+			UiButton exportSettings = new UiButton(0, 0, 10, btnH, Component.literal("Save"), screen::exportConfigToFile);
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Export settings", "Saves settings, defaults, pinned icons, and Waypoint Presets to a .wsettings file.", exportSettings);
+			UiButton importSettings = new UiButton(0, 0, 10, btnH, Component.literal("Open"), screen::importConfigFromFile);
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import settings", "Loads settings, defaults, pinned icons, and Waypoint Presets from a .wsettings file.", importSettings);
+			y += 6;
+			y = SettingsContentRows.addHeader(screen, y, "Reset");
+			UiButton resetAllBtn = new UiButton(0, 0, 10, btnH, Component.literal("Reset All"), screen::confirmResetAllSettings);
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Reset All Settings", "Resets all wWaypoints settings to defaults.", resetAllBtn);
+			screen.putTip(resetAllBtn, "Resets all wWaypoints settings to defaults.");
+		}
+	}
+}
+
+
+
+
+
+
+

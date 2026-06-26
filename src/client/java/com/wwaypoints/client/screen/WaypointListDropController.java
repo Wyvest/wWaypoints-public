@@ -1,0 +1,398 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.Waypoint;
+import java.util.List;
+import net.minecraft.client.input.MouseButtonEvent;
+
+final class WaypointListDropController {
+	private WaypointListDropController() {
+	}
+
+	static DropTarget resolveFolderReorderTarget(WaypointListScreen screen, double mouseY) {
+		return WaypointListHitGeometry.folderReorderTarget(mouseY, screen.listEntries, screen::rowTopForIndex, screen.listRowHeight);
+	}
+
+	static DropTarget resolveDropTarget(WaypointListScreen screen, double mouseX, double mouseY) {
+		if (screen.listEntries.isEmpty()) {
+			return null;
+		}
+		if (screen.draggingActive && screen.dragSelectionHasFolder && screen.isRootScope()) {
+			int topZone = screen.folderTopDropZonePx();
+			if (!WaypointListHitGeometry.listContainsWithExtraTop(mouseX, mouseY, screen.listLeft, screen.listTop, screen.listWidth, screen.listHeight, topZone)) {
+				return null;
+			}
+			DropTarget folderTarget = resolveFolderReorderTarget(screen, mouseY);
+			if (folderTarget != null) {
+				return folderTarget;
+			}
+		}
+		if (!screen.isMouseOverList(mouseX, mouseY)) {
+			return null;
+		}
+		List<Integer> folderIndices = (screen.draggingActive && screen.isRootScope() && !screen.dragSelectionHasFolder)
+			? screen.folderIndicesInList()
+			: List.of();
+		ListEntry entry = screen.entryAt(mouseX, mouseY);
+		if (entry == null && screen.draggingActive && screen.isRootScope() && !screen.dragSelectionHasFolder) {
+			if (screen.isMouseInFolderSection(mouseY, folderIndices)) {
+				DropTarget snapTarget = screen.resolveNearestFolderDropTarget(mouseY, folderIndices);
+				if (snapTarget != null) {
+					return snapTarget;
+				}
+			}
+		}
+		if (entry != null) {
+			int targetIndex = screen.listEntries.indexOf(entry);
+			int rowY = screen.rowTopForIndex(targetIndex);
+			boolean dropAfter = mouseY > rowY + (screen.listRowHeight / 2.0);
+			return new DropTarget(entry, dropAfter);
+		}
+		// If you're dragging into the empty area below the last row, treat it as a "drop to blank space"
+		// (handled as a root-level drop), instead of snapping to the last entry (which can keep it in a folder/group).
+		int lastIdx = screen.listEntries.size() - 1;
+		if (lastIdx >= 0) {
+			int lastRowTop = screen.rowTopForIndex(lastIdx);
+			int lastRowBottom = lastRowTop + screen.listRowHeight;
+			if (mouseY > lastRowBottom) {
+				return null;
+			}
+		}
+		double relative = mouseY - screen.listTop + screen.listScroll;
+		int index = (int) Math.floor(relative / screen.listSpacing);
+		if (index < 0) {
+			return new DropTarget(screen.listEntries.getFirst(), false);
+		}
+		if (index >= screen.listEntries.size()) {
+			return new DropTarget(screen.listEntries.getLast(), true);
+		}
+		int rowY = screen.rowTopForIndex(index);
+		boolean dropAfter = mouseY > rowY + (screen.listRowHeight / 2.0);
+		return new DropTarget(screen.listEntries.get(index), dropAfter);
+	}
+
+	static DropTarget resolveContainerBlockDropTarget(WaypointListScreen screen, ListEntry containerEntry, double mouseY) {
+		return WaypointListHitGeometry.containerBlockDropTarget(containerEntry, mouseY, screen.listEntries, screen.layoutRowTops, screen::rowTopForIndex, screen.listRowHeight);
+	}
+
+	static ResolvedDropTarget computeDropTarget(WaypointListScreen screen, double mouseX, double mouseY, boolean multiDragging) {
+		DropTarget dropTarget = resolveDropTarget(screen, mouseX, mouseY);
+		if (multiDragging && dropTarget != null && dropTarget.entry != null && dropTarget.entry.waypoint != null) {
+			if (screen.dragSelectionIds.contains(dropTarget.entry.waypoint.getId())) {
+				dropTarget = null;
+			}
+		}
+		ListEntry hoveredContainer = resolveHoveredContainerEntry(screen, mouseY);
+		boolean customSort = screen.isCustomSortOrder();
+		boolean inMoveIntoZone = hoveredContainer != null
+			&& (!customSort || isMouseInContainerMoveIntoZone(screen, hoveredContainer, mouseX));
+
+		DragIntentState dragState = dropTarget != null
+			? resolveDragIntent(screen, dropTarget, mouseX, mouseY, multiDragging)
+			: new DragIntentState(DragIntent.NONE, null, false, null, 0);
+		DragIntentState containerState = hoveredContainer != null
+			? resolveContainerHoverIntent(screen, hoveredContainer, mouseX, mouseY, multiDragging)
+			: new DragIntentState(DragIntent.NONE, null, false, null, 0);
+
+		boolean invalid = dragState.intent == DragIntent.INVALID || containerState.intent == DragIntent.INVALID;
+		boolean greenActive = !invalid && inMoveIntoZone && containerState.intent == DragIntent.DROP_INTO;
+		if (customSort && hoveredContainer != null && !greenActive) {
+			DropTarget blockTarget = resolveContainerBlockDropTarget(screen, hoveredContainer, mouseY);
+			if (blockTarget != null && (dropTarget == null
+				|| blockTarget.entry != dropTarget.entry
+				|| blockTarget.dropAfter != dropTarget.dropAfter)) {
+				dropTarget = blockTarget;
+				dragState = resolveDragIntent(screen, dropTarget, mouseX, mouseY, multiDragging);
+				invalid = dragState.intent == DragIntent.INVALID || containerState.intent == DragIntent.INVALID;
+				greenActive = !invalid && inMoveIntoZone && containerState.intent == DragIntent.DROP_INTO;
+			}
+		}
+		DropMode mode;
+		String invalidReason = containerState.invalidReason != null ? containerState.invalidReason : dragState.invalidReason;
+		if (invalid) {
+			mode = DropMode.INVALID;
+		} else if (greenActive) {
+			mode = DropMode.MOVE_INTO;
+		} else if (dragState.intent == DragIntent.REORDER) {
+			mode = DropMode.REORDER;
+		} else {
+			mode = DropMode.NONE;
+		}
+
+		return new ResolvedDropTarget(mode, dragState.target, dragState.rowY, hoveredContainer, invalidReason, greenActive);
+	}
+
+	static DragIntentState resolveDragIntent(WaypointListScreen screen, DropTarget dropTarget, double mouseX, double mouseY, boolean multiDragging) {
+		if (dropTarget == null || dropTarget.entry == null || dropTarget.entry.waypoint == null) {
+			return new DragIntentState(DragIntent.NONE, dropTarget, false, null, 0);
+		}
+		if (screen.draggingEntry == null || screen.draggingEntry.waypoint == null) {
+			return new DragIntentState(DragIntent.NONE, dropTarget, false, null, 0);
+		}
+		if (screen.draggingEntry.waypoint.getId().equals(dropTarget.entry.waypoint.getId())) {
+			return new DragIntentState(DragIntent.NONE, dropTarget, false, null, 0);
+		}
+		int targetIndex = screen.listEntries.indexOf(dropTarget.entry);
+		int rowY = targetIndex >= 0 ? screen.rowTopForIndex(targetIndex) : (int) Math.round(mouseY - screen.listRowHeight / 2.0);
+		boolean headerTarget = dropTarget.entry.folderHeader || dropTarget.entry.groupHeader;
+		boolean wantsMoveInto = headerTarget;
+		if (headerTarget && screen.isCustomSortOrder()) {
+			wantsMoveInto = isMouseInContainerMoveIntoZone(screen, dropTarget.entry, mouseX);
+		}
+		if (screen.dragSelectionHasFolder && dropTarget.entry.folderHeader && dropTarget.dropAfter && targetIndex >= 0) {
+			int baseIndent = dropTarget.entry.indent;
+			int endIndex = targetIndex;
+			for (int i = targetIndex + 1; i < screen.listEntries.size(); i++) {
+				ListEntry entry = screen.listEntries.get(i);
+				if (entry == null || entry.indent <= baseIndent) {
+					break;
+				}
+				endIndex = i;
+			}
+			rowY = screen.rowTopForIndex(endIndex);
+		}
+		if (screen.dragSelectionInvalid) {
+			return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Not allowed.", rowY);
+		}
+		if (screen.dragSelectionHasFolder) {
+			if (dropTarget.entry.waypoint.getType() != Waypoint.Type.FOLDER) {
+				return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Folders only reorder with folders.", rowY);
+			}
+			wantsMoveInto = false;
+		}
+		if (dropTarget.entry.groupId != null && (screen.dragSelectionHasGroup || screen.dragSelectionHasFolder)) {
+			return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Groups cannot contain groups.", rowY);
+		}
+		if (!screen.dragSelectionHasFolder && dropTarget.entry.folderHeader && screen.isRootScope()) {
+			if (screen.isMouseInFolderSection(mouseY, screen.folderIndicesInList())) {
+				wantsMoveInto = true;
+			} else if (!wantsMoveInto) {
+				return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Drop into the folder to move.", rowY);
+			}
+		}
+		boolean moveIntoAllowed = wantsMoveInto && isMoveIntoAllowed(screen, dropTarget.entry, screen.draggingEntry.waypoint);
+		boolean moveInto = wantsMoveInto && moveIntoAllowed;
+		String invalidReason = dragDropInvalidReason(screen, dropTarget.entry, multiDragging);
+		DragIntent intent = invalidReason != null ? DragIntent.INVALID : DragIntent.REORDER;
+		if (moveInto && invalidReason == null) {
+			intent = DragIntent.DROP_INTO;
+		}
+		return new DragIntentState(intent, dropTarget, moveInto, invalidReason, rowY);
+	}
+
+	static boolean isMoveIntoAllowed(WaypointListScreen screen, ListEntry target, Waypoint dragged) {
+		return WaypointListDragRules.moveIntoAllowed(
+			target,
+			dragged,
+			screen.dragSelectionInvalid,
+			screen.dragSelectionIds.size() > 1,
+			screen.dragSelectionHasLeaf,
+			screen.dragSelectionHasGroup,
+			screen.dragSelectionHasFolder
+		);
+	}
+
+	static String dragDropInvalidReason(WaypointListScreen screen, ListEntry dropTargetEntry, boolean multiDragging) {
+		return WaypointListDragRules.invalidDropReason(
+			screen.dragSelectionInvalid,
+			screen.dragSelectionHasFolder,
+			dropTargetEntry,
+			screen.draggingEntry,
+			multiDragging,
+			multiDragging ? screen.getMultiDragEntriesInListOrder() : List.of(),
+			screen::isDeathsFolderId
+		);
+	}
+
+	static void registerDropSuccess(WaypointListScreen screen, DragIntentState dragState, boolean multiDragging) {
+		screen.lastDropSuccessAtMs = System.currentTimeMillis();
+		screen.lastDropSuccessIds.clear();
+		screen.lastDropSuccessIds.addAll(WaypointListDropFeedbackModel.successIds(dragState, multiDragging, screen.dragSelectionOrderedIds, screen.draggingEntry));
+	}
+
+	static void registerDropRejected(WaypointListScreen screen, boolean multiDragging) {
+		screen.lastDropRejectedAtMs = System.currentTimeMillis();
+		screen.lastDropRejectedIds.clear();
+		screen.lastDropRejectedIds.addAll(WaypointListDropFeedbackModel.rejectedIds(multiDragging, screen.dragSelectionOrderedIds, screen.draggingEntry));
+	}
+
+	static boolean isDragOutOfContainer(WaypointListScreen screen, double mouseX, int indent, boolean inContainer) {
+		return WaypointListRules.isDragOutOfContainer(mouseX, screen.listLeft, screen.listInnerPadding, indent, inContainer);
+	}
+
+	static boolean isMouseInContainerMoveIntoZone(WaypointListScreen screen, ListEntry entry, double mouseX) {
+		return WaypointListHitGeometry.containerMoveIntoZone(entry, mouseX, screen.listLeft, screen.listInnerPadding);
+	}
+
+	static ListEntry resolveHoveredContainerEntry(WaypointListScreen screen, double mouseY) {
+		return WaypointListHitGeometry.hoveredContainerEntry(
+			mouseY,
+			screen.listEntries,
+			screen.layoutRowTops,
+			screen.layoutRowClipTops,
+			screen.layoutRowClipBottoms,
+			screen.listTop,
+			screen.listHeight,
+			screen.listRowHeight
+		);
+	}
+
+	static DragIntentState resolveContainerHoverIntent(WaypointListScreen screen, ListEntry containerEntry, double mouseX, double mouseY, boolean multiDragging) {
+		if (containerEntry == null || containerEntry.waypoint == null) {
+			return new DragIntentState(DragIntent.NONE, null, false, null, 0);
+		}
+		if (!containerEntry.folderHeader && !containerEntry.groupHeader) {
+			return new DragIntentState(DragIntent.NONE, null, false, null, 0);
+		}
+		String invalidReason = dragDropInvalidReason(screen, containerEntry, multiDragging);
+		boolean customSort = screen.isCustomSortOrder();
+		if (customSort && !isMouseInContainerMoveIntoZone(screen, containerEntry, mouseX) && !screen.dragSelectionInvalid && invalidReason == null) {
+			return new DragIntentState(DragIntent.NONE, null, false, null, 0);
+		}
+		DropTarget target = new DropTarget(containerEntry, false);
+		Waypoint dragged = screen.draggingEntry != null ? screen.draggingEntry.waypoint : null;
+		boolean moveIntoAllowed = isMoveIntoAllowed(screen, containerEntry, dragged);
+		int index = screen.listEntries.indexOf(containerEntry);
+		int rowY = index >= 0 ? screen.rowTopForIndex(index) : (int) Math.round(mouseY - screen.listRowHeight / 2.0);
+		if (invalidReason != null || !moveIntoAllowed) {
+			String reason = invalidReason != null ? invalidReason : "Not allowed.";
+			return new DragIntentState(DragIntent.INVALID, target, false, reason, rowY);
+		}
+		return new DragIntentState(DragIntent.DROP_INTO, target, true, null, rowY);
+	}
+
+	static DragIntentState dragIntentState(ResolvedDropTarget resolved) {
+		DropTarget target = resolved != null ? resolved.target : null;
+		boolean moveInto = resolved != null && resolved.greenActive;
+		DropMode mode = moveInto ? DropMode.MOVE_INTO : (resolved != null ? resolved.mode : DropMode.NONE);
+		DragIntent intent = switch (mode) {
+			case MOVE_INTO -> DragIntent.DROP_INTO;
+			case REORDER -> DragIntent.REORDER;
+			case INVALID -> DragIntent.INVALID;
+			default -> DragIntent.NONE;
+		};
+		return new DragIntentState(
+			intent,
+			target,
+			mode == DropMode.MOVE_INTO,
+			resolved != null ? resolved.invalidReason : null,
+			resolved != null ? resolved.rowY : 0
+		);
+	}
+
+	static boolean applyResolvedListDrop(
+		WaypointListScreen screen,
+		MouseButtonEvent event,
+		ResolvedDropTarget resolved,
+		DragIntentState dragState,
+		boolean multiDragging
+	) {
+		DropTarget target = resolved != null ? resolved.target : null;
+		if (target != null) {
+			warnForReorderIfNeeded(screen, dragState);
+			return dragState.intent != DragIntent.INVALID && dragState.intent != DragIntent.NONE
+				&& screen.handleDropMulti(screen.draggingEntry, target.entry, target.dropAfter, event.x(), event.y(), resolved.greenActive);
+		}
+		if (screen.isRootScope() && screen.isEmptyListSpaceDrop(event.x(), event.y())
+			&& (screen.dragSelectionGroupId != null || screen.dragSelectionFolderId != null)) {
+			boolean changed = screen.moveDragSelectionToRootFromContainer();
+			if (!changed) {
+				registerDropRejected(screen, multiDragging);
+			}
+			return changed;
+		}
+		if (screen.isContainerScope() && screen.isEmptyListSpaceDrop(event.x(), event.y())) {
+			return applyEmptyContainerDrop(screen, event, multiDragging);
+		}
+		if (screen.isContainerScope() && !screen.isMouseOverList(event.x(), event.y())) {
+			return false;
+		}
+		return applyOutsideListDrop(screen, multiDragging);
+	}
+
+	static boolean applyEmptyContainerDrop(WaypointListScreen screen, MouseButtonEvent event, boolean multiDragging) {
+		if (!screen.isCustomSortOrder()) {
+			return false;
+		}
+		DropTarget target = screen.resolveEmptySpaceDropTargetForDrag();
+		if (target == null) {
+			return false;
+		}
+		DragIntentState state = resolveDragIntent(screen, target, event.x(), event.y(), multiDragging);
+		warnForReorderIfNeeded(screen, state);
+		if (state.intent == DragIntent.INVALID || state.intent == DragIntent.NONE) {
+			return false;
+		}
+		double safeX = screen.listLeft + screen.listInnerPadding + (screen.dragSelectionMinIndent * 14) + 8;
+		return screen.handleDropMulti(screen.draggingEntry, target.entry, target.dropAfter, safeX, event.y(), state.intent == DragIntent.DROP_INTO);
+	}
+
+	static boolean applyOutsideListDrop(WaypointListScreen screen, boolean multiDragging) {
+		DropTarget target = screen.resolveEmptySpaceDropTargetForDrag();
+		if (target == null) {
+			return false;
+		}
+		DragIntentState state = resolveDragIntent(screen, target, 0.0, screen.listTop + screen.listHeight, multiDragging);
+		warnForReorderIfNeeded(screen, state);
+		return state.intent != DragIntent.INVALID && state.intent != DragIntent.NONE
+			&& screen.handleDropMulti(screen.draggingEntry, target.entry, target.dropAfter, 0.0, screen.listTop + screen.listHeight, state.intent == DragIntent.DROP_INTO);
+	}
+
+	static void warnForReorderIfNeeded(WaypointListScreen screen, DragIntentState state) {
+		if (state.intent == DragIntent.REORDER && !screen.dragSelectionHasFolder) {
+			screen.warnSortOverrideIfNeeded();
+		}
+	}
+
+	static boolean finishListDrag(WaypointListScreen screen, MouseButtonEvent event) {
+		boolean returnImmediately = false;
+		if (screen.draggingActive) {
+			returnImmediately = completeActiveListDrag(screen, event);
+			screen.restoreDragCollapsedContainers();
+		}
+		screen.draggingEntry = null;
+		screen.draggingActive = false;
+		screen.clearDragSelection();
+		screen.dragSortWarningShown = false;
+		return returnImmediately;
+	}
+
+	static boolean completeActiveListDrag(WaypointListScreen screen, MouseButtonEvent event) {
+		boolean multiDragging = screen.dragSelectionIds.size() > 1;
+		if (screen.isDragEligibleForDimensionDrop() && screen.isDragOverDimensionButton(event.x(), event.y())) {
+			DimensionOption target = WaypointDimensionCopyService.dragDropConvertTarget(screen.menuDimension);
+			if (target != null) {
+				screen.copyWaypointToConvertedDimensionAndNavigate(screen.draggingEntry.waypoint, target);
+			}
+			return true;
+		}
+		if (screen.isBackDropTarget(event.x(), event.y())) {
+			boolean changed = WaypointListDragMoveOutActions.moveDragSelectionToParent(screen);
+			if (changed) {
+				registerDropSuccess(screen, null, multiDragging);
+				screen.goBackNavigation();
+			} else {
+				registerDropRejected(screen, multiDragging);
+			}
+			return true;
+		}
+		screen.ensureLayoutCache();
+		ResolvedDropTarget resolved = screen.currentDropTarget != null
+			? screen.currentDropTarget
+			: computeDropTarget(screen, event.x(), event.y(), multiDragging);
+		DragIntentState dragState = dragIntentState(resolved);
+		boolean changed = applyResolvedListDrop(screen, event, resolved, dragState, multiDragging);
+		if (changed) {
+			registerDropSuccess(screen, dragState, multiDragging);
+		} else if (dragState.intent == DragIntent.INVALID) {
+			registerDropRejected(screen, multiDragging);
+		}
+		return false;
+	}
+}
+
+
+
+
+
+
+

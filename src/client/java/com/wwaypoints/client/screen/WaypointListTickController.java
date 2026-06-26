@@ -1,0 +1,81 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.WaypointsClient;
+
+final class WaypointListTickController {
+	private WaypointListTickController() {
+	}
+
+	static void tick(WaypointListScreen screen, long now) {
+		WaypointListDeleteActions.commitDue(screen, now);
+		if (screen.refreshRequested) {
+			screen.refreshRequested = false;
+			screen.applySearchFilter();
+			screen.rebuildList();
+			screen.updateActionButtons();
+		}
+		if (screen.foldAnimationRebuildPending) {
+			screen.foldAnimationRebuildPending = false;
+			screen.rebuildList();
+			screen.updateActionButtons();
+		}
+		maybeAutoSave(screen);
+		refreshCreateCoordHintsFromPlayer(screen);
+		maybeRefreshLiveList(screen, now);
+	}
+
+	static void persistUndoHistoryForCurrentContext(WaypointListScreen screen) {
+		WaypointUndoHistoryStore.persistCurrent(screen.undoStack, screen.redoStack);
+	}
+
+	private static void maybeRefreshLiveList(WaypointListScreen screen, long now) {
+		if (!WaypointListLiveHash.isCheckDue(now, screen.nextLiveRefreshCheckAtMs)) {
+			return;
+		}
+		screen.nextLiveRefreshCheckAtMs = WaypointListLiveHash.nextCheckAt(now);
+		WaypointListLiveHash.RefreshDecision decision = WaypointListLiveHash.evaluateChecked(
+			screen.liveRefreshHash,
+			() -> WaypointListLiveHash.compute(WaypointsClient.waypointManager)
+		);
+		screen.liveRefreshHash = decision.liveRefreshHash();
+		if (!decision.refreshNeeded()) {
+			return;
+		}
+		if (screen.dirty || screen.draggingActive || screen.contextMenuOpen) {
+			screen.refreshRequested = true;
+			return;
+		}
+		screen.applySearchFilter();
+		screen.rebuildList();
+		screen.updateActionButtons();
+	}
+
+	private static void refreshCreateCoordHintsFromPlayer(WaypointListScreen screen) {
+		if (screen.selected != null || !screen.createHintsActive) {
+			return;
+		}
+		if (screen.client() == null || screen.client().player == null) {
+			return;
+		}
+		screen.applyCreateCoordHints(WaypointsClient.standingWaypointPos(screen.client().player));
+	}
+
+	private static void maybeAutoSave(WaypointListScreen screen) {
+		if (!screen.dirty || screen.currentEditAnchor() == null) {
+			return;
+		}
+		if (System.currentTimeMillis() - screen.lastDirtyAtMs < 250) {
+			return;
+		}
+		WaypointsClient.saveWaypoints();
+		screen.dirty = false;
+		screen.updateActionButtons();
+	}
+}
+
+
+
+
+
+
+

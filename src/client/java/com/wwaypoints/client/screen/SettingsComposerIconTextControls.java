@@ -1,0 +1,120 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.WaypointIcons;
+import com.wwaypoints.client.label.compose.ElementStyle;
+import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import java.util.List;
+import net.minecraft.network.chat.Component;
+
+final class SettingsComposerIconTextControls {
+	private SettingsComposerIconTextControls() {
+	}
+
+	static int add(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		ModConfig cfg,
+		LabelComposition comp,
+		IconElement icon,
+		ElementStyle style
+	) {
+		y += 6;
+		y = screen.composerAddSectionHeader(y, "Text");
+		y = screen.composerAddControlRow(
+			y,
+			rowH,
+			rowGap,
+			"Icon source",
+			null,
+			new UiDropdown<>(
+				0,
+				0,
+				10,
+				rowH,
+				List.of(IconElement.Source.FIRST_LETTER, IconElement.Source.BLOCK, IconElement.Source.CUSTOM),
+				icon.source,
+				v -> switch (v) {
+					case BLOCK -> "Block";
+					case CUSTOM -> "Custom";
+					default -> "Initial";
+				},
+				v -> {
+					IconElement.Source next = v != null ? v : IconElement.Source.FIRST_LETTER;
+					boolean wasBlock = icon.source == IconElement.Source.BLOCK;
+					icon.source = next;
+					if (next == IconElement.Source.BLOCK && (!wasBlock || WaypointIcons.isDefaultBlockIcon(icon.iconId))) {
+						icon.iconId = WaypointIcons.DEFAULT_BLOCK_ICON_ID;
+					}
+					SettingsComposerChangeCoordinator.save(screen, cfg, comp);
+					screen.init();
+				}
+			)
+		);
+		if (icon.source == IconElement.Source.BLOCK) {
+			UiIconButton iconPicker = new UiIconButton(
+				0,
+				0,
+				10,
+				rowH,
+				() -> {
+					String current = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID;
+					screen.openSettingsScreen(new IconPickerScreen(screen, id -> {
+						icon.iconId = id;
+						SettingsComposerChangeCoordinator.save(screen, cfg, comp);
+					}, false, current));
+				},
+				() -> icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID,
+				() -> Component.literal(WaypointIcons.displayName(icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID))
+			);
+			y = screen.composerAddControlRow(y, rowH, rowGap, "Block icon", null, iconPicker);
+		} else if (icon.source == IconElement.Source.CUSTOM) {
+			UiButton customPicker = new UiButton(
+				0,
+				0,
+				10,
+				rowH,
+				Component.literal(icon.customIconFile != null && !icon.customIconFile.isBlank() ? icon.customIconFile : "(none)"),
+				() -> {
+					String current = icon.customIconFile != null ? icon.customIconFile : "";
+					screen.openSettingsScreen(new CustomIconPickerScreen(screen, name -> {
+						icon.customIconFile = name != null ? name : "";
+						SettingsComposerChangeCoordinator.save(screen, cfg, comp);
+					}, current));
+				}
+			);
+			y = screen.composerAddControlRow(y, rowH, rowGap, "Custom icon", null, customPicker);
+		} else {
+			y = screen.composerAddControlRow(y, rowH, rowGap, "Text Shadow", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> style.shadowEnabled, v -> {
+				style.shadowEnabled = v;
+				if (v) {
+					style.shadowOpacityPercent = 70;
+				}
+				SettingsComposerChangeCoordinator.save(screen, cfg, comp);
+			}));
+			y = screen.composerAddControlRow(
+				y, rowH, rowGap, "Capitalize", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.capitalizeInitial, v -> {
+					icon.capitalizeInitial = v;
+					SettingsComposerChangeCoordinator.save(screen, cfg, comp);
+				})
+			);
+			y = screen.composerAddControlRow(
+				y, rowH, rowGap, "Square BG", null, new ComposerSquareToggle(0, 0, rowH, rowH, () -> icon.squareBackground, v -> {
+					icon.squareBackground = v;
+					SettingsComposerChangeCoordinator.save(screen, cfg, comp);
+				})
+			);
+		}
+		return y;
+	}
+}
+
+
+
+
+
+
+

@@ -1,0 +1,283 @@
+package com.wwaypoints.client.screen;
+
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
+
+final class SettingsRowControls {
+	private SettingsRowControls() {
+	}
+
+	static int addSettingRow(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		AbstractWidget control,
+		Runnable labelAction
+	) {
+		if (!screen.matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = screen.flushSearchHeaders(y);
+		int controlW = screen.searchFilterMode
+			? SettingsContentRows.preferredSearchControlWidth(screen, control, SettingsContentRows.controlWidthForRows(screen))
+			: SettingsContentRows.controlWidthForRows(screen);
+		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
+			screen.searchFilterMode, screen.panelLeft(), screen.panelRight(), screen.panelWidth(), controlW, true
+		);
+
+		if (control != null) {
+			control.setX(layout.controlX());
+			control.setY(y);
+			control.setWidth(layout.controlW());
+			control.setHeight(rowH);
+			screen.addSettingsWidget(control);
+		}
+
+		screen.searchRowTextAllowed = true;
+		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH, labelAction);
+		screen.searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (layout.stackControl()) {
+			int controlY = y + rowH + extra + 4;
+			if (control != null) {
+				control.setY(controlY);
+			}
+			rowHeight = controlY + rowH - y;
+		}
+		if (screen.searchFilterMode) {
+			if (control != null) {
+				control.setY(y + Math.max(0, (rowHeight - rowH) / 2));
+			}
+			String meta = screen.currentSearchMetaLine();
+			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowH);
+		} else if (screen.matchesJumpHighlight(label)) {
+			screen.setJumpHighlightBounds(
+				layout.innerX() - 6,
+				y - 3,
+				Math.max(1, layout.controlX() + controlW - layout.innerX() + 12),
+				rowHeight + 6
+			);
+		}
+
+		if (!screen.searchFilterMode && labelAction != null && screen.screenFont() != null) {
+			screen.addRowActionTarget(
+				new RowActionTarget(
+					layout.innerX(),
+					y + 2,
+					Math.max(18, Math.min(layout.labelW(), screen.screenFont().width(label != null ? label : ""))),
+					9 + 4,
+					labelAction
+				)
+			);
+		}
+
+		return y + rowHeight + rowGap + screen.searchResultExtraGap();
+	}
+
+	static int addKeybindRow(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		KeyMapping mapping,
+		Runnable labelAction
+	) {
+		UiButton button = new UiButton(0, 0, 10, rowH, SettingsKeybindCaptureController.label(screen, mapping), () -> SettingsKeybindCaptureController.begin(screen, mapping));
+		screen.keybindButtons.put(mapping, button);
+		screen.putTip(button, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
+		return addSettingRow(screen, y, rowH, rowGap, label, description, button, labelAction);
+	}
+
+	static int addToggleRow(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		BooleanSupplier getter,
+		Consumer<Boolean> setter,
+		boolean enabled
+	) {
+		if (!screen.matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = screen.flushSearchHeaders(y);
+		int toggleW = Math.max(42, rowH * 2);
+		int toggleH = Math.max(14, rowH - 2);
+		int controlW = screen.searchFilterMode ? toggleW : Math.max(toggleW, SettingsContentRows.controlWidthForRows(screen));
+		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
+			screen.searchFilterMode, screen.panelLeft(), screen.panelRight(), screen.panelWidth(), controlW, true
+		);
+
+		UiToggle toggle = new UiToggle(layout.controlX(), y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+		toggle.active = enabled;
+		screen.addSettingsWidget(toggle);
+		screen.searchRowTextAllowed = true;
+		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH);
+		screen.searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (layout.stackControl()) {
+			toggle.setY(y + rowH + extra + 4 + (rowH - toggleH) / 2);
+			rowHeight = toggle.getY() + toggleH - y;
+		}
+		if (screen.searchFilterMode) {
+			toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
+			String meta = screen.currentSearchMetaLine();
+			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowH);
+		} else if (screen.matchesJumpHighlight(label)) {
+			screen.setJumpHighlightBounds(
+				layout.innerX() - 6,
+				y - 3,
+				Math.max(1, layout.controlX() + layout.controlW() - layout.innerX() + 12),
+				rowHeight + 6
+			);
+		}
+
+		return y + rowHeight + rowGap + screen.searchResultExtraGap();
+	}
+
+	static int addToggleRowWithButton(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		BooleanSupplier getter,
+		Consumer<Boolean> setter,
+		boolean enabled,
+		String buttonLabel,
+		Runnable buttonAction
+	) {
+		if (!screen.matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = screen.flushSearchHeaders(y);
+		int toggleW = Math.max(42, rowH * 2);
+		int toggleH = Math.max(14, rowH - 2);
+		int preferredButtonW = screen.searchFilterMode
+			? Math.max(92, Math.min(164, (screen.screenFont() != null ? screen.screenFont().width(Component.literal(buttonLabel != null ? buttonLabel : "Edit")) : 48) + 34))
+			: 74;
+		int controlW = screen.searchFilterMode ? toggleW + 12 + preferredButtonW : Math.max(SettingsContentRows.controlWidthForRows(screen), toggleW + 8 + preferredButtonW);
+		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
+			screen.searchFilterMode, screen.panelLeft(), screen.panelRight(), screen.panelWidth(), controlW, false
+		);
+
+		int buttonX = layout.controlX() + toggleW + (screen.searchFilterMode ? 12 : 8);
+		int buttonW = Math.max(54, Math.min(96, layout.controlX() + layout.controlW() - buttonX));
+		UiButton[] buttonRef = new UiButton[1];
+		UiToggle toggle = new UiToggle(layout.controlX(), y + (rowH - toggleH) / 2, toggleW, toggleH, getter, v -> {
+			if (setter != null) {
+				setter.accept(v);
+			}
+
+			UiButton linkedButton = buttonRef[0];
+			if (linkedButton != null) {
+				boolean linkedActive = enabled && (getter != null ? getter.getAsBoolean() : v);
+				SettingsContentRows.setContentWidgetActive(screen, linkedButton, linkedActive);
+			}
+		});
+		toggle.active = enabled;
+		screen.addSettingsWidget(toggle);
+		UiButton btn = new UiButton(
+			buttonX, y, buttonW, rowH, Component.literal(buttonLabel != null ? buttonLabel : "Edit"), buttonAction != null ? buttonAction : () -> {}
+		);
+		btn.active = enabled && getter.getAsBoolean();
+		buttonRef[0] = btn;
+		screen.addSettingsWidget(btn);
+		screen.searchRowTextAllowed = true;
+		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH);
+		screen.searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (screen.searchFilterMode) {
+			int centeredY = y + Math.max(0, (rowHeight - rowH) / 2);
+			toggle.setY(centeredY + (rowH - toggleH) / 2);
+			btn.setY(centeredY);
+			String meta = screen.currentSearchMetaLine();
+			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowH);
+		} else if (screen.matchesJumpHighlight(label)) {
+			screen.setJumpHighlightBounds(
+				layout.innerX() - 6,
+				y - 3,
+				Math.max(1, layout.controlX() + layout.controlW() - layout.innerX() + 12),
+				rowHeight + 6
+			);
+		}
+
+		return y + rowH + rowGap + extra + screen.searchResultExtraGap();
+	}
+
+	static int addToggleRowWithKeybindButton(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		BooleanSupplier getter,
+		Consumer<Boolean> setter,
+		boolean enabled,
+		KeyMapping mapping
+	) {
+		if (!screen.matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = screen.flushSearchHeaders(y);
+		int toggleW = Math.max(42, rowH * 2);
+		int toggleH = Math.max(14, rowH - 2);
+		int preferredButtonW = screen.searchFilterMode
+			? Math.max(92, Math.min(164, (screen.screenFont() != null ? screen.screenFont().width(SettingsKeybindCaptureController.label(screen, mapping)) : 48) + 34))
+			: 74;
+		int controlW = screen.searchFilterMode ? toggleW + 12 + preferredButtonW : Math.max(SettingsContentRows.controlWidthForRows(screen), toggleW + 8 + preferredButtonW);
+		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
+			screen.searchFilterMode, screen.panelLeft(), screen.panelRight(), screen.panelWidth(), controlW, false
+		);
+
+		int buttonX = layout.controlX() + toggleW + (screen.searchFilterMode ? 12 : 8);
+		int buttonW = Math.max(54, Math.min(96, layout.controlX() + layout.controlW() - buttonX));
+		UiToggle toggle = new UiToggle(layout.controlX(), y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+		toggle.active = enabled;
+		screen.addSettingsWidget(toggle);
+		UiButton btn = new UiButton(buttonX, y, buttonW, rowH, SettingsKeybindCaptureController.label(screen, mapping), () -> SettingsKeybindCaptureController.begin(screen, mapping));
+		screen.keybindButtons.put(mapping, btn);
+		btn.active = enabled;
+		screen.addSettingsWidget(btn);
+		screen.putTip(btn, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
+		screen.searchRowTextAllowed = true;
+		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH);
+		screen.searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (screen.searchFilterMode) {
+			int centeredY = y + Math.max(0, (rowHeight - rowH) / 2);
+			toggle.setY(centeredY + (rowH - toggleH) / 2);
+			btn.setY(centeredY);
+			String meta = screen.currentSearchMetaLine();
+			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowH);
+		} else if (screen.matchesJumpHighlight(label)) {
+			screen.setJumpHighlightBounds(
+				layout.innerX() - 6,
+				y - 3,
+				Math.max(1, layout.controlX() + layout.controlW() - layout.innerX() + 12),
+				rowHeight + 6
+			);
+		}
+
+		return y + rowH + rowGap + extra + screen.searchResultExtraGap();
+	}
+}
+
+
+
+
+
+
+

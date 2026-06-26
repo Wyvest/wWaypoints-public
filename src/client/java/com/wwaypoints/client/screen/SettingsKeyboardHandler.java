@@ -1,0 +1,103 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.KeyEvent;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.List;
+import java.util.function.Function;
+
+final class SettingsKeyboardHandler {
+	private SettingsKeyboardHandler() {
+	}
+
+	static boolean keyPressed(SettingsScreen screen, KeyEvent event, Function<KeyEvent, Boolean> fallback) {
+		if (SettingsPageRouter.showingEmbeddedPresetLibrary(screen) && screen.embeddedPresetLibrary != null && screen.embeddedPresetLibrary.keyPressed(event)) {
+			return true;
+		}
+		if (handleComposerPresetRenameKey(screen, event)) {
+			return true;
+		}
+		if (SettingsKeybindCaptureController.active(screen)) {
+			return SettingsKeybindCaptureController.handleKey(screen, event);
+		}
+		if (handleGlobalEscapeKey(screen, event)) {
+			return true;
+		}
+		if (handleStylistEditBoxEnterKey(screen, event)) {
+			return true;
+		}
+		if (handleSearchEnterKey(screen, event)) {
+			return true;
+		}
+		if (SettingsComposerKeyboardHandler.handleComposerShortcutKey(screen, event)) {
+			return true;
+		}
+		return fallback.apply(event);
+	}
+
+	private static boolean handleComposerPresetRenameKey(SettingsScreen screen, KeyEvent event) {
+		if (!screen.composerPresetRenameActive || event == null) {
+			return false;
+		}
+		if (event.key() == 257 || event.key() == 335) {
+			screen.composerExitPresetRename(true);
+			return true;
+		}
+		if (event.key() == 256) {
+			screen.composerExitPresetRename(false);
+			return true;
+		}
+		return false;
+	}
+
+	private static boolean handleGlobalEscapeKey(SettingsScreen screen, KeyEvent event) {
+		if (event == null || event.key() != 256) {
+			return false;
+		}
+		if (screen.templatesContextMenuOpen) {
+			SettingsTemplatesPage.closeContextMenu(screen);
+			return true;
+		}
+		if (UiDropdown.isAnyMenuOpen()) {
+			UiDropdown.closeAnyMenu();
+			return true;
+		}
+		return false;
+	}
+
+	private static boolean handleStylistEditBoxEnterKey(SettingsScreen screen, KeyEvent event) {
+		if (!screen.isSearchActive()
+			&& screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+			&& event != null
+			&& (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)
+			&& screen.getFocused() instanceof EditBox box) {
+			box.setFocused(false);
+			screen.setFocused(null);
+			return true;
+		}
+		return false;
+	}
+
+	private static boolean handleSearchEnterKey(SettingsScreen screen, KeyEvent event) {
+		List<SettingsSearchResult> cachedResults = screen.searchState.cachedResults();
+		if (screen.isSearchActive() && event != null && event.key() == 257 && !cachedResults.isEmpty()) {
+			SettingsSearchCoordinator.openResult(screen, cachedResults.get(0).entry());
+			return true;
+		}
+		return false;
+	}
+
+	static boolean moveSelectedComposerElements(SettingsScreen screen, ModConfig cfg, LabelComposition comp, float dx, float dy) {
+		return SettingsComposerTransformModel.moveSelectedElements(screen, cfg, comp, dx, dy);
+	}
+}
+
+
+
+
+
+
+

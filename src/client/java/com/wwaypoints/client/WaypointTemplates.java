@@ -136,6 +136,12 @@ public final class WaypointTemplates {
 		}
 	}
 
+	public static void clearNoSave() {
+		synchronized (TEMPLATES) {
+			TEMPLATES.clear();
+		}
+	}
+
 	public static void save() {
 		synchronized (TEMPLATES) {
 			WaypointTemplatesStorage.save(TEMPLATES);

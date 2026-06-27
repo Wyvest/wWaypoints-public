@@ -38,6 +38,17 @@ final class SettingsImportPage {
 			UiButton resetAllBtn = new UiButton(0, 0, 10, btnH, Component.literal("Reset All"), screen::confirmResetAllSettings);
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Reset All Settings", "Resets all wWaypoints settings to defaults.", resetAllBtn);
 			screen.putTip(resetAllBtn, "Resets all wWaypoints settings to defaults.");
+			UiButton factoryResetBtn = new UiButton(0, 0, 10, btnH, Component.literal("Factory Reset wWaypoints"), screen::confirmFactoryResetAllData, true, UiButton.Style.DANGER);
+			y = SettingsContentRows.addSettingRow(
+				screen,
+				y,
+				btnH,
+				rowGap,
+				"Factory Reset wWaypoints",
+				"Deletes all wWaypoints save data, settings, presets, templates, custom icons, and backups.",
+				factoryResetBtn
+			);
+			screen.putTip(factoryResetBtn, "Requires holding the confirmation button for 10 seconds.", "Cannot be undone.");
 		}
 	}
 }

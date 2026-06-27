@@ -140,14 +140,19 @@ final class SettingsScreenRenderCoordinator {
 		SettingsScreenChromeRenderer.renderStatus(guiGraphics, screen.screenFont(), screen.statusMessage, screen.statusMessageUntilMs, screen.width, screen.height);
 
 		SettingsScreenChromeRenderer.renderFocusOutlines(guiGraphics, screen.children(), screen.settingsSearchBox, mx, my);
-		screen.updatePointerCursor(mx, my);
-		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		if (!screen.factoryResetPopup.isOpen()) {
+			screen.updatePointerCursor(mx, my);
+			UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		}
+		screen.factoryResetPopup.render(screen, guiGraphics, mx, my);
 		popRenderAnimationPoses(guiGraphics, animPosePushed, screenOpenPosePushed);
 
 		guiGraphics.pose().popMatrix();
-		SettingsScreenChromeRenderer.renderTooltips(
-			guiGraphics, screen.screenFont(), screen.floatingTooltip, screen.tooltips, mx, my, mouseX, mouseY
-		);
+		if (!screen.factoryResetPopup.isOpen()) {
+			SettingsScreenChromeRenderer.renderTooltips(
+				guiGraphics, screen.screenFont(), screen.floatingTooltip, screen.tooltips, mx, my, mouseX, mouseY
+			);
+		}
 	}
 
 	private static void renderDetachedStylist(

@@ -86,4 +86,10 @@ public final class WaypointMenuContextStore {
 		nav.setStack(navStack);
 		WAYPOINT_MENU_NAV_BY_CONTEXT.put(key, nav);
 	}
+
+	public static void clearAll() {
+		FOLDED_GROUP_IDS_BY_CONTEXT.clear();
+		FOLDED_FOLDER_IDS_BY_CONTEXT.clear();
+		WAYPOINT_MENU_NAV_BY_CONTEXT.clear();
+	}
 }

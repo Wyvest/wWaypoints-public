@@ -57,4 +57,8 @@ public final class WaypointMenuContextService {
 	public static void applyFoldedState(String contextKey, WaypointStorage.LoadResult loaded) {
 		WaypointMenuContextStore.applyLoadedState(contextKey, loaded);
 	}
+
+	public static void clearAll() {
+		WaypointMenuContextStore.clearAll();
+	}
 }

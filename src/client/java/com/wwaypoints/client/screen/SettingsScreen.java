@@ -85,6 +85,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    SettingsScreen.Page page = SettingsScreen.Page.GENERAL;
    Component statusMessage;
    long statusMessageUntilMs;
+   final SettingsFactoryResetPopup factoryResetPopup = new SettingsFactoryResetPopup();
    final UiTooltips tooltips = new UiTooltips();
    final List<SettingsHeader> headers = new ArrayList<>();
    final List<RowText> rowTexts = new ArrayList<>();
@@ -303,7 +304,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    float composerCanvasScale = 2.0F;
    /** Canvas-only multiplier so the stylist preview is editable-sized. Applied post-clamp via
     *  fovScaleMul so the bbox matches the rendered visual.
-    *  Set to 1.4 so the canvas at 100% zoom shows what 35% of the prior 4.0Ã— boost did. */
+    *  Set to 1.4 so the canvas at 100% zoom shows what 35% of the prior 4.0× boost did. */
    static final float STYLIST_CANVAS_BOOST = 1.4F;
    /** Rename mode for the preset selector header. When ON, the dropdown is replaced by an EditBox. */
    boolean composerPresetRenameActive = false;
@@ -531,21 +532,26 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+      if (this.factoryResetPopup.isOpen()) return this.factoryResetPopup.mouseClicked(this, event);
       return SettingsComposerMouseController.mouseClicked(this, event, doubleClick, super::mouseClicked);
    }
    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+      if (this.factoryResetPopup.isOpen()) return this.factoryResetPopup.mouseReleased(this, event);
       return SettingsComposerMouseController.mouseReleased(this, event, super::mouseReleased);
    }
 
    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+      if (this.factoryResetPopup.isOpen()) return true;
       return SettingsComposerMouseController.mouseDragged(this, event, dragX, dragY, super::mouseDragged);
    }
 
    public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+      if (this.factoryResetPopup.mouseScrolled()) return true;
       return SettingsScrollHandler.mouseScrolled(this, mouseX, mouseY, deltaX, deltaY, super::mouseScrolled);
    }
 
    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+      if (this.factoryResetPopup.keyPressed(event)) return true;
       return SettingsKeyboardHandler.keyPressed(this, event, super::keyPressed);
    }
 
@@ -921,7 +927,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    /**
     * After a preset is saved, any waypoint that points to this preset and whose stored composition
-    * still exactly matches the OLD preset is by definition uncustomized â€” clear its baked copy so
+    * still exactly matches the OLD preset is by definition uncustomized — clear its baked copy so
     * lazy resolution picks up the new preset on next render.
     */
    void composerExitPresetRename(boolean commit) {
@@ -1467,6 +1473,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    void importConfigFromFile() {
       SettingsConfigActions.importFromFile(this.minecraft, this::showStatus, this::init);
    }
+
+   void confirmFactoryResetAllData() { this.factoryResetPopup.open(); }
 
    void putTip(AbstractWidget widget, String... lines) {
       this.tooltips.put(widget, lines);

@@ -61,6 +61,11 @@ public final class LabelPresetStore {
 		MY_PRESETS.clear();
 	}
 
+	public static synchronized void clearCacheForFactoryReset() {
+		loaded = false;
+		loadedFormatVersion = FORMAT_VERSION;
+		MY_PRESETS.clear();
+	}
 
 	private static Path getPath() {
 		return ModPaths.configDir().resolve("wwaypoints_label_presets.json");

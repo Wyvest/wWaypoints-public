@@ -8,6 +8,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.state.BlitRenderState;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
@@ -221,7 +222,7 @@ public final class WaypointIcons {
 					// Use the wwaypoints_icon_alpha: prefix so GuiRendererItemAlphaMixin applies the LINEAR
 					// sampler to this icon (smooth HD downsample/upsample from the supersampled item atlas).
 					String name = "wwaypoints_icon_alpha:" + (iconId != null ? iconId : "") + ":255";
-					renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(guiGraphics.pose()), itemState, x, y, null));
+					renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(guiGraphics.pose()), itemState, x, y, currentScissor(guiGraphics)));
 					return;
 				}
 			} catch (Throwable ignored) {
@@ -299,8 +300,12 @@ public final class WaypointIcons {
 			0.0f,
 			1.0f,
 			argb,
-			null,
+			currentScissor(g),
 			null
 		));
+	}
+
+	private static ScreenRectangle currentScissor(GuiGraphics guiGraphics) {
+		return guiGraphics != null ? guiGraphics.scissorStack.peek() : null;
 	}
 }

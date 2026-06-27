@@ -1,9 +1,11 @@
 package com.wwaypoints.client.screen;
 
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.RenderPipelines;
 // MouseButtonEvent - used fully qualified
 import net.minecraft.network.chat.Component;
@@ -19,8 +21,10 @@ public final class UiTextureButton extends AbstractWidget {
    private final Supplier<Identifier> textureSupplier;
    private final int textureSize;
    private final int iconPadding;
+   private IntSupplier iconTintSupplier;
    private boolean pressedVisual;
    private boolean accentSquare;
+   private boolean textLabel;
    private int clipTop = Integer.MIN_VALUE;
    private int clipBottom = Integer.MAX_VALUE;
 
@@ -36,6 +40,16 @@ public final class UiTextureButton extends AbstractWidget {
 
    public UiTextureButton withAccentSquare() {
       this.accentSquare = true;
+      return this;
+   }
+
+   public UiTextureButton withIconTint(IntSupplier iconTintSupplier) {
+      this.iconTintSupplier = iconTintSupplier;
+      return this;
+   }
+
+   public UiTextureButton withTextLabel() {
+      this.textLabel = true;
       return this;
    }
 
@@ -113,13 +127,28 @@ public final class UiTextureButton extends AbstractWidget {
       Identifier tex = this.textureSupplier != null ? this.textureSupplier.get() : null;
       if (tex != null) {
          int drawSize = this.textureSize;
-         int ix = x + (w - drawSize) / 2;
+         Minecraft mc = Minecraft.getInstance();
+         Font font = mc != null ? mc.font : null;
+         boolean drawText = this.textLabel && font != null && w >= drawSize + 28;
+         Component message = this.getMessage();
+         int textW = drawText ? font.width(message) : 0;
+         int gap = drawText ? 5 : 0;
+         int totalW = drawText ? drawSize + gap + textW : drawSize;
+         int ix = x + Math.max(5, (w - totalW) / 2);
          int iy = y + (h - drawSize) / 2;
-         int tint = this.accentSquare && this.active ? 0xFFEAF6FF : (!this.active ? 0xFF5E6772 : (this.isHovered ? -11756801 : 0xFF8A93A0));
+         int tint = this.iconTintSupplier != null
+            ? this.iconTintSupplier.getAsInt()
+            : (this.accentSquare && this.active ? 0xFFEAF6FF : (!this.active ? 0xFF5E6772 : (this.isHovered ? -11756801 : 0xFF8A93A0)));
          g.pose().pushMatrix();
          g.pose().translate(ix, iy);
          g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0.0F, 0.0F, this.textureSize, this.textureSize, this.textureSize, this.textureSize, tint);
          g.pose().popMatrix();
+         if (drawText) {
+            int textColor = this.active ? (this.isHovered ? 0xFFFFFFFF : 0xFFEAF6FF) : 0xFF5E6772;
+            int textX = ix + drawSize + gap;
+            int textY = y + (h - font.lineHeight) / 2 + 1;
+            g.drawString(font, message, textX, textY, textColor, false);
+         }
       }
    }
 

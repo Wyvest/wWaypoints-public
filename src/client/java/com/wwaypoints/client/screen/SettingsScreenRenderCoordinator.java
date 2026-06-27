@@ -13,16 +13,10 @@ final class SettingsScreenRenderCoordinator {
 
 	static void render(SettingsScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		screen.floatingTooltip = null;
-		if (SettingsScaleAnimation.finishPendingIfDone(screen)) {
-			render(screen, guiGraphics, mouseX, mouseY, delta);
-			return;
-		}
-		float renderScaleX = SettingsScaleAnimation.renderScaleX(screen);
-		float renderScaleY = SettingsScaleAnimation.renderScaleY(screen);
-		float renderTranslateX = SettingsScaleAnimation.translateX(screen);
-		float renderTranslateY = SettingsScaleAnimation.translateY(screen);
-		int mx = Math.round((mouseX - renderTranslateX) / renderScaleX);
-		int my = Math.round((mouseY - renderTranslateY) / renderScaleY);
+		float renderScale = screen.screenScale;
+		boolean scaleTransitionActive = SettingsScaleAnimation.active(screen);
+		int mx = scaleTransitionActive ? -99999 : Math.round(mouseX / renderScale);
+		int my = scaleTransitionActive ? -99999 : Math.round(mouseY / renderScale);
 		boolean detachedStylistOverlay = screen.detachedStylistActive()
 			&& SettingsAnimationRenderer.active(screen.stylistOpenAnimStartMs, SettingsScreen.STYLIST_OPEN_ANIM_DURATION_MS)
 			&& screen.parent != null;
@@ -39,19 +33,28 @@ final class SettingsScreenRenderCoordinator {
 			guiGraphics.fill(0, 0, SettingsScaleAnimation.actualGuiWidth(screen), SettingsScaleAnimation.actualGuiHeight(screen), alpha << 24);
 		}
 		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().translate(renderTranslateX, renderTranslateY);
-		guiGraphics.pose().scale(renderScaleX, renderScaleY);
+		guiGraphics.pose().scale(renderScale, renderScale);
+		UiSurfaceScaleTransition.Transform surfaceTransform = SettingsScaleAnimation.renderTransform(screen);
+		if (!surfaceTransform.identityLike()) {
+			guiGraphics.pose().translate(surfaceTransform.logicalTranslateX(renderScale), surfaceTransform.logicalTranslateY(renderScale));
+			guiGraphics.pose().scale(surfaceTransform.scaleX(), surfaceTransform.scaleY());
+		}
 		boolean animPosePushed = false;
-		boolean screenOpenPosePushed = SettingsAnimationRenderer.pushScreenOpenPose(
-			guiGraphics,
-			screen.detachedStylistActive(),
-			screen.screenOpenAnimStartMs,
-			screen.frameLeft,
-			screen.frameTop,
-			screen.frameRight,
-			screen.frameBottom
-		);
-		if (screen.modeAnimActive) {
+		boolean screenOpenPosePushed = false;
+		if (!scaleTransitionActive) {
+			screenOpenPosePushed = SettingsAnimationRenderer.pushScreenOpenPose(
+				guiGraphics,
+				screen.detachedStylistActive(),
+				screen.screenOpenAnimStartMs,
+				screen.frameLeft,
+				screen.frameTop,
+				screen.frameRight,
+				screen.frameBottom
+			);
+		}
+		if (scaleTransitionActive) {
+			screen.modeAnimActive = false;
+		} else if (screen.modeAnimActive) {
 			SettingsAnimationRenderer.ModePose modePose = SettingsAnimationRenderer.pushModePose(
 				guiGraphics,
 				screen.modeAnimActive,
@@ -70,7 +73,7 @@ final class SettingsScreenRenderCoordinator {
 		}
 
 		if (SettingsScreen.windowedMode || screen.modeAnimActive) {
-			SettingsShellRenderer.renderWindowFrame(guiGraphics, screen.frameLeft, screen.frameTop, screen.frameRight, screen.frameBottom);
+			renderWindowFrame(screen, guiGraphics);
 		}
 
 		if (screen.detachedStylistActive()) {
@@ -139,16 +142,18 @@ final class SettingsScreenRenderCoordinator {
 		);
 		SettingsScreenChromeRenderer.renderStatus(guiGraphics, screen.screenFont(), screen.statusMessage, screen.statusMessageUntilMs, screen.width, screen.height);
 
-		SettingsScreenChromeRenderer.renderFocusOutlines(guiGraphics, screen.children(), screen.settingsSearchBox, mx, my);
-		if (!screen.factoryResetPopup.isOpen()) {
-			screen.updatePointerCursor(mx, my);
-			UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
+		if (!scaleTransitionActive) {
+			SettingsScreenChromeRenderer.renderFocusOutlines(guiGraphics, screen.children(), screen.settingsSearchBox, mx, my);
+			if (!screen.factoryResetPopup.isOpen()) {
+				screen.updatePointerCursor(mx, my);
+				UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
+			}
 		}
 		screen.factoryResetPopup.render(screen, guiGraphics, mx, my);
 		popRenderAnimationPoses(guiGraphics, animPosePushed, screenOpenPosePushed);
 
 		guiGraphics.pose().popMatrix();
-		if (!screen.factoryResetPopup.isOpen()) {
+		if (!scaleTransitionActive && !screen.factoryResetPopup.isOpen()) {
 			SettingsScreenChromeRenderer.renderTooltips(
 				guiGraphics, screen.screenFont(), screen.floatingTooltip, screen.tooltips, mx, my, mouseX, mouseY
 			);
@@ -192,6 +197,11 @@ final class SettingsScreenRenderCoordinator {
 		SettingsScreenChromeRenderer.renderTooltips(
 			guiGraphics, screen.screenFont(), screen.floatingTooltip, screen.tooltips, mx, my, rawMouseX, rawMouseY
 		);
+	}
+
+	private static void renderWindowFrame(SettingsScreen screen, GuiGraphics guiGraphics) {
+		guiGraphics.fill(screen.frameLeft - 4, screen.frameTop - 4, screen.frameRight + 4, screen.frameBottom + 4, 1426063360);
+		guiGraphics.fill(screen.frameLeft, screen.frameTop, screen.frameRight, screen.frameBottom, -1341124592);
 	}
 
 	static void renderWaypointLabelStylistContent(SettingsScreen screen, GuiGraphics guiGraphics, int mx, int my, float delta) {

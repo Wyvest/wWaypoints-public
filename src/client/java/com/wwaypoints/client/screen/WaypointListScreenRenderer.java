@@ -20,12 +20,10 @@ final class WaypointListScreenRenderer {
 	static void render(WaypointListScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY, float delta, SuperRender superRender) {
 		int tooltipMouseX = mouseX;
 		int tooltipMouseY = mouseY;
-		float renderScaleX = WaypointListScaleAnimation.renderScaleX(screen);
-		float renderScaleY = WaypointListScaleAnimation.renderScaleY(screen);
-		float renderTranslateX = WaypointListScaleAnimation.translateX(screen);
-		float renderTranslateY = WaypointListScaleAnimation.translateY(screen);
-		int mx = (int) Math.round((mouseX - renderTranslateX) / renderScaleX);
-		int my = (int) Math.round((mouseY - renderTranslateY) / renderScaleY);
+		float renderScale = screen.screenScale;
+		boolean scaleTransitionActive = WaypointListScaleAnimation.active(screen);
+		int mx = scaleTransitionActive ? -99999 : (int) Math.round(mouseX / renderScale);
+		int my = scaleTransitionActive ? -99999 : (int) Math.round(mouseY / renderScale);
 		screen.lastScaledMouseX = mx;
 		screen.lastScaledMouseY = my;
 
@@ -38,11 +36,15 @@ final class WaypointListScreenRenderer {
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
 		guiGraphics.fill(0, 0, WaypointListScaleAnimation.actualGuiWidth(screen), WaypointListScaleAnimation.actualGuiHeight(screen), (alpha << 24));
 		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().translate(renderTranslateX, renderTranslateY);
-		guiGraphics.pose().scale(renderScaleX, renderScaleY);
+		guiGraphics.pose().scale(renderScale, renderScale);
+		UiSurfaceScaleTransition.Transform surfaceTransform = WaypointListScaleAnimation.renderTransform(screen);
+		if (!surfaceTransform.identityLike()) {
+			guiGraphics.pose().translate(surfaceTransform.logicalTranslateX(renderScale), surfaceTransform.logicalTranslateY(renderScale));
+			guiGraphics.pose().scale(surfaceTransform.scaleX(), surfaceTransform.scaleY());
+		}
 
 		boolean openPosePushed = false;
-		if (UiAnimations.all()) {
+		if (!scaleTransitionActive && UiAnimations.all()) {
 			UiAnimations.OpenProfile openProfile = UiAnimations.allOpenProfile();
 			float openT = UiAnimations.progress(screen.screenOpenAnimStartMs, openProfile.durationMs());
 			if (openT < 1.0F) {
@@ -96,7 +98,7 @@ final class WaypointListScreenRenderer {
 			widget.visible = v != null ? v : widget.visible;
 		}
 		WaypointListDetailsRenderCoordinator.renderFolderToggleIcon(screen, guiGraphics);
-		if (!overlayOpen) {
+		if (!overlayOpen && !scaleTransitionActive) {
 			WaypointListDetailsRenderCoordinator.renderHoverOutlines(screen, guiGraphics, mx, my);
 		}
 		WaypointListDetailsRenderCoordinator.renderNamePlaceholder(screen, guiGraphics);
@@ -122,7 +124,7 @@ final class WaypointListScreenRenderer {
 			(text, maxWidthPx) -> WaypointListFormat.ellipsize(screen.screenFont(), text, maxWidthPx)
 		);
 		WaypointListDetailsRenderCoordinator.renderModeHint(screen, guiGraphics);
-		if (!overlayOpen) {
+		if (!overlayOpen && !scaleTransitionActive) {
 			screen.renderCustomizeTooltips(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		}
 

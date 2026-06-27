@@ -134,22 +134,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    static final long STYLIST_OPEN_ANIM_DURATION_MS = 235L;
    long modeAnimStartMs;
    boolean modeAnimActive;
-   long scaleAnimStartMs;
-   boolean scaleAnimActive;
-   float scaleAnimFromScaleX = 1.0F;
-   float scaleAnimFromScaleY = 1.0F;
-   float scaleAnimFromTranslateX;
-   float scaleAnimFromTranslateY;
-   float scaleAnimToScaleX = 1.0F;
-   float scaleAnimToScaleY = 1.0F;
-   float scaleAnimToTranslateX;
-   float scaleAnimToTranslateY;
-   boolean scaleVisualOverrideActive;
-   float scaleVisualOverrideScaleX = 1.0F;
-   float scaleVisualOverrideScaleY = 1.0F;
-   float scaleVisualOverrideTranslateX;
-   float scaleVisualOverrideTranslateY;
-   Runnable pendingUiScaleChange;
+   final UiSurfaceScaleTransition scaleSurfaceTransition = new UiSurfaceScaleTransition();
    int animFromLeft;
    int animFromTop;
    int animFromRight;
@@ -160,6 +145,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    int frameBottom;
    int prevScreenW = -1;
    int prevScreenH = -1;
+   int lastActualGuiWidth = -1;
+   int lastActualGuiHeight = -1;
    AbstractWidget expandButton;
    long screenOpenAnimStartMs;
    int contentScroll;
@@ -304,7 +291,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    float composerCanvasScale = 2.0F;
    /** Canvas-only multiplier so the stylist preview is editable-sized. Applied post-clamp via
     *  fovScaleMul so the bbox matches the rendered visual.
-    *  Set to 1.4 so the canvas at 100% zoom shows what 35% of the prior 4.0× boost did. */
+    *  Set to 1.4 so the canvas at 100% zoom shows what 35% of the prior 4.0Ã— boost did. */
    static final float STYLIST_CANVAS_BOOST = 1.4F;
    /** Rename mode for the preset selector header. When ON, the dropdown is replaced by an EditBox. */
    boolean composerPresetRenameActive = false;
@@ -533,15 +520,18 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
       if (this.factoryResetPopup.isOpen()) return this.factoryResetPopup.mouseClicked(this, event);
+      if (SettingsScaleAnimation.inputBlocked(this)) return true;
       return SettingsComposerMouseController.mouseClicked(this, event, doubleClick, super::mouseClicked);
    }
    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
       if (this.factoryResetPopup.isOpen()) return this.factoryResetPopup.mouseReleased(this, event);
+      if (SettingsScaleAnimation.inputBlocked(this)) return true;
       return SettingsComposerMouseController.mouseReleased(this, event, super::mouseReleased);
    }
 
    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
       if (this.factoryResetPopup.isOpen()) return true;
+      if (SettingsScaleAnimation.inputBlocked(this)) return true;
       return SettingsComposerMouseController.mouseDragged(this, event, dragX, dragY, super::mouseDragged);
    }
 
@@ -927,7 +917,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    /**
     * After a preset is saved, any waypoint that points to this preset and whose stored composition
-    * still exactly matches the OLD preset is by definition uncustomized — clear its baked copy so
+    * still exactly matches the OLD preset is by definition uncustomized â€” clear its baked copy so
     * lazy resolution picks up the new preset on next render.
     */
    void composerExitPresetRename(boolean commit) {

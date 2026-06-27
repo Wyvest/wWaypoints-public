@@ -6,7 +6,6 @@ final class SettingsInitCoordinator {
 
 	static void init(SettingsScreen screen) {
 		UiDropdown.closeAnyMenu();
-		screen.scaleVisualOverrideActive = false;
 		resetInitState(screen);
 		computeScaledLayout(screen);
 		float ui = SettingsContentLayout.uiScale(screen.width);
@@ -70,6 +69,16 @@ final class SettingsInitCoordinator {
 	}
 
 	static void computeScaledLayout(SettingsScreen screen) {
+		int actualW = SettingsScaleAnimation.actualGuiWidth(screen);
+		int actualH = SettingsScaleAnimation.actualGuiHeight(screen);
+		boolean actualSizeChanged = screen.lastActualGuiWidth > 0
+			&& screen.lastActualGuiHeight > 0
+			&& (screen.lastActualGuiWidth != actualW || screen.lastActualGuiHeight != actualH);
+		if (actualSizeChanged) {
+			SettingsScaleAnimation.reset(screen);
+		}
+		screen.lastActualGuiWidth = actualW;
+		screen.lastActualGuiHeight = actualH;
 		SettingsFrameLayout.Scale layout = SettingsFrameLayout.scale(screen.minecraftClient());
 		screen.screenScale = layout.screenScale();
 		screen.width = layout.width();

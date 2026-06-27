@@ -144,12 +144,9 @@ LabelGlobals createDraftGlobals;
 
 	float uiScale;
 	float screenScale = 1.0f;
-	boolean scaleAnimActive;
-	long scaleAnimStartMs;
-	float scaleAnimFromScaleX = 1.0f;
-	float scaleAnimFromScaleY = 1.0f;
-	float scaleAnimFromTranslateX;
-	float scaleAnimFromTranslateY;
+	final UiSurfaceScaleTransition scaleSurfaceTransition = new UiSurfaceScaleTransition();
+	int lastActualGuiWidth = -1;
+	int lastActualGuiHeight = -1;
 	int listRowHeight;
 	int listRowGap;
 	int listSpacing;
@@ -1298,16 +1295,25 @@ LabelGlobals createDraftGlobals;
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (WaypointListScaleAnimation.inputBlocked(this)) {
+			return true;
+		}
 		return WaypointListMouseClickHandler.mouseClicked(this, event, doubleClick, super::mouseClicked);
 	}
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+		if (WaypointListScaleAnimation.inputBlocked(this)) {
+			return true;
+		}
 		return WaypointListMouseDragHandler.mouseDragged(this, event, deltaX, deltaY, super::mouseDragged);
 	}
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+		if (WaypointListScaleAnimation.inputBlocked(this)) {
+			return true;
+		}
 		return WaypointListMouseDragHandler.mouseReleased(this, event, super::mouseReleased);
 	}
 

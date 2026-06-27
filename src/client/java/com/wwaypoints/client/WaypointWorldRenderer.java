@@ -164,7 +164,7 @@ public final class WaypointWorldRenderer {
 	 * Render during the world render pass. Called from {@link net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents}.
 	 */
 	public static void renderAfterEntities(WorldRenderContext context) {
-		WaypointManager manager = REGISTERED_MANAGER;
+		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
 		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
 		if (context == null || manager == null || supplier == null) {
 			return;
@@ -195,7 +195,7 @@ public final class WaypointWorldRenderer {
 	 * This uses an immediate buffer and flushes it ourselves.
 	 */
 	public static void renderEndMainImmediate(WorldRenderContext context) {
-		WaypointManager manager = REGISTERED_MANAGER;
+		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
 		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
 		if (context == null || manager == null || supplier == null) {
 			return;
@@ -249,18 +249,18 @@ public final class WaypointWorldRenderer {
 			double playerEyeY = mc.player.getEyeY();
 			double playerZ = mc.player.getZ();
 			double fadeOutRange = Math.max(0.0, cfg.waypointFadeOutRange);
-			com.wwaypoints.client.WaypointMenuNavigation.State navState = WaypointsClient.getWaypointMenuNavigationForCurrentContext();
+			com.wwaypoints.client.WaypointMenuNavigation.State navState = WaypointsClient.getRenderWaypointMenuNavigation();
 			resetGroupMinDistSq();
 			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState);
 			boolean renderBlocks = true;
-			boolean itemFocus = WaypointsClient.isWaypointMenuItemFocusActive();
+			boolean itemFocus = WaypointsClient.isRenderWaypointMenuItemFocusActive();
 
 			for (Waypoint waypoint : waypointManager.getInternal()) {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
 					continue;
 				}
 				if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
-				if (!WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
+				if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, waypoint.getId())) continue;
 				if (!waypoint.getDisplayMode().includesBlock()) {
 					continue;
 				}
@@ -394,7 +394,7 @@ public final class WaypointWorldRenderer {
 			if (waypoint == null) continue;
 			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
 			if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
-			if (!WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
+			if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, waypoint.getId())) continue;
 			if (!waypoint.getDisplayMode().includesBlock()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());
 			if (groupId == null) continue;

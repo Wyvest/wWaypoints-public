@@ -24,6 +24,7 @@ import com.wwaypoints.client.SystemFolderService;
 import com.wwaypoints.client.WaypointColorService;
 import com.wwaypoints.client.WaypointMenuContextService;
 import com.wwaypoints.client.WaypointDefaultsService;
+import com.wwaypoints.client.WaypointDimensionProjectionService;
 import com.wwaypoints.client.WorldBlockIconService;
 import com.wwaypoints.client.WaypointTargetingService;
 import com.wwaypoints.client.DeathWaypointService;
@@ -88,6 +89,10 @@ public class WaypointsClient implements ClientModInitializer {
 	});
 	
 	public static final WaypointManager waypointManager = new WaypointManager();
+	private static WaypointManager projectedRenderWaypointManager;
+	private static String projectedRenderWorldId;
+	private static String projectedRenderSourceDimensionId;
+	private static String projectedRenderTargetDimensionId;
 	private static final ServerTransferService serverTransferService = new ServerTransferService();
 	private static final DeathWaypointRuntime deathWaypointRuntime = new DeathWaypointRuntime(new DeathWaypointRuntime.Context() {
 		@Override public WaypointManager activeManager() { return waypointManager; }
@@ -222,7 +227,7 @@ public class WaypointsClient implements ClientModInitializer {
 		// Render after entities so we are still inside vanilla's main BufferSource lifetime (text/icon layers flush correctly).
 		WorldRenderEvents.AFTER_ENTITIES.register(WaypointWorldRenderer::renderAfterEntities);
 		// Labels render in screen-space HUD overlay (not world geometry).
-		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> WaypointOverlayLabelRenderer.render(guiGraphics, tickDelta, waypointManager, getConfig()));
+		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> WaypointOverlayLabelRenderer.render(guiGraphics, tickDelta, getRenderWaypointManager(), getConfig()));
 		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> ToggleSneakService.renderIndicator(guiGraphics, getConfig()));
 	}
 
@@ -265,6 +270,7 @@ public class WaypointsClient implements ClientModInitializer {
 	private static void tickWorldContext(Minecraft client) {
 		String dimNow = resolveDimensionId(client);
 		if (dimNow != null && !dimNow.equals(currentDimensionId)) {
+			clearProjectedRenderWaypoints();
 			currentDimensionId = dimNow;
 			if (!menuDimensionOverrideActive) {
 				switchActiveDimension(currentDimensionId);
@@ -292,9 +298,15 @@ public class WaypointsClient implements ClientModInitializer {
 	private static void openWaypointMenuFromKeybind(Minecraft client) {
 		// Only treat "menu dimension override" as active when the user explicitly selects a dimension in the UI.
 		// Opening the menu normally should not put us into override mode.
-		menuDimensionOverrideActive = false;
 		currentDimensionId = resolveDimensionId(client);
-		switchActiveDimension(currentDimensionId);
+		if (projectedRenderWaypointsValidForCurrentWorld()) {
+			menuDimensionOverrideActive = true;
+			switchActiveDimension(projectedRenderSourceDimensionId);
+		} else {
+			clearProjectedRenderWaypoints();
+			menuDimensionOverrideActive = false;
+			switchActiveDimension(currentDimensionId);
+		}
 		try {
 			waypointManager.applyWaypointMenuSortNow(client.player != null ? client.player.blockPosition() : null);
 		} catch (Throwable ignored) {
@@ -426,6 +438,7 @@ public class WaypointsClient implements ClientModInitializer {
 		WaypointStorage.setActiveLocation(WorldContextResolver.worldLocation(client, resolvedWorldId));
 		LabelPresetStore.ensureLoaded();
 		menuDimensionOverrideActive = false;
+		clearProjectedRenderWaypoints();
 		resetDeathTracking();
 
 		migrateWorldIdsIfNeeded(client, resolvedWorldId, legacyWorldId);
@@ -486,6 +499,7 @@ public class WaypointsClient implements ClientModInitializer {
 		saveWaypoints();
 		serverTransferService.onWorldDisconnect();
 		resetDeathTracking();
+		clearProjectedRenderWaypoints();
 		WaypointStorage.clearActiveLocation();
 	}
 
@@ -605,6 +619,7 @@ public class WaypointsClient implements ClientModInitializer {
 		currentDimensionId = resolveDimensionId(client);
 		activeDimensionId = currentDimensionId;
 		menuDimensionOverrideActive = false;
+		clearProjectedRenderWaypoints();
 		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(ModPaths.WorldKind.SERVER, ModPaths.sanitizeForFilename(nextWorldId)));
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
@@ -728,6 +743,85 @@ public class WaypointsClient implements ClientModInitializer {
 		return activeDimensionId;
 	}
 
+	public static WaypointManager getRenderWaypointManager() {
+		if (projectedRenderWaypointManager == null) {
+			return waypointManager;
+		}
+		if (!projectedRenderWaypointsValidForCurrentWorld()) {
+			clearProjectedRenderWaypoints();
+			return waypointManager;
+		}
+		return projectedRenderWaypointManager;
+	}
+
+	private static boolean projectedRenderWaypointsValidForCurrentWorld() {
+		if (projectedRenderWaypointManager == null) {
+			return false;
+		}
+		String current = canonicalizeDimensionId(currentDimensionId);
+		if (!current.equals(projectedRenderTargetDimensionId)) {
+			return false;
+		}
+		if (currentWorldId == null || !currentWorldId.equals(projectedRenderWorldId)) {
+			return false;
+		}
+		if (!WaypointDimensionProjectionService.canProject(projectedRenderSourceDimensionId, projectedRenderTargetDimensionId)) {
+			return false;
+		}
+		return true;
+	}
+
+	private static boolean projectedRenderWaypointsActiveForRendering() {
+		return projectedRenderWaypointsValidForCurrentWorld();
+	}
+
+	private static void clearProjectedRenderWaypoints() {
+		projectedRenderWaypointManager = null;
+		projectedRenderWorldId = null;
+		projectedRenderSourceDimensionId = null;
+		projectedRenderTargetDimensionId = null;
+	}
+
+	private static WaypointManager createProjectedRenderWaypoints(String sourceDimensionId, String targetDimensionId) {
+		String source = canonicalizeDimensionId(sourceDimensionId);
+		String target = canonicalizeDimensionId(targetDimensionId);
+		if (!WaypointDimensionProjectionService.canProject(source, target)) {
+			return null;
+		}
+		return WaypointDimensionProjectionService.projectManager(waypointManager, source, target);
+	}
+
+	private static void activateProjectedRenderWaypoints(String sourceDimensionId, String targetDimensionId, WaypointManager projected) {
+		if (projected == null || currentWorldId == null) {
+			clearProjectedRenderWaypoints();
+			return;
+		}
+		projectedRenderWaypointManager = projected;
+		projectedRenderWorldId = currentWorldId;
+		projectedRenderSourceDimensionId = canonicalizeDimensionId(sourceDimensionId);
+		projectedRenderTargetDimensionId = canonicalizeDimensionId(targetDimensionId);
+	}
+
+	private static String foldedContextKeyForRendering() {
+		if (projectedRenderWaypointsActiveForRendering()) {
+			return foldedContextKey(projectedRenderWorldId, projectedRenderSourceDimensionId);
+		}
+		return foldedContextKeyForCurrent();
+	}
+
+	public static com.wwaypoints.client.WaypointMenuNavigation.State getRenderWaypointMenuNavigation() {
+		return WaypointMenuContextService.navigation(foldedContextKeyForRendering());
+	}
+
+	public static boolean isRenderWaypointMenuItemFocusActive() {
+		return WaypointMenuContextService.itemFocusActive(foldedContextKeyForRendering());
+	}
+
+	public static boolean allowsWaypointInRenderNavigationScope(WaypointManager manager, String waypointId) {
+		WaypointManager renderManager = manager != null ? manager : getRenderWaypointManager();
+		return WaypointMenuContextService.allowsWaypoint(foldedContextKeyForRendering(), renderManager, waypointId);
+	}
+
 	public static java.util.List<String> getKnownDimensionIds() {
 		java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
 		ids.add("minecraft:overworld");
@@ -789,6 +883,7 @@ public class WaypointsClient implements ClientModInitializer {
 
 	public static void setWaypointMenuDimensionOverride(String dimensionId) {
 		String canonical = canonicalizeDimensionId(dimensionId);
+		clearProjectedRenderWaypoints();
 		menuDimensionOverrideActive = true;
 		switchActiveDimension(canonical);
 	}
@@ -801,9 +896,13 @@ public class WaypointsClient implements ClientModInitializer {
 		if (!menuDimensionOverrideActive) {
 			return;
 		}
+		String viewedDimensionId = canonicalizeDimensionId(activeDimensionId);
+		String actualDimensionId = canonicalizeDimensionId(resolveDimensionId(client));
+		WaypointManager projected = createProjectedRenderWaypoints(viewedDimensionId, actualDimensionId);
 		menuDimensionOverrideActive = false;
-		currentDimensionId = resolveDimensionId(client);
+		currentDimensionId = actualDimensionId;
 		switchActiveDimension(currentDimensionId);
+		activateProjectedRenderWaypoints(viewedDimensionId, actualDimensionId, projected);
 	}
 
 	public static ModConfig getConfig() {
@@ -963,9 +1062,13 @@ public class WaypointsClient implements ClientModInitializer {
 		if (!menuDimensionOverrideActive) {
 			return;
 		}
+		String viewedDimensionId = canonicalizeDimensionId(activeDimensionId);
+		String actualDimensionId = canonicalizeDimensionId(resolveDimensionId(client));
+		WaypointManager projected = createProjectedRenderWaypoints(viewedDimensionId, actualDimensionId);
 		menuDimensionOverrideActive = false;
-		currentDimensionId = resolveDimensionId(client);
+		currentDimensionId = actualDimensionId;
 		switchActiveDimension(currentDimensionId);
+		activateProjectedRenderWaypoints(viewedDimensionId, actualDimensionId, projected);
 	}
 
 	public static Component withClickableCoords(Component message) {

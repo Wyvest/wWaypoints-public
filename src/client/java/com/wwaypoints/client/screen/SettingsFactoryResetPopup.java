@@ -17,7 +17,7 @@ import java.util.List;
 
 final class SettingsFactoryResetPopup {
 	private static final long HOLD_MS = 10_000L;
-	private static final int POPUP_SHADOW = 0xFF050505;
+	private static final int POPUP_SHADOW = 0x30000000;
 	private static final int POPUP_PANEL_BG = 0xFF101010;
 	private static final int POPUP_HEADER_BG = 0xFF202020;
 	private static final int HOLD_BG = 0xFF3A2020;

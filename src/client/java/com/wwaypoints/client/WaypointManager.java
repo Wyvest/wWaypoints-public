@@ -1064,10 +1064,9 @@ public class WaypointManager {
 		}
 
 		double centerX = (minX + maxX) / 2.0;
-		double centerY = (minY + maxY) / 2.0;
 		double centerZ = (minZ + maxZ) / 2.0;
 		out[0] = centerX;
-		out[1] = centerY;
+		out[1] = maxY;
 		out[2] = centerZ;
 		return true;
 	}

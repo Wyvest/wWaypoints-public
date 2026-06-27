@@ -14,6 +14,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class WaypointTargetingService {
+	private static final double SNEAK_TARGET_RANGE_BLOCKS = 16.0;
+
 	private WaypointTargetingService() {
 	}
 
@@ -42,10 +44,10 @@ public final class WaypointTargetingService {
 			return new InteractionPosition(null, false);
 		}
 		if (client.player.isShiftKeyDown()) {
-			HitResult hit = client.hitResult;
+			HitResult hit = raycastBlockOutline(client, SNEAK_TARGET_RANGE_BLOCKS);
 			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
 				BlockPos target = ((BlockHitResult) hit).getBlockPos();
-				BlockPos resolved = resolveQuickWaypointTargetPos(client, target, ignoreFoliageTargets);
+				BlockPos resolved = resolveQuickWaypointTargetPos(client, target, ignoreFoliageTargets, SNEAK_TARGET_RANGE_BLOCKS);
 				if (resolved != null) {
 					return new InteractionPosition(resolved, true);
 				}
@@ -61,10 +63,10 @@ public final class WaypointTargetingService {
 
 		boolean sneaking = client.player.isShiftKeyDown();
 		if (sneaking) {
-			HitResult hit = client.hitResult;
+			HitResult hit = raycastBlockOutline(client, SNEAK_TARGET_RANGE_BLOCKS);
 			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
 				BlockPos target = ((BlockHitResult) hit).getBlockPos();
-				BlockPos resolved = resolveQuickWaypointTargetPos(client, target, ignoreFoliageTargets);
+				BlockPos resolved = resolveQuickWaypointTargetPos(client, target, ignoreFoliageTargets, SNEAK_TARGET_RANGE_BLOCKS);
 				if (resolved != null) {
 					return resolved.asLong();
 				}
@@ -78,6 +80,10 @@ public final class WaypointTargetingService {
 	}
 
 	public static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos, boolean ignoreFoliageTargets) {
+		return resolveQuickWaypointTargetPos(client, targetedPos, ignoreFoliageTargets, SNEAK_TARGET_RANGE_BLOCKS);
+	}
+
+	private static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos, boolean ignoreFoliageTargets, double reach) {
 		if (client == null || client.level == null || targetedPos == null) {
 			return null;
 		}
@@ -88,7 +94,7 @@ public final class WaypointTargetingService {
 			return targetedPos;
 		}
 
-		BlockHitResult reclip = raycastBlockCollider(client);
+		BlockHitResult reclip = raycastBlockCollider(client, reach);
 		if (reclip == null || reclip.getType() != HitResult.Type.BLOCK) {
 			return null;
 		}
@@ -125,15 +131,25 @@ public final class WaypointTargetingService {
 		return state.getCollisionShape(level, pos).isEmpty();
 	}
 
-	private static BlockHitResult raycastBlockCollider(Minecraft client) {
+	private static BlockHitResult raycastBlockOutline(Minecraft client, double reach) {
 		if (client == null || client.player == null || client.level == null) {
 			return null;
 		}
-		double reach = client.player.blockInteractionRange();
+		return raycastBlock(client, reach, ClipContext.Block.OUTLINE);
+	}
+
+	private static BlockHitResult raycastBlockCollider(Minecraft client, double reach) {
+		if (client == null || client.player == null || client.level == null) {
+			return null;
+		}
+		return raycastBlock(client, reach, ClipContext.Block.COLLIDER);
+	}
+
+	private static BlockHitResult raycastBlock(Minecraft client, double reach, ClipContext.Block blockMode) {
 		Vec3 from = client.player.getEyePosition(1.0f);
 		Vec3 dir = client.player.getViewVector(1.0f);
 		Vec3 to = from.add(dir.x * reach, dir.y * reach, dir.z * reach);
-		ClipContext ctx = new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, client.player);
+		ClipContext ctx = new ClipContext(from, to, blockMode, ClipContext.Fluid.NONE, client.player);
 		return client.level.clip(ctx);
 	}
 }

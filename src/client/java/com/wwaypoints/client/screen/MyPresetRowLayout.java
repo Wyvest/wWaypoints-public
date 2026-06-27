@@ -10,6 +10,8 @@ record MyPresetRowLayout(
 	int nameRight,
 	int visibilityX,
 	int visibilityW,
+	int copyX,
+	int copyW,
 	int editX,
 	int editW,
 	int shareX,

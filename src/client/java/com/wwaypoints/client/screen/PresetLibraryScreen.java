@@ -73,6 +73,7 @@ public final class PresetLibraryScreen extends Screen {
 	static final Identifier IMPORT_DROP_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/dragndrop.png");
 	static final Identifier FOLDER_OPEN_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_open.png");
 	static final Identifier EDIT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/pencil2.png");
+	static final Identifier COPY_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/copy.png");
 	static final Identifier DELETE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/trash16.png");
 	static final Identifier GLOBAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_global.png");
 	static final Identifier DATA_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_data.png");
@@ -105,6 +106,7 @@ public final class PresetLibraryScreen extends Screen {
 	float screenScale = 1.0f;
 	EditBox renameBox;
 	EditBox createNameBox;
+	EditBox duplicateNameBox;
 	String editingPresetId;
 	String draggingPresetId;
 	int dragStartIndex = -1;
@@ -131,6 +133,10 @@ public final class PresetLibraryScreen extends Screen {
 	double deleteModalDropdownScroll;
 	boolean createModalOpen;
 	long createModalOpenedAtMs;
+	LabelPreset duplicateModalPreset;
+	String duplicateNameDraft = "";
+	String duplicateValidationError = "";
+	long duplicateModalOpenedAtMs;
 	boolean importModalOpen;
 	long importModalOpenedAtMs;
 	int renderMouseX;
@@ -190,6 +196,7 @@ public final class PresetLibraryScreen extends Screen {
 		this.clearWidgets();
 		myPresetRowWidgets.clear();
 		renameBox = null;
+		duplicateNameBox = null;
 		LabelPresetStore.ensureLoaded();
 
 		if (embeddedMode) {
@@ -317,6 +324,16 @@ public final class PresetLibraryScreen extends Screen {
 				visible.active = !(captured != null && captured.visibleInLists && visiblePresetCount <= 1);
 				registerMyPresetRowWidget(captured, visible);
 				addRenderableWidget(visible);
+				PresetActionButton copy = new PresetActionButton(
+					layout.copyX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.copyW(), 28,
+					Component.literal("Copy"),
+					COPY_ICON,
+					() -> openDuplicateModal(captured),
+					false
+				);
+				copy.active = captured != null && captured.id != null;
+				registerMyPresetRowWidget(captured, copy);
+				addRenderableWidget(copy);
 			}
 			addRenderableWidget(new RenderCallbackWidget(panelX, panelY + HEADER_H, panelW, panelH - HEADER_H,
 				(graphics, mouseX, mouseY, delta) -> renderer.renderMyPresetReservedZoneCovers(graphics)));
@@ -327,6 +344,11 @@ public final class PresetLibraryScreen extends Screen {
 			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
 				(graphics, mouseX, mouseY, delta) -> renderer.renderCreateFromView(graphics, renderMouseX, renderMouseY)));
 			initCreateFromNameField();
+		}
+		if (duplicateModalPreset != null) {
+			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
+				(graphics, mouseX, mouseY, delta) -> renderer.renderDuplicatePresetModal(graphics, renderMouseX, renderMouseY)));
+			initDuplicateNameField();
 		}
 		if (importModalOpen) {
 			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
@@ -343,7 +365,7 @@ public final class PresetLibraryScreen extends Screen {
 	}
 
 	public boolean hasOpenModal() {
-		return createModalOpen || importModalOpen || deleteModalPreset != null;
+		return createModalOpen || duplicateModalPreset != null || importModalOpen || deleteModalPreset != null;
 	}
 
 	private void rebuildRows() {
@@ -363,12 +385,14 @@ public final class PresetLibraryScreen extends Screen {
 		int deleteW = 78;
 		int shareW = 76;
 		int editW = 76;
-		int visibilityW = 48;
+		int copyW = 76;
+		int visibilityW = 28;
 		int actionRight = rowX + rowW - 14;
 		int deleteX = actionRight - deleteW;
 		int shareX = deleteX - actionGap - shareW;
 		int editX = shareX - actionGap - editW;
-		int visibilityX = editX - actionGap - visibilityW;
+		int copyX = editX - actionGap - copyW;
+		int visibilityX = copyX - actionGap - visibilityW;
 		int previewSize = 60;
 		int previewX = rowX + 44;
 		int dragX = rowX + 18;
@@ -376,7 +400,7 @@ public final class PresetLibraryScreen extends Screen {
 		int nameRight = visibilityX - 18;
 		return new MyPresetRowLayout(
 			rowX, rowW, dragX, previewX, previewSize, nameX, nameRight,
-			visibilityX, visibilityW, editX, editW, shareX, shareW, deleteX, deleteW
+			visibilityX, visibilityW, copyX, copyW, editX, editW, shareX, shareW, deleteX, deleteW
 		);
 	}
 
@@ -402,6 +426,25 @@ public final class PresetLibraryScreen extends Screen {
 			validationError = "";
 		});
 		addRenderableWidget(createNameBox);
+	}
+
+	private void initDuplicateNameField() {
+		int fieldW = duplicateNameFieldW();
+		int fieldX = duplicateNameFieldX(fieldW);
+		int fieldY = duplicateNameFieldY();
+		duplicateNameBox = new DuplicateNameEditBox(this.font, fieldX, fieldY, fieldW, NAME_FIELD_H, Component.literal("Preset name"));
+		duplicateNameBox.setMaxLength(32);
+		duplicateNameBox.setBordered(true);
+		duplicateNameBox.setValue(duplicateNameDraft != null ? duplicateNameDraft : "");
+		duplicateNameBox.setCursorPosition(duplicateNameBox.getValue().length());
+		duplicateNameBox.setHighlightPos(duplicateNameBox.getCursorPosition());
+		duplicateNameBox.setResponder(v -> {
+			duplicateNameDraft = v != null ? v : "";
+			duplicateValidationError = "";
+		});
+		addRenderableWidget(duplicateNameBox);
+		this.setFocused(duplicateNameBox);
+		duplicateNameBox.setFocused(true);
 	}
 
 	private void initFooterButtons() {
@@ -441,6 +484,24 @@ public final class PresetLibraryScreen extends Screen {
 		this.init();
 	}
 
+	private void openDuplicateModal(LabelPreset preset) {
+		if (preset == null || preset.id == null) return;
+		commitInlineRename();
+		duplicateModalPreset = preset;
+		duplicateNameDraft = LabelPresetStore.suggestedCopyName(preset);
+		duplicateValidationError = "";
+		duplicateModalOpenedAtMs = System.currentTimeMillis();
+		this.init();
+	}
+
+	private void closeDuplicateModal() {
+		duplicateModalPreset = null;
+		duplicateNameDraft = "";
+		duplicateValidationError = "";
+		duplicateModalOpenedAtMs = 0L;
+		this.init();
+	}
+
 	private void openImportModal() {
 		commitInlineRename();
 		importModalOpen = true;
@@ -463,6 +524,38 @@ public final class PresetLibraryScreen extends Screen {
 			createNameBox.setHighlightPos(createNameBox.getCursorPosition());
 			suppressPresetNameResponder = false;
 		}
+	}
+
+	private void confirmDuplicatePreset() {
+		if (duplicateModalPreset == null || duplicateModalPreset.id == null) return;
+		String name = duplicateNameBox != null ? duplicateNameBox.getValue() : duplicateNameDraft;
+		name = LabelPresetStore.normalizePresetName(name);
+		if (!LabelPresetStore.isValidPresetName(name)) {
+			duplicateValidationError = "Name is required.";
+			if (duplicateNameBox != null) {
+				duplicateNameBox.setFocused(true);
+				setFocused(duplicateNameBox);
+			}
+			return;
+		}
+		LabelPreset source = duplicateModalPreset;
+		LabelPreset created = LabelPresetStore.duplicatePreset(source.id, name);
+		if (created == null || created.id == null) {
+			duplicateValidationError = "Preset could not be copied.";
+			return;
+		}
+		duplicateModalPreset = null;
+		duplicateNameDraft = "";
+		duplicateValidationError = "";
+		duplicateModalOpenedAtMs = 0L;
+		statusMessage = "Copied " + LabelPresetStore.displayName(created);
+		statusColor = UiTheme.TEXT;
+		statusMessageUntilMs = System.currentTimeMillis() + 2200L;
+		if (parent instanceof PresetLibraryParent refreshable) {
+			refreshable.onPresetLibraryClosed();
+		}
+		rebuildRows();
+		this.init();
 	}
 
 	private void closeToParent() {
@@ -548,6 +641,36 @@ public final class PresetLibraryScreen extends Screen {
 		return createModalY() + createModalH() - 104;
 	}
 
+	int duplicateNameFieldW() {
+		return Math.min(300, Math.max(180, duplicateModalW() - 92));
+	}
+
+	int duplicateNameFieldX(int fieldW) {
+		return duplicateModalX() + 24;
+	}
+
+	int duplicateNameFieldY() {
+		return duplicateModalY() + 76;
+	}
+
+	int duplicateModalW() {
+		int basisW = embeddedMode ? modalViewportW : panelW;
+		return Math.min(360, Math.max(280, basisW - 96));
+	}
+
+	int duplicateModalH() {
+		int basisH = embeddedMode ? modalViewportH : panelH;
+		return Math.min(176, Math.max(154, basisH - 96));
+	}
+
+	int duplicateModalX() {
+		return (embeddedMode ? modalViewportX : panelX) + ((embeddedMode ? modalViewportW : panelW) - duplicateModalW()) / 2;
+	}
+
+	int duplicateModalY() {
+		return (embeddedMode ? modalViewportY : panelY) + ((embeddedMode ? modalViewportH : panelH) - duplicateModalH()) / 2;
+	}
+
 	int importModalW() {
 		int basisW = embeddedMode ? modalViewportW : panelW;
 		return Math.min(300, Math.max(236, basisW - 96));
@@ -626,7 +749,7 @@ public final class PresetLibraryScreen extends Screen {
 		int my = (int)Math.round(mouseY / screenScale);
 		renderMouseX = mx;
 		renderMouseY = my;
-		boolean modalActive = deleteModalPreset != null || createModalOpen || importModalOpen;
+		boolean modalActive = deleteModalPreset != null || createModalOpen || duplicateModalPreset != null || importModalOpen;
 		int bgMx = modalActive ? -100000 : mx;
 		int bgMy = modalActive ? -100000 : my;
 		if (embeddedMode) {
@@ -1013,6 +1136,49 @@ public final class PresetLibraryScreen extends Screen {
 		return true;
 	}
 
+	private boolean handleDuplicateModalClick(net.minecraft.client.input.MouseButtonEvent scaled, boolean doubleClick) {
+		if (scaled == null || duplicateModalPreset == null) return false;
+		if (scaled.button() != 0) return true;
+		double mouseX = scaled.x();
+		double mouseY = scaled.y();
+		int modalW = duplicateModalW();
+		int modalH = duplicateModalH();
+		int x = duplicateModalX();
+		int y = duplicateModalY();
+		int closeX = x + modalW - 27;
+		int closeY = y + 16;
+		if (mouseX >= closeX - 8 && mouseX <= closeX + 18 && mouseY >= closeY - 8 && mouseY <= closeY + 18) {
+			closeDuplicateModal();
+			return true;
+		}
+		int buttonY = y + modalH - 36;
+		int copyW = 82;
+		int cancelW = 82;
+		int gap = 8;
+		int copyX = x + modalW - 24 - copyW;
+		int cancelX = copyX - gap - cancelW;
+		if (mouseY >= buttonY && mouseY <= buttonY + 24) {
+			if (mouseX >= cancelX && mouseX <= cancelX + cancelW) {
+				closeDuplicateModal();
+				return true;
+			}
+			if (mouseX >= copyX && mouseX <= copyX + copyW) {
+				confirmDuplicatePreset();
+				return true;
+			}
+		}
+		if (duplicateNameBox != null && duplicateNameBox.isMouseOver(mouseX, mouseY)) {
+			return super.mouseClicked(scaled, doubleClick);
+		}
+		if (duplicateNameBox != null && duplicateNameBox.isFocused()) {
+			duplicateNameBox.setFocused(false);
+			if (this.getFocused() == duplicateNameBox) {
+				this.setFocused(null);
+			}
+		}
+		return true;
+	}
+
 	private boolean handleImportModalClick(double mouseX, double mouseY, int button) {
 		if (button != 0 || !importModalOpen) return true;
 		int modalW = importModalW();
@@ -1079,6 +1245,9 @@ public final class PresetLibraryScreen extends Screen {
 		}
 		if (createModalOpen) {
 			return handleCreateModalClick(scaled, doubleClick);
+		}
+		if (duplicateModalPreset != null) {
+			return handleDuplicateModalClick(scaled, doubleClick);
 		}
 		if (importModalOpen) {
 			return handleImportModalClick(scaled.x(), scaled.y(), scaled.button());
@@ -1167,6 +1336,9 @@ public final class PresetLibraryScreen extends Screen {
 		if (createModalOpen) {
 			return true;
 		}
+		if (duplicateModalPreset != null) {
+			return true;
+		}
 		if (importModalOpen) {
 			return true;
 		}
@@ -1227,6 +1399,12 @@ public final class PresetLibraryScreen extends Screen {
 			}
 			return true;
 		}
+		if (duplicateModalPreset != null) {
+			if (duplicateNameBox != null && this.getFocused() == duplicateNameBox) {
+				return super.mouseReleased(scaled);
+			}
+			return true;
+		}
 		if (importModalOpen) {
 			return true;
 		}
@@ -1257,6 +1435,12 @@ public final class PresetLibraryScreen extends Screen {
 		}
 		if (createModalOpen) {
 			if (createNameBox != null && this.getFocused() == createNameBox) {
+				return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
+			}
+			return true;
+		}
+		if (duplicateModalPreset != null) {
+			if (duplicateNameBox != null && this.getFocused() == duplicateNameBox) {
 				return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
 			}
 			return true;
@@ -1326,6 +1510,16 @@ public final class PresetLibraryScreen extends Screen {
 			}
 			if (event.key() == 256) {
 				cancelCreateFlow();
+				return true;
+			}
+		}
+		if (event != null && duplicateModalPreset != null) {
+			if (event.key() == 257 || event.key() == 335) {
+				confirmDuplicatePreset();
+				return true;
+			}
+			if (event.key() == 256) {
+				closeDuplicateModal();
 				return true;
 			}
 		}
@@ -1471,6 +1665,30 @@ public final class PresetLibraryScreen extends Screen {
 			float scale = 0.96F + 0.04F * modalT;
 			int cx = createModalX() + createModalW() / 2;
 			int cy = createModalY() + createModalH() / 2;
+			g.pose().pushMatrix();
+			g.pose().translate(cx, cy);
+			g.pose().scale(scale, scale);
+			g.pose().translate(-cx, -cy);
+			super.renderWidget(g, mouseX, mouseY, partialTick);
+			g.pose().popMatrix();
+		}
+	}
+
+	private final class DuplicateNameEditBox extends EditBox {
+		private DuplicateNameEditBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height, Component message) {
+			super(font, x, y, width, height, message);
+		}
+
+		@Override
+		public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+			if (duplicateModalPreset == null) {
+				super.renderWidget(g, mouseX, mouseY, partialTick);
+				return;
+			}
+			float modalT = PresetLibraryRenderer.smoothAnimationProgress(duplicateModalOpenedAtMs, 170L);
+			float scale = 0.96F + 0.04F * modalT;
+			int cx = duplicateModalX() + duplicateModalW() / 2;
+			int cy = duplicateModalY() + duplicateModalH() / 2;
 			g.pose().pushMatrix();
 			g.pose().translate(cx, cy);
 			g.pose().scale(scale, scale);

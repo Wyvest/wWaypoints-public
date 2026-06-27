@@ -140,6 +140,44 @@ final class PresetLibraryRenderer {
 		g.pose().popMatrix();
 	}
 
+	void renderDuplicatePresetModal(GuiGraphics g, int mouseX, int mouseY) {
+		if (screen.duplicateModalPreset == null) return;
+		int modalW = screen.duplicateModalW();
+		int modalH = screen.duplicateModalH();
+		int x = screen.duplicateModalX();
+		int y = screen.duplicateModalY();
+		float modalT = smoothAnimationProgress(screen.duplicateModalOpenedAtMs, 170L);
+		int dimAlpha = (int)(0x20 + 0x62 * modalT);
+		int dimX = screen.embeddedMode ? screen.modalViewportX : screen.panelX;
+		int dimY = screen.embeddedMode ? screen.modalViewportY : screen.panelY;
+		int dimW = screen.embeddedMode ? screen.modalViewportW : screen.panelW;
+		int dimH = screen.embeddedMode ? screen.modalViewportH : screen.panelH;
+		g.fill(dimX, dimY, dimX + dimW, dimY + dimH, (dimAlpha << 24));
+		float scale = 0.96F + 0.04F * modalT;
+		g.pose().pushMatrix();
+		g.pose().translate(x + modalW / 2.0F, y + modalH / 2.0F);
+		g.pose().scale(scale, scale);
+		g.pose().translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
+		g.fill(x - 3, y - 3, x + modalW + 3, y + modalH + 3, 0x70353D48);
+		g.fill(x, y, x + modalW, y + modalH, 0xF011161C);
+		g.renderOutline(x, y, modalW, modalH, 0x90606A75);
+
+		g.drawCenteredString(font, Component.literal("Name Copied Preset"), x + modalW / 2, y + 16, UiTheme.TEXT);
+		drawModalCloseX(g, x + modalW - 27, y + 16, mouseX, mouseY);
+		g.drawString(font, Component.literal("Choose a name for the copied preset."), x + 24, y + 48, UiTheme.TEXT_MUTED, false);
+		renderDuplicateNameField(g);
+
+		int buttonY = y + modalH - 36;
+		int copyW = 82;
+		int cancelW = 82;
+		int gap = 8;
+		int copyX = x + modalW - 24 - copyW;
+		int cancelX = copyX - gap - cancelW;
+		renderModalButton(g, cancelX, buttonY, cancelW, 24, "Cancel", false, false, true, mouseX, mouseY);
+		renderModalButton(g, copyX, buttonY, copyW, 24, "Copy", false, true, true, mouseX, mouseY);
+		g.pose().popMatrix();
+	}
+
 	void renderMyPresetsView(GuiGraphics g, int mouseX, int mouseY) {
 		int contentX = screen.panelX + PresetLibraryScreen.PAD + 8;
 		int subtitleY = screen.panelY + PresetLibraryScreen.HEADER_H + 18;
@@ -454,6 +492,19 @@ final class PresetLibraryRenderer {
 		g.drawString(font, Component.literal(count), fieldX + fieldW + 8, fieldY + 6, UiTheme.TEXT_MUTED, false);
 		if (screen.validationError != null && !screen.validationError.isBlank()) {
 			g.drawString(font, Component.literal(screen.validationError), fieldX, fieldY + PresetLibraryScreen.NAME_FIELD_H + 6, 0xFFFF8A8A, false);
+		}
+	}
+
+	void renderDuplicateNameField(GuiGraphics g) {
+		int fieldW = screen.duplicateNameFieldW();
+		int fieldX = screen.duplicateNameFieldX(fieldW);
+		int fieldY = screen.duplicateNameFieldY();
+		g.drawString(font, Component.literal("Preset name"), fieldX, fieldY - 14, UiTheme.TEXT_SUBTLE, false);
+		String current = screen.duplicateNameBox != null ? screen.duplicateNameBox.getValue() : screen.duplicateNameDraft;
+		String count = (current != null ? current.length() : 0) + "/32";
+		g.drawString(font, Component.literal(count), fieldX + fieldW + 8, fieldY + 6, UiTheme.TEXT_MUTED, false);
+		if (screen.duplicateValidationError != null && !screen.duplicateValidationError.isBlank()) {
+			g.drawString(font, Component.literal(screen.duplicateValidationError), fieldX, fieldY + PresetLibraryScreen.NAME_FIELD_H + 6, 0xFFFF8A8A, false);
 		}
 	}
 

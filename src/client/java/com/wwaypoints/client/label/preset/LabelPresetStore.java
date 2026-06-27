@@ -61,6 +61,7 @@ public final class LabelPresetStore {
 		MY_PRESETS.clear();
 	}
 
+
 	private static Path getPath() {
 		return ModPaths.configDir().resolve("wwaypoints_label_presets.json");
 	}
@@ -566,6 +567,15 @@ public final class LabelPresetStore {
 		return uniquePresetName(def != null ? def.displayName() : "Preset");
 	}
 
+	public static synchronized String suggestedCopyName(LabelPreset source) {
+		ensureLoaded();
+		String base = source != null ? displayName(source) : "Preset";
+		if (base == null || base.isBlank() || "No presets".equals(base)) {
+			base = "Preset";
+		}
+		return uniquePresetName(base + " Copy");
+	}
+
 	public static String normalizePresetName(String name) {
 		return name != null ? name.trim() : "";
 	}
@@ -594,6 +604,35 @@ public final class LabelPresetStore {
 		MY_PRESETS.add(p);
 		save();
 		return p;
+	}
+
+	public static synchronized LabelPreset duplicatePreset(String sourcePresetId, String name) {
+		ensureLoaded();
+		LabelPreset source = findById(sourcePresetId);
+		if (source == null) return null;
+		String normalized = normalizePresetName(name);
+		if (normalized.isEmpty()) {
+			normalized = suggestedCopyName(source);
+		}
+		LabelPreset copy = new LabelPreset(
+			UUID.randomUUID().toString(),
+			normalized,
+			source.builtInId,
+			source.composition != null ? LabelCompositions.deepCopy(source.composition) : new LabelComposition(),
+			LabelGlobals.copy(source.globals != null ? source.globals : new LabelGlobals())
+		);
+		copy.visibleInLists = source.visibleInLists;
+		copy.blockRender = source.blockRender;
+		copy.originBuiltInId = source.originBuiltInId;
+		copy.originPresetId = source.id;
+		copy.originComposition = source.originComposition != null
+			? LabelCompositions.deepCopy(source.originComposition)
+			: (source.composition != null ? LabelCompositions.deepCopy(source.composition) : null);
+		copy.originGlobals = LabelGlobals.copy(source.originGlobals != null ? source.originGlobals : (source.globals != null ? source.globals : new LabelGlobals()));
+		ensureOrigin(copy);
+		MY_PRESETS.add(copy);
+		save();
+		return copy;
 	}
 
 	public static synchronized LabelPreset importPreset(

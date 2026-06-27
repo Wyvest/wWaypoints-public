@@ -3,12 +3,12 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointConnectionLimit;
 import com.wwaypoints.client.WaypointManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
-import net.minecraft.core.BlockPos;
 
 final class WaypointMultiActionService {
 	private WaypointMultiActionService() {
@@ -129,13 +129,7 @@ final class WaypointMultiActionService {
 	}
 
 	private static boolean closeEnoughToConnect(Waypoint aWaypoint, Waypoint bWaypoint) {
-		BlockPos a = aWaypoint.getPosition();
-		BlockPos b = bWaypoint.getPosition();
-		int dx = a.getX() - b.getX();
-		int dy = a.getY() - b.getY();
-		int dz = a.getZ() - b.getZ();
-		long distSq = (long) dx * (long) dx + (long) dy * (long) dy + (long) dz * (long) dz;
-		return distSq <= 32L * 32L;
+		return WaypointConnectionLimit.withinLimit(aWaypoint.getPosition(), bWaypoint.getPosition());
 	}
 
 	private static void applyGroupDefaults(

@@ -435,11 +435,7 @@ public class WaypointManager {
 		String keepFolderId = commonFolderId(List.of(a, b));
 		BlockPos posA = a.getPosition();
 		BlockPos posB = b.getPosition();
-		int dx = posA.getX() - posB.getX();
-		int dy = posA.getY() - posB.getY();
-		int dz = posA.getZ() - posB.getZ();
-		long distSq = (long) dx * (long) dx + (long) dy * (long) dy + (long) dz * (long) dz;
-		if (distSq > 32L * 32L) {
+		if (!WaypointConnectionLimit.withinLimit(posA, posB)) {
 			return null;
 		}
 		int minX = Math.min(posA.getX(), posB.getX());

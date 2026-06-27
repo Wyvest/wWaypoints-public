@@ -687,7 +687,7 @@ final class PresetLibraryRenderer {
 	}
 
 	void renderMyPresetReservedZoneCovers(GuiGraphics g) {
-		int fill = 0xF00B0D10;
+		int fill = 0xFF0B0D10;
 		int left = screen.panelX + 1;
 		int right = screen.panelX + screen.panelW - 1;
 		g.fill(left, screen.panelY + PresetLibraryScreen.HEADER_H, right, screen.myPresetRowsTop(), fill);

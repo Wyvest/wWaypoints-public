@@ -5,6 +5,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
+import com.wwaypoints.client.RenderBackendCompatibility;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
@@ -82,7 +83,7 @@ public class GuiRendererItemAlphaMixin {
 		if (a > 255) a = 255;
 
 		Object setupObj = args.get(1);
-		if (setupObj instanceof TextureSetup setup) {
+		if (RenderBackendCompatibility.supportsOpenGlGuiSamplers() && setupObj instanceof TextureSetup setup) {
 			GpuSampler sampler = waypointIconSampler();
 			if (sampler != null) {
 				args.set(1, new TextureSetup(setup.texure0(), setup.texure1(), setup.texure2(), sampler, setup.sampler1(), setup.sampler2()));

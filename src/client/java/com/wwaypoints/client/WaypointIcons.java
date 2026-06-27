@@ -270,6 +270,10 @@ public final class WaypointIcons {
 			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
 			return;
 		}
+		if (!RenderBackendCompatibility.supportsOpenGlGuiSamplers()) {
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
+			return;
+		}
 		AbstractTexture texture;
 		try {
 			texture = mc.getTextureManager().getTexture(tex);

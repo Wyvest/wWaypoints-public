@@ -10,6 +10,7 @@ import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.ResolvedWaypointSettings;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.PercentAlpha;
+import com.wwaypoints.client.RenderBackendCompatibility;
 import com.wwaypoints.client.label.compose.AngleVisibility;
 import com.wwaypoints.client.label.compose.DistanceElement;
 import com.wwaypoints.client.label.compose.ElementStyle;
@@ -1077,6 +1078,10 @@ public final class WaypointOverlayLabelRenderer {
 			renderState = null;
 		}
 		if (renderState == null) {
+			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
+			return;
+		}
+		if (!RenderBackendCompatibility.supportsOpenGlGuiSamplers()) {
 			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
 			return;
 		}

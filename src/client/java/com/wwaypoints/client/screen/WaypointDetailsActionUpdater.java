@@ -31,7 +31,7 @@ final class WaypointDetailsActionUpdater {
 		boolean showBlockSection = supportsBlocks;
 		ModConfig cfg = WaypointsClient.getConfig();
 		ModConfig.PerWaypointEditorCustomization qc = cfg != null ? cfg.perWaypointEditor : null;
-		boolean showQuickLabelFadeRange = qc == null || qc.quickLabelFadeRange == null || qc.quickLabelFadeRange;
+		boolean showQuickLabelFadeRange = qc != null && Boolean.TRUE.equals(qc.quickLabelFadeRange);
 		boolean showQuickRenderThroughWalls = true;
 		boolean anyEnabled = labelEnabled || blockEnabled;
 		boolean validCoords = screen.hasValidCoordinates();

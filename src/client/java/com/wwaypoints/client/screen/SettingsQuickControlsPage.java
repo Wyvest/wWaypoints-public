@@ -11,6 +11,9 @@ final class SettingsQuickControlsPage {
 		int y = SettingsContentRows.addHeader(screen, startY, "Quick Settings");
 		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg != null) {
+			if (cfg.perWaypointEditor == null) {
+				cfg.perWaypointEditor = new ModConfig.PerWaypointEditorCustomization();
+			}
 			int pad = 14;
 			int introExtra = SettingsContentRows.addRowText(screen, 
 				y,
@@ -29,7 +32,7 @@ final class SettingsQuickControlsPage {
 				rowGap,
 				"Label Fade Range",
 				"Quick override in the waypoint editor.",
-				() -> cfg.perWaypointEditor.quickLabelFadeRange == null || cfg.perWaypointEditor.quickLabelFadeRange,
+				() -> Boolean.TRUE.equals(cfg.perWaypointEditor.quickLabelFadeRange),
 				v -> {
 					cfg.perWaypointEditor.quickLabelFadeRange = v;
 					WaypointsClient.saveConfig();

@@ -274,7 +274,9 @@ public class ConfigStorage {
 			cfg.waypointMenuSortOrder = ModConfig.WaypointMenuSortOrder.PROXIMITY;
 		}
 
-		if (cfg.perWaypointEditor != null && cfg.perWaypointEditor.quickLabelFadeRange == null) {
+		if (cfg.perWaypointEditor == null) {
+			cfg.perWaypointEditor = new ModConfig.PerWaypointEditorCustomization();
+		} else if (cfg.perWaypointEditor.quickLabelFadeRange == null) {
 			cfg.perWaypointEditor.quickLabelFadeRange = false;
 		}
 
@@ -612,8 +614,11 @@ public class ConfigStorage {
 			cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
 			cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
 		}
-		if (!obj.has("perWaypointEditor")) {
+		if (!obj.has("perWaypointEditor") || cfg.perWaypointEditor == null) {
 			cfg.perWaypointEditor = new ModConfig.PerWaypointEditorCustomization();
+			shouldSave = true;
+		} else if (cfg.perWaypointEditor.quickLabelFadeRange == null) {
+			cfg.perWaypointEditor.quickLabelFadeRange = false;
 			shouldSave = true;
 		}
 		return shouldSave;

@@ -17,6 +17,14 @@ import java.util.List;
 
 final class SettingsFactoryResetPopup {
 	private static final long HOLD_MS = 10_000L;
+	private static final int POPUP_SHADOW = 0xFF050505;
+	private static final int POPUP_PANEL_BG = 0xFF101010;
+	private static final int POPUP_HEADER_BG = 0xFF202020;
+	private static final int HOLD_BG = 0xFF3A2020;
+	private static final int HOLD_PROGRESS_BG = 0xFF202020;
+	private static final int HOLD_PROGRESS_FILL = 0xFF7A2626;
+	private static final int CANCEL_BG = 0xFF141414;
+	private static final int CANCEL_BG_HOVER = 0xFF202020;
 	private boolean open;
 	private boolean holding;
 	private boolean completed;
@@ -112,10 +120,10 @@ final class SettingsFactoryResetPopup {
 		}
 
 		graphics.fill(0, 0, screen.width, screen.height, UiTheme.OVERLAY_DIM);
-		graphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
-		graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
+		graphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, POPUP_SHADOW);
+		graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, POPUP_PANEL_BG);
 		graphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-		graphics.fill(panelX, panelY, panelX + panelW, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		graphics.fill(panelX, panelY, panelX + panelW, panelY + 24, POPUP_HEADER_BG);
 		graphics.drawCenteredString(screen.screenFont(), Component.literal("Factory Reset wWaypoints"), panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
 		int textX = panelX + 10;
@@ -159,15 +167,15 @@ final class SettingsFactoryResetPopup {
 		if (!holding) {
 			return;
 		}
-		graphics.fill(holdX, holdY - 8, holdX + holdW, holdY - 5, 0x40202020);
+		graphics.fill(holdX, holdY - 8, holdX + holdW, holdY - 5, HOLD_PROGRESS_BG);
 		graphics.fill(holdX, holdY - 8, holdX + Math.round(holdW * progress), holdY - 5, 0xFFFF4D4D);
 	}
 
 	private void renderHoldButton(SettingsScreen screen, GuiGraphics graphics, int mouseX, int mouseY, float progress) {
 		boolean hover = contains(holdX, holdY, holdW, holdH, mouseX, mouseY);
-		graphics.fill(holdX, holdY, holdX + holdW, holdY + holdH, 0x7A3A2020);
+		graphics.fill(holdX, holdY, holdX + holdW, holdY + holdH, HOLD_BG);
 		if (holding) {
-			graphics.fill(holdX + 1, holdY + 1, holdX + 1 + Math.round((holdW - 2) * progress), holdY + holdH - 1, 0xAA7A2626);
+			graphics.fill(holdX + 1, holdY + 1, holdX + 1 + Math.round((holdW - 2) * progress), holdY + holdH - 1, HOLD_PROGRESS_FILL);
 		}
 		graphics.renderOutline(holdX, holdY, holdW, holdH, holding || hover ? 0xFFFF7A7A : 0x80FF6B6B);
 		String label = holding
@@ -178,7 +186,7 @@ final class SettingsFactoryResetPopup {
 
 	private void renderCancelButton(SettingsScreen screen, GuiGraphics graphics, int mouseX, int mouseY) {
 		boolean hover = contains(cancelX, cancelY, cancelW, cancelH, mouseX, mouseY);
-		graphics.fill(cancelX, cancelY, cancelX + cancelW, cancelY + cancelH, hover ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG);
+		graphics.fill(cancelX, cancelY, cancelX + cancelW, cancelY + cancelH, hover ? CANCEL_BG_HOVER : CANCEL_BG);
 		graphics.renderOutline(cancelX, cancelY, cancelW, cancelH, hover ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
 		graphics.drawCenteredString(screen.screenFont(), Component.literal("Cancel"), cancelX + cancelW / 2, cancelY + 6, UiTheme.TEXT);
 	}

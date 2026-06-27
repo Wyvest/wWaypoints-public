@@ -104,7 +104,10 @@ final class WaypointDetailsVisibilityApplier {
 		setWidgetVisibleAndActive(controls.iconButton(), false, false);
 		controls.iconButton().setMessage(state.iconLabel().get());
 		boolean showBlockSettings = state.supportsBlocks() && state.showQuickRenderThroughWalls();
-		setWidgetVisibleAndActive(controls.throughWallsRow(), showBlockSettings, showBlockSettings && state.blockEnabled());
+		if (controls.blockToggleRow() != null && state.blockSettingsLocked()) {
+			controls.blockToggleRow().active = false;
+		}
+		setWidgetVisibleAndActive(controls.throughWallsRow(), showBlockSettings, showBlockSettings && state.blockEnabled() && !state.blockSettingsLocked());
 		setWidgetVisibleAndActive(controls.outlineThicknessSlider(), false, false);
 		controls.outlineThicknessSlider().refresh();
 		setWidgetVisibleAndActive(controls.iconScaleSlider(), false, false);
@@ -356,6 +359,7 @@ final class WaypointDetailsVisibilityApplier {
 		boolean showQuickLabelFadeRange,
 		boolean showQuickRenderThroughWalls,
 		boolean clumpSelected,
+		boolean blockSettingsLocked,
 		Supplier<Component> deleteOnArrivalLabel,
 		Supplier<Component> iconLabel
 	) {

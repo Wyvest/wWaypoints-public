@@ -58,6 +58,10 @@ final class WaypointListBlockLabelEditActions {
 	}
 
 	static void toggleBlockEnabled(WaypointListScreen screen) {
+		if (isDynamicYLocked(screen)) {
+			screen.updateActionButtons();
+			return;
+		}
 		Waypoint.DisplayMode dm = screen.getCurrentEditDisplayMode();
 		boolean labelEnabled = dm.includesLabel();
 		boolean blockEnabled = dm.includesBlock();
@@ -80,14 +84,28 @@ final class WaypointListBlockLabelEditActions {
 	}
 
 	static boolean isBlockEnabled(WaypointListScreen screen) {
-		return screen.getCurrentEditDisplayMode().includesBlock();
+		return !isDynamicYLocked(screen) && screen.getCurrentEditDisplayMode().includesBlock();
 	}
 
 	static boolean isLabelEnabled(WaypointListScreen screen) {
 		return screen.getCurrentEditDisplayMode().includesLabel();
 	}
 
+	static boolean isDynamicYLocked(WaypointListScreen screen) {
+		if (screen == null) {
+			return false;
+		}
+		Waypoint anchor = screen.currentEditAnchor();
+		if (anchor != null) {
+			return anchor.getType() == Waypoint.Type.NORMAL && anchor.isDynamicY();
+		}
+		return WaypointListCoordinateFields.isDynamicYValue(screen.yField);
+	}
+
 	static boolean getCurrentEditRenderThroughWallsEffective(WaypointListScreen screen) {
+		if (isDynamicYLocked(screen)) {
+			return false;
+		}
 		boolean global = WaypointsClient.getConfig().renderThroughWalls;
 		Waypoint anchor = screen.currentEditAnchor();
 		if (anchor != null) {

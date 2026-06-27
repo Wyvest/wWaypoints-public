@@ -212,6 +212,7 @@ public final class WaypointOverlayLabelRenderer {
 		float viewportMargin,
 		double playerX,
 		double playerY,
+		double playerEyeY,
 		double playerZ,
 		boolean hideActive,
 		int hideThreshold,
@@ -233,7 +234,7 @@ public final class WaypointOverlayLabelRenderer {
 		}
 
 		resetGroupMinDistSq();
-		updateGroupMinDistSq(waypointManager, frame.playerX, frame.playerY, frame.playerZ, frame.navState);
+		updateGroupMinDistSq(waypointManager, frame.playerX, frame.playerY, frame.playerEyeY, frame.playerZ, frame.navState);
 
 		SelectionState state = new SelectionState(0, Double.NEGATIVE_INFINITY, -1);
 		state = gatherWaypointLabels(waypointManager, cfg, frame, state);
@@ -317,6 +318,7 @@ public final class WaypointOverlayLabelRenderer {
 			viewportMargin,
 			mc.player.getX(),
 			mc.player.getY(),
+			camPos.y,
 			mc.player.getZ(),
 			hideActive,
 			hideThreshold,
@@ -356,9 +358,12 @@ public final class WaypointOverlayLabelRenderer {
 			double wx = TMP_POS3[0];
 			double wy = TMP_POS3[1];
 			double wz = TMP_POS3[2];
+			if (wp.isDynamicY()) {
+				wy = dynamicYFor(frame, wp);
+			}
 
 			double dxP = wx - frame.playerX;
-			double dyP = wy - frame.playerY;
+			double dyP = wp.isDynamicY() ? 0.0 : wy - frame.playerY;
 			double dzP = wz - frame.playerZ;
 			double playerDistSq = dxP * dxP + dyP * dyP + dzP * dzP;
 			double playerDist = Math.sqrt(playerDistSq);
@@ -368,7 +373,7 @@ public final class WaypointOverlayLabelRenderer {
 				continue;
 			}
 
-			double worldY = wy + labelEyeOffsetFor(cfg, wp);
+			double worldY = wp.isDynamicY() ? wy : wy + labelEyeOffsetFor(cfg, wp);
 			double lx = wx - frame.camPos.x;
 			double ly = worldY - frame.camPos.y;
 			double lz = wz - frame.camPos.z;
@@ -534,6 +539,9 @@ public final class WaypointOverlayLabelRenderer {
 				if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, member.getId())) continue;
 				if (!member.getDisplayMode().includesLabel() && !member.getDisplayMode().includesBlock()) continue;
 				labelBasePos(waypointManager, member, TMP_POS3);
+				if (member.isDynamicY()) {
+					TMP_POS3[1] = dynamicYFor(frame, member);
+				}
 				sumX += TMP_POS3[0];
 				sumY += TMP_POS3[1];
 				sumZ += TMP_POS3[2];
@@ -693,7 +701,7 @@ public final class WaypointOverlayLabelRenderer {
 					cfg,
 				waypointManager,
 				wp,
-				frame.playerX, frame.playerY, frame.playerZ,
+				frame.playerX, wp.isDynamicY() ? worldY : frame.playerY, frame.playerZ,
 				worldX, worldY, worldZ,
 				Math.sqrt(distSq),
 				baseAlphaMul,
@@ -745,7 +753,7 @@ public final class WaypointOverlayLabelRenderer {
 				cfg,
 				waypointManager,
 				wp,
-				frame.playerX, frame.playerY, frame.playerZ,
+				frame.playerX, wp.isDynamicY() ? worldY : frame.playerY, frame.playerZ,
 				worldX, worldY, worldZ,
 				Math.sqrt(tmpDistSq[i]),
 				tmpAlpha[i] * topAlpha,
@@ -1128,7 +1136,13 @@ public final class WaypointOverlayLabelRenderer {
 		GROUP_MIN_DIST_SQ.clear();
 	}
 
-	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double pz, com.wwaypoints.client.WaypointMenuNavigation.State navState) {
+	private static double dynamicYFor(RenderFrame frame, Waypoint waypoint) {
+		double offset = waypoint != null ? waypoint.getDynamicYOffset() : 0.0;
+		double y = frame.playerEyeY + offset;
+		return Double.isFinite(y) ? y : frame.playerEyeY;
+	}
+
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double eyeY, double pz, com.wwaypoints.client.WaypointMenuNavigation.State navState) {
 		List<Waypoint> waypoints = waypointManager.getInternal();
 		for (int i = 0; i < waypoints.size(); i++) {
 			Waypoint wp = waypoints.get(i);
@@ -1142,11 +1156,11 @@ public final class WaypointOverlayLabelRenderer {
 
 			labelBasePos(waypointManager, wp, TMP_POS3);
 			double wx = TMP_POS3[0];
-			double wy = TMP_POS3[1];
+			double wy = wp.isDynamicY() ? eyeY : TMP_POS3[1];
 			double wz = TMP_POS3[2];
 
 			double dx = wx - px;
-			double dy = wy - py;
+			double dy = wp.isDynamicY() ? 0.0 : wy - py;
 			double dz = wz - pz;
 			double distSq = dx * dx + dy * dy + dz * dz;
 

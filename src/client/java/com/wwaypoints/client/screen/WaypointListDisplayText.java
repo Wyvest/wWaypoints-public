@@ -51,7 +51,7 @@ final class WaypointListDisplayText {
 				label = waypoint.getName() != null ? waypoint.getName().trim() : "";
 				if (label.isBlank()) {
 					if (waypoint.getType() == Waypoint.Type.NORMAL || waypoint.getType() == Waypoint.Type.CLUMP) {
-						label = "(" + waypoint.getX() + ", " + waypoint.getY() + ", " + waypoint.getZ() + ")";
+						label = "(" + waypoint.getX() + ", " + (waypoint.isDynamicY() ? waypoint.getDynamicYLabel() : Integer.toString(waypoint.getY())) + ", " + waypoint.getZ() + ")";
 					} else if (waypoint.getType() == Waypoint.Type.FOLDER) {
 						label = "Folder";
 					} else if (waypoint.getType() == Waypoint.Type.GROUP) {

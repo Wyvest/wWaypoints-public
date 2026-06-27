@@ -83,7 +83,7 @@ final class WaypointListRules {
 		}
 		// Provide a stable coordinate search key even when labels differ by punctuation/spacing.
 		if (waypoint.getType() == Waypoint.Type.NORMAL || waypoint.getType() == Waypoint.Type.CLUMP) {
-			String coordText = waypoint.getX() + "," + waypoint.getY() + "," + waypoint.getZ();
+			String coordText = waypoint.getX() + "," + (waypoint.isDynamicY() ? waypoint.getDynamicYLabel() : Integer.toString(waypoint.getY())) + "," + waypoint.getZ();
 			return textMatchesSearchQuery(coordText, queryLower, queryNormalized);
 		}
 		return false;

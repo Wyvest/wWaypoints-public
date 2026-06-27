@@ -368,7 +368,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.yField.setSuggestion("");
 		screen.zField.setSuggestion("");
 		screen.xField.setFilter(WaypointListCoordinateFields::isCoordinateFieldValue);
-		screen.yField.setFilter(WaypointListCoordinateFields::isCoordinateFieldValue);
+		screen.yField.setFilter(WaypointListCoordinateFields::isYCoordinateFieldValue);
 		screen.zField.setFilter(WaypointListCoordinateFields::isCoordinateFieldValue);
 		screen.xField.setCentered(true);
 		screen.yField.setCentered(true);

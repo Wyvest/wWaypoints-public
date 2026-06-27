@@ -77,6 +77,8 @@ final class WaypointUndoSnapshotService {
 		dst.setLabelType(src.getLabelType());
 		dst.setIconLabelMode(src.getIconLabelMode());
 		dst.setHidden(src.isHidden());
+		dst.setDynamicY(src.isDynamicY());
+		dst.setDynamicYOffset(src.getDynamicYOffset());
 		dst.setSourcePresetId(src.getSourcePresetId());
 		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
 		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));

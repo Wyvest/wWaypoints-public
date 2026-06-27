@@ -462,6 +462,8 @@ class SaveMigrationTest {
 	@Test
 	void waypointClipboardPreservesStylistPresetAndIconSource() {
 		Waypoint source = new Waypoint("source", new BlockPos(10, 70, -4), "Source", 0xAA8844, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		source.setDynamicY(true);
+		source.setDynamicYOffset(-1.5);
 		source.setLabelType(Waypoint.LabelType.STYLIST);
 		source.setSourcePresetId("preset-custom");
 		source.setPendingBlockIconResolution(true);
@@ -483,6 +485,8 @@ class SaveMigrationTest {
 		assertNotNull(parsed);
 		assertEquals(1, parsed.waypoints().size());
 		Waypoint pasted = parsed.waypoints().getFirst();
+		assertTrue(pasted.isDynamicY());
+		assertEquals(-1.5, pasted.getDynamicYOffset(), 0.0001);
 		assertEquals(Waypoint.LabelType.STYLIST, pasted.getLabelType());
 		assertEquals("preset-custom", pasted.getSourcePresetId());
 		assertTrue(pasted.hasPendingBlockIconResolution());
@@ -494,6 +498,37 @@ class SaveMigrationTest {
 		assertNotNull(pasted.getLabelGlobals());
 		assertEquals(1.75f, pasted.getLabelGlobals().totalScale);
 		assertFalse(pasted.getLabelGlobals().showDistance);
+	}
+
+	@Test
+	void waypointStoragePersistsDynamicYWithoutFormatBump() throws Exception {
+		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, "dynamic-demo"));
+		Waypoint waypoint = new Waypoint("dynamic", new BlockPos(12, 70, -9), "Dynamic", 0x3366AA, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		waypoint.setDynamicY(true);
+		waypoint.setDynamicYOffset(-1);
+
+		WaypointStorage.save(
+			"ignored",
+			WaypointStorage.DimensionKey.OVERWORLD,
+			List.of(waypoint),
+			Map.of(),
+			Map.of(),
+			Map.of(),
+			Set.of(),
+			Set.of()
+		);
+
+		Path saved = gameDir.resolve("wwaypoints").resolve("Worlds").resolve("Singleplayer").resolve("dynamic-demo").resolve("minecraft_overworld.json");
+		String json = Files.readString(saved);
+		assertTrue(json.contains("\"format\": 10"));
+		assertTrue(json.contains("\"dynamicY\": true"));
+		assertTrue(json.contains("\"dynamicYOffset\": -1"));
+
+		WaypointStorage.LoadResult loaded = WaypointStorage.load("ignored", WaypointStorage.DimensionKey.OVERWORLD);
+		assertEquals(1, loaded.waypoints().size());
+		assertTrue(loaded.waypoints().getFirst().isDynamicY());
+		assertEquals(-1.0, loaded.waypoints().getFirst().getDynamicYOffset(), 0.0001);
+		assertEquals("12 ~-1 -9", loaded.waypoints().getFirst().getPositionLabel());
 	}
 
 	@Test

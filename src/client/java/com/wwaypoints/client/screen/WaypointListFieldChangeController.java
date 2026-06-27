@@ -114,13 +114,15 @@ final class WaypointListFieldChangeController {
 		if (screen.isSelectedLockedIncludingContainers()) {
 			screen.suppressFieldUpdates = true;
 			if (screen.xField != null) screen.xField.setValue(Integer.toString(screen.selected.getX()));
-			if (screen.yField != null) screen.yField.setValue(Integer.toString(screen.selected.getY()));
+			if (screen.yField != null) screen.yField.setValue(screen.selected.isDynamicY() ? screen.selected.getDynamicYLabel() : Integer.toString(screen.selected.getY()));
 			if (screen.zField != null) screen.zField.setValue(Integer.toString(screen.selected.getZ()));
 			screen.suppressFieldUpdates = false;
 			screen.updateActionButtons();
 			return;
 		}
 
+		boolean dynamicY = WaypointListCoordinateFields.isDynamicYValue(screen.yField);
+		double dynamicYOffset = dynamicY ? WaypointListCoordinateFields.dynamicYOffset(screen.yField) : 0.0;
 		BlockPos newPos = screen.readPosFromFields();
 		if (newPos == null) {
 			screen.updateActionButtons();
@@ -133,9 +135,11 @@ final class WaypointListFieldChangeController {
 			return;
 		}
 
-		if (!newPos.equals(screen.selected.getPosition())) {
+		if (!newPos.equals(screen.selected.getPosition()) || screen.selected.isDynamicY() != dynamicY || Double.compare(screen.selected.getDynamicYOffset(), dynamicYOffset) != 0) {
 			screen.pushUndoStateForEditIfNeeded("coords");
 			screen.selected.setPosition(newPos);
+			screen.selected.setDynamicY(dynamicY);
+			screen.selected.setDynamicYOffset(dynamicYOffset);
 		}
 		screen.markDirty();
 		screen.updateActionButtons();

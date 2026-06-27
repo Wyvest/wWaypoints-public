@@ -650,6 +650,7 @@ public class WaypointStorage {
 			copyIfPresent(props, obj, "labelFadeStart");
 			copyIfPresent(props, obj, "labelFadeEnd");
 			copyIfPresent(props, obj, "collapseDistance");
+			copyIfPresent(props, obj, "dynamicY"); copyIfPresent(props, obj, "dynamicYOffset");
 		}
 		JsonObject label = item.has("label") && item.get("label").isJsonObject() ? item.getAsJsonObject("label") : null;
 		if (label != null) {
@@ -753,6 +754,7 @@ public class WaypointStorage {
 		}
 
 		Waypoint waypoint = new Waypoint(id, new BlockPos(x, y, z), name, legacyRgb, iconId, locked, type);
+		if (obj.has("dynamicY")) try { waypoint.setDynamicY(type == Waypoint.Type.NORMAL && obj.get("dynamicY").getAsBoolean()); if (waypoint.isDynamicY() && obj.has("dynamicYOffset")) waypoint.setDynamicYOffset(obj.get("dynamicYOffset").getAsDouble()); } catch (Exception ignored) {}
 		if (!Float.isNaN(hue) && !Float.isNaN(sat) && !Float.isNaN(val)) {
 			waypoint.setColorHsv(hue, sat, val);
 		}
@@ -1244,6 +1246,7 @@ public class WaypointStorage {
 			props.addProperty("labelFadeStart", waypoint.getLabelFadeStartBlocksOverride());
 			props.addProperty("labelFadeEnd", waypoint.getLabelFadeEndBlocksOverride());
 		}
+		if (waypoint.isDynamicY()) { props.addProperty("dynamicY", true); if (Math.abs(waypoint.getDynamicYOffset()) > 0.0000001) props.addProperty("dynamicYOffset", waypoint.getDynamicYOffset()); }
 		if (waypoint.getType() == Waypoint.Type.GROUP && waypoint.hasGroupCollapseDistanceOverride()) {
 			props.addProperty("collapseDistance", waypoint.getGroupCollapseDistanceOverride());
 		}

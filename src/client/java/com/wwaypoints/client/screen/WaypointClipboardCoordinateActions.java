@@ -160,14 +160,19 @@ final class WaypointClipboardCoordinateActions {
 		String priorName = selected.getName() != null ? selected.getName().trim() : "";
 		boolean changeName = !nameCandidate.isEmpty() && !nameCandidate.equals(priorName);
 		boolean changePos = !newPos.equals(selected.getPosition());
+		boolean changeDynamicY = selected.isDynamicY();
 
-		if (changeName || changePos) {
+		if (changeName || changePos || changeDynamicY) {
 			pushUndoStateForEdit.run();
 			if (changeName) {
 				selected.setName(nameCandidate);
 			}
 			if (changePos) {
 				selected.setPosition(newPos);
+			}
+			if (changeDynamicY) {
+				selected.setDynamicY(false);
+				selected.setDynamicYOffset(0.0);
 			}
 			markDirty.run();
 		}

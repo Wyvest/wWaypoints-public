@@ -36,6 +36,10 @@ class WaypointListRulesTest {
 		assertTrue(WaypointListRules.waypointMatchesSearchQuery(waypoint, "12649", "12649", "ignored"));
 		assertFalse(WaypointListRules.waypointMatchesSearchQuery(waypoint, "nether", "nether", "ignored"));
 		assertFalse(WaypointListRules.waypointMatchesSearchQuery(null, "home", "home", "Home"));
+
+		waypoint.setDynamicY(true);
+		waypoint.setDynamicYOffset(-1);
+		assertTrue(WaypointListRules.waypointMatchesSearchQuery(waypoint, "12,~-1,-9", "1219", "ignored"));
 	}
 
 	@Test

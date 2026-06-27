@@ -1239,7 +1239,7 @@ LabelGlobals createDraftGlobals;
 	}
 
 	BlockPos readPosFromFields() {
-		return WaypointListCoordinateFields.readPos(xField, yField, zField, selected == null && createHintsActive, createHintX, createHintY, createHintZ);
+		return WaypointListCoordinateFields.readPos(xField, yField, zField, selected == null && createHintsActive, createHintX, createHintY, createHintZ, selected != null ? selected.getY() : null);
 	}
 
 	void updateActionButtons() {
@@ -1331,12 +1331,11 @@ LabelGlobals createDraftGlobals;
 
 	@Override
 	public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
-		if (event != null && event.codepoint() == ' ' && WaypointListCoordinateFields.focusNextCoordinateField(this)) {
-			return true;
-		}
+		if (event != null && event.codepoint() == ' ' && WaypointListCoordinateFields.focusNextCoordinateField(this)) return true;
+		if (event != null && event.codepoint() == '~' && WaypointListCoordinateFields.setFocusedYFieldDynamic(this)) return true;
 		if (event != null
 			&& WaypointListCoordinateFields.focusedCoordinateFieldExists(this)
-			&& !WaypointListCoordinateFields.isCoordinateFieldCharacter(event.codepoint())) {
+			&& !WaypointListCoordinateFields.isAllowedFocusedCoordinateFieldCharacter(this, event.codepoint())) {
 			return true;
 		}
 		return super.charTyped(event);

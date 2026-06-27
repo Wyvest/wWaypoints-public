@@ -77,6 +77,8 @@ final class WaypointListCreateActions {
 		if (pos == null) {
 			return;
 		}
+		boolean dynamicY = WaypointListCoordinateFields.isDynamicYValue(screen.yField);
+		double dynamicYOffset = dynamicY ? WaypointListCoordinateFields.dynamicYOffset(screen.yField) : 0.0;
 
 		Waypoint existing = WaypointsClient.waypointManager.getWaypointAt(pos);
 		if (existing != null) {
@@ -85,7 +87,7 @@ final class WaypointListCreateActions {
 		}
 
 		screen.pushUndoState();
-		Waypoint absorbed = WaypointsClient.waypointManager.tryAbsorbIntoAdjacentOpenClump(pos, screen.nameField.getValue() != null ? screen.nameField.getValue().trim() : "");
+		Waypoint absorbed = dynamicY ? null : WaypointsClient.waypointManager.tryAbsorbIntoAdjacentOpenClump(pos, screen.nameField.getValue() != null ? screen.nameField.getValue().trim() : "");
 		if (absorbed != null) {
 			WaypointsClient.saveWaypoints();
 			screen.closeAfterCreate();
@@ -105,6 +107,8 @@ final class WaypointListCreateActions {
 			iconId = worldIconId != null && !worldIconId.isBlank() ? worldIconId : WaypointListScreen.DEFAULT_BLOCK_ICON_ID;
 		}
 		Waypoint created = WaypointsClient.waypointManager.createWaypoint(pos, name, screen.currentColorRgb, iconId, false, Waypoint.Type.NORMAL);
+		created.setDynamicY(dynamicY);
+		created.setDynamicYOffset(dynamicYOffset);
 		created.setColorHsv(screen.currentHueDeg, screen.currentSaturation, screen.currentValue);
 		created.setDisplayMode(dm);
 		created.setLabelType(lt);

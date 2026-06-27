@@ -48,7 +48,7 @@ final class WaypointListSelectionDetailsController {
 			}
 		} else {
 			screen.xField.setValue(Integer.toString(waypoint.getX()));
-			screen.yField.setValue(Integer.toString(waypoint.getY()));
+			screen.yField.setValue(waypoint.isDynamicY() ? waypoint.getDynamicYLabel() : Integer.toString(waypoint.getY()));
 			screen.zField.setValue(Integer.toString(waypoint.getZ()));
 		}
 		screen.suppressFieldUpdates = false;

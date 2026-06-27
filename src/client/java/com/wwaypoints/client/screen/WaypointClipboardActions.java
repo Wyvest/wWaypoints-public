@@ -108,28 +108,28 @@ final class WaypointClipboardActions {
 
 	static String coordinateString(Waypoint selected, BlockPos draftPosition, double[] selectedClumpAverage) {
 		int x;
-		int y;
+		String y;
 		int z;
 		if (selected == null) {
 			if (draftPosition == null) {
 				return null;
 			}
 			x = draftPosition.getX();
-			y = draftPosition.getY();
+			y = Integer.toString(draftPosition.getY());
 			z = draftPosition.getZ();
 		} else if (selected.getType() == Waypoint.Type.CLUMP) {
 			if (selectedClumpAverage != null) {
 				x = (int)Math.round(selectedClumpAverage[0]);
-				y = (int)Math.round(selectedClumpAverage[1]);
+				y = Integer.toString((int)Math.round(selectedClumpAverage[1]));
 				z = (int)Math.round(selectedClumpAverage[2]);
 			} else {
 				x = selected.getX();
-				y = selected.getY();
+				y = Integer.toString(selected.getY());
 				z = selected.getZ();
 			}
 		} else if (selected.getType() == Waypoint.Type.NORMAL) {
 			x = selected.getX();
-			y = selected.getY();
+			y = selected.isDynamicY() ? selected.getDynamicYLabel() : Integer.toString(selected.getY());
 			z = selected.getZ();
 		} else {
 			return null;

@@ -23,7 +23,8 @@ final class WaypointDetailsActionUpdater {
 		Waypoint.LabelType labelType = screen.getCurrentEditLabelType();
 		Waypoint.DisplayMode displayMode = screen.getCurrentEditDisplayMode();
 		boolean labelEnabled = displayMode.includesLabel();
-		boolean blockEnabled = displayMode.includesBlock();
+		boolean dynamicYLocked = WaypointListBlockLabelEditActions.isDynamicYLocked(screen);
+		boolean blockEnabled = displayMode.includesBlock() && !dynamicYLocked;
 		boolean groupSelected = bulkEditing ? bulkCollection == EditCollection.GROUPS : selectedType == Waypoint.Type.GROUP;
 		boolean folderSelected = bulkEditing ? bulkCollection == EditCollection.FOLDERS : selectedType == Waypoint.Type.FOLDER;
 		boolean supportsLabels = bulkEditing ? bulkProfile != null && bulkProfile.supportsLabels() : !folderSelected;
@@ -140,6 +141,7 @@ final class WaypointDetailsActionUpdater {
 				showQuickLabelFadeRange,
 				showQuickRenderThroughWalls,
 				clumpSelected,
+				dynamicYLocked,
 				() -> WaypointListSpecialPropertyActions.deleteOnArrivalLabel(screen),
 				() -> WaypointListDisplayText.iconLabel(screen.getCurrentEditIconId())
 			)

@@ -131,6 +131,9 @@ public class Waypoint {
 	private LabelGlobals labelGlobals;
 	/** Import-time marker: resolve this waypoint's stylist icon from the world block when its dimension is loaded. */
 	private boolean pendingBlockIconResolution;
+	/** When true, the stored Y is an anchor only; labels follow the player's eye Y and block display is suppressed. */
+	private boolean dynamicY;
+	private double dynamicYOffset;
 
 	// Render caches (not persisted)
 	private transient String cachedName;
@@ -140,6 +143,8 @@ public class Waypoint {
 	private transient int cachedPosX = Integer.MIN_VALUE;
 	private transient int cachedPosY = Integer.MIN_VALUE;
 	private transient int cachedPosZ = Integer.MIN_VALUE;
+	private transient boolean cachedDynamicY;
+	private transient double cachedDynamicYOffset = Double.NaN;
 	private transient String cachedPosLabel;
 	private transient int cachedDistanceBlocks = Integer.MIN_VALUE;
 	private transient String cachedDistanceLabel;
@@ -504,6 +509,33 @@ public class Waypoint {
 		this.pendingBlockIconResolution = false;
 	}
 
+	public boolean isDynamicY() {
+		return dynamicY;
+	}
+
+	public void setDynamicY(boolean dynamicY) {
+		if (this.dynamicY != dynamicY) {
+			this.dynamicY = dynamicY;
+			invalidatePositionCaches();
+		}
+	}
+
+	public double getDynamicYOffset() {
+		return dynamicYOffset;
+	}
+
+	public void setDynamicYOffset(double dynamicYOffset) {
+		double normalized = Double.isFinite(dynamicYOffset) ? dynamicYOffset : 0.0;
+		if (Double.compare(this.dynamicYOffset, normalized) != 0) {
+			this.dynamicYOffset = normalized;
+			invalidatePositionCaches();
+		}
+	}
+
+	public String getDynamicYLabel() {
+		return formatDynamicYLabel(dynamicYOffset);
+	}
+
 	public int getX() {
 		return position.getX();
 	}
@@ -572,13 +604,17 @@ public class Waypoint {
 		int x = p != null ? p.getX() : 0;
 		int y = p != null ? p.getY() : 0;
 		int z = p != null ? p.getZ() : 0;
-		if (x == cachedPosX && y == cachedPosY && z == cachedPosZ && cachedPosLabel != null) {
+		boolean dynY = this.dynamicY;
+		double dynYOffset = this.dynamicYOffset;
+		if (x == cachedPosX && y == cachedPosY && z == cachedPosZ && dynY == cachedDynamicY && Double.compare(dynYOffset, cachedDynamicYOffset) == 0 && cachedPosLabel != null) {
 			return;
 		}
 		cachedPosX = x;
 		cachedPosY = y;
 		cachedPosZ = z;
-		cachedPosLabel = x + " " + y + " " + z;
+		cachedDynamicY = dynY;
+		cachedDynamicYOffset = dynYOffset;
+		cachedPosLabel = x + " " + (dynY ? formatDynamicYLabel(dynYOffset) : Integer.toString(y)) + " " + z;
 	}
 
 	private void invalidateNameCaches() {
@@ -592,7 +628,22 @@ public class Waypoint {
 		cachedPosX = Integer.MIN_VALUE;
 		cachedPosY = Integer.MIN_VALUE;
 		cachedPosZ = Integer.MIN_VALUE;
+		cachedDynamicYOffset = Double.NaN;
 		cachedPosLabel = null;
+	}
+
+	private static String formatDynamicYLabel(double offset) {
+		if (!Double.isFinite(offset) || Math.abs(offset) < 0.0000001) {
+			return "~";
+		}
+		if (Math.rint(offset) == offset && offset >= Integer.MIN_VALUE && offset <= Integer.MAX_VALUE) {
+			return "~" + Long.toString(Math.round(offset));
+		}
+		String text = Double.toString(offset);
+		if (text.endsWith(".0")) {
+			text = text.substring(0, text.length() - 2);
+		}
+		return "~" + text;
 	}
 
 	private static String firstLetterOrW(String trimmed) {

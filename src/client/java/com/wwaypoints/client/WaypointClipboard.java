@@ -94,6 +94,12 @@ public final class WaypointClipboard {
 				obj.addProperty("labelFadeStart", waypoint.getLabelFadeStartBlocksOverride());
 				obj.addProperty("labelFadeEnd", waypoint.getLabelFadeEndBlocksOverride());
 			}
+			if (waypoint.isDynamicY()) {
+				obj.addProperty("dynamicY", true);
+				if (Math.abs(waypoint.getDynamicYOffset()) > 0.0000001) {
+					obj.addProperty("dynamicYOffset", waypoint.getDynamicYOffset());
+				}
+			}
 			if (waypoint.getType() == Waypoint.Type.GROUP && waypoint.hasGroupCollapseDistanceOverride()) {
 				obj.addProperty("collapseDistance", waypoint.getGroupCollapseDistanceOverride());
 			}
@@ -225,6 +231,15 @@ public final class WaypointClipboard {
 		}
 
 		Waypoint waypoint = new Waypoint(id, new BlockPos(x, y, z), name, legacyRgb, iconId, locked, type);
+		if (obj.has("dynamicY")) {
+			try {
+				waypoint.setDynamicY(type == Waypoint.Type.NORMAL && obj.get("dynamicY").getAsBoolean());
+				if (waypoint.isDynamicY() && obj.has("dynamicYOffset")) {
+					waypoint.setDynamicYOffset(obj.get("dynamicYOffset").getAsDouble());
+				}
+			} catch (Exception ignored) {
+			}
+		}
 		if (!Float.isNaN(hue) && !Float.isNaN(sat) && !Float.isNaN(val)) {
 			waypoint.setColorHsv(hue, sat, val);
 		}

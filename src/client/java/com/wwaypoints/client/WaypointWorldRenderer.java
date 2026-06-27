@@ -261,6 +261,7 @@ public final class WaypointWorldRenderer {
 				}
 				if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
 				if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, waypoint.getId())) continue;
+				if (waypoint.isDynamicY()) continue;
 				if (!waypoint.getDisplayMode().includesBlock()) {
 					continue;
 				}
@@ -395,6 +396,7 @@ public final class WaypointWorldRenderer {
 			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
 			if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
 			if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, waypoint.getId())) continue;
+			if (waypoint.isDynamicY()) continue;
 			if (!waypoint.getDisplayMode().includesBlock()) continue;
 			String groupId = waypointManager.getGroupIdForWaypoint(waypoint.getId());
 			if (groupId == null) continue;

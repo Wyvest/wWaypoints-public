@@ -27,7 +27,14 @@ final class WaypointListCoordinateFields {
 				return false;
 			}
 			Integer.parseInt(xRaw);
-			Integer.parseInt(yRaw);
+			if (isDynamicYValue(yRaw)) {
+				parseDynamicYOffset(yRaw);
+				if (useHints && (createHintY == null || createHintY.isBlank())) {
+					return false;
+				}
+			} else {
+				Integer.parseInt(yRaw);
+			}
 			Integer.parseInt(zRaw);
 			return true;
 		} catch (NumberFormatException e) {
@@ -44,12 +51,28 @@ final class WaypointListCoordinateFields {
 		String createHintY,
 		String createHintZ
 	) {
+		return readPos(xField, yField, zField, useHints, createHintX, createHintY, createHintZ, null);
+	}
+
+	static BlockPos readPos(
+		EditBox xField,
+		EditBox yField,
+		EditBox zField,
+		boolean useHints,
+		String createHintX,
+		String createHintY,
+		String createHintZ,
+		Integer dynamicYFallback
+	) {
 		if (!hasValidCoordinates(xField, yField, zField, useHints, createHintX, createHintY, createHintZ)) {
 			return null;
 		}
 		try {
 			int x = Integer.parseInt(valueOrHint(xField, useHints ? createHintX : ""));
-			int y = Integer.parseInt(valueOrHint(yField, useHints ? createHintY : ""));
+			String yRaw = valueOrHint(yField, useHints ? createHintY : "");
+			int y = isDynamicYValue(yRaw)
+				? dynamicYOrHintY(dynamicYFallback, useHints ? createHintY : "")
+				: Integer.parseInt(yRaw);
 			int z = Integer.parseInt(valueOrHint(zField, useHints ? createHintZ : ""));
 			return new BlockPos(x, y, z);
 		} catch (NumberFormatException e) {
@@ -126,8 +149,57 @@ final class WaypointListCoordinateFields {
 		return codepoint == '-' || (codepoint >= '0' && codepoint <= '9');
 	}
 
+	static boolean isAllowedFocusedCoordinateFieldCharacter(WaypointListScreen screen, int codepoint) {
+		if (isCoordinateFieldCharacter(codepoint)) {
+			return true;
+		}
+		return (codepoint == '~' || codepoint == '+' || codepoint == '.') && focusedCoordinateField(screen) == screen.yField;
+	}
+
+	static boolean isYCoordinateFieldValue(String value) {
+		return isCoordinateFieldValue(value) || isDynamicYInputValue(value);
+	}
+
+	static boolean isDynamicYValue(EditBox field) {
+		return field != null && isDynamicYValue(field.getValue());
+	}
+
+	static boolean isDynamicYValue(String value) {
+		return parseDynamicYOffset(value) != null;
+	}
+
+	static double dynamicYOffset(EditBox field) {
+		Double offset = field != null ? parseDynamicYOffset(field.getValue()) : null;
+		return offset != null ? offset : 0.0;
+	}
+
+	static String formatDynamicYValue(double offset) {
+		if (!Double.isFinite(offset) || Math.abs(offset) < 0.0000001) {
+			return "~";
+		}
+		if (Math.rint(offset) == offset && offset >= Integer.MIN_VALUE && offset <= Integer.MAX_VALUE) {
+			return "~" + Long.toString(Math.round(offset));
+		}
+		String text = Double.toString(offset);
+		if (text.endsWith(".0")) {
+			text = text.substring(0, text.length() - 2);
+		}
+		return "~" + text;
+	}
+
 	static boolean focusedCoordinateFieldExists(WaypointListScreen screen) {
 		return focusedCoordinateField(screen) != null;
+	}
+
+	static boolean setFocusedYFieldDynamic(WaypointListScreen screen) {
+		EditBox focused = focusedCoordinateField(screen);
+		if (focused != screen.yField || !focused.visible || !focused.active) {
+			return false;
+		}
+		focused.setValue("~");
+		focused.setCursorPosition(focused.getValue().length());
+		focused.setHighlightPos(focused.getCursorPosition());
+		return true;
 	}
 
 	static boolean focusNextCoordinateField(WaypointListScreen screen) {
@@ -179,6 +251,16 @@ final class WaypointListCoordinateFields {
 		return "";
 	}
 
+	private static int dynamicYOrHintY(Integer dynamicYFallback, String hint) {
+		if (dynamicYFallback != null) {
+			return dynamicYFallback;
+		}
+		if (hint != null && !hint.isBlank()) {
+			return Integer.parseInt(hint.trim());
+		}
+		throw new NumberFormatException("Missing dynamic Y fallback");
+	}
+
 	private static EditBox focusedCoordinateField(WaypointListScreen screen) {
 		if (screen.xField != null && screen.xField.visible && screen.xField.isFocused()) {
 			return screen.xField;
@@ -198,7 +280,7 @@ final class WaypointListCoordinateFields {
 		}
 		for (int i = 0; i < value.length(); i++) {
 			char c = value.charAt(i);
-			if (c != ' ' && c != '-' && (c < '0' || c > '9')) {
+			if (c != ' ' && c != '-' && c != '+' && c != '.' && c != '~' && (c < '0' || c > '9')) {
 				return false;
 			}
 		}
@@ -218,21 +300,63 @@ final class WaypointListCoordinateFields {
 			return null;
 		}
 		try {
-			String first = Integer.toString(Integer.parseInt(parts[0]));
 			if (parts.length == 1) {
+				String first = focused == screen.yField ? parseYPart(parts[0]) : parseIntPart(parts[0]);
 				if (focused == screen.xField) return new CoordinateFieldPaste(first, null, null);
 				if (focused == screen.yField) return new CoordinateFieldPaste(null, first, null);
 				if (focused == screen.zField) return new CoordinateFieldPaste(null, null, first);
 				return null;
 			}
-			String second = Integer.toString(Integer.parseInt(parts[1]));
 			if (parts.length == 2) {
-				if (focused == screen.xField) return new CoordinateFieldPaste(first, null, second);
-				if (focused == screen.yField) return new CoordinateFieldPaste(null, first, second);
+				if (focused == screen.xField) return new CoordinateFieldPaste(parseIntPart(parts[0]), null, parseIntPart(parts[1]));
+				if (focused == screen.yField) return new CoordinateFieldPaste(null, parseYPart(parts[0]), parseIntPart(parts[1]));
 				return null;
 			}
-			String third = Integer.toString(Integer.parseInt(parts[2]));
-			return new CoordinateFieldPaste(first, second, third);
+			return new CoordinateFieldPaste(parseIntPart(parts[0]), parseYPart(parts[1]), parseIntPart(parts[2]));
+		} catch (NumberFormatException ignored) {
+			return null;
+		}
+	}
+
+	private static String parseIntPart(String raw) {
+		return Integer.toString(Integer.parseInt(raw));
+	}
+
+	private static String parseYPart(String raw) {
+		Double offset = parseDynamicYOffset(raw);
+		return offset != null ? formatDynamicYValue(offset) : Integer.toString(Integer.parseInt(raw));
+	}
+
+	private static boolean isDynamicYInputValue(String value) {
+		if (value == null) {
+			return false;
+		}
+		String raw = value.trim();
+		if (!raw.startsWith("~")) {
+			return false;
+		}
+		String offset = raw.substring(1);
+		if (offset.isEmpty() || offset.equals("-") || offset.equals("+") || offset.equals(".") || offset.equals("-.") || offset.equals("+.")) {
+			return true;
+		}
+		return parseDynamicYOffset(raw) != null || offset.matches("[+-]?[0-9]*\\.?[0-9]*");
+	}
+
+	private static Double parseDynamicYOffset(String value) {
+		if (value == null) {
+			return null;
+		}
+		String raw = value.trim();
+		if (!raw.startsWith("~")) {
+			return null;
+		}
+		String offset = raw.substring(1).trim();
+		if (offset.isEmpty()) {
+			return 0.0;
+		}
+		try {
+			double parsed = Double.parseDouble(offset);
+			return Double.isFinite(parsed) ? parsed : null;
 		} catch (NumberFormatException ignored) {
 			return null;
 		}

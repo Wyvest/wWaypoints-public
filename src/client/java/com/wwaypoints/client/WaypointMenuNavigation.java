@@ -32,6 +32,7 @@ public final class WaypointMenuNavigation {
 
 	public static final class State {
 		private final ArrayList<Entry> stack = new ArrayList<>();
+		private final ArrayList<Entry> forwardStack = new ArrayList<>();
 
 		public List<Entry> stack() {
 			return Collections.unmodifiableList(stack);
@@ -41,14 +42,33 @@ public final class WaypointMenuNavigation {
 			return !stack.isEmpty();
 		}
 
+		public boolean canGoForward() {
+			return !forwardStack.isEmpty();
+		}
+
 		public void goBack() {
 			if (!stack.isEmpty()) {
-				stack.remove(stack.size() - 1);
+				forwardStack.add(stack.remove(stack.size() - 1));
+			}
+		}
+
+		public void goForward(WaypointManager mgr) {
+			if (forwardStack.isEmpty()) {
+				return;
+			}
+			Entry next = forwardStack.remove(forwardStack.size() - 1);
+			if (next.type() == ScopeType.FOLDER) {
+				enterFolder(next.id(), mgr, false);
+			} else if (next.type() == ScopeType.GROUP) {
+				enterGroup(next.id(), mgr, false);
+			} else if (next.type() == ScopeType.ITEM) {
+				enterItem(next.id(), mgr, false);
 			}
 		}
 
 		public void resetToRoot() {
 			stack.clear();
+			forwardStack.clear();
 		}
 
 		public ScopeType activeType() {
@@ -61,6 +81,7 @@ public final class WaypointMenuNavigation {
 
 		public void setStack(List<Entry> entries) {
 			stack.clear();
+			forwardStack.clear();
 			if (entries == null || entries.isEmpty()) {
 				return;
 			}
@@ -72,7 +93,14 @@ public final class WaypointMenuNavigation {
 		}
 
 		public void enterFolder(String folderId, WaypointManager mgr) {
+			enterFolder(folderId, mgr, true);
+		}
+
+		private void enterFolder(String folderId, WaypointManager mgr, boolean clearForward) {
 			stack.clear();
+			if (clearForward) {
+				forwardStack.clear();
+			}
 			if (folderId == null || mgr == null) {
 				return;
 			}
@@ -84,7 +112,14 @@ public final class WaypointMenuNavigation {
 		}
 
 		public void enterGroup(String groupId, WaypointManager mgr) {
+			enterGroup(groupId, mgr, true);
+		}
+
+		private void enterGroup(String groupId, WaypointManager mgr, boolean clearForward) {
 			stack.clear();
+			if (clearForward) {
+				forwardStack.clear();
+			}
 			if (groupId == null || mgr == null) {
 				return;
 			}
@@ -103,7 +138,14 @@ public final class WaypointMenuNavigation {
 		}
 
 		public void enterItem(String itemId, WaypointManager mgr) {
+			enterItem(itemId, mgr, true);
+		}
+
+		private void enterItem(String itemId, WaypointManager mgr, boolean clearForward) {
 			stack.clear();
+			if (clearForward) {
+				forwardStack.clear();
+			}
 			if (itemId == null || mgr == null) {
 				return;
 			}
@@ -143,6 +185,9 @@ public final class WaypointMenuNavigation {
 			if (mgr == null) {
 				return false;
 			}
+			if (stack.isEmpty()) {
+				return false;
+			}
 			List<Entry> before = new ArrayList<>(stack);
 			Entry deepest = null;
 			for (int i = stack.size() - 1; i >= 0; i--) {
@@ -171,11 +216,11 @@ public final class WaypointMenuNavigation {
 			if (deepest == null) {
 				resetToRoot();
 			} else if (deepest.type() == ScopeType.FOLDER) {
-				enterFolder(deepest.id(), mgr);
+				enterFolder(deepest.id(), mgr, false);
 			} else if (deepest.type() == ScopeType.GROUP) {
-				enterGroup(deepest.id(), mgr);
+				enterGroup(deepest.id(), mgr, false);
 			} else if (deepest.type() == ScopeType.ITEM) {
-				enterItem(deepest.id(), mgr);
+				enterItem(deepest.id(), mgr, false);
 			} else {
 				resetToRoot();
 			}

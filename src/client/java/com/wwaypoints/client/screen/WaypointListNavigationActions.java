@@ -5,6 +5,7 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointMenuNavigation;
 import java.util.ArrayList;
 import java.util.List;
+import org.lwjgl.glfw.GLFW;
 
 final class WaypointListNavigationActions {
 	private WaypointListNavigationActions() {
@@ -53,6 +54,28 @@ final class WaypointListNavigationActions {
 		n.goBack();
 		WaypointsClient.saveWaypoints();
 		screen.onNavigationChanged();
+	}
+
+	static void goForward(WaypointListScreen screen) {
+		WaypointMenuNavigation.State n = screen.nav();
+		if (n == null || !n.canGoForward()) {
+			return;
+		}
+		n.goForward(WaypointsClient.waypointManager);
+		WaypointsClient.saveWaypoints();
+		screen.onNavigationChanged();
+	}
+
+	static boolean handleMouseNavigationButton(WaypointListScreen screen, int button) {
+		if (button == GLFW.GLFW_MOUSE_BUTTON_4) {
+			goBack(screen);
+			return true;
+		}
+		if (button == GLFW.GLFW_MOUSE_BUTTON_5) {
+			goForward(screen);
+			return true;
+		}
+		return false;
 	}
 
 	static void enterFolder(WaypointListScreen screen, String folderId) {

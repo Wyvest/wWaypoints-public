@@ -199,7 +199,10 @@ final class WaypointListDropController {
 			screen.draggingEntry,
 			multiDragging,
 			multiDragging ? screen.getMultiDragEntriesInListOrder() : List.of(),
-			screen::isDeathsFolderId
+			screen::isDeathsFolderId,
+			screen::isHopliteFolderId,
+			screen::isAllowedHopliteFolderMember,
+			screen::isHopliteWaypoint
 		);
 	}
 
@@ -209,10 +212,10 @@ final class WaypointListDropController {
 		screen.lastDropSuccessIds.addAll(WaypointListDropFeedbackModel.successIds(dragState, multiDragging, screen.dragSelectionOrderedIds, screen.draggingEntry));
 	}
 
-	static void registerDropRejected(WaypointListScreen screen, boolean multiDragging) {
+	static void registerDropRejected(WaypointListScreen screen, ResolvedDropTarget resolved, DragIntentState dragState, boolean multiDragging) {
 		screen.lastDropRejectedAtMs = System.currentTimeMillis();
 		screen.lastDropRejectedIds.clear();
-		screen.lastDropRejectedIds.addAll(WaypointListDropFeedbackModel.rejectedIds(multiDragging, screen.dragSelectionOrderedIds, screen.draggingEntry));
+		screen.lastDropRejectedIds.addAll(WaypointListDropFeedbackModel.rejectedIds(resolved, dragState, multiDragging, screen.dragSelectionOrderedIds, screen.draggingEntry));
 	}
 
 	static boolean isDragOutOfContainer(WaypointListScreen screen, double mouseX, int indent, boolean inContainer) {
@@ -296,7 +299,7 @@ final class WaypointListDropController {
 			&& (screen.dragSelectionGroupId != null || screen.dragSelectionFolderId != null)) {
 			boolean changed = screen.moveDragSelectionToRootFromContainer();
 			if (!changed) {
-				registerDropRejected(screen, multiDragging);
+				registerDropRejected(screen, null, null, multiDragging);
 			}
 			return changed;
 		}
@@ -371,7 +374,7 @@ final class WaypointListDropController {
 				registerDropSuccess(screen, null, multiDragging);
 				screen.goBackNavigation();
 			} else {
-				registerDropRejected(screen, multiDragging);
+				registerDropRejected(screen, null, null, multiDragging);
 			}
 			return true;
 		}
@@ -383,8 +386,8 @@ final class WaypointListDropController {
 		boolean changed = applyResolvedListDrop(screen, event, resolved, dragState, multiDragging);
 		if (changed) {
 			registerDropSuccess(screen, dragState, multiDragging);
-		} else if (dragState.intent == DragIntent.INVALID) {
-			registerDropRejected(screen, multiDragging);
+		} else if (dragState.intent != DragIntent.NONE) {
+			registerDropRejected(screen, resolved, dragState, multiDragging);
 		}
 		return false;
 	}

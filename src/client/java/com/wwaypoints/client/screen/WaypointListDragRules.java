@@ -19,7 +19,10 @@ final class WaypointListDragRules {
 		ListEntry draggingEntry,
 		boolean multiDragging,
 		List<ListEntry> multiDragEntries,
-		Predicate<String> deathsFolder
+		Predicate<String> deathsFolder,
+		Predicate<String> hopliteFolder,
+		Predicate<Waypoint> allowedHopliteFolderMember,
+		Predicate<Waypoint> hopliteWaypoint
 	) {
 		if (dragSelectionInvalid) {
 			return "Not allowed.";
@@ -35,13 +38,19 @@ final class WaypointListDragRules {
 		}
 		boolean dragAnyDeath = false;
 		boolean dragAllDeath = true;
+		boolean dragAnyHopliteWaypoint = false;
+		boolean dragAllAllowedHopliteFolderMember = true;
 		boolean dragIsGroupOrFolder = false;
 		List<ListEntry> dragEntries = multiDragging ? multiDragEntries : List.of(draggingEntry);
 		for (ListEntry e : dragEntries) {
 			if (e == null || e.waypoint == null) continue;
 			boolean d = e.waypoint.isDeathWaypoint();
+			boolean allowedHopliteMember = allowedHopliteFolderMember != null && allowedHopliteFolderMember.test(e.waypoint);
+			boolean hoplite = hopliteWaypoint != null && hopliteWaypoint.test(e.waypoint);
 			dragAnyDeath |= d;
 			dragAllDeath &= d;
+			dragAnyHopliteWaypoint |= hoplite;
+			dragAllAllowedHopliteFolderMember &= allowedHopliteMember;
 			if (e.waypoint.getType() == Waypoint.Type.GROUP || e.waypoint.getType() == Waypoint.Type.FOLDER) {
 				dragIsGroupOrFolder = true;
 			}
@@ -50,13 +59,20 @@ final class WaypointListDragRules {
 		String dropFolderId = dropTargetEntry.folderHeader ? dropTargetEntry.waypoint.getId() : dropTargetEntry.folderId;
 		String dropGroupId = dropTargetEntry.groupHeader ? dropTargetEntry.waypoint.getId() : dropTargetEntry.groupId;
 		boolean dropIsDeaths = dropFolderId != null && deathsFolder.test(dropFolderId);
+		boolean dropIsHoplite = dropFolderId != null && hopliteFolder != null && hopliteFolder.test(dropFolderId);
 
 		if (dropIsDeaths) {
 			if (!dragAllDeath || dragIsGroupOrFolder) {
 				return "Deaths folder only holds death waypoints.";
 			}
+		} else if (dropIsHoplite) {
+			if (!dragAllAllowedHopliteFolderMember || dragIsGroupOrFolder) {
+				return "Hoplite folder only holds Hoplite waypoints.";
+			}
 		} else if (dragAnyDeath) {
 			return "Death waypoints stay in the Deaths folder.";
+		} else if (dropFolderId != null && dragAnyHopliteWaypoint) {
+			return "Hoplite waypoints stay in the Hoplite folder.";
 		}
 		if (dragAnyDeath && dropGroupId != null) {
 			return "Death waypoints cannot be grouped.";

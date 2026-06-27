@@ -19,7 +19,19 @@ final class WaypointListDropFeedbackModel {
 		return activeDragIds(multiDragging, dragSelectionOrderedIds, draggingEntry);
 	}
 
-	static List<String> rejectedIds(boolean multiDragging, Collection<String> dragSelectionOrderedIds, ListEntry draggingEntry) {
+	static List<String> rejectedIds(ResolvedDropTarget resolved, DragIntentState dragState, boolean multiDragging, Collection<String> dragSelectionOrderedIds, ListEntry draggingEntry) {
+		if (resolved != null && resolved.containerEntry != null && (resolved.mode == DropMode.INVALID || resolved.greenActive)) {
+			ListEntry containerEntry = resolved.containerEntry;
+			if (containerEntry.waypoint != null && containerEntry.waypoint.getId() != null) {
+				return List.of(containerEntry.waypoint.getId());
+			}
+		}
+		if (dragState != null && dragState.target != null && dragState.target.entry != null) {
+			ListEntry targetEntry = dragState.target.entry;
+			if (targetEntry.waypoint != null && targetEntry.waypoint.getId() != null) {
+				return List.of(targetEntry.waypoint.getId());
+			}
+		}
 		return activeDragIds(multiDragging, dragSelectionOrderedIds, draggingEntry);
 	}
 

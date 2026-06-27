@@ -65,6 +65,14 @@ final class WaypointMultiActionService {
 		return folder != null && folder.getType() == Waypoint.Type.FOLDER && WaypointsClient.isSystemDeathsFolder(folder);
 	}
 
+	static boolean isHopliteFolderId(String folderId, WaypointManager manager) {
+		if (folderId == null) {
+			return false;
+		}
+		Waypoint folder = manager.getById(folderId);
+		return folder != null && folder.getType() == Waypoint.Type.FOLDER && WaypointsClient.isSystemHopliteFolder(folder);
+	}
+
 	static List<MultiAction> availableActions(List<Waypoint> selection) {
 		if (selection.isEmpty()) {
 			return List.of();

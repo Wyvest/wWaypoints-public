@@ -1021,6 +1021,21 @@ LabelGlobals createDraftGlobals;
 		return WaypointMultiActionService.isDeathsFolderId(folderId, WaypointsClient.waypointManager);
 	}
 
+	boolean isHopliteFolderId(String folderId) {
+		return WaypointMultiActionService.isHopliteFolderId(folderId, WaypointsClient.waypointManager);
+	}
+
+	boolean isAllowedHopliteFolderMember(Waypoint waypoint) {
+		return com.wwaypoints.client.SystemFolderService.isHopliteFolderMemberAllowed(
+			waypoint,
+			candidate -> candidate.isAutoSupplyDrop() || candidate.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(candidate)
+		);
+	}
+
+	boolean isHopliteWaypoint(Waypoint waypoint) {
+		return waypoint != null && (waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint));
+	}
+
 	ListEntry entryAt(double mouseX, double mouseY) {
 		if (!isMouseOverList(mouseX, mouseY)) {
 			return null;

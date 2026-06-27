@@ -764,7 +764,7 @@ public class WaypointManager {
 				return false;
 			}
 		} else if (WaypointsClient.isSystemHopliteFolder(folder)) {
-			if (member.getType() == Waypoint.Type.GROUP || !(member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(member))) {
+			if (!SystemFolderService.isHopliteFolderMemberAllowed(member, waypoint -> waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint))) {
 				return false;
 			}
 		} else if (member.isDeathWaypoint()) {
@@ -1203,14 +1203,12 @@ public class WaypointManager {
 			}
 		} while (changed);
 
-		if (keepIds.isEmpty()) {
-			clearAll();
-			return;
-		}
-
 		java.util.List<Waypoint> toRemove = new java.util.ArrayList<>();
 		for (Waypoint waypoint : waypoints) {
 			if (waypoint == null) {
+				continue;
+			}
+			if (waypoint.getType() == Waypoint.Type.FOLDER) {
 				continue;
 			}
 			if (!keepIds.contains(waypoint.getId())) {
@@ -1261,6 +1259,9 @@ public class WaypointManager {
 				continue;
 			}
 			if (waypoint.isLocked()) {
+				continue;
+			}
+			if (waypoint.getType() == Waypoint.Type.FOLDER) {
 				continue;
 			}
 			if (protectedIds.contains(waypoint.getId())) {

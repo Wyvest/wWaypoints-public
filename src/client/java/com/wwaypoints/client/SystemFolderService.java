@@ -27,6 +27,25 @@ public final class SystemFolderService {
 			&& (HOPLITE_FOLDER_NAME.equals(waypoint.getName()) || HOPLITE_FOLDER_ICON_ID.equals(waypoint.getIconId()));
 	}
 
+	public static boolean isHopliteFolderMemberAllowed(Waypoint waypoint, Predicate<Waypoint> hopliteWaypointMatcher) {
+		if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER || waypoint.getType() == Waypoint.Type.GROUP) {
+			return false;
+		}
+		if (hopliteWaypointMatcher != null && hopliteWaypointMatcher.test(waypoint)) {
+			return true;
+		}
+		return isManualHopliteOriginWaypoint(waypoint);
+	}
+
+	public static boolean isManualHopliteOriginWaypoint(Waypoint waypoint) {
+		return waypoint != null
+			&& waypoint.getType() == Waypoint.Type.NORMAL
+			&& !waypoint.isDeathWaypoint()
+			&& waypoint.getPosition() != null
+			&& waypoint.getPosition().getX() == 0
+			&& waypoint.getPosition().getZ() == 0;
+	}
+
 	public static boolean syncDeathsFolder(WaypointManager manager, boolean enabled, Predicate<Waypoint> deathWaypointMatcher) {
 		if (manager == null) {
 			return false;
@@ -112,7 +131,7 @@ public final class SystemFolderService {
 			changed = true;
 		}
 
-		changed |= pruneFolderMembers(manager, folder, hopliteWaypointMatcher);
+		changed |= pruneFolderMembers(manager, folder, waypoint -> isHopliteFolderMemberAllowed(waypoint, hopliteWaypointMatcher));
 		changed |= addMissingFolderMembers(manager, folder, hopliteWaypoints);
 		return changed;
 	}

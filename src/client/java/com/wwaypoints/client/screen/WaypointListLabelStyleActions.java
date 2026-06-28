@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointIconDropdownService;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
@@ -240,10 +241,15 @@ final class WaypointListLabelStyleActions {
 		if (screen.selected == null && !screen.isBulkEditActive()) {
 			LabelComposition draft = WaypointListStyleEditingController.createDraftComposition(screen);
 			if (draft == null) return;
+			IconElement.Source previous = draft.icon.source != null ? draft.icon.source : IconElement.Source.FIRST_LETTER;
 			draft.icon.source = next;
-			if (draft.icon.source == IconElement.Source.BLOCK && WaypointListRules.isDefaultIconId(draft.icon.iconId)) {
-				draft.icon.iconId = WaypointListScreen.DEFAULT_BLOCK_ICON_ID;
-			}
+			draft.icon.iconId = WaypointIconDropdownService.iconIdAfterSourceChange(
+				previous,
+				next,
+				draft.icon.iconId,
+				WaypointListScreen.DEFAULT_BLOCK_ICON_ID,
+				WaypointListRules::isDefaultIconId
+			);
 			ModConfig.TypeDefaults d = screen.createDraftDefaults();
 			if (d != null) {
 				d.labelType = Waypoint.LabelType.STYLIST;
@@ -261,10 +267,15 @@ final class WaypointListLabelStyleActions {
 			Waypoint target = ensureWaypointCustomStyleSnapshot(screen, waypoint);
 			IconElement icon = ensureWaypointCustomIconElement(screen, target);
 			if (icon == null) continue;
+			IconElement.Source previous = icon.source != null ? icon.source : IconElement.Source.FIRST_LETTER;
 			icon.source = next;
-			if (icon.source == IconElement.Source.BLOCK && WaypointListRules.isDefaultIconId(icon.iconId)) {
-				icon.iconId = WaypointListScreen.DEFAULT_BLOCK_ICON_ID;
-			}
+			icon.iconId = WaypointIconDropdownService.iconIdAfterSourceChange(
+				previous,
+				next,
+				icon.iconId,
+				WaypointListScreen.DEFAULT_BLOCK_ICON_ID,
+				WaypointListRules::isDefaultIconId
+			);
 		}
 		saveWaypointCustomStyleChange(screen);
 	}

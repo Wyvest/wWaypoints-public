@@ -29,10 +29,12 @@ final class SettingsNavigationRenderer {
 		if (rows == null || rows.isEmpty()) {
 			return;
 		}
-		int stripLeft = rows.get(0).x;
-		int stripRight = rows.get(rows.size() - 1).x + rows.get(rows.size() - 1).w;
-		int stripTop = rows.get(0).y;
-		int stripBot = rows.get(0).y + rows.get(0).h;
+		SettingsTabStripRow first = rows.get(0);
+		SettingsTabStripRow last = rows.get(rows.size() - 1);
+		int stripLeft = first.x;
+		int stripRight = last.x + last.w;
+		int stripTop = first.y;
+		int stripBot = first.y + first.h;
 		int containerBg = primary ? 1342703624 : 805832712;
 		UiRenderUtil.fillRounded(guiGraphics, stripLeft, stripTop, stripRight, stripBot, containerBg);
 		UiRenderUtil.outlineRounded(guiGraphics, stripLeft, stripTop, stripRight, stripBot, 822083583);
@@ -68,7 +70,8 @@ final class SettingsNavigationRenderer {
 		}
 
 		boolean pressingThisGroup = pillPressGroup == group;
-		for (SettingsTabStripRow row : rows) {
+		for (int i = 0; i < rows.size(); i++) {
+			SettingsTabStripRow row = rows.get(i);
 			int px0 = row.x + pillPad;
 			int py0 = row.y + pillPad;
 			int px1 = row.x + row.w - pillPad;

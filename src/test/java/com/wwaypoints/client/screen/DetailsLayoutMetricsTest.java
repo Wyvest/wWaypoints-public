@@ -76,7 +76,7 @@ class DetailsLayoutMetricsTest {
 
 		assertEquals(34, metrics.labelCustomizeX());
 		assertEquals(217, metrics.labelCustomizeWidth());
-		assertEquals(258, metrics.labelCustomizeY(100, 140, 300, 22));
+		assertEquals(254, metrics.labelCustomizeY(100, 140, 300, 22));
 		assertEquals(124, metrics.labelCustomizeY(100, 140, 120, 22));
 	}
 
@@ -96,11 +96,21 @@ class DetailsLayoutMetricsTest {
 		assertEquals(120, metrics.labelW);
 		assertEquals(120, metrics.blockW);
 		assertEquals(0, metrics.gap);
-		assertEquals(12, metrics.rowGap);
+		assertEquals(6, metrics.rowGap);
 		assertEquals(18, metrics.blockPreviewW);
-		assertEquals(80, metrics.commonDropdownW);
+		assertEquals(48, metrics.commonDropdownW);
 		assertTrue(metrics.wideEditor);
 		assertTrue(metrics.commonBulkEditor);
 		assertTrue(metrics.folderLikeColorEditor);
+	}
+
+	@Test
+	void narrowColumnsKeepPairedControlsInsideLabelCard() {
+		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(20, 390, 4, 22, false, false, false);
+
+		assertEquals(190, metrics.labelW);
+		assertEquals(190, metrics.blockW);
+		assertTrue(metrics.dropdownButtonX(0) + metrics.labelActionButtonW <= metrics.labelX + metrics.labelW);
+		assertTrue(metrics.dropdownButtonX(metrics.blockPreviewW + metrics.rowGap) + metrics.blockBrowseButtonW <= metrics.labelX + metrics.labelW);
 	}
 }

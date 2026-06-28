@@ -27,6 +27,7 @@ final class WaypointListDetailsRenderCoordinator {
 		if (screen.multiSelectedIds.size() > 1 && bulkCollection == null) {
 			return;
 		}
+		WaypointListDetailsStateController.layoutDetailsScrollWidgets(screen);
 		renderEditCardChrome(screen, guiGraphics);
 		renderTopFieldLabels(screen, guiGraphics);
 	}
@@ -36,6 +37,10 @@ final class WaypointListDetailsRenderCoordinator {
 			guiGraphics,
 			screen.waypointListFont(),
 			screen.nameField,
+			screen.xField,
+			screen.yField,
+			screen.zField,
+			screen.copyCoordsButton,
 			screen.detailsLeft,
 			screen.detailsTop,
 			screen.detailsWidth,
@@ -49,9 +54,30 @@ final class WaypointListDetailsRenderCoordinator {
 			WaypointListDetailsStateController.folderEditorActive(screen),
 			screen.commonBulkFieldsEditorActive(),
 			WaypointListDetailsStateController.wideCollectionEditorActive(screen),
+			compactAdvancedPanelActive(screen),
+			screen.compactAdvancedBounds.x(),
+			screen.compactAdvancedBounds.y(),
+			screen.compactAdvancedBounds.width(),
+			screen.compactAdvancedBounds.height(),
 			screen.lockedToggleRow,
+			screen.openClumpToggleButton,
 			screen.groupCollapseDistanceSlider
 		);
+	}
+
+	private static boolean compactAdvancedPanelActive(WaypointListScreen screen) {
+		return WaypointListColorPickerController.largeUiScale(screen)
+			&& !WaypointListDetailsStateController.folderEditorActive(screen)
+			&& !screen.commonBulkFieldsEditorActive()
+			&& desiredAdvancedControlVisible(screen);
+	}
+
+	private static boolean desiredAdvancedControlVisible(WaypointListScreen screen) {
+		EditCollection bulkCollection = screen.currentBulkEditCollection();
+		if (bulkCollection != null) {
+			return true;
+		}
+		return screen.selected != null;
 	}
 
 	static void renderTopFieldLabels(WaypointListScreen screen, GuiGraphics guiGraphics) {
@@ -96,17 +122,23 @@ final class WaypointListDetailsRenderCoordinator {
 			screen.detailsScrollLeft,
 			screen.detailsScrollWidth,
 			screen.detailsScrollTop,
-			screen.detailsScrollBottom,
+			detailsWidgetsRenderBottom(screen),
 			mouseX,
 			mouseY,
 			delta,
-			screen.screenScale,
 			() -> {
 				renderDetailsRowDividers(screen, guiGraphics);
 				renderIconPreviewBox(screen, guiGraphics);
 				renderAdvancedCollapseDistanceRow(screen, guiGraphics, mouseX, mouseY);
 			}
 		);
+	}
+
+	private static int detailsWidgetsRenderBottom(WaypointListScreen screen) {
+		if (compactAdvancedPanelActive(screen) && screen.compactAdvancedBounds != null && !screen.compactAdvancedBounds.isEmpty()) {
+			return Math.max(screen.detailsScrollBottom, screen.compactAdvancedBounds.bottom());
+		}
+		return screen.detailsScrollBottom;
 	}
 
 	static void renderIconPreviewBox(WaypointListScreen screen, GuiGraphics guiGraphics) {
@@ -169,7 +201,13 @@ final class WaypointListDetailsRenderCoordinator {
 	}
 
 	static void renderOpenLabelEditorIcon(WaypointListScreen screen, GuiGraphics guiGraphics) {
-		WaypointDetailsPanelRenderer.renderOpenLabelEditorIcon(guiGraphics, screen.waypointListFont(), screen.labelCustomizeButton, WaypointListScreen.OPEN_MENU_ICON_TEX);
+		WaypointDetailsPanelRenderer.renderOpenLabelEditorIcon(
+			guiGraphics,
+			screen.waypointListFont(),
+			screen.labelCustomizeButton,
+			WaypointListScreen.OPEN_MENU_ICON_TEX,
+			WaypointListColorPickerController.largeUiScale(screen)
+		);
 	}
 
 	static void renderCreateCoordHints(WaypointListScreen screen, GuiGraphics guiGraphics) {
@@ -229,9 +267,15 @@ final class WaypointListDetailsRenderCoordinator {
 				screen.modeHintHeight,
 				state.createMode(),
 				state.title(),
-				state.helperText()
+				state.helperText(),
+				largeCompactModeHeader(screen)
 			);
 		}
+	}
+
+	private static boolean largeCompactModeHeader(WaypointListScreen screen) {
+		return WaypointListColorPickerController.largeUiScale(screen)
+			&& (screen.windowWidth < 760 || screen.windowHeight < 430);
 	}
 
 	static void renderNamePlaceholder(WaypointListScreen screen, GuiGraphics guiGraphics) {

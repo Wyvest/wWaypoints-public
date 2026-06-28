@@ -35,6 +35,42 @@ class WaypointIconDropdownServiceTest {
 	}
 
 	@Test
+	void sourceChangeToBlockUsesDefaultBlockForNonBlockSources() {
+		assertEquals(DEFAULT, WaypointIconDropdownService.iconIdAfterSourceChange(
+			IconElement.Source.FIRST_LETTER,
+			IconElement.Source.BLOCK,
+			FALLBACK,
+			DEFAULT,
+			DEFAULT::equals
+		));
+		assertEquals(DEFAULT, WaypointIconDropdownService.iconIdAfterSourceChange(
+			IconElement.Source.CUSTOM,
+			IconElement.Source.BLOCK,
+			"minecraft:stone",
+			DEFAULT,
+			DEFAULT::equals
+		));
+	}
+
+	@Test
+	void sourceChangePreservesExplicitExistingBlockIcon() {
+		assertEquals("minecraft:grass_block", WaypointIconDropdownService.iconIdAfterSourceChange(
+			IconElement.Source.BLOCK,
+			IconElement.Source.BLOCK,
+			"minecraft:grass_block",
+			DEFAULT,
+			DEFAULT::equals
+		));
+		assertEquals("minecraft:stone", WaypointIconDropdownService.iconIdAfterSourceChange(
+			IconElement.Source.BLOCK,
+			IconElement.Source.FIRST_LETTER,
+			"minecraft:stone",
+			DEFAULT,
+			DEFAULT::equals
+		));
+	}
+
+	@Test
 	void resolveAndRotateBlockDropdownValuesMatchExistingBehavior() {
 		assertEquals("mixed", WaypointIconDropdownService.resolveBlockDropdownIconId(MULTIPLE, MULTIPLE, DEFAULT, "mixed", "default", FALLBACK));
 		assertEquals("default", WaypointIconDropdownService.resolveBlockDropdownIconId(DEFAULT, MULTIPLE, DEFAULT, "mixed", "default", FALLBACK));

@@ -27,7 +27,8 @@ final class SettingsShellRenderer {
 		}
 		int cardLeft = panelLeft + 8;
 		int cardRight = panelRight - 8;
-		for (ContentCard card : contentCards) {
+		for (int i = 0; i < contentCards.size(); i++) {
+			ContentCard card = contentCards.get(i);
 			int top = card.top() - contentScroll;
 			int bottom = card.bottom() - contentScroll;
 			if (bottom >= contentTop && top <= contentBottom) {
@@ -89,6 +90,40 @@ final class SettingsShellRenderer {
 		EditBox settingsSearchBox,
 		boolean searchActive
 	) {
+		renderSettingsShell(guiGraphics, font, sidebarX0, sidebarX1, panelX0, panelX1, panelTop, panelBottom, sidebarLeft, sidebarWidth, settingsSearchBox, searchActive, true);
+	}
+
+	static void renderSettingsShellText(
+		GuiGraphics guiGraphics,
+		Font font,
+		int sidebarLeft,
+		int sidebarWidth,
+		int panelTop,
+		EditBox settingsSearchBox,
+		boolean searchActive
+	) {
+		if (font == null) {
+			return;
+		}
+		guiGraphics.drawCenteredString(font, Component.literal("wWaypoints"), sidebarLeft + sidebarWidth / 2, panelTop + 2, -1381654);
+		renderSearchBoxChrome(guiGraphics, settingsSearchBox, searchActive);
+	}
+
+	private static void renderSettingsShell(
+		GuiGraphics guiGraphics,
+		Font font,
+		int sidebarX0,
+		int sidebarX1,
+		int panelX0,
+		int panelX1,
+		int panelTop,
+		int panelBottom,
+		int sidebarLeft,
+		int sidebarWidth,
+		EditBox settingsSearchBox,
+		boolean searchActive,
+		boolean drawText
+	) {
 		int y0 = panelTop - 6;
 		int y1 = panelBottom;
 		guiGraphics.fill(sidebarX0, y0, sidebarX1, y1, -1341124592);
@@ -97,8 +132,10 @@ final class SettingsShellRenderer {
 		guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
 		guiGraphics.renderOutline(panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
 		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
-		guiGraphics.drawCenteredString(font, Component.literal("wWaypoints"), sidebarLeft + sidebarWidth / 2, panelTop + 2, -1381654);
-		renderSearchBoxChrome(guiGraphics, settingsSearchBox, searchActive);
+		if (drawText && font != null) {
+			guiGraphics.drawCenteredString(font, Component.literal("wWaypoints"), sidebarLeft + sidebarWidth / 2, panelTop + 2, -1381654);
+			renderSearchBoxChrome(guiGraphics, settingsSearchBox, searchActive);
+		}
 	}
 
 	static void renderWindowFrame(GuiGraphics guiGraphics, int frameLeft, int frameTop, int frameRight, int frameBottom) {

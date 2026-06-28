@@ -83,6 +83,10 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 		this.embeddedRow = embeddedRow;
 	}
 
+	boolean isEmbeddedRow() {
+		return embeddedRow;
+	}
+
 	void refresh() {
 		float got = getter.get();
 		float clamped = clampOrMin(got);

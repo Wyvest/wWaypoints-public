@@ -33,6 +33,14 @@ class UiListViewportTest {
 	}
 
 	@Test
+	void detailsScrollIgnoresTinyOverflow() {
+		assertFalse(WaypointListViewportModel.detailsCanScroll(106, 20, 120));
+		assertEquals(0.0, WaypointListViewportModel.clampDetailsScroll(4.0, 106, 20, 120));
+		assertTrue(WaypointListViewportModel.detailsCanScroll(107, 20, 120));
+		assertEquals(7.0, WaypointListViewportModel.clampDetailsScroll(20.0, 107, 20, 120));
+	}
+
+	@Test
 	void pixelScrollHelpersPreserveExistingClampAndWheelRules() {
 		assertEquals(0.0, UiListViewport.clampPixelScroll(-1.0, 100.0));
 		assertEquals(40.5, UiListViewport.clampPixelScroll(40.5, 100.0));
@@ -137,5 +145,16 @@ class UiListViewportTest {
 		assertEquals(150.0, UiListViewport.scrollForScrollbarThumb(90.0, 10, 100, 40, 150.0));
 		assertEquals(150.0, UiListViewport.scrollForScrollbarThumb(120.0, 10, 100, 40, 150.0));
 		assertEquals(0.0, UiListViewport.scrollForScrollbarThumb(40.0, 10, 100, 40, -1.0));
+	}
+
+	@Test
+	void scrollbarClickHelpersUseTrackHitPaddingAndThumbMath() {
+		assertTrue(UiListViewport.scrollbarTrackContains(97.0, 50.0, 100, 20, 80, 4));
+		assertTrue(UiListViewport.scrollbarTrackContains(106.0, 100.0, 100, 20, 80, 4));
+		assertFalse(UiListViewport.scrollbarTrackContains(95.0, 50.0, 100, 20, 80, 4));
+		assertFalse(UiListViewport.scrollbarTrackContains(100.0, 101.0, 100, 20, 80, 4));
+		assertEquals(150.0, UiListViewport.scrollbarMaxScroll(100, 250));
+		assertEquals(75.0, UiListViewport.scrollForScrollbarClick(60.0, 20.0, 10, 100, 100, 250, 18));
+		assertEquals(4, UiListViewport.scrollRowForScrollbarClick(60.0, 15.0, 20, 80, 5, 13, 18));
 	}
 }

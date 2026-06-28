@@ -31,28 +31,29 @@ final class SettingsRowControls {
 			screen.searchFilterMode, screen.panelLeft(), screen.panelRight(), screen.panelWidth(), controlW, true
 		);
 
+		int controlH = control != null ? Math.max(rowH, control.getHeight()) : rowH;
 		if (control != null) {
 			control.setX(layout.controlX());
 			control.setY(y);
 			control.setWidth(layout.controlW());
-			control.setHeight(rowH);
+			control.setHeight(controlH);
 			screen.addSettingsWidget(control);
 		}
 
 		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH, labelAction);
 		screen.searchRowTextAllowed = false;
-		int rowHeight = rowH + extra;
+		int rowHeight = Math.max(rowH, controlH) + extra;
 		if (layout.stackControl()) {
 			int controlY = y + rowH + extra + 4;
 			if (control != null) {
 				control.setY(controlY);
 			}
-			rowHeight = controlY + rowH - y;
+			rowHeight = controlY + controlH - y;
 		}
 		if (screen.searchFilterMode) {
 			if (control != null) {
-				control.setY(y + Math.max(0, (rowHeight - rowH) / 2));
+				control.setY(y + Math.max(0, (rowHeight - controlH) / 2));
 			}
 			String meta = screen.currentSearchMetaLine();
 			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowH);

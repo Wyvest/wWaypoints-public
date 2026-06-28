@@ -27,8 +27,12 @@ final class DetailsLayoutCursor {
 	}
 
 	int takeColorRowY(int height, int gap) {
+		return takeColorRowY(height, gap, 14);
+	}
+
+	int takeColorRowY(int height, int gap, int minAfterGap) {
 		int y = this.labelY;
-		this.labelY += height + Math.max(14, gap + 2);
+		this.labelY += height + Math.max(minAfterGap, gap + 2);
 		this.colorRowPlaced = true;
 		return y;
 	}

@@ -135,6 +135,7 @@ LabelGlobals createDraftGlobals;
 	int propertiesPanelTop;
 	int propertiesPanelWidth;
 	int propertiesPanelBottom;
+	WaypointDetailsScrollLayout.CompactAdvancedBounds compactAdvancedBounds = WaypointDetailsScrollLayout.CompactAdvancedBounds.EMPTY;
 	final DetailsScrollState detailsScrollState = new DetailsScrollState();
 	int windowLeft;
 	int windowTop;
@@ -322,6 +323,7 @@ LabelGlobals createDraftGlobals;
 	int sectionTitleY;
 	int modeHintY;
 	int modeHintHeight;
+	int footerActionY;
 	boolean contextMenuOpen;
 	int contextMenuX;
 	int contextMenuY;
@@ -333,7 +335,6 @@ LabelGlobals createDraftGlobals;
 	long liveRefreshHash = Long.MIN_VALUE;
 	long nextLiveRefreshCheckAtMs = 0L;
 	boolean undoRedoHeld;
-
 	// Small in-menu status toast (for actions like templates).
 	String statusToastText;
 	long statusToastUntilMs;
@@ -687,7 +688,8 @@ LabelGlobals createDraftGlobals;
 			listLeft,
 			listWidth,
 			uiScale,
-			showFolderToggle
+			showFolderToggle,
+			WaypointListColorPickerController.largeUiScale(this) && (windowWidth < 760 || windowHeight < 430)
 		);
 	}
 
@@ -764,6 +766,7 @@ LabelGlobals createDraftGlobals;
 	void finishInitLayoutAndRestoreSelection(
 		int panelPadding,
 		int btnH,
+		int footerActionY,
 		boolean prevInitialized,
 		String prevSelectedId,
 		String prevName,
@@ -777,7 +780,7 @@ LabelGlobals createDraftGlobals;
 		WaypointListDetailsStateController.layoutPropertiesWidgets(this);
 		WaypointListDetailsStateController.snapshotDetailsDesiredVisibility(this);
 		WaypointListDetailsStateController.layoutDetailsScrollWidgets(this);
-		WaypointListInitControlsCoordinator.initFooterActionButtons(this, panelPadding, btnH);
+		WaypointListInitControlsCoordinator.initFooterActionButtons(this, panelPadding, btnH, footerActionY);
 		applySearchFilter();
 		rebuildList();
 		WaypointListInitControlsCoordinator.restoreSelectionStateAfterInit(this, prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);

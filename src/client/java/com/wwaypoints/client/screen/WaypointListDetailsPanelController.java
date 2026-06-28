@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.Waypoint;
+
 final class WaypointListDetailsPanelController {
 	private WaypointListDetailsPanelController() {
 	}
@@ -16,6 +18,8 @@ final class WaypointListDetailsPanelController {
 		context.detailsTop = screen.detailsTop;
 		context.propertiesPanelTop = screen.propertiesPanelTop;
 		context.advancedPanelTop = WaypointListDetailsStateController.advancedPanelTop(screen);
+		context.footerActionLeft = screen.deleteButton != null ? screen.deleteButton.getX() : screen.detailsScrollLeft + screen.detailsScrollWidth;
+		context.footerActionTop = screen.deleteButton != null ? screen.deleteButton.getY() : (screen.footerActionY > 0 ? screen.footerActionY : screen.detailsScrollBottom);
 		context.hsvSquareX = screen.hsvSquareX;
 		context.hsvSquareY = screen.hsvSquareY;
 		context.hsvSquareSize = screen.hsvSquareSize;
@@ -25,6 +29,19 @@ final class WaypointListDetailsPanelController {
 		context.wideEditor = WaypointListDetailsStateController.wideCollectionEditorActive(screen);
 		context.commonBulkEditor = screen.commonBulkFieldsEditorActive();
 		context.folderEditor = WaypointListDetailsStateController.folderEditorActive(screen);
+		context.largeLayout = WaypointListColorPickerController.largeUiScale(screen);
+		EditCollection bulkCollection = screen.currentBulkEditCollection();
+		boolean bulkEditing = bulkCollection != null;
+		context.lockedAdvancedActive = screen.selected != null || bulkEditing;
+		context.clumpAdvancedActive = bulkEditing
+			? screen.bulkSelectionAllType(Waypoint.Type.CLUMP)
+			: screen.selected != null && screen.selected.getType() == Waypoint.Type.CLUMP;
+		context.groupAdvancedActive = bulkEditing
+			? bulkCollection == EditCollection.GROUPS
+			: screen.selected != null && screen.selected.getType() == Waypoint.Type.GROUP;
+		context.advancedSelectionLocked = bulkEditing
+			? screen.currentBulkEditSelection().stream().anyMatch(screen::isWaypointLockedIncludingContainers)
+			: screen.selected != null && screen.isSelectedLockedIncludingContainers();
 		context.nameField = screen.nameField;
 		context.colorEyedropperButton = screen.colorEyedropperButton;
 		context.managePresetsButton = screen.managePresetsButton;
@@ -38,6 +55,7 @@ final class WaypointListDetailsPanelController {
 		context.openClumpToggleButton = screen.openClumpToggleButton;
 		context.deleteOnArrivalToggleButton = screen.deleteOnArrivalToggleButton;
 		context.propertiesHeaderWidget = screen.propertiesHeaderWidget;
+		context.throughWallsRow = screen.throughWallsRow;
 		context.colorCaptionWidget = screen.colorCaptionWidget;
 		context.presetCaptionWidget = screen.presetCaptionWidget;
 		context.iconTypeCaptionWidget = screen.iconTypeCaptionWidget;
@@ -54,6 +72,7 @@ final class WaypointListDetailsPanelController {
 		screen.hsvSquareY = result.hsvSquareY();
 		screen.detailsScrollContentHeight = result.detailsScrollContentHeight();
 		screen.detailsScroll = result.detailsScroll();
+		screen.compactAdvancedBounds = result.compactAdvancedBounds();
 	}
 }
 

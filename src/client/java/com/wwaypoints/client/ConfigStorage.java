@@ -219,6 +219,8 @@ public class ConfigStorage {
 		} else if (cfg.labelIconFallbackId.length() > 128) {
 			cfg.labelIconFallbackId = cfg.labelIconFallbackId.substring(0, 128);
 		}
+		cfg.hideWaypointCycleThresholds = HideWaypointCycle.normalize(cfg.hideWaypointCycleThresholds, cfg.hideWaypointsDistanceThreshold);
+		cfg.hideWaypointsDistanceThreshold = Math.max(0, Math.min(HideWaypointCycle.MAX_BLOCKS, cfg.hideWaypointsDistanceThreshold));
 		cfg.labelTextDefaultName = sanitizeLabelTextDefaultName(cfg.labelTextDefaultName);
 		if (cfg.targetIgnoresFoliage == null) {
 			cfg.targetIgnoresFoliage = true;
@@ -297,7 +299,23 @@ public class ConfigStorage {
 			cfg.hopliteAutoPickAppearance.displayMode = Waypoint.DisplayMode.BOTH;
 		}
 
+		normalizeLegacyDefaultBlockIcons(cfg);
 		sanitizeTypeDefaultEyeOffsets(cfg);
+	}
+
+	private static void normalizeLegacyDefaultBlockIcons(ModConfig cfg) {
+		if (cfg == null) {
+			return;
+		}
+		normalizeLegacyDefaultBlockIcon(cfg.singleWaypointDefaults);
+		normalizeLegacyDefaultBlockIcon(cfg.clumpDefaults);
+		normalizeLegacyDefaultBlockIcon(cfg.groupDefaults);
+	}
+
+	private static void normalizeLegacyDefaultBlockIcon(ModConfig.TypeDefaults defaults) {
+		if (defaults != null && "minecraft:grass_block".equals(defaults.iconId)) {
+			defaults.iconId = WaypointIcons.DEFAULT_BLOCK_ICON_ID;
+		}
 	}
 
 	private static String sanitizeLabelTextDefaultName(String raw) {
@@ -499,6 +517,7 @@ public class ConfigStorage {
 		JsonObject obj = root.getAsJsonObject();
 		boolean shouldSave = applyLegacyGeneralDefaults(obj, cfg);
 		shouldSave |= applyLegacyWaypointDefaults(obj, cfg);
+		shouldSave |= applyLegacyHideWaypointCycle(obj, cfg);
 		shouldSave |= sanitizeColorRules(cfg);
 		sanitizeNewFields(cfg);
 		shouldSave |= captureLegacyFovBaseline(obj, cfg);
@@ -622,6 +641,17 @@ public class ConfigStorage {
 			shouldSave = true;
 		}
 		return shouldSave;
+	}
+
+	private static boolean applyLegacyHideWaypointCycle(JsonObject obj, ModConfig cfg) {
+		if (cfg == null) {
+			return false;
+		}
+		if (!obj.has("hideWaypointCycleThresholds")) {
+			cfg.hideWaypointCycleThresholds = HideWaypointCycle.fromLegacyThreshold(cfg.hideWaypointsDistanceThreshold);
+			return true;
+		}
+		return false;
 	}
 
 	private static boolean captureLegacyFovBaseline(JsonObject obj, ModConfig cfg) {

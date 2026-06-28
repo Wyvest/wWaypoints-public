@@ -36,6 +36,27 @@ class SharedPersistenceTest {
 	}
 
 	@Test
+	void typeDefaultsUseDefaultBlockSentinel() {
+		assertEquals(WaypointIcons.DEFAULT_BLOCK_ICON_ID, new ModConfig.TypeDefaults().iconId);
+	}
+
+	@Test
+	void settingsImportNormalizesLegacyGrassTypeDefaultsToDefaultBlock() {
+		ModConfig config = ConfigStorage.fromJson("""
+			{
+			  "singleWaypointDefaults": {"iconId": "minecraft:grass_block"},
+			  "clumpDefaults": {"iconId": "minecraft:grass_block"},
+			  "groupDefaults": {"iconId": "minecraft:grass_block"}
+			}
+			""");
+
+		assertNotNull(config);
+		assertEquals(WaypointIcons.DEFAULT_BLOCK_ICON_ID, config.singleWaypointDefaults.iconId);
+		assertEquals(WaypointIcons.DEFAULT_BLOCK_ICON_ID, config.clumpDefaults.iconId);
+		assertEquals(WaypointIcons.DEFAULT_BLOCK_ICON_ID, config.groupDefaults.iconId);
+	}
+
+	@Test
 	void atomicJsonWriteReplacesFileAndKeepsBackup() throws Exception {
 		Gson gson = new Gson();
 		Path path = tempDir.resolve("settings.json");

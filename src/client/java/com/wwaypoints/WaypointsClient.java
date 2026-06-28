@@ -16,6 +16,7 @@ import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaylandCursorRecoveryService;
 import com.wwaypoints.client.WorldContextResolver;
 import com.wwaypoints.client.WaypointFadeDefaults;
+import com.wwaypoints.client.HideWaypointCycle;
 import com.wwaypoints.client.KeyInputService;
 import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.client.ChatWaypointIntegration;
@@ -186,10 +187,14 @@ public class WaypointsClient implements ClientModInitializer {
 		KeyInputService.rebind(mapping, key);
 	}
 
-	private static volatile boolean waypointsHidden;
+	private static volatile int hideWaypointCycleIndex;
 
 	public static boolean areWaypointsHidden() {
-		return waypointsHidden;
+		return currentHideWaypointThreshold() >= HideWaypointCycle.HIDE_ALL;
+	}
+
+	public static int currentHideWaypointThreshold() {
+		return HideWaypointCycle.activeThreshold(getConfig(), hideWaypointCycleIndex);
 	}
 
 	public static void applyConfig(ModConfig cfg) {
@@ -197,6 +202,7 @@ public class WaypointsClient implements ClientModInitializer {
 			return;
 		}
 		config = cfg;
+		hideWaypointCycleIndex = 0;
 		saveConfig();
 	}
 
@@ -350,16 +356,17 @@ public class WaypointsClient implements ClientModInitializer {
 
 	private static void handleHideWaypointsKey(Minecraft client) {
 		while (keybindings.hideWaypoints().consumeClick()) {
-			waypointsHidden = !waypointsHidden;
+			ModConfig cfg = getConfig();
+			hideWaypointCycleIndex = HideWaypointCycle.nextIndex(cfg, hideWaypointCycleIndex);
 			if (client.gui == null) {
 				continue;
 			}
-			int threshold = Math.max(0, getConfig().hideWaypointsDistanceThreshold);
-			Component msg = waypointsHidden
-				? (threshold <= 0
+			int threshold = HideWaypointCycle.activeThreshold(cfg, hideWaypointCycleIndex);
+			Component msg = threshold == HideWaypointCycle.SHOW_ALL
+				? Component.literal("Showing waypoints")
+				: (threshold == HideWaypointCycle.HIDE_ALL
 					? Component.literal("Hiding all waypoints")
-					: Component.literal("Hiding waypoints " + threshold + "+ blocks away"))
-				: Component.literal("Showing waypoints");
+					: Component.literal("Showing waypoints within " + threshold + " blocks"));
 			showActionbarStyleFeedback(client, msg);
 		}
 	}
@@ -921,6 +928,7 @@ public class WaypointsClient implements ClientModInitializer {
 
 	public static void resetConfigToDefaults() {
 		config = ConfigStorage.createDefaultConfig();
+		hideWaypointCycleIndex = 0;
 		resetModKeyMappingsToDefaults();
 		syncDeathWaypointsHiddenStateAfterToggle(config.deathWaypoints);
 		com.wwaypoints.render.WaypointOverlayLabelRenderer.clearSpriteCache();

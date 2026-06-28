@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.WaypointIconDropdownService;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.label.compose.ElementStyle;
 import com.wwaypoints.client.label.compose.IconElement;
@@ -44,11 +45,15 @@ final class SettingsComposerIconTextControls {
 				},
 				v -> {
 					IconElement.Source next = v != null ? v : IconElement.Source.FIRST_LETTER;
-					boolean wasBlock = icon.source == IconElement.Source.BLOCK;
+					IconElement.Source previous = icon.source != null ? icon.source : IconElement.Source.FIRST_LETTER;
 					icon.source = next;
-					if (next == IconElement.Source.BLOCK && (!wasBlock || WaypointIcons.isDefaultBlockIcon(icon.iconId))) {
-						icon.iconId = WaypointIcons.DEFAULT_BLOCK_ICON_ID;
-					}
+					icon.iconId = WaypointIconDropdownService.iconIdAfterSourceChange(
+						previous,
+						next,
+						icon.iconId,
+						WaypointIcons.DEFAULT_BLOCK_ICON_ID,
+						WaypointIcons::isDefaultBlockIcon
+					);
 					SettingsComposerChangeCoordinator.save(screen, cfg, comp);
 					screen.init();
 				}

@@ -243,6 +243,19 @@ public final class UiDropdown<T> extends AbstractWidget {
 		}
 
 		int visible = menuVisibleRows(menu);
+		if (owner.values.size() > visible) {
+			int trackX = menuX + menuW - 4;
+			int trackY0 = menuY + 2;
+			int trackH = Math.max(0, menuH - 4);
+			if (UiListViewport.scrollbarTrackContains(mx, my, trackX, trackY0, trackH, 5)) {
+				UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY0, trackH, visible, owner.values.size(), menu.scrollRow, 18);
+				if (thumb != null && (my < thumb.y() || my > thumb.y() + thumb.height())) {
+					int next = UiListViewport.scrollRowForScrollbarClick(my, thumb.height() / 2.0, trackY0, trackH, visible, owner.values.size(), 18);
+					setOpenMenu(new OpenMenu<>(owner, menu.x, menu.y, menu.w, menu.rowH, next), false);
+				}
+				return true;
+			}
+		}
 		int rowIndex = (int) ((my - menuY - 3) / menu.rowH);
 		if (rowIndex < 0 || rowIndex >= visible) {
 			return true;

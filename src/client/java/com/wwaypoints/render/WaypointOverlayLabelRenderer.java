@@ -3,6 +3,7 @@ package com.wwaypoints.render;
 import com.mojang.blaze3d.opengl.GlSampler;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.GroupData;
+import com.wwaypoints.client.HideWaypointCycle;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
@@ -266,8 +267,8 @@ public final class WaypointOverlayLabelRenderer {
 			return null;
 		}
 
-		boolean hideActive = WaypointsClient.areWaypointsHidden();
-		int hideThreshold = Math.max(0, cfg.hideWaypointsDistanceThreshold);
+		int hideThreshold = WaypointsClient.currentHideWaypointThreshold();
+		boolean hideActive = hideThreshold >= HideWaypointCycle.HIDE_ALL;
 		double hideThresholdSq = (double) hideThreshold * (double) hideThreshold;
 		if (hideActive && hideThreshold <= 0) {
 			return null;

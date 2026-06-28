@@ -17,8 +17,15 @@ final class WaypointListHsvPickerRenderer {
 		if (screen.hsvSquareSize <= 0) {
 			return;
 		}
+		guiGraphics.enableScissor(
+			screen.detailsScrollLeft,
+			screen.detailsScrollTop,
+			screen.detailsScrollLeft + Math.max(0, screen.detailsScrollWidth),
+			screen.detailsScrollBottom
+		);
 		WaypointListColorPickerController.renderColorSwatches(screen, guiGraphics);
 		WaypointListBlockOpacityControls.render(screen, guiGraphics);
+		guiGraphics.disableScissor();
 		if (!screen.colorPickerExpanded && screen.colorHexField != null) {
 			WaypointListColorPickerController.hideAndUnfocusColorHexField(screen);
 		}

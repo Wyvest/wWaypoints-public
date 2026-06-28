@@ -20,7 +20,7 @@ final class WaypointListDetailsScrollbarRenderer {
 			return;
 		}
 		int viewportH = detailsScrollBottom - detailsScrollTop;
-		if (viewportH <= 0 || detailsScrollContentHeight <= viewportH) {
+		if (!WaypointListViewportModel.detailsCanScroll(detailsScrollContentHeight, detailsScrollTop, detailsScrollBottom)) {
 			return;
 		}
 		int trackX = detailsScrollLeft + detailsScrollWidth + 2;

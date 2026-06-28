@@ -51,7 +51,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.lastActualGuiWidth = actualW;
 		screen.lastActualGuiHeight = actualH;
 		screen.uiScale = 1.0f;
-		WaypointListInitLayout.Frame frameLayout = WaypointListInitLayout.frame(screen.width, screen.height, screen.uiScale);
+		WaypointListInitLayout.Frame frameLayout = WaypointListInitLayout.frame(screen.width, screen.height, screen.uiScale, largeWaypointMenuScale());
 		screen.listRowHeight = frameLayout.listRowHeight();
 		screen.listRowGap = frameLayout.listRowGap();
 		screen.listSpacing = frameLayout.listSpacing();
@@ -74,7 +74,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.detailsWidth = frameLayout.detailsWidth();
 		screen.detailsTop = frameLayout.detailsTop();
 
-		initListHeaderControls(screen, compact, screen.detailsTop + headerHeight + headerGap + screen.screenFont().lineHeight + 4);
+		initListHeaderControls(screen, compact, frameLayout.largeCompact(), screen.detailsTop + headerHeight + headerGap + screen.screenFont().lineHeight + 4);
 		refreshNavigationStateAfterHeaderInit(screen);
 
 		WaypointListInitLayout.Content contentLayout = WaypointListInitLayout.content(frameLayout, screen.uiScale, screen.searchBox.getY(), screen.screenFont().lineHeight);
@@ -86,31 +86,8 @@ final class WaypointListInitControlsCoordinator {
 		int baseBtnH = contentLayout.baseButtonHeight();
 		screen.listHeight = contentLayout.listHeight();
 		int fieldHeight = contentLayout.fieldHeight();
-		int detailsCardPad = contentLayout.detailsCardPad();
-		int y = contentLayout.firstFieldY();
-		int coordGap = 10;
-		int compactCopyBtnW = Math.max(fieldHeight, baseBtnH);
-		int fullCopyBtnW = Math.max(contentLayout.copyButtonWidth(), screen.waypointListFont().width("Copy Coords") + 34);
-		int nameW = Math.max(180, (int)Math.round(screen.detailsWidth * 0.36));
-		int minCoordW = 66;
-		int minLargeNameW = 168;
-		int copyBtnW = compactCopyBtnW;
-		if (!compact) {
-			int availableForName = screen.detailsWidth - detailsCardPad * 2 - coordGap * 4 - fullCopyBtnW - minCoordW * 3;
-			if (availableForName >= minLargeNameW) {
-				copyBtnW = fullCopyBtnW;
-				nameW = Math.min(nameW, availableForName);
-			}
-		}
-		int coordWidth = Math.max(66, Math.min(92, (screen.detailsWidth - detailsCardPad * 2 - nameW - copyBtnW - coordGap * 4) / 3));
-		int nameX = screen.detailsLeft + detailsCardPad;
-		int xX = nameX + nameW + coordGap;
-		int yX = xX + coordWidth + coordGap;
-		int zX = yX + coordWidth + coordGap;
-		int copyX = zX + coordWidth + coordGap;
-		boolean copyHasLabel = copyBtnW > compactCopyBtnW;
-
-		y = initPrimaryEditFields(screen, y, nameX, nameW, xX, yX, zX, coordWidth, fieldHeight, detailsCardPad, rowGap, copyX, copyBtnW, baseBtnH, copyHasLabel);
+		WaypointListInitLayout.TopFields topFields = WaypointListInitLayout.topFields(frameLayout, contentLayout, screen.waypointListFont().width("Copy Coords"));
+		int y = initPrimaryEditFields(screen, topFields, fieldHeight, baseBtnH, rowGap);
 
 		int btnH = baseBtnH;
 		int pickerGap = 6;
@@ -119,8 +96,12 @@ final class WaypointListInitControlsCoordinator {
 		int opacityGap = 4;
 		int extrasW = pickerGap + screen.hsvHueWidth + pickerGap + (opacityW * 2) + opacityGap;
 		int preferredPicker = contentLayout.preferredPicker();
-		int labelCardW = Math.max(240, (screen.detailsWidth - 10) / 2);
-		int blockCardW = Math.max(220, screen.detailsWidth - labelCardW - 10);
+		int labelCardW = frameLayout.largeCompact()
+			? Math.max(120, (screen.detailsWidth - 10) / 2)
+			: Math.max(240, (screen.detailsWidth - 10) / 2);
+		int blockCardW = frameLayout.largeCompact()
+			? Math.max(120, screen.detailsWidth - labelCardW - 10)
+			: Math.max(220, screen.detailsWidth - labelCardW - 10);
 		int labelCardX = screen.detailsLeft;
 		int blockCardX = screen.detailsLeft + labelCardW + 10;
 		int cardTop = y;
@@ -128,7 +109,9 @@ final class WaypointListInitControlsCoordinator {
 
 		int createY = contentLayout.createY();
 		int deleteY = contentLayout.deleteY();
-		initEditCardGeometry(screen, compact, rowGap, deleteY, preferredPicker, labelCardW, blockCardW, labelCardX, blockCardX, cardTop, cardPad, extrasW, pickerGap);
+		screen.footerActionY = contentLayout.closeY();
+		int detailsScrollBottom = WaypointListInitLayout.detailsScrollBottom(frameLayout, contentLayout);
+		initEditCardGeometry(screen, compact, rowGap, detailsScrollBottom, preferredPicker, labelCardW, blockCardW, labelCardX, blockCardX, cardTop, cardPad, extrasW, pickerGap);
 		initHiddenColorEditControls(screen, btnH);
 
 		screen.createButton = new UiButton(screen.detailsLeft, createY, Math.max(0, screen.detailsWidth), btnH, Component.literal("Create"), screen::primaryAction, true, UiButton.Style.PRIMARY);
@@ -139,13 +122,17 @@ final class WaypointListInitControlsCoordinator {
 		initLabelIconControls(screen, btnH);
 		initLabelBehaviorControls(screen, btnH);
 		initBlockAndFullWidthControls(screen, btnH);
-		screen.finishInitLayoutAndRestoreSelection(panelPadding, btnH, prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);
+		screen.finishInitLayoutAndRestoreSelection(panelPadding, btnH, contentLayout.closeY(), prevInitialized, prevSelectedId, prevName, prevX, prevY, prevZ, prevHue, prevSat, prevVal);
 		boolean scaleChanged = sameWindowDimensions && Math.abs(previousScreenScale - screen.screenScale) > 0.0001F;
 		WaypointListScaleAnimation.startFromFrame(screen, previousFrame, scaleChanged);
 	}
 
 	static boolean shouldAnimateReinit(boolean prevInitialized, int previousActualW, int previousActualH, int actualW, int actualH) {
 		return prevInitialized && previousActualW == actualW && previousActualH == actualH;
+	}
+
+	private static boolean largeWaypointMenuScale() {
+		return WaypointsClient.getConfig() != null && Math.round(WaypointsClient.getConfig().waypointMenuGuiScale) >= 3;
 	}
 
 	static void initPropertyControls(WaypointListScreen screen, int buttonHeight) {
@@ -190,8 +177,8 @@ final class WaypointListInitControlsCoordinator {
 		screen.addWaypointWidget(screen.deleteOnArrivalToggleButton);
 	}
 
-	static void initListHeaderControls(WaypointListScreen screen, boolean compact, int searchY) {
-		WaypointListHeaderLayout.Initial layout = WaypointListHeaderLayout.initial(compact, screen.uiScale, screen.listWidth);
+	static void initListHeaderControls(WaypointListScreen screen, boolean compact, boolean largeCompact, int searchY) {
+		WaypointListHeaderLayout.Initial layout = WaypointListHeaderLayout.initial(compact, largeCompact, screen.uiScale, screen.listWidth);
 		int dimBtnH = layout.buttonHeight();
 		int dimGap = layout.gap();
 		int dimW = layout.dimensionWidth();
@@ -212,7 +199,7 @@ final class WaypointListInitControlsCoordinator {
 
 		int searchX = screen.listLeft + backW + backGap + folderToggleW + folderToggleGap;
 		screen.searchBox = new EditBox(screen.waypointListFont(), searchX, searchY, searchW, dimBtnH, Component.literal("Search"));
-		screen.searchBox.setHint(Component.literal("Search..."));
+		screen.searchBox.setHint(Component.literal(largeCompact ? "Search" : "Search..."));
 		screen.searchBox.setResponder(query -> {
 			screen.applySearchFilter();
 			screen.rebuildList();
@@ -271,10 +258,10 @@ final class WaypointListInitControlsCoordinator {
 		screen.updateFolderToggleButtonState();
 	}
 
-	static void initFooterActionButtons(WaypointListScreen screen, int panelPadding, int btnH) {
+	static void initFooterActionButtons(WaypointListScreen screen, int panelPadding, int btnH, int footerActionY) {
 		UiButton cancelButton = new UiButton(
 			screen.windowLeft + screen.windowWidth - panelPadding - 166,
-			screen.windowTop + screen.windowHeight - 30,
+			footerActionY,
 			80,
 			20,
 			Component.literal("Delete"),
@@ -287,7 +274,7 @@ final class WaypointListInitControlsCoordinator {
 
 		UiButton closeButton = new UiButton(
 			screen.windowLeft + screen.windowWidth - panelPadding - 80,
-			screen.windowTop + screen.windowHeight - 30,
+			footerActionY,
 			80,
 			20,
 			Component.literal("Cancel"),
@@ -365,33 +352,23 @@ final class WaypointListInitControlsCoordinator {
 
 	static int initPrimaryEditFields(
 		WaypointListScreen screen,
-		int y,
-		int nameX,
-		int nameW,
-		int xX,
-		int yX,
-		int zX,
-		int coordWidth,
+		WaypointListInitLayout.TopFields layout,
 		int fieldHeight,
-		int detailsCardPad,
-		int rowGap,
-		int copyX,
-		int copyBtnW,
 		int baseBtnH,
-		boolean copyHasLabel
+		int rowGap
 	) {
-		screen.nameField = new EditBox(screen.waypointListFont(), nameX, y, nameW, fieldHeight, Component.literal("Name"));
-		screen.baseNameFieldX = nameX;
-		screen.baseNameFieldW = nameW;
+		screen.nameField = new EditBox(screen.waypointListFont(), layout.nameX(), layout.nameY(), layout.nameW(), fieldHeight, Component.literal("Name"));
+		screen.baseNameFieldX = layout.nameX();
+		screen.baseNameFieldW = layout.nameW();
 		screen.nameField.setHint(Component.empty());
 		screen.nameField.setSuggestion("");
 		screen.nameField.setCentered(false);
 		screen.nameField.setResponder(screen::onNameFieldChanged);
 		screen.addWaypointWidget(screen.nameField);
 
-		screen.xField = new EditBox(screen.waypointListFont(), xX, y, coordWidth, fieldHeight, Component.empty());
-		screen.yField = new EditBox(screen.waypointListFont(), yX, y, coordWidth, fieldHeight, Component.empty());
-		screen.zField = new EditBox(screen.waypointListFont(), zX, y, coordWidth, fieldHeight, Component.empty());
+		screen.xField = new EditBox(screen.waypointListFont(), layout.xX(), layout.coordY(), layout.coordW(), fieldHeight, Component.empty());
+		screen.yField = new EditBox(screen.waypointListFont(), layout.yX(), layout.coordY(), layout.coordW(), fieldHeight, Component.empty());
+		screen.zField = new EditBox(screen.waypointListFont(), layout.zX(), layout.coordY(), layout.coordW(), fieldHeight, Component.empty());
 		screen.xField.setHint(Component.empty());
 		screen.yField.setHint(Component.empty());
 		screen.zField.setHint(Component.empty());
@@ -411,23 +388,22 @@ final class WaypointListInitControlsCoordinator {
 		screen.addWaypointWidget(screen.yField);
 		screen.addWaypointWidget(screen.zField);
 
-		int copyBtnX = Math.min(copyX, screen.detailsLeft + screen.detailsWidth - detailsCardPad - copyBtnW);
 		screen.copyCoordsButton = new UiTextureButton(
-			copyBtnX,
-			y,
-			copyBtnW,
+			layout.copyX(),
+			layout.coordY(),
+			layout.copyW(),
 			baseBtnH,
-			Component.literal(copyHasLabel ? "Copy Coords" : "Copy Coordinates"),
+			Component.literal(layout.copyHasLabel() ? "Copy Coords" : "Copy Coordinates"),
 			() -> PresetLibraryScreen.COPY_ICON,
-			14,
-			3,
+			16,
+			2,
 			screen::copySelectedCoordsToClipboard
-		).withIconTint(() -> screen.copyCoordsButton != null && screen.copyCoordsButton.active ? 0xFFFFFFFF : 0xFF6B7480);
-		if (copyHasLabel) {
+		).withStrongChrome().withIconTint(() -> screen.copyCoordsButton != null && screen.copyCoordsButton.active ? 0xFFFFFFFF : 0xFF6B7480);
+		if (layout.copyHasLabel()) {
 			((UiTextureButton)screen.copyCoordsButton).withTextLabel();
 		}
 		screen.addWaypointWidget(screen.copyCoordsButton);
-		y += fieldHeight + detailsCardPad + rowGap;
+		int y = layout.nextY();
 		screen.customizeHeaderY = y + rowGap;
 
 		screen.waypointVisibleToggle = new ToggleRowWidget(screen.detailsLeft + screen.detailsWidth - 118, screen.modeHintY + 3, 112, baseBtnH, "Visible", screen::isCurrentWaypointVisible, screen::toggleCurrentWaypointVisible);
@@ -439,7 +415,7 @@ final class WaypointListInitControlsCoordinator {
 		WaypointListScreen screen,
 		boolean compact,
 		int rowGap,
-		int deleteY,
+		int detailsScrollBottom,
 		int preferredPicker,
 		int labelCardW,
 		int blockCardW,
@@ -468,7 +444,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.customizeSettingsX = blockCardX;
 		screen.customizeSettingsW = blockCardW;
 		screen.detailsScrollTop = cardTop;
-		screen.detailsScrollBottom = Math.max(screen.detailsScrollTop, deleteY - rowGap);
+		screen.detailsScrollBottom = Math.max(screen.detailsScrollTop, detailsScrollBottom);
 		screen.detailsScrollState.clear();
 		screen.detailsScroll = 0.0;
 		screen.settingsRowGap = rowGap;

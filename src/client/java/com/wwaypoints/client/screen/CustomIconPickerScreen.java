@@ -56,6 +56,8 @@ public final class CustomIconPickerScreen extends Screen {
 	private float zoom = 1.0F;
 	private boolean zoomMenuOpen;
 	private final int[] zoomButtonRect = new int[4];
+	private boolean draggingScrollbar;
+	private double scrollbarGrabOffset;
 	private int separatorStartCell = -1;
 	private int separatorEndCell = -1;
 	private boolean contextMenuOpen;
@@ -300,6 +302,9 @@ public final class CustomIconPickerScreen extends Screen {
 			}
 			return true;
 		}
+		if (e.button() == 0 && handleScrollbarClick(e.x(), e.y())) {
+			return true;
+		}
 		if (isMouseOverGrid(e.x(), e.y())) {
 			int idx = indexAt(e.x(), e.y());
 			if (idx >= 0 && idx < cells.size()) {
@@ -317,6 +322,32 @@ public final class CustomIconPickerScreen extends Screen {
 			}
 		}
 		return super.mouseClicked(e, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		if (event == null) {
+			return false;
+		}
+		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (e.button() == 0 && draggingScrollbar) {
+			scrollbarDragTo(e.y());
+			return true;
+		}
+		return super.mouseDragged(e, dragX / screenScale, dragY / screenScale);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (event == null) {
+			return false;
+		}
+		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (e.button() == 0 && draggingScrollbar) {
+			draggingScrollbar = false;
+			return true;
+		}
+		return super.mouseReleased(e);
 	}
 
 	private boolean isOverZoomButton(double mx, double my) {
@@ -414,6 +445,33 @@ public final class CustomIconPickerScreen extends Screen {
 
 	private boolean isMouseOverGrid(double mouseX, double mouseY) {
 		return IconGridLayout.contains(mouseX, mouseY, gridX, gridY, gridW, gridH);
+	}
+
+	private boolean handleScrollbarClick(double mouseX, double mouseY) {
+		int rows = rowsTotal();
+		if (rows <= visibleRows) {
+			return false;
+		}
+		int trackX = gridX + gridW + 3;
+		if (!UiListViewport.scrollbarTrackContains(mouseX, mouseY, trackX, gridY, gridH, 5)) {
+			return false;
+		}
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(gridY, gridH, visibleRows, rows, scrollRow, 18);
+		if (thumb == null) {
+			return false;
+		}
+		if (mouseY >= thumb.y() && mouseY <= thumb.y() + thumb.height()) {
+			scrollbarGrabOffset = mouseY - thumb.y();
+		} else {
+			scrollbarGrabOffset = thumb.height() / 2.0;
+			scrollbarDragTo(mouseY);
+		}
+		draggingScrollbar = true;
+		return true;
+	}
+
+	private void scrollbarDragTo(double mouseY) {
+		scrollRow = UiListViewport.scrollRowForScrollbarClick(mouseY, scrollbarGrabOffset, gridY, gridH, visibleRows, rowsTotal(), 18);
 	}
 
 	private int rowsTotal() {

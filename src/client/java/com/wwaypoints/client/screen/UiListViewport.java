@@ -109,4 +109,44 @@ final class UiListViewport {
       double clampedThumbOffset = clampPixelScroll(thumbY - trackTop, thumbTravel);
       return clampPixelScroll((clampedThumbOffset / thumbTravel) * maxScroll, maxScroll);
    }
+
+   static boolean scrollbarTrackContains(double mouseX, double mouseY, int trackX, int trackTop, int trackHeight, int hitPadX) {
+      return mouseX >= trackX - hitPadX
+         && mouseX <= trackX + 2 + hitPadX
+         && mouseY >= trackTop
+         && mouseY <= trackTop + trackHeight;
+   }
+
+   static double scrollbarMaxScroll(int viewportHeight, int contentHeight) {
+      return Math.max(0.0, contentHeight - viewportHeight);
+   }
+
+   static double scrollForScrollbarClick(
+      double mouseY,
+      double grabOffset,
+      int trackTop,
+      int trackHeight,
+      int viewportHeight,
+      int contentHeight,
+      int minThumbHeight
+   ) {
+      ScrollbarThumb thumb = scrollbarThumb(trackTop, trackHeight, viewportHeight, contentHeight, 0.0, minThumbHeight);
+      if (thumb == null) {
+         return 0.0;
+      }
+      return scrollForScrollbarThumb(mouseY - grabOffset, trackTop, trackHeight, thumb.height(), scrollbarMaxScroll(viewportHeight, contentHeight));
+   }
+
+   static int scrollRowForScrollbarClick(
+      double mouseY,
+      double grabOffset,
+      int trackTop,
+      int trackHeight,
+      int visibleRows,
+      int totalRows,
+      int minThumbHeight
+   ) {
+      double scroll = scrollForScrollbarClick(mouseY, grabOffset, trackTop, trackHeight, visibleRows, totalRows, minThumbHeight);
+      return clampScrollRow((int)Math.round(scroll), totalRows, visibleRows);
+   }
 }

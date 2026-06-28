@@ -62,6 +62,9 @@ final class WaypointListMouseClickHandler {
 			}
 		}
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			if (WaypointListScrollbarInput.mouseClicked(screen, event)) {
+				return true;
+			}
 			if (screen.waypointVisibleToggle != null && screen.waypointVisibleToggle.visible && screen.waypointVisibleToggle.active && screen.waypointVisibleToggle.isMouseOver(event.x(), event.y())) {
 				screen.toggleCurrentWaypointVisible();
 				return true;

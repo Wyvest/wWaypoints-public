@@ -25,6 +25,7 @@ public final class UiTextureButton extends AbstractWidget {
    private boolean pressedVisual;
    private boolean accentSquare;
    private boolean textLabel;
+   private boolean strongChrome;
    private int clipTop = Integer.MIN_VALUE;
    private int clipBottom = Integer.MAX_VALUE;
 
@@ -50,6 +51,11 @@ public final class UiTextureButton extends AbstractWidget {
 
    public UiTextureButton withTextLabel() {
       this.textLabel = true;
+      return this;
+   }
+
+   public UiTextureButton withStrongChrome() {
+      this.strongChrome = true;
       return this;
    }
 
@@ -102,6 +108,18 @@ public final class UiTextureButton extends AbstractWidget {
       if (this.accentSquare && this.active) {
          bg = this.pressedVisual && this.isHovered ? 0x802A88E8 : (this.isHovered ? 0x66396FB3 : 0x402B5F9F);
          border = 0xFF4DA3FF;
+      } else if (this.strongChrome && !this.active) {
+         bg = UiTheme.CONTROL_BG_DISABLED;
+         border = UiTheme.CONTROL_BORDER_STRONG;
+      } else if (this.strongChrome && this.pressedVisual && this.isHovered) {
+         bg = 0xA03A3A3A;
+         border = 0x70FFFFFF;
+      } else if (this.strongChrome && this.isHovered) {
+         bg = 0x8A404040;
+         border = 0x70FFFFFF;
+      } else if (this.strongChrome) {
+         bg = 0x70303030;
+         border = 0x45FFFFFF;
       } else if (!this.active) {
          bg = 402653184;
          border = 687865855;
@@ -134,7 +152,7 @@ public final class UiTextureButton extends AbstractWidget {
          int textW = drawText ? font.width(message) : 0;
          int gap = drawText ? 5 : 0;
          int totalW = drawText ? drawSize + gap + textW : drawSize;
-         int ix = x + Math.max(5, (w - totalW) / 2);
+         int ix = drawText ? x + Math.max(5, (w - totalW) / 2) : x + (w - drawSize) / 2;
          int iy = y + (h - drawSize) / 2;
          int tint = this.iconTintSupplier != null
             ? this.iconTintSupplier.getAsInt()
@@ -144,7 +162,7 @@ public final class UiTextureButton extends AbstractWidget {
          g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0.0F, 0.0F, this.textureSize, this.textureSize, this.textureSize, this.textureSize, tint);
          g.pose().popMatrix();
          if (drawText) {
-            int textColor = this.active ? (this.isHovered ? 0xFFFFFFFF : 0xFFEAF6FF) : 0xFF5E6772;
+            int textColor = this.active ? 0xFFFFFFFF : 0xFF5E6772;
             int textX = ix + drawSize + gap;
             int textY = y + (h - font.lineHeight) / 2 + 1;
             g.drawString(font, message, textX, textY, textColor, false);

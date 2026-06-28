@@ -108,8 +108,8 @@ public class ModConfig {
 		public DefaultColorRule colorRule = DefaultColorRule.RANDOM;
 		/** Used when {@link #colorRule} is FIXED. */
 		public int fixedColorRgb = 0xFFFFFF;
-		/** Default block icon id when using ICON labels (e.g. "minecraft:grass_block"). */
-		public String iconId = "minecraft:grass_block";
+		/** Default block icon id when using ICON labels. */
+		public String iconId = WaypointIcons.DEFAULT_BLOCK_ICON_ID;
 		/** Default label preset applied to newly created items. Empty means no preset link. */
 		public String defaultLabelPresetId = "";
 		/** New waypoints start as block-only labels while still remembering the selected preset. */
@@ -378,10 +378,16 @@ public class ModConfig {
 	public boolean alwaysShowDistance = true;
 
 	/**
-	 * When the Hide Waypoints keybind is active, only render waypoints within this many blocks.
+	 * Legacy hide-waypoints threshold. Kept for old config compatibility.
+	 * Use {@link #hideWaypointCycleThresholds} for the keybind cycle.
 	 * 0 = hide everything.
 	 */
 	public int hideWaypointsDistanceThreshold = 0;
+	/**
+	 * Hide Waypoints keybind cycle.
+	 * -1 = show all, 0 = hide all, positive values = show within that many blocks.
+	 */
+	public int[] hideWaypointCycleThresholds = new int[]{-1, 0};
 
 	/** When creating a new clump, set its "Edit Clump" state (open/closed) to this value. */
 	public boolean clumpEditDefault = true;

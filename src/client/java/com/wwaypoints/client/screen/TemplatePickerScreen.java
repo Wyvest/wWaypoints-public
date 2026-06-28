@@ -40,6 +40,8 @@ public final class TemplatePickerScreen extends Screen {
 	private int btnH;
 	private float ui;
 	private float screenScale = 1.0f;
+	private boolean draggingScrollbar;
+	private double scrollbarGrabOffset;
 
 	private UiButton applyButton;
 
@@ -118,6 +120,9 @@ public final class TemplatePickerScreen extends Screen {
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (e.button() == 0 && handleScrollbarClick(e.x(), e.y())) {
+			return true;
+		}
 		if (e.button() == 0 && isMouseOverList(e.x(), e.y())) {
 			int idx = indexAt(e.x(), e.y());
 			if (idx >= 0 && idx < templates.size()) {
@@ -132,12 +137,64 @@ public final class TemplatePickerScreen extends Screen {
 		return super.mouseClicked(e, doubleClick);
 	}
 
+	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		if (event == null) {
+			return false;
+		}
+		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (e.button() == 0 && draggingScrollbar) {
+			scrollbarDragTo(e.y());
+			return true;
+		}
+		return super.mouseDragged(e, dragX / screenScale, dragY / screenScale);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (event == null) {
+			return false;
+		}
+		net.minecraft.client.input.MouseButtonEvent e = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (e.button() == 0 && draggingScrollbar) {
+			draggingScrollbar = false;
+			return true;
+		}
+		return super.mouseReleased(e);
+	}
+
 	private boolean isMouseOverList(double mouseX, double mouseY) {
 		return TemplateListUi.contains(mouseX, mouseY, listX, listY, listW, listH);
 	}
 
 	private int indexAt(double mouseX, double mouseY) {
 		return TemplateListUi.indexAt(mouseY, listY, rowH, visibleRows, scrollRow, templates.size());
+	}
+
+	private boolean handleScrollbarClick(double mouseX, double mouseY) {
+		if (templates.size() <= visibleRows) {
+			return false;
+		}
+		int trackX = listX + listW + 3;
+		if (!UiListViewport.scrollbarTrackContains(mouseX, mouseY, trackX, listY, listH, 5)) {
+			return false;
+		}
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(listY, listH, visibleRows, templates.size(), scrollRow, 18);
+		if (thumb == null) {
+			return false;
+		}
+		if (mouseY >= thumb.y() && mouseY <= thumb.y() + thumb.height()) {
+			scrollbarGrabOffset = mouseY - thumb.y();
+		} else {
+			scrollbarGrabOffset = thumb.height() / 2.0;
+			scrollbarDragTo(mouseY);
+		}
+		draggingScrollbar = true;
+		return true;
+	}
+
+	private void scrollbarDragTo(double mouseY) {
+		scrollRow = UiListViewport.scrollRowForScrollbarClick(mouseY, scrollbarGrabOffset, listY, listH, visibleRows, templates.size(), 18);
 	}
 
 	private void applySelected() {

@@ -39,7 +39,7 @@ final class WaypointListDetailsStateController {
 		}
 		int bottom = screen.nameField.getY() + screen.nameField.getHeight() + 12;
 		if ((folderEditorActive(screen) || screen.commonBulkFieldsEditorActive()) && screen.colorEyedropperButton != null && screen.colorEyedropperButton.visible) {
-			bottom = Math.max(bottom, screen.hsvSquareY + WaypointListColorPickerController.colorSwatchSize(screen) + 12);
+			bottom = Math.max(bottom, screen.hsvSquareY + WaypointListColorPickerController.colorSwatchSize(screen) + 20);
 		}
 		return bottom;
 	}

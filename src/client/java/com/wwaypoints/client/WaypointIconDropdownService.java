@@ -52,6 +52,23 @@ public final class WaypointIconDropdownService {
 		return iconId;
 	}
 
+	public static String iconIdAfterSourceChange(
+		IconElement.Source previousSource,
+		IconElement.Source nextSource,
+		String currentIconId,
+		String defaultBlockIconId,
+		Predicate<String> defaultIconPredicate
+	) {
+		if (nextSource != IconElement.Source.BLOCK) {
+			return currentIconId;
+		}
+		boolean wasBlock = previousSource == IconElement.Source.BLOCK;
+		boolean defaultIcon = currentIconId == null
+			|| currentIconId.isBlank()
+			|| (defaultIconPredicate != null && defaultIconPredicate.test(currentIconId));
+		return (!wasBlock || defaultIcon) ? defaultBlockIconId : currentIconId;
+	}
+
 	public static String resolveBlockDropdownIconId(
 		String iconId,
 		String multipleDropdownId,

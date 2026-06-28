@@ -8,7 +8,9 @@ final class WaypointDetailsScrollLayout {
 
 	static Result layout(Context c) {
 		if (c == null || c.detailsScrollState == null || c.detailsScrollState.isEmpty()) {
-			return c != null ? new Result(c.hsvSquareX, c.hsvSquareY, c.detailsScrollContentHeight, c.detailsScroll) : new Result(0, 0, 0, 0.0);
+			return c != null
+				? new Result(c.hsvSquareX, c.hsvSquareY, c.detailsScrollContentHeight, c.detailsScroll, CompactAdvancedBounds.EMPTY)
+				: new Result(0, 0, 0, 0.0, CompactAdvancedBounds.EMPTY);
 		}
 		DetailsLayoutMetrics metrics = DetailsLayoutMetrics.from(
 			c.detailsScrollLeft,
@@ -20,11 +22,13 @@ final class WaypointDetailsScrollLayout {
 			c.folderEditor
 		);
 		DetailsLayoutCursor cursor = DetailsLayoutCursor.startAt(c.detailsScrollTop);
+		boolean compactAdvancedPanel = compactAdvancedPanelRows(metrics, c);
+		boolean pinAdvancedPanel = !compactAdvancedPanel && c.largeLayout && c.advancedPanelTop < c.detailsScrollBottom;
 		int hsvSquareX = c.hsvSquareX;
 		int hsvSquareY = c.hsvSquareY;
 		if (metrics.folderLikeColorEditor && c.colorEyedropperButton != null && c.detailsScrollState.desiredVisible(c.colorEyedropperButton)) {
 			hsvSquareX = c.nameField != null ? c.nameField.getX() : c.detailsLeft + 10;
-			hsvSquareY = c.nameField != null ? c.nameField.getY() + c.nameField.getHeight() + Math.max(10, metrics.gap + 4) : c.detailsTop + 42;
+			hsvSquareY = c.nameField != null ? c.nameField.getY() + c.nameField.getHeight() + Math.max(18, metrics.gap + 14) : c.detailsTop + 42;
 			cursor.colorRowPlaced = true;
 		}
 		for (AbstractWidget widget : c.detailsScrollState.widgets()) {
@@ -44,6 +48,9 @@ final class WaypointDetailsScrollLayout {
 			if (widget == c.settingsGroupSpacer) {
 				continue;
 			}
+			if (compactAdvancedPanel && isAdvancedWidget(widget, c)) {
+				continue;
+			}
 			if (metrics.folderLikeColorEditor && widget != c.lockedToggleRow) {
 				if (widget == c.groupCollapseDistanceSlider || widget == c.openClumpToggleButton || widget == c.deleteOnArrivalToggleButton || widget == c.propertiesHeaderWidget) {
 					continue;
@@ -53,7 +60,7 @@ final class WaypointDetailsScrollLayout {
 			hsvSquareX = special.hsvSquareX();
 			hsvSquareY = special.hsvSquareY();
 			if (!special.handled()) {
-				layoutGenericDetailsWidget(widget, metrics, cursor, c);
+				layoutGenericDetailsWidget(widget, metrics, cursor, c, pinAdvancedPanel);
 			}
 		}
 		if (c.labelCustomizeButton != null && c.detailsScrollState.desiredVisible(c.labelCustomizeButton)) {
@@ -61,16 +68,36 @@ final class WaypointDetailsScrollLayout {
 				? c.detailsScrollState.baseYOr(c.labelPresetDropdown, c.detailsScrollTop + 30)
 				: c.detailsScrollTop + 30;
 			int editorY = metrics.labelCustomizeY(c.detailsScrollTop, presetDropdownY, c.propertiesPanelTop, c.labelCustomizeButton.getHeight());
-			c.labelCustomizeButton.setX(metrics.labelCustomizeX());
-			c.labelCustomizeButton.setWidth(metrics.labelCustomizeWidth());
+			if (largeInlineLabelEditor(c)) {
+				editorY = c.detailsScrollState.baseYOr(c.managePresetsButton, presetDropdownY) + c.managePresetsButton.getHeight() + Math.max(6, metrics.gap);
+				c.labelCustomizeButton.setX(c.managePresetsButton.getX());
+				c.labelCustomizeButton.setWidth(c.managePresetsButton.getWidth());
+			} else {
+				if (c.largeLayout && !c.wideEditor) {
+					editorY -= 14;
+				}
+				c.labelCustomizeButton.setX(metrics.labelCustomizeX());
+				c.labelCustomizeButton.setWidth(metrics.labelCustomizeWidth());
+			}
 			c.detailsScrollState.putBaseY(c.labelCustomizeButton, editorY);
 			cursor.advanceAfterLabelCustomize(c.wideEditor, editorY, c.labelCustomizeButton.getHeight(), metrics.gap);
 		}
 		int yEnd = Math.max(cursor.blockY, cursor.labelY);
-		int contentHeight = Math.max(0, yEnd - metrics.gap - c.detailsScrollTop);
+		int contentHeight = Math.max(0, yEnd - metrics.gap - c.detailsScrollTop + 6);
 		double scroll = WaypointListViewportModel.clampDetailsScroll(c.detailsScroll, contentHeight, c.detailsScrollTop, c.detailsScrollBottom);
+		CompactAdvancedBounds compactBounds = CompactAdvancedBounds.EMPTY;
+		if (compactAdvancedPanel) {
+			compactBounds = compactAdvancedBounds(metrics, c, yEnd, scroll);
+			layoutCompactAdvancedPanelRows(metrics, c, compactBounds, scroll);
+		}
 		c.detailsScrollState.applyScrollPositions(scroll, c.detailsScrollTop, c.detailsScrollBottom);
-		return new Result(hsvSquareX, hsvSquareY, contentHeight, scroll);
+		if (compactAdvancedPanel) {
+			applyCompactAdvancedPositions(c, compactBounds);
+		} else if (pinAdvancedPanel) {
+			applyPinnedAdvancedPositions(c);
+		}
+		int visualHsvSquareY = (int)Math.round(hsvSquareY - scroll);
+		return new Result(hsvSquareX, visualHsvSquareY, contentHeight, scroll, compactBounds);
 	}
 
 	private static SpecialResult layoutSpecialDetailsWidget(
@@ -85,7 +112,7 @@ final class WaypointDetailsScrollLayout {
 			layoutDetailsCaption(widget, metrics, cursor, c);
 			if (!cursor.colorRowPlaced && c.hsvSquareSize > 0) {
 				hsvSquareX = metrics.labelX + 14;
-				hsvSquareY = cursor.takeColorRowY(c.colorSwatchSize, metrics.gap);
+				hsvSquareY = cursor.takeColorRowY(c.colorSwatchSize, metrics.gap, compactAdvancedPanelRows(metrics, c) ? 10 : 14);
 			}
 			return new SpecialResult(true, hsvSquareX, hsvSquareY);
 		}
@@ -97,7 +124,7 @@ final class WaypointDetailsScrollLayout {
 			&& c.detailsScrollState.desiredVisible(c.colorEyedropperButton)
 			&& c.hsvSquareSize > 0) {
 			hsvSquareX = metrics.labelX + metrics.rowInset;
-			hsvSquareY = cursor.takeColorRowY(c.colorSwatchSize, metrics.gap);
+			hsvSquareY = cursor.takeColorRowY(c.colorSwatchSize, metrics.gap, compactAdvancedPanelRows(metrics, c) ? 10 : 14);
 		}
 		if (widget == c.presetCaptionWidget || widget == c.iconTypeCaptionWidget || widget == c.blockIconCaptionWidget) {
 			layoutDetailsCaption(widget, metrics, cursor, c);
@@ -107,6 +134,9 @@ final class WaypointDetailsScrollLayout {
 			return new SpecialResult(true, hsvSquareX, hsvSquareY);
 		}
 		if (widget == c.labelCustomizeButton) {
+			return new SpecialResult(true, hsvSquareX, hsvSquareY);
+		}
+		if (widget == c.managePresetsButton && c.labelPresetDropdown != null && isDesiredVisible(c, c.labelPresetDropdown)) {
 			return new SpecialResult(true, hsvSquareX, hsvSquareY);
 		}
 		if (widget == c.labelHeaderWidget && c.labelToggleRow != null && isDesiredVisible(c, c.labelToggleRow)) {
@@ -158,7 +188,7 @@ final class WaypointDetailsScrollLayout {
 	private static void layoutDetailsCaption(AbstractWidget widget, DetailsLayoutMetrics metrics, DetailsLayoutCursor cursor, Context c) {
 		widget.setX(metrics.captionX());
 		widget.setWidth(metrics.captionWidth());
-		c.detailsScrollState.putBaseY(widget, cursor.takeLabelY(widget.getHeight(), 5));
+		c.detailsScrollState.putBaseY(widget, cursor.takeLabelY(widget.getHeight(), compactAdvancedPanelRows(metrics, c) ? 3 : 5));
 	}
 
 	private static boolean visibleBlockOrCustomIconDropdown(Context c) {
@@ -189,7 +219,7 @@ final class WaypointDetailsScrollLayout {
 		c.detailsScrollState.putBaseY(button, y);
 	}
 
-	private static void layoutGenericDetailsWidget(AbstractWidget widget, DetailsLayoutMetrics metrics, DetailsLayoutCursor cursor, Context c) {
+	private static void layoutGenericDetailsWidget(AbstractWidget widget, DetailsLayoutMetrics metrics, DetailsLayoutCursor cursor, Context c, boolean pinAdvancedPanel) {
 		DetailsColumn column = c.detailsScrollState.column(widget);
 		if (column == DetailsColumn.BLOCK) {
 			widget.setX(metrics.blockX);
@@ -198,7 +228,7 @@ final class WaypointDetailsScrollLayout {
 			return;
 		}
 		if (column == DetailsColumn.FULL) {
-			layoutFullWidthDetailsWidget(widget, metrics, cursor, c);
+			layoutFullWidthDetailsWidget(widget, metrics, cursor, c, pinAdvancedPanel);
 			return;
 		}
 		widget.setX(metrics.labelX);
@@ -206,7 +236,7 @@ final class WaypointDetailsScrollLayout {
 		c.detailsScrollState.putBaseY(widget, cursor.takeLabelY(widget.getHeight(), metrics.gap));
 	}
 
-	private static void layoutFullWidthDetailsWidget(AbstractWidget widget, DetailsLayoutMetrics metrics, DetailsLayoutCursor cursor, Context c) {
+	private static void layoutFullWidthDetailsWidget(AbstractWidget widget, DetailsLayoutMetrics metrics, DetailsLayoutCursor cursor, Context c, boolean pinAdvancedPanel) {
 		int y = Math.max(cursor.blockY, cursor.labelY);
 		int rowX = metrics.fullRowX();
 		int rowW = metrics.fullRowWidth();
@@ -215,6 +245,7 @@ final class WaypointDetailsScrollLayout {
 		if (widget == c.openClumpToggleButton) {
 			y = metrics.advancedRowY(c.advancedPanelTop);
 		} else if (widget == c.groupCollapseDistanceSlider) {
+			setGroupCollapseDistanceEmbedded(c, true);
 			y = metrics.advancedRowY(c.advancedPanelTop);
 			int labelSpace = metrics.fullRowLabelSpace();
 			widget.setX(rowX + labelSpace);
@@ -223,10 +254,301 @@ final class WaypointDetailsScrollLayout {
 			y = lockedToggleRowY(metrics, c);
 		}
 		c.detailsScrollState.putBaseY(widget, y);
+		if (pinAdvancedPanel && isAdvancedWidget(widget, c)) {
+			return;
+		}
 		cursor.advanceBothFrom(y, widget.getHeight(), metrics.gap);
 	}
 
+	private static void applyPinnedAdvancedPositions(Context c) {
+		applyPinnedAdvancedPosition(c, c.openClumpToggleButton);
+		applyPinnedAdvancedPosition(c, c.groupCollapseDistanceSlider);
+		applyPinnedAdvancedPosition(c, c.lockedToggleRow);
+	}
+
+	private static void applyPinnedAdvancedPosition(Context c, AbstractWidget widget) {
+		if (widget == null) {
+			return;
+		}
+		Integer base = c.detailsScrollState.baseY(widget);
+		if (base == null) {
+			return;
+		}
+		widget.setY(base);
+		boolean inAdvancedViewport = base + widget.getHeight() >= c.advancedPanelTop && base <= c.detailsScrollBottom;
+		widget.visible = c.detailsScrollState.desiredVisible(widget) && inAdvancedViewport;
+		widget.active = c.detailsScrollState.desiredActive(widget) && inAdvancedViewport;
+	}
+
+	private static boolean isAdvancedWidget(AbstractWidget widget, Context c) {
+		return widget == c.openClumpToggleButton || widget == c.groupCollapseDistanceSlider || widget == c.lockedToggleRow;
+	}
+
+	private static boolean compactAdvancedPanelRows(DetailsLayoutMetrics metrics, Context c) {
+		return c.largeLayout && !metrics.folderLikeColorEditor;
+	}
+
+	private static boolean largeInlineLabelEditor(Context c) {
+		return c.largeLayout
+			&& !c.wideEditor
+			&& c.managePresetsButton != null
+			&& c.detailsScrollState.desiredVisible(c.managePresetsButton);
+	}
+
+	private static CompactAdvancedBounds compactAdvancedBounds(DetailsLayoutMetrics metrics, Context c, int contentBottom, double scroll) {
+		int x = c.detailsScrollLeft;
+		int fallbackRight = c.detailsScrollLeft + Math.max(0, c.detailsScrollWidth);
+		int footerGap = Math.max(10, metrics.gap);
+		int right = fallbackRight;
+		int baseY = Math.max(c.detailsScrollTop, (int)Math.round(contentBottom - scroll));
+		int footerBottom = c.footerActionTop > baseY ? c.footerActionTop - footerGap : c.detailsScrollBottom;
+		int bottom = Math.max(c.detailsScrollBottom, footerBottom);
+		int clearanceTop = Math.max(
+			compactAdvancedOpenLabelClearanceTop(metrics, c, scroll),
+			compactAdvancedNormalContentClearanceTop(metrics, c, scroll)
+		);
+		int desiredY = Math.max(baseY + compactAdvancedTopGap(metrics, c), clearanceTop);
+		int minHeight = compactAdvancedMinHeight(metrics, c);
+		int minHeightY = Math.max(c.detailsScrollTop, bottom - minHeight);
+		int y = Math.min(desiredY, minHeightY);
+		y = Math.max(y, clearanceTop);
+		int width = Math.max(0, right - x);
+		int height = Math.max(0, bottom - y);
+		if (width <= 0 || height <= 0) {
+			return CompactAdvancedBounds.EMPTY;
+		}
+		return new CompactAdvancedBounds(x, y, width, height);
+	}
+
+	private static int compactAdvancedTopGap(DetailsLayoutMetrics metrics, Context c) {
+		if (c.groupAdvancedActive) {
+			return Math.max(24, metrics.gap + 20);
+		}
+		return Math.max(40, metrics.gap + 34);
+	}
+
+	private static int compactAdvancedOpenLabelClearanceTop(DetailsLayoutMetrics metrics, Context c, double scroll) {
+		if (c.groupAdvancedActive || c.labelCustomizeButton == null || !c.detailsScrollState.desiredVisible(c.labelCustomizeButton)) {
+			return Integer.MIN_VALUE;
+		}
+		Integer baseY = c.detailsScrollState.baseY(c.labelCustomizeButton);
+		if (baseY == null) {
+			return Integer.MIN_VALUE;
+		}
+		int buttonBottom = (int)Math.round(baseY - scroll) + c.labelCustomizeButton.getHeight();
+		return buttonBottom + compactAdvancedOpenLabelPadding(metrics);
+	}
+
+	private static int compactAdvancedOpenLabelPadding(DetailsLayoutMetrics metrics) {
+		return Math.max(24, metrics.gap + 18);
+	}
+
+	private static int compactAdvancedNormalContentClearanceTop(DetailsLayoutMetrics metrics, Context c, double scroll) {
+		int bottom = Integer.MIN_VALUE;
+		for (AbstractWidget widget : c.detailsScrollState.widgets()) {
+			if (widget == null || isAdvancedWidget(widget, c) || !c.detailsScrollState.desiredVisible(widget)) {
+				continue;
+			}
+			Integer baseY = c.detailsScrollState.baseY(widget);
+			if (baseY == null) {
+				continue;
+			}
+			bottom = Math.max(bottom, (int)Math.round(baseY - scroll) + widget.getHeight());
+		}
+		bottom = Math.max(bottom, compactAdvancedOpacityRowsBottom(c, scroll));
+		return bottom == Integer.MIN_VALUE ? Integer.MIN_VALUE : bottom + compactAdvancedContentPadding(metrics);
+	}
+
+	private static int compactAdvancedOpacityRowsBottom(Context c, double scroll) {
+		if (c.throughWallsRow == null || !c.detailsScrollState.desiredVisible(c.throughWallsRow)) {
+			return Integer.MIN_VALUE;
+		}
+		Integer baseY = c.detailsScrollState.baseY(c.throughWallsRow);
+		if (baseY == null) {
+			return Integer.MIN_VALUE;
+		}
+		int rowW = Math.max(0, c.throughWallsRow.getWidth());
+		boolean tight = rowW < 260;
+		int startY = (int)Math.round(baseY - scroll) + c.throughWallsRow.getHeight() + (tight ? 22 : 34);
+		int rowSpacing = tight ? 44 : 54;
+		return startY + rowSpacing + 36;
+	}
+
+	private static int compactAdvancedContentPadding(DetailsLayoutMetrics metrics) {
+		return Math.max(10, metrics.gap + 8);
+	}
+
+	private static int compactAdvancedMinHeight(DetailsLayoutMetrics metrics, Context c) {
+		if (compactAdvancedRowCount(c) <= 0) {
+			return 42;
+		}
+		return 6 + 20 + compactAdvancedRowHeight(c) + Math.max(10, metrics.gap);
+	}
+
+	private static void layoutCompactAdvancedPanelRows(DetailsLayoutMetrics metrics, Context c, CompactAdvancedBounds bounds, double scroll) {
+		int count = compactAdvancedRowCount(c);
+		if (count <= 0 || bounds.isEmpty()) {
+			setGroupCollapseDistanceEmbedded(c, true);
+			return;
+		}
+		int rowH = compactAdvancedRowHeight(c);
+		int rowY = compactAdvancedRowY(bounds, rowH);
+		layoutOpenLabelEditorAboveCompactAdvanced(metrics, c, bounds, scroll);
+		if (c.groupAdvancedActive && c.groupCollapseDistanceSlider != null) {
+			layoutCompactGroupAdvancedRows(metrics, c, bounds, rowY);
+			return;
+		}
+		int rowGap = Math.max(8, metrics.gap + 4);
+		int rowX = bounds.x() + metrics.rowInset;
+		int rowRight = bounds.right() - metrics.rowInset;
+		int rowW = Math.max(60, (rowRight - rowX - rowGap * (count - 1)) / count);
+		int x = rowX;
+		x = layoutCompactAdvancedRow(c.openClumpToggleButton, c, x, rowW, rowY, rowGap);
+		x = layoutCompactAdvancedRow(c.groupCollapseDistanceSlider, c, x, rowW, rowY, rowGap);
+		layoutCompactAdvancedRow(c.lockedToggleRow, c, x, rowW, rowY, rowGap);
+	}
+
+	private static void layoutCompactGroupAdvancedRows(DetailsLayoutMetrics metrics, Context c, CompactAdvancedBounds bounds, int rowY) {
+		int rowGap = Math.max(10, metrics.gap + 4);
+		int rowX = bounds.x() + metrics.rowInset;
+		int rowRight = bounds.right() - metrics.rowInset;
+		int availableW = Math.max(0, rowRight - rowX);
+		int lockedW = c.lockedAdvancedActive && c.lockedToggleRow != null ? Math.min(190, Math.max(170, availableW / 5)) : 0;
+		int collapseRight = rowRight - (lockedW > 0 ? lockedW + rowGap : 0);
+		int labelSpace = 150;
+		if (availableW > 0) {
+			labelSpace = Math.min(labelSpace, Math.max(120, availableW - lockedW - rowGap - 80));
+		}
+		setGroupCollapseDistanceEmbedded(c, true);
+		c.groupCollapseDistanceSlider.setX(rowX + labelSpace);
+		c.groupCollapseDistanceSlider.setWidth(Math.max(80, collapseRight - c.groupCollapseDistanceSlider.getX()));
+		c.detailsScrollState.putBaseY(c.groupCollapseDistanceSlider, rowY);
+		if (lockedW > 0) {
+			c.lockedToggleRow.setX(rowRight - lockedW);
+			c.lockedToggleRow.setWidth(lockedW);
+			c.detailsScrollState.putBaseY(c.lockedToggleRow, rowY);
+		}
+	}
+
+	private static void layoutOpenLabelEditorAboveCompactAdvanced(DetailsLayoutMetrics metrics, Context c, CompactAdvancedBounds bounds, double scroll) {
+		if (c.groupAdvancedActive || c.labelCustomizeButton == null || !c.detailsScrollState.desiredVisible(c.labelCustomizeButton)) {
+			return;
+		}
+		Integer baseY = c.detailsScrollState.baseY(c.labelCustomizeButton);
+		if (baseY == null) {
+			return;
+		}
+		int maxY = (int)Math.round(bounds.y() + scroll) - compactAdvancedOpenLabelPadding(metrics) - c.labelCustomizeButton.getHeight();
+		if (baseY > maxY) {
+			c.detailsScrollState.putBaseY(c.labelCustomizeButton, Math.max(c.detailsScrollTop, maxY));
+		}
+	}
+
+	private static int compactAdvancedRowY(CompactAdvancedBounds bounds, int rowH) {
+		int panelH = bounds.height();
+		if (panelH <= rowH + 8) {
+			return bounds.y() + Math.max(0, (panelH - rowH) / 2);
+		}
+		int rowY = bounds.y() + Math.min(30, Math.max(18, (panelH - rowH) / 2 + 12));
+		return Math.max(bounds.y() + 12, Math.min(rowY, bounds.bottom() - 6 - rowH));
+	}
+
+	private static int compactAdvancedRowCount(Context c) {
+		int count = 0;
+		for (AbstractWidget widget : new AbstractWidget[] { c.openClumpToggleButton, c.groupCollapseDistanceSlider, c.lockedToggleRow }) {
+			if (widget != null && compactAdvancedWidgetVisible(c, widget)) {
+				count++;
+			}
+		}
+		return count;
+	}
+
+	private static int compactAdvancedRowHeight(Context c) {
+		int rowH = 20;
+		for (AbstractWidget widget : new AbstractWidget[] { c.openClumpToggleButton, c.groupCollapseDistanceSlider, c.lockedToggleRow }) {
+			if (widget != null && compactAdvancedWidgetVisible(c, widget)) {
+				rowH = Math.max(rowH, widget.getHeight());
+			}
+		}
+		return rowH;
+	}
+
+	private static int layoutCompactAdvancedRow(AbstractWidget widget, Context c, int x, int rowW, int y, int rowGap) {
+		if (widget == null || !compactAdvancedWidgetVisible(c, widget)) {
+			return x;
+		}
+		if (widget == c.groupCollapseDistanceSlider) {
+			setGroupCollapseDistanceEmbedded(c, false);
+		}
+		widget.setX(x);
+		widget.setWidth(rowW);
+		c.detailsScrollState.putBaseY(widget, y);
+		return x + rowW + rowGap;
+	}
+
+	private static void applyCompactAdvancedPositions(Context c, CompactAdvancedBounds bounds) {
+		applyCompactAdvancedPosition(c, c.openClumpToggleButton, bounds);
+		applyCompactAdvancedPosition(c, c.groupCollapseDistanceSlider, bounds);
+		applyCompactAdvancedPosition(c, c.lockedToggleRow, bounds);
+	}
+
+	private static void applyCompactAdvancedPosition(Context c, AbstractWidget widget, CompactAdvancedBounds bounds) {
+		if (widget == null) {
+			return;
+		}
+		if (bounds.isEmpty()) {
+			widget.visible = false;
+			widget.active = false;
+			return;
+		}
+		Integer base = c.detailsScrollState.baseY(widget);
+		if (base == null) {
+			widget.visible = false;
+			widget.active = false;
+			return;
+		}
+		widget.setY(base);
+		boolean inViewport = base + widget.getHeight() >= bounds.y() && base <= bounds.bottom();
+		widget.visible = compactAdvancedWidgetVisible(c, widget) && inViewport;
+		widget.active = compactAdvancedWidgetActive(c, widget) && inViewport;
+	}
+
+	private static boolean compactAdvancedWidgetVisible(Context c, AbstractWidget widget) {
+		if (widget == c.openClumpToggleButton) {
+			return c.clumpAdvancedActive;
+		}
+		if (widget == c.groupCollapseDistanceSlider) {
+			return c.groupAdvancedActive;
+		}
+		if (widget == c.lockedToggleRow) {
+			return c.lockedAdvancedActive;
+		}
+		return isDesiredVisible(c, widget);
+	}
+
+	private static boolean compactAdvancedWidgetActive(Context c, AbstractWidget widget) {
+		if (widget == c.openClumpToggleButton) {
+			return c.clumpAdvancedActive && !c.advancedSelectionLocked;
+		}
+		if (widget == c.groupCollapseDistanceSlider) {
+			return c.groupAdvancedActive && !c.advancedSelectionLocked;
+		}
+		if (widget == c.lockedToggleRow) {
+			return c.lockedAdvancedActive;
+		}
+		return c.detailsScrollState.desiredActive(widget);
+	}
+
+	private static void setGroupCollapseDistanceEmbedded(Context c, boolean embeddedRow) {
+		if (c.groupCollapseDistanceSlider instanceof WaypointRangedFloatSlider slider) {
+			slider.setEmbeddedRow(embeddedRow);
+		}
+	}
+
 	private static int lockedToggleRowY(DetailsLayoutMetrics metrics, Context c) {
+		if (c.folderEditor || c.commonBulkEditor) {
+			return c.advancedPanelTop + 26;
+		}
 		int y = metrics.advancedRowY(c.advancedPanelTop);
 		if (c.openClumpToggleButton != null && isDesiredVisible(c, c.openClumpToggleButton)) {
 			y += c.openClumpToggleButton.getHeight() + Math.max(6, metrics.gap);
@@ -248,6 +570,8 @@ final class WaypointDetailsScrollLayout {
 		int detailsTop;
 		int propertiesPanelTop;
 		int advancedPanelTop;
+		int footerActionLeft;
+		int footerActionTop;
 		int hsvSquareX;
 		int hsvSquareY;
 		int hsvSquareSize;
@@ -257,6 +581,11 @@ final class WaypointDetailsScrollLayout {
 		boolean wideEditor;
 		boolean commonBulkEditor;
 		boolean folderEditor;
+		boolean largeLayout;
+		boolean lockedAdvancedActive;
+		boolean clumpAdvancedActive;
+		boolean groupAdvancedActive;
+		boolean advancedSelectionLocked;
 		AbstractWidget nameField;
 		AbstractWidget colorEyedropperButton;
 		AbstractWidget managePresetsButton;
@@ -270,6 +599,7 @@ final class WaypointDetailsScrollLayout {
 		AbstractWidget openClumpToggleButton;
 		AbstractWidget deleteOnArrivalToggleButton;
 		AbstractWidget propertiesHeaderWidget;
+		AbstractWidget throughWallsRow;
 		AbstractWidget colorCaptionWidget;
 		AbstractWidget presetCaptionWidget;
 		AbstractWidget iconTypeCaptionWidget;
@@ -283,7 +613,23 @@ final class WaypointDetailsScrollLayout {
 		AbstractWidget lockedToggleRow;
 	}
 
-	record Result(int hsvSquareX, int hsvSquareY, int detailsScrollContentHeight, double detailsScroll) {
+	record Result(int hsvSquareX, int hsvSquareY, int detailsScrollContentHeight, double detailsScroll, CompactAdvancedBounds compactAdvancedBounds) {
+	}
+
+	record CompactAdvancedBounds(int x, int y, int width, int height) {
+		static final CompactAdvancedBounds EMPTY = new CompactAdvancedBounds(0, 0, 0, 0);
+
+		int right() {
+			return this.x + this.width;
+		}
+
+		int bottom() {
+			return this.y + this.height;
+		}
+
+		boolean isEmpty() {
+			return this.width <= 0 || this.height <= 0;
+		}
 	}
 
 	private record SpecialResult(boolean handled, int hsvSquareX, int hsvSquareY) {

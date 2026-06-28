@@ -33,6 +33,9 @@ final class WaypointListMouseDragHandler {
 		deltaX = deltaX / renderScaleX;
 		deltaY = deltaY / renderScaleY;
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			if (WaypointListScrollbarInput.mouseDragged(screen, event)) {
+				return true;
+			}
 			boolean allowDetailsEditing = (screen.multiSelectedIds.size() <= 1 || screen.isBulkEditActive()) && !screen.isCurrentEditLocked();
 			if (allowDetailsEditing) {
 				if (screen.outlineOpacityHeaderDrag) {
@@ -112,6 +115,9 @@ final class WaypointListMouseDragHandler {
 			return false;
 		}
 		event = WaypointListScaleAnimation.scaleMouseEvent(screen, event);
+		if (WaypointListScrollbarInput.mouseReleased(screen, event)) {
+			return true;
+		}
 		if (screen.finishDetailsDrag(event)) {
 			return true;
 		}

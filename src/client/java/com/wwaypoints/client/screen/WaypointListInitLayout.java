@@ -7,6 +7,10 @@ final class WaypointListInitLayout {
 	}
 
 	static Frame frame(int width, int height, float uiScale) {
+		return frame(width, height, uiScale, false);
+	}
+
+	static Frame frame(int width, int height, float uiScale, boolean largeUiScale) {
 		int listRowHeight = UiScale.s(WaypointListScreen.LIST_ROW_HEIGHT, uiScale, 14);
 		int listRowGap = UiScale.s(WaypointListScreen.LIST_ROW_GAP, uiScale, 2);
 		int listSpacing = listRowHeight + listRowGap;
@@ -20,17 +24,25 @@ final class WaypointListInitLayout {
 		int windowMargin = Math.max(8, Math.min(24, minDim / 18));
 		int windowWidth = Math.min(width - windowMargin * 2, 920);
 		int windowHeight = Math.min(height - windowMargin * 2, 560);
+		boolean largeCompact = largeUiScale && (windowWidth < 760 || windowHeight < 430);
+		if (largeCompact) {
+			windowMargin = Math.max(6, Math.min(10, minDim / 36));
+			windowWidth = Math.min(width - windowMargin * 2, 920);
+			windowHeight = Math.min(height - windowMargin * 2, 560);
+		}
 		int windowLeft = (width - windowWidth) / 2;
 		int windowTop = (height - windowHeight) / 2;
 
-		boolean compact = windowHeight < 420 || windowWidth < 720;
-		int panelPadding = UiScale.s(compact ? 12 : 16, uiScale, 8);
+		boolean compact = largeCompact || windowHeight < 420 || windowWidth < 720;
+		int panelPadding = largeCompact ? UiScale.s(8, uiScale, 6) : UiScale.s(compact ? 12 : 16, uiScale, 8);
 		int headerHeight = UiScale.s(compact ? 16 : 18, uiScale, 12);
-		int headerGap = UiScale.s(compact ? 6 : 8, uiScale, 4);
-		int footerGap = UiScale.s(compact ? 6 : 8, uiScale, 4);
+		int headerGap = largeCompact ? UiScale.s(4, uiScale, 3) : UiScale.s(compact ? 6 : 8, uiScale, 4);
+		int footerGap = largeCompact ? UiScale.s(4, uiScale, 3) : UiScale.s(compact ? 6 : 8, uiScale, 4);
 
 		int listLeft = windowLeft + panelPadding;
-		int listWidth = Math.min(300, Math.max(260, (int)Math.round(windowWidth * 0.30)));
+		int listWidth = largeCompact
+			? Math.min(210, Math.max(160, (int)Math.round(windowWidth * 0.30)))
+			: Math.min(300, Math.max(260, (int)Math.round(windowWidth * 0.30)));
 		int detailsLeft = listLeft + listWidth + panelPadding;
 		int detailsWidth = windowLeft + windowWidth - panelPadding - detailsLeft;
 		int detailsTop = windowTop + panelPadding;
@@ -49,6 +61,7 @@ final class WaypointListInitLayout {
 			windowLeft,
 			windowTop,
 			compact,
+			largeCompact,
 			panelPadding,
 			headerHeight,
 			headerGap,
@@ -63,10 +76,10 @@ final class WaypointListInitLayout {
 
 	static Content content(Frame frame, float uiScale, int searchBoxY, int fontLineHeight) {
 		int sectionTitleY = Math.max(frame.windowTop() + UiScale.s(26, uiScale, 18), searchBoxY - UiScale.s(14, uiScale, 10));
-		int modeHintHeight = UiScale.s(frame.compact() ? 26 : 30, uiScale, 18);
+		int modeHintHeight = frame.largeCompact() ? UiScale.s(16, uiScale, 14) : UiScale.s(frame.compact() ? 26 : 30, uiScale, 18);
 		int modeHintY = frame.detailsTop() + frame.headerHeight() + 2;
-		int rowGap = UiScale.s(frame.compact() ? 4 : 6, uiScale, 3);
-		int listTop = searchBoxY + UiScale.s(28, uiScale, 20);
+		int rowGap = UiScale.s(frame.largeCompact() ? 4 : (frame.compact() ? 4 : 6), uiScale, 3);
+		int listTop = searchBoxY + UiScale.s(frame.largeCompact() ? 24 : 28, uiScale, 20);
 		int baseButtonHeight = UiScale.s(frame.compact() ? 18 : 20, uiScale, 14);
 		int listControlsHeight = baseButtonHeight + rowGap;
 		int availableListHeight = frame.windowTop() + frame.windowHeight()
@@ -77,13 +90,14 @@ final class WaypointListInitLayout {
 			- listTop;
 		int listHeight = Math.max(0, availableListHeight);
 		int fieldHeight = UiScale.s(frame.compact() ? 18 : 20, uiScale, 14);
-		int detailsCardPad = UiScale.s(frame.compact() ? 10 : 12, uiScale, 8);
+		int detailsCardPad = UiScale.s(frame.largeCompact() ? 8 : (frame.compact() ? 10 : 12), uiScale, 8);
 		int detailsCardTop = frame.detailsTop() + frame.headerHeight() + frame.headerGap() + modeHintHeight - UiScale.s(4, uiScale, 2);
 		int firstFieldY = detailsCardTop + detailsCardPad + fontLineHeight + UiScale.s(5, uiScale, 3);
 		int copyButtonWidth = UiScale.s(112, uiScale, 88);
 		int preferredPicker = frame.compact() ? 76 : 88;
 		int cardPad = UiScale.s(12, uiScale, 8);
-		int closeY = frame.windowTop() + frame.windowHeight() - 30;
+		int footerBottomMargin = frame.largeCompact() ? 24 : 30;
+		int closeY = frame.windowTop() + frame.windowHeight() - footerBottomMargin;
 		int createY = closeY - rowGap - baseButtonHeight;
 		int deleteY = createY - rowGap - baseButtonHeight;
 		return new Content(
@@ -108,6 +122,90 @@ final class WaypointListInitLayout {
 		);
 	}
 
+	static int detailsScrollBottom(Frame frame, Content content) {
+		if (frame.largeCompact()) {
+			return content.createY() - content.rowGap();
+		}
+		return content.deleteY() - content.rowGap();
+	}
+
+	static TopFields topFields(Frame frame, Content content, int copyLabelWidth) {
+		int pad = content.detailsCardPad();
+		int detailsLeft = frame.detailsLeft();
+		int detailsWidth = frame.detailsWidth();
+		int fieldHeight = content.fieldHeight();
+		int nameX = detailsLeft + pad;
+		int innerW = Math.max(40, detailsWidth - pad * 2);
+		if (frame.largeCompact()) {
+			int gap = innerW < 280 ? 5 : 6;
+			int copyW = Math.max(fieldHeight, content.baseButtonHeight());
+			int minCoordW = innerW < 280 ? 28 : 44;
+			int maxCoordW = 78;
+			int minNameW = innerW < 280 ? 72 : 128;
+			int availableForCoords = Math.max(0, innerW - minNameW - copyW - gap * 4);
+			int coordW = Math.min(maxCoordW, Math.max(1, availableForCoords / 3));
+			if (availableForCoords >= minCoordW * 3) {
+				coordW = Math.max(minCoordW, coordW);
+			}
+			int nameW = Math.max(40, innerW - copyW - coordW * 3 - gap * 4);
+			int xX = nameX + nameW + gap;
+			int yX = xX + coordW + gap;
+			int zX = yX + coordW + gap;
+			int maxCopyX = detailsLeft + detailsWidth - pad - copyW;
+			int copyX = Math.max(nameX, Math.min(maxCopyX, zX + coordW + gap));
+			int nextY = content.firstFieldY() + fieldHeight + pad + content.rowGap();
+			return new TopFields(
+				false,
+				nameX,
+				content.firstFieldY(),
+				nameW,
+				xX,
+				yX,
+				zX,
+				content.firstFieldY(),
+				coordW,
+				copyX,
+				copyW,
+				false,
+				nextY
+			);
+		}
+		int coordGap = 10;
+		int compactCopyBtnW = Math.max(fieldHeight, content.baseButtonHeight());
+		int fullCopyBtnW = Math.max(content.copyButtonWidth(), copyLabelWidth + 34);
+		int nameW = Math.max(180, (int)Math.round(detailsWidth * 0.36));
+		int minCoordW = 66;
+		int minLargeNameW = 168;
+		int copyBtnW = compactCopyBtnW;
+		if (!frame.compact()) {
+			int availableForName = detailsWidth - pad * 2 - coordGap * 4 - fullCopyBtnW - minCoordW * 3;
+			if (availableForName >= minLargeNameW) {
+				copyBtnW = fullCopyBtnW;
+				nameW = Math.min(nameW, availableForName);
+			}
+		}
+		int coordWidth = Math.max(66, Math.min(92, (detailsWidth - pad * 2 - nameW - copyBtnW - coordGap * 4) / 3));
+		int xX = nameX + nameW + coordGap;
+		int yX = xX + coordWidth + coordGap;
+		int zX = yX + coordWidth + coordGap;
+		int copyX = Math.min(zX + coordWidth + coordGap, detailsLeft + detailsWidth - pad - copyBtnW);
+		return new TopFields(
+			false,
+			nameX,
+			content.firstFieldY(),
+			nameW,
+			xX,
+			yX,
+			zX,
+			content.firstFieldY(),
+			coordWidth,
+			copyX,
+			copyBtnW,
+			copyBtnW > compactCopyBtnW,
+			content.firstFieldY() + fieldHeight + pad + content.rowGap()
+		);
+	}
+
 	record Frame(
 		int listRowHeight,
 		int listRowGap,
@@ -122,6 +220,7 @@ final class WaypointListInitLayout {
 		int windowLeft,
 		int windowTop,
 		boolean compact,
+		boolean largeCompact,
 		int panelPadding,
 		int headerHeight,
 		int headerGap,
@@ -153,6 +252,23 @@ final class WaypointListInitLayout {
 		int closeY,
 		int createY,
 		int deleteY
+	) {
+	}
+
+	record TopFields(
+		boolean stacked,
+		int nameX,
+		int nameY,
+		int nameW,
+		int xX,
+		int yX,
+		int zX,
+		int coordY,
+		int coordW,
+		int copyX,
+		int copyW,
+		boolean copyHasLabel,
+		int nextY
 	) {
 	}
 }

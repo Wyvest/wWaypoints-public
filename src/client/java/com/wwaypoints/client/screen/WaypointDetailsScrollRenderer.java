@@ -17,7 +17,6 @@ final class WaypointDetailsScrollRenderer {
 		int mouseX,
 		int mouseY,
 		float delta,
-		float screenScale,
 		Runnable beforeWidgets
 	) {
 		if (detailsScrollState.isEmpty() || detailsScrollWidth <= 0 || detailsScrollBottom <= detailsScrollTop) {
@@ -27,7 +26,7 @@ final class WaypointDetailsScrollRenderer {
 		int clipTop = detailsScrollTop;
 		int clipRight = detailsScrollLeft + Math.max(0, detailsScrollWidth);
 		int clipBottom = detailsScrollBottom;
-		guiGraphics.enableScissor(scFloor(clipLeft, screenScale), scFloor(clipTop, screenScale), scCeil(clipRight, screenScale), scCeil(clipBottom, screenScale));
+		guiGraphics.enableScissor(scFloor(clipLeft), scFloor(clipTop), scCeil(clipRight), scCeil(clipBottom));
 		if (beforeWidgets != null) {
 			beforeWidgets.run();
 		}
@@ -39,12 +38,14 @@ final class WaypointDetailsScrollRenderer {
 		guiGraphics.disableScissor();
 	}
 
-	private static int scFloor(int value, float screenScale) {
-		return (int)Math.floor(value * (double)screenScale);
+	private static int scFloor(int value) {
+		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
+		return value;
 	}
 
-	private static int scCeil(int value, float screenScale) {
-		return (int)Math.ceil(value * (double)screenScale);
+	private static int scCeil(int value) {
+		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
+		return value;
 	}
 }
 

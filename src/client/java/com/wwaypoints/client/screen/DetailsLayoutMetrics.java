@@ -33,13 +33,20 @@ final class DetailsLayoutMetrics {
 		int blockW = Math.max(120, detailsScrollWidth - labelW - colGap);
 		int gap = Math.max(0, settingsRowGap);
 		int rowInset = 14;
-		int rowGap = Math.max(12, gap + 4);
-		int labelActionButtonW = Math.min(132, Math.max(112, labelW / 4 + 8));
-		int blockBrowseButtonW = Math.min(92, Math.max(70, labelW / 4));
+		int rowInnerW = Math.max(0, labelW - rowInset * 2);
+		boolean narrowColumn = rowInnerW < 200;
+		int rowGap = narrowColumn ? Math.max(6, Math.min(10, gap + 4)) : Math.max(12, gap + 4);
+		int labelActionButtonW = narrowColumn
+			? Math.max(68, Math.min(96, Math.max(1, rowInnerW / 2)))
+			: Math.min(132, Math.max(112, labelW / 4 + 8));
+		int blockBrowseButtonW = narrowColumn
+			? Math.max(50, Math.min(70, Math.max(1, rowInnerW / 3)))
+			: Math.min(92, Math.max(70, labelW / 4));
 		int blockPreviewW = Math.max(18, Math.min(28, labelIconValueButtonHeight));
-		int rowRightPad = 14;
-		int commonDropdownW = Math.max(80, Math.min(
-			labelW - rowInset * 2,
+		int rowRightPad = narrowColumn ? 8 : 14;
+		int minDropdownW = narrowColumn ? 48 : 80;
+		int commonDropdownW = Math.max(minDropdownW, Math.min(
+			rowInnerW,
 			Math.min(
 				labelW - rowInset - labelActionButtonW - rowGap - rowRightPad,
 				labelW - rowInset - blockPreviewW - rowGap * 2 - blockBrowseButtonW - rowRightPad
@@ -122,7 +129,7 @@ final class DetailsLayoutMetrics {
 		if (this.wideEditor) {
 			return presetDropdownY;
 		}
-		return Math.max(detailsScrollTop + 24, propertiesPanelTop - buttonHeight - 20);
+		return Math.max(detailsScrollTop + 24, propertiesPanelTop - buttonHeight - 24);
 	}
 
 	DetailsLayoutMetrics(

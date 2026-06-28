@@ -22,6 +22,7 @@ final class SettingsScreenChromeRenderer {
 		for (GuiEventListener child : children) {
 			if (child instanceof AbstractWidget widget
 				&& widget != settingsSearchBox
+				&& !(widget instanceof HideWaypointCycleEditor)
 				&& !(widget instanceof AbstractSliderButton)
 				&& !(widget instanceof UiRangeSlider)
 				&& widget.visible
@@ -70,16 +71,18 @@ final class SettingsScreenChromeRenderer {
 		boolean pageUsesCards
 	) {
 		for (SettingsHeader header : headers) {
+			int headerX = panelLeft + 14;
+			int headerW = Math.max(1, panelRight - panelLeft - 28);
 			int yy = header.y - contentScroll;
 			if (yy >= contentTop && yy <= contentBottom) {
 				Component text = header.targetPage() != null
 					? Component.literal(header.text).withStyle(ChatFormatting.UNDERLINE)
 					: Component.literal(header.text);
-				guiGraphics.drawString(font, text, panelLeft + 14, yy, header.color(), false);
+				guiGraphics.drawString(font, text, headerX, yy, header.color(), false);
 				if (pageUsesCards) {
 					int sepY = yy + 11;
 					if (sepY >= contentTop && sepY <= contentBottom) {
-						guiGraphics.fill(panelLeft + 16, sepY, panelRight - 16, sepY + 1, 822083583);
+						guiGraphics.fill(headerX + 2, sepY, headerX + headerW - 2, sepY + 1, 822083583);
 					}
 				}
 			}

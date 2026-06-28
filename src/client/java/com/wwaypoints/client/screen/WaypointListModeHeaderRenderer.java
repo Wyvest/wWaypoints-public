@@ -39,7 +39,7 @@ final class WaypointListModeHeaderRenderer {
 		};
 	}
 
-	static void render(GuiGraphics guiGraphics, Font font, int detailsLeft, int detailsWidth, int modeHintY, int modeHintHeight, boolean createMode, String title, String helperText) {
+	static void render(GuiGraphics guiGraphics, Font font, int detailsLeft, int detailsWidth, int modeHintY, int modeHintHeight, boolean createMode, String title, String helperText, boolean titleOnly) {
 		int titleColor = createMode ? UiTheme.ACCENT : 0xFFC98A3D;
 		int subtitleColor = UiTheme.TEXT_SUBTLE;
 		int separatorColor = 0x35FFFFFF;
@@ -50,8 +50,10 @@ final class WaypointListModeHeaderRenderer {
 		int titleY = y + 3;
 		Component titleComponent = Component.literal(title).withStyle(net.minecraft.network.chat.Style.EMPTY.withBold(true));
 		guiGraphics.drawString(font, titleComponent, titleX, titleY, titleColor, false);
-		int subtitleY = titleY + font.lineHeight + 4;
-		guiGraphics.drawString(font, Component.literal(helperText), titleX, subtitleY, subtitleColor, false);
+		if (!titleOnly && helperText != null && !helperText.isBlank() && modeHintHeight >= font.lineHeight * 2 + 6) {
+			int subtitleY = titleY + font.lineHeight + 4;
+			guiGraphics.drawString(font, Component.literal(helperText), titleX, subtitleY, subtitleColor, false);
+		}
 		int sepY = y + modeHintHeight - 1;
 		guiGraphics.fill(x, sepY, x + detailsWidth, sepY + 1, separatorColor);
 	}

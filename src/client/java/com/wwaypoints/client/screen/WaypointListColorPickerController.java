@@ -23,7 +23,8 @@ final class WaypointListColorPickerController {
 			return false;
 		}
 		int size = WaypointListColorPickerController.colorSwatchSize(screen);
-		int gap = 5;
+		boolean wideEditor = WaypointListDetailsStateController.wideCollectionEditorActive(screen);
+		int gap = WaypointListColorPickerRenderer.swatchGap(wideEditor, largeUiScale(screen));
 		int y = screen.hsvSquareY;
 		for (int i = 0; i < WaypointListScreen.QUICK_COLOR_SWATCH_COUNT; i++) {
 			int x = screen.hsvSquareX + i * (size + gap);
@@ -184,7 +185,10 @@ final class WaypointListColorPickerController {
 			return;
 		}
 		int size = WaypointListColorPickerController.colorSwatchSize(screen);
-		int gap = 5;
+		boolean wideEditor = WaypointListDetailsStateController.wideCollectionEditorActive(screen);
+		boolean largeLayout = largeUiScale(screen);
+		int gap = WaypointListColorPickerRenderer.swatchGap(wideEditor, largeLayout);
+		int availableWidth = largeLayout ? colorSwatchAvailableWidth(screen, wideEditor) : 0;
 		WaypointListColorPickerRenderer.renderSwatches(
 			guiGraphics,
 			screen.colorEyedropperButton,
@@ -195,17 +199,56 @@ final class WaypointListColorPickerController {
 			WaypointListScreen.QUICK_COLOR_SWATCH_COUNT,
 			screen.currentColorRgb,
 			screen.isCurrentEditLocked(),
-			WaypointListDetailsStateController.wideCollectionEditorActive(screen),
+			wideEditor,
+			largeLayout,
+			availableWidth,
 			index -> quickColorSwatchRgb(screen, index)
 		);
 	}
 
 	static int colorSwatchSize(WaypointListScreen screen) {
+		boolean wideEditor = WaypointListDetailsStateController.wideCollectionEditorActive(screen);
+		boolean largeLayout = largeUiScale(screen);
+		if (largeLayout) {
+			return WaypointListColorPickerRenderer.swatchSizeForAvailable(
+				wideEditor,
+				colorSwatchAvailableWidth(screen, wideEditor),
+				true
+			);
+		}
+		DetailsLayoutMetrics metrics = detailsLayoutMetrics(screen, wideEditor);
 		return WaypointListColorPickerRenderer.swatchSize(
-			WaypointListDetailsStateController.wideCollectionEditorActive(screen),
+			wideEditor,
 			screen.detailsScrollWidth,
-			screen.labelHeaderWidget != null ? screen.labelHeaderWidget.getWidth() : 284
+			metrics.labelHeaderWidth(),
+			false
 		);
+	}
+
+	private static int colorSwatchAvailableWidth(WaypointListScreen screen, boolean wideEditor) {
+		return colorSwatchAvailableWidth(detailsLayoutMetrics(screen, wideEditor), wideEditor);
+	}
+
+	private static int colorSwatchAvailableWidth(DetailsLayoutMetrics metrics, boolean wideEditor) {
+		int rowX = wideEditor ? metrics.labelX + metrics.rowInset : metrics.labelX + 14;
+		int rowRight = metrics.labelX + metrics.labelHeaderWidth() - metrics.rowInset - 2;
+		return Math.max(0, rowRight - rowX);
+	}
+
+	private static DetailsLayoutMetrics detailsLayoutMetrics(WaypointListScreen screen, boolean wideEditor) {
+		return DetailsLayoutMetrics.from(
+			screen.detailsScrollLeft,
+			screen.detailsScrollWidth,
+			screen.settingsRowGap,
+			screen.labelIconValueButton != null ? screen.labelIconValueButton.getHeight() : 22,
+			wideEditor,
+			screen.commonBulkFieldsEditorActive(),
+			WaypointListDetailsStateController.folderEditorActive(screen)
+		);
+	}
+
+	static boolean largeUiScale(WaypointListScreen screen) {
+		return screen != null && WaypointsClient.getConfig() != null && Math.round(WaypointsClient.getConfig().waypointMenuGuiScale) >= 3;
 	}
 
 	static void applyHexColorIfValid(WaypointListScreen screen, String raw) {

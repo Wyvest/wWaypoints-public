@@ -146,6 +146,8 @@ final class WaypointListColorPickerRenderer {
 		int currentColorRgb,
 		boolean locked,
 		boolean wideEditor,
+		boolean largeLayout,
+		int availableWidth,
 		IntFunction<Integer> swatchRgb
 	) {
 		for (int i = 0; i < count; i++) {
@@ -173,9 +175,9 @@ final class WaypointListColorPickerRenderer {
 			colorEyedropperButton.setHeight(swatchSize);
 			colorEyedropperButton.setMessage(Component.empty());
 			int indicatorX = colorEyedropperButton.getX() + swatchSize + 3;
-			int indicatorW = wideEditor ? Math.max(swatchSize + 12, swatchSize * 2) : Math.max(7, swatchSize / 3);
-			int indicatorH = wideEditor ? swatchSize : swatchSize + 4;
-			int indicatorY = wideEditor ? swatchY : swatchY - 2;
+			int indicatorW = indicatorWidthForAvailable(wideEditor, swatchSize, largeLayout, availableWidth, indicatorX - swatchX);
+			int indicatorH = largeLayout ? swatchSize : (wideEditor ? swatchSize : swatchSize + 4);
+			int indicatorY = largeLayout ? swatchY : (wideEditor ? swatchY : swatchY - 2);
 			int indicatorColor = locked ? WaypointListRenderUtil.desaturatedGray(currentColorRgb & 0xFFFFFF) : (currentColorRgb & 0xFFFFFF);
 			guiGraphics.fill(indicatorX, indicatorY, indicatorX + indicatorW, indicatorY + indicatorH, 0xFF000000 | indicatorColor);
 			guiGraphics.renderOutline(indicatorX, indicatorY, indicatorW, indicatorH, 0x77FFFFFF);
@@ -193,20 +195,82 @@ final class WaypointListColorPickerRenderer {
 	}
 
 	static int swatchSize(boolean wideEditor, int detailsScrollWidth, int labelHeaderWidth) {
-		int available = wideEditor
-			? Math.max(0, detailsScrollWidth - 64)
-			: Math.max(0, labelHeaderWidth - 64);
-		if (wideEditor) {
-			return Math.max(22, Math.min(30, (available - 8 * 6) / 11));
+		return swatchSize(wideEditor, detailsScrollWidth, labelHeaderWidth, true);
+	}
+
+	static int swatchSize(boolean wideEditor, int detailsScrollWidth, int labelHeaderWidth, boolean largeLayout) {
+		if (!largeLayout) {
+			int available = wideEditor
+				? Math.max(0, detailsScrollWidth - 64)
+				: Math.max(0, labelHeaderWidth - 64);
+			if (wideEditor) {
+				return Math.max(22, Math.min(30, (available - 8 * 6) / 11));
+			}
+			return Math.max(18, Math.min(26, (available - 8 * 5) / 9));
 		}
-		return Math.max(18, Math.min(26, (available - 8 * 5) / 9));
+		int available = wideEditor
+			? Math.max(0, detailsScrollWidth - 28)
+			: Math.max(0, labelHeaderWidth - 28);
+		return swatchSizeForAvailable(wideEditor, available, true);
+	}
+
+	static int swatchSizeForAvailable(boolean wideEditor, int availableWidth, boolean largeLayout) {
+		if (!largeLayout) {
+			if (wideEditor) {
+				return Math.max(22, Math.min(30, (Math.max(0, availableWidth) - 8 * 6) / 11));
+			}
+			return Math.max(18, Math.min(26, (Math.max(0, availableWidth) - 8 * 5) / 9));
+		}
+		int max = wideEditor ? 24 : 24;
+		int min = wideEditor ? 18 : 10;
+		for (int size = max; size >= min; size--) {
+			if (swatchStripWidth(WaypointListScreen.QUICK_COLOR_SWATCH_COUNT, size, wideEditor, true) <= availableWidth) {
+				return size;
+			}
+		}
+		return min;
 	}
 
 	static int swatchStripWidth(int count, int size) {
-		int gap = 5;
+		return swatchStripWidth(count, size, false);
+	}
+
+	static int swatchGap(boolean wideEditor) {
+		return swatchGap(wideEditor, true);
+	}
+
+	static int swatchGap(boolean wideEditor, boolean largeLayout) {
+		return largeLayout ? (wideEditor ? 6 : 2) : 5;
+	}
+
+	private static int indicatorWidth(boolean wideEditor, int size) {
+		return indicatorWidth(wideEditor, size, true);
+	}
+
+	private static int indicatorWidth(boolean wideEditor, int size, boolean largeLayout) {
+		if (!largeLayout && !wideEditor) {
+			return Math.max(7, size / 3);
+		}
+		return wideEditor ? Math.max(size + 12, size * 2) : Math.max(8, size / 3);
+	}
+
+	static int indicatorWidthForAvailable(boolean wideEditor, int size, boolean largeLayout, int availableWidth, int indicatorOffset) {
+		int width = indicatorWidth(wideEditor, size, largeLayout);
+		if (largeLayout && !wideEditor && availableWidth > 0) {
+			width = Math.max(width, availableWidth - Math.max(0, indicatorOffset));
+		}
+		return Math.max(1, width);
+	}
+
+	private static int swatchStripWidth(int count, int size, boolean wideEditor) {
+		return swatchStripWidth(count, size, wideEditor, true);
+	}
+
+	static int swatchStripWidth(int count, int size, boolean wideEditor, boolean largeLayout) {
+		int gap = swatchGap(wideEditor, largeLayout);
 		int buttonW = size;
-		int indicatorW = Math.max(7, size / 3);
-		return count * size + (count - 1) * gap + 2 + buttonW + 3 + indicatorW;
+		int indicatorW = indicatorWidth(wideEditor, size, largeLayout);
+		return count * size + count * gap + 2 + buttonW + 3 + indicatorW;
 	}
 
 	static OpacityRowLayout renderOpacityRow(
@@ -220,26 +284,56 @@ final class WaypointListColorPickerRenderer {
 		boolean enabled,
 		boolean hasField
 	) {
-		int valueW = 46;
-		int percentW = font.width("%") + 4;
-		int contentW = Math.min(Math.max(180, w - 70), 430);
-		int contentX = x + Math.max(22, (w - contentW) / 2);
-		int labelX = contentX;
-		guiGraphics.drawString(font, Component.literal(label), labelX, y, enabled ? UiTheme.TEXT : 0xFF596575, false);
-		int sliderX = labelX;
-		int sliderY = y + 20;
-		int sliderW = Math.max(90, contentW - valueW - percentW - 18);
+		OpacityRowLayout layout = opacityRowLayout(x, y, w, font.width("%") + 4, hasField);
+		int labelX = layout.headerX();
+		Component labelText = Component.literal(ellipsize(font, label, Math.max(0, layout.rowRight() - labelX)));
+		guiGraphics.drawString(font, labelText, labelX, y, enabled ? UiTheme.TEXT : 0xFF596575, false);
+		int sliderX = layout.headerX();
+		int sliderY = layout.headerY() + 4;
+		int sliderW = layout.headerW();
 		if (!enabled) {
-			guiGraphics.fill(sliderX - 4, y - 3, sliderX + sliderW + valueW + percentW + 24, y + 36, 0x22101010);
+			guiGraphics.fill(sliderX - 4, y - 3, Math.min(x + w, layout.rowRight() + 4), y + 36, 0x22101010);
 		}
 		guiGraphics.fill(sliderX, sliderY, sliderX + sliderW, sliderY + 2, enabled ? 0xFF3EA4E8 : 0xFF2C333C);
 		int knobX = sliderX + Math.round(Mth.clamp(pct, 0, 100) / 100.0f * sliderW);
 		guiGraphics.fill(knobX - 4, sliderY - 4, knobX + 5, sliderY + 5, enabled ? 0xFFE6E6E6 : 0xFF555D67);
-		int valueX = sliderX + sliderW + 16;
 		if (hasField) {
-			guiGraphics.drawString(font, Component.literal("%"), valueX + valueW + 4, y + 19, enabled ? UiTheme.TEXT_SUBTLE : 0xFF596575, false);
+			guiGraphics.drawString(font, Component.literal("%"), layout.percentX(), y + 19, enabled ? UiTheme.TEXT_SUBTLE : 0xFF596575, false);
 		}
-		return new OpacityRowLayout(sliderX, sliderY - 4, sliderW, 12, valueX, y + 13, valueW, 20);
+		return layout;
+	}
+
+	static OpacityRowLayout opacityRowLayout(int x, int y, int w, int percentW, boolean hasField) {
+		int sidePad = w >= 220 ? Math.max(12, Math.min(22, (w - 180) / 2)) : 8;
+		int contentX = x + Math.max(0, sidePad);
+		int contentW = Math.max(0, w - sidePad * 2);
+		int effectivePercentW = hasField ? Math.max(0, percentW) : 0;
+		int valueW = hasField ? Math.min(46, Math.max(34, contentW / 5)) : 0;
+		int sliderGap = hasField ? Math.min(16, Math.max(8, contentW / 12)) : 0;
+		if (hasField && contentW < valueW + effectivePercentW + sliderGap + 32) {
+			sliderGap = Math.min(sliderGap, 6);
+			valueW = Math.max(28, Math.min(valueW, contentW - effectivePercentW - sliderGap - 32));
+		}
+		int sliderW = Math.max(24, contentW - valueW - effectivePercentW - sliderGap);
+		if (sliderW + valueW + effectivePercentW + sliderGap > contentW) {
+			sliderW = Math.max(1, contentW - valueW - effectivePercentW - sliderGap);
+		}
+		int valueX = contentX + sliderW + sliderGap;
+		int percentX = valueX + valueW + (hasField ? 4 : 0);
+		int rowRight = hasField ? percentX + effectivePercentW : contentX + sliderW;
+		return new OpacityRowLayout(contentX, y + 16, sliderW, 12, valueX, y + 13, valueW, 20, percentX, effectivePercentW, Math.min(x + Math.max(0, w), rowRight));
+	}
+
+	private static String ellipsize(Font font, String label, int maxWidth) {
+		String raw = label != null ? label : "";
+		if (font.width(raw) <= maxWidth) {
+			return raw;
+		}
+		String ellipsis = "...";
+		if (maxWidth <= font.width(ellipsis)) {
+			return "";
+		}
+		return font.plainSubstrByWidth(raw, maxWidth - font.width(ellipsis)) + ellipsis;
 	}
 
 	static OpacityRowsLayout renderBlockOpacityRows(
@@ -255,9 +349,11 @@ final class WaypointListColorPickerRenderer {
 		int x = throughWallsRow.getX();
 		int w = throughWallsRow.getWidth();
 		int rowH = throughWallsRow.getHeight();
-		int startY = throughWallsRow.getY() + rowH + 34;
+		boolean tight = w < 260;
+		int startY = throughWallsRow.getY() + rowH + (tight ? 22 : 34);
+		int rowSpacing = tight ? 44 : 54;
 		OpacityRowLayout fill = renderOpacityRow(guiGraphics, font, x, startY, w, "Fill Opacity", fillPercent, enabled, fillField != null);
-		OpacityRowLayout outline = renderOpacityRow(guiGraphics, font, x, startY + 54, w, "Outline Opacity", outlinePercent, enabled, outlineField != null);
+		OpacityRowLayout outline = renderOpacityRow(guiGraphics, font, x, startY + rowSpacing, w, "Outline Opacity", outlinePercent, enabled, outlineField != null);
 		return new OpacityRowsLayout(fill, outline);
 	}
 
@@ -320,7 +416,7 @@ final class WaypointListColorPickerRenderer {
 		return WaypointListRules.isMouseOverRect(mouseX, mouseY, x, y, w, h);
 	}
 
-	record OpacityRowLayout(int headerX, int headerY, int headerW, int headerH, int valueX, int valueY, int valueW, int valueH) {
+	record OpacityRowLayout(int headerX, int headerY, int headerW, int headerH, int valueX, int valueY, int valueW, int valueH, int percentX, int percentW, int rowRight) {
 	}
 
 	record OpacityRowsLayout(OpacityRowLayout fill, OpacityRowLayout outline) {

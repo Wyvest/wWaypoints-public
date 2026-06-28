@@ -228,8 +228,8 @@ public final class WaypointWorldRenderer {
 			if (cfg == null) {
 				return;
 			}
-			boolean hideActive = WaypointsClient.areWaypointsHidden();
-			int hideThreshold = Math.max(0, cfg.hideWaypointsDistanceThreshold);
+			int hideThreshold = WaypointsClient.currentHideWaypointThreshold();
+			boolean hideActive = hideThreshold >= HideWaypointCycle.HIDE_ALL;
 			double hideThresholdSq = (double) hideThreshold * (double) hideThreshold;
 			if (hideActive && hideThreshold <= 0) {
 				return;

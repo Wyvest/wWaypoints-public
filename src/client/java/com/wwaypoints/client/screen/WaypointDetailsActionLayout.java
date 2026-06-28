@@ -76,15 +76,39 @@ final class WaypointDetailsActionLayout {
 		if (controls.nameField() == null) {
 			return;
 		}
-		int nameX = controls.baseNameFieldX() > 0 ? controls.baseNameFieldX() : controls.nameField().getX();
-		int rightPad = Math.max(0, nameX - controls.detailsLeft());
-		if (!showCoords || groupOrFolderSelected || controls.xField() == null) {
-			controls.nameField().setX(nameX);
-			controls.nameField().setWidth(Math.max(40, controls.detailsWidth() - rightPad * 2));
-			return;
+		NameFieldLayout layout = nameFieldLayout(
+			controls.detailsLeft(),
+			controls.detailsWidth(),
+			controls.baseNameFieldX(),
+			controls.baseNameFieldW(),
+			controls.nameField().getX(),
+			showCoords,
+			groupOrFolderSelected,
+			controls.xField() != null
+		);
+		controls.nameField().setX(layout.x());
+		controls.nameField().setWidth(layout.width());
+	}
+
+	static NameFieldLayout nameFieldLayout(
+		int detailsLeft,
+		int detailsWidth,
+		int baseNameFieldX,
+		int baseNameFieldW,
+		int currentNameX,
+		boolean showCoords,
+		boolean groupOrFolderSelected,
+		boolean hasCoordFields
+	) {
+		int nameX = baseNameFieldX > 0 ? baseNameFieldX : currentNameX;
+		int rightPad = Math.max(0, nameX - detailsLeft);
+		if (!showCoords || groupOrFolderSelected || !hasCoordFields) {
+			return new NameFieldLayout(nameX, Math.max(40, detailsWidth - rightPad * 2));
 		}
-		controls.nameField().setX(nameX);
-		controls.nameField().setWidth(Math.max(40, controls.baseNameFieldW() > 0 ? controls.baseNameFieldW() : controls.nameField().getWidth()));
+		return new NameFieldLayout(nameX, Math.max(40, baseNameFieldW > 0 ? baseNameFieldW : detailsWidth - rightPad * 2));
+	}
+
+	record NameFieldLayout(int x, int width) {
 	}
 
 	record Controls(

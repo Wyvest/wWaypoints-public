@@ -1,6 +1,8 @@
 package com.wwaypoints.client.screen;
 
 final class WaypointListViewportModel {
+	private static final int DETAILS_SCROLL_EPSILON = 6;
+
 	private WaypointListViewportModel() {
 	}
 
@@ -44,7 +46,15 @@ final class WaypointListViewportModel {
 	}
 
 	static double clampDetailsScroll(double value, int detailsScrollContentHeight, int detailsScrollTop, int detailsScrollBottom) {
+		if (!detailsCanScroll(detailsScrollContentHeight, detailsScrollTop, detailsScrollBottom)) {
+			return 0.0;
+		}
 		return UiListViewport.clampScroll(value, detailsScrollContentHeight, detailsScrollBottom - detailsScrollTop, 0);
+	}
+
+	static boolean detailsCanScroll(int detailsScrollContentHeight, int detailsScrollTop, int detailsScrollBottom) {
+		int viewportH = detailsScrollBottom - detailsScrollTop;
+		return viewportH > 0 && detailsScrollContentHeight - viewportH > DETAILS_SCROLL_EPSILON;
 	}
 
 	static boolean rectFullyInsideListViewport(int x, int y, int w, int h, int listLeft, int listTop, int listWidth, int listHeight) {

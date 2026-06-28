@@ -43,6 +43,8 @@ public final class ImportFromWorldScreen extends Screen {
 
 	private int scrollPx;
 	private int maxScrollPx;
+	private boolean draggingScrollbar;
+	private double scrollbarGrabOffset;
 	private List<Row> rows = List.of();
 	private WorldEntry selected;
 
@@ -369,6 +371,9 @@ public final class ImportFromWorldScreen extends Screen {
 		if (event != null && event.button() == 0) {
 			double mx = event.x();
 			double my = event.y();
+			if (handleScrollbarClick(mx, my)) {
+				return true;
+			}
 			if (mx >= listX && mx <= listX + listW && my >= listY && my <= listY + listH) {
 				int y = listY + 6 - scrollPx;
 				for (Row row : rows) {
@@ -388,6 +393,32 @@ public final class ImportFromWorldScreen extends Screen {
 	}
 
 	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		if (event == null) {
+			return false;
+		}
+		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (scaled.button() == 0 && draggingScrollbar) {
+			scrollbarDragTo(scaled.y());
+			return true;
+		}
+		return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (event == null) {
+			return false;
+		}
+		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (scaled.button() == 0 && draggingScrollbar) {
+			draggingScrollbar = false;
+			return true;
+		}
+		return super.mouseReleased(scaled);
+	}
+
+	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
@@ -396,6 +427,35 @@ public final class ImportFromWorldScreen extends Screen {
 			return true;
 		}
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
+	}
+
+	private boolean handleScrollbarClick(double mouseX, double mouseY) {
+		if (maxScrollPx <= 0) {
+			return false;
+		}
+		int trackX = listX + listW + 3;
+		if (!UiListViewport.scrollbarTrackContains(mouseX, mouseY, trackX, listY, listH, 5)) {
+			return false;
+		}
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(listY, listH, listH, rowsHeight(), scrollPx, 18);
+		if (thumb == null) {
+			return false;
+		}
+		if (mouseY >= thumb.y() && mouseY <= thumb.y() + thumb.height()) {
+			scrollbarGrabOffset = mouseY - thumb.y();
+		} else {
+			scrollbarGrabOffset = thumb.height() / 2.0;
+			scrollbarDragTo(mouseY);
+		}
+		draggingScrollbar = true;
+		return true;
+	}
+
+	private void scrollbarDragTo(double mouseY) {
+		scrollPx = UiListViewport.clampPixelScroll(
+			(int)Math.round(UiListViewport.scrollForScrollbarClick(mouseY, scrollbarGrabOffset, listY, listH, listH, rowsHeight(), 18)),
+			maxScrollPx
+		);
 	}
 
 	@Override
@@ -484,6 +544,7 @@ public final class ImportFromWorldScreen extends Screen {
 		if (!anyEntries) {
 			guiGraphics.drawCenteredString(this.font, Component.literal("No worlds/servers with waypoints found."), listX + listW / 2, listY + listH / 2 - 4, UiTheme.TEXT_SUBTLE);
 		}
+		renderScrollbar(guiGraphics);
 
 		super.render(guiGraphics, mx, my, partialTick);
 
@@ -492,5 +553,18 @@ public final class ImportFromWorldScreen extends Screen {
 		}
 
 		guiGraphics.pose().popMatrix();
+	}
+
+	private void renderScrollbar(GuiGraphics guiGraphics) {
+		if (maxScrollPx <= 0) {
+			return;
+		}
+		int trackX = listX + listW + 3;
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(listY, listH, listH, rowsHeight(), scrollPx, 18);
+		if (thumb == null) {
+			return;
+		}
+		guiGraphics.fill(trackX, listY, trackX + 2, listY + listH, 0x3FFFFFFF);
+		guiGraphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xB0FFFFFF);
 	}
 }

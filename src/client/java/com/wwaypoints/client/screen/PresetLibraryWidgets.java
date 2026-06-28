@@ -36,15 +36,21 @@ final class PresetActionButton extends AbstractWidget {
 	private final Identifier icon;
 	private final Runnable onPress;
 	private final boolean danger;
+	private final boolean iconOnly;
 	private boolean pressedVisual;
 	private int clipTop = Integer.MIN_VALUE;
 	private int clipBottom = Integer.MAX_VALUE;
 
 	PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger) {
+		this(x, y, width, height, label, icon, onPress, danger, false);
+	}
+
+	PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger, boolean iconOnly) {
 		super(x, y, width, height, label != null ? label : Component.empty());
 		this.icon = icon;
 		this.onPress = onPress;
 		this.danger = danger;
+		this.iconOnly = iconOnly;
 	}
 
 	void setVerticalClip(int top, int bottom) {
@@ -98,6 +104,13 @@ final class PresetActionButton extends AbstractWidget {
 		graphics.fill(x, y, x + width, y + height, bg);
 		graphics.renderOutline(x, y, width, height, border);
 		graphics.hLine(x + 1, x + width - 2, y + 1, 0x16FFFFFF);
+		if (iconOnly) {
+			if (icon != null) {
+				int iconSize = 16;
+				graphics.blit(RenderPipelines.GUI_TEXTURED, icon, x + (width - iconSize) / 2, y + (height - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, iconTint);
+			}
+			return;
+		}
 		if (icon != null) {
 			int iconSize = 16;
 			graphics.blit(RenderPipelines.GUI_TEXTURED, icon, x + 10, y + (height - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, iconTint);

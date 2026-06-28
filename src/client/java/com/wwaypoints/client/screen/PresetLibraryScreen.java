@@ -245,40 +245,6 @@ public final class PresetLibraryScreen extends Screen {
 			if (rowY + MY_PRESET_ROW_H < rowsTop || rowY > rowsBottom) continue;
 			LabelPreset captured = preset;
 			initInlineRenameBox(captured, layout, rowY, renameW);
-			PresetActionButton edit = new PresetActionButton(
-				layout.editX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.editW(), 28,
-				Component.literal("Edit"),
-				EDIT_ICON,
-				() -> {
-					commitInlineRename();
-					if (captured != null && captured.id != null && parent instanceof PresetLibraryParent refreshable) {
-						refreshable.openPresetForEditing(captured.id);
-					}
-				},
-				false
-			);
-			registerMyPresetRowWidget(captured, edit);
-			addRenderableWidget(edit);
-			PresetActionButton share = new PresetActionButton(
-				layout.shareX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.shareW(), 28,
-				Component.literal("Share"),
-				SHARE_ICON,
-				() -> PresetLibraryImportExport.sharePreset(this, captured),
-				false
-			);
-			share.active = captured != null && captured.id != null;
-			registerMyPresetRowWidget(captured, share);
-			addRenderableWidget(share);
-			PresetActionButton del = new PresetActionButton(
-				layout.deleteX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.deleteW(), 28,
-				Component.literal("Delete"),
-				DELETE_ICON,
-				() -> openDeleteConfirmation(captured),
-				true
-			);
-			del.active = totalPresets > 1;
-			registerMyPresetRowWidget(captured, del);
-			addRenderableWidget(del);
 			UiTextureButton visible = new UiTextureButton(
 				layout.visibilityX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.visibilityW(), 28,
 				Component.literal(captured != null && captured.visibleInLists ? "Hide preset" : "Show preset"),
@@ -302,11 +268,47 @@ public final class PresetLibraryScreen extends Screen {
 				Component.literal("Copy"),
 				COPY_ICON,
 				() -> openDuplicateModal(captured),
-				false
+				false,
+				true
 			);
 			copy.active = captured != null && captured.id != null;
 			registerMyPresetRowWidget(captured, copy);
 			addRenderableWidget(copy);
+			PresetActionButton share = new PresetActionButton(
+				layout.shareX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.shareW(), 28,
+				Component.literal("Share"),
+				SHARE_ICON,
+				() -> PresetLibraryImportExport.sharePreset(this, captured),
+				false,
+				true
+			);
+			share.active = captured != null && captured.id != null;
+			registerMyPresetRowWidget(captured, share);
+			addRenderableWidget(share);
+			PresetActionButton edit = new PresetActionButton(
+				layout.editX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.editW(), 28,
+				Component.literal("Edit"),
+				EDIT_ICON,
+				() -> {
+					commitInlineRename();
+					if (captured != null && captured.id != null && parent instanceof PresetLibraryParent refreshable) {
+						refreshable.openPresetForEditing(captured.id);
+					}
+				},
+				false
+			);
+			registerMyPresetRowWidget(captured, edit);
+			addRenderableWidget(edit);
+			PresetActionButton del = new PresetActionButton(
+				layout.deleteX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.deleteW(), 28,
+				Component.literal("Delete"),
+				DELETE_ICON,
+				() -> openDeleteConfirmation(captured),
+				true
+			);
+			del.active = totalPresets > 1;
+			registerMyPresetRowWidget(captured, del);
+			addRenderableWidget(del);
 		}
 		addRenderableWidget(new RenderCallbackWidget(panelX, panelY + HEADER_H, panelW, panelH - HEADER_H,
 			(graphics, mouseX, mouseY, delta) -> renderer.renderMyPresetReservedZoneCovers(graphics)));
@@ -373,15 +375,15 @@ public final class PresetLibraryScreen extends Screen {
 		int rowW = Math.max(1, listW - 16);
 		int actionGap = 10;
 		int deleteW = 78;
-		int shareW = 76;
+		int shareW = 28;
 		int editW = 76;
-		int copyW = 76;
+		int copyW = 28;
 		int visibilityW = 28;
 		int actionRight = rowX + rowW - 14;
 		int deleteX = actionRight - deleteW;
-		int shareX = deleteX - actionGap - shareW;
-		int editX = shareX - actionGap - editW;
-		int copyX = editX - actionGap - copyW;
+		int editX = deleteX - actionGap - editW;
+		int shareX = editX - actionGap - shareW;
+		int copyX = shareX - actionGap - copyW;
 		int visibilityX = copyX - actionGap - visibilityW;
 		int previewSize = 60;
 		int previewX = rowX + 44;

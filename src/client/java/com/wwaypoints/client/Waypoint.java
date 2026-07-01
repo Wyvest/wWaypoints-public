@@ -134,6 +134,8 @@ public class Waypoint {
 	/** When true, the stored Y is an anchor only; labels follow the player's eye Y and block display is suppressed. */
 	private boolean dynamicY;
 	private double dynamicYOffset;
+	/** Folder-only local navigation shortcut. Stored as an InputConstants key name. */
+	private String folderNavigationKeybind;
 
 	// Render caches (not persisted)
 	private transient String cachedName;
@@ -530,6 +532,24 @@ public class Waypoint {
 			this.dynamicYOffset = normalized;
 			invalidatePositionCaches();
 		}
+	}
+
+	public String getFolderNavigationKeybind() {
+		return folderNavigationKeybind;
+	}
+
+	public boolean hasFolderNavigationKeybind() {
+		return folderNavigationKeybind != null && !folderNavigationKeybind.isBlank();
+	}
+
+	public void setFolderNavigationKeybind(String folderNavigationKeybind) {
+		this.folderNavigationKeybind = (folderNavigationKeybind == null || folderNavigationKeybind.isBlank())
+			? null
+			: folderNavigationKeybind.trim();
+	}
+
+	public void clearFolderNavigationKeybind() {
+		this.folderNavigationKeybind = null;
 	}
 
 	public String getDynamicYLabel() {

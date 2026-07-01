@@ -44,6 +44,7 @@ final class WaypointListTooltipRenderer {
 			screen.createButton,
 			screen.deleteButton,
 			screen.iconButton,
+			screen.folderKeybindRow,
 			screen.showDistanceRow,
 			screen.throughWallsRow,
 			screen.labelTypeDropdown
@@ -67,6 +68,7 @@ final class WaypointListTooltipRenderer {
 		AbstractWidget createButton,
 		AbstractWidget deleteButton,
 		AbstractWidget iconButton,
+		AbstractWidget folderKeybindRow,
 		AbstractWidget showDistanceRow,
 		AbstractWidget throughWallsRow,
 		AbstractWidget labelTypeDropdown
@@ -104,6 +106,10 @@ final class WaypointListTooltipRenderer {
 		}
 		if (iconButton != null && iconButton.visible && iconButton.isHovered()) {
 			guiGraphics.setTooltipForNextFrame(Component.literal("Choose which block icon to render."), tooltipMouseX, tooltipMouseY);
+			return;
+		}
+		if (folderKeybindRow != null && folderKeybindRow.visible && folderKeybindRow.isHovered()) {
+			guiGraphics.setTooltipForNextFrame(Component.literal("Press to bind a keyboard shortcut for this folder in this world. Esc, Backspace, or Delete clears it."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		if (showDistanceRow != null && showDistanceRow.visible && showDistanceRow.isHovered()) {

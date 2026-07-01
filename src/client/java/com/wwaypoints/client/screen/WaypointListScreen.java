@@ -1,5 +1,4 @@
 package com.wwaypoints.client.screen;
-
 	import com.wwaypoints.client.GroupData;
 	import com.wwaypoints.client.FolderData;
 	import com.wwaypoints.client.ClumpData;
@@ -37,7 +36,6 @@ import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -46,7 +44,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-
 public class WaypointListScreen extends Screen implements PresetLibraryScreen.PresetLibraryParent {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
 	static final String DEFAULT_ICON_ID = "minecraft:grass_block";
@@ -77,7 +74,6 @@ public class WaypointListScreen extends Screen implements PresetLibraryScreen.Pr
 	private static final Identifier FOLDER_CLOSED_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_closed.png");
 	static final boolean DEBUG_FOLDER_TOP_DROP = false;
 	static final boolean DEBUG_DROP_TARGET = false;
-
 	final List<ListEntry> listEntries = new ArrayList<>();
 	final Set<String> filteredIds = new HashSet<>();
 	final Set<String> multiSelectedIds = new HashSet<>();
@@ -110,7 +106,6 @@ boolean createDraftTouched;
 boolean createDraftLabelTouched;
 LabelGlobals createDraftGlobals;
 	long lastDirtyAtMs;
-
 	int listLeft;
 	int listTop;
 	int listWidth;
@@ -123,7 +118,6 @@ LabelGlobals createDraftGlobals;
 	int customizeSettingsX;
 	int customizeSettingsW;
 	SectionHeaderWidget propertiesHeaderWidget;
-
 	// Scroll only the waypoint settings section in the right panel, so it never goes off-screen.
 	double detailsScroll;
 	int detailsScrollTop;
@@ -142,7 +136,6 @@ LabelGlobals createDraftGlobals;
 	int windowWidth;
 	int windowHeight;
 	double listScroll;
-
 	float uiScale;
 	float screenScale = 1.0f;
 	final UiSurfaceScaleTransition scaleSurfaceTransition = new UiSurfaceScaleTransition();
@@ -156,7 +149,6 @@ LabelGlobals createDraftGlobals;
 	int contextRowHeight;
 	int contextPad;
 	int contextHpad;
-
 	UiButton backButton;
 	UiButton folderToggleButton;
 	EditBox searchBox;
@@ -177,7 +169,6 @@ LabelGlobals createDraftGlobals;
 	UiDropdown<DimensionOption> dimensionButton;
 	DimensionOption menuDimension;
 	WaypointMenuNavigation.State navState;
-
 	AbstractWidget createButton;
 	AbstractWidget deleteButton;
 	AbstractWidget closeButton;
@@ -207,13 +198,13 @@ LabelGlobals createDraftGlobals;
 	AbstractWidget labelIconValueButton;
 	AbstractWidget labelCustomizeButton;
 	ToggleRowWidget lockedToggleRow;
+	FolderKeybindRowWidget folderKeybindRow; boolean folderKeybindCaptureActive;
 	AbstractWidget settingsGroupSpacer;
 	AbstractWidget openClumpToggleButton;
 	AbstractWidget deleteOnArrivalToggleButton;
 	WaypointRangedFloatSlider groupCollapseDistanceSlider;
 	WaypointRangedFloatSlider outlineThicknessSlider;
 	WaypointRangedFloatSlider iconScaleSlider;
-
 	int currentColorRgb = 0xFFFFFF;
 	float currentHueDeg = 0.0f;
 	float currentSaturation = 0.0f;
@@ -341,7 +332,6 @@ LabelGlobals createDraftGlobals;
 	private boolean statusToastAnchoredToMouse;
 	private int statusToastMouseX;
 	private int statusToastMouseY;
-
 	void showStatusToast(String text) {
 		if (text == null || text.isBlank()) {
 			return;
@@ -350,7 +340,6 @@ LabelGlobals createDraftGlobals;
 		this.statusToastUntilMs = System.currentTimeMillis() + 2800L;
 		this.statusToastAnchoredToMouse = false;
 	}
-
 	void showStatusToastAtMouse(String text, int mouseX, int mouseY) {
 		if (text == null || text.isBlank()) {
 			return;
@@ -361,23 +350,18 @@ LabelGlobals createDraftGlobals;
 		this.statusToastMouseX = mouseX;
 		this.statusToastMouseY = mouseY;
 	}
-
 	Minecraft minecraftClient() {
 		return this.minecraft;
 	}
-
 	void addWaypointWidget(AbstractWidget widget) {
 		this.addRenderableWidget(widget);
 	}
-
 	void clearWaypointWidgets() {
 		this.clearWidgets();
 	}
-
 	boolean isUiInputBlockedNow() {
 		return uiInputBlockedUntilMs > 0L && System.currentTimeMillis() < uiInputBlockedUntilMs;
 	}
-
 	void blockUiInputForMs(long durationMs) {
 		if (durationMs <= 0L) {
 			return;
@@ -395,7 +379,6 @@ LabelGlobals createDraftGlobals;
 	double marqueeStartContentY;
 	double marqueeEndContentY;
 	final Set<String> marqueeBaseSelectedIds = new HashSet<>();
-
 	static final int UNDO_LIMIT = 50;
 	final java.util.ArrayDeque<UndoState> undoStack = new java.util.ArrayDeque<>();
 	final java.util.ArrayDeque<UndoState> redoStack = new java.util.ArrayDeque<>();
@@ -403,11 +386,9 @@ LabelGlobals createDraftGlobals;
 	String editUndoKey;
 	private boolean undoHistoryLoaded;
 	final long screenOpenAnimStartMs = System.currentTimeMillis();
-
 	public WaypointListScreen() {
 		this(null);
 	}
-
 	public WaypointListScreen(String initialSelectedId) {
 		this(initialSelectedId, null);
 	}
@@ -839,7 +820,6 @@ LabelGlobals createDraftGlobals;
 	}
 
 	// Group view always shows the group's members in the list.
-
 	int rowTopForIndex(int index) {
 		ensureLayoutCache();
 		return WaypointListViewportModel.rowTopForIndex(index, layoutRowTops, listTop, listScroll, listSpacing);
@@ -875,7 +855,6 @@ LabelGlobals createDraftGlobals;
 		clearMultiSelection();
 		selectWaypoint(result);
 	}
-
 	void deleteSelection(List<Waypoint> selection) {
 		WaypointListDeleteActions.deleteSelection(this, () -> this.minecraft, selection);
 	}
@@ -883,23 +862,18 @@ LabelGlobals createDraftGlobals;
 	void selectAllInScope() {
 		WaypointListSelectionController.selectAllInScope(this);
 	}
-
 	boolean copySelectionToClipboard() {
 		return WaypointListClipboardDimensionActions.copySelectionToClipboard(this);
 	}
-
 	boolean cutSelectionToClipboard() {
 		return WaypointListClipboardDimensionActions.cutSelectionToClipboard(this);
 	}
-
 	void copySelectedCoordsToClipboard() {
 		WaypointListClipboardDimensionActions.copySelectedCoordsToClipboard(this);
 	}
-
 	boolean tryPasteCoordsIntoCreateDraftFromClipboard() {
 		return WaypointListClipboardDimensionActions.tryPasteCoordsIntoCreateDraftFromClipboard(this);
 	}
-
 	boolean tryPasteCoordsIntoSelectedNormalFromClipboard() {
 		return WaypointListClipboardDimensionActions.tryPasteCoordsIntoSelectedNormalFromClipboard(this);
 	}
@@ -1008,7 +982,7 @@ LabelGlobals createDraftGlobals;
 
 	void createFolderFromContext() {
 		WaypointListCreateActions.createFolderFromContext(
-			WaypointsClient.waypointManager, currentColorRgb, currentHueDeg, currentSaturation, currentValue,
+			WaypointsClient.waypointManager,
 			this::pushUndoState, this::applySearchFilter, this::rebuildList, this::selectWaypoint
 		);
 	}
@@ -1340,6 +1314,7 @@ LabelGlobals createDraftGlobals;
 
 	@Override
 	public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+		if (WaypointFolderKeybindCaptureController.handleChar(this)) return true;
 		if (event != null && event.codepoint() == ' ' && WaypointListCoordinateFields.focusNextCoordinateField(this)) return true;
 		if (event != null && event.codepoint() == '~' && WaypointListCoordinateFields.setFocusedYFieldDynamic(this)) return true;
 		if (event != null
@@ -1352,6 +1327,9 @@ LabelGlobals createDraftGlobals;
 
 	@Override
 	public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
+		if (WaypointFolderKeybindCaptureController.active(this)) {
+			return true;
+		}
 		if (event != null) {
 			int key = event.key();
 			if (key == GLFW.GLFW_KEY_Z || key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL) {

@@ -37,51 +37,6 @@ final class SettingsDefaultsPage {
 		if (cfg == null || d == null) return y;
 		y = SettingsContentRows.addHeader(screen, y, title);
 		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Default Label Preset", "Preset applied to newly created items.", defaultLabelPresetDropdown(screen, d, btnH));
-		ModConfig.DefaultColorRule crValue = d.colorRule != null && d.colorRule != ModConfig.DefaultColorRule.INHERIT ? d.colorRule : ModConfig.DefaultColorRule.RANDOM;
-		UiDropdown<ModConfig.DefaultColorRule> colorRule = new UiDropdown<>(
-			0, 0, 10, btnH,
-			List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM),
-			crValue,
-			v -> v == ModConfig.DefaultColorRule.FIXED ? "Fixed" : "Random",
-			v -> {
-				d.colorRule = v == ModConfig.DefaultColorRule.FIXED ? ModConfig.DefaultColorRule.FIXED : ModConfig.DefaultColorRule.RANDOM;
-				saveDefaultsAndMirrorIfUnified(d);
-				screen.openChildScreen(screen.reopenCurrentPage());
-			}
-		);
-		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Color rule", "How colors are chosen for new items.", colorRule);
-		if (crValue == ModConfig.DefaultColorRule.FIXED) {
-			Runnable openPicker = () -> ScreenPopupHost.open(screen, new HsvColorPickerScreen(screen, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
-				d.fixedColorRgb = rgb;
-				saveDefaultsAndMirrorIfUnified(d);
-			}));
-			int rowPad = 14;
-			int innerX = screen.panelLeft() + rowPad;
-			int innerW = Math.max(1, screen.panelWidth() - rowPad * 2);
-			int controlW = Math.min(SettingsContentRows.controlWidthForRows(screen), innerW);
-			int gap = 12;
-			boolean stackControl = innerW < controlW + gap + 160;
-			int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-			int controlX = innerX + labelW + gap;
-			if (controlX + controlW > screen.panelRight() - rowPad) {
-				controlX = screen.panelRight() - rowPad - controlW;
-				labelW = Math.max(0, controlX - innerX - gap);
-			}
-			if (stackControl) {
-				labelW = innerW;
-				controlX = innerX;
-			}
-			int sw = Math.min(btnH, 18);
-			int pickW = Math.max(60, controlW - sw - 6);
-			String hex = String.format(Locale.ROOT, "#%06X", d.fixedColorRgb & 16777215);
-			int extra = SettingsContentRows.addRowText(screen, y, "Fixed color", "Pick a fixed color for new items.", innerX, labelW, btnH);
-			int controlY = stackControl ? y + btnH + extra + 4 : y;
-			UiButton pick = new UiButton(controlX, controlY, pickW, btnH, Component.literal(hex), openPicker);
-			ColorSwatchButton swatch = new ColorSwatchButton(controlX + controlW - sw, controlY + (btnH - sw) / 2, sw, () -> d.fixedColorRgb, openPicker);
-			screen.addSettingsWidget(pick);
-			screen.addSettingsWidget(swatch);
-			y += (stackControl ? controlY + btnH - y : btnH + extra) + rowGap;
-		}
 		if (showClumpEdit && title.equals("Clumps")) {
 			y = SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, "Edit clumps by default", "When ON, clumps open in the clump editor by default.", () -> cfg.clumpEditDefault, v -> {
 				cfg.clumpEditDefault = v;
@@ -172,27 +127,6 @@ final class SettingsDefaultsPage {
 			y += 10;
 			y = SettingsContentRows.addHeader(screen, y, "Properties");
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Display mode", "How new items render in-world.", displayMode);
-			ModConfig.DefaultColorRule crValuex = d.colorRule != null ? d.colorRule : ModConfig.DefaultColorRule.RANDOM;
-			if (crValuex == ModConfig.DefaultColorRule.INHERIT) {
-				crValuex = ModConfig.DefaultColorRule.FIXED;
-			}
-			UiDropdown<ModConfig.DefaultColorRule> colorRulex = new UiDropdown<>(
-				0, 0, 10, btnH, List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM), crValuex, v -> {
-					return switch (v) {
-						case FIXED -> "Fixed";
-						case RANDOM -> "Random";
-						case INHERIT -> "Fixed";
-					};
-				}, v -> {
-					d.colorRule = v == ModConfig.DefaultColorRule.INHERIT ? ModConfig.DefaultColorRule.FIXED : v;
-					WaypointsClient.saveConfig();
-					screen.refreshPage();
-				}
-			);
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Color rule", "How colors are chosen for new items.", colorRulex);
-			if (crValuex == ModConfig.DefaultColorRule.FIXED) {
-				y = addDefaultsFixedColorRow(screen, y, btnH, rowGap, d, "Fixed color", "Pick a fixed color for new items.", "Pick the fixed color for new items.");
-			}
 			if (kind == DefaultsKind.CLUMP && cfg != null) {
 				y = SettingsContentRows.addToggleRow(screen, 
 					y, btnH, rowGap, "Edit clumps by default", "When ON, clumps open in the clump editor by default.", () -> cfg.clumpEditDefault, v -> {
@@ -449,27 +383,6 @@ final class SettingsDefaultsPage {
 			);
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Label type", null, labelType);
 		}
-		ModConfig.DefaultColorRule crValue = d.colorRule != null ? d.colorRule : ModConfig.DefaultColorRule.FIXED;
-		if (crValue == ModConfig.DefaultColorRule.INHERIT) {
-			crValue = ModConfig.DefaultColorRule.FIXED;
-		}
-		UiDropdown<ModConfig.DefaultColorRule> colorRule = new UiDropdown<>(
-			0, 0, 10, btnH, List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM), crValue, v -> {
-				return switch (v) {
-					case FIXED -> "Fixed";
-					case RANDOM -> "Random";
-					case INHERIT -> "Fixed";
-				};
-			}, v -> {
-				d.colorRule = v == ModConfig.DefaultColorRule.INHERIT ? ModConfig.DefaultColorRule.FIXED : v;
-				WaypointsClient.saveConfig();
-				screen.refreshPage();
-			}
-		);
-		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Color rule", "How colors are chosen for new group labels.", colorRule);
-		if (crValue == ModConfig.DefaultColorRule.FIXED) {
-			y = addDefaultsFixedColorRow(screen, y, btnH, rowGap, d, "Fixed color", "Pick a fixed color for group labels.", null);
-		}
 		y += 10;
 		y = SettingsContentRows.addHeader(screen, y, "Properties");
 		if (cfg != null) {
@@ -483,43 +396,6 @@ final class SettingsDefaultsPage {
 		}
 	}
 
-	private static int addDefaultsFixedColorRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig.TypeDefaults d, String label, String description, String tooltip) {
-		int pad = 14;
-		int innerX = screen.panelLeft() + pad;
-		int innerW = Math.max(1, screen.panelWidth() - pad * 2);
-		int controlW = Math.min(SettingsContentRows.controlWidthForRows(screen), innerW);
-		int gap = 12;
-		boolean stackControl = innerW < controlW + gap + 160;
-		int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
-		int controlX = innerX + labelW + gap;
-		if (controlX + controlW > screen.panelRight() - pad) {
-			controlX = screen.panelRight() - pad - controlW;
-			labelW = Math.max(0, controlX - innerX - gap);
-		}
-		if (stackControl) {
-			labelW = innerW;
-			controlX = innerX;
-		}
-		int fixedColorExtra = SettingsContentRows.addRowText(screen, y, label, description, innerX, labelW, btnH);
-		Runnable openPicker = () -> ScreenPopupHost.open(screen, new HsvColorPickerScreen(screen, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
-			d.fixedColorRgb = rgb;
-			WaypointsClient.saveConfig();
-		}));
-		int sw = Math.min(btnH, 18);
-		int swX = controlX + controlW - sw;
-		int pickW = Math.max(60, controlW - sw - 6);
-		String hex = String.format(Locale.ROOT, "#%06X", d.fixedColorRgb & 16777215);
-		int controlY = stackControl ? y + btnH + fixedColorExtra + 4 : y;
-		UiButton pick = new UiButton(controlX, controlY, pickW, btnH, Component.literal(hex), openPicker);
-		ColorSwatchButton swatch = new ColorSwatchButton(swX, controlY + (btnH - sw) / 2, sw, () -> d.fixedColorRgb, openPicker);
-		screen.addSettingsWidget(pick);
-		screen.addSettingsWidget(swatch);
-		if (tooltip != null && !tooltip.isBlank()) {
-			screen.putTip(pick, tooltip);
-			screen.putTip(swatch, tooltip);
-		}
-		return y + (stackControl ? controlY + btnH - y : btnH + fixedColorExtra) + rowGap;
-	}
 }
 
 

@@ -9,7 +9,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -36,8 +35,6 @@ public final class DefaultsTypeScreen extends Screen {
 
 	private CycleButton<Waypoint.DisplayMode> displayMode;
 	private CycleButton<Waypoint.LabelType> labelType;
-	private CycleButton<ModConfig.DefaultColorRule> colorRule;
-	private EditBox fixedColor;
 	private Button showDistance;
 	private Button blockThroughWalls;
 	private Button clumpEditDefault;
@@ -98,33 +95,6 @@ public final class DefaultsTypeScreen extends Screen {
 		});
 		labelType.active = d.displayMode == Waypoint.DisplayMode.BOTH || d.displayMode == Waypoint.DisplayMode.LABEL_ONLY;
 		addRenderableWidget(labelType);
-		y += btnH + gap;
-
-		CycleButton.Builder<ModConfig.DefaultColorRule> crBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.colorRule != null ? d.colorRule : ModConfig.DefaultColorRule.RANDOM);
-		crBuilder.withValues(List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM));
-		colorRule = crBuilder.create(x, y, w, btnH, Component.literal("Color Rule"), (b, v) -> {
-			d.colorRule = v;
-			WaypointsClient.saveConfig();
-			init();
-		});
-		addRenderableWidget(colorRule);
-		y += btnH + gap;
-
-		fixedColor = new EditBox(this.font, x, y, w, btnH, Component.literal("Fixed color"));
-		fixedColor.setHint(Component.literal("#RRGGBB"));
-		fixedColor.setMaxLength(7);
-		fixedColor.setFilter(HexColorText::isValidEdit);
-		fixedColor.setValue(HexColorText.format(d.fixedColorRgb));
-		fixedColor.setResponder(v -> {
-			Integer rgb = SettingsValueUtil.parseStrictRgb(v);
-			if (rgb != null) {
-				d.fixedColorRgb = rgb;
-				WaypointsClient.saveConfig();
-			}
-		});
-		fixedColor.visible = d.colorRule == ModConfig.DefaultColorRule.FIXED;
-		fixedColor.active = fixedColor.visible;
-		addRenderableWidget(fixedColor);
 		y += btnH + gap;
 
 		showDistance = Button.builder(Component.literal(onOff("Show Distance", d.showDistance)), b -> {

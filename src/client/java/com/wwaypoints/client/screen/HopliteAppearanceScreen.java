@@ -440,28 +440,6 @@ public final class HopliteAppearanceScreen extends Screen {
 	) {
 		y += sectionGap;
 		sections.add(new Section(y - 12, "Color"));
-		ModConfig.DefaultColorRule selected = appearance.colorRule != null
-			? appearance.colorRule
-			: ModConfig.DefaultColorRule.FIXED;
-		if (selected == ModConfig.DefaultColorRule.INHERIT) {
-			selected = ModConfig.DefaultColorRule.FIXED;
-		}
-		UiDropdown<ModConfig.DefaultColorRule> colorRule = new UiDropdown<>(0, 0, 10, rowHeight,
-			List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM),
-			selected,
-			value -> value == ModConfig.DefaultColorRule.RANDOM ? "Random" : "Fixed",
-			value -> {
-				appearance.colorRule = value == ModConfig.DefaultColorRule.INHERIT
-					? ModConfig.DefaultColorRule.FIXED
-					: value;
-				WaypointsClient.saveConfig();
-				init();
-			}
-		);
-		y = addSettingRow(y, rowHeight, gap, labelX, labelWidth, "Color rule", null, colorRule, controlX, controlWidth);
-		if (selected != ModConfig.DefaultColorRule.FIXED) {
-			return y;
-		}
 
 		Runnable openPicker = () -> {
 			if (minecraft == null) return;

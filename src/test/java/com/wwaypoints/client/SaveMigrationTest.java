@@ -536,6 +536,34 @@ class SaveMigrationTest {
 	}
 
 	@Test
+	void waypointStoragePersistsFolderKeybindWithoutFormatBump() throws Exception {
+		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, "folder-keybind-demo"));
+		Waypoint folder = new Waypoint("folder", BlockPos.ZERO, "Folder", 0x3366AA, "minecraft:barrel", false, Waypoint.Type.FOLDER);
+		folder.setFolderNavigationKeybind("key.keyboard.j");
+		FolderData folderData = new FolderData("folder");
+
+		WaypointStorage.save(
+			"ignored",
+			WaypointStorage.DimensionKey.OVERWORLD,
+			List.of(folder),
+			Map.of(),
+			Map.of(),
+			Map.of("folder", folderData),
+			Set.of(),
+			Set.of()
+		);
+
+		Path saved = gameDir.resolve("wwaypoints").resolve("Worlds").resolve("Singleplayer").resolve("folder-keybind-demo").resolve("minecraft_overworld.json");
+		String json = Files.readString(saved);
+		assertTrue(json.contains("\"format\": 10"));
+		assertTrue(json.contains("\"folderKeybind\": \"key.keyboard.j\""));
+
+		WaypointStorage.LoadResult loaded = WaypointStorage.load("ignored", WaypointStorage.DimensionKey.OVERWORLD);
+		assertEquals(1, loaded.waypoints().size());
+		assertEquals("key.keyboard.j", loaded.waypoints().getFirst().getFolderNavigationKeybind());
+	}
+
+	@Test
 	void invalidBackupsDoNotDisplaceLoadableBackup() throws Exception {
 		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, "demo"));
 		WaypointStorage.save(

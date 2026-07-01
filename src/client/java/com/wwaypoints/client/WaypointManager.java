@@ -447,7 +447,7 @@ public class WaypointManager {
 
 		String name = firstNonBlankName(List.of(a, b));
 		String iconId = a.getIconId() != null ? a.getIconId() : "minecraft:grass_block";
-		int clumpColor = WaypointColors.randomDifferent(a.getColor()).rgb();
+		int clumpColor = a.getColor();
 		Waypoint clump = createWaypoint(posA, name, clumpColor, iconId, false, Waypoint.Type.CLUMP);
 
 		ClumpData data = clumpsById.get(clump.getId());
@@ -500,7 +500,7 @@ public class WaypointManager {
 
 		String name = firstNonBlankName(members);
 		String iconId = base.getIconId() != null ? base.getIconId() : "minecraft:grass_block";
-		int clumpColor = WaypointColors.randomDifferent(base.getColor()).rgb();
+		int clumpColor = base.getColor();
 		Waypoint clump = createWaypoint(base.getPosition(), name, clumpColor, iconId, false, Waypoint.Type.CLUMP);
 
 		ClumpData data = clumpsById.get(clump.getId());

@@ -166,11 +166,7 @@ final class WaypointMultiActionService {
 			}
 			result.clearIconScaleOverride();
 			applyDefaultLabelPreset.accept(result, defaults);
-			if (defaults.colorRule == ModConfig.DefaultColorRule.FIXED) {
-				result.setColor(defaults.fixedColorRgb);
-			} else if (defaults.colorRule == ModConfig.DefaultColorRule.RANDOM) {
-				result.setColor(WaypointsClient.pickNewWaypointColor(Waypoint.Type.GROUP));
-			}
+			result.setColor(WaypointsClient.pickNewWaypointColor(Waypoint.Type.GROUP));
 		}
 	}
 }

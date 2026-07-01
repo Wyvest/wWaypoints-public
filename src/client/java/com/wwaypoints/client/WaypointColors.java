@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 public final class WaypointColors {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
@@ -59,6 +58,8 @@ public final class WaypointColors {
 	private static boolean loaded;
 	private static final List<Entry> waypointPreset = new ArrayList<>();
 	private static final List<Entry> folderPreset = new ArrayList<>();
+	private static int nextWaypointCycleIndex;
+	private static int nextFolderCycleIndex;
 
 	private WaypointColors() {
 	}
@@ -143,24 +144,20 @@ public final class WaypointColors {
 		return waypointPreset.getFirst();
 	}
 
-	public static Entry randomDifferent(int currentRgb) {
+	public static synchronized Entry cycle(boolean folder) {
 		ensureLoaded();
-		if (waypointPreset.isEmpty()) {
+		List<Entry> list = folder ? folderPreset : waypointPreset;
+		if (list.isEmpty()) {
 			return new Entry("White", 0xFFFFFF);
 		}
-		int base = currentRgb & 0xFFFFFF;
-		if (waypointPreset.size() == 1) {
-			return waypointPreset.getFirst();
+		int index = Math.floorMod(folder ? nextFolderCycleIndex : nextWaypointCycleIndex, list.size());
+		Entry entry = list.get(index);
+		if (folder) {
+			nextFolderCycleIndex = (index + 1) % list.size();
+		} else {
+			nextWaypointCycleIndex = (index + 1) % list.size();
 		}
-
-		Entry pick = waypointPreset.get(ThreadLocalRandom.current().nextInt(waypointPreset.size()));
-		for (int attempts = 0; attempts < 8; attempts++) {
-			if ((pick.rgb() & 0xFFFFFF) != base) {
-				return pick;
-			}
-			pick = waypointPreset.get(ThreadLocalRandom.current().nextInt(waypointPreset.size()));
-		}
-		return pick;
+		return entry;
 	}
 
 	private static synchronized void ensureLoaded() {

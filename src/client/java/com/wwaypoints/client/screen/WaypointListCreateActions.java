@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointColors;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.label.compose.IconElement;
@@ -16,23 +17,23 @@ import net.minecraft.core.BlockPos;
 import java.util.function.Consumer;
 
 final class WaypointListCreateActions {
+	private static final int DEFAULT_FOLDER_PALETTE_INDEX = 4;
+
 	private WaypointListCreateActions() {
 	}
 
 	static void createFolderFromContext(
 		WaypointManager manager,
-		int currentColorRgb,
-		float currentHueDeg,
-		float currentSaturation,
-		float currentValue,
 		Runnable pushUndoState,
 		Runnable applySearchFilter,
 		Runnable rebuildList,
 		Consumer<Waypoint> selectWaypoint
 	) {
 		pushUndoState.run();
-		Waypoint folder = manager.createEmptyFolder("New Folder", currentColorRgb);
-		folder.setColorHsv(currentHueDeg, currentSaturation, currentValue);
+		int folderRgb = WaypointColors.presetRgb(true, DEFAULT_FOLDER_PALETTE_INDEX);
+		float[] folderHsv = ColorUtil.rgbToHsv(folderRgb);
+		Waypoint folder = manager.createEmptyFolder("New Folder", folderRgb);
+		folder.setColorHsv(folderHsv[0], folderHsv[1], folderHsv[2]);
 		WaypointsClient.saveWaypoints();
 		applySearchFilter.run();
 		rebuildList.run();
@@ -163,7 +164,7 @@ final class WaypointListCreateActions {
 		}
 
 		ModConfig.TypeDefaults d = screen.createDraftDefaults;
-		int rgb = (d != null && d.colorRule == ModConfig.DefaultColorRule.FIXED) ? d.fixedColorRgb : WaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL);
+		int rgb = WaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL);
 		float[] hsv = ColorUtil.rgbToHsv(rgb);
 		WaypointListColorPickerController.setCurrentHsv(screen, hsv[0], hsv[1], hsv[2], false);
 		screen.clearCreateCoordHints();

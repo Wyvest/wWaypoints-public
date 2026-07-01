@@ -58,6 +58,49 @@ public final class KeyInputService {
 			: Component.literal("Unbound");
 	}
 
+	public static Component displayLabel(String savedKeyName) {
+		String saved = savedKeyName != null ? savedKeyName.trim() : null;
+		if (saved == null || saved.isBlank()) {
+			return Component.literal("Unbound");
+		}
+		InputConstants.Key key = keyFromName(saved);
+		if (key == null || isUnknown(key)) {
+			return Component.literal("Unbound");
+		}
+		try {
+			Component label = key.getDisplayName();
+			if (label != null && !label.getString().isBlank() && !"None".equalsIgnoreCase(label.getString().trim()) && !"Unbound".equalsIgnoreCase(label.getString().trim())) {
+				return label;
+			}
+		} catch (Throwable ignored) {
+		}
+		String pretty = prettyName(key);
+		return pretty != null && !pretty.isBlank() ? Component.literal(pretty) : Component.literal("Unbound");
+	}
+
+	public static InputConstants.Key keyFromName(String savedKeyName) {
+		if (savedKeyName == null || savedKeyName.isBlank()) {
+			return null;
+		}
+		try {
+			return InputConstants.getKey(savedKeyName.trim());
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
+	public static String keyName(InputConstants.Key key) {
+		if (key == null || isUnknown(key)) {
+			return null;
+		}
+		try {
+			String name = key.getName();
+			return name != null && !name.isBlank() ? name.trim() : null;
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
 	public static InputConstants.Key resolve(net.minecraft.client.input.KeyEvent event) {
 		if (event == null) {
 			return null;
@@ -145,7 +188,7 @@ public final class KeyInputService {
 		}
 	}
 
-	private static boolean isUnknown(InputConstants.Key key) {
+	public static boolean isUnknown(InputConstants.Key key) {
 		return key == null || key.getType() == InputConstants.Type.KEYSYM && key.getValue() == GLFW.GLFW_KEY_UNKNOWN;
 	}
 

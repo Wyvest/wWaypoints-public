@@ -103,6 +103,7 @@ final class WaypointListDetailsStateController {
 			screen.openClumpToggleButton,
 			screen.deleteOnArrivalToggleButton,
 			screen.groupCollapseDistanceSlider,
+			screen.folderKeybindRow,
 			screen.lockedToggleRow,
 			screen.iconButton,
 			screen.throughWallsRow,

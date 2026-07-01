@@ -14,6 +14,7 @@ final class WaypointListDetailsRenderCoordinator {
 			screen.detailsScrollWidth,
 			screen.detailsScrollState.widgets(),
 			screen.lockedToggleRow,
+			screen.folderKeybindRow,
 			screen.openClumpToggleButton,
 			screen.groupCollapseDistanceSlider
 		);

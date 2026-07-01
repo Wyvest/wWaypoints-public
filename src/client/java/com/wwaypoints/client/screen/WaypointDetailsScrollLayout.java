@@ -51,7 +51,7 @@ final class WaypointDetailsScrollLayout {
 			if (compactAdvancedPanel && isAdvancedWidget(widget, c)) {
 				continue;
 			}
-			if (metrics.folderLikeColorEditor && widget != c.lockedToggleRow) {
+			if (metrics.folderLikeColorEditor && widget != c.lockedToggleRow && widget != c.folderKeybindRow) {
 				if (widget == c.groupCollapseDistanceSlider || widget == c.openClumpToggleButton || widget == c.deleteOnArrivalToggleButton || widget == c.propertiesHeaderWidget) {
 					continue;
 				}
@@ -250,6 +250,8 @@ final class WaypointDetailsScrollLayout {
 			int labelSpace = metrics.fullRowLabelSpace();
 			widget.setX(rowX + labelSpace);
 			widget.setWidth(metrics.fullRowControlWidthAfterLabel());
+		} else if (widget == c.folderKeybindRow) {
+			y = folderKeybindRowY(metrics, c);
 		} else if (widget == c.lockedToggleRow) {
 			y = lockedToggleRowY(metrics, c);
 		}
@@ -263,6 +265,7 @@ final class WaypointDetailsScrollLayout {
 	private static void applyPinnedAdvancedPositions(Context c) {
 		applyPinnedAdvancedPosition(c, c.openClumpToggleButton);
 		applyPinnedAdvancedPosition(c, c.groupCollapseDistanceSlider);
+		applyPinnedAdvancedPosition(c, c.folderKeybindRow);
 		applyPinnedAdvancedPosition(c, c.lockedToggleRow);
 	}
 
@@ -281,7 +284,7 @@ final class WaypointDetailsScrollLayout {
 	}
 
 	private static boolean isAdvancedWidget(AbstractWidget widget, Context c) {
-		return widget == c.openClumpToggleButton || widget == c.groupCollapseDistanceSlider || widget == c.lockedToggleRow;
+		return widget == c.openClumpToggleButton || widget == c.groupCollapseDistanceSlider || widget == c.folderKeybindRow || widget == c.lockedToggleRow;
 	}
 
 	private static boolean compactAdvancedPanelRows(DetailsLayoutMetrics metrics, Context c) {
@@ -405,6 +408,7 @@ final class WaypointDetailsScrollLayout {
 		int x = rowX;
 		x = layoutCompactAdvancedRow(c.openClumpToggleButton, c, x, rowW, rowY, rowGap);
 		x = layoutCompactAdvancedRow(c.groupCollapseDistanceSlider, c, x, rowW, rowY, rowGap);
+		x = layoutCompactAdvancedRow(c.folderKeybindRow, c, x, rowW, rowY, rowGap);
 		layoutCompactAdvancedRow(c.lockedToggleRow, c, x, rowW, rowY, rowGap);
 	}
 
@@ -489,6 +493,7 @@ final class WaypointDetailsScrollLayout {
 	private static void applyCompactAdvancedPositions(Context c, CompactAdvancedBounds bounds) {
 		applyCompactAdvancedPosition(c, c.openClumpToggleButton, bounds);
 		applyCompactAdvancedPosition(c, c.groupCollapseDistanceSlider, bounds);
+		applyCompactAdvancedPosition(c, c.folderKeybindRow, bounds);
 		applyCompactAdvancedPosition(c, c.lockedToggleRow, bounds);
 	}
 
@@ -520,6 +525,9 @@ final class WaypointDetailsScrollLayout {
 		if (widget == c.groupCollapseDistanceSlider) {
 			return c.groupAdvancedActive;
 		}
+		if (widget == c.folderKeybindRow) {
+			return false;
+		}
 		if (widget == c.lockedToggleRow) {
 			return c.lockedAdvancedActive;
 		}
@@ -532,6 +540,9 @@ final class WaypointDetailsScrollLayout {
 		}
 		if (widget == c.groupCollapseDistanceSlider) {
 			return c.groupAdvancedActive && !c.advancedSelectionLocked;
+		}
+		if (widget == c.folderKeybindRow) {
+			return false;
 		}
 		if (widget == c.lockedToggleRow) {
 			return c.lockedAdvancedActive;
@@ -547,7 +558,11 @@ final class WaypointDetailsScrollLayout {
 
 	private static int lockedToggleRowY(DetailsLayoutMetrics metrics, Context c) {
 		if (c.folderEditor || c.commonBulkEditor) {
-			return c.advancedPanelTop + 26;
+			int y = c.advancedPanelTop + 26;
+			if (c.folderKeybindRow != null && isDesiredVisible(c, c.folderKeybindRow)) {
+				y += c.folderKeybindRow.getHeight() + Math.max(6, metrics.gap);
+			}
+			return y;
 		}
 		int y = metrics.advancedRowY(c.advancedPanelTop);
 		if (c.openClumpToggleButton != null && isDesiredVisible(c, c.openClumpToggleButton)) {
@@ -557,6 +572,10 @@ final class WaypointDetailsScrollLayout {
 			y += c.groupCollapseDistanceSlider.getHeight() + Math.max(6, metrics.gap);
 		}
 		return y;
+	}
+
+	private static int folderKeybindRowY(DetailsLayoutMetrics metrics, Context c) {
+		return c.advancedPanelTop + 26;
 	}
 
 	static final class Context {
@@ -610,6 +629,7 @@ final class WaypointDetailsScrollLayout {
 		AbstractWidget customIconDropdown;
 		AbstractWidget initialIconPreviewAnchor;
 		AbstractWidget labelIconTypeDropdown;
+		AbstractWidget folderKeybindRow;
 		AbstractWidget lockedToggleRow;
 	}
 

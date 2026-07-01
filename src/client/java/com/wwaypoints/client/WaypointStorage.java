@@ -1,5 +1,4 @@
 package com.wwaypoints.client;
-
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -14,7 +13,6 @@ import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.minecraft.core.BlockPos;
-
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -30,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
 /**
  * Handles per-world waypoint persistence.
  */
@@ -41,7 +38,6 @@ public class WaypointStorage {
 	private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 	private static volatile WorldLocation activeLocation;
 	private static volatile Boolean legacyColorLabelsOverrideForTests;
-
 	public record LoadResult(
 		List<Waypoint> waypoints,
 		Map<String, ClumpData> clumpsById,
@@ -51,7 +47,6 @@ public class WaypointStorage {
 		Set<String> foldedFolderIds,
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {}
-
 	public record WorldLocation(ModPaths.WorldKind kind, String safeName) {
 		public WorldLocation {
 			if (kind == null) kind = ModPaths.WorldKind.SINGLEPLAYER;
@@ -59,36 +54,28 @@ public class WaypointStorage {
 			safeName = ModPaths.sanitizeForFilename(safeName);
 		}
 	}
-
 	public static void setActiveLocation(WorldLocation location) {
 		activeLocation = location;
 	}
-
 	public static WorldLocation getActiveLocation() {
 		return activeLocation;
 	}
-
 	public static void clearActiveLocation() {
 		activeLocation = null;
 	}
-
 	public static void setLegacyColorLabelsOverrideForTests(Boolean value) {
 		legacyColorLabelsOverrideForTests = value;
 	}
-
 	public enum DimensionKey {
 		OVERWORLD("minecraft:overworld", "overworld.json"),
 		NETHER("minecraft:the_nether", "nether.json"),
 		END("minecraft:the_end", "end.json");
-
 		public final String id;
 		public final String fileName;
-
 		DimensionKey(String id, String fileName) {
 			this.id = id;
 			this.fileName = fileName;
 		}
-
 		public static DimensionKey fromId(String id) {
 			if (id == null) return OVERWORLD;
 			String normalized = id.trim().toLowerCase(java.util.Locale.ROOT);
@@ -107,11 +94,9 @@ public class WaypointStorage {
 			return OVERWORLD;
 		}
 	}
-
 	private static Path getLegacyPath(String worldId) {
 		return ModPaths.baseDir().resolve(worldId + ".json");
 	}
-
 	public static Path getPath(String worldId, DimensionKey dimension) {
 		DimensionKey dim = dimension != null ? dimension : DimensionKey.OVERWORLD;
 		WorldLocation loc = activeLocation;
@@ -121,7 +106,6 @@ public class WaypointStorage {
 		Path dir = ModPaths.worldsDir().resolve(worldId);
 		return dir.resolve(dim.fileName);
 	}
-
 	public static Path getPathForDimensionId(String worldId, String dimensionId) {
 		WorldLocation loc = activeLocation;
 		if (loc != null) {
@@ -133,7 +117,6 @@ public class WaypointStorage {
 		}
 		return ModPaths.worldsDir().resolve(worldId).resolve(ModPaths.dimensionFileName(dimensionId));
 	}
-
 	public static List<String> listDimensionIdsForActiveLocation() {
 		WorldLocation loc = activeLocation;
 		if (loc == null) return List.of();
@@ -159,17 +142,14 @@ public class WaypointStorage {
 		}
 		return out;
 	}
-
 	private static Path getLegacyWorldDirPath(String worldId, DimensionKey dimension) {
 		Path dir = ModPaths.baseDir().resolve(worldId);
 		return dir.resolve(dimension != null ? dimension.fileName : DimensionKey.OVERWORLD.fileName);
 	}
-
 	private static Path getLegacyWorldsPath(String worldId, DimensionKey dimension) {
 		Path dir = ModPaths.worldsDir().resolve(worldId);
 		return dir.resolve(dimension != null ? dimension.fileName : DimensionKey.OVERWORLD.fileName);
 	}
-
 	private static void migrateLegacyWorldFolderIfNeeded(String worldId) {
 		if (worldId == null || worldId.isBlank()) {
 			return;
@@ -649,7 +629,7 @@ public class WaypointStorage {
 			copyIfPresent(props, obj, "renderThroughWalls");
 			copyIfPresent(props, obj, "labelFadeStart");
 			copyIfPresent(props, obj, "labelFadeEnd");
-			copyIfPresent(props, obj, "collapseDistance");
+			copyIfPresent(props, obj, "collapseDistance"); copyIfPresent(props, obj, "folderKeybind");
 			copyIfPresent(props, obj, "dynamicY"); copyIfPresent(props, obj, "dynamicYOffset");
 		}
 		JsonObject label = item.has("label") && item.get("label").isJsonObject() ? item.getAsJsonObject("label") : null;
@@ -859,6 +839,7 @@ public class WaypointStorage {
 			} catch (Exception ignored) {
 			}
 		}
+		if (type == Waypoint.Type.FOLDER && obj.has("folderKeybind")) try { waypoint.setFolderNavigationKeybind(obj.get("folderKeybind").getAsString()); } catch (Exception ignored) {}
 		if (type == Waypoint.Type.GROUP && obj.has("collapseDistance")) {
 			try {
 				float d = obj.get("collapseDistance").getAsFloat();
@@ -1250,6 +1231,7 @@ public class WaypointStorage {
 		if (waypoint.getType() == Waypoint.Type.GROUP && waypoint.hasGroupCollapseDistanceOverride()) {
 			props.addProperty("collapseDistance", waypoint.getGroupCollapseDistanceOverride());
 		}
+		if (waypoint.getType() == Waypoint.Type.FOLDER && waypoint.hasFolderNavigationKeybind()) props.addProperty("folderKeybind", waypoint.getFolderNavigationKeybind());
 		return props;
 	}
 

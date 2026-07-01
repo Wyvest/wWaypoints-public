@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 
-import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 public final class WaypointDefaultsService {
@@ -17,7 +16,6 @@ public final class WaypointDefaultsService {
 		ModConfig config,
 		WaypointManager waypointManager,
 		Function<BlockPos, String> worldIconResolver,
-		BiConsumer<BlockPos, Waypoint> randomColorApplier,
 		Runnable saveConfig
 	) {
 		if (waypoint == null) {
@@ -91,13 +89,6 @@ public final class WaypointDefaultsService {
 			} else {
 				waypoint.clearLabelFadeRangeOverride();
 			}
-		}
-
-		ModConfig.DefaultColorRule rule = defaults.colorRule != null ? defaults.colorRule : ModConfig.DefaultColorRule.RANDOM;
-		if (rule == ModConfig.DefaultColorRule.FIXED) {
-			waypoint.setColor(defaults.fixedColorRgb);
-		} else if (rule == ModConfig.DefaultColorRule.RANDOM && randomColorApplier != null) {
-			randomColorApplier.accept(pos, waypoint);
 		}
 
 		if (waypoint.getType() == Waypoint.Type.CLUMP && config != null && waypointManager != null) {

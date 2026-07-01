@@ -220,6 +220,7 @@ final class WaypointDetailsControlsFactory {
 		Function<Float, Component> outlineThicknessLabel,
 		float outlineThicknessDefault,
 		AbstractWidget openClumpToggleButton,
+		FolderKeybindRowWidget folderKeybindRow,
 		BooleanSupplier currentLockEnabled,
 		Runnable toggleCurrentLock,
 		ToggleRowWidget.IconRenderer lockIconRenderer,
@@ -258,6 +259,7 @@ final class WaypointDetailsControlsFactory {
 		if (registerWidget != null) {
 			registerWidget.accept(openClumpToggleButton, DetailsColumn.FULL);
 		}
+		add(addWidget, registerWidget, folderKeybindRow, DetailsColumn.FULL);
 
 		ToggleRowWidget lockedToggleRow = new ToggleRowWidget(
 			x,
@@ -280,6 +282,7 @@ final class WaypointDetailsControlsFactory {
 			blockToggleRow,
 			throughWallsRow,
 			outlineThicknessSlider,
+			folderKeybindRow,
 			lockedToggleRow
 		);
 	}
@@ -427,6 +430,7 @@ final class WaypointDetailsControlsFactory {
 		ToggleRowWidget blockToggleRow,
 		ToggleRowWidget throughWallsRow,
 		WaypointRangedFloatSlider outlineThicknessSlider,
+		FolderKeybindRowWidget folderKeybindRow,
 		ToggleRowWidget lockedToggleRow
 	) {
 	}

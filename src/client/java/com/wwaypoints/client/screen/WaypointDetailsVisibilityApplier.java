@@ -95,6 +95,11 @@ final class WaypointDetailsVisibilityApplier {
 		if (state.groupSelected()) {
 			controls.groupCollapseDistanceSlider().refresh();
 		}
+		setWidgetVisibleAndActive(
+			controls.folderKeybindRow(),
+			state.folderSelected() && state.hasSelection() && !state.bulkEditing(),
+			state.folderSelected() && state.hasSelection() && !state.bulkEditing() && !state.selectionLocked()
+		);
 		setWidgetVisibleAndActive(controls.propertiesHeaderWidget(), false, false);
 		setWidgetVisibleAndActive(
 			controls.lockedToggleRow(),
@@ -158,6 +163,7 @@ final class WaypointDetailsVisibilityApplier {
 		setWidgetVisibleAndActive(controls.deleteOnArrivalToggleButton(), false, false);
 		setWidgetVisibleAndActive(controls.propertiesHeaderWidget(), false, false);
 		setWidgetVisibleAndActive(controls.groupCollapseDistanceSlider(), false, false);
+		setWidgetVisibleAndActive(controls.folderKeybindRow(), false, false);
 		setWidgetVisibleAndActive(controls.lockedToggleRow(), false, false);
 	}
 
@@ -290,6 +296,7 @@ final class WaypointDetailsVisibilityApplier {
 		AbstractWidget openClumpToggleButton,
 		AbstractWidget deleteOnArrivalToggleButton,
 		WaypointRangedFloatSlider groupCollapseDistanceSlider,
+		AbstractWidget folderKeybindRow,
 		ToggleRowWidget lockedToggleRow,
 		AbstractWidget iconButton,
 		ToggleRowWidget throughWallsRow,

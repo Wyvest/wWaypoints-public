@@ -66,6 +66,7 @@ final class WaypointListDetailsPanelController {
 		context.customIconDropdown = screen.customIconDropdown;
 		context.initialIconPreviewAnchor = screen.initialIconPreviewAnchor;
 		context.labelIconTypeDropdown = screen.labelIconTypeDropdown;
+		context.folderKeybindRow = screen.folderKeybindRow;
 		context.lockedToggleRow = screen.lockedToggleRow;
 		WaypointDetailsScrollLayout.Result result = WaypointDetailsScrollLayout.layout(context);
 		screen.hsvSquareX = result.hsvSquareX();

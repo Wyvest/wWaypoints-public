@@ -3,8 +3,6 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.preset.LabelPreset;
-import com.wwaypoints.client.label.preset.LabelPresetStore;
-import java.util.List;
 import java.util.Locale;
 import net.minecraft.network.chat.Component;
 
@@ -15,7 +13,6 @@ final class SettingsComposerGlobalLayoutControls {
 	static int add(SettingsScreen screen, int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp) {
 		y += 8;
 		y = screen.composerAddSectionHeader(y, "Label");
-		y = addPresetColorRows(screen, y, rowH, rowGap);
 		y = addPresetBlockPropertiesRow(screen, y, rowH, rowGap);
 		y += 8;
 		y = screen.composerAddControlRow(
@@ -105,52 +102,6 @@ final class SettingsComposerGlobalLayoutControls {
 		);
 	}
 
-	private static int addPresetColorRows(SettingsScreen screen, int y, int rowH, int rowGap) {
-		LabelPreset preset = activeEditablePreset(screen);
-		if (preset == null) {
-			return y;
-		}
-		ModConfig.DefaultColorRule selected = preset.colorRule != null && preset.colorRule != ModConfig.DefaultColorRule.INHERIT
-			? preset.colorRule
-			: ModConfig.DefaultColorRule.RANDOM;
-		UiDropdown<ModConfig.DefaultColorRule> colorRule = new UiDropdown<>(
-			0,
-			0,
-			10,
-			rowH,
-			List.of(ModConfig.DefaultColorRule.FIXED, ModConfig.DefaultColorRule.RANDOM),
-			selected,
-			value -> value == ModConfig.DefaultColorRule.FIXED ? "Fixed" : "Random",
-			value -> {
-				LabelPreset current = activeEditablePreset(screen);
-				if (current == null) return;
-				current.colorRule = value == ModConfig.DefaultColorRule.FIXED ? ModConfig.DefaultColorRule.FIXED : ModConfig.DefaultColorRule.RANDOM;
-				current.lastModifiedMs = System.currentTimeMillis();
-				LabelPresetStore.save();
-				screen.activeLabelPreset = LabelPresetStore.findById(current.id);
-				screen.init();
-			}
-		);
-		y = screen.composerAddControlRow(y, rowH, rowGap, "Color rule", null, colorRule);
-		if (selected == ModConfig.DefaultColorRule.FIXED) {
-			String hex = String.format(Locale.ROOT, "#%06X", preset.fixedColorRgb & 0xFFFFFF);
-			UiButton fixedColor = new UiButton(0, 0, 10, rowH, Component.literal(hex), () -> {
-				LabelPreset current = activeEditablePreset(screen);
-				if (current == null) return;
-				ScreenPopupHost.open(screen, new HsvColorPickerScreen(screen, Component.literal("Pick Fixed Color"), current.fixedColorRgb, rgb -> {
-					LabelPreset updated = activeEditablePreset(screen);
-					if (updated == null) return;
-					updated.fixedColorRgb = rgb & 0xFFFFFF;
-					updated.lastModifiedMs = System.currentTimeMillis();
-					LabelPresetStore.save();
-					screen.activeLabelPreset = LabelPresetStore.findById(updated.id);
-				}));
-			});
-			y = screen.composerAddControlRow(y, rowH, rowGap, "Fixed color", null, fixedColor);
-		}
-		return y;
-	}
-
 	private static int addPresetBlockPropertiesRow(SettingsScreen screen, int y, int rowH, int rowGap) {
 		LabelPreset preset = activeEditablePreset(screen);
 		if (preset == null) {
@@ -170,7 +121,7 @@ final class SettingsComposerGlobalLayoutControls {
 		LabelPreset preset = screen.activeLabelPreset;
 		ModConfig cfg = com.wwaypoints.WaypointsClient.getConfig();
 		if (preset == null && cfg != null && cfg.activeLabelPresetId != null && !cfg.activeLabelPresetId.isBlank()) {
-			preset = LabelPresetStore.findById(cfg.activeLabelPresetId);
+			preset = com.wwaypoints.client.label.preset.LabelPresetStore.findById(cfg.activeLabelPresetId);
 		}
 		return preset;
 	}

@@ -507,6 +507,10 @@ public final class QuickWaypointController {
 			if (adjacent != null && adjacent.getType() == Waypoint.Type.CLUMP && !adjacent.isLocked()) {
 				paintClumpId = adjacent.getId();
 			} else {
+				Integer seedColor = null;
+				float seedHueDeg = 0.0f;
+				float seedSaturation = 0.0f;
+				float seedValue = 1.0f;
 				if (waypointManager.isOccupied(tmpQuickPos)) {
 					Waypoint normalAt = waypointManager.getNormalAt(tmpQuickPos);
 					if (normalAt == null || normalAt.isLocked()) {
@@ -516,12 +520,20 @@ public final class QuickWaypointController {
 						return;
 					}
 					seedNameForNewMember = normalAt.getName() != null ? normalAt.getName() : "";
+					seedColor = normalAt.getColor();
+					seedHueDeg = normalAt.getHueDeg();
+					seedSaturation = normalAt.getSaturation();
+					seedValue = normalAt.getValue();
 					waypointManager.removeWaypoint(normalAt);
 				}
 				BlockPos stablePos = tmpQuickPos.immutable();
-				int clumpColor = context.pickNewWaypointColor(Waypoint.Type.CLUMP);
+				int clumpColor = seedColor != null ? seedColor : context.pickNewWaypointColor(Waypoint.Type.CLUMP);
 				Waypoint createdClump = waypointManager.createWaypoint(stablePos, "", clumpColor, context.defaultIconId(), false, Waypoint.Type.CLUMP);
 				context.applyDefaultsToNewWaypoint(stablePos, createdClump);
+				if (seedColor != null) {
+					createdClump.setColor(seedColor);
+					createdClump.setColorHsv(seedHueDeg, seedSaturation, seedValue);
+				}
 				applyQuickCreateContainerToWaypoint(createdClump, paintContainer);
 				WaypointMenuNavigation.State nav = WaypointMenuContextService.peekNavigation(context.foldedContextKeyForCurrent());
 				boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(nav);

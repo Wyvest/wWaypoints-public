@@ -574,6 +574,15 @@ final class WaypointListInitControlsCoordinator {
 			value -> WaypointListBlockLabelEditActions.outlineThicknessLabel(screen, value),
 			WaypointsClient.getConfig().outlineThickness,
 			screen.openClumpToggleButton,
+			new FolderKeybindRowWidget(
+				screen.detailsScrollLeft,
+				screen.detailsScrollTop,
+				screen.detailsScrollWidth,
+				btnH,
+				() -> screen.selected != null ? screen.selected.getFolderNavigationKeybind() : null,
+				() -> screen.folderKeybindCaptureActive,
+				() -> WaypointFolderKeybindCaptureController.begin(screen)
+			),
 			screen::isCurrentLockEnabled,
 			screen::toggleCurrentLock,
 			(guiGraphics, x, y, size, active) -> WaypointDetailsPanelRenderer.renderLockToggleIcon(guiGraphics, WaypointListScreen.LOCK_ICON_TEX, x, y, size, active),
@@ -586,6 +595,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.blockToggleRow = controls.blockToggleRow();
 		screen.throughWallsRow = controls.throughWallsRow();
 		screen.outlineThicknessSlider = controls.outlineThicknessSlider();
+		screen.folderKeybindRow = controls.folderKeybindRow();
 		screen.lockedToggleRow = controls.lockedToggleRow();
 	}
 

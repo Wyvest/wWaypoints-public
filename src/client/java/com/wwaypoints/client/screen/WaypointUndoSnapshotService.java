@@ -79,6 +79,7 @@ final class WaypointUndoSnapshotService {
 		dst.setHidden(src.isHidden());
 		dst.setDynamicY(src.isDynamicY());
 		dst.setDynamicYOffset(src.getDynamicYOffset());
+		dst.setFolderNavigationKeybind(src.getFolderNavigationKeybind());
 		dst.setSourcePresetId(src.getSourcePresetId());
 		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
 		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));

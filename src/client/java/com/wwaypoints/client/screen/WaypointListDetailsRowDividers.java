@@ -13,6 +13,7 @@ final class WaypointListDetailsRowDividers {
 		int detailsScrollWidth,
 		Iterable<AbstractWidget> widgets,
 		AbstractWidget lockedToggleRow,
+		AbstractWidget folderKeybindRow,
 		AbstractWidget openClumpToggleButton,
 		AbstractWidget groupCollapseDistanceSlider
 	) {
@@ -25,7 +26,7 @@ final class WaypointListDetailsRowDividers {
 				continue;
 			}
 			if (widget instanceof SpacerWidget || widget instanceof SectionHeaderWidget || widget instanceof CaptionWidget
-				|| widget == lockedToggleRow || widget == openClumpToggleButton || widget == groupCollapseDistanceSlider) {
+				|| widget == lockedToggleRow || widget == folderKeybindRow || widget == openClumpToggleButton || widget == groupCollapseDistanceSlider) {
 				continue;
 			}
 			int x = widget.getX();

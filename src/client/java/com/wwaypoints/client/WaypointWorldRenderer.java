@@ -20,7 +20,6 @@ import com.wwaypoints.client.mixin.RenderSetupTextureBindingAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
 import com.wwaypoints.client.mixin.RenderTypeInvoker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
@@ -320,6 +319,7 @@ public final class WaypointWorldRenderer {
 			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState);
 			boolean renderBlocks = true;
 			boolean itemFocus = WaypointsClient.isRenderWaypointMenuItemFocusActive();
+			ArrayList<BlockRenderEntry> blockRenderEntries = new ArrayList<>();
 
 			for (Waypoint waypoint : waypointManager.getInternal()) {
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
@@ -440,12 +440,23 @@ public final class WaypointWorldRenderer {
 					int outlineAlpha2 = (int) (outlineAlpha * alphaMul);
 					int fillAlpha2 = (int) (fillAlpha * alphaMul);
 					if (renderBlocks) {
-						if (waypoint.getType() == Waypoint.Type.NORMAL) {
-							renderNormalWaypoint(matrices, mc.font, consumers, waypoint, cameraPos, distSq, settings.renderThroughWalls, outlineAlpha2, fillAlpha2, outlineThickness, settings.iconScale, pass);
-						} else if (waypoint.getType() == Waypoint.Type.CLUMP) {
-							renderClumpWaypoint(matrices, mc.font, consumers, waypointManager, waypoint, cameraPos, distSq, settings.renderThroughWalls, outlineAlpha2, fillAlpha2, outlineThickness, settings.iconScale, pass);
-						}
+						blockRenderEntries.add(new BlockRenderEntry(waypoint, settings.renderThroughWalls, outlineAlpha2, fillAlpha2, outlineThickness));
 					}
+			}
+
+			for (BlockRenderEntry entry : blockRenderEntries) {
+				if (entry.waypoint().getType() == Waypoint.Type.NORMAL) {
+					renderNormalWaypointFill(matrices, consumers, entry.waypoint(), cameraPos, entry.throughWalls(), entry.fillAlpha(), pass);
+				} else if (entry.waypoint().getType() == Waypoint.Type.CLUMP) {
+					renderClumpWaypointFill(matrices, consumers, waypointManager, entry.waypoint(), cameraPos, entry.throughWalls(), entry.fillAlpha(), pass);
+				}
+			}
+			for (BlockRenderEntry entry : blockRenderEntries) {
+				if (entry.waypoint().getType() == Waypoint.Type.NORMAL) {
+					renderNormalWaypointOutline(matrices, consumers, entry.waypoint(), cameraPos, entry.throughWalls(), entry.outlineAlpha(), entry.outlineThickness(), pass);
+				} else if (entry.waypoint().getType() == Waypoint.Type.CLUMP) {
+					renderClumpWaypointOutline(matrices, consumers, waypointManager, entry.waypoint(), cameraPos, entry.throughWalls(), entry.outlineAlpha(), entry.outlineThickness(), pass);
+				}
 			}
 
 		} finally {
@@ -557,18 +568,13 @@ public final class WaypointWorldRenderer {
 			|| !state.canOcclude();
 	}
 
-	private static void renderNormalWaypoint(
+	private static void renderNormalWaypointFill(
 		PoseStack matrices,
-		Font font,
 		MultiBufferSource consumers,
 		Waypoint waypoint,
 		Vec3 cameraPos,
-		double distSq,
 		boolean throughWalls,
-		int outlineAlpha,
 		int fillAlpha,
-		float outlineThickness,
-		float iconScale,
 		BlockRenderPass pass
 	) {
 		if (fillAlpha > 0) {
@@ -576,37 +582,42 @@ public final class WaypointWorldRenderer {
 			VertexConsumer fillConsumer = consumers.getBuffer(filledRenderType(throughWalls, pass));
 			drawFilledBox(matrices, fillConsumer, fillBox, waypoint.getColor(), fillAlpha);
 		}
+	}
+
+	private static void renderNormalWaypointOutline(
+		PoseStack matrices,
+		MultiBufferSource consumers,
+		Waypoint waypoint,
+		Vec3 cameraPos,
+		boolean throughWalls,
+		int outlineAlpha,
+		float outlineThickness,
+		BlockRenderPass pass
+	) {
 		AABB outlineBox = blockAabbCameraRelative(waypoint, cameraPos, OUTLINE_EXPAND);
 		VertexConsumer lineConsumer = consumers.getBuffer(lineRenderType(throughWalls, pass));
 		drawLineBox(matrices, lineConsumer, outlineBox, waypoint.getColor(), outlineAlpha, outlineThickness);
 	}
 
-	private static void renderClumpWaypoint(
+	private static void renderClumpWaypointFill(
 		PoseStack matrices,
-		Font font,
 		MultiBufferSource consumers,
 		WaypointManager waypointManager,
 		Waypoint clump,
 		Vec3 cameraPos,
-		double distSq,
 		boolean throughWalls,
-		int outlineAlpha,
 		int fillAlpha,
-		float outlineThickness,
-		float iconScale,
 		BlockRenderPass pass
 	) {
 		ClumpData clumpData = waypointManager.getClumpData(clump.getId());
 		if (clumpData == null || clumpData.size() == 0) {
-			renderNormalWaypoint(matrices, font, consumers, clump, cameraPos, distSq, throughWalls, outlineAlpha, fillAlpha, outlineThickness, iconScale, pass);
+			renderNormalWaypointFill(matrices, consumers, clump, cameraPos, throughWalls, fillAlpha, pass);
 			return;
 		}
 
 		Set<BlockPos> positions = new HashSet<>(clumpData.getMembersByPos().keySet());
 		PoseStack.Pose pose = matrices.last();
-		float lineWidth = outlineThickness;
 		int rgb = clump.getColor();
-		int alpha = outlineAlpha;
 
 		if (fillAlpha > 0) {
 			VertexConsumer fillConsumer = consumers.getBuffer(filledRenderType(throughWalls, pass));
@@ -621,6 +632,30 @@ public final class WaypointWorldRenderer {
 			}
 			drawMergedFilledFaces(pose, fillConsumer, exposedFaces, cameraPos, OUTLINE_EXPAND, rgb, fillAlpha);
 		}
+	}
+
+	private static void renderClumpWaypointOutline(
+		PoseStack matrices,
+		MultiBufferSource consumers,
+		WaypointManager waypointManager,
+		Waypoint clump,
+		Vec3 cameraPos,
+		boolean throughWalls,
+		int outlineAlpha,
+		float outlineThickness,
+		BlockRenderPass pass
+	) {
+		ClumpData clumpData = waypointManager.getClumpData(clump.getId());
+		if (clumpData == null || clumpData.size() == 0) {
+			renderNormalWaypointOutline(matrices, consumers, clump, cameraPos, throughWalls, outlineAlpha, outlineThickness, pass);
+			return;
+		}
+
+		Set<BlockPos> positions = new HashSet<>(clumpData.getMembersByPos().keySet());
+		PoseStack.Pose pose = matrices.last();
+		float lineWidth = outlineThickness;
+		int rgb = clump.getColor();
+		int alpha = outlineAlpha;
 
 		Map<EdgeKey, EnumSet<Dir>> edges = new HashMap<>();
 		for (BlockPos pos : positions) {
@@ -1318,6 +1353,15 @@ public final class WaypointWorldRenderer {
 	 */
 	private static final class DoubleRef {
 		double value = Double.POSITIVE_INFINITY;
+	}
+
+	private record BlockRenderEntry(
+		Waypoint waypoint,
+		boolean throughWalls,
+		int outlineAlpha,
+		int fillAlpha,
+		float outlineThickness
+	) {
 	}
 
 	private enum BlockRenderPass {

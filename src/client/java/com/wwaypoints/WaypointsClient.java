@@ -8,6 +8,7 @@ import com.wwaypoints.client.screen.WaypointCreatePreset;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.FolderData;
+import com.wwaypoints.client.FolderNavigationKeybindService;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointWorldRenderer;
 import com.wwaypoints.client.ModConfig;
@@ -286,6 +287,7 @@ public class WaypointsClient implements ClientModInitializer {
 		handleOpenWaypointSettingsKey(client);
 		handleToggleSneakKey(client);
 		handleHideWaypointsKey(client);
+		handleFolderNavigationKeybinds(client);
 		handleSignGuiPopupToggleKey(client);
 		handleClearUnlockedKey(client);
 	}
@@ -325,10 +327,6 @@ public class WaypointsClient implements ClientModInitializer {
 	}
 
 	private static int pickNewWaypointColorForPreset(String presetId, Waypoint.Type type) {
-		LabelPreset preset = LabelPresetStore.findById(presetId);
-		if (preset != null && preset.colorRule == ModConfig.DefaultColorRule.FIXED) {
-			return preset.fixedColorRgb;
-		}
 		return pickNewWaypointColor(type);
 	}
 
@@ -456,6 +454,17 @@ public class WaypointsClient implements ClientModInitializer {
 					: Component.literal("Showing waypoints within " + threshold + " blocks"));
 			showActionbarStyleFeedback(client, msg);
 		}
+	}
+
+	private static void handleFolderNavigationKeybinds(Minecraft client) {
+		FolderNavigationKeybindService.tick(
+			client,
+			waypointManager,
+			getWaypointMenuNavigationForCurrentContext(),
+			WaypointsClient::saveWaypoints,
+			WaypointsClient::notifyWaypointMenuNavigationChangedIfOpen,
+			msg -> showActionbarStyleFeedback(client, msg)
+		);
 	}
 
 	private static void handleSignGuiPopupToggleKey(Minecraft client) {
@@ -1051,7 +1060,6 @@ public class WaypointsClient implements ClientModInitializer {
 			getConfig(),
 			waypointManager,
 			WaypointsClient::iconIdForWorldBlock,
-			(ignoredPos, target) -> target.setColor(pickNewWaypointColor(target.getType())),
 			WaypointsClient::saveConfig
 		);
 	}

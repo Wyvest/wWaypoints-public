@@ -15,6 +15,9 @@ final class WaypointListKeyHandler {
 	}
 
 	static boolean keyPressed(WaypointListScreen screen, Minecraft minecraft, KeyEvent event, Function<KeyEvent, Boolean> superKeyPressed) {
+		if (WaypointFolderKeybindCaptureController.handleKey(screen, event)) {
+			return true;
+		}
 		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
 			UiDropdown.closeAnyMenu();
 			return true;

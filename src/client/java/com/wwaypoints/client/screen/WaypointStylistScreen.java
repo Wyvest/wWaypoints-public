@@ -213,7 +213,7 @@ public final class WaypointStylistScreen extends Screen {
 				if (this.minecraft == null) return;
 				ModConfig c0 = WaypointsClient.getConfig();
 				String current = (c0 != null && c0.labelIconFallbackId != null && !c0.labelIconFallbackId.isBlank()) ? c0.labelIconFallbackId : "minecraft:grass_block";
-				this.minecraft.setScreen(new IconPickerScreen(this, id -> {
+				ScreenPopupHost.open(this, new IconPickerScreen(this, id -> {
 					ModConfig c = WaypointsClient.getConfig();
 					if (c == null) return;
 					c.labelIconFallbackId = id;
@@ -395,7 +395,7 @@ public final class WaypointStylistScreen extends Screen {
 	private void closeToParent() {
 		maybeSavePreviewColor(true);
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 
@@ -485,16 +485,22 @@ public final class WaypointStylistScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
+		}
 		guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 15, 0xFFFFFFFF);
 
-		guiGraphics.fill(leftX - 6, leftY - 6, leftX + leftW + 6, leftY + leftH, PANEL_BG);
-		guiGraphics.fill(leftX - 6, leftY - 6, leftX + leftW + 6, leftY + 18, HEADER_BG);
+		guiGraphics.fill(leftX - 6, leftY - 6, leftX + leftW + 6, leftY + leftH,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : PANEL_BG);
+		guiGraphics.fill(leftX - 6, leftY - 6, leftX + leftW + 6, leftY + 18,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : HEADER_BG);
 		guiGraphics.hLine(leftX - 6, leftX + leftW + 6, leftY + 18, 0x204C9AFF);
 		guiGraphics.drawString(this.font, Component.literal("Defaults"), leftX, leftY - 18, TEXT_MUTED, false);
 
-		guiGraphics.fill(rightX - 6, rightY - 6, rightX + rightW + 6, rightY + rightH, PANEL_BG);
-		guiGraphics.fill(rightX - 6, rightY - 6, rightX + rightW + 6, rightY + 18, HEADER_BG);
+		guiGraphics.fill(rightX - 6, rightY - 6, rightX + rightW + 6, rightY + rightH,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : PANEL_BG);
+		guiGraphics.fill(rightX - 6, rightY - 6, rightX + rightW + 6, rightY + 18,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : HEADER_BG);
 		guiGraphics.hLine(rightX - 6, rightX + rightW + 6, rightY + 18, 0x204C9AFF);
 		guiGraphics.drawString(this.font, Component.literal("Live Preview"), rightX, rightY - 18, TEXT_MUTED, false);
 

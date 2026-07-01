@@ -47,6 +47,7 @@ public final class LabelPresetStore {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wwaypoints");
 	private static final int FORMAT_VERSION = 1;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	public static final String BLOCK_ONLY_PRESET_ID = "wwaypoints:block_only";
 
 	private static volatile boolean loaded = false;
 	private static int loadedFormatVersion = FORMAT_VERSION;
@@ -140,6 +141,12 @@ public final class LabelPresetStore {
 			}
 		}
 		if (installShippingDefaults && ensureDefaultInstalledPresets()) {
+			migrated = true;
+		}
+		if (ensureBlockOnlyPreset()) {
+			migrated = true;
+		}
+		if (pinBlockOnlyPresetToBottom()) {
 			migrated = true;
 		}
 		if (ensureAtLeastOneVisible()) {
@@ -370,6 +377,66 @@ public final class LabelPresetStore {
 			changed = true;
 		}
 		return changed;
+	}
+
+	private static boolean ensureBlockOnlyPreset() {
+		LabelPreset preset = findByIdNoLoad(BLOCK_ONLY_PRESET_ID);
+		boolean changed = false;
+		if (preset == null) {
+			preset = new LabelPreset(
+				BLOCK_ONLY_PRESET_ID,
+				"Block Only",
+				"builtin.block_only",
+				BuiltInPresets.compositionFor("builtin.icon"),
+				BuiltInPresets.globalsFor("builtin.icon")
+			);
+			preset.createdAtMs = 0L;
+			MY_PRESETS.add(preset);
+			changed = true;
+		}
+		if (!"Block Only".equals(preset.name)) {
+			preset.name = "Block Only";
+			changed = true;
+		}
+		if (!preset.blockOnly) {
+			preset.blockOnly = true;
+			changed = true;
+		}
+		if (preset.visibleInLists) {
+			preset.visibleInLists = false;
+			changed = true;
+		}
+		if (!preset.blockRender) {
+			preset.blockRender = true;
+			changed = true;
+		}
+		if (preset.colorRule == null) {
+			preset.colorRule = ModConfig.DefaultColorRule.RANDOM;
+			changed = true;
+		}
+		return changed;
+	}
+
+	private static boolean pinBlockOnlyPresetToBottom() {
+		LabelPreset preset = findByIdNoLoad(BLOCK_ONLY_PRESET_ID);
+		if (preset == null) {
+			return false;
+		}
+		int current = MY_PRESETS.indexOf(preset);
+		if (current == MY_PRESETS.size() - 1) {
+			return false;
+		}
+		MY_PRESETS.remove(current);
+		MY_PRESETS.add(preset);
+		return true;
+	}
+
+	private static LabelPreset findByIdNoLoad(String id) {
+		if (id == null) return null;
+		for (LabelPreset p : MY_PRESETS) {
+			if (p != null && id.equals(p.id)) return p;
+		}
+		return null;
 	}
 
 	private static boolean removeRetiredDevPresetCopies() {
@@ -615,6 +682,7 @@ public final class LabelPresetStore {
 		ensureLoaded();
 		LabelPreset source = findById(sourcePresetId);
 		if (source == null) return null;
+		if (isBlockOnlyPreset(source)) return null;
 		String normalized = normalizePresetName(name);
 		if (normalized.isEmpty()) {
 			normalized = suggestedCopyName(source);
@@ -628,6 +696,12 @@ public final class LabelPresetStore {
 		);
 		copy.visibleInLists = source.visibleInLists;
 		copy.blockRender = source.blockRender;
+		copy.blockThroughWalls = source.blockThroughWalls;
+		copy.outlineOpacityPercent = source.outlineOpacityPercent;
+		copy.fillOpacityPercent = source.fillOpacityPercent;
+		copy.outlineThickness = source.outlineThickness;
+		copy.colorRule = source.colorRule != null ? source.colorRule : ModConfig.DefaultColorRule.RANDOM;
+		copy.fixedColorRgb = source.fixedColorRgb;
 		copy.originBuiltInId = source.originBuiltInId;
 		copy.originPresetId = source.id;
 		copy.originComposition = source.originComposition != null
@@ -647,6 +721,12 @@ public final class LabelPresetStore {
 		LabelGlobals globals,
 		boolean blockRender,
 		boolean visibleInLists,
+		boolean blockThroughWalls,
+		int outlineOpacityPercent,
+		int fillOpacityPercent,
+		Float outlineThickness,
+		ModConfig.DefaultColorRule colorRule,
+		int fixedColorRgb,
 		String originBuiltInId,
 		String originPresetId,
 		LabelComposition originComposition,
@@ -669,6 +749,12 @@ public final class LabelPresetStore {
 		);
 		p.blockRender = blockRender;
 		p.visibleInLists = visibleInLists;
+		p.blockThroughWalls = blockThroughWalls;
+		p.outlineOpacityPercent = outlineOpacityPercent;
+		p.fillOpacityPercent = fillOpacityPercent;
+		p.outlineThickness = outlineThickness != null && Float.isFinite(outlineThickness) ? outlineThickness : null;
+		p.colorRule = colorRule != null && colorRule != ModConfig.DefaultColorRule.INHERIT ? colorRule : ModConfig.DefaultColorRule.RANDOM;
+		p.fixedColorRgb = fixedColorRgb & 0xFFFFFF;
 		p.originBuiltInId = originBuiltInId != null && !originBuiltInId.isBlank() ? originBuiltInId : null;
 		p.originPresetId = originPresetId != null && !originPresetId.isBlank() ? originPresetId : null;
 		p.originComposition = originComposition != null ? LabelCompositions.deepCopy(originComposition) : null;
@@ -745,6 +831,7 @@ public final class LabelPresetStore {
 
 	public static synchronized List<LabelPreset> myPresets() {
 		ensureLoaded();
+		pinBlockOnlyPresetToBottom();
 		return new ArrayList<>(MY_PRESETS);
 	}
 
@@ -771,6 +858,8 @@ public final class LabelPresetStore {
 			}
 		}
 		bootstrapDefaultsIfEmpty(false);
+		ensureBlockOnlyPreset();
+		pinBlockOnlyPresetToBottom();
 		ensureAtLeastOneVisible();
 		save();
 	}
@@ -779,7 +868,7 @@ public final class LabelPresetStore {
 		ensureLoaded();
 		ArrayList<LabelPreset> out = new ArrayList<>();
 		for (LabelPreset p : MY_PRESETS) {
-			if (p != null && p.visibleInLists) {
+			if (p != null && p.visibleInLists && !isBlockOnlyPreset(p)) {
 				out.add(p);
 			}
 		}
@@ -790,6 +879,7 @@ public final class LabelPresetStore {
 		ensureLoaded();
 		LabelPreset p = findById(presetId);
 		if (p == null) return false;
+		if (isBlockOnlyPreset(p)) return false;
 		if (!visible && visiblePresetCountExcept(presetId) <= 0) {
 			return false;
 		}
@@ -1041,6 +1131,7 @@ public final class LabelPresetStore {
 	public static synchronized boolean movePreset(String presetId, int targetIndex) {
 		ensureLoaded();
 		if (presetId == null) return false;
+		if (BLOCK_ONLY_PRESET_ID.equals(presetId)) return false;
 		int from = -1;
 		for (int i = 0; i < MY_PRESETS.size(); i++) {
 			LabelPreset p = MY_PRESETS.get(i);
@@ -1050,10 +1141,12 @@ public final class LabelPresetStore {
 			}
 		}
 		if (from < 0) return false;
-		targetIndex = Mth.clamp(targetIndex, 0, MY_PRESETS.size() - 1);
+		int maxTarget = Math.max(0, MY_PRESETS.size() - (findByIdNoLoad(BLOCK_ONLY_PRESET_ID) != null ? 2 : 1));
+		targetIndex = Mth.clamp(targetIndex, 0, maxTarget);
 		if (from == targetIndex) return false;
 		LabelPreset p = MY_PRESETS.remove(from);
 		MY_PRESETS.add(targetIndex, p);
+		pinBlockOnlyPresetToBottom();
 		p.lastModifiedMs = System.currentTimeMillis();
 		save();
 		return true;
@@ -1211,11 +1304,16 @@ public final class LabelPresetStore {
 		ensureLoaded();
 		LabelPreset target = findById(presetId);
 		if (target == null) return false;
-		if (MY_PRESETS.size() <= 1) return false;
+		if (isBlockOnlyPreset(target)) return false;
+		if (normalPresetCountExcept(presetId) <= 0) return false;
 		MY_PRESETS.removeIf(p -> presetId.equals(p.id));
 		ensureAtLeastOneVisible();
 		save();
 		return true;
+	}
+
+	public static boolean isBlockOnlyPreset(LabelPreset preset) {
+		return preset != null && (preset.blockOnly || BLOCK_ONLY_PRESET_ID.equals(preset.id));
 	}
 
 	public static synchronized boolean resetPresetToOrigin(String presetId) {
@@ -1239,12 +1337,12 @@ public final class LabelPresetStore {
 			return false;
 		}
 		for (LabelPreset p : MY_PRESETS) {
-			if (p != null && p.visibleInLists) {
+			if (p != null && p.visibleInLists && !isBlockOnlyPreset(p)) {
 				return false;
 			}
 		}
 		for (LabelPreset p : MY_PRESETS) {
-			if (p != null) {
+			if (p != null && !isBlockOnlyPreset(p)) {
 				p.visibleInLists = true;
 				p.lastModifiedMs = System.currentTimeMillis();
 				return true;
@@ -1256,7 +1354,18 @@ public final class LabelPresetStore {
 	private static int visiblePresetCountExcept(String presetId) {
 		int count = 0;
 		for (LabelPreset p : MY_PRESETS) {
+			if (isBlockOnlyPreset(p)) continue;
 			if (p == null || !p.visibleInLists) continue;
+			if (presetId != null && presetId.equals(p.id)) continue;
+			count++;
+		}
+		return count;
+	}
+
+	private static int normalPresetCountExcept(String presetId) {
+		int count = 0;
+		for (LabelPreset p : MY_PRESETS) {
+			if (p == null || isBlockOnlyPreset(p)) continue;
 			if (presetId != null && presetId.equals(p.id)) continue;
 			count++;
 		}

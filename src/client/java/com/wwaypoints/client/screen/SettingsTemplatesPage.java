@@ -5,11 +5,9 @@ import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
 import java.util.ArrayList;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -173,7 +171,7 @@ final class SettingsTemplatesPage {
 	static void renameSelected(SettingsScreen screen) {
 		WaypointTemplates.Template t = selected(screen);
 		if (t != null && t.name != null) {
-			screen.openChildScreen(new TemplateRenameScreen(screen, t.name, newName -> {
+			ScreenPopupHost.open(screen, new TemplateRenameScreen(screen, t.name, newName -> {
 				if (newName != null && !newName.isBlank()) {
 					WaypointTemplates.renameTemplate(t.name, newName);
 				}
@@ -184,23 +182,22 @@ final class SettingsTemplatesPage {
 	static void editSelectedGroup(SettingsScreen screen) {
 		WaypointTemplates.Template t = selected(screen);
 		if (t != null && t.name != null) {
-			screen.openChildScreen(new TemplateGroupSettingsScreen(screen, t.name, () -> screen.openChildScreen(screen)));
+			ScreenPopupHost.open(screen, new TemplateGroupSettingsScreen(screen, t.name, () -> screen.openChildScreen(screen)));
 		}
 	}
 
 	static void deleteSelected(SettingsScreen screen) {
 		WaypointTemplates.Template t = selected(screen);
 		if (t != null && t.name != null) {
-			screen.openChildScreen(new ConfirmScreen(confirmed -> {
-				Minecraft mc = Minecraft.getInstance();
+			ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen,
+				Component.literal("Delete template?"),
+				Component.literal("This cannot be undone."),
+				confirmed -> {
 				if (confirmed) {
 					WaypointTemplates.deleteTemplate(t.name);
 					screen.templatesSelectedIdx = -1;
 				}
-				if (mc != null) {
-					mc.setScreen(screen);
-				}
-			}, Component.literal("Delete template?"), Component.literal("This cannot be undone.")));
+			}));
 		}
 	}
 

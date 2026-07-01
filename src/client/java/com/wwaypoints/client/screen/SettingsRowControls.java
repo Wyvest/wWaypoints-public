@@ -20,6 +20,21 @@ final class SettingsRowControls {
 		AbstractWidget control,
 		Runnable labelAction
 	) {
+		return addSettingRow(screen, y, rowH, rowGap, label, description, null, null, control, labelAction);
+	}
+
+	private static int addSettingRow(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		Component labelComponent,
+		Component descriptionComponent,
+		AbstractWidget control,
+		Runnable labelAction
+	) {
 		if (!screen.matchesSearchRow(label, description)) {
 			return y;
 		}
@@ -41,7 +56,9 @@ final class SettingsRowControls {
 		}
 
 		screen.searchRowTextAllowed = true;
-		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH, labelAction);
+		int extra = labelComponent != null || descriptionComponent != null
+			? SettingsContentRows.addStyledRowText(screen, y, label, description, labelComponent, descriptionComponent, layout.innerX(), layout.labelW(), rowH)
+			: SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH, labelAction);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = Math.max(rowH, controlH) + extra;
 		if (layout.stackControl()) {
@@ -92,9 +109,36 @@ final class SettingsRowControls {
 		Runnable labelAction
 	) {
 		UiButton button = new UiButton(0, 0, 10, rowH, SettingsKeybindCaptureController.label(screen, mapping), () -> SettingsKeybindCaptureController.begin(screen, mapping));
-		screen.keybindButtons.put(mapping, button);
-		screen.putTip(button, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
+		button.active = mapping != null;
+		if (mapping != null) {
+			screen.keybindButtons.put(mapping, button);
+			screen.putTip(button, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
+		} else {
+			screen.putTip(button, "Restart Minecraft to register this preset keybind.");
+		}
 		return addSettingRow(screen, y, rowH, rowGap, label, description, button, labelAction);
+	}
+
+	static int addStyledKeybindRow(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		Component labelComponent,
+		Component descriptionComponent,
+		KeyMapping mapping
+	) {
+		UiButton button = new UiButton(0, 0, 10, rowH, SettingsKeybindCaptureController.label(screen, mapping), () -> SettingsKeybindCaptureController.begin(screen, mapping));
+		button.active = mapping != null;
+		if (mapping != null) {
+			screen.keybindButtons.put(mapping, button);
+			screen.putTip(button, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
+		} else {
+			screen.putTip(button, "Restart Minecraft to register this preset keybind.");
+		}
+		return addSettingRow(screen, y, rowH, rowGap, label, description, labelComponent, descriptionComponent, button, null);
 	}
 
 	static int addToggleRow(

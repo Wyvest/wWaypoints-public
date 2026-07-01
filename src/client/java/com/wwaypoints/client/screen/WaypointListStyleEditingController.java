@@ -154,13 +154,13 @@ final class WaypointListStyleEditingController {
 
 	static void openPresetLibrary(WaypointListScreen screen) {
 		if (screen.minecraftClient() != null) {
-			screen.minecraftClient().setScreen(new PresetLibraryScreen(screen));
+			ScreenPopupHost.open(screen, new PresetLibraryScreen(screen));
 		}
 	}
 
 	static void openPresetForEditing(WaypointListScreen screen, String presetId) {
 		if (screen.minecraftClient() != null) {
-			screen.minecraftClient().setScreen(SettingsScreen.labelPresetStylist(screen, presetId));
+			ScreenPopupHost.open(screen, SettingsScreen.labelPresetStylist(screen, presetId));
 		}
 	}
 

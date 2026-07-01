@@ -123,15 +123,19 @@ public final class ToggleSneakConfigScreen extends Screen {
 		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
-		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
+		}
 
 		int x0 = panelX - 6;
 		int y0 = panelY - 6;
 		int x1 = panelX + panelW + 6;
 		int y1 = panelY + panelH + 6;
-		guiGraphics.fill(x0, y0, x1, y1, UiTheme.PANEL_BG);
+		guiGraphics.fill(x0, y0, x1, y1,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
 		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, UiTheme.PANEL_BORDER);
-		guiGraphics.fill(x0, y0, x1, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.fill(x0, y0, x1, panelY + HEADER_H,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
 		int x = panelX + PAD;
@@ -274,7 +278,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 	private void closeScreen() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null) {
-			mc.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 

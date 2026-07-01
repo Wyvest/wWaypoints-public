@@ -732,7 +732,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
 
    void openSpecialLabelStylist(HopliteAppearanceScreen.Kind kind) {
       if (this.minecraft != null) {
-         this.minecraft.setScreen(SettingsScreen.specialLabelStylist(this, kind));
+         ScreenPopupHost.open(this, SettingsScreen.specialLabelStylist(this, kind));
       }
    }
 
@@ -832,6 +832,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    @Override
    public void openPresetForEditing(String presetId) {
       SettingsActiveLabelPresetState.openPresetForEditing(this, presetId);
+   }
+
+   void switchActivePresetForEditing(String presetId) {
+      SettingsActiveLabelPresetState.switchActivePresetForEditing(this, presetId);
    }
 
    void prepareDetachedStylistConfig() {

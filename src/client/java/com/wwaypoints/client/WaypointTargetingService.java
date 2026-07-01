@@ -39,7 +39,7 @@ public final class WaypointTargetingService {
 		return new BlockPos(Mth.floor(player.getX()), placeY, Mth.floor(player.getZ()));
 	}
 
-	public static InteractionPosition resolveInteractionPos(Minecraft client, boolean ignoreFoliageTargets) {
+	public static InteractionPosition resolveInteractionPos(Minecraft client) {
 		if (client == null || client.player == null) {
 			return new InteractionPosition(null, false);
 		}
@@ -47,7 +47,7 @@ public final class WaypointTargetingService {
 			HitResult hit = raycastBlockOutline(client, SNEAK_TARGET_RANGE_BLOCKS);
 			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
 				BlockPos target = ((BlockHitResult) hit).getBlockPos();
-				BlockPos resolved = resolveQuickWaypointTargetPos(client, target, ignoreFoliageTargets, SNEAK_TARGET_RANGE_BLOCKS);
+				BlockPos resolved = resolveQuickWaypointTargetPos(client, target, SNEAK_TARGET_RANGE_BLOCKS);
 				if (resolved != null) {
 					return new InteractionPosition(resolved, true);
 				}
@@ -56,7 +56,7 @@ public final class WaypointTargetingService {
 		return new InteractionPosition(standingWaypointPos(client.player), false);
 	}
 
-	public static long resolveQuickWaypointHoverPosLong(Minecraft client, boolean requireTargetWhenSneaking, boolean ignoreFoliageTargets) {
+	public static long resolveQuickWaypointHoverPosLong(Minecraft client, boolean requireTargetWhenSneaking) {
 		if (client == null || client.player == null || client.level == null) {
 			return Long.MIN_VALUE;
 		}
@@ -66,7 +66,7 @@ public final class WaypointTargetingService {
 			HitResult hit = raycastBlockOutline(client, SNEAK_TARGET_RANGE_BLOCKS);
 			if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
 				BlockPos target = ((BlockHitResult) hit).getBlockPos();
-				BlockPos resolved = resolveQuickWaypointTargetPos(client, target, ignoreFoliageTargets, SNEAK_TARGET_RANGE_BLOCKS);
+				BlockPos resolved = resolveQuickWaypointTargetPos(client, target, SNEAK_TARGET_RANGE_BLOCKS);
 				if (resolved != null) {
 					return resolved.asLong();
 				}
@@ -79,16 +79,13 @@ public final class WaypointTargetingService {
 		return standingWaypointPos(client.player).asLong();
 	}
 
-	public static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos, boolean ignoreFoliageTargets) {
-		return resolveQuickWaypointTargetPos(client, targetedPos, ignoreFoliageTargets, SNEAK_TARGET_RANGE_BLOCKS);
+	public static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos) {
+		return resolveQuickWaypointTargetPos(client, targetedPos, SNEAK_TARGET_RANGE_BLOCKS);
 	}
 
-	private static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos, boolean ignoreFoliageTargets, double reach) {
+	private static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos, double reach) {
 		if (client == null || client.level == null || targetedPos == null) {
 			return null;
-		}
-		if (!ignoreFoliageTargets) {
-			return targetedPos;
 		}
 		if (!isFoliageBlock(client.level, targetedPos)) {
 			return targetedPos;

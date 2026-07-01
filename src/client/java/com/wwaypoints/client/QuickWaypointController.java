@@ -14,7 +14,6 @@ public final class QuickWaypointController {
 		KeyMapping createWaypointKey();
 		String foldedContextKeyForCurrent();
 		String defaultIconId();
-		boolean areFoliageTargetsIgnored();
 		boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId);
 		int pickNewWaypointColor(Waypoint.Type type);
 		void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint);
@@ -70,6 +69,9 @@ public final class QuickWaypointController {
 
 	public void tick(Minecraft client) {
 		KeyMapping createWaypointKey = context.createWaypointKey();
+		if (createWaypointKey == null) {
+			return;
+		}
 		if (createWaypointKey.isDown()) {
 			while (createWaypointKey.consumeClick()) {
 			}
@@ -226,7 +228,7 @@ public final class QuickWaypointController {
 
 	private void tickHover(Minecraft client) {
 		boolean requireTargetWhenSneaking = held;
-		long packed = WaypointTargetingService.resolveQuickWaypointHoverPosLong(client, requireTargetWhenSneaking, context.areFoliageTargetsIgnored());
+		long packed = WaypointTargetingService.resolveQuickWaypointHoverPosLong(client, requireTargetWhenSneaking);
 		if (packed == Long.MIN_VALUE) {
 			hoverValid = false;
 			return;

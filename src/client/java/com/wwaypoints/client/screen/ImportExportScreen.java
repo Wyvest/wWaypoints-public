@@ -198,16 +198,20 @@ public final class ImportExportScreen extends Screen {
 		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
-		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
+		}
 
 		int x0 = panelW > 0 ? panelX : (this.width - 360) / 2;
 		int y0 = panelH > 0 ? panelY : (this.height - 160) / 2;
 		int w = panelW > 0 ? panelW : 360;
 		int h = panelH > 0 ? panelH : 160;
 		int headerH = 20;
-		guiGraphics.fill(x0, y0, x0 + w, y0 + h, UiTheme.PANEL_BG);
+		guiGraphics.fill(x0, y0, x0 + w, y0 + h,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
 		guiGraphics.renderOutline(x0, y0, w, h, UiTheme.PANEL_BORDER);
-		guiGraphics.fill(x0, y0, x0 + w, y0 + headerH, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.fill(x0, y0, x0 + w, y0 + headerH,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, x0 + w / 2, y0 + 6, UiTheme.TEXT);
 
 		super.render(guiGraphics, mx, my, partialTick);
@@ -228,7 +232,7 @@ public final class ImportExportScreen extends Screen {
 
 	private void closeScreen() {
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 
@@ -552,13 +556,13 @@ public final class ImportExportScreen extends Screen {
 				return;
 			}
 			String msg = "This imports several worlds/servers. Continue?";
-			this.minecraft.setScreen(ImportDecisionScreen.confirm(this, msg, () -> {
+			ScreenPopupHost.open(this, ImportDecisionScreen.confirm(this, msg, () -> {
 				boolean ok = applyImportMultipleWorldsAsStored(root);
 				setStatus(ok ? "Import complete." : "Import failed.");
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(this);
+					ScreenPopupHost.closeTo(this);
 				}
-			}, () -> this.minecraft.setScreen(this)));
+			}, () -> ScreenPopupHost.closeTo(this)));
 			return;
 		}
 
@@ -566,21 +570,21 @@ public final class ImportExportScreen extends Screen {
 		if (exportTarget != null && exportTarget.isAllWorlds()) {
 			boolean ok = applyImportMultipleWorldsAsStored(root);
 			setStatus(ok ? "Import complete." : "Import failed.");
-			this.minecraft.setScreen(this);
+			ScreenPopupHost.closeTo(this);
 			return;
 		}
 
 		String targetLabel = exportTarget != null && exportTarget.label() != null && !exportTarget.label().isBlank()
 			? exportTarget.label()
 			: "current world/server";
-		this.minecraft.setScreen(ImportDecisionScreen.choose(this,
+		ScreenPopupHost.open(this, ImportDecisionScreen.choose(this,
 			"Would you like to add to " + targetLabel + " or override it?",
 			"Add to " + targetLabel,
 			"Override " + targetLabel,
 			() -> onImportSingleWorldAdd(world),
 			() -> onImportSingleWorldOverride(world),
 			"Cancel",
-			() -> this.minecraft.setScreen(this)
+			() -> ScreenPopupHost.closeTo(this)
 		));
 	}
 
@@ -589,14 +593,14 @@ public final class ImportExportScreen extends Screen {
 		if (currentWorldId == null || currentWorldId.isBlank()) {
 			setStatus("Join a world first.");
 			if (this.minecraft != null) {
-				this.minecraft.setScreen(this);
+				ScreenPopupHost.closeTo(this);
 			}
 			return;
 		}
 		int imported = applyImportSingleWorldOverrideCurrent(world);
 		setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(this);
+			ScreenPopupHost.closeTo(this);
 		}
 	}
 
@@ -605,7 +609,7 @@ public final class ImportExportScreen extends Screen {
 		if (currentWorldId == null || currentWorldId.isBlank()) {
 			setStatus("Join a world first.");
 			if (this.minecraft != null) {
-				this.minecraft.setScreen(this);
+				ScreenPopupHost.closeTo(this);
 			}
 			return;
 		}
@@ -622,12 +626,12 @@ public final class ImportExportScreen extends Screen {
 			int imported = applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
 			setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
 			if (this.minecraft != null) {
-				this.minecraft.setScreen(this);
+				ScreenPopupHost.closeTo(this);
 			}
 			return;
 		}
 
-		this.minecraft.setScreen(ImportDecisionScreen.choose(this,
+		ScreenPopupHost.open(this, ImportDecisionScreen.choose(this,
 			"Some waypoints will overlap in " + targetLabel + ". What would you like to do?",
 			"Keep Existing",
 			"Override Existing",
@@ -635,20 +639,20 @@ public final class ImportExportScreen extends Screen {
 				int imported = applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
 				setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(this);
+					ScreenPopupHost.closeTo(this);
 				}
 			},
 			() -> {
 				int imported = applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.OVERRIDE_CONFLICTS);
 				setStatus(imported >= 0 ? ("Import complete (" + formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(this);
+					ScreenPopupHost.closeTo(this);
 				}
 			},
 			"Cancel",
 			() -> {
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(this);
+					ScreenPopupHost.closeTo(this);
 				}
 			}
 		));

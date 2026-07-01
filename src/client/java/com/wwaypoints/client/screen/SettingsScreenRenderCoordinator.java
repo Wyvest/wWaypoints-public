@@ -19,7 +19,8 @@ final class SettingsScreenRenderCoordinator {
 		int my = scaleTransitionActive ? -99999 : Math.round(mouseY / renderScale);
 		boolean detachedStylistOverlay = screen.detachedStylistActive()
 			&& SettingsAnimationRenderer.active(screen.stylistOpenAnimStartMs, SettingsScreen.STYLIST_OPEN_ANIM_DURATION_MS)
-			&& screen.parent != null;
+			&& screen.parent != null
+			&& !ScreenPopupHost.isRenderingHostedPopup();
 		if (detachedStylistOverlay) {
 			screen.parent.render(guiGraphics, mouseX, mouseY, delta);
 		}
@@ -29,7 +30,7 @@ final class SettingsScreenRenderCoordinator {
 		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 55);
 		int alpha = (int)Math.round(darkness / 100.0 * 255.0);
-		if (!detachedStylistOverlay) {
+		if (!detachedStylistOverlay && !ScreenPopupHost.isRenderingHostedPopup()) {
 			guiGraphics.fill(0, 0, SettingsScaleAnimation.actualGuiWidth(screen), SettingsScaleAnimation.actualGuiHeight(screen), alpha << 24);
 		}
 		guiGraphics.pose().pushMatrix();
@@ -154,9 +155,13 @@ final class SettingsScreenRenderCoordinator {
 
 		guiGraphics.pose().popMatrix();
 		if (!scaleTransitionActive && !screen.factoryResetPopup.isOpen()) {
-			SettingsScreenChromeRenderer.renderTooltips(
-				guiGraphics, screen.screenFont(), screen.floatingTooltip, screen.tooltips, mx, my, mouseX, mouseY
-			);
+			if (SettingsPageRouter.showingEmbeddedPresetLibrary(screen) && screen.embeddedPresetLibrary != null) {
+				screen.embeddedPresetLibrary.renderMyPresetTooltips(guiGraphics, mx, my, mouseX, mouseY);
+			} else {
+				SettingsScreenChromeRenderer.renderTooltips(
+					guiGraphics, screen.screenFont(), screen.floatingTooltip, screen.tooltips, mx, my, mouseX, mouseY
+				);
+			}
 		}
 	}
 
@@ -201,7 +206,8 @@ final class SettingsScreenRenderCoordinator {
 
 	private static void renderWindowFrame(SettingsScreen screen, GuiGraphics guiGraphics) {
 		guiGraphics.fill(screen.frameLeft - 4, screen.frameTop - 4, screen.frameRight + 4, screen.frameBottom + 4, 1426063360);
-		guiGraphics.fill(screen.frameLeft, screen.frameTop, screen.frameRight, screen.frameBottom, -1341124592);
+		guiGraphics.fill(screen.frameLeft, screen.frameTop, screen.frameRight, screen.frameBottom,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : -1341124592);
 	}
 
 	static void renderWaypointLabelStylistContent(SettingsScreen screen, GuiGraphics guiGraphics, int mx, int my, float delta) {

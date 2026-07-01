@@ -279,7 +279,7 @@ public final class ImportFromWorldScreen extends Screen {
 		}
 
 		String targetLabel = ImportExportScreen.currentWorldOrServerLabel(this.minecraft);
-		this.minecraft.setScreen(ImportDecisionScreen.choose(
+		ScreenPopupHost.open(this, ImportDecisionScreen.choose(
 			this,
 			"Would you like to add to " + targetLabel + " or override it?",
 			"Add to " + targetLabel,
@@ -287,7 +287,7 @@ public final class ImportFromWorldScreen extends Screen {
 			() -> onImportAdd(world),
 			() -> onImportOverride(world),
 			"Cancel",
-			() -> this.minecraft.setScreen(this)
+			() -> ScreenPopupHost.closeTo(this)
 		));
 	}
 
@@ -299,7 +299,7 @@ public final class ImportFromWorldScreen extends Screen {
 			setStatus("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").");
 		}
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(this);
+			ScreenPopupHost.closeTo(this);
 		}
 	}
 
@@ -310,7 +310,7 @@ public final class ImportFromWorldScreen extends Screen {
 		String currentWorldId = WaypointsClient.getCurrentWorldId();
 		if (currentWorldId == null || currentWorldId.isBlank()) {
 			setStatus("Join a world/server first.");
-			this.minecraft.setScreen(this);
+			ScreenPopupHost.closeTo(this);
 			return;
 		}
 		JsonObject dims = world.has("dimensions") && world.get("dimensions").isJsonObject()
@@ -320,12 +320,12 @@ public final class ImportFromWorldScreen extends Screen {
 		if (!hasOverlaps) {
 			int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
 			setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
-			this.minecraft.setScreen(this);
+			ScreenPopupHost.closeTo(this);
 			return;
 		}
 
 		String targetLabel = ImportExportScreen.currentWorldOrServerLabel(this.minecraft);
-		this.minecraft.setScreen(ImportDecisionScreen.choose(this,
+		ScreenPopupHost.open(this, ImportDecisionScreen.choose(this,
 			"Some waypoints will overlap in " + targetLabel + ". What would you like to do?",
 			"Keep Existing",
 			"Override Existing",
@@ -333,20 +333,20 @@ public final class ImportFromWorldScreen extends Screen {
 				int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
 				setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(this);
+					ScreenPopupHost.closeTo(this);
 				}
 			},
 			() -> {
 				int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.OVERRIDE_CONFLICTS);
 				setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(this);
+					ScreenPopupHost.closeTo(this);
 				}
 			},
 			"Cancel",
 			() -> {
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(this);
+					ScreenPopupHost.closeTo(this);
 				}
 			}
 		));
@@ -359,7 +359,7 @@ public final class ImportFromWorldScreen extends Screen {
 
 	private void closeToParent() {
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 
@@ -477,11 +477,15 @@ public final class ImportFromWorldScreen extends Screen {
 		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
-		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
+		}
 
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
 		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
 		guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.CONTROL_BG_DISABLED);

@@ -150,7 +150,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 
 	private void closeScreen() {
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 
@@ -168,9 +168,13 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
-		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+		}
+		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
 		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
 		guiGraphics.drawString(this.font, Component.literal("Template Group Settings"), panelX + PAD, panelY + 12, UiTheme.TEXT, false);
 

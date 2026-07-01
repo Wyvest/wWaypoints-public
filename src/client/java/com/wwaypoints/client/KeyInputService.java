@@ -90,12 +90,28 @@ public final class KeyInputService {
 		InputConstants.Key next = key != null ? key : unknownKey();
 		try {
 			Minecraft mc = Minecraft.getInstance();
+			clearExistingBinding(mc, mapping, next);
 			mapping.setKey(next);
 			KeyMapping.resetMapping();
 			if (mc != null && mc.options != null) {
 				mc.options.save();
 			}
 		} catch (Throwable ignored) {
+		}
+	}
+
+	private static void clearExistingBinding(Minecraft mc, KeyMapping target, InputConstants.Key key) {
+		if (target == null || key == null || isUnknown(key) || mc == null || mc.options == null || mc.options.keyMappings == null) {
+			return;
+		}
+		for (KeyMapping mapping : mc.options.keyMappings) {
+			if (mapping == null || mapping == target) {
+				continue;
+			}
+			InputConstants.Key existing = currentKey(mapping);
+			if (sameKey(existing, key)) {
+				mapping.setKey(unknownKey());
+			}
 		}
 	}
 
@@ -131,6 +147,22 @@ public final class KeyInputService {
 
 	private static boolean isUnknown(InputConstants.Key key) {
 		return key == null || key.getType() == InputConstants.Type.KEYSYM && key.getValue() == GLFW.GLFW_KEY_UNKNOWN;
+	}
+
+	private static boolean sameKey(InputConstants.Key a, InputConstants.Key b) {
+		if (a == b) {
+			return true;
+		}
+		if (a == null || b == null || a.getType() != b.getType() || a.getValue() != b.getValue()) {
+			return false;
+		}
+		try {
+			String an = a.getName();
+			String bn = b.getName();
+			return an == null ? bn == null : an.equals(bn);
+		} catch (Throwable ignored) {
+			return true;
+		}
 	}
 
 	private static String prettyName(InputConstants.Key key) {

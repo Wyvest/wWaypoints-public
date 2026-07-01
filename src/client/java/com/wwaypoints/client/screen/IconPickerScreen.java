@@ -694,7 +694,7 @@ public final class IconPickerScreen extends Screen {
 			if (parent instanceof WaypointListScreen waypoints) {
 				waypoints.prepareResumeAfterChild(returnToCreateMode, returnSelectedId);
 			}
-			mc.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 }

@@ -8,6 +8,8 @@ record MyPresetRowLayout(
 	int previewSize,
 	int nameX,
 	int nameRight,
+	int keybindX,
+	int keybindW,
 	int visibilityX,
 	int visibilityW,
 	int copyX,

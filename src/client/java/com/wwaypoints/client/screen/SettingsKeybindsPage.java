@@ -2,18 +2,38 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
 
 final class SettingsKeybindsPage {
+	private static final int PRESET_NAME_COLOR = 0x78C7FF;
+
 	private SettingsKeybindsPage() {
 	}
 
 	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
 		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg != null) {
-			int y = SettingsContentRows.addHeader(screen, startY, "wWaypoints");
-			y = SettingsContentRows.addKeybindRow(screen, 
-				y, btnH, rowGap, "Create waypoint", "Creates a waypoint at your target or current position.", WaypointsClient.getCreateWaypointKey()
-			);
+			WaypointsClient.syncPresetCreateKeybindings();
+			int y = startY;
+			y = SettingsContentRows.addHeader(screen, y, "Create wWaypoint");
+			for (LabelPreset preset : LabelPresetStore.myPresets()) {
+				if (preset == null || preset.id == null) {
+					continue;
+				}
+				String name = LabelPresetStore.displayName(preset);
+				KeyMapping mapping = WaypointsClient.getPresetCreateWaypointKey(preset.id);
+				String label = name + " Waypoint";
+				String description = "Creates a waypoint using the " + name + " preset.";
+				Component nameComponent = Component.literal(name).withStyle(style -> style.withColor(PRESET_NAME_COLOR));
+				Component labelComponent = Component.empty().append(nameComponent).append(Component.literal(" Waypoint"));
+				Component descriptionComponent = Component.literal("Creates a waypoint using the ").append(nameComponent.copy()).append(Component.literal(" preset."));
+				y = SettingsContentRows.addStyledKeybindRow(screen, y, btnH, rowGap, label, description, labelComponent, descriptionComponent, mapping);
+			}
+			y += 10;
+			y = SettingsContentRows.addHeader(screen, y, "Menus & Utility");
 			y = SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Open waypoint menu", "Opens the waypoint list/menu.", WaypointsClient.getOpenWaypointMenuKey());
 			y = SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Open settings", "Opens wWaypoints settings.", WaypointsClient.getOpenWaypointSettingsKey());
 			y = SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Clear unlocked", "Prompts to clear unlocked waypoints.", WaypointsClient.getClearUnlockedKey());
@@ -23,7 +43,7 @@ final class SettingsKeybindsPage {
 			y = addCycleOptionsRow(screen, y, btnH, rowGap, cfg);
 			y += 10;
 			y = SettingsContentRows.addHeaderLink(screen, y, "Extras", SettingsScreen.Page.HOPLITE_EXTRAS);
-			y = SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Toggle Sneak", "Toggles sneak on or off.", WaypointsClient.getToggleSneakKey(), () -> screen.openChildScreen(new ToggleSneakConfigScreen(screen)));
+			y = SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Toggle Sneak", "Toggles sneak on or off.", WaypointsClient.getToggleSneakKey(), () -> ScreenPopupHost.open(screen, new ToggleSneakConfigScreen(screen)));
 			SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Sign GUI popup", "Toggles the Sign GUI popup feature on or off.", WaypointsClient.getSignGuiPopupToggleKey());
 		}
 	}
@@ -54,10 +74,3 @@ final class SettingsKeybindsPage {
 		return cycleEditor.getY() + cycleEditor.getHeight() + rowGap + screen.searchResultExtraGap();
 	}
 }
-
-
-
-
-
-
-

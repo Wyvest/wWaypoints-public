@@ -6,7 +6,6 @@ import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -309,7 +308,7 @@ public final class TemplateEditorScreen extends Screen {
 		WaypointTemplates.Template t = selected();
 		if (t == null || t.name == null) return;
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(new TemplateRenameScreen(this, t.name, newName -> {
+			ScreenPopupHost.open(this, new TemplateRenameScreen(this, t.name, newName -> {
 				if (newName != null && !newName.isBlank()) {
 					WaypointTemplates.renameTemplate(t.name, newName);
 					reload();
@@ -322,10 +321,10 @@ public final class TemplateEditorScreen extends Screen {
 		WaypointTemplates.Template t = selected();
 		if (t == null || t.name == null) return;
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(new TemplateGroupSettingsScreen(this, t.name, () -> {
+			ScreenPopupHost.open(this, new TemplateGroupSettingsScreen(this, t.name, () -> {
 				reload();
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(this);
+					ScreenPopupHost.closeTo(this);
 				}
 			}));
 		}
@@ -334,19 +333,15 @@ public final class TemplateEditorScreen extends Screen {
 	private void deleteSelected() {
 		WaypointTemplates.Template t = selected();
 		if (t == null || t.name == null || this.minecraft == null) return;
-		Screen prev = this;
-		this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
-			Minecraft mc = Minecraft.getInstance();
+		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(this,
+			Component.literal("Delete template?"),
+			Component.literal("This cannot be undone."),
+			confirmed -> {
 			if (confirmed) {
 				WaypointTemplates.deleteTemplate(t.name);
 			}
-			if (mc != null) {
-				mc.setScreen(prev);
-				if (prev instanceof TemplateEditorScreen editor) {
-					editor.reload();
-				}
-			}
-		}, Component.literal("Delete template?"), Component.literal("This cannot be undone.")));
+			reload();
+		}));
 	}
 
 	private void openContextMenu(int x) {
@@ -528,7 +523,7 @@ public final class TemplateEditorScreen extends Screen {
 	private void closeScreen() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null) {
-			mc.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 

@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import net.minecraft.network.chat.Component;
+
 final class ComposerDisclosureClip {
 	final int startY;
 	final int fullBottom;
@@ -52,6 +54,8 @@ final class RowText {
 	final int y;
 	final String label;
 	final String description;
+	final Component labelComponent;
+	final Component descriptionComponent;
 	final String meta;
 	final int boxHeight;
 	final int x;
@@ -61,9 +65,28 @@ final class RowText {
 	final Runnable action;
 
 	RowText(int y, String label, String description, String meta, int boxHeight, int x, int w, int labelColor, int descColor, Runnable action) {
+		this(y, label, description, null, null, meta, boxHeight, x, w, labelColor, descColor, action);
+	}
+
+	RowText(
+		int y,
+		String label,
+		String description,
+		Component labelComponent,
+		Component descriptionComponent,
+		String meta,
+		int boxHeight,
+		int x,
+		int w,
+		int labelColor,
+		int descColor,
+		Runnable action
+	) {
 		this.y = y;
 		this.label = label;
 		this.description = description;
+		this.labelComponent = labelComponent;
+		this.descriptionComponent = descriptionComponent;
 		this.meta = meta;
 		this.boxHeight = boxHeight;
 		this.x = x;

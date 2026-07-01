@@ -9,6 +9,7 @@ import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.WaypointsClient;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -29,7 +30,7 @@ import java.util.Map;
 import java.util.Set;
 
 public final class PresetLibraryScreen extends Screen {
-	private final PresetLibraryRenderer renderer = new PresetLibraryRenderer(this);
+	final PresetLibraryRenderer renderer = new PresetLibraryRenderer(this);
 	static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	static final int BASE_PANEL_W = 720;
 	static final int BASE_PANEL_H = 520;
@@ -52,6 +53,7 @@ public final class PresetLibraryScreen extends Screen {
 	static final Identifier DELETE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/trash16.png");
 	static final Identifier GLOBAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_global.png");
 	static final Identifier DATA_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_data.png");
+	static final Identifier KEYBOARD_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_controls.png");
 
 	private enum View {
 		MY_PRESETS,
@@ -83,6 +85,7 @@ public final class PresetLibraryScreen extends Screen {
 	EditBox createNameBox;
 	EditBox duplicateNameBox;
 	String editingPresetId;
+	KeyMapping editingPresetKeyMapping;
 	String draggingPresetId;
 	int dragStartIndex = -1;
 	int dragTargetIndex = -1;
@@ -114,6 +117,7 @@ public final class PresetLibraryScreen extends Screen {
 	long duplicateModalOpenedAtMs;
 	boolean importModalOpen;
 	long importModalOpenedAtMs;
+	final PresetLibraryBlockPropertiesModal.State blockPropertiesModal = new PresetLibraryBlockPropertiesModal.State();
 	int renderMouseX;
 	int renderMouseY;
 	BuiltInPresets.Definition selectedBuiltIn;
@@ -124,6 +128,7 @@ public final class PresetLibraryScreen extends Screen {
 	String statusMessage = "";
 	int statusColor = UiTheme.TEXT_MUTED;
 	long statusMessageUntilMs;
+	final UiTooltips myPresetTooltips = new UiTooltips();
 	final Waypoint createPreviewWaypoint = new Waypoint(
 		"preset_create_preview", BlockPos.ZERO, "w", 0x4CAEFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL
 	);
@@ -170,6 +175,7 @@ public final class PresetLibraryScreen extends Screen {
 	protected void init() {
 		this.clearWidgets();
 		myPresetRowWidgets.clear();
+		myPresetTooltips.clear();
 		renameBox = null;
 		duplicateNameBox = null;
 		LabelPresetStore.ensureLoaded();
@@ -233,88 +239,10 @@ public final class PresetLibraryScreen extends Screen {
 	}
 
 	private void initMyPresetRows() {
-		int totalPresets = myRows.size();
-		int visiblePresetCount = PresetDeletionService.visiblePresetCount(myRows);
-		int rowsTop = myPresetRowsTop();
-		int rowsBottom = myPresetRowsBottom();
-		MyPresetRowLayout layout = myPresetRowLayout();
-		int renameW = Math.max(80, layout.nameRight() - layout.nameX());
-		for (int i = 0; i < myRows.size(); i++) {
-			LabelPreset preset = myRows.get(i);
-			int rowY = myPresetRowTop(i);
-			if (rowY + MY_PRESET_ROW_H < rowsTop || rowY > rowsBottom) continue;
-			LabelPreset captured = preset;
-			initInlineRenameBox(captured, layout, rowY, renameW);
-			UiTextureButton visible = new UiTextureButton(
-				layout.visibilityX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.visibilityW(), 28,
-				Component.literal(captured != null && captured.visibleInLists ? "Hide preset" : "Show preset"),
-				() -> captured != null && captured.visibleInLists ? EYE_ICON : EYE_CLOSED_ICON,
-				14,
-				7,
-				() -> {
-					if (captured != null && captured.id != null) {
-						boolean visibleInLists = !captured.visibleInLists;
-						if (LabelPresetStore.setVisibleInLists(captured.id, visibleInLists)) {
-							captured.visibleInLists = visibleInLists;
-						}
-					}
-				}
-			).withIconTint(() -> captured != null && captured.visibleInLists ? 0xFFFFFFFF : 0xFF7A8490);
-			visible.active = !(captured != null && captured.visibleInLists && visiblePresetCount <= 1);
-			registerMyPresetRowWidget(captured, visible);
-			addRenderableWidget(visible);
-			PresetActionButton copy = new PresetActionButton(
-				layout.copyX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.copyW(), 28,
-				Component.literal("Copy"),
-				COPY_ICON,
-				() -> openDuplicateModal(captured),
-				false,
-				true
-			);
-			copy.active = captured != null && captured.id != null;
-			registerMyPresetRowWidget(captured, copy);
-			addRenderableWidget(copy);
-			PresetActionButton share = new PresetActionButton(
-				layout.shareX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.shareW(), 28,
-				Component.literal("Share"),
-				SHARE_ICON,
-				() -> PresetLibraryImportExport.sharePreset(this, captured),
-				false,
-				true
-			);
-			share.active = captured != null && captured.id != null;
-			registerMyPresetRowWidget(captured, share);
-			addRenderableWidget(share);
-			PresetActionButton edit = new PresetActionButton(
-				layout.editX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.editW(), 28,
-				Component.literal("Edit"),
-				EDIT_ICON,
-				() -> {
-					commitInlineRename();
-					if (captured != null && captured.id != null && parent instanceof PresetLibraryParent refreshable) {
-						refreshable.openPresetForEditing(captured.id);
-					}
-				},
-				false
-			);
-			registerMyPresetRowWidget(captured, edit);
-			addRenderableWidget(edit);
-			PresetActionButton del = new PresetActionButton(
-				layout.deleteX(), rowY + (MY_PRESET_ROW_H - 28) / 2, layout.deleteW(), 28,
-				Component.literal("Delete"),
-				DELETE_ICON,
-				() -> openDeleteConfirmation(captured),
-				true
-			);
-			del.active = totalPresets > 1;
-			registerMyPresetRowWidget(captured, del);
-			addRenderableWidget(del);
-		}
-		addRenderableWidget(new RenderCallbackWidget(panelX, panelY + HEADER_H, panelW, panelH - HEADER_H,
-			(graphics, mouseX, mouseY, delta) -> renderer.renderMyPresetReservedZoneCovers(graphics)));
+		PresetLibraryMyPresetRows.init(this);
 	}
 
-	private void initInlineRenameBox(LabelPreset preset, MyPresetRowLayout layout, int rowY, int renameW) {
+	void initInlineRenameBox(LabelPreset preset, MyPresetRowLayout layout, int rowY, int renameW) {
 		if (preset == null || preset.id == null || !preset.id.equals(editingPresetId)) {
 			return;
 		}
@@ -346,6 +274,7 @@ public final class PresetLibraryScreen extends Screen {
 			addRenderableWidget(new RenderCallbackWidget(panelX, panelY, panelW, panelH,
 				(graphics, mouseX, mouseY, delta) -> renderer.renderImportModal(graphics, renderMouseX, renderMouseY)));
 		}
+		PresetLibraryBlockPropertiesModal.init(this);
 	}
 
 	public interface PresetLibraryParent {
@@ -357,7 +286,7 @@ public final class PresetLibraryScreen extends Screen {
 	}
 
 	public boolean hasOpenModal() {
-		return createModalOpen || duplicateModalPreset != null || importModalOpen || deleteModalPreset != null;
+		return createModalOpen || duplicateModalPreset != null || importModalOpen || deleteModalPreset != null || blockPropertiesModal.active();
 	}
 
 	void rebuildRows() {
@@ -365,33 +294,42 @@ public final class PresetLibraryScreen extends Screen {
 		builtInRows = new ArrayList<>(BuiltInPresets.all());
 	}
 
-	private void registerMyPresetRowWidget(LabelPreset preset, AbstractWidget widget) {
+	void registerMyPresetRowWidget(LabelPreset preset, AbstractWidget widget) {
 		if (preset == null || preset.id == null || widget == null) return;
 		myPresetRowWidgets.computeIfAbsent(preset.id, id -> new ArrayList<>()).add(widget);
+	}
+
+	void addLibraryWidget(AbstractWidget widget) {
+		if (widget != null) {
+			addRenderableWidget(widget);
+		}
 	}
 
 	MyPresetRowLayout myPresetRowLayout() {
 		int rowX = listX + 8;
 		int rowW = Math.max(1, listW - 16);
 		int actionGap = 10;
-		int deleteW = 78;
+		int deleteW = 28;
 		int shareW = 28;
-		int editW = 76;
+		int editW = 28;
 		int copyW = 28;
 		int visibilityW = 28;
+		int keybindW = 132;
 		int actionRight = rowX + rowW - 14;
 		int deleteX = actionRight - deleteW;
 		int editX = deleteX - actionGap - editW;
 		int shareX = editX - actionGap - shareW;
 		int copyX = shareX - actionGap - copyW;
 		int visibilityX = copyX - actionGap - visibilityW;
+		int keybindX = visibilityX - actionGap - keybindW;
 		int previewSize = 60;
 		int previewX = rowX + 44;
 		int dragX = rowX + 18;
 		int nameX = previewX + previewSize + 16;
-		int nameRight = visibilityX - 18;
+		int nameRight = keybindX - 18;
 		return new MyPresetRowLayout(
 			rowX, rowW, dragX, previewX, previewSize, nameX, nameRight,
+			keybindX, keybindW,
 			visibilityX, visibilityW, copyX, copyW, editX, editW, shareX, shareW, deleteX, deleteW
 		);
 	}
@@ -502,7 +440,7 @@ public final class PresetLibraryScreen extends Screen {
 		this.init();
 	}
 
-	private void openDuplicateModal(LabelPreset preset) {
+	void openDuplicateModal(LabelPreset preset) {
 		if (preset == null || preset.id == null) return;
 		commitInlineRename();
 		duplicateModalPreset = preset;
@@ -584,7 +522,7 @@ public final class PresetLibraryScreen extends Screen {
 		if (embeddedMode) {
 			return;
 		}
-		if (this.minecraft != null) this.minecraft.setScreen(parent);
+		if (this.minecraft != null) ScreenPopupHost.closeTo(parent);
 	}
 
 	private void confirmCreatePreset() {
@@ -707,7 +645,7 @@ public final class PresetLibraryScreen extends Screen {
 		return (embeddedMode ? modalViewportY : panelY) + ((embeddedMode ? modalViewportH : panelH) - importModalH()) / 2;
 	}
 
-	private void openDeleteConfirmation(LabelPreset preset) {
+	void openDeleteConfirmation(LabelPreset preset) {
 		if (preset == null) return;
 		List<LabelPreset> replacements = PresetDeletionService.replacementPresetsFor(preset);
 		PresetDeleteConfirmScreen.AffectCounts counts = PresetDeletionService.countAffectedWaypoints(preset);
@@ -767,7 +705,7 @@ public final class PresetLibraryScreen extends Screen {
 		int my = (int)Math.round(mouseY / screenScale);
 		renderMouseX = mx;
 		renderMouseY = my;
-		boolean modalActive = deleteModalPreset != null || createModalOpen || duplicateModalPreset != null || importModalOpen;
+		boolean modalActive = deleteModalPreset != null || createModalOpen || duplicateModalPreset != null || importModalOpen || blockPropertiesModal.active();
 		int bgMx = modalActive ? -100000 : mx;
 		int bgMy = modalActive ? -100000 : my;
 		if (embeddedMode) {
@@ -784,9 +722,11 @@ public final class PresetLibraryScreen extends Screen {
 		}
 		g.pose().pushMatrix();
 		g.pose().scale(screenScale, screenScale);
-		g.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			g.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+		}
 		boolean openPosePushed = false;
-		if (UiAnimations.all()) {
+		if (UiAnimations.all() && !ScreenPopupHost.isRenderingHostedPopup()) {
 			UiAnimations.OpenProfile openProfile = UiAnimations.allOpenProfile();
 			float openT = UiAnimations.progress(screenOpenAnimStartMs, openProfile.durationMs());
 			if (openT < 1.0F) {
@@ -802,11 +742,14 @@ public final class PresetLibraryScreen extends Screen {
 				openPosePushed = true;
 			}
 		}
-		g.fill(panelX - 8, panelY - 8, panelX + panelW + 8, panelY + panelH + 8, 0xE80B0D10);
+		g.fill(panelX - 8, panelY - 8, panelX + panelW + 8, panelY + panelH + 8,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0xE80B0D10);
 		g.renderOutline(panelX - 8, panelY - 8, panelW + 16, panelH + 16, 0x80606A75);
-		g.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x70101010);
+		g.fill(panelX, panelY, panelX + panelW, panelY + panelH,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : 0x70101010);
 		g.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-		g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
+		g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		g.drawCenteredString(this.font, Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
 		if (activeView == View.MY_PRESETS) {
 			renderer.renderMyPresetsView(g, bgMx, bgMy);
@@ -820,6 +763,11 @@ public final class PresetLibraryScreen extends Screen {
 			g.pose().popMatrix();
 		}
 		g.pose().popMatrix();
+		myPresetTooltips.renderRegistered(g, this.font, bgMx, bgMy, mouseX, mouseY);
+	}
+
+	void renderMyPresetTooltips(GuiGraphics g, int hoverMouseX, int hoverMouseY, int tooltipMouseX, int tooltipMouseY) {
+		myPresetTooltips.renderRegistered(g, this.font, hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
 	}
 
 	boolean hasActiveStatus() {
@@ -861,6 +809,9 @@ public final class PresetLibraryScreen extends Screen {
 			int targetY = myPresetRowTop(visualIndex);
 			int rowY = (int)Math.round(myPresetAnimatedRows.getOrDefault(preset != null && preset.id != null ? preset.id : "", (double)targetY));
 			if (mouseY >= rowY && mouseY <= rowY + MY_PRESET_ROW_H - 4) {
+				if (LabelPresetStore.isBlockOnlyPreset(preset)) {
+					return -1;
+				}
 				return i;
 			}
 		}
@@ -878,6 +829,9 @@ public final class PresetLibraryScreen extends Screen {
 			int targetY = myPresetRowTop(visualIndex);
 			int rowY = (int)Math.round(myPresetAnimatedRows.getOrDefault(preset != null && preset.id != null ? preset.id : "", (double)targetY));
 			if (mouseY >= rowY && mouseY <= rowY + MY_PRESET_ROW_H - 4) {
+				if (LabelPresetStore.isBlockOnlyPreset(preset)) {
+					return -1;
+				}
 				return i;
 			}
 		}
@@ -1165,8 +1119,14 @@ public final class PresetLibraryScreen extends Screen {
 			return false;
 		}
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		if (PresetLibraryKeybindController.handleMouseClicked(this, scaled)) {
+			return true;
+		}
 		if (deleteModalPreset != null) {
 			return PresetLibraryModalClickHandler.handleDeleteModalClick(this, scaled.x(), scaled.y(), scaled.button());
+		}
+		if (blockPropertiesModal.active()) {
+			return PresetLibraryBlockPropertiesModal.mouseClicked(this, scaled, doubleClick);
 		}
 		if (createModalOpen) {
 			return handleCreateModalClick(scaled, doubleClick);
@@ -1267,6 +1227,7 @@ public final class PresetLibraryScreen extends Screen {
 		if (importModalOpen) {
 			return true;
 		}
+		if (blockPropertiesModal.active()) return true;
 		if (activeView == View.MY_PRESETS && mx >= panelX && mx <= panelX + panelW && my >= myPresetRowsTop() && my <= myPresetRowsBottom()) {
 			double maxScroll = myPresetMaxScroll();
 			if (maxScroll > 0.5) {
@@ -1287,7 +1248,7 @@ public final class PresetLibraryScreen extends Screen {
 		this.init();
 	}
 
-	private void commitInlineRename() {
+	void commitInlineRename() {
 		if (editingPresetId == null || renameBox == null) {
 			editingPresetId = null;
 			renameBox = null;
@@ -1333,6 +1294,7 @@ public final class PresetLibraryScreen extends Screen {
 		if (importModalOpen) {
 			return true;
 		}
+		if (blockPropertiesModal.active()) return super.mouseReleased(scaled);
 		if (scaled.button() == 0 && draggingMyPresetScrollbar) {
 			draggingMyPresetScrollbar = false;
 			return true;
@@ -1373,6 +1335,12 @@ public final class PresetLibraryScreen extends Screen {
 		if (importModalOpen) {
 			return true;
 		}
+		if (blockPropertiesModal.active()) {
+			if (PresetLibraryBlockPropertiesModal.contains(this, scaled.x(), scaled.y())) {
+				return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
+			}
+			return true;
+		}
 		if (renameBox != null && editingPresetId != null && this.getFocused() == renameBox) {
 			return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
 		}
@@ -1388,13 +1356,23 @@ public final class PresetLibraryScreen extends Screen {
 			}
 			boolean scrolled = autoScrollMyPresetsDuringDrag(dragCurrentY);
 			int idx = (int)Math.floor((dragCurrentY - myPresetRowTop(0) + MY_PRESET_ROW_H / 2.0) / MY_PRESET_ROW_H);
-			dragTargetIndex = Math.max(0, Math.min(Math.max(0, myRows.size() - 1), idx));
+			dragTargetIndex = Math.max(0, Math.min(maxReorderableMyPresetIndex(), idx));
 			if (scrolled) {
 				this.init();
 			}
 			return true;
 		}
 		return super.mouseDragged(scaled, dragX / screenScale, dragY / screenScale);
+	}
+
+	private int maxReorderableMyPresetIndex() {
+		int last = Math.max(0, myRows.size() - 1);
+		for (int i = 0; i < myRows.size(); i++) {
+			if (LabelPresetStore.isBlockOnlyPreset(myRows.get(i))) {
+				return Math.max(0, i - 1);
+			}
+		}
+		return last;
 	}
 
 	private boolean autoScrollMyPresetsDuringDrag(double y) {
@@ -1417,6 +1395,9 @@ public final class PresetLibraryScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (PresetLibraryKeybindController.handleKeyPressed(this, event)) {
+			return true;
+		}
 		if (event != null && deleteModalPreset != null) {
 			if (event.key() == 256) {
 				if (deleteModalDropdownOpen) {
@@ -1455,6 +1436,14 @@ public final class PresetLibraryScreen extends Screen {
 			}
 			return true;
 		}
+		if (event != null && blockPropertiesModal.active()) {
+			if (event.key() == 256) {
+				PresetLibraryBlockPropertiesModal.close(this);
+				return true;
+			}
+			super.keyPressed(event);
+			return true;
+		}
 		if (event != null && editingPresetId != null) {
 			if (event.key() == 257 || event.key() == 335) {
 				commitInlineRename();
@@ -1469,6 +1458,15 @@ public final class PresetLibraryScreen extends Screen {
 			return false;
 		}
 		return super.keyPressed(event);
+	}
+
+	@Override
+	public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
+		if (PresetLibraryKeybindController.handleKeyReleased(this, event)) {
+			return true;
+		}
+		if (blockPropertiesModal.active()) { super.keyReleased(event); return true; }
+		return super.keyReleased(event);
 	}
 
 	@Override

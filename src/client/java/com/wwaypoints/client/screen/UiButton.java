@@ -63,8 +63,8 @@ public final class UiButton extends AbstractWidget {
 		int bg;
 		int border;
 		if (!active) {
-			bg = UiTheme.CONTROL_BG_DISABLED;
-			border = strong ? UiTheme.CONTROL_BORDER_STRONG : UiTheme.CONTROL_BORDER;
+			bg = disabledBg();
+			border = disabledBorder();
 		} else if (pressedVisual && isHovered) {
 			bg = styleBgPressed();
 			border = styleBorderHover();
@@ -97,13 +97,13 @@ public final class UiButton extends AbstractWidget {
 		int textY = y + Math.max(0, (h - font.lineHeight) / 2) + (onOffToggle ? 4 : 2);
 
 		if (font.width(msg) <= maxW) {
-			int baseColor = active ? 0xFFFFFFFF : UiTheme.TEXT_SUBTLE;
+			int baseColor = active ? 0xFFFFFFFF : disabledText();
 			guiGraphics.drawCenteredString(font, msg, x + w / 2, textY, baseColor);
 			return;
 		}
 
 		// Fallback truncation path for overlong labels. This loses per-span styles, but preserves layout.
-		int color = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
+		int color = active ? UiTheme.TEXT : disabledText();
 		String s = msg.getString();
 		String ellipsis = "…";
 		if (font.width(s) > maxW && maxW > font.width(ellipsis)) {
@@ -155,5 +155,20 @@ public final class UiButton extends AbstractWidget {
 			case DANGER -> 0x80FF6B6B;
 			default -> strong ? 0x70FFFFFF : UiTheme.CONTROL_BORDER_HOVER;
 		};
+	}
+
+	private int disabledBg() {
+		return style == Style.DANGER ? 0x40382D2D : UiTheme.CONTROL_BG_DISABLED;
+	}
+
+	private int disabledBorder() {
+		return switch (style) {
+			case DANGER -> 0x507A5555;
+			default -> strong ? UiTheme.CONTROL_BORDER_STRONG : UiTheme.CONTROL_BORDER;
+		};
+	}
+
+	private int disabledText() {
+		return style == Style.DANGER ? 0xFF9C7A7A : UiTheme.TEXT_SUBTLE;
 	}
 }

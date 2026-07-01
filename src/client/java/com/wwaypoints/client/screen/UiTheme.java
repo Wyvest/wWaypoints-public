@@ -7,7 +7,10 @@ public final class UiTheme {
 	public static final int OVERLAY_DIM = 0x8C000000;
 
 	public static final int PANEL_BG = 0xB0101010;
+	public static final int POPUP_PANEL_BG = 0xF0101010;
+	public static final int POPUP_PANEL_SHADOW = 0xD00B0D10;
 	public static final int PANEL_HEADER_BG = 0x80202020;
+	public static final int POPUP_HEADER_BG = 0xF0202020;
 	public static final int PANEL_BORDER = 0x30FFFFFF;
 	public static final int PANEL_BORDER_STRONG = 0x55FFFFFF;
 

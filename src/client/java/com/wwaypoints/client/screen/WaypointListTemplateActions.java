@@ -16,7 +16,7 @@ final class WaypointListTemplateActions {
 		if (minecraft == null) {
 			return;
 		}
-		minecraft.setScreen(new TemplateEditorScreen(parent, refreshWaypointsList));
+		ScreenPopupHost.open(parent, new TemplateEditorScreen(parent, refreshWaypointsList));
 	}
 
 	static void createTemplateFromGroup(
@@ -35,7 +35,7 @@ final class WaypointListTemplateActions {
 		if (base.isBlank()) {
 			base = "Group";
 		}
-		minecraft.setScreen(new TemplateCreateScreen(parent, base, entered -> {
+		ScreenPopupHost.open(parent, new TemplateCreateScreen(parent, base, entered -> {
 			String name = WaypointsClient.createTemplateFromGroup(group, entered);
 			if (name != null && !name.isBlank()) {
 				parent.showStatusToastAtMouse("Template saved: " + name, mx, my);

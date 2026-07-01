@@ -1,6 +1,7 @@
 package com.wwaypoints.client.label.preset;
 
 import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.ModConfig;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
@@ -30,6 +31,14 @@ public final class LabelPreset {
 	public boolean visibleInLists = true;
 	/** Whether applying this preset should keep the waypoint block render enabled. */
 	public boolean blockRender = true;
+	/** Store-owned preset used for block-only quick creation. */
+	public boolean blockOnly = false;
+	public boolean blockThroughWalls = false;
+	public int outlineOpacityPercent = -1;
+	public int fillOpacityPercent = -1;
+	public Float outlineThickness = null;
+	public ModConfig.DefaultColorRule colorRule = ModConfig.DefaultColorRule.RANDOM;
+	public int fixedColorRgb = 0xFFFFFF;
 
 	public LabelPreset() {
 	}

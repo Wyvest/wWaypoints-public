@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -67,15 +66,14 @@ final class WaypointListDeleteActions {
 		boolean hasLocked = expanded.stream().anyMatch(Waypoint::isLocked);
 		Minecraft client = minecraft.get();
 		if (hasLocked && client != null) {
-			client.setScreen(new ConfirmScreen(confirmed -> {
+			ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen,
+				Component.literal("Delete locked waypoints?"),
+				Component.literal("Your selection includes locked waypoints, are you sure that you want to delete them? You can undo with Ctrl+Z."),
+				confirmed -> {
 				if (confirmed) {
 					beginDeleteAnimation(screen, expanded);
 				}
-				Minecraft current = minecraft.get();
-				if (current != null) {
-					current.setScreen(screen);
-				}
-			}, Component.literal("Delete locked waypoints?"), Component.literal("Your selection includes locked waypoints, are you sure that you want to delete them? You can undo with Ctrl+Z.")));
+			}));
 			return;
 		}
 		beginDeleteAnimation(screen, expanded);
@@ -92,15 +90,11 @@ final class WaypointListDeleteActions {
 		String msg = hasLocked
 			? "Your selection includes locked waypoints. You can undo with Ctrl+Z."
 			: "You can undo with Ctrl+Z.";
-		client.setScreen(new ConfirmScreen(confirmed -> {
+		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal(title), Component.literal(msg), confirmed -> {
 			if (confirmed) {
 				beginDeleteAnimation(screen, expanded);
 			}
-			Minecraft current = minecraft.get();
-			if (current != null) {
-				current.setScreen(screen);
-			}
-		}, Component.literal(title), Component.literal(msg)));
+		}));
 	}
 
 	static void clearUnlocked(WaypointListScreen screen, Supplier<Minecraft> minecraft) {
@@ -110,7 +104,7 @@ final class WaypointListDeleteActions {
 		}
 		Component title = Component.literal("Clear unlocked waypoints?");
 		Component desc = Component.literal("You can undo with Ctrl+Z.");
-		ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
+		StyledConfirmPopupScreen confirm = new StyledConfirmPopupScreen(screen, title, desc, confirmed -> {
 			if (confirmed) {
 				screen.pushUndoState();
 				WaypointsClient.waypointManager.clearUnlocked();
@@ -120,12 +114,21 @@ final class WaypointListDeleteActions {
 				screen.rebuildList();
 				screen.updateActionButtons();
 			}
-			Minecraft current = minecraft.get();
-			if (current != null) {
-				current.setScreen(screen);
-			}
-		}, title, desc);
-		client.setScreen(confirm);
+		});
+		ScreenPopupHost.open(screen, confirm);
+	}
+
+	static void clearUnlockedNow(WaypointListScreen screen) {
+		if (screen == null) {
+			return;
+		}
+		screen.pushUndoState();
+		WaypointsClient.waypointManager.clearUnlocked();
+		WaypointsClient.saveWaypoints();
+		screen.enterCreateMode(true);
+		screen.applySearchFilter();
+		screen.rebuildList();
+		screen.updateActionButtons();
 	}
 
 	static List<Waypoint> expandSelectionForDeletion(List<Waypoint> selection) {

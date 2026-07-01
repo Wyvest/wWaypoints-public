@@ -67,7 +67,7 @@ final class SettingsComposerIconTextControls {
 				rowH,
 				() -> {
 					String current = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : WaypointIcons.DEFAULT_BLOCK_ICON_ID;
-					screen.openSettingsScreen(new IconPickerScreen(screen, id -> {
+					ScreenPopupHost.open(screen, new IconPickerScreen(screen, id -> {
 						icon.iconId = id;
 						SettingsComposerChangeCoordinator.save(screen, cfg, comp);
 					}, false, current));
@@ -85,7 +85,7 @@ final class SettingsComposerIconTextControls {
 				Component.literal(icon.customIconFile != null && !icon.customIconFile.isBlank() ? icon.customIconFile : "(none)"),
 				() -> {
 					String current = icon.customIconFile != null ? icon.customIconFile : "";
-					screen.openSettingsScreen(new CustomIconPickerScreen(screen, name -> {
+					ScreenPopupHost.open(screen, new CustomIconPickerScreen(screen, name -> {
 						icon.customIconFile = name != null ? name : "";
 						SettingsComposerChangeCoordinator.save(screen, cfg, comp);
 					}, current));

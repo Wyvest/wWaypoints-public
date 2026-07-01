@@ -436,8 +436,8 @@ public class ModConfig {
 	public boolean hopliteAutoPickCreatesWaypoint = true;
 
 	/**
-	 * When ON (default), sneak targeting for Quick Waypoint / clump painting ignores foliage blocks
-	 * like short grass, tall grass, and flowers (so the block behind is targeted instead).
+	 * Legacy storage flag. Sneak targeting for Quick Waypoint / clump painting now always ignores
+	 * foliage blocks like short grass, tall grass, and flowers.
 	 */
 	public Boolean targetIgnoresFoliage = null;
 

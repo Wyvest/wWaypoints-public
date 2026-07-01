@@ -153,9 +153,12 @@ final class CreateExitConfirmScreen extends Screen {
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
 
-		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+		}
 		UiStyle.drawPanelContainer(guiGraphics, panelX, panelY, panelW, panelH);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, 0x80202020);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : 0x80202020);
 
 		int titleY = panelY + Math.max(0, (HEADER_H - this.font.lineHeight) / 2);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, titleY, 0xFFE6E6E6);
@@ -211,7 +214,7 @@ final class CreateExitConfirmScreen extends Screen {
 	private void closeToParent() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null) {
-			mc.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 }

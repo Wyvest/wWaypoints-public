@@ -11,6 +11,13 @@ import net.minecraft.util.Mth;
 import java.util.function.BooleanSupplier;
 
 final class ToggleRowWidget extends AbstractWidget {
+	private static final int LABEL_LEFT_PADDING = 10;
+	private static final int ICON_SIZE = 16;
+	private static final int ICON_TEXT_GAP = 7;
+	private static final int LABEL_SWITCH_GAP = 8;
+	private static final int SWITCH_RIGHT_PADDING = 8;
+	private static final int SWITCH_WIDTH = 38;
+
 	@FunctionalInterface
 	interface IconRenderer {
 		void render(GuiGraphics guiGraphics, int x, int y, int size, boolean active);
@@ -47,6 +54,13 @@ final class ToggleRowWidget extends AbstractWidget {
 		this.iconRenderer = iconRenderer;
 	}
 
+	static int minimumWidthForFullLabel(String label, boolean withIcon) {
+		var font = Minecraft.getInstance().font;
+		int textWidth = font.width(label != null ? label : "");
+		int iconWidth = withIcon ? ICON_SIZE + ICON_TEXT_GAP : 0;
+		return LABEL_LEFT_PADDING + iconWidth + textWidth + LABEL_SWITCH_GAP + SWITCH_RIGHT_PADDING + SWITCH_WIDTH + SWITCH_RIGHT_PADDING;
+	}
+
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event != null && active && visible && event.button() == 0 && isMouseOver(event.x(), event.y())) {
@@ -81,9 +95,9 @@ final class ToggleRowWidget extends AbstractWidget {
 			UiStyle.drawRowBackground(guiGraphics, x, y, width, height, hovered, pressedVisual, active);
 		}
 
-		int segmentWidth = 38;
+		int segmentWidth = SWITCH_WIDTH;
 		int segmentHeight = Math.max(12, Math.min(16, height - 8));
-		int segmentX = switchOnly ? x + Math.max(0, (width - segmentWidth) / 2) : x + width - 8 - segmentWidth;
+		int segmentX = switchOnly ? x + Math.max(0, (width - segmentWidth) / 2) : x + width - SWITCH_RIGHT_PADDING - segmentWidth;
 		int segmentY = y + (height - segmentHeight) / 2;
 		updateAnimation(on);
 		float onVisual = Mth.clamp(onVisualRaw, 0.0f, 1.0f);
@@ -117,14 +131,14 @@ final class ToggleRowWidget extends AbstractWidget {
 	private void renderLabel(GuiGraphics guiGraphics, int x, int y, int height, int segmentX) {
 		var font = Minecraft.getInstance().font;
 		Component text = active ? Component.literal(label) : Component.literal(label).withStyle(ChatFormatting.GRAY);
-		int textX = x + 10;
+		int textX = x + LABEL_LEFT_PADDING;
 		if (iconRenderer != null) {
-			int iconSize = 16;
+			int iconSize = ICON_SIZE;
 			iconRenderer.render(guiGraphics, textX, y + Math.max(0, (height - iconSize) / 2) - 1, iconSize, active);
-			textX += iconSize + 7;
+			textX += iconSize + ICON_TEXT_GAP;
 		}
 		int textY = y + Math.max(0, (height - font.lineHeight) / 2) - 1;
-		int maxWidth = Math.max(0, segmentX - textX - 8);
+		int maxWidth = Math.max(0, segmentX - textX - LABEL_SWITCH_GAP);
 		if (font.width(text) > maxWidth) {
 			String ellipsis = "...";
 			String value = maxWidth > font.width(ellipsis)

@@ -53,6 +53,12 @@ final class PresetImportExportService {
 		String name = jsonString(data, "name", jsonString(root, "presetName", "Imported Preset"));
 		String sourceBuiltInId = jsonString(data, "sourceBuiltInId", null);
 		boolean blockRender = jsonBoolean(data, "blockRender", true);
+		boolean blockThroughWalls = jsonBoolean(data, "blockThroughWalls", false);
+		int outlineOpacityPercent = jsonInt(data, "outlineOpacityPercent", -1);
+		int fillOpacityPercent = jsonInt(data, "fillOpacityPercent", -1);
+		Float outlineThickness = fromJsonObject(data, "outlineThickness", Float.class);
+		ModConfig.DefaultColorRule colorRule = fromJsonObject(data, "colorRule", ModConfig.DefaultColorRule.class);
+		int fixedColorRgb = jsonInt(data, "fixedColorRgb", 0xFFFFFF);
 		JsonObject metadata = jsonObject(root, "metadata");
 		boolean visibleInLists = metadata == null || jsonBoolean(metadata, "visibleInLists", true);
 		LabelGlobals globals = fromJsonObject(data, "globals", LabelGlobals.class);
@@ -68,7 +74,24 @@ final class PresetImportExportService {
 		if (originComposition != null) {
 			LabelCompositions.migrate(originComposition);
 		}
-		return LabelPresetStore.importPreset(name, sourceBuiltInId, composition, globals, blockRender, visibleInLists, originBuiltInId, originPresetId, originComposition, originGlobals);
+		return LabelPresetStore.importPreset(
+			name,
+			sourceBuiltInId,
+			composition,
+			globals,
+			blockRender,
+			visibleInLists,
+			blockThroughWalls,
+			outlineOpacityPercent,
+			fillOpacityPercent,
+			outlineThickness,
+			colorRule,
+			fixedColorRgb,
+			originBuiltInId,
+			originPresetId,
+			originComposition,
+			originGlobals
+		);
 	}
 
 	static JsonObject jsonObject(JsonObject object, String key) {
@@ -131,6 +154,14 @@ final class PresetImportExportService {
 			data.addProperty("sourceBuiltInId", preset.builtInId);
 		}
 		data.addProperty("blockRender", preset == null || preset.blockRender);
+		data.addProperty("blockThroughWalls", preset != null && preset.blockThroughWalls);
+		data.addProperty("outlineOpacityPercent", preset != null ? preset.outlineOpacityPercent : -1);
+		data.addProperty("fillOpacityPercent", preset != null ? preset.fillOpacityPercent : -1);
+		if (preset != null && preset.outlineThickness != null && Float.isFinite(preset.outlineThickness)) {
+			data.addProperty("outlineThickness", preset.outlineThickness);
+		}
+		data.addProperty("colorRule", preset != null && preset.colorRule != null ? preset.colorRule.name() : ModConfig.DefaultColorRule.RANDOM.name());
+		data.addProperty("fixedColorRgb", preset != null ? preset.fixedColorRgb & 0xFFFFFF : 0xFFFFFF);
 		data.add("globals", GSON.toJsonTree(preset != null && preset.globals != null ? LabelGlobals.copy(preset.globals) : new LabelGlobals()));
 		data.add("composition", GSON.toJsonTree(sanitizedExportComposition(preset)));
 		JsonObject origin = new JsonObject();

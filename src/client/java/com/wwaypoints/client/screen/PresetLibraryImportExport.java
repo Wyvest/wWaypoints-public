@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.minecraft.client.Minecraft;
 
 import java.nio.file.Files;
@@ -13,6 +14,10 @@ final class PresetLibraryImportExport {
 
 	static void sharePreset(PresetLibraryScreen screen, LabelPreset preset) {
 		if (screen == null || preset == null || screen.minecraftClient() == null) return;
+		if (LabelPresetStore.isBlockOnlyPreset(preset)) {
+			screen.setStatus("Block Only cannot be shared.", 0xFFFFC36A);
+			return;
+		}
 		String json = PresetImportExportService.buildPresetExportJson(preset);
 		String defaultFile = PresetImportExportService.defaultPresetExportFileName(preset);
 		screen.setStatus("Opening save dialog...", UiTheme.TEXT_MUTED);

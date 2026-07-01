@@ -8,7 +8,7 @@ final class WaypointListBlockOpacityControls {
 	}
 
 	static void render(WaypointListScreen screen, GuiGraphics guiGraphics) {
-		if (guiGraphics == null || screen.throughWallsRow == null || screen.blockHeaderWidget == null || !screen.blockHeaderWidget.visible) {
+		if (guiGraphics == null || screen.throughWallsRow == null || !screen.throughWallsRow.visible || screen.blockHeaderWidget == null || !screen.blockHeaderWidget.visible) {
 			screen.outlineOpacityHeaderW = 0;
 			screen.outlineOpacityHeaderH = 0;
 			screen.fillOpacityHeaderW = 0;

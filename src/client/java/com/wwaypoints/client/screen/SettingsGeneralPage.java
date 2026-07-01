@@ -20,11 +20,7 @@ final class SettingsGeneralPage {
 		y += 6;
 		y = addSortOrderRow(screen, y, btnH, rowGap, cfg);
 		y += 10;
-		y = addGeneralUiRows(screen, y, btnH, rowGap, cfg);
-		y += 10;
-		y = addGeneralDefaultsRows(screen, y, btnH, rowGap, cfg);
-		y += 10;
-		addGeneralAdvancedRows(screen, y, btnH, rowGap, cfg);
+		addGeneralUiRows(screen, y, btnH, rowGap, cfg);
 	}
 
 	private static int addZoomWithFovRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
@@ -130,32 +126,6 @@ final class SettingsGeneralPage {
 		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Animations", "All enables full UI motion. Reduced stays non-disruptive and avoids motion that slows you down. None snaps UI changes.", animations);
 	}
 
-	private static int addGeneralDefaultsRows(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
-		if (cfg.defaultsMode != ModConfig.DefaultsMode.UNIFIED) {
-			cfg.defaultsMode = ModConfig.DefaultsMode.UNIFIED;
-			cfg.clumpDefaults.copyFrom(cfg.singleWaypointDefaults);
-			cfg.groupDefaults.copyFrom(cfg.singleWaypointDefaults);
-			WaypointsClient.saveConfig();
-		}
-		return SettingsDefaultsPage.buildCompactSection(screen, y, btnH, rowGap, "Defaults", cfg.singleWaypointDefaults, false);
-	}
-
-	private static int addGeneralAdvancedRows(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
-		y = SettingsContentRows.addHeader(screen, y, "Advanced");
-		return SettingsContentRows.addToggleRow(screen, 
-			y,
-			btnH,
-			rowGap,
-			"Target ignores foliage",
-			"When ON, sneak targeting ignores short/tall grass, flowers, etc.",
-			() -> cfg.targetIgnoresFoliage == null || cfg.targetIgnoresFoliage,
-			v -> {
-				cfg.targetIgnoresFoliage = v;
-				WaypointsClient.saveConfig();
-			},
-			true
-		);
-	}
 }
 
 

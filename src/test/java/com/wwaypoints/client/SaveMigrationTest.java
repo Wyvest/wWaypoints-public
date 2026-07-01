@@ -185,9 +185,11 @@ class SaveMigrationTest {
 		LabelPresetStore.ensureLoaded();
 
 		List<LabelPreset> presets = LabelPresetStore.myPresets();
-		assertEquals(1, presets.size());
-		assertEquals("custom", presets.getFirst().id);
-		assertNull(presets.getFirst().builtInId);
+		List<LabelPreset> normalPresets = normalPresets(presets);
+		assertEquals(1, normalPresets.size());
+		assertEquals("custom", normalPresets.getFirst().id);
+		assertNull(normalPresets.getFirst().builtInId);
+		assertBlockOnlyPinned(presets);
 	}
 
 	@Test
@@ -294,10 +296,12 @@ class SaveMigrationTest {
 			      "visibleInLists": true
 			    }
 			  ]
-			}
-			""");
+		}
+		""");
 		LabelPresetStore.ensureLoaded();
-		assertEquals(1, LabelPresetStore.myPresets().size());
+		List<LabelPreset> presets = LabelPresetStore.myPresets();
+		assertEquals(1, normalPresets(presets).size());
+		assertBlockOnlyPinned(presets);
 
 		LabelComposition coloredBlock = BuiltInPresets.compositionFor("builtin.icon_colored");
 		assertNotNull(coloredBlock);
@@ -312,7 +316,7 @@ class SaveMigrationTest {
 
 		assertFalse(WaypointStorage.repairBuiltInPresetReferences(List.of(waypoint)));
 		assertEquals("plain-icon", waypoint.getSourcePresetId());
-		assertEquals(1, LabelPresetStore.myPresets().size());
+		assertEquals(1, normalPresets(LabelPresetStore.myPresets()).size());
 		assertTrue(LabelPresetStore.myPresets().stream().noneMatch(p -> "builtin.icon_colored".equals(p.builtInId)));
 	}
 
@@ -593,6 +597,19 @@ class SaveMigrationTest {
 		LabelPreset preset = LabelPresetStore.findById(waypoint.getSourcePresetId());
 		assertNotNull(preset);
 		assertEquals(builtInId, preset.builtInId);
+	}
+
+	private static List<LabelPreset> normalPresets(List<LabelPreset> presets) {
+		return presets.stream()
+			.filter(preset -> !LabelPresetStore.isBlockOnlyPreset(preset))
+			.toList();
+	}
+
+	private static void assertBlockOnlyPinned(List<LabelPreset> presets) {
+		assertFalse(presets.isEmpty());
+		LabelPreset last = presets.getLast();
+		assertTrue(LabelPresetStore.isBlockOnlyPreset(last));
+		assertFalse(last.visibleInLists);
 	}
 
 	private static String describeTree(Path root) {

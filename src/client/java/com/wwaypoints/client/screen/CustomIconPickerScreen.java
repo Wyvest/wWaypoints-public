@@ -647,7 +647,7 @@ public final class CustomIconPickerScreen extends Screen {
 	private void closeScreen() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null) {
-			mc.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 }

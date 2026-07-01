@@ -90,6 +90,60 @@ final class SettingsActiveLabelPresetState {
 		screen.init();
 	}
 
+	static void switchActivePresetForEditing(SettingsScreen screen, String presetId) {
+		ModConfig cfg = WaypointsClient.getConfig();
+		if (screen == null || cfg == null || presetId == null || presetId.isBlank()) return;
+		LabelPresetStore.ensureLoaded();
+		LabelPreset preset = LabelPresetStore.findById(presetId);
+		if (preset == null) return;
+
+		SettingsStylistPreviewColorController.maybeSavePreviewColor(screen, true);
+		cfg.activeLabelPresetId = preset.id;
+		screen.activeLabelPreset = preset;
+		if (preset.composition != null) {
+			cfg.defaultLabelComposition = LabelCompositions.deepCopy(preset.composition);
+		}
+		if (preset.globals != null) {
+			LabelGlobals.copy(preset.globals).applyToConfig(cfg);
+		}
+		WaypointsClient.saveConfig();
+
+		resetComposerStateForPresetSwitch(screen);
+		screen.forceComposerStylist = true;
+		screen.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
+		screen.lastPage = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
+		screen.contentScroll = 0;
+		screen.init();
+	}
+
+	private static void resetComposerStateForPresetSwitch(SettingsScreen screen) {
+		UiDropdown.closeAnyMenu();
+		SettingsComposerContextMenu.closeImmediate(screen);
+		screen.composerPresetRenameActive = false;
+		screen.composerPresetRenameBox = null;
+		screen.composerSelection.clear();
+		screen.composerSelectedKind = "";
+		screen.composerSelectionNeedsInitOnRelease = false;
+		screen.composerUndoModel.reset();
+		screen.composerPropsScroll = 0.0;
+		screen.composerPropsActiveDisclosureKey = null;
+		screen.composerDisclosureStates.clear();
+		screen.composerShapeUniformScaleByKind.clear();
+		screen.composerPreviewColorPickerOpen = false;
+		screen.composerColorPreviewAnimExpanding = false;
+		screen.composerDragActive = false;
+		screen.composerResizeActive = false;
+		screen.composerResizeHandleIdx = -1;
+		screen.composerMarqueeActive = false;
+		screen.composerMarqueeBaseline.clear();
+		screen.composerLayerDragActive = false;
+		screen.composerLayerDragKind = "";
+		screen.composerPanActive = false;
+		screen.composerLabelHeightDragActive = false;
+		screen.stylistHsvDragSv = false;
+		screen.stylistHsvDragHue = false;
+	}
+
 	static LabelGlobals currentLabelGlobalsSnapshot(ModConfig cfg) {
 		return LabelGlobals.fromConfig(cfg);
 	}

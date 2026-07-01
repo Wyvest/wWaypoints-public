@@ -92,7 +92,7 @@ public final class PresetDeleteConfirmScreen extends Screen {
 		} else if (!confirmed && onCancel != null) {
 			onCancel.run();
 		} else if (this.minecraft != null) {
-			this.minecraft.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 
@@ -128,9 +128,13 @@ public final class PresetDeleteConfirmScreen extends Screen {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		layoutPanel();
-		g.fill(0, 0, this.width, this.height, 0x78000000);
-		g.fill(panelX - 3, panelY - 3, panelX + panelW + 3, panelY + panelH + 3, 0x24000000);
-		g.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xC0101010);
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			g.fill(0, 0, this.width, this.height, 0x78000000);
+		}
+		g.fill(panelX - 3, panelY - 3, panelX + panelW + 3, panelY + panelH + 3,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x24000000);
+		g.fill(panelX, panelY, panelX + panelW, panelY + panelH,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : 0xC0101010);
 		g.renderOutline(panelX, panelY, panelW, panelH, 0x38FFFFFF);
 		g.fill(panelX, panelY, panelX + 2, panelY + panelH, 0xA0FF6B6B);
 

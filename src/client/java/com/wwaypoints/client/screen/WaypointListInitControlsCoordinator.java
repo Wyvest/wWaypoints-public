@@ -285,14 +285,15 @@ final class WaypointListInitControlsCoordinator {
 		screen.closeButton = closeButton;
 
 		int listControlsY = screen.listTop + screen.listHeight + 8;
-		screen.clearUnlockedButton = new UiButton(
+		screen.clearUnlockedButton = new HoldToConfirmTextureButton(
 			screen.listLeft,
 			listControlsY,
 			screen.listWidth,
 			btnH,
 			Component.literal("Clear Unlocked"),
-			() -> WaypointListDeleteActions.clearUnlocked(screen, screen::minecraftClient),
-			true
+			PresetLibraryScreen.DELETE_ICON,
+			1000L,
+			() -> WaypointListDeleteActions.clearUnlockedNow(screen)
 		);
 		screen.addWaypointWidget(screen.clearUnlockedButton);
 	}
@@ -406,7 +407,18 @@ final class WaypointListInitControlsCoordinator {
 		int y = layout.nextY();
 		screen.customizeHeaderY = y + rowGap;
 
-		screen.waypointVisibleToggle = new ToggleRowWidget(screen.detailsLeft + screen.detailsWidth - 118, screen.modeHintY + 3, 112, baseBtnH, "Visible", screen::isCurrentWaypointVisible, screen::toggleCurrentWaypointVisible);
+		int visibilityToggleRight = screen.detailsLeft + screen.detailsWidth - 6;
+		int visibilityToggleWidth = Math.max(112, ToggleRowWidget.minimumWidthForFullLabel("Visible", true));
+		screen.waypointVisibleToggle = new ToggleRowWidget(
+			visibilityToggleRight - visibilityToggleWidth,
+			screen.modeHintY + 3,
+			visibilityToggleWidth,
+			baseBtnH,
+			"Visible",
+			screen::isCurrentWaypointVisible,
+			screen::toggleCurrentWaypointVisible,
+			(guiGraphics, iconX, iconY, size, active) -> WaypointDetailsPanelRenderer.renderEyeToggleIcon(guiGraphics, iconX, iconY, size, active, screen.isCurrentWaypointVisible())
+		);
 		screen.addWaypointWidget(screen.waypointVisibleToggle);
 		return y;
 	}

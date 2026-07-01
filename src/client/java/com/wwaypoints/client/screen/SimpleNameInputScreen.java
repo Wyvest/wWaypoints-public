@@ -42,7 +42,7 @@ public final class SimpleNameInputScreen extends Screen {
 		addRenderableWidget(new UiButton(x, y + 28, 100, 20, Component.literal("Confirm"), this::doConfirm, true, UiButton.Style.PRIMARY));
 
 		addRenderableWidget(new UiButton(x + w - 100, y + 28, 100, 20, Component.literal("Cancel"), () -> {
-			if (this.minecraft != null) this.minecraft.setScreen(parent);
+			if (this.minecraft != null) ScreenPopupHost.closeTo(parent);
 		}));
 	}
 
@@ -51,7 +51,7 @@ public final class SimpleNameInputScreen extends Screen {
 		if (onConfirm != null) {
 			onConfirm.accept(value);
 		} else if (this.minecraft != null) {
-			this.minecraft.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 
@@ -72,7 +72,9 @@ public final class SimpleNameInputScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-		g.fill(0, 0, this.width, this.height, 0xC0000000);
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			g.fill(0, 0, this.width, this.height, 0xC0000000);
+		}
 		int panelW = 280;
 		int panelH = 92;
 		int panelX = (this.width - panelW) / 2;

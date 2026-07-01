@@ -48,7 +48,7 @@ final class WaypointDetailsVisibilityApplier {
 		);
 		if (controls.managePresetsButton() != null) {
 			controls.managePresetsButton().visible = controls.labelPresetDropdown() != null && controls.labelPresetDropdown().visible;
-			controls.managePresetsButton().active = controls.managePresetsButton().visible;
+			controls.managePresetsButton().active = controls.managePresetsButton().visible && state.labelEnabled() && !state.selectionLocked();
 		}
 	}
 
@@ -103,7 +103,7 @@ final class WaypointDetailsVisibilityApplier {
 		);
 		setWidgetVisibleAndActive(controls.iconButton(), false, false);
 		controls.iconButton().setMessage(state.iconLabel().get());
-		boolean showBlockSettings = state.supportsBlocks() && state.showQuickRenderThroughWalls();
+		boolean showBlockSettings = state.supportsBlocks();
 		if (controls.blockToggleRow() != null && state.blockSettingsLocked()) {
 			controls.blockToggleRow().active = false;
 		}

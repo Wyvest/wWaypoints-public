@@ -12,6 +12,7 @@ import com.wwaypoints.client.screen.UiIconButton;
 import com.wwaypoints.client.screen.UiTheme;
 import com.wwaypoints.client.screen.UiToggle;
 import com.wwaypoints.client.screen.IconPickerScreen;
+import com.wwaypoints.client.screen.ScreenPopupHost;
 import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -278,9 +279,9 @@ public final class XaeroImportScreen extends Screen {
 		if (iconMode == XaeroWaypointImporter.IconMode.CUSTOM) {
 			UiButton customBtn = new UiButton(controlX, y, controlW, ROW_H, Component.literal(customIconFile == null || customIconFile.isBlank() ? "Choose custom image" : customIconFile), () -> {
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(new CustomIconPickerScreen(this, name -> {
+					ScreenPopupHost.open(this, new CustomIconPickerScreen(this, name -> {
 						customIconFile = name != null ? name : "";
-						this.minecraft.setScreen(this);
+						ScreenPopupHost.closeTo(this);
 						init();
 					}, customIconFile));
 				}
@@ -309,9 +310,9 @@ public final class XaeroImportScreen extends Screen {
 		if (blockIconMode == XaeroWaypointImporter.BlockIconMode.SET_BLOCK_FOR_ALL) {
 			UiIconButton blockBtn = new UiIconButton(controlX, y, controlW, ROW_H, () -> {
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(new IconPickerScreen(this, id -> {
+					ScreenPopupHost.open(this, new IconPickerScreen(this, id -> {
 						if (id != null && !id.isBlank()) fixedBlockIconId = id;
-						this.minecraft.setScreen(this);
+						ScreenPopupHost.closeTo(this);
 						init();
 					}, false, null));
 				}
@@ -503,15 +504,19 @@ public final class XaeroImportScreen extends Screen {
 
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
-		guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			guiGraphics.fill(0, 0, this.width, this.height, (alpha << 24));
+		}
 
 		int x0 = panelX - 8;
 		int x1 = panelX + panelW + 8;
 		int y0 = panelY - 8;
 		int y1 = panelY + panelH + 8;
-		guiGraphics.fill(x0, y0, x1, y1, 0xE80B0D10);
+		guiGraphics.fill(x0, y0, x1, y1,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : 0xE80B0D10);
 		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, 0x80606A75);
-		guiGraphics.fill(x0, y0, x1, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.fill(x0, y0, x1, panelY + HEADER_H,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 2, UiTheme.TEXT);
 
 		renderSection(guiGraphics, optionsX, optionsY, optionsW, optionsH, "Import Options");
@@ -755,7 +760,7 @@ public final class XaeroImportScreen extends Screen {
 	private void closeScreen() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null) {
-			mc.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 }

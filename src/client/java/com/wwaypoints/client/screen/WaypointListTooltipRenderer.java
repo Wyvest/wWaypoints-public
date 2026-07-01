@@ -110,10 +110,6 @@ final class WaypointListTooltipRenderer {
 			guiGraphics.setTooltipForNextFrame(Component.literal("Show Distance: shows compact distance below labels (e.g. \"1.0K\")."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
-		if (throughWallsRow != null && throughWallsRow.visible && throughWallsRow.isHovered()) {
-			guiGraphics.setTooltipForNextFrame(Component.literal("Render Through Walls: when ON, this waypoint renders through walls."), tooltipMouseX, tooltipMouseY);
-			return;
-		}
 		if (labelTypeDropdown != null && labelTypeDropdown.visible && labelTypeDropdown.isHovered()) {
 			guiGraphics.setTooltipForNextFrame(Component.literal("Label Type: Initial, Text, or Icon."), tooltipMouseX, tooltipMouseY);
 			return;

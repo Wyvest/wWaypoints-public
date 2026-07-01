@@ -39,7 +39,23 @@ final class WaypointDetailsControlsFactory {
 		SectionHeaderWidget labelHeaderWidget = new SectionHeaderWidget(x, y, w, 20, "Label");
 		add(addWidget, registerWidget, labelHeaderWidget, DetailsColumn.LABEL);
 
-		ToggleRowWidget labelToggleRow = new ToggleRowWidget(x, y, w, buttonHeight, "Visible", labelEnabled, toggleLabelEnabled);
+		ToggleRowWidget labelToggleRow = new ToggleRowWidget(
+			x,
+			y,
+			w,
+			buttonHeight,
+			"Visible",
+			labelEnabled,
+			toggleLabelEnabled,
+			(guiGraphics, iconX, iconY, size, active) -> WaypointDetailsPanelRenderer.renderEyeToggleIcon(
+				guiGraphics,
+				iconX,
+				iconY,
+				size,
+				active,
+				labelEnabled != null && labelEnabled.getAsBoolean()
+			)
+		);
 		add(addWidget, registerWidget, labelToggleRow, DetailsColumn.LABEL);
 
 		CaptionWidget colorCaptionWidget = new CaptionWidget(x, y, w, font.lineHeight, "Waypoint Color");
@@ -196,7 +212,7 @@ final class WaypointDetailsControlsFactory {
 		int width,
 		int buttonHeight,
 		BooleanSupplier blockEnabled,
-		Runnable toggleBlockEnabled,
+		Runnable toggleBlockDisplay,
 		BooleanSupplier renderThroughWalls,
 		Runnable toggleRenderThroughBlocks,
 		Supplier<Float> outlineThicknessGetter,
@@ -218,7 +234,7 @@ final class WaypointDetailsControlsFactory {
 		SectionHeaderWidget blockHeaderWidget = new SectionHeaderWidget(x, y, w, 20, "Block Display");
 		add(addWidget, registerWidget, blockHeaderWidget, DetailsColumn.BLOCK);
 
-		ToggleRowWidget blockToggleRow = new ToggleRowWidget(x, y, w, buttonHeight, "Visible", blockEnabled, toggleBlockEnabled);
+		ToggleRowWidget blockToggleRow = new ToggleRowWidget(x, y, w, buttonHeight, "Block Display", blockEnabled, toggleBlockDisplay);
 		add(addWidget, registerWidget, blockToggleRow, DetailsColumn.BLOCK);
 
 		ToggleRowWidget throughWallsRow = new ToggleRowWidget(x, y, w, buttonHeight, "Render Through Walls", renderThroughWalls, toggleRenderThroughBlocks);

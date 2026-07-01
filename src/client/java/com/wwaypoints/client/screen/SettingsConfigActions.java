@@ -9,7 +9,6 @@ import java.util.function.BiConsumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 
 final class SettingsConfigActions {
@@ -119,22 +118,30 @@ final class SettingsConfigActions {
 
 	static void resetCurrentPageToDefaults(Minecraft minecraft, Screen parent, SettingsScreen.Page page) {
 		if (minecraft != null) {
+			Screen host = minecraft.screen instanceof SettingsScreen ? minecraft.screen : parent;
 			String pageLabel = page != null ? page.label : "current page";
-			ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
+			StyledConfirmPopupScreen confirm = new StyledConfirmPopupScreen(host,
+				Component.literal("Reset " + pageLabel + " settings to default?"),
+				Component.literal("This cannot be undone."),
+				confirmed -> {
 				if (confirmed) {
 					WaypointsClient.resetConfigToDefaults();
 				}
 				SettingsScreen next = new SettingsScreen(parent);
 				next.page = page;
 				minecraft.setScreen(next);
-			}, Component.literal("Reset " + pageLabel + " settings to default?"), Component.literal("This cannot be undone."));
-			minecraft.setScreen(confirm);
+			});
+			ScreenPopupHost.open(host, confirm);
 		}
 	}
 
 	static void resetAllSettings(Minecraft minecraft, Screen parent, SettingsScreen.Page page) {
 		if (minecraft != null) {
-			ConfirmScreen confirm = new ConfirmScreen(confirmed -> {
+			Screen host = minecraft.screen instanceof SettingsScreen ? minecraft.screen : parent;
+			StyledConfirmPopupScreen confirm = new StyledConfirmPopupScreen(host,
+				Component.literal("Reset all settings to default?"),
+				Component.literal("This cannot be undone."),
+				confirmed -> {
 				if (confirmed) {
 					WaypointsClient.resetConfigToDefaults();
 				}
@@ -142,8 +149,8 @@ final class SettingsConfigActions {
 				SettingsScreen next = new SettingsScreen(parent);
 				next.page = page;
 				minecraft.setScreen(next);
-			}, Component.literal("Reset all settings to default?"), Component.literal("This cannot be undone."));
-			minecraft.setScreen(confirm);
+			});
+			ScreenPopupHost.open(host, confirm);
 		}
 	}
 

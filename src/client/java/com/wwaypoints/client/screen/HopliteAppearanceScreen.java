@@ -164,11 +164,11 @@ public final class HopliteAppearanceScreen extends Screen {
 			if (ltValue == Waypoint.LabelType.ICON) {
 				AbstractWidget iconButton = new IconPickerRowWidget(0, 0, 10, rowH, Component.empty(), () -> {
 					if (this.minecraft == null) return;
-					this.minecraft.setScreen(new IconPickerScreen(this, id -> {
+					ScreenPopupHost.open(this, new IconPickerScreen(this, id -> {
 						ModConfig.HopliteAppearance ap = appearance();
 						ap.iconId = id;
 						WaypointsClient.saveConfig();
-						this.minecraft.setScreen(this);
+						ScreenPopupHost.closeTo(this);
 					}, true, null));
 				}, () -> {
 					ModConfig.HopliteAppearance ap = appearance();
@@ -400,7 +400,7 @@ public final class HopliteAppearanceScreen extends Screen {
 		int backY = panelY + panelH - pad - rowH;
 		UiButton back = new UiButton(panelX + panelW - pad - 90, backY, 90, rowH, Component.literal("Back"), () -> {
 			if (this.minecraft != null) {
-				this.minecraft.setScreen(parent);
+				ScreenPopupHost.closeTo(parent);
 			}
 		});
 		addRenderableWidget(back);
@@ -465,7 +465,7 @@ public final class HopliteAppearanceScreen extends Screen {
 
 		Runnable openPicker = () -> {
 			if (minecraft == null) return;
-			minecraft.setScreen(new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), appearance.fixedColorRgb, rgb -> {
+			ScreenPopupHost.open(this, new HsvColorPickerScreen(this, Component.literal("Pick Fixed Color"), appearance.fixedColorRgb, rgb -> {
 				ModConfig.HopliteAppearance current = appearance();
 				current.fixedColorRgb = rgb;
 				WaypointsClient.saveConfig();
@@ -493,11 +493,16 @@ public final class HopliteAppearanceScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
-		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+		}
+		guiGraphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
 		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
 		for (Section s : sections) {
@@ -568,7 +573,7 @@ public final class HopliteAppearanceScreen extends Screen {
 	@Override
 	public void onClose() {
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 

@@ -13,7 +13,11 @@ final class SettingsRowTextRenderer {
 	}
 
 	static int extraHeight(Font font, String meta, String description, int w, int rowH) {
-		if ((description != null && !description.isBlank() || meta != null && !meta.isBlank()) && font != null) {
+		return extraHeight(font, meta, description != null && !description.isBlank() ? Component.literal(description) : null, w, rowH);
+	}
+
+	static int extraHeight(Font font, String meta, Component description, int w, int rowH) {
+		if ((description != null && !description.getString().isBlank() || meta != null && !meta.isBlank()) && font != null) {
 			int base = Math.max(1, rowH);
 			int width = Math.max(1, w);
 			int lineH = 9;
@@ -25,8 +29,8 @@ final class SettingsRowTextRenderer {
 				int metaCount = Math.max(1, metaLines.size());
 				needed += metaCount * lineH + Math.max(0, metaCount - 1) * lineGap + 3;
 			}
-			if (description != null && !description.isBlank()) {
-				List<FormattedCharSequence> lines = font.split(Component.literal(description), width);
+			if (description != null && !description.getString().isBlank()) {
+				List<FormattedCharSequence> lines = font.split(description, width);
 				int n = Math.max(1, lines.size());
 				needed += n * lineH + Math.max(0, n - 1) * lineGap + 2;
 			}
@@ -107,11 +111,14 @@ final class SettingsRowTextRenderer {
 		}
 		String label = fit(font, row.label != null ? row.label : "", w, "...");
 		SettingsSearchJumpTarget jumpTarget = searchFilterMode && jumpTargetForRow != null ? jumpTargetForRow.apply(row) : null;
-		Component labelComponent = searchFilterMode ? Component.literal(label).withStyle(ChatFormatting.UNDERLINE) : Component.literal(label);
+		Component labelComponent = searchFilterMode
+			? Component.literal(label).withStyle(ChatFormatting.UNDERLINE)
+			: row.labelComponent != null && font.width(row.labelComponent) <= w ? row.labelComponent : Component.literal(label);
 		int labelColor = jumpTarget != null ? -1381654 : row.labelColor;
 		guiGraphics.drawString(font, labelComponent, x, labelY, labelColor, false);
 		if (row.description != null && !row.description.isBlank()) {
-			List<FormattedCharSequence> lines = font.split(Component.literal(row.description), Math.max(1, w));
+			Component description = row.descriptionComponent != null ? row.descriptionComponent : Component.literal(row.description);
+			List<FormattedCharSequence> lines = font.split(description, Math.max(1, w));
 			int ty = yy + descStartOff;
 			for (int i = 0; i < lines.size(); i++) {
 				guiGraphics.drawString(font, lines.get(i), x, ty + i * 10, row.descColor, false);

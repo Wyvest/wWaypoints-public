@@ -33,7 +33,7 @@ public final class UiStyle {
 		if (guiGraphics == null || w <= 0 || h <= 0) {
 			return;
 		}
-		guiGraphics.fill(x, y, x + w, y + h, PANEL_BG);
+		guiGraphics.fill(x, y, x + w, y + h, ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : PANEL_BG);
 		guiGraphics.renderOutline(x, y, w, h, PANEL_OUTLINE);
 	}
 

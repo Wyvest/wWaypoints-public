@@ -222,9 +222,7 @@ public class ConfigStorage {
 		cfg.hideWaypointCycleThresholds = HideWaypointCycle.normalize(cfg.hideWaypointCycleThresholds, cfg.hideWaypointsDistanceThreshold);
 		cfg.hideWaypointsDistanceThreshold = Math.max(0, Math.min(HideWaypointCycle.MAX_BLOCKS, cfg.hideWaypointsDistanceThreshold));
 		cfg.labelTextDefaultName = sanitizeLabelTextDefaultName(cfg.labelTextDefaultName);
-		if (cfg.targetIgnoresFoliage == null) {
-			cfg.targetIgnoresFoliage = true;
-		}
+		cfg.targetIgnoresFoliage = true;
 		if (cfg.deathWaypointAppearance == null) {
 			cfg.deathWaypointAppearance = ModConfig.defaultDeathWaypointAppearance();
 		}

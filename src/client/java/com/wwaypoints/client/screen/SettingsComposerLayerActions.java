@@ -86,7 +86,7 @@ final class SettingsComposerLayerActions {
 	}
 
 	static boolean blockRenderAvailable(SettingsScreen screen) {
-		return screen.detachedStylistActive() ? screen.detachedStylistWaypoint != null : screen.activeLabelPreset != null;
+		return screen != null && !screen.detachedStylistActive() && screen.activeLabelPreset != null;
 	}
 
 	static boolean blockRenderRowContains(SettingsScreen screen, LabelComposition comp, double mouseX, double mouseY) {
@@ -129,6 +129,17 @@ final class SettingsComposerLayerActions {
 			LabelPresetStore.save();
 			screen.activeLabelPreset = LabelPresetStore.findById(preset.id);
 		}
+	}
+
+	static void openBlockProperties(SettingsScreen screen) {
+		if (screen == null || screen.detachedStylistActive()) {
+			return;
+		}
+		LabelPreset preset = screen.activeLabelPreset;
+		if (preset == null || preset.id == null || preset.id.isBlank()) {
+			return;
+		}
+		ScreenPopupHost.open(screen, new PresetBlockPropertiesScreen(screen, preset.id));
 	}
 
 	static boolean isOverLayerPanel(SettingsScreen screen, double mouseX, double mouseY) {

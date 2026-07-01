@@ -233,6 +233,12 @@ final class WaypointDetailsPanelRenderer {
 		WaypointListRenderUtil.blitTintedScaledIcon(guiGraphics, icon, x, y, size, size, 16, colorEyedropperButton.active ? 0xFFFFFFFF : 0xFF777777);
 	}
 
+	static void renderEyeToggleIcon(GuiGraphics guiGraphics, int x, int y, int size, boolean active, boolean open) {
+		Identifier icon = open ? PresetLibraryScreen.EYE_ICON : PresetLibraryScreen.EYE_CLOSED_ICON;
+		int color = active ? 0xFF9AA0A8 : 0xFF6C727A;
+		WaypointListRenderUtil.blitTintedScaledIcon(guiGraphics, icon, x, y, size, size, 16, color);
+	}
+
 	static void renderOpenLabelEditorIcon(GuiGraphics guiGraphics, Font font, AbstractWidget labelCustomizeButton, Identifier icon, boolean largeLayout) {
 		if (guiGraphics == null || labelCustomizeButton == null || !labelCustomizeButton.visible) {
 			return;

@@ -24,7 +24,7 @@ final class WaypointListKeyHandler {
 			return true;
 		}
 		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && screen.selected == null && screen.isCreateDraftInProgress() && minecraft != null) {
-			minecraft.setScreen(new CreateExitConfirmScreen(screen));
+			ScreenPopupHost.open(screen, new CreateExitConfirmScreen(screen));
 			return true;
 		}
 		if (event != null && UiInputUtil.isCtrlDown() && event.key() == GLFW.GLFW_KEY_V && WaypointListCoordinateFields.focusedCoordinateFieldExists(screen)) {

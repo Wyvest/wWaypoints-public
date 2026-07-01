@@ -2,6 +2,8 @@ package com.wwaypoints;
 
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.screen.WaypointListScreen;
+import com.wwaypoints.client.screen.ScreenPopupHost;
+import com.wwaypoints.client.screen.StyledConfirmPopupScreen;
 import com.wwaypoints.client.screen.WaypointCreatePreset;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.GroupData;
@@ -37,6 +39,7 @@ import com.wwaypoints.client.ModKeybindings;
 import com.wwaypoints.client.QuickWaypointController;
 import com.wwaypoints.client.ServerTransferService;
 import com.wwaypoints.client.StartupStateService;
+import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
@@ -49,7 +52,6 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -62,7 +64,9 @@ import net.minecraft.world.entity.player.Player;
 import com.mojang.blaze3d.platform.InputConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 
 public class WaypointsClient implements ClientModInitializer {
@@ -74,13 +78,13 @@ public class WaypointsClient implements ClientModInitializer {
 	private static boolean menuDimensionOverrideActive;
 	private static ModConfig config;
 	private static final ModKeybindings keybindings = new ModKeybindings();
+	private static final Map<String, QuickWaypointController> presetQuickWaypointControllers = new LinkedHashMap<>();
 	private static final QuickWaypointController quickWaypointController = new QuickWaypointController(new QuickWaypointController.Context() {
 		@Override public WaypointManager waypointManager() { return waypointManager; }
 		@Override public ModConfig config() { return getConfig(); }
 		@Override public KeyMapping createWaypointKey() { return keybindings.createWaypoint(); }
 		@Override public String foldedContextKeyForCurrent() { return WaypointsClient.foldedContextKeyForCurrent(); }
 		@Override public String defaultIconId() { return DEFAULT_ICON_ID; }
-		@Override public boolean areFoliageTargetsIgnored() { return WaypointsClient.areFoliageTargetsIgnored(); }
 		@Override public boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId) { return WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypointId); }
 		@Override public int pickNewWaypointColor(Waypoint.Type type) { return WaypointsClient.pickNewWaypointColor(type); }
 		@Override public void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) { WaypointsClient.applyDefaultsToNewWaypoint(pos, waypoint); }
@@ -129,6 +133,18 @@ public class WaypointsClient implements ClientModInitializer {
 
 	public static KeyMapping getCreateWaypointKey() {
 		return keybindings.createWaypoint();
+	}
+
+	public static KeyMapping getPresetCreateWaypointKey(String presetId) {
+		return keybindings.presetCreateKey(presetId);
+	}
+
+	public static java.util.Collection<java.util.Map.Entry<String, KeyMapping>> getPresetCreateWaypointKeys() {
+		return keybindings.presetCreateKeys();
+	}
+
+	public static void syncPresetCreateKeybindings() {
+		keybindings.syncPresetCreateKeybindings();
 	}
 
 	public static KeyMapping getOpenWaypointMenuKey() {
@@ -264,13 +280,83 @@ public class WaypointsClient implements ClientModInitializer {
 		tickDeathWaypoints(client);
 		tickAutoPickWaypoints(client);
 		maybeCreateDeathWaypointOnDeath(client);
-		quickWaypointController.tick(client);
+		handlePresetCreateWaypointKeys(client);
 		handleOpenWaypointMenuKey(client);
 		handleOpenWaypointSettingsKey(client);
 		handleToggleSneakKey(client);
 		handleHideWaypointsKey(client);
 		handleSignGuiPopupToggleKey(client);
 		handleClearUnlockedKey(client);
+	}
+
+	private static void handlePresetCreateWaypointKeys(Minecraft client) {
+		keybindings.syncPresetCreateKeybindings();
+		java.util.HashSet<String> activePresetIds = new java.util.HashSet<>();
+		for (java.util.Map.Entry<String, KeyMapping> entry : keybindings.presetCreateKeys()) {
+			String presetId = entry.getKey();
+			if (presetId == null || presetId.isBlank() || entry.getValue() == null) {
+				continue;
+			}
+			activePresetIds.add(presetId);
+			quickWaypointControllerForPreset(presetId).tick(client);
+		}
+		presetQuickWaypointControllers.keySet().removeIf(id -> !activePresetIds.contains(id));
+		KeyMapping legacyCreate = keybindings.createWaypoint();
+		while (legacyCreate != null && legacyCreate.consumeClick()) {
+			// Legacy mapping is no longer registered; this is only defensive for existing in-memory states.
+		}
+	}
+
+	private static QuickWaypointController quickWaypointControllerForPreset(String presetId) {
+		return presetQuickWaypointControllers.computeIfAbsent(presetId, id -> new QuickWaypointController(new QuickWaypointController.Context() {
+			@Override public WaypointManager waypointManager() { return waypointManager; }
+			@Override public ModConfig config() { return getConfig(); }
+			@Override public KeyMapping createWaypointKey() { return keybindings.presetCreateKey(id); }
+			@Override public String foldedContextKeyForCurrent() { return WaypointsClient.foldedContextKeyForCurrent(); }
+			@Override public String defaultIconId() { return DEFAULT_ICON_ID; }
+			@Override public boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId) { return WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypointId); }
+			@Override public int pickNewWaypointColor(Waypoint.Type type) { return WaypointsClient.pickNewWaypointColorForPreset(id, type); }
+			@Override public void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) { WaypointsClient.applyPresetDefaultsToWaypoint(waypoint, LabelPresetStore.findById(id)); }
+			@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
+			@Override public void notifyWaypointMenuNavigationChangedIfOpen() { WaypointsClient.notifyWaypointMenuNavigationChangedIfOpen(); }
+			@Override public Logger logger() { return LOGGER; }
+		}));
+	}
+
+	private static int pickNewWaypointColorForPreset(String presetId, Waypoint.Type type) {
+		LabelPreset preset = LabelPresetStore.findById(presetId);
+		if (preset != null && preset.colorRule == ModConfig.DefaultColorRule.FIXED) {
+			return preset.fixedColorRgb;
+		}
+		return pickNewWaypointColor(type);
+	}
+
+	private static void applyPresetDefaultsToWaypoint(Waypoint waypoint, LabelPreset preset) {
+		if (waypoint == null || preset == null) {
+			return;
+		}
+		waypoint.setRenderThroughWallsOverride(preset.blockThroughWalls);
+		if (preset.outlineOpacityPercent >= 0) {
+			waypoint.setOutlineOpacityPercentOverride(preset.outlineOpacityPercent);
+		}
+		if (preset.fillOpacityPercent >= 0) {
+			waypoint.setFillOpacityPercentOverride(preset.fillOpacityPercent);
+		}
+		if (preset.outlineThickness != null && Float.isFinite(preset.outlineThickness)) {
+			waypoint.setOutlineThicknessOverride(preset.outlineThickness);
+		}
+		if (LabelPresetStore.isBlockOnlyPreset(preset)) {
+			waypoint.clearSourcePresetId();
+			waypoint.clearLabelComposition();
+			waypoint.clearLabelGlobals();
+			waypoint.setDisplayMode(Waypoint.DisplayMode.BLOCK_ONLY);
+			return;
+		}
+		waypoint.setSourcePresetId(preset.id);
+		waypoint.clearLabelComposition();
+		waypoint.clearLabelGlobals();
+		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+		waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
 	}
 
 	private static void tickWorldContext(Minecraft client) {
@@ -405,7 +491,7 @@ public class WaypointsClient implements ClientModInitializer {
 			Screen prev = client.screen;
 			Component title = Component.literal("Clear unlocked waypoints?");
 			Component desc = Component.literal("This cannot be undone.");
-			client.setScreen(new ConfirmScreen(confirmed -> {
+			ScreenPopupHost.open(prev, new StyledConfirmPopupScreen(prev, title, desc, confirmed -> {
 				Minecraft mc = Minecraft.getInstance();
 				if (confirmed) {
 					waypointManager.clearUnlocked();
@@ -414,8 +500,7 @@ public class WaypointsClient implements ClientModInitializer {
 						mc.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
 					}
 				}
-				mc.setScreen(prev);
-			}, title, desc));
+			}));
 		}
 	}
 
@@ -951,7 +1036,7 @@ public class WaypointsClient implements ClientModInitializer {
 	}
 
 	private static WaypointTargetingService.InteractionPosition resolveInteractionPos(Minecraft client) {
-		return WaypointTargetingService.resolveInteractionPos(client, areFoliageTargetsIgnored());
+		return WaypointTargetingService.resolveInteractionPos(client);
 	}
 
 	private static String iconIdForWorldBlock(BlockPos pos) {
@@ -1140,11 +1225,6 @@ public class WaypointsClient implements ClientModInitializer {
 
 	public static float autoPickArrivalAlphaMul(Waypoint waypoint) {
 		return HopliteAutoPickService.arrivalAlphaMul(waypoint);
-	}
-
-	private static boolean areFoliageTargetsIgnored() {
-		ModConfig cfg = getConfig();
-		return cfg == null || cfg.targetIgnoresFoliage == null || cfg.targetIgnoresFoliage;
 	}
 
 	private static void notifyWaypointMenuNavigationChangedIfOpen() {

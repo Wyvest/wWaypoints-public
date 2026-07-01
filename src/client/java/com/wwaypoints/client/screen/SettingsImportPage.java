@@ -13,12 +13,12 @@ final class SettingsImportPage {
 		boolean showSettings = searchIndexingMode || importSubTab == 1;
 		if (showWaypoints) {
 			y = SettingsContentRows.addHeader(screen, startY, "Waypoints");
-			UiButton wwaypointsIo = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> screen.openChildScreen(new ImportExportScreen(screen)));
+			UiButton wwaypointsIo = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new ImportExportScreen(screen)));
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import / Export wWaypoints", "Import/export your wWaypoints data to .wwaypoint files or clipboard.", wwaypointsIo);
 			screen.putTip(wwaypointsIo, "Exports current world or all worlds.", "Imports from clipboard or file.");
-			UiButton otherWorld = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> screen.openChildScreen(new ImportFromWorldScreen(screen)));
+			UiButton otherWorld = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new ImportFromWorldScreen(screen)));
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import From Another World", "Import waypoints from a different world/server into the current one.", otherWorld);
-			UiButton xaeroImport = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> screen.openChildScreen(new XaeroImportScreen(screen)));
+			UiButton xaeroImport = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new XaeroImportScreen(screen)));
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import from Xaero's Minimap", "Imports Xaero minimap waypoints (xaero/minimap or mods/XaeroWaypoints).", xaeroImport);
 			screen.putTip(xaeroImport, "Read-only: does not modify Xaero files.");
 		}

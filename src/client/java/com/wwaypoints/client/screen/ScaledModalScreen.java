@@ -67,6 +67,14 @@ abstract class ScaledModalScreen extends Screen {
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 	}
 
+	protected int modalPanelBackground() {
+		return ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG;
+	}
+
+	protected int modalHeaderBackground() {
+		return ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG;
+	}
+
 	protected boolean submitOnEnter() {
 		return false;
 	}
@@ -94,11 +102,14 @@ abstract class ScaledModalScreen extends Screen {
 		int scaledMouseY = (int)Math.round(mouseY / screenScale);
 		graphics.pose().pushMatrix();
 		graphics.pose().scale(screenScale, screenScale);
-		graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
-		graphics.fill(panelX - 6, panelY - 6, panelX + panelWidth + 6, panelY + panelHeight + 6, 0x30000000);
-		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, UiTheme.PANEL_BG);
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
+		}
+		graphics.fill(panelX - 6, panelY - 6, panelX + panelWidth + 6, panelY + panelHeight + 6,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, modalPanelBackground());
 		graphics.renderOutline(panelX, panelY, panelWidth, panelHeight, UiTheme.PANEL_BORDER);
-		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 24, modalHeaderBackground());
 		graphics.drawCenteredString(font, title, panelX + panelWidth / 2, panelY + 8, UiTheme.TEXT);
 		renderModalContent(graphics, scaledMouseX, scaledMouseY, delta);
 		super.render(graphics, scaledMouseX, scaledMouseY, delta);
@@ -139,9 +150,6 @@ abstract class ScaledModalScreen extends Screen {
 	}
 
 	protected final void closeToParent() {
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft != null) {
-			minecraft.setScreen(parent);
-		}
+		ScreenPopupHost.closeTo(parent);
 	}
 }

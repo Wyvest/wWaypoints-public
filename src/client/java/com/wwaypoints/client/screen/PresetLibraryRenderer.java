@@ -17,6 +17,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
 final class PresetLibraryRenderer {
+	private static final int BLOCK_ONLY_PREVIEW_RGB = 0x4CAEFF;
+
 	private final PresetLibraryScreen screen;
 	private final Font font;
 
@@ -210,7 +212,9 @@ final class PresetLibraryRenderer {
 			if (preset != null && !preset.visibleInLists) {
 				g.fill(rowX + 1, rowY + 1, rowX + rowW - 1, rowY + PresetLibraryScreen.MY_PRESET_ROW_H - 5, 0x26000000);
 			}
-			renderDragDots(g, layout.dragX(), rowY + 26, preset != null && preset.visibleInLists ? 0xFF7F8994 : 0xFF4E5660);
+			if (!LabelPresetStore.isBlockOnlyPreset(preset)) {
+				renderDragDots(g, layout.dragX(), rowY + 26, preset != null && preset.visibleInLists ? 0xFF7F8994 : 0xFF4E5660);
+			}
 			int previewY = rowY + (PresetLibraryScreen.MY_PRESET_ROW_H - 4 - layout.previewSize()) / 2;
 			renderPresetPreviewBox(g, preset, layout.previewX(), previewY, layout.previewSize(), layout.previewSize());
 			if (!dragging && (preset == null || preset.id == null || !preset.id.equals(screen.editingPresetId))) {
@@ -233,9 +237,165 @@ final class PresetLibraryRenderer {
 		g.fill(x, y, x + w, y + h, 0x3813171B);
 		g.renderOutline(x, y, w, h, 0x604F5964);
 		renderChecker(g, x + 1, y + 1, w - 2, h - 2, 8);
+		if (LabelPresetStore.isBlockOnlyPreset(preset)) {
+			renderBlockOnlyPreview(g, preset, x + 3, y + 3, w - 6, h - 6);
+			return;
+		}
 		if (preset == null || preset.composition == null) return;
 		renderPresetPreviewFit(g, preset.composition, preset.globals, x + 5, y + 5, w - 10, h - 10, 50);
 	}
+
+	private void renderBlockOnlyPreview(GuiGraphics g, LabelPreset preset, int x, int y, int w, int h) {
+		int fillPct = preset != null && preset.fillOpacityPercent >= 0
+			? preset.fillOpacityPercent
+			: WaypointsClient.getConfig().fillOpacityPercent;
+		int outlinePct = preset != null && preset.outlineOpacityPercent >= 0
+			? preset.outlineOpacityPercent
+			: WaypointsClient.getConfig().outlineOpacityPercent;
+		int fillAlpha = Mth.clamp(Math.round(fillPct * 255 / 100.0F), 0, 255);
+		int outlineAlpha = Mth.clamp(Math.round(outlinePct * 255 / 100.0F), 0, 255);
+		int outline = (outlineAlpha << 24) | BLOCK_ONLY_PREVIEW_RGB;
+		int fill = (Math.min(fillAlpha, 70) << 24) | BLOCK_ONLY_PREVIEW_RGB;
+		PreviewPoint[] points = projectedBlockPreviewPoints(x, y, w, h);
+		drawBlockPreviewFaces(g, points, fill);
+		drawBlockPreviewEdges(g, points, outline);
+	}
+
+	private static PreviewPoint[] projectedBlockPreviewPoints(int x, int y, int w, int h) {
+		double[][] vertices = {
+			{ -0.5, -0.5, -0.5 },
+			{ 0.5, -0.5, -0.5 },
+			{ 0.5, 0.5, -0.5 },
+			{ -0.5, 0.5, -0.5 },
+			{ -0.5, -0.5, 0.5 },
+			{ 0.5, -0.5, 0.5 },
+			{ 0.5, 0.5, 0.5 },
+			{ -0.5, 0.5, 0.5 }
+		};
+		double[] sx = new double[vertices.length];
+		double[] sy = new double[vertices.length];
+		double[] depth = new double[vertices.length];
+		double minX = Double.POSITIVE_INFINITY;
+		double minY = Double.POSITIVE_INFINITY;
+		double maxX = Double.NEGATIVE_INFINITY;
+		double maxY = Double.NEGATIVE_INFINITY;
+		for (int i = 0; i < vertices.length; i++) {
+			double vx = vertices[i][0];
+			double vy = vertices[i][1];
+			double vz = vertices[i][2];
+			sx[i] = (vx - vz) * 0.65;
+			sy[i] = -vy * 0.84 + (vx + vz) * 0.24;
+			depth[i] = vx + vz;
+			minX = Math.min(minX, sx[i]);
+			minY = Math.min(minY, sy[i]);
+			maxX = Math.max(maxX, sx[i]);
+			maxY = Math.max(maxY, sy[i]);
+		}
+		double scale = Math.min(w / Math.max(0.001, maxX - minX), h / Math.max(0.001, maxY - minY)) * 0.92;
+		double centerX = x + w / 2.0;
+		double centerY = y + h / 2.0 + scale * 0.03;
+		double modelCenterX = (minX + maxX) * 0.5;
+		double modelCenterY = (minY + maxY) * 0.5;
+		PreviewPoint[] points = new PreviewPoint[vertices.length];
+		for (int i = 0; i < vertices.length; i++) {
+			points[i] = new PreviewPoint(
+				(int)Math.round(centerX + (sx[i] - modelCenterX) * scale),
+				(int)Math.round(centerY + (sy[i] - modelCenterY) * scale),
+				(float)depth[i]
+			);
+		}
+		return points;
+	}
+
+	private static void drawBlockPreviewFaces(GuiGraphics g, PreviewPoint[] points, int color) {
+		if (points == null || points.length < 8 || ((color >>> 24) & 0xFF) <= 0) return;
+		fillPreviewFace(g, points, color, 3, 2, 6, 7);
+		fillPreviewFace(g, points, color, 1, 2, 6, 5);
+		fillPreviewFace(g, points, color, 4, 5, 6, 7);
+	}
+
+	private static void fillPreviewFace(GuiGraphics g, PreviewPoint[] points, int color, int a, int b, int c, int d) {
+		fillPolygon(
+			g,
+			new int[] { points[a].x, points[b].x, points[c].x, points[d].x },
+			new int[] { points[a].y, points[b].y, points[c].y, points[d].y },
+			color
+		);
+	}
+
+	private static void drawBlockPreviewEdges(GuiGraphics g, PreviewPoint[] points, int color) {
+		if (points == null || points.length < 8) return;
+		int[][] edges = {
+			{ 0, 1 }, { 1, 5 }, { 5, 4 }, { 4, 0 },
+			{ 3, 2 }, { 2, 6 }, { 6, 7 }, { 7, 3 },
+			{ 0, 3 }, { 1, 2 }, { 5, 6 }, { 4, 7 }
+		};
+		for (int[] edge : edges) {
+			PreviewPoint a = points[edge[0]];
+			PreviewPoint b = points[edge[1]];
+			drawPreviewLine(g, a.x, a.y, b.x, b.y, color);
+		}
+	}
+
+	private static void drawPreviewLine(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
+		if (g == null || ((color >>> 24) & 0xFF) <= 0) return;
+		int dx = Math.abs(x1 - x0);
+		int dy = Math.abs(y1 - y0);
+		int sx = x0 < x1 ? 1 : -1;
+		int sy = y0 < y1 ? 1 : -1;
+		int err = dx - dy;
+		int x = x0;
+		int y = y0;
+		while (true) {
+			g.fill(x, y, x + 1, y + 1, color);
+			if (x == x1 && y == y1) break;
+			int e2 = err * 2;
+			if (e2 > -dy) {
+				err -= dy;
+				x += sx;
+			}
+			if (e2 < dx) {
+				err += dx;
+				y += sy;
+			}
+		}
+	}
+
+	private static void fillPolygon(GuiGraphics g, int[] xs, int[] ys, int color) {
+		if (g == null || xs == null || ys == null || xs.length != ys.length || xs.length < 3) return;
+		int minY = ys[0];
+		int maxY = ys[0];
+		for (int yy : ys) {
+			minY = Math.min(minY, yy);
+			maxY = Math.max(maxY, yy);
+		}
+		int[] intersections = new int[xs.length];
+		for (int y = minY; y <= maxY; y++) {
+			int count = 0;
+			for (int i = 0; i < xs.length; i++) {
+				int j = (i + 1) % xs.length;
+				int y0 = ys[i];
+				int y1 = ys[j];
+				if ((y0 <= y && y1 > y) || (y1 <= y && y0 > y)) {
+					intersections[count++] = xs[i] + Math.round((y - y0) * (xs[j] - xs[i]) / (float)(y1 - y0));
+				}
+			}
+			for (int i = 1; i < count; i++) {
+				int value = intersections[i];
+				int k = i - 1;
+				while (k >= 0 && intersections[k] > value) {
+					intersections[k + 1] = intersections[k];
+					k--;
+				}
+				intersections[k + 1] = value;
+			}
+			for (int i = 0; i + 1 < count; i += 2) {
+				g.fill(intersections[i], y, intersections[i + 1] + 1, y + 1, color);
+			}
+		}
+	}
+
+	private record PreviewPoint(int x, int y, float depth) {}
 
 	void renderDeletePresetModal(GuiGraphics g, int mouseX, int mouseY) {
 		if (screen.deleteModalPreset == null) return;

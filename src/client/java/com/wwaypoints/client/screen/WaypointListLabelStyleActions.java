@@ -292,11 +292,11 @@ final class WaypointListLabelStyleActions {
 					current = WaypointListScreen.DEFAULT_BLOCK_ICON_ID;
 				}
 				screen.resumeCreateMode = true;
-				screen.minecraftClient().setScreen(new IconPickerScreen(screen, id -> WaypointListLabelStyleActions.setQuickBlockIconId(screen, id), true, current, null));
+				ScreenPopupHost.open(screen, new IconPickerScreen(screen, id -> WaypointListLabelStyleActions.setQuickBlockIconId(screen, id), true, current, null));
 			} else if (icon.source == IconElement.Source.CUSTOM) {
 				String current = icon.customIconFile != null ? icon.customIconFile : "";
 				screen.resumeCreateMode = true;
-				screen.minecraftClient().setScreen(new CustomIconPickerScreen(screen, name -> {
+				ScreenPopupHost.open(screen, new CustomIconPickerScreen(screen, name -> {
 					LabelComposition nextDraft = WaypointListStyleEditingController.createDraftComposition(screen);
 					if (nextDraft == null || nextDraft.icon == null) return;
 					nextDraft.icon.source = IconElement.Source.CUSTOM;
@@ -315,14 +315,14 @@ final class WaypointListLabelStyleActions {
 		if (icon.source == IconElement.Source.BLOCK) {
 			String current = icon.iconId != null && !icon.iconId.isBlank() ? icon.iconId : screen.iconIdForWorldBlock(waypoint.getPosition());
 			screen.resumeSelectedId = returnId;
-			screen.minecraftClient().setScreen(new IconPickerScreen(screen, id -> {
+			ScreenPopupHost.open(screen, new IconPickerScreen(screen, id -> {
 				screen.resumeSelectedId = returnId;
 				WaypointListLabelStyleActions.setQuickBlockIconId(screen, id);
 			}, false, current, returnId));
 		} else if (icon.source == IconElement.Source.CUSTOM) {
 			String current = WaypointListIconDropdownState.currentCustomIconPreviewFile(screen);
 			screen.resumeSelectedId = returnId;
-			screen.minecraftClient().setScreen(new CustomIconPickerScreen(screen, name -> {
+			ScreenPopupHost.open(screen, new CustomIconPickerScreen(screen, name -> {
 				screen.resumeSelectedId = returnId;
 				WaypointListLabelStyleActions.setQuickCustomIconFile(screen, name);
 			}, current));
@@ -348,7 +348,7 @@ final class WaypointListLabelStyleActions {
 		if (screen.minecraftClient() == null) return;
 		if (screen.selected == null && !screen.isBulkEditActive()) {
 			Waypoint draftWaypoint = WaypointListStylistPresetActions.createDraftStylistWaypoint(screen);
-			screen.minecraftClient().setScreen(SettingsScreen.waypointLabelStylist(screen, draftWaypoint, () -> {
+			ScreenPopupHost.open(screen, SettingsScreen.waypointLabelStylist(screen, draftWaypoint, () -> {
 				WaypointListStylistPresetActions.copyDraftStylistWaypoint(screen, draftWaypoint);
 				screen.updateActionButtons();
 				screen.rebuildList();
@@ -358,7 +358,7 @@ final class WaypointListLabelStyleActions {
 		Waypoint waypoint = ensureWaypointCustomStyleSnapshot(screen);
 		if (waypoint == null) return;
 		saveWaypointCustomStyleChange(screen);
-		screen.minecraftClient().setScreen(SettingsScreen.waypointLabelStylist(screen, waypoint, () -> {
+		ScreenPopupHost.open(screen, SettingsScreen.waypointLabelStylist(screen, waypoint, () -> {
 			screen.markDirty();
 			screen.updateActionButtons();
 			screen.rebuildList();
@@ -373,7 +373,7 @@ final class WaypointListLabelStyleActions {
 			return;
 		}
 		Waypoint anchor = screen.currentEditAnchor();
-		screen.minecraftClient().setScreen(new IconPickerScreen(
+		ScreenPopupHost.open(screen, new IconPickerScreen(
 			screen,
 			iconId -> setEditIconId(screen, iconId),
 			anchor == null,

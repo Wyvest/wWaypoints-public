@@ -268,7 +268,7 @@ final class SettingsComposerMouseController {
          return false;
       }
       if (SettingsComposerLayerActions.blockRenderRowContains(screen, comp, scaled.x(), scaled.y())) {
-         SettingsComposerLayerActions.setBlockRender(screen, !SettingsComposerLayerActions.currentBlockRender(screen));
+         SettingsComposerLayerActions.openBlockProperties(screen);
          screen.composerSelection.clear();
          screen.composerSelectedKind = "";
          screen.init();

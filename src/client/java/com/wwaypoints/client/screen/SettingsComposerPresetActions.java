@@ -64,9 +64,7 @@ final class SettingsComposerPresetActions {
 				LabelPresetStore::displayName,
 				p -> {
 					if (p == null) return;
-					cfg.activeLabelPresetId = p.id;
-					WaypointsClient.saveConfig();
-					screen.openSettingsScreen(screen.reopenCurrentPage());
+					screen.switchActivePresetForEditing(p.id);
 				}
 			);
 			presetDropdown.active = !presets.isEmpty();
@@ -123,7 +121,7 @@ final class SettingsComposerPresetActions {
 		screen.composerAddRenderableWidget(presetDropdown);
 
 		UiButton library = new UiButton(manageX, y, manageW, h, Component.literal("Manage Presets"), () -> {
-			screen.openSettingsScreen(new PresetLibraryScreen(screen));
+			ScreenPopupHost.open(screen, new PresetLibraryScreen(screen));
 		});
 		screen.composerAddRenderableWidget(library);
 	}

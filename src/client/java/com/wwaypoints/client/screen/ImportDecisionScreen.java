@@ -119,7 +119,7 @@ final class ImportDecisionScreen extends Screen {
 		if (cancelChoice != null && cancelChoice.action() != null) {
 			run(cancelChoice);
 		} else if (minecraft != null) {
-			minecraft.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 
@@ -152,15 +152,19 @@ final class ImportDecisionScreen extends Screen {
 		int scaledMouseY = (int)Math.round(mouseY / screenScale);
 		graphics.pose().pushMatrix();
 		graphics.pose().scale(screenScale, screenScale);
-		graphics.fill(0, 0, width, height, 0xA0000000);
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			graphics.fill(0, 0, width, height, 0xA0000000);
+		}
 		int panelWidth = Math.min(width - 24, 520);
 		int panelX = (width - panelWidth) / 2;
 		int panelY = (height - dialogHeight) / 2;
 		int left = panelX - 6;
 		int right = panelX + panelWidth + 6;
-		graphics.fill(left, panelY - 6, right, panelY + dialogHeight, UiTheme.PANEL_BG);
+		graphics.fill(left, panelY - 6, right, panelY + dialogHeight,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
 		graphics.renderOutline(left, panelY - 6, right - left, dialogHeight + 6, UiTheme.PANEL_BORDER);
-		graphics.fill(left, panelY - 6, right, panelY + 18, UiTheme.PANEL_HEADER_BG);
+		graphics.fill(left, panelY - 6, right, panelY + 18,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		graphics.drawCenteredString(font, Component.literal("Import"), width / 2, panelY - 2, UiTheme.TEXT);
 		List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.literal(message), panelWidth - 28);
 		for (int i = 0; i < Math.min(lines.size(), 2); i++) {

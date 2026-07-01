@@ -224,13 +224,18 @@ public final class TemplatePickerScreen extends Screen {
 		int my = (int) Math.round(mouseY / screenScale);
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(screenScale, screenScale);
-		guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+		if (!ScreenPopupHost.isRenderingHostedPopup()) {
+			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
+		}
 		int w = panelW > 0 ? panelW : PANEL_W;
 		int h = panelH > 0 ? panelH : PANEL_H;
-		guiGraphics.fill(panelX - 6, panelY - 6, panelX + w + 6, panelY + h + 6, 0x30000000);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h, UiTheme.PANEL_BG);
+		guiGraphics.fill(panelX - 6, panelY - 6, panelX + w + 6, panelY + h + 6,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
 		guiGraphics.renderOutline(panelX, panelY, w, h, UiTheme.PANEL_BORDER);
-		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24, UiTheme.PANEL_HEADER_BG);
+		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24,
+			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, UiTheme.TEXT);
 
 		// List box
@@ -287,7 +292,7 @@ public final class TemplatePickerScreen extends Screen {
 	private void closeScreen() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null) {
-			mc.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 }

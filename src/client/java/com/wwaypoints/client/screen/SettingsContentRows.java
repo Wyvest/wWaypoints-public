@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 
 final class SettingsContentRows {
 	private SettingsContentRows() {
@@ -91,6 +92,20 @@ final class SettingsContentRows {
 		return SettingsRowControls.addKeybindRow(screen, y, rowH, rowGap, label, description, mapping, labelAction);
 	}
 
+	static int addStyledKeybindRow(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		Component labelComponent,
+		Component descriptionComponent,
+		KeyMapping mapping
+	) {
+		return SettingsRowControls.addStyledKeybindRow(screen, y, rowH, rowGap, label, description, labelComponent, descriptionComponent, mapping);
+	}
+
 	static int addToggleRow(
 		SettingsScreen screen,
 		int y,
@@ -156,6 +171,38 @@ final class SettingsContentRows {
 			descColor,
 			rowH,
 			action
+		);
+	}
+
+	static int addStyledRowText(
+		SettingsScreen screen,
+		int y,
+		String label,
+		String description,
+		Component labelComponent,
+		Component descriptionComponent,
+		int x,
+		int w,
+		int rowH
+	) {
+		return SettingsRowTextModel.addStyled(
+			screen.rowTexts,
+			screen.screenFont(),
+			screen.searchFilterMode,
+			screen.searchRowTextAllowed,
+			screen::currentSearchMetaLine,
+			screen::recordSearchEntry,
+			y,
+			label,
+			description,
+			labelComponent,
+			descriptionComponent,
+			x,
+			w,
+			-1381654,
+			-7364429,
+			rowH,
+			null
 		);
 	}
 

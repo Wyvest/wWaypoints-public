@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
 
 final class SettingsRowTextModel {
 	private SettingsRowTextModel() {
@@ -26,6 +27,46 @@ final class SettingsRowTextModel {
 		int rowH,
 		Runnable action
 	) {
+		return addStyled(
+			rows,
+			font,
+			searchFilterMode,
+			searchRowTextAllowed,
+			currentSearchMetaLine,
+			recordSearchEntry,
+			y,
+			label,
+			description,
+			null,
+			null,
+			x,
+			w,
+			labelColor,
+			descColor,
+			rowH,
+			action
+		);
+	}
+
+	static int addStyled(
+		List<RowText> rows,
+		Font font,
+		boolean searchFilterMode,
+		boolean searchRowTextAllowed,
+		Supplier<String> currentSearchMetaLine,
+		BiConsumer<String, String> recordSearchEntry,
+		int y,
+		String label,
+		String description,
+		Component labelComponent,
+		Component descriptionComponent,
+		int x,
+		int w,
+		int labelColor,
+		int descColor,
+		int rowH,
+		Runnable action
+	) {
 		if (label == null) {
 			label = "";
 		}
@@ -40,8 +81,9 @@ final class SettingsRowTextModel {
 			recordSearchEntry.accept(label, description);
 			int width = Math.max(0, w);
 			String meta = currentSearchMetaLine.get();
-			int extra = SettingsRowTextRenderer.extraHeight(font, meta, description, width, rowH);
-			rows.add(new RowText(y, label, description, meta, rowH + extra, x, width, labelColor, descColor, action));
+			Component descForHeight = descriptionComponent != null ? descriptionComponent : (description != null ? Component.literal(description) : null);
+			int extra = SettingsRowTextRenderer.extraHeight(font, meta, descForHeight, width, rowH);
+			rows.add(new RowText(y, label, description, labelComponent, descriptionComponent, meta, rowH + extra, x, width, labelColor, descColor, action));
 			return extra;
 		}
 	}

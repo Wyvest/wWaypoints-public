@@ -126,7 +126,7 @@ public final class HsvColorPickerScreen extends Screen {
 			onPicked.accept(rgb & 0xFFFFFF);
 		}
 		if (this.minecraft != null) {
-			this.minecraft.setScreen(parent);
+			ScreenPopupHost.closeTo(parent);
 		}
 	}
 

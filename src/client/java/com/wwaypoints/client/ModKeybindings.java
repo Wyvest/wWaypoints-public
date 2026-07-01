@@ -6,9 +6,19 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
+import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
+
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 
 public final class ModKeybindings {
 	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "wwaypoints"));
+	private static final KeyMapping.Category KEY_CATEGORY_CREATE = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "create_waypoint"));
 	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
 
 	private KeyMapping createWaypoint;
@@ -18,14 +28,12 @@ public final class ModKeybindings {
 	private KeyMapping hideWaypoints;
 	private KeyMapping clearUnlocked;
 	private KeyMapping signGuiPopupToggle;
+	private final Map<String, KeyMapping> presetCreateKeys = new LinkedHashMap<>();
+	private InputConstants.Key legacyCreateWaypointDefaultKey = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_N);
+	private boolean presetKeyRegistrationOpen;
 
 	public void register(int vanillaSneakOrder) {
-		createWaypoint = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-			"key.wwaypoints.create_waypoint",
-			InputConstants.Type.KEYSYM,
-			GLFW.GLFW_KEY_N,
-			KEY_CATEGORY
-		));
+		legacyCreateWaypointDefaultKey = readOptionsKey("key.wwaypoints.create_waypoint", legacyCreateWaypointDefaultKey);
 		openWaypointMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 			"key.wwaypoints.open_menu",
 			InputConstants.Type.KEYSYM,
@@ -63,6 +71,12 @@ public final class ModKeybindings {
 			GLFW.GLFW_KEY_UNKNOWN,
 			KEY_CATEGORY_EXTRAS
 		));
+		presetKeyRegistrationOpen = true;
+		try {
+			syncPresetCreateKeybindings();
+		} finally {
+			presetKeyRegistrationOpen = false;
+		}
 	}
 
 	public KeyMapping createWaypoint() {
@@ -93,6 +107,44 @@ public final class ModKeybindings {
 		return signGuiPopupToggle;
 	}
 
+	public void syncPresetCreateKeybindings() {
+		LabelPresetStore.ensureLoaded();
+		String defaultPresetId = LabelPresetStore.defaultPresetId();
+		Map<String, Integer> nameCounts = presetNameCounts();
+		Set<String> usedDescriptions = new HashSet<>();
+		for (LabelPreset preset : LabelPresetStore.myPresets()) {
+			if (preset == null || preset.id == null || preset.id.isBlank()) {
+				continue;
+			}
+			if (presetCreateKeys.containsKey(preset.id)) {
+				continue;
+			}
+			if (!presetKeyRegistrationOpen) {
+				continue;
+			}
+			String description = createPresetKeyDescription(preset, nameCounts, usedDescriptions);
+			InputConstants.Key defaultKey = defaultCreateKeyForPreset(preset, defaultPresetId, legacyCreatePresetKeyDescription(preset, nameCounts));
+			KeyMapping mapping = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+				description,
+				defaultKey.getType(),
+				defaultKey.getValue(),
+				KEY_CATEGORY_CREATE
+			));
+			presetCreateKeys.put(preset.id, mapping);
+		}
+	}
+
+	public KeyMapping presetCreateKey(String presetId) {
+		if (presetId == null || presetId.isBlank()) {
+			return null;
+		}
+		return presetCreateKeys.get(presetId);
+	}
+
+	public Collection<Map.Entry<String, KeyMapping>> presetCreateKeys() {
+		return java.util.List.copyOf(presetCreateKeys.entrySet());
+	}
+
 	public void resetToDefaults() {
 		Minecraft mc = Minecraft.getInstance();
 		for (KeyMapping mapping : new KeyMapping[] {
@@ -112,6 +164,13 @@ public final class ModKeybindings {
 			} catch (Throwable ignored) {
 			}
 		}
+		for (KeyMapping mapping : presetCreateKeys.values()) {
+			if (mapping == null) continue;
+			try {
+				mapping.setKey(mapping.getDefaultKey());
+			} catch (Throwable ignored) {
+			}
+		}
 		try {
 			KeyMapping.resetMapping();
 		} catch (Throwable ignored) {
@@ -122,5 +181,130 @@ public final class ModKeybindings {
 			}
 		} catch (Throwable ignored) {
 		}
+	}
+
+	private static Map<String, Integer> presetNameCounts() {
+		Map<String, Integer> counts = new HashMap<>();
+		for (LabelPreset preset : LabelPresetStore.myPresets()) {
+			if (preset == null || preset.id == null || preset.id.isBlank()) continue;
+			String name = presetDisplayName(preset);
+			counts.put(name, counts.getOrDefault(name, 0) + 1);
+		}
+		return counts;
+	}
+
+	private static String createPresetKeyDescription(LabelPreset preset, Map<String, Integer> nameCounts, Set<String> usedDescriptions) {
+		String name = presetDisplayName(preset);
+		String base = name + " Waypoint";
+		String description = base;
+		if (nameCounts.getOrDefault(name, 0) > 1) {
+			description = base + " (" + shortPresetId(preset.id) + ")";
+		}
+		int suffix = 2;
+		while (usedDescriptions.contains(description)) {
+			description = base + " " + suffix++;
+		}
+		usedDescriptions.add(description);
+		return description;
+	}
+
+	public static int createPresetKeyOrder(String description) {
+		if (description == null || description.isBlank()) {
+			return -1;
+		}
+		LabelPresetStore.ensureLoaded();
+		Map<String, Integer> nameCounts = presetNameCounts();
+		Set<String> usedDescriptions = new HashSet<>();
+		int order = 0;
+		for (LabelPreset preset : LabelPresetStore.myPresets()) {
+			if (preset == null || preset.id == null || preset.id.isBlank()) {
+				continue;
+			}
+			if (description.equals(createPresetKeyDescription(preset, nameCounts, usedDescriptions))) {
+				return order;
+			}
+			order++;
+		}
+		return -1;
+	}
+
+	private static String presetDisplayName(LabelPreset preset) {
+		String name = LabelPresetStore.displayName(preset);
+		if (name == null || name.isBlank() || "No presets".equals(name)) {
+			name = "Preset";
+		}
+		return name.trim();
+	}
+
+	private InputConstants.Key defaultCreateKeyForPreset(LabelPreset preset, String defaultPresetId, String legacyDescription) {
+		InputConstants.Key migratedPresetKey = readOptionsKey("key.wwaypoints.create_preset." + sanitizePresetKeyId(preset.id), null);
+		if (migratedPresetKey != null) {
+			return migratedPresetKey;
+		}
+		InputConstants.Key legacyDescriptionKey = readOptionsKey(legacyDescription, null);
+		if (legacyDescriptionKey != null) {
+			return legacyDescriptionKey;
+		}
+		if (preset.id.equals(defaultPresetId)) {
+			return legacyCreateWaypointDefaultKey != null ? legacyCreateWaypointDefaultKey : unknownKey();
+		}
+		return unknownKey();
+	}
+
+	private static String legacyCreatePresetKeyDescription(LabelPreset preset, Map<String, Integer> nameCounts) {
+		String name = presetDisplayName(preset);
+		String base = "Create " + name + " Waypoint";
+		if (nameCounts.getOrDefault(name, 0) > 1) {
+			return base + " (" + shortPresetId(preset.id) + ")";
+		}
+		return base;
+	}
+
+	private static InputConstants.Key readOptionsKey(String mappingName, InputConstants.Key fallback) {
+		if (mappingName == null || mappingName.isBlank()) {
+			return fallback;
+		}
+		java.nio.file.Path optionsPath = ModPaths.gameDir().resolve("options.txt");
+		String prefix = "key_" + mappingName + ":";
+		try {
+			if (!java.nio.file.Files.isRegularFile(optionsPath)) {
+				return fallback;
+			}
+			for (String line : java.nio.file.Files.readAllLines(optionsPath)) {
+				if (line == null || !line.startsWith(prefix)) {
+					continue;
+				}
+				String raw = line.substring(prefix.length()).trim();
+				if (raw.isBlank()) {
+					return fallback;
+				}
+				InputConstants.Key key = InputConstants.getKey(raw);
+				return key != null ? key : fallback;
+			}
+		} catch (Throwable ignored) {
+		}
+		return fallback;
+	}
+
+	private static InputConstants.Key unknownKey() {
+		return InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_UNKNOWN);
+	}
+
+	private static String shortPresetId(String presetId) {
+		String sanitized = sanitizePresetKeyId(presetId);
+		return sanitized.length() > 8 ? sanitized.substring(0, 8) : sanitized;
+	}
+
+	private static String sanitizePresetKeyId(String presetId) {
+		StringBuilder out = new StringBuilder();
+		for (int i = 0; i < presetId.length(); i++) {
+			char c = Character.toLowerCase(presetId.charAt(i));
+			if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+				out.append(c);
+			} else {
+				out.append('_');
+			}
+		}
+		return out.isEmpty() ? "preset" : out.toString();
 	}
 }

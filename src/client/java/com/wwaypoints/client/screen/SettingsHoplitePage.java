@@ -46,7 +46,7 @@ final class SettingsHoplitePage {
 				y, btnH, rowGap, "Toggle Sneak Improvements", "Improvements to toggle sneak.", () -> cfg.toggleSneakImprovements, v -> {
 					cfg.toggleSneakImprovements = v;
 					WaypointsClient.saveConfig();
-				}, true, "Configure", () -> screen.openChildScreen(new ToggleSneakConfigScreen(screen))
+				}, true, "Configure", () -> ScreenPopupHost.open(screen, new ToggleSneakConfigScreen(screen))
 			);
 			y = SettingsContentRows.addToggleRowWithKeybindButton(screen, 
 				y, btnH, rowGap, "Sign GUI popup", "When OFF, placing signs will not open the sign editor.", () -> cfg.signGuiPopup, v -> {

@@ -1,5 +1,4 @@
 {
-	"key.wwaypoints.create_waypoint": "Create Quick Waypoint",
 	"key.wwaypoints.open_menu": "Open Waypoint Menu",
 	"key.wwaypoints.open_settings": "Open wWaypoints Settings",
 	"key.wwaypoints.toggle_sneak": "Toggle Sneak",
@@ -9,7 +8,8 @@
 	"key.categories.wwaypoints": "wWaypoints",
 	"key.categories.wwaypoints_extras": "wWaypoints extras",
 	"key.category.wwaypoints.wwaypoints": "wWaypoints",
-	"key.category.wwaypoints.extras": "wWaypoints extras",
+	"key.category.wwaypoints.create_waypoint": "Create wWaypoint",
+	"key.category.wwaypoints.extras": "wWaypoint Extras",
 	"wwaypoints.setting.zoom_with_fov": "Zoom With FOV",
 	"wwaypoints.setting.zoom_with_fov.tip": "Allows zoom mods to zoom into labels. Uses a fixed FOV baseline."
 }

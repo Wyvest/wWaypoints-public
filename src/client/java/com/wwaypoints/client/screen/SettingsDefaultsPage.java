@@ -51,7 +51,7 @@ final class SettingsDefaultsPage {
 		);
 		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Color rule", "How colors are chosen for new items.", colorRule);
 		if (crValue == ModConfig.DefaultColorRule.FIXED) {
-			Runnable openPicker = () -> screen.openChildScreen(new HsvColorPickerScreen(screen, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
+			Runnable openPicker = () -> ScreenPopupHost.open(screen, new HsvColorPickerScreen(screen, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
 				d.fixedColorRgb = rgb;
 				saveDefaultsAndMirrorIfUnified(d);
 			}));
@@ -501,7 +501,7 @@ final class SettingsDefaultsPage {
 			controlX = innerX;
 		}
 		int fixedColorExtra = SettingsContentRows.addRowText(screen, y, label, description, innerX, labelW, btnH);
-		Runnable openPicker = () -> screen.openChildScreen(new HsvColorPickerScreen(screen, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
+		Runnable openPicker = () -> ScreenPopupHost.open(screen, new HsvColorPickerScreen(screen, Component.literal("Pick Fixed Color"), d.fixedColorRgb, rgb -> {
 			d.fixedColorRgb = rgb;
 			WaypointsClient.saveConfig();
 		}));

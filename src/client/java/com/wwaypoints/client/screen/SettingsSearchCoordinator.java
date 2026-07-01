@@ -135,7 +135,7 @@ final class SettingsSearchCoordinator {
 		clearState(screen);
 		screen.contentScroll = 0;
 		screen.page = SettingsScreen.Page.HOPLITE_EXTRAS;
-		screen.openChildScreen(new ToggleSneakConfigScreen(screen));
+		ScreenPopupHost.open(screen, new ToggleSneakConfigScreen(screen));
 	}
 
 	static void clearAndOpenPage(SettingsScreen screen, SettingsScreen.Page targetPage) {

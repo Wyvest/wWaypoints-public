@@ -29,38 +29,45 @@ import net.minecraft.world.level.block.RepeaterBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(Minecraft.class)
 public class MinecraftToggleSneakUseItemMixin {
 	@Shadow public MultiPlayerGameMode gameMode;
 	@Shadow public LocalPlayer player;
 
-	@Redirect(
+	@WrapOperation(
 		method = "startUseItem",
 		at = @At(
 			value = "INVOKE",
 			target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;useItemOn(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"
 		)
 	)
-	private InteractionResult wwaypoints$toggleSneakImprove_useItemOn(MultiPlayerGameMode gameMode, LocalPlayer player, InteractionHand hand, BlockHitResult hit) {
+	private InteractionResult wwaypoints$toggleSneakImprove_useItemOn(
+		MultiPlayerGameMode gameMode,
+		LocalPlayer player,
+		InteractionHand hand,
+		BlockHitResult hit,
+		Operation<InteractionResult> original
+	) {
 		if (!WaypointsClient.areToggleSneakImprovementsEnabled() || !WaypointsClient.isToggleSneakEnabled()) {
-			return gameMode.useItemOn(player, hand, hit);
+			return original.call(gameMode, player, hand, hit);
 		}
 		if (gameMode == null || player == null || hit == null) {
 			return InteractionResult.PASS;
 		}
 
 		if (!wwaypoints$hitLooksInteractable(player, hit)) {
-			return gameMode.useItemOn(player, hand, hit);
+			return original.call(gameMode, player, hand, hit);
 		}
 
 		if (wwaypoints$itemWouldSucceedHere(player, hand, hit)) {
-			InteractionResult attempt = gameMode.useItemOn(player, hand, hit);
+			InteractionResult attempt = original.call(gameMode, player, hand, hit);
 			if (attempt != null && attempt.consumesAction()) {
 				return attempt;
 			}
@@ -68,7 +75,7 @@ public class MinecraftToggleSneakUseItemMixin {
 			// fall through to the block interaction reroute.
 		}
 
-		InteractionResult rerouted = wwaypoints$useItemOnAsIfNotSneaking(gameMode, player, hand, hit);
+		InteractionResult rerouted = wwaypoints$useItemOnAsIfNotSneaking(gameMode, player, hand, hit, original);
 		if (rerouted instanceof InteractionResult.Success success && success.swingSource() != InteractionResult.SwingSource.CLIENT) {
 			return new InteractionResult.Success(InteractionResult.SwingSource.CLIENT, success.itemContext());
 		}
@@ -161,22 +168,28 @@ public class MinecraftToggleSneakUseItemMixin {
 	}
 
 	@Unique
-	private InteractionResult wwaypoints$useItemOnAsIfNotSneaking(MultiPlayerGameMode gameMode, LocalPlayer player, InteractionHand hand, BlockHitResult hit) {
+	private InteractionResult wwaypoints$useItemOnAsIfNotSneaking(
+		MultiPlayerGameMode gameMode,
+		LocalPlayer player,
+		InteractionHand hand,
+		BlockHitResult hit,
+		Operation<InteractionResult> original
+	) {
 		if (player == null || player.connection == null || player.input == null || player.input.keyPresses == null) {
 			return InteractionResult.PASS;
 		}
 
-		Input original = player.input.keyPresses;
-		boolean shouldSendInputPackets = original.shift();
+		Input originalInput = player.input.keyPresses;
+		boolean shouldSendInputPackets = originalInput.shift();
 		Input noShift = shouldSendInputPackets ? new Input(
-			original.forward(),
-			original.backward(),
-			original.left(),
-			original.right(),
-			original.jump(),
+			originalInput.forward(),
+			originalInput.backward(),
+			originalInput.left(),
+			originalInput.right(),
+			originalInput.jump(),
 			false,
-			original.sprint()
-		) : original;
+			originalInput.sprint()
+		) : originalInput;
 
 		try {
 			if (shouldSendInputPackets) {
@@ -184,13 +197,13 @@ public class MinecraftToggleSneakUseItemMixin {
 			}
 			WaypointsClient.pushToggleSneakInteractionSuppression();
 			try {
-				return gameMode.useItemOn(player, hand, hit);
+				return original.call(gameMode, player, hand, hit);
 			} finally {
 				WaypointsClient.popToggleSneakInteractionSuppression();
 			}
 		} finally {
 			if (shouldSendInputPackets) {
-				player.connection.send(new ServerboundPlayerInputPacket(original));
+				player.connection.send(new ServerboundPlayerInputPacket(originalInput));
 			}
 		}
 	}

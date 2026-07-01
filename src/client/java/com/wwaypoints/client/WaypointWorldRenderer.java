@@ -949,17 +949,20 @@ public final class WaypointWorldRenderer {
 	}
 
 	private static RenderType lineRenderType(boolean throughWalls, BlockRenderPass pass) {
+		if (throughWalls) {
+			return xrayLines();
+		}
 		if (pass == BlockRenderPass.TRANSPARENT_HOSTS) {
 			return transparentHostLines();
 		}
-		return throughWalls ? xrayLines() : depthLines();
+		return depthLines();
 	}
 
 	private static RenderType filledRenderType(boolean throughWalls, BlockRenderPass pass) {
 		if (pass == BlockRenderPass.TRANSPARENT_HOSTS || pass == BlockRenderPass.POST_TRANSLUCENT_FILL) {
 			return transparentHostFilled();
 		}
-		return throughWalls ? xrayFilled() : depthFilled();
+		return depthFilled();
 	}
 
 	private static RenderType transparentHostLines() {

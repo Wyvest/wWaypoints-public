@@ -45,7 +45,16 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.HalfTransparentBlock;
+import net.minecraft.world.level.block.SlimeBlock;
+import net.minecraft.world.level.block.StainedGlassBlock;
+import net.minecraft.world.level.block.StainedGlassPaneBlock;
+import net.minecraft.world.level.block.TransparentBlock;
+import net.minecraft.world.level.block.WaterloggedTransparentBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import org.joml.Matrix4f;
@@ -83,11 +92,14 @@ public final class WaypointWorldRenderer {
 	// Death waypoints fade fully by 5 blocks (3D), then get auto-removed by the client tick.
 	private static final double DEATH_WAYPOINT_FADE_START_BLOCKS = 7.5;
 	private static final double DEATH_WAYPOINT_FADE_END_BLOCKS = 5.0;
+	private static final double OUTLINE_EXPAND = 0.002;
 	private static final ByteBufferBuilder IMMEDIATE_BUILDER = new ByteBufferBuilder(256 * 1024);
 	private static volatile RenderType XRAY_LINES;
 	private static volatile RenderType XRAY_FILLED;
 	private static volatile RenderType DEPTH_LINES;
 	private static volatile RenderType DEPTH_FILLED;
+	private static volatile RenderType TRANSPARENT_HOST_LINES;
+	private static volatile RenderType TRANSPARENT_HOST_FILLED;
 	private static volatile ModConfig CURRENT_CONFIG;
 	private static volatile WaypointManager REGISTERED_MANAGER;
 	private static volatile Supplier<ModConfig> REGISTERED_CONFIG_SUPPLIER;
@@ -184,17 +196,22 @@ public final class WaypointWorldRenderer {
 
 		Object queue = context.commandQueue();
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
-		render(matrices, consumers, needsEndBatch, submit, manager, supplier);
+		render(matrices, consumers, needsEndBatch, submit, manager, supplier, BlockRenderPass.ALL);
 
 		ModConfig cfg = supplier.get();
 		// Labels are rendered in screen-space HUD overlay now.
 	}
 
 	/**
-	 * Fallback render entrypoint for phases where the shared BufferSource has already been ended by vanilla.
-	 * This uses an immediate buffer and flushes it ourselves.
+	 * Render transparent-host waypoints after translucent terrain so the waypoint remains visible over its
+	 * own transparent block.
 	 */
-	public static void renderEndMainImmediate(WorldRenderContext context) {
+	public static void renderEndMainTransparentImmediate(WorldRenderContext context) {
+		renderImmediate(context, BlockRenderPass.POST_TRANSLUCENT_FILL);
+		renderImmediate(context, BlockRenderPass.TRANSPARENT_HOSTS);
+	}
+
+	private static void renderImmediate(WorldRenderContext context, BlockRenderPass pass) {
 		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
 		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
 		if (context == null || manager == null || supplier == null) {
@@ -209,10 +226,58 @@ public final class WaypointWorldRenderer {
 		MultiBufferSource consumers = MultiBufferSource.immediate(IMMEDIATE_BUILDER);
 		Object queue = context.commandQueue();
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
-		render(matrices, consumers, true, submit, manager, supplier);
+		render(matrices, consumers, true, submit, manager, supplier, pass);
 
 		ModConfig cfg = supplier.get();
 		// Labels are rendered in screen-space HUD overlay now.
+	}
+
+	/**
+	 * Fallback render entrypoint for phases where the shared BufferSource has already been ended by vanilla.
+	 * This uses an immediate buffer and flushes it ourselves.
+	 */
+	public static void renderEndMainImmediate(WorldRenderContext context) {
+		renderImmediate(context, BlockRenderPass.ALL);
+	}
+
+	public static boolean shouldRenderVanillaBlockOutline() {
+		Minecraft mc = Minecraft.getInstance();
+		WaypointManager waypointManager = REGISTERED_MANAGER;
+		if (mc == null || mc.hitResult == null || waypointManager == null) {
+			return true;
+		}
+		if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+			return true;
+		}
+		BlockPos selectedPos = hit.getBlockPos();
+		if (selectedPos == null) {
+			return true;
+		}
+		com.wwaypoints.client.WaypointMenuNavigation.State navState = WaypointsClient.getRenderWaypointMenuNavigation();
+		for (Waypoint waypoint : waypointManager.getInternal()) {
+			if (waypoint == null) {
+				continue;
+			}
+			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
+				continue;
+			}
+			if (waypoint.isDynamicY()) {
+				continue;
+			}
+			if (!waypoint.getDisplayMode().includesBlock()) {
+				continue;
+			}
+			if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) {
+				continue;
+			}
+			if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, waypoint.getId())) {
+				continue;
+			}
+			if (waypointOccupiesBlock(waypointManager, waypoint, selectedPos)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static void render(
@@ -221,7 +286,8 @@ public final class WaypointWorldRenderer {
 		boolean needsEndBatch,
 		OrderedSubmitNodeCollector submit,
 		WaypointManager waypointManager,
-		Supplier<ModConfig> configSupplier
+		Supplier<ModConfig> configSupplier,
+		BlockRenderPass pass
 	) {
 			ModConfig cfg = configSupplier.get();
 			CURRENT_CONFIG = cfg;
@@ -265,8 +331,15 @@ public final class WaypointWorldRenderer {
 				if (!waypoint.getDisplayMode().includesBlock()) {
 					continue;
 				}
-
+				boolean transparentHost = isTransparentWaypointHost(waypointManager, waypoint);
 				ResolvedWaypointSettings settings = waypointManager.resolveSettings(waypoint, cfg);
+				if (pass == BlockRenderPass.TRANSPARENT_HOSTS && !transparentHost) {
+					continue;
+				}
+				if (pass == BlockRenderPass.POST_TRANSLUCENT_FILL && transparentHost) {
+					continue;
+				}
+
 				int outlineAlpha = PercentAlpha.toAlpha(settings.outlineOpacityPercent, 255);
 				int fillAlpha = PercentAlpha.toAlpha(settings.fillOpacityPercent, 64);
 				float outlineThickness = Mth.clamp(settings.outlineThickness, 0.0f, 10.0f);
@@ -368,9 +441,9 @@ public final class WaypointWorldRenderer {
 					int fillAlpha2 = (int) (fillAlpha * alphaMul);
 					if (renderBlocks) {
 						if (waypoint.getType() == Waypoint.Type.NORMAL) {
-							renderNormalWaypoint(matrices, mc.font, consumers, waypoint, cameraPos, distSq, settings.renderThroughWalls, outlineAlpha2, fillAlpha2, outlineThickness, settings.iconScale);
+							renderNormalWaypoint(matrices, mc.font, consumers, waypoint, cameraPos, distSq, settings.renderThroughWalls, outlineAlpha2, fillAlpha2, outlineThickness, settings.iconScale, pass);
 						} else if (waypoint.getType() == Waypoint.Type.CLUMP) {
-							renderClumpWaypoint(matrices, mc.font, consumers, waypointManager, waypoint, cameraPos, distSq, settings.renderThroughWalls, outlineAlpha2, fillAlpha2, outlineThickness, settings.iconScale);
+							renderClumpWaypoint(matrices, mc.font, consumers, waypointManager, waypoint, cameraPos, distSq, settings.renderThroughWalls, outlineAlpha2, fillAlpha2, outlineThickness, settings.iconScale, pass);
 						}
 					}
 			}
@@ -432,6 +505,58 @@ public final class WaypointWorldRenderer {
 		return ref != null ? ref.value : Double.POSITIVE_INFINITY;
 	}
 
+	private static boolean isTransparentWaypointHost(WaypointManager waypointManager, Waypoint waypoint) {
+		if (waypoint == null) {
+			return false;
+		}
+		if (waypoint.getType() == Waypoint.Type.CLUMP) {
+			ClumpData clumpData = waypointManager != null ? waypointManager.getClumpData(waypoint.getId()) : null;
+			if (clumpData == null || clumpData.size() == 0) {
+				return isTransparentBlockAt(waypoint.getPosition());
+			}
+			for (BlockPos pos : clumpData.getMembersByPos().keySet()) {
+				if (isTransparentBlockAt(pos)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		return isTransparentBlockAt(waypoint.getPosition());
+	}
+
+	private static boolean waypointOccupiesBlock(WaypointManager waypointManager, Waypoint waypoint, BlockPos pos) {
+		if (waypoint == null || pos == null) {
+			return false;
+		}
+		if (waypoint.getType() == Waypoint.Type.CLUMP) {
+			ClumpData clumpData = waypointManager != null ? waypointManager.getClumpData(waypoint.getId()) : null;
+			return clumpData != null && clumpData.getMembersByPos().containsKey(pos);
+		}
+		return pos.equals(waypoint.getPosition());
+	}
+
+	private static boolean isTransparentBlockAt(BlockPos pos) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.level == null || pos == null) {
+			return false;
+		}
+		BlockState state = mc.level.getBlockState(pos);
+		if (state == null) {
+			return false;
+		}
+		if (state.isAir()) {
+			return false;
+		}
+		Object block = state.getBlock();
+		return block instanceof TransparentBlock
+			|| block instanceof HalfTransparentBlock
+			|| block instanceof WaterloggedTransparentBlock
+			|| block instanceof StainedGlassBlock
+			|| block instanceof StainedGlassPaneBlock
+			|| block instanceof SlimeBlock
+			|| !state.canOcclude();
+	}
+
 	private static void renderNormalWaypoint(
 		PoseStack matrices,
 		Font font,
@@ -443,19 +568,17 @@ public final class WaypointWorldRenderer {
 		int outlineAlpha,
 		int fillAlpha,
 		float outlineThickness,
-		float iconScale
+		float iconScale,
+		BlockRenderPass pass
 	) {
-		AABB box = blockAabbCameraRelative(waypoint, cameraPos, 0.002);
-		VertexConsumer lineConsumer = throughWalls
-			? consumers.getBuffer(xrayLines())
-			: consumers.getBuffer(depthLines());
-		drawLineBox(matrices, lineConsumer, box, waypoint.getColor(), outlineAlpha, outlineThickness);
 		if (fillAlpha > 0) {
-			VertexConsumer fillConsumer = throughWalls
-				? consumers.getBuffer(xrayFilled())
-				: consumers.getBuffer(depthFilled());
-			drawFilledBox(matrices, fillConsumer, box, waypoint.getColor(), fillAlpha);
+			AABB fillBox = blockAabbCameraRelative(waypoint, cameraPos, OUTLINE_EXPAND);
+			VertexConsumer fillConsumer = consumers.getBuffer(filledRenderType(throughWalls, pass));
+			drawFilledBox(matrices, fillConsumer, fillBox, waypoint.getColor(), fillAlpha);
 		}
+		AABB outlineBox = blockAabbCameraRelative(waypoint, cameraPos, OUTLINE_EXPAND);
+		VertexConsumer lineConsumer = consumers.getBuffer(lineRenderType(throughWalls, pass));
+		drawLineBox(matrices, lineConsumer, outlineBox, waypoint.getColor(), outlineAlpha, outlineThickness);
 	}
 
 	private static void renderClumpWaypoint(
@@ -470,11 +593,12 @@ public final class WaypointWorldRenderer {
 		int outlineAlpha,
 		int fillAlpha,
 		float outlineThickness,
-		float iconScale
+		float iconScale,
+		BlockRenderPass pass
 	) {
 		ClumpData clumpData = waypointManager.getClumpData(clump.getId());
 		if (clumpData == null || clumpData.size() == 0) {
-			renderNormalWaypoint(matrices, font, consumers, clump, cameraPos, distSq, throughWalls, outlineAlpha, fillAlpha, outlineThickness, iconScale);
+			renderNormalWaypoint(matrices, font, consumers, clump, cameraPos, distSq, throughWalls, outlineAlpha, fillAlpha, outlineThickness, iconScale, pass);
 			return;
 		}
 
@@ -483,12 +607,9 @@ public final class WaypointWorldRenderer {
 		float lineWidth = outlineThickness;
 		int rgb = clump.getColor();
 		int alpha = outlineAlpha;
-		double expand = 0.002;
 
 		if (fillAlpha > 0) {
-			VertexConsumer fillConsumer = throughWalls
-				? consumers.getBuffer(xrayFilled())
-				: consumers.getBuffer(depthFilled());
+			VertexConsumer fillConsumer = consumers.getBuffer(filledRenderType(throughWalls, pass));
 			Map<FaceKey, Set<Long>> exposedFaces = new HashMap<>();
 			for (BlockPos pos : positions) {
 				if (!positions.contains(pos.north())) addFilledFaceCell(exposedFaces, pos, Dir.NORTH);
@@ -498,7 +619,7 @@ public final class WaypointWorldRenderer {
 				if (!positions.contains(pos.below())) addFilledFaceCell(exposedFaces, pos, Dir.DOWN);
 				if (!positions.contains(pos.above())) addFilledFaceCell(exposedFaces, pos, Dir.UP);
 			}
-			drawMergedFilledFaces(pose, fillConsumer, exposedFaces, cameraPos, expand, rgb, fillAlpha);
+			drawMergedFilledFaces(pose, fillConsumer, exposedFaces, cameraPos, OUTLINE_EXPAND, rgb, fillAlpha);
 		}
 
 		Map<EdgeKey, EnumSet<Dir>> edges = new HashMap<>();
@@ -517,9 +638,7 @@ public final class WaypointWorldRenderer {
 
 		// Get the line buffer *after* any fill rendering, otherwise switching buffers ends the previous builder
 		// and reusing it will crash with "Not building!".
-		VertexConsumer lineConsumer = throughWalls
-			? consumers.getBuffer(xrayLines())
-			: consumers.getBuffer(depthLines());
+		VertexConsumer lineConsumer = consumers.getBuffer(lineRenderType(throughWalls, pass));
 
 		for (Map.Entry<EdgeKey, EnumSet<Dir>> entry : edges.entrySet()) {
 			EnumSet<Dir> dirs = entry.getValue();
@@ -531,9 +650,9 @@ public final class WaypointWorldRenderer {
 			double offY = 0;
 			double offZ = 0;
 			for (Dir dir : dirs) {
-				offX += dir.dx * expand;
-				offY += dir.dy * expand;
-				offZ += dir.dz * expand;
+				offX += dir.dx * OUTLINE_EXPAND;
+				offY += dir.dy * OUTLINE_EXPAND;
+				offZ += dir.dz * OUTLINE_EXPAND;
 			}
 
 			Corner a0 = entry.getKey().a;
@@ -829,6 +948,92 @@ public final class WaypointWorldRenderer {
 		return Integer.compare(a.z, b.z);
 	}
 
+	private static RenderType lineRenderType(boolean throughWalls, BlockRenderPass pass) {
+		if (pass == BlockRenderPass.TRANSPARENT_HOSTS) {
+			return transparentHostLines();
+		}
+		return throughWalls ? xrayLines() : depthLines();
+	}
+
+	private static RenderType filledRenderType(boolean throughWalls, BlockRenderPass pass) {
+		if (pass == BlockRenderPass.TRANSPARENT_HOSTS || pass == BlockRenderPass.POST_TRANSLUCENT_FILL) {
+			return transparentHostFilled();
+		}
+		return throughWalls ? xrayFilled() : depthFilled();
+	}
+
+	private static RenderType transparentHostLines() {
+		RenderType cached = TRANSPARENT_HOST_LINES;
+		if (cached != null) {
+			return cached;
+		}
+		synchronized (WaypointWorldRenderer.class) {
+			if (TRANSPARENT_HOST_LINES != null) {
+				return TRANSPARENT_HOST_LINES;
+			}
+
+			RenderPipeline pipeline = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+				.withLocation("wwaypoints/pipeline/transparent_host_lines")
+				.withVertexShader("core/rendertype_lines")
+				.withFragmentShader("core/rendertype_lines")
+				.withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+				.withUniform("Projection", UniformType.UNIFORM_BUFFER)
+				.withUniform("Fog", UniformType.UNIFORM_BUFFER)
+				.withUniform("Globals", UniformType.UNIFORM_BUFFER)
+				.withBlend(BlendFunction.TRANSLUCENT)
+				.withCull(false)
+				.withVertexFormat(DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH, com.mojang.blaze3d.vertex.VertexFormat.Mode.LINES)
+				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+				.withDepthWrite(false)
+				.build();
+			tryAssignIrisProgram(pipeline, "LINES");
+
+			RenderSetup setup = RenderSetup.builder(pipeline)
+				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+				.setOutputTarget(OutputTarget.MAIN_TARGET)
+				.createRenderSetup();
+
+			TRANSPARENT_HOST_LINES = RenderTypeInvoker.wwaypoints$create("wwaypoints_transparent_host_lines", setup);
+			return TRANSPARENT_HOST_LINES;
+		}
+	}
+
+	private static RenderType transparentHostFilled() {
+		RenderType cached = TRANSPARENT_HOST_FILLED;
+		if (cached != null) {
+			return cached;
+		}
+		synchronized (WaypointWorldRenderer.class) {
+			if (TRANSPARENT_HOST_FILLED != null) {
+				return TRANSPARENT_HOST_FILLED;
+			}
+
+			RenderPipeline pipeline = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+				.withLocation("wwaypoints/pipeline/transparent_host_filled")
+				.withVertexShader("core/position_color")
+				.withFragmentShader("core/position_color")
+				.withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+				.withUniform("Projection", UniformType.UNIFORM_BUFFER)
+				.withUniform("Fog", UniformType.UNIFORM_BUFFER)
+				.withUniform("Globals", UniformType.UNIFORM_BUFFER)
+				.withBlend(BlendFunction.TRANSLUCENT)
+				.withCull(false)
+				.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
+				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+				.withDepthWrite(false)
+				.build();
+			tryAssignIrisProgram(pipeline, "BASIC");
+
+			RenderSetup setup = RenderSetup.builder(pipeline)
+				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+				.setOutputTarget(OutputTarget.MAIN_TARGET)
+				.createRenderSetup();
+
+			TRANSPARENT_HOST_FILLED = RenderTypeInvoker.wwaypoints$create("wwaypoints_transparent_host_filled", setup);
+			return TRANSPARENT_HOST_FILLED;
+		}
+	}
+
 	private static RenderType xrayLines() {
 		RenderType cached = XRAY_LINES;
 		if (cached != null) {
@@ -1110,6 +1315,12 @@ public final class WaypointWorldRenderer {
 	 */
 	private static final class DoubleRef {
 		double value = Double.POSITIVE_INFINITY;
+	}
+
+	private enum BlockRenderPass {
+		ALL,
+		POST_TRANSLUCENT_FILL,
+		TRANSPARENT_HOSTS
 	}
 
 	private static volatile boolean SHADER_COLOR_SUPPORTED_CHECKED = false;

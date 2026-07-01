@@ -246,8 +246,9 @@ public class WaypointsClient implements ClientModInitializer {
 
 	private static void registerRenderCallbacks() {
 		WaypointWorldRenderer.register(waypointManager, () -> config);
-		// Render after entities so we are still inside vanilla's main BufferSource lifetime (text/icon layers flush correctly).
-		WorldRenderEvents.AFTER_ENTITIES.register(WaypointWorldRenderer::renderAfterEntities);
+		// Render after translucent terrain so waypoint fill blends over transparent blocks without hiding them.
+		WorldRenderEvents.END_MAIN.register(WaypointWorldRenderer::renderEndMainTransparentImmediate);
+		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
 		// Labels render in screen-space HUD overlay (not world geometry).
 		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> WaypointOverlayLabelRenderer.render(guiGraphics, tickDelta, getRenderWaypointManager(), getConfig()));
 		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> ToggleSneakService.renderIndicator(guiGraphics, getConfig()));

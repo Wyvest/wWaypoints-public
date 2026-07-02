@@ -246,7 +246,7 @@ final class SettingsContentRows {
 			screen.contentScroll,
 			screen.contentTop,
 			screen.contentBottom,
-			screen.searchFilterMode,
+			screen.isSearchActive(),
 			screen.resultCardX(),
 			screen.resultCardW(),
 			row -> SettingsSearchInteractionCoordinator.findSearchJumpTargetForRow(screen, row)

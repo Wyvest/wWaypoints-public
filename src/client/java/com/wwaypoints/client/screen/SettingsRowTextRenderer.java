@@ -17,6 +17,10 @@ final class SettingsRowTextRenderer {
 		return extraHeight(font, meta, description != null && !description.isBlank() ? Component.literal(description) : null, w, rowH);
 	}
 
+	static int searchCardVerticalPadding() {
+		return 18;
+	}
+
 	static int extraHeight(Font font, String meta, Component description, int w, int rowH) {
 		if ((description != null && !description.getString().isBlank() || meta != null && !meta.isBlank()) && font != null) {
 			int base = Math.max(1, rowH);
@@ -102,7 +106,7 @@ final class SettingsRowTextRenderer {
 		int w = row.w;
 		if (searchFilterMode && row.boxHeight > 0) {
 			int cardY = yy - 9;
-			int cardH = Math.max(64, Math.max(row.boxHeight, h) + 18);
+			int cardH = Math.max(64, Math.max(row.boxHeight, h));
 			UiRenderUtil.fillRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x7621262D);
 			UiRenderUtil.outlineRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x55A8B2C0);
 			guiGraphics.hLine(resultCardX + 3, resultCardX + resultCardW - 4, cardY + 2, 0x1FFFFFFF);

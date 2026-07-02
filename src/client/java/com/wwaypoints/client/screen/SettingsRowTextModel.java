@@ -86,6 +86,7 @@ final class SettingsRowTextModel {
 			if (searchFilterMode) {
 				int minHeight = meta != null && !meta.isBlank() ? 48 : 34;
 				extra = Math.max(extra, Math.max(0, minHeight - rowH));
+				extra += SettingsRowTextRenderer.searchCardVerticalPadding();
 			}
 			rows.add(new RowText(y, label, description, labelComponent, descriptionComponent, meta, rowH + extra, x, width, labelColor, descColor, action));
 			return extra;

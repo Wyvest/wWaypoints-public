@@ -6,7 +6,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 final class OffsetEditBox extends EditBox {
@@ -16,6 +18,8 @@ final class OffsetEditBox extends EditBox {
 	private boolean clearButton;
 	private int chromePadLeft = 4;
 	private int chromePadRight = 4;
+	private Identifier leadingIcon;
+	private int leadingIconSize = 16;
 
 	OffsetEditBox(Font font, int x, int y, int width, int height, Component message, int textYOffset) {
 		super(font, x, y, width, height, message);
@@ -44,6 +48,12 @@ final class OffsetEditBox extends EditBox {
 		return this;
 	}
 
+	OffsetEditBox withLeadingIcon(Identifier icon, int size) {
+		this.leadingIcon = icon;
+		this.leadingIconSize = Math.max(8, size);
+		return this;
+	}
+
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		if (guiGraphics != null && this.glassyChrome) {
 			int x = this.compactChrome ? this.getX() : this.getX() - this.chromePadLeft;
@@ -52,6 +62,11 @@ final class OffsetEditBox extends EditBox {
 			int h = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
 			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() ? 0x70101010 : 0x58101010);
 			guiGraphics.renderOutline(x, y, w, h, this.isFocused() ? -11756801 : 822083583);
+			if (this.leadingIcon != null) {
+				int iconX = x + Math.max(5, (this.chromePadLeft - this.leadingIconSize) / 2);
+				int iconY = y + Math.max(0, (h - this.leadingIconSize) / 2);
+				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, this.leadingIcon, iconX, iconY, 0.0F, 0.0F, this.leadingIconSize, this.leadingIconSize, 16, 16, 16, 16, 0xFFB8C6D8);
+			}
 		}
 		int yOffset = this.compactChrome ? Math.max(0, (this.getHeight() - Minecraft.getInstance().font.lineHeight) / 2) + 1 : this.textYOffset;
 		int xOffset = this.compactChrome ? 4 : 0;

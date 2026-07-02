@@ -4,8 +4,11 @@ import java.util.function.Consumer;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 final class SettingsSearchBoxFactory {
+	private static final Identifier SEARCH_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/search.png");
+
 	private SettingsSearchBoxFactory() {
 	}
 
@@ -14,9 +17,10 @@ final class SettingsSearchBoxFactory {
 		int maxSearchW = activeQuery ? Math.max(260, panelWidth - 430) : 520;
 		int searchW = Math.min(maxSearchW, Math.max(260, Math.round(panelWidth * 0.62F)));
 		int searchX = panelLeft + 14;
-		EditBox searchBox = new OffsetEditBox(font, searchX + 8, panelTop + 2, searchW - 34, 16, Component.literal("Settings search"), 1)
-			.withUiChrome(8, 26)
-			.withClearButton();
+		EditBox searchBox = new OffsetEditBox(font, searchX + 30, panelTop, searchW - 56, 16, Component.literal("Settings search"), 1)
+			.withUiChrome(30, 26)
+			.withClearButton()
+			.withLeadingIcon(SEARCH_ICON, 16);
 		searchBox.setMaxLength(80);
 		searchBox.setValue(query != null ? query : "");
 		searchBox.setHint(Component.literal("Search settings..."));

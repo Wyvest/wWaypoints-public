@@ -76,7 +76,8 @@ final class SettingsSearchResultsPage {
 		int clearW = 86;
 		int scopeW = 194;
 		int gap = 10;
-		int topY = screen.panelTop + 2;
+		int controlH = Math.min(18, rowH);
+		int topY = screen.panelTop;
 		int maxRight = screen.panelRight() - 112;
 		int clearX = maxRight - clearW;
 		int scopeX = clearX - gap - scopeW;
@@ -84,7 +85,7 @@ final class SettingsSearchResultsPage {
 			scopeX,
 			topY,
 			scopeW,
-			rowH,
+			controlH,
 			SettingsSearchScope.valuesList(),
 			screen.searchState.scope(),
 			value -> "Search in: " + (value != null ? value.label() : SettingsSearchScope.ALL.label()),
@@ -97,7 +98,7 @@ final class SettingsSearchResultsPage {
 		screen.addSettingsWidget(scope);
 		screen.fixedWidgets.add(scope);
 
-		UiButton clear = new UiButton(clearX, topY, clearW, rowH, Component.literal("Clear"), () -> {
+		UiButton clear = new UiButton(clearX, topY, clearW, controlH, Component.literal("Clear"), () -> {
 			screen.searchState.clear();
 			screen.contentScroll = 0;
 			screen.init();

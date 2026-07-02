@@ -14,6 +14,14 @@ final class SettingsRowControls {
 		return y - SettingsRowTextRenderer.searchCardTopInset() + Math.max(0, (rowHeight - controlH) / 2);
 	}
 
+	private static int rowLabelColor(boolean enabled) {
+		return enabled ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
+	}
+
+	private static int rowDescriptionColor(boolean enabled) {
+		return enabled ? UiTheme.TEXT_MUTED : 0xFF687486;
+	}
+
 	static int addSettingRow(
 		SettingsScreen screen,
 		int y,
@@ -171,7 +179,9 @@ final class SettingsRowControls {
 		toggle.active = enabled;
 		screen.addSettingsWidget(toggle);
 		screen.searchRowTextAllowed = true;
-		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH);
+		int extra = SettingsContentRows.addRowText(
+			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH
+		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
 		if (layout.stackControl()) {
@@ -244,7 +254,9 @@ final class SettingsRowControls {
 		buttonRef[0] = btn;
 		screen.addSettingsWidget(btn);
 		screen.searchRowTextAllowed = true;
-		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH);
+		int extra = SettingsContentRows.addRowText(
+			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH
+		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
 		if (screen.searchFilterMode) {
@@ -303,7 +315,9 @@ final class SettingsRowControls {
 		screen.addSettingsWidget(btn);
 		screen.putTip(btn, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
 		screen.searchRowTextAllowed = true;
-		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH);
+		int extra = SettingsContentRows.addRowText(
+			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH
+		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
 		if (screen.searchFilterMode) {
@@ -344,7 +358,9 @@ final class SettingsRowControls {
 		toggle.active = enabled;
 		screen.addSettingsWidget(toggle);
 		screen.searchRowTextAllowed = true;
-		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH);
+		int extra = SettingsContentRows.addRowText(
+			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH
+		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
 		toggle.setY(searchControlY(y, rowHeight, toggleH));

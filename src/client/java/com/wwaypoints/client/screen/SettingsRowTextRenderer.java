@@ -108,6 +108,7 @@ final class SettingsRowTextRenderer {
 	) {
 		int x = row.x;
 		int w = row.w;
+		boolean disabledRow = row.labelColor == UiTheme.TEXT_SUBTLE;
 		if (searchFilterMode && row.boxHeight > 0) {
 			int cardY = yy - searchCardTopInset();
 			int cardH = Math.max(64, Math.max(row.boxHeight, h));
@@ -119,25 +120,25 @@ final class SettingsRowTextRenderer {
 				int iconSize = 32;
 				int iconX = x;
 				int iconY = cardY + Math.max(0, (cardH - iconSize) / 2);
-				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, 0xFFB8C6D8);
+				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, disabledRow ? 0xFF6F7C8A : 0xFFB8C6D8);
 				x += 50;
 				w = Math.max(1, w - 50);
 			}
 		}
 		for (int i = 0; i < metaLines.size(); i++) {
-			guiGraphics.drawString(font, metaLines.get(i), x, cursorY + i * 10, searchFilterMode ? 0xFF4FA4FF : -4208688, false);
+			guiGraphics.drawString(font, metaLines.get(i), x, cursorY + i * 10, disabledRow ? UiTheme.TEXT_SUBTLE : (searchFilterMode ? 0xFF4FA4FF : -4208688), false);
 		}
 		String label = fit(font, row.label != null ? row.label : "", w, "...");
 		SettingsSearchJumpTarget jumpTarget = searchFilterMode && jumpTargetForRow != null ? jumpTargetForRow.apply(row) : null;
 		Component labelComponent = row.labelComponent != null && font.width(row.labelComponent) <= w ? row.labelComponent : Component.literal(label);
-		int labelColor = searchFilterMode && row.boxHeight > 0 ? 0xFFFFFFFF : (jumpTarget != null ? -1381654 : row.labelColor);
+		int labelColor = disabledRow ? row.labelColor : (searchFilterMode && row.boxHeight > 0 ? 0xFFFFFFFF : (jumpTarget != null ? -1381654 : row.labelColor));
 		guiGraphics.drawString(font, labelComponent, x, labelY, labelColor, false);
 		if (row.description != null && !row.description.isBlank()) {
 			Component description = row.descriptionComponent != null ? row.descriptionComponent : Component.literal(row.description);
 			List<FormattedCharSequence> lines = font.split(description, Math.max(1, w));
 			int ty = yy + descStartOff;
 			for (int i = 0; i < lines.size(); i++) {
-				guiGraphics.drawString(font, lines.get(i), x, ty + i * 10, searchFilterMode && row.boxHeight > 0 ? 0xFFB8C0CC : row.descColor, false);
+				guiGraphics.drawString(font, lines.get(i), x, ty + i * 10, disabledRow ? row.descColor : (searchFilterMode && row.boxHeight > 0 ? 0xFFB8C0CC : row.descColor), false);
 			}
 		}
 	}

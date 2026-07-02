@@ -30,12 +30,16 @@ final class SettingsSearchIndex {
 
 		SettingsSearchAction action = page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
 			? SettingsSearchAction.OPEN_LABEL_STYLIST
-			: SettingsSearchAction.JUMP;
+			: cycleOptionsRedirect(page, cleanLabel) ? SettingsSearchAction.OPEN_PAGE : SettingsSearchAction.JUMP;
 		String keywords = action == SettingsSearchAction.OPEN_LABEL_STYLIST
 			? "label stylist labels composer composition style appearance text icon distance shape background outline shadow scale fade height preview preset"
 			: "";
 		keywords = (keywords + " " + SettingsSearchUtil.inferredKeywords(page.label, section, cleanLabel, cleanDescription)).trim();
 		entries.add(new SettingsSearchEntry(page, section, cleanLabel, cleanDescription, entries.size(), action, keywords));
+	}
+
+	private static boolean cycleOptionsRedirect(SettingsScreen.Page page, String label) {
+		return page == SettingsScreen.Page.KEYBINDS && label != null && label.equalsIgnoreCase("Cycle Options");
 	}
 
 	static void addSyntheticEntries(List<SettingsSearchEntry> entries) {
@@ -448,8 +452,8 @@ final class SettingsSearchIndex {
 			case OPEN_PAGE -> new SettingsSearchEntry(
 				entry.page(),
 				entry.section(),
-				entry.page() != null ? "Open " + entry.page().label : entry.label(),
-				entry.description(),
+				canonicalOpenPageLabel(entry),
+				canonicalOpenPageDescription(entry),
 				entry.ordinal(),
 				entry.action(),
 				entry.keywords()
@@ -457,6 +461,20 @@ final class SettingsSearchIndex {
 			default -> entry;
 		};
 		return new SettingsSearchResult(canonical, result.score());
+	}
+
+	private static String canonicalOpenPageLabel(SettingsSearchEntry entry) {
+		if (entry != null && cycleOptionsRedirect(entry.page(), entry.label())) {
+			return "Open Controls";
+		}
+		return entry != null && entry.page() != null ? "Open " + entry.page().label : (entry != null ? entry.label() : "");
+	}
+
+	private static String canonicalOpenPageDescription(SettingsSearchEntry entry) {
+		if (entry != null && cycleOptionsRedirect(entry.page(), entry.label())) {
+			return "Open Controls / Hide Waypoints to edit cycle visibility options.";
+		}
+		return entry != null ? entry.description() : "";
 	}
 
 	record SearchResultPlan(

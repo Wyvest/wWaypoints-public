@@ -242,6 +242,26 @@ class SettingsSearchUtilTest {
 		);
 	}
 
+	@Test
+	void cycleOptionsSearchResultIsRedirectAction() {
+		java.util.ArrayList<SettingsSearchEntry> entries = new java.util.ArrayList<>();
+		SettingsSearchIndex.recordEntry(
+			entries,
+			SettingsScreen.Page.KEYBINDS,
+			"Hide Waypoints",
+			"Cycle Options",
+			"Press the keybind to cycle through these options from left to right."
+		);
+
+		List<SettingsSearchResult> results = SettingsSearchIndex.results(entries, "cycle options", SettingsSearchScope.ALL);
+		SettingsSearchIndex.SearchResultPlan plan = SettingsSearchIndex.resultPlan(results, "cycle options");
+
+		assertEquals(1, plan.actionResults().size());
+		assertEquals(0, plan.activeKeys().size());
+		assertEquals("Open Controls", plan.actionResults().get(0).entry().label());
+		assertEquals(SettingsSearchAction.OPEN_PAGE, plan.actionResults().get(0).entry().action());
+	}
+
 	private static SettingsSearchEntry productionEntry(
 		SettingsScreen.Page page,
 		String section,

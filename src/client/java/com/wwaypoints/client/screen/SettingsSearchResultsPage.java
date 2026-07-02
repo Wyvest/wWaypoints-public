@@ -114,7 +114,7 @@ final class SettingsSearchResultsPage {
 		}
 		int innerX = screen.resultCardX() + 18;
 		int innerW = Math.max(1, screen.resultCardW() - 36);
-		String buttonText = actionButtonLabel(entry.action());
+		String buttonText = actionButtonLabel(entry);
 		int buttonW = Math.max(96, Math.min(150, (screen.screenFont() != null ? screen.screenFont().width(buttonText) : 60) + 34));
 		int gap = 18;
 		int labelW = Math.max(120, innerW - buttonW - gap);
@@ -131,12 +131,16 @@ final class SettingsSearchResultsPage {
 		return y + rowHeight + rowGap + screen.searchResultExtraGap();
 	}
 
-	static String actionButtonLabel(SettingsSearchAction action) {
+	static String actionButtonLabel(SettingsSearchEntry entry) {
+		SettingsSearchAction action = entry != null ? entry.action() : null;
 		if (action == SettingsSearchAction.OPEN_LABEL_STYLIST) {
 			return "Open Waypoint Presets";
 		}
 		if (action == SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS) {
 			return "Open Options";
+		}
+		if (action == SettingsSearchAction.OPEN_PAGE && entry != null && entry.page() == SettingsScreen.Page.KEYBINDS) {
+			return "Open Controls";
 		}
 		return action == SettingsSearchAction.OPEN_PAGE ? "Open Page" : "Open Menu";
 	}

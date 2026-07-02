@@ -112,11 +112,12 @@ final class SettingsRowTextRenderer {
 			guiGraphics.hLine(resultCardX + 3, resultCardX + resultCardW - 4, cardY + 2, 0x1FFFFFFF);
 			Identifier icon = SettingsNavigationModel.sidebarIconForSearchMeta(row.meta);
 			if (icon != null) {
+				int iconSize = 32;
 				int iconX = x;
-				int iconY = cardY + Math.max(0, (cardH - 16) / 2);
-				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, 0xFFB8C6D8);
-				x += 34;
-				w = Math.max(1, w - 34);
+				int iconY = cardY + Math.max(0, (cardH - iconSize) / 2);
+				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, 0xFFB8C6D8);
+				x += 50;
+				w = Math.max(1, w - 50);
 			}
 		}
 		for (int i = 0; i < metaLines.size(); i++) {

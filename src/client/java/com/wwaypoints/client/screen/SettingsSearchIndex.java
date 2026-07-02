@@ -380,14 +380,16 @@ final class SettingsSearchIndex {
 		int actionCount = 0;
 		int directCount = 0;
 		List<SettingsSearchResult> actionResults = new ArrayList<>();
+		LinkedHashSet<String> actionKeys = new LinkedHashSet<>();
 		LinkedHashSet<SettingsScreen.Page> pages = new LinkedHashSet<>();
 		LinkedHashSet<String> activeKeys = new LinkedHashSet<>();
 
 		for (SettingsSearchResult result : results) {
 			SettingsSearchEntry entry = result.entry();
 			if (entry.action() != SettingsSearchAction.JUMP) {
-				if (actionCount < actionLimit) {
-					actionResults.add(result);
+				String actionKey = actionResultKey(entry);
+				if (actionCount < actionLimit && actionKeys.add(actionKey)) {
+					actionResults.add(canonicalActionResult(result));
 					actionCount++;
 				}
 			} else if (directCount < directLimit) {
@@ -402,11 +404,62 @@ final class SettingsSearchIndex {
 		return new SearchResultPlan(List.copyOf(actionResults), pages, activeKeys);
 	}
 
+	private static String actionResultKey(SettingsSearchEntry entry) {
+		if (entry == null) {
+			return "";
+		}
+		SettingsScreen.Page page = entry.action() == SettingsSearchAction.OPEN_LABEL_STYLIST
+			? SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+			: entry.page();
+		return entry.action() + ":" + (page != null ? page.name() : "");
+	}
+
+	private static SettingsSearchResult canonicalActionResult(SettingsSearchResult result) {
+		SettingsSearchEntry entry = result != null ? result.entry() : null;
+		if (entry == null) {
+			return result;
+		}
+		SettingsSearchEntry canonical = switch (entry.action()) {
+			case OPEN_LABEL_STYLIST -> new SettingsSearchEntry(
+				SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST,
+				"Waypoint Presets",
+				"Open Waypoint Presets",
+				"Opens the Waypoint Presets editor for label colors, outlines, fills, text, icons, shape, scale, and visibility.",
+				entry.ordinal(),
+				SettingsSearchAction.OPEN_LABEL_STYLIST,
+				entry.keywords()
+			);
+			case OPEN_IMPORT_EXPORT -> new SettingsSearchEntry(
+				SettingsScreen.Page.IMPORT,
+				"Data",
+				"Open Import / Export",
+				"Opens import, export, backup, restore, and sharing tools for waypoints and settings.",
+				entry.ordinal(),
+				SettingsSearchAction.OPEN_IMPORT_EXPORT,
+				entry.keywords()
+			);
+			case OPEN_PAGE -> new SettingsSearchEntry(
+				entry.page(),
+				entry.section(),
+				entry.page() != null ? "Open " + entry.page().label : entry.label(),
+				entry.description(),
+				entry.ordinal(),
+				entry.action(),
+				entry.keywords()
+			);
+			default -> entry;
+		};
+		return new SettingsSearchResult(canonical, result.score());
+	}
+
 	record SearchResultPlan(
 		List<SettingsSearchResult> actionResults,
 		LinkedHashSet<SettingsScreen.Page> pages,
 		LinkedHashSet<String> activeKeys
 	) {
+		int visibleCount() {
+			return actionResults.size() + activeKeys.size();
+		}
 	}
 
 	private static void recordSyntheticEntry(

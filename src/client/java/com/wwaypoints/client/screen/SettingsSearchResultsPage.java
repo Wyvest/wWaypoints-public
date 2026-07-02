@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import java.util.List;
 import net.minecraft.network.chat.Component;
 
 final class SettingsSearchResultsPage {
@@ -21,7 +22,7 @@ final class SettingsSearchResultsPage {
 		SettingsSearchIndex.SearchResultPlan searchPlan = SettingsSearchIndex.resultPlan(results, normalizedQuery);
 
 		screen.searchFilterMode = true;
-		y = addSummary(screen, y, results.size(), normalizedQuery, btnH, rowGap);
+		y = addSummary(screen, y, searchPlan.visibleCount(), normalizedQuery, btnH, rowGap);
 
 		for (SettingsSearchResult result : searchPlan.actionResults()) {
 			y = addActionResult(screen, y, result, btnH, rowGap);
@@ -66,15 +67,48 @@ final class SettingsSearchResultsPage {
 		int w = Math.max(1, screen.panelWidth() - 40);
 		screen.rowTexts.add(new RowText(y, label, description, null, 0, x, w, 0xFFEAEAEA, 0xFFBFC7D0, null));
 		if (normalizedQuery != null && !normalizedQuery.isBlank()) {
-			int clearW = 86;
-			UiButton clear = new UiButton(screen.panelRight() - 20 - clearW, y + 1, clearW, rowH, Component.literal("Clear"), () -> {
-				screen.searchState.clear();
-				screen.contentScroll = 0;
-				screen.init();
-			});
-			screen.addSettingsWidget(clear);
+			addActiveSearchTopControls(screen, rowH);
 		}
 		return y + rowH + 18 + rowGap + 10;
+	}
+
+	private static void addActiveSearchTopControls(SettingsScreen screen, int rowH) {
+		int clearW = 86;
+		int scopeW = 178;
+		int gap = 10;
+		int topY = screen.panelTop + 2;
+		int maxRight = screen.panelRight() - 112;
+		int clearX = maxRight - clearW;
+		int scopeX = clearX - gap - scopeW;
+		int searchRight = screen.settingsSearchBox != null
+			? screen.settingsSearchBox.getX() + screen.settingsSearchBox.getWidth() + 30
+			: screen.panelLeft() + 14;
+		if (scopeX < searchRight + gap) {
+			topY = screen.contentTop + 2;
+			maxRight = screen.panelRight() - 20;
+			clearX = maxRight - clearW;
+			scopeX = clearX - gap - scopeW;
+		}
+		UiDropdown<String> scope = new UiDropdown<>(
+			scopeX,
+			topY,
+			scopeW,
+			rowH,
+			List.of("All Settings"),
+			"All Settings",
+			value -> "Search in: " + value,
+			value -> {}
+		);
+		screen.addSettingsWidget(scope);
+		screen.fixedWidgets.add(scope);
+
+		UiButton clear = new UiButton(clearX, topY, clearW, rowH, Component.literal("Clear"), () -> {
+			screen.searchState.clear();
+			screen.contentScroll = 0;
+			screen.init();
+		});
+		screen.addSettingsWidget(clear);
+		screen.fixedWidgets.add(clear);
 	}
 
 	static int addActionResult(SettingsScreen screen, int y, SettingsSearchResult result, int rowH, int rowGap) {
@@ -102,16 +136,13 @@ final class SettingsSearchResultsPage {
 	}
 
 	static String actionButtonLabel(SettingsSearchAction action) {
+		if (action == SettingsSearchAction.OPEN_LABEL_STYLIST) {
+			return "Open Waypoint Presets";
+		}
 		if (action == SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS) {
 			return "Open Options";
 		}
 		return action == SettingsSearchAction.OPEN_PAGE ? "Open Page" : "Open Menu";
 	}
 }
-
-
-
-
-
-
 

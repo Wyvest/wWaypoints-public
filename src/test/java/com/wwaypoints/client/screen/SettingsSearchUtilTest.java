@@ -194,6 +194,30 @@ class SettingsSearchUtilTest {
 		assertEquals("Data / Waypoints", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.IMPORT, "Waypoints"));
 	}
 
+	@Test
+	void waypointPresetActionResultsCollapseToOneOpenPresetCard() {
+		List<SettingsSearchResult> results = List.of(
+			new SettingsSearchResult(
+				productionEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Shape", "Colored Fill", "Use the waypoint color for this element's fill.", 0, SettingsSearchAction.OPEN_LABEL_STYLIST),
+				100
+			),
+			new SettingsSearchResult(
+				productionEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Shape", "Colored Outline", "Use the waypoint color for this element's outline.", 1, SettingsSearchAction.OPEN_LABEL_STYLIST),
+				95
+			),
+			new SettingsSearchResult(
+				productionEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Text", "Default Text", "Text shown by the global text layer.", 2, SettingsSearchAction.OPEN_LABEL_STYLIST),
+				90
+			)
+		);
+
+		SettingsSearchIndex.SearchResultPlan plan = SettingsSearchIndex.resultPlan(results, "colored");
+
+		assertEquals(1, plan.actionResults().size());
+		assertEquals("Open Waypoint Presets", plan.actionResults().get(0).entry().label());
+		assertEquals(SettingsSearchAction.OPEN_LABEL_STYLIST, plan.actionResults().get(0).entry().action());
+	}
+
 	private static SettingsSearchEntry productionEntry(
 		SettingsScreen.Page page,
 		String section,

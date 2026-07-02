@@ -37,38 +37,7 @@ final class SettingsSearchUtil {
 	}
 
 	static String inferredKeywords(String pageLabel, String section, String label, String description) {
-		String text = normalizeText(
-			(pageLabel != null ? pageLabel : "")
-				+ " " + (section != null ? section : "")
-				+ " " + (label != null ? label : "")
-				+ " " + (description != null ? description : "")
-		);
-		StringBuilder keywords = new StringBuilder();
-		if (text.contains("import") || text.contains("load") || text.contains("open")) {
-			keywords.append(" receive restore bring paste upload migrate move transfer from file clipboard ");
-		}
-		if (text.contains("export") || text.contains("save") || text.contains("saves")) {
-			keywords.append(" send share backup copy download transfer to file clipboard ");
-		}
-		if (text.contains("clipboard")) {
-			keywords.append(" copy paste copied send share receive ");
-		}
-		if (text.contains("file") || text.contains("wwaypoint") || text.contains("wsettings")) {
-			keywords.append(" disk folder browse pick save open load backup restore ");
-		}
-		if (text.contains("preset") || text.contains("template")) {
-			keywords.append(" save saved reusable library manage collection ");
-		}
-		if (text.contains("keybind") || text.contains("key") || text.contains("shortcut")) {
-			keywords.append(" bind rebind controls hotkey button keyboard mouse ");
-		}
-		if (text.contains("color") || text.contains("colour")) {
-			keywords.append(" hue rgb hex picker swatch tint shade ");
-		}
-		if (text.contains("waypoint") || text.contains("world") || text.contains("xaero")) {
-			keywords.append(" point marker location coordinate coords migrate transfer share send receive ");
-		}
-		return keywords.toString().trim();
+		return SettingsSearchVocabulary.keywords(pageLabel, section, label, description);
 	}
 
 	static int score(
@@ -103,7 +72,7 @@ final class SettingsSearchUtil {
 			} else if (section.equals(normalizedQuery) || pageName.equals(normalizedQuery)) {
 				score += 460;
 			} else if (keywords.contains(normalizedQuery)) {
-				score += 340;
+				score += 430;
 			} else if (whole.contains(normalizedQuery)) {
 				score += 250;
 			}
@@ -113,6 +82,9 @@ final class SettingsSearchUtil {
 		if (tokens != null) {
 			for (String token : tokens) {
 				if (token != null && !token.isBlank()) {
+					if (isQueryFillerToken(token)) {
+						continue;
+					}
 					boolean matched = false;
 					if (label.equals(token)) {
 						score += 420;
@@ -141,7 +113,7 @@ final class SettingsSearchUtil {
 					}
 
 					if (keywords.contains(token)) {
-						score += 110;
+						score += 130;
 						matched = true;
 					}
 
@@ -155,5 +127,21 @@ final class SettingsSearchUtil {
 		}
 
 		return matchedTokens == 0 && normalizedQuery != null && !normalizedQuery.isEmpty() ? Integer.MIN_VALUE : score - ordinal;
+	}
+
+	private static boolean isQueryFillerToken(String token) {
+		return switch (token) {
+			case "a", "an", "the",
+				"i", "me", "my",
+				"to", "for", "of", "in", "with",
+				"is", "are", "be",
+				"how", "do", "does", "where",
+				"find", "search", "look",
+				"make", "change", "set",
+				"setting", "settings", "option", "options",
+				"want", "need", "please",
+				"this", "that", "it" -> true;
+			default -> false;
+		};
 	}
 }

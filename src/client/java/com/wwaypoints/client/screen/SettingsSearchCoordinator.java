@@ -1,6 +1,8 @@
 package com.wwaypoints.client.screen;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 
 final class SettingsSearchCoordinator {
 	private SettingsSearchCoordinator() {
@@ -47,11 +49,11 @@ final class SettingsSearchCoordinator {
 	}
 
 	static int resultCardX(SettingsScreen screen) {
-		return screen.panelLeft() + 8;
+		return screen.panelLeft() + 20;
 	}
 
 	static int resultCardW(SettingsScreen screen) {
-		return Math.max(1, screen.panelRight() - screen.panelLeft() - 16);
+		return Math.max(1, screen.panelRight() - screen.panelLeft() - 40);
 	}
 
 	static boolean matchesJumpHighlight(SettingsScreen screen, String label) {
@@ -87,11 +89,11 @@ final class SettingsSearchCoordinator {
 		String previousIndexSection = screen.searchIndexSection;
 		screen.searchIndexingMode = true;
 
-		for (SettingsSidebarEntry entry : SettingsNavigationModel.sidebarEntries()) {
-			screen.page = entry.page;
-			screen.searchIndexPage = entry.page;
-			screen.searchIndexSection = entry.page.label;
-			screen.currentSectionHeader = entry.page.label;
+		for (SettingsScreen.Page page : searchablePages()) {
+			screen.page = page;
+			screen.searchIndexPage = page;
+			screen.searchIndexSection = page.label;
+			screen.currentSectionHeader = page.label;
 			SettingsPageRouter.buildRows(screen, startY, btnH, rowGap);
 		}
 
@@ -106,6 +108,21 @@ final class SettingsSearchCoordinator {
 		return snapshot;
 	}
 
+	static List<SettingsScreen.Page> searchablePages() {
+		LinkedHashSet<SettingsScreen.Page> pages = new LinkedHashSet<>();
+		for (SettingsSidebarEntry entry : SettingsNavigationModel.sidebarEntries()) {
+			if (entry != null && entry.page != null) {
+				pages.add(entry.page);
+				for (SettingsTabDef tab : SettingsNavigationModel.tabsFor(entry.page)) {
+					if (tab != null && tab.target() != null) {
+						pages.add(tab.target());
+					}
+				}
+			}
+		}
+		return new ArrayList<>(pages);
+	}
+
 	static void openResult(SettingsScreen screen, SettingsSearchEntry entry) {
 		if (entry != null && entry.page() != null) {
 			if (entry.action() == SettingsSearchAction.OPEN_LABEL_STYLIST) {
@@ -114,6 +131,8 @@ final class SettingsSearchCoordinator {
 				openToggleSneakOptions(screen);
 			} else if (entry.action() == SettingsSearchAction.OPEN_IMPORT_EXPORT) {
 				clearAndOpenPage(screen, SettingsScreen.Page.IMPORT);
+			} else if (entry.action() == SettingsSearchAction.OPEN_PAGE) {
+				clearAndOpenPage(screen, entry.page());
 			} else {
 				screen.page = entry.page();
 				screen.jumpHighlightPage = entry.page();

@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,5 +66,179 @@ class SettingsSearchUtilTest {
 
 		assertTrue(action > jump);
 		assertTrue(keyword > Integer.MIN_VALUE);
+	}
+
+	@Test
+	void deathRelatedQueriesPreferDeathWaypointSetting() {
+		List<SettingsSearchEntry> entries = List.of(
+			productionEntry(SettingsScreen.Page.GENERAL, "Menus & Utility", "Open waypoint menu", "Opens the waypoint list/menu.", 0),
+			productionEntry(SettingsScreen.Page.GENERAL, "General", "Death waypoints", "Create a temporary waypoint at your death location.", 1)
+		);
+
+		for (String query : List.of("die", "dead", "killed", "loot")) {
+			String normalizedQuery = SettingsSearchUtil.normalizeText(query);
+			String winningLabel = topMatchLabel(entries, normalizedQuery);
+			assertEquals("Death waypoints", winningLabel, "Query '" + query + "' should favor Death waypoints");
+		}
+	}
+
+	@Test
+	void waypointListAndSortOrderQueriesMatchExpectedRows() {
+		List<SettingsSearchEntry> entries = List.of(
+			productionEntry(SettingsScreen.Page.GENERAL, "General", "Sort order", "Applies on new waypoints and when opening the Waypoints menu.", 0),
+			productionEntry(SettingsScreen.Page.KEYBINDS, "Menus & Utility", "Open waypoint menu", "Opens the waypoint list/menu.", 1)
+		);
+
+		assertEquals("Sort order", topMatchLabel(entries, SettingsSearchUtil.normalizeText("list order")),
+			"List/order phrasing should prefer Sort order.");
+		assertEquals("Open waypoint menu", topMatchLabel(entries, SettingsSearchUtil.normalizeText("open waypoint menu")),
+			"Waypoint menu query should prefer Open waypoint menu.");
+	}
+
+	@Test
+	void uiScaleQueriesPreferUiScaleSetting() {
+		List<SettingsSearchEntry> entries = List.of(
+			productionEntry(SettingsScreen.Page.GENERAL, "UI", "UI Scale", "Menu size. The middle option adapts for lower resolutions.", 0),
+			productionEntry(SettingsScreen.Page.GENERAL, "UI", "Menu background darkness", "How dark the backdrop around menus is.", 1)
+		);
+
+		for (String query : List.of("small", "medium", "big")) {
+			assertEquals(
+				"UI Scale",
+				topMatchLabel(entries, SettingsSearchUtil.normalizeText(query)),
+				"Query '" + query + "' should hit UI Scale."
+			);
+		}
+	}
+
+	@Test
+	void reducedMotionQueriesPreferAnimationsSetting() {
+		List<SettingsSearchEntry> entries = List.of(
+			productionEntry(SettingsScreen.Page.GENERAL, "UI", "Animations", "All enables full UI motion. Reduced stays non-disruptive and avoids motion that slows you down. None snaps UI changes.", 0),
+			productionEntry(SettingsScreen.Page.GENERAL, "UI", "Menu background darkness", "How dark the backdrop around menus is.", 1)
+		);
+
+		for (String query : List.of("less animations", "no motion")) {
+			assertEquals(
+				"Animations",
+				topMatchLabel(entries, SettingsSearchUtil.normalizeText(query)),
+				"Motion-reduction style query should prefer Animations."
+			);
+		}
+	}
+
+	@Test
+	void fillerWordsDoNotBlockIntentQueries() {
+		List<SettingsSearchEntry> entries = List.of(
+			productionEntry(SettingsScreen.Page.GENERAL, "General", "Sort order", "Applies on new waypoints and when opening the Waypoints menu.", 0),
+			productionEntry(SettingsScreen.Page.GENERAL, "UI", "UI Scale", "Menu size. The middle option adapts for lower resolutions.", 1),
+			productionEntry(SettingsScreen.Page.GENERAL, "UI", "Animations", "All enables full UI motion. Reduced stays non-disruptive and avoids motion that slows you down. None snaps UI changes.", 2),
+			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Sign GUI popup", "When OFF, placing signs will not open the sign editor.", 3)
+		);
+
+		assertEquals("UI Scale", topMatchLabel(entries, SettingsSearchUtil.normalizeText("make menu smaller")));
+		assertEquals("Sort order", topMatchLabel(entries, SettingsSearchUtil.normalizeText("change list order")));
+		assertEquals("Animations", topMatchLabel(entries, SettingsSearchUtil.normalizeText("turn off animations")));
+		assertEquals("Sign GUI popup", topMatchLabel(entries, SettingsSearchUtil.normalizeText("how do I stop signs popping up")));
+	}
+
+	@Test
+	void signPopupAndToggleMetadataPreferSignGuiPopupAndToggleSneak() {
+		List<SettingsSearchEntry> entries = List.of(
+			productionEntry(SettingsScreen.Page.KEYBINDS, "Menus & Utility", "Sign GUI popup", "Toggles the Sign GUI popup feature on or off.", 0),
+			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Sign GUI popup", "When OFF, placing signs will not open the sign editor.", 1),
+			productionEntry(SettingsScreen.Page.KEYBINDS, "Extras", "Toggle Sneak", "Toggles sneak on or off.", 2, SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS)
+		);
+
+		assertEquals("Sign GUI popup", topMatchLabel(entries, SettingsSearchUtil.normalizeText("sign")),
+			"Search for sign should prefer Sign GUI popup metadata.");
+		assertTrue(matches(entries.get(0), SettingsSearchUtil.normalizeText("sign")),
+			"Search for sign should match the keybind row.");
+		assertTrue(matches(entries.get(1), SettingsSearchUtil.normalizeText("sign")),
+			"Search for sign should match the Extras toggle row.");
+		assertEquals("Toggle Sneak", topMatchLabel(entries, SettingsSearchUtil.normalizeText("shift")),
+			"Search for shift should prefer Toggle Sneak.");
+		assertEquals("Toggle Sneak", topMatchLabel(entries, SettingsSearchUtil.normalizeText("crouch")),
+			"Search for crouch should prefer Toggle Sneak.");
+	}
+
+	@Test
+	void importExportShareRestoreQueriesPreferCorrectActionCards() {
+		SettingsSearchState searchState = new SettingsSearchState();
+		searchState.addSyntheticEntries();
+		List<SettingsSearchEntry> entries = searchState.entries();
+
+		assertEquals(
+			"Save or Send Waypoints",
+			topMatchLabel(entries, SettingsSearchUtil.normalizeText("backup share send")),
+			"Backup/share/send query should prefer Save/Send waypoints import export action."
+		);
+		assertEquals(
+			"Receive or Load Waypoints",
+			topMatchLabel(entries, SettingsSearchUtil.normalizeText("restore load paste")),
+			"Restore/load/paste query should prefer Receive/Load waypoints import export action."
+		);
+	}
+
+	@Test
+	void searchablePagesIncludeTabbedSettings() {
+		List<SettingsScreen.Page> pages = SettingsSearchCoordinator.searchablePages();
+		assertTrue(pages.contains(SettingsScreen.Page.HOPLITE_EXTRAS));
+		assertTrue(pages.contains(SettingsScreen.Page.TEMPLATES));
+	}
+
+	@Test
+	void searchMetaUsesNavigationContextForTabbedPages() {
+		assertEquals("Controls / Extras", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.KEYBINDS, "Extras"));
+		assertEquals("Integrations / Extras", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.HOPLITE_EXTRAS, "Extras"));
+		assertEquals("Data / Waypoints", SettingsSearchIndex.metaLine(true, SettingsScreen.Page.IMPORT, "Waypoints"));
+	}
+
+	private static SettingsSearchEntry productionEntry(
+		SettingsScreen.Page page,
+		String section,
+		String label,
+		String description,
+		int ordinal
+	) {
+		return productionEntry(page, section, label, description, ordinal, SettingsSearchAction.JUMP);
+	}
+
+	private static SettingsSearchEntry productionEntry(
+		SettingsScreen.Page page,
+		String section,
+		String label,
+		String description,
+		int ordinal,
+		SettingsSearchAction action
+	) {
+		return new SettingsSearchEntry(
+			page,
+			section,
+			label,
+			description,
+			ordinal,
+			action,
+			SettingsSearchUtil.inferredKeywords(page != null ? page.label : "", section, label, description)
+		);
+	}
+
+	private static String topMatchLabel(List<SettingsSearchEntry> entries, String normalizedQuery) {
+		String[] tokens = normalizedQuery.isEmpty() ? new String[0] : normalizedQuery.split("\\s+");
+		SettingsSearchEntry top = null;
+		int topScore = Integer.MIN_VALUE;
+		for (SettingsSearchEntry entry : entries) {
+			int score = SettingsSearchIndex.score(entry, normalizedQuery, tokens);
+			if (score > topScore) {
+				topScore = score;
+				top = entry;
+			}
+		}
+		return top == null ? "" : top.label();
+	}
+
+	private static boolean matches(SettingsSearchEntry entry, String normalizedQuery) {
+		String[] tokens = normalizedQuery.isEmpty() ? new String[0] : normalizedQuery.split("\\s+");
+		return SettingsSearchIndex.score(entry, normalizedQuery, tokens) > Integer.MIN_VALUE;
 	}
 }

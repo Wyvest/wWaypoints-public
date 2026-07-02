@@ -120,6 +120,33 @@ final class SettingsSearchIndex {
 			"load loaded receive import restore open backup file upload settings defaults pinned icons presets config configuration",
 			SettingsSearchAction.OPEN_IMPORT_EXPORT
 		);
+		recordSyntheticEntry(
+			entries,
+			SettingsScreen.Page.TEMPLATES,
+			"Templates",
+			"Open Templates",
+			"Opens saved waypoint templates so you can apply, rename, edit, delete, and reorder them.",
+			"templates template groups saved layouts apply use rename edit delete remove reorder drag organize",
+			SettingsSearchAction.OPEN_PAGE
+		);
+		recordSyntheticEntry(
+			entries,
+			SettingsScreen.Page.TEMPLATES,
+			"Templates",
+			"Rename or Edit Templates",
+			"Open Templates to rename a saved template or edit its group settings.",
+			"template templates rename edit group settings saved layout change name",
+			SettingsSearchAction.OPEN_PAGE
+		);
+		recordSyntheticEntry(
+			entries,
+			SettingsScreen.Page.TEMPLATES,
+			"Templates",
+			"Delete Templates",
+			"Open Templates to remove saved waypoint templates.",
+			"template templates delete remove erase saved layout group",
+			SettingsSearchAction.OPEN_PAGE
+		);
 	}
 
 	static void addLabelComposerEntries(BiConsumer<String, String> recorder) {
@@ -131,6 +158,9 @@ final class SettingsSearchIndex {
 		recorder.accept("Add distance", "Restore the distance element to the composition.");
 		recorder.accept("Add shape", "Show the shape element in the composition.");
 		recorder.accept("Shape type", "Pick the shape primitive (square, circle, diamond, triangle).");
+		recorder.accept("Uniform Scale", "Keep shape width and height scaling together.");
+		recorder.accept("Scale X", "Change the selected shape width.");
+		recorder.accept("Scale Y", "Change the selected shape height.");
 		recorder.accept("Colored Fill", "Use the waypoint color for this element's fill.");
 		recorder.accept("Colored Outline", "Use the waypoint color for this element's outline.");
 		recorder.accept("Outline", "Toggle, color, and width of the shape outline.");
@@ -148,8 +178,16 @@ final class SettingsSearchIndex {
 		recorder.accept("Padding", "Background padding for the selected element.");
 		recorder.accept("Text Shadow", "Enable a shadow for the selected element.");
 		recorder.accept("Icon source", "Switch between initial and block icon.");
+		recorder.accept("Block icon", "Pick the block or item icon used by the icon layer.");
+		recorder.accept("Custom icon", "Pick a custom image file used by the icon layer.");
 		recorder.accept("Capitalize", "Capitalize the first-letter initial.");
 		recorder.accept("Square BG", "Use a square background for the initial icon.");
+		recorder.accept("Shorten Distance", "Show long distances in a compact format.");
+		recorder.accept("Default Text", "Text shown by the global text layer.");
+		recorder.accept("Waypoint Name", "Edit this waypoint's label text.");
+		recorder.accept("Block Properties", "Configure block rendering for the active label preset.");
+		recorder.accept("Max limit", "Maximum number of special waypoints to keep.");
+		recorder.accept("Delete on arrival", "Delete special waypoints after reaching them.");
 	}
 
 	static int score(SettingsSearchEntry entry, String normalizedQuery, String[] tokens) {
@@ -202,9 +240,24 @@ final class SettingsSearchIndex {
 		if (!searchFilterMode || page == null) {
 			return null;
 		}
-		String pageLabel = page.label;
+		String pageLabel = metaPageLabel(page);
 		String section = currentSectionHeader;
-		return section != null && !section.isBlank() && !section.equalsIgnoreCase(pageLabel) ? pageLabel + " / " + section : pageLabel;
+		return section != null && !section.isBlank() && !section.equalsIgnoreCase(page.label) && !section.equalsIgnoreCase(pageLabel)
+			? pageLabel + " / " + section
+			: pageLabel;
+	}
+
+	private static String metaPageLabel(SettingsScreen.Page page) {
+		if (page == null) {
+			return "";
+		}
+		SettingsScreen.Page sidebarPage = SettingsNavigationModel.sidebarOf(page);
+		String groupLabel = SettingsNavigationModel.sidebarLabelFor(sidebarPage);
+		String pageLabel = page.label;
+		if (page == SettingsScreen.Page.KEYBINDS || page == SettingsScreen.Page.IMPORT || groupLabel.equalsIgnoreCase(pageLabel)) {
+			return groupLabel;
+		}
+		return groupLabel + " / " + pageLabel;
 	}
 
 	static int metaLineHeight(Font font, String meta, int width) {
@@ -224,7 +277,7 @@ final class SettingsSearchIndex {
 	}
 
 	static int resultExtraGap(boolean searchFilterMode) {
-		return searchFilterMode ? 8 : 0;
+		return searchFilterMode ? 12 : 0;
 	}
 
 	static SettingsSearchJumpTarget jumpTarget(

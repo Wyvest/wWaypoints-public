@@ -57,15 +57,23 @@ final class SettingsSearchResultsPage {
 	}
 
 	static int addSummary(SettingsScreen screen, int y, int resultCount, String normalizedQuery, int rowH, int rowGap) {
-		String label = resultCount == 1 ? "1 search result" : resultCount + " search results";
+		String label = "Search Results";
 		String description = normalizedQuery != null && !normalizedQuery.isBlank()
-			? "Best matches for \"" + normalizedQuery + "\". Menu results open the right settings screen; direct results can be edited here."
+			? (resultCount == 1 ? "1 result" : resultCount + " results") + " for \"" + normalizedQuery + "\""
 			: "Type to search settings, nested menus, and Waypoint Preset options.";
-		screen.setSearchPageAndSection(SettingsScreen.Page.GENERAL, "Search");
-		screen.setSearchRowTextAllowed(true);
-		int extra = SettingsContentRows.addRowText(screen, y, label, description, screen.panelLeft() + 20, Math.max(1, screen.panelWidth() - 40), rowH);
-		screen.setSearchRowTextAllowed(false);
-		return y + rowH + extra + rowGap + screen.searchResultExtraGap();
+		int x = screen.panelLeft() + 20;
+		int w = Math.max(1, screen.panelWidth() - 40);
+		screen.rowTexts.add(new RowText(y, label, description, null, 0, x, w, 0xFFEAEAEA, 0xFFBFC7D0, null));
+		if (normalizedQuery != null && !normalizedQuery.isBlank()) {
+			int clearW = 86;
+			UiButton clear = new UiButton(screen.panelRight() - 20 - clearW, y + 1, clearW, rowH, Component.literal("Clear"), () -> {
+				screen.searchState.clear();
+				screen.contentScroll = 0;
+				screen.init();
+			});
+			screen.addSettingsWidget(clear);
+		}
+		return y + rowH + 18 + rowGap + 10;
 	}
 
 	static int addActionResult(SettingsScreen screen, int y, SettingsSearchResult result, int rowH, int rowGap) {
@@ -73,9 +81,8 @@ final class SettingsSearchResultsPage {
 		if (entry == null) {
 			return y;
 		}
-		int pad = 20;
-		int innerX = screen.panelLeft() + pad;
-		int innerW = Math.max(1, screen.panelWidth() - pad * 2);
+		int innerX = screen.resultCardX() + 18;
+		int innerW = Math.max(1, screen.resultCardW() - 36);
 		String buttonText = actionButtonLabel(entry.action());
 		int buttonW = Math.max(96, Math.min(150, (screen.screenFont() != null ? screen.screenFont().width(buttonText) : 60) + 34));
 		int gap = 18;
@@ -89,12 +96,15 @@ final class SettingsSearchResultsPage {
 		int rowHeight = rowH + extra;
 		UiButton open = new UiButton(buttonX, y + Math.max(0, (rowHeight - rowH) / 2), buttonW, rowH, Component.literal(buttonText), () -> SettingsSearchCoordinator.openResult(screen, entry));
 		screen.addSettingsWidget(open);
-		screen.addRowActionTarget(new RowActionTarget(screen.resultCardX(), y - 6, screen.resultCardW(), rowHeight + 10, () -> SettingsSearchCoordinator.openResult(screen, entry)));
+		screen.addRowActionTarget(new RowActionTarget(screen.resultCardX(), y - 9, screen.resultCardW(), rowHeight + 18, () -> SettingsSearchCoordinator.openResult(screen, entry)));
 		return y + rowHeight + rowGap + screen.searchResultExtraGap();
 	}
 
 	static String actionButtonLabel(SettingsSearchAction action) {
-		return action == SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS ? "Open Options" : "Open Menu";
+		if (action == SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS) {
+			return "Open Options";
+		}
+		return action == SettingsSearchAction.OPEN_PAGE ? "Open Page" : "Open Menu";
 	}
 }
 

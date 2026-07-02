@@ -2,7 +2,6 @@ package com.wwaypoints.client.screen;
 
 import java.util.List;
 import java.util.function.Function;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -100,20 +99,18 @@ final class SettingsRowTextRenderer {
 		int x = row.x;
 		int w = row.w;
 		if (searchFilterMode && row.boxHeight > 0) {
-			int cardY = yy - 6;
-			int cardH = Math.max(row.boxHeight, h) + 10;
-			guiGraphics.fill(resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 639048482);
-			guiGraphics.renderOutline(resultCardX, cardY, resultCardW, cardH, 911301736);
-			guiGraphics.hLine(resultCardX + 1, resultCardX + resultCardW - 2, cardY + 1, 419430399);
+			int cardY = yy - 9;
+			int cardH = Math.max(row.boxHeight, h) + 18;
+			UiRenderUtil.fillRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x6A252A31);
+			UiRenderUtil.outlineRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x66FFFFFF);
+			guiGraphics.hLine(resultCardX + 3, resultCardX + resultCardW - 4, cardY + 2, 0x24FFFFFF);
 		}
 		for (int i = 0; i < metaLines.size(); i++) {
 			guiGraphics.drawString(font, metaLines.get(i), x, cursorY + i * 10, -4208688, false);
 		}
 		String label = fit(font, row.label != null ? row.label : "", w, "...");
 		SettingsSearchJumpTarget jumpTarget = searchFilterMode && jumpTargetForRow != null ? jumpTargetForRow.apply(row) : null;
-		Component labelComponent = searchFilterMode
-			? Component.literal(label).withStyle(ChatFormatting.UNDERLINE)
-			: row.labelComponent != null && font.width(row.labelComponent) <= w ? row.labelComponent : Component.literal(label);
+		Component labelComponent = row.labelComponent != null && font.width(row.labelComponent) <= w ? row.labelComponent : Component.literal(label);
 		int labelColor = jumpTarget != null ? -1381654 : row.labelColor;
 		guiGraphics.drawString(font, labelComponent, x, labelY, labelColor, false);
 		if (row.description != null && !row.description.isBlank()) {

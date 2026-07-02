@@ -211,13 +211,20 @@ final class SettingsContentLayout {
 		int innerW = Math.max(1, panelWidth - pad * 2);
 		int gap = searchFilterMode ? 18 : 12;
 		boolean stackControl = allowStack && !searchFilterMode && innerW < controlWidth + gap + 160;
-		int labelW = Math.min(380, Math.max(200, innerW - controlWidth - gap));
-		int controlX = innerX + labelW + gap;
+		int resolvedControlW = controlWidth;
+		int controlX;
+		int labelW;
+		if (searchFilterMode) {
+			controlX = panelRight - pad - resolvedControlW;
+			labelW = Math.max(160, controlX - innerX - gap);
+		} else {
+			labelW = Math.min(380, Math.max(200, innerW - controlWidth - gap));
+			controlX = innerX + labelW + gap;
+		}
 		if (controlX + controlWidth > panelRight - pad) {
 			controlX = panelRight - pad - controlWidth;
 			labelW = Math.max(0, controlX - innerX - gap);
 		}
-		int resolvedControlW = controlWidth;
 		if (stackControl) {
 			labelW = innerW;
 			resolvedControlW = Math.min(controlWidth, innerW);

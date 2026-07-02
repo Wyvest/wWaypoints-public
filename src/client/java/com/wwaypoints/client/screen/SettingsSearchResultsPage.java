@@ -125,7 +125,7 @@ final class SettingsSearchResultsPage {
 		int extra = SettingsContentRows.addRowText(screen, y, entry.label(), description, innerX, labelW, rowH, () -> SettingsSearchCoordinator.openResult(screen, entry));
 		screen.setSearchRowTextAllowed(false);
 		int rowHeight = rowH + extra;
-		UiButton open = new UiButton(buttonX, y + Math.max(0, (rowHeight - rowH) / 2), buttonW, rowH, Component.literal(buttonText), () -> SettingsSearchCoordinator.openResult(screen, entry));
+		UiButton open = new UiButton(buttonX, y - SettingsRowTextRenderer.searchCardTopInset() + Math.max(0, (rowHeight - rowH) / 2), buttonW, rowH, Component.literal(buttonText), () -> SettingsSearchCoordinator.openResult(screen, entry));
 		screen.addSettingsWidget(open);
 		screen.addRowActionTarget(new RowActionTarget(screen.resultCardX(), y - 9, screen.resultCardW(), rowHeight, () -> SettingsSearchCoordinator.openResult(screen, entry)));
 		return y + rowHeight + rowGap + screen.searchResultExtraGap();

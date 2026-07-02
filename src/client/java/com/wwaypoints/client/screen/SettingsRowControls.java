@@ -10,6 +10,10 @@ final class SettingsRowControls {
 	private SettingsRowControls() {
 	}
 
+	private static int searchControlY(int y, int rowHeight, int controlH) {
+		return y - SettingsRowTextRenderer.searchCardTopInset() + Math.max(0, (rowHeight - controlH) / 2);
+	}
+
 	static int addSettingRow(
 		SettingsScreen screen,
 		int y,
@@ -70,7 +74,7 @@ final class SettingsRowControls {
 		}
 		if (screen.searchFilterMode) {
 			if (control != null) {
-				control.setY(y + Math.max(0, (rowHeight - controlH) / 2));
+				control.setY(searchControlY(y, rowHeight, controlH));
 			}
 			String meta = screen.currentSearchMetaLine();
 			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
@@ -175,7 +179,7 @@ final class SettingsRowControls {
 			rowHeight = toggle.getY() + toggleH - y;
 		}
 		if (screen.searchFilterMode) {
-			toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
+			toggle.setY(searchControlY(y, rowHeight, toggleH));
 			String meta = screen.currentSearchMetaLine();
 			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
 		} else if (screen.matchesJumpHighlight(label)) {
@@ -244,7 +248,7 @@ final class SettingsRowControls {
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
 		if (screen.searchFilterMode) {
-			int centeredY = y + Math.max(0, (rowHeight - rowH) / 2);
+			int centeredY = searchControlY(y, rowHeight, rowH);
 			toggle.setY(centeredY + (rowH - toggleH) / 2);
 			btn.setY(centeredY);
 			String meta = screen.currentSearchMetaLine();
@@ -303,7 +307,7 @@ final class SettingsRowControls {
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
 		if (screen.searchFilterMode) {
-			int centeredY = y + Math.max(0, (rowHeight - rowH) / 2);
+			int centeredY = searchControlY(y, rowHeight, rowH);
 			toggle.setY(centeredY + (rowH - toggleH) / 2);
 			btn.setY(centeredY);
 			String meta = screen.currentSearchMetaLine();
@@ -343,7 +347,7 @@ final class SettingsRowControls {
 		int extra = SettingsContentRows.addRowText(screen, y, label, description, layout.innerX(), layout.labelW(), rowH);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
-		toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
+		toggle.setY(searchControlY(y, rowHeight, toggleH));
 		String meta = screen.currentSearchMetaLine();
 		screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
 		return y + rowHeight + rowGap + screen.searchResultExtraGap();

@@ -255,6 +255,9 @@ final class SettingsSearchIndex {
 		if (page == null) {
 			return "";
 		}
+		if (page == SettingsScreen.Page.HOPLITE) {
+			return "Hoplite";
+		}
 		SettingsScreen.Page sidebarPage = SettingsNavigationModel.sidebarOf(page);
 		String groupLabel = SettingsNavigationModel.sidebarLabelFor(sidebarPage);
 		String pageLabel = page.label;

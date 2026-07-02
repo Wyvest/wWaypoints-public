@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.UiScale;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -14,12 +15,12 @@ final class SettingsGeneralPage {
 	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
 		int y = SettingsContentRows.addHeader(screen, startY, "General");
 		ModConfig cfg = WaypointsClient.getConfig();
-		y += 6;
+		y = SettingsContentRows.addSectionSpacer(screen, y, 6);
 		y = addZoomWithFovRow(screen, y, btnH, rowGap, cfg);
 		y = addDeathWaypointsRow(screen, y, btnH, rowGap, cfg);
-		y += 6;
+		y = SettingsContentRows.addSectionSpacer(screen, y, 6);
 		y = addSortOrderRow(screen, y, btnH, rowGap, cfg);
-		y += 10;
+		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 		addGeneralUiRows(screen, y, btnH, rowGap, cfg);
 	}
 
@@ -74,17 +75,21 @@ final class SettingsGeneralPage {
 
 	private static int addGeneralUiRows(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
 		y = SettingsContentRows.addHeader(screen, y, "UI");
-		int selectedScale = net.minecraft.util.Mth.clamp(Math.round(cfg.waypointMenuGuiScale), 1, 3);
-		UiDropdown<Integer> menuScale = new UiDropdown<>(
+		float selectedScale = UiScale.normalizeMenuReferenceScale(cfg.waypointMenuGuiScale);
+		UiDropdown<Float> menuScale = new UiDropdown<>(
 			0,
 			0,
 			10,
 			btnH,
-			List.of(1, 2, 3),
+			List.of(
+				UiScale.MENU_SCALE_SMALL,
+				UiScale.MENU_SCALE_MEDIUM,
+				UiScale.MENU_SCALE_LARGE
+			),
 			selectedScale,
-			v -> v != null && v == 1 ? "Small" : v != null && v == 3 ? "Large" : "Medium",
+			UiScale::menuReferenceScaleLabel,
 			v -> {
-				SettingsScaleAnimation.applyUiScaleChangeAnimated(screen, cfg, v != null ? v : 2);
+				SettingsScaleAnimation.applyUiScaleChangeAnimated(screen, cfg, v != null ? v : UiScale.MENU_SCALE_MEDIUM);
 			}
 		);
 		y = SettingsContentRows.addSettingRow(screen, 
@@ -92,10 +97,10 @@ final class SettingsGeneralPage {
 			btnH,
 			rowGap,
 			"UI Scale",
-			"Pixel-snapped menu size. Medium is the default.",
+			"Menu size. The middle option adapts for lower resolutions.",
 			menuScale
 		);
-		y += 6;
+		y = SettingsContentRows.addSectionSpacer(screen, y, 6);
 		AbstractSliderButton darkness = new PercentSlider(0, 0, 10, btnH, () -> cfg.menuBackgroundDarknessPercent, v -> {
 			cfg.menuBackgroundDarknessPercent = UiConfigValues.percent(v);
 			WaypointsClient.saveConfig();

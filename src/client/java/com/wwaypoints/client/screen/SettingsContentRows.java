@@ -68,6 +68,10 @@ final class SettingsContentRows {
 		return y + 16;
 	}
 
+	static int addSectionSpacer(SettingsScreen screen, int y, int gap) {
+		return screen != null && screen.searchFilterMode ? y : y + Math.max(0, gap);
+	}
+
 	static int controlWidthForRows(SettingsScreen screen) {
 		return SettingsContentLayout.controlWidthForRows(screen.panelWidth);
 	}

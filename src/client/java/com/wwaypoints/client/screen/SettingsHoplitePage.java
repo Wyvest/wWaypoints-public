@@ -26,7 +26,7 @@ final class SettingsHoplitePage {
 						WaypointsClient.saveConfig();
 					}, true, "Configure", () -> screen.openSpecialLabelStylist(HopliteAppearanceScreen.Kind.SUPPLY_DROP)
 				);
-				y += 10;
+				y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 				y = SettingsContentRows.addHeader(screen, y, "Auto pick");
 				SettingsContentRows.addToggleRowWithButton(screen, 
 					y, btnH, rowGap, "Create waypoints", "Creates a waypoint when you auto-pick an item.", () -> cfg.hopliteAutoPickCreatesWaypoint, v -> {

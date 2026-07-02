@@ -124,7 +124,7 @@ final class SettingsDefaultsPage {
 					screen.refreshPage();
 				}
 			);
-			y += 10;
+			y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 			y = SettingsContentRows.addHeader(screen, y, "Properties");
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Display mode", "How new items render in-world.", displayMode);
 			if (kind == DefaultsKind.CLUMP && cfg != null) {
@@ -199,7 +199,7 @@ final class SettingsDefaultsPage {
 	}
 
 	private static int addItemDefaultsLabelRows(SettingsScreen screen, int y, int btnH, int rowGap, DefaultsKind kind, ModConfig cfg, ModConfig.TypeDefaults d, boolean labelEnabled) {
-		y += 10;
+		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 		y = SettingsContentRows.addHeader(screen, y, "Label");
 		Waypoint.LabelType stylistLabelType = cfg != null && cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE
 			? cfg.defaultLabelType
@@ -294,7 +294,7 @@ final class SettingsDefaultsPage {
 	}
 
 	private static int addItemDefaultsBlockRows(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg, ModConfig.TypeDefaults d, boolean blockEnabled) {
-		y += 10;
+		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 		y = SettingsContentRows.addHeader(screen, y, "Block");
 		y = SettingsContentRows.addToggleRow(screen, 
 			y,
@@ -383,7 +383,7 @@ final class SettingsDefaultsPage {
 			);
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Label type", null, labelType);
 		}
-		y += 10;
+		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 		y = SettingsContentRows.addHeader(screen, y, "Properties");
 		if (cfg != null) {
 			AbstractSliderButton groupCollapseDistanceSlider = new RangedFloatSlider(0, 0, 10, btnH, () -> cfg.groupCollapseDistance, v -> {

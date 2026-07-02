@@ -25,7 +25,7 @@ final class SettingsImportPage {
 
 		if (showSettings) {
 			if (showWaypoints) {
-				y += 10;
+				y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 			}
 
 			y = SettingsContentRows.addHeader(screen, y, "Settings");
@@ -33,7 +33,7 @@ final class SettingsImportPage {
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Export settings", "Saves settings, defaults, pinned icons, and Waypoint Presets to a .wsettings file.", exportSettings);
 			UiButton importSettings = new UiButton(0, 0, 10, btnH, Component.literal("Open"), screen::importConfigFromFile);
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import settings", "Loads settings, defaults, pinned icons, and Waypoint Presets from a .wsettings file.", importSettings);
-			y += 6;
+			y = SettingsContentRows.addSectionSpacer(screen, y, 6);
 			y = SettingsContentRows.addHeader(screen, y, "Reset");
 			UiButton resetAllBtn = new UiButton(0, 0, 10, btnH, Component.literal("Reset All"), screen::confirmResetAllSettings);
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Reset All Settings", "Resets all wWaypoints settings to defaults.", resetAllBtn);

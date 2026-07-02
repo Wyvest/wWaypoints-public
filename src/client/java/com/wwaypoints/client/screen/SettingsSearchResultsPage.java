@@ -36,7 +36,11 @@ final class SettingsSearchResultsPage {
 			screen.currentSectionHeader = searchPage.label;
 			int before = screen.currentBuiltContentBottom(startY);
 			SettingsPageRouter.buildRows(screen, y, btnH, rowGap);
-			y = screen.currentBuiltContentBottom(startY);
+			int after = screen.currentBuiltContentBottom(startY);
+			y = after;
+			if (after > before) {
+				y += rowGap + screen.searchResultExtraGap();
+			}
 		}
 
 		screen.searchFilterMode = previousSearchFilterMode;

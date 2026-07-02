@@ -50,9 +50,10 @@ final class SettingsSearchResultsPage {
 		screen.page = previousPage;
 		screen.searchState.clearActiveResultKeys();
 		if (results.isEmpty()) {
-			screen.searchRowTextAllowed = true;
-			SettingsContentRows.addRowText(screen, y, "No matches", "Try a narrower or different query.", screen.panelLeft() + 20, screen.panelWidth() - 40, btnH);
-			screen.searchRowTextAllowed = false;
+			String description = normalizedQuery != null && !normalizedQuery.isBlank()
+				? "No settings match \"" + normalizedQuery + "\""
+				: "Type a setting name or action.";
+			screen.rowTexts.add(new RowText(y + 14, "No results found", description, null, 0, screen.panelLeft() + 20, screen.panelWidth() - 40, 0xFFEAEAEA, 0xFFBFC7D0, null));
 		}
 	}
 

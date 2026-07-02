@@ -12,8 +12,9 @@ final class SettingsSearchBoxFactory {
 	static EditBox create(Font font, int panelLeft, int panelTop, int panelWidth, String query, Consumer<String> responder) {
 		int searchW = Math.min(520, Math.max(260, Math.round(panelWidth * 0.62F)));
 		int searchX = panelLeft + 14;
-		EditBox searchBox = new OffsetEditBox(font, searchX + 4, panelTop + 2, searchW - 8, 16, Component.literal("Settings search"), 1)
-			.withUiChrome();
+		EditBox searchBox = new OffsetEditBox(font, searchX + 8, panelTop + 2, searchW - 34, 16, Component.literal("Settings search"), 1)
+			.withUiChrome(8, 26)
+			.withClearButton();
 		searchBox.setMaxLength(80);
 		searchBox.setValue(query != null ? query : "");
 		searchBox.setHint(Component.literal("Search settings..."));

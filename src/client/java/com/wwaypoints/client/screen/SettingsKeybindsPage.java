@@ -55,7 +55,7 @@ final class SettingsKeybindsPage {
 			return y;
 		}
 		y = screen.flushSearchHeaders(y);
-		int pad = screen.searchFilterMode ? 20 : 14;
+		int pad = screen.searchFilterMode ? 40 : 14;
 		int innerX = screen.panelLeft() + pad;
 		int innerW = Math.max(1, screen.panelWidth() - pad * 2);
 		screen.searchRowTextAllowed = true;
@@ -67,7 +67,7 @@ final class SettingsKeybindsPage {
 		screen.addSettingsWidget(cycleEditor);
 		if (screen.searchFilterMode) {
 			String meta = screen.currentSearchMetaLine();
-			screen.addSearchJumpTarget(meta, label, innerX, y, innerW, rowH);
+			screen.addSearchJumpTarget(meta, label, innerX, y, innerW, cycleEditor.getY() + cycleEditor.getHeight() - y);
 		} else if (screen.matchesJumpHighlight(label)) {
 			screen.setJumpHighlightBounds(innerX - 6, y - 3, innerW + 12, cycleEditor.getY() + cycleEditor.getHeight() - y + 6);
 		}

@@ -83,6 +83,10 @@ final class SettingsRowTextModel {
 			String meta = currentSearchMetaLine.get();
 			Component descForHeight = descriptionComponent != null ? descriptionComponent : (description != null ? Component.literal(description) : null);
 			int extra = SettingsRowTextRenderer.extraHeight(font, meta, descForHeight, width, rowH);
+			if (searchFilterMode) {
+				int minHeight = meta != null && !meta.isBlank() ? 48 : 34;
+				extra = Math.max(extra, Math.max(0, minHeight - rowH));
+			}
 			rows.add(new RowText(y, label, description, labelComponent, descriptionComponent, meta, rowH + extra, x, width, labelColor, descColor, action));
 			return extra;
 		}

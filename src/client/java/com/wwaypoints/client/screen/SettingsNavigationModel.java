@@ -184,6 +184,26 @@ final class SettingsNavigationModel {
 		};
 	}
 
+	static Identifier sidebarIconForSearchMeta(String meta) {
+		if (meta == null || meta.isBlank()) {
+			return null;
+		}
+		String root = meta;
+		int slash = root.indexOf('/');
+		if (slash >= 0) {
+			root = root.substring(0, slash);
+		}
+		root = root.trim();
+		return switch (root) {
+			case "General" -> NAV_GENERAL_ICON;
+			case "Waypoint Presets", "Defaults" -> NAV_WAYPOINTS_ICON;
+			case "Controls", "Keybinds" -> NAV_CONTROLS_ICON;
+			case "Integrations" -> NAV_INTEGRATIONS_ICON;
+			case "Data" -> NAV_DATA_ICON;
+			default -> null;
+		};
+	}
+
 	static SettingsScreen.Page sidebarOf(SettingsScreen.Page page) {
 		return switch (page) {
 			case WAYPOINTS_LABEL_STYLIST -> SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;

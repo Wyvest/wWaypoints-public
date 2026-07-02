@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.function.Function;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
 final class SettingsRowTextRenderer {
@@ -100,25 +102,33 @@ final class SettingsRowTextRenderer {
 		int w = row.w;
 		if (searchFilterMode && row.boxHeight > 0) {
 			int cardY = yy - 9;
-			int cardH = Math.max(row.boxHeight, h) + 18;
-			UiRenderUtil.fillRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x6A252A31);
-			UiRenderUtil.outlineRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x66FFFFFF);
-			guiGraphics.hLine(resultCardX + 3, resultCardX + resultCardW - 4, cardY + 2, 0x24FFFFFF);
+			int cardH = Math.max(64, Math.max(row.boxHeight, h) + 18);
+			UiRenderUtil.fillRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x7621262D);
+			UiRenderUtil.outlineRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x55A8B2C0);
+			guiGraphics.hLine(resultCardX + 3, resultCardX + resultCardW - 4, cardY + 2, 0x1FFFFFFF);
+			Identifier icon = SettingsNavigationModel.sidebarIconForSearchMeta(row.meta);
+			if (icon != null) {
+				int iconX = x;
+				int iconY = cardY + Math.max(0, (cardH - 16) / 2);
+				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, 0xFFB8C6D8);
+				x += 34;
+				w = Math.max(1, w - 34);
+			}
 		}
 		for (int i = 0; i < metaLines.size(); i++) {
-			guiGraphics.drawString(font, metaLines.get(i), x, cursorY + i * 10, -4208688, false);
+			guiGraphics.drawString(font, metaLines.get(i), x, cursorY + i * 10, searchFilterMode ? 0xFF4FA4FF : -4208688, false);
 		}
 		String label = fit(font, row.label != null ? row.label : "", w, "...");
 		SettingsSearchJumpTarget jumpTarget = searchFilterMode && jumpTargetForRow != null ? jumpTargetForRow.apply(row) : null;
 		Component labelComponent = row.labelComponent != null && font.width(row.labelComponent) <= w ? row.labelComponent : Component.literal(label);
-		int labelColor = jumpTarget != null ? -1381654 : row.labelColor;
+		int labelColor = searchFilterMode && row.boxHeight > 0 ? 0xFFFFFFFF : (jumpTarget != null ? -1381654 : row.labelColor);
 		guiGraphics.drawString(font, labelComponent, x, labelY, labelColor, false);
 		if (row.description != null && !row.description.isBlank()) {
 			Component description = row.descriptionComponent != null ? row.descriptionComponent : Component.literal(row.description);
 			List<FormattedCharSequence> lines = font.split(description, Math.max(1, w));
 			int ty = yy + descStartOff;
 			for (int i = 0; i < lines.size(); i++) {
-				guiGraphics.drawString(font, lines.get(i), x, ty + i * 10, row.descColor, false);
+				guiGraphics.drawString(font, lines.get(i), x, ty + i * 10, searchFilterMode && row.boxHeight > 0 ? 0xFFB8C0CC : row.descColor, false);
 			}
 		}
 	}

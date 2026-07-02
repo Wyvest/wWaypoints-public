@@ -13,6 +13,9 @@ final class OffsetEditBox extends EditBox {
 	private final int textYOffset;
 	boolean glassyChrome;
 	boolean compactChrome;
+	private boolean clearButton;
+	private int chromePadLeft = 4;
+	private int chromePadRight = 4;
 
 	OffsetEditBox(Font font, int x, int y, int width, int height, Component message, int textYOffset) {
 		super(font, x, y, width, height, message);
@@ -24,16 +27,28 @@ final class OffsetEditBox extends EditBox {
 		return this;
 	}
 
+	OffsetEditBox withUiChrome(int padLeft, int padRight) {
+		this.glassyChrome = true;
+		this.chromePadLeft = Math.max(0, padLeft);
+		this.chromePadRight = Math.max(0, padRight);
+		return this;
+	}
+
 	OffsetEditBox withCompactChrome() {
 		this.compactChrome = true;
 		return this;
 	}
 
+	OffsetEditBox withClearButton() {
+		this.clearButton = true;
+		return this;
+	}
+
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		if (guiGraphics != null && this.glassyChrome) {
-			int x = this.compactChrome ? this.getX() : this.getX() - 4;
+			int x = this.compactChrome ? this.getX() : this.getX() - this.chromePadLeft;
 			int y = this.compactChrome ? this.getY() : this.getY() - 2;
-			int w = this.compactChrome ? this.getWidth() : this.getWidth() + 8;
+			int w = this.compactChrome ? this.getWidth() : this.getWidth() + this.chromePadLeft + this.chromePadRight;
 			int h = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
 			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() ? 0x70101010 : 0x58101010);
 			guiGraphics.renderOutline(x, y, w, h, this.isFocused() ? -11756801 : 822083583);
@@ -48,5 +63,38 @@ final class OffsetEditBox extends EditBox {
 		} else {
 			super.renderWidget(guiGraphics, mouseX, mouseY, delta);
 		}
+		if (guiGraphics != null && this.clearButton && !this.getValue().isEmpty()) {
+			int cx = clearButtonX();
+			int cy = clearButtonY();
+			int color = mouseX >= cx - 5 && mouseX <= cx + 6 && mouseY >= cy - 5 && mouseY <= cy + 6 ? 0xFFEAEAEA : 0xFF9EA8B5;
+			guiGraphics.drawString(Minecraft.getInstance().font, Component.literal("x"), cx - 2, cy - 4, color, false);
+		}
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (event != null && this.clearButton && !this.getValue().isEmpty() && event.button() == 0 && overClearButton(event.x(), event.y())) {
+			this.setValue("");
+			this.setFocused(true);
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	private boolean overClearButton(double mouseX, double mouseY) {
+		int cx = clearButtonX();
+		int cy = clearButtonY();
+		return mouseX >= cx - 6 && mouseX <= cx + 7 && mouseY >= cy - 6 && mouseY <= cy + 7;
+	}
+
+	private int clearButtonX() {
+		int chromeRight = this.compactChrome ? this.getX() + this.getWidth() : this.getX() + this.getWidth() + this.chromePadRight;
+		return chromeRight - 10;
+	}
+
+	private int clearButtonY() {
+		int chromeTop = this.compactChrome ? this.getY() : this.getY() - 2;
+		int chromeH = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
+		return chromeTop + chromeH / 2;
 	}
 }

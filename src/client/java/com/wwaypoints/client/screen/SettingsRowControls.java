@@ -73,7 +73,7 @@ final class SettingsRowControls {
 				control.setY(y + Math.max(0, (rowHeight - controlH) / 2));
 			}
 			String meta = screen.currentSearchMetaLine();
-			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowH);
+			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
 		} else if (screen.matchesJumpHighlight(label)) {
 			screen.setJumpHighlightBounds(
 				layout.innerX() - 6,
@@ -177,7 +177,7 @@ final class SettingsRowControls {
 		if (screen.searchFilterMode) {
 			toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
 			String meta = screen.currentSearchMetaLine();
-			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowH);
+			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
 		} else if (screen.matchesJumpHighlight(label)) {
 			screen.setJumpHighlightBounds(
 				layout.innerX() - 6,
@@ -248,7 +248,7 @@ final class SettingsRowControls {
 			toggle.setY(centeredY + (rowH - toggleH) / 2);
 			btn.setY(centeredY);
 			String meta = screen.currentSearchMetaLine();
-			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowH);
+			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
 		} else if (screen.matchesJumpHighlight(label)) {
 			screen.setJumpHighlightBounds(
 				layout.innerX() - 6,
@@ -307,7 +307,7 @@ final class SettingsRowControls {
 			toggle.setY(centeredY + (rowH - toggleH) / 2);
 			btn.setY(centeredY);
 			String meta = screen.currentSearchMetaLine();
-			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowH);
+			screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
 		} else if (screen.matchesJumpHighlight(label)) {
 			screen.setJumpHighlightBounds(
 				layout.innerX() - 6,
@@ -345,7 +345,7 @@ final class SettingsRowControls {
 		int rowHeight = rowH + extra;
 		toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
 		String meta = screen.currentSearchMetaLine();
-		screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowH);
+		screen.addSearchJumpTarget(meta, label, layout.innerX(), y, layout.labelW(), rowHeight);
 		return y + rowHeight + rowGap + screen.searchResultExtraGap();
 	}
 }

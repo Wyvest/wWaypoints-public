@@ -206,7 +206,7 @@ final class SettingsContentLayout {
 		int controlWidth,
 		boolean allowStack
 	) {
-		int pad = searchFilterMode ? 38 : 14;
+		int pad = searchFilterMode ? 40 : 14;
 		int innerX = panelLeft + pad;
 		int innerW = Math.max(1, panelWidth - pad * 2);
 		int gap = searchFilterMode ? 18 : 12;

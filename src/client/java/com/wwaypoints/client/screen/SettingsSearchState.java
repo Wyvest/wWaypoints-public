@@ -11,6 +11,7 @@ final class SettingsSearchState {
 	private final List<SettingsSearchJumpTarget> jumpTargets = new ArrayList<>();
 	private final LinkedHashSet<String> activeResultKeys = new LinkedHashSet<>();
 	private String query = "";
+	private SettingsSearchScope scope = SettingsSearchScope.ALL;
 	private int savedContentScrollBeforeSearch;
 	private List<SettingsSearchResult> cachedResults = List.of();
 
@@ -20,6 +21,20 @@ final class SettingsSearchState {
 
 	String query() {
 		return query;
+	}
+
+	SettingsSearchScope scope() {
+		return scope;
+	}
+
+	void setScope(SettingsSearchScope scope) {
+		SettingsSearchScope next = scope != null ? scope : SettingsSearchScope.ALL;
+		if (this.scope != next) {
+			this.scope = next;
+			this.cachedResults = List.of();
+			this.jumpTargets.clear();
+			this.activeResultKeys.clear();
+		}
 	}
 
 	QueryChange updateQuery(String nextQuery, int contentScroll) {
@@ -72,7 +87,7 @@ final class SettingsSearchState {
 	}
 
 	List<SettingsSearchResult> currentResults() {
-		cachedResults = SettingsSearchIndex.results(entries, query);
+		cachedResults = SettingsSearchIndex.results(entries, query, scope);
 		return cachedResults;
 	}
 

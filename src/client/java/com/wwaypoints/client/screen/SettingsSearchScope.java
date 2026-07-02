@@ -1,0 +1,38 @@
+package com.wwaypoints.client.screen;
+
+import java.util.List;
+
+enum SettingsSearchScope {
+	ALL("All Settings", null),
+	GENERAL("General", SettingsScreen.Page.GENERAL),
+	WAYPOINT_PRESETS("Waypoint Presets", SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST),
+	CONTROLS("Controls", SettingsScreen.Page.KEYBINDS),
+	INTEGRATIONS("Integrations", SettingsScreen.Page.HOPLITE),
+	DATA("Data", SettingsScreen.Page.IMPORT);
+
+	private static final List<SettingsSearchScope> VALUES = List.of(values());
+
+	private final String label;
+	private final SettingsScreen.Page sidebarPage;
+
+	SettingsSearchScope(String label, SettingsScreen.Page sidebarPage) {
+		this.label = label;
+		this.sidebarPage = sidebarPage;
+	}
+
+	static List<SettingsSearchScope> valuesList() {
+		return VALUES;
+	}
+
+	String label() {
+		return label;
+	}
+
+	boolean includes(SettingsSearchEntry entry) {
+		if (this == ALL) {
+			return true;
+		}
+		SettingsScreen.Page page = entry != null ? entry.page() : null;
+		return page != null && SettingsNavigationModel.sidebarOf(page) == sidebarPage;
+	}
+}

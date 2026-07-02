@@ -1,6 +1,5 @@
 package com.wwaypoints.client.screen;
 
-import java.util.List;
 import net.minecraft.network.chat.Component;
 
 final class SettingsSearchResultsPage {
@@ -38,9 +37,6 @@ final class SettingsSearchResultsPage {
 			int before = screen.currentBuiltContentBottom(startY);
 			SettingsPageRouter.buildRows(screen, y, btnH, rowGap);
 			y = screen.currentBuiltContentBottom(startY);
-			if (y > before) {
-				y += 4;
-			}
 		}
 
 		screen.searchFilterMode = previousSearchFilterMode;
@@ -74,30 +70,25 @@ final class SettingsSearchResultsPage {
 
 	private static void addActiveSearchTopControls(SettingsScreen screen, int rowH) {
 		int clearW = 86;
-		int scopeW = 178;
+		int scopeW = 194;
 		int gap = 10;
 		int topY = screen.panelTop + 2;
 		int maxRight = screen.panelRight() - 112;
 		int clearX = maxRight - clearW;
 		int scopeX = clearX - gap - scopeW;
-		int searchRight = screen.settingsSearchBox != null
-			? screen.settingsSearchBox.getX() + screen.settingsSearchBox.getWidth() + 30
-			: screen.panelLeft() + 14;
-		if (scopeX < searchRight + gap) {
-			topY = screen.contentTop + 2;
-			maxRight = screen.panelRight() - 20;
-			clearX = maxRight - clearW;
-			scopeX = clearX - gap - scopeW;
-		}
-		UiDropdown<String> scope = new UiDropdown<>(
+		UiDropdown<SettingsSearchScope> scope = new UiDropdown<>(
 			scopeX,
 			topY,
 			scopeW,
 			rowH,
-			List.of("All Settings"),
-			"All Settings",
-			value -> "Search in: " + value,
-			value -> {}
+			SettingsSearchScope.valuesList(),
+			screen.searchState.scope(),
+			value -> "Search in: " + (value != null ? value.label() : SettingsSearchScope.ALL.label()),
+			value -> {
+				screen.searchState.setScope(value);
+				screen.contentScroll = 0;
+				screen.init();
+			}
 		);
 		screen.addSettingsWidget(scope);
 		screen.fixedWidgets.add(scope);

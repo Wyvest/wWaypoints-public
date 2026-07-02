@@ -351,6 +351,10 @@ final class SettingsSearchIndex {
 	}
 
 	static List<SettingsSearchResult> results(List<SettingsSearchEntry> entries, String query) {
+		return results(entries, query, SettingsSearchScope.ALL);
+	}
+
+	static List<SettingsSearchResult> results(List<SettingsSearchEntry> entries, String query, SettingsSearchScope scope) {
 		String normalizedQuery = SettingsSearchUtil.normalizeText(query);
 		if (normalizedQuery.isEmpty()) {
 			return List.of();
@@ -359,6 +363,9 @@ final class SettingsSearchIndex {
 		String[] tokens = normalizedQuery.split("\\s+");
 		List<SettingsSearchResult> results = new ArrayList<>();
 		for (SettingsSearchEntry entry : entries) {
+			if (scope != null && !scope.includes(entry)) {
+				continue;
+			}
 			int score = score(entry, normalizedQuery, tokens);
 			if (score > Integer.MIN_VALUE) {
 				results.add(new SettingsSearchResult(entry, score));

@@ -218,6 +218,30 @@ class SettingsSearchUtilTest {
 		assertEquals(SettingsSearchAction.OPEN_LABEL_STYLIST, plan.actionResults().get(0).entry().action());
 	}
 
+	@Test
+	void searchResultsRespectSidebarScope() {
+		List<SettingsSearchEntry> entries = List.of(
+			productionEntry(SettingsScreen.Page.GENERAL, "General", "Death waypoints", "Create a temporary waypoint at your death location.", 0),
+			productionEntry(SettingsScreen.Page.KEYBINDS, "Extras", "Toggle Sneak Keybind", "Open Toggle Sneak options.", 1, SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS),
+			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Show hidden potion effects (HUD)", "When ON, effects with hideParticles=true still show on the HUD.", 2),
+			productionEntry(SettingsScreen.Page.IMPORT, "Waypoints", "Export waypoints", "Save waypoint data to a file.", 3),
+			productionEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Shape", "Colored Fill", "Use the waypoint color for this element's fill.", 4, SettingsSearchAction.OPEN_LABEL_STYLIST)
+		);
+
+		assertEquals(
+			List.of("Death waypoints"),
+			SettingsSearchIndex.results(entries, "de", SettingsSearchScope.GENERAL).stream().map(r -> r.entry().label()).toList()
+		);
+		assertEquals(
+			List.of("Show hidden potion effects (HUD)"),
+			SettingsSearchIndex.results(entries, "show", SettingsSearchScope.INTEGRATIONS).stream().map(r -> r.entry().label()).toList()
+		);
+		assertEquals(
+			List.of("Colored Fill"),
+			SettingsSearchIndex.results(entries, "color", SettingsSearchScope.WAYPOINT_PRESETS).stream().map(r -> r.entry().label()).toList()
+		);
+	}
+
 	private static SettingsSearchEntry productionEntry(
 		SettingsScreen.Page page,
 		String section,

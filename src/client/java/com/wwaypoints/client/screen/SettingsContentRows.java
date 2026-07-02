@@ -20,6 +20,34 @@ final class SettingsContentRows {
 		SettingsContentLayout.setWidgetActive(widget, active, screen.contentBaseActive);
 	}
 
+	static void bindContentWidgetActive(SettingsScreen screen, AbstractWidget widget, BooleanSupplier activeSupplier) {
+		if (screen == null || widget == null || activeSupplier == null) {
+			return;
+		}
+		screen.dynamicActiveBindings.add(new DynamicActiveBinding(widget, activeSupplier));
+		boolean active = activeSupplier.getAsBoolean();
+		widget.active = widget.visible && active;
+		if (screen.contentBaseActive.containsKey(widget)) {
+			screen.contentBaseActive.put(widget, active);
+		}
+	}
+
+	static void updateDynamicContentActive(SettingsScreen screen) {
+		if (screen == null || screen.dynamicActiveBindings.isEmpty()) {
+			return;
+		}
+		for (DynamicActiveBinding binding : screen.dynamicActiveBindings) {
+			if (binding == null || binding.widget == null) {
+				continue;
+			}
+			boolean active = binding.active();
+			if (screen.contentBaseActive.containsKey(binding.widget)) {
+				screen.contentBaseActive.put(binding.widget, active);
+			}
+			binding.widget.active = binding.widget.visible && active;
+		}
+	}
+
 	static void recomputeContentScrollBounds(SettingsScreen screen) {
 		screen.contentMaxScroll = SettingsContentLayout.contentMaxScroll(
 			screen.contentBaseY, screen.rowTexts, screen.headers, screen.contentTop, screen.contentBottom, row -> row.boxHeight
@@ -124,6 +152,20 @@ final class SettingsContentRows {
 		return SettingsRowControls.addToggleRow(screen, y, rowH, rowGap, label, description, getter, setter, enabled);
 	}
 
+	static int addToggleRow(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		BooleanSupplier getter,
+		Consumer<Boolean> setter,
+		BooleanSupplier enabledSupplier
+	) {
+		return SettingsRowControls.addToggleRow(screen, y, rowH, rowGap, label, description, getter, setter, enabledSupplier);
+	}
+
 	static int addToggleRowWithButton(
 		SettingsScreen screen,
 		int y,
@@ -138,6 +180,22 @@ final class SettingsContentRows {
 		Runnable buttonAction
 	) {
 		return SettingsRowControls.addToggleRowWithButton(screen, y, rowH, rowGap, label, description, getter, setter, enabled, buttonLabel, buttonAction);
+	}
+
+	static int addToggleRowWithButton(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		BooleanSupplier getter,
+		Consumer<Boolean> setter,
+		BooleanSupplier enabledSupplier,
+		String buttonLabel,
+		Runnable buttonAction
+	) {
+		return SettingsRowControls.addToggleRowWithButton(screen, y, rowH, rowGap, label, description, getter, setter, enabledSupplier, buttonLabel, buttonAction);
 	}
 
 	static int addToggleRowWithKeybindButton(
@@ -159,6 +217,22 @@ final class SettingsContentRows {
 	}
 
 	static int addRowText(SettingsScreen screen, int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH, Runnable action) {
+		return addRowText(screen, y, label, description, x, w, labelColor, descColor, rowH, action, null);
+	}
+
+	static int addRowText(
+		SettingsScreen screen,
+		int y,
+		String label,
+		String description,
+		int x,
+		int w,
+		int labelColor,
+		int descColor,
+		int rowH,
+		Runnable action,
+		BooleanSupplier enabledSupplier
+	) {
 		return SettingsRowTextModel.add(
 			screen.rowTexts,
 			screen.screenFont(),
@@ -174,7 +248,8 @@ final class SettingsContentRows {
 			labelColor,
 			descColor,
 			rowH,
-			action
+			action,
+			enabledSupplier
 		);
 	}
 

@@ -16,21 +16,19 @@ final class SettingsHoplitePage {
 				y, btnH, rowGap, "Enable Hoplite features", "Master switch for Hoplite-related waypoints and tagging.", () -> cfg.hopliteEnabled, v -> {
 					cfg.hopliteEnabled = v;
 					WaypointsClient.saveConfig();
-					screen.scheduleDeferredRefresh();
 				}, true
 			);
-			boolean hopliteEnabled = cfg.hopliteEnabled;
 			y = SettingsContentRows.addToggleRowWithButton(screen,
 				y, btnH, rowGap, "Auto supply drop waypoints", "Automatically creates supply drop waypoints.", () -> cfg.hopliteAutoSupplyDropWaypoints, v -> {
 					cfg.hopliteAutoSupplyDropWaypoints = v;
 					WaypointsClient.saveConfig();
-				}, hopliteEnabled, "Configure", () -> screen.openSpecialLabelStylist(HopliteAppearanceScreen.Kind.SUPPLY_DROP)
+				}, () -> cfg.hopliteEnabled, "Configure", () -> screen.openSpecialLabelStylist(HopliteAppearanceScreen.Kind.SUPPLY_DROP)
 			);
 			SettingsContentRows.addToggleRowWithButton(screen,
 				y, btnH, rowGap, "Auto pick waypoint", "Creates a waypoint when you auto-pick an item.", () -> cfg.hopliteAutoPickCreatesWaypoint, v -> {
 					cfg.hopliteAutoPickCreatesWaypoint = v;
 					WaypointsClient.saveConfig();
-				}, hopliteEnabled, "Configure", () -> screen.openSpecialLabelStylist(HopliteAppearanceScreen.Kind.AUTO_PICK)
+				}, () -> cfg.hopliteEnabled, "Configure", () -> screen.openSpecialLabelStylist(HopliteAppearanceScreen.Kind.AUTO_PICK)
 			);
 		}
 	}

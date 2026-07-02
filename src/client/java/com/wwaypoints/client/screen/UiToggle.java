@@ -55,11 +55,11 @@ public final class UiToggle extends AbstractWidget {
 		}
 
 		int trackOff = active ? UiTheme.CONTROL_BG : UiTheme.CONTROL_BG_DISABLED;
-		int trackOn = 0xCC4C9AFF;
+		int trackOn = active ? 0xCC4C9AFF : 0x805D7188;
 		int track = lerpArgb(trackOff, trackOn, anim);
 
 		int border = isHovered && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
-		int knob = on ? 0xFFEAF4FF : 0xFFE6E6E6;
+		int knob = active ? (on ? 0xFFEAF4FF : 0xFFE6E6E6) : 0xFF9AA6B2;
 
 		guiGraphics.fill(x, y, x + w, y + h, track);
 		guiGraphics.renderOutline(x, y, w, h, border);

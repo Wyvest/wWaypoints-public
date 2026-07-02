@@ -108,7 +108,7 @@ final class SettingsRowTextRenderer {
 	) {
 		int x = row.x;
 		int w = row.w;
-		boolean disabledRow = row.labelColor == UiTheme.TEXT_SUBTLE;
+		boolean disabledRow = !row.enabled() || row.labelColor == UiTheme.TEXT_SUBTLE;
 		if (searchFilterMode && row.boxHeight > 0) {
 			int cardY = yy - searchCardTopInset();
 			int cardH = Math.max(64, Math.max(row.boxHeight, h));

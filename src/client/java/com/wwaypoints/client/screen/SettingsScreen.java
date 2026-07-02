@@ -74,11 +74,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    static final float COMPOSER_LABEL_HEIGHT_MAX_BLOCKS = 3.0F;
    static final float COMPOSER_DEFAULT_LABEL_HEIGHT_BLOCKS = 2.5F;
    static final float COMPOSER_LABEL_HEIGHT_PIXELS_PER_BLOCK = 32.0F;
-   private static final int ACCENT = -11756801;
-   private static final int ACCENT_DIM = -2142463233;
-   private static final int TEXT_MUTED = -4208688;
-   private static final int TEXT_SUBTLE = -7364429;
-   private static final long TOGGLE_REFRESH_DELAY_MS = 140L;
    private static final int TAB_STRIP_HEIGHT = 24;
    private static final int TAB_STRIP_GAP = 4;
    final Screen parent;
@@ -101,6 +96,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    int pillPressHoverIdx = -1;
    long pillLastTickMs = 0L;
    final List<ContentCard> contentCards = new ArrayList<>();
+   final List<DynamicActiveBinding> dynamicActiveBindings = new ArrayList<>();
    int importSubTab = 0;
    final Map<KeyMapping, UiButton> keybindButtons = new IdentityHashMap<>();
    final SettingsSearchState searchState = new SettingsSearchState();
@@ -700,6 +696,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.keybindButtons.clear();
       this.contentBaseY.clear();
       this.contentBaseActive.clear();
+      this.dynamicActiveBindings.clear();
       this.sidebarRows.clear();
       this.tabStripRows.clear();
       this.secondaryTabStripRows.clear();

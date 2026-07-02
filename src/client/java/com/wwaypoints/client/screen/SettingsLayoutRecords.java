@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import java.util.function.BooleanSupplier;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
 final class ComposerDisclosureClip {
@@ -63,9 +65,10 @@ final class RowText {
 	final int labelColor;
 	final int descColor;
 	final Runnable action;
+	final BooleanSupplier enabledSupplier;
 
 	RowText(int y, String label, String description, String meta, int boxHeight, int x, int w, int labelColor, int descColor, Runnable action) {
-		this(y, label, description, null, null, meta, boxHeight, x, w, labelColor, descColor, action);
+		this(y, label, description, null, null, meta, boxHeight, x, w, labelColor, descColor, action, null);
 	}
 
 	RowText(
@@ -82,6 +85,24 @@ final class RowText {
 		int descColor,
 		Runnable action
 	) {
+		this(y, label, description, labelComponent, descriptionComponent, meta, boxHeight, x, w, labelColor, descColor, action, null);
+	}
+
+	RowText(
+		int y,
+		String label,
+		String description,
+		Component labelComponent,
+		Component descriptionComponent,
+		String meta,
+		int boxHeight,
+		int x,
+		int w,
+		int labelColor,
+		int descColor,
+		Runnable action,
+		BooleanSupplier enabledSupplier
+	) {
 		this.y = y;
 		this.label = label;
 		this.description = description;
@@ -94,5 +115,24 @@ final class RowText {
 		this.labelColor = labelColor;
 		this.descColor = descColor;
 		this.action = action;
+		this.enabledSupplier = enabledSupplier;
+	}
+
+	boolean enabled() {
+		return enabledSupplier == null || enabledSupplier.getAsBoolean();
+	}
+}
+
+final class DynamicActiveBinding {
+	final AbstractWidget widget;
+	final BooleanSupplier activeSupplier;
+
+	DynamicActiveBinding(AbstractWidget widget, BooleanSupplier activeSupplier) {
+		this.widget = widget;
+		this.activeSupplier = activeSupplier;
+	}
+
+	boolean active() {
+		return activeSupplier == null || activeSupplier.getAsBoolean();
 	}
 }

@@ -43,6 +43,7 @@ final class SettingsInitCoordinator {
 		screen.keybindButtons.clear();
 		screen.contentBaseY.clear();
 		screen.contentBaseActive.clear();
+		screen.dynamicActiveBindings.clear();
 		screen.sidebarRows.clear();
 		screen.tabStripRows.clear();
 		screen.secondaryTabStripRows.clear();

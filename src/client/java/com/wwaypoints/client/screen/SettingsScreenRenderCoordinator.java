@@ -88,6 +88,7 @@ final class SettingsScreenRenderCoordinator {
 		int panelX1 = screen.panelRight + 6;
 		renderSettingsShell(screen, guiGraphics, sidebarX0, sidebarX1, panelX0, panelX1);
 		SettingsNavigationRenderCoordinator.renderSettingsNavigation(screen, guiGraphics, mx, my);
+		SettingsContentRows.updateDynamicContentActive(screen);
 
 		for (GuiEventListener child : screen.children()) {
 			if (!(child instanceof AbstractWidget w && (screen.contentBaseY.containsKey(w) || screen.composerPropsScrollWidgets.contains(w))) && child instanceof Renderable r) {

@@ -22,6 +22,14 @@ final class SettingsRowControls {
 		return enabled ? UiTheme.TEXT_MUTED : 0xFF687486;
 	}
 
+	private static BooleanSupplier enabledSupplier(boolean enabled) {
+		return () -> enabled;
+	}
+
+	private static boolean enabledNow(BooleanSupplier enabledSupplier) {
+		return enabledSupplier == null || enabledSupplier.getAsBoolean();
+	}
+
 	static int addSettingRow(
 		SettingsScreen screen,
 		int y,
@@ -164,10 +172,25 @@ final class SettingsRowControls {
 		Consumer<Boolean> setter,
 		boolean enabled
 	) {
+		return addToggleRow(screen, y, rowH, rowGap, label, description, getter, setter, enabledSupplier(enabled));
+	}
+
+	static int addToggleRow(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		BooleanSupplier getter,
+		Consumer<Boolean> setter,
+		BooleanSupplier enabledSupplier
+	) {
 		if (!screen.matchesSearchRow(label, description)) {
 			return y;
 		}
 		y = screen.flushSearchHeaders(y);
+		boolean enabled = enabledNow(enabledSupplier);
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
 		int controlW = screen.searchFilterMode ? toggleW : Math.max(toggleW, SettingsContentRows.controlWidthForRows(screen));
@@ -217,10 +240,27 @@ final class SettingsRowControls {
 		String buttonLabel,
 		Runnable buttonAction
 	) {
+		return addToggleRowWithButton(screen, y, rowH, rowGap, label, description, getter, setter, enabledSupplier(enabled), buttonLabel, buttonAction);
+	}
+
+	static int addToggleRowWithButton(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		BooleanSupplier getter,
+		Consumer<Boolean> setter,
+		BooleanSupplier enabledSupplier,
+		String buttonLabel,
+		Runnable buttonAction
+	) {
 		if (!screen.matchesSearchRow(label, description)) {
 			return y;
 		}
 		y = screen.flushSearchHeaders(y);
+		boolean enabled = enabledNow(enabledSupplier);
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
 		int preferredButtonW = screen.searchFilterMode
@@ -241,21 +281,24 @@ final class SettingsRowControls {
 
 			UiButton linkedButton = buttonRef[0];
 			if (linkedButton != null) {
-				boolean linkedActive = enabled && (getter != null ? getter.getAsBoolean() : v);
+				boolean linkedActive = enabledNow(enabledSupplier) && (getter != null ? getter.getAsBoolean() : v);
 				SettingsContentRows.setContentWidgetActive(screen, linkedButton, linkedActive);
 			}
 		});
 		toggle.active = enabled;
 		screen.addSettingsWidget(toggle);
+		SettingsContentRows.bindContentWidgetActive(screen, toggle, enabledSupplier);
 		UiButton btn = new UiButton(
 			buttonX, y, buttonW, rowH, Component.literal(buttonLabel != null ? buttonLabel : "Edit"), buttonAction != null ? buttonAction : () -> {}
 		);
-		btn.active = enabled && getter.getAsBoolean();
+		BooleanSupplier buttonEnabled = () -> enabledNow(enabledSupplier) && (getter == null || getter.getAsBoolean());
+		btn.active = buttonEnabled.getAsBoolean();
 		buttonRef[0] = btn;
 		screen.addSettingsWidget(btn);
+		SettingsContentRows.bindContentWidgetActive(screen, btn, buttonEnabled);
 		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
-			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH
+			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH, null, enabledSupplier
 		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
@@ -289,14 +332,30 @@ final class SettingsRowControls {
 		boolean enabled,
 		KeyMapping mapping
 	) {
+		return addToggleRowWithKeybindButton(screen, y, rowH, rowGap, label, description, getter, setter, enabledSupplier(enabled), mapping);
+	}
+
+	private static int addToggleRowWithKeybindButton(
+		SettingsScreen screen,
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		BooleanSupplier getter,
+		Consumer<Boolean> setter,
+		BooleanSupplier enabledSupplier,
+		KeyMapping mapping
+	) {
 		if (!screen.matchesSearchRow(label, description)) {
 			return y;
 		}
 		y = screen.flushSearchHeaders(y);
+		boolean enabled = enabledNow(enabledSupplier);
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
 		if (screen.searchFilterMode) {
-			return addSearchToggleOnlyRow(screen, y, rowH, rowGap, label, description, getter, setter, enabled, toggleW, toggleH);
+			return addSearchToggleOnlyRow(screen, y, rowH, rowGap, label, description, getter, setter, enabledSupplier, toggleW, toggleH);
 		}
 		int preferredButtonW = 74;
 		int controlW = Math.max(SettingsContentRows.controlWidthForRows(screen), toggleW + 8 + preferredButtonW);
@@ -309,14 +368,16 @@ final class SettingsRowControls {
 		UiToggle toggle = new UiToggle(layout.controlX(), y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
 		toggle.active = enabled;
 		screen.addSettingsWidget(toggle);
+		SettingsContentRows.bindContentWidgetActive(screen, toggle, enabledSupplier);
 		UiButton btn = new UiButton(buttonX, y, buttonW, rowH, SettingsKeybindCaptureController.label(screen, mapping), () -> SettingsKeybindCaptureController.begin(screen, mapping));
 		screen.keybindButtons.put(mapping, btn);
 		btn.active = enabled;
 		screen.addSettingsWidget(btn);
+		SettingsContentRows.bindContentWidgetActive(screen, btn, enabledSupplier);
 		screen.putTip(btn, "Click, then press a key or mouse button to bind it.", "Press Esc while rebinding to clear it to Unbound.");
 		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
-			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH
+			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH, null, enabledSupplier
 		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;
@@ -347,19 +408,21 @@ final class SettingsRowControls {
 		String description,
 		BooleanSupplier getter,
 		Consumer<Boolean> setter,
-		boolean enabled,
+		BooleanSupplier enabledSupplier,
 		int toggleW,
 		int toggleH
 	) {
+		boolean enabled = enabledNow(enabledSupplier);
 		SettingsContentLayout.RowLayout layout = SettingsContentLayout.rowLayout(
 			true, screen.panelLeft(), screen.panelRight(), screen.panelWidth(), toggleW, false
 		);
 		UiToggle toggle = new UiToggle(layout.controlX(), y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
 		toggle.active = enabled;
 		screen.addSettingsWidget(toggle);
+		SettingsContentRows.bindContentWidgetActive(screen, toggle, enabledSupplier);
 		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
-			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH
+			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH, null, enabledSupplier
 		);
 		screen.searchRowTextAllowed = false;
 		int rowHeight = rowH + extra;

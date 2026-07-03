@@ -1,6 +1,8 @@
 package com.wwaypoints.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
 
 final class TemplateListUi {
 	private TemplateListUi() {
@@ -15,6 +17,10 @@ final class TemplateListUi {
 		if (row < 0 || row >= visibleRows) return -1;
 		int idx = scrollRow + row;
 		return idx >= 0 && idx < size ? idx : -1;
+	}
+
+	static void renderEmpty(GuiGraphics g, Font font, String text, int centerX, int centerY) {
+		g.drawCenteredString(font, Component.literal(text != null ? text : "No templates yet"), centerX, centerY - 4, UiTheme.TEXT_SUBTLE);
 	}
 
 	static void renderScrollbar(GuiGraphics g, int size, int visibleRows, int scrollRow, int listX, int listY, int listW, int listH) {

@@ -182,15 +182,17 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    int templatesListH;
    int templatesVisibleRows;
    int templatesRowH;
-   boolean templatesContextMenuOpen;
-   int templatesContextMenuX;
-   int templatesContextMenuY;
-   final List<TemplatesContextAction> templatesContextMenuActions = new ArrayList<>();
-   boolean templatesDragActive;
-   boolean templatesDragMoved;
+   final Map<String, List<AbstractWidget>> templatesRowWidgets = new HashMap<>();
+   final Map<String, Double> templatesAnimatedRows = new HashMap<>();
+   boolean templatesDragActive, templatesDragMoved;
    int templatesDragStartIdx;
-   int templatesDragLastIdx;
-   double templatesDragStartY;
+   int templatesDragTargetIdx = -1;
+   double templatesDragStartY, templatesDragCurrentY;
+   String templatesDraggingName;
+   EditBox templatesRenameBox;
+   String templatesEditingName, templatesLastNameClick;
+   long templatesLastNameClickMs, templatesImportModalOpenedAtMs;
+   boolean templatesImportModalOpen;
    private static final int[] STYLIST_PREVIEW_DISTANCES = new int[]{10, 50, 200, 1000, 10000, 100000};
    final Waypoint stylistPreviewWaypoint = new Waypoint(
       "stylist_preview", BlockPos.ZERO, "wWaypoint", 16777215, "minecraft:grass_block", false, Waypoint.Type.NORMAL
@@ -577,6 +579,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    public void onFilesDrop(List<Path> paths) {
       if (SettingsPageRouter.showingEmbeddedPresetLibrary(this) && this.embeddedPresetLibrary != null) {
          this.embeddedPresetLibrary.onFilesDrop(paths);
+      } else if (this.page == Page.TEMPLATES) {
+         SettingsTemplatesPage.onFilesDrop(this, paths);
       }
    }
 
@@ -1493,5 +1497,4 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.label = label;
       }
    }
-
 }

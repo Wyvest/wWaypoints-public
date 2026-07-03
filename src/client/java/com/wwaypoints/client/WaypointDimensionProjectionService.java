@@ -97,6 +97,7 @@ public final class WaypointDimensionProjectionService {
 		dst.setSourcePresetId(src.getSourcePresetId());
 		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
 		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));
+		dst.setBlockModelShape(src.getBlockModelShape());
 
 		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
 		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
@@ -126,7 +127,7 @@ public final class WaypointDimensionProjectionService {
 				continue;
 			}
 			BlockPos memberPos = projectClumpMemberPosition(sourceOrigin, projectedOrigin, member.pos());
-			projected.putMember(new ClumpData.Member(memberPos, member.name(), member.color(), member.iconId()));
+			projected.putMember(new ClumpData.Member(memberPos, member.name(), member.color(), member.iconId(), member.blockModelShape()));
 		}
 		return projected;
 	}

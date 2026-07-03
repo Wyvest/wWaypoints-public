@@ -143,6 +143,9 @@ final class SettingsScreenRenderCoordinator {
 			SettingsShellRenderer.pageUsesCards(screen.page, screen.isSearchActive())
 		);
 		SettingsScreenChromeRenderer.renderStatus(guiGraphics, screen.screenFont(), screen.statusMessage, screen.statusMessageUntilMs, screen.width, screen.height);
+		if (screen.page == SettingsScreen.Page.TEMPLATES) {
+			SettingsTemplatesPage.renderImportModal(screen, guiGraphics, mx, my);
+		}
 
 		if (!scaleTransitionActive) {
 			SettingsScreenChromeRenderer.renderFocusOutlines(guiGraphics, screen.children(), screen.settingsSearchBox, mx, my);

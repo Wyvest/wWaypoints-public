@@ -7,7 +7,19 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class ClumpData {
-	public record Member(BlockPos pos, String name, int color, String iconId) {}
+	public record Member(BlockPos pos, String name, int color, String iconId, BlockModelShape blockModelShape) {
+		public Member(BlockPos pos, String name, int color, String iconId) {
+			this(pos, name, color, iconId, null);
+		}
+
+		public Member {
+			blockModelShape = BlockModelShape.copy(blockModelShape);
+		}
+
+		public Member withBlockModelShape(BlockModelShape shape) {
+			return new Member(pos, name, color, iconId, shape);
+		}
+	}
 
 	private final String id;
 	private boolean open;
@@ -55,13 +67,13 @@ public final class ClumpData {
 
 	public void setAllColor(int rgb) {
 		for (Member member : membersByPos.values()) {
-			membersByPos.put(member.pos(), new Member(member.pos(), member.name(), rgb, member.iconId()));
+			membersByPos.put(member.pos(), new Member(member.pos(), member.name(), rgb, member.iconId(), member.blockModelShape()));
 		}
 	}
 
 	public void setAllIcon(String iconId) {
 		for (Member member : membersByPos.values()) {
-			membersByPos.put(member.pos(), new Member(member.pos(), member.name(), member.color(), iconId));
+			membersByPos.put(member.pos(), new Member(member.pos(), member.name(), member.color(), iconId, member.blockModelShape()));
 		}
 	}
 }

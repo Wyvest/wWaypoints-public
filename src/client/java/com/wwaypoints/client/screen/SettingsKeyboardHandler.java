@@ -17,7 +17,13 @@ final class SettingsKeyboardHandler {
 		if (SettingsPageRouter.showingEmbeddedPresetLibrary(screen) && screen.embeddedPresetLibrary != null && screen.embeddedPresetLibrary.keyPressed(event)) {
 			return true;
 		}
+		if (SettingsTemplatesPage.handleImportModalKey(screen, event)) {
+			return true;
+		}
 		if (handleComposerPresetRenameKey(screen, event)) {
+			return true;
+		}
+		if (SettingsTemplatesPage.handleInlineRenameKey(screen, event)) {
 			return true;
 		}
 		if (SettingsKeybindCaptureController.active(screen)) {
@@ -33,6 +39,9 @@ final class SettingsKeyboardHandler {
 			return true;
 		}
 		if (SettingsComposerKeyboardHandler.handleComposerShortcutKey(screen, event)) {
+			return true;
+		}
+		if (handleConfigUndoRedoKey(screen, event)) {
 			return true;
 		}
 		return fallback.apply(event);
@@ -56,10 +65,6 @@ final class SettingsKeyboardHandler {
 	private static boolean handleGlobalEscapeKey(SettingsScreen screen, KeyEvent event) {
 		if (event == null || event.key() != 256) {
 			return false;
-		}
-		if (screen.templatesContextMenuOpen) {
-			SettingsTemplatesPage.closeContextMenu(screen);
-			return true;
 		}
 		if (UiDropdown.isAnyMenuOpen()) {
 			UiDropdown.closeAnyMenu();
@@ -86,6 +91,22 @@ final class SettingsKeyboardHandler {
 		if (screen.isSearchActive() && event != null && event.key() == 257 && !cachedResults.isEmpty()) {
 			SettingsSearchCoordinator.openResult(screen, cachedResults.get(0).entry());
 			return true;
+		}
+		return false;
+	}
+
+	private static boolean handleConfigUndoRedoKey(SettingsScreen screen, KeyEvent event) {
+		if (screen == null || event == null || screen.isSearchActive() || screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+			return false;
+		}
+		if (!UiInputUtil.isCtrlDown()) {
+			return false;
+		}
+		if (event.key() == GLFW.GLFW_KEY_Z) {
+			return UiInputUtil.isShiftDown() ? SettingsConfigUndoModel.redo(screen) : SettingsConfigUndoModel.undo(screen);
+		}
+		if (event.key() == GLFW.GLFW_KEY_Y) {
+			return SettingsConfigUndoModel.redo(screen);
 		}
 		return false;
 	}

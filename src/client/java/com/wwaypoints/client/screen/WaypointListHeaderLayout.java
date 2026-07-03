@@ -69,8 +69,7 @@ final class WaypointListHeaderLayout {
 			searchW = listWidth - backW - backGap - extra - dimW - dimGap;
 		}
 		searchW = Math.max(minSearchFloor, searchW);
-		searchBox.setX(searchX);
-		searchBox.setWidth(searchW);
+		SearchEditBoxFactory.setBounds(searchBox, searchX, searchBox.getY(), searchW, searchBox.getHeight());
 		dimensionButton.setX(searchX + searchW + dimGap);
 	}
 

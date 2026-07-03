@@ -57,6 +57,8 @@ public class ModConfig {
 	public double maxWaypointRenderDistance = 16384.0;
 	public WaypointRenderMode waypointRenderMode = null;
 	public boolean renderThroughWalls = false;
+	/** When ON, block highlights use the target block's voxel model instead of a full cube. */
+	public boolean useBlockModel = true;
 
 	public LabelStyle labelStyle = LabelStyle.TEXT;
 	public boolean colorLabels = false;

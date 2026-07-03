@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.mixin.OptionsKeyMappingsAccessor;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -30,7 +31,6 @@ public final class ModKeybindings {
 	private KeyMapping signGuiPopupToggle;
 	private final Map<String, KeyMapping> presetCreateKeys = new LinkedHashMap<>();
 	private InputConstants.Key legacyCreateWaypointDefaultKey = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_N);
-	private boolean presetKeyRegistrationOpen;
 
 	public void register(int vanillaSneakOrder) {
 		legacyCreateWaypointDefaultKey = readOptionsKey("key.wwaypoints.create_waypoint", legacyCreateWaypointDefaultKey);
@@ -71,12 +71,7 @@ public final class ModKeybindings {
 			GLFW.GLFW_KEY_UNKNOWN,
 			KEY_CATEGORY_EXTRAS
 		));
-		presetKeyRegistrationOpen = true;
-		try {
-			syncPresetCreateKeybindings();
-		} finally {
-			presetKeyRegistrationOpen = false;
-		}
+		syncPresetCreateKeybindings();
 	}
 
 	public KeyMapping createWaypoint() {
@@ -119,18 +114,17 @@ public final class ModKeybindings {
 			if (presetCreateKeys.containsKey(preset.id)) {
 				continue;
 			}
-			if (!presetKeyRegistrationOpen) {
-				continue;
-			}
 			String description = createPresetKeyDescription(preset, nameCounts, usedDescriptions);
 			InputConstants.Key defaultKey = defaultCreateKeyForPreset(preset, defaultPresetId, legacyCreatePresetKeyDescription(preset, nameCounts));
-			KeyMapping mapping = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			KeyMapping mapping = registerKeyBinding(new KeyMapping(
 				description,
 				defaultKey.getType(),
 				defaultKey.getValue(),
 				KEY_CATEGORY_CREATE
 			));
-			presetCreateKeys.put(preset.id, mapping);
+			if (mapping != null) {
+				presetCreateKeys.put(preset.id, mapping);
+			}
 		}
 	}
 
@@ -226,6 +220,31 @@ public final class ModKeybindings {
 			order++;
 		}
 		return -1;
+	}
+
+	private static KeyMapping registerKeyBinding(KeyMapping mapping) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.options == null) {
+			return KeyBindingHelper.registerKeyBinding(mapping);
+		}
+		if (mc.options.keyMappings == null) {
+			return null;
+		}
+		for (KeyMapping existing : mc.options.keyMappings) {
+			if (existing == mapping || existing != null && existing.getName().equals(mapping.getName())) {
+				return existing;
+			}
+		}
+		KeyMapping[] previous = mc.options.keyMappings;
+		KeyMapping[] next = java.util.Arrays.copyOf(previous, previous.length + 1);
+		next[previous.length] = mapping;
+		try {
+			((OptionsKeyMappingsAccessor) mc.options).wwaypoints$setKeyMappings(next);
+		} catch (Throwable ignored) {
+			return null;
+		}
+		KeyMapping.resetMapping();
+		return mapping;
 	}
 
 	private static String presetDisplayName(LabelPreset preset) {

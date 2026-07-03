@@ -59,6 +59,9 @@ public class WaypointManager {
 			foldersById.put(id, new FolderData(id));
 		}
 		WaypointsClient.applyDefaultsToNewWaypoint(position, waypoint);
+		if (type == Waypoint.Type.NORMAL || type == Waypoint.Type.CLUMP) {
+			waypoint.setBlockModelShape(BlockModelHighlightGeometry.captureCurrentShapeData(position));
+		}
 		maybeApplyWaypointMenuSortOnNewWaypoint();
 		return waypoint;
 	}
@@ -465,17 +468,13 @@ public class WaypointManager {
 							continue;
 						}
 						if (existing.getType() == Waypoint.Type.NORMAL) {
+							BlockModelShape shape = BlockModelHighlightGeometry.captureCurrentOrStoredShapeData(pos, existing.getBlockModelShape());
 							removeWaypoint(existing);
-							data.putMember(new ClumpData.Member(
-								pos,
-								existing.getName() != null ? existing.getName() : "",
-								existing.getColor(),
-								existing.getIconId() != null ? existing.getIconId() : "minecraft:grass_block"
-							));
+							data.putMember(new ClumpData.Member(pos, existing.getName() != null ? existing.getName() : "", existing.getColor(), existing.getIconId() != null ? existing.getIconId() : "minecraft:grass_block", shape));
 							continue;
 						}
 					}
-					data.putMember(new ClumpData.Member(pos, "", clump.getColor(), clump.getIconId()));
+					data.putMember(new ClumpData.Member(pos, "", clump.getColor(), clump.getIconId(), BlockModelHighlightGeometry.captureCurrentShapeData(pos)));
 				}
 			}
 		}
@@ -507,12 +506,7 @@ public class WaypointManager {
 		if (data != null) {
 			for (Waypoint wp : members) {
 				BlockPos pos = wp.getPosition();
-				data.putMember(new ClumpData.Member(
-					pos,
-					wp.getName() != null ? wp.getName() : "",
-					wp.getColor(),
-					wp.getIconId() != null ? wp.getIconId() : "minecraft:grass_block"
-				));
+				data.putMember(new ClumpData.Member(pos, wp.getName() != null ? wp.getName() : "", wp.getColor(), wp.getIconId() != null ? wp.getIconId() : "minecraft:grass_block", BlockModelHighlightGeometry.captureCurrentOrStoredShapeData(pos, wp.getBlockModelShape())));
 			}
 		}
 		if (keepFolderId != null) {
@@ -612,7 +606,7 @@ public class WaypointManager {
 		String safeName = name != null ? name : "";
 		int rgb = clump.getColor();
 		String iconId = clump.getIconId() != null ? clump.getIconId() : "minecraft:grass_block";
-		data.putMember(new ClumpData.Member(pos, safeName, rgb, iconId));
+		data.putMember(new ClumpData.Member(pos, safeName, rgb, iconId, BlockModelHighlightGeometry.captureCurrentShapeData(pos)));
 		return true;
 	}
 
@@ -911,7 +905,7 @@ public class WaypointManager {
 					if (m == null || m.pos() == null) continue;
 					if (baseData.contains(m.pos())) continue;
 					String iconId = m.iconId() != null && !m.iconId().isBlank() ? m.iconId() : (base.getIconId() != null ? base.getIconId() : "minecraft:grass_block");
-					baseData.putMember(new ClumpData.Member(m.pos(), m.name() != null ? m.name() : "", m.color(), iconId));
+					baseData.putMember(new ClumpData.Member(m.pos(), m.name() != null ? m.name() : "", m.color(), iconId, m.blockModelShape()));
 				}
 			}
 			removeWaypoint(wp);
@@ -997,6 +991,7 @@ public class WaypointManager {
 				Waypoint.Type.NORMAL
 			);
 			if (restored != null) {
+				restored.setBlockModelShape(member.blockModelShape());
 				restoredIds.add(restored.getId());
 			}
 		}
@@ -1171,37 +1166,7 @@ public class WaypointManager {
 	}
 
 	public void clearUnlocked() {
-		java.util.Set<String> keepIds = new java.util.HashSet<>();
-		for (Waypoint waypoint : waypoints) {
-			if (waypoint != null && waypoint.isLocked()) {
-				keepIds.add(waypoint.getId());
-			}
-		}
-
-		// Locked groups protect their members as well (including nested groups).
-		boolean changed;
-		do {
-			changed = false;
-			java.util.List<String> snapshot = new java.util.ArrayList<>(keepIds);
-			for (String id : snapshot) {
-				if (id == null) {
-					continue;
-				}
-				Waypoint waypoint = getById(id);
-				if (waypoint == null || waypoint.getType() != Waypoint.Type.GROUP) {
-					continue;
-				}
-				GroupData group = groupsById.get(id);
-				if (group == null) {
-					continue;
-				}
-				for (String memberId : group.getMemberIds()) {
-					if (memberId != null && keepIds.add(memberId)) {
-						changed = true;
-					}
-				}
-			}
-		} while (changed);
+		java.util.Set<String> keepIds = collectLockedWaypointIdsIncludingContainerContents();
 
 		java.util.List<Waypoint> toRemove = new java.util.ArrayList<>();
 		for (Waypoint waypoint : waypoints) {
@@ -1221,37 +1186,7 @@ public class WaypointManager {
 	}
 
 	public void clearUnlockedInTag(String tagId) {
-		java.util.Set<String> protectedIds = new java.util.HashSet<>();
-		for (Waypoint waypoint : waypoints) {
-			if (waypoint != null && waypoint.isLocked()) {
-				protectedIds.add(waypoint.getId());
-			}
-		}
-
-		// Locked groups protect their members as well (including nested groups).
-		boolean changed;
-		do {
-			changed = false;
-			java.util.List<String> snapshot = new java.util.ArrayList<>(protectedIds);
-			for (String id : snapshot) {
-				if (id == null) {
-					continue;
-				}
-				Waypoint waypoint = getById(id);
-				if (waypoint == null || waypoint.getType() != Waypoint.Type.GROUP) {
-					continue;
-				}
-				GroupData group = groupsById.get(id);
-				if (group == null) {
-					continue;
-				}
-				for (String memberId : group.getMemberIds()) {
-					if (memberId != null && protectedIds.add(memberId)) {
-						changed = true;
-					}
-				}
-			}
-		} while (changed);
+		java.util.Set<String> protectedIds = collectLockedWaypointIdsIncludingContainerContents();
 
 		java.util.List<Waypoint> toRemove = new java.util.ArrayList<>();
 		for (Waypoint waypoint : waypoints) {
@@ -1275,6 +1210,65 @@ public class WaypointManager {
 		for (Waypoint waypoint : toRemove) {
 			removeWaypoint(waypoint);
 		}
+	}
+
+	private java.util.Set<String> collectLockedWaypointIdsIncludingContainerContents() {
+		java.util.Set<String> protectedIds = new java.util.HashSet<>();
+		for (Waypoint waypoint : waypoints) {
+			if (waypoint != null && waypoint.isLocked()) {
+				protectedIds.add(waypoint.getId());
+			}
+		}
+
+		boolean changed;
+		do {
+			changed = false;
+			java.util.List<String> snapshot = new java.util.ArrayList<>(protectedIds);
+			for (String id : snapshot) {
+				if (id == null) {
+					continue;
+				}
+				Waypoint waypoint = getById(id);
+				if (waypoint == null) {
+					continue;
+				}
+				if (waypoint.getType() == Waypoint.Type.GROUP) {
+					changed |= addGroupMemberIdsToProtectedSet(id, protectedIds);
+				} else if (waypoint.getType() == Waypoint.Type.FOLDER) {
+					changed |= addFolderMemberIdsToProtectedSet(id, protectedIds);
+				}
+			}
+		} while (changed);
+
+		return protectedIds;
+	}
+
+	private boolean addGroupMemberIdsToProtectedSet(String groupId, java.util.Set<String> protectedIds) {
+		GroupData group = groupsById.get(groupId);
+		if (group == null) {
+			return false;
+		}
+		boolean changed = false;
+		for (String memberId : group.getMemberIds()) {
+			if (memberId != null && protectedIds.add(memberId)) {
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	private boolean addFolderMemberIdsToProtectedSet(String folderId, java.util.Set<String> protectedIds) {
+		FolderData folder = foldersById.get(folderId);
+		if (folder == null) {
+			return false;
+		}
+		boolean changed = false;
+		for (String memberId : folder.getMemberIds()) {
+			if (memberId != null && protectedIds.add(memberId)) {
+				changed = true;
+			}
+		}
+		return changed;
 	}
 
 	private boolean matchesClearTagFilter(Waypoint waypoint, String tagId) {

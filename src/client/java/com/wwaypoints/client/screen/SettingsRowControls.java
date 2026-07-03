@@ -19,7 +19,7 @@ final class SettingsRowControls {
 	}
 
 	private static int rowDescriptionColor(boolean enabled) {
-		return enabled ? UiTheme.TEXT_MUTED : 0xFF687486;
+		return enabled ? UiTheme.TEXT_SUBTLE : 0xFF687486;
 	}
 
 	private static BooleanSupplier enabledSupplier(boolean enabled) {

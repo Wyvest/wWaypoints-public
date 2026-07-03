@@ -10,6 +10,7 @@ final class PresetLibraryMyPresetRows {
 	}
 
 	static void init(PresetLibraryScreen screen) {
+		WaypointsClient.syncPresetCreateKeybindings();
 		int totalPresets = screen.myRows.size();
 		int visiblePresetCount = PresetDeletionService.visiblePresetCount(screen.myRows);
 		int rowsTop = screen.myPresetRowsTop();

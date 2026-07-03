@@ -102,6 +102,7 @@ public final class WaypointTemplateService {
 			m.labelComposition = com.wwaypoints.client.label.compose.LabelCompositions.deepCopy(wp.getLabelComposition());
 			m.labelGlobals = com.wwaypoints.client.label.preset.LabelGlobals.copy(wp.getLabelGlobals());
 			m.pendingBlockIconResolution = wp.hasPendingBlockIconResolution();
+			m.blockModelShape = BlockModelHighlightGeometry.captureCurrentOrStoredShapeData(p, wp.getBlockModelShape());
 
 			if (wp.getType() == Waypoint.Type.CLUMP) {
 				ClumpData cd = manager.getClumpData(wp.getId());
@@ -117,6 +118,7 @@ public final class WaypointTemplateService {
 						ctm.name = cm.name();
 						ctm.colorRgb = cm.color() & 0xFFFFFF;
 						ctm.iconId = cm.iconId();
+						ctm.blockModelShape = BlockModelHighlightGeometry.captureCurrentOrStoredShapeData(cm.pos(), cm.blockModelShape());
 						m.clumpMembers.add(ctm);
 					}
 				}
@@ -196,6 +198,9 @@ public final class WaypointTemplateService {
 			return;
 		}
 		Waypoint waypoint = manager.createWaypoint(pos, member.name != null ? member.name : "", member.colorRgb, member.iconId, member.locked, type);
+		BlockModelShape shape = rotateTemplateShape(member.blockModelShape, turns);
+		waypoint.setBlockModelShape(shape);
+		BlockModelHighlightGeometry.refreshShapeCache(pos, shape);
 		applyTemplateMemberStyle(waypoint, member);
 		addTemplateWaypointToContainer(container, waypoint, applyAsFolder);
 	}
@@ -213,11 +218,14 @@ public final class WaypointTemplateService {
 
 	private void applyTemplateClumpMember(Waypoint container, boolean applyAsFolder, WaypointTemplates.Member member, BlockPos pos, BlockPos anchorPos, int turns) {
 		Waypoint waypoint = manager.createWaypoint(pos, member.name != null ? member.name : "", member.colorRgb, member.iconId, member.locked, Waypoint.Type.CLUMP);
+		BlockModelShape shape = rotateTemplateShape(member.blockModelShape, turns);
+		waypoint.setBlockModelShape(shape);
 		applyTemplateMemberStyle(waypoint, member);
 		ClumpData clumpData = manager.getClumpData(waypoint.getId());
 		if (clumpData != null) {
 			applyTemplateClumpMembers(clumpData, member, pos, anchorPos, turns);
 		}
+		BlockModelHighlightGeometry.refreshShapeCache(pos, shape);
 		addTemplateWaypointToContainer(container, waypoint, applyAsFolder);
 	}
 
@@ -264,20 +272,30 @@ public final class WaypointTemplateService {
 				if (rootPos.equals(memberPos)) {
 					hasRoot = true;
 				}
+				BlockModelShape shape = rotateTemplateShape(clumpMember.blockModelShape, turns);
 				membersToAdd.add(new ClumpData.Member(
 					memberPos,
 					clumpMember.name != null ? clumpMember.name : "",
 					clumpMember.colorRgb,
-					(clumpMember.iconId != null && !clumpMember.iconId.isBlank()) ? clumpMember.iconId : defaultIconId
+					(clumpMember.iconId != null && !clumpMember.iconId.isBlank()) ? clumpMember.iconId : defaultIconId,
+					shape
 				));
 			}
 		}
 		if (!hasRoot) {
-			membersToAdd.add(new ClumpData.Member(rootPos, "", member.colorRgb, (member.iconId != null && !member.iconId.isBlank()) ? member.iconId : defaultIconId));
+			BlockModelShape shape = rotateTemplateShape(member.blockModelShape, turns);
+			membersToAdd.add(new ClumpData.Member(rootPos, "", member.colorRgb, (member.iconId != null && !member.iconId.isBlank()) ? member.iconId : defaultIconId, shape));
 		}
 		for (ClumpData.Member clumpMember : membersToAdd) {
 			clumpData.putMember(clumpMember);
 		}
+		for (ClumpData.Member clumpMember : membersToAdd) {
+			BlockModelHighlightGeometry.refreshShapeCache(clumpMember.pos(), clumpMember.blockModelShape());
+		}
+	}
+
+	private BlockModelShape rotateTemplateShape(BlockModelShape shape, int turns) {
+		return shape != null ? shape.rotatedY(turns) : null;
 	}
 
 	private BlockPos templateClumpMemberPosition(WaypointTemplates.ClumpMember member, BlockPos anchorPos, int turns) {

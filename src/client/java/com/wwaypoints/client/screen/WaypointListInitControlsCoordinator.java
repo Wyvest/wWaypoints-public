@@ -199,7 +199,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.updateFolderToggleButtonState();
 
 		int searchX = screen.listLeft + backW + backGap + folderToggleW + folderToggleGap;
-		screen.searchBox = new EditBox(screen.waypointListFont(), searchX, searchY, searchW, dimBtnH, Component.literal("Search"));
+		screen.searchBox = SearchEditBoxFactory.create(screen.waypointListFont(), searchX, searchY, searchW, dimBtnH, Component.literal("Search"));
 		screen.searchBox.setHint(Component.literal(largeCompact ? "Search" : "Search..."));
 		screen.searchBox.setResponder(query -> {
 			screen.applySearchFilter();

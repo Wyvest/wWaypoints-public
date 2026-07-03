@@ -156,6 +156,7 @@ final class WaypointDimensionCopyService {
 		dst.setSourcePresetId(src.getSourcePresetId());
 		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
 		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));
+		dst.setBlockModelShape(src.getBlockModelShape());
 
 		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
 		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());

@@ -32,6 +32,9 @@ final class SettingsInitCoordinator {
 		if (screen.lastPage != screen.page) {
 			screen.contentScroll = 0;
 			screen.lastPage = screen.page;
+			if (screen.page != SettingsScreen.Page.TEMPLATES) {
+				SettingsTemplatesPage.closeImportModal(screen);
+			}
 		}
 		screen.clearSettingsWidgets();
 		screen.tooltips.clear();

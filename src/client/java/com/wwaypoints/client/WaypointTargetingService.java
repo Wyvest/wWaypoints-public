@@ -8,6 +8,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -114,6 +115,9 @@ public final class WaypointTargetingService {
 			return false;
 		}
 		if (state.getFluidState() != null && !state.getFluidState().isEmpty()) {
+			return false;
+		}
+		if (state.is(Blocks.SNOW)) {
 			return false;
 		}
 		if (state.is(BlockTags.FLOWERS) || state.is(BlockTags.SMALL_FLOWERS)) {

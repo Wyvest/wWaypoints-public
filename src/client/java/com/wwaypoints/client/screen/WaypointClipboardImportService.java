@@ -172,7 +172,7 @@ final class WaypointClipboardImportService {
 					continue;
 				}
 				BlockPos position = new BlockPos(member.pos().getX(), member.pos().getY(), member.pos().getZ());
-				copy.putMember(new ClumpData.Member(position, member.name(), member.color(), member.iconId()));
+				copy.putMember(new ClumpData.Member(position, member.name(), member.color(), member.iconId(), member.blockModelShape()));
 			}
 		}
 		Waypoint copiedWaypoint = batch.newWaypointById.get(newId);

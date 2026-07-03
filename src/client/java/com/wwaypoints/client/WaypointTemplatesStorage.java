@@ -88,30 +88,8 @@ public final class WaypointTemplatesStorage {
 			List<WaypointTemplates.Template> out = new ArrayList<>();
 			if (arr != null) {
 				for (WaypointTemplates.Template t : arr) {
-					if (t == null || t.name == null || t.name.isBlank()) {
+					if (!WaypointTemplates.normalizeLoadedTemplate(t)) {
 						continue;
-					}
-					if (t.anchor == null) {
-						t.anchor = new WaypointTemplates.Anchor();
-						t.anchor.facing = WaypointTemplates.Facing.NORTH;
-					}
-					if (t.group == null) {
-						t.group = new WaypointTemplates.Group();
-						t.group.colorRgb = 0xAAAAAA;
-					}
-					if (t.members == null) {
-						t.members = List.of();
-					}
-					if (t.group.displayMode == null) {
-						Waypoint.LabelType lt = t.group.labelType != null ? t.group.labelType : Waypoint.LabelType.INITIAL;
-						t.group.displayMode = lt == Waypoint.LabelType.NONE ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
-					}
-					for (WaypointTemplates.Member m : t.members) {
-						if (m == null) continue;
-						if (m.displayMode == null) {
-							Waypoint.LabelType lt = m.labelType != null ? m.labelType : Waypoint.LabelType.INITIAL;
-							m.displayMode = lt == Waypoint.LabelType.NONE ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
-						}
 					}
 					out.add(t);
 				}

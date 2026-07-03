@@ -121,7 +121,7 @@ public final class IconPickerScreen extends Screen {
 		int searchY = panelY + HEADER_H + headerGap;
 		int zoomW = 58;
 		int zoomGap = 5;
-		searchBox = new EditBox(this.font, panelX + pad, searchY, panelW - pad * 2 - zoomW - zoomGap, btnH, Component.literal("Search"));
+		searchBox = SearchEditBoxFactory.create(this.font, panelX + pad, searchY, panelW - pad * 2 - zoomW - zoomGap, btnH, Component.literal("Search"));
 		searchBox.setHint(Component.literal("Search items..."));
 		searchBox.setResponder(v -> {
 			applyFilter(v);

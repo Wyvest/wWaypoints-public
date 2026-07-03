@@ -34,6 +34,9 @@ final class SettingsComposerMouseController {
          return false;
       }
       MouseButtonEvent scaled = SettingsScaleAnimation.scaleMouseEvent(screen, event);
+      if (SettingsTemplatesPage.handleImportModalClick(screen, scaled)) {
+         return true;
+      }
       if (screen.embeddedPresetLibraryHit(scaled.x(), scaled.y())) {
          screen.embeddedPresetMouseActive = true;
          return screen.embeddedPresetLibrary.mouseClicked(scaled, doubleClick);
@@ -392,6 +395,9 @@ final class SettingsComposerMouseController {
          return false;
       } else {
          MouseButtonEvent scaled = SettingsScaleAnimation.scaleMouseEvent(screen, event);
+         if (screen.page == SettingsScreen.Page.TEMPLATES && screen.templatesImportModalOpen) {
+            return true;
+         }
          if (screen.embeddedPresetMouseActive && screen.embeddedPresetLibrary != null) {
             boolean handled = screen.embeddedPresetLibrary.mouseReleased(scaled);
             if (scaled.button() == 0) {
@@ -476,6 +482,9 @@ final class SettingsComposerMouseController {
          return false;
       } else {
          MouseButtonEvent scaled = SettingsScaleAnimation.scaleMouseEvent(screen, event);
+         if (screen.page == SettingsScreen.Page.TEMPLATES && screen.templatesImportModalOpen) {
+            return true;
+         }
          if (screen.embeddedPresetMouseActive && screen.embeddedPresetLibrary != null) {
             return screen.embeddedPresetLibrary.mouseDragged(
                scaled,

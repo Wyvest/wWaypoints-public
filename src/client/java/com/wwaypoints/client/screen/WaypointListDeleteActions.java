@@ -63,12 +63,12 @@ final class WaypointListDeleteActions {
 			return;
 		}
 		List<Waypoint> expanded = expandSelectionForDeletion(selection);
-		boolean hasLocked = expanded.stream().anyMatch(Waypoint::isLocked);
+		boolean hasLocked = hasLockedForDeletion(expanded);
 		Minecraft client = minecraft.get();
 		if (hasLocked && client != null) {
 			ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen,
-				Component.literal("Delete locked waypoints?"),
-				Component.literal("Your selection includes locked waypoints, are you sure that you want to delete them? You can undo with Ctrl+Z."),
+				lockedDeleteTitle(selection),
+				lockedDeleteMessage(selection),
 				confirmed -> {
 				if (confirmed) {
 					beginDeleteAnimation(screen, expanded);
@@ -85,10 +85,10 @@ final class WaypointListDeleteActions {
 			return;
 		}
 		List<Waypoint> expanded = expandSelectionForDeletion(selection);
-		boolean hasLocked = expanded.stream().anyMatch(Waypoint::isLocked);
+		boolean hasLocked = hasLockedForDeletion(expanded);
 		String title = selection.size() == 1 ? "Delete waypoint?" : ("Delete " + selection.size() + " selected?");
 		String msg = hasLocked
-			? "Your selection includes locked waypoints. You can undo with Ctrl+Z."
+			? lockedDeleteMessage(selection).getString()
 			: "You can undo with Ctrl+Z.";
 		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal(title), Component.literal(msg), confirmed -> {
 			if (confirmed) {
@@ -133,6 +133,33 @@ final class WaypointListDeleteActions {
 
 	static List<Waypoint> expandSelectionForDeletion(List<Waypoint> selection) {
 		return WaypointDeletionSelectionService.expandSelectionForDeletion(selection, WaypointsClient.waypointManager);
+	}
+
+	static boolean hasLockedForDeletion(List<Waypoint> selection) {
+		return WaypointListLockActions.anyLockedIncludingContainers(selection, WaypointsClient.waypointManager);
+	}
+
+	private static Component lockedDeleteTitle(List<Waypoint> selection) {
+		return Component.literal(selection != null && selection.size() == 1 ? "Delete locked waypoint?" : "Delete locked waypoints?");
+	}
+
+	private static Component lockedDeleteMessage(List<Waypoint> selection) {
+		if (selection != null && selection.size() == 1) {
+			Waypoint waypoint = selection.get(0);
+			Waypoint owner = WaypointsClient.waypointManager.lockedContainerFor(waypoint);
+			if (owner != null && owner != waypoint && owner.getType() != Waypoint.Type.NORMAL && owner.getType() != Waypoint.Type.CLUMP) {
+				String type = owner.getType() == Waypoint.Type.FOLDER ? "folder" : "group";
+				return Component.literal("This waypoint is inside a locked " + type + ". Are you sure that you want to delete it? You can undo with Ctrl+Z.");
+			}
+			if (waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER) {
+				return Component.literal("This folder is locked. Are you sure that you want to delete it? You can undo with Ctrl+Z.");
+			}
+			if (waypoint != null && waypoint.getType() == Waypoint.Type.GROUP) {
+				return Component.literal("This group is locked. Are you sure that you want to delete it? You can undo with Ctrl+Z.");
+			}
+			return Component.literal("This waypoint is locked. Are you sure that you want to delete it? You can undo with Ctrl+Z.");
+		}
+		return Component.literal("Your selection includes locked waypoints. Are you sure that you want to delete them? You can undo with Ctrl+Z.");
 	}
 
 	static RowAnimationState rowAnimationState(

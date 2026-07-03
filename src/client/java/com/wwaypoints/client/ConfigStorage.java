@@ -575,6 +575,10 @@ public class ConfigStorage {
 			cfg.fillOpacityPercent = 10;
 			shouldSave = true;
 		}
+		if (!obj.has("useBlockModel")) {
+			cfg.useBlockModel = true;
+			shouldSave = true;
+		}
 
 		// Migration: Hoplite auto-pick icon switched from wooden pickaxe to a custom icon.
 		if (cfg.hopliteAutoPickAppearance != null && "minecraft:wooden_pickaxe".equals(cfg.hopliteAutoPickAppearance.iconId)) {

@@ -642,6 +642,9 @@ public class WaypointStorage {
 				if (custom.has("globals")) obj.add("labelGlobals", custom.get("globals"));
 			}
 		}
+		if (item.has("blockModelShape")) {
+			obj.add("blockModelShape", item.get("blockModelShape"));
+		}
 		if ("CLUMP".equals(type) && item.has("blocks") && item.get("blocks").isJsonArray()) {
 			JsonArray members = new JsonArray();
 			for (JsonElement blockEl : item.getAsJsonArray("blocks")) {
@@ -663,6 +666,7 @@ public class WaypointStorage {
 					if (block.has("color")) member.add("color", block.get("color"));
 					if (block.has("icon")) member.add("iconId", block.get("icon"));
 					else if (block.has("iconId")) member.add("iconId", block.get("iconId"));
+					if (block.has("blockModelShape")) member.add("blockModelShape", block.get("blockModelShape"));
 					members.add(member);
 				}
 			}
@@ -734,6 +738,9 @@ public class WaypointStorage {
 		}
 
 		Waypoint waypoint = new Waypoint(id, new BlockPos(x, y, z), name, legacyRgb, iconId, locked, type);
+		if (obj.has("blockModelShape")) {
+			waypoint.setBlockModelShape(BlockModelShape.fromJson(GSON, obj.get("blockModelShape")));
+		}
 		if (obj.has("dynamicY")) try { waypoint.setDynamicY(type == Waypoint.Type.NORMAL && obj.get("dynamicY").getAsBoolean()); if (waypoint.isDynamicY() && obj.has("dynamicYOffset")) waypoint.setDynamicYOffset(obj.get("dynamicYOffset").getAsDouble()); } catch (Exception ignored) {}
 		if (!Float.isNaN(hue) && !Float.isNaN(sat) && !Float.isNaN(val)) {
 			waypoint.setColorHsv(hue, sat, val);
@@ -921,8 +928,9 @@ public class WaypointStorage {
 					String mName = memberObj.has("name") ? memberObj.get("name").getAsString() : (waypoint.getName() != null ? waypoint.getName() : "");
 					int mColor = memberObj.has("color") ? memberObj.get("color").getAsInt() : waypoint.getColor();
 					String mIcon = memberObj.has("iconId") ? memberObj.get("iconId").getAsString() : iconId;
+					BlockModelShape blockModelShape = memberObj.has("blockModelShape") ? BlockModelShape.fromJson(GSON, memberObj.get("blockModelShape")) : null;
 					explicitMemberVisuals |= memberObj.has("name") || memberObj.has("color") || memberObj.has("iconId");
-					clumpData.putMember(new ClumpData.Member(new BlockPos(mx, my, mz), mName, mColor, mIcon));
+					clumpData.putMember(new ClumpData.Member(new BlockPos(mx, my, mz), mName, mColor, mIcon, blockModelShape));
 				}
 			}
 			if (!explicitMemberVisuals) {
@@ -1165,6 +1173,9 @@ public class WaypointStorage {
 			item.add("properties", properties);
 		}
 		item.add("label", buildV10Label(waypoint));
+		if (waypoint.getBlockModelShape() != null) {
+			item.add("blockModelShape", GSON.toJsonTree(waypoint.getBlockModelShape()));
+		}
 		if (waypoint.getType() == Waypoint.Type.CLUMP) {
 			ClumpData clump = clumpsById != null ? clumpsById.get(waypoint.getId()) : null;
 			item.addProperty("open", clump == null || clump.isOpen());
@@ -1184,6 +1195,9 @@ public class WaypointStorage {
 					block.addProperty("color", member.color());
 					if (member.iconId() != null && !member.iconId().isBlank()) {
 						block.addProperty("icon", member.iconId());
+					}
+					if (member.blockModelShape() != null) {
+						block.add("blockModelShape", GSON.toJsonTree(member.blockModelShape()));
 					}
 					blocks.add(block);
 				}

@@ -37,6 +37,7 @@ final class PresetActionButton extends AbstractWidget {
 	private final Runnable onPress;
 	private final boolean danger;
 	private final boolean iconOnly;
+	private final boolean primary;
 	private boolean pressedVisual;
 	private int clipTop = Integer.MIN_VALUE;
 	private int clipBottom = Integer.MAX_VALUE;
@@ -46,11 +47,16 @@ final class PresetActionButton extends AbstractWidget {
 	}
 
 	PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger, boolean iconOnly) {
+		this(x, y, width, height, label, icon, onPress, danger, iconOnly, false);
+	}
+
+	PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger, boolean iconOnly, boolean primary) {
 		super(x, y, width, height, label != null ? label : Component.empty());
 		this.icon = icon;
 		this.onPress = onPress;
 		this.danger = danger;
 		this.iconOnly = iconOnly;
+		this.primary = primary;
 	}
 
 	void setVerticalClip(int top, int bottom) {
@@ -95,12 +101,19 @@ final class PresetActionButton extends AbstractWidget {
 		int width = getWidth();
 		int height = getHeight();
 		int bg = !active ? UiTheme.CONTROL_BG_DISABLED
+			: primary ? (pressedVisual && isHovered ? 0x80396FB3 : (isHovered ? 0x66396FB3 : 0x402B5F9F))
 			: (pressedVisual && isHovered ? 0x60303030 : (isHovered ? UiTheme.CONTROL_BG_HOVER : UiTheme.CONTROL_BG));
-		int border = danger
+		int border = primary
+			? (isHovered && active ? 0xFF6DB6FF : 0xFF4DA3FF)
+			: danger
 			? (isHovered && active ? 0xFFFF5555 : 0xB0AA3333)
 			: (isHovered && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
-		int textColor = danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D) : (active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
-		int iconTint = danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D) : (active ? 0xFFE8EEF6 : 0xFF6D7680);
+		int textColor = primary ? (active ? 0xFFEAF6FF : UiTheme.TEXT_SUBTLE)
+			: danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D)
+			: (active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
+		int iconTint = primary ? (active ? 0xFFEAF6FF : 0xFF6D7680)
+			: danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D)
+			: (active ? 0xFFE8EEF6 : 0xFF6D7680);
 		graphics.fill(x, y, x + width, y + height, bg);
 		graphics.renderOutline(x, y, width, height, border);
 		graphics.hLine(x + 1, x + width - 2, y + 1, 0x16FFFFFF);

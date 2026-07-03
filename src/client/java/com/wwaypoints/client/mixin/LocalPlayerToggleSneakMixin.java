@@ -65,6 +65,8 @@ public class LocalPlayerToggleSneakMixin {
 			&& player != null
 			&& player.isShiftKeyDown()
 			&& player.input != null
+			&& player.input.keyPresses != null
+			&& !player.input.keyPresses.backward()
 			&& mc != null
 			&& mc.options != null
 			&& mc.options.keySprint != null

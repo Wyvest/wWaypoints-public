@@ -1,17 +1,34 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.WaypointsClient;
-import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
 
 final class SettingsTemplatesPage {
+	private static final int ROW_H = PresetLibraryScreen.MY_PRESET_ROW_H;
+	private static final int ROW_ACTION_SIZE = 28;
+	private static final int ROW_ACTION_GAP = 10;
+	private static final int ROW_SHARE_W = 88;
+	private static final int ROW_EDIT_W = 80;
+	private static final int ROW_DELETE_W = 92;
+	private static final int NAME_FIELD_H = 20;
+	private static final int FOOTER_INSET = 8;
+	private static final int FOOTER_IMPORT_W = 88;
+
 	private SettingsTemplatesPage() {
 	}
 
@@ -21,168 +38,169 @@ final class SettingsTemplatesPage {
 		if (screen.templatesSelectedIdx >= screen.templates.size()) {
 			screen.templatesSelectedIdx = -1;
 		}
+		screen.templatesRowWidgets.clear();
+		screen.templatesRenameBox = null;
+		closeContextMenu(screen);
 
-		int listY = y + 4;
-		int listH = Math.max(40, screen.contentBottom() - listY - (btnH + rowGap + 2));
-		screen.templatesRowH = Math.max(18, btnH + 6);
+		int footerH = PresetLibraryScreen.MY_PRESET_FOOTER_BUTTON_H;
+		int listY = y + 24;
+		int footerY = footerY(screen, footerH);
+		int listH = Math.max(ROW_H, footerY - 30 - listY);
+		screen.templatesRowH = ROW_H;
 		screen.templatesVisibleRows = Math.max(1, listH / screen.templatesRowH);
 		screen.templatesScrollRow = UiListViewport.clampScrollRow(screen.templatesScrollRow, screen.templates.size(), screen.templatesVisibleRows);
 		screen.templatesListX = screen.panelLeft();
 		screen.templatesListY = listY;
 		screen.templatesListW = screen.panelWidth();
 		screen.templatesListH = listH;
-		int btnY = screen.templatesListY + screen.templatesListH + rowGap;
-		int btnW = 92;
-		int btnGap = 6;
-		UiButton rename = new UiButton(screen.panelLeft(), btnY, btnW, btnH, Component.literal("Rename"), () -> renameSelected(screen));
-		screen.addSettingsWidget(rename);
-		UiButton editGroup = new UiButton(
-			screen.panelLeft() + btnW + btnGap, btnY, btnW, btnH, Component.literal("Edit"), () -> editSelectedGroup(screen)
+
+		PresetActionButton importButton = new PresetActionButton(
+			screen.panelRight() - FOOTER_INSET - FOOTER_IMPORT_W,
+			footerY,
+			FOOTER_IMPORT_W,
+			footerH,
+			Component.literal("Import"),
+			PresetLibraryScreen.IMPORT_ICON,
+			() -> openImportModal(screen),
+			false
 		);
-		screen.addSettingsWidget(editGroup);
-		UiButton delete = new UiButton(
-			screen.panelLeft() + (btnW + btnGap) * 2,
-			btnY,
-			btnW,
-			btnH,
-			Component.literal("Delete"),
-			() -> deleteSelected(screen),
-			true,
-			UiButton.Style.DANGER
-		);
-		screen.addSettingsWidget(delete);
-		boolean ok = screen.templatesSelectedIdx >= 0 && screen.templatesSelectedIdx < screen.templates.size();
-		rename.active = ok;
-		editGroup.active = ok;
-		delete.active = ok;
+		screen.addSettingsWidget(importButton);
+
+		initTemplateRowWidgets(screen);
 	}
 
 	static boolean isMouseOverList(SettingsScreen screen, double mouseX, double mouseY) {
 		return screen.page == SettingsScreen.Page.TEMPLATES
 			&& screen.templatesListW > 0
 			&& screen.templatesListH > 0
-			&& mouseX >= screen.templatesListX
-			&& mouseX <= screen.templatesListX + screen.templatesListW
-			&& mouseY >= screen.templatesListY
-			&& mouseY <= screen.templatesListY + screen.templatesListH;
+			&& TemplateListUi.contains(mouseX, mouseY, screen.templatesListX, screen.templatesListY, screen.templatesListW, screen.templatesListH);
 	}
 
 	static int indexAt(SettingsScreen screen, double mouseX, double mouseY) {
-		if (isMouseOverList(screen, mouseX, mouseY) && screen.templatesRowH > 0) {
-			int row = (int)((mouseY - screen.templatesListY) / screen.templatesRowH);
-			if (row >= 0 && row < screen.templatesVisibleRows) {
-				int idx = screen.templatesScrollRow + row;
-				return idx >= 0 && idx < screen.templates.size() ? idx : -1;
-			}
+		if (!isMouseOverList(screen, mouseX, mouseY)) {
 			return -1;
 		}
-		return -1;
+		return TemplateListUi.indexAt(mouseY, screen.templatesListY, screen.templatesRowH, screen.templatesVisibleRows, screen.templatesScrollRow, screen.templates.size());
 	}
 
 	static boolean handlePageClick(SettingsScreen screen, MouseButtonEvent scaled, boolean doubleClick) {
-		if (screen.page != SettingsScreen.Page.TEMPLATES) {
+		if (screen.page != SettingsScreen.Page.TEMPLATES || scaled == null) {
 			return false;
 		}
-		if (screen.templatesContextMenuOpen && scaled.button() == 0) {
-			if (handleContextMenuClick(screen, scaled.x(), scaled.y())) {
-				return true;
+		if (scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && screen.templatesRenameBox != null && screen.templatesEditingName != null) {
+			if (screen.templatesRenameBox.isMouseOver(scaled.x(), scaled.y())) {
+				return false;
 			}
-			if (!isMouseOverContextMenu(screen, scaled.x(), scaled.y())) {
-				closeContextMenu(screen);
-			}
+			commitInlineRename(screen);
 		}
-		if (scaled.button() == 1 && isMouseOverList(screen, scaled.x(), scaled.y())) {
-			int idx = indexAt(screen, scaled.x(), scaled.y());
-			if (idx >= 0) {
-				screen.templatesSelectedIdx = idx;
-				screen.init();
-				openContextMenu(screen, (int)scaled.x(), (int)scaled.y());
-			}
+		if (scaled.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			return isMouseOverList(screen, scaled.x(), scaled.y());
+		}
+		if (isOverVisibleRowAction(screen, scaled.x(), scaled.y())) {
+			return false;
+		}
+		if (!isMouseOverList(screen, scaled.x(), scaled.y())) {
+			return false;
+		}
+
+		int idx = indexAt(screen, scaled.x(), scaled.y());
+		if (idx < 0 || idx >= screen.templates.size()) {
 			return true;
 		}
-		if (scaled.button() == 0 && isMouseOverList(screen, scaled.x(), scaled.y())) {
-			closeContextMenu(screen);
-			int idx = indexAt(screen, scaled.x(), scaled.y());
-			if (idx >= 0) {
-				screen.templatesSelectedIdx = idx;
-				if (doubleClick) {
-					editSelectedGroup(screen);
-					return true;
-				}
-				screen.templatesDragActive = true;
-				screen.templatesDragMoved = false;
-				screen.templatesDragStartIdx = idx;
-				screen.templatesDragLastIdx = idx;
-				screen.templatesDragStartY = scaled.y();
-				screen.init();
-				return true;
-			}
+		screen.templatesSelectedIdx = idx;
+		WaypointTemplates.Template template = screen.templates.get(idx);
+		if (isMouseOverDragHandle(screen, scaled.x(), scaled.y(), idx)) {
+			beginDrag(screen, idx, scaled.y(), template);
 			return true;
 		}
-		return false;
+		if (isMouseOverTemplateName(screen, scaled.x(), scaled.y(), idx)) {
+			long now = System.currentTimeMillis();
+			boolean timedDoubleClick = template != null
+				&& template.name != null
+				&& template.name.equals(screen.templatesLastNameClick)
+				&& now - screen.templatesLastNameClickMs <= 450L;
+			screen.templatesLastNameClick = template != null ? template.name : null;
+			screen.templatesLastNameClickMs = now;
+			if (doubleClick || timedDoubleClick) {
+				beginInlineRename(screen, template);
+				return true;
+			}
+			beginDrag(screen, idx, scaled.y(), template);
+		}
+		return true;
 	}
 
 	static boolean handleDrag(SettingsScreen screen, MouseButtonEvent scaled) {
 		if (screen.page != SettingsScreen.Page.TEMPLATES
-			|| scaled.button() != 0
+			|| scaled == null
+			|| scaled.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT
 			|| !screen.templatesDragActive
-			|| screen.templatesSelectedIdx < 0
-			|| screen.templatesSelectedIdx >= screen.templates.size()) {
+			|| screen.templatesDragStartIdx < 0
+			|| screen.templates.isEmpty()) {
 			return false;
 		}
-		int idx = indexForDrag(screen, scaled.y());
-		if (idx >= 0) {
-			if (!screen.templatesDragMoved && Math.abs(scaled.y() - screen.templatesDragStartY) > 6.0) {
-				screen.templatesDragMoved = true;
-			}
-
-			if (screen.templatesDragMoved && idx != screen.templatesDragLastIdx) {
-				moveSelectedToIndex(screen, idx);
-				screen.templatesDragLastIdx = idx;
-				return true;
-			}
-
+		screen.templatesDragCurrentY = scaled.y();
+		if (!screen.templatesDragMoved && Math.abs(scaled.y() - screen.templatesDragStartY) > 6.0) {
+			screen.templatesDragMoved = true;
+		}
+		if (screen.templatesDragMoved) {
 			maybeAutoScrollForDrag(screen, scaled.y());
+			int idx = indexForDrag(screen, scaled.y());
+			if (idx >= 0) {
+				screen.templatesDragTargetIdx = idx;
+			}
+		}
+		return true;
+	}
+
+	static void finishDrag(SettingsScreen screen) {
+		if (screen.templatesDragActive && screen.templatesDragMoved && screen.templatesDraggingName != null && screen.templatesDragTargetIdx >= 0) {
+			WaypointTemplates.moveTemplateToIndex(screen.templatesDraggingName, screen.templatesDragTargetIdx);
+			screen.templatesSelectedIdx = Mth.clamp(screen.templatesDragTargetIdx, 0, Math.max(0, screen.templates.size() - 1));
+			clearTemplateDrag(screen);
+			screen.init();
+			return;
+		}
+		clearTemplateDrag(screen);
+	}
+
+	static boolean handleInlineRenameKey(SettingsScreen screen, KeyEvent event) {
+		if (screen.page != SettingsScreen.Page.TEMPLATES || screen.templatesEditingName == null || event == null) {
+			return false;
+		}
+		if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+			commitInlineRename(screen);
+			return true;
+		}
+		if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+			cancelInlineRename(screen);
+			return true;
 		}
 		return false;
 	}
 
-	static void finishDrag(SettingsScreen screen) {
-		screen.templatesDragActive = false;
-		screen.templatesDragMoved = false;
+	static boolean handleImportModalKey(SettingsScreen screen, KeyEvent event) {
+		if (screen.page != SettingsScreen.Page.TEMPLATES || !screen.templatesImportModalOpen || event == null) {
+			return false;
+		}
+		if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+			closeImportModal(screen);
+		}
+		return true;
 	}
 
 	static WaypointTemplates.Template selected(SettingsScreen screen) {
 		return screen.templatesSelectedIdx >= 0 && screen.templatesSelectedIdx < screen.templates.size() ? screen.templates.get(screen.templatesSelectedIdx) : null;
 	}
 
-	static void applySelected(SettingsScreen screen) {
-		WaypointTemplates.Template t = selected(screen);
-		if (t != null) {
-			if (WaypointsClient.applyTemplate(t)) {
-				String name = t.name != null ? t.name : "Template";
-				screen.showStatus(Component.literal("Template applied: " + name), ChatFormatting.GREEN);
-			} else {
-				screen.showStatus(Component.literal("Cannot apply template: waypoints in the way"), ChatFormatting.RED);
-			}
-		}
-	}
-
 	static void renameSelected(SettingsScreen screen) {
-		WaypointTemplates.Template t = selected(screen);
-		if (t != null && t.name != null) {
-			ScreenPopupHost.open(screen, new TemplateRenameScreen(screen, t.name, newName -> {
-				if (newName != null && !newName.isBlank()) {
-					WaypointTemplates.renameTemplate(t.name, newName);
-				}
-			}));
-		}
+		beginInlineRename(screen, selected(screen));
 	}
 
 	static void editSelectedGroup(SettingsScreen screen) {
 		WaypointTemplates.Template t = selected(screen);
 		if (t != null && t.name != null) {
-			ScreenPopupHost.open(screen, new TemplateGroupSettingsScreen(screen, t.name, () -> screen.openChildScreen(screen)));
+			ScreenPopupHost.open(screen, new TemplateGroupSettingsScreen(screen, t.name, screen::init));
 		}
 	}
 
@@ -196,236 +214,661 @@ final class SettingsTemplatesPage {
 				if (confirmed) {
 					WaypointTemplates.deleteTemplate(t.name);
 					screen.templatesSelectedIdx = -1;
+					screen.init();
 				}
 			}));
 		}
 	}
 
+	static void exportSelected(SettingsScreen screen) {
+		WaypointTemplates.Template t = selected(screen);
+		if (screen == null || t == null) {
+			return;
+		}
+		String json = TemplateImportExportService.buildTemplateExportJson(t);
+		String defaultFile = TemplateImportExportService.defaultTemplateExportFileName(t);
+		screen.showStatus(Component.literal("Opening save dialog..."), ChatFormatting.GRAY);
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null) {
+			return;
+		}
+		new Thread(() -> {
+			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
+			Path chosen = TemplateImportExportService.openTemplateFileDialog("Export Template", TemplateImportExportService.SAVE, defaultFile);
+			mc.execute(() -> {
+				if (chosen == null) {
+					screen.showStatus(Component.literal("Export canceled."), ChatFormatting.GRAY);
+					return;
+				}
+				Path out = ExportFileUtil.ensureExtension(chosen, TemplateImportExportService.EXTENSION);
+				TemplateImportExportService.persistLastImportExportDir(out);
+				try {
+					Path parentDir = out.toAbsolutePath().getParent();
+					if (parentDir != null) {
+						Files.createDirectories(parentDir);
+					}
+					Files.writeString(out, json != null ? json : "");
+					screen.showStatus(Component.literal("Saved: " + out.getFileName()), ChatFormatting.GREEN);
+				} catch (Exception ignored) {
+					screen.showStatus(Component.literal("Template export failed."), ChatFormatting.RED);
+				}
+			});
+		}, "wwaypoints-template-settings-export-dialog").start();
+	}
+
+	static void openImportModal(SettingsScreen screen) {
+		if (screen == null) {
+			return;
+		}
+		screen.templatesImportModalOpen = true;
+		screen.templatesImportModalOpenedAtMs = System.currentTimeMillis();
+	}
+
+	static void closeImportModal(SettingsScreen screen) {
+		if (screen == null) {
+			return;
+		}
+		screen.templatesImportModalOpen = false;
+		screen.templatesImportModalOpenedAtMs = 0L;
+	}
+
+	static void browseImportTemplate(SettingsScreen screen) {
+		if (screen == null) {
+			return;
+		}
+		screen.showStatus(Component.literal("Opening import dialog..."), ChatFormatting.GRAY);
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null) {
+			return;
+		}
+		new Thread(() -> {
+			TemplateImportExportService.syncLastNativeDialogDirFromConfig();
+			Path chosen = TemplateImportExportService.openTemplateFileDialog("Import Template", TemplateImportExportService.LOAD, "");
+			mc.execute(() -> {
+				if (chosen == null) {
+					screen.showStatus(Component.literal("Import canceled."), ChatFormatting.GRAY);
+					return;
+				}
+				importTemplatePath(screen, chosen);
+			});
+		}, "wwaypoints-template-settings-import-dialog").start();
+	}
+
+	static void importTemplatePath(SettingsScreen screen, Path path) {
+		if (screen == null) {
+			return;
+		}
+		if (path == null || !Files.isRegularFile(path) || !ExportFileUtil.hasExtension(path.getFileName().toString(), TemplateImportExportService.EXTENSION)) {
+			screen.showStatus(Component.literal("Choose a .wtemplate file to import."), ChatFormatting.YELLOW);
+			return;
+		}
+		TemplateImportExportService.persistLastImportExportDir(path);
+		try {
+			String importedName = TemplateImportExportService.importTemplateFile(path);
+			if (importedName == null || importedName.isBlank()) {
+				screen.showStatus(Component.literal("Template import failed."), ChatFormatting.RED);
+				return;
+			}
+			closeImportModal(screen);
+			screen.showStatus(Component.literal("Imported: " + importedName), ChatFormatting.GREEN);
+			screen.templates = new ArrayList<>(WaypointTemplates.all());
+			for (int i = 0; i < screen.templates.size(); i++) {
+				WaypointTemplates.Template template = screen.templates.get(i);
+				if (template != null && importedName.equalsIgnoreCase(template.name)) {
+					screen.templatesSelectedIdx = i;
+					break;
+				}
+			}
+			screen.init();
+		} catch (Exception ignored) {
+			screen.showStatus(Component.literal("Template import failed."), ChatFormatting.RED);
+		}
+	}
+
+	static void onFilesDrop(SettingsScreen screen, List<Path> paths) {
+		if (screen == null || paths == null) {
+			return;
+		}
+		for (Path path : paths) {
+			if (path != null && Files.isRegularFile(path)
+				&& ExportFileUtil.hasExtension(path.getFileName().toString(), TemplateImportExportService.EXTENSION)) {
+				importTemplatePath(screen, path);
+				return;
+			}
+		}
+		openImportModal(screen);
+		screen.showStatus(Component.literal("Drop a .wtemplate file to import."), ChatFormatting.YELLOW);
+	}
+
+	static boolean handleImportModalClick(SettingsScreen screen, MouseButtonEvent scaled) {
+		if (screen == null || scaled == null || screen.page != SettingsScreen.Page.TEMPLATES || !screen.templatesImportModalOpen) {
+			return false;
+		}
+		if (scaled.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			return true;
+		}
+		int modalW = importModalW(screen);
+		int modalH = importModalH(screen);
+		int x = importModalX(screen, modalW);
+		int y = importModalY(screen, modalH);
+		ImportDropModalUi.Action action = ImportDropModalUi.click(x, y, modalW, modalH, scaled.x(), scaled.y(), scaled.button());
+		switch (action) {
+			case BROWSE -> browseImportTemplate(screen);
+			case CLOSE -> closeImportModal(screen);
+			default -> {
+			}
+		}
+		return true;
+	}
+
 	static void openContextMenu(SettingsScreen screen, int x, int y) {
 		closeContextMenu(screen);
-		if (selected(screen) != null) {
-			screen.templatesContextMenuOpen = true;
-			screen.templatesContextMenuX = x;
-			screen.templatesContextMenuY = y;
-			screen.templatesContextMenuActions.clear();
-			screen.templatesContextMenuActions.add(new TemplatesContextAction("Rename", false, () -> renameSelected(screen)));
-			screen.templatesContextMenuActions.add(new TemplatesContextAction("Edit", false, () -> editSelectedGroup(screen)));
-			screen.templatesContextMenuActions.add(new TemplatesContextAction("Delete", true, () -> deleteSelected(screen)));
-		}
 	}
 
 	static void closeContextMenu(SettingsScreen screen) {
-		screen.templatesContextMenuOpen = false;
-		screen.templatesContextMenuActions.clear();
 	}
 
-	static int contextMenuWidth(SettingsScreen screen) {
-		int width = 0;
+	static void renderContextMenu(SettingsScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY) {
+	}
+
+	static void renderImportModal(SettingsScreen screen, GuiGraphics graphics, int mouseX, int mouseY) {
+		if (screen == null || !screen.templatesImportModalOpen) {
+			return;
+		}
+		int modalW = importModalW(screen);
+		int modalH = importModalH(screen);
+		int x = importModalX(screen, modalW);
+		int y = importModalY(screen, modalH);
+		ImportDropModalUi.render(
+			graphics,
+			screen.screenFont(),
+			screen.panelLeft,
+			screen.contentTop,
+			screen.panelWidth(),
+			screen.contentBottom - screen.contentTop,
+			x,
+			y,
+			modalW,
+			modalH,
+			screen.templatesImportModalOpenedAtMs,
+			mouseX,
+			mouseY,
+			"Import Template",
+			"Drag and drop your .wtemplate file here"
+		);
+	}
+
+	static void renderList(SettingsScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY) {
+		if (screen.templatesListW <= 0 || screen.templatesListH <= 0) {
+			return;
+		}
 		Font font = screen.screenFont();
-		for (TemplatesContextAction a : screen.templatesContextMenuActions) {
-			if (a != null) {
-				width = Math.max(width, font.width(a.label));
+		int subtitleY = screen.templatesListY - 18;
+		guiGraphics.drawString(font, Component.literal("Manage, reorder, and share your templates."), screen.templatesListX + 8, subtitleY, UiTheme.TEXT_MUTED, false);
+
+		MyPresetRowLayout layout = templateRowLayout(screen);
+		int rowX = layout.rowX();
+		int rowW = layout.rowW();
+		int rowsTop = screen.templatesListY;
+		int rowsBottom = screen.templatesListY + screen.templatesListH;
+		if (screen.templates.isEmpty()) {
+			TemplateListUi.renderEmpty(guiGraphics, font, "No templates yet. Create one from a waypoint group.", rowX + rowW / 2, rowsTop + screen.templatesListH / 2);
+			updateTemplateRowWidgetPositions(screen);
+			return;
+		}
+
+		pruneTemplateAnimations(screen);
+		int nameMaxW = Math.max(0, layout.nameRight() - layout.nameX());
+		guiGraphics.enableScissor(rowX, rowsTop, rowX + rowW + 8, rowsBottom);
+		for (int i = 0; i < screen.templates.size(); i++) {
+			WaypointTemplates.Template template = screen.templates.get(i);
+			int visualIndex = visualTemplateIndex(screen, i, template);
+			int y = (int)Math.round(animatedTemplateRowY(screen, template, templateRowTop(screen, visualIndex)));
+			if (y + ROW_H < rowsTop || y > rowsBottom) {
+				continue;
+			}
+			boolean dragging = template != null && template.name != null && template.name.equals(screen.templatesDraggingName) && screen.templatesDragMoved;
+			if (dragging) {
+				continue;
+			}
+			boolean hovered = mouseX >= rowX && mouseX <= rowX + rowW && mouseY >= y && mouseY <= y + ROW_H - 4;
+			int bg = hovered ? 0x4A202831 : 0x3813171B;
+			guiGraphics.fill(rowX, y, rowX + rowW, y + ROW_H - 4, bg);
+			guiGraphics.renderOutline(rowX, y, rowW, ROW_H - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
+
+			if (template == null) {
+				continue;
+			}
+			renderDragDots(guiGraphics, layout.dragX(), y + 26, 0xFF7F8994);
+			int previewY = y + (ROW_H - 4 - layout.previewSize()) / 2;
+			TemplatePreviewRenderer.renderPreviewBox(guiGraphics, template, layout.previewX(), previewY, layout.previewSize());
+			String name = template.name != null ? template.name : "Template";
+			if (nameMaxW > 0 && (screen.templatesEditingName == null || !name.equals(screen.templatesEditingName))) {
+				guiGraphics.drawString(font, Component.literal(ellipsize(font, name, nameMaxW)), layout.nameX(), y + (ROW_H - font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
 			}
 		}
-		return Math.max(120, width + 16);
+		renderTemplateDragPreview(screen, guiGraphics, nameMaxW);
+		guiGraphics.disableScissor();
+		renderTemplateScrollbar(screen, guiGraphics);
+		updateTemplateRowWidgetPositions(screen);
+		renderFooterHint(screen, guiGraphics);
 	}
 
-	static int contextMenuHeight(SettingsScreen screen) {
-		int pad = 4;
-		int rowH = 18;
-		return pad * 2 + screen.templatesContextMenuActions.size() * rowH;
-	}
+	private static void initTemplateRowWidgets(SettingsScreen screen) {
+		MyPresetRowLayout layout = templateRowLayout(screen);
+		for (int i = 0; i < screen.templates.size(); i++) {
+			WaypointTemplates.Template template = screen.templates.get(i);
+			String key = templateKey(i, template);
+			int rowY = templateRowTop(screen, i);
+			WaypointTemplates.Template captured = template;
 
-	static int contextMenuLeft(SettingsScreen screen) {
-		int width = contextMenuWidth(screen);
-		int minX = screen.templatesListX;
-		int maxX = screen.templatesListX + screen.templatesListW - width;
-		return UiRenderUtil.clampInt(screen.templatesContextMenuX, minX, Math.max(minX, maxX));
-	}
+			PresetActionButton share = new PresetActionButton(
+				layout.shareX(), rowY + (ROW_H - ROW_ACTION_SIZE) / 2, layout.shareW(), ROW_ACTION_SIZE,
+				Component.literal("Share"),
+				PresetLibraryScreen.SHARE_ICON,
+				() -> {
+					selectTemplate(screen, captured);
+					exportSelected(screen);
+				},
+				false
+			);
+			registerTemplateRowWidget(screen, key, share);
+			screen.addSettingsWidget(share);
 
-	static int contextMenuTop(SettingsScreen screen) {
-		int height = contextMenuHeight(screen);
-		int bottom = screen.templatesListY + screen.templatesListH;
-		int desiredTop = screen.templatesContextMenuY;
-		if (desiredTop + height > bottom) {
-			desiredTop = screen.templatesContextMenuY - height;
+			PresetActionButton edit = new PresetActionButton(
+				layout.editX(), rowY + (ROW_H - ROW_ACTION_SIZE) / 2, layout.editW(), ROW_ACTION_SIZE,
+				Component.literal("Edit"),
+				PresetLibraryScreen.EDIT_ICON,
+				() -> {
+					selectTemplate(screen, captured);
+					editSelectedGroup(screen);
+				},
+				false
+			);
+			registerTemplateRowWidget(screen, key, edit);
+			screen.addSettingsWidget(edit);
+
+			PresetActionButton delete = new PresetActionButton(
+				layout.deleteX(), rowY + (ROW_H - ROW_ACTION_SIZE) / 2, layout.deleteW(), ROW_ACTION_SIZE,
+				Component.literal("Delete"),
+				PresetLibraryScreen.DELETE_ICON,
+				() -> {
+					selectTemplate(screen, captured);
+					deleteSelected(screen);
+				},
+				true
+			);
+			registerTemplateRowWidget(screen, key, delete);
+			screen.addSettingsWidget(delete);
+			initInlineRenameBox(screen, captured, layout, rowY, Math.max(80, layout.nameRight() - layout.nameX()));
 		}
-		int minY = screen.templatesListY;
-		int maxY = bottom - height;
-		return UiRenderUtil.clampInt(desiredTop, minY, Math.max(minY, maxY));
+		updateTemplateRowWidgetPositions(screen);
 	}
 
-	static int indexForDrag(SettingsScreen screen, double mouseY) {
-		if (screen.page == SettingsScreen.Page.TEMPLATES
-			&& screen.templatesRowH > 0
-			&& screen.templatesListW > 0
-			&& screen.templatesListH > 0
-			&& !screen.templates.isEmpty()) {
-			int row = (int)((mouseY - screen.templatesListY) / screen.templatesRowH);
-			row = Mth.clamp(row, 0, Math.max(0, screen.templatesVisibleRows - 1));
-			int idx = screen.templatesScrollRow + row;
-			return Mth.clamp(idx, 0, screen.templates.size() - 1);
+	private static MyPresetRowLayout templateRowLayout(SettingsScreen screen) {
+		int rowX = screen.templatesListX + 8;
+		int rowW = Math.max(1, screen.templatesListW - 16);
+		int actionRight = rowX + rowW - 14;
+		int deleteX = actionRight - ROW_DELETE_W;
+		int editX = deleteX - ROW_ACTION_GAP - ROW_EDIT_W;
+		int shareX = editX - ROW_ACTION_GAP - ROW_SHARE_W;
+		int previewSize = 60;
+		int previewX = rowX + 64;
+		int dragX = rowX + 18;
+		int nameX = previewX + previewSize + 16;
+		int nameRight = shareX - 18;
+		return new MyPresetRowLayout(
+			rowX, rowW, dragX, previewX, previewSize, nameX, nameRight,
+			shareX, 0,
+			shareX, 0, shareX, 0, editX, ROW_EDIT_W, shareX, ROW_SHARE_W, deleteX, ROW_DELETE_W
+		);
+	}
+
+	private static int templateRowTop(SettingsScreen screen, int index) {
+		return screen.templatesListY + index * ROW_H - screen.templatesScrollRow * ROW_H;
+	}
+
+	private static int visualTemplateIndex(SettingsScreen screen, int index, WaypointTemplates.Template template) {
+		if (!screen.templatesDragMoved || screen.templatesDraggingName == null || screen.templatesDragStartIdx < 0 || screen.templatesDragTargetIdx < 0) {
+			return index;
 		}
-		return -1;
+		if (template != null && template.name != null && screen.templatesDraggingName.equals(template.name)) {
+			return screen.templatesDragTargetIdx;
+		}
+		if (screen.templatesDragTargetIdx > screen.templatesDragStartIdx && index > screen.templatesDragStartIdx && index <= screen.templatesDragTargetIdx) {
+			return index - 1;
+		}
+		if (screen.templatesDragTargetIdx < screen.templatesDragStartIdx && index >= screen.templatesDragTargetIdx && index < screen.templatesDragStartIdx) {
+			return index + 1;
+		}
+		return index;
 	}
 
-	static void moveSelectedToIndex(SettingsScreen screen, int toIdx) {
-		WaypointTemplates.Template t = selected(screen);
-		if (t != null && t.name != null && !t.name.isBlank()) {
-			int fromIdx = screen.templatesSelectedIdx;
-			toIdx = Mth.clamp(toIdx, 0, screen.templates.size() - 1);
-			if (fromIdx >= 0 && fromIdx < screen.templates.size() && fromIdx != toIdx) {
-				WaypointTemplates.moveTemplateToIndex(t.name, toIdx);
-				ArrayList<WaypointTemplates.Template> next = new ArrayList<>(screen.templates);
-				WaypointTemplates.Template moved = next.remove(fromIdx);
-				next.add(toIdx, moved);
-				screen.templates = next;
-				screen.templatesSelectedIdx = toIdx;
+	private static double animatedTemplateRowY(SettingsScreen screen, WaypointTemplates.Template template, int targetY) {
+		String key = templateKey(-1, template);
+		if (key == null || key.isBlank()) {
+			return targetY;
+		}
+		if (!UiAnimations.enabled()) {
+			screen.templatesAnimatedRows.put(key, (double)targetY);
+			return targetY;
+		}
+		double current = screen.templatesAnimatedRows.getOrDefault(key, (double)targetY);
+		double next = current + ((double)targetY - current) * 0.14;
+		if (Math.abs(next - targetY) < 0.35) {
+			next = targetY;
+		}
+		screen.templatesAnimatedRows.put(key, next);
+		return next;
+	}
+
+	private static void pruneTemplateAnimations(SettingsScreen screen) {
+		HashSet<String> keys = new HashSet<>();
+		for (int i = 0; i < screen.templates.size(); i++) {
+			keys.add(templateKey(i, screen.templates.get(i)));
+		}
+		screen.templatesAnimatedRows.keySet().removeIf(key -> !keys.contains(key));
+	}
+
+	private static void initInlineRenameBox(SettingsScreen screen, WaypointTemplates.Template template, MyPresetRowLayout layout, int rowY, int renameW) {
+		if (template == null || template.name == null || !template.name.equals(screen.templatesEditingName)) {
+			return;
+		}
+		String renameValue = template.name;
+		int inlineRenameW = Math.min(renameW, Math.max(Math.min(118, renameW), screen.screenFont().width(renameValue) + 34));
+		screen.templatesRenameBox = new EditBox(
+			screen.screenFont(),
+			layout.nameX() - 4,
+			rowY + (ROW_H - NAME_FIELD_H) / 2,
+			inlineRenameW,
+			NAME_FIELD_H,
+			Component.literal("Template name")
+		);
+		screen.templatesRenameBox.setMaxLength(64);
+		screen.templatesRenameBox.setBordered(true);
+		screen.templatesRenameBox.setValue(renameValue);
+		screen.templatesRenameBox.setCursorPosition(screen.templatesRenameBox.getValue().length());
+		screen.templatesRenameBox.setHighlightPos(screen.templatesRenameBox.getCursorPosition());
+		screen.addSettingsWidget(screen.templatesRenameBox);
+		screen.setFocused(screen.templatesRenameBox);
+		screen.templatesRenameBox.setFocused(true);
+	}
+
+	private static void beginInlineRename(SettingsScreen screen, WaypointTemplates.Template template) {
+		if (template == null || template.name == null || template.name.isBlank()) {
+			return;
+		}
+		clearTemplateDrag(screen);
+		screen.templatesEditingName = template.name;
+		screen.init();
+	}
+
+	private static void commitInlineRename(SettingsScreen screen) {
+		if (screen.templatesEditingName == null || screen.templatesRenameBox == null) {
+			screen.templatesEditingName = null;
+			screen.templatesRenameBox = null;
+			return;
+		}
+		String oldName = screen.templatesEditingName;
+		String value = screen.templatesRenameBox.getValue() != null ? screen.templatesRenameBox.getValue().trim() : "";
+		screen.templatesEditingName = null;
+		screen.templatesRenameBox = null;
+		if (!value.isEmpty()) {
+			WaypointTemplates.renameTemplate(oldName, value);
+			screen.templates = new ArrayList<>(WaypointTemplates.all());
+			selectTemplateByName(screen, value);
+		}
+		screen.init();
+	}
+
+	private static void cancelInlineRename(SettingsScreen screen) {
+		screen.templatesEditingName = null;
+		screen.templatesRenameBox = null;
+		screen.init();
+	}
+
+	private static void registerTemplateRowWidget(SettingsScreen screen, String key, AbstractWidget widget) {
+		if (key != null && widget != null) {
+			screen.templatesRowWidgets.computeIfAbsent(key, ignored -> new ArrayList<>()).add(widget);
+		}
+	}
+
+	private static String templateKey(int index, WaypointTemplates.Template template) {
+		if (template != null && template.name != null && !template.name.isBlank()) {
+			return template.name;
+		}
+		return "#" + index;
+	}
+
+	private static void selectTemplate(SettingsScreen screen, WaypointTemplates.Template template) {
+		if (template == null) {
+			return;
+		}
+		for (int i = 0; i < screen.templates.size(); i++) {
+			WaypointTemplates.Template current = screen.templates.get(i);
+			if (current == template || (template.name != null && current != null && template.name.equals(current.name))) {
+				screen.templatesSelectedIdx = i;
+				return;
 			}
 		}
 	}
 
-	static void maybeAutoScrollForDrag(SettingsScreen screen, double mouseY) {
-		if (!screen.templates.isEmpty() && screen.templatesVisibleRows > 0) {
-			int maxRow = UiListViewport.maxScrollRow(screen.templates.size(), screen.templatesVisibleRows);
-			int edge = 10;
-			if (mouseY <= screen.templatesListY + edge && screen.templatesScrollRow > 0) {
-				screen.templatesScrollRow = Math.max(0, screen.templatesScrollRow - 1);
-			} else if (mouseY >= screen.templatesListY + screen.templatesListH - edge && screen.templatesScrollRow < maxRow) {
-				screen.templatesScrollRow = Math.min(maxRow, screen.templatesScrollRow + 1);
+	private static void selectTemplateByName(SettingsScreen screen, String name) {
+		if (name == null || name.isBlank()) {
+			return;
+		}
+		for (int i = 0; i < screen.templates.size(); i++) {
+			WaypointTemplates.Template template = screen.templates.get(i);
+			if (template != null && template.name != null && template.name.equalsIgnoreCase(name)) {
+				screen.templatesSelectedIdx = i;
+				if (screen.templatesSelectedIdx < screen.templatesScrollRow) {
+					screen.templatesScrollRow = screen.templatesSelectedIdx;
+				} else if (screen.templatesSelectedIdx >= screen.templatesScrollRow + screen.templatesVisibleRows) {
+					screen.templatesScrollRow = screen.templatesSelectedIdx - screen.templatesVisibleRows + 1;
+				}
+				screen.templatesScrollRow = UiListViewport.clampScrollRow(screen.templatesScrollRow, screen.templates.size(), screen.templatesVisibleRows);
+				return;
 			}
 		}
 	}
 
-	static boolean isMouseOverContextMenu(SettingsScreen screen, double mouseX, double mouseY) {
-		if (screen.templatesContextMenuOpen && !screen.templatesContextMenuActions.isEmpty()) {
-			int menuX = contextMenuLeft(screen);
-			int menuY = contextMenuTop(screen);
-			int width = contextMenuWidth(screen);
-			int height = contextMenuHeight(screen);
-			return mouseX >= menuX && mouseX <= menuX + width && mouseY >= menuY && mouseY <= menuY + height;
+	private static void updateTemplateRowWidgetPositions(SettingsScreen screen) {
+		if (screen.templatesRowWidgets.isEmpty()) {
+			return;
+		}
+		int rowsTop = screen.templatesListY;
+		int rowsBottom = screen.templatesListY + screen.templatesListH;
+		for (int i = 0; i < screen.templates.size(); i++) {
+			WaypointTemplates.Template template = screen.templates.get(i);
+			String key = templateKey(i, template);
+			List<AbstractWidget> widgets = screen.templatesRowWidgets.get(key);
+			if (widgets == null || widgets.isEmpty()) {
+				continue;
+			}
+			int visualIndex = visualTemplateIndex(screen, i, template);
+			int rowY = (int)Math.round(animatedTemplateRowY(screen, template, templateRowTop(screen, visualIndex)));
+			boolean dragging = template != null && template.name != null && template.name.equals(screen.templatesDraggingName) && screen.templatesDragMoved;
+			boolean intersects = !dragging && rowY + ROW_H - 4 > rowsTop && rowY < rowsBottom;
+			for (AbstractWidget widget : widgets) {
+				if (widget == null) {
+					continue;
+				}
+				widget.visible = intersects;
+				if (!intersects) {
+					continue;
+				}
+				widget.setY(rowY + (ROW_H - widget.getHeight()) / 2);
+				if (widget instanceof PresetActionButton actionButton) {
+					actionButton.setVerticalClip(rowsTop, rowsBottom);
+				}
+			}
+		}
+	}
+
+	private static boolean isOverVisibleRowAction(SettingsScreen screen, double mouseX, double mouseY) {
+		for (List<AbstractWidget> widgets : screen.templatesRowWidgets.values()) {
+			for (AbstractWidget widget : widgets) {
+				if (widget != null && widget.visible && widget.isMouseOver(mouseX, mouseY)) {
+					return true;
+				}
+			}
 		}
 		return false;
 	}
 
-	static boolean handleContextMenuClick(SettingsScreen screen, double mouseX, double mouseY) {
-		if (!screen.templatesContextMenuOpen || screen.templatesContextMenuActions.isEmpty()) {
+	private static boolean isMouseOverDragHandle(SettingsScreen screen, double mouseX, double mouseY, int idx) {
+		if (idx < 0 || idx >= screen.templates.size()) {
 			return false;
-		} else if (!isMouseOverContextMenu(screen, mouseX, mouseY)) {
+		}
+		MyPresetRowLayout layout = templateRowLayout(screen);
+		int rowY = templateRowTop(screen, idx);
+		int handleRight = layout.previewX() + layout.previewSize() + 8;
+		return mouseX >= layout.rowX() && mouseX <= handleRight && mouseY >= rowY && mouseY <= rowY + ROW_H - 4;
+	}
+
+	private static boolean isMouseOverTemplateName(SettingsScreen screen, double mouseX, double mouseY, int idx) {
+		if (idx < 0 || idx >= screen.templates.size()) {
 			return false;
-		} else {
-			int rowH = 18;
-			int pad = 4;
-			int idx = (int)((mouseY - contextMenuTop(screen) - pad) / rowH);
-			if (idx >= 0 && idx < screen.templatesContextMenuActions.size()) {
-				TemplatesContextAction action = screen.templatesContextMenuActions.get(idx);
-				if (action != null && action.action != null) {
-					action.action.run();
-				}
-				closeContextMenu(screen);
-				return true;
-			}
-			return true;
+		}
+		MyPresetRowLayout layout = templateRowLayout(screen);
+		int rowY = templateRowTop(screen, idx);
+		return mouseX >= layout.nameX() - 8 && mouseX <= layout.nameRight() + 8 && mouseY >= rowY && mouseY <= rowY + ROW_H - 4;
+	}
+
+	private static void beginDrag(SettingsScreen screen, int idx, double mouseY, WaypointTemplates.Template template) {
+		screen.templatesDragActive = true;
+		screen.templatesDragMoved = false;
+		screen.templatesDragStartIdx = idx;
+		screen.templatesDragTargetIdx = idx;
+		screen.templatesDragStartY = mouseY;
+		screen.templatesDragCurrentY = mouseY;
+		screen.templatesDraggingName = template != null ? template.name : null;
+	}
+
+	private static int indexForDrag(SettingsScreen screen, double mouseY) {
+		if (screen.templates.isEmpty() || screen.templatesRowH <= 0) {
+			return -1;
+		}
+		int row = (int)((mouseY - screen.templatesListY) / screen.templatesRowH);
+		row = Mth.clamp(row, 0, Math.max(0, screen.templatesVisibleRows - 1));
+		return Mth.clamp(screen.templatesScrollRow + row, 0, screen.templates.size() - 1);
+	}
+
+	private static void maybeAutoScrollForDrag(SettingsScreen screen, double mouseY) {
+		int maxRow = UiListViewport.maxScrollRow(screen.templates.size(), screen.templatesVisibleRows);
+		int edge = 38;
+		if (mouseY <= screen.templatesListY + edge && screen.templatesScrollRow > 0) {
+			screen.templatesScrollRow = Math.max(0, screen.templatesScrollRow - 1);
+		} else if (mouseY >= screen.templatesListY + screen.templatesListH - edge && screen.templatesScrollRow < maxRow) {
+			screen.templatesScrollRow = Math.min(maxRow, screen.templatesScrollRow + 1);
 		}
 	}
 
-	static void renderContextMenu(SettingsScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY) {
-		if (screen.page == SettingsScreen.Page.TEMPLATES && screen.templatesContextMenuOpen && !screen.templatesContextMenuActions.isEmpty()) {
-			int menuX = contextMenuLeft(screen);
-			int menuY = contextMenuTop(screen);
-			int width = contextMenuWidth(screen);
-			int height = contextMenuHeight(screen);
-			guiGraphics.fill(menuX, menuY, menuX + width, menuY + height, -535818224);
-			guiGraphics.fill(menuX, menuY, menuX + width, menuY + 1, -11756801);
-			guiGraphics.fill(menuX, menuY + height - 1, menuX + width, menuY + height, -11756801);
-			int pad = 4;
-			int rowH = 18;
-			int rowY = menuY + pad;
-			Font font = screen.screenFont();
-			for (int i = 0; i < screen.templatesContextMenuActions.size(); i++) {
-				TemplatesContextAction action = screen.templatesContextMenuActions.get(i);
-				boolean hovered = mouseX >= menuX && mouseX <= menuX + width && mouseY >= rowY && mouseY <= rowY + rowH;
-				if (hovered) {
-					guiGraphics.fill(menuX + 1, rowY, menuX + width - 1, rowY + rowH, 709663487);
-				}
-				int color = action != null && action.destructive ? -2266261 : -1644826;
-				String label = action != null ? action.label : "";
-				guiGraphics.drawString(font, Component.literal(label), menuX + 8, rowY + 5, color, false);
-				rowY += rowH;
+	private static void clearTemplateDrag(SettingsScreen screen) {
+		screen.templatesDragActive = false;
+		screen.templatesDragMoved = false;
+		screen.templatesDragStartIdx = -1;
+		screen.templatesDragTargetIdx = -1;
+		screen.templatesDragStartY = 0.0;
+		screen.templatesDragCurrentY = 0.0;
+		screen.templatesDraggingName = null;
+	}
+
+	private static void renderTemplateScrollbar(SettingsScreen screen, GuiGraphics graphics) {
+		if (screen.templates.size() <= screen.templatesVisibleRows) {
+			return;
+		}
+		int trackX = screen.templatesListX + screen.templatesListW - 6;
+		int trackY = screen.templatesListY;
+		int trackH = Math.max(24, screen.templatesListH);
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY, trackH, screen.templatesVisibleRows, screen.templates.size(), screen.templatesScrollRow, 24);
+		if (thumb == null) {
+			return;
+		}
+		graphics.fill(trackX, trackY, trackX + 4, trackY + trackH, 0x301D232A);
+		graphics.fill(trackX, thumb.y(), trackX + 4, thumb.y() + thumb.height(), 0xAA7A8490);
+	}
+
+	private static void renderTemplateDragPreview(SettingsScreen screen, GuiGraphics graphics, int nameW) {
+		if (screen.templatesDraggingName == null || !screen.templatesDragMoved || screen.templatesDragTargetIdx < 0) {
+			return;
+		}
+		MyPresetRowLayout layout = templateRowLayout(screen);
+		int targetY = templateRowTop(screen, Math.max(0, screen.templatesDragTargetIdx));
+		graphics.fill(layout.rowX() + 4, targetY - 2, layout.rowX() + layout.rowW() - 4, targetY + 1, UiTheme.ACCENT);
+		WaypointTemplates.Template dragging = null;
+		for (WaypointTemplates.Template template : screen.templates) {
+			if (template != null && screen.templatesDraggingName.equals(template.name)) {
+				dragging = template;
+				break;
+			}
+		}
+		if (dragging == null) {
+			return;
+		}
+		int y = (int)Math.round(screen.templatesDragCurrentY - ROW_H / 2.0);
+		y = Math.max(templateRowTop(screen, 0), Math.min(screen.templatesListY + screen.templatesListH - ROW_H, y));
+		graphics.fill(layout.rowX(), y, layout.rowX() + layout.rowW(), y + ROW_H - 4, UiTheme.ROW_SELECTED_BG);
+		graphics.renderOutline(layout.rowX(), y, layout.rowW(), ROW_H - 4, UiTheme.ACCENT);
+		renderDragDots(graphics, layout.dragX(), y + 26, 0xFFE5EDF7);
+		int previewY = y + (ROW_H - 4 - layout.previewSize()) / 2;
+		TemplatePreviewRenderer.renderPreviewBox(graphics, dragging, layout.previewX(), previewY, layout.previewSize());
+		String label = dragging.name != null ? dragging.name : "Template";
+		if (nameW > 0) {
+			graphics.drawString(screen.screenFont(), Component.literal(ellipsize(screen.screenFont(), label, nameW)), layout.nameX(), y + (ROW_H - screen.screenFont().lineHeight) / 2 - 1, UiTheme.TEXT, false);
+		}
+	}
+
+	private static void renderFooterHint(SettingsScreen screen, GuiGraphics graphics) {
+		String hint = "Drag and drop to reorder templates.";
+		int actionLeft = screen.panelRight() - FOOTER_INSET - FOOTER_IMPORT_W;
+		int maxHintW = Math.max(40, actionLeft - screen.templatesListX - 22);
+		Font font = screen.screenFont();
+		if (font.width(hint) > maxHintW && maxHintW > font.width("...")) {
+			hint = font.plainSubstrByWidth(hint, maxHintW - font.width("...")) + "...";
+		}
+		graphics.drawString(font, Component.literal(hint), screen.templatesListX + FOOTER_INSET, footerY(screen, PresetLibraryScreen.MY_PRESET_FOOTER_BUTTON_H) - 13, UiTheme.TEXT_MUTED, false);
+	}
+
+	private static int footerY(SettingsScreen screen, int footerH) {
+		return screen.contentBottom() - FOOTER_INSET - footerH;
+	}
+
+	private static int importModalW(SettingsScreen screen) {
+		return Math.min(390, Math.max(260, screen.panelWidth() - 88));
+	}
+
+	private static int importModalH(SettingsScreen screen) {
+		return Math.min(286, Math.max(210, screen.contentBottom() - screen.contentTop - 48));
+	}
+
+	private static int importModalX(SettingsScreen screen, int modalW) {
+		return screen.panelLeft() + (screen.panelWidth() - modalW) / 2;
+	}
+
+	private static int importModalY(SettingsScreen screen, int modalH) {
+		return screen.contentTop + Math.max(0, (screen.contentBottom() - screen.contentTop - modalH) / 2);
+	}
+
+	private static void renderDragDots(GuiGraphics graphics, int x, int y, int color) {
+		for (int row = 0; row < 3; row++) {
+			for (int col = 0; col < 2; col++) {
+				int px = x + col * 8;
+				int py = y + row * 8;
+				graphics.fill(px, py, px + 4, py + 4, color);
 			}
 		}
 	}
 
-	static void renderList(SettingsScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY) {
-		if (screen.templatesListW > 0 && screen.templatesListH > 0) {
-			Font font = screen.screenFont();
-			guiGraphics.fill(
-				screen.templatesListX, screen.templatesListY, screen.templatesListX + screen.templatesListW, screen.templatesListY + screen.templatesListH, 537923600
-			);
-			guiGraphics.renderOutline(screen.templatesListX, screen.templatesListY, screen.templatesListW, screen.templatesListH, 822083583);
-			if (screen.templates.isEmpty()) {
-				guiGraphics.drawCenteredString(
-					font,
-					Component.literal("No templates yet"),
-					screen.templatesListX + screen.templatesListW / 2,
-					screen.templatesListY + screen.templatesListH / 2 - 4,
-					-7364429
-				);
-			} else {
-				int end = Math.min(screen.templates.size(), screen.templatesScrollRow + screen.templatesVisibleRows);
-				for (int i = screen.templatesScrollRow; i < end; i++) {
-					int rowY = screen.templatesListY + (i - screen.templatesScrollRow) * screen.templatesRowH;
-					boolean hovered = isMouseOverList(screen, mouseX, mouseY) && mouseY >= rowY && mouseY <= rowY + screen.templatesRowH;
-					boolean selected = i == screen.templatesSelectedIdx;
-					int bg = selected ? 573789032 : (hovered ? 536870911 : 0);
-					if (bg != 0) {
-						guiGraphics.fill(screen.templatesListX + 1, rowY, screen.templatesListX + screen.templatesListW - 1, rowY + screen.templatesRowH, bg);
-					}
-					if (selected) {
-						guiGraphics.fill(screen.templatesListX + 1, rowY, screen.templatesListX + 3, rowY + screen.templatesRowH, -11756801);
-					}
-					WaypointTemplates.Template t = screen.templates.get(i);
-					if (t != null) {
-						String iconId = t.group != null ? (t.group.iconId != null ? t.group.iconId : "minecraft:grass_block") : "minecraft:grass_block";
-						int iconX = screen.templatesListX + 4;
-						int iconY = rowY + Math.max(2, (screen.templatesRowH - 16) / 2);
-						WaypointIcons.renderIcon(guiGraphics, iconId, iconX, iconY);
-						int count = t.members != null ? t.members.size() : 0;
-						String name = t.name != null ? t.name : "Template";
-						String countText = count + " wp";
-						int countW = font.width(countText);
-						int textX = screen.templatesListX + 26;
-						int textY = rowY + Math.max(2, (screen.templatesRowH - 8) / 2);
-						int maxNameW = Math.max(0, screen.templatesListW - 6 - countW - (textX - screen.templatesListX) - 6);
-						String drawName = name;
-						if (font.width(name) > maxNameW && maxNameW > font.width("Ã¢â‚¬Â¦")) {
-							drawName = font.plainSubstrByWidth(name, maxNameW - font.width("Ã¢â‚¬Â¦")) + "Ã¢â‚¬Â¦";
-						}
-						guiGraphics.drawString(font, Component.literal(drawName), textX, textY, -1381654, false);
-						guiGraphics.drawString(
-							font, Component.literal(countText), screen.templatesListX + screen.templatesListW - 6 - countW, textY, -7364429, false
-						);
-					}
-				}
-				if (screen.templates.size() > screen.templatesVisibleRows) {
-					int trackX = screen.templatesListX + screen.templatesListW - 3;
-					int trackY0 = screen.templatesListY + 1;
-					int trackY1 = screen.templatesListY + screen.templatesListH - 1;
-					int trackH = trackY1 - trackY0;
-					UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY0, trackH, screen.templatesVisibleRows, screen.templates.size(), screen.templatesScrollRow, 18);
-					guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, 1073741823);
-					if (thumb != null) {
-						guiGraphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), -1325400065);
-					}
-				}
-			}
+	private static String ellipsize(Font font, String text, int width) {
+		String s = text != null ? text : "";
+		if (width <= 0) {
+			return "";
 		}
+		String ellipsis = "...";
+		if (font.width(s) > width && width > font.width(ellipsis)) {
+			return font.plainSubstrByWidth(s, width - font.width(ellipsis)) + ellipsis;
+		}
+		return font.plainSubstrByWidth(s, width);
 	}
 }
-
-
-
-
-
-
-

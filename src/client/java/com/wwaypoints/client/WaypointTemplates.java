@@ -113,6 +113,7 @@ public final class WaypointTemplates {
 		public LabelComposition labelComposition;
 		public LabelGlobals labelGlobals;
 		public boolean pendingBlockIconResolution;
+		public BlockModelShape blockModelShape;
 	}
 
 	public static final class ClumpMember {
@@ -122,6 +123,7 @@ public final class WaypointTemplates {
 		public String name;
 		public int colorRgb;
 		public String iconId;
+		public BlockModelShape blockModelShape;
 	}
 
 	private static final List<Template> TEMPLATES = new ArrayList<>();
@@ -152,6 +154,38 @@ public final class WaypointTemplates {
 		synchronized (TEMPLATES) {
 			return Collections.unmodifiableList(new ArrayList<>(TEMPLATES));
 		}
+	}
+
+	public static boolean normalizeLoadedTemplate(Template t) {
+		if (t == null || t.name == null || t.name.isBlank()) {
+			return false;
+		}
+		if (t.anchor == null) {
+			t.anchor = new Anchor();
+			t.anchor.facing = Facing.NORTH;
+		}
+		if (t.anchor.facing == null) {
+			t.anchor.facing = Facing.NORTH;
+		}
+		if (t.group == null) {
+			t.group = new Group();
+			t.group.colorRgb = 0xAAAAAA;
+		}
+		if (t.members == null) {
+			t.members = List.of();
+		}
+		if (t.group.displayMode == null) {
+			Waypoint.LabelType lt = t.group.labelType != null ? t.group.labelType : Waypoint.LabelType.INITIAL;
+			t.group.displayMode = lt == Waypoint.LabelType.NONE ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
+		}
+		for (Member m : t.members) {
+			if (m == null) continue;
+			if (m.displayMode == null) {
+				Waypoint.LabelType lt = m.labelType != null ? m.labelType : Waypoint.LabelType.INITIAL;
+				m.displayMode = lt == Waypoint.LabelType.NONE ? Waypoint.DisplayMode.BLOCK_ONLY : Waypoint.DisplayMode.BOTH;
+			}
+		}
+		return true;
 	}
 
 	public static Template getByName(String name) {

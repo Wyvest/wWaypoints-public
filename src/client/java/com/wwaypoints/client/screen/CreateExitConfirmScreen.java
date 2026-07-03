@@ -105,24 +105,16 @@ final class CreateExitConfirmScreen extends Screen {
 		int gap = 6;
 		int btnW = panelW - PAD * 2;
 		int btnX = panelX + PAD;
-		int buttonsH = (btnH * 3) + (gap * 2);
+		int buttonsH = (btnH * 2) + gap;
 		buttonGroupTop = panelY + panelH - PAD - buttonsH;
 		int btnY = buttonGroupTop;
 
-		UiButton create = new UiButton(btnX, btnY, btnW, btnH, Component.literal("Create waypoint"), () -> {
-			closeToParent();
-			if (parent != null) {
-				parent.primaryAction();
-			}
-		}, true, UiButton.Style.PRIMARY);
-		addRenderableWidget(create);
-
-		UiButton cont = new UiButton(btnX, btnY + btnH + gap, btnW, btnH, Component.literal("Continue editing"), () -> {
+		UiButton cont = new UiButton(btnX, btnY, btnW, btnH, Component.literal("Continue editing"), () -> {
 			closeToParent();
 		}, true);
 		addRenderableWidget(cont);
 
-		UiButton close = new UiButton(btnX, btnY + (btnH + gap) * 2, btnW, btnH, Component.literal("Close"), () -> {
+		UiButton close = new UiButton(btnX, btnY + btnH + gap, btnW, btnH, Component.literal("Close"), () -> {
 			if (mc != null) {
 				WaypointsClient.onWaypointMenuClosed(mc);
 				mc.setScreen(null);

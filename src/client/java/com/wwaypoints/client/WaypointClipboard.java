@@ -66,6 +66,9 @@ public final class WaypointClipboard {
 			if (waypoint.hasLabelGlobals()) {
 				obj.add("labelGlobals", GSON.toJsonTree(waypoint.getLabelGlobals()));
 			}
+			if (waypoint.getBlockModelShape() != null) {
+				obj.add("blockModelShape", GSON.toJsonTree(waypoint.getBlockModelShape()));
+			}
 			if (waypoint.isHidden()) {
 				obj.addProperty("hidden", true);
 			}
@@ -118,6 +121,9 @@ public final class WaypointClipboard {
 						memberObj.addProperty("name", member.name());
 						memberObj.addProperty("color", member.color());
 						memberObj.addProperty("iconId", member.iconId());
+						if (member.blockModelShape() != null) {
+							memberObj.add("blockModelShape", GSON.toJsonTree(member.blockModelShape()));
+						}
 						members.add(memberObj);
 					}
 					obj.add("members", members);
@@ -231,6 +237,9 @@ public final class WaypointClipboard {
 		}
 
 		Waypoint waypoint = new Waypoint(id, new BlockPos(x, y, z), name, legacyRgb, iconId, locked, type);
+		if (obj.has("blockModelShape")) {
+			waypoint.setBlockModelShape(BlockModelShape.fromJson(GSON, obj.get("blockModelShape")));
+		}
 		if (obj.has("dynamicY")) {
 			try {
 				waypoint.setDynamicY(type == Waypoint.Type.NORMAL && obj.get("dynamicY").getAsBoolean());
@@ -439,7 +448,8 @@ public final class WaypointClipboard {
 				String name = member.has("name") ? member.get("name").getAsString() : "";
 				int color = member.has("color") ? member.get("color").getAsInt() : legacyRgb;
 				String memberIcon = member.has("iconId") ? member.get("iconId").getAsString() : iconId;
-				clumpData.putMember(new ClumpData.Member(new BlockPos(x, y, z), name, color, memberIcon));
+				BlockModelShape blockModelShape = member.has("blockModelShape") ? BlockModelShape.fromJson(GSON, member.get("blockModelShape")) : null;
+				clumpData.putMember(new ClumpData.Member(new BlockPos(x, y, z), name, color, memberIcon, blockModelShape));
 			}
 		}
 		clumpData.setAllColor(waypoint.getColor());
@@ -474,4 +484,5 @@ public final class WaypointClipboard {
 		}
 		return folderData;
 	}
+
 }

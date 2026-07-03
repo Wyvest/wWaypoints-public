@@ -134,6 +134,8 @@ public class Waypoint {
 	/** When true, the stored Y is an anchor only; labels follow the player's eye Y and block display is suppressed. */
 	private boolean dynamicY;
 	private double dynamicYOffset;
+	/** Last non-air block model used for this waypoint's block highlight. */
+	private BlockModelShape blockModelShape;
 	/** Folder-only local navigation shortcut. Stored as an InputConstants key name. */
 	private String folderNavigationKeybind;
 
@@ -532,6 +534,18 @@ public class Waypoint {
 			this.dynamicYOffset = normalized;
 			invalidatePositionCaches();
 		}
+	}
+
+	public BlockModelShape getBlockModelShape() {
+		return blockModelShape;
+	}
+
+	public void setBlockModelShape(BlockModelShape blockModelShape) {
+		this.blockModelShape = BlockModelShape.copy(blockModelShape);
+	}
+
+	public void clearBlockModelShape() {
+		this.blockModelShape = null;
 	}
 
 	public String getFolderNavigationKeybind() {

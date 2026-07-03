@@ -110,7 +110,7 @@ public final class CustomIconPickerScreen extends Screen {
 		int zoomW = 58;
 		int actionGap = 5;
 		int actionsW = openW + refreshW + zoomW + actionGap * 3;
-		searchBox = new EditBox(this.font, panelX + pad, searchY, Math.max(60, panelW - pad * 2 - actionsW), btnH, Component.literal("Search"));
+		searchBox = SearchEditBoxFactory.create(this.font, panelX + pad, searchY, Math.max(60, panelW - pad * 2 - actionsW), btnH, Component.literal("Search"));
 		searchBox.setHint(Component.literal("Search files..."));
 		searchBox.setResponder(v -> {
 			applyFilter(v);

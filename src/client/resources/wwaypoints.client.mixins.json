@@ -16,6 +16,7 @@
     "KeyboardInputToggleSneakMixin",
     "LocalPlayerToggleSneakMixin",
     "MinecraftToggleSneakUseItemMixin",
+    "OptionsKeyMappingsAccessor",
     "PlayerToggleSneakSecondaryUseMixin",
     "RenderSetupAccessor",
     "RenderSetupTextureBindingAccessor",

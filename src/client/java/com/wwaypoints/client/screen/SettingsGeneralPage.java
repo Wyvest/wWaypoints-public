@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.BlockModelHighlightGeometry;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
 import java.util.List;
@@ -19,6 +20,7 @@ final class SettingsGeneralPage {
 		y = addZoomWithFovRow(screen, y, btnH, rowGap, cfg);
 		y = addDeathWaypointsRow(screen, y, btnH, rowGap, cfg);
 		y = SettingsContentRows.addSectionSpacer(screen, y, 6);
+		y = addUseBlockModelRow(screen, y, btnH, rowGap, cfg);
 		y = addSortOrderRow(screen, y, btnH, rowGap, cfg);
 		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 		addGeneralUiRows(screen, y, btnH, rowGap, cfg);
@@ -50,6 +52,19 @@ final class SettingsGeneralPage {
 				}
 			}, true, "Configure", () -> screen.openSpecialLabelStylist(HopliteAppearanceScreen.Kind.DEATH)
 		);
+	}
+
+	private static int addUseBlockModelRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {
+		return SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, "Use Block Model", "When ON, block highlights fit slabs, stairs, buttons, and similar block shapes.", () -> cfg.useBlockModel, v -> {
+			if (cfg.useBlockModel == v) {
+				return;
+			}
+			SettingsConfigUndoModel.push(screen, cfg);
+			cfg.useBlockModel = v;
+			BlockModelHighlightGeometry.clearLastAirShapeCache();
+			WaypointsClient.saveConfig();
+			WaypointsClient.saveWaypoints();
+		}, true);
 	}
 
 	private static int addSortOrderRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {

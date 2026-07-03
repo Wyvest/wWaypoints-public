@@ -83,6 +83,7 @@ final class WaypointUndoSnapshotService {
 		dst.setSourcePresetId(src.getSourcePresetId());
 		dst.setLabelComposition(LabelCompositions.deepCopy(src.getLabelComposition()));
 		dst.setLabelGlobals(LabelGlobals.copy(src.getLabelGlobals()));
+		dst.setBlockModelShape(src.getBlockModelShape());
 
 		if (src.hasOutlineOpacityPercentOverride()) dst.setOutlineOpacityPercentOverride(src.getOutlineOpacityPercentOverride());
 		if (src.hasFillOpacityPercentOverride()) dst.setFillOpacityPercentOverride(src.getFillOpacityPercentOverride());
@@ -104,7 +105,7 @@ final class WaypointUndoSnapshotService {
 		for (ClumpData.Member m : src.getMembersByPos().values()) {
 			if (m == null || m.pos() == null) continue;
 			BlockPos pos = new BlockPos(m.pos().getX(), m.pos().getY(), m.pos().getZ());
-			dst.putMember(new ClumpData.Member(pos, m.name(), m.color(), m.iconId()));
+			dst.putMember(new ClumpData.Member(pos, m.name(), m.color(), m.iconId(), m.blockModelShape()));
 		}
 		return dst;
 	}

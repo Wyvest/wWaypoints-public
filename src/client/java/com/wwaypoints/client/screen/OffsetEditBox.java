@@ -54,22 +54,35 @@ final class OffsetEditBox extends EditBox {
 		return this;
 	}
 
+	void setUiChromeBounds(int x, int y, int width, int height) {
+		if (this.glassyChrome && !this.compactChrome) {
+			this.setX(x + this.chromePadLeft);
+			this.setWidth(Math.max(1, width - this.chromePadLeft - this.chromePadRight));
+		} else {
+			this.setX(x);
+			this.setWidth(width);
+		}
+		this.setY(y);
+		this.setHeight(height);
+	}
+
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		if (guiGraphics != null && this.glassyChrome) {
+			this.setBordered(false);
 			int x = this.compactChrome ? this.getX() : this.getX() - this.chromePadLeft;
 			int y = this.compactChrome ? this.getY() : this.getY() - 2;
 			int w = this.compactChrome ? this.getWidth() : this.getWidth() + this.chromePadLeft + this.chromePadRight;
 			int h = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
 			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() ? 0x70101010 : 0x58101010);
 			guiGraphics.renderOutline(x, y, w, h, this.isFocused() ? -11756801 : 822083583);
-			if (this.leadingIcon != null) {
+			if (this.leadingIcon != null && this.getValue().isEmpty()) {
 				int iconX = x + Math.max(5, (this.chromePadLeft - this.leadingIconSize) / 2);
 				int iconY = y + Math.max(0, (h - this.leadingIconSize) / 2);
 				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, this.leadingIcon, iconX, iconY, 0.0F, 0.0F, this.leadingIconSize, this.leadingIconSize, 16, 16, 16, 16, 0xFFB8C6D8);
 			}
 		}
 		int yOffset = this.compactChrome ? Math.max(0, (this.getHeight() - Minecraft.getInstance().font.lineHeight) / 2) + 1 : this.textYOffset;
-		int xOffset = this.compactChrome ? 4 : 0;
+		int xOffset = this.compactChrome ? this.chromePadLeft : 0;
 		if (guiGraphics != null && (xOffset != 0 || yOffset != 0)) {
 			guiGraphics.pose().pushMatrix();
 			guiGraphics.pose().translate(xOffset, yOffset);

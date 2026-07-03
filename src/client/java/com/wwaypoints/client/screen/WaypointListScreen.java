@@ -653,10 +653,14 @@ LabelGlobals createDraftGlobals;
 			return;
 		}
 		boolean show = isRootScope() || isFolderScopeWithGroups();
-		boolean active = show && !isSearchActive();
+		boolean active = show && !isSearchActive() && WaypointListNavigationModel.hasFolderToggleTargets(WaypointsClient.waypointManager, nav());
 		folderToggleButton.visible = show;
 		folderToggleButton.active = active;
 		updateHeaderLayoutForFolderToggle();
+	}
+
+	boolean hasFolderToggleTargets() {
+		return WaypointListNavigationModel.hasFolderToggleTargets(WaypointsClient.waypointManager, nav());
 	}
 
 	private void updateHeaderLayoutForFolderToggle() {

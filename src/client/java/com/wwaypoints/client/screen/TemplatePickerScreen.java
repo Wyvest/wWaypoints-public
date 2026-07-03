@@ -243,7 +243,7 @@ public final class TemplatePickerScreen extends Screen {
 		guiGraphics.renderOutline(listX, listY, listW, listH, UiTheme.PANEL_BORDER);
 
 		if (templates.isEmpty()) {
-			guiGraphics.drawCenteredString(this.font, Component.literal("No templates yet"), panelX + w / 2, listY + listH / 2 - 4, UiTheme.TEXT_SUBTLE);
+			TemplateListUi.renderEmpty(guiGraphics, this.font, "No templates yet", panelX + w / 2, listY + listH / 2);
 			super.render(guiGraphics, mx, my, delta);
 			guiGraphics.pose().popMatrix();
 			return;

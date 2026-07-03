@@ -21,6 +21,7 @@ final class WaypointListTooltipRenderer {
 		}
 		boolean draggingBackDropTarget = screen.draggingActive && screen.isBackDropTarget(mouseX, mouseY);
 		boolean folderToggleOpenNow = screen.folderToggleButton != null && screen.folderToggleButton.visible && screen.isFolderToggleOpen();
+		boolean folderToggleHasTargets = screen.folderToggleButton != null && screen.folderToggleButton.visible && screen.hasFolderToggleTargets();
 		boolean lockedEditActive = screen.selected != null && screen.isCurrentEditLocked() && (screen.multiSelectedIds.size() <= 1 || screen.isBulkEditActive());
 		Component lockedTooltip = lockedEditActive ? screen.lockedEditTooltip() : Component.empty();
 		boolean lockedColorControlHovered = lockedEditActive
@@ -37,6 +38,7 @@ final class WaypointListTooltipRenderer {
 			draggingBackDropTarget,
 			screen.folderToggleButton,
 			folderToggleOpenNow,
+			folderToggleHasTargets,
 			lockedEditActive,
 			lockedTooltip,
 			lockedColorControlHovered,
@@ -61,6 +63,7 @@ final class WaypointListTooltipRenderer {
 		boolean draggingBackDropTarget,
 		AbstractWidget folderToggleButton,
 		boolean folderToggleOpen,
+		boolean folderToggleHasTargets,
 		boolean lockedEditActive,
 		Component lockedEditTooltip,
 		boolean lockedColorControlHovered,
@@ -82,7 +85,7 @@ final class WaypointListTooltipRenderer {
 			return;
 		}
 		if (folderToggleButton != null && folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
-			String label = folderToggleButton.active ? (folderToggleOpen ? "Close all" : "Open all") : "Search is active";
+			String label = folderToggleButton.active ? (folderToggleOpen ? "Close all" : "Open all") : (folderToggleHasTargets ? "Search is active" : "No folders or groups");
 			guiGraphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
 			return;
 		}

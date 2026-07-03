@@ -59,6 +59,26 @@ final class WaypointListNavigationModel {
 		return folderId != null && folderHasGroups(manager, folderId);
 	}
 
+	static boolean hasFolderToggleTargets(WaypointManager manager, WaypointMenuNavigation.State nav) {
+		if (isRootScope(nav)) {
+			return hasVisibleRootFolderOrGroup(manager);
+		}
+		String folderId = activeFolderId(nav);
+		return folderHasGroups(manager, folderId);
+	}
+
+	private static boolean hasVisibleRootFolderOrGroup(WaypointManager manager) {
+		for (Waypoint waypoint : manager.getWaypoints()) {
+			if (waypoint == null || WaypointListRules.isHiddenInList(waypoint)) {
+				continue;
+			}
+			if (waypoint.getType() == Waypoint.Type.FOLDER || waypoint.getType() == Waypoint.Type.GROUP) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	static boolean anyFolderOpen(
 		WaypointManager manager,
 		Set<String> foldedFolderIds,

@@ -457,10 +457,18 @@ public class ModConfig {
 	public boolean signGuiPopup = true;
 
 	/**
-	 * When ON, enables toggle-sneak improvements such as preserving toggle-sneak while screens are open and
-	 * improved right click interactions while toggle-sneaking.
+	 * Legacy toggle-sneak improvements flag. New configs use the focused toggle-sneak option fields below.
 	 */
-	public boolean toggleSneakImprovements = true;
+	public transient boolean toggleSneakImprovements = true;
+
+	/** When ON, toggle sneak stays active while inventory/container screens are open. */
+	public Boolean toggleSneakStaySneakedInContainers = null;
+
+	/** When ON, toggle-sneaking improves right click interactions such as containers and waterlogging. */
+	public Boolean toggleSneakBetterInteractions = null;
+
+	/** When ON, sprint key state can keep sneak-sprinting active after movement input stops. */
+	public Boolean toggleSneakBetterSprinting = null;
 
 	/**
 	 * When ON, pressing the normal Sneak key while Toggle Sneak is enabled will cancel Toggle Sneak on release.

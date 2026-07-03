@@ -11,6 +11,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -24,11 +25,15 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.EnderChestBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.RepeaterBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,10 +41,13 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
+import java.util.function.Supplier;
+
 @Mixin(Minecraft.class)
 public class MinecraftToggleSneakUseItemMixin {
 	@Shadow public MultiPlayerGameMode gameMode;
 	@Shadow public LocalPlayer player;
+	@Shadow public HitResult hitResult;
 
 	@WrapOperation(
 		method = "startUseItem",
@@ -55,11 +63,18 @@ public class MinecraftToggleSneakUseItemMixin {
 		BlockHitResult hit,
 		Operation<InteractionResult> original
 	) {
-		if (!WaypointsClient.areToggleSneakImprovementsEnabled() || !WaypointsClient.isToggleSneakEnabled()) {
+		if (!WaypointsClient.areBetterSneakInteractionsEnabled() || !WaypointsClient.isToggleSneakEnabled()) {
+			return original.call(gameMode, player, hand, hit);
+		}
+		if (WaypointsClient.isToggleSneakVanillaSneakInteractionOverrideActive()) {
 			return original.call(gameMode, player, hand, hit);
 		}
 		if (gameMode == null || player == null || hit == null) {
 			return InteractionResult.PASS;
+		}
+
+		if (wwaypoints$shouldWaterlogSlabWithBucket(player, hand)) {
+			return wwaypoints$withToggleSneakShiftSuppressed(player, () -> original.call(gameMode, player, hand, hit));
 		}
 
 		if (!wwaypoints$hitLooksInteractable(player, hit)) {
@@ -90,6 +105,31 @@ public class MinecraftToggleSneakUseItemMixin {
 			return InteractionResult.PASS;
 		}
 		return rerouted;
+	}
+
+	@WrapOperation(
+		method = "startUseItem",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;useItem(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;"
+		)
+	)
+	private InteractionResult wwaypoints$toggleSneakImprove_useItem(
+		MultiPlayerGameMode gameMode,
+		Player player,
+		InteractionHand hand,
+		Operation<InteractionResult> original
+	) {
+		if (!WaypointsClient.areBetterSneakInteractionsEnabled() || !WaypointsClient.isToggleSneakEnabled()) {
+			return original.call(gameMode, player, hand);
+		}
+		if (WaypointsClient.isToggleSneakVanillaSneakInteractionOverrideActive()) {
+			return original.call(gameMode, player, hand);
+		}
+		if (!(player instanceof LocalPlayer localPlayer) || !wwaypoints$shouldWaterlogSlabWithBucket(player, hand)) {
+			return original.call(gameMode, player, hand);
+		}
+		return wwaypoints$withToggleSneakShiftSuppressed(localPlayer, () -> original.call(gameMode, player, hand));
 	}
 
 	@Unique
@@ -154,6 +194,31 @@ public class MinecraftToggleSneakUseItemMixin {
 	}
 
 	@Unique
+	private boolean wwaypoints$shouldWaterlogSlabWithBucket(Player player, InteractionHand hand) {
+		if (player == null || hand == null || !(hitResult instanceof BlockHitResult blockHit)) {
+			return false;
+		}
+		ItemStack stack = player.getItemInHand(hand);
+		if (stack == null || !stack.is(Items.WATER_BUCKET)) {
+			return false;
+		}
+		Level level = player.level();
+		if (level == null) {
+			return false;
+		}
+		BlockPos pos = blockHit.getBlockPos();
+		BlockState state = level.getBlockState(pos);
+		if (state == null || !(state.getBlock() instanceof SlabBlock)) {
+			return false;
+		}
+		if (state.getValue(SlabBlock.WATERLOGGED)) {
+			return false;
+		}
+		return state.getBlock() instanceof LiquidBlockContainer container
+			&& container.canPlaceLiquid(player, level, pos, state, Fluids.WATER);
+	}
+
+	@Unique
 	private InteractionResult wwaypoints$ensureClientSwingResult(LocalPlayer player, InteractionHand hand, InteractionResult result) {
 		if (result instanceof InteractionResult.Success success) {
 			if (success.swingSource() == InteractionResult.SwingSource.CLIENT) {
@@ -175,36 +240,44 @@ public class MinecraftToggleSneakUseItemMixin {
 		BlockHitResult hit,
 		Operation<InteractionResult> original
 	) {
+		return wwaypoints$withToggleSneakShiftSuppressed(player, () -> original.call(gameMode, player, hand, hit));
+	}
+
+	@Unique
+	private InteractionResult wwaypoints$withToggleSneakShiftSuppressed(LocalPlayer player, Supplier<InteractionResult> action) {
 		if (player == null || player.connection == null || player.input == null || player.input.keyPresses == null) {
 			return InteractionResult.PASS;
 		}
 
 		Input originalInput = player.input.keyPresses;
-		boolean shouldSendInputPackets = originalInput.shift();
-		Input noShift = shouldSendInputPackets ? new Input(
-			originalInput.forward(),
-			originalInput.backward(),
-			originalInput.left(),
-			originalInput.right(),
-			originalInput.jump(),
-			false,
-			originalInput.sprint()
-		) : originalInput;
+		Input noShift = wwaypoints$inputWithShift(originalInput, false);
+		Input restored = originalInput.shift() ? originalInput : wwaypoints$inputWithShift(originalInput, true);
 
 		try {
-			if (shouldSendInputPackets) {
-				player.connection.send(new ServerboundPlayerInputPacket(noShift));
-			}
+			player.input.keyPresses = noShift;
+			player.connection.send(new ServerboundPlayerInputPacket(noShift));
 			WaypointsClient.pushToggleSneakInteractionSuppression();
 			try {
-				return original.call(gameMode, player, hand, hit);
+				return action.get();
 			} finally {
 				WaypointsClient.popToggleSneakInteractionSuppression();
 			}
 		} finally {
-			if (shouldSendInputPackets) {
-				player.connection.send(new ServerboundPlayerInputPacket(originalInput));
-			}
+			player.input.keyPresses = originalInput;
+			player.connection.send(new ServerboundPlayerInputPacket(restored));
 		}
+	}
+
+	@Unique
+	private Input wwaypoints$inputWithShift(Input input, boolean shift) {
+		return new Input(
+			input.forward(),
+			input.backward(),
+			input.left(),
+			input.right(),
+			input.jump(),
+			shift,
+			input.sprint()
+		);
 	}
 }

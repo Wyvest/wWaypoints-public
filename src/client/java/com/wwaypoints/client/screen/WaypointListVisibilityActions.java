@@ -34,7 +34,7 @@ final class WaypointListVisibilityActions {
 		boolean changed = false;
 		for (Waypoint waypoint : selection) {
 			if (!WaypointListRules.isHideableInList(waypoint)) continue;
-			boolean curHidden = waypoint.isHidden() || waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN;
+			boolean curHidden = waypoint.isHidden();
 			if (curHidden != hidden) {
 				changed = true;
 				break;
@@ -68,10 +68,6 @@ final class WaypointListVisibilityActions {
 			} else {
 				if (waypoint.isHidden()) {
 					waypoint.setHidden(false);
-					changed = true;
-				}
-				if (waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
-					waypoint.setDisplayMode(waypoint.getType() == Waypoint.Type.GROUP ? Waypoint.DisplayMode.LABEL_ONLY : Waypoint.DisplayMode.BOTH);
 					changed = true;
 				}
 				if (waypoint.getType() == Waypoint.Type.GROUP) {

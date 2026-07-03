@@ -2,15 +2,15 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.UiScale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.util.Mth;
 
 final class SettingsScaleAnimation {
 	private SettingsScaleAnimation() {
 	}
 
-	static void applyUiScaleChangeAnimated(SettingsScreen screen, ModConfig cfg, int selectedScale) {
+	static void applyUiScaleChangeAnimated(SettingsScreen screen, ModConfig cfg, float selectedScale) {
 		if (screen == null || cfg == null) {
 			return;
 		}
@@ -23,7 +23,7 @@ final class SettingsScaleAnimation {
 		cancelActiveDrags(screen);
 		screen.modeAnimActive = false;
 		cfg.ignoreMinecraftGuiScale = true;
-		cfg.waypointMenuGuiScale = Mth.clamp(selectedScale, 1, 3);
+		cfg.waypointMenuGuiScale = UiScale.normalizeMenuReferenceScale(selectedScale);
 		WaypointsClient.saveConfig();
 		screen.init();
 		screen.scaleSurfaceTransition.start(from, captureFrame(screen), SettingsScreen.SCALE_ANIM_DURATION_MS, actualW, actualH);

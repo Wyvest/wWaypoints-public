@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class PlayerToggleSneakSecondaryUseMixin {
 	@Inject(method = "isSecondaryUseActive", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$unsneakForImprovedToggleSneakInteractions(CallbackInfoReturnable<Boolean> cir) {
-		if (!WaypointsClient.areToggleSneakImprovementsEnabled() || !WaypointsClient.isToggleSneakEnabled()) {
+		if (!WaypointsClient.areBetterSneakInteractionsEnabled() || !WaypointsClient.isToggleSneakEnabled()) {
 			return;
 		}
 		if (!WaypointsClient.isToggleSneakInteractionSuppressed()) {

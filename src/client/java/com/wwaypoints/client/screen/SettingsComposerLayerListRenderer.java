@@ -149,16 +149,28 @@ final class SettingsComposerLayerListRenderer {
 		int checkSize,
 		int labelX
 	) {
-		if (hovered) {
-			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
+		Component label = Component.literal("Block properties");
+		int buttonX = rowLeft + 2;
+		int buttonY = y;
+		int iconW = layerIcon != null ? 16 + 6 : 0;
+		int buttonW = Math.max(Math.max(0, rowRight - buttonX), 8 + iconW + font.width(label) + 8);
+		int buttonH = layerRowH;
+		if (buttonW <= 0 || buttonH <= 0) {
+			return;
 		}
+		int bg = hovered ? 0x8A404040 : 0x70303030;
+		int border = hovered ? 0x70FFFFFF : 0x45FFFFFF;
+		g.fill(buttonX, buttonY, buttonX + buttonW, buttonY + buttonH, bg);
+		g.renderOutline(buttonX, buttonY, buttonW, buttonH, border);
+		g.hLine(buttonX + 1, buttonX + buttonW - 2, buttonY + 1, 0x16FFFFFF);
+		int textX = buttonX + 8;
 		if (layerIcon != null) {
-			int iconY = y + (layerRowH - 16) / 2;
-			g.blit(RenderPipelines.GUI_TEXTURED, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+			int iconY = buttonY + (buttonH - 16) / 2;
+			WaypointListRenderUtil.blitTintedScaledIcon(g, layerIcon, textX, iconY, 16, 16, 16, 0xFFFFFFFF);
+			textX += 22;
 		}
-		int labelColor = visible ? -2039584 : -10066330;
-		g.drawString(font, Component.literal("Block Display"), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
-		renderVisibilityCheckbox(g, checkX, y + (layerRowH - checkSize) / 2, checkSize, visible);
+		int textY = buttonY + Math.max(0, (buttonH - font.lineHeight) / 2) + 1;
+		g.drawString(font, label, textX, textY, 0xFFFFFFFF, false);
 	}
 
 	private static void renderVisibilityCheckbox(GuiGraphics g, int x, int y, int size, boolean visible) {

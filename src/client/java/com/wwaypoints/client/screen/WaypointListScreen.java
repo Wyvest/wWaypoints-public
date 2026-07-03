@@ -729,7 +729,7 @@ LabelGlobals createDraftGlobals;
 			: Math.min(actualW / 760.0f, actualH / 420.0f);
 		float fitScale = comfortableFit;
 		if (desiredGuiScale > 2.0f) {
-			float t = desiredGuiScale >= 3.0f ? 1.0f : Mth.clamp((desiredGuiScale - 2.0f) / 3.0f, 0.0f, 1.0f);
+			float t = desiredGuiScale >= 3.0f ? 1.0f : Mth.clamp(desiredGuiScale - 2.0f, 0.0f, 1.0f);
 			fitScale = Mth.lerp(t, comfortableFit, Math.max(comfortableFit, minimumLayoutFit));
 		}
 

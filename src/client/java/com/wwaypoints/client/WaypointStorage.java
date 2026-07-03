@@ -782,8 +782,10 @@ public class WaypointStorage {
 			labelType = Waypoint.LabelType.INITIAL;
 		}
 
-		// Migration: "HIDDEN" is no longer a display style. Convert it into a stored hidden flag.
-		if (displayMode == Waypoint.DisplayMode.HIDDEN) {
+		// Legacy migration: old flat saves used HIDDEN as the hide marker. V10 stores
+		// display mode and row visibility separately, so preserve HIDDEN there as
+		// the no-render display mode.
+		if (legacyLabelMigration && displayMode == Waypoint.DisplayMode.HIDDEN) {
 			waypoint.setHidden(true);
 			displayMode = Waypoint.DisplayMode.BOTH;
 		}

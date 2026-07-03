@@ -12,7 +12,7 @@ import java.util.List;
 
 public final class ToggleSneakConfigScreen extends Screen {
 	private static final int PANEL_W = 520;
-	private static final int PANEL_H = 278;
+	private static final int PANEL_H = 420;
 	private static final int HEADER_H = 24;
 	private static final int PAD = 12;
 	private static final int ROW_H = 20;
@@ -26,13 +26,16 @@ public final class ToggleSneakConfigScreen extends Screen {
 	private int panelW;
 	private int panelH;
 
+	private UiToggle staySneakedInContainersToggle;
+	private UiToggle betterSneakInteractionsToggle;
+	private UiToggle betterSneakSprintingToggle;
 	private UiToggle sneakKeybindOverridesToggle;
 	private UiDropdown<ModConfig.ToggleSneakIndicatorMode> toggleSneakIndicatorDropdown;
 	private UiButton toggleSneakKeybindButton;
 	private boolean capturingToggleSneakKeybind;
 
 	public ToggleSneakConfigScreen(Screen parent) {
-		super(Component.literal("Toggle Sneak Improvements"));
+		super(Component.literal("Toggle Sneak Options"));
 		this.parent = parent;
 	}
 
@@ -66,6 +69,48 @@ public final class ToggleSneakConfigScreen extends Screen {
 		int controlW = Math.max(toggleW, buttonW);
 		int controlX = x + w - controlW;
 		int toggleX = controlX + controlW - toggleW;
+
+		staySneakedInContainersToggle = new UiToggle(
+			toggleX,
+			y + (ROW_H - toggleH) / 2,
+			toggleW,
+			toggleH,
+			() -> Boolean.TRUE.equals(cfg.toggleSneakStaySneakedInContainers),
+			v -> {
+				cfg.toggleSneakStaySneakedInContainers = v != null && v;
+				WaypointsClient.saveConfig();
+			}
+		);
+		addRenderableWidget(staySneakedInContainersToggle);
+		y += ROW_H + GAP + 16;
+
+		betterSneakInteractionsToggle = new UiToggle(
+			toggleX,
+			y + (ROW_H - toggleH) / 2,
+			toggleW,
+			toggleH,
+			() -> Boolean.TRUE.equals(cfg.toggleSneakBetterInteractions),
+			v -> {
+				cfg.toggleSneakBetterInteractions = v != null && v;
+				WaypointsClient.saveConfig();
+			}
+		);
+		addRenderableWidget(betterSneakInteractionsToggle);
+		y += ROW_H + GAP + 16;
+
+		betterSneakSprintingToggle = new UiToggle(
+			toggleX,
+			y + (ROW_H - toggleH) / 2,
+			toggleW,
+			toggleH,
+			() -> Boolean.TRUE.equals(cfg.toggleSneakBetterSprinting),
+			v -> {
+				cfg.toggleSneakBetterSprinting = v != null && v;
+				WaypointsClient.saveConfig();
+			}
+		);
+		addRenderableWidget(betterSneakSprintingToggle);
+		y += ROW_H + GAP + 16;
 
 		sneakKeybindOverridesToggle = new UiToggle(
 			toggleX,
@@ -142,6 +187,36 @@ public final class ToggleSneakConfigScreen extends Screen {
 		int y = panelY + HEADER_H + PAD;
 		int w = panelW - PAD * 2;
 		int labelW = Math.max(1, w - 132);
+
+		drawSettingText(
+			guiGraphics,
+			x,
+			y,
+			labelW,
+			"Stay Sneaked in Containers",
+			"Keeps Toggle Sneak active while inventory and container screens are open."
+		);
+		y += ROW_H + GAP + 16;
+
+		drawSettingText(
+			guiGraphics,
+			x,
+			y,
+			labelW,
+			"Better Sneak Interactions",
+			"Lets container clicks work with items in hand and waterlogs slabs while toggle-sneaking."
+		);
+		y += ROW_H + GAP + 16;
+
+		drawSettingText(
+			guiGraphics,
+			x,
+			y,
+			labelW,
+			"Better Sneak Sprinting",
+			"Keeps sneak-sprinting active while Sprint is held or toggled, even after movement stops."
+		);
+		y += ROW_H + GAP + 16;
 
 		drawSettingText(
 			guiGraphics,

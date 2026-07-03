@@ -2,7 +2,6 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.compose.LabelComposition;
-import com.wwaypoints.client.label.preset.LabelPreset;
 import java.util.Locale;
 import net.minecraft.network.chat.Component;
 
@@ -13,8 +12,6 @@ final class SettingsComposerGlobalLayoutControls {
 	static int add(SettingsScreen screen, int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp) {
 		y += 8;
 		y = screen.composerAddSectionHeader(y, "Label");
-		y = addPresetBlockPropertiesRow(screen, y, rowH, rowGap);
-		y += 8;
 		y = screen.composerAddControlRow(
 			y,
 			rowH,
@@ -100,30 +97,6 @@ final class SettingsComposerGlobalLayoutControls {
 				SettingsComposerChangeCoordinator.save(screen, cfg, comp);
 			})
 		);
-	}
-
-	private static int addPresetBlockPropertiesRow(SettingsScreen screen, int y, int rowH, int rowGap) {
-		LabelPreset preset = activeEditablePreset(screen);
-		if (preset == null) {
-			return y;
-		}
-		UiButton blockProperties = new UiButton(0, 0, 10, rowH, Component.literal("Block Properties"), () ->
-			ScreenPopupHost.open(screen, new PresetBlockPropertiesScreen(screen, preset.id)),
-			true
-		);
-		return screen.composerAddControlRow(y, rowH, rowGap, "Block Properties", null, blockProperties);
-	}
-
-	private static LabelPreset activeEditablePreset(SettingsScreen screen) {
-		if (screen == null || screen.detachedStylistActive()) {
-			return null;
-		}
-		LabelPreset preset = screen.activeLabelPreset;
-		ModConfig cfg = com.wwaypoints.WaypointsClient.getConfig();
-		if (preset == null && cfg != null && cfg.activeLabelPresetId != null && !cfg.activeLabelPresetId.isBlank()) {
-			preset = com.wwaypoints.client.label.preset.LabelPresetStore.findById(cfg.activeLabelPresetId);
-		}
-		return preset;
 	}
 }
 

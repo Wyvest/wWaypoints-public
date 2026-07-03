@@ -259,7 +259,7 @@ public final class WaypointClipboard {
 		if (obj.has("displayMode")) {
 			try {
 				Waypoint.DisplayMode dm = Waypoint.DisplayMode.valueOf(obj.get("displayMode").getAsString().toUpperCase(Locale.ROOT));
-				waypoint.setDisplayMode(dm == Waypoint.DisplayMode.HIDDEN ? Waypoint.DisplayMode.BOTH : dm);
+				waypoint.setDisplayMode(dm);
 			} catch (Exception ignored) {
 			}
 		}

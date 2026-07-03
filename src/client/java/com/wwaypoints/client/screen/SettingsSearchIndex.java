@@ -57,14 +57,41 @@ final class SettingsSearchIndex {
 			SettingsScreen.Page.KEYBINDS,
 			"Extras",
 			"Toggle Sneak Options",
-			"Opens advanced Toggle Sneak settings: Sneak cancel behavior, HUD indicator, and the Toggle Sneak keybind.",
-			"toggle sneak options menu configure config improvements advanced keybind overrides cancel release crawling crawl indicator hotbar persistent hud",
+			"Opens Toggle Sneak settings: container persistence, better interactions, sneak sprinting, Sneak cancel behavior, HUD indicator, and the Toggle Sneak keybind.",
+			"toggle sneak options menu configure config improvements advanced containers chests inventory interactions waterlog slab bucket sprinting keybind overrides cancel release crawling crawl indicator hotbar persistent hud",
 			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
 		);
 		recordSyntheticEntry(
 			entries,
 			SettingsScreen.Page.KEYBINDS,
-			"Toggle Sneak Improvements",
+			"Toggle Sneak Options",
+			"Stay Sneaked in Containers",
+			"Open Toggle Sneak options to keep Toggle Sneak active while inventory and container screens are open.",
+			"toggle sneak stay sneaked containers container chest inventory gui screen persistent",
+			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
+		);
+		recordSyntheticEntry(
+			entries,
+			SettingsScreen.Page.KEYBINDS,
+			"Toggle Sneak Options",
+			"Better Sneak Interactions",
+			"Open Toggle Sneak options to allow container clicks with items in hand and slab waterlogging while toggle-sneaking.",
+			"toggle sneak better interactions container chest right click item hand offhand waterlog waterlogging slab bucket",
+			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
+		);
+		recordSyntheticEntry(
+			entries,
+			SettingsScreen.Page.KEYBINDS,
+			"Toggle Sneak Options",
+			"Better Sneak Sprinting",
+			"Open Toggle Sneak options to keep sneak-sprinting active while Sprint is held or toggled after movement stops.",
+			"toggle sneak better sprint sprinting sneak sprint movement stop keybind held toggled",
+			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
+		);
+		recordSyntheticEntry(
+			entries,
+			SettingsScreen.Page.KEYBINDS,
+			"Toggle Sneak Options",
 			"Sneak Keybind Overrides",
 			"Open Toggle Sneak options to make the normal Sneak key cancel Toggle Sneak when released.",
 			"toggle sneak normal key shift cancel release keybind overrides tap disable",
@@ -73,7 +100,7 @@ final class SettingsSearchIndex {
 		recordSyntheticEntry(
 			entries,
 			SettingsScreen.Page.KEYBINDS,
-			"Toggle Sneak Improvements",
+			"Toggle Sneak Options",
 			"Toggle Sneak Indicator",
 			"Open Toggle Sneak options to control the persistent indicator above the hotbar.",
 			"toggle sneak indicator hud hotbar crawl crawling always persistent enabled message",
@@ -82,7 +109,7 @@ final class SettingsSearchIndex {
 		recordSyntheticEntry(
 			entries,
 			SettingsScreen.Page.KEYBINDS,
-			"Toggle Sneak Improvements",
+			"Toggle Sneak Options",
 			"Toggle Sneak Keybind",
 			"Open Toggle Sneak options to rebind the key used to toggle sneak on or off.",
 			"toggle sneak key keybind bind rebind controls shortcut",
@@ -189,7 +216,6 @@ final class SettingsSearchIndex {
 		recorder.accept("Shorten Distance", "Show long distances in a compact format.");
 		recorder.accept("Default Text", "Text shown by the global text layer.");
 		recorder.accept("Waypoint Name", "Edit this waypoint's label text.");
-		recorder.accept("Block Properties", "Configure block rendering for the active label preset.");
 		recorder.accept("Max limit", "Maximum number of special waypoints to keep.");
 		recorder.accept("Delete on arrival", "Delete special waypoints after reaching them.");
 	}

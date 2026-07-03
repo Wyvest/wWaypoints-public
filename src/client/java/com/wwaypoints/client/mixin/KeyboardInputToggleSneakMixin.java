@@ -25,7 +25,7 @@ public abstract class KeyboardInputToggleSneakMixin {
 		if (WaypointsClient.isToggleSneakInteractionSuppressed()) {
 			return;
 		}
-		if (!WaypointsClient.areToggleSneakImprovementsEnabled()) {
+		if (!WaypointsClient.shouldToggleSneakStaySneakedInContainers()) {
 			Minecraft mc = Minecraft.getInstance();
 			if (mc != null && mc.screen != null) {
 				return;

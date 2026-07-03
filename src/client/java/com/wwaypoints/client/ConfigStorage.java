@@ -269,6 +269,15 @@ public class ConfigStorage {
 		if (cfg.importExportLastFolder.length() > 512) {
 			cfg.importExportLastFolder = cfg.importExportLastFolder.substring(0, 512);
 		}
+		if (cfg.toggleSneakStaySneakedInContainers == null) {
+			cfg.toggleSneakStaySneakedInContainers = true;
+		}
+		if (cfg.toggleSneakBetterInteractions == null) {
+			cfg.toggleSneakBetterInteractions = true;
+		}
+		if (cfg.toggleSneakBetterSprinting == null) {
+			cfg.toggleSneakBetterSprinting = true;
+		}
 
 		if (cfg.waypointMenuSortOrder == null) {
 			cfg.waypointMenuSortOrder = ModConfig.WaypointMenuSortOrder.PROXIMITY;
@@ -553,6 +562,9 @@ public class ConfigStorage {
 			cfg.menuBackgroundDarknessPercent = 50;
 			shouldSave = true;
 		}
+		if (migrateToggleSneakOptions(obj, cfg)) {
+			shouldSave = true;
+		}
 		// menuBackgroundBlur removed in 0.3.0-dev; ignore if present.
 
 		if (!obj.has("hopliteEnabled")) {
@@ -570,6 +582,33 @@ public class ConfigStorage {
 			shouldSave = true;
 		}
 		return shouldSave;
+	}
+
+	private static boolean migrateToggleSneakOptions(JsonObject obj, ModConfig cfg) {
+		if (cfg == null) {
+			return false;
+		}
+		boolean changed = false;
+		boolean legacyEnabled = true;
+		if (obj.has("toggleSneakImprovements")) {
+			try {
+				legacyEnabled = obj.get("toggleSneakImprovements").getAsBoolean();
+			} catch (Exception ignored) {
+			}
+		}
+		if (!obj.has("toggleSneakStaySneakedInContainers") || cfg.toggleSneakStaySneakedInContainers == null) {
+			cfg.toggleSneakStaySneakedInContainers = legacyEnabled;
+			changed = true;
+		}
+		if (!obj.has("toggleSneakBetterInteractions") || cfg.toggleSneakBetterInteractions == null) {
+			cfg.toggleSneakBetterInteractions = legacyEnabled;
+			changed = true;
+		}
+		if (!obj.has("toggleSneakBetterSprinting") || cfg.toggleSneakBetterSprinting == null) {
+			cfg.toggleSneakBetterSprinting = legacyEnabled;
+			changed = true;
+		}
+		return changed;
 	}
 
 	private static boolean applyLegacyWaypointDefaults(JsonObject obj, ModConfig cfg) {
@@ -964,13 +1003,7 @@ public class ConfigStorage {
 	}
 
 	private static float sanitizeWaypointMenuGuiScale(float v) {
-		if (!Float.isFinite(v)) {
-			return 2.0f;
-		}
-		int rounded = Math.round(v);
-		if (rounded < 1) rounded = 1;
-		if (rounded > 3) rounded = 3;
-		return (float) rounded;
+		return UiScale.normalizeMenuReferenceScale(v);
 	}
 
 	private static void sanitizePinnedIcons(ModConfig cfg) {

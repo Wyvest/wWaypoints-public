@@ -639,7 +639,7 @@ public final class XaeroWaypointImporter {
 		}
 		applyImportStyle(waypoint, options, activeDimensionLoaded);
 		if (wp.disabled()) {
-			waypoint.setDisplayMode(Waypoint.DisplayMode.HIDDEN);
+			waypoint.setHidden(true);
 		}
 	}
 

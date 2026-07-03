@@ -8,9 +8,11 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
+import java.util.Objects;
+
 final class PresetLibraryBlockPropertiesModal {
 	private static final int WIDTH = 360;
-	private static final int HEIGHT = 198;
+	private static final int HEIGHT = 228;
 	private static final int PADDING = 10;
 	private static final int BUTTON_HEIGHT = 20;
 
@@ -21,7 +23,8 @@ final class PresetLibraryBlockPropertiesModal {
 		ToggleRowWidget throughWallsToggle;
 		PercentSlider fillOpacitySlider;
 		PercentSlider outlineOpacitySlider;
-		UiButton applyButton;
+		RangedFloatSlider outlineThicknessSlider;
+		AbstractWidget applyButton;
 		UiButton doneButton;
 
 		boolean active() {
@@ -35,6 +38,7 @@ final class PresetLibraryBlockPropertiesModal {
 			throughWallsToggle = null;
 			fillOpacitySlider = null;
 			outlineOpacitySlider = null;
+			outlineThicknessSlider = null;
 			applyButton = null;
 			doneButton = null;
 		}
@@ -118,6 +122,7 @@ final class PresetLibraryBlockPropertiesModal {
 				int global = WaypointsClient.getConfig().fillOpacityPercent;
 				current.fillOpacityPercent = value == global ? -1 : Mth.clamp(value, 0, 100);
 				save(current);
+				refresh(screen);
 			},
 			value -> Component.literal("Fill Opacity: " + value + "%"),
 			WaypointsClient.getConfig().fillOpacityPercent
@@ -139,14 +144,40 @@ final class PresetLibraryBlockPropertiesModal {
 				int global = WaypointsClient.getConfig().outlineOpacityPercent;
 				current.outlineOpacityPercent = value == global ? -1 : Mth.clamp(value, 0, 100);
 				save(current);
+				refresh(screen);
 			},
 			value -> Component.literal("Outline Opacity: " + value + "%"),
 			WaypointsClient.getConfig().outlineOpacityPercent
 		);
 		screen.addLibraryWidget(state.outlineOpacitySlider);
+		y += rowH + gap;
+
+		state.outlineThicknessSlider = new RangedFloatSlider(
+			x,
+			y,
+			w,
+			rowH,
+			() -> effectiveOutlineThickness(preset(screen)),
+			value -> {
+				LabelPreset current = preset(screen);
+				if (current == null) {
+					return;
+				}
+				float global = WaypointsClient.getConfig().outlineThickness;
+				current.outlineThickness = Math.abs(value - global) < 0.0001f ? null : Mth.clamp(value, 0.0f, 10.0f);
+				save(current);
+				refresh(screen);
+			},
+			0.0f,
+			10.0f,
+			0.5f,
+			value -> WaypointListDisplayText.outlineThicknessLabel(WaypointsClient.getConfig().outlineThickness, value, preset(screen) != null && preset(screen).outlineThickness != null),
+			WaypointsClient.getConfig().outlineThickness
+		);
+		screen.addLibraryWidget(state.outlineThicknessSlider);
 
 		int bottomY = modalY(screen) + modalH(screen) - PADDING - BUTTON_HEIGHT;
-		state.applyButton = new UiButton(modalX(screen) + PADDING, bottomY, 104, BUTTON_HEIGHT, Component.literal("Apply to All"), () -> applyToAllPresets(screen));
+		state.applyButton = new ApplyToAllButton(modalX(screen) + PADDING, bottomY, 170, BUTTON_HEIGHT, Component.literal("Apply to All Presets"), () -> applyToAllPresets(screen), SettingsScreen.APPLY_TO_ALL_ICON);
 		screen.addLibraryWidget(state.applyButton);
 		state.doneButton = new UiButton(
 			modalX(screen) + modalW(screen) - PADDING - 78,
@@ -178,8 +209,12 @@ final class PresetLibraryBlockPropertiesModal {
 			blockEnabled,
 			screen.blockPropertiesModal.throughWallsToggle,
 			screen.blockPropertiesModal.fillOpacitySlider,
-			screen.blockPropertiesModal.outlineOpacitySlider
+			screen.blockPropertiesModal.outlineOpacitySlider,
+			screen.blockPropertiesModal.outlineThicknessSlider
 		);
+		if (screen.blockPropertiesModal.applyButton != null) {
+			screen.blockPropertiesModal.applyButton.active = canApplyToAllPresets(preset);
+		}
 	}
 
 	static boolean mouseClicked(PresetLibraryScreen screen, net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
@@ -220,8 +255,8 @@ final class PresetLibraryBlockPropertiesModal {
 		}
 		int x = modalX(screen) + PADDING;
 		int y = screen.blockPropertiesModal.throughWallsToggle != null ? screen.blockPropertiesModal.throughWallsToggle.getY() - 3 : modalY(screen) + 64;
-		int h = screen.blockPropertiesModal.outlineOpacitySlider != null
-			? screen.blockPropertiesModal.outlineOpacitySlider.getY() + screen.blockPropertiesModal.outlineOpacitySlider.getHeight() + 3 - y
+		int h = screen.blockPropertiesModal.outlineThicknessSlider != null
+			? screen.blockPropertiesModal.outlineThicknessSlider.getY() + screen.blockPropertiesModal.outlineThicknessSlider.getHeight() + 3 - y
 			: 96;
 		graphics.fill(x - 2, y, x + modalW(screen) - PADDING * 2 + 2, y + h, 0x30000000);
 	}
@@ -247,7 +282,7 @@ final class PresetLibraryBlockPropertiesModal {
 
 	private static void applyToAllPresets(PresetLibraryScreen screen) {
 		LabelPreset source = preset(screen);
-		if (source == null) {
+		if (!canApplyToAllPresets(source)) {
 			return;
 		}
 		for (LabelPreset target : LabelPresetStore.myPresets()) {
@@ -265,6 +300,29 @@ final class PresetLibraryBlockPropertiesModal {
 		refresh(screen);
 	}
 
+	private static boolean canApplyToAllPresets(LabelPreset source) {
+		if (source == null || LabelPresetStore.isBlockOnlyPreset(source)) {
+			return false;
+		}
+		for (LabelPreset target : LabelPresetStore.myPresets()) {
+			if (target == null || target == source || Objects.equals(source.id, target.id) || LabelPresetStore.isBlockOnlyPreset(target)) {
+				continue;
+			}
+			if (!blockPropertiesMatch(source, target)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean blockPropertiesMatch(LabelPreset source, LabelPreset target) {
+		return source.blockRender == target.blockRender
+			&& source.blockThroughWalls == target.blockThroughWalls
+			&& source.fillOpacityPercent == target.fillOpacityPercent
+			&& source.outlineOpacityPercent == target.outlineOpacityPercent
+			&& Objects.equals(source.outlineThickness, target.outlineThickness);
+	}
+
 	private static int effectiveFillOpacity(LabelPreset preset) {
 		int global = WaypointsClient.getConfig().fillOpacityPercent;
 		return preset != null && preset.fillOpacityPercent >= 0 ? preset.fillOpacityPercent : global;
@@ -273,6 +331,11 @@ final class PresetLibraryBlockPropertiesModal {
 	private static int effectiveOutlineOpacity(LabelPreset preset) {
 		int global = WaypointsClient.getConfig().outlineOpacityPercent;
 		return preset != null && preset.outlineOpacityPercent >= 0 ? preset.outlineOpacityPercent : global;
+	}
+
+	private static float effectiveOutlineThickness(LabelPreset preset) {
+		float global = WaypointsClient.getConfig().outlineThickness;
+		return preset != null && preset.outlineThickness != null && Float.isFinite(preset.outlineThickness) ? preset.outlineThickness : global;
 	}
 
 	private static void save(LabelPreset preset) {
@@ -288,6 +351,7 @@ final class PresetLibraryBlockPropertiesModal {
 		return new AbstractWidget[] {
 			state.doneButton,
 			state.applyButton,
+			state.outlineThicknessSlider,
 			state.outlineOpacitySlider,
 			state.fillOpacitySlider,
 			state.throughWallsToggle,
@@ -302,7 +366,7 @@ final class PresetLibraryBlockPropertiesModal {
 
 	private static int modalH(PresetLibraryScreen screen) {
 		int basis = screen.embeddedMode ? screen.modalViewportH : screen.panelH;
-		return Math.min(HEIGHT, Math.max(184, basis - 64));
+		return Math.min(HEIGHT, Math.max(214, basis - 64));
 	}
 
 	private static int modalX(PresetLibraryScreen screen) {

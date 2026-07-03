@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.HsvPickerMath;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointColors;
 import net.minecraft.client.gui.GuiGraphics;
@@ -248,7 +249,7 @@ final class WaypointListColorPickerController {
 	}
 
 	static boolean largeUiScale(WaypointListScreen screen) {
-		return screen != null && WaypointsClient.getConfig() != null && Math.round(WaypointsClient.getConfig().waypointMenuGuiScale) >= 3;
+		return screen != null && UiScale.usesLargeMenuLayout(screen.minecraftClient(), WaypointsClient.getConfig());
 	}
 
 	static void applyHexColorIfValid(WaypointListScreen screen, String raw) {

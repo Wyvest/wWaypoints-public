@@ -210,11 +210,7 @@ final class WaypointListRules {
 	}
 
 	static Waypoint.DisplayMode normalizeDisplayMode(Waypoint.DisplayMode mode) {
-		Waypoint.DisplayMode dm = mode != null ? mode : Waypoint.DisplayMode.BOTH;
-		if (!dm.includesLabel() && !dm.includesBlock()) {
-			return Waypoint.DisplayMode.BOTH;
-		}
-		return dm;
+		return mode != null ? mode : Waypoint.DisplayMode.BOTH;
 	}
 
 	static Waypoint.LabelType normalizeLabelType(Waypoint.LabelType type) {

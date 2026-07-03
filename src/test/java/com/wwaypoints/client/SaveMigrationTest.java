@@ -468,6 +468,7 @@ class SaveMigrationTest {
 		Waypoint source = new Waypoint("source", new BlockPos(10, 70, -4), "Source", 0xAA8844, "minecraft:stone", false, Waypoint.Type.NORMAL);
 		source.setDynamicY(true);
 		source.setDynamicYOffset(-1.5);
+		source.setDisplayMode(Waypoint.DisplayMode.HIDDEN);
 		source.setLabelType(Waypoint.LabelType.STYLIST);
 		source.setSourcePresetId("preset-custom");
 		source.setPendingBlockIconResolution(true);
@@ -491,6 +492,8 @@ class SaveMigrationTest {
 		Waypoint pasted = parsed.waypoints().getFirst();
 		assertTrue(pasted.isDynamicY());
 		assertEquals(-1.5, pasted.getDynamicYOffset(), 0.0001);
+		assertEquals(Waypoint.DisplayMode.HIDDEN, pasted.getDisplayMode());
+		assertFalse(pasted.isHidden());
 		assertEquals(Waypoint.LabelType.STYLIST, pasted.getLabelType());
 		assertEquals("preset-custom", pasted.getSourcePresetId());
 		assertTrue(pasted.hasPendingBlockIconResolution());
@@ -533,6 +536,57 @@ class SaveMigrationTest {
 		assertTrue(loaded.waypoints().getFirst().isDynamicY());
 		assertEquals(-1.0, loaded.waypoints().getFirst().getDynamicYOffset(), 0.0001);
 		assertEquals("12 ~-1 -9", loaded.waypoints().getFirst().getPositionLabel());
+	}
+
+	@Test
+	void waypointStoragePersistsNoRenderDisplayModeWithoutHidingRow() throws Exception {
+		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, "no-render-demo"));
+		Waypoint waypoint = new Waypoint("hidden-mode", new BlockPos(12, 70, -9), "No Render", 0x3366AA, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		waypoint.setDisplayMode(Waypoint.DisplayMode.HIDDEN);
+
+		WaypointStorage.save(
+			"ignored",
+			WaypointStorage.DimensionKey.OVERWORLD,
+			List.of(waypoint),
+			Map.of(),
+			Map.of(),
+			Map.of(),
+			Set.of(),
+			Set.of()
+		);
+
+		Path saved = gameDir.resolve("wwaypoints").resolve("Worlds").resolve("Singleplayer").resolve("no-render-demo").resolve("minecraft_overworld.json");
+		String json = Files.readString(saved);
+		assertTrue(json.contains("\"format\": 10"));
+		assertTrue(json.contains("\"mode\": \"hidden\""));
+		assertTrue(json.contains("\"hidden\": false"));
+
+		WaypointStorage.LoadResult loaded = WaypointStorage.load("ignored", WaypointStorage.DimensionKey.OVERWORLD);
+		assertEquals(1, loaded.waypoints().size());
+		Waypoint loadedWaypoint = loaded.waypoints().getFirst();
+		assertEquals(Waypoint.DisplayMode.HIDDEN, loadedWaypoint.getDisplayMode());
+		assertFalse(loadedWaypoint.isHidden());
+	}
+
+	@Test
+	void legacyHiddenDisplayModeMigratesToHiddenFlag() throws Exception {
+		Path world = gameDir.resolve("wwaypoints").resolve("worlds").resolve("legacy-hidden");
+		Files.createDirectories(world);
+		Files.writeString(world.resolve("overworld.json"), """
+			{
+			  "version": 9,
+			  "waypoints": [
+			    {"id":"legacy","type":"NORMAL","name":"Legacy Hidden","x":1,"y":64,"z":1,"iconId":"minecraft:stone","displayMode":"HIDDEN","labelType":"ICON"}
+			  ]
+			}
+			""");
+
+		WaypointStorage.LoadResult loaded = WaypointStorage.load("legacy-hidden", WaypointStorage.DimensionKey.OVERWORLD);
+
+		assertEquals(1, loaded.waypoints().size());
+		Waypoint waypoint = loaded.waypoints().getFirst();
+		assertTrue(waypoint.isHidden());
+		assertEquals(Waypoint.DisplayMode.BOTH, waypoint.getDisplayMode());
 	}
 
 	@Test

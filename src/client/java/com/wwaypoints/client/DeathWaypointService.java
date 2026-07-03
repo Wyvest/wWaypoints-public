@@ -98,10 +98,6 @@ public final class DeathWaypointService {
 
 			String id = waypoint.getId();
 			if (!enabled) {
-				if (waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
-					waypoint.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
-					changed = true;
-				}
 				if (!waypoint.isHidden()) {
 					waypoint.setHidden(true);
 					changed = true;
@@ -120,10 +116,6 @@ public final class DeathWaypointService {
 			}
 			if (waypoint.isHidden()) {
 				waypoint.setHidden(false);
-				changed = true;
-			}
-			if (waypoint.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
-				waypoint.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
 				changed = true;
 			}
 			autoHiddenIds.remove(id);

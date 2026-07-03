@@ -77,6 +77,14 @@ final class WaypointListMouseClickHandler {
 				WaypointListBlockLabelEditActions.toggleLabelEnabled(screen);
 				return true;
 			}
+			if (screen.blockHeaderWidget != null && screen.blockHeaderWidget.visible && screen.blockHeaderWidget.active && screen.blockHeaderWidget.isMouseOver(event.x(), event.y())) {
+				WaypointListBlockLabelEditActions.toggleBlockEnabled(screen);
+				return true;
+			}
+			if (screen.blockToggleRow != null && screen.blockToggleRow.visible && screen.blockToggleRow.active && screen.blockToggleRow.isMouseOver(event.x(), event.y())) {
+				WaypointListBlockLabelEditActions.toggleBlockEnabled(screen);
+				return true;
+			}
 			boolean allowDetailsEditing = (screen.multiSelectedIds.size() <= 1 || screen.isBulkEditActive()) && !screen.isCurrentEditLocked();
 			if (allowDetailsEditing) {
 				if (WaypointListColorPickerController.handleColorSwatchClick(screen, event.x(), event.y(), doubleClick)) {

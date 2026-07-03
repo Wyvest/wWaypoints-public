@@ -15,16 +15,21 @@ final class SettingsFrameLayout {
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
 		float desiredGuiScale = Mth.clamp(UiScale.menuTargetGuiScale(mc, WaypointsClient.getConfig()), 1.0F, 5.0F);
-		final float targetW = desiredGuiScale >= 3.0F ? 640.0F : 980.0F;
-		final float targetH = desiredGuiScale >= 3.0F ? 360.0F : 560.0F;
+		float targetW;
+		float targetH;
+		if (desiredGuiScale >= UiScale.MENU_SCALE_LARGE) {
+			targetW = 640.0F;
+			targetH = 360.0F;
+		} else if (desiredGuiScale > UiScale.MENU_SCALE_MEDIUM) {
+			targetW = 760.0F;
+			targetH = 420.0F;
+		} else {
+			targetW = 980.0F;
+			targetH = 560.0F;
+		}
 		float fitScale = Math.min(1.0F, Math.min(actualW / targetW, actualH / targetH));
 		float screenScale = Mth.clamp(Math.min(baseScale, fitScale), 0.25F, baseScale);
-		double actualGuiScale = mc.getWindow().getGuiScale();
-		if (actualGuiScale > 0.0) {
-			int effectivePx = Math.max(1, Math.round(screenScale * (float)actualGuiScale));
-			float snappedScale = (float)(effectivePx / actualGuiScale);
-			screenScale = Mth.clamp(snappedScale, 0.25F, baseScale);
-		}
+		screenScale = UiScale.snapMenuScaleFactor(mc, screenScale, screenScale);
 		int width = Math.max(1, Math.round(actualW / screenScale));
 		int height = Math.max(1, Math.round(actualH / screenScale));
 		return new Scale(screenScale, width, height);

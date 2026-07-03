@@ -65,22 +65,14 @@ final class WaypointListBlockLabelEditActions {
 		Waypoint.DisplayMode dm = screen.getCurrentEditDisplayMode();
 		boolean labelEnabled = dm.includesLabel();
 		boolean blockEnabled = dm.includesBlock();
-		if (blockEnabled) {
-			setEditDisplayMode(screen, Waypoint.DisplayMode.LABEL_ONLY);
-			return;
-		}
-		setEditDisplayMode(screen, labelEnabled ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.BLOCK_ONLY);
+		setEditDisplayMode(screen, WaypointListRules.displayModeFromBooleans(labelEnabled, !blockEnabled));
 	}
 
 	static void toggleLabelEnabled(WaypointListScreen screen) {
 		Waypoint.DisplayMode dm = screen.getCurrentEditDisplayMode();
 		boolean labelEnabled = dm.includesLabel();
 		boolean blockEnabled = dm.includesBlock();
-		if (labelEnabled) {
-			setEditDisplayMode(screen, Waypoint.DisplayMode.BLOCK_ONLY);
-			return;
-		}
-		setEditDisplayMode(screen, blockEnabled ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
+		setEditDisplayMode(screen, WaypointListRules.displayModeFromBooleans(!labelEnabled, blockEnabled));
 	}
 
 	static boolean isBlockEnabled(WaypointListScreen screen) {

@@ -164,12 +164,24 @@ public class WaypointsClient implements ClientModInitializer {
 		return ToggleSneakService.isEnabled();
 	}
 
-	public static boolean areToggleSneakImprovementsEnabled() {
-		return ToggleSneakService.improvementsEnabled(getConfig());
+	public static boolean shouldToggleSneakStaySneakedInContainers() {
+		return ToggleSneakService.staySneakedInContainersEnabled(getConfig());
+	}
+
+	public static boolean areBetterSneakInteractionsEnabled() {
+		return ToggleSneakService.betterInteractionsEnabled(getConfig());
+	}
+
+	public static boolean isBetterSneakSprintingEnabled() {
+		return ToggleSneakService.betterSprintingEnabled(getConfig());
 	}
 
 	public static boolean isToggleSneakInteractionSuppressed() {
 		return ToggleSneakService.interactionSuppressed();
+	}
+
+	public static boolean isToggleSneakVanillaSneakInteractionOverrideActive() {
+		return ToggleSneakService.vanillaSneakInteractionOverrideActive(Minecraft.getInstance(), getConfig());
 	}
 
 	public static void pushToggleSneakInteractionSuppression() {
@@ -549,7 +561,6 @@ public class WaypointsClient implements ClientModInitializer {
 		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		migrateLegacyRenderThroughWallsDefaults();
-		sanitizeLoadedWaypoints();
 		ModConfig cfg = getConfig();
 		boolean folderChanged = syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
 		folderChanged |= syncHopliteFolderInManager(waypointManager, true);
@@ -611,25 +622,6 @@ public class WaypointsClient implements ClientModInitializer {
 
 	private static void tickAutoSupplyDrops(Minecraft client) {
 		HopliteSupplyDropService.tickArrivalCleanup(client, waypointManager, getConfig(), WaypointsClient::saveWaypoints, wp -> resolveDeleteOnArrivalFadeEndBlocks(wp, getConfig()));
-	}
-
-	private static void sanitizeLoadedWaypoints() {
-		ModConfig cfg = getConfig();
-		if (cfg == null) {
-			return;
-		}
-		boolean changed = false;
-		for (Waypoint wp : waypointManager.getInternal()) {
-			if (wp == null) continue;
-			if (wp.getDisplayMode() == Waypoint.DisplayMode.HIDDEN) {
-				wp.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
-				wp.setHidden(true);
-				changed = true;
-			}
-		}
-		if (changed) {
-			saveWaypoints();
-		}
 	}
 
 	private static void tickDeathWaypoints(Minecraft client) {

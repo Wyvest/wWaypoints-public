@@ -33,7 +33,7 @@ public abstract class ToggleKeyMappingMixin {
 
 	@Inject(method = "release", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$dontUntoggleSneakWhileInGuis(CallbackInfo ci) {
-		if (!WaypointsClient.areToggleSneakImprovementsEnabled()) {
+		if (!WaypointsClient.shouldToggleSneakStaySneakedInContainers()) {
 			return;
 		}
 		String name = ((KeyMapping) (Object) this).getName();
@@ -55,11 +55,16 @@ public abstract class ToggleKeyMappingMixin {
 
 	@Inject(method = "shouldRestoreStateOnScreenClosed", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$restoreCrouchSprintRegardlessOfKeyType(CallbackInfoReturnable<Boolean> cir) {
-		if (!WaypointsClient.areToggleSneakImprovementsEnabled()) {
-			return;
-		}
 		String name = ((KeyMapping) (Object) this).getName();
-		if (!"key.sneak".equals(name) && !"key.sprint".equals(name)) {
+		if ("key.sneak".equals(name)) {
+			if (!WaypointsClient.shouldToggleSneakStaySneakedInContainers()) {
+				return;
+			}
+		} else if ("key.sprint".equals(name)) {
+			if (!WaypointsClient.isBetterSneakSprintingEnabled()) {
+				return;
+			}
+		} else {
 			return;
 		}
 

@@ -22,8 +22,16 @@ public final class ToggleSneakService {
 		return enabled;
 	}
 
-	public static boolean improvementsEnabled(ModConfig config) {
-		return config != null && config.toggleSneakImprovements;
+	public static boolean staySneakedInContainersEnabled(ModConfig config) {
+		return config != null && Boolean.TRUE.equals(config.toggleSneakStaySneakedInContainers);
+	}
+
+	public static boolean betterInteractionsEnabled(ModConfig config) {
+		return config != null && Boolean.TRUE.equals(config.toggleSneakBetterInteractions);
+	}
+
+	public static boolean betterSprintingEnabled(ModConfig config) {
+		return config != null && Boolean.TRUE.equals(config.toggleSneakBetterSprinting);
 	}
 
 	public static void toggle(Minecraft client) {
@@ -35,7 +43,7 @@ public final class ToggleSneakService {
 	}
 
 	public static void tickKeybindOverrides(Minecraft client, ModConfig config) {
-		boolean overridesEnabled = config != null && config.toggleSneakImprovements && config.sneakKeybindOverrides;
+		boolean overridesEnabled = config != null && config.sneakKeybindOverrides;
 		boolean physicalSneakDown = isPhysicalSneakKeyDown(client);
 		if (client != null && client.screen != null) {
 			cancelArmed = false;
@@ -67,7 +75,7 @@ public final class ToggleSneakService {
 		ModConfig.ToggleSneakIndicatorMode mode = config != null && config.toggleSneakIndicatorMode != null
 			? config.toggleSneakIndicatorMode
 			: ModConfig.ToggleSneakIndicatorMode.OFF;
-		if (config == null || !config.toggleSneakImprovements || mode == ModConfig.ToggleSneakIndicatorMode.OFF) {
+		if (config == null || mode == ModConfig.ToggleSneakIndicatorMode.OFF) {
 			return;
 		}
 		Minecraft client = Minecraft.getInstance();
@@ -86,6 +94,16 @@ public final class ToggleSneakService {
 	public static boolean interactionSuppressed() {
 		Integer depth = INTERACTION_SUPPRESS_DEPTH.get();
 		return depth != null && depth > 0;
+	}
+
+	public static boolean vanillaSneakInteractionOverrideActive(Minecraft client, ModConfig config) {
+		return enabled
+			&& betterInteractionsEnabled(config)
+			&& config != null
+			&& !config.sneakKeybindOverrides
+			&& client != null
+			&& client.screen == null
+			&& isPhysicalSneakKeyDown(client);
 	}
 
 	public static void pushInteractionSuppression() {

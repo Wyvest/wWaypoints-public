@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.UiScale;
 import com.wwaypoints.client.WaypointIcons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
@@ -132,7 +133,7 @@ final class WaypointListInitControlsCoordinator {
 	}
 
 	private static boolean largeWaypointMenuScale() {
-		return WaypointsClient.getConfig() != null && Math.round(WaypointsClient.getConfig().waypointMenuGuiScale) >= 3;
+		return UiScale.usesLargeMenuLayout(Minecraft.getInstance(), WaypointsClient.getConfig());
 	}
 
 	static void initPropertyControls(WaypointListScreen screen, int buttonHeight) {

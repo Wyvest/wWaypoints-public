@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
+import net.minecraft.network.chat.Component;
 
 final class SettingsHoplitePage {
 	private SettingsHoplitePage() {
@@ -37,11 +38,15 @@ final class SettingsHoplitePage {
 		int y = startY;
 		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg != null) {
-			y = SettingsContentRows.addToggleRowWithButton(screen, 
-				y, btnH, rowGap, "Toggle Sneak Improvements", "Improvements to toggle sneak.", () -> cfg.toggleSneakImprovements, v -> {
-					cfg.toggleSneakImprovements = v;
-					WaypointsClient.saveConfig();
-				}, true, "Configure", () -> ScreenPopupHost.open(screen, new ToggleSneakConfigScreen(screen))
+			Runnable openToggleSneakOptions = () -> ScreenPopupHost.open(screen, new ToggleSneakConfigScreen(screen));
+			y = SettingsContentRows.addSettingRow(screen,
+				y,
+				btnH,
+				rowGap,
+				"Toggle Sneak Options",
+				"Configure toggle sneak behavior.",
+				new UiButton(0, 0, 120, btnH, Component.literal("Configure"), openToggleSneakOptions),
+				openToggleSneakOptions
 			);
 			y = SettingsContentRows.addToggleRowWithKeybindButton(screen, 
 				y, btnH, rowGap, "Sign GUI popup", "When OFF, placing signs will not open the sign editor.", () -> cfg.signGuiPopup, v -> {

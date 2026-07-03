@@ -64,7 +64,7 @@ class WaypointListRulesTest {
 	@Test
 	void displayAndLabelDefaultsMatchMenuBehavior() {
 		assertEquals(Waypoint.DisplayMode.BOTH, WaypointListRules.normalizeDisplayMode(null));
-		assertEquals(Waypoint.DisplayMode.BOTH, WaypointListRules.normalizeDisplayMode(Waypoint.DisplayMode.HIDDEN));
+		assertEquals(Waypoint.DisplayMode.HIDDEN, WaypointListRules.normalizeDisplayMode(Waypoint.DisplayMode.HIDDEN));
 		assertEquals(Waypoint.LabelType.INITIAL, WaypointListRules.normalizeLabelType(null));
 		assertEquals(Waypoint.LabelType.INITIAL, WaypointListRules.normalizeLabelType(Waypoint.LabelType.NONE));
 		assertEquals(Waypoint.DisplayMode.LABEL_ONLY, WaypointListRules.displayModeFromBooleans(true, false));

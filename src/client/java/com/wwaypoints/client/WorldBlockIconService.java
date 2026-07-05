@@ -7,6 +7,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.material.Fluids;
 
+import java.util.function.Function;
+
 public final class WorldBlockIconService {
 	private WorldBlockIconService() {
 	}
@@ -102,5 +104,93 @@ public final class WorldBlockIconService {
 			changed = true;
 		}
 		return changed;
+	}
+
+	public static boolean refreshRememberedDefaultBlockIcons(WaypointManager waypointManager, ModConfig config) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.level == null) {
+			return false;
+		}
+		return refreshRememberedDefaultBlockIcons(
+			waypointManager,
+			config,
+			waypoint -> resolvedDefaultBlockIconId(waypoint, waypointManager)
+		);
+	}
+
+	static boolean refreshRememberedDefaultBlockIcons(
+		WaypointManager waypointManager,
+		ModConfig config,
+		Function<Waypoint, String> currentDefaultBlockIconResolver
+	) {
+		if (waypointManager == null || currentDefaultBlockIconResolver == null) {
+			return false;
+		}
+		boolean changed = false;
+		for (Waypoint waypoint : waypointManager.getInternal()) {
+			if (!usesDefaultBlockIcon(waypoint, config)) {
+				continue;
+			}
+			String iconId = currentDefaultBlockIconResolver.apply(waypoint);
+			if (iconId == null || iconId.isBlank() || WaypointIcons.isDefaultBlockIcon(iconId)) {
+				continue;
+			}
+			if (!iconId.equals(waypoint.getIconId()) || waypoint.hasPendingBlockIconResolution()) {
+				waypoint.setIconId(iconId);
+				waypoint.clearPendingBlockIconResolution();
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	private static boolean usesDefaultBlockIcon(Waypoint waypoint, ModConfig config) {
+		if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+			return false;
+		}
+		IconElement icon = WaypointLabelPresetService.effectiveIconElement(waypoint, config);
+		return icon != null
+			&& icon.visible
+			&& icon.source == IconElement.Source.BLOCK
+			&& WaypointIcons.isDefaultBlockIcon(icon.iconId);
+	}
+
+	private static String resolvedDefaultBlockIconId(Waypoint waypoint, WaypointManager waypointManager) {
+		if (waypoint == null) {
+			return null;
+		}
+		if (waypoint.getType() == Waypoint.Type.CLUMP) {
+			return majorityClumpBlockIconId(waypoint, waypointManager);
+		}
+		return iconIdForWorldBlock(waypoint.getPosition());
+	}
+
+	private static String majorityClumpBlockIconId(Waypoint waypoint, WaypointManager waypointManager) {
+		if (waypoint == null || waypoint.getType() != Waypoint.Type.CLUMP || waypointManager == null) {
+			return null;
+		}
+		ClumpData data = waypointManager.getClumpData(waypoint.getId());
+		if (data == null || data.getMembersByPos().isEmpty()) {
+			return null;
+		}
+		java.util.HashMap<String, Integer> counts = new java.util.HashMap<>();
+		String best = null;
+		int bestCount = -1;
+		for (ClumpData.Member member : data.getMembersByPos().values()) {
+			if (member == null || member.pos() == null) {
+				continue;
+			}
+			String iconId = iconIdForWorldBlockIgnoringAir(member.pos());
+			if (iconId == null || iconId.isBlank()) {
+				continue;
+			}
+			int count = counts.getOrDefault(iconId, 0) + 1;
+			counts.put(iconId, count);
+			if (count > bestCount) {
+				best = iconId;
+				bestCount = count;
+			}
+		}
+		return best;
 	}
 }

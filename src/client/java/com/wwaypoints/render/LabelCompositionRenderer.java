@@ -818,7 +818,7 @@ public final class LabelCompositionRenderer {
 				bestCount = entry.getValue();
 			}
 		}
-		return best != null ? best : "minecraft:grass_block";
+		return best;
 	}
 
 	public static void drawLabelComposition(

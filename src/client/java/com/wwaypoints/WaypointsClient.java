@@ -382,6 +382,9 @@ public class WaypointsClient implements ClientModInitializer {
 		if (menuDimensionOverrideActive && client != null && client.screen == null) {
 			clearWaypointMenuDimensionOverride(client);
 		}
+		if (!menuDimensionOverrideActive && refreshRememberedDefaultBlockIcons()) {
+			saveWaypoints();
+		}
 	}
 
 	private static void handleOpenWaypointMenuKey(Minecraft client) {
@@ -1130,6 +1133,10 @@ public class WaypointsClient implements ClientModInitializer {
 
 	private static boolean resolvePendingBlockIconImports() {
 		return WorldBlockIconService.resolvePendingBlockIconImports(waypointManager);
+	}
+
+	private static boolean refreshRememberedDefaultBlockIcons() {
+		return WorldBlockIconService.refreshRememberedDefaultBlockIcons(waypointManager, getConfig());
 	}
 
 	private static boolean migrateLegacyRenderThroughWallsDefaults() {

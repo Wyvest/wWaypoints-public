@@ -9,12 +9,18 @@ final class SettingsNavigationRenderCoordinator {
 	static void renderSettingsNavigation(SettingsScreen screen, GuiGraphics guiGraphics, int mx, int my) {
 		tickPillIndicators(screen);
 		SettingsScreen.Page activeSidebar = SettingsNavigationModel.sidebarOf(screen.page);
+		SettingsExtensions.Entry activeExtension = SettingsExtensions.active(screen);
 		int sidebarTargetIdx = -1;
 		if (screen.pillPressGroup == SettingsPillGroup.SIDEBAR && screen.pillPressHoverIdx >= 0 && screen.pillPressHoverIdx < screen.sidebarRows.size()) {
 			sidebarTargetIdx = screen.pillPressHoverIdx;
 		} else if (!screen.isSearchActive()) {
 			for (int i = 0; i < screen.sidebarRows.size(); i++) {
-				if (screen.sidebarRows.get(i).page == activeSidebar) {
+				SettingsSidebarRow row = screen.sidebarRows.get(i);
+				if (activeExtension != null && row.extension != null && row.extension.id().equals(activeExtension.id())) {
+					sidebarTargetIdx = i;
+					break;
+				}
+				if (activeExtension == null && row.page != null && row.page == activeSidebar) {
 					sidebarTargetIdx = i;
 					break;
 				}
@@ -44,8 +50,8 @@ final class SettingsNavigationRenderCoordinator {
 			haveSidebarInd,
 			mx,
 			my,
-			SettingsNavigationModel::sidebarLabelFor,
-			SettingsNavigationModel::sidebarIconFor
+			row -> row.label(),
+			row -> row.icon()
 		);
 		renderTabStrip(screen, guiGraphics, mx, my, screen.tabStripRows, true);
 		renderTabStrip(screen, guiGraphics, mx, my, screen.secondaryTabStripRows, false);

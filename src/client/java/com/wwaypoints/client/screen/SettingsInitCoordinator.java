@@ -144,15 +144,20 @@ final class SettingsInitCoordinator {
 		}
 		addSettingsSearchBox(screen);
 		buildSidebarRows(screen, headerHeight, headerGap);
-		screen.contentTop = SettingsNavigationModel.layoutTabStrips(
-			screen.tabStripRows,
-			screen.secondaryTabStripRows,
-			screen.page,
-			screen.isSearchActive(),
-			screen.contentTop,
-			screen.panelLeft,
-			screen.panelRight
-		);
+		if (SettingsExtensions.active(screen) != null && !screen.isSearchActive()) {
+			screen.tabStripRows.clear();
+			screen.secondaryTabStripRows.clear();
+		} else {
+			screen.contentTop = SettingsNavigationModel.layoutTabStrips(
+				screen.tabStripRows,
+				screen.secondaryTabStripRows,
+				screen.page,
+				screen.isSearchActive(),
+				screen.contentTop,
+				screen.panelLeft,
+				screen.panelRight
+			);
+		}
 		SettingsPageRouter.buildContent(screen, screen.contentTop, btnH, rowGap);
 		SettingsShellRenderer.buildCards(
 			screen.contentCards,
@@ -200,7 +205,7 @@ final class SettingsInitCoordinator {
 			screen.frameRight,
 			screen.frameTop,
 			SettingsScreen.windowedMode,
-			screen.page,
+			SettingsExtensions.active(screen) != null ? null : screen.page,
 			() -> SettingsScreen.CLOSE_ICON,
 			() -> SettingsScreen.windowedMode ? SettingsScreen.EXPAND_ICON_WINDOWED : SettingsScreen.EXPAND_ICON_MAXIMIZED,
 			() -> ComposerResetButton.RESET_ICON,

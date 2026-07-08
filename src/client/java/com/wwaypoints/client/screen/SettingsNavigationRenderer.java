@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 import java.util.List;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 final class SettingsNavigationRenderer {
@@ -101,8 +100,8 @@ final class SettingsNavigationRenderer {
 		boolean haveSidebarIndicator,
 		int mouseX,
 		int mouseY,
-		Function<SettingsScreen.Page, String> labelFor,
-		Function<SettingsScreen.Page, Identifier> iconFor
+		java.util.function.Function<SettingsSidebarRow, String> labelFor,
+		java.util.function.Function<SettingsSidebarRow, Identifier> iconFor
 	) {
 		boolean pressingSidebar = pillPressGroup == SettingsPillGroup.SIDEBAR;
 		for (SettingsSidebarRow row : rows) {
@@ -119,9 +118,9 @@ final class SettingsNavigationRenderer {
 			if (!pressingSidebar && hovered && tOverlap < 0.1F) {
 				UiRenderUtil.fillRounded(guiGraphics, pillX0, pillY0, pillX1, pillY1, 536870911);
 			}
-			String label = labelFor.apply(row.page);
+			String label = labelFor.apply(row);
 			int color = UiRenderUtil.argbLerp(-4208688, -1381654, tOverlap);
-			Identifier navIcon = iconFor.apply(row.page);
+			Identifier navIcon = iconFor.apply(row);
 			int labelX = row.x + 12;
 			if (navIcon != null) {
 				int iconY = row.y + (row.h - 16) / 2;

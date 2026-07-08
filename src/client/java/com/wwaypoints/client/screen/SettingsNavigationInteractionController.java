@@ -81,6 +81,10 @@ final class SettingsNavigationInteractionController {
 			int hit = SettingsNavigationModel.sidebarIndexAt(screen.sidebarRows, scaled.x(), scaled.y());
 			if (hit >= 0) {
 				SettingsSidebarRow row = screen.sidebarRows.get(hit);
+				if (row.extension != null) {
+					SettingsExtensions.open(screen, row.extension);
+					return true;
+				}
 				if (screen.isSearchActive()
 					|| SettingsNavigationModel.sidebarOf(screen.page) != row.page
 					|| (row.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && screen.forceComposerStylist)) {

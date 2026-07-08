@@ -2,14 +2,23 @@ package com.wwaypoints.client.screen;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 final class SettingsSidebarEntry {
 	final SettingsScreen.Page page;
+	final SettingsExtensions.Entry extension;
 	final int indentLevel;
 
 	SettingsSidebarEntry(SettingsScreen.Page page, int indentLevel) {
 		this.page = page;
+		this.extension = null;
+		this.indentLevel = indentLevel;
+	}
+
+	SettingsSidebarEntry(SettingsExtensions.Entry extension, int indentLevel) {
+		this.page = null;
+		this.extension = extension;
 		this.indentLevel = indentLevel;
 	}
 }
@@ -17,6 +26,7 @@ final class SettingsSidebarEntry {
 @Environment(EnvType.CLIENT)
 final class SettingsSidebarRow {
 	final SettingsScreen.Page page;
+	final SettingsExtensions.Entry extension;
 	final int x;
 	final int y;
 	final int w;
@@ -25,11 +35,30 @@ final class SettingsSidebarRow {
 
 	SettingsSidebarRow(SettingsScreen.Page page, int x, int y, int w, int h, int indentLevel) {
 		this.page = page;
+		this.extension = null;
 		this.x = x;
 		this.y = y;
 		this.w = w;
 		this.h = h;
 		this.indentLevel = indentLevel;
+	}
+
+	SettingsSidebarRow(SettingsExtensions.Entry extension, int x, int y, int w, int h, int indentLevel) {
+		this.page = null;
+		this.extension = extension;
+		this.x = x;
+		this.y = y;
+		this.w = w;
+		this.h = h;
+		this.indentLevel = indentLevel;
+	}
+
+	String label() {
+		return extension != null ? extension.label() : SettingsNavigationModel.sidebarLabelFor(page);
+	}
+
+	Identifier icon() {
+		return extension != null ? extension.icon() : SettingsNavigationModel.sidebarIconFor(page);
 	}
 }
 

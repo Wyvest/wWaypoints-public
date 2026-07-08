@@ -16,13 +16,17 @@ final class SettingsNavigationModel {
 	}
 
 	static List<SettingsSidebarEntry> sidebarEntries() {
-		return new ArrayList<>(List.of(
+		List<SettingsSidebarEntry> entries = new ArrayList<>(List.of(
 			new SettingsSidebarEntry(SettingsScreen.Page.GENERAL, 0),
 			new SettingsSidebarEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, 0),
 			new SettingsSidebarEntry(SettingsScreen.Page.KEYBINDS, 0),
-			new SettingsSidebarEntry(SettingsScreen.Page.HOPLITE, 0),
-			new SettingsSidebarEntry(SettingsScreen.Page.IMPORT, 0)
+			new SettingsSidebarEntry(SettingsScreen.Page.HOPLITE, 0)
 		));
+		for (SettingsExtensions.Entry extension : SettingsExtensions.entries()) {
+			entries.add(new SettingsSidebarEntry(extension, 0));
+		}
+		entries.add(new SettingsSidebarEntry(SettingsScreen.Page.IMPORT, 0));
+		return entries;
 	}
 
 	static void buildSidebarRows(
@@ -46,7 +50,11 @@ final class SettingsNavigationModel {
 			int indent = entry.indentLevel * indentStep;
 			int x = sidebarLeft + indent;
 			int width = Math.max(1, sidebarWidth - indent);
-			rows.add(new SettingsSidebarRow(captured, x, y, width, sidebarRowH, entry.indentLevel));
+			if (entry.extension != null) {
+				rows.add(new SettingsSidebarRow(entry.extension, x, y, width, sidebarRowH, entry.indentLevel));
+			} else {
+				rows.add(new SettingsSidebarRow(captured, x, y, width, sidebarRowH, entry.indentLevel));
+			}
 			y += sidebarRowH + 2;
 		}
 	}
@@ -161,6 +169,9 @@ final class SettingsNavigationModel {
 	}
 
 	static String sidebarLabelFor(SettingsScreen.Page page) {
+		if (page == null) {
+			return "";
+		}
 		return switch (page) {
 			case GENERAL -> "General";
 			case KEYBINDS -> "Controls";
@@ -173,6 +184,9 @@ final class SettingsNavigationModel {
 	}
 
 	static Identifier sidebarIconFor(SettingsScreen.Page page) {
+		if (page == null) {
+			return null;
+		}
 		return switch (page) {
 			case GENERAL -> NAV_GENERAL_ICON;
 			case KEYBINDS -> NAV_CONTROLS_ICON;

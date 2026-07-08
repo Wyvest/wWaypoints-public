@@ -164,6 +164,7 @@ final class SettingsSearchCoordinator {
 			if (targetPage == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
 				screen.forceComposerStylist = false;
 			}
+			SettingsExtensions.clearActive(screen);
 			screen.page = targetPage;
 			String primarySig = SettingsNavigationModel.stripSignature(screen.tabStripRows);
 			String secondarySig = SettingsNavigationModel.stripSignature(screen.secondaryTabStripRows);

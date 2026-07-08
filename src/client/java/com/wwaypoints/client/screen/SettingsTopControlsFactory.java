@@ -58,11 +58,13 @@ final class SettingsTopControlsFactory {
 			Component.literal("Reset page to defaults"),
 			resetIcon, 10, topBtnPad, onResetPage
 		);
-		if (page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+		if (page == null || page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
 			resetPageBtn.active = false;
 		}
 		String expandTip = windowedMode ? "Expand to fullscreen" : "Shrink to window";
-		String resetTip = page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
+		String resetTip = page == null
+			? "External settings pages handle their own reset actions."
+			: page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
 			? "Use the local reset buttons in Waypoint Presets."
 			: "Reset current page settings to defaults";
 		return new TopButtons(closeBtn, expandBtn, resetPageBtn, "Close settings", expandTip, resetTip);

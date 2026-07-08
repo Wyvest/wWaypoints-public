@@ -48,7 +48,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
 import org.joml.Matrix3x2f;
 
 import java.util.ArrayList;
@@ -204,7 +203,8 @@ public final class WaypointOverlayLabelRenderer {
 		Minecraft mc,
 		Font font,
 		Vec3 camPos,
-		Quaternionf camRot,
+		float camYaw,
+		float camPitch,
 		int screenW,
 		int screenH,
 		double focalLength,
@@ -246,7 +246,8 @@ public final class WaypointOverlayLabelRenderer {
 		updateScreenFocusEligibility(
 			selected,
 			frame.camPos.x, frame.camPos.y, frame.camPos.z,
-			frame.camRot,
+			frame.camYaw,
+			frame.camPitch,
 			frame.focalLength,
 			frame.centerX,
 			frame.centerY,
@@ -287,7 +288,8 @@ public final class WaypointOverlayLabelRenderer {
 
 		Camera cam = mc.gameRenderer.getMainCamera();
 		Vec3 camPos = cam.position();
-		Quaternionf camRot = cam.rotation();
+		float camYaw = cam.yRot();
+		float camPitch = cam.xRot();
 
 		float partialTick = tickDelta != null ? tickDelta.getGameTimeDeltaPartialTick(true) : 0.0f;
 		float rawFovDeg = ((GameRendererAccessor) (Object) mc.gameRenderer).wwaypoints$invokeGetFov(cam, partialTick, true);
@@ -310,7 +312,8 @@ public final class WaypointOverlayLabelRenderer {
 			mc,
 			font,
 			camPos,
-			camRot,
+			camYaw,
+			camPitch,
 			screenW,
 			screenH,
 			focalLength,
@@ -389,7 +392,7 @@ public final class WaypointOverlayLabelRenderer {
 				resolvedIconScale = labelGlobals.totalScale;
 				resolvedShowDistance = labelGlobals.showDistance;
 			}
-			float facingDot = LabelProjection.cameraFacingDot(frame.camRot, wx - frame.camPos.x, worldY - frame.camPos.y, wz - frame.camPos.z);
+			float facingDot = LabelProjection.cameraFacingDot(frame.camYaw, frame.camPitch, wx - frame.camPos.x, worldY - frame.camPos.y, wz - frame.camPos.z);
 			state = addSelectedLabel(state, wp, camDistSq, wx, worldY, wz, alphaMul, resolvedIconScale, resolvedShowDistance, facingDot);
 		}
 		return state;
@@ -593,7 +596,7 @@ public final class WaypointOverlayLabelRenderer {
 
 			ResolvedWaypointSettings settings = waypointManager.resolveSettings(group, cfg);
 			if (settings == null) continue;
-			float facingDot = LabelProjection.cameraFacingDot(frame.camRot, gx - frame.camPos.x, worldY - frame.camPos.y, gz - frame.camPos.z);
+			float facingDot = LabelProjection.cameraFacingDot(frame.camYaw, frame.camPitch, gx - frame.camPos.x, worldY - frame.camPos.y, gz - frame.camPos.z);
 			state = addSelectedLabel(state, group, camDistSq, gx, worldY, gz, alphaMul, settings.iconScale, settings.showDistance, facingDot);
 		}
 		return state;
@@ -681,7 +684,8 @@ public final class WaypointOverlayLabelRenderer {
 
 			if (!LabelProjection.worldToScreen(
 				frame.camPos.x, frame.camPos.y, frame.camPos.z,
-				frame.camRot,
+				frame.camYaw,
+				frame.camPitch,
 				worldX, worldY, worldZ,
 				frame.focalLength,
 				frame.centerX,
@@ -734,7 +738,8 @@ public final class WaypointOverlayLabelRenderer {
 			double worldZ = tmpWorldZ[i];
 			if (!LabelProjection.worldToScreen(
 				frame.camPos.x, frame.camPos.y, frame.camPos.z,
-				frame.camRot,
+				frame.camYaw,
+				frame.camPitch,
 				worldX, worldY, worldZ,
 				frame.focalLength,
 				frame.centerX,
@@ -1310,7 +1315,8 @@ public final class WaypointOverlayLabelRenderer {
 		double camX,
 		double camY,
 		double camZ,
-		Quaternionf camRot,
+		float camYaw,
+		float camPitch,
 		double focalLength,
 		double centerX,
 		double centerY,
@@ -1322,7 +1328,7 @@ public final class WaypointOverlayLabelRenderer {
 			tmpScreenVisible[i] = false;
 			tmpAimTopEligible[i] = false;
 			tmpOverlapDimAlpha[i] = 0.0F;
-			if (LabelProjection.worldToScreen(camX, camY, camZ, camRot, tmpWorldX[i], tmpWorldY[i], tmpWorldZ[i], focalLength, centerX, centerY, TMP_SCREEN)) {
+			if (LabelProjection.worldToScreen(camX, camY, camZ, camYaw, camPitch, tmpWorldX[i], tmpWorldY[i], tmpWorldZ[i], focalLength, centerX, centerY, TMP_SCREEN)) {
 				float sx = TMP_SCREEN[0];
 				float sy = TMP_SCREEN[1];
 				tmpScreenX[i] = sx;

@@ -35,6 +35,10 @@ final class SettingsPageRouter {
 	}
 
 	static void buildRows(SettingsScreen screen, int startY, int btnH, int rowGap) {
+		if (SettingsExtensions.active(screen) != null) {
+			SettingsExtensions.buildActive(screen, startY, btnH, rowGap);
+			return;
+		}
 		screen.currentSectionHeader = screen.page != null ? screen.page.label : null;
 		switch (screen.page) {
 			case GENERAL:

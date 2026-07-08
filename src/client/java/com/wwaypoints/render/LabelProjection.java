@@ -1,7 +1,7 @@
 package com.wwaypoints.render;
 
 import net.minecraft.util.Mth;
-import org.joml.Quaternionf;
+import net.minecraft.world.phys.Vec3;
 
 final class LabelProjection {
 	private static final double MIN_FORWARD_DEPTH = 1e-3;
@@ -51,7 +51,8 @@ final class LabelProjection {
 		double camX,
 		double camY,
 		double camZ,
-		Quaternionf camRot,
+		float yawDeg,
+		float pitchDeg,
 		double worldX,
 		double worldY,
 		double worldZ,
@@ -65,29 +66,18 @@ final class LabelProjection {
 		double ry = worldY - camY;
 		double rz = worldZ - camZ;
 
-		// Camera.rotation() is used as a billboard rotation (camera->world). For view/projection we need world->camera.
-		// For a unit quaternion, inverse == conjugate.
-		double qx = -camRot.x;
-		double qy = -camRot.y;
-		double qz = -camRot.z;
-		double qw = camRot.w;
-
-		double tx = 2.0 * (qy * rz - qz * ry);
-		double ty = 2.0 * (qz * rx - qx * rz);
-		double tz = 2.0 * (qx * ry - qy * rx);
-
-		double vx = rx + qw * tx + (qy * tz - qz * ty);
-		double vy = ry + qw * ty + (qz * tx - qx * tz);
-		double vz = rz + qw * tz + (qx * ty - qy * tx);
-
-		// Vanilla view space looks down -Z.
-		double forward = -vz;
-		if (!(forward > MIN_FORWARD_DEPTH)) {
+		Vec3 forward = forward(yawDeg, pitchDeg);
+		Vec3 right = right(yawDeg);
+		Vec3 up = up(forward, right);
+		double depth = rx * forward.x + ry * forward.y + rz * forward.z;
+		if (!(depth > MIN_FORWARD_DEPTH)) {
 			return false;
 		}
 
-		double sx = centerX + (vx / forward) * focalLength;
-		double sy = centerY - (vy / forward) * focalLength;
+		double viewX = rx * right.x + ry * right.y + rz * right.z;
+		double viewY = rx * up.x + ry * up.y + rz * up.z;
+		double sx = centerX + (viewX / depth) * focalLength;
+		double sy = centerY - (viewY / depth) * focalLength;
 		if (!Double.isFinite(sx) || !Double.isFinite(sy)) {
 			return false;
 		}
@@ -96,19 +86,26 @@ final class LabelProjection {
 		return true;
 	}
 
-	static float cameraFacingDot(Quaternionf camRot, double dx, double dy, double dz) {
+	static float cameraFacingDot(float yawDeg, float pitchDeg, double dx, double dy, double dz) {
 		double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-		if (!(len > 1.0E-6) || camRot == null) {
+		if (!(len > 1.0E-6)) {
 			return 1.0F;
 		}
-		double qx = -camRot.x;
-		double qy = -camRot.y;
-		double qz = -camRot.z;
-		double qw = camRot.w;
-		double tx = 2.0 * (qy * dz - qz * dy);
-		double ty = 2.0 * (qz * dx - qx * dz);
-		double tz = 2.0 * (qx * dy - qy * dx);
-		double vz = dz + qw * tz + (qx * ty - qy * tx);
-		return Mth.clamp((float)(-vz / len), -1.0F, 1.0F);
+		Vec3 forward = forward(yawDeg, pitchDeg);
+		double dot = dx * forward.x + dy * forward.y + dz * forward.z;
+		return Mth.clamp((float) (dot / len), -1.0F, 1.0F);
+	}
+
+	private static Vec3 forward(float yawDeg, float pitchDeg) {
+		return Vec3.directionFromRotation(pitchDeg, yawDeg).normalize();
+	}
+
+	private static Vec3 right(float yawDeg) {
+		double yawRadians = Math.toRadians(yawDeg);
+		return new Vec3(-Math.cos(yawRadians), 0.0D, -Math.sin(yawRadians)).normalize();
+	}
+
+	private static Vec3 up(Vec3 forward, Vec3 right) {
+		return right.cross(forward).normalize();
 	}
 }

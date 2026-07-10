@@ -11,6 +11,7 @@ public final class UiScale {
 	public static final float MENU_SCALE_LARGE = 3.0f;
 
 	private static final float REFERENCE_SCREEN_HEIGHT = 1440.0f;
+	private static final float HIGH_RES_LARGE_REFERENCE = 4.0f;
 	private static final float LOW_RES_SMALL_REFERENCE = 0.75f;
 	private static final float MID_RES_MEDIUM_REFERENCE = 2.5f;
 	private static final int LOW_RES_SCREEN_HEIGHT = 900;
@@ -55,7 +56,8 @@ public final class UiScale {
 		} else if (referenceScale == MID_RES_MEDIUM_REFERENCE) {
 			targetScale = Math.max(MID_RES_MEDIUM_REFERENCE, scaled);
 		} else if (referenceScale == MENU_SCALE_LARGE) {
-			targetScale = Math.max(MENU_SCALE_LARGE, (int) Math.ceil(scaled - 0.0001f));
+			float largeScaled = HIGH_RES_LARGE_REFERENCE * heightRatio;
+			targetScale = Math.max(MENU_SCALE_LARGE, (int) Math.ceil(largeScaled - 0.0001f));
 		}
 		return Mth.clamp(targetScale, 0.5f, 5.0f);
 	}

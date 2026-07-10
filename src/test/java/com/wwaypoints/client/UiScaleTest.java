@@ -29,6 +29,13 @@ class UiScaleTest {
 	}
 
 	@Test
+	void largeIsActuallyLargeAt1440pWithoutGrowingAtLowerResolutions() {
+		assertEquals(4.0f, UiScale.menuTargetGuiScaleForScreenHeight(1440, UiScale.MENU_SCALE_LARGE));
+		assertEquals(3.0f, UiScale.menuTargetGuiScaleForScreenHeight(1080, UiScale.MENU_SCALE_LARGE));
+		assertEquals(3.0f, UiScale.menuTargetGuiScaleForScreenHeight(720, UiScale.MENU_SCALE_LARGE));
+	}
+
+	@Test
 	void lowResolutionSmallUsesDedicatedSmallerTarget() {
 		assertEquals(1.0f, UiScale.menuTargetGuiScaleForScreenHeight(1080, UiScale.MENU_SCALE_SMALL));
 		assertEquals(0.5f, UiScale.menuTargetGuiScaleForScreenHeight(720, UiScale.MENU_SCALE_SMALL));

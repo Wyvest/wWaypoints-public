@@ -84,8 +84,8 @@ final class SettingsSearchIndex {
 			SettingsScreen.Page.KEYBINDS,
 			"Toggle Sneak Options",
 			"Better Sneak Sprinting",
-			"Open Toggle Sneak options to keep sneak-sprinting active while Sprint is held or toggled after movement stops.",
-			"toggle sneak better sprint sprinting sneak sprint movement stop keybind held toggled",
+			"Open Toggle Sneak options to allow sprinting while Toggle Sneak is active.",
+			"toggle sneak better sprint sprinting sneak sprint keybind held toggled",
 			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
 		);
 		recordSyntheticEntry(

@@ -214,7 +214,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 			y,
 			labelW,
 			"Better Sneak Sprinting",
-			"Keeps sneak-sprinting active while Sprint is held or toggled, even after movement stops."
+			"Allows sprinting while Toggle Sneak is active; sprinting stops when forward movement stops."
 		);
 		y += ROW_H + GAP + 16;
 

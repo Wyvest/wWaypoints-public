@@ -469,7 +469,7 @@ public class ModConfig {
 	/** When ON, toggle-sneaking improves right click interactions such as containers and waterlogging. */
 	public Boolean toggleSneakBetterInteractions = null;
 
-	/** When ON, sprint key state can keep sneak-sprinting active after movement input stops. */
+	/** When ON, the sprint key can start sprinting while toggle-sneaking. */
 	public Boolean toggleSneakBetterSprinting = null;
 
 	/**

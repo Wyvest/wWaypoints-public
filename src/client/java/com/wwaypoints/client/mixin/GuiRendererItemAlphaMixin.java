@@ -1,12 +1,7 @@
 package com.wwaypoints.client.mixin;
 
-import com.mojang.blaze3d.opengl.GlSampler;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.textures.AddressMode;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuSampler;
-import com.wwaypoints.client.RenderBackendCompatibility;
-import net.minecraft.client.gui.render.TextureSetup;
+import com.wwaypoints.client.WaypointIconAlphaRegistry;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -15,52 +10,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
-import java.util.OptionalDouble;
-
 @Mixin(GuiRenderer.class)
 public class GuiRendererItemAlphaMixin {
-	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
-	private static volatile GpuSampler ICON_SAMPLER = null;
-
 	private static RenderPipeline premulGuiTexturedPipeline() {
 		// Use a direct reference so this works in the remapped (intermediary) distributable jar too.
 		return RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA;
-	}
-
-	private static GpuSampler waypointIconSampler() {
-		GpuSampler existing = ICON_SAMPLER;
-		if (existing != null) {
-			return existing;
-		}
-		synchronized (GuiRendererItemAlphaMixin.class) {
-			existing = ICON_SAMPLER;
-			if (existing != null) {
-				return existing;
-			}
-			ICON_SAMPLER = new GlSampler(
-				AddressMode.CLAMP_TO_EDGE,
-				AddressMode.CLAMP_TO_EDGE,
-				FilterMode.LINEAR,
-				FilterMode.LINEAR,
-				1,
-				OptionalDouble.empty()
-			);
-			return ICON_SAMPLER;
-		}
-	}
-
-	private static int parseAlphaFromName(String name) {
-		if (name == null || !name.startsWith(WAYPOINT_ICON_ALPHA_PREFIX)) {
-			return -1;
-		}
-		String payload = name.substring(WAYPOINT_ICON_ALPHA_PREFIX.length());
-		int idx = payload.lastIndexOf(':');
-		String alphaText = idx >= 0 ? payload.substring(idx + 1) : payload;
-		try {
-			return Integer.parseInt(alphaText);
-		} catch (Exception ignored) {
-			return -1;
-		}
 	}
 
 	@ModifyArgs(
@@ -74,20 +28,9 @@ public class GuiRendererItemAlphaMixin {
 		if (item == null) {
 			return;
 		}
-		String name = item.name();
-		int a = parseAlphaFromName(name);
+		int a = WaypointIconAlphaRegistry.alphaFor(item.itemStackRenderState());
 		if (a < 0) {
 			return;
-		}
-		if (a < 0) a = 0;
-		if (a > 255) a = 255;
-
-		Object setupObj = args.get(1);
-		if (RenderBackendCompatibility.supportsOpenGlGuiSamplers() && setupObj instanceof TextureSetup setup) {
-			GpuSampler sampler = waypointIconSampler();
-			if (sampler != null) {
-				args.set(1, new TextureSetup(setup.texure0(), setup.texure1(), setup.texure2(), sampler, setup.sampler1(), setup.sampler2()));
-			}
 		}
 
 		RenderPipeline premulPipeline = premulGuiTexturedPipeline();

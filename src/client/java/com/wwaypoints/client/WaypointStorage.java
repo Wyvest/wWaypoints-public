@@ -19,8 +19,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,8 +32,6 @@ import java.util.UUID;
 public class WaypointStorage {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final int CURRENT_VERSION = 10;
-	private static final int MAX_BACKUPS_PER_DIMENSION = 3;
-	private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 	private static volatile WorldLocation activeLocation;
 	private static volatile Boolean legacyColorLabelsOverrideForTests;
 	public record LoadResult(
@@ -47,6 +43,7 @@ public class WaypointStorage {
 		Set<String> foldedFolderIds,
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {}
+	static record PreparedSave(Path path, JsonObject root) {}
 	public record WorldLocation(ModPaths.WorldKind kind, String safeName) {
 		public WorldLocation {
 			if (kind == null) kind = ModPaths.WorldKind.SINGLEPLAYER;
@@ -287,6 +284,7 @@ public class WaypointStorage {
 	}
 
 	public static LoadResult load(String worldId, DimensionKey dimension) {
+		WaypointSaveQueue.flush();
 		migrateLegacyWorldFolderIfNeeded(worldId);
 		migrateLegacyToOverworldIfNeeded(worldId);
 
@@ -329,6 +327,7 @@ public class WaypointStorage {
 		if (vanilla.id.equals(raw)) {
 			return load(worldId, vanilla);
 		}
+		WaypointSaveQueue.flush();
 		Path path = getPathForDimensionId(worldId, raw);
 		if (!Files.exists(path)) {
 			return emptyLoadResult();
@@ -356,11 +355,11 @@ public class WaypointStorage {
 	}
 
 	private static LoadResult tryLoadLatestBackup(Path path) {
-		Path backupDir = backupDir(path);
+		Path backupDir = WaypointBackupStore.backupDir(path);
 		if (!Files.isDirectory(backupDir)) {
 			return null;
 		}
-		String prefix = backupPrefix(path);
+		String prefix = WaypointBackupStore.backupPrefix(path);
 		try (java.util.stream.Stream<Path> stream = Files.list(backupDir)) {
 			List<Path> backups = stream
 				.filter(p -> {
@@ -1062,6 +1061,7 @@ public class WaypointStorage {
 		Set<String> foldedFolderIds,
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {
+		WaypointSaveQueue.flush();
 		Path path = getPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
 		writeRoot(path, waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, waypointMenuNavStack);
 	}
@@ -1077,8 +1077,29 @@ public class WaypointStorage {
 		Set<String> foldedFolderIds,
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {
+		WaypointSaveQueue.flush();
 		Path path = getPathForDimensionId(worldId, dimensionId);
 		writeRoot(path, waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, waypointMenuNavStack);
+	}
+
+	public static void saveByDimensionIdAsync(
+		String worldId,
+		String dimensionId,
+		List<Waypoint> waypoints,
+		Map<String, ClumpData> clumpsById,
+		Map<String, GroupData> groupsById,
+		Map<String, FolderData> foldersById,
+		Set<String> foldedGroupIds,
+		Set<String> foldedFolderIds,
+		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
+	) {
+		Path path = getPathForDimensionId(worldId, dimensionId);
+		JsonObject root = buildV10Root(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, waypointMenuNavStack);
+		WaypointSaveQueue.enqueue(new PreparedSave(path, root));
+	}
+
+	public static void flushPendingSaves() {
+		WaypointSaveQueue.flush();
 	}
 
 	private static JsonObject buildV10Root(
@@ -1313,13 +1334,25 @@ public class WaypointStorage {
 		Set<String> foldedFolderIds,
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {
+		writePrepared(new PreparedSave(
+			path,
+			buildV10Root(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, waypointMenuNavStack)
+		));
+	}
+
+	static void writePrepared(PreparedSave save) {
+		if (save == null || save.path() == null || save.root() == null) {
+			return;
+		}
+		writeRoot(save.path(), save.root());
+	}
+
+	private static void writeRoot(Path path, JsonObject root) {
 		SaveMigration.ensureOldDataBackupIfNeeded();
 		try {
 			Files.createDirectories(path.getParent());
 		} catch (IOException ignored) {}
 		Path tmp = path.resolveSibling(path.getFileName().toString() + ".tmp");
-		JsonObject root = buildV10Root(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, waypointMenuNavStack);
-
 		try (BufferedWriter writer = Files.newBufferedWriter(tmp)) {
 			GSON.toJson(root, writer);
 		} catch (IOException ignored) {
@@ -1333,16 +1366,16 @@ public class WaypointStorage {
 			return;
 		}
 		try {
-			if (Files.exists(path) && sameFileContent(path, tmp)) {
+			if (Files.exists(path) && WaypointBackupStore.sameFileContent(path, tmp)) {
 				Files.deleteIfExists(tmp);
-				pruneBackups(path);
+				WaypointBackupStore.pruneBackups(path, WaypointStorage::isLoadable);
 				return;
 			}
 		} catch (IOException ignored) {
 		}
 		try {
 			if (Files.exists(path)) {
-				writeBackup(path);
+				WaypointBackupStore.writeBackup(path, WaypointStorage::isLoadable);
 			}
 		} catch (IOException ignored) {
 		}
@@ -1354,143 +1387,10 @@ public class WaypointStorage {
 			} catch (IOException ignored2) {
 			}
 		}
-		pruneBackups(path);
+		WaypointBackupStore.pruneBackups(path, WaypointStorage::isLoadable);
 	}
 
-	private static Path backupDir(Path path) {
-		Path parent = path != null ? path.getParent() : null;
-		return (parent != null ? parent : Path.of(".")).resolve("backups");
-	}
-
-	private static String backupPrefix(Path path) {
-		String name = path != null && path.getFileName() != null ? path.getFileName().toString() : "unknown.json";
-		if (name.endsWith(".json")) {
-			name = name.substring(0, name.length() - 5);
-		}
-		return name + ".";
-	}
-
-	private static void writeBackup(Path path) throws IOException {
-		Path dir = backupDir(path);
-		Files.createDirectories(dir);
-		if (tryLoad(path) == null) {
-			pruneBackups(path);
-			return;
-		}
-		if (hasMatchingBackup(path)) {
-			pruneBackups(path);
-			return;
-		}
-		String stamp = LocalDateTime.now().format(BACKUP_TIMESTAMP);
-		Path backup = dir.resolve(backupPrefix(path) + stamp + ".json");
-		int suffix = 1;
-		while (Files.exists(backup)) {
-			backup = dir.resolve(backupPrefix(path) + stamp + "-" + suffix++ + ".json");
-		}
-		Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES);
-		pruneBackups(path);
-	}
-
-	private static boolean hasMatchingBackup(Path path) {
-		Path dir = backupDir(path);
-		if (!Files.isDirectory(dir)) {
-			return false;
-		}
-		String prefix = backupPrefix(path);
-		try (java.util.stream.Stream<Path> stream = Files.list(dir)) {
-			for (Path backup : stream
-				.filter(p -> {
-					String name = p.getFileName().toString();
-					return name.startsWith(prefix) && name.endsWith(".json");
-				})
-				.toList()) {
-				try {
-					if (sameFileContent(path, backup)) {
-						return true;
-					}
-				} catch (IOException ignored) {
-				}
-			}
-		} catch (IOException ignored) {
-		}
-		return false;
-	}
-
-	private static boolean isLoadableBackup(Path backup) {
-		return tryLoad(backup) != null;
-	}
-
-	private static void pruneBackups(Path path) {
-		Path dir = backupDir(path);
-		if (!Files.isDirectory(dir)) {
-			return;
-		}
-		String prefix = backupPrefix(path);
-		try (java.util.stream.Stream<Path> stream = Files.list(dir)) {
-			List<Path> backups = stream
-				.filter(p -> {
-					String name = p.getFileName().toString();
-					return name.startsWith(prefix) && name.endsWith(".json");
-				})
-				.sorted((a, b) -> {
-					try {
-						return Files.getLastModifiedTime(b).compareTo(Files.getLastModifiedTime(a));
-					} catch (IOException ignored) {
-						return b.getFileName().toString().compareTo(a.getFileName().toString());
-					}
-				})
-				.toList();
-			List<Path> uniqueBackups = new ArrayList<>();
-			List<Path> invalidBackups = new ArrayList<>();
-			for (Path backup : backups) {
-				if (!isLoadableBackup(backup)) {
-					invalidBackups.add(backup);
-					continue;
-				}
-				boolean duplicate = false;
-				for (Path kept : uniqueBackups) {
-					try {
-						if (sameFileContent(backup, kept)) {
-							duplicate = true;
-							break;
-						}
-					} catch (IOException ignored) {
-					}
-				}
-				if (duplicate) {
-					try {
-						Files.deleteIfExists(backup);
-					} catch (IOException ignored) {
-					}
-				} else {
-					uniqueBackups.add(backup);
-				}
-			}
-			if (!uniqueBackups.isEmpty()) {
-				for (Path backup : invalidBackups) {
-					try {
-						Files.deleteIfExists(backup);
-					} catch (IOException ignored) {
-					}
-				}
-			}
-			for (int i = MAX_BACKUPS_PER_DIMENSION; i < uniqueBackups.size(); i++) {
-				try {
-					Files.deleteIfExists(uniqueBackups.get(i));
-				} catch (IOException ignored) {
-				}
-			}
-		} catch (IOException ignored) {
-		}
-	}
-
-	private static boolean sameFileContent(Path a, Path b) throws IOException {
-		if (a == null || b == null || !Files.isRegularFile(a) || !Files.isRegularFile(b)) {
-			return false;
-		}
-		if (Files.size(a) != Files.size(b)) {
-			return false;
-		}
-		return Files.mismatch(a, b) == -1L;
+	private static boolean isLoadable(Path path) {
+		return tryLoad(path) != null;
 	}
 }

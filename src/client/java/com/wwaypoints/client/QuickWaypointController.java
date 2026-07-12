@@ -1,10 +1,11 @@
 package com.wwaypoints.client;
 
-import com.wwaypoints.client.screen.WaypointListScreen;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 public final class QuickWaypointController {
@@ -72,9 +73,9 @@ public final class QuickWaypointController {
 		if (createWaypointKey == null) {
 			return;
 		}
-		if (createWaypointKey.isDown()) {
-			while (createWaypointKey.consumeClick()) {
-			}
+		boolean clicked = drainClicks(createWaypointKey);
+		boolean keyDown = createWaypointKey.isDown() || isBoundKeyPhysicallyDown(createWaypointKey, client);
+		if (keyDown) {
 			if (!down) {
 				beginPress(client);
 			} else {
@@ -82,7 +83,41 @@ public final class QuickWaypointController {
 			}
 		} else if (down) {
 			finishPress(client);
+		} else if (clicked) {
+			// A complete press/release can occur between client ticks. Preserve it as a tap.
+			beginPress(client);
+			finishPress(client);
 		}
+	}
+
+	private static boolean drainClicks(KeyMapping keyMapping) {
+		boolean clicked = false;
+		while (keyMapping.consumeClick()) {
+			clicked = true;
+		}
+		return clicked;
+	}
+
+	private static boolean isBoundKeyPhysicallyDown(KeyMapping keyMapping, Minecraft client) {
+		if (keyMapping == null || client == null || client.getWindow() == null || client.screen != null || !client.isWindowActive()) {
+			return false;
+		}
+		try {
+			InputConstants.Key key = InputConstants.getKey(keyMapping.saveString());
+			if (key == null || key.getValue() == GLFW.GLFW_KEY_UNKNOWN) {
+				return false;
+			}
+			if (key.getType() == InputConstants.Type.KEYSYM) {
+				// Some client wrappers briefly clear KeyMapping#isDown while the GLFW key is still held.
+				return InputConstants.isKeyDown(client.getWindow(), key.getValue());
+			}
+			if (key.getType() == InputConstants.Type.MOUSE) {
+				return GLFW.glfwGetMouseButton(client.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS;
+			}
+		} catch (Throwable ignored) {
+			// Keep vanilla KeyMapping state as the fallback for unsupported input types/clients.
+		}
+		return false;
 	}
 
 	private void beginPress(Minecraft client) {
@@ -530,6 +565,9 @@ public final class QuickWaypointController {
 				int clumpColor = seedColor != null ? seedColor : context.pickNewWaypointColor(Waypoint.Type.CLUMP);
 				Waypoint createdClump = waypointManager.createWaypoint(stablePos, "", clumpColor, context.defaultIconId(), false, Waypoint.Type.CLUMP);
 				context.applyDefaultsToNewWaypoint(stablePos, createdClump);
+				// A paint session must remain editable while it seeds members. The configured
+				// open/closed default is restored by finishPaintSession when the key is released.
+				waypointManager.setClumpOpen(createdClump.getId(), true);
 				if (seedColor != null) {
 					createdClump.setColor(seedColor);
 					createdClump.setColorHsv(seedHueDeg, seedSaturation, seedValue);

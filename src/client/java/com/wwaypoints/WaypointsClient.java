@@ -45,6 +45,7 @@ import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
@@ -543,9 +544,16 @@ public class WaypointsClient implements ClientModInitializer {
 		// Load/save per world
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> handleWorldJoin(client));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> handleWorldDisconnect());
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+			if (WaypointStorage.getActiveLocation() != null) {
+				saveWaypoints();
+			}
+			WaypointStorage.flushPendingSaves();
+		});
 	}
 
 	private static void handleWorldJoin(Minecraft client) {
+		WaypointStorage.flushPendingSaves();
 		String resolvedWorldId = WorldContextResolver.worldId(client);
 		String legacyWorldId = WorldContextResolver.legacyWorldId(client);
 		serverTransferService.onWorldJoin(client);
@@ -613,6 +621,7 @@ public class WaypointsClient implements ClientModInitializer {
 
 	private static void handleWorldDisconnect() {
 		saveWaypoints();
+		WaypointStorage.flushPendingSaves();
 		serverTransferService.onWorldDisconnect();
 		resetDeathTracking();
 		clearProjectedRenderWaypoints();
@@ -712,6 +721,7 @@ public class WaypointsClient implements ClientModInitializer {
 			return;
 		}
 		saveWaypoints();
+		WaypointStorage.flushPendingSaves();
 		currentWorldId = nextWorldId;
 		currentDimensionId = resolveDimensionId(client);
 		activeDimensionId = currentDimensionId;
@@ -741,7 +751,7 @@ public class WaypointsClient implements ClientModInitializer {
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		String dimId = canonicalizeDimensionId(activeDimensionId);
 
-		WaypointStorage.saveByDimensionId(
+		WaypointStorage.saveByDimensionIdAsync(
 			currentWorldId,
 			dimId,
 			waypointManager.getInternal(),
@@ -762,6 +772,7 @@ public class WaypointsClient implements ClientModInitializer {
 		if (currentWorldId == null) {
 			return;
 		}
+		WaypointStorage.flushPendingSaves();
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, activeDimensionId);
 		applyFoldedStateFromLoad(currentWorldId, activeDimensionId, loaded);
 		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
@@ -1117,6 +1128,7 @@ public class WaypointsClient implements ClientModInitializer {
 
 		// Persist the current active dimension before swapping.
 		saveWaypoints();
+		WaypointStorage.flushPendingSaves();
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, canonical);
 		// Update activeDimensionId before any "current context" operations (folded state, navigation sanitization).

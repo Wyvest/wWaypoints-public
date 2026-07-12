@@ -1,6 +1,5 @@
 package com.wwaypoints.render;
 
-import com.mojang.blaze3d.opengl.GlSampler;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.HideWaypointCycle;
@@ -11,7 +10,7 @@ import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.ResolvedWaypointSettings;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.PercentAlpha;
-import com.wwaypoints.client.RenderBackendCompatibility;
+import com.wwaypoints.client.WaypointIconAlphaRegistry;
 import com.wwaypoints.client.label.compose.AngleVisibility;
 import com.wwaypoints.client.label.compose.DistanceElement;
 import com.wwaypoints.client.label.compose.ElementStyle;
@@ -24,21 +23,15 @@ import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.mixin.GameRendererAccessor;
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import com.wwaypoints.WaypointsClient;
-import com.mojang.blaze3d.textures.AddressMode;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuSampler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.BlitRenderState;
 import net.minecraft.client.gui.render.state.GuiItemRenderState;
 import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -56,7 +49,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.OptionalDouble;
 
 public final class WaypointOverlayLabelRenderer {
 	private static final int SOFT_CAP = 200;
@@ -88,9 +80,6 @@ public final class WaypointOverlayLabelRenderer {
 	private static final float LAYER_FACING_HIDE_ANGLE_DEG = 9.0F;
 	private static final int DISTANCE_NEAR_FADE_START_BLOCKS = 20;
 	private static final int DISTANCE_NEAR_FADE_END_BLOCKS = 16;
-	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
-	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
-
 	private static final Map<String, DoubleRef> GROUP_MIN_DIST_SQ = new HashMap<>();
 	private static final float[] TMP_SCREEN = new float[2];
 	private static final double[] TMP_POS3 = new double[3];
@@ -963,16 +952,8 @@ public final class WaypointOverlayLabelRenderer {
 			g.pose().pushMatrix();
 			g.pose().scale(mainContentScale, mainContentScale);
 			float a = Mth.clamp(alphaMul, 0.0f, 1.0f);
-			String iconKey;
-			try {
-				iconKey = mainItem.getItem() != null && mainItem.getItem().builtInRegistryHolder() != null
-					? String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(mainItem.getItem()))
-					: "item";
-			} catch (Throwable t) {
-				iconKey = "item";
-			}
 			int iconA = Mth.clamp(Math.round(255.0f * a), 0, 255);
-			renderItemWithAlphaKeyed(g, mc, mainItem, iconKey, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, iconA);
+			renderItemWithAlpha(g, mc, mainItem, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, iconA);
 			g.pose().popMatrix();
 		} else if (mainTex != null) {
 			g.pose().pushMatrix();
@@ -1015,7 +996,7 @@ public final class WaypointOverlayLabelRenderer {
 		g.pose().popMatrix();
 	}
 
-	static void renderItemWithAlphaKeyed(GuiGraphics g, Minecraft mc, ItemStack item, String cacheKey, int x, int y, int iconA) {
+	static void renderItemWithAlpha(GuiGraphics g, Minecraft mc, ItemStack item, int x, int y, int iconA) {
 		if (g == null || item == null || item.isEmpty()) {
 			return;
 		}
@@ -1033,8 +1014,14 @@ public final class WaypointOverlayLabelRenderer {
 		TrackingItemStackRenderState itemState = new TrackingItemStackRenderState();
 		mc.getItemModelResolver().updateForTopItem(itemState, item, ItemDisplayContext.GUI, mc.level, mc.player, 0);
 
-		String key = cacheKey != null ? cacheKey : "";
-		String name = WAYPOINT_ICON_ALPHA_PREFIX + key + ":" + iconA;
+		WaypointIconAlphaRegistry.register(itemState, iconA);
+		String itemKey;
+		try {
+			itemKey = String.valueOf(BuiltInRegistries.ITEM.getKey(item.getItem()));
+		} catch (Throwable ignored) {
+			itemKey = "item";
+		}
+		String name = "wwaypoints_icon:" + itemKey;
 		renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(g.pose()), itemState, x, y, null));
 	}
 
@@ -1046,79 +1033,11 @@ public final class WaypointOverlayLabelRenderer {
 		g.drawString(font, text, x, y, argb, false);
 	}
 
-	private static GpuSampler iconLabelNearestSampler() {
-		GpuSampler existing = ICON_LABEL_NEAREST_SAMPLER;
-		if (existing != null) {
-			return existing;
-		}
-		synchronized (WaypointOverlayLabelRenderer.class) {
-			existing = ICON_LABEL_NEAREST_SAMPLER;
-			if (existing != null) {
-				return existing;
-			}
-			ICON_LABEL_NEAREST_SAMPLER = new GlSampler(
-				AddressMode.CLAMP_TO_EDGE,
-				AddressMode.CLAMP_TO_EDGE,
-				FilterMode.NEAREST,
-				FilterMode.NEAREST,
-				1,
-				OptionalDouble.empty()
-			);
-			return ICON_LABEL_NEAREST_SAMPLER;
-		}
-	}
-
 	static void blitNearest(GuiGraphics g, Minecraft mc, net.minecraft.resources.Identifier tex, int x, int y, int w, int h, int argb) {
 		if (g == null || tex == null) {
 			return;
 		}
-		int tinted = argb;
-		if (mc == null) {
-			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
-			return;
-		}
-		GuiRenderState renderState;
-		try {
-			renderState = ((GuiGraphicsAccessor) (Object) g).wwaypoints$getGuiRenderState();
-		} catch (Throwable t) {
-			renderState = null;
-		}
-		if (renderState == null) {
-			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
-			return;
-		}
-		if (!RenderBackendCompatibility.supportsOpenGlGuiSamplers()) {
-			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
-			return;
-		}
-		AbstractTexture texture;
-		try {
-			texture = mc.getTextureManager().getTexture(tex);
-		} catch (Throwable t) {
-			texture = null;
-		}
-		if (texture == null || texture.getTextureView() == null) {
-			g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, tinted);
-			return;
-		}
-
-		TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(), iconLabelNearestSampler());
-		renderState.submitBlitToCurrentLayer(new BlitRenderState(
-			RenderPipelines.GUI_TEXTURED,
-			setup,
-			new Matrix3x2f(g.pose()),
-			x,
-			y,
-			x + w,
-			y + h,
-			0.0f,
-			1.0f,
-			0.0f,
-			1.0f,
-			tinted,
-			null,
-			null
-		));
+		g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f, w, h, w, h, argb);
 	}
 
 	private static void drawCenteredStringScaled(GuiGraphics g, Font font, String text, int centerX, int centerY, int argb, int shadowArgb, float scale) {

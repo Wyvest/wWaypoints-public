@@ -3,8 +3,6 @@ package com.wwaypoints.client;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.opengl.GlSampler;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -60,8 +58,6 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
 import com.wwaypoints.WaypointsClient;
 
 import java.lang.reflect.Method;

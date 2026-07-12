@@ -1,6 +1,5 @@
 package com.wwaypoints.render;
 
-import com.mojang.blaze3d.opengl.GlSampler;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
@@ -501,8 +500,7 @@ public final class LabelCompositionRenderer {
 			int inkW = Math.max(1, asciiMetrics ? ink.width() : font.width(text));
 			int inkH = Math.max(1, asciiMetrics ? ink.height() : font.lineHeight);
 			float target = BASE_ICON_PX;
-			float fitScale = Math.min(target / (float) inkW, target / (float) inkH);
-			fitScale = Math.max(0.1F, fitScale);
+			float fitScale = FirstLetterIconMath.fitScale(target, inkW, inkH, font.lineHeight);
 			float visibleW = fitScale * inkW;
 			float visibleH = fitScale * inkH;
 			float cellW = ie.squareBackground ? BASE_ICON_PX : visibleW;
@@ -740,7 +738,7 @@ public final class LabelCompositionRenderer {
 		g.pose().translate(layout.drawX, layout.drawY);
 		g.pose().scale(layout.contentScale, layout.contentScale);
 		if (item != null) {
-			WaypointOverlayLabelRenderer.renderItemWithAlphaKeyed(g, mc, item, "icon_" + iconId, 0, 0, textArgb >>> 24 & 0xFF);
+			WaypointOverlayLabelRenderer.renderItemWithAlpha(g, mc, item, 0, 0, textArgb >>> 24 & 0xFF);
 		} else {
 			WaypointOverlayLabelRenderer.blitNearest(g, mc, tex, 0, 0, BASE_ICON_PX, BASE_ICON_PX, textArgb);
 		}

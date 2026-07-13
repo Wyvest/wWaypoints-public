@@ -660,6 +660,11 @@ LabelGlobals createDraftGlobals;
 		if (folderToggleButton == null) {
 			return;
 		}
+		if (mapEditorOnly && !(this instanceof WaypointMapListPanel)) {
+			folderToggleButton.visible = false;
+			folderToggleButton.active = false;
+			return;
+		}
 		boolean show = isRootScope() || isFolderScopeWithGroups();
 		boolean active = show && !isSearchActive() && WaypointListNavigationModel.hasFolderToggleTargets(WaypointsClient.waypointManager, nav());
 		folderToggleButton.visible = show;

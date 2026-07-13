@@ -26,6 +26,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	private int contextWidth;
 	private static final int CONTEXT_PADDING = 4;
 	private static final int CONTEXT_ROW_HEIGHT = 22;
+	private static final int CONTEXT_ROWS = 2;
 
 	public WaypointMapListPanel(Actions actions) {
 		super(null, null, null, false);
@@ -173,9 +174,8 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 
 	private void openMapContextMenu(Waypoint waypoint, int anchorX, int anchorY) {
 		contextWaypoint = waypoint;
-		String name = waypoint != null && waypoint.getName() != null ? waypoint.getName() : "Waypoint";
-		contextWidth = Math.max(132, screenFont().width(name) + 18);
-		int height = CONTEXT_PADDING * 2 + CONTEXT_ROW_HEIGHT * 3;
+		contextWidth = Math.max(132, screenFont().width("Edit Waypoint") + 18);
+		int height = CONTEXT_PADDING * 2 + CONTEXT_ROW_HEIGHT * CONTEXT_ROWS;
 		contextX = Mth.clamp(anchorX, panelLeft + 5, Math.max(panelLeft + 5, panelLeft + panelWidth - contextWidth - 5));
 		contextY = Mth.clamp(anchorY, panelTop + 5, Math.max(panelTop + 5, panelTop + panelHeight - height - 5));
 	}
@@ -190,9 +190,9 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		Waypoint waypoint = contextWaypoint;
 		closeMapContextMenu();
 		if (waypoint == null) return true;
-		if (row == 1) {
+		if (row == 0) {
 			teleportToWaypoint(waypoint);
-		} else if (row == 2 && actions != null) {
+		} else if (row == 1 && actions != null) {
 			actions.edit(waypoint.getId());
 		}
 		return true;
@@ -200,31 +200,38 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 
 	private boolean isOverMapContext(double mouseX, double mouseY) {
 		return contextWaypoint != null && mouseX >= contextX && mouseX < contextX + contextWidth
-			&& mouseY >= contextY && mouseY < contextY + CONTEXT_PADDING * 2 + CONTEXT_ROW_HEIGHT * 3;
+			&& mouseY >= contextY && mouseY < contextY + CONTEXT_PADDING * 2 + CONTEXT_ROW_HEIGHT * CONTEXT_ROWS;
 	}
 
 	private int mapContextRowAt(double mouseX, double mouseY) {
 		if (!isOverMapContext(mouseX, mouseY)
 			|| mouseY < contextY + CONTEXT_PADDING
-			|| mouseY >= contextY + CONTEXT_PADDING + CONTEXT_ROW_HEIGHT * 3) return -1;
+			|| mouseY >= contextY + CONTEXT_PADDING + CONTEXT_ROW_HEIGHT * CONTEXT_ROWS) return -1;
 		return (int)((mouseY - contextY - CONTEXT_PADDING) / CONTEXT_ROW_HEIGHT);
 	}
 
 	private void renderMapContextMenu(GuiGraphics graphics, int mouseX, int mouseY) {
 		if (contextWaypoint == null) return;
-		int height = CONTEXT_PADDING * 2 + CONTEXT_ROW_HEIGHT * 3;
+		int height = CONTEXT_PADDING * 2 + CONTEXT_ROW_HEIGHT * CONTEXT_ROWS;
 		graphics.fill(contextX, contextY, contextX + contextWidth, contextY + height, UiTheme.POPUP_PANEL_BG);
-		String name = contextWaypoint.getName() == null ? "Waypoint" : contextWaypoint.getName();
-		String[] labels = {name, "Teleport", "Edit Waypoint"};
+		String[] labels = {"Teleport", "Edit Waypoint"};
 		int hovered = mapContextRowAt(mouseX, mouseY);
 		for (int row = 0; row < labels.length; row++) {
 			int rowY = contextY + CONTEXT_PADDING + row * CONTEXT_ROW_HEIGHT;
-			if (row == hovered && row > 0) graphics.fill(contextX + 1, rowY, contextX + contextWidth - 1, rowY + CONTEXT_ROW_HEIGHT, UiTheme.CONTROL_BG_HOVER);
-			int color = row == 0 ? UiTheme.TEXT_MUTED : UiTheme.TEXT;
-			graphics.drawString(screenFont(), Component.literal(labels[row]), contextX + 8, rowY + 7, color, false);
+			if (row == hovered) graphics.fill(contextX + 1, rowY, contextX + contextWidth - 1, rowY + CONTEXT_ROW_HEIGHT, UiTheme.CONTROL_BG_HOVER);
+			graphics.drawString(screenFont(), Component.literal(labels[row]), contextX + 8, rowY + 7, UiTheme.TEXT, false);
 			if (row < labels.length - 1) graphics.hLine(contextX + 1, contextX + contextWidth - 2, rowY + CONTEXT_ROW_HEIGHT - 1, UiTheme.PANEL_BORDER);
 		}
 		graphics.renderOutline(contextX, contextY, contextWidth, height, UiTheme.ACCENT);
+	}
+
+	/** Shared map-label action without exposing internal teleport helpers. */
+	public static void teleportWaypoint(String waypointId) {
+		WaypointManager manager = WaypointsClient.waypointManager;
+		Waypoint waypoint = manager != null && waypointId != null ? manager.getById(waypointId) : null;
+		if (waypoint == null) return;
+		DimensionOption dimension = DimensionOption.fromDimensionId(WaypointsClient.getActiveDimensionId());
+		WaypointListTeleportActions.teleport(net.minecraft.client.Minecraft.getInstance(), waypoint, dimension, manager);
 	}
 
 	public interface Actions {

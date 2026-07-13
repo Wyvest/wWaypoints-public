@@ -8,6 +8,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointListInitLayoutTest {
 	@Test
+	void mapEditorIsCenteredAndBoundedAsAPopup() {
+		WaypointListInitLayout.Frame frame = WaypointListInitLayout.mapEditorFrame(1200, 800, 1.0f, false);
+
+		assertEquals(680, frame.windowWidth());
+		assertEquals(500, frame.windowHeight());
+		assertEquals((1200 - 680) / 2, frame.windowLeft());
+		assertEquals((800 - 500) / 2, frame.windowTop());
+		assertEquals(0, frame.listWidth());
+		assertEquals(frame.windowWidth() - frame.panelPadding() * 2, frame.detailsWidth());
+	}
+
+	@Test
 	void largeScale1080pUsesCompactLargeLayoutWithWiderDetailsPane() {
 		WaypointListInitLayout.Frame frame = WaypointListInitLayout.frame(640, 360, 1.0f, true);
 

@@ -52,10 +52,9 @@ final class WaypointListInitControlsCoordinator {
 		screen.lastActualGuiWidth = actualW;
 		screen.lastActualGuiHeight = actualH;
 		screen.uiScale = 1.0f;
-		WaypointListInitLayout.Frame frameLayout = WaypointListInitLayout.frame(screen.width, screen.height, screen.uiScale, largeWaypointMenuScale());
-		if (screen.mapEditorOnly) {
-			frameLayout = frameLayout.detailsOnly();
-		}
+		WaypointListInitLayout.Frame frameLayout = screen.mapEditorOnly
+			? WaypointListInitLayout.mapEditorFrame(screen.width, screen.height, screen.uiScale, largeWaypointMenuScale())
+			: WaypointListInitLayout.frame(screen.width, screen.height, screen.uiScale, largeWaypointMenuScale());
 		screen.listRowHeight = frameLayout.listRowHeight();
 		screen.listRowGap = frameLayout.listRowGap();
 		screen.listSpacing = frameLayout.listSpacing();

@@ -142,22 +142,8 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	}
 
 	private double[] mapPosition(Waypoint waypoint) {
-		WaypointManager manager = WaypointsClient.waypointManager;
-		double[] result = {waypoint.getX() + 0.5D, waypoint.getZ() + 0.5D};
-		if (manager == null) return result;
-		if (waypoint.getType() == Waypoint.Type.CLUMP) {
-			double[] average = new double[3];
-			if (manager.clumpAverageInto(waypoint.getId(), average)) return new double[] {average[0] + 0.5D, average[2] + 0.5D};
-		}
-		if (waypoint.getType() == Waypoint.Type.GROUP) {
-			var members = manager.getGroupMembers(waypoint.getId());
-			if (members != null && !members.isEmpty()) {
-				double x = 0.0D, z = 0.0D; int count = 0;
-				for (Waypoint member : members) { if (member != null) { x += member.getX() + 0.5D; z += member.getZ() + 0.5D; count++; } }
-				if (count > 0) return new double[] {x / count, z / count};
-			}
-		}
-		return result;
+		double[] position = teleportPosition(waypoint);
+		return new double[] {position[0], position[2]};
 	}
 
 	private boolean contains(double x, double y) {
@@ -190,8 +176,9 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		Waypoint waypoint = contextWaypoint;
 		closeMapContextMenu();
 		if (waypoint == null) return true;
-		if (row == 0) {
-			teleportToWaypoint(waypoint);
+		if (row == 0 && actions != null) {
+			double[] position = teleportPosition(waypoint);
+			actions.teleport(waypoint.getId(), position[0], position[1], position[2]);
 		} else if (row == 1 && actions != null) {
 			actions.edit(waypoint.getId());
 		}
@@ -225,17 +212,28 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		graphics.renderOutline(contextX, contextY, contextWidth, height, UiTheme.ACCENT);
 	}
 
-	/** Shared map-label action without exposing internal teleport helpers. */
-	public static void teleportWaypoint(String waypointId) {
+	private static double[] teleportPosition(Waypoint waypoint) {
 		WaypointManager manager = WaypointsClient.waypointManager;
-		Waypoint waypoint = manager != null && waypointId != null ? manager.getById(waypointId) : null;
-		if (waypoint == null) return;
-		DimensionOption dimension = DimensionOption.fromDimensionId(WaypointsClient.getActiveDimensionId());
-		WaypointListTeleportActions.teleport(net.minecraft.client.Minecraft.getInstance(), waypoint, dimension, manager);
+		double[] result = {waypoint.getX() + 0.5D, waypoint.getY() + 1.0D, waypoint.getZ() + 0.5D};
+		if (manager == null) return result;
+		if (waypoint.getType() == Waypoint.Type.CLUMP) {
+			double[] average = new double[3];
+			if (manager.clumpAverageInto(waypoint.getId(), average)) return new double[] {average[0] + 0.5D, average[1] + 1.0D, average[2] + 0.5D};
+		}
+		if (waypoint.getType() == Waypoint.Type.GROUP) {
+			var members = manager.getGroupMembers(waypoint.getId());
+			if (members != null && !members.isEmpty()) {
+				double x = 0.0D, y = 0.0D, z = 0.0D; int count = 0;
+				for (Waypoint member : members) { if (member != null) { x += member.getX() + 0.5D; y += member.getY() + 1.0D; z += member.getZ() + 0.5D; count++; } }
+				if (count > 0) return new double[] {x / count, y / count, z / count};
+			}
+		}
+		return result;
 	}
 
 	public interface Actions {
 		void focus(String waypointId, double worldX, double worldZ);
+		void teleport(String waypointId, double worldX, double standingY, double worldZ);
 		void edit(String waypointId);
 	}
 }

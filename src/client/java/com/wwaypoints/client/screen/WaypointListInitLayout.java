@@ -82,10 +82,11 @@ final class WaypointListInitLayout {
 		int popupTop = (height - popupHeight) / 2;
 		int editorLeft = popupLeft + base.panelPadding();
 		int editorWidth = Math.max(1, popupWidth - base.panelPadding() * 2);
+		boolean compact = popupWidth < 640 || popupHeight < 440;
 		return new Frame(
 			base.listRowHeight(), base.listRowGap(), base.listSpacing(), base.listInnerPadding(), base.listScrollPadding(),
 			base.contextRowHeight(), base.contextPad(), base.contextHpad(), popupWidth, popupHeight,
-			popupLeft, popupTop, true, base.largeCompact(), base.panelPadding(), base.headerHeight(),
+			popupLeft, popupTop, compact, base.largeCompact(), base.panelPadding(), base.headerHeight(),
 			base.headerGap(), base.footerGap(), editorLeft, 0, editorLeft, editorWidth,
 			popupTop + base.panelPadding()
 		);

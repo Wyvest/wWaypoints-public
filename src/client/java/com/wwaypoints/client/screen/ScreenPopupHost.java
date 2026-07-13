@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 public final class ScreenPopupHost extends Screen {
 	private static final long OPEN_ANIM_MS = 130L;
 	private static boolean renderingHostedPopup;
+	private static Screen openingOver;
 
 	private final Screen parent;
 	private final Screen popup;
@@ -32,7 +33,12 @@ public final class ScreenPopupHost extends Screen {
 			return;
 		}
 		Screen visualParent = minecraft.screen instanceof ScreenPopupHost host && host.popup == parent ? host : parent;
-		minecraft.setScreen(new ScreenPopupHost(visualParent, popup));
+		openingOver = parent;
+		try {
+			minecraft.setScreen(new ScreenPopupHost(visualParent, popup));
+		} finally {
+			openingOver = null;
+		}
 	}
 
 	public static void closeTo(Screen target) {
@@ -61,6 +67,17 @@ public final class ScreenPopupHost extends Screen {
 
 	public static boolean isRenderingHostedPopup() {
 		return renderingHostedPopup;
+	}
+
+	/** Returns the underlying visual screen for integrations that render behind a hosted popup. */
+	public static Screen visualParent(Screen screen) {
+		Screen current = screen;
+		while (current instanceof ScreenPopupHost host && host.parent != null) current = host.parent;
+		return current;
+	}
+
+	public static boolean isOpeningOver(Screen screen) {
+		return screen != null && openingOver == screen;
 	}
 
 	@Override

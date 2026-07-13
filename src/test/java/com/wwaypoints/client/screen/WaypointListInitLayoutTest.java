@@ -15,8 +15,13 @@ class WaypointListInitLayoutTest {
 		assertEquals(500, frame.windowHeight());
 		assertEquals((1200 - 680) / 2, frame.windowLeft());
 		assertEquals((800 - 500) / 2, frame.windowTop());
+		assertFalse(frame.compact());
 		assertEquals(0, frame.listWidth());
 		assertEquals(frame.windowWidth() - frame.panelPadding() * 2, frame.detailsWidth());
+		WaypointListInitLayout.Content content = WaypointListInitLayout.content(frame, 1.0f, 0, 9);
+		WaypointListInitLayout.TopFields fields = WaypointListInitLayout.topFields(frame, content, 58);
+		assertTrue(fields.copyHasLabel());
+		assertTrue(fields.copyW() >= content.copyButtonWidth());
 	}
 
 	@Test

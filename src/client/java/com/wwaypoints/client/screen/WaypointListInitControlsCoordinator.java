@@ -78,13 +78,13 @@ final class WaypointListInitControlsCoordinator {
 		screen.detailsTop = frameLayout.detailsTop();
 
 		initListHeaderControls(screen, compact, frameLayout.largeCompact(), screen.detailsTop + headerHeight + headerGap + screen.screenFont().lineHeight + 4);
+		refreshNavigationStateAfterHeaderInit(screen);
 		if (screen.mapEditorOnly) {
 			screen.backButton.visible = false;
 			screen.folderToggleButton.visible = false;
 			screen.searchBox.visible = false;
 			screen.dimensionButton.visible = false;
 		}
-		refreshNavigationStateAfterHeaderInit(screen);
 
 		WaypointListInitLayout.Content contentLayout = WaypointListInitLayout.content(frameLayout, screen.uiScale, screen.searchBox.getY(), screen.screenFont().lineHeight);
 		screen.sectionTitleY = contentLayout.sectionTitleY();

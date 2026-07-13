@@ -33,7 +33,9 @@ final class WaypointListChromeRenderer {
 		guiGraphics.fill(windowLeft, windowTop, panelRight, windowTop + 24, 0x80202020);
 		guiGraphics.drawCenteredString(font, title, windowLeft + windowWidth / 2, windowTop + 8, 0xFFFFFFFF);
 
-		guiGraphics.fill(listLeft - 6, listTop - 10, listLeft + listWidth + 6, listTop + listHeight + 6, 0x2B000000);
+		if (listWidth > 0) {
+			guiGraphics.fill(listLeft - 6, listTop - 10, listLeft + listWidth + 6, listTop + listHeight + 6, 0x2B000000);
+		}
 		int detailsBgTop = Math.max(windowTop + 24, detailsTop);
 		guiGraphics.fill(detailsLeft - 6, detailsBgTop, detailsLeft + detailsWidth + 6, panelBottom - 12, 0x2B000000);
 		if (createMode) {

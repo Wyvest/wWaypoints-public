@@ -81,7 +81,7 @@ final class WaypointListRowTextRenderer {
 			}
 			guiGraphics.drawString(font, Component.literal(">"), arrowX, drawY + 7, scaleAlpha(0xFFB9E6C8, entryAnim), false);
 		}
-		if (locked && waypoint != null) {
+		if (locked && waypoint != null && lockIconTexture != null) {
 			WaypointListRenderUtil.renderLockIcon(guiGraphics, lockIconTexture, markerX, markerY, lockRenderSize, lockRenderSize, waypoint.getColor(), entryAnim);
 		}
 	}

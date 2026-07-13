@@ -109,11 +109,13 @@ final class WaypointListScreenRenderer {
 		WaypointListDetailsRenderCoordinator.renderEyedropperButtonIcon(screen, guiGraphics);
 		WaypointListDetailsRenderCoordinator.renderOpenLabelEditorIcon(screen, guiGraphics);
 
-		screen.renderList(guiGraphics, mx, my);
+		if (!screen.mapEditorOnly) {
+			screen.renderList(guiGraphics, mx, my);
+		}
 		WaypointListDetailsRenderCoordinator.renderDetailsScrollbar(screen, guiGraphics);
 		WaypointListDetailsRenderCoordinator.renderStatusToast(screen, guiGraphics);
 
-		WaypointListChromeRenderer.renderListTitle(
+		if (!screen.mapEditorOnly) WaypointListChromeRenderer.renderListTitle(
 			guiGraphics,
 			screen.screenFont(),
 			"wWaypoints",

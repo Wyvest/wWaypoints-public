@@ -231,6 +231,16 @@ final class WaypointListInitLayout {
 		int detailsWidth,
 		int detailsTop
 	) {
+		Frame detailsOnly() {
+			int editorLeft = windowLeft + panelPadding;
+			int editorWidth = Math.max(1, windowWidth - panelPadding * 2);
+			return new Frame(
+				listRowHeight, listRowGap, listSpacing, listInnerPadding, listScrollPadding,
+				contextRowHeight, contextPad, contextHpad, windowWidth, windowHeight,
+				windowLeft, windowTop, compact, largeCompact, panelPadding, headerHeight,
+				headerGap, footerGap, editorLeft, 0, editorLeft, editorWidth, detailsTop
+			);
+		}
 	}
 
 	record Content(

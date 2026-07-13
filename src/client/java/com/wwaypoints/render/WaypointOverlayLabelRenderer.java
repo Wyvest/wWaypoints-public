@@ -773,6 +773,20 @@ public final class WaypointOverlayLabelRenderer {
 		float iconScale,
 		boolean showDistance
 	) {
+		renderPreview(guiGraphics, cfg, waypoint, screenX, screenY, distanceBlocks, iconScale, showDistance, 1.0F);
+	}
+
+	public static void renderPreview(
+		GuiGraphics guiGraphics,
+		ModConfig cfg,
+		Waypoint waypoint,
+		float screenX,
+		float screenY,
+		int distanceBlocks,
+		float iconScale,
+		boolean showDistance,
+		float alphaMul
+	) {
 		if (guiGraphics == null || cfg == null || waypoint == null) {
 			return;
 		}
@@ -790,7 +804,7 @@ public final class WaypointOverlayLabelRenderer {
 			0.0, 0.0, 0.0,
 			distanceBlocks, 0.0, 0.0,
 			Math.max(0.0, distanceBlocks),
-			1.0f,
+			Mth.clamp(alphaMul, 0.0F, 1.0F),
 				iconScale,
 				showDistance,
 				screenX,

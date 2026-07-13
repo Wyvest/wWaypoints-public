@@ -49,6 +49,16 @@ public final class ScreenPopupHost extends Screen {
 		minecraft.setScreen(target);
 	}
 
+	/** Closes the active hosted popup and restores its visual parent. */
+	public static boolean closeCurrent() {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft == null || !(minecraft.screen instanceof ScreenPopupHost host)) {
+			return false;
+		}
+		minecraft.setScreen(host.parent);
+		return true;
+	}
+
 	public static boolean isRenderingHostedPopup() {
 		return renderingHostedPopup;
 	}

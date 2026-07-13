@@ -155,12 +155,14 @@ final class WaypointListRenderer {
 						screen.lastDimConvertHighlightAtMs
 					);
 
+					boolean mapPanel = screen instanceof WaypointMapListPanel;
+					int contentRight = mapPanel ? rowRight - WaypointMapListPanel.EDIT_ZONE_WIDTH : rowRight;
 					WaypointListRowContentRenderer.render(
 						guiGraphics,
 						screen.waypointListFont(),
 						entry,
 						rowLeft,
-						rowRight,
+						contentRight,
 						drawY,
 						screen.listRowHeight,
 						screen.listInnerPadding,
@@ -180,8 +182,11 @@ final class WaypointListRenderer {
 						waypoint -> WaypointListStyleEditingController.rowBlockIconId(screen, waypoint),
 						WaypointListStyleEditingController::rowCustomIconFile,
 						WaypointsClient.getConfig(),
-						WaypointListScreen.LOCK_ICON_TEX
+						mapPanel ? null : WaypointListScreen.LOCK_ICON_TEX
 					);
+					if (mapPanel) {
+						((WaypointMapListPanel) screen).renderPencil(guiGraphics, rowRight, drawY, screen.listRowHeight, entryAnim);
+					}
 					if (deleting) {
 						WaypointListRowTransientRenderer.renderDeleteOverlayAndPop(guiGraphics, deleteState, rowLeft, rowRight, drawY, screen.listRowHeight);
 					}

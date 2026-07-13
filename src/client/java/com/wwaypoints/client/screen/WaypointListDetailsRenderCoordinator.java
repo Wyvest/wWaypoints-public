@@ -67,7 +67,7 @@ final class WaypointListDetailsRenderCoordinator {
 	}
 
 	private static boolean compactAdvancedPanelActive(WaypointListScreen screen) {
-		return WaypointListColorPickerController.largeUiScale(screen)
+		return (WaypointListColorPickerController.largeUiScale(screen) || screen.mapEditorOnly)
 			&& !WaypointListDetailsStateController.folderEditorActive(screen)
 			&& !screen.commonBulkFieldsEditorActive()
 			&& desiredAdvancedControlVisible(screen);

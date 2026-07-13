@@ -288,7 +288,7 @@ final class WaypointDetailsScrollLayout {
 	}
 
 	private static boolean compactAdvancedPanelRows(DetailsLayoutMetrics metrics, Context c) {
-		return c.largeLayout && !metrics.folderLikeColorEditor;
+		return (c.largeLayout || c.mapEditorOnly) && !metrics.folderLikeColorEditor;
 	}
 
 	private static boolean largeInlineLabelEditor(Context c) {
@@ -601,6 +601,7 @@ final class WaypointDetailsScrollLayout {
 		boolean commonBulkEditor;
 		boolean folderEditor;
 		boolean largeLayout;
+		boolean mapEditorOnly;
 		boolean lockedAdvancedActive;
 		boolean clumpAdvancedActive;
 		boolean groupAdvancedActive;

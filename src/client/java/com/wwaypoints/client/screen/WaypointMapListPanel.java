@@ -218,12 +218,13 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		return x >= panelLeft && x < panelLeft + panelWidth && y >= panelTop && y < panelTop + panelHeight;
 	}
 
-	void renderPencil(GuiGraphics graphics, int rowRight, int drawY, int rowHeight, float alpha) {
+	void renderPencil(GuiGraphics graphics, Waypoint waypoint, int rowRight, int drawY, int rowHeight, float alpha) {
 		int size = 16;
 		int x = rowRight - 20;
 		int y = drawY + (rowHeight - size) / 2;
 		int a = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
-		graphics.blit(RenderPipelines.GUI_TEXTURED, PENCIL_ICON, x, y, 0, 0, size, size, 16, 16, a << 24 | 0xFFFFFF);
+		int rgb = waypoint != null ? waypoint.getColor() & 0xFFFFFF : 0xFFFFFF;
+		graphics.blit(RenderPipelines.GUI_TEXTURED, PENCIL_ICON, x, y, 0, 0, size, size, 16, 16, a << 24 | rgb);
 	}
 
 	private void openMapContextMenu(Waypoint waypoint, int anchorX, int anchorY) {

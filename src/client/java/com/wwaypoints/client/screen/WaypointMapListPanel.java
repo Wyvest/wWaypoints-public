@@ -4,6 +4,8 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -27,6 +29,8 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	private static final int CONTEXT_PADDING = 4;
 	private static final int CONTEXT_ROW_HEIGHT = 22;
 	private static final int CONTEXT_ROWS = 2;
+	private static final int HEADER_CONTROL_HEIGHT = 20;
+	private static final int HEADER_CONTROL_GAP = 4;
 
 	public WaypointMapListPanel(Actions actions) {
 		super(null, null, null, false);
@@ -51,9 +55,9 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 
 	private void applyPanelBounds() {
 		listLeft = panelLeft + 7;
-		listTop = panelTop + 28;
+		listTop = panelTop + 52;
 		listWidth = Math.max(1, panelWidth - 14);
-		listHeight = Math.max(1, panelHeight - 35);
+		listHeight = Math.max(1, panelHeight - 59);
 		windowLeft = panelLeft;
 		windowTop = panelTop;
 		windowWidth = panelWidth;
@@ -61,17 +65,45 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		layoutRowTops = null;
 	}
 
-	public void renderPanel(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	private void layoutHeaderControls() {
+		if (backButton == null || folderToggleButton == null || searchBox == null) return;
+		int y = panelTop + 27;
+		int buttonWidth = HEADER_CONTROL_HEIGHT;
+		backButton.visible = true;
+		backButton.setX(listLeft);
+		backButton.setY(y);
+		backButton.setWidth(buttonWidth);
+		folderToggleButton.setX(listLeft + buttonWidth + HEADER_CONTROL_GAP);
+		folderToggleButton.setY(y);
+		folderToggleButton.setWidth(buttonWidth);
+		int toggleSpace = folderToggleButton.visible ? buttonWidth + HEADER_CONTROL_GAP : 0;
+		int searchX = listLeft + buttonWidth + HEADER_CONTROL_GAP + toggleSpace;
+		SearchEditBoxFactory.setBounds(searchBox, searchX, y, Math.max(40, listLeft + listWidth - searchX), HEADER_CONTROL_HEIGHT);
+		searchBox.visible = true;
+		if (dimensionButton != null) dimensionButton.visible = false;
+	}
+
+	public void renderPanel(GuiGraphics graphics, int mouseX, int mouseY, int tooltipMouseX, int tooltipMouseY, float delta) {
+		layoutHeaderControls();
 		graphics.fill(panelLeft + 3, panelTop + 4, panelLeft + panelWidth + 3, panelTop + panelHeight + 4, 0x70000000);
 		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, UiTheme.POPUP_PANEL_BG);
 		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + 24, UiTheme.POPUP_HEADER_BG);
 		graphics.renderOutline(panelLeft, panelTop, panelWidth, panelHeight, UiTheme.ACCENT);
 		graphics.drawString(screenFont(), Component.literal("Waypoints"), panelLeft + 9, panelTop + 8, UiTheme.TEXT, false);
+		backButton.render(graphics, mouseX, mouseY, delta);
+		if (folderToggleButton.visible) folderToggleButton.render(graphics, mouseX, mouseY, delta);
+		searchBox.render(graphics, mouseX, mouseY, delta);
+		WaypointListDetailsRenderCoordinator.renderFolderToggleIcon(this, graphics);
 		renderList(graphics, mouseX, mouseY);
 		WaypointListScrollbarRenderer.render(graphics, layoutContentHeight, listScrollPadding, listHeight, listLeft, listWidth, listTop, listScroll);
 		ListEntry hovered = entryAt(mouseX, mouseY);
 		if (hovered != null && mouseX >= listLeft + listWidth - EDIT_ZONE_WIDTH) {
-			graphics.setTooltipForNextFrame(Component.literal("Edit waypoint"), mouseX, mouseY);
+			graphics.setTooltipForNextFrame(Component.literal("Edit waypoint"), tooltipMouseX, tooltipMouseY);
+		} else if (backButton.isMouseOver(mouseX, mouseY)) {
+			graphics.setTooltipForNextFrame(Component.literal("Back"), tooltipMouseX, tooltipMouseY);
+		} else if (folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
+			String label = folderToggleButton.active ? (isFolderToggleOpen() ? "Close all" : "Open all") : (hasFolderToggleTargets() ? "Search is active" : "No folders or groups");
+			graphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
 		}
 		renderMapContextMenu(graphics, mouseX, mouseY);
 	}
@@ -88,6 +120,16 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 			}
 		}
 		if (!contains(event.x(), event.y())) return false;
+		layoutHeaderControls();
+		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && searchBox.isMouseOver(event.x(), event.y())) {
+			searchBox.setFocused(true);
+			searchBox.mouseClicked(event, doubleClick);
+			return true;
+		}
+		searchBox.setFocused(false);
+		if (backButton.mouseClicked(event, doubleClick)
+			|| (folderToggleButton.visible && folderToggleButton.mouseClicked(event, doubleClick))) return true;
+		if (event.y() < listTop) return true;
 		ListEntry entry = entryAt(event.x(), event.y());
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
 			if (entry != null && entry.waypoint != null) {
@@ -120,9 +162,9 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 			draggingStartX = (int)event.x();
 			draggingStartY = (int)event.y();
 		}
-		if (!isOverFoldControl(entry, event.x()) && actions != null) {
+		if (!isOverFoldControl(entry, event.x()) && entry.waypoint.getType() != Waypoint.Type.FOLDER && actions != null) {
 			double[] position = mapPosition(entry.waypoint);
-			actions.focus(entry.waypoint.getId(), position[0], position[1]);
+			actions.focus(entry.waypoint.getId(), position[0], position[1], focusHalfWidth(entry.waypoint));
 		}
 		return true;
 	}
@@ -134,6 +176,8 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 
 	public boolean panelMouseReleased(MouseButtonEvent event) {
 		if (event == null || (!contains(event.x(), event.y()) && draggingEntry == null)) return false;
+		if (backButton != null) backButton.mouseReleased(event);
+		if (folderToggleButton != null) folderToggleButton.mouseReleased(event);
 		return WaypointListMouseDragHandler.mouseReleased(this, event, e -> false);
 	}
 
@@ -141,9 +185,33 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		return contains(mouseX, mouseY) && mouseScrolled(mouseX, mouseY, deltaX, deltaY);
 	}
 
+	public boolean panelKeyPressed(KeyEvent event) {
+		return event != null && searchBox != null && searchBox.isFocused() && searchBox.keyPressed(event);
+	}
+
+	public boolean panelCharTyped(CharacterEvent event) {
+		return event != null && searchBox != null && searchBox.isFocused() && searchBox.charTyped(event);
+	}
+
+	public String selectedWaypointIdForMap() {
+		return selected != null && selected.getType() != Waypoint.Type.FOLDER ? selected.getId() : null;
+	}
+
 	private double[] mapPosition(Waypoint waypoint) {
 		double[] position = teleportPosition(waypoint);
 		return new double[] {position[0], position[2]};
+	}
+
+	private static double focusHalfWidth(Waypoint waypoint) {
+		WaypointManager manager = WaypointsClient.waypointManager;
+		if (waypoint == null || manager == null) return Double.NaN;
+		String groupId = waypoint.getType() == Waypoint.Type.GROUP ? waypoint.getId() : manager.getGroupIdForWaypoint(waypoint.getId());
+		Waypoint group = groupId != null ? manager.getById(groupId) : null;
+		if (group == null || group.getType() != Waypoint.Type.GROUP) return Double.NaN;
+		double cutoff = WaypointsClient.getConfig() != null ? WaypointsClient.getConfig().groupCollapseDistance : 32.0D;
+		if (group.hasGroupCollapseDistanceOverride()) cutoff = group.getGroupCollapseDistanceOverride();
+		if (!Double.isFinite(cutoff) || cutoff <= 0.0D) return Double.NaN;
+		return waypoint.getType() == Waypoint.Type.GROUP ? cutoff * 1.20D : cutoff * 0.65D;
 	}
 
 	private boolean contains(double x, double y) {
@@ -232,7 +300,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	}
 
 	public interface Actions {
-		void focus(String waypointId, double worldX, double worldZ);
+		void focus(String waypointId, double worldX, double worldZ, double targetHalfWidthBlocks);
 		void teleport(String waypointId, double worldX, double standingY, double worldZ);
 		void edit(String waypointId);
 	}

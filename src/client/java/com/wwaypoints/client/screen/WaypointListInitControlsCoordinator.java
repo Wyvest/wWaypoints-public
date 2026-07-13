@@ -79,10 +79,12 @@ final class WaypointListInitControlsCoordinator {
 
 		initListHeaderControls(screen, compact, frameLayout.largeCompact(), screen.detailsTop + headerHeight + headerGap + screen.screenFont().lineHeight + 4);
 		refreshNavigationStateAfterHeaderInit(screen);
-		if (screen.mapEditorOnly) {
+		if (screen.mapEditorOnly && !(screen instanceof WaypointMapListPanel)) {
 			screen.backButton.visible = false;
 			screen.folderToggleButton.visible = false;
 			screen.searchBox.visible = false;
+			screen.dimensionButton.visible = false;
+		} else if (screen instanceof WaypointMapListPanel) {
 			screen.dimensionButton.visible = false;
 		}
 

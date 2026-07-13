@@ -94,7 +94,11 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		WaypointListScrollbarRenderer.render(graphics, layoutContentHeight, listScrollPadding, listHeight, listLeft, listWidth, listTop, listScroll);
 		ListEntry hovered = entryAt(mouseX, mouseY);
 		if (hovered != null && mouseX >= listLeft + listWidth - EDIT_ZONE_WIDTH) {
-			graphics.setTooltipForNextFrame(Component.literal("Edit waypoint"), tooltipMouseX, tooltipMouseY);
+			graphics.setTooltipForNextFrame(
+				Component.literal(isWaypointLockedIncludingContainers(hovered.waypoint) ? "Locked" : "Edit waypoint"),
+				tooltipMouseX,
+				tooltipMouseY
+			);
 		} else if (backButton.isMouseOver(mouseX, mouseY)) {
 			graphics.setTooltipForNextFrame(Component.literal("Back"), tooltipMouseX, tooltipMouseY);
 		} else if (folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
@@ -142,7 +146,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 			return true;
 		}
 		if (event.x() >= listLeft + listWidth - EDIT_ZONE_WIDTH) {
-			if (actions != null) actions.edit(entry.waypoint.getId());
+			if (actions != null && !isWaypointLockedIncludingContainers(entry.waypoint)) actions.edit(entry.waypoint.getId());
 			return true;
 		}
 		boolean startDrag = WaypointListSelectionController.onListEntryClick(this, entry, event.x());
@@ -198,8 +202,14 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	}
 
 	public void selectWaypointForMap(String waypointId) {
+		if (waypointId == null) {
+			closeContextMenu();
+			WaypointListSelectionController.clearMultiSelection(this);
+			selectWaypoint(null);
+			return;
+		}
 		WaypointManager manager = WaypointsClient.waypointManager;
-		Waypoint waypoint = manager != null && waypointId != null ? manager.getById(waypointId) : null;
+		Waypoint waypoint = manager != null ? manager.getById(waypointId) : null;
 		if (waypoint == null) return;
 		closeContextMenu();
 		WaypointListSelectionController.clearMultiSelection(this);
@@ -256,10 +266,14 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		return x >= panelLeft && x < panelLeft + panelWidth && y >= panelTop && y < panelTop + panelHeight;
 	}
 
-	void renderPencil(GuiGraphics graphics, Waypoint waypoint, int rowRight, int drawY, int rowHeight, float alpha) {
+	void renderEditStateIcon(GuiGraphics graphics, Waypoint waypoint, int rowRight, int drawY, int rowHeight, float alpha) {
 		int size = 16;
 		int x = rowRight - 20;
 		int y = drawY + (rowHeight - size) / 2;
+		if (isWaypointLockedIncludingContainers(waypoint)) {
+			WaypointListRenderUtil.renderLockIcon(graphics, LOCK_ICON_TEX, x, y, size, size, waypoint.getColor(), alpha);
+			return;
+		}
 		int a = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
 		int rgb = waypoint != null ? waypoint.getColor() & 0xFFFFFF : 0xFFFFFF;
 		graphics.blit(RenderPipelines.GUI_TEXTURED, PENCIL_ICON, x, y, 0, 0, size, size, 16, 16, a << 24 | rgb);
@@ -268,7 +282,8 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	@Override
 	void openContextMenu(ListEntry entry, int mouseX, int mouseY) {
 		super.openContextMenu(entry, mouseX, mouseY);
-		if (!contextMenuOpen || entry == null || entry.waypoint == null || actions == null) return;
+		if (!contextMenuOpen || entry == null || entry.waypoint == null || actions == null
+			|| isWaypointLockedIncludingContainers(entry.waypoint)) return;
 		int insertAt = 0;
 		while (insertAt < contextMenuActions.size() && "Teleport".equals(contextMenuActions.get(insertAt).label)) insertAt++;
 		Waypoint waypoint = entry.waypoint;

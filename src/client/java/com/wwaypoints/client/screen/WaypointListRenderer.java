@@ -185,7 +185,7 @@ final class WaypointListRenderer {
 						mapPanel ? null : WaypointListScreen.LOCK_ICON_TEX
 					);
 					if (mapPanel) {
-						((WaypointMapListPanel) screen).renderPencil(guiGraphics, entry.waypoint, rowRight, drawY, screen.listRowHeight, entryAnim);
+						((WaypointMapListPanel) screen).renderEditStateIcon(guiGraphics, entry.waypoint, rowRight, drawY, screen.listRowHeight, entryAnim);
 					}
 					if (deleting) {
 						WaypointListRowTransientRenderer.renderDeleteOverlayAndPop(guiGraphics, deleteState, rowLeft, rowRight, drawY, screen.listRowHeight);

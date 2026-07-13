@@ -10,7 +10,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 /** The real wWaypoints tree/list rendered without its editor pane for map embedding. */
@@ -22,13 +21,6 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	private int panelTop;
 	private int panelWidth;
 	private int panelHeight;
-	private Waypoint contextWaypoint;
-	private int contextX;
-	private int contextY;
-	private int contextWidth;
-	private static final int CONTEXT_PADDING = 4;
-	private static final int CONTEXT_ROW_HEIGHT = 22;
-	private static final int CONTEXT_ROWS = 2;
 	private static final int HEADER_CONTROL_HEIGHT = 20;
 	private static final int HEADER_CONTROL_GAP = 4;
 
@@ -109,19 +101,15 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 			String label = folderToggleButton.active ? (isFolderToggleOpen() ? "Close all" : "Open all") : (hasFolderToggleTargets() ? "Search is active" : "No folders or groups");
 			graphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
 		}
-		renderMapContextMenu(graphics, mouseX, mouseY);
+		renderContextMenu(graphics, mouseX, mouseY);
 	}
 
 	public boolean panelMouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
-		if (contextWaypoint != null) {
-			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleMapContextClick(event.x(), event.y())) return true;
-			if (!isOverMapContext(event.x(), event.y())) {
-				closeMapContextMenu();
-				if (!contains(event.x(), event.y())) return true;
-			} else {
-				return true;
-			}
+		if (contextMenuOpen) {
+			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && handleContextMenuClick(event.x(), event.y())) return true;
+			if (!isMouseOverContextMenu(event.x(), event.y())) closeContextMenu();
+			return true;
 		}
 		if (!contains(event.x(), event.y())) return false;
 		layoutHeaderControls();
@@ -136,10 +124,14 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		if (event.y() < listTop) return true;
 		ListEntry entry = entryAt(event.x(), event.y());
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-			if (entry != null && entry.waypoint != null) {
-				WaypointListSelectionController.onListEntryClick(this, entry, event.x());
-				openMapContextMenu(entry.waypoint, (int)event.x(), (int)event.y());
+			if (entry == null) {
+				WaypointListSelectionController.clearMultiSelection(this);
+				if (selected != null) enterCreateMode(false);
+			} else if (multiSelectedIds.isEmpty() || !multiSelectedIds.contains(entry.waypoint.getId())) {
+				WaypointListSelectionController.clearMultiSelection(this);
+				selectWaypoint(entry.waypoint);
 			}
+			openContextMenu(entry, (int)event.x(), (int)event.y());
 			return true;
 		}
 		if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return true;
@@ -157,6 +149,10 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		if (doubleClick && !UiInputUtil.isShiftDown() && !isOverFoldControl(entry, event.x())) {
 			draggingEntry = null;
 			draggingActive = false;
+			if (entry.waypoint.getType() == Waypoint.Type.GROUP && actions != null) {
+				double[] position = mapPosition(entry.waypoint);
+				actions.focus(entry.waypoint.getId(), position[0], position[1], childRevealHalfWidth(entry.waypoint));
+			}
 			handleListEntryDoubleClick(entry);
 			return true;
 		}
@@ -201,6 +197,34 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		return selected != null && selected.getType() != Waypoint.Type.FOLDER ? selected.getId() : null;
 	}
 
+	public void selectWaypointForMap(String waypointId) {
+		WaypointManager manager = WaypointsClient.waypointManager;
+		Waypoint waypoint = manager != null && waypointId != null ? manager.getById(waypointId) : null;
+		if (waypoint == null) return;
+		closeContextMenu();
+		WaypointListSelectionController.clearMultiSelection(this);
+		if (nav() != null) nav().resetToRoot();
+		String groupId = manager.getGroupIdForWaypoint(waypointId);
+		String folderId = manager.getFolderIdForWaypoint(groupId != null ? groupId : waypointId);
+		if (groupId != null) foldedGroupIds.remove(groupId);
+		if (folderId != null) foldedFolderIds.remove(folderId);
+		persistFoldedGroupsForCurrentContext();
+		persistFoldedFoldersForCurrentContext();
+		if (searchBox != null && !searchBox.getValue().isEmpty()) searchBox.setValue("");
+		applySearchFilter();
+		rebuildList();
+		selectWaypoint(waypoint);
+		for (int index = 0; index < listEntries.size(); index++) {
+			if (!waypointId.equals(listEntries.get(index).waypoint.getId())) continue;
+			layoutRowTops = null;
+			ensureLayoutCache();
+			int desiredTop = listTop + Math.max(0, (listHeight - listRowHeight) / 2);
+			listScroll = clampListScroll(listScroll + rowTopForIndex(index) - desiredTop, (int)Math.ceil(layoutContentHeight));
+			layoutRowTops = null;
+			break;
+		}
+	}
+
 	private double[] mapPosition(Waypoint waypoint) {
 		double[] position = teleportPosition(waypoint);
 		return new double[] {position[0], position[2]};
@@ -212,10 +236,20 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		String groupId = waypoint.getType() == Waypoint.Type.GROUP ? waypoint.getId() : manager.getGroupIdForWaypoint(waypoint.getId());
 		Waypoint group = groupId != null ? manager.getById(groupId) : null;
 		if (group == null || group.getType() != Waypoint.Type.GROUP) return Double.NaN;
-		double cutoff = WaypointsClient.getConfig() != null ? WaypointsClient.getConfig().groupCollapseDistance : 32.0D;
-		if (group.hasGroupCollapseDistanceOverride()) cutoff = group.getGroupCollapseDistanceOverride();
+		double cutoff = groupCollapseDistance(group);
 		if (!Double.isFinite(cutoff) || cutoff <= 0.0D) return Double.NaN;
 		return waypoint.getType() == Waypoint.Type.GROUP ? cutoff * 1.20D : cutoff * 0.65D;
+	}
+
+	private static double childRevealHalfWidth(Waypoint group) {
+		if (group == null || group.getType() != Waypoint.Type.GROUP) return Double.NaN;
+		double cutoff = groupCollapseDistance(group);
+		return Double.isFinite(cutoff) && cutoff > 0.0D ? cutoff * 0.65D : Double.NaN;
+	}
+
+	private static double groupCollapseDistance(Waypoint group) {
+		double cutoff = WaypointsClient.getConfig() != null ? WaypointsClient.getConfig().groupCollapseDistance : 32.0D;
+		return group != null && group.hasGroupCollapseDistanceOverride() ? group.getGroupCollapseDistanceOverride() : cutoff;
 	}
 
 	private boolean contains(double x, double y) {
@@ -231,58 +265,28 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		graphics.blit(RenderPipelines.GUI_TEXTURED, PENCIL_ICON, x, y, 0, 0, size, size, 16, 16, a << 24 | rgb);
 	}
 
-	private void openMapContextMenu(Waypoint waypoint, int anchorX, int anchorY) {
-		contextWaypoint = waypoint;
-		contextWidth = Math.max(132, screenFont().width("Edit Waypoint") + 18);
-		int height = CONTEXT_PADDING * 2 + CONTEXT_ROW_HEIGHT * CONTEXT_ROWS;
-		contextX = Mth.clamp(anchorX, panelLeft + 5, Math.max(panelLeft + 5, panelLeft + panelWidth - contextWidth - 5));
-		contextY = Mth.clamp(anchorY, panelTop + 5, Math.max(panelTop + 5, panelTop + panelHeight - height - 5));
+	@Override
+	void openContextMenu(ListEntry entry, int mouseX, int mouseY) {
+		super.openContextMenu(entry, mouseX, mouseY);
+		if (!contextMenuOpen || entry == null || entry.waypoint == null || actions == null) return;
+		int insertAt = 0;
+		while (insertAt < contextMenuActions.size() && "Teleport".equals(contextMenuActions.get(insertAt).label)) insertAt++;
+		Waypoint waypoint = entry.waypoint;
+		contextMenuActions.add(insertAt, new ContextAction("Edit Waypoint", false, () -> actions.edit(waypoint.getId())));
 	}
 
-	private void closeMapContextMenu() {
-		contextWaypoint = null;
+	@Override boolean canTeleportFromContextMenu() { return actions != null; }
+
+	@Override
+	void teleportToWaypoint(Waypoint waypoint) {
+		if (waypoint == null || actions == null) return;
+		double[] position = teleportPosition(waypoint);
+		actions.teleport(waypoint.getId(), position[0], position[1], position[2]);
 	}
 
-	private boolean handleMapContextClick(double mouseX, double mouseY) {
-		int row = mapContextRowAt(mouseX, mouseY);
-		if (row < 0) return false;
-		Waypoint waypoint = contextWaypoint;
-		closeMapContextMenu();
-		if (waypoint == null) return true;
-		if (row == 0 && actions != null) {
-			double[] position = teleportPosition(waypoint);
-			actions.teleport(waypoint.getId(), position[0], position[1], position[2]);
-		} else if (row == 1 && actions != null) {
-			actions.edit(waypoint.getId());
-		}
-		return true;
-	}
-
-	private boolean isOverMapContext(double mouseX, double mouseY) {
-		return contextWaypoint != null && mouseX >= contextX && mouseX < contextX + contextWidth
-			&& mouseY >= contextY && mouseY < contextY + CONTEXT_PADDING * 2 + CONTEXT_ROW_HEIGHT * CONTEXT_ROWS;
-	}
-
-	private int mapContextRowAt(double mouseX, double mouseY) {
-		if (!isOverMapContext(mouseX, mouseY)
-			|| mouseY < contextY + CONTEXT_PADDING
-			|| mouseY >= contextY + CONTEXT_PADDING + CONTEXT_ROW_HEIGHT * CONTEXT_ROWS) return -1;
-		return (int)((mouseY - contextY - CONTEXT_PADDING) / CONTEXT_ROW_HEIGHT);
-	}
-
-	private void renderMapContextMenu(GuiGraphics graphics, int mouseX, int mouseY) {
-		if (contextWaypoint == null) return;
-		int height = CONTEXT_PADDING * 2 + CONTEXT_ROW_HEIGHT * CONTEXT_ROWS;
-		graphics.fill(contextX, contextY, contextX + contextWidth, contextY + height, UiTheme.POPUP_PANEL_BG);
-		String[] labels = {"Teleport", "Edit Waypoint"};
-		int hovered = mapContextRowAt(mouseX, mouseY);
-		for (int row = 0; row < labels.length; row++) {
-			int rowY = contextY + CONTEXT_PADDING + row * CONTEXT_ROW_HEIGHT;
-			if (row == hovered) graphics.fill(contextX + 1, rowY, contextX + contextWidth - 1, rowY + CONTEXT_ROW_HEIGHT, UiTheme.CONTROL_BG_HOVER);
-			graphics.drawString(screenFont(), Component.literal(labels[row]), contextX + 8, rowY + 7, UiTheme.TEXT, false);
-			if (row < labels.length - 1) graphics.hLine(contextX + 1, contextX + contextWidth - 2, rowY + CONTEXT_ROW_HEIGHT - 1, UiTheme.PANEL_BORDER);
-		}
-		graphics.renderOutline(contextX, contextY, contextWidth, height, UiTheme.ACCENT);
+	@Override
+	void createQuickWaypointFromContext() {
+		if (actions != null) actions.create();
 	}
 
 	private static double[] teleportPosition(Waypoint waypoint) {
@@ -305,6 +309,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	}
 
 	public interface Actions {
+		void create();
 		void focus(String waypointId, double worldX, double worldZ, double targetHalfWidthBlocks);
 		void teleport(String waypointId, double worldX, double standingY, double worldZ);
 		void edit(String waypointId);

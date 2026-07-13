@@ -84,6 +84,10 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	}
 
 	public void renderPanel(GuiGraphics graphics, int mouseX, int mouseY, int tooltipMouseX, int tooltipMouseY, float delta) {
+		// The hosted panel bypasses WaypointListScreenRenderer, so it must advance
+		// the shared fold lifecycle before drawing its tree and header controls.
+		updateFoldAnimations();
+		updateFolderToggleButtonState();
 		layoutHeaderControls();
 		graphics.fill(panelLeft + 3, panelTop + 4, panelLeft + panelWidth + 3, panelTop + panelHeight + 4, 0x70000000);
 		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, UiTheme.POPUP_PANEL_BG);

@@ -23,6 +23,17 @@ class TextInkMetricsTest {
 	}
 
 	@Test
+	void textNormalizationPreservesVanillaScale() {
+		assertEquals(16.0F / 9.0F, TextInkMetrics.normalizeToHeight(16.0F, 9), 0.0001F);
+	}
+
+	@Test
+	void textNormalizationAdaptsToActiveFontHeight() {
+		assertEquals(1.0F, TextInkMetrics.normalizeToHeight(16.0F, 16), 0.0001F);
+		assertEquals(0.8F, TextInkMetrics.normalizeToHeight(16.0F, 20), 0.0001F);
+	}
+
+	@Test
 	void firstLetterFitRejectsTransientOnePixelHeight() {
 		float fit = FirstLetterIconMath.fitScale(16.0F, 5, 1, 9);
 

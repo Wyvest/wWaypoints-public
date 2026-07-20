@@ -3,9 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.compose.LabelComposition;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 
@@ -40,21 +38,6 @@ final class SettingsComposerChangeCoordinator {
 			return false;
 		}
 		return SettingsComposerTransformModel.elementNeedsCentering(kinds, () -> screen.composerLayout(cfg, comp), horizontal, vertical);
-	}
-
-	static boolean centerElementKindsIndividuallyX(SettingsScreen screen, ModConfig cfg, LabelComposition comp, Collection<String> kinds) {
-		if (kinds == null || kinds.isEmpty()) {
-			return false;
-		}
-		boolean changed = false;
-		for (String kind : new ArrayList<>(kinds)) {
-			changed |= centerElementKindsBounds(screen, cfg, comp, List.of(kind), true, false);
-		}
-		return changed;
-	}
-
-	static boolean centerAllElementKindsX(SettingsScreen screen, ModConfig cfg, LabelComposition comp) {
-		return centerElementKindsIndividuallyX(screen, cfg, comp, screen.composerKinds(comp));
 	}
 
 	static void mutatePreservingCenters(SettingsScreen screen, ModConfig cfg, LabelComposition comp, Runnable mutate) {

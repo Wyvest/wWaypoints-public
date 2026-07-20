@@ -57,9 +57,7 @@ public final class WaypointOverlayLabelRenderer {
 	// Normalize each label element to a unified visual height (icon natural size)
 	// so slider 1.00 means the same height for Text, Icon, and Distance.
 	private static final float UNIFIED_REF_PX = (float) BASE_ICON_PX;
-	private static final float NORM_TEXT = UNIFIED_REF_PX / 9f;
 	private static final float NORM_ICON = 1f;
-	private static final float NORM_DISTANCE = UNIFIED_REF_PX / 9f;
 	private static final float SHAPE_ICON_FOOTPRINT_SCALE = 1.2F;
 	private static final float COMPOSITION_ELEMENT_SCALE_BASELINE = 0.7F;
 	private static final float COMPOSITION_ELEMENT_SCALE_MIN = 0.25F;
@@ -891,13 +889,14 @@ public final class WaypointOverlayLabelRenderer {
 		net.minecraft.resources.Identifier mainTex = null;
 		int contentW;
 		int contentH;
+		float activeTextNormalization = TextInkMetrics.normalizeToHeight(UNIFIED_REF_PX, TextInkMetrics.referenceLineHeight(font));
 		float normFactor;
 		if (labelType == Waypoint.LabelType.TEXT) {
 			String base = wp.getType() == Waypoint.Type.CLUMP && waypointManager != null ? waypointManager.getClumpBaseName(wp) : wp.getBoxTextOrPositionLabel();
 			mainText = base != null ? base : "";
 			contentW = Math.max(0, font.width(mainText));
 			contentH = font.lineHeight;
-			normFactor = NORM_TEXT;
+			normFactor = activeTextNormalization;
 		} else {
 			if (labelType == Waypoint.LabelType.INITIAL || wp.getIconLabelMode() == Waypoint.IconLabelMode.FIRST_LETTER) {
 				// For clumps with no user-provided name, render "W" (same rule as normal waypoints),
@@ -908,7 +907,7 @@ public final class WaypointOverlayLabelRenderer {
 				}
 				contentW = Math.max(0, font.width(mainLetter));
 				contentH = font.lineHeight;
-				normFactor = NORM_TEXT;
+				normFactor = activeTextNormalization;
 			} else {
 				String iconId = wp.getIconId();
 				mainTex = WaypointIcons.texture(iconId);
@@ -929,7 +928,7 @@ public final class WaypointOverlayLabelRenderer {
 		}
 
 		// Unified-height rule: every element renders at the same content height at slider 1.00.
-		// Icon stays at BASE_ICON_PX (NORM_ICON=1); text/letter rescale by NORM_TEXT (16/9).
+		// Icon stays at BASE_ICON_PX; text/letter rescale from the active font's line height.
 		float mainContentScale = labelContentScale * normFactor;
 		int mainBoxW = Math.max(1, (int) Math.ceil(contentW * mainContentScale) + padPx * 2);
 		int mainBoxH = Math.max(1, (int) Math.ceil(contentH * mainContentScale) + padPx * 2);
@@ -975,7 +974,7 @@ public final class WaypointOverlayLabelRenderer {
 			int distanceShadowArgb = shadowColor(cfg, wp.getColor(), distanceTextA);
 			int distW = Math.max(0, font.width(distanceText));
 			int distH = font.lineHeight;
-			float effectiveDistanceScale = distanceContentScale * NORM_DISTANCE;
+			float effectiveDistanceScale = distanceContentScale * activeTextNormalization;
 			int distBoxW = Math.max(1, (int) Math.ceil(distW * effectiveDistanceScale) + padPx * 2);
 			int distBoxH = Math.max(1, (int) Math.ceil(distH * effectiveDistanceScale) + padPx * 2);
 			if ((distBoxW & 1) == 1) distBoxW++;

@@ -80,7 +80,13 @@ final class SettingsComposerGlobalLayoutControls {
 			new ComposerSquareToggle(0, 0, rowH, rowH, () -> cfg.labelStylistAlwaysCenterHorizontally, v -> {
 				cfg.labelStylistAlwaysCenterHorizontally = v;
 				if (v) {
-					SettingsComposerChangeCoordinator.centerAllElementKindsX(screen, cfg, comp);
+					SettingsComposerTransformModel.centerCompositionBounds(
+						comp,
+						() -> screen.composerLayout(cfg, comp),
+						true,
+						false,
+						() -> SettingsComposerCanvasViewport.computeElementRects(screen, cfg, comp)
+					);
 				}
 				SettingsComposerChangeCoordinator.save(screen, cfg, comp);
 				SettingsComposerCanvasViewport.computeElementRects(screen, cfg, comp);

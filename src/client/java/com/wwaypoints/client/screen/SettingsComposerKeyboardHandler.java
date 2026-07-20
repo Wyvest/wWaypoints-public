@@ -167,9 +167,6 @@ final class SettingsComposerKeyboardHandler {
 		}
 		comp.groupOffsetX += dx;
 		comp.groupOffsetY += dy;
-		if (cfg.labelStylistAlwaysCenterHorizontally) {
-			SettingsComposerChangeCoordinator.centerAllElementKindsX(screen, cfg, comp);
-		}
 		SettingsComposerCanvasViewport.computeElementRects(screen, cfg, comp);
 		SettingsComposerChangeCoordinator.save(screen, cfg, comp);
 		return true;

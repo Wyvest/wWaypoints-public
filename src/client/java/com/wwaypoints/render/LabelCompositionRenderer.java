@@ -60,7 +60,6 @@ import java.util.OptionalDouble;
 public final class LabelCompositionRenderer {
 	private static final int BASE_ICON_PX = 16;
 	private static final int BOX_GAP_PX = 3;
-	private static final float NORM_TEXT = 16.0F / 9.0F;
 	private static final float SHAPE_ICON_FOOTPRINT_SCALE = 1.2F;
 	private static final float COMPOSITION_ELEMENT_SCALE_BASELINE = 0.7F;
 	private static final float COMPOSITION_ELEMENT_SCALE_MIN = 0.25F;
@@ -521,12 +520,12 @@ public final class LabelCompositionRenderer {
 			return new PendingCompositionElement(kind, idx, el, bgW, bgH, contentW, contentH, contentScale, text, false, textDrawX, textDrawY, true, fitScale, fitTranslateX, fitTranslateY);
 		}
 
-		// Unified-height rule: text/distance render at NORM_TEXT (= BASE_ICON_PX/font.lineHeight)
-		// times their user-facing scale, so a slider at 1.00 produces the same content height
+		// Unified-height rule: text/distance normalize against the active font's line height,
+		// then apply their user-facing scale so a slider at 1.00 produces the same content height
 		// as an icon at 1.00. The BG box is also floored at the icon-equivalent height so all
 		// element boxes line up vertically at the same Scale value.
 		boolean textLike = "text".equals(kind) || "distance".equals(kind);
-		float effectiveScale = textLike ? contentScale * NORM_TEXT : contentScale;
+		float effectiveScale = textLike ? contentScale * TextInkMetrics.normalizeToHeight(BASE_ICON_PX, TextInkMetrics.referenceLineHeight(font)) : contentScale;
 		float contentW = scaledLayoutPixels(ink.width(), effectiveScale);
 		float contentH = scaledLayoutPixels(ink.height(), effectiveScale);
 		int padRefH = textLike ? Math.max(1, font.lineHeight) : ink.height();

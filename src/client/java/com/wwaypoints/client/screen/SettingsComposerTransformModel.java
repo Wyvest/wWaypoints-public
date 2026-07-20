@@ -217,9 +217,6 @@ final class SettingsComposerTransformModel {
 			}
 		}
 
-		if (cfg != null && cfg.labelStylistAlwaysCenterHorizontally) {
-			SettingsComposerChangeCoordinator.centerElementKindsIndividuallyX(screen, cfg, comp, screen.composerSelection);
-		}
 		SettingsComposerCanvasViewport.computeElementRects(screen, cfg, comp);
 	}
 
@@ -389,23 +386,31 @@ final class SettingsComposerTransformModel {
 		if (bounds == null) {
 			return false;
 		}
-		boolean changed = false;
-		if (horizontal) {
-			float centerX = (bounds.minX + bounds.maxX) * 0.5F;
-			if (Math.abs(centerX) > 0.001F) {
-				comp.groupOffsetX -= centerX;
-				changed = true;
-			}
-		}
-		if (vertical) {
-			float centerY = (bounds.minY + bounds.maxY) * 0.5F;
-			if (Math.abs(centerY) > 0.001F) {
-				comp.groupOffsetY -= centerY;
-				changed = true;
-			}
-		}
+		boolean changed = applyCompositionCenter(
+			comp,
+			(bounds.minX + bounds.maxX) * 0.5F,
+			(bounds.minY + bounds.maxY) * 0.5F,
+			horizontal,
+			vertical
+		);
 		if (changed && recompute != null) {
 			recompute.run();
+		}
+		return changed;
+	}
+
+	static boolean applyCompositionCenter(LabelComposition comp, float centerX, float centerY, boolean horizontal, boolean vertical) {
+		if (comp == null || (!horizontal && !vertical)) {
+			return false;
+		}
+		boolean changed = false;
+		if (horizontal && Math.abs(centerX) > 0.001F) {
+			comp.groupOffsetX -= centerX;
+			changed = true;
+		}
+		if (vertical && Math.abs(centerY) > 0.001F) {
+			comp.groupOffsetY -= centerY;
+			changed = true;
 		}
 		return changed;
 	}
@@ -534,9 +539,6 @@ final class SettingsComposerTransformModel {
 					SettingsComposerElementModel.offsetY(selected) + cdy
 				);
 			}
-		}
-		if (cfg.labelStylistAlwaysCenterHorizontally) {
-			SettingsComposerChangeCoordinator.centerElementKindsIndividuallyX(screen, cfg, comp, screen.composerSelection);
 		}
 		SettingsComposerCanvasViewport.computeElementRects(screen, cfg, comp);
 		SettingsComposerChangeCoordinator.save(screen, cfg, comp);

@@ -1,20 +1,29 @@
 package com.wwaypoints.render;
 
+import com.mojang.blaze3d.font.GlyphProvider;
+import com.mojang.blaze3d.font.UnbakedGlyph;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.wwaypoints.client.mixin.BitmapProviderGlyphAccessor;
+import com.wwaypoints.client.mixin.FontManagerAccessor;
+import com.wwaypoints.client.mixin.FontSetAccessor;
+import com.wwaypoints.client.mixin.MinecraftFontManagerAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.font.FontManager;
+import net.minecraft.client.gui.font.FontSet;
+import net.minecraft.client.gui.font.glyphs.EmptyGlyph;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.Resource;
 
-import java.io.InputStream;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 final class TextInkMetrics {
-	private static final int ASCII_FONT_COLUMNS = 16;
-	private static final int ASCII_FONT_ROWS = 16;
-	private static final int ASCII_FONT_CELL_PX = 8;
-	private static final Identifier ASCII_FONT_TEXTURE = Identifier.fromNamespaceAndPath("minecraft", "textures/font/ascii.png");
-	private static volatile GlyphInkMetric[] ASCII_GLYPH_INK_METRICS;
+	private static final float GLYPH_BASELINE = 7.0F;
+	private static final String REFERENCE_GLYPHS = "Ag[]09";
+	private static final Map<Object, BitmapInkBounds> BITMAP_GLYPH_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+	private static final Map<List<GlyphProvider>, Integer> REFERENCE_HEIGHT_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
 
 	private TextInkMetrics() {
 	}
@@ -23,10 +32,90 @@ final class TextInkMetrics {
 		if (font == null || text == null || text.isEmpty()) {
 			return new TextInkBounds(0, 0, 1, 1);
 		}
-		TextInkBounds bitmapBounds = measureAsciiBitmapTextInkBounds(font, text, includeShadow);
+		List<GlyphProvider> providers = activeDefaultProviders();
+		TextInkBounds bitmapBounds = measureActiveBitmapTextInkBounds(providers, text, includeShadow);
 		if (bitmapBounds != null) {
 			return bitmapBounds;
 		}
+		return measurePreparedTextBounds(font, text, includeShadow);
+	}
+
+	static TextInkBounds fallbackTextInkBounds(int advance, int lineHeight, boolean includeShadow) {
+		int width = Math.max(1, advance);
+		int height = Math.max(1, lineHeight);
+		int shadowExtra = includeShadow ? 1 : 0;
+		return new TextInkBounds(0, 0, width + shadowExtra, height + shadowExtra);
+	}
+
+	static float normalizeToHeight(float targetHeight, int lineHeight) {
+		return Math.max(0.001F, targetHeight) / Math.max(1, lineHeight);
+	}
+
+	static int referenceLineHeight(Font font) {
+		if (font == null) {
+			return 9;
+		}
+		List<GlyphProvider> providers = activeDefaultProviders();
+		if (providers == null) {
+			return Math.max(1, font.lineHeight);
+		}
+		Integer cached = REFERENCE_HEIGHT_CACHE.get(providers);
+		if (cached != null) {
+			return cached;
+		}
+		TextInkBounds prepared = measurePreparedTextBounds(font, REFERENCE_GLYPHS, false);
+		int measured = Math.max(Math.max(1, font.lineHeight), prepared.height());
+		REFERENCE_HEIGHT_CACHE.put(providers, measured);
+		return measured;
+	}
+
+	private static TextInkBounds measureActiveBitmapTextInkBounds(List<GlyphProvider> providers, String text, boolean includeShadow) {
+		if (providers == null || providers.isEmpty() || !isAsciiOnly(text)) {
+			return null;
+		}
+
+		float penX = 0.0F;
+		float left = Float.POSITIVE_INFINITY;
+		float top = Float.POSITIVE_INFINITY;
+		float right = Float.NEGATIVE_INFINITY;
+		float bottom = Float.NEGATIVE_INFINITY;
+		boolean anyVisible = false;
+
+		for (int offset = 0; offset < text.length();) {
+			int codepoint = text.codePointAt(offset);
+			UnbakedGlyph glyph = selectedGlyph(providers, codepoint);
+			if (glyph == null) {
+				return null;
+			}
+			if (glyph instanceof BitmapProviderGlyphAccessor bitmapGlyph) {
+				BitmapInkBounds ink = bitmapInkBounds(bitmapGlyph);
+				if (ink.visible()) {
+					float scale = Math.max(0.0001F, bitmapGlyph.wwaypoints$getScale());
+					float glyphTop = GLYPH_BASELINE - bitmapGlyph.wwaypoints$getAscent();
+					left = Math.min(left, penX + ink.left() * scale);
+					top = Math.min(top, glyphTop + ink.top() * scale);
+					right = Math.max(right, penX + ink.right() * scale);
+					bottom = Math.max(bottom, glyphTop + ink.bottom() * scale);
+					anyVisible = true;
+				}
+			} else if (!(glyph instanceof EmptyGlyph)) {
+				return null;
+			}
+			penX += glyph.info().getAdvance();
+			offset += Character.charCount(codepoint);
+		}
+
+		if (!anyVisible) {
+			return new TextInkBounds(0, 0, 1, 1);
+		}
+		if (includeShadow) {
+			right += 1.0F;
+			bottom += 1.0F;
+		}
+		return floatBounds(left, top, right, bottom);
+	}
+
+	private static TextInkBounds measurePreparedTextBounds(Font font, String text, boolean includeShadow) {
 		ScreenRectangle rawBounds;
 		try {
 			Font.PreparedText prepared = font.prepareText(text, 0.0F, 0.0F, 0xFFFFFFFF, false, 0);
@@ -37,137 +126,91 @@ final class TextInkMetrics {
 		if (rawBounds == null) {
 			return fallbackTextInkBounds(font.width(text), font.lineHeight, includeShadow);
 		}
-		int left = rawBounds.left();
-		int top = rawBounds.top();
-		int right = rawBounds.right();
-		int bottom = rawBounds.bottom();
-		if (includeShadow) {
-			right = Math.max(right, rawBounds.right() + 1);
-			bottom = Math.max(bottom, rawBounds.bottom() + 1);
-		}
-		return new TextInkBounds(left, top, right, bottom);
+		int right = rawBounds.right() + (includeShadow ? 1 : 0);
+		int bottom = rawBounds.bottom() + (includeShadow ? 1 : 0);
+		return new TextInkBounds(rawBounds.left(), rawBounds.top(), right, bottom);
 	}
 
-	static TextInkBounds fallbackTextInkBounds(int advance, int lineHeight, boolean includeShadow) {
-		int width = Math.max(1, advance);
-		int height = Math.max(1, lineHeight);
-		int shadowExtra = includeShadow ? 1 : 0;
-		return new TextInkBounds(0, 0, width + shadowExtra, height + shadowExtra);
-	}
-
-	private static TextInkBounds measureAsciiBitmapTextInkBounds(Font font, String text, boolean includeShadow) {
-		GlyphInkMetric[] metrics = asciiGlyphInkMetrics();
-		if (metrics == null) {
-			return null;
-		}
-		int left = Integer.MAX_VALUE;
-		int top = Integer.MAX_VALUE;
-		int right = Integer.MIN_VALUE;
-		int bottom = Integer.MIN_VALUE;
-		boolean anyVisible = false;
-
-		for (int charOffset = 0; charOffset < text.length();) {
-			int cp = text.codePointAt(charOffset);
-			if (cp < 0 || cp >= metrics.length) {
-				return null;
-			}
-			GlyphInkMetric metric = metrics[cp];
-			if (metric == null) {
-				return null;
-			}
-			if (metric.visible) {
-				String prefix = text.substring(0, charOffset);
-				int glyphX = font.width(prefix);
-				left = Math.min(left, glyphX + metric.left);
-				top = Math.min(top, metric.top);
-				right = Math.max(right, glyphX + metric.right);
-				bottom = Math.max(bottom, metric.bottom);
-				anyVisible = true;
-			}
-			charOffset += Character.charCount(cp);
+	private static BitmapInkBounds bitmapInkBounds(BitmapProviderGlyphAccessor glyph) {
+		Object cacheKey = glyph;
+		BitmapInkBounds cached = BITMAP_GLYPH_CACHE.get(cacheKey);
+		if (cached != null) {
+			return cached;
 		}
 
-		if (!anyVisible) {
-			return new TextInkBounds(0, 0, 1, 1);
-		}
-		if (includeShadow) {
-			right += 1;
-			bottom += 1;
-		}
-		return new TextInkBounds(left, top, right, bottom);
-	}
+		NativeImage image = glyph.wwaypoints$getImage();
+		int width = Math.max(0, glyph.wwaypoints$getWidth());
+		int height = Math.max(0, glyph.wwaypoints$getHeight());
+		int originX = glyph.wwaypoints$getOffsetX();
+		int originY = glyph.wwaypoints$getOffsetY();
+		int left = width;
+		int top = height;
+		int right = 0;
+		int bottom = 0;
 
-	private static GlyphInkMetric[] asciiGlyphInkMetrics() {
-		GlyphInkMetric[] existing = ASCII_GLYPH_INK_METRICS;
-		if (existing != null) {
-			return existing.length == 0 ? null : existing;
-		}
-		synchronized (TextInkMetrics.class) {
-			existing = ASCII_GLYPH_INK_METRICS;
-			if (existing != null) {
-				return existing.length == 0 ? null : existing;
-			}
-			GlyphInkMetric[] loaded = loadAsciiGlyphInkMetrics();
-			ASCII_GLYPH_INK_METRICS = loaded != null ? loaded : new GlyphInkMetric[0];
-			return loaded;
-		}
-	}
-
-	private static GlyphInkMetric[] loadAsciiGlyphInkMetrics() {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.getResourceManager() == null) {
-			return null;
-		}
 		try {
-			java.util.Optional<Resource> resource = mc.getResourceManager().getResource(ASCII_FONT_TEXTURE);
-			if (resource.isEmpty()) {
+			for (int y = 0; y < height; y++) {
+				for (int x = 0; x < width; x++) {
+					if (Byte.toUnsignedInt(image.getLuminanceOrAlpha(originX + x, originY + y)) > 0) {
+						left = Math.min(left, x);
+						top = Math.min(top, y);
+						right = Math.max(right, x + 1);
+						bottom = Math.max(bottom, y + 1);
+					}
+				}
+			}
+		} catch (Throwable ignored) {
+			return BitmapInkBounds.INVISIBLE;
+		}
+
+		BitmapInkBounds measured = right > left && bottom > top
+			? new BitmapInkBounds(left, top, right, bottom, true)
+			: BitmapInkBounds.INVISIBLE;
+		BITMAP_GLYPH_CACHE.put(cacheKey, measured);
+		return measured;
+	}
+
+	private static UnbakedGlyph selectedGlyph(List<GlyphProvider> providers, int codepoint) {
+		for (GlyphProvider provider : providers) {
+			try {
+				UnbakedGlyph glyph = provider.getGlyph(codepoint);
+				if (glyph != null) {
+					return glyph;
+				}
+			} catch (Throwable ignored) {
 				return null;
 			}
-			try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
-				if (image.getWidth() < ASCII_FONT_COLUMNS * ASCII_FONT_CELL_PX || image.getHeight() < ASCII_FONT_ROWS * ASCII_FONT_CELL_PX) {
-					return null;
-				}
-				GlyphInkMetric[] metrics = new GlyphInkMetric[256];
-				for (int cp = 0; cp < metrics.length; cp++) {
-					int cellX = cp % ASCII_FONT_COLUMNS * ASCII_FONT_CELL_PX;
-					int cellY = cp / ASCII_FONT_COLUMNS * ASCII_FONT_CELL_PX;
-					int left = ASCII_FONT_CELL_PX;
-					int top = ASCII_FONT_CELL_PX;
-					int right = 0;
-					int bottom = 0;
-					for (int y = 0; y < ASCII_FONT_CELL_PX; y++) {
-						for (int x = 0; x < ASCII_FONT_CELL_PX; x++) {
-							if (Byte.toUnsignedInt(image.getLuminanceOrAlpha(cellX + x, cellY + y)) > 0) {
-								left = Math.min(left, x);
-								top = Math.min(top, y);
-								right = Math.max(right, x + 1);
-								bottom = Math.max(bottom, y + 1);
-							}
-						}
-					}
-					boolean visible = right > left && bottom > top;
-					metrics[cp] = visible ? new GlyphInkMetric(left, top, right, bottom, true) : new GlyphInkMetric(0, 0, 0, 0, false);
-				}
-				return metrics;
-			}
+		}
+		return null;
+	}
+
+	private static List<GlyphProvider> activeDefaultProviders() {
+		try {
+			Minecraft minecraft = Minecraft.getInstance();
+			FontManager fontManager = ((MinecraftFontManagerAccessor) minecraft).wwaypoints$getFontManager();
+			FontSet fontSet = ((FontManagerAccessor) fontManager).wwaypoints$invokeGetFontSetRaw(Minecraft.DEFAULT_FONT);
+			return ((FontSetAccessor) fontSet).wwaypoints$getActiveProviders();
 		} catch (Throwable ignored) {
 			return null;
 		}
 	}
 
-	private static final class GlyphInkMetric {
-		private final int left;
-		private final int top;
-		private final int right;
-		private final int bottom;
-		private final boolean visible;
-
-		private GlyphInkMetric(int left, int top, int right, int bottom, boolean visible) {
-			this.left = left;
-			this.top = top;
-			this.right = Math.max(left, right);
-			this.bottom = Math.max(top, bottom);
-			this.visible = visible;
+	private static boolean isAsciiOnly(String text) {
+		for (int offset = 0; offset < text.length();) {
+			int codepoint = text.codePointAt(offset);
+			if (codepoint < 0 || codepoint >= 128) {
+				return false;
+			}
+			offset += Character.charCount(codepoint);
 		}
+		return true;
+	}
+
+	private static TextInkBounds floatBounds(float left, float top, float right, float bottom) {
+		return new TextInkBounds((int) Math.floor(left), (int) Math.floor(top), (int) Math.ceil(right), (int) Math.ceil(bottom));
+	}
+
+	private record BitmapInkBounds(int left, int top, int right, int bottom, boolean visible) {
+		private static final BitmapInkBounds INVISIBLE = new BitmapInkBounds(0, 0, 0, 0, false);
 	}
 }

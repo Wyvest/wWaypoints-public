@@ -275,9 +275,6 @@ public class ConfigStorage {
 		if (cfg.toggleSneakBetterInteractions == null) {
 			cfg.toggleSneakBetterInteractions = true;
 		}
-		if (cfg.toggleSneakBetterSprinting == null) {
-			cfg.toggleSneakBetterSprinting = true;
-		}
 
 		if (cfg.waypointMenuSortOrder == null) {
 			cfg.waypointMenuSortOrder = ModConfig.WaypointMenuSortOrder.PROXIMITY;
@@ -606,10 +603,6 @@ public class ConfigStorage {
 		}
 		if (!obj.has("toggleSneakBetterInteractions") || cfg.toggleSneakBetterInteractions == null) {
 			cfg.toggleSneakBetterInteractions = legacyEnabled;
-			changed = true;
-		}
-		if (!obj.has("toggleSneakBetterSprinting") || cfg.toggleSneakBetterSprinting == null) {
-			cfg.toggleSneakBetterSprinting = legacyEnabled;
 			changed = true;
 		}
 		return changed;

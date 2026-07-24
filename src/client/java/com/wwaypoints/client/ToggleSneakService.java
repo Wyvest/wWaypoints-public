@@ -30,10 +30,6 @@ public final class ToggleSneakService {
 		return config != null && Boolean.TRUE.equals(config.toggleSneakBetterInteractions);
 	}
 
-	public static boolean betterSprintingEnabled(ModConfig config) {
-		return config != null && Boolean.TRUE.equals(config.toggleSneakBetterSprinting);
-	}
-
 	public static void toggle(Minecraft client) {
 		boolean next = !enabled;
 		if (next && client != null && client.options != null && client.options.keyShift != null) {

@@ -28,7 +28,6 @@ public final class ToggleSneakConfigScreen extends Screen {
 
 	private UiToggle staySneakedInContainersToggle;
 	private UiToggle betterSneakInteractionsToggle;
-	private UiToggle betterSneakSprintingToggle;
 	private UiToggle sneakKeybindOverridesToggle;
 	private UiDropdown<ModConfig.ToggleSneakIndicatorMode> toggleSneakIndicatorDropdown;
 	private UiButton toggleSneakKeybindButton;
@@ -96,20 +95,6 @@ public final class ToggleSneakConfigScreen extends Screen {
 			}
 		);
 		addRenderableWidget(betterSneakInteractionsToggle);
-		y += ROW_H + GAP + 16;
-
-		betterSneakSprintingToggle = new UiToggle(
-			toggleX,
-			y + (ROW_H - toggleH) / 2,
-			toggleW,
-			toggleH,
-			() -> Boolean.TRUE.equals(cfg.toggleSneakBetterSprinting),
-			v -> {
-				cfg.toggleSneakBetterSprinting = v != null && v;
-				WaypointsClient.saveConfig();
-			}
-		);
-		addRenderableWidget(betterSneakSprintingToggle);
 		y += ROW_H + GAP + 16;
 
 		sneakKeybindOverridesToggle = new UiToggle(
@@ -205,16 +190,6 @@ public final class ToggleSneakConfigScreen extends Screen {
 			labelW,
 			"Better Sneak Interactions",
 			"Lets container clicks work with items in hand and waterlogs slabs while toggle-sneaking."
-		);
-		y += ROW_H + GAP + 16;
-
-		drawSettingText(
-			guiGraphics,
-			x,
-			y,
-			labelW,
-			"Better Sneak Sprinting",
-			"Allows sprinting while Toggle Sneak is active; sprinting stops when forward movement stops."
 		);
 		y += ROW_H + GAP + 16;
 

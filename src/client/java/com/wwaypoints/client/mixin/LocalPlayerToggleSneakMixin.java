@@ -1,8 +1,6 @@
 package com.wwaypoints.client.mixin;
 
 import com.wwaypoints.WaypointsClient;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,34 +24,5 @@ public class LocalPlayerToggleSneakMixin {
 			}
 			cir.setReturnValue(true);
 		}
-	}
-
-	@WrapOperation(
-		method = "canStartSprinting",
-		at = @At(
-			value = "INVOKE",
-			target = "Lnet/minecraft/client/player/LocalPlayer;isMovingSlowly()Z"
-		)
-	)
-	private boolean wwaypoints$allowSneakSprintStart(LocalPlayer player, Operation<Boolean> original) {
-		if (wwaypoints$betterSneakSprintingKeyDown(player)) {
-			return false;
-		}
-		return original.call(player);
-	}
-
-	private boolean wwaypoints$betterSneakSprintingKeyDown(LocalPlayer player) {
-		Minecraft mc = Minecraft.getInstance();
-		return WaypointsClient.isBetterSneakSprintingEnabled()
-			&& WaypointsClient.isToggleSneakEnabled()
-			&& player != null
-			&& player.isShiftKeyDown()
-			&& player.input != null
-			&& player.input.keyPresses != null
-			&& !player.input.keyPresses.backward()
-			&& mc != null
-			&& mc.options != null
-			&& mc.options.keySprint != null
-			&& mc.options.keySprint.isDown();
 	}
 }

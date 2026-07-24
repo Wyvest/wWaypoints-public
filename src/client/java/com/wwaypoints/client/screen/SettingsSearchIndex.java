@@ -57,8 +57,8 @@ final class SettingsSearchIndex {
 			SettingsScreen.Page.KEYBINDS,
 			"Extras",
 			"Toggle Sneak Options",
-			"Opens Toggle Sneak settings: container persistence, better interactions, sneak sprinting, Sneak cancel behavior, HUD indicator, and the Toggle Sneak keybind.",
-			"toggle sneak options menu configure config improvements advanced containers chests inventory interactions waterlog slab bucket sprinting keybind overrides cancel release crawling crawl indicator hotbar persistent hud",
+			"Opens Toggle Sneak settings: container persistence, better interactions, Sneak cancel behavior, HUD indicator, and the Toggle Sneak keybind.",
+			"toggle sneak options menu configure config improvements advanced containers chests inventory interactions waterlog slab bucket keybind overrides cancel release crawling crawl indicator hotbar persistent hud",
 			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
 		);
 		recordSyntheticEntry(
@@ -77,15 +77,6 @@ final class SettingsSearchIndex {
 			"Better Sneak Interactions",
 			"Open Toggle Sneak options to allow container clicks with items in hand and slab waterlogging while toggle-sneaking.",
 			"toggle sneak better interactions container chest right click item hand offhand waterlog waterlogging slab bucket",
-			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
-		);
-		recordSyntheticEntry(
-			entries,
-			SettingsScreen.Page.KEYBINDS,
-			"Toggle Sneak Options",
-			"Better Sneak Sprinting",
-			"Open Toggle Sneak options to allow sprinting while Toggle Sneak is active.",
-			"toggle sneak better sprint sprinting sneak sprint keybind held toggled",
 			SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS
 		);
 		recordSyntheticEntry(

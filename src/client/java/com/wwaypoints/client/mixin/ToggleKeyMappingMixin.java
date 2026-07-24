@@ -54,17 +54,9 @@ public abstract class ToggleKeyMappingMixin {
 	}
 
 	@Inject(method = "shouldRestoreStateOnScreenClosed", at = @At("HEAD"), cancellable = true)
-	private void wwaypoints$restoreCrouchSprintRegardlessOfKeyType(CallbackInfoReturnable<Boolean> cir) {
+	private void wwaypoints$restoreSneakRegardlessOfKeyType(CallbackInfoReturnable<Boolean> cir) {
 		String name = ((KeyMapping) (Object) this).getName();
-		if ("key.sneak".equals(name)) {
-			if (!WaypointsClient.shouldToggleSneakStaySneakedInContainers()) {
-				return;
-			}
-		} else if ("key.sprint".equals(name)) {
-			if (!WaypointsClient.isBetterSneakSprintingEnabled()) {
-				return;
-			}
-		} else {
+		if (!"key.sneak".equals(name) || !WaypointsClient.shouldToggleSneakStaySneakedInContainers()) {
 			return;
 		}
 

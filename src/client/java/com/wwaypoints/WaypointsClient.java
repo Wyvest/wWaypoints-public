@@ -174,10 +174,6 @@ public class WaypointsClient implements ClientModInitializer {
 		return ToggleSneakService.betterInteractionsEnabled(getConfig());
 	}
 
-	public static boolean isBetterSneakSprintingEnabled() {
-		return ToggleSneakService.betterSprintingEnabled(getConfig());
-	}
-
 	public static boolean isToggleSneakInteractionSuppressed() {
 		return ToggleSneakService.interactionSuppressed();
 	}

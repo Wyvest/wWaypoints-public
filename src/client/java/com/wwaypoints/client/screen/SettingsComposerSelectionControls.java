@@ -169,7 +169,7 @@ final class SettingsComposerSelectionControls {
                fV
             );
             SettingsComposerChangeCoordinator.save(screen, cfg, comp);
-         }, SettingsScreen.COMPOSER_ELEMENT_SCALE_MIN, SettingsScreen.COMPOSER_ELEMENT_SCALE_MAX, 0.05F, v -> Component.literal(String.format(Locale.ROOT, "Ã—%.2f", v)), 1.0F
+         }, SettingsScreen.COMPOSER_ELEMENT_SCALE_MIN, SettingsScreen.COMPOSER_ELEMENT_SCALE_MAX, 0.05F, SettingsComposerSelectionControls::multiSelectionScaleLabel, 1.0F
       ).withLifecycle(recaptureMultiScale, () -> {
          SettingsComposerChangeCoordinator.save(screen, cfg, comp);
          recaptureMultiScale.run();
@@ -187,6 +187,10 @@ final class SettingsComposerSelectionControls {
          SettingsComposerChangeCoordinator.save(screen, cfg, comp);
       });
       return screen.composerAddControlRow(y, rowH, rowGap, "Reset", null, reflow);
+   }
+
+   static Component multiSelectionScaleLabel(float value) {
+      return Component.literal(String.format(Locale.ROOT, "\u00D7%.2f", value));
    }
 }
 

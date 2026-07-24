@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointLabelPresetService;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
@@ -100,6 +101,7 @@ final class WaypointListStylistPresetActions {
 			ModConfig.TypeDefaults d = screen.createDraftDefaults();
 			if (d != null) {
 				d.defaultLabelPresetId = preset.id;
+				WaypointLabelPresetService.applyPresetBlockPropertiesToDefaults(d, preset);
 				screen.createDraftComposition = null;
 				screen.createDraftGlobals = null;
 				screen.createDraftLabelTouched = false;
@@ -120,6 +122,7 @@ final class WaypointListStylistPresetActions {
 			waypoint.setLabelComposition(LabelCompositions.deepCopy(preset.composition));
 			waypoint.clearLabelGlobals();
 			waypoint.setLabelType(Waypoint.LabelType.STYLIST);
+			WaypointLabelPresetService.applyPresetBlockProperties(waypoint, preset);
 			waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
 		}
 		screen.markDirty();

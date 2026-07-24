@@ -40,7 +40,15 @@ class WaypointLabelPresetServiceTest {
 		LabelPresetStore.ensureLoaded();
 		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
 		defaults.defaultLabelPresetId = "missing";
+		LabelPreset preset = LabelPresetStore.defaultPreset();
+		assertNotNull(preset);
+		preset.blockRender = false;
+		preset.blockThroughWalls = true;
+		preset.outlineOpacityPercent = 31;
+		preset.fillOpacityPercent = 47;
+		preset.outlineThickness = 2.5f;
 		Waypoint waypoint = waypoint(Waypoint.Type.NORMAL);
+		waypoint.setDisplayMode(Waypoint.DisplayMode.LABEL_ONLY);
 		AtomicInteger saves = new AtomicInteger();
 
 		assertTrue(WaypointLabelPresetService.applyDefaultLabelPreset(waypoint, defaults, saves::incrementAndGet));
@@ -49,13 +57,37 @@ class WaypointLabelPresetServiceTest {
 		assertFalse(defaults.defaultLabelPresetId.isBlank());
 		assertEquals(defaults.defaultLabelPresetId, waypoint.getSourcePresetId());
 		assertEquals(Waypoint.LabelType.STYLIST, waypoint.getLabelType());
-		assertEquals(Waypoint.DisplayMode.BOTH, waypoint.getDisplayMode());
+		assertEquals(Waypoint.DisplayMode.LABEL_ONLY, waypoint.getDisplayMode());
+		assertTrue(waypoint.hasRenderThroughWallsOverride());
+		assertTrue(waypoint.getRenderThroughWallsOverride());
+		assertEquals(31, waypoint.getOutlineOpacityPercentOverride());
+		assertEquals(47, waypoint.getFillOpacityPercentOverride());
+		assertEquals(2.5f, waypoint.getOutlineThicknessOverride());
 		assertNotNull(waypoint.getLabelComposition());
 		assertNull(waypoint.getLabelGlobals());
 
-		LabelPreset preset = LabelPresetStore.findById(defaults.defaultLabelPresetId);
+		preset = LabelPresetStore.findById(defaults.defaultLabelPresetId);
 		assertNotNull(preset);
 		assertNotSame(preset.composition, waypoint.getLabelComposition());
+	}
+
+	@Test
+	void applyingPresetToCreateDefaultsCopiesBlockProperties() {
+		LabelPreset preset = new LabelPreset("preset", "Preset", null, new LabelComposition(), new LabelGlobals());
+		preset.blockRender = false;
+		preset.blockThroughWalls = true;
+		preset.outlineOpacityPercent = 19;
+		preset.fillOpacityPercent = 53;
+		preset.outlineThickness = 3.25f;
+		ModConfig.TypeDefaults defaults = new ModConfig.TypeDefaults();
+
+		WaypointLabelPresetService.applyPresetBlockPropertiesToDefaults(defaults, preset);
+
+		assertEquals(Waypoint.DisplayMode.LABEL_ONLY, defaults.displayMode);
+		assertTrue(defaults.blockThroughWalls);
+		assertEquals(19, defaults.outlineOpacityPercent);
+		assertEquals(53, defaults.fillOpacityPercent);
+		assertEquals(3.25f, defaults.outlineThickness);
 	}
 
 	@Test

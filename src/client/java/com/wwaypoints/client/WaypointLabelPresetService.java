@@ -41,8 +41,44 @@ public final class WaypointLabelPresetService {
 		waypoint.setLabelComposition(preset != null ? LabelCompositions.deepCopy(preset.composition) : null);
 		waypoint.clearLabelGlobals();
 		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-		waypoint.setDisplayMode(Waypoint.DisplayMode.BOTH);
+		applyPresetBlockProperties(waypoint, preset);
+		waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
 		return true;
+	}
+
+	public static void applyPresetBlockProperties(Waypoint waypoint, LabelPreset preset) {
+		if (waypoint == null || preset == null) {
+			return;
+		}
+		waypoint.setRenderThroughWallsOverride(preset.blockThroughWalls);
+		if (preset.outlineOpacityPercent >= 0) {
+			waypoint.setOutlineOpacityPercentOverride(preset.outlineOpacityPercent);
+		} else {
+			waypoint.clearOutlineOpacityPercentOverride();
+		}
+		if (preset.fillOpacityPercent >= 0) {
+			waypoint.setFillOpacityPercentOverride(preset.fillOpacityPercent);
+		} else {
+			waypoint.clearFillOpacityPercentOverride();
+		}
+		if (preset.outlineThickness != null && Float.isFinite(preset.outlineThickness)) {
+			waypoint.setOutlineThicknessOverride(preset.outlineThickness);
+		} else {
+			waypoint.clearOutlineThicknessOverride();
+		}
+	}
+
+	public static void applyPresetBlockPropertiesToDefaults(ModConfig.TypeDefaults defaults, LabelPreset preset) {
+		if (defaults == null || preset == null) {
+			return;
+		}
+		defaults.displayMode = preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY;
+		defaults.blockThroughWalls = preset.blockThroughWalls;
+		defaults.outlineOpacityPercent = preset.outlineOpacityPercent;
+		defaults.fillOpacityPercent = preset.fillOpacityPercent;
+		defaults.outlineThickness = preset.outlineThickness != null && Float.isFinite(preset.outlineThickness)
+			? preset.outlineThickness
+			: null;
 	}
 
 	public static String effectiveSourcePresetId(

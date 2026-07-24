@@ -125,13 +125,13 @@ final class WaypointListCreateActions {
 				}
 				created.setLabelGlobals(screen.createDraftGlobals != null ? LabelGlobals.copy(screen.createDraftGlobals) : null);
 				created.setLabelType(Waypoint.LabelType.STYLIST);
-				created.setDisplayMode(Waypoint.DisplayMode.BOTH);
 				IconElement icon = screen.createDraftComposition != null ? screen.createDraftComposition.icon : null;
 				if (icon != null && icon.iconId != null && !icon.iconId.isBlank() && !WaypointListRules.isDefaultIconId(icon.iconId)) {
 					created.setIconId(icon.iconId);
 				}
 			}
 			applyCommonTypeDefaultOverrides(created, d, cfg);
+			created.setDisplayMode(dm);
 		}
 		screen.maybeAddWaypointToActiveScope(created);
 		screen.maybeExitDeathsFolderAfterWaypointCreated(created);
@@ -291,6 +291,7 @@ final class WaypointListCreateActions {
 			screen.applyDefaultLabelPreset(created, d);
 			applyCommonTypeDefaultOverrides(created, d, cfg);
 			applyLabelFadeRangeDefaultOverride(created, d, WaypointListBlockLabelEditActions.globalLabelFadeStart(), WaypointListBlockLabelEditActions.globalLabelFadeEnd());
+			created.setDisplayMode(dm);
 		}
 		Waypoint toSelect = created;
 		screen.maybeAddWaypointToActiveScope(created);

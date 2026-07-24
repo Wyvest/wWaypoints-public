@@ -31,6 +31,7 @@ import com.wwaypoints.client.WaypointDefaultsService;
 import com.wwaypoints.client.WaypointDimensionProjectionService;
 import com.wwaypoints.client.WorldBlockIconService;
 import com.wwaypoints.client.WaypointTargetingService;
+import com.wwaypoints.client.WaypointLabelPresetService;
 import com.wwaypoints.client.DeathWaypointService;
 import com.wwaypoints.client.DeathWaypointRuntime;
 import com.wwaypoints.client.HopliteAutoPickService;
@@ -347,16 +348,7 @@ public class WaypointsClient implements ClientModInitializer {
 		if (waypoint == null || preset == null) {
 			return;
 		}
-		waypoint.setRenderThroughWallsOverride(preset.blockThroughWalls);
-		if (preset.outlineOpacityPercent >= 0) {
-			waypoint.setOutlineOpacityPercentOverride(preset.outlineOpacityPercent);
-		}
-		if (preset.fillOpacityPercent >= 0) {
-			waypoint.setFillOpacityPercentOverride(preset.fillOpacityPercent);
-		}
-		if (preset.outlineThickness != null && Float.isFinite(preset.outlineThickness)) {
-			waypoint.setOutlineThicknessOverride(preset.outlineThickness);
-		}
+		WaypointLabelPresetService.applyPresetBlockProperties(waypoint, preset);
 		if (LabelPresetStore.isBlockOnlyPreset(preset)) {
 			waypoint.clearSourcePresetId();
 			waypoint.clearLabelComposition();

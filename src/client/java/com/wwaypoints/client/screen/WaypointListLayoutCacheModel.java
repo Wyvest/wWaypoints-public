@@ -8,6 +8,8 @@ import java.util.function.Function;
 import net.minecraft.util.Mth;
 
 final class WaypointListLayoutCacheModel {
+	private static final float MIN_REVEAL_SPAN = 0.001f;
+
 	private WaypointListLayoutCacheModel() {
 	}
 
@@ -162,8 +164,12 @@ final class WaypointListLayoutCacheModel {
 			idx = folderIndex.getOrDefault(entry.folderId, 0);
 			folderIndex.put(entry.folderId, idx + 1);
 		}
-		float start = idx * staggerStep;
-		float denom = Math.max(0.001f, 1.0f - start);
+		float safeStaggerStep = Math.max(0.0f, staggerStep);
+		int maxStaggerIndex = safeStaggerStep > 0.0f
+			? Math.max(0, (int)Math.floor((1.0f - MIN_REVEAL_SPAN) / safeStaggerStep))
+			: 0;
+		float start = Math.min(idx, maxStaggerIndex) * safeStaggerStep;
+		float denom = Math.max(MIN_REVEAL_SPAN, 1.0f - start);
 		return Mth.clamp((baseProgress - start) / denom, 0.0f, 1.0f);
 	}
 

@@ -214,7 +214,7 @@ public class WaypointsClient implements ClientModInitializer {
 	}
 
 	public static void rebindKeyMapping(KeyMapping mapping, InputConstants.Key key) {
-		KeyInputService.rebind(mapping, key);
+		KeyInputService.rebind(mapping, key, keybindings.presetConflictMappings(mapping));
 	}
 
 	private static volatile int hideWaypointCycleIndex;

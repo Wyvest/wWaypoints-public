@@ -50,7 +50,8 @@ final class SettingsKeybindCaptureController {
 		KeyMapping mapping = screen.editingKeyMapping;
 		if (mapping != null) {
 			WaypointsClient.rebindKeyMapping(mapping, key);
-			cancel(screen, true);
+			cancel(screen, false);
+			refreshButtons(screen);
 		}
 	}
 
@@ -84,6 +85,19 @@ final class SettingsKeybindCaptureController {
 		if (screen != null && mapping != null) {
 			UiButton button = screen.keybindButtons.get(mapping);
 			if (button != null) {
+				button.setMessage(label(screen, mapping));
+			}
+		}
+	}
+
+	private static void refreshButtons(SettingsScreen screen) {
+		if (screen == null) {
+			return;
+		}
+		for (java.util.Map.Entry<KeyMapping, UiButton> entry : screen.keybindButtons.entrySet()) {
+			KeyMapping mapping = entry.getKey();
+			UiButton button = entry.getValue();
+			if (mapping != null && button != null) {
 				button.setMessage(label(screen, mapping));
 			}
 		}

@@ -139,6 +139,25 @@ public final class ModKeybindings {
 		return java.util.List.copyOf(presetCreateKeys.entrySet());
 	}
 
+	public Collection<KeyMapping> presetConflictMappings(KeyMapping target) {
+		return selectPresetConflictMappings(target, presetCreateKeys.values());
+	}
+
+	static Collection<KeyMapping> selectPresetConflictMappings(
+		KeyMapping target,
+		Collection<KeyMapping> presetMappings
+	) {
+		if (target == null || presetMappings == null) {
+			return java.util.List.of();
+		}
+		for (KeyMapping mapping : presetMappings) {
+			if (mapping == target) {
+				return java.util.List.copyOf(presetMappings);
+			}
+		}
+		return java.util.List.of();
+	}
+
 	public void resetToDefaults() {
 		Minecraft mc = Minecraft.getInstance();
 		for (KeyMapping mapping : new KeyMapping[] {

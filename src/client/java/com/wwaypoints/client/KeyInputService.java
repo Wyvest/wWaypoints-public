@@ -127,6 +127,10 @@ public final class KeyInputService {
 	}
 
 	public static void rebind(KeyMapping mapping, InputConstants.Key key) {
+		rebind(mapping, key, java.util.List.of());
+	}
+
+	public static void rebind(KeyMapping mapping, InputConstants.Key key, Iterable<KeyMapping> exclusiveMappings) {
 		if (mapping == null) {
 			return;
 		}
@@ -134,7 +138,7 @@ public final class KeyInputService {
 		try {
 			Minecraft mc = Minecraft.getInstance();
 			KeyMapping[] registeredMappings = mc != null && mc.options != null ? mc.options.keyMappings : null;
-			applyRebind(mapping, next, registeredMappings);
+			applyRebind(mapping, next, registeredMappings, exclusiveMappings);
 			KeyMapping.resetMapping();
 			if (mc != null && mc.options != null) {
 				mc.options.save();
@@ -143,8 +147,13 @@ public final class KeyInputService {
 		}
 	}
 
-	static void applyRebind(KeyMapping target, InputConstants.Key key, KeyMapping[] registeredMappings) {
-		// Match vanilla controls: only the selected mapping changes and conflicts remain bound.
+	static void applyRebind(
+		KeyMapping target,
+		InputConstants.Key key,
+		KeyMapping[] registeredMappings,
+		Iterable<KeyMapping> exclusiveMappings
+	) {
+		clearExclusiveConflicts(target, key, exclusiveMappings);
 		if (registeredMappings != null) {
 			for (KeyMapping registered : registeredMappings) {
 				if (registered == target) {
@@ -154,6 +163,24 @@ public final class KeyInputService {
 			}
 		}
 		target.setKey(key);
+	}
+
+	private static void clearExclusiveConflicts(
+		KeyMapping target,
+		InputConstants.Key key,
+		Iterable<KeyMapping> exclusiveMappings
+	) {
+		if (isUnknown(key) || exclusiveMappings == null) {
+			return;
+		}
+		for (KeyMapping candidate : exclusiveMappings) {
+			if (candidate == null || candidate == target) {
+				continue;
+			}
+			if (sameKey(currentKey(candidate), key)) {
+				candidate.setKey(unknownKey());
+			}
+		}
 	}
 
 	static InputConstants.Key currentKey(KeyMapping mapping) {
@@ -188,6 +215,22 @@ public final class KeyInputService {
 
 	public static boolean isUnknown(InputConstants.Key key) {
 		return key == null || key.getType() == InputConstants.Type.KEYSYM && key.getValue() == GLFW.GLFW_KEY_UNKNOWN;
+	}
+
+	private static boolean sameKey(InputConstants.Key a, InputConstants.Key b) {
+		if (a == b) {
+			return true;
+		}
+		if (a == null || b == null || a.getType() != b.getType() || a.getValue() != b.getValue()) {
+			return false;
+		}
+		try {
+			String an = a.getName();
+			String bn = b.getName();
+			return an == null ? bn == null : an.equals(bn);
+		} catch (Throwable ignored) {
+			return true;
+		}
 	}
 
 	private static String prettyName(InputConstants.Key key) {

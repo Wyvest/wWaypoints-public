@@ -52,7 +52,9 @@ final class WaypointListInitControlsCoordinator {
 		screen.lastActualGuiWidth = actualW;
 		screen.lastActualGuiHeight = actualH;
 		screen.uiScale = 1.0f;
-		WaypointListInitLayout.Frame frameLayout = WaypointListInitLayout.frame(screen.width, screen.height, screen.uiScale, largeWaypointMenuScale());
+		WaypointListInitLayout.Frame frameLayout = screen.mapEditorOnly
+			? WaypointListInitLayout.mapEditorFrame(screen.width, screen.height, screen.uiScale, largeWaypointMenuScale())
+			: WaypointListInitLayout.frame(screen.width, screen.height, screen.uiScale, largeWaypointMenuScale());
 		screen.listRowHeight = frameLayout.listRowHeight();
 		screen.listRowGap = frameLayout.listRowGap();
 		screen.listSpacing = frameLayout.listSpacing();
@@ -77,6 +79,14 @@ final class WaypointListInitControlsCoordinator {
 
 		initListHeaderControls(screen, compact, frameLayout.largeCompact(), screen.detailsTop + headerHeight + headerGap + screen.screenFont().lineHeight + 4);
 		refreshNavigationStateAfterHeaderInit(screen);
+		if (screen.mapEditorOnly && !(screen instanceof WaypointMapListPanel)) {
+			screen.backButton.visible = false;
+			screen.folderToggleButton.visible = false;
+			screen.searchBox.visible = false;
+			screen.dimensionButton.visible = false;
+		} else if (screen instanceof WaypointMapListPanel) {
+			screen.dimensionButton.visible = false;
+		}
 
 		WaypointListInitLayout.Content contentLayout = WaypointListInitLayout.content(frameLayout, screen.uiScale, screen.searchBox.getY(), screen.screenFont().lineHeight);
 		screen.sectionTitleY = contentLayout.sectionTitleY();
@@ -297,6 +307,9 @@ final class WaypointListInitControlsCoordinator {
 			() -> WaypointListDeleteActions.clearUnlockedNow(screen)
 		);
 		screen.addWaypointWidget(screen.clearUnlockedButton);
+		if (screen.mapEditorOnly) {
+			screen.clearUnlockedButton.visible = false;
+		}
 	}
 
 	static void initHiddenColorEditControls(WaypointListScreen screen, int btnH) {

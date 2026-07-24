@@ -73,7 +73,7 @@ final class WaypointDetailsScrollLayout {
 				c.labelCustomizeButton.setX(c.managePresetsButton.getX());
 				c.labelCustomizeButton.setWidth(c.managePresetsButton.getWidth());
 			} else {
-				if (c.largeLayout && !c.wideEditor) {
+				if ((c.largeLayout || c.mapEditorOnly) && !c.wideEditor) {
 					editorY -= 14;
 				}
 				c.labelCustomizeButton.setX(metrics.labelCustomizeX());
@@ -288,11 +288,11 @@ final class WaypointDetailsScrollLayout {
 	}
 
 	private static boolean compactAdvancedPanelRows(DetailsLayoutMetrics metrics, Context c) {
-		return c.largeLayout && !metrics.folderLikeColorEditor;
+		return (c.largeLayout || c.mapEditorOnly) && !metrics.folderLikeColorEditor;
 	}
 
 	private static boolean largeInlineLabelEditor(Context c) {
-		return c.largeLayout
+		return (c.largeLayout || c.mapEditorOnly)
 			&& !c.wideEditor
 			&& c.managePresetsButton != null
 			&& c.detailsScrollState.desiredVisible(c.managePresetsButton);
@@ -601,6 +601,7 @@ final class WaypointDetailsScrollLayout {
 		boolean commonBulkEditor;
 		boolean folderEditor;
 		boolean largeLayout;
+		boolean mapEditorOnly;
 		boolean lockedAdvancedActive;
 		boolean clumpAdvancedActive;
 		boolean groupAdvancedActive;

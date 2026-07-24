@@ -448,7 +448,7 @@ class DetailsScrollStateTest {
 	}
 
 	@Test
-	void largeLayoutNormalWaypointAdvancedClearsOpenLabelEditorButton() {
+	void mapEditorNormalWaypointAdvancedClearsOpenLabelEditorButton() {
 		DetailsScrollState state = new DetailsScrollState();
 		SpacerWidget label = new SpacerWidget(1, 0, 3, 96);
 		SpacerWidget block = new SpacerWidget(1, 0, 3, 96);
@@ -470,7 +470,7 @@ class DetailsScrollStateTest {
 		context.propertiesPanelTop = 310;
 		context.footerActionLeft = 360;
 		context.footerActionTop = 350;
-		context.largeLayout = true;
+		context.mapEditorOnly = true;
 		context.lockedAdvancedActive = true;
 		context.labelCustomizeButton = labelCustomize;
 		context.lockedToggleRow = locked;

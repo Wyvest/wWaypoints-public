@@ -34,7 +34,11 @@ final class WaypointListScreenRenderer {
 
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
-		guiGraphics.fill(0, 0, WaypointListScaleAnimation.actualGuiWidth(screen), WaypointListScaleAnimation.actualGuiHeight(screen), (alpha << 24));
+		// Hosted map editors already receive an overlay dim from ScreenPopupHost.
+		// Keeping this fill would make the editor read as another full-screen page.
+		if (!screen.mapEditorOnly) {
+			guiGraphics.fill(0, 0, WaypointListScaleAnimation.actualGuiWidth(screen), WaypointListScaleAnimation.actualGuiHeight(screen), (alpha << 24));
+		}
 		guiGraphics.pose().pushMatrix();
 		guiGraphics.pose().scale(renderScale, renderScale);
 		UiSurfaceScaleTransition.Transform surfaceTransform = WaypointListScaleAnimation.renderTransform(screen);
@@ -109,11 +113,13 @@ final class WaypointListScreenRenderer {
 		WaypointListDetailsRenderCoordinator.renderEyedropperButtonIcon(screen, guiGraphics);
 		WaypointListDetailsRenderCoordinator.renderOpenLabelEditorIcon(screen, guiGraphics);
 
-		screen.renderList(guiGraphics, mx, my);
+		if (!screen.mapEditorOnly) {
+			screen.renderList(guiGraphics, mx, my);
+		}
 		WaypointListDetailsRenderCoordinator.renderDetailsScrollbar(screen, guiGraphics);
 		WaypointListDetailsRenderCoordinator.renderStatusToast(screen, guiGraphics);
 
-		WaypointListChromeRenderer.renderListTitle(
+		if (!screen.mapEditorOnly) WaypointListChromeRenderer.renderListTitle(
 			guiGraphics,
 			screen.screenFont(),
 			"wWaypoints",

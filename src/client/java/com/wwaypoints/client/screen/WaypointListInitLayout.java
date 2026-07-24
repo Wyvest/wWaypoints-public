@@ -74,6 +74,24 @@ final class WaypointListInitLayout {
 		);
 	}
 
+	static Frame mapEditorFrame(int width, int height, float uiScale, boolean largeUiScale) {
+		Frame base = frame(width, height, uiScale, largeUiScale);
+		int popupWidth = Math.min(base.windowWidth(), 680);
+		int popupHeight = Math.min(base.windowHeight(), 500);
+		int popupLeft = (width - popupWidth) / 2;
+		int popupTop = (height - popupHeight) / 2;
+		int editorLeft = popupLeft + base.panelPadding();
+		int editorWidth = Math.max(1, popupWidth - base.panelPadding() * 2);
+		boolean compact = popupWidth < 640 || popupHeight < 440;
+		return new Frame(
+			base.listRowHeight(), base.listRowGap(), base.listSpacing(), base.listInnerPadding(), base.listScrollPadding(),
+			base.contextRowHeight(), base.contextPad(), base.contextHpad(), popupWidth, popupHeight,
+			popupLeft, popupTop, compact, base.largeCompact(), base.panelPadding(), base.headerHeight(),
+			base.headerGap(), base.footerGap(), editorLeft, 0, editorLeft, editorWidth,
+			popupTop + base.panelPadding()
+		);
+	}
+
 	static Content content(Frame frame, float uiScale, int searchBoxY, int fontLineHeight) {
 		int sectionTitleY = Math.max(frame.windowTop() + UiScale.s(26, uiScale, 18), searchBoxY - UiScale.s(14, uiScale, 10));
 		int modeHintHeight = frame.largeCompact() ? UiScale.s(16, uiScale, 14) : UiScale.s(frame.compact() ? 26 : 30, uiScale, 18);
@@ -231,6 +249,16 @@ final class WaypointListInitLayout {
 		int detailsWidth,
 		int detailsTop
 	) {
+		Frame detailsOnly() {
+			int editorLeft = windowLeft + panelPadding;
+			int editorWidth = Math.max(1, windowWidth - panelPadding * 2);
+			return new Frame(
+				listRowHeight, listRowGap, listSpacing, listInnerPadding, listScrollPadding,
+				contextRowHeight, contextPad, contextHpad, windowWidth, windowHeight,
+				windowLeft, windowTop, compact, largeCompact, panelPadding, headerHeight,
+				headerGap, footerGap, editorLeft, 0, editorLeft, editorWidth, detailsTop
+			);
+		}
 	}
 
 	record Content(

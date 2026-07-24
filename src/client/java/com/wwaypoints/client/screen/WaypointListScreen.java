@@ -100,6 +100,7 @@ public class WaypointListScreen extends Screen implements PresetLibraryScreen.Pr
 	final String initialSelectedId;
 	final BlockPos initialCreatePos;
 	final WaypointCreatePreset initialCreatePreset;
+	final boolean mapEditorOnly;
 	SelectedSnapshot selectedSnapshot;
 boolean dirty;
 boolean createDraftTouched;
@@ -398,10 +399,15 @@ LabelGlobals createDraftGlobals;
 	}
 
 	public WaypointListScreen(String initialSelectedId, BlockPos initialCreatePos, WaypointCreatePreset initialCreatePreset) {
+		this(initialSelectedId, initialCreatePos, initialCreatePreset, false);
+	}
+
+	WaypointListScreen(String initialSelectedId, BlockPos initialCreatePos, WaypointCreatePreset initialCreatePreset, boolean mapEditorOnly) {
 		super(Component.literal("wWaypoints"));
 		this.initialSelectedId = initialSelectedId;
 		this.initialCreatePos = initialCreatePos;
 		this.initialCreatePreset = initialCreatePreset;
+		this.mapEditorOnly = mapEditorOnly;
 		LOGGER.info("WaypointListScreen constructor called");
 		try {
 			if (WaypointsClient.waypointManager != null) {
@@ -413,6 +419,8 @@ LabelGlobals createDraftGlobals;
 		} catch (Throwable ignored) {
 		}
 	}
+	public static WaypointListScreen mapCreateEditor(BlockPos position) { return new WaypointListScreen(null, position, null, true); }
+	public static WaypointListScreen mapEditEditor(String waypointId) { return new WaypointListScreen(waypointId, null, null, true); }
 
 	boolean isCustomSortOrder() {
 		return WaypointListEditState.isCustomSortOrder();
@@ -652,7 +660,7 @@ LabelGlobals createDraftGlobals;
 		if (folderToggleButton == null) {
 			return;
 		}
-		boolean show = isRootScope() || isFolderScopeWithGroups();
+		boolean show = !(mapEditorOnly && !(this instanceof WaypointMapListPanel)) && (isRootScope() || isFolderScopeWithGroups());
 		boolean active = show && !isSearchActive() && WaypointListNavigationModel.hasFolderToggleTargets(WaypointsClient.waypointManager, nav());
 		folderToggleButton.visible = show;
 		folderToggleButton.active = active;
@@ -1267,6 +1275,13 @@ LabelGlobals createDraftGlobals;
 	}
 
 	void closeScreen() {
+		if (mapEditorOnly) {
+			WaypointListDeleteActions.flushPendingDeleteAnimation(this);
+			if (client() != null) {
+				WaypointsClient.onWaypointMenuClosed(client());
+			}
+			if (ScreenPopupHost.closeCurrent()) return;
+		}
 		WaypointListScreenActions.closeScreen(this);
 	}
 

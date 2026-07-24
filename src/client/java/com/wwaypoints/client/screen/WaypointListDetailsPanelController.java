@@ -30,6 +30,7 @@ final class WaypointListDetailsPanelController {
 		context.commonBulkEditor = screen.commonBulkFieldsEditorActive();
 		context.folderEditor = WaypointListDetailsStateController.folderEditorActive(screen);
 		context.largeLayout = WaypointListColorPickerController.largeUiScale(screen);
+		context.mapEditorOnly = screen.mapEditorOnly;
 		EditCollection bulkCollection = screen.currentBulkEditCollection();
 		boolean bulkEditing = bulkCollection != null;
 		context.lockedAdvancedActive = screen.selected != null || bulkEditing;

@@ -1423,9 +1423,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
          this.detachedStylistWaypoint,
          cfg,
          comp,
-         this.stylistPreviewHueDeg,
-         this.stylistPreviewS,
-         this.stylistPreviewV
+         this.activeLabelPreset
       );
    }
 

@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointListColorPickerRendererTest {
@@ -45,6 +46,12 @@ class WaypointListColorPickerRendererTest {
 	void compactSwatchesKeepExistingSpacingFormula() {
 		assertEquals(5, WaypointListColorPickerRenderer.swatchGap(false, false));
 		assertEquals(20, WaypointListColorPickerRenderer.swatchSize(false, 560, 284, false));
+	}
+
+	@Test
+	void swatchSelectionComparesMaskedRgbLikeTheMenu() {
+		assertTrue(WaypointListColorPickerRenderer.swatchMatches(0xFF12ABCD, 0x12ABCD));
+		assertFalse(WaypointListColorPickerRenderer.swatchMatches(0x12ABCD, 0x12ABCF));
 	}
 
 	@Test

@@ -1104,6 +1104,28 @@ public final class LabelPresetStore {
 		return true;
 	}
 
+	public static synchronized boolean updatePresetColorPolicy(
+		String presetId,
+		ModConfig.DefaultColorRule colorRule,
+		int fixedColorRgb
+	) {
+		ensureLoaded();
+		LabelPreset p = findById(presetId);
+		if (p == null) return false;
+		ModConfig.DefaultColorRule normalized = colorRule == ModConfig.DefaultColorRule.FIXED
+			? ModConfig.DefaultColorRule.FIXED
+			: ModConfig.DefaultColorRule.RANDOM;
+		int rgb = fixedColorRgb & 0xFFFFFF;
+		if (p.colorRule == normalized && p.fixedColorRgb == rgb) {
+			return false;
+		}
+		p.colorRule = normalized;
+		p.fixedColorRgb = rgb;
+		p.lastModifiedMs = System.currentTimeMillis();
+		save();
+		return true;
+	}
+
 	public static synchronized boolean renamePreset(String presetId, String newName) {
 		ensureLoaded();
 		LabelPreset p = findById(presetId);

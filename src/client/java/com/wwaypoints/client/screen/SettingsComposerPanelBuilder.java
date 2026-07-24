@@ -86,7 +86,9 @@ final class SettingsComposerPanelBuilder {
                if (screen.detachedStylistActive()) {
                   chkH = screen.composerAddDetachedWaypointNameControl(chkH, rowH, rowGap);
                }
-                if (screen.composerHasPreviewColorUsers(comp)) {
+                if (!screen.detachedStylistActive()) {
+                   chkH = SettingsComposerPresetColorControls.addControls(screen, chkH, rowH, rowGap);
+                } else if (screen.composerHasPreviewColorUsers(comp)) {
                    chkH = SettingsComposerPreviewColorControls.addControls(screen, chkH, rowH, rowGap);
                 }
 

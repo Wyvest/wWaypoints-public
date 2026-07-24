@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.ChatFormatting;
@@ -15,7 +16,18 @@ final class SettingsScreenChromeRenderer {
 	private SettingsScreenChromeRenderer() {
 	}
 
-	static void renderFocusOutlines(GuiGraphics guiGraphics, List<? extends GuiEventListener> children, AbstractWidget settingsSearchBox, int mouseX, int mouseY) {
+	static void renderFocusOutlines(
+		GuiGraphics guiGraphics,
+		List<? extends GuiEventListener> children,
+		AbstractWidget settingsSearchBox,
+		int mouseX,
+		int mouseY,
+		Collection<AbstractWidget> clippedWidgets,
+		int clipLeft,
+		int clipTop,
+		int clipRight,
+		int clipBottom
+	) {
 		if (guiGraphics == null || children == null) {
 			return;
 		}
@@ -23,12 +35,20 @@ final class SettingsScreenChromeRenderer {
 			if (child instanceof AbstractWidget widget
 				&& widget != settingsSearchBox
 				&& !(widget instanceof HideWaypointCycleEditor)
+				&& !(widget instanceof PresetColorPaletteWidget)
 				&& !(widget instanceof AbstractSliderButton)
 				&& !(widget instanceof UiRangeSlider)
 				&& widget.visible
 				&& widget.active) {
 				boolean hovered = widget.isMouseOver(mouseX, mouseY);
 				if (hovered || widget.isFocused()) {
+					boolean clipped = clippedWidgets != null && clippedWidgets.contains(widget);
+					if (clipped && !SettingsComposerPropsCoordinator.intersectsViewport(widget.getY(), widget.getHeight(), clipTop, clipBottom)) {
+						continue;
+					}
+					if (clipped) {
+						guiGraphics.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
+					}
 					UiRenderUtil.renderCleanOutline(
 						guiGraphics,
 						widget.getX() - 1,
@@ -37,6 +57,9 @@ final class SettingsScreenChromeRenderer {
 						widget.getHeight() + 2,
 						-2142463233
 					);
+					if (clipped) {
+						guiGraphics.disableScissor();
+					}
 				}
 			}
 		}

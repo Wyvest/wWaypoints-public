@@ -109,7 +109,12 @@ final class SettingsComposerPropertiesRenderer {
 				clipTop = Math.max(clipTop, (int)Math.round(clip.startY - scroll));
 				clipBottom = Math.min(clipBottom, (int)Math.round(clip.animatedBottom - scroll));
 			}
-			if (clipBottom <= clipTop || widget.getY() + widget.getHeight() < clipTop || widget.getY() > clipBottom) {
+			if (clipBottom <= clipTop || !SettingsComposerPropsCoordinator.intersectsViewport(
+				widget.getY(),
+				widget.getHeight(),
+				clipTop,
+				clipBottom
+			)) {
 				continue;
 			}
 			g.enableScissor(panelX, clipTop, panelRight, clipBottom);

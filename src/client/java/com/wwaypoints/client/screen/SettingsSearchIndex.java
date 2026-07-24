@@ -187,7 +187,7 @@ final class SettingsSearchIndex {
 		recorder.accept("Colored Outline", "Use the waypoint color for this element's outline.");
 		recorder.accept("Outline", "Toggle, color, and width of the shape outline.");
 		recorder.accept("Rotate", "Rotate the shape 90Â° clockwise.");
-		recorder.accept("Preview Color", "Sets the editor preview color for colored fills and outlines.");
+		recorder.accept("Color", "Chooses Random or Fixed waypoint colors for this preset.");
 		recorder.accept("Label height", "How high above the waypoint the label appears.");
 		recorder.accept("Fade Range (Blocks)", "Fade labels when close.");
 		recorder.accept("Always Center X", "Keep elements centered on the X axis while editing.");

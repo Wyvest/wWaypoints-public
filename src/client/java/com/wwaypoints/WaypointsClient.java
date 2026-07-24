@@ -25,6 +25,7 @@ import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.client.ChatWaypointIntegration;
 import com.wwaypoints.client.WaypointTemplateService;
 import com.wwaypoints.client.SystemFolderService;
+import com.wwaypoints.client.LabelPresetColorService;
 import com.wwaypoints.client.WaypointColorService;
 import com.wwaypoints.client.WaypointMenuContextService;
 import com.wwaypoints.client.WaypointDefaultsService;
@@ -337,7 +338,8 @@ public class WaypointsClient implements ClientModInitializer {
 	}
 
 	private static int pickNewWaypointColorForPreset(String presetId, Waypoint.Type type) {
-		return pickNewWaypointColor(type);
+		LabelPreset preset = LabelPresetStore.findById(presetId);
+		return LabelPresetColorService.assignmentRgb(preset, () -> pickNewWaypointColor(type));
 	}
 
 	private static void applyPresetDefaultsToWaypoint(Waypoint waypoint, LabelPreset preset) {

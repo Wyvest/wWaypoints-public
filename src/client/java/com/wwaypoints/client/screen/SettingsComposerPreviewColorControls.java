@@ -147,18 +147,7 @@ final class SettingsComposerPreviewColorControls {
                g.fill(bx - 2, by - 2, bx + overlayW + 2, by + overlayH + 2, Math.round(96.0F * eased) << 24);
                g.fill(bx, by, bx + overlayW, by + overlayH, alpha << 24 | 0x101416);
                g.renderOutline(bx, by, overlayW, overlayH, Math.round(255.0F * eased) << 24 | 0x4DA3FF);
-               int hueRgb = ColorUtil.hsvToRgb(screen.stylistPreviewHueDeg, 1.0F, 1.0F) & 0xFFFFFF;
-               g.fill(svX, svY, svX + svSize, svY + svSize, 0xFF000000 | hueRgb);
-               int strips = Math.min(64, svSize);
-               int stripW = Math.max(1, svSize / strips);
-               for (int i = 0; i < strips; i++) {
-                  int x0 = svX + i * stripW;
-                  int x1 = i == strips - 1 ? svX + svSize : Math.min(svX + svSize, x0 + stripW);
-                  float t = strips <= 1 ? 1.0F : (float)i / (strips - 1);
-                  int a = Mth.clamp(Math.round(255.0F * (1.0F - t)), 0, 255);
-                  g.fill(x0, svY, x1, svY + svSize, (a << 24) | 0xFFFFFF);
-               }
-               g.fillGradient(svX, svY, svX + svSize, svY + svSize, 0, 0xFF000000);
+               HsvPickerRenderer.renderSaturationValueSurface(g, svX, svY, svSize, screen.stylistPreviewHueDeg, 1.0F);
                g.renderOutline(svX, svY, svSize, svSize, 0xA0808080);
                int selX = svX + Math.round(Mth.clamp(screen.stylistPreviewS, 0.0F, 1.0F) * (svSize - 1));
                int selY = svY + Math.round(Mth.clamp(1.0F - screen.stylistPreviewV, 0.0F, 1.0F) * (svSize - 1));

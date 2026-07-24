@@ -1,9 +1,10 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.ColorUtil;
+import com.wwaypoints.client.LabelPresetColorService;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -17,9 +18,7 @@ final class SettingsComposerPreviewModel {
 		Waypoint detachedWaypoint,
 		ModConfig cfg,
 		LabelComposition comp,
-		float hueDeg,
-		float saturation,
-		float value
+		LabelPreset activePreset
 	) {
 		if (detachedWaypoint != null) {
 			previewWaypoint.setColor(detachedWaypoint.getColor());
@@ -28,8 +27,7 @@ final class SettingsComposerPreviewModel {
 				detachedWaypoint.getIconId() != null && !detachedWaypoint.getIconId().isBlank() ? detachedWaypoint.getIconId() : "minecraft:grass_block"
 			);
 		} else {
-			int previewRgb = ColorUtil.hsvToRgb(hueDeg, saturation, value) & 16777215;
-			previewWaypoint.setColor(previewRgb);
+			previewWaypoint.setColor(LabelPresetColorService.previewRgb(activePreset));
 			previewWaypoint.setName(cfg.labelTextDefaultName != null && !cfg.labelTextDefaultName.isBlank() ? cfg.labelTextDefaultName : "wWaypoint");
 			previewWaypoint.setIconId(comp.icon != null && comp.icon.iconId != null && !comp.icon.iconId.isBlank() ? comp.icon.iconId : "minecraft:grass_block");
 		}

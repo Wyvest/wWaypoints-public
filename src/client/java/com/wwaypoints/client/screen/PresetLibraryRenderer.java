@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.LabelPresetColorService;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.preset.BuiltInPresets;
@@ -242,7 +243,7 @@ final class PresetLibraryRenderer {
 			return;
 		}
 		if (preset == null || preset.composition == null) return;
-		renderPresetPreviewFit(g, preset.composition, preset.globals, x + 5, y + 5, w - 10, h - 10, 50);
+		renderPresetPreviewFit(g, preset.composition, preset.globals, preset, x + 5, y + 5, w - 10, h - 10, 50);
 	}
 
 	private void renderBlockOnlyPreview(GuiGraphics g, LabelPreset preset, int x, int y, int w, int h) {
@@ -710,15 +711,25 @@ final class PresetLibraryRenderer {
 		if (def == null) return;
 		LabelComposition comp = def.factory().get();
 		LabelGlobals globals = def.globalsFactory().get();
-		renderPresetPreviewFit(g, comp, globals, x, y, w, h, 50);
+		renderPresetPreviewFit(g, comp, globals, null, x, y, w, h, 50);
 	}
 
-	void renderPresetPreviewFit(GuiGraphics g, LabelComposition comp, LabelGlobals globals, int x, int y, int w, int h, int distanceBlocks) {
+	void renderPresetPreviewFit(
+		GuiGraphics g,
+		LabelComposition comp,
+		LabelGlobals globals,
+		LabelPreset preset,
+		int x,
+		int y,
+		int w,
+		int h,
+		int distanceBlocks
+	) {
 		if (comp == null || w <= 0 || h <= 0) return;
 		ModConfig cfg = WaypointsClient.getConfig();
 		if (cfg == null) return;
 		screen.createPreviewWaypoint.setName("wWaypoint");
-		screen.createPreviewWaypoint.setColor(globals != null ? globals.previewColorRgb : 0x4CAEFF);
+		screen.createPreviewWaypoint.setColor(LabelPresetColorService.previewRgb(preset));
 		screen.createPreviewWaypoint.setIconId("screen.minecraftClient():grass_block");
 		screen.createPreviewWaypoint.setLabelType(Waypoint.LabelType.STYLIST);
 		screen.createPreviewWaypoint.setIconLabelMode(Waypoint.IconLabelMode.BLOCK);

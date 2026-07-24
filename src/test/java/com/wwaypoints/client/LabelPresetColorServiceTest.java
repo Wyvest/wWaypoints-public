@@ -1,0 +1,76 @@
+package com.wwaypoints.client;
+
+import com.wwaypoints.client.label.preset.LabelPreset;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.core.BlockPos;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class LabelPresetColorServiceTest {
+	@Test
+	void nullAndInheritRulesNormalizeToRandom() {
+		assertEquals(ModConfig.DefaultColorRule.RANDOM, LabelPresetColorService.normalizedRule(null));
+		LabelPreset preset = preset();
+		preset.colorRule = null;
+		assertEquals(ModConfig.DefaultColorRule.RANDOM, LabelPresetColorService.normalizedRule(preset));
+		preset.colorRule = ModConfig.DefaultColorRule.INHERIT;
+		assertEquals(ModConfig.DefaultColorRule.RANDOM, LabelPresetColorService.normalizedRule(preset));
+	}
+
+	@Test
+	void randomPreviewUsesStableBlue() {
+		LabelPreset preset = preset();
+		preset.colorRule = ModConfig.DefaultColorRule.RANDOM;
+		preset.fixedColorRgb = 0x123456;
+
+		assertEquals(0x4CAEFF, LabelPresetColorService.previewRgb(preset));
+	}
+
+	@Test
+	void fixedPreviewAndAssignmentUseMaskedStoredRgbWithoutAdvancingRandom() {
+		LabelPreset preset = preset();
+		preset.colorRule = ModConfig.DefaultColorRule.FIXED;
+		preset.fixedColorRgb = 0xAB123456;
+		AtomicInteger calls = new AtomicInteger();
+
+		assertEquals(0x123456, LabelPresetColorService.previewRgb(preset));
+		assertEquals(0x123456, LabelPresetColorService.assignmentRgb(preset, () -> {
+			calls.incrementAndGet();
+			return 0x654321;
+		}));
+		assertEquals(0, calls.get());
+	}
+
+	@Test
+	void randomAssignmentConsumesExactlyOneSuppliedColor() {
+		LabelPreset preset = preset();
+		preset.colorRule = ModConfig.DefaultColorRule.RANDOM;
+		AtomicInteger calls = new AtomicInteger();
+
+		assertEquals(0x234567, LabelPresetColorService.assignmentRgb(preset, () -> {
+			calls.incrementAndGet();
+			return 0xAB234567;
+		}));
+		assertEquals(1, calls.get());
+	}
+
+	@Test
+	void applyToWaypointAssignsOnceAndLeavesFutureManualChangesAlone() {
+		LabelPreset preset = preset();
+		preset.colorRule = ModConfig.DefaultColorRule.FIXED;
+		preset.fixedColorRgb = 0x2468AC;
+		Waypoint waypoint = new Waypoint("id", BlockPos.ZERO, "Waypoint", 0xFFFFFF, "minecraft:stone", false, Waypoint.Type.NORMAL);
+
+		LabelPresetColorService.applyToWaypoint(waypoint, preset, () -> 0x000000);
+		assertEquals(0x2468AC, waypoint.getColor());
+
+		waypoint.setColor(0x13579B);
+		preset.fixedColorRgb = 0xABCDEF;
+		assertEquals(0x13579B, waypoint.getColor());
+	}
+
+	private static LabelPreset preset() {
+		return new LabelPreset("preset", "Preset", null, null, null);
+	}
+}

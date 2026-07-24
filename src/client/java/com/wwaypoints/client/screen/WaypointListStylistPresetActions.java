@@ -1,6 +1,8 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.ColorUtil;
+import com.wwaypoints.client.LabelPresetColorService;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointLabelPresetService;
@@ -102,6 +104,12 @@ final class WaypointListStylistPresetActions {
 			if (d != null) {
 				d.defaultLabelPresetId = preset.id;
 				WaypointLabelPresetService.applyPresetBlockPropertiesToDefaults(d, preset);
+				int rgb = LabelPresetColorService.assignmentRgb(
+					preset,
+					() -> WaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL)
+				);
+				float[] hsv = ColorUtil.rgbToHsv(rgb);
+				WaypointListColorPickerController.setCurrentHsv(screen, hsv[0], hsv[1], hsv[2], false);
 				screen.createDraftComposition = null;
 				screen.createDraftGlobals = null;
 				screen.createDraftLabelTouched = false;
@@ -119,6 +127,11 @@ final class WaypointListStylistPresetActions {
 				continue;
 			}
 			waypoint.setSourcePresetId(preset.id);
+			LabelPresetColorService.applyToWaypoint(
+				waypoint,
+				preset,
+				() -> WaypointsClient.pickNewWaypointColor(waypoint.getType())
+			);
 			waypoint.setLabelComposition(LabelCompositions.deepCopy(preset.composition));
 			waypoint.clearLabelGlobals();
 			waypoint.setLabelType(Waypoint.LabelType.STYLIST);

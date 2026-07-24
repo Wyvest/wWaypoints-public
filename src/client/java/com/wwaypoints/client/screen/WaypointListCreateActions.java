@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.LabelPresetColorService;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointColors;
@@ -164,7 +165,13 @@ final class WaypointListCreateActions {
 		}
 
 		ModConfig.TypeDefaults d = screen.createDraftDefaults;
-		int rgb = WaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL);
+		LabelPreset preset = d != null && d.defaultLabelPresetId != null
+			? LabelPresetStore.findById(d.defaultLabelPresetId)
+			: null;
+		int rgb = LabelPresetColorService.assignmentRgb(
+			preset,
+			() -> WaypointsClient.pickNewWaypointColor(Waypoint.Type.NORMAL)
+		);
 		float[] hsv = ColorUtil.rgbToHsv(rgb);
 		WaypointListColorPickerController.setCurrentHsv(screen, hsv[0], hsv[1], hsv[2], false);
 		screen.clearCreateCoordHints();

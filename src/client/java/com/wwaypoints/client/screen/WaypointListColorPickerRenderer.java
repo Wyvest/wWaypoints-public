@@ -26,18 +26,7 @@ final class WaypointListColorPickerRenderer {
 	}
 
 	static void renderSvSquare(GuiGraphics guiGraphics, int x, int y, int size, float hueDeg, float saturation, float value, float alpha) {
-		int hueRgb = ColorUtil.hsvToRgb(hueDeg, 1.0f, 1.0f) & 0xFFFFFF;
-		guiGraphics.fill(x, y, x + size, y + size, scaleAlpha(0xFF000000 | hueRgb, alpha));
-		int strips = Math.min(64, size);
-		int stripW = Math.max(1, size / strips);
-		for (int i = 0; i < strips; i++) {
-			int x0 = x + i * stripW;
-			int x1 = (i == strips - 1) ? (x + size) : Math.min(x + size, x0 + stripW);
-			float t = strips <= 1 ? 1.0f : (float)i / (float)(strips - 1);
-			int a = ColorUtil.clampChannel(Math.round(255.0f * (1.0f - t)));
-			guiGraphics.fill(x0, y, x1, y + size, scaleAlpha((a << 24) | 0xFFFFFF, alpha));
-		}
-		guiGraphics.fillGradient(x, y, x + size, y + size, 0x00000000, scaleAlpha(0xFF000000, alpha));
+		HsvPickerRenderer.renderSaturationValueSurface(guiGraphics, x, y, size, hueDeg, alpha);
 		guiGraphics.renderOutline(x, y, size, size, scaleAlpha(0xC0FFFFFF, alpha));
 		int selX = x + Math.round(Mth.clamp(saturation, 0.0f, 1.0f) * (size - 1));
 		int selY = y + Math.round(Mth.clamp(1.0f - value, 0.0f, 1.0f) * (size - 1));
@@ -155,18 +144,8 @@ final class WaypointListColorPickerRenderer {
 			int rgb = swatchRgb.apply(i);
 			int fill = locked ? (0xFF000000 | WaypointListRenderUtil.desaturatedGray(rgb)) : (0xFF000000 | rgb);
 			guiGraphics.fill(x, swatchY, x + swatchSize, swatchY + swatchSize, fill);
-			boolean selected = Math.abs((currentColorRgb & 0xFFFFFF) - rgb) < 2;
-			int border = selected ? (rgb == 0xFFFFFF ? 0xFF000000 : 0xFFFFFFFF) : 0x55FFFFFF;
-			if (locked) {
-				border = 0x44555555;
-			}
-			if (selected && rgb == 0xFFFFFF && !locked) {
-				UiRenderUtil.renderThickOutline(guiGraphics, x - 1, swatchY - 1, swatchSize + 2, swatchSize + 2, 0xFFFFFFFF, 2);
-				UiRenderUtil.renderThickOutline(guiGraphics, x + 1, swatchY + 1, swatchSize - 2, swatchSize - 2, 0xFF000000, 1);
-			} else {
-				int t = selected ? 2 : 1;
-				UiRenderUtil.renderThickOutline(guiGraphics, x, swatchY, swatchSize, swatchSize, border, t);
-			}
+			boolean selected = swatchMatches(currentColorRgb, rgb);
+			renderSwatchOutline(guiGraphics, x, swatchY, swatchSize, rgb, selected, locked);
 		}
 		if (colorEyedropperButton != null) {
 			colorEyedropperButton.setX(swatchX + count * (swatchSize + swatchGap) + 2);
@@ -184,10 +163,35 @@ final class WaypointListColorPickerRenderer {
 		}
 	}
 
+	static boolean swatchMatches(int currentColorRgb, int swatchRgb) {
+		return Math.abs((currentColorRgb & 0xFFFFFF) - (swatchRgb & 0xFFFFFF)) < 2;
+	}
+
+	static void renderSwatchOutline(
+		GuiGraphics guiGraphics,
+		int x,
+		int y,
+		int size,
+		int rgb,
+		boolean selected,
+		boolean locked
+	) {
+		int border = selected ? (rgb == 0xFFFFFF ? 0xFF000000 : 0xFFFFFFFF) : 0x55FFFFFF;
+		if (locked) {
+			border = 0x44555555;
+		}
+		if (selected && rgb == 0xFFFFFF && !locked) {
+			UiRenderUtil.renderThickOutline(guiGraphics, x - 1, y - 1, size + 2, size + 2, 0xFFFFFFFF, 2);
+			UiRenderUtil.renderThickOutline(guiGraphics, x + 1, y + 1, size - 2, size - 2, 0xFF000000, 1);
+			return;
+		}
+		UiRenderUtil.renderThickOutline(guiGraphics, x, y, size, size, border, selected ? 2 : 1);
+	}
+
 	static boolean isCurrentSwatch(int currentColorRgb, int count, IntFunction<Integer> swatchRgb) {
 		int rgb = currentColorRgb & 0xFFFFFF;
 		for (int i = 0; i < count; i++) {
-			if (Math.abs(swatchRgb.apply(i) - rgb) < 2) {
+			if (swatchMatches(rgb, swatchRgb.apply(i))) {
 				return true;
 			}
 		}

@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.google.gson.Gson;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.LabelPresetColorService;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
@@ -161,6 +162,11 @@ final class SettingsComposerPresetActions {
 		ModConfig cfg = WaypointsClient.getConfig();
 		if (waypoint == null || preset == null || cfg == null) return;
 		waypoint.setSourcePresetId(preset.id);
+		LabelPresetColorService.applyToWaypoint(
+			waypoint,
+			preset,
+			() -> WaypointsClient.pickNewWaypointColor(waypoint.getType())
+		);
 		waypoint.setLabelComposition(LabelCompositions.deepCopy(preset.composition));
 		waypoint.setLabelGlobals(LabelGlobals.copy(preset.globals));
 		waypoint.setLabelType(Waypoint.LabelType.STYLIST);

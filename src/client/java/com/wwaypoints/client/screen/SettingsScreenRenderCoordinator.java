@@ -148,7 +148,18 @@ final class SettingsScreenRenderCoordinator {
 		}
 
 		if (!scaleTransitionActive) {
-			SettingsScreenChromeRenderer.renderFocusOutlines(guiGraphics, screen.children(), screen.settingsSearchBox, mx, my);
+			SettingsScreenChromeRenderer.renderFocusOutlines(
+				guiGraphics,
+				screen.children(),
+				screen.settingsSearchBox,
+				mx,
+				my,
+				screen.composerPropsScrollWidgets,
+				screen.composerPropsPanelX,
+				screen.composerPropsScrollTop,
+				screen.composerPropsPanelX + screen.composerPropsPanelW,
+				screen.composerPropsScrollBottom
+			);
 			if (!screen.factoryResetPopup.isOpen()) {
 				screen.updatePointerCursor(mx, my);
 				UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
@@ -198,7 +209,18 @@ final class SettingsScreenRenderCoordinator {
 				screen.contentBottom
 			);
 		}
-		SettingsScreenChromeRenderer.renderFocusOutlines(guiGraphics, screen.children(), screen.settingsSearchBox, mx, my);
+		SettingsScreenChromeRenderer.renderFocusOutlines(
+			guiGraphics,
+			screen.children(),
+			screen.settingsSearchBox,
+			mx,
+			my,
+			screen.composerPropsScrollWidgets,
+			screen.composerPropsPanelX,
+			screen.composerPropsScrollTop,
+			screen.composerPropsPanelX + screen.composerPropsPanelW,
+			screen.composerPropsScrollBottom
+		);
 		screen.updatePointerCursor(mx, my);
 		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		popRenderAnimationPoses(guiGraphics, animPosePushed, screenOpenPosePushed);

@@ -28,25 +28,26 @@ final class HsvPickerRenderer {
 	}
 
 	private static void renderSaturationValueSquare(GuiGraphics g, int x, int y, int size, float hueDeg, float saturation, float value) {
-		int hueRgb = ColorUtil.hsvToRgb(hueDeg, 1.0f, 1.0f) & 0xFFFFFF;
-		g.fill(x, y, x + size, y + size, 0xFF000000 | hueRgb);
-
-		int strips = Math.min(64, size);
-		int stripW = Math.max(1, size / strips);
-		for (int i = 0; i < strips; i++) {
-			int x0 = x + i * stripW;
-			int x1 = (i == strips - 1) ? (x + size) : Math.min(x + size, x0 + stripW);
-			float t = strips <= 1 ? 1.0f : (float)i / (float)(strips - 1);
-			int a = Mth.clamp(Math.round(255.0f * (1.0f - t)), 0, 255);
-			g.fill(x0, y, x1, y + size, (a << 24) | 0xFFFFFF);
-		}
-		g.fillGradient(x, y, x + size, y + size, 0x00000000, 0xFF000000);
+		renderSaturationValueSurface(g, x, y, size, hueDeg, 1.0f);
 		g.renderOutline(x, y, size, size, 0x80FFFFFF);
-
 		int selX = x + Math.round(Mth.clamp(saturation, 0.0f, 1.0f) * (size - 1));
 		int selY = y + Math.round(Mth.clamp(1.0f - value, 0.0f, 1.0f) * (size - 1));
 		g.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
 		g.fill(selX - 2, selY - 2, selX + 3, selY + 3, 0xFF000000);
+	}
+
+	static void renderSaturationValueSurface(GuiGraphics g, int x, int y, int size, float hueDeg, float alpha) {
+		int hueRgb = ColorUtil.hsvToRgb(hueDeg, 1.0f, 1.0f) & 0xFFFFFF;
+		g.fill(x, y, x + size, y + size, scaleAlpha(0xFF000000 | hueRgb, alpha));
+		int strips = saturationColumnCount(size);
+		for (int i = 0; i < strips; i++) {
+			int x0 = x + i;
+			int x1 = Math.min(x + size, x0 + 1);
+			float t = strips <= 1 ? 1.0f : (float)i / (float)(strips - 1);
+			int a = Mth.clamp(Math.round(255.0f * (1.0f - t)), 0, 255);
+			g.fill(x0, y, x1, y + size, scaleAlpha((a << 24) | 0xFFFFFF, alpha));
+		}
+		g.fillGradient(x, y, x + size, y + size, 0x00000000, scaleAlpha(0xFF000000, alpha));
 	}
 
 	private static void renderHueRail(GuiGraphics g, int hueX, int hueY, int hueW, int size, float hueDeg, boolean strongHueMarker) {
@@ -67,5 +68,14 @@ final class HsvPickerRenderer {
 		} else {
 			g.fill(hueX - 2, markerY - 1, hueX + hueW + 2, markerY + 2, 0xFFFFFFFF);
 		}
+	}
+
+	static int saturationColumnCount(int size) {
+		return Math.max(1, size);
+	}
+
+	private static int scaleAlpha(int argb, float alphaMultiplier) {
+		int alpha = Mth.clamp(Math.round(((argb >>> 24) & 0xFF) * Mth.clamp(alphaMultiplier, 0.0f, 1.0f)), 0, 255);
+		return (argb & 0x00FFFFFF) | (alpha << 24);
 	}
 }

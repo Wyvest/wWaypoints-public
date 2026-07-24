@@ -202,11 +202,21 @@ public final class WaypointWorldRenderer {
 	 * own transparent block.
 	 */
 	public static void renderEndMainTransparentImmediate(WorldRenderContext context) {
-		renderImmediate(context, BlockRenderPass.POST_TRANSLUCENT_FILL);
-		renderImmediate(context, BlockRenderPass.TRANSPARENT_HOSTS);
+		boolean deferFills = WaypointPostCompositeFillRenderer.captureFrame();
+		renderImmediate(context, BlockRenderPass.POST_TRANSLUCENT_FILL, !deferFills, true);
+		renderImmediate(context, BlockRenderPass.TRANSPARENT_HOSTS, !deferFills, true);
 	}
 
 	private static void renderImmediate(WorldRenderContext context, BlockRenderPass pass) {
+		renderImmediate(context, pass, true, true);
+	}
+
+	private static void renderImmediate(
+		WorldRenderContext context,
+		BlockRenderPass pass,
+		boolean renderFills,
+		boolean renderOutlines
+	) {
 		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
 		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
 		if (context == null || manager == null || supplier == null) {
@@ -221,7 +231,7 @@ public final class WaypointWorldRenderer {
 		MultiBufferSource consumers = MultiBufferSource.immediate(IMMEDIATE_BUILDER);
 		Object queue = context.commandQueue();
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
-		render(matrices, consumers, true, submit, manager, supplier, pass);
+		render(matrices, consumers, true, submit, manager, supplier, pass, renderFills, renderOutlines, null);
 
 		ModConfig cfg = supplier.get();
 		// Labels are rendered in screen-space HUD overlay now.
@@ -233,6 +243,34 @@ public final class WaypointWorldRenderer {
 	 */
 	public static void renderEndMainImmediate(WorldRenderContext context) {
 		renderImmediate(context, BlockRenderPass.ALL);
+	}
+
+	/**
+	 * Draws shader-pack-compatible fills after Iris has produced the final world color, but before
+	 * Minecraft clears the main target's world-depth texture for HUD rendering.
+	 */
+	public static void renderAfterShaderComposite() {
+		WaypointPostCompositeFillRenderer.renderCapturedFrame();
+	}
+
+	static void renderPostCompositeFills(PoseStack matrices, MultiBufferSource consumers, Vec3 cameraPos) {
+		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
+		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
+		if (manager == null || supplier == null) {
+			return;
+		}
+		render(
+			matrices,
+			consumers,
+			true,
+			null,
+			manager,
+			supplier,
+			BlockRenderPass.POST_COMPOSITE_FILLS,
+			true,
+			false,
+			cameraPos
+		);
 	}
 
 	public static boolean shouldRenderVanillaBlockOutline() {
@@ -284,6 +322,21 @@ public final class WaypointWorldRenderer {
 		Supplier<ModConfig> configSupplier,
 		BlockRenderPass pass
 	) {
+		render(matrices, consumers, needsEndBatch, submit, waypointManager, configSupplier, pass, true, true, null);
+	}
+
+	private static void render(
+		PoseStack matrices,
+		MultiBufferSource consumers,
+		boolean needsEndBatch,
+		OrderedSubmitNodeCollector submit,
+		WaypointManager waypointManager,
+		Supplier<ModConfig> configSupplier,
+		BlockRenderPass pass,
+		boolean renderFills,
+		boolean renderOutlines,
+		Vec3 cameraPosOverride
+	) {
 			ModConfig cfg = configSupplier.get();
 			CURRENT_CONFIG = cfg;
 			if (cfg == null) {
@@ -301,7 +354,7 @@ public final class WaypointWorldRenderer {
 			return;
 		}
 
-		Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
+		Vec3 cameraPos = cameraPosOverride != null ? cameraPosOverride : mc.gameRenderer.getMainCamera().position();
 		try {
 			matrices.pushPose();
 
@@ -440,18 +493,22 @@ public final class WaypointWorldRenderer {
 					}
 			}
 
-			for (BlockRenderEntry entry : blockRenderEntries) {
-				if (entry.waypoint().getType() == Waypoint.Type.NORMAL) {
-					renderNormalWaypointFill(matrices, consumers, entry.waypoint(), cameraPos, entry.throughWalls(), entry.useBlockModel(), entry.fillAlpha(), pass);
-				} else if (entry.waypoint().getType() == Waypoint.Type.CLUMP) {
-					renderClumpWaypointFill(matrices, consumers, waypointManager, entry.waypoint(), cameraPos, entry.throughWalls(), entry.useBlockModel(), entry.fillAlpha(), pass);
+			if (renderFills) {
+				for (BlockRenderEntry entry : blockRenderEntries) {
+					if (entry.waypoint().getType() == Waypoint.Type.NORMAL) {
+						renderNormalWaypointFill(matrices, consumers, entry.waypoint(), cameraPos, entry.throughWalls(), entry.useBlockModel(), entry.fillAlpha(), pass);
+					} else if (entry.waypoint().getType() == Waypoint.Type.CLUMP) {
+						renderClumpWaypointFill(matrices, consumers, waypointManager, entry.waypoint(), cameraPos, entry.throughWalls(), entry.useBlockModel(), entry.fillAlpha(), pass);
+					}
 				}
 			}
-			for (BlockRenderEntry entry : blockRenderEntries) {
-				if (entry.waypoint().getType() == Waypoint.Type.NORMAL) {
-					renderNormalWaypointOutline(matrices, consumers, entry.waypoint(), cameraPos, entry.throughWalls(), entry.useBlockModel(), entry.outlineAlpha(), entry.outlineThickness(), pass);
-				} else if (entry.waypoint().getType() == Waypoint.Type.CLUMP) {
-					renderClumpWaypointOutline(matrices, consumers, waypointManager, entry.waypoint(), cameraPos, entry.throughWalls(), entry.useBlockModel(), entry.outlineAlpha(), entry.outlineThickness(), pass);
+			if (renderOutlines) {
+				for (BlockRenderEntry entry : blockRenderEntries) {
+					if (entry.waypoint().getType() == Waypoint.Type.NORMAL) {
+						renderNormalWaypointOutline(matrices, consumers, entry.waypoint(), cameraPos, entry.throughWalls(), entry.useBlockModel(), entry.outlineAlpha(), entry.outlineThickness(), pass);
+					} else if (entry.waypoint().getType() == Waypoint.Type.CLUMP) {
+						renderClumpWaypointOutline(matrices, consumers, waypointManager, entry.waypoint(), cameraPos, entry.throughWalls(), entry.useBlockModel(), entry.outlineAlpha(), entry.outlineThickness(), pass);
+					}
 				}
 			}
 
@@ -575,11 +632,15 @@ public final class WaypointWorldRenderer {
 		BlockRenderPass pass
 	) {
 		if (fillAlpha > 0) {
-			if (useBlockModel && BlockModelHighlightGeometry.renderFill(matrices, consumers.getBuffer(filledRenderType(throughWalls, pass)), waypoint.getPosition(), cameraPos, waypoint.getColor(), fillAlpha)) {
+			boolean cameraInside = pass == BlockRenderPass.POST_COMPOSITE_FILLS
+				&& (useBlockModel
+					? BlockModelHighlightGeometry.containsPointOrFallback(waypoint.getPosition(), cameraPos, OUTLINE_EXPAND)
+					: containsExpandedBlock(waypoint.getPosition(), cameraPos));
+			VertexConsumer fillConsumer = consumers.getBuffer(filledRenderType(throughWalls, pass, cameraInside));
+			if (useBlockModel && BlockModelHighlightGeometry.renderFill(matrices, fillConsumer, waypoint.getPosition(), cameraPos, waypoint.getColor(), fillAlpha)) {
 				return;
 			}
 			AABB fillBox = blockAabbCameraRelative(waypoint, cameraPos, OUTLINE_EXPAND);
-			VertexConsumer fillConsumer = consumers.getBuffer(filledRenderType(throughWalls, pass));
 			drawFilledBox(matrices, fillConsumer, fillBox, waypoint.getColor(), fillAlpha);
 		}
 	}
@@ -624,7 +685,10 @@ public final class WaypointWorldRenderer {
 		if (useBlockModel && !BlockModelHighlightGeometry.allFullCube(positions)) {
 			Set<BlockPos> cubePositions = ClumpCubeHighlightGeometry.cubePositions(positions);
 			Set<BlockPos> modelPositions = ClumpCubeHighlightGeometry.modelPositions(positions, cubePositions);
-			VertexConsumer fillConsumer = consumers.getBuffer(filledRenderType(throughWalls, pass));
+			boolean cameraInside = pass == BlockRenderPass.POST_COMPOSITE_FILLS
+				&& (containsExpandedBlock(cubePositions, cameraPos)
+					|| BlockModelHighlightGeometry.containsPoint(modelPositions, cameraPos, OUTLINE_EXPAND));
+			VertexConsumer fillConsumer = consumers.getBuffer(filledRenderType(throughWalls, pass, cameraInside));
 			BlockModelHighlightGeometry.renderClumpFill(matrices, fillConsumer, modelPositions, positions, cameraPos, clump.getColor(), fillAlpha);
 			ClumpCubeHighlightGeometry.renderFill(matrices.last(), fillConsumer, positions, cubePositions, cameraPos, OUTLINE_EXPAND, clump.getColor(), fillAlpha);
 			return;
@@ -633,7 +697,9 @@ public final class WaypointWorldRenderer {
 		int rgb = clump.getColor();
 
 		if (fillAlpha > 0) {
-			VertexConsumer fillConsumer = consumers.getBuffer(filledRenderType(throughWalls, pass));
+			boolean cameraInside = pass == BlockRenderPass.POST_COMPOSITE_FILLS
+				&& containsExpandedBlock(positions, cameraPos);
+			VertexConsumer fillConsumer = consumers.getBuffer(filledRenderType(throughWalls, pass, cameraInside));
 			Map<FaceKey, Set<Long>> exposedFaces = new HashMap<>();
 			for (BlockPos pos : positions) {
 				if (!positions.contains(pos.north())) addFilledFaceCell(exposedFaces, pos, Dir.NORTH);
@@ -1016,6 +1082,13 @@ public final class WaypointWorldRenderer {
 	}
 
 	private static RenderType filledRenderType(boolean throughWalls, BlockRenderPass pass) {
+		return filledRenderType(throughWalls, pass, false);
+	}
+
+	private static RenderType filledRenderType(boolean throughWalls, BlockRenderPass pass, boolean doubleSided) {
+		if (pass == BlockRenderPass.POST_COMPOSITE_FILLS) {
+			return WaypointPostCompositeFillRenderer.renderType(doubleSided);
+		}
 		if (pass == BlockRenderPass.TRANSPARENT_HOSTS || pass == BlockRenderPass.POST_TRANSLUCENT_FILL) {
 			return transparentHostFilled();
 		}
@@ -1252,6 +1325,25 @@ public final class WaypointWorldRenderer {
 		return new AABB(x0, y0, z0, x1, y1, z1);
 	}
 
+	private static boolean containsExpandedBlock(BlockPos pos, Vec3 point) {
+		return pos != null && point != null
+			&& point.x >= pos.getX() - OUTLINE_EXPAND && point.x <= pos.getX() + 1.0 + OUTLINE_EXPAND
+			&& point.y >= pos.getY() - OUTLINE_EXPAND && point.y <= pos.getY() + 1.0 + OUTLINE_EXPAND
+			&& point.z >= pos.getZ() - OUTLINE_EXPAND && point.z <= pos.getZ() + 1.0 + OUTLINE_EXPAND;
+	}
+
+	private static boolean containsExpandedBlock(Set<BlockPos> positions, Vec3 point) {
+		if (positions == null) {
+			return false;
+		}
+		for (BlockPos pos : positions) {
+			if (containsExpandedBlock(pos, point)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	static void drawLineBox(PoseStack matrices, VertexConsumer consumer, AABB box, int rgb, int alpha, float lineWidth) {
 		PoseStack.Pose pose = matrices.last();
 
@@ -1361,9 +1453,9 @@ public final class WaypointWorldRenderer {
 		int a
 	) {
 		consumer.addVertex(pose, x1, y1, z1).setColor(r, g, b, a);
-		consumer.addVertex(pose, x2, y2, z2).setColor(r, g, b, a);
-		consumer.addVertex(pose, x3, y3, z3).setColor(r, g, b, a);
 		consumer.addVertex(pose, x4, y4, z4).setColor(r, g, b, a);
+		consumer.addVertex(pose, x3, y3, z3).setColor(r, g, b, a);
+		consumer.addVertex(pose, x2, y2, z2).setColor(r, g, b, a);
 	}
 
 	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
@@ -1390,7 +1482,8 @@ public final class WaypointWorldRenderer {
 	private enum BlockRenderPass {
 		ALL,
 		POST_TRANSLUCENT_FILL,
-		TRANSPARENT_HOSTS
+		TRANSPARENT_HOSTS,
+		POST_COMPOSITE_FILLS
 	}
 
 	private static volatile boolean SHADER_COLOR_SUPPORTED_CHECKED = false;

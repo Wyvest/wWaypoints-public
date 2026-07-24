@@ -330,9 +330,9 @@ final class ClumpCubeHighlightGeometry {
 		int a
 	) {
 		consumer.addVertex(pose, x1, y1, z1).setColor(r, g, b, a);
-		consumer.addVertex(pose, x2, y2, z2).setColor(r, g, b, a);
-		consumer.addVertex(pose, x3, y3, z3).setColor(r, g, b, a);
 		consumer.addVertex(pose, x4, y4, z4).setColor(r, g, b, a);
+		consumer.addVertex(pose, x3, y3, z3).setColor(r, g, b, a);
+		consumer.addVertex(pose, x2, y2, z2).setColor(r, g, b, a);
 	}
 
 	private static void addFaceEdges(BlockPos pos, Dir dir, Map<EdgeKey, EnumSet<Dir>> edges) {

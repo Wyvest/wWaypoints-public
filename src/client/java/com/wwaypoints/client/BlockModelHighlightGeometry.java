@@ -691,6 +691,54 @@ public final class BlockModelHighlightGeometry {
 		return true;
 	}
 
+	static boolean containsPoint(BlockPos pos, Vec3 worldPoint, double expand) {
+		return containsPoint(blockModelShape(pos), pos, worldPoint, expand);
+	}
+
+	static boolean containsPoint(Set<BlockPos> positions, Vec3 worldPoint, double expand) {
+		if (positions == null || worldPoint == null) {
+			return false;
+		}
+		for (BlockPos pos : positions) {
+			if (containsPoint(pos, worldPoint, expand)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	static boolean containsPointOrFallback(BlockPos pos, Vec3 worldPoint, double expand) {
+		VoxelShape shape = blockModelShape(pos);
+		if (shape == null || shape.isEmpty()) {
+			return containsExpandedBlock(pos, worldPoint, expand);
+		}
+		return containsPoint(shape, pos, worldPoint, expand);
+	}
+
+	private static boolean containsPoint(VoxelShape shape, BlockPos pos, Vec3 worldPoint, double expand) {
+		if (shape == null || shape.isEmpty() || pos == null || worldPoint == null) {
+			return false;
+		}
+		double localX = worldPoint.x - pos.getX();
+		double localY = worldPoint.y - pos.getY();
+		double localZ = worldPoint.z - pos.getZ();
+		for (AABB box : shape.toAabbs()) {
+			if (localX >= box.minX - expand && localX <= box.maxX + expand
+				&& localY >= box.minY - expand && localY <= box.maxY + expand
+				&& localZ >= box.minZ - expand && localZ <= box.maxZ + expand) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean containsExpandedBlock(BlockPos pos, Vec3 worldPoint, double expand) {
+		return pos != null && worldPoint != null
+			&& worldPoint.x >= pos.getX() - expand && worldPoint.x <= pos.getX() + 1.0 + expand
+			&& worldPoint.y >= pos.getY() - expand && worldPoint.y <= pos.getY() + 1.0 + expand
+			&& worldPoint.z >= pos.getZ() - expand && worldPoint.z <= pos.getZ() + 1.0 + expand;
+	}
+
 	private static boolean isFullCube(BlockPos pos) {
 		VoxelShape shape = blockModelShape(pos);
 		if (shape == null || shape.isEmpty()) {
@@ -922,9 +970,9 @@ public final class BlockModelHighlightGeometry {
 		int alpha
 	) {
 		consumer.addVertex(pose, x1, y1, z1).setColor(r, g, b, alpha);
-		consumer.addVertex(pose, x2, y2, z2).setColor(r, g, b, alpha);
-		consumer.addVertex(pose, x3, y3, z3).setColor(r, g, b, alpha);
 		consumer.addVertex(pose, x4, y4, z4).setColor(r, g, b, alpha);
+		consumer.addVertex(pose, x3, y3, z3).setColor(r, g, b, alpha);
+		consumer.addVertex(pose, x2, y2, z2).setColor(r, g, b, alpha);
 	}
 
 	private static float coord(int blockCoord, double localCoord, double cameraCoord) {

@@ -13,6 +13,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -33,6 +34,16 @@ public final class SettingsExtensions {
 
 	public static List<Entry> entries() {
 		return List.copyOf(ENTRIES.values());
+	}
+
+	/** Creates the settings screen with the requested extension page selected. */
+	public static Screen createScreen(Screen parent, Identifier id) {
+		Entry entry = ENTRIES.get(id);
+		SettingsScreen screen = new SettingsScreen(parent);
+		if (entry != null) {
+			ACTIVE.put(screen, entry);
+		}
+		return screen;
 	}
 
 	@FunctionalInterface
@@ -86,6 +97,19 @@ public final class SettingsExtensions {
 
 		public void toggle(String label, String description, BooleanSupplier getter, Consumer<Boolean> setter, BooleanSupplier enabled) {
 			y = SettingsContentRows.addToggleRow(screen, y, rowH, rowGap, label, description, getter, setter, enabled);
+		}
+
+		public void toggleWithButton(
+			String label,
+			String description,
+			BooleanSupplier getter,
+			Consumer<Boolean> setter,
+			String buttonLabel,
+			Runnable buttonAction
+		) {
+			y = SettingsContentRows.addToggleRowWithButton(
+				screen, y, rowH, rowGap, label, description, getter, setter, true,
+				buttonLabel, buttonAction);
 		}
 
 		public <T> void dropdown(

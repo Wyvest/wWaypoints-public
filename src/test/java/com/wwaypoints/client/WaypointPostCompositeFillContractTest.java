@@ -13,8 +13,12 @@ final class WaypointPostCompositeFillContractTest {
 		Path.of("src/client/java/com/wwaypoints/client/WaypointPostCompositeFillRenderer.java");
 	private static final Path WORLD_RENDERER =
 		Path.of("src/client/java/com/wwaypoints/client/WaypointWorldRenderer.java");
+	private static final Path BOX_DRAWING =
+		Path.of("src/client/java/com/wwaypoints/client/WaypointBoxDrawing.java");
 	private static final Path BLOCK_MODEL_GEOMETRY =
 		Path.of("src/client/java/com/wwaypoints/client/BlockModelHighlightGeometry.java");
+	private static final Path BLOCK_MODEL_SHAPE_CACHE =
+		Path.of("src/client/java/com/wwaypoints/client/BlockModelHighlightShapeCache.java");
 	private static final Path CLUMP_CUBE_GEOMETRY =
 		Path.of("src/client/java/com/wwaypoints/client/ClumpCubeHighlightGeometry.java");
 	private static final Path MIXIN =
@@ -40,7 +44,7 @@ final class WaypointPostCompositeFillContractTest {
 	@Test
 	void cameraInsideRenderedVolumeUsesOnlyTheDoubleSidedFallback() throws IOException {
 		String renderer = Files.readString(WORLD_RENDERER);
-		String geometry = Files.readString(BLOCK_MODEL_GEOMETRY);
+		String geometry = Files.readString(BLOCK_MODEL_SHAPE_CACHE);
 
 		assertTrue(renderer.contains("filledRenderType(throughWalls, pass, cameraInside)"));
 		assertTrue(renderer.contains("BlockModelHighlightGeometry.containsPointOrFallback"));
@@ -54,7 +58,7 @@ final class WaypointPostCompositeFillContractTest {
 
 	@Test
 	void fillGeometryUsesOutwardWindingForPostCompositeBackFaceCulling() throws IOException {
-		assertOutwardQuadEmission(methodBody(Files.readString(WORLD_RENDERER), "private static void quad("));
+		assertOutwardQuadEmission(methodBody(Files.readString(BOX_DRAWING), "static void quad("));
 		assertOutwardQuadEmission(methodBody(Files.readString(BLOCK_MODEL_GEOMETRY), "private static void vertexQuad("));
 		assertOutwardQuadEmission(methodBody(Files.readString(CLUMP_CUBE_GEOMETRY), "private static void quad("));
 	}

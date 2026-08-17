@@ -235,7 +235,7 @@ public final class ImportFromWorldScreen extends Screen {
 		if (worldId == null || worldId.isBlank()) {
 			return 0;
 		}
-		JsonObject w = ImportExportScreen.exportWorld(location, worldId);
+		JsonObject w = ImportExportDataService.exportWorld(location, worldId);
 		if (w == null || !w.has("dimensions") || !w.get("dimensions").isJsonObject()) {
 			return 0;
 		}
@@ -267,7 +267,7 @@ public final class ImportFromWorldScreen extends Screen {
 			setStatus("Join a world/server first.");
 			return;
 		}
-		JsonObject world = ImportExportScreen.exportWorld(selected.location, selected.worldId);
+		JsonObject world = ImportExportDataService.exportWorld(selected.location, selected.worldId);
 		if (world == null || !world.has("dimensions") || !world.get("dimensions").isJsonObject()) {
 			setStatus("No waypoint data found.");
 			return;
@@ -278,7 +278,7 @@ public final class ImportFromWorldScreen extends Screen {
 			return;
 		}
 
-		String targetLabel = ImportExportScreen.currentWorldOrServerLabel(this.minecraft);
+		String targetLabel = ImportExportDataService.currentWorldOrServerLabel(this.minecraft);
 		ScreenPopupHost.open(this, ImportDecisionScreen.choose(
 			this,
 			"Would you like to add to " + targetLabel + " or override it?",
@@ -292,7 +292,7 @@ public final class ImportFromWorldScreen extends Screen {
 	}
 
 	private void onImportOverride(JsonObject world) {
-		int imported = ImportExportScreen.applyImportSingleWorldOverrideCurrent(world);
+		int imported = ImportExportDataService.applyImportSingleWorldOverrideCurrent(world);
 		if (imported < 0) {
 			setStatus("Import failed.");
 		} else {
@@ -316,28 +316,28 @@ public final class ImportFromWorldScreen extends Screen {
 		JsonObject dims = world.has("dimensions") && world.get("dimensions").isJsonObject()
 			? world.getAsJsonObject("dimensions")
 			: new JsonObject();
-		boolean hasOverlaps = ImportExportScreen.hasAnyOverlapsWithCurrentWorld(dims, currentWorldId);
+		boolean hasOverlaps = ImportExportDataService.hasAnyOverlapsWithCurrentWorld(dims, currentWorldId);
 		if (!hasOverlaps) {
-			int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
+			int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
 			setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 			ScreenPopupHost.closeTo(this);
 			return;
 		}
 
-		String targetLabel = ImportExportScreen.currentWorldOrServerLabel(this.minecraft);
+		String targetLabel = ImportExportDataService.currentWorldOrServerLabel(this.minecraft);
 		ScreenPopupHost.open(this, ImportDecisionScreen.choose(this,
 			"Some waypoints will overlap in " + targetLabel + ". What would you like to do?",
 			"Keep Existing",
 			"Override Existing",
 			() -> {
-				int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
+				int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.KEEP_CURRENT);
 				setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
 					ScreenPopupHost.closeTo(this);
 				}
 			},
 			() -> {
-				int imported = ImportExportScreen.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.OVERRIDE_CONFLICTS);
+				int imported = ImportExportDataService.applyImportSingleWorldAddToCurrent(world, MergeConflictPolicy.OVERRIDE_CONFLICTS);
 				setStatus(imported >= 0 ? ("Import complete (" + ImportExportScreen.formatWaypointCount(imported) + ").") : "Import failed.");
 				if (this.minecraft != null) {
 					ScreenPopupHost.closeTo(this);

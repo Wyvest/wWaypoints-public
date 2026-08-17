@@ -51,9 +51,9 @@ public final class CustomIcons {
 	private static final int MIN_FRAME_DELAY_MS = 20;
 	private static final int DEFAULT_GIF_DELAY_MS = 100;
 
-	private static final Map<String, Entry> CACHE = new LinkedHashMap<>(CACHE_MAX, 0.75F, true) {
+	private static final Map<String, CustomIcons.Entry> CACHE = new LinkedHashMap<>(CACHE_MAX, 0.75F, true) {
 		@Override
-		protected boolean removeEldestEntry(Map.Entry<String, Entry> eldest) {
+		protected boolean removeEldestEntry(Map.Entry<String, CustomIcons.Entry> eldest) {
 			if (size() > CACHE_MAX) {
 				closeEntry(eldest.getValue());
 				return true;

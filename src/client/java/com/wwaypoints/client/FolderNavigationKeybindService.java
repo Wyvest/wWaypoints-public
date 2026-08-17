@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 
 public final class FolderNavigationKeybindService {
 	private static final Set<String> heldFolderIds = new HashSet<>();
+	private static final Set<String> activeFolderIds = new HashSet<>();
 
 	private FolderNavigationKeybindService() {
 	}
@@ -73,12 +74,12 @@ public final class FolderNavigationKeybindService {
 			heldFolderIds.clear();
 			return;
 		}
-		List<Waypoint> folders = manager.getWaypoints().stream()
-			.filter(waypoint -> waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER && waypoint.hasFolderNavigationKeybind())
-			.toList();
-		Set<String> activeFolderIds = new HashSet<>();
+		activeFolderIds.clear();
 		boolean changed = false;
-		for (Waypoint folder : folders) {
+		for (Waypoint folder : manager.getWaypoints()) {
+			if (folder == null || folder.getType() != Waypoint.Type.FOLDER || !folder.hasFolderNavigationKeybind()) {
+				continue;
+			}
 			String folderId = folder.getId();
 			activeFolderIds.add(folderId);
 			boolean down = isDown(client, folder.getFolderNavigationKeybind());

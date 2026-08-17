@@ -10,6 +10,10 @@ import net.minecraft.world.level.material.Fluids;
 import java.util.function.Function;
 
 public final class WorldBlockIconService {
+	private static final int REMEMBERED_ICON_REFRESH_INTERVAL_TICKS = 10;
+	private static Object rememberedIconLevel;
+	private static long nextRememberedIconRefreshTick;
+
 	private WorldBlockIconService() {
 	}
 
@@ -111,6 +115,15 @@ public final class WorldBlockIconService {
 		if (mc == null || mc.level == null) {
 			return false;
 		}
+		long gameTime = mc.level.getGameTime();
+		if (rememberedIconLevel != mc.level) {
+			rememberedIconLevel = mc.level;
+			nextRememberedIconRefreshTick = gameTime;
+		}
+		if (gameTime < nextRememberedIconRefreshTick) {
+			return false;
+		}
+		nextRememberedIconRefreshTick = gameTime + REMEMBERED_ICON_REFRESH_INTERVAL_TICKS;
 		return refreshRememberedDefaultBlockIcons(
 			waypointManager,
 			config,

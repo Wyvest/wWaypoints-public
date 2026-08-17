@@ -705,11 +705,6 @@ public final class TemplateEditorScreen extends Screen {
 		}
 	}
 
-	private void renameSelected() {
-		WaypointTemplates.Template t = selected();
-		beginInlineRename(t);
-	}
-
 	private void beginInlineRename(WaypointTemplates.Template template) {
 		if (template == null || template.name == null || template.name.isBlank()) {
 			return;
@@ -794,7 +789,7 @@ public final class TemplateEditorScreen extends Screen {
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		int mx = (int)Math.round(mouseX / screenScale);
 		int my = (int)Math.round(mouseY / screenScale);
-		renderFrame(guiGraphics, mouseX, mouseY);
+		TemplateEditorRenderSupport.renderFrame(guiGraphics, this.font, this.title, screenScale, this.width, this.height, panelX, panelY, panelW, panelH, HEADER_H);
 
 		if (statusToastText != null && !statusToastText.isBlank() && System.currentTimeMillis() <= statusToastUntilMs) {
 			int w = this.font.width(statusToastText) + 10;
@@ -804,7 +799,7 @@ public final class TemplateEditorScreen extends Screen {
 			guiGraphics.drawString(this.font, Component.literal(statusToastText), x + 5, y + 3, statusToastColor, false);
 		}
 
-		renderSubtitle(guiGraphics);
+		TemplateEditorRenderSupport.renderSubtitle(guiGraphics, this.font, panelX, panelY, HEADER_H, PAD);
 
 		if (templates.isEmpty()) {
 			TemplateListUi.renderEmpty(guiGraphics, this.font, "No templates yet. Create one from a waypoint group.", panelX + panelW / 2, listY + listH / 2);
@@ -828,7 +823,7 @@ public final class TemplateEditorScreen extends Screen {
 				guiGraphics.renderOutline(rowX, y, rowW, rowH - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
 
 				if (t == null) continue;
-				renderDragDots(guiGraphics, layout.dragX(), y + 26, 0xFF7F8994);
+				TemplateEditorRenderSupport.renderDragDots(guiGraphics, layout.dragX(), y + 26, 0xFF7F8994);
 				int previewSize = layout.previewSize();
 				int previewX = layout.previewX();
 				int previewY = y + (rowH - 4 - previewSize) / 2;
@@ -836,19 +831,19 @@ public final class TemplateEditorScreen extends Screen {
 
 				String name = t.name != null ? t.name : "Template";
 				if (nameMaxW > 0 && (editingTemplateName == null || !name.equals(editingTemplateName))) {
-					guiGraphics.drawString(this.font, Component.literal(ellipsize(name, nameMaxW)), layout.nameX(), y + (ROW_H - this.font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
+					guiGraphics.drawString(this.font, Component.literal(TemplateEditorRenderSupport.ellipsize(this.font, name, nameMaxW)), layout.nameX(), y + (ROW_H - this.font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
 				}
 			}
-			renderTemplateDragPreview(guiGraphics, my, nameMaxW);
+			TemplateEditorRenderSupport.renderDragPreview(guiGraphics, this.font, templates, draggingTemplateName, templateDragMoved, templateDragTargetIdx, templateDragCurrentY, layout, templateRowTop(Math.max(0, templateDragTargetIdx)), templateRowTop(0), panelY + panelH - PAD - btnH - 30 - ROW_H, ROW_H, nameMaxW);
 			guiGraphics.disableScissor();
 			renderTemplateScrollbar(guiGraphics);
 		}
 
-		renderFooterHint(guiGraphics);
+		TemplateEditorRenderSupport.renderFooter(guiGraphics, this.font, statusToastText, statusToastUntilMs, panelX, panelY, panelW, panelH, PAD, btnH);
 
 		updateTemplateRowWidgetPositions();
 		super.render(guiGraphics, mx, my, delta);
-		renderImportModal(guiGraphics, mx, my);
+		TemplateEditorRenderSupport.renderImportModal(guiGraphics, this.font, importModalOpen, panelX, panelY, panelW, panelH, importModalX(), importModalY(), importModalW(), importModalH(), importModalOpenedAtMs, mx, my);
 		guiGraphics.pose().popMatrix();
 	}
 
@@ -860,103 +855,14 @@ public final class TemplateEditorScreen extends Screen {
 		return panelY + panelH - PAD - btnH - 30;
 	}
 
-	private int footerTextY() {
-		return panelY + panelH - PAD - btnH - 15;
-	}
 
-	private void renderFrame(GuiGraphics graphics, int mouseX, int mouseY) {
-		graphics.pose().pushMatrix();
-		graphics.pose().scale(screenScale, screenScale);
-		graphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
-		graphics.fill(panelX - 8, panelY - 8, panelX + panelW + 8, panelY + panelH + 8, 0xE80B0D10);
-		graphics.renderOutline(panelX - 8, panelY - 8, panelW + 16, panelH + 16, 0x80606A75);
-		graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x70101010);
-		graphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
-		graphics.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
-		graphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
-	}
 
-	private String ellipsize(String text, int width) {
-		String s = text != null ? text : "";
-		if (width <= 0) {
-			return "";
-		}
-		String ellipsis = "...";
-		if (this.font.width(s) > width && width > this.font.width(ellipsis)) {
-			return this.font.plainSubstrByWidth(s, width - this.font.width(ellipsis)) + ellipsis;
-		}
-		return this.font.plainSubstrByWidth(s, width);
-	}
 
-	private void renderSubtitle(GuiGraphics graphics) {
-		int contentX = panelX + PAD + 8;
-		int subtitleY = panelY + HEADER_H + 18;
-		graphics.drawString(this.font, Component.literal("Manage, reorder, and share your templates."), contentX, subtitleY, UiTheme.TEXT_MUTED, false);
-	}
-
-	private void renderFooterHint(GuiGraphics graphics) {
-		if (statusToastText != null && !statusToastText.isBlank() && System.currentTimeMillis() <= statusToastUntilMs) {
-			return;
-		}
-		int contentX = panelX + PAD + 8;
-		String hint = "Drag and drop to reorder templates.";
-		int doneW = 80;
-		int importW = 88;
-		int gap = 7;
-		int actionLeft = panelX + panelW - PAD - doneW - gap - importW;
-		int maxHintW = Math.max(40, actionLeft - contentX - 14);
-		if (this.font.width(hint) > maxHintW && maxHintW > this.font.width("...")) {
-			hint = this.font.plainSubstrByWidth(hint, maxHintW - this.font.width("...")) + "...";
-		}
-		graphics.drawString(this.font, Component.literal(hint), contentX, footerTextY(), UiTheme.TEXT_MUTED, false);
-	}
 
 	private void renderTemplateScrollbar(GuiGraphics graphics) {
-		if (templates.size() <= visibleRows) {
-			return;
-		}
-		int trackX = templateScrollbarTrackX();
-		int trackY = rowsTop();
-		int trackH = templateScrollbarTrackH();
-		UiListViewport.ScrollbarThumb thumb = templateScrollbarThumb();
-		if (thumb == null) {
-			return;
-		}
-		graphics.fill(trackX, trackY, trackX + 4, trackY + trackH, 0x301D232A);
-		graphics.fill(trackX, thumb.y(), trackX + 4, thumb.y() + thumb.height(), draggingScrollbar ? 0xFFE5EDF7 : 0xAA7A8490);
+		TemplateEditorRenderSupport.renderScrollbar(graphics, templates.size(), visibleRows, templateScrollbarTrackX(), rowsTop(), templateScrollbarTrackH(), templateScrollbarThumb(), draggingScrollbar);
 	}
 
-	private void renderTemplateDragPreview(GuiGraphics graphics, int mouseY, int nameW) {
-		if (draggingTemplateName == null || !templateDragMoved || templateDragTargetIdx < 0) {
-			return;
-		}
-		MyPresetRowLayout layout = templateRowLayout();
-		int rowX = layout.rowX();
-		int rowW = layout.rowW();
-		int targetY = templateRowTop(Math.max(0, templateDragTargetIdx));
-		graphics.fill(rowX + 4, targetY - 2, rowX + rowW - 4, targetY + 1, UiTheme.ACCENT);
-		WaypointTemplates.Template dragging = null;
-		for (WaypointTemplates.Template template : templates) {
-			if (template != null && draggingTemplateName.equals(template.name)) {
-				dragging = template;
-				break;
-			}
-		}
-		if (dragging == null) {
-			return;
-		}
-		int y = (int)Math.round(templateDragCurrentY - ROW_H / 2.0);
-		y = Math.max(templateRowTop(0), Math.min(panelY + panelH - PAD - btnH - 30 - ROW_H, y));
-		graphics.fill(rowX, y, rowX + rowW, y + ROW_H - 4, UiTheme.ROW_SELECTED_BG);
-		graphics.renderOutline(rowX, y, rowW, ROW_H - 4, UiTheme.ACCENT);
-		String label = dragging.name != null ? dragging.name : "Template";
-		if (this.font.width(label) > nameW && nameW > this.font.width("...")) {
-			label = this.font.plainSubstrByWidth(label, nameW - this.font.width("...")) + "...";
-		}
-		if (nameW > 0) {
-			graphics.drawString(this.font, Component.literal(label), layout.nameX(), y + (ROW_H - this.font.lineHeight) / 2 - 1, UiTheme.TEXT, false);
-		}
-	}
 
 	private int templateScrollbarTrackX() {
 		return panelX + panelW - PAD - 6;
@@ -970,42 +876,7 @@ public final class TemplateEditorScreen extends Screen {
 		return UiListViewport.scrollbarThumb(rowsTop(), templateScrollbarTrackH(), visibleRows, templates.size(), scrollRow, 24);
 	}
 
-	private void renderDragDots(GuiGraphics graphics, int x, int y, int color) {
-		for (int row = 0; row < 3; row++) {
-			for (int col = 0; col < 2; col++) {
-				int px = x + col * 8;
-				int py = y + row * 8;
-				graphics.fill(px, py, px + 4, py + 4, color);
-			}
-		}
-	}
 
-	private void renderImportModal(GuiGraphics graphics, int mouseX, int mouseY) {
-		if (!importModalOpen) {
-			return;
-		}
-		int modalW = importModalW();
-		int modalH = importModalH();
-		int x = importModalX();
-		int y = importModalY();
-		ImportDropModalUi.render(
-			graphics,
-			this.font,
-			panelX,
-			panelY,
-			panelW,
-			panelH,
-			x,
-			y,
-			modalW,
-			modalH,
-			importModalOpenedAtMs,
-			mouseX,
-			mouseY,
-			"Import Template",
-			"Drag and drop your .wtemplate file here"
-		);
-	}
 
 	@Override
 	public void onFilesDrop(List<Path> paths) {

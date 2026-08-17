@@ -16,11 +16,20 @@ import java.util.stream.Collectors;
 
 public class WaypointManager {
 	private final List<Waypoint> waypoints = new ArrayList<>();
+	private final Map<String, Waypoint> waypointsById = new HashMap<>();
 	private final Map<String, ClumpData> clumpsById = new HashMap<>();
 	private final Map<String, GroupData> groupsById = new HashMap<>();
 	private final Map<String, String> groupIdByWaypointId = new HashMap<>();
 	private final Map<String, FolderData> foldersById = new HashMap<>();
 	private final Map<String, String> folderIdByWaypointId = new HashMap<>();
+	private final WaypointContainerOperations containerOperations = new WaypointContainerOperations(
+		this, waypoints, waypointsById, groupsById, groupIdByWaypointId, foldersById, folderIdByWaypointId
+	);
+	private final WaypointContainerVisibility containerVisibility = new WaypointContainerVisibility(this);
+	private final WaypointClumpState clumpState = new WaypointClumpState(this, clumpsById, groupsById, groupIdByWaypointId);
+	private final WaypointManagerCleanup cleanup = new WaypointManagerCleanup(
+		this, waypoints, waypointsById, clumpsById, groupsById, groupIdByWaypointId, foldersById, folderIdByWaypointId
+	);
 	private final Map<String, String> unnamedClumpFallbackNameById = new HashMap<>();
 	private boolean unnamedClumpFallbackDirty = true;
 	public Waypoint createWaypoint(BlockPos position, String name, int color, String iconId, boolean locked, Waypoint.Type type) {
@@ -45,6 +54,7 @@ public class WaypointManager {
 			waypoint.setLabelType(Waypoint.LabelType.TEXT);
 		}
 		waypoints.add(waypoint);
+		waypointsById.put(id, waypoint);
 		if (type == Waypoint.Type.CLUMP) {
 			ClumpData clump = new ClumpData(id);
 			// 0.0.6+: newly created clumps are "open" by default.
@@ -206,33 +216,11 @@ public class WaypointManager {
 	}
 
 	public List<Waypoint> getGroupMembers(String groupId) {
-		GroupData data = groupsById.get(groupId);
-		if (data == null) {
-			return List.of();
-		}
-		List<Waypoint> out = new ArrayList<>();
-		for (String memberId : data.getMemberIds()) {
-			Waypoint wp = getById(memberId);
-			if (wp != null) {
-				out.add(wp);
-			}
-		}
-		return out;
+		return containerOperations.groupMembers(groupId);
 	}
 
 	public List<Waypoint> getFolderMembers(String folderId) {
-		FolderData data = foldersById.get(folderId);
-		if (data == null) {
-			return List.of();
-		}
-		List<Waypoint> out = new ArrayList<>();
-		for (String memberId : data.getMemberIds()) {
-			Waypoint wp = getById(memberId);
-			if (wp != null) {
-				out.add(wp);
-			}
-		}
-		return out;
+		return containerOperations.folderMembers(folderId);
 	}
 
 	public boolean moveWaypointBefore(String movingId, String beforeId) {
@@ -278,31 +266,15 @@ public class WaypointManager {
 	}
 
 	public boolean moveGroupMemberBefore(String groupId, String movingId, String beforeId) {
-		GroupData data = groupsById.get(groupId);
-		if (data == null) {
-			return false;
-		}
-		return data.moveMemberBefore(movingId, beforeId);
+		return containerOperations.moveGroupMemberBefore(groupId, movingId, beforeId);
 	}
 
 	public boolean moveGroupMemberAfter(String groupId, String movingId, String afterId) {
-		GroupData data = groupsById.get(groupId);
-		if (data == null) {
-			return false;
-		}
-		return data.moveMemberAfter(movingId, afterId);
+		return containerOperations.moveGroupMemberAfter(groupId, movingId, afterId);
 	}
 
 	public Waypoint getById(String id) {
-		if (id == null) {
-			return null;
-		}
-		for (Waypoint waypoint : waypoints) {
-			if (id.equals(waypoint.getId())) {
-				return waypoint;
-			}
-		}
-		return null;
+		return id != null ? waypointsById.get(id) : null;
 	}
 
 	public Waypoint getWaypointAt(BlockPos pos) {
@@ -611,208 +583,43 @@ public class WaypointManager {
 	}
 
 	public Waypoint createGroup(String name, List<Waypoint> members) {
-		if (members == null || members.size() < 2) {
-			return null;
-		}
-		List<Waypoint> safeMembers = new ArrayList<>();
-		for (Waypoint member : members) {
-			if (member == null || member.getType() == Waypoint.Type.GROUP) {
-				continue;
-			}
-			safeMembers.add(member);
-		}
-		if (safeMembers.size() < 2) {
-			return null;
-		}
-		String keepFolderId = commonFolderId(safeMembers);
-		BlockPos pos = safeMembers.get(0).getPosition();
-		String safeName = name != null ? name.trim() : "";
-		Waypoint group = createWaypoint(pos, safeName, 0xAAAAAA, "minecraft:grass_block", false, Waypoint.Type.GROUP);
-		group.setLabelType(Waypoint.LabelType.INITIAL);
-		GroupData data = groupsById.get(group.getId());
-		if (data == null) {
-			return group;
-		}
-		for (Waypoint member : safeMembers) {
-			removeWaypointFromGroup(member.getId());
-			removeWaypointFromFolder(member.getId());
-			if (data.addMember(member.getId())) {
-				groupIdByWaypointId.put(member.getId(), group.getId());
-			}
-		}
-		if (keepFolderId != null) {
-			Waypoint folder = getById(keepFolderId);
-			if (folder != null && folder.getType() == Waypoint.Type.FOLDER) {
-				addMemberToFolder(folder, group);
-			}
-		}
-		return group;
+		return containerOperations.createGroup(name, members);
 	}
 
 	public Waypoint createEmptyGroup(String name, BlockPos pos, int rgb) {
-		BlockPos safePos = pos != null ? pos : BlockPos.ZERO;
-		String safeName = name != null ? name.trim() : "";
-		int safeColor = rgb & 0xFFFFFF;
-		Waypoint group = createWaypoint(safePos, safeName, safeColor, "minecraft:grass_block", false, Waypoint.Type.GROUP);
-		group.setLabelType(Waypoint.LabelType.INITIAL);
-		groupsById.computeIfAbsent(group.getId(), GroupData::new);
-		return group;
+		return containerOperations.createEmptyGroup(name, pos, rgb);
 	}
 
 	public boolean addMemberToGroup(Waypoint group, Waypoint member) {
-		if (group == null || member == null || group.getType() != Waypoint.Type.GROUP || member.getType() == Waypoint.Type.GROUP) {
-			return false;
-		}
-		if (member.isDeathWaypoint()) {
-			return false;
-		}
-		GroupData data = groupsById.get(group.getId());
-		if (data == null) {
-			data = new GroupData(group.getId());
-			groupsById.put(group.getId(), data);
-		}
-		removeWaypointFromGroup(member.getId());
-		removeWaypointFromFolder(member.getId());
-		if (!data.addMember(member.getId())) {
-			return false;
-		}
-		groupIdByWaypointId.put(member.getId(), group.getId());
-		return true;
+		return containerOperations.addToGroup(group, member);
 	}
 
 	public void removeWaypointFromGroup(String waypointId) {
-		if (waypointId == null) {
-			return;
-		}
-		String groupId = groupIdByWaypointId.remove(waypointId);
-		if (groupId == null) {
-			return;
-		}
-		String folderId = getFolderIdForWaypoint(groupId);
-		GroupData data = groupsById.get(groupId);
-		if (data != null) {
-			data.removeMember(waypointId);
-			if (folderId != null) {
-				Waypoint member = getById(waypointId);
-				Waypoint folder = getById(folderId);
-				if (member != null && folder != null && folder.getType() == Waypoint.Type.FOLDER) {
-					addMemberToFolder(folder, member);
-				}
-			}
-			if (data.size() <= 0) {
-				Waypoint group = getById(groupId);
-				if (group != null) {
-					removeWaypoint(group);
-				} else {
-					groupsById.remove(groupId);
-				}
-			}
-		}
+		containerOperations.removeFromGroup(waypointId);
 	}
 
 	public void ungroup(Waypoint group) {
-		if (group == null || group.getType() != Waypoint.Type.GROUP) {
-			return;
-		}
-		String folderId = getFolderIdForWaypoint(group.getId());
-		removeWaypointFromFolder(group.getId());
-		GroupData data = groupsById.remove(group.getId());
-		if (data != null) {
-			for (String memberId : data.getMemberIds()) {
-				groupIdByWaypointId.remove(memberId);
-				if (folderId != null) {
-					Waypoint member = getById(memberId);
-					Waypoint folder = getById(folderId);
-					if (member != null && folder != null && folder.getType() == Waypoint.Type.FOLDER) {
-						addMemberToFolder(folder, member);
-					}
-				}
-			}
-		}
-		waypoints.remove(group);
+		containerOperations.ungroup(group);
 	}
 
 	public Waypoint createEmptyFolder(String name, int rgb) {
-		String safeName = name != null ? name.trim() : "";
-		int safeColor = rgb & 0xFFFFFF;
-		Waypoint folder = createWaypoint(BlockPos.ZERO, safeName, safeColor, "minecraft:barrel", false, Waypoint.Type.FOLDER);
-		folder.setLabelType(Waypoint.LabelType.TEXT);
-		foldersById.computeIfAbsent(folder.getId(), FolderData::new);
-		return folder;
+		return containerOperations.createEmptyFolder(name, rgb);
 	}
 
 	public boolean addMemberToFolder(Waypoint folder, Waypoint member) {
-		if (folder == null || member == null || folder.getType() != Waypoint.Type.FOLDER) {
-			return false;
-		}
-		if (member.getType() == Waypoint.Type.FOLDER) {
-			return false;
-		}
-		boolean isDeathsFolder = WaypointsClient.isSystemDeathsFolder(folder);
-		if (isDeathsFolder) {
-			// Deaths is a special system folder; only death waypoints can live there.
-			if (!member.isDeathWaypoint()) {
-				return false;
-			}
-			if (member.getType() == Waypoint.Type.GROUP) {
-				return false;
-			}
-		} else if (WaypointsClient.isSystemHopliteFolder(folder)) {
-			if (!SystemFolderService.isHopliteFolderMemberAllowed(member, waypoint -> waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint))) {
-				return false;
-			}
-		} else if (member.isDeathWaypoint()) {
-			return false;
-		} else if (member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(member)) {
-			return false;
-		}
-		FolderData data = foldersById.get(folder.getId());
-		if (data == null) {
-			data = new FolderData(folder.getId());
-			foldersById.put(folder.getId(), data);
-		}
-		removeWaypointFromFolder(member.getId());
-		if (!data.addMember(member.getId())) {
-			return false;
-		}
-		folderIdByWaypointId.put(member.getId(), folder.getId());
-		return true;
+		return containerOperations.addToFolder(folder, member);
 	}
 
 	public void removeWaypointFromFolder(String waypointId) {
-		if (waypointId == null) {
-			return;
-		}
-		String folderId = folderIdByWaypointId.remove(waypointId);
-		if (folderId == null) {
-			return;
-		}
-		FolderData data = foldersById.get(folderId);
-		if (data != null) {
-			data.removeMember(waypointId);
-		}
+		containerOperations.removeFromFolder(waypointId);
 	}
 
 	public boolean moveFolderMemberBefore(String folderId, String movingId, String beforeId) {
-		if (folderId == null) {
-			return false;
-		}
-		FolderData data = foldersById.get(folderId);
-		if (data == null) {
-			return false;
-		}
-		return data.moveMemberBefore(movingId, beforeId);
+		return containerOperations.moveFolderMemberBefore(folderId, movingId, beforeId);
 	}
 
 	public boolean moveFolderMemberAfter(String folderId, String movingId, String afterId) {
-		if (folderId == null) {
-			return false;
-		}
-		FolderData data = foldersById.get(folderId);
-		if (data == null) {
-			return false;
-		}
-		return data.moveMemberAfter(movingId, afterId);
+		return containerOperations.moveFolderMemberAfter(folderId, movingId, afterId);
 	}
 
 	public Waypoint combineClumps(List<Waypoint> clumps) {
@@ -929,141 +736,31 @@ public class WaypointManager {
 	}
 
 	public ClumpData.Member removeMemberFromClump(String clumpId, BlockPos pos) {
-		if (clumpId == null || pos == null) {
-			return null;
-		}
-		ClumpData data = clumpsById.get(clumpId);
-		if (data == null) {
-			return null;
-		}
-		return data.removeMember(pos);
+		return clumpState.removeMember(clumpId, pos);
 	}
 
 	public boolean isClumpOpen(String clumpId) {
-		Waypoint clump = getById(clumpId);
-		if (clump != null && clump.getType() == Waypoint.Type.CLUMP && clump.isLocked()) {
-			return false;
-		}
-		ClumpData data = clumpsById.get(clumpId);
-		return data != null && data.isOpen();
+		return clumpState.isOpen(clumpId);
 	}
 
 	public void setClumpOpen(String clumpId, boolean open) {
-		Waypoint clump = getById(clumpId);
-		if (clump != null && clump.getType() == Waypoint.Type.CLUMP && clump.isLocked()) {
-			open = false;
-		}
-		ClumpData data = clumpsById.get(clumpId);
-		if (data == null) {
-			return;
-		}
-		data.setOpen(open);
+		clumpState.setOpen(clumpId, open);
 	}
 
 	public boolean unclump(Waypoint clumpWaypoint) {
-		if (clumpWaypoint == null || clumpWaypoint.getType() != Waypoint.Type.CLUMP) {
-			return false;
-		}
-		ClumpData data = clumpsById.get(clumpWaypoint.getId());
-		if (data == null || data.size() == 0) {
-			removeWaypoint(clumpWaypoint);
-			return true;
-		}
-
-		String clumpId = clumpWaypoint.getId();
-		String groupId = getGroupIdForWaypoint(clumpId);
-		int insertIndex = -1;
-		GroupData groupData = groupId != null ? groupsById.get(groupId) : null;
-		if (groupData != null) {
-			insertIndex = groupData.indexOfMember(clumpId);
-		}
-
-		removeWaypoint(clumpWaypoint);
-
-		java.util.ArrayList<String> restoredIds = new java.util.ArrayList<>();
-		for (ClumpData.Member member : data.getMembersByPos().values()) {
-			Waypoint restored = createWaypoint(
-				member.pos(),
-				member.name(),
-				member.color(),
-				member.iconId(),
-				false,
-				Waypoint.Type.NORMAL
-			);
-			if (restored != null) {
-				restored.setBlockModelShape(member.blockModelShape());
-				restoredIds.add(restored.getId());
-			}
-		}
-
-		if (groupId != null && !restoredIds.isEmpty()) {
-			Waypoint group = getById(groupId);
-			GroupData currentGroupData = groupsById.get(groupId);
-			if (group != null && group.getType() == Waypoint.Type.GROUP && currentGroupData != null) {
-				int at = insertIndex >= 0 ? insertIndex : currentGroupData.size();
-				currentGroupData.insertMembersAt(at, restoredIds);
-				for (String id : restoredIds) {
-					groupIdByWaypointId.put(id, groupId);
-				}
-			}
-		}
-		return true;
+		return clumpState.unclump(clumpWaypoint);
 	}
 
 	public void syncClumpMembersAppearance(String clumpId, int color, String iconId) {
-		ClumpData data = clumpsById.get(clumpId);
-		if (data == null) {
-			return;
-		}
-		data.setAllColor(color);
-		if (iconId != null && !iconId.isBlank()) {
-			data.setAllIcon(iconId);
-		}
+		clumpState.syncAppearance(clumpId, color, iconId);
 	}
 
 	public double[] clumpAverage(String clumpId) {
-		double[] out = new double[3];
-		if (!clumpAverageInto(clumpId, out)) {
-			return null;
-		}
-		return out;
+		return clumpState.average(clumpId);
 	}
 
 	public boolean clumpAverageInto(String clumpId, double[] out) {
-		if (out == null || out.length < 3) {
-			return false;
-		}
-		ClumpData data = clumpsById.get(clumpId);
-		if (data == null || data.size() == 0) {
-			return false;
-		}
-		int minX = Integer.MAX_VALUE;
-		int minY = Integer.MAX_VALUE;
-		int minZ = Integer.MAX_VALUE;
-		int maxX = Integer.MIN_VALUE;
-		int maxY = Integer.MIN_VALUE;
-		int maxZ = Integer.MIN_VALUE;
-
-		for (ClumpData.Member member : data.getMembersByPos().values()) {
-			BlockPos pos = member.pos();
-			minX = Math.min(minX, pos.getX());
-			minY = Math.min(minY, pos.getY());
-			minZ = Math.min(minZ, pos.getZ());
-			maxX = Math.max(maxX, pos.getX());
-			maxY = Math.max(maxY, pos.getY());
-			maxZ = Math.max(maxZ, pos.getZ());
-		}
-
-		if (minX == Integer.MAX_VALUE) {
-			return false;
-		}
-
-		double centerX = (minX + maxX) / 2.0;
-		double centerZ = (minZ + maxZ) / 2.0;
-		out[0] = centerX;
-		out[1] = maxY;
-		out[2] = centerZ;
-		return true;
+		return clumpState.averageInto(clumpId, out);
 	}
 
 	private List<BlockPos> collectConnectedNormalPositions(BlockPos startPos) {
@@ -1125,155 +822,19 @@ public class WaypointManager {
 	}
 
 	public void removeWaypoint(Waypoint waypoint) {
-		if (waypoint == null) {
-			return;
-		}
-		if (waypoint.getType() == Waypoint.Type.FOLDER) {
-			FolderData folder = foldersById.remove(waypoint.getId());
-			if (folder != null) {
-				for (String memberId : folder.getMemberIds()) {
-					folderIdByWaypointId.remove(memberId);
-				}
-			}
-		} else {
-			removeWaypointFromFolder(waypoint.getId());
-		}
-		if (waypoint.getType() == Waypoint.Type.GROUP) {
-			GroupData group = groupsById.remove(waypoint.getId());
-			if (group != null) {
-				for (String memberId : group.getMemberIds()) {
-					groupIdByWaypointId.remove(memberId);
-				}
-			}
-		} else {
-			removeWaypointFromGroup(waypoint.getId());
-		}
-		waypoints.remove(waypoint);
-		if (waypoint.getType() == Waypoint.Type.CLUMP) {
-			clumpsById.remove(waypoint.getId());
-			unnamedClumpFallbackDirty = true;
-		}
+		cleanup.remove(waypoint);
 	}
 
 	public void clearAll() {
-		waypoints.clear();
-		clumpsById.clear();
-		groupsById.clear();
-		groupIdByWaypointId.clear();
-		foldersById.clear();
-		folderIdByWaypointId.clear();
-		unnamedClumpFallbackDirty = true;
+		cleanup.clearAll();
 	}
 
 	public void clearUnlocked() {
-		java.util.Set<String> keepIds = collectLockedWaypointIdsIncludingContainerContents();
-
-		java.util.List<Waypoint> toRemove = new java.util.ArrayList<>();
-		for (Waypoint waypoint : waypoints) {
-			if (waypoint == null) {
-				continue;
-			}
-			if (waypoint.getType() == Waypoint.Type.FOLDER) {
-				continue;
-			}
-			if (!keepIds.contains(waypoint.getId())) {
-				toRemove.add(waypoint);
-			}
-		}
-		for (Waypoint waypoint : toRemove) {
-			removeWaypoint(waypoint);
-		}
+		cleanup.clearUnlocked(null);
 	}
 
 	public void clearUnlockedInTag(String tagId) {
-		java.util.Set<String> protectedIds = collectLockedWaypointIdsIncludingContainerContents();
-
-		java.util.List<Waypoint> toRemove = new java.util.ArrayList<>();
-		for (Waypoint waypoint : waypoints) {
-			if (waypoint == null) {
-				continue;
-			}
-			if (waypoint.isLocked()) {
-				continue;
-			}
-			if (waypoint.getType() == Waypoint.Type.FOLDER) {
-				continue;
-			}
-			if (protectedIds.contains(waypoint.getId())) {
-				continue;
-			}
-			if (!matchesClearTagFilter(waypoint, tagId)) {
-				continue;
-			}
-			toRemove.add(waypoint);
-		}
-		for (Waypoint waypoint : toRemove) {
-			removeWaypoint(waypoint);
-		}
-	}
-
-	private java.util.Set<String> collectLockedWaypointIdsIncludingContainerContents() {
-		java.util.Set<String> protectedIds = new java.util.HashSet<>();
-		for (Waypoint waypoint : waypoints) {
-			if (waypoint != null && waypoint.isLocked()) {
-				protectedIds.add(waypoint.getId());
-			}
-		}
-
-		boolean changed;
-		do {
-			changed = false;
-			java.util.List<String> snapshot = new java.util.ArrayList<>(protectedIds);
-			for (String id : snapshot) {
-				if (id == null) {
-					continue;
-				}
-				Waypoint waypoint = getById(id);
-				if (waypoint == null) {
-					continue;
-				}
-				if (waypoint.getType() == Waypoint.Type.GROUP) {
-					changed |= addGroupMemberIdsToProtectedSet(id, protectedIds);
-				} else if (waypoint.getType() == Waypoint.Type.FOLDER) {
-					changed |= addFolderMemberIdsToProtectedSet(id, protectedIds);
-				}
-			}
-		} while (changed);
-
-		return protectedIds;
-	}
-
-	private boolean addGroupMemberIdsToProtectedSet(String groupId, java.util.Set<String> protectedIds) {
-		GroupData group = groupsById.get(groupId);
-		if (group == null) {
-			return false;
-		}
-		boolean changed = false;
-		for (String memberId : group.getMemberIds()) {
-			if (memberId != null && protectedIds.add(memberId)) {
-				changed = true;
-			}
-		}
-		return changed;
-	}
-
-	private boolean addFolderMemberIdsToProtectedSet(String folderId, java.util.Set<String> protectedIds) {
-		FolderData folder = foldersById.get(folderId);
-		if (folder == null) {
-			return false;
-		}
-		boolean changed = false;
-		for (String memberId : folder.getMemberIds()) {
-			if (memberId != null && protectedIds.add(memberId)) {
-				changed = true;
-			}
-		}
-		return changed;
-	}
-
-	private boolean matchesClearTagFilter(Waypoint waypoint, String tagId) {
-		// Tags removed: keep behavior as "no filter" (always matches).
-		return tagId == null || tagId.isBlank();
+		cleanup.clearUnlocked(tagId);
 	}
 
 	public List<Waypoint> searchByName(String query) {
@@ -1296,6 +857,7 @@ public class WaypointManager {
 
 	public void replaceAll(List<Waypoint> newWaypoints, Map<String, ClumpData> newClumpsById, Map<String, GroupData> newGroupsById, Map<String, FolderData> newFoldersById) {
 		waypoints.clear();
+		waypointsById.clear();
 		clumpsById.clear();
 		groupsById.clear();
 		groupIdByWaypointId.clear();
@@ -1303,6 +865,11 @@ public class WaypointManager {
 		folderIdByWaypointId.clear();
 		if (newWaypoints != null) {
 			waypoints.addAll(newWaypoints);
+			for (Waypoint waypoint : newWaypoints) {
+				if (waypoint != null && waypoint.getId() != null) {
+					waypointsById.putIfAbsent(waypoint.getId(), waypoint);
+				}
+			}
 		}
 		if (newClumpsById != null) {
 			clumpsById.putAll(newClumpsById);
@@ -1390,101 +957,20 @@ public class WaypointManager {
 		return WaypointSettingsResolver.resolve(waypoint, defaults);
 	}
 
-	private static boolean isHiddenByFlag(Waypoint waypoint) {
-		if (waypoint == null) {
-			return false;
-		}
-		return waypoint.isHidden();
-	}
-
 	public boolean isHiddenIncludingGroup(Waypoint waypoint) {
-		return isHiddenIncludingGroup(waypoint, null);
-	}
-
-	private static boolean isContainerInScope(WaypointMenuNavigation.State nav, WaypointMenuNavigation.ScopeType type, String id) {
-		if (nav == null || id == null) {
-			return false;
-		}
-		for (WaypointMenuNavigation.Entry entry : nav.stack()) {
-			if (entry != null && entry.type() == type && id.equals(entry.id())) {
-				return true;
-			}
-		}
-		return false;
+		return containerVisibility.isHidden(waypoint, null);
 	}
 
 	public boolean isHiddenIncludingGroup(Waypoint waypoint, WaypointMenuNavigation.State nav) {
-		if (waypoint == null) {
-			return false;
-		}
-		if (isHiddenByFlag(waypoint)) {
-			if (waypoint.getType() == Waypoint.Type.GROUP
-				&& isContainerInScope(nav, WaypointMenuNavigation.ScopeType.GROUP, waypoint.getId())) {
-				return false;
-			}
-			return true;
-		}
-		String groupId = getGroupIdForWaypoint(waypoint.getId());
-		if (groupId != null) {
-			Waypoint group = getById(groupId);
-			if (isHiddenByFlag(group) && !isContainerInScope(nav, WaypointMenuNavigation.ScopeType.GROUP, groupId)) {
-				return true;
-			}
-			String folderId = getFolderIdForWaypoint(groupId);
-			if (isHiddenByFlag(getById(folderId)) && !isContainerInScope(nav, WaypointMenuNavigation.ScopeType.FOLDER, folderId)) {
-				return true;
-			}
-			return false;
-		}
-		String folderId = getFolderIdForWaypoint(waypoint.getId());
-		return isHiddenByFlag(getById(folderId)) && !isContainerInScope(nav, WaypointMenuNavigation.ScopeType.FOLDER, folderId);
+		return containerVisibility.isHidden(waypoint, nav);
 	}
 
 	public boolean isLockedIncludingContainers(Waypoint waypoint) {
-		if (waypoint == null) {
-			return false;
-		}
-		if (waypoint.isLocked()) {
-			return true;
-		}
-		String groupId = getGroupIdForWaypoint(waypoint.getId());
-		if (groupId != null) {
-			Waypoint group = getById(groupId);
-			if (group != null && group.isLocked()) {
-				return true;
-			}
-			String folderId = getFolderIdForWaypoint(groupId);
-			Waypoint folder = folderId != null ? getById(folderId) : null;
-			return folder != null && folder.isLocked();
-		}
-		String folderId = getFolderIdForWaypoint(waypoint.getId());
-		Waypoint folder = folderId != null ? getById(folderId) : null;
-		return folder != null && folder.isLocked();
+		return containerVisibility.isLocked(waypoint);
 	}
 
 	public Waypoint lockedContainerFor(Waypoint waypoint) {
-		if (waypoint == null) {
-			return null;
-		}
-		if (waypoint.isLocked()) {
-			return waypoint;
-		}
-		String groupId = getGroupIdForWaypoint(waypoint.getId());
-		if (groupId != null) {
-			Waypoint group = getById(groupId);
-			if (group != null && group.isLocked()) {
-				return group;
-			}
-			String folderId = getFolderIdForWaypoint(groupId);
-			Waypoint folder = folderId != null ? getById(folderId) : null;
-			if (folder != null && folder.isLocked()) {
-				return folder;
-			}
-			return null;
-		}
-		String folderId = getFolderIdForWaypoint(waypoint.getId());
-		Waypoint folder = folderId != null ? getById(folderId) : null;
-		return folder != null && folder.isLocked() ? folder : null;
+		return containerVisibility.lockedContainer(waypoint);
 	}
 
 }

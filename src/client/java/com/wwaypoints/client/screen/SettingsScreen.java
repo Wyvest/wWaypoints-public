@@ -2,26 +2,14 @@ package com.wwaypoints.client.screen;
 
 import com.google.gson.Gson;
 import com.wwaypoints.WaypointsClient;
-import com.wwaypoints.client.ColorUtil;
-import com.wwaypoints.client.HsvPickerMath;
 import com.wwaypoints.client.Waypoint;
-import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
-import com.wwaypoints.client.label.compose.DistanceElement;
-import com.wwaypoints.client.label.compose.ElementStyle;
-import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
-import com.wwaypoints.client.label.compose.LabelCompositions;
-import com.wwaypoints.client.label.compose.ShapeElement;
-import com.wwaypoints.client.label.compose.TextElement;
-import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
-import com.wwaypoints.render.LabelCompositionRenderer;
-import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,12 +22,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.Map.Entry;
-import java.util.function.DoubleConsumer;
-import java.util.function.DoubleSupplier;
-import java.util.function.IntConsumer;
-import java.util.function.IntFunction;
-import java.util.function.IntSupplier;
-import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.input.KeyEvent;
@@ -56,16 +38,14 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.util.Mth;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.renderer.RenderPipelines;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 // InputConstants.Key (InputConstants.Key is nested)
 // InputConstants.Type (InputConstants.Type is nested)
 import org.lwjgl.glfw.GLFW;
 
 @Environment(EnvType.CLIENT)
-public class SettingsScreen extends Screen implements PresetLibraryScreen.PresetLibraryParent {
+public class SettingsScreen extends SettingsScreenComposerFacade implements PresetLibraryScreen.PresetLibraryParent {
    static final Gson COMPOSER_UNDO_GSON = new Gson();
    private static final int COMPOSER_UNDO_LIMIT = 80;
    static final float COMPOSER_ELEMENT_SCALE_MAX = 2.0F;
@@ -116,10 +96,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    static final Identifier EXPAND_ICON_WINDOWED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_windowed.png");
    static final Identifier EXPAND_ICON_MAXIMIZED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_maximized.png");
    static final Identifier CLOSE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/close.png");
-   private static final Identifier LAYER_TEXT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_text.png");
-   private static final Identifier LAYER_DISTANCE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_distance.png");
-   private static final Identifier LAYER_PINPOINT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_icon.png");
-   private static final Identifier LAYER_SHAPE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_shape.png");
+   static final Identifier LAYER_TEXT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_text.png");
+   static final Identifier LAYER_DISTANCE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_distance.png");
+   static final Identifier LAYER_PINPOINT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_icon.png");
+   static final Identifier LAYER_SHAPE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_shape.png");
    static final Identifier LAYER_BLOCK_RENDER_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/block_render.png");
    static final Identifier APPLY_TO_ALL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/apply_to_all.png");
    static final Identifier ROTATE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/rotate.png");
@@ -193,7 +173,7 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    String templatesEditingName, templatesLastNameClick;
    long templatesLastNameClickMs, templatesImportModalOpenedAtMs;
    boolean templatesImportModalOpen;
-   private static final int[] STYLIST_PREVIEW_DISTANCES = new int[]{10, 50, 200, 1000, 10000, 100000};
+   static final int[] STYLIST_PREVIEW_DISTANCES = new int[]{10, 50, 200, 1000, 10000, 100000};
    final Waypoint stylistPreviewWaypoint = new Waypoint(
       "stylist_preview", BlockPos.ZERO, "wWaypoint", 16777215, "minecraft:grass_block", false, Waypoint.Type.NORMAL
    );
@@ -202,10 +182,10 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    float stylistPreviewV = 1.0F;
    boolean stylistPreviewColorDirty;
    long stylistLastPreviewColorChangeAtMs;
-   private int stylistLeftX;
-   private int stylistLeftY;
-   private int stylistLeftW;
-   private int stylistLeftH;
+   int stylistLeftX;
+   int stylistLeftY;
+   int stylistLeftW;
+   int stylistLeftH;
    private int stylistRightX;
    private int stylistRightY;
    private int stylistRightW;
@@ -228,8 +208,8 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    int stylistLeftScrollTop;
    int stylistLeftScrollBottom;
    int stylistLeftScrollContentBottom;
-   private int stylistHsvSquareBaseY;
-   private int stylistHsvHueBaseY;
+   int stylistHsvSquareBaseY;
+   int stylistHsvHueBaseY;
    final List<AbstractWidget> stylistLeftScrollWidgets = new ArrayList<>();
    final Map<AbstractWidget, Integer> stylistLeftScrollBaseYByWidget = new IdentityHashMap<>();
    final Map<AbstractWidget, Boolean> stylistLeftScrollDesiredVisible = new IdentityHashMap<>();
@@ -409,41 +389,15 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    public static SettingsScreen labelPresetStylist(Screen parent, String presetId) {
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (cfg != null && presetId != null && !presetId.isBlank()) {
-         cfg.activeLabelPresetId = presetId;
-         WaypointsClient.saveConfig();
-      }
-      SettingsScreen screen = new SettingsScreen(parent);
-      screen.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-      screen.lastPage = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-      screen.forceComposerStylist = true;
-      screen.stylistOpenAnimStartMs = System.currentTimeMillis();
-      return screen;
+      return SettingsScreenLifecycle.labelPresetStylist(parent, presetId);
    }
 
    public static SettingsScreen waypointLabelStylist(Screen parent, Waypoint waypoint, Runnable onSave) {
-      SettingsScreen screen = new SettingsScreen(parent);
-      screen.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-      screen.lastPage = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-      screen.detachedStylistWaypoint = waypoint;
-      screen.detachedStylistOnSave = onSave;
-      screen.stylistOpenAnimStartMs = System.currentTimeMillis();
-      return screen;
+      return SettingsScreenLifecycle.waypointLabelStylist(parent, waypoint, onSave);
    }
 
    public static SettingsScreen specialLabelStylist(Screen parent, HopliteAppearanceScreen.Kind kind) {
-      SettingsScreen screen = new SettingsScreen(parent);
-      screen.page = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-      screen.lastPage = SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
-      screen.specialStylistKind = kind != null ? kind : HopliteAppearanceScreen.Kind.SUPPLY_DROP;
-      screen.detachedStylistWaypoint = SettingsSpecialAppearanceModel.createPreviewWaypoint(
-         screen.specialStylistKind,
-         SettingsSpecialAppearanceModel.appearance(screen.specialStylistKind, WaypointsClient.getConfig())
-      );
-      screen.detachedStylistOnSave = screen::persistSpecialStylistWaypoint;
-      screen.stylistOpenAnimStartMs = System.currentTimeMillis();
-      return screen;
+      return SettingsScreenLifecycle.specialLabelStylist(parent, kind);
    }
 
    boolean detachedStylistActive() {
@@ -483,29 +437,28 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       SettingsDetachedStylistState.persistSpecialStylistWaypoint(this);
    }
 
+   void persistSpecialStylistWaypointFromLifecycle() {
+      persistSpecialStylistWaypoint();
+   }
+
+   void reinitializeFromLifecycle() {
+      this.init();
+   }
+
    boolean detachedWaypointSupportsDeleteOnArrival() {
       return SettingsDetachedStylistState.supportsDeleteOnArrival(this);
    }
 
-   private boolean detachedWaypointDeleteOnArrival() {
+   boolean detachedWaypointDeleteOnArrival() {
       return SettingsDetachedStylistState.deleteOnArrival(this);
    }
 
-   private void setDetachedWaypointDeleteOnArrival(boolean enabled) {
+   void setDetachedWaypointDeleteOnArrival(boolean enabled) {
       SettingsDetachedStylistState.setDeleteOnArrival(this, enabled);
    }
 
    SettingsScreen reopenCurrentPage() {
-      SettingsScreen screen = new SettingsScreen(parent);
-      screen.page = this.page;
-      screen.lastPage = this.lastPage;
-      screen.importSubTab = this.importSubTab;
-      screen.windowedMode = this.windowedMode;
-      screen.forceComposerStylist = this.forceComposerStylist;
-      screen.detachedStylistWaypoint = this.detachedStylistWaypoint;
-      screen.detachedStylistOnSave = this.detachedStylistOnSave;
-      screen.specialStylistKind = this.specialStylistKind;
-      return screen;
+      return SettingsScreenLifecycle.reopen(this);
    }
 
    protected void init() {
@@ -589,52 +542,11 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
    }
 
    void closeScreen() {
-      SettingsSearchInteractionCoordinator.resetPointerCursor(this);
-      ModConfig cfg = WaypointsClient.getConfig();
-      if (this.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
-         && !SettingsPageRouter.showingEmbeddedPresetLibrary(this)
-         && cfg != null
-         && cfg.defaultLabelComposition != null
-         && cfg.labelStylistCenterWhenDone) {
-         if (SettingsComposerTransformModel.centerCompositionBounds(
-            cfg.defaultLabelComposition,
-            () -> this.composerLayout(cfg, cfg.defaultLabelComposition),
-            true,
-            true,
-            () -> SettingsComposerCanvasViewport.computeElementRects(this, cfg, cfg.defaultLabelComposition)
-         )) {
-            SettingsComposerChangeCoordinator.save(this, cfg, cfg.defaultLabelComposition);
-         }
-      }
-      if (this.detachedStylistActive()) {
-         SettingsStylistPreviewColorController.maybeSavePreviewColor(this, true);
-         this.restoreDetachedStylistConfig();
-         this.detachedStylistWaypoint = null;
-      }
-      if (this.minecraft != null) {
-         this.minecraft.setScreen(this.parent);
-         if (this.parent == null) {
-            WaypointsClient.scheduleWaylandCursorRegrab(this.minecraft);
-         }
-      }
+      SettingsScreenLifecycle.close(this);
    }
 
    void toggleWindowedMode() {
-      this.animFromLeft = this.frameLeft;
-      this.animFromTop = this.frameTop;
-      this.animFromRight = this.frameRight;
-      this.animFromBottom = this.frameBottom;
-      windowedMode = !windowedMode;
-      this.modeAnimActive = true;
-      this.init();
-      this.modeAnimStartMs = System.currentTimeMillis();
-      // Snap the pill indicators onto the new layout so they do not run their
-      // own independent tween concurrently with the frame resize animation.
-      // They will be positioned again by the render pass for whichever row is
-      // active in the new layout.
-      this.sidebarIndicator.reset();
-      this.primaryTabIndicator.reset();
-      this.secondaryTabIndicator.reset();
+      SettingsScreenLifecycle.toggleWindowedMode(this);
    }
 
    void resetCurrentPageToDefaults() {
@@ -935,524 +847,6 @@ public class SettingsScreen extends Screen implements PresetLibraryScreen.Preset
       this.init();
    }
 
-   void buildLabelComposerPage(int startY, int rowH, int rowGap) {
-      SettingsComposerPanelBuilder.buildLabelComposerPage(this, startY, rowH, rowGap);
-   }
-
-   int composerAddDetachedWaypointNameControl(int y, int rowH, int rowGap) {
-      return SettingsComposerDetachedControls.addWaypointName(
-         this.font,
-         y,
-         rowH,
-         rowGap,
-         this.specialStylistActive(),
-         this.specialStylistKind,
-         this::detachedWaypointName,
-         this::setDetachedWaypointName,
-         this::composerAddControlRow
-      );
-   }
-
-   int composerAddSelectedElementControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, Object selected) {
-      return SettingsComposerSelectionControls.addSelectedElementControls(this, y, rowH, rowGap, cfg, comp, selected);
-   }
-
-   int composerAddDetachedDeleteOnArrivalControl(int y, int rowH, int rowGap) {
-      return SettingsComposerDetachedControls.addDeleteOnArrival(
-         y,
-         rowH,
-         rowGap,
-         this::composerAddSectionHeader,
-         this::composerAddControlRow,
-         this::detachedWaypointDeleteOnArrival,
-         this::setDetachedWaypointDeleteOnArrival
-      );
-   }
-
-   void composerAddPresetResetControls(ModConfig cfg, LabelComposition comp, int rowH) {
-      SettingsComposerPresetActions.addPresetResetControls(this, cfg, comp, rowH);
-   }
-
-   int composerAddMultiSelectionControls(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp) {
-      return SettingsComposerSelectionControls.addMultiSelectionControls(this, y, rowH, rowGap, cfg, comp);
-   }
-
-   void composerResetElement(LabelComposition comp, String kind) {
-      SettingsComposerElementActions.resetElement(this, comp, kind);
-   }
-
-   boolean composerResetElementFromPresetOrigin(LabelComposition comp, String kind) {
-      return SettingsComposerElementActions.resetElementFromPresetOrigin(this, comp, kind);
-   }
-
-   void buildLabelComposerSearchIndex() {
-      this.currentSectionHeader = "Labels";
-      SettingsSearchIndex.addLabelComposerEntries(this::recordSearchEntry);
-   }
-
-   String composerDisclosureKey(String kind, String property) {
-      return SettingsComposerPropsCoordinator.disclosureKey(kind, property);
-   }
-
-   float composerDisclosureProgress(String key, boolean expanded) {
-      return SettingsComposerPropsCoordinator.disclosureProgress(this, key, expanded);
-   }
-
-   void composerStartDisclosureAnimation(String key, boolean expanded) {
-      SettingsComposerPropsCoordinator.startDisclosureAnimation(this, key, expanded);
-   }
-
-   boolean updateComposerDisclosureAnimations() {
-      return SettingsComposerPropsCoordinator.updateDisclosureAnimations(this);
-   }
-
-   void composerBeginDisclosureGroup(String key) {
-      SettingsComposerPropsCoordinator.beginDisclosureGroup(this, key);
-   }
-
-   int composerEndDisclosureGroup(String key, int startY, int fullY, boolean expanded) {
-      return SettingsComposerPropsCoordinator.endDisclosureGroup(this, key, startY, fullY, expanded);
-   }
-
-   int composerAddControlRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
-      return SettingsComposerPropsLayout.addControlRow(
-         y,
-         rowH,
-         rowGap,
-         label,
-         description,
-         control,
-         this.composerPropsPanelX,
-         this.composerPropsPanelW,
-         (rowY, labelText, rowDescription, rowX, rowW, rowHeight) -> SettingsComposerPropsCoordinator.addRowText(this, rowY, labelText, rowDescription, rowX, rowW, rowHeight),
-         this::addRenderableWidget,
-         widget -> SettingsComposerPropsCoordinator.registerScrollWidget(this, widget)
-      );
-   }
-
-   int composerAddLeadControlRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
-      return this.composerAddControlRow(y, rowH, rowGap, label, description, control);
-   }
-
-   void composerSetRect(int[] rect, int x, int y, int w, int h) {
-      SettingsComposerHitModel.setRect(rect, x, y, w, h);
-   }
-
-   boolean composerPreviewColorHit(double mouseX, double mouseY) {
-      return SettingsComposerHitModel.previewColorHit(
-         mouseX,
-         mouseY,
-         this.composerPreviewColorSwatchRect,
-         this.composerPreviewColorHexRect,
-         this.composerPreviewColorOverlayRect
-      );
-   }
-
-   void composerOpenPreviewColorPicker() {
-      this.composerPreviewColorPickerOpen = true;
-      this.composerColorPreviewAnimExpanding = true;
-      this.composerColorPreviewAnimMs = System.currentTimeMillis();
-      this.init();
-   }
-
-   void composerClosePreviewColorPicker() {
-      this.composerPreviewColorPickerOpen = false;
-      this.composerColorPreviewAnimExpanding = false;
-      this.composerColorPreviewAnimMs = System.currentTimeMillis();
-      this.init();
-   }
-
-   Font composerFont() {
-      return this.font;
-   }
-
-   void composerAddRenderableWidget(AbstractWidget widget) {
-      this.addRenderableWidget(widget);
-   }
-
-   void focusSettingsWidget(AbstractWidget widget) {
-      this.setFocused(widget);
-   }
-
-   GuiEventListener focusedWidget() {
-      return this.getFocused();
-   }
-
-   void openSettingsScreen(Screen screen) {
-      if (this.minecraft != null) {
-         this.minecraft.setScreen(screen);
-      }
-   }
-
-   String composerDefaultTextFieldValue(ModConfig cfg) {
-      return SettingsComposerElementActions.defaultTextFieldValue(this, cfg);
-   }
-
-   int composerAddDisabledLayerNotice(int y, int rowH, int rowGap, ModConfig cfg, LabelComposition comp, String kind) {
-      return SettingsComposerDisabledLayerControls.add(
-         y,
-         rowH,
-         rowGap,
-         this.composerPropsPanelX,
-         this.composerPropsPanelW,
-         this.composerKindLabel(kind),
-         () -> {
-            this.composerSetVisible(comp, kind, true);
-            SettingsComposerChangeCoordinator.save(this, cfg, comp);
-            this.init();
-         },
-         this::addRenderableWidget,
-         widget -> SettingsComposerPropsCoordinator.registerScrollWidget(this, widget)
-      );
-   }
-
-   int composerAddSectionHeader(int y, String title) {
-      return SettingsComposerPropsLayout.addSectionHeader(
-         y,
-         this.composerPropsPanelX,
-         this.composerPropsPanelW,
-         this::addRenderableWidget,
-         widget -> SettingsComposerPropsCoordinator.registerScrollWidget(this, widget)
-      );
-   }
-
-   void updateComposerPropsScrollPositions() {
-      SettingsComposerPropsCoordinator.updateScrollPositions(this);
-   }
-
-   void composerEnsureSelection(LabelComposition comp) {
-      SettingsComposerElementActions.ensureSelection(this, comp);
-   }
-
-   void composerToggleVisibilityPreserveY(ModConfig cfg, LabelComposition comp, String kind) {
-      SettingsComposerElementActions.toggleVisibilityPreserveY(this, cfg, comp, kind);
-   }
-
-   void composerEnsureAllElements(ModConfig cfg) {
-      SettingsComposerElementActions.ensureAllElements(this, cfg);
-   }
-
-   List<String> composerKinds(LabelComposition comp) {
-      return SettingsComposerSelectionModel.kinds(comp);
-   }
-
-   Object composerElementForKind(LabelComposition comp, String kind) {
-      return comp != null ? comp.elementForKind(kind) : null;
-   }
-
-   String composerKindLabel(String kind) {
-      return SettingsComposerSelectionModel.label(kind);
-   }
-
-   boolean composerIsVisible(LabelComposition comp, String kind) {
-      return SettingsComposerElementModel.visible(this.composerElementForKind(comp, kind));
-   }
-
-   void composerSetVisible(LabelComposition comp, String kind, boolean visible) {
-      SettingsComposerElementActions.setVisible(this, comp, kind, visible);
-   }
-
-   void composerNormalizeEnabledElementPosition(LabelComposition comp, Object element, boolean force) {
-      SettingsComposerElementActions.normalizeEnabledElementPosition(this, comp, element, force);
-   }
-
-   float composerElementScale(Object element) {
-      return SettingsComposerElementModel.scale(element);
-   }
-
-   float composerElementScaleY(Object element) {
-      return SettingsComposerElementModel.scaleY(element);
-   }
-
-   void composerSetElementScale(Object element, float scale) {
-      SettingsComposerElementModel.setScale(element, scale, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
-   }
-
-   void composerSetShapeScale(ShapeElement shape, float sx, float sy) {
-      SettingsComposerElementModel.setShapeScale(shape, sx, sy, COMPOSER_ELEMENT_SCALE_MIN, COMPOSER_ELEMENT_SCALE_MAX);
-   }
-
-   float composerOffsetX(Object element) {
-      return SettingsComposerElementModel.offsetX(element);
-   }
-
-   float composerOffsetY(Object element) {
-      return SettingsComposerElementModel.offsetY(element);
-   }
-
-   void composerSetOffsets(Object element, float x, float y) {
-      SettingsComposerElementModel.setOffsets(element, x, y);
-   }
-
-   ElementStyle composerStyle(Object element) {
-      return SettingsComposerElementModel.style(element);
-   }
-
-   boolean composerHasPreviewColorUsers(LabelComposition comp) {
-      return SettingsComposerElementModel.hasPreviewColorUsers(comp);
-   }
-
-   void composerRemoveElement(ModConfig cfg, String kind) {
-      SettingsComposerElementActions.removeElement(this, cfg, kind);
-   }
-
-   void composerMoveLayer(ModConfig cfg, String kind, int delta) {
-      SettingsComposerLayerActions.moveLayer(this, cfg, kind, delta);
-   }
-
-   boolean composerMoveLayerToIndexNoSave(ModConfig cfg, String kind, int targetIdx) {
-      return SettingsComposerLayerActions.moveLayerToIndexNoSave(this, cfg, kind, targetIdx);
-   }
-
-   void composerSelectClear() {
-      SettingsComposerSelectionModel.SelectedKind selectedKind = new SettingsComposerSelectionModel.SelectedKind(this.composerSelectedKind);
-      SettingsComposerSelectionModel.clear(this.composerSelection, selectedKind);
-      this.composerSelectedKind = selectedKind.value;
-   }
-
-   void composerSelectSingle(String kind) {
-      SettingsComposerSelectionModel.SelectedKind selectedKind = new SettingsComposerSelectionModel.SelectedKind(this.composerSelectedKind);
-      SettingsComposerSelectionModel.single(this.composerSelection, selectedKind, kind);
-      this.composerSelectedKind = selectedKind.value;
-   }
-
-   void composerSelectToggle(String kind) {
-      SettingsComposerSelectionModel.SelectedKind selectedKind = new SettingsComposerSelectionModel.SelectedKind(this.composerSelectedKind);
-      SettingsComposerSelectionModel.toggle(this.composerSelection, selectedKind, kind);
-      this.composerSelectedKind = selectedKind.value;
-   }
-
-   boolean composerSelectionContains(String kind) {
-      return SettingsComposerSelectionModel.contains(this.composerSelection, kind);
-   }
-
-   int composerSelectionSize() {
-      return this.composerSelection.size();
-   }
-
-   String composerSelectionPrimary() {
-      return SettingsComposerSelectionModel.primary(this.composerSelection);
-   }
-
-   int[] composerSelectionBounds() {
-      return SettingsComposerSelectionModel.bounds(this.composerSelectionBoundsF());
-   }
-
-   float[] composerSelectionBoundsF() {
-      return SettingsComposerSelectionModel.boundsF(
-         this.composerSelection,
-         this.composerElScreenXF,
-         this.composerElScreenYF,
-         this.composerElScreenWF,
-         this.composerElScreenHF
-      );
-   }
-
-   boolean composerHitGroupHandle(double mouseX, double mouseY) {
-      return SettingsComposerTransformModel.hitGroupHandle(this, mouseX, mouseY);
-   }
-
-   void composerBeginGroupDrag(LabelComposition comp, double mouseX, double mouseY) {
-      SettingsComposerTransformModel.beginGroupDrag(this, comp, mouseX, mouseY);
-   }
-
-   void composerBeginGroupResize(ModConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
-      SettingsComposerTransformModel.beginGroupResize(this, cfg, comp, mouseX, mouseY);
-   }
-
-   int[] composerCanvasInnerRect() {
-      return SettingsComposerCanvasViewport.innerRect(this);
-   }
-
-   int composerGutterPx() {
-      return SettingsComposerCanvasViewport.gutterPx(this);
-   }
-
-   float[] composerClampGroupDelta(ModConfig cfg, LabelComposition comp, float[] startOffX, float[] startOffY, float dxWorld, float dyWorld) {
-      return SettingsComposerCanvasViewport.clampGroupDelta(this, startOffX, startOffY, dxWorld, dyWorld);
-   }
-
-   void composerClampElementOffsets(ModConfig cfg, LabelComposition comp, String kind) {
-      SettingsComposerCanvasViewport.clampElementOffsets(this, cfg, comp, kind);
-   }
-
-   boolean composerCanvasInnerContains(double mouseX, double mouseY) {
-      return SettingsComposerCanvasViewport.innerContains(this, mouseX, mouseY);
-   }
-
-   int composerHandleDraw() {
-      return SettingsComposerCanvasViewport.handleDraw(this);
-   }
-
-   int composerHandleHit() {
-      return SettingsComposerCanvasViewport.handleHit(this);
-   }
-
-   float composerSnapThreshold() {
-      return SettingsComposerCanvasViewport.snapThreshold(this);
-   }
-
-   int composerCheckerTileSize(int w, int h) {
-      return SettingsComposerCanvasViewport.checkerTileSize(w, h);
-   }
-
-   String composerHitElement(double mouseX, double mouseY, LabelComposition comp) {
-      return SettingsComposerHitModel.hitElement(
-         mouseX,
-         mouseY,
-         comp,
-         this.composerKinds(comp),
-         this.composerElScreenXF,
-         this.composerElScreenYF,
-         this.composerElScreenWF,
-         this.composerElScreenHF
-      );
-   }
-
-   /**
-    * Returns the handle index 0..7 (TL, T, TR, R, BR, B, BL, L) that contains the cursor,
-    * or -1 if none.
-    */
-   int composerHitSelectedHandleIndex(double mouseX, double mouseY) {
-      if (this.composerSelectedKind == null || this.composerSelectedKind.isBlank()) return -1;
-      int idx = this.composerKindIndex(this.composerSelectedKind);
-      if (idx < 0 || this.composerElScreenW[idx] <= 0 || this.composerElScreenH[idx] <= 0) return -1;
-      int[] c = SettingsComposerCanvasViewport.handleCenters(
-         this, this.composerElScreenX[idx], this.composerElScreenY[idx], this.composerElScreenW[idx], this.composerElScreenH[idx]
-      );
-      return SettingsComposerHitModel.hitHandleIndex(mouseX, mouseY, c, this.composerHandleHit(), null);
-   }
-
-   void composerUpdateDrag(ModConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
-      SettingsComposerTransformModel.updateDrag(this, cfg, comp, mouseX, mouseY);
-   }
-
-   void composerApplySelectionScaleFromSnapshot(
-      ModConfig cfg,
-      LabelComposition comp,
-      Set<String> selectedKinds,
-      float[] startScaleX,
-      float[] startScaleY,
-      float[] startWorldX,
-      float[] startWorldY,
-      double centerWorldX,
-      double centerWorldY,
-      float factor
-   ) {
-      SettingsComposerTransformModel.applySelectionScaleFromSnapshot(
-         this,
-         cfg,
-         comp,
-         selectedKinds,
-         startScaleX,
-         startScaleY,
-         startWorldX,
-         startWorldY,
-         centerWorldX,
-         centerWorldY,
-         factor
-      );
-   }
-
-   void composerUpdateResize(ModConfig cfg, LabelComposition comp, double mouseX, double mouseY) {
-      SettingsComposerTransformModel.updateResize(this, cfg, comp, mouseX, mouseY);
-   }
-
-   String composerKindForIndex(int idx) {
-      return SettingsComposerSelectionModel.kindForIndex(idx);
-   }
-
-   int[] composerMarqueeRect() {
-      return SettingsComposerTransformModel.marqueeRect(this);
-   }
-
-   void composerCommitMarquee() {
-      SettingsComposerTransformModel.commitMarquee(this);
-   }
-
-   void registerStylistLeftScrollWidget(AbstractWidget widget) {
-      this.stylistLeftScrollContentBottom = SettingsStylistLeftScrollModel.registerWidget(
-         widget,
-         this.stylistLeftScrollWidgets,
-         this.stylistLeftScrollBaseYByWidget,
-         this.stylistLeftScrollDesiredVisible,
-         this.stylistLeftScrollDesiredActive,
-         this.stylistLeftScrollContentBottom
-      );
-   }
-
-   void updateStylistLeftScrollPositions() {
-      SettingsStylistLeftScrollModel.UpdateResult result = SettingsStylistLeftScrollModel.updatePositions(
-         this.stylistLeftScrollWidgets,
-         this.stylistLeftScrollBaseYByWidget,
-         this.stylistLeftScrollDesiredVisible,
-         this.stylistLeftScrollDesiredActive,
-         this.stylistLeftScroll,
-         this.stylistLeftScrollTop,
-         this.stylistLeftScrollBottom,
-         this.stylistLeftScrollContentBottom,
-         this.stylistHsvSquareBaseY,
-         this.stylistHsvHueBaseY
-      );
-      this.stylistLeftScroll = result.scroll();
-      this.stylistHsvSquareY = result.hsvSquareY();
-      this.stylistHsvHueY = result.hsvHueY();
-   }
-
-   boolean isMouseOverStylistLeftPanel(double mouseX, double mouseY) {
-      return SettingsComposerPanelGeometry.paddedPanelContains(this.stylistLeftX, this.stylistLeftY, this.stylistLeftW, this.stylistLeftH, 6, 6, 0, mouseX, mouseY);
-   }
-
-   boolean isMouseOverComposerPropsPanel(double mouseX, double mouseY) {
-      return SettingsComposerPanelGeometry.paddedPanelContains(
-         this.composerPropsPanelX, this.composerPropsPanelY, this.composerPropsPanelW, this.composerPropsPanelH, 6, 6, 0, mouseX, mouseY
-      );
-   }
-
-   void renderWaypointLabelStylistPanels(GuiGraphics g, int mouseX, int mouseY) {
-      SettingsStylistRenderCoordinator.renderWaypointLabelStylistPanels(this, g, mouseX, mouseY);
-   }
-
-   void renderComposerPropsWidgets(GuiGraphics g, int mouseX, int mouseY, float delta) {
-      SettingsStylistRenderCoordinator.renderComposerPropsWidgets(this, g, mouseX, mouseY, delta);
-   }
-
-   void composerConfigurePreviewWaypoint(ModConfig cfg, LabelComposition comp) {
-      SettingsComposerPreviewModel.configurePreviewWaypoint(
-         this.stylistPreviewWaypoint,
-         this.detachedStylistWaypoint,
-         cfg,
-         comp,
-         this.activeLabelPreset
-      );
-   }
-
-   int composerPreviewDistanceBlocks() {
-      return SettingsComposerPreviewModel.previewDistanceBlocks(this.detachedStylistWaypoint, this.minecraft, this.composerPreviewDistIdx, STYLIST_PREVIEW_DISTANCES);
-   }
-
-   int composerKindIndex(String kind) {
-      return SettingsComposerSelectionModel.index(kind);
-   }
-
-   Identifier composerLayerIcon(String kind) {
-      return switch (kind) {
-         case "icon" -> LAYER_PINPOINT_ICON;
-         case "text" -> LAYER_TEXT_ICON;
-         case "distance" -> LAYER_DISTANCE_ICON;
-         case "shape" -> LAYER_SHAPE_ICON;
-         default -> null;
-      };
-   }
-
-   LabelCompositionRenderer.CompositionLayout composerLayout(ModConfig cfg, LabelComposition comp) {
-      if (cfg == null || comp == null || this.font == null) {
-         return null;
-      }
-      this.composerConfigurePreviewWaypoint(cfg, comp);
-      int dist = this.composerPreviewDistanceBlocks();
-      return SettingsComposerCanvasModel.layout(this.font, cfg, comp, this.stylistPreviewWaypoint, dist);
-   }
 
    void showStatus(Component message, ChatFormatting color) {
       this.statusMessage = message.copy().withStyle(color);

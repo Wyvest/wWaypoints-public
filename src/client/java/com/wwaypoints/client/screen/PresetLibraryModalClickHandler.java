@@ -4,6 +4,82 @@ final class PresetLibraryModalClickHandler {
 	private PresetLibraryModalClickHandler() {
 	}
 
+	static boolean handleCreateModalClick(PresetLibraryScreen screen, double mouseX, double mouseY, int button) {
+		if (button != 0 || !screen.createModalOpen) return true;
+		int modalW = screen.createModalW();
+		int modalH = screen.createModalH();
+		int x = screen.createModalX();
+		int y = screen.createModalY();
+		int closeX = x + modalW - 27;
+		int closeY = y + 16;
+		if (mouseX >= closeX - 8 && mouseX <= closeX + 18 && mouseY >= closeY - 8 && mouseY <= closeY + 18) {
+			screen.cancelCreateFlow();
+			return true;
+		}
+		int buttonY = y + modalH - 34;
+		int createW = 80;
+		int cancelW = 80;
+		int gap = 8;
+		int createX = x + modalW - 24 - createW;
+		int cancelX = createX - gap - cancelW;
+		if (mouseY >= buttonY && mouseY <= buttonY + 22) {
+			if (mouseX >= cancelX && mouseX <= cancelX + cancelW) {
+				screen.cancelCreateFlow();
+				return true;
+			}
+			if (mouseX >= createX && mouseX <= createX + createW) {
+				screen.confirmCreatePreset();
+				return true;
+			}
+		}
+		if (screen.createNameBox != null && screen.createNameBox.isFocused()) {
+			screen.createNameBox.setFocused(false);
+			if (screen.getFocused() == screen.createNameBox) screen.setFocused(null);
+		}
+		var clicked = screen.builtInAt(mouseX, mouseY);
+		if (clicked != null) {
+			screen.selectedBuiltIn = clicked;
+			screen.presetNameUserModified = false;
+			screen.setCreateNameDraft(com.wwaypoints.client.label.preset.LabelPresetStore.suggestedNameForBuiltIn(clicked.builtInId()));
+		}
+		return true;
+	}
+
+	static boolean handleDuplicateModalClick(PresetLibraryScreen screen, double mouseX, double mouseY, int button) {
+		if (button != 0 || screen.duplicateModalPreset == null) return true;
+		int modalW = screen.duplicateModalW();
+		int modalH = screen.duplicateModalH();
+		int x = screen.duplicateModalX();
+		int y = screen.duplicateModalY();
+		int closeX = x + modalW - 27;
+		int closeY = y + 16;
+		if (mouseX >= closeX - 8 && mouseX <= closeX + 18 && mouseY >= closeY - 8 && mouseY <= closeY + 18) {
+			screen.closeDuplicateModal();
+			return true;
+		}
+		int buttonY = y + modalH - 36;
+		int copyW = 82;
+		int cancelW = 82;
+		int gap = 8;
+		int copyX = x + modalW - 24 - copyW;
+		int cancelX = copyX - gap - cancelW;
+		if (mouseY >= buttonY && mouseY <= buttonY + 24) {
+			if (mouseX >= cancelX && mouseX <= cancelX + cancelW) {
+				screen.closeDuplicateModal();
+				return true;
+			}
+			if (mouseX >= copyX && mouseX <= copyX + copyW) {
+				screen.confirmDuplicatePreset();
+				return true;
+			}
+		}
+		if (screen.duplicateNameBox != null && screen.duplicateNameBox.isFocused()) {
+			screen.duplicateNameBox.setFocused(false);
+			if (screen.getFocused() == screen.duplicateNameBox) screen.setFocused(null);
+		}
+		return true;
+	}
+
 	static boolean handleDeleteModalClick(PresetLibraryScreen screen, double mouseX, double mouseY, int button) {
 		if (button != 0 || screen.deleteModalPreset == null) return true;
 		int modalW = screen.deleteModalW();

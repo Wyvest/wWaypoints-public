@@ -2,17 +2,13 @@ package com.wwaypoints.client.label.preset;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.SaveMigration;
-import com.wwaypoints.client.AtomicJsonFile;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.ModConfig;
-import com.wwaypoints.WaypointsClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.util.Mth;
@@ -20,7 +16,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -50,21 +45,19 @@ public final class LabelPresetStore {
 	public static final String BLOCK_ONLY_PRESET_ID = "wwaypoints:block_only";
 
 	private static volatile boolean loaded = false;
-	private static int loadedFormatVersion = FORMAT_VERSION;
 	private static final List<LabelPreset> MY_PRESETS = new ArrayList<>();
+	private static final LabelPresetMigration MIGRATION = new LabelPresetMigration(MY_PRESETS);
 
 	private LabelPresetStore() {
 	}
 
 	public static synchronized void resetForTests() {
 		loaded = false;
-		loadedFormatVersion = FORMAT_VERSION;
 		MY_PRESETS.clear();
 	}
 
 	public static synchronized void clearCacheForFactoryReset() {
 		loaded = false;
-		loadedFormatVersion = FORMAT_VERSION;
 		MY_PRESETS.clear();
 	}
 
@@ -99,7 +92,7 @@ public final class LabelPresetStore {
 			try (BufferedReader reader = Files.newBufferedReader(readPath)) {
 				JsonElement root = GSON.fromJson(reader, JsonElement.class);
 				if (root != null && root.isJsonObject()) {
-					readFromJson(root.getAsJsonObject());
+					LabelPresetJsonCodec.read(root.getAsJsonObject(), GSON, MY_PRESETS, FORMAT_VERSION, LOGGER);
 				}
 			} catch (Exception e) {
 				LOGGER.warn("Failed to read label presets file {}", readPath, e);
@@ -108,7 +101,7 @@ public final class LabelPresetStore {
 					try (BufferedReader reader = Files.newBufferedReader(bak)) {
 						JsonElement root = GSON.fromJson(reader, JsonElement.class);
 						if (root != null && root.isJsonObject()) {
-							readFromJson(root.getAsJsonObject());
+							LabelPresetJsonCodec.read(root.getAsJsonObject(), GSON, MY_PRESETS, FORMAT_VERSION, LOGGER);
 						}
 					} catch (Exception ignored) {
 					}
@@ -116,14 +109,14 @@ public final class LabelPresetStore {
 			}
 		}
 		boolean installShippingDefaults = !presetFileExists || loadedFromLegacyPath;
-		boolean migrated = normalizeLegacyDefaultPresetCopies();
+		boolean migrated = MIGRATION.normalizeLegacyDefaultPresetCopies();
 		bootstrapDefaultsIfEmpty(installShippingDefaults);
 		for (LabelPreset p : MY_PRESETS) {
 			if (p != null && p.composition != null) {
 				LabelCompositions.migrate(p.composition);
 			}
 			if (p != null && (p.builtInId == null || p.builtInId.isBlank())) {
-				BuiltInPresets.Definition def = builtInDefinitionForUntouchedNameCopy(p);
+				BuiltInPresets.Definition def = MIGRATION.builtInDefinitionForUntouchedNameCopy(p);
 				if (def != null) {
 					p.builtInId = def.builtInId();
 					migrated = true;
@@ -133,10 +126,10 @@ public final class LabelPresetStore {
 				p.globals = p.builtInId != null ? BuiltInPresets.globalsFor(p.builtInId) : new LabelGlobals();
 				migrated = true;
 			}
-			if (p != null && upgradeOldModernDefault(p)) {
+			if (p != null && MIGRATION.upgradeOldModernDefault(p)) {
 				migrated = true;
 			}
-			if (ensureOrigin(p)) {
+			if (MIGRATION.ensureOrigin(p)) {
 				migrated = true;
 			}
 		}
@@ -155,185 +148,6 @@ public final class LabelPresetStore {
 		if (migrated || loadedFromLegacyPath) save();
 	}
 
-	private static boolean ensureOrigin(LabelPreset p) {
-		if (p == null) return false;
-		boolean changed = false;
-		if ((p.originBuiltInId == null || p.originBuiltInId.isBlank()) && p.builtInId != null && !p.builtInId.isBlank()) {
-			p.originBuiltInId = p.builtInId;
-			changed = true;
-		}
-		if (p.originComposition != null) {
-			LabelCompositions.migrate(p.originComposition);
-		}
-		if (p.originComposition == null) {
-			LabelComposition origin = null;
-			if (p.originBuiltInId != null && !p.originBuiltInId.isBlank()) {
-				origin = BuiltInPresets.compositionFor(p.originBuiltInId);
-			}
-			if (origin == null && p.composition != null) {
-				origin = p.composition;
-			}
-			p.originComposition = origin != null ? LabelCompositions.deepCopy(origin) : null;
-			changed = true;
-		}
-		if (p.originGlobals == null) {
-			LabelGlobals origin = null;
-			if (p.originBuiltInId != null && !p.originBuiltInId.isBlank()) {
-				origin = BuiltInPresets.globalsFor(p.originBuiltInId);
-			}
-			if (origin == null && p.globals != null) {
-				origin = p.globals;
-			}
-			p.originGlobals = LabelGlobals.copy(origin != null ? origin : new LabelGlobals());
-			changed = true;
-		}
-		return changed;
-	}
-
-	private static void setBuiltInOrigin(LabelPreset p, BuiltInPresets.Definition def) {
-		if (p == null || def == null) return;
-		p.originBuiltInId = def.builtInId();
-		p.originPresetId = null;
-		p.originComposition = LabelCompositions.deepCopy(def.factory().get());
-		p.originGlobals = LabelGlobals.copy(def.globalsFactory().get());
-	}
-
-	private static void setSelfOrigin(LabelPreset p) {
-		if (p == null) return;
-		p.originBuiltInId = null;
-		p.originPresetId = null;
-		p.originComposition = p.composition != null ? LabelCompositions.deepCopy(p.composition) : null;
-		p.originGlobals = LabelGlobals.copy(p.globals != null ? p.globals : new LabelGlobals());
-	}
-
-	private static boolean normalizeLegacyDefaultPresetCopies() {
-		boolean changed = false;
-		for (LabelPreset p : MY_PRESETS) {
-			if (upgradeOldModernDefault(p)) {
-				changed = true;
-			}
-		}
-		return changed;
-	}
-
-	/**
-	 * If {@code preset} is an unmodified copy of the pre-overhaul "Modern Text" / "Modern Icon"
-	 * built-in (i.e., its composition exactly matches the old factory output), rewrite it to the
-	 * current factory's composition. Returns true if the preset was changed.
-	 *
-	 * <p>Users who edited their default presets are left alone — only pristine copies are upgraded
-	 * so the Library re-skin doesn't quietly stomp customizations.
-	 */
-	private static boolean upgradeOldModernDefault(LabelPreset p) {
-		if (p == null) return false;
-		String targetBuiltInId = modernBuiltInIdForLegacyDefault(p);
-		if (targetBuiltInId == null) return false;
-		LabelComposition oldComp = oldModernCompositionFor(p.builtInId);
-		if (oldComp == null) return false;
-		if (!LabelCompositions.equals(p.composition, oldComp)) return false;
-		BuiltInPresets.Definition def = BuiltInPresets.find(targetBuiltInId);
-		if (def == null) return false;
-		p.builtInId = def.builtInId();
-		p.composition = def.factory().get();
-		p.globals = def.globalsFactory().get();
-		setBuiltInOrigin(p, def);
-		p.lastModifiedMs = System.currentTimeMillis();
-		return true;
-	}
-
-	private static String modernBuiltInIdForLegacyDefault(LabelPreset p) {
-		if (p == null) return null;
-		String builtInId = p.builtInId != null ? p.builtInId.trim() : "";
-		if ("default.icon".equals(builtInId) || "builtin.icon".equals(builtInId)) return "builtin.icon";
-		if ("default.text".equals(builtInId) || "builtin.text".equals(builtInId)) return "builtin.text";
-		return null;
-	}
-
-	private static LabelComposition oldModernCompositionFor(String builtInId) {
-		if ("default.text".equals(builtInId) || "builtin.text".equals(builtInId)) return buildOldModernText();
-		if ("default.icon".equals(builtInId) || "builtin.icon".equals(builtInId)) return buildOldModernIcon();
-		return null;
-	}
-
-	private static LabelComposition buildOldModernText() {
-		LabelComposition c = new LabelComposition();
-		com.wwaypoints.client.label.compose.TextElement text = new com.wwaypoints.client.label.compose.TextElement();
-		text.visible = true;
-		text.source = com.wwaypoints.client.label.compose.TextElement.Source.WAYPOINT_NAME;
-		text.scale = 1.0f;
-		text.style.opacityPercent = 90;
-		text.style.paddingPercent = 8;
-		text.style.backgroundEnabled = false;
-		text.style.shadowEnabled = true;
-		text.style.shadowOpacityPercent = 70;
-		c.text = text;
-		com.wwaypoints.client.label.compose.DistanceElement dist = new com.wwaypoints.client.label.compose.DistanceElement();
-		dist.visible = true;
-		dist.alwaysShow = true;
-		dist.scale = 0.7f;
-		dist.style.opacityPercent = 80;
-		dist.style.paddingPercent = 6;
-		dist.style.backgroundEnabled = false;
-		dist.style.shadowEnabled = true;
-		dist.style.shadowOpacityPercent = 70;
-		c.distance = dist;
-		c.layerOrder.clear();
-		c.layerOrder.add("text");
-		c.layerOrder.add("distance");
-		return c;
-	}
-
-	private static LabelComposition buildOldModernIcon() {
-		LabelComposition c = new LabelComposition();
-		com.wwaypoints.client.label.compose.IconElement icon = new com.wwaypoints.client.label.compose.IconElement();
-		icon.visible = true;
-		icon.source = com.wwaypoints.client.label.compose.IconElement.Source.BLOCK;
-		icon.iconId = "minecraft:grass_block";
-		icon.scale = 1.0f;
-		icon.squareBackground = true;
-		icon.style.opacityPercent = 90;
-		icon.style.paddingPercent = 10;
-		icon.style.backgroundEnabled = false;
-		icon.style.shadowEnabled = true;
-		icon.style.shadowOpacityPercent = 70;
-		c.icon = icon;
-		com.wwaypoints.client.label.compose.DistanceElement dist = new com.wwaypoints.client.label.compose.DistanceElement();
-		dist.visible = true;
-		dist.alwaysShow = true;
-		dist.scale = 0.65f;
-		dist.style.opacityPercent = 80;
-		dist.style.paddingPercent = 6;
-		dist.style.backgroundEnabled = false;
-		dist.style.shadowEnabled = true;
-		dist.style.shadowOpacityPercent = 70;
-		c.distance = dist;
-		c.layerOrder.clear();
-		c.layerOrder.add("icon");
-		c.layerOrder.add("distance");
-		return c;
-	}
-
-	private static void readFromJson(JsonObject obj) {
-		int ver = obj.has("formatVersion") ? obj.get("formatVersion").getAsInt() : FORMAT_VERSION;
-		loadedFormatVersion = ver;
-		if (ver > FORMAT_VERSION) {
-			LOGGER.warn("Label presets file is from a newer format version ({}); attempting best-effort load.", ver);
-		}
-		if (obj.has("myPresets") && obj.get("myPresets").isJsonArray()) {
-			JsonArray arr = obj.getAsJsonArray("myPresets");
-			for (JsonElement el : arr) {
-				if (!el.isJsonObject()) continue;
-				try {
-					LabelPreset p = GSON.fromJson(el, LabelPreset.class);
-					if (p != null && p.id != null && !p.id.isBlank()) {
-						MY_PRESETS.add(p);
-					}
-				} catch (Exception ignored) {
-				}
-			}
-		}
-		// Older save files included a "library.installed" tracking list — silently ignored now.
-	}
 
 	private static void bootstrapDefaultsIfEmpty(boolean installShippingDefaults) {
 		if (MY_PRESETS.isEmpty() && installShippingDefaults) {
@@ -342,7 +156,7 @@ public final class LabelPresetStore {
 			}
 			save();
 		}
-		boolean changed = removeRetiredDevPresetCopies();
+		boolean changed = MIGRATION.removeRetiredDevPresetCopies();
 		if (MY_PRESETS.isEmpty() && installShippingDefaults) {
 			for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
 				useBuiltInNoSave(bid);
@@ -350,7 +164,7 @@ public final class LabelPresetStore {
 			changed = true;
 		}
 		if (installShippingDefaults) {
-			changed |= orderDefaultInstalledFirst();
+			changed |= MIGRATION.orderDefaultInstalledFirst();
 		}
 		if (changed) {
 			save();
@@ -365,7 +179,7 @@ public final class LabelPresetStore {
 				continue;
 			}
 			LabelPreset sameName = findByDisplayNameNoLoad(def.displayName());
-			if (isUntouchedBuiltInCopy(sameName, def)) {
+			if (MIGRATION.isUntouchedBuiltInCopy(sameName, def)) {
 				sameName.builtInId = def.builtInId();
 				sameName.composition = def.factory().get();
 				sameName.globals = def.globalsFactory().get();
@@ -439,138 +253,6 @@ public final class LabelPresetStore {
 		return null;
 	}
 
-	private static boolean removeRetiredDevPresetCopies() {
-		boolean changed = false;
-		for (int i = MY_PRESETS.size() - 1; i >= 0; i--) {
-			LabelPreset p = MY_PRESETS.get(i);
-			if (p == null) {
-				MY_PRESETS.remove(i);
-				changed = true;
-				continue;
-			}
-			String name = p.name != null ? p.name.trim() : "";
-			String bid = p.builtInId != null ? p.builtInId.trim() : "";
-			if (BuiltInPresets.RETIRED_BUILTIN_IDS.contains(bid)
-				|| name.equalsIgnoreCase("Small")
-				|| name.equalsIgnoreCase("Medium")
-				|| name.equalsIgnoreCase("Big")) {
-				MY_PRESETS.remove(i);
-				changed = true;
-			}
-		}
-		return changed;
-	}
-
-	private static boolean removeOldFallbackPresetCopies() {
-		boolean changed = false;
-		for (int i = MY_PRESETS.size() - 1; i >= 0; i--) {
-			LabelPreset p = MY_PRESETS.get(i);
-			if (!isOldFallbackPresetCopy(p)) {
-				continue;
-			}
-			MY_PRESETS.remove(i);
-			changed = true;
-		}
-		return changed;
-	}
-
-	private static boolean isOldFallbackPresetCopy(LabelPreset p) {
-		if (p == null || p.builtInId == null || p.name == null) {
-			return false;
-		}
-		String bid = p.builtInId.trim();
-		String name = p.name.trim();
-		if (!(("builtin.icon".equals(bid) && name.matches("(?i)Icon( \\([0-9]+\\))?"))
-			|| ("builtin.text".equals(bid) && name.matches("(?i)Text( \\([0-9]+\\))?")))) {
-			return false;
-		}
-		LabelComposition builtInComposition = BuiltInPresets.compositionFor(bid);
-		LabelGlobals builtInGlobals = BuiltInPresets.globalsFor(bid);
-		return LabelCompositions.equals(p.composition, builtInComposition) && LabelGlobals.equals(p.globals, builtInGlobals);
-	}
-
-	private static boolean normalizeBuiltInPresetCopies() {
-		boolean changed = false;
-		for (LabelPreset p : MY_PRESETS) {
-			BuiltInPresets.Definition def = builtInDefinitionForPreset(p);
-			if (p == null || def == null) {
-				continue;
-			}
-			if (!isUntouchedBuiltInCopy(p, def)) {
-				continue;
-			}
-			LabelComposition freshComposition = def.factory().get();
-			LabelGlobals freshGlobals = def.globalsFactory().get();
-			boolean presetChanged = false;
-			if (!def.builtInId().equals(p.builtInId)) {
-				p.builtInId = def.builtInId();
-				presetChanged = true;
-			}
-			if (!LabelCompositions.equals(p.composition, freshComposition)) {
-				p.composition = freshComposition;
-				presetChanged = true;
-			}
-			if (!LabelGlobals.equals(p.globals, freshGlobals)) {
-				p.globals = freshGlobals;
-				presetChanged = true;
-			}
-			if (presetChanged) {
-				p.lastModifiedMs = System.currentTimeMillis();
-				changed = true;
-			}
-		}
-		return changed;
-	}
-
-	private static BuiltInPresets.Definition builtInDefinitionForPreset(LabelPreset p) {
-		if (p == null) {
-			return null;
-		}
-		BuiltInPresets.Definition def = p.builtInId != null ? BuiltInPresets.find(p.builtInId) : null;
-		if (def != null) {
-			return def;
-		}
-		return builtInDefinitionForUntouchedNameCopy(p);
-	}
-
-	private static BuiltInPresets.Definition builtInDefinitionForUntouchedNameCopy(LabelPreset p) {
-		String builtInId = p != null ? builtInIdForDisplayName(p.name) : null;
-		BuiltInPresets.Definition def = builtInId != null ? BuiltInPresets.find(builtInId) : null;
-		return isUntouchedBuiltInCopy(p, def) ? def : null;
-	}
-
-	private static boolean isUntouchedBuiltInCopy(LabelPreset p, BuiltInPresets.Definition def) {
-		if (p == null || def == null) {
-			return false;
-		}
-		LabelComposition freshComposition = def.factory().get();
-		LabelGlobals freshGlobals = def.globalsFactory().get();
-		LabelGlobals globals = p.globals != null ? p.globals : freshGlobals;
-		return LabelCompositions.equals(p.composition, freshComposition)
-			&& LabelGlobals.equals(globals, freshGlobals);
-	}
-
-	private static boolean orderDefaultInstalledFirst() {
-		boolean changed = false;
-		int insertAt = 0;
-		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
-			LabelPreset preset = findByBuiltInIdNoLoad(bid);
-			if (preset == null) continue;
-			int current = MY_PRESETS.indexOf(preset);
-			if (current >= 0 && current != insertAt) {
-				MY_PRESETS.remove(current);
-				MY_PRESETS.add(insertAt, preset);
-				changed = true;
-			}
-			insertAt++;
-		}
-		return changed;
-	}
-
-	/**
-	 * One-shot wipe: clears every saved My Preset and reinstalls the current shipping defaults.
-	 * Called by the {@code presetsMigratedToSizes} flag in ModConfig.
-	 */
 	public static synchronized void resetToShippingDefaults() {
 		ensureLoaded();
 		MY_PRESETS.clear();
@@ -587,7 +269,7 @@ public final class LabelPresetStore {
 	 */
 	public static synchronized void retuneScaleCurvesFromBuiltIns() {
 		ensureLoaded();
-		if (normalizeBuiltInPresetCopies()) {
+		if (MIGRATION.normalizeBuiltInPresetCopies()) {
 			save();
 			return;
 		}
@@ -600,10 +282,10 @@ public final class LabelPresetStore {
 				def = BuiltInPresets.find(p.builtInId);
 			}
 			if (def == null) {
-				def = builtInDefinitionForUntouchedNameCopy(p);
+				def = MIGRATION.builtInDefinitionForUntouchedNameCopy(p);
 			}
 			if (def == null) continue;
-			if (!isUntouchedBuiltInCopy(p, def)) continue;
+			if (!MIGRATION.isUntouchedBuiltInCopy(p, def)) continue;
 			LabelGlobals shipping = def.globalsFactory().get();
 			if (shipping == null) continue;
 			p.globals.scaleExp = shipping.scaleExp;
@@ -659,129 +341,57 @@ public final class LabelPresetStore {
 	/** Creates a brand-new My Preset copied from a built-in using the user-confirmed name. */
 	public static synchronized LabelPreset createFromBuiltIn(String builtInId, String name) {
 		ensureLoaded();
-		BuiltInPresets.Definition def = BuiltInPresets.find(builtInId);
-		if (def == null) return null;
+		BuiltInPresets.Definition definition = BuiltInPresets.find(builtInId);
+		if (definition == null) return null;
 		String normalized = normalizePresetName(name);
-		if (normalized.isEmpty()) {
-			normalized = uniquePresetName(def.displayName());
-		}
-		LabelPreset p = new LabelPreset(
-			UUID.randomUUID().toString(),
-			normalized,
-			def.builtInId(),
-			def.factory().get(),
-			def.globalsFactory().get()
-		);
-		setBuiltInOrigin(p, def);
-		MY_PRESETS.add(p);
+		if (normalized.isEmpty()) normalized = uniquePresetName(definition.displayName());
+		LabelPreset preset = LabelPresetFactory.fromBuiltIn(definition, normalized, MIGRATION);
+		MY_PRESETS.add(preset);
 		save();
-		return p;
+		return preset;
 	}
 
 	public static synchronized LabelPreset duplicatePreset(String sourcePresetId, String name) {
 		ensureLoaded();
 		LabelPreset source = findById(sourcePresetId);
-		if (source == null) return null;
-		if (isBlockOnlyPreset(source)) return null;
+		if (source == null || isBlockOnlyPreset(source)) return null;
 		String normalized = normalizePresetName(name);
-		if (normalized.isEmpty()) {
-			normalized = suggestedCopyName(source);
-		}
-		LabelPreset copy = new LabelPreset(
-			UUID.randomUUID().toString(),
-			normalized,
-			source.builtInId,
-			source.composition != null ? LabelCompositions.deepCopy(source.composition) : new LabelComposition(),
-			LabelGlobals.copy(source.globals != null ? source.globals : new LabelGlobals())
-		);
-		copy.visibleInLists = source.visibleInLists;
-		copy.blockRender = source.blockRender;
-		copy.blockThroughWalls = source.blockThroughWalls;
-		copy.outlineOpacityPercent = source.outlineOpacityPercent;
-		copy.fillOpacityPercent = source.fillOpacityPercent;
-		copy.outlineThickness = source.outlineThickness;
-		copy.colorRule = source.colorRule != null ? source.colorRule : ModConfig.DefaultColorRule.RANDOM;
-		copy.fixedColorRgb = source.fixedColorRgb;
-		copy.originBuiltInId = source.originBuiltInId;
-		copy.originPresetId = source.id;
-		copy.originComposition = source.originComposition != null
-			? LabelCompositions.deepCopy(source.originComposition)
-			: (source.composition != null ? LabelCompositions.deepCopy(source.composition) : null);
-		copy.originGlobals = LabelGlobals.copy(source.originGlobals != null ? source.originGlobals : (source.globals != null ? source.globals : new LabelGlobals()));
-		ensureOrigin(copy);
+		if (normalized.isEmpty()) normalized = suggestedCopyName(source);
+		LabelPreset copy = LabelPresetFactory.duplicate(source, normalized, MIGRATION);
 		MY_PRESETS.add(copy);
 		save();
 		return copy;
 	}
 
 	public static synchronized LabelPreset importPreset(
-		String name,
-		String sourceBuiltInId,
-		LabelComposition composition,
-		LabelGlobals globals,
-		boolean blockRender,
-		boolean visibleInLists,
-		boolean blockThroughWalls,
-		int outlineOpacityPercent,
-		int fillOpacityPercent,
-		Float outlineThickness,
-		ModConfig.DefaultColorRule colorRule,
-		int fixedColorRgb,
-		String originBuiltInId,
-		String originPresetId,
-		LabelComposition originComposition,
-		LabelGlobals originGlobals
+		String name, String sourceBuiltInId, LabelComposition composition, LabelGlobals globals,
+		boolean blockRender, boolean visibleInLists, boolean blockThroughWalls,
+		int outlineOpacityPercent, int fillOpacityPercent, Float outlineThickness,
+		ModConfig.DefaultColorRule colorRule, int fixedColorRgb, String originBuiltInId,
+		String originPresetId, LabelComposition originComposition, LabelGlobals originGlobals
 	) {
 		ensureLoaded();
 		String normalized = normalizePresetName(name);
-		if (normalized.isEmpty()) {
-			normalized = "Imported Preset";
-		}
+		if (normalized.isEmpty()) normalized = "Imported Preset";
 		normalized = uniquePresetName(normalized);
-		LabelComposition importedComposition = composition != null ? LabelCompositions.deepCopy(composition) : new LabelComposition();
-		LabelCompositions.migrate(importedComposition);
-		LabelPreset p = new LabelPreset(
-			UUID.randomUUID().toString(),
-			normalized,
-			sourceBuiltInId != null && !sourceBuiltInId.isBlank() ? sourceBuiltInId : null,
-			importedComposition,
-			globals != null ? LabelGlobals.copy(globals) : new LabelGlobals()
+		LabelPreset preset = LabelPresetFactory.imported(
+			normalized, sourceBuiltInId, composition, globals, blockRender, visibleInLists,
+			blockThroughWalls, outlineOpacityPercent, fillOpacityPercent, outlineThickness,
+			colorRule, fixedColorRgb, originBuiltInId, originPresetId, originComposition,
+			originGlobals, MIGRATION
 		);
-		p.blockRender = blockRender;
-		p.visibleInLists = visibleInLists;
-		p.blockThroughWalls = blockThroughWalls;
-		p.outlineOpacityPercent = outlineOpacityPercent;
-		p.fillOpacityPercent = fillOpacityPercent;
-		p.outlineThickness = outlineThickness != null && Float.isFinite(outlineThickness) ? outlineThickness : null;
-		p.colorRule = colorRule != null && colorRule != ModConfig.DefaultColorRule.INHERIT ? colorRule : ModConfig.DefaultColorRule.RANDOM;
-		p.fixedColorRgb = fixedColorRgb & 0xFFFFFF;
-		p.originBuiltInId = originBuiltInId != null && !originBuiltInId.isBlank() ? originBuiltInId : null;
-		p.originPresetId = originPresetId != null && !originPresetId.isBlank() ? originPresetId : null;
-		p.originComposition = originComposition != null ? LabelCompositions.deepCopy(originComposition) : null;
-		if (p.originComposition != null) {
-			LabelCompositions.migrate(p.originComposition);
-		}
-		p.originGlobals = originGlobals != null ? LabelGlobals.copy(originGlobals) : null;
-		ensureOrigin(p);
-		MY_PRESETS.add(p);
+		MY_PRESETS.add(preset);
 		save();
-		return p;
+		return preset;
 	}
 
 	private static LabelPreset useBuiltInNoSave(String builtInId) {
-		BuiltInPresets.Definition def = BuiltInPresets.find(builtInId);
-		if (def == null) return null;
-		String name = uniquePresetName(def.displayName());
-		LabelPreset p = new LabelPreset(
-			UUID.randomUUID().toString(),
-			name,
-			def.builtInId(),
-			def.factory().get(),
-			def.globalsFactory().get()
-		);
-		setBuiltInOrigin(p, def);
-		MY_PRESETS.add(p);
-		return p;
+		BuiltInPresets.Definition definition = BuiltInPresets.find(builtInId);
+		if (definition == null) return null;
+		LabelPreset preset = LabelPresetFactory.fromBuiltIn(
+			definition, uniquePresetName(definition.displayName()), MIGRATION);
+		MY_PRESETS.add(preset);
+		return preset;
 	}
 
 	private static String uniquePresetName(String base) {
@@ -853,7 +463,7 @@ public final class LabelPresetStore {
 				if (p.globals == null) {
 					p.globals = new LabelGlobals();
 				}
-				ensureOrigin(p);
+				MIGRATION.ensureOrigin(p);
 				MY_PRESETS.add(p);
 			}
 		}
@@ -1074,7 +684,7 @@ public final class LabelPresetStore {
 			null,
 			LabelCompositions.deepCopy(composition),
 			LabelGlobals.copy(globals != null ? globals : new LabelGlobals()));
-		setSelfOrigin(p);
+		MIGRATION.setSelfOrigin(p);
 		MY_PRESETS.add(p);
 		save();
 		return p;
@@ -1180,142 +790,24 @@ public final class LabelPresetStore {
 	                          int[] anchorDistances, int[] anchorSizes) {}
 
 	/** Log-distance lerp into the anchor table. Returns target px at the given distance. */
-	public static float interpolateAnchorPx(int[] distances, int[] sizes, double d) {
-		if (distances == null || sizes == null || distances.length == 0 || distances.length != sizes.length) {
-			return Float.NaN;
-		}
-		if (d <= distances[0]) return sizes[0];
-		int last = distances.length - 1;
-		if (d >= distances[last]) return sizes[last];
-		for (int i = 0; i < last; i++) {
-			if (distances[i] <= d && d <= distances[i + 1]) {
-				double logLo = Math.log(Math.max(0.01, distances[i]));
-				double logHi = Math.log(Math.max(0.01, distances[i + 1]));
-				double logD = Math.log(Math.max(0.01, d));
-				double t = (logD - logLo) / Math.max(1e-9, logHi - logLo);
-				return (float) (sizes[i] + t * (sizes[i + 1] - sizes[i]));
-			}
-		}
-		return sizes[last];
+	public static float interpolateAnchorPx(int[] distances, int[] sizes, double distance) {
+		return LabelPresetResolver.interpolateAnchorPx(distances, sizes, distance);
 	}
 
-	/**
-	 * Resolve which scale curve a waypoint should render with.
-	 *
-	 * <p>Critical ordering: we prefer the SOURCE PRESET's globals over the waypoint's stored globals.
-	 * Reason: when a waypoint is bound via "use preset", it gets a COPY of the preset's globals saved
-	 * on itself. If the preset's curve later changes (e.g. shipping retune), the waypoint's stored
-	 * copy is stale. By reading the preset directly, curve updates propagate to all bound waypoints.
-	 * Per-waypoint composition/color overrides aren't affected — those live elsewhere.
-	 */
-	public static CurveParams effectiveCurveFor(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.ModConfig cfg) {
-		LabelGlobals g = null;
-		ModConfig.HopliteAppearance special = specialAppearanceFor(waypoint, cfg);
-		if (special != null && special.labelGlobals != null && (waypoint == null || !waypoint.hasLabelGlobals())) {
-			g = special.labelGlobals;
-		}
-		if (g == null && waypoint != null && waypoint.hasSourcePresetId()) {
-			g = getGlobalsForPresetId(waypoint.getSourcePresetId());
-		}
-		if (g == null && waypoint != null && waypoint.hasLabelGlobals()) {
-			g = waypoint.getLabelGlobals();
-		}
-		if (g == null) {
-			g = defaultGlobalsForWaypoint(waypoint, cfg);
-		}
-		if (g != null) {
-			return new CurveParams(g.scaleExp, g.scaleRefDistance, g.scaleMinPx, g.scaleMaxPx, g.scaleSizeAdaptStrength, g.scaleNearClamp,
-				g.scaleAnchorDistances, g.scaleAnchorSizes);
-		}
-		if (cfg != null) {
-			return new CurveParams(cfg.waypointScaleExponent, cfg.labelScaleRefDistance, cfg.labelIconMinPx, cfg.labelIconMaxPx, cfg.labelSizeAdaptStrength, cfg.labelScaleNearClamp, null, null);
-		}
-		return new CurveParams(0.30, 5.0, 4, 26, 0.0, false, null, null);
+	public static CurveParams effectiveCurveFor(Waypoint waypoint, ModConfig config) {
+		return LabelPresetResolver.effectiveCurveFor(waypoint, config);
 	}
 
-	public static LabelComposition effectiveComposition(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.ModConfig cfg) {
-		if (waypoint != null && waypoint.hasLabelComposition()) {
-			return waypoint.getLabelComposition();
-		}
-		ModConfig.HopliteAppearance special = specialAppearanceFor(waypoint, cfg);
-		if (special != null && special.labelComposition != null) {
-			return special.labelComposition;
-		}
-		if (waypoint != null && waypoint.hasSourcePresetId()) {
-			LabelComposition preset = getCompositionForPresetId(waypoint.getSourcePresetId());
-			if (preset != null) {
-				return preset;
-			}
-		}
-		LabelComposition defaultPreset = defaultCompositionForWaypoint(waypoint, cfg);
-		if (defaultPreset != null) {
-			return defaultPreset;
-		}
-		return cfg != null ? cfg.defaultLabelComposition : null;
+	public static LabelComposition effectiveComposition(Waypoint waypoint, ModConfig config) {
+		return LabelPresetResolver.effectiveComposition(waypoint, config);
 	}
 
-	public static LabelGlobals effectiveGlobals(com.wwaypoints.client.Waypoint waypoint) {
-		if (waypoint != null && waypoint.hasLabelGlobals()) {
-			return waypoint.getLabelGlobals();
-		}
-		ModConfig.HopliteAppearance special = specialAppearanceFor(waypoint, WaypointsClient.getConfig());
-		if (special != null && special.labelGlobals != null) {
-			return special.labelGlobals;
-		}
-		if (waypoint != null && waypoint.hasSourcePresetId()) {
-			return getGlobalsForPresetId(waypoint.getSourcePresetId());
-		}
-		ModConfig cfg = WaypointsClient.getConfig();
-		LabelGlobals defaultPresetGlobals = defaultGlobalsForWaypoint(waypoint, cfg);
-		if (defaultPresetGlobals != null) {
-			return defaultPresetGlobals;
-		}
-		return null;
+	public static LabelGlobals effectiveGlobals(Waypoint waypoint) {
+		return LabelPresetResolver.effectiveGlobals(waypoint);
 	}
 
-	private static LabelComposition defaultCompositionForWaypoint(Waypoint waypoint, ModConfig cfg) {
-		String presetId = defaultPresetIdForWaypoint(waypoint, cfg);
-		return presetId != null ? getCompositionForPresetId(presetId) : null;
-	}
-
-	private static LabelGlobals defaultGlobalsForWaypoint(Waypoint waypoint, ModConfig cfg) {
-		String presetId = defaultPresetIdForWaypoint(waypoint, cfg);
-		return presetId != null ? getGlobalsForPresetId(presetId) : null;
-	}
-
-	public static String defaultPresetIdForWaypoint(Waypoint waypoint, ModConfig cfg) {
-		if (waypoint == null || cfg == null || waypoint.getType() == Waypoint.Type.FOLDER) {
-			return null;
-		}
-		if (specialAppearanceFor(waypoint, cfg) != null) {
-			return null;
-		}
-		ModConfig.TypeDefaults defaults = switch (waypoint.getType()) {
-			case CLUMP -> cfg.clumpDefaults;
-			case GROUP -> cfg.groupDefaults;
-			default -> cfg.singleWaypointDefaults;
-		};
-		String presetId = defaults != null ? defaults.defaultLabelPresetId : null;
-		if (presetId == null || presetId.isBlank() || findById(presetId) == null) {
-			return null;
-		}
-		return presetId;
-	}
-
-	private static ModConfig.HopliteAppearance specialAppearanceFor(Waypoint waypoint, ModConfig cfg) {
-		if (waypoint == null || cfg == null || waypoint.getType() != Waypoint.Type.NORMAL) {
-			return null;
-		}
-		if (waypoint.isDeathWaypoint()) {
-			return cfg.deathWaypointAppearance;
-		}
-		if (waypoint.isAutoSupplyDrop()) {
-			return cfg.hopliteSupplyDropAppearance;
-		}
-		if (waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint)) {
-			return cfg.hopliteAutoPickAppearance;
-		}
-		return null;
+	public static String defaultPresetIdForWaypoint(Waypoint waypoint, ModConfig config) {
+		return LabelPresetResolver.defaultPresetIdForWaypoint(waypoint, config);
 	}
 
 	/**
@@ -1396,9 +888,6 @@ public final class LabelPresetStore {
 
 	public static synchronized void save() {
 		SaveMigration.ensureOldDataBackupIfNeeded();
-		JsonObject root = new JsonObject();
-		root.addProperty("formatVersion", FORMAT_VERSION);
-		root.add("myPresets", GSON.toJsonTree(MY_PRESETS));
-		AtomicJsonFile.write(getPath(), GSON, root, LOGGER, "label presets");
+		LabelPresetJsonCodec.write(getPath(), GSON, MY_PRESETS, FORMAT_VERSION, LOGGER);
 	}
 }

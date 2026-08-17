@@ -2,13 +2,10 @@ package com.wwaypoints;
 
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.screen.WaypointListScreen;
-import com.wwaypoints.client.screen.ScreenPopupHost;
-import com.wwaypoints.client.screen.StyledConfirmPopupScreen;
 import com.wwaypoints.client.screen.WaypointCreatePreset;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.FolderData;
-import com.wwaypoints.client.FolderNavigationKeybindService;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointWorldRenderer;
 import com.wwaypoints.client.ModConfig;
@@ -18,34 +15,29 @@ import com.wwaypoints.client.ClientCommandRegistrar;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaylandCursorRecoveryService;
 import com.wwaypoints.client.WorldContextResolver;
-import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.HideWaypointCycle;
 import com.wwaypoints.client.KeyInputService;
 import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.client.ChatWaypointIntegration;
 import com.wwaypoints.client.WaypointTemplateService;
 import com.wwaypoints.client.SystemFolderService;
-import com.wwaypoints.client.LabelPresetColorService;
 import com.wwaypoints.client.WaypointColorService;
 import com.wwaypoints.client.WaypointMenuContextService;
 import com.wwaypoints.client.WaypointDefaultsService;
-import com.wwaypoints.client.WaypointDimensionProjectionService;
+import com.wwaypoints.client.WaypointRenderProjectionService;
 import com.wwaypoints.client.WorldBlockIconService;
 import com.wwaypoints.client.WaypointTargetingService;
-import com.wwaypoints.client.WaypointLabelPresetService;
+import com.wwaypoints.client.PresetQuickWaypointService;
+import com.wwaypoints.client.WaypointKeybindHandler;
 import com.wwaypoints.client.DeathWaypointService;
 import com.wwaypoints.client.DeathWaypointRuntime;
-import com.wwaypoints.client.HopliteAutoPickService;
-import com.wwaypoints.client.HopliteSupplyDropService;
-import com.wwaypoints.client.HopliteWaypointStyle;
+import com.wwaypoints.client.HopliteWaypointRuntime;
 import com.wwaypoints.client.ModKeybindings;
-import com.wwaypoints.client.QuickWaypointController;
 import com.wwaypoints.client.ServerTransferService;
 import com.wwaypoints.client.StartupStateService;
-import com.wwaypoints.client.label.preset.LabelPreset;
+import com.wwaypoints.client.util.ClientDimensionUtils;
+import com.wwaypoints.client.util.KeyMappingUtils;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
-import com.wwaypoints.client.mixin.RenderSetupAccessor;
-import com.wwaypoints.client.mixin.RenderTypeAccessor;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -53,24 +45,17 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.entity.player.Player;
 import com.mojang.blaze3d.platform.InputConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 
 public class WaypointsClient implements ClientModInitializer {
@@ -82,26 +67,30 @@ public class WaypointsClient implements ClientModInitializer {
 	private static boolean menuDimensionOverrideActive;
 	private static ModConfig config;
 	private static final ModKeybindings keybindings = new ModKeybindings();
-	private static final Map<String, QuickWaypointController> presetQuickWaypointControllers = new LinkedHashMap<>();
-	private static final QuickWaypointController quickWaypointController = new QuickWaypointController(new QuickWaypointController.Context() {
-		@Override public WaypointManager waypointManager() { return waypointManager; }
+	public static final WaypointManager waypointManager = new WaypointManager();
+	private static final WaypointKeybindHandler keybindHandler = new WaypointKeybindHandler(new WaypointKeybindHandler.Context() {
+		@Override public ModKeybindings keybindings() { return keybindings; }
 		@Override public ModConfig config() { return getConfig(); }
-		@Override public KeyMapping createWaypointKey() { return keybindings.createWaypoint(); }
-		@Override public String foldedContextKeyForCurrent() { return WaypointsClient.foldedContextKeyForCurrent(); }
-		@Override public String defaultIconId() { return DEFAULT_ICON_ID; }
-		@Override public boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId) { return WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypointId); }
-		@Override public int pickNewWaypointColor(Waypoint.Type type) { return WaypointsClient.pickNewWaypointColor(type); }
-		@Override public void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) { WaypointsClient.applyDefaultsToNewWaypoint(pos, waypoint); }
+		@Override public WaypointManager waypointManager() { return waypointManager; }
+		@Override public com.wwaypoints.client.WaypointMenuNavigation.State navigation() { return getWaypointMenuNavigationForCurrentContext(); }
+		@Override public void saveConfig() { WaypointsClient.saveConfig(); }
 		@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
-		@Override public void notifyWaypointMenuNavigationChangedIfOpen() { WaypointsClient.notifyWaypointMenuNavigationChangedIfOpen(); }
+		@Override public void notifyNavigationChanged() { notifyWaypointMenuNavigationChangedIfOpen(); }
 		@Override public Logger logger() { return LOGGER; }
 	});
-	
-	public static final WaypointManager waypointManager = new WaypointManager();
-	private static WaypointManager projectedRenderWaypointManager;
-	private static String projectedRenderWorldId;
-	private static String projectedRenderSourceDimensionId;
-	private static String projectedRenderTargetDimensionId;
+	private static final PresetQuickWaypointService presetQuickWaypointService = new PresetQuickWaypointService(new PresetQuickWaypointService.Context() {
+		@Override public WaypointManager waypointManager() { return waypointManager; }
+		@Override public ModConfig config() { return getConfig(); }
+		@Override public ModKeybindings keybindings() { return keybindings; }
+		@Override public String foldedContextKey() { return foldedContextKeyForCurrent(); }
+		@Override public String defaultIconId() { return DEFAULT_ICON_ID; }
+		@Override public boolean allowsWaypoint(String waypointId) { return allowsWaypointInWaypointMenuNavigationScope(waypointId); }
+		@Override public int fallbackColor(Waypoint.Type type) { return pickNewWaypointColor(type); }
+		@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
+		@Override public void notifyNavigationChanged() { notifyWaypointMenuNavigationChangedIfOpen(); }
+		@Override public Logger logger() { return LOGGER; }
+	});
+	private static final WaypointRenderProjectionService renderProjectionService = new WaypointRenderProjectionService();
 	private static final ServerTransferService serverTransferService = new ServerTransferService();
 	private static final DeathWaypointRuntime deathWaypointRuntime = new DeathWaypointRuntime(new DeathWaypointRuntime.Context() {
 		@Override public WaypointManager activeManager() { return waypointManager; }
@@ -113,6 +102,14 @@ public class WaypointsClient implements ClientModInitializer {
 		@Override public boolean syncDeathsFolder(WaypointManager manager, boolean enabled) { return syncDeathsFolderInManager(manager, enabled); }
 		@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
 		@Override public void saveConfig() { WaypointsClient.saveConfig(); }
+	});
+	private static final HopliteWaypointRuntime hopliteWaypointRuntime = new HopliteWaypointRuntime(new HopliteWaypointRuntime.Context() {
+		@Override public WaypointManager waypointManager() { return waypointManager; }
+		@Override public ModConfig config() { return getConfig(); }
+		@Override public String currentWorldId() { return currentWorldId; }
+		@Override public String defaultIconId() { return DEFAULT_ICON_ID; }
+		@Override public boolean isDeathWaypoint(Waypoint waypoint) { return isDeathWaypointLike(waypoint); }
+		@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
 	});
 
 	public static boolean isSystemDeathsFolder(Waypoint waypoint) {
@@ -215,14 +212,12 @@ public class WaypointsClient implements ClientModInitializer {
 		KeyInputService.rebind(mapping, key, keybindings.presetConflictMappings(mapping));
 	}
 
-	private static volatile int hideWaypointCycleIndex;
-
 	public static boolean areWaypointsHidden() {
 		return currentHideWaypointThreshold() >= HideWaypointCycle.HIDE_ALL;
 	}
 
 	public static int currentHideWaypointThreshold() {
-		return HideWaypointCycle.activeThreshold(getConfig(), hideWaypointCycleIndex);
+		return keybindHandler.currentHideThreshold();
 	}
 
 	public static void applyConfig(ModConfig cfg) {
@@ -230,7 +225,7 @@ public class WaypointsClient implements ClientModInitializer {
 			return;
 		}
 		config = cfg;
-		hideWaypointCycleIndex = 0;
+		keybindHandler.resetHideCycle();
 		saveConfig();
 	}
 
@@ -253,7 +248,7 @@ public class WaypointsClient implements ClientModInitializer {
 	}
 
 	private static void registerClientCommands() {
-		ClientCommandRegistrar.register(WaypointsClient::openWaypointMenuCreateFromChatCoords, WaypointsClient::createAutoPickTestWaypoint);
+		ClientCommandRegistrar.register(WaypointsClient::openWaypointMenuCreateFromChatCoords, hopliteWaypointRuntime::createAutoPickTestWaypoint);
 	}
 
 	private static void registerRenderCallbacks() {
@@ -277,7 +272,7 @@ public class WaypointsClient implements ClientModInitializer {
 	}
 
 	private static void registerKeybinds() {
-		keybindings.register(resolveVanillaSneakOrder());
+		keybindings.register(KeyMappingUtils.vanillaSneakOrder());
 	}
 
 	private static void registerClientTickHandlers() {
@@ -289,76 +284,17 @@ public class WaypointsClient implements ClientModInitializer {
 		WaylandCursorRecoveryService.tick(client);
 		tickWorldContext(client);
 		tickServerTransferDetection(client);
-		tickAutoSupplyDrops(client);
+		hopliteWaypointRuntime.tickSupplyDrops(client);
 		tickDeathWaypoints(client);
-		tickAutoPickWaypoints(client);
+		hopliteWaypointRuntime.tickAutoPick(client);
 		maybeCreateDeathWaypointOnDeath(client);
 		handlePresetCreateWaypointKeys(client);
 		handleOpenWaypointMenuKey(client);
-		handleOpenWaypointSettingsKey(client);
-		handleToggleSneakKey(client);
-		handleHideWaypointsKey(client);
-		handleFolderNavigationKeybinds(client);
-		handleSignGuiPopupToggleKey(client);
-		handleClearUnlockedKey(client);
+		keybindHandler.tick(client);
 	}
 
 	private static void handlePresetCreateWaypointKeys(Minecraft client) {
-		keybindings.syncPresetCreateKeybindings();
-		java.util.HashSet<String> activePresetIds = new java.util.HashSet<>();
-		for (java.util.Map.Entry<String, KeyMapping> entry : keybindings.presetCreateKeys()) {
-			String presetId = entry.getKey();
-			if (presetId == null || presetId.isBlank() || entry.getValue() == null) {
-				continue;
-			}
-			activePresetIds.add(presetId);
-			quickWaypointControllerForPreset(presetId).tick(client);
-		}
-		presetQuickWaypointControllers.keySet().removeIf(id -> !activePresetIds.contains(id));
-		KeyMapping legacyCreate = keybindings.createWaypoint();
-		while (legacyCreate != null && legacyCreate.consumeClick()) {
-			// Legacy mapping is no longer registered; this is only defensive for existing in-memory states.
-		}
-	}
-
-	private static QuickWaypointController quickWaypointControllerForPreset(String presetId) {
-		return presetQuickWaypointControllers.computeIfAbsent(presetId, id -> new QuickWaypointController(new QuickWaypointController.Context() {
-			@Override public WaypointManager waypointManager() { return waypointManager; }
-			@Override public ModConfig config() { return getConfig(); }
-			@Override public KeyMapping createWaypointKey() { return keybindings.presetCreateKey(id); }
-			@Override public String foldedContextKeyForCurrent() { return WaypointsClient.foldedContextKeyForCurrent(); }
-			@Override public String defaultIconId() { return DEFAULT_ICON_ID; }
-			@Override public boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId) { return WaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypointId); }
-			@Override public int pickNewWaypointColor(Waypoint.Type type) { return WaypointsClient.pickNewWaypointColorForPreset(id, type); }
-			@Override public void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint) { WaypointsClient.applyPresetDefaultsToWaypoint(waypoint, LabelPresetStore.findById(id)); }
-			@Override public void saveWaypoints() { WaypointsClient.saveWaypoints(); }
-			@Override public void notifyWaypointMenuNavigationChangedIfOpen() { WaypointsClient.notifyWaypointMenuNavigationChangedIfOpen(); }
-			@Override public Logger logger() { return LOGGER; }
-		}));
-	}
-
-	private static int pickNewWaypointColorForPreset(String presetId, Waypoint.Type type) {
-		LabelPreset preset = LabelPresetStore.findById(presetId);
-		return LabelPresetColorService.assignmentRgb(preset, () -> pickNewWaypointColor(type));
-	}
-
-	private static void applyPresetDefaultsToWaypoint(Waypoint waypoint, LabelPreset preset) {
-		if (waypoint == null || preset == null) {
-			return;
-		}
-		WaypointLabelPresetService.applyPresetBlockProperties(waypoint, preset);
-		if (LabelPresetStore.isBlockOnlyPreset(preset)) {
-			waypoint.clearSourcePresetId();
-			waypoint.clearLabelComposition();
-			waypoint.clearLabelGlobals();
-			waypoint.setDisplayMode(Waypoint.DisplayMode.BLOCK_ONLY);
-			return;
-		}
-		waypoint.setSourcePresetId(preset.id);
-		waypoint.clearLabelComposition();
-		waypoint.clearLabelGlobals();
-		waypoint.setLabelType(Waypoint.LabelType.STYLIST);
-		waypoint.setDisplayMode(preset.blockRender ? Waypoint.DisplayMode.BOTH : Waypoint.DisplayMode.LABEL_ONLY);
+		presetQuickWaypointService.tick(client);
 	}
 
 	private static void tickWorldContext(Minecraft client) {
@@ -398,7 +334,7 @@ public class WaypointsClient implements ClientModInitializer {
 		currentDimensionId = resolveDimensionId(client);
 		if (projectedRenderWaypointsValidForCurrentWorld()) {
 			menuDimensionOverrideActive = true;
-			switchActiveDimension(projectedRenderSourceDimensionId);
+			switchActiveDimension(renderProjectionService.sourceDimensionId());
 		} else {
 			clearProjectedRenderWaypoints();
 			menuDimensionOverrideActive = false;
@@ -423,103 +359,6 @@ public class WaypointsClient implements ClientModInitializer {
 		client.setScreen(screen);
 	}
 
-	private static void handleOpenWaypointSettingsKey(Minecraft client) {
-		while (keybindings.openWaypointSettings().consumeClick()) {
-			if (client.player == null || client.level == null) {
-				showJoinWorldFirst(client);
-				continue;
-			}
-			try {
-				Screen parent = client.screen;
-				client.setScreen(new com.wwaypoints.client.screen.SettingsScreen(parent));
-			} catch (Exception e) {
-				LOGGER.error("Exception opening settings screen", e);
-			}
-		}
-	}
-
-	private static void handleToggleSneakKey(Minecraft client) {
-		while (keybindings.toggleSneak().consumeClick()) {
-			ToggleSneakService.toggle(client);
-		}
-		ToggleSneakService.tickKeybindOverrides(client, getConfig());
-	}
-
-	private static void handleHideWaypointsKey(Minecraft client) {
-		while (keybindings.hideWaypoints().consumeClick()) {
-			ModConfig cfg = getConfig();
-			hideWaypointCycleIndex = HideWaypointCycle.nextIndex(cfg, hideWaypointCycleIndex);
-			if (client.gui == null) {
-				continue;
-			}
-			int threshold = HideWaypointCycle.activeThreshold(cfg, hideWaypointCycleIndex);
-			Component msg = threshold == HideWaypointCycle.SHOW_ALL
-				? Component.literal("Showing waypoints")
-				: (threshold == HideWaypointCycle.HIDE_ALL
-					? Component.literal("Hiding all waypoints")
-					: Component.literal("Showing waypoints within " + threshold + " blocks"));
-			showActionbarStyleFeedback(client, msg);
-		}
-	}
-
-	private static void handleFolderNavigationKeybinds(Minecraft client) {
-		FolderNavigationKeybindService.tick(
-			client,
-			waypointManager,
-			getWaypointMenuNavigationForCurrentContext(),
-			WaypointsClient::saveWaypoints,
-			WaypointsClient::notifyWaypointMenuNavigationChangedIfOpen,
-			msg -> showActionbarStyleFeedback(client, msg)
-		);
-	}
-
-	private static void handleSignGuiPopupToggleKey(Minecraft client) {
-		while (keybindings.signGuiPopupToggle().consumeClick()) {
-			ModConfig cfg = getConfig();
-			if (cfg == null) {
-				continue;
-			}
-			cfg.signGuiPopup = !cfg.signGuiPopup;
-			saveConfig();
-			if (client.gui != null) {
-				showActionbarStyleFeedback(client, Component.literal("Sign GUI Popup: " + (cfg.signGuiPopup ? "ON" : "OFF")));
-			}
-		}
-	}
-
-	private static void showActionbarStyleFeedback(Minecraft client, Component msg) {
-		Component styled = msg.copy().withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
-		// Single-line "subtitle-style" feedback (actionbar), no title/subtitle overlay.
-		if (client.player != null) {
-			client.player.displayClientMessage(styled, true);
-		} else {
-			client.gui.setOverlayMessage(styled, false);
-		}
-	}
-
-	private static void handleClearUnlockedKey(Minecraft client) {
-		while (keybindings.clearUnlocked().consumeClick()) {
-			if (client.player == null || client.level == null) {
-				showJoinWorldFirst(client);
-				continue;
-			}
-
-			Screen prev = client.screen;
-			Component title = Component.literal("Clear unlocked waypoints?");
-			Component desc = Component.literal("This cannot be undone.");
-			ScreenPopupHost.open(prev, new StyledConfirmPopupScreen(prev, title, desc, confirmed -> {
-				Minecraft mc = Minecraft.getInstance();
-				if (confirmed) {
-					waypointManager.clearUnlocked();
-					saveWaypoints();
-					if (mc.gui != null && mc.gui.getChat() != null) {
-						mc.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
-					}
-				}
-			}));
-		}
-	}
-
 	private static void showJoinWorldFirst(Minecraft client) {
 		if (client.gui != null && client.gui.getChat() != null) {
 			client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
@@ -527,7 +366,7 @@ public class WaypointsClient implements ClientModInitializer {
 	}
 
 	private static void registerChatHandlers() {
-		ChatWaypointIntegration.register(WaypointsClient::getConfig, WaypointsClient::openWaypointMenuCreateFromChatCoords, WaypointsClient::maybeCreateHopliteSupplyDrop);
+		ChatWaypointIntegration.register(WaypointsClient::getConfig, WaypointsClient::openWaypointMenuCreateFromChatCoords, hopliteWaypointRuntime::maybeCreateSupplyDrop);
 	}
 
 	private static void registerWorldLifecycleHandlers() {
@@ -622,10 +461,6 @@ public class WaypointsClient implements ClientModInitializer {
 		deathWaypointRuntime.reset();
 	}
 
-	private static void tickAutoSupplyDrops(Minecraft client) {
-		HopliteSupplyDropService.tickArrivalCleanup(client, waypointManager, getConfig(), WaypointsClient::saveWaypoints, wp -> resolveDeleteOnArrivalFadeEndBlocks(wp, getConfig()));
-	}
-
 	private static void tickDeathWaypoints(Minecraft client) {
 		deathWaypointRuntime.tickCleanup(client);
 	}
@@ -638,38 +473,8 @@ public class WaypointsClient implements ClientModInitializer {
 		deathWaypointRuntime.enforceLimitNow();
 	}
 
-	private static double resolveDeleteOnArrivalFadeEndBlocks(Waypoint wp, ModConfig cfg) {
-		if (wp == null) {
-			return 0.0;
-		}
-		if (wp.hasLabelFadeRangeOverride()) {
-			float v = wp.getLabelFadeEndBlocksOverride();
-			return Double.isFinite(v) ? Math.max(0.0, v) : 0.0;
-		}
-		if (wp.isAutoSupplyDrop()) {
-			ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteSupplyDropAppearance : null;
-			Float v = a != null ? a.labelFadeEndBlocks : null;
-			return v != null && Float.isFinite(v) ? Math.max(0.0, v) : WaypointFadeDefaults.HOPLITE_SUPPLY_LABEL_FADE_END_BLOCKS;
-		}
-		if (isDeathWaypointLike(wp)) {
-			ModConfig.HopliteAppearance a = cfg != null ? cfg.deathWaypointAppearance : null;
-			Float v = a != null ? a.labelFadeEndBlocks : null;
-			return v != null && Float.isFinite(v) ? Math.max(0.0, v) : WaypointFadeDefaults.DEATH_LABEL_FADE_END_BLOCKS;
-		}
-		if (isAutoPickWaypoint(wp)) {
-			ModConfig.HopliteAppearance a = cfg != null ? cfg.hopliteAutoPickAppearance : null;
-			Float v = a != null ? a.labelFadeEndBlocks : null;
-			return v != null && Float.isFinite(v) ? Math.max(0.0, v) : WaypointFadeDefaults.HOPLITE_AUTO_PICK_LABEL_FADE_END_BLOCKS;
-		}
-		return 0.0;
-	}
-
 	public static void syncDeathWaypointsHiddenStateAfterToggle(boolean enabled) {
 		deathWaypointRuntime.syncHiddenStateAfterToggle(enabled);
-	}
-
-	private static void tickAutoPickWaypoints(Minecraft client) {
-		HopliteAutoPickService.tickArrivalCleanup(client, waypointManager, getConfig(), WaypointsClient::saveWaypoints, wp -> resolveDeleteOnArrivalFadeEndBlocks(wp, getConfig()));
 	}
 
 	private static void maybeCreateDeathWaypointOnDeath(Minecraft client) {
@@ -680,22 +485,12 @@ public class WaypointsClient implements ClientModInitializer {
 		return SystemFolderService.isHopliteFolder(waypoint);
 	}
 
-	private static boolean isHopliteWaypoint(Waypoint waypoint) {
-		return waypoint != null && (waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || isAutoPickWaypoint(waypoint));
-	}
-
 	private static boolean syncHopliteFolderInManager(WaypointManager mgr, boolean enabled) {
-		return SystemFolderService.syncHopliteFolder(mgr, enabled, WaypointsClient::isHopliteWaypoint);
+		return hopliteWaypointRuntime.syncFolder(mgr, enabled);
 	}
 
 	public static void syncHopliteFolderStateNow() {
-		ModConfig cfg = getConfig();
-		if (cfg == null || currentWorldId == null || currentWorldId.isBlank()) {
-			return;
-		}
-		if (syncHopliteFolderInManager(waypointManager, true)) {
-			saveWaypoints();
-		}
+		hopliteWaypointRuntime.syncFolderStateNow();
 	}
 
 	private static void tickServerTransferDetection(Minecraft client) {
@@ -842,69 +637,33 @@ public class WaypointsClient implements ClientModInitializer {
 	}
 
 	public static WaypointManager getRenderWaypointManager() {
-		if (projectedRenderWaypointManager == null) {
-			return waypointManager;
-		}
-		if (!projectedRenderWaypointsValidForCurrentWorld()) {
-			clearProjectedRenderWaypoints();
-			return waypointManager;
-		}
-		return projectedRenderWaypointManager;
+		return renderProjectionService.renderManager(waypointManager, currentWorldId, currentDimensionId, WaypointsClient::canonicalizeDimensionId);
 	}
 
 	private static boolean projectedRenderWaypointsValidForCurrentWorld() {
-		if (projectedRenderWaypointManager == null) {
-			return false;
-		}
-		String current = canonicalizeDimensionId(currentDimensionId);
-		if (!current.equals(projectedRenderTargetDimensionId)) {
-			return false;
-		}
-		if (currentWorldId == null || !currentWorldId.equals(projectedRenderWorldId)) {
-			return false;
-		}
-		if (!WaypointDimensionProjectionService.canProject(projectedRenderSourceDimensionId, projectedRenderTargetDimensionId)) {
-			return false;
-		}
-		return true;
-	}
-
-	private static boolean projectedRenderWaypointsActiveForRendering() {
-		return projectedRenderWaypointsValidForCurrentWorld();
+		return renderProjectionService.valid(currentWorldId, currentDimensionId, WaypointsClient::canonicalizeDimensionId);
 	}
 
 	private static void clearProjectedRenderWaypoints() {
-		projectedRenderWaypointManager = null;
-		projectedRenderWorldId = null;
-		projectedRenderSourceDimensionId = null;
-		projectedRenderTargetDimensionId = null;
+		renderProjectionService.clear();
 	}
 
 	private static WaypointManager createProjectedRenderWaypoints(String sourceDimensionId, String targetDimensionId) {
-		String source = canonicalizeDimensionId(sourceDimensionId);
-		String target = canonicalizeDimensionId(targetDimensionId);
-		if (!WaypointDimensionProjectionService.canProject(source, target)) {
-			return null;
-		}
-		return WaypointDimensionProjectionService.projectManager(waypointManager, source, target);
+		return renderProjectionService.create(waypointManager, sourceDimensionId, targetDimensionId, WaypointsClient::canonicalizeDimensionId);
 	}
 
 	private static void activateProjectedRenderWaypoints(String sourceDimensionId, String targetDimensionId, WaypointManager projected) {
-		if (projected == null || currentWorldId == null) {
-			clearProjectedRenderWaypoints();
-			return;
-		}
-		projectedRenderWaypointManager = projected;
-		projectedRenderWorldId = currentWorldId;
-		projectedRenderSourceDimensionId = canonicalizeDimensionId(sourceDimensionId);
-		projectedRenderTargetDimensionId = canonicalizeDimensionId(targetDimensionId);
+		renderProjectionService.activate(currentWorldId, sourceDimensionId, targetDimensionId, projected, WaypointsClient::canonicalizeDimensionId);
 	}
 
 	private static String foldedContextKeyForRendering() {
-		if (projectedRenderWaypointsActiveForRendering()) {
-			return foldedContextKey(projectedRenderWorldId, projectedRenderSourceDimensionId);
-		}
-		return foldedContextKeyForCurrent();
+		return renderProjectionService.foldedContextKeyForRendering(
+			currentWorldId,
+			currentDimensionId,
+			WaypointsClient::canonicalizeDimensionId,
+			WaypointsClient::foldedContextKey,
+			foldedContextKeyForCurrent()
+		);
 	}
 
 	public static com.wwaypoints.client.WaypointMenuNavigation.State getRenderWaypointMenuNavigation() {
@@ -1019,7 +778,7 @@ public class WaypointsClient implements ClientModInitializer {
 
 	public static void resetConfigToDefaults() {
 		config = ConfigStorage.createDefaultConfig();
-		hideWaypointCycleIndex = 0;
+		keybindHandler.resetHideCycle();
 		resetModKeyMappingsToDefaults();
 		syncDeathWaypointsHiddenStateAfterToggle(config.deathWaypoints);
 		com.wwaypoints.render.WaypointOverlayLabelRenderer.clearSpriteCache();
@@ -1060,47 +819,12 @@ public class WaypointsClient implements ClientModInitializer {
 		);
 	}
 
-	private static int resolveVanillaSneakOrder() {
-		try {
-			Minecraft mc = Minecraft.getInstance();
-			if (mc == null || mc.options == null || mc.options.keyShift == null) {
-				return 0;
-			}
-			java.lang.reflect.Field f = KeyMapping.class.getDeclaredField("order");
-			f.setAccessible(true);
-			return f.getInt(mc.options.keyShift);
-		} catch (Throwable t) {
-			return 0;
-		}
-	}
-
 	private static String canonicalizeDimensionId(String raw) {
-		if (raw == null || raw.isBlank()) {
-			return "minecraft:overworld";
-		}
-		String id = raw.trim().toLowerCase(java.util.Locale.ROOT);
-		if ("minecraft:the_nether".equals(id) || "minecraft:nether".equals(id) || "minecraft:game_nether".equals(id) || id.endsWith(":game_nether")) {
-			return "minecraft:the_nether";
-		}
-		if ("minecraft:the_end".equals(id) || "minecraft:end".equals(id) || "minecraft:game_end".equals(id) || id.endsWith(":game_end")) {
-			return "minecraft:the_end";
-		}
-		if ("minecraft:overworld".equals(id) || "minecraft:game_world".equals(id) || id.endsWith(":game_world")) {
-			return "minecraft:overworld";
-		}
-		return id;
+		return ClientDimensionUtils.canonicalize(raw);
 	}
 
 	private static String resolveDimensionId(Minecraft client) {
-		if (client == null || client.level == null || client.level.dimension() == null) {
-			return "minecraft:overworld";
-		}
-		try {
-			String id = client.level.dimension().identifier().toString();
-			return canonicalizeDimensionId(id);
-		} catch (Throwable t) {
-			return "minecraft:overworld";
-		}
+		return ClientDimensionUtils.resolve(client);
 	}
 
 	private static void applyFoldedStateFromLoad(String worldId, String dimensionId, WaypointStorage.LoadResult loaded) {
@@ -1193,48 +917,16 @@ public class WaypointsClient implements ClientModInitializer {
 		});
 	}
 
-	private static void maybeCreateHopliteSupplyDrop(int x, int z) {
-		HopliteSupplyDropService.maybeCreate(x, z, waypointManager, getConfig(), DEFAULT_ICON_ID, () -> {
-			syncHopliteFolderInManager(waypointManager, true);
-			saveWaypoints();
-		});
-	}
-
-	private static boolean createAutoPickTestWaypoint(Minecraft client) {
-		if (client == null || client.player == null) {
-			return false;
-		}
-		BlockPos pos = client.player.blockPosition();
-		if (waypointManager.isOccupied(pos)) {
-			client.player.displayClientMessage(Component.literal("wWaypoints: Block is already occupied by a waypoint."), true);
-			return false;
-		}
-		Waypoint created = waypointManager.createWaypoint(pos, "AutoPick Test", HopliteAutoPickService.WAYPOINT_COLOR, HopliteAutoPickService.waypointIconId(), false, Waypoint.Type.NORMAL);
-		created.setAutoPickWaypoint(true);
-		applyHopliteAppearance(created, getConfig().hopliteAutoPickAppearance);
-		created.setDeleteOnArrivalOverride(false);
-		syncHopliteFolderInManager(waypointManager, true);
-		saveWaypoints();
-		return true;
-	}
-
 	private static void handleAutoPickUse(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult providedHit) {
-		HopliteAutoPickService.handleUse(player, providedHit, waypointManager, getConfig(), () -> {
-			syncHopliteFolderInManager(waypointManager, true);
-			saveWaypoints();
-		});
-	}
-
-	private static void applyHopliteAppearance(Waypoint waypoint, ModConfig.HopliteAppearance appearance) {
-		HopliteWaypointStyle.apply(waypoint, appearance, isAutoPickWaypoint(waypoint));
+		hopliteWaypointRuntime.handleAutoPickUse(player, providedHit);
 	}
 
 	public static boolean isAutoPickWaypoint(Waypoint waypoint) {
-		return HopliteAutoPickService.isWaypoint(waypoint);
+		return hopliteWaypointRuntime.isAutoPickWaypoint(waypoint);
 	}
 
 	public static float autoPickArrivalAlphaMul(Waypoint waypoint) {
-		return HopliteAutoPickService.arrivalAlphaMul(waypoint);
+		return hopliteWaypointRuntime.autoPickArrivalAlphaMultiplier(waypoint);
 	}
 
 	private static void notifyWaypointMenuNavigationChangedIfOpen() {

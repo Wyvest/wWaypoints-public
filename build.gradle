@@ -19,6 +19,13 @@ repositories {
 	maven {
 		url = "https://maven.terraformersmc.com/releases/"
 	}
+	maven {
+		name = "DevAuth"
+		url = "https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1"
+		content {
+			includeGroup "me.djtheredstoner"
+		}
+	}
 }
 
 loom {
@@ -46,6 +53,9 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 	modImplementation "com.terraformersmc:modmenu:${project.modmenu_version}"
+
+	// Microsoft OAuth for the local Loom client only. This is never bundled in release jars.
+	modRuntimeOnly "me.djtheredstoner:DevAuth-fabric:${project.devauth_version}"
 
 	// Native OS file dialogs (TinyFD). Minecraft already ships lwjgl-tinyfd on its runtime
 	// classpath (1.18+), so we depend on it at compile time only. Bundling it via `include`
@@ -302,12 +312,16 @@ tasks.register('codeHealth') {
 		def javaFiles = fileTree('src') { include '**/*.java' }.files.sort()
 		def duplicateWindows = [:].withDefault { [] }
 		def forbiddenNames = ['Glassy', 'WwSettings', 'WwConfig', 'WwPaths', 'WwSave', 'WwUi', 'wWaypointsClient', 'class wWaypoints']
+		def oversizedFiles = []
 
 		javaFiles.each { source ->
 			def lines = source.readLines('UTF-8')
 			def relative = project.relativePath(source)
-			if (lines.size() > 1500) {
-				logger.warn("[code-health] Oversized class: ${relative} has ${lines.size()} lines (target: <= 1500)")
+			if (lines.size() > 1000) {
+				oversizedFiles << "${relative} (${lines.size()} lines)"
+				logger.error("[code-health] Oversized source file: ${relative} has ${lines.size()} lines (hard limit: <= 1000)")
+			} else if (lines.size() > 900) {
+				logger.warn("[code-health] Large source file: ${relative} has ${lines.size()} lines (review threshold: 900)")
 			}
 			forbiddenNames.each { legacy ->
 				if (lines.any { it.contains(legacy) }) {
@@ -355,11 +369,21 @@ tasks.register('codeHealth') {
 			.each { entry ->
 				logger.warn("[code-health] Repeated code window: ${entry.value.join(', ')}")
 			}
+
+		if (!oversizedFiles.isEmpty()) {
+			throw new GradleException("Source files exceed the 1,000-line hard limit: ${oversizedFiles.join(', ')}")
+		}
 	}
 }
 
 tasks.named('check').configure {
 	dependsOn tasks.named('codeHealth')
+}
+
+tasks.named('runClient').configure {
+	if (providers.gradleProperty('authenticatedDevClient').map { it.toBoolean() }.getOrElse(false)) {
+		jvmArgs '-Ddevauth.enabled=true', '-Ddevauth.account=main'
+	}
 }
 
 // ---- wWaypoints branch guard (auto-added) ----

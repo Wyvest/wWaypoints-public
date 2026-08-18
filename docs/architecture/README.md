@@ -1,0 +1,163 @@
+# wWaypoints codebase guide
+
+This is the compact, durable orientation document for contributors working in this repository. It describes the checked-in code, not a product wish list. Read `CONTRIBUTING.md` first for branch and verification rules, then read only the sections here relevant to the task. Update this file when a change makes it inaccurate.
+
+Last code review: 2026-08-18. Checkout: Fabric/Minecraft 1.21.11, mod `0.7.3`, Java 21.
+
+## What the mod owns
+
+wWaypoints is a client-only Fabric mod. It owns:
+
+- persistent waypoint data separated by world/server/realm and dimension;
+- four tree item types: normal waypoints, connected block clumps, logical groups, and folders;
+- in-world block highlights plus screen-space label composition/rendering;
+- the waypoint list/editor, global settings, label stylist, preset library, template editor, and import/export UI;
+- quick creation, chat-coordinate capture, death waypoints, Hoplite helpers, hide cycles, folder keybinds, and toggle-sneak improvements;
+- a narrow UI/integration surface used by the sibling wWorld Map mod.
+
+The authoritative runtime facade is `WaypointsClient`. Most feature logic has been split into responsibility-focused services and screen helpers; do not rebuild those responsibilities in a root screen.
+
+## Startup and runtime flow
+
+`src/main/java/com/wwaypoints/WaypointsMod.java` is only the common Fabric entrypoint and logger. `src/client/java/com/wwaypoints/WaypointsClient.java` is the real composition root.
+
+At client initialization it:
+
+1. runs old-data backup/migration and loads `ModConfig`, templates, label presets, and custom icons;
+2. registers all key mappings through `ModKeybindings`;
+3. registers `/wwaypoints` client commands and chat-coordinate/Hoplite hooks;
+4. registers `WaypointWorldRenderer` for world passes and `WaypointOverlayLabelRenderer` for the HUD label pass;
+5. registers tick, block-use, join, disconnect, and client-stopping callbacks.
+
+Each end-client tick dispatches focused services: quick/preset creation, menu/settings keys, hide-cycle state, folder navigation keys, clear-unlocked, toggle sneak, death waypoint creation/cleanup, and Hoplite cleanup. `WaypointsClient` also owns the active `WaypointManager`, current world/dimension identity, optional menu dimension override, and projected cross-dimension render manager.
+
+On join, `WorldContextResolver` distinguishes singleplayer saves, normal servers, and Realms; `WaypointStorage` becomes scoped to that location and loads the current dimension. On disconnect/stop, pending data is saved and the single-threaded `WaypointSaveQueue` is flushed. Server-transfer detection can switch the active server waypoint set without a full client restart.
+
+## Domain model and ownership
+
+`Waypoint` is the persisted item model. Every item has a stable string ID, position, name, HSV/RGB color, icon ID, `Type`, display mode, label mode, hidden/locked state, optional per-item render overrides, label preset/composition snapshots, and special-feature metadata. Render-only text/position caches are transient.
+
+The item types are:
+
+- `NORMAL`: one ordinary coordinate.
+- `CLUMP`: a visible aggregate waypoint backed by `ClumpData`, whose members are block positions with member-specific names/colors/icons/model shapes. Open clumps expose members; closed clumps render as one aggregate at the average position.
+- `GROUP`: a logical parent backed by ordered member IDs in `GroupData`. Groups can collapse members by distance and supply inherited hidden/locked behavior.
+- `FOLDER`: a non-world organizational parent backed by ordered member IDs in `FolderData`; folders can have local navigation keybinds.
+
+`WaypointManager` is the in-memory authority for the item list and the three backing maps. It creates/removes items, maintains membership and ordering, converts selections into clumps/groups/folders, combines/unclumps, resolves occupancy, computes clump averages, applies proximity/manual sort, and answers inherited hidden/locked state. Mutating callers are responsible for invoking `WaypointsClient.saveWaypoints()`.
+
+Do not bypass manager operations when membership is involved: removing or moving an item may require edits in more than one backing map. `WaypointManager.replaceAll(...)` is the load/import boundary.
+
+## Persistence and compatibility
+
+All current data lives under the Minecraft game directory:
+
+```text
+wwaypoints/
+  config/
+    wwaypoints.json
+    wwaypoints_label_presets.json
+    ...templates/pinned/config-owned files...
+    Custom Icons/
+  Worlds/
+    Singleplayer/<save-folder>/<namespace_dimension>.json
+    Servers/<sanitized-address>/<namespace_dimension>.json
+    Realms/<sanitized-name>/<namespace_dimension>.json
+```
+
+`ModPaths` owns these names and sanitization. The lowercase `wwaypoints/worlds` tree and flat/per-world layouts are legacy read/migration locations and must remain supported unless an approved format migration removes them.
+
+`WaypointStorage` owns dimension files. Current files use schema marker `wwaypoints.dimension`, format 10, an `items` array, container membership, and UI folded/navigation state. Loading accepts older object/array formats, repairs missing IDs and built-in preset references, normalizes legacy fields, and falls back to `.bak` or timestamped backups. Writes build an immutable JSON snapshot on the client thread, enqueue it on `WaypointSaveQueue`, and atomically rotate backups. Never perform ad-hoc JSON writes beside it.
+
+`ConfigStorage` owns `wwaypoints/config/wwaypoints.json`, normalization, legacy field migration, defaults, and `.bak` recovery. `ModConfig` contains both current settings and explicit legacy/migration flags. A null/negative/NaN field is often a deliberate “inherit global default” sentinel.
+
+`SaveMigration` performs the one-time safety copy to `wwaypoints_old` before large legacy migrations. `AtomicJsonFile` is the shared atomic-file primitive. Do not bump waypoint/config/preset/template format versions without approval.
+
+Global client data is intentionally not world-scoped:
+
+- `WaypointTemplates` + `WaypointTemplatesStorage`: reusable relative group/clump structures, rotated from a stored anchor/facing when applied.
+- `LabelPresetStore`: format-1 “My Presets” registry with stable UUID IDs, built-in origin/reset metadata, visibility, color/block properties, scale curves, and targeted built-in migrations.
+- pinned built-in/custom icons and UI preferences in `ModConfig`.
+
+## Label system
+
+The modern label type is `STYLIST`. `TEXT`, `ICON`, and `INITIAL` remain serialized legacy values for compatibility.
+
+`label/compose` is the data model:
+
+- `LabelComposition` owns ordered `icon`, `text`, `distance`, and `shape` layers plus group offset.
+- each element owns visibility, transform, appearance, and angle rules through its element type and `ElementStyle`.
+- `LabelGlobals` owns composition-wide render behavior and scale-curve settings.
+
+`LabelPresetStore` is the preset authority. Applying a preset stores its ID plus copied composition/globals on the waypoint as required by the current behavior. Per-waypoint edits live on the waypoint; later preset-store changes do not automatically rewrite every copied property. `WaypointLabelPresetService`, `LabelPresetColorService`, `PresetDeletionService`, and preset import/export helpers centralize these transitions.
+
+`LabelCompositionRenderer` renders a resolved composition. `WaypointOverlayLabelRenderer` projects visible world positions into HUD coordinates, resolves scale/fade/occlusion, caches sprites, and performs hit/hover behavior. `LabelProjection`, `LabelScaleMath`, `TextInkMetrics`, `FirstLetterIconMath`, and `ShapeMaskRenderer` are pure-ish math/render helpers with focused tests.
+
+The primary Label Stylist is the global settings page. A secondary/detached stylist edits one waypoint. Keep both paths consistent, especially preset updates, preview color, reset, block properties, and undo.
+
+## World rendering
+
+`WaypointWorldRenderer` owns 3D block highlights and connections. It runs in Fabric world render phases, separates ordinary depth-tested geometry from through-wall/transparent-host work, and has a post-Iris composite path invoked by `GameRendererPostCompositeFillMixin` so filled highlights survive shader-pack composition.
+
+Geometry comes from:
+
+- `BlockModelHighlightGeometry` / `BlockModelShape` for cached voxel/model outlines;
+- `ClumpCubeHighlightGeometry` for clump members;
+- `WorldBlockIconService` and related lookup helpers for block/icon resolution;
+- `WaypointSettingsResolver` for global defaults plus per-waypoint overrides.
+
+Labels are not world geometry; they render later through the HUD callback. This split is intentional. When changing visibility, fade, through-walls, projected dimensions, or group collapse, check both the 3D block pass and the HUD label pass.
+
+## Screens and UI structure
+
+The large root screens are orchestrators:
+
+- `WaypointListScreen`: list/editor lifecycle and dispatch. `WaypointList*` helpers own tree modeling, layout cache, scrolling, selection, drag/drop, context menus, field edits, details controls, color picker, rendering, and undo snapshots.
+- `SettingsScreen`: navigation/page lifecycle and dispatch. `Settings*Page`, `SettingsComposer*`, search, navigation, row-control, render, scroll, and undo helpers own the actual behavior.
+- `PresetLibraryScreen`, `ImportExportScreen`, `WaypointStylistScreen`, and `TemplateEditorScreen`: high-level modal flows with adjacent helpers/services.
+- `Ui*` classes: the shared theme, controls, popup host, dropdowns, sliders, list viewport, and texture buttons. wWorld Map consumes a small subset, so avoid casual visibility/signature changes.
+
+`SettingsExtensions` is the deliberate external settings-page registry used by wWorld Map. Besides page registration and basic rows, its public contract includes `createScreen(...)` for opening a specific extension directly and `PageContext.toggleWithButton(...)` for compound rows. `ScreenPopupHost` and `WaypointMapListPanel` are also integration surfaces. `WaypointWorldRenderer.renderDefault(...)` is deliberately named to leave the wWorld Map mixin target unambiguous. wWaypoints must still run without wWorld Map.
+
+## Creation and secondary features
+
+- `QuickWaypointController` turns a key press/hold into one waypoint or clump painting, applies defaults/presets, respects current menu-navigation scope, and saves through its injected context.
+- `WaypointDefaultsService` and `WaypointSettingsResolver` are the sources of truth for new-item defaults and effective render values.
+- `WaypointTemplateService` captures/applies relative structures; `WaypointTemplates` performs facing rotation and unique naming.
+- `ChatCoordinateService` parses coordinates; `ChatWaypointIntegration` decorates chat and opens a prefilled create flow.
+- `DeathWaypointRuntime` + `DeathWaypointService` create, limit, hide, and delete-on-arrival death markers.
+- `HopliteSupplyDropService`, `HopliteAutoPickService`, and `HopliteWaypointStyle` own temporary Hoplite markers and their appearance/cleanup.
+- `WaypointDimensionProjectionService` supports projected Nether/Overworld views while the editor is inspecting another dimension.
+- `importers/xaero` parses Xaero files and provides its import screen. The general import/export screens also handle wWaypoints schemas, clipboard batches, merge/replace decisions, presets, and templates.
+- toggle-sneak behavior is spread across `ToggleSneakService`, configuration UI, and several narrow Minecraft mixins. Treat it as a separate feature subsystem.
+
+## Mixins
+
+Mixins are intentionally narrow. They expose render/font/key internals, decorate chat coordinates, intercept sign opening, support toggle sneak, retain hidden potion icons, adjust item alpha/atlas behavior, and provide the post-composite fill hook. The required list is in `src/client/resources/wwaypoints.client.mixins.json`; an incompatible required injection should fail loudly.
+
+## Where to start for common changes
+
+| Change | Start here | Also inspect |
+| --- | --- | --- |
+| Saved waypoint fields or hierarchy | `Waypoint`, `WaypointManager`, `WaypointStorage` | import/export, templates, migration tests |
+| Defaults/effective settings | `ModConfig`, `ConfigStorage`, `WaypointDefaultsService`, `WaypointSettingsResolver` | settings UI, presets, special waypoint styles |
+| Label appearance/composition | `label/compose`, `LabelPresetStore`, `LabelCompositionRenderer` | both stylist modes, overlay renderer, import/export |
+| World highlight behavior | `WaypointWorldRenderer` | geometry helpers, shader/composite mixin, visibility resolver |
+| Waypoint list behavior | `WaypointListScreen` and the matching `WaypointList*` helper | undo, live hash, storage/navigation state |
+| Settings behavior | `SettingsScreen`, page/router/composer helpers | config normalization, search index, reset |
+| New quick-create path | `QuickWaypointController` | keybindings, defaults, presets, save call |
+| wWorld Map compatibility | `SettingsExtensions`, `WaypointMapListPanel`, public UI controls | sibling `wWorld Map/integration/WwWaypointCompat` |
+
+## Build and verification
+
+The branch guard requires `minecraft_version=1.21.11`. Useful commands:
+
+```powershell
+.\gradlew.bat test
+.\gradlew.bat codeHealth
+.\gradlew.bat build
+```
+
+`check` depends on `codeHealth`. Tests cover persistence/migration, manager hierarchy rules, creation services, label/preset behavior, UI math/state models, import/export helpers, and render contracts; Minecraft runtime rendering still requires the matching Prism workflow in `CONTRIBUTING.md`.
+
+Before finishing a behavior change, verify all relevant surfaces: runtime, settings/defaults, storage/migration, presets/templates, import/export, primary and detached editors, keybindings, and the active supported version branches when the task spans them.

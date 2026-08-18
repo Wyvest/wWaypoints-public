@@ -6,7 +6,8 @@
 	"description": "In-world waypoints with clumps, groups, and a clean editor.",
 	"authors": [
 		"wSmoothie",
-		"Sheet_Ghost"
+		"Sheet_Ghost",
+		"literal.uu"
 	],
 	"license": "All Rights Reserved",
 	"icon": "assets/wwaypoints/icon.png",

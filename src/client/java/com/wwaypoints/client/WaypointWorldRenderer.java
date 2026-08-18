@@ -82,7 +82,7 @@ public final class WaypointWorldRenderer {
 
 		Object queue = context.commandQueue();
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
-		render(matrices, consumers, needsEndBatch, submit, manager, supplier, BlockRenderPass.ALL);
+		renderDefault(matrices, consumers, needsEndBatch, submit, manager, supplier, BlockRenderPass.ALL);
 
 		ModConfig cfg = supplier.get();
 		// Labels are rendered in screen-space HUD overlay now.
@@ -204,7 +204,7 @@ public final class WaypointWorldRenderer {
 		return true;
 	}
 
-	private static void render(
+	private static void renderDefault(
 		PoseStack matrices,
 		MultiBufferSource consumers,
 		boolean needsEndBatch,

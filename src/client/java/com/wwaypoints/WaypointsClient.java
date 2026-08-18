@@ -234,6 +234,7 @@ public class WaypointsClient implements ClientModInitializer {
 		log("WaypointsClient.onInitializeClient", "Client initialization started", null);
 
 		loadStartupState();
+		com.wwaypoints.client.screen.WaypointMenuShortcut.register();
 		registerClientCommands();
 		registerRenderCallbacks();
 		registerBlockInteractionCallbacks();

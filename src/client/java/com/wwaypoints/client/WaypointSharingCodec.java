@@ -1,0 +1,404 @@
+package com.wwaypoints.client;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
+import com.google.gson.JsonObject;
+import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.label.preset.BuiltInPresets;
+import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.label.preset.LabelPresetStore;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Converts sharing payloads without changing the on-disk waypoint schema. */
+public final class WaypointSharingCodec {
+	private static final Gson GSON = new Gson();
+	private static final String SHARING_METADATA = "sharing";
+	private static final String APPEARANCE_POLICY = "appearancePolicy";
+
+	private WaypointSharingCodec() {
+	}
+
+	public static JsonObject snapshotWaypoint(WaypointManager manager, Waypoint waypoint) {
+		return snapshotWaypoint(manager, waypoint, AppearancePolicy.SHARE_APPEARANCE);
+	}
+
+	public static JsonObject snapshotWaypoint(WaypointManager manager, Waypoint waypoint, AppearancePolicy appearancePolicy) {
+		return snapshot(manager, waypoint != null ? List.of(waypoint) : List.of(), appearancePolicy);
+	}
+
+	public static JsonObject snapshotFolder(WaypointManager manager, String folderId) {
+		return snapshotFolder(manager, folderId, AppearancePolicy.SHARE_APPEARANCE);
+	}
+
+	public static JsonObject snapshotFolder(WaypointManager manager, String folderId, AppearancePolicy appearancePolicy) {
+		Waypoint folder = manager != null ? manager.getById(folderId) : null;
+		FolderData data = manager != null ? manager.getFolderData(folderId) : null;
+		if (folder == null || data == null || folder.getType() != Waypoint.Type.FOLDER) {
+			return emptySnapshot();
+		}
+		List<Waypoint> items = new ArrayList<>();
+		Set<String> included = new HashSet<>();
+		ArrayDeque<String> queue = new ArrayDeque<>();
+		queue.add(folderId);
+		while (!queue.isEmpty()) {
+			String id = queue.removeFirst();
+			if (!included.add(id)) {
+				continue;
+			}
+			Waypoint waypoint = manager.getById(id);
+			if (waypoint == null) {
+				continue;
+			}
+			items.add(waypoint);
+			if (waypoint.getType() == Waypoint.Type.FOLDER) {
+				FolderData children = manager.getFolderData(id);
+				if (children != null) queue.addAll(children.getMemberIds());
+			} else if (waypoint.getType() == Waypoint.Type.GROUP) {
+				GroupData children = manager.getGroupData(id);
+				if (children != null) queue.addAll(children.getMemberIds());
+			}
+		}
+		return snapshot(manager, items, appearancePolicy);
+	}
+
+	public static Waypoint importOneTime(WaypointManager manager, JsonObject payload, String deliveryId) {
+		if (manager == null || payload == null || deliveryId == null || deliveryId.isBlank()) {
+			return null;
+		}
+		String localId = "shared-once-" + deliveryId;
+		Waypoint existing = manager.getById(localId);
+		if (existing != null) {
+			return existing;
+		}
+		JsonObject copy = payload.deepCopy();
+		JsonArray items = copy.getAsJsonArray("items");
+		if (items == null || items.isEmpty() || !items.get(0).isJsonObject()) {
+			return null;
+		}
+		items.get(0).getAsJsonObject().addProperty("id", localId);
+		WaypointStorage.LoadResult loaded = WaypointStorageV10Reader.loadV10(copy);
+		merge(manager, loaded, Set.of(), appearancePolicy(payload));
+		return manager.getById(localId);
+	}
+
+	public static String replaceSharedFolder(WaypointManager manager, String previousFolderId, JsonObject payload) {
+		if (manager == null || payload == null) {
+			return null;
+		}
+		WaypointStorage.LoadResult loaded = WaypointStorageV10Reader.loadV10(payload);
+		String incomingFolderId = loaded.waypoints().stream()
+			.filter(waypoint -> waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER)
+			.map(Waypoint::getId)
+			.findFirst()
+			.orElse(null);
+		if (incomingFolderId == null) {
+			return null;
+		}
+		Set<String> removed = collectContainerTree(manager, previousFolderId);
+		for (Waypoint incoming : loaded.waypoints()) {
+			if (incoming != null) removed.add(incoming.getId());
+		}
+		merge(manager, loaded, removed, appearancePolicy(payload));
+		return incomingFolderId;
+	}
+
+	public static String hash(JsonObject payload) {
+		try {
+			byte[] digest = MessageDigest.getInstance("SHA-256").digest(payload.toString().getBytes(StandardCharsets.UTF_8));
+			StringBuilder value = new StringBuilder(digest.length * 2);
+			for (byte part : digest) value.append(String.format("%02x", part));
+			return value.toString();
+		} catch (Exception ignored) {
+			return Integer.toHexString(payload.toString().hashCode());
+		}
+	}
+
+	public static AppearancePolicy appearancePolicy(JsonObject payload) {
+		if (payload == null || !payload.has(SHARING_METADATA) || !payload.get(SHARING_METADATA).isJsonObject()) {
+			return AppearancePolicy.SHARE_APPEARANCE;
+		}
+		JsonObject sharing = payload.getAsJsonObject(SHARING_METADATA);
+		if (!sharing.has(APPEARANCE_POLICY)) return AppearancePolicy.SHARE_APPEARANCE;
+		try {
+			return AppearancePolicy.fromWireValue(sharing.get(APPEARANCE_POLICY).getAsString());
+		} catch (Exception ignored) {
+			return AppearancePolicy.SHARE_APPEARANCE;
+		}
+	}
+
+	private static JsonObject snapshot(WaypointManager manager, List<Waypoint> waypoints, AppearancePolicy appearancePolicy) {
+		if (manager == null) return emptySnapshot();
+		AppearancePolicy policy = appearancePolicy != null ? appearancePolicy : AppearancePolicy.SHARE_APPEARANCE;
+		JsonObject root = WaypointStorageSerializer.buildRoot(
+			waypoints,
+			manager.getClumpsByIdInternal(),
+			manager.getGroupsByIdInternal(),
+			manager.getFoldersByIdInternal(),
+			Set.of(),
+			Set.of(),
+			List.of()
+		);
+		materializeLabelStyles(root, waypoints);
+		stripLocalOnlyFolderProperties(root);
+		if (policy == AppearancePolicy.RECIPIENT_DEFAULTS) stripSharedAppearance(root);
+		JsonObject sharing = new JsonObject();
+		sharing.addProperty(APPEARANCE_POLICY, policy.wireValue);
+		root.add(SHARING_METADATA, sharing);
+		return root;
+	}
+
+	private static void stripSharedAppearance(JsonObject root) {
+		JsonArray items = root.getAsJsonArray("items");
+		if (items == null) return;
+		for (JsonElement element : items) {
+			if (!element.isJsonObject()) continue;
+			JsonObject item = element.getAsJsonObject();
+			if (!"folder".equals(item.has("type") ? item.get("type").getAsString() : "")) {
+				item.remove("icon");
+				item.remove("label");
+			}
+			JsonArray blocks = item.has("blocks") && item.get("blocks").isJsonArray() ? item.getAsJsonArray("blocks") : null;
+			if (blocks == null) continue;
+			for (JsonElement block : blocks) {
+				if (block.isJsonObject()) block.getAsJsonObject().remove("icon");
+			}
+		}
+	}
+
+	private static void materializeLabelStyles(JsonObject root, List<Waypoint> waypoints) {
+		Map<String, Waypoint> byId = new HashMap<>();
+		for (Waypoint waypoint : waypoints) {
+			if (waypoint != null) byId.put(waypoint.getId(), waypoint);
+		}
+		JsonArray items = root.getAsJsonArray("items");
+		if (items == null) return;
+		for (JsonElement element : items) {
+			if (!element.isJsonObject()) continue;
+			JsonObject item = element.getAsJsonObject();
+			Waypoint waypoint = byId.get(item.has("id") ? item.get("id").getAsString() : "");
+			if (waypoint == null) continue;
+			LabelComposition composition = LabelPresetStore.effectiveComposition(waypoint, WaypointsClient.getConfig());
+			LabelGlobals globals = LabelPresetStore.effectiveGlobals(waypoint);
+			String legacyBuiltIn = legacyBuiltInId(waypoint);
+			if (composition == null && legacyBuiltIn != null) composition = BuiltInPresets.compositionFor(legacyBuiltIn);
+			if (globals == null && legacyBuiltIn != null) globals = BuiltInPresets.globalsFor(legacyBuiltIn);
+			if (composition == null && globals == null) continue;
+			JsonObject label = item.has("label") && item.get("label").isJsonObject()
+				? item.getAsJsonObject("label") : new JsonObject();
+			label.add("preset", JsonNull.INSTANCE);
+			JsonObject customizations = new JsonObject();
+			if (composition != null) customizations.add("composition", GSON.toJsonTree(composition));
+			if (globals != null) customizations.add("globals", GSON.toJsonTree(globals));
+			label.addProperty("customized", true);
+			label.add("customizations", customizations);
+			item.add("label", label);
+		}
+	}
+
+	private static String legacyBuiltInId(Waypoint waypoint) {
+		return switch (waypoint.getLabelType()) {
+			case TEXT -> "builtin.text";
+			case ICON, INITIAL -> "builtin.icon";
+			default -> null;
+		};
+	}
+
+	private static void stripLocalOnlyFolderProperties(JsonObject root) {
+		JsonArray items = root.getAsJsonArray("items");
+		if (items == null) return;
+		for (JsonElement element : items) {
+			if (!element.isJsonObject()) continue;
+			JsonObject item = element.getAsJsonObject();
+			if (!"folder".equals(item.has("type") ? item.get("type").getAsString() : "")) continue;
+			JsonObject properties = item.getAsJsonObject("properties");
+			if (properties == null) continue;
+			properties.remove("folderKeybind");
+			if (properties.isEmpty()) item.remove("properties");
+		}
+	}
+
+	private static JsonObject emptySnapshot() {
+		JsonObject root = new JsonObject();
+		root.addProperty("schema", "wwaypoints.dimension");
+		root.addProperty("format", 10);
+		root.add("items", new JsonArray());
+		return root;
+	}
+
+	private static Set<String> collectContainerTree(WaypointManager manager, String folderId) {
+		Set<String> result = new HashSet<>();
+		if (folderId == null || folderId.isBlank()) return result;
+		ArrayDeque<String> queue = new ArrayDeque<>();
+		queue.add(folderId);
+		while (!queue.isEmpty()) {
+			String id = queue.removeFirst();
+			if (!result.add(id)) continue;
+			Waypoint waypoint = manager.getById(id);
+			if (waypoint == null) continue;
+			if (waypoint.getType() == Waypoint.Type.FOLDER) {
+				FolderData data = manager.getFolderData(id);
+				if (data != null) queue.addAll(data.getMemberIds());
+			} else if (waypoint.getType() == Waypoint.Type.GROUP) {
+				GroupData data = manager.getGroupData(id);
+				if (data != null) queue.addAll(data.getMemberIds());
+			}
+		}
+		return result;
+	}
+
+	private static void merge(
+		WaypointManager manager,
+		WaypointStorage.LoadResult loaded,
+		Set<String> removed,
+		AppearancePolicy appearancePolicy
+	) {
+		boolean shareAppearance = appearancePolicy != AppearancePolicy.RECIPIENT_DEFAULTS;
+		Set<String> incomingIds = new HashSet<>();
+		List<Waypoint> incomingWaypoints = new ArrayList<>();
+		for (Waypoint waypoint : loaded.waypoints()) {
+			if (waypoint == null) continue;
+			incomingIds.add(waypoint.getId());
+			Waypoint existing = manager.getById(waypoint.getId());
+			if (existing != null && existing.getType() == waypoint.getType()) {
+				overwrite(existing, waypoint, shareAppearance);
+				incomingWaypoints.add(existing);
+			} else {
+				if (!shareAppearance) applyRecipientDefaultAppearance(waypoint);
+				incomingWaypoints.add(waypoint);
+			}
+		}
+		List<Waypoint> waypoints = new ArrayList<>();
+		for (Waypoint waypoint : manager.getWaypoints()) {
+			if (waypoint != null && !removed.contains(waypoint.getId()) && !incomingIds.contains(waypoint.getId())) {
+				waypoints.add(waypoint);
+			}
+		}
+		waypoints.addAll(incomingWaypoints);
+		Map<String, ClumpData> clumps = filtered(manager.getClumpsByIdInternal(), removed, incomingIds);
+		Map<String, GroupData> groups = filtered(manager.getGroupsByIdInternal(), removed, incomingIds);
+		Map<String, FolderData> folders = filtered(manager.getFoldersByIdInternal(), removed, incomingIds);
+		clumps.putAll(loaded.clumpsById());
+		groups.putAll(loaded.groupsById());
+		folders.putAll(loaded.foldersById());
+		manager.replaceAll(waypoints, clumps, groups, folders);
+	}
+
+	private static void overwrite(Waypoint target, Waypoint source, boolean shareAppearance) {
+		String folderKeybind = target.getType() == Waypoint.Type.FOLDER ? target.getFolderNavigationKeybind() : null;
+		target.setName(source.getName());
+		target.setPosition(source.getPosition());
+		target.setColorHsv(source.getHueDeg(), source.getSaturation(), source.getValue());
+		target.setDisplayMode(source.getDisplayMode());
+		if (shareAppearance || target.getType() == Waypoint.Type.FOLDER) {
+			target.setIconId(source.getIconId());
+			target.setLabelType(source.getLabelType());
+			target.setIconLabelMode(source.getIconLabelMode());
+		}
+		target.setHidden(source.isHidden());
+		target.setLocked(source.isLocked());
+		copyIntOverride(source.hasOutlineOpacityPercentOverride(), source.getOutlineOpacityPercentOverride(),
+			target::setOutlineOpacityPercentOverride, target::clearOutlineOpacityPercentOverride);
+		copyIntOverride(source.hasFillOpacityPercentOverride(), source.getFillOpacityPercentOverride(),
+			target::setFillOpacityPercentOverride, target::clearFillOpacityPercentOverride);
+		if (source.hasOutlineThicknessOverride()) target.setOutlineThicknessOverride(source.getOutlineThicknessOverride());
+		else target.clearOutlineThicknessOverride();
+		if (source.hasIconScaleOverride()) target.setIconScaleOverride(source.getIconScaleOverride());
+		else target.clearIconScaleOverride();
+		if (source.hasShowDistanceOverride()) target.setShowDistanceOverride(source.getShowDistanceOverride());
+		else target.clearShowDistanceOverride();
+		if (source.hasRenderThroughWallsOverride()) target.setRenderThroughWallsOverride(source.getRenderThroughWallsOverride());
+		else target.clearRenderThroughWallsOverride();
+		if (source.hasLabelFadeRangeOverride()) {
+			target.setLabelFadeRangeOverride(source.getLabelFadeStartBlocksOverride(), source.getLabelFadeEndBlocksOverride());
+		} else target.clearLabelFadeRangeOverride();
+		if (source.hasGroupCollapseDistanceOverride()) target.setGroupCollapseDistanceOverride(source.getGroupCollapseDistanceOverride());
+		else target.clearGroupCollapseDistanceOverride();
+		target.setAutoSupplyDrop(source.isAutoSupplyDrop());
+		target.setAutoPickWaypoint(source.isAutoPickWaypoint());
+		target.setDeathWaypoint(source.isDeathWaypoint());
+		if (source.hasDeleteOnArrivalOverride()) target.setDeleteOnArrivalOverride(source.getDeleteOnArrivalOverride());
+		else target.clearDeleteOnArrivalOverride();
+		if (shareAppearance || target.getType() == Waypoint.Type.FOLDER) {
+			target.setSourcePresetId(source.getSourcePresetId());
+			target.setLabelComposition(source.getLabelComposition());
+			target.setLabelGlobals(source.getLabelGlobals());
+			target.setPendingBlockIconResolution(source.hasPendingBlockIconResolution());
+		}
+		target.setDynamicY(source.isDynamicY());
+		target.setDynamicYOffset(source.getDynamicYOffset());
+		target.setBlockModelShape(source.getBlockModelShape());
+		if (target.getType() == Waypoint.Type.FOLDER) target.setFolderNavigationKeybind(folderKeybind);
+	}
+
+	private static void applyRecipientDefaultAppearance(Waypoint target) {
+		if (target == null || target.getType() == Waypoint.Type.FOLDER) return;
+		Waypoint defaults = new Waypoint(
+			"sharing-recipient-defaults",
+			target.getPosition(),
+			target.getName(),
+			target.getColor(),
+			"minecraft:grass_block",
+			false,
+			target.getType()
+		);
+		WaypointDefaultsService.applyDefaultsToNewWaypoint(
+			target.getPosition(),
+			defaults,
+			WaypointsClient.getConfig(),
+			null,
+			WorldBlockIconService::iconIdForWorldBlock,
+			WaypointsClient::saveConfig
+		);
+		target.setIconId(defaults.getIconId());
+		target.setLabelType(defaults.getLabelType());
+		target.setIconLabelMode(defaults.getIconLabelMode());
+		target.setSourcePresetId(defaults.getSourcePresetId());
+		target.setLabelComposition(LabelCompositions.deepCopy(defaults.getLabelComposition()));
+		target.setLabelGlobals(LabelGlobals.copy(defaults.getLabelGlobals()));
+		target.setPendingBlockIconResolution(defaults.hasPendingBlockIconResolution());
+	}
+
+	private static void copyIntOverride(boolean present, int value, java.util.function.IntConsumer setter, Runnable clearer) {
+		if (present) setter.accept(value);
+		else clearer.run();
+	}
+
+	private static <T> Map<String, T> filtered(Map<String, T> source, Set<String> removed, Set<String> incoming) {
+		Map<String, T> result = new HashMap<>();
+		for (Map.Entry<String, T> entry : source.entrySet()) {
+			if (!removed.contains(entry.getKey()) && !incoming.contains(entry.getKey())) result.put(entry.getKey(), entry.getValue());
+		}
+		return result;
+	}
+
+	public enum AppearancePolicy {
+		SHARE_APPEARANCE("share_appearance"),
+		RECIPIENT_DEFAULTS("recipient_defaults");
+
+		private final String wireValue;
+
+		AppearancePolicy(String wireValue) {
+			this.wireValue = wireValue;
+		}
+
+		private static AppearancePolicy fromWireValue(String value) {
+			for (AppearancePolicy policy : values()) {
+				if (policy.wireValue.equalsIgnoreCase(value)) return policy;
+			}
+			return SHARE_APPEARANCE;
+		}
+	}
+}

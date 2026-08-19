@@ -617,6 +617,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	void markDirty() {
 		dirty = true;
 		lastDirtyAtMs = System.currentTimeMillis();
+		com.wwaypoints.client.sharing.WaypointSharingService.get().onLocalWaypointsChanged();
 	}
 
 
@@ -665,6 +666,24 @@ public class WaypointListScreen extends WaypointListScreenState {
 
 	void deleteSelected() {
 		WaypointListScreenActions.deleteSelected(this);
+	}
+
+	void openSharing() {
+		if (selected == null) {
+			return;
+		}
+		boolean waypointShareable = selected.getType() == Waypoint.Type.NORMAL || selected.getType() == Waypoint.Type.CLUMP;
+		boolean sharedFolder = selected.getType() == Waypoint.Type.FOLDER
+			&& com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(selected) != null;
+		if (!waypointShareable && !sharedFolder) {
+			return;
+		}
+		ScreenPopupHost.open(this, new WaypointShareScreen(this, selected));
+	}
+
+	void stopSharingSelectedFolder() {
+		if (selected == null) return;
+		WaypointShareScreen.confirmStopSharing(this, selected, this::requestRefresh);
 	}
 
 	@Override

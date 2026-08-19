@@ -283,6 +283,33 @@ final class WaypointListInitControlsCoordinator {
 		screen.addWaypointWidget(cancelButton);
 		screen.deleteButton = cancelButton;
 
+		UiButton shareButton = new UiButton(
+			screen.windowLeft + screen.windowWidth - panelPadding - 252,
+			footerActionY,
+			80,
+			20,
+			Component.literal("Share"),
+			screen::openSharing,
+			true,
+			UiButton.Style.PRIMARY
+		);
+		screen.addWaypointWidget(shareButton);
+		screen.shareButton = shareButton;
+
+		UiButton stopSharingButton = new UiButton(
+			screen.windowLeft + screen.windowWidth - panelPadding - 252,
+			footerActionY,
+			80,
+			20,
+			Component.literal("Stop Sharing"),
+			screen::stopSharingSelectedFolder,
+			true,
+			UiButton.Style.DANGER
+		);
+		stopSharingButton.visible = false;
+		screen.addWaypointWidget(stopSharingButton);
+		screen.stopSharingButton = stopSharingButton;
+
 		UiButton closeButton = new UiButton(
 			screen.windowLeft + screen.windowWidth - panelPadding - 80,
 			footerActionY,

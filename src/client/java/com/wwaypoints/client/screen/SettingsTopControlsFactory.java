@@ -58,7 +58,7 @@ final class SettingsTopControlsFactory {
 			Component.literal("Reset page to defaults"),
 			resetIcon, 10, topBtnPad, onResetPage
 		);
-		if (page == null || page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+		if (page == null || page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || page == SettingsScreen.Page.SHARING) {
 			resetPageBtn.active = false;
 		}
 		String expandTip = windowedMode ? "Expand to fullscreen" : "Shrink to window";
@@ -66,6 +66,8 @@ final class SettingsTopControlsFactory {
 			? "External settings pages handle their own reset actions."
 			: page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
 			? "Use the local reset buttons in Waypoint Presets."
+			: page == SettingsScreen.Page.SHARING
+			? "Patreon account state is managed by the backend."
 			: "Reset current page settings to defaults";
 		return new TopButtons(closeBtn, expandBtn, resetPageBtn, "Close settings", expandTip, resetTip);
 	}

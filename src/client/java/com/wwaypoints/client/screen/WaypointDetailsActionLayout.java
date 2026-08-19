@@ -50,12 +50,39 @@ final class WaypointDetailsActionLayout {
 			controls.deleteButton().setY(state.windowTop() + state.windowHeight() - 30);
 			controls.deleteButton().setWidth(80);
 			controls.deleteButton().setHeight(btnH);
+			if (controls.stopSharingButton() != null) {
+				controls.stopSharingButton().visible = state.ownedSharedFolder();
+				controls.stopSharingButton().active = state.ownedSharedFolder();
+				controls.stopSharingButton().setX(state.windowLeft() + state.windowWidth() - 16 - 252);
+				controls.stopSharingButton().setY(state.windowTop() + state.windowHeight() - 30);
+				controls.stopSharingButton().setWidth(80);
+				controls.stopSharingButton().setHeight(btnH);
+			}
+			if (controls.shareButton() != null) {
+				boolean waypointShareable = state.selectedType() == Waypoint.Type.NORMAL || state.selectedType() == Waypoint.Type.CLUMP;
+				boolean shareable = !state.bulkEditing() && !state.multiEditing() && (waypointShareable || state.sharedFolder());
+				controls.shareButton().visible = shareable;
+				controls.shareButton().active = shareable;
+				controls.shareButton().setMessage(Component.literal(state.sharedFolder() ? "People" : "Share"));
+				controls.shareButton().setX(state.windowLeft() + state.windowWidth() - 16 - (state.ownedSharedFolder() ? 338 : 252));
+				controls.shareButton().setY(state.windowTop() + state.windowHeight() - 30);
+				controls.shareButton().setWidth(80);
+				controls.shareButton().setHeight(btnH);
+			}
 		} else {
 			controls.createButton().setMessage(Component.literal("Create Waypoint"));
 			controls.createButton().active = state.validCoords() && state.anyEnabled();
 			controls.createButton().visible = true;
 			controls.deleteButton().visible = false;
 			controls.deleteButton().active = false;
+			if (controls.shareButton() != null) {
+				controls.shareButton().visible = false;
+				controls.shareButton().active = false;
+			}
+			if (controls.stopSharingButton() != null) {
+				controls.stopSharingButton().visible = false;
+				controls.stopSharingButton().active = false;
+			}
 			controls.createButton().setX(state.detailsLeft());
 			controls.createButton().setWidth(state.detailsWidth());
 		}
@@ -120,6 +147,8 @@ final class WaypointDetailsActionLayout {
 		ToggleRowWidget waypointVisibleToggle,
 		AbstractWidget createButton,
 		AbstractWidget deleteButton,
+		AbstractWidget shareButton,
+		AbstractWidget stopSharingButton,
 		AbstractWidget closeButton,
 		int detailsLeft,
 		int detailsWidth,
@@ -137,6 +166,8 @@ final class WaypointDetailsActionLayout {
 		boolean groupOrFolderSelected,
 		boolean validCoords,
 		boolean anyEnabled,
+		boolean sharedFolder,
+		boolean ownedSharedFolder,
 		int windowLeft,
 		int windowTop,
 		int windowWidth,

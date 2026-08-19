@@ -35,6 +35,14 @@ public final class WorldContextResolver {
 		return "local";
 	}
 
+	public static String sharingServerKey(Minecraft client) {
+		if (client == null || client.getCurrentServer() == null || client.getCurrentServer().ip == null) {
+			return null;
+		}
+		String value = client.getCurrentServer().ip.trim().toLowerCase(Locale.ROOT);
+		return value.isEmpty() ? null : value;
+	}
+
 	public static WaypointStorage.WorldLocation worldLocation(Minecraft client, String resolvedWorldId) {
 		String safe = ModPaths.sanitizeForFilename(resolvedWorldId);
 		if (client == null) {

@@ -47,6 +47,9 @@ final class SettingsPageRouter {
 			case KEYBINDS:
 				SettingsKeybindsPage.build(screen, startY, btnH, rowGap);
 				break;
+			case SHARING:
+				SettingsSharingPage.build(screen, startY, btnH, rowGap);
+				break;
 			case WAYPOINTS_LABEL_STYLIST:
 				if (showingEmbeddedPresetLibrary(screen)) {
 					buildEmbeddedPresetLibraryPage(screen, startY);

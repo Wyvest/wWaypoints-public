@@ -871,6 +871,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    static enum Page {
       GENERAL("General"),
       KEYBINDS("Keybinds"),
+      SHARING("Sharing"),
       WAYPOINTS_LABEL_STYLIST("Waypoint Presets"),
       WAYPOINTS("Defaults"),
       DEFAULTS("Defaults"),

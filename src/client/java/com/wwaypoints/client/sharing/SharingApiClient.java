@@ -1,0 +1,270 @@
+package com.wwaypoints.client.sharing;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+final class SharingApiClient {
+	private static final URI API = URI.create("https://backend.wsmoothie.com/api/v1/sharing/");
+	private static final Duration TIMEOUT = Duration.ofSeconds(12);
+	private final HttpClient client = HttpClient.newBuilder()
+		.connectTimeout(Duration.ofSeconds(8))
+		.followRedirects(HttpClient.Redirect.NEVER)
+		.build();
+	private final Gson gson = new Gson();
+
+	CompletableFuture<Boolean> presence(String token, SharingWorldContext context) {
+		return request(token, "presence", "POST", contextJson(context)).thenApply(response -> response.statusCode() == 200);
+	}
+
+	CompletableFuture<List<Player>> players(String token, SharingWorldContext context) {
+		String query = "players?server_key=" + encode(context.serverKey()) + "&world_key=" + encode(context.worldKey());
+		return request(token, query, "GET", null).thenApply(response -> {
+			requireSuccess(response, 200);
+			JsonArray values = object(response).getAsJsonArray("players");
+			List<Player> result = new ArrayList<>();
+			if (values != null) {
+				for (JsonElement value : values) {
+					JsonObject player = value.getAsJsonObject();
+					result.add(new Player(string(player, "username"), bool(player, "paid"), bool(player, "can_one_time_share")));
+				}
+			}
+			return result;
+		});
+	}
+
+	CompletableFuture<String> sendOneTime(String token, SharingWorldContext context, String username, JsonObject waypoint) {
+		JsonObject body = contextJson(context);
+		body.addProperty("target_username", username);
+		body.addProperty("dimension_key", context.dimensionKey());
+		body.add("waypoint", waypoint);
+		return request(token, "one-time", "POST", body).thenApply(response -> {
+			requireSuccess(response, 201);
+			return string(object(response), "delivery_id");
+		});
+	}
+
+	CompletableFuture<List<OneTimeDelivery>> inbox(String token, SharingWorldContext context) {
+		String query = "one-time/inbox?server_key=" + encode(context.serverKey()) + "&world_key=" + encode(context.worldKey());
+		return request(token, query, "GET", null).thenApply(response -> {
+			requireSuccess(response, 200);
+			JsonArray values = object(response).getAsJsonArray("shares");
+			List<OneTimeDelivery> result = new ArrayList<>();
+			if (values != null) {
+				for (JsonElement value : values) {
+					JsonObject delivery = value.getAsJsonObject();
+					result.add(new OneTimeDelivery(string(delivery, "delivery_id"), string(delivery, "sender"),
+						string(delivery, "dimension_key"), delivery.getAsJsonObject("waypoint")));
+				}
+			}
+			return result;
+		});
+	}
+
+	CompletableFuture<Void> acknowledge(String token, String deliveryId) {
+		JsonObject body = new JsonObject();
+		body.addProperty("delivery_id", deliveryId);
+		return request(token, "one-time/ack", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
+	CompletableFuture<SharedFolder> createFolder(
+		String token,
+		SharingWorldContext context,
+		String name,
+		List<String> members,
+		JsonObject folder
+	) {
+		JsonObject body = contextJson(context);
+		body.addProperty("dimension_key", context.dimensionKey());
+		body.addProperty("name", name);
+		body.add("members", gson.toJsonTree(members));
+		body.add("folder", folder);
+		return request(token, "folders/create", "POST", body).thenApply(response -> {
+			requireSuccess(response, 201);
+			return parseFolder(object(response));
+		});
+	}
+
+	CompletableFuture<List<SharedFolder>> folders(String token, SharingWorldContext context) {
+		String query = "folders?server_key=" + encode(context.serverKey());
+		return request(token, query, "GET", null).thenApply(response -> {
+			requireSuccess(response, 200);
+			JsonArray values = object(response).getAsJsonArray("folders");
+			List<SharedFolder> result = new ArrayList<>();
+			if (values != null) {
+				for (JsonElement value : values) {
+					result.add(parseFolder(value.getAsJsonObject()));
+				}
+			}
+			return result;
+		});
+	}
+
+	CompletableFuture<Long> updateFolder(String token, String folderId, long revision, String name, JsonObject folder) {
+		JsonObject body = new JsonObject();
+		body.addProperty("folder_id", folderId);
+		body.addProperty("base_revision", revision);
+		body.addProperty("name", name);
+		body.add("folder", folder);
+		return request(token, "folders/update", "POST", body).thenApply(response -> {
+			requireSuccess(response, 200);
+			return object(response).get("revision").getAsLong();
+		});
+	}
+
+	CompletableFuture<Void> invite(String token, SharingWorldContext context, String folderId, String username) {
+		JsonObject body = contextJson(context);
+		body.addProperty("folder_id", folderId);
+		body.addProperty("target_username", username);
+		return request(token, "folders/invite", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
+	CompletableFuture<Void> removeMember(String token, String folderId, String username) {
+		JsonObject body = new JsonObject();
+		body.addProperty("folder_id", folderId);
+		body.addProperty("target_username", username);
+		return request(token, "folders/remove-member", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
+	CompletableFuture<Void> stop(String token, String folderId) {
+		JsonObject body = new JsonObject();
+		body.addProperty("folder_id", folderId);
+		return request(token, "folders/stop", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
+	CompletableFuture<Void> disbandOwned(String token) {
+		return request(token, "folders/disband-owned", "POST", new JsonObject()).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
+	private CompletableFuture<HttpResponse<String>> request(String token, String path, String method, JsonObject body) {
+		HttpRequest.Builder request = HttpRequest.newBuilder(API.resolve(path))
+			.timeout(TIMEOUT)
+			.header("Authorization", "Bearer " + token)
+			.header("X-WSmoothie-Client", "wWaypoints")
+			.header("Accept", "application/json");
+		if (body != null) {
+			request.header("Content-Type", "application/json").method(method, HttpRequest.BodyPublishers.ofString(gson.toJson(body)));
+		} else {
+			request.method(method, HttpRequest.BodyPublishers.noBody());
+		}
+		return client.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString());
+	}
+
+	private static JsonObject contextJson(SharingWorldContext context) {
+		JsonObject body = new JsonObject();
+		body.addProperty("server_key", context.serverKey());
+		body.addProperty("world_key", context.worldKey());
+		return body;
+	}
+
+	private JsonObject object(HttpResponse<String> response) {
+		JsonObject value = gson.fromJson(response.body(), JsonObject.class);
+		if (value == null) {
+			throw new SharingApiException(response.statusCode(), "invalid_response");
+		}
+		return value;
+	}
+
+	private void requireSuccess(HttpResponse<String> response, int expected) {
+		if (response.statusCode() == expected) {
+			return;
+		}
+		String error = "request_failed";
+		try {
+			error = string(object(response), "error");
+		} catch (Exception ignored) {
+		}
+		throw new SharingApiException(response.statusCode(), error);
+	}
+
+	private static SharedFolder parseFolder(JsonObject value) {
+		List<String> members = new ArrayList<>();
+		JsonArray values = value.getAsJsonArray("members");
+		if (values != null) {
+			for (JsonElement member : values) {
+				members.add(member.getAsString());
+			}
+		}
+		return new SharedFolder(string(value, "folder_id"), string(value, "owner"), bool(value, "owned"),
+			string(value, "server_key"), string(value, "world_key"), string(value, "dimension_key"),
+			string(value, "name"), value.get("revision").getAsLong(), value.getAsJsonObject("folder"), members);
+	}
+
+	private static String string(JsonObject value, String key) {
+		return value != null && value.has(key) && !value.get(key).isJsonNull() ? value.get(key).getAsString() : "";
+	}
+
+	private static boolean bool(JsonObject value, String key) {
+		return value != null && value.has(key) && value.get(key).getAsBoolean();
+	}
+
+	private static String encode(String value) {
+		return URLEncoder.encode(value, StandardCharsets.UTF_8);
+	}
+
+	record Player(String username, boolean paid, boolean canOneTimeShare) {
+	}
+
+	record OneTimeDelivery(String deliveryId, String sender, String dimensionKey, JsonObject waypoint) {
+	}
+
+	record SharedFolder(
+		String folderId,
+		String owner,
+		boolean owned,
+		String serverKey,
+		String worldKey,
+		String dimensionKey,
+		String name,
+		long revision,
+		JsonObject folder,
+		List<String> members
+	) {
+	}
+
+	static final class SharingApiException extends RuntimeException {
+		private final int statusCode;
+		private final String errorCode;
+
+		SharingApiException(int statusCode, String errorCode) {
+			super(errorCode);
+			this.statusCode = statusCode;
+			this.errorCode = errorCode;
+		}
+
+		int statusCode() {
+			return statusCode;
+		}
+
+		String errorCode() {
+			return errorCode;
+		}
+	}
+}

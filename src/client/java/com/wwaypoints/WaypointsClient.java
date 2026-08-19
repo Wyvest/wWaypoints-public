@@ -6,6 +6,7 @@ import com.wwaypoints.client.screen.WaypointCreatePreset;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.FolderData;
+import com.wwaypoints.client.sharing.WaypointSharingService;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointWorldRenderer;
 import com.wwaypoints.client.ModConfig;
@@ -284,6 +285,7 @@ public class WaypointsClient implements ClientModInitializer {
 		WaylandCursorRecoveryService.tick(client);
 		tickWorldContext(client);
 		tickServerTransferDetection(client);
+		WaypointSharingService.get().tick(client);
 		hopliteWaypointRuntime.tickSupplyDrops(client);
 		tickDeathWaypoints(client);
 		hopliteWaypointRuntime.tickAutoPick(client);
@@ -409,6 +411,7 @@ public class WaypointsClient implements ClientModInitializer {
 		}
 		// Persist any on-load cleanup (e.g., removing legacy trap entries).
 		saveWaypoints();
+		WaypointSharingService.get().onWorldJoin(client);
 	}
 
 	private static void migrateWorldIdsIfNeeded(Minecraft client, String resolvedWorldId, String legacyWorldId) {
@@ -451,6 +454,7 @@ public class WaypointsClient implements ClientModInitializer {
 	private static void handleWorldDisconnect() {
 		saveWaypoints();
 		WaypointStorage.flushPendingSaves();
+		WaypointSharingService.get().onWorldDisconnect();
 		serverTransferService.onWorldDisconnect();
 		resetDeathTracking();
 		clearProjectedRenderWaypoints();
@@ -533,6 +537,7 @@ public class WaypointsClient implements ClientModInitializer {
 		if (currentWorldId == null) {
 			return;
 		}
+		WaypointSharingService.get().onLocalWaypointsChanged();
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		String dimId = canonicalizeDimensionId(activeDimensionId);
 

@@ -143,6 +143,8 @@ LabelGlobals createDraftGlobals;
 	WaypointMenuNavigation.State navState;
 	AbstractWidget createButton;
 	AbstractWidget deleteButton;
+	AbstractWidget shareButton;
+	AbstractWidget stopSharingButton;
 	AbstractWidget closeButton;
 	AbstractWidget copyCoordsButton;
 	AbstractWidget clearUnlockedButton;

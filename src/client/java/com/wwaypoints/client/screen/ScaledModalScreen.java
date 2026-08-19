@@ -75,6 +75,10 @@ abstract class ScaledModalScreen extends Screen {
 		return ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG;
 	}
 
+	protected boolean renderPanelShadow() {
+		return true;
+	}
+
 	protected boolean submitOnEnter() {
 		return false;
 	}
@@ -105,8 +109,10 @@ abstract class ScaledModalScreen extends Screen {
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
 			graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
 		}
-		graphics.fill(panelX - 6, panelY - 6, panelX + panelWidth + 6, panelY + panelHeight + 6,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+		if (renderPanelShadow()) {
+			graphics.fill(panelX - 6, panelY - 6, panelX + panelWidth + 6, panelY + panelHeight + 6,
+				ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+		}
 		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, modalPanelBackground());
 		graphics.renderOutline(panelX, panelY, panelWidth, panelHeight, UiTheme.PANEL_BORDER);
 		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 24, modalHeaderBackground());

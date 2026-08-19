@@ -11,6 +11,7 @@ final class SettingsNavigationModel {
 	private static final Identifier NAV_CONTROLS_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_controls.png");
 	private static final Identifier NAV_INTEGRATIONS_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_integrations.png");
 	private static final Identifier NAV_DATA_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_data.png");
+	private static final Identifier NAV_SHARING_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/share.png");
 
 	private SettingsNavigationModel() {
 	}
@@ -19,6 +20,7 @@ final class SettingsNavigationModel {
 		List<SettingsSidebarEntry> entries = new ArrayList<>(List.of(
 			new SettingsSidebarEntry(SettingsScreen.Page.GENERAL, 0),
 			new SettingsSidebarEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, 0),
+			new SettingsSidebarEntry(SettingsScreen.Page.SHARING, 0),
 			new SettingsSidebarEntry(SettingsScreen.Page.KEYBINDS, 0),
 			new SettingsSidebarEntry(SettingsScreen.Page.HOPLITE, 0)
 		));
@@ -175,6 +177,7 @@ final class SettingsNavigationModel {
 		return switch (page) {
 			case GENERAL -> "General";
 			case KEYBINDS -> "Controls";
+			case SHARING -> "Sharing";
 			case WAYPOINTS_LABEL_STYLIST -> "Waypoint Presets";
 			case WAYPOINTS -> "Defaults";
 			default -> page.label;
@@ -190,6 +193,7 @@ final class SettingsNavigationModel {
 		return switch (page) {
 			case GENERAL -> NAV_GENERAL_ICON;
 			case KEYBINDS -> NAV_CONTROLS_ICON;
+			case SHARING -> NAV_SHARING_ICON;
 			case WAYPOINTS_LABEL_STYLIST -> NAV_WAYPOINTS_ICON;
 			case WAYPOINTS -> NAV_WAYPOINTS_ICON;
 			case HOPLITE -> NAV_INTEGRATIONS_ICON;
@@ -212,6 +216,7 @@ final class SettingsNavigationModel {
 			case "General" -> NAV_GENERAL_ICON;
 			case "Waypoint Presets", "Defaults" -> NAV_WAYPOINTS_ICON;
 			case "Controls", "Keybinds" -> NAV_CONTROLS_ICON;
+			case "Sharing" -> NAV_SHARING_ICON;
 			case "Integrations" -> NAV_INTEGRATIONS_ICON;
 			case "Data" -> NAV_DATA_ICON;
 			default -> null;

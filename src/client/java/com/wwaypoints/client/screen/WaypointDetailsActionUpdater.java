@@ -4,6 +4,7 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.sharing.WaypointSharingService;
 
 final class WaypointDetailsActionUpdater {
 	private WaypointDetailsActionUpdater() {
@@ -36,6 +37,10 @@ final class WaypointDetailsActionUpdater {
 		boolean showQuickRenderThroughWalls = true;
 		boolean anyEnabled = labelEnabled || blockEnabled;
 		boolean validCoords = screen.hasValidCoordinates();
+		WaypointSharingService.SharedFolderInfo sharedFolder = hasSelection
+			? WaypointSharingService.get().sharedFolderFor(screen.selected)
+			: null;
+		boolean selectedSharedFolder = selectedType == Waypoint.Type.FOLDER && sharedFolder != null;
 		WaypointDetailsActionLayout.Controls actionControls = WaypointListDetailsStateController.detailsActionControls(screen);
 		WaypointDetailsActionLayout.State actionState = new WaypointDetailsActionLayout.State(
 			hasSelection,
@@ -46,6 +51,8 @@ final class WaypointDetailsActionUpdater {
 			groupSelected || folderSelected,
 			validCoords,
 			anyEnabled,
+			selectedSharedFolder,
+			selectedSharedFolder && sharedFolder.owned(),
 			screen.windowLeft,
 			screen.windowTop,
 			screen.windowWidth,

@@ -9,7 +9,8 @@
 			"description": "In-world waypoints with clumps, groups, and a clean editor.",
 			"contributors": {
 				"wSmoothie": "Developer",
-				"Sheet_Ghost": "Developer"
+				"Sheet_Ghost": "Developer",
+				"literal.uu": "Contributor"
 			},
 			"icon": "assets/wwaypoints/icon.png"
 		},

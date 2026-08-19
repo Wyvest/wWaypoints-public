@@ -31,6 +31,7 @@ bin/
 # fabric
 
 run/
+/wwaypoints/
 
 # local exports / logs
 downloads/

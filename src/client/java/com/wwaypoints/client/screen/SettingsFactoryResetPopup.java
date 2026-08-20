@@ -122,7 +122,7 @@ final class SettingsFactoryResetPopup {
 		graphics.fill(0, 0, screen.width, screen.height, UiTheme.OVERLAY_DIM);
 		graphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, POPUP_SHADOW);
 		graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, POPUP_PANEL_BG);
-		graphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
 		graphics.fill(panelX, panelY, panelX + panelW, panelY + 24, POPUP_HEADER_BG);
 		graphics.drawCenteredString(screen.screenFont(), Component.literal("Factory Reset wWaypoints"), panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
@@ -177,7 +177,7 @@ final class SettingsFactoryResetPopup {
 		if (holding) {
 			graphics.fill(holdX + 1, holdY + 1, holdX + 1 + Math.round((holdW - 2) * progress), holdY + holdH - 1, HOLD_PROGRESS_FILL);
 		}
-		graphics.renderOutline(holdX, holdY, holdW, holdH, holding || hover ? 0xFFFF7A7A : 0x80FF6B6B);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, holdX, holdY, holdW, holdH, holding || hover ? 0xFFFF7A7A : 0x80FF6B6B);
 		String label = holding
 			? String.format(java.util.Locale.ROOT, "Keep holding %.1fs", Math.max(0.0F, (HOLD_MS - (System.currentTimeMillis() - holdStartedMs)) / 1000.0F))
 			: "Hold 10s to Factory Reset";
@@ -187,7 +187,7 @@ final class SettingsFactoryResetPopup {
 	private void renderCancelButton(SettingsScreen screen, GuiGraphics graphics, int mouseX, int mouseY) {
 		boolean hover = contains(cancelX, cancelY, cancelW, cancelH, mouseX, mouseY);
 		graphics.fill(cancelX, cancelY, cancelX + cancelW, cancelY + cancelH, hover ? CANCEL_BG_HOVER : CANCEL_BG);
-		graphics.renderOutline(cancelX, cancelY, cancelW, cancelH, hover ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, cancelX, cancelY, cancelW, cancelH, hover ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
 		graphics.drawCenteredString(screen.screenFont(), Component.literal("Cancel"), cancelX + cancelW / 2, cancelY + 6, UiTheme.TEXT);
 	}
 

@@ -187,8 +187,8 @@ class SaveMigrationTest {
 		List<LabelPreset> presets = LabelPresetStore.myPresets();
 		List<LabelPreset> normalPresets = normalPresets(presets);
 		assertEquals(1, normalPresets.size());
-		assertEquals("custom", normalPresets.getFirst().id);
-		assertNull(normalPresets.getFirst().builtInId);
+		assertEquals("custom", normalPresets.get(0).id);
+		assertNull(normalPresets.get(0).builtInId);
 		assertBlockOnlyPinned(presets);
 	}
 
@@ -405,8 +405,8 @@ class SaveMigrationTest {
 		assertBuiltIn(byId.get("folder"), "builtin.icon_colored");
 		assertBuiltIn(byId.get("clump"), "builtin.icon_colored");
 		assertEquals(IconElement.Source.BLOCK, byId.get("clump").getLabelComposition().icon.source);
-		assertEquals("initial", loaded.groupsById().get("group").getMemberIds().getFirst());
-		assertEquals("group", loaded.foldersById().get("folder").getMemberIds().getFirst());
+		assertEquals("initial", loaded.groupsById().get("group").getMemberIds().get(0));
+		assertEquals("group", loaded.foldersById().get("folder").getMemberIds().get(0));
 	}
 
 	@Test
@@ -489,7 +489,7 @@ class SaveMigrationTest {
 
 		assertNotNull(parsed);
 		assertEquals(1, parsed.waypoints().size());
-		Waypoint pasted = parsed.waypoints().getFirst();
+		Waypoint pasted = parsed.waypoints().get(0);
 		assertTrue(pasted.isDynamicY());
 		assertEquals(-1.5, pasted.getDynamicYOffset(), 0.0001);
 		assertEquals(Waypoint.DisplayMode.HIDDEN, pasted.getDisplayMode());
@@ -533,9 +533,9 @@ class SaveMigrationTest {
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.load("ignored", WaypointStorage.DimensionKey.OVERWORLD);
 		assertEquals(1, loaded.waypoints().size());
-		assertTrue(loaded.waypoints().getFirst().isDynamicY());
-		assertEquals(-1.0, loaded.waypoints().getFirst().getDynamicYOffset(), 0.0001);
-		assertEquals("12 ~-1 -9", loaded.waypoints().getFirst().getPositionLabel());
+		assertTrue(loaded.waypoints().get(0).isDynamicY());
+		assertEquals(-1.0, loaded.waypoints().get(0).getDynamicYOffset(), 0.0001);
+		assertEquals("12 ~-1 -9", loaded.waypoints().get(0).getPositionLabel());
 	}
 
 	@Test
@@ -563,7 +563,7 @@ class SaveMigrationTest {
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.load("ignored", WaypointStorage.DimensionKey.OVERWORLD);
 		assertEquals(1, loaded.waypoints().size());
-		Waypoint loadedWaypoint = loaded.waypoints().getFirst();
+		Waypoint loadedWaypoint = loaded.waypoints().get(0);
 		assertEquals(Waypoint.DisplayMode.HIDDEN, loadedWaypoint.getDisplayMode());
 		assertFalse(loadedWaypoint.isHidden());
 	}
@@ -584,7 +584,7 @@ class SaveMigrationTest {
 		WaypointStorage.LoadResult loaded = WaypointStorage.load("legacy-hidden", WaypointStorage.DimensionKey.OVERWORLD);
 
 		assertEquals(1, loaded.waypoints().size());
-		Waypoint waypoint = loaded.waypoints().getFirst();
+		Waypoint waypoint = loaded.waypoints().get(0);
 		assertTrue(waypoint.isHidden());
 		assertEquals(Waypoint.DisplayMode.BOTH, waypoint.getDisplayMode());
 	}
@@ -614,7 +614,7 @@ class SaveMigrationTest {
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.load("ignored", WaypointStorage.DimensionKey.OVERWORLD);
 		assertEquals(1, loaded.waypoints().size());
-		assertEquals("key.keyboard.j", loaded.waypoints().getFirst().getFolderNavigationKeybind());
+		assertEquals("key.keyboard.j", loaded.waypoints().get(0).getFolderNavigationKeybind());
 	}
 
 	@Test
@@ -689,7 +689,7 @@ class SaveMigrationTest {
 
 	private static void assertBlockOnlyPinned(List<LabelPreset> presets) {
 		assertFalse(presets.isEmpty());
-		LabelPreset last = presets.getLast();
+		LabelPreset last = presets.get(presets.size() - 1);
 		assertTrue(LabelPresetStore.isBlockOnlyPreset(last));
 		assertFalse(last.visibleInLists);
 	}

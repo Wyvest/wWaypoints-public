@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-public final class PresetDeleteConfirmScreen extends Screen {
+public final class PresetDeleteConfirmScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static final int PANEL_W = 320;
 	private static final int PANEL_H = 126;
 	private static final int PAD = 12;
@@ -118,11 +118,23 @@ public final class PresetDeleteConfirmScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		if (UiDropdown.handleGlobalScroll(mouseX, mouseY, deltaY)) {
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mouseX, mouseY, deltaY);
+		*///?}
 	}
 
 	@Override
@@ -135,7 +147,7 @@ public final class PresetDeleteConfirmScreen extends Screen {
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x24000000);
 		g.fill(panelX, panelY, panelX + panelW, panelY + panelH,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : 0xC0101010);
-		g.renderOutline(panelX, panelY, panelW, panelH, 0x38FFFFFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX, panelY, panelW, panelH, 0x38FFFFFF);
 		g.fill(panelX, panelY, panelX + 2, panelY + panelH, 0xA0FF6B6B);
 
 		String pname = preset != null && preset.name != null ? preset.name : "(unknown)";

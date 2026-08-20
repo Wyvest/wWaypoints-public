@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-final class WaypointRangedFloatSlider extends AbstractSliderButton {
+final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton {
 	private final Supplier<Float> getter;
 	private final Consumer<Float> setter;
 	private final float min;
@@ -142,7 +142,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 		if (minecraft == null) {
 			return;
 		}
-		Screen parent = minecraft.screen;
+		Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft);
 		float got = getter != null ? getter.get() : Float.NaN;
 		String initial = Float.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
 		String defaultText = Float.isFinite(defaultValue) ? String.format(Locale.ROOT, "%.3f", defaultValue) : "";
@@ -244,8 +244,8 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 		inlineCaret = inlineText.length();
 		inlineSelectionAll = true;
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft != null && minecraft.screen != null) {
-			minecraft.screen.setFocused(this);
+		if (minecraft != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) != null) {
+			com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft).setFocused(this);
 		}
 		setFocused(true);
 	}
@@ -433,7 +433,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 
 		int knobColor = !active ? 0x40FFFFFF : hovered ? 0xFF69B0FF : UiTheme.ACCENT;
 		guiGraphics.fill(knobX, knobY, knobX + knobWidth, knobY + knobHeight, knobColor);
-		guiGraphics.renderOutline(knobX, knobY, knobWidth, knobHeight, active ? 0x60FFFFFF : 0x20FFFFFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, knobX, knobY, knobWidth, knobHeight, active ? 0x60FFFFFF : 0x20FFFFFF);
 
 		if (message != null) {
 			var font = Minecraft.getInstance().font;
@@ -462,7 +462,7 @@ final class WaypointRangedFloatSlider extends AbstractSliderButton {
 		int boxX = x + Math.max(0, (width - boxWidth) / 2);
 		int boxY = y + 2;
 		guiGraphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, active ? 0xB0101010 : 0x70101010);
-		guiGraphics.renderOutline(boxX, boxY, boxWidth, boxHeight, active ? 0xCC69B0FF : 0x60708090);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, boxX, boxY, boxWidth, boxHeight, active ? 0xCC69B0FF : 0x60708090);
 		int textX = boxX + Math.max(3, (boxWidth - font.width(raw)) / 2);
 		int textY = boxY + Math.max(0, (boxHeight - font.lineHeight) / 2);
 		if (selectionAll && !raw.isEmpty()) {

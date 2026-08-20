@@ -107,7 +107,7 @@ public class WaypointManager {
 		if (mc == null || mc.player == null) {
 			return;
 		}
-		if (mc.screen instanceof WaypointListScreen) {
+		if (com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) instanceof WaypointListScreen) {
 			return;
 		}
 		applyWaypointMenuSort(order, mc.player.blockPosition());
@@ -651,7 +651,7 @@ public class WaypointManager {
 				best.add(wp);
 			}
 		}
-		Waypoint base = best.size() == 1 ? best.getFirst() : best.get(rng.nextInt(best.size()));
+		Waypoint base = best.size() == 1 ? best.get(0) : best.get(rng.nextInt(best.size()));
 		ClumpData baseData = clumpsById.computeIfAbsent(base.getId(), ClumpData::new);
 
 		// Determine which group (if any) to keep the combined clump in.
@@ -674,7 +674,7 @@ public class WaypointManager {
 				}
 			}
 			if (!bestGroups.isEmpty()) {
-				keepGroupId = bestGroups.size() == 1 ? bestGroups.getFirst() : bestGroups.get(rng.nextInt(bestGroups.size()));
+				keepGroupId = bestGroups.size() == 1 ? bestGroups.get(0) : bestGroups.get(rng.nextInt(bestGroups.size()));
 			}
 		}
 
@@ -698,7 +698,7 @@ public class WaypointManager {
 				}
 			}
 			if (!bestFolders.isEmpty()) {
-				keepFolderId = bestFolders.size() == 1 ? bestFolders.getFirst() : bestFolders.get(rng.nextInt(bestFolders.size()));
+				keepFolderId = bestFolders.size() == 1 ? bestFolders.get(0) : bestFolders.get(rng.nextInt(bestFolders.size()));
 			}
 		}
 

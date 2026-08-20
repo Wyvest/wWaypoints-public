@@ -62,7 +62,7 @@ final class WaypointListBlockOpacityControls {
 			field.setX(layout.valueX());
 			field.setY(layout.valueY());
 			field.setWidth(layout.valueW());
-			field.setHeight(layout.valueH());
+			CompatWidget.setHeight(field, layout.valueH());
 			field.visible = true;
 			field.active = enabled;
 		}

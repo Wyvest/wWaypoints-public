@@ -1,0 +1,109 @@
+pluginManagement {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+        maven("https://maven.fabricmc.net/") { name = "FabricMC" }
+        maven("https://maven.architectury.dev/") { name = "Architectury" }
+        maven("https://maven.neoforged.net/releases/") { name = "NeoForged" }
+        maven("https://maven.minecraftforge.net/") { name = "MinecraftForge" }
+        maven("https://maven.kikugie.dev/releases") { name = "KikuGie Releases" }
+        maven("https://maven.kikugie.dev/snapshots") { name = "KikuGie Snapshots" }
+    }
+}
+
+plugins {
+    id("dev.kikugie.stonecutter") version "0.9.7"
+    id("dev.kikugie.loom-back-compat") version "0.4.2"
+    id("dev.architectury.loom") version "1.17.491" apply false
+    id("dev.architectury.loom-no-remap") version "1.17.491" apply false
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+stonecutter {
+    create(rootProject) {
+        fun fabric(minecraft: String) {
+            version("$minecraft-fabric", minecraft).buildscript("build.fabric.gradle.kts")
+        }
+
+        fun quilt(minecraft: String) {
+            version("$minecraft-quilt", minecraft).buildscript("build.fabric.gradle.kts")
+        }
+
+        fun neoForge(minecraft: String) {
+            val buildscript = if (minecraft.startsWith("26.")) {
+                "build.neoforge26.gradle.kts"
+            } else {
+                "build.neoforge.gradle.kts"
+            }
+            version("$minecraft-neoforge", minecraft).buildscript(buildscript)
+        }
+
+        fabric("1.20")
+        fabric("1.20.1")
+        fabric("1.20.2")
+        fabric("1.20.3")
+        fabric("1.20.4")
+        fabric("1.20.5")
+        fabric("1.20.6")
+        fabric("1.21")
+        fabric("1.21.1")
+        fabric("1.21.2")
+        fabric("1.21.3")
+        fabric("1.21.4")
+        fabric("1.21.5")
+        fabric("1.21.6")
+        fabric("1.21.7")
+        fabric("1.21.8")
+        fabric("1.21.9")
+        fabric("1.21.10")
+        fabric("1.21.11")
+        fabric("26.1.2")
+        fabric("26.2")
+
+        quilt("1.20")
+        quilt("1.20.1")
+        quilt("1.20.2")
+        quilt("1.20.3")
+        quilt("1.20.4")
+        quilt("1.20.5")
+        quilt("1.20.6")
+        quilt("1.21")
+        quilt("1.21.1")
+        quilt("1.21.2")
+        quilt("1.21.3")
+        quilt("1.21.4")
+        quilt("1.21.5")
+        quilt("1.21.6")
+        quilt("1.21.7")
+        quilt("1.21.8")
+        quilt("1.21.9")
+        quilt("1.21.10")
+        quilt("1.21.11")
+        quilt("26.1.2")
+        quilt("26.2")
+
+        neoForge("1.20.2")
+        neoForge("1.20.3")
+        neoForge("1.20.4")
+        neoForge("1.20.5")
+        neoForge("1.20.6")
+        neoForge("1.21")
+        neoForge("1.21.1")
+        neoForge("1.21.2")
+        neoForge("1.21.3")
+        neoForge("1.21.4")
+        neoForge("1.21.5")
+        neoForge("1.21.6")
+        neoForge("1.21.7")
+        neoForge("1.21.8")
+        neoForge("1.21.9")
+        neoForge("1.21.10")
+        neoForge("1.21.11")
+        neoForge("26.1.2")
+        neoForge("26.2")
+
+        vcsVersion = "1.21.11-fabric"
+    }
+}
+
+rootProject.name = "wWaypoints"

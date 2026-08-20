@@ -28,7 +28,7 @@ import java.util.Locale;
 import java.util.ArrayList;
 import java.util.concurrent.CompletableFuture;
 
-public final class XaeroImportScreen extends Screen {
+public final class XaeroImportScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static final int HEADER_H = 24;
 	private static final int PAD = 12;
 	private static final int ROW_H = 20;
@@ -499,8 +499,8 @@ public final class XaeroImportScreen extends Screen {
 
 		ModConfig cfg = WaypointsClient.getConfig();
 
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
 		int alpha = (int) Math.round((darkness / 100.0) * 255.0);
@@ -514,7 +514,7 @@ public final class XaeroImportScreen extends Screen {
 		int y1 = panelY + panelH + 8;
 		guiGraphics.fill(x0, y0, x1, y1,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : 0xE80B0D10);
-		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, 0x80606A75);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x0, y0, x1 - x0, y1 - y0, 0x80606A75);
 		guiGraphics.fill(x0, y0, x1, panelY + HEADER_H,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 2, UiTheme.TEXT);
@@ -528,7 +528,7 @@ public final class XaeroImportScreen extends Screen {
 		}
 
 		guiGraphics.fill(listX, listY, listX + listW, listY + listH, 0x48101010);
-		guiGraphics.renderOutline(listX, listY, listW, listH, 0x664F5964);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, listX, listY, listW, listH, 0x664F5964);
 		guiGraphics.fill(listX, listY, listX + listW, listY + LIST_HEADER_H, 0x5012161C);
 		guiGraphics.hLine(listX + 8, listX + listW - 8, listY + LIST_HEADER_H, UiTheme.ACCENT_DIM);
 		String listTitle = importSource == ImportSource.OTHER_WORLDS ? "Select a Xaero world folder" : "Current world folder";
@@ -552,12 +552,12 @@ public final class XaeroImportScreen extends Screen {
 		super.render(guiGraphics, mx, my, delta);
 		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		renderTooltipIfNeeded(guiGraphics, mx, my);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	private void renderSection(GuiGraphics g, int x, int y, int w, int h, String title) {
 		g.fill(x, y, x + w, y + h, 0x48101010);
-		g.renderOutline(x, y, w, h, 0x664F5964);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, 0x664F5964);
 		g.drawString(this.font, Component.literal(title), x + 8, y + 6, UiTheme.ACCENT, false);
 		g.hLine(x + 8, x + w - 8, y + 20, 0x554F5964);
 	}
@@ -605,7 +605,7 @@ public final class XaeroImportScreen extends Screen {
 		int tx = Math.min(this.width - tw - 8, Math.max(8, mouseX + 10));
 		int ty = Math.min(this.height - th - 8, mouseY + 12);
 		g.fill(tx, ty, tx + tw, ty + th, 0xF0120B1D);
-		g.renderOutline(tx, ty, tw, th, UiTheme.ACCENT_DIM);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, tx, ty, tw, th, UiTheme.ACCENT_DIM);
 		int lineY = ty + 5;
 		for (String line : lines) {
 			g.drawString(this.font, Component.literal(line), tx + 6, lineY, UiTheme.TEXT, false);
@@ -730,7 +730,15 @@ public final class XaeroImportScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		if (UiDropdown.handleGlobalScroll(mouseX / screenScale, mouseY / screenScale, deltaY)) {
 			return true;
 		}
@@ -740,7 +748,11 @@ public final class XaeroImportScreen extends Screen {
 			listScroll = (int) Mth.clamp(listScroll - deltaY * 12.0, 0.0, 1e9);
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mx, my, deltaY);
+		*///?}
 	}
 
 	@Override

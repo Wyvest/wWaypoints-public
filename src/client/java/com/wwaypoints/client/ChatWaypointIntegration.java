@@ -1,7 +1,9 @@
 package com.wwaypoints.client;
 
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import dev.architectury.event.CompoundEventResult;
+import dev.architectury.event.EventResult;
+import dev.architectury.event.events.client.ClientChatEvent;
+import dev.architectury.event.events.client.ClientSystemMessageEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.Supplier;
@@ -23,27 +25,31 @@ public final class ChatWaypointIntegration {
 	}
 
 	public static void register(Supplier<ModConfig> config, CreateFromCoordinates createFromCoordinates, SupplyDropCreator supplyDropCreator) {
-		ClientSendMessageEvents.ALLOW_CHAT.register(message -> true);
-
-		ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
-			String raw = command != null ? command.trim() : "";
+		ClientChatEvent.SEND.register((message, preview) -> {
+			String raw = message != null ? message.trim() : "";
 			if (raw.startsWith("/")) {
 				raw = raw.substring(1);
 			}
 			if (!raw.startsWith(ADD_COMMAND)) {
-				return true;
+				return EventResult.pass();
 			}
 			String args = raw.substring(ADD_COMMAND.length()).trim();
 			ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(args);
 			if (coords == null) {
-				return true;
+				return EventResult.pass();
 			}
 			createFromCoordinates.open(coords.x(), coords.y(), coords.z(), coords.y() == null);
-			return false;
+			return EventResult.interruptFalse();
 		});
 
-		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signedMessage, sender, params, timestamp) -> handleIncomingMessage(message, false, config.get(), supplyDropCreator));
-		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> handleIncomingMessage(message, overlay, config.get(), supplyDropCreator));
+		ClientChatEvent.RECEIVED.register((type, message) -> {
+			handleIncomingMessage(message, false, config.get(), supplyDropCreator);
+			return CompoundEventResult.pass();
+		});
+		ClientSystemMessageEvent.RECEIVED.register(message -> {
+			handleIncomingMessage(message, false, config.get(), supplyDropCreator);
+			return CompoundEventResult.pass();
+		});
 	}
 
 	public static boolean handleIncomingMessage(Component message, boolean overlayMessage, ModConfig config, SupplyDropCreator supplyDropCreator) {

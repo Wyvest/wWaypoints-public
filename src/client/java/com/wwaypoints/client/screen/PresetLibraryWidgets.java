@@ -3,11 +3,10 @@ package com.wwaypoints.client.screen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
-final class RenderCallbackWidget extends AbstractWidget {
+final class RenderCallbackWidget extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	interface Renderer {
 		void render(GuiGraphics graphics, int mouseX, int mouseY, float delta);
 	}
@@ -21,7 +20,7 @@ final class RenderCallbackWidget extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		if (renderer != null) {
 			renderer.render(graphics, mouseX, mouseY, delta);
 		}
@@ -32,8 +31,8 @@ final class RenderCallbackWidget extends AbstractWidget {
 	}
 }
 
-final class PresetActionButton extends AbstractWidget {
-	private final Identifier icon;
+final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
+	private final ResourceLocation icon;
 	private final Runnable onPress;
 	private final boolean danger;
 	private final boolean iconOnly;
@@ -42,15 +41,15 @@ final class PresetActionButton extends AbstractWidget {
 	private int clipTop = Integer.MIN_VALUE;
 	private int clipBottom = Integer.MAX_VALUE;
 
-	PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger) {
+	PresetActionButton(int x, int y, int width, int height, Component label, ResourceLocation icon, Runnable onPress, boolean danger) {
 		this(x, y, width, height, label, icon, onPress, danger, false);
 	}
 
-	PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger, boolean iconOnly) {
+	PresetActionButton(int x, int y, int width, int height, Component label, ResourceLocation icon, Runnable onPress, boolean danger, boolean iconOnly) {
 		this(x, y, width, height, label, icon, onPress, danger, iconOnly, false);
 	}
 
-	PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger, boolean iconOnly, boolean primary) {
+	PresetActionButton(int x, int y, int width, int height, Component label, ResourceLocation icon, Runnable onPress, boolean danger, boolean iconOnly, boolean primary) {
 		super(x, y, width, height, label != null ? label : Component.empty());
 		this.icon = icon;
 		this.onPress = onPress;
@@ -95,7 +94,7 @@ final class PresetActionButton extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		int x = getX();
 		int y = getY();
 		int width = getWidth();
@@ -115,18 +114,18 @@ final class PresetActionButton extends AbstractWidget {
 			: danger ? (active ? 0xFFFF6666 : 0xFF7A4D4D)
 			: (active ? 0xFFE8EEF6 : 0xFF6D7680);
 		graphics.fill(x, y, x + width, y + height, bg);
-		graphics.renderOutline(x, y, width, height, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
 		graphics.hLine(x + 1, x + width - 2, y + 1, 0x16FFFFFF);
 		if (iconOnly) {
 			if (icon != null) {
 				int iconSize = 16;
-				graphics.blit(RenderPipelines.GUI_TEXTURED, icon, x + (width - iconSize) / 2, y + (height - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, iconTint);
+				com.wwaypoints.client.compat.GuiCompat.blit(graphics, icon, x + (width - iconSize) / 2, y + (height - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, iconTint);
 			}
 			return;
 		}
 		if (icon != null) {
 			int iconSize = 16;
-			graphics.blit(RenderPipelines.GUI_TEXTURED, icon, x + 10, y + (height - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, iconTint);
+			com.wwaypoints.client.compat.GuiCompat.blit(graphics, icon, x + 10, y + (height - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, iconTint);
 		}
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft != null) {

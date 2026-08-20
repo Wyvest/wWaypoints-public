@@ -16,7 +16,7 @@ import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 @Environment(EnvType.CLIENT)
-final class PercentSlider extends AbstractSliderButton {
+final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButton {
    private final IntConsumer setter;
    private final IntFunction<Component> label;
    private double animValue;
@@ -120,8 +120,8 @@ final class PercentSlider extends AbstractSliderButton {
       this.inlineCaret = this.inlineText.length();
       this.inlineSelectionAll = true;
       Minecraft mc = Minecraft.getInstance();
-      if (mc != null && mc.screen != null) {
-         mc.screen.setFocused(this);
+      if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) != null) {
+         com.wwaypoints.client.compat.ClientScreenCompat.screen(mc).setFocused(this);
       }
       this.setFocused(true);
    }

@@ -40,7 +40,7 @@ public final class WaylandCursorRecoveryService {
 	private static boolean canRegrab(Minecraft client) {
 		return client != null
 			&& isLinuxWaylandSession()
-			&& client.screen == null
+			&& com.wwaypoints.client.compat.ClientScreenCompat.screen(client) == null
 			&& client.player != null
 			&& client.level != null;
 	}

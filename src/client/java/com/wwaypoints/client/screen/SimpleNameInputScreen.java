@@ -11,7 +11,7 @@ import java.util.function.Consumer;
  * Tiny modal that prompts for a single text value and invokes a callback on confirm.
  * Used by preset rename flows.
  */
-public final class SimpleNameInputScreen extends Screen {
+public final class SimpleNameInputScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private final Screen parent;
 	private final String prompt;
 	private final String initialValue;

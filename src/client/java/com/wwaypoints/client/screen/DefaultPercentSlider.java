@@ -14,7 +14,7 @@ import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
 @Environment(EnvType.CLIENT)
-final class DefaultPercentSlider extends AbstractSliderButton {
+final class DefaultPercentSlider extends com.wwaypoints.client.compat.CompatSliderButton {
    private final IntSupplier getter;
    private final IntSupplier defaultValue;
    private final IntConsumer setter;
@@ -151,8 +151,8 @@ final class DefaultPercentSlider extends AbstractSliderButton {
       this.inlineCaret = this.inlineText.length();
       this.inlineSelectionAll = true;
       Minecraft mc = Minecraft.getInstance();
-      if (mc != null && mc.screen != null) {
-         mc.screen.setFocused(this);
+      if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) != null) {
+         com.wwaypoints.client.compat.ClientScreenCompat.screen(mc).setFocused(this);
       }
       this.setFocused(true);
    }

@@ -7,18 +7,18 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-final class FolderKeybindRowWidget extends AbstractWidget {
+final class FolderKeybindRowWidget extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private static final int LABEL_LEFT_PADDING = 10;
 	private static final int ICON_SIZE = 16;
 	private static final int ICON_TEXT_GAP = 7;
 	private static final int VALUE_RIGHT_PADDING = 12;
 	private static final int VALUE_MIN_WIDTH = 78;
-	private static final Identifier KEYBOARD_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_controls.png");
+	private static final ResourceLocation KEYBOARD_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_controls.png");
 
 	private final Supplier<String> keybindSupplier;
 	private final BooleanSupplier captureActive;
@@ -53,7 +53,7 @@ final class FolderKeybindRowWidget extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int width = getWidth();

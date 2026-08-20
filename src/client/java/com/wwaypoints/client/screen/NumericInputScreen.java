@@ -88,7 +88,7 @@ public final class NumericInputScreen extends ScaledModalScreen {
 		field.setFocused(true);
 		field.setCursorPosition(field.getValue().length());
 		if (filter != null) {
-			field.setFilter(filter::test);
+			com.wwaypoints.client.compat.EditBoxCompat.setFilter(field, filter::test);
 		}
 		field.setResponder(s -> validateAndUpdate());
 		addRenderableWidget(field);

@@ -7,9 +7,8 @@ import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.label.compose.IconElement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -28,7 +27,7 @@ final class LabelCompositionIconDraw {
 	) {
 		if (layout == null || !(layout.element instanceof IconElement icon)) return;
 		if (icon.source == IconElement.Source.CUSTOM) {
-			Identifier texture = com.wwaypoints.client.label.CustomIcons.resolve(icon.customIconFile);
+			ResourceLocation texture = com.wwaypoints.client.label.CustomIcons.resolve(icon.customIconFile);
 			if (texture == null) return;
 			int[] dimensions = com.wwaypoints.client.label.CustomIcons.pixelSize(icon.customIconFile);
 			int textureW = dimensions != null ? Math.max(1, dimensions[0]) : LabelCompositionLayoutEngine.BASE_ICON_PX;
@@ -39,34 +38,34 @@ final class LabelCompositionIconDraw {
 			int drawH = Math.max(1, Math.round(textureH * fit));
 			int offsetX = Math.round((LabelCompositionLayoutEngine.BASE_ICON_PX - drawW) * 0.5F);
 			int offsetY = Math.round((LabelCompositionLayoutEngine.BASE_ICON_PX - drawH) * 0.5F);
-			graphics.pose().pushMatrix();
-			graphics.pose().translate(layout.drawX, layout.drawY);
-			graphics.pose().scale(layout.contentScale, layout.contentScale);
-			graphics.blit(RenderPipelines.GUI_TEXTURED, texture, offsetX, offsetY, 0.0F, 0.0F,
+			com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(layout.drawX, layout.drawY);
+			com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(layout.contentScale, layout.contentScale);
+			com.wwaypoints.client.compat.GuiCompat.blit(graphics, texture, offsetX, offsetY, 0.0F, 0.0F,
 				drawW, drawH, textureW, textureH, textureW, textureH, textArgb);
-			graphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 			return;
 		}
 
 		String iconId = resolveIconId(icon, waypoint, minecraft, composerPreview);
 		ItemStack item = WaypointIcons.stack(iconId);
-		Identifier texture = item == null ? WaypointIcons.texture(iconId) : null;
+		ResourceLocation texture = item == null ? WaypointIcons.texture(iconId) : null;
 		if (texture == null && item == null) {
 			item = WaypointIcons.stack("minecraft:grass_block");
 			if (item == null) texture = WaypointIcons.texture("minecraft:grass_block");
 		}
 		if (item == null && texture == null) return;
 
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(layout.drawX, layout.drawY);
-		graphics.pose().scale(layout.contentScale, layout.contentScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(layout.drawX, layout.drawY);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(layout.contentScale, layout.contentScale);
 		if (item != null) {
 			WaypointLabelGraphics.renderItemWithAlpha(graphics, minecraft, item, 0, 0, (textArgb >>> 24) & 0xFF);
 		} else {
 			WaypointLabelGraphics.blitNearest(graphics, minecraft, texture, 0, 0,
 				LabelCompositionLayoutEngine.BASE_ICON_PX, LabelCompositionLayoutEngine.BASE_ICON_PX, textArgb);
 		}
-		graphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 
 	private static String resolveIconId(IconElement icon, Waypoint waypoint, Minecraft minecraft, boolean composerPreview) {
@@ -84,7 +83,7 @@ final class LabelCompositionIconDraw {
 				if (!minecraft.level.hasChunkAt(waypoint.getPosition())) return WaypointIcons.DEFAULT_BLOCK_ICON_ID;
 				Item item = minecraft.level.getBlockState(waypoint.getPosition()).getBlock().asItem();
 				if (item != null && item != Items.AIR) {
-					Identifier id = BuiltInRegistries.ITEM.getKey(item);
+					ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
 					if (id != null) return id.toString();
 				}
 			} catch (Exception ignored) {
@@ -105,7 +104,7 @@ final class LabelCompositionIconDraw {
 			try {
 				Item item = minecraft.level.getBlockState(member.pos()).getBlock().asItem();
 				if (item == null || item == Items.AIR) continue;
-				Identifier itemId = BuiltInRegistries.ITEM.getKey(item);
+				ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
 				if (itemId != null) counts.merge(itemId.toString(), 1, Integer::sum);
 			} catch (Exception ignored) {
 			}

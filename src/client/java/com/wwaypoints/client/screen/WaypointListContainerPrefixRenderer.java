@@ -5,7 +5,7 @@ import com.wwaypoints.client.Waypoint;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 import java.util.Set;
@@ -31,14 +31,14 @@ final class WaypointListContainerPrefixRenderer {
 		boolean isDropTarget,
 		float entryAnim,
 		int folderIconTextGap,
-		BiFunction<String, Boolean, Identifier> folderIconTexture
+		BiFunction<String, Boolean, ResourceLocation> folderIconTexture
 	) {
 		if (entry.folderHeader) {
 			Waypoint waypoint = entry.waypoint;
 			String folderId = waypoint != null ? waypoint.getId() : null;
 			boolean folded = (folderId != null && !filterActive && (foldedFolderIds.contains(folderId) || closingFolderIds.contains(folderId)))
 				|| WaypointListRules.isHiddenInList(waypoint);
-			Identifier icon = folderIconTexture.apply(folderId, folded);
+			ResourceLocation icon = folderIconTexture.apply(folderId, folded);
 			int tintArgb = 0xFF000000 | (waypoint.getColor() & 0xFFFFFF);
 			if (showDropIntoRow && isDropTarget) {
 				tintArgb = WaypointListRules.brightenColor(tintArgb, 0.35f);

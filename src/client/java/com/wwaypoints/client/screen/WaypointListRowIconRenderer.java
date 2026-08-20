@@ -42,7 +42,7 @@ final class WaypointListRowIconRenderer {
 			int boxY = drawY + Math.max(0, (rowHeight - boxSize) / 2);
 			guiGraphics.fill(boxX, boxY, boxX + boxSize, boxY + boxSize, scaleAlpha(0x20101010, entryAnim));
 			int outlineColor = scaleAlpha(0xFF000000 | (waypoint != null ? waypoint.getColor() & 0xFFFFFF : 0), entryAnim);
-			guiGraphics.renderOutline(boxX, boxY, boxSize, boxSize, outlineColor);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, boxX, boxY, boxSize, boxSize, outlineColor);
 			int ly = boxY + Math.max(0, (boxSize - font.lineHeight) / 2) + 1;
 			guiGraphics.drawCenteredString(font, Component.literal(letter), boxX + (boxSize / 2), ly, scaleAlpha(0xFFFFFFFF, entryAnim));
 			return textX + 18;

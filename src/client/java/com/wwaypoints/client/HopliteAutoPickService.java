@@ -1,7 +1,10 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.compat.NbtCompat;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+//? if >=1.20.5
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
@@ -253,19 +256,23 @@ public final class HopliteAutoPickService {
 			return false;
 		}
 		try {
+			//? if >=1.20.5 {
 			var customData = stack.getComponents().get(DataComponents.CUSTOM_DATA);
 			if (customData == null || customData.isEmpty()) {
 				return false;
 			}
 			CompoundTag tag = customData.copyTag();
+			//?} else {
+			/*CompoundTag tag = stack.getTag();
+			*///?}
 			if (tag == null || tag.isEmpty()) {
 				return false;
 			}
-			CompoundTag publicBukkitValues = tag.getCompoundOrEmpty("PublicBukkitValues");
+			CompoundTag publicBukkitValues = NbtCompat.compoundOrEmpty(tag, "PublicBukkitValues");
 			if (publicBukkitValues.isEmpty()) {
 				return false;
 			}
-			String civid = publicBukkitValues.getStringOr("hoplite:civid", "");
+			String civid = NbtCompat.stringOr(publicBukkitValues, "hoplite:civid", "");
 			return CIVID.equals(civid);
 		} catch (Throwable ignored) {
 			return false;
@@ -274,16 +281,20 @@ public final class HopliteAutoPickService {
 
 	public static int readBlocks(ItemStack stack) {
 		try {
+			//? if >=1.20.5 {
 			var customData = stack.getComponents().get(DataComponents.CUSTOM_DATA);
 			if (customData == null || customData.isEmpty()) return 0;
 			CompoundTag tag = customData.copyTag();
+			//?} else {
+			/*CompoundTag tag = stack.getTag();
+			*///?}
 			if (tag == null || tag.isEmpty()) return 0;
-			CompoundTag publicBukkitValues = tag.getCompoundOrEmpty("PublicBukkitValues");
+			CompoundTag publicBukkitValues = NbtCompat.compoundOrEmpty(tag, "PublicBukkitValues");
 			if (publicBukkitValues.isEmpty()) return 0;
 			String key = "hoplite:trapper_pickaxe_blocks";
-			int value = publicBukkitValues.getIntOr(key, 0);
+			int value = NbtCompat.intOr(publicBukkitValues, key, 0);
 			if (value <= 0) {
-				String text = publicBukkitValues.getStringOr(key, "");
+				String text = NbtCompat.stringOr(publicBukkitValues, key, "");
 				value = text != null && !text.isBlank() ? Integer.parseInt(text.trim()) : 0;
 			}
 			if (value < BLOCKS_MIN) value = BLOCKS_MIN;

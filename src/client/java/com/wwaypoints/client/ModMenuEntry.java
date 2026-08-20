@@ -1,3 +1,4 @@
+//? if fabric {
 package com.wwaypoints.client;
 
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
@@ -10,3 +11,4 @@ public class ModMenuEntry implements ModMenuApi {
 		return SettingsScreen::new;
 	}
 }
+//?}

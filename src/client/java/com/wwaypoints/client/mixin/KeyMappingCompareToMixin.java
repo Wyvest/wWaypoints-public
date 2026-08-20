@@ -52,7 +52,11 @@ public class KeyMappingCompareToMixin {
 		}
 
 		// Only re-order within the movement category so we don't perturb other groups.
-		if (self.getCategory() != KeyMapping.Category.MOVEMENT || other.getCategory() != KeyMapping.Category.MOVEMENT) {
+		//? if >=1.21.9 {
+		/*if (self.getCategory() != KeyMapping.Category.MOVEMENT || other.getCategory() != KeyMapping.Category.MOVEMENT) {
+		*///?} else {
+		if (!"key.categories.movement".equals(self.getCategory()) || !"key.categories.movement".equals(other.getCategory())) {
+		//?}
 			return;
 		}
 
@@ -94,7 +98,8 @@ public class KeyMappingCompareToMixin {
 	}
 
 	private static int wwaypoints$categoryOrder(KeyMapping mapping) {
-		if (mapping == null || mapping.getCategory() == null || mapping.getCategory().id() == null) {
+		//? if >=1.21.9 {
+		/*if (mapping == null || mapping.getCategory() == null || mapping.getCategory().id() == null) {
 			return -1;
 		}
 		return switch (mapping.getCategory().id().toString()) {
@@ -103,6 +108,15 @@ public class KeyMappingCompareToMixin {
 			case CATEGORY_EXTRAS -> 2;
 			default -> -1;
 		};
+		*///?} else {
+		if (mapping == null || mapping.getCategory() == null) return -1;
+		return switch (mapping.getCategory()) {
+			case "key.categories.wwaypoints" -> 0;
+			case "key.categories.wwaypoints.create_waypoint" -> 1;
+			case "key.categories.wwaypoints.extras" -> 2;
+			default -> -1;
+		};
+		//?}
 	}
 }
 

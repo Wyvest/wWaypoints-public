@@ -10,7 +10,7 @@ import net.minecraft.util.Mth;
 
 import java.util.function.BooleanSupplier;
 
-final class ToggleRowWidget extends AbstractWidget {
+final class ToggleRowWidget extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private static final int LABEL_LEFT_PADDING = 10;
 	private static final int ICON_SIZE = 16;
 	private static final int ICON_TEXT_GAP = 7;
@@ -83,7 +83,7 @@ final class ToggleRowWidget extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int width = getWidth();

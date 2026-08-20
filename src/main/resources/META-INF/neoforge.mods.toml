@@ -1,0 +1,40 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+issueTrackerURL="https://discord.gg/xpWYbftpgk"
+
+[[mixins]]
+config="wwaypoints.client.mixins.json"
+
+[[mods]]
+modId="wwaypoints"
+version="${version}"
+displayName="wWaypoints"
+displayURL="https://modrinth.com/mod/wwaypoints"
+logoFile="assets/wwaypoints/icon.png"
+authors="wSmoothie, Sheet_Ghost"
+description='''
+In-world waypoints with clumps, groups, and a clean editor.
+'''
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.wwaypoints]]
+modId="neoforge"
+type="required"
+versionRange="[${neoforge_version},)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.wwaypoints]]
+modId="minecraft"
+type="required"
+versionRange="[${minecraft_version}]"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.wwaypoints]]
+modId="architectury"
+type="required"
+versionRange="[${architectury_version},)"
+ordering="AFTER"
+side="CLIENT"

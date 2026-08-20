@@ -1,4 +1,5 @@
-package com.wwaypoints.client.mixin;
+//? if >=1.21.6 {
+/*package com.wwaypoints.client.mixin;
 
 import net.minecraft.client.gui.render.GuiRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,4 +17,5 @@ public class GuiRendererItemAtlasSizeMixin {
 		return 64;
 	}
 }
+*///?}
 

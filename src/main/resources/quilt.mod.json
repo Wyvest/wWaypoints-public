@@ -26,15 +26,19 @@
 			},
 			{
 				"id": "minecraft",
-				"versions": ">=1.21.11 <1.22"
+				"versions": "${minecraft_version}"
 			},
 			{
 				"id": "java",
-				"versions": ">=21"
+				"versions": ">=${java_version}"
 			},
 			{
 				"id": "fabric-api",
 				"versions": "*"
+			},
+			{
+				"id": "architectury",
+				"versions": ">=${architectury_version}"
 			}
 		]
 	},

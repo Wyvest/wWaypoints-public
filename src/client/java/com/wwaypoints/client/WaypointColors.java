@@ -118,7 +118,7 @@ public final class WaypointColors {
 	public static Entry findClosest(int rgb) {
 		ensureLoaded();
 		int base = rgb & 0xFFFFFF;
-		Entry best = waypointPreset.getFirst();
+		Entry best = waypointPreset.get(0);
 		int bestDist = Integer.MAX_VALUE;
 		for (Entry entry : waypointPreset) {
 			int dist = distSq(base, entry.rgb());
@@ -141,7 +141,7 @@ public final class WaypointColors {
 				return waypointPreset.get((i + 1) % waypointPreset.size());
 			}
 		}
-		return waypointPreset.getFirst();
+		return waypointPreset.get(0);
 	}
 
 	public static synchronized Entry cycle(boolean folder) {

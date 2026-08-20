@@ -4,13 +4,15 @@ import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
+//? if >=1.20.5
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.player.Input;
+//? if >=1.21.2
+//import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
@@ -91,9 +93,11 @@ public class MinecraftToggleSneakUseItemMixin {
 		}
 
 		InteractionResult rerouted = wwaypoints$useItemOnAsIfNotSneaking(gameMode, player, hand, hit, original);
-		if (rerouted instanceof InteractionResult.Success success && success.swingSource() != InteractionResult.SwingSource.CLIENT) {
+		//? if >=1.21.2 {
+		/*if (rerouted instanceof InteractionResult.Success success && success.swingSource() != InteractionResult.SwingSource.CLIENT) {
 			return new InteractionResult.Success(InteractionResult.SwingSource.CLIENT, success.itemContext());
 		}
+		*///?}
 		if (rerouted == InteractionResult.PASS) {
 			if (hand == InteractionHand.MAIN_HAND) {
 				player.swing(hand);
@@ -101,7 +105,10 @@ public class MinecraftToggleSneakUseItemMixin {
 			return InteractionResult.FAIL;
 		}
 		// Prefer not to hard-block other hand processing / vanilla fallback when our reroute fails.
-		if (rerouted instanceof InteractionResult.Fail) {
+		//? if >=1.21.2
+		//if (rerouted instanceof InteractionResult.Fail) {
+		//? if <1.21.2
+		if (rerouted == InteractionResult.FAIL) {
 			return InteractionResult.PASS;
 		}
 		return rerouted;
@@ -165,8 +172,13 @@ public class MinecraftToggleSneakUseItemMixin {
 			return false;
 		}
 
+		//? if >=1.20.5 {
 		if (stack.has(DataComponents.FOOD)) {
 			FoodProperties food = stack.get(DataComponents.FOOD);
+		//?} else {
+		/*if (stack.isEdible()) {
+			FoodProperties food = stack.getItem().getFoodProperties();
+		*///?}
 			boolean canAlwaysEat = food != null && food.canAlwaysEat();
 			return player.canEat(canAlwaysEat);
 		}
@@ -215,17 +227,22 @@ public class MinecraftToggleSneakUseItemMixin {
 			return false;
 		}
 		return state.getBlock() instanceof LiquidBlockContainer container
+			//? if >=1.20.2
 			&& container.canPlaceLiquid(player, level, pos, state, Fluids.WATER);
+			//? if <1.20.2
+			//&& container.canPlaceLiquid(level, pos, state, Fluids.WATER);
 	}
 
 	@Unique
 	private InteractionResult wwaypoints$ensureClientSwingResult(LocalPlayer player, InteractionHand hand, InteractionResult result) {
-		if (result instanceof InteractionResult.Success success) {
+		//? if >=1.21.2 {
+		/*if (result instanceof InteractionResult.Success success) {
 			if (success.swingSource() == InteractionResult.SwingSource.CLIENT) {
 				return result;
 			}
 			return new InteractionResult.Success(InteractionResult.SwingSource.CLIENT, success.itemContext());
 		}
+		*///?}
 		if (result != null && result.consumesAction() && player != null) {
 			player.swing(hand);
 		}
@@ -245,7 +262,8 @@ public class MinecraftToggleSneakUseItemMixin {
 
 	@Unique
 	private InteractionResult wwaypoints$withToggleSneakShiftSuppressed(LocalPlayer player, Supplier<InteractionResult> action) {
-		if (player == null || player.connection == null || player.input == null || player.input.keyPresses == null) {
+		//? if >=1.21.2 {
+		/*if (player == null || player.connection == null || player.input == null || player.input.keyPresses == null) {
 			return InteractionResult.PASS;
 		}
 
@@ -266,9 +284,33 @@ public class MinecraftToggleSneakUseItemMixin {
 			player.input.keyPresses = originalInput;
 			player.connection.send(new ServerboundPlayerInputPacket(restored));
 		}
+		*///?} else {
+		if (player == null || player.connection == null || player.input == null) {
+			return InteractionResult.PASS;
+		}
+		boolean originalShift = player.input.shiftKeyDown;
+		try {
+			player.input.shiftKeyDown = false;
+			player.connection.send(new ServerboundPlayerInputPacket(
+				player.input.leftImpulse, player.input.forwardImpulse, player.input.jumping, false
+			));
+			WaypointsClient.pushToggleSneakInteractionSuppression();
+			try {
+				return action.get();
+			} finally {
+				WaypointsClient.popToggleSneakInteractionSuppression();
+			}
+		} finally {
+			player.input.shiftKeyDown = originalShift;
+			player.connection.send(new ServerboundPlayerInputPacket(
+				player.input.leftImpulse, player.input.forwardImpulse, player.input.jumping, originalShift
+			));
+		}
+		//?}
 	}
 
-	@Unique
+	//? if >=1.21.2 {
+	/*@Unique
 	private Input wwaypoints$inputWithShift(Input input, boolean shift) {
 		return new Input(
 			input.forward(),
@@ -280,4 +322,5 @@ public class MinecraftToggleSneakUseItemMixin {
 			input.sprint()
 		);
 	}
+	*///?}
 }

@@ -1,12 +1,13 @@
 package com.wwaypoints.render;
 
+import com.wwaypoints.client.compat.TextureCompat;
+
 import com.mojang.blaze3d.platform.NativeImage;
 import com.wwaypoints.client.label.compose.ShapeElement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 import java.util.LinkedHashMap;
@@ -48,11 +49,11 @@ final class ShapeMaskRenderer {
 		if (tex == null) {
 			return;
 		}
-		g.pose().pushMatrix();
-		g.pose().translate(-w * 0.5F, -h * 0.5F);
-		g.pose().scale(w / (float) dw, h / (float) dh);
-		g.blit(RenderPipelines.GUI_TEXTURED, tex.id, 0, 0, 0.0F, 0.0F, dw, dh, dw, dh, dw, dh, argb);
-		g.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(-w * 0.5F, -h * 0.5F);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(w / (float) dw, h / (float) dh);
+		com.wwaypoints.client.compat.GuiCompat.blit(g, tex.id, 0, 0, 0.0F, 0.0F, dw, dh, dw, dh, dw, dh, argb);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 	}
 
 	private static ShapeMaskTexture shapeMaskTexture(ShapeElement.Type type, int w, int h, int innerW, int innerH) {
@@ -94,14 +95,14 @@ final class ShapeMaskRenderer {
 					? triangleOutsideStrokeCoverage(x, y, innerX, innerY, key.innerW, key.innerH, key.w, key.h)
 					: (outline ? Math.max(0.0F, outerCoverage - innerCoverage) : outerCoverage);
 				int a = Mth.clamp(Math.round(coverage * 255.0F), 0, 255);
-				image.setPixelABGR(x, y, (a << 24) | 0x00FFFFFF);
+				TextureCompat.setPixelAbgr(image, x, y, (a << 24) | 0x00FFFFFF);
 			}
 		}
-		Identifier id = Identifier.fromNamespaceAndPath(
+		ResourceLocation id = com.wwaypoints.client.compat.CompatId.of(
 			"wwaypoints",
 			"dynamic/shape_mask/" + key.type.name().toLowerCase(Locale.ROOT) + "_" + key.w + "x" + key.h + "_" + key.innerW + "x" + key.innerH
 		);
-		DynamicTexture texture = new DynamicTexture(() -> "wwaypoints shape mask " + key, image);
+		DynamicTexture texture = TextureCompat.dynamic(() -> "wwaypoints shape mask " + key, image);
 		mc.getTextureManager().register(id, texture);
 		return new ShapeMaskTexture(id, texture);
 	}
@@ -214,6 +215,6 @@ final class ShapeMaskRenderer {
 	private record ShapeMaskKey(ShapeElement.Type type, int w, int h, int innerW, int innerH) {
 	}
 
-	private record ShapeMaskTexture(Identifier id, DynamicTexture texture) {
+	private record ShapeMaskTexture(ResourceLocation id, DynamicTexture texture) {
 	}
 }

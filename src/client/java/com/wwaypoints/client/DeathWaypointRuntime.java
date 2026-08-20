@@ -204,7 +204,7 @@ public final class DeathWaypointRuntime {
 			lastAlivePos = player.blockPosition();
 		}
 
-		boolean deathScreenNow = client.screen instanceof net.minecraft.client.gui.screens.DeathScreen;
+		boolean deathScreenNow = com.wwaypoints.client.compat.ClientScreenCompat.screen(client) instanceof net.minecraft.client.gui.screens.DeathScreen;
 		boolean deathEvent = (enabled && !lastPlayerDead && deadNow) || (enabled && !lastDeathScreenOpen && deathScreenNow);
 		long nowMs = System.currentTimeMillis();
 
@@ -240,7 +240,7 @@ public final class DeathWaypointRuntime {
 			pendingDeathFallbackPos = null;
 			pendingDeathFallbackDimensionId = null;
 			pendingDeathCreatedFromFallback = false;
-			createAt(deathLoc.pos(), deathLoc.dimension().identifier().toString());
+			createAt(deathLoc.pos(), deathLoc.dimension().location().toString());
 		} else if (enabled && pendingDeathWaypoint && nowMs - pendingDeathAtMs >= 1500L) {
 			BlockPos pos = pendingDeathFallbackPos != null ? pendingDeathFallbackPos : player.blockPosition();
 			String dim = pendingDeathFallbackDimensionId != null ? pendingDeathFallbackDimensionId : context.resolveDimensionId(client);
@@ -261,7 +261,7 @@ public final class DeathWaypointRuntime {
 		if (deathLoc == null || deathLoc.pos() == null || currentWorldId == null) {
 			return;
 		}
-		String dimId = context.canonicalizeDimensionId(deathLoc.dimension().identifier().toString());
+		String dimId = context.canonicalizeDimensionId(deathLoc.dimension().location().toString());
 		BlockPos targetPos = deathLoc.pos();
 
 		if (dimId != null && dimId.equals(context.activeDimensionId())) {

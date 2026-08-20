@@ -26,8 +26,8 @@ final class IconGridRenderer {
 		int panelW,
 		int panelH
 	) {
-		g.pose().pushMatrix();
-		g.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
 			g.fill(0, 0, screenWidth, screenHeight, 0xA0000000);
 		}
@@ -77,17 +77,17 @@ final class IconGridRenderer {
 			}
 
 			g.fill(x, y, x + grid.cell, y + grid.cell, 0x12000000);
-			g.renderOutline(x, y, grid.cell, grid.cell, 0x20000000);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, grid.cell, grid.cell, 0x20000000);
 			if (state.pinned(cell)) {
-				g.renderOutline(x + 1, y + 1, grid.cell - 2, grid.cell - 2, 0xFFE7C14D);
+				com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x + 1, y + 1, grid.cell - 2, grid.cell - 2, 0xFFE7C14D);
 			}
 			if (state.selected(cell)) {
-				g.renderOutline(x, y, grid.cell, grid.cell, 0xFFFFFFFF);
-				g.renderOutline(x + 1, y + 1, grid.cell - 2, grid.cell - 2, 0xFF111111);
+				com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, grid.cell, grid.cell, 0xFFFFFFFF);
+				com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x + 1, y + 1, grid.cell - 2, grid.cell - 2, 0xFF111111);
 			}
 			if (i == hoverIndex) {
 				g.fill(x, y, x + grid.cell, y + grid.cell, 0x204C9AFF);
-				g.renderOutline(x, y, grid.cell, grid.cell, 0xFF4C9AFF);
+				com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, grid.cell, grid.cell, 0xFF4C9AFF);
 			}
 			painter.paint(g, cell, x, y, grid.cell);
 		}

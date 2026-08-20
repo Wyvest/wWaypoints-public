@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 import java.util.function.IntFunction;
@@ -27,7 +27,7 @@ final class WaypointListColorPickerRenderer {
 
 	static void renderSvSquare(GuiGraphics guiGraphics, int x, int y, int size, float hueDeg, float saturation, float value, float alpha) {
 		HsvPickerRenderer.renderSaturationValueSurface(guiGraphics, x, y, size, hueDeg, alpha);
-		guiGraphics.renderOutline(x, y, size, size, scaleAlpha(0xC0FFFFFF, alpha));
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, size, size, scaleAlpha(0xC0FFFFFF, alpha));
 		int selX = x + Math.round(Mth.clamp(saturation, 0.0f, 1.0f) * (size - 1));
 		int selY = y + Math.round(Mth.clamp(1.0f - value, 0.0f, 1.0f) * (size - 1));
 		guiGraphics.fill(selX - 3, selY - 3, selX + 4, selY + 4, scaleAlpha(0xFFFFFFFF, alpha));
@@ -41,7 +41,7 @@ final class WaypointListColorPickerRenderer {
 			int y1 = (i == 5) ? (y + size) : Math.min(y + size, y0 + segH);
 			guiGraphics.fillGradient(x, y0, x + width, y1, scaleAlpha(HUE_STOPS[i], alpha), scaleAlpha(HUE_STOPS[i + 1], alpha));
 		}
-		guiGraphics.renderOutline(x, y, width, size, scaleAlpha(0xC0FFFFFF, alpha));
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, width, size, scaleAlpha(0xC0FFFFFF, alpha));
 		float hueNorm = (hueDeg % 360.0f) / 360.0f;
 		if (hueNorm < 0.0f) hueNorm += 1.0f;
 		int markerY = y + Math.round(hueNorm * (size - 1));
@@ -54,7 +54,7 @@ final class WaypointListColorPickerRenderer {
 	static void renderExpandedOverlay(
 		GuiGraphics guiGraphics,
 		EditBox colorHexField,
-		Identifier resetIcon,
+		ResourceLocation resetIcon,
 		int x,
 		int y,
 		int square,
@@ -79,15 +79,15 @@ final class WaypointListColorPickerRenderer {
 			float scaleX = 0.992F + 0.008F * progress;
 			float originX = x + popupW / 2.0F;
 			float originY = y - pad;
-			guiGraphics.pose().pushMatrix();
-			guiGraphics.pose().translate(originX, originY);
-			guiGraphics.pose().scale(scaleX, scaleY);
-			guiGraphics.pose().translate(-originX, -originY);
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(originX, originY);
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(scaleX, scaleY);
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(-originX, -originY);
 			posePushed = true;
 		}
 		float alpha = closing ? Mth.clamp(progress, 0.0F, 1.0F) : 1.0F;
 		guiGraphics.fill(x - pad, y - pad, x + popupW + pad, y - pad + popupH, scaleAlpha(0xF0181818, alpha));
-		guiGraphics.renderOutline(x - pad, y - pad, popupW + pad * 2, popupH, scaleAlpha(0x90FFFFFF, alpha));
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x - pad, y - pad, popupW + pad * 2, popupH, scaleAlpha(0x90FFFFFF, alpha));
 
 		int hueX = x + square + 8;
 		renderSvSquare(guiGraphics, x, y, square, hueDeg, saturation, value, alpha);
@@ -98,10 +98,10 @@ final class WaypointListColorPickerRenderer {
 			colorHexField.setX(x);
 			colorHexField.setY(hexY);
 			colorHexField.setWidth(square);
-			colorHexField.setHeight(hexH);
+			CompatWidget.setHeight(colorHexField, hexH);
 			colorHexField.visible = true;
 			colorHexField.active = true;
-			colorHexField.render(guiGraphics, -99999, -99999, 0.0f);
+			com.wwaypoints.client.compat.GuiCompat.render(colorHexField, guiGraphics, -99999, -99999, 0.0f);
 		} else if (colorHexField != null) {
 			colorHexField.visible = false;
 			colorHexField.active = false;
@@ -110,16 +110,16 @@ final class WaypointListColorPickerRenderer {
 			renderResetButton(guiGraphics, resetIcon, hueX + (hueW - resetSize) / 2, hexY, resetSize, canReset, resetHovered);
 		}
 		if (posePushed) {
-			guiGraphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		}
 	}
 
-	static void renderResetButton(GuiGraphics guiGraphics, Identifier icon, int x, int y, int size, boolean canReset, boolean hovered) {
+	static void renderResetButton(GuiGraphics guiGraphics, ResourceLocation icon, int x, int y, int size, boolean canReset, boolean hovered) {
 		int bg = canReset ? (hovered ? 0x70402020 : 0x60382020) : UiTheme.CONTROL_BG_DISABLED;
 		int border = canReset ? 0x70FF6B6B : 0x40555555;
 		int tint = canReset ? 0xFFFFD8D8 : UiTheme.TEXT_SUBTLE;
 		guiGraphics.fill(x, y, x + size, y + size, bg);
-		guiGraphics.renderOutline(x, y, size, size, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, size, size, border);
 		int iconSize = Math.min(10, Math.max(8, size - 6));
 		WaypointListRenderUtil.blitTintedScaledIcon(guiGraphics, icon, x + (size - iconSize) / 2, y + (size - iconSize) / 2, iconSize, iconSize, 10, tint);
 	}
@@ -151,7 +151,7 @@ final class WaypointListColorPickerRenderer {
 			colorEyedropperButton.setX(swatchX + count * (swatchSize + swatchGap) + 2);
 			colorEyedropperButton.setY(swatchY);
 			colorEyedropperButton.setWidth(swatchSize);
-			colorEyedropperButton.setHeight(swatchSize);
+			CompatWidget.setHeight(colorEyedropperButton, swatchSize);
 			colorEyedropperButton.setMessage(Component.empty());
 			int indicatorX = colorEyedropperButton.getX() + swatchSize + 3;
 			int indicatorW = indicatorWidthForAvailable(wideEditor, swatchSize, largeLayout, availableWidth, indicatorX - swatchX);
@@ -159,7 +159,7 @@ final class WaypointListColorPickerRenderer {
 			int indicatorY = largeLayout ? swatchY : (wideEditor ? swatchY : swatchY - 2);
 			int indicatorColor = locked ? WaypointListRenderUtil.desaturatedGray(currentColorRgb & 0xFFFFFF) : (currentColorRgb & 0xFFFFFF);
 			guiGraphics.fill(indicatorX, indicatorY, indicatorX + indicatorW, indicatorY + indicatorH, 0xFF000000 | indicatorColor);
-			guiGraphics.renderOutline(indicatorX, indicatorY, indicatorW, indicatorH, 0x77FFFFFF);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, indicatorX, indicatorY, indicatorW, indicatorH, 0x77FFFFFF);
 		}
 	}
 

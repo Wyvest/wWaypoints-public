@@ -7,15 +7,14 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
 
 /** The real wWaypoints tree/list rendered without its editor pane for map embedding. */
 public final class WaypointMapListPanel extends WaypointListScreen {
 	static final int EDIT_ZONE_WIDTH = 24;
-	static final Identifier PENCIL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/pencil2.png");
+	static final ResourceLocation PENCIL_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/pencil2.png");
 	private final Actions actions;
 	private int panelLeft;
 	private int panelTop;
@@ -30,7 +29,10 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	}
 
 	public void initialize(int screenWidth, int screenHeight) {
-		init(screenWidth, screenHeight);
+		//? if >=1.21.11 {
+		/*resize(screenWidth, screenHeight);
+		*///?} else
+		resize(net.minecraft.client.Minecraft.getInstance(), screenWidth, screenHeight);
 		screenScale = 1.0F;
 		applyPanelBounds();
 		applySearchFilter();
@@ -84,26 +86,26 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		graphics.fill(panelLeft + 3, panelTop + 4, panelLeft + panelWidth + 3, panelTop + panelHeight + 4, 0x70000000);
 		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, UiTheme.POPUP_PANEL_BG);
 		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + 24, UiTheme.POPUP_HEADER_BG);
-		graphics.renderOutline(panelLeft, panelTop, panelWidth, panelHeight, UiTheme.ACCENT);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelLeft, panelTop, panelWidth, panelHeight, UiTheme.ACCENT);
 		graphics.drawString(screenFont(), Component.literal("Waypoints"), panelLeft + 9, panelTop + 8, UiTheme.TEXT, false);
-		backButton.render(graphics, mouseX, mouseY, delta);
-		if (folderToggleButton.visible) folderToggleButton.render(graphics, mouseX, mouseY, delta);
-		searchBox.render(graphics, mouseX, mouseY, delta);
+		com.wwaypoints.client.compat.GuiCompat.render(backButton, graphics, mouseX, mouseY, delta);
+		if (folderToggleButton.visible) com.wwaypoints.client.compat.GuiCompat.render(folderToggleButton, graphics, mouseX, mouseY, delta);
+		com.wwaypoints.client.compat.GuiCompat.render(searchBox, graphics, mouseX, mouseY, delta);
 		WaypointListDetailsRenderCoordinator.renderFolderToggleIcon(this, graphics);
 		renderList(graphics, mouseX, mouseY);
 		WaypointListScrollbarRenderer.render(graphics, layoutContentHeight, listScrollPadding, listHeight, listLeft, listWidth, listTop, listScroll);
 		ListEntry hovered = entryAt(mouseX, mouseY);
 		if (hovered != null && mouseX >= listLeft + listWidth - EDIT_ZONE_WIDTH) {
-			graphics.setTooltipForNextFrame(
+			com.wwaypoints.client.compat.GuiCompat.tooltip(graphics,
 				Component.literal(isWaypointLockedIncludingContainers(hovered.waypoint) ? "Locked" : "Edit waypoint"),
 				tooltipMouseX,
 				tooltipMouseY
 			);
 		} else if (backButton.isMouseOver(mouseX, mouseY)) {
-			graphics.setTooltipForNextFrame(Component.literal("Back"), tooltipMouseX, tooltipMouseY);
+			com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, Component.literal("Back"), tooltipMouseX, tooltipMouseY);
 		} else if (folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
 			String label = folderToggleButton.active ? (isFolderToggleOpen() ? "Close all" : "Open all") : (hasFolderToggleTargets() ? "Search is active" : "No folders or groups");
-			graphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
+			com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, Component.literal(label), tooltipMouseX, tooltipMouseY);
 		}
 		renderContextMenu(graphics, mouseX, mouseY);
 	}
@@ -119,7 +121,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		layoutHeaderControls();
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && searchBox.isMouseOver(event.x(), event.y())) {
 			searchBox.setFocused(true);
-			searchBox.mouseClicked(event, doubleClick);
+			com.wwaypoints.client.compat.InputCompat.mouseClicked(searchBox, event, doubleClick);
 			return true;
 		}
 		searchBox.setFocused(false);
@@ -186,15 +188,21 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 	}
 
 	public boolean panelMouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+		//? if >=1.20.2 {
 		return contains(mouseX, mouseY) && mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+		//?} else {
+		/*return contains(mouseX, mouseY) && mouseScrolled(mouseX, mouseY, deltaY);
+		*///?}
 	}
 
 	public boolean panelKeyPressed(KeyEvent event) {
-		return event != null && searchBox != null && searchBox.isFocused() && searchBox.keyPressed(event);
+		return event != null && searchBox != null && searchBox.isFocused()
+			&& com.wwaypoints.client.compat.InputCompat.keyPressed(searchBox, event);
 	}
 
 	public boolean panelCharTyped(CharacterEvent event) {
-		return event != null && searchBox != null && searchBox.isFocused() && searchBox.charTyped(event);
+		return event != null && searchBox != null && searchBox.isFocused()
+			&& com.wwaypoints.client.compat.InputCompat.charTyped(searchBox, event);
 	}
 
 	public String selectedWaypointIdForMap() {
@@ -276,7 +284,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		}
 		int a = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
 		int rgb = waypoint != null ? waypoint.getColor() & 0xFFFFFF : 0xFFFFFF;
-		graphics.blit(RenderPipelines.GUI_TEXTURED, PENCIL_ICON, x, y, 0, 0, size, size, 16, 16, a << 24 | rgb);
+		com.wwaypoints.client.compat.GuiCompat.blit(graphics, PENCIL_ICON, x, y, 0, 0, size, size, 16, 16, a << 24 | rgb);
 	}
 
 	@Override

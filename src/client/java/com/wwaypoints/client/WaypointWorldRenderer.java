@@ -2,17 +2,26 @@ package com.wwaypoints.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+//? if >=1.21
+//import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+//? if <1.21
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import net.minecraft.client.Minecraft;
+//? if <26.2
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderType;
+//? if >=26.2
+//import net.minecraft.client.renderer.SubmitNodeCollector;
+//? if >=1.21.10
+//import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.HalfTransparentBlock;
 import net.minecraft.world.level.block.SlimeBlock;
 import net.minecraft.world.level.block.StainedGlassBlock;
 import net.minecraft.world.level.block.StainedGlassPaneBlock;
+//? if >=1.20.3
 import net.minecraft.world.level.block.TransparentBlock;
+//? if >=1.20.3
 import net.minecraft.world.level.block.WaterloggedTransparentBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -20,7 +29,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+//? if >=1.21.10 && fabric {
+/*import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+*///?}
 import com.wwaypoints.WaypointsClient;
 
 import java.util.ArrayList;
@@ -44,7 +55,11 @@ public final class WaypointWorldRenderer {
 	private static final double DEATH_WAYPOINT_FADE_START_BLOCKS = 7.5;
 	private static final double DEATH_WAYPOINT_FADE_END_BLOCKS = 5.0;
 	private static final double OUTLINE_EXPAND = 0.002;
-	private static final ByteBufferBuilder IMMEDIATE_BUILDER = new ByteBufferBuilder(256 * 1024);
+	//? if >=1.21 {
+	/*private static final ByteBufferBuilder IMMEDIATE_BUILDER = new ByteBufferBuilder(256 * 1024);
+	*///?} else {
+	private static final BufferBuilder IMMEDIATE_BUILDER = new BufferBuilder(256 * 1024);
+	//?}
 	private static volatile WaypointManager REGISTERED_MANAGER;
 	private static volatile Supplier<ModConfig> REGISTERED_CONFIG_SUPPLIER;
 	private static final Map<String, DoubleRef> TMP_GROUP_MIN_DIST_SQ = new HashMap<>();
@@ -58,9 +73,36 @@ public final class WaypointWorldRenderer {
 		REGISTERED_CONFIG_SUPPLIER = configSupplier;
 	}
 
-	/**
+	//? if neoforge && <26.2 {
+	/*public static void renderNeoForge(PoseStack matrices) {
+		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
+		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
+		if (matrices == null || manager == null || supplier == null) {
+			return;
+		}
+		IMMEDIATE_BUILDER.clear();
+		MultiBufferSource consumers = MultiBufferSource.immediate(IMMEDIATE_BUILDER);
+		renderDefault(matrices, consumers, true, null, manager, supplier, BlockRenderPass.ALL);
+	}
+	*///?}
+
+	//? if neoforge && >=26.2 {
+	/*public static void renderNeoForge(PoseStack matrices, SubmitNodeCollector submit) {
+		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
+		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
+		if (matrices == null || submit == null || manager == null || supplier == null) {
+			return;
+		}
+		MultiBufferSource.BufferSource consumers = new MultiBufferSource.BufferSource(submit);
+		renderDefault(matrices, consumers, true, submit, manager, supplier, BlockRenderPass.ALL);
+		consumers.flushAll();
+	}
+	*///?}
+
+	//? if >=1.21.10 && fabric {
+	/*/^*
 	 * Render during the world render pass. Called from {@link net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents}.
-	 */
+	 ^/
 	public static void renderAfterEntities(WorldRenderContext context) {
 		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
 		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
@@ -72,6 +114,12 @@ public final class WaypointWorldRenderer {
 			return;
 		}
 
+		//? if >=26.2 {
+		/^SubmitNodeCollector queue = context.commandQueue();
+		MultiBufferSource.BufferSource consumers = new MultiBufferSource.BufferSource(queue);
+		render(matrices, consumers, true, queue, manager, supplier, BlockRenderPass.ALL, true, true, null);
+		consumers.flushAll();
+		^///?} else {
 		MultiBufferSource consumers = context.consumers();
 		boolean needsEndBatch = false;
 		if (consumers == null) {
@@ -80,18 +128,22 @@ public final class WaypointWorldRenderer {
 			needsEndBatch = true;
 		}
 
-		Object queue = context.commandQueue();
+		//? if >=1.21.10 {
+		/^Object queue = context.commandQueue();
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
+		^///?} else
+		OrderedSubmitNodeCollector submit = null;
 		renderDefault(matrices, consumers, needsEndBatch, submit, manager, supplier, BlockRenderPass.ALL);
+		//?}
 
 		ModConfig cfg = supplier.get();
 		// Labels are rendered in screen-space HUD overlay now.
 	}
 
-	/**
+	/^*
 	 * Render transparent-host waypoints after translucent terrain so the waypoint remains visible over its
 	 * own transparent block.
-	 */
+	 ^/
 	public static void renderEndMainTransparentImmediate(WorldRenderContext context) {
 		boolean deferFills = WaypointPostCompositeFillRenderer.captureFrame();
 		renderImmediate(context, BlockRenderPass.POST_TRANSLUCENT_FILL, !deferFills, true);
@@ -118,23 +170,48 @@ public final class WaypointWorldRenderer {
 			return;
 		}
 
+		//? if >=26.2 {
+		/^SubmitNodeCollector queue = context.commandQueue();
+		MultiBufferSource.BufferSource consumers = new MultiBufferSource.BufferSource(queue);
+		render(matrices, consumers, true, queue, manager, supplier, pass, renderFills, renderOutlines, null);
+		consumers.flushAll();
+		^///?} else {
 		IMMEDIATE_BUILDER.clear();
 		MultiBufferSource consumers = MultiBufferSource.immediate(IMMEDIATE_BUILDER);
-		Object queue = context.commandQueue();
+		//? if >=1.21.10 {
+		/^Object queue = context.commandQueue();
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
+		^///?} else
+		OrderedSubmitNodeCollector submit = null;
 		render(matrices, consumers, true, submit, manager, supplier, pass, renderFills, renderOutlines, null);
+		//?}
 
 		ModConfig cfg = supplier.get();
 		// Labels are rendered in screen-space HUD overlay now.
 	}
 
-	/**
+	/^*
 	 * Fallback render entrypoint for phases where the shared BufferSource has already been ended by vanilla.
 	 * This uses an immediate buffer and flushes it ourselves.
-	 */
+	 ^/
 	public static void renderEndMainImmediate(WorldRenderContext context) {
 		renderImmediate(context, BlockRenderPass.ALL);
 	}
+	*///?}
+
+	//? if =1.21.9 {
+	/*public static void renderWorldPassImmediate() {
+		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
+		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
+		if (manager == null || supplier == null) {
+			return;
+		}
+		PoseStack matrices = new PoseStack();
+		IMMEDIATE_BUILDER.clear();
+		MultiBufferSource consumers = MultiBufferSource.immediate(IMMEDIATE_BUILDER);
+		renderDefault(matrices, consumers, true, null, manager, supplier, BlockRenderPass.ALL);
+	}
+	*///?}
 
 	/**
 	 * Draws shader-pack-compatible fills after Iris has produced the final world color, but before
@@ -208,7 +285,7 @@ public final class WaypointWorldRenderer {
 		PoseStack matrices,
 		MultiBufferSource consumers,
 		boolean needsEndBatch,
-		OrderedSubmitNodeCollector submit,
+		Object submit,
 		WaypointManager waypointManager,
 		Supplier<ModConfig> configSupplier,
 		BlockRenderPass pass
@@ -220,7 +297,7 @@ public final class WaypointWorldRenderer {
 		PoseStack matrices,
 		MultiBufferSource consumers,
 		boolean needsEndBatch,
-		OrderedSubmitNodeCollector submit,
+		Object submit,
 		WaypointManager waypointManager,
 		Supplier<ModConfig> configSupplier,
 		BlockRenderPass pass,
@@ -244,7 +321,11 @@ public final class WaypointWorldRenderer {
 			return;
 		}
 
-		Vec3 cameraPos = cameraPosOverride != null ? cameraPosOverride : mc.gameRenderer.getMainCamera().position();
+		//? if >=1.21.6 {
+		/*Vec3 cameraPos = cameraPosOverride != null ? cameraPosOverride : mc.gameRenderer.getMainCamera().position();
+		*///?} else {
+		Vec3 cameraPos = cameraPosOverride != null ? cameraPosOverride : mc.gameRenderer.getMainCamera().getPosition();
+		//?}
 		try {
 			matrices.pushPose();
 
@@ -402,6 +483,9 @@ public final class WaypointWorldRenderer {
 		} finally {
 			matrices.popPose();
 			if (needsEndBatch && consumers instanceof MultiBufferSource.BufferSource bs) {
+				//? if >=26.2
+				//bs.flushAll();
+				//? if <26.2
 				bs.endBatch();
 			}
 		}
@@ -499,8 +583,11 @@ public final class WaypointWorldRenderer {
 			return false;
 		}
 		Object block = state.getBlock();
-		return block instanceof TransparentBlock
-			|| block instanceof HalfTransparentBlock
+		return
+			//? if >=1.20.3
+			block instanceof TransparentBlock ||
+			block instanceof HalfTransparentBlock
+			//? if >=1.20.3
 			|| block instanceof WaterloggedTransparentBlock
 			|| block instanceof StainedGlassBlock
 			|| block instanceof StainedGlassPaneBlock

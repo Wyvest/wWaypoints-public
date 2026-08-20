@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
-public final class UiDropdown<T> extends AbstractWidget {
+public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private static OpenMenu<?> openMenu;
 	private static OpenMenu<?> renderedMenu;
 	private static float menuVisualProgress;
@@ -311,7 +311,7 @@ public final class UiDropdown<T> extends AbstractWidget {
 			return;
 		}
 
-		guiGraphics.pose().pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
 		@SuppressWarnings("unchecked")
 		OpenMenu<Object> menu = (OpenMenu<Object>) (openMenu != null ? openMenu : renderedMenu);
 		UiDropdown<Object> owner = menu.owner;
@@ -319,7 +319,7 @@ public final class UiDropdown<T> extends AbstractWidget {
 			openMenu = null;
 			renderedMenu = null;
 			menuVisualProgress = 0.0f;
-			guiGraphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 			return;
 		}
 
@@ -329,15 +329,15 @@ public final class UiDropdown<T> extends AbstractWidget {
 		int h = menuHeight(menu);
 		float reveal = easedMenuProgress();
 		if (reveal <= 0.001f) {
-			guiGraphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 			return;
 		}
 		float slideY = currentMenuSlideY();
 		double hoverMouseY = mouseY - slideY;
-		guiGraphics.pose().translate(0.0f, slideY);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(0.0f, slideY);
 		guiGraphics.fill(x, y, x + w, y + h, multiplyAlpha(0xE0101010, 0.76f + 0.24f * reveal));
 		guiGraphics.fill(x + 1, y + 1, x + w - 1, y + 2, multiplyAlpha(0x30FFFFFF, 0.45f + 0.35f * reveal));
-		guiGraphics.renderOutline(x, y, w, h, multiplyAlpha(UiTheme.PANEL_BORDER_STRONG, 0.65f + 0.35f * reveal));
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, multiplyAlpha(UiTheme.PANEL_BORDER_STRONG, 0.65f + 0.35f * reveal));
 
 		Minecraft mc = Minecraft.getInstance();
 		int textYPad = Math.max(0, (menu.rowH - mc.font.lineHeight) / 2);
@@ -378,13 +378,13 @@ public final class UiDropdown<T> extends AbstractWidget {
 			int trackH = trackY1 - trackY0;
 			UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(trackY0, trackH, visible, owner.values.size(), menu.scrollRow, 18);
 			if (thumb == null) {
-				guiGraphics.pose().popMatrix();
+				com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 				return;
 			}
 			guiGraphics.fill(trackX, trackY0, trackX + 2, trackY1, multiplyAlpha(0x3FFFFFFF, 0.40f + 0.25f * reveal));
 			guiGraphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), multiplyAlpha(0xB0FFFFFF, 0.60f + 0.40f * reveal));
 		}
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	private static int menuVisibleRows(OpenMenu<?> menu) {
@@ -416,7 +416,7 @@ public final class UiDropdown<T> extends AbstractWidget {
 	private static int menuLeft(OpenMenu<?> menu) {
 		int menuW = menuWidth(menu);
 		Minecraft mc = Minecraft.getInstance();
-		int screenW = mc.screen != null ? mc.screen.width : mc.getWindow().getGuiScaledWidth();
+		int screenW = com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) != null ? com.wwaypoints.client.compat.ClientScreenCompat.screen(mc).width : mc.getWindow().getGuiScaledWidth();
 		int maxLeft = Math.max(0, screenW - menuW - 2);
 		return Mth.clamp(menu.x, 2, maxLeft);
 	}
@@ -430,7 +430,7 @@ public final class UiDropdown<T> extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int w = getWidth();
@@ -440,7 +440,7 @@ public final class UiDropdown<T> extends AbstractWidget {
 		if (style == Style.EMBEDDED_ROW) {
 			UiStyle.drawRowBackground(guiGraphics, x, y, w, h, isHovered, openVisual > 0.0f, active);
 			guiGraphics.fill(x, y, x + w, y + h, active ? 0x26000000 : 0x18000000);
-			guiGraphics.renderOutline(x, y, w, h, active ? 0x35FFFFFF : 0x20FFFFFF);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, active ? 0x35FFFFFF : 0x20FFFFFF);
 
 			Minecraft mc = Minecraft.getInstance();
 			ItemStack icon = showHeaderIcon ? iconFor(value) : null;
@@ -482,7 +482,7 @@ public final class UiDropdown<T> extends AbstractWidget {
 		bg = lerpArgb(bg, UiTheme.CONTROL_BG_STRONG, openVisual * 0.28f);
 		border = lerpArgb(border, UiTheme.ACCENT_DIM, openVisual * 0.65f);
 		guiGraphics.fill(x, y, x + w, y + h, bg);
-		guiGraphics.renderOutline(x, y, w, h, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
 
 		Minecraft mc = Minecraft.getInstance();
 		ItemStack icon = showHeaderIcon ? iconFor(value) : null;

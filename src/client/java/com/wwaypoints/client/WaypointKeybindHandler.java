@@ -52,7 +52,7 @@ public final class WaypointKeybindHandler {
 				continue;
 			}
 			try {
-				Screen parent = client.screen;
+				Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
 				client.setScreen(new com.wwaypoints.client.screen.SettingsScreen(parent));
 			} catch (Exception e) {
 				context.logger().error("Exception opening settings screen", e);
@@ -115,7 +115,7 @@ public final class WaypointKeybindHandler {
 				showJoinWorldFirst(client);
 				continue;
 			}
-			Screen previous = client.screen;
+			Screen previous = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
 			Component title = Component.literal("Clear unlocked waypoints?");
 			Component description = Component.literal("This cannot be undone.");
 			ScreenPopupHost.open(previous, new StyledConfirmPopupScreen(previous, title, description, confirmed -> {
@@ -124,7 +124,7 @@ public final class WaypointKeybindHandler {
 					context.waypointManager().clearUnlocked();
 					context.saveWaypoints();
 					if (minecraft.gui != null && minecraft.gui.getChat() != null) {
-						minecraft.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
+						com.wwaypoints.client.compat.ClientMessageCompat.chat(minecraft, Component.literal("wWaypoints: Cleared unlocked waypoints."));
 					}
 				}
 			}));
@@ -134,7 +134,7 @@ public final class WaypointKeybindHandler {
 	private static void showActionbarFeedback(Minecraft client, Component message) {
 		Component styled = message.copy().withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
 		if (client.player != null) {
-			client.player.displayClientMessage(styled, true);
+			com.wwaypoints.client.compat.ClientMessageCompat.overlay(client, styled);
 		} else {
 			client.gui.setOverlayMessage(styled, false);
 		}
@@ -142,7 +142,7 @@ public final class WaypointKeybindHandler {
 
 	private static void showJoinWorldFirst(Minecraft client) {
 		if (client.gui != null && client.gui.getChat() != null) {
-			client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
+			com.wwaypoints.client.compat.ClientMessageCompat.chat(client, Component.literal("wWaypoints: Join a world first."));
 		}
 	}
 }

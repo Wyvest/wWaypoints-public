@@ -42,7 +42,7 @@ final class ClumpBlockIconService {
 			return new ClumpIconChoice(defaultIconId, defaultIconId.equals(currentIconId));
 		}
 		String picked = analysis.bestIds.size() == 1
-			? analysis.bestIds.getFirst()
+			? analysis.bestIds.get(0)
 			: analysis.bestIds.get(tiePicker.applyAsInt(analysis.bestIds.size()));
 		return new ClumpIconChoice(picked, analysis.containsCurrent);
 	}

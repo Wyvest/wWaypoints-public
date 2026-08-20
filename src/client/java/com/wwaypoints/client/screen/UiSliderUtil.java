@@ -69,7 +69,7 @@ final class UiSliderUtil {
 		}
 
 		guiGraphics.fill(knobX, knobY, knobX + knobW, knobY + knobH, knob);
-		guiGraphics.renderOutline(knobX, knobY, knobW, knobH, active ? 0xCC9FD5FF : 0x40808080);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, knobX, knobY, knobW, knobH, active ? 0xCC9FD5FF : 0x40808080);
 		if (message != null) {
 			int color = active ? -1381654 : -9667957;
 			Font font = Minecraft.getInstance().font;
@@ -100,7 +100,7 @@ final class UiSliderUtil {
 		int bx = x + Math.max(0, (w - bw) / 2);
 		int by = y + 2;
 		guiGraphics.fill(bx, by, bx + bw, by + bh, active ? 0xB0101010 : 0x70101010);
-		guiGraphics.renderOutline(bx, by, bw, bh, active ? 0xCC69B0FF : 0x60708090);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, bx, by, bw, bh, active ? 0xCC69B0FF : 0x60708090);
 		int textX = bx + Math.max(3, (bw - font.width(raw + s)) / 2);
 		int textY = by + Math.max(0, (bh - font.lineHeight) / 2);
 		if (selectionAll && !raw.isEmpty()) {

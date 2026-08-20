@@ -8,7 +8,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
-final class PresetLibraryModalEditBox extends EditBox {
+final class PresetLibraryModalEditBox extends com.wwaypoints.client.compat.CompatEditBox {
 	private final BooleanSupplier modalOpen;
 	private final LongSupplier openedAtMs;
 	private final IntSupplier modalX;
@@ -49,11 +49,11 @@ final class PresetLibraryModalEditBox extends EditBox {
 		float scale = 0.96F + 0.04F * modalT;
 		int cx = modalX.getAsInt() + modalW.getAsInt() / 2;
 		int cy = modalY.getAsInt() + modalH.getAsInt() / 2;
-		g.pose().pushMatrix();
-		g.pose().translate(cx, cy);
-		g.pose().scale(scale, scale);
-		g.pose().translate(-cx, -cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(cx, cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(-cx, -cy);
 		super.renderWidget(g, mouseX, mouseY, partialTick);
-		g.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 	}
 }

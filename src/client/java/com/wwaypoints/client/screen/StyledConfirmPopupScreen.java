@@ -79,11 +79,11 @@ public final class StyledConfirmPopupScreen extends ScaledModalScreen {
 
 	private void finish(boolean confirmed) {
 		net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
-		Screen before = minecraft != null ? minecraft.screen : null;
+		Screen before = minecraft != null ? com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) : null;
 		if (callback != null) {
 			callback.accept(confirmed);
 		}
-		if (minecraft == null || minecraft.screen == before) {
+		if (minecraft == null || com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) == before) {
 			closeToParent();
 		}
 	}

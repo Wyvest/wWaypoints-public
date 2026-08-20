@@ -26,7 +26,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	}
 
 	net.minecraft.client.gui.Font uiFont() {
-		return this.font;
+		return this.font != null ? this.font : Minecraft.getInstance().font;
 	}
 
 	Minecraft minecraftClient() {
@@ -38,6 +38,16 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	}
 
 	public void initEmbedded(int x, int y, int w, int h, int modalX, int modalY, int modalW, int modalH) {
+		//? if <1.21.4 {
+
+		Minecraft client = Minecraft.getInstance();
+		if (this.minecraft == null) {
+			this.minecraft = client;
+		}
+		if (this.font == null) {
+			this.font = client.font;
+		}
+		//?}
 		this.embeddedX = x;
 		this.embeddedY = y;
 		this.embeddedW = Math.max(320, w);
@@ -48,6 +58,13 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		this.modalViewportH = Math.max(260, modalH);
 		this.init();
 	}
+
+	//? if >=1.20.2 && <26 {
+	@Override
+	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		// The library supplies its own panel surface, including in embedded mode.
+	}
+	//?}
 
 	@Override
 	protected void init() {
@@ -77,8 +94,8 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			return;
 		}
 		String renameValue = preset.name != null ? preset.name : "";
-		int inlineRenameW = Math.min(renameW, Math.max(Math.min(118, renameW), this.font.width(renameValue) + 34));
-		renameBox = new EditBox(this.font, layout.nameX() - 4, rowY + (MY_PRESET_ROW_H - NAME_FIELD_H) / 2, inlineRenameW, NAME_FIELD_H, Component.literal("Preset name"));
+		int inlineRenameW = Math.min(renameW, Math.max(Math.min(118, renameW), uiFont().width(renameValue) + 34));
+		renameBox = new EditBox(uiFont(), layout.nameX() - 4, rowY + (MY_PRESET_ROW_H - NAME_FIELD_H) / 2, inlineRenameW, NAME_FIELD_H, Component.literal("Preset name"));
 		renameBox.setMaxLength(64);
 		renameBox.setBordered(true);
 		renameBox.setValue(renameValue);
@@ -425,9 +442,9 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		int bgMy = modalActive ? -100000 : my;
 		if (embeddedMode) {
 			g.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x70101010);
-			g.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
 			g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H, UiTheme.PANEL_HEADER_BG);
-			g.drawCenteredString(this.font, Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
+			g.drawCenteredString(uiFont(), Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
 			renderer.renderMyPresetsView(g, bgMx, bgMy);
 			updateMyPresetRowWidgetPositions();
 			renderer.renderStatus(g);
@@ -435,8 +452,8 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			renderer.renderDeletePresetModal(g, mx, my);
 			return;
 		}
-		g.pose().pushMatrix();
-		g.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
 			g.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
 		}
@@ -450,22 +467,22 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 				float settleY = (1.0F - e) * openProfile.slideUpPx();
 				float cx = panelX + panelW / 2.0F;
 				float cy = panelY + panelH / 2.0F;
-				g.pose().pushMatrix();
-				g.pose().translate(cx, cy + settleY);
-				g.pose().scale(scale, scale);
-				g.pose().translate(-cx, -cy);
+				com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+				com.wwaypoints.client.compat.GuiCompat.pose(g).translate(cx, cy + settleY);
+				com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale);
+				com.wwaypoints.client.compat.GuiCompat.pose(g).translate(-cx, -cy);
 				openPosePushed = true;
 			}
 		}
 		g.fill(panelX - 8, panelY - 8, panelX + panelW + 8, panelY + panelH + 8,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0xE80B0D10);
-		g.renderOutline(panelX - 8, panelY - 8, panelW + 16, panelH + 16, 0x80606A75);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX - 8, panelY - 8, panelW + 16, panelH + 16, 0x80606A75);
 		g.fill(panelX, panelY, panelX + panelW, panelY + panelH,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : 0x70101010);
-		g.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
 		g.fill(panelX, panelY, panelX + panelW, panelY + HEADER_H,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
-		g.drawCenteredString(this.font, Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
+		g.drawCenteredString(uiFont(), Component.literal(renderer.titleText()), panelX + panelW / 2, panelY + 5, UiTheme.TEXT);
 		if (activeView == View.MY_PRESETS) {
 			renderer.renderMyPresetsView(g, bgMx, bgMy);
 			updateMyPresetRowWidgetPositions();
@@ -475,14 +492,14 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		super.render(g, bgMx, bgMy, delta);
 		renderer.renderDeletePresetModal(g, mx, my);
 		if (openPosePushed) {
-			g.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 		}
-		g.pose().popMatrix();
-		myPresetTooltips.renderRegistered(g, this.font, bgMx, bgMy, mouseX, mouseY);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
+		myPresetTooltips.renderRegistered(g, uiFont(), bgMx, bgMy, mouseX, mouseY);
 	}
 
 	void renderMyPresetTooltips(GuiGraphics g, int hoverMouseX, int hoverMouseY, int tooltipMouseX, int tooltipMouseY) {
-		myPresetTooltips.renderRegistered(g, this.font, hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
+		myPresetTooltips.renderRegistered(g, uiFont(), hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
 	}
 
 	@Override
@@ -574,7 +591,15 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (deleteModalPreset != null) {
@@ -616,7 +641,11 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 				return true;
 			}
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mx, my, deltaY);
+		*///?}
 	}
 
 	private void beginInlineRename(LabelPreset preset) {

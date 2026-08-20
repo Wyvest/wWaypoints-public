@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.function.Supplier;
 
-final class IconPickerRowWidget extends AbstractWidget {
+final class IconPickerRowWidget extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private final Runnable onClick;
 	private final Supplier<String> iconId;
 	private boolean pressedVisual;
@@ -49,7 +49,7 @@ final class IconPickerRowWidget extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int width = getWidth();

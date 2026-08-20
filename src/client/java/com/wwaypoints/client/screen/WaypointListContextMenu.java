@@ -92,7 +92,7 @@ final class WaypointListContextMenu {
 		if (!open || actions.isEmpty()) {
 			return;
 		}
-		guiGraphics.pose().pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
 		int menuX = left(font, actions, contextMenuX, windowLeft, windowWidth, contextHpad);
 		int menuY = top(actions, contextMenuY, windowTop, windowHeight, contextPad, contextRowHeight);
 		int width = width(font, actions, contextHpad);
@@ -110,7 +110,7 @@ final class WaypointListContextMenu {
 			guiGraphics.drawString(font, Component.literal(action.label), menuX + contextHpad, rowY + 5, color, false);
 			rowY += contextRowHeight;
 		}
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	static int width(Font font, List<ContextAction> actions, int contextHpad) {

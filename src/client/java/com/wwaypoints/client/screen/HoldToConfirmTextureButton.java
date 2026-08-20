@@ -6,20 +6,19 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-final class HoldToConfirmTextureButton extends AbstractWidget {
+final class HoldToConfirmTextureButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private final Runnable onConfirm;
-	private final Identifier icon;
+	private final ResourceLocation icon;
 	private final long holdMs;
 	private boolean holding;
 	private boolean confirmedDuringHold;
 	private long holdStartedAtMs;
 
-	HoldToConfirmTextureButton(int x, int y, int width, int height, Component message, Identifier icon, long holdMs, Runnable onConfirm) {
+	HoldToConfirmTextureButton(int x, int y, int width, int height, Component message, ResourceLocation icon, long holdMs, Runnable onConfirm) {
 		super(x, y, width, height, message != null ? message : Component.empty());
 		this.icon = icon;
 		this.holdMs = Math.max(1L, holdMs);
@@ -52,7 +51,7 @@ final class HoldToConfirmTextureButton extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int w = getWidth();
@@ -98,7 +97,7 @@ final class HoldToConfirmTextureButton extends AbstractWidget {
 			int fillW = Math.max(1, Math.round(w * progress));
 			g.fill(x, y, x + fillW, y + h, 0x805F1010);
 		}
-		g.renderOutline(x, y, w, h, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);
 		g.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
 
 		Minecraft mc = Minecraft.getInstance();
@@ -120,7 +119,7 @@ final class HoldToConfirmTextureButton extends AbstractWidget {
 		int iconX = x + Math.max(5, (w - totalW) / 2);
 		int iconY = y + (h - iconSize) / 2;
 		int tint = active ? 0xFFFFD6D6 : 0xFF9C7A7A;
-		g.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, tint);
+		com.wwaypoints.client.compat.GuiCompat.blit(g, icon, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize, tint);
 		int textColor = active ? 0xFFFFFFFF : 0xFF9C7A7A;
 		int textY = y + Math.max(0, (h - font.lineHeight) / 2) + 1;
 		g.drawString(font, Component.literal(label), iconX + iconSize + gap, textY, textColor, false);

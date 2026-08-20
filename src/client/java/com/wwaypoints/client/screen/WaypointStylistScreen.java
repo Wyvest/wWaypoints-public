@@ -29,7 +29,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
-public final class WaypointStylistScreen extends Screen {
+public final class WaypointStylistScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static final int TEXT_MUTED = 0xFFBFC7D0;
 	private static final int TEXT_SUBTLE = 0xFF8FA0B3;
 	private static final int PANEL_BG = 0x50000000;
@@ -163,7 +163,8 @@ public final class WaypointStylistScreen extends Screen {
 	}
 
 	private int addLabelTypeControls(int x, int y, int w, int btnH, int rowGap) {
-		CycleButton.Builder<Waypoint.LabelType> labelTypeBuilder = CycleButton.builder(
+		//? if >=1.21.11 {
+		/*CycleButton.Builder<Waypoint.LabelType> labelTypeBuilder = CycleButton.builder(
 			v -> Component.literal(switch (v) {
 				case NONE -> "None";
 				case TEXT -> "Text";
@@ -173,6 +174,19 @@ public final class WaypointStylistScreen extends Screen {
 			}),
 			(cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL
 		);
+		*///?} else {
+		CycleButton.Builder<Waypoint.LabelType> labelTypeBuilder = CycleButton.<Waypoint.LabelType>builder(
+			v -> Component.literal(switch (v) {
+				case NONE -> "None";
+				case TEXT -> "Text";
+				case ICON -> "Icon";
+				case INITIAL -> "Initial";
+				case STYLIST -> "Stylist";
+			})
+		).withInitialValue(
+			(cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL
+		);
+		//?}
 		labelTypeBuilder.withValues(List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL));
 		CycleButton<Waypoint.LabelType> labelType = labelTypeBuilder.create(x, y, w, btnH, Component.literal("Default Label Type"), (b, v) -> {
 			cfg.defaultLabelType = (v != null && v != Waypoint.LabelType.NONE) ? v : Waypoint.LabelType.INITIAL;
@@ -483,8 +497,8 @@ public final class WaypointStylistScreen extends Screen {
 		int tooltipMouseY = mouseY;
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
 			guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
 		}
@@ -511,11 +525,19 @@ public final class WaypointStylistScreen extends Screen {
 		renderHsvPicker(guiGraphics, mx, my, tooltipMouseX, tooltipMouseY);
 		guiGraphics.disableScissor();
 		renderTooltips(guiGraphics, tooltipMouseX, tooltipMouseY);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		mouseX = mouseX / screenScale;
 		mouseY = mouseY / screenScale;
 		if (isMouseOverLeftPanel(mouseX, mouseY)) {
@@ -526,7 +548,11 @@ public final class WaypointStylistScreen extends Screen {
 			updateLeftScrollPositions();
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mouseX, mouseY, deltaY);
+		*///?}
 	}
 
 	private boolean isMouseOverLeftPanel(double mouseX, double mouseY) {
@@ -621,7 +647,7 @@ public final class WaypointStylistScreen extends Screen {
 		boolean hoverSv = mouseX >= x && mouseX < x + size && mouseY >= y && mouseY < y + size;
 		boolean hoverHue = mouseX >= hueX && mouseX < hueX + hueW && mouseY >= hueY && mouseY < hueY + size;
 		if (hoverSv || hoverHue) {
-			guiGraphics.setTooltipForNextFrame(Component.literal(hoverHue ? "Drag to change Hue" : "Drag to change Saturation/Value"), tooltipMouseX, tooltipMouseY);
+			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal(hoverHue ? "Drag to change Hue" : "Drag to change Saturation/Value"), tooltipMouseX, tooltipMouseY);
 		}
 	}
 

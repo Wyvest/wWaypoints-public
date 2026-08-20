@@ -111,14 +111,14 @@ final class SettingsComposerChangeCoordinator {
 
 	static void beginUndoTransactionForActiveScreen() {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc != null && mc.screen instanceof SettingsScreen screen && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
+		if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) instanceof SettingsScreen screen && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
 			beginUndoTransaction(screen, WaypointsClient.getConfig());
 		}
 	}
 
 	static void endUndoTransactionForActiveScreen() {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc != null && mc.screen instanceof SettingsScreen screen && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
+		if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) instanceof SettingsScreen screen && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && !screen.isSearchActive()) {
 			endUndoTransaction(screen, WaypointsClient.getConfig());
 		}
 	}

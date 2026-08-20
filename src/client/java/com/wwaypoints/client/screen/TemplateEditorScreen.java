@@ -10,7 +10,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public final class TemplateEditorScreen extends Screen {
+public final class TemplateEditorScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static final int PANEL_W = PresetLibraryScreen.BASE_PANEL_W;
 	private static final int PANEL_H = PresetLibraryScreen.BASE_PANEL_H;
 	private static final int PAD = 12;
@@ -30,7 +30,7 @@ public final class TemplateEditorScreen extends Screen {
 	private static final int ROW_ACTION_GAP = 10;
 	private static final int USE_ACTION_W = 88;
 	private static final int NAME_FIELD_H = 20;
-	private static final Identifier USE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/click.png");
+	private static final ResourceLocation USE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/click.png");
 
 	private final Screen parent;
 	private final Runnable onApplied;
@@ -420,7 +420,15 @@ public final class TemplateEditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (importModalOpen) {
@@ -430,7 +438,11 @@ public final class TemplateEditorScreen extends Screen {
 			scrollRow = UiListViewport.scrollRowByWheel(scrollRow, deltaY, templates.size(), visibleRows);
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mx, my, deltaY);
+		*///?}
 	}
 
 	@Override
@@ -820,7 +832,7 @@ public final class TemplateEditorScreen extends Screen {
 				boolean hovered = mx >= rowX && mx <= rowX + rowW && my >= y && my <= y + rowH;
 				int bg = hovered ? 0x4A202831 : 0x3813171B;
 				guiGraphics.fill(rowX, y, rowX + rowW, y + rowH - 4, bg);
-				guiGraphics.renderOutline(rowX, y, rowW, rowH - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
+				com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, rowX, y, rowW, rowH - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
 
 				if (t == null) continue;
 				TemplateEditorRenderSupport.renderDragDots(guiGraphics, layout.dragX(), y + 26, 0xFF7F8994);
@@ -844,7 +856,7 @@ public final class TemplateEditorScreen extends Screen {
 		updateTemplateRowWidgetPositions();
 		super.render(guiGraphics, mx, my, delta);
 		TemplateEditorRenderSupport.renderImportModal(guiGraphics, this.font, importModalOpen, panelX, panelY, panelW, panelH, importModalX(), importModalY(), importModalW(), importModalH(), importModalOpenedAtMs, mx, my);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	private int rowsTop() {

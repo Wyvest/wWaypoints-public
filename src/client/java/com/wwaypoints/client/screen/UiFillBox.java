@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 
 /** Shared filled-square boolean control used by wWaypoints-style editors and integrations. */
 @Environment(EnvType.CLIENT)
-public class UiFillBox extends AbstractWidget {
+public class UiFillBox extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private final BooleanSupplier getter;
 	private final Consumer<Boolean> setter;
 
@@ -37,7 +37,7 @@ public class UiFillBox extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		boolean on = value();
 		int x = getX();
 		int y = getY();
@@ -50,7 +50,7 @@ public class UiFillBox extends AbstractWidget {
 			border = 0xFFA0A0A0;
 		}
 		graphics.fill(boxX, boxY, boxX + size, boxY + size, background);
-		graphics.renderOutline(boxX, boxY, size, size, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, boxX, boxY, size, size, border);
 		if (on) {
 			graphics.fill(boxX + 2, boxY + 2, boxX + size - 2, boxY + size - 2, UiTheme.ACCENT);
 		}

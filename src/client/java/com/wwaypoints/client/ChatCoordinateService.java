@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.wwaypoints.client.compat.ChatCompat;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -91,8 +92,8 @@ public final class ChatCoordinateService {
 		String payload = coordinates.y != null
 			? "/" + command + " " + coordinates.x + " " + coordinates.y + " " + coordinates.z
 			: "/" + command + " " + coordinates.x + " " + coordinates.z;
-		ClickEvent click = new ClickEvent.RunCommand(payload);
-		HoverEvent hover = new HoverEvent.ShowText(Component.literal("Click to create a waypoint (opens menu)"));
+		ClickEvent click = ChatCompat.runCommand(payload);
+		HoverEvent hover = ChatCompat.showText(Component.literal("Click to create a waypoint (opens menu)"));
 		int start = Math.max(0, Math.min(coordinates.start, plain.length()));
 		int end = Math.max(start, Math.min(coordinates.end, plain.length()));
 		return start == end ? message : applyEvents(message, start, end, click, hover);

@@ -23,12 +23,12 @@ final class ScaledPanelFrame {
 		int panelH
 	) {
 		Mouse mouse = scaledMouse(mouseX, mouseY, scale);
-		g.pose().pushMatrix();
-		g.pose().scale(scale, scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale);
 		g.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
 		g.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, 0x30000000);
 		g.fill(panelX, panelY, panelX + panelW, panelY + panelH, UiTheme.PANEL_BG);
-		g.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
 		g.fill(panelX, panelY, panelX + panelW, panelY + 24, UiTheme.PANEL_HEADER_BG);
 		g.drawCenteredString(font, title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 		return mouse;

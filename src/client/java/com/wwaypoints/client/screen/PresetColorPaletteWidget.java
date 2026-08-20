@@ -13,7 +13,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-final class PresetColorPaletteWidget extends AbstractWidget {
+final class PresetColorPaletteWidget extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	static final int PRESET_COLOR_COUNT = 9;
 	private static final int SLOT_COUNT = PRESET_COLOR_COUNT + 1;
 	private static final int GAP = 3;
@@ -42,7 +42,7 @@ final class PresetColorPaletteWidget extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		PaletteLayout layout = layout(getX(), getY(), getWidth(), getHeight());
 		int size = layout.size();
 		int startX = layout.startX();

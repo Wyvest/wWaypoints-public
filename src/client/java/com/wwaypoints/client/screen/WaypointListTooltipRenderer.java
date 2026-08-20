@@ -81,12 +81,12 @@ final class WaypointListTooltipRenderer {
 		}
 		if (backButton != null && backButton.visible && backButton.isMouseOver(mouseX, mouseY)) {
 			String label = draggingBackDropTarget ? "Move back" : "Back";
-			guiGraphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
+			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal(label), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		if (folderToggleButton != null && folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
 			String label = folderToggleButton.active ? (folderToggleOpen ? "Close all" : "Open all") : (folderToggleHasTargets ? "Search is active" : "No folders or groups");
-			guiGraphics.setTooltipForNextFrame(Component.literal(label), tooltipMouseX, tooltipMouseY);
+			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal(label), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		if (lockedEditActive) {
@@ -98,29 +98,29 @@ final class WaypointListTooltipRenderer {
 					continue;
 				}
 				if (widget.isMouseOver(mouseX, mouseY)) {
-					guiGraphics.setTooltipForNextFrame(lockedEditTooltip, tooltipMouseX, tooltipMouseY);
+					com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, lockedEditTooltip, tooltipMouseX, tooltipMouseY);
 					return;
 				}
 			}
 			if (lockedColorControlHovered) {
-				guiGraphics.setTooltipForNextFrame(lockedEditTooltip, tooltipMouseX, tooltipMouseY);
+				com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, lockedEditTooltip, tooltipMouseX, tooltipMouseY);
 				return;
 			}
 		}
 		if (iconButton != null && iconButton.visible && iconButton.isHovered()) {
-			guiGraphics.setTooltipForNextFrame(Component.literal("Choose which block icon to render."), tooltipMouseX, tooltipMouseY);
+			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Choose which block icon to render."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		if (folderKeybindRow != null && folderKeybindRow.visible && folderKeybindRow.isHovered()) {
-			guiGraphics.setTooltipForNextFrame(Component.literal("Press to bind a keyboard shortcut for this folder in this world. Esc, Backspace, or Delete clears it."), tooltipMouseX, tooltipMouseY);
+			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Press to bind a keyboard shortcut for this folder in this world. Esc, Backspace, or Delete clears it."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		if (showDistanceRow != null && showDistanceRow.visible && showDistanceRow.isHovered()) {
-			guiGraphics.setTooltipForNextFrame(Component.literal("Show Distance: shows compact distance below labels (e.g. \"1.0K\")."), tooltipMouseX, tooltipMouseY);
+			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Show Distance: shows compact distance below labels (e.g. \"1.0K\")."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		if (labelTypeDropdown != null && labelTypeDropdown.visible && labelTypeDropdown.isHovered()) {
-			guiGraphics.setTooltipForNextFrame(Component.literal("Label Type: Initial, Text, or Icon."), tooltipMouseX, tooltipMouseY);
+			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Label Type: Initial, Text, or Icon."), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		for (AbstractWidget widget : detailsWidgets) {

@@ -54,7 +54,11 @@ final class SettingsComposerPresetActions {
 			screen.composerAddRenderableWidget(screen.composerPresetRenameBox);
 			screen.composerPresetRenameBox.setFocused(true);
 			screen.focusSettingsWidget(screen.composerPresetRenameBox);
+			//? if >=1.20.2 {
 			screen.composerPresetRenameBox.moveCursorToEnd(false);
+			//?} else {
+			/*screen.composerPresetRenameBox.moveCursorToEnd();
+			*///?}
 			screen.composerPresetRenameBox.setHighlightPos(0);
 		} else {
 			screen.composerPresetRenameBox = null;
@@ -134,9 +138,9 @@ final class SettingsComposerPresetActions {
 			case AUTO_PICK -> "Preset: Autopick";
 			default -> "Preset";
 		};
-		AbstractWidget locked = new AbstractWidget(x, y, w, h, Component.literal(label)) {
+		AbstractWidget locked = new com.wwaypoints.client.compat.CompatAbstractWidget(x, y, w, h, Component.literal(label)) {
 			@Override
-			protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+			public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 				int bx = this.getX();
 				int by = this.getY();
 				int bw = this.getWidth();

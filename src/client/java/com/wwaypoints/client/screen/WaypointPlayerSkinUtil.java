@@ -1,8 +1,10 @@
 package com.wwaypoints.client.screen;
 
 import net.minecraft.client.Minecraft;
+//? if >=1.20.2
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.world.entity.player.PlayerSkin;
+//? if >=1.20.2
+import net.minecraft.client.resources.PlayerSkin;
 
 import java.util.UUID;
 
@@ -26,6 +28,7 @@ final class WaypointPlayerSkinUtil {
 		return null;
 	}
 
+	//? if >=1.20.2 {
 	static boolean isLikelyDefaultRemoteSkin(PlayerSkin skin, UUID uuid, Minecraft mc) {
 		if (skin == null) {
 			return true;
@@ -35,7 +38,14 @@ final class WaypointPlayerSkinUtil {
 		}
 		try {
 			PlayerSkin fallback = DefaultPlayerSkin.get(uuid);
-			if (fallback != null && fallback.body() != null && skin.body() != null && fallback.body().equals(skin.body())) {
+			//? if >=1.21.9 {
+			/*boolean matchesFallback = fallback != null && fallback.body() != null && skin.body() != null
+				&& fallback.body().equals(skin.body());
+			*///?} else {
+			boolean matchesFallback = fallback != null && fallback.texture() != null && skin.texture() != null
+				&& fallback.texture().equals(skin.texture());
+			//?}
+			if (matchesFallback) {
 				if (mc != null && mc.player != null && uuid.equals(mc.player.getUUID())) {
 					return false;
 				}
@@ -45,6 +55,7 @@ final class WaypointPlayerSkinUtil {
 		}
 		return false;
 	}
+	//?}
 
 	static boolean isLikelyMinecraftName(String raw) {
 		if (raw == null || raw.isBlank()) {

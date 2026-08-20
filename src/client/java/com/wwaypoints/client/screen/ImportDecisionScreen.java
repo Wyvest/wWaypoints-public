@@ -10,7 +10,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
-final class ImportDecisionScreen extends Screen {
+final class ImportDecisionScreen extends com.wwaypoints.client.compat.CompatScreen {
 	record Choice(String label, Runnable action, boolean emphasized) {
 	}
 
@@ -150,8 +150,8 @@ final class ImportDecisionScreen extends Screen {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		int scaledMouseX = (int)Math.round(mouseX / screenScale);
 		int scaledMouseY = (int)Math.round(mouseY / screenScale);
-		graphics.pose().pushMatrix();
-		graphics.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
 			graphics.fill(0, 0, width, height, 0xA0000000);
 		}
@@ -162,7 +162,7 @@ final class ImportDecisionScreen extends Screen {
 		int right = panelX + panelWidth + 6;
 		graphics.fill(left, panelY - 6, right, panelY + dialogHeight,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
-		graphics.renderOutline(left, panelY - 6, right - left, dialogHeight + 6, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, left, panelY - 6, right - left, dialogHeight + 6, UiTheme.PANEL_BORDER);
 		graphics.fill(left, panelY - 6, right, panelY + 18,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		graphics.drawCenteredString(font, Component.literal("Import"), width / 2, panelY - 2, UiTheme.TEXT);
@@ -171,6 +171,6 @@ final class ImportDecisionScreen extends Screen {
 			graphics.drawString(font, lines.get(i), panelX + 14, panelY + 26 + i * 12, UiTheme.TEXT_MUTED, false);
 		}
 		super.render(graphics, scaledMouseX, scaledMouseY, delta);
-		graphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 }

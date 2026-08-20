@@ -2,7 +2,6 @@ package com.wwaypoints.client.screen;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 
 final class ImportDropModalUi {
@@ -67,13 +66,13 @@ final class ImportDropModalUi {
 		int dimAlpha = (int)(0x18 + 0x68 * modalT);
 		graphics.fill(dimX, dimY, dimX + dimW, dimY + dimH, dimAlpha << 24);
 		float scale = 0.96F + 0.04F * modalT;
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(x + modalW / 2.0F, y + modalH / 2.0F);
-		graphics.pose().scale(scale, scale);
-		graphics.pose().translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(x + modalW / 2.0F, y + modalH / 2.0F);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(scale, scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(-(x + modalW / 2.0F), -(y + modalH / 2.0F));
 		graphics.fill(x - 3, y - 3, x + modalW + 3, y + modalH + 3, 0x70353D48);
 		graphics.fill(x, y, x + modalW, y + modalH, 0xF011161C);
-		graphics.renderOutline(x, y, modalW, modalH, 0x90606A75);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, modalW, modalH, 0x90606A75);
 
 		graphics.drawCenteredString(font, Component.literal(title), x + modalW / 2, y + 16, UiTheme.TEXT);
 		drawCloseX(graphics, font, x + modalW - CLOSE_OFFSET_X, y + CLOSE_Y, mouseX, mouseY);
@@ -89,7 +88,7 @@ final class ImportDropModalUi {
 		int iconSize = 34;
 		int iconX = x + modalW / 2 - iconSize / 2;
 		int iconY = dropY + 24;
-		graphics.blit(RenderPipelines.GUI_TEXTURED, PresetLibraryScreen.IMPORT_DROP_ICON, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, UiTheme.TEXT);
+		com.wwaypoints.client.compat.GuiCompat.blit(graphics, PresetLibraryScreen.IMPORT_DROP_ICON, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, UiTheme.TEXT);
 		graphics.drawCenteredString(font, Component.literal(dropText), x + modalW / 2, iconY + iconSize + 20, UiTheme.TEXT);
 		graphics.drawCenteredString(font, Component.literal("or click the button below to browse"), x + modalW / 2, iconY + iconSize + 38, UiTheme.TEXT_MUTED);
 
@@ -100,7 +99,7 @@ final class ImportDropModalUi {
 		int cancelX = x + modalW - 18 - CANCEL_W;
 		int cancelY = y + modalH - 34;
 		renderButton(graphics, font, cancelX, cancelY, CANCEL_W, CANCEL_H, "Cancel", false, false, true, mouseX, mouseY);
-		graphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 
 	private static int dropHeight(int modalH) {
@@ -117,7 +116,7 @@ final class ImportDropModalUi {
 			: (hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER);
 		int color = danger ? 0xFFFF6666 : (active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
 		graphics.fill(x, y, x + w, y + h, bg);
-		graphics.renderOutline(x, y, w, h, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, w, h, border);
 		graphics.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
 		graphics.drawCenteredString(font, Component.literal(label != null ? label : ""), x + w / 2, y + (h - font.lineHeight) / 2 + 1, color);
 	}

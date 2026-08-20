@@ -7,7 +7,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 
-final class SectionHeaderWidget extends AbstractWidget {
+final class SectionHeaderWidget extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private final String title;
 
 	SectionHeaderWidget(int x, int y, int width, int height, String title) {
@@ -17,7 +17,7 @@ final class SectionHeaderWidget extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		UiStyle.drawSectionHeader(guiGraphics, getX(), getY(), getWidth(), getHeight(), "");
 		if (title.isBlank()) {
 			return;

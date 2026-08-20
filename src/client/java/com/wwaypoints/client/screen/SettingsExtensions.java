@@ -15,17 +15,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
 public final class SettingsExtensions {
-	private static final Map<Identifier, Entry> ENTRIES = new LinkedHashMap<>();
+	private static final Map<ResourceLocation, Entry> ENTRIES = new LinkedHashMap<>();
 	private static final Map<SettingsScreen, Entry> ACTIVE = Collections.synchronizedMap(new WeakHashMap<>());
 
 	private SettingsExtensions() {
 	}
 
-	public static void register(Identifier id, String label, Identifier icon, PageBuilder builder) {
+	public static void register(ResourceLocation id, String label, ResourceLocation icon, PageBuilder builder) {
 		if (id == null || label == null || label.isBlank() || builder == null) {
 			return;
 		}
@@ -37,7 +37,7 @@ public final class SettingsExtensions {
 	}
 
 	/** Creates the settings screen with the requested extension page selected. */
-	public static Screen createScreen(Screen parent, Identifier id) {
+	public static Screen createScreen(Screen parent, ResourceLocation id) {
 		Entry entry = ENTRIES.get(id);
 		SettingsScreen screen = new SettingsScreen(parent);
 		if (entry != null) {
@@ -51,7 +51,7 @@ public final class SettingsExtensions {
 		void build(PageContext context);
 	}
 
-	public record Entry(Identifier id, String label, Identifier icon, PageBuilder builder) {
+	public record Entry(ResourceLocation id, String label, ResourceLocation icon, PageBuilder builder) {
 		void build(PageContext context) {
 			builder.build(context);
 		}

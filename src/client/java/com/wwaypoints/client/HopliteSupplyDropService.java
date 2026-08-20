@@ -3,7 +3,7 @@ package com.wwaypoints.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 import java.util.List;
@@ -163,11 +163,16 @@ public final class HopliteSupplyDropService {
 			return;
 		}
 		try {
-			var refOpt = BuiltInRegistries.SOUND_EVENT.get(Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling"));
+			//? if >=1.21.2 {
+			/*var refOpt = BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.fromNamespaceAndPath("minecraft", "block.note_block.pling"));
 			if (refOpt != null && refOpt.isPresent()) {
 				SoundEvent sound = refOpt.get().value();
 				if (sound != null) mc.player.playSound(sound, 0.9f, 1.3f);
 			}
+			*///?} else {
+			SoundEvent sound = BuiltInRegistries.SOUND_EVENT.get(com.wwaypoints.client.compat.CompatId.of("minecraft", "block.note_block.pling"));
+			if (sound != null) mc.player.playSound(sound, 0.9f, 1.3f);
+			//?}
 		} catch (Throwable ignored) {
 		}
 	}

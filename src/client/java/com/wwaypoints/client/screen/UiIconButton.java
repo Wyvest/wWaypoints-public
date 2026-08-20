@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.function.Supplier;
 
-public final class UiIconButton extends AbstractWidget {
+public final class UiIconButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private final Runnable onPress;
 	private final Supplier<String> iconIdSupplier;
 	private final Supplier<Component> labelSupplier;
@@ -44,7 +44,7 @@ public final class UiIconButton extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int w = getWidth();
@@ -62,7 +62,7 @@ public final class UiIconButton extends AbstractWidget {
 		}
 		int border = isHovered && active ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
 		guiGraphics.fill(x, y, x + w, y + h, bg);
-		guiGraphics.renderOutline(x, y, w, h, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
 		guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
 		if (pressedVisual && isHovered) {
 			guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x24000000);

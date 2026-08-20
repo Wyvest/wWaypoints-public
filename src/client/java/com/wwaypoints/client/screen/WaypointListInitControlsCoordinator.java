@@ -366,7 +366,7 @@ final class WaypointListInitControlsCoordinator {
 
 		screen.colorHexField = new EditBox(screen.waypointListFont(), screen.hsvSquareX, screen.hsvSquareY, 100, btnH, Component.literal("Hex Color"));
 		screen.colorHexField.setMaxLength(64);
-		screen.colorHexField.setFilter(HexColorText::isValidEdit);
+		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.colorHexField, HexColorText::isValidEdit);
 		screen.colorHexField.setValue(HexColorText.format(screen.currentColorRgb));
 		screen.colorHexField.setResponder(screen::applyHexColorIfValid);
 		screen.colorHexField.visible = false;
@@ -375,8 +375,8 @@ final class WaypointListInitControlsCoordinator {
 
 		screen.fillOpacityPercentField = new EditBox(screen.waypointListFont(), screen.hsvSquareX, screen.hsvSquareY, 44, btnH, Component.literal("Fill opacity percent"));
 		screen.fillOpacityPercentField.setMaxLength(3);
-		screen.fillOpacityPercentField.setCentered(true);
-		screen.fillOpacityPercentField.setFilter(WaypointListRenderUtil::isOpacityPercentText);
+		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.fillOpacityPercentField, true);
+		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.fillOpacityPercentField, WaypointListRenderUtil::isOpacityPercentText);
 		screen.fillOpacityPercentField.setResponder(value -> WaypointListBlockOpacityController.applyOpacityPercentField(screen, false, value));
 		screen.fillOpacityPercentField.visible = false;
 		screen.fillOpacityPercentField.active = false;
@@ -384,8 +384,8 @@ final class WaypointListInitControlsCoordinator {
 
 		screen.outlineOpacityPercentField = new EditBox(screen.waypointListFont(), screen.hsvSquareX, screen.hsvSquareY, 44, btnH, Component.literal("Outline opacity percent"));
 		screen.outlineOpacityPercentField.setMaxLength(3);
-		screen.outlineOpacityPercentField.setCentered(true);
-		screen.outlineOpacityPercentField.setFilter(WaypointListRenderUtil::isOpacityPercentText);
+		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.outlineOpacityPercentField, true);
+		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.outlineOpacityPercentField, WaypointListRenderUtil::isOpacityPercentText);
 		screen.outlineOpacityPercentField.setResponder(value -> WaypointListBlockOpacityController.applyOpacityPercentField(screen, true, value));
 		screen.outlineOpacityPercentField.visible = false;
 		screen.outlineOpacityPercentField.active = false;
@@ -404,7 +404,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.baseNameFieldW = layout.nameW();
 		screen.nameField.setHint(Component.empty());
 		screen.nameField.setSuggestion("");
-		screen.nameField.setCentered(false);
+		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.nameField, false);
 		screen.nameField.setResponder(screen::onNameFieldChanged);
 		screen.addWaypointWidget(screen.nameField);
 
@@ -417,12 +417,12 @@ final class WaypointListInitControlsCoordinator {
 		screen.xField.setSuggestion("");
 		screen.yField.setSuggestion("");
 		screen.zField.setSuggestion("");
-		screen.xField.setFilter(WaypointListCoordinateFields::isCoordinateFieldValue);
-		screen.yField.setFilter(WaypointListCoordinateFields::isYCoordinateFieldValue);
-		screen.zField.setFilter(WaypointListCoordinateFields::isCoordinateFieldValue);
-		screen.xField.setCentered(true);
-		screen.yField.setCentered(true);
-		screen.zField.setCentered(true);
+		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.xField, WaypointListCoordinateFields::isCoordinateFieldValue);
+		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.yField, WaypointListCoordinateFields::isYCoordinateFieldValue);
+		com.wwaypoints.client.compat.EditBoxCompat.setFilter(screen.zField, WaypointListCoordinateFields::isCoordinateFieldValue);
+		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.xField, true);
+		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.yField, true);
+		com.wwaypoints.client.compat.EditBoxCompat.setCentered(screen.zField, true);
 		screen.xField.setResponder(v -> screen.onCoordsChanged());
 		screen.yField.setResponder(v -> screen.onCoordsChanged());
 		screen.zField.setResponder(v -> screen.onCoordsChanged());

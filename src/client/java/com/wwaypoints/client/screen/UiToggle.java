@@ -10,7 +10,7 @@ import net.minecraft.util.Mth;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-public final class UiToggle extends AbstractWidget {
+public final class UiToggle extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private final BooleanSupplier getter;
 	private final Consumer<Boolean> setter;
 	private float anim = Float.NaN;
@@ -37,7 +37,7 @@ public final class UiToggle extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int w = getWidth();
@@ -62,13 +62,13 @@ public final class UiToggle extends AbstractWidget {
 		int knob = active ? (on ? 0xFFEAF4FF : 0xFFE6E6E6) : 0xFF9AA6B2;
 
 		guiGraphics.fill(x, y, x + w, y + h, track);
-		guiGraphics.renderOutline(x, y, w, h, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
 
 		int knobSize = Math.max(8, h - 6);
 		int knobX = (int) Math.round(Mth.lerp(anim, x + 3, x + w - knobSize - 3));
 		int knobY = y + (h - knobSize) / 2;
 		guiGraphics.fill(knobX, knobY, knobX + knobSize, knobY + knobSize, knob);
-		guiGraphics.renderOutline(knobX, knobY, knobSize, knobSize, 0x60FFFFFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, knobX, knobY, knobSize, knobSize, 0x60FFFFFF);
 	}
 
 	private static int lerpArgb(int a, int b, float t) {

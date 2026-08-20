@@ -2,13 +2,13 @@ package com.wwaypoints.client.screen;
 
 import java.util.function.Supplier;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 final class SettingsTopControlsFactory {
 	private SettingsTopControlsFactory() {
 	}
 
-	static UiTextureButton detachedCloseButton(int frameRight, int frameTop, Supplier<Identifier> closeIcon, Runnable onClose) {
+	static UiTextureButton detachedCloseButton(int frameRight, int frameTop, Supplier<ResourceLocation> closeIcon, Runnable onClose) {
 		int closeSize = 14;
 		return new UiTextureButton(
 			frameRight - closeSize - 6,
@@ -28,9 +28,9 @@ final class SettingsTopControlsFactory {
 		int frameTop,
 		boolean windowedMode,
 		SettingsScreen.Page page,
-		Supplier<Identifier> closeIcon,
-		Supplier<Identifier> expandIcon,
-		Supplier<Identifier> resetIcon,
+		Supplier<ResourceLocation> closeIcon,
+		Supplier<ResourceLocation> expandIcon,
+		Supplier<ResourceLocation> resetIcon,
 		Runnable onClose,
 		Runnable onToggleWindowed,
 		Runnable onResetPage

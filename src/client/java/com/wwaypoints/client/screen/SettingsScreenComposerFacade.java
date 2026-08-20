@@ -47,7 +47,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -56,7 +56,6 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.util.Mth;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.renderer.RenderPipelines;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
@@ -64,7 +63,7 @@ import net.minecraft.client.gui.screens.Screen;
 // InputConstants.Type (InputConstants.Type is nested)
 import org.lwjgl.glfw.GLFW;
 
-abstract class SettingsScreenComposerFacade extends Screen {
+abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat.CompatScreen {
    SettingsScreenComposerFacade(Component title) {
       super(title);
    }
@@ -573,7 +572,7 @@ abstract class SettingsScreenComposerFacade extends Screen {
       return SettingsComposerSelectionModel.index(kind);
    }
 
-   Identifier composerLayerIcon(String kind) {
+   ResourceLocation composerLayerIcon(String kind) {
       return switch (kind) {
          case "icon" -> SettingsScreen.LAYER_PINPOINT_ICON;
          case "text" -> SettingsScreen.LAYER_TEXT_ICON;

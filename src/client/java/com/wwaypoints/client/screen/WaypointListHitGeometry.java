@@ -47,8 +47,8 @@ final class WaypointListHitGeometry {
 		if (folderIndices == null || folderIndices.isEmpty()) {
 			return false;
 		}
-		int firstIdx = folderIndices.getFirst();
-		int lastIdx = folderIndices.getLast();
+		int firstIdx = folderIndices.get(0);
+		int lastIdx = folderIndices.get(folderIndices.size() - 1);
 		int top = rowTopForIndex.applyAsInt(firstIdx);
 		int bottom = rowTopForIndex.applyAsInt(lastIdx) + listRowHeight;
 		return mouseY >= top && mouseY <= bottom;
@@ -112,7 +112,7 @@ final class WaypointListHitGeometry {
 		if (folderIndices == null || folderIndices.isEmpty() || listEntries == null || listEntries.isEmpty()) {
 			return null;
 		}
-		int bestIdx = folderIndices.getFirst();
+		int bestIdx = folderIndices.get(0);
 		double bestDist = Double.POSITIVE_INFINITY;
 		for (int idx : folderIndices) {
 			int rowY = rowTopForIndex.applyAsInt(idx);
@@ -134,7 +134,7 @@ final class WaypointListHitGeometry {
 		if (folderIndices.isEmpty()) {
 			return null;
 		}
-		int firstIdx = folderIndices.getFirst();
+		int firstIdx = folderIndices.get(0);
 		int firstTop = rowTopForIndex.applyAsInt(firstIdx);
 		int topZone = folderTopDropZonePx(listRowHeight);
 		if (mouseY <= firstTop + topZone) {
@@ -146,7 +146,7 @@ final class WaypointListHitGeometry {
 				return new DropTarget(listEntries.get(idx), false);
 			}
 		}
-		int lastIdx = folderIndices.getLast();
+		int lastIdx = folderIndices.get(folderIndices.size() - 1);
 		return new DropTarget(listEntries.get(lastIdx), true);
 	}
 

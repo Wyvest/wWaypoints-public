@@ -71,7 +71,7 @@ final class SettingsSharingPage {
 
 	private static void refreshIfVisible(SettingsScreen screen) {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft != null && minecraft.screen == screen && screen.page == SettingsScreen.Page.SHARING) {
+		if (minecraft != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) == screen && screen.page == SettingsScreen.Page.SHARING) {
 			screen.refreshPage();
 		}
 	}

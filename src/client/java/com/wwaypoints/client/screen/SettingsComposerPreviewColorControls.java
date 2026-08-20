@@ -34,15 +34,15 @@ final class SettingsComposerPreviewColorControls {
       int swatchX = pickerX + svOffsetX;
       int swatchY = hexBoxY + Math.max(0, (hexH - swatchSize) / 2);
       screen.composerSetRect(screen.composerPreviewColorSwatchRect, swatchX, swatchY, swatchSize, swatchSize);
-      screen.composerAddRenderableWidget(new AbstractWidget(swatchX, swatchY, swatchSize, swatchSize, Component.empty()) {
-         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+      screen.composerAddRenderableWidget(new com.wwaypoints.client.compat.CompatAbstractWidget(swatchX, swatchY, swatchSize, swatchSize, Component.empty()) {
+         public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             int rgb = ColorUtil.hsvToRgb(
                screen.stylistPreviewHueDeg,
                screen.stylistPreviewS,
                screen.stylistPreviewV
             ) & 0xFFFFFF;
             g.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), 0xFF000000 | rgb);
-            g.renderOutline(this.getX(), this.getY(), this.getWidth(), this.getHeight(), 0x80FFFFFF);
+            com.wwaypoints.client.compat.GuiCompat.renderOutline(g, this.getX(), this.getY(), this.getWidth(), this.getHeight(), 0x80FFFFFF);
          }
 
          public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
@@ -71,7 +71,7 @@ final class SettingsComposerPreviewColorControls {
       screen.composerSetRect(screen.composerPreviewColorHexRect, hexBox.getX(), hexBox.getY(), hexBox.getWidth(), hexBox.getHeight());
       hexBox.setHint(Component.literal("#RRGGBB"));
       hexBox.setMaxLength(7);
-      hexBox.setFilter(HexColorText::isValidEdit);
+      com.wwaypoints.client.compat.EditBoxCompat.setFilter(hexBox, HexColorText::isValidEdit);
       SettingsStylistPreviewColorController.setPreviewHexValue(screen, hexBox);
       hexBox.setResponder(v -> {
          Integer parsed = SettingsValueUtil.parseStrictRgb(v);
@@ -123,11 +123,11 @@ final class SettingsComposerPreviewColorControls {
       overlayY = Math.max(screen.composerPropsPanelY + 38, overlayY);
       screen.composerSetRect(screen.composerPreviewColorOverlayRect, overlayX, overlayY, overlayW, overlayH);
       screen.composerAddRenderableWidget(
-         new AbstractWidget(overlayX, overlayY, overlayW, overlayH, Component.empty()) {
+         new com.wwaypoints.client.compat.CompatAbstractWidget(overlayX, overlayY, overlayW, overlayH, Component.empty()) {
             private boolean draggingSv = false;
             private boolean draggingHue = false;
 
-            protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
                long elapsed = animExpanding ? Math.max(0L, System.currentTimeMillis() - animStart) : 200L;
                if (!animExpanding) {
                   elapsed = Math.max(0L, System.currentTimeMillis() - animStart);
@@ -146,9 +146,9 @@ final class SettingsComposerPreviewColorControls {
                int hueX = svX + svSize + pickerGap;
                g.fill(bx - 2, by - 2, bx + overlayW + 2, by + overlayH + 2, Math.round(96.0F * eased) << 24);
                g.fill(bx, by, bx + overlayW, by + overlayH, alpha << 24 | 0x101416);
-               g.renderOutline(bx, by, overlayW, overlayH, Math.round(255.0F * eased) << 24 | 0x4DA3FF);
+               com.wwaypoints.client.compat.GuiCompat.renderOutline(g, bx, by, overlayW, overlayH, Math.round(255.0F * eased) << 24 | 0x4DA3FF);
                HsvPickerRenderer.renderSaturationValueSurface(g, svX, svY, svSize, screen.stylistPreviewHueDeg, 1.0F);
-               g.renderOutline(svX, svY, svSize, svSize, 0xA0808080);
+               com.wwaypoints.client.compat.GuiCompat.renderOutline(g, svX, svY, svSize, svSize, 0xA0808080);
                int selX = svX + Math.round(Mth.clamp(screen.stylistPreviewS, 0.0F, 1.0F) * (svSize - 1));
                int selY = svY + Math.round(Mth.clamp(1.0F - screen.stylistPreviewV, 0.0F, 1.0F) * (svSize - 1));
                g.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
@@ -158,7 +158,7 @@ final class SettingsComposerPreviewColorControls {
                   int rgb = ColorUtil.hsvToRgb(hueDeg, 1.0F, 1.0F) & 0xFFFFFF;
                   g.fill(hueX, svY + i, hueX + hueW, svY + i + 1, 0xFF000000 | rgb);
                }
-               g.renderOutline(hueX, svY, hueW, svSize, 0xA0808080);
+               com.wwaypoints.client.compat.GuiCompat.renderOutline(g, hueX, svY, hueW, svSize, 0xA0808080);
                int hueSelY = svY + Math.round(Mth.clamp(screen.stylistPreviewHueDeg / 360.0F, 0.0F, 1.0F) * (svSize - 1));
                g.fill(hueX - 2, hueSelY - 1, hueX + hueW + 2, hueSelY + 2, 0xFFFFFFFF);
                g.fill(hueX - 1, hueSelY, hueX + hueW + 1, hueSelY + 1, 0xFF000000);

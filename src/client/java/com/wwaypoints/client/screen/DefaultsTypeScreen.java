@@ -17,7 +17,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 import java.util.Locale;
 
-public final class DefaultsTypeScreen extends Screen {
+public final class DefaultsTypeScreen extends com.wwaypoints.client.compat.CompatScreen {
 	public enum Kind {
 		SINGLE_WAYPOINT("Single Waypoint Defaults"),
 		CLUMP("Clump Defaults"),
@@ -74,7 +74,12 @@ public final class DefaultsTypeScreen extends Screen {
 		int btnH = 20;
 		int gap = 6;
 
-		CycleButton.Builder<Waypoint.DisplayMode> dmBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH);
+		//? if >=1.21.11 {
+		/*CycleButton.Builder<Waypoint.DisplayMode> dmBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH);
+		*///?} else {
+		CycleButton.Builder<Waypoint.DisplayMode> dmBuilder = CycleButton.<Waypoint.DisplayMode>builder(v -> Component.literal(v.name()))
+			.withInitialValue(d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH);
+		//?}
 		dmBuilder.withValues(List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY));
 		displayMode = dmBuilder.create(x, y, w, btnH, Component.literal("Display Mode"), (b, v) -> {
 			d.displayMode = v;
@@ -87,7 +92,12 @@ public final class DefaultsTypeScreen extends Screen {
 		addRenderableWidget(displayMode);
 		y += btnH + gap;
 
-		CycleButton.Builder<Waypoint.LabelType> ltBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.labelType != null ? d.labelType : Waypoint.LabelType.INITIAL);
+		//? if >=1.21.11 {
+		/*CycleButton.Builder<Waypoint.LabelType> ltBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.labelType != null ? d.labelType : Waypoint.LabelType.INITIAL);
+		*///?} else {
+		CycleButton.Builder<Waypoint.LabelType> ltBuilder = CycleButton.<Waypoint.LabelType>builder(v -> Component.literal(v.name()))
+			.withInitialValue(d.labelType != null ? d.labelType : Waypoint.LabelType.INITIAL);
+		//?}
 		ltBuilder.withValues(List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL));
 		labelType = ltBuilder.create(x, y, w, btnH, Component.literal("Label Type"), (b, v) -> {
 			d.labelType = v;
@@ -222,7 +232,7 @@ public final class DefaultsTypeScreen extends Screen {
 		return label + ": " + (on ? "ON" : "OFF");
 	}
 
-	private static final class PercentSlider extends AbstractSliderButton {
+	private static final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButton {
 		private final java.util.function.IntSupplier getter;
 		private final java.util.function.IntConsumer setter;
 		private final java.util.function.IntFunction<Component> label;
@@ -269,7 +279,7 @@ public final class DefaultsTypeScreen extends Screen {
 				if (mc == null) {
 					return true;
 				}
-				Screen parent = mc.screen;
+				Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(mc);
 				int got = getter != null ? getter.getAsInt() : -1;
 				String initial = got < 0 ? "" : Integer.toString(Mth.clamp(got, 0, 100));
 				mc.setScreen(new NumericInputScreen(
@@ -321,7 +331,7 @@ public final class DefaultsTypeScreen extends Screen {
 		}
 	}
 
-	private static final class RangedFloatSlider extends AbstractSliderButton {
+	private static final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton {
 		private final java.util.function.Supplier<Float> getter;
 		private final java.util.function.Consumer<Float> setter;
 		private final float min;
@@ -397,7 +407,7 @@ public final class DefaultsTypeScreen extends Screen {
 				if (mc == null) {
 					return true;
 				}
-				Screen parent = mc.screen;
+				Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(mc);
 				float got = getter != null ? getter.get() : Float.NaN;
 				String initial = Float.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
 				mc.setScreen(new NumericInputScreen(

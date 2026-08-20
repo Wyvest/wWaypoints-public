@@ -18,10 +18,10 @@ final class WaypointListHsvPickerRenderer {
 			return;
 		}
 		guiGraphics.enableScissor(
-			screen.detailsScrollLeft,
-			screen.detailsScrollTop,
-			screen.detailsScrollLeft + Math.max(0, screen.detailsScrollWidth),
-			screen.detailsScrollBottom
+			screen.sc(screen.detailsScrollLeft),
+			screen.sc(screen.detailsScrollTop),
+			screen.scCeil(screen.detailsScrollLeft + Math.max(0, screen.detailsScrollWidth)),
+			screen.scCeil(screen.detailsScrollBottom)
 		);
 		WaypointListColorPickerController.renderColorSwatches(screen, guiGraphics);
 		WaypointListBlockOpacityControls.render(screen, guiGraphics);

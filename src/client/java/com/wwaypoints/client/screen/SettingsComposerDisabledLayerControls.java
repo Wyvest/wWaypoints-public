@@ -26,8 +26,8 @@ final class SettingsComposerDisabledLayerControls {
 		int x = panelX + 12;
 		int w = Math.max(1, panelW - 24);
 		int h = Math.max(72, rowH * 3 + 18);
-		AbstractWidget notice = new AbstractWidget(x, y, w, h, Component.empty()) {
-			protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		AbstractWidget notice = new com.wwaypoints.client.compat.CompatAbstractWidget(x, y, w, h, Component.empty()) {
+			public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 				int bx = this.getX();
 				int by = this.getY();
 				int bw = this.getWidth();
@@ -48,7 +48,7 @@ final class SettingsComposerDisabledLayerControls {
 		enable.setX(x + (w - buttonW) / 2);
 		enable.setY(y + h - rowH - 12);
 		enable.setWidth(buttonW);
-		enable.setHeight(rowH);
+		CompatWidget.setHeight(enable, rowH);
 		addWidget.accept(enable);
 		registerScrollWidget.accept(enable);
 		return y + h + rowGap;

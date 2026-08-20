@@ -1,4 +1,5 @@
-package com.wwaypoints.client.mixin;
+//? if >=1.21.2 {
+/*package com.wwaypoints.client.mixin;
 
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.world.entity.player.Input;
@@ -20,3 +21,4 @@ public interface ClientInputAccessor {
 	@Accessor("moveVector")
 	void wwaypoints$setMoveVector(Vec2 moveVector);
 }
+*///?}

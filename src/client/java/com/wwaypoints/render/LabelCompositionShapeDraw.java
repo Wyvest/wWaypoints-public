@@ -35,9 +35,9 @@ final class LabelCompositionShapeDraw {
 		float centerX = layout.bgRect.x + boundsW * 0.5F;
 		float centerY = layout.bgRect.y + boundsH * 0.5F;
 
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(centerX, centerY);
-		if (shape.rotationDeg != 0) graphics.pose().rotate((float) Math.toRadians(shape.rotationDeg));
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(centerX, centerY);
+		if (shape.rotationDeg != 0) com.wwaypoints.client.compat.GuiCompat.pose(graphics).rotate((float) Math.toRadians(shape.rotationDeg));
 		if (outline > 0.0F && outlineAlpha > 0 && outerW > 0.0F && outerH > 0.0F) {
 			drawOutsideOutline(graphics, shape.type, outerW, outerH, fillW, fillH,
 				(outlineAlpha << 24) | (outlineRgb & 0xFFFFFF));
@@ -45,7 +45,7 @@ final class LabelCompositionShapeDraw {
 		if (fillAlpha > 0 && fillW > 0.0F && fillH > 0.0F) {
 			drawPrimitive(graphics, shape.type, fillW, fillH, (fillAlpha << 24) | (fillRgb & 0xFFFFFF));
 		}
-		graphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 
 	static float outlineThickness(ShapeElement shape, float fillW, float fillH) {
@@ -71,22 +71,22 @@ final class LabelCompositionShapeDraw {
 		float thicknessX = Math.max(0.0F, (width - fillW) * 0.5F);
 		float thicknessY = Math.max(0.0F, (height - fillH) * 0.5F);
 		if (thicknessX <= 0.0F && thicknessY <= 0.0F) return;
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(-width * 0.5F, -height * 0.5F);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(-width * 0.5F, -height * 0.5F);
 		fillRect(graphics, 0.0F, 0.0F, width, thicknessY, argb);
 		fillRect(graphics, 0.0F, height - thicknessY, width, thicknessY, argb);
 		fillRect(graphics, 0.0F, thicknessY, thicknessX, fillH, argb);
 		fillRect(graphics, width - thicknessX, thicknessY, thicknessX, fillH, argb);
-		graphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 
 	private static void drawPrimitive(GuiGraphics graphics, ShapeElement.Type type, float width, float height, int argb) {
 		if (type == ShapeElement.Type.SQUARE) {
-			graphics.pose().pushMatrix();
-			graphics.pose().translate(-width * 0.5F, -height * 0.5F);
-			graphics.pose().scale(width, height);
+			com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(-width * 0.5F, -height * 0.5F);
+			com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(width, height);
 			graphics.fill(0, 0, 1, 1, argb);
-			graphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 		} else {
 			ShapeMaskRenderer.drawShapeMaskBlit(graphics, type, width, height, 0.0F, 0.0F, argb);
 		}
@@ -94,10 +94,10 @@ final class LabelCompositionShapeDraw {
 
 	static void fillRect(GuiGraphics graphics, float x, float y, float width, float height, int argb) {
 		if (width <= 0.0F || height <= 0.0F) return;
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(x, y);
-		graphics.pose().scale(width, height);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(x, y);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(width, height);
 		graphics.fill(0, 0, 1, 1, argb);
-		graphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 }

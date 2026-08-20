@@ -35,10 +35,10 @@ final class WaypointListRowTransientRenderer {
 		}
 		float cx = rowLeft + (listWidth / 2.0f);
 		float cy = drawY + (listRowHeight / 2.0f);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().translate(cx, cy);
-		guiGraphics.pose().scale(deleteState.scale(), deleteState.scale());
-		guiGraphics.pose().translate(-cx, -cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(cx, cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(deleteState.scale(), deleteState.scale());
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(-cx, -cy);
 		return true;
 	}
 
@@ -53,7 +53,7 @@ final class WaypointListRowTransientRenderer {
 		if (deleteState != null && deleteState.overlayArgb() != 0) {
 			guiGraphics.fill(rowLeft + 1, drawY, rowRight - 1, drawY + listRowHeight, deleteState.overlayArgb());
 		}
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	static void renderEmptyMessage(GuiGraphics guiGraphics, Font font, int listLeft, int listTop) {

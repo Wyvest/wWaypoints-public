@@ -226,7 +226,7 @@ public final class WaypointSharingCodec {
 			JsonObject properties = item.getAsJsonObject("properties");
 			if (properties == null) continue;
 			properties.remove("folderKeybind");
-			if (properties.isEmpty()) item.remove("properties");
+			if (properties.size() == 0) item.remove("properties");
 		}
 	}
 

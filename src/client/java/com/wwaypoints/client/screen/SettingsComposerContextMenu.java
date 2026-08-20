@@ -112,7 +112,7 @@ final class SettingsComposerContextMenu {
 		int bodyBg = (alpha & 0xFF) << 24;
 		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, bodyBg);
 		g.fill(x, y, x + w, y + h, (alpha & 0xFF) << 24);
-		g.renderOutline(x, y, w, h, Math.round(255.0F * eased) << 24 | 5020415);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, Math.round(255.0F * eased) << 24 | 5020415);
 		g.fill(x, y, x + w, y + 1, Math.round(255.0F * eased) << 24 | 5020415);
 		int rowY = y + PAD;
 		int textA = Math.round(255.0F * eased);

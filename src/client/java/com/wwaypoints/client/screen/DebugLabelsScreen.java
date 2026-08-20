@@ -22,7 +22,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
-public class DebugLabelsScreen extends Screen {
+public class DebugLabelsScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static final int ACCENT = 0xFF4C9AFF;
 	private static final int ACCENT_DIM = 0x804C9AFF;
 	private static final int TEXT_MUTED = 0xFFBFC7D0;
@@ -178,7 +178,15 @@ public class DebugLabelsScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		mouseX = mouseX / screenScale;
 		mouseY = mouseY / screenScale;
 		if (isMouseOverPanel(mouseX, mouseY)) {
@@ -187,7 +195,11 @@ public class DebugLabelsScreen extends Screen {
 			updateScrollPositions();
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mouseX, mouseY, deltaY);
+		*///?}
 	}
 
 	@Override
@@ -196,8 +208,8 @@ public class DebugLabelsScreen extends Screen {
 		int tooltipMouseY = mouseY;
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 		guiGraphics.fill(0, 0, this.width, this.height, 0xA0000000);
 		guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 15, 0xFFFFFFFF);
 
@@ -218,7 +230,7 @@ public class DebugLabelsScreen extends Screen {
 
 		renderFocusOutlines(guiGraphics);
 		renderTooltips(guiGraphics, tooltipMouseX, tooltipMouseY);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	@Override
@@ -294,7 +306,7 @@ public class DebugLabelsScreen extends Screen {
 			if (!widget.isHovered() && !widget.isFocused()) {
 				continue;
 			}
-			guiGraphics.renderOutline(widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, ACCENT_DIM);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, widget.getX() - 1, widget.getY() - 1, widget.getWidth() + 2, widget.getHeight() + 2, ACCENT_DIM);
 		}
 	}
 
@@ -331,7 +343,7 @@ public class DebugLabelsScreen extends Screen {
 
 	private record Header(int baseY, String text) {}
 
-	private static final class PercentSlider extends AbstractSliderButton {
+	private static final class PercentSlider extends com.wwaypoints.client.compat.CompatSliderButton {
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
 
@@ -369,7 +381,7 @@ public class DebugLabelsScreen extends Screen {
 				if (mc == null) {
 					return true;
 				}
-				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				net.minecraft.client.gui.screens.Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(mc);
 				int initial = UiSliderUtil.clampPercent((int) Math.round(this.value * 100.0));
 				mc.setScreen(new NumericInputScreen(
 					parent,
@@ -409,7 +421,7 @@ public class DebugLabelsScreen extends Screen {
 		}
 	}
 
-	private static final class RangedFloatSlider extends AbstractSliderButton {
+	private static final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton {
 		private final java.util.function.Supplier<Float> getter;
 		private final java.util.function.Consumer<Float> setter;
 		private final float min;
@@ -473,7 +485,7 @@ public class DebugLabelsScreen extends Screen {
 				if (mc == null) {
 					return true;
 				}
-				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				net.minecraft.client.gui.screens.Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(mc);
 				float got = getter != null ? getter.get() : Float.NaN;
 				String initial = Float.isFinite(got) ? String.format(java.util.Locale.ROOT, "%.3f", got) : "";
 				mc.setScreen(new NumericInputScreen(

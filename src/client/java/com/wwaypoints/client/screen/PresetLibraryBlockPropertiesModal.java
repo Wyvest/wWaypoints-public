@@ -222,7 +222,7 @@ final class PresetLibraryBlockPropertiesModal {
 			return false;
 		}
 		for (AbstractWidget widget : modalWidgetsInClickOrder(screen)) {
-			if (widget != null && widget.mouseClicked(event, doubleClick)) {
+			if (widget != null && com.wwaypoints.client.compat.InputCompat.mouseClicked(widget, event, doubleClick)) {
 				screen.setFocused(widget);
 				return true;
 			}
@@ -243,7 +243,7 @@ final class PresetLibraryBlockPropertiesModal {
 		int h = modalH(screen);
 		graphics.fill(x - 6, y - 6, x + w + 6, y + h + 6, 0x30000000);
 		graphics.fill(x, y, x + w, y + h, BlockPropertiesUi.MODAL_BG);
-		graphics.renderOutline(x, y, w, h, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, w, h, UiTheme.PANEL_BORDER);
 		graphics.fill(x, y, x + w, y + 24, BlockPropertiesUi.MODAL_HEADER_BG);
 		graphics.drawCenteredString(screen.uiFont(), Component.literal("Block Properties"), x + w / 2, y + 8, UiTheme.TEXT);
 		renderDisabledOverlay(screen, graphics);

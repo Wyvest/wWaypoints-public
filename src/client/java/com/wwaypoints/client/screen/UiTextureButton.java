@@ -6,19 +6,18 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.RenderPipelines;
 // MouseButtonEvent - used fully qualified
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 
 @Environment(EnvType.CLIENT)
-public final class UiTextureButton extends AbstractWidget {
+public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
    private final Runnable onPress;
-   private final Supplier<Identifier> textureSupplier;
+   private final Supplier<ResourceLocation> textureSupplier;
    private final int textureSize;
    private final int iconPadding;
    private IntSupplier iconTintSupplier;
@@ -30,7 +29,7 @@ public final class UiTextureButton extends AbstractWidget {
    private int clipBottom = Integer.MAX_VALUE;
 
    public UiTextureButton(
-      int x, int y, int w, int h, Component accessibleLabel, Supplier<Identifier> textureSupplier, int textureSize, int iconPadding, Runnable onPress
+      int x, int y, int w, int h, Component accessibleLabel, Supplier<ResourceLocation> textureSupplier, int textureSize, int iconPadding, Runnable onPress
    ) {
       super(x, y, w, h, (Component)(accessibleLabel != null ? accessibleLabel : Component.empty()));
       this.onPress = onPress;
@@ -98,7 +97,7 @@ public final class UiTextureButton extends AbstractWidget {
       return super.mouseReleased(event);
    }
 
-   protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+   public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
       int x = this.getX();
       int y = this.getY();
       int w = this.getWidth();
@@ -135,14 +134,14 @@ public final class UiTextureButton extends AbstractWidget {
       }
 
       g.fill(x, y, x + w, y + h, bg);
-      g.renderOutline(x, y, w, h, border);
+      com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);
       g.hLine(x + 1, x + w - 2, y + 1, 385875967);
       if (this.pressedVisual && this.isHovered) {
          g.hLine(x + 1, x + w - 2, y + 1, 603979776);
          g.vLine(x + 1, y + 1, y + h - 2, 603979776);
       }
 
-      Identifier tex = this.textureSupplier != null ? this.textureSupplier.get() : null;
+      ResourceLocation tex = this.textureSupplier != null ? this.textureSupplier.get() : null;
       if (tex != null) {
          int drawSize = this.textureSize;
          Minecraft mc = Minecraft.getInstance();
@@ -157,10 +156,10 @@ public final class UiTextureButton extends AbstractWidget {
          int tint = this.iconTintSupplier != null
             ? this.iconTintSupplier.getAsInt()
             : (this.accentSquare && this.active ? 0xFFEAF6FF : (!this.active ? 0xFF5E6772 : (this.isHovered ? -11756801 : 0xFF8A93A0)));
-         g.pose().pushMatrix();
-         g.pose().translate(ix, iy);
-         g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0.0F, 0.0F, this.textureSize, this.textureSize, this.textureSize, this.textureSize, tint);
-         g.pose().popMatrix();
+         com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+         com.wwaypoints.client.compat.GuiCompat.pose(g).translate(ix, iy);
+         com.wwaypoints.client.compat.GuiCompat.blit(g, tex, 0, 0, 0.0F, 0.0F, this.textureSize, this.textureSize, this.textureSize, this.textureSize, tint);
+         com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
          if (drawText) {
             int textColor = this.active ? 0xFFFFFFFF : 0xFF5E6772;
             int textX = ix + drawSize + gap;

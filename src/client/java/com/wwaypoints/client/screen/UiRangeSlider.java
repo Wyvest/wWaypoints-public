@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
-public final class UiRangeSlider extends AbstractWidget {
+public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private enum Handle {
 		START,
 		END
@@ -251,7 +251,7 @@ public final class UiRangeSlider extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int w = getWidth();
@@ -363,7 +363,7 @@ public final class UiRangeSlider extends AbstractWidget {
 		boolean editing = editingHandle == handle;
 		if (editing) {
 			g.fill(bx, by, bx + bw, by + bh, 0xB0101010);
-			g.renderOutline(bx, by, bw, bh, 0xCC9FD5FF);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, bx, by, bw, bh, 0xCC9FD5FF);
 		} else {
 			g.fill(bx, by, bx + bw, by + bh, active ? 0x24101010 : 0x18101010);
 		}
@@ -392,8 +392,8 @@ public final class UiRangeSlider extends AbstractWidget {
 		inlineCaret = inlineText.length();
 		inlineSelectionAll = true;
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-		if (mc != null && mc.screen != null) {
-			mc.screen.setFocused(this);
+		if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) != null) {
+			com.wwaypoints.client.compat.ClientScreenCompat.screen(mc).setFocused(this);
 		}
 		setFocused(true);
 	}
@@ -522,7 +522,7 @@ public final class UiRangeSlider extends AbstractWidget {
 			bg = UiTheme.ACCENT;
 		}
 		g.fill(x, y, x + w, y + h, bg);
-		g.renderOutline(x, y, w, h, active ? 0xCC9FD5FF : 0x40808080);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, active ? 0xCC9FD5FF : 0x40808080);
 	}
 
 	@Override

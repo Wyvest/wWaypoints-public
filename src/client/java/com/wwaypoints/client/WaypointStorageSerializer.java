@@ -110,7 +110,7 @@ final class WaypointStorageSerializer {
 		display.addProperty("locked", waypoint.isLocked());
 		item.add("display", display);
 		JsonObject properties = buildV10Properties(waypoint);
-		if (!properties.isEmpty()) {
+		if (properties.size() > 0) {
 			item.add("properties", properties);
 		}
 		item.add("label", buildV10Label(waypoint));
@@ -229,7 +229,7 @@ final class WaypointStorageSerializer {
 			if (wpComp != null) customizations.add("composition", GSON.toJsonTree(wpComp));
 			if (wpGlobals != null) customizations.add("globals", GSON.toJsonTree(wpGlobals));
 		}
-		boolean customized = !customizations.isEmpty();
+		boolean customized = customizations.size() > 0;
 		label.addProperty("customized", customized);
 		label.add("customizations", customized ? customizations : JsonNull.INSTANCE);
 		return label;

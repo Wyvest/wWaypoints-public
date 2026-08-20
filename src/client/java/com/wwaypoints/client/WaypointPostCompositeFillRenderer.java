@@ -1,6 +1,7 @@
 package com.wwaypoints.client;
 
-import com.mojang.blaze3d.ProjectionType;
+//? if >=1.21.6 {
+/*import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -10,16 +11,29 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.wwaypoints.client.mixin.RenderTypeInvoker;
-import net.minecraft.client.Minecraft;
+*///?}
+//? if >=1.21.11 {
+/*import com.wwaypoints.client.mixin.RenderTypeInvoker;
+*///?}
+//? if >=1.21.6 {
+/*import net.minecraft.client.Minecraft;
+//? if <26.2
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.rendertype.LayeringTransform;
+*///?}
+//? if >=1.21.11 {
+/*import net.minecraft.client.renderer.rendertype.LayeringTransform;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.renderer.RenderType;
+*///?} else {
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
+//?}
+//? if >=1.21.6 {
+/*import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
+*///?}
 
 /**
  * Renders waypoint fill after Iris has finished the world image, while Minecraft's main target
@@ -27,7 +41,8 @@ import org.joml.Matrix4fStack;
  * pipeline and still lets opaque world geometry occlude the fill.
  */
 final class WaypointPostCompositeFillRenderer {
-	private static final ByteBufferBuilder IMMEDIATE_BUILDER = new ByteBufferBuilder(256 * 1024);
+	//? if >=1.21.6 {
+	/*private static final ByteBufferBuilder IMMEDIATE_BUILDER = new ByteBufferBuilder(256 * 1024);
 	private static volatile RenderType renderType;
 	private static volatile RenderType doubleSidedRenderType;
 	private static volatile Matrix4f capturedModelView;
@@ -42,6 +57,9 @@ final class WaypointPostCompositeFillRenderer {
 	}
 
 	static boolean captureFrame() {
+		//? if >=26.2 {
+		/^return false;
+		^///?} else {
 		capturedFrameReady = false;
 		if (!isIrisShaderPackInUse()) {
 			return false;
@@ -54,9 +72,11 @@ final class WaypointPostCompositeFillRenderer {
 		capturedCameraPos = minecraft.gameRenderer.getMainCamera().position();
 		capturedFrameReady = true;
 		return true;
+		//?}
 	}
 
 	static void renderCapturedFrame() {
+		//? if <26.2 {
 		if (!capturedFrameReady) {
 			return;
 		}
@@ -89,6 +109,7 @@ final class WaypointPostCompositeFillRenderer {
 			RenderSystem.setProjectionMatrix(priorProjection, priorProjectionType);
 			modelViewStack.popMatrix();
 		}
+		//?}
 	}
 
 	static RenderType renderType(boolean doubleSided) {
@@ -103,7 +124,7 @@ final class WaypointPostCompositeFillRenderer {
 			}
 
 			String suffix = doubleSided ? "_double_sided" : "";
-			RenderPipeline pipeline = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+			RenderPipeline pipeline = RenderPipelineBuilderCompat.builder(new RenderPipeline.Snippet[0])
 				.withLocation("wwaypoints/pipeline/post_composite_filled" + suffix)
 				.withVertexShader("core/position_color")
 				.withFragmentShader("core/position_color")
@@ -122,12 +143,30 @@ final class WaypointPostCompositeFillRenderer {
 				.withDepthWrite(false)
 				.build();
 
-			RenderSetup setup = RenderSetup.builder(pipeline)
+			//? if >=1.21.11 {
+			/^RenderSetup setup = RenderSetup.builder(pipeline)
 				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
 				.setOutputTarget(OutputTarget.MAIN_TARGET)
 				.createRenderSetup();
 
 			RenderType created = RenderTypeInvoker.wwaypoints$create("wwaypoints_post_composite_filled" + suffix, setup);
+			^///?} else {
+			RenderType.CompositeState state = RenderType.CompositeState.builder()
+				.setTextureState(RenderStateShard.NO_TEXTURE)
+				.setLightmapState(RenderStateShard.NO_LIGHTMAP)
+				.setOverlayState(RenderStateShard.NO_OVERLAY)
+				.setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
+				.setOutputState(RenderStateShard.MAIN_TARGET)
+				.setTexturingState(RenderStateShard.DEFAULT_TEXTURING)
+				.setLineState(RenderStateShard.DEFAULT_LINE)
+				.createCompositeState(RenderType.OutlineProperty.NONE);
+			RenderType created = RenderType.create(
+				"wwaypoints_post_composite_filled" + suffix,
+				RenderType.TRANSIENT_BUFFER_SIZE,
+				pipeline,
+				state
+			);
+			//?}
 			if (doubleSided) {
 				doubleSidedRenderType = created;
 			} else {
@@ -138,7 +177,7 @@ final class WaypointPostCompositeFillRenderer {
 	}
 
 	private static boolean isIrisShaderPackInUse() {
-		if (irisApiLookupFailed || !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris")) {
+		if (irisApiLookupFailed || !dev.architectury.platform.Platform.isModLoaded("iris")) {
 			return false;
 		}
 		try {
@@ -164,4 +203,19 @@ final class WaypointPostCompositeFillRenderer {
 			return false;
 		}
 	}
+	*///?} else {
+	private WaypointPostCompositeFillRenderer() {
+	}
+
+	static boolean captureFrame() {
+		return false;
+	}
+
+	static void renderCapturedFrame() {
+	}
+
+	static RenderType renderType(boolean doubleSided) {
+		return WaypointBlockRenderTypes.depthFilled();
+	}
+	//?}
 }

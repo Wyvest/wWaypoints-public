@@ -6,9 +6,8 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 final class SettingsComposerLayerListRenderer {
@@ -26,7 +25,7 @@ final class SettingsComposerLayerListRenderer {
 		int mouseX,
 		int mouseY,
 		List<String> kinds,
-		Function<String, Identifier> layerIcon,
+		Function<String, ResourceLocation> layerIcon,
 		Function<String, String> layerLabel,
 		Predicate<String> selected,
 		Predicate<String> visible,
@@ -38,7 +37,7 @@ final class SettingsComposerLayerListRenderer {
 		boolean blockRenderAvailable,
 		int blockRenderRowY,
 		boolean blockRenderVisible,
-		Identifier blockRenderIcon
+		ResourceLocation blockRenderIcon
 	) {
 		int baseY = panelY + 30;
 		int layerRowH = Math.max(26, composerRowH + 6);
@@ -94,14 +93,14 @@ final class SettingsComposerLayerListRenderer {
 		if (layerDragActive && layerDragMoved && layerDragKind != null && !layerDragKind.isEmpty()) {
 			int gy = (int)Math.round(layerDragCurY - layerDragAnchorOffY);
 			gy = Mth.clamp(gy, baseY - 8, baseY + n * stride);
-			g.renderOutline(rowLeft, gy - 1, rowRight - rowLeft, layerRowH + 2, -11756801);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowLeft, gy - 1, rowRight - rowLeft, layerRowH + 2, -11756801);
 		}
 	}
 
 	static void renderLayerRow(
 		GuiGraphics g,
 		Font font,
-		Identifier layerIcon,
+		ResourceLocation layerIcon,
 		String label,
 		boolean selected,
 		boolean hovered,
@@ -118,7 +117,7 @@ final class SettingsComposerLayerListRenderer {
 	) {
 		if (dragging) {
 			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 805306368);
-			g.renderOutline(rowLeft, y - 2, rowRight - rowLeft, layerRowH + 4, 1615633151);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, rowLeft, y - 2, rowRight - rowLeft, layerRowH + 4, 1615633151);
 		} else if (selected) {
 			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 642554623);
 			g.fill(rowLeft, y - 2, rowLeft + 2, y + layerRowH + 2, -11756801);
@@ -127,7 +126,7 @@ final class SettingsComposerLayerListRenderer {
 		}
 		if (layerIcon != null) {
 			int iconY = y + (layerRowH - 16) / 2;
-			g.blit(RenderPipelines.GUI_TEXTURED, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+			com.wwaypoints.client.compat.GuiCompat.blit(g, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
 		}
 		int labelColor = visible ? (selected ? -1 : -2039584) : -10066330;
 		g.drawString(font, Component.literal(label), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
@@ -137,7 +136,7 @@ final class SettingsComposerLayerListRenderer {
 	static void renderBlockDisplayLayerRow(
 		GuiGraphics g,
 		Font font,
-		Identifier layerIcon,
+		ResourceLocation layerIcon,
 		boolean hovered,
 		boolean visible,
 		int y,
@@ -161,7 +160,7 @@ final class SettingsComposerLayerListRenderer {
 		int bg = hovered ? 0x8A404040 : 0x70303030;
 		int border = hovered ? 0x70FFFFFF : 0x45FFFFFF;
 		g.fill(buttonX, buttonY, buttonX + buttonW, buttonY + buttonH, bg);
-		g.renderOutline(buttonX, buttonY, buttonW, buttonH, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, buttonX, buttonY, buttonW, buttonH, border);
 		g.hLine(buttonX + 1, buttonX + buttonW - 2, buttonY + 1, 0x16FFFFFF);
 		int textX = buttonX + 8;
 		if (layerIcon != null) {
@@ -175,7 +174,7 @@ final class SettingsComposerLayerListRenderer {
 
 	private static void renderVisibilityCheckbox(GuiGraphics g, int x, int y, int size, boolean visible) {
 		g.fill(x, y, x + size, y + size, -15000805);
-		g.renderOutline(x, y, size, size, visible ? -11756801 : -8947849);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, size, size, visible ? -11756801 : -8947849);
 		if (visible) {
 			g.fill(x + 2, y + 2, x + size - 2, y + size - 2, -11756801);
 		}

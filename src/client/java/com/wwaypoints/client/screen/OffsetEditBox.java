@@ -6,19 +6,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
-final class OffsetEditBox extends EditBox {
+final class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox {
 	private final int textYOffset;
 	boolean glassyChrome;
 	boolean compactChrome;
 	private boolean clearButton;
 	private int chromePadLeft = 4;
 	private int chromePadRight = 4;
-	private Identifier leadingIcon;
+	private ResourceLocation leadingIcon;
 	private int leadingIconSize = 16;
 
 	OffsetEditBox(Font font, int x, int y, int width, int height, Component message, int textYOffset) {
@@ -48,7 +47,7 @@ final class OffsetEditBox extends EditBox {
 		return this;
 	}
 
-	OffsetEditBox withLeadingIcon(Identifier icon, int size) {
+	OffsetEditBox withLeadingIcon(ResourceLocation icon, int size) {
 		this.leadingIcon = icon;
 		this.leadingIconSize = Math.max(8, size);
 		return this;
@@ -63,7 +62,7 @@ final class OffsetEditBox extends EditBox {
 			this.setWidth(width);
 		}
 		this.setY(y);
-		this.setHeight(height);
+		CompatWidget.setHeight(this, height);
 	}
 
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
@@ -74,20 +73,20 @@ final class OffsetEditBox extends EditBox {
 			int w = this.compactChrome ? this.getWidth() : this.getWidth() + this.chromePadLeft + this.chromePadRight;
 			int h = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
 			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() ? 0x70101010 : 0x58101010);
-			guiGraphics.renderOutline(x, y, w, h, this.isFocused() ? -11756801 : 822083583);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, this.isFocused() ? -11756801 : 822083583);
 			if (this.leadingIcon != null && this.getValue().isEmpty()) {
 				int iconX = x + Math.max(5, (this.chromePadLeft - this.leadingIconSize) / 2);
 				int iconY = y + Math.max(0, (h - this.leadingIconSize) / 2);
-				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, this.leadingIcon, iconX, iconY, 0.0F, 0.0F, this.leadingIconSize, this.leadingIconSize, 16, 16, 16, 16, 0xFFB8C6D8);
+				com.wwaypoints.client.compat.GuiCompat.blit(guiGraphics, this.leadingIcon, iconX, iconY, 0.0F, 0.0F, this.leadingIconSize, this.leadingIconSize, 16, 16, 16, 16, 0xFFB8C6D8);
 			}
 		}
 		int yOffset = this.compactChrome ? Math.max(0, (this.getHeight() - Minecraft.getInstance().font.lineHeight) / 2) + 1 : this.textYOffset;
 		int xOffset = this.compactChrome ? this.chromePadLeft : 0;
 		if (guiGraphics != null && (xOffset != 0 || yOffset != 0)) {
-			guiGraphics.pose().pushMatrix();
-			guiGraphics.pose().translate(xOffset, yOffset);
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(xOffset, yOffset);
 			super.renderWidget(guiGraphics, mouseX, mouseY, delta);
-			guiGraphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		} else {
 			super.renderWidget(guiGraphics, mouseX, mouseY, delta);
 		}

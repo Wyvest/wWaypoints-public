@@ -3,8 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.ColorUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 final class WaypointListRenderUtil {
@@ -39,7 +38,7 @@ final class WaypointListRenderUtil {
 
 	static void blitTintedScaledIcon(
 		GuiGraphics guiGraphics,
-		Identifier texture,
+		ResourceLocation texture,
 		int x,
 		int y,
 		int drawW,
@@ -50,11 +49,11 @@ final class WaypointListRenderUtil {
 		if (guiGraphics == null || texture == null || drawW <= 0 || drawH <= 0 || textureSize <= 0) {
 			return;
 		}
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().translate(x, y);
-		guiGraphics.pose().scale(drawW / (float) textureSize, drawH / (float) textureSize);
-		guiGraphics.blit(
-			RenderPipelines.GUI_TEXTURED,
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(x, y);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(drawW / (float) textureSize, drawH / (float) textureSize);
+		com.wwaypoints.client.compat.GuiCompat.blit(
+			guiGraphics,
 			texture,
 			0,
 			0,
@@ -66,12 +65,12 @@ final class WaypointListRenderUtil {
 			textureSize,
 			tintArgb
 		);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	static void blitTintedScaledFolderIcon(
 		GuiGraphics guiGraphics,
-		Identifier texture,
+		ResourceLocation texture,
 		int x,
 		int y,
 		int drawW,
@@ -84,7 +83,7 @@ final class WaypointListRenderUtil {
 		blitTintedScaledIcon(guiGraphics, texture, x, y, drawW, drawH, FOLDER_ICON_TEX_SIZE, tintArgb);
 	}
 
-	static void renderLockIcon(GuiGraphics guiGraphics, Identifier lockTexture, int x, int y, int w, int h, int tintRgb, float alpha) {
+	static void renderLockIcon(GuiGraphics guiGraphics, ResourceLocation lockTexture, int x, int y, int w, int h, int tintRgb, float alpha) {
 		if (guiGraphics == null || lockTexture == null || w <= 0 || h <= 0) {
 			return;
 		}

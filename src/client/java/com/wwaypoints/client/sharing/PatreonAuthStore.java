@@ -3,7 +3,7 @@ package com.wwaypoints.client.sharing;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.wwaypoints.client.AtomicJsonFile;
-import net.fabricmc.loader.api.FabricLoader;
+import dev.architectury.platform.Platform;
 
 import java.io.BufferedReader;
 import java.nio.file.Files;
@@ -17,7 +17,7 @@ final class PatreonAuthStore {
 	private final Path path;
 
 	PatreonAuthStore() {
-		this(FabricLoader.getInstance().getConfigDir().resolve("wwaypoints-sharing.json"));
+		this(Platform.getConfigFolder().resolve("wwaypoints-sharing.json"));
 	}
 
 	PatreonAuthStore(Path path) {

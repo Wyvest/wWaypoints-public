@@ -10,7 +10,7 @@ import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 final class WaypointListDragPreviewRenderer {
 	private WaypointListDragPreviewRenderer() {
@@ -23,7 +23,7 @@ final class WaypointListDragPreviewRenderer {
 		int badgeY = (int)Math.round(mouseY - (badgeSize / 2.0));
 		int badgeBg = showInvalid ? 0xFF6A2A2A : 0xFF2B3C4F;
 		guiGraphics.fill(badgeX, badgeY, badgeX + badgeSize, badgeY + badgeSize, badgeBg);
-		guiGraphics.renderOutline(badgeX, badgeY, badgeSize, badgeSize, 0xFF7FA9D4);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, badgeX, badgeY, badgeSize, badgeSize, 0xFF7FA9D4);
 		int textY = badgeY + Math.max(0, (badgeSize - font.lineHeight) / 2) + 1;
 		guiGraphics.drawCenteredString(font, Component.literal(badge), badgeX + (badgeSize / 2), textY, 0xFFE6F1FF);
 	}
@@ -84,7 +84,7 @@ final class WaypointListDragPreviewRenderer {
 
 	static void renderFolderIcon(
 		GuiGraphics guiGraphics,
-		Identifier icon,
+		ResourceLocation icon,
 		int textX,
 		int previewY,
 		int previewH,
@@ -104,7 +104,7 @@ final class WaypointListDragPreviewRenderer {
 		PreviewLayout layout,
 		boolean folderHeader,
 		boolean groupHeader,
-		Identifier folderIcon,
+		ResourceLocation folderIcon,
 		int folderTintArgb,
 		int folderFoldButtonW,
 		int folderIconTextGap,
@@ -129,7 +129,7 @@ final class WaypointListDragPreviewRenderer {
 		int boxY = previewY + Math.max(0, (previewH - boxSize) / 2);
 		guiGraphics.fill(boxX, boxY, boxX + boxSize, boxY + boxSize, 0x20101010);
 		int outlineColor = 0xFF000000 | (colorRgb & 0xFFFFFF);
-		guiGraphics.renderOutline(boxX, boxY, boxSize, boxSize, outlineColor);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, boxX, boxY, boxSize, boxSize, outlineColor);
 		int ly = boxY + Math.max(0, (boxSize - font.lineHeight) / 2) + 1;
 		guiGraphics.drawCenteredString(font, Component.literal(drawLetter), boxX + (boxSize / 2), ly, 0xFFFFFFFF);
 	}
@@ -169,7 +169,7 @@ final class WaypointListDragPreviewRenderer {
 		IconElement.Source rowIconSource,
 		Supplier<String> blockIconId,
 		Supplier<String> customIconFile,
-		Identifier folderOpenIcon,
+		ResourceLocation folderOpenIcon,
 		int folderFoldButtonW,
 		int folderIconTextGap,
 		int groupFoldButtonW,
@@ -263,7 +263,7 @@ final class WaypointListDragPreviewRenderer {
 		Supplier<IconElement.Source> rowIconSource,
 		Supplier<String> blockIconId,
 		Supplier<String> customIconFile,
-		Identifier folderOpenIcon,
+		ResourceLocation folderOpenIcon,
 		int folderFoldButtonW,
 		int folderIconTextGap,
 		int groupFoldButtonW,

@@ -1,0 +1,139 @@
+import org.gradle.language.jvm.tasks.ProcessResources
+
+plugins {
+    id("dev.kikugie.loom-back-compat")
+    `maven-publish`
+}
+
+apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+
+version = "${property("mod.version")}+${sc.current.version}"
+group = property("mod.group") as String
+base.archivesName = "${property("mod.name")}-fabric"
+
+val requiredJava = when {
+    sc.current.parsed >= "26.1" -> JavaVersion.VERSION_25
+    sc.current.parsed >= "1.20.5" -> JavaVersion.VERSION_21
+    else -> JavaVersion.VERSION_17
+}
+val quiltTarget = sc.current.project.endsWith("-quilt")
+
+repositories {
+    maven("https://maven.terraformersmc.com/releases/")
+    maven("https://maven.nucleoid.xyz/")
+    maven("https://maven.architectury.dev/")
+    maven("https://maven.quiltmc.org/repository/release/")
+}
+
+configurations.configureEach {
+    if (quiltTarget) {
+        exclude(group = "net.fabricmc", module = "fabric-loader")
+    }
+}
+
+loom {
+    splitEnvironmentSourceSets()
+
+    mods {
+        register("wwaypoints") {
+            sourceSet(sourceSets.main.get())
+            sourceSet(sourceSets["client"])
+        }
+    }
+
+    runConfigs.all {
+        preferGradleTask = true
+        generateRunConfig = true
+        runDirectory = rootProject.file("run/${sc.current.project}")
+		project.findProperty("wwaypoints.quickPlayWorld")?.toString()?.takeIf { it.isNotBlank() }?.let {
+			programArgs("--quickPlaySingleplayer", it)
+		}
+    }
+}
+
+dependencies {
+    minecraft("com.mojang:minecraft:${sc.current.version}")
+    loomx.applyMojangMappings()
+
+    if (quiltTarget) {
+        modImplementation("org.quiltmc:quilt-loader:${property("deps.quilt_loader")}")
+        implementation("net.fabricmc:sponge-mixin:0.17.2+mixin.0.8.7")
+        implementation("io.github.llamalad7:mixinextras-fabric:0.5.4")
+        implementation("org.quiltmc:quilt-json5:1.0.4+final")
+        implementation("org.quiltmc:quilt-config:1.3.3")
+    } else {
+        modImplementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
+    }
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
+    modImplementation("dev.architectury:architectury-fabric:${property("deps.architectury")}")
+    modImplementation("com.terraformersmc:modmenu:${property("deps.modmenu")}")
+
+    testImplementation(platform("org.junit:junit-bom:5.11.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(sourceSets["client"].output)
+}
+
+sourceSets.test {
+    compileClasspath += sourceSets["client"].output
+    runtimeClasspath += sourceSets["client"].output
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = requiredJava
+    targetCompatibility = requiredJava
+    toolchain.languageVersion = JavaLanguageVersion.of(requiredJava.majorVersion)
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    options.release = requiredJava.majorVersion.toInt()
+}
+
+tasks.test {
+    useJUnitPlatform()
+    workingDir = rootProject.projectDir
+}
+
+tasks.processResources {
+    exclude("META-INF/neoforge.mods.toml")
+    val props = mapOf(
+        "version" to project.property("mod.version"),
+        "minecraft_version" to project.property("mod.mc_compat"),
+        "java_version" to requiredJava.majorVersion,
+        "fabric_loader_version" to project.property("deps.fabric_loader"),
+        "architectury_version" to project.property("deps.architectury"),
+        "modmenu_version" to project.property("deps.modmenu")
+    )
+    inputs.properties(props)
+    filesMatching(listOf("fabric.mod.json", "quilt.mod.json")) {
+        expand(props)
+    }
+}
+
+// The version-specific mixin config is generated into main resources. Do not also
+// package the Stonecutter source template from the split client resource set.
+tasks.named<ProcessResources>("processClientResources") {
+    exclude("wwaypoints.client.mixins.json")
+    if (sc.current.parsed < "1.21.6") {
+        exclude("assets/wwaypoints/shaders/core/rendertype_item_entity_translucent_cull_nofog.fsh")
+    }
+}
+
+tasks.register<Copy>("buildAndCollect") {
+    group = "build"
+    description = "Builds the active Fabric/Quilt jar and collects it at the repository root."
+    dependsOn(loomx.modJar)
+    from(loomx.modJar.flatMap { it.archiveFile })
+    into(rootProject.layout.buildDirectory.dir("libs/${project.property("mod.version")}"))
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("mavenJava") {
+            artifactId = property("mod.name") as String
+            from(components["java"])
+        }
+    }
+}

@@ -8,6 +8,7 @@ final class WaypointDetailsScrollRenderer {
 	}
 
 	static void render(
+		WaypointListScreen screen,
 		GuiGraphics guiGraphics,
 		DetailsScrollState detailsScrollState,
 		int detailsScrollLeft,
@@ -26,27 +27,18 @@ final class WaypointDetailsScrollRenderer {
 		int clipTop = detailsScrollTop;
 		int clipRight = detailsScrollLeft + Math.max(0, detailsScrollWidth);
 		int clipBottom = detailsScrollBottom;
-		guiGraphics.enableScissor(scFloor(clipLeft), scFloor(clipTop), scCeil(clipRight), scCeil(clipBottom));
+		guiGraphics.enableScissor(screen.sc(clipLeft), screen.sc(clipTop), screen.scCeil(clipRight), screen.scCeil(clipBottom));
 		if (beforeWidgets != null) {
 			beforeWidgets.run();
 		}
 		for (AbstractWidget widget : detailsScrollState.widgets()) {
 			if (widget != null && widget.visible) {
-				widget.render(guiGraphics, mouseX, mouseY, delta);
+				com.wwaypoints.client.compat.GuiCompat.render(widget, guiGraphics, mouseX, mouseY, delta);
 			}
 		}
 		guiGraphics.disableScissor();
 	}
 
-	private static int scFloor(int value) {
-		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
-		return value;
-	}
-
-	private static int scCeil(int value) {
-		// GuiGraphics.enableScissor applies the current pose transform, so use unscaled coords here.
-		return value;
-	}
 }
 
 

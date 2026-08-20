@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
-public final class ToggleSneakConfigScreen extends Screen {
+public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static final int PANEL_W = 520;
 	private static final int PANEL_H = 420;
 	private static final int HEADER_H = 24;
@@ -147,8 +147,8 @@ public final class ToggleSneakConfigScreen extends Screen {
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		mouseX = (int) Math.round(mouseX / screenScale);
 		mouseY = (int) Math.round(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 
 		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
@@ -163,7 +163,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		int y1 = panelY + panelH + 6;
 		guiGraphics.fill(x0, y0, x1, y1,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
-		guiGraphics.renderOutline(x0, y0, x1 - x0, y1 - y0, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x0, y0, x1 - x0, y1 - y0, UiTheme.PANEL_BORDER);
 		guiGraphics.fill(x0, y0, x1, panelY + HEADER_H,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
@@ -224,7 +224,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 
 		super.render(guiGraphics, mouseX, mouseY, delta);
 		UiDropdown.renderGlobalMenu(guiGraphics, mouseX, mouseY);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	private void drawSettingText(GuiGraphics g, int x, int y, int w, String title, String desc) {
@@ -313,11 +313,23 @@ public final class ToggleSneakConfigScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		if (UiDropdown.handleGlobalScroll(mouseX / screenScale, mouseY / screenScale, deltaY)) {
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mouseX / screenScale, mouseY / screenScale, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mouseX / screenScale, mouseY / screenScale, deltaY);
+		*///?}
 	}
 
 	@Override

@@ -3,7 +3,7 @@ package com.wwaypoints.client.sharing;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 
 import java.net.URI;
 import java.net.http.HttpClient;

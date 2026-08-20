@@ -118,7 +118,7 @@ final class SettingsConfigActions {
 
 	static void resetCurrentPageToDefaults(Minecraft minecraft, Screen parent, SettingsScreen.Page page) {
 		if (minecraft != null) {
-			Screen host = minecraft.screen instanceof SettingsScreen ? minecraft.screen : parent;
+			Screen host = com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof SettingsScreen ? com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) : parent;
 			String pageLabel = page != null ? page.label : "current page";
 			StyledConfirmPopupScreen confirm = new StyledConfirmPopupScreen(host,
 				Component.literal("Reset " + pageLabel + " settings to default?"),
@@ -137,7 +137,7 @@ final class SettingsConfigActions {
 
 	static void resetAllSettings(Minecraft minecraft, Screen parent, SettingsScreen.Page page) {
 		if (minecraft != null) {
-			Screen host = minecraft.screen instanceof SettingsScreen ? minecraft.screen : parent;
+			Screen host = com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof SettingsScreen ? com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) : parent;
 			StyledConfirmPopupScreen confirm = new StyledConfirmPopupScreen(host,
 				Component.literal("Reset all settings to default?"),
 				Component.literal("This cannot be undone."),

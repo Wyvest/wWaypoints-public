@@ -434,7 +434,7 @@ final class SettingsTemplatesPage {
 			boolean hovered = mouseX >= rowX && mouseX <= rowX + rowW && mouseY >= y && mouseY <= y + ROW_H - 4;
 			int bg = hovered ? 0x4A202831 : 0x3813171B;
 			guiGraphics.fill(rowX, y, rowX + rowW, y + ROW_H - 4, bg);
-			guiGraphics.renderOutline(rowX, y, rowW, ROW_H - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, rowX, y, rowW, ROW_H - 4, hovered ? UiTheme.CONTROL_BORDER_HOVER : 0x604F5964);
 
 			if (template == null) {
 				continue;
@@ -809,7 +809,7 @@ final class SettingsTemplatesPage {
 		int y = (int)Math.round(screen.templatesDragCurrentY - ROW_H / 2.0);
 		y = Math.max(templateRowTop(screen, 0), Math.min(screen.templatesListY + screen.templatesListH - ROW_H, y));
 		graphics.fill(layout.rowX(), y, layout.rowX() + layout.rowW(), y + ROW_H - 4, UiTheme.ROW_SELECTED_BG);
-		graphics.renderOutline(layout.rowX(), y, layout.rowW(), ROW_H - 4, UiTheme.ACCENT);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, layout.rowX(), y, layout.rowW(), ROW_H - 4, UiTheme.ACCENT);
 		renderDragDots(graphics, layout.dragX(), y + 26, 0xFFE5EDF7);
 		int previewY = y + (ROW_H - 4 - layout.previewSize()) / 2;
 		TemplatePreviewRenderer.renderPreviewBox(graphics, dragging, layout.previewX(), previewY, layout.previewSize());

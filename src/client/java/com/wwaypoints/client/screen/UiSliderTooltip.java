@@ -35,6 +35,6 @@ final class UiSliderTooltip {
 	}
 
 	static void setHintTooltipForNextFrame(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-		guiGraphics.setTooltipForNextFrame(RIGHT_CLICK_HINT, mouseX, mouseY);
+		com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, RIGHT_CLICK_HINT, mouseX, mouseY);
 	}
 }

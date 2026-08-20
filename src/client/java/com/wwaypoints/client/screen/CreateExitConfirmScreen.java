@@ -35,17 +35,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
@@ -67,7 +63,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-final class CreateExitConfirmScreen extends Screen {
+final class CreateExitConfirmScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static final int PANEL_W = 420;
 	private static final int PANEL_H = 176;
 	private static final int HEADER_H = 24;
@@ -142,8 +138,8 @@ final class CreateExitConfirmScreen extends Screen {
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		mouseX = (int) Math.round(mouseX / screenScale);
 		mouseY = (int) Math.round(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
 			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
@@ -166,7 +162,7 @@ final class CreateExitConfirmScreen extends Screen {
 		guiGraphics.drawCenteredString(this.font, Component.literal("What would you like to do?"), panelX + panelW / 2, ty, 0xFFB0B0B0);
 
 		super.render(guiGraphics, mouseX, mouseY, delta);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	@Override
@@ -194,8 +190,20 @@ final class CreateExitConfirmScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mouseX / screenScale, mouseY / screenScale, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mouseX / screenScale, mouseY / screenScale, deltaY);
+		*///?}
 	}
 
 	@Override

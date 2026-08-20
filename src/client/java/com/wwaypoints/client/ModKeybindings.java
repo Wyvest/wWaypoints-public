@@ -1,10 +1,10 @@
 package com.wwaypoints.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import dev.architectury.registry.client.keymappings.KeyMappingRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -18,9 +18,15 @@ import java.util.Map;
 import java.util.Set;
 
 public final class ModKeybindings {
-	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "wwaypoints"));
-	private static final KeyMapping.Category KEY_CATEGORY_CREATE = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "create_waypoint"));
-	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
+	//? if >=1.21.9 {
+	/*private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath("wwaypoints", "wwaypoints"));
+	private static final KeyMapping.Category KEY_CATEGORY_CREATE = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath("wwaypoints", "create_waypoint"));
+	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath("wwaypoints", "extras"));
+	*///?} else {
+	private static final String KEY_CATEGORY = "key.categories.wwaypoints";
+	private static final String KEY_CATEGORY_CREATE = "key.categories.wwaypoints.create_waypoint";
+	private static final String KEY_CATEGORY_EXTRAS = "key.categories.wwaypoints.extras";
+	//?}
 
 	private KeyMapping createWaypoint;
 	private KeyMapping openWaypointMenu;
@@ -34,38 +40,37 @@ public final class ModKeybindings {
 
 	public void register(int vanillaSneakOrder) {
 		legacyCreateWaypointDefaultKey = readOptionsKey("key.wwaypoints.create_waypoint", legacyCreateWaypointDefaultKey);
-		openWaypointMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		openWaypointMenu = registerArchitectury(new KeyMapping(
 			"key.wwaypoints.open_menu",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_M,
 			KEY_CATEGORY
 		));
-		openWaypointSettings = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		openWaypointSettings = registerArchitectury(new KeyMapping(
 			"key.wwaypoints.open_settings",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_K,
 			KEY_CATEGORY
 		));
-		toggleSneak = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		toggleSneak = registerArchitectury(new KeyMapping(
 			"key.wwaypoints.toggle_sneak",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
-			KEY_CATEGORY_EXTRAS,
-			vanillaSneakOrder
+			KEY_CATEGORY_EXTRAS
 		));
-		hideWaypoints = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		hideWaypoints = registerArchitectury(new KeyMapping(
 			"key.wwaypoints.hide_waypoints",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
 			KEY_CATEGORY
 		));
-		clearUnlocked = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		clearUnlocked = registerArchitectury(new KeyMapping(
 			"key.wwaypoints.clear_unlocked",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_MINUS,
 			KEY_CATEGORY
 		));
-		signGuiPopupToggle = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		signGuiPopupToggle = registerArchitectury(new KeyMapping(
 			"key.wwaypoints.sign_gui_popup_toggle",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
@@ -244,7 +249,7 @@ public final class ModKeybindings {
 	private static KeyMapping registerKeyBinding(KeyMapping mapping) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.options == null) {
-			return KeyBindingHelper.registerKeyBinding(mapping);
+			return registerArchitectury(mapping);
 		}
 		if (mc.options.keyMappings == null) {
 			return null;
@@ -263,6 +268,11 @@ public final class ModKeybindings {
 			return null;
 		}
 		KeyMapping.resetMapping();
+		return mapping;
+	}
+
+	private static KeyMapping registerArchitectury(KeyMapping mapping) {
+		KeyMappingRegistry.register(mapping);
 		return mapping;
 	}
 

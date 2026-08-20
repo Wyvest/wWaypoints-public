@@ -22,7 +22,7 @@ final class SettingsScreenRenderCoordinator {
 			&& screen.parent != null
 			&& !ScreenPopupHost.isRenderingHostedPopup();
 		if (detachedStylistOverlay) {
-			screen.parent.render(guiGraphics, mouseX, mouseY, delta);
+			com.wwaypoints.client.compat.GuiCompat.renderScreen(screen.parent, guiGraphics, mouseX, mouseY, delta);
 		}
 		if (screen.updateComposerDisclosureAnimations()) {
 			screen.init();
@@ -33,12 +33,12 @@ final class SettingsScreenRenderCoordinator {
 		if (!detachedStylistOverlay && !ScreenPopupHost.isRenderingHostedPopup()) {
 			guiGraphics.fill(0, 0, SettingsScaleAnimation.actualGuiWidth(screen), SettingsScaleAnimation.actualGuiHeight(screen), alpha << 24);
 		}
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(renderScale, renderScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(renderScale, renderScale);
 		UiSurfaceScaleTransition.Transform surfaceTransform = SettingsScaleAnimation.renderTransform(screen);
 		if (!surfaceTransform.identityLike()) {
-			guiGraphics.pose().translate(surfaceTransform.logicalTranslateX(renderScale), surfaceTransform.logicalTranslateY(renderScale));
-			guiGraphics.pose().scale(surfaceTransform.scaleX(), surfaceTransform.scaleY());
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(surfaceTransform.logicalTranslateX(renderScale), surfaceTransform.logicalTranslateY(renderScale));
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(surfaceTransform.scaleX(), surfaceTransform.scaleY());
 		}
 		boolean animPosePushed = false;
 		boolean screenOpenPosePushed = false;
@@ -92,7 +92,7 @@ final class SettingsScreenRenderCoordinator {
 
 		for (GuiEventListener child : screen.children()) {
 			if (!(child instanceof AbstractWidget w && (screen.contentBaseY.containsKey(w) || screen.composerPropsScrollWidgets.contains(w))) && child instanceof Renderable r) {
-				r.render(guiGraphics, mx, my, delta);
+				com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mx, my, delta);
 			}
 		}
 
@@ -102,10 +102,10 @@ final class SettingsScreenRenderCoordinator {
 			}
 		} else {
 			guiGraphics.enableScissor(
-				SettingsContentLayout.scFloor(panelX0),
-				SettingsContentLayout.scFloor(screen.contentTop),
-				SettingsContentLayout.scCeil(panelX1),
-				SettingsContentLayout.scCeil(screen.contentBottom)
+				screen.scFloor(panelX0),
+				screen.scFloor(screen.contentTop),
+				screen.scCeil(panelX1),
+				screen.scCeil(screen.contentBottom)
 			);
 			if (!screen.isSearchActive() && screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
 				renderWaypointLabelStylistContent(screen, guiGraphics, mx, my, delta);
@@ -122,7 +122,7 @@ final class SettingsScreenRenderCoordinator {
 
 				for (GuiEventListener childxx : screen.children()) {
 					if (childxx instanceof AbstractWidget w && screen.contentBaseY.containsKey(w) && childxx instanceof Renderable r) {
-						r.render(guiGraphics, mx, my, delta);
+						com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mx, my, delta);
 					}
 				}
 
@@ -168,7 +168,7 @@ final class SettingsScreenRenderCoordinator {
 		screen.factoryResetPopup.render(screen, guiGraphics, mx, my);
 		popRenderAnimationPoses(guiGraphics, animPosePushed, screenOpenPosePushed);
 
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		if (!scaleTransitionActive && !screen.factoryResetPopup.isOpen()) {
 			if (SettingsPageRouter.showingEmbeddedPresetLibrary(screen) && screen.embeddedPresetLibrary != null) {
 				screen.embeddedPresetLibrary.renderMyPresetTooltips(guiGraphics, mx, my, mouseX, mouseY);
@@ -199,7 +199,7 @@ final class SettingsScreenRenderCoordinator {
 		}
 		renderDetachedStylistShell(screen, guiGraphics, mx, my, delta);
 		if (stylistAnim) {
-			guiGraphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 			SettingsAnimationRenderer.renderStylistOpenForeground(
 				guiGraphics,
 				SettingsAnimationRenderer.progress(screen.stylistOpenAnimStartMs, SettingsScreen.STYLIST_OPEN_ANIM_DURATION_MS),
@@ -224,7 +224,7 @@ final class SettingsScreenRenderCoordinator {
 		screen.updatePointerCursor(mx, my);
 		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		popRenderAnimationPoses(guiGraphics, animPosePushed, screenOpenPosePushed);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		SettingsScreenChromeRenderer.renderTooltips(
 			guiGraphics, screen.screenFont(), screen.floatingTooltip, screen.tooltips, mx, my, rawMouseX, rawMouseY
 		);
@@ -249,13 +249,13 @@ final class SettingsScreenRenderCoordinator {
 
 		for (GuiEventListener child : screen.children()) {
 			if (child instanceof AbstractWidget w && screen.contentBaseY.containsKey(w) && child instanceof Renderable r) {
-				r.render(guiGraphics, mx, my, delta);
+				com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mx, my, delta);
 			}
 		}
 
 		SettingsComposerContextMenu.render(screen, guiGraphics, mx, my);
 		if (stylistAnim) {
-			guiGraphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 			SettingsAnimationRenderer.renderStylistOpenForeground(
 				guiGraphics,
 				SettingsAnimationRenderer.progress(screen.stylistOpenAnimStartMs, SettingsScreen.STYLIST_OPEN_ANIM_DURATION_MS),
@@ -309,10 +309,10 @@ final class SettingsScreenRenderCoordinator {
 
 	static void popRenderAnimationPoses(GuiGraphics guiGraphics, boolean animPosePushed, boolean screenOpenPosePushed) {
 		if (animPosePushed) {
-			guiGraphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		}
 		if (screenOpenPosePushed) {
-			guiGraphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		}
 	}
 }

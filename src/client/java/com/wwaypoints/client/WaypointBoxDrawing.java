@@ -49,12 +49,16 @@ final class WaypointBoxDrawing {
 		VertexConsumer first = CompatVertex.lineVertex(
 			consumer, pose, x1, y1, z1, r, g, b, a, dx * invLen, dy * invLen, dz * invLen
 		);
+		// Line width is a required per-vertex element starting in 1.21.11. It must
+		// be written before addVertex starts the next vertex and finalizes this one.
+		//? if >=1.21.11 {
+		/*first.setLineWidth(lineWidth);
+		*///?}
 		VertexConsumer second = CompatVertex.lineVertex(
 			consumer, pose, x2, y2, z2, r, g, b, a, dx * invLen, dy * invLen, dz * invLen
 		);
 		//? if >=1.21.11 {
-		/*first.setLineWidth(lineWidth);
-		second.setLineWidth(lineWidth);
+		/*second.setLineWidth(lineWidth);
 		*///?}
 	}
 

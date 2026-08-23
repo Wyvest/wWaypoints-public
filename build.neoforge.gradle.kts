@@ -87,6 +87,7 @@ tasks.processResources {
         "version" to project.property("mod.version"),
         "minecraft_version" to project.property("mod.mc_compat"),
         "java_version" to requiredJava.majorVersion,
+        "javafml_version" to if (sc.current.parsed < "1.21") 3 else 4,
         "neoforge_version" to project.property("deps.neoforge"),
         "architectury_version" to project.property("deps.architectury")
     )

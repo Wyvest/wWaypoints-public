@@ -9,15 +9,15 @@ apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
 
 version = "${property("mod.version")}+${sc.current.version}"
 group = property("mod.group") as String
-base.archivesName = "${property("mod.name")}-fabric"
+val quiltTarget = sc.current.project.endsWith("-quilt")
+val loaderName = if (quiltTarget) "quilt" else "fabric"
+base.archivesName = "${property("mod.name")}-$loaderName"
 
 val requiredJava = when {
     sc.current.parsed >= "26.1" -> JavaVersion.VERSION_25
     sc.current.parsed >= "1.20.5" -> JavaVersion.VERSION_21
     else -> JavaVersion.VERSION_17
 }
-val quiltTarget = sc.current.project.endsWith("-quilt")
-
 repositories {
     maven("https://maven.terraformersmc.com/releases/")
     maven("https://maven.nucleoid.xyz/")

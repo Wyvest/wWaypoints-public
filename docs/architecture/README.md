@@ -6,7 +6,7 @@ Last code review: 2026-08-18. Checkout: Fabric/Minecraft 1.21.11, mod `0.7.3`, J
 
 ## What the mod owns
 
-wWaypoints is a client-only Fabric mod. It owns:
+wWaypoints is a client-only Fabric/Quilt and NeoForge mod. It owns:
 
 - persistent waypoint data separated by world/server/realm and dimension;
 - four tree item types: normal waypoints, connected block clumps, logical groups, and folders;
@@ -149,6 +149,8 @@ Mixins are intentionally narrow. They expose render/font/key internals, decorate
 | wWorld Map compatibility | `SettingsExtensions`, `WaypointMapListPanel`, public UI controls | sibling `wWorld Map/integration/WwWaypointCompat` |
 
 ## Build and verification
+
+Fabric and Quilt share one intermediary-mapped distribution artifact per Minecraft version. `build.fabric.gradle.kts` packages both loader descriptors and names that jar `wWaypoints-fabric-quilt-<version>.jar`; either loader selects its own descriptor and invokes the shared entrypoints. NeoForge remains a separate artifact because its Minecraft classes are remapped differently. The Quilt Stonecutter nodes remain available for loader-specific development launches, but release collection builds only one Fabric node per Minecraft version to avoid duplicate jars.
 
 The branch guard requires `minecraft_version=1.21.11`. Useful commands:
 

@@ -10,7 +10,9 @@ apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
 version = "${property("mod.version")}+${sc.current.version}"
 group = property("mod.group") as String
 val quiltTarget = sc.current.project.endsWith("-quilt")
-val loaderName = if (quiltTarget) "quilt" else "fabric"
+// Fabric Loader and Quilt Loader consume the same intermediary-mapped classes.
+// Both loader descriptors are packaged, so one artifact supports either loader.
+val loaderName = "fabric-quilt"
 base.archivesName = "${property("mod.name")}-$loaderName"
 
 val requiredJava = when {
@@ -123,7 +125,7 @@ tasks.named<ProcessResources>("processClientResources") {
 
 tasks.register<Copy>("buildAndCollect") {
     group = "build"
-    description = "Builds the active Fabric/Quilt jar and collects it at the repository root."
+    description = "Builds the combined Fabric+Quilt jar and collects it at the repository root."
     dependsOn(loomx.modJar)
     from(loomx.modJar.flatMap { it.archiveFile })
     into(rootProject.layout.buildDirectory.dir("libs/${project.property("mod.version")}"))

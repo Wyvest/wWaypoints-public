@@ -21,6 +21,8 @@ The authoritative runtime facade is `WaypointsClient`. Most feature logic has be
 
 `src/main/java/com/wwaypoints/WaypointsMod.java` is only the common Fabric entrypoint and logger. `src/client/java/com/wwaypoints/WaypointsClient.java` is the real composition root.
 
+Neither loader artifact requires Architectury API at runtime. `fabric/WaypointsFabricClientEvents` adapts native Fabric API tick, player, shutdown, interaction, and HUD events for both Fabric and Quilt; the focused command, chat, and keybinding owners use Fabric API directly. `neoforge/WaypointsNeoForgeClientEvents` owns the equivalent NeoForge events. `client/compat/LoaderPlatform` isolates paths and optional-mod detection. Keep loader APIs inside these adapter boundaries.
+
 At client initialization it:
 
 1. runs old-data backup/migration and loads `ModConfig`, templates, label presets, and custom icons;
@@ -151,6 +153,8 @@ Mixins are intentionally narrow. They expose render/font/key internals, decorate
 ## Build and verification
 
 Fabric and Quilt share one intermediary-mapped distribution artifact per Minecraft version. `build.fabric.gradle.kts` packages both loader descriptors and names that jar `wWaypoints-fabric-quilt-<version>.jar`; either loader selects its own descriptor and invokes the shared entrypoints. NeoForge remains a separate artifact because its Minecraft classes are remapped differently. The Quilt Stonecutter nodes remain available for loader-specific development launches, but release collection builds only one Fabric node per Minecraft version to avoid duplicate jars.
+
+Architectury Loom remains build tooling, but Architectury API is not a runtime dependency of either artifact. Fabric/Quilt metadata must require Fabric API only; NeoForge metadata must not declare Architectury. Native loader adapters own all runtime integration.
 
 The branch guard requires `minecraft_version=1.21.11`. Useful commands:
 

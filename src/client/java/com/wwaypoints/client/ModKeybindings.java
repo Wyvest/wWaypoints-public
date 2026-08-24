@@ -1,7 +1,8 @@
 package com.wwaypoints.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.architectury.registry.client.keymappings.KeyMappingRegistry;
+//? if fabric
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -40,37 +41,37 @@ public final class ModKeybindings {
 
 	public void register(int vanillaSneakOrder) {
 		legacyCreateWaypointDefaultKey = readOptionsKey("key.wwaypoints.create_waypoint", legacyCreateWaypointDefaultKey);
-		openWaypointMenu = registerArchitectury(new KeyMapping(
+		openWaypointMenu = registerLoader(new KeyMapping(
 			"key.wwaypoints.open_menu",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_M,
 			KEY_CATEGORY
 		));
-		openWaypointSettings = registerArchitectury(new KeyMapping(
+		openWaypointSettings = registerLoader(new KeyMapping(
 			"key.wwaypoints.open_settings",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_K,
 			KEY_CATEGORY
 		));
-		toggleSneak = registerArchitectury(new KeyMapping(
+		toggleSneak = registerLoader(new KeyMapping(
 			"key.wwaypoints.toggle_sneak",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
 			KEY_CATEGORY_EXTRAS
 		));
-		hideWaypoints = registerArchitectury(new KeyMapping(
+		hideWaypoints = registerLoader(new KeyMapping(
 			"key.wwaypoints.hide_waypoints",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
 			KEY_CATEGORY
 		));
-		clearUnlocked = registerArchitectury(new KeyMapping(
+		clearUnlocked = registerLoader(new KeyMapping(
 			"key.wwaypoints.clear_unlocked",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_MINUS,
 			KEY_CATEGORY
 		));
-		signGuiPopupToggle = registerArchitectury(new KeyMapping(
+		signGuiPopupToggle = registerLoader(new KeyMapping(
 			"key.wwaypoints.sign_gui_popup_toggle",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
@@ -142,6 +143,23 @@ public final class ModKeybindings {
 
 	public Collection<Map.Entry<String, KeyMapping>> presetCreateKeys() {
 		return java.util.List.copyOf(presetCreateKeys.entrySet());
+	}
+
+	public Collection<KeyMapping> allMappings() {
+		java.util.ArrayList<KeyMapping> mappings = new java.util.ArrayList<>(7 + presetCreateKeys.size());
+		for (KeyMapping mapping : new KeyMapping[] {
+			createWaypoint,
+			openWaypointMenu,
+			openWaypointSettings,
+			toggleSneak,
+			hideWaypoints,
+			clearUnlocked,
+			signGuiPopupToggle
+		}) {
+			if (mapping != null) mappings.add(mapping);
+		}
+		mappings.addAll(presetCreateKeys.values());
+		return java.util.List.copyOf(mappings);
 	}
 
 	public Collection<KeyMapping> presetConflictMappings(KeyMapping target) {
@@ -249,7 +267,7 @@ public final class ModKeybindings {
 	private static KeyMapping registerKeyBinding(KeyMapping mapping) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.options == null) {
-			return registerArchitectury(mapping);
+			return registerLoader(mapping);
 		}
 		if (mc.options.keyMappings == null) {
 			return null;
@@ -271,8 +289,9 @@ public final class ModKeybindings {
 		return mapping;
 	}
 
-	private static KeyMapping registerArchitectury(KeyMapping mapping) {
-		KeyMappingRegistry.register(mapping);
+	private static KeyMapping registerLoader(KeyMapping mapping) {
+		//? if fabric
+		KeyBindingHelper.registerKeyBinding(mapping);
 		return mapping;
 	}
 

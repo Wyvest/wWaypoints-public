@@ -23,7 +23,6 @@ val requiredJava = when {
 repositories {
     maven("https://maven.terraformersmc.com/releases/")
     maven("https://maven.nucleoid.xyz/")
-    maven("https://maven.architectury.dev/")
     maven("https://maven.quiltmc.org/repository/release/")
 }
 
@@ -35,6 +34,9 @@ configurations.configureEach {
 
 loom {
     splitEnvironmentSourceSets()
+	if (sc.current.parsed < "1.21.5") {
+		accessWidenerPath = rootProject.file("src/main/resources/wwaypoints.accesswidener")
+	}
 
     mods {
         register("wwaypoints") {
@@ -67,7 +69,6 @@ dependencies {
         modImplementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
     }
     modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
-    modImplementation("dev.architectury:architectury-fabric:${property("deps.architectury")}")
     modImplementation("com.terraformersmc:modmenu:${property("deps.modmenu")}")
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
@@ -105,11 +106,15 @@ tasks.processResources {
         "minecraft_version" to project.property("mod.mc_compat"),
         "java_version" to requiredJava.majorVersion,
         "fabric_loader_version" to project.property("deps.fabric_loader"),
-        "architectury_version" to project.property("deps.architectury"),
         "modmenu_version" to project.property("deps.modmenu")
     )
     inputs.properties(props)
     filesMatching(listOf("fabric.mod.json", "quilt.mod.json")) {
+        if (sc.current.parsed >= "1.21.5") {
+            filter { line: String ->
+                if (line.contains("\"accessWidener\"") || line.contains("\"access_widener\"")) null else line
+            }
+        }
         expand(props)
     }
 }

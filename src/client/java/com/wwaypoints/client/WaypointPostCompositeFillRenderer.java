@@ -177,7 +177,7 @@ final class WaypointPostCompositeFillRenderer {
 	}
 
 	private static boolean isIrisShaderPackInUse() {
-		if (irisApiLookupFailed || !dev.architectury.platform.Platform.isModLoaded("iris")) {
+		if (irisApiLookupFailed || !com.wwaypoints.client.compat.LoaderPlatform.isModLoaded("iris")) {
 			return false;
 		}
 		try {

@@ -1,9 +1,9 @@
 package com.wwaypoints.client;
 
-import dev.architectury.platform.Platform;
+import com.wwaypoints.client.compat.LoaderPlatform;
 
 public final class RenderBackendCompatibility {
-	private static final boolean VULKANMOD_LOADED = Platform.isModLoaded("vulkanmod");
+	private static final boolean VULKANMOD_LOADED = LoaderPlatform.isModLoaded("vulkanmod");
 
 	private RenderBackendCompatibility() {
 	}

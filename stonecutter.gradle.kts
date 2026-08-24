@@ -42,7 +42,6 @@ stonecutter parameters {
 		}
 
         string(current.parsed >= "26.1") {
-            replace("ClientCommandManager", "ClientCommands")
             replace("KeyBindingHelper", "KeyMappingHelper")
             replace("client.keybinding.v1", "client.keymapping.v1")
             replace("registerKeyBinding", "registerKeyMapping")

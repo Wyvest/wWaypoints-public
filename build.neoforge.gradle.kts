@@ -19,7 +19,6 @@ sourceSets.main {
 
 repositories {
     maven("https://maven.neoforged.net/releases/")
-    maven("https://maven.architectury.dev/")
     maven("https://maven.fabricmc.net/")
 }
 
@@ -45,7 +44,6 @@ dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")
     mappings(loom.officialMojangMappings())
     add("neoForge", "net.neoforged:neoforge:${property("deps.neoforge")}")
-    modImplementation("dev.architectury:architectury-neoforge:${property("deps.architectury")}")
     compileOnly("net.fabricmc:fabric-loader:0.18.2")
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
@@ -88,8 +86,7 @@ tasks.processResources {
         "minecraft_version" to project.property("mod.mc_compat"),
         "java_version" to requiredJava.majorVersion,
         "javafml_version" to if (sc.current.parsed < "1.21") 3 else 4,
-        "neoforge_version" to project.property("deps.neoforge"),
-        "architectury_version" to project.property("deps.architectury")
+        "neoforge_version" to project.property("deps.neoforge")
     )
     inputs.properties(props)
     filesMatching("META-INF/neoforge.mods.toml") {

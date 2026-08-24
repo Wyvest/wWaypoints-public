@@ -15,6 +15,7 @@
 			"icon": "assets/wwaypoints/icon.png"
 		},
 		"intermediate_mappings": "net.fabricmc:intermediary",
+		"access_widener": "wwaypoints.accesswidener",
 		"entrypoints": {
 			"init": "com.wwaypoints.WaypointsMod",
 			"client_init": "com.wwaypoints.WaypointsClient"
@@ -35,10 +36,6 @@
 			{
 				"id": "fabric-api",
 				"versions": "*"
-			},
-			{
-				"id": "architectury",
-				"versions": ">=${architectury_version}"
 			}
 		]
 	},

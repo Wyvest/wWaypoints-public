@@ -3,7 +3,7 @@ package com.wwaypoints.client.sharing;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.wwaypoints.client.AtomicJsonFile;
-import dev.architectury.platform.Platform;
+import com.wwaypoints.client.compat.LoaderPlatform;
 
 import java.io.BufferedReader;
 import java.nio.file.Files;
@@ -19,7 +19,7 @@ final class SharingStateStore {
 	private final Map<String, FolderState> folders = new HashMap<>();
 
 	SharingStateStore() {
-		this(Platform.getConfigFolder().resolve("wwaypoints-sharing-state.json"));
+		this(LoaderPlatform.configFolder().resolve("wwaypoints-sharing-state.json"));
 	}
 
 	SharingStateStore(Path path) {

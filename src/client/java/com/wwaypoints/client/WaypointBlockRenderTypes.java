@@ -14,7 +14,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 /*import com.wwaypoints.client.mixin.RenderTypeInvoker;
 *///?}
 //? if >=1.21.5
-//import dev.architectury.platform.Platform;
+//import com.wwaypoints.client.compat.LoaderPlatform;
 //? if >=1.21.11 {
 /*import net.minecraft.client.renderer.rendertype.LayeringTransform;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
@@ -207,7 +207,7 @@ final class WaypointBlockRenderTypes {
 			MethodHandle assign = irisAssignPipeline;
 			Class<?> programEnum = irisProgramEnum;
 			if (assign == null || programEnum == null) {
-				if (!Platform.isModLoaded("iris")) {
+				if (!LoaderPlatform.isModLoaded("iris")) {
 					irisRegistrationFailed = true;
 					return;
 				}

@@ -2,18 +2,12 @@ package com.wwaypoints.client;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-//? if >=1.20.4
-import dev.architectury.event.events.client.ClientCommandRegistrationEvent;
-//? if <1.20.4 && fabric
-//import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-//? if >=1.20.4
-import static dev.architectury.event.events.client.ClientCommandRegistrationEvent.argument;
-//? if >=1.20.4
-import static dev.architectury.event.events.client.ClientCommandRegistrationEvent.literal;
-//? if <1.20.4 && fabric
-//import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.argument;
-//? if <1.20.4 && fabric
-//import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+//? if fabric
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
@@ -34,14 +28,20 @@ public final class ClientCommandRegistrar {
 	}
 
 	public static void register(ChatWaypointOpener chatWaypointOpener, AutoPickTestCreator autoPickTestCreator) {
-		//? if <1.20.4 && neoforge
-		//if (true) return;
-		//? if >=1.20.4 || fabric {
-		//? if >=1.20.4 {
-		ClientCommandRegistrationEvent.EVENT.register((dispatcher, registryAccess) -> {
-		//?} else {
-		/*ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-		*///?}
+		//? if fabric {
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+			registerCommands(dispatcher, chatWaypointOpener, autoPickTestCreator);
+		});
+		//?}
+	}
+
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	public static void registerCommands(
+		CommandDispatcher<?> dispatcher,
+		ChatWaypointOpener chatWaypointOpener,
+		AutoPickTestCreator autoPickTestCreator
+	) {
+		CommandDispatcher<SharedSuggestionProvider> commands = (CommandDispatcher) dispatcher;
 			var addRoot = literal(ChatWaypointIntegration.ADD_COMMAND);
 
 			addRoot = addRoot.then(literal("autopick")
@@ -84,10 +84,10 @@ public final class ClientCommandRegistrar {
 				)
 			);
 
-			var addNode = dispatcher.register(addRoot);
-			dispatcher.register(literal("add_add").redirect(addNode));
+			var addNode = commands.register(addRoot);
+			commands.register(literal("add_add").redirect(addNode));
 
-			dispatcher.register(literal("coords")
+			commands.register(literal("coords")
 				.executes(ctx -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {
@@ -134,7 +134,16 @@ public final class ClientCommandRegistrar {
 					)
 				)
 			);
-		});
-		//?}
+	}
+
+	private static LiteralArgumentBuilder<SharedSuggestionProvider> literal(String name) {
+		return LiteralArgumentBuilder.literal(name);
+	}
+
+	private static <T> RequiredArgumentBuilder<SharedSuggestionProvider, T> argument(
+		String name,
+		ArgumentType<T> type
+	) {
+		return RequiredArgumentBuilder.argument(name, type);
 	}
 }

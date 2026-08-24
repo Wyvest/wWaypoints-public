@@ -1,4 +1,5 @@
 import org.gradle.language.jvm.tasks.ProcessResources
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
 
 plugins {
     id("dev.kikugie.loom-back-compat")
@@ -6,14 +7,17 @@ plugins {
 }
 
 apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
 
-version = "${property("mod.version")}+${sc.current.version}"
+val compatibilityMinecraftRange = extra["compatibility.minecraftRange"] as String
+val compatibilityArchiveVersion = extra["compatibility.archiveVersion"] as String
+val compatibilityReleaseAnchor = extra["compatibility.releaseAnchor"] as Boolean
+
+version = "${property("mod.version")}+${compatibilityArchiveVersion}"
 group = property("mod.group") as String
 val quiltTarget = sc.current.project.endsWith("-quilt")
-// Fabric Loader and Quilt Loader consume the same intermediary-mapped classes.
-// Both loader descriptors are packaged, so one artifact supports either loader.
-val loaderName = "fabric-quilt"
-base.archivesName = "${property("mod.name")}-$loaderName"
+// Quilt Loader consumes the Fabric descriptor and intermediary-mapped classes.
+base.archivesName = "${property("mod.name")} ${property("mod.version")} Fabric $compatibilityArchiveVersion"
 
 val requiredJava = when {
     sc.current.parsed >= "26.1" -> JavaVersion.VERSION_25
@@ -94,6 +98,10 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = requiredJava.majorVersion.toInt()
 }
 
+tasks.withType<AbstractArchiveTask>().configureEach {
+    archiveVersion.set("")
+}
+
 tasks.test {
     useJUnitPlatform()
     workingDir = rootProject.projectDir
@@ -101,15 +109,19 @@ tasks.test {
 
 tasks.processResources {
     exclude("META-INF/neoforge.mods.toml")
+    // Quilt Loader natively consumes Fabric metadata. Shipping quilt.mod.json
+    // alongside it makes Quilt select Quilt entrypoints instead, while these
+    // shared sources intentionally implement Fabric's initializer interfaces.
+    exclude("quilt.mod.json")
     val props = mapOf(
         "version" to project.property("mod.version"),
-        "minecraft_version" to project.property("mod.mc_compat"),
+        "minecraft_version" to compatibilityMinecraftRange,
         "java_version" to requiredJava.majorVersion,
         "fabric_loader_version" to project.property("deps.fabric_loader"),
         "modmenu_version" to project.property("deps.modmenu")
     )
     inputs.properties(props)
-    filesMatching(listOf("fabric.mod.json", "quilt.mod.json")) {
+    filesMatching("fabric.mod.json") {
         if (sc.current.parsed >= "1.21.5") {
             filter { line: String ->
                 if (line.contains("\"accessWidener\"") || line.contains("\"access_widener\"")) null else line
@@ -132,8 +144,9 @@ tasks.register<Copy>("buildAndCollect") {
     group = "build"
     description = "Builds the combined Fabric+Quilt jar and collects it at the repository root."
     dependsOn(loomx.modJar)
+    onlyIf { compatibilityReleaseAnchor }
     from(loomx.modJar.flatMap { it.archiveFile })
-    into(rootProject.layout.buildDirectory.dir("libs/${project.property("mod.version")}"))
+    into(rootProject.layout.buildDirectory.dir("cohorts"))
 }
 
 publishing {

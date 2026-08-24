@@ -1,13 +1,20 @@
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
+
 plugins {
     id("dev.architectury.loom")
     `maven-publish`
 }
 
 apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
 
-version = "${property("mod.version")}+${sc.current.version}"
+val compatibilityMinecraftRange = extra["compatibility.minecraftRange"] as String
+val compatibilityArchiveVersion = extra["compatibility.archiveVersion"] as String
+val compatibilityReleaseAnchor = extra["compatibility.releaseAnchor"] as Boolean
+
+version = "${property("mod.version")}+${compatibilityArchiveVersion}"
 group = property("mod.group") as String
-base.archivesName = "${property("mod.name")}-neoforge"
+base.archivesName = "${property("mod.name")} ${property("mod.version")} NeoForge $compatibilityArchiveVersion"
 
 val requiredJava = if (sc.current.parsed >= "1.20.5") JavaVersion.VERSION_21 else JavaVersion.VERSION_17
 val clientSourceSet = sourceSets.create("client")
@@ -63,6 +70,10 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = requiredJava.majorVersion.toInt()
 }
 
+tasks.withType<AbstractArchiveTask>().configureEach {
+    archiveVersion.set("")
+}
+
 tasks.named("compileJava") {
     dependsOn(tasks.named("stonecutterGenerateClient"))
 }
@@ -83,7 +94,7 @@ tasks.processResources {
     }
     val props = mapOf(
         "version" to project.property("mod.version"),
-        "minecraft_version" to project.property("mod.mc_compat"),
+        "minecraft_version" to compatibilityMinecraftRange,
         "java_version" to requiredJava.majorVersion,
         "javafml_version" to if (sc.current.parsed < "1.21") 3 else 4,
         "neoforge_version" to project.property("deps.neoforge")
@@ -98,8 +109,9 @@ tasks.register<Copy>("buildAndCollect") {
     group = "build"
     description = "Builds this NeoForge jar and collects it at the repository root."
     dependsOn(tasks.named("remapJar"))
+    onlyIf { compatibilityReleaseAnchor }
     from(tasks.named("remapJar"))
-    into(rootProject.layout.buildDirectory.dir("libs/${project.property("mod.version")}"))
+    into(rootProject.layout.buildDirectory.dir("cohorts"))
 }
 
 publishing {

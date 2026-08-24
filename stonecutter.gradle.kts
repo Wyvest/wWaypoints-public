@@ -86,3 +86,34 @@ stonecutter parameters {
 		}
     }
 }
+
+val fabricReleaseAnchors = listOf(
+	"1.20", "1.20.2", "1.20.3", "1.20.5",
+	"1.21", "1.21.2", "1.21.5", "1.21.6", "1.21.9", "1.21.11",
+	"26.1.2", "26.2"
+)
+val neoForgeReleaseAnchors = fabricReleaseAnchors.filterNot { it == "1.20" }
+
+tasks.register<Delete>("cleanCohorts") {
+	group = "build"
+	description = "Deletes collected compatibility-cohort jars."
+	delete(layout.buildDirectory.dir("cohorts"))
+}
+
+tasks.register<Delete>("cleanVersionBuilds") {
+	group = "build"
+	description = "Deletes generated build outputs under versions without touching collected cohort jars."
+	delete(provider {
+		layout.projectDirectory.dir("versions").asFile.listFiles()
+			?.filter { it.isDirectory }
+			?.map { it.resolve("build") }
+			.orEmpty()
+	})
+}
+
+tasks.register("buildCohorts") {
+	group = "build"
+	description = "Builds and collects one Fabric+Quilt and NeoForge jar per compatibility cohort."
+	dependsOn(fabricReleaseAnchors.map { ":${it}-fabric:buildAndCollect" })
+	dependsOn(neoForgeReleaseAnchors.map { ":${it}-neoforge:buildAndCollect" })
+}

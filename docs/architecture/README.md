@@ -2,7 +2,7 @@
 
 This is the compact, durable orientation document for contributors working in this repository. It describes the checked-in code, not a product wish list. Read `CONTRIBUTING.md` first for branch and verification rules, then read only the sections here relevant to the task. Update this file when a change makes it inaccurate.
 
-Last code review: 2026-08-18. Checkout: Fabric/Minecraft 1.21.11, mod `0.7.3`, Java 21.
+Last code review: 2026-08-24. Checkout: multi-version Fabric/Quilt and NeoForge, mod `0.8.0-alpha`, Java 17/21/25 by Minecraft target.
 
 ## What the mod owns
 
@@ -152,7 +152,9 @@ Mixins are intentionally narrow. They expose render/font/key internals, decorate
 
 ## Build and verification
 
-Fabric and Quilt share one intermediary-mapped distribution artifact per Minecraft version. `build.fabric.gradle.kts` packages both loader descriptors and names that jar `wWaypoints-fabric-quilt-<version>.jar`; either loader selects its own descriptor and invokes the shared entrypoints. NeoForge remains a separate artifact because its Minecraft classes are remapped differently. The Quilt Stonecutter nodes remain available for loader-specific development launches, but release collection builds only one Fabric node per Minecraft version to avoid duplicate jars.
+Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains `fabric.mod.json` only: Quilt Loader consumes that Fabric metadata and executes the same Fabric initializers. Do not re-add `quilt.mod.json` without native Quilt initializer adapters; doing so makes Quilt select the wrong entrypoint contract. NeoForge remains a separate artifact because its Minecraft classes are remapped differently.
+
+`gradle/compatibility-cohorts.gradle.kts` owns the current groups: `1.20-1.20.1`, `1.20.2`, `1.20.3-4`, `1.20.5-6`, `1.21-1.21.1`, `1.21.2-4`, `1.21.5`, `1.21.6-8`, `1.21.9-10`, `1.21.11`, `26.1.2`, and `26.2`. Only the oldest node in each group emits a public JAR. Public names follow `wWaypoints <mod-version> Fabric <game-range>.jar` (Fabric + Quilt) and `wWaypoints <mod-version> NeoForge <game-range>.jar`.
 
 Architectury Loom remains build tooling, but Architectury API is not a runtime dependency of either artifact. Fabric/Quilt metadata must require Fabric API only; NeoForge metadata must not declare Architectury. Native loader adapters own all runtime integration.
 
@@ -162,8 +164,11 @@ The branch guard requires `minecraft_version=1.21.11`. Useful commands:
 .\gradlew.bat test
 .\gradlew.bat codeHealth
 .\gradlew.bat build
+.\gradlew.bat cleanCohorts buildCohorts
 ```
 
-`check` depends on `codeHealth`. Tests cover persistence/migration, manager hierarchy rules, creation services, label/preset behavior, UI math/state models, import/export helpers, and render contracts; Minecraft runtime rendering still requires the matching Prism workflow in `CONTRIBUTING.md`.
+`cleanVersionBuilds` removes only generated `versions/*/build` output while preserving collected cohort JARs.
+
+`check` depends on `codeHealth`. Tests cover persistence/migration, manager hierarchy rules, creation services, label/preset behavior, UI math/state models, import/export helpers, and render contracts. Runtime checks must use an isolated CLI/Gradle instance, never a personal launcher installation.
 
 Before finishing a behavior change, verify all relevant surfaces: runtime, settings/defaults, storage/migration, presets/templates, import/export, primary and detached editors, keybindings, and the active supported version branches when the task spans them.

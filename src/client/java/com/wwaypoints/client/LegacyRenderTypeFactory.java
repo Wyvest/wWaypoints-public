@@ -1,4 +1,4 @@
-//? if <1.21.5 && neoforge {
+//? if <1.21.5 && (neoforge || forge) {
 /*package com.wwaypoints.client;
 
 import com.mojang.blaze3d.vertex.VertexFormat;

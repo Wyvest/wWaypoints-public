@@ -2,8 +2,12 @@ import org.gradle.language.jvm.tasks.ProcessResources
 
 val generatedMixinMinecraftVersion = project.name.substringBeforeLast('-')
 val generatedMixinLoader = project.name.substringAfterLast('-')
-val generatedMixinCompatibilityLevel = if (generatedMixinMinecraftVersion.startsWith("1.20")
-	&& compareVersion(generatedMixinMinecraftVersion, "1.20.5") < 0) "JAVA_17" else "JAVA_21"
+val generatedMixinCompatibilityLevel = when {
+	compareVersion(generatedMixinMinecraftVersion, "26.1") >= 0 -> "JAVA_25"
+	generatedMixinMinecraftVersion.startsWith("1.20")
+		&& compareVersion(generatedMixinMinecraftVersion, "1.20.5") < 0 -> "JAVA_17"
+	else -> "JAVA_21"
+}
 
 fun parsedVersion(value: String): List<Int> = value.split('.').map { it.toIntOrNull() ?: 0 }
 fun compareVersion(left: String, right: String): Int {

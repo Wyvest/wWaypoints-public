@@ -208,3 +208,23 @@ deps.neoforge = "26.1.2.97"
 loom.platform = "neoforge"
 mod.mc_compat = "26.2"
 deps.neoforge = "26.2.0.63"
+
+[forge."1.20.1"]
+loom.platform = "forge"
+deps.forge = "47.4.23"
+
+[forge."1.21.1"]
+loom.platform = "forge"
+deps.forge = "52.1.16"
+
+[forge."1.21.11"]
+loom.platform = "forge"
+deps.forge = "61.2.1"
+
+[forge."26.1.2"]
+loom.platform = "forge"
+deps.forge = "64.1.2"
+
+[forge."26.2"]
+loom.platform = "forge"
+deps.forge = "65.1.2"

@@ -88,7 +88,7 @@ tasks.test {
 }
 
 tasks.processResources {
-    exclude("fabric.mod.json", "quilt.mod.json")
+    exclude("fabric.mod.json", "quilt.mod.json", "META-INF/mods.toml")
     if (sc.current.parsed < "1.21.6") {
         exclude("assets/wwaypoints/shaders/core/rendertype_item_entity_translucent_cull_nofog.fsh")
     }

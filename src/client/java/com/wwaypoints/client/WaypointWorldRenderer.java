@@ -73,8 +73,8 @@ public final class WaypointWorldRenderer {
 		REGISTERED_CONFIG_SUPPLIER = configSupplier;
 	}
 
-	//? if neoforge && <26.2 {
-	/*public static void renderNeoForge(PoseStack matrices) {
+	//? if (neoforge || forge) && <26.2 {
+	/*public static void renderNative(PoseStack matrices) {
 		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
 		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
 		if (matrices == null || manager == null || supplier == null) {
@@ -86,8 +86,8 @@ public final class WaypointWorldRenderer {
 	}
 	*///?}
 
-	//? if neoforge && >=26.2 {
-	/*public static void renderNeoForge(PoseStack matrices, SubmitNodeCollector submit) {
+	//? if (neoforge || forge) && >=26.2 {
+	/*public static void renderNative(PoseStack matrices, SubmitNodeCollector submit) {
 		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
 		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
 		if (matrices == null || submit == null || manager == null || supplier == null) {

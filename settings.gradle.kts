@@ -38,6 +38,15 @@ stonecutter {
             version("$minecraft-neoforge", minecraft).buildscript(buildscript)
         }
 
+        fun forge(minecraft: String) {
+            val buildscript = if (minecraft.startsWith("26.")) {
+                "build.forge26.gradle.kts"
+            } else {
+                "build.forge.gradle.kts"
+            }
+            version("$minecraft-forge", minecraft).buildscript(buildscript)
+        }
+
         fabric("1.20")
         fabric("1.20.1")
         fabric("1.20.2")
@@ -101,6 +110,12 @@ stonecutter {
         neoForge("1.21.11")
         neoForge("26.1.2")
         neoForge("26.2")
+
+        forge("1.20.1")
+        forge("1.21.1")
+        forge("1.21.11")
+        forge("26.1.2")
+        forge("26.2")
 
         vcsVersion = "1.21.11-fabric"
     }

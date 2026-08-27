@@ -14,7 +14,7 @@ final class WaypointsNeoForgeRenderEvents {
 	}
 
 	private static void submitGeometry(SubmitCustomGeometryEvent event) {
-		WaypointWorldRenderer.renderNeoForge(event.getPoseStack(), event.getSubmitNodeCollector());
+		WaypointWorldRenderer.renderNative(event.getPoseStack(), event.getSubmitNodeCollector());
 	}
 }
 *///?}

@@ -108,7 +108,7 @@ tasks.test {
 }
 
 tasks.processResources {
-    exclude("META-INF/neoforge.mods.toml")
+    exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
     // Quilt Loader natively consumes Fabric metadata. Shipping quilt.mod.json
     // alongside it makes Quilt select Quilt entrypoints instead, while these
     // shared sources intentionally implement Fabric's initializer interfaces.

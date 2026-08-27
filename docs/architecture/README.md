@@ -2,11 +2,11 @@
 
 This is the compact, durable orientation document for contributors working in this repository. It describes the checked-in code, not a product wish list. Read `CONTRIBUTING.md` first for branch and verification rules, then read only the sections here relevant to the task. Update this file when a change makes it inaccurate.
 
-Last code review: 2026-08-24. Checkout: multi-version Fabric/Quilt and NeoForge, mod `0.8.0-alpha`, Java 17/21/25 by Minecraft target.
+Last code review: 2026-08-26. Checkout: multi-version Fabric/Quilt, NeoForge, and Forge, mod `0.8.0-alpha`, Java 17/21/25 by Minecraft target.
 
 ## What the mod owns
 
-wWaypoints is a client-only Fabric/Quilt and NeoForge mod. It owns:
+wWaypoints is a client-only Fabric/Quilt, NeoForge, and Forge mod. It owns:
 
 - persistent waypoint data separated by world/server/realm and dimension;
 - four tree item types: normal waypoints, connected block clumps, logical groups, and folders;
@@ -21,7 +21,7 @@ The authoritative runtime facade is `WaypointsClient`. Most feature logic has be
 
 `src/main/java/com/wwaypoints/WaypointsMod.java` is only the common Fabric entrypoint and logger. `src/client/java/com/wwaypoints/WaypointsClient.java` is the real composition root.
 
-Neither loader artifact requires Architectury API at runtime. `fabric/WaypointsFabricClientEvents` adapts native Fabric API tick, player, shutdown, interaction, and HUD events for both Fabric and Quilt; the focused command, chat, and keybinding owners use Fabric API directly. `neoforge/WaypointsNeoForgeClientEvents` owns the equivalent NeoForge events. `client/compat/LoaderPlatform` isolates paths and optional-mod detection. Keep loader APIs inside these adapter boundaries.
+No loader artifact requires Architectury API at runtime. `fabric/WaypointsFabricClientEvents` adapts native Fabric API tick, player, shutdown, interaction, and HUD events for both Fabric and Quilt; the focused command, chat, and keybinding owners use Fabric API directly. `neoforge/WaypointsNeoForgeClientEvents` owns the equivalent NeoForge events. `forge/WaypointsForge*` owns the native Forge entrypoint, key, lifecycle, command, chat, HUD, interaction, and world-render events. Minecraft 26.2 Forge lacks a public submit-node render event, so `ForgeLevelRendererSubmitMixin` is the narrow Forge-only bridge for that target. `client/compat/LoaderPlatform` isolates paths and optional-mod detection. Keep loader APIs inside these adapter boundaries.
 
 At client initialization it:
 
@@ -99,7 +99,7 @@ The primary Label Stylist is the global settings page. A secondary/detached styl
 
 ## World rendering
 
-`WaypointWorldRenderer` owns 3D block highlights and connections. It runs in Fabric world render phases, separates ordinary depth-tested geometry from through-wall/transparent-host work, and has a post-Iris composite path invoked by `GameRendererPostCompositeFillMixin` so filled highlights survive shader-pack composition.
+`WaypointWorldRenderer` owns 3D block highlights and connections. It runs from native Fabric, NeoForge, or Forge world-render adapters, separates ordinary depth-tested geometry from through-wall/transparent-host work, and has a post-Iris composite path invoked by `GameRendererPostCompositeFillMixin` so filled highlights survive shader-pack composition.
 
 Geometry comes from:
 
@@ -152,11 +152,11 @@ Mixins are intentionally narrow. They expose render/font/key internals, decorate
 
 ## Build and verification
 
-Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains `fabric.mod.json` only: Quilt Loader consumes that Fabric metadata and executes the same Fabric initializers. Do not re-add `quilt.mod.json` without native Quilt initializer adapters; doing so makes Quilt select the wrong entrypoint contract. NeoForge remains a separate artifact because its Minecraft classes are remapped differently.
+Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains `fabric.mod.json` only: Quilt Loader consumes that Fabric metadata and executes the same Fabric initializers. Do not re-add `quilt.mod.json` without native Quilt initializer adapters; doing so makes Quilt select the wrong entrypoint contract. NeoForge and Forge remain separate artifacts because their Minecraft classes and native loader entrypoints are remapped differently.
 
-`gradle/compatibility-cohorts.gradle.kts` owns the current groups: `1.20-1.20.1`, `1.20.2`, `1.20.3-4`, `1.20.5-6`, `1.21-1.21.1`, `1.21.2-4`, `1.21.5`, `1.21.6-8`, `1.21.9-10`, `1.21.11`, `26.1.2`, and `26.2`. Only the oldest node in each group emits a public JAR. Public names follow `wWaypoints <mod-version> Fabric <game-range>.jar` (Fabric + Quilt) and `wWaypoints <mod-version> NeoForge <game-range>.jar`.
+`gradle/compatibility-cohorts.gradle.kts` owns the current Fabric/Quilt and NeoForge groups: `1.20-1.20.1`, `1.20.2`, `1.20.3-4`, `1.20.5-6`, `1.21-1.21.1`, `1.21.2-4`, `1.21.5`, `1.21.6-8`, `1.21.9-10`, `1.21.11`, `26.1.2`, and `26.2`. Only the oldest node in each compatibility group emits a public JAR. Forge publishes the explicitly tested `1.20.1`, `1.21.1`, `1.21.11`, `26.1.2`, and `26.2` targets. Public names follow `wWaypoints <mod-version> Fabric <game-range>.jar` (Fabric + Quilt), `wWaypoints <mod-version> NeoForge <game-range>.jar`, and `wWaypoints <mod-version> Forge <game-version>.jar`.
 
-Architectury Loom remains build tooling, but Architectury API is not a runtime dependency of either artifact. Fabric/Quilt metadata must require Fabric API only; NeoForge metadata must not declare Architectury. Native loader adapters own all runtime integration.
+Architectury Loom remains build tooling, but Architectury API is not a runtime dependency of any artifact. Fabric/Quilt metadata must require Fabric API only; NeoForge and Forge metadata must not declare Architectury. Native loader adapters own all runtime integration.
 
 The branch guard requires `minecraft_version=1.21.11`. Useful commands:
 

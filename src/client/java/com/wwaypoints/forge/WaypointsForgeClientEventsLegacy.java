@@ -1,0 +1,111 @@
+//? if forge && <1.21.11 {
+/*package com.wwaypoints.forge;
+
+import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.ChatWaypointIntegration;
+import com.wwaypoints.client.ToggleSneakService;
+import com.wwaypoints.render.WaypointOverlayLabelRenderer;
+import net.minecraft.client.Minecraft;
+//? if >=1.20.5
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.BlockHitResult;
+//? if >=1.20.5
+import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.event.ClientChatEvent;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RegisterClientCommandsEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+//? if <1.20.5
+import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.GameShuttingDownEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+
+// Native Forge event adapter for the classic Forge event bus.
+final class WaypointsForgeClientEvents {
+	private static boolean registered;
+
+	private WaypointsForgeClientEvents() {
+	}
+
+	public static synchronized void register(IEventBus modBus) {
+		if (registered) return;
+		registered = true;
+		modBus.addListener(WaypointsForgeClientEvents::registerKeyMappings);
+		//? if >=1.20.5
+		modBus.addListener(WaypointsForgeClientEvents::addHudLayer);
+		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::clientTick);
+		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::playerJoined);
+		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::playerQuit);
+		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::gameStopping);
+		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::rightClickBlock);
+		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::registerCommands);
+		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::outgoingChat);
+		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::incomingChat);
+		//? if <1.20.5
+		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::renderHud);
+	}
+
+	private static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+		WaypointsClient.getAllKeyMappings().forEach(event::register);
+	}
+
+	private static void clientTick(TickEvent.ClientTickEvent event) {
+		if (event.phase == TickEvent.Phase.END) WaypointsClient.tickClient(Minecraft.getInstance());
+	}
+
+	private static void playerJoined(ClientPlayerNetworkEvent.LoggingIn event) {
+		WaypointsClient.handleWorldJoin(Minecraft.getInstance());
+	}
+
+	private static void playerQuit(ClientPlayerNetworkEvent.LoggingOut event) {
+		WaypointsClient.handleWorldDisconnect();
+	}
+
+	private static void gameStopping(GameShuttingDownEvent event) {
+		WaypointsClient.stopClient();
+	}
+
+	private static void rightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+		if (!event.getLevel().isClientSide()) return;
+		try {
+			WaypointsClient.handleAutoPickUse(event.getEntity(), new BlockHitResult(
+				net.minecraft.world.phys.Vec3.atCenterOf(event.getPos()), event.getFace(), event.getPos(), false));
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private static void registerCommands(RegisterClientCommandsEvent event) {
+		WaypointsClient.registerNativeCommands(event.getDispatcher());
+	}
+
+	private static void outgoingChat(ClientChatEvent event) {
+		if (ChatWaypointIntegration.handleOutgoingMessage(event.getMessage())) event.setCanceled(true);
+	}
+
+	private static void incomingChat(ClientChatReceivedEvent event) {
+		boolean overlay = event instanceof ClientChatReceivedEvent.System system && system.isOverlay();
+		ChatWaypointIntegration.handleIncomingMessage(event.getMessage(), overlay);
+	}
+
+	//? if <1.20.5 {
+	/^private static void renderHud(RenderGuiEvent.Post event) {
+		WaypointOverlayLabelRenderer.render(event.getGuiGraphics(), event.getPartialTick(), WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig());
+		ToggleSneakService.renderIndicator(event.getGuiGraphics(), WaypointsClient.getConfig());
+	}
+	^///?} else {
+	private static void addHudLayer(AddGuiOverlayLayersEvent event) {
+		event.getLayeredDraw().add(
+			Identifier.fromNamespaceAndPath("wwaypoints", "waypoint_overlay"),
+			(graphics, delta) -> {
+				WaypointOverlayLabelRenderer.render(graphics, delta, WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig());
+				ToggleSneakService.renderIndicator(graphics, WaypointsClient.getConfig());
+			}
+		);
+	}
+	//?}
+}
+*///?}

@@ -59,7 +59,7 @@ stonecutter parameters {
 			replace("context.commandQueue()", "context.submitNodeCollector()")
         }
 
-		string(current.parsed >= "26.1" && current.project.endsWith("-neoforge")) {
+		string(current.parsed >= "26.1" && (current.project.endsWith("-neoforge") || current.project.endsWith("-forge"))) {
 			replace("import net.minecraft.client.gui.GuiGraphics;", "import com.wwaypoints.client.compat.GuiGraphics26;")
 			replace("net.minecraft.client.gui.GuiGraphics graphics", "com.wwaypoints.client.compat.GuiGraphics26 graphics")
 			replace("net.minecraft.client.gui.GuiGraphics guiGraphics", "com.wwaypoints.client.compat.GuiGraphics26 guiGraphics")
@@ -69,7 +69,7 @@ stonecutter parameters {
 			replace("PlayerFaceRenderer.", "PlayerFaceRenderer26.")
 		}
 
-		string(current.parsed < "1.21.9" && current.project.endsWith("-neoforge")) {
+		string(current.parsed < "1.21.9" && (current.project.endsWith("-neoforge") || current.project.endsWith("-forge"))) {
 			replace("net.minecraft.client.input.KeyEvent", "com.wwaypoints.client.compat.KeyEvent")
 			replace("net.minecraft.client.input.CharacterEvent", "com.wwaypoints.client.compat.CharacterEvent")
 			replace("net.minecraft.client.input.MouseButtonEvent", "com.wwaypoints.client.compat.MouseButtonEvent")
@@ -93,6 +93,7 @@ val fabricReleaseAnchors = listOf(
 	"26.1.2", "26.2"
 )
 val neoForgeReleaseAnchors = fabricReleaseAnchors.filterNot { it == "1.20" }
+val forgeVersions = listOf("1.20.1", "1.21.1", "1.21.11", "26.1.2", "26.2")
 
 tasks.register<Delete>("cleanCohorts") {
 	group = "build"
@@ -113,7 +114,8 @@ tasks.register<Delete>("cleanVersionBuilds") {
 
 tasks.register("buildCohorts") {
 	group = "build"
-	description = "Builds and collects one Fabric+Quilt and NeoForge jar per compatibility cohort."
+	description = "Builds and collects Fabric+Quilt, NeoForge, and native Forge jars."
 	dependsOn(fabricReleaseAnchors.map { ":${it}-fabric:buildAndCollect" })
 	dependsOn(neoForgeReleaseAnchors.map { ":${it}-neoforge:buildAndCollect" })
+	dependsOn(forgeVersions.map { ":${it}-forge:buildAndCollect" })
 }

@@ -11,6 +11,8 @@
     "ClientInputAccessor",
     "FontManagerAccessor",
     "FontSetAccessor",
+    //? if forge && >=26.2
+    //"ForgeLevelRendererSubmitMixin",
     //? if >=1.21.6 {
     "GameRendererPostCompositeFillMixin",
     "GameRendererAccessor",

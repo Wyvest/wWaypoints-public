@@ -14,7 +14,7 @@ final class WaypointsNeoForgeRenderEvents {
 	}
 
 	private static void renderLevel(RenderLevelStageEvent.AfterTranslucentBlocks event) {
-		WaypointWorldRenderer.renderNeoForge(event.getPoseStack());
+		WaypointWorldRenderer.renderNative(event.getPoseStack());
 	}
 }
 *///?}

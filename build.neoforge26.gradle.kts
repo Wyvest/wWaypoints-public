@@ -84,7 +84,7 @@ tasks.test {
 }
 
 tasks.processResources {
-    exclude("fabric.mod.json", "quilt.mod.json")
+    exclude("fabric.mod.json", "quilt.mod.json", "META-INF/mods.toml")
     val props = mapOf(
         "version" to project.property("mod.version"),
         "minecraft_version" to compatibilityMinecraftRange,

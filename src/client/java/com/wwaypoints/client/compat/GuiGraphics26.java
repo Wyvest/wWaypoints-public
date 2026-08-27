@@ -1,4 +1,4 @@
-//? if >=26.1 && neoforge {
+//? if >=26.1 && (neoforge || forge) {
 /*package com.wwaypoints.client.compat;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;

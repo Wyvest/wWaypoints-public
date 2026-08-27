@@ -21,30 +21,50 @@ plugins {
 
 stonecutter {
     create(rootProject) {
+        val ciTarget = providers.environmentVariable("STONECUTTER_CI_TARGET").orNull
+
+        fun include(project: String): Boolean =
+            ciTarget == null ||
+                project == ciTarget ||
+                project == "1.20.6-fabric" ||
+                project == "1.21.11-fabric"
+
         fun fabric(minecraft: String) {
-            version("$minecraft-fabric", minecraft).buildscript("build.fabric.gradle.kts")
+            val project = "$minecraft-fabric"
+            if (include(project)) {
+                version(project, minecraft).buildscript("build.fabric.gradle.kts")
+            }
         }
 
         fun quilt(minecraft: String) {
-            version("$minecraft-quilt", minecraft).buildscript("build.fabric.gradle.kts")
+            val project = "$minecraft-quilt"
+            if (include(project)) {
+                version(project, minecraft).buildscript("build.fabric.gradle.kts")
+            }
         }
 
         fun neoForge(minecraft: String) {
+            val project = "$minecraft-neoforge"
             val buildscript = if (minecraft.startsWith("26.")) {
                 "build.neoforge26.gradle.kts"
             } else {
                 "build.neoforge.gradle.kts"
             }
-            version("$minecraft-neoforge", minecraft).buildscript(buildscript)
+            if (include(project)) {
+                version(project, minecraft).buildscript(buildscript)
+            }
         }
 
         fun forge(minecraft: String) {
+            val project = "$minecraft-forge"
             val buildscript = if (minecraft.startsWith("26.")) {
                 "build.forge26.gradle.kts"
             } else {
                 "build.forge.gradle.kts"
             }
-            version("$minecraft-forge", minecraft).buildscript(buildscript)
+            if (include(project)) {
+                version(project, minecraft).buildscript(buildscript)
+            }
         }
 
         fabric("1.20")

@@ -2,7 +2,11 @@ package com.wwaypoints.client;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+//? if fabric
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -24,10 +28,23 @@ public final class ClientCommandRegistrar {
 	}
 
 	public static void register(ChatWaypointOpener chatWaypointOpener, AutoPickTestCreator autoPickTestCreator) {
+		//? if fabric {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-			var addRoot = ClientCommandManager.literal(ChatWaypointIntegration.ADD_COMMAND);
+			registerCommands(dispatcher, chatWaypointOpener, autoPickTestCreator);
+		});
+		//?}
+	}
 
-			addRoot = addRoot.then(ClientCommandManager.literal("autopick")
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	public static void registerCommands(
+		CommandDispatcher<?> dispatcher,
+		ChatWaypointOpener chatWaypointOpener,
+		AutoPickTestCreator autoPickTestCreator
+	) {
+		CommandDispatcher<SharedSuggestionProvider> commands = (CommandDispatcher) dispatcher;
+			var addRoot = literal(ChatWaypointIntegration.ADD_COMMAND);
+
+			addRoot = addRoot.then(literal("autopick")
 				.executes(ctx -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {
@@ -36,13 +53,13 @@ public final class ClientCommandRegistrar {
 					if (!autoPickTestCreator.create(mc)) {
 						return 0;
 					}
-					mc.player.displayClientMessage(Component.literal("wWaypoints: Created AutoPick test waypoint."), true);
+					com.wwaypoints.client.compat.ClientMessageCompat.overlay(mc, Component.literal("wWaypoints: Created AutoPick test waypoint."));
 					return 1;
 				})
 			);
 
-			addRoot = addRoot.then(ClientCommandManager.argument("x", IntegerArgumentType.integer())
-				.then(ClientCommandManager.argument("z", IntegerArgumentType.integer())
+			addRoot = addRoot.then(argument("x", IntegerArgumentType.integer())
+				.then(argument("z", IntegerArgumentType.integer())
 					.executes(ctx -> {
 						int x = IntegerArgumentType.getInteger(ctx, "x");
 						int z = IntegerArgumentType.getInteger(ctx, "z");
@@ -54,8 +71,8 @@ public final class ClientCommandRegistrar {
 						return 1;
 					})
 				)
-				.then(ClientCommandManager.argument("y", IntegerArgumentType.integer())
-					.then(ClientCommandManager.argument("z", IntegerArgumentType.integer())
+				.then(argument("y", IntegerArgumentType.integer())
+					.then(argument("z", IntegerArgumentType.integer())
 						.executes(ctx -> {
 							int x = IntegerArgumentType.getInteger(ctx, "x");
 							int y = IntegerArgumentType.getInteger(ctx, "y");
@@ -67,10 +84,10 @@ public final class ClientCommandRegistrar {
 				)
 			);
 
-			var addNode = dispatcher.register(addRoot);
-			dispatcher.register(ClientCommandManager.literal("add_add").redirect(addNode));
+			var addNode = commands.register(addRoot);
+			commands.register(literal("add_add").redirect(addNode));
 
-			dispatcher.register(ClientCommandManager.literal("coords")
+			commands.register(literal("coords")
 				.executes(ctx -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {
@@ -80,14 +97,14 @@ public final class ClientCommandRegistrar {
 					mc.player.connection.sendChat(pos.getX() + " " + pos.getY() + " " + pos.getZ());
 					return 1;
 				})
-				.then(ClientCommandManager.argument("player", StringArgumentType.word())
+				.then(argument("player", StringArgumentType.word())
 					.suggests((ctx, builder) -> {
 						Minecraft mc = Minecraft.getInstance();
 						if (mc != null && mc.getConnection() != null) {
 							java.util.ArrayList<String> names = new java.util.ArrayList<>();
 							for (var info : mc.getConnection().getOnlinePlayers()) {
 								if (info == null || info.getProfile() == null) continue;
-								String name = info.getProfile().name();
+								String name = info.getProfile().getName();
 								if (name != null && !name.isBlank()) {
 									names.add(name);
 								}
@@ -107,16 +124,26 @@ public final class ClientCommandRegistrar {
 						mc.player.connection.sendCommand("msg " + player + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
 						return 1;
 					})
-					.then(ClientCommandManager.argument("rest", StringArgumentType.greedyString())
+					.then(argument("rest", StringArgumentType.greedyString())
 						.executes(ctx -> {
 							if (Minecraft.getInstance().gui != null && Minecraft.getInstance().gui.getChat() != null) {
-								Minecraft.getInstance().gui.getChat().addMessage(Component.literal("Usage: /coords or /coords <player>"));
+								com.wwaypoints.client.compat.ClientMessageCompat.chat(Minecraft.getInstance(), Component.literal("Usage: /coords or /coords <player>"));
 							}
 							return 0;
 						})
 					)
 				)
 			);
-		});
+	}
+
+	private static LiteralArgumentBuilder<SharedSuggestionProvider> literal(String name) {
+		return LiteralArgumentBuilder.literal(name);
+	}
+
+	private static <T> RequiredArgumentBuilder<SharedSuggestionProvider, T> argument(
+		String name,
+		ArgumentType<T> type
+	) {
+		return RequiredArgumentBuilder.argument(name, type);
 	}
 }

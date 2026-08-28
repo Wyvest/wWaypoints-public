@@ -39,12 +39,12 @@ final class WaypointListScreenRenderer {
 		if (!screen.mapEditorOnly) {
 			guiGraphics.fill(0, 0, WaypointListScaleAnimation.actualGuiWidth(screen), WaypointListScaleAnimation.actualGuiHeight(screen), (alpha << 24));
 		}
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(renderScale, renderScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(renderScale, renderScale);
 		UiSurfaceScaleTransition.Transform surfaceTransform = WaypointListScaleAnimation.renderTransform(screen);
 		if (!surfaceTransform.identityLike()) {
-			guiGraphics.pose().translate(surfaceTransform.logicalTranslateX(renderScale), surfaceTransform.logicalTranslateY(renderScale));
-			guiGraphics.pose().scale(surfaceTransform.scaleX(), surfaceTransform.scaleY());
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(surfaceTransform.logicalTranslateX(renderScale), surfaceTransform.logicalTranslateY(renderScale));
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(surfaceTransform.scaleX(), surfaceTransform.scaleY());
 		}
 
 		boolean openPosePushed = false;
@@ -57,10 +57,10 @@ final class WaypointListScreenRenderer {
 				float settleY = (1.0F - e) * openProfile.slideUpPx();
 				float cx = screen.windowLeft + screen.windowWidth / 2.0F;
 				float cy = screen.windowTop + screen.windowHeight / 2.0F;
-				guiGraphics.pose().pushMatrix();
-				guiGraphics.pose().translate(cx, cy + settleY);
-				guiGraphics.pose().scale(scale, scale);
-				guiGraphics.pose().translate(-cx, -cy);
+				com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+				com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(cx, cy + settleY);
+				com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(scale, scale);
+				com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(-cx, -cy);
 				openPosePushed = true;
 			}
 		}
@@ -139,9 +139,9 @@ final class WaypointListScreenRenderer {
 		}
 		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		if (openPosePushed) {
-			guiGraphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		}
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 }
 

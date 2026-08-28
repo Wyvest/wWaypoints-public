@@ -9,8 +9,12 @@ public interface BitmapProviderGlyphAccessor {
 	@Accessor("scale")
 	float wwaypoints$getScale();
 
+	// Minecraft 26.2 moved the image into BitmapProvider.ImageDataHolder.
+	// The exact alpha scan is optional; newer versions use the glyph rectangle.
+	//? if <26.2 {
 	@Accessor("image")
 	NativeImage wwaypoints$getImage();
+	//?}
 
 	@Accessor("offsetX")
 	int wwaypoints$getOffsetX();

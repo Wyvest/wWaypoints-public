@@ -41,10 +41,10 @@ final class SettingsAnimationRenderer {
 		float settleY = (1.0F - e) * openProfile.slideUpPx();
 		float cx = frameLeft + Math.max(1, frameRight - frameLeft) / 2.0F;
 		float cy = frameTop + Math.max(1, frameBottom - frameTop) / 2.0F;
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().translate(cx, cy + settleY);
-		guiGraphics.pose().scale(scale, scale);
-		guiGraphics.pose().translate(-cx, -cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(cx, cy + settleY);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(scale, scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(-cx, -cy);
 		return true;
 	}
 
@@ -80,9 +80,9 @@ final class SettingsAnimationRenderer {
 			float iH = oH + (fH - oH) * e;
 			float sx = iW / fW;
 			float sy = iH / fH;
-			guiGraphics.pose().pushMatrix();
-			guiGraphics.pose().translate(iLeft - frameLeft * sx, iTop - frameTop * sy);
-			guiGraphics.pose().scale(sx, sy);
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(iLeft - frameLeft * sx, iTop - frameTop * sy);
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(sx, sy);
 			return new ModePose(true, animT < 1.0F);
 		}
 		return new ModePose(false, false);
@@ -101,10 +101,10 @@ final class SettingsAnimationRenderer {
 		float scale = 0.935F + 0.065F * settle + overshoot;
 		float cx = panelLeft + panelWidth / 2.0F;
 		float cy = (contentTop + contentBottom) / 2.0F;
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().translate(cx, cy);
-		guiGraphics.pose().scale(scale, scale);
-		guiGraphics.pose().translate(-cx, -cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(cx, cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(scale, scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(-cx, -cy);
 	}
 
 	static void renderStylistOpenBackdrop(
@@ -130,9 +130,9 @@ final class SettingsAnimationRenderer {
 		int fy1 = Math.min(y1 - 10, cy + halfH);
 		int pulse = Math.round((1.0F - t) * 78.0F);
 		int border = (Math.max(24, pulse) << 24) | 0x4CAEFF;
-		guiGraphics.renderOutline(fx0, fy0, Math.max(1, fx1 - fx0), Math.max(1, fy1 - fy0), border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, fx0, fy0, Math.max(1, fx1 - fx0), Math.max(1, fy1 - fy0), border);
 		if (pulse > 20) {
-			guiGraphics.renderOutline(fx0 - 2, fy0 - 2, Math.max(1, fx1 - fx0 + 4), Math.max(1, fy1 - fy0 + 4), (Math.min(52, pulse) << 24) | 0x4CAEFF);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, fx0 - 2, fy0 - 2, Math.max(1, fx1 - fx0 + 4), Math.max(1, fy1 - fy0 + 4), (Math.min(52, pulse) << 24) | 0x4CAEFF);
 		}
 	}
 
@@ -153,10 +153,10 @@ final class SettingsAnimationRenderer {
 			int inset = Math.round(5.0F + 8.0F * t);
 			int w = Math.max(1, x1 - x0 - inset * 2);
 			int h = Math.max(1, y1 - y0 - inset * 2);
-			guiGraphics.renderOutline(x0 + inset, y0 + inset, w, h, (flashAlpha << 24) | 0x9DCCFF);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x0 + inset, y0 + inset, w, h, (flashAlpha << 24) | 0x9DCCFF);
 			int innerAlpha = Math.max(0, flashAlpha - 28);
 			if (innerAlpha > 0) {
-				guiGraphics.renderOutline(x0 + inset + 4, y0 + inset + 4, Math.max(1, w - 8), Math.max(1, h - 8), (innerAlpha << 24) | 0x4CAEFF);
+				com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x0 + inset + 4, y0 + inset + 4, Math.max(1, w - 8), Math.max(1, h - 8), (innerAlpha << 24) | 0x4CAEFF);
 			}
 		}
 	}

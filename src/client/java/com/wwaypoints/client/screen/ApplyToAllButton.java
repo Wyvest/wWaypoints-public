@@ -6,16 +6,15 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
-final class ApplyToAllButton extends AbstractWidget {
+final class ApplyToAllButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private final Runnable onPress;
-	private final Identifier icon;
+	private final ResourceLocation icon;
 	private boolean pressedVisual;
 
-	ApplyToAllButton(int x, int y, int width, int height, Component message, Runnable onPress, Identifier icon) {
+	ApplyToAllButton(int x, int y, int width, int height, Component message, Runnable onPress, ResourceLocation icon) {
 		super(x, y, width, height, message != null ? message : Component.empty());
 		this.onPress = onPress;
 		this.icon = icon;
@@ -42,7 +41,7 @@ final class ApplyToAllButton extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int w = getWidth();
@@ -68,7 +67,7 @@ final class ApplyToAllButton extends AbstractWidget {
 			textColor = 0xFFFFFFFF;
 		}
 		graphics.fill(x, y, x + w, y + h, bg);
-		graphics.renderOutline(x, y, w, h, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, w, h, border);
 		graphics.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
 
 		Font font = Minecraft.getInstance().font;
@@ -85,7 +84,7 @@ final class ApplyToAllButton extends AbstractWidget {
 		int iconX = x + Math.max(7, (w - groupW) / 2);
 		int iconY = y + Math.max(0, (h - iconSize) / 2);
 		if (icon != null) {
-			graphics.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0f, 0.0f, iconSize, iconSize, iconSize, iconSize, textColor);
+			com.wwaypoints.client.compat.GuiCompat.blit(graphics, icon, iconX, iconY, 0.0f, 0.0f, iconSize, iconSize, iconSize, iconSize, textColor);
 		}
 		graphics.drawString(font, Component.literal(label), iconX + iconSize + gap, y + Math.max(0, (h - font.lineHeight) / 2) + 1, textColor, false);
 	}

@@ -102,9 +102,9 @@ final class LegacyWaypointLabelRenderer {
 			float labelContentScale = Mth.clamp(legacyGlobals != null ? legacyGlobals.labelContentScale : cfg.labelContentScale, 0.25f, 3.0f);
 			float distanceContentScale = Mth.clamp(legacyGlobals != null ? legacyGlobals.distanceContentScale : cfg.distanceContentScale, 0.25f, 3.0f);
 
-		g.pose().pushMatrix();
-		g.pose().scale(scale, scale);
-		g.pose().translate(screenX / scale, screenY / scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(scale, scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(screenX / scale, screenY / scale);
 
 		int baseBgRgb = cfg.colorLabels ? (wp.getColor() & 0xFFFFFF) : 0x000000;
 		int bgArgb = (bgA << 24) | baseBgRgb;
@@ -116,7 +116,7 @@ final class LegacyWaypointLabelRenderer {
 		String mainText = null;
 		String mainLetter = null;
 		ItemStack mainItem = null;
-		net.minecraft.resources.Identifier mainTex = null;
+		net.minecraft.resources.ResourceLocation mainTex = null;
 		int contentW;
 		int contentH;
 		float activeTextNormalization = TextInkMetrics.normalizeToHeight(UNIFIED_REF_PX, TextInkMetrics.referenceLineHeight(font));
@@ -178,19 +178,19 @@ final class LegacyWaypointLabelRenderer {
 		}
 
 		if (mainItem != null) {
-			g.pose().pushMatrix();
-			g.pose().scale(mainContentScale, mainContentScale);
+			com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(g).scale(mainContentScale, mainContentScale);
 			float a = Mth.clamp(alphaMul, 0.0f, 1.0f);
 			int iconA = Mth.clamp(Math.round(255.0f * a), 0, 255);
 			WaypointLabelGraphics.renderItemWithAlpha(g, mc, mainItem, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, iconA);
-			g.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 		} else if (mainTex != null) {
-			g.pose().pushMatrix();
-			g.pose().scale(mainContentScale, mainContentScale);
+			com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(g).scale(mainContentScale, mainContentScale);
 			int a = Mth.clamp(Math.round(255.0f * Mth.clamp(alphaMul, 0.0f, 1.0f)), 0, 255);
 			int argb = (a << 24) | 0xFFFFFF;
 			WaypointLabelGraphics.blitNearest(g, mc, mainTex, -BASE_ICON_PX / 2, -BASE_ICON_PX / 2, BASE_ICON_PX, BASE_ICON_PX, argb);
-			g.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 		} else if (mainText != null) {
 			WaypointLabelGraphics.drawCenteredStringScaled(g, font, mainText, 0, 0, textArgb, shadowArgb, mainContentScale);
 		} else if (mainLetter != null) {
@@ -216,13 +216,13 @@ final class LegacyWaypointLabelRenderer {
 				int distanceBgArgb = (distanceBgA << 24) | baseBgRgb;
 				g.fill(distX0, distY0, distX0 + distBoxW, distY0 + distBoxH, distanceBgArgb);
 			}
-			g.pose().pushMatrix();
-			g.pose().translate(0.0f, distCenterY);
+			com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(g).translate(0.0f, distCenterY);
 			WaypointLabelGraphics.drawCenteredStringScaled(g, font, distanceText, 0, 0, distanceTextArgb, distanceShadowArgb, effectiveDistanceScale);
-			g.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 		}
 
-		g.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 	}
 
 

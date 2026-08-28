@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
-final class HideWaypointCycleEditor extends AbstractWidget {
+final class HideWaypointCycleEditor extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private static final int BLOCK_H = 22;
 	private static final int BUTTON_W = 24;
 	private static final int GAP = 8;
@@ -60,9 +60,10 @@ final class HideWaypointCycleEditor extends AbstractWidget {
 		refreshLayout();
 	}
 
+	//? if >=1.20.2
 	@Override
 	public void setHeight(int height) {
-		super.setHeight(Math.max(54, height));
+		CompatWidget.setHeight(this, Math.max(54, height));
 		refreshLayout();
 	}
 
@@ -79,7 +80,7 @@ final class HideWaypointCycleEditor extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		this.cycle = currentCycle();
 		refreshLayout();
 		Font font = Minecraft.getInstance().font;
@@ -89,7 +90,7 @@ final class HideWaypointCycleEditor extends AbstractWidget {
 		int h = getHeight();
 
 		g.fill(x, y, x + w, y + h, 0x1A000000);
-		g.renderOutline(x, y, w, h, 0x24FFFFFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, 0x24FFFFFF);
 		renderBlocks(g, font, mouseX, mouseY);
 		renderHelp(g, font);
 		if (deleteMenuOpen) {
@@ -127,7 +128,7 @@ final class HideWaypointCycleEditor extends AbstractWidget {
 		boolean addHovered = addEnabled && mouseX >= addX && mouseX <= addX + BUTTON_W && mouseY >= addY && mouseY <= addY + BLOCK_H;
 		int addBg = addEnabled ? (addHovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG) : UiTheme.CONTROL_BG_DISABLED;
 		g.fill(addX, addY, addX + BUTTON_W, addY + BLOCK_H, addBg);
-		g.renderOutline(addX, addY, BUTTON_W, BLOCK_H, addHovered ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER_STRONG);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, addX, addY, BUTTON_W, BLOCK_H, addHovered ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER_STRONG);
 		g.drawCenteredString(font, Component.literal("+"), addX + BUTTON_W / 2, addY + 7, addEnabled ? 0xFFFFFFFF : UiTheme.TEXT_SUBTLE);
 	}
 
@@ -136,7 +137,7 @@ final class HideWaypointCycleEditor extends AbstractWidget {
 		int bg = floating ? 0xAA3A4A58 : (hovered ? UiTheme.CONTROL_BG_STRONG_HOVER : UiTheme.CONTROL_BG_STRONG);
 		int border = hovered || floating ? UiTheme.CONTROL_BORDER_STRONG_HOVER : UiTheme.CONTROL_BORDER_STRONG;
 		g.fill(x, y, x + w, y + BLOCK_H, bg);
-		g.renderOutline(x, y, w, BLOCK_H, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, BLOCK_H, border);
 		g.hLine(x + 1, x + w - 2, y + 1, 0x20FFFFFF);
 
 		if (editingIndex == index) {
@@ -187,7 +188,7 @@ final class HideWaypointCycleEditor extends AbstractWidget {
 		int bw = rect[2];
 		int bh = rect[3];
 		g.fill(bx, by, bx + bw, by + bh, 0xB0101010);
-		g.renderOutline(bx, by, bw, bh, 0xCC69B0FF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, bx, by, bw, bh, 0xCC69B0FF);
 		int textX = bx + Math.max(3, (bw - font.width(raw + suffix)) / 2);
 		int textY = by + Math.max(0, (bh - font.lineHeight) / 2);
 		int selStart = selectionStart();
@@ -218,7 +219,7 @@ final class HideWaypointCycleEditor extends AbstractWidget {
 		if (hovered) {
 			g.fill(deleteMenuX + 1, deleteMenuY + 1, deleteMenuX + MENU_W - 1, deleteMenuY + MENU_H - 1, 0x33FF6666);
 		}
-		g.renderOutline(deleteMenuX, deleteMenuY, MENU_W, MENU_H, 0x80FF7777);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, deleteMenuX, deleteMenuY, MENU_W, MENU_H, 0x80FF7777);
 		g.drawString(font, Component.literal("Delete"), deleteMenuX + 8, deleteMenuY + 6, 0xFFFFA0A0, false);
 	}
 
@@ -417,8 +418,8 @@ final class HideWaypointCycleEditor extends AbstractWidget {
 		dragTargetIndex = -1;
 		deleteMenuOpen = false;
 		Minecraft mc = Minecraft.getInstance();
-		if (mc != null && mc.screen != null) {
-			mc.screen.setFocused(this);
+		if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) != null) {
+			com.wwaypoints.client.compat.ClientScreenCompat.screen(mc).setFocused(this);
 		}
 		super.setFocused(true);
 	}
@@ -685,7 +686,7 @@ final class HideWaypointCycleEditor extends AbstractWidget {
 		int slotX = blockX[slot];
 		int slotW = blockW[Math.min(draggingIndex, blockW.length - 1)];
 		g.fill(slotX, blocksY, slotX + slotW, blocksY + BLOCK_H, 0x184C9AFF);
-		g.renderOutline(slotX, blocksY, slotW, BLOCK_H, 0x704C9AFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, slotX, blocksY, slotW, BLOCK_H, 0x704C9AFF);
 	}
 
 	private void renderArrowBetween(GuiGraphics g, Font font, int leftX, int leftW, int rightX) {

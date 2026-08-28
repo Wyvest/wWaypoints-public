@@ -1,0 +1,207 @@
+package com.wwaypoints.client;
+
+import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.label.compose.IconElement;
+import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.label.preset.BuiltInPresets;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.shapes.Shapes;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class WaypointSharingCodecTest {
+	@Test
+	void oneTimeShareImportsAnIndependentIdempotentCopy() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint original = sender.createWaypointWithId("sender-id", new BlockPos(12, 70, -4), "Village", 0x55AAFF,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		WaypointManager recipient = new WaypointManager();
+
+		Waypoint received = WaypointSharingCodec.importOneTime(recipient,
+			WaypointSharingCodec.snapshotWaypoint(sender, original), "00112233445566778899aabbccddeeff");
+
+		assertNotNull(received);
+		assertEquals("shared-once-00112233445566778899aabbccddeeff", received.getId());
+		assertEquals("Village", received.getName());
+		assertNotSame(original, received);
+		original.setName("Renamed locally");
+		assertEquals("Village", received.getName());
+		assertEquals(received, WaypointSharingCodec.importOneTime(recipient,
+			WaypointSharingCodec.snapshotWaypoint(sender, original), "00112233445566778899aabbccddeeff"));
+	}
+
+	@Test
+	void sharedFolderSnapshotReplacesThePreviousLocalRevision() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint member = sender.createWaypointWithId("member-id", new BlockPos(1, 64, 2), "Mine", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		Waypoint folder = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Shared Folder", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		sender.addMemberToFolder(folder, member);
+		WaypointManager recipient = new WaypointManager();
+
+		String localFolderId = WaypointSharingCodec.replaceSharedFolder(recipient, null,
+			WaypointSharingCodec.snapshotFolder(sender, folder.getId()));
+		assertEquals("folder-id", localFolderId);
+		assertEquals(List.of("member-id"), recipient.getFolderData("folder-id").getMemberIds());
+		Waypoint firstImportedMember = recipient.getById("member-id");
+
+		member.setName("Deep Mine");
+		WaypointSharingCodec.replaceSharedFolder(recipient, localFolderId,
+			WaypointSharingCodec.snapshotFolder(sender, folder.getId()));
+		assertEquals("Deep Mine", recipient.getById("member-id").getName());
+		assertSame(firstImportedMember, recipient.getById("member-id"));
+		assertEquals(2, recipient.getWaypoints().size());
+	}
+
+	@Test
+	void sharedFolderDoesNotSynchronizeLocalNavigationKeybinds() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint folder = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Shared Folder", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		folder.setFolderNavigationKeybind("key.keyboard.g");
+
+		var snapshot = WaypointSharingCodec.snapshotFolder(sender, folder.getId());
+		var item = snapshot.getAsJsonArray("items").get(0).getAsJsonObject();
+
+		assertEquals(false, item.has("properties") && item.getAsJsonObject("properties").has("folderKeybind"));
+	}
+
+	@Test
+	void sharedFolderSnapshotIsStableAfterImport() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint member = sender.createWaypointWithId("member-id", new BlockPos(1, 64, 2), "Base", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		Waypoint folder = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Shared Folder", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		sender.addMemberToFolder(folder, member);
+		WaypointManager recipient = new WaypointManager();
+
+		var original = WaypointSharingCodec.snapshotFolder(sender, folder.getId());
+		WaypointSharingCodec.replaceSharedFolder(recipient, null, original);
+		var roundTrip = WaypointSharingCodec.snapshotFolder(recipient, folder.getId());
+
+		assertEquals(original, roundTrip);
+		assertEquals(WaypointSharingCodec.hash(original), WaypointSharingCodec.hash(roundTrip));
+	}
+
+	@Test
+	void legacyInitialLabelIsMaterializedForTheRecipient() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint member = sender.createWaypointWithId("member-id", new BlockPos(1, 64, 2), "Base", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		member.clearSourcePresetId();
+		member.clearLabelComposition();
+		member.clearLabelGlobals();
+		member.setLabelType(Waypoint.LabelType.INITIAL);
+		Waypoint folder = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Shared Folder", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		sender.addMemberToFolder(folder, member);
+		WaypointManager recipient = new WaypointManager();
+
+		WaypointSharingCodec.replaceSharedFolder(recipient, null,
+			WaypointSharingCodec.snapshotFolder(sender, folder.getId()));
+
+		Waypoint imported = recipient.getById("member-id");
+		assertEquals(Waypoint.LabelType.STYLIST, imported.getLabelType());
+		assertNotNull(LabelPresetStore.effectiveComposition(imported, null));
+	}
+
+	@Test
+	void sharedAppearanceUpdatesEveryVisualFieldInPlace() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint member = sender.createWaypointWithId("member-id", new BlockPos(4, 70, 9), "Base", 0x44AAEE,
+			"minecraft:diamond_block", false, Waypoint.Type.NORMAL);
+		member.setOutlineOpacityPercentOverride(73);
+		member.setFillOpacityPercentOverride(24);
+		member.setIconScaleOverride(1.65F);
+		member.setBlockModelShape(BlockModelShape.fromVoxelShape(Shapes.box(0.0, 0.0, 0.0, 0.75, 1.0, 0.5)));
+		LabelComposition firstStyle = BuiltInPresets.compositionFor("builtin.icon");
+		firstStyle.icon.source = IconElement.Source.BLOCK;
+		firstStyle.icon.iconId = "minecraft:emerald_block";
+		member.setLabelComposition(firstStyle);
+		member.setLabelType(Waypoint.LabelType.STYLIST);
+		Waypoint folder = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Shared Folder", 0x44AAEE,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		sender.addMemberToFolder(folder, member);
+
+		WaypointManager recipient = new WaypointManager();
+		WaypointSharingCodec.replaceSharedFolder(recipient, null,
+			WaypointSharingCodec.snapshotFolder(sender, folder.getId()));
+		Waypoint received = recipient.getById("member-id");
+		assertEquals("minecraft:diamond_block", received.getIconId());
+		assertEquals("minecraft:emerald_block", received.getLabelComposition().icon.iconId);
+		assertEquals(73, received.getOutlineOpacityPercentOverride());
+		assertEquals(24, received.getFillOpacityPercentOverride());
+		assertEquals(1.65F, received.getIconScaleOverride());
+		assertTrue(member.getBlockModelShape().sameAs(received.getBlockModelShape()));
+
+		member.setIconId("minecraft:gold_block");
+		LabelComposition nextStyle = BuiltInPresets.compositionFor("builtin.icon");
+		nextStyle.icon.source = IconElement.Source.BLOCK;
+		nextStyle.icon.iconId = "minecraft:redstone_block";
+		member.setLabelComposition(nextStyle);
+		member.setOutlineOpacityPercentOverride(41);
+		WaypointSharingCodec.replaceSharedFolder(recipient, folder.getId(),
+			WaypointSharingCodec.snapshotFolder(sender, folder.getId()));
+
+		assertSame(received, recipient.getById("member-id"));
+		assertEquals("minecraft:gold_block", received.getIconId());
+		assertEquals("minecraft:redstone_block", received.getLabelComposition().icon.iconId);
+		assertEquals(41, received.getOutlineOpacityPercentOverride());
+	}
+
+	@Test
+	void recipientDefaultsPolicyKeepsLocalPresetAndIconWhileSyncingOtherChanges() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint member = sender.createWaypointWithId("member-id", new BlockPos(2, 65, 8), "Base", 0x55BB88,
+			"minecraft:diamond_block", false, Waypoint.Type.NORMAL);
+		member.setLabelComposition(BuiltInPresets.compositionFor("builtin.text"));
+		member.setLabelType(Waypoint.LabelType.STYLIST);
+		Waypoint folder = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Shared Folder", 0x55BB88,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		sender.addMemberToFolder(folder, member);
+
+		var firstPayload = WaypointSharingCodec.snapshotFolder(sender, folder.getId(),
+			WaypointSharingCodec.AppearancePolicy.RECIPIENT_DEFAULTS);
+		var memberJson = firstPayload.getAsJsonArray("items").asList().stream()
+			.map(element -> element.getAsJsonObject())
+			.filter(item -> "member-id".equals(item.get("id").getAsString()))
+			.findFirst().orElseThrow();
+		assertFalse(memberJson.has("icon"));
+		assertFalse(memberJson.has("label"));
+		assertEquals(WaypointSharingCodec.AppearancePolicy.RECIPIENT_DEFAULTS,
+			WaypointSharingCodec.appearancePolicy(firstPayload));
+
+		WaypointManager recipient = new WaypointManager();
+		WaypointSharingCodec.replaceSharedFolder(recipient, null, firstPayload);
+		Waypoint received = recipient.getById("member-id");
+		received.setIconId("minecraft:copper_block");
+		LabelComposition localStyle = BuiltInPresets.compositionFor("builtin.icon");
+		localStyle.icon.source = IconElement.Source.BLOCK;
+		localStyle.icon.iconId = "minecraft:lapis_block";
+		received.setLabelComposition(localStyle);
+		received.setLabelType(Waypoint.LabelType.STYLIST);
+
+		member.setName("Renamed Base");
+		member.setIconId("minecraft:gold_block");
+		LabelComposition senderStyle = BuiltInPresets.compositionFor("builtin.icon");
+		senderStyle.icon.source = IconElement.Source.BLOCK;
+		senderStyle.icon.iconId = "minecraft:redstone_block";
+		member.setLabelComposition(senderStyle);
+		WaypointSharingCodec.replaceSharedFolder(recipient, folder.getId(),
+			WaypointSharingCodec.snapshotFolder(sender, folder.getId(), WaypointSharingCodec.AppearancePolicy.RECIPIENT_DEFAULTS));
+
+		assertEquals("Renamed Base", received.getName());
+		assertEquals("minecraft:copper_block", received.getIconId());
+		assertEquals("minecraft:lapis_block", received.getLabelComposition().icon.iconId);
+	}
+}

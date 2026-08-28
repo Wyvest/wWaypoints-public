@@ -14,7 +14,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.function.IntConsumer;
 
-public final class HsvColorPickerScreen extends Screen {
+public final class HsvColorPickerScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private final Screen parent;
 	private final IntConsumer onPicked;
 
@@ -95,7 +95,7 @@ public final class HsvColorPickerScreen extends Screen {
 		int swatchSize = 16;
 		hexBox = new EditBox(this.font, baseX + swatchSize + 6, rowY, Math.max(60, pickerW - swatchSize - 6), btnH, Component.literal("Hex"));
 		hexBox.setMaxLength(64);
-		hexBox.setFilter(HexColorText::isValidEdit);
+		com.wwaypoints.client.compat.EditBoxCompat.setFilter(hexBox, HexColorText::isValidEdit);
 		hexBox.setValue(HexColorText.format(rgb));
 		hexBox.setHint(Component.literal("#RRGGBB"));
 		hexBox.setResponder(v -> {
@@ -167,7 +167,7 @@ public final class HsvColorPickerScreen extends Screen {
 		renderPreview(guiGraphics);
 
 		super.render(guiGraphics, mx, my, delta);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	private void renderPreview(GuiGraphics guiGraphics) {
@@ -175,7 +175,7 @@ public final class HsvColorPickerScreen extends Screen {
 		int y = squareY + squareSize + 10;
 		int sw = 16;
 		guiGraphics.fill(x, y, x + sw, y + sw, 0xFF000000 | (rgb & 0xFFFFFF));
-		guiGraphics.renderOutline(x, y, sw, sw, 0x90FFFFFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, sw, sw, 0x90FFFFFF);
 	}
 
 	private void renderPicker(GuiGraphics guiGraphics, int mouseX, int mouseY) {

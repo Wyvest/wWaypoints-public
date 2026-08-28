@@ -1,4 +1,5 @@
-package com.wwaypoints.client.mixin;
+//? if >=1.21.11 {
+/*package com.wwaypoints.client.mixin;
 
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
@@ -35,9 +36,12 @@ public interface RenderSetupAccessor {
 	@Accessor("sortOnUpload")
 	boolean wwaypoints$isSortOnUpload();
 
+	//? if <26.2 {
 	@Accessor("bufferSize")
 	int wwaypoints$getBufferSize();
+	//?}
 
 	@Accessor("layeringTransform")
 	LayeringTransform wwaypoints$getLayeringTransform();
 }
+*///?}

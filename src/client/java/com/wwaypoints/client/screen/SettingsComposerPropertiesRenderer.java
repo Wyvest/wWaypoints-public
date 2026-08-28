@@ -8,9 +8,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 final class SettingsComposerPropertiesRenderer {
 	private SettingsComposerPropertiesRenderer() {
@@ -22,7 +21,7 @@ final class SettingsComposerPropertiesRenderer {
 		int x1 = x + w + 6;
 		int y1 = y + h;
 		g.fill(x0, y0, x1, y1, 536870912);
-		g.renderOutline(x0, y0, x1 - x0, y1 - y0, 822083583);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x0, y0, x1 - x0, y1 - y0, 822083583);
 		if (title != null && !title.isEmpty()) {
 			g.drawString(font, Component.literal(title), x + 2, y0 + 5, -2039584, false);
 		}
@@ -32,7 +31,7 @@ final class SettingsComposerPropertiesRenderer {
 		GuiGraphics g,
 		Font font,
 		String title,
-		Identifier icon,
+		ResourceLocation icon,
 		int panelX,
 		int panelW,
 		int titleY,
@@ -53,7 +52,7 @@ final class SettingsComposerPropertiesRenderer {
 		int iconX = sectionX + 14;
 		int iconY = sectionY + (headerH - 16) / 2;
 		if (icon != null) {
-			g.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+			com.wwaypoints.client.compat.GuiCompat.blit(g, icon, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
 		}
 		int titleX = icon != null ? iconX + 26 : sectionX + 14;
 		int drawTitleY = sectionY + (headerH - 9) / 2 + 1;
@@ -118,7 +117,7 @@ final class SettingsComposerPropertiesRenderer {
 				continue;
 			}
 			g.enableScissor(panelX, clipTop, panelRight, clipBottom);
-			renderable.render(g, mouseX, mouseY, delta);
+			com.wwaypoints.client.compat.GuiCompat.render(renderable, g, mouseX, mouseY, delta);
 			g.disableScissor();
 		}
 	}

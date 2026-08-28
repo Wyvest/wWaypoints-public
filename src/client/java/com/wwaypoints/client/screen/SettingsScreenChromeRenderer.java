@@ -76,7 +76,7 @@ final class SettingsScreenChromeRenderer {
 		int tooltipMouseY
 	) {
 		if (floatingTooltip != null && !floatingTooltip.isEmpty()) {
-			guiGraphics.setComponentTooltipForNextFrame(font, floatingTooltip, tooltipMouseX, tooltipMouseY);
+			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, font, floatingTooltip, tooltipMouseX, tooltipMouseY);
 		} else {
 			tooltips.renderRegistered(guiGraphics, font, hoverMouseX, hoverMouseY, tooltipMouseX, tooltipMouseY);
 		}
@@ -143,13 +143,13 @@ final class SettingsScreenChromeRenderer {
 		int y0 = panelTop - 6;
 		int y1 = panelBottom;
 		guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
-		guiGraphics.renderOutline(panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
 		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
 		guiGraphics.drawCenteredString(font, Component.literal("Label Editor"), panelLeft + panelWidth / 2, panelTop + 2, -1381654);
 
 		for (GuiEventListener child : children) {
 			if (!(child instanceof AbstractWidget w && contentBaseY.containsKey(w)) && child instanceof Renderable r) {
-				r.render(guiGraphics, mouseX, mouseY, delta);
+				com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mouseX, mouseY, delta);
 			}
 		}
 
@@ -164,7 +164,7 @@ final class SettingsScreenChromeRenderer {
 		renderRowTexts.run();
 		for (GuiEventListener child : children) {
 			if (child instanceof AbstractWidget w && contentBaseY.containsKey(w) && child instanceof Renderable r) {
-				r.render(guiGraphics, mouseX, mouseY, delta);
+				com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mouseX, mouseY, delta);
 			}
 		}
 		guiGraphics.disableScissor();

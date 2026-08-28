@@ -10,7 +10,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
-public final class IconPickerScreen extends Screen {
+public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static final int PANEL_W = 620;
 	private static final int PANEL_H = 420;
 	private static final int CELL = 25;
@@ -212,7 +212,7 @@ public final class IconPickerScreen extends Screen {
 			if (item == null || item == Items.AIR) {
 				continue;
 			}
-			Identifier id = BuiltInRegistries.ITEM.getKey(item);
+			ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
 			if (id == null) {
 				continue;
 			}
@@ -310,7 +310,15 @@ public final class IconPickerScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (contextMenuOpen) {
@@ -332,7 +340,11 @@ public final class IconPickerScreen extends Screen {
 			scrollRow = UiListViewport.scrollRowByWheel(scrollRow, deltaY, rowsTotal(), visibleRows);
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mx, my, deltaY);
+		*///?}
 	}
 
 	@Override
@@ -599,11 +611,11 @@ public final class IconPickerScreen extends Screen {
 			(g, entry, x, y, cellSize) -> {
 				int itemSize = Math.max(8, cellSize - 4);
 				float itemScale = itemSize / 16.0F;
-				g.pose().pushMatrix();
-				g.pose().translate(x + (cellSize - itemSize) / 2.0F, y + (cellSize - itemSize) / 2.0F);
-				g.pose().scale(itemScale, itemScale);
+				com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+				com.wwaypoints.client.compat.GuiCompat.pose(g).translate(x + (cellSize - itemSize) / 2.0F, y + (cellSize - itemSize) / 2.0F);
+				com.wwaypoints.client.compat.GuiCompat.pose(g).scale(itemScale, itemScale);
 				g.renderItem(stackForEntry(entry), 0, 0);
-				g.pose().popMatrix();
+				com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 			}
 		);
 
@@ -616,7 +628,7 @@ public final class IconPickerScreen extends Screen {
 			if (e != null) {
 				boolean pinned = pinnedSet.contains(e.id);
 				String hint = pinned ? " (Pinned)" : "";
-				guiGraphics.setTooltipForNextFrame(Component.literal(labelForEntry(e) + hint), mouseX, mouseY);
+				com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal(labelForEntry(e) + hint), mouseX, mouseY);
 			}
 		}
 
@@ -626,7 +638,7 @@ public final class IconPickerScreen extends Screen {
 		if (zoomMenuOpen) {
 			renderZoomMenu(guiGraphics, mx, my);
 		}
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	private ItemStack stackForEntry(Entry entry) {
@@ -651,7 +663,7 @@ public final class IconPickerScreen extends Screen {
 		int y0 = zoomButtonRect[1] + zoomButtonRect[3] + 2;
 		int h = rowH * ZOOM_PRESETS.length;
 		g.fill(x0, y0, x0 + w, y0 + h, 0xE8101010);
-		g.renderOutline(x0, y0, w, h, 0xFF4C9AFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x0, y0, w, h, 0xFF4C9AFF);
 		for (int i = 0; i < ZOOM_PRESETS.length; i++) {
 			int rowY = y0 + i * rowH;
 			boolean rowHover = mx >= x0 && mx <= x0 + w && my >= rowY && my < rowY + rowH;
@@ -665,7 +677,7 @@ public final class IconPickerScreen extends Screen {
 	}
 
 	private void renderContextMenu(GuiGraphics g, int mouseX, int mouseY) {
-		g.pose().pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
 		int w = contextMenuWidth();
 		int h = contextMenuHeight();
 		int x0 = contextMenuLeft(w);
@@ -677,10 +689,10 @@ public final class IconPickerScreen extends Screen {
 		g.fill(x0, y0, x0 + w, y0 + 1, 0xFF4C9AFF);
 		g.fill(x0, y0 + h - 1, x0 + w, y0 + h, 0xFF4C9AFF);
 		if (hovered) {
-			g.renderOutline(x0, y0, w, h, 0xFF4C9AFF);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x0, y0, w, h, 0xFF4C9AFF);
 		}
 		g.drawString(this.font, Component.literal(label), x0 + 7, y0 + Math.max(2, (h - 8) / 2), 0xFFE6E6E6, false);
-		g.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 	}
 
 	@Override

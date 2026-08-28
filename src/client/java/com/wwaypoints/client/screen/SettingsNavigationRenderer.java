@@ -2,9 +2,8 @@ package com.wwaypoints.client.screen;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -101,7 +100,7 @@ final class SettingsNavigationRenderer {
 		int mouseX,
 		int mouseY,
 		java.util.function.Function<SettingsSidebarRow, String> labelFor,
-		java.util.function.Function<SettingsSidebarRow, Identifier> iconFor
+		java.util.function.Function<SettingsSidebarRow, ResourceLocation> iconFor
 	) {
 		boolean pressingSidebar = pillPressGroup == SettingsPillGroup.SIDEBAR;
 		for (SettingsSidebarRow row : rows) {
@@ -120,12 +119,12 @@ final class SettingsNavigationRenderer {
 			}
 			String label = labelFor.apply(row);
 			int color = UiRenderUtil.argbLerp(-4208688, -1381654, tOverlap);
-			Identifier navIcon = iconFor.apply(row);
+			ResourceLocation navIcon = iconFor.apply(row);
 			int labelX = row.x + 12;
 			if (navIcon != null) {
 				int iconY = row.y + (row.h - 16) / 2;
 				int iconTint = UiRenderUtil.argbLerp(0xFF8A93A0, -11756801, tOverlap);
-				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, navIcon, labelX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, iconTint);
+				com.wwaypoints.client.compat.GuiCompat.blit(guiGraphics, navIcon, labelX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, iconTint);
 				labelX += 22;
 			}
 			guiGraphics.drawString(font, Component.literal(label), labelX, row.y + (row.h - 8) / 2, color, false);

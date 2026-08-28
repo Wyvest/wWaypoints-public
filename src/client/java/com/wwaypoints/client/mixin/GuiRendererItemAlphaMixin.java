@@ -1,4 +1,5 @@
-package com.wwaypoints.client.mixin;
+//? if >=1.21.6 {
+/*package com.wwaypoints.client.mixin;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.wwaypoints.client.WaypointIconAlphaRegistry;
@@ -44,3 +45,4 @@ public class GuiRendererItemAlphaMixin {
 		}
 	}
 }
+*///?}

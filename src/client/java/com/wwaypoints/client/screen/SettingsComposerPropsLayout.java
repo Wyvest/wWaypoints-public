@@ -56,7 +56,7 @@ final class SettingsComposerPropsLayout {
 		control.setX(controlX);
 		control.setY(controlY);
 		control.setWidth(controlW);
-		control.setHeight(numericSlider ? sliderH : (squareToggle || squareButton ? controlW : rowH));
+		CompatWidget.setHeight(control, numericSlider ? sliderH : (squareToggle || squareButton ? controlW : rowH));
 		prepareCompactEditBox(control);
 		addWidget.accept(control);
 		registerScrollWidget.accept(control);
@@ -83,8 +83,8 @@ final class SettingsComposerPropsLayout {
 		int x = panelX + 8;
 		int w = Math.max(1, panelW - 16);
 		int h = 9;
-		AbstractWidget divider = new AbstractWidget(x, y, w, h, Component.empty()) {
-			protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		AbstractWidget divider = new com.wwaypoints.client.compat.CompatAbstractWidget(x, y, w, h, Component.empty()) {
+			public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 				int yy = this.getY() + this.getHeight() / 2;
 				g.fill(this.getX(), yy, this.getX() + this.getWidth(), yy + 1, 0x30FFFFFF);
 			}

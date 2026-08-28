@@ -118,6 +118,7 @@ final class WaypointListDetailsRenderCoordinator {
 
 	static void renderDetailsScrollWidgets(WaypointListScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		WaypointDetailsScrollRenderer.render(
+			screen,
 			guiGraphics,
 			screen.detailsScrollState,
 			screen.detailsScrollLeft,

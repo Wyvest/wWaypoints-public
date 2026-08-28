@@ -15,7 +15,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 @Environment(EnvType.CLIENT)
-final class RangedFloatSlider extends AbstractSliderButton {
+final class RangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton {
    private final Supplier<Float> getter;
    final Consumer<Float> setter;
    final float min;
@@ -208,8 +208,8 @@ final class RangedFloatSlider extends AbstractSliderButton {
       this.inlineCaret = this.inlineText.length();
       this.inlineSelectionAll = true;
       Minecraft mc = Minecraft.getInstance();
-      if (mc != null && mc.screen != null) {
-         mc.screen.setFocused(this);
+      if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) != null) {
+         com.wwaypoints.client.compat.ClientScreenCompat.screen(mc).setFocused(this);
       }
       this.setFocused(true);
    }

@@ -23,7 +23,11 @@ final class SettingsScrollHandler {
 		if (UiDropdown.handleGlobalScroll(mx, my, deltaY)) {
 			return true;
 		} else if (screen.embeddedPresetLibraryHit(mx, my)) {
+			//? if >=1.20.2 {
 			return screen.embeddedPresetLibrary.mouseScrolled(mx, my, deltaX, deltaY);
+			//?} else {
+			/*return screen.embeddedPresetLibrary.mouseScrolled(mx, my, deltaY);
+			*///?}
 		} else if (!screen.isSearchActive()
 			&& screen.page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
 			&& UiInputUtil.isCtrlDown()

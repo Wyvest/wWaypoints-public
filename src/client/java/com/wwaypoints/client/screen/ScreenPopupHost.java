@@ -8,7 +8,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-public final class ScreenPopupHost extends Screen {
+public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatScreen {
 	private static final long OPEN_ANIM_MS = 130L;
 	private static boolean renderingHostedPopup;
 	private static Screen openingOver;
@@ -32,7 +32,7 @@ public final class ScreenPopupHost extends Screen {
 			minecraft.setScreen(popup);
 			return;
 		}
-		Screen visualParent = minecraft.screen instanceof ScreenPopupHost host && host.popup == parent ? host : parent;
+		Screen visualParent = com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof ScreenPopupHost host && host.popup == parent ? host : parent;
 		openingOver = parent;
 		try {
 			minecraft.setScreen(new ScreenPopupHost(visualParent, popup));
@@ -46,7 +46,7 @@ public final class ScreenPopupHost extends Screen {
 		if (minecraft == null) {
 			return;
 		}
-		if (minecraft.screen instanceof ScreenPopupHost host
+		if (com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof ScreenPopupHost host
 			&& host.parent instanceof ScreenPopupHost parentHost
 			&& parentHost.popup == target) {
 			minecraft.setScreen(parentHost);
@@ -58,7 +58,7 @@ public final class ScreenPopupHost extends Screen {
 	/** Closes the active hosted popup and restores its visual parent. */
 	public static boolean closeCurrent() {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || !(minecraft.screen instanceof ScreenPopupHost host)) {
+		if (minecraft == null || !(com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) instanceof ScreenPopupHost host)) {
 			return false;
 		}
 		minecraft.setScreen(host.parent);
@@ -83,7 +83,10 @@ public final class ScreenPopupHost extends Screen {
 	@Override
 	protected void init() {
 		if (popup != null && minecraft != null) {
-			popup.init(width, height);
+			//? if >=1.21.11 {
+			/*popup.resize(width, height);
+			*///?} else
+			popup.resize(minecraft, width, height);
 		}
 	}
 
@@ -97,7 +100,7 @@ public final class ScreenPopupHost extends Screen {
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		if (parent != null) {
-			parent.render(graphics, -99999, -99999, delta);
+			com.wwaypoints.client.compat.GuiCompat.renderScreen(parent, graphics, -99999, -99999, delta);
 		}
 		if (popup == null) {
 			return;
@@ -106,11 +109,11 @@ public final class ScreenPopupHost extends Screen {
 		boolean pushed = pushOpenPose(graphics);
 		renderingHostedPopup = true;
 		try {
-			popup.render(graphics, mouseX, mouseY, delta);
+			com.wwaypoints.client.compat.GuiCompat.renderScreen(popup, graphics, mouseX, mouseY, delta);
 		} finally {
 			renderingHostedPopup = false;
 			if (pushed) {
-				graphics.pose().popMatrix();
+				com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 			}
 		}
 	}
@@ -124,46 +127,58 @@ public final class ScreenPopupHost extends Screen {
 		float scale = 0.965F + 0.035F * e;
 		float cx = width / 2.0F;
 		float cy = height / 2.0F;
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(cx, cy);
-		graphics.pose().scale(scale, scale);
-		graphics.pose().translate(-cx, -cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(cx, cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(scale, scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(-cx, -cy);
 		return true;
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		return popup != null && popup.keyPressed(event);
+		return com.wwaypoints.client.compat.InputCompat.keyPressed(popup, event);
 	}
 
 	@Override
 	public boolean keyReleased(KeyEvent event) {
-		return popup != null && popup.keyReleased(event);
+		return com.wwaypoints.client.compat.InputCompat.keyReleased(popup, event);
 	}
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
-		return popup != null && popup.charTyped(event);
+		return com.wwaypoints.client.compat.InputCompat.charTyped(popup, event);
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		return popup != null && popup.mouseClicked(event, doubleClick);
+		return com.wwaypoints.client.compat.InputCompat.mouseClicked(popup, event, doubleClick);
 	}
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		return popup != null && popup.mouseReleased(event);
+		return com.wwaypoints.client.compat.InputCompat.mouseReleased(popup, event);
 	}
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-		return popup != null && popup.mouseDragged(event, dragX, dragY);
+		return com.wwaypoints.client.compat.InputCompat.mouseDragged(popup, event, dragX, dragY);
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
+		//? if >=1.20.2 {
 		return popup != null && popup.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+		//?} else {
+		/*return popup != null && popup.mouseScrolled(mouseX, mouseY, deltaY);
+		*///?}
 	}
 
 	@Override

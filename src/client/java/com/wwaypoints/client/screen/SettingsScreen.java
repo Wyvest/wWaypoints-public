@@ -29,7 +29,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -93,17 +93,17 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    int contentTop;
    int contentBottom;
    float screenScale = 1.0F;
-   static final Identifier EXPAND_ICON_WINDOWED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_windowed.png");
-   static final Identifier EXPAND_ICON_MAXIMIZED = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/expand_maximized.png");
-   static final Identifier CLOSE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/close.png");
-   static final Identifier LAYER_TEXT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_text.png");
-   static final Identifier LAYER_DISTANCE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_distance.png");
-   static final Identifier LAYER_PINPOINT_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_icon.png");
-   static final Identifier LAYER_SHAPE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/layer_shape.png");
-   static final Identifier LAYER_BLOCK_RENDER_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/block_render.png");
-   static final Identifier APPLY_TO_ALL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/apply_to_all.png");
-   static final Identifier ROTATE_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/rotate.png");
-   static final Identifier NAV_GLOBAL_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_global.png");
+   static final ResourceLocation EXPAND_ICON_WINDOWED = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/expand_windowed.png");
+   static final ResourceLocation EXPAND_ICON_MAXIMIZED = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/expand_maximized.png");
+   static final ResourceLocation CLOSE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/close.png");
+   static final ResourceLocation LAYER_TEXT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/layer_text.png");
+   static final ResourceLocation LAYER_DISTANCE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/layer_distance.png");
+   static final ResourceLocation LAYER_PINPOINT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/layer_icon.png");
+   static final ResourceLocation LAYER_SHAPE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/layer_shape.png");
+   static final ResourceLocation LAYER_BLOCK_RENDER_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/block_render.png");
+   static final ResourceLocation APPLY_TO_ALL_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/apply_to_all.png");
+   static final ResourceLocation ROTATE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/rotate.png");
+   static final ResourceLocation NAV_GLOBAL_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_global.png");
    static boolean windowedMode = true;
    private static final long MODE_ANIM_DURATION_MS = 200L;
    static final long SCALE_ANIM_DURATION_MS = 240L;
@@ -325,7 +325,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    int composerPropsPanelW;
    int composerPropsPanelH;
    String composerPropsTitle = "";
-   Identifier composerPropsTitleIcon;
+   ResourceLocation composerPropsTitleIcon;
    int composerPropsTitleX;
    int composerPropsTitleY;
    int composerPropsTitleW;
@@ -469,6 +469,14 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       SettingsScreenRenderCoordinator.render(this, guiGraphics, mouseX, mouseY, delta);
    }
 
+   int scFloor(int value) {
+      return SettingsContentLayout.scFloor(value);
+   }
+
+   int scCeil(int value) {
+      return SettingsContentLayout.scCeil(value);
+   }
+
    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
       if (this.factoryResetPopup.isOpen()) return this.factoryResetPopup.mouseClicked(this, event);
       if (SettingsScaleAnimation.inputBlocked(this)) return true;
@@ -486,9 +494,22 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       return SettingsComposerMouseController.mouseDragged(this, event, dragX, dragY, super::mouseDragged);
    }
 
-   public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+   public boolean mouseScrolled(
+      double mouseX,
+      double mouseY,
+      //? if >=1.20.2
+      double deltaX,
+      double deltaY
+   ) {
+      //? if <1.20.2
+      //double deltaX = 0.0;
       if (this.factoryResetPopup.mouseScrolled()) return true;
+      //? if >=1.20.2 {
       return SettingsScrollHandler.mouseScrolled(this, mouseX, mouseY, deltaX, deltaY, super::mouseScrolled);
+      //?} else {
+      /*return SettingsScrollHandler.mouseScrolled(this, mouseX, mouseY, deltaX, deltaY,
+         (x, y, dx, dy) -> super.mouseScrolled(x, y, dy));
+      *///?}
    }
 
    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
@@ -871,6 +892,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    static enum Page {
       GENERAL("General"),
       KEYBINDS("Keybinds"),
+      SHARING("Sharing"),
       WAYPOINTS_LABEL_STYLIST("Waypoint Presets"),
       WAYPOINTS("Defaults"),
       DEFAULTS("Defaults"),

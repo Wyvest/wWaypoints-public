@@ -61,7 +61,7 @@ final class UiTooltips {
       for (Map.Entry<AbstractWidget, List<Component>> entry : this.tooltips.entrySet()) {
          AbstractWidget widget = entry.getKey();
          if (widget != null && widget.visible && widget.isMouseOver(hoverMouseX, hoverMouseY)) {
-            guiGraphics.setComponentTooltipForNextFrame(font, entry.getValue(), tooltipMouseX, tooltipMouseY);
+            com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, font, entry.getValue(), tooltipMouseX, tooltipMouseY);
             return;
          }
       }
@@ -78,7 +78,7 @@ final class UiTooltips {
          if (lines != null && UiSliderTooltip.isSliderWidget(widget)) {
             lines = UiSliderTooltip.withHint(lines);
          }
-         guiGraphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+         com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, font, lines, mouseX, mouseY);
          return;
       }
 

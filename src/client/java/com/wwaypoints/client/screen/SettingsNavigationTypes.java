@@ -2,7 +2,7 @@ package com.wwaypoints.client.screen;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
 final class SettingsSidebarEntry {
@@ -57,7 +57,7 @@ final class SettingsSidebarRow {
 		return extension != null ? extension.label() : SettingsNavigationModel.sidebarLabelFor(page);
 	}
 
-	Identifier icon() {
+	ResourceLocation icon() {
 		return extension != null ? extension.icon() : SettingsNavigationModel.sidebarIconFor(page);
 	}
 }

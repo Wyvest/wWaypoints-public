@@ -2,13 +2,13 @@ package com.wwaypoints.client.screen;
 
 import java.util.function.Supplier;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 final class SettingsTopControlsFactory {
 	private SettingsTopControlsFactory() {
 	}
 
-	static UiTextureButton detachedCloseButton(int frameRight, int frameTop, Supplier<Identifier> closeIcon, Runnable onClose) {
+	static UiTextureButton detachedCloseButton(int frameRight, int frameTop, Supplier<ResourceLocation> closeIcon, Runnable onClose) {
 		int closeSize = 14;
 		return new UiTextureButton(
 			frameRight - closeSize - 6,
@@ -28,9 +28,9 @@ final class SettingsTopControlsFactory {
 		int frameTop,
 		boolean windowedMode,
 		SettingsScreen.Page page,
-		Supplier<Identifier> closeIcon,
-		Supplier<Identifier> expandIcon,
-		Supplier<Identifier> resetIcon,
+		Supplier<ResourceLocation> closeIcon,
+		Supplier<ResourceLocation> expandIcon,
+		Supplier<ResourceLocation> resetIcon,
 		Runnable onClose,
 		Runnable onToggleWindowed,
 		Runnable onResetPage
@@ -58,7 +58,7 @@ final class SettingsTopControlsFactory {
 			Component.literal("Reset page to defaults"),
 			resetIcon, 10, topBtnPad, onResetPage
 		);
-		if (page == null || page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST) {
+		if (page == null || page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || page == SettingsScreen.Page.SHARING) {
 			resetPageBtn.active = false;
 		}
 		String expandTip = windowedMode ? "Expand to fullscreen" : "Shrink to window";
@@ -66,6 +66,8 @@ final class SettingsTopControlsFactory {
 			? "External settings pages handle their own reset actions."
 			: page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST
 			? "Use the local reset buttons in Waypoint Presets."
+			: page == SettingsScreen.Page.SHARING
+			? "Patreon account state is managed by the backend."
 			: "Reset current page settings to defaults";
 		return new TopButtons(closeBtn, expandBtn, resetPageBtn, "Close settings", expandTip, resetTip);
 	}

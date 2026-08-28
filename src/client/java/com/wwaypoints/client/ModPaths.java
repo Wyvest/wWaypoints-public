@@ -1,7 +1,7 @@
 package com.wwaypoints.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -126,7 +126,11 @@ public final class ModPaths {
 	public static void openCustomIconsInExplorer() {
 		Path dir = ensureCustomIconsDir();
 		try {
-			Util.getPlatform().openPath(dir);
+			//? if >=1.21 {
+			/*Util.getPlatform().openPath(dir);
+			*///?} else {
+			Util.getPlatform().openUri(dir.toUri());
+			//?}
 		} catch (Throwable t) {
 			LOGGER.warn("Failed to open Custom Icons folder {}", dir, t);
 		}

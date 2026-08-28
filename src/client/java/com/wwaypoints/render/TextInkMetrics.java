@@ -1,7 +1,7 @@
 package com.wwaypoints.render;
 
 import com.mojang.blaze3d.font.GlyphProvider;
-import com.mojang.blaze3d.font.UnbakedGlyph;
+import com.mojang.blaze3d.font.GlyphInfo;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.wwaypoints.client.mixin.BitmapProviderGlyphAccessor;
 import com.wwaypoints.client.mixin.FontManagerAccessor;
@@ -83,7 +83,7 @@ final class TextInkMetrics {
 
 		for (int offset = 0; offset < text.length();) {
 			int codepoint = text.codePointAt(offset);
-			UnbakedGlyph glyph = selectedGlyph(providers, codepoint);
+			GlyphInfo glyph = selectedGlyph(providers, codepoint);
 			if (glyph == null) {
 				return null;
 			}
@@ -101,7 +101,7 @@ final class TextInkMetrics {
 			} else if (!(glyph instanceof EmptyGlyph)) {
 				return null;
 			}
-			penX += glyph.info().getAdvance();
+			penX += glyph.getAdvance();
 			offset += Character.charCount(codepoint);
 		}
 
@@ -116,7 +116,8 @@ final class TextInkMetrics {
 	}
 
 	private static TextInkBounds measurePreparedTextBounds(Font font, String text, boolean includeShadow) {
-		ScreenRectangle rawBounds;
+		//? if >=1.21.6 {
+		/*ScreenRectangle rawBounds;
 		try {
 			Font.PreparedText prepared = font.prepareText(text, 0.0F, 0.0F, 0xFFFFFFFF, false, 0);
 			rawBounds = prepared != null ? prepared.bounds() : null;
@@ -129,6 +130,8 @@ final class TextInkMetrics {
 		int right = rawBounds.right() + (includeShadow ? 1 : 0);
 		int bottom = rawBounds.bottom() + (includeShadow ? 1 : 0);
 		return new TextInkBounds(rawBounds.left(), rawBounds.top(), right, bottom);
+		*///?} else
+		return fallbackTextInkBounds(font.width(text), font.lineHeight, includeShadow);
 	}
 
 	private static BitmapInkBounds bitmapInkBounds(BitmapProviderGlyphAccessor glyph) {
@@ -138,9 +141,16 @@ final class TextInkMetrics {
 			return cached;
 		}
 
-		NativeImage image = glyph.wwaypoints$getImage();
 		int width = Math.max(0, glyph.wwaypoints$getWidth());
 		int height = Math.max(0, glyph.wwaypoints$getHeight());
+		//? if >=26.2 {
+		/*BitmapInkBounds measured = width > 0 && height > 0
+			? new BitmapInkBounds(0, 0, width, height, true)
+			: BitmapInkBounds.INVISIBLE;
+		BITMAP_GLYPH_CACHE.put(cacheKey, measured);
+		return measured;
+		*///?} else {
+		NativeImage image = glyph.wwaypoints$getImage();
 		int originX = glyph.wwaypoints$getOffsetX();
 		int originY = glyph.wwaypoints$getOffsetY();
 		int left = width;
@@ -168,12 +178,13 @@ final class TextInkMetrics {
 			: BitmapInkBounds.INVISIBLE;
 		BITMAP_GLYPH_CACHE.put(cacheKey, measured);
 		return measured;
+		//?}
 	}
 
-	private static UnbakedGlyph selectedGlyph(List<GlyphProvider> providers, int codepoint) {
+	private static GlyphInfo selectedGlyph(List<GlyphProvider> providers, int codepoint) {
 		for (GlyphProvider provider : providers) {
 			try {
-				UnbakedGlyph glyph = provider.getGlyph(codepoint);
+				GlyphInfo glyph = provider.getGlyph(codepoint);
 				if (glyph != null) {
 					return glyph;
 				}
@@ -185,6 +196,7 @@ final class TextInkMetrics {
 	}
 
 	private static List<GlyphProvider> activeDefaultProviders() {
+		//? if >=1.20.5 {
 		try {
 			Minecraft minecraft = Minecraft.getInstance();
 			FontManager fontManager = ((MinecraftFontManagerAccessor) minecraft).wwaypoints$getFontManager();
@@ -193,6 +205,8 @@ final class TextInkMetrics {
 		} catch (Throwable ignored) {
 			return null;
 		}
+		//?} else
+		//return null;
 	}
 
 	private static boolean isAsciiOnly(String text) {

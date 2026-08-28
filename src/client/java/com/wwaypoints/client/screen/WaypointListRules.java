@@ -282,9 +282,13 @@ final class WaypointListRules {
 		if (player == null) {
 			return false;
 		}
-		net.minecraft.server.permissions.PermissionSet perms = player.permissions();
+		//? if >=1.21.11 {
+		/*net.minecraft.server.permissions.PermissionSet perms = player.permissions();
 		boolean hasOp = player.canUseGameMasterBlocks()
 			|| (perms != null && perms.hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER));
+		*///?} else {
+		boolean hasOp = player.canUseGameMasterBlocks() || player.hasPermissions(2);
+		//?}
 		return hasOp && (player.isCreative() || player.isSpectator());
 	}
 
@@ -295,7 +299,7 @@ final class WaypointListRules {
 		if (selection.size() > 1) {
 			return null;
 		}
-		Waypoint only = selection.getFirst();
+		Waypoint only = selection.get(0);
 		return isTeleportableInList(only) ? only : null;
 	}
 

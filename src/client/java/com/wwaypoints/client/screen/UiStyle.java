@@ -34,7 +34,7 @@ public final class UiStyle {
 			return;
 		}
 		guiGraphics.fill(x, y, x + w, y + h, ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : PANEL_BG);
-		guiGraphics.renderOutline(x, y, w, h, PANEL_OUTLINE);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, PANEL_OUTLINE);
 	}
 
 	public static void drawSectionHeader(GuiGraphics guiGraphics, int x, int y, int w, int h, String title) {
@@ -92,7 +92,7 @@ public final class UiStyle {
 			text = 0xFFFFBFBF;
 		}
 		guiGraphics.fill(x, y, x + w, y + h, bg);
-		guiGraphics.renderOutline(x, y, w, h, 0x22FFFFFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, 0x22FFFFFF);
 
 		String stateText = on ? "ON" : "OFF";
 		var font = Minecraft.getInstance().font;
@@ -147,7 +147,7 @@ public final class UiStyle {
 
 		guiGraphics.fill(px, py, px + pw, py + ph, bg);
 		int border = active ? lerpArgb(0x22FFFFFF, 0x1A000000, pressDepth) : 0x22FFFFFF;
-		guiGraphics.renderOutline(px, py, pw, ph, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, px, py, pw, ph, border);
 
 		if (pw < 52) {
 			int knob = Math.max(8, ph - 4);
@@ -155,7 +155,7 @@ public final class UiStyle {
 			int onX = px + pw - knob - 2;
 			int knobX = offX + Math.round((onX - offX) * onVisual);
 			guiGraphics.fill(knobX, py + 2, knobX + knob, py + 2 + knob, active ? 0xFFE8EEF4 : 0xFF8A8A8A);
-			guiGraphics.renderOutline(knobX, py + 2, knob, knob, 0x33000000);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, knobX, py + 2, knob, knob, 0x33000000);
 			return;
 		}
 

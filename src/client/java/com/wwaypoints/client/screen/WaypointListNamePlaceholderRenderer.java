@@ -21,9 +21,9 @@ final class WaypointListNamePlaceholderRenderer {
 			return;
 		}
 		String placeholder = mixedNames ? "Multiple names" : "Name";
-		int innerX = nameField.getX() + (nameField.isBordered() ? 4 : 0);
+		int innerX = nameField.getX() + (CompatEditBox.isBordered(nameField) ? 4 : 0);
 		int x = innerX;
-		int y = nameField.isBordered() ? nameField.getY() + (nameField.getHeight() - 8) / 2 : nameField.getY();
+		int y = CompatEditBox.isBordered(nameField) ? nameField.getY() + (nameField.getHeight() - 8) / 2 : nameField.getY();
 		guiGraphics.drawString(font, Component.literal(placeholder), x, y, color, false);
 	}
 }

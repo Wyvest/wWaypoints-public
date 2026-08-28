@@ -1,13 +1,17 @@
 package com.wwaypoints.client;
 
+//? if fabric {
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+//?}
 import net.minecraft.network.chat.Component;
 
 import java.util.function.Supplier;
 
 public final class ChatWaypointIntegration {
 	public static final String ADD_COMMAND = "wwp_add";
+	private static Supplier<ModConfig> configSupplier;
+	private static CreateFromCoordinates coordinateOpener;
+	private static SupplyDropCreator supplyDropCreator;
 
 	@FunctionalInterface
 	public interface CreateFromCoordinates {
@@ -23,27 +27,31 @@ public final class ChatWaypointIntegration {
 	}
 
 	public static void register(Supplier<ModConfig> config, CreateFromCoordinates createFromCoordinates, SupplyDropCreator supplyDropCreator) {
-		ClientSendMessageEvents.ALLOW_CHAT.register(message -> true);
+		configSupplier = config;
+		coordinateOpener = createFromCoordinates;
+		ChatWaypointIntegration.supplyDropCreator = supplyDropCreator;
+		//? if fabric {
+		ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, receivedAt) ->
+			handleIncomingMessage(message, false));
+		ClientReceiveMessageEvents.GAME.register(ChatWaypointIntegration::handleIncomingMessage);
+		//?}
+	}
 
-		ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
-			String raw = command != null ? command.trim() : "";
-			if (raw.startsWith("/")) {
-				raw = raw.substring(1);
-			}
-			if (!raw.startsWith(ADD_COMMAND)) {
-				return true;
-			}
-			String args = raw.substring(ADD_COMMAND.length()).trim();
-			ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(args);
-			if (coords == null) {
-				return true;
-			}
-			createFromCoordinates.open(coords.x(), coords.y(), coords.z(), coords.y() == null);
-			return false;
-		});
+	/** @return true when the local command was consumed and must not be sent to the server. */
+	public static boolean handleOutgoingMessage(String message) {
+		String raw = message != null ? message.trim() : "";
+		if (raw.startsWith("/")) raw = raw.substring(1);
+		if (!raw.startsWith(ADD_COMMAND)) return false;
+		ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(raw.substring(ADD_COMMAND.length()).trim());
+		if (coords == null || coordinateOpener == null) return false;
+		coordinateOpener.open(coords.x(), coords.y(), coords.z(), coords.y() == null);
+		return true;
+	}
 
-		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signedMessage, sender, params, timestamp) -> handleIncomingMessage(message, false, config.get(), supplyDropCreator));
-		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> handleIncomingMessage(message, overlay, config.get(), supplyDropCreator));
+	public static void handleIncomingMessage(Component message, boolean overlayMessage) {
+		ModConfig config = configSupplier != null ? configSupplier.get() : null;
+		SupplyDropCreator creator = supplyDropCreator;
+		if (creator != null) handleIncomingMessage(message, overlayMessage, config, creator);
 	}
 
 	public static boolean handleIncomingMessage(Component message, boolean overlayMessage, ModConfig config, SupplyDropCreator supplyDropCreator) {

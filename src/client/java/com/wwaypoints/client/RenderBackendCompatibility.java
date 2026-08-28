@@ -1,9 +1,9 @@
 package com.wwaypoints.client;
 
-import net.fabricmc.loader.api.FabricLoader;
+import com.wwaypoints.client.compat.LoaderPlatform;
 
 public final class RenderBackendCompatibility {
-	private static final boolean VULKANMOD_LOADED = FabricLoader.getInstance().isModLoaded("vulkanmod");
+	private static final boolean VULKANMOD_LOADED = LoaderPlatform.isModLoaded("vulkanmod");
 
 	private RenderBackendCompatibility() {
 	}

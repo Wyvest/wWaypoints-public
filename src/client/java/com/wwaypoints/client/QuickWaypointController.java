@@ -99,7 +99,7 @@ public final class QuickWaypointController {
 	}
 
 	private static boolean isBoundKeyPhysicallyDown(KeyMapping keyMapping, Minecraft client) {
-		if (keyMapping == null || client == null || client.getWindow() == null || client.screen != null || !client.isWindowActive()) {
+		if (keyMapping == null || client == null || client.getWindow() == null || com.wwaypoints.client.compat.ClientScreenCompat.screen(client) != null || !client.isWindowActive()) {
 			return false;
 		}
 		try {
@@ -109,10 +109,10 @@ public final class QuickWaypointController {
 			}
 			if (key.getType() == InputConstants.Type.KEYSYM) {
 				// Some client wrappers briefly clear KeyMapping#isDown while the GLFW key is still held.
-				return InputConstants.isKeyDown(client.getWindow(), key.getValue());
+				return InputConstants.isKeyDown(client.getWindow().getWindow(), key.getValue());
 			}
 			if (key.getType() == InputConstants.Type.MOUSE) {
-				return GLFW.glfwGetMouseButton(client.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS;
+				return GLFW.glfwGetMouseButton(client.getWindow().getWindow(), key.getValue()) == GLFW.GLFW_PRESS;
 			}
 		} catch (Throwable ignored) {
 			// Keep vanilla KeyMapping state as the fallback for unsupported input types/clients.
@@ -276,7 +276,7 @@ public final class QuickWaypointController {
 		WaypointManager waypointManager = context.waypointManager();
 		if (client == null || client.player == null || client.level == null) {
 			if (client != null && client.gui != null && client.gui.getChat() != null) {
-				client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
+				com.wwaypoints.client.compat.ClientMessageCompat.chat(client, Component.literal("wWaypoints: Join a world first."));
 			}
 			return TapResult.NONE;
 		}
@@ -295,7 +295,7 @@ public final class QuickWaypointController {
 			}
 			if (existing.isLocked()) {
 				if (client.gui != null && client.gui.getChat() != null) {
-					client.gui.getChat().addMessage(Component.literal("wWaypoints: Waypoint is locked."));
+					com.wwaypoints.client.compat.ClientMessageCompat.chat(client, Component.literal("wWaypoints: Waypoint is locked."));
 				}
 				return TapResult.LOCKED;
 			}
@@ -339,7 +339,7 @@ public final class QuickWaypointController {
 		if (openClump != null) {
 			if (openClump.isLocked()) {
 				if (client.gui != null && client.gui.getChat() != null) {
-					client.gui.getChat().addMessage(Component.literal("wWaypoints: Waypoint is locked."));
+					com.wwaypoints.client.compat.ClientMessageCompat.chat(client, Component.literal("wWaypoints: Waypoint is locked."));
 				}
 				return TapResult.LOCKED;
 			}
@@ -386,7 +386,7 @@ public final class QuickWaypointController {
 		} catch (Throwable t) {
 			context.logger().error("Quick waypoint tap failed", t);
 			if (client != null && client.gui != null && client.gui.getChat() != null) {
-				client.gui.getChat().addMessage(Component.literal("wWaypoints: Quick create failed. Reopen the client and try again."));
+				com.wwaypoints.client.compat.ClientMessageCompat.chat(client, Component.literal("wWaypoints: Quick create failed. Reopen the client and try again."));
 			}
 			return TapResult.NONE;
 		}

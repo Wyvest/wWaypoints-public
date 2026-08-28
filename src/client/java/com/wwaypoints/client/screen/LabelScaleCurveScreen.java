@@ -18,7 +18,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.client.gui.screens.Screen;
 
 @Environment(EnvType.CLIENT)
-public final class LabelScaleCurveScreen extends Screen {
+public final class LabelScaleCurveScreen extends com.wwaypoints.client.compat.CompatScreen {
    private static final int PANEL_W = 680;
    private static final int PANEL_H = 520;
    private static final int PAD = 18;
@@ -130,12 +130,12 @@ public final class LabelScaleCurveScreen extends Screen {
    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
       mouseX = Math.round(mouseX / this.screenScale);
       mouseY = Math.round(mouseY / this.screenScale);
-      g.pose().pushMatrix();
-      g.pose().scale(this.screenScale, this.screenScale);
+      com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+      com.wwaypoints.client.compat.GuiCompat.pose(g).scale(this.screenScale, this.screenScale);
       g.fill(0, 0, this.width, this.height, -1946157056);
       g.fill(this.panelX - 6, this.panelY - 6, this.panelX + this.panelW + 6, this.panelY + this.panelH + 6, 805306368);
       g.fill(this.panelX, this.panelY, this.panelX + this.panelW, this.panelY + this.panelH, -1341124592);
-      g.renderOutline(this.panelX, this.panelY, this.panelW, this.panelH, 822083583);
+      com.wwaypoints.client.compat.GuiCompat.renderOutline(g, this.panelX, this.panelY, this.panelW, this.panelH, 822083583);
       g.fill(this.panelX, this.panelY, this.panelX + this.panelW, this.panelY + 24, -2145378272);
       g.drawCenteredString(this.font, this.title, this.panelX + this.panelW / 2, this.panelY + 8, -1381654);
       int active = this.activePresetIndex();
@@ -152,7 +152,7 @@ public final class LabelScaleCurveScreen extends Screen {
       int chartW = this.panelW - 36;
       int chartH = 110;
       g.fill(chartX, chartY, chartX + chartW, chartY + chartH, -15856114);
-      g.renderOutline(chartX, chartY, chartW, chartH, 822083583);
+      com.wwaypoints.client.compat.GuiCompat.renderOutline(g, chartX, chartY, chartW, chartH, 822083583);
       g.fill(chartX + 1, chartY + 1, chartX + chartW - 1, chartY + 2, 553648127);
       g.fill(chartX + 1, chartY + chartH - 2, chartX + chartW - 1, chartY + chartH - 1, 553648127);
       double logSpan = Math.log(400.0);
@@ -206,7 +206,7 @@ public final class LabelScaleCurveScreen extends Screen {
       int previewRowH = 176;
       int cellW = (this.panelW - 36) / SAMPLE_DISTANCES.length;
       g.fill(chartX, previewRowY, chartX + chartW, previewRowY + previewRowH, -15856114);
-      g.renderOutline(chartX, previewRowY, chartW, previewRowH, 822083583);
+      com.wwaypoints.client.compat.GuiCompat.renderOutline(g, chartX, previewRowY, chartW, previewRowH, 822083583);
 
       for (int i = 1; i < SAMPLE_DISTANCES.length; i++) {
          int dx = chartX + i * cellW;
@@ -223,14 +223,14 @@ public final class LabelScaleCurveScreen extends Screen {
             int cy = previewRowY + (previewRowH - labelStripH) / 2;
             float previewMag = 1.4F;
             g.enableScissor(chartX + i * cellW + 1, previewRowY + 1, chartX + (i + 1) * cellW, previewRowY + previewRowH - labelStripH);
-            g.pose().pushMatrix();
-            g.pose().translate(cx, cy);
-            g.pose().scale(previewMag, previewMag);
-            g.pose().translate(-cx, -cy);
+            com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+            com.wwaypoints.client.compat.GuiCompat.pose(g).translate(cx, cy);
+            com.wwaypoints.client.compat.GuiCompat.pose(g).scale(previewMag, previewMag);
+            com.wwaypoints.client.compat.GuiCompat.pose(g).translate(-cx, -cy);
             LabelCompositionRenderer.renderCompositionPreview(
                g, this.font, mc, this.cfg, this.cfg.defaultLabelComposition, this.previewWaypoint, cx, cy, d, this.cfg.iconScale
             );
-            g.pose().popMatrix();
+            com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
             g.disableScissor();
             String distStr = d >= 1000 ? d / 1000 + " km" : d + " m";
             int px = this.previewIconPxAt(d);
@@ -255,7 +255,7 @@ public final class LabelScaleCurveScreen extends Screen {
       }
 
       super.render(g, mouseX, mouseY, delta);
-      g.pose().popMatrix();
+      com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
    }
 
    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
@@ -291,8 +291,20 @@ public final class LabelScaleCurveScreen extends Screen {
       return super.mouseReleased(event);
    }
 
-   public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+   public boolean mouseScrolled(
+      double mouseX,
+      double mouseY,
+      //? if >=1.20.2
+      double deltaX,
+      double deltaY
+   ) {
+      //? if <1.20.2
+      //double deltaX = 0.0;
+      //? if >=1.20.2 {
       return super.mouseScrolled(mouseX / this.screenScale, mouseY / this.screenScale, deltaX, deltaY);
+      //?} else {
+      /*return super.mouseScrolled(mouseX / this.screenScale, mouseY / this.screenScale, deltaY);
+      *///?}
    }
 
    public void onClose() {

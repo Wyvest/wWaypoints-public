@@ -11,7 +11,7 @@ import org.lwjgl.glfw.GLFW;
 /**
  * Shared foundation for centered modal screens that use the configured menu scale.
  */
-abstract class ScaledModalScreen extends Screen {
+abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScreen {
 	protected static final int DEFAULT_PADDING = 10;
 	protected static final int DEFAULT_BUTTON_HEIGHT = 20;
 
@@ -75,6 +75,10 @@ abstract class ScaledModalScreen extends Screen {
 		return ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG;
 	}
 
+	protected boolean renderPanelShadow() {
+		return true;
+	}
+
 	protected boolean submitOnEnter() {
 		return false;
 	}
@@ -100,20 +104,22 @@ abstract class ScaledModalScreen extends Screen {
 	public final void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		int scaledMouseX = (int)Math.round(mouseX / screenScale);
 		int scaledMouseY = (int)Math.round(mouseY / screenScale);
-		graphics.pose().pushMatrix();
-		graphics.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
 			graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
 		}
-		graphics.fill(panelX - 6, panelY - 6, panelX + panelWidth + 6, panelY + panelHeight + 6,
-			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+		if (renderPanelShadow()) {
+			graphics.fill(panelX - 6, panelY - 6, panelX + panelWidth + 6, panelY + panelHeight + 6,
+				ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
+		}
 		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, modalPanelBackground());
-		graphics.renderOutline(panelX, panelY, panelWidth, panelHeight, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelX, panelY, panelWidth, panelHeight, UiTheme.PANEL_BORDER);
 		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 24, modalHeaderBackground());
 		graphics.drawCenteredString(font, title, panelX + panelWidth / 2, panelY + 8, UiTheme.TEXT);
 		renderModalContent(graphics, scaledMouseX, scaledMouseY, delta);
 		super.render(graphics, scaledMouseX, scaledMouseY, delta);
-		graphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 
 	@Override
@@ -132,8 +138,20 @@ abstract class ScaledModalScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mouseX / screenScale, mouseY / screenScale, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mouseX / screenScale, mouseY / screenScale, deltaY);
+		*///?}
 	}
 
 	private net.minecraft.client.input.MouseButtonEvent scale(net.minecraft.client.input.MouseButtonEvent event) {

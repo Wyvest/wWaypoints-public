@@ -71,7 +71,7 @@ final class SettingsRowControls {
 			control.setX(layout.controlX());
 			control.setY(y);
 			control.setWidth(layout.controlW());
-			control.setHeight(controlH);
+			CompatWidget.setHeight(control, controlH);
 			screen.addSettingsWidget(control);
 		}
 

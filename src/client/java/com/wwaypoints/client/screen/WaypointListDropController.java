@@ -60,10 +60,10 @@ final class WaypointListDropController {
 		double relative = mouseY - screen.listTop + screen.listScroll;
 		int index = (int) Math.floor(relative / screen.listSpacing);
 		if (index < 0) {
-			return new DropTarget(screen.listEntries.getFirst(), false);
+			return new DropTarget(screen.listEntries.get(0), false);
 		}
 		if (index >= screen.listEntries.size()) {
-			return new DropTarget(screen.listEntries.getLast(), true);
+			return new DropTarget(screen.listEntries.get(screen.listEntries.size() - 1), true);
 		}
 		int rowY = screen.rowTopForIndex(index);
 		boolean dropAfter = mouseY > rowY + (screen.listRowHeight / 2.0);

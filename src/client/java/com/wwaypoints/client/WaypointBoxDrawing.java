@@ -46,10 +46,20 @@ final class WaypointBoxDrawing {
 		float dz = z2 - z1;
 		float lenSq = dx * dx + dy * dy + dz * dz;
 		float invLen = lenSq > 0.0f ? Mth.invSqrt(lenSq) : 1.0f;
-		consumer.addVertex(pose, x1, y1, z1).setColor(r, g, b, a)
-			.setNormal(pose, dx * invLen, dy * invLen, dz * invLen).setLineWidth(lineWidth);
-		consumer.addVertex(pose, x2, y2, z2).setColor(r, g, b, a)
-			.setNormal(pose, dx * invLen, dy * invLen, dz * invLen).setLineWidth(lineWidth);
+		VertexConsumer first = CompatVertex.lineVertex(
+			consumer, pose, x1, y1, z1, r, g, b, a, dx * invLen, dy * invLen, dz * invLen
+		);
+		// Line width is a required per-vertex element starting in 1.21.11. It must
+		// be written before addVertex starts the next vertex and finalizes this one.
+		//? if >=1.21.11 {
+		/*first.setLineWidth(lineWidth);
+		*///?}
+		VertexConsumer second = CompatVertex.lineVertex(
+			consumer, pose, x2, y2, z2, r, g, b, a, dx * invLen, dy * invLen, dz * invLen
+		);
+		//? if >=1.21.11 {
+		/*second.setLineWidth(lineWidth);
+		*///?}
 	}
 
 	static void drawFilledBox(PoseStack matrices, VertexConsumer consumer, AABB box, int rgb, int alpha) {
@@ -78,9 +88,9 @@ final class WaypointBoxDrawing {
 		float x3, float y3, float z3, float x4, float y4, float z4,
 		int r, int g, int b, int a
 	) {
-		consumer.addVertex(pose, x1, y1, z1).setColor(r, g, b, a);
-		consumer.addVertex(pose, x4, y4, z4).setColor(r, g, b, a);
-		consumer.addVertex(pose, x3, y3, z3).setColor(r, g, b, a);
-		consumer.addVertex(pose, x2, y2, z2).setColor(r, g, b, a);
+		CompatVertex.positionColor(consumer, pose, x1, y1, z1, r, g, b, a);
+		CompatVertex.positionColor(consumer, pose, x4, y4, z4, r, g, b, a);
+		CompatVertex.positionColor(consumer, pose, x3, y3, z3, r, g, b, a);
+		CompatVertex.positionColor(consumer, pose, x2, y2, z2, r, g, b, a);
 	}
 }

@@ -7,26 +7,42 @@
     "ChatListenerCoordsMixin",
     "BlockItemInvoker",
     "ClientPacketListenerSignGuiMixin",
+    //? if >=1.21.2
     "ClientInputAccessor",
     "FontManagerAccessor",
     "FontSetAccessor",
+    //? if forge && >=26.2
+    //"ForgeLevelRendererSubmitMixin",
+    //? if >=1.21.6 {
     "GameRendererPostCompositeFillMixin",
     "GameRendererAccessor",
+    //? if <26
     "GuiGraphicsAccessor",
     "GuiHiddenPotionEffectsMixin",
     "GuiRendererItemAtlasSizeMixin",
     "GuiRendererItemAlphaMixin",
+    //?}
+    //? if >=26.1
+    //"GuiWaypointOverlayMixin",
     "KeyMappingCompareToMixin",
+    //? if <1.21.5 {
+    //"LegacyRenderStateShardAccessor",
+    //"LegacyRenderTypeInvoker",
+    //?}
+    //? if =1.21.9
+    //"LevelRendererWorldRenderMixin",
     "KeyboardInputToggleSneakMixin",
     "LocalPlayerToggleSneakMixin",
     "MinecraftFontManagerAccessor",
     "MinecraftToggleSneakUseItemMixin",
     "OptionsKeyMappingsAccessor",
     "PlayerToggleSneakSecondaryUseMixin",
+    //? if >=1.21.11 {
     "RenderSetupAccessor",
     "RenderSetupTextureBindingAccessor",
     "RenderTypeAccessor",
     "RenderTypeInvoker",
+    //?}
     "ToggleKeyMappingMixin"
   ],
   "injectors": {

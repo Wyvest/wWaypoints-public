@@ -36,14 +36,14 @@ final class LabelCompositionDrawEngine {
 		if (Float.isFinite(fovScaleMultiplier) && fovScaleMultiplier > 1.0E-6F) scale *= fovScaleMultiplier;
 		scale = Mth.clamp(scale, 0.01F, 200.0F);
 
-		graphics.pose().pushMatrix();
-		graphics.pose().scale(scale, scale);
-		graphics.pose().translate(screenX / scale, screenY / scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(scale, scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(screenX / scale, screenY / scale);
 		for (LabelCompositionRenderer.CompositionElementLayout elementLayout : layout.elements) {
 			drawElement(graphics, font, minecraft, config, waypoint, exactDistanceBlocks,
 				alphaMultiplier, angleDotProduct, composerPreview, waypointColor, elementLayout);
 		}
-		graphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 
 	private static void drawElement(
@@ -114,15 +114,15 @@ final class LabelCompositionDrawEngine {
 		int textArgb, int shadowArgb
 	) {
 		if (layout == null || layout.text == null || layout.text.isEmpty()) return;
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(layout.drawX, layout.drawY);
-		graphics.pose().scale(layout.contentScale, layout.contentScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(layout.drawX, layout.drawY);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(layout.contentScale, layout.contentScale);
 		if (layout.fitInsideCell) {
-			graphics.pose().translate(layout.fitTranslateX, layout.fitTranslateY);
-			graphics.pose().scale(layout.fitScale, layout.fitScale);
+			com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(layout.fitTranslateX, layout.fitTranslateY);
+			com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(layout.fitScale, layout.fitScale);
 		}
 		WaypointLabelGraphics.drawString(graphics, font, layout.text, layout.textDrawX, layout.textDrawY, textArgb, shadowArgb);
-		graphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 
 	private static int shadowArgb(int textAlpha, int shadowOpacityPercent) {
@@ -132,11 +132,11 @@ final class LabelCompositionDrawEngine {
 	private static void fillRect(GuiGraphics graphics, LabelCompositionRenderer.CompositionRect rect, int argb) {
 		if (rect == null || rect.w <= 0.0F || rect.h <= 0.0F) return;
 		float epsilon = 0.01F;
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(rect.x - epsilon, rect.y - epsilon);
-		graphics.pose().scale(rect.w + epsilon * 2.0F, rect.h + epsilon * 2.0F);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).translate(rect.x - epsilon, rect.y - epsilon);
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).scale(rect.w + epsilon * 2.0F, rect.h + epsilon * 2.0F);
 		graphics.fill(0, 0, 1, 1, argb);
-		graphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 
 	private static LabelCompositionRenderer.CompositionRect inset(

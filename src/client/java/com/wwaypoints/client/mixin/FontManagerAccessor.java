@@ -2,12 +2,12 @@ package com.wwaypoints.client.mixin;
 
 import net.minecraft.client.gui.font.FontManager;
 import net.minecraft.client.gui.font.FontSet;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 @Mixin(FontManager.class)
 public interface FontManagerAccessor {
 	@Invoker("getFontSetRaw")
-	FontSet wwaypoints$invokeGetFontSetRaw(Identifier id);
+	FontSet wwaypoints$invokeGetFontSetRaw(ResourceLocation id);
 }

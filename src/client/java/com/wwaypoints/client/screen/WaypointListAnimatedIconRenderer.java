@@ -19,18 +19,18 @@ final class WaypointListAnimatedIconRenderer {
 		}
 		float eased = UiAnimations.easeOutCubic(t);
 		float scale = 0.88f + (0.12f * eased);
-		guiGraphics.pose().pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
 		float cx = x + 8.0f;
 		float cy = y + 8.0f;
-		guiGraphics.pose().translate(cx, cy);
-		guiGraphics.pose().scale(scale, scale);
-		guiGraphics.pose().translate(-cx, -cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(cx, cy);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(scale, scale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(-cx, -cy);
 		int iconArgb = scaleAlpha(0xFFFFFFFF, t);
 		try {
 			WaypointIcons.renderIcon(guiGraphics, iconId, x, y, 16, iconArgb);
 		} catch (Exception ignored) {
 		}
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 		int maskAlpha = ColorUtil.clampChannel(Math.round((1.0f - t) * 160.0f));
 		if (maskAlpha > 0) {
 			guiGraphics.fill(x, y, x + 16, y + 16, (maskAlpha << 24) | (fadeMaskRgb & 0x00FFFFFF));

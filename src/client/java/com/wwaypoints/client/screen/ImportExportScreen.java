@@ -41,7 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 
-public final class ImportExportScreen extends Screen {
+public final class ImportExportScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static volatile Path lastNativeDialogDir;
 
 	private final Screen parent;
@@ -91,7 +91,7 @@ public final class ImportExportScreen extends Screen {
 		exportTargets = new ArrayList<>();
 		exportTargets.add(new ExportTarget(TargetMode.CURRENT_WORLD, currentLabel));
 		exportTargets.add(new ExportTarget(TargetMode.ALL_WORLDS, "All worlds/servers"));
-		ExportTarget preferred = exportTargets.getFirst();
+		ExportTarget preferred = exportTargets.get(0);
 		for (ExportTarget t : exportTargets) {
 			if (t != null && exportTarget != null && t.mode() == exportTarget.mode()) {
 				preferred = t;
@@ -130,7 +130,7 @@ public final class ImportExportScreen extends Screen {
 			exportTargets,
 			exportTarget,
 			t -> t != null ? t.label() : "",
-			t -> exportTarget = t != null ? t : exportTargets.getFirst()
+			t -> exportTarget = t != null ? t : exportTargets.get(0)
 		);
 		addRenderableWidget(world);
 		y += rowH + sectionGap;
@@ -169,13 +169,25 @@ public final class ImportExportScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (UiDropdown.handleGlobalScroll(mx, my, deltaY)) {
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mx, my, deltaY);
+		*///?}
 	}
 
 	@Override
@@ -191,8 +203,8 @@ public final class ImportExportScreen extends Screen {
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 
 		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
@@ -208,7 +220,7 @@ public final class ImportExportScreen extends Screen {
 		int headerH = 20;
 		guiGraphics.fill(x0, y0, x0 + w, y0 + h,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
-		guiGraphics.renderOutline(x0, y0, w, h, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x0, y0, w, h, UiTheme.PANEL_BORDER);
 		guiGraphics.fill(x0, y0, x0 + w, y0 + headerH,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, x0 + w / 2, y0 + 6, UiTheme.TEXT);
@@ -221,7 +233,7 @@ public final class ImportExportScreen extends Screen {
 		}
 
 		UiDropdown.renderGlobalMenu(guiGraphics, mx, my);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	private void setStatus(String text) {
@@ -565,7 +577,7 @@ public final class ImportExportScreen extends Screen {
 			return;
 		}
 
-		JsonObject world = worlds.getFirst();
+		JsonObject world = worlds.get(0);
 		if (exportTarget != null && exportTarget.isAllWorlds()) {
 			boolean ok = applyImportMultipleWorldsAsStored(root);
 			setStatus(ok ? "Import complete." : "Import failed.");

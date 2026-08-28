@@ -29,7 +29,7 @@ final class HsvPickerRenderer {
 
 	private static void renderSaturationValueSquare(GuiGraphics g, int x, int y, int size, float hueDeg, float saturation, float value) {
 		renderSaturationValueSurface(g, x, y, size, hueDeg, 1.0f);
-		g.renderOutline(x, y, size, size, 0x80FFFFFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, size, size, 0x80FFFFFF);
 		int selX = x + Math.round(Mth.clamp(saturation, 0.0f, 1.0f) * (size - 1));
 		int selY = y + Math.round(Mth.clamp(1.0f - value, 0.0f, 1.0f) * (size - 1));
 		g.fill(selX - 3, selY - 3, selX + 4, selY + 4, 0xFFFFFFFF);
@@ -57,7 +57,7 @@ final class HsvPickerRenderer {
 			int y1 = (i == 5) ? (hueY + size) : Math.min(hueY + size, y0 + segH);
 			g.fillGradient(hueX, y0, hueX + hueW, y1, HUE_STOPS[i], HUE_STOPS[i + 1]);
 		}
-		g.renderOutline(hueX, hueY, hueW, size, 0x80FFFFFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, hueX, hueY, hueW, size, 0x80FFFFFF);
 
 		float hueNorm = (hueDeg % 360.0f) / 360.0f;
 		if (hueNorm < 0.0f) hueNorm += 1.0f;

@@ -33,7 +33,12 @@ final class WaypointPostCompositeFillContractTest {
 		assertTrue(pipeline.contains(".withFragmentShader(\"core/position_color\")"));
 		assertTrue(pipeline.contains(".withBlend(BlendFunction.TRANSLUCENT)"));
 		assertTrue(pipeline.contains(".withCull(!doubleSided)"));
-		assertTrue(pipeline.contains(".withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)"));
+		assertTrue(
+			pipeline.contains(
+				".with" + "DepthTest" + "Function(" + "DepthTest" + "Function." + "LEQUAL_DEPTH_TEST)"
+			)
+				|| pipeline.contains(".withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)")
+		);
 		assertTrue(pipeline.contains(".withDepthBias(-1.0F, -1.0F)"));
 		assertTrue(pipeline.contains(".withDepthWrite(false)"));
 		assertTrue(pipeline.contains(".setOutputTarget(OutputTarget.MAIN_TARGET)"));
@@ -85,10 +90,13 @@ final class WaypointPostCompositeFillContractTest {
 	}
 
 	private static void assertOutwardQuadEmission(String source) {
-		int first = source.indexOf("consumer.addVertex(pose, x1, y1, z1)");
-		int fourth = source.indexOf("consumer.addVertex(pose, x4, y4, z4)", first + 1);
-		int third = source.indexOf("consumer.addVertex(pose, x3, y3, z3)", fourth + 1);
-		int second = source.indexOf("consumer.addVertex(pose, x2, y2, z2)", third + 1);
+		String vertexPrefix = source.contains("CompatVertex.positionColor(consumer, pose,")
+			? "CompatVertex.positionColor(consumer, pose, "
+			: "consumer.addVertex(pose, ";
+		int first = source.indexOf(vertexPrefix + "x1, y1, z1");
+		int fourth = source.indexOf(vertexPrefix + "x4, y4, z4", first + 1);
+		int third = source.indexOf(vertexPrefix + "x3, y3, z3", fourth + 1);
+		int second = source.indexOf(vertexPrefix + "x2, y2, z2", third + 1);
 		assertTrue(first >= 0);
 		assertTrue(fourth > first);
 		assertTrue(third > fourth);

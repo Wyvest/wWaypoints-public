@@ -14,7 +14,7 @@ import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
 @Environment(EnvType.CLIENT)
-final class RangedIntSlider extends AbstractSliderButton {
+final class RangedIntSlider extends com.wwaypoints.client.compat.CompatSliderButton {
    private final IntSupplier getter;
    final IntConsumer setter;
    final int min;
@@ -171,8 +171,8 @@ final class RangedIntSlider extends AbstractSliderButton {
       this.inlineCaret = this.inlineText.length();
       this.inlineSelectionAll = true;
       Minecraft mc = Minecraft.getInstance();
-      if (mc != null && mc.screen != null) {
-         mc.screen.setFocused(this);
+      if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) != null) {
+         com.wwaypoints.client.compat.ClientScreenCompat.screen(mc).setFocused(this);
       }
       this.setFocused(true);
    }

@@ -489,10 +489,10 @@ public final class BlockModelHighlightGeometry {
 		int b,
 		int alpha
 	) {
-		consumer.addVertex(pose, x1, y1, z1).setColor(r, g, b, alpha);
-		consumer.addVertex(pose, x4, y4, z4).setColor(r, g, b, alpha);
-		consumer.addVertex(pose, x3, y3, z3).setColor(r, g, b, alpha);
-		consumer.addVertex(pose, x2, y2, z2).setColor(r, g, b, alpha);
+		CompatVertex.positionColor(consumer, pose, x1, y1, z1, r, g, b, alpha);
+		CompatVertex.positionColor(consumer, pose, x4, y4, z4, r, g, b, alpha);
+		CompatVertex.positionColor(consumer, pose, x3, y3, z3, r, g, b, alpha);
+		CompatVertex.positionColor(consumer, pose, x2, y2, z2, r, g, b, alpha);
 	}
 
 	private static float coord(int blockCoord, double localCoord, double cameraCoord) {

@@ -6,7 +6,7 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 
-public final class UiButton extends AbstractWidget {
+public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	public enum Style {
 		DEFAULT,
 		PRIMARY,
@@ -54,7 +54,7 @@ public final class UiButton extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int x = getX();
 		int y = getY();
 		int w = getWidth();
@@ -77,7 +77,7 @@ public final class UiButton extends AbstractWidget {
 		}
 
 		guiGraphics.fill(x, y, x + w, y + h, bg);
-		guiGraphics.renderOutline(x, y, w, h, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
 		// Subtle highlight to avoid the "thin outlined box" look.
 		guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
 		if (pressedVisual && isHovered) {

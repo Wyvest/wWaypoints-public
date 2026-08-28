@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.util.Mth;
 
-final class StylistPercentSlider extends AbstractSliderButton {
+final class StylistPercentSlider extends com.wwaypoints.client.compat.CompatSliderButton {
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
 
@@ -45,7 +45,7 @@ final class StylistPercentSlider extends AbstractSliderButton {
 				if (mc == null) {
 					return true;
 				}
-				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				net.minecraft.client.gui.screens.Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(mc);
 				int initial = UiSliderUtil.clampPercent((int) Math.round(this.value * 100.0));
 				mc.setScreen(new NumericInputScreen(
 					parent,
@@ -84,7 +84,7 @@ final class StylistPercentSlider extends AbstractSliderButton {
 			return super.mouseClicked(event, doubleClick);
 		}
 	}
-final class WaypointScaleExponentSlider extends AbstractSliderButton {
+final class WaypointScaleExponentSlider extends com.wwaypoints.client.compat.CompatSliderButton {
 		private final java.util.function.DoubleSupplier getter;
 		private final java.util.function.DoubleConsumer setter;
 
@@ -141,7 +141,7 @@ final class WaypointScaleExponentSlider extends AbstractSliderButton {
 				if (mc == null) {
 					return true;
 				}
-				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				net.minecraft.client.gui.screens.Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(mc);
 				double got = getter.getAsDouble();
 				if (!Double.isFinite(got) || got <= 0.0) {
 					got = WaypointScaleExponentMath.UI_MIN;
@@ -190,7 +190,7 @@ final class WaypointScaleExponentSlider extends AbstractSliderButton {
 		}
 	}
 
-final class StylistRangedFloatSlider extends AbstractSliderButton {
+final class StylistRangedFloatSlider extends com.wwaypoints.client.compat.CompatSliderButton {
 		private final java.util.function.Supplier<Float> getter;
 		private final java.util.function.Consumer<Float> setter;
 		private final float min;
@@ -271,7 +271,7 @@ final class StylistRangedFloatSlider extends AbstractSliderButton {
 				if (mc == null) {
 					return true;
 				}
-				net.minecraft.client.gui.screens.Screen parent = mc.screen;
+				net.minecraft.client.gui.screens.Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(mc);
 				float got = getter != null ? getter.get() : Float.NaN;
 				String initial = Float.isFinite(got) ? String.format(Locale.ROOT, "%.3f", got) : "";
 				mc.setScreen(new NumericInputScreen(

@@ -390,7 +390,7 @@ final class WaypointListColorPickerController {
 		if (screen.colorHexField != null && WaypointListRules.isMouseOverRect(event.x(), event.y(), screen.colorHexField.getX(), screen.colorHexField.getY(), screen.colorHexField.getWidth(), screen.colorHexField.getHeight())) {
 			screen.setFocused(screen.colorHexField);
 			screen.colorHexField.setFocused(true);
-			return screen.colorHexField.mouseClicked(event, false);
+			return com.wwaypoints.client.compat.InputCompat.mouseClicked(screen.colorHexField, event, false);
 		}
 		if (WaypointListColorPickerController.isMouseOverHsvSquare(screen, event.x(), event.y())) {
 			screen.hsvDragSv = true;

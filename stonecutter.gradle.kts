@@ -1,0 +1,121 @@
+plugins {
+    id("dev.kikugie.stonecutter")
+}
+
+stonecutter active "1.20.6-fabric"
+
+stonecutter parameters {
+    val (minecraft, loader) = current.project.split('-', limit = 2)
+	val codeLoader = if (loader == "quilt") "fabric" else loader
+
+    properties {
+		tags(minecraft, loader, codeLoader)
+    }
+
+    constants {
+		match(codeLoader, "fabric", "neoforge", "forge")
+		match(loader, "quilt")
+    }
+
+    swaps["mod_version"] = "\"${properties.get<String>("mod.version")}\";"
+    swaps["minecraft_version"] = "\"${node.metadata.version}\";"
+
+    replacements {
+        string(current.parsed < "1.21.11") {
+            replace("Identifier", "ResourceLocation")
+            replace("net.minecraft.util.Util", "net.minecraft.Util")
+            replace(".identifier()", ".location()")
+            replace(".yRot()", ".getYRot()")
+            replace(".xRot()", ".getXRot()")
+            replace("net.minecraft.client.renderer.rendertype.RenderType", "net.minecraft.client.renderer.RenderType")
+        }
+
+		string(current.parsed < "1.21.9") {
+			replace("net.minecraft.world.entity.player.PlayerSkin", "net.minecraft.client.resources.PlayerSkin")
+			replace("com.mojang.blaze3d.font.UnbakedGlyph", "com.mojang.blaze3d.font.GlyphInfo")
+			replace("UnbakedGlyph", "GlyphInfo")
+			replace("glyph.info().getAdvance()", "glyph.getAdvance()")
+			replace(".getProfile().name()", ".getProfile().getName()")
+			replace(".getWindow().handle()", ".getWindow().getWindow()")
+			replace("InputConstants.isKeyDown(client.getWindow(),", "InputConstants.isKeyDown(client.getWindow().getWindow(),")
+			replace("InputConstants.isKeyDown(window,", "InputConstants.isKeyDown(window.getWindow(),")
+		}
+
+        string(current.parsed >= "26.1") {
+            replace("KeyBindingHelper", "KeyMappingHelper")
+            replace("client.keybinding.v1", "client.keymapping.v1")
+            replace("registerKeyBinding", "registerKeyMapping")
+            replace("net.minecraft.client.gui.render.state", "net.minecraft.client.renderer.state.gui")
+			replace("com.mojang.blaze3d.platform.DepthTestFunction", "com.mojang.blaze3d.platform.CompareOp")
+			replace("DepthTestFunction", "CompareOp")
+			replace("DepthTestFunction.NO_DEPTH_TEST", "CompareOp.ALWAYS_PASS")
+			replace("DepthTestFunction.LEQUAL_DEPTH_TEST", "CompareOp.LESS_THAN_OR_EQUAL")
+			replace("net.fabricmc.fabric.api.client.rendering.v1.world.", "net.fabricmc.fabric.api.client.rendering.v1.level.")
+			replace("net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext", "net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext")
+			replace("WorldRenderContext", "LevelRenderContext")
+			replace("WorldRenderEvents", "LevelRenderEvents")
+			replace("context.matrices()", "context.poseStack()")
+			replace("context.consumers()", "context.bufferSource()")
+			replace("context.commandQueue()", "context.submitNodeCollector()")
+        }
+
+		string(current.parsed >= "26.1" && (current.project.endsWith("-neoforge") || current.project.endsWith("-forge"))) {
+			replace("import net.minecraft.client.gui.GuiGraphics;", "import com.wwaypoints.client.compat.GuiGraphics26;")
+			replace("net.minecraft.client.gui.GuiGraphics graphics", "com.wwaypoints.client.compat.GuiGraphics26 graphics")
+			replace("net.minecraft.client.gui.GuiGraphics guiGraphics", "com.wwaypoints.client.compat.GuiGraphics26 guiGraphics")
+			replace("GuiGraphics ", "GuiGraphics26 ")
+			replace("new GuiGraphics(", "new GuiGraphics26(")
+			replace("import net.minecraft.client.gui.components.PlayerFaceRenderer;", "import com.wwaypoints.client.compat.PlayerFaceRenderer26;")
+			replace("PlayerFaceRenderer.", "PlayerFaceRenderer26.")
+		}
+
+		string(current.parsed < "1.21.9" && (current.project.endsWith("-neoforge") || current.project.endsWith("-forge"))) {
+			replace("net.minecraft.client.input.KeyEvent", "com.wwaypoints.client.compat.KeyEvent")
+			replace("net.minecraft.client.input.CharacterEvent", "com.wwaypoints.client.compat.CharacterEvent")
+			replace("net.minecraft.client.input.MouseButtonEvent", "com.wwaypoints.client.compat.MouseButtonEvent")
+		}
+
+		string(current.parsed >= "26.2") {
+			replace("com.mojang.blaze3d.vertex.VertexFormat.Mode", "com.mojang.blaze3d.PrimitiveTopology")
+			replace("VertexFormat.Mode", "PrimitiveTopology")
+			replace(".setScreen(", ".setScreenAndShow(")
+			replace(".gui.getChat()", ".gui.hud.getChat()")
+			replace(".gui.setOverlayMessage(", ".gui.hud.setOverlayMessage(")
+			replace(".gameRenderer.getMainCamera()", ".gameRenderer.mainCamera()")
+			replace("client.getToastManager()", "client.gui.toastManager()")
+		}
+    }
+}
+
+val fabricReleaseAnchors = listOf(
+	"1.20", "1.20.2", "1.20.3", "1.20.5",
+	"1.21", "1.21.2", "1.21.5", "1.21.6", "1.21.9", "1.21.11",
+	"26.1.2", "26.2"
+)
+val neoForgeReleaseAnchors = fabricReleaseAnchors.filterNot { it == "1.20" }
+val forgeVersions = listOf("1.20.1", "1.21.1", "1.21.11", "26.1.2", "26.2")
+
+tasks.register<Delete>("cleanCohorts") {
+	group = "build"
+	description = "Deletes collected compatibility-cohort jars."
+	delete(layout.buildDirectory.dir("cohorts"))
+}
+
+tasks.register<Delete>("cleanVersionBuilds") {
+	group = "build"
+	description = "Deletes generated build outputs under versions without touching collected cohort jars."
+	delete(provider {
+		layout.projectDirectory.dir("versions").asFile.listFiles()
+			?.filter { it.isDirectory }
+			?.map { it.resolve("build") }
+			.orEmpty()
+	})
+}
+
+tasks.register("buildCohorts") {
+	group = "build"
+	description = "Builds and collects Fabric+Quilt, NeoForge, and native Forge jars."
+	dependsOn(fabricReleaseAnchors.map { ":${it}-fabric:buildAndCollect" })
+	dependsOn(neoForgeReleaseAnchors.map { ":${it}-neoforge:buildAndCollect" })
+	dependsOn(forgeVersions.map { ":${it}-forge:buildAndCollect" })
+}

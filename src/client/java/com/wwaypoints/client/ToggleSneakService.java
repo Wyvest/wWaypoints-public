@@ -41,7 +41,7 @@ public final class ToggleSneakService {
 	public static void tickKeybindOverrides(Minecraft client, ModConfig config) {
 		boolean overridesEnabled = config != null && config.sneakKeybindOverrides;
 		boolean physicalSneakDown = isPhysicalSneakKeyDown(client);
-		if (client != null && client.screen != null) {
+		if (client != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(client) != null) {
 			cancelArmed = false;
 			normalKeyWasDown = physicalSneakDown;
 			return;
@@ -98,7 +98,7 @@ public final class ToggleSneakService {
 			&& config != null
 			&& !config.sneakKeybindOverrides
 			&& client != null
-			&& client.screen == null
+			&& com.wwaypoints.client.compat.ClientScreenCompat.screen(client) == null
 			&& isPhysicalSneakKeyDown(client);
 	}
 
@@ -122,12 +122,12 @@ public final class ToggleSneakService {
 			}
 			if (key.getType() == InputConstants.Type.MOUSE) {
 				int button = key.getValue();
-				return button >= 0 && GLFW.glfwGetMouseButton(client.getWindow().handle(), button) == GLFW.GLFW_PRESS;
+				return button >= 0 && GLFW.glfwGetMouseButton(client.getWindow().getWindow(), button) == GLFW.GLFW_PRESS;
 			}
 			if (key.getType() == InputConstants.Type.SCANCODE) {
 				return false;
 			}
-			return key.getValue() > 0 && InputConstants.isKeyDown(client.getWindow(), key.getValue());
+			return key.getValue() > 0 && InputConstants.isKeyDown(client.getWindow().getWindow(), key.getValue());
 		} catch (Throwable ignored) {
 			return false;
 		}

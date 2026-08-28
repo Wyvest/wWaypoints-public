@@ -47,8 +47,8 @@ class TemplateImportExportServiceTest {
 		assertEquals("Tower (2)", second);
 		List<WaypointTemplates.Template> imported = WaypointTemplates.all();
 		assertEquals(2, imported.size());
-		assertEquals(Waypoint.DisplayMode.BOTH, imported.getFirst().group.displayMode);
-		assertEquals(Waypoint.DisplayMode.BOTH, imported.getFirst().members.getFirst().displayMode);
+		assertEquals(Waypoint.DisplayMode.BOTH, imported.get(0).group.displayMode);
+		assertEquals(Waypoint.DisplayMode.BOTH, imported.get(0).members.get(0).displayMode);
 	}
 
 	@Test

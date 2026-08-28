@@ -55,7 +55,7 @@ public final class RangeInputScreen extends ScaledModalScreen {
 		startField = new EditBox(this.font, panelX + padding, panelY + 52, panelWidth - padding * 2, buttonHeight, Component.literal("Start"));
 		startField.setValue(initialStart);
 		if (filter != null) {
-			startField.setFilter(filter::test);
+			com.wwaypoints.client.compat.EditBoxCompat.setFilter(startField, filter::test);
 		}
 		startField.setResponder(s -> validateAndUpdate());
 		addRenderableWidget(startField);
@@ -63,7 +63,7 @@ public final class RangeInputScreen extends ScaledModalScreen {
 		endField = new EditBox(this.font, panelX + padding, panelY + 96, panelWidth - padding * 2, buttonHeight, Component.literal("End"));
 		endField.setValue(initialEnd);
 		if (filter != null) {
-			endField.setFilter(filter::test);
+			com.wwaypoints.client.compat.EditBoxCompat.setFilter(endField, filter::test);
 		}
 		endField.setResponder(s -> validateAndUpdate());
 		addRenderableWidget(endField);

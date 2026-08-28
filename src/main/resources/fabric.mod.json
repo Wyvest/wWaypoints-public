@@ -6,7 +6,9 @@
 	"description": "In-world waypoints with clumps, groups, and a clean editor.",
 	"authors": [
 		"wSmoothie",
-		"Sheet_Ghost",
+		"Sheet_Ghost"
+	],
+	"contributors": [
 		"literal.uu"
 	],
 	"license": "All Rights Reserved",
@@ -24,6 +26,7 @@
 		}
 	},
 	"environment": "client",
+	"accessWidener": "wwaypoints.accesswidener",
 	"entrypoints": {
 		"main": [
 			"com.wwaypoints.WaypointsMod"
@@ -42,9 +45,9 @@
 		}
 	],
 	"depends": {
-		"fabricloader": ">=0.17.2",
-		"minecraft": ">=1.21.11 <1.22",
-		"java": ">=21",
+		"fabricloader": ">=${fabric_loader_version}",
+		"minecraft": "${minecraft_version}",
+		"java": ">=${java_version}",
 		"fabric-api": "*"
 	},
 	"suggests": {

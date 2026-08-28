@@ -22,7 +22,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-public final class ImportFromWorldScreen extends Screen {
+public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private enum SourceKind { SINGLEPLAYER, MULTIPLAYER }
 
 	private record WorldEntry(SourceKind kind, String worldId, WaypointStorage.WorldLocation location, String title, String subtitle, int waypointCount) {}
@@ -419,14 +419,26 @@ public final class ImportFromWorldScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (mx >= listX && mx <= listX + listW && my >= listY && my <= listY + listH) {
 			scrollPx = UiListViewport.scrollPixelsByWheel(scrollPx, deltaY, 18, maxScrollPx);
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mx, my, deltaY);
+		*///?}
 	}
 
 	private boolean handleScrollbarClick(double mouseX, double mouseY) {
@@ -471,8 +483,8 @@ public final class ImportFromWorldScreen extends Screen {
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 
 		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 60);
@@ -483,13 +495,13 @@ public final class ImportFromWorldScreen extends Screen {
 
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX, panelY, panelW, panelH, UiTheme.PANEL_BORDER);
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 24,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + panelW / 2, panelY + 8, UiTheme.TEXT);
 
 		guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.CONTROL_BG_DISABLED);
-		guiGraphics.renderOutline(listX, listY, listW, listH, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, listX, listY, listW, listH, UiTheme.PANEL_BORDER);
 
 		int y = listY + 6 - scrollPx;
 		boolean anyEntries = false;
@@ -556,7 +568,7 @@ public final class ImportFromWorldScreen extends Screen {
 			guiGraphics.drawCenteredString(this.font, Component.literal(status), panelX + panelW / 2, panelY + panelH - 46, UiTheme.TEXT_MUTED);
 		}
 
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	private void renderScrollbar(GuiGraphics guiGraphics) {

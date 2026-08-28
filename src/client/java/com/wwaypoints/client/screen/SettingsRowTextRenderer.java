@@ -4,9 +4,8 @@ import java.util.List;
 import java.util.function.Function;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 
 final class SettingsRowTextRenderer {
@@ -115,12 +114,12 @@ final class SettingsRowTextRenderer {
 			UiRenderUtil.fillRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x7621262D);
 			UiRenderUtil.outlineRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x55A8B2C0);
 			guiGraphics.hLine(resultCardX + 3, resultCardX + resultCardW - 4, cardY + 2, 0x1FFFFFFF);
-			Identifier icon = SettingsNavigationModel.sidebarIconForSearchMeta(row.meta);
+			ResourceLocation icon = SettingsNavigationModel.sidebarIconForSearchMeta(row.meta);
 			if (icon != null) {
 				int iconSize = 32;
 				int iconX = x;
 				int iconY = cardY + Math.max(0, (cardH - iconSize) / 2);
-				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, disabledRow ? 0xFF6F7C8A : 0xFFB8C6D8);
+				com.wwaypoints.client.compat.GuiCompat.blit(guiGraphics, icon, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, 16, 16, 16, 16, disabledRow ? 0xFF6F7C8A : 0xFFB8C6D8);
 				x += 50;
 				w = Math.max(1, w - 50);
 			}

@@ -7,17 +7,16 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
-final class ComposerResetButton extends AbstractWidget {
-	static final Identifier RESET_ICON = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/reset.png");
+final class ComposerResetButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
+	static final ResourceLocation RESET_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/reset.png");
 
 	private final Runnable onPress;
 	private final boolean orange;
-	private final Identifier icon;
+	private final ResourceLocation icon;
 	private final int iconTextureSize;
 	private boolean pressedVisual;
 
@@ -29,11 +28,11 @@ final class ComposerResetButton extends AbstractWidget {
 		this(x, y, width, height, message, onPress, orange, RESET_ICON, 10);
 	}
 
-	ComposerResetButton(int x, int y, int width, int height, Component message, Runnable onPress, boolean orange, Identifier icon) {
+	ComposerResetButton(int x, int y, int width, int height, Component message, Runnable onPress, boolean orange, ResourceLocation icon) {
 		this(x, y, width, height, message, onPress, orange, icon, 16);
 	}
 
-	ComposerResetButton(int x, int y, int width, int height, Component message, Runnable onPress, boolean orange, Identifier icon, int iconTextureSize) {
+	ComposerResetButton(int x, int y, int width, int height, Component message, Runnable onPress, boolean orange, ResourceLocation icon, int iconTextureSize) {
 		super(x, y, width, height, message != null ? message : Component.empty());
 		this.onPress = onPress;
 		this.orange = orange;
@@ -59,7 +58,7 @@ final class ComposerResetButton extends AbstractWidget {
 		return super.mouseReleased(event);
 	}
 
-	protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+	public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		renderButton(g);
 	}
 
@@ -81,7 +80,7 @@ final class ComposerResetButton extends AbstractWidget {
 			textColor = this.active ? 0xFFFFD8D8 : UiTheme.TEXT_SUBTLE;
 		}
 		g.fill(x, y, x + w, y + h, bg);
-		g.renderOutline(x, y, w, h, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, border);
 		g.hLine(x + 1, x + w - 2, y + 1, 0x16FFFFFF);
 		int iconSize = Math.min(this.iconTextureSize, Math.max(10, h - 6));
 		Font font = Minecraft.getInstance().font;
@@ -95,11 +94,11 @@ final class ComposerResetButton extends AbstractWidget {
 		int groupW = iconSize + 8 + labelW;
 		int iconX = x + Math.max(8, (w - groupW) / 2);
 		int iconY = y + Math.max(0, (h - iconSize) / 2);
-		g.pose().pushMatrix();
-		g.pose().translate(iconX, iconY);
-		g.pose().scale(iconSize / (float)this.iconTextureSize, iconSize / (float)this.iconTextureSize);
-		g.blit(RenderPipelines.GUI_TEXTURED, this.icon, 0, 0, 0.0F, 0.0F, this.iconTextureSize, this.iconTextureSize, this.iconTextureSize, this.iconTextureSize, textColor);
-		g.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(g).translate(iconX, iconY);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).scale(iconSize / (float)this.iconTextureSize, iconSize / (float)this.iconTextureSize);
+		com.wwaypoints.client.compat.GuiCompat.blit(g, this.icon, 0, 0, 0.0F, 0.0F, this.iconTextureSize, this.iconTextureSize, this.iconTextureSize, this.iconTextureSize, textColor);
+		com.wwaypoints.client.compat.GuiCompat.pose(g).popMatrix();
 		int textX = iconX + iconSize + 8;
 		g.drawString(font, Component.literal(label), textX, y + Math.max(0, (h - font.lineHeight) / 2) + 1, textColor, false);
 	}

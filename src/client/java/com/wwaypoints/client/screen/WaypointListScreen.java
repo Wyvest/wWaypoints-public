@@ -27,11 +27,10 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
@@ -63,15 +62,15 @@ public class WaypointListScreen extends WaypointListScreenState {
 	static final int FOLDER_FOLD_BUTTON_W = 16;
 	static final int FOLDER_ICON_TEXT_GAP = 5;
 	static final long SCALE_ANIM_DURATION_MS = 240L;
-	static final Identifier LOCK_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/lock.png");
-	static final Identifier COLLAPSE_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/collapse.png");
-	static final Identifier EYEDROPPER_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/eyedropper.png");
-	static final Identifier RESET_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/reset.png");
-	static final Identifier OPEN_MENU_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/open_menu.png");
-	static final Identifier LABEL_STYLIST_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/nav_label_stylist.png");
-	static final Identifier FOLDER_OPEN_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_open.png");
-	private static final Identifier FOLDER_HALF_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_half.png");
-	private static final Identifier FOLDER_CLOSED_ICON_TEX = Identifier.fromNamespaceAndPath("wwaypoints", "textures/gui/icons/folder_closed.png");
+	static final ResourceLocation LOCK_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/lock.png");
+	static final ResourceLocation COLLAPSE_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/collapse.png");
+	static final ResourceLocation EYEDROPPER_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eyedropper.png");
+	static final ResourceLocation RESET_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/reset.png");
+	static final ResourceLocation OPEN_MENU_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/open_menu.png");
+	static final ResourceLocation LABEL_STYLIST_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_label_stylist.png");
+	static final ResourceLocation FOLDER_OPEN_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_open.png");
+	private static final ResourceLocation FOLDER_HALF_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_half.png");
+	private static final ResourceLocation FOLDER_CLOSED_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_closed.png");
 	static final boolean DEBUG_FOLDER_TOP_DROP = false;
 	static final boolean DEBUG_DROP_TARGET = false;
 	public WaypointListScreen() {
@@ -188,6 +187,13 @@ public class WaypointListScreen extends WaypointListScreenState {
 	int sc(int v) {
 		return WaypointListViewportModel.sc(v);
 	}
+
+	//? if >=1.20.2 && <26 {
+	@Override
+	public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+		// WaypointListScreenRenderer already draws the configured dim surface.
+	}
+	//?}
 
 	int scCeil(int v) {
 		return WaypointListViewportModel.scCeil(v);
@@ -617,6 +623,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	void markDirty() {
 		dirty = true;
 		lastDirtyAtMs = System.currentTimeMillis();
+		com.wwaypoints.client.sharing.WaypointSharingService.get().onLocalWaypointsChanged();
 	}
 
 
@@ -667,6 +674,24 @@ public class WaypointListScreen extends WaypointListScreenState {
 		WaypointListScreenActions.deleteSelected(this);
 	}
 
+	void openSharing() {
+		if (selected == null) {
+			return;
+		}
+		boolean waypointShareable = selected.getType() == Waypoint.Type.NORMAL || selected.getType() == Waypoint.Type.CLUMP;
+		boolean sharedFolder = selected.getType() == Waypoint.Type.FOLDER
+			&& com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(selected) != null;
+		if (!waypointShareable && !sharedFolder) {
+			return;
+		}
+		ScreenPopupHost.open(this, new WaypointShareScreen(this, selected));
+	}
+
+	void stopSharingSelectedFolder() {
+		if (selected == null) return;
+		WaypointShareScreen.confirmStopSharing(this, selected, this::requestRefresh);
+	}
+
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (WaypointListScaleAnimation.inputBlocked(this)) {
@@ -700,8 +725,21 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
+		//? if >=1.20.2 {
 		return WaypointListScrollHandler.mouseScrolled(this, mouseX, mouseY, deltaX, deltaY, super::mouseScrolled);
+		//?} else {
+		/*return WaypointListScrollHandler.mouseScrolled(this, mouseX, mouseY, deltaX, deltaY,
+			(x, y, dx, dy) -> super.mouseScrolled(x, y, dy));
+		*///?}
 	}
 
 	@Override
@@ -768,7 +806,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 		return WaypointListViewportModel.rectFullyInsideListViewport(x, y, w, h, listLeft, listTop, listWidth, listHeight);
 	}
 
-	Identifier folderIconTexture(String folderId, boolean folded) {
+	ResourceLocation folderIconTexture(String folderId, boolean folded) {
 		return WaypointListFoldAnimationModel.folderIconTexture(
 			folderId,
 			folded,
@@ -779,7 +817,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 		);
 	}
 
-	Identifier folderToggleIconTexture() {
+	ResourceLocation folderToggleIconTexture() {
 		return WaypointListFoldAnimationModel.folderToggleIconTexture(
 			folderToggleAnimTargetOpen,
 			folderToggleAnimFolderIds,

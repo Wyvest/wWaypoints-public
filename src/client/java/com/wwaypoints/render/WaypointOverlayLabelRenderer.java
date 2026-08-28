@@ -13,7 +13,8 @@ import com.wwaypoints.client.mixin.GameRendererAccessor;
 import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
+//? if >=1.21
+//import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
@@ -121,7 +122,15 @@ public final class WaypointOverlayLabelRenderer {
 
 	private record SelectionState(int selected, double farthest, int farthestIdx) {}
 
-	public static void render(GuiGraphics guiGraphics, DeltaTracker tickDelta, WaypointManager waypointManager, ModConfig cfg) {
+	public static void render(
+		GuiGraphics guiGraphics,
+		//? if >=1.21
+		//DeltaTracker tickDelta,
+		//? if <1.21
+		float tickDelta,
+		WaypointManager waypointManager,
+		ModConfig cfg
+	) {
 		if (guiGraphics == null || waypointManager == null || cfg == null) {
 			return;
 		}
@@ -158,7 +167,13 @@ public final class WaypointOverlayLabelRenderer {
 		drawAimOverlayLabelPass(guiGraphics, waypointManager, cfg, frame, selected);
 	}
 
-	private static RenderFrame createRenderFrame(DeltaTracker tickDelta, ModConfig cfg) {
+	private static RenderFrame createRenderFrame(
+		//? if >=1.21
+		//DeltaTracker tickDelta,
+		//? if <1.21
+		float tickDelta,
+		ModConfig cfg
+	) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.level == null || mc.player == null) {
 			return null;
@@ -183,12 +198,22 @@ public final class WaypointOverlayLabelRenderer {
 		}
 
 		Camera cam = mc.gameRenderer.getMainCamera();
-		Vec3 camPos = cam.position();
-		float camYaw = cam.yRot();
-		float camPitch = cam.xRot();
+		//? if >=1.21.6 {
+		/*Vec3 camPos = cam.position();
+		*///?} else
+		Vec3 camPos = cam.getPosition();
+		float camYaw = cam.getYRot();
+		float camPitch = cam.getXRot();
 
-		float partialTick = tickDelta != null ? tickDelta.getGameTimeDeltaPartialTick(true) : 0.0f;
-		float rawFovDeg = ((GameRendererAccessor) (Object) mc.gameRenderer).wwaypoints$invokeGetFov(cam, partialTick, true);
+		//? if >=1.21 {
+		/*float partialTick = tickDelta != null ? tickDelta.getGameTimeDeltaPartialTick(true) : 0.0f;
+		*///?} else {
+		float partialTick = tickDelta;
+		//?}
+		//? if >=26.1 {
+		/*float rawFovDeg = cam.getFov();
+		*///?} else
+		float rawFovDeg = (float) ((GameRendererAccessor) (Object) mc.gameRenderer).wwaypoints$invokeGetFov(cam, partialTick, true);
 		float fovDeg = LabelProjection.sanitizeFovDegrees(rawFovDeg, (float) mc.options.fov().get());
 		double focalLength = (screenH * 0.5) / Math.tan(Math.toRadians(fovDeg) * 0.5);
 		double centerX = screenW * 0.5;

@@ -15,7 +15,7 @@ public class LocalPlayerToggleSneakMixin {
 		if (WaypointsClient.isToggleSneakEnabled()) {
 			if (!WaypointsClient.shouldToggleSneakStaySneakedInContainers()) {
 				Minecraft mc = Minecraft.getInstance();
-				if (mc != null && mc.screen != null) {
+				if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) != null) {
 					return;
 				}
 			}

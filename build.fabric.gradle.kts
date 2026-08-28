@@ -1,0 +1,159 @@
+import org.gradle.language.jvm.tasks.ProcessResources
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
+
+plugins {
+    id("dev.kikugie.loom-back-compat")
+    `maven-publish`
+}
+
+apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
+
+val compatibilityMinecraftRange = extra["compatibility.minecraftRange"] as String
+val compatibilityArchiveVersion = extra["compatibility.archiveVersion"] as String
+val compatibilityReleaseAnchor = extra["compatibility.releaseAnchor"] as Boolean
+
+version = "${property("mod.version")}+${compatibilityArchiveVersion}"
+group = property("mod.group") as String
+val quiltTarget = sc.current.project.endsWith("-quilt")
+// Quilt Loader consumes the Fabric descriptor and intermediary-mapped classes.
+base.archivesName = "${property("mod.name")} ${property("mod.version")} Fabric $compatibilityArchiveVersion"
+
+val requiredJava = when {
+    sc.current.parsed >= "26.1" -> JavaVersion.VERSION_25
+    sc.current.parsed >= "1.20.5" -> JavaVersion.VERSION_21
+    else -> JavaVersion.VERSION_17
+}
+repositories {
+    maven("https://maven.terraformersmc.com/releases/")
+    maven("https://maven.nucleoid.xyz/")
+    maven("https://maven.quiltmc.org/repository/release/")
+}
+
+configurations.configureEach {
+    if (quiltTarget) {
+        exclude(group = "net.fabricmc", module = "fabric-loader")
+    }
+}
+
+loom {
+    splitEnvironmentSourceSets()
+	if (sc.current.parsed < "1.21.5") {
+		accessWidenerPath = rootProject.file("src/main/resources/wwaypoints.accesswidener")
+	}
+
+    mods {
+        register("wwaypoints") {
+            sourceSet(sourceSets.main.get())
+            sourceSet(sourceSets["client"])
+        }
+    }
+
+    runConfigs.all {
+        preferGradleTask = true
+        generateRunConfig = true
+        runDirectory = rootProject.file("run/${sc.current.project}")
+		project.findProperty("wwaypoints.quickPlayWorld")?.toString()?.takeIf { it.isNotBlank() }?.let {
+			programArgs("--quickPlaySingleplayer", it)
+		}
+    }
+}
+
+dependencies {
+    minecraft("com.mojang:minecraft:${sc.current.version}")
+    loomx.applyMojangMappings()
+
+    if (quiltTarget) {
+        modImplementation("org.quiltmc:quilt-loader:${property("deps.quilt_loader")}")
+        implementation("net.fabricmc:sponge-mixin:0.17.2+mixin.0.8.7")
+        implementation("io.github.llamalad7:mixinextras-fabric:0.5.4")
+        implementation("org.quiltmc:quilt-json5:1.0.4+final")
+        implementation("org.quiltmc:quilt-config:1.3.3")
+    } else {
+        modImplementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
+    }
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
+    modImplementation("com.terraformersmc:modmenu:${property("deps.modmenu")}")
+
+    testImplementation(platform("org.junit:junit-bom:5.11.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(sourceSets["client"].output)
+}
+
+sourceSets.test {
+    compileClasspath += sourceSets["client"].output
+    runtimeClasspath += sourceSets["client"].output
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = requiredJava
+    targetCompatibility = requiredJava
+    toolchain.languageVersion = JavaLanguageVersion.of(requiredJava.majorVersion)
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    options.release = requiredJava.majorVersion.toInt()
+}
+
+tasks.withType<AbstractArchiveTask>().configureEach {
+    archiveVersion.set("")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    workingDir = rootProject.projectDir
+}
+
+tasks.processResources {
+    exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
+    // Quilt Loader natively consumes Fabric metadata. Shipping quilt.mod.json
+    // alongside it makes Quilt select Quilt entrypoints instead, while these
+    // shared sources intentionally implement Fabric's initializer interfaces.
+    exclude("quilt.mod.json")
+    val props = mapOf(
+        "version" to project.property("mod.version"),
+        "minecraft_version" to compatibilityMinecraftRange,
+        "java_version" to requiredJava.majorVersion,
+        "fabric_loader_version" to project.property("deps.fabric_loader"),
+        "modmenu_version" to project.property("deps.modmenu")
+    )
+    inputs.properties(props)
+    filesMatching("fabric.mod.json") {
+        if (sc.current.parsed >= "1.21.5") {
+            filter { line: String ->
+                if (line.contains("\"accessWidener\"") || line.contains("\"access_widener\"")) null else line
+            }
+        }
+        expand(props)
+    }
+}
+
+// The version-specific mixin config is generated into main resources. Do not also
+// package the Stonecutter source template from the split client resource set.
+tasks.named<ProcessResources>("processClientResources") {
+    exclude("wwaypoints.client.mixins.json")
+    if (sc.current.parsed < "1.21.6") {
+        exclude("assets/wwaypoints/shaders/core/rendertype_item_entity_translucent_cull_nofog.fsh")
+    }
+}
+
+tasks.register<Copy>("buildAndCollect") {
+    group = "build"
+    description = "Builds the combined Fabric+Quilt jar and collects it at the repository root."
+    dependsOn(loomx.modJar)
+    onlyIf { compatibilityReleaseAnchor }
+    from(loomx.modJar.flatMap { it.archiveFile })
+    into(rootProject.layout.buildDirectory.dir("cohorts"))
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("mavenJava") {
+            artifactId = property("mod.name") as String
+            from(components["java"])
+        }
+    }
+}

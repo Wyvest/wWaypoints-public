@@ -127,10 +127,10 @@ final class SettingsShellRenderer {
 		int y0 = panelTop - 6;
 		int y1 = panelBottom;
 		guiGraphics.fill(sidebarX0, y0, sidebarX1, y1, -1341124592);
-		guiGraphics.renderOutline(sidebarX0, y0, sidebarX1 - sidebarX0, y1 - y0, 822083583);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, sidebarX0, y0, sidebarX1 - sidebarX0, y1 - y0, 822083583);
 		guiGraphics.fill(sidebarX0, y0, sidebarX1, y0 + 24, -2145378272);
 		guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
-		guiGraphics.renderOutline(panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
 		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
 		if (drawText && font != null) {
 			guiGraphics.drawCenteredString(font, Component.literal("wWaypoints"), sidebarLeft + sidebarWidth / 2, panelTop + 2, -1381654);
@@ -156,7 +156,7 @@ final class SettingsShellRenderer {
 		int h = settingsSearchBox.getHeight() + 4;
 		boolean active = settingsSearchBox.isFocused() || searchActive;
 		guiGraphics.fill(x, y, x + w, y + h, active ? 0x70101010 : 0x58101010);
-		guiGraphics.renderOutline(x, y, w, h, active ? -11756801 : 822083583);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, active ? -11756801 : 822083583);
 	}
 }
 

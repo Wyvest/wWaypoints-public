@@ -37,7 +37,7 @@ final class SettingsComposerCanvasRenderer {
 		boolean zoomed = Math.abs(zoom - 1.0F) > 1.0E-4F;
 		int fill = hovered ? 587202559 : (zoomed ? 352321535 : 0);
 		g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, fill);
-		g.renderOutline(badgeX, badgeY, badgeW, badgeH, hovered ? -7829368 : 0);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, badgeX, badgeY, badgeW, badgeH, hovered ? -7829368 : 0);
 		int color = zoomed ? -11756801 : (hovered ? -1 : -4208688);
 		g.drawString(font, Component.literal(zoomText), badgeX + pad, badgeY + (badgeH - 9) / 2 + 1, color, false);
 	}
@@ -69,7 +69,7 @@ final class SettingsComposerCanvasRenderer {
 		} else {
 			g.fill(x, y, x + w, y + h, 637534208);
 		}
-		g.renderOutline(x, y, w, h, 822083583);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, 822083583);
 		renderGuides(g, x, y, w, h, checkerboard, centerGuides, centerX, labelGuideY, snapGX, snapGY);
 	}
 
@@ -82,7 +82,7 @@ final class SettingsComposerCanvasRenderer {
 		int y = bounds[1] - pad;
 		int w = bounds[2] + pad * 2;
 		int h = bounds[3] + pad * 2;
-		g.renderOutline(x, y, w, h, -11756801);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, -11756801);
 		if (handles != null) {
 			handles.render(g, x, y, w, h, null);
 		}
@@ -97,7 +97,7 @@ final class SettingsComposerCanvasRenderer {
 		int w = marqueeR[2];
 		int h = marqueeR[3];
 		g.fill(x, y, x + w, y + h, 541891327);
-		g.renderOutline(x, y, w, h, -867394817);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, -867394817);
 	}
 
 	static void renderHandles(GuiGraphics g, int[] centers, int handle, boolean[] visibleMask) {
@@ -109,9 +109,9 @@ final class SettingsComposerCanvasRenderer {
 			if (visibleMask != null && idx < visibleMask.length && !visibleMask[idx]) continue;
 			int cx = centers[i];
 			int cy = centers[i + 1];
-			g.renderOutline(cx - handle - 1, cy - handle - 1, handle * 2 + 3, handle * 2 + 3, -16116702);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, cx - handle - 1, cy - handle - 1, handle * 2 + 3, handle * 2 + 3, -16116702);
 			g.fill(cx - handle, cy - handle, cx + handle + 1, cy + handle + 1, -1379073);
-			g.renderOutline(cx - handle, cy - handle, handle * 2 + 1, handle * 2 + 1, -14797739);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, cx - handle, cy - handle, handle * 2 + 1, handle * 2 + 1, -14797739);
 		}
 	}
 
@@ -154,7 +154,7 @@ final class SettingsComposerCanvasRenderer {
 
 	static void renderElementOutline(GuiGraphics g, int x, int y, int w, int h, ShapeElement.Type type, int rotationDeg, int color) {
 		if (type == null || type == ShapeElement.Type.SQUARE) {
-			g.renderOutline(x, y, w, h, color);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, color);
 			return;
 		}
 		switch (type) {
@@ -191,7 +191,7 @@ final class SettingsComposerCanvasRenderer {
 				drawLine(g, b1x, b1y, b2x, b2y, color);
 				drawLine(g, b2x, b2y, ax, ay, color);
 			}
-			default -> g.renderOutline(x, y, w, h, color);
+			default -> com.wwaypoints.client.compat.GuiCompat.renderOutline(g, x, y, w, h, color);
 		}
 	}
 

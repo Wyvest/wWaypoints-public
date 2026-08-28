@@ -13,7 +13,7 @@ import net.minecraft.util.Mth;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class TemplatePickerScreen extends Screen {
+public final class TemplatePickerScreen extends com.wwaypoints.client.compat.CompatScreen {
 	private static final int PANEL_W = 420;
 	private static final int PANEL_H = 280;
 	private static final int PAD = 10;
@@ -106,14 +106,26 @@ public final class TemplatePickerScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (isMouseOverList(mx, my)) {
 			scrollRow = UiListViewport.scrollRowByWheel(scrollRow, deltaY, templates.size(), visibleRows);
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mx, my, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mx, my, deltaY);
+		*///?}
 	}
 
 	@Override
@@ -222,8 +234,8 @@ public final class TemplatePickerScreen extends Screen {
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		int mx = (int) Math.round(mouseX / screenScale);
 		int my = (int) Math.round(mouseY / screenScale);
-		guiGraphics.pose().pushMatrix();
-		guiGraphics.pose().scale(screenScale, screenScale);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(screenScale, screenScale);
 		if (!ScreenPopupHost.isRenderingHostedPopup()) {
 			guiGraphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY_DIM);
 		}
@@ -233,19 +245,19 @@ public final class TemplatePickerScreen extends Screen {
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_SHADOW : 0x30000000);
 		guiGraphics.fill(panelX, panelY, panelX + w, panelY + h,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG);
-		guiGraphics.renderOutline(panelX, panelY, w, h, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX, panelY, w, h, UiTheme.PANEL_BORDER);
 		guiGraphics.fill(panelX, panelY, panelX + w, panelY + 24,
 			ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_HEADER_BG : UiTheme.PANEL_HEADER_BG);
 		guiGraphics.drawCenteredString(this.font, this.title, panelX + w / 2, panelY + 8, UiTheme.TEXT);
 
 		// List box
 		guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.CONTROL_BG_DISABLED);
-		guiGraphics.renderOutline(listX, listY, listW, listH, UiTheme.PANEL_BORDER);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, listX, listY, listW, listH, UiTheme.PANEL_BORDER);
 
 		if (templates.isEmpty()) {
 			TemplateListUi.renderEmpty(guiGraphics, this.font, "No templates yet", panelX + w / 2, listY + listH / 2);
 			super.render(guiGraphics, mx, my, delta);
-			guiGraphics.pose().popMatrix();
+			com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 			return;
 		}
 
@@ -281,7 +293,7 @@ public final class TemplatePickerScreen extends Screen {
 		TemplateListUi.renderScrollbar(guiGraphics, templates.size(), visibleRows, scrollRow, listX, listY, listW, listH);
 
 		super.render(guiGraphics, mx, my, delta);
-		guiGraphics.pose().popMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
 	@Override

@@ -6,6 +6,7 @@ import com.wwaypoints.client.screen.WaypointCreatePreset;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.FolderData;
+import com.wwaypoints.client.sharing.WaypointSharingService;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointWorldRenderer;
 import com.wwaypoints.client.ModConfig;
@@ -38,13 +39,11 @@ import com.wwaypoints.client.StartupStateService;
 import com.wwaypoints.client.util.ClientDimensionUtils;
 import com.wwaypoints.client.util.KeyMappingUtils;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
+//? if fabric
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+//? if >=1.21.10 && fabric {
+/*import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+*///?}
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -56,10 +55,16 @@ import com.mojang.blaze3d.platform.InputConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.List;
-import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 
-public class WaypointsClient implements ClientModInitializer {
+public class WaypointsClient
+	//? if fabric
+	implements ClientModInitializer
+{
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
+
+	public static void renderToggleSneakIndicator(net.minecraft.client.gui.GuiGraphics graphics) {
+		ToggleSneakService.renderIndicator(graphics, getConfig());
+	}
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
 	private static String currentWorldId = "default";
 	private static String currentDimensionId = "minecraft:overworld";
@@ -143,6 +148,8 @@ public class WaypointsClient implements ClientModInitializer {
 	public static java.util.Collection<java.util.Map.Entry<String, KeyMapping>> getPresetCreateWaypointKeys() {
 		return keybindings.presetCreateKeys();
 	}
+
+	public static java.util.Collection<KeyMapping> getAllKeyMappings() { return keybindings.allMappings(); }
 
 	public static void syncPresetCreateKeybindings() {
 		keybindings.syncPresetCreateKeybindings();
@@ -229,61 +236,63 @@ public class WaypointsClient implements ClientModInitializer {
 		saveConfig();
 	}
 
+	private static boolean initialized;
+
+	public static synchronized void initClient() {
+		if (initialized) return;
+		initialized = true;
+		new WaypointsClient().initializeClient();
+	}
+
+	//? if fabric
 	@Override
 	public void onInitializeClient() {
+		initClient();
+		//? if fabric
+		com.wwaypoints.fabric.WaypointsFabricClientEvents.register();
+	}
+
+	private void initializeClient() {
 		log("WaypointsClient.onInitializeClient", "Client initialization started", null);
 
 		loadStartupState();
-		registerClientCommands();
+		registerClientCommandManager();
 		registerRenderCallbacks();
-		registerBlockInteractionCallbacks();
 		registerKeybinds();
-		registerClientTickHandlers();
 		registerChatHandlers();
-		registerWorldLifecycleHandlers();
 	}
 
 	private static void loadStartupState() {
 		config = StartupStateService.load(config);
 	}
 
-	private static void registerClientCommands() {
+	private static void registerClientCommandManager() {
 		ClientCommandRegistrar.register(WaypointsClient::openWaypointMenuCreateFromChatCoords, hopliteWaypointRuntime::createAutoPickTestWaypoint);
 	}
+
+	public static void registerNativeCommands(com.mojang.brigadier.CommandDispatcher<?> dispatcher) { ClientCommandRegistrar.registerCommands(dispatcher, WaypointsClient::openWaypointMenuCreateFromChatCoords, hopliteWaypointRuntime::createAutoPickTestWaypoint); }
 
 	private static void registerRenderCallbacks() {
 		WaypointWorldRenderer.register(waypointManager, () -> config);
 		// Render after translucent terrain so waypoint fill blends over transparent blocks without hiding them.
-		WorldRenderEvents.END_MAIN.register(WaypointWorldRenderer::renderEndMainTransparentImmediate);
+		//? if >=26.1 && fabric {
+		/*WorldRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(WaypointWorldRenderer::renderAfterEntities);
 		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
-		// Labels render in screen-space HUD overlay (not world geometry).
-		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> WaypointOverlayLabelRenderer.render(guiGraphics, tickDelta, getRenderWaypointManager(), getConfig()));
-		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> ToggleSneakService.renderIndicator(guiGraphics, getConfig()));
-	}
-
-	private static void registerBlockInteractionCallbacks() {
-		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-			try {
-				handleAutoPickUse(player, hitResult);
-			} catch (Throwable ignored) {
-			}
-			return net.minecraft.world.InteractionResult.PASS;
-		});
+		*///?} else if >=1.21.10 && fabric {
+		/*WorldRenderEvents.END_MAIN.register(WaypointWorldRenderer::renderEndMainTransparentImmediate);
+		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
+		*///?}
 	}
 
 	private static void registerKeybinds() {
 		keybindings.register(KeyMappingUtils.vanillaSneakOrder());
 	}
 
-	private static void registerClientTickHandlers() {
-		// Handle keybind presses
-		ClientTickEvents.END_CLIENT_TICK.register(WaypointsClient::tickClient);
-	}
-
-	private static void tickClient(Minecraft client) {
+	public static void tickClient(Minecraft client) {
 		WaylandCursorRecoveryService.tick(client);
 		tickWorldContext(client);
 		tickServerTransferDetection(client);
+		WaypointSharingService.get().tick(client);
 		hopliteWaypointRuntime.tickSupplyDrops(client);
 		tickDeathWaypoints(client);
 		hopliteWaypointRuntime.tickAutoPick(client);
@@ -306,7 +315,7 @@ public class WaypointsClient implements ClientModInitializer {
 				switchActiveDimension(currentDimensionId);
 			}
 		}
-		if (menuDimensionOverrideActive && client != null && client.screen == null) {
+		if (menuDimensionOverrideActive && client != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(client) == null) {
 			clearWaypointMenuDimensionOverride(client);
 		}
 		if (!menuDimensionOverrideActive && refreshRememberedDefaultBlockIcons()) {
@@ -361,7 +370,7 @@ public class WaypointsClient implements ClientModInitializer {
 
 	private static void showJoinWorldFirst(Minecraft client) {
 		if (client.gui != null && client.gui.getChat() != null) {
-			client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
+			com.wwaypoints.client.compat.ClientMessageCompat.chat(client, Component.literal("wWaypoints: Join a world first."));
 		}
 	}
 
@@ -369,19 +378,14 @@ public class WaypointsClient implements ClientModInitializer {
 		ChatWaypointIntegration.register(WaypointsClient::getConfig, WaypointsClient::openWaypointMenuCreateFromChatCoords, hopliteWaypointRuntime::maybeCreateSupplyDrop);
 	}
 
-	private static void registerWorldLifecycleHandlers() {
-		// Load/save per world
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> handleWorldJoin(client));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> handleWorldDisconnect());
-		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
-			if (WaypointStorage.getActiveLocation() != null) {
-				saveWaypoints();
-			}
-			WaypointStorage.flushPendingSaves();
-		});
+	public static void stopClient() {
+		if (WaypointStorage.getActiveLocation() != null) {
+			saveWaypoints();
+		}
+		WaypointStorage.flushPendingSaves();
 	}
 
-	private static void handleWorldJoin(Minecraft client) {
+	public static void handleWorldJoin(Minecraft client) {
 		WaypointStorage.flushPendingSaves();
 		String resolvedWorldId = WorldContextResolver.worldId(client);
 		String legacyWorldId = WorldContextResolver.legacyWorldId(client);
@@ -409,6 +413,7 @@ public class WaypointsClient implements ClientModInitializer {
 		}
 		// Persist any on-load cleanup (e.g., removing legacy trap entries).
 		saveWaypoints();
+		WaypointSharingService.get().onWorldJoin(client);
 	}
 
 	private static void migrateWorldIdsIfNeeded(Minecraft client, String resolvedWorldId, String legacyWorldId) {
@@ -448,9 +453,10 @@ public class WaypointsClient implements ClientModInitializer {
 		return loaded;
 	}
 
-	private static void handleWorldDisconnect() {
+	public static void handleWorldDisconnect() {
 		saveWaypoints();
 		WaypointStorage.flushPendingSaves();
+		WaypointSharingService.get().onWorldDisconnect();
 		serverTransferService.onWorldDisconnect();
 		resetDeathTracking();
 		clearProjectedRenderWaypoints();
@@ -533,6 +539,7 @@ public class WaypointsClient implements ClientModInitializer {
 		if (currentWorldId == null) {
 			return;
 		}
+		WaypointSharingService.get().onLocalWaypointsChanged();
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		String dimId = canonicalizeDimensionId(activeDimensionId);
 
@@ -583,12 +590,12 @@ public class WaypointsClient implements ClientModInitializer {
 		if (mc.gui != null) {
 			mc.gui.setOverlayMessage(styled, false);
 			if (mc.gui.getChat() != null) {
-				mc.gui.getChat().addMessage(Component.literal("wWaypoints: ").append(styled));
+				com.wwaypoints.client.compat.ClientMessageCompat.chat(mc, Component.literal("wWaypoints: ").append(styled));
 			}
 		}
 		if (mc.player != null) {
 			// Also show in actionbar for in-world usage.
-			mc.player.displayClientMessage(styled, true);
+			com.wwaypoints.client.compat.ClientMessageCompat.overlay(mc, styled);
 		}
 	}
 
@@ -917,7 +924,7 @@ public class WaypointsClient implements ClientModInitializer {
 		});
 	}
 
-	private static void handleAutoPickUse(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult providedHit) {
+	public static void handleAutoPickUse(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult providedHit) {
 		hopliteWaypointRuntime.handleAutoPickUse(player, providedHit);
 	}
 
@@ -931,7 +938,7 @@ public class WaypointsClient implements ClientModInitializer {
 
 	private static void notifyWaypointMenuNavigationChangedIfOpen() {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc != null && mc.screen instanceof com.wwaypoints.client.screen.WaypointListScreen s) {
+		if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) instanceof com.wwaypoints.client.screen.WaypointListScreen s) {
 			s.onExternalNavigationChanged();
 		}
 	}

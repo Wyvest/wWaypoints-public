@@ -68,7 +68,7 @@ final class SettingsSearchInteractionCoordinator {
    static void updatePointerCursor(SettingsScreen screen, int mouseX, int mouseY) {
       Minecraft minecraft = screen.minecraftClient();
       if (minecraft != null && minecraft.getWindow() != null) {
-         long windowHandle = minecraft.getWindow().handle();
+         long windowHandle = minecraft.getWindow().getWindow();
          boolean useHand = findClickableHeaderAt(screen, mouseX, mouseY) != null
             || findSearchJumpTargetAt(screen, mouseX, mouseY) != null
             || findRowActionTargetAt(screen, mouseX, mouseY) != null;
@@ -89,7 +89,7 @@ final class SettingsSearchInteractionCoordinator {
    static void resetPointerCursor(SettingsScreen screen) {
       Minecraft minecraft = screen.minecraftClient();
       if (minecraft != null && minecraft.getWindow() != null) {
-         long windowHandle = minecraft.getWindow().handle();
+         long windowHandle = minecraft.getWindow().getWindow();
          if (SettingsScreen.arrowCursorHandle == 0L) {
             SettingsScreen.arrowCursorHandle = GLFW.glfwCreateStandardCursor(221185);
          }

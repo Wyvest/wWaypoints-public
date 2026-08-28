@@ -12,7 +12,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
-public final class UiIntSlider extends AbstractSliderButton {
+public final class UiIntSlider extends com.wwaypoints.client.compat.CompatSliderButton {
 	private final IntSupplier getter;
 	private final IntConsumer setter;
 	private final int min;
@@ -95,7 +95,7 @@ public final class UiIntSlider extends AbstractSliderButton {
 			if (mc == null) {
 				return true;
 			}
-			Screen parent = mc.screen;
+			Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(mc);
 			int initial = getter != null ? getter.getAsInt() : defaultValue;
 			mc.setScreen(new NumericInputScreen(
 				parent,
@@ -169,7 +169,7 @@ public final class UiIntSlider extends AbstractSliderButton {
 			border = hovered ? UiTheme.CONTROL_BORDER_HOVER : UiTheme.CONTROL_BORDER;
 		}
 		guiGraphics.fill(x, y, x + w, y + h, bg);
-		guiGraphics.renderOutline(x, y, w, h, border);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, border);
 
 		int pad = 6;
 		int trackH = 3;
@@ -209,7 +209,7 @@ public final class UiIntSlider extends AbstractSliderButton {
 			knob = UiTheme.ACCENT;
 		}
 		guiGraphics.fill(knobX, knobY, knobX + knobW, knobY + knobH, knob);
-		guiGraphics.renderOutline(knobX, knobY, knobW, knobH, active ? 0x80FFFFFF : 0x30FFFFFF);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, knobX, knobY, knobW, knobH, active ? 0x80FFFFFF : 0x30FFFFFF);
 
 		if (message != null) {
 			int color = active ? UiTheme.TEXT : 0xFF6C7A8B;

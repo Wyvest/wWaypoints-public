@@ -88,10 +88,10 @@ final class WaypointListCoordinateFields {
 		if (v != null && !v.isBlank()) {
 			return;
 		}
-		int innerX = field.getX() + (field.isBordered() ? 4 : 0);
+		int innerX = field.getX() + (CompatEditBox.isBordered(field) ? 4 : 0);
 		int innerW = field.getInnerWidth();
 		int x = innerX + Math.max(0, (innerW - font.width(hint)) / 2);
-		int y = field.isBordered() ? field.getY() + (field.getHeight() - 8) / 2 : field.getY();
+		int y = CompatEditBox.isBordered(field) ? field.getY() + (field.getHeight() - 8) / 2 : field.getY();
 		guiGraphics.drawString(font, Component.literal(hint), x, y, color, false);
 	}
 

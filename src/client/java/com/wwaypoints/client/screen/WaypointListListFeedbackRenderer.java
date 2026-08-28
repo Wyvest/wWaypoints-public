@@ -35,7 +35,7 @@ final class WaypointListListFeedbackRenderer {
 		if (WaypointListScreen.DEBUG_FOLDER_TOP_DROP && screen.draggingActive && screen.dragSelectionHasFolder && screen.isRootScope() && screen.layoutRowTops != null) {
 			List<Integer> folderIndices = screen.folderIndicesInList();
 			if (!folderIndices.isEmpty()) {
-				int firstIdx = folderIndices.getFirst();
+				int firstIdx = folderIndices.get(0);
 				double top = screen.layoutRowTops[firstIdx];
 				int zone = screen.folderTopDropZonePx();
 				int y0 = (int)Math.max(screen.listTop, top - zone);

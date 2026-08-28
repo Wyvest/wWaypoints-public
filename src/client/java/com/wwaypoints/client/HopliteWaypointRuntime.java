@@ -60,7 +60,7 @@ public final class HopliteWaypointRuntime {
 		WaypointManager manager = context.waypointManager();
 		BlockPos pos = client.player.blockPosition();
 		if (manager.isOccupied(pos)) {
-			client.player.displayClientMessage(net.minecraft.network.chat.Component.literal("wWaypoints: Block is already occupied by a waypoint."), true);
+			com.wwaypoints.client.compat.ClientMessageCompat.overlay(client, net.minecraft.network.chat.Component.literal("wWaypoints: Block is already occupied by a waypoint."));
 			return false;
 		}
 		Waypoint created = manager.createWaypoint(pos, "AutoPick Test", HopliteAutoPickService.WAYPOINT_COLOR, HopliteAutoPickService.waypointIconId(), false, Waypoint.Type.NORMAL);

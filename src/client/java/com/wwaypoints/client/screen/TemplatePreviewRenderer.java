@@ -17,7 +17,7 @@ final class TemplatePreviewRenderer {
 
 	static void renderPreviewBox(GuiGraphics graphics, WaypointTemplates.Template template, int x, int y, int size) {
 		graphics.fill(x, y, x + size, y + size, 0x3813171B);
-		graphics.renderOutline(x, y, size, size, 0x604F5964);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, size, size, 0x604F5964);
 		renderChecker(graphics, x + 1, y + 1, size - 2, size - 2, 8);
 		Waypoint preview = templatePreviewWaypoint(template);
 		ModConfig cfg = WaypointsClient.getConfig();

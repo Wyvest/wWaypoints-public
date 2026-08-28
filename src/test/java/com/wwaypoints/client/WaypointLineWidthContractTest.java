@@ -18,7 +18,7 @@ final class WaypointLineWidthContractTest {
 		int firstWidth = source.indexOf("first.setLineWidth(lineWidth);", firstVertex);
 		int secondVertex = source.indexOf("VertexConsumer second = CompatVertex.lineVertex(", firstVertex);
 		int secondWidth = source.indexOf("second.setLineWidth(lineWidth);", secondVertex);
-		int methodEnd = source.indexOf("\n\t}\n", secondWidth);
+		int methodEnd = source.indexOf("\t}", secondWidth);
 
 		assertTrue(firstVertex >= 0);
 		assertTrue(firstWidth > firstVertex && firstWidth < secondVertex,

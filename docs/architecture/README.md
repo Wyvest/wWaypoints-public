@@ -162,13 +162,12 @@ The branch guard requires `minecraft_version=1.21.11`. Useful commands:
 
 ```powershell
 .\gradlew.bat test
-.\gradlew.bat codeHealth
 .\gradlew.bat build
 .\gradlew.bat cleanCohorts buildCohorts
 ```
 
 `cleanVersionBuilds` removes only generated `versions/*/build` output while preserving collected cohort JARs.
 
-`check` depends on `codeHealth`. Tests cover persistence/migration, manager hierarchy rules, creation services, label/preset behavior, UI math/state models, import/export helpers, and render contracts. Runtime checks must use an isolated CLI/Gradle instance, never a personal launcher installation.
+Tests cover persistence/migration, manager hierarchy rules, creation services, label/preset behavior, UI math/state models, import/export helpers, and render contracts. Runtime checks must use an isolated CLI/Gradle instance, never a personal launcher installation.
 
 Before finishing a behavior change, verify all relevant surfaces: runtime, settings/defaults, storage/migration, presets/templates, import/export, primary and detached editors, keybindings, and the active supported version branches when the task spans them.

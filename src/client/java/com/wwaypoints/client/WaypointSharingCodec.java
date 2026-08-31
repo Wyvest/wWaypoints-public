@@ -115,6 +115,19 @@ public final class WaypointSharingCodec {
 		return incomingFolderId;
 	}
 
+	public static Set<String> containerTreeIds(WaypointManager manager, String folderId) {
+		return Set.copyOf(collectContainerTree(manager, folderId));
+	}
+
+	public static void removeFolderTree(WaypointManager manager, String folderId) {
+		if (manager == null || folderId == null || folderId.isBlank()) return;
+		Set<String> removed = collectContainerTree(manager, folderId);
+		if (removed.isEmpty()) return;
+		merge(manager, new WaypointStorage.LoadResult(
+			List.of(), Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), List.of()
+		), removed, AppearancePolicy.SHARE_APPEARANCE);
+	}
+
 	public static String hash(JsonObject payload) {
 		try {
 			byte[] digest = MessageDigest.getInstance("SHA-256").digest(payload.toString().getBytes(StandardCharsets.UTF_8));

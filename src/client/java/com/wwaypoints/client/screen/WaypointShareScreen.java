@@ -4,6 +4,7 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointSharingCodec;
 import com.wwaypoints.client.sharing.SharingAuthService;
+import com.wwaypoints.client.sharing.PartySyncService;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -115,6 +116,14 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			}
 		}, true, sharedFolder != null || account.paid() ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT);
 		addModalWidget(folder);
+		y += 38;
+		PartySyncService.Info party = PartySyncService.get().snapshot();
+		String partyLabel = party.present() ? "Manage Party Sync" : "Start Party Sync";
+		UiButton partyButton = new UiButton(x, y, width, 28, Component.literal(partyLabel),
+			() -> ScreenPopupHost.open(this, new PartySyncScreen(this, waypoint)), true,
+			party.present() || account.paid() ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT);
+		partyButton.active = party.present() || account.paid();
+		addModalWidget(partyButton);
 		addCloseButton("Done");
 	}
 
@@ -385,7 +394,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		String plan = account.paid() ? "Paid Patreon plan" : "Free Patreon plan";
 		graphics.drawString(font, plan, textX, panelY + 38, account.paid() ? 0xFF78D69B : UiTheme.TEXT_MUTED, false);
 		String description = switch (mode) {
-			case HOME -> "Send an independent copy once, or keep a folder synchronized.";
+			case HOME -> "Send once, synchronize a durable folder, or start an ephemeral party.";
 			case ONE_TIME -> "Choose one player. Free accounts can send only to paid members.";
 			case CREATE_FOLDER -> "Choose the players who should receive and edit this folder.";
 			case INVITE -> "Choose one player to invite to this shared folder.";

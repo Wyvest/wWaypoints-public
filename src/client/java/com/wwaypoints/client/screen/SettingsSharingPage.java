@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.sharing.SharingAuthService;
+import com.wwaypoints.client.sharing.PartySyncService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -23,7 +24,10 @@ final class SettingsSharingPage {
 			case SIGNED_OUT -> addSignInRow(screen, y, btnH, rowGap, state.message());
 			case ERROR -> addRetryRow(screen, y, btnH, rowGap, state.message());
 			case CHECKING, STARTING, WAITING -> addPendingRow(screen, y, btnH, rowGap, state);
-			case SIGNED_IN -> addPlanRow(screen, y, btnH, rowGap, state);
+			case SIGNED_IN -> {
+				y = addPlanRow(screen, y, btnH, rowGap, state);
+				addPartyRow(screen, y, btnH, rowGap, state);
+			}
 		}
 	}
 
@@ -57,6 +61,18 @@ final class SettingsSharingPage {
 			UiButton.Style.DANGER
 		);
 		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Patreon connected", plan, unlink);
+	}
+
+	private static int addPartyRow(SettingsScreen screen, int y, int btnH, int rowGap, SharingAuthService.Snapshot state) {
+		PartySyncService.Info party = PartySyncService.get().snapshot();
+		String label = party.present() ? "Manage Party Sync" : "Start Party Sync";
+		String description = party.present()
+			? "Party membership persists across lobbies; waypoints appear only in the host's current world."
+			: "Create an ephemeral party folder for fast-paced servers and proxy networks.";
+		UiButton open = new UiButton(0, 0, 10, btnH, Component.literal(label),
+			() -> ScreenPopupHost.open(screen, new PartySyncScreen(screen, null)), true, UiButton.Style.PRIMARY);
+		open.active = party.present() || state.paid();
+		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Party Sync", description, open);
 	}
 
 	private static void signIn(SettingsScreen screen) {

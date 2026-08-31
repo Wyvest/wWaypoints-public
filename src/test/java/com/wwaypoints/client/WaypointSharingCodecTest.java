@@ -13,11 +13,33 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointSharingCodecTest {
+	@Test
+	void partyFolderTreeCanBeIdentifiedAndRemovedWithoutTouchingLocalWaypoints() {
+		WaypointManager manager = new WaypointManager();
+		Waypoint local = manager.createWaypointWithId("local-id", new BlockPos(8, 64, 8), "Local", 0x44AAEE,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		Waypoint member = manager.createWaypointWithId("party-member", new BlockPos(1, 64, 2), "Party", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		Waypoint folder = manager.createWaypointWithId("party-folder", BlockPos.ZERO, "Party Sync", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		manager.addMemberToFolder(folder, member);
+
+		assertEquals(java.util.Set.of(folder.getId(), member.getId()),
+			WaypointSharingCodec.containerTreeIds(manager, folder.getId()));
+		WaypointSharingCodec.removeFolderTree(manager, folder.getId());
+
+		assertSame(local, manager.getById(local.getId()));
+		assertEquals(1, manager.getWaypoints().size());
+		assertNull(manager.getById(folder.getId()));
+		assertNull(manager.getById(member.getId()));
+	}
+
 	@Test
 	void oneTimeShareImportsAnIndependentIdempotentCopy() {
 		WaypointManager sender = new WaypointManager();

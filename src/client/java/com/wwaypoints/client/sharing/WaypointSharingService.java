@@ -5,7 +5,6 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WaypointSharingCodec;
-import com.wwaypoints.client.WorldContextResolver;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
@@ -41,6 +40,7 @@ public final class WaypointSharingService {
 		nextPresenceAt = 0L;
 		nextSyncAt = 0L;
 		freeFoldersDisbanded = false;
+		PartySyncService.get().onWorldJoin();
 		auth.ensureValidated(() -> tick(client));
 	}
 
@@ -48,10 +48,13 @@ public final class WaypointSharingService {
 		presencePending = false;
 		syncPending = false;
 		folderUpdatesPending.clear();
+		PartySyncService.get().onWorldDisconnect();
+		SharingContextResolver.reset();
 	}
 
 	public void onLocalWaypointsChanged() {
 		nextSyncAt = 0L;
+		PartySyncService.get().onLocalWaypointsChanged();
 	}
 
 	public void tick(Minecraft client) {
@@ -61,7 +64,10 @@ public final class WaypointSharingService {
 		auth.ensureValidated(() -> tick(client));
 		SharingAuthService.Snapshot account = auth.snapshot();
 		String token = auth.sessionToken();
-		if (account.status() != SharingAuthService.Status.SIGNED_IN || token.isBlank()) return;
+		if (account.status() != SharingAuthService.Status.SIGNED_IN || token.isBlank()) {
+			PartySyncService.get().onAuthUnavailable();
+			return;
+		}
 
 		if (!account.paid() && !freeFoldersDisbanded) {
 			freeFoldersDisbanded = true;
@@ -69,6 +75,7 @@ public final class WaypointSharingService {
 			api.disbandOwned(token).exceptionally(error -> null);
 		}
 		if (account.paid()) freeFoldersDisbanded = false;
+		PartySyncService.get().tick(client, context, token);
 		long now = System.currentTimeMillis();
 		if (!presencePending && now >= nextPresenceAt) {
 			presencePending = true;
@@ -327,13 +334,7 @@ public final class WaypointSharingService {
 	}
 
 	private static SharingWorldContext context(Minecraft client) {
-		EssentialSharingContextResolver.Identity essential = EssentialSharingContextResolver.resolve(client);
-		if (essential != null) {
-			return new SharingWorldContext(essential.serverKey(), essential.worldKey(), WaypointsClient.getActiveDimensionId());
-		}
-		String serverKey = WorldContextResolver.sharingServerKey(client);
-		if (serverKey == null) return null;
-		return new SharingWorldContext(serverKey, WaypointsClient.getCurrentWorldId(), WaypointsClient.getActiveDimensionId());
+		return SharingContextResolver.resolve(client);
 	}
 
 	private static boolean sameContext(SharingWorldContext context, SharingApiClient.SharedFolder folder) {

@@ -90,7 +90,6 @@ final class SharingApiClient {
 		JsonObject folder
 	) {
 		JsonObject body = contextJson(context);
-		body.addProperty("dimension_key", context.dimensionKey());
 		body.addProperty("name", name);
 		body.add("members", gson.toJsonTree(members));
 		body.add("folder", folder);
@@ -163,6 +162,89 @@ final class SharingApiClient {
 		});
 	}
 
+	CompletableFuture<WaypointParty> createParty(
+		String token,
+		SharingWorldContext context,
+		List<String> members,
+		JsonObject folder
+	) {
+		JsonObject body = contextJson(context);
+		body.add("members", gson.toJsonTree(members));
+		body.add("folder", folder);
+		return request(token, "party/create", "POST", body).thenApply(response -> {
+			requireSuccess(response, 201);
+			return parseParty(object(response));
+		});
+	}
+
+	CompletableFuture<WaypointParty> party(String token, SharingWorldContext context) {
+		String query = "party?server_key=" + encode(context.serverKey())
+			+ "&world_key=" + encode(context.worldKey())
+			+ "&dimension_key=" + encode(context.dimensionKey());
+		return request(token, query, "GET", null).thenApply(response -> {
+			requireSuccess(response, 200);
+			JsonObject wrapper = object(response);
+			return !wrapper.has("party") || wrapper.get("party").isJsonNull()
+				? null : parseParty(wrapper.getAsJsonObject("party"));
+		});
+	}
+
+	CompletableFuture<Long> updateParty(
+		String token,
+		SharingWorldContext context,
+		String partyId,
+		long contextEpoch,
+		long revision,
+		JsonObject folder
+	) {
+		JsonObject body = contextJson(context);
+		body.addProperty("party_id", partyId);
+		body.addProperty("context_epoch", contextEpoch);
+		body.addProperty("base_revision", revision);
+		body.add("folder", folder);
+		return request(token, "party/update", "POST", body).thenApply(response -> {
+			requireSuccess(response, 200);
+			return object(response).get("revision").getAsLong();
+		});
+	}
+
+	CompletableFuture<Void> inviteParty(String token, SharingWorldContext context, String partyId, String username) {
+		JsonObject body = contextJson(context);
+		body.addProperty("party_id", partyId);
+		body.addProperty("target_username", username);
+		return request(token, "party/invite", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
+	CompletableFuture<Void> removePartyMember(String token, String partyId, String username) {
+		JsonObject body = new JsonObject();
+		body.addProperty("party_id", partyId);
+		body.addProperty("target_username", username);
+		return request(token, "party/remove-member", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
+	CompletableFuture<Void> leaveParty(String token, String partyId) {
+		return partyAction(token, "party/leave", partyId);
+	}
+
+	CompletableFuture<Void> disbandParty(String token, String partyId) {
+		return partyAction(token, "party/disband", partyId);
+	}
+
+	private CompletableFuture<Void> partyAction(String token, String path, String partyId) {
+		JsonObject body = new JsonObject();
+		body.addProperty("party_id", partyId);
+		return request(token, path, "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
 	private CompletableFuture<HttpResponse<String>> request(String token, String path, String method, JsonObject body) {
 		HttpRequest.Builder request = HttpRequest.newBuilder(API.resolve(path))
 			.timeout(TIMEOUT)
@@ -177,10 +259,13 @@ final class SharingApiClient {
 		return client.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString());
 	}
 
-	private static JsonObject contextJson(SharingWorldContext context) {
+	private JsonObject contextJson(SharingWorldContext context) {
 		JsonObject body = new JsonObject();
 		body.addProperty("server_key", context.serverKey());
 		body.addProperty("world_key", context.worldKey());
+		body.addProperty("dimension_key", context.dimensionKey());
+		body.addProperty("instance_key", context.instanceKey());
+		body.add("visible_players", gson.toJsonTree(context.visiblePlayers()));
 		return body;
 	}
 
@@ -217,12 +302,32 @@ final class SharingApiClient {
 			string(value, "name"), value.get("revision").getAsLong(), value.getAsJsonObject("folder"), members);
 	}
 
+	private static WaypointParty parseParty(JsonObject value) {
+		List<String> members = new ArrayList<>();
+		JsonArray values = value.getAsJsonArray("members");
+		if (values != null) {
+			for (JsonElement member : values) members.add(member.getAsString());
+		}
+		JsonObject folder = value.has("folder") && value.get("folder").isJsonObject()
+			? value.getAsJsonObject("folder") : null;
+		return new WaypointParty(
+			string(value, "party_id"), string(value, "owner"), bool(value, "owned"),
+			string(value, "server_key"), string(value, "world_key"), string(value, "dimension_key"),
+			string(value, "instance_key"), longValue(value, "context_epoch"), longValue(value, "revision"),
+			folder, members, string(value, "status"), longValue(value, "grace_seconds")
+		);
+	}
+
 	private static String string(JsonObject value, String key) {
 		return value != null && value.has(key) && !value.get(key).isJsonNull() ? value.get(key).getAsString() : "";
 	}
 
 	private static boolean bool(JsonObject value, String key) {
 		return value != null && value.has(key) && value.get(key).getAsBoolean();
+	}
+
+	private static long longValue(JsonObject value, String key) {
+		return value != null && value.has(key) && !value.get(key).isJsonNull() ? value.get(key).getAsLong() : 0L;
 	}
 
 	private static String encode(String value) {
@@ -246,6 +351,23 @@ final class SharingApiClient {
 		long revision,
 		JsonObject folder,
 		List<String> members
+	) {
+	}
+
+	record WaypointParty(
+		String partyId,
+		String owner,
+		boolean owned,
+		String serverKey,
+		String worldKey,
+		String dimensionKey,
+		String instanceKey,
+		long contextEpoch,
+		long revision,
+		JsonObject folder,
+		List<String> members,
+		String status,
+		long graceSeconds
 	) {
 	}
 

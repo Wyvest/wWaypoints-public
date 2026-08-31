@@ -2,7 +2,7 @@
 
 This is the compact, durable orientation document for contributors working in this repository. It describes the checked-in code, not a product wish list. Read `CONTRIBUTING.md` first for branch and verification rules, then read only the sections here relevant to the task. Update this file when a change makes it inaccurate.
 
-Last code review: 2026-08-26. Checkout: multi-version Fabric/Quilt, NeoForge, and Forge, mod `0.8.0-alpha`, Java 17/21/25 by Minecraft target.
+Last code review: 2026-08-31. Checkout: multi-version Fabric/Quilt, NeoForge, and Forge, mod `0.8.0-alpha`, Java 17/21/25 by Minecraft target.
 
 ## What the mod owns
 
@@ -13,6 +13,7 @@ wWaypoints is a client-only Fabric/Quilt, NeoForge, and Forge mod. It owns:
 - in-world block highlights plus screen-space label composition/rendering;
 - the waypoint list/editor, global settings, label stylist, preset library, template editor, and import/export UI;
 - quick creation, chat-coordinate capture, death waypoints, Hoplite helpers, hide cycles, folder keybinds, and toggle-sneak improvements;
+- Patreon-authenticated one-time sharing, durable shared folders, and ephemeral Party Sync folders;
 - a narrow UI/integration surface used by the sibling wWorld Map mod.
 
 The authoritative runtime facade is `WaypointsClient`. Most feature logic has been split into responsibility-focused services and screen helpers; do not rebuild those responsibilities in a root screen.
@@ -80,6 +81,35 @@ Global client data is intentionally not world-scoped:
 - `WaypointTemplates` + `WaypointTemplatesStorage`: reusable relative group/clump structures, rotated from a stored anchor/facing when applied.
 - `LabelPresetStore`: format-1 “My Presets” registry with stable UUID IDs, built-in origin/reset metadata, visibility, color/block properties, scale curves, and targeted built-in migrations.
 - pinned built-in/custom icons and UI preferences in `ModConfig`.
+
+## Waypoint sharing
+
+`SharingAuthService` owns the Minecraft-initiated Patreon session and
+`SharingApiClient` is the narrow HTTPS client for presence, one-time delivery,
+durable shared folders, and Party Sync. `SharingContextResolver` combines the
+proxy/server identity, wWaypoints world and dimension, a client-level instance
+key, and the current tab/player list. The backend uses mutual player-list
+visibility as the client-only same-lobby signal on proxy networks.
+
+`WaypointSharingService` polls ordinary shares and revisioned shared folders.
+`SharingStateStore` persists only durable shared-folder linkage; one-time
+deliveries become independent local copies after acknowledgment.
+
+`PartySyncService` permits one active roster per account. The paid host is the
+only editor and may place any waypoint tree under the transient Party Sync
+folder; invited members receive a locked local mirror. Members see that tree
+only while they are in the host's current world. A host context change advances
+the backend epoch and discards the old lobby payload while preserving the
+roster. A disconnected host has a 30-minute return window before the backend
+disbands the party.
+
+Party trees must never reach `WaypointStorage`. `TransientWaypointFilter`
+removes the active party folder, descendants, backing maps, and persistent
+container references from every save snapshot. Clearing, changing worlds,
+leaving, or disbanding removes the in-memory mirror. Both the waypoint share
+screen and Sharing settings page link to `PartySyncScreen`. wWorld Map consumes
+the same live `WaypointManager`, so active Party Sync waypoints appear there
+without a separate integration or server plugin.
 
 ## Label system
 

@@ -7,6 +7,8 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.FolderData;
 import com.wwaypoints.client.sharing.WaypointSharingService;
+import com.wwaypoints.client.sharing.PartySyncService;
+import com.wwaypoints.client.TransientWaypointFilter;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.WaypointWorldRenderer;
 import com.wwaypoints.client.ModConfig;
@@ -55,6 +57,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.List;
+import java.util.Set;
 
 public class WaypointsClient
 	//? if fabric
@@ -542,17 +545,25 @@ public class WaypointsClient
 		WaypointSharingService.get().onLocalWaypointsChanged();
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		String dimId = canonicalizeDimensionId(activeDimensionId);
-
-		WaypointStorage.saveByDimensionIdAsync(
-			currentWorldId,
-			dimId,
+		Set<String> transientIds = PartySyncService.get().transientWaypointIds();
+		TransientWaypointFilter.Snapshot persistent = TransientWaypointFilter.filter(
 			waypointManager.getInternal(),
 			waypointManager.getClumpsByIdInternal(),
 			waypointManager.getGroupsByIdInternal(),
 			waypointManager.getFoldersByIdInternal(),
-			getFoldedGroupIdsForCurrentContext(),
-			getFoldedFolderIdsForCurrentContext(),
-			getWaypointMenuNavigationForCurrentContext().stack()
+			transientIds
+		);
+
+		WaypointStorage.saveByDimensionIdAsync(
+			currentWorldId,
+			dimId,
+			persistent.waypoints(),
+			persistent.clumps(),
+			persistent.groups(),
+			persistent.folders(),
+			getFoldedGroupIdsForCurrentContext().stream().filter(id -> !transientIds.contains(id)).collect(java.util.stream.Collectors.toSet()),
+			getFoldedFolderIdsForCurrentContext().stream().filter(id -> !transientIds.contains(id)).collect(java.util.stream.Collectors.toSet()),
+			getWaypointMenuNavigationForCurrentContext().stack().stream().filter(entry -> !transientIds.contains(entry.id())).toList()
 		);
 	}
 

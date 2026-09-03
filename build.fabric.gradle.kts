@@ -1,5 +1,6 @@
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
+import groovy.json.JsonOutput
 
 plugins {
     id("dev.kikugie.loom-back-compat")
@@ -72,6 +73,29 @@ loom {
 		project.findProperty("wwaypoints.quickPlayWorld")?.toString()?.takeIf { it.isNotBlank() }?.let {
 			programArgs("--quickPlaySingleplayer", it)
 		}
+    }
+}
+
+tasks.register("prepareFastClient") {
+    group = "fabric"
+    description = "Compiles the client and writes a local direct-launch cache for runClient.bat."
+    dependsOn(tasks.named("clientClasses"), tasks.named("configureClientLaunch"))
+
+    doLast {
+        val runTask = tasks.named<JavaExec>("runClient").get()
+        val cacheFile = rootProject.layout.buildDirectory.file("fast-client/${sc.current.project}.json").get().asFile
+        cacheFile.parentFile.mkdirs()
+
+        val portableJvmArgs = runTask.allJvmArgs.filterNot { it.startsWith("-Ddevauth.") }
+        val payload = mapOf(
+            "java" to runTask.javaLauncher.get().executablePath.asFile.absolutePath,
+            "mainClass" to runTask.mainClass.get(),
+            "classpath" to runTask.classpath.asPath,
+            "jvmArgs" to portableJvmArgs,
+            "programArgs" to runTask.args.orEmpty()
+        )
+        cacheFile.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(payload)))
+        logger.lifecycle("Fast client launch cache written to {}", cacheFile)
     }
 }
 

@@ -200,10 +200,14 @@ The default Stonecutter development target is `1.21.11-fabric`. Useful commands:
 .\gradlew.bat cleanCohorts buildCohorts
 ```
 
-`runClient.bat <profile>` starts the 1.21.11 Fabric development client in
-`run/<profile>` with a profile-local DevAuth configuration. DevAuth is enabled
-only for that authenticated development run and is not bundled into release
-artifacts. Use distinct profile names when testing two accounts concurrently.
+`runClient.bat <profile>` is the default fast 1.21.11 Fabric development launch.
+It compiles through the isolated Gradle target only when source/build inputs are
+newer than the local launch cache, then starts Java directly on repeated runs.
+Use `runClient.bat <profile> -Refresh` to regenerate that cache explicitly. The
+generated machine-specific classpath stays ignored under `build/`; game data and
+profile-local DevAuth credentials stay ignored under `run/`. DevAuth is enabled
+only for authenticated development runs and is never bundled into release jars.
+Use distinct profile names when testing two accounts concurrently.
 
 `cleanVersionBuilds` removes only generated `versions/*/build` output while preserving collected cohort JARs.
 

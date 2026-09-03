@@ -10,6 +10,16 @@ Native client integrations are built for Fabric/Quilt, NeoForge, and Forge acros
 the supported Minecraft compatibility cohorts. Use `./gradlew buildCohorts` to
 produce the complete distribution matrix.
 
+## Development
+
+On Windows, `runClient.bat` starts the default Minecraft 1.21.11 Fabric client.
+Pass a profile name, such as `runClient.bat test-a`, to keep game and DevAuth
+data isolated. The first run or a run after source/build changes refreshes a
+local launch cache; repeated runs skip Gradle and start Java directly. Use
+`runClient.bat test-a -Refresh` to force regeneration. Machine-specific
+classpath data, mods, settings, worlds, and account credentials remain in the
+ignored `build/` and `run/` directories.
+
 ## License
 
 All Rights Reserved. See `LICENSE`.

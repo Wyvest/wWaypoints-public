@@ -32,6 +32,7 @@ final class ToggleRowWidget extends com.wwaypoints.client.compat.CompatAbstractW
 	private float onVisualRaw;
 	private float pressVisualRaw;
 	private long lastAnimMs;
+	private Integer switchRightEdge;
 
 	ToggleRowWidget(int x, int y, int width, int height, String label, BooleanSupplier isEnabled, Runnable onToggle) {
 		this(x, y, width, height, label, isEnabled, onToggle, null);
@@ -59,6 +60,10 @@ final class ToggleRowWidget extends com.wwaypoints.client.compat.CompatAbstractW
 		int textWidth = font.width(label != null ? label : "");
 		int iconWidth = withIcon ? ICON_SIZE + ICON_TEXT_GAP : 0;
 		return LABEL_LEFT_PADDING + iconWidth + textWidth + LABEL_SWITCH_GAP + SWITCH_RIGHT_PADDING + SWITCH_WIDTH + SWITCH_RIGHT_PADDING;
+	}
+
+	void setSwitchRightEdge(int switchRightEdge) {
+		this.switchRightEdge = switchRightEdge;
 	}
 
 	@Override
@@ -97,7 +102,9 @@ final class ToggleRowWidget extends com.wwaypoints.client.compat.CompatAbstractW
 
 		int segmentWidth = SWITCH_WIDTH;
 		int segmentHeight = Math.max(12, Math.min(16, height - 8));
-		int segmentX = switchOnly ? x + Math.max(0, (width - segmentWidth) / 2) : x + width - SWITCH_RIGHT_PADDING - segmentWidth;
+		int segmentX = switchRightEdge != null
+			? switchRightEdge - segmentWidth
+			: switchOnly ? x + Math.max(0, (width - segmentWidth) / 2) : x + width - SWITCH_RIGHT_PADDING - segmentWidth;
 		int segmentY = y + (height - segmentHeight) / 2;
 		updateAnimation(on);
 		float onVisual = Mth.clamp(onVisualRaw, 0.0f, 1.0f);

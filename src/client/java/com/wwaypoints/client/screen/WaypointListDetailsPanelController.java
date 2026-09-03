@@ -70,11 +70,24 @@ final class WaypointListDetailsPanelController {
 		context.folderKeybindRow = screen.folderKeybindRow;
 		context.lockedToggleRow = screen.lockedToggleRow;
 		WaypointDetailsScrollLayout.Result result = WaypointDetailsScrollLayout.layout(context);
+		alignPrimaryToggleEdges(screen);
 		screen.hsvSquareX = result.hsvSquareX();
 		screen.hsvSquareY = result.hsvSquareY();
 		screen.detailsScrollContentHeight = result.detailsScrollContentHeight();
 		screen.detailsScroll = result.detailsScroll();
 		screen.compactAdvancedBounds = result.compactAdvancedBounds();
+	}
+
+	private static void alignPrimaryToggleEdges(WaypointListScreen screen) {
+		int switchRightEdge = screen.detailsLeft + screen.detailsWidth - 14;
+		for (ToggleRowWidget toggle : new ToggleRowWidget[] {
+			screen.waypointVisibleToggle,
+			screen.blockToggleRow,
+			screen.throughWallsRow,
+			screen.lockedToggleRow
+		}) {
+			if (toggle != null) toggle.setSwitchRightEdge(switchRightEdge);
+		}
 	}
 }
 

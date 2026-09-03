@@ -24,6 +24,7 @@ public final class WaypointSharingService {
 	private final SharingStateStore state = new SharingStateStore();
 	private final Set<String> folderUpdatesPending = ConcurrentHashMap.newKeySet();
 	private volatile List<Invitation> invitations = List.of();
+	private volatile String invitationContextKey = "";
 	private long nextPresenceAt;
 	private long nextSyncAt;
 	private volatile boolean presencePending;
@@ -38,6 +39,8 @@ public final class WaypointSharingService {
 	}
 
 	public void onWorldJoin(Minecraft client) {
+		invitations = List.of();
+		invitationContextKey = "";
 		nextPresenceAt = 0L;
 		nextSyncAt = 0L;
 		freeFoldersDisbanded = false;
@@ -50,6 +53,7 @@ public final class WaypointSharingService {
 		syncPending = false;
 		folderUpdatesPending.clear();
 		invitations = List.of();
+		invitationContextKey = "";
 		PartySyncService.get().onWorldDisconnect();
 		SharingContextResolver.reset();
 	}
@@ -63,6 +67,7 @@ public final class WaypointSharingService {
 		if (client == null || client.player == null || client.level == null) return;
 		SharingWorldContext context = context(client);
 		if (context == null || !context.valid()) return;
+		selectInvitationContext(context);
 		auth.ensureValidated(() -> tick(client));
 		SharingAuthService.Snapshot account = auth.snapshot();
 		String token = auth.sessionToken();
@@ -253,12 +258,16 @@ public final class WaypointSharingService {
 	}
 
 	public List<Invitation> invitations() {
-		return invitations;
+		long now = System.currentTimeMillis();
+		return invitations.stream().filter(invitation -> !invitation.expired(now)).toList();
 	}
 
 	public List<Invitation> invitations(String dimensionKey) {
 		if (dimensionKey == null || dimensionKey.isBlank()) return List.of();
-		return invitations.stream().filter(invitation -> dimensionKey.equals(invitation.dimensionKey())).toList();
+		long now = System.currentTimeMillis();
+		return invitations.stream()
+			.filter(invitation -> dimensionKey.equals(invitation.dimensionKey()) && !invitation.expired(now))
+			.toList();
 	}
 
 	public void respondToInvitation(Invitation invitation, boolean accept, Consumer<Result<String>> callback) {
@@ -320,13 +329,27 @@ public final class WaypointSharingService {
 	}
 
 	private void sync(String token, SharingWorldContext context, Minecraft client) {
+		String requestedContextKey = invitationContextKey(context);
 		api.invitations(token, context).whenComplete((pending, inboxError) -> {
-			if (inboxError == null) invitations = pending.stream().map(Invitation::fromApi).toList();
+			if (inboxError == null && requestedContextKey.equals(invitationContextKey)) {
+				invitations = pending.stream().map(Invitation::fromApi).toList();
+			}
 		});
 		api.folders(token, context).whenComplete((folders, folderError) -> {
 			if (folderError == null) client.execute(() -> reconcileFolders(token, context, folders));
 			syncPending = false;
 		});
+	}
+
+	private void selectInvitationContext(SharingWorldContext context) {
+		String next = invitationContextKey(context);
+		if (next.equals(invitationContextKey)) return;
+		invitationContextKey = next;
+		invitations = List.of();
+	}
+
+	private static String invitationContextKey(SharingWorldContext context) {
+		return context.serverKey() + "\u0000" + context.worldKey();
 	}
 
 	private void reconcileFolders(String token, SharingWorldContext context, List<SharingApiClient.SharedFolder> remoteFolders) {
@@ -475,13 +498,18 @@ public final class WaypointSharingService {
 	public enum InvitationDirection { INCOMING, OUTGOING }
 
 	public record Invitation(String id, InvitationType type, InvitationDirection direction, String sender, String recipient,
-		String name, String dimensionKey, JsonObject payload) {
+		String senderUuid, String name, String dimensionKey, long expiresAtEpochMs, JsonObject payload) {
 		public boolean incoming() { return direction == InvitationDirection.INCOMING; }
+		public boolean expired(long nowEpochMs) { return expiresAtEpochMs > 0L && nowEpochMs >= expiresAtEpochMs; }
+		public long secondsRemaining(long nowEpochMs) {
+			if (expiresAtEpochMs <= 0L) return 0L;
+			return Math.max(0L, (expiresAtEpochMs - nowEpochMs + 999L) / 1000L);
+		}
 		private static Invitation fromApi(SharingApiClient.Invitation value) {
 			InvitationDirection direction = "outgoing".equalsIgnoreCase(value.direction())
 				? InvitationDirection.OUTGOING : InvitationDirection.INCOMING;
 			return new Invitation(value.invitationId(), InvitationType.fromApi(value.kind()), direction, value.sender(),
-				value.recipient(), value.name(), value.dimensionKey(), value.payload());
+				value.recipient(), value.senderUuid(), value.name(), value.dimensionKey(), value.expiresAtEpochMs(), value.payload());
 		}
 	}
 

@@ -10,7 +10,7 @@ import java.util.function.IntSupplier;
 
 final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private static final ResourceLocation INCOMING_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/invitation.png");
-	private static final ResourceLocation OUTGOING_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/sharing_sent.png");
+	static final ResourceLocation OUTGOING_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/sharing_sent.png");
 	private final Runnable onPress;
 	private final IntSupplier incomingCountSupplier;
 	private boolean pressedVisual;
@@ -48,7 +48,7 @@ final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatA
 		if (pressedVisual && isHovered) graphics.vLine(x + 1, y + 1, y + h - 2, 0x24000000);
 		int incomingCount = incomingCountSupplier != null ? incomingCountSupplier.getAsInt() : 0;
 		ResourceLocation icon = incomingCount > 0 ? INCOMING_ICON : OUTGOING_ICON;
-		int tint = incomingCount > 0 ? 0xFFFFFFFF : 0xFF7DE39A;
+		int tint = 0xFFFFFFFF;
 		WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, x + (w - 16) / 2, y + (h - 16) / 2, 16, 16, 16, tint);
 		if (incomingCount > 0) {
 			String badge = incomingCount > 9 ? "9+" : Integer.toString(incomingCount);

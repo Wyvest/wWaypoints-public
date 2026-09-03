@@ -5,6 +5,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	public enum Style {
@@ -16,6 +17,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 	private final Runnable onPress;
 	private final boolean strong;
 	private final Style style;
+	private ResourceLocation leadingIcon;
 	private boolean pressedVisual;
 
 	public UiButton(int x, int y, int w, int h, Component message, Runnable onPress) {
@@ -31,6 +33,11 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 		this.onPress = onPress;
 		this.strong = strong;
 		this.style = style != null ? style : Style.DEFAULT;
+	}
+
+	public UiButton withLeadingIcon(ResourceLocation icon) {
+		this.leadingIcon = icon;
+		return this;
 	}
 
 	@Override
@@ -91,25 +98,31 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 		}
 
 		var font = net.minecraft.client.Minecraft.getInstance().font;
-		int maxW = Math.max(0, w - 12);
+		int iconSize = leadingIcon != null ? 12 : 0;
+		int iconGap = leadingIcon != null ? 4 : 0;
+		int maxW = Math.max(0, w - 12 - iconSize - iconGap);
 		String rawLabel = msg.getString();
 		boolean onOffToggle = "ON".equals(rawLabel) || "OFF".equals(rawLabel);
 		int textY = y + Math.max(0, (h - font.lineHeight) / 2) + (onOffToggle ? 4 : 2);
-
-		if (font.width(msg) <= maxW) {
-			int baseColor = active ? 0xFFFFFFFF : disabledText();
+		int baseColor = active ? 0xFFFFFFFF : disabledText();
+		if (font.width(msg) <= maxW && leadingIcon == null) {
 			guiGraphics.drawCenteredString(font, msg, x + w / 2, textY, baseColor);
 			return;
 		}
 
-		// Fallback truncation path for overlong labels. This loses per-span styles, but preserves layout.
-		int color = active ? UiTheme.TEXT : disabledText();
 		String s = msg.getString();
 		String ellipsis = "…";
 		if (font.width(s) > maxW && maxW > font.width(ellipsis)) {
 			s = font.plainSubstrByWidth(s, maxW - font.width(ellipsis)) + ellipsis;
 		}
-		guiGraphics.drawCenteredString(font, Component.literal(s), x + w / 2, textY, color);
+		int totalWidth = iconSize + iconGap + font.width(s);
+		int contentX = x + Math.max(5, (w - totalWidth) / 2);
+		if (leadingIcon != null) {
+			com.wwaypoints.client.compat.GuiCompat.blit(guiGraphics, leadingIcon, contentX, y + (h - iconSize) / 2,
+				0.0F, 0.0F, iconSize, iconSize, 16, 16, baseColor);
+			contentX += iconSize + iconGap;
+		}
+		guiGraphics.drawString(font, Component.literal(s), contentX, textY, baseColor, false);
 	}
 
 	@Override

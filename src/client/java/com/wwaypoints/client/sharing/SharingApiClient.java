@@ -12,6 +12,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -71,7 +72,8 @@ final class SharingApiClient {
 						? item.getAsJsonObject("payload") : null;
 					result.add(new Invitation(string(item, "invitation_id"), string(item, "kind"),
 						string(item, "direction"), string(item, "sender"), string(item, "recipient"),
-						string(item, "name"), string(item, "dimension_key"), payload));
+						string(item, "sender_uuid"), string(item, "name"), string(item, "dimension_key"),
+						instantMillis(item, "expires_at"), payload));
 				}
 			}
 			return result;
@@ -348,6 +350,16 @@ final class SharingApiClient {
 		return value != null && value.has(key) && !value.get(key).isJsonNull() ? value.get(key).getAsLong() : 0L;
 	}
 
+	private static long instantMillis(JsonObject value, String key) {
+		String raw = string(value, key);
+		if (raw.isBlank()) return 0L;
+		try {
+			return Instant.parse(raw).toEpochMilli();
+		} catch (Exception ignored) {
+			return 0L;
+		}
+	}
+
 	private static String encode(String value) {
 		return URLEncoder.encode(value, StandardCharsets.UTF_8);
 	}
@@ -355,8 +367,8 @@ final class SharingApiClient {
 	record Player(String username, boolean paid, boolean canOneTimeShare) {
 	}
 
-	record Invitation(String invitationId, String kind, String direction, String sender, String recipient, String name,
-		String dimensionKey, JsonObject payload) {
+	record Invitation(String invitationId, String kind, String direction, String sender, String recipient, String senderUuid,
+		String name, String dimensionKey, long expiresAtEpochMs, JsonObject payload) {
 	}
 
 	record SharedFolder(

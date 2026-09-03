@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.authlib.GameProfile;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,9 +18,16 @@ import net.minecraft.resources.ResourceLocation;
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 final class SharingInvitationInboxScreen extends ScaledModalScreen {
+	//? if >=1.20.2 {
+	private static final Map<UUID, PlayerSkin> CACHED_REMOTE_SKINS = new ConcurrentHashMap<>();
+	private static final Set<UUID> REMOTE_SKIN_LOADS = ConcurrentHashMap.newKeySet();
+	//?}
 	private static final ResourceLocation SENT_ICON = com.wwaypoints.client.compat.CompatId.of(
 		"wwaypoints", "textures/gui/icons/sharing_sent.png"
 	);
@@ -107,6 +115,13 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		renderScrollbar(graphics);
 	}
 
+	@Override
+	public void tick() {
+		super.tick();
+		long now = System.currentTimeMillis();
+		if (items.stream().anyMatch(invitation -> invitation.expired(now))) init();
+	}
+
 	private void renderCountBadge(GuiGraphics graphics) {
 		if (items.isEmpty()) return;
 		String count = items.size() > 99 ? "99+" : Integer.toString(items.size());
@@ -132,7 +147,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, tileX, tileY, ICON_TILE_SIZE, ICON_TILE_SIZE,
 			invitation.incoming() ? 0x8067B7EF : 0x8073D889);
 		if (invitation.incoming()) {
-			renderPlayerFace(graphics, invitation.sender(), tileX + 2, tileY + 2, 24);
+			renderPlayerFace(graphics, invitation.sender(), invitation.senderUuid(), tileX + 2, tileY + 2, 24);
 		} else {
 			com.wwaypoints.client.compat.GuiCompat.blit(graphics, SENT_ICON, tileX + 6, tileY + 6,
 				0.0F, 0.0F, 16, 16, 16, 16, 0xFF7DE39A);
@@ -142,20 +157,26 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		int textX = tileX + ICON_TILE_SIZE + 8;
 		int maxTextWidth = Math.max(20, x + width - actionWidth - textX);
 		graphics.drawString(font, Component.literal(fit(title(invitation), maxTextWidth)), textX, y + 7, UiTheme.TEXT, false);
-		graphics.drawString(font, Component.literal(fit(summary(invitation), maxTextWidth)), textX, y + 21, UiTheme.TEXT_MUTED, false);
+		String countdown = invitation.expiresAtEpochMs() > 0L
+			? " · " + invitation.secondsRemaining(System.currentTimeMillis()) + "s"
+			: "";
+		graphics.drawString(font, Component.literal(fit(summary(invitation) + countdown, maxTextWidth)), textX, y + 21, UiTheme.TEXT_MUTED, false);
 	}
 
-	private void renderPlayerFace(GuiGraphics graphics, String username, int x, int y, int size) {
+	private void renderPlayerFace(GuiGraphics graphics, String username, String senderUuid, int x, int y, int size) {
 		Minecraft mc = Minecraft.getInstance();
-		UUID fallbackUuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + safeName(username)).getBytes(StandardCharsets.UTF_8));
+		UUID verifiedUuid = WaypointPlayerSkinUtil.parseUuidOrNull(senderUuid);
+		UUID fallbackUuid = verifiedUuid != null ? verifiedUuid
+			: UUID.nameUUIDFromBytes(("OfflinePlayer:" + safeName(username)).getBytes(StandardCharsets.UTF_8));
 		try {
 			PlayerInfo info = mc.getConnection() != null ? mc.getConnection().getPlayerInfo(username) : null;
 			//? if >=1.20.2 {
-			PlayerSkin skin = info != null ? info.getSkin() : DefaultPlayerSkin.get(fallbackUuid);
+			PlayerSkin skin = resolvePlayerSkin(mc, info, safeName(username), fallbackUuid, verifiedUuid != null);
 			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
 			//?} else {
 			/*net.minecraft.resources.ResourceLocation skin = info != null
-				? info.getSkinLocation() : DefaultPlayerSkin.getDefaultSkin(fallbackUuid);
+				? info.getSkinLocation()
+				: mc.getSkinManager().getInsecureSkinLocation(new GameProfile(fallbackUuid, safeName(username)));
 			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
 			*///?}
 		} catch (Throwable ignored) {
@@ -164,6 +185,33 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 			graphics.fill(x + 4, y + size / 2 + 4, x + size - 4, y + size - 3, 0xFFB8C6D8);
 		}
 	}
+
+	//? if >=1.20.2 {
+	private PlayerSkin resolvePlayerSkin(Minecraft mc, PlayerInfo info, String username, UUID uuid, boolean verifiedUuid) {
+		if (info != null) {
+			PlayerSkin skin = info.getSkin();
+			if (verifiedUuid) CACHED_REMOTE_SKINS.put(uuid, skin);
+			return skin;
+		}
+		PlayerSkin cached = CACHED_REMOTE_SKINS.get(uuid);
+		if (cached != null) return cached;
+		if (verifiedUuid && REMOTE_SKIN_LOADS.add(uuid)) {
+			GameProfile profile = new GameProfile(uuid, username);
+			//? if >=1.21.9 {
+			/*mc.getSkinManager().get(profile).whenComplete((result, error) -> {
+				if (error == null) result.ifPresent(skin -> CACHED_REMOTE_SKINS.put(uuid, skin));
+				REMOTE_SKIN_LOADS.remove(uuid);
+			});
+			*///?} else {
+			mc.getSkinManager().getOrLoad(profile).whenComplete((skin, error) -> {
+				if (error == null && skin != null) CACHED_REMOTE_SKINS.put(uuid, skin);
+				REMOTE_SKIN_LOADS.remove(uuid);
+			});
+			//?}
+		}
+		return DefaultPlayerSkin.get(uuid);
+	}
+	//?}
 
 	private void renderScrollbar(GuiGraphics graphics) {
 		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
@@ -176,7 +224,15 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
 		double mx = mouseX / screenScale;
 		double my = mouseY / screenScale;
 		if (UiListViewport.contains(mx, my, listX, listY, listWidth, listHeight)) {
@@ -187,7 +243,11 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 			}
 			return true;
 		}
+		//? if >=1.20.2 {
 		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mouseX, mouseY, deltaY);
+		*///?}
 	}
 
 	@Override

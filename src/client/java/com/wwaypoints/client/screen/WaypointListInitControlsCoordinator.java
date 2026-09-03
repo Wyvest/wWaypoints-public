@@ -300,7 +300,7 @@ final class WaypointListInitControlsCoordinator {
 			screen::deleteSelected,
 			true,
 			UiButton.Style.DANGER
-		);
+		).withLeadingIcon(PresetLibraryScreen.DELETE_ICON);
 		screen.addWaypointWidget(cancelButton);
 		screen.deleteButton = cancelButton;
 
@@ -313,7 +313,7 @@ final class WaypointListInitControlsCoordinator {
 			screen::openSharing,
 			true,
 			UiButton.Style.PRIMARY
-		);
+		).withLeadingIcon(SharingInvitationButton.OUTGOING_ICON);
 		screen.addWaypointWidget(shareButton);
 		screen.shareButton = shareButton;
 

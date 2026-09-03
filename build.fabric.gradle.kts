@@ -28,7 +28,17 @@ repositories {
     maven("https://maven.terraformersmc.com/releases/")
     maven("https://maven.nucleoid.xyz/")
     maven("https://maven.quiltmc.org/repository/release/")
+    maven("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1") {
+        name = "DevAuth"
+        content { includeGroup("me.djtheredstoner") }
+    }
 }
+
+val authenticatedDevClient = providers.gradleProperty("authenticatedDevClient")
+    .map(String::toBoolean)
+    .getOrElse(false)
+val requestedRunDirectory = providers.gradleProperty("wwaypointsRunDirectory").orNull
+val devAuthConfigDirectory = providers.gradleProperty("wwaypointsDevAuthConfigDirectory").orNull
 
 configurations.configureEach {
     if (quiltTarget) {
@@ -52,7 +62,13 @@ loom {
     runConfigs.all {
         preferGradleTask = true
         generateRunConfig = true
-        runDirectory = rootProject.file("run/${sc.current.project}")
+        runDirectory = requestedRunDirectory?.let(rootProject::file)
+            ?: rootProject.file("run/${sc.current.project}")
+        if (name == "client" && authenticatedDevClient) {
+            vmArg("-Ddevauth.enabled=true")
+            vmArg("-Ddevauth.account=main")
+            devAuthConfigDirectory?.let { vmArg("-Ddevauth.configDir=${rootProject.file(it).absolutePath}") }
+        }
 		project.findProperty("wwaypoints.quickPlayWorld")?.toString()?.takeIf { it.isNotBlank() }?.let {
 			programArgs("--quickPlaySingleplayer", it)
 		}
@@ -74,6 +90,10 @@ dependencies {
     }
     modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
     modImplementation("com.terraformersmc:modmenu:${property("deps.modmenu")}")
+    if (authenticatedDevClient && sc.current.parsed <= "1.21.11") {
+        // Development-only Microsoft authentication. This is never bundled in release jars.
+        modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:${property("deps.devauth")}")
+    }
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")

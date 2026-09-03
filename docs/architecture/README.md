@@ -99,8 +99,9 @@ visibility as the client-only same-lobby signal on proxy networks.
 `SharingStateStore` persists only durable shared-folder linkage; one-time
 deliveries become independent local copies after acknowledgment.
 
-The Create menu splits shared-folder creation into a blue normal action and a
-purple Party action. The normal flow is intentionally a visual-only preview: a
+The Create menu opens a second in-place choice view from its single shared-folder
+card, offering a blue normal action and a purple Party action with Back returning
+to the main menu. The normal flow is intentionally a visual-only preview: a
 Patreon-connected account can create a local folder marked by the
 reserved `wwaypoints:shared_folder_draft` icon ID. That marker drives the
 strong blue-to-selected-color folder gradient and editor title, but it is not registered with the

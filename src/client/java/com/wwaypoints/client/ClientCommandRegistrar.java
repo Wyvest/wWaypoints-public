@@ -134,6 +134,31 @@ public final class ClientCommandRegistrar {
 					)
 				)
 			);
+
+			commands.register(literal("wwp_glint")
+				.executes(ctx -> {
+					showGlintStrength();
+					return 1;
+				})
+				.then(argument("strength", IntegerArgumentType.integer(0, 200))
+					.executes(ctx -> {
+						int strength = IntegerArgumentType.getInteger(ctx, "strength");
+						SharedFolderGlintTuning.setStrengthPercent(strength);
+						showGlintStrength();
+						return 1;
+					})
+				)
+			);
+	}
+
+	private static void showGlintStrength() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null) {
+			com.wwaypoints.client.compat.ClientMessageCompat.chat(
+				mc,
+				Component.literal("Shared folder glint strength: " + SharedFolderGlintTuning.strengthPercent() + "%")
+			);
+		}
 	}
 
 	private static LiteralArgumentBuilder<SharedSuggestionProvider> literal(String name) {

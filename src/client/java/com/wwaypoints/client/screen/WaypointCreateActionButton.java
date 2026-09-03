@@ -13,7 +13,6 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 	private final ResourceLocation icon;
 	private final int textureSize;
 	private final Runnable onPress;
-	private final boolean primary;
 	private final boolean enchanted;
 	private boolean pressed;
 
@@ -27,7 +26,6 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		ResourceLocation icon,
 		int textureSize,
 		Runnable onPress,
-		boolean primary,
 		boolean enchanted
 	) {
 		super(x, y, width, height, title);
@@ -35,7 +33,6 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		this.icon = icon;
 		this.textureSize = Math.max(1, textureSize);
 		this.onPress = onPress;
-		this.primary = primary;
 		this.enchanted = enchanted;
 	}
 
@@ -67,19 +64,19 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int background = !active ? UiTheme.CONTROL_BG_DISABLED
 			: pressed && hovered ? 0x883A5270
 			: hovered ? 0x70334355
-			: primary ? 0x60304058 : UiTheme.CONTROL_BG_STRONG;
+			: UiTheme.CONTROL_BG_STRONG;
 		int border = !active ? UiTheme.CONTROL_BORDER
-			: hovered || primary ? 0x8069B0FF : UiTheme.CONTROL_BORDER_STRONG;
+			: hovered ? 0x8069B0FF : UiTheme.CONTROL_BORDER_STRONG;
 
 		graphics.fill(x, y, x + width, y + height, background);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
 		graphics.hLine(x + 1, x + width - 2, y + 1, 0x16FFFFFF);
-		if (primary || hovered) graphics.fill(x, y + 1, x + 2, y + height - 1, UiTheme.ACCENT);
+		if (hovered) graphics.fill(x, y + 1, x + 2, y + height - 1, UiTheme.ACCENT);
 
 		int iconSize = 18;
 		int iconX = x + 10;
 		int iconY = y + (height - iconSize) / 2;
-		int iconTint = !active ? 0xFF5E6772 : primary || hovered ? 0xFF69B0FF : UiTheme.TEXT_MUTED;
+		int iconTint = !active ? 0xFF5E6772 : hovered ? 0xFF69B0FF : UiTheme.TEXT_MUTED;
 		if (icon != null) {
 			WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, iconX, iconY, iconSize, iconSize, textureSize, iconTint);
 			if (enchanted && active) {

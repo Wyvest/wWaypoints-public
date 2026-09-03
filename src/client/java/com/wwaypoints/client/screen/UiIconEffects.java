@@ -1,6 +1,5 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.SharedFolderGlintTuning;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -35,7 +34,7 @@ final class UiIconEffects {
 		float alphaScale,
 		long periodMillis
 	) {
-		float tunedAlpha = alphaScale * SharedFolderGlintTuning.strengthScale();
+		float tunedAlpha = alphaScale * SharedFolderVisuals.GLINT_STRENGTH;
 		if (graphics == null || texture == null || tunedAlpha <= 0.0F) return;
 		long safePeriod = Math.max(1L, periodMillis);
 		double phase = (System.currentTimeMillis() % safePeriod) / (double)safePeriod;
@@ -70,7 +69,7 @@ final class UiIconEffects {
 		float alphaScale,
 		long periodMillis
 	) {
-		float tunedAlpha = alphaScale * SharedFolderGlintTuning.strengthScale();
+		float tunedAlpha = alphaScale * SharedFolderVisuals.GLINT_STRENGTH;
 		if (graphics == null || font == null || text == null || text.isEmpty() || tunedAlpha <= 0.0F) return;
 		int width = font.width(text);
 		if (width <= 0) return;

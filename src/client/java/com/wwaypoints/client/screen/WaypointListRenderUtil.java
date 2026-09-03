@@ -83,6 +83,46 @@ final class WaypointListRenderUtil {
 		blitTintedScaledIcon(guiGraphics, texture, x, y, drawW, drawH, FOLDER_ICON_TEX_SIZE, tintArgb);
 	}
 
+	static void blitAnalogousGradientFolderIcon(
+		GuiGraphics guiGraphics,
+		ResourceLocation texture,
+		int x,
+		int y,
+		int drawW,
+		int drawH,
+		int baseTintArgb
+	) {
+		if (guiGraphics == null || texture == null || drawW <= 0 || drawH <= 0) {
+			return;
+		}
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).pushMatrix();
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).translate(x, y);
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).scale(
+			drawW / (float)FOLDER_ICON_TEX_SIZE,
+			drawH / (float)FOLDER_ICON_TEX_SIZE
+		);
+		for (int column = 0; column < FOLDER_ICON_TEX_SIZE; column++) {
+			int tint = SharedFolderVisuals.analogousGradientArgb(
+				baseTintArgb,
+				column / (float)(FOLDER_ICON_TEX_SIZE - 1)
+			);
+			com.wwaypoints.client.compat.GuiCompat.blit(
+				guiGraphics,
+				texture,
+				column,
+				0,
+				column,
+				0.0F,
+				1,
+				FOLDER_ICON_TEX_SIZE,
+				FOLDER_ICON_TEX_SIZE,
+				FOLDER_ICON_TEX_SIZE,
+				tint
+			);
+		}
+		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
+	}
+
 	static void renderLockIcon(GuiGraphics guiGraphics, ResourceLocation lockTexture, int x, int y, int w, int h, int tintRgb, float alpha) {
 		if (guiGraphics == null || lockTexture == null || w <= 0 || h <= 0) {
 			return;

@@ -52,7 +52,7 @@ final class WaypointListRowTextRenderer {
 		guiGraphics.drawString(font, Component.literal(label), textX, labelY, scaleAlpha(textColor, entryAnim), false);
 		boolean sharedFolder = waypoint != null
 			&& waypoint.getType() == Waypoint.Type.FOLDER
-			&& com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(waypoint) != null;
+			&& SharedFolderVisuals.isSharedFolder(waypoint);
 		if (sharedFolder) {
 			UiIconEffects.renderEnchantmentGlintText(
 				guiGraphics, font, label, textX, labelY, entryAnim * (hidden ? 0.45F : 1.0F)

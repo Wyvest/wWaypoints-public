@@ -99,6 +99,14 @@ visibility as the client-only same-lobby signal on proxy networks.
 `SharingStateStore` persists only durable shared-folder linkage; one-time
 deliveries become independent local copies after acknowledgment.
 
+The Create menu's current `New Shared Folder` flow is intentionally a visual-only
+preview: a Patreon-connected account can create a local folder marked by the
+reserved `wwaypoints:shared_folder_draft` icon ID. That marker drives the
+enchanted list appearance and editor title, but it is not registered with the
+backend, returned by `WaypointSharingService.sharedFolderFor(...)`, or exposed to
+sharing actions. The normal waypoint schema already persists the icon ID, so this
+preview does not introduce a new format version.
+
 `PartySyncService` permits one active roster per account. The paid host is the
 only editor and may place any waypoint tree under the transient Party Sync
 folder; invited members receive a locked local mirror. Members see that tree

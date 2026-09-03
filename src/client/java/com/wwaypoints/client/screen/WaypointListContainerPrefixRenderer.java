@@ -48,9 +48,12 @@ final class WaypointListContainerPrefixRenderer {
 			int iconH = Math.max(1, WaypointListScreen.FOLDER_FOLD_BUTTON_W);
 			int iconX = textX;
 			int iconY = drawY + (rowHeight - iconH) / 2;
-			WaypointListRenderUtil.blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
-			if (com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(waypoint) != null) {
+			boolean sharedFolder = SharedFolderVisuals.isSharedFolder(waypoint);
+			if (sharedFolder) {
+				WaypointListRenderUtil.blitAnalogousGradientFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 				UiIconEffects.renderEnchantmentGlint(guiGraphics, icon, iconX, iconY, iconW, iconH, 16, entryAnim);
+			} else {
+				WaypointListRenderUtil.blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 			}
 			return textX + WaypointListScreen.FOLDER_FOLD_BUTTON_W + folderIconTextGap;
 		}

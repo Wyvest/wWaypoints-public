@@ -96,9 +96,11 @@ final class WaypointListDragPreviewRenderer {
 		int iconH = iconW;
 		int iconX = textX + 1;
 		int iconY = previewY + (previewH - iconH) / 2;
-		WaypointListRenderUtil.blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 		if (enchanted) {
+			WaypointListRenderUtil.blitAnalogousGradientFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 			UiIconEffects.renderEnchantmentGlint(guiGraphics, icon, iconX, iconY, iconW, iconH, 16, 1.0F);
+		} else {
+			WaypointListRenderUtil.blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 		}
 	}
 
@@ -214,7 +216,7 @@ final class WaypointListDragPreviewRenderer {
 			entry.groupHeader,
 			folderOpenIcon,
 			WaypointListRules.brightenColor(0xFF000000 | (waypoint.getColor() & 0xFFFFFF), 0.2f),
-			com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(waypoint) != null,
+			SharedFolderVisuals.isSharedFolder(waypoint),
 			folderFoldButtonW,
 			folderIconTextGap,
 			groupFoldButtonW

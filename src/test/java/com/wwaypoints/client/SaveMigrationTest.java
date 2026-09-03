@@ -7,6 +7,7 @@ import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.sharing.SharedFolderDraftService;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -615,6 +616,34 @@ class SaveMigrationTest {
 		WaypointStorage.LoadResult loaded = WaypointStorage.load("ignored", WaypointStorage.DimensionKey.OVERWORLD);
 		assertEquals(1, loaded.waypoints().size());
 		assertEquals("key.keyboard.j", loaded.waypoints().get(0).getFolderNavigationKeybind());
+	}
+
+	@Test
+	void waypointStoragePersistsSharedFolderDraftMarkerWithoutFormatBump() throws Exception {
+		WaypointStorage.setActiveLocation(new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, "shared-folder-draft-demo"));
+		Waypoint folder = new Waypoint("shared-folder", BlockPos.ZERO, "Shared Folder", 0xFFC043, "minecraft:barrel", false, Waypoint.Type.FOLDER);
+		SharedFolderDraftService.mark(folder);
+
+		WaypointStorage.save(
+			"ignored",
+			WaypointStorage.DimensionKey.OVERWORLD,
+			List.of(folder),
+			Map.of(),
+			Map.of(),
+			Map.of("shared-folder", new FolderData("shared-folder")),
+			Set.of(),
+			Set.of()
+		);
+
+		Path saved = gameDir.resolve("wwaypoints").resolve("Worlds").resolve("Singleplayer")
+			.resolve("shared-folder-draft-demo").resolve("minecraft_overworld.json");
+		String json = Files.readString(saved);
+		assertTrue(json.contains("\"format\": 10"));
+		assertTrue(json.contains("\"icon\": \"wwaypoints:shared_folder_draft\""));
+
+		WaypointStorage.LoadResult loaded = WaypointStorage.load("ignored", WaypointStorage.DimensionKey.OVERWORLD);
+		assertEquals(1, loaded.waypoints().size());
+		assertTrue(SharedFolderDraftService.isDraft(loaded.waypoints().get(0)));
 	}
 
 	@Test

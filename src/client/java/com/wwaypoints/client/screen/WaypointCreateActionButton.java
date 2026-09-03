@@ -1,6 +1,5 @@
 package com.wwaypoints.client.screen;
 
-import com.wwaypoints.client.SharedFolderGlintTuning;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.narration.NarratedElementType;
@@ -62,7 +61,6 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int width = getWidth();
 		int height = getHeight();
 		boolean hovered = active && isHovered;
-		SharedFolderGlintTuning.Style style = SharedFolderGlintTuning.style();
 		int background = !active ? UiTheme.CONTROL_BG_DISABLED
 			: pressed && hovered ? 0x883A5270
 			: enchanted && hovered ? 0x70312649
@@ -73,13 +71,10 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 			: hovered ? 0x8069B0FF : UiTheme.CONTROL_BORDER_STRONG;
 
 		graphics.fill(x, y, x + width, y + height, background);
-		if (enchanted && (hovered || style == SharedFolderGlintTuning.Style.AURORA)) {
-			renderAnimatedPurpleGradient(graphics, x, y, width, height, hovered, style);
+		if (enchanted && hovered) {
+			renderAnimatedPurpleGradient(graphics, x, y, width, height);
 		}
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
-		if (enchanted && hovered && style == SharedFolderGlintTuning.Style.AURORA) {
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x + 1, y + 1, width - 2, height - 2, 0x309E6CDA);
-		}
 		graphics.hLine(x + 1, x + width - 2, y + 1, 0x16FFFFFF);
 		if (enchanted && hovered) {
 			graphics.fill(x, y + 1, x + 2, y + height - 1, 0xFFC183FF);
@@ -94,7 +89,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		if (icon != null) {
 			WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, iconX, iconY, iconSize, iconSize, textureSize, iconTint);
 			if (enchanted) {
-				float glintAlpha = hovered ? 1.45F : style == SharedFolderGlintTuning.Style.AURORA ? 0.72F : 1.0F;
+				float glintAlpha = hovered ? 1.45F : 1.0F;
 				long glintPeriod = hovered ? 1050L : 1800L;
 				UiIconEffects.renderEnchantmentGlint(
 					graphics, icon, iconX, iconY, iconSize, iconSize, textureSize, glintAlpha, glintPeriod
@@ -107,7 +102,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int titleColor = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
 		int descriptionColor = active ? UiTheme.TEXT_MUTED : 0xFF68727D;
 		graphics.drawString(font, getMessage(), textX, y + 7, titleColor, false);
-		if (enchanted && style != SharedFolderGlintTuning.Style.AURORA) {
+		if (enchanted) {
 			UiIconEffects.renderEnchantmentGlintText(
 				graphics,
 				font,
@@ -119,7 +114,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 			);
 		}
 		graphics.drawString(font, description, textX, y + 22, descriptionColor, false);
-		if (enchanted && hovered && style == SharedFolderGlintTuning.Style.SPARKLES) {
+		if (enchanted && hovered) {
 			renderHoverSparkles(graphics, x, y, width, height);
 		}
 	}
@@ -129,13 +124,11 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int x,
 		int y,
 		int width,
-		int height,
-		boolean hovered,
-		SharedFolderGlintTuning.Style style
+		int height
 	) {
-		double phase = (System.currentTimeMillis() % (hovered ? 2600L : 5200L)) / (double)(hovered ? 2600L : 5200L);
-		int baseAlpha = hovered ? (style == SharedFolderGlintTuning.Style.AURORA ? 34 : 27) : 8;
-		int pulseAlpha = hovered ? (style == SharedFolderGlintTuning.Style.AURORA ? 40 : 31) : 15;
+		double phase = (System.currentTimeMillis() % 2600L) / 2600.0D;
+		int baseAlpha = 27;
+		int pulseAlpha = 31;
 		for (int offset = 1; offset < width - 1; offset++) {
 			double position = offset / (double)Math.max(1, width - 2);
 			double firstWave = (Math.sin((position * 1.35D - phase) * Math.PI * 2.0D) + 1.0D) * 0.5D;

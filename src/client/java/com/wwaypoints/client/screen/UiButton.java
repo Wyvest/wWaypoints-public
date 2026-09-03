@@ -118,8 +118,16 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 		int totalWidth = iconSize + iconGap + font.width(s);
 		int contentX = x + Math.max(5, (w - totalWidth) / 2);
 		if (leadingIcon != null) {
-			com.wwaypoints.client.compat.GuiCompat.blit(guiGraphics, leadingIcon, contentX, y + (h - iconSize) / 2,
-				0.0F, 0.0F, iconSize, iconSize, 16, 16, baseColor);
+			WaypointListRenderUtil.blitTintedScaledIcon(
+				guiGraphics,
+				leadingIcon,
+				contentX,
+				y + (h - iconSize) / 2,
+				iconSize,
+				iconSize,
+				16,
+				baseColor
+			);
 			contentX += iconSize + iconGap;
 		}
 		guiGraphics.drawString(font, Component.literal(s), contentX, textY, baseColor, false);

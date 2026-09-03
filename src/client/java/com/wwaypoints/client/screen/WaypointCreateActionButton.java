@@ -67,7 +67,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 			: hovered ? 0x70334355
 			: UiTheme.CONTROL_BG_STRONG;
 		int border = !active ? UiTheme.CONTROL_BORDER
-			: enchanted && hovered ? 0xA078C9FF
+			: enchanted && hovered ? 0xB09164D8
 			: hovered ? 0x8069B0FF : UiTheme.CONTROL_BORDER_STRONG;
 
 		graphics.fill(x, y, x + width, y + height, background);
@@ -76,7 +76,6 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		graphics.hLine(x + 1, x + width - 2, y + 1, 0x16FFFFFF);
 		if (enchanted && hovered) {
 			graphics.fill(x, y + 1, x + 2, y + height - 1, 0xFFC183FF);
-			graphics.fill(x + 2, y + 1, x + 3, y + height - 1, 0xFF69D8FF);
 		} else if (hovered) {
 			graphics.fill(x, y + 1, x + 2, y + height - 1, UiTheme.ACCENT);
 		}
@@ -84,12 +83,9 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int iconSize = 18;
 		int iconX = x + 10;
 		int iconY = y + (height - iconSize) / 2;
-		int iconTint = !active ? 0xFF5E6772 : hovered ? 0xFF69B0FF : UiTheme.TEXT_MUTED;
+		int iconTint = !active ? 0xFF5E6772 : enchanted && hovered ? 0xFFB58AF0 : hovered ? 0xFF69B0FF : UiTheme.TEXT_MUTED;
 		if (icon != null) {
 			WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, iconX, iconY, iconSize, iconSize, textureSize, iconTint);
-			if (enchanted && hovered) {
-				UiIconEffects.renderEnchantmentGlint(graphics, icon, iconX, iconY, iconSize, iconSize, textureSize, 1.0F);
-			}
 		}
 
 		var font = Minecraft.getInstance().font;
@@ -97,45 +93,27 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int titleColor = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
 		int descriptionColor = active ? UiTheme.TEXT_MUTED : 0xFF68727D;
 		graphics.drawString(font, getMessage(), textX, y + 7, titleColor, false);
-		if (enchanted && hovered) {
-			UiIconEffects.renderEnchantmentGlintText(graphics, font, getMessage().getString(), textX, y + 7, 1.0F);
-		}
 		graphics.drawString(font, description, textX, y + 22, descriptionColor, false);
 	}
 
 	private static void renderHoverShine(GuiGraphics graphics, int x, int y, int width, int height) {
-		double phase = (System.currentTimeMillis() % 1500L) / 1500.0D;
-		int center = x - 18 + (int)Math.round(phase * (width + 36));
-		fillClamped(graphics, x, width, center - 14, center + 15, y, height, 0x0AFFFFFF);
-		fillClamped(graphics, x, width, center - 5, center + 6, y, height, 0x12D5C5FF);
-		fillClamped(graphics, x, width, center - 1, center + 2, y, height, 0x1C9FEAFF);
-
-		// A few restrained, offset twinkles echo the Ultra treatment without competing with the copy.
-		int[] sparkleX = {19, 37, 61, 78, 91};
-		int[] sparkleY = {10, 28, 16, 31, 12};
+		double phase = (System.currentTimeMillis() % 2200L) / 2200.0D;
+		// Sparse twinkles brighten in sequence from left to right, with no band crossing the copy.
+		int[] sparkleX = {18, 34, 51, 65, 77, 88, 95};
+		int[] sparkleY = {10, 29, 15, 31, 11, 26, 16};
 		for (int index = 0; index < sparkleX.length; index++) {
-			double twinkle = (Math.sin((phase + index * 0.21D) * Math.PI * 2.0D) + 1.0D) * 0.5D;
-			if (twinkle < 0.58D) continue;
+			double twinkle = (Math.sin((phase - sparkleX[index] / 135.0D) * Math.PI * 2.0D) + 1.0D) * 0.5D;
+			if (twinkle < 0.72D) continue;
 			int px = x + Math.round((width - 12) * sparkleX[index] / 100.0F);
 			int py = y + Math.min(height - 3, sparkleY[index]);
-			int alpha = 18 + (int)Math.round((twinkle - 0.58D) * 58.0D);
+			int alpha = 14 + (int)Math.round((twinkle - 0.72D) * 90.0D);
 			graphics.fill(px, py, px + 1, py + 1, (alpha << 24) | 0xE8DEFF);
+			if (twinkle > 0.94D && index % 3 == 0) {
+				int softAlpha = Math.max(8, alpha / 2);
+				graphics.fill(px - 1, py, px, py + 1, (softAlpha << 24) | 0xC9A9FF);
+				graphics.fill(px + 1, py, px + 2, py + 1, (softAlpha << 24) | 0xC9A9FF);
+			}
 		}
-	}
-
-	private static void fillClamped(
-		GuiGraphics graphics,
-		int cardX,
-		int cardWidth,
-		int fromX,
-		int toX,
-		int cardY,
-		int cardHeight,
-		int color
-	) {
-		int left = Math.max(cardX + 1, fromX);
-		int right = Math.min(cardX + cardWidth - 1, toX);
-		if (right > left) graphics.fill(left, cardY + 1, right, cardY + cardHeight - 1, color);
 	}
 
 	@Override

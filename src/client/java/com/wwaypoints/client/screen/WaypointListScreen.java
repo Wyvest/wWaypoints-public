@@ -377,18 +377,18 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void createFolderFromContext() {
-		createFolder("New Folder", false);
+		createFolder("New Folder");
 	}
 
 	void createSharedFolderFromContext() {
-		createFolder("Shared Folder", true);
+		WaypointListCreateActions.createEmptySharedFolder(this);
 	}
 
 	void createGroupFromContext() {
 		WaypointListCreateActions.createEmptyGroup(this);
 	}
 
-	private void createFolder(String name, boolean openSharingAfterCreate) {
+	private void createFolder(String name) {
 		WaypointListCreateActions.createFolderFromContext(
 			WaypointsClient.waypointManager,
 			name,
@@ -397,9 +397,6 @@ public class WaypointListScreen extends WaypointListScreenState {
 			this::rebuildList,
 			folder -> {
 				selectWaypoint(folder);
-				if (openSharingAfterCreate) {
-					ScreenPopupHost.open(this, new WaypointShareScreen(this, folder, true));
-				}
 			}
 		);
 	}

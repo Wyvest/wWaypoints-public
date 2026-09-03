@@ -2,11 +2,14 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.LabelPresetColorService;
+import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointColors;
 import com.wwaypoints.client.WaypointManager;
-import com.wwaypoints.client.ColorUtil;
+import com.wwaypoints.client.WaypointSharingCodec;
+import com.wwaypoints.client.sharing.SharingAuthService;
+import com.wwaypoints.client.sharing.WaypointSharingService;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
@@ -15,6 +18,7 @@ import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 final class WaypointListCreateActions {
@@ -63,6 +67,54 @@ final class WaypointListCreateActions {
 		screen.applySearchFilter();
 		screen.rebuildList();
 		screen.selectWaypoint(group);
+	}
+
+	static void createEmptySharedFolder(WaypointListScreen screen) {
+		if (screen == null) return;
+		SharingAuthService.Snapshot account = SharingAuthService.get().snapshot();
+		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
+			screen.showStatusToast("Minecraft verification is required before sharing.");
+			return;
+		}
+		if (!account.paid()) {
+			screen.showStatusToast("A paid Patreon plan is required to create shared folders.");
+			return;
+		}
+		createFolderFromContext(
+			WaypointsClient.waypointManager,
+			"Shared Folder",
+			screen::pushUndoState,
+			screen::applySearchFilter,
+			screen::rebuildList,
+			folder -> {
+				screen.selectWaypoint(folder);
+				WaypointSharingService.get().createSharedFolder(
+					folder,
+					List.of(),
+					WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE,
+					result -> finishEmptySharedFolderCreation(screen, folder, result)
+				);
+			}
+		);
+	}
+
+	private static void finishEmptySharedFolderCreation(
+		WaypointListScreen screen,
+		Waypoint folder,
+		WaypointSharingService.Result<String> result
+	) {
+		if (result.successful()) {
+			screen.showStatusToast(result.value());
+			screen.requestRefresh();
+			return;
+		}
+		WaypointsClient.waypointManager.removeWaypoint(folder);
+		WaypointsClient.saveWaypoints();
+		screen.enterCreateMode(true);
+		screen.applySearchFilter();
+		screen.rebuildList();
+		screen.updateActionButtons();
+		screen.showStatusToast(result.error());
 	}
 
 	static void applyCommonTypeDefaultOverrides(Waypoint waypoint, ModConfig.TypeDefaults defaults, ModConfig config) {

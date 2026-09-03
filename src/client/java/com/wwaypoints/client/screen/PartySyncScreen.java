@@ -24,6 +24,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	private Mode mode;
 	private boolean loading;
 	private boolean playersLoaded;
+	private boolean playerLoadFailed;
 	private String notice = "";
 	private int page;
 
@@ -76,9 +77,16 @@ final class PartySyncScreen extends ScaledModalScreen {
 		}
 		if (!loading && players.isEmpty()) {
 			UiButton empty = new UiButton(x, y, width, 24,
-				Component.literal("No signed-in party candidates are in this world"), () -> { });
+				Component.literal(playerLoadFailed
+					? "Could not scan this world for party candidates"
+					: "No signed-in party candidates are in this world"), () -> { });
 			empty.active = false;
 			addModalWidget(empty);
+			if (playerLoadFailed) {
+				y += 28;
+				addModalWidget(new UiButton(x, y, width, 24, Component.literal("Retry player scan"), this::retryLoadPlayers,
+					true, UiButton.Style.PRIMARY));
+			}
 		}
 		int footerY = panelY + panelHeight - padding - buttonHeight;
 		addModalWidget(new UiButton(x, footerY, 72, buttonHeight, Component.literal("Back"), () -> {
@@ -180,11 +188,13 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	private void loadPlayers() {
 		loading = true;
+		playerLoadFailed = false;
 		notice = "Checking this world…";
 		refresh();
 		sharing.loadPlayers(result -> {
 			loading = false;
-			playersLoaded = result.successful();
+			playersLoaded = true;
+			playerLoadFailed = !result.successful();
 			if (result.successful()) {
 				List<String> existing = party.snapshot().members();
 				players = result.value().stream()
@@ -194,6 +204,12 @@ final class PartySyncScreen extends ScaledModalScreen {
 			} else notice = result.error();
 			refresh();
 		});
+	}
+
+	private void retryLoadPlayers() {
+		if (loading) return;
+		playersLoaded = false;
+		loadPlayers();
 	}
 
 	private void confirmRemove(String username) {

@@ -57,6 +57,18 @@ final class SharingContextResolver {
 		} catch (Throwable ignored) {
 		}
 		try {
+			if (client.level != null) {
+				client.level.players().forEach(player -> {
+					//? if >=1.21.9 {
+					/*String name = player.getGameProfile().name();
+					*///?} else
+					String name = player.getGameProfile().getName();
+					if (validUsername(name)) names.add(name);
+				});
+			}
+		} catch (Throwable ignored) {
+		}
+		try {
 			String self = client.getUser() != null ? client.getUser().getName() : null;
 			if (validUsername(self)) names.add(self);
 		} catch (Throwable ignored) {

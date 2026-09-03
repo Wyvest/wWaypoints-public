@@ -270,7 +270,6 @@ final class WaypointListInitControlsCoordinator {
 			searchY,
 			dimBtnH,
 			screen::currentInvitationCount,
-			screen::hasIncomingInvitations,
 			screen::openInvitationInbox
 		);
 		screen.renderedInvitationCount = screen.currentInvitationCount();

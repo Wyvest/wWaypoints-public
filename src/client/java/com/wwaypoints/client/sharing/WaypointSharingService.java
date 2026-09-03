@@ -261,10 +261,6 @@ public final class WaypointSharingService {
 		return invitations.stream().filter(invitation -> dimensionKey.equals(invitation.dimensionKey())).toList();
 	}
 
-	public int incomingInvitationCount(String dimensionKey) {
-		return (int)invitations(dimensionKey).stream().filter(Invitation::incoming).count();
-	}
-
 	public void respondToInvitation(Invitation invitation, boolean accept, Consumer<Result<String>> callback) {
 		Minecraft client = Minecraft.getInstance();
 		String token = auth.sessionToken();

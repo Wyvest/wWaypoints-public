@@ -149,6 +149,27 @@ public final class ClientCommandRegistrar {
 					})
 				)
 			);
+
+			commands.register(literal("wwp_shared_style")
+				.executes(ctx -> {
+					showSharedFolderStyle();
+					return 1;
+				})
+				.then(argument("style", StringArgumentType.word())
+					.suggests((ctx, builder) -> SharedSuggestionProvider.suggest(SharedFolderGlintTuning.styleNames(), builder))
+					.executes(ctx -> {
+						String styleName = StringArgumentType.getString(ctx, "style");
+						var style = SharedFolderGlintTuning.parseStyle(styleName);
+						if (style.isEmpty()) {
+							showSharedFolderStyleUsage();
+							return 0;
+						}
+						SharedFolderGlintTuning.setStyle(style.get());
+						showSharedFolderStyle();
+						return 1;
+					})
+				)
+			);
 	}
 
 	private static void showGlintStrength() {
@@ -157,6 +178,26 @@ public final class ClientCommandRegistrar {
 			com.wwaypoints.client.compat.ClientMessageCompat.chat(
 				mc,
 				Component.literal("Shared folder glint strength: " + SharedFolderGlintTuning.strengthPercent() + "%")
+			);
+		}
+	}
+
+	private static void showSharedFolderStyle() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null) {
+			com.wwaypoints.client.compat.ClientMessageCompat.chat(
+				mc,
+				Component.literal("Shared folder style: " + SharedFolderGlintTuning.style().commandName())
+			);
+		}
+	}
+
+	private static void showSharedFolderStyleUsage() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null) {
+			com.wwaypoints.client.compat.ClientMessageCompat.chat(
+				mc,
+				Component.literal("Usage: /wwp_shared_style enchanted|aurora|sparkles")
 			);
 		}
 	}

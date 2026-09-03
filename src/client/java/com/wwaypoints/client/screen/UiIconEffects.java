@@ -21,9 +21,24 @@ final class UiIconEffects {
 		int textureSize,
 		float alphaScale
 	) {
+		renderEnchantmentGlint(graphics, texture, x, y, width, height, textureSize, alphaScale, 1800L);
+	}
+
+	static void renderEnchantmentGlint(
+		GuiGraphics graphics,
+		ResourceLocation texture,
+		int x,
+		int y,
+		int width,
+		int height,
+		int textureSize,
+		float alphaScale,
+		long periodMillis
+	) {
 		float tunedAlpha = alphaScale * SharedFolderGlintTuning.strengthScale();
 		if (graphics == null || texture == null || tunedAlpha <= 0.0F) return;
-		double phase = (System.currentTimeMillis() % 1800L) / 1800.0D;
+		long safePeriod = Math.max(1L, periodMillis);
+		double phase = (System.currentTimeMillis() % safePeriod) / (double)safePeriod;
 		double wave = (Math.sin(phase * Math.PI * 2.0D) + 1.0D) * 0.5D;
 		int violetAlpha = clampAlpha(Math.round((float)(30.0D + wave * 34.0D) * tunedAlpha));
 		int cyanAlpha = clampAlpha(Math.round((float)(22.0D + (1.0D - wave) * 28.0D) * tunedAlpha));
@@ -43,11 +58,24 @@ final class UiIconEffects {
 		int y,
 		float alphaScale
 	) {
+		renderEnchantmentGlintText(graphics, font, text, x, y, alphaScale, 2400L);
+	}
+
+	static void renderEnchantmentGlintText(
+		GuiGraphics graphics,
+		Font font,
+		String text,
+		int x,
+		int y,
+		float alphaScale,
+		long periodMillis
+	) {
 		float tunedAlpha = alphaScale * SharedFolderGlintTuning.strengthScale();
 		if (graphics == null || font == null || text == null || text.isEmpty() || tunedAlpha <= 0.0F) return;
 		int width = font.width(text);
 		if (width <= 0) return;
-		double phase = (System.currentTimeMillis() % 2400L) / 2400.0D;
+		long safePeriod = Math.max(1L, periodMillis);
+		double phase = (System.currentTimeMillis() % safePeriod) / (double)safePeriod;
 		int bandWidth = Math.max(12, Math.min(28, width / 3));
 		double bandCenter = -bandWidth + phase * (width + bandWidth * 2.0D);
 		for (int index = 0; index < text.length(); index++) {

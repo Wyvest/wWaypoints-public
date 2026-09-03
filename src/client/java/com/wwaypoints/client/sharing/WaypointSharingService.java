@@ -23,6 +23,7 @@ public final class WaypointSharingService {
 	private final SharingApiClient api = new SharingApiClient();
 	private final SharingStateStore state = new SharingStateStore();
 	private final Set<String> folderUpdatesPending = ConcurrentHashMap.newKeySet();
+	private volatile List<Invitation> invitations = List.of();
 	private long nextPresenceAt;
 	private long nextSyncAt;
 	private volatile boolean presencePending;
@@ -48,6 +49,7 @@ public final class WaypointSharingService {
 		presencePending = false;
 		syncPending = false;
 		folderUpdatesPending.clear();
+		invitations = List.of();
 		PartySyncService.get().onWorldDisconnect();
 		SharingContextResolver.reset();
 	}
@@ -234,25 +236,50 @@ public final class WaypointSharingService {
 			error == null ? Result.success(username + " was removed.") : Result.failure(message(error))));
 	}
 
+	public List<Invitation> invitations() {
+		return invitations;
+	}
+
+	public List<Invitation> invitations(String dimensionKey) {
+		if (dimensionKey == null || dimensionKey.isBlank()) return List.of();
+		return invitations.stream().filter(invitation -> dimensionKey.equals(invitation.dimensionKey())).toList();
+	}
+
+	public void respondToInvitation(Invitation invitation, boolean accept, Consumer<Result<String>> callback) {
+		Minecraft client = Minecraft.getInstance();
+		String token = auth.sessionToken();
+		if (invitation == null || token.isBlank()) {
+			complete(client, callback, Result.failure("Sharing is unavailable right now."));
+			return;
+		}
+		if (accept && invitation.type() == InvitationType.WAYPOINTS) {
+			Waypoint imported = WaypointSharingCodec.importOneTime(
+				WaypointsClient.waypointManager, invitation.payload(), invitation.id());
+			if (imported == null) {
+				complete(client, callback, Result.failure("Those waypoints could not be imported."));
+				return;
+			}
+			WaypointsClient.saveWaypoints();
+		}
+		api.respondInvitation(token, invitation.id(), invitation.type().apiName(), accept).whenComplete((ignored, error) -> {
+			if (error == null) {
+				invitations = invitations.stream().filter(value -> !value.id().equals(invitation.id())
+					|| value.type() != invitation.type()).toList();
+				nextSyncAt = 0L;
+			}
+			String action = accept ? "accepted" : "declined";
+			complete(client, callback, error == null ? Result.success("Invitation " + action + ".") : Result.failure(message(error)));
+		});
+	}
+
 	private void sync(String token, SharingWorldContext context, Minecraft client) {
-		api.inbox(token, context).whenComplete((deliveries, inboxError) -> {
-			if (inboxError == null) client.execute(() -> importDeliveries(token, context, deliveries));
+		api.invitations(token, context).whenComplete((pending, inboxError) -> {
+			if (inboxError == null) invitations = pending.stream().map(Invitation::fromApi).toList();
 		});
 		api.folders(token, context).whenComplete((folders, folderError) -> {
 			if (folderError == null) client.execute(() -> reconcileFolders(token, context, folders));
 			syncPending = false;
 		});
-	}
-
-	private void importDeliveries(String token, SharingWorldContext context, List<SharingApiClient.OneTimeDelivery> deliveries) {
-		for (SharingApiClient.OneTimeDelivery delivery : deliveries) {
-			if (!context.dimensionKey().equals(delivery.dimensionKey())) continue;
-			Waypoint imported = WaypointSharingCodec.importOneTime(WaypointsClient.waypointManager, delivery.waypoint(), delivery.deliveryId());
-			if (imported == null) continue;
-			WaypointsClient.saveWaypoints();
-			api.acknowledge(token, delivery.deliveryId()).exceptionally(error -> null);
-			SharingToastService.waypointReceived(delivery.sender());
-		}
 	}
 
 	private void reconcileFolders(String token, SharingWorldContext context, List<SharingApiClient.SharedFolder> remoteFolders) {
@@ -362,6 +389,8 @@ public final class WaypointSharingService {
 				case "shared_folder_limit" -> "You already own the global maximum of 10 shared folders.";
 				case "revision_conflict" -> "Someone else updated this folder. Syncing their latest version.";
 				case "owner_required" -> "Only the folder owner can do that.";
+				case "already_in_party" -> "You are already in a Waypoints party.";
+				case "party_full" -> "That Waypoints party is full.";
 				default -> "The sharing service could not complete that request.";
 			};
 		}
@@ -381,6 +410,25 @@ public final class WaypointSharingService {
 	}
 
 	public record SharedFolderInfo(String remoteId, String localFolderId, boolean owned) {
+	}
+
+	public enum InvitationType {
+		WAYPOINTS("waypoints"), SHARED_FOLDER("shared_folder"), PARTY("party");
+
+		private final String apiName;
+		InvitationType(String apiName) { this.apiName = apiName; }
+		String apiName() { return apiName; }
+		static InvitationType fromApi(String value) {
+			for (InvitationType type : values()) if (type.apiName.equals(value)) return type;
+			return WAYPOINTS;
+		}
+	}
+
+	public record Invitation(String id, InvitationType type, String sender, String name, String dimensionKey, JsonObject payload) {
+		private static Invitation fromApi(SharingApiClient.Invitation value) {
+			return new Invitation(value.invitationId(), InvitationType.fromApi(value.kind()), value.sender(),
+				value.name(), value.dimensionKey(), value.payload());
+		}
 	}
 
 	public record FolderPeople(String owner, List<String> members, boolean owned) {

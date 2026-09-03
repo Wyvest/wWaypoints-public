@@ -139,6 +139,13 @@ LabelGlobals createDraftGlobals;
 	static final int CONTEXT_ACTION_ORANGE = 0xFFFFB14C;
 	private static final int CONTEXT_ACTION_RED = 0xFFFF6B6B;
 	UiDropdown<DimensionOption> dimensionButton;
+	SharingInvitationButton invitationButton;
+	int headerBaseDimensionWidth;
+	int renderedInvitationCount = -1;
+	int currentInvitationCount() {
+		return menuDimension == null ? 0 : com.wwaypoints.client.sharing.WaypointSharingService.get()
+			.invitations(menuDimension.dimensionId).size();
+	}
 	DimensionOption menuDimension;
 	WaypointMenuNavigation.State navState;
 	AbstractWidget createButton;
@@ -536,6 +543,8 @@ LabelGlobals createDraftGlobals;
 		if (backButton != null) {
 			WaypointMenuNavigation.State n = nav();
 			backButton.active = n != null && n.canGoBack();
+			backButton.visible = backButton.active;
+			updateHeaderLayoutForFolderToggle();
 		}
 	}
 
@@ -630,10 +639,14 @@ LabelGlobals createDraftGlobals;
 			dimensionButton,
 			folderToggleButton,
 			addWaypointButton,
+			invitationButton,
 			listLeft,
 			listWidth,
 			uiScale,
+			headerBaseDimensionWidth,
+			backButton != null && backButton.visible,
 			showFolderToggle,
+			invitationButton != null && invitationButton.visible,
 			WaypointListColorPickerController.largeUiScale(owner()) && (windowWidth < 760 || windowHeight < 430)
 		);
 	}

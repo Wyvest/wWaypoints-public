@@ -22,6 +22,16 @@ final class WaypointListTickController {
 		maybeAutoSave(screen);
 		refreshCreateCoordHintsFromPlayer(screen);
 		maybeRefreshLiveList(screen, now);
+		refreshInvitationButton(screen);
+	}
+
+	private static void refreshInvitationButton(WaypointListScreen screen) {
+		if (screen.invitationButton == null) return;
+		int count = screen.currentInvitationCount();
+		if (count == screen.renderedInvitationCount) return;
+		screen.renderedInvitationCount = count;
+		screen.invitationButton.visible = !screen.mapEditorOnly && count > 0;
+		screen.updateFolderToggleButtonState();
 	}
 
 	static void persistUndoHistoryForCurrentContext(WaypointListScreen screen) {

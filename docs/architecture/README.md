@@ -95,9 +95,13 @@ proxy/server identity, wWaypoints world and dimension, a client-level instance
 key, and the current tab/player list. The backend uses mutual player-list
 visibility as the client-only same-lobby signal on proxy networks.
 
-`WaypointSharingService` polls ordinary shares and revisioned shared folders.
-`SharingStateStore` persists only durable shared-folder linkage; one-time
-deliveries become independent local copies after acknowledgment.
+`WaypointSharingService` polls pending invitations and revisioned shared folders.
+The waypoint-list header exposes an invitation button only when the active world
+and dimension have pending one-time shares, shared-folder invitations, or Party
+invitations. Its modal summarizes sender and contents; Accept imports or joins,
+while Decline leaves local waypoint state untouched. `SharingStateStore` persists
+only durable shared-folder linkage; accepted one-time deliveries become
+independent local copies after acknowledgment.
 
 The Create menu opens a second in-place choice view from its single shared-folder
 card, offering a blue normal action and a purple Party action with Back returning

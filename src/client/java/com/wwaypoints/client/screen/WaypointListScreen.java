@@ -405,6 +405,10 @@ public class WaypointListScreen extends WaypointListScreenState {
 		ScreenPopupHost.open(this, new WaypointCreateMenuScreen(this));
 	}
 
+	void openInvitationInbox() {
+		if (menuDimension != null) ScreenPopupHost.open(this, new SharingInvitationInboxScreen(this, menuDimension.dimensionId));
+	}
+
 	void createQuickWaypointFromContext() {
 		WaypointListCreateActions.createQuickWaypointFromContext(this, this.minecraft);
 	}

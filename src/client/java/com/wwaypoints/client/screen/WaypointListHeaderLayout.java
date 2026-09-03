@@ -45,13 +45,17 @@ final class WaypointListHeaderLayout {
 		AbstractWidget dimensionButton,
 		AbstractWidget folderToggleButton,
 		AbstractWidget addWaypointButton,
+		AbstractWidget invitationButton,
 		int listLeft,
 		int listWidth,
 		float uiScale,
+		int baseDimensionWidth,
+		boolean showBack,
 		boolean showFolderToggle,
+		boolean showInvitations,
 		boolean largeCompact
 	) {
-		if (backButton == null || searchBox == null || dimensionButton == null || folderToggleButton == null || addWaypointButton == null) {
+		if (backButton == null || searchBox == null || dimensionButton == null || folderToggleButton == null || addWaypointButton == null || invitationButton == null) {
 			return;
 		}
 		int dimGap = largeCompact ? UiScale.s(4, uiScale, 3) : UiScale.s(6, uiScale, 3);
@@ -61,23 +65,29 @@ final class WaypointListHeaderLayout {
 		int folderToggleGap = dimGap;
 		int addWaypointW = addWaypointButton.getWidth();
 		int addWaypointGap = dimGap;
-		int dimW = dimensionButton.getWidth();
+		int inboxExtra = showInvitations ? invitationButton.getWidth() + dimGap : 0;
+		int dimW = Math.max(UiScale.s(60, uiScale, 60), baseDimensionWidth - inboxExtra);
+		int backExtra = showBack ? backW + backGap : 0;
 		int folderExtra = showFolderToggle ? (folderToggleW + folderToggleGap) : 0;
-		int addWaypointX = listLeft + backW + backGap + folderExtra;
+		backButton.visible = showBack;
+		int addWaypointX = listLeft + backExtra + folderExtra;
 		addWaypointButton.setX(addWaypointX);
 		int searchX = addWaypointX + addWaypointW + addWaypointGap;
-		int searchW = listWidth - backW - backGap - folderExtra - addWaypointW - addWaypointGap - dimW - dimGap;
+		int searchW = listWidth - backExtra - folderExtra - addWaypointW - addWaypointGap - dimW - dimGap - inboxExtra;
 		int minSearchFloor = largeCompact ? UiScale.s(18, uiScale, 14) : 40;
 		if (searchW < minSearchFloor && largeCompact) {
 			int hardMinDimW = UiScale.s(60, uiScale, 60);
 			int reduceDim = Math.min(minSearchFloor - searchW, Math.max(0, dimW - hardMinDimW));
 			dimW -= reduceDim;
 			dimensionButton.setWidth(dimW);
-			searchW = listWidth - backW - backGap - folderExtra - addWaypointW - addWaypointGap - dimW - dimGap;
+			searchW = listWidth - backExtra - folderExtra - addWaypointW - addWaypointGap - dimW - dimGap - inboxExtra;
 		}
 		searchW = Math.max(minSearchFloor, searchW);
 		SearchEditBoxFactory.setBounds(searchBox, searchX, searchBox.getY(), searchW, searchBox.getHeight());
 		dimensionButton.setX(searchX + searchW + dimGap);
+		dimensionButton.setWidth(dimW);
+		invitationButton.setX(listLeft + listWidth - invitationButton.getWidth());
+		invitationButton.visible = showInvitations;
 	}
 
 	record Initial(

@@ -56,27 +56,33 @@ final class SharingApiClient {
 		});
 	}
 
-	CompletableFuture<List<OneTimeDelivery>> inbox(String token, SharingWorldContext context) {
-		String query = "one-time/inbox?server_key=" + encode(context.serverKey()) + "&world_key=" + encode(context.worldKey());
+	CompletableFuture<List<Invitation>> invitations(String token, SharingWorldContext context) {
+		String query = "invitations?server_key=" + encode(context.serverKey())
+			+ "&world_key=" + encode(context.worldKey())
+			+ "&dimension_key=" + encode(context.dimensionKey());
 		return request(token, query, "GET", null).thenApply(response -> {
 			requireSuccess(response, 200);
-			JsonArray values = object(response).getAsJsonArray("shares");
-			List<OneTimeDelivery> result = new ArrayList<>();
+			JsonArray values = object(response).getAsJsonArray("invitations");
+			List<Invitation> result = new ArrayList<>();
 			if (values != null) {
 				for (JsonElement value : values) {
-					JsonObject delivery = value.getAsJsonObject();
-					result.add(new OneTimeDelivery(string(delivery, "delivery_id"), string(delivery, "sender"),
-						string(delivery, "dimension_key"), delivery.getAsJsonObject("waypoint")));
+					JsonObject item = value.getAsJsonObject();
+					JsonObject payload = item.has("payload") && item.get("payload").isJsonObject()
+						? item.getAsJsonObject("payload") : null;
+					result.add(new Invitation(string(item, "invitation_id"), string(item, "kind"),
+						string(item, "sender"), string(item, "name"), string(item, "dimension_key"), payload));
 				}
 			}
 			return result;
 		});
 	}
 
-	CompletableFuture<Void> acknowledge(String token, String deliveryId) {
+	CompletableFuture<Void> respondInvitation(String token, String invitationId, String kind, boolean accept) {
 		JsonObject body = new JsonObject();
-		body.addProperty("delivery_id", deliveryId);
-		return request(token, "one-time/ack", "POST", body).thenApply(response -> {
+		body.addProperty("invitation_id", invitationId);
+		body.addProperty("kind", kind);
+		body.addProperty("accept", accept);
+		return request(token, "invitations/respond", "POST", body).thenApply(response -> {
 			requireSuccess(response, 204);
 			return null;
 		});
@@ -337,7 +343,7 @@ final class SharingApiClient {
 	record Player(String username, boolean paid, boolean canOneTimeShare) {
 	}
 
-	record OneTimeDelivery(String deliveryId, String sender, String dimensionKey, JsonObject waypoint) {
+	record Invitation(String invitationId, String kind, String sender, String name, String dimensionKey, JsonObject payload) {
 	}
 
 	record SharedFolder(

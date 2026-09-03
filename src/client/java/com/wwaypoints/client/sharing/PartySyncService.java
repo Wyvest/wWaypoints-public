@@ -165,7 +165,7 @@ public final class PartySyncService {
 		api.inviteParty(auth.sessionToken(), context, current.partyId(), username).whenComplete((ignored, error) -> {
 			if (error == null) nextSyncAt = 0L;
 			complete(client, callback, error == null
-				? WaypointSharingService.Result.success(username + " joined the party.")
+				? WaypointSharingService.Result.success(username + " was invited to the party.")
 				: WaypointSharingService.Result.failure(message(error)));
 		});
 	}

@@ -195,6 +195,7 @@ final class WaypointListInitControlsCoordinator {
 		int dimBtnH = layout.buttonHeight();
 		int dimGap = layout.gap();
 		int dimW = layout.dimensionWidth();
+		screen.headerBaseDimensionWidth = dimW;
 		screen.navState = WaypointsClient.getWaypointMenuNavigationForCurrentContext();
 		int backW = layout.backWidth();
 		int backGap = layout.backGap();
@@ -264,6 +265,17 @@ final class WaypointListInitControlsCoordinator {
 			}
 		);
 		screen.addWaypointWidget(screen.dimensionButton);
+		screen.invitationButton = new SharingInvitationButton(
+			screen.listLeft + screen.listWidth - dimBtnH,
+			searchY,
+			dimBtnH,
+			screen::currentInvitationCount,
+			screen::openInvitationInbox
+		);
+		screen.renderedInvitationCount = screen.currentInvitationCount();
+		screen.invitationButton.visible = !screen.mapEditorOnly && screen.renderedInvitationCount > 0;
+		screen.addWaypointWidget(screen.invitationButton);
+		screen.updateBackButtonState();
 		screen.updateFolderToggleButtonState();
 	}
 

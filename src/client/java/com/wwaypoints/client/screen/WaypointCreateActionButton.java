@@ -80,7 +80,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		graphics.fill(x, y, x + width, y + height, background);
 		if (active && visualStyle == VisualStyle.NORMAL_SHARED) {
 			renderBlueGradient(graphics, x, y, width, height, hovered);
-		} else if (enchanted) {
+		} else if (enchanted && hovered) {
 			renderAnimatedPurpleGradient(graphics, x, y, width, height);
 		}
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);

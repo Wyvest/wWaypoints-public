@@ -7,15 +7,19 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import java.util.function.IntSupplier;
+import java.util.function.BooleanSupplier;
 
 final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private static final ResourceLocation ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/invitation.png");
+	private static final ResourceLocation OUTGOING_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/outgoing_invitation.png");
 	private final Runnable onPress;
 	private final IntSupplier countSupplier;
+	private final BooleanSupplier incomingSupplier;
 
-	SharingInvitationButton(int x, int y, int size, IntSupplier countSupplier, Runnable onPress) {
-		super(x, y, size, size, Component.literal("Sharing invitations"));
+	SharingInvitationButton(int x, int y, int size, IntSupplier countSupplier, BooleanSupplier incomingSupplier, Runnable onPress) {
+		super(x, y, size, size, Component.literal("Sharing requests"));
 		this.countSupplier = countSupplier;
+		this.incomingSupplier = incomingSupplier;
 		this.onPress = onPress;
 	}
 
@@ -38,7 +42,8 @@ final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatA
 			graphics.fill(x + offset, y + 1, x + offset + 1, y + h - 1, 0xD0000000 | red << 16 | green << 8 | blue);
 		}
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, w, h, isHovered ? 0xFFD8B2FF : 0xFFA779E8);
-		WaypointListRenderUtil.blitTintedScaledIcon(graphics, ICON, x + (w - 12) / 2, y + (h - 12) / 2, 12, 12, 16, 0xFFFFFFFF);
+		ResourceLocation icon = incomingSupplier != null && incomingSupplier.getAsBoolean() ? ICON : OUTGOING_ICON;
+		WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, x + (w - 12) / 2, y + (h - 12) / 2, 12, 12, 16, 0xFFFFFFFF);
 		int count = countSupplier != null ? countSupplier.getAsInt() : 0;
 		if (count > 0) {
 			String badge = count > 9 ? "9+" : Integer.toString(count);

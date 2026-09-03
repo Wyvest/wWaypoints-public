@@ -132,9 +132,12 @@ public final class WaypointSharingService {
 			return;
 		}
 		JsonObject payload = WaypointSharingCodec.snapshotSelection(WaypointsClient.waypointManager, waypoints, appearancePolicy);
-		api.sendOneTime(token, context, username, payload).whenComplete((delivery, error) -> complete(client, callback,
-			error == null ? Result.success((waypoints.size() == 1 ? "Waypoint" : "Selection") + " sent to " + username + ".")
-				: Result.failure(message(error))));
+		api.sendOneTime(token, context, username, payload).whenComplete((delivery, error) -> {
+			if (error == null) nextSyncAt = 0L;
+			complete(client, callback, error == null
+				? Result.success((waypoints.size() == 1 ? "Waypoint" : "Selection") + " sent to " + username + ".")
+				: Result.failure(message(error)));
+		});
 	}
 
 	public void createSharedFolder(
@@ -172,6 +175,7 @@ public final class WaypointSharingService {
 			if (error == null) {
 				state.put(new SharingStateStore.FolderState(remote.folderId(), sharedFolder.getId(), remote.serverKey(), remote.worldKey(),
 					remote.dimensionKey(), remote.revision(), WaypointSharingCodec.hash(payload), true));
+				nextSyncAt = 0L;
 			}
 			complete(client, callback, error == null
 				? Result.success(folderName + " is now shared.")
@@ -208,8 +212,10 @@ public final class WaypointSharingService {
 			complete(client, callback, Result.failure("Sharing is unavailable right now."));
 			return;
 		}
-		api.invite(token, context, folder.remoteId(), username).whenComplete((ignored, error) -> complete(client, callback,
-			error == null ? Result.success(username + " was invited.") : Result.failure(message(error))));
+		api.invite(token, context, folder.remoteId(), username).whenComplete((ignored, error) -> {
+			if (error == null) nextSyncAt = 0L;
+			complete(client, callback, error == null ? Result.success(username + " was invited.") : Result.failure(message(error)));
+		});
 	}
 
 	public void loadFolderPeople(SharedFolderInfo folder, Consumer<Result<FolderPeople>> callback) {
@@ -255,6 +261,10 @@ public final class WaypointSharingService {
 		return invitations.stream().filter(invitation -> dimensionKey.equals(invitation.dimensionKey())).toList();
 	}
 
+	public int incomingInvitationCount(String dimensionKey) {
+		return (int)invitations(dimensionKey).stream().filter(Invitation::incoming).count();
+	}
+
 	public void respondToInvitation(Invitation invitation, boolean accept, Consumer<Result<String>> callback) {
 		Minecraft client = Minecraft.getInstance();
 		String token = auth.sessionToken();
@@ -262,24 +272,55 @@ public final class WaypointSharingService {
 			complete(client, callback, Result.failure("Sharing is unavailable right now."));
 			return;
 		}
+		api.respondInvitation(token, invitation.id(), invitation.type().apiName(), accept).whenComplete((ignored, error) -> {
+			Runnable finish = () -> finishInvitationResponse(invitation, accept, callback, error);
+			if (client != null) client.execute(finish);
+			else finish.run();
+		});
+	}
+
+	private void finishInvitationResponse(Invitation invitation, boolean accept, Consumer<Result<String>> callback, Throwable error) {
+		if (error != null) {
+			if (callback != null) callback.accept(Result.failure(message(error)));
+			return;
+		}
 		if (accept && invitation.type() == InvitationType.WAYPOINTS) {
 			Waypoint imported = WaypointSharingCodec.importOneTime(
 				WaypointsClient.waypointManager, invitation.payload(), invitation.id());
 			if (imported == null) {
-				complete(client, callback, Result.failure("Those waypoints could not be imported."));
+				if (callback != null) callback.accept(Result.failure("Those waypoints could not be imported."));
 				return;
 			}
 			WaypointsClient.saveWaypoints();
 		}
-		api.respondInvitation(token, invitation.id(), invitation.type().apiName(), accept).whenComplete((ignored, error) -> {
-			if (error == null) {
-				invitations = invitations.stream().filter(value -> !value.id().equals(invitation.id())
-					|| value.type() != invitation.type()).toList();
-				nextSyncAt = 0L;
-			}
-			String action = accept ? "accepted" : "declined";
-			complete(client, callback, error == null ? Result.success("Invitation " + action + ".") : Result.failure(message(error)));
+		invitations = invitations.stream().filter(value -> !sameInvitation(value, invitation)).toList();
+		nextSyncAt = 0L;
+		if (callback != null) callback.accept(Result.success("Invitation " + (accept ? "accepted" : "declined") + "."));
+	}
+
+	public void cancelInvitation(Invitation invitation, Consumer<Result<String>> callback) {
+		Minecraft client = Minecraft.getInstance();
+		String token = auth.sessionToken();
+		if (invitation == null || invitation.incoming() || token.isBlank()) {
+			complete(client, callback, Result.failure("Sharing is unavailable right now."));
+			return;
+		}
+		api.cancelInvitation(token, invitation.id(), invitation.type().apiName(), invitation.recipient()).whenComplete((ignored, error) -> {
+			Runnable finish = () -> {
+				if (error == null) {
+					invitations = invitations.stream().filter(value -> !sameInvitation(value, invitation)).toList();
+					nextSyncAt = 0L;
+				}
+				if (callback != null) callback.accept(error == null ? Result.success("Request cancelled.") : Result.failure(message(error)));
+			};
+			if (client != null) client.execute(finish);
+			else finish.run();
 		});
+	}
+
+	private static boolean sameInvitation(Invitation left, Invitation right) {
+		return left.id().equals(right.id()) && left.type() == right.type()
+			&& left.direction() == right.direction() && left.recipient().equalsIgnoreCase(right.recipient());
 	}
 
 	private void sync(String token, SharingWorldContext context, Minecraft client) {
@@ -401,6 +442,7 @@ public final class WaypointSharingService {
 				case "owner_required" -> "Only the folder owner can do that.";
 				case "already_in_party" -> "You are already in a Waypoints party.";
 				case "party_full" -> "That Waypoints party is full.";
+				case "invitation_not_found" -> "That request was cancelled or is no longer pending.";
 				default -> "The sharing service could not complete that request.";
 			};
 		}
@@ -434,10 +476,16 @@ public final class WaypointSharingService {
 		}
 	}
 
-	public record Invitation(String id, InvitationType type, String sender, String name, String dimensionKey, JsonObject payload) {
+	public enum InvitationDirection { INCOMING, OUTGOING }
+
+	public record Invitation(String id, InvitationType type, InvitationDirection direction, String sender, String recipient,
+		String name, String dimensionKey, JsonObject payload) {
+		public boolean incoming() { return direction == InvitationDirection.INCOMING; }
 		private static Invitation fromApi(SharingApiClient.Invitation value) {
-			return new Invitation(value.invitationId(), InvitationType.fromApi(value.kind()), value.sender(),
-				value.name(), value.dimensionKey(), value.payload());
+			InvitationDirection direction = "outgoing".equalsIgnoreCase(value.direction())
+				? InvitationDirection.OUTGOING : InvitationDirection.INCOMING;
+			return new Invitation(value.invitationId(), InvitationType.fromApi(value.kind()), direction, value.sender(),
+				value.recipient(), value.name(), value.dimensionKey(), value.payload());
 		}
 	}
 

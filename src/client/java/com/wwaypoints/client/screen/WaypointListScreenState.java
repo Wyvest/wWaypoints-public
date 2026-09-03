@@ -146,6 +146,10 @@ LabelGlobals createDraftGlobals;
 		return menuDimension == null ? 0 : com.wwaypoints.client.sharing.WaypointSharingService.get()
 			.invitations(menuDimension.dimensionId).size();
 	}
+	boolean hasIncomingInvitations() {
+		return menuDimension != null && com.wwaypoints.client.sharing.WaypointSharingService.get()
+			.incomingInvitationCount(menuDimension.dimensionId) > 0;
+	}
 	DimensionOption menuDimension;
 	WaypointMenuNavigation.State navState;
 	AbstractWidget createButton;

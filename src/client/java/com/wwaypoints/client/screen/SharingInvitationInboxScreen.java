@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
+import java.util.Comparator;
 
 final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	private static final int PAGE_SIZE = 4;
@@ -19,13 +20,15 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	private String status = "";
 
 	SharingInvitationInboxScreen(WaypointListScreen parent, String dimensionKey) {
-		super(parent, Component.literal("Invitations"), 420, 310, 250);
+		super(parent, Component.literal("Sharing Requests"), 420, 310, 250);
 		this.dimensionKey = dimensionKey;
 	}
 
 	@Override
 	protected void initModal() {
-		List<WaypointSharingService.Invitation> all = sharing.invitations(dimensionKey);
+		List<WaypointSharingService.Invitation> all = sharing.invitations(dimensionKey).stream()
+			.sorted(Comparator.comparing(WaypointSharingService.Invitation::incoming).reversed())
+			.toList();
 		int pages = Math.max(1, (all.size() + PAGE_SIZE - 1) / PAGE_SIZE);
 		page = Math.max(0, Math.min(page, pages - 1));
 		int from = Math.min(all.size(), page * PAGE_SIZE);
@@ -35,10 +38,15 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		for (int index = 0; index < pageItems.size(); index++) {
 			WaypointSharingService.Invitation invitation = pageItems.get(index);
 			int y = panelY + 48 + index * (ROW_HEIGHT + 5);
-			addModalWidget(new UiButton(rowX + rowWidth - 114, y + 15, 54, 22, Component.literal("Decline"),
-				() -> respond(invitation, false)));
-			addModalWidget(new UiButton(rowX + rowWidth - 56, y + 15, 56, 22, Component.literal("Accept"),
-				() -> respond(invitation, true), true, UiButton.Style.PRIMARY));
+			if (invitation.incoming()) {
+				addModalWidget(new UiButton(rowX + rowWidth - 114, y + 15, 54, 22, Component.literal("Decline"),
+					() -> respond(invitation, false)));
+				addModalWidget(new UiButton(rowX + rowWidth - 56, y + 15, 56, 22, Component.literal("Accept"),
+					() -> respond(invitation, true), true, UiButton.Style.PRIMARY));
+			} else {
+				addModalWidget(new UiButton(rowX + rowWidth - 70, y + 15, 70, 22, Component.literal("Cancel"),
+					() -> cancel(invitation), true, UiButton.Style.DANGER));
+			}
 		}
 		int footerY = panelY + panelHeight - padding - 20;
 		if (pages > 1) {
@@ -55,7 +63,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		graphics.drawString(font, Component.literal("Requests for this world and dimension"), panelX + padding, panelY + 31, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, Component.literal("Incoming invitations, then outgoing requests"), panelX + padding, panelY + 31, UiTheme.TEXT_MUTED, false);
 		if (pageItems.isEmpty()) {
 			graphics.drawCenteredString(font, Component.literal("No pending invitations"), panelX + panelWidth / 2, panelY + 92, UiTheme.TEXT_MUTED);
 		}
@@ -81,9 +89,24 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		});
 	}
 
+	private void cancel(WaypointSharingService.Invitation invitation) {
+		status = "Cancelling...";
+		sharing.cancelInvitation(invitation, result -> {
+			status = result.successful() ? result.value() : result.error();
+			init();
+		});
+	}
+
 	private void changePage(int delta) { page += delta; init(); }
 
 	private static String title(WaypointSharingService.Invitation invitation) {
+		if (!invitation.incoming()) {
+			return switch (invitation.type()) {
+				case WAYPOINTS -> "Waypoints sent to " + invitation.recipient();
+				case SHARED_FOLDER -> "Shared folder invite sent to " + invitation.recipient();
+				case PARTY -> "Party invite sent to " + invitation.recipient();
+			};
+		}
 		return switch (invitation.type()) {
 			case WAYPOINTS -> invitation.sender() + " sent you waypoints";
 			case SHARED_FOLDER -> invitation.sender() + " invited you to a shared folder";

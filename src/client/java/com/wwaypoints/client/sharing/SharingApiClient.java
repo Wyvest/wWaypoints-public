@@ -70,10 +70,22 @@ final class SharingApiClient {
 					JsonObject payload = item.has("payload") && item.get("payload").isJsonObject()
 						? item.getAsJsonObject("payload") : null;
 					result.add(new Invitation(string(item, "invitation_id"), string(item, "kind"),
-						string(item, "sender"), string(item, "name"), string(item, "dimension_key"), payload));
+						string(item, "direction"), string(item, "sender"), string(item, "recipient"),
+						string(item, "name"), string(item, "dimension_key"), payload));
 				}
 			}
 			return result;
+		});
+	}
+
+	CompletableFuture<Void> cancelInvitation(String token, String invitationId, String kind, String targetUsername) {
+		JsonObject body = new JsonObject();
+		body.addProperty("invitation_id", invitationId);
+		body.addProperty("kind", kind);
+		body.addProperty("target_username", targetUsername);
+		return request(token, "invitations/cancel", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
 		});
 	}
 
@@ -343,7 +355,8 @@ final class SharingApiClient {
 	record Player(String username, boolean paid, boolean canOneTimeShare) {
 	}
 
-	record Invitation(String invitationId, String kind, String sender, String name, String dimensionKey, JsonObject payload) {
+	record Invitation(String invitationId, String kind, String direction, String sender, String recipient, String name,
+		String dimensionKey, JsonObject payload) {
 	}
 
 	record SharedFolder(

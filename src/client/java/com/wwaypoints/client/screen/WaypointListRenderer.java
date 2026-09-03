@@ -154,14 +154,6 @@ final class WaypointListRenderer {
 						screen.lastDropSuccessAtMs,
 						screen.lastDimConvertHighlightAtMs
 					);
-					boolean sharedFolder = entry.folderHeader
-						&& com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(entry.waypoint) != null;
-					if (sharedFolder) {
-						UiIconEffects.renderSharedFolderRowGlint(
-							guiGraphics, rowLeft + 1, drawY, Math.max(0, rowRight - rowLeft - 2), screen.listRowHeight, entryAnim
-						);
-					}
-
 					boolean mapPanel = screen instanceof WaypointMapListPanel;
 					int contentRight = mapPanel ? rowRight - WaypointMapListPanel.EDIT_ZONE_WIDTH : rowRight;
 					WaypointListRowContentRenderer.render(

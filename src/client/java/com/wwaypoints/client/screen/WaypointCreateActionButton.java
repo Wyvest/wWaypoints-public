@@ -89,6 +89,9 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int titleColor = active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE;
 		int descriptionColor = active ? UiTheme.TEXT_MUTED : 0xFF68727D;
 		graphics.drawString(font, getMessage(), textX, y + 7, titleColor, false);
+		if (enchanted && active) {
+			UiIconEffects.renderEnchantmentGlintText(graphics, font, getMessage().getString(), textX, y + 7, 1.0F);
+		}
 		graphics.drawString(font, description, textX, y + 22, descriptionColor, false);
 	}
 

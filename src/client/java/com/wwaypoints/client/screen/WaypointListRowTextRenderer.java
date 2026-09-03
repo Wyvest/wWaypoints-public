@@ -50,6 +50,14 @@ final class WaypointListRowTextRenderer {
 		int textColor = hidden ? 0xFF8FA0B3 : 0xFFE6E6E6;
 		int labelY = drawY + 7;
 		guiGraphics.drawString(font, Component.literal(label), textX, labelY, scaleAlpha(textColor, entryAnim), false);
+		boolean sharedFolder = waypoint != null
+			&& waypoint.getType() == Waypoint.Type.FOLDER
+			&& com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(waypoint) != null;
+		if (sharedFolder) {
+			UiIconEffects.renderEnchantmentGlintText(
+				guiGraphics, font, label, textX, labelY, entryAnim * (hidden ? 0.45F : 1.0F)
+			);
+		}
 		int suffixX = textX + font.width(label);
 		if (!sessionTag.isEmpty()) {
 			guiGraphics.drawString(font, Component.literal(" " + sessionTag), suffixX, labelY, scaleAlpha(sessionTagColor, entryAnim), false);

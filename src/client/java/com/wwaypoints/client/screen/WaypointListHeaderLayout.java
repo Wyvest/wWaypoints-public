@@ -70,6 +70,7 @@ final class WaypointListHeaderLayout {
 		int backExtra = showBack ? backW + backGap : 0;
 		int folderExtra = showFolderToggle ? (folderToggleW + folderToggleGap) : 0;
 		backButton.visible = showBack;
+		folderToggleButton.setX(listLeft + backExtra);
 		int addWaypointX = listLeft + backExtra + folderExtra;
 		addWaypointButton.setX(addWaypointX);
 		int searchX = addWaypointX + addWaypointW + addWaypointGap;

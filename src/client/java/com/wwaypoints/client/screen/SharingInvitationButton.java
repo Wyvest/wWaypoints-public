@@ -35,15 +35,10 @@ final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatA
 	@Override
 	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-		double phase = (System.currentTimeMillis() % 2400L) / 2400.0;
-		for (int offset = 1; offset < w - 1; offset++) {
-			double wave = (Math.sin((offset / (double)w - phase) * Math.PI * 2.0) + 1.0) * 0.5;
-			int red = 54 + (int)(42 * wave), green = 72 + (int)(20 * wave), blue = 128 + (int)(70 * wave);
-			graphics.fill(x + offset, y + 1, x + offset + 1, y + h - 1, 0xD0000000 | red << 16 | green << 8 | blue);
-		}
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, w, h, isHovered ? 0xFFD8B2FF : 0xFFA779E8);
+		graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, isHovered ? 0xE0242030 : 0xD018171F);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, w, h, isHovered ? 0xFFA884D2 : 0xFF75569F);
 		ResourceLocation icon = incomingSupplier != null && incomingSupplier.getAsBoolean() ? ICON : OUTGOING_ICON;
-		WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, x + (w - 12) / 2, y + (h - 12) / 2, 12, 12, 16, 0xFFFFFFFF);
+		WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, x + (w - 16) / 2, y + (h - 16) / 2, 16, 16, 16, 0xFFFFFFFF);
 		int count = countSupplier != null ? countSupplier.getAsInt() : 0;
 		if (count > 0) {
 			String badge = count > 9 ? "9+" : Integer.toString(count);

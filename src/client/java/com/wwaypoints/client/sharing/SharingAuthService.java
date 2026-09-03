@@ -11,12 +11,16 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class SharingAuthService {
-	private static final URI LAUNCH_URI = URI.create("https://backend.wsmoothie.com/api/v1/oauth/patreon/launch");
-	private static final URI STATUS_URI = URI.create("https://backend.wsmoothie.com/api/v1/oauth/patreon/status");
+	private static final URI MINECRAFT_CHALLENGE_URI = URI.create("https://backend.wsmoothie.com/api/v1/auth/minecraft/challenge");
+	private static final URI MINECRAFT_COMPLETE_URI = URI.create("https://backend.wsmoothie.com/api/v1/auth/minecraft/complete");
+	private static final URI MINECRAFT_JOIN_URI = URI.create("https://sessionserver.mojang.com/session/minecraft/join");
+	private static final URI PATREON_LAUNCH_URI = URI.create("https://backend.wsmoothie.com/api/v1/oauth/patreon/launch");
+	private static final URI STATUS_URI = URI.create("https://backend.wsmoothie.com/api/v1/auth/session");
 	private static final URI UNLINK_URI = URI.create("https://backend.wsmoothie.com/unlink");
 	private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(12);
 	private static final long POLL_SECONDS = 2L;
@@ -32,14 +36,13 @@ public final class SharingAuthService {
 	private volatile String sessionToken;
 	private volatile long flowGeneration;
 	private volatile boolean validationStarted;
+	private volatile PatreonTransition patreonTransition = PatreonTransition.NONE;
 
 	SharingAuthService(HttpClient httpClient, PatreonAuthStore authStore) {
 		this.httpClient = Objects.requireNonNull(httpClient);
 		this.authStore = Objects.requireNonNull(authStore);
 		this.sessionToken = authStore.loadToken();
-		this.snapshot = sessionToken.isEmpty()
-			? Snapshot.signedOut()
-			: new Snapshot(Status.CHECKING, false, "", "", "Checking Patreon membership…");
+		this.snapshot = new Snapshot(Status.CHECKING, false, false, "", "", "Preparing free sharing…");
 	}
 
 	public static SharingAuthService get() {
@@ -55,83 +58,208 @@ public final class SharingAuthService {
 	}
 
 	public synchronized void ensureValidated(Runnable onChanged) {
-		if (sessionToken.isEmpty() || validationStarted || snapshot.status() == Status.SIGNED_IN) {
+		if (validationStarted || snapshot.status() == Status.SIGNED_IN) {
 			return;
 		}
 		validationStarted = true;
 		long generation = ++flowGeneration;
-		requestStatus(sessionToken, generation, onChanged, true);
-	}
-
-	public synchronized void startSignIn(String minecraftUsername, Runnable onChanged) {
-		long generation = ++flowGeneration;
-		validationStarted = true;
-		snapshot = new Snapshot(Status.STARTING, false, "", "", "Creating a secure sign-in link…");
-		notifyChanged(onChanged);
-
-		JsonObject body = new JsonObject();
-		body.addProperty("minecraft_username", sanitizeUsername(minecraftUsername));
-		HttpRequest request = HttpRequest.newBuilder(LAUNCH_URI)
-			.timeout(REQUEST_TIMEOUT)
-			.header("Content-Type", "application/json")
-			.header("X-WSmoothie-Client", "wWaypoints")
-			.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body)))
-			.build();
-		httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-			.whenComplete((response, error) -> handleLaunch(response, error, generation, onChanged));
-	}
-
-	public synchronized void unlinkPatreon(Runnable onChanged) {
-		++flowGeneration;
-		validationStarted = false;
-		clearToken();
-		snapshot = Snapshot.signedOut();
-		notifyChanged(onChanged);
-
-		try {
-			Util.getPlatform().openUri(UNLINK_URI);
-		} catch (Throwable ignored) {
-			// The local session is still safely removed if the browser cannot open.
+		if (sessionToken.isEmpty()) {
+			beginMinecraftAuthentication(generation, onChanged);
+		} else {
+			requestStatus(sessionToken, generation, onChanged, true);
 		}
 	}
 
-	private void handleLaunch(HttpResponse<String> response, Throwable error, long generation, Runnable onChanged) {
+	public synchronized void retryMinecraftAuthentication(Runnable onChanged) {
+		long generation = ++flowGeneration;
+		validationStarted = true;
+		patreonTransition = PatreonTransition.NONE;
+		snapshot = new Snapshot(Status.CHECKING, false, false, "", "", "Verifying your Minecraft account…");
+		notifyChanged(onChanged);
+		beginMinecraftAuthentication(generation, onChanged);
+	}
+
+	public synchronized void startSignIn(String ignoredMinecraftUsername, Runnable onChanged) {
+		if (sessionToken.isEmpty() || snapshot.status() != Status.SIGNED_IN) {
+			retryMinecraftAuthentication(onChanged);
+			return;
+		}
+		long generation = ++flowGeneration;
+		validationStarted = true;
+		patreonTransition = PatreonTransition.CONNECT;
+		snapshot = accountSnapshot(Status.STARTING, "Creating a secure Patreon link…");
+		notifyChanged(onChanged);
+
+		JsonObject body = new JsonObject();
+		body.addProperty("minecraft_username", currentMinecraftUsername());
+		HttpRequest request = backendRequest(PATREON_LAUNCH_URI)
+			.header("Content-Type", "application/json")
+			.header("Authorization", "Bearer " + sessionToken)
+			.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body)))
+			.build();
+		httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+			.whenComplete((response, error) -> handlePatreonLaunch(response, error, generation, onChanged));
+	}
+
+	public synchronized void unlinkPatreon(Runnable onChanged) {
+		if (sessionToken.isEmpty() || !snapshot.patreonConnected()) {
+			return;
+		}
+		long generation = ++flowGeneration;
+		validationStarted = true;
+		patreonTransition = PatreonTransition.DISCONNECT;
+		snapshot = accountSnapshot(Status.WAITING, "Confirm the Patreon unlink in your browser.");
+		notifyChanged(onChanged);
+		try {
+			Util.getPlatform().openUri(UNLINK_URI);
+			pollLater(sessionToken, generation, onChanged);
+		} catch (Throwable ignored) {
+			fail(generation, "Could not open your browser. Check your system browser settings and try again.", onChanged);
+		}
+	}
+
+	private void beginMinecraftAuthentication(long generation, Runnable onChanged) {
+		if (!isCurrent(generation)) {
+			return;
+		}
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft == null || minecraft.getUser() == null) {
+			fail(generation, "Sign in to Minecraft, then try sharing again.", onChanged);
+			return;
+		}
+		String username = sanitizeUsername(minecraft.getUser().getName());
+		String accessToken = minecraft.getUser().getAccessToken();
+		UUID profileId = minecraft.getUser().getProfileId();
+		if (username.isEmpty() || accessToken == null || accessToken.isBlank() || profileId == null) {
+			fail(generation, "A valid Minecraft sign-in is required for sharing.", onChanged);
+			return;
+		}
+		snapshot = accountSnapshot(Status.CHECKING, "Verifying your Minecraft account…");
+		notifyChanged(onChanged);
+
+		JsonObject body = new JsonObject();
+		body.addProperty("minecraft_username", username);
+		HttpRequest.Builder builder = backendRequest(MINECRAFT_CHALLENGE_URI)
+			.header("Content-Type", "application/json")
+			.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body)));
+		if (!sessionToken.isEmpty()) {
+			builder.header("Authorization", "Bearer " + sessionToken);
+		}
+		httpClient.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString())
+			.whenComplete((response, error) -> handleMinecraftChallenge(
+				response, error, accessToken, profileId, generation, onChanged));
+	}
+
+	private void handleMinecraftChallenge(
+		HttpResponse<String> response,
+		Throwable error,
+		String accessToken,
+		UUID profileId,
+		long generation,
+		Runnable onChanged
+	) {
 		if (!isCurrent(generation)) {
 			return;
 		}
 		if (error != null || response == null || response.statusCode() != 201) {
-			fail(generation, "Could not create the Patreon sign-in link. Try again.", onChanged);
+			fail(generation, "Could not start Minecraft verification. Try again.", onChanged);
 			return;
 		}
 		try {
 			JsonObject payload = gson.fromJson(response.body(), JsonObject.class);
-			String loginUrl = string(payload, "login_url");
 			String claimToken = string(payload, "claim_token");
-			URI loginUri = URI.create(loginUrl);
-			if (!"https".equalsIgnoreCase(loginUri.getScheme())
-				|| !"backend.wsmoothie.com".equalsIgnoreCase(loginUri.getHost())
-				|| claimToken.length() < 32) {
-				throw new IllegalArgumentException("invalid launch response");
+			String serverId = string(payload, "server_id");
+			if (claimToken.length() < 32 || serverId.isEmpty()) {
+				throw new IllegalArgumentException("invalid challenge");
 			}
-			sessionToken = claimToken;
-			if (!authStore.saveToken(claimToken)) {
-				throw new IllegalStateException("could not save client session");
-			}
-			snapshot = new Snapshot(Status.WAITING, false, "", "", "Finish signing in in your browser.");
-			notifyChanged(onChanged);
-			openBrowser(loginUri, generation, onChanged);
-			pollLater(claimToken, generation, onChanged);
+			JsonObject join = new JsonObject();
+			join.addProperty("accessToken", accessToken);
+			join.addProperty("selectedProfile", profileId.toString().replace("-", ""));
+			join.addProperty("serverId", serverId);
+			HttpRequest request = HttpRequest.newBuilder(MINECRAFT_JOIN_URI)
+				.timeout(REQUEST_TIMEOUT)
+				.header("Content-Type", "application/json")
+				.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(join)))
+				.build();
+			httpClient.sendAsync(request, HttpResponse.BodyHandlers.discarding())
+				.whenComplete((joinResponse, joinError) -> handleMinecraftJoin(
+					joinResponse, joinError, claimToken, generation, onChanged));
 		} catch (Exception ignored) {
-			clearToken();
-			fail(generation, "The backend returned an invalid sign-in link. Try again.", onChanged);
+			fail(generation, "The backend returned an invalid Minecraft challenge.", onChanged);
 		}
 	}
 
-	private void openBrowser(URI loginUri, long generation, Runnable onChanged) {
+	private void handleMinecraftJoin(
+		HttpResponse<Void> response,
+		Throwable error,
+		String claimToken,
+		long generation,
+		Runnable onChanged
+	) {
+		if (!isCurrent(generation)) {
+			return;
+		}
+		if (error != null || response == null || response.statusCode() != 204) {
+			fail(generation, "Minecraft could not verify this account. Sign in again and retry.", onChanged);
+			return;
+		}
+		JsonObject body = new JsonObject();
+		body.addProperty("claim_token", claimToken);
+		HttpRequest request = backendRequest(MINECRAFT_COMPLETE_URI)
+			.header("Content-Type", "application/json")
+			.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body)))
+			.build();
+		httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+			.whenComplete((completeResponse, completeError) -> handleMinecraftComplete(
+				completeResponse, completeError, generation, onChanged));
+	}
+
+	private void handleMinecraftComplete(
+		HttpResponse<String> response,
+		Throwable error,
+		long generation,
+		Runnable onChanged
+	) {
+		if (!isCurrent(generation)) {
+			return;
+		}
+		if (error != null || response == null || response.statusCode() != 201) {
+			fail(generation, "Could not finish Minecraft verification. Try again.", onChanged);
+			return;
+		}
 		try {
+			JsonObject payload = gson.fromJson(response.body(), JsonObject.class);
+			String newToken = string(payload, "session_token");
+			if (newToken.length() < 32 || !authStore.saveToken(newToken)) {
+				throw new IllegalArgumentException("invalid session token");
+			}
+			sessionToken = newToken;
+			applySession(payload, generation, onChanged);
+		} catch (Exception ignored) {
+			fail(generation, "The backend returned an invalid sharing session.", onChanged);
+		}
+	}
+
+	private void handlePatreonLaunch(HttpResponse<String> response, Throwable error, long generation, Runnable onChanged) {
+		if (!isCurrent(generation)) {
+			return;
+		}
+		if (error != null || response == null || response.statusCode() != 201) {
+			fail(generation, "Could not create the Patreon link. Try again.", onChanged);
+			return;
+		}
+		try {
+			URI loginUri = URI.create(string(gson.fromJson(response.body(), JsonObject.class), "login_url"));
+			if (!"https".equalsIgnoreCase(loginUri.getScheme())
+				|| !"backend.wsmoothie.com".equalsIgnoreCase(loginUri.getHost())) {
+				throw new IllegalArgumentException("invalid launch URL");
+			}
+			snapshot = accountSnapshot(Status.WAITING, "Finish connecting Patreon in your browser.");
+			notifyChanged(onChanged);
 			Util.getPlatform().openUri(loginUri);
+			pollLater(sessionToken, generation, onChanged);
 		} catch (Throwable ignored) {
-			fail(generation, "Could not open your browser. Check your system browser settings and try again.", onChanged);
+			fail(generation, "Could not open the Patreon link. Try again.", onChanged);
 		}
 	}
 
@@ -146,10 +274,8 @@ public final class SharingAuthService {
 		if (!isCurrent(generation)) {
 			return;
 		}
-		HttpRequest request = HttpRequest.newBuilder(STATUS_URI)
-			.timeout(REQUEST_TIMEOUT)
+		HttpRequest request = backendRequest(STATUS_URI)
 			.header("Authorization", "Bearer " + token)
-			.header("X-WSmoothie-Client", "wWaypoints")
 			.GET()
 			.build();
 		httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
@@ -169,35 +295,26 @@ public final class SharingAuthService {
 		}
 		if (error != null || response == null) {
 			if (restoring) {
-				validationStarted = false;
-				fail(generation, "Could not check Patreon right now. Try again.", onChanged);
+				fail(generation, "Could not reach sharing services. Try again.", onChanged);
 			} else {
 				pollLater(token, generation, onChanged);
 			}
 			return;
 		}
-		if (response.statusCode() == 202) {
-			snapshot = new Snapshot(Status.WAITING, false, "", "", "Finish signing in in your browser.");
-			notifyChanged(onChanged);
-			pollLater(token, generation, onChanged);
-			return;
-		}
 		if (response.statusCode() == 200) {
 			try {
 				JsonObject payload = gson.fromJson(response.body(), JsonObject.class);
-				if (!payload.has("authenticated") || !payload.get("authenticated").getAsBoolean()) {
-					throw new IllegalArgumentException("not authenticated");
+				if (!booleanValue(payload, "minecraft_verified")) {
+					beginMinecraftAuthentication(generation, onChanged);
+					return;
 				}
-				boolean paid = payload.has("paid") && payload.get("paid").getAsBoolean();
-				snapshot = new Snapshot(
-					Status.SIGNED_IN,
-					paid,
-					string(payload, "membership_tier"),
-					string(payload, "display_name"),
-					paid ? "Your paid Patreon plan is active." : "You are signed in on the free plan."
-				);
-				validationStarted = false;
-				notifyChanged(onChanged);
+				boolean connected = booleanValue(payload, "patreon_connected");
+				if ((patreonTransition == PatreonTransition.CONNECT && !connected)
+					|| (patreonTransition == PatreonTransition.DISCONNECT && connected)) {
+					pollLater(token, generation, onChanged);
+					return;
+				}
+				applySession(payload, generation, onChanged);
 				return;
 			} catch (Exception ignored) {
 				fail(generation, "The backend returned an invalid account response.", onChanged);
@@ -206,17 +323,53 @@ public final class SharingAuthService {
 		}
 		if (response.statusCode() == 401 || response.statusCode() == 403) {
 			clearToken();
-			validationStarted = false;
-			snapshot = restoring ? Snapshot.signedOut() : new Snapshot(Status.ERROR, false, "", "", "The sign-in link expired. Try again.");
-			notifyChanged(onChanged);
+			patreonTransition = PatreonTransition.NONE;
+			beginMinecraftAuthentication(generation, onChanged);
 			return;
 		}
 		if (restoring) {
-			validationStarted = false;
-			fail(generation, "Could not check Patreon right now. Try again.", onChanged);
+			fail(generation, "Could not check sharing access right now. Try again.", onChanged);
 		} else {
 			pollLater(token, generation, onChanged);
 		}
+	}
+
+	private void applySession(JsonObject payload, long generation, Runnable onChanged) {
+		if (!booleanValue(payload, "authenticated") || !booleanValue(payload, "minecraft_verified")) {
+			throw new IllegalArgumentException("unverified session");
+		}
+		boolean paid = booleanValue(payload, "paid");
+		boolean patreonConnected = booleanValue(payload, "patreon_connected");
+		String message;
+		if (paid) {
+			message = "Your paid Patreon plan is active.";
+		} else if (patreonConnected) {
+			message = "Sharing is active on the free plan; Patreon is connected.";
+		} else {
+			message = "Free sharing is active through your Minecraft account.";
+		}
+		snapshot = new Snapshot(
+			Status.SIGNED_IN,
+			paid,
+			patreonConnected,
+			string(payload, "membership_tier"),
+			string(payload, "display_name"),
+			message
+		);
+		validationStarted = false;
+		patreonTransition = PatreonTransition.NONE;
+		notifyChanged(onChanged);
+	}
+
+	private HttpRequest.Builder backendRequest(URI uri) {
+		return HttpRequest.newBuilder(uri)
+			.timeout(REQUEST_TIMEOUT)
+			.header("X-WSmoothie-Client", "wWaypoints");
+	}
+
+	private Snapshot accountSnapshot(Status status, String message) {
+		Snapshot current = snapshot;
+		return new Snapshot(status, current.paid(), current.patreonConnected(), current.membershipTier(), current.displayName(), message);
 	}
 
 	private synchronized boolean isCurrent(long generation) {
@@ -227,7 +380,9 @@ public final class SharingAuthService {
 		if (!isCurrent(generation)) {
 			return;
 		}
-		snapshot = new Snapshot(Status.ERROR, false, "", "", message);
+		validationStarted = false;
+		patreonTransition = PatreonTransition.NONE;
+		snapshot = accountSnapshot(Status.ERROR, message);
 		notifyChanged(onChanged);
 	}
 
@@ -236,12 +391,21 @@ public final class SharingAuthService {
 		authStore.clear();
 	}
 
+	private static String currentMinecraftUsername() {
+		Minecraft minecraft = Minecraft.getInstance();
+		return minecraft != null && minecraft.getUser() != null ? sanitizeUsername(minecraft.getUser().getName()) : "";
+	}
+
 	private static String sanitizeUsername(String username) {
 		if (username == null) {
 			return "";
 		}
 		String value = username.trim();
 		return value.matches("[A-Za-z0-9_]{3,16}") ? value : "";
+	}
+
+	private static boolean booleanValue(JsonObject payload, String key) {
+		return payload != null && payload.has(key) && !payload.get(key).isJsonNull() && payload.get(key).getAsBoolean();
 	}
 
 	private static String string(JsonObject payload, String key) {
@@ -258,6 +422,12 @@ public final class SharingAuthService {
 		}
 	}
 
+	private enum PatreonTransition {
+		NONE,
+		CONNECT,
+		DISCONNECT
+	}
+
 	public enum Status {
 		SIGNED_OUT,
 		CHECKING,
@@ -267,9 +437,13 @@ public final class SharingAuthService {
 		ERROR
 	}
 
-	public record Snapshot(Status status, boolean paid, String membershipTier, String displayName, String message) {
-		static Snapshot signedOut() {
-			return new Snapshot(Status.SIGNED_OUT, false, "", "", "Sign in with Patreon to use Sharing.");
-		}
+	public record Snapshot(
+		Status status,
+		boolean paid,
+		boolean patreonConnected,
+		String membershipTier,
+		String displayName,
+		String message
+	) {
 	}
 }

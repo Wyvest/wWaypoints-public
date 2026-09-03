@@ -69,12 +69,12 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void buildSignedOut(SharingAuthService.Snapshot account) {
 		int y = panelY + 112;
 		String label = switch (account.status()) {
-			case CHECKING, STARTING -> "Connecting…";
-			case WAITING -> "Waiting for Patreon";
+			case CHECKING, STARTING -> "Verifying…";
+			case WAITING -> "Waiting for browser";
 			case ERROR -> "Try again";
-			default -> "Sign in with Patreon";
+			default -> "Verify Minecraft";
 		};
-		UiButton signIn = new UiButton(panelX + padding, y, panelWidth - padding * 2, buttonHeight, Component.literal(label), this::signIn,
+		UiButton signIn = new UiButton(panelX + padding, y, panelWidth - padding * 2, buttonHeight, Component.literal(label), this::verifyMinecraft,
 			true, UiButton.Style.PRIMARY);
 		signIn.active = account.status() == SharingAuthService.Status.SIGNED_OUT || account.status() == SharingAuthService.Status.ERROR;
 		addModalWidget(signIn);
@@ -111,7 +111,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			} else if (account.paid()) {
 				openPlayers(Mode.CREATE_FOLDER);
 			} else {
-				notice = "A paid Patreon plan is required to create shared folders.";
+				notice = "A paid plan is required to create shared folders.";
 				refresh();
 			}
 		}, true, sharedFolder != null || account.paid() ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT);
@@ -144,7 +144,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			y += 28;
 		}
 		if (!loading && players.isEmpty()) {
-			UiButton empty = new UiButton(x, y, width, 24, Component.literal("No signed-in players are in this world"), () -> { });
+			UiButton empty = new UiButton(x, y, width, 24, Component.literal("No wWaypoints players are in this world"), () -> { });
 			empty.active = false;
 			addModalWidget(empty);
 		}
@@ -361,10 +361,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		refresh();
 	}
 
-	private void signIn() {
-		Minecraft client = Minecraft.getInstance();
-		String username = client != null && client.getUser() != null ? client.getUser().getName() : "";
-		auth.startSignIn(username, this::refresh);
+	private void verifyMinecraft() {
+		auth.retryMinecraftAuthentication(this::refresh);
 		refresh();
 	}
 
@@ -391,7 +389,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			drawWrapped(graphics, account.message(), textX, panelY + 48, textWidth, UiTheme.TEXT_MUTED, 4);
 			return;
 		}
-		String plan = account.paid() ? "Paid Patreon plan" : "Free Patreon plan";
+		String plan = account.paid() ? "Paid plan" : "Free plan";
 		graphics.drawString(font, plan, textX, panelY + 38, account.paid() ? 0xFF78D69B : UiTheme.TEXT_MUTED, false);
 		String description = switch (mode) {
 			case HOME -> "Send once, synchronize a durable folder, or start an ephemeral party.";

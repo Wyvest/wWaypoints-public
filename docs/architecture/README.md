@@ -13,7 +13,7 @@ wWaypoints is a client-only Fabric/Quilt, NeoForge, and Forge mod. It owns:
 - in-world block highlights plus screen-space label composition/rendering;
 - the waypoint list/editor, global settings, label stylist, preset library, template editor, and import/export UI;
 - quick creation, chat-coordinate capture, death waypoints, Hoplite helpers, hide cycles, folder keybinds, and toggle-sneak improvements;
-- Patreon-authenticated one-time sharing, durable shared folders, and ephemeral Party Sync folders;
+- Minecraft-authenticated one-time sharing, durable shared folders, and ephemeral Party Sync folders, with Patreon as an optional paid entitlement;
 - a narrow UI/integration surface used by the sibling wWorld Map mod.
 
 The authoritative runtime facade is `WaypointsClient`. Most feature logic has been split into responsibility-focused services and screen helpers; do not rebuild those responsibilities in a root screen.
@@ -84,8 +84,12 @@ Global client data is intentionally not world-scoped:
 
 ## Waypoint sharing
 
-`SharingAuthService` owns the Minecraft-initiated Patreon session and
-`SharingApiClient` is the narrow HTTPS client for presence, one-time delivery,
+`SharingAuthService` automatically proves the active Minecraft account through
+Mojang's session server and stores only the opaque session returned by the
+backend. The Minecraft access token is submitted directly to Mojang and never
+to wBackend. Patreon linking is optional and upgrades that same session with a
+paid entitlement; unlinking returns it to free access. `SharingApiClient` is the
+narrow HTTPS client for presence, one-time delivery,
 durable shared folders, and Party Sync. `SharingContextResolver` combines the
 proxy/server identity, wWaypoints world and dimension, a client-level instance
 key, and the current tab/player list. The backend uses mutual player-list
@@ -188,13 +192,18 @@ Fabric and Quilt share one intermediary-mapped distribution artifact per tested 
 
 Architectury Loom remains build tooling, but Architectury API is not a runtime dependency of any artifact. Fabric/Quilt metadata must require Fabric API only; NeoForge and Forge metadata must not declare Architectury. Native loader adapters own all runtime integration.
 
-The branch guard requires `minecraft_version=1.21.11`. Useful commands:
+The default Stonecutter development target is `1.21.11-fabric`. Useful commands:
 
 ```powershell
 .\gradlew.bat test
 .\gradlew.bat build
 .\gradlew.bat cleanCohorts buildCohorts
 ```
+
+`runClient.bat <profile>` starts the 1.21.11 Fabric development client in
+`run/<profile>` with a profile-local DevAuth configuration. DevAuth is enabled
+only for that authenticated development run and is not bundled into release
+artifacts. Use distinct profile names when testing two accounts concurrently.
 
 `cleanVersionBuilds` removes only generated `versions/*/build` output while preserving collected cohort JARs.
 

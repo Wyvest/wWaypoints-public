@@ -94,7 +94,7 @@ public final class WaypointSharingService {
 		SharingWorldContext context = context(client);
 		String token = auth.sessionToken();
 		if (context == null || token.isBlank() || auth.snapshot().status() != SharingAuthService.Status.SIGNED_IN) {
-			complete(client, callback, Result.failure("Sign in with Patreon before sharing."));
+			complete(client, callback, Result.failure("Minecraft account verification is required before sharing."));
 			return;
 		}
 		api.presence(token, context)

@@ -168,6 +168,11 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	}
 
 	protected final void closeToParent() {
+		onClosingToParent();
 		ScreenPopupHost.closeTo(parent);
+	}
+
+	/** Allows a modal to clean up transient state before it is dismissed. */
+	protected void onClosingToParent() {
 	}
 }

@@ -40,24 +40,24 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 		).withIconTint(() -> UiTheme.TEXT_MUTED));
 
 		addAction(x, y, width, "Create Waypoint", "Place a waypoint at the selected location.", WAYPOINT_ICON, 16,
-			() -> waypointList.enterCreateMode(true), true, false);
+			() -> waypointList.enterCreateMode(true), true, false, true);
 		y += ACTION_HEIGHT + ACTION_GAP;
 
 		boolean rootScope = waypointList.nav() == null
 			|| waypointList.nav().activeType() == WaypointMenuNavigation.ScopeType.ROOT;
 		addAction(x, y, width, "New Folder", "Organize waypoints inside a folder.", FOLDER_ICON, 16,
-			waypointList::createFolderFromContext, rootScope, false);
+			waypointList::createFolderFromContext, rootScope, false, false);
 		y += ACTION_HEIGHT + ACTION_GAP;
 		addAction(x, y, width, "New Shared Folder", "Keep a folder live with other players.", FOLDER_ICON, 16,
-			waypointList::createSharedFolderFromContext, rootScope, true);
+			waypointList::createSharedFolderFromContext, rootScope, true, false);
 		y += ACTION_HEIGHT + ACTION_GAP;
 		boolean folderScope = waypointList.nav() != null
 			&& waypointList.nav().activeType() == WaypointMenuNavigation.ScopeType.FOLDER;
 		addAction(x, y, width, "Create Group", "Organize waypoints inside a group.", GROUP_ICON, 16,
-			waypointList::createGroupFromContext, rootScope || folderScope, false);
+			waypointList::createGroupFromContext, rootScope || folderScope, false, false);
 		y += ACTION_HEIGHT + ACTION_GAP;
 		addAction(x, y, width, "Use Template", "Create from a saved waypoint template.", TEMPLATE_ICON, 16,
-			waypointList::openTemplatePicker, true, false);
+			waypointList::openTemplatePicker, true, false, false);
 
 		int cancelWidth = 90;
 		addModalWidget(new UiButton(
@@ -88,7 +88,8 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 		int textureSize,
 		Runnable action,
 		boolean active,
-		boolean enchanted
+		boolean enchanted,
+		boolean runBeforeClose
 	) {
 		WaypointCreateActionButton button = new WaypointCreateActionButton(
 			x,
@@ -99,7 +100,7 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 			Component.literal(description),
 			icon,
 			textureSize,
-			() -> runOnWaypointList(action),
+			() -> runOnWaypointList(action, runBeforeClose),
 			enchanted
 		);
 		button.active = active;
@@ -110,11 +111,10 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 		return com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/" + fileName);
 	}
 
-	private void runOnWaypointList(Runnable action) {
+	private void runOnWaypointList(Runnable action, boolean runBeforeClose) {
 		Screen parentScreen = parent;
+		if (runBeforeClose && action != null && parentScreen == waypointList) action.run();
 		closeToParent();
-		if (action != null && parentScreen == waypointList) {
-			action.run();
-		}
+		if (!runBeforeClose && action != null && parentScreen == waypointList) action.run();
 	}
 }

@@ -32,6 +32,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private boolean loading;
 	private boolean peopleLoaded;
 	private boolean playerLoadFailed;
+	private final boolean discardUnsharedDraftOnClose;
+	private boolean closeCleanupComplete;
 	private int page;
 
 	WaypointShareScreen(Screen parent, Waypoint waypoint) {
@@ -43,6 +45,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			? "Create Shared Folder"
 			: waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER ? "Shared Folder People" : "Share Waypoint"), 420, 300, 250);
 		this.waypoint = waypoint;
+		this.discardUnsharedDraftOnClose = startCreatingFolder;
 		this.sharedFolder = sharing.sharedFolderFor(waypoint);
 		if (startCreatingFolder && waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER && sharedFolder == null) {
 			mode = Mode.CREATE_FOLDER;
@@ -395,6 +398,20 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void addCloseButton(String label) {
 		addModalWidget(new UiButton(panelX + panelWidth - padding - 90, panelY + panelHeight - padding - buttonHeight,
 			90, buttonHeight, Component.literal(label), mode == Mode.HOME ? this::closeToParent : () -> { mode = Mode.HOME; refresh(); }));
+	}
+
+	@Override
+	protected void onClosingToParent() {
+		if (closeCleanupComplete) return;
+		closeCleanupComplete = true;
+		if (!discardUnsharedDraftOnClose || loading || waypoint == null) return;
+		if (sharing.sharedFolderFor(waypoint) != null) return;
+		WaypointsClient.waypointManager.removeWaypoint(waypoint);
+		WaypointsClient.saveWaypoints();
+		if (parent instanceof WaypointListScreen list) {
+			list.enterCreateMode(true);
+			list.requestRefresh();
+		}
 	}
 
 	private void refresh() {

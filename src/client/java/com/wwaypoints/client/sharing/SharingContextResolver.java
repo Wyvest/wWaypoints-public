@@ -32,8 +32,9 @@ final class SharingContextResolver {
 			serverKey = essential.serverKey();
 			worldKey = essential.worldKey();
 		} else {
-			serverKey = WorldContextResolver.sharingServerKey(client);
-			worldKey = WaypointsClient.getCurrentWorldId();
+			LanIdentity lan = lanIdentity(client);
+			serverKey = lan != null ? lan.serverKey() : WorldContextResolver.sharingServerKey(client);
+			worldKey = lan != null ? lan.worldKey() : WaypointsClient.getCurrentWorldId();
 		}
 		if (serverKey == null || worldKey == null) return null;
 		return new SharingWorldContext(serverKey, worldKey, WaypointsClient.getActiveDimensionId(), instanceKey,
@@ -80,5 +81,68 @@ final class SharingContextResolver {
 
 	private static boolean validUsername(String value) {
 		return value != null && value.matches("[A-Za-z0-9_]{3,16}");
+	}
+
+	private static LanIdentity lanIdentity(Minecraft client) {
+		try {
+			if (client.getSingleplayerServer() != null && client.getSingleplayerServer().isPublished()) {
+				String host = client.getUser() != null ? client.getUser().getName() : null;
+				String world = client.getSingleplayerServer().getWorldData() != null
+					? client.getSingleplayerServer().getWorldData().getLevelName() : null;
+				return lanIdentity(host, world);
+			}
+		} catch (Throwable ignored) {
+		}
+		try {
+			if (client.getCurrentServer() != null && isLocalAddress(client.getCurrentServer().ip)) {
+				String motd = client.getCurrentServer().motd != null ? client.getCurrentServer().motd.getString() : "";
+				int separator = motd.indexOf(" - ");
+				if (separator > 0) return lanIdentity(motd.substring(0, separator), motd.substring(separator + 3));
+			}
+		} catch (Throwable ignored) {
+		}
+		return null;
+	}
+
+	static LanIdentity lanIdentity(String host, String world) {
+		if (!validUsername(host) || world == null || world.isBlank()) return null;
+		String hostKey = host.toLowerCase(Locale.ROOT);
+		String worldKey = world.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]+", "_");
+		if (worldKey.isBlank()) return null;
+		return new LanIdentity("lan:" + hostKey, "lan:" + hostKey + ":" + worldKey);
+	}
+
+	static boolean isLocalAddress(String address) {
+		if (address == null || address.isBlank()) return false;
+		String host = address.trim().toLowerCase(Locale.ROOT);
+		if (host.startsWith("[")) {
+			int end = host.indexOf(']');
+			if (end > 0) host = host.substring(1, end);
+		} else {
+			int colon = host.lastIndexOf(':');
+			if (colon > 0 && host.indexOf(':') == colon) host = host.substring(0, colon);
+		}
+		if (host.equals("localhost") || host.equals("::1") || host.startsWith("127.")
+			|| host.startsWith("10.") || host.startsWith("192.168.") || host.startsWith("fc")
+			|| host.startsWith("fd") || host.startsWith("fe80:")) return true;
+		String[] parts = host.split("\\.");
+		if (parts.length != 4) return false;
+		try {
+			int first = Integer.parseInt(parts[0]);
+			int second = Integer.parseInt(parts[1]);
+			return first == 172 && second >= 16 && second <= 31
+				|| first == 100 && second >= 64 && second <= 127;
+		} catch (NumberFormatException ignored) {
+			return false;
+		}
+	}
+
+	static String unavailableMessage(Minecraft client) {
+		return client != null && client.getSingleplayerServer() != null
+			? "Open this world to LAN before starting Party Sync."
+			: "Join a multiplayer world before sharing.";
+	}
+
+	record LanIdentity(String serverKey, String worldKey) {
 	}
 }

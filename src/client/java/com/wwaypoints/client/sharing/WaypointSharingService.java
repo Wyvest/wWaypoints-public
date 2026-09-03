@@ -93,8 +93,12 @@ public final class WaypointSharingService {
 		Minecraft client = Minecraft.getInstance();
 		SharingWorldContext context = context(client);
 		String token = auth.sessionToken();
-		if (context == null || token.isBlank() || auth.snapshot().status() != SharingAuthService.Status.SIGNED_IN) {
+		if (token.isBlank() || auth.snapshot().status() != SharingAuthService.Status.SIGNED_IN) {
 			complete(client, callback, Result.failure("Minecraft account verification is required before sharing."));
+			return;
+		}
+		if (context == null) {
+			complete(client, callback, Result.failure(SharingContextResolver.unavailableMessage(client)));
 			return;
 		}
 		api.presence(token, context)

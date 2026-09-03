@@ -100,8 +100,12 @@ public final class PartySyncService {
 			complete(client, callback, WaypointSharingService.Result.failure("You are already in a Party Sync group."));
 			return;
 		}
-		if (context == null || !context.valid() || token.isBlank()) {
-			complete(client, callback, WaypointSharingService.Result.failure("Party Sync is unavailable right now."));
+		if (token.isBlank()) {
+			complete(client, callback, WaypointSharingService.Result.failure("Minecraft account verification is required before sharing."));
+			return;
+		}
+		if (context == null || !context.valid()) {
+			complete(client, callback, WaypointSharingService.Result.failure(SharingContextResolver.unavailableMessage(client)));
 			return;
 		}
 		WaypointManager manager = WaypointsClient.waypointManager;

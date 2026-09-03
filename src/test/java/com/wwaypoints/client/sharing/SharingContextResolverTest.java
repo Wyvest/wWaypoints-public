@@ -1,0 +1,35 @@
+package com.wwaypoints.client.sharing;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class SharingContextResolverTest {
+	@Test
+	void createsStableLanKeysFromHostAndWorld() {
+		var identity = SharingContextResolver.lanIdentity("wSmoothie", "New World");
+
+		assertEquals("lan:wsmoothie", identity.serverKey());
+		assertEquals("lan:wsmoothie:new_world", identity.worldKey());
+	}
+
+	@Test
+	void rejectsInvalidLanDescriptions() {
+		assertNull(SharingContextResolver.lanIdentity("not a username", "New World"));
+		assertNull(SharingContextResolver.lanIdentity("wSmoothie", "  "));
+	}
+
+	@Test
+	void recognizesPrivateAndLocalServerAddresses() {
+		assertTrue(SharingContextResolver.isLocalAddress("10.5.0.2:64412"));
+		assertTrue(SharingContextResolver.isLocalAddress("192.168.1.20"));
+		assertTrue(SharingContextResolver.isLocalAddress("172.20.0.4:25565"));
+		assertTrue(SharingContextResolver.isLocalAddress("100.100.10.2:25565"));
+		assertTrue(SharingContextResolver.isLocalAddress("[::1]:25565"));
+		assertFalse(SharingContextResolver.isLocalAddress("hoplite.gg"));
+		assertFalse(SharingContextResolver.isLocalAddress("8.8.8.8:25565"));
+	}
+}

@@ -49,6 +49,9 @@ final class WaypointListContainerPrefixRenderer {
 			int iconX = textX;
 			int iconY = drawY + (rowHeight - iconH) / 2;
 			WaypointListRenderUtil.blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
+			if (com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(waypoint) != null) {
+				UiIconEffects.renderEnchantmentGlint(guiGraphics, icon, iconX, iconY, iconW, iconH, 16, entryAnim);
+			}
 			return textX + WaypointListScreen.FOLDER_FOLD_BUTTON_W + folderIconTextGap;
 		}
 		if (entry.groupHeader) {

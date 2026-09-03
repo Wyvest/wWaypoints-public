@@ -14,6 +14,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 	private final int textureSize;
 	private final Runnable onPress;
 	private final boolean primary;
+	private final boolean enchanted;
 	private boolean pressed;
 
 	WaypointCreateActionButton(
@@ -26,7 +27,8 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		ResourceLocation icon,
 		int textureSize,
 		Runnable onPress,
-		boolean primary
+		boolean primary,
+		boolean enchanted
 	) {
 		super(x, y, width, height, title);
 		this.description = description != null ? description : Component.empty();
@@ -34,6 +36,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		this.textureSize = Math.max(1, textureSize);
 		this.onPress = onPress;
 		this.primary = primary;
+		this.enchanted = enchanted;
 	}
 
 	@Override
@@ -78,9 +81,10 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int iconY = y + (height - iconSize) / 2;
 		int iconTint = !active ? 0xFF5E6772 : primary || hovered ? 0xFF69B0FF : UiTheme.TEXT_MUTED;
 		if (icon != null) {
-			com.wwaypoints.client.compat.GuiCompat.blit(
-				graphics, icon, iconX, iconY, 0, 0, iconSize, iconSize, textureSize, textureSize, iconTint
-			);
+			WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, iconX, iconY, iconSize, iconSize, textureSize, iconTint);
+			if (enchanted && active) {
+				UiIconEffects.renderEnchantmentGlint(graphics, icon, iconX, iconY, iconSize, iconSize, textureSize, 1.0F);
+			}
 		}
 
 		var font = Minecraft.getInstance().font;

@@ -34,7 +34,9 @@ final class WaypointListModeHeaderRenderer {
 		return switch (waypoint.getType()) {
 			case CLUMP -> "Edit clump";
 			case GROUP -> "Edit group";
-			case FOLDER -> "Edit folder";
+			case FOLDER -> com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(waypoint) != null
+				? "Edit Shared folder"
+				: "Edit folder";
 			case NORMAL -> "Edit waypoint";
 		};
 	}

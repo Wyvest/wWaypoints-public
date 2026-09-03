@@ -59,8 +59,7 @@ final class WaypointDetailsActionLayout {
 				CompatWidget.setHeight(controls.stopSharingButton(), btnH);
 			}
 			if (controls.shareButton() != null) {
-				boolean waypointShareable = state.selectedType() == Waypoint.Type.NORMAL || state.selectedType() == Waypoint.Type.CLUMP;
-				boolean shareable = !state.bulkEditing() && !state.multiEditing() && (waypointShareable || state.sharedFolder());
+				boolean shareable = state.sharedFolder() || state.shareableSelection();
 				controls.shareButton().visible = shareable;
 				controls.shareButton().active = shareable;
 				controls.shareButton().setMessage(Component.literal(state.sharedFolder() ? "People" : "Share"));
@@ -168,6 +167,7 @@ final class WaypointDetailsActionLayout {
 		boolean anyEnabled,
 		boolean sharedFolder,
 		boolean ownedSharedFolder,
+		boolean shareableSelection,
 		int windowLeft,
 		int windowTop,
 		int windowWidth,

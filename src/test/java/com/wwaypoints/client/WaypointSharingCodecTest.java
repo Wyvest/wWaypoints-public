@@ -61,6 +61,33 @@ class WaypointSharingCodecTest {
 	}
 
 	@Test
+	void oneTimeSelectionExpandsContainersAndRemapsEveryImportedId() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint member = sender.createWaypointWithId("member-id", new BlockPos(3, 64, 7), "Mine", 0x55AAFF,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		Waypoint folder = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Trip", 0x7755EE,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		sender.addMemberToFolder(folder, member);
+		Waypoint loose = sender.createWaypointWithId("loose-id", new BlockPos(9, 70, 2), "Portal", 0xFFAA33,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+
+		WaypointManager recipient = new WaypointManager();
+		Waypoint existing = recipient.createWaypointWithId("member-id", BlockPos.ZERO, "Keep me", 0xFFFFFF,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		Waypoint imported = WaypointSharingCodec.importOneTime(recipient,
+			WaypointSharingCodec.snapshotSelection(sender, List.of(folder, loose),
+				WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE), "delivery");
+
+		assertNotNull(imported);
+		assertEquals(Waypoint.Type.FOLDER, imported.getType());
+		assertEquals(List.of("shared-once-delivery-2"), recipient.getFolderData(imported.getId()).getMemberIds());
+		assertEquals("Portal", recipient.getById("shared-once-delivery-1").getName());
+		assertEquals("Mine", recipient.getById("shared-once-delivery-2").getName());
+		assertSame(existing, recipient.getById("member-id"));
+		assertEquals("Keep me", existing.getName());
+	}
+
+	@Test
 	void sharedFolderSnapshotReplacesThePreviousLocalRevision() {
 		WaypointManager sender = new WaypointManager();
 		Waypoint member = sender.createWaypointWithId("member-id", new BlockPos(1, 64, 2), "Mine", 0xCC8844,

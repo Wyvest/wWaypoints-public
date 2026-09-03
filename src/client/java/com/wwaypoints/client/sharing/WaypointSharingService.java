@@ -115,16 +115,26 @@ public final class WaypointSharingService {
 		WaypointSharingCodec.AppearancePolicy appearancePolicy,
 		Consumer<Result<String>> callback
 	) {
+		sendOneTime(waypoint != null ? List.of(waypoint) : List.of(), username, appearancePolicy, callback);
+	}
+
+	public void sendOneTime(
+		List<Waypoint> waypoints,
+		String username,
+		WaypointSharingCodec.AppearancePolicy appearancePolicy,
+		Consumer<Result<String>> callback
+	) {
 		Minecraft client = Minecraft.getInstance();
 		SharingWorldContext context = context(client);
 		String token = auth.sessionToken();
-		if (waypoint == null || context == null || token.isBlank()) {
+		if (waypoints == null || waypoints.isEmpty() || context == null || token.isBlank()) {
 			complete(client, callback, Result.failure("Sharing is unavailable right now."));
 			return;
 		}
-		JsonObject payload = WaypointSharingCodec.snapshotWaypoint(WaypointsClient.waypointManager, waypoint, appearancePolicy);
+		JsonObject payload = WaypointSharingCodec.snapshotSelection(WaypointsClient.waypointManager, waypoints, appearancePolicy);
 		api.sendOneTime(token, context, username, payload).whenComplete((delivery, error) -> complete(client, callback,
-			error == null ? Result.success("Waypoint sent to " + username + ".") : Result.failure(message(error))));
+			error == null ? Result.success((waypoints.size() == 1 ? "Waypoint" : "Selection") + " sent to " + username + ".")
+				: Result.failure(message(error))));
 	}
 
 	public void createSharedFolder(

@@ -16,6 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -37,6 +39,35 @@ public final class WaypointSharingCodec {
 
 	public static JsonObject snapshotWaypoint(WaypointManager manager, Waypoint waypoint, AppearancePolicy appearancePolicy) {
 		return snapshot(manager, waypoint != null ? List.of(waypoint) : List.of(), appearancePolicy);
+	}
+
+	public static JsonObject snapshotSelection(
+		WaypointManager manager,
+		Collection<Waypoint> selection,
+		AppearancePolicy appearancePolicy
+	) {
+		if (manager == null || selection == null || selection.isEmpty()) return emptySnapshot();
+		List<Waypoint> items = new ArrayList<>();
+		Set<String> included = new LinkedHashSet<>();
+		ArrayDeque<String> queue = new ArrayDeque<>();
+		for (Waypoint waypoint : selection) {
+			if (waypoint != null) queue.add(waypoint.getId());
+		}
+		while (!queue.isEmpty()) {
+			String id = queue.removeFirst();
+			if (!included.add(id)) continue;
+			Waypoint waypoint = manager.getById(id);
+			if (waypoint == null) continue;
+			items.add(waypoint);
+			if (waypoint.getType() == Waypoint.Type.FOLDER) {
+				FolderData folder = manager.getFolderData(id);
+				if (folder != null) queue.addAll(folder.getMemberIds());
+			} else if (waypoint.getType() == Waypoint.Type.GROUP) {
+				GroupData group = manager.getGroupData(id);
+				if (group != null) queue.addAll(group.getMemberIds());
+			}
+		}
+		return snapshot(manager, items, appearancePolicy);
 	}
 
 	public static JsonObject snapshotFolder(WaypointManager manager, String folderId) {
@@ -88,7 +119,32 @@ public final class WaypointSharingCodec {
 		if (items == null || items.isEmpty() || !items.get(0).isJsonObject()) {
 			return null;
 		}
-		items.get(0).getAsJsonObject().addProperty("id", localId);
+		Map<String, String> remappedIds = new HashMap<>();
+		for (int index = 0; index < items.size(); index++) {
+			JsonElement element = items.get(index);
+			if (!element.isJsonObject()) continue;
+			JsonObject item = element.getAsJsonObject();
+			if (!item.has("id")) continue;
+			String oldId = item.get("id").getAsString();
+			remappedIds.put(oldId, index == 0 ? localId : localId + "-" + index);
+		}
+		for (JsonElement element : items) {
+			if (!element.isJsonObject()) continue;
+			JsonObject item = element.getAsJsonObject();
+			if (item.has("id")) {
+				String oldId = item.get("id").getAsString();
+				String newId = remappedIds.get(oldId);
+				if (newId != null) item.addProperty("id", newId);
+			}
+			JsonArray members = item.has("members") && item.get("members").isJsonArray()
+				? item.getAsJsonArray("members") : null;
+			if (members == null) continue;
+			for (int index = 0; index < members.size(); index++) {
+				String newId = remappedIds.get(members.get(index).getAsString());
+				if (newId != null) members.set(index, new com.google.gson.JsonPrimitive(newId));
+			}
+		}
+		copy.remove("uiState");
 		WaypointStorage.LoadResult loaded = WaypointStorageV10Reader.loadV10(copy);
 		merge(manager, loaded, Set.of(), appearancePolicy(payload));
 		return manager.getById(localId);

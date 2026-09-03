@@ -6,6 +6,8 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 
+import java.util.List;
+
 final class WaypointDetailsActionUpdater {
 	private WaypointDetailsActionUpdater() {
 	}
@@ -41,6 +43,12 @@ final class WaypointDetailsActionUpdater {
 			? WaypointSharingService.get().sharedFolderFor(screen.selected)
 			: null;
 		boolean selectedSharedFolder = selectedType == Waypoint.Type.FOLDER && sharedFolder != null;
+		List<Waypoint> shareSelection = multiEditing
+			? WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager)
+			: (screen.selected != null ? List.of(screen.selected) : List.of());
+		boolean shareableSelection = !shareSelection.isEmpty()
+			&& shareSelection.stream().noneMatch(waypoint -> waypoint.getType() == Waypoint.Type.FOLDER
+				&& SharedFolderVisuals.isSharedFolder(waypoint));
 		WaypointDetailsActionLayout.Controls actionControls = WaypointListDetailsStateController.detailsActionControls(screen);
 		WaypointDetailsActionLayout.State actionState = new WaypointDetailsActionLayout.State(
 			hasSelection,
@@ -53,6 +61,7 @@ final class WaypointDetailsActionUpdater {
 			anyEnabled,
 			selectedSharedFolder,
 			selectedSharedFolder && sharedFolder.owned(),
+			shareableSelection,
 			screen.windowLeft,
 			screen.windowTop,
 			screen.windowWidth,

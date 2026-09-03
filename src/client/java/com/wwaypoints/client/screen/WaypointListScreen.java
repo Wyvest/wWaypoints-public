@@ -704,13 +704,14 @@ public class WaypointListScreen extends WaypointListScreenState {
 		if (selected == null) {
 			return;
 		}
-		boolean waypointShareable = selected.getType() == Waypoint.Type.NORMAL || selected.getType() == Waypoint.Type.CLUMP;
-		boolean sharedFolder = selected.getType() == Waypoint.Type.FOLDER
-			&& com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(selected) != null;
-		if (!waypointShareable && !sharedFolder) {
-			return;
-		}
-		ScreenPopupHost.open(this, new WaypointShareScreen(this, selected));
+		List<Waypoint> shareSelection = multiSelectedIds.size() > 1
+			? WaypointMultiActionService.selectedWaypoints(multiSelectedIds, WaypointsClient.waypointManager)
+			: List.of(selected);
+		boolean managingSharedFolder = shareSelection.size() == 1
+			&& com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(shareSelection.get(0)) != null;
+		if (shareSelection.isEmpty() || (!managingSharedFolder && shareSelection.stream().anyMatch(waypoint ->
+			waypoint.getType() == Waypoint.Type.FOLDER && SharedFolderVisuals.isSharedFolder(waypoint)))) return;
+		ScreenPopupHost.open(this, new WaypointShareScreen(this, shareSelection));
 	}
 
 	void stopSharingSelectedFolder() {

@@ -17,8 +17,9 @@ import java.util.List;
 import java.util.Set;
 
 final class WaypointShareScreen extends ScaledModalScreen {
-	private static final int PAGE_SIZE = 6;
+	private static final int PAGE_SIZE = 5;
 	private final Waypoint waypoint;
+	private final List<Waypoint> selection;
 	private final WaypointSharingService sharing = WaypointSharingService.get();
 	private final SharingAuthService auth = SharingAuthService.get();
 	private final Set<String> selectedPlayers = new LinkedHashSet<>();
@@ -26,19 +27,27 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private List<String> members = List.of();
 	private WaypointSharingService.SharedFolderInfo sharedFolder;
 	private WaypointSharingCodec.AppearancePolicy appearancePolicy = WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE;
-	private Mode mode = Mode.HOME;
+	private Mode mode = Mode.ONE_TIME;
 	private String owner = "";
 	private String notice = "";
 	private boolean loading;
 	private boolean peopleLoaded;
+	private boolean playersLoaded;
 	private boolean playerLoadFailed;
 	private int page;
 
 	WaypointShareScreen(Screen parent, Waypoint waypoint) {
+		this(parent, waypoint != null ? List.of(waypoint) : List.of());
+	}
+
+	WaypointShareScreen(Screen parent, List<Waypoint> selection) {
 		super(parent, Component.literal(
-			waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER ? "Shared Folder People" : "Share Waypoint"
-		), 420, 300, 250);
-		this.waypoint = waypoint;
+			selection != null && selection.size() == 1
+				&& WaypointSharingService.get().sharedFolderFor(selection.get(0)) != null
+				? "Shared Folder People" : "Share"
+		), 420, 320, 250);
+		this.selection = selection != null ? List.copyOf(selection) : List.of();
+		this.waypoint = this.selection.size() == 1 ? this.selection.get(0) : null;
 		this.sharedFolder = sharing.sharedFolderFor(waypoint);
 		if (waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER && sharedFolder != null) {
 			mode = Mode.MANAGE;
@@ -55,7 +64,11 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		}
 		switch (mode) {
 			case HOME -> buildHome(account);
-			case ONE_TIME, CREATE_FOLDER, INVITE -> buildPlayerPicker(account);
+			case ONE_TIME -> {
+				buildPlayerPicker(account);
+				if (!playersLoaded && !loading) loadPlayers();
+			}
+			case CREATE_FOLDER, INVITE -> buildPlayerPicker(account);
 			case MANAGE -> {
 				buildManage(account);
 				if (!peopleLoaded && !loading) loadPeople();
@@ -132,16 +145,29 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void buildPlayerPicker(SharingAuthService.Snapshot account) {
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
-		int y = panelY + 78;
+		int y = panelY + 76;
+		if (mode == Mode.ONE_TIME) {
+			int choiceGap = 6;
+			int choiceWidth = (width - choiceGap) / 2;
+			addModalWidget(new UiButton(x, y, choiceWidth, 24, Component.literal("Share appearance"),
+				() -> selectAppearance(WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE), true,
+				appearancePolicy == WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT));
+			addModalWidget(new UiButton(x + choiceWidth + choiceGap, y, width - choiceWidth - choiceGap, 24,
+				Component.literal("Use their defaults"),
+				() -> selectAppearance(WaypointSharingCodec.AppearancePolicy.RECIPIENT_DEFAULTS), true,
+				appearancePolicy == WaypointSharingCodec.AppearancePolicy.RECIPIENT_DEFAULTS ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT));
+			y += 46;
+		}
 		int from = Math.min(page * PAGE_SIZE, players.size());
 		int to = Math.min(from + PAGE_SIZE, players.size());
 		for (int index = from; index < to; index++) {
 			WaypointSharingService.Player player = players.get(index);
 			String plan = player.paid() ? "Paid" : "Free";
-			String suffix = mode == Mode.CREATE_FOLDER && selectedPlayers.contains(player.username()) ? " · Selected" : " · " + plan;
+			String suffix = mode == Mode.CREATE_FOLDER && selectedPlayers.contains(player.username()) ? " · Selected"
+				: mode == Mode.ONE_TIME ? "" : " · " + plan;
 			UiButton row = new UiButton(x, y, width, 24, Component.literal(player.username() + suffix), () -> choosePlayer(player),
 				mode != Mode.ONE_TIME, UiButton.Style.DEFAULT);
-			row.active = !loading && (mode != Mode.ONE_TIME || player.canOneTimeShare());
+			row.active = !loading;
 			addModalWidget(row);
 			y += 28;
 		}
@@ -156,10 +182,14 @@ final class WaypointShareScreen extends ScaledModalScreen {
 				true, UiButton.Style.PRIMARY));
 		}
 		int footerY = panelY + panelHeight - padding - buttonHeight;
-		addModalWidget(new UiButton(x, footerY, 72, buttonHeight, Component.literal("Back"), () -> {
-			mode = sharedFolder != null && mode == Mode.INVITE ? Mode.MANAGE : Mode.HOME;
-			refresh();
-		}));
+		addModalWidget(new UiButton(x, footerY, 72, buttonHeight,
+			Component.literal(mode == Mode.ONE_TIME ? "Close" : "Back"), () -> {
+				if (mode == Mode.ONE_TIME) closeToParent();
+				else {
+					mode = sharedFolder != null && mode == Mode.INVITE ? Mode.MANAGE : Mode.HOME;
+					refresh();
+				}
+			}));
 		if (page > 0) addModalWidget(new UiButton(x + 80, footerY, 58, buttonHeight, Component.literal("Prev"), () -> { page--; refresh(); }));
 		if (to < players.size()) addModalWidget(new UiButton(x + 144, footerY, 58, buttonHeight, Component.literal("Next"), () -> { page++; refresh(); }));
 		if (mode == Mode.CREATE_FOLDER) {
@@ -212,9 +242,9 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		if (loading) return;
 		if (mode == Mode.ONE_TIME) {
 			loading = true;
-			notice = "Sending waypoint to " + player.username() + "…";
+			notice = "Sending to " + player.username() + "…";
 			refresh();
-			sharing.sendOneTime(waypoint, player.username(), appearancePolicy, result -> finishAction(result, Mode.HOME));
+			sharing.sendOneTime(selection, player.username(), appearancePolicy, result -> finishAction(result, Mode.ONE_TIME));
 			return;
 		}
 		if (mode == Mode.INVITE) {
@@ -291,6 +321,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		refresh();
 		sharing.loadPlayers(result -> {
 			loading = false;
+			playersLoaded = true;
 			playerLoadFailed = !result.successful();
 			if (result.successful()) {
 				players = requestedMode == Mode.INVITE
@@ -307,6 +338,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void retryLoadPlayers() {
 		if (loading) return;
 		page = 0;
+		playersLoaded = false;
 		loadPlayers();
 	}
 
@@ -409,18 +441,22 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			drawWrapped(graphics, account.message(), textX, panelY + 48, textWidth, UiTheme.TEXT_MUTED, 4);
 			return;
 		}
-		String plan = account.paid() ? "Paid plan" : "Free plan";
-		graphics.drawString(font, plan, textX, panelY + 38, account.paid() ? 0xFF78D69B : UiTheme.TEXT_MUTED, false);
 		String description = switch (mode) {
 			case HOME -> "Send once, synchronize a durable folder, or start an ephemeral party.";
-			case ONE_TIME -> "Choose one player. Free accounts can send only to paid members.";
+			case ONE_TIME -> selection.size() == 1
+				? "Choose how it looks, then send it to a player."
+				: "Share " + selection.size() + " selected items with a player.";
 			case CREATE_FOLDER -> "Choose the players who should receive and edit this folder.";
 			case INVITE -> "Choose one player to invite to this shared folder.";
 			case MANAGE -> sharedFolder != null && sharedFolder.owned()
 				? (owner.isBlank() ? "Manage who receives updates from this folder." : "Owner: " + owner + " · Manage who receives updates.")
 				: "This folder is synchronized. Only its owner can invite players or stop sharing.";
 		};
-		drawWrapped(graphics, description, textX, panelY + 50, textWidth, UiTheme.TEXT_MUTED, 2);
+		drawWrapped(graphics, description, textX, panelY + 38, textWidth, UiTheme.TEXT_MUTED, 2);
+		if (mode == Mode.ONE_TIME) {
+			graphics.drawString(font, "Appearance", textX, panelY + 62, UiTheme.TEXT_MUTED, false);
+			graphics.drawString(font, "Players in this world", textX, panelY + 104, UiTheme.TEXT_MUTED, false);
+		}
 		if (mode == Mode.HOME && account.paid()) {
 			graphics.drawString(font, "Waypoint appearance", textX, panelY + 108, UiTheme.TEXT_MUTED, false);
 		}

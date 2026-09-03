@@ -47,8 +47,8 @@ final class UiIconEffects {
 		if (graphics == null || font == null || text == null || text.isEmpty() || tunedAlpha <= 0.0F) return;
 		int width = font.width(text);
 		if (width <= 0) return;
-		double phase = (System.currentTimeMillis() % 2200L) / 2200.0D;
-		int bandWidth = Math.max(10, Math.min(24, width / 3));
+		double phase = (System.currentTimeMillis() % 2400L) / 2400.0D;
+		int bandWidth = Math.max(12, Math.min(28, width / 3));
 		double bandCenter = -bandWidth + phase * (width + bandWidth * 2.0D);
 		for (int index = 0; index < text.length(); index++) {
 			String prefix = text.substring(0, index);
@@ -56,10 +56,14 @@ final class UiIconEffects {
 			int glyphX = x + font.width(prefix);
 			int glyphWidth = Math.max(1, font.width(glyph));
 			double distance = Math.abs((glyphX - x) + glyphWidth * 0.5D - bandCenter);
-			double intensity = Math.max(0.0D, 1.0D - distance / bandWidth);
-			if (intensity <= 0.0D || glyph.isBlank()) continue;
-			int alpha = clampAlpha(Math.round((float)(125.0D * intensity) * tunedAlpha));
-			int rgb = intensity > 0.65D ? 0x8DEBFF : 0xC183FF;
+			double sweep = Math.max(0.0D, 1.0D - distance / bandWidth);
+			if (glyph.isBlank()) continue;
+			// Keep the whole label subtly enchanted while a brighter highlight travels across it.
+			// This prevents short labels from looking completely unstyled between sweep passes.
+			double shimmer = (Math.sin(((glyphX - x) / (double)Math.max(1, width)) * Math.PI * 2.0D
+				- phase * Math.PI * 2.0D) + 1.0D) * 0.5D;
+			int alpha = clampAlpha(Math.round((float)(28.0D + shimmer * 18.0D + sweep * 115.0D) * tunedAlpha));
+			int rgb = sweep > 0.55D ? 0x8DEBFF : shimmer > 0.5D ? 0xC183FF : 0x75D9FF;
 			graphics.drawString(font, Component.literal(glyph), glyphX, y, (alpha << 24) | rgb, false);
 		}
 	}

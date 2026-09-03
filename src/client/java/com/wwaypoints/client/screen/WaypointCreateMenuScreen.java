@@ -48,7 +48,7 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 		addAction(x, y, width, "New Folder", "Organize waypoints inside a folder.", FOLDER_ICON, 16,
 			waypointList::createFolderFromContext, rootScope, false);
 		y += ACTION_HEIGHT + ACTION_GAP;
-		addAction(x, y, width, "New Shared Folder", "Create a folder with other players.", FOLDER_ICON, 16,
+		addAction(x, y, width, "New Shared Folder", "Keep a folder live with other players.", FOLDER_ICON, 16,
 			waypointList::createSharedFolderFromContext, rootScope, true);
 		y += ACTION_HEIGHT + ACTION_GAP;
 		boolean folderScope = waypointList.nav() != null

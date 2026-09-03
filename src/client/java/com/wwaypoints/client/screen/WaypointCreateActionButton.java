@@ -63,15 +63,24 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		boolean hovered = active && isHovered;
 		int background = !active ? UiTheme.CONTROL_BG_DISABLED
 			: pressed && hovered ? 0x883A5270
+			: enchanted && hovered ? 0x783A304C
+			: enchanted ? 0x7030283D
 			: hovered ? 0x70334355
 			: UiTheme.CONTROL_BG_STRONG;
 		int border = !active ? UiTheme.CONTROL_BORDER
+			: enchanted && hovered ? 0xA078C9FF
+			: enchanted ? 0x806F6694
 			: hovered ? 0x8069B0FF : UiTheme.CONTROL_BORDER_STRONG;
 
 		graphics.fill(x, y, x + width, y + height, background);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
 		graphics.hLine(x + 1, x + width - 2, y + 1, 0x16FFFFFF);
-		if (hovered) graphics.fill(x, y + 1, x + 2, y + height - 1, UiTheme.ACCENT);
+		if (enchanted && active) {
+			graphics.fill(x, y + 1, x + 2, y + height - 1, 0xFFC183FF);
+			graphics.fill(x + 2, y + 1, x + 3, y + height - 1, 0xFF69D8FF);
+		} else if (hovered) {
+			graphics.fill(x, y + 1, x + 2, y + height - 1, UiTheme.ACCENT);
+		}
 
 		int iconSize = 18;
 		int iconX = x + 10;
@@ -93,6 +102,17 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 			UiIconEffects.renderEnchantmentGlintText(graphics, font, getMessage().getString(), textX, y + 7, 1.0F);
 		}
 		graphics.drawString(font, description, textX, y + 22, descriptionColor, false);
+		if (enchanted && active) {
+			String badge = "LIVE";
+			int badgeWidth = font.width(badge) + 10;
+			int badgeX = x + width - badgeWidth - 8;
+			int badgeY = y + 7;
+			graphics.fill(badgeX, badgeY - 2, badgeX + badgeWidth, badgeY + font.lineHeight + 2, 0x403E3154);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(
+				graphics, badgeX, badgeY - 2, badgeWidth, font.lineHeight + 4, 0x706F6694
+			);
+			graphics.drawString(font, Component.literal(badge), badgeX + 5, badgeY, 0xFFBCEBFF, false);
+		}
 	}
 
 	@Override

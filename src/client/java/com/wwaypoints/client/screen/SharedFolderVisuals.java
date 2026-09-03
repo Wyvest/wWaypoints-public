@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.ColorUtil;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.sharing.SharedFolderDraftService;
+import com.wwaypoints.client.sharing.PartySyncService;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.util.Mth;
 
@@ -16,9 +17,16 @@ final class SharedFolderVisuals {
 
 	static boolean isSharedFolder(Waypoint waypoint) {
 		return SharedFolderDraftService.isDraft(waypoint)
+			|| isPartyFolder(waypoint)
 			|| (waypoint != null
 				&& waypoint.getType() == Waypoint.Type.FOLDER
 				&& WaypointSharingService.get().sharedFolderFor(waypoint) != null);
+	}
+
+	private static boolean isPartyFolder(Waypoint waypoint) {
+		if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) return false;
+		String partyFolderId = PartySyncService.get().snapshot().localFolderId();
+		return waypoint.getId().equals(partyFolderId);
 	}
 
 	static int ultraGradientArgb(int baseArgb, float progress) {

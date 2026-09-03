@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 
 public final class PartySyncService {
 	private static final long SYNC_INTERVAL_MS = 2_000L;
-	private static final int PARTY_COLOR = 0x6BA6FF;
+	private static final int PARTY_COLOR = 0xB15AE9;
 	private static final PartySyncService INSTANCE = new PartySyncService();
 
 	private final SharingAuthService auth = SharingAuthService.get();

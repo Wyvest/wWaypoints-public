@@ -104,7 +104,7 @@ final class WaypointDetailsVisibilityApplier {
 		setWidgetVisibleAndActive(
 			controls.lockedToggleRow(),
 			state.hasSelection() || state.bulkEditing(),
-			state.hasSelection() || state.bulkEditing()
+			(state.hasSelection() || state.bulkEditing()) && !state.sharedFolderSelected()
 		);
 		setWidgetVisibleAndActive(controls.iconButton(), false, false);
 		controls.iconButton().setMessage(state.iconLabel().get());
@@ -362,6 +362,7 @@ final class WaypointDetailsVisibilityApplier {
 		boolean labelEnabled,
 		boolean selectionLocked,
 		boolean folderSelected,
+		boolean sharedFolderSelected,
 		Waypoint.LabelType labelType,
 		boolean showQuickLabelFadeRange,
 		boolean showQuickRenderThroughWalls,

@@ -132,6 +132,7 @@ final class WaypointDetailsActionUpdater {
 		boolean clumpSelected = bulkEditing
 			? screen.bulkSelectionAllType(Waypoint.Type.CLUMP)
 			: screen.selected != null && screen.selected.getType() == Waypoint.Type.CLUMP;
+		boolean sharedFolderSelected = !bulkEditing && SharedFolderVisuals.isSharedFolder(screen.selected);
 		WaypointDetailsVisibilityApplier.updatePropertyAndQuickControls(
 			visibilityControls,
 			new WaypointDetailsVisibilityApplier.PropertyState(
@@ -144,6 +145,7 @@ final class WaypointDetailsActionUpdater {
 				labelEnabled,
 				selectionLocked,
 				folderSelected,
+				sharedFolderSelected,
 				labelType,
 				showQuickLabelFadeRange,
 				showQuickRenderThroughWalls,

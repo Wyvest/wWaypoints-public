@@ -40,24 +40,23 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 		).withIconTint(() -> UiTheme.TEXT_MUTED));
 
 		addAction(x, y, width, "Create Waypoint", "Place a waypoint at the selected location.", WAYPOINT_ICON, 16,
-			() -> waypointList.enterCreateMode(true), true, false, true);
+			() -> waypointList.enterCreateMode(true), true, true);
 		y += ACTION_HEIGHT + ACTION_GAP;
 
 		boolean rootScope = waypointList.nav() == null
 			|| waypointList.nav().activeType() == WaypointMenuNavigation.ScopeType.ROOT;
 		addAction(x, y, width, "New Folder", "Organize waypoints inside a folder.", FOLDER_ICON, 16,
-			waypointList::createFolderFromContext, rootScope, false, false);
+			waypointList::createFolderFromContext, rootScope, false);
 		y += ACTION_HEIGHT + ACTION_GAP;
-		addAction(x, y, width, "New Shared Folder", "Keep a folder live with other players.", FOLDER_ICON, 16,
-			waypointList::createSharedFolderFromContext, rootScope, true, false);
+		addSharedFolderActions(x, y, width, rootScope);
 		y += ACTION_HEIGHT + ACTION_GAP;
 		boolean folderScope = waypointList.nav() != null
 			&& waypointList.nav().activeType() == WaypointMenuNavigation.ScopeType.FOLDER;
 		addAction(x, y, width, "Create Group", "Organize nearby waypoints into a collapsible group.", GROUP_ICON, 16,
-			waypointList::createGroupFromContext, rootScope || folderScope, false, false);
+			waypointList::createGroupFromContext, rootScope || folderScope, false);
 		y += ACTION_HEIGHT + ACTION_GAP;
 		addAction(x, y, width, "Use Template", "Create from a saved waypoint template.", TEMPLATE_ICON, 16,
-			waypointList::openTemplatePicker, true, false, false);
+			waypointList::openTemplatePicker, true, false);
 
 		int cancelWidth = 90;
 		addModalWidget(new UiButton(
@@ -88,7 +87,6 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 		int textureSize,
 		Runnable action,
 		boolean active,
-		boolean enchanted,
 		boolean runBeforeClose
 	) {
 		WaypointCreateActionButton button = new WaypointCreateActionButton(
@@ -101,10 +99,44 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 			icon,
 			textureSize,
 			() -> runOnWaypointList(action, runBeforeClose),
-			enchanted
+			WaypointCreateActionButton.VisualStyle.DEFAULT
 		);
 		button.active = active;
 		addModalWidget(button);
+	}
+
+	private void addSharedFolderActions(int x, int y, int width, boolean active) {
+		int normalWidth = width / 2;
+		int partyWidth = width - normalWidth;
+		WaypointCreateActionButton normal = new WaypointCreateActionButton(
+			x,
+			y,
+			normalWidth,
+			ACTION_HEIGHT,
+			Component.literal("Normal"),
+			Component.literal("Shared Folder"),
+			FOLDER_ICON,
+			16,
+			() -> runOnWaypointList(waypointList::createSharedFolderFromContext, false),
+			WaypointCreateActionButton.VisualStyle.NORMAL_SHARED
+		);
+		normal.active = active;
+		addModalWidget(normal);
+
+		WaypointCreateActionButton party = new WaypointCreateActionButton(
+			x + normalWidth - 1,
+			y,
+			partyWidth + 1,
+			ACTION_HEIGHT,
+			Component.literal("Party"),
+			Component.literal("Party Folder"),
+			FOLDER_ICON,
+			16,
+			() -> ScreenPopupHost.open(this, new PartySyncScreen(this, null)),
+			WaypointCreateActionButton.VisualStyle.PARTY_SHARED
+		);
+		party.active = active;
+		addModalWidget(party);
 	}
 
 	private static ResourceLocation icon(String fileName) {

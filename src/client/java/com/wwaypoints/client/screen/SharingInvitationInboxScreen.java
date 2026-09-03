@@ -4,81 +4,243 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.sharing.WaypointSharingService;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+//? if >=1.20.2
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
-import java.util.List;
+import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
 
 final class SharingInvitationInboxScreen extends ScaledModalScreen {
-	private static final int PAGE_SIZE = 4;
-	private static final int ROW_HEIGHT = 50;
+	private static final ResourceLocation SENT_ICON = com.wwaypoints.client.compat.CompatId.of(
+		"wwaypoints", "textures/gui/icons/sharing_sent.png"
+	);
+	private static final int ROW_HEIGHT = 38;
+	private static final int ROW_GAP = 4;
+	private static final int ROW_STRIDE = ROW_HEIGHT + ROW_GAP;
+	private static final int ICON_TILE_SIZE = 28;
+	private static final int SCROLLBAR_WIDTH = 7;
+
 	private final WaypointSharingService sharing = WaypointSharingService.get();
 	private final String dimensionKey;
-	private List<WaypointSharingService.Invitation> pageItems = List.of();
-	private int page;
+	private List<WaypointSharingService.Invitation> items = List.of();
+	private int scrollRow;
+	private int visibleRows;
+	private int listX;
+	private int listY;
+	private int listWidth;
+	private int listHeight;
+	private boolean draggingScrollbar;
+	private double scrollbarGrabOffset;
 	private String status = "";
 
 	SharingInvitationInboxScreen(WaypointListScreen parent, String dimensionKey) {
-		super(parent, Component.literal("Sharing Requests"), 420, 310, 250);
+		super(parent, Component.literal("Sharing Requests"), 440, 338, 260);
 		this.dimensionKey = dimensionKey;
 	}
 
 	@Override
 	protected void initModal() {
-		List<WaypointSharingService.Invitation> all = sharing.invitations(dimensionKey).stream()
+		items = sharing.invitations(dimensionKey).stream()
 			.sorted(Comparator.comparing(WaypointSharingService.Invitation::incoming).reversed())
 			.toList();
-		int pages = Math.max(1, (all.size() + PAGE_SIZE - 1) / PAGE_SIZE);
-		page = Math.max(0, Math.min(page, pages - 1));
-		int from = Math.min(all.size(), page * PAGE_SIZE);
-		pageItems = List.copyOf(all.subList(from, Math.min(all.size(), from + PAGE_SIZE)));
-		int rowX = panelX + padding;
-		int rowWidth = panelWidth - padding * 2;
-		for (int index = 0; index < pageItems.size(); index++) {
-			WaypointSharingService.Invitation invitation = pageItems.get(index);
-			int y = panelY + 48 + index * (ROW_HEIGHT + 5);
+
+		int footerY = panelY + panelHeight - padding - 20;
+		listX = panelX + padding;
+		listY = panelY + 48;
+		listWidth = panelWidth - padding * 2;
+		int availableHeight = Math.max(ROW_HEIGHT, footerY - listY - 8);
+		visibleRows = Math.max(1, (availableHeight + ROW_GAP) / ROW_STRIDE);
+		listHeight = visibleRows * ROW_STRIDE - ROW_GAP;
+		scrollRow = UiListViewport.clampScrollRow(scrollRow, items.size(), visibleRows);
+
+		int rowWidth = listWidth - SCROLLBAR_WIDTH;
+		int end = Math.min(items.size(), scrollRow + visibleRows);
+		for (int index = scrollRow; index < end; index++) {
+			WaypointSharingService.Invitation invitation = items.get(index);
+			int y = listY + (index - scrollRow) * ROW_STRIDE;
 			if (invitation.incoming()) {
-				addModalWidget(new UiButton(rowX + rowWidth - 114, y + 15, 54, 22, Component.literal("Decline"),
+				addModalWidget(new UiButton(listX + rowWidth - 114, y + 8, 54, 22, Component.literal("Decline"),
 					() -> respond(invitation, false)));
-				addModalWidget(new UiButton(rowX + rowWidth - 56, y + 15, 56, 22, Component.literal("Accept"),
+				addModalWidget(new UiButton(listX + rowWidth - 56, y + 8, 56, 22, Component.literal("Accept"),
 					() -> respond(invitation, true), true, UiButton.Style.PRIMARY));
 			} else {
-				addModalWidget(new UiButton(rowX + rowWidth - 70, y + 15, 70, 22, Component.literal("Cancel"),
+				addModalWidget(new UiButton(listX + rowWidth - 64, y + 8, 64, 22, Component.literal("Cancel"),
 					() -> cancel(invitation), true, UiButton.Style.DANGER));
 			}
 		}
-		int footerY = panelY + panelHeight - padding - 20;
-		if (pages > 1) {
-			UiButton previous = new UiButton(panelX + padding, footerY, 70, 20, Component.literal("Previous"), () -> changePage(-1));
-			previous.active = page > 0;
-			addModalWidget(previous);
-			UiButton next = new UiButton(panelX + padding + 74, footerY, 54, 20, Component.literal("Next"), () -> changePage(1));
-			next.active = page + 1 < pages;
-			addModalWidget(next);
-		}
+
 		addModalWidget(new UiButton(panelX + panelWidth - padding - 76, footerY, 76, 20,
 			Component.literal("Close"), this::closeToParent));
 	}
 
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		graphics.drawString(font, Component.literal("Incoming invitations, then outgoing requests"), panelX + padding, panelY + 31, UiTheme.TEXT_MUTED, false);
-		if (pageItems.isEmpty()) {
-			graphics.drawCenteredString(font, Component.literal("No pending invitations"), panelX + panelWidth / 2, panelY + 92, UiTheme.TEXT_MUTED);
+		renderCountBadge(graphics);
+		String subtitle = status.isBlank() ? "Incoming invitations and outgoing requests" : status;
+		graphics.drawString(font, Component.literal(fit(subtitle, panelWidth - padding * 2)),
+			panelX + padding, panelY + 31, UiTheme.TEXT_MUTED, false);
+
+		if (items.isEmpty()) {
+			graphics.drawCenteredString(font, Component.literal("No pending sharing requests"),
+				panelX + panelWidth / 2, listY + 42, UiTheme.TEXT_MUTED);
+			return;
 		}
-		for (int index = 0; index < pageItems.size(); index++) {
-			WaypointSharingService.Invitation invitation = pageItems.get(index);
-			int x = panelX + padding;
-			int y = panelY + 48 + index * (ROW_HEIGHT + 5);
-			graphics.fill(x, y, x + panelWidth - padding * 2, y + ROW_HEIGHT, 0x88171B22);
-			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, panelWidth - padding * 2, ROW_HEIGHT, 0x505B78A0);
-			graphics.fill(x, y, x + 2, y + ROW_HEIGHT, accent(invitation.type()));
-			graphics.drawString(font, Component.literal(title(invitation)), x + 9, y + 8, UiTheme.TEXT, false);
-			graphics.drawString(font, Component.literal(summary(invitation)), x + 9, y + 27, UiTheme.TEXT_MUTED, false);
+
+		int rowWidth = listWidth - SCROLLBAR_WIDTH;
+		int end = Math.min(items.size(), scrollRow + visibleRows);
+		for (int index = scrollRow; index < end; index++) {
+			WaypointSharingService.Invitation invitation = items.get(index);
+			int y = listY + (index - scrollRow) * ROW_STRIDE;
+			renderRow(graphics, invitation, listX, y, rowWidth);
 		}
-		if (!status.isBlank()) graphics.drawCenteredString(font, Component.literal(status), panelX + panelWidth / 2,
-			panelY + panelHeight - padding - 34, UiTheme.TEXT_MUTED);
+		renderScrollbar(graphics);
+	}
+
+	private void renderCountBadge(GuiGraphics graphics) {
+		if (items.isEmpty()) return;
+		String count = items.size() > 99 ? "99+" : Integer.toString(items.size());
+		int titleWidth = font.width(title);
+		int width = Math.max(12, font.width(count) + 6);
+		int x = panelX + panelWidth / 2 + titleWidth / 2 + 5;
+		int y = panelY + 5;
+		graphics.fill(x, y, x + width, y + 14, 0xC03A4658);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, 14, 0x806F829D);
+		graphics.drawCenteredString(font, count, x + width / 2, y + 3, UiTheme.TEXT);
+	}
+
+	private void renderRow(GuiGraphics graphics, WaypointSharingService.Invitation invitation, int x, int y, int width) {
+		int accent = invitation.incoming() ? 0xFF58AFFF : 0xFF69D485;
+		graphics.fill(x, y, x + width, y + ROW_HEIGHT, 0x88171B22);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, ROW_HEIGHT, 0x505B78A0);
+		graphics.fill(x, y, x + 2, y + ROW_HEIGHT, accent);
+
+		int tileX = x + 7;
+		int tileY = y + (ROW_HEIGHT - ICON_TILE_SIZE) / 2;
+		graphics.fill(tileX, tileY, tileX + ICON_TILE_SIZE, tileY + ICON_TILE_SIZE,
+			invitation.incoming() ? 0xA0203C50 : 0xA01D3D2A);
+		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, tileX, tileY, ICON_TILE_SIZE, ICON_TILE_SIZE,
+			invitation.incoming() ? 0x8067B7EF : 0x8073D889);
+		if (invitation.incoming()) {
+			renderPlayerFace(graphics, invitation.sender(), tileX + 2, tileY + 2, 24);
+		} else {
+			com.wwaypoints.client.compat.GuiCompat.blit(graphics, SENT_ICON, tileX + 6, tileY + 6,
+				0.0F, 0.0F, 16, 16, 16, 16, 0xFF7DE39A);
+		}
+
+		int actionWidth = invitation.incoming() ? 122 : 72;
+		int textX = tileX + ICON_TILE_SIZE + 8;
+		int maxTextWidth = Math.max(20, x + width - actionWidth - textX);
+		graphics.drawString(font, Component.literal(fit(title(invitation), maxTextWidth)), textX, y + 7, UiTheme.TEXT, false);
+		graphics.drawString(font, Component.literal(fit(summary(invitation), maxTextWidth)), textX, y + 21, UiTheme.TEXT_MUTED, false);
+	}
+
+	private void renderPlayerFace(GuiGraphics graphics, String username, int x, int y, int size) {
+		Minecraft mc = Minecraft.getInstance();
+		UUID fallbackUuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + safeName(username)).getBytes(StandardCharsets.UTF_8));
+		try {
+			PlayerInfo info = mc.getConnection() != null ? mc.getConnection().getPlayerInfo(username) : null;
+			//? if >=1.20.2 {
+			PlayerSkin skin = info != null ? info.getSkin() : DefaultPlayerSkin.get(fallbackUuid);
+			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
+			//?} else {
+			/*net.minecraft.resources.ResourceLocation skin = info != null
+				? info.getSkinLocation() : DefaultPlayerSkin.getDefaultSkin(fallbackUuid);
+			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
+			*///?}
+		} catch (Throwable ignored) {
+			graphics.fill(x, y, x + size, y + size, 0xFF46647A);
+			graphics.fill(x + size / 4, y + 4, x + size * 3 / 4, y + size / 2 + 2, 0xFFB8C6D8);
+			graphics.fill(x + 4, y + size / 2 + 4, x + size - 4, y + size - 3, 0xFFB8C6D8);
+		}
+	}
+
+	private void renderScrollbar(GuiGraphics graphics) {
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
+			listY, listHeight, visibleRows, items.size(), scrollRow, 18
+		);
+		if (thumb == null) return;
+		int x = listX + listWidth - 3;
+		graphics.fill(x, listY, x + 2, listY + listHeight, 0x503A4658);
+		graphics.fill(x, thumb.y(), x + 2, thumb.y() + thumb.height(), 0xFF718198);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+		double mx = mouseX / screenScale;
+		double my = mouseY / screenScale;
+		if (UiListViewport.contains(mx, my, listX, listY, listWidth, listHeight)) {
+			int next = UiListViewport.scrollRowByWheel(scrollRow, deltaY, items.size(), visibleRows);
+			if (next != scrollRow) {
+				scrollRow = next;
+				init();
+			}
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (event != null && event.button() == 0
+			&& handleScrollbarClick(event.x() / screenScale, event.y() / screenScale)) {
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		if (event != null && event.button() == 0 && draggingScrollbar) {
+			scrollbarDragTo(event.y() / screenScale);
+			return true;
+		}
+		return super.mouseDragged(event, dragX, dragY);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (event != null && event.button() == 0 && draggingScrollbar) {
+			draggingScrollbar = false;
+			return true;
+		}
+		return super.mouseReleased(event);
+	}
+
+	private boolean handleScrollbarClick(double mouseX, double mouseY) {
+		if (items.size() <= visibleRows) return false;
+		int trackX = listX + listWidth - 3;
+		if (!UiListViewport.scrollbarTrackContains(mouseX, mouseY, trackX, listY, listHeight, 5)) return false;
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
+			listY, listHeight, visibleRows, items.size(), scrollRow, 18
+		);
+		if (thumb == null) return false;
+		if (mouseY >= thumb.y() && mouseY <= thumb.y() + thumb.height()) {
+			scrollbarGrabOffset = mouseY - thumb.y();
+		} else {
+			scrollbarGrabOffset = thumb.height() / 2.0;
+			scrollbarDragTo(mouseY);
+		}
+		draggingScrollbar = true;
+		return true;
+	}
+
+	private void scrollbarDragTo(double mouseY) {
+		int next = UiListViewport.scrollRowForScrollbarClick(
+			mouseY, scrollbarGrabOffset, listY, listHeight, visibleRows, items.size(), 18
+		);
+		if (next != scrollRow) {
+			scrollRow = next;
+			init();
+		}
 	}
 
 	private void respond(WaypointSharingService.Invitation invitation, boolean accept) {
@@ -97,14 +259,23 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		});
 	}
 
-	private void changePage(int delta) { page += delta; init(); }
+	private String fit(String value, int maxWidth) {
+		if (value == null) return "";
+		if (font.width(value) <= maxWidth) return value;
+		String suffix = "...";
+		return font.plainSubstrByWidth(value, Math.max(0, maxWidth - font.width(suffix))) + suffix;
+	}
+
+	private static String safeName(String username) {
+		return username == null ? "Player" : username;
+	}
 
 	private static String title(WaypointSharingService.Invitation invitation) {
 		if (!invitation.incoming()) {
 			return switch (invitation.type()) {
-				case WAYPOINTS -> "Waypoints sent to " + invitation.recipient();
-				case SHARED_FOLDER -> "Shared folder invite sent to " + invitation.recipient();
-				case PARTY -> "Party invite sent to " + invitation.recipient();
+				case WAYPOINTS -> "You sent waypoints to " + invitation.recipient();
+				case SHARED_FOLDER -> "You invited " + invitation.recipient() + " to a shared folder";
+				case PARTY -> "You invited " + invitation.recipient() + " to a Waypoints party";
 			};
 		}
 		return switch (invitation.type()) {
@@ -115,7 +286,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	}
 
 	private static String summary(WaypointSharingService.Invitation invitation) {
-		if (invitation.type() == WaypointSharingService.InvitationType.PARTY) return "Temporary waypoints that follow the party host";
+		if (invitation.type() == WaypointSharingService.InvitationType.PARTY) return "Party folder";
 		JsonObject payload = invitation.payload();
 		JsonArray items = payload != null ? payload.getAsJsonArray("items") : null;
 		int count = items != null ? items.size() : 0;
@@ -126,13 +297,5 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		}
 		String contents = count + (count == 1 ? " waypoint" : " waypoints");
 		return name == null || name.isBlank() ? contents : name + " · " + contents;
-	}
-
-	private static int accent(WaypointSharingService.InvitationType type) {
-		return switch (type) {
-			case WAYPOINTS -> 0xFF58AFFF;
-			case SHARED_FOLDER -> 0xFFA878FF;
-			case PARTY -> 0xFFFFB84D;
-		};
 	}
 }

@@ -9,14 +9,15 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.function.IntSupplier;
 
 final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
-	private static final ResourceLocation ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/invitation.png");
+	private static final ResourceLocation INCOMING_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/invitation.png");
+	private static final ResourceLocation OUTGOING_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/sharing_sent.png");
 	private final Runnable onPress;
-	private final IntSupplier countSupplier;
+	private final IntSupplier incomingCountSupplier;
 	private boolean pressedVisual;
 
-	SharingInvitationButton(int x, int y, int size, IntSupplier countSupplier, Runnable onPress) {
+	SharingInvitationButton(int x, int y, int size, IntSupplier incomingCountSupplier, Runnable onPress) {
 		super(x, y, size, size, Component.literal("Sharing requests"));
-		this.countSupplier = countSupplier;
+		this.incomingCountSupplier = incomingCountSupplier;
 		this.onPress = onPress;
 	}
 
@@ -45,10 +46,12 @@ final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatA
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, w, h, border);
 		graphics.hLine(x + 1, x + w - 2, y + 1, pressedVisual && isHovered ? 0x24000000 : 0x16FFFFFF);
 		if (pressedVisual && isHovered) graphics.vLine(x + 1, y + 1, y + h - 2, 0x24000000);
-		WaypointListRenderUtil.blitTintedScaledIcon(graphics, ICON, x + (w - 16) / 2, y + (h - 16) / 2, 16, 16, 16, 0xFFFFFFFF);
-		int count = countSupplier != null ? countSupplier.getAsInt() : 0;
-		if (count > 0) {
-			String badge = count > 9 ? "9+" : Integer.toString(count);
+		int incomingCount = incomingCountSupplier != null ? incomingCountSupplier.getAsInt() : 0;
+		ResourceLocation icon = incomingCount > 0 ? INCOMING_ICON : OUTGOING_ICON;
+		int tint = incomingCount > 0 ? 0xFFFFFFFF : 0xFF7DE39A;
+		WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, x + (w - 16) / 2, y + (h - 16) / 2, 16, 16, 16, tint);
+		if (incomingCount > 0) {
+			String badge = incomingCount > 9 ? "9+" : Integer.toString(incomingCount);
 			graphics.fill(x + w - 7, y - 2, x + w + 2, y + 7, 0xFFE44C67);
 			graphics.drawCenteredString(Minecraft.getInstance().font, badge, x + w - 2, y - 1, 0xFFFFFFFF);
 		}

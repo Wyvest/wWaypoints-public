@@ -28,8 +28,10 @@ final class WaypointListTickController {
 	private static void refreshInvitationButton(WaypointListScreen screen) {
 		if (screen.invitationButton == null) return;
 		int count = screen.currentInvitationCount();
-		if (count == screen.renderedInvitationCount) return;
+		int incomingCount = screen.currentIncomingInvitationCount();
+		if (count == screen.renderedInvitationCount && incomingCount == screen.renderedIncomingInvitationCount) return;
 		screen.renderedInvitationCount = count;
+		screen.renderedIncomingInvitationCount = incomingCount;
 		screen.invitationButton.visible = !screen.mapEditorOnly && count > 0;
 		screen.updateFolderToggleButtonState();
 	}

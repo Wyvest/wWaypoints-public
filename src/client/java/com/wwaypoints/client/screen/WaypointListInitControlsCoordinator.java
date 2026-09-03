@@ -269,10 +269,11 @@ final class WaypointListInitControlsCoordinator {
 			screen.listLeft + screen.listWidth - dimBtnH,
 			searchY,
 			dimBtnH,
-			screen::currentInvitationCount,
+			() -> screen.renderedIncomingInvitationCount,
 			screen::openInvitationInbox
 		);
 		screen.renderedInvitationCount = screen.currentInvitationCount();
+		screen.renderedIncomingInvitationCount = screen.currentIncomingInvitationCount();
 		screen.invitationButton.visible = !screen.mapEditorOnly && screen.renderedInvitationCount > 0;
 		screen.addWaypointWidget(screen.invitationButton);
 		screen.updateBackButtonState();

@@ -142,9 +142,16 @@ LabelGlobals createDraftGlobals;
 	SharingInvitationButton invitationButton;
 	int headerBaseDimensionWidth;
 	int renderedInvitationCount = -1;
+	int renderedIncomingInvitationCount = -1;
 	int currentInvitationCount() {
 		return menuDimension == null ? 0 : com.wwaypoints.client.sharing.WaypointSharingService.get()
 			.invitations(menuDimension.dimensionId).size();
+	}
+	int currentIncomingInvitationCount() {
+		return menuDimension == null ? 0 : (int) com.wwaypoints.client.sharing.WaypointSharingService.get()
+			.invitations(menuDimension.dimensionId).stream()
+			.filter(com.wwaypoints.client.sharing.WaypointSharingService.Invitation::incoming)
+			.count();
 	}
 	DimensionOption menuDimension;
 	WaypointMenuNavigation.State navState;

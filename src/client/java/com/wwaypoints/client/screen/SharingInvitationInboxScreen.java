@@ -28,6 +28,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	private static final int ROW_STRIDE = ROW_HEIGHT + ROW_GAP;
 	private static final int ICON_TILE_SIZE = 28;
 	private static final int SCROLLBAR_WIDTH = 7;
+	private static final int ACTION_RIGHT_INSET = 8;
 
 	private final WaypointSharingService sharing = WaypointSharingService.get();
 	private final String dimensionKey;
@@ -67,13 +68,14 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		for (int index = scrollRow; index < end; index++) {
 			WaypointSharingService.Invitation invitation = items.get(index);
 			int y = listY + (index - scrollRow) * ROW_STRIDE;
+			int actionRight = listX + rowWidth - ACTION_RIGHT_INSET;
 			if (invitation.incoming()) {
-				addModalWidget(new UiButton(listX + rowWidth - 114, y + 8, 54, 22, Component.literal("Decline"),
+				addModalWidget(new UiButton(actionRight - 114, y + 8, 54, 22, Component.literal("Decline"),
 					() -> respond(invitation, false)));
-				addModalWidget(new UiButton(listX + rowWidth - 56, y + 8, 56, 22, Component.literal("Accept"),
+				addModalWidget(new UiButton(actionRight - 56, y + 8, 56, 22, Component.literal("Accept"),
 					() -> respond(invitation, true), true, UiButton.Style.PRIMARY));
 			} else {
-				addModalWidget(new UiButton(listX + rowWidth - 64, y + 8, 64, 22, Component.literal("Cancel"),
+				addModalWidget(new UiButton(actionRight - 64, y + 8, 64, 22, Component.literal("Cancel"),
 					() -> cancel(invitation), true, UiButton.Style.DANGER));
 			}
 		}
@@ -136,7 +138,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 				0.0F, 0.0F, 16, 16, 16, 16, 0xFF7DE39A);
 		}
 
-		int actionWidth = invitation.incoming() ? 122 : 72;
+		int actionWidth = (invitation.incoming() ? 122 : 72) + ACTION_RIGHT_INSET;
 		int textX = tileX + ICON_TILE_SIZE + 8;
 		int maxTextWidth = Math.max(20, x + width - actionWidth - textX);
 		graphics.drawString(font, Component.literal(fit(title(invitation), maxTextWidth)), textX, y + 7, UiTheme.TEXT, false);

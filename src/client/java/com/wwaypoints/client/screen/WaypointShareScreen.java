@@ -31,6 +31,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private String notice = "";
 	private boolean loading;
 	private boolean peopleLoaded;
+	private boolean playerLoadFailed;
 	private int page;
 
 	WaypointShareScreen(Screen parent, Waypoint waypoint) {
@@ -151,9 +152,14 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			y += 28;
 		}
 		if (!loading && players.isEmpty()) {
-			UiButton empty = new UiButton(x, y, width, 24, Component.literal("No wWaypoints players are in this world"), () -> { });
+			UiButton empty = new UiButton(x, y, width, 24, Component.literal(playerLoadFailed
+				? "Could not scan this world for wWaypoints players"
+				: "No wWaypoints players are in this world"), () -> { });
 			empty.active = false;
 			addModalWidget(empty);
+			y += 28;
+			addModalWidget(new UiButton(x, y, width, 24, Component.literal("Retry player scan"), this::retryLoadPlayers,
+				true, UiButton.Style.PRIMARY));
 		}
 		int footerY = panelY + panelHeight - padding - buttonHeight;
 		addModalWidget(new UiButton(x, footerY, 72, buttonHeight, Component.literal("Back"), () -> {
@@ -278,15 +284,22 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	private void openPlayers(Mode nextMode) {
 		mode = nextMode;
-		loading = true;
 		page = 0;
 		players = List.of();
+		loadPlayers();
+	}
+
+	private void loadPlayers() {
+		Mode requestedMode = mode;
+		loading = true;
+		playerLoadFailed = false;
 		notice = "Checking who is in this world…";
 		refresh();
 		sharing.loadPlayers(result -> {
 			loading = false;
+			playerLoadFailed = !result.successful();
 			if (result.successful()) {
-				players = nextMode == Mode.INVITE
+				players = requestedMode == Mode.INVITE
 					? result.value().stream().filter(player -> members.stream().noneMatch(member -> member.equalsIgnoreCase(player.username()))).toList()
 					: result.value();
 				notice = players.isEmpty() ? "Other players must be signed in to wWaypoints on this world." : "";
@@ -295,6 +308,12 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			}
 			refresh();
 		});
+	}
+
+	private void retryLoadPlayers() {
+		if (loading) return;
+		page = 0;
+		loadPlayers();
 	}
 
 	private void loadPeople() {

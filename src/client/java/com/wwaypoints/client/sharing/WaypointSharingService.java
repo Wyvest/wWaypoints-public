@@ -143,21 +143,27 @@ public final class WaypointSharingService {
 			return;
 		}
 		WaypointManager manager = WaypointsClient.waypointManager;
-		Waypoint folder = manager.createEmptyFolder("Shared Folder", waypoint.getColor());
-		if (folder == null || !manager.addMemberToFolder(folder, waypoint)) {
-			complete(client, callback, Result.failure("Could not create the shared folder."));
-			return;
+		boolean createdWrapper = waypoint.getType() != Waypoint.Type.FOLDER;
+		Waypoint folder = waypoint;
+		if (createdWrapper) {
+			folder = manager.createEmptyFolder("Shared Folder", waypoint.getColor());
+			if (folder == null || !manager.addMemberToFolder(folder, waypoint)) {
+				complete(client, callback, Result.failure("Could not create the shared folder."));
+				return;
+			}
 		}
 		WaypointsClient.saveWaypoints();
 		JsonObject payload = WaypointSharingCodec.snapshotFolder(manager, folder.getId(), appearancePolicy);
-		api.createFolder(token, context, "Shared Folder", members, payload).whenComplete((remote, error) -> {
+		String folderName = folder.getName() == null || folder.getName().isBlank() ? "Shared Folder" : folder.getName();
+		Waypoint sharedFolder = folder;
+		api.createFolder(token, context, folderName, members, payload).whenComplete((remote, error) -> {
 			if (error == null) {
-				state.put(new SharingStateStore.FolderState(remote.folderId(), folder.getId(), remote.serverKey(), remote.worldKey(),
+				state.put(new SharingStateStore.FolderState(remote.folderId(), sharedFolder.getId(), remote.serverKey(), remote.worldKey(),
 					remote.dimensionKey(), remote.revision(), WaypointSharingCodec.hash(payload), true));
 			}
 			complete(client, callback, error == null
-				? Result.success("Shared Folder created.")
-				: Result.failure(message(error) + " The new folder was kept locally."));
+				? Result.success(folderName + " is now shared.")
+				: Result.failure(message(error) + (createdWrapper ? " The new folder was kept locally." : "")));
 		});
 	}
 

@@ -82,11 +82,9 @@ final class PartySyncScreen extends ScaledModalScreen {
 					: "No signed-in party candidates are in this world"), () -> { });
 			empty.active = false;
 			addModalWidget(empty);
-			if (playerLoadFailed) {
-				y += 28;
-				addModalWidget(new UiButton(x, y, width, 24, Component.literal("Retry player scan"), this::retryLoadPlayers,
-					true, UiButton.Style.PRIMARY));
-			}
+			y += 28;
+			addModalWidget(new UiButton(x, y, width, 24, Component.literal("Retry player scan"), this::retryLoadPlayers,
+				true, UiButton.Style.PRIMARY));
 		}
 		int footerY = panelY + panelHeight - padding - buttonHeight;
 		addModalWidget(new UiButton(x, footerY, 72, buttonHeight, Component.literal("Back"), () -> {

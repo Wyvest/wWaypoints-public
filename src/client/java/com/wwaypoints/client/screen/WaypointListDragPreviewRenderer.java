@@ -90,15 +90,14 @@ final class WaypointListDragPreviewRenderer {
 		int previewH,
 		int foldButtonW,
 		int tintArgb,
-		boolean enchanted
+		boolean sharedFolder
 	) {
 		int iconW = Math.max(1, Math.min(foldButtonW, previewH - 6));
 		int iconH = iconW;
 		int iconX = textX + 1;
 		int iconY = previewY + (previewH - iconH) / 2;
-		if (enchanted) {
-			WaypointListRenderUtil.blitAnalogousGradientFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
-			UiIconEffects.renderEnchantmentGlint(guiGraphics, icon, iconX, iconY, iconW, iconH, 16, 1.0F);
+		if (sharedFolder) {
+			WaypointListRenderUtil.blitSharedFolderGradientIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 		} else {
 			WaypointListRenderUtil.blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 		}
@@ -112,14 +111,14 @@ final class WaypointListDragPreviewRenderer {
 		boolean groupHeader,
 		ResourceLocation folderIcon,
 		int folderTintArgb,
-		boolean enchantedFolder,
+		boolean sharedFolder,
 		int folderFoldButtonW,
 		int folderIconTextGap,
 		int groupFoldButtonW
 	) {
 		int textX = layout.textX();
 		if (folderHeader) {
-			renderFolderIcon(guiGraphics, folderIcon, textX, layout.previewY(), layout.previewH(), folderFoldButtonW, folderTintArgb, enchantedFolder);
+			renderFolderIcon(guiGraphics, folderIcon, textX, layout.previewY(), layout.previewH(), folderFoldButtonW, folderTintArgb, sharedFolder);
 			return textX + folderFoldButtonW + folderIconTextGap;
 		}
 		if (groupHeader) {

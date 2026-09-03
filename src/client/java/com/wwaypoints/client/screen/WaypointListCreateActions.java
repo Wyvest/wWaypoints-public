@@ -21,6 +21,7 @@ import java.util.function.Consumer;
 
 final class WaypointListCreateActions {
 	private static final int DEFAULT_FOLDER_PALETTE_INDEX = 4;
+	private static final int DEFAULT_SHARED_FOLDER_PALETTE_INDEX = 7;
 
 	private WaypointListCreateActions() {
 	}
@@ -75,7 +76,7 @@ final class WaypointListCreateActions {
 			return;
 		}
 		screen.pushUndoState();
-		int folderRgb = WaypointColors.presetRgb(true, DEFAULT_FOLDER_PALETTE_INDEX);
+		int folderRgb = WaypointColors.presetRgb(true, DEFAULT_SHARED_FOLDER_PALETTE_INDEX);
 		float[] folderHsv = ColorUtil.rgbToHsv(folderRgb);
 		Waypoint folder = WaypointsClient.waypointManager.createEmptyFolder("Shared Folder", folderRgb);
 		folder.setColorHsv(folderHsv[0], folderHsv[1], folderHsv[2]);

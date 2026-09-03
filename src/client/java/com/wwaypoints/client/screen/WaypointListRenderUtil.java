@@ -83,7 +83,7 @@ final class WaypointListRenderUtil {
 		blitTintedScaledIcon(guiGraphics, texture, x, y, drawW, drawH, FOLDER_ICON_TEX_SIZE, tintArgb);
 	}
 
-	static void blitAnalogousGradientFolderIcon(
+	static void blitSharedFolderGradientIcon(
 		GuiGraphics guiGraphics,
 		ResourceLocation texture,
 		int x,
@@ -102,7 +102,7 @@ final class WaypointListRenderUtil {
 			drawH / (float)FOLDER_ICON_TEX_SIZE
 		);
 		for (int column = 0; column < FOLDER_ICON_TEX_SIZE; column++) {
-			int tint = SharedFolderVisuals.analogousGradientArgb(
+			int tint = SharedFolderVisuals.ultraGradientArgb(
 				baseTintArgb,
 				column / (float)(FOLDER_ICON_TEX_SIZE - 1)
 			);

@@ -50,8 +50,7 @@ final class WaypointListContainerPrefixRenderer {
 			int iconY = drawY + (rowHeight - iconH) / 2;
 			boolean sharedFolder = SharedFolderVisuals.isSharedFolder(waypoint);
 			if (sharedFolder) {
-				WaypointListRenderUtil.blitAnalogousGradientFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
-				UiIconEffects.renderEnchantmentGlint(guiGraphics, icon, iconX, iconY, iconW, iconH, 16, entryAnim);
+				WaypointListRenderUtil.blitSharedFolderGradientIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 			} else {
 				WaypointListRenderUtil.blitTintedScaledFolderIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 			}

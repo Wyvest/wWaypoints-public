@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SharedFolderVisualsTest {
 	@Test
@@ -18,17 +19,16 @@ class SharedFolderVisualsTest {
 	}
 
 	@Test
-	void analogousGradientPreservesAlphaAndVariesAnyColor() {
-		int yellow = 0x7FFFC043;
-		int start = SharedFolderVisuals.analogousGradientArgb(yellow, 0.0F);
-		int end = SharedFolderVisuals.analogousGradientArgb(yellow, 1.0F);
+	void ultraGradientPreservesAlphaAndUsesProminentBlueOffset() {
+		int purple = 0x7FB15AE9;
+		int start = SharedFolderVisuals.ultraGradientArgb(purple, 0.0F);
+		int end = SharedFolderVisuals.ultraGradientArgb(purple, 1.0F);
 
 		assertEquals(0x7F, start >>> 24);
 		assertEquals(0x7F, end >>> 24);
 		assertNotEquals(start, end);
-		assertNotEquals(
-			SharedFolderVisuals.analogousGradientArgb(0xFFFFFFFF, 0.0F),
-			SharedFolderVisuals.analogousGradientArgb(0xFFFFFFFF, 1.0F)
-		);
+		int startBlue = start & 0xFF;
+		int startRed = (start >> 16) & 0xFF;
+		assertTrue(startBlue > startRed);
 	}
 }

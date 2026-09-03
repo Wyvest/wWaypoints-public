@@ -102,7 +102,7 @@ deliveries become independent local copies after acknowledgment.
 The Create menu's current `New Shared Folder` flow is intentionally a visual-only
 preview: a Patreon-connected account can create a local folder marked by the
 reserved `wwaypoints:shared_folder_draft` icon ID. That marker drives the
-enchanted list appearance and editor title, but it is not registered with the
+strong blue-to-selected-color folder gradient and editor title, but it is not registered with the
 backend, returned by `WaypointSharingService.sharedFolderFor(...)`, or exposed to
 sharing actions. The normal waypoint schema already persists the icon ID, so this
 preview does not introduce a new format version.

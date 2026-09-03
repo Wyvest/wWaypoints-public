@@ -82,9 +82,11 @@ final class WaypointListInitControlsCoordinator {
 		if (screen.mapEditorOnly && !(screen instanceof WaypointMapListPanel)) {
 			screen.backButton.visible = false;
 			screen.folderToggleButton.visible = false;
+			screen.addWaypointButton.visible = false;
 			screen.searchBox.visible = false;
 			screen.dimensionButton.visible = false;
 		} else if (screen instanceof WaypointMapListPanel) {
+			screen.addWaypointButton.visible = false;
 			screen.dimensionButton.visible = false;
 		}
 
@@ -198,6 +200,8 @@ final class WaypointListInitControlsCoordinator {
 		int backGap = layout.backGap();
 		int folderToggleW = layout.folderToggleWidth();
 		int folderToggleGap = layout.folderToggleGap();
+		int addWaypointW = layout.addWaypointWidth();
+		int addWaypointGap = layout.addWaypointGap();
 		int searchW = layout.searchWidth();
 
 		screen.backButton = new UiButton(screen.listLeft, searchY, backW, dimBtnH, Component.literal("←"), screen::goBackNavigation, true);
@@ -208,7 +212,11 @@ final class WaypointListInitControlsCoordinator {
 		screen.addWaypointWidget(screen.folderToggleButton);
 		screen.updateFolderToggleButtonState();
 
-		int searchX = screen.listLeft + backW + backGap + folderToggleW + folderToggleGap;
+		int addWaypointX = screen.listLeft + backW + backGap + folderToggleW + folderToggleGap;
+		screen.addWaypointButton = new UiButton(addWaypointX, searchY, addWaypointW, dimBtnH, Component.literal("+"), screen::openCreateMenu, true);
+		screen.addWaypointWidget(screen.addWaypointButton);
+
+		int searchX = addWaypointX + addWaypointW + addWaypointGap;
 		screen.searchBox = SearchEditBoxFactory.create(screen.waypointListFont(), searchX, searchY, searchW, dimBtnH, Component.literal("Search"));
 		screen.searchBox.setHint(Component.literal(largeCompact ? "Search" : "Search..."));
 		screen.searchBox.setResponder(query -> {

@@ -140,7 +140,7 @@ final class WaypointMultiActionService {
 		return WaypointConnectionLimit.withinLimit(aWaypoint.getPosition(), bWaypoint.getPosition());
 	}
 
-	private static void applyGroupDefaults(
+	static void applyGroupDefaults(
 		Waypoint result,
 		ModConfig config,
 		BiConsumer<Waypoint, ModConfig.TypeDefaults> applyDefaultLabelPreset

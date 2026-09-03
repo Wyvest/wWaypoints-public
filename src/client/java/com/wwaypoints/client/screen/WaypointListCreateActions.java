@@ -25,6 +25,7 @@ final class WaypointListCreateActions {
 
 	static void createFolderFromContext(
 		WaypointManager manager,
+		String folderName,
 		Runnable pushUndoState,
 		Runnable applySearchFilter,
 		Runnable rebuildList,
@@ -33,12 +34,35 @@ final class WaypointListCreateActions {
 		pushUndoState.run();
 		int folderRgb = WaypointColors.presetRgb(true, DEFAULT_FOLDER_PALETTE_INDEX);
 		float[] folderHsv = ColorUtil.rgbToHsv(folderRgb);
-		Waypoint folder = manager.createEmptyFolder("New Folder", folderRgb);
+		String name = folderName != null && !folderName.isBlank() ? folderName.trim() : "New Folder";
+		Waypoint folder = manager.createEmptyFolder(name, folderRgb);
 		folder.setColorHsv(folderHsv[0], folderHsv[1], folderHsv[2]);
 		WaypointsClient.saveWaypoints();
 		applySearchFilter.run();
 		rebuildList.run();
 		selectWaypoint.accept(folder);
+	}
+
+	static void createEmptyGroup(WaypointListScreen screen) {
+		if (screen == null) {
+			return;
+		}
+		Minecraft minecraft = screen.minecraftClient();
+		BlockPos pos = minecraft != null && minecraft.player != null
+			? WaypointsClient.standingWaypointPos(minecraft.player)
+			: BlockPos.ZERO;
+		screen.pushUndoState();
+		Waypoint group = WaypointsClient.waypointManager.createEmptyGroup("New Group", pos, 0xAAAAAA);
+		WaypointMultiActionService.applyGroupDefaults(
+			group,
+			WaypointsClient.getConfig(),
+			screen::applyDefaultLabelPreset
+		);
+		screen.maybeAddWaypointToActiveScope(group);
+		WaypointsClient.saveWaypoints();
+		screen.applySearchFilter();
+		screen.rebuildList();
+		screen.selectWaypoint(group);
 	}
 
 	static void applyCommonTypeDefaultOverrides(Waypoint waypoint, ModConfig.TypeDefaults defaults, ModConfig config) {

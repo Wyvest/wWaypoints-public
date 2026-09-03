@@ -122,6 +122,7 @@ LabelGlobals createDraftGlobals;
 	int contextHpad;
 	UiButton backButton;
 	UiButton folderToggleButton;
+	UiButton addWaypointButton;
 	EditBox searchBox;
 	EditBox nameField;
 	EditBox xField;
@@ -628,6 +629,7 @@ LabelGlobals createDraftGlobals;
 			searchBox,
 			dimensionButton,
 			folderToggleButton,
+			addWaypointButton,
 			listLeft,
 			listWidth,
 			uiScale,

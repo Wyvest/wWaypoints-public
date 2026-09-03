@@ -101,13 +101,16 @@ class WaypointListInitLayoutTest {
 			+ layout.backGap()
 			+ layout.folderToggleWidth()
 			+ layout.folderToggleGap()
+			+ layout.addWaypointWidth()
+			+ layout.addWaypointGap()
 			+ layout.searchWidth()
 			+ layout.gap()
 			+ layout.dimensionWidth();
 
 		assertEquals(186, totalWidth);
-		assertTrue(layout.dimensionWidth() >= 100);
-		assertTrue(layout.searchWidth() <= 32);
+		assertEquals(layout.buttonHeight(), layout.addWaypointWidth());
+		assertTrue(layout.dimensionWidth() >= 76);
+		assertTrue(layout.searchWidth() >= 32);
 	}
 
 	@Test
@@ -117,6 +120,8 @@ class WaypointListInitLayoutTest {
 			+ layout.backGap()
 			+ layout.folderToggleWidth()
 			+ layout.folderToggleGap()
+			+ layout.addWaypointWidth()
+			+ layout.addWaypointGap()
 			+ layout.searchWidth()
 			+ layout.gap()
 			+ layout.dimensionWidth();

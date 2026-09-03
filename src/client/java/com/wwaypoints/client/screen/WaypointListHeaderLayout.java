@@ -12,29 +12,31 @@ final class WaypointListHeaderLayout {
 		int dimBtnH = UiScale.s(20, uiScale, 14);
 		int dimGap = largeCompact ? UiScale.s(4, uiScale, 3) : UiScale.s(6, uiScale, 3);
 		int minSearchW = UiScale.s(largeCompact ? 32 : (compact ? 86 : 96), uiScale, largeCompact ? 24 : 64);
-		int minDimW = UiScale.s(largeCompact ? 100 : (compact ? 92 : 98), uiScale, largeCompact ? 76 : 70);
+		int minDimW = UiScale.s(largeCompact ? 76 : (compact ? 92 : 98), uiScale, largeCompact ? 70 : 64);
 		int minSearchFloor = largeCompact ? UiScale.s(18, uiScale, 14) : 40;
-		int dimW = dimBtnW;
 		int backW = dimBtnH;
 		int backGap = dimGap;
 		int folderToggleW = dimBtnH;
 		int folderToggleGap = dimGap;
-		int searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - dimW - dimGap;
+		int addWaypointW = dimBtnH;
+		int addWaypointGap = dimGap;
+		int dimW = Math.max(minDimW, dimBtnW - addWaypointW - addWaypointGap);
+		int searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - addWaypointW - addWaypointGap - dimW - dimGap;
 		if (searchW < minSearchW) {
 			int deficit = minSearchW - searchW;
 			int reduceDim = Math.min(deficit, Math.max(0, dimW - minDimW));
 			dimW -= reduceDim;
-			searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - dimW - dimGap;
+			searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - addWaypointW - addWaypointGap - dimW - dimGap;
 		}
 		if (searchW < minSearchFloor) {
 			int deficit = minSearchFloor - searchW;
-			int hardMinDimW = UiScale.s(largeCompact ? 76 : 70, uiScale, 60);
+			int hardMinDimW = UiScale.s(60, uiScale, 60);
 			int reduceDim = Math.min(deficit, Math.max(0, dimW - hardMinDimW));
 			dimW -= reduceDim;
-			searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - dimW - dimGap;
+			searchW = listWidth - backW - backGap - folderToggleW - folderToggleGap - addWaypointW - addWaypointGap - dimW - dimGap;
 		}
 		searchW = Math.max(minSearchFloor, searchW);
-		return new Initial(dimBtnH, dimGap, dimW, backW, backGap, folderToggleW, folderToggleGap, searchW);
+		return new Initial(dimBtnH, dimGap, dimW, backW, backGap, folderToggleW, folderToggleGap, addWaypointW, addWaypointGap, searchW);
 	}
 
 	static void applyToggleLayout(
@@ -42,13 +44,14 @@ final class WaypointListHeaderLayout {
 		AbstractWidget searchBox,
 		AbstractWidget dimensionButton,
 		AbstractWidget folderToggleButton,
+		AbstractWidget addWaypointButton,
 		int listLeft,
 		int listWidth,
 		float uiScale,
 		boolean showFolderToggle,
 		boolean largeCompact
 	) {
-		if (backButton == null || searchBox == null || dimensionButton == null || folderToggleButton == null) {
+		if (backButton == null || searchBox == null || dimensionButton == null || folderToggleButton == null || addWaypointButton == null) {
 			return;
 		}
 		int dimGap = largeCompact ? UiScale.s(4, uiScale, 3) : UiScale.s(6, uiScale, 3);
@@ -56,17 +59,21 @@ final class WaypointListHeaderLayout {
 		int backGap = dimGap;
 		int folderToggleW = folderToggleButton.getWidth();
 		int folderToggleGap = dimGap;
+		int addWaypointW = addWaypointButton.getWidth();
+		int addWaypointGap = dimGap;
 		int dimW = dimensionButton.getWidth();
-		int extra = showFolderToggle ? (folderToggleW + folderToggleGap) : 0;
-		int searchX = listLeft + backW + backGap + extra;
-		int searchW = listWidth - backW - backGap - extra - dimW - dimGap;
+		int folderExtra = showFolderToggle ? (folderToggleW + folderToggleGap) : 0;
+		int addWaypointX = listLeft + backW + backGap + folderExtra;
+		addWaypointButton.setX(addWaypointX);
+		int searchX = addWaypointX + addWaypointW + addWaypointGap;
+		int searchW = listWidth - backW - backGap - folderExtra - addWaypointW - addWaypointGap - dimW - dimGap;
 		int minSearchFloor = largeCompact ? UiScale.s(18, uiScale, 14) : 40;
 		if (searchW < minSearchFloor && largeCompact) {
-			int hardMinDimW = UiScale.s(76, uiScale, 60);
+			int hardMinDimW = UiScale.s(60, uiScale, 60);
 			int reduceDim = Math.min(minSearchFloor - searchW, Math.max(0, dimW - hardMinDimW));
 			dimW -= reduceDim;
 			dimensionButton.setWidth(dimW);
-			searchW = listWidth - backW - backGap - extra - dimW - dimGap;
+			searchW = listWidth - backW - backGap - folderExtra - addWaypointW - addWaypointGap - dimW - dimGap;
 		}
 		searchW = Math.max(minSearchFloor, searchW);
 		SearchEditBoxFactory.setBounds(searchBox, searchX, searchBox.getY(), searchW, searchBox.getHeight());
@@ -81,6 +88,8 @@ final class WaypointListHeaderLayout {
 		int backGap,
 		int folderToggleWidth,
 		int folderToggleGap,
+		int addWaypointWidth,
+		int addWaypointGap,
 		int searchWidth
 	) {
 	}

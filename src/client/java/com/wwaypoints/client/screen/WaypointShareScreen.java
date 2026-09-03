@@ -34,11 +34,18 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private int page;
 
 	WaypointShareScreen(Screen parent, Waypoint waypoint) {
-		super(parent, Component.literal(waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER
-			? "Shared Folder People" : "Share Waypoint"), 420, 300, 250);
+		this(parent, waypoint, false);
+	}
+
+	WaypointShareScreen(Screen parent, Waypoint waypoint, boolean startCreatingFolder) {
+		super(parent, Component.literal(startCreatingFolder
+			? "Create Shared Folder"
+			: waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER ? "Shared Folder People" : "Share Waypoint"), 420, 300, 250);
 		this.waypoint = waypoint;
 		this.sharedFolder = sharing.sharedFolderFor(waypoint);
-		if (waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER && sharedFolder != null) {
+		if (startCreatingFolder && waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER && sharedFolder == null) {
+			mode = Mode.CREATE_FOLDER;
+		} else if (waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER && sharedFolder != null) {
 			mode = Mode.MANAGE;
 		}
 	}

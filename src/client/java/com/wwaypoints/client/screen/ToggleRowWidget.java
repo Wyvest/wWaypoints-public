@@ -16,7 +16,7 @@ final class ToggleRowWidget extends com.wwaypoints.client.compat.CompatAbstractW
 	private static final int ICON_TEXT_GAP = 7;
 	private static final int LABEL_SWITCH_GAP = 8;
 	private static final int SWITCH_RIGHT_PADDING = 8;
-	private static final int SWITCH_WIDTH = 38;
+	private static final int SWITCH_WIDTH = 30;
 
 	@FunctionalInterface
 	interface IconRenderer {

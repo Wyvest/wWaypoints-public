@@ -39,6 +39,7 @@ final class WaypointListTooltipRenderer {
 			screen.folderToggleButton,
 			folderToggleOpenNow,
 			folderToggleHasTargets,
+			screen.addWaypointButton,
 			lockedEditActive,
 			lockedTooltip,
 			lockedColorControlHovered,
@@ -64,6 +65,7 @@ final class WaypointListTooltipRenderer {
 		AbstractWidget folderToggleButton,
 		boolean folderToggleOpen,
 		boolean folderToggleHasTargets,
+		AbstractWidget addWaypointButton,
 		boolean lockedEditActive,
 		Component lockedEditTooltip,
 		boolean lockedColorControlHovered,
@@ -87,6 +89,10 @@ final class WaypointListTooltipRenderer {
 		if (folderToggleButton != null && folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
 			String label = folderToggleButton.active ? (folderToggleOpen ? "Close all" : "Open all") : (folderToggleHasTargets ? "Search is active" : "No folders or groups");
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal(label), tooltipMouseX, tooltipMouseY);
+			return;
+		}
+		if (addWaypointButton != null && addWaypointButton.visible && addWaypointButton.isMouseOver(mouseX, mouseY)) {
+			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal("Create…"), tooltipMouseX, tooltipMouseY);
 			return;
 		}
 		if (lockedEditActive) {

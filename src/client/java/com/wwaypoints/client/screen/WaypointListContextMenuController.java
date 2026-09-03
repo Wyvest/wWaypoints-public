@@ -18,9 +18,14 @@ final class WaypointListContextMenuController {
 
 		if (entry == null && !hasSelection) {
 			boolean root = screen.nav() == null || screen.nav().activeType() == WaypointMenuNavigation.ScopeType.ROOT;
+			boolean folder = screen.nav() != null && screen.nav().activeType() == WaypointMenuNavigation.ScopeType.FOLDER;
 			screen.contextMenuActions.add(new ContextAction("Create Waypoint", false, screen::createQuickWaypointFromContext));
 			if (root) {
 				screen.contextMenuActions.add(new ContextAction("New Folder", false, screen::createFolderFromContext));
+				screen.contextMenuActions.add(new ContextAction("New Shared Folder", false, screen::createSharedFolderFromContext));
+			}
+			if (root || folder) {
+				screen.contextMenuActions.add(new ContextAction("Create Group", false, screen::createGroupFromContext));
 			}
 			screen.contextMenuActions.add(new ContextAction("Use template...", false, screen::openTemplatePicker));
 		}

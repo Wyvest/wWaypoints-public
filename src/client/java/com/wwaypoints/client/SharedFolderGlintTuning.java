@@ -16,6 +16,6 @@ public final class SharedFolderGlintTuning {
 	}
 
 	public static void setStrengthPercent(int strengthPercent) {
-		SharedFolderGlintTuning.strengthPercent = Math.max(0, Math.min(200, strengthPercent));
+		SharedFolderGlintTuning.strengthPercent = Math.max(0, Math.min(1000, strengthPercent));
 	}
 }

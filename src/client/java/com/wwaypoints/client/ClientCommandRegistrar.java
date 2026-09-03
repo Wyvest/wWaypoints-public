@@ -140,7 +140,7 @@ public final class ClientCommandRegistrar {
 					showGlintStrength();
 					return 1;
 				})
-				.then(argument("strength", IntegerArgumentType.integer(0, 200))
+				.then(argument("strength", IntegerArgumentType.integer(0, 1000))
 					.executes(ctx -> {
 						int strength = IntegerArgumentType.getInteger(ctx, "strength");
 						SharedFolderGlintTuning.setStrengthPercent(strength);

@@ -7,7 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 final class WaypointListRenderUtil {
-	private static final int FOLDER_ICON_TEX_SIZE = 32;
+	private static final int FOLDER_ICON_TEX_SIZE = 16;
 	private static final int LOCK_ICON_TEX_SIZE = 16;
 	private static Boolean lockIconPresent;
 

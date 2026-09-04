@@ -26,6 +26,7 @@ public final class WaypointSharingService {
 	private final SharingApiClient api = new SharingApiClient();
 	private final SharingStateStore state = new SharingStateStore();
 	private final Set<String> folderUpdatesPending = ConcurrentHashMap.newKeySet();
+	private final Set<String> notifiedIncomingInvitations = new HashSet<>();
 	private volatile List<Invitation> invitations = List.of();
 	private volatile String invitationContextKey = "";
 	private long nextPresenceAt;
@@ -49,6 +50,7 @@ public final class WaypointSharingService {
 	public void onWorldJoin(Minecraft client) {
 		invitations = List.of();
 		invitationContextKey = "";
+		notifiedIncomingInvitations.clear();
 		nextPresenceAt = 0L;
 		nextSyncAt = 0L;
 		clearPlayerDiscoveryCache();
@@ -63,6 +65,7 @@ public final class WaypointSharingService {
 		folderUpdatesPending.clear();
 		invitations = List.of();
 		invitationContextKey = "";
+		notifiedIncomingInvitations.clear();
 		clearPlayerDiscoveryCache();
 		PartySyncService.get().onWorldDisconnect();
 		SharingContextResolver.reset();
@@ -399,7 +402,8 @@ public final class WaypointSharingService {
 		String requestedContextKey = invitationContextKey(context);
 		api.invitations(token, context).whenComplete((pending, inboxError) -> {
 			if (inboxError == null && requestedContextKey.equals(invitationContextKey)) {
-				invitations = pending.stream().map(Invitation::fromApi).toList();
+				List<Invitation> nextInvitations = pending.stream().map(Invitation::fromApi).toList();
+				client.execute(() -> applyInvitationSnapshot(requestedContextKey, nextInvitations));
 			}
 		});
 		api.folders(token, context).whenComplete((folders, folderError) -> {
@@ -413,6 +417,16 @@ public final class WaypointSharingService {
 		if (next.equals(invitationContextKey)) return;
 		invitationContextKey = next;
 		invitations = List.of();
+		notifiedIncomingInvitations.clear();
+	}
+
+	private void applyInvitationSnapshot(String requestedContextKey, List<Invitation> pending) {
+		if (!requestedContextKey.equals(invitationContextKey)) return;
+		List<Invitation> snapshot = pending != null ? List.copyOf(pending) : List.of();
+		invitations = snapshot;
+		List<Invitation> freshIncoming = SharingInvitationNotifications.markNewIncoming(
+			snapshot, notifiedIncomingInvitations, System.currentTimeMillis());
+		SharingToastService.invitationsReceived(freshIncoming);
 	}
 
 	private static String invitationContextKey(SharingWorldContext context) {

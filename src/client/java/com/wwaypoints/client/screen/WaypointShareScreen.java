@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 final class WaypointShareScreen extends ScaledModalScreen {
 	private static final int PAGE_SIZE = 5;
@@ -284,9 +285,9 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 		addModalWidget(new UiButton(x, footerY, 84, 24, Component.literal("Close"), this::closeToParent));
 		sendButton = new UiButton(panelX + panelWidth - padding - 150, footerY, 150, 24,
-			Component.literal(loading ? "Sending…" : "Share"), this::sendSelectedPlayer, true, UiButton.Style.PRIMARY)
+			Component.literal(sendButtonLabel()), this::sendSelectedPlayers, true, UiButton.Style.PRIMARY)
 			.withLeadingIcon(SHARE_ICON);
-		sendButton.active = !loading && selectedPlayers.size() == 1;
+		sendButton.active = !loading && !selectedPlayers.isEmpty();
 		addModalWidget(sendButton);
 		addHeaderCloseButton();
 	}
@@ -332,13 +333,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void choosePlayer(WaypointSharingService.Player player) {
 		if (loading) return;
 		if (mode == Mode.ONE_TIME) {
-			if (selectedPlayers.contains(player.username())) {
-				selectedPlayers.clear();
-			} else {
-				selectedPlayers.clear();
-				selectedPlayers.add(player.username());
-			}
-			if (sendButton != null) sendButton.active = selectedPlayers.size() == 1;
+			if (!selectedPlayers.add(player.username())) selectedPlayers.remove(player.username());
+			updateSendButtonState();
 			return;
 		}
 		if (mode == Mode.INVITE) {
@@ -361,13 +357,48 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		refresh();
 	}
 
-	private void sendSelectedPlayer() {
-		if (loading || selectedPlayers.size() != 1) return;
-		String username = selectedPlayers.iterator().next();
+	private void sendSelectedPlayers() {
+		if (loading || selectedPlayers.isEmpty()) return;
+		List<String> recipients = List.copyOf(selectedPlayers);
 		loading = true;
-		notice = "Sending to " + username + "…";
+		notice = recipients.size() == 1
+			? "Sending to " + recipients.get(0) + "…"
+			: "Sending to " + recipients.size() + " players…";
 		refresh();
-		sharing.sendOneTime(selection, username, appearancePolicy, result -> finishAction(result, Mode.ONE_TIME));
+		AtomicInteger remaining = new AtomicInteger(recipients.size());
+		AtomicInteger successful = new AtomicInteger();
+		List<String> failures = java.util.Collections.synchronizedList(new ArrayList<>());
+		for (String username : recipients) {
+			sharing.sendOneTime(selection, username, appearancePolicy, result -> {
+				if (result.successful()) successful.incrementAndGet();
+				else failures.add(username + ": " + result.error());
+				if (remaining.decrementAndGet() == 0) finishMultiShare(recipients.size(), successful.get(), failures);
+			});
+		}
+	}
+
+	private void finishMultiShare(int total, int successful, List<String> failures) {
+		loading = false;
+		if (successful == total) {
+			notice = total == 1 ? "Waypoint sent." : "Sent to " + total + " players.";
+		} else if (successful > 0) {
+			notice = "Sent to " + successful + " of " + total + " players. " + failures.get(0);
+		} else {
+			notice = failures.isEmpty() ? "Could not send the selection." : failures.get(0);
+		}
+		refresh();
+	}
+
+	private String sendButtonLabel() {
+		if (loading) return "Sending…";
+		int count = selectedPlayers.size();
+		return count > 1 ? "Share with " + count : "Share";
+	}
+
+	private void updateSendButtonState() {
+		if (sendButton == null) return;
+		sendButton.active = !loading && !selectedPlayers.isEmpty();
+		sendButton.setMessage(Component.literal(sendButtonLabel()));
 	}
 
 	private List<WaypointSharingService.Player> filteredPlayers() {
@@ -582,12 +613,12 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	@Override
 	protected boolean submitOnEnter() {
-		return mode == Mode.ONE_TIME && selectedPlayers.size() == 1 && !loading;
+		return mode == Mode.ONE_TIME && !selectedPlayers.isEmpty() && !loading;
 	}
 
 	@Override
 	protected void submitModal() {
-		if (mode == Mode.ONE_TIME) sendSelectedPlayer();
+		if (mode == Mode.ONE_TIME) sendSelectedPlayers();
 	}
 
 	private void refresh() {
@@ -653,8 +684,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
 		String description = selection.size() == 1
-			? "Choose how it looks, then send it to a player."
-			: "Choose how " + selection.size() + " items look, then send them to a player.";
+			? "Choose how it looks, then send it to one or more players."
+			: "Choose how " + selection.size() + " items look, then send them to players.";
 		graphics.drawString(font, Component.literal(description), x, panelY + 38, UiTheme.TEXT_MUTED, false);
 		graphics.drawString(font, Component.literal("Appearance"), x, panelY + 78, UiTheme.TEXT_MUTED, false);
 		graphics.hLine(x, x + width - 1, panelY + 108, UiTheme.PANEL_BORDER);

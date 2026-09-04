@@ -15,7 +15,9 @@ import java.util.List;
 import java.util.Set;
 
 final class PartySyncScreen extends ScaledModalScreen {
-	private static final int PAGE_SIZE = 5;
+	private static final int PAGE_SIZE = 4;
+	private static final int PLAYER_ROW_HEIGHT = 34;
+	private static final int PLAYER_ROW_GAP = 4;
 	private final Waypoint seed;
 	private final PartySyncService party = PartySyncService.get();
 	private final WaypointSharingService sharing = WaypointSharingService.get();
@@ -69,11 +71,18 @@ final class PartySyncScreen extends ScaledModalScreen {
 		int to = Math.min(from + PAGE_SIZE, players.size());
 		for (int index = from; index < to; index++) {
 			WaypointSharingService.Player player = players.get(index);
-			boolean selected = selectedPlayers.contains(player.username());
-			String suffix = creating && selected ? " · Selected" : "";
-			addModalWidget(new UiButton(x, y, width, 24, Component.literal(player.username() + suffix),
-				() -> choosePlayer(player, creating), true, selected ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT));
-			y += 28;
+			SharePlayerRowButton row = new SharePlayerRowButton(
+				x,
+				y,
+				width,
+				PLAYER_ROW_HEIGHT,
+				player.username(),
+				() -> selectedPlayers.contains(player.username()),
+				() -> choosePlayer(player, creating)
+			);
+			row.active = !loading;
+			addModalWidget(row);
+			y += PLAYER_ROW_HEIGHT + PLAYER_ROW_GAP;
 		}
 		if (!loading && players.isEmpty()) {
 			UiButton empty = new UiButton(x, y, width, 24,
@@ -98,12 +107,14 @@ final class PartySyncScreen extends ScaledModalScreen {
 			Component.literal("Prev"), () -> { page--; refresh(); }));
 		if (to < players.size()) addModalWidget(new UiButton(x + 144, footerY, 58, buttonHeight,
 			Component.literal("Next"), () -> { page++; refresh(); }));
-		if (creating) {
-			UiButton start = new UiButton(panelX + panelWidth - padding - 112, footerY, 112, buttonHeight,
-				Component.literal(loading ? "Starting…" : "Start Party"), this::startParty, true, UiButton.Style.PRIMARY);
-			start.active = !loading && SharingAuthService.get().snapshot().paid();
-			addModalWidget(start);
-		}
+		String actionLabel = creating ? startPartyLabel() : "Send Invite";
+		UiButton action = new UiButton(panelX + panelWidth - padding - 112, footerY, 112, buttonHeight,
+			Component.literal(actionLabel), creating ? this::startParty : this::inviteSelected,
+			true, UiButton.Style.PRIMARY);
+		action.active = !loading && (creating
+			? SharingAuthService.get().snapshot().paid()
+			: selectedPlayers.size() == 1);
+		addModalWidget(action);
 	}
 
 	private void buildManage() {
@@ -114,6 +125,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		if (current.owned()) {
 			UiButton invite = new UiButton(x, y, width, 24, Component.literal("Invite Player"), () -> {
 				mode = Mode.INVITE;
+				selectedPlayers.clear();
 				playersLoaded = false;
 				players = List.of();
 				page = 0;
@@ -156,18 +168,35 @@ final class PartySyncScreen extends ScaledModalScreen {
 		if (loading) return;
 		if (creating) {
 			if (!selectedPlayers.add(player.username())) selectedPlayers.remove(player.username());
-			refresh();
-			return;
+		} else if (selectedPlayers.contains(player.username())) {
+			selectedPlayers.clear();
+		} else {
+			selectedPlayers.clear();
+			selectedPlayers.add(player.username());
 		}
-		loading = true;
-		notice = "Inviting " + player.username() + "…";
 		refresh();
-		party.invite(player.username(), result -> {
+	}
+
+	private void inviteSelected() {
+		if (loading || selectedPlayers.size() != 1) return;
+		String username = selectedPlayers.iterator().next();
+		loading = true;
+		notice = "Inviting " + username + "…";
+		refresh();
+		party.invite(username, result -> {
 			loading = false;
 			notice = result.successful() ? result.value() : result.error();
-			if (result.successful()) mode = Mode.MANAGE;
+			if (result.successful()) {
+				selectedPlayers.clear();
+				mode = Mode.MANAGE;
+			}
 			refresh();
 		});
+	}
+
+	private String startPartyLabel() {
+		if (loading) return "Starting…";
+		return selectedPlayers.isEmpty() ? "Start Party" : "Start Party (" + selectedPlayers.size() + ")";
 	}
 
 	private void startParty() {
@@ -276,8 +305,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 		int textWidth = panelWidth - padding * 2;
 		PartySyncService.Info current = party.snapshot();
 		String description = switch (mode) {
-			case CREATE -> "Create one ephemeral folder. Its waypoints are discarded when the host changes worlds.";
-			case INVITE -> "Invite a signed-in player from this exact world.";
+			case CREATE -> "Select players to invite. Party waypoints are discarded when the host changes worlds.";
+			case INVITE -> "Select a signed-in player from this exact world.";
 			case MANAGE -> statusDescription(current);
 		};
 		drawWrapped(graphics, description, textX, panelY + 42, textWidth, UiTheme.TEXT_MUTED, 3);

@@ -9,6 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SharingContextResolverTest {
 	@Test
+	void buildsNickedSelfAliasWithoutAcceptingFormattedNames() {
+		assertEquals("self:HopliteNick", SharingContextResolver.selfAlias("HopliteNick"));
+		assertNull(SharingContextResolver.selfAlias("§bHopliteNick"));
+	}
+
+	@Test
 	void createsStableLanKeysFromHostAndWorld() {
 		var identity = SharingContextResolver.lanIdentity("wSmoothie", "New World");
 

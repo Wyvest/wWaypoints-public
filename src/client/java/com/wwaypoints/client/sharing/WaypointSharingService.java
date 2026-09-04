@@ -11,12 +11,15 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 public final class WaypointSharingService {
 	private static final long PRESENCE_INTERVAL_MS = 10_000L;
+	private static final long PRESENCE_REUSE_MS = 12_000L;
+	private static final long PLAYER_CACHE_MS = 3_000L;
 	private static final long SYNC_INTERVAL_MS = 4_000L;
 	private static final WaypointSharingService INSTANCE = new WaypointSharingService();
 	private final SharingAuthService auth = SharingAuthService.get();
@@ -27,8 +30,13 @@ public final class WaypointSharingService {
 	private volatile String invitationContextKey = "";
 	private long nextPresenceAt;
 	private long nextSyncAt;
-	private volatile boolean presencePending;
 	private volatile boolean syncPending;
+	private volatile CompletableFuture<Boolean> presenceFuture;
+	private volatile String presenceContextKey = "";
+	private volatile long presenceConfirmedAt;
+	private volatile List<Player> cachedPlayers = List.of();
+	private volatile String cachedPlayersContextKey = "";
+	private volatile long cachedPlayersAt;
 	private boolean freeFoldersDisbanded;
 
 	private WaypointSharingService() {
@@ -43,17 +51,19 @@ public final class WaypointSharingService {
 		invitationContextKey = "";
 		nextPresenceAt = 0L;
 		nextSyncAt = 0L;
+		clearPlayerDiscoveryCache();
 		freeFoldersDisbanded = false;
 		PartySyncService.get().onWorldJoin();
 		auth.ensureValidated(() -> tick(client));
 	}
 
 	public void onWorldDisconnect() {
-		presencePending = false;
+		presenceFuture = null;
 		syncPending = false;
 		folderUpdatesPending.clear();
 		invitations = List.of();
 		invitationContextKey = "";
+		clearPlayerDiscoveryCache();
 		PartySyncService.get().onWorldDisconnect();
 		SharingContextResolver.reset();
 	}
@@ -84,10 +94,9 @@ public final class WaypointSharingService {
 		if (account.paid()) freeFoldersDisbanded = false;
 		PartySyncService.get().tick(client, context, token);
 		long now = System.currentTimeMillis();
-		if (!presencePending && now >= nextPresenceAt) {
-			presencePending = true;
+		if (now >= nextPresenceAt) {
 			nextPresenceAt = now + PRESENCE_INTERVAL_MS;
-			api.presence(token, context).whenComplete((ignored, error) -> presencePending = false);
+			ensurePresence(token, context, now);
 		}
 		if (!syncPending && now >= nextSyncAt) {
 			syncPending = true;
@@ -97,6 +106,14 @@ public final class WaypointSharingService {
 	}
 
 	public void loadPlayers(Consumer<Result<List<Player>>> callback) {
+		loadPlayers(callback, false);
+	}
+
+	public void reloadPlayers(Consumer<Result<List<Player>>> callback) {
+		loadPlayers(callback, true);
+	}
+
+	private void loadPlayers(Consumer<Result<List<Player>>> callback, boolean forceRefresh) {
 		Minecraft client = Minecraft.getInstance();
 		SharingWorldContext context = context(client);
 		String token = auth.sessionToken();
@@ -108,10 +125,60 @@ public final class WaypointSharingService {
 			complete(client, callback, Result.failure(SharingContextResolver.unavailableMessage(client)));
 			return;
 		}
-		api.presence(token, context)
+		String contextKey = invitationContextKey(context);
+		long now = System.currentTimeMillis();
+		if (!forceRefresh && contextKey.equals(cachedPlayersContextKey) && now - cachedPlayersAt <= PLAYER_CACHE_MS) {
+			complete(client, callback, Result.success(cachedPlayers));
+			return;
+		}
+		if (forceRefresh) {
+			presenceConfirmedAt = 0L;
+			cachedPlayersAt = 0L;
+		}
+		ensurePresence(token, context, now)
 			.thenCompose(ignored -> api.players(token, context))
-			.whenComplete((players, error) -> complete(client, callback,
-				error == null ? Result.success(players.stream().map(Player::fromApi).toList()) : Result.failure(message(error))));
+			.whenComplete((players, error) -> {
+				if (error == null) {
+					List<Player> result = players.stream().map(Player::fromApi).toList();
+					cachedPlayers = result;
+					cachedPlayersContextKey = contextKey;
+					cachedPlayersAt = System.currentTimeMillis();
+					complete(client, callback, Result.success(result));
+				} else {
+					complete(client, callback, Result.failure(message(error)));
+				}
+			});
+	}
+
+	private synchronized CompletableFuture<Boolean> ensurePresence(String token, SharingWorldContext context, long now) {
+		String contextKey = invitationContextKey(context);
+		if (contextKey.equals(presenceContextKey) && now - presenceConfirmedAt <= PRESENCE_REUSE_MS) {
+			return CompletableFuture.completedFuture(true);
+		}
+		if (presenceFuture != null && !presenceFuture.isDone() && contextKey.equals(presenceContextKey)) {
+			return presenceFuture;
+		}
+		presenceContextKey = contextKey;
+		CompletableFuture<Boolean> request = api.presence(token, context);
+		presenceFuture = request;
+		request.whenComplete((online, error) -> {
+			synchronized (WaypointSharingService.this) {
+				if (presenceFuture == request) {
+					presenceFuture = null;
+					if (error == null && Boolean.TRUE.equals(online)) presenceConfirmedAt = System.currentTimeMillis();
+				}
+			}
+		});
+		return request;
+	}
+
+	private void clearPlayerDiscoveryCache() {
+		presenceFuture = null;
+		presenceContextKey = "";
+		presenceConfirmedAt = 0L;
+		cachedPlayers = List.of();
+		cachedPlayersContextKey = "";
+		cachedPlayersAt = 0L;
 	}
 
 	public void sendOneTime(

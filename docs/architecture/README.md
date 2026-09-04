@@ -93,7 +93,11 @@ narrow HTTPS client for presence, one-time delivery,
 durable shared folders, and Party Sync. `SharingContextResolver` combines the
 proxy/server identity, wWaypoints world and dimension, a client-level instance
 key, and the current tab/player list. The backend uses mutual player-list
-visibility as the client-only same-lobby signal on proxy networks.
+visibility as the client-only same-lobby signal on proxy networks. Presence also
+marks validated local in-world names as `self:` aliases so server nicknames can
+be matched without replacing the authenticated Minecraft identity. Recent
+presence requests and player results are briefly reused per world to keep the
+picker from adding redundant sequential network round trips.
 
 `WaypointSharingService` polls pending invitations and revisioned shared folders.
 The waypoint-list header exposes an invitation button only when the active world
@@ -168,6 +172,7 @@ The large root screens are orchestrators:
 - `WaypointListScreen`: list/editor lifecycle and dispatch. `WaypointList*` helpers own tree modeling, layout cache, scrolling, selection, drag/drop, context menus, field edits, details controls, color picker, rendering, and undo snapshots.
 - `SettingsScreen`: navigation/page lifecycle and dispatch. `Settings*Page`, `SettingsComposer*`, search, navigation, row-control, render, scroll, and undo helpers own the actual behavior.
 - `PresetLibraryScreen`, `ImportExportScreen`, `WaypointStylistScreen`, and `TemplateEditorScreen`: high-level modal flows with adjacent helpers/services.
+- `WaypointShareScreen`: one-time share selection/search/scroll orchestration plus shared-folder management; `SharePlayerRowButton` owns player-row rendering and selection feedback.
 - `Ui*` classes: the shared theme, controls, popup host, dropdowns, sliders, list viewport, and texture buttons. wWorld Map consumes a small subset, so avoid casual visibility/signature changes.
 
 `SettingsExtensions` is the deliberate external settings-page registry used by wWorld Map. Besides page registration and basic rows, its public contract includes `createScreen(...)` for opening a specific extension directly and `PageContext.toggleWithButton(...)` for compound rows. `ScreenPopupHost` and `WaypointMapListPanel` are also integration surfaces. `WaypointWorldRenderer.renderDefault(...)` is deliberately named to leave the wWorld Map mixin target unambiguous. wWaypoints must still run without wWorld Map.

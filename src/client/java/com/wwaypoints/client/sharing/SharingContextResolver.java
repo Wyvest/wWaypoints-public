@@ -53,6 +53,10 @@ final class SharingContextResolver {
 				client.getConnection().getOnlinePlayers().forEach(player -> {
 					String name = player.getProfile().getName();
 					if (validUsername(name)) names.add(name);
+					if (player.getTabListDisplayName() != null) {
+						String displayedName = player.getTabListDisplayName().getString();
+						if (validUsername(displayedName)) names.add(displayedName);
+					}
 				});
 			}
 		} catch (Throwable ignored) {
@@ -65,6 +69,8 @@ final class SharingContextResolver {
 					*///?} else
 					String name = player.getGameProfile().getName();
 					if (validUsername(name)) names.add(name);
+					String displayedName = player.getName().getString();
+					if (validUsername(displayedName)) names.add(displayedName);
 				});
 			}
 		} catch (Throwable ignored) {
@@ -74,6 +80,29 @@ final class SharingContextResolver {
 			if (validUsername(self)) names.add(self);
 		} catch (Throwable ignored) {
 		}
+		try {
+			if (client.player != null) {
+				//? if >=1.21.9 {
+				/*String visibleSelf = client.player.getGameProfile().name();
+				*///?} else
+				String visibleSelf = client.player.getGameProfile().getName();
+				addSelfAlias(names, visibleSelf);
+				addSelfAlias(names, client.player.getName().getString());
+				if (client.getConnection() != null) {
+					var selfInfo = client.getConnection().getPlayerInfo(client.player.getUUID());
+					if (selfInfo != null) {
+						//? if >=1.21.9 {
+						/*addSelfAlias(names, selfInfo.getProfile().name());
+						*///?} else
+						addSelfAlias(names, selfInfo.getProfile().getName());
+						if (selfInfo.getTabListDisplayName() != null) {
+							addSelfAlias(names, selfInfo.getTabListDisplayName().getString());
+						}
+					}
+				}
+			}
+		} catch (Throwable ignored) {
+		}
 		List<String> result = new ArrayList<>(names);
 		result.sort(Comparator.comparing(value -> value.toLowerCase(Locale.ROOT)));
 		return result.size() <= 256 ? result : List.copyOf(result.subList(0, 256));
@@ -81,6 +110,15 @@ final class SharingContextResolver {
 
 	private static boolean validUsername(String value) {
 		return value != null && value.matches("[A-Za-z0-9_]{3,16}");
+	}
+
+	static String selfAlias(String visibleUsername) {
+		return validUsername(visibleUsername) ? "self:" + visibleUsername : null;
+	}
+
+	private static void addSelfAlias(Set<String> names, String visibleUsername) {
+		String alias = selfAlias(visibleUsername);
+		if (alias != null) names.add(alias);
 	}
 
 	private static LanIdentity lanIdentity(Minecraft client) {

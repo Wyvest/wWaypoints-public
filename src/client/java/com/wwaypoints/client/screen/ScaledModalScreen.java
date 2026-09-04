@@ -79,6 +79,10 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 		return true;
 	}
 
+	protected void renderModalHeaderTitle(GuiGraphics graphics) {
+		graphics.drawCenteredString(font, title, panelX + panelWidth / 2, panelY + 8, UiTheme.TEXT);
+	}
+
 	protected boolean submitOnEnter() {
 		return false;
 	}
@@ -116,7 +120,7 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, modalPanelBackground());
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, panelX, panelY, panelWidth, panelHeight, UiTheme.PANEL_BORDER);
 		graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 24, modalHeaderBackground());
-		graphics.drawCenteredString(font, title, panelX + panelWidth / 2, panelY + 8, UiTheme.TEXT);
+		renderModalHeaderTitle(graphics);
 		renderModalContent(graphics, scaledMouseX, scaledMouseY, delta);
 		super.render(graphics, scaledMouseX, scaledMouseY, delta);
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();

@@ -8,16 +8,27 @@ import com.wwaypoints.client.sharing.PartySyncService;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 final class WaypointShareScreen extends ScaledModalScreen {
 	private static final int PAGE_SIZE = 5;
+	private static final int PLAYER_ROW_HEIGHT = 34;
+	private static final int PLAYER_ROW_GAP = 3;
+	private static final int PLAYER_ROW_STRIDE = PLAYER_ROW_HEIGHT + PLAYER_ROW_GAP;
+	private static final int PLAYER_SCROLLBAR_WIDTH = 8;
+	private static final ResourceLocation SHARE_ICON = SharingInvitationButton.OUTGOING_ICON;
+	private static final ResourceLocation SHARE_APPEARANCE_ICON = icon("apply_to_all.png");
+	private static final ResourceLocation DEFAULT_APPEARANCE_ICON = icon("nav_global.png");
+	private static final ResourceLocation CLOSE_ICON = icon("close.png");
 	private final Waypoint waypoint;
 	private final List<Waypoint> selection;
 	private final WaypointSharingService sharing = WaypointSharingService.get();
@@ -35,6 +46,18 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private boolean playersLoaded;
 	private boolean playerLoadFailed;
 	private int page;
+	private String playerQuery = "";
+	private EditBox playerSearch;
+	private final List<SharePlayerRowButton> playerRows = new ArrayList<>();
+	private UiButton sendButton;
+	private int playerListX;
+	private int playerListY;
+	private int playerListWidth;
+	private int playerListHeight;
+	private int visiblePlayerRows;
+	private int playerScrollRow;
+	private boolean draggingPlayerScrollbar;
+	private double playerScrollbarGrabOffset;
 
 	WaypointShareScreen(Screen parent, Waypoint waypoint) {
 		this(parent, waypoint != null ? List.of(waypoint) : List.of());
@@ -45,7 +68,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			selection != null && selection.size() == 1
 				&& WaypointSharingService.get().sharedFolderFor(selection.get(0)) != null
 				? "Shared Folder People" : "Share"
-		), 420, 320, 250);
+		), 500, 440, 320);
 		this.selection = selection != null ? List.copyOf(selection) : List.of();
 		this.waypoint = this.selection.size() == 1 ? this.selection.get(0) : null;
 		this.sharedFolder = sharing.sharedFolderFor(waypoint);
@@ -94,6 +117,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		signIn.active = account.status() == SharingAuthService.Status.SIGNED_OUT || account.status() == SharingAuthService.Status.ERROR;
 		addModalWidget(signIn);
 		addCloseButton("Close");
+		if (mode == Mode.ONE_TIME) addHeaderCloseButton();
 	}
 
 	private void buildHome(SharingAuthService.Snapshot account) {
@@ -143,21 +167,13 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	}
 
 	private void buildPlayerPicker(SharingAuthService.Snapshot account) {
+		if (mode == Mode.ONE_TIME) {
+			buildOneTimePlayerPicker();
+			return;
+		}
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
 		int y = panelY + 76;
-		if (mode == Mode.ONE_TIME) {
-			int choiceGap = 6;
-			int choiceWidth = (width - choiceGap) / 2;
-			addModalWidget(new UiButton(x, y, choiceWidth, 24, Component.literal("Share appearance"),
-				() -> selectAppearance(WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE), true,
-				appearancePolicy == WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT));
-			addModalWidget(new UiButton(x + choiceWidth + choiceGap, y, width - choiceWidth - choiceGap, 24,
-				Component.literal("Use their defaults"),
-				() -> selectAppearance(WaypointSharingCodec.AppearancePolicy.RECIPIENT_DEFAULTS), true,
-				appearancePolicy == WaypointSharingCodec.AppearancePolicy.RECIPIENT_DEFAULTS ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT));
-			y += 46;
-		}
 		int from = Math.min(page * PAGE_SIZE, players.size());
 		int to = Math.min(from + PAGE_SIZE, players.size());
 		for (int index = from; index < to; index++) {
@@ -198,6 +214,81 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			create.active = !loading && !selectedPlayers.isEmpty() && account.paid();
 			addModalWidget(create);
 		}
+	}
+
+	private void buildOneTimePlayerPicker() {
+		int x = panelX + padding;
+		int width = panelWidth - padding * 2;
+		int choiceY = panelY + 68;
+		int labelWidth = 92;
+		int choiceGap = 7;
+		int choiceWidth = Math.min(154, (width - labelWidth - choiceGap) / 2);
+		int choiceX = x + labelWidth;
+		addModalWidget(new UiButton(choiceX, choiceY, choiceWidth, 28, Component.literal("Share appearance"),
+			() -> selectAppearance(WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE), true,
+			appearancePolicy == WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT)
+			.withLeadingIcon(SHARE_APPEARANCE_ICON));
+		addModalWidget(new UiButton(choiceX + choiceWidth + choiceGap, choiceY, choiceWidth, 28,
+			Component.literal("Use their defaults"),
+			() -> selectAppearance(WaypointSharingCodec.AppearancePolicy.RECIPIENT_DEFAULTS), true,
+			appearancePolicy == WaypointSharingCodec.AppearancePolicy.RECIPIENT_DEFAULTS ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT)
+			.withLeadingIcon(DEFAULT_APPEARANCE_ICON));
+
+		int searchY = panelY + 132;
+		playerSearch = SearchEditBoxFactory.create(font, x, searchY, width, 25, Component.literal("Search players"));
+		playerSearch.setHint(Component.literal("Search players…"));
+		playerSearch.setValue(playerQuery);
+		playerSearch.setResponder(value -> {
+			playerQuery = value != null ? value : "";
+			playerScrollRow = 0;
+			updatePlayerRows();
+		});
+		addModalWidget(playerSearch);
+
+		int footerY = panelY + panelHeight - padding - 24;
+		playerListX = x;
+		playerListY = searchY + 31;
+		playerListWidth = width;
+		playerListHeight = Math.max(PLAYER_ROW_HEIGHT, footerY - playerListY - 17);
+		visiblePlayerRows = Math.max(1, (playerListHeight + PLAYER_ROW_GAP) / PLAYER_ROW_STRIDE);
+		playerListHeight = visiblePlayerRows * PLAYER_ROW_STRIDE - PLAYER_ROW_GAP;
+		playerRows.clear();
+		int rowWidth = playerListWidth - PLAYER_SCROLLBAR_WIDTH;
+		for (WaypointSharingService.Player player : players) {
+			SharePlayerRowButton row = new SharePlayerRowButton(
+				playerListX,
+				playerListY,
+				rowWidth,
+				PLAYER_ROW_HEIGHT,
+				player.username(),
+				() -> selectedPlayers.contains(player.username()),
+				() -> choosePlayer(player)
+			);
+			row.active = !loading;
+			playerRows.add(row);
+			addModalWidget(row);
+		}
+		updatePlayerRows();
+		if (!loading && players.isEmpty() && playerLoadFailed) {
+			addModalWidget(new UiButton(
+				playerListX + (rowWidth - 120) / 2,
+				playerListY + 34,
+				120,
+				22,
+				Component.literal("Retry player scan"),
+				this::retryLoadPlayers,
+				true,
+				UiButton.Style.PRIMARY
+			));
+		}
+
+		addModalWidget(new UiButton(x, footerY, 84, 24, Component.literal("Close"), this::closeToParent));
+		sendButton = new UiButton(panelX + panelWidth - padding - 150, footerY, 150, 24,
+			Component.literal(loading ? "Sending…" : "Share"), this::sendSelectedPlayer, true, UiButton.Style.PRIMARY)
+			.withLeadingIcon(SHARE_ICON);
+		sendButton.active = !loading && selectedPlayers.size() == 1;
+		addModalWidget(sendButton);
+		addHeaderCloseButton();
 	}
 
 	private void buildManage(SharingAuthService.Snapshot account) {
@@ -241,10 +332,13 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void choosePlayer(WaypointSharingService.Player player) {
 		if (loading) return;
 		if (mode == Mode.ONE_TIME) {
-			loading = true;
-			notice = "Sending to " + player.username() + "…";
-			refresh();
-			sharing.sendOneTime(selection, player.username(), appearancePolicy, result -> finishAction(result, Mode.ONE_TIME));
+			if (selectedPlayers.contains(player.username())) {
+				selectedPlayers.clear();
+			} else {
+				selectedPlayers.clear();
+				selectedPlayers.add(player.username());
+			}
+			if (sendButton != null) sendButton.active = selectedPlayers.size() == 1;
 			return;
 		}
 		if (mode == Mode.INVITE) {
@@ -265,6 +359,44 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		}
 		if (!selectedPlayers.add(player.username())) selectedPlayers.remove(player.username());
 		refresh();
+	}
+
+	private void sendSelectedPlayer() {
+		if (loading || selectedPlayers.size() != 1) return;
+		String username = selectedPlayers.iterator().next();
+		loading = true;
+		notice = "Sending to " + username + "…";
+		refresh();
+		sharing.sendOneTime(selection, username, appearancePolicy, result -> finishAction(result, Mode.ONE_TIME));
+	}
+
+	private List<WaypointSharingService.Player> filteredPlayers() {
+		String query = playerQuery == null ? "" : playerQuery.strip().toLowerCase(Locale.ROOT);
+		if (query.isEmpty()) return players;
+		return players.stream()
+			.filter(player -> player.username().toLowerCase(Locale.ROOT).contains(query))
+			.toList();
+	}
+
+	private void updatePlayerRows() {
+		if (mode != Mode.ONE_TIME || playerRows.isEmpty()) return;
+		List<WaypointSharingService.Player> filtered = filteredPlayers();
+		playerScrollRow = UiListViewport.clampScrollRow(playerScrollRow, filtered.size(), visiblePlayerRows);
+		Set<String> visibleNames = new LinkedHashSet<>();
+		int end = Math.min(filtered.size(), playerScrollRow + visiblePlayerRows);
+		for (int index = playerScrollRow; index < end; index++) {
+			visibleNames.add(filtered.get(index).username());
+		}
+		int visibleIndex = 0;
+		for (SharePlayerRowButton row : playerRows) {
+			String username = row.getMessage().getString();
+			boolean visible = visibleNames.contains(username);
+			row.visible = visible;
+			if (visible) {
+				row.setY(playerListY + visibleIndex * PLAYER_ROW_STRIDE);
+				visibleIndex++;
+			}
+		}
 	}
 
 	private void createFolder() {
@@ -319,27 +451,38 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		playerLoadFailed = false;
 		notice = "Checking who is in this world…";
 		refresh();
-		sharing.loadPlayers(result -> {
-			loading = false;
-			playersLoaded = true;
-			playerLoadFailed = !result.successful();
-			if (result.successful()) {
-				players = requestedMode == Mode.INVITE
-					? result.value().stream().filter(player -> members.stream().noneMatch(member -> member.equalsIgnoreCase(player.username()))).toList()
-					: result.value();
-				notice = players.isEmpty() ? "Other players must be signed in to wWaypoints on this world." : "";
-			} else {
-				notice = result.error();
-			}
-			refresh();
-		});
+		sharing.loadPlayers(result -> finishPlayerLoad(requestedMode, result));
 	}
 
 	private void retryLoadPlayers() {
 		if (loading) return;
 		page = 0;
+		playerScrollRow = 0;
 		playersLoaded = false;
-		loadPlayers();
+		loading = true;
+		playerLoadFailed = false;
+		notice = "Checking who is in this world…";
+		refresh();
+		Mode requestedMode = mode;
+		sharing.reloadPlayers(result -> finishPlayerLoad(requestedMode, result));
+	}
+
+	private void finishPlayerLoad(
+		Mode requestedMode,
+		WaypointSharingService.Result<List<WaypointSharingService.Player>> result
+	) {
+		loading = false;
+		playersLoaded = true;
+		playerLoadFailed = !result.successful();
+		if (result.successful()) {
+			players = requestedMode == Mode.INVITE
+				? result.value().stream().filter(player -> members.stream().noneMatch(member -> member.equalsIgnoreCase(player.username()))).toList()
+				: result.value();
+			notice = players.isEmpty() ? "Other players must be signed in to wWaypoints on this world." : "";
+		} else {
+			notice = result.error();
+		}
+		refresh();
 	}
 
 	private void loadPeople() {
@@ -423,6 +566,30 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			90, buttonHeight, Component.literal(label), mode == Mode.HOME ? this::closeToParent : () -> { mode = Mode.HOME; refresh(); }));
 	}
 
+	private void addHeaderCloseButton() {
+		addModalWidget(new UiTextureButton(
+			panelX + panelWidth - 22,
+			panelY + 4,
+			16,
+			16,
+			Component.literal("Close"),
+			() -> CLOSE_ICON,
+			10,
+			3,
+			this::closeToParent
+		).withIconTint(() -> UiTheme.TEXT_MUTED));
+	}
+
+	@Override
+	protected boolean submitOnEnter() {
+		return mode == Mode.ONE_TIME && selectedPlayers.size() == 1 && !loading;
+	}
+
+	@Override
+	protected void submitModal() {
+		if (mode == Mode.ONE_TIME) sendSelectedPlayer();
+	}
+
 	private void refresh() {
 		Minecraft client = Minecraft.getInstance();
 		if (client == null) return;
@@ -433,12 +600,30 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	}
 
 	@Override
+	protected void renderModalHeaderTitle(GuiGraphics graphics) {
+		if (mode != Mode.ONE_TIME) {
+			super.renderModalHeaderTitle(graphics);
+			return;
+		}
+		int iconX = panelX + padding;
+		int iconY = panelY + 4;
+		com.wwaypoints.client.compat.GuiCompat.blit(
+			graphics, SHARE_ICON, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, 0xFF5EA4FF
+		);
+		graphics.drawString(font, Component.literal("Share"), iconX + 22, panelY + 8, UiTheme.TEXT, false);
+	}
+
+	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		SharingAuthService.Snapshot account = auth.snapshot();
 		int textX = panelX + padding;
 		int textWidth = panelWidth - padding * 2;
 		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
 			drawWrapped(graphics, account.message(), textX, panelY + 48, textWidth, UiTheme.TEXT_MUTED, 4);
+			return;
+		}
+		if (mode == Mode.ONE_TIME) {
+			renderOneTimeContent(graphics);
 			return;
 		}
 		String description = switch (mode) {
@@ -462,6 +647,150 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		}
 		if (!notice.isBlank()) drawWrapped(graphics, notice, textX, panelY + panelHeight - 50, textWidth - 128,
 			notice.startsWith("Could") || notice.contains("required") || notice.contains("maximum") ? 0xFFFF9A9A : UiTheme.TEXT_MUTED, 2);
+	}
+
+	private void renderOneTimeContent(GuiGraphics graphics) {
+		int x = panelX + padding;
+		int width = panelWidth - padding * 2;
+		String description = selection.size() == 1
+			? "Choose how it looks, then send it to a player."
+			: "Choose how " + selection.size() + " items look, then send them to a player.";
+		graphics.drawString(font, Component.literal(description), x, panelY + 38, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, Component.literal("Appearance"), x, panelY + 78, UiTheme.TEXT_MUTED, false);
+		graphics.hLine(x, x + width - 1, panelY + 108, UiTheme.PANEL_BORDER);
+		graphics.drawString(font, Component.literal("Players in this world"), x, panelY + 116, UiTheme.TEXT, false);
+
+		List<WaypointSharingService.Player> filtered = filteredPlayers();
+		if (loading || filtered.isEmpty()) {
+			String message;
+			if (loading) message = "Checking who is in this world…";
+			else if (!playerQuery.isBlank()) message = "No players match your search";
+			else if (playerLoadFailed) message = "Could not scan this world for wWaypoints players";
+			else message = "No wWaypoints players are in this world";
+			graphics.drawCenteredString(font, Component.literal(message),
+				playerListX + (playerListWidth - PLAYER_SCROLLBAR_WIDTH) / 2, playerListY + 18, UiTheme.TEXT_MUTED);
+		}
+		renderPlayerScrollbar(graphics, filtered.size());
+		int footerLineY = panelY + panelHeight - padding - 32;
+		graphics.hLine(x, x + width - 1, footerLineY, UiTheme.PANEL_BORDER);
+		if (!notice.isBlank() && !loading) {
+			graphics.drawString(font, Component.literal(fit(notice, width - 250)), x + 92,
+				panelY + panelHeight - padding - 18, UiTheme.TEXT_MUTED, false);
+		}
+	}
+
+	private void renderPlayerScrollbar(GuiGraphics graphics, int itemCount) {
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
+			playerListY, playerListHeight, visiblePlayerRows, itemCount, playerScrollRow, 18
+		);
+		if (thumb == null) return;
+		int x = playerListX + playerListWidth - 3;
+		graphics.fill(x, playerListY, x + 2, playerListY + playerListHeight, 0x503A4658);
+		graphics.fill(x, thumb.y(), x + 2, thumb.y() + thumb.height(), 0xFF718198);
+	}
+
+	private String fit(String value, int maxWidth) {
+		String safe = value != null ? value : "";
+		if (font.width(safe) <= maxWidth) return safe;
+		String ellipsis = "…";
+		return maxWidth <= font.width(ellipsis) ? ellipsis : font.plainSubstrByWidth(safe, maxWidth - font.width(ellipsis)) + ellipsis;
+	}
+
+	@Override
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
+		double scaledX = mouseX / screenScale;
+		double scaledY = mouseY / screenScale;
+		if (mode == Mode.ONE_TIME && UiListViewport.contains(
+			scaledX, scaledY, playerListX, playerListY, playerListWidth, playerListHeight
+		)) {
+			List<WaypointSharingService.Player> filtered = filteredPlayers();
+			int next = UiListViewport.scrollRowByWheel(playerScrollRow, deltaY, filtered.size(), visiblePlayerRows);
+			if (next != playerScrollRow) {
+				playerScrollRow = next;
+				updatePlayerRows();
+			}
+			return true;
+		}
+		//? if >=1.20.2 {
+		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mouseX, mouseY, deltaY);
+		*///?}
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (event != null && event.button() == 0 && mode == Mode.ONE_TIME
+			&& handlePlayerScrollbarClick(event.x() / screenScale, event.y() / screenScale)) {
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		if (event != null && event.button() == 0 && draggingPlayerScrollbar) {
+			dragPlayerScrollbarTo(event.y() / screenScale);
+			return true;
+		}
+		return super.mouseDragged(event, dragX, dragY);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (event != null && event.button() == 0 && draggingPlayerScrollbar) {
+			draggingPlayerScrollbar = false;
+			return true;
+		}
+		return super.mouseReleased(event);
+	}
+
+	private boolean handlePlayerScrollbarClick(double mouseX, double mouseY) {
+		List<WaypointSharingService.Player> filtered = filteredPlayers();
+		if (filtered.size() <= visiblePlayerRows) return false;
+		int trackX = playerListX + playerListWidth - 3;
+		if (!UiListViewport.scrollbarTrackContains(mouseX, mouseY, trackX, playerListY, playerListHeight, 5)) return false;
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
+			playerListY, playerListHeight, visiblePlayerRows, filtered.size(), playerScrollRow, 18
+		);
+		if (thumb == null) return false;
+		if (mouseY >= thumb.y() && mouseY <= thumb.y() + thumb.height()) {
+			playerScrollbarGrabOffset = mouseY - thumb.y();
+		} else {
+			playerScrollbarGrabOffset = thumb.height() / 2.0;
+			dragPlayerScrollbarTo(mouseY);
+		}
+		draggingPlayerScrollbar = true;
+		return true;
+	}
+
+	private void dragPlayerScrollbarTo(double mouseY) {
+		List<WaypointSharingService.Player> filtered = filteredPlayers();
+		int next = UiListViewport.scrollRowForScrollbarClick(
+			mouseY,
+			playerScrollbarGrabOffset,
+			playerListY,
+			playerListHeight,
+			visiblePlayerRows,
+			filtered.size(),
+			18
+		);
+		if (next != playerScrollRow) {
+			playerScrollRow = next;
+			updatePlayerRows();
+		}
+	}
+
+	private static ResourceLocation icon(String fileName) {
+		return com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/" + fileName);
 	}
 
 	private void drawWrapped(GuiGraphics graphics, String value, int x, int y, int width, int color, int maxLines) {

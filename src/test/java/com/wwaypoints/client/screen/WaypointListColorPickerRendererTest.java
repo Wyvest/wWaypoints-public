@@ -55,6 +55,12 @@ class WaypointListColorPickerRendererTest {
 	}
 
 	@Test
+	void whiteSwatchAlwaysHasAnOpaqueAlphaChannel() {
+		assertEquals(0xFFFFFFFF, WaypointListColorPickerRenderer.swatchFillArgb(0xFFFFFF, false));
+		assertEquals(0xFFFFFFFF, WaypointListColorPickerRenderer.swatchFillArgb(0xFFFFFFFF, false));
+	}
+
+	@Test
 	void narrowOpacityRowsKeepValueAndPercentInsideBounds() {
 		WaypointListColorPickerRenderer.OpacityRowLayout layout = WaypointListColorPickerRenderer.opacityRowLayout(100, 40, 150, 10, true);
 

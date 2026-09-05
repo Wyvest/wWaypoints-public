@@ -7,7 +7,7 @@ import java.util.function.Predicate;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 final class SettingsComposerLayerListRenderer {
@@ -25,7 +25,7 @@ final class SettingsComposerLayerListRenderer {
 		int mouseX,
 		int mouseY,
 		List<String> kinds,
-		Function<String, ResourceLocation> layerIcon,
+		Function<String, Identifier> layerIcon,
 		Function<String, String> layerLabel,
 		Predicate<String> selected,
 		Predicate<String> visible,
@@ -37,7 +37,7 @@ final class SettingsComposerLayerListRenderer {
 		boolean blockRenderAvailable,
 		int blockRenderRowY,
 		boolean blockRenderVisible,
-		ResourceLocation blockRenderIcon
+		Identifier blockRenderIcon
 	) {
 		int baseY = panelY + 30;
 		int layerRowH = Math.max(26, composerRowH + 6);
@@ -100,7 +100,7 @@ final class SettingsComposerLayerListRenderer {
 	static void renderLayerRow(
 		GuiGraphics g,
 		Font font,
-		ResourceLocation layerIcon,
+		Identifier layerIcon,
 		String label,
 		boolean selected,
 		boolean hovered,
@@ -136,7 +136,7 @@ final class SettingsComposerLayerListRenderer {
 	static void renderBlockDisplayLayerRow(
 		GuiGraphics g,
 		Font font,
-		ResourceLocation layerIcon,
+		Identifier layerIcon,
 		boolean hovered,
 		boolean visible,
 		int y,

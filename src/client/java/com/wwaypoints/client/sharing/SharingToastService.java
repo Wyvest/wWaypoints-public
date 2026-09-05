@@ -55,8 +55,8 @@ final class SharingToastService {
 		Minecraft client = Minecraft.getInstance();
 		if (client == null) return;
 		//? if >=1.21.2
-		//SystemToast.add(client.getToastManager(), id, Component.literal(title), Component.literal(message));
+		SystemToast.add(client.getToastManager(), id, Component.literal(title), Component.literal(message));
 		//? if <1.21.2
-		SystemToast.add(client.getToasts(), id, Component.literal(title), Component.literal(message));
+		//SystemToast.add(client.getToasts(), id, Component.literal(title), Component.literal(message));
 	}
 }

@@ -4,6 +4,7 @@
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ChatWaypointIntegration;
 import com.wwaypoints.client.ToggleSneakService;
+import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.BlockHitResult;
@@ -21,6 +22,14 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+//? if <1.20.4
+//import net.neoforged.neoforge.network.NetworkEvent;
+//? if <1.20.4
+//import net.neoforged.neoforge.network.NetworkRegistry;
+//? if >=1.20.4 && <1.20.5
+//import net.neoforged.neoforge.network.event.RegisterPayloadHandlerEvent;
+//? if >=1.20.5
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 // Native NeoForge event adapter. Common waypoint behavior remains loader-neutral.
 public final class WaypointsNeoForgeClientEvents {
@@ -32,7 +41,13 @@ public final class WaypointsNeoForgeClientEvents {
 	public static synchronized void register(IEventBus modBus) {
 		if (registered) return;
 		registered = true;
-		modBus.addListener(WaypointsNeoForgeClientEvents::registerKeyMappings);
+		modBus.addListener(WaypointsNeoForgeClientEvents::registerKeyBindings);
+		//? if >=1.20.5
+		modBus.addListener(WaypointsNeoForgeClientEvents::registerPayloadHandler);
+		//? if >=1.20.4 && <1.20.5
+		//modBus.addListener(WaypointsNeoForgeClientEvents::registerTransitionalPayloadHandler);
+		//? if <1.20.4
+		//registerLegacyPayloadHandler();
 		NeoForge.EVENT_BUS.addListener(WaypointsNeoForgeClientEvents::clientTick);
 		NeoForge.EVENT_BUS.addListener(WaypointsNeoForgeClientEvents::playerJoined);
 		NeoForge.EVENT_BUS.addListener(WaypointsNeoForgeClientEvents::playerQuit);
@@ -45,7 +60,7 @@ public final class WaypointsNeoForgeClientEvents {
 		NeoForge.EVENT_BUS.addListener(WaypointsNeoForgeClientEvents::renderHud);
 	}
 
-	private static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+	private static void registerKeyBindings(RegisterKeyMappingsEvent event) {
 		WaypointsClient.getAllKeyMappings().forEach(event::register);
 	}
 
@@ -90,5 +105,12 @@ public final class WaypointsNeoForgeClientEvents {
 
 	//? if <26.1
 	private static void renderHud(RenderGuiEvent.Post event) { WaypointOverlayLabelRenderer.render(event.getGuiGraphics(), event.getPartialTick(), WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig()); ToggleSneakService.renderIndicator(event.getGuiGraphics(), WaypointsClient.getConfig()); }
+
+	//? if >=1.20.5
+	private static void registerPayloadHandler(RegisterPayloadHandlersEvent event) { event.registrar(Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION)).optional().playToClient(WaypointsPolicyPayload.TYPE, WaypointsPolicyPayload.CODEC, (payload, context) -> WaypointsClient.acceptServerPolicy(payload)); }
+	//? if >=1.20.4 && <1.20.5
+	//private static void registerTransitionalPayloadHandler(RegisterPayloadHandlerEvent event) { event.registrar("wwaypoints").play(WaypointsPolicyPayload.CHANNEL, WaypointsPolicyPayload::decode, handlers -> handlers.client((payload, context) -> context.workHandler().submitAsync(() -> WaypointsClient.acceptServerPolicy(payload)))); }
+	//? if <1.20.4
+	//private static void registerLegacyPayloadHandler() { var channel = NetworkRegistry.newEventChannel(WaypointsPolicyPayload.CHANNEL, () -> Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION), NetworkRegistry.acceptMissingOr(Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION)), NetworkRegistry.acceptMissingOr(Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION))); channel.addListener((NetworkEvent.ServerCustomPayloadEvent event) -> { WaypointsPolicyPayload payload = WaypointsPolicyPayload.decode(event.getPayload()); event.getSource().enqueueWork(() -> WaypointsClient.acceptServerPolicy(payload)); event.getSource().setPacketHandled(true); }); }
 }
 *///?}

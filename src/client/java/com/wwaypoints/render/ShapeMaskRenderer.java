@@ -7,7 +7,7 @@ import com.wwaypoints.client.label.compose.ShapeElement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 import java.util.LinkedHashMap;
@@ -98,7 +98,7 @@ final class ShapeMaskRenderer {
 				TextureCompat.setPixelAbgr(image, x, y, (a << 24) | 0x00FFFFFF);
 			}
 		}
-		ResourceLocation id = com.wwaypoints.client.compat.CompatId.of(
+		Identifier id = com.wwaypoints.client.compat.CompatId.of(
 			"wwaypoints",
 			"dynamic/shape_mask/" + key.type.name().toLowerCase(Locale.ROOT) + "_" + key.w + "x" + key.h + "_" + key.innerW + "x" + key.innerH
 		);
@@ -215,6 +215,6 @@ final class ShapeMaskRenderer {
 	private record ShapeMaskKey(ShapeElement.Type type, int w, int h, int innerW, int innerH) {
 	}
 
-	private record ShapeMaskTexture(ResourceLocation id, DynamicTexture texture) {
+	private record ShapeMaskTexture(Identifier id, DynamicTexture texture) {
 	}
 }

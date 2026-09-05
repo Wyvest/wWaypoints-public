@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -26,10 +26,10 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private static final int PLAYER_ROW_GAP = 3;
 	private static final int PLAYER_ROW_STRIDE = PLAYER_ROW_HEIGHT + PLAYER_ROW_GAP;
 	private static final int PLAYER_SCROLLBAR_WIDTH = 8;
-	private static final ResourceLocation SHARE_ICON = SharingInvitationButton.OUTGOING_ICON;
-	private static final ResourceLocation SHARE_APPEARANCE_ICON = icon("apply_to_all.png");
-	private static final ResourceLocation DEFAULT_APPEARANCE_ICON = icon("nav_global.png");
-	private static final ResourceLocation CLOSE_ICON = icon("close.png");
+	private static final Identifier SHARE_ICON = SharingInvitationButton.OUTGOING_ICON;
+	private static final Identifier SHARE_APPEARANCE_ICON = icon("apply_to_all.png");
+	private static final Identifier DEFAULT_APPEARANCE_ICON = icon("nav_global.png");
+	private static final Identifier CLOSE_ICON = icon("close.png");
 	private final Waypoint waypoint;
 	private final List<Waypoint> selection;
 	private final WaypointSharingService sharing = WaypointSharingService.get();
@@ -820,7 +820,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		}
 	}
 
-	private static ResourceLocation icon(String fileName) {
+	private static Identifier icon(String fileName) {
 		return com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/" + fileName);
 	}
 

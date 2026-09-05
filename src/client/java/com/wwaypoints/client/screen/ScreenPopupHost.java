@@ -84,9 +84,9 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 	protected void init() {
 		if (popup != null && minecraft != null) {
 			//? if >=1.21.11 {
-			/*popup.resize(width, height);
-			*///?} else
-			popup.resize(minecraft, width, height);
+			popup.resize(width, height);
+			//?} else
+			//popup.resize(minecraft, width, height);
 		}
 	}
 

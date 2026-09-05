@@ -4,10 +4,10 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 final class SearchEditBoxFactory {
-	static final ResourceLocation SEARCH_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/search.png");
+	static final Identifier SEARCH_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/search.png");
 
 	private static final int DEFAULT_LEFT_PAD = 24;
 	private static final int DEFAULT_RIGHT_PAD = 6;

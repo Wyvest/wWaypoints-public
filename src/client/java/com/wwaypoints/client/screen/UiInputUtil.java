@@ -10,16 +10,16 @@ final class UiInputUtil {
 
 	static boolean isShiftDown() {
 		Window window = Minecraft.getInstance().getWindow();
-		return InputConstants.isKeyDown(window.getWindow(), 340) || InputConstants.isKeyDown(window.getWindow(), 344);
+		return InputConstants.isKeyDown(window, 340) || InputConstants.isKeyDown(window, 344);
 	}
 
 	static boolean isCtrlDown() {
 		Window window = Minecraft.getInstance().getWindow();
-		return InputConstants.isKeyDown(window.getWindow(), 341) || InputConstants.isKeyDown(window.getWindow(), 345);
+		return InputConstants.isKeyDown(window, 341) || InputConstants.isKeyDown(window, 345);
 	}
 
 	static boolean isAltDown() {
 		Window window = Minecraft.getInstance().getWindow();
-		return InputConstants.isKeyDown(window.getWindow(), 342) || InputConstants.isKeyDown(window.getWindow(), 346);
+		return InputConstants.isKeyDown(window, 342) || InputConstants.isKeyDown(window, 346);
 	}
 }

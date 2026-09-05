@@ -7,18 +7,18 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 final class HoldToConfirmTextureButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private final Runnable onConfirm;
-	private final ResourceLocation icon;
+	private final Identifier icon;
 	private final long holdMs;
 	private boolean holding;
 	private boolean confirmedDuringHold;
 	private long holdStartedAtMs;
 
-	HoldToConfirmTextureButton(int x, int y, int width, int height, Component message, ResourceLocation icon, long holdMs, Runnable onConfirm) {
+	HoldToConfirmTextureButton(int x, int y, int width, int height, Component message, Identifier icon, long holdMs, Runnable onConfirm) {
 		super(x, y, width, height, message != null ? message : Component.empty());
 		this.icon = icon;
 		this.holdMs = Math.max(1L, holdMs);

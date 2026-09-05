@@ -4,6 +4,7 @@
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ChatWaypointIntegration;
 import com.wwaypoints.client.ToggleSneakService;
+import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -17,6 +18,9 @@ import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraftforge.network.ChannelBuilder;
+import net.minecraftforge.network.NetworkProtocol;
 
 // Native Forge adapter for the typed static event buses introduced by modern Forge.
 final class WaypointsForgeClientEvents {
@@ -28,7 +32,7 @@ final class WaypointsForgeClientEvents {
 	public static synchronized void register() {
 		if (registered) return;
 		registered = true;
-		RegisterKeyMappingsEvent.BUS.addListener(WaypointsForgeClientEvents::registerKeyMappings);
+		RegisterKeyMappingsEvent.BUS.addListener(WaypointsForgeClientEvents::registerKeyBindings);
 		TickEvent.ClientTickEvent.Post.BUS.addListener(WaypointsForgeClientEvents::clientTick);
 		ClientPlayerNetworkEvent.LoggingIn.BUS.addListener(WaypointsForgeClientEvents::playerJoined);
 		ClientPlayerNetworkEvent.LoggingOut.BUS.addListener(WaypointsForgeClientEvents::playerQuit);
@@ -39,9 +43,10 @@ final class WaypointsForgeClientEvents {
 		ClientChatReceivedEvent.BUS.addListener(WaypointsForgeClientEvents::incomingChat);
 		//? if <26.1
 		AddGuiOverlayLayersEvent.BUS.addListener(WaypointsForgeClientEvents::addHudLayer);
+		registerPolicyReceiver();
 	}
 
-	private static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+	private static void registerKeyBindings(RegisterKeyMappingsEvent event) {
 		WaypointsClient.getAllKeyMappings().forEach(event::register);
 	}
 
@@ -84,6 +89,18 @@ final class WaypointsForgeClientEvents {
 		//?} else
 		//boolean overlay = false;
 		ChatWaypointIntegration.handleIncomingMessage(event.getMessage(), overlay);
+	}
+
+	private static void registerPolicyReceiver() {
+		ChannelBuilder.named(WaypointsPolicyPayload.CHANNEL)
+			.networkProtocolVersion(WaypointsPolicyPayload.PROTOCOL_VERSION)
+			.optional()
+			.payloadChannel()
+			.protocol(NetworkProtocol.PLAY)
+			.flow(PacketFlow.CLIENTBOUND)
+			.add(WaypointsPolicyPayload.TYPE, WaypointsPolicyPayload.CODEC,
+				(payload, context) -> context.enqueueWork(() -> WaypointsClient.acceptServerPolicy(payload)))
+			.build();
 	}
 
 	//? if <26.1 {

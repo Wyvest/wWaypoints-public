@@ -164,7 +164,7 @@ public final class WaypointStylistScreen extends com.wwaypoints.client.compat.Co
 
 	private int addLabelTypeControls(int x, int y, int w, int btnH, int rowGap) {
 		//? if >=1.21.11 {
-		/*CycleButton.Builder<Waypoint.LabelType> labelTypeBuilder = CycleButton.builder(
+		CycleButton.Builder<Waypoint.LabelType> labelTypeBuilder = CycleButton.builder(
 			v -> Component.literal(switch (v) {
 				case NONE -> "None";
 				case TEXT -> "Text";
@@ -174,8 +174,8 @@ public final class WaypointStylistScreen extends com.wwaypoints.client.compat.Co
 			}),
 			(cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL
 		);
-		*///?} else {
-		CycleButton.Builder<Waypoint.LabelType> labelTypeBuilder = CycleButton.<Waypoint.LabelType>builder(
+		//?} else {
+		/*CycleButton.Builder<Waypoint.LabelType> labelTypeBuilder = CycleButton.<Waypoint.LabelType>builder(
 			v -> Component.literal(switch (v) {
 				case NONE -> "None";
 				case TEXT -> "Text";
@@ -186,7 +186,7 @@ public final class WaypointStylistScreen extends com.wwaypoints.client.compat.Co
 		).withInitialValue(
 			(cfg.defaultLabelType != null && cfg.defaultLabelType != Waypoint.LabelType.NONE) ? cfg.defaultLabelType : Waypoint.LabelType.INITIAL
 		);
-		//?}
+		*///?}
 		labelTypeBuilder.withValues(List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL));
 		CycleButton<Waypoint.LabelType> labelType = labelTypeBuilder.create(x, y, w, btnH, Component.literal("Default Label Type"), (b, v) -> {
 			cfg.defaultLabelType = (v != null && v != Waypoint.LabelType.NONE) ? v : Waypoint.LabelType.INITIAL;

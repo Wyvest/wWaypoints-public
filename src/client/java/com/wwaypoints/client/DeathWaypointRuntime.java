@@ -240,7 +240,7 @@ public final class DeathWaypointRuntime {
 			pendingDeathFallbackPos = null;
 			pendingDeathFallbackDimensionId = null;
 			pendingDeathCreatedFromFallback = false;
-			createAt(deathLoc.pos(), deathLoc.dimension().location().toString());
+			createAt(deathLoc.pos(), deathLoc.dimension().identifier().toString());
 		} else if (enabled && pendingDeathWaypoint && nowMs - pendingDeathAtMs >= 1500L) {
 			BlockPos pos = pendingDeathFallbackPos != null ? pendingDeathFallbackPos : player.blockPosition();
 			String dim = pendingDeathFallbackDimensionId != null ? pendingDeathFallbackDimensionId : context.resolveDimensionId(client);
@@ -261,7 +261,7 @@ public final class DeathWaypointRuntime {
 		if (deathLoc == null || deathLoc.pos() == null || currentWorldId == null) {
 			return;
 		}
-		String dimId = context.canonicalizeDimensionId(deathLoc.dimension().location().toString());
+		String dimId = context.canonicalizeDimensionId(deathLoc.dimension().identifier().toString());
 		BlockPos targetPos = deathLoc.pos();
 
 		if (dimId != null && dimId.equals(context.activeDimensionId())) {

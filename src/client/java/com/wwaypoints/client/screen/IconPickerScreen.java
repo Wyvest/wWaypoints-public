@@ -10,7 +10,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -212,7 +212,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 			if (item == null || item == Items.AIR) {
 				continue;
 			}
-			ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+			Identifier id = BuiltInRegistries.ITEM.getKey(item);
 			if (id == null) {
 				continue;
 			}

@@ -5,7 +5,7 @@ import java.util.function.Function;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
 final class SettingsRowTextRenderer {
@@ -114,7 +114,7 @@ final class SettingsRowTextRenderer {
 			UiRenderUtil.fillRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x7621262D);
 			UiRenderUtil.outlineRounded(guiGraphics, resultCardX, cardY, resultCardX + resultCardW, cardY + cardH, 0x55A8B2C0);
 			guiGraphics.hLine(resultCardX + 3, resultCardX + resultCardW - 4, cardY + 2, 0x1FFFFFFF);
-			ResourceLocation icon = SettingsNavigationModel.sidebarIconForSearchMeta(row.meta);
+			Identifier icon = SettingsNavigationModel.sidebarIconForSearchMeta(row.meta);
 			if (icon != null) {
 				int iconSize = 32;
 				int iconX = x;

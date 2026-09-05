@@ -11,17 +11,17 @@ public final class ChatCompat {
 
 	public static ClickEvent runCommand(String command) {
 		//? if >=1.21.5 {
-		/*return new ClickEvent.RunCommand(command);
-		*///?} else {
-		return new ClickEvent(ClickEvent.Action.RUN_COMMAND, command);
-		//?}
+		return new ClickEvent.RunCommand(command);
+		//?} else {
+		/*return new ClickEvent(ClickEvent.Action.RUN_COMMAND, command);
+		*///?}
 	}
 
 	public static HoverEvent showText(Component text) {
 		//? if >=1.21.5 {
-		/*return new HoverEvent.ShowText(text);
-		*///?} else {
-		return new HoverEvent(HoverEvent.Action.SHOW_TEXT, text);
-		//?}
+		return new HoverEvent.ShowText(text);
+		//?} else {
+		/*return new HoverEvent(HoverEvent.Action.SHOW_TEXT, text);
+		*///?}
 	}
 }

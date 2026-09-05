@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 final class RenderCallbackWidget extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	interface Renderer {
@@ -32,7 +32,7 @@ final class RenderCallbackWidget extends com.wwaypoints.client.compat.CompatAbst
 }
 
 final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
-	private final ResourceLocation icon;
+	private final Identifier icon;
 	private final Runnable onPress;
 	private final boolean danger;
 	private final boolean iconOnly;
@@ -41,15 +41,15 @@ final class PresetActionButton extends com.wwaypoints.client.compat.CompatAbstra
 	private int clipTop = Integer.MIN_VALUE;
 	private int clipBottom = Integer.MAX_VALUE;
 
-	PresetActionButton(int x, int y, int width, int height, Component label, ResourceLocation icon, Runnable onPress, boolean danger) {
+	PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger) {
 		this(x, y, width, height, label, icon, onPress, danger, false);
 	}
 
-	PresetActionButton(int x, int y, int width, int height, Component label, ResourceLocation icon, Runnable onPress, boolean danger, boolean iconOnly) {
+	PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger, boolean iconOnly) {
 		this(x, y, width, height, label, icon, onPress, danger, iconOnly, false);
 	}
 
-	PresetActionButton(int x, int y, int width, int height, Component label, ResourceLocation icon, Runnable onPress, boolean danger, boolean iconOnly, boolean primary) {
+	PresetActionButton(int x, int y, int width, int height, Component label, Identifier icon, Runnable onPress, boolean danger, boolean iconOnly, boolean primary) {
 		super(x, y, width, height, label != null ? label : Component.empty());
 		this.icon = icon;
 		this.onPress = onPress;

@@ -75,11 +75,11 @@ public final class DefaultsTypeScreen extends com.wwaypoints.client.compat.Compa
 		int gap = 6;
 
 		//? if >=1.21.11 {
-		/*CycleButton.Builder<Waypoint.DisplayMode> dmBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH);
-		*///?} else {
-		CycleButton.Builder<Waypoint.DisplayMode> dmBuilder = CycleButton.<Waypoint.DisplayMode>builder(v -> Component.literal(v.name()))
+		CycleButton.Builder<Waypoint.DisplayMode> dmBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH);
+		//?} else {
+		/*CycleButton.Builder<Waypoint.DisplayMode> dmBuilder = CycleButton.<Waypoint.DisplayMode>builder(v -> Component.literal(v.name()))
 			.withInitialValue(d.displayMode != null ? d.displayMode : Waypoint.DisplayMode.BOTH);
-		//?}
+		*///?}
 		dmBuilder.withValues(List.of(Waypoint.DisplayMode.BOTH, Waypoint.DisplayMode.LABEL_ONLY, Waypoint.DisplayMode.BLOCK_ONLY));
 		displayMode = dmBuilder.create(x, y, w, btnH, Component.literal("Display Mode"), (b, v) -> {
 			d.displayMode = v;
@@ -93,11 +93,11 @@ public final class DefaultsTypeScreen extends com.wwaypoints.client.compat.Compa
 		y += btnH + gap;
 
 		//? if >=1.21.11 {
-		/*CycleButton.Builder<Waypoint.LabelType> ltBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.labelType != null ? d.labelType : Waypoint.LabelType.INITIAL);
-		*///?} else {
-		CycleButton.Builder<Waypoint.LabelType> ltBuilder = CycleButton.<Waypoint.LabelType>builder(v -> Component.literal(v.name()))
+		CycleButton.Builder<Waypoint.LabelType> ltBuilder = CycleButton.builder(v -> Component.literal(v.name()), d.labelType != null ? d.labelType : Waypoint.LabelType.INITIAL);
+		//?} else {
+		/*CycleButton.Builder<Waypoint.LabelType> ltBuilder = CycleButton.<Waypoint.LabelType>builder(v -> Component.literal(v.name()))
 			.withInitialValue(d.labelType != null ? d.labelType : Waypoint.LabelType.INITIAL);
-		//?}
+		*///?}
 		ltBuilder.withValues(List.of(Waypoint.LabelType.TEXT, Waypoint.LabelType.ICON, Waypoint.LabelType.INITIAL));
 		labelType = ltBuilder.create(x, y, w, btnH, Component.literal("Label Type"), (b, v) -> {
 			d.labelType = v;

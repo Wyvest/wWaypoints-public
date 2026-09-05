@@ -5,7 +5,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -20,14 +20,14 @@ import java.util.Set;
 
 public final class ModKeybindings {
 	//? if >=1.21.9 {
-	/*private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath("wwaypoints", "wwaypoints"));
-	private static final KeyMapping.Category KEY_CATEGORY_CREATE = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath("wwaypoints", "create_waypoint"));
-	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath("wwaypoints", "extras"));
-	*///?} else {
-	private static final String KEY_CATEGORY = "key.categories.wwaypoints";
+	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "wwaypoints"));
+	private static final KeyMapping.Category KEY_CATEGORY_CREATE = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "create_waypoint"));
+	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
+	//?} else {
+	/*private static final String KEY_CATEGORY = "key.categories.wwaypoints";
 	private static final String KEY_CATEGORY_CREATE = "key.categories.wwaypoints.create_waypoint";
 	private static final String KEY_CATEGORY_EXTRAS = "key.categories.wwaypoints.extras";
-	//?}
+	*///?}
 
 	private KeyMapping createWaypoint;
 	private KeyMapping openWaypointMenu;

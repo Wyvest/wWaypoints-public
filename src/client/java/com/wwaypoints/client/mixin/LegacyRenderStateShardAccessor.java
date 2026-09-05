@@ -1,5 +1,5 @@
 //? if <1.21.5 {
-package com.wwaypoints.client.mixin;
+/*package com.wwaypoints.client.mixin;
 
 import net.minecraft.client.renderer.RenderStateShard;
 import org.spongepowered.asm.mixin.Mixin;
@@ -49,4 +49,4 @@ public interface LegacyRenderStateShardAccessor {
 	@Accessor("DEFAULT_LINE")
 	static RenderStateShard.LineStateShard wwaypoints$defaultLine() { throw new AssertionError(); }
 }
-//?}
+*///?}

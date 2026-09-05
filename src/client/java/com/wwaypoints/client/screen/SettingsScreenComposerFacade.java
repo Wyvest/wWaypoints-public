@@ -47,7 +47,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -572,7 +572,7 @@ abstract class SettingsScreenComposerFacade extends com.wwaypoints.client.compat
       return SettingsComposerSelectionModel.index(kind);
    }
 
-   ResourceLocation composerLayerIcon(String kind) {
+   Identifier composerLayerIcon(String kind) {
       return switch (kind) {
          case "icon" -> SettingsScreen.LAYER_PINPOINT_ICON;
          case "text" -> SettingsScreen.LAYER_TEXT_ICON;

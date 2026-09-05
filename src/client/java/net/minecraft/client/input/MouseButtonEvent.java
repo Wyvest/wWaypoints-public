@@ -1,5 +1,5 @@
 //? if <1.21.9 && fabric {
-package net.minecraft.client.input;
+/*package net.minecraft.client.input;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -9,4 +9,4 @@ public record MouseButtonEvent(double x, double y, InputConstants.Key buttonInfo
 		return buttonInfo != null ? buttonInfo.getValue() : -1;
 	}
 }
-//?}
+*///?}

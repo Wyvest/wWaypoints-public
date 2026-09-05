@@ -14,7 +14,7 @@ import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Camera;
 //? if >=1.21
-//import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
@@ -125,12 +125,13 @@ public final class WaypointOverlayLabelRenderer {
 	public static void render(
 		GuiGraphics guiGraphics,
 		//? if >=1.21
-		//DeltaTracker tickDelta,
+		DeltaTracker tickDelta,
 		//? if <1.21
-		float tickDelta,
+		//float tickDelta,
 		WaypointManager waypointManager,
 		ModConfig cfg
 	) {
+		if (!com.wwaypoints.client.ServerFeaturePolicy.allowsMod()) return;
 		if (guiGraphics == null || waypointManager == null || cfg == null) {
 			return;
 		}
@@ -169,9 +170,9 @@ public final class WaypointOverlayLabelRenderer {
 
 	private static RenderFrame createRenderFrame(
 		//? if >=1.21
-		//DeltaTracker tickDelta,
+		DeltaTracker tickDelta,
 		//? if <1.21
-		float tickDelta,
+		//float tickDelta,
 		ModConfig cfg
 	) {
 		Minecraft mc = Minecraft.getInstance();
@@ -199,17 +200,17 @@ public final class WaypointOverlayLabelRenderer {
 
 		Camera cam = mc.gameRenderer.getMainCamera();
 		//? if >=1.21.6 {
-		/*Vec3 camPos = cam.position();
-		*///?} else
-		Vec3 camPos = cam.getPosition();
-		float camYaw = cam.getYRot();
-		float camPitch = cam.getXRot();
+		Vec3 camPos = cam.position();
+		//?} else
+		//Vec3 camPos = cam.getPosition();
+		float camYaw = cam.yRot();
+		float camPitch = cam.xRot();
 
 		//? if >=1.21 {
-		/*float partialTick = tickDelta != null ? tickDelta.getGameTimeDeltaPartialTick(true) : 0.0f;
-		*///?} else {
-		float partialTick = tickDelta;
-		//?}
+		float partialTick = tickDelta != null ? tickDelta.getGameTimeDeltaPartialTick(true) : 0.0f;
+		//?} else {
+		/*float partialTick = tickDelta;
+		*///?}
 		//? if >=26.1 {
 		/*float rawFovDeg = cam.getFov();
 		*///?} else

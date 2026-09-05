@@ -8,7 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 // MouseButtonEvent - used fully qualified
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
@@ -17,7 +17,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 @Environment(EnvType.CLIENT)
 public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
    private final Runnable onPress;
-   private final Supplier<ResourceLocation> textureSupplier;
+   private final Supplier<Identifier> textureSupplier;
    private final int textureSize;
    private final int iconPadding;
    private IntSupplier iconTintSupplier;
@@ -29,7 +29,7 @@ public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAb
    private int clipBottom = Integer.MAX_VALUE;
 
    public UiTextureButton(
-      int x, int y, int w, int h, Component accessibleLabel, Supplier<ResourceLocation> textureSupplier, int textureSize, int iconPadding, Runnable onPress
+      int x, int y, int w, int h, Component accessibleLabel, Supplier<Identifier> textureSupplier, int textureSize, int iconPadding, Runnable onPress
    ) {
       super(x, y, w, h, (Component)(accessibleLabel != null ? accessibleLabel : Component.empty()));
       this.onPress = onPress;
@@ -141,7 +141,7 @@ public final class UiTextureButton extends com.wwaypoints.client.compat.CompatAb
          g.vLine(x + 1, y + 1, y + h - 2, 603979776);
       }
 
-      ResourceLocation tex = this.textureSupplier != null ? this.textureSupplier.get() : null;
+      Identifier tex = this.textureSupplier != null ? this.textureSupplier.get() : null;
       if (tex != null) {
          int drawSize = this.textureSize;
          Minecraft mc = Minecraft.getInstance();

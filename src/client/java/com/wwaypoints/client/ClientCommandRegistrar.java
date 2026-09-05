@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import com.wwaypoints.protocol.WaypointsFeature;
 
 public final class ClientCommandRegistrar {
 	@FunctionalInterface
@@ -42,9 +43,11 @@ public final class ClientCommandRegistrar {
 		AutoPickTestCreator autoPickTestCreator
 	) {
 		CommandDispatcher<SharedSuggestionProvider> commands = (CommandDispatcher) dispatcher;
-			var addRoot = literal(ChatWaypointIntegration.ADD_COMMAND);
+			var addRoot = literal(ChatWaypointIntegration.ADD_COMMAND)
+				.requires(source -> ServerFeaturePolicy.allows(WaypointsFeature.CHAT_COORDINATE_CAPTURE));
 
 			addRoot = addRoot.then(literal("autopick")
+				.requires(source -> ServerFeaturePolicy.allows(WaypointsFeature.HOPLITE_HELPERS))
 				.executes(ctx -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {
@@ -88,6 +91,7 @@ public final class ClientCommandRegistrar {
 			commands.register(literal("add_add").redirect(addNode));
 
 			commands.register(literal("coords")
+				.requires(source -> ServerFeaturePolicy.allowsMod())
 				.executes(ctx -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {
@@ -104,7 +108,7 @@ public final class ClientCommandRegistrar {
 							java.util.ArrayList<String> names = new java.util.ArrayList<>();
 							for (var info : mc.getConnection().getOnlinePlayers()) {
 								if (info == null || info.getProfile() == null) continue;
-								String name = info.getProfile().getName();
+								String name = info.getProfile().name();
 								if (name != null && !name.isBlank()) {
 									names.add(name);
 								}

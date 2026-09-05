@@ -1,21 +1,21 @@
 package com.wwaypoints.render;
 
 //? if >=1.21.7 {
-/*import com.wwaypoints.client.WaypointIconAlphaRegistry;
+import com.wwaypoints.client.WaypointIconAlphaRegistry;
 //? if <26
 import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
-*///?}
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 //? if >=1.21.7 {
-/*import net.minecraft.client.gui.render.state.GuiItemRenderState;
+import net.minecraft.client.gui.render.state.GuiItemRenderState;
 import net.minecraft.client.gui.render.state.GuiRenderState;
-*///?}
+//?}
 //? if >=1.21.7
-//import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -29,17 +29,17 @@ final class WaypointLabelGraphics {
 	static void renderItemWithAlpha(GuiGraphics graphics, Minecraft minecraft, ItemStack item, int x, int y, int alpha) {
 		if (graphics == null || item == null || item.isEmpty()) return;
 		//? if <1.21.7 {
-		graphics.renderItem(item, x, y);
+		/*graphics.renderItem(item, x, y);
 		return;
-		//?} else {
-		/*alpha = Mth.clamp(alpha, 0, 255);
+		*///?} else {
+		alpha = Mth.clamp(alpha, 0, 255);
 		if (minecraft == null || minecraft.level == null || minecraft.player == null) {
 			graphics.renderItem(item, x, y);
 			return;
 		}
 		//? if >=26.1 {
-		/^GuiRenderState renderState = graphics.guiRenderState();
-		^///?} else {
+		/*GuiRenderState renderState = graphics.guiRenderState();
+		*///?} else {
 		GuiRenderState renderState = ((GuiGraphicsAccessor) (Object) graphics).wwaypoints$getGuiRenderState();
 		//?}
 		if (renderState == null) {
@@ -60,7 +60,7 @@ final class WaypointLabelGraphics {
 		//renderState.addItem(new GuiItemRenderState(new Matrix3x2f(graphics.pose()), itemState, x, y, null));
 		//? if <26.1
 		renderState.submitItem(new GuiItemRenderState("wwaypoints_icon:" + itemKey, new Matrix3x2f(graphics.pose()), itemState, x, y, null));
-		*///?}
+		//?}
 	}
 
 	static void drawString(
@@ -72,7 +72,7 @@ final class WaypointLabelGraphics {
 	}
 
 	static void blitNearest(
-		GuiGraphics graphics, Minecraft minecraft, ResourceLocation texture, int x, int y,
+		GuiGraphics graphics, Minecraft minecraft, Identifier texture, int x, int y,
 		int width, int height, int argb
 	) {
 		if (graphics == null || texture == null) return;

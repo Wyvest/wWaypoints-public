@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 import java.util.function.IntFunction;
@@ -54,7 +54,7 @@ final class WaypointListColorPickerRenderer {
 	static void renderExpandedOverlay(
 		GuiGraphics guiGraphics,
 		EditBox colorHexField,
-		ResourceLocation resetIcon,
+		Identifier resetIcon,
 		int x,
 		int y,
 		int square,
@@ -114,7 +114,7 @@ final class WaypointListColorPickerRenderer {
 		}
 	}
 
-	static void renderResetButton(GuiGraphics guiGraphics, ResourceLocation icon, int x, int y, int size, boolean canReset, boolean hovered) {
+	static void renderResetButton(GuiGraphics guiGraphics, Identifier icon, int x, int y, int size, boolean canReset, boolean hovered) {
 		int bg = canReset ? (hovered ? 0x70402020 : 0x60382020) : UiTheme.CONTROL_BG_DISABLED;
 		int border = canReset ? 0x70FF6B6B : 0x40555555;
 		int tint = canReset ? 0xFFFFD8D8 : UiTheme.TEXT_SUBTLE;

@@ -28,37 +28,37 @@ public abstract class CompatAbstractWidget extends AbstractWidget {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		//? if >=1.21.9 {
-		/*return super.mouseClicked(event, doubleClick);
-		*///?} else
-		return super.mouseClicked(event.x(), event.y(), event.button());
+		return super.mouseClicked(event, doubleClick);
+		//?} else
+		//return super.mouseClicked(event.x(), event.y(), event.button());
 	}
 
 	public boolean mouseReleased(MouseButtonEvent event) {
 		if (event == null) return false;
 		//? if >=1.21.9 {
-		/*return super.mouseReleased(event);
-		*///?} else
-		return super.mouseReleased(event.x(), event.y(), event.button());
+		return super.mouseReleased(event);
+		//?} else
+		//return super.mouseReleased(event.x(), event.y(), event.button());
 	}
 
 	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
 		if (event == null) return false;
 		//? if >=1.21.9 {
-		/*return super.mouseDragged(event, dragX, dragY);
-		*///?} else
-		return super.mouseDragged(event.x(), event.y(), event.button(), dragX, dragY);
+		return super.mouseDragged(event, dragX, dragY);
+		//?} else
+		//return super.mouseDragged(event.x(), event.y(), event.button(), dragX, dragY);
 	}
 
 	public boolean keyPressed(KeyEvent event) {
 		if (event == null) return false;
 		//? if >=1.21.9 {
-		/*return super.keyPressed(event);
-		*///?} else
-		return super.keyPressed(event.key(), event.scancode(), event.modifiers());
+		return super.keyPressed(event);
+		//?} else
+		//return super.keyPressed(event.key(), event.scancode(), event.modifiers());
 	}
 
 	//? if <1.21.9 {
-	@Override
+	/*@Override
 	public boolean mouseClicked(double x, double y, int button) {
 		return mouseClicked(mouseEvent(x, y, button), false);
 	}
@@ -81,5 +81,5 @@ public abstract class CompatAbstractWidget extends AbstractWidget {
 	private static MouseButtonEvent mouseEvent(double x, double y, int button) {
 		return new MouseButtonEvent(x, y, InputConstants.Type.MOUSE.getOrCreate(button));
 	}
-	//?}
+	*///?}
 }

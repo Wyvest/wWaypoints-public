@@ -8,15 +8,15 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 final class ComposerResetButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
-	static final ResourceLocation RESET_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/reset.png");
+	static final Identifier RESET_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/reset.png");
 
 	private final Runnable onPress;
 	private final boolean orange;
-	private final ResourceLocation icon;
+	private final Identifier icon;
 	private final int iconTextureSize;
 	private boolean pressedVisual;
 
@@ -28,11 +28,11 @@ final class ComposerResetButton extends com.wwaypoints.client.compat.CompatAbstr
 		this(x, y, width, height, message, onPress, orange, RESET_ICON, 10);
 	}
 
-	ComposerResetButton(int x, int y, int width, int height, Component message, Runnable onPress, boolean orange, ResourceLocation icon) {
+	ComposerResetButton(int x, int y, int width, int height, Component message, Runnable onPress, boolean orange, Identifier icon) {
 		this(x, y, width, height, message, onPress, orange, icon, 16);
 	}
 
-	ComposerResetButton(int x, int y, int width, int height, Component message, Runnable onPress, boolean orange, ResourceLocation icon, int iconTextureSize) {
+	ComposerResetButton(int x, int y, int width, int height, Component message, Runnable onPress, boolean orange, Identifier icon, int iconTextureSize) {
 		super(x, y, width, height, message != null ? message : Component.empty());
 		this.onPress = onPress;
 		this.orange = orange;

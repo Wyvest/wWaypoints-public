@@ -2,7 +2,7 @@ package com.wwaypoints.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.glfw.GLFW;
 
@@ -13,11 +13,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class KeyInputServiceTest {
 	//? if >=1.21.9 {
-	/*private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-		ResourceLocation.fromNamespaceAndPath("wwaypoints", "key_input_service_test")
+	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
+		Identifier.fromNamespaceAndPath("wwaypoints", "key_input_service_test")
 	);
-	*///?} else
-	private static final String CATEGORY = "key.categories.wwaypoints.test";
+	//?} else
+	//private static final String CATEGORY = "key.categories.wwaypoints.test";
 
 	@Test
 	void applyingConflictingKeyPreservesExistingMapping() {

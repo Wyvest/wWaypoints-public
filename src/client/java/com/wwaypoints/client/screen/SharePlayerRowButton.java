@@ -2,7 +2,10 @@ package com.wwaypoints.client.screen;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.1 || fabric
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
+//? if >=26.1 && (neoforge || forge)
+//import com.wwaypoints.client.compat.PlayerFaceRenderer26;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -74,9 +77,14 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 			PlayerInfo info = minecraft.getConnection() != null ? minecraft.getConnection().getPlayerInfo(username) : null;
 			//? if >=1.20.2 {
 			PlayerSkin skin = info != null ? info.getSkin() : DefaultPlayerSkin.get(fallbackUuid);
+			//? if <26.1
 			PlayerFaceRenderer.draw(graphics, skin, x, y, FACE_SIZE);
+			//? if >=26.1 && fabric
+			//PlayerFaceRenderer.draw(graphics, skin, x, y, FACE_SIZE, 0xFFFFFFFF);
+			//? if >=26.1 && (neoforge || forge)
+			//PlayerFaceRenderer26.draw(graphics, skin, x, y, FACE_SIZE, 0xFFFFFFFF);
 			//?} else {
-			/*net.minecraft.resources.ResourceLocation skin = info != null
+			/*net.minecraft.resources.Identifier skin = info != null
 				? info.getSkinLocation()
 				: minecraft.getSkinManager().getInsecureSkinLocation(new com.mojang.authlib.GameProfile(fallbackUuid, username));
 			PlayerFaceRenderer.draw(graphics, skin, x, y, FACE_SIZE);

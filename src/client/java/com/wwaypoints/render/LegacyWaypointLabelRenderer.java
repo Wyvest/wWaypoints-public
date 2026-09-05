@@ -116,7 +116,7 @@ final class LegacyWaypointLabelRenderer {
 		String mainText = null;
 		String mainLetter = null;
 		ItemStack mainItem = null;
-		net.minecraft.resources.ResourceLocation mainTex = null;
+		net.minecraft.resources.Identifier mainTex = null;
 		int contentW;
 		int contentH;
 		float activeTextNormalization = TextInkMetrics.normalizeToHeight(UNIFIED_REF_PX, TextInkMetrics.referenceLineHeight(font));

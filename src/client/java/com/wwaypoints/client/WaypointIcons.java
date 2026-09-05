@@ -4,7 +4,7 @@ import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +20,7 @@ public final class WaypointIcons {
 
 	public static final String AUTOPICK_ICON_ID = "wwaypoints:autopick";
 	public static final String DEFAULT_BLOCK_ICON_ID = "wwaypoints:default_block";
-	public static final ResourceLocation AUTOPICK_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/autopick.png");
+	public static final Identifier AUTOPICK_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/autopick.png");
 	private static final String[] DEFAULT_BLOCK_PREVIEW_IDS = {
 		"minecraft:grass_block",
 		"minecraft:stone",
@@ -75,14 +75,14 @@ public final class WaypointIcons {
 			// Fallback for render paths that only support ItemStack icons.
 			return Items.WOODEN_PICKAXE;
 		}
-		ResourceLocation id = ResourceLocation.tryParse(iconId);
+		Identifier id = Identifier.tryParse(iconId);
 		if (id == null) {
 			return Items.GRASS_BLOCK;
 		}
 		//? if >=1.21.2
-		//Item item = BuiltInRegistries.ITEM.getValue(id);
+		Item item = BuiltInRegistries.ITEM.getValue(id);
 		//? if <1.21.2
-		Item item = BuiltInRegistries.ITEM.get(id);
+		//Item item = BuiltInRegistries.ITEM.get(id);
 		return item != null && item != Items.AIR ? item : Items.GRASS_BLOCK;
 	}
 
@@ -93,14 +93,14 @@ public final class WaypointIcons {
 		if (AUTOPICK_ICON_ID.equals(iconId)) {
 			return Items.WOODEN_PICKAXE;
 		}
-		ResourceLocation id = ResourceLocation.tryParse(iconId);
+		Identifier id = Identifier.tryParse(iconId);
 		if (id == null) {
 			return resolveItemStrict(fallbackIconId);
 		}
 		//? if >=1.21.2
-		//Item item = BuiltInRegistries.ITEM.getValue(id);
+		Item item = BuiltInRegistries.ITEM.getValue(id);
 		//? if <1.21.2
-		Item item = BuiltInRegistries.ITEM.get(id);
+		//Item item = BuiltInRegistries.ITEM.get(id);
 		return item != null && item != Items.AIR ? item : resolveItemStrict(fallbackIconId);
 	}
 
@@ -144,7 +144,7 @@ public final class WaypointIcons {
 		return AUTOPICK_ICON_ID.equals(iconId);
 	}
 
-	public static ResourceLocation texture(String iconId) {
+	public static Identifier texture(String iconId) {
 		if (AUTOPICK_ICON_ID.equals(iconId)) {
 			return AUTOPICK_ICON_TEX;
 		}
@@ -167,7 +167,7 @@ public final class WaypointIcons {
 		if (alpha <= 0) {
 			return;
 		}
-		ResourceLocation tex = texture(iconId);
+		Identifier tex = texture(iconId);
 		if (tex != null) {
 			if (AUTOPICK_ICON_TEX.equals(tex)) {
 				if (autopickIconPresent == null) {
@@ -201,7 +201,7 @@ public final class WaypointIcons {
 		guiGraphics.renderItem(stack, x, y);
 	}
 
-	private static void blitNearest(GuiGraphics g, ResourceLocation tex, int x, int y, int w, int h, int argb) {
+	private static void blitNearest(GuiGraphics g, Identifier tex, int x, int y, int w, int h, int argb) {
 		if (g == null || tex == null) {
 			return;
 		}

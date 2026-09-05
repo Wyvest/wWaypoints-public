@@ -1,7 +1,7 @@
 package com.wwaypoints.render;
 
 import com.mojang.blaze3d.font.GlyphProvider;
-import com.mojang.blaze3d.font.GlyphInfo;
+import com.mojang.blaze3d.font.UnbakedGlyph;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.wwaypoints.client.mixin.BitmapProviderGlyphAccessor;
 import com.wwaypoints.client.mixin.FontManagerAccessor;
@@ -83,7 +83,7 @@ final class TextInkMetrics {
 
 		for (int offset = 0; offset < text.length();) {
 			int codepoint = text.codePointAt(offset);
-			GlyphInfo glyph = selectedGlyph(providers, codepoint);
+			UnbakedGlyph glyph = selectedGlyph(providers, codepoint);
 			if (glyph == null) {
 				return null;
 			}
@@ -101,7 +101,7 @@ final class TextInkMetrics {
 			} else if (!(glyph instanceof EmptyGlyph)) {
 				return null;
 			}
-			penX += glyph.getAdvance();
+			penX += glyph.info().getAdvance();
 			offset += Character.charCount(codepoint);
 		}
 
@@ -117,7 +117,7 @@ final class TextInkMetrics {
 
 	private static TextInkBounds measurePreparedTextBounds(Font font, String text, boolean includeShadow) {
 		//? if >=1.21.6 {
-		/*ScreenRectangle rawBounds;
+		ScreenRectangle rawBounds;
 		try {
 			Font.PreparedText prepared = font.prepareText(text, 0.0F, 0.0F, 0xFFFFFFFF, false, 0);
 			rawBounds = prepared != null ? prepared.bounds() : null;
@@ -130,8 +130,8 @@ final class TextInkMetrics {
 		int right = rawBounds.right() + (includeShadow ? 1 : 0);
 		int bottom = rawBounds.bottom() + (includeShadow ? 1 : 0);
 		return new TextInkBounds(rawBounds.left(), rawBounds.top(), right, bottom);
-		*///?} else
-		return fallbackTextInkBounds(font.width(text), font.lineHeight, includeShadow);
+		//?} else
+		//return fallbackTextInkBounds(font.width(text), font.lineHeight, includeShadow);
 	}
 
 	private static BitmapInkBounds bitmapInkBounds(BitmapProviderGlyphAccessor glyph) {
@@ -181,10 +181,10 @@ final class TextInkMetrics {
 		//?}
 	}
 
-	private static GlyphInfo selectedGlyph(List<GlyphProvider> providers, int codepoint) {
+	private static UnbakedGlyph selectedGlyph(List<GlyphProvider> providers, int codepoint) {
 		for (GlyphProvider provider : providers) {
 			try {
-				GlyphInfo glyph = provider.getGlyph(codepoint);
+				UnbakedGlyph glyph = provider.getGlyph(codepoint);
 				if (glyph != null) {
 					return glyph;
 				}

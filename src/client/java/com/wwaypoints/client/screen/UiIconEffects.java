@@ -3,7 +3,7 @@ package com.wwaypoints.client.screen;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** Shared animated effects layered over existing UI texture masks. */
 final class UiIconEffects {
@@ -12,7 +12,7 @@ final class UiIconEffects {
 
 	static void renderEnchantmentGlint(
 		GuiGraphics graphics,
-		ResourceLocation texture,
+		Identifier texture,
 		int x,
 		int y,
 		int width,
@@ -25,7 +25,7 @@ final class UiIconEffects {
 
 	static void renderEnchantmentGlint(
 		GuiGraphics graphics,
-		ResourceLocation texture,
+		Identifier texture,
 		int x,
 		int y,
 		int width,

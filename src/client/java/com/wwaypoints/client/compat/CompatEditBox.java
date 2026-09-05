@@ -29,14 +29,14 @@ public class CompatEditBox extends EditBox {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
 		//? if >=1.21.9 {
-		/*return super.mouseClicked(event, doubleClick);
-		*///?} else
-		return super.mouseClicked(event.x(), event.y(), event.button());
+		return super.mouseClicked(event, doubleClick);
+		//?} else
+		//return super.mouseClicked(event.x(), event.y(), event.button());
 	}
 
 	//? if <1.21.9 {
-	@Override public boolean mouseClicked(double x, double y, int button) {
+	/*@Override public boolean mouseClicked(double x, double y, int button) {
 		return mouseClicked(new MouseButtonEvent(x, y, com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(button)), false);
 	}
-	//?}
+	*///?}
 }

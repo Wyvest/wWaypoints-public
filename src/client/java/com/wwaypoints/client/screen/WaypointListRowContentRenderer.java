@@ -8,7 +8,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 final class WaypointListRowContentRenderer {
 	private WaypointListRowContentRenderer() {
@@ -34,12 +34,12 @@ final class WaypointListRowContentRenderer {
 		boolean isDropTarget,
 		boolean showDropIntoIntentOnly,
 		int folderIconTextGap,
-		BiFunction<String, Boolean, ResourceLocation> folderIconTexture,
+		BiFunction<String, Boolean, Identifier> folderIconTexture,
 		Function<Waypoint, IconElement.Source> rowIconSource,
 		Function<Waypoint, String> rowBlockIconId,
 		Function<Waypoint, String> rowCustomIconFile,
 		ModConfig cfg,
-		ResourceLocation lockIconTexture
+		Identifier lockIconTexture
 	) {
 		int indentPixels = entry.indent * 14;
 		int textX = rowLeft + listInnerPadding + indentPixels;

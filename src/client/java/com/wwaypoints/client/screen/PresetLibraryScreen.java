@@ -40,14 +40,14 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 	public void initEmbedded(int x, int y, int w, int h, int modalX, int modalY, int modalW, int modalH) {
 		//? if <1.21.4 {
 
-		Minecraft client = Minecraft.getInstance();
+		/*Minecraft client = Minecraft.getInstance();
 		if (this.minecraft == null) {
 			this.minecraft = client;
 		}
 		if (this.font == null) {
 			this.font = client.font;
 		}
-		//?}
+		*///?}
 		this.embeddedX = x;
 		this.embeddedY = y;
 		this.embeddedW = Math.max(320, w);

@@ -30,7 +30,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
@@ -62,15 +62,15 @@ public class WaypointListScreen extends WaypointListScreenState {
 	static final int FOLDER_FOLD_BUTTON_W = 16;
 	static final int FOLDER_ICON_TEXT_GAP = 5;
 	static final long SCALE_ANIM_DURATION_MS = 240L;
-	static final ResourceLocation LOCK_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/lock.png");
-	static final ResourceLocation COLLAPSE_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/collapse.png");
-	static final ResourceLocation EYEDROPPER_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eyedropper.png");
-	static final ResourceLocation RESET_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/reset.png");
-	static final ResourceLocation OPEN_MENU_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/open_menu.png");
-	static final ResourceLocation LABEL_STYLIST_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_label_stylist.png");
-	static final ResourceLocation FOLDER_OPEN_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_open.png");
-	private static final ResourceLocation FOLDER_HALF_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_half.png");
-	private static final ResourceLocation FOLDER_CLOSED_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_closed.png");
+	static final Identifier LOCK_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/lock.png");
+	static final Identifier COLLAPSE_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/collapse.png");
+	static final Identifier EYEDROPPER_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eyedropper.png");
+	static final Identifier RESET_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/reset.png");
+	static final Identifier OPEN_MENU_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/open_menu.png");
+	static final Identifier LABEL_STYLIST_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_label_stylist.png");
+	static final Identifier FOLDER_OPEN_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_open.png");
+	private static final Identifier FOLDER_HALF_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_half.png");
+	private static final Identifier FOLDER_CLOSED_ICON_TEX = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_closed.png");
 	static final boolean DEBUG_FOLDER_TOP_DROP = false;
 	static final boolean DEBUG_DROP_TARGET = false;
 	public WaypointListScreen() {
@@ -833,7 +833,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 		return WaypointListViewportModel.rectFullyInsideListViewport(x, y, w, h, listLeft, listTop, listWidth, listHeight);
 	}
 
-	ResourceLocation folderIconTexture(String folderId, boolean folded) {
+	Identifier folderIconTexture(String folderId, boolean folded) {
 		return WaypointListFoldAnimationModel.folderIconTexture(
 			folderId,
 			folded,
@@ -844,7 +844,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 		);
 	}
 
-	ResourceLocation folderToggleIconTexture() {
+	Identifier folderToggleIconTexture() {
 		return WaypointListFoldAnimationModel.folderToggleIconTexture(
 			folderToggleAnimTargetOpen,
 			folderToggleAnimFolderIds,

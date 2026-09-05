@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -18,7 +18,7 @@ final class FolderKeybindRowWidget extends com.wwaypoints.client.compat.CompatAb
 	private static final int ICON_TEXT_GAP = 7;
 	private static final int VALUE_RIGHT_PADDING = 12;
 	private static final int VALUE_MIN_WIDTH = 78;
-	private static final ResourceLocation KEYBOARD_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_controls.png");
+	private static final Identifier KEYBOARD_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_controls.png");
 
 	private final Supplier<String> keybindSupplier;
 	private final BooleanSupplier captureActive;

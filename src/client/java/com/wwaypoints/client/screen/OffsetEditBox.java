@@ -7,7 +7,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 final class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox {
@@ -17,7 +17,7 @@ final class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox {
 	private boolean clearButton;
 	private int chromePadLeft = 4;
 	private int chromePadRight = 4;
-	private ResourceLocation leadingIcon;
+	private Identifier leadingIcon;
 	private int leadingIconSize = 16;
 
 	OffsetEditBox(Font font, int x, int y, int width, int height, Component message, int textYOffset) {
@@ -47,7 +47,7 @@ final class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox {
 		return this;
 	}
 
-	OffsetEditBox withLeadingIcon(ResourceLocation icon, int size) {
+	OffsetEditBox withLeadingIcon(Identifier icon, int size) {
 		this.leadingIcon = icon;
 		this.leadingIconSize = Math.max(8, size);
 		return this;

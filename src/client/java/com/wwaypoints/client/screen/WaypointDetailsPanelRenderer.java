@@ -6,7 +6,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 final class WaypointDetailsPanelRenderer {
 	private WaypointDetailsPanelRenderer() {
@@ -156,7 +156,7 @@ final class WaypointDetailsPanelRenderer {
 		boolean rootScope,
 		boolean folderScopeWithGroups,
 		boolean folderToggleOpen,
-		ResourceLocation icon
+		Identifier icon
 	) {
 		if (guiGraphics == null || folderToggleButton == null || !folderToggleButton.visible) {
 			return;
@@ -188,7 +188,7 @@ final class WaypointDetailsPanelRenderer {
 		int detailsScrollWidth,
 		int mouseX,
 		int mouseY,
-		ResourceLocation icon
+		Identifier icon
 	) {
 		if (guiGraphics == null || groupCollapseDistanceSlider == null || !groupCollapseDistanceSlider.visible) {
 			return;
@@ -223,7 +223,7 @@ final class WaypointDetailsPanelRenderer {
 		}
 	}
 
-	static void renderEyedropperButtonIcon(GuiGraphics guiGraphics, AbstractWidget colorEyedropperButton, ResourceLocation icon) {
+	static void renderEyedropperButtonIcon(GuiGraphics guiGraphics, AbstractWidget colorEyedropperButton, Identifier icon) {
 		if (guiGraphics == null || colorEyedropperButton == null || !colorEyedropperButton.visible) {
 			return;
 		}
@@ -234,12 +234,12 @@ final class WaypointDetailsPanelRenderer {
 	}
 
 	static void renderEyeToggleIcon(GuiGraphics guiGraphics, int x, int y, int size, boolean active, boolean open) {
-		ResourceLocation icon = open ? PresetLibraryScreen.EYE_ICON : PresetLibraryScreen.EYE_CLOSED_ICON;
+		Identifier icon = open ? PresetLibraryScreen.EYE_ICON : PresetLibraryScreen.EYE_CLOSED_ICON;
 		int color = active ? 0xFF9AA0A8 : 0xFF6C727A;
 		WaypointListRenderUtil.blitTintedScaledIcon(guiGraphics, icon, x, y, size, size, 16, color);
 	}
 
-	static void renderOpenLabelEditorIcon(GuiGraphics guiGraphics, Font font, AbstractWidget labelCustomizeButton, ResourceLocation icon, boolean largeLayout) {
+	static void renderOpenLabelEditorIcon(GuiGraphics guiGraphics, Font font, AbstractWidget labelCustomizeButton, Identifier icon, boolean largeLayout) {
 		if (guiGraphics == null || labelCustomizeButton == null || !labelCustomizeButton.visible) {
 			return;
 		}
@@ -256,11 +256,11 @@ final class WaypointDetailsPanelRenderer {
 		guiGraphics.drawString(font, Component.literal(label), x + size + gap, textY, color, false);
 	}
 
-	static void renderClumpToggleIcon(GuiGraphics guiGraphics, ResourceLocation icon, int x, int y, int size, boolean active) {
+	static void renderClumpToggleIcon(GuiGraphics guiGraphics, Identifier icon, int x, int y, int size, boolean active) {
 		WaypointListRenderUtil.blitTintedScaledIcon(guiGraphics, icon, x, y, size, size, 32, active ? 0xFF9AA0A8 : 0xFF6C727A);
 	}
 
-	static void renderLockToggleIcon(GuiGraphics guiGraphics, ResourceLocation icon, int x, int y, int size, boolean active) {
+	static void renderLockToggleIcon(GuiGraphics guiGraphics, Identifier icon, int x, int y, int size, boolean active) {
 		WaypointListRenderUtil.renderLockIcon(guiGraphics, icon, x, y, size, size, active ? 0xFF9AA0A8 : 0xFF6C727A, 1.0f);
 	}
 }

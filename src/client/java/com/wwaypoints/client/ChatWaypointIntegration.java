@@ -1,5 +1,7 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.protocol.WaypointsFeature;
+
 //? if fabric {
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 //?}
@@ -42,6 +44,7 @@ public final class ChatWaypointIntegration {
 		String raw = message != null ? message.trim() : "";
 		if (raw.startsWith("/")) raw = raw.substring(1);
 		if (!raw.startsWith(ADD_COMMAND)) return false;
+		if (!ServerFeaturePolicy.allows(WaypointsFeature.CHAT_COORDINATE_CAPTURE)) return false;
 		ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(raw.substring(ADD_COMMAND.length()).trim());
 		if (coords == null || coordinateOpener == null) return false;
 		coordinateOpener.open(coords.x(), coords.y(), coords.z(), coords.y() == null);
@@ -60,7 +63,8 @@ public final class ChatWaypointIntegration {
 		}
 		String plain = message.getString().trim();
 		ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(plain);
-		boolean autoSupply = config != null && config.hopliteEnabled && config.hopliteAutoSupplyDropWaypoints;
+		boolean autoSupply = ServerFeaturePolicy.allows(WaypointsFeature.HOPLITE_HELPERS)
+			&& config != null && config.hopliteEnabled && config.hopliteAutoSupplyDropWaypoints;
 		if (autoSupply && coords != null && !plain.isBlank() && plain.toLowerCase(java.util.Locale.ROOT).contains("supply drop")) {
 			supplyDropCreator.create(coords.x(), coords.z());
 		}
@@ -68,6 +72,7 @@ public final class ChatWaypointIntegration {
 	}
 
 	public static Component withClickableCoords(Component message) {
+		if (!ServerFeaturePolicy.allows(WaypointsFeature.CHAT_COORDINATE_CAPTURE)) return message;
 		return ChatCoordinateService.withClickableCoordinates(message, ADD_COMMAND);
 	}
 }

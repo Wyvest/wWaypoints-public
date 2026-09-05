@@ -1,7 +1,7 @@
 package com.wwaypoints.client;
 
 //? if >=1.21.6 {
-/*import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -11,29 +11,29 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-*///?}
+//?}
 //? if >=1.21.11 {
-/*import com.wwaypoints.client.mixin.RenderTypeInvoker;
-*///?}
-//? if >=1.21.6 {
-/*import net.minecraft.client.Minecraft;
-//? if <26.2
-import net.minecraft.client.renderer.MultiBufferSource;
-*///?}
-//? if >=1.21.11 {
-/*import net.minecraft.client.renderer.rendertype.LayeringTransform;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
-import net.minecraft.client.renderer.RenderType;
-*///?} else {
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
+import com.wwaypoints.client.mixin.RenderTypeInvoker;
 //?}
 //? if >=1.21.6 {
-/*import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.Minecraft;
+//? if <26.2
+import net.minecraft.client.renderer.MultiBufferSource;
+//?}
+//? if >=1.21.11 {
+import net.minecraft.client.renderer.rendertype.LayeringTransform;
+import net.minecraft.client.renderer.rendertype.OutputTarget;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+//?} else {
+/*import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.rendertype.RenderType;
+*///?}
+//? if >=1.21.6 {
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
-*///?}
+//?}
 
 /**
  * Renders waypoint fill after Iris has finished the world image, while Minecraft's main target
@@ -42,7 +42,7 @@ import org.joml.Matrix4fStack;
  */
 final class WaypointPostCompositeFillRenderer {
 	//? if >=1.21.6 {
-	/*private static final ByteBufferBuilder IMMEDIATE_BUILDER = new ByteBufferBuilder(256 * 1024);
+	private static final ByteBufferBuilder IMMEDIATE_BUILDER = new ByteBufferBuilder(256 * 1024);
 	private static volatile RenderType renderType;
 	private static volatile RenderType doubleSidedRenderType;
 	private static volatile Matrix4f capturedModelView;
@@ -58,8 +58,8 @@ final class WaypointPostCompositeFillRenderer {
 
 	static boolean captureFrame() {
 		//? if >=26.2 {
-		/^return false;
-		^///?} else {
+		/*return false;
+		*///?} else {
 		capturedFrameReady = false;
 		if (!isIrisShaderPackInUse()) {
 			return false;
@@ -144,14 +144,14 @@ final class WaypointPostCompositeFillRenderer {
 				.build();
 
 			//? if >=1.21.11 {
-			/^RenderSetup setup = RenderSetup.builder(pipeline)
+			RenderSetup setup = RenderSetup.builder(pipeline)
 				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
 				.setOutputTarget(OutputTarget.MAIN_TARGET)
 				.createRenderSetup();
 
 			RenderType created = RenderTypeInvoker.wwaypoints$create("wwaypoints_post_composite_filled" + suffix, setup);
-			^///?} else {
-			RenderType.CompositeState state = RenderType.CompositeState.builder()
+			//?} else {
+			/*RenderType.CompositeState state = RenderType.CompositeState.builder()
 				.setTextureState(RenderStateShard.NO_TEXTURE)
 				.setLightmapState(RenderStateShard.NO_LIGHTMAP)
 				.setOverlayState(RenderStateShard.NO_OVERLAY)
@@ -166,7 +166,7 @@ final class WaypointPostCompositeFillRenderer {
 				pipeline,
 				state
 			);
-			//?}
+			*///?}
 			if (doubleSided) {
 				doubleSidedRenderType = created;
 			} else {
@@ -203,8 +203,8 @@ final class WaypointPostCompositeFillRenderer {
 			return false;
 		}
 	}
-	*///?} else {
-	private WaypointPostCompositeFillRenderer() {
+	//?} else {
+	/*private WaypointPostCompositeFillRenderer() {
 	}
 
 	static boolean captureFrame() {
@@ -217,5 +217,5 @@ final class WaypointPostCompositeFillRenderer {
 	static RenderType renderType(boolean doubleSided) {
 		return WaypointBlockRenderTypes.depthFilled();
 	}
-	//?}
+	*///?}
 }

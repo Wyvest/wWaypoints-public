@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
+import com.wwaypoints.protocol.WaypointsFeature;
 
 /** Handles non-menu waypoint keybind actions and their transient hide-cycle state. */
 public final class WaypointKeybindHandler {
@@ -62,7 +63,9 @@ public final class WaypointKeybindHandler {
 
 	private void handleToggleSneak(Minecraft client) {
 		while (context.keybindings().toggleSneak().consumeClick()) {
-			ToggleSneakService.toggle(client);
+			if (ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)) {
+				ToggleSneakService.toggle(client);
+			}
 		}
 		ToggleSneakService.tickKeybindOverrides(client, context.config());
 	}

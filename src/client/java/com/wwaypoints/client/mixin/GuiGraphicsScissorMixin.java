@@ -1,5 +1,5 @@
 //? if <1.21.4 {
-package com.wwaypoints.client.mixin;
+/*package com.wwaypoints.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.GuiGraphics;
@@ -45,4 +45,4 @@ public abstract class GuiGraphicsScissorMixin {
 		args.set(3, Math.max(0, (int)Math.ceil(maxY) - transformedY));
 	}
 }
-//?}
+*///?}

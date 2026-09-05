@@ -51,7 +51,7 @@ final class SharingContextResolver {
 		try {
 			if (client.getConnection() != null) {
 				client.getConnection().getOnlinePlayers().forEach(player -> {
-					String name = player.getProfile().getName();
+					String name = player.getProfile().name();
 					if (validUsername(name)) names.add(name);
 					if (player.getTabListDisplayName() != null) {
 						String displayedName = player.getTabListDisplayName().getString();
@@ -65,9 +65,9 @@ final class SharingContextResolver {
 			if (client.level != null) {
 				client.level.players().forEach(player -> {
 					//? if >=1.21.9 {
-					/*String name = player.getGameProfile().name();
-					*///?} else
-					String name = player.getGameProfile().getName();
+					String name = player.getGameProfile().name();
+					//?} else
+					//String name = player.getGameProfile().getName();
 					if (validUsername(name)) names.add(name);
 					String displayedName = player.getName().getString();
 					if (validUsername(displayedName)) names.add(displayedName);
@@ -83,18 +83,18 @@ final class SharingContextResolver {
 		try {
 			if (client.player != null) {
 				//? if >=1.21.9 {
-				/*String visibleSelf = client.player.getGameProfile().name();
-				*///?} else
-				String visibleSelf = client.player.getGameProfile().getName();
+				String visibleSelf = client.player.getGameProfile().name();
+				//?} else
+				//String visibleSelf = client.player.getGameProfile().getName();
 				addSelfAlias(names, visibleSelf);
 				addSelfAlias(names, client.player.getName().getString());
 				if (client.getConnection() != null) {
 					var selfInfo = client.getConnection().getPlayerInfo(client.player.getUUID());
 					if (selfInfo != null) {
 						//? if >=1.21.9 {
-						/*addSelfAlias(names, selfInfo.getProfile().name());
-						*///?} else
-						addSelfAlias(names, selfInfo.getProfile().getName());
+						addSelfAlias(names, selfInfo.getProfile().name());
+						//?} else
+						//addSelfAlias(names, selfInfo.getProfile().name());
 						if (selfInfo.getTabListDisplayName() != null) {
 							addSelfAlias(names, selfInfo.getTabListDisplayName().getString());
 						}

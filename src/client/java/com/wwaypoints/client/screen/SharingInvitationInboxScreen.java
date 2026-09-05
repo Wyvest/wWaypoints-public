@@ -7,13 +7,16 @@ import com.mojang.authlib.GameProfile;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.1 || fabric
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
+//? if >=26.1 && (neoforge || forge)
+//import com.wwaypoints.client.compat.PlayerFaceRenderer26;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 //? if >=1.20.2
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
@@ -28,7 +31,7 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	private static final Map<UUID, PlayerSkin> CACHED_REMOTE_SKINS = new ConcurrentHashMap<>();
 	private static final Set<UUID> REMOTE_SKIN_LOADS = ConcurrentHashMap.newKeySet();
 	//?}
-	private static final ResourceLocation SENT_ICON = com.wwaypoints.client.compat.CompatId.of(
+	private static final Identifier SENT_ICON = com.wwaypoints.client.compat.CompatId.of(
 		"wwaypoints", "textures/gui/icons/sharing_sent.png"
 	);
 	private static final int ROW_HEIGHT = 38;
@@ -172,9 +175,14 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 			PlayerInfo info = mc.getConnection() != null ? mc.getConnection().getPlayerInfo(username) : null;
 			//? if >=1.20.2 {
 			PlayerSkin skin = resolvePlayerSkin(mc, info, safeName(username), fallbackUuid, verifiedUuid != null);
+			//? if <26.1
 			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
+			//? if >=26.1 && fabric
+			//PlayerFaceRenderer.draw(graphics, skin, x, y, size, 0xFFFFFFFF);
+			//? if >=26.1 && (neoforge || forge)
+			//PlayerFaceRenderer26.draw(graphics, skin, x, y, size, 0xFFFFFFFF);
 			//?} else {
-			/*net.minecraft.resources.ResourceLocation skin = info != null
+			/*net.minecraft.resources.Identifier skin = info != null
 				? info.getSkinLocation()
 				: mc.getSkinManager().getInsecureSkinLocation(new GameProfile(fallbackUuid, safeName(username)));
 			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
@@ -198,16 +206,16 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 		if (verifiedUuid && REMOTE_SKIN_LOADS.add(uuid)) {
 			GameProfile profile = new GameProfile(uuid, username);
 			//? if >=1.21.9 {
-			/*mc.getSkinManager().get(profile).whenComplete((result, error) -> {
+			mc.getSkinManager().get(profile).whenComplete((result, error) -> {
 				if (error == null) result.ifPresent(skin -> CACHED_REMOTE_SKINS.put(uuid, skin));
 				REMOTE_SKIN_LOADS.remove(uuid);
 			});
-			*///?} else {
-			mc.getSkinManager().getOrLoad(profile).whenComplete((skin, error) -> {
+			//?} else {
+			/*mc.getSkinManager().getOrLoad(profile).whenComplete((skin, error) -> {
 				if (error == null && skin != null) CACHED_REMOTE_SKINS.put(uuid, skin);
 				REMOTE_SKIN_LOADS.remove(uuid);
 			});
-			//?}
+			*///?}
 		}
 		return DefaultPlayerSkin.get(uuid);
 	}

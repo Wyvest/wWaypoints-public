@@ -1,5 +1,6 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.label.compose.IconElement;
 import com.wwaypoints.client.label.compose.LabelComposition;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -20,13 +22,99 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointSharingCodecTest {
 	@Test
+	void oneTimeShareKeepsSenderInheritedBlockPropertiesWithDifferentRecipientDefaults() {
+		ModConfig config = WaypointsClient.getConfig();
+		ResolvedWaypointSettings originalDefaults = WaypointSettingsResolver.resolve(null, config);
+		try {
+			for (WaypointSharingCodec.AppearancePolicy policy : WaypointSharingCodec.AppearancePolicy.values()) {
+				setBlockDefaults(config, 68, 29, 2.5F, false);
+				WaypointManager sender = new WaypointManager();
+				Waypoint original = sender.createWaypointWithId("sender", BlockPos.ZERO, "Shared", 0x55AAFF,
+					"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+				original.clearOutlineOpacityPercentOverride();
+				original.clearFillOpacityPercentOverride();
+				original.clearOutlineThicknessOverride();
+				original.clearRenderThroughWallsOverride();
+				var payload = WaypointSharingCodec.snapshotWaypoint(sender, original, policy);
+				assertFalse(original.hasOutlineOpacityPercentOverride());
+				assertFalse(original.hasFillOpacityPercentOverride());
+				assertFalse(original.hasOutlineThicknessOverride());
+				assertFalse(original.hasRenderThroughWallsOverride());
+
+				setBlockDefaults(config, 10, 90, 0.75F, true);
+				Waypoint received = WaypointSharingCodec.importOneTime(new WaypointManager(), payload, "defaults-" + policy);
+				assertNotNull(received);
+				assertBlockProperties(received, config, 68, 29, 2.5F, false);
+			}
+		} finally {
+			setBlockDefaults(config, originalDefaults.outlineOpacityPercent, originalDefaults.fillOpacityPercent,
+				originalDefaults.outlineThickness, originalDefaults.renderThroughWalls);
+		}
+	}
+
+	@Test
+	void sharedFolderUpdatesKeepExactBlockOverridesAndIgnoreRecipientDefaults() {
+		ModConfig config = WaypointsClient.getConfig();
+		ResolvedWaypointSettings originalDefaults = WaypointSettingsResolver.resolve(null, config);
+		try {
+			setBlockDefaults(config, 66, 22, 1.5F, false);
+			WaypointManager sender = new WaypointManager();
+			Waypoint member = sender.createWaypointWithId("member", BlockPos.ZERO, "Shared", 0x55AAFF,
+				"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+			Waypoint folder = sender.createWaypointWithId("folder", BlockPos.ZERO, "Folder", 0x55AAFF,
+				"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+			sender.addMemberToFolder(folder, member);
+			var initialPayload = WaypointSharingCodec.snapshotFolder(sender, folder.getId());
+			setBlockDefaults(config, 10, 90, 0.75F, true);
+			WaypointManager recipient = new WaypointManager();
+			WaypointSharingCodec.replaceSharedFolder(recipient, null, initialPayload);
+			Waypoint received = recipient.getById(member.getId());
+			assertBlockProperties(received, config, 66, 22, 1.5F, false);
+
+			member.setOutlineOpacityPercentOverride(37);
+			member.setFillOpacityPercentOverride(54);
+			member.setOutlineThicknessOverride(3.25F);
+			member.setRenderThroughWallsOverride(true);
+			var updatePayload = WaypointSharingCodec.snapshotFolder(sender, folder.getId());
+			setBlockDefaults(config, 100, 0, 0.5F, false);
+			WaypointSharingCodec.replaceSharedFolder(recipient, folder.getId(), updatePayload);
+			assertSame(received, recipient.getById(member.getId()));
+			assertBlockProperties(received, config, 37, 54, 3.25F, true);
+			assertEquals(WaypointSharingCodec.hash(updatePayload),
+				WaypointSharingCodec.hash(WaypointSharingCodec.snapshotFolder(recipient, folder.getId())));
+		} finally {
+			setBlockDefaults(config, originalDefaults.outlineOpacityPercent, originalDefaults.fillOpacityPercent,
+				originalDefaults.outlineThickness, originalDefaults.renderThroughWalls);
+		}
+	}
+
+	private static void setBlockDefaults(ModConfig config, int outline, int fill, float thickness, boolean throughWalls) {
+		config.outlineOpacityPercent = outline;
+		config.fillOpacityPercent = fill;
+		config.outlineThickness = thickness;
+		config.renderThroughWalls = throughWalls;
+	}
+
+	private static void assertBlockProperties(Waypoint waypoint, ModConfig config, int outline, int fill, float thickness, boolean throughWalls) {
+		assertTrue(waypoint.hasOutlineOpacityPercentOverride());
+		assertTrue(waypoint.hasFillOpacityPercentOverride());
+		assertTrue(waypoint.hasOutlineThicknessOverride());
+		assertTrue(waypoint.hasRenderThroughWallsOverride());
+		ResolvedWaypointSettings actual = WaypointSettingsResolver.resolve(waypoint, config);
+		assertEquals(outline, actual.outlineOpacityPercent);
+		assertEquals(fill, actual.fillOpacityPercent);
+		assertEquals(thickness, actual.outlineThickness);
+		assertEquals(throughWalls, actual.renderThroughWalls);
+	}
+
+	@Test
 	void partyFolderTreeCanBeIdentifiedAndRemovedWithoutTouchingLocalWaypoints() {
 		WaypointManager manager = new WaypointManager();
 		Waypoint local = manager.createWaypointWithId("local-id", new BlockPos(8, 64, 8), "Local", 0x44AAEE,
 			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
 		Waypoint member = manager.createWaypointWithId("party-member", new BlockPos(1, 64, 2), "Party", 0xCC8844,
 			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
-		Waypoint folder = manager.createWaypointWithId("party-folder", BlockPos.ZERO, "Party Sync", 0xCC8844,
+		Waypoint folder = manager.createWaypointWithId("party-folder", BlockPos.ZERO, "Party Folder", 0xCC8844,
 			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
 		manager.addMemberToFolder(folder, member);
 
@@ -140,6 +228,28 @@ class WaypointSharingCodecTest {
 
 		assertEquals(original, roundTrip);
 		assertEquals(WaypointSharingCodec.hash(original), WaypointSharingCodec.hash(roundTrip));
+	}
+
+	@Test
+	void databaseObjectOrderingMustNotBecomeTheLocalChangeBaseline() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint folder = sender.createEmptyFolder("Shared Folder", 0x55AAEE);
+		Waypoint member = sender.createWaypointWithId("member-id", new BlockPos(101, 80, 101), "Point", 0x55AAEE,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		sender.addMemberToFolder(folder, member);
+		var original = WaypointSharingCodec.snapshotFolder(sender, folder.getId());
+		var remote = new com.google.gson.JsonObject();
+		original.entrySet().stream().sorted(java.util.Map.Entry.comparingByKey())
+			.forEach(entry -> remote.add(entry.getKey(), entry.getValue().deepCopy()));
+		assertEquals(original, remote);
+		assertNotEquals(WaypointSharingCodec.hash(original), WaypointSharingCodec.hash(remote));
+		WaypointManager recipient = new WaypointManager();
+		String localId = WaypointSharingCodec.replaceSharedFolder(recipient, null, remote);
+		var baseline = WaypointSharingCodec.snapshotFolder(recipient, localId);
+		assertEquals(original, baseline);
+		assertEquals(WaypointSharingCodec.hash(original), WaypointSharingCodec.hash(baseline));
+		assertEquals(WaypointSharingCodec.hash(baseline),
+			WaypointSharingCodec.hash(WaypointSharingCodec.snapshotFolder(recipient, localId)));
 	}
 
 	@Test

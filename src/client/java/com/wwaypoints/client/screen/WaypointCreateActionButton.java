@@ -78,7 +78,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 			: hovered ? 0x8069B0FF : UiTheme.CONTROL_BORDER_STRONG;
 
 		graphics.fill(x, y, x + width, y + height, background);
-		if (active && visualStyle == VisualStyle.NORMAL_SHARED) {
+		if (hovered && visualStyle == VisualStyle.NORMAL_SHARED) {
 			renderBlueGradient(graphics, x, y, width, height, hovered);
 		} else if (enchanted && hovered) {
 			renderAnimatedPurpleGradient(graphics, x, y, width, height);

@@ -23,7 +23,9 @@ final class SettingsGeneralPage {
 		y = addUseBlockModelRow(screen, y, btnH, rowGap, cfg);
 		y = addSortOrderRow(screen, y, btnH, rowGap, cfg);
 		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
-		addGeneralUiRows(screen, y, btnH, rowGap, cfg);
+		y = addGeneralUiRows(screen, y, btnH, rowGap, cfg);
+		y = SettingsContentRows.addSectionSpacer(screen, y, 10);
+		SettingsSharingPage.build(screen, y, btnH, rowGap);
 	}
 
 	private static int addZoomWithFovRow(SettingsScreen screen, int y, int btnH, int rowGap, ModConfig cfg) {

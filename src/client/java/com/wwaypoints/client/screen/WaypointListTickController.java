@@ -23,6 +23,8 @@ final class WaypointListTickController {
 		refreshCreateCoordHintsFromPlayer(screen);
 		maybeRefreshLiveList(screen, now);
 		refreshInvitationButton(screen);
+		WaypointPartyFolderActions.updateButton(screen);
+		if (screen.sharedFolderEditor != null) screen.sharedFolderEditor.refreshRoster();
 	}
 
 	private static void refreshInvitationButton(WaypointListScreen screen) {

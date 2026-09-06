@@ -8,6 +8,10 @@ import net.minecraft.client.resources.PlayerSkin;
 public final class PlayerFaceRenderer26 {
 	private PlayerFaceRenderer26() {}
 
+	public static void draw(GuiGraphics graphics, PlayerSkin skin, int x, int y, int size) {
+		draw(graphics, skin, x, y, size, 0xFFFFFFFF);
+	}
+
 	public static void draw(GuiGraphics graphics, PlayerSkin skin, int x, int y, int size, int tintArgb) {
 		if (graphics == null || skin == null || skin.body() == null) return;
 		var texture = skin.body().texturePath();

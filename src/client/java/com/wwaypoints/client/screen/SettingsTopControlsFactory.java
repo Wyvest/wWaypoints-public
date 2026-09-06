@@ -5,22 +5,36 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 final class SettingsTopControlsFactory {
+	static final int HEADER_HEIGHT = 28;
+	private static final int TOP_BUTTON_SIZE = 18;
+	private static final int TOP_ICON_SIZE = 16;
+	private static final ResourceLocation WORLD_MAP_CLOSE_ICON = icon("world_map_close.png");
+	private static final ResourceLocation WORLD_MAP_EXPAND_WINDOWED_ICON = icon("world_map_expand_windowed.png");
+	private static final ResourceLocation WORLD_MAP_EXPAND_MAXIMIZED_ICON = icon("world_map_expand_maximized.png");
+
 	private SettingsTopControlsFactory() {
 	}
 
+	static ResourceLocation closeIcon() {
+		return WORLD_MAP_CLOSE_ICON;
+	}
+
+	static ResourceLocation expandIcon(boolean windowedMode) {
+		return windowedMode ? WORLD_MAP_EXPAND_WINDOWED_ICON : WORLD_MAP_EXPAND_MAXIMIZED_ICON;
+	}
+
 	static UiTextureButton detachedCloseButton(int frameRight, int frameTop, Supplier<ResourceLocation> closeIcon, Runnable onClose) {
-		int closeSize = 14;
 		return new UiTextureButton(
-			frameRight - closeSize - 6,
+			frameRight - TOP_BUTTON_SIZE - 6,
 			frameTop + 5,
-			closeSize,
-			closeSize,
+			TOP_BUTTON_SIZE,
+			TOP_BUTTON_SIZE,
 			Component.literal("Close label editor"),
 			closeIcon,
-			10,
+			TOP_ICON_SIZE,
 			0,
 			onClose
-		);
+		).withStrongChrome();
 	}
 
 	static TopButtons topButtons(
@@ -35,7 +49,7 @@ final class SettingsTopControlsFactory {
 		Runnable onToggleWindowed,
 		Runnable onResetPage
 	) {
-		int topBtnSize = 14;
+		int topBtnSize = TOP_BUTTON_SIZE;
 		int topBtnY = frameTop + 5;
 		int topBtnGap = 3;
 		int topBtnPad = 0;
@@ -43,21 +57,21 @@ final class SettingsTopControlsFactory {
 		UiTextureButton closeBtn = new UiTextureButton(
 			closeBtnX, topBtnY, topBtnSize, topBtnSize,
 			Component.literal("Close settings"),
-			closeIcon, 10, topBtnPad, onClose
-		);
+			closeIcon, TOP_ICON_SIZE, topBtnPad, onClose
+		).withStrongChrome();
 		int expandBtnX = closeBtnX - topBtnSize - topBtnGap;
 		UiTextureButton expandBtn = new UiTextureButton(
 			expandBtnX, topBtnY, topBtnSize, topBtnSize,
 			Component.literal(windowedMode ? "Expand to fullscreen" : "Shrink to window"),
 			expandIcon,
-			10, topBtnPad, onToggleWindowed
-		);
+			TOP_ICON_SIZE, topBtnPad, onToggleWindowed
+		).withStrongChrome();
 		int resetPageBtnX = expandBtnX - topBtnSize - topBtnGap;
 		UiTextureButton resetPageBtn = new UiTextureButton(
 			resetPageBtnX, topBtnY, topBtnSize, topBtnSize,
 			Component.literal("Reset page to defaults"),
-			resetIcon, 10, topBtnPad, onResetPage
-		);
+			resetIcon, 14, topBtnPad, onResetPage
+		).withStrongChrome();
 		if (page == null || page == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST || page == SettingsScreen.Page.SHARING) {
 			resetPageBtn.active = false;
 		}
@@ -80,6 +94,10 @@ final class SettingsTopControlsFactory {
 		String expandTip,
 		String resetTip
 	) {
+	}
+
+	private static ResourceLocation icon(String fileName) {
+		return com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/" + fileName);
 	}
 }
 

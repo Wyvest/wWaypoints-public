@@ -1,0 +1,86 @@
+package com.wwaypoints.client;
+
+import net.minecraft.core.BlockPos;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Proxy;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class QuickWaypointSharingTest {
+	@Test
+	void heldRemovalNotifiesImmediatelyButPersistsOnlyOnRelease() throws Exception {
+		WaypointManager manager = new WaypointManager();
+		BlockPos pos = new BlockPos(10, 70, 10);
+		Waypoint first = manager.createWaypoint(pos, "", 0, "", false, Waypoint.Type.NORMAL);
+		AtomicInteger changes = new AtomicInteger();
+		AtomicInteger saves = new AtomicInteger();
+		var controller = controller(manager, changes, saves, () -> assertNull(manager.getById(first.getId())));
+		set(controller, "paintSubtractMode", true);
+		set(controller, "paintSubtractSinglesOnly", true);
+		controller.paintAt(pos.asLong());
+		assertEquals(1, changes.get());
+		assertEquals(0, saves.get());
+		controller.paintAt(pos.asLong());
+		assertEquals(1, changes.get(), "Painting empty space must not queue another upload");
+		var finish = QuickWaypointController.class.getDeclaredMethod("finishPaintSession");
+		finish.setAccessible(true);
+		finish.invoke(controller);
+		assertEquals(1, saves.get());
+	}
+
+	@Test
+	void heldClumpAdditionAndLastRemovalNotifyAfterCompleteMutation() throws Exception {
+		WaypointManager manager = new WaypointManager();
+		BlockPos pos = new BlockPos(20, 70, 20);
+		Waypoint clump = manager.createWaypoint(pos, "", 0, "", false, Waypoint.Type.CLUMP);
+		manager.setClumpOpen(clump.getId(), true);
+		AtomicInteger changes = new AtomicInteger();
+		var controller = controller(manager, changes, new AtomicInteger(), () -> {});
+		set(controller, "paintClumpId", clump.getId());
+		controller.paintAt(pos.asLong());
+		assertTrue(manager.getClumpData(clump.getId()).contains(pos));
+		assertEquals(1, changes.get());
+		controller.paintAt(pos.asLong());
+		assertEquals(1, changes.get());
+		set(controller, "paintSubtractMode", true);
+		controller.paintAt(pos.asLong());
+		assertNull(manager.getById(clump.getId()));
+		assertEquals(2, changes.get());
+	}
+
+	@Test
+	void lockedTargetDoesNotNotifyOrMutate() throws Exception {
+		WaypointManager manager = new WaypointManager();
+		BlockPos pos = new BlockPos(30, 70, 30);
+		Waypoint locked = manager.createWaypoint(pos, "", 0, "", true, Waypoint.Type.NORMAL);
+		AtomicInteger changes = new AtomicInteger();
+		var controller = controller(manager, changes, new AtomicInteger(), () -> {});
+		set(controller, "paintSubtractMode", true);
+		set(controller, "paintSubtractSinglesOnly", true);
+		controller.paintAt(pos.asLong());
+		assertSame(locked, manager.getById(locked.getId()));
+		assertEquals(0, changes.get());
+	}
+
+	private static QuickWaypointController controller(WaypointManager manager, AtomicInteger changes,
+		AtomicInteger saves, Runnable onChange) {
+		var context = (QuickWaypointController.Context) Proxy.newProxyInstance(
+			QuickWaypointController.Context.class.getClassLoader(), new Class<?>[]{QuickWaypointController.Context.class},
+			(proxy, method, args) -> switch (method.getName()) {
+				case "waypointManager" -> manager;
+				case "allowsWaypointInWaypointMenuNavigationScope" -> true;
+				case "notifyWaypointsChanged" -> { onChange.run(); changes.incrementAndGet(); yield null; }
+				case "saveWaypoints" -> { saves.incrementAndGet(); yield null; }
+				default -> null;
+			});
+		return new QuickWaypointController(context);
+	}
+
+	private static void set(QuickWaypointController controller, String name, Object value) throws Exception {
+		var field = QuickWaypointController.class.getDeclaredField(name);
+		field.setAccessible(true);
+		field.set(controller, value);
+	}
+}

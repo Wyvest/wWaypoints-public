@@ -4,57 +4,82 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.sharing.PartySyncService;
 import com.wwaypoints.client.sharing.SharingAuthService;
 import com.wwaypoints.client.sharing.WaypointSharingService;
+import com.wwaypoints.client.hoplite.HoplitePartyIntegration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
+/** Party lifecycle backed by the same People presentation used for durable shared folders. */
 final class PartySyncScreen extends ScaledModalScreen {
-	private static final int PAGE_SIZE = 4;
-	private static final int PLAYER_ROW_HEIGHT = 34;
-	private static final int PLAYER_ROW_GAP = 4;
+	private static final ResourceLocation SHARE_ICON = SharingInvitationButton.OUTGOING_ICON;
+	private static final ResourceLocation CLOSE_ICON = icon("close.png");
+	private static final ResourceLocation PARTY_ICON = icon("folder_closed.png");
+
 	private final Waypoint seed;
 	private final PartySyncService party = PartySyncService.get();
 	private final WaypointSharingService sharing = WaypointSharingService.get();
-	private final Set<String> selectedPlayers = new LinkedHashSet<>();
-	private List<WaypointSharingService.Player> players = List.of();
+	private final SharingAuthService auth = SharingAuthService.get();
+	private final ShareRecipientPicker recipients = new ShareRecipientPicker();
+	private final AvailablePlayerInviteList availableInvites = new AvailablePlayerInviteList();
+
 	private Mode mode;
 	private boolean loading;
+	private boolean discovering;
 	private boolean playersLoaded;
 	private boolean playerLoadFailed;
+	private boolean availablePlayersExpanded;
+	private boolean draggingPeople;
+	private boolean restoreInviteFocus;
 	private String notice = "";
+	private String inviteUsernameValue = "";
+	private double peopleGrab;
 	private int page;
+	private long displayedPartyUiRevision;
+	private List<String> discoveredPlayers = List.of();
+	private PartySyncService.Info displayedParty;
+	private PartyPeopleLayout peopleLayout;
+	private List<PartyPeopleRoster.Person> displayedPeople = List.of();
+	private OffsetEditBox inviteUsername;
+	private UiButton inlineInviteButton;
 
 	PartySyncScreen(Screen parent, Waypoint seed) {
-		super(parent, Component.literal("Party Sync"), 420, 300, 250);
+		super(parent, Component.literal("Manage Party Folder"), 500, 440, 320);
 		this.seed = seed;
-		this.mode = party.snapshot().present() ? Mode.MANAGE : Mode.CREATE;
+		this.mode = Mode.MANAGE;
 	}
 
 	@Override
 	protected void initModal() {
-		if (SharingAuthService.get().snapshot().status() != SharingAuthService.Status.SIGNED_IN) {
-			addModalWidget(new UiButton(panelX + padding, panelY + 118, panelWidth - padding * 2, buttonHeight,
-				Component.literal("Open Sharing Settings"), this::closeToParent, true, UiButton.Style.PRIMARY));
+		UiDropdown.closeAnyMenu();
+		PartySyncService.Info current = party.snapshot();
+		displayedParty = current;
+		if (!current.present() || !party.onCurrentNetwork()) {
+			resizeCreatePanel();
+			addHeaderCloseButton();
+			notice = "Party Folders are generated automatically by Hoplite Party Management.";
 			addCloseButton();
 			return;
 		}
-		if (mode == Mode.MANAGE && !party.snapshot().present()) mode = Mode.CREATE;
-		switch (mode) {
-			case CREATE -> {
-				buildPlayerPicker(true);
-				if (!playersLoaded && !loading) loadPlayers();
-			}
-			case INVITE -> {
-				buildPlayerPicker(false);
-				if (!playersLoaded && !loading) loadPlayers();
-			}
-			case MANAGE -> buildManage();
+		if (mode == Mode.MANAGE) resizeManagePanel(current);
+		else resizeCreatePanel();
+		addHeaderCloseButton();
+		SharingAuthService.Snapshot account = auth.snapshot();
+		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
+			addModalWidget(new UiButton(panelX + padding, panelY + 118, panelWidth - padding * 2, buttonHeight,
+				Component.literal("Open Sharing Settings"), this::closeToParent));
+			addCloseButton();
+			return;
+		}
+		if (mode == Mode.CREATE) {
+			buildPlayerPicker(account);
+			if (!playersLoaded && !discovering) loadPlayers();
+		} else {
+			buildManage(account);
+			if (availablePlayersExpanded && !playersLoaded && !discovering && !loading) loadPlayers();
 		}
 	}
 
@@ -63,213 +88,325 @@ final class PartySyncScreen extends ScaledModalScreen {
 		return false;
 	}
 
-	private void buildPlayerPicker(boolean creating) {
+	private void resizeCreatePanel() {
+		panelWidth = Math.min(500, Math.max(320, width - 24));
+		panelHeight = Math.min(440, Math.max(300, height - 24));
+		panelX = (width - panelWidth) / 2;
+		panelY = (height - panelHeight) / 2;
+	}
+
+	private void resizeManagePanel(PartySyncService.Info current) {
+		panelWidth = Math.min(620, Math.max(220, width - 24));
+		int rosterRows = Math.min(3, people(current).size());
+		int desiredHeight = 360 + rosterRows * 54;
+		panelHeight = Math.min(500, Math.max(360, Math.min(height - 24, desiredHeight)));
+		panelX = (width - panelWidth) / 2;
+		panelY = (height - panelHeight) / 2;
+	}
+
+	private void buildPlayerPicker(SharingAuthService.Snapshot account) {
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
-		int y = panelY + 82;
-		int from = Math.min(page * PAGE_SIZE, players.size());
-		int to = Math.min(from + PAGE_SIZE, players.size());
-		for (int index = from; index < to; index++) {
-			WaypointSharingService.Player player = players.get(index);
-			SharePlayerRowButton row = new SharePlayerRowButton(
-				x,
-				y,
-				width,
-				PLAYER_ROW_HEIGHT,
-				player.username(),
-				() -> selectedPlayers.contains(player.username()),
-				() -> choosePlayer(player, creating)
-			);
-			row.active = !loading;
-			addModalWidget(row);
-			y += PLAYER_ROW_HEIGHT + PLAYER_ROW_GAP;
+		int footerY = panelY + panelHeight - padding - 24;
+		recipients.build(this, font, x, panelY + 72, width, footerY - 32, true, loading,
+			discovering, playerLoadFailed, this::refresh, this::retryLoadPlayers);
+		addModalWidget(new UiButton(x, footerY, 84, 24, Component.literal("Close"), this::closeToParent));
+		UiButton start = new UiButton(panelX + panelWidth - padding - 150, footerY, 150, 24,
+			Component.literal(startPartyLabel()), this::startParty, true, UiButton.Style.PRIMARY)
+			.withLeadingIcon(SHARE_ICON);
+		start.active = !loading;
+		addModalWidget(start);
+	}
+
+	private void buildManage(SharingAuthService.Snapshot account) {
+		displayedParty = party.snapshot();
+		displayedPeople = people(displayedParty);
+		displayedPartyUiRevision = HoplitePartyIntegration.partyUiRevision();
+		int x = panelX + 14;
+		int width = panelWidth - 28;
+		boolean owned = displayedParty.owned();
+		boolean compact = width < 450;
+		boolean showInvite = canInvite(account);
+		int inviteHeight = showInvite ? (compact ? 82 : 56) : 0;
+		int availableHeight = showInvite && availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0;
+		int ownerTop = 64 + inviteHeight + (inviteHeight > 0 ? 36 : 12) + availableHeight;
+		int rowHeight = compact ? 62 : 48;
+		int memberTop = ownerTop + rowHeight + 6;
+		int footerTop = panelHeight - 54;
+		int capacity = Math.max(1, (footerTop - memberTop - 8) / (rowHeight + 6));
+		page = UiListViewport.clampScrollRow(page, displayedPeople.size(), capacity);
+		peopleLayout = new PartyPeopleLayout(ownerTop, rowHeight, capacity, 0, page,
+			Math.min(displayedPeople.size(), page + capacity));
+		if (showInvite) buildInlineInvite(x, width, compact, inviteHeight);
+		buildMemberControls(x, width, compact);
+		int footerY = panelY + panelHeight - 40;
+		addModalWidget(new UiButton(x, footerY, 96, 26, Component.literal("Done"), this::closeToParent));
+		String action = owned ? "Disband Party" : "Leave Party";
+		UiButton exit = new UiButton(x + width - 146, footerY, 146, 26,
+			Component.literal(action), this::confirmExit, false, UiButton.Style.DANGER)
+			.withLeadingIcon(WaypointPartyFolderActions.DISBAND_ICON);
+		exit.active = !loading;
+		addModalWidget(exit);
+	}
+
+	private void buildInlineInvite(int x, int width, boolean compact, int inviteHeight) {
+		int fieldY = panelY + 74 + (compact ? 30 : 0);
+		int buttonWidth = 70;
+		int disclosureWidth = 26;
+		int fieldWidth = compact ? width - buttonWidth - disclosureWidth - 24
+			: Math.min(190, Math.max(120, width / 3));
+		int fieldX = compact ? x : x + width - fieldWidth - buttonWidth - disclosureWidth - 24;
+		inviteUsername = new OffsetEditBox(font, fieldX, fieldY, fieldWidth, 26,
+			Component.literal("Minecraft username"), 0).withUiChrome().withCompactChrome();
+		inviteUsername.setBordered(false);
+		inviteUsername.setMaxLength(16);
+		inviteUsername.setHint(Component.literal("Enter Minecraft username…"));
+		inviteUsername.setValue(inviteUsernameValue);
+		inviteUsername.setResponder(value -> {
+			inviteUsernameValue = value;
+			if (inlineInviteButton != null) inlineInviteButton.active = canSubmitInlineInvite();
+		});
+		addModalWidget(inviteUsername);
+		inlineInviteButton = new UiButton(fieldX + fieldWidth + 8, fieldY, buttonWidth, 26,
+			Component.literal(loading ? "Inviting…" : "Invite"), this::inviteUsername, true, UiButton.Style.PRIMARY)
+			.withLeadingIcon(SHARE_ICON);
+		inlineInviteButton.active = canSubmitInlineInvite();
+		addModalWidget(inlineInviteButton);
+		UiButton disclosure = new UiButton(fieldX + fieldWidth + buttonWidth + 16, fieldY, disclosureWidth, 26,
+			Component.literal(availablePlayersExpanded ? "v" : ">"), this::toggleAvailablePlayers);
+		disclosure.active = !loading;
+		addModalWidget(disclosure);
+		if (restoreInviteFocus) {
+			inviteUsername.setFocused(true);
+			setFocused(inviteUsername);
 		}
-		if (!loading && players.isEmpty()) {
-			UiButton empty = new UiButton(x, y, width, 24,
-				Component.literal(playerLoadFailed
-					? "Could not scan this world for party candidates"
-					: "No signed-in party candidates are in this world"), () -> { });
-			empty.active = false;
-			addModalWidget(empty);
-			y += 28;
-			addModalWidget(new UiButton(x, y, width, 24, Component.literal("Retry player scan"), this::retryLoadPlayers,
-				true, UiButton.Style.PRIMARY));
+		if (availablePlayersExpanded) {
+			availableInvites.build(this, x, panelY + 66 + inviteHeight, width - 8, loading, this::inviteUsername);
 		}
-		int footerY = panelY + panelHeight - padding - buttonHeight;
-		addModalWidget(new UiButton(x, footerY, 72, buttonHeight, Component.literal("Back"), () -> {
-			if (creating) closeToParent();
-			else {
-				mode = Mode.MANAGE;
-				refresh();
+	}
+
+	private void buildMemberControls(int x, int width, boolean compact) {
+		if (!displayedParty.owned()) return;
+		for (int index = peopleLayout.from(); index < peopleLayout.to(); index++) {
+			PartyPeopleRoster.Person person = displayedPeople.get(index);
+			String username = person.username();
+			int rowY = panelY + peopleLayout.memberY(index);
+			int actionWidth = person.pending() ? 110 : 84;
+			int actionX = x + width - 20 - actionWidth;
+			int controlsY = rowY + (compact ? 34 : 12);
+			UiButton action = new UiButton(actionX, controlsY, actionWidth, 24,
+				Component.literal(person.pending() ? "Cancel Invite" : "Remove"),
+				() -> { if (person.pending()) cancelInvite(person); else confirmRemove(username); },
+				false, UiButton.Style.DANGER).withLeadingIcon(icon("trash16.png"));
+			action.active = !loading;
+			addModalWidget(action);
+			if (!person.pending() && person.wwaypointsUser() && person.connected()
+				&& HoplitePartyIntegration.managesLinkedParty()) {
+				int transferWidth = 82;
+				UiButton transfer = new UiButton(actionX - transferWidth - 8, controlsY, transferWidth, 24,
+					Component.literal("Transfer"), () -> confirmTransfer(username));
+				transfer.active = !loading;
+				addModalWidget(transfer);
 			}
-		}));
-		if (page > 0) addModalWidget(new UiButton(x + 80, footerY, 58, buttonHeight,
-			Component.literal("Prev"), () -> { page--; refresh(); }));
-		if (to < players.size()) addModalWidget(new UiButton(x + 144, footerY, 58, buttonHeight,
-			Component.literal("Next"), () -> { page++; refresh(); }));
-		String actionLabel = creating ? startPartyLabel() : "Send Invite";
-		UiButton action = new UiButton(panelX + panelWidth - padding - 112, footerY, 112, buttonHeight,
-			Component.literal(actionLabel), creating ? this::startParty : this::inviteSelected,
-			true, UiButton.Style.PRIMARY);
-		action.active = !loading && (creating
-			? SharingAuthService.get().snapshot().paid()
-			: selectedPlayers.size() == 1);
-		addModalWidget(action);
+		}
 	}
 
-	private void buildManage() {
-		PartySyncService.Info current = party.snapshot();
-		int x = panelX + padding;
-		int width = panelWidth - padding * 2;
-		int y = panelY + 82;
-		if (current.owned()) {
-			UiButton invite = new UiButton(x, y, width, 24, Component.literal("Invite Player"), () -> {
-				mode = Mode.INVITE;
-				selectedPlayers.clear();
-				playersLoaded = false;
-				players = List.of();
-				page = 0;
-				refresh();
-			}, true, UiButton.Style.PRIMARY);
-			invite.active = current.active() && !loading;
-			addModalWidget(invite);
-			y += 34;
-		}
-		List<String> members = current.members();
-		int from = Math.min(page * 4, members.size());
-		int to = Math.min(from + 4, members.size());
-		for (int index = from; index < to; index++) {
-			String username = members.get(index);
-			boolean removable = current.owned();
-			UiButton row = new UiButton(x, y, width, 24,
-				Component.literal(username + (removable ? " · Remove" : "")),
-				() -> confirmRemove(username), true, removable ? UiButton.Style.DANGER : UiButton.Style.DEFAULT);
-			row.active = removable && !loading;
-			addModalWidget(row);
-			y += 28;
-		}
-		if (members.isEmpty()) {
-			UiButton empty = new UiButton(x, y, width, 24, Component.literal("No other players are in this party"), () -> { });
-			empty.active = false;
-			addModalWidget(empty);
-		}
-		int footerY = panelY + panelHeight - padding - buttonHeight;
-		addModalWidget(new UiButton(x, footerY, 72, buttonHeight, Component.literal("Done"), this::closeToParent));
-		if (page > 0) addModalWidget(new UiButton(x + 80, footerY, 58, buttonHeight,
-			Component.literal("Prev"), () -> { page--; refresh(); }));
-		if (to < members.size()) addModalWidget(new UiButton(x + 144, footerY, 58, buttonHeight,
-			Component.literal("Next"), () -> { page++; refresh(); }));
-		String action = current.owned() ? "Disband Party" : "Leave Party";
-		addModalWidget(new UiButton(panelX + panelWidth - padding - 112, footerY, 112, buttonHeight,
-			Component.literal(action), this::confirmExit, true, UiButton.Style.DANGER));
+	private List<PartyPeopleRoster.Person> people(PartySyncService.Info current) {
+		return PartyPeopleRoster.people(current, HoplitePartyIntegration.partyMembers(),
+			sharing.invitations(), System.currentTimeMillis());
 	}
 
-	private void choosePlayer(WaypointSharingService.Player player, boolean creating) {
-		if (loading) return;
-		if (creating) {
-			if (!selectedPlayers.add(player.username())) selectedPlayers.remove(player.username());
-		} else if (selectedPlayers.contains(player.username())) {
-			selectedPlayers.clear();
-		} else {
-			selectedPlayers.clear();
-			selectedPlayers.add(player.username());
-		}
-		refresh();
+	private List<String> availableInvitees() {
+		return discoveredPlayers.stream()
+			.filter(name -> displayedParty == null || displayedParty.members().stream()
+				.noneMatch(member -> member.equalsIgnoreCase(name)))
+			.filter(name -> displayedPeople.stream().noneMatch(person -> person.username().equalsIgnoreCase(name)))
+			.toList();
 	}
 
-	private void inviteSelected() {
-		if (loading || selectedPlayers.size() != 1) return;
-		String username = selectedPlayers.iterator().next();
+	private void refreshAvailableInvites() {
+		availableInvites.setPlayers(availableInvitees());
+	}
+
+	private boolean canSubmitInlineInvite() {
+		return !loading && displayedParty != null && canInvite(auth.snapshot()) && displayedParty.active()
+			&& inviteUsernameValue.trim().matches("[A-Za-z0-9_]{3,16}");
+	}
+
+	private boolean canInvite(SharingAuthService.Snapshot account) {
+		return displayedParty != null && (displayedParty.owned()
+			|| !displayedParty.owned() && HoplitePartyIntegration.canInviteLinkedParty());
+	}
+
+	private void inviteUsername() {
+		inviteUsername(inviteUsernameValue.trim());
+	}
+
+	private void inviteUsername(String username) {
+		if (loading || displayedParty == null || !canInvite(auth.snapshot()) || !displayedParty.active()
+			|| username == null || !username.trim().matches("[A-Za-z0-9_]{3,16}")) return;
+		String target = username.trim();
 		loading = true;
-		notice = "Inviting " + username + "…";
+		notice = "Inviting " + target + "…";
 		refresh();
-		party.invite(username, result -> {
+		party.invite(target, result -> {
 			loading = false;
 			notice = result.successful() ? result.value() : result.error();
 			if (result.successful()) {
-				selectedPlayers.clear();
-				mode = Mode.MANAGE;
+				availableInvites.remove(target);
+				inviteUsernameValue = "";
+				restoreInviteFocus = false;
+				page = 0;
+				sharing.requestSync();
+			} else {
+				restoreInviteFocus = true;
 			}
 			refresh();
 		});
 	}
 
+	private void cancelInvite(PartyPeopleRoster.Person person) {
+		if (loading || person.invitation() == null) return;
+		loading = true;
+		refresh();
+		sharing.cancelInvitation(person.invitation(), result -> {
+			loading = false;
+			notice = result.successful() ? result.value() : result.error();
+			if (result.successful()) {
+				displayedPeople = displayedPeople.stream()
+					.filter(value -> !value.username().equalsIgnoreCase(person.username())).toList();
+				refreshAvailableInvites();
+				sharing.requestSync();
+			}
+			refresh();
+		});
+	}
+
+	private void toggleAvailablePlayers() {
+		if (loading) return;
+		availablePlayersExpanded = !availablePlayersExpanded;
+		refresh();
+	}
+
 	private String startPartyLabel() {
 		if (loading) return "Starting…";
-		return selectedPlayers.isEmpty() ? "Start Party" : "Start Party (" + selectedPlayers.size() + ")";
+		return recipients.selected().isEmpty() ? "Start Party" : "Start Party (" + recipients.selected().size() + ")";
 	}
 
 	private void startParty() {
 		if (loading) return;
+		PartySyncService.Info current = party.snapshot();
+		if (current.present() && !party.onCurrentNetwork()) {
+			confirmReplaceParty(current);
+			return;
+		}
+		beginStartParty();
+	}
+
+	private void confirmReplaceParty(PartySyncService.Info current) {
+		boolean disband = current.owned();
+		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(
+			this, Component.literal("Active Party Folder"),
+			Component.literal("You already have an active Party Folder on another server. "
+				+ (disband ? "Disband it" : "Leave it") + " and create a new one here?"),
+			confirmed -> {
+				if (!confirmed) return;
+				loading = true;
+				notice = disband ? "Disbanding the other Party Folder…" : "Leaving the other Party Folder…";
+				refresh();
+				ConsumerResult replaced = result -> {
+					if (!result.successful()) {
+						loading = false;
+						notice = result.error();
+						refresh();
+						return;
+					}
+					beginStartParty();
+				};
+				if (disband) party.disband(replaced::accept);
+				else party.leave(replaced::accept);
+			}, Component.literal(disband ? "Disband & Create" : "Leave & Create"), Component.literal("Cancel")
+		));
+	}
+
+	private void beginStartParty() {
 		loading = true;
-		notice = "Starting Party Sync…";
+		notice = "Starting Party Folder…";
 		refresh();
-		party.create(seed, new ArrayList<>(selectedPlayers), result -> {
+		party.create(seed, recipients.selected(), result -> {
 			loading = false;
 			notice = result.successful() ? result.value() : result.error();
-			if (result.successful()) mode = Mode.MANAGE;
+			if (result.successful()) {
+				mode = Mode.MANAGE;
+				sharing.requestSync();
+			}
 			if (parent instanceof WaypointListScreen list) list.requestRefresh();
 			refresh();
 		});
 	}
 
 	private void loadPlayers() {
-		loading = true;
+		discovering = true;
 		playerLoadFailed = false;
-		notice = "Checking this world…";
 		refresh();
-		sharing.loadPlayers(result -> {
-			loading = false;
-			playersLoaded = true;
-			playerLoadFailed = !result.successful();
-			if (result.successful()) {
-				List<String> existing = party.snapshot().members();
-				players = result.value().stream()
-					.filter(player -> existing.stream().noneMatch(name -> name.equalsIgnoreCase(player.username())))
-					.toList();
-				notice = "";
-			} else notice = result.error();
-			refresh();
-		});
+		ShareRecipientDiscovery.load(sharing, false, this::finishPlayerLoad);
+	}
+
+	private void finishPlayerLoad(WaypointSharingService.Result<List<WaypointSharingService.Player>> result) {
+		discovering = false;
+		playersLoaded = true;
+		playerLoadFailed = !result.successful();
+		if (result.successful()) {
+			discoveredPlayers = result.value().stream().map(WaypointSharingService.Player::username).toList();
+			refreshAvailableInvites();
+			if (mode == Mode.CREATE) recipients.setAvailable(discoveredPlayers);
+		}
+		refresh();
 	}
 
 	private void retryLoadPlayers() {
-		if (loading) return;
-		playersLoaded = false;
-		loadPlayers();
+		if (discovering || loading) return;
+		discovering = true;
+		playerLoadFailed = false;
+		refresh();
+		ShareRecipientDiscovery.load(sharing, true, this::finishPlayerLoad);
 	}
 
 	private void confirmRemove(String username) {
+		boolean managed = com.wwaypoints.client.hoplite.HoplitePartyIntegration.managesLinkedParty();
 		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(
-			this,
-			Component.literal("Remove " + username + "?"),
-			Component.literal("They will immediately lose the transient party folder."),
+			this, Component.literal("Remove " + username + "?"),
+			Component.literal(managed
+				? "They will be removed from the Hoplite party and lose the Party Folder."
+				: "They will immediately lose the transient Party Folder."),
 			confirmed -> {
 				if (!confirmed) return;
 				loading = true;
+				refresh();
 				party.removeMember(username, result -> {
 					loading = false;
 					notice = result.successful() ? result.value() : result.error();
 					refresh();
 				});
-			},
-			Component.literal("Remove Player"),
-			Component.literal("Keep Player")
+			}, Component.literal("Remove Player"), Component.literal("Keep Player")
 		));
 	}
 
 	private void confirmExit() {
 		PartySyncService.Info current = party.snapshot();
 		boolean disband = current.owned();
+		boolean managed = com.wwaypoints.client.hoplite.HoplitePartyIntegration.managesLinkedParty();
 		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(
-			this,
-			Component.literal(disband ? "Disband Party?" : "Leave Party?"),
+			this, Component.literal(disband ? "Disband Party?" : "Leave Party?"),
 			Component.literal(disband
-				? "The party roster and all transient party waypoints will be deleted."
+				? managed
+					? "The Hoplite party and Party Folder will both be disbanded."
+					: "The party roster and all transient party waypoints will be deleted. Members will be notified."
 				: "You will lose the transient party folder immediately."),
 			confirmed -> {
 				if (!confirmed) return;
 				loading = true;
+				refresh();
 				ConsumerResult action = result -> {
 					loading = false;
 					notice = result.successful() ? result.value() : result.error();
@@ -278,10 +415,250 @@ final class PartySyncScreen extends ScaledModalScreen {
 				};
 				if (disband) party.disband(action::accept);
 				else party.leave(action::accept);
-			},
-			Component.literal(disband ? "Disband Party" : "Leave Party"),
-			Component.literal("Cancel")
+			}, Component.literal(disband ? "Disband Party" : "Leave Party"), Component.literal("Cancel")
 		));
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (!loading && (!party.snapshot().equals(displayedParty)
+			|| mode == Mode.MANAGE && (!people(party.snapshot()).equals(displayedPeople)
+				|| displayedPartyUiRevision != HoplitePartyIntegration.partyUiRevision()))) refresh();
+	}
+
+	private void confirmTransfer(String username) {
+		Boolean paid = displayedParty == null ? null : displayedParty.memberPaidStatus(username);
+		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(
+			this, Component.literal("Transfer party to " + username + "?"),
+			Component.literal(Boolean.TRUE.equals(paid)
+				? "They have Patreon access. This promotes them in Hoplite and makes them the Party Folder leader."
+				: Boolean.FALSE.equals(paid)
+					? "They do not have Patreon access. They will become the Hoplite and Party Folder leader, but folder editing will be unavailable."
+					: "Their Patreon access could not be verified. They will become the Hoplite and Party Folder leader; folder editing depends on their access."),
+			confirmed -> {
+				if (!confirmed) return;
+				loading = true;
+				refresh();
+				party.transferOwnership(username, result -> {
+					loading = false;
+					notice = result.successful() ? result.value() : result.error();
+					refresh();
+				});
+			}, Component.literal("Transfer"), Component.literal("Cancel")
+		));
+	}
+
+	@Override
+	protected void renderModalHeaderTitle(GuiGraphics graphics) {
+		int x = mode == Mode.MANAGE ? panelX + 14 : panelX + padding;
+		WaypointListRenderUtil.blitTintedScaledIcon(graphics, PARTY_ICON, x, panelY + 4, 16, 16, 16, 0xFFBD91EC);
+		graphics.drawString(font, mode == Mode.MANAGE ? "Manage Party Folder" : "Party Folder", x + 22, panelY + 8, UiTheme.TEXT, false);
+	}
+
+	@Override
+	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		int x = mode == Mode.MANAGE ? panelX + 14 : panelX + padding;
+		int width = mode == Mode.MANAGE ? panelWidth - 28 : panelWidth - padding * 2;
+		SharingAuthService.Snapshot account = auth.snapshot();
+		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
+			drawWrapped(graphics, account.message(), x, panelY + 42, width, UiTheme.TEXT_MUTED, 4);
+			return;
+		}
+		if (mode == Mode.CREATE) {
+			drawWrapped(graphics,
+				party.snapshot().present() && !party.onCurrentNetwork()
+					? "You already have an active Party Folder on another server. Starting here will replace it."
+					: "Share across this server network. The party ends after the host is away for five minutes.",
+				x, panelY + 38, width, UiTheme.TEXT_MUTED, 3);
+			recipients.render(graphics, font);
+		} else if (displayedParty != null && peopleLayout != null) {
+			drawWrapped(graphics, manageDescription(displayedParty), x, panelY + 38, width, UiTheme.TEXT_MUTED, 2);
+			if (availablePlayersExpanded && canInvite(account)) {
+				availableInvites.render(graphics, font, discovering, playerLoadFailed);
+			}
+			renderPeople(graphics, x, width);
+		}
+		if (!notice.isBlank()) drawWrapped(graphics, notice, x,
+			panelY + panelHeight - (mode == Mode.MANAGE ? 72 : 62), width,
+			notice.startsWith("Could") || notice.contains("required") ? 0xFFFF9A9A : UiTheme.TEXT_MUTED, 2);
+	}
+
+	private void renderPeople(GuiGraphics graphics, int x, int width) {
+		boolean owned = displayedParty.owned();
+		long pending = displayedPeople.stream().filter(PartyPeopleRoster.Person::pending).count();
+		boolean showInvite = canInvite(auth.snapshot());
+		if (showInvite) {
+			int cardY = panelY + 58;
+			int cardHeight = width < 450 ? 82 : 56;
+			graphics.fill(x, cardY, x + width, cardY + cardHeight, UiTheme.CONTROL_BG_STRONG);
+			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, cardY, width, cardHeight, UiTheme.CONTROL_BORDER);
+			WaypointListRenderUtil.blitTintedScaledIcon(graphics, SHARE_ICON, x + 12, cardY + 19, 18, 18, 16, UiTheme.TEXT);
+			graphics.drawString(font, "Invite Player", x + 42, cardY + 12, UiTheme.TEXT, false);
+			graphics.drawString(font, "Invite by username.", x + 42, cardY + 30, UiTheme.TEXT_MUTED, false);
+		}
+		long memberCount = displayedPeople.stream().filter(person -> !person.pending()).count() + 1;
+		graphics.drawString(font, "Members (" + memberCount + ")"
+			+ (pending > 0 ? "  ·  " + pending + " pending" : ""), x,
+			panelY + peopleLayout.rowTop() - 18, UiTheme.TEXT, false);
+		String ownerRole = owned ? "Leader (You)" : "Leader";
+		SharingPeopleRow.render(graphics, font, x, panelY + peopleLayout.rowTop(), width - 8, peopleLayout.rowHeight(),
+			displayedParty.owner(), ownerRole, false, true, false, 0, displayedParty.ownerConnected(),
+			displayedParty.ownerPaid(), PartyMemberPresence.offlineLabel(
+				PartyMemberPresence.visibleOfflineUntil(displayedParty.owner(), displayedParty.ownerConnected()),
+				System.currentTimeMillis()));
+		for (int index = peopleLayout.from(); index < peopleLayout.to(); index++) {
+			PartyPeopleRoster.Person person = displayedPeople.get(index);
+			SharingPeopleRow.render(graphics, font, x, panelY + peopleLayout.memberY(index), width - 8, peopleLayout.rowHeight(),
+				person.username(), person.pending() ? "Invited" : "Member",
+				owned, false, false, owned ? 184 : 0, person.connected(), person.paid(),
+				PartyMemberPresence.offlineLabel(PartyMemberPresence.visibleOfflineUntil(
+					person.username(), person.connected()),
+					System.currentTimeMillis()));
+		}
+		if (displayedPeople.isEmpty()) graphics.drawString(font, "No members or invitations yet",
+			x + 8, panelY + peopleLayout.memberY(peopleLayout.from()) + 6, UiTheme.TEXT_MUTED, false);
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
+			peopleTop(), peopleHeight(), peopleLayout.capacity(), displayedPeople.size(), page, 18);
+		if (thumb != null) {
+			int trackX = x + width - 3;
+			graphics.fill(trackX, peopleTop(), trackX + 2, peopleTop() + peopleHeight(), 0x503A4658);
+			graphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xFF718198);
+		}
+		graphics.hLine(x, x + width, panelY + panelHeight - 54, UiTheme.PANEL_BORDER);
+	}
+
+	private int peopleTop() { return panelY + peopleLayout.memberY(peopleLayout.from()); }
+	private int peopleHeight() { return peopleLayout.capacity() * (peopleLayout.rowHeight() + 4); }
+
+	private boolean peopleClick(double x, double y) {
+		if (mode != Mode.MANAGE || peopleLayout == null || displayedPeople.size() <= peopleLayout.capacity()) return false;
+		if (!UiListViewport.scrollbarTrackContains(x, y, panelX + panelWidth - 17, peopleTop(), peopleHeight(), 5)) return false;
+		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
+			peopleTop(), peopleHeight(), peopleLayout.capacity(), displayedPeople.size(), page, 18);
+		peopleGrab = y >= thumb.y() && y <= thumb.y() + thumb.height() ? y - thumb.y() : thumb.height() / 2.0;
+		draggingPeople = true;
+		peopleDrag(y);
+		return true;
+	}
+
+	private void peopleDrag(double y) {
+		int next = UiListViewport.scrollRowForScrollbarClick(y, peopleGrab, peopleTop(), peopleHeight(),
+			peopleLayout.capacity(), displayedPeople.size(), 18);
+		if (next != page) { page = next; refresh(); }
+	}
+
+	@Override
+	protected boolean submitOnEnter() {
+		return mode == Mode.MANAGE && inviteUsername != null && inviteUsername.isFocused()
+			|| mode == Mode.CREATE && !loading && recipients.enteringUsername();
+	}
+
+	@Override
+	protected void submitModal() {
+		if (mode == Mode.MANAGE) inviteUsername();
+		else recipients.addUsername();
+	}
+
+	@Override
+	protected void renderModalOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+		UiDropdown.renderGlobalMenu(graphics, mouseX, mouseY);
+		renderProfileTooltip(graphics, mouseX, mouseY);
+	}
+
+	private void renderProfileTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+		if (mode != Mode.MANAGE || displayedParty == null || peopleLayout == null) return;
+		int faceX = panelX + 22;
+		int ownerFaceY = panelY + peopleLayout.rowTop() + (peopleLayout.rowHeight() - 24) / 2;
+		if (insideFace(mouseX, mouseY, faceX, ownerFaceY)) {
+			com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, font,
+				PartyMemberPresence.tooltip(true, displayedParty.ownerConnected(), displayedParty.ownerPaid()),
+				mouseX, mouseY);
+			return;
+		}
+		for (int index = peopleLayout.from(); index < peopleLayout.to(); index++) {
+			PartyPeopleRoster.Person person = displayedPeople.get(index);
+			int faceY = panelY + peopleLayout.memberY(index) + (peopleLayout.rowHeight() - 24) / 2;
+			if (!insideFace(mouseX, mouseY, faceX, faceY)) continue;
+			com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, font,
+				PartyMemberPresence.tooltip(person.wwaypointsUser(), person.connected(), person.paid()),
+				mouseX, mouseY);
+			return;
+		}
+	}
+
+	private static boolean insideFace(int mouseX, int mouseY, int x, int y) {
+		return mouseX >= x && mouseX < x + 24 && mouseY >= y && mouseY < y + 24;
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		if (UiDropdown.handleGlobalScroll(mouseX / screenScale, mouseY / screenScale, deltaY)) return true;
+		if (mode == Mode.MANAGE && availablePlayersExpanded
+			&& availableInvites.scroll(mouseX / screenScale, mouseY / screenScale, deltaY)) { refresh(); return true; }
+		if (mode == Mode.MANAGE && peopleLayout != null && UiListViewport.contains(
+			mouseX / screenScale, mouseY / screenScale, panelX + 14, peopleTop(), panelWidth - 28, peopleHeight())) {
+			int next = UiListViewport.scrollRowByWheel(page, deltaY, displayedPeople.size(), peopleLayout.capacity());
+			if (next != page) { page = next; refresh(); }
+			return true;
+		}
+		if (mode == Mode.CREATE && recipients.scroll(mouseX / screenScale, mouseY / screenScale, deltaY)) return true;
+		//? if >=1.20.2 {
+		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+		//?} else {
+		/*return super.mouseScrolled(mouseX, mouseY, deltaY);
+		*///?}
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (event != null) {
+			net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(
+				event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+			if (UiDropdown.handleGlobalClick(scaled)) return true;
+		}
+		if (event != null && event.button() == 0 && availablePlayersExpanded
+			&& availableInvites.click(event.x() / screenScale, event.y() / screenScale)) return true;
+		if (event != null && event.button() == 0 && peopleClick(event.x() / screenScale, event.y() / screenScale)) return true;
+		if (event != null && event.button() == 0 && mode == Mode.CREATE
+			&& recipients.click(event.x() / screenScale, event.y() / screenScale)) return true;
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (event != null && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
+			UiDropdown.closeAnyMenu();
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		if (event != null && event.button() == 0 && availablePlayersExpanded
+			&& availableInvites.drag(event.y() / screenScale)) { refresh(); return true; }
+		if (event != null && event.button() == 0 && draggingPeople) { peopleDrag(event.y() / screenScale); return true; }
+		if (event != null && event.button() == 0 && mode == Mode.CREATE && recipients.drag(event.y() / screenScale)) return true;
+		return super.mouseDragged(event, dragX, dragY);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (event != null && event.button() == 0 && availableInvites.release()) return true;
+		if (event != null && event.button() == 0 && draggingPeople) { draggingPeople = false; return true; }
+		if (event != null && event.button() == 0 && recipients.release()) return true;
+		return super.mouseReleased(event);
+	}
+
+	private void addHeaderCloseButton() {
+		addModalWidget(new UiTextureButton(panelX + panelWidth - 22, panelY + 4, 16, 16,
+			Component.literal("Close"), () -> CLOSE_ICON, 10, 3, this::closeToParent)
+			.withIconTint(() -> UiTheme.TEXT_MUTED));
 	}
 
 	private void addCloseButton() {
@@ -294,35 +671,32 @@ final class PartySyncScreen extends ScaledModalScreen {
 		Minecraft client = Minecraft.getInstance();
 		if (client == null) return;
 		client.execute(() -> {
+			UiDropdown.closeAnyMenu();
+			recipients.rememberFocus();
+			if (inviteUsername != null) {
+				inviteUsernameValue = inviteUsername.getValue();
+				restoreInviteFocus = inviteUsername.isFocused();
+			}
+			inviteUsername = null;
+			inlineInviteButton = null;
 			clearWidgets();
 			initModal();
 		});
 	}
 
-	@Override
-	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		int textX = panelX + padding;
-		int textWidth = panelWidth - padding * 2;
-		PartySyncService.Info current = party.snapshot();
-		String description = switch (mode) {
-			case CREATE -> "Select players to invite. Party waypoints are discarded when the host changes worlds.";
-			case INVITE -> "Select a signed-in player from this exact world.";
-			case MANAGE -> statusDescription(current);
-		};
-		drawWrapped(graphics, description, textX, panelY + 42, textWidth, UiTheme.TEXT_MUTED, 3);
-		if (!notice.isBlank()) drawWrapped(graphics, notice, textX, panelY + panelHeight - 50, textWidth - 128,
-			notice.startsWith("Could") || notice.contains("required") ? 0xFFFF9A9A : UiTheme.TEXT_MUTED, 2);
+	private static String manageDescription(PartySyncService.Info current) {
+		if (!current.present()) return "This party is no longer available.";
+		if (!current.active()) return statusDescription(current);
+		return current.owned()
+			? "Leader: " + current.owner() + " / Manage party access."
+			: "Leader: " + current.owner() + " / Party waypoints sync across this server network.";
 	}
 
 	private static String statusDescription(PartySyncService.Info current) {
-		if (!current.present()) return "This party is no longer available.";
 		return switch (current.status()) {
-			case "active" -> current.owned()
-				? "You are the host. Party waypoints are visible to members in this world."
-				: "Host: " + current.owner() + " · Party waypoints are live in this world.";
-			case "host_offline" -> "Host offline. Members are temporarily suspended; the party expires in "
+			case "host_offline" -> "Host offline. The party expires in "
 				+ Math.max(0L, (current.graceSeconds() + 59L) / 60L) + " minutes.";
-			default -> "The party is active, but its waypoints stay hidden until you join the host's world.";
+			default -> "The party is active, but its waypoints stay hidden until you join its network.";
 		};
 	}
 
@@ -333,11 +707,11 @@ final class PartySyncScreen extends ScaledModalScreen {
 		}
 	}
 
-	private enum Mode {
-		CREATE,
-		INVITE,
-		MANAGE
+	private static ResourceLocation icon(String name) {
+		return com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/" + name);
 	}
+
+	private enum Mode { CREATE, MANAGE }
 
 	@FunctionalInterface
 	private interface ConsumerResult {

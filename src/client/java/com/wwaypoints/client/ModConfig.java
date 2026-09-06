@@ -5,6 +5,7 @@ import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.sharing.ReceivedLabelAppearance;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -93,6 +94,9 @@ public class ModConfig {
 	 */
 	/** Master switch for all Hoplite-related features. */
 	public boolean hopliteEnabled = true;
+	public boolean hoplitePartyManagement = true;
+	public boolean hopliteNewWaypointsToParty = true;
+	public String hopliteLinkedPartyId = "";
 	public enum DefaultColorRule {
 		FIXED,
 		RANDOM,
@@ -248,6 +252,8 @@ public class ModConfig {
 
 	/** Controls UI motion. ALL is the default, REDUCED keeps legacy motion, NONE snaps UI changes. */
 	public UiAnimationMode uiAnimationMode = UiAnimationMode.ALL;
+	/** Local label appearance preference for received waypoints and shared folder members. */
+	public ReceivedLabelAppearance receivedLabelAppearance = ReceivedLabelAppearance.EXACT;
 
 	/** Last folder used by Import/Export screen native dialogs. */
 	public String importExportLastFolder = "";

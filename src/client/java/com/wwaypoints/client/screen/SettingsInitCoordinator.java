@@ -11,7 +11,7 @@ final class SettingsInitCoordinator {
 		float ui = SettingsContentLayout.uiScale(screen.width);
 		int margin = 8;
 		computeFrameLayout(screen, margin);
-		int headerHeight = Math.max(16, Math.round(18.0F * ui));
+		int headerHeight = SettingsTopControlsFactory.HEADER_HEIGHT - 6;
 		int headerGap = Math.max(4, Math.round(6.0F * ui));
 		int btnH = Math.max(14, Math.round(20.0F * ui));
 		int rowGap = Math.max(3, Math.round(6.0F * ui));
@@ -131,7 +131,8 @@ final class SettingsInitCoordinator {
 	}
 
 	static void addDetachedStylistCloseButton(SettingsScreen screen) {
-		UiTextureButton closeBtn = SettingsTopControlsFactory.detachedCloseButton(screen.frameRight, screen.frameTop, () -> SettingsScreen.CLOSE_ICON, screen::closeScreen);
+		UiTextureButton closeBtn = SettingsTopControlsFactory.detachedCloseButton(screen.frameRight, screen.frameTop,
+			SettingsTopControlsFactory::closeIcon, screen::closeScreen);
 		screen.addSettingsWidget(closeBtn);
 		screen.putTip(closeBtn, "Close label editor");
 		screen.fixedWidgets.add(closeBtn);
@@ -206,8 +207,8 @@ final class SettingsInitCoordinator {
 			screen.frameTop,
 			SettingsScreen.windowedMode,
 			SettingsExtensions.active(screen) != null ? null : screen.page,
-			() -> SettingsScreen.CLOSE_ICON,
-			() -> SettingsScreen.windowedMode ? SettingsScreen.EXPAND_ICON_WINDOWED : SettingsScreen.EXPAND_ICON_MAXIMIZED,
+			SettingsTopControlsFactory::closeIcon,
+			() -> SettingsTopControlsFactory.expandIcon(SettingsScreen.windowedMode),
 			() -> ComposerResetButton.RESET_ICON,
 			screen::closeScreen,
 			screen::toggleWindowedMode,

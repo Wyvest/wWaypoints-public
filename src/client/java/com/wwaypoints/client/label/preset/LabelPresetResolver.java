@@ -4,9 +4,10 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.label.compose.LabelComposition;
+import com.wwaypoints.client.sharing.ReceivedLabelAppearanceService;
 
 /** Resolves effective preset composition, globals, and scale curves for a waypoint. */
-final class LabelPresetResolver {
+public final class LabelPresetResolver {
 	private LabelPresetResolver() {
 	}
 
@@ -39,9 +40,10 @@ final class LabelPresetResolver {
 	 * Per-waypoint composition/color overrides aren't affected — those live elsewhere.
 	 */
 	static LabelPresetStore.CurveParams effectiveCurveFor(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.ModConfig cfg) {
-		LabelGlobals g = null;
+		var received = ReceivedLabelAppearanceService.resolve(waypoint, cfg);
+		LabelGlobals g = received != null ? received.globals() : null;
 		ModConfig.HopliteAppearance special = specialAppearanceFor(waypoint, cfg);
-		if (special != null && special.labelGlobals != null && (waypoint == null || !waypoint.hasLabelGlobals())) {
+		if (g == null && special != null && special.labelGlobals != null && (waypoint == null || !waypoint.hasLabelGlobals())) {
 			g = special.labelGlobals;
 		}
 		if (g == null && waypoint != null && waypoint.hasSourcePresetId()) {
@@ -64,6 +66,12 @@ final class LabelPresetResolver {
 	}
 
 	static LabelComposition effectiveComposition(com.wwaypoints.client.Waypoint waypoint, com.wwaypoints.client.ModConfig cfg) {
+		var received = ReceivedLabelAppearanceService.resolve(waypoint, cfg);
+		return received != null ? received.composition() : storedComposition(waypoint, cfg);
+	}
+
+	/** Canonical appearance for persistence and transport, before receiver-only interpretation. */
+	public static LabelComposition storedComposition(Waypoint waypoint, ModConfig cfg) {
 		if (waypoint != null && waypoint.hasLabelComposition()) {
 			return waypoint.getLabelComposition();
 		}
@@ -85,6 +93,12 @@ final class LabelPresetResolver {
 	}
 
 	static LabelGlobals effectiveGlobals(com.wwaypoints.client.Waypoint waypoint) {
+		var received = ReceivedLabelAppearanceService.resolve(waypoint, WaypointsClient.getConfig());
+		return received != null ? received.globals() : storedGlobals(waypoint);
+	}
+
+	/** Canonical globals must never contain another recipient's display preference. */
+	public static LabelGlobals storedGlobals(Waypoint waypoint) {
 		if (waypoint != null && waypoint.hasLabelGlobals()) {
 			return waypoint.getLabelGlobals();
 		}

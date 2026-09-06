@@ -16,6 +16,10 @@ public final class PlayerFaceRenderer {
 	private PlayerFaceRenderer() {
 	}
 
+	public static void draw(GuiGraphics graphics, PlayerSkin skin, int x, int y, int size) {
+		draw(graphics, skin, x, y, size, 0xFFFFFFFF);
+	}
+
 	public static void draw(GuiGraphics graphics, PlayerSkin skin, int x, int y, int size, int tintArgb) {
 		if (graphics == null || skin == null || skin.body() == null) {
 			return;

@@ -201,6 +201,7 @@ final class SettingsRowControls {
 		UiToggle toggle = new UiToggle(layout.controlX(), y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
 		toggle.active = enabled;
 		screen.addSettingsWidget(toggle);
+		SettingsContentRows.bindContentWidgetActive(screen, toggle, enabledSupplier);
 		screen.searchRowTextAllowed = true;
 		int extra = SettingsContentRows.addRowText(
 			screen, y, label, description, layout.innerX(), layout.labelW(), rowLabelColor(enabled), rowDescriptionColor(enabled), rowH

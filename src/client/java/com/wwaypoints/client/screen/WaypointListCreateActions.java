@@ -14,6 +14,7 @@ import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.sharing.PartyNewWaypointPlacement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 
@@ -21,7 +22,6 @@ import java.util.function.Consumer;
 
 final class WaypointListCreateActions {
 	private static final int DEFAULT_FOLDER_PALETTE_INDEX = 4;
-	private static final int DEFAULT_SHARED_FOLDER_PALETTE_INDEX = 7;
 
 	private WaypointListCreateActions() {
 	}
@@ -76,7 +76,7 @@ final class WaypointListCreateActions {
 			return;
 		}
 		screen.pushUndoState();
-		int folderRgb = WaypointColors.presetRgb(true, DEFAULT_SHARED_FOLDER_PALETTE_INDEX);
+		int folderRgb = SharedFolderDraftService.defaultColor();
 		float[] folderHsv = ColorUtil.rgbToHsv(folderRgb);
 		Waypoint folder = WaypointsClient.waypointManager.createEmptyFolder("Shared Folder", folderRgb);
 		folder.setColorHsv(folderHsv[0], folderHsv[1], folderHsv[2]);
@@ -181,6 +181,7 @@ final class WaypointListCreateActions {
 			created.setDisplayMode(dm);
 		}
 		screen.maybeAddWaypointToActiveScope(created);
+		PartyNewWaypointPlacement.placeCurrent(WaypointsClient.waypointManager, cfg, created);
 		screen.maybeExitDeathsFolderAfterWaypointCreated(created);
 		screen.maybeNavigateToContainerAfterWaypointCreated(created);
 
@@ -348,6 +349,7 @@ final class WaypointListCreateActions {
 		}
 		Waypoint toSelect = created;
 		screen.maybeAddWaypointToActiveScope(created);
+		PartyNewWaypointPlacement.placeCurrent(WaypointsClient.waypointManager, cfg, created);
 		boolean exitedDeaths = screen.maybeExitDeathsFolderAfterWaypointCreated(created);
 		boolean navChanged = screen.maybeNavigateToContainerAfterWaypointCreated(created);
 		WaypointsClient.saveWaypoints();

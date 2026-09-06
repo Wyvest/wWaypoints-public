@@ -8,6 +8,7 @@ plugins {
 }
 
 apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
 apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
 
 val compatibilityMinecraftRange = extra["compatibility.minecraftRange"] as String

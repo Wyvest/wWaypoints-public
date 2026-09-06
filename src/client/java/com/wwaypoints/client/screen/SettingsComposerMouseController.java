@@ -34,6 +34,7 @@ final class SettingsComposerMouseController {
          return false;
       }
       MouseButtonEvent scaled = SettingsScaleAnimation.scaleMouseEvent(screen, event);
+      if (scaled.button() == 0) UiTextInputFocus.blurOutside(screen, scaled.x(), scaled.y());
       if (SettingsTemplatesPage.handleImportModalClick(screen, scaled)) {
          return true;
       }

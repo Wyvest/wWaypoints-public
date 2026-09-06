@@ -13,6 +13,7 @@ final class WaypointListLockActions {
 		if (waypoint == null) {
 			return false;
 		}
+		if (!com.wwaypoints.client.sharing.WaypointSharingService.get().canEditWaypoint(waypoint)) return true;
 		return manager.isLockedIncludingContainers(waypoint);
 	}
 
@@ -32,7 +33,11 @@ final class WaypointListLockActions {
 		if (selection == null || selection.isEmpty()) {
 			return false;
 		}
-		return selection.stream().anyMatch(w -> w != null && w.isLocked());
+		return selection.stream().anyMatch(w -> lockable(w) && w.isLocked());
+	}
+
+	static boolean lockable(Waypoint waypoint) {
+		return waypoint != null && !SharedFolderVisuals.isSharedFolder(waypoint);
 	}
 
 	static void toggle(
@@ -45,7 +50,7 @@ final class WaypointListLockActions {
 		if (selection == null || selection.isEmpty()) {
 			return;
 		}
-		List<Waypoint> effective = selection;
+		List<Waypoint> effective = selection.stream().filter(WaypointListLockActions::lockable).toList();
 		if (effective.isEmpty()) {
 			return;
 		}

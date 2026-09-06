@@ -177,7 +177,7 @@ final class SharingContextResolver {
 
 	static String unavailableMessage(Minecraft client) {
 		return client != null && client.getSingleplayerServer() != null
-			? "Open this world to LAN before starting Party Sync."
+			? "Open this world to LAN before starting a Party Folder."
 			: "Join a multiplayer world before sharing.";
 	}
 

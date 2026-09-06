@@ -6,6 +6,7 @@ plugins {
 }
 
 apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
 
 version = "${property("mod.version")}+mc${sc.current.version}"
 group = property("mod.group") as String

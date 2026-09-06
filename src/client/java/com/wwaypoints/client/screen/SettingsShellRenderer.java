@@ -128,10 +128,10 @@ final class SettingsShellRenderer {
 		int y1 = panelBottom;
 		guiGraphics.fill(sidebarX0, y0, sidebarX1, y1, -1341124592);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, sidebarX0, y0, sidebarX1 - sidebarX0, y1 - y0, 822083583);
-		guiGraphics.fill(sidebarX0, y0, sidebarX1, y0 + 24, -2145378272);
+		guiGraphics.fill(sidebarX0, y0, sidebarX1, y0 + SettingsTopControlsFactory.HEADER_HEIGHT, -2145378272);
 		guiGraphics.fill(panelX0, y0, panelX1, y1, -1341124592);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, panelX0, y0, panelX1 - panelX0, y1 - y0, 822083583);
-		guiGraphics.fill(panelX0, y0, panelX1, y0 + 24, -2145378272);
+		guiGraphics.fill(panelX0, y0, panelX1, y0 + SettingsTopControlsFactory.HEADER_HEIGHT, -2145378272);
 		if (drawText && font != null) {
 			guiGraphics.drawCenteredString(font, Component.literal("wWaypoints"), sidebarLeft + sidebarWidth / 2, panelTop + 2, -1381654);
 			renderSearchBoxChrome(guiGraphics, settingsSearchBox, searchActive);

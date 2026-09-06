@@ -1,0 +1,142 @@
+package com.wwaypoints.client.sharing;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.Deflater;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/** Standard HTTP encodings and conditional reads; no sharing rules or persisted cache. */
+final class SharingHttpTransport {
+	private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8))
+		.followRedirects(HttpClient.Redirect.NEVER).build();
+	private static final int MAX_RESPONSE_BYTES = 256 * 1024 * 1024; // API permits 200 folders of up to 1 MiB.
+	private static final int MAX_CACHE_BYTES = 8 * 1024 * 1024;
+	private static final int MAX_CACHE_ENTRY_BYTES = 2 * 1024 * 1024;
+	private final URI base;
+	private final Map<String, Cached> cache = new LinkedHashMap<>(8, 0.75f, true);
+	private String account = "";
+	private long generation;
+	private int cacheBytes;
+
+	SharingHttpTransport(URI base) { this.base = base; }
+
+	static HttpClient httpClient() { return CLIENT; }
+
+	CompletableFuture<Response> request(String token, String path, String method, String json) {
+		final Cached previous;
+		final long requestGeneration;
+		synchronized (this) {
+			if (!account.equals(token)) {
+				account = token;
+				generation++;
+				cache.clear();
+				cacheBytes = 0;
+			}
+			requestGeneration = generation;
+			previous = "GET".equals(method) ? cache.get(path) : null;
+		}
+		return CompletableFuture.supplyAsync(() -> {
+			HttpRequest.Builder request = HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(12))
+				.header("Authorization", "Bearer " + token).header("X-WSmoothie-Client", "wWaypoints")
+				.header("Accept", "application/json").header("Accept-Encoding", "gzip");
+			if (previous != null) request.header("If-None-Match", previous.etag());
+			if (json == null) request.method(method, HttpRequest.BodyPublishers.noBody());
+			else {
+				Encoded encoded = encode(json);
+				request.header("Content-Type", "application/json");
+				if (encoded.compressed()) request.header("Content-Encoding", "gzip");
+				request.method(method, HttpRequest.BodyPublishers.ofByteArray(encoded.bytes()));
+			}
+			return request.build();
+		}).thenCompose(request -> CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()))
+			.thenCompose(response -> CompletableFuture.supplyAsync(() -> {
+				try (InputStream body = response.body()) {
+					if (response.statusCode() == 304) {
+						synchronized (this) {
+							if (requestGeneration != generation || previous == null) throw new IOException("Sharing cache changed during request");
+						}
+						return new Response(200, previous.body());
+					}
+					String encoding = response.headers().firstValue("Content-Encoding").orElse("");
+					String decoded = decode(body, encoding, MAX_RESPONSE_BYTES);
+					String etag = response.headers().firstValue("ETag").orElse("");
+					if ("GET".equals(method) && response.statusCode() == 200) {
+						remember(path, etag, decoded, requestGeneration);
+					}
+					return new Response(response.statusCode(), decoded);
+				} catch (IOException error) {
+					throw new CompletionException(error);
+				}
+			}).orTimeout(12, TimeUnit.SECONDS).whenComplete((ignored, error) -> {
+				if (error != null) {
+					try { response.body().close(); } catch (IOException ignoredClose) { }
+				}
+			}));
+	}
+
+	private synchronized void remember(String path, String etag, String body, long requestGeneration) {
+		if (requestGeneration != generation) return;
+		Cached removed = cache.remove(path);
+		if (removed != null) cacheBytes -= removed.bytes();
+		// Conservatively account for UTF-16 String storage, including non-ASCII names.
+		int bytes = body.length() * 2;
+		if (etag.isBlank() || bytes > MAX_CACHE_ENTRY_BYTES) return;
+		while (!cache.isEmpty() && (cache.size() >= 8 || cacheBytes + bytes > MAX_CACHE_BYTES)) {
+			String oldest = cache.keySet().iterator().next();
+			cacheBytes -= cache.remove(oldest).bytes();
+		}
+		cache.put(path, new Cached(etag, body, bytes));
+		cacheBytes += bytes;
+	}
+
+	static Encoded encode(String json) {
+		byte[] plain = json.getBytes(StandardCharsets.UTF_8);
+		if (plain.length < 1_024) return new Encoded(plain, false);
+		try {
+			ByteArrayOutputStream output = new ByteArrayOutputStream();
+			try (GZIPOutputStream gzip = new FastGzip(output)) {
+				gzip.write(plain);
+			}
+			byte[] compressed = output.toByteArray();
+			return compressed.length + 64 < plain.length ? new Encoded(compressed, true) : new Encoded(plain, false);
+		} catch (IOException error) {
+			throw new CompletionException(error);
+		}
+	}
+
+	static String decode(InputStream body, String encoding, int limit) throws IOException {
+		InputStream decoded;
+		if (encoding.isEmpty() || "identity".equalsIgnoreCase(encoding)) decoded = body;
+		else if ("gzip".equalsIgnoreCase(encoding)) decoded = new GZIPInputStream(body);
+		else throw new IOException("Unsupported sharing response encoding");
+		try (decoded) {
+			byte[] bytes = decoded.readNBytes(limit + 1);
+			if (bytes.length > limit) throw new IOException("Sharing response exceeds size limit");
+			return new String(bytes, StandardCharsets.UTF_8);
+		}
+	}
+
+	record Response(int statusCode, String body) { }
+	record Encoded(byte[] bytes, boolean compressed) { }
+	private record Cached(String etag, String body, int bytes) { }
+
+	private static final class FastGzip extends GZIPOutputStream {
+		FastGzip(ByteArrayOutputStream output) throws IOException {
+			super(output);
+			def.setLevel(Deflater.BEST_SPEED);
+		}
+	}
+}

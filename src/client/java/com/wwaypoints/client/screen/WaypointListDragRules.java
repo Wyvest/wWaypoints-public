@@ -9,6 +9,16 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 final class WaypointListDragRules {
+	static final String READ_ONLY_FOLDER_MESSAGE = "You don't have edit permissions in this folder.";
+	static final String PARTY_HOST_ACCESS_MESSAGE = "The Party Folder host does not have access to run a Party Folder.";
+
+	static String sharedFolderPermissionReason(ListEntry target, boolean folderReorder,
+		String readOnlyFolderId, Predicate<String> readOnlyMember) {
+		if (folderReorder || target == null || target.waypoint == null || readOnlyFolderId == null) return null;
+		return readOnlyFolderId.equals(target.waypoint.getId()) || readOnlyFolderId.equals(target.folderId)
+			|| readOnlyMember.test(target.waypoint.getId())
+			? READ_ONLY_FOLDER_MESSAGE : null;
+	}
 	private WaypointListDragRules() {
 	}
 

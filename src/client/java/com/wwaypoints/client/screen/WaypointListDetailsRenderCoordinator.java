@@ -60,7 +60,7 @@ final class WaypointListDetailsRenderCoordinator {
 			screen.compactAdvancedBounds.y(),
 			screen.compactAdvancedBounds.width(),
 			screen.compactAdvancedBounds.height(),
-			screen.lockedToggleRow,
+			screen.sharedFolderEditor != null && screen.sharedFolderEditor.active() ? null : screen.lockedToggleRow,
 			screen.openClumpToggleButton,
 			screen.groupCollapseDistanceSlider
 		);
@@ -129,6 +129,7 @@ final class WaypointListDetailsRenderCoordinator {
 			mouseY,
 			delta,
 			() -> {
+				if (screen.sharedFolderEditor != null) screen.sharedFolderEditor.renderSections(guiGraphics);
 				renderDetailsRowDividers(screen, guiGraphics);
 				renderIconPreviewBox(screen, guiGraphics);
 				renderAdvancedCollapseDistanceRow(screen, guiGraphics, mouseX, mouseY);
@@ -250,7 +251,7 @@ final class WaypointListDetailsRenderCoordinator {
 			screen.detailsScrollState,
 			screen.detailsScrollLeft,
 			screen.detailsScrollWidth,
-			screen.detailsScrollTop,
+			WaypointListDetailsScrollCoordinator.viewportTop(screen),
 			screen.detailsScrollBottom,
 			screen.detailsScrollContentHeight,
 			screen.detailsScroll
@@ -282,6 +283,7 @@ final class WaypointListDetailsRenderCoordinator {
 
 	static void renderNamePlaceholder(WaypointListScreen screen, GuiGraphics guiGraphics) {
 		WaypointListNamePlaceholderRenderer.render(guiGraphics, screen.waypointListFont(), screen.nameField, WaypointListDetailsStateController.bulkNameFieldHasMixedNames(screen), WaypointListScreen.HINT_TEXT_RGB);
+		WaypointSharingAttributionPresenter.render(screen, guiGraphics);
 	}
 
 	static void renderHsvPicker(WaypointListScreen screen, GuiGraphics guiGraphics, int mouseX, int mouseY) {

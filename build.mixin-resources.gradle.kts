@@ -28,6 +28,8 @@ tasks.named<ProcessResources>("processResources") {
 			"AbstractWidgetAccessor",
 			"BitmapProviderGlyphAccessor",
 			"ChatListenerCoordsMixin",
+			"HopliteCaptureCommandsMixin",
+			"HopliteMenuScanMixin",
 			"BlockItemInvoker",
 			"ClientPacketListenerSignGuiMixin",
 			"EditBoxAccessor",

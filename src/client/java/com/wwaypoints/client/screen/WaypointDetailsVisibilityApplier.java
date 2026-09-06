@@ -103,7 +103,7 @@ final class WaypointDetailsVisibilityApplier {
 		setWidgetVisibleAndActive(controls.propertiesHeaderWidget(), false, false);
 		setWidgetVisibleAndActive(
 			controls.lockedToggleRow(),
-			state.hasSelection() || state.bulkEditing(),
+			(state.hasSelection() || state.bulkEditing()) && !state.sharedFolderSelected(),
 			(state.hasSelection() || state.bulkEditing()) && !state.sharedFolderSelected()
 		);
 		setWidgetVisibleAndActive(controls.iconButton(), false, false);

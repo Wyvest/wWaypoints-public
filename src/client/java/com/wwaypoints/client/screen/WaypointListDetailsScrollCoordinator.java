@@ -6,20 +6,24 @@ final class WaypointListDetailsScrollCoordinator {
 	private WaypointListDetailsScrollCoordinator() {
 	}
 
+	static int viewportTop(WaypointListScreen screen) {
+		return screen.sharedFolderEditor != null ? screen.sharedFolderEditor.viewportTop() : screen.detailsScrollTop;
+	}
+
 	static boolean isMouseOverDetailsScrollArea(WaypointListScreen screen, double mouseX, double mouseY) {
 		return WaypointListViewportModel.detailsScrollAreaContains(
 			screen.detailsScrollState.isEmpty(),
 			mouseX,
 			mouseY,
 			screen.detailsScrollLeft,
-			screen.detailsScrollTop,
+			viewportTop(screen),
 			screen.detailsScrollWidth,
 			screen.detailsScrollBottom
 		);
 	}
 
 	static double clampDetailsScroll(WaypointListScreen screen, double value) {
-		return WaypointListViewportModel.clampDetailsScroll(value, screen.detailsScrollContentHeight, screen.detailsScrollTop, screen.detailsScrollBottom);
+		return WaypointListViewportModel.clampDetailsScroll(value, screen.detailsScrollContentHeight, viewportTop(screen), screen.detailsScrollBottom);
 	}
 
 	static void registerDetailsScrollWidget(WaypointListScreen screen, AbstractWidget widget, DetailsColumn column) {
@@ -42,6 +46,7 @@ final class WaypointListDetailsScrollCoordinator {
 	}
 
 	static void snapshotDetailsDesiredVisibility(WaypointListScreen screen) {
+		if (screen.sharedFolderEditor != null) screen.sharedFolderEditor.updateVisibility();
 		screen.detailsScrollState.snapshotDesiredState();
 	}
 
@@ -50,6 +55,10 @@ final class WaypointListDetailsScrollCoordinator {
 	}
 
 	static void updateDetailsScrollPositions(WaypointListScreen screen) {
+		if (screen.sharedFolderEditor != null && screen.sharedFolderEditor.active()) {
+			screen.sharedFolderEditor.layout();
+			return;
+		}
 		screen.detailsScrollState.applyScrollPositions(screen.detailsScroll, screen.detailsScrollTop, screen.detailsScrollBottom);
 	}
 }

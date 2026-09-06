@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,6 +13,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointSharingInvitationTest {
+	@Test
+	void folderInvitationsAreVisibleAcrossDimensionsButOneTimeSharesStayScoped() {
+		for (WaypointSharingService.InvitationType type : WaypointSharingService.InvitationType.values()) {
+			var invitation = new WaypointSharingService.Invitation("id", type,
+				WaypointSharingService.InvitationDirection.INCOMING, "Host", "Friend", "", "Folder",
+				"minecraft:overworld", 60_000L, null);
+			assertTrue(invitation.visibleInDimension("minecraft:overworld"));
+			assertEquals(type != WaypointSharingService.InvitationType.WAYPOINTS,
+				invitation.visibleInDimension("minecraft:the_nether"));
+		}
+	}
+
 	@Test
 	void roundsCountdownUpAndExpiresAtDeadline() {
 		long deadline = 60_000L;
@@ -43,6 +56,18 @@ class WaypointSharingInvitationTest {
 		assertTrue(SharingInvitationNotifications.markNewIncoming(List.of(incoming), notified, 2_000L).isEmpty());
 	}
 
+	@Test
+	void acceptedFolderMemberWinsOverAStaleOutgoingInvitationSnapshot() {
+		WaypointSharingService.Invitation accepted = folderInvitation("folder", "Joined");
+		WaypointSharingService.Invitation waiting = folderInvitation("folder", "Waiting");
+		WaypointSharingService.Invitation otherFolder = folderInvitation("other", "Joined");
+		var people = new WaypointSharingService.FolderPeople(
+			"Owner", List.of("joined"), true, true, Map.of("joined", true));
+
+		assertEquals(List.of(waiting, otherFolder), SharedFolderInvitationReconciler.withoutAcceptedMembers(
+			List.of(accepted, waiting, otherFolder), Map.of("folder", people)));
+	}
+
 	private static WaypointSharingService.Invitation invitation(
 		String id,
 		WaypointSharingService.InvitationDirection direction,
@@ -51,6 +76,14 @@ class WaypointSharingInvitationTest {
 		return new WaypointSharingService.Invitation(
 			id, WaypointSharingService.InvitationType.WAYPOINTS, direction, "Sender", "Recipient",
 			"00000000000000000000000000000001", "", "minecraft:overworld", expiresAtEpochMs, new JsonObject()
+		);
+	}
+
+	private static WaypointSharingService.Invitation folderInvitation(String id, String recipient) {
+		return new WaypointSharingService.Invitation(
+			id, WaypointSharingService.InvitationType.SHARED_FOLDER,
+			WaypointSharingService.InvitationDirection.OUTGOING, "Owner", recipient,
+			"", "Folder", "minecraft:overworld", 60_000L, new JsonObject()
 		);
 	}
 }

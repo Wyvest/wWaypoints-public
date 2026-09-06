@@ -15,7 +15,6 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 	private static final ResourceLocation CLOSE_ICON = icon("close.png");
 
 	private final WaypointListScreen waypointList;
-	private boolean choosingSharedFolderType;
 
 	WaypointCreateMenuScreen(WaypointListScreen waypointList) {
 		super(waypointList, Component.literal("Create"), 340, 320, 320);
@@ -29,12 +28,6 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 		int y = panelY + 50;
 
 		addCloseButton();
-		if (choosingSharedFolderType) {
-			addSharedFolderChoices(x, y, width);
-			addFooterButton("Back", this::showMainMenu);
-			return;
-		}
-
 		addAction(x, y, width, "Create Waypoint", "Place a waypoint at the selected location.", WAYPOINT_ICON, 16,
 			() -> waypointList.enterCreateMode(true), true, true);
 		y += ACTION_HEIGHT + ACTION_GAP;
@@ -85,8 +78,7 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		String prompt = choosingSharedFolderType ? "Choose a shared folder type" : "Choose what to create";
-		graphics.drawString(font, Component.literal(prompt), panelX + padding, panelY + 32, UiTheme.TEXT_MUTED, false);
+		graphics.drawString(font, Component.literal("Choose what to create"), panelX + padding, panelY + 32, UiTheme.TEXT_MUTED, false);
 		graphics.hLine(panelX + padding, panelX + panelWidth - padding - 1, panelY + 46, UiTheme.PANEL_BORDER);
 		graphics.hLine(panelX + padding, panelX + panelWidth - padding - 1,
 			panelY + panelHeight - padding - buttonHeight - 6, UiTheme.PANEL_BORDER);
@@ -125,51 +117,11 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 			x, y, width, ACTION_HEIGHT,
 			Component.literal("New Shared Folder"),
 			Component.literal("Keep a folder live with other players."),
-			FOLDER_ICON, 16, this::showSharedFolderChoices,
-			WaypointCreateActionButton.VisualStyle.PARTY_SHARED
+			FOLDER_ICON, 16, () -> runOnWaypointList(waypointList::createSharedFolderFromContext, false),
+			WaypointCreateActionButton.VisualStyle.NORMAL_SHARED
 		);
 		button.active = active;
 		addModalWidget(button);
-	}
-
-	private void addSharedFolderChoices(int x, int y, int width) {
-		WaypointCreateActionButton normal = new WaypointCreateActionButton(
-			x,
-			y,
-			width,
-			ACTION_HEIGHT,
-			Component.literal("Normal Shared Folder"),
-			Component.literal("Sync a folder with invited players for this world."),
-			FOLDER_ICON,
-			16,
-			() -> runOnWaypointList(waypointList::createSharedFolderFromContext, false),
-			WaypointCreateActionButton.VisualStyle.NORMAL_SHARED
-		);
-		addModalWidget(normal);
-
-		WaypointCreateActionButton party = new WaypointCreateActionButton(
-			x,
-			y + ACTION_HEIGHT + ACTION_GAP,
-			width,
-			ACTION_HEIGHT,
-			Component.literal("Party Folder"),
-			Component.literal("Temporary waypoints for this server."),
-			FOLDER_ICON,
-			16,
-			() -> ScreenPopupHost.open(this, new PartySyncScreen(this, null)),
-			WaypointCreateActionButton.VisualStyle.PARTY_SHARED
-		);
-		addModalWidget(party);
-	}
-
-	private void showSharedFolderChoices() {
-		choosingSharedFolderType = true;
-		init();
-	}
-
-	private void showMainMenu() {
-		choosingSharedFolderType = false;
-		init();
 	}
 
 	private static ResourceLocation icon(String fileName) {

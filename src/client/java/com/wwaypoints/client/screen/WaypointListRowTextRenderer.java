@@ -36,9 +36,11 @@ final class WaypointListRowTextRenderer {
 		int lockRenderSize = 16;
 		int markerX = rowRight - (lockRenderSize + 8);
 		int markerY = drawY + Math.max(0, (listRowHeight - lockRenderSize) / 2);
-		boolean locked = waypoint != null && waypoint.isLocked();
+		SharedFolderVisuals.Access sharedAccess = SharedFolderVisuals.access(waypoint);
+		boolean locked = sharedAccess == null && waypoint != null && waypoint.isLocked();
+		boolean hasMarker = locked || sharedAccess != null;
 		int labelRightLimit = rowRight - 6;
-		if (locked) {
+		if (hasMarker) {
 			labelRightLimit = Math.min(labelRightLimit, markerX - 6);
 		}
 
@@ -76,14 +78,35 @@ final class WaypointListRowTextRenderer {
 		}
 		if (showDropIntoRow && isDropTarget && !showDropIntoIntentOnly) {
 			int arrowX = rowRight - 10;
-			if (locked && arrowX > markerX - 10) {
+			if (hasMarker && arrowX > markerX - 10) {
 				arrowX = markerX - 10;
 			}
 			guiGraphics.drawString(font, Component.literal(">"), arrowX, drawY + 7, scaleAlpha(0xFFB9E6C8, entryAnim), false);
 		}
 		if (locked && waypoint != null && lockIconTexture != null) {
 			WaypointListRenderUtil.renderLockIcon(guiGraphics, lockIconTexture, markerX, markerY, lockRenderSize, lockRenderSize, waypoint.getColor(), entryAnim);
+		} else if (sharedAccess != null && waypoint != null) {
+			renderSharedAccess(guiGraphics, waypoint, sharedAccess, markerX, markerY, entryAnim);
 		}
+	}
+
+	private static void renderSharedAccess(GuiGraphics graphics, Waypoint folder, SharedFolderVisuals.Access access,
+		int markerX, int markerY, float alpha) {
+		ResourceLocation icon;
+		int nativeSize;
+		if (access == SharedFolderVisuals.Access.OWNER) {
+			icon = SharedFolderVisuals.OWNER_ICON;
+			nativeSize = 16;
+		} else {
+			String role = access == SharedFolderVisuals.Access.EDITOR ? "Editor" : "Viewer";
+			icon = SharingPeopleRow.permissionIcon(role);
+			nativeSize = SharingPeopleRow.permissionIconSize(role);
+		}
+		int x = markerX + (16 - nativeSize) / 2;
+		int y = markerY + (16 - nativeSize) / 2;
+		int tint = scaleAlpha(0xFF000000 | (folder.getColor() & 0xFFFFFF), alpha);
+		// Native-size integer rendering preserves the supplied pixel art without resampling blur.
+		WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, x, y, nativeSize, nativeSize, nativeSize, tint);
 	}
 
 	private static int scaleAlpha(int argb, float scale) {

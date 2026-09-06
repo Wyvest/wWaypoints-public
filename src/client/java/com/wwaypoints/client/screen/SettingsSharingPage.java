@@ -1,7 +1,10 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.sharing.ReceivedLabelAppearance;
 import com.wwaypoints.client.sharing.SharingAuthService;
-import com.wwaypoints.client.sharing.PartySyncService;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -13,22 +16,21 @@ final class SettingsSharingPage {
 		int y = SettingsContentRows.addHeader(screen, startY, "Sharing");
 		y = SettingsContentRows.addSectionSpacer(screen, y, 8);
 		if (screen.searchIndexingMode) {
-			addVerificationRow(screen, y, btnH, rowGap, "Sharing automatically uses your signed-in Minecraft account. Patreon is optional.");
+			y = addVerificationRow(screen, y, btnH, rowGap, "Sharing automatically uses your signed-in Minecraft account. Connect Patreon for extra features.");
+			addReceivedAppearanceRow(screen, y, btnH, rowGap);
 			return;
 		}
 
 		SharingAuthService service = SharingAuthService.get();
 		service.ensureValidated(() -> refreshIfVisible(screen));
 		SharingAuthService.Snapshot state = service.snapshot();
-		switch (state.status()) {
+		y = switch (state.status()) {
 			case SIGNED_OUT -> addVerificationRow(screen, y, btnH, rowGap, state.message());
 			case ERROR -> addRetryRow(screen, y, btnH, rowGap, state.message());
 			case CHECKING, STARTING, WAITING -> addPendingRow(screen, y, btnH, rowGap, state);
-			case SIGNED_IN -> {
-				y = addPlanRow(screen, y, btnH, rowGap, state);
-				addPartyRow(screen, y, btnH, rowGap, state);
-			}
-		}
+			case SIGNED_IN -> addPlanRow(screen, y, btnH, rowGap, state);
+		};
+		addReceivedAppearanceRow(screen, y, btnH, rowGap);
 	}
 
 	private static int addVerificationRow(SettingsScreen screen, int y, int btnH, int rowGap, String description) {
@@ -62,21 +64,26 @@ final class SettingsSharingPage {
 		);
 		String description = state.patreonConnected()
 			? plan + ". Patreon is connected to this Minecraft account."
-			: plan + ". One-time sharing works now; connect Patreon only for supporter features.";
+			: plan + ". Connect Patreon for extra features.";
 		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap,
-			state.patreonConnected() ? "Patreon connected" : "Patreon optional", description, patreon);
+			state.patreonConnected() ? "Patreon connected" : "Connect Patreon", description, patreon);
 	}
 
-	private static int addPartyRow(SettingsScreen screen, int y, int btnH, int rowGap, SharingAuthService.Snapshot state) {
-		PartySyncService.Info party = PartySyncService.get().snapshot();
-		String label = party.present() ? "Manage Party Sync" : "Start Party Sync";
-		String description = party.present()
-			? "Party membership persists across lobbies; waypoints appear only in the host's current world."
-			: "Create an ephemeral party folder for fast-paced servers and proxy networks.";
-		UiButton open = new UiButton(0, 0, 10, btnH, Component.literal(label),
-			() -> ScreenPopupHost.open(screen, new PartySyncScreen(screen, null)), true, UiButton.Style.PRIMARY);
-		open.active = party.present() || state.paid();
-		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Party Sync", description, open);
+	private static int addReceivedAppearanceRow(SettingsScreen screen, int y, int btnH, int rowGap) {
+		ModConfig cfg = WaypointsClient.getConfig();
+		UiDropdown<ReceivedLabelAppearance> appearance = new UiDropdown<>(
+			0, 0, 10, btnH,
+			List.of(ReceivedLabelAppearance.EXACT, ReceivedLabelAppearance.BEST_FIT),
+			cfg.receivedLabelAppearance != null ? cfg.receivedLabelAppearance : ReceivedLabelAppearance.EXACT,
+			value -> value == ReceivedLabelAppearance.BEST_FIT ? "Best fit to my presets" : "Use exact appearance",
+			value -> {
+				SettingsConfigUndoModel.push(screen, cfg);
+				cfg.receivedLabelAppearance = value != null ? value : ReceivedLabelAppearance.EXACT;
+				WaypointsClient.saveConfig();
+			}
+		);
+		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Received label appearance",
+			"Use exact appearance or find the best fit to your presets. Only labels adapt; block properties stay exactly as sent.", appearance);
 	}
 
 	private static void verifyMinecraft(SettingsScreen screen) {
@@ -93,7 +100,8 @@ final class SettingsSharingPage {
 
 	private static void refreshIfVisible(SettingsScreen screen) {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) == screen && screen.page == SettingsScreen.Page.SHARING) {
+		if (minecraft != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(minecraft) == screen
+			&& (screen.page == SettingsScreen.Page.GENERAL || screen.page == SettingsScreen.Page.SHARING || screen.isSearchActive())) {
 			screen.refreshPage();
 		}
 	}

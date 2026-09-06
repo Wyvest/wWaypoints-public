@@ -5,6 +5,8 @@
   "client": [
     "BitmapProviderGlyphAccessor",
     "ChatListenerCoordsMixin",
+    "HopliteCaptureCommandsMixin",
+    "HopliteMenuScanMixin",
     "BlockItemInvoker",
     "ClientPacketListenerSignGuiMixin",
     //? if >=1.21.2

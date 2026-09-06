@@ -10,6 +10,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class WaypointListDragRulesTest {
+	@Test
+	void rejectsReadOnlyFolderHeadersAndNestedTargets() {
+		ListEntry folder = folderHeader(waypoint("shared", Waypoint.Type.FOLDER));
+		ListEntry member = new ListEntry(waypoint("member", Waypoint.Type.NORMAL), null, "shared", 1, false, false);
+		ListEntry nested = new ListEntry(waypoint("nested", Waypoint.Type.GROUP), null, null, 2, true, false);
+		for (ListEntry target : List.of(folder, member, nested)) {
+			assertEquals(WaypointListDragRules.READ_ONLY_FOLDER_MESSAGE,
+				WaypointListDragRules.sharedFolderPermissionReason(target, false, "shared", "nested"::equals));
+		}
+		ResolvedDropTarget rejected = new ResolvedDropTarget(DropMode.INVALID, new DropTarget(folder, false), 0,
+			folder, WaypointListDragRules.READ_ONLY_FOLDER_MESSAGE, false);
+		org.junit.jupiter.api.Assertions.assertTrue(WaypointListDropFeedbackModel.renderState(rejected, true, false, true).blockInvalid());
+	}
+
+	@Test
+	void preservesWritableTargetsAndRootFolderReordering() {
+		ListEntry folder = folderHeader(waypoint("shared", Waypoint.Type.FOLDER));
+		assertNull(WaypointListDragRules.sharedFolderPermissionReason(folder, false, null, id -> true));
+		assertNull(WaypointListDragRules.sharedFolderPermissionReason(folder, true, "shared", id -> true));
+		assertNull(WaypointListDragRules.sharedFolderPermissionReason(entry(waypoint("local", Waypoint.Type.NORMAL)), false, "shared", id -> false));
+	}
 	private static final Predicate<String> DEATHS_FOLDER = "deaths"::equals;
 	private static final Predicate<String> HOPLITE_FOLDER = "hoplite"::equals;
 	private static final Predicate<Waypoint> ALLOWED_HOPLITE_MEMBER = waypoint -> waypoint != null

@@ -6,6 +6,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
@@ -30,12 +31,21 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 	private List<T> values;
 	private final Function<T, String> labeler;
 	private final Function<T, ItemStack> iconer;
+	private Function<T, ResourceLocation> textureIconer;
+	private java.util.function.ToIntFunction<T> textureIconSizer = ignored -> 16;
 	private final java.util.function.Consumer<T> onChanged;
 	private final Style style;
 	private T value;
 	private Runnable headerDoubleClickHandler;
 	private boolean showHeaderIcon = true;
 	private String headerLabelOverride;
+	private Function<T, String> describer;
+
+	/** Adds explanatory menu rows while keeping the closed control compact. */
+	public UiDropdown<T> withDescriptions(Function<T, String> describer) {
+		this.describer = describer;
+		return this;
+	}
 
 	/** Optional: invoked when the user double-clicks the dropdown's header (instead of opening the menu). */
 	public UiDropdown<T> onHeaderDoubleClick(Runnable handler) {
@@ -142,6 +152,25 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		return s != null ? s : "";
 	}
 
+	/** Uses an existing GUI texture for option and header icons when item icons are not appropriate. */
+	public UiDropdown<T> withTextureIcons(Function<T, ResourceLocation> iconer) {
+		this.textureIconer = iconer;
+		return this;
+	}
+
+	/** Uses the supplied native texture size so pixel icons are not cropped or distorted. */
+	public UiDropdown<T> withTextureIcons(Function<T, ResourceLocation> iconer,
+		java.util.function.ToIntFunction<T> textureIconSizer) {
+		this.textureIconer = iconer;
+		this.textureIconSizer = textureIconSizer != null ? textureIconSizer : ignored -> 16;
+		return this;
+	}
+
+	private String descriptionFor(T v) {
+		String description = describer != null ? describer.apply(v) : null;
+		return description != null ? description : "";
+	}
+
 	private ItemStack iconFor(T v) {
 		if (iconer == null) {
 			return null;
@@ -154,6 +183,27 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		}
 	}
 
+	private ResourceLocation textureIconFor(T v) {
+		if (textureIconer == null) return null;
+		try {
+			return textureIconer.apply(v);
+		} catch (Exception ignored) {
+			return null;
+		}
+	}
+
+	private int textureIconSizeFor(T v) {
+		try {
+			return Math.max(1, textureIconSizer.applyAsInt(v));
+		} catch (Exception ignored) {
+			return 16;
+		}
+	}
+
+	private boolean hasIcon(T v) {
+		return iconFor(v) != null || textureIconFor(v) != null;
+	}
+
 	private boolean isMenuOpen() {
 		return openMenu != null && openMenu.owner == this;
 	}
@@ -163,6 +213,14 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 			return;
 		}
 		int rowH = Math.max(14, getHeight());
+		if (describer != null) {
+			var font = Minecraft.getInstance().font;
+			for (T option : values) {
+				int iconPadding = hasIcon(option) ? 16 : 0;
+				int lines = font.split(Component.literal(descriptionFor(option)), Math.max(1, getWidth() - 16 - iconPadding)).size();
+				rowH = Math.max(rowH, 12 + font.lineHeight + lines * (font.lineHeight + 2));
+			}
+		}
 		setOpenMenu(new OpenMenu<>(this, getX(), getY() + getHeight() + 2, getWidth(), rowH, 0), true);
 	}
 
@@ -306,6 +364,9 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	public static void renderGlobalMenu(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+		// A hosted popup renders its visual parent first. The dropdown state is global,
+		// so drawing it during that pass duplicates the popup at the parent's scale.
+		if (ScreenPopupHost.isRenderingVisualParent()) return;
 		tickMenuAnimation();
 		if (openMenu == null && renderedMenu == null) {
 			return;
@@ -358,6 +419,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, multiplyAlpha(UiTheme.ROW_HOVER_BG, 0.55f + 0.45f * reveal));
 			}
 			ItemStack icon = owner.iconFor(v);
+			ResourceLocation textureIcon = owner.textureIconFor(v);
 			int textX = x + 8;
 			if (icon != null) {
 				try {
@@ -365,9 +427,27 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 				} catch (Exception ignored) {
 				}
 				textX = x + 24;
+			} else if (textureIcon != null) {
+				int iconSize = owner.textureIconDrawSizeFor(v);
+				renderTextureIcon(guiGraphics, textureIcon, x + 5, rowY + (menu.rowH - iconSize) / 2, iconSize,
+					iconSize,
+					multiplyAlpha(0xFFFFFFFF, 0.55f + 0.45f * reveal));
+				textX = x + 24;
 			}
 			String text = owner.labelFor(v);
-			guiGraphics.drawString(mc.font, Component.literal(text), textX, rowY + textYPad, multiplyAlpha(UiTheme.TEXT, 0.55f + 0.45f * reveal), false);
+			Component title = Component.literal(text);
+			int titleY = rowY + textYPad;
+			if (owner.describer != null) {
+				title = title.copy().withStyle(net.minecraft.ChatFormatting.BOLD);
+				titleY = rowY + 5;
+				var lines = mc.font.split(Component.literal(owner.descriptionFor(v)), Math.max(1, w - (textX - x) - 8));
+				int descriptionY = titleY + mc.font.lineHeight + 4;
+				for (var line : lines) {
+					guiGraphics.drawString(mc.font, line, textX, descriptionY, multiplyAlpha(UiTheme.TEXT_MUTED, 0.55f + 0.45f * reveal), false);
+					descriptionY += mc.font.lineHeight + 2;
+				}
+			}
+			guiGraphics.drawString(mc.font, title, textX, titleY, multiplyAlpha(UiTheme.TEXT, 0.55f + 0.45f * reveal), false);
 			rowY += menu.rowH;
 		}
 
@@ -402,9 +482,10 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		Minecraft mc = Minecraft.getInstance();
 		int w = menu.w;
 		for (Object v : owner.values) {
-			String s = typed.labelFor(v);
-			int extra = typed.iconFor(v) != null ? 20 : 0;
-			w = Math.max(w, mc.font.width(s) + 16 + extra);
+			Component label = Component.literal(typed.labelFor(v));
+			if (typed.describer != null) label = label.copy().withStyle(net.minecraft.ChatFormatting.BOLD);
+			int extra = typed.hasIcon(v) ? 20 : 0;
+			w = Math.max(w, mc.font.width(label) + 16 + extra);
 		}
 		return Math.max(menu.w, w);
 	}
@@ -422,6 +503,13 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	private static int menuTop(OpenMenu<?> menu) {
+		if (menu.owner != null && menu.owner.describer != null) {
+			Minecraft mc = Minecraft.getInstance();
+			var screen = com.wwaypoints.client.compat.ClientScreenCompat.screen(mc);
+			int screenH = screen != null ? screen.height : mc.getWindow().getGuiScaledHeight();
+			int h = menuHeight(menu);
+			if (menu.y + h > screenH - 2) return Math.max(2, menu.owner.getY() - h - 2);
+		}
 		return menu.y;
 	}
 
@@ -444,12 +532,18 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 
 			Minecraft mc = Minecraft.getInstance();
 			ItemStack icon = showHeaderIcon ? iconFor(value) : null;
-			int iconPad = icon != null ? 18 : 0;
+			ResourceLocation textureIcon = showHeaderIcon ? textureIconFor(value) : null;
+			int iconPad = icon != null || textureIcon != null ? 18 : 0;
 			if (icon != null) {
 				try {
 					guiGraphics.renderItem(icon, x + 10, y + (h - 16) / 2);
 				} catch (Exception ignored) {
 				}
+			} else if (textureIcon != null) {
+				int iconSize = textureIconDrawSizeFor(value);
+				renderTextureIcon(guiGraphics, textureIcon, x + 11, y + (h - iconSize) / 2, iconSize,
+					iconSize,
+					active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
 			}
 			renderingHeader = true;
 			String label = headerLabelOverride != null ? headerLabelOverride : labelFor(value);
@@ -486,12 +580,18 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 
 		Minecraft mc = Minecraft.getInstance();
 		ItemStack icon = showHeaderIcon ? iconFor(value) : null;
-		int iconPad = icon != null ? 18 : 0;
+		ResourceLocation textureIcon = showHeaderIcon ? textureIconFor(value) : null;
+		int iconPad = icon != null || textureIcon != null ? 18 : 0;
 		if (icon != null) {
 			try {
 				guiGraphics.renderItem(icon, x + 4, y + (h - 16) / 2);
 			} catch (Exception ignored) {
 			}
+		} else if (textureIcon != null) {
+			int iconSize = textureIconDrawSizeFor(value);
+			renderTextureIcon(guiGraphics, textureIcon, x + 5, y + (h - iconSize) / 2, iconSize,
+				iconSize,
+				active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE);
 		}
 
 		renderingHeader = true;
@@ -506,6 +606,15 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		guiGraphics.drawString(mc.font, Component.literal(label), x + 6 + iconPad, textY, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
 
 		drawDropdownCaret(guiGraphics, x + w - 13, y, 10, h, active, openVisual);
+	}
+
+	private static void renderTextureIcon(GuiGraphics graphics, ResourceLocation texture, int x, int y,
+		int size, int textureSize, int tint) {
+		WaypointListRenderUtil.blitTintedScaledIcon(graphics, texture, x, y, size, size, textureSize, tint);
+	}
+
+	private int textureIconDrawSizeFor(T option) {
+		return Math.min(16, textureIconSizeFor(option));
 	}
 
 	private static void setOpenMenu(OpenMenu<?> menu, boolean restarting) {
@@ -636,5 +745,6 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 	@Override
 	protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
 		narrationElementOutput.add(NarratedElementType.TITLE, Component.literal(labelFor(value)));
+		if (describer != null) narrationElementOutput.add(NarratedElementType.HINT, Component.literal(descriptionFor(value)));
 	}
 }

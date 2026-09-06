@@ -7,6 +7,11 @@ final class WaypointListDetailsPanelController {
 	}
 
 	static void layoutDetailsScrollWidgets(WaypointListScreen screen) {
+		if (screen.sharedFolderEditor != null && screen.sharedFolderEditor.active()) {
+			screen.sharedFolderEditor.layout();
+			alignPrimaryToggleEdges(screen);
+			return;
+		}
 		WaypointDetailsScrollLayout.Context context = new WaypointDetailsScrollLayout.Context();
 		context.detailsScrollState = screen.detailsScrollState;
 		context.detailsScrollLeft = screen.detailsScrollLeft;
@@ -70,23 +75,31 @@ final class WaypointListDetailsPanelController {
 		context.folderKeybindRow = screen.folderKeybindRow;
 		context.lockedToggleRow = screen.lockedToggleRow;
 		WaypointDetailsScrollLayout.Result result = WaypointDetailsScrollLayout.layout(context);
-		alignPrimaryToggleEdges(screen);
 		screen.hsvSquareX = result.hsvSquareX();
 		screen.hsvSquareY = result.hsvSquareY();
 		screen.detailsScrollContentHeight = result.detailsScrollContentHeight();
 		screen.detailsScroll = result.detailsScroll();
 		screen.compactAdvancedBounds = result.compactAdvancedBounds();
+		alignPrimaryToggleEdges(screen);
+	}
+
+	static int toggleRightEdge(int panelEdge, boolean compactAdvanced, int rowX, int rowWidth) {
+		return compactAdvanced ? rowX + rowWidth - 8 : panelEdge;
 	}
 
 	private static void alignPrimaryToggleEdges(WaypointListScreen screen) {
 		int switchRightEdge = screen.detailsLeft + screen.detailsWidth - 14;
-		for (ToggleRowWidget toggle : new ToggleRowWidget[] {
+		for (net.minecraft.client.gui.components.AbstractWidget widget : new net.minecraft.client.gui.components.AbstractWidget[] {
 			screen.waypointVisibleToggle,
 			screen.blockToggleRow,
 			screen.throughWallsRow,
-			screen.lockedToggleRow
+			screen.lockedToggleRow,
+			screen.openClumpToggleButton
 		}) {
-			if (toggle != null) toggle.setSwitchRightEdge(switchRightEdge);
+			if (!(widget instanceof ToggleRowWidget toggle)) continue;
+			boolean compactAdvanced = !screen.compactAdvancedBounds.isEmpty()
+				&& (toggle == screen.lockedToggleRow || toggle == screen.openClumpToggleButton);
+			toggle.setSwitchRightEdge(toggleRightEdge(switchRightEdge, compactAdvanced, toggle.getX(), toggle.getWidth()));
 		}
 	}
 }

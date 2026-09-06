@@ -192,6 +192,8 @@ final class WaypointListDropController {
 	}
 
 	static String dragDropInvalidReason(WaypointListScreen screen, ListEntry dropTargetEntry, boolean multiDragging) {
+		String permissionReason = sharedFolderPermissionReason(screen, dropTargetEntry);
+		if (permissionReason != null) return permissionReason;
 		return WaypointListDragRules.invalidDropReason(
 			screen.dragSelectionInvalid,
 			screen.dragSelectionHasFolder,
@@ -206,6 +208,26 @@ final class WaypointListDropController {
 		);
 	}
 
+	static String sharedFolderPermissionReason(WaypointListScreen screen, ListEntry target) {
+		var sharing = com.wwaypoints.client.sharing.WaypointSharingService.get();
+		if (screen.draggingEntry != null && screen.draggingEntry.waypoint != null) {
+			var source = sharing.containingSharedFolderFor(screen.draggingEntry.waypoint);
+			if (source != null && !sharing.canEditFolder(source)) return WaypointListDragRules.READ_ONLY_FOLDER_MESSAGE;
+		}
+		if (target != null && target.waypoint != null) {
+			var folder = sharing.containingSharedFolderFor(target.waypoint);
+			if (folder != null && !sharing.canEditFolder(folder)) return WaypointListDragRules.READ_ONLY_FOLDER_MESSAGE;
+		}
+		var party = com.wwaypoints.client.sharing.PartySyncService.get();
+		var info = party.snapshot();
+		if (!info.present() || info.canEdit()) return null;
+		boolean rootReorder = screen.dragSelectionHasFolder && screen.draggingEntry != null
+			&& screen.draggingEntry.waypoint != null && info.localFolderId().equals(screen.draggingEntry.waypoint.getId());
+		String reason = WaypointListDragRules.sharedFolderPermissionReason(target, rootReorder,
+			info.localFolderId(), party.transientWaypointIds()::contains);
+		return reason != null && !info.ownerPaid() ? WaypointListDragRules.PARTY_HOST_ACCESS_MESSAGE : reason;
+	}
+
 	static void registerDropSuccess(WaypointListScreen screen, DragIntentState dragState, boolean multiDragging) {
 		screen.lastDropSuccessAtMs = System.currentTimeMillis();
 		screen.lastDropSuccessIds.clear();
@@ -213,6 +235,10 @@ final class WaypointListDropController {
 	}
 
 	static void registerDropRejected(WaypointListScreen screen, ResolvedDropTarget resolved, DragIntentState dragState, boolean multiDragging) {
+		if (resolved != null && (WaypointListDragRules.READ_ONLY_FOLDER_MESSAGE.equals(resolved.invalidReason)
+			|| WaypointListDragRules.PARTY_HOST_ACCESS_MESSAGE.equals(resolved.invalidReason))) {
+			screen.showStatusToast(resolved.invalidReason);
+		}
 		screen.lastDropRejectedAtMs = System.currentTimeMillis();
 		screen.lastDropRejectedIds.clear();
 		screen.lastDropRejectedIds.addAll(WaypointListDropFeedbackModel.rejectedIds(resolved, dragState, multiDragging, screen.dragSelectionOrderedIds, screen.draggingEntry));
@@ -379,9 +405,8 @@ final class WaypointListDropController {
 			return true;
 		}
 		screen.ensureLayoutCache();
-		ResolvedDropTarget resolved = screen.currentDropTarget != null
-			? screen.currentDropTarget
-			: computeDropTarget(screen, event.x(), event.y(), multiDragging);
+		// Permissions can change through live sharing while the pointer is stationary.
+		ResolvedDropTarget resolved = computeDropTarget(screen, event.x(), event.y(), multiDragging);
 		DragIntentState dragState = dragIntentState(resolved);
 		boolean changed = applyResolvedListDrop(screen, event, resolved, dragState, multiDragging);
 		if (changed) {

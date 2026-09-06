@@ -67,6 +67,10 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 	}
 
+	/** Foreground content that shares the modal's scale, rendered after its controls. */
+	protected void renderModalOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+	}
+
 	protected int modalPanelBackground() {
 		return ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG;
 	}
@@ -123,6 +127,7 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 		renderModalHeaderTitle(graphics);
 		renderModalContent(graphics, scaledMouseX, scaledMouseY, delta);
 		super.render(graphics, scaledMouseX, scaledMouseY, delta);
+		renderModalOverlay(graphics, scaledMouseX, scaledMouseY);
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 	}
 

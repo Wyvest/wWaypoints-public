@@ -42,7 +42,7 @@ final class WaypointDetailsActionUpdater {
 		WaypointSharingService.SharedFolderInfo sharedFolder = hasSelection
 			? WaypointSharingService.get().sharedFolderFor(screen.selected)
 			: null;
-		boolean selectedSharedFolder = selectedType == Waypoint.Type.FOLDER && sharedFolder != null;
+		boolean selectedSharedFolder = selectedType == Waypoint.Type.FOLDER && SharedFolderVisuals.isSharedFolder(screen.selected);
 		List<Waypoint> shareSelection = multiEditing
 			? WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager)
 			: (screen.selected != null ? List.of(screen.selected) : List.of());
@@ -60,7 +60,7 @@ final class WaypointDetailsActionUpdater {
 			validCoords,
 			anyEnabled,
 			selectedSharedFolder,
-			selectedSharedFolder && sharedFolder.owned(),
+			sharedFolder != null && sharedFolder.owned(),
 			shareableSelection,
 			screen.windowLeft,
 			screen.windowTop,
@@ -76,7 +76,9 @@ final class WaypointDetailsActionUpdater {
 			screen.nameField.setSuggestion("");
 		}
 		WaypointDetailsActionLayout.applyTopFieldsAfterNameSync(actionControls, actionState);
+		WaypointSharingAttributionPresenter.applyNameLayout(screen);
 		WaypointDetailsActionLayout.applyActionButtons(actionControls, actionState);
+		WaypointPartyFolderActions.updateButton(screen);
 
 		if (multiEditing && !bulkEditing) {
 			WaypointListDetailsStateController.hideDetailsForMultiSelection(screen);

@@ -20,6 +20,7 @@ final class WaypointListMouseClickHandler {
 			return true;
 		}
 		event = WaypointListScaleAnimation.scaleMouseEvent(screen, event);
+		if (event.button() == 0) UiTextInputFocus.blurOutside(screen, event.x(), event.y());
 		if (WaypointListNavigationActions.handleMouseNavigationButton(screen, event.button())) {
 			return true;
 		}

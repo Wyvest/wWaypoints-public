@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatScreen {
 	private static final long OPEN_ANIM_MS = 130L;
 	private static boolean renderingHostedPopup;
+	private static boolean renderingVisualParent;
 	private static Screen openingOver;
 
 	private final Screen parent;
@@ -69,6 +70,10 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		return renderingHostedPopup;
 	}
 
+	static boolean isRenderingVisualParent() {
+		return renderingVisualParent;
+	}
+
 	/** Returns the underlying visual screen for integrations that render behind a hosted popup. */
 	public static Screen visualParent(Screen screen) {
 		Screen current = screen;
@@ -100,7 +105,13 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		if (parent != null) {
-			com.wwaypoints.client.compat.GuiCompat.renderScreen(parent, graphics, -99999, -99999, delta);
+			boolean previousVisualParentPass = renderingVisualParent;
+			renderingVisualParent = true;
+			try {
+				com.wwaypoints.client.compat.GuiCompat.renderScreen(parent, graphics, -99999, -99999, delta);
+			} finally {
+				renderingVisualParent = previousVisualParentPass;
+			}
 		}
 		if (popup == null) {
 			return;

@@ -20,7 +20,6 @@ final class SettingsNavigationModel {
 		List<SettingsSidebarEntry> entries = new ArrayList<>(List.of(
 			new SettingsSidebarEntry(SettingsScreen.Page.GENERAL, 0),
 			new SettingsSidebarEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, 0),
-			new SettingsSidebarEntry(SettingsScreen.Page.SHARING, 0),
 			new SettingsSidebarEntry(SettingsScreen.Page.KEYBINDS, 0),
 			new SettingsSidebarEntry(SettingsScreen.Page.HOPLITE, 0)
 		));
@@ -225,6 +224,7 @@ final class SettingsNavigationModel {
 
 	static SettingsScreen.Page sidebarOf(SettingsScreen.Page page) {
 		return switch (page) {
+			case SHARING -> SettingsScreen.Page.GENERAL;
 			case WAYPOINTS_LABEL_STYLIST -> SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST;
 			case WAYPOINTS, DEFAULTS, DEFAULTS_SINGLE, DEFAULTS_CLUMP, DEFAULTS_GROUP, QUICK_SETTINGS -> SettingsScreen.Page.WAYPOINTS;
 			case HOPLITE, HOPLITE_EXTRAS, TEMPLATES -> SettingsScreen.Page.HOPLITE;
@@ -240,7 +240,8 @@ final class SettingsNavigationModel {
 				new SettingsTabDef("Extras", SettingsScreen.Page.HOPLITE_EXTRAS)
 			);
 			case IMPORT -> List.of(
-				new SettingsTabDef("Waypoints", SettingsScreen.Page.IMPORT, 0), new SettingsTabDef("Settings", SettingsScreen.Page.IMPORT, 1)
+				new SettingsTabDef("Waypoints", SettingsScreen.Page.IMPORT, 0), new SettingsTabDef("Settings", SettingsScreen.Page.IMPORT, 1),
+				new SettingsTabDef("Cloud", SettingsScreen.Page.IMPORT, 2)
 			);
 			default -> List.of();
 		};

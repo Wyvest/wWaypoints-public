@@ -102,6 +102,7 @@ LabelGlobals createDraftGlobals;
 	int propertiesPanelBottom;
 	WaypointDetailsScrollLayout.CompactAdvancedBounds compactAdvancedBounds = WaypointDetailsScrollLayout.CompactAdvancedBounds.EMPTY;
 	final DetailsScrollState detailsScrollState = new DetailsScrollState();
+	WaypointSharedFolderEditor sharedFolderEditor;
 	int windowLeft;
 	int windowTop;
 	int windowWidth;

@@ -1,8 +1,9 @@
 package com.wwaypoints.client.sharing;
 
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointColors;
 
-/** Owns the local marker for shared-folder previews that are not connected to backend sharing yet. */
+/** Owns the persisted visual marker for shared folders before their first invitation or after a mode change. */
 public final class SharedFolderDraftService {
 	public static final String ICON_ID = "wwaypoints:shared_folder_draft";
 
@@ -13,6 +14,11 @@ public final class SharedFolderDraftService {
 		return account != null
 			&& account.status() == SharingAuthService.Status.SIGNED_IN
 			&& account.patreonConnected();
+	}
+
+	/** Aqua base used by the existing blue shared-folder gradient. */
+	public static int defaultColor() {
+		return WaypointColors.presetRgb(true, 6);
 	}
 
 	public static void mark(Waypoint folder) {

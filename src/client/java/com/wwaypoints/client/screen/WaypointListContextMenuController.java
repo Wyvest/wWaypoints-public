@@ -56,8 +56,11 @@ final class WaypointListContextMenuController {
 				boolean allHidden = selection.stream().filter(WaypointListRules::isHideableInList).allMatch(WaypointListRules::isHiddenInList);
 				screen.contextMenuActions.add(new ContextAction(allHidden ? "Unhide" : "Hide", false, () -> screen.setHidden(selection, !allHidden)));
 			}
-			boolean allLocked = selection.stream().allMatch(Waypoint::isLocked);
-			screen.contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> screen.toggleLockSelection(selection)));
+			List<Waypoint> lockable = selection.stream().filter(WaypointListLockActions::lockable).toList();
+			if (!lockable.isEmpty()) {
+				boolean allLocked = lockable.stream().allMatch(Waypoint::isLocked);
+				screen.contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> screen.toggleLockSelection(lockable)));
+			}
 
 			List<MultiAction> actions = WaypointMultiActionService.availableActions(selection);
 			for (MultiAction action : actions) {
@@ -86,6 +89,14 @@ final class WaypointListContextMenuController {
 			}
 			if (selection.size() == 1 && entry != null && entry.waypoint.getType() == Waypoint.Type.FOLDER) {
 				deleteLabel = "Delete Folder";
+			}
+			var party = com.wwaypoints.client.sharing.PartySyncService.get().snapshot();
+			if (selection.size() == 1 && WaypointPartyFolderActions.isPartyFolder(selection.get(0), party)) {
+				deleteLabel = WaypointPartyFolderActions.actionLabel(selection.get(0), party) + " Party";
+			}
+			if (selection.size() == 1) {
+				var shared = com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(selection.get(0));
+				if (shared != null && !shared.owned()) deleteLabel = "Leave Shared Folder";
 			}
 			screen.contextMenuActions.add(new ContextAction(deleteLabel, true, () -> screen.deleteSelection(selection)));
 		}

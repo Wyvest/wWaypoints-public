@@ -11,8 +11,16 @@ final class SettingsImportPage {
 		int y = startY;
 		boolean showWaypoints = searchIndexingMode || importSubTab == 0;
 		boolean showSettings = searchIndexingMode || importSubTab == 1;
+		if (searchIndexingMode || importSubTab == 2) {
+			y = SettingsContentRows.addHeader(screen, y, "Cloud");
+			UiButton cloud = new UiButton(0, 0, 10, btnH, Component.literal("Manage"),
+				() -> ScreenPopupHost.open(screen, new CloudFoldersScreen(screen)));
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Shared folders",
+				"Manage your shared folders across all worlds. Maximum 10 owned folders per account.", cloud);
+			screen.putTip(cloud, "Stop sharing unused folders to free a slot.", "Existing local copies are kept.");
+		}
 		if (showWaypoints) {
-			y = SettingsContentRows.addHeader(screen, startY, "Waypoints");
+			y = SettingsContentRows.addHeader(screen, y, "Waypoints");
 			UiButton wwaypointsIo = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new ImportExportScreen(screen)));
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import / Export wWaypoints", "Import/export your wWaypoints data to .wwaypoint files or clipboard.", wwaypointsIo);
 			screen.putTip(wwaypointsIo, "Exports current world or all worlds.", "Imports from clipboard or file.");

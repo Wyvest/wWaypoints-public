@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Builds a persistence view that omits ephemeral Party Sync data. */
+/** Builds a persistence view that omits ephemeral Party Folder data. */
 public final class TransientWaypointFilter {
 	private TransientWaypointFilter() {
 	}

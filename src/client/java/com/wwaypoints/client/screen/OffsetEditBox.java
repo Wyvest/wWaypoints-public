@@ -74,7 +74,7 @@ final class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox {
 			int h = this.compactChrome ? this.getHeight() : this.getHeight() + 4;
 			guiGraphics.fill(x, y, x + w, y + h, this.isFocused() ? 0x70101010 : 0x58101010);
 			com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, x, y, w, h, this.isFocused() ? -11756801 : 822083583);
-			if (this.leadingIcon != null && this.getValue().isEmpty()) {
+			if (this.leadingIcon != null) {
 				int iconX = x + Math.max(5, (this.chromePadLeft - this.leadingIconSize) / 2);
 				int iconY = y + Math.max(0, (h - this.leadingIconSize) / 2);
 				com.wwaypoints.client.compat.GuiCompat.blit(guiGraphics, this.leadingIcon, iconX, iconY, 0.0F, 0.0F, this.leadingIconSize, this.leadingIconSize, 16, 16, 16, 16, 0xFFB8C6D8);

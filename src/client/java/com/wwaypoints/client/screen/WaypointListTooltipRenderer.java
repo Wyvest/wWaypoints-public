@@ -19,6 +19,10 @@ final class WaypointListTooltipRenderer {
 		if (screen == null || guiGraphics == null) {
 			return;
 		}
+		if (screen.sharedFolderEditor != null && screen.sharedFolderEditor.renderProfileTooltip(
+			guiGraphics, mouseX, mouseY, tooltipMouseX, tooltipMouseY)) return;
+		if (WaypointSharingAttributionPresenter.renderTooltip(screen, guiGraphics,
+			mouseX, mouseY, tooltipMouseX, tooltipMouseY)) return;
 		boolean draggingBackDropTarget = screen.draggingActive && screen.isBackDropTarget(mouseX, mouseY);
 		boolean folderToggleOpenNow = screen.folderToggleButton != null && screen.folderToggleButton.visible && screen.isFolderToggleOpen();
 		boolean folderToggleHasTargets = screen.folderToggleButton != null && screen.folderToggleButton.visible && screen.hasFolderToggleTargets();

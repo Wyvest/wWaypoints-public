@@ -67,6 +67,30 @@ final class UiTooltips {
       }
    }
 
+   /** Draw immediately inside a scaled modal; deferred vanilla tooltips lose its transform. */
+   void renderScaled(GuiGraphics graphics, Font font, int mouseX, int mouseY, int screenWidth, int screenHeight) {
+      for (var entry : tooltips.entrySet()) {
+         AbstractWidget widget = entry.getKey();
+         if (!widget.visible || !widget.active || !widget.isMouseOver(mouseX, mouseY)) continue;
+         var lines = new ArrayList<net.minecraft.util.FormattedCharSequence>();
+         int wrapWidth = Math.max(40, Math.min(240, screenWidth - 24));
+         for (Component text : entry.getValue()) lines.addAll(font.split(text, wrapWidth));
+         if (lines.isEmpty()) return;
+         int width = lines.stream().mapToInt(font::width).max().orElse(0) + 12;
+         int height = lines.size() * (font.lineHeight + 2) + 10;
+         int x = Math.max(4, Math.min(mouseX + 10, screenWidth - width - 4));
+         int y = mouseY + 14;
+         if (y + height > screenHeight - 4) y = mouseY - height - 8;
+         y = Math.max(4, y);
+         graphics.fill(x, y, x + width, y + height, UiTheme.POPUP_PANEL_BG);
+         com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, UiTheme.CONTROL_BORDER_STRONG);
+         for (int index = 0; index < lines.size(); index++) {
+            graphics.drawString(font, lines.get(index), x + 6, y + 5 + index * (font.lineHeight + 2), UiTheme.TEXT, false);
+         }
+         return;
+      }
+   }
+
    void renderRegisteredWithSliderHints(Screen screen, GuiGraphics guiGraphics, Font font, int mouseX, int mouseY) {
       for (Map.Entry<AbstractWidget, List<Component>> entry : this.tooltips.entrySet()) {
          AbstractWidget widget = entry.getKey();

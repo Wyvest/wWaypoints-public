@@ -11,10 +11,12 @@ final class SharingToastService {
 	private static final SystemToast.SystemToastId WAYPOINT_RECEIVED = new SystemToast.SystemToastId();
 	private static final SystemToast.SystemToastId FOLDER_INVITATION = new SystemToast.SystemToastId();
 	private static final SystemToast.SystemToastId SHARING_INVITATION = new SystemToast.SystemToastId();
+	private static final SystemToast.SystemToastId PARTY_DISBANDED = new SystemToast.SystemToastId();
 	//?} else {
 	/*private static final SystemToast.SystemToastIds WAYPOINT_RECEIVED = SystemToast.SystemToastIds.TUTORIAL_HINT;
 	private static final SystemToast.SystemToastIds FOLDER_INVITATION = SystemToast.SystemToastIds.PERIODIC_NOTIFICATION;
 	private static final SystemToast.SystemToastIds SHARING_INVITATION = SystemToast.SystemToastIds.PERIODIC_NOTIFICATION;
+	private static final SystemToast.SystemToastIds PARTY_DISBANDED = SystemToast.SystemToastIds.PERIODIC_NOTIFICATION;
 	*///?}
 
 	private SharingToastService() {
@@ -26,6 +28,10 @@ final class SharingToastService {
 
 	static void folderInvited(String owner) {
 		show(FOLDER_INVITATION, "Shared folder invitation", owner + " has invited you to a shared folder.");
+	}
+
+	static void partyDisbanded(String owner) {
+		show(PARTY_DISBANDED, "Party disbanded", owner + " has disbanded the party.");
 	}
 
 	static void invitationsReceived(List<WaypointSharingService.Invitation> invitations) {

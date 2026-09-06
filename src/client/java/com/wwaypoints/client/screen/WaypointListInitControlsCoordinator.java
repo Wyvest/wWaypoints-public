@@ -317,19 +317,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.addWaypointWidget(shareButton);
 		screen.shareButton = shareButton;
 
-		UiButton stopSharingButton = new UiButton(
-			screen.windowLeft + screen.windowWidth - panelPadding - 252,
-			footerActionY,
-			80,
-			20,
-			Component.literal("Stop Sharing"),
-			screen::stopSharingSelectedFolder,
-			true,
-			UiButton.Style.DANGER
-		);
-		stopSharingButton.visible = false;
-		screen.addWaypointWidget(stopSharingButton);
-		screen.stopSharingButton = stopSharingButton;
+		screen.stopSharingButton = null;
 
 		UiButton closeButton = new UiButton(
 			screen.windowLeft + screen.windowWidth - panelPadding - 80,
@@ -659,6 +647,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.outlineThicknessSlider = controls.outlineThicknessSlider();
 		screen.folderKeybindRow = controls.folderKeybindRow();
 		screen.lockedToggleRow = controls.lockedToggleRow();
+		screen.sharedFolderEditor = new WaypointSharedFolderEditor(screen, btnH);
 	}
 
 	static void restoreSelectionStateAfterInit(

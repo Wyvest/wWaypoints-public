@@ -85,12 +85,13 @@ final class WaypointListScrollbarInput {
 		if (screen.detailsScrollState.isEmpty() || screen.detailsScrollWidth <= 0) {
 			return false;
 		}
-		int viewportH = screen.detailsScrollBottom - screen.detailsScrollTop;
-		if (!WaypointListViewportModel.detailsCanScroll(screen.detailsScrollContentHeight, screen.detailsScrollTop, screen.detailsScrollBottom)) {
+		int viewportTop = WaypointListDetailsScrollCoordinator.viewportTop(screen);
+		int viewportH = screen.detailsScrollBottom - viewportTop;
+		if (!WaypointListViewportModel.detailsCanScroll(screen.detailsScrollContentHeight, viewportTop, screen.detailsScrollBottom)) {
 			return false;
 		}
 		int trackX = screen.detailsScrollLeft + screen.detailsScrollWidth + 2;
-		int trackTop = screen.detailsScrollTop;
+		int trackTop = viewportTop;
 		int trackH = viewportH;
 		if (!UiListViewport.scrollbarTrackContains(mouseX, mouseY, trackX, trackTop, trackH, 5)) {
 			return false;
@@ -124,11 +125,12 @@ final class WaypointListScrollbarInput {
 	}
 
 	private static void scrollDetailsToMouse(WaypointListScreen screen, double mouseY, double grabOffset) {
-		int viewportH = screen.detailsScrollBottom - screen.detailsScrollTop;
+		int viewportTop = WaypointListDetailsScrollCoordinator.viewportTop(screen);
+		int viewportH = screen.detailsScrollBottom - viewportTop;
 		double scroll = UiListViewport.scrollForScrollbarClick(
 			mouseY,
 			grabOffset,
-			screen.detailsScrollTop,
+			viewportTop,
 			viewportH,
 			viewportH,
 			screen.detailsScrollContentHeight,

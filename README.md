@@ -4,7 +4,7 @@ In-world waypoints with clumps, groups, and a clean editor.
 
 Sharing automatically verifies the signed-in Minecraft account and works on the
 free plan without Patreon. Optional paid Patreon membership unlocks durable
-shared folders, Party Sync hosting, and the full one-time sharing matrix.
+shared folders, Party Folder hosting, and the full one-time sharing matrix.
 
 Native client integrations are built for Fabric/Quilt, NeoForge, and Forge across
 the supported Minecraft compatibility cohorts. Use `./gradlew buildCohorts` to
@@ -19,6 +19,8 @@ local launch cache; repeated runs skip Gradle and start Java directly. Use
 `runClient.bat test-a -Refresh` to force regeneration. Machine-specific
 classpath data, mods, settings, worlds, and account credentials remain in the
 ignored `build/` and `run/` directories.
+
+See [Developer tooling](dev/README.md) for local-only diagnostics and party timing.
 
 ## License
 

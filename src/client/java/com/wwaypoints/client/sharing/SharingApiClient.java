@@ -7,11 +7,7 @@ import com.google.gson.JsonObject;
 
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,11 +15,8 @@ import java.util.concurrent.CompletableFuture;
 
 final class SharingApiClient {
 	private static final URI API = URI.create("https://backend.wsmoothie.com/api/v1/sharing/");
-	private static final Duration TIMEOUT = Duration.ofSeconds(12);
-	private final HttpClient client = HttpClient.newBuilder()
-		.connectTimeout(Duration.ofSeconds(8))
-		.followRedirects(HttpClient.Redirect.NEVER)
-		.build();
+	static final URI EVENTS = URI.create("wss://backend.wsmoothie.com/api/v1/sharing/events");
+	private final SharingHttpTransport transport = new SharingHttpTransport(API);
 	private final Gson gson = new Gson();
 
 	CompletableFuture<Boolean> presence(String token, SharingWorldContext context) {
@@ -31,15 +24,20 @@ final class SharingApiClient {
 	}
 
 	CompletableFuture<List<Player>> players(String token, SharingWorldContext context) {
-		String query = "players?server_key=" + encode(context.serverKey()) + "&world_key=" + encode(context.worldKey());
+		return players(token, context, false);
+	}
+
+	CompletableFuture<List<Player>> players(String token, SharingWorldContext context, boolean network) {
+		String query = "players?server_key=" + encode(context.serverKey()) + "&world_key=" + encode(context.worldKey()) + (network ? "&scope=network" : "");
 		return request(token, query, "GET", null).thenApply(response -> {
 			requireSuccess(response, 200);
-			JsonArray values = object(response).getAsJsonArray("players");
+			JsonArray values = array(object(response), "players");
 			List<Player> result = new ArrayList<>();
 			if (values != null) {
 				for (JsonElement value : values) {
 					JsonObject player = value.getAsJsonObject();
-					result.add(new Player(string(player, "username"), bool(player, "paid"), bool(player, "can_one_time_share")));
+					result.add(new Player(string(player, "username"), string(player, "uuid"),
+						bool(player, "paid"), bool(player, "can_one_time_share")));
 				}
 			}
 			return result;
@@ -63,7 +61,7 @@ final class SharingApiClient {
 			+ "&dimension_key=" + encode(context.dimensionKey());
 		return request(token, query, "GET", null).thenApply(response -> {
 			requireSuccess(response, 200);
-			JsonArray values = object(response).getAsJsonArray("invitations");
+			JsonArray values = array(object(response), "invitations");
 			List<Invitation> result = new ArrayList<>();
 			if (values != null) {
 				for (JsonElement value : values) {
@@ -120,10 +118,10 @@ final class SharingApiClient {
 	}
 
 	CompletableFuture<List<SharedFolder>> folders(String token, SharingWorldContext context) {
-		String query = "folders?server_key=" + encode(context.serverKey());
+		String query = "folders?server_key=" + encode(context.serverKey()) + "&world_key=" + encode(context.worldKey());
 		return request(token, query, "GET", null).thenApply(response -> {
 			requireSuccess(response, 200);
-			JsonArray values = object(response).getAsJsonArray("folders");
+			JsonArray values = array(object(response), "folders");
 			List<SharedFolder> result = new ArrayList<>();
 			if (values != null) {
 				for (JsonElement value : values) {
@@ -146,6 +144,47 @@ final class SharingApiClient {
 		});
 	}
 
+	CompletableFuture<WaypointParty> convertFolderToParty(String token, SharingWorldContext context,
+		String folderId, JsonObject folder) {
+		JsonObject body = contextJson(context);
+		body.addProperty("folder_id", folderId);
+		body.add("folder", folder);
+		return request(token, "folders/convert-to-party", "POST", body).thenApply(response -> {
+			requireSuccess(response, 201);
+			return parseParty(object(response));
+		});
+	}
+
+	CompletableFuture<SharedFolder> convertPartyToFolder(String token, SharingWorldContext context,
+		String partyId, String name, JsonObject folder) {
+		JsonObject body = contextJson(context);
+		body.addProperty("party_id", partyId);
+		body.addProperty("name", name);
+		body.add("folder", folder);
+		return request(token, "party/convert-to-folder", "POST", body).thenApply(response -> {
+			requireSuccess(response, 201);
+			return parseFolder(object(response));
+		});
+	}
+
+	CompletableFuture<List<WaypointSharingService.CloudFolder>> ownedFolders(String token) {
+		return request(token, "folders/owned", "GET", null).thenApply(response -> {
+			requireSuccess(response, 200);
+			return parseCloudFolders(object(response));
+		});
+	}
+
+	static List<WaypointSharingService.CloudFolder> parseCloudFolders(JsonObject response) {
+		List<WaypointSharingService.CloudFolder> result = new ArrayList<>();
+		JsonArray values = array(response, "folders");
+		if (values != null) for (JsonElement value : values) {
+			JsonObject folder = value.getAsJsonObject();
+			result.add(new WaypointSharingService.CloudFolder(string(folder, "folder_id"), string(folder, "name"),
+				string(folder, "server_key"), string(folder, "world_key"), string(folder, "dimension_key")));
+		}
+		return List.copyOf(result);
+	}
+
 	CompletableFuture<Void> invite(String token, SharingWorldContext context, String folderId, String username) {
 		JsonObject body = contextJson(context);
 		body.addProperty("folder_id", folderId);
@@ -166,10 +205,30 @@ final class SharingApiClient {
 		});
 	}
 
+	CompletableFuture<Void> setFolderPermission(String token, String folderId, String username, boolean canEdit) {
+		JsonObject body = new JsonObject();
+		body.addProperty("folder_id", folderId);
+		body.addProperty("target_username", username);
+		body.addProperty("can_edit", canEdit);
+		return request(token, "folders/permission", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
 	CompletableFuture<Void> stop(String token, String folderId) {
 		JsonObject body = new JsonObject();
 		body.addProperty("folder_id", folderId);
 		return request(token, "folders/stop", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
+	CompletableFuture<Void> leaveFolder(String token, String folderId) {
+		JsonObject body = new JsonObject();
+		body.addProperty("folder_id", folderId);
+		return request(token, "folders/leave", "POST", body).thenApply(response -> {
 			requireSuccess(response, 204);
 			return null;
 		});
@@ -239,18 +298,60 @@ final class SharingApiClient {
 	}
 
 	CompletableFuture<Void> removePartyMember(String token, String partyId, String username) {
-		JsonObject body = new JsonObject();
-		body.addProperty("party_id", partyId);
-		body.addProperty("target_username", username);
+		JsonObject body = partyTargetBody(partyId, username);
 		return request(token, "party/remove-member", "POST", body).thenApply(response -> {
 			requireSuccess(response, 204);
 			return null;
 		});
 	}
 
+	CompletableFuture<Void> transferParty(String token, String partyId, String username) {
+		JsonObject body = partyTargetBody(partyId, username);
+		return request(token, "party/transfer", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
+	static JsonObject partyTargetBody(String partyId, String username) {
+		JsonObject body = new JsonObject();
+		body.addProperty("party_id", partyId);
+		body.addProperty("target_username", username);
+		return body;
+	}
+
 	CompletableFuture<Void> leaveParty(String token, String partyId) {
 		return partyAction(token, "party/leave", partyId);
 	}
+
+	CompletableFuture<List<PartyNotification>> partyNotifications(String token) {
+		return request(token, "party/notifications", "GET", null).thenApply(response -> {
+			requireSuccess(response, 200);
+			return parsePartyNotifications(object(response));
+		});
+	}
+
+	CompletableFuture<Void> acknowledgePartyNotification(String token, String notificationId) {
+		JsonObject body = new JsonObject();
+		body.addProperty("notification_id", notificationId);
+		return request(token, "party/notifications/ack", "POST", body).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
+	static List<PartyNotification> parsePartyNotifications(JsonObject response) {
+		List<PartyNotification> notifications = new ArrayList<>();
+		JsonArray values = array(response, "notifications");
+		if (values != null) for (JsonElement value : values) {
+			JsonObject item = value.getAsJsonObject();
+			notifications.add(new PartyNotification(string(item, "notification_id"), string(item, "party_id"),
+				string(item, "owner"), string(item, "kind")));
+		}
+		return notifications;
+	}
+
+	record PartyNotification(String notificationId, String partyId, String owner, String kind) { }
 
 	CompletableFuture<Void> disbandParty(String token, String partyId) {
 		return partyAction(token, "party/disband", partyId);
@@ -265,18 +366,8 @@ final class SharingApiClient {
 		});
 	}
 
-	private CompletableFuture<HttpResponse<String>> request(String token, String path, String method, JsonObject body) {
-		HttpRequest.Builder request = HttpRequest.newBuilder(API.resolve(path))
-			.timeout(TIMEOUT)
-			.header("Authorization", "Bearer " + token)
-			.header("X-WSmoothie-Client", "wWaypoints")
-			.header("Accept", "application/json");
-		if (body != null) {
-			request.header("Content-Type", "application/json").method(method, HttpRequest.BodyPublishers.ofString(gson.toJson(body)));
-		} else {
-			request.method(method, HttpRequest.BodyPublishers.noBody());
-		}
-		return client.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString());
+	private CompletableFuture<SharingHttpTransport.Response> request(String token, String path, String method, JsonObject body) {
+		return transport.request(token, path, method, body != null ? gson.toJson(body) : null);
 	}
 
 	private JsonObject contextJson(SharingWorldContext context) {
@@ -289,7 +380,7 @@ final class SharingApiClient {
 		return body;
 	}
 
-	private JsonObject object(HttpResponse<String> response) {
+	private JsonObject object(SharingHttpTransport.Response response) {
 		JsonObject value = gson.fromJson(response.body(), JsonObject.class);
 		if (value == null) {
 			throw new SharingApiException(response.statusCode(), "invalid_response");
@@ -297,7 +388,7 @@ final class SharingApiClient {
 		return value;
 	}
 
-	private void requireSuccess(HttpResponse<String> response, int expected) {
+	private void requireSuccess(SharingHttpTransport.Response response, int expected) {
 		if (response.statusCode() == expected) {
 			return;
 		}
@@ -309,33 +400,85 @@ final class SharingApiClient {
 		throw new SharingApiException(response.statusCode(), error);
 	}
 
-	private static SharedFolder parseFolder(JsonObject value) {
+	static SharedFolder parseFolder(JsonObject value) {
 		List<String> members = new ArrayList<>();
-		JsonArray values = value.getAsJsonArray("members");
+		JsonArray values = array(value, "members");
 		if (values != null) {
 			for (JsonElement member : values) {
 				members.add(member.getAsString());
 			}
 		}
-		return new SharedFolder(string(value, "folder_id"), string(value, "owner"), bool(value, "owned"),
+		return new SharedFolder(string(value, "folder_id"), string(value, "owner"), string(value, "owner_uuid"), bool(value, "owned"),
 			string(value, "server_key"), string(value, "world_key"), string(value, "dimension_key"),
-			string(value, "name"), value.get("revision").getAsLong(), value.getAsJsonObject("folder"), members);
+			string(value, "name"), value.get("revision").getAsLong(), value.getAsJsonObject("folder"), members,
+			bool(value, "owned") || bool(value, "can_edit"), partyPermissions(value), playerUuids(value));
 	}
 
-	private static WaypointParty parseParty(JsonObject value) {
+	static WaypointParty parseParty(JsonObject value) {
 		List<String> members = new ArrayList<>();
-		JsonArray values = value.getAsJsonArray("members");
+		JsonArray values = array(value, "members");
 		if (values != null) {
 			for (JsonElement member : values) members.add(member.getAsString());
 		}
 		JsonObject folder = value.has("folder") && value.get("folder").isJsonObject()
 			? value.getAsJsonObject("folder") : null;
+		PartyTimingDiagnostics.Stamp timing = PartyTimingDiagnostics.extract(folder);
 		return new WaypointParty(
-			string(value, "party_id"), string(value, "owner"), bool(value, "owned"),
+			string(value, "party_id"), string(value, "owner"), string(value, "owner_uuid"), bool(value, "owned"),
 			string(value, "server_key"), string(value, "world_key"), string(value, "dimension_key"),
 			string(value, "instance_key"), longValue(value, "context_epoch"), longValue(value, "revision"),
-			folder, members, string(value, "status"), longValue(value, "grace_seconds")
+			folder, members, string(value, "status"), longValue(value, "grace_seconds"),
+			!value.has("owner_paid") || bool(value, "owner_paid"),
+			!value.has("owner_connected") || bool(value, "owner_connected"),
+			!value.has("can_edit") || bool(value, "can_edit"), playerUuids(value), playerPaid(value),
+			playerConnected(value, members), timing
 		);
+	}
+
+	private static java.util.Map<String, Boolean> partyPermissions(JsonObject value) {
+		java.util.Map<String, Boolean> result = new java.util.HashMap<>();
+		if (value.has("member_permissions") && value.get("member_permissions").isJsonObject()) {
+			value.getAsJsonObject("member_permissions").entrySet().forEach(entry ->
+				result.put(entry.getKey(), entry.getValue().isJsonPrimitive() && entry.getValue().getAsBoolean()));
+		}
+		return java.util.Map.copyOf(result);
+	}
+
+	private static java.util.Map<String, String> playerUuids(JsonObject value) {
+		java.util.Map<String, String> result = new java.util.HashMap<>();
+		if (value.has("member_uuids") && value.get("member_uuids").isJsonObject()) {
+			value.getAsJsonObject("member_uuids").entrySet().forEach(entry -> {
+				if (entry.getValue().isJsonPrimitive()) result.put(entry.getKey(), entry.getValue().getAsString());
+			});
+		}
+		return java.util.Map.copyOf(result);
+	}
+
+	private static java.util.Map<String, Boolean> playerPaid(JsonObject value) {
+		java.util.Map<String, Boolean> result = new java.util.HashMap<>();
+		if (value.has("member_paid") && value.get("member_paid").isJsonObject()) {
+			value.getAsJsonObject("member_paid").entrySet().forEach(entry ->
+				result.put(entry.getKey(), entry.getValue().isJsonPrimitive() && entry.getValue().getAsBoolean()));
+		}
+		return java.util.Map.copyOf(result);
+	}
+
+	private static java.util.Map<String, Boolean> playerConnected(JsonObject value, List<String> members) {
+		java.util.Map<String, Boolean> result = new java.util.HashMap<>();
+		if (value.has("member_connected") && value.get("member_connected").isJsonObject()) {
+			value.getAsJsonObject("member_connected").entrySet().forEach(entry ->
+				result.put(entry.getKey(), entry.getValue().isJsonPrimitive() && entry.getValue().getAsBoolean()));
+		} else if (members != null) {
+			// Compatibility while older backend instances roll out.
+			members.forEach(member -> result.put(member, true));
+		}
+		return java.util.Map.copyOf(result);
+	}
+
+	private static JsonArray array(JsonObject value, String key) {
+		// Go's nil slices arrive as JSON null, including parties with only their host.
+		JsonElement element = value.get(key);
+		return element == null || element.isJsonNull() ? null : element.getAsJsonArray();
 	}
 
 	private static String string(JsonObject value, String key) {
@@ -364,7 +507,7 @@ final class SharingApiClient {
 		return URLEncoder.encode(value, StandardCharsets.UTF_8);
 	}
 
-	record Player(String username, boolean paid, boolean canOneTimeShare) {
+	record Player(String username, String uuid, boolean paid, boolean canOneTimeShare) {
 	}
 
 	record Invitation(String invitationId, String kind, String direction, String sender, String recipient, String senderUuid,
@@ -374,6 +517,7 @@ final class SharingApiClient {
 	record SharedFolder(
 		String folderId,
 		String owner,
+		String ownerUuid,
 		boolean owned,
 		String serverKey,
 		String worldKey,
@@ -381,13 +525,17 @@ final class SharingApiClient {
 		String name,
 		long revision,
 		JsonObject folder,
-		List<String> members
+		List<String> members,
+		boolean canEdit,
+		java.util.Map<String, Boolean> memberPermissions,
+		java.util.Map<String, String> memberUuids
 	) {
 	}
 
 	record WaypointParty(
 		String partyId,
 		String owner,
+		String ownerUuid,
 		boolean owned,
 		String serverKey,
 		String worldKey,
@@ -398,7 +546,14 @@ final class SharingApiClient {
 		JsonObject folder,
 		List<String> members,
 		String status,
-		long graceSeconds
+		long graceSeconds,
+		boolean ownerPaid,
+		boolean ownerConnected,
+		boolean canEdit,
+		java.util.Map<String, String> memberUuids,
+		java.util.Map<String, Boolean> memberPaid,
+		java.util.Map<String, Boolean> memberConnected,
+		PartyTimingDiagnostics.Stamp timing
 	) {
 	}
 

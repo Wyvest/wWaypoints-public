@@ -3,31 +3,15 @@ package com.wwaypoints.client.screen;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.authlib.GameProfile;
 import com.wwaypoints.client.sharing.WaypointSharingService;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
-import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.resources.DefaultPlayerSkin;
-//? if >=1.20.2
-import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 final class SharingInvitationInboxScreen extends ScaledModalScreen {
-	//? if >=1.20.2 {
-	private static final Map<UUID, PlayerSkin> CACHED_REMOTE_SKINS = new ConcurrentHashMap<>();
-	private static final Set<UUID> REMOTE_SKIN_LOADS = ConcurrentHashMap.newKeySet();
-	//?}
 	private static final ResourceLocation SENT_ICON = com.wwaypoints.client.compat.CompatId.of(
 		"wwaypoints", "textures/gui/icons/sharing_sent.png"
 	);
@@ -164,54 +148,8 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	}
 
 	private void renderPlayerFace(GuiGraphics graphics, String username, String senderUuid, int x, int y, int size) {
-		Minecraft mc = Minecraft.getInstance();
-		UUID verifiedUuid = WaypointPlayerSkinUtil.parseUuidOrNull(senderUuid);
-		UUID fallbackUuid = verifiedUuid != null ? verifiedUuid
-			: UUID.nameUUIDFromBytes(("OfflinePlayer:" + safeName(username)).getBytes(StandardCharsets.UTF_8));
-		try {
-			PlayerInfo info = mc.getConnection() != null ? mc.getConnection().getPlayerInfo(username) : null;
-			//? if >=1.20.2 {
-			PlayerSkin skin = resolvePlayerSkin(mc, info, safeName(username), fallbackUuid, verifiedUuid != null);
-			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
-			//?} else {
-			/*net.minecraft.resources.ResourceLocation skin = info != null
-				? info.getSkinLocation()
-				: mc.getSkinManager().getInsecureSkinLocation(new GameProfile(fallbackUuid, safeName(username)));
-			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
-			*///?}
-		} catch (Throwable ignored) {
-			graphics.fill(x, y, x + size, y + size, 0xFF46647A);
-			graphics.fill(x + size / 4, y + 4, x + size * 3 / 4, y + size / 2 + 2, 0xFFB8C6D8);
-			graphics.fill(x + 4, y + size / 2 + 4, x + size - 4, y + size - 3, 0xFFB8C6D8);
-		}
+		SharePlayerFace.render(graphics, username, senderUuid, x, y, size);
 	}
-
-	//? if >=1.20.2 {
-	private PlayerSkin resolvePlayerSkin(Minecraft mc, PlayerInfo info, String username, UUID uuid, boolean verifiedUuid) {
-		if (info != null) {
-			PlayerSkin skin = info.getSkin();
-			if (verifiedUuid) CACHED_REMOTE_SKINS.put(uuid, skin);
-			return skin;
-		}
-		PlayerSkin cached = CACHED_REMOTE_SKINS.get(uuid);
-		if (cached != null) return cached;
-		if (verifiedUuid && REMOTE_SKIN_LOADS.add(uuid)) {
-			GameProfile profile = new GameProfile(uuid, username);
-			//? if >=1.21.9 {
-			/*mc.getSkinManager().get(profile).whenComplete((result, error) -> {
-				if (error == null) result.ifPresent(skin -> CACHED_REMOTE_SKINS.put(uuid, skin));
-				REMOTE_SKIN_LOADS.remove(uuid);
-			});
-			*///?} else {
-			mc.getSkinManager().getOrLoad(profile).whenComplete((skin, error) -> {
-				if (error == null && skin != null) CACHED_REMOTE_SKINS.put(uuid, skin);
-				REMOTE_SKIN_LOADS.remove(uuid);
-			});
-			//?}
-		}
-		return DefaultPlayerSkin.get(uuid);
-	}
-	//?}
 
 	private void renderScrollbar(GuiGraphics graphics) {
 		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(

@@ -62,8 +62,8 @@ final class WaypointDetailsActionLayout {
 				boolean shareable = state.sharedFolder() || state.shareableSelection();
 				controls.shareButton().visible = shareable;
 				controls.shareButton().active = shareable;
-				controls.shareButton().setMessage(Component.literal(state.sharedFolder() ? "People" : "Share"));
-				controls.shareButton().setX(state.windowLeft() + state.windowWidth() - 16 - (state.ownedSharedFolder() ? 338 : 252));
+				controls.shareButton().setMessage(Component.literal(state.sharedFolder() ? "Invite" : "Share"));
+				controls.shareButton().setX(state.windowLeft() + state.windowWidth() - 16 - 252);
 				controls.shareButton().setY(state.windowTop() + state.windowHeight() - 30);
 				controls.shareButton().setWidth(80);
 				CompatWidget.setHeight(controls.shareButton(), btnH);

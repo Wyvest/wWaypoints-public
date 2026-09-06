@@ -1,0 +1,86 @@
+package com.wwaypoints.client.hoplite;
+
+import net.minecraft.client.Minecraft;
+
+import java.util.List;
+
+/** Correlates suppressed paged list commands with their exact Hoplite chat response. */
+final class HopliteChatListScan {
+	private static HopliteChatListParser parser;
+	private static Runnable done;
+	private static long deadline;
+	private static boolean resumePartyAfterFriends;
+
+	private HopliteChatListScan() { }
+
+	static boolean startFriends(Runnable callback) {
+		if (parser != null && parser.kind() == HopliteChatListParser.Kind.PARTY) {
+			finish();
+			resumePartyAfterFriends = true;
+		}
+		return start(HopliteChatListParser.Kind.FRIENDS, callback);
+	}
+
+	static boolean startParty() {
+		return start(HopliteChatListParser.Kind.PARTY, null);
+	}
+
+	private static boolean start(HopliteChatListParser.Kind kind, Runnable callback) {
+		Minecraft mc = Minecraft.getInstance();
+		if (parser != null || !HoplitePartyIntegration.active() || mc.getConnection() == null) return false;
+		parser = new HopliteChatListParser(kind);
+		done = callback;
+		deadline = System.currentTimeMillis() + 5_000;
+		sendCurrentPage(mc);
+		return true;
+	}
+
+	static boolean system(String raw) {
+		HopliteChatListParser current = parser;
+		if (current == null) return false;
+		String text = HoplitePartyState.normalize(raw);
+		if (current.kind() == HopliteChatListParser.Kind.PARTY && text.equals("You are not in a party!")) {
+			HoplitePartyIntegration.roster(List.of());
+			finish();
+			return true;
+		}
+		if (!current.accept(text)) return false;
+		if (!current.pageFinished()) return true;
+		if (current.complete()) {
+			if (current.kind() == HopliteChatListParser.Kind.FRIENDS) {
+				HoplitePartyIntegration.observeFriends(current.onlineFriends(), true);
+			} else {
+				HoplitePartyIntegration.roster(current.partyMembers());
+			}
+			finish();
+			return true;
+		}
+		current.nextPage();
+		deadline = System.currentTimeMillis() + 5_000;
+		sendCurrentPage(Minecraft.getInstance());
+		return true;
+	}
+
+	static void tick(Minecraft mc) {
+		if (parser != null && (!HoplitePartyIntegration.active() || System.currentTimeMillis() >= deadline)) finish();
+	}
+
+	static void cancel() { finish(); }
+
+	private static void sendCurrentPage(Minecraft mc) {
+		if (parser == null || mc.getConnection() == null) return;
+		String command = parser.kind() == HopliteChatListParser.Kind.FRIENDS ? "friend list " : "party list ";
+		mc.getConnection().sendCommand(command + parser.requestedPage());
+	}
+
+	private static void finish() {
+		if (parser == null) return;
+		boolean restartParty = resumePartyAfterFriends && parser.kind() == HopliteChatListParser.Kind.FRIENDS;
+		Runnable callback = done;
+		parser = null;
+		done = null;
+		if (restartParty) resumePartyAfterFriends = false;
+		if (callback != null) Minecraft.getInstance().execute(callback);
+		if (restartParty) startParty();
+	}
+}

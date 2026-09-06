@@ -8,6 +8,7 @@ import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import com.wwaypoints.client.label.compose.LabelCompositions;
+import com.wwaypoints.client.sharing.ReceivedLabelAppearance;
 
 import net.minecraft.util.Mth;
 
@@ -213,6 +214,9 @@ public class ConfigStorage {
 	static void sanitizeNewFields(ModConfig cfg) {
 		if (cfg == null) {
 			return;
+		}
+		if (cfg.receivedLabelAppearance == null) {
+			cfg.receivedLabelAppearance = ReceivedLabelAppearance.EXACT;
 		}
 		if (cfg.labelIconFallbackId == null || cfg.labelIconFallbackId.isBlank()) {
 			cfg.labelIconFallbackId = "minecraft:grass_block";

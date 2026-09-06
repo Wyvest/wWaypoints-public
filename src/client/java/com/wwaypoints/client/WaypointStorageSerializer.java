@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
+import com.wwaypoints.client.label.preset.LabelPresetResolver;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 
 import java.util.List;
@@ -207,11 +208,11 @@ final class WaypointStorageSerializer {
 		LabelGlobals wpGlobals = waypoint.getLabelGlobals();
 		if (isSpecialWaypoint(waypoint)) {
 			if (wpComp == null) {
-				LabelComposition effective = LabelPresetStore.effectiveComposition(waypoint, com.wwaypoints.WaypointsClient.getConfig());
+				LabelComposition effective = LabelPresetResolver.storedComposition(waypoint, com.wwaypoints.WaypointsClient.getConfig());
 				wpComp = effective != null ? LabelCompositions.deepCopy(effective) : null;
 			}
 			if (wpGlobals == null) {
-				LabelGlobals effective = LabelPresetStore.effectiveGlobals(waypoint);
+				LabelGlobals effective = LabelPresetResolver.storedGlobals(waypoint);
 				wpGlobals = effective != null ? LabelGlobals.copy(effective) : null;
 			}
 		}

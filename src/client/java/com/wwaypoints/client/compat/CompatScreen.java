@@ -35,6 +35,7 @@ public abstract class CompatScreen extends Screen {
 
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event == null) return false;
+		if (event.button() == 0) com.wwaypoints.client.screen.UiTextInputFocus.blurOutside(this, event.x(), event.y());
 		//? if >=1.21.9 {
 		/*return super.mouseClicked(event, doubleClick);
 		*///?} else

@@ -24,7 +24,7 @@ final class WaypointDetailsScrollRenderer {
 			return;
 		}
 		int clipLeft = detailsScrollLeft;
-		int clipTop = detailsScrollTop;
+		int clipTop = WaypointListDetailsScrollCoordinator.viewportTop(screen);
 		int clipRight = detailsScrollLeft + Math.max(0, detailsScrollWidth);
 		int clipBottom = detailsScrollBottom;
 		guiGraphics.enableScissor(screen.sc(clipLeft), screen.sc(clipTop), screen.scCeil(clipRight), screen.scCeil(clipBottom));

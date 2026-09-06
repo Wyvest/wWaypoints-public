@@ -59,6 +59,7 @@ final class WaypointListDeleteActions {
 	}
 
 	static void deleteSelection(WaypointListScreen screen, Supplier<Minecraft> minecraft, List<Waypoint> selection) {
+		if (WaypointPartyFolderActions.handleDeletion(screen, selection)) return;
 		if (selection.isEmpty()) {
 			return;
 		}
@@ -80,6 +81,7 @@ final class WaypointListDeleteActions {
 	}
 
 	static void confirmDeleteSelection(WaypointListScreen screen, Supplier<Minecraft> minecraft, List<Waypoint> selection) {
+		if (WaypointPartyFolderActions.handleDeletion(screen, selection)) return;
 		Minecraft client = minecraft.get();
 		if (selection == null || selection.isEmpty() || client == null) {
 			return;

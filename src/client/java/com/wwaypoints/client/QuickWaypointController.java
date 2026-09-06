@@ -18,7 +18,9 @@ public final class QuickWaypointController {
 		boolean allowsWaypointInWaypointMenuNavigationScope(String waypointId);
 		int pickNewWaypointColor(Waypoint.Type type);
 		void applyDefaultsToNewWaypoint(BlockPos pos, Waypoint waypoint);
+		void placeNewUserWaypointInParty(Waypoint waypoint);
 		void saveWaypoints();
+		void notifyWaypointsChanged();
 		void notifyWaypointMenuNavigationChangedIfOpen();
 		Logger logger();
 	}
@@ -58,6 +60,7 @@ public final class QuickWaypointController {
 	private String paintClumpId;
 	private boolean paintOwnClump;
 	private boolean paintDirty;
+	private long paintChangeCount;
 	private QuickCreateNavigationService.QuickCreateContainer paintContainer;
 	private boolean paintAllowClumpInteraction;
 	private boolean tapPerformed;
@@ -351,6 +354,8 @@ public final class QuickWaypointController {
 		Waypoint created = waypointManager.createWaypoint(pos, "", context.pickNewWaypointColor(Waypoint.Type.NORMAL), context.defaultIconId(), false, Waypoint.Type.NORMAL);
 		context.applyDefaultsToNewWaypoint(pos, created);
 		applyQuickCreateContainerToWaypoint(created, container);
+		context.placeNewUserWaypointInParty(created);
+		container = actualContainerForWaypoint(created);
 		boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(nav);
 		boolean navChanged = navigateToContainerAfterQuickCreateIfNeeded(nav, container);
 		context.saveWaypoints();
@@ -374,6 +379,13 @@ public final class QuickWaypointController {
 
 	private void applyQuickCreateContainerToWaypoint(Waypoint created, QuickCreateNavigationService.QuickCreateContainer container) {
 		QuickCreateNavigationService.applyContainerToWaypoint(created, container, context.waypointManager());
+	}
+
+	private QuickCreateNavigationService.QuickCreateContainer actualContainerForWaypoint(Waypoint waypoint) {
+		WaypointManager manager = context.waypointManager();
+		String groupId = waypoint != null ? manager.getGroupIdForWaypoint(waypoint.getId()) : null;
+		String folderId = groupId == null && waypoint != null ? manager.getFolderIdForWaypoint(waypoint.getId()) : null;
+		return new QuickCreateNavigationService.QuickCreateContainer(folderId, groupId);
 	}
 
 	private void finishHoldSession(Minecraft client) {
@@ -485,11 +497,29 @@ public final class QuickWaypointController {
 		}
 	}
 
+	private void markPaintChanged() {
+		paintDirty = true;
+		paintChangeCount++;
+	}
+
 	private void paintAt(Minecraft client, long posLong) {
-		WaypointManager waypointManager = context.waypointManager();
-		if (client == null || client.player == null || client.level == null) {
-			return;
+		if (client == null || client.player == null || client.level == null) return;
+		paintAt(posLong);
+	}
+
+	void paintAt(long posLong) {
+		long previousChange = paintChangeCount;
+		try {
+			applyPaintAt(posLong);
+		} finally {
+			// Notify after the complete mutation, including removal of an emptied clump.
+			// Sharing batches these notifications; disk persistence still waits for release.
+			if (paintChangeCount != previousChange) context.notifyWaypointsChanged();
 		}
+	}
+
+	private void applyPaintAt(long posLong) {
+		WaypointManager waypointManager = context.waypointManager();
 
 		tmpQuickPos.set(BlockPos.getX(posLong), BlockPos.getY(posLong), BlockPos.getZ(posLong));
 		String seedNameForNewMember = "";
@@ -504,7 +534,7 @@ public final class QuickWaypointController {
 					return;
 				}
 				waypointManager.removeWaypoint(normalAt);
-				paintDirty = true;
+				markPaintChanged();
 				return;
 			}
 			if (paintClumpId == null) {
@@ -523,7 +553,7 @@ public final class QuickWaypointController {
 			}
 			ClumpData.Member removed = waypointManager.removeMemberFromClump(paintClumpId, tmpQuickPos);
 			if (removed != null) {
-				paintDirty = true;
+				markPaintChanged();
 				if (data.size() <= 0) {
 					// If the clump is fully erased, remove it immediately so no "origin" block can re-render mid-hold.
 					waypointManager.removeWaypoint(clump);
@@ -573,6 +603,8 @@ public final class QuickWaypointController {
 					createdClump.setColorHsv(seedHueDeg, seedSaturation, seedValue);
 				}
 				applyQuickCreateContainerToWaypoint(createdClump, paintContainer);
+				context.placeNewUserWaypointInParty(createdClump);
+				paintContainer = actualContainerForWaypoint(createdClump);
 				WaypointMenuNavigation.State nav = WaypointMenuContextService.peekNavigation(context.foldedContextKeyForCurrent());
 				boolean exitedDeaths = resetWaypointMenuNavigationIfDeathsFolderActive(nav);
 				boolean navChanged = navigateToContainerAfterQuickCreateIfNeeded(nav, paintContainer);
@@ -581,7 +613,7 @@ public final class QuickWaypointController {
 				}
 				paintClumpId = createdClump.getId();
 				paintOwnClump = true;
-				paintDirty = true;
+				markPaintChanged();
 			}
 		}
 
@@ -610,14 +642,14 @@ public final class QuickWaypointController {
 				BlockPos stablePos = tmpQuickPos.immutable();
 				waypointManager.removeWaypoint(existing);
 				if (waypointManager.addMemberToClump(clump, stablePos, name)) {
-					paintDirty = true;
+					markPaintChanged();
 				}
 				return;
 			}
 			return;
 		}
 		if (waypointManager.addMemberToClump(clump, tmpQuickPos.immutable(), seedNameForNewMember)) {
-			paintDirty = true;
+			markPaintChanged();
 		}
 	}
 
@@ -639,7 +671,7 @@ public final class QuickWaypointController {
 		}
 		if (data.size() <= 0) {
 			waypointManager.removeWaypoint(clump);
-			paintDirty = true;
+			markPaintChanged();
 		} else if (paintOwnClump) {
 			ModConfig cfg = context.config();
 			boolean openDefault = cfg == null || cfg.clumpEditDefault;

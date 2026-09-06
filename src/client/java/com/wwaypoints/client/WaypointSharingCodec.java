@@ -10,7 +10,8 @@ import com.wwaypoints.client.label.compose.LabelComposition;
 import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
-import com.wwaypoints.client.label.preset.LabelPresetStore;
+import com.wwaypoints.client.label.preset.LabelPresetResolver;
+import com.wwaypoints.client.sharing.SharingEditAttribution;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -72,6 +73,13 @@ public final class WaypointSharingCodec {
 
 	public static JsonObject snapshotFolder(WaypointManager manager, String folderId) {
 		return snapshotFolder(manager, folderId, AppearancePolicy.SHARE_APPEARANCE);
+	}
+
+	public static JsonObject snapshotFolderUpdate(WaypointManager manager, String folderId, boolean owned, JsonObject snapshot) {
+		// Members retain a legacy owner's policy until that owner upgrades; modern owners always publish full labels.
+		return owned && appearancePolicy(snapshot) == AppearancePolicy.RECIPIENT_DEFAULTS
+			? snapshotFolder(manager, folderId)
+			: snapshot;
 	}
 
 	public static JsonObject snapshotFolder(WaypointManager manager, String folderId, AppearancePolicy appearancePolicy) {
@@ -154,6 +162,7 @@ public final class WaypointSharingCodec {
 		if (manager == null || payload == null) {
 			return null;
 		}
+		SharingEditAttribution.accept(payload);
 		WaypointStorage.LoadResult loaded = WaypointStorageV10Reader.loadV10(payload);
 		String incomingFolderId = loaded.waypoints().stream()
 			.filter(waypoint -> waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER)
@@ -179,6 +188,7 @@ public final class WaypointSharingCodec {
 		if (manager == null || folderId == null || folderId.isBlank()) return;
 		Set<String> removed = collectContainerTree(manager, folderId);
 		if (removed.isEmpty()) return;
+		SharingEditAttribution.remove(removed);
 		merge(manager, new WaypointStorage.LoadResult(
 			List.of(), Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), List.of()
 		), removed, AppearancePolicy.SHARE_APPEARANCE);
@@ -220,12 +230,13 @@ public final class WaypointSharingCodec {
 			Set.of(),
 			List.of()
 		);
-		materializeLabelStyles(root, waypoints);
+		materializeAppearance(root, waypoints);
 		stripLocalOnlyFolderProperties(root);
 		if (policy == AppearancePolicy.RECIPIENT_DEFAULTS) stripSharedAppearance(root);
 		JsonObject sharing = new JsonObject();
 		sharing.addProperty(APPEARANCE_POLICY, policy.wireValue);
 		root.add(SHARING_METADATA, sharing);
+		SharingEditAttribution.decorate(root);
 		return root;
 	}
 
@@ -247,7 +258,7 @@ public final class WaypointSharingCodec {
 		}
 	}
 
-	private static void materializeLabelStyles(JsonObject root, List<Waypoint> waypoints) {
+	private static void materializeAppearance(JsonObject root, List<Waypoint> waypoints) {
 		Map<String, Waypoint> byId = new HashMap<>();
 		for (Waypoint waypoint : waypoints) {
 			if (waypoint != null) byId.put(waypoint.getId(), waypoint);
@@ -259,8 +270,12 @@ public final class WaypointSharingCodec {
 			JsonObject item = element.getAsJsonObject();
 			Waypoint waypoint = byId.get(item.has("id") ? item.get("id").getAsString() : "");
 			if (waypoint == null) continue;
-			LabelComposition composition = LabelPresetStore.effectiveComposition(waypoint, WaypointsClient.getConfig());
-			LabelGlobals globals = LabelPresetStore.effectiveGlobals(waypoint);
+			ModConfig config = WaypointsClient.getConfig();
+			if (waypoint.getType() != Waypoint.Type.FOLDER) {
+				materializeBlockProperties(item, WaypointSettingsResolver.resolve(waypoint, config));
+			}
+			LabelComposition composition = LabelPresetResolver.storedComposition(waypoint, config);
+			LabelGlobals globals = LabelPresetResolver.storedGlobals(waypoint);
 			String legacyBuiltIn = legacyBuiltInId(waypoint);
 			if (composition == null && legacyBuiltIn != null) composition = BuiltInPresets.compositionFor(legacyBuiltIn);
 			if (globals == null && legacyBuiltIn != null) globals = BuiltInPresets.globalsFor(legacyBuiltIn);
@@ -275,6 +290,22 @@ public final class WaypointSharingCodec {
 			label.add("customizations", customizations);
 			item.add("label", label);
 		}
+	}
+
+	private static void materializeBlockProperties(JsonObject item, ResolvedWaypointSettings settings) {
+		JsonObject properties = item.has("properties") && item.get("properties").isJsonObject()
+			? item.getAsJsonObject("properties") : new JsonObject();
+		// Keep wire ordering stable whether values started as inherited defaults or stored overrides.
+		item.remove("properties");
+		properties.remove("outlineOpacity");
+		properties.remove("fillOpacity");
+		properties.remove("outlineThickness");
+		properties.remove("renderThroughWalls");
+		properties.addProperty("outlineOpacity", settings.outlineOpacityPercent);
+		properties.addProperty("fillOpacity", settings.fillOpacityPercent);
+		properties.addProperty("outlineThickness", settings.outlineThickness);
+		properties.addProperty("renderThroughWalls", settings.renderThroughWalls);
+		item.add("properties", properties);
 	}
 
 	private static String legacyBuiltInId(Waypoint waypoint) {

@@ -292,6 +292,8 @@ public class WaypointsClient
 	}
 
 	public static void tickClient(Minecraft client) {
+		com.wwaypoints.client.diagnostics.HopliteCapture.tick(client);
+		com.wwaypoints.client.hoplite.HoplitePartyIntegration.tick(client);
 		WaylandCursorRecoveryService.tick(client);
 		tickWorldContext(client);
 		tickServerTransferDetection(client);
@@ -514,6 +516,7 @@ public class WaypointsClient
 		if (client == null || nextWorldId == null || nextWorldId.isBlank()) {
 			return;
 		}
+		PartySyncService.get().beginDimensionChange();
 		saveWaypoints();
 		WaypointStorage.flushPendingSaves();
 		currentWorldId = nextWorldId;
@@ -526,6 +529,7 @@ public class WaypointsClient
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
 		applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
 		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		PartySyncService.get().finishDimensionChange();
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
 		ModConfig cfg = getConfig();
@@ -575,10 +579,12 @@ public class WaypointsClient
 		if (currentWorldId == null) {
 			return;
 		}
+		PartySyncService.get().beginDimensionChange();
 		WaypointStorage.flushPendingSaves();
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, activeDimensionId);
 		applyFoldedStateFromLoad(currentWorldId, activeDimensionId, loaded);
 		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		PartySyncService.get().finishDimensionChange();
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
 		ModConfig cfg = getConfig();
@@ -859,6 +865,7 @@ public class WaypointsClient
 		}
 
 		// Persist the current active dimension before swapping.
+		PartySyncService.get().beginDimensionChange();
 		saveWaypoints();
 		WaypointStorage.flushPendingSaves();
 
@@ -868,6 +875,7 @@ public class WaypointsClient
 		activeDimensionId = canonical;
 		applyFoldedStateFromLoad(currentWorldId, canonical, loaded);
 		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		PartySyncService.get().finishDimensionChange();
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		boolean resolvedPendingBlockIcons = resolvePendingBlockIconImports();
 		if (resolvedPendingBlockIcons || migrateLegacyRenderThroughWallsDefaults()) {

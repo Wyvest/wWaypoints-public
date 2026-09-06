@@ -2,17 +2,10 @@ package com.wwaypoints.client.screen;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.resources.DefaultPlayerSkin;
-//? if >=1.20.2
-import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.network.chat.Component;
 
-import java.nio.charset.StandardCharsets;
-import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
 final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
@@ -55,7 +48,7 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 
 		int faceX = x + 8;
 		int faceY = y + (height - FACE_SIZE) / 2;
-		renderPlayerFace(graphics, faceX, faceY);
+		SharePlayerFace.render(graphics, username, faceX, faceY, FACE_SIZE);
 		graphics.drawString(Minecraft.getInstance().font, Component.literal(username), faceX + FACE_SIZE + 10,
 			y + (height - Minecraft.getInstance().font.lineHeight) / 2 + 1, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
 
@@ -65,25 +58,6 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 			chosen ? 0xFF2E73D2 : 0x401A1F26);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, boxX, boxY, SELECT_BOX_SIZE, SELECT_BOX_SIZE,
 			chosen ? 0xFF69B0FF : 0xFF65707C);
-	}
-
-	private void renderPlayerFace(GuiGraphics graphics, int x, int y) {
-		Minecraft minecraft = Minecraft.getInstance();
-		UUID fallbackUuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + username).getBytes(StandardCharsets.UTF_8));
-		try {
-			PlayerInfo info = minecraft.getConnection() != null ? minecraft.getConnection().getPlayerInfo(username) : null;
-			//? if >=1.20.2 {
-			PlayerSkin skin = info != null ? info.getSkin() : DefaultPlayerSkin.get(fallbackUuid);
-			PlayerFaceRenderer.draw(graphics, skin, x, y, FACE_SIZE);
-			//?} else {
-			/*net.minecraft.resources.ResourceLocation skin = info != null
-				? info.getSkinLocation()
-				: minecraft.getSkinManager().getInsecureSkinLocation(new com.mojang.authlib.GameProfile(fallbackUuid, username));
-			PlayerFaceRenderer.draw(graphics, skin, x, y, FACE_SIZE);
-			*///?}
-		} catch (Throwable ignored) {
-			graphics.fill(x, y, x + FACE_SIZE, y + FACE_SIZE, 0xFF344556);
-		}
 	}
 
 	@Override

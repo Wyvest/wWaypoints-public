@@ -618,6 +618,17 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	Component lockedEditTooltip() {
+		var shared = com.wwaypoints.client.sharing.WaypointSharingService.get().containingSharedFolderFor(selected);
+		if (shared != null && !com.wwaypoints.client.sharing.WaypointSharingService.get().canEditFolder(shared)) {
+			return Component.literal("Viewer access is read-only.");
+		}
+		var party = com.wwaypoints.client.sharing.PartySyncService.get();
+		var partyInfo = party.snapshot();
+		if (selected != null && partyInfo.present() && !partyInfo.canEdit()
+			&& party.transientWaypointIds().contains(selected.getId())) {
+			return Component.literal(partyInfo.ownerPaid()
+				? "Viewer access is read-only." : WaypointListDragRules.PARTY_HOST_ACCESS_MESSAGE);
+		}
 		Waypoint owner = selected != null ? WaypointsClient.waypointManager.lockedContainerFor(selected) : null;
 		if (owner == null) {
 			return Component.literal("Unlock waypoint to edit.");
@@ -707,6 +718,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 		List<Waypoint> shareSelection = multiSelectedIds.size() > 1
 			? WaypointMultiActionService.selectedWaypoints(multiSelectedIds, WaypointsClient.waypointManager)
 			: List.of(selected);
+		if (shareSelection.size() == 1 && WaypointSharedFolderEditor.openPeople(this, selected)) return;
 		boolean managingSharedFolder = shareSelection.size() == 1
 			&& com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(shareSelection.get(0)) != null;
 		if (shareSelection.isEmpty() || (!managingSharedFolder && shareSelection.stream().anyMatch(waypoint ->

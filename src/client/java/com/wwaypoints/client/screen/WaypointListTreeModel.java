@@ -76,9 +76,15 @@ final class WaypointListTreeModel {
 	}
 
 	static boolean anyFolderMemberVisible(WaypointManager manager, Set<String> filteredIds, String folderId, boolean filterActive) {
+		return anyFolderMemberVisible(manager, filteredIds, folderId, filterActive, new HashSet<>());
+	}
+
+	private static boolean anyFolderMemberVisible(WaypointManager manager, Set<String> filteredIds, String folderId,
+		boolean filterActive, Set<String> visiting) {
 		if (folderId == null) {
 			return false;
 		}
+		if (!visiting.add(folderId)) return false;
 		FolderData data = manager.getFolderData(folderId);
 		if (data == null) {
 			return false;
@@ -91,12 +97,17 @@ final class WaypointListTreeModel {
 				return true;
 			}
 			Waypoint member = manager.getById(memberId);
+			if (member != null && member.getType() == Waypoint.Type.FOLDER
+				&& anyFolderMemberVisible(manager, filteredIds, member.getId(), filterActive, visiting)) {
+				return true;
+			}
 			if (member != null && member.getType() == Waypoint.Type.GROUP) {
 				if (filteredIds.contains(member.getId()) || anyGroupMemberVisible(manager, filteredIds, member.getId(), filterActive)) {
 					return true;
 				}
 			}
 		}
+		visiting.remove(folderId);
 		return false;
 	}
 
@@ -232,7 +243,9 @@ final class WaypointListTreeModel {
 			}
 			folders = WaypointListRules.sortAlphabeticalItems(folders);
 			for (Waypoint folder : folders) {
-				appendFolder(entries, folder, filterActive, proximitySort, alphabeticalSort, playerPos);
+				if (manager.getFolderIdForWaypoint(folder.getId()) == null) {
+					appendFolder(entries, folder, filterActive, proximitySort, alphabeticalSort, playerPos, 0, new HashSet<>());
+				}
 			}
 		} else {
 			Waypoint deathsFolder = findDeathsFolder(all);
@@ -244,10 +257,12 @@ final class WaypointListTreeModel {
 				if (WaypointsClient.isSystemDeathsFolder(waypoint)) {
 					continue;
 				}
-				appendFolder(entries, waypoint, filterActive, proximitySort, alphabeticalSort, playerPos);
+				if (manager.getFolderIdForWaypoint(waypoint.getId()) == null) {
+					appendFolder(entries, waypoint, filterActive, proximitySort, alphabeticalSort, playerPos, 0, new HashSet<>());
+				}
 			}
 			if (deathsFolder != null) {
-				appendFolder(entries, deathsFolder, filterActive, proximitySort, alphabeticalSort, playerPos);
+				appendFolder(entries, deathsFolder, filterActive, proximitySort, alphabeticalSort, playerPos, 0, new HashSet<>());
 			}
 		}
 	}
@@ -332,29 +347,42 @@ final class WaypointListTreeModel {
 		}
 	}
 
-	private void appendFolder(List<ListEntry> out, Waypoint folder, boolean filterActive, boolean proximitySort, boolean alphabeticalSort, BlockPos playerPos) {
+	private void appendFolder(List<ListEntry> out, Waypoint folder, boolean filterActive, boolean proximitySort,
+		boolean alphabeticalSort, BlockPos playerPos, int indent, Set<String> visiting) {
 		if (out == null || folder == null || folder.getType() != Waypoint.Type.FOLDER) {
 			return;
 		}
+		if (indent >= 16 || !visiting.add(folder.getId())) return;
 		boolean memberVisible = anyFolderMemberVisible(manager, filteredIds, folder.getId(), filterActive);
 		if (!filteredIds.contains(folder.getId()) && !memberVisible) {
+			visiting.remove(folder.getId());
 			return;
 		}
-		out.add(new ListEntry(folder, null, folder.getId(), 0, false, true));
+		out.add(new ListEntry(folder, null, folder.getId(), indent, false, true));
 
 		boolean hidden = WaypointListRules.isHiddenInList(folder);
 		boolean folded = hidden
 			|| (!filterActive && foldedFolderIds.contains(folder.getId()) && !closingFolderIds.contains(folder.getId()));
 		if (hidden) {
+			visiting.remove(folder.getId());
 			return;
 		}
 		if (folded) {
+			visiting.remove(folder.getId());
 			return;
 		}
-		appendFolderMembers(out, folder.getId(), filterActive, 1, proximitySort, alphabeticalSort, playerPos);
+		appendFolderMembers(out, folder.getId(), filterActive, indent + 1, proximitySort, alphabeticalSort, playerPos, visiting);
+		visiting.remove(folder.getId());
 	}
 
 	private void appendFolderMembers(List<ListEntry> out, String folderId, boolean filterActive, int baseIndent, boolean proximitySort, boolean alphabeticalSort, BlockPos playerPos) {
+		Set<String> visiting = new HashSet<>();
+		visiting.add(folderId);
+		appendFolderMembers(out, folderId, filterActive, baseIndent, proximitySort, alphabeticalSort, playerPos, visiting);
+	}
+
+	private void appendFolderMembers(List<ListEntry> out, String folderId, boolean filterActive, int baseIndent,
+		boolean proximitySort, boolean alphabeticalSort, BlockPos playerPos, Set<String> visiting) {
 		if (folderId == null) {
 			return;
 		}
@@ -368,7 +396,13 @@ final class WaypointListTreeModel {
 				continue;
 			}
 			Waypoint member = manager.getById(memberId);
-			if (member == null || member.getType() == Waypoint.Type.FOLDER) {
+			if (member == null) {
+				continue;
+			}
+			if (member.getType() == Waypoint.Type.FOLDER) {
+				if (filteredIds.contains(member.getId()) || anyFolderMemberVisible(manager, filteredIds, member.getId(), filterActive)) {
+					members.add(member);
+				}
 				continue;
 			}
 			if (member.getType() == Waypoint.Type.GROUP) {
@@ -382,16 +416,26 @@ final class WaypointListTreeModel {
 			}
 			members.add(member);
 		}
-		if (proximitySort) {
-			members = sortProximityItems(members, playerPos, filterActive);
-		} else if (alphabeticalSort) {
-			members = WaypointListRules.sortAlphabeticalItems(members);
+		List<Waypoint> childFolders = new ArrayList<>();
+		List<Waypoint> otherMembers = new ArrayList<>();
+		for (Waypoint member : members) {
+			(member.getType() == Waypoint.Type.FOLDER ? childFolders : otherMembers).add(member);
 		}
+		if (proximitySort) otherMembers = sortProximityItems(otherMembers, playerPos, filterActive);
+		else if (alphabeticalSort) {
+			childFolders = WaypointListRules.sortAlphabeticalItems(childFolders);
+			otherMembers = WaypointListRules.sortAlphabeticalItems(otherMembers);
+		}
+		members = new ArrayList<>(childFolders.size() + otherMembers.size());
+		members.addAll(childFolders);
+		members.addAll(otherMembers);
 		for (Waypoint member : members) {
 			if (member == null) {
 				continue;
 			}
-			if (member.getType() == Waypoint.Type.GROUP) {
+			if (member.getType() == Waypoint.Type.FOLDER) {
+				appendFolder(out, member, filterActive, proximitySort, alphabeticalSort, playerPos, baseIndent, visiting);
+			} else if (member.getType() == Waypoint.Type.GROUP) {
 				appendGroup(out, member.getId(), folderId, filterActive, baseIndent, proximitySort, alphabeticalSort, playerPos);
 			} else {
 				out.add(new ListEntry(member, null, folderId, baseIndent, false, false));

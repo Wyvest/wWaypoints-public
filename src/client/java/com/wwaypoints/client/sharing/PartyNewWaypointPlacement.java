@@ -47,6 +47,6 @@ public final class PartyNewWaypointPlacement {
 	}
 
 	private static boolean isAlreadyWithinFolder(WaypointManager manager, Waypoint waypoint, String folderId) {
-		return folderId.equals(manager.getFolderIdForWaypoint(waypoint.getId()));
+		return manager.getFolderPathForWaypoint(waypoint.getId()).contains(folderId);
 	}
 }

@@ -74,7 +74,7 @@ public final class QuickCreateNavigationService {
 			} else if (entry.type() == WaypointMenuNavigation.ScopeType.FOLDER) {
 				Waypoint waypoint = manager.getById(entry.id());
 				if (waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER && !SystemFolderService.isDeathsFolder(waypoint)) {
-					folderCandidate = entry.id();
+					if (folderCandidate == null) folderCandidate = entry.id();
 				}
 			}
 		}

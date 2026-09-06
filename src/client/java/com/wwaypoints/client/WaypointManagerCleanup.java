@@ -42,6 +42,7 @@ final class WaypointManagerCleanup {
 			return;
 		}
 		if (waypoint.getType() == Waypoint.Type.FOLDER) {
+			manager.removeWaypointFromFolder(waypoint.getId());
 			FolderData folder = foldersById.remove(waypoint.getId());
 			if (folder != null) {
 				for (String memberId : folder.getMemberIds()) {

@@ -22,6 +22,7 @@ public class WaypointManager {
 	private final Map<String, String> groupIdByWaypointId = new HashMap<>();
 	private final Map<String, FolderData> foldersById = new HashMap<>();
 	private final Map<String, String> folderIdByWaypointId = new HashMap<>();
+	private final WaypointFolderHierarchy folderHierarchy = new WaypointFolderHierarchy(this, folderIdByWaypointId, foldersById);
 	private final WaypointContainerOperations containerOperations = new WaypointContainerOperations(
 		this, waypoints, waypointsById, groupsById, groupIdByWaypointId, foldersById, folderIdByWaypointId
 	);
@@ -213,6 +214,18 @@ public class WaypointManager {
 
 	public String getFolderIdForWaypoint(String waypointId) {
 		return folderIdByWaypointId.get(waypointId);
+	}
+
+	public List<String> getFolderPathForWaypoint(String waypointId) {
+		return folderHierarchy.pathForWaypoint(waypointId);
+	}
+
+	public List<String> getFolderPathToFolder(String folderId) {
+		return folderHierarchy.pathToFolder(folderId);
+	}
+
+	public boolean canNestFolder(String parentFolderId, String childFolderId) {
+		return folderHierarchy.canNest(parentFolderId, childFolderId);
 	}
 
 	public List<Waypoint> getGroupMembers(String groupId) {
@@ -899,28 +912,7 @@ public class WaypointManager {
 	}
 
 	private void pruneAndReindexFolders() {
-		List<String> folderIds = new ArrayList<>(foldersById.keySet());
-		for (String folderId : folderIds) {
-			Waypoint folder = getById(folderId);
-			if (folder == null || folder.getType() != Waypoint.Type.FOLDER) {
-				foldersById.remove(folderId);
-				continue;
-			}
-			FolderData data = foldersById.get(folderId);
-			if (data == null) {
-				foldersById.remove(folderId);
-				continue;
-			}
-			List<String> snapshot = new ArrayList<>(data.getMemberIds());
-			for (String memberId : snapshot) {
-				Waypoint member = getById(memberId);
-				if (member == null || member.getType() == Waypoint.Type.FOLDER) {
-					data.removeMember(memberId);
-					continue;
-				}
-				folderIdByWaypointId.put(memberId, folderId);
-			}
-		}
+		folderHierarchy.pruneAndReindex(waypoints);
 	}
 
 	private void pruneEmptyGroups() {

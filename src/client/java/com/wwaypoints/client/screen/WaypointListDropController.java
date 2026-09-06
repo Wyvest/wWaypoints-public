@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import java.util.List;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -155,9 +156,9 @@ final class WaypointListDropController {
 		}
 		if (screen.dragSelectionHasFolder) {
 			if (dropTarget.entry.waypoint.getType() != Waypoint.Type.FOLDER) {
-				return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Folders only reorder with folders.", rowY);
+				return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Folders can only move beside or into folders.", rowY);
 			}
-			wantsMoveInto = false;
+			if (multiDragging) wantsMoveInto = false;
 		}
 		if (dropTarget.entry.groupId != null && (screen.dragSelectionHasGroup || screen.dragSelectionHasFolder)) {
 			return new DragIntentState(DragIntent.INVALID, dropTarget, false, "Groups cannot contain groups.", rowY);
@@ -180,6 +181,8 @@ final class WaypointListDropController {
 	}
 
 	static boolean isMoveIntoAllowed(WaypointListScreen screen, ListEntry target, Waypoint dragged) {
+		if (target != null && target.folderHeader && dragged != null && dragged.getType() == Waypoint.Type.FOLDER
+			&& !WaypointsClient.waypointManager.canNestFolder(target.waypoint.getId(), dragged.getId())) return false;
 		return WaypointListDragRules.moveIntoAllowed(
 			target,
 			dragged,

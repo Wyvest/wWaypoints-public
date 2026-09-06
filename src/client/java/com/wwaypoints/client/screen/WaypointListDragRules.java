@@ -109,7 +109,7 @@ final class WaypointListDragRules {
 			if (multiDragging) {
 				return !dragSelectionHasFolder;
 			}
-			return dragged.getType() != Waypoint.Type.FOLDER;
+			return true;
 		}
 		if (target.groupHeader) {
 			if (multiDragging) {

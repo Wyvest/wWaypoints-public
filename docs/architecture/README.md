@@ -45,9 +45,9 @@ The item types are:
 - `NORMAL`: one ordinary coordinate.
 - `CLUMP`: a visible aggregate waypoint backed by `ClumpData`, whose members are block positions with member-specific names/colors/icons/model shapes. Open clumps expose members; closed clumps render as one aggregate at the average position.
 - `GROUP`: a logical parent backed by ordered member IDs in `GroupData`. Groups can collapse members by distance and supply inherited hidden/locked behavior.
-- `FOLDER`: a non-world organizational parent backed by ordered member IDs in `FolderData`; folders can have local navigation keybinds.
+- `FOLDER`: a non-world organizational parent backed by ordered member IDs in `FolderData`; folders can contain other folders and have local navigation keybinds.
 
-`WaypointManager` is the in-memory authority for the item list and the three backing maps. It creates/removes items, maintains membership and ordering, converts selections into clumps/groups/folders, combines/unclumps, resolves occupancy, computes clump averages, applies proximity/manual sort, and answers inherited hidden/locked state. Mutating callers are responsible for invoking `WaypointsClient.saveWaypoints()`.
+`WaypointManager` is the in-memory authority for the item list and the three backing maps. It creates/removes items, maintains membership and ordering, converts selections into clumps/groups/folders, combines/unclumps, resolves occupancy, computes clump averages, applies proximity/manual sort, and answers inherited hidden/locked state. `WaypointFolderHierarchy` owns single-parent folder paths, cycle checks, and the two-level limit: top-level folders may contain subfolders, but subfolders cannot contain folders. System, shared, Party, and shared-draft roots remain top-level. Mutating callers are responsible for invoking `WaypointsClient.saveWaypoints()`.
 
 Do not bypass manager operations when membership is involved: removing or moving an item may require edits in more than one backing map. `WaypointManager.replaceAll(...)` is the load/import boundary.
 
@@ -70,7 +70,7 @@ wwaypoints/
 
 `ModPaths` owns these names and sanitization. The lowercase `wwaypoints/worlds` tree and flat/per-world layouts are legacy read/migration locations and must remain supported unless an approved format migration removes them.
 
-`WaypointStorage` owns dimension files. Current files use schema marker `wwaypoints.dimension`, format 10, an `items` array, container membership, and UI folded/navigation state. Loading accepts older object/array formats, repairs missing IDs and built-in preset references, normalizes legacy fields, and falls back to `.bak` or timestamped backups. Writes build an immutable JSON snapshot on the client thread, enqueue it on `WaypointSaveQueue`, and atomically rotate backups. Never perform ad-hoc JSON writes beside it.
+`WaypointStorage` owns dimension files. Current files use schema marker `wwaypoints.dimension`, format 10, an `items` array, recursive container membership, and UI folded/navigation state. Nested folders use the existing member-ID representation and do not require a schema bump. Loading accepts older object/array formats, repairs missing IDs and built-in preset references, normalizes legacy fields, and falls back to `.bak` or timestamped backups. Writes build an immutable JSON snapshot on the client thread, enqueue it on `WaypointSaveQueue`, and atomically rotate backups. Never perform ad-hoc JSON writes beside it.
 
 `ConfigStorage` owns `wwaypoints/config/wwaypoints.json`, normalization, legacy field migration, defaults, and `.bak` recovery. `ModConfig` contains both current settings and explicit legacy/migration flags. A null/negative/NaN field is often a deliberate “inherit global default” sentinel.
 

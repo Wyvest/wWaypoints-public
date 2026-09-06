@@ -69,7 +69,7 @@ final class WaypointListDragMoveOutActions {
 		boolean changed = false;
 		for (ListEntry entry : draggedEntries) {
 			Waypoint waypoint = entry.waypoint;
-			if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+			if (waypoint == null) {
 				continue;
 			}
 			String id = waypoint.getId();
@@ -165,7 +165,7 @@ final class WaypointListDragMoveOutActions {
 			}
 			for (ListEntry entry : draggedEntries) {
 				Waypoint waypoint = entry.waypoint;
-				if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+				if (waypoint == null) {
 					continue;
 				}
 				String id = waypoint.getId();
@@ -196,7 +196,7 @@ final class WaypointListDragMoveOutActions {
 		} else {
 			for (ListEntry entry : draggedEntries) {
 				Waypoint waypoint = entry.waypoint;
-				if (waypoint == null || waypoint.getType() == Waypoint.Type.FOLDER) {
+				if (waypoint == null) {
 					continue;
 				}
 				String id = waypoint.getId();

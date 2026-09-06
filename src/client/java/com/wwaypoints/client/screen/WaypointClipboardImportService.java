@@ -66,7 +66,6 @@ final class WaypointClipboardImportService {
 		if (targetFolder != null) {
 			for (Waypoint waypoint : imported) {
 				if (waypoint == null) continue;
-				if (waypoint.getType() == Waypoint.Type.FOLDER) continue;
 				if (waypoint.getType() != Waypoint.Type.GROUP) {
 					if (manager.getGroupIdForWaypoint(waypoint.getId()) != null) {
 						continue;
@@ -229,17 +228,6 @@ final class WaypointClipboardImportService {
 				Waypoint member = batch.newWaypointById.get(memberId);
 				if (member != null && (member.getType() == Waypoint.Type.GROUP || member.getType() == Waypoint.Type.FOLDER)) {
 					group.removeMember(memberId);
-				}
-			}
-		}
-		for (FolderData folder : batch.newFolders.values()) {
-			if (folder == null) {
-				continue;
-			}
-			for (String memberId : new ArrayList<>(folder.getMemberIds())) {
-				Waypoint member = batch.newWaypointById.get(memberId);
-				if (member != null && member.getType() == Waypoint.Type.FOLDER) {
-					folder.removeMember(memberId);
 				}
 			}
 		}

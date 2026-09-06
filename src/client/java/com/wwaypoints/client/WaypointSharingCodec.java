@@ -177,6 +177,7 @@ public final class WaypointSharingCodec {
 			if (incoming != null) removed.add(incoming.getId());
 		}
 		merge(manager, loaded, removed, appearancePolicy(payload));
+		manager.removeWaypointFromFolder(incomingFolderId);
 		return incomingFolderId;
 	}
 

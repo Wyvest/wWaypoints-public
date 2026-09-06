@@ -303,6 +303,10 @@ public final class WaypointSharingService {
 			return;
 		}
 		WaypointManager manager = WaypointsClient.waypointManager;
+		if (waypoint.getType() == Waypoint.Type.FOLDER && !manager.getFolderPathForWaypoint(waypoint.getId()).isEmpty()) {
+			complete(client, callback, Result.failure("Move this folder to the top level before sharing it."));
+			return;
+		}
 		boolean createdWrapper = waypoint.getType() != Waypoint.Type.FOLDER;
 		Waypoint folder = waypoint;
 		if (createdWrapper) {
@@ -342,8 +346,9 @@ public final class WaypointSharingService {
 		if (waypoint == null) return null;
 		WaypointManager manager = WaypointsClient.waypointManager;
 		if (manager == null) return null;
-		String folderId = waypoint.getType() == Waypoint.Type.FOLDER ? waypoint.getId() : manager.getFolderIdForWaypoint(waypoint.getId());
-		SharingStateStore.FolderState folder = state.forLocalFolder(folderId);
+		SharingStateStore.FolderState folder = waypoint.getType() == Waypoint.Type.FOLDER ? state.forLocalFolder(waypoint.getId()) : null;
+		List<String> path = manager.getFolderPathForWaypoint(waypoint.getId());
+		for (int i = path.size() - 1; folder == null && i >= 0; i--) folder = state.forLocalFolder(path.get(i));
 		return info(folder);
 	}
 

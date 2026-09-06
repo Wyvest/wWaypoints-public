@@ -81,6 +81,10 @@ public final class SystemFolderService {
 				changed = true;
 			}
 		}
+		if (manager.getFolderIdForWaypoint(deathsFolder.getId()) != null) {
+			manager.removeWaypointFromFolder(deathsFolder.getId());
+			changed = true;
+		}
 
 		changed |= pruneFolderMembers(manager, deathsFolder, deathWaypointMatcher);
 		changed |= addMissingFolderMembers(manager, deathsFolder, deaths);
@@ -121,6 +125,10 @@ public final class SystemFolderService {
 				folder.setColor(HOPLITE_FOLDER_COLOR);
 				changed = true;
 			}
+		}
+		if (manager.getFolderIdForWaypoint(folder.getId()) != null) {
+			manager.removeWaypointFromFolder(folder.getId());
+			changed = true;
 		}
 
 		if (folder.hasSourcePresetId() || folder.hasLabelComposition() || folder.hasLabelGlobals()) {

@@ -34,13 +34,13 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 
 		boolean rootScope = waypointList.nav() == null
 			|| waypointList.nav().activeType() == WaypointMenuNavigation.ScopeType.ROOT;
+		boolean folderScope = waypointList.nav() != null
+			&& waypointList.nav().activeType() == WaypointMenuNavigation.ScopeType.FOLDER;
 		addAction(x, y, width, "New Folder", "Organize waypoints inside a folder.", FOLDER_ICON, 16,
-			waypointList::createFolderFromContext, rootScope, false);
+			waypointList::createFolderFromContext, rootScope || folderScope, false);
 		y += ACTION_HEIGHT + ACTION_GAP;
 		addSharedFolderEntry(x, y, width, rootScope);
 		y += ACTION_HEIGHT + ACTION_GAP;
-		boolean folderScope = waypointList.nav() != null
-			&& waypointList.nav().activeType() == WaypointMenuNavigation.ScopeType.FOLDER;
 		addAction(x, y, width, "Create Group", "Organize nearby waypoints into a collapsible group.", GROUP_ICON, 16,
 			waypointList::createGroupFromContext, rootScope || folderScope, false);
 		y += ACTION_HEIGHT + ACTION_GAP;

@@ -25,11 +25,11 @@ final class WaypointContainerVisibility {
 			if (hiddenOutsideScope(group, navigation, WaypointMenuNavigation.ScopeType.GROUP, groupId)) {
 				return true;
 			}
-			String folderId = manager.getFolderIdForWaypoint(groupId);
-			return hiddenOutsideScope(manager.getById(folderId), navigation, WaypointMenuNavigation.ScopeType.FOLDER, folderId);
 		}
-		String folderId = manager.getFolderIdForWaypoint(waypoint.getId());
-		return hiddenOutsideScope(manager.getById(folderId), navigation, WaypointMenuNavigation.ScopeType.FOLDER, folderId);
+		for (String folderId : manager.getFolderPathForWaypoint(waypoint.getId())) {
+			if (hiddenOutsideScope(manager.getById(folderId), navigation, WaypointMenuNavigation.ScopeType.FOLDER, folderId)) return true;
+		}
+		return false;
 	}
 
 	boolean isLocked(Waypoint waypoint) {
@@ -49,13 +49,13 @@ final class WaypointContainerVisibility {
 			if (group != null && group.isLocked()) {
 				return group;
 			}
-			String folderId = manager.getFolderIdForWaypoint(groupId);
-			Waypoint folder = folderId != null ? manager.getById(folderId) : null;
-			return folder != null && folder.isLocked() ? folder : null;
 		}
-		String folderId = manager.getFolderIdForWaypoint(waypoint.getId());
-		Waypoint folder = folderId != null ? manager.getById(folderId) : null;
-		return folder != null && folder.isLocked() ? folder : null;
+		java.util.List<String> path = manager.getFolderPathForWaypoint(waypoint.getId());
+		for (int i = path.size() - 1; i >= 0; i--) {
+			Waypoint folder = manager.getById(path.get(i));
+			if (folder != null && folder.isLocked()) return folder;
+		}
+		return null;
 	}
 
 	private static boolean hiddenOutsideScope(

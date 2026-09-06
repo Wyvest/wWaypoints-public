@@ -56,7 +56,7 @@ public final class ReceivedLabelAppearanceService {
             return !waypoint.getId().startsWith("shared-once-mode-recovery-");
         }
         if (PartySyncService.get().isReceivedWaypoint(waypoint.getId())) return true;
-        var folder = WaypointSharingService.get().sharedFolderFor(waypoint);
+        var folder = WaypointSharingService.get().containingSharedFolderFor(waypoint);
         return folder != null && !folder.owned();
     }
 

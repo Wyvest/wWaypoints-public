@@ -186,9 +186,10 @@ final class WaypointContainerOperations {
 	}
 
 	boolean addToFolder(Waypoint folder, Waypoint member) {
-		if (folder == null || member == null || folder.getType() != Waypoint.Type.FOLDER || member.getType() == Waypoint.Type.FOLDER) {
+		if (folder == null || member == null || folder.getType() != Waypoint.Type.FOLDER) {
 			return false;
 		}
+		if (member.getType() == Waypoint.Type.FOLDER && !FolderNestingPolicy.canNest(manager, folder, member)) return false;
 		if (WaypointsClient.isSystemDeathsFolder(folder)) {
 			if (!member.isDeathWaypoint() || member.getType() == Waypoint.Type.GROUP) {
 				return false;

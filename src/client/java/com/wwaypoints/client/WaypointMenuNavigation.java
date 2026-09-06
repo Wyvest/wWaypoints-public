@@ -108,7 +108,9 @@ public final class WaypointMenuNavigation {
 			if (folder == null || folder.getType() != Waypoint.Type.FOLDER) {
 				return;
 			}
-			stack.add(new Entry(ScopeType.FOLDER, folderId));
+			for (String id : mgr.getFolderPathToFolder(folderId)) {
+				stack.add(new Entry(ScopeType.FOLDER, id));
+			}
 		}
 
 		public void enterGroup(String groupId, WaypointManager mgr) {
@@ -127,12 +129,8 @@ public final class WaypointMenuNavigation {
 			if (group == null || group.getType() != Waypoint.Type.GROUP) {
 				return;
 			}
-			String folderId = mgr.getFolderIdForWaypoint(groupId);
-			if (folderId != null) {
-				Waypoint folder = mgr.getById(folderId);
-				if (folder != null && folder.getType() == Waypoint.Type.FOLDER) {
-					stack.add(new Entry(ScopeType.FOLDER, folderId));
-				}
+			for (String folderId : mgr.getFolderPathForWaypoint(groupId)) {
+				stack.add(new Entry(ScopeType.FOLDER, folderId));
 			}
 			stack.add(new Entry(ScopeType.GROUP, groupId));
 		}
@@ -154,18 +152,8 @@ public final class WaypointMenuNavigation {
 				return;
 			}
 			String groupId = mgr.getGroupIdForWaypoint(itemId);
-			String folderId = null;
-			if (groupId != null) {
-				folderId = mgr.getFolderIdForWaypoint(groupId);
-			} else {
-				folderId = mgr.getFolderIdForWaypoint(itemId);
-			}
-
-			if (folderId != null) {
-				Waypoint folder = mgr.getById(folderId);
-				if (folder != null && folder.getType() == Waypoint.Type.FOLDER) {
-					stack.add(new Entry(ScopeType.FOLDER, folderId));
-				}
+			for (String folderId : mgr.getFolderPathForWaypoint(itemId)) {
+				stack.add(new Entry(ScopeType.FOLDER, folderId));
 			}
 			if (groupId != null) {
 				Waypoint group = mgr.getById(groupId);
@@ -251,16 +239,7 @@ public final class WaypointMenuNavigation {
 				if (waypointId.equals(id)) {
 					return false;
 				}
-				String fid = mgr.getFolderIdForWaypoint(waypointId);
-				if (fid != null && fid.equals(id)) {
-					return true;
-				}
-				String gid = mgr.getGroupIdForWaypoint(waypointId);
-				if (gid != null) {
-					String gf = mgr.getFolderIdForWaypoint(gid);
-					return gf != null && gf.equals(id);
-				}
-				return false;
+				return mgr.getFolderPathForWaypoint(waypointId).contains(id);
 			}
 			return false;
 		}

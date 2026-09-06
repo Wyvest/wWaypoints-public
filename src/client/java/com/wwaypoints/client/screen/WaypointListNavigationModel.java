@@ -33,9 +33,25 @@ final class WaypointListNavigationModel {
 	}
 
 	static boolean folderHasGroups(WaypointManager manager, String folderId) {
+		return folderHasGroups(manager, folderId, new HashSet<>());
+	}
+
+	static boolean folderHasContainers(WaypointManager manager, String folderId) {
+		FolderData data = manager.getFolderData(folderId);
+		if (data == null) return false;
+		for (String memberId : data.getMemberIds()) {
+			Waypoint member = manager.getById(memberId);
+			if (member != null && !WaypointListRules.isHiddenInList(member)
+				&& (member.getType() == Waypoint.Type.FOLDER || member.getType() == Waypoint.Type.GROUP)) return true;
+		}
+		return false;
+	}
+
+	private static boolean folderHasGroups(WaypointManager manager, String folderId, Set<String> visiting) {
 		if (folderId == null) {
 			return false;
 		}
+		if (!visiting.add(folderId)) return false;
 		FolderData data = manager.getFolderData(folderId);
 		if (data == null) {
 			return false;
@@ -43,6 +59,8 @@ final class WaypointListNavigationModel {
 		for (String memberId : data.getMemberIds()) {
 			if (memberId == null) continue;
 			Waypoint member = manager.getById(memberId);
+			if (member != null && member.getType() == Waypoint.Type.FOLDER
+				&& folderHasGroups(manager, member.getId(), visiting)) return true;
 			if (member == null || member.getType() != Waypoint.Type.GROUP) {
 				continue;
 			}
@@ -51,12 +69,13 @@ final class WaypointListNavigationModel {
 			}
 			return true;
 		}
+		visiting.remove(folderId);
 		return false;
 	}
 
 	static boolean isFolderScopeWithGroups(WaypointManager manager, WaypointMenuNavigation.State nav) {
 		String folderId = activeFolderId(nav);
-		return folderId != null && folderHasGroups(manager, folderId);
+		return folderId != null && folderHasContainers(manager, folderId);
 	}
 
 	static boolean hasFolderToggleTargets(WaypointManager manager, WaypointMenuNavigation.State nav) {
@@ -64,7 +83,7 @@ final class WaypointListNavigationModel {
 			return hasVisibleRootFolderOrGroup(manager);
 		}
 		String folderId = activeFolderId(nav);
-		return folderHasGroups(manager, folderId);
+		return folderHasContainers(manager, folderId);
 	}
 
 	private static boolean hasVisibleRootFolderOrGroup(WaypointManager manager) {
@@ -126,23 +145,31 @@ final class WaypointListNavigationModel {
 
 	static Set<String> collectGroupIdsInFolder(WaypointManager manager, String folderId) {
 		Set<String> out = new HashSet<>();
-		if (folderId == null) {
-			return out;
-		}
-		FolderData data = manager.getFolderData(folderId);
-		if (data == null) {
-			return out;
-		}
-		Set<String> visiting = new HashSet<>();
-		for (String memberId : data.getMemberIds()) {
-			if (memberId == null) continue;
-			Waypoint member = manager.getById(memberId);
-			if (member == null || member.getType() != Waypoint.Type.GROUP) {
-				continue;
-			}
-			collectGroupAndSubgroups(manager, member.getId(), out, visiting);
-		}
+		collectContainerIdsInFolder(manager, folderId, null, out, new HashSet<>());
 		return out;
+	}
+
+	static Set<String> collectFolderIdsInFolder(WaypointManager manager, String folderId) {
+		Set<String> out = new HashSet<>();
+		collectContainerIdsInFolder(manager, folderId, out, null, new HashSet<>());
+		return out;
+	}
+
+	private static void collectContainerIdsInFolder(WaypointManager manager, String folderId,
+		Set<String> folderIds, Set<String> groupIds, Set<String> visiting) {
+		if (folderId == null || !visiting.add(folderId)) return;
+		FolderData data = manager.getFolderData(folderId);
+		if (data == null) return;
+		for (String memberId : data.getMemberIds()) {
+			Waypoint member = manager.getById(memberId);
+			if (member == null || WaypointListRules.isHiddenInList(member)) continue;
+			if (member.getType() == Waypoint.Type.FOLDER) {
+				if (folderIds != null) folderIds.add(memberId);
+				collectContainerIdsInFolder(manager, memberId, folderIds, groupIds, visiting);
+			} else if (member.getType() == Waypoint.Type.GROUP && groupIds != null) {
+				collectGroupAndSubgroups(manager, memberId, groupIds, new HashSet<>());
+			}
+		}
 	}
 
 	static boolean anyGroupOpenInFolder(
@@ -151,25 +178,16 @@ final class WaypointListNavigationModel {
 		Set<String> foldedGroupIds,
 		Set<String> closingGroupIds
 	) {
-		if (folderId == null) {
-			return false;
+		for (String groupId : collectGroupIdsInFolder(manager, folderId)) {
+			if (!foldedGroupIds.contains(groupId) || closingGroupIds.contains(groupId)) return true;
 		}
-		FolderData data = manager.getFolderData(folderId);
-		if (data == null) {
-			return false;
-		}
-		for (String memberId : data.getMemberIds()) {
-			if (memberId == null) continue;
-			Waypoint member = manager.getById(memberId);
-			if (member == null || member.getType() != Waypoint.Type.GROUP) {
-				continue;
-			}
-			if (WaypointListRules.isHiddenInList(member)) {
-				continue;
-			}
-			if (!foldedGroupIds.contains(member.getId()) || closingGroupIds.contains(member.getId())) {
-				return true;
-			}
+		return false;
+	}
+
+	static boolean anyFolderOpenInFolder(WaypointManager manager, String folderId,
+		Set<String> foldedFolderIds, Set<String> closingFolderIds) {
+		for (String childId : collectFolderIdsInFolder(manager, folderId)) {
+			if (!foldedFolderIds.contains(childId) || closingFolderIds.contains(childId)) return true;
 		}
 		return false;
 	}
@@ -200,7 +218,8 @@ final class WaypointListNavigationModel {
 				|| anyGroupOpen(manager, foldedGroupIds, closingGroupIds);
 		}
 		String folderId = activeFolderId(nav);
-		return anyGroupOpenInFolder(manager, folderId, foldedGroupIds, closingGroupIds);
+		return anyFolderOpenInFolder(manager, folderId, foldedFolderIds, closingFolderIds)
+			|| anyGroupOpenInFolder(manager, folderId, foldedGroupIds, closingGroupIds);
 	}
 
 	private static void collectGroupAndSubgroups(

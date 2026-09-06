@@ -19,7 +19,7 @@ final class WaypointListFoldActions {
 		}
 		if (!root) {
 			WaypointMenuNavigation.State nav = screen.nav();
-			toggleAllGroupsFoldedInFolder(screen, nav != null ? nav.activeId() : null);
+			toggleAllContainersFoldedInFolder(screen, nav != null ? nav.activeId() : null);
 			return;
 		}
 		java.util.Set<String> folderIds = WaypointListNavigationModel.collectVisibleFolderIds(WaypointsClient.waypointManager);
@@ -47,7 +47,7 @@ final class WaypointListFoldActions {
 		WaypointsClient.saveWaypoints();
 	}
 
-	static void toggleAllGroupsFoldedInFolder(WaypointListScreen screen, String folderId) {
+	static void toggleAllContainersFoldedInFolder(WaypointListScreen screen, String folderId) {
 		if (folderId == null) {
 			return;
 		}
@@ -56,13 +56,16 @@ final class WaypointListFoldActions {
 			return;
 		}
 		java.util.Set<String> groupIds = WaypointListNavigationModel.collectGroupIdsInFolder(WaypointsClient.waypointManager, folderId);
-		if (groupIds.isEmpty()) {
-			return;
-		}
-		boolean closingAll = WaypointListNavigationModel.anyGroupOpenInFolder(WaypointsClient.waypointManager, folderId, screen.foldedGroupIds, screen.closingGroupIds);
+		java.util.Set<String> folderIds = WaypointListNavigationModel.collectFolderIdsInFolder(WaypointsClient.waypointManager, folderId);
+		if (groupIds.isEmpty() && folderIds.isEmpty()) return;
+		boolean closingAll = WaypointListNavigationModel.anyFolderOpenInFolder(WaypointsClient.waypointManager, folderId, screen.foldedFolderIds, screen.closingFolderIds)
+			|| WaypointListNavigationModel.anyGroupOpenInFolder(WaypointsClient.waypointManager, folderId, screen.foldedGroupIds, screen.closingGroupIds);
 		if (closingAll) {
+			WaypointListFoldAnimationModel.startClosing(folderIds, screen.foldedFolderIds, screen.closingFolderIds, screen::setFolderAnimTarget);
 			WaypointListFoldAnimationModel.startClosing(groupIds, screen.foldedGroupIds, screen.closingGroupIds, screen::setGroupAnimTarget);
 		} else {
+			WaypointListFoldAnimationModel.startOpening(folderIds, screen.foldedFolderIds, screen.closingFolderIds, screen::setFolderAnimTarget);
+			screen.persistFoldedFoldersForCurrentContext();
 			WaypointListFoldAnimationModel.startOpening(groupIds, screen.foldedGroupIds, screen.closingGroupIds, screen::setGroupAnimTarget);
 			screen.persistFoldedGroupsForCurrentContext();
 			screen.applySearchFilter();

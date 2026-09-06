@@ -29,6 +29,7 @@ final class WaypointListCreateActions {
 	static void createFolderFromContext(
 		WaypointManager manager,
 		String folderName,
+		String parentFolderId,
 		Runnable pushUndoState,
 		Runnable applySearchFilter,
 		Runnable rebuildList,
@@ -40,6 +41,13 @@ final class WaypointListCreateActions {
 		String name = folderName != null && !folderName.isBlank() ? folderName.trim() : "New Folder";
 		Waypoint folder = manager.createEmptyFolder(name, folderRgb);
 		folder.setColorHsv(folderHsv[0], folderHsv[1], folderHsv[2]);
+		if (parentFolderId != null) {
+			Waypoint parent = manager.getById(parentFolderId);
+			if (parent == null || !manager.addMemberToFolder(parent, folder)) {
+				manager.removeWaypoint(folder);
+				return;
+			}
+		}
 		WaypointsClient.saveWaypoints();
 		applySearchFilter.run();
 		rebuildList.run();

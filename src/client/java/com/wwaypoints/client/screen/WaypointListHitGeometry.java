@@ -34,9 +34,13 @@ final class WaypointListHitGeometry {
 			return List.of();
 		}
 		List<Integer> out = new ArrayList<>();
+		int minimumIndent = Integer.MAX_VALUE;
+		for (ListEntry entry : listEntries) {
+			if (entry != null && entry.folderHeader) minimumIndent = Math.min(minimumIndent, entry.indent);
+		}
 		for (int i = 0; i < listEntries.size(); i++) {
 			ListEntry entry = listEntries.get(i);
-			if (entry != null && entry.folderHeader) {
+			if (entry != null && entry.folderHeader && entry.indent == minimumIndent) {
 				out.add(i);
 			}
 		}

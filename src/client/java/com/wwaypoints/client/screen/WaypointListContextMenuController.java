@@ -20,8 +20,10 @@ final class WaypointListContextMenuController {
 			boolean root = screen.nav() == null || screen.nav().activeType() == WaypointMenuNavigation.ScopeType.ROOT;
 			boolean folder = screen.nav() != null && screen.nav().activeType() == WaypointMenuNavigation.ScopeType.FOLDER;
 			screen.contextMenuActions.add(new ContextAction("Create Waypoint", false, screen::createQuickWaypointFromContext));
-			if (root) {
+			if (root || folder) {
 				screen.contextMenuActions.add(new ContextAction("New Folder", false, screen::createFolderFromContext));
+			}
+			if (root) {
 				screen.contextMenuActions.add(new ContextAction("New Shared Folder", false, screen::createSharedFolderFromContext));
 			}
 			if (root || folder) {

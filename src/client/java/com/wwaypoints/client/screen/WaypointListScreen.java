@@ -389,9 +389,17 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	private void createFolder(String name) {
+		String parentFolderId = nav() != null && nav().activeType() == WaypointMenuNavigation.ScopeType.FOLDER
+			? nav().activeId() : null;
+		Waypoint parent = parentFolderId != null ? WaypointsClient.waypointManager.getById(parentFolderId) : null;
+		if (WaypointsClient.isSystemDeathsFolder(parent) || WaypointsClient.isSystemHopliteFolder(parent)) {
+			showStatusToast("System folders cannot contain subfolders.");
+			return;
+		}
 		WaypointListCreateActions.createFolderFromContext(
 			WaypointsClient.waypointManager,
 			name,
+			parentFolderId,
 			this::pushUndoState,
 			this::applySearchFilter,
 			this::rebuildList,

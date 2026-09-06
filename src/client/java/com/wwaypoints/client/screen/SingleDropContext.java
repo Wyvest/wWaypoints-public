@@ -13,6 +13,7 @@ final class SingleDropContext {
 	final String targetFolderId;
 	final String targetTopId;
 	final boolean forceRoot;
+	final boolean moveInto;
 
 	SingleDropContext(
 		ListEntry dragged,
@@ -24,7 +25,8 @@ final class SingleDropContext {
 		String targetGroupId,
 		String targetFolderId,
 		String targetTopId,
-		boolean forceRoot
+		boolean forceRoot,
+		boolean moveInto
 	) {
 		this.dragged = dragged;
 		this.target = target;
@@ -36,5 +38,6 @@ final class SingleDropContext {
 		this.targetFolderId = targetFolderId;
 		this.targetTopId = targetTopId;
 		this.forceRoot = forceRoot;
+		this.moveInto = moveInto;
 	}
 }

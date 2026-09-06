@@ -12,6 +12,11 @@ final class WaypointListSingleDropActions {
 		if (dragged == null || target == null) {
 			return false;
 		}
+		String permissionReason = WaypointListDropController.sharedFolderPermissionReason(screen, target);
+		if (permissionReason != null) {
+			screen.showStatusToast(permissionReason);
+			return false;
+		}
 		if (dragged.waypoint.getId().equals(target.waypoint.getId())) {
 			return false;
 		}
@@ -45,7 +50,9 @@ final class WaypointListSingleDropActions {
 			String activeGroupId = n != null && n.activeType() == WaypointMenuNavigation.ScopeType.GROUP ? n.activeId() : null;
 			String activeFolderId = n != null && n.activeType() == WaypointMenuNavigation.ScopeType.FOLDER ? n.activeId() : null;
 			targetGroupId = dropTargetContainerId(target.groupHeader, targetWaypoint.getId(), targetGroupId, activeGroupId);
-			targetFolderId = dropTargetContainerId(target.folderHeader, targetWaypoint.getId(), targetFolderId, activeFolderId);
+			targetFolderId = target.folderHeader && targetWaypoint.getType() == Waypoint.Type.FOLDER
+				? WaypointsClient.waypointManager.getFolderIdForWaypoint(targetWaypoint.getId())
+				: dropTargetContainerId(false, targetWaypoint.getId(), targetFolderId, activeFolderId);
 		}
 		boolean forceRoot = screen.isDragOutOfContainer(mouseX, dragged.indent, draggedGroupId != null || draggedFolderId != null);
 		String targetTopId = targetFolderId != null ? targetFolderId : (targetGroupId != null ? targetGroupId : targetWaypoint.getId());
@@ -63,7 +70,8 @@ final class WaypointListSingleDropActions {
 			targetGroupId,
 			targetFolderId,
 			targetTopId,
-			forceRoot
+			forceRoot,
+			allowMoveInto && target.folderHeader
 		);
 	}
 
@@ -89,6 +97,7 @@ final class WaypointListSingleDropActions {
 
 	static boolean applySingleDrop(WaypointListScreen screen, SingleDropContext context, boolean dropAfter) {
 		if (context.draggedWaypoint.getType() == Waypoint.Type.FOLDER) {
+			if (context.moveInto && context.targetFolderId != null) return dropIntoFolder(screen, context, dropAfter);
 			return reorderDroppedFolder(context, dropAfter);
 		}
 		if (context.targetFolderId != null && context.draggedWaypoint.getType() == Waypoint.Type.GROUP) {
@@ -104,12 +113,22 @@ final class WaypointListSingleDropActions {
 	}
 
 	static boolean reorderDroppedFolder(SingleDropContext context, boolean dropAfter) {
-		String anchorId = context.targetFolderId != null
-			? context.targetFolderId
-			: (context.targetGroupId != null ? context.targetGroupId : context.targetWaypoint.getId());
+		String anchorId = context.targetWaypoint.getId();
 		if (context.draggedWaypoint.getId().equals(anchorId)) {
 			return false;
 		}
+		if (context.targetFolderId != null) {
+			boolean changed = false;
+			if (!context.targetFolderId.equals(context.draggedFolderId)) {
+				Waypoint parent = WaypointsClient.waypointManager.getById(context.targetFolderId);
+				if (parent == null || !WaypointsClient.waypointManager.addMemberToFolder(parent, context.draggedWaypoint)) return false;
+				changed = true;
+			}
+			return (dropAfter
+				? WaypointsClient.waypointManager.moveFolderMemberAfter(context.targetFolderId, context.draggedWaypoint.getId(), anchorId)
+				: WaypointsClient.waypointManager.moveFolderMemberBefore(context.targetFolderId, context.draggedWaypoint.getId(), anchorId)) || changed;
+		}
+		if (context.draggedFolderId != null) WaypointsClient.waypointManager.removeWaypointFromFolder(context.draggedWaypoint.getId());
 		return dropAfter
 			? WaypointsClient.waypointManager.moveWaypointAfter(context.draggedWaypoint.getId(), anchorId)
 			: WaypointsClient.waypointManager.moveWaypointBefore(context.draggedWaypoint.getId(), anchorId);
@@ -185,9 +204,6 @@ final class WaypointListSingleDropActions {
 	}
 
 	static boolean dropIntoFolder(WaypointListScreen screen, SingleDropContext context, boolean dropAfter) {
-		if (context.draggedWaypoint.getType() == Waypoint.Type.FOLDER) {
-			return false;
-		}
 		Waypoint targetFolder = WaypointsClient.waypointManager.getById(context.targetFolderId);
 		if (targetFolder == null || targetFolder.getType() != Waypoint.Type.FOLDER) {
 			return false;
@@ -200,7 +216,7 @@ final class WaypointListSingleDropActions {
 				? WaypointsClient.waypointManager.moveFolderMemberAfter(context.targetFolderId, context.draggedWaypoint.getId(), context.targetWaypoint.getId())
 				: WaypointsClient.waypointManager.moveFolderMemberBefore(context.targetFolderId, context.draggedWaypoint.getId(), context.targetWaypoint.getId());
 		}
-		boolean changed = detachDroppedWaypoint(context);
+		boolean changed = context.draggedWaypoint.getType() == Waypoint.Type.FOLDER ? false : detachDroppedWaypoint(context);
 		boolean added = WaypointsClient.waypointManager.addMemberToFolder(targetFolder, context.draggedWaypoint);
 		changed |= added;
 		if (added && !context.target.folderHeader) {

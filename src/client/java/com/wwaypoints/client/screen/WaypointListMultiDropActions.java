@@ -13,6 +13,11 @@ final class WaypointListMultiDropActions {
 		if (dragged == null || target == null || dragged.waypoint == null || target.waypoint == null) {
 			return false;
 		}
+		String permissionReason = WaypointListDropController.sharedFolderPermissionReason(screen, target);
+		if (permissionReason != null) {
+			screen.showStatusToast(permissionReason);
+			return false;
+		}
 		if (screen.dragSelectionIds.size() <= 1) {
 			return WaypointListSingleDropActions.handleDrop(screen, dragged, target, dropAfter, mouseX, allowMoveInto);
 		}
@@ -57,8 +62,18 @@ final class WaypointListMultiDropActions {
 		if (target.waypoint.getType() != Waypoint.Type.FOLDER || wantsMoveInto) {
 			return false;
 		}
+		String parentId = WaypointsClient.waypointManager.getFolderIdForWaypoint(target.waypoint.getId());
+		for (ListEntry entry : entries) {
+			if (entry == null || entry.waypoint == null
+				|| !java.util.Objects.equals(parentId, WaypointsClient.waypointManager.getFolderIdForWaypoint(entry.waypoint.getId()))) return false;
+		}
 		UndoState before = screen.captureUndoState();
-		boolean changed = reorderTopLevelEntries(entries, target.waypoint.getId(), dropAfter);
+		boolean changed;
+		if (parentId == null) changed = reorderTopLevelEntries(entries, target.waypoint.getId(), dropAfter);
+		else {
+			reorderFolderEntries(entries, parentId, target.waypoint.getId(), dropAfter);
+			changed = true;
+		}
 		if (changed) {
 			WaypointListSingleDropActions.finishSuccessfulDrop(screen, before);
 		}

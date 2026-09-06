@@ -223,9 +223,8 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		WaypointListSelectionController.clearMultiSelection(this);
 		if (nav() != null) nav().resetToRoot();
 		String groupId = manager.getGroupIdForWaypoint(waypointId);
-		String folderId = manager.getFolderIdForWaypoint(groupId != null ? groupId : waypointId);
 		if (groupId != null) foldedGroupIds.remove(groupId);
-		if (folderId != null) foldedFolderIds.remove(folderId);
+		for (String folderId : manager.getFolderPathForWaypoint(waypointId)) foldedFolderIds.remove(folderId);
 		persistFoldedGroupsForCurrentContext();
 		persistFoldedFoldersForCurrentContext();
 		if (searchBox != null && !searchBox.getValue().isEmpty()) searchBox.setValue("");

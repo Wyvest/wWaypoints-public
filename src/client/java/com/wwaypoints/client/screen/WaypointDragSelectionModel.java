@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 
 import java.util.ArrayDeque;
@@ -170,7 +171,8 @@ final class WaypointDragSelectionModel {
 			}
 
 			String parentGroupId = type == Waypoint.Type.GROUP ? null : entry.groupId;
-			String parentFolderId = type == Waypoint.Type.FOLDER ? null : entry.folderId;
+			String parentFolderId = type == Waypoint.Type.FOLDER
+				? WaypointsClient.waypointManager.getFolderIdForWaypoint(id) : entry.folderId;
 
 			if (groupId == null) {
 				groupId = parentGroupId;

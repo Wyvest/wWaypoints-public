@@ -457,7 +457,8 @@ public final class PartySyncService {
 		Minecraft client = Minecraft.getInstance();
 		Info current = info;
 		if (!current.present() || !current.owned() || username == null
-			|| current.members().stream().noneMatch(member -> member.equalsIgnoreCase(username))) {
+			|| com.wwaypoints.client.hoplite.HoplitePartyIntegration.partyMembers().stream()
+				.noneMatch(member -> member.equalsIgnoreCase(username))) {
 			complete(client, callback, WaypointSharingService.Result.failure("That player is no longer in the party."));
 			return;
 		}
@@ -739,20 +740,29 @@ public final class PartySyncService {
 		String status,
 		long graceSeconds,
 		String localFolderId,
+		boolean ownerWwaypointsUser,
 		boolean ownerPaid,
 		boolean ownerConnected,
 		boolean canEdit,
 		java.util.Map<String, Boolean> memberPaid,
 		java.util.Map<String, Boolean> memberConnected
 	) {
+		public Info(String partyId, String owner, boolean owned, List<String> members, String status,
+			long graceSeconds, String localFolderId, boolean ownerPaid, boolean ownerConnected, boolean canEdit,
+			java.util.Map<String, Boolean> memberPaid, java.util.Map<String, Boolean> memberConnected) {
+			this(partyId, owner, owned, members, status, graceSeconds, localFolderId, true,
+				ownerPaid, ownerConnected, canEdit, memberPaid, memberConnected);
+		}
+
 		static Info none() {
-			return new Info("", "", false, List.of(), "none", 0L, null, false, false, false,
+			return new Info("", "", false, List.of(), "none", 0L, null, false, false, false, false,
 				java.util.Map.of(), java.util.Map.of());
 		}
 
 		static Info fromApi(SharingApiClient.WaypointParty party, String localFolderId) {
 			return new Info(party.partyId(), party.owner(), party.owned(), List.copyOf(party.members()),
-				party.status(), party.graceSeconds(), localFolderId, party.ownerPaid(), party.ownerConnected(),
+				party.status(), party.graceSeconds(), localFolderId, party.ownerWwaypointsUser(),
+				party.ownerPaid(), party.ownerConnected(),
 				party.canEdit(), party.memberPaid(), party.memberConnected());
 		}
 
@@ -765,7 +775,7 @@ public final class PartySyncService {
 		}
 
 		Info withLocalFolderId(String value) {
-			return new Info(partyId, owner, owned, members, status, graceSeconds, value, ownerPaid,
+			return new Info(partyId, owner, owned, members, status, graceSeconds, value, ownerWwaypointsUser, ownerPaid,
 				ownerConnected, canEdit, memberPaid, memberConnected);
 		}
 

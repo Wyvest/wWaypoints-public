@@ -525,7 +525,7 @@ public final class HoplitePartyIntegration {
 		if (transferInFlight || promotedLeader == null || promotedLeader.isBlank()) return;
 		var info = PartySyncService.get().snapshot();
 		if (!managesLinkedParty() || !info.owned()
-			|| info.members().stream().noneMatch(member -> member.equalsIgnoreCase(promotedLeader))) return;
+			|| STATE.members().stream().noneMatch(member -> member.equalsIgnoreCase(promotedLeader))) return;
 		TransferRequest request = transferRequest;
 		if (request != null && !request.username.equalsIgnoreCase(promotedLeader)) {
 			transferRequest = null;

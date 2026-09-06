@@ -32,6 +32,11 @@ final class FolderMemberControls {
 		return capturedId != null && capturedId.equals(selectedId);
 	}
 
+	static boolean transferVisible(boolean party, boolean owned, boolean ownerRow, boolean pending,
+		boolean managedLinkedParty) {
+		return party && owned && !ownerRow && !pending && managedLinkedParty;
+	}
+
 	void update(boolean visible, Waypoint selected, List<FolderPeoplePreview.Row> rows) {
 		folder = selected;
 		people = rows;
@@ -58,9 +63,8 @@ final class FolderMemberControls {
 			boolean show = visible && index < rows.size();
 			boolean editableRole = show && roleEditable(party, owned, rows.get(index).owner(), rows.get(index).pending());
 			c.role.visible = editableRole;
-			c.transfer.visible = show && party && owned && !rows.get(index).owner() && !rows.get(index).pending()
-				&& rows.get(index).wwaypointsUser() && Boolean.TRUE.equals(rows.get(index).connected())
-				&& HoplitePartyIntegration.managesLinkedParty();
+			c.transfer.visible = show && transferVisible(party, owned, rows.get(index).owner(),
+				rows.get(index).pending(), HoplitePartyIntegration.managesLinkedParty());
 			c.remove.visible = show && owned && !rows.get(index).owner();
 			if (show) c.remove.setMessage(Component.literal(rows.get(index).pending() ? "Cancel" : "Remove"));
 			c.remove.active = c.remove.visible && !busy;
@@ -120,24 +124,14 @@ final class FolderMemberControls {
 	private void transfer(int index) {
 		if (busy || index >= people.size()) return;
 		FolderPeoplePreview.Row person = people.get(index);
-		if (person.owner() || person.pending() || !person.wwaypointsUser() || !Boolean.TRUE.equals(person.connected())
+		if (person.owner() || person.pending()
 			|| SharedFolderModeService.mode(folder) != SharedFolderModeService.Mode.PARTY) return;
-		Boolean paid = PartySyncService.get().snapshot().memberPaidStatus(person.username());
 		Waypoint captured = folder;
 		String capturedId = captured == null ? null : captured.getId();
-		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen,
-			Component.literal("Transfer party to " + person.username() + "?"),
-			Component.literal(Boolean.TRUE.equals(paid)
-				? "They have Patreon access. This promotes them in Hoplite and makes them the Party Folder leader."
-				: Boolean.FALSE.equals(paid)
-					? "They do not have Patreon access. They will become the Hoplite and Party Folder leader, but folder editing will be unavailable."
-					: "Their Patreon access could not be verified. Folder editing after transfer depends on their access."), confirmed -> {
-				if (!confirmed || !selectionUnchanged(capturedId,
-					screen.selected == null ? null : screen.selected.getId())) return;
-				busy = true;
-				PartySyncService.get().transferOwnership(person.username(), this::done);
-				screen.updateActionButtons();
-			}, Component.literal("Transfer"), Component.literal("Cancel")));
+		if (!selectionUnchanged(capturedId, screen.selected == null ? null : screen.selected.getId())) return;
+		busy = true;
+		PartySyncService.get().transferOwnership(person.username(), this::done);
+		screen.updateActionButtons();
 	}
 
 	private void doneRole(String key, WaypointSharingService.Result<String> result) {
@@ -151,6 +145,13 @@ final class FolderMemberControls {
 		String username = person.username();
 		Waypoint captured = folder;
 		String capturedId = captured == null ? null : captured.getId();
+		if (SharedFolderModeService.mode(captured) == SharedFolderModeService.Mode.PARTY && !person.pending()) {
+			if (!selectionUnchanged(capturedId, screen.selected == null ? null : screen.selected.getId())) return;
+			busy = true;
+			PartySyncService.get().removeMember(username, this::done);
+			screen.updateActionButtons();
+			return;
+		}
 		String verb = person.pending() ? "Cancel invitation for " : "Remove ";
 		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal(verb + username + "?"),
 			Component.literal(person.pending() ? "This invitation will no longer be usable."

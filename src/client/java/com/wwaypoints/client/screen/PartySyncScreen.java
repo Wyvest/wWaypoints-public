@@ -196,15 +196,15 @@ final class PartySyncScreen extends ScaledModalScreen {
 			int controlsY = rowY + (compact ? 34 : 12);
 			UiButton action = new UiButton(actionX, controlsY, actionWidth, 24,
 				Component.literal(person.pending() ? "Cancel Invite" : "Remove"),
-				() -> { if (person.pending()) cancelInvite(person); else confirmRemove(username); },
+				() -> { if (person.pending()) cancelInvite(person); else remove(username); },
 				false, UiButton.Style.DANGER).withLeadingIcon(icon("trash16.png"));
 			action.active = !loading;
 			addModalWidget(action);
-			if (!person.pending() && person.wwaypointsUser() && person.connected()
-				&& HoplitePartyIntegration.managesLinkedParty()) {
+			if (FolderMemberControls.transferVisible(true, displayedParty.owned(), false, person.pending(),
+				HoplitePartyIntegration.managesLinkedParty())) {
 				int transferWidth = 82;
 				UiButton transfer = new UiButton(actionX - transferWidth - 8, controlsY, transferWidth, 24,
-					Component.literal("Transfer"), () -> confirmTransfer(username));
+					Component.literal("Transfer"), () -> transfer(username));
 				transfer.active = !loading;
 				addModalWidget(transfer);
 			}
@@ -372,24 +372,15 @@ final class PartySyncScreen extends ScaledModalScreen {
 		ShareRecipientDiscovery.load(sharing, true, this::finishPlayerLoad);
 	}
 
-	private void confirmRemove(String username) {
-		boolean managed = com.wwaypoints.client.hoplite.HoplitePartyIntegration.managesLinkedParty();
-		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(
-			this, Component.literal("Remove " + username + "?"),
-			Component.literal(managed
-				? "They will be removed from the Hoplite party and lose the Party Folder."
-				: "They will immediately lose the transient Party Folder."),
-			confirmed -> {
-				if (!confirmed) return;
-				loading = true;
-				refresh();
-				party.removeMember(username, result -> {
-					loading = false;
-					notice = result.successful() ? result.value() : result.error();
-					refresh();
-				});
-			}, Component.literal("Remove Player"), Component.literal("Keep Player")
-		));
+	private void remove(String username) {
+		if (loading) return;
+		loading = true;
+		refresh();
+		party.removeMember(username, result -> {
+			loading = false;
+			notice = result.successful() ? result.value() : result.error();
+			refresh();
+		});
 	}
 
 	private void confirmExit() {
@@ -427,26 +418,15 @@ final class PartySyncScreen extends ScaledModalScreen {
 				|| displayedPartyUiRevision != HoplitePartyIntegration.partyUiRevision()))) refresh();
 	}
 
-	private void confirmTransfer(String username) {
-		Boolean paid = displayedParty == null ? null : displayedParty.memberPaidStatus(username);
-		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(
-			this, Component.literal("Transfer party to " + username + "?"),
-			Component.literal(Boolean.TRUE.equals(paid)
-				? "They have Patreon access. This promotes them in Hoplite and makes them the Party Folder leader."
-				: Boolean.FALSE.equals(paid)
-					? "They do not have Patreon access. They will become the Hoplite and Party Folder leader, but folder editing will be unavailable."
-					: "Their Patreon access could not be verified. They will become the Hoplite and Party Folder leader; folder editing depends on their access."),
-			confirmed -> {
-				if (!confirmed) return;
-				loading = true;
-				refresh();
-				party.transferOwnership(username, result -> {
-					loading = false;
-					notice = result.successful() ? result.value() : result.error();
-					refresh();
-				});
-			}, Component.literal("Transfer"), Component.literal("Cancel")
-		));
+	private void transfer(String username) {
+		if (loading) return;
+		loading = true;
+		refresh();
+		party.transferOwnership(username, result -> {
+			loading = false;
+			notice = result.successful() ? result.value() : result.error();
+			refresh();
+		});
 	}
 
 	@Override
@@ -501,7 +481,9 @@ final class PartySyncScreen extends ScaledModalScreen {
 		graphics.drawString(font, "Members (" + memberCount + ")"
 			+ (pending > 0 ? "  ·  " + pending + " pending" : ""), x,
 			panelY + peopleLayout.rowTop() - 18, UiTheme.TEXT, false);
-		String ownerRole = owned ? "Leader (You)" : "Leader";
+		String localUsername = auth.snapshot().minecraftUsername();
+		String ownerRole = localUsername != null && localUsername.equalsIgnoreCase(displayedParty.owner())
+			? "Leader (You)" : "Leader";
 		SharingPeopleRow.render(graphics, font, x, panelY + peopleLayout.rowTop(), width - 8, peopleLayout.rowHeight(),
 			displayedParty.owner(), ownerRole, false, true, false, 0, displayedParty.ownerConnected(),
 			displayedParty.ownerPaid(), PartyMemberPresence.offlineLabel(
@@ -572,7 +554,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		int ownerFaceY = panelY + peopleLayout.rowTop() + (peopleLayout.rowHeight() - 24) / 2;
 		if (insideFace(mouseX, mouseY, faceX, ownerFaceY)) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, font,
-				PartyMemberPresence.tooltip(true, displayedParty.ownerConnected(), displayedParty.ownerPaid()),
+				PartyMemberPresence.tooltip(displayedParty.ownerWwaypointsUser(), displayedParty.ownerConnected(), displayedParty.ownerPaid()),
 				mouseX, mouseY);
 			return;
 		}

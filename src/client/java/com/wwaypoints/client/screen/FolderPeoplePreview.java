@@ -21,7 +21,7 @@ final class FolderPeoplePreview {
 			if (!party.present()) return List.of();
 			long now = System.currentTimeMillis();
 			long ownerOfflineUntil = PartyMemberPresence.visibleOfflineUntil(party.owner(), party.ownerConnected());
-			rows.add(new Row(party.owner(), "Leader", true, false, null, true,
+			rows.add(new Row(party.owner(), "Leader", true, false, null, party.ownerWwaypointsUser(),
 				party.ownerConnected(), party.ownerPaid(), ownerOfflineUntil));
 			for (var person : PartyPeopleRoster.people(party,
 				com.wwaypoints.client.hoplite.HoplitePartyIntegration.partyMembers(),

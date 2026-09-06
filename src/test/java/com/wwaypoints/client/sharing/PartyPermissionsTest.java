@@ -9,6 +9,7 @@ class PartyPermissionsTest {
 	void legacyPartyResponsesRemainEditableButExplicitHostEntitlementLocksTheFolder() {
 		JsonObject response = new JsonObject();
 		assertTrue(SharingApiClient.parseParty(response).canEdit());
+		assertTrue(SharingApiClient.parseParty(response).ownerWwaypointsUser());
 		assertTrue(SharingApiClient.parseParty(response).ownerPaid());
 		response.addProperty("owned", true);
 		assertTrue(SharingApiClient.parseParty(response).canEdit());
@@ -16,6 +17,13 @@ class PartyPermissionsTest {
 		response.addProperty("can_edit", false);
 		assertFalse(SharingApiClient.parseParty(response).ownerPaid());
 		assertFalse(SharingApiClient.parseParty(response).canEdit());
+	}
+
+	@Test
+	void parsesVanillaPartyHost() {
+		JsonObject response = new JsonObject();
+		response.addProperty("owner_wwaypoints_user", false);
+		assertFalse(SharingApiClient.parseParty(response).ownerWwaypointsUser());
 	}
 
 	@Test

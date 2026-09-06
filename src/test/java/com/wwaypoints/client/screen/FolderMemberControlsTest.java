@@ -19,4 +19,11 @@ class FolderMemberControlsTest {
 		assertFalse(FolderMemberControls.selectionUnchanged("folder-id", "different-id"));
 		assertFalse(FolderMemberControls.selectionUnchanged("folder-id", null));
 	}
+
+	@Test
+	void partyTransferVisibilityDoesNotRequireWaypointPresence() {
+		assertTrue(FolderMemberControls.transferVisible(true, true, false, false, true));
+		assertFalse(FolderMemberControls.transferVisible(true, true, true, false, true));
+		assertFalse(FolderMemberControls.transferVisible(true, true, false, true, true));
+	}
 }

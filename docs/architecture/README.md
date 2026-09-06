@@ -103,6 +103,12 @@ be matched without replacing the authenticated Minecraft identity. Recent
 presence requests and player results are briefly reused per world to keep the
 picker from adding redundant sequential network round trips.
 
+Party ownership responses distinguish the logical Hoplite host from the authenticated
+backend coordinator. Transfers and member removals act directly, Transfer is available
+for confirmed Hoplite-only members, and `owner_wwaypoints_user` prevents a vanilla host
+from being presented as a connected mod user. Any connected wWaypoints participant keeps
+the folder alive, and a paid host or online paid member sponsors editing for everyone.
+
 `SharingLiveConnection` maintains an account-scoped WebSocket to the existing
 backend `/api/v1/sharing/events` endpoint while in a world. It carries only
 authenticated refresh hints, never waypoint payloads or client-supplied writes.

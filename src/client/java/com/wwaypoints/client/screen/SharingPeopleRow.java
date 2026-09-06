@@ -82,7 +82,7 @@ final class SharingPeopleRow {
 			String status = " · " + inlineStatus;
 			int available = Math.max(0, x + width - reservedControlsWidth - 8 - statusX);
 			graphics.drawString(font, font.plainSubstrByWidth(status, available), statusX, roleY,
-				0xFFFFC857, false);
+				ownerPaid ? 0xFFFFC857 : 0xFF9AA3B2, false);
 		}
 	}
 }

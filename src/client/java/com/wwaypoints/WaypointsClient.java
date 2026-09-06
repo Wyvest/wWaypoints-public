@@ -417,7 +417,6 @@ public class WaypointsClient
 		ServerFeaturePolicy.reset();
 		WaypointStorage.flushPendingSaves();
 		String resolvedWorldId = WorldContextResolver.worldId(client);
-		String legacyWorldId = WorldContextResolver.legacyWorldId(client);
 		serverTransferService.onWorldJoin(client);
 		currentWorldId = resolvedWorldId;
 		currentDimensionId = resolveDimensionId(client);
@@ -428,8 +427,7 @@ public class WaypointsClient
 		clearProjectedRenderWaypoints();
 		resetDeathTracking();
 
-		migrateWorldIdsIfNeeded(client, resolvedWorldId, legacyWorldId);
-		WaypointStorage.LoadResult loaded = loadCurrentWorldWaypoints(legacyWorldId);
+		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
 		applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
 		waypointManager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		sanitizeWaypointMenuNavigationForCurrentContext();
@@ -443,43 +441,6 @@ public class WaypointsClient
 		// Persist any on-load cleanup (e.g., removing legacy trap entries).
 		saveWaypoints();
 		WaypointSharingService.get().onWorldJoin(client);
-	}
-
-	private static void migrateWorldIdsIfNeeded(Minecraft client, String resolvedWorldId, String legacyWorldId) {
-		if (resolvedWorldId == null || resolvedWorldId.isBlank()) {
-			return;
-		}
-		// Migrate from legacy singleplayer id (display-name-based) to the new id (save-folder-based).
-		if (legacyWorldId != null && !legacyWorldId.isBlank() && !legacyWorldId.equals(resolvedWorldId)) {
-			boolean hasNewAny = WaypointStorage.hasAnyData(resolvedWorldId);
-			boolean hasLegacyAny = WaypointStorage.hasAnyData(legacyWorldId);
-			if (!hasNewAny && hasLegacyAny) {
-				WaypointStorage.migrateWorldIdIfNeeded(legacyWorldId, resolvedWorldId);
-			}
-		}
-
-		// Migration safety net: a buggy id resolver may have produced a constant "sp_." id. If it exists and
-		// the new id is empty, copy it once so users don't lose data (even if it was mixed).
-		if (client != null && client.getCurrentServer() == null && client.getSingleplayerServer() != null) {
-			String dotId = "sp_.";
-			if (!dotId.equals(resolvedWorldId) && !WaypointStorage.hasAnyData(resolvedWorldId) && WaypointStorage.hasAnyData(dotId)) {
-				WaypointStorage.migrateWorldIdIfNeeded(dotId, resolvedWorldId);
-			}
-		}
-	}
-
-	private static WaypointStorage.LoadResult loadCurrentWorldWaypoints(String legacyWorldId) {
-		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
-		if (legacyWorldId != null && !legacyWorldId.isBlank() && !legacyWorldId.equals(currentWorldId)) {
-			// If the new id has no data but the legacy id does, load legacy once and persist under the new id.
-			WaypointStorage.DimensionKey dimKey = WaypointStorage.DimensionKey.fromId(currentDimensionId);
-			boolean hasNew = WaypointStorage.hasData(currentWorldId, dimKey);
-			boolean hasLegacy = WaypointStorage.hasData(legacyWorldId, dimKey);
-			if (!hasNew && hasLegacy) {
-				loaded = WaypointStorage.load(legacyWorldId, dimKey);
-			}
-		}
-		return loaded;
 	}
 
 	public static void handleWorldDisconnect() {

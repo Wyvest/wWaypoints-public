@@ -402,9 +402,9 @@ public final class PartySyncService {
 			complete(client, callback, WaypointSharingService.Result.failure("Only the party host can invite players."));
 			return;
 		}
+		if (inviteToHoplite && com.wwaypoints.client.hoplite.HoplitePartyIntegration
+			.inviteLinkedMember(current.partyId(), username, callback)) return;
 		if (!current.owned()) {
-			if (inviteToHoplite && com.wwaypoints.client.hoplite.HoplitePartyIntegration
-				.inviteLinkedMember(current.partyId(), username, callback)) return;
 			complete(client, callback, WaypointSharingService.Result.failure(
 				"Only the party host or a permitted Hoplite party member can invite players."));
 			return;

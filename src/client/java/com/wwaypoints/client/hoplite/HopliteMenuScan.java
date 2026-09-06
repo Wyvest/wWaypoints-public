@@ -189,8 +189,7 @@ final class HopliteMenuScan {
 			}
 			// A correlated scan of the party menu is authoritative even when it contains
 			// no member heads. That empty result confirms a completed disband.
-			boolean inviteControlVisible = items.stream().anyMatch(item -> item.name.equals("Invite Player"));
-			if (scanning || !roster.isEmpty()) HoplitePartyIntegration.roster(roster, inviteControlVisible);
+			if (scanning || !roster.isEmpty()) HoplitePartyIntegration.roster(roster);
 		}
 	}
 	private static List<Item> items(AbstractContainerMenu menu) {

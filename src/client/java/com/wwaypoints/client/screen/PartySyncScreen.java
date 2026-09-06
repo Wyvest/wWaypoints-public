@@ -234,8 +234,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 	}
 
 	private boolean canInvite(SharingAuthService.Snapshot account) {
-		return displayedParty != null && (displayedParty.owned()
-			|| !displayedParty.owned() && HoplitePartyIntegration.canInviteLinkedParty());
+		return displayedParty != null && (HoplitePartyIntegration.managesLinkedParty()
+			? HoplitePartyIntegration.canInviteLinkedParty() : displayedParty.owned());
 	}
 
 	private void inviteUsername() {

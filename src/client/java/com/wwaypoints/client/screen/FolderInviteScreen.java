@@ -20,6 +20,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 	private final ShareRecipientPicker picker = new ShareRecipientPicker();
 	private boolean loaded, discovering, failed, busy;
 	private String notice = "";
+	private boolean inviteAllowed;
 	FolderInviteScreen(WaypointListScreen editor, Waypoint folder) {
 		super(editor, Component.literal("Invite Players"), 500, 440, 320);
 		this.editor = editor;
@@ -27,13 +28,14 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		picker.directUsernameSubmit(this::sendUsername);
 	}
 	@Override protected void initModal() {
+		inviteAllowed = canInvite();
 		int x = panelX + padding, width = panelWidth - padding * 2;
 		int footer = panelY + panelHeight - padding - 24;
-		picker.build(this, font, x, panelY + 58, width, footer - 32, true, busy, discovering, failed, this::refresh, this::load);
+		picker.build(this, font, x, panelY + 58, width, footer - 32, true, busy || !inviteAllowed, discovering, failed, this::refresh, this::load);
 		addModalWidget(new UiButton(x, footer, 80, 24, Component.literal("Done"), this::closeToParent));
 		UiButton invite = new UiButton(x + width - 130, footer, 130, 24, Component.literal(busy ? "Inviting…" : "Send Invite"),
 			this::send, true, UiButton.Style.PRIMARY).withLeadingIcon(SharingInvitationButton.OUTGOING_ICON);
-		invite.active = !busy && !picker.selected().isEmpty();
+		invite.active = inviteAllowed && !busy && !picker.selected().isEmpty();
 		addModalWidget(invite);
 		if (!loaded && !discovering) load();
 	}
@@ -54,7 +56,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		});
 	}
 	private void send() {
-		if (busy || picker.selected().isEmpty()) return;
+		if (busy || !canInvite() || picker.selected().isEmpty()) return;
 		busy = true;
 		notice = "";
 		List<String> selected = List.copyOf(picker.selected());
@@ -75,7 +77,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		refresh();
 	}
 	private void sendUsername(String username) {
-		if (busy) return;
+		if (busy || !canInvite()) return;
 		busy = true;
 		notice = "";
 		invite(username, result -> {
@@ -99,6 +101,14 @@ final class FolderInviteScreen extends ScaledModalScreen {
 			clearWidgets();
 			initModal();
 		});
+	}
+	private boolean canInvite() {
+		return SharedFolderModeService.mode(folder) != SharedFolderModeService.Mode.PARTY
+			|| com.wwaypoints.client.hoplite.HoplitePartyIntegration.canInviteLinkedParty();
+	}
+	@Override public void tick() {
+		super.tick();
+		if (inviteAllowed != canInvite()) refresh();
 	}
 	@Override protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		picker.render(graphics, font);

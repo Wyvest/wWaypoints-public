@@ -150,6 +150,7 @@ public final class HoplitePartyState {
 		if (removedOffline || removedConfirmed) offlineRevision++;
 		// Ambiguous menus must never grant permission to run destructive party commands.
 		if (leaders != 1) leader = "";
+		if (members.isEmpty()) allInviteEnabled = false;
 		known = true;
 	}
 
@@ -162,32 +163,6 @@ public final class HoplitePartyState {
 	public long offlineUntil(String username) { return offlineUntil.getOrDefault(key(username), 0L); }
 	public boolean disconnectConfirmed(String username) { return confirmedDisconnected.contains(key(username)); }
 	long offlineRevision() { return offlineRevision; }
-
-	/** The party menu exposes Invite Player to members only while all-invite is enabled. */
-	public void acceptAllInviteObservation(boolean enabled) {
-		allInviteEnabled = enabled;
-	}
-
-	/** Applies the explicit command form immediately; the subsequent server message remains authoritative. */
-	public boolean acceptAllInviteCommand(String rawCommand) {
-		String command = rawCommand == null ? "" : rawCommand.trim().toLowerCase(Locale.ROOT);
-		if (command.startsWith("/")) command = command.substring(1);
-		String[] parts = command.split("\\s+");
-		if (parts.length < 2 || !(parts[0].equals("party") || parts[0].equals("p"))) return false;
-		Boolean enabled = switch (parts[1]) {
-			case "allinvite_enabled", "allinviteon" -> true;
-			case "allinvite_disabled", "allinviteoff" -> false;
-			case "allinvite" -> parts.length >= 3 ? switch (parts[2]) {
-				case "enabled", "enable", "on", "t", "true" -> true;
-				case "disabled", "disable", "off", "f", "false" -> false;
-				default -> null;
-			} : null;
-			default -> null;
-		};
-		if (enabled == null) return false;
-		allInviteEnabled = enabled;
-		return true;
-	}
 
 	public boolean canInvite(Set<String> localAliases) {
 		if (!known || localAliases == null || Collections.disjoint(members, localAliases)) return false;

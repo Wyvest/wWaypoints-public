@@ -473,11 +473,10 @@ Explicit departures remove members;
 incomplete roster observations never imply removals. Folder removal requests
 require the confirmed cached Hoplite leader, send the kick command directly,
 and wait for a server-confirmed kick before changing folder membership. They do
-not open the server party menu. Hoplite all-invite confirmations, explicit command aliases,
-and the member-only `Invite Player` party-menu control determine whether a non-leader can
-send party invites. Chat-list roster refreshes do not overwrite that separately observed
-permission, and open Party screens rebuild immediately when it changes; ordinary chat
-cannot grant that permission.
+not open the server party menu. A non-leader can send party invites only after the client
+observes Hoplite's all-invite enabled confirmation message; typing the command or seeing
+an `Invite Player` party-menu control does not grant permission optimistically. Open Party
+screens rebuild immediately when the confirmation changes.
 
 Join and invite system messages establish a newly formed local party immediately, so the
 leader creates and links its Party Folder without opening `/party`. Recent invite targets

@@ -152,14 +152,16 @@ class HoplitePartyStateTest {
 	@Test
 	void emptyAuthoritativeRosterConfirmsPartyEnded() {
 		var state = hosted();
+		state.acceptSystemMessage("Party members are now allowed to invite players to the party!", "wSmoothie");
 		state.acceptPartyRoster(List.of());
+		assertFalse(state.allInviteEnabled());
 		assertTrue(state.known());
 		assertTrue(state.members().isEmpty());
 		assertEquals("", state.leader());
 	}
 
 	@Test
-	void allInviteMessagesAndMenuObservationControlMemberInvites() {
+	void onlyAllInviteMessagesGrantMemberInvites() {
 		var state = new HoplitePartyState();
 		state.acceptPartyRoster(List.of(
 			new HoplitePartyState.Member("wSmoothie", true),
@@ -173,11 +175,9 @@ class HoplitePartyStateTest {
 
 		state.acceptSystemMessage("Party members can no longer invite players!", "MemberOne");
 		assertFalse(state.canInvite(Set.of("memberone")));
-		state.acceptAllInviteObservation(true);
-		assertTrue(state.canInvite(Set.of("memberone")));
-		assertFalse(state.canInvite(Set.of("someoneelse")));
-		state.acceptAllInviteObservation(false);
+		state.acceptSystemMessage("Invite Player", "MemberOne");
 		assertFalse(state.canInvite(Set.of("memberone")));
+		assertFalse(state.canInvite(Set.of("someoneelse")));
 	}
 
 	@Test
@@ -191,27 +191,20 @@ class HoplitePartyStateTest {
 		assertTrue(state.allInviteEnabled());
 		state.acceptSystemMessage("Party members can no longer invite players!", "wSmoothie");
 		assertFalse(state.allInviteEnabled());
-		state.acceptAllInviteObservation(true);
 		state.reset();
 		assertFalse(state.allInviteEnabled());
 	}
 
 	@Test
-	void allInviteCommandAliasesUpdateImmediately() {
+	void allInviteCommandsDoNotGrantPermissionBeforeServerConfirmation() {
 		var state = hosted();
-		assertTrue(state.acceptAllInviteCommand("/p allinvite enabled"));
-		assertTrue(state.allInviteEnabled());
-		assertTrue(state.acceptAllInviteCommand("party allinvite off"));
+		state.acceptPartyRoster(List.of(new HoplitePartyState.Member("wSmoothie", true),
+			new HoplitePartyState.Member("MemberOne", false)));
+		state.acceptSystemMessage("/p allinvite enabled", "MemberOne");
 		assertFalse(state.allInviteEnabled());
-		assertTrue(state.acceptAllInviteCommand("p allinvite_enabled"));
-		assertTrue(state.allInviteEnabled());
-		assertTrue(state.acceptAllInviteCommand("p allinvite_disabled"));
-		assertFalse(state.allInviteEnabled());
-		assertTrue(state.acceptAllInviteCommand("p allinvite t"));
-		assertTrue(state.allInviteEnabled());
-		assertTrue(state.acceptAllInviteCommand("p allinvite f"));
-		assertFalse(state.allInviteEnabled());
-		assertFalse(state.acceptAllInviteCommand("p list 1"));
+		assertFalse(state.canInvite(Set.of("memberone")));
+		state.acceptSystemMessage("\ue214 Party members are now allowed to invite players\nto the party!", "MemberOne");
+		assertTrue(state.canInvite(Set.of("memberone")));
 	}
 
 	@Test

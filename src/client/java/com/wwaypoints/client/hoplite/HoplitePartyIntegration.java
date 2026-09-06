@@ -93,21 +93,12 @@ public final class HoplitePartyIntegration {
 		FRIENDS.addAll(friends);
 	}
 	static void roster(List<HoplitePartyState.Member> members) {
-		roster(members, null);
-	}
-
-	static void roster(List<HoplitePartyState.Member> members, Boolean inviteControlVisible) {
 		if (!enabled()) return;
 		Set<String> beforeMembers = STATE.members();
-		boolean beforeAllInvite = STATE.allInviteEnabled();
 		long beforeOffline = STATE.offlineRevision();
 		STATE.acceptPartyRoster(members);
 		HoplitePartyDiagnostics.roster("party list", STATE, selfAliases());
-		if (inviteControlVisible != null && !selfAliases().contains(STATE.leader())) {
-			STATE.acceptAllInviteObservation(inviteControlVisible);
-		}
-		if (!beforeMembers.equals(STATE.members()) || beforeAllInvite != STATE.allInviteEnabled()
-			|| beforeOffline != STATE.offlineRevision()) partyUiRevision++;
+		if (!beforeMembers.equals(STATE.members()) || beforeOffline != STATE.offlineRevision()) partyUiRevision++;
 		rosterAt = System.currentTimeMillis();
 		if (!STATE.leader().isEmpty() && !STATE.members().isEmpty()) linkedPartyConfirmed = true;
 		if (disbandRequest != null && STATE.known() && STATE.members().isEmpty()) confirmLinkedDisband();
@@ -117,8 +108,6 @@ public final class HoplitePartyIntegration {
 	public static void outgoingCommand(String command) {
 		if (!enabled()) return;
 		String value = command.toLowerCase(Locale.ROOT);
-		boolean beforeAllInvite = STATE.allInviteEnabled();
-		if (STATE.acceptAllInviteCommand(value) && beforeAllInvite != STATE.allInviteEnabled()) partyUiRevision++;
 		String[] parts = value.trim().split("\\s+");
 		if (parts.length == 3 && (parts[0].equals("party") || parts[0].equals("p"))
 			&& parts[1].equals("invite") && parts[2].matches("[a-z0-9_]{3,16}")) {
@@ -386,8 +375,7 @@ public final class HoplitePartyIntegration {
 	}
 	public static boolean canInviteLinkedParty() {
 		if (!managesLinkedParty()) return false;
-		var info = PartySyncService.get().snapshot();
-		return info.owned() || STATE.canInvite(selfAliases());
+		return STATE.canInvite(selfAliases());
 	}
 	public static void inviteLinkedPlayer(String partyId, String username) {
 		Minecraft mc = Minecraft.getInstance();
@@ -395,6 +383,7 @@ public final class HoplitePartyIntegration {
 		mc.execute(() -> {
 			var info = PartySyncService.get().snapshot();
 			if (!managesLinkedParty() || !info.owned() || !info.partyId().equals(partyId)
+				|| !STATE.canInvite(selfAliases())
 				|| mc.getConnection() == null || username == null || !username.matches("[A-Za-z0-9_]{3,16}")) return;
 			long now = System.currentTimeMillis();
 			String target = username.toLowerCase(Locale.ROOT);
@@ -408,7 +397,8 @@ public final class HoplitePartyIntegration {
 	public static boolean inviteLinkedMember(String partyId, String username,
 		Consumer<WaypointSharingService.Result<String>> callback) {
 		var info = PartySyncService.get().snapshot();
-		if (!managesLinkedParty() || info.owned() || !info.partyId().equals(partyId)) return false;
+		if (!managesLinkedParty() || !info.partyId().equals(partyId)) return false;
+		if (selfAliases().contains(STATE.leader())) return false;
 		if (!canInviteLinkedParty()) {
 			callback.accept(WaypointSharingService.Result.failure(
 				"The Hoplite party host must enable /p allinvite before members can invite players."));

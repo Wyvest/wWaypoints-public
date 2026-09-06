@@ -127,11 +127,7 @@ final class WaypointListStylistPresetActions {
 				continue;
 			}
 			waypoint.setSourcePresetId(preset.id);
-			LabelPresetColorService.applyToWaypoint(
-				waypoint,
-				preset,
-				() -> WaypointsClient.pickNewWaypointColor(waypoint.getType())
-			);
+			LabelPresetColorService.applyToExistingWaypoint(waypoint, preset);
 			waypoint.setLabelComposition(LabelCompositions.deepCopy(preset.composition));
 			waypoint.clearLabelGlobals();
 			waypoint.setLabelType(Waypoint.LabelType.STYLIST);

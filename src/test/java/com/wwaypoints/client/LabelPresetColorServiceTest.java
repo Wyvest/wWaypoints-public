@@ -56,18 +56,26 @@ class LabelPresetColorServiceTest {
 	}
 
 	@Test
-	void applyToWaypointAssignsOnceAndLeavesFutureManualChangesAlone() {
+	void applyingRandomPresetToExistingWaypointPreservesItsColor() {
+		LabelPreset preset = preset();
+		preset.colorRule = ModConfig.DefaultColorRule.RANDOM;
+		Waypoint waypoint = new Waypoint("id", BlockPos.ZERO, "Waypoint", 0x13579B, "minecraft:stone", false, Waypoint.Type.NORMAL);
+
+		LabelPresetColorService.applyToExistingWaypoint(waypoint, preset);
+
+		assertEquals(0x13579B, waypoint.getColor());
+	}
+
+	@Test
+	void applyingFixedPresetToExistingWaypointUsesItsStoredColor() {
 		LabelPreset preset = preset();
 		preset.colorRule = ModConfig.DefaultColorRule.FIXED;
-		preset.fixedColorRgb = 0x2468AC;
-		Waypoint waypoint = new Waypoint("id", BlockPos.ZERO, "Waypoint", 0xFFFFFF, "minecraft:stone", false, Waypoint.Type.NORMAL);
+		preset.fixedColorRgb = 0xAB2468AC;
+		Waypoint waypoint = new Waypoint("id", BlockPos.ZERO, "Waypoint", 0x13579B, "minecraft:stone", false, Waypoint.Type.NORMAL);
 
-		LabelPresetColorService.applyToWaypoint(waypoint, preset, () -> 0x000000);
+		LabelPresetColorService.applyToExistingWaypoint(waypoint, preset);
+
 		assertEquals(0x2468AC, waypoint.getColor());
-
-		waypoint.setColor(0x13579B);
-		preset.fixedColorRgb = 0xABCDEF;
-		assertEquals(0x13579B, waypoint.getColor());
 	}
 
 	private static LabelPreset preset() {

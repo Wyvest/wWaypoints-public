@@ -64,6 +64,12 @@ final class WaypointListDeleteActions {
 			return;
 		}
 		List<Waypoint> expanded = expandSelectionForDeletion(selection);
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
+			WaypointsClient.waypointManager, expanded, true);
+		if (!permission.allowed()) {
+			screen.showStatusToast(permission.reason());
+			return;
+		}
 		boolean hasLocked = hasLockedForDeletion(expanded);
 		Minecraft client = minecraft.get();
 		if (hasLocked && client != null) {
@@ -87,6 +93,12 @@ final class WaypointListDeleteActions {
 			return;
 		}
 		List<Waypoint> expanded = expandSelectionForDeletion(selection);
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
+			WaypointsClient.waypointManager, expanded, true);
+		if (!permission.allowed()) {
+			screen.showStatusToast(permission.reason());
+			return;
+		}
 		boolean hasLocked = hasLockedForDeletion(expanded);
 		String title = selection.size() == 1 ? "Delete waypoint?" : ("Delete " + selection.size() + " selected?");
 		String msg = hasLocked
@@ -203,6 +215,12 @@ final class WaypointListDeleteActions {
 		}
 		List<Waypoint> effective = selection;
 		if (effective.isEmpty()) {
+			return;
+		}
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
+			WaypointsClient.waypointManager, effective, true);
+		if (!permission.allowed()) {
+			screen.showStatusToast(permission.reason());
 			return;
 		}
 		screen.pushUndoState();

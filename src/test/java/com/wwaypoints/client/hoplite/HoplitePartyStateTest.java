@@ -1,13 +1,39 @@
 package com.wwaypoints.client.hoplite;
 
+import com.wwaypoints.client.sharing.PartySyncService;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class HoplitePartyStateTest {
+	@Test
+	void onlyActiveSponsoredCoordinationEnablesBackendPartyCalls() {
+		var freeLocalLeader = new PartySyncService.Info(
+			"local", "FreeLeader", true, List.of("Member"), "access_paused", 0L, "folder",
+			true, false, true, false, Map.of(), Map.of(), false, true);
+		var pausedCoordinator = new PartySyncService.Info(
+			"party", "FreeLeader", true, List.of("Member"), "access_paused", 0L, "folder",
+			true, false, true, false, Map.of(), Map.of(), true, false);
+		var sponsoredCoordinator = new PartySyncService.Info(
+			"party", "PaidLeader", true, List.of("Member"), "active", 0L, "folder",
+			true, true, true, true, Map.of(), Map.of(), true, false);
+
+		assertFalse(HoplitePartyIntegration.backendPartyCallsAvailable(freeLocalLeader));
+		assertFalse(HoplitePartyIntegration.backendPartyCallsAvailable(pausedCoordinator));
+		assertTrue(HoplitePartyIntegration.backendPartyCallsAvailable(sponsoredCoordinator));
+	}
+
+	@Test
+	void onlyTheConfirmedLeaderGetsPartyFolderInviteControls() {
+		assertTrue(HoplitePartyIntegration.canManageInvites("wsmoothie", Set.of("wsmoothie")));
+		assertFalse(HoplitePartyIntegration.canManageInvites("wsmoothie", Set.of("memberone")));
+		assertFalse(HoplitePartyIntegration.canManageInvites("", Set.of("wsmoothie")));
+	}
+
 	@Test
 	void verifiesOnlyCommandsWhoseOutcomeCanChangeTheRoster() {
 		assertTrue(HoplitePartyState.requiresRosterVerification("party disband"));
@@ -224,6 +250,30 @@ class HoplitePartyStateTest {
 		state.acceptSystemMessage("wSmoothie has rejoined the network!", "MemberOne", 2_000L);
 		assertEquals(0L, state.offlineUntil("wSmoothie"));
 		assertFalse(state.disconnectConfirmed("wSmoothie"));
+	}
+
+	@Test
+	void friendOnlineNoticeClearsDeadlineBeforeTheNextDisconnectRestartsIt() {
+		var state = hosted();
+		state.acceptSystemMessage("MemberOne has disconnected from the network!", "wSmoothie", 1_000L);
+		assertEquals(301_000L, state.offlineUntil("MemberOne"));
+
+		state.acceptSystemMessage("Your friend MemberOne is now Online.", "wSmoothie", 2_000L);
+		assertEquals(0L, state.offlineUntil("MemberOne"));
+		assertFalse(state.disconnectConfirmed("MemberOne"));
+
+		state.acceptSystemMessage("MemberOne has disconnected from the network!", "wSmoothie", 3_000L);
+		assertEquals(303_000L, state.offlineUntil("MemberOne"));
+		assertTrue(state.disconnectConfirmed("MemberOne"));
+	}
+
+	@Test
+	void repeatedConfirmedDisconnectRenewsAStaleDeadline() {
+		var state = hosted();
+		state.acceptSystemMessage("MemberOne has disconnected from the network!", "wSmoothie", 1_000L);
+		state.acceptSystemMessage("MemberOne has disconnected from the network!", "wSmoothie", 121_000L);
+
+		assertEquals(421_000L, state.offlineUntil("MemberOne"));
 	}
 
 	@Test

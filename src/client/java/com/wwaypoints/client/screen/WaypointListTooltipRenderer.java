@@ -91,7 +91,7 @@ final class WaypointListTooltipRenderer {
 			return;
 		}
 		if (folderToggleButton != null && folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
-			String label = folderToggleButton.active ? (folderToggleOpen ? "Close all" : "Open all") : (folderToggleHasTargets ? "Search is active" : "No folders or groups");
+			String label = folderToggleButton.active ? (folderToggleOpen ? "Collapse all" : "Expand all") : (folderToggleHasTargets ? "Search is active" : "No folders or groups");
 			com.wwaypoints.client.compat.GuiCompat.tooltip(guiGraphics, Component.literal(label), tooltipMouseX, tooltipMouseY);
 			return;
 		}

@@ -266,6 +266,27 @@ final class WaypointListRules {
 		return mouseX <= rightLimit;
 	}
 
+	static boolean shouldArmListDrag(boolean selectionStartsDrag, boolean doubleClick,
+		boolean overFoldControl, boolean dragStartAllowed) {
+		return selectionStartsDrag && !doubleClick && !overFoldControl && dragStartAllowed;
+	}
+
+	static boolean shouldStartBlankListMarquee(boolean pending, int startX, int startY, double mouseX, double mouseY) {
+		if (!pending) {
+			return false;
+		}
+		int distance = Math.abs((int)mouseX - startX) + Math.abs((int)mouseY - startY);
+		return distance > 3;
+	}
+
+	static boolean isBlankListClickRelease(boolean pending, int mouseButton) {
+		return pending && mouseButton == 0;
+	}
+
+	static boolean shouldMoveUntargetedDropToRoot(boolean containerScope, boolean emptyListSpace, boolean mouseOverList) {
+		return containerScope && (emptyListSpace || !mouseOverList);
+	}
+
 	static boolean isDragOutOfContainer(double mouseX, int listLeft, int listInnerPadding, int indent, boolean inContainer) {
 		if (!inContainer) {
 			return false;

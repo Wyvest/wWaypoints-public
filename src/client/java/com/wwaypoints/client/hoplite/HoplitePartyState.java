@@ -24,6 +24,7 @@ public final class HoplitePartyState {
 	private static final Pattern DISBAND = Pattern.compile("^" + NAME + " has disbanded the party!$");
 	private static final Pattern DISCONNECT = Pattern.compile("^" + NAME + " has disconnected from the network!.*$");
 	private static final Pattern RECONNECT = Pattern.compile("^" + NAME + " has (?:reconnected|rejoined) (?:to )?(?:the )?network!.*$");
+	private static final Pattern FRIEND_ONLINE = Pattern.compile("^Your friend " + NAME + " is now Online\\.$");
 	private static final Pattern ALL_INVITE_ON = Pattern.compile(
 		"^Party members (?:can now|are now allowed to) invite(?: players(?: to the party)?)?!?$");
 	private static final Pattern ALL_INVITE_OFF = Pattern.compile(
@@ -73,6 +74,11 @@ public final class HoplitePartyState {
 			return;
 		}
 		presence = RECONNECT.matcher(message);
+		if (presence.matches()) {
+			markOnline(presence.group(1));
+			return;
+		}
+		presence = FRIEND_ONLINE.matcher(message);
 		if (presence.matches()) {
 			markOnline(presence.group(1));
 			return;
@@ -274,8 +280,12 @@ public final class HoplitePartyState {
 		if (name.isEmpty()) return;
 		rememberMember(rawName);
 		boolean changed = confirmed && confirmedDisconnected.add(name);
-		if (!offlineUntil.containsKey(name)) {
-			offlineUntil.put(name, now + 5 * 60_000L);
+		long deadline = now + 5 * 60_000L;
+		if (confirmed) {
+			Long previous = offlineUntil.put(name, deadline);
+			changed |= previous == null || previous != deadline;
+		} else if (!offlineUntil.containsKey(name)) {
+			offlineUntil.put(name, deadline);
 			changed = true;
 		}
 		if (changed) offlineRevision++;

@@ -30,11 +30,18 @@ final class WaypointListCreateActions {
 		WaypointManager manager,
 		String folderName,
 		String parentFolderId,
+		Consumer<String> showStatusToast,
 		Runnable pushUndoState,
 		Runnable applySearchFilter,
 		Runnable rebuildList,
 		Consumer<Waypoint> selectWaypoint
 	) {
+		Waypoint parent = parentFolderId != null ? manager.getById(parentFolderId) : null;
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canCreateIn(parent);
+		if (!permission.allowed()) {
+			showStatusToast.accept(permission.reason());
+			return;
+		}
 		pushUndoState.run();
 		int folderRgb = WaypointColors.presetRgb(true, DEFAULT_FOLDER_PALETTE_INDEX);
 		float[] folderHsv = ColorUtil.rgbToHsv(folderRgb);
@@ -42,7 +49,6 @@ final class WaypointListCreateActions {
 		Waypoint folder = manager.createEmptyFolder(name, folderRgb);
 		folder.setColorHsv(folderHsv[0], folderHsv[1], folderHsv[2]);
 		if (parentFolderId != null) {
-			Waypoint parent = manager.getById(parentFolderId);
 			if (parent == null || !manager.addMemberToFolder(parent, folder)) {
 				manager.removeWaypoint(folder);
 				return;
@@ -58,6 +64,7 @@ final class WaypointListCreateActions {
 		if (screen == null) {
 			return;
 		}
+		if (!requireEditableCreationScope(screen)) return;
 		Minecraft minecraft = screen.minecraftClient();
 		BlockPos pos = minecraft != null && minecraft.player != null
 			? WaypointsClient.standingWaypointPos(minecraft.player)
@@ -126,6 +133,7 @@ final class WaypointListCreateActions {
 	}
 
 	static void createWaypoint(WaypointListScreen screen) {
+		if (!requireEditableCreationScope(screen)) return;
 		ModConfig cfg = WaypointsClient.getConfig();
 		boolean usingDraft = screen.createDraftDefaults != null;
 		ModConfig.TypeDefaults d = usingDraft ? screen.createDraftDefaults : WaypointTypeDefaultsUtil.copyDefaults(screen.quickDefaultsForType(Waypoint.Type.NORMAL));
@@ -325,6 +333,7 @@ final class WaypointListCreateActions {
 		if (minecraft == null || minecraft.player == null) {
 			return;
 		}
+		if (!requireEditableCreationScope(screen)) return;
 		ModConfig cfg = WaypointsClient.getConfig();
 		ModConfig.TypeDefaults d = screen.quickDefaultsForType(Waypoint.Type.NORMAL);
 		BlockPos pos = WaypointsClient.standingWaypointPos(minecraft.player);
@@ -367,6 +376,13 @@ final class WaypointListCreateActions {
 			screen.applySearchFilter();
 		}
 		screen.selectWaypoint(toSelect);
+	}
+
+	private static boolean requireEditableCreationScope(WaypointListScreen screen) {
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canCreateInActiveScope(screen);
+		if (permission.allowed()) return true;
+		screen.showStatusToast(permission.reason());
+		return false;
 	}
 }
 

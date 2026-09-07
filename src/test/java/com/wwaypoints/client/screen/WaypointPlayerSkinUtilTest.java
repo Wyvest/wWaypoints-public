@@ -29,4 +29,14 @@ class WaypointPlayerSkinUtilTest {
 		assertNull(WaypointPlayerSkinUtil.parseUuidOrNull("not-a-uuid"));
 		assertNull(WaypointPlayerSkinUtil.parseUuidOrNull(null));
 	}
+
+	@Test
+	void mojangProfileResponseProvidesTheOnlineUuid() {
+		UUID expected = UUID.fromString("12345678-1234-1234-1234-1234567890ab");
+
+		assertEquals(expected, MinecraftProfileLookup.parseUuid(
+			"{\"id\":\"123456781234123412341234567890ab\",\"name\":\"Player\"}"));
+		assertNull(MinecraftProfileLookup.parseUuid("{}"));
+		assertNull(MinecraftProfileLookup.parseUuid("not-json"));
+	}
 }

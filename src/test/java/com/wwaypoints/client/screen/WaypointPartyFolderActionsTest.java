@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.sharing.PartySyncService;
+import com.wwaypoints.client.sharing.WaypointSharingService;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -22,5 +23,13 @@ class WaypointPartyFolderActionsTest {
 		assertEquals("Leave", WaypointPartyFolderActions.actionLabel(partyFolder, guest));
 		assertEquals("Delete", WaypointPartyFolderActions.actionLabel(ordinaryFolder, host));
 		assertEquals("Delete", WaypointPartyFolderActions.actionLabel(null, host));
+	}
+
+	@Test
+	void durableFolderOwnerStopsSharingWhileRecipientLeaves() {
+		assertEquals("Stop Sharing", WaypointPartyFolderActions.sharedActionLabel(
+			new WaypointSharingService.SharedFolderInfo("remote", "local", true)));
+		assertEquals("Leave", WaypointPartyFolderActions.sharedActionLabel(
+			new WaypointSharingService.SharedFolderInfo("remote", "local", false)));
 	}
 }

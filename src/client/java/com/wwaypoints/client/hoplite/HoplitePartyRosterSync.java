@@ -50,6 +50,23 @@ final class HoplitePartyRosterSync {
 		return folderMembers != null && folderMembers.stream().anyMatch(partyLeader::equalsIgnoreCase);
 	}
 
+	static boolean shouldClaimCoordinatedParty(String partyLeader, Set<String> selfAliases,
+		String folderLeader, List<String> folderMembers, Set<String> partyMembers,
+		boolean canCoordinate, boolean authoritativeRoster) {
+		if (!canCoordinate || !authoritativeRoster || partyLeader == null || partyLeader.isBlank()
+			|| selfAliases == null || !selfAliases.contains(partyLeader.toLowerCase(Locale.ROOT))
+			|| partyLeader.equalsIgnoreCase(folderLeader) || folderMembers == null || partyMembers == null)
+			return false;
+		Set<String> backendMembers = folderMembers.stream()
+			.map(value -> value.toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.toSet());
+		return backendMembers.contains(partyLeader.toLowerCase(Locale.ROOT))
+			&& partyMembers.containsAll(backendMembers);
+	}
+
+	static boolean shouldRetryAcceptedParty(String acceptedLeader, int scheduledLookups, boolean localOnly) {
+		return localOnly && acceptedLeader != null && !acceptedLeader.isBlank() && scheduledLookups < 3;
+	}
+
 	static boolean invitationOwnerMatches(String sender, String confirmedOwner,
 		int candidateCount, boolean localMemberConfirmed) {
 		return sender != null && (sender.equalsIgnoreCase(confirmedOwner)

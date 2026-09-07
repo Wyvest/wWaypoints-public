@@ -58,7 +58,7 @@ final class WaypointListEditState {
 		if (screen.multiSelectedIds.size() <= 1) {
 			return List.of();
 		}
-		return WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager);
+		return WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager, screen.listEntries);
 	}
 
 	static EditCollection classifyBulkEditCollection(List<Waypoint> selection) {

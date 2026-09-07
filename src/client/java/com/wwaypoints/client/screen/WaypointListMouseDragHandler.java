@@ -73,8 +73,13 @@ final class WaypointListMouseDragHandler {
 				screen.hsvDragHue = false;
 			}
 			if (screen.pendingListBlankClick) {
-				int dist = Math.abs((int) event.x() - screen.pendingListBlankX) + Math.abs((int) event.y() - screen.pendingListBlankY);
-				if (dist > 3) {
+				if (WaypointListRules.shouldStartBlankListMarquee(
+					screen.pendingListBlankClick,
+					screen.pendingListBlankX,
+					screen.pendingListBlankY,
+					event.x(),
+					event.y()
+				)) {
 					screen.pendingListBlankClick = false;
 					WaypointListMarqueeController.start(screen, screen.pendingListBlankX, screen.pendingListBlankY);
 					WaypointListMarqueeController.update(screen, event.x(), event.y());
@@ -121,9 +126,8 @@ final class WaypointListMouseDragHandler {
 		if (screen.finishDetailsDrag(event)) {
 			return true;
 		}
-		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && screen.pendingListBlankClick) {
+		if (WaypointListRules.isBlankListClickRelease(screen.pendingListBlankClick, event.button())) {
 			screen.pendingListBlankClick = false;
-			screen.enterCreateMode(true);
 			return true;
 		}
 		if (screen.marqueeActive && event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {

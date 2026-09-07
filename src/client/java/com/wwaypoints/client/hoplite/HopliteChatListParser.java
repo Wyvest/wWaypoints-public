@@ -92,8 +92,10 @@ final class HopliteChatListParser {
 		if (!pageFinished || totalPages < 1) return false;
 		int collected = kind == Kind.FRIENDS ? onlineFriends.size() : partyMembers.size();
 		int expected = kind == Kind.FRIENDS ? onlineCount : totalCount;
-		return collected >= Math.max(0, expected) || requestedPage >= totalPages;
+		return collected >= Math.max(0, expected);
 	}
+
+	boolean hasNextPage() { return pageFinished && requestedPage < totalPages; }
 
 	void nextPage() {
 		requestedPage++;

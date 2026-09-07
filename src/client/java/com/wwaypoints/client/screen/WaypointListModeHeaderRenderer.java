@@ -12,19 +12,23 @@ final class WaypointListModeHeaderRenderer {
 	record State(boolean visible, boolean createMode, String title, String helperText) {
 	}
 
-	static State state(int selectedCount, EditCollection bulkCollection, Waypoint selected) {
+	static State state(int selectedCount, EditCollection bulkCollection, Waypoint selected, boolean partyFolder) {
 		if (selectedCount > 1 && bulkCollection == null) {
 			return new State(false, false, "", "");
 		}
 		boolean createMode = selected == null && bulkCollection == null;
-		String title = createMode ? "Create waypoint" : editTitle(bulkCollection, selected);
+		String title = createMode ? "Create waypoint" : editTitle(bulkCollection, selected, partyFolder);
 		String helperText = createMode
 			? "Fill details then press Create"
-			: (bulkCollection != null ? "Changes apply to all selected items" : "Changes save automatically");
+			: (bulkCollection != null
+				? "Changes apply to all selected items"
+				: (partyFolder
+					? "Requires at least one user with an active Patreon subscription"
+					: "Changes save automatically"));
 		return new State(true, createMode, title, helperText);
 	}
 
-	private static String editTitle(EditCollection bulkCollection, Waypoint waypoint) {
+	private static String editTitle(EditCollection bulkCollection, Waypoint waypoint, boolean partyFolder) {
 		if (bulkCollection != null) {
 			return "Edit " + bulkCollection.pluralLabel;
 		}
@@ -34,8 +38,9 @@ final class WaypointListModeHeaderRenderer {
 		return switch (waypoint.getType()) {
 			case CLUMP -> "Edit clump";
 			case GROUP -> "Edit group";
-			case FOLDER -> SharedFolderVisuals.isSharedFolder(waypoint)
-				? "Edit Shared Folder"
+			case FOLDER -> partyFolder
+				? "Edit Party Folder"
+				: SharedFolderVisuals.isSharedFolder(waypoint) ? "Edit Shared Folder"
 				: "Edit folder";
 			case NORMAL -> "Edit waypoint";
 		};

@@ -102,7 +102,7 @@ class SharingLiveConnectionTest {
 			assertTrue(h.connection.connected());
 		}
 		assertEquals(5, socket.pongs);
-		h.now.addAndGet(65_000L);
+		h.now.addAndGet(130_000L);
 		h.connection.tick("account-a");
 		assertFalse(h.connection.connected());
 		assertTrue(socket.aborted);

@@ -6,9 +6,11 @@ import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointConnectionLimit;
 import com.wwaypoints.client.WaypointManager;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 final class WaypointMultiActionService {
 	private WaypointMultiActionService() {
@@ -47,12 +49,24 @@ final class WaypointMultiActionService {
 	}
 
 	static List<Waypoint> selectedWaypoints(Set<String> selectedIds, WaypointManager manager) {
+		return selectedWaypoints(selectedIds, manager, List.of());
+	}
+
+	static List<Waypoint> selectedWaypoints(Set<String> selectedIds, WaypointManager manager, List<ListEntry> visibleEntries) {
 		List<Waypoint> out = new ArrayList<>();
-		for (String id : selectedIds) {
-			Waypoint waypoint = manager.getById(id);
-			if (waypoint != null) {
-				out.add(waypoint);
+		if (selectedIds == null || selectedIds.isEmpty() || manager == null) return out;
+		Set<String> emitted = new HashSet<>();
+		if (visibleEntries != null) {
+			for (ListEntry entry : visibleEntries) {
+				String id = entry != null && entry.waypoint != null ? entry.waypoint.getId() : null;
+				if (id == null || !selectedIds.contains(id) || !emitted.add(id)) continue;
+				Waypoint waypoint = manager.getById(id);
+				if (waypoint != null) out.add(waypoint);
 			}
+		}
+		for (Waypoint waypoint : manager.getWaypoints()) {
+			String id = waypoint != null ? waypoint.getId() : null;
+			if (id != null && selectedIds.contains(id) && emitted.add(id)) out.add(waypoint);
 		}
 		return out;
 	}
@@ -105,8 +119,14 @@ final class WaypointMultiActionService {
 		List<Waypoint> selection,
 		WaypointManager manager,
 		ModConfig config,
-		BiConsumer<Waypoint, ModConfig.TypeDefaults> applyDefaultLabelPreset
+		BiConsumer<Waypoint, ModConfig.TypeDefaults> applyDefaultLabelPreset,
+		Consumer<String> showStatusToast
 	) {
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(manager, selection, true);
+		if (!permission.allowed()) {
+			showStatusToast.accept(permission.reason());
+			return null;
+		}
 		List<MultiAction> options = availableActions(selection);
 		if (options.isEmpty() || selection.isEmpty()) {
 			return null;
@@ -134,6 +154,16 @@ final class WaypointMultiActionService {
 			}
 		}
 		return result;
+	}
+
+	static Waypoint combineClumps(List<Waypoint> selection, WaypointManager manager, Consumer<String> showStatusToast) {
+		if (selection == null || selection.size() < 2) return null;
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(manager, selection, true);
+		if (!permission.allowed()) {
+			showStatusToast.accept(permission.reason());
+			return null;
+		}
+		return manager.combineClumps(selection);
 	}
 
 	private static boolean closeEnoughToConnect(Waypoint aWaypoint, Waypoint bWaypoint) {

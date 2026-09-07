@@ -13,7 +13,7 @@ final class WaypointListClipboardDimensionActions {
 	static List<Waypoint> currentSelection(WaypointListScreen screen) {
 		return WaypointClipboardActions.currentSelection(
 			!screen.multiSelectedIds.isEmpty(),
-			WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager),
+			WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager, screen.listEntries),
 			screen.selected
 		);
 	}
@@ -43,10 +43,17 @@ final class WaypointListClipboardDimensionActions {
 		if (selection.isEmpty()) {
 			return false;
 		}
+		List<Waypoint> expanded = WaypointListDeleteActions.expandSelectionForDeletion(selection);
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canCut(
+			WaypointsClient.waypointManager, expanded);
+		if (!permission.allowed()) {
+			screen.showStatusToast(permission.reason());
+			return false;
+		}
 		return WaypointClipboardActions.cutSelectionToClipboard(
 			screen.minecraftClient(),
 			selection,
-			WaypointListDeleteActions.expandSelectionForDeletion(selection),
+			expanded,
 			() -> buildClipboardPayload(screen),
 			() -> clearPendingCutClipboard(screen),
 			toDelete -> WaypointListDeleteActions.deleteSelectionInternal(screen, toDelete),

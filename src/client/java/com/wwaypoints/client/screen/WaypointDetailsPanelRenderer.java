@@ -151,11 +151,7 @@ final class WaypointDetailsPanelRenderer {
 
 	static void renderFolderToggleIcon(
 		GuiGraphics guiGraphics,
-		Font font,
 		AbstractWidget folderToggleButton,
-		boolean rootScope,
-		boolean folderScopeWithGroups,
-		boolean folderToggleOpen,
 		ResourceLocation icon
 	) {
 		if (guiGraphics == null || folderToggleButton == null || !folderToggleButton.visible) {
@@ -166,13 +162,6 @@ final class WaypointDetailsPanelRenderer {
 		int w = folderToggleButton.getWidth();
 		int h = folderToggleButton.getHeight();
 		boolean enabled = folderToggleButton.active;
-		if (!rootScope && folderScopeWithGroups) {
-			String glyph = folderToggleOpen ? "v" : ">";
-			int textX = x + (w - font.width(glyph)) / 2;
-			int textY = y + (h - font.lineHeight) / 2 + 1;
-			guiGraphics.drawString(font, Component.literal(glyph), textX, textY, enabled ? 0xFFE6E6E6 : 0xFF8A8A8A, false);
-			return;
-		}
 		int iconW = Math.max(1, Math.min(16, w - 8));
 		int iconH = Math.max(1, Math.min(16, h - 8));
 		int iconX = x + (w - iconW) / 2;

@@ -7,7 +7,9 @@ import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.sharing.ReceivedLabelAppearance;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ModConfig {
 	public enum WaypointMenuSortOrder {
@@ -96,7 +98,11 @@ public class ModConfig {
 	public boolean hopliteEnabled = true;
 	public boolean hoplitePartyManagement = true;
 	public boolean hopliteNewWaypointsToParty = true;
+	/** Remembered color for the local player's transient username folder in Party Folders. */
+	public int hoplitePartyPersonalFolderColor = 0xB15AE9;
 	public String hopliteLinkedPartyId = "";
+	/** Account-scoped links; the legacy scalar remains for read compatibility only. */
+	public Map<String, String> hopliteLinkedPartyIds = new HashMap<>();
 	public enum DefaultColorRule {
 		FIXED,
 		RANDOM,

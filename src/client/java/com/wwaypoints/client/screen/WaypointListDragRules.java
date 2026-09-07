@@ -9,8 +9,10 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 final class WaypointListDragRules {
-	static final String READ_ONLY_FOLDER_MESSAGE = "You don't have edit permissions in this folder.";
-	static final String PARTY_HOST_ACCESS_MESSAGE = "The Party Folder host does not have access to run a Party Folder.";
+	static final String READ_ONLY_FOLDER_MESSAGE = WaypointListMutationPolicy.READ_ONLY_FOLDER_MESSAGE;
+	static final String PARTY_HOST_ACCESS_MESSAGE = WaypointListMutationPolicy.PARTY_HOST_ACCESS_MESSAGE;
+	static final String SORTED_REORDER_MESSAGE = "Switch to Custom sort to reorder.";
+	static final String FIXED_DEATHS_FOLDER_MESSAGE = "The Deaths folder has a fixed position.";
 
 	static String sharedFolderPermissionReason(ListEntry target, boolean folderReorder,
 		String readOnlyFolderId, Predicate<String> readOnlyMember) {
@@ -20,6 +22,35 @@ final class WaypointListDragRules {
 			? READ_ONLY_FOLDER_MESSAGE : null;
 	}
 	private WaypointListDragRules() {
+	}
+
+	static boolean isFixedDeathsFolder(ListEntry entry, Predicate<String> deathsFolder) {
+		return entry != null
+			&& entry.folderHeader
+			&& entry.waypoint != null
+			&& deathsFolder != null
+			&& deathsFolder.test(entry.waypoint.getId());
+	}
+
+	static String reorderInvalidReason(boolean customSort, boolean moveInto, boolean fixedDeathsDragged, boolean fixedDeathsTarget) {
+		if (fixedDeathsDragged || fixedDeathsTarget) {
+			return FIXED_DEATHS_FOLDER_MESSAGE;
+		}
+		return !customSort && !moveInto ? SORTED_REORDER_MESSAGE : null;
+	}
+
+	static boolean alreadyDirectlyInContainer(ListEntry container, String draggedGroupId, String draggedFolderId) {
+		if (container == null || container.waypoint == null) {
+			return false;
+		}
+		String containerId = container.waypoint.getId();
+		if (container.groupHeader) {
+			return containerId != null && containerId.equals(draggedGroupId);
+		}
+		if (container.folderHeader) {
+			return draggedGroupId == null && containerId != null && containerId.equals(draggedFolderId);
+		}
+		return false;
 	}
 
 	static String invalidDropReason(

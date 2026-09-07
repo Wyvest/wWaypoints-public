@@ -88,11 +88,7 @@ final class WaypointListDetailsRenderCoordinator {
 	static void renderFolderToggleIcon(WaypointListScreen screen, GuiGraphics guiGraphics) {
 		WaypointDetailsPanelRenderer.renderFolderToggleIcon(
 			guiGraphics,
-			screen.waypointListFont(),
 			screen.folderToggleButton,
-			screen.isRootScope(),
-			screen.isFolderScopeWithGroups(),
-			screen.isFolderToggleOpen(),
 			screen.folderToggleIconTexture()
 		);
 	}
@@ -259,7 +255,12 @@ final class WaypointListDetailsRenderCoordinator {
 	}
 
 	static void renderModeHint(WaypointListScreen screen, GuiGraphics guiGraphics) {
-		WaypointListModeHeaderRenderer.State state = WaypointListModeHeaderRenderer.state(screen.multiSelectedIds.size(), screen.currentBulkEditCollection(), screen.selected);
+		boolean partyFolder = WaypointPartyFolderActions.isPartyFolder(
+			screen.selected,
+			com.wwaypoints.client.sharing.PartySyncService.get().snapshot()
+		);
+		WaypointListModeHeaderRenderer.State state = WaypointListModeHeaderRenderer.state(
+			screen.multiSelectedIds.size(), screen.currentBulkEditCollection(), screen.selected, partyFolder);
 		if (state.visible()) {
 			WaypointListModeHeaderRenderer.render(
 				guiGraphics,

@@ -79,6 +79,32 @@ class WaypointListRulesTest {
 	}
 
 	@Test
+	void foldControlClickNeverArmsListDrag() {
+		assertTrue(WaypointListRules.shouldArmListDrag(true, false, false, true));
+		assertFalse(WaypointListRules.shouldArmListDrag(true, false, true, true));
+		assertFalse(WaypointListRules.shouldArmListDrag(true, true, false, true));
+		assertFalse(WaypointListRules.shouldArmListDrag(false, false, false, true));
+	}
+
+	@Test
+	void blankListClickIsConsumedWithoutSuppressingIntentionalMarqueeDrag() {
+		assertTrue(WaypointListRules.isBlankListClickRelease(true, 0));
+		assertFalse(WaypointListRules.isBlankListClickRelease(false, 0));
+		assertFalse(WaypointListRules.isBlankListClickRelease(true, 1));
+		assertFalse(WaypointListRules.shouldStartBlankListMarquee(true, 100, 100, 102, 101));
+		assertTrue(WaypointListRules.shouldStartBlankListMarquee(true, 100, 100, 103, 101));
+	}
+
+	@Test
+	void nestedUntargetedDropMovesToRootOnlyFromEmptyOrOutsideListSpace() {
+		assertTrue(WaypointListRules.shouldMoveUntargetedDropToRoot(true, true, true));
+		assertTrue(WaypointListRules.shouldMoveUntargetedDropToRoot(true, false, false));
+		assertFalse(WaypointListRules.shouldMoveUntargetedDropToRoot(true, false, true));
+		assertFalse(WaypointListRules.shouldMoveUntargetedDropToRoot(false, true, true));
+		assertFalse(WaypointListRules.shouldMoveUntargetedDropToRoot(false, false, false));
+	}
+
+	@Test
 	void dragOutOfContainerUsesIndentBoundary() {
 		assertFalse(WaypointListRules.isDragOutOfContainer(115.0, 100, 8, 2, false));
 		assertFalse(WaypointListRules.isDragOutOfContainer(115.0, 100, 8, 0, true));

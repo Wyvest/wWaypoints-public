@@ -22,8 +22,9 @@ final class PartyPeopleRoster {
 		for (String username : party.members()) {
 			Boolean paid = party.memberPaidStatus(username);
 			Boolean connected = party.memberConnectedStatus(username);
+			boolean wwaypointsUser = !party.localOnly() || connected != null || paid != null;
 			people.put(username.toLowerCase(Locale.ROOT),
-				new Person(username, false, true, !Boolean.FALSE.equals(connected),
+				new Person(username, false, wwaypointsUser, Boolean.TRUE.equals(connected),
 					Boolean.TRUE.equals(paid), null));
 		}
 		if (hopliteMembers != null) for (String username : hopliteMembers) {

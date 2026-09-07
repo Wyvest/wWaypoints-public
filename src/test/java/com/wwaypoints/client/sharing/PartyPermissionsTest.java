@@ -6,17 +6,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PartyPermissionsTest {
 	@Test
-	void legacyPartyResponsesRemainEditableButExplicitHostEntitlementLocksTheFolder() {
+	void missingCapabilitiesFailClosedAndExplicitEntitlementEnablesTheFolder() {
 		JsonObject response = new JsonObject();
-		assertTrue(SharingApiClient.parseParty(response).canEdit());
-		assertTrue(SharingApiClient.parseParty(response).ownerWwaypointsUser());
-		assertTrue(SharingApiClient.parseParty(response).ownerPaid());
-		response.addProperty("owned", true);
-		assertTrue(SharingApiClient.parseParty(response).canEdit());
-		response.addProperty("owner_paid", false);
-		response.addProperty("can_edit", false);
-		assertFalse(SharingApiClient.parseParty(response).ownerPaid());
 		assertFalse(SharingApiClient.parseParty(response).canEdit());
+		assertFalse(SharingApiClient.parseParty(response).canCoordinate());
+		assertFalse(SharingApiClient.parseParty(response).ownerWwaypointsUser());
+		assertFalse(SharingApiClient.parseParty(response).ownerPaid());
+		response.addProperty("owned", true);
+		response.addProperty("owner_paid", true);
+		response.addProperty("can_edit", true);
+		response.addProperty("can_coordinate", true);
+		assertTrue(SharingApiClient.parseParty(response).ownerPaid());
+		assertTrue(SharingApiClient.parseParty(response).canEdit());
+		assertTrue(SharingApiClient.parseParty(response).canCoordinate());
 	}
 
 	@Test

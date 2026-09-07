@@ -144,6 +144,8 @@ final class WaypointDragSelectionModel {
 		private boolean mixedContainers;
 		private String groupId;
 		private String folderId;
+		private boolean groupParentInitialized;
+		private boolean folderParentInitialized;
 		private int minIndent;
 		private boolean invalid;
 
@@ -174,14 +176,16 @@ final class WaypointDragSelectionModel {
 			String parentFolderId = type == Waypoint.Type.FOLDER
 				? WaypointsClient.waypointManager.getFolderIdForWaypoint(id) : entry.folderId;
 
-			if (groupId == null) {
+			if (!groupParentInitialized) {
 				groupId = parentGroupId;
+				groupParentInitialized = true;
 			} else if (!Objects.equals(groupId, parentGroupId)) {
 				mixedContainers = true;
 				groupId = null;
 			}
-			if (folderId == null) {
+			if (!folderParentInitialized) {
 				folderId = parentFolderId;
+				folderParentInitialized = true;
 			} else if (!Objects.equals(folderId, parentFolderId)) {
 				mixedContainers = true;
 				folderId = null;

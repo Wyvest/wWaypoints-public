@@ -75,15 +75,22 @@ final class WaypointListTickController {
 	}
 
 	private static void maybeAutoSave(WaypointListScreen screen) {
-		if (!screen.dirty || screen.currentEditAnchor() == null) {
+		if (System.currentTimeMillis() - screen.lastDirtyAtMs < 250) {
 			return;
 		}
-		if (System.currentTimeMillis() - screen.lastDirtyAtMs < 250) {
+		flushPendingConfig(screen);
+		if (!screen.dirty || screen.currentEditAnchor() == null) {
 			return;
 		}
 		WaypointsClient.saveWaypoints();
 		screen.dirty = false;
 		screen.updateActionButtons();
+	}
+
+	static void flushPendingConfig(WaypointListScreen screen) {
+		if (!screen.partyPersonalFolderColorDirty) return;
+		WaypointsClient.saveConfig();
+		screen.partyPersonalFolderColorDirty = false;
 	}
 }
 

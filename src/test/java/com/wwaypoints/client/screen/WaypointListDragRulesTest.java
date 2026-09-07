@@ -31,6 +31,30 @@ class WaypointListDragRulesTest {
 		assertNull(WaypointListDragRules.sharedFolderPermissionReason(folder, true, "shared", id -> true));
 		assertNull(WaypointListDragRules.sharedFolderPermissionReason(entry(waypoint("local", Waypoint.Type.NORMAL)), false, "shared", id -> false));
 	}
+
+	@Test
+	void rejectsMeaninglessSortedReordersButAllowsContainerMoves() {
+		assertEquals(WaypointListDragRules.SORTED_REORDER_MESSAGE,
+			WaypointListDragRules.reorderInvalidReason(false, false, false, false));
+		assertNull(WaypointListDragRules.reorderInvalidReason(false, true, false, false));
+		assertNull(WaypointListDragRules.reorderInvalidReason(true, false, false, false));
+
+		ListEntry folder = folderHeader(waypoint("folder", Waypoint.Type.FOLDER));
+		ListEntry group = new ListEntry(waypoint("group", Waypoint.Type.GROUP), "group", "folder", 1, true, false);
+		assertEquals(true, WaypointListDragRules.alreadyDirectlyInContainer(folder, null, "folder"));
+		assertEquals(false, WaypointListDragRules.alreadyDirectlyInContainer(folder, "group", "folder"));
+		assertEquals(true, WaypointListDragRules.alreadyDirectlyInContainer(group, "group", "folder"));
+	}
+
+	@Test
+	void deathsFolderIsFixedAndCannotBeUsedAsAFolderAnchor() {
+		ListEntry deaths = folderHeader(waypoint("deaths", Waypoint.Type.FOLDER));
+		assertEquals(true, WaypointListDragRules.isFixedDeathsFolder(deaths, DEATHS_FOLDER));
+		assertEquals(WaypointListDragRules.FIXED_DEATHS_FOLDER_MESSAGE,
+			WaypointListDragRules.reorderInvalidReason(true, false, false, true));
+		assertEquals(WaypointListDragRules.FIXED_DEATHS_FOLDER_MESSAGE,
+			WaypointListDragRules.reorderInvalidReason(true, false, true, false));
+	}
 	private static final Predicate<String> DEATHS_FOLDER = "deaths"::equals;
 	private static final Predicate<String> HOPLITE_FOLDER = "hoplite"::equals;
 	private static final Predicate<Waypoint> ALLOWED_HOPLITE_MEMBER = waypoint -> waypoint != null

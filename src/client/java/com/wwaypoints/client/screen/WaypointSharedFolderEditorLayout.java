@@ -2,22 +2,18 @@ package com.wwaypoints.client.screen;
 
 /** Scroll geometry shared by normal, detached, and map shared-folder editors. */
 record WaypointSharedFolderEditorLayout(
-	int keybindY, int lockedY, int modeY, int advancedBottom,
+	int keybindY, int advancedBottom,
 	int invitationsTop, int inviteY, int invitationsBottom
 ) {
 	static WaypointSharedFolderEditorLayout create(
-		int top, int keybindHeight, int lockedHeight, int modeHeight,
-		int inviteHeight, int rowGap, int captionHeight
+		int top, int keybindHeight, int inviteHeight, int rowGap
 	) {
 		int gap = Math.max(6, rowGap);
 		int keybindY = top + 26;
-		int lockedY = keybindY + Math.max(0, keybindHeight) + gap;
-		int modeY = lockedY + Math.max(0, lockedHeight)
-			+ (lockedHeight > 0 ? gap : 0) + captionHeight + 4;
-		int advancedBottom = modeY + modeHeight + gap + 4;
+		int advancedBottom = keybindHeight > 0 ? keybindY + keybindHeight + gap + 4 : top;
 		int invitationsTop = advancedBottom + 10;
 		int inviteY = invitationsTop + 30;
-		return new WaypointSharedFolderEditorLayout(keybindY, lockedY, modeY, advancedBottom,
+		return new WaypointSharedFolderEditorLayout(keybindY, advancedBottom,
 			invitationsTop, inviteY, inviteY + inviteHeight + gap + 4);
 	}
 

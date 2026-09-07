@@ -36,13 +36,15 @@ public final class SharingAuthService {
 	private volatile String sessionToken;
 	private volatile long flowGeneration;
 	private volatile boolean validationStarted;
+	private volatile long nextValidationAt;
+	private volatile int validationFailures;
 	private volatile PatreonTransition patreonTransition = PatreonTransition.NONE;
 
 	SharingAuthService(HttpClient httpClient, PatreonAuthStore authStore) {
 		this.httpClient = Objects.requireNonNull(httpClient);
 		this.authStore = Objects.requireNonNull(authStore);
 		this.sessionToken = authStore.loadToken();
-		this.snapshot = new Snapshot(Status.CHECKING, false, false, "", "", "Preparing free sharing…");
+		this.snapshot = new Snapshot(Status.CHECKING, false, false, "", "", "", "Preparing free sharing…");
 	}
 
 	public static SharingAuthService get() {
@@ -58,7 +60,7 @@ public final class SharingAuthService {
 	}
 
 	public synchronized void ensureValidated(Runnable onChanged) {
-		if (validationStarted || snapshot.status() == Status.SIGNED_IN) {
+		if (validationStarted || snapshot.status() == Status.SIGNED_IN || System.currentTimeMillis() < nextValidationAt) {
 			return;
 		}
 		validationStarted = true;
@@ -73,8 +75,10 @@ public final class SharingAuthService {
 	public synchronized void retryMinecraftAuthentication(Runnable onChanged) {
 		long generation = ++flowGeneration;
 		validationStarted = true;
+		validationFailures = 0;
+		nextValidationAt = 0L;
 		patreonTransition = PatreonTransition.NONE;
-		snapshot = new Snapshot(Status.CHECKING, false, false, "", "", "Verifying your Minecraft account…");
+		snapshot = new Snapshot(Status.CHECKING, false, false, "", "", "", "Verifying your Minecraft account…");
 		notifyChanged(onChanged);
 		beginMinecraftAuthentication(generation, onChanged);
 	}
@@ -308,6 +312,12 @@ public final class SharingAuthService {
 					beginMinecraftAuthentication(generation, onChanged);
 					return;
 				}
+				String sessionUsername = sanitizeUsername(string(payload, "minecraft_username"));
+				if (restoring && !sessionUsername.equalsIgnoreCase(currentMinecraftUsername())) {
+					clearToken();
+					beginMinecraftAuthentication(generation, onChanged);
+					return;
+				}
 				boolean connected = booleanValue(payload, "patreon_connected");
 				if ((patreonTransition == PatreonTransition.CONNECT && !connected)
 					|| (patreonTransition == PatreonTransition.DISCONNECT && connected)) {
@@ -354,9 +364,12 @@ public final class SharingAuthService {
 			patreonConnected,
 			string(payload, "membership_tier"),
 			string(payload, "display_name"),
+			sanitizeUsername(string(payload, "minecraft_username")),
 			message
 		);
 		validationStarted = false;
+		validationFailures = 0;
+		nextValidationAt = 0L;
 		patreonTransition = PatreonTransition.NONE;
 		notifyChanged(onChanged);
 	}
@@ -369,7 +382,8 @@ public final class SharingAuthService {
 
 	private Snapshot accountSnapshot(Status status, String message) {
 		Snapshot current = snapshot;
-		return new Snapshot(status, current.paid(), current.patreonConnected(), current.membershipTier(), current.displayName(), message);
+		return new Snapshot(status, current.paid(), current.patreonConnected(), current.membershipTier(),
+			current.displayName(), current.minecraftUsername(), message);
 	}
 
 	private synchronized boolean isCurrent(long generation) {
@@ -381,6 +395,8 @@ public final class SharingAuthService {
 			return;
 		}
 		validationStarted = false;
+		validationFailures = Math.min(6, validationFailures + 1);
+		nextValidationAt = System.currentTimeMillis() + Math.min(60_000L, 1_000L << validationFailures);
 		patreonTransition = PatreonTransition.NONE;
 		snapshot = accountSnapshot(Status.ERROR, message);
 		notifyChanged(onChanged);
@@ -443,6 +459,7 @@ public final class SharingAuthService {
 		boolean patreonConnected,
 		String membershipTier,
 		String displayName,
+		String minecraftUsername,
 		String message
 	) {
 	}

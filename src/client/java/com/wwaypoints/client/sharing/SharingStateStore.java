@@ -17,6 +17,7 @@ final class SharingStateStore {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private final Path path;
 	private final Map<String, FolderState> folders = new HashMap<>();
+	private String accountUsername = "";
 
 	SharingStateStore() {
 		this(LoaderPlatform.configFolder().resolve("wwaypoints-sharing-state.json"));
@@ -28,16 +29,17 @@ final class SharingStateStore {
 	}
 
 	synchronized List<FolderState> all() {
-		return new ArrayList<>(folders.values());
+		return folders.values().stream().filter(this::selected).toList();
 	}
 
 	synchronized FolderState get(String remoteId) {
-		return folders.get(remoteId);
+		return folders.get(key(accountUsername, remoteId));
 	}
 
 	synchronized FolderState forLocalFolder(String localFolderId) {
 		if (localFolderId == null) return null;
 		for (FolderState state : folders.values()) {
+			if (!selected(state)) continue;
 			if (localFolderId.equals(state.localFolderId())) return state;
 		}
 		return null;
@@ -45,18 +47,34 @@ final class SharingStateStore {
 
 	synchronized void put(FolderState state) {
 		if (state == null || state.remoteId() == null || state.remoteId().isBlank()) return;
-		folders.put(state.remoteId(), state);
+		FolderState scoped = state.accountUsername() == null || state.accountUsername().isBlank()
+			? state.withAccount(accountUsername) : state;
+		folders.put(key(scoped.accountUsername(), scoped.remoteId()), scoped);
 		save();
 	}
 
 	synchronized void remove(String remoteId) {
-		if (remoteId != null && folders.remove(remoteId) != null) save();
+		if (remoteId != null && folders.remove(key(accountUsername, remoteId)) != null) save();
 	}
 
 	synchronized void removeAll(List<String> remoteIds) {
 		boolean changed = false;
-		for (String remoteId : remoteIds) changed |= folders.remove(remoteId) != null;
+		for (String remoteId : remoteIds) changed |= folders.remove(key(accountUsername, remoteId)) != null;
 		if (changed) save();
+	}
+
+	synchronized void selectAccount(String username) {
+		accountUsername = normalize(username);
+	}
+
+	/** Legacy links are claimed only after this account receives the remote ID authoritatively. */
+	synchronized void claimLegacy(String remoteId) {
+		if (accountUsername.isBlank() || remoteId == null) return;
+		FolderState legacy = folders.remove(key("", remoteId));
+		if (legacy == null) return;
+		FolderState scoped = legacy.withAccount(accountUsername);
+		folders.put(key(accountUsername, remoteId), scoped);
+		save();
 	}
 
 	private void load() {
@@ -65,7 +83,8 @@ final class SharingStateStore {
 			StoredState stored = GSON.fromJson(reader, StoredState.class);
 			if (stored == null || stored.folders == null) return;
 			for (FolderState state : stored.folders) {
-				if (state != null && state.remoteId() != null && !state.remoteId().isBlank()) folders.put(state.remoteId(), state);
+				if (state != null && state.remoteId() != null && !state.remoteId().isBlank())
+					folders.put(key(state.accountUsername(), state.remoteId()), state);
 			}
 		} catch (Exception ignored) {
 			folders.clear();
@@ -87,10 +106,22 @@ final class SharingStateStore {
 		String dimensionKey,
 		long revision,
 		String payloadHash,
-		boolean owned
+		boolean owned,
+		String accountUsername
 	) {
+		FolderState(String remoteId, String localFolderId, String serverKey, String worldKey, String dimensionKey,
+			long revision, String payloadHash, boolean owned) {
+			this(remoteId, localFolderId, serverKey, worldKey, dimensionKey, revision, payloadHash, owned, "");
+		}
 		FolderState withSnapshot(String localId, long nextRevision, String nextHash, boolean nextOwned) {
-			return new FolderState(remoteId, localId, serverKey, worldKey, dimensionKey, nextRevision, nextHash, nextOwned);
+			return new FolderState(remoteId, localId, serverKey, worldKey, dimensionKey, nextRevision, nextHash, nextOwned, accountUsername);
+		}
+		FolderState withAccount(String value) {
+			return new FolderState(remoteId, localFolderId, serverKey, worldKey, dimensionKey, revision, payloadHash, owned, normalize(value));
 		}
 	}
+
+	private boolean selected(FolderState state) { return normalize(state.accountUsername()).equals(accountUsername); }
+	private static String key(String account, String remoteId) { return normalize(account) + "\u0000" + remoteId; }
+	private static String normalize(String value) { return value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT); }
 }

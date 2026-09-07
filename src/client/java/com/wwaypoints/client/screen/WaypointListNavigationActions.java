@@ -42,6 +42,7 @@ final class WaypointListNavigationActions {
 		screen.updateFolderToggleButtonState();
 		screen.applySearchFilter();
 		screen.rebuildList();
+		WaypointListSelectionController.reconcileVisibleSelection(screen);
 		screen.updateActionButtons();
 		screen.requestRefresh();
 	}
@@ -148,9 +149,19 @@ final class WaypointListNavigationActions {
 		if (waypoint == null || waypoint.getId() == null) {
 			return;
 		}
+		Waypoint container = activeInsertionContainer(screen);
+		if (container == null) return;
+		if (container.getType() == Waypoint.Type.GROUP) {
+			WaypointsClient.waypointManager.addMemberToGroup(container, waypoint);
+		} else if (container.getType() == Waypoint.Type.FOLDER) {
+			WaypointsClient.waypointManager.addMemberToFolder(container, waypoint);
+		}
+	}
+
+	static Waypoint activeInsertionContainer(WaypointListScreen screen) {
 		WaypointMenuNavigation.State n = screen.nav();
 		if (n == null) {
-			return;
+			return null;
 		}
 		String folderId = null;
 		String groupId = null;
@@ -176,19 +187,9 @@ final class WaypointListNavigationActions {
 				folderId = passive.getId();
 			}
 		}
-		if (groupId != null) {
-			Waypoint group = WaypointsClient.waypointManager.getById(groupId);
-			if (group != null && group.getType() == Waypoint.Type.GROUP) {
-				WaypointsClient.waypointManager.addMemberToGroup(group, waypoint);
-			}
-			return;
-		}
-		if (folderId != null) {
-			Waypoint folder = WaypointsClient.waypointManager.getById(folderId);
-			if (folder != null && folder.getType() == Waypoint.Type.FOLDER) {
-				WaypointsClient.waypointManager.addMemberToFolder(folder, waypoint);
-			}
-		}
+		Waypoint container = WaypointsClient.waypointManager.getById(groupId != null ? groupId : folderId);
+		return container != null && (container.getType() == Waypoint.Type.GROUP || container.getType() == Waypoint.Type.FOLDER)
+			? container : null;
 	}
 
 	static boolean maybeExitDeathsFolderAfterWaypointCreated(WaypointListScreen screen, Waypoint created) {

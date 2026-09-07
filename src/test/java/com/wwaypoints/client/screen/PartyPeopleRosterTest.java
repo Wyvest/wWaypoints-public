@@ -66,6 +66,21 @@ class PartyPeopleRosterTest {
 		assertFalse(member.paid());
 	}
 
+	@Test
+	void localShellMarksOnlyTheAuthenticatedClientAsAServiceUser() {
+		var party = new PartySyncService.Info("local", "VanillaLeader", false,
+			List.of("PaidMember", "VanillaMember"), "access_paused", 0, "folder",
+			false, false, false, false, java.util.Map.of("PaidMember", true),
+			java.util.Map.of("PaidMember", true), false, true);
+
+		var people = PartyPeopleRoster.people(party,
+			List.of("VanillaLeader", "PaidMember", "VanillaMember"), List.of(), 100);
+		assertTrue(people.get(0).wwaypointsUser());
+		assertTrue(people.get(0).connected());
+		assertFalse(people.get(1).wwaypointsUser());
+		assertFalse(people.get(1).connected());
+	}
+
 	private static PartySyncService.Info party(boolean owned, List<String> members) {
 		return new PartySyncService.Info("party", "Owner", owned, members, "active", 0, "folder",
 			true, true, true, java.util.Map.of(), java.util.Map.of());

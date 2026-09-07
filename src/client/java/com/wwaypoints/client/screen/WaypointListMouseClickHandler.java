@@ -141,7 +141,8 @@ final class WaypointListMouseClickHandler {
 					handled = screen.handleListEntryDoubleClick(entry);
 					return handled || fallback.mouseClicked(event, doubleClick);
 				}
-				if (startDrag && !doubleClick && screen.isDragStartAllowed(entry, event.x())) {
+				if (WaypointListRules.shouldArmListDrag(startDrag, doubleClick,
+					screen.isOverFoldControl(entry, event.x()), screen.isDragStartAllowed(entry, event.x()))) {
 					screen.draggingEntry = entry;
 					screen.draggingActive = false;
 					screen.draggingStartX = (int) event.x();

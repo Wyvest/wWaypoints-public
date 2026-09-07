@@ -223,6 +223,7 @@ final class WaypointListInitControlsCoordinator {
 		screen.searchBox.setResponder(query -> {
 			screen.applySearchFilter();
 			screen.rebuildList();
+			WaypointListSelectionController.reconcileVisibleSelection(screen);
 			screen.updateFolderToggleButtonState();
 		});
 		screen.addWaypointWidget(screen.searchBox);

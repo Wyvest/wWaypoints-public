@@ -40,14 +40,14 @@ final class SharingPeopleRow {
 
 	static void render(GuiGraphics graphics, Font font, int x, int y, int width, int height,
 		String username, String role, boolean controls, boolean owner, boolean pending, int reservedControlsWidth,
-		Boolean connected, boolean ownerPaid) {
+		Boolean connected, boolean paid) {
 		render(graphics, font, x, y, width, height, username, role, controls, owner, pending,
-			reservedControlsWidth, connected, ownerPaid, "");
+			reservedControlsWidth, connected, paid, "");
 	}
 
 	static void render(GuiGraphics graphics, Font font, int x, int y, int width, int height,
 		String username, String role, boolean controls, boolean owner, boolean pending, int reservedControlsWidth,
-		Boolean connected, boolean ownerPaid, String inlineStatus) {
+		Boolean connected, boolean paid, String inlineStatus) {
 		graphics.fill(x, y, x + width, y + height, UiTheme.CONTROL_BG_STRONG);
 		GuiCompat.renderOutline(graphics, x, y, width, height, pending ? 0x807F6539 : UiTheme.CONTROL_BORDER);
 		if (pending && !controls) {
@@ -65,7 +65,7 @@ final class SharingPeopleRow {
 		graphics.drawString(font, font.plainSubstrByWidth(username, textWidth), x + 42, textY, UiTheme.TEXT, false);
 		if (!hasRole) return;
 		int roleX = x + 42;
-		int roleColor = owner ? (ownerPaid ? 0xFFFFC857 : 0xFF9AA3B2) : UiTheme.TEXT_MUTED;
+		int roleColor = roleColor(connected, paid, owner);
 		ResourceLocation permissionIcon = permissionIcon(role);
 		if (permissionIcon != null) {
 			int sourceSize = permissionIconSize(role);
@@ -82,7 +82,12 @@ final class SharingPeopleRow {
 			String status = " · " + inlineStatus;
 			int available = Math.max(0, x + width - reservedControlsWidth - 8 - statusX);
 			graphics.drawString(font, font.plainSubstrByWidth(status, available), statusX, roleY,
-				ownerPaid ? 0xFFFFC857 : 0xFF9AA3B2, false);
+				paid ? 0xFFFFC857 : 0xFF9AA3B2, false);
 		}
+	}
+
+	static int roleColor(Boolean connected, boolean paid, boolean owner) {
+		if (connected != null) return paid ? 0xFFFFC857 : 0xFF9AA3B2;
+		return owner ? (paid ? 0xFFFFC857 : 0xFF9AA3B2) : UiTheme.TEXT_MUTED;
 	}
 }

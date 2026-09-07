@@ -19,10 +19,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 public final class WaypointSharingService {
-	private static final long PRESENCE_INTERVAL_MS = 10_000L;
-	private static final long PRESENCE_REUSE_MS = 12_000L;
+	private static final long PRESENCE_INTERVAL_MS = 30_000L;
+	private static final long PRESENCE_REUSE_MS = 32_000L;
 	private static final long PLAYER_CACHE_MS = 3_000L;
-	private static final long SYNC_INTERVAL_MS = 4_000L;
+	private static final long SYNC_INTERVAL_MS = 30_000L;
 	private static final WaypointSharingService INSTANCE = new WaypointSharingService();
 	private final SharingAuthService auth = SharingAuthService.get();
 	private final SharingApiClient api = new SharingApiClient();
@@ -50,7 +50,6 @@ public final class WaypointSharingService {
 	private volatile List<Player> cachedPlayers = List.of();
 	private volatile String cachedPlayersContextKey = "";
 	private volatile long cachedPlayersAt;
-	private boolean freeFoldersDisbanded;
 
 	private WaypointSharingService() {
 	}
@@ -75,12 +74,16 @@ public final class WaypointSharingService {
 		nextPresenceAt = 0L;
 		nextSyncAt = 0L;
 		clearPlayerDiscoveryCache();
-		freeFoldersDisbanded = false;
 		PartySyncService.get().onWorldJoin();
 		auth.ensureValidated(() -> tick(client));
 	}
 
 	public void onWorldDisconnect() {
+		String token = auth.sessionToken();
+		SharingWorldContext disconnectContext = lastContext;
+		if (!token.isBlank() && disconnectContext != null && disconnectContext.valid()) {
+			api.disconnectPresence(token, disconnectContext).exceptionally(error -> null);
+		}
 		lifecycleGeneration++;
 		folderRefreshAfterUpload = false;
 		folderPolicies.clear();
@@ -125,12 +128,13 @@ public final class WaypointSharingService {
 		}
 
 		selectSharingAccount(token);
-		if (!account.paid() && !freeFoldersDisbanded) {
-			freeFoldersDisbanded = true;
-			localizeOwnedFolders();
-			api.disbandOwned(token).exceptionally(error -> null);
+		state.selectAccount(account.minecraftUsername());
+		long now = System.currentTimeMillis();
+		if (now >= nextPresenceAt) {
+			nextPresenceAt = now + PRESENCE_INTERVAL_MS;
+			ensurePresence(token, context, now);
 		}
-		if (account.paid()) freeFoldersDisbanded = false;
+		if (!context.presenceKey().equals(presenceContextKey) || now - presenceConfirmedAt > PRESENCE_REUSE_MS) return;
 		live.tick(token);
 		int refresh = live.takeRefresh();
 		requestedRefresh |= refresh & ~SharingLiveConnection.PARTY;
@@ -138,14 +142,9 @@ public final class WaypointSharingService {
 			PartySyncService.get().requestSync(refresh == SharingLiveConnection.ALL);
 		}
 		PartySyncService.get().tick(client, context, token, live.connected());
-		long now = System.currentTimeMillis();
-		if (now >= nextPresenceAt) {
-			nextPresenceAt = now + PRESENCE_INTERVAL_MS;
-			ensurePresence(token, context, now);
-		}
-		if (!SharedFolderModeService.changing() && !syncPending && now < nextSyncAt
+		if (!syncPending && now < nextSyncAt
 			&& requestedRefresh == 0 && uploads.ready(now)) uploadLocalFolders(token, context);
-		if (!SharedFolderModeService.changing() && !syncPending
+		if (!syncPending
 			&& (now >= nextSyncAt || (requestedRefresh & ~SharingLiveConnection.PARTY) != 0)) {
 			syncPending = true;
 			int scope = requestedRefresh;
@@ -321,15 +320,23 @@ public final class WaypointSharingService {
 		SharingEditAttribution.annotateLocalChanges(payload, SharingEditAttribution.localUsername());
 		String folderName = folder.getName() == null || folder.getName().isBlank() ? "Shared Folder" : folder.getName();
 		Waypoint sharedFolder = folder;
+		long generation = lifecycleGeneration;
 		api.createFolder(token, context, folderName, members, payload).whenComplete((remote, error) -> {
-			if (error == null) {
-				state.put(new SharingStateStore.FolderState(remote.folderId(), sharedFolder.getId(), remote.serverKey(), remote.worldKey(),
-					remote.dimensionKey(), remote.revision(), WaypointSharingCodec.hash(payload), true));
-				nextSyncAt = 0L;
-			}
-			complete(client, callback, error == null
-				? Result.success(folderName + " is now shared.")
-				: Result.failure(message(error) + (createdWrapper ? " The new folder was kept locally." : "")));
+			client.execute(() -> {
+				SharingWorldContext current = context(client);
+				boolean currentLifecycle = generation == lifecycleGeneration && token.equals(auth.sessionToken())
+					&& current != null && context.instanceKey().equals(current.instanceKey())
+					&& manager == WaypointsClient.waypointManager && manager.getById(sharedFolder.getId()) == sharedFolder;
+				if (error == null && currentLifecycle) {
+					state.put(new SharingStateStore.FolderState(remote.folderId(), sharedFolder.getId(), remote.serverKey(), remote.worldKey(),
+						remote.dimensionKey(), remote.revision(), WaypointSharingCodec.hash(payload), true));
+					nextSyncAt = 0L;
+				}
+				if (callback != null) callback.accept(error == null && currentLifecycle
+					? Result.success(folderName + " is now shared.")
+					: Result.failure(error != null ? message(error) + (createdWrapper ? " The new folder was kept locally." : "")
+						: "The world or Minecraft account changed while sharing started. The folder was kept locally."));
+			});
 		});
 	}
 
@@ -422,46 +429,6 @@ public final class WaypointSharingService {
 			if (client != null) client.execute(finish);
 			else finish.run();
 		});
-	}
-
-	void convertFromParty(Waypoint folder, PartySyncService.Info party, Consumer<Result<String>> callback) {
-		Minecraft client = Minecraft.getInstance();
-		SharingWorldContext context = context(client);
-		String token = auth.sessionToken();
-		if (folder == null || party == null || !party.present() || !party.owned() || context == null || token.isBlank()) {
-			complete(client, callback, Result.failure("Sharing mode changed before conversion could start."));
-			return;
-		}
-		WaypointManager manager = WaypointsClient.waypointManager;
-		JsonObject payload = WaypointSharingCodec.snapshotFolder(manager, folder.getId(),
-			WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE);
-		SharingEditAttribution.annotateLocalChanges(payload, SharingEditAttribution.localUsername());
-		String folderName = folder.getName() == null || folder.getName().isBlank() ? "Shared Folder" : folder.getName();
-		api.convertPartyToFolder(token, context, party.partyId(), folderName, payload).whenComplete((remote, error) ->
-			client.execute(() -> {
-				if (error == null) {
-					state.put(new SharingStateStore.FolderState(remote.folderId(), folder.getId(), remote.serverKey(),
-						remote.worldKey(), remote.dimensionKey(), remote.revision(), WaypointSharingCodec.hash(payload), true));
-					folderPeople.put(remote.folderId(), new FolderPeople(remote.owner(), List.copyOf(remote.members()), true,
-						true, remote.memberPermissions()));
-					folderPolicies.put(remote.folderId(), WaypointSharingCodec.appearancePolicy(remote.folder()));
-					permissions.update(remote.folderId(), true);
-					PartySyncService.get().forgetConvertedParty();
-					nextSyncAt = 0L;
-				}
-				complete(client, callback, error == null ? Result.success("Folder sharing is now world-specific.")
-					: Result.failure(message(error)));
-			}));
-	}
-
-	void forgetConvertedFolder(SharedFolderInfo folder) {
-		if (folder == null) return;
-		state.remove(folder.remoteId());
-		permissions.remove(folder.remoteId());
-		folderPeople.remove(folder.remoteId());
-		folderPolicies.remove(folder.remoteId());
-		folderUpdatesPending.remove(folder.remoteId());
-		nextSyncAt = 0L;
 	}
 
 	public void leaveFolder(SharedFolderInfo folder, Consumer<Result<String>> callback) {
@@ -651,7 +618,6 @@ public final class WaypointSharingService {
 			scope &= ~SharingLiveConnection.FOLDERS;
 		}
 		long generation = lifecycleGeneration;
-		long modeGeneration = SharedFolderModeService.generation();
 		String requestedContextKey = invitationContextKey(context);
 		CompletableFuture<?> inbox = (scope & SharingLiveConnection.INBOX) != 0
 			? api.invitations(token, context).whenComplete((pending, inboxError) -> {
@@ -667,8 +633,7 @@ public final class WaypointSharingService {
 		CompletableFuture<?> foldersRequest = (scope & SharingLiveConnection.FOLDERS) != 0
 			? api.folders(token, context).whenComplete((folders, folderError) -> {
 			if (folderError == null) client.execute(() -> {
-				if (generation == lifecycleGeneration && token.equals(auth.sessionToken())
-					&& modeGeneration == SharedFolderModeService.generation()) reconcileFolders(token, context, folders);
+				if (generation == lifecycleGeneration && token.equals(auth.sessionToken())) reconcileFolders(token, context, folders);
 			});
 		}) : CompletableFuture.completedFuture(null);
 		CompletableFuture.allOf(inbox, foldersRequest).whenComplete((ignored, error) -> client.execute(() -> {
@@ -685,7 +650,10 @@ public final class WaypointSharingService {
 	}
 
 	private void selectSharingContext(SharingWorldContext context) {
-		if (context.equals(lastContext)) return;
+		if (context.sameLocation(lastContext)) {
+			lastContext = context;
+			return;
+		}
 		boolean partyNetworkChanged = lastContext != null && !context.sameServerNetwork(lastContext);
 		if (!context.sameLocation(lastContext)) {
 			lifecycleGeneration++;
@@ -707,7 +675,6 @@ public final class WaypointSharingService {
 	private void selectSharingAccount(String token) {
 		if (token.equals(lastSessionToken)) return;
 		lastSessionToken = token;
-		freeFoldersDisbanded = false;
 		lifecycleGeneration++;
 		syncPending = false;
 		folderUpdatesPending.clear();
@@ -739,6 +706,7 @@ public final class WaypointSharingService {
 	private void reconcileFolders(String token, SharingWorldContext context, List<SharingApiClient.SharedFolder> remoteFolders) {
 		Set<String> remoteIds = new HashSet<>();
 		for (SharingApiClient.SharedFolder remote : remoteFolders) {
+			state.claimLegacy(remote.folderId());
 			SharingPlayerIdentities.remember(remote.owner(), remote.ownerUuid(), remote.memberUuids());
 			remoteIds.add(remote.folderId());
 			folderPeople.put(remote.folderId(), new FolderPeople(remote.owner(), List.copyOf(remote.members()), remote.owned(),
@@ -867,13 +835,12 @@ public final class WaypointSharingService {
 		SharingEditAttribution.annotateLocalChanges(snapshot, SharingEditAttribution.localUsername());
 		String hash = WaypointSharingCodec.hash(snapshot);
 		long generation = lifecycleGeneration;
-		long modeGeneration = SharedFolderModeService.generation();
 		String name = folderName(local.localFolderId());
 		// Compare-and-swap against the revision this local tree was actually based on.
 		api.updateFolder(token, local.remoteId(), local.revision(), name, snapshot).whenComplete((revision, error) -> Minecraft.getInstance().execute(() -> {
 			if (generation != lifecycleGeneration || !token.equals(auth.sessionToken())) return;
 			folderUpdatesPending.remove(local.remoteId());
-			if (error == null && modeGeneration == SharedFolderModeService.generation()) {
+			if (error == null) {
 				state.put(local.withSnapshot(local.localFolderId(), revision, hash, local.owned()));
 			}
 			if (error != null || (folderRefreshAfterUpload && folderUpdatesPending.isEmpty())) {
@@ -886,11 +853,6 @@ public final class WaypointSharingService {
 	private String folderName(String localFolderId) {
 		Waypoint folder = WaypointsClient.waypointManager.getById(localFolderId);
 		return folder != null && folder.getName() != null && !folder.getName().isBlank() ? folder.getName() : "Shared Folder";
-	}
-
-	private void localizeOwnedFolders() {
-		List<String> owned = state.all().stream().filter(SharingStateStore.FolderState::owned).map(SharingStateStore.FolderState::remoteId).toList();
-		state.removeAll(owned);
 	}
 
 	private static SharingWorldContext context(Minecraft client) {

@@ -227,7 +227,8 @@ public class WaypointListScreen extends WaypointListScreenState {
 
 	void applyMultiAction(MultiAction action, List<Waypoint> selection) {
 		Waypoint result = WaypointMultiActionService.applyAction(
-			action, selection, WaypointsClient.waypointManager, WaypointsClient.getConfig(), this::applyDefaultLabelPreset
+			action, selection, WaypointsClient.waypointManager, WaypointsClient.getConfig(),
+			this::applyDefaultLabelPreset, this::showStatusToast
 		);
 		if (result == null) {
 			return;
@@ -242,7 +243,8 @@ public class WaypointListScreen extends WaypointListScreenState {
 		if (selection == null || selection.size() < 2) {
 			return;
 		}
-		Waypoint result = WaypointsClient.waypointManager.combineClumps(selection);
+		Waypoint result = WaypointMultiActionService.combineClumps(
+			selection, WaypointsClient.waypointManager, this::showStatusToast);
 		if (result == null) {
 			return;
 		}
@@ -345,7 +347,8 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void toggleLockSelection(List<Waypoint> selection) {
-		WaypointListLockActions.toggle(selection, WaypointsClient.waypointManager, this::pushUndoState, this::rebuildList, this::updateActionButtons);
+		WaypointListLockActions.toggle(selection, WaypointsClient.waypointManager, this::showStatusToast,
+			this::pushUndoState, this::rebuildList, this::updateActionButtons);
 	}
 
 	void removeFromGroup(String groupId, List<Waypoint> selection) {
@@ -353,6 +356,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 			groupId,
 			selection,
 			WaypointsClient.waypointManager,
+			this::showStatusToast,
 			this::pushUndoState,
 			this::applySearchFilter,
 			this::clearMultiSelection,
@@ -400,6 +404,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 			WaypointsClient.waypointManager,
 			name,
 			parentFolderId,
+			this::showStatusToast,
 			this::pushUndoState,
 			this::applySearchFilter,
 			this::rebuildList,
@@ -448,7 +453,8 @@ public class WaypointListScreen extends WaypointListScreenState {
 		if (layoutRowTops == null) {
 			return null;
 		}
-		return WaypointListHitGeometry.entryAt(mouseY, listEntries, layoutRowTops, layoutRowReveal, listTop, listHeight, listRowHeight);
+		return WaypointListHitGeometry.entryAt(mouseY, listEntries, layoutRowTops, layoutRowClipTops,
+			layoutRowClipBottoms, layoutRowReveal, listTop, listHeight, listRowHeight);
 	}
 
 	ResolvedDropTarget computeDropTarget(double mouseX, double mouseY, boolean multiDragging) {
@@ -480,10 +486,9 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	boolean isDragStartAllowed(ListEntry entry, double mouseX) {
-		if (entry == null) {
-			return false;
-		}
-		return WaypointListRules.isDragStartAllowed(mouseX, listLeft, listWidth);
+		return entry != null
+			&& !WaypointListDragRules.isFixedDeathsFolder(entry, this::isDeathsFolderId)
+			&& WaypointListRules.isDragStartAllowed(mouseX, listLeft, listWidth);
 	}
 
 	double clampListScroll(double value, int contentHeight) {
@@ -626,6 +631,10 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	Component lockedEditTooltip() {
+		if (!com.wwaypoints.client.sharing.PartyPersonalFolderService.canEditCurrentFolderMetadata(
+			WaypointsClient.waypointManager, selected)) {
+			return Component.literal(com.wwaypoints.client.sharing.PartyPersonalFolderService.READ_ONLY_MESSAGE);
+		}
 		var shared = com.wwaypoints.client.sharing.WaypointSharingService.get().containingSharedFolderFor(selected);
 		if (shared != null && !com.wwaypoints.client.sharing.WaypointSharingService.get().canEditFolder(shared)) {
 			return Component.literal("Viewer access is read-only.");
@@ -668,6 +677,11 @@ public class WaypointListScreen extends WaypointListScreenState {
 	void markDirty() {
 		dirty = true;
 		lastDirtyAtMs = System.currentTimeMillis();
+		java.util.List<Waypoint> edited = isBulkEditActive() ? currentBulkEditSelection()
+			: selected != null ? java.util.List.of(selected) : java.util.List.of();
+		partyPersonalFolderColorDirty |= com.wwaypoints.client.sharing.PartyPersonalFolderService.rememberEditedColor(
+			WaypointsClient.waypointManager, WaypointsClient.getConfig(), edited
+		);
 		com.wwaypoints.client.sharing.WaypointSharingService.get().onLocalWaypointsChanged();
 	}
 
@@ -705,6 +719,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void closeScreen() {
+		WaypointListTickController.flushPendingConfig(this);
 		if (mapEditorOnly) {
 			WaypointListDeleteActions.flushPendingDeleteAnimation(this);
 			if (client() != null) {
@@ -724,7 +739,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 			return;
 		}
 		List<Waypoint> shareSelection = multiSelectedIds.size() > 1
-			? WaypointMultiActionService.selectedWaypoints(multiSelectedIds, WaypointsClient.waypointManager)
+			? WaypointMultiActionService.selectedWaypoints(multiSelectedIds, WaypointsClient.waypointManager, listEntries)
 			: List.of(selected);
 		if (shareSelection.size() == 1 && WaypointSharedFolderEditor.openPeople(this, selected)) return;
 		boolean managingSharedFolder = shareSelection.size() == 1
@@ -915,6 +930,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 			hidden,
 			foldedGroupIds,
 			foldedFolderIds,
+			this::showStatusToast,
 			this::pushUndoState,
 			this::persistFoldedGroupsForCurrentContext,
 			this::persistFoldedFoldersForCurrentContext,

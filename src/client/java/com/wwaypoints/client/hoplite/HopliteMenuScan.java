@@ -7,7 +7,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-//? if <26.2
+//? if <26.1
 import net.minecraft.world.inventory.ClickType;
 //? if >=1.20.5
 import net.minecraft.core.component.DataComponents;
@@ -150,7 +150,7 @@ final class HopliteMenuScan {
 		Item next = items.stream().filter(item -> item.name.equals("Next Page")).findFirst().orElse(null);
 		boolean reachedOfflineFriends = friends && items.stream().anyMatch(HopliteMenuScan::isOfflineFriend);
 		if (friends && !reachedOfflineFriends && next != null && pages.size() < 30 && mc.gameMode != null) {
-			//? if >=26.2 {
+			//? if >=26.1 {
 			/*mc.gameMode.handleContainerInput(menu.containerId, next.slot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, mc.player);
 			*///?} else {
 			mc.gameMode.handleInventoryMouseClick(menu.containerId, next.slot, 0, ClickType.PICKUP, mc.player);

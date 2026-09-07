@@ -15,7 +15,7 @@ final class HopliteChatListScan {
 
 	static boolean startFriends(Runnable callback) {
 		if (parser != null && parser.kind() == HopliteChatListParser.Kind.PARTY) {
-			finish();
+			finish(false, false);
 			resumePartyAfterFriends = true;
 		}
 		return start(HopliteChatListParser.Kind.FRIENDS, callback);
@@ -41,7 +41,7 @@ final class HopliteChatListScan {
 		String text = HoplitePartyState.normalize(raw);
 		if (current.kind() == HopliteChatListParser.Kind.PARTY && text.equals("You are not in a party!")) {
 			HoplitePartyIntegration.roster(List.of());
-			finish();
+			finish(true, true);
 			return true;
 		}
 		if (!current.accept(text)) return false;
@@ -52,7 +52,11 @@ final class HopliteChatListScan {
 			} else {
 				HoplitePartyIntegration.roster(current.partyMembers());
 			}
-			finish();
+			finish(true, true);
+			return true;
+		}
+		if (!current.hasNextPage()) {
+			finish(false, true);
 			return true;
 		}
 		current.nextPage();
@@ -62,10 +66,11 @@ final class HopliteChatListScan {
 	}
 
 	static void tick(Minecraft mc) {
-		if (parser != null && (!HoplitePartyIntegration.active() || System.currentTimeMillis() >= deadline)) finish();
+		if (parser != null && !HoplitePartyIntegration.active()) finish(false, false);
+		else if (parser != null && System.currentTimeMillis() >= deadline) finish(false, true);
 	}
 
-	static void cancel() { finish(); }
+	static void cancel() { finish(false, false); }
 
 	private static void sendCurrentPage(Minecraft mc) {
 		if (parser == null || mc.getConnection() == null) return;
@@ -73,14 +78,16 @@ final class HopliteChatListScan {
 		mc.getConnection().sendCommand(command + parser.requestedPage());
 	}
 
-	private static void finish() {
+	private static void finish(boolean successful, boolean notifyParty) {
 		if (parser == null) return;
+		boolean party = parser.kind() == HopliteChatListParser.Kind.PARTY;
 		boolean restartParty = resumePartyAfterFriends && parser.kind() == HopliteChatListParser.Kind.FRIENDS;
 		Runnable callback = done;
 		parser = null;
 		done = null;
 		if (restartParty) resumePartyAfterFriends = false;
 		if (callback != null) Minecraft.getInstance().execute(callback);
+		if (party && notifyParty) HoplitePartyIntegration.partyScanFinished(successful);
 		if (restartParty) startParty();
 	}
 }

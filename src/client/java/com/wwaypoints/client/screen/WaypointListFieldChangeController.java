@@ -30,7 +30,9 @@ final class WaypointListFieldChangeController {
 
 	private static void applyBulkNameFieldChange(WaypointListScreen screen, String value, List<Waypoint> bulkSelection) {
 		String nextName = value != null ? value.trim() : "";
-		if (screen.isCurrentEditLocked()) {
+		if (screen.isCurrentEditLocked() || bulkSelection.stream().anyMatch(waypoint ->
+			com.wwaypoints.client.sharing.PartyPersonalFolderService.isCurrentPartyPersonalFolder(
+				WaypointsClient.waypointManager, waypoint))) {
 			WaypointListDetailsStateController.syncBulkNameField(screen);
 			screen.updateActionButtons();
 			return;
@@ -66,7 +68,9 @@ final class WaypointListFieldChangeController {
 	private static void applySelectedNameFieldChange(WaypointListScreen screen, String value) {
 		String nextName = value != null ? value.trim() : "";
 		String priorName = screen.selected.getName() != null ? screen.selected.getName() : "";
-		if (screen.isSelectedLockedIncludingContainers()) {
+		if (screen.isSelectedLockedIncludingContainers()
+			|| com.wwaypoints.client.sharing.PartyPersonalFolderService.isCurrentPartyPersonalFolder(
+				WaypointsClient.waypointManager, screen.selected)) {
 			if (screen.nameField != null && !java.util.Objects.equals(value, priorName)) {
 				screen.suppressFieldUpdates = true;
 				screen.nameField.setValue(priorName);
@@ -90,6 +94,7 @@ final class WaypointListFieldChangeController {
 		if (WaypointListSearchListModel.shouldRefreshAfterNameEdit(screen.currentSortOrder(), screen.searchBox != null ? screen.searchBox.getValue() : null)) {
 			screen.applySearchFilter();
 			screen.rebuildList();
+			WaypointListSelectionController.reconcileVisibleSelection(screen);
 		}
 	}
 

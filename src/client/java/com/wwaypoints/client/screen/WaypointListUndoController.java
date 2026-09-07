@@ -2,6 +2,7 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointDataRevision;
 
 final class WaypointListUndoController {
 	private WaypointListUndoController() {
@@ -30,6 +31,10 @@ final class WaypointListUndoController {
 		if (screen.undoStack.isEmpty()) {
 			return;
 		}
+		if (!hasCurrentExternalRevision(screen.undoStack.peek())) {
+			discardStaleHistory(screen);
+			return;
+		}
 		UndoState state = WaypointUndoStackModel.undoTarget(screen.undoStack, screen.redoStack, captureUndoState(screen));
 		if (state == null) {
 			return;
@@ -42,12 +47,27 @@ final class WaypointListUndoController {
 		if (screen.redoStack.isEmpty()) {
 			return;
 		}
+		if (!hasCurrentExternalRevision(screen.redoStack.peek())) {
+			discardStaleHistory(screen);
+			return;
+		}
 		UndoState state = WaypointUndoStackModel.redoTarget(screen.undoStack, screen.redoStack, captureUndoState(screen), WaypointListScreen.UNDO_LIMIT);
 		if (state == null) {
 			return;
 		}
 		restoreUndoState(screen, state);
 		screen.editUndoCaptured = false;
+	}
+
+	static boolean hasCurrentExternalRevision(UndoState state) {
+		return state != null && state.externalRevision == WaypointDataRevision.externalRevision();
+	}
+
+	private static void discardStaleHistory(WaypointListScreen screen) {
+		screen.undoStack.clear();
+		screen.redoStack.clear();
+		WaypointUndoHistoryStore.persistCurrent(screen.undoStack, screen.redoStack);
+		screen.showStatusToast("Undo history cleared because shared waypoints changed.");
 	}
 
 	static UndoState captureUndoState(WaypointListScreen screen) {
@@ -99,6 +119,7 @@ final class WaypointListUndoController {
 		} else {
 			screen.enterCreateMode(true);
 		}
+		WaypointListSelectionController.reconcileVisibleSelection(screen);
 		screen.updateActionButtons();
 		screen.requestRefresh();
 	}

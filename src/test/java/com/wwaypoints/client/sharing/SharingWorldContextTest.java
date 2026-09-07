@@ -8,15 +8,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SharingWorldContextTest {
 	@Test
-	void presenceCacheCannotReuseDifferentLobbyDimensionOrPlayerVisibility() {
+	void presenceCacheTracksLocationButCoalescesPlayerVisibilityChurn() {
 		SharingWorldContext original = new SharingWorldContext("server", "world", "overworld", "instance", List.of("Host"));
 		for (SharingWorldContext changed : List.of(
 			new SharingWorldContext("server", "world-2", "overworld", "instance", List.of("Host")),
 			new SharingWorldContext("server", "world", "nether", "instance", List.of("Host")),
-			new SharingWorldContext("server", "world", "overworld", "instance-2", List.of("Host")),
-			new SharingWorldContext("server", "world", "overworld", "instance", List.of("Host", "Guest")))) {
+			new SharingWorldContext("server", "world", "overworld", "instance-2", List.of("Host")))) {
 			assertNotEquals(original.presenceKey(), changed.presenceKey());
 		}
+		assertEquals(original.presenceKey(),
+			new SharingWorldContext("server", "world", "overworld", "instance", List.of("Host", "Guest")).presenceKey());
 		assertTrue(original.sameLocation(new SharingWorldContext("server", "world", "overworld", "instance", List.of("Guest"))));
 		assertFalse(original.sameLocation(new SharingWorldContext("server", "world", "nether", "instance", List.of("Host"))));
 		assertFalse(original.sameLocation(null));

@@ -229,7 +229,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	}
 
 	private boolean canSubmitInlineInvite() {
-		return !loading && displayedParty != null && canInvite(auth.snapshot()) && displayedParty.active()
+		return !loading && displayedParty != null && canInvite(auth.snapshot())
 			&& inviteUsernameValue.trim().matches("[A-Za-z0-9_]{3,16}");
 	}
 
@@ -243,7 +243,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	}
 
 	private void inviteUsername(String username) {
-		if (loading || displayedParty == null || !canInvite(auth.snapshot()) || !displayedParty.active()
+		if (loading || displayedParty == null || !canInvite(auth.snapshot())
 			|| username == null || !username.trim().matches("[A-Za-z0-9_]{3,16}")) return;
 		String target = username.trim();
 		loading = true;
@@ -678,6 +678,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		return switch (current.status()) {
 			case "host_offline" -> "Host offline. The party expires in "
 				+ Math.max(0L, (current.graceSeconds() + 59L) / 60L) + " minutes.";
+			case "access_paused" -> "Cloud sync is paused until a party member has an active Patreon plan.";
 			default -> "The party is active, but its waypoints stay hidden until you join its network.";
 		};
 	}

@@ -41,7 +41,7 @@ final class SettingsHoplitePage {
 					WaypointsClient.saveConfig();
 				}, () -> cfg.hopliteEnabled);
 			SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, "Add New Waypoints to Party",
-				"Automatically puts new waypoints created from the menu or keybinds in the active Party Folder.",
+				"Puts new waypoints from the menu or keybinds in your username folder inside the active Party Folder.",
 				() -> cfg.hopliteNewWaypointsToParty, v -> {
 					cfg.hopliteNewWaypointsToParty = v;
 					WaypointsClient.saveConfig();

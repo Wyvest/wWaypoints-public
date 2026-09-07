@@ -82,4 +82,16 @@ class HopliteChatListParserTest {
 		assertTrue(parser.partyMembers().stream()
 			.anyMatch(member -> member.username().equals("wSmoothie") && member.leader()));
 	}
+
+	@Test
+	void partyScanRejectsAnIncompleteFinalPage() {
+		var parser = new HopliteChatListParser(HopliteChatListParser.Kind.PARTY);
+		parser.accept("Party Members (2/3 Online)");
+		parser.accept("MemberOne (Leader) (Online)");
+		parser.accept("wSmoothie (Online)");
+		parser.accept("Page (1/1)");
+
+		assertFalse(parser.complete());
+		assertFalse(parser.hasNextPage());
+	}
 }

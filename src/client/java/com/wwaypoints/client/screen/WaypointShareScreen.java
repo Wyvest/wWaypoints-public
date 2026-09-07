@@ -629,7 +629,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			return;
 		}
 		String description = switch (mode) {
-			case HOME -> "Send once, synchronize a durable folder, or start an ephemeral party.";
+			case HOME -> "Send once, synchronize a durable folder, or manage your Hoplite Party Folder.";
 			case ONE_TIME -> "Send " + (selection.size() == 1 ? "this item" : selection.size() + " items")
 				+ " to players in this world. Enter a username or choose below.";
 			case CREATE_FOLDER -> "Start permanent sharing for this server. Invite players now or later.";

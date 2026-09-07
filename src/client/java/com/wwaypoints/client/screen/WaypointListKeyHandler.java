@@ -81,7 +81,7 @@ final class WaypointListKeyHandler {
 		}
 		if (event != null && event.key() == GLFW.GLFW_KEY_DELETE) {
 			List<Waypoint> sel = !screen.multiSelectedIds.isEmpty()
-				? WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager)
+				? WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager, screen.listEntries)
 				: (screen.selected != null ? List.of(screen.selected) : List.of());
 			screen.deleteSelection(sel);
 			return true;

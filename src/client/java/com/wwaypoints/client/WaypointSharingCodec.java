@@ -178,6 +178,7 @@ public final class WaypointSharingCodec {
 		}
 		merge(manager, loaded, removed, appearancePolicy(payload));
 		manager.removeWaypointFromFolder(incomingFolderId);
+		WaypointDataRevision.markExternalChange();
 		return incomingFolderId;
 	}
 
@@ -193,6 +194,7 @@ public final class WaypointSharingCodec {
 		merge(manager, new WaypointStorage.LoadResult(
 			List.of(), Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), List.of()
 		), removed, AppearancePolicy.SHARE_APPEARANCE);
+		WaypointDataRevision.markExternalChange();
 	}
 
 	public static String hash(JsonObject payload) {

@@ -15,6 +15,7 @@ final class WaypointListContainerActions {
 		String groupId,
 		List<Waypoint> selection,
 		WaypointManager manager,
+		Consumer<String> showStatusToast,
 		Runnable pushUndoState,
 		Runnable applySearchFilter,
 		Runnable clearMultiSelection,
@@ -22,6 +23,11 @@ final class WaypointListContainerActions {
 		Runnable updateActionButtons
 	) {
 		if (groupId == null || selection.isEmpty()) {
+			return;
+		}
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(manager, selection, true);
+		if (!permission.allowed()) {
+			showStatusToast.accept(permission.reason());
 			return;
 		}
 		pushUndoState.run();
@@ -48,6 +54,11 @@ final class WaypointListContainerActions {
 		}
 		if (isDeathsFolderId.test(folderId)) {
 			showStatusToast.accept("The Deaths folder is separate.");
+			return;
+		}
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(manager, selection, true);
+		if (!permission.allowed()) {
+			showStatusToast.accept(permission.reason());
 			return;
 		}
 		pushUndoState.run();

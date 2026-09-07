@@ -15,7 +15,17 @@ class SharedFolderVisualsTest {
 		Waypoint folder = new Waypoint("folder", BlockPos.ZERO, "Shared Folder", 0xFFC043, "minecraft:barrel", false, Waypoint.Type.FOLDER);
 		SharedFolderDraftService.mark(folder);
 
-		assertEquals("Edit Shared Folder", WaypointListModeHeaderRenderer.state(1, null, folder).title());
+		assertEquals("Edit Shared Folder", WaypointListModeHeaderRenderer.state(1, null, folder, false).title());
+		assertEquals("Changes save automatically", WaypointListModeHeaderRenderer.state(1, null, folder, false).helperText());
+	}
+
+	@Test
+	void partyFolderUsesPartySpecificEditorHeader() {
+		Waypoint folder = new Waypoint("party-folder", BlockPos.ZERO, "Party Folder", 0xFFC043, "minecraft:barrel", false, Waypoint.Type.FOLDER);
+		var state = WaypointListModeHeaderRenderer.state(1, null, folder, true);
+
+		assertEquals("Edit Party Folder", state.title());
+		assertEquals("Requires at least one user with an active Patreon subscription", state.helperText());
 	}
 
 	@Test

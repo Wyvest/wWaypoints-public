@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Session cache of backend-verified Minecraft UUIDs used by sharing UI skins. */
+/** Session cache of known Minecraft UUIDs used by sharing UI skins. */
 public final class SharingPlayerIdentities {
 	private static final Map<String, String> UUIDS = new ConcurrentHashMap<>();
 

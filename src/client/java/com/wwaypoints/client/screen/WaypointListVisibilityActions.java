@@ -4,6 +4,7 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 final class WaypointListVisibilityActions {
 	private WaypointListVisibilityActions() {
@@ -21,6 +22,7 @@ final class WaypointListVisibilityActions {
 		boolean hidden,
 		Set<String> foldedGroupIds,
 		Set<String> foldedFolderIds,
+		Consumer<String> showStatusToast,
 		Runnable pushUndoState,
 		Runnable persistFoldedGroupsForCurrentContext,
 		Runnable persistFoldedFoldersForCurrentContext,
@@ -29,6 +31,12 @@ final class WaypointListVisibilityActions {
 		Runnable requestRefresh
 	) {
 		if (selection == null || selection.isEmpty()) {
+			return;
+		}
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
+			WaypointsClient.waypointManager, selection, true);
+		if (!permission.allowed()) {
+			showStatusToast.accept(permission.reason());
 			return;
 		}
 		boolean changed = false;

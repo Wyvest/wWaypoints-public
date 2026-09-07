@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class WaypointListDropFeedbackModelTest {
 	@Test
@@ -28,6 +29,23 @@ class WaypointListDropFeedbackModelTest {
 			List.of("hoplite"),
 			WaypointListDropFeedbackModel.rejectedIds(resolved, dragState, false, List.of(), dragged)
 		);
+	}
+
+	@Test
+	void greenContainerDropUsesTheContainerHeaderAsItsActionTarget() {
+		ListEntry childUnderMouse = entry(waypoint("child", Waypoint.Type.NORMAL));
+		ListEntry folder = folderHeader(waypoint("folder", Waypoint.Type.FOLDER));
+		DragIntentState rowState = new DragIntentState(
+			DragIntent.REORDER, new DropTarget(childUnderMouse, false), false, null, 20
+		);
+		DragIntentState containerState = new DragIntentState(
+			DragIntent.DROP_INTO, new DropTarget(folder, false), true, null, 10
+		);
+
+		DragIntentState effective = WaypointListDropController.effectiveDropState(rowState, containerState, true);
+
+		assertSame(folder, effective.target.entry);
+		assertEquals(10, effective.rowY);
 	}
 
 	private static ListEntry entry(Waypoint waypoint) {

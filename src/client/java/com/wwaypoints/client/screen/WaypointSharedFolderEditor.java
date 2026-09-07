@@ -16,10 +16,8 @@ import java.util.List;
 /** Owns shared-folder settings and inline membership management in list and map editors. */
 final class WaypointSharedFolderEditor {
 	private final WaypointListScreen screen;
-	private final UiDropdown<Mode> sharingMode;
 	private final FolderMemberControls memberControls;
 	private List<FolderPeoplePreview.Row> people = List.of();
-	private boolean changingMode;
 	private int advancedTop;
 	private int advancedBottom;
 	private int invitationsTop;
@@ -28,17 +26,6 @@ final class WaypointSharedFolderEditor {
 	WaypointSharedFolderEditor(WaypointListScreen screen, int rowHeight) {
 		this.screen = screen;
 		memberControls = new FolderMemberControls(screen);
-		sharingMode = new UiDropdown<>(0, 0, 100, rowHeight, List.of(Mode.NORMAL, Mode.PARTY), Mode.NORMAL,
-			WaypointSharedFolderEditor::modeLabel, this::chooseMode)
-			.withDescriptions(mode -> mode == Mode.PARTY
-				? "Temporary network-wide sharing. The party ends after the host is away from its network for five minutes."
-				: "Keep a saved folder in sync with invited players on this server.");
-		for (AbstractWidget widget : List.of(sharingMode)) {
-			widget.visible = false;
-			widget.active = false;
-			screen.addWaypointWidget(widget);
-			WaypointListDetailsStateController.registerDetailsScrollWidget(screen, widget, DetailsColumn.FULL);
-		}
 	}
 
 	boolean active() {
@@ -52,36 +39,36 @@ final class WaypointSharedFolderEditor {
 
 	void updateVisibility() {
 		boolean visible = active();
-		sharingMode.visible = visible;
-		sharingMode.active = false;
 		if (visible) {
 			if (screen.selected.isLocked()) {
 				screen.selected.setLocked(false);
 				com.wwaypoints.WaypointsClient.saveWaypoints();
 			}
 			Mode currentMode = SharedFolderModeService.mode(screen.selected);
-			sharingMode.setValues(List.of(currentMode));
-			sharingMode.setValue(currentMode);
 			people = FolderPeoplePreview.rows(screen.selected);
 			var shared = WaypointSharingService.get().sharedFolderFor(screen.selected);
 			boolean canInvite = currentMode == Mode.PARTY
 				? HoplitePartyIntegration.canInviteLinkedParty() : shared == null || shared.owned();
-			if (screen.shareButton != null) screen.shareButton.active = canInvite && !changingMode;
+			if (screen.shareButton != null) screen.shareButton.active = canInvite;
+			if (currentMode == Mode.PARTY && screen.folderKeybindRow != null) {
+				screen.folderKeybindRow.visible = false;
+				screen.folderKeybindRow.active = false;
+			}
 		}
 		memberControls.update(visible, screen.selected, people);
 	}
 
 	void layout() {
-		// The name and color card remains fixed; only Advanced and Members scroll.
+		// The name and color card remains fixed; the remaining sections scroll.
 		screen.hsvSquareX = screen.nameField.getX();
 		screen.hsvSquareY = screen.nameField.getY() + screen.nameField.getHeight()
 			+ Math.max(18, screen.settingsRowGap + 14);
+		boolean party = SharedFolderModeService.mode(screen.selected) == Mode.PARTY;
 		advancedTop = WaypointListDetailsStateController.folderNamePanelBottom(screen) + 10;
 		WaypointSharedFolderEditorLayout layout = WaypointSharedFolderEditorLayout.create(advancedTop,
-			screen.folderKeybindRow.getHeight(), 0, sharingMode.getHeight(),
-			Math.max(26, people.size() * memberRowHeight()), screen.settingsRowGap, screen.waypointListFont().lineHeight);
-		place(screen.folderKeybindRow, layout.keybindY());
-		place(sharingMode, layout.modeY());
+			party ? 0 : screen.folderKeybindRow.getHeight(), Math.max(26, people.size() * memberRowHeight()),
+			screen.settingsRowGap);
+		if (!party) place(screen.folderKeybindRow, layout.keybindY());
 		memberControls.layout(screen.detailsScrollLeft + 10, layout.inviteY(), Math.max(1, screen.detailsScrollWidth - 20), memberRowHeight());
 		advancedBottom = layout.advancedBottom();
 		invitationsTop = layout.invitationsTop();
@@ -89,7 +76,7 @@ final class WaypointSharedFolderEditor {
 		screen.detailsScrollContentHeight = layout.contentHeight(viewportTop());
 		screen.detailsScroll = layout.clampScroll(screen.detailsScroll, viewportTop(), screen.detailsScrollBottom);
 		screen.detailsScrollState.applyScrollPositions(screen.detailsScroll, viewportTop(), screen.detailsScrollBottom);
-		for (AbstractWidget widget : List.of(screen.folderKeybindRow, sharingMode)) {
+		for (AbstractWidget widget : List.of(screen.folderKeybindRow)) {
 			// A partially clipped row must not receive clicks through the fixed name/color card or footer.
 			widget.active &= widget.getY() >= viewportTop()
 				&& widget.getY() + widget.getHeight() <= screen.detailsScrollBottom;
@@ -112,7 +99,9 @@ final class WaypointSharedFolderEditor {
 	void renderSections(GuiGraphics graphics) {
 		if (!active()) return;
 		int scroll = (int)Math.round(screen.detailsScroll);
-		panel(graphics, advancedTop - scroll, advancedBottom - advancedTop, "Advanced");
+		if (SharedFolderModeService.mode(screen.selected) != Mode.PARTY) {
+			panel(graphics, advancedTop - scroll, advancedBottom - advancedTop, "Advanced");
+		}
 		panel(graphics, invitationsTop - scroll, invitationsBottom - invitationsTop, "Members");
 		int rowY = invitationsTop + 30 - scroll;
 		if (people.isEmpty()) graphics.drawString(screen.waypointListFont(), "No members yet. Use Invite to add players.",
@@ -128,9 +117,6 @@ final class WaypointSharedFolderEditor {
 			}
 			rowY += memberRowHeight();
 		}
-		int modeY = screen.detailsScrollState.baseYOr(sharingMode, advancedTop) - scroll;
-		graphics.drawString(screen.waypointListFont(), Component.literal("Sharing Mode"),
-			sharingMode.getX(), modeY - screen.waypointListFont().lineHeight - 4, UiTheme.TEXT_SUBTLE, false);
 	}
 
 	boolean renderProfileTooltip(GuiGraphics graphics, int mouseX, int mouseY, int tooltipX, int tooltipY) {
@@ -159,39 +145,8 @@ final class WaypointSharedFolderEditor {
 			screen.detailsScrollLeft + 10, y + 8, UiTheme.TEXT, false);
 	}
 
-	private void chooseMode(Mode target) {
-		if (target == Mode.PARTY) return;
-		Waypoint folder = screen.selected;
-		Mode current = SharedFolderModeService.mode(folder);
-		sharingMode.setValue(current);
-		if (changingMode || target == current || !SharedFolderModeService.canChange(folder)) return;
-		if (isUnstarted(folder)) {
-			changeMode(folder, target);
-			return;
-		}
-		String consequence = target == Mode.PARTY
-			? "Party contents become temporary. The party ends after five minutes away from its network."
-			: "Normal sharing saves this folder for this server.";
-		ScreenPopupHost.open(screen, new StyledConfirmPopupScreen(screen, Component.literal("Change Sharing Mode"),
-			Component.literal("Switch to " + modeLabel(target) + "? Members, pending invitations, and folder contents stay. "
-				+ consequence),
-			confirmed -> { if (confirmed) changeMode(folder, target); },
-			Component.literal("Switch Mode"), Component.literal("Cancel")));
-	}
-
-	private void changeMode(Waypoint folder, Mode target) {
-		changingMode = true;
-		screen.updateActionButtons();
-		SharedFolderModeService.change(folder, target, result -> {
-			changingMode = false;
-			screen.showStatusToast(result.successful() ? result.value() : result.error());
-			screen.requestRefresh();
-			screen.updateActionButtons();
-		});
-	}
-
 	private void openInvitations() {
-		if (!active() || changingMode) return;
+		if (!active()) return;
 		openPeople(screen, screen.selected);
 	}
 
@@ -205,12 +160,8 @@ final class WaypointSharedFolderEditor {
 		return true;
 	}
 
-	private static String modeLabel(Mode mode) {
-		return mode == Mode.PARTY ? "Party sharing" : "Normal sharing";
-	}
-
 	private static boolean isUnstarted(Waypoint folder) {
-		return SharedFolderDraftService.isDraft(folder) && SharedFolderModeService.mode(folder) != Mode.PARTY
+		return SharedFolderDraftService.isDraft(folder)
 			&& WaypointSharingService.get().sharedFolderFor(folder) == null;
 	}
 }

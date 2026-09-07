@@ -5,6 +5,7 @@ import com.wwaypoints.client.ModConfig;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +16,18 @@ class SettingsHoplitePageTest {
 		ModConfig existing = ConfigStorage.fromJson("{}");
 		assertNotNull(existing);
 		assertTrue(existing.hopliteNewWaypointsToParty);
+		assertEquals(0xB15AE9, existing.hoplitePartyPersonalFolderColor);
+	}
+
+	@Test
+	void personalPartyFolderColorRoundTripsThroughConfig() {
+		ModConfig config = new ModConfig();
+		config.hoplitePartyPersonalFolderColor = 0x123456;
+
+		ModConfig restored = ConfigStorage.fromJson(ConfigStorage.toJson(config));
+
+		assertNotNull(restored);
+		assertEquals(0x123456, restored.hoplitePartyPersonalFolderColor);
 	}
 
 	@Test

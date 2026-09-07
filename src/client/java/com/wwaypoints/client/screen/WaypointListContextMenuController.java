@@ -19,17 +19,19 @@ final class WaypointListContextMenuController {
 		if (entry == null && !hasSelection) {
 			boolean root = screen.nav() == null || screen.nav().activeType() == WaypointMenuNavigation.ScopeType.ROOT;
 			boolean folder = screen.nav() != null && screen.nav().activeType() == WaypointMenuNavigation.ScopeType.FOLDER;
-			screen.contextMenuActions.add(new ContextAction("Create Waypoint", false, screen::createQuickWaypointFromContext));
-			if (root || folder) {
-				screen.contextMenuActions.add(new ContextAction("New Folder", false, screen::createFolderFromContext));
+			if (WaypointListMutationPolicy.canCreateInActiveScope(screen).allowed()) {
+				screen.contextMenuActions.add(new ContextAction("Create Waypoint", false, screen::createQuickWaypointFromContext));
+				if (root || folder) {
+					screen.contextMenuActions.add(new ContextAction("New Folder", false, screen::createFolderFromContext));
+				}
+				if (root) {
+					screen.contextMenuActions.add(new ContextAction("New Shared Folder", false, screen::createSharedFolderFromContext));
+				}
+				if (root || folder) {
+					screen.contextMenuActions.add(new ContextAction("Create Group", false, screen::createGroupFromContext));
+				}
+				screen.contextMenuActions.add(new ContextAction("Use template...", false, screen::openTemplatePicker));
 			}
-			if (root) {
-				screen.contextMenuActions.add(new ContextAction("New Shared Folder", false, screen::createSharedFolderFromContext));
-			}
-			if (root || folder) {
-				screen.contextMenuActions.add(new ContextAction("Create Group", false, screen::createGroupFromContext));
-			}
-			screen.contextMenuActions.add(new ContextAction("Use template...", false, screen::openTemplatePicker));
 		}
 
 		if (entry != null && entry.waypoint.getType() == Waypoint.Type.GROUP) {
@@ -53,33 +55,36 @@ final class WaypointListContextMenuController {
 		}
 
 		if (hasSelection) {
+			WaypointListMutationPolicy.Decision mutationPermission = WaypointListMutationPolicy.canMutate(
+				WaypointsClient.waypointManager, selection, true);
+			boolean canMutate = mutationPermission.allowed();
 			boolean anyHideable = selection.stream().anyMatch(WaypointListRules::isHideableInList);
-			if (anyHideable) {
+			if (canMutate && anyHideable) {
 				boolean allHidden = selection.stream().filter(WaypointListRules::isHideableInList).allMatch(WaypointListRules::isHiddenInList);
 				screen.contextMenuActions.add(new ContextAction(allHidden ? "Unhide" : "Hide", false, () -> screen.setHidden(selection, !allHidden)));
 			}
 			List<Waypoint> lockable = selection.stream().filter(WaypointListLockActions::lockable).toList();
-			if (!lockable.isEmpty()) {
+			if (canMutate && !lockable.isEmpty()) {
 				boolean allLocked = lockable.stream().allMatch(Waypoint::isLocked);
 				screen.contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> screen.toggleLockSelection(lockable)));
 			}
 
-			List<MultiAction> actions = WaypointMultiActionService.availableActions(selection);
+			List<MultiAction> actions = canMutate ? WaypointMultiActionService.availableActions(selection) : List.of();
 			for (MultiAction action : actions) {
 				screen.contextMenuActions.add(new ContextAction(action.label, false, () -> screen.applyMultiAction(action, selection)));
 			}
 
 			boolean allClumps = selection.size() >= 2 && selection.stream().allMatch(w -> w != null && w.getType() == Waypoint.Type.CLUMP);
-			if (allClumps) {
+			if (canMutate && allClumps) {
 				screen.contextMenuActions.add(new ContextAction("Combine clumps", false, () -> screen.combineSelectedClumps(selection)));
 			}
 
 			String groupId = WaypointMultiActionService.commonGroupId(selection, WaypointsClient.waypointManager);
-			if (groupId != null) {
+			if (canMutate && groupId != null) {
 				screen.contextMenuActions.add(new ContextAction("Remove from Group", false, WaypointListScreen.CONTEXT_ACTION_ORANGE, () -> screen.removeFromGroup(groupId, selection)));
 			}
 			String folderId = WaypointMultiActionService.commonFolderId(selection, WaypointsClient.waypointManager);
-			if (folderId != null) {
+			if (canMutate && folderId != null) {
 				if (!screen.isDeathsFolderId(folderId)) {
 					screen.contextMenuActions.add(new ContextAction("Remove from Folder", false, WaypointListScreen.CONTEXT_ACTION_ORANGE, () -> screen.removeFromFolder(folderId, selection)));
 				}
@@ -93,14 +98,20 @@ final class WaypointListContextMenuController {
 				deleteLabel = "Delete Folder";
 			}
 			var party = com.wwaypoints.client.sharing.PartySyncService.get().snapshot();
-			if (selection.size() == 1 && WaypointPartyFolderActions.isPartyFolder(selection.get(0), party)) {
+			boolean lifecycleAction = selection.size() == 1 && WaypointPartyFolderActions.isPartyFolder(selection.get(0), party);
+			if (lifecycleAction) {
 				deleteLabel = WaypointPartyFolderActions.actionLabel(selection.get(0), party) + " Party";
 			}
 			if (selection.size() == 1) {
 				var shared = com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(selection.get(0));
-				if (shared != null && !shared.owned()) deleteLabel = "Leave Shared Folder";
+				if (shared != null) {
+					lifecycleAction = true;
+					deleteLabel = shared.owned() ? WaypointPartyFolderActions.sharedActionLabel(shared) : "Leave Shared Folder";
+				}
 			}
-			screen.contextMenuActions.add(new ContextAction(deleteLabel, true, () -> screen.deleteSelection(selection)));
+			if (canMutate || lifecycleAction) {
+				screen.contextMenuActions.add(new ContextAction(deleteLabel, true, () -> screen.deleteSelection(selection)));
+			}
 		}
 		if (screen.contextMenuActions.isEmpty()) {
 			return;
@@ -178,7 +189,7 @@ final class WaypointListContextMenuController {
 
 	private static List<Waypoint> getContextSelection(WaypointListScreen screen, ListEntry entry) {
 		if (!screen.multiSelectedIds.isEmpty()) {
-			return WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager);
+			return WaypointMultiActionService.selectedWaypoints(screen.multiSelectedIds, WaypointsClient.waypointManager, screen.listEntries);
 		}
 		if (entry != null) {
 			return List.of(entry.waypoint);

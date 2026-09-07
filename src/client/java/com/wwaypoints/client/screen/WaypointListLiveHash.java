@@ -1,6 +1,8 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.ClumpData;
+import com.wwaypoints.client.FolderData;
+import com.wwaypoints.client.GroupData;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import net.minecraft.core.BlockPos;
@@ -51,6 +53,7 @@ final class WaypointListLiveHash {
 			hash = mix(hash, waypoint.getZ());
 			hash = mix(hash, waypoint.getIconId());
 			hash = mix(hash, waypoint.isHidden() ? 1 : 0);
+			hash = mix(hash, waypoint.isLocked() ? 1 : 0);
 			hash = mix(hash, waypoint.getDisplayMode() != null ? waypoint.getDisplayMode().ordinal() : -1);
 			hash = mix(hash, waypoint.getLabelType() != null ? waypoint.getLabelType().ordinal() : -1);
 			hash = mix(hash, waypoint.getIconLabelMode() != null ? waypoint.getIconLabelMode().ordinal() : -1);
@@ -69,8 +72,25 @@ final class WaypointListLiveHash {
 					hash = mix(hash, pos.getZ());
 				}
 			}
+			GroupData group = manager.getGroupData(id);
+			if (group != null) {
+				hash = mix(hash, "group-members");
+				hash = mixOrderedIds(hash, group.getMemberIds());
+			}
+			FolderData folder = manager.getFolderData(id);
+			if (folder != null) {
+				hash = mix(hash, "folder-members");
+				hash = mixOrderedIds(hash, folder.getMemberIds());
+			}
 		}
 		return hash;
+	}
+
+	private static long mixOrderedIds(long hash, java.util.List<String> ids) {
+		long out = mix(hash, ids != null ? ids.size() : 0);
+		if (ids == null) return out;
+		for (String id : ids) out = mix(out, id);
+		return out;
 	}
 
 	private static long mix(long hash, String value) {

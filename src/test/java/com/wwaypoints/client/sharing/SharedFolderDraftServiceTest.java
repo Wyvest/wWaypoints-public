@@ -28,7 +28,7 @@ class SharedFolderDraftServiceTest {
 	}
 
 	private static SharingAuthService.Snapshot snapshot(SharingAuthService.Status status, boolean patreonConnected) {
-		return new SharingAuthService.Snapshot(status, false, patreonConnected, "", "", "");
+		return new SharingAuthService.Snapshot(status, false, patreonConnected, "", "", "", "");
 	}
 
 	private static Waypoint waypoint(Waypoint.Type type) {

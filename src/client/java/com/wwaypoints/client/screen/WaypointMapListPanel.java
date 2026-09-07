@@ -104,7 +104,7 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 		} else if (backButton.isMouseOver(mouseX, mouseY)) {
 			com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, Component.literal("Back"), tooltipMouseX, tooltipMouseY);
 		} else if (folderToggleButton.visible && folderToggleButton.isMouseOver(mouseX, mouseY)) {
-			String label = folderToggleButton.active ? (isFolderToggleOpen() ? "Close all" : "Open all") : (hasFolderToggleTargets() ? "Search is active" : "No folders or groups");
+			String label = folderToggleButton.active ? (isFolderToggleOpen() ? "Collapse all" : "Expand all") : (hasFolderToggleTargets() ? "Search is active" : "No folders or groups");
 			com.wwaypoints.client.compat.GuiCompat.tooltip(graphics, Component.literal(label), tooltipMouseX, tooltipMouseY);
 		}
 		renderContextMenu(graphics, mouseX, mouseY);
@@ -162,7 +162,8 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 			handleListEntryDoubleClick(entry);
 			return true;
 		}
-		if (startDrag && !doubleClick && isDragStartAllowed(entry, event.x())) {
+		if (WaypointListRules.shouldArmListDrag(startDrag, doubleClick,
+			isOverFoldControl(entry, event.x()), isDragStartAllowed(entry, event.x()))) {
 			draggingEntry = entry;
 			draggingActive = false;
 			draggingStartX = (int)event.x();

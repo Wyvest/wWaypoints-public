@@ -21,10 +21,10 @@ class SharingUploadScheduleTest {
 	void readyUploadCanProceedWithoutRefreshButWaitsForInflightWorkAndConflictRecovery() {
 		var schedule = new SharingUploadSchedule();
 		schedule.changed(0);
-		assertFalse(schedule.canUpload(99, false, false));
-		assertTrue(schedule.canUpload(100, false, false));
-		assertFalse(schedule.canUpload(100, true, false));
-		assertFalse(schedule.canUpload(100, false, true));
+		assertFalse(schedule.canUpload(349, false, false));
+		assertTrue(schedule.canUpload(350, false, false));
+		assertFalse(schedule.canUpload(350, true, false));
+		assertFalse(schedule.canUpload(350, false, true));
 		assertTrue(schedule.canUpload(500, false, false));
 		schedule.consumed();
 		assertFalse(schedule.canUpload(501, false, false));
@@ -34,15 +34,15 @@ class SharingUploadScheduleTest {
 		var schedule = new SharingUploadSchedule();
 		schedule.changed(0);
 		schedule.changed(90);
-		assertFalse(schedule.ready(99));
-		assertTrue(schedule.ready(100));
+		assertFalse(schedule.ready(349));
+		assertTrue(schedule.ready(350));
 		assertEquals(2000L, schedule.queuedMs(2000));
 		schedule.consumed();
 		assertEquals(0L, schedule.queuedMs(2001));
 		assertFalse(schedule.ready(101));
 		// An edit after an upload has started must get its own subsequent upload.
 		schedule.changed(110);
-		assertTrue(schedule.ready(210));
-		assertEquals(100L, schedule.queuedMs(210));
+		assertTrue(schedule.ready(460));
+		assertEquals(350L, schedule.queuedMs(460));
 	}
 }

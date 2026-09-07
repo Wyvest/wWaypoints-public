@@ -623,6 +623,11 @@ public class WaypointManager {
 		return containerOperations.addToFolder(folder, member);
 	}
 
+	/** Returns the same structural answer used by {@link #addMemberToFolder(Waypoint, Waypoint)} without mutating. */
+	public boolean canAddMemberToFolder(Waypoint folder, Waypoint member) {
+		return containerOperations.canAddToFolder(folder, member);
+	}
+
 	public void removeWaypointFromFolder(String waypointId) {
 		containerOperations.removeFromFolder(waypointId);
 	}

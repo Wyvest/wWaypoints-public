@@ -186,21 +186,7 @@ final class WaypointContainerOperations {
 	}
 
 	boolean addToFolder(Waypoint folder, Waypoint member) {
-		if (folder == null || member == null || folder.getType() != Waypoint.Type.FOLDER) {
-			return false;
-		}
-		if (member.getType() == Waypoint.Type.FOLDER && !FolderNestingPolicy.canNest(manager, folder, member)) return false;
-		if (WaypointsClient.isSystemDeathsFolder(folder)) {
-			if (!member.isDeathWaypoint() || member.getType() == Waypoint.Type.GROUP) {
-				return false;
-			}
-		} else if (WaypointsClient.isSystemHopliteFolder(folder)) {
-			if (!SystemFolderService.isHopliteFolderMemberAllowed(member, waypoint -> waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint))) {
-				return false;
-			}
-		} else if (member.isDeathWaypoint() || member.isAutoSupplyDrop() || member.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(member)) {
-			return false;
-		}
+		if (!canAddToFolder(folder, member)) return false;
 		FolderData data = foldersById.computeIfAbsent(folder.getId(), FolderData::new);
 		removeFromFolder(member.getId());
 		if (!data.addMember(member.getId())) {
@@ -208,6 +194,20 @@ final class WaypointContainerOperations {
 		}
 		folderIdByWaypointId.put(member.getId(), folder.getId());
 		return true;
+	}
+
+	boolean canAddToFolder(Waypoint folder, Waypoint member) {
+		if (folder == null || member == null || folder.getType() != Waypoint.Type.FOLDER) return false;
+		if (member.getType() == Waypoint.Type.FOLDER && !FolderNestingPolicy.canNest(manager, folder, member)) return false;
+		if (WaypointsClient.isSystemDeathsFolder(folder)) {
+			return member.isDeathWaypoint() && member.getType() != Waypoint.Type.GROUP;
+		}
+		if (WaypointsClient.isSystemHopliteFolder(folder)) {
+			return SystemFolderService.isHopliteFolderMemberAllowed(member,
+				waypoint -> waypoint.isAutoSupplyDrop() || waypoint.isAutoPickWaypoint() || WaypointsClient.isAutoPickWaypoint(waypoint));
+		}
+		return !member.isDeathWaypoint() && !member.isAutoSupplyDrop() && !member.isAutoPickWaypoint()
+			&& !WaypointsClient.isAutoPickWaypoint(member);
 	}
 
 	void removeFromFolder(String waypointId) {

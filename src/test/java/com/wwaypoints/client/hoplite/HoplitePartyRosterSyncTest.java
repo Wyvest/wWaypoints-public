@@ -22,6 +22,27 @@ class HoplitePartyRosterSyncTest {
 		assertFalse(HoplitePartyRosterSync.shouldRepairFolderLeadership("Unknown", Set.of("oldleader"),
 			"OldLeader", List.of("NewLeader"), true, true));
 	}
+
+	@Test
+	void currentLeaderClaimsAnUnlinkedPartyOnlyWhenItHasNoForeignBackendMembers() {
+		assertTrue(HoplitePartyRosterSync.shouldClaimCoordinatedParty("wSmoothie", Set.of("wsmoothie"),
+			"OldLeader", List.of("wSmoothie"), Set.of("wsmoothie", "memberone"), true, true));
+		assertFalse(HoplitePartyRosterSync.shouldClaimCoordinatedParty("wSmoothie", Set.of("wsmoothie"),
+			"OldLeader", List.of("wSmoothie", "StaleMember"), Set.of("wsmoothie", "memberone"), true, true));
+		assertFalse(HoplitePartyRosterSync.shouldClaimCoordinatedParty("wSmoothie", Set.of("wsmoothie"),
+			"OldLeader", List.of("wSmoothie", "MemberOne"), Set.of("wsmoothie", "memberone"), true, false));
+		assertFalse(HoplitePartyRosterSync.shouldClaimCoordinatedParty("wSmoothie", Set.of("memberone"),
+			"OldLeader", List.of("wSmoothie", "MemberOne"), Set.of("wsmoothie", "memberone"), true, true));
+	}
+
+	@Test
+	void acceptedFreeMemberGetsOnlyThreeRecoveryLookups() {
+		assertTrue(HoplitePartyRosterSync.shouldRetryAcceptedParty("Leader", 0, true));
+		assertTrue(HoplitePartyRosterSync.shouldRetryAcceptedParty("Leader", 2, true));
+		assertFalse(HoplitePartyRosterSync.shouldRetryAcceptedParty("Leader", 3, true));
+		assertFalse(HoplitePartyRosterSync.shouldRetryAcceptedParty("", 0, true));
+		assertFalse(HoplitePartyRosterSync.shouldRetryAcceptedParty("Leader", 0, false));
+	}
 	@Test
 	void nickedHostAliasCannotLookLikeAConfirmedTransferOrNewMember() {
 		Set<String> roster = HoplitePartyRosterSync.canonicalRoster(

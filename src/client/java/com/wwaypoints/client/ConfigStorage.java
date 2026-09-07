@@ -226,6 +226,8 @@ public class ConfigStorage {
 		cfg.hideWaypointCycleThresholds = HideWaypointCycle.normalize(cfg.hideWaypointCycleThresholds, cfg.hideWaypointsDistanceThreshold);
 		cfg.hideWaypointsDistanceThreshold = Math.max(0, Math.min(HideWaypointCycle.MAX_BLOCKS, cfg.hideWaypointsDistanceThreshold));
 		cfg.labelTextDefaultName = sanitizeLabelTextDefaultName(cfg.labelTextDefaultName);
+		cfg.hoplitePartyPersonalFolderColor &= 0xFFFFFF;
+		if (cfg.hopliteLinkedPartyIds == null) cfg.hopliteLinkedPartyIds = new java.util.HashMap<>();
 		cfg.targetIgnoresFoliage = true;
 		if (cfg.deathWaypointAppearance == null) {
 			cfg.deathWaypointAppearance = ModConfig.defaultDeathWaypointAppearance();

@@ -23,6 +23,13 @@ final class SharingApiClient {
 		return request(token, "presence", "POST", contextJson(context)).thenApply(response -> response.statusCode() == 200);
 	}
 
+	CompletableFuture<Void> disconnectPresence(String token, SharingWorldContext context) {
+		return request(token, "presence/disconnect", "POST", contextJson(context)).thenApply(response -> {
+			requireSuccess(response, 204);
+			return null;
+		});
+	}
+
 	CompletableFuture<List<Player>> players(String token, SharingWorldContext context) {
 		return players(token, context, false);
 	}
@@ -144,29 +151,6 @@ final class SharingApiClient {
 		});
 	}
 
-	CompletableFuture<WaypointParty> convertFolderToParty(String token, SharingWorldContext context,
-		String folderId, JsonObject folder) {
-		JsonObject body = contextJson(context);
-		body.addProperty("folder_id", folderId);
-		body.add("folder", folder);
-		return request(token, "folders/convert-to-party", "POST", body).thenApply(response -> {
-			requireSuccess(response, 201);
-			return parseParty(object(response));
-		});
-	}
-
-	CompletableFuture<SharedFolder> convertPartyToFolder(String token, SharingWorldContext context,
-		String partyId, String name, JsonObject folder) {
-		JsonObject body = contextJson(context);
-		body.addProperty("party_id", partyId);
-		body.addProperty("name", name);
-		body.add("folder", folder);
-		return request(token, "party/convert-to-folder", "POST", body).thenApply(response -> {
-			requireSuccess(response, 201);
-			return parseFolder(object(response));
-		});
-	}
-
 	CompletableFuture<List<WaypointSharingService.CloudFolder>> ownedFolders(String token) {
 		return request(token, "folders/owned", "GET", null).thenApply(response -> {
 			requireSuccess(response, 200);
@@ -244,10 +228,12 @@ final class SharingApiClient {
 	CompletableFuture<WaypointParty> createParty(
 		String token,
 		SharingWorldContext context,
+		String hostUsername,
 		List<String> members,
 		JsonObject folder
 	) {
 		JsonObject body = contextJson(context);
+		body.addProperty("host_username", hostUsername);
 		body.add("members", gson.toJsonTree(members));
 		body.add("folder", folder);
 		return request(token, "party/create", "POST", body).thenApply(response -> {
@@ -428,10 +414,10 @@ final class SharingApiClient {
 			string(value, "server_key"), string(value, "world_key"), string(value, "dimension_key"),
 			string(value, "instance_key"), longValue(value, "context_epoch"), longValue(value, "revision"),
 			folder, members, string(value, "status"), longValue(value, "grace_seconds"),
-			!value.has("owner_wwaypoints_user") || bool(value, "owner_wwaypoints_user"),
-			!value.has("owner_paid") || bool(value, "owner_paid"),
-			!value.has("owner_connected") || bool(value, "owner_connected"),
-			!value.has("can_edit") || bool(value, "can_edit"), playerUuids(value), playerPaid(value),
+			bool(value, "owner_wwaypoints_user"),
+			bool(value, "owner_paid"),
+			bool(value, "owner_connected"),
+			bool(value, "can_edit"), bool(value, "can_coordinate"), playerUuids(value), playerPaid(value),
 			playerConnected(value, members), timing
 		);
 	}
@@ -552,6 +538,7 @@ final class SharingApiClient {
 		boolean ownerPaid,
 		boolean ownerConnected,
 		boolean canEdit,
+		boolean canCoordinate,
 		java.util.Map<String, String> memberUuids,
 		java.util.Map<String, Boolean> memberPaid,
 		java.util.Map<String, Boolean> memberConnected,

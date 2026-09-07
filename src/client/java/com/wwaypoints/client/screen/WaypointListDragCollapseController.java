@@ -128,7 +128,12 @@ final class WaypointListDragCollapseController {
 		screen.dragSelectionGroupId = selection.groupId();
 		screen.dragSelectionFolderId = selection.folderId();
 		screen.dragSelectionMinIndent = selection.minIndent();
-		screen.dragSelectionInvalid = selection.invalid();
+		screen.dragSelectionInvalid = selection.invalid() || screen.listEntries.stream().anyMatch(entry ->
+			entry != null
+				&& entry.waypoint != null
+				&& selection.ids().contains(entry.waypoint.getId())
+				&& WaypointListDragRules.isFixedDeathsFolder(entry, screen::isDeathsFolderId)
+		);
 	}
 
 	static DropTarget resolveEmptySpaceDropTargetForDrag(WaypointListScreen screen) {

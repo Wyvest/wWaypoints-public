@@ -4,6 +4,7 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import java.util.List;
+import java.util.function.Consumer;
 
 final class WaypointListLockActions {
 	private WaypointListLockActions() {
@@ -14,6 +15,7 @@ final class WaypointListLockActions {
 			return false;
 		}
 		if (!com.wwaypoints.client.sharing.WaypointSharingService.get().canEditWaypoint(waypoint)) return true;
+		if (!com.wwaypoints.client.sharing.PartyPersonalFolderService.canEditCurrentFolderMetadata(manager, waypoint)) return true;
 		return manager.isLockedIncludingContainers(waypoint);
 	}
 
@@ -37,17 +39,25 @@ final class WaypointListLockActions {
 	}
 
 	static boolean lockable(Waypoint waypoint) {
-		return waypoint != null && !SharedFolderVisuals.isSharedFolder(waypoint);
+		return waypoint != null && !SharedFolderVisuals.isSharedFolder(waypoint)
+			&& !com.wwaypoints.client.sharing.PartyPersonalFolderService.isCurrentPartyPersonalFolder(
+				WaypointsClient.waypointManager, waypoint);
 	}
 
 	static void toggle(
 		List<Waypoint> selection,
 		WaypointManager manager,
+		Consumer<String> showStatusToast,
 		Runnable pushUndoState,
 		Runnable rebuildList,
 		Runnable updateActionButtons
 	) {
 		if (selection == null || selection.isEmpty()) {
+			return;
+		}
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(manager, selection, true);
+		if (!permission.allowed()) {
+			showStatusToast.accept(permission.reason());
 			return;
 		}
 		List<Waypoint> effective = selection.stream().filter(WaypointListLockActions::lockable).toList();

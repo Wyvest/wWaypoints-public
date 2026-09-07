@@ -13,12 +13,12 @@ import java.util.function.LongSupplier;
 
 /** Optional refresh hints. Authenticated REST remains authoritative for all shared data. */
 final class SharingLiveConnection {
-	static final long SAFETY_REFRESH_MS = 30_000L;
+	static final long SAFETY_REFRESH_MS = 300_000L;
 	static final int PARTY = 1;
 	static final int FOLDERS = 2;
 	static final int INBOX = 4;
 	static final int ALL = PARTY | FOLDERS | INBOX;
-	private static final long STALE_MS = 65_000L;
+	private static final long STALE_MS = 130_000L;
 	private static final int MAX_MESSAGE_CHARS = 1_024;
 	private final Connector connector;
 	private final LongSupplier clock;

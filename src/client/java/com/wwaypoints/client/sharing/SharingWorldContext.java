@@ -30,7 +30,6 @@ record SharingWorldContext(
 	}
 
 	String presenceKey() {
-		return serverKey + "\u0000" + worldKey + "\u0000" + dimensionKey + "\u0000" + instanceKey
-			+ "\u0000" + String.join("\u0000", visiblePlayers);
+		return serverKey + "\u0000" + worldKey + "\u0000" + dimensionKey + "\u0000" + instanceKey;
 	}
 }

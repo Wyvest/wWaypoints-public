@@ -2,11 +2,12 @@ package com.wwaypoints.client.sharing;
 
 /** Coalesces edits without postponing an upload indefinitely during continuous input. */
 final class SharingUploadSchedule {
+	private static final long DEBOUNCE_MS = 350L;
 	private boolean dirty;
 	private long due;
 
 	void changed(long now) {
-		if (!dirty) due = now + 100L;
+		if (!dirty) due = now + DEBOUNCE_MS;
 		dirty = true;
 	}
 
@@ -20,6 +21,6 @@ final class SharingUploadSchedule {
 		return dirty && !recoveryRequired && !refreshOverdue(now, requestedAt);
 	}
 	boolean refreshOverdue(long now, long requestedAt) { return now - requestedAt >= 2_000L; }
-	long queuedMs(long now) { return dirty ? Math.max(0L, now - (due - 100L)) : 0L; }
+	long queuedMs(long now) { return dirty ? Math.max(0L, now - (due - DEBOUNCE_MS)) : 0L; }
 	void consumed() { dirty = false; }
 }

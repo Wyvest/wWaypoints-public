@@ -73,6 +73,7 @@ abstract class WaypointListScreenState extends com.wwaypoints.client.compat.Comp
 	final boolean mapEditorOnly;
 	SelectedSnapshot selectedSnapshot;
 boolean dirty;
+	boolean partyPersonalFolderColorDirty;
 boolean createDraftTouched;
 boolean createDraftLabelTouched;
 LabelGlobals createDraftGlobals;
@@ -598,7 +599,10 @@ LabelGlobals createDraftGlobals;
 	}
 
 	List<Integer> folderIndicesInList() {
-		return WaypointListHitGeometry.folderIndices(listEntries);
+		return WaypointListHitGeometry.folderIndices(
+			listEntries,
+			entry -> WaypointListDragRules.isFixedDeathsFolder(entry, owner()::isDeathsFolderId)
+		);
 	}
 
 	boolean isMouseInFolderSection(double mouseY, List<Integer> folderIndices) {

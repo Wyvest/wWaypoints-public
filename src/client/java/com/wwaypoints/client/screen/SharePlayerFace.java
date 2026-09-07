@@ -62,6 +62,12 @@ final class SharePlayerFace {
 				if (listedUuid != null) SharingPlayerIdentities.remember(safeName, listedUuid.toString());
 			}
 			UUID skinUuid = verifiedUuid != null ? verifiedUuid : listedUuid;
+			if (skinUuid == null) {
+				skinUuid = MinecraftProfileLookup.resolve(safeName);
+				if (skinUuid != null) {
+					SharingPlayerIdentities.remember(safeName, skinUuid.toString());
+				}
+			}
 			//? if >=1.20.2 {
 			PlayerSkin skin = info != null ? info.getSkin() : CACHED_SKINS.get(cacheKey);
 			boolean placeholder = WaypointPlayerSkinUtil.isLikelyDefaultRemoteSkin(skin, skinUuid, minecraft);

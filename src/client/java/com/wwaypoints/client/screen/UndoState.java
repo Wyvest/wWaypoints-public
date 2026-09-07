@@ -14,6 +14,7 @@ final class UndoState {
 	final Map<String, ClumpData> clumpsById;
 	final Map<String, GroupData> groupsById;
 	final Map<String, FolderData> foldersById;
+	final long externalRevision;
 	final String selectedId;
 	final Set<String> multiSelectedIds;
 	final double listScroll;
@@ -25,6 +26,7 @@ final class UndoState {
 		Map<String, ClumpData> clumpsById,
 		Map<String, GroupData> groupsById,
 		Map<String, FolderData> foldersById,
+		long externalRevision,
 		String selectedId,
 		Set<String> multiSelectedIds,
 		double listScroll,
@@ -35,6 +37,7 @@ final class UndoState {
 		this.clumpsById = clumpsById != null ? clumpsById : Map.of();
 		this.groupsById = groupsById != null ? groupsById : Map.of();
 		this.foldersById = foldersById != null ? foldersById : Map.of();
+		this.externalRevision = externalRevision;
 		this.selectedId = selectedId;
 		this.multiSelectedIds = multiSelectedIds != null ? multiSelectedIds : Set.of();
 		this.listScroll = listScroll;

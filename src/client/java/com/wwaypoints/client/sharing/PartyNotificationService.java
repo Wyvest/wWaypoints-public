@@ -34,7 +34,7 @@ final class PartyNotificationService {
 		long now = System.currentTimeMillis();
 		if (pending || now < nextPollAt) return;
 		pending = true;
-		nextPollAt = now + (live ? SharingLiveConnection.SAFETY_REFRESH_MS : 10_000L);
+		nextPollAt = now + (live ? SharingLiveConnection.SAFETY_REFRESH_MS : 60_000L);
 		api.partyNotifications(token).whenComplete((notifications, error) -> client.execute(() -> {
 			if (!token.equals(sessionToken)) return;
 			pending = false;

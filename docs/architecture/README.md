@@ -95,19 +95,23 @@ null, and empty arrays: Go serializes nil slices as null, including the guest li
 of a host-only party. Creation and polling must retain that party's identity even
 before anyone accepts an invitation. `SharingContextResolver` combines the
 proxy/server identity, wWaypoints world and dimension, a client-level instance
-key, and the current tab/player list. Normal player discovery uses mutual
+key, and the current tab/player list. Tab-list churn updates discovery data without
+invalidating the stable presence context key. Normal player discovery uses mutual
 player-list visibility, while Party Folders use authenticated membership anywhere
 on the same server network. Presence also
 marks validated local in-world names as `self:` aliases so server nicknames can
 be matched without replacing the authenticated Minecraft identity. Recent
 presence requests and player results are briefly reused per world to keep the
-picker from adding redundant sequential network round trips.
+picker from adding redundant sequential network round trips. Presence is sent at
+most every 30 seconds and dependent reads wait for its successful acknowledgement.
 
 Party ownership responses distinguish the logical Hoplite host from the authenticated
-backend coordinator. Transfers and member removals act directly, Transfer is available
+backend coordinator. The client also verifies that an `owned` response names the
+authenticated player before exposing leader-only controls; absent capability fields fail closed.
+`can_coordinate` permits hidden roster maintenance without granting host UI. Transfers and member removals act directly, Transfer is available
 for confirmed Hoplite-only members, and `owner_wwaypoints_user` prevents a vanilla host
 from being presented as a connected mod user. Any connected wWaypoints participant keeps
-the folder alive, and a paid host or online paid member sponsors editing for everyone.
+the folder alive, and a paid host or any accepted paid member sponsors editing for everyone.
 
 `SharingLiveConnection` maintains an account-scoped WebSocket to the existing
 backend `/api/v1/sharing/events` endpoint while in a world. It carries only
@@ -115,8 +119,9 @@ authenticated refresh hints, never waypoint payloads or client-supplied writes.
 `party` and `folders` hints refresh only that resource; general hints and the
 initial `ready` event refresh invitations, folders, party state, and notifications.
 The game thread coalesces hints and local saves. Authoritative REST calls retain
-all context, permission, and revision checks. Connected clients use a 30-second
-safety refresh; disconnected clients retain the previous 2/4/10-second polling.
+all context, permission, and revision checks. Connected clients use a five-minute
+safety refresh; disconnected party/folder polling is 30 seconds and notification
+polling is 60 seconds.
 Heartbeat timeout and bounded exponential reconnect backoff handle failed or
 unsupported upgrades. World disconnect/account changes close the socket and
 invalidate old callbacks. The transport uses Java's built-in WebSocket API across
@@ -135,7 +140,7 @@ permission, world, and time-derived party status changes still reach the client.
 Only a server-validated 304 reuses cached data. Large responses remain supported
 without entering the small cache. No sharing rules are implemented in transport.
 
-`SharingUploadSchedule` coalesces local edits for up to 100 ms without indefinitely
+`SharingUploadSchedule` coalesces local edits for up to 350 ms without indefinitely
 delaying continuous editing. Party and durable-folder services publish against
 their last acknowledged revision without a preflight GET. Newer remote revisions
 take precedence on conflict; uploads do not borrow a newly fetched revision to
@@ -187,7 +192,8 @@ The waypoint-list header exposes an invitation button when the active dimension
 has a pending one-time share, the active world has a shared-folder invitation, or the network has a Party
 invitations. Its modal summarizes sender and contents; Accept imports or joins,
 while Decline leaves local waypoint state untouched. `SharingStateStore` persists
-only durable shared-folder linkage; accepted one-time deliveries become
+durable shared-folder linkage per authenticated Minecraft account; legacy unscoped links
+are claimed only after that account receives the matching remote ID authoritatively. Accepted one-time deliveries become
 independent local copies after acknowledgment.
 
 The Create menu's shared-folder card creates a normal durable folder directly.
@@ -198,13 +204,12 @@ folder service, with zero or more recipients. The marker can remain on an active
 folder, so backend linkage and Party state take precedence when determining its
 lifecycle. No waypoint format change is needed.
 
-`WaypointSharedFolderEditor` owns the Advanced Sharing Mode display and Members
-section in both list and map editors. The mode control is informational: normal folders
-cannot be switched into Party Folders, and `SharedFolderModeService` also rejects that
-transition defensively. Party-to-normal conversion support remains available internally
-for compatibility and changes the default Party Folder name to `Shared Folder` while
-preserving custom names. Draft, durable, and Party folders share the
-existing folder visuals. Shared and Party folder roots cannot be locked; Viewer
+`WaypointSharedFolderEditor` owns shared-folder membership management in both list and
+map editors. Durable shared folders have one sharing lifecycle and no mode selector.
+Party Folders are created and managed only through Hoplite Party Management; they cannot
+be converted to or from durable shared folders. Their editor omits the Advanced section
+because shared keybind and lock state are unsupported. Draft, durable, and Party folders
+share the existing folder visuals. Shared and Party folder roots cannot be locked; Viewer
 access remains read-only permission state rather than being stored or presented as a lock.
 
 `ShareRecipientPicker` and `ShareRecipientSelection` centralize manual username
@@ -225,12 +230,17 @@ Party state follows Hoplite chat, one-shot `/party list [page]` verification, an
 party menus the player opens deliberately. Automatic integration never opens an
 inventory screen or suppresses an ordinary Minecraft container.
 
-`PartySyncService` permits one active roster per account. Hoplite generates an empty
-Party Folder for its confirmed leader even when that account is free. The backend
-reports the current owner's entitlement: a free host and every member see the roster
-and folder shell but cannot add or edit waypoints. Paid-host parties allow every
-accepted member to update waypoints; the backend enforces the owner's entitlement,
-membership, active host context, and revision checks. Confirmed leaders retry folder
+`PartySyncService` permits one active roster per account. Every confirmed Hoplite member
+gets an immediate local Party Folder shell, including first startup and parties whose leader
+does not run wWaypoints. Free-only shells never poll Party endpoints or allocate backend Party
+state. Patreon availability gates only wWaypoints Party storage and synchronization: Hoplite's
+native invite, all-invite, transfer, remove, leave, and disband controls continue to follow the
+confirmed Hoplite roster and roles, and skip backend mutations while Party access is paused.
+After a verified folder invitation is accepted, a free member gets at most three short
+recovery lookups to materialize the sponsored folder. Any paid participant can establish the backend party while the UI still follows Hoplite's
+logical leader. The backend reports host and member entitlements: a paid host or any accepted
+paid member sponsors editing, while payload reads/writes still require the requester to be active
+on the party network. Confirmed coordinators retry folder
 creation with a bounded backoff until delayed account authentication and backend
 membership reconciliation finish; the first roster observation is not a deadline.
 `PartySyncScreen` uses the same People presentation primitives as durable shared folders:
@@ -248,12 +258,14 @@ the Party Folder.
 and outgoing, unexpired invitations. Rows distinguish connected wWaypoints members
 from Hoplite-only members, deduplicate accepted users over pending invitations,
 and expose Transfer only for accepted backend members. Live invitation updates remove
-cancelled or expired requests. Owner styling reports Patreon access with gold or gray,
+cancelled or expired requests. Party roles are gold for Patreon hosts and members and gray for free accounts,
 and transfer confirmation previews the selected member's authoritative entitlement.
+Sharing rows resolve public Minecraft profile IDs by username when Hoplite-only members
+have no backend identity or current-tab entry, so their real skins can still load.
 Party rows reserve inline status for Hoplite's five-minute `Offline [m ss]` removal
 countdown. Hovering the exact player face reports current wWaypoints connectivity and,
 for connected clients, `Free User` or `Patreon Active` from backend presence metadata.
-All members of a paid host can modify the transient Party Folder tree anywhere on its creation network,
+All online members can modify the transient Party Folder tree anywhere on its creation network while a paid host or accepted paid member sponsors access,
 and a newer server revision takes precedence over conflicting local edits. The roster and
 folder identity survive lobby, dimension and client-instance changes, while waypoint trees
 are cached separately by dimension for the life of the party. Dimension-list switches put
@@ -302,14 +314,30 @@ appearance. Imported attribution is held in session memory because the local way
 format remains unchanged. The details name row reserves space for `SharePlayerFace` on attributed
 items inside an active shared or Party folder, and hovering only that face shows the editor and action.
 
-`WaypointListDropController` rejects drops into view-only Party folders and their
-descendants using live permission state, including a fresh check at release.
-The shared invalid-drop feedback paints the target red and shows the permission
-reason after rejection; single and multi-drop mutation paths enforce the same rule.
+`WaypointListMutationPolicy` is the shared authorization gate for list mutations.
+It validates every selected source and the destination for drag/drop, context-menu,
+clipboard, creation, visibility, locking, grouping, and deletion flows. Folder move
+previews use `WaypointManager.canAddMemberToFolder`, the same structural policy as
+the commit, so special/system-folder feedback cannot disagree with release. Shared
+invalid-drop feedback paints the target red and shows the rejection reason.
+From a nested folder/group view, an untargeted release in empty list space or
+outside the list moves the dragged selection directly to root. Dropping on Back
+continues to move it only one navigation level upward.
+
+List undo snapshots carry the current external waypoint revision. Shared/Party
+payload replacement advances that revision, causing older whole-list undo history
+to be discarded rather than overwriting a newer synchronized state. The list live
+hash includes lock state and ordered group/folder membership so those changes refresh
+an open screen without waiting for another field to change.
 
 `WaypointPartyFolderActions` routes the party folder's footer, context-menu, and
 keyboard deletion through Disband for hosts or Leave for members, with confirmation
 and the supplied disband icon. Other local waypoints retain ordinary deletion.
+`PartyPersonalFolderService` recognizes direct personal subfolders only when their
+names match the authoritative Party owner/member roster. Automatic Party placement
+may move a group into the local player's personal folder only when that group is
+already inside the Party tree; creating inside an unrelated local group never moves
+the existing group or its members.
 `PartyNotificationService` refreshes account-scoped explicit host-disband events on
 general live hints (or polls every 10 seconds when disconnected), shows a member
 toast, and acknowledges delivery.
@@ -377,6 +405,7 @@ Labels are not world geometry; they render later through the HUD callback. This 
 The large root screens are orchestrators:
 
 - `WaypointListScreen`: list/editor lifecycle and dispatch. `WaypointList*` helpers own tree modeling, layout cache, scrolling, selection, drag/drop, context menus, field edits, details controls, color picker, rendering, and undo snapshots.
+- `WaypointListMutationPolicy` is the shared Party/durable-folder permission gate for list previews, menus, and mutation boundaries; folder-drop previews use the manager's non-mutating `canAddMemberToFolder` check, which is also enforced by the final add operation.
 - `SettingsScreen`: navigation/page lifecycle and dispatch. `Settings*Page`, `SettingsComposer*`, search, navigation, row-control, render, scroll, and undo helpers own the actual behavior. Its 28-pixel top chrome and 18-pixel controls intentionally match wWorld Map.
 - `PresetLibraryScreen`, `ImportExportScreen`, `WaypointStylistScreen`, and `TemplateEditorScreen`: high-level modal flows with adjacent helpers/services.
 - `WaypointShareScreen`: one-time share selection/search/scroll orchestration plus shared-folder management; `SharePlayerRowButton` owns player-row rendering and selection feedback.
@@ -462,8 +491,9 @@ and tab lists on Hoplite only; chat decoration hooks and
 A bounded background queue writes local JSONL under each profile's logs folder.
 `ModConfig.hoplitePartyManagement` is default-on in Integrations > Hoplite > Party.
 `HoplitePartyIntegration` coordinates confirmed system-message/menu membership
-with an automatically created Party Folder, whose ID is saved as
-`hopliteLinkedPartyId`. Manual Party Folder creation is unavailable. Members
+with an automatically created Party Folder. Backend IDs are saved per authenticated
+Minecraft account in `hopliteLinkedPartyIds`; the old scalar remains a compatibility
+input and is adopted only after authoritative relinking. Manual Party Folder creation is unavailable. Members
 accept only invitations from their confirmed Hoplite leader. Ownership transfer sends
 `/p promote <name>`, waits for Hoplite's promotion message, then atomically transfers
 the existing backend Party Folder, waypoints, roster, and pending invitations; the old
@@ -493,15 +523,20 @@ Hoplite display-name changes are reconciled to the authenticated folder leader a
 trigger a leadership transfer. An explicit promotion message transfers leadership immediately;
 a recent authoritative party-list roster also repairs a linked folder whose stored leader is
 still the previous account, but only when Hoplite's leader is already an accepted folder member.
+An unlinked or previously failed coordinator recovery may claim stale logical leadership only
+when every existing backend participant is present in the fresh authoritative Hoplite roster;
+missing Hoplite members are invited after the leadership repair.
 
 `HopliteChatListScan` uses Hoplite's plain-chat `/party list [page]` and
 `/friend list [page]` responses. It suppresses only correlated list headers, entries, and
-page footers. Party reconciliation reads every required page; friend discovery stops once
+page footers. Party reconciliation reads every required page and rejects a truncated final
+page; timeouts retry at 1.5, 5, and 15 seconds before yielding. Friend discovery stops once
 the header's online count has been collected, treating any activity other than explicit
 Offline as online. Party roster parsing retains Hoplite's Online/Offline marker for
 Hoplite-only members, while fresh authenticated backend presence takes precedence over a
 privacy-forced Offline marker for wWaypoints clients. An explicit server disconnect notice
-starts the five-minute removal countdown immediately. Hoplite can omit every
+starts the five-minute removal countdown immediately; Hoplite's friend-online notification
+clears it when no separate network-reconnect message is emitted. Hoplite can omit every
 status marker from an online member's own row, so a bare username inside a confirmed party-list
 response is also a member entry. Party-list checks are one-shot and event-driven:
 initial Hoplite connection, a replaced client level such as a lobby transfer, or a roster-changing
@@ -511,6 +546,9 @@ There is no interval roster poll. `HopliteMenuScan`
 remains a passive parser for menus the player explicitly opens. Party tracking otherwise relies on chat/command observations;
 manually opened and late-response inventories remain visible and use vanilla
 movement blocking. It closes only a hidden container it owns.
+Any membership-changing chat event invalidates an earlier complete party-list
+snapshot before destructive folder reconciliation, so a pre-party empty scan
+cannot remove a member whose later join message was missed by one client.
 The picker displays the scan state. Unrelated screens and player chat do not
 become party evidence. A managed Disband action sends the Hoplite command and
 tears down the linked folder without opening the party inventory for confirmation.
@@ -522,6 +560,10 @@ Party Folder request and Hoplite's party invite. Managed recipients keep the bac
 request hidden and pending; after Hoplite confirms that they joined the sender's party,
 the client accepts it automatically. Default non-Hoplite mutual-visibility discovery is
 unchanged. See `dev/README.md` for the recording workflow.
-The default-on **Add New Waypoints to Party** setting places ordinary waypoints and
-clumps created from the waypoint menu or creation keybinds in the current editable
-Party Folder. Automatic death, supply-drop, and Auto Pick waypoints remain outside it.
+The default-on **Add New Waypoints to Party** setting creates/reuses a direct username
+subfolder in the current editable Party Folder and places ordinary waypoints and clumps
+created from the waypoint menu or creation keybinds there. Each client remembers its own
+username-folder color in global config and reuses it when creating that folder in a later
+party. Username folder names are fixed, and only the matching authenticated account can
+change that folder's color or move/delete the folder itself; all party editors can still
+manage its contents. Automatic death, supply-drop, and Auto Pick waypoints remain outside it.

@@ -28,9 +28,6 @@ final class WaypointListDragMoveOutActions {
 	}
 
 	static boolean moveDragSelectionToRootFromContainer(WaypointListScreen screen) {
-		if (!screen.isRootScope()) {
-			return false;
-		}
 		if (screen.dragSelectionInvalid) {
 			return false;
 		}
@@ -41,6 +38,14 @@ final class WaypointListDragMoveOutActions {
 			? screen.getMultiDragEntriesInListOrder()
 			: (screen.draggingEntry != null ? List.of(screen.draggingEntry) : List.of());
 		if (draggedEntries.isEmpty()) {
+			return false;
+		}
+		List<Waypoint> draggedWaypoints = draggedEntries.stream().filter(entry -> entry != null && entry.waypoint != null)
+			.map(entry -> entry.waypoint).toList();
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
+			WaypointsClient.waypointManager, draggedWaypoints, true);
+		if (!permission.allowed()) {
+			screen.showStatusToast(permission.reason());
 			return false;
 		}
 		Set<String> movingIds = new HashSet<>();
@@ -108,13 +113,14 @@ final class WaypointListDragMoveOutActions {
 		if (screen.dragSelectionInvalid) {
 			return false;
 		}
-		UndoState before = screen.captureUndoState();
 		List<ListEntry> draggedEntries = screen.dragSelectionIds.size() > 1
 			? screen.getMultiDragEntriesInListOrder()
 			: (screen.draggingEntry != null ? List.of(screen.draggingEntry) : List.of());
 		if (draggedEntries.isEmpty()) {
 			return false;
 		}
+		List<Waypoint> draggedWaypoints = draggedEntries.stream().filter(entry -> entry != null && entry.waypoint != null)
+			.map(entry -> entry.waypoint).toList();
 		Set<String> movingIds = new HashSet<>();
 		for (ListEntry entry : draggedEntries) {
 			if (entry == null || entry.waypoint == null) continue;
@@ -135,6 +141,15 @@ final class WaypointListDragMoveOutActions {
 
 		WaypointMenuNavigation.Entry parent = parentNavigationEntry(screen);
 		String parentFolderId = parent != null && parent.type() == WaypointMenuNavigation.ScopeType.FOLDER ? parent.id() : null;
+		Waypoint parentFolder = parentFolderId != null ? WaypointsClient.waypointManager.getById(parentFolderId) : null;
+		WaypointListMutationPolicy.Decision permission = parentFolder != null
+			? WaypointListMutationPolicy.canMoveInto(WaypointsClient.waypointManager, draggedWaypoints, parentFolder)
+			: WaypointListMutationPolicy.canMutate(WaypointsClient.waypointManager, draggedWaypoints, true);
+		if (!permission.allowed()) {
+			screen.showStatusToast(permission.reason());
+			return false;
+		}
+		UndoState before = screen.captureUndoState();
 		boolean parentIsDeaths = parentFolderId != null && screen.isDeathsFolderId(parentFolderId);
 		boolean inDeaths = false;
 		WaypointMenuNavigation.State n = screen.nav();
@@ -159,7 +174,6 @@ final class WaypointListDragMoveOutActions {
 
 		boolean changed = false;
 		if (parentFolderId != null) {
-			Waypoint parentFolder = WaypointsClient.waypointManager.getById(parentFolderId);
 			if (parentFolder == null || parentFolder.getType() != Waypoint.Type.FOLDER) {
 				return false;
 			}

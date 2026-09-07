@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.FolderData;
 import com.wwaypoints.client.GroupData;
+import com.wwaypoints.client.WaypointDataRevision;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.label.compose.LabelCompositions;
@@ -58,6 +59,7 @@ final class WaypointUndoSnapshotService {
 			clumps,
 			groups,
 			folders,
+			WaypointDataRevision.externalRevision(),
 			selectedId,
 			new HashSet<>(multiSelectedIds),
 			listScroll,

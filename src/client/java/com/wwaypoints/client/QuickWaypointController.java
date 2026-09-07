@@ -48,6 +48,7 @@ public final class QuickWaypointController {
 	private final BlockPos.MutableBlockPos tmpQuickNeighbor = new BlockPos.MutableBlockPos();
 	private boolean down;
 	private long pressedAtMs;
+	private boolean pressSneaking;
 	private boolean held;
 	private long hoverPosLong;
 	private boolean hoverValid;
@@ -123,6 +124,7 @@ public final class QuickWaypointController {
 	private void beginPress(Minecraft client) {
 		pressedAtMs = System.currentTimeMillis();
 		down = true;
+		pressSneaking = isSneaking(client);
 		held = false;
 		hoverValid = false;
 		hasLastPaintPos = false;
@@ -186,7 +188,7 @@ public final class QuickWaypointController {
 
 	private void maybeEnterPaintModeOnMove(Minecraft client) {
 		// Holding becomes paint mode once the cursor moves to another block after the initial tap.
-		if (!tapPerformed || !hoverValid || hoverPosLong == tapPosLong) {
+		if (!shouldEnterPaintMode(tapPerformed, hoverValid, hoverPosLong, tapPosLong, pressSneaking, isSneaking(client))) {
 			return;
 		}
 		boolean forceAdd = tapResult == TapResult.CREATED_NORMAL
@@ -194,6 +196,24 @@ public final class QuickWaypointController {
 			|| tapResult == TapResult.ADDED_TO_CLUMP
 			|| tapResult == TapResult.MOVED_INTO_CLUMP;
 		enterPaintMode(client, forceAdd, true);
+	}
+
+	static boolean shouldEnterPaintMode(
+		boolean tapPerformed,
+		boolean hoverValid,
+		long hoverPosLong,
+		long tapPosLong,
+		boolean pressSneaking,
+		boolean currentSneaking
+	) {
+		return tapPerformed
+			&& hoverValid
+			&& hoverPosLong != tapPosLong
+			&& pressSneaking == currentSneaking;
+	}
+
+	private static boolean isSneaking(Minecraft client) {
+		return client != null && client.player != null && client.player.isShiftKeyDown();
 	}
 
 	private void finishPress(Minecraft client) {
@@ -212,6 +232,7 @@ public final class QuickWaypointController {
 	private void resetHoldState() {
 		down = false;
 		pressedAtMs = 0L;
+		pressSneaking = false;
 		held = false;
 		hoverPosLong = 0L;
 		hoverValid = false;

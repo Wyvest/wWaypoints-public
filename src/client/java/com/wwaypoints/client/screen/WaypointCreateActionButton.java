@@ -11,8 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 final class WaypointCreateActionButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	enum VisualStyle {
 		DEFAULT,
-		NORMAL_SHARED,
-		PARTY_SHARED
+		ENCHANTED
 	}
 
 	private final Component description;
@@ -67,7 +66,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int width = getWidth();
 		int height = getHeight();
 		boolean hovered = active && isHovered;
-		boolean enchanted = visualStyle == VisualStyle.PARTY_SHARED;
+		boolean enchanted = visualStyle == VisualStyle.ENCHANTED;
 		int background = !active ? UiTheme.CONTROL_BG_DISABLED
 			: pressed && hovered ? 0x883A5270
 			: enchanted && hovered ? 0x70312649
@@ -78,9 +77,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 			: hovered ? 0x8069B0FF : UiTheme.CONTROL_BORDER_STRONG;
 
 		graphics.fill(x, y, x + width, y + height, background);
-		if (hovered && visualStyle == VisualStyle.NORMAL_SHARED) {
-			renderBlueGradient(graphics, x, y, width, height, hovered);
-		} else if (enchanted && hovered) {
+		if (enchanted && hovered) {
 			renderAnimatedPurpleGradient(graphics, x, y, width, height);
 		}
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, width, height, border);
@@ -125,18 +122,6 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		graphics.drawString(font, description, textX, y + 22, descriptionColor, false);
 		if (enchanted && hovered) {
 			renderHoverSparkles(graphics, x, y, width, height);
-		}
-	}
-
-	private static void renderBlueGradient(GuiGraphics graphics, int x, int y, int width, int height, boolean hovered) {
-		int alpha = hovered ? 88 : 58;
-		for (int offset = 1; offset < width - 1; offset++) {
-			float t = offset / (float)Math.max(1, width - 2);
-			int red = Math.round(83 + (32 - 83) * t);
-			int green = Math.round(174 + (82 - 174) * t);
-			int blue = Math.round(255 + (176 - 255) * t);
-			graphics.fill(x + offset, y + 1, x + offset + 1, y + height - 1,
-				(alpha << 24) | (red << 16) | (green << 8) | blue);
 		}
 	}
 

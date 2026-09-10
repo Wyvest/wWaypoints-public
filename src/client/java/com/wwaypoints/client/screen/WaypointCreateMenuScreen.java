@@ -118,7 +118,7 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 			Component.literal("New Shared Folder"),
 			Component.literal("Keep a folder live with other players."),
 			FOLDER_ICON, 16, () -> runOnWaypointList(waypointList::createSharedFolderFromContext, false),
-			WaypointCreateActionButton.VisualStyle.NORMAL_SHARED
+			WaypointCreateActionButton.VisualStyle.ENCHANTED
 		);
 		button.active = active;
 		addModalWidget(button);

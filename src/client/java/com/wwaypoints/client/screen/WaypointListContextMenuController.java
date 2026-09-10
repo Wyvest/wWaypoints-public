@@ -24,13 +24,6 @@ final class WaypointListContextMenuController {
 				if (root || folder) {
 					screen.contextMenuActions.add(new ContextAction("New Folder", false, screen::createFolderFromContext));
 				}
-				if (root) {
-					screen.contextMenuActions.add(new ContextAction("New Shared Folder", false, screen::createSharedFolderFromContext));
-				}
-				if (root || folder) {
-					screen.contextMenuActions.add(new ContextAction("Create Group", false, screen::createGroupFromContext));
-				}
-				screen.contextMenuActions.add(new ContextAction("Use template...", false, screen::openTemplatePicker));
 			}
 		}
 

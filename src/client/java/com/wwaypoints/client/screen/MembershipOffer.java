@@ -1,0 +1,54 @@
+package com.wwaypoints.client.screen;
+
+/** Context-specific copy; checkout and the tier-specific benefit list remain on Patreon. */
+enum MembershipOffer {
+	GENERAL("Everything Patreon unlocks",
+		"More ways to share, stay in sync, and explore what's next.", "Back"),
+	ONE_TIME("Send and receive waypoints with anyone",
+		"You and some selected recipients don’t have a paid Patreon membership. Subscribe to Patreon to send waypoints to anyone.",
+		"Back to send"),
+	LIVE_FOLDER("Keep everyone in sync.",
+		"Only the folder owner needs paid access. Friends join free, and waypoint changes stay in sync.", "Back"),
+	PARTY("Give your whole party live waypoints",
+		"One paid member powers live waypoints for the whole Hoplite party. Everyone else joins free.",
+		"Back to party");
+
+	final String title;
+	final String rule;
+	final String returnLabel;
+
+	MembershipOffer(String title, String rule, String returnLabel) {
+		this.title = title;
+		this.rule = rule;
+		this.returnLabel = returnLabel;
+	}
+
+	static String connectionLabel(boolean paid, boolean connected) {
+		return paid || connected ? "Refresh access" : "Already a member? Connect";
+	}
+
+	enum Action { MEMBERSHIP, VERIFY, CONTINUE }
+
+	static Action action(boolean paid, boolean partyPowered, boolean signedIn) {
+		if (!paid && !partyPowered) return Action.MEMBERSHIP;
+		return signedIn ? Action.CONTINUE : Action.VERIFY;
+	}
+
+	int accent() {
+		return switch (this) {
+			case GENERAL -> 0xFF91DEC4;
+			case ONE_TIME -> 0xFF6CA5FF;
+			case LIVE_FOLDER -> 0xFF91DEC4;
+			case PARTY -> 0xFFEDC878;
+		};
+	}
+
+	String action() {
+		return switch (this) {
+			case GENERAL -> "Unlock live sharing (" + PartyMembershipBenefits.PRICE + "/mo)";
+			case ONE_TIME -> "Unlock sharing (" + PartyMembershipBenefits.PRICE + "/mo)";
+			case LIVE_FOLDER -> "Unlock live sharing on Patreon";
+			case PARTY -> PartyMembershipBenefits.action();
+		};
+	}
+}

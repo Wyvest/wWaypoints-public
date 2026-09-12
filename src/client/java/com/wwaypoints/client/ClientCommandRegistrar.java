@@ -42,9 +42,11 @@ public final class ClientCommandRegistrar {
 		AutoPickTestCreator autoPickTestCreator
 	) {
 		CommandDispatcher<SharedSuggestionProvider> commands = (CommandDispatcher) dispatcher;
-			var addRoot = literal(ChatWaypointIntegration.ADD_COMMAND);
+			var addRoot = literal(ChatWaypointIntegration.ADD_COMMAND)
+				.requires(source -> ServerFeaturePolicy.allowsMod());
 
 			addRoot = addRoot.then(literal("autopick")
+				.requires(source -> ServerFeaturePolicy.allowsMod())
 				.executes(ctx -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {
@@ -88,6 +90,7 @@ public final class ClientCommandRegistrar {
 			commands.register(literal("add_add").redirect(addNode));
 
 			commands.register(literal("coords")
+				.requires(source -> ServerFeaturePolicy.allowsMod())
 				.executes(ctx -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {

@@ -1,6 +1,7 @@
 package com.wwaypoints.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.wwaypoints.protocol.WaypointsFeature;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,18 +20,24 @@ public final class ToggleSneakService {
 	}
 
 	public static boolean isEnabled() {
-		return enabled;
+		return enabled && ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 	}
 
 	public static boolean staySneakedInContainersEnabled(ModConfig config) {
-		return config != null && Boolean.TRUE.equals(config.toggleSneakStaySneakedInContainers);
+		return ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)
+			&& config != null && Boolean.TRUE.equals(config.toggleSneakStaySneakedInContainers);
 	}
 
 	public static boolean betterInteractionsEnabled(ModConfig config) {
-		return config != null && Boolean.TRUE.equals(config.toggleSneakBetterInteractions);
+		return ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)
+			&& config != null && Boolean.TRUE.equals(config.toggleSneakBetterInteractions);
 	}
 
 	public static void toggle(Minecraft client) {
+		if (!ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)) {
+			forceDisable(client);
+			return;
+		}
 		boolean next = !enabled;
 		if (next && client != null && client.options != null && client.options.keyShift != null) {
 			client.options.keyShift.setDown(false);
@@ -39,6 +46,10 @@ public final class ToggleSneakService {
 	}
 
 	public static void tickKeybindOverrides(Minecraft client, ModConfig config) {
+		if (!ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)) {
+			forceDisable(client);
+			return;
+		}
 		boolean overridesEnabled = config != null && config.sneakKeybindOverrides;
 		boolean physicalSneakDown = isPhysicalSneakKeyDown(client);
 		if (client != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(client) != null) {
@@ -65,7 +76,7 @@ public final class ToggleSneakService {
 	}
 
 	public static void renderIndicator(GuiGraphics graphics, ModConfig config) {
-		if (graphics == null || !enabled) {
+		if (graphics == null || !isEnabled()) {
 			return;
 		}
 		ModConfig.ToggleSneakIndicatorMode mode = config != null && config.toggleSneakIndicatorMode != null
@@ -109,6 +120,16 @@ public final class ToggleSneakService {
 	public static void popInteractionSuppression() {
 		int depth = INTERACTION_SUPPRESS_DEPTH.get();
 		INTERACTION_SUPPRESS_DEPTH.set(Math.max(0, depth - 1));
+	}
+
+	public static void forceDisable(Minecraft client) {
+		enabled = false;
+		cancelArmed = false;
+		normalKeyWasDown = false;
+		INTERACTION_SUPPRESS_DEPTH.remove();
+		if (client != null && client.options != null && client.options.keyShift != null) {
+			client.options.keyShift.setDown(false);
+		}
 	}
 
 	private static boolean isPhysicalSneakKeyDown(Minecraft client) {

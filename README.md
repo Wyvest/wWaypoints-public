@@ -10,6 +10,12 @@ Native client integrations are built for Fabric/Quilt, NeoForge, and Forge acros
 the supported Minecraft compatibility cohorts. Use `./gradlew buildCohorts` to
 produce the complete distribution matrix.
 
+Servers running wUtilities can advertise a connection-scoped
+`wwaypoints:policy` bitmask. Clients honor controls for the entire mod,
+container toggle-sneak behavior, and sign-editor popup suppression. Death
+waypoints, chat coordinate capture, and Hoplite automation have no separate block.
+The policy resets on disconnect and does not change the player's saved preferences.
+
 ## Development
 
 On Windows, `runClient.bat` starts the default Minecraft 1.21.11 Fabric client.

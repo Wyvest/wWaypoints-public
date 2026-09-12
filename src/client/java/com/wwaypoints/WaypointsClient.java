@@ -38,6 +38,9 @@ import com.wwaypoints.client.HopliteWaypointRuntime;
 import com.wwaypoints.client.ModKeybindings;
 import com.wwaypoints.client.ServerTransferService;
 import com.wwaypoints.client.StartupStateService;
+import com.wwaypoints.client.ServerFeaturePolicy;
+import com.wwaypoints.protocol.WaypointsFeature;
+import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import com.wwaypoints.client.util.ClientDimensionUtils;
 import com.wwaypoints.client.util.KeyMappingUtils;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -76,6 +79,7 @@ public class WaypointsClient
 	private static ModConfig config;
 	private static final ModKeybindings keybindings = new ModKeybindings();
 	public static final WaypointManager waypointManager = new WaypointManager();
+	private static final WaypointManager POLICY_HIDDEN_MANAGER = new WaypointManager();
 	private static final WaypointKeybindHandler keybindHandler = new WaypointKeybindHandler(new WaypointKeybindHandler.Context() {
 		@Override public ModKeybindings keybindings() { return keybindings; }
 		@Override public ModConfig config() { return getConfig(); }
@@ -172,6 +176,18 @@ public class WaypointsClient
 
 	public static boolean isToggleSneakEnabled() {
 		return ToggleSneakService.isEnabled();
+	}
+
+	public static boolean isAllowedByServer() {
+		return ServerFeaturePolicy.allowsMod();
+	}
+
+	public static void addServerPolicyListener(Runnable listener) {
+		ServerFeaturePolicy.addListener(listener);
+	}
+
+	public static void acceptServerPolicy(WaypointsPolicyPayload payload) {
+		if (ServerFeaturePolicy.apply(payload)) enforceServerPolicy(Minecraft.getInstance());
 	}
 
 	public static boolean shouldToggleSneakStaySneakedInContainers() {
@@ -292,15 +308,23 @@ public class WaypointsClient
 	}
 
 	public static void tickClient(Minecraft client) {
+		if (!ServerFeaturePolicy.allowsMod()) {
+			enforceServerPolicy(client);
+			return;
+		}
 		com.wwaypoints.client.diagnostics.HopliteCapture.tick(client);
 		com.wwaypoints.client.hoplite.HoplitePartyIntegration.tick(client);
 		WaylandCursorRecoveryService.tick(client);
 		tickWorldContext(client);
 		tickServerTransferDetection(client);
 		WaypointSharingService.get().tick(client);
-		hopliteWaypointRuntime.tickSupplyDrops(client);
+		if (ServerFeaturePolicy.allowsMod()) {
+			hopliteWaypointRuntime.tickSupplyDrops(client);
+		}
 		tickDeathWaypoints(client);
-		hopliteWaypointRuntime.tickAutoPick(client);
+		if (ServerFeaturePolicy.allowsMod()) {
+			hopliteWaypointRuntime.tickAutoPick(client);
+		}
 		maybeCreateDeathWaypointOnDeath(client);
 		handlePresetCreateWaypointKeys(client);
 		handleOpenWaypointMenuKey(client);
@@ -330,6 +354,7 @@ public class WaypointsClient
 
 	private static void handleOpenWaypointMenuKey(Minecraft client) {
 		while (keybindings.openWaypointMenu().consumeClick()) {
+			if (!ServerFeaturePolicy.allowsMod()) continue;
 			if (client.player == null || client.level == null) {
 				showJoinWorldFirst(client);
 				continue;
@@ -391,6 +416,7 @@ public class WaypointsClient
 	}
 
 	public static void handleWorldJoin(Minecraft client) {
+		ServerFeaturePolicy.reset();
 		WaypointStorage.flushPendingSaves();
 		String resolvedWorldId = WorldContextResolver.worldId(client);
 		serverTransferService.onWorldJoin(client);
@@ -427,6 +453,7 @@ public class WaypointsClient
 		resetDeathTracking();
 		clearProjectedRenderWaypoints();
 		WaypointStorage.clearActiveLocation();
+		ServerFeaturePolicy.reset();
 	}
 
 	private static void resetDeathTracking() {
@@ -450,7 +477,9 @@ public class WaypointsClient
 	}
 
 	private static void maybeCreateDeathWaypointOnDeath(Minecraft client) {
-		deathWaypointRuntime.maybeCreateOnDeath(client);
+		if (ServerFeaturePolicy.allowsMod()) {
+			deathWaypointRuntime.maybeCreateOnDeath(client);
+		}
 	}
 
 	public static boolean isSystemHopliteFolder(Waypoint waypoint) {
@@ -622,6 +651,7 @@ public class WaypointsClient
 	}
 
 	public static WaypointManager getRenderWaypointManager() {
+		if (!ServerFeaturePolicy.allowsMod()) return POLICY_HIDDEN_MANAGER;
 		return renderProjectionService.renderManager(waypointManager, currentWorldId, currentDimensionId, WaypointsClient::canonicalizeDimensionId);
 	}
 
@@ -886,10 +916,12 @@ public class WaypointsClient
 	}
 
 	public static Component withClickableCoords(Component message) {
+		if (!ServerFeaturePolicy.allowsMod()) return message;
 		return ChatWaypointIntegration.withClickableCoords(message);
 	}
 
 	private static void openWaypointMenuCreateFromChatCoords(int x, Integer y, int z, boolean yAsHint) {
+		if (!ServerFeaturePolicy.allowsMod()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null) {
 			return;
@@ -905,15 +937,32 @@ public class WaypointsClient
 	}
 
 	public static void handleAutoPickUse(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult providedHit) {
-		hopliteWaypointRuntime.handleAutoPickUse(player, providedHit);
+		if (ServerFeaturePolicy.allowsMod()) {
+			hopliteWaypointRuntime.handleAutoPickUse(player, providedHit);
+		}
 	}
 
 	public static boolean isAutoPickWaypoint(Waypoint waypoint) {
-		return hopliteWaypointRuntime.isAutoPickWaypoint(waypoint);
+		return ServerFeaturePolicy.allowsMod()
+			&& hopliteWaypointRuntime.isAutoPickWaypoint(waypoint);
 	}
 
 	public static float autoPickArrivalAlphaMul(Waypoint waypoint) {
 		return hopliteWaypointRuntime.autoPickArrivalAlphaMultiplier(waypoint);
+	}
+
+	private static void enforceServerPolicy(Minecraft client) {
+		if (!ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)) {
+			ToggleSneakService.forceDisable(client);
+		}
+		if (!ServerFeaturePolicy.allowsMod() && client != null) {
+			Screen screen = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
+			if (screen != null && screen.getClass().getName().startsWith("com.wwaypoints.")) {
+				client.setScreen(null);
+			}
+			clearProjectedRenderWaypoints();
+			WaypointSharingService.get().onWorldDisconnect();
+		}
 	}
 
 	private static void notifyWaypointMenuNavigationChangedIfOpen() {

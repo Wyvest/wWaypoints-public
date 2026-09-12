@@ -42,6 +42,7 @@ public final class ChatWaypointIntegration {
 		String raw = message != null ? message.trim() : "";
 		if (raw.startsWith("/")) raw = raw.substring(1);
 		if (!raw.startsWith(ADD_COMMAND)) return false;
+		if (!ServerFeaturePolicy.allowsMod()) return false;
 		ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(raw.substring(ADD_COMMAND.length()).trim());
 		if (coords == null || coordinateOpener == null) return false;
 		coordinateOpener.open(coords.x(), coords.y(), coords.z(), coords.y() == null);
@@ -60,7 +61,8 @@ public final class ChatWaypointIntegration {
 		}
 		String plain = message.getString().trim();
 		ChatCoordinateService.Coordinates coords = ChatCoordinateService.find(plain);
-		boolean autoSupply = config != null && config.hopliteEnabled && config.hopliteAutoSupplyDropWaypoints;
+		boolean autoSupply = ServerFeaturePolicy.allowsMod()
+			&& config != null && config.hopliteEnabled && config.hopliteAutoSupplyDropWaypoints;
 		if (autoSupply && coords != null && !plain.isBlank() && plain.toLowerCase(java.util.Locale.ROOT).contains("supply drop")) {
 			supplyDropCreator.create(coords.x(), coords.z());
 		}
@@ -68,6 +70,7 @@ public final class ChatWaypointIntegration {
 	}
 
 	public static Component withClickableCoords(Component message) {
+		if (!ServerFeaturePolicy.allowsMod()) return message;
 		return ChatCoordinateService.withClickableCoordinates(message, ADD_COMMAND);
 	}
 }

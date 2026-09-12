@@ -131,6 +131,7 @@ public final class WaypointOverlayLabelRenderer {
 		WaypointManager waypointManager,
 		ModConfig cfg
 	) {
+		if (!com.wwaypoints.client.ServerFeaturePolicy.allowsMod()) return;
 		if (guiGraphics == null || waypointManager == null || cfg == null) {
 			return;
 		}

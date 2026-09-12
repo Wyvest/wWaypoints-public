@@ -218,6 +218,7 @@ public final class WaypointWorldRenderer {
 	 * Minecraft clears the main target's world-depth texture for HUD rendering.
 	 */
 	public static void renderAfterShaderComposite() {
+		if (!ServerFeaturePolicy.allowsMod()) return;
 		WaypointPostCompositeFillRenderer.renderCapturedFrame();
 	}
 
@@ -242,6 +243,7 @@ public final class WaypointWorldRenderer {
 	}
 
 	public static boolean shouldRenderVanillaBlockOutline() {
+		if (!ServerFeaturePolicy.allowsMod()) return true;
 		Minecraft mc = Minecraft.getInstance();
 		WaypointManager waypointManager = REGISTERED_MANAGER;
 		if (mc == null || mc.hitResult == null || waypointManager == null) {
@@ -305,6 +307,7 @@ public final class WaypointWorldRenderer {
 		boolean renderOutlines,
 		Vec3 cameraPosOverride
 	) {
+			if (!ServerFeaturePolicy.allowsMod()) return;
 			ModConfig cfg = configSupplier.get();
 			if (cfg == null) {
 				return;

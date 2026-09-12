@@ -3,6 +3,8 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.ServerFeaturePolicy;
+import com.wwaypoints.protocol.WaypointsFeature;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -81,6 +83,7 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			}
 		);
 		addRenderableWidget(staySneakedInContainersToggle);
+		staySneakedInContainersToggle.active = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 		y += ROW_H + GAP + 16;
 
 		betterSneakInteractionsToggle = new UiToggle(
@@ -95,6 +98,7 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			}
 		);
 		addRenderableWidget(betterSneakInteractionsToggle);
+		betterSneakInteractionsToggle.active = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 		y += ROW_H + GAP + 16;
 
 		sneakKeybindOverridesToggle = new UiToggle(
@@ -109,6 +113,7 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			}
 		);
 		addRenderableWidget(sneakKeybindOverridesToggle);
+		sneakKeybindOverridesToggle.active = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 		y += ROW_H + GAP + 16;
 
 		toggleSneakIndicatorDropdown = new UiDropdown<>(
@@ -126,6 +131,7 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			}
 		);
 		addRenderableWidget(toggleSneakIndicatorDropdown);
+		toggleSneakIndicatorDropdown.active = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 		y += ROW_H + GAP + 16;
 
 		toggleSneakKeybindButton = new UiButton(
@@ -137,6 +143,7 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			this::beginToggleSneakKeybindCapture
 		);
 		addRenderableWidget(toggleSneakKeybindButton);
+		toggleSneakKeybindButton.active = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 
 		int doneW = 90;
 		UiButton done = new UiButton(panelX + panelW - PAD - doneW, panelY + panelH - PAD - ROW_H, doneW, ROW_H, Component.literal("Done"), this::closeScreen);

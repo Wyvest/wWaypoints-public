@@ -4,6 +4,7 @@
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ChatWaypointIntegration;
 import com.wwaypoints.client.ToggleSneakService;
+import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.client.Minecraft;
 //? if >=1.20.5
@@ -23,6 +24,16 @@ import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+//? if >=1.20.5
+import net.minecraft.network.protocol.PacketFlow;
+//? if >=1.20.5
+import net.minecraftforge.network.ChannelBuilder;
+//? if >=1.20.5
+import net.minecraftforge.network.NetworkProtocol;
+//? if <1.20.5
+import net.minecraftforge.network.NetworkEvent;
+//? if <1.20.5
+import net.minecraftforge.network.NetworkRegistry;
 
 // Native Forge event adapter for the classic Forge event bus.
 final class WaypointsForgeClientEvents {
@@ -47,6 +58,7 @@ final class WaypointsForgeClientEvents {
 		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::incomingChat);
 		//? if <1.20.5
 		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::renderHud);
+		registerPolicyReceiver();
 	}
 
 	private static void registerKeyBindings(RegisterKeyMappingsEvent event) {
@@ -90,6 +102,35 @@ final class WaypointsForgeClientEvents {
 		boolean overlay = event instanceof ClientChatReceivedEvent.System system && system.isOverlay();
 		ChatWaypointIntegration.handleIncomingMessage(event.getMessage(), overlay);
 	}
+
+	//? if >=1.20.5 {
+	/^private static void registerPolicyReceiver() {
+		ChannelBuilder.named(WaypointsPolicyPayload.CHANNEL)
+			.networkProtocolVersion(WaypointsPolicyPayload.PROTOCOL_VERSION)
+			.optional()
+			.payloadChannel()
+			.protocol(NetworkProtocol.PLAY)
+			.flow(PacketFlow.CLIENTBOUND)
+			.add(WaypointsPolicyPayload.TYPE, WaypointsPolicyPayload.CODEC,
+				(payload, context) -> context.enqueueWork(() -> WaypointsClient.acceptServerPolicy(payload)))
+			.build();
+	}
+	^///?} else {
+	private static void registerPolicyReceiver() {
+		var channel = NetworkRegistry.newEventChannel(
+			WaypointsPolicyPayload.CHANNEL,
+			() -> Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION),
+			NetworkRegistry.acceptMissingOr(Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION)),
+			NetworkRegistry.acceptMissingOr(Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION))
+		);
+		channel.addListener((NetworkEvent.ServerCustomPayloadEvent event) -> {
+			WaypointsPolicyPayload payload = WaypointsPolicyPayload.decode(event.getPayload());
+			NetworkEvent.Context context = event.getSource().get();
+			context.enqueueWork(() -> WaypointsClient.acceptServerPolicy(payload));
+			context.setPacketHandled(true);
+		});
+	}
+	//?}
 
 	//? if <1.20.5 {
 	/^private static void renderHud(RenderGuiEvent.Post event) {

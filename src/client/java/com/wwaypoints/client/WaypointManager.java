@@ -912,7 +912,7 @@ public class WaypointManager {
 				}
 			}
 		}
-		pruneEmptyGroups();
+		pruneInvalidGroupMembers();
 		unnamedClumpFallbackDirty = true;
 	}
 
@@ -920,7 +920,7 @@ public class WaypointManager {
 		folderHierarchy.pruneAndReindex(waypoints);
 	}
 
-	private void pruneEmptyGroups() {
+	private void pruneInvalidGroupMembers() {
 		List<String> groupIds = new ArrayList<>(groupsById.keySet());
 		for (String groupId : groupIds) {
 			GroupData data = groupsById.get(groupId);
@@ -935,14 +935,9 @@ public class WaypointManager {
 					data.removeMember(memberId);
 				}
 			}
-			if (data.size() <= 0) {
-				Waypoint group = getById(groupId);
-				if (group != null) {
-					removeWaypoint(group);
-				} else {
-					groupsById.remove(groupId);
-				}
-			}
+			// Empty groups are valid UI-created containers; loading or sharing must
+			// preserve them, including their folder membership and stored position.
+			if (getById(groupId) == null) groupsById.remove(groupId);
 		}
 	}
 

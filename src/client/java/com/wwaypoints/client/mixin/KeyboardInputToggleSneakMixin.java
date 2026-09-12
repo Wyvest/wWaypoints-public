@@ -4,9 +4,9 @@ import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.KeyboardInput;
 //? if >=1.21.2 {
-/*import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec2;
-*///?}
+//?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -34,7 +34,7 @@ public abstract class KeyboardInputToggleSneakMixin {
 			}
 		}
 		//? if >=1.21.2 {
-		/*ClientInputAccessor accessor = (ClientInputAccessor) this;
+		ClientInputAccessor accessor = (ClientInputAccessor) this;
 		Input keyPresses = accessor.wwaypoints$getKeyPresses();
 		if (keyPresses == null || keyPresses.shift()) {
 			return;
@@ -54,8 +54,8 @@ public abstract class KeyboardInputToggleSneakMixin {
 			calculateImpulse(updated.left(), updated.right()),
 			calculateImpulse(updated.forward(), updated.backward())
 		).normalized());
-		*///?} else {
-		((net.minecraft.client.player.Input) (Object) this).shiftKeyDown = true;
-		//?}
+		//?} else {
+		/*((net.minecraft.client.player.Input) (Object) this).shiftKeyDown = true;
+		*///?}
 	}
 }

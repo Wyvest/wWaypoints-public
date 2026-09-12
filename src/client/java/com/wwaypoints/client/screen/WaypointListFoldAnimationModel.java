@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 final class WaypointListFoldAnimationModel {
 	private WaypointListFoldAnimationModel() {
@@ -209,13 +209,13 @@ final class WaypointListFoldAnimationModel {
 		return animatedIds;
 	}
 
-	static ResourceLocation folderIconTexture(
+	static Identifier folderIconTexture(
 		String folderId,
 		boolean folded,
 		float easedProgress,
-		ResourceLocation closedIcon,
-		ResourceLocation openIcon,
-		ResourceLocation halfIcon
+		Identifier closedIcon,
+		Identifier openIcon,
+		Identifier halfIcon
 	) {
 		if (folderId == null) {
 			return folded ? closedIcon : openIcon;
@@ -244,7 +244,7 @@ final class WaypointListFoldAnimationModel {
 		return !folderIds.isEmpty() || !groupIds.isEmpty();
 	}
 
-	static ResourceLocation folderToggleIconTexture(
+	static Identifier folderToggleIconTexture(
 		Boolean targetOpen,
 		Set<String> folderIds,
 		Set<String> groupIds,
@@ -252,9 +252,9 @@ final class WaypointListFoldAnimationModel {
 		Map<String, Boolean> groupAnimTargets,
 		Runnable clearToggleAnimationTracking,
 		BooleanSupplier openSupplier,
-		ResourceLocation openIcon,
-		ResourceLocation closedIcon,
-		ResourceLocation halfIcon
+		Identifier openIcon,
+		Identifier closedIcon,
+		Identifier halfIcon
 	) {
 		if (targetOpen != null) {
 			if (toggleAnimationActive(targetOpen, folderIds, groupIds, folderAnimTargets, groupAnimTargets)) {

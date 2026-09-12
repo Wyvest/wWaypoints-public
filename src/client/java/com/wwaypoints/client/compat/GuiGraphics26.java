@@ -6,7 +6,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fStack;
@@ -85,22 +85,22 @@ public final class GuiGraphics {
 	public void setComponentTooltipForNextFrame(Font font, List<Component> lines, int x, int y) { extractor.setComponentTooltipForNextFrame(font, lines, x, y); }
 	public void renderItem(ItemStack stack, int x, int y) { extractor.item(stack, x, y); }
 
-	public void blit(RenderPipeline pipeline, ResourceLocation texture, int x, int y, float u, float v,
+	public void blit(RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v,
 		int width, int height, int textureWidth, int textureHeight, int tintArgb) {
 		extractor.blit(pipeline, texture, x, y, u, v, width, height, textureWidth, textureHeight, tintArgb);
 	}
 
-	public void blit(RenderPipeline pipeline, ResourceLocation texture, int x, int y, float u, float v,
+	public void blit(RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v,
 		int width, int height, int textureWidth, int textureHeight) {
 		blit(pipeline, texture, x, y, u, v, width, height, textureWidth, textureHeight, 0xFFFFFFFF);
 	}
 
-	public void blit(RenderPipeline pipeline, ResourceLocation texture, int x, int y, float u, float v,
+	public void blit(RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v,
 		int width, int height, int sourceWidth, int sourceHeight, int textureWidth, int textureHeight) {
 		blit(pipeline, texture, x, y, u, v, width, height, textureWidth, textureHeight, 0xFFFFFFFF);
 	}
 
-	public void blit(RenderPipeline pipeline, ResourceLocation texture, int x, int y, float u, float v,
+	public void blit(RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v,
 		int width, int height, int sourceWidth, int sourceHeight, int textureWidth, int textureHeight, int tintArgb) {
 		blit(pipeline, texture, x, y, u, v, width, height, textureWidth, textureHeight, tintArgb);
 	}

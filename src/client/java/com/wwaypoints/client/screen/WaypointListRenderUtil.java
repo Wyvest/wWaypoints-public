@@ -3,7 +3,7 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.ColorUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 final class WaypointListRenderUtil {
@@ -38,7 +38,7 @@ final class WaypointListRenderUtil {
 
 	static void blitTintedScaledIcon(
 		GuiGraphics guiGraphics,
-		ResourceLocation texture,
+		Identifier texture,
 		int x,
 		int y,
 		int drawW,
@@ -70,7 +70,7 @@ final class WaypointListRenderUtil {
 
 	static void blitTintedScaledFolderIcon(
 		GuiGraphics guiGraphics,
-		ResourceLocation texture,
+		Identifier texture,
 		int x,
 		int y,
 		int drawW,
@@ -85,7 +85,7 @@ final class WaypointListRenderUtil {
 
 	static void blitSharedFolderGradientIcon(
 		GuiGraphics guiGraphics,
-		ResourceLocation texture,
+		Identifier texture,
 		int x,
 		int y,
 		int drawW,
@@ -123,7 +123,7 @@ final class WaypointListRenderUtil {
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();
 	}
 
-	static void renderLockIcon(GuiGraphics guiGraphics, ResourceLocation lockTexture, int x, int y, int w, int h, int tintRgb, float alpha) {
+	static void renderLockIcon(GuiGraphics guiGraphics, Identifier lockTexture, int x, int y, int w, int h, int tintRgb, float alpha) {
 		if (guiGraphics == null || lockTexture == null || w <= 0 || h <= 0) {
 			return;
 		}

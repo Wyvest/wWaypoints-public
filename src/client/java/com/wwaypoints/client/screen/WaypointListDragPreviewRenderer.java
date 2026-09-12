@@ -10,7 +10,7 @@ import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 final class WaypointListDragPreviewRenderer {
 	private WaypointListDragPreviewRenderer() {
@@ -84,7 +84,7 @@ final class WaypointListDragPreviewRenderer {
 
 	static void renderFolderIcon(
 		GuiGraphics guiGraphics,
-		ResourceLocation icon,
+		Identifier icon,
 		int textX,
 		int previewY,
 		int previewH,
@@ -109,7 +109,7 @@ final class WaypointListDragPreviewRenderer {
 		PreviewLayout layout,
 		boolean folderHeader,
 		boolean groupHeader,
-		ResourceLocation folderIcon,
+		Identifier folderIcon,
 		int folderTintArgb,
 		boolean sharedFolder,
 		int folderFoldButtonW,
@@ -175,7 +175,7 @@ final class WaypointListDragPreviewRenderer {
 		IconElement.Source rowIconSource,
 		Supplier<String> blockIconId,
 		Supplier<String> customIconFile,
-		ResourceLocation folderOpenIcon,
+		Identifier folderOpenIcon,
 		int folderFoldButtonW,
 		int folderIconTextGap,
 		int groupFoldButtonW,
@@ -270,7 +270,7 @@ final class WaypointListDragPreviewRenderer {
 		Supplier<IconElement.Source> rowIconSource,
 		Supplier<String> blockIconId,
 		Supplier<String> customIconFile,
-		ResourceLocation folderOpenIcon,
+		Identifier folderOpenIcon,
 		int folderFoldButtonW,
 		int folderIconTextGap,
 		int groupFoldButtonW,

@@ -9,10 +9,10 @@ import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 //? if >=1.21.9 {
-/*import net.minecraft.world.entity.player.PlayerSkin;
- *///?} else if >=1.20.2 {
-import net.minecraft.client.resources.PlayerSkin;
-//?}
+import net.minecraft.world.entity.player.PlayerSkin;
+//?} else if >=1.20.2 {
+/*import net.minecraft.client.resources.PlayerSkin;
+*///?}
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -27,7 +27,7 @@ final class SharePlayerFace {
 	private static final Map<String, PlayerSkin> CACHED_SKINS = new ConcurrentHashMap<>();
 	private static final Set<UUID> REMOTE_SKIN_LOADS = ConcurrentHashMap.newKeySet();
 	//?} else {
-	/*private static final Map<String, net.minecraft.resources.ResourceLocation> CACHED_SKINS = new ConcurrentHashMap<>();
+	/*private static final Map<String, net.minecraft.resources.Identifier> CACHED_SKINS = new ConcurrentHashMap<>();
 	*///?}
 	private SharePlayerFace() { }
 
@@ -46,7 +46,7 @@ final class SharePlayerFace {
 			PlayerInfo info = minecraft.getConnection() != null ? minecraft.getConnection().getPlayerInfo(safeName) : null;
 			if (info == null && minecraft.getConnection() != null) {
 				for (PlayerInfo candidate : minecraft.getConnection().getOnlinePlayers()) {
-					if (candidate.getProfile().getName().equalsIgnoreCase(safeName)) {
+					if (candidate.getProfile().name().equalsIgnoreCase(safeName)) {
 						info = candidate;
 						break;
 					}
@@ -55,10 +55,10 @@ final class SharePlayerFace {
 			UUID listedUuid = null;
 			if (info != null) {
 				//? if >=1.21.9 {
-				/*listedUuid = info.getProfile().id();
-				*///?} else {
-				listedUuid = info.getProfile().getId();
-				//?}
+				listedUuid = info.getProfile().id();
+				//?} else {
+				/*listedUuid = info.getProfile().getId();
+				*///?}
 				if (listedUuid != null) SharingPlayerIdentities.remember(safeName, listedUuid.toString());
 			}
 			UUID skinUuid = verifiedUuid != null ? verifiedUuid : listedUuid;
@@ -80,7 +80,7 @@ final class SharePlayerFace {
 			if (skin == null) skin = DefaultPlayerSkin.get(fallbackUuid);
 			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
 			//?} else {
-			/*net.minecraft.resources.ResourceLocation skin = info != null ? info.getSkinLocation() : CACHED_SKINS.get(cacheKey);
+			/*net.minecraft.resources.Identifier skin = info != null ? info.getSkinLocation() : CACHED_SKINS.get(cacheKey);
 			if (info != null) CACHED_SKINS.put(cacheKey, skin);
 			if (skin == null) skin = minecraft.getSkinManager().getInsecureSkinLocation(new com.mojang.authlib.GameProfile(fallbackUuid, username));
 			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
@@ -95,7 +95,7 @@ final class SharePlayerFace {
 		if (!REMOTE_SKIN_LOADS.add(uuid)) return;
 		GameProfile profile = new GameProfile(uuid, username);
 		//? if >=1.21.9 {
-		/*java.util.concurrent.CompletableFuture
+		java.util.concurrent.CompletableFuture
 			.supplyAsync(() -> minecraft.services().sessionService().fetchProfile(uuid, true))
 			.thenCompose(result -> result != null
 				? minecraft.getSkinManager().get(result.profile())
@@ -104,16 +104,17 @@ final class SharePlayerFace {
 			if (error == null) result.ifPresent(skin -> CACHED_SKINS.put(cacheKey, skin));
 			REMOTE_SKIN_LOADS.remove(uuid);
 		});
-		*///?} else {
-		minecraft.getSkinManager().getOrLoad(profile).whenComplete((skin, error) -> {
-			//? if >=1.21.4 {
-			/*if (error == null) skin.ifPresent(loaded -> CACHED_SKINS.put(cacheKey, loaded));
-			*///?} else {
-			if (error == null && skin != null) CACHED_SKINS.put(cacheKey, skin);
-			//?}
+		//?} else if >=1.21.4 {
+		/*minecraft.getSkinManager().getOrLoad(profile).whenComplete((skin, error) -> {
+			if (error == null) skin.ifPresent(loaded -> CACHED_SKINS.put(cacheKey, loaded));
 			REMOTE_SKIN_LOADS.remove(uuid);
 		});
-		//?}
+		*///?} else {
+		/*minecraft.getSkinManager().getOrLoad(profile).whenComplete((skin, error) -> {
+			if (error == null && skin != null) CACHED_SKINS.put(cacheKey, skin);
+			REMOTE_SKIN_LOADS.remove(uuid);
+		});
+		*///?}
 	}
 	//?}
 }

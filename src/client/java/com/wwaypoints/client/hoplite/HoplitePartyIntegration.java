@@ -55,10 +55,10 @@ public final class HoplitePartyIntegration {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null) {
 			//? if >=1.21.9 {
-			/*names.add(mc.player.getGameProfile().name().toLowerCase(Locale.ROOT));
-			*///?} else {
-			names.add(mc.player.getGameProfile().getName().toLowerCase(Locale.ROOT));
-			//?}
+			names.add(mc.player.getGameProfile().name().toLowerCase(Locale.ROOT));
+			//?} else {
+			/*names.add(mc.player.getGameProfile().getName().toLowerCase(Locale.ROOT));
+			*///?}
 			String displayed = HoplitePartyState.username(mc.player.getName().getString());
 			if (!displayed.isEmpty()) names.add(displayed.toLowerCase(Locale.ROOT));
 		}
@@ -77,10 +77,10 @@ public final class HoplitePartyIntegration {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.getConnection() != null) for (var player : mc.getConnection().getOnlinePlayers()) {
 			//? if >=1.21.9 {
-			/*names.add(player.getProfile().name().toLowerCase(Locale.ROOT));
-			*///?} else {
-			names.add(player.getProfile().getName().toLowerCase(Locale.ROOT));
-			//?}
+			names.add(player.getProfile().name().toLowerCase(Locale.ROOT));
+			//?} else {
+			/*names.add(player.getProfile().getName().toLowerCase(Locale.ROOT));
+			*///?}
 		}
 		return Set.copyOf(names);
 	}

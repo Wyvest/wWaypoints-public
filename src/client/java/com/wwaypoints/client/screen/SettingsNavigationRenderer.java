@@ -3,7 +3,7 @@ package com.wwaypoints.client.screen;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -100,7 +100,7 @@ final class SettingsNavigationRenderer {
 		int mouseX,
 		int mouseY,
 		java.util.function.Function<SettingsSidebarRow, String> labelFor,
-		java.util.function.Function<SettingsSidebarRow, ResourceLocation> iconFor
+		java.util.function.Function<SettingsSidebarRow, Identifier> iconFor
 	) {
 		boolean pressingSidebar = pillPressGroup == SettingsPillGroup.SIDEBAR;
 		for (SettingsSidebarRow row : rows) {
@@ -119,7 +119,7 @@ final class SettingsNavigationRenderer {
 			}
 			String label = labelFor.apply(row);
 			int color = UiRenderUtil.argbLerp(-4208688, -1381654, tOverlap);
-			ResourceLocation navIcon = iconFor.apply(row);
+			Identifier navIcon = iconFor.apply(row);
 			int labelX = row.x + 12;
 			if (navIcon != null) {
 				int iconY = row.y + (row.h - 16) / 2;

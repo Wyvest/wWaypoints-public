@@ -1,5 +1,5 @@
 //? if >=1.21.6 {
-/*package com.wwaypoints.client.mixin;
+package com.wwaypoints.client.mixin;
 
 import com.wwaypoints.client.WaypointWorldRenderer;
 import net.minecraft.client.DeltaTracker;
@@ -25,4 +25,4 @@ public abstract class GameRendererPostCompositeFillMixin {
 		WaypointWorldRenderer.renderAfterShaderComposite();
 	}
 }
-*///?}
+//?}

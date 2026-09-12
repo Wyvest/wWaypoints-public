@@ -3,17 +3,17 @@ package com.wwaypoints.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 //? if >=1.21
-//import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 //? if <1.21
-import com.mojang.blaze3d.vertex.BufferBuilder;
+//import com.mojang.blaze3d.vertex.BufferBuilder;
 import net.minecraft.client.Minecraft;
 //? if <26.2
 import net.minecraft.client.renderer.MultiBufferSource;
 //? if >=26.2
 //import net.minecraft.client.renderer.SubmitNodeCollector;
 //? if >=1.21.10
-//import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.HalfTransparentBlock;
 import net.minecraft.world.level.block.SlimeBlock;
@@ -30,8 +30,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 //? if >=1.21.10 && fabric {
-/*import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-*///?}
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+//?}
 import com.wwaypoints.WaypointsClient;
 
 import java.util.ArrayList;
@@ -56,10 +56,10 @@ public final class WaypointWorldRenderer {
 	private static final double DEATH_WAYPOINT_FADE_END_BLOCKS = 5.0;
 	private static final double OUTLINE_EXPAND = 0.002;
 	//? if >=1.21 {
-	/*private static final ByteBufferBuilder IMMEDIATE_BUILDER = new ByteBufferBuilder(256 * 1024);
-	*///?} else {
-	private static final BufferBuilder IMMEDIATE_BUILDER = new BufferBuilder(256 * 1024);
-	//?}
+	private static final ByteBufferBuilder IMMEDIATE_BUILDER = new ByteBufferBuilder(256 * 1024);
+	//?} else {
+	/*private static final BufferBuilder IMMEDIATE_BUILDER = new BufferBuilder(256 * 1024);
+	*///?}
 	private static volatile WaypointManager REGISTERED_MANAGER;
 	private static volatile Supplier<ModConfig> REGISTERED_CONFIG_SUPPLIER;
 	private static final Map<String, DoubleRef> TMP_GROUP_MIN_DIST_SQ = new HashMap<>();
@@ -100,9 +100,9 @@ public final class WaypointWorldRenderer {
 	*///?}
 
 	//? if >=1.21.10 && fabric {
-	/*/^*
+	/**
 	 * Render during the world render pass. Called from {@link net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents}.
-	 ^/
+	 */
 	public static void renderAfterEntities(WorldRenderContext context) {
 		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
 		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
@@ -115,11 +115,11 @@ public final class WaypointWorldRenderer {
 		}
 
 		//? if >=26.2 {
-		/^SubmitNodeCollector queue = context.commandQueue();
+		/*SubmitNodeCollector queue = context.commandQueue();
 		MultiBufferSource.BufferSource consumers = new MultiBufferSource.BufferSource(queue);
 		render(matrices, consumers, true, queue, manager, supplier, BlockRenderPass.ALL, true, true, null);
 		consumers.flushAll();
-		^///?} else {
+		*///?} else {
 		MultiBufferSource consumers = context.consumers();
 		boolean needsEndBatch = false;
 		if (consumers == null) {
@@ -129,10 +129,10 @@ public final class WaypointWorldRenderer {
 		}
 
 		//? if >=1.21.10 {
-		/^Object queue = context.commandQueue();
+		Object queue = context.commandQueue();
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
-		^///?} else
-		OrderedSubmitNodeCollector submit = null;
+		//?} else
+		//OrderedSubmitNodeCollector submit = null;
 		renderDefault(matrices, consumers, needsEndBatch, submit, manager, supplier, BlockRenderPass.ALL);
 		//?}
 
@@ -140,10 +140,10 @@ public final class WaypointWorldRenderer {
 		// Labels are rendered in screen-space HUD overlay now.
 	}
 
-	/^*
+	/**
 	 * Render transparent-host waypoints after translucent terrain so the waypoint remains visible over its
 	 * own transparent block.
-	 ^/
+	 */
 	public static void renderEndMainTransparentImmediate(WorldRenderContext context) {
 		boolean deferFills = WaypointPostCompositeFillRenderer.captureFrame();
 		renderImmediate(context, BlockRenderPass.POST_TRANSLUCENT_FILL, !deferFills, true);
@@ -171,18 +171,18 @@ public final class WaypointWorldRenderer {
 		}
 
 		//? if >=26.2 {
-		/^SubmitNodeCollector queue = context.commandQueue();
+		/*SubmitNodeCollector queue = context.commandQueue();
 		MultiBufferSource.BufferSource consumers = new MultiBufferSource.BufferSource(queue);
 		render(matrices, consumers, true, queue, manager, supplier, pass, renderFills, renderOutlines, null);
 		consumers.flushAll();
-		^///?} else {
+		*///?} else {
 		IMMEDIATE_BUILDER.clear();
 		MultiBufferSource consumers = MultiBufferSource.immediate(IMMEDIATE_BUILDER);
 		//? if >=1.21.10 {
-		/^Object queue = context.commandQueue();
+		Object queue = context.commandQueue();
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
-		^///?} else
-		OrderedSubmitNodeCollector submit = null;
+		//?} else
+		//OrderedSubmitNodeCollector submit = null;
 		render(matrices, consumers, true, submit, manager, supplier, pass, renderFills, renderOutlines, null);
 		//?}
 
@@ -190,14 +190,14 @@ public final class WaypointWorldRenderer {
 		// Labels are rendered in screen-space HUD overlay now.
 	}
 
-	/^*
+	/**
 	 * Fallback render entrypoint for phases where the shared BufferSource has already been ended by vanilla.
 	 * This uses an immediate buffer and flushes it ourselves.
-	 ^/
+	 */
 	public static void renderEndMainImmediate(WorldRenderContext context) {
 		renderImmediate(context, BlockRenderPass.ALL);
 	}
-	*///?}
+	//?}
 
 	//? if =1.21.9 {
 	/*public static void renderWorldPassImmediate() {
@@ -322,10 +322,10 @@ public final class WaypointWorldRenderer {
 		}
 
 		//? if >=1.21.6 {
-		/*Vec3 cameraPos = cameraPosOverride != null ? cameraPosOverride : mc.gameRenderer.getMainCamera().position();
-		*///?} else {
-		Vec3 cameraPos = cameraPosOverride != null ? cameraPosOverride : mc.gameRenderer.getMainCamera().getPosition();
-		//?}
+		Vec3 cameraPos = cameraPosOverride != null ? cameraPosOverride : mc.gameRenderer.getMainCamera().position();
+		//?} else {
+		/*Vec3 cameraPos = cameraPosOverride != null ? cameraPosOverride : mc.gameRenderer.getMainCamera().getPosition();
+		*///?}
 		try {
 			matrices.pushPose();
 

@@ -3,16 +3,16 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.WaypointMenuNavigation;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 final class WaypointCreateMenuScreen extends ScaledModalScreen {
 	private static final int ACTION_HEIGHT = 40;
 	private static final int ACTION_GAP = 5;
-	private static final ResourceLocation WAYPOINT_ICON = icon("nav_waypoints.png");
-	private static final ResourceLocation FOLDER_ICON = icon("folder_closed.png");
-	private static final ResourceLocation GROUP_ICON = icon("open_menu.png");
-	private static final ResourceLocation TEMPLATE_ICON = icon("import.png");
-	private static final ResourceLocation CLOSE_ICON = icon("close.png");
+	private static final Identifier WAYPOINT_ICON = icon("nav_waypoints.png");
+	private static final Identifier FOLDER_ICON = icon("folder_closed.png");
+	private static final Identifier GROUP_ICON = icon("open_menu.png");
+	private static final Identifier TEMPLATE_ICON = icon("import.png");
+	private static final Identifier CLOSE_ICON = icon("close.png");
 
 	private final WaypointListScreen waypointList;
 
@@ -90,7 +90,7 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 		int width,
 		String label,
 		String description,
-		ResourceLocation icon,
+		Identifier icon,
 		int textureSize,
 		Runnable action,
 		boolean active,
@@ -124,7 +124,7 @@ final class WaypointCreateMenuScreen extends ScaledModalScreen {
 		addModalWidget(button);
 	}
 
-	private static ResourceLocation icon(String fileName) {
+	private static Identifier icon(String fileName) {
 		return com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/" + fileName);
 	}
 

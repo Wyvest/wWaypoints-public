@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** A compact icon, title, and description card used by the waypoint Create popup. */
 final class WaypointCreateActionButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
@@ -15,7 +15,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 	}
 
 	private final Component description;
-	private final ResourceLocation icon;
+	private final Identifier icon;
 	private final int textureSize;
 	private final Runnable onPress;
 	private final VisualStyle visualStyle;
@@ -28,7 +28,7 @@ final class WaypointCreateActionButton extends com.wwaypoints.client.compat.Comp
 		int height,
 		Component title,
 		Component description,
-		ResourceLocation icon,
+		Identifier icon,
 		int textureSize,
 		Runnable onPress,
 		VisualStyle visualStyle

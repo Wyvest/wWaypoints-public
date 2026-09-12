@@ -9,7 +9,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 final class SettingsComposerPropertiesRenderer {
 	private SettingsComposerPropertiesRenderer() {
@@ -31,7 +31,7 @@ final class SettingsComposerPropertiesRenderer {
 		GuiGraphics g,
 		Font font,
 		String title,
-		ResourceLocation icon,
+		Identifier icon,
 		int panelX,
 		int panelW,
 		int titleY,

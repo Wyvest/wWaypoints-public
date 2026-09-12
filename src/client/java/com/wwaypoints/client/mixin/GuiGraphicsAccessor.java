@@ -1,5 +1,5 @@
 //? if >=1.21.6 && <26 {
-/*package com.wwaypoints.client.mixin;
+package com.wwaypoints.client.mixin;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.render.state.GuiRenderState;
@@ -11,5 +11,5 @@ public interface GuiGraphicsAccessor {
 	@Accessor("guiRenderState")
 	GuiRenderState wwaypoints$getGuiRenderState();
 }
-*///?}
+//?}
 

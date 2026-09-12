@@ -5,14 +5,14 @@ import com.wwaypoints.client.compat.CompatId;
 import com.wwaypoints.client.sharing.PartySyncService;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 import java.util.function.Consumer;
 
 /** Routes shared-folder and party removal through their owner/member lifecycles. */
 final class WaypointPartyFolderActions {
-	static final ResourceLocation DISBAND_ICON = CompatId.of("wwaypoints", "textures/gui/icons/disband16.png");
+	static final Identifier DISBAND_ICON = CompatId.of("wwaypoints", "textures/gui/icons/disband16.png");
 	private static String pendingPartyId;
 	private static String pendingSharedFolderId;
 

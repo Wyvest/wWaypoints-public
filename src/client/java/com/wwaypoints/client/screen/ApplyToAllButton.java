@@ -7,14 +7,14 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 final class ApplyToAllButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private final Runnable onPress;
-	private final ResourceLocation icon;
+	private final Identifier icon;
 	private boolean pressedVisual;
 
-	ApplyToAllButton(int x, int y, int width, int height, Component message, Runnable onPress, ResourceLocation icon) {
+	ApplyToAllButton(int x, int y, int width, int height, Component message, Runnable onPress, Identifier icon) {
 		super(x, y, width, height, message != null ? message : Component.empty());
 		this.onPress = onPress;
 		this.icon = icon;

@@ -3,18 +3,18 @@ package com.wwaypoints.client.screen;
 import com.wwaypoints.client.compat.GuiCompat;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** Shared roster appearance; each sharing mode owns its permissions and actions. */
 final class SharingPeopleRow {
-	static final ResourceLocation VIEWER_ICON = com.wwaypoints.client.compat.CompatId.of(
+	static final Identifier VIEWER_ICON = com.wwaypoints.client.compat.CompatId.of(
 		"wwaypoints", "textures/gui/icons/eye_icon.png");
-	static final ResourceLocation EDITOR_ICON = com.wwaypoints.client.compat.CompatId.of(
+	static final Identifier EDITOR_ICON = com.wwaypoints.client.compat.CompatId.of(
 		"wwaypoints", "textures/gui/icons/pencil2.png");
 
 	private SharingPeopleRow() { }
 
-	static ResourceLocation permissionIcon(String role) {
+	static Identifier permissionIcon(String role) {
 		if (role != null && (role.startsWith("Owner") || role.startsWith("Leader")))
 			return SharedFolderVisuals.OWNER_ICON;
 		if ("Viewer".equals(role)) return VIEWER_ICON;
@@ -66,7 +66,7 @@ final class SharingPeopleRow {
 		if (!hasRole) return;
 		int roleX = x + 42;
 		int roleColor = roleColor(connected, paid, owner);
-		ResourceLocation permissionIcon = permissionIcon(role);
+		Identifier permissionIcon = permissionIcon(role);
 		if (permissionIcon != null) {
 			int sourceSize = permissionIconSize(role);
 			int drawSize = sourceSize;

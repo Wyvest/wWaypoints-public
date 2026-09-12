@@ -5,7 +5,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	public enum Style {
@@ -17,7 +17,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 	private final Runnable onPress;
 	private final boolean strong;
 	private final Style style;
-	private ResourceLocation leadingIcon;
+	private Identifier leadingIcon;
 	private boolean pressedVisual;
 
 	public UiButton(int x, int y, int w, int h, Component message, Runnable onPress) {
@@ -35,7 +35,7 @@ public final class UiButton extends com.wwaypoints.client.compat.CompatAbstractW
 		this.style = style != null ? style : Style.DEFAULT;
 	}
 
-	public UiButton withLeadingIcon(ResourceLocation icon) {
+	public UiButton withLeadingIcon(Identifier icon) {
 		this.leadingIcon = icon;
 		return this;
 	}

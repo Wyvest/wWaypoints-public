@@ -122,12 +122,12 @@ public final class ToggleSneakService {
 			}
 			if (key.getType() == InputConstants.Type.MOUSE) {
 				int button = key.getValue();
-				return button >= 0 && GLFW.glfwGetMouseButton(client.getWindow().getWindow(), button) == GLFW.GLFW_PRESS;
+				return button >= 0 && GLFW.glfwGetMouseButton(client.getWindow().handle(), button) == GLFW.GLFW_PRESS;
 			}
 			if (key.getType() == InputConstants.Type.SCANCODE) {
 				return false;
 			}
-			return key.getValue() > 0 && InputConstants.isKeyDown(client.getWindow().getWindow(), key.getValue());
+			return key.getValue() > 0 && InputConstants.isKeyDown(client.getWindow(), key.getValue());
 		} catch (Throwable ignored) {
 			return false;
 		}

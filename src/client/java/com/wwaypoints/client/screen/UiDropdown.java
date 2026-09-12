@@ -6,7 +6,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
@@ -31,7 +31,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 	private List<T> values;
 	private final Function<T, String> labeler;
 	private final Function<T, ItemStack> iconer;
-	private Function<T, ResourceLocation> textureIconer;
+	private Function<T, Identifier> textureIconer;
 	private java.util.function.ToIntFunction<T> textureIconSizer = ignored -> 16;
 	private final java.util.function.Consumer<T> onChanged;
 	private final Style style;
@@ -153,13 +153,13 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	/** Uses an existing GUI texture for option and header icons when item icons are not appropriate. */
-	public UiDropdown<T> withTextureIcons(Function<T, ResourceLocation> iconer) {
+	public UiDropdown<T> withTextureIcons(Function<T, Identifier> iconer) {
 		this.textureIconer = iconer;
 		return this;
 	}
 
 	/** Uses the supplied native texture size so pixel icons are not cropped or distorted. */
-	public UiDropdown<T> withTextureIcons(Function<T, ResourceLocation> iconer,
+	public UiDropdown<T> withTextureIcons(Function<T, Identifier> iconer,
 		java.util.function.ToIntFunction<T> textureIconSizer) {
 		this.textureIconer = iconer;
 		this.textureIconSizer = textureIconSizer != null ? textureIconSizer : ignored -> 16;
@@ -183,7 +183,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		}
 	}
 
-	private ResourceLocation textureIconFor(T v) {
+	private Identifier textureIconFor(T v) {
 		if (textureIconer == null) return null;
 		try {
 			return textureIconer.apply(v);
@@ -419,7 +419,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 				guiGraphics.fill(x + 1, rowY, x + w - 1, rowY + menu.rowH, multiplyAlpha(UiTheme.ROW_HOVER_BG, 0.55f + 0.45f * reveal));
 			}
 			ItemStack icon = owner.iconFor(v);
-			ResourceLocation textureIcon = owner.textureIconFor(v);
+			Identifier textureIcon = owner.textureIconFor(v);
 			int textX = x + 8;
 			if (icon != null) {
 				try {
@@ -532,7 +532,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 
 			Minecraft mc = Minecraft.getInstance();
 			ItemStack icon = showHeaderIcon ? iconFor(value) : null;
-			ResourceLocation textureIcon = showHeaderIcon ? textureIconFor(value) : null;
+			Identifier textureIcon = showHeaderIcon ? textureIconFor(value) : null;
 			int iconPad = icon != null || textureIcon != null ? 18 : 0;
 			if (icon != null) {
 				try {
@@ -580,7 +580,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 
 		Minecraft mc = Minecraft.getInstance();
 		ItemStack icon = showHeaderIcon ? iconFor(value) : null;
-		ResourceLocation textureIcon = showHeaderIcon ? textureIconFor(value) : null;
+		Identifier textureIcon = showHeaderIcon ? textureIconFor(value) : null;
 		int iconPad = icon != null || textureIcon != null ? 18 : 0;
 		if (icon != null) {
 			try {
@@ -608,7 +608,7 @@ public final class UiDropdown<T> extends com.wwaypoints.client.compat.CompatAbst
 		drawDropdownCaret(guiGraphics, x + w - 13, y, 10, h, active, openVisual);
 	}
 
-	private static void renderTextureIcon(GuiGraphics graphics, ResourceLocation texture, int x, int y,
+	private static void renderTextureIcon(GuiGraphics graphics, Identifier texture, int x, int y,
 		int size, int textureSize, int tint) {
 		WaypointListRenderUtil.blitTintedScaledIcon(graphics, texture, x, y, size, size, textureSize, tint);
 	}

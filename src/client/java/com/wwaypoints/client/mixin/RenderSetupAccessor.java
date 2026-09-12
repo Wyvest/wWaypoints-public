@@ -1,5 +1,5 @@
 //? if >=1.21.11 {
-/*package com.wwaypoints.client.mixin;
+package com.wwaypoints.client.mixin;
 
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
@@ -44,4 +44,4 @@ public interface RenderSetupAccessor {
 	@Accessor("layeringTransform")
 	LayeringTransform wwaypoints$getLayeringTransform();
 }
-*///?}
+//?}

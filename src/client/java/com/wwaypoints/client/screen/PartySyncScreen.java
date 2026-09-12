@@ -9,15 +9,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
 /** Party lifecycle backed by the same People presentation used for durable shared folders. */
 final class PartySyncScreen extends ScaledModalScreen {
-	private static final ResourceLocation SHARE_ICON = SharingInvitationButton.OUTGOING_ICON;
-	private static final ResourceLocation CLOSE_ICON = icon("close.png");
-	private static final ResourceLocation PARTY_ICON = icon("folder_closed.png");
+	private static final Identifier SHARE_ICON = SharingInvitationButton.OUTGOING_ICON;
+	private static final Identifier CLOSE_ICON = icon("close.png");
+	private static final Identifier PARTY_ICON = icon("folder_closed.png");
 
 	private final Waypoint seed;
 	private final PartySyncService party = PartySyncService.get();
@@ -690,7 +690,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		}
 	}
 
-	private static ResourceLocation icon(String name) {
+	private static Identifier icon(String name) {
 		return com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/" + name);
 	}
 

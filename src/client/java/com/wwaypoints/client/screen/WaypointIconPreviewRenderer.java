@@ -4,7 +4,7 @@ import com.wwaypoints.client.label.CustomIcons;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 final class WaypointIconPreviewRenderer {
@@ -33,7 +33,7 @@ final class WaypointIconPreviewRenderer {
 	}
 
 	static void renderCustom(GuiGraphics guiGraphics, Font font, String filename, int x, int y, int boxW, int boxH) {
-		ResourceLocation tex = CustomIcons.resolve(filename);
+		Identifier tex = CustomIcons.resolve(filename);
 		if (tex == null || boxW <= 0 || boxH <= 0) {
 			guiGraphics.drawCenteredString(font, Component.literal("?"), x + boxW / 2, y + Math.max(0, (boxH - font.lineHeight) / 2), 0xFFFF8080);
 			return;

@@ -6,7 +6,7 @@ import com.wwaypoints.client.Waypoint;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 final class WaypointListRowTextRenderer {
@@ -25,7 +25,7 @@ final class WaypointListRowTextRenderer {
 		boolean showDropIntoRow,
 		boolean isDropTarget,
 		boolean showDropIntoIntentOnly,
-		ResourceLocation lockIconTexture
+		Identifier lockIconTexture
 	) {
 		String label = WaypointListFormat.waypointLabel(waypoint, WaypointsClient.waypointManager);
 		String sessionTag = "";
@@ -92,7 +92,7 @@ final class WaypointListRowTextRenderer {
 
 	private static void renderSharedAccess(GuiGraphics graphics, Waypoint folder, SharedFolderVisuals.Access access,
 		int markerX, int markerY, float alpha) {
-		ResourceLocation icon;
+		Identifier icon;
 		int nativeSize;
 		if (access == SharedFolderVisuals.Access.OWNER) {
 			icon = SharedFolderVisuals.OWNER_ICON;

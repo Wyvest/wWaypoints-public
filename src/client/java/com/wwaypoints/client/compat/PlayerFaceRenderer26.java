@@ -2,7 +2,7 @@
 /*package com.wwaypoints.client.compat;
 
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 // Loader-safe facade for the pre-26 static player-face helper.
 public final class PlayerFaceRenderer26 {

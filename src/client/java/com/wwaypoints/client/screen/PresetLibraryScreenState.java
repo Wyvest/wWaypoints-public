@@ -17,7 +17,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 import java.nio.file.Path;
@@ -75,18 +75,18 @@ abstract class PresetLibraryScreenState extends com.wwaypoints.client.compat.Com
 	static final int MY_PRESET_FOOTER_BUTTON_H = 22;
 	static final int NAME_FIELD_H = 20;
 	static final int PRESET_EXPORT_FORMAT_VERSION = 1;
-	static final ResourceLocation EYE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eye_icon.png");
-	static final ResourceLocation EYE_CLOSED_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eye_closed_icon.png");
-	static final ResourceLocation SHARE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/share.png");
-	static final ResourceLocation IMPORT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/import.png");
-	static final ResourceLocation IMPORT_DROP_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/dragndrop.png");
-	static final ResourceLocation FOLDER_OPEN_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_open.png");
-	static final ResourceLocation EDIT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/pencil2.png");
-	static final ResourceLocation COPY_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/copy.png");
-	static final ResourceLocation DELETE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/trash16.png");
-	static final ResourceLocation GLOBAL_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_global.png");
-	static final ResourceLocation DATA_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_data.png");
-	static final ResourceLocation KEYBOARD_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_controls.png");
+	static final Identifier EYE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eye_icon.png");
+	static final Identifier EYE_CLOSED_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/eye_closed_icon.png");
+	static final Identifier SHARE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/share.png");
+	static final Identifier IMPORT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/import.png");
+	static final Identifier IMPORT_DROP_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/dragndrop.png");
+	static final Identifier FOLDER_OPEN_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/folder_open.png");
+	static final Identifier EDIT_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/pencil2.png");
+	static final Identifier COPY_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/copy.png");
+	static final Identifier DELETE_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/trash16.png");
+	static final Identifier GLOBAL_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_global.png");
+	static final Identifier DATA_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_data.png");
+	static final Identifier KEYBOARD_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/nav_controls.png");
 
 	enum View {
 		MY_PRESETS,

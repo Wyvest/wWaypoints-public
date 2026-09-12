@@ -59,12 +59,14 @@ final class HopliteMenuScan {
 	static boolean open(ClientboundOpenScreenPacket packet) {
 		Minecraft mc = Minecraft.getInstance();
 		String title = packet.getTitle().getString();
+		int containerId = packet.getContainerId();
+		var menuType = packet.getType();
 		if (HoplitePartyIntegration.active() && requested.isEmpty() && mc.isSameThread()
 			&& System.currentTimeMillis() < ignorePartyMenusUntil && HopliteMenuTitles.party(title)) {
 			// A late scan response is safe to hide only while our own screen is still
 			// blocking movement. During gameplay, let vanilla show the inventory.
 			if (com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) instanceof CompatScreen) {
-				if (mc.getConnection() != null) mc.getConnection().send(new ServerboundContainerClosePacket(packet.getContainerId()));
+				if (mc.getConnection() != null) mc.getConnection().send(new ServerboundContainerClosePacket(containerId));
 				return true;
 			}
 			return false;
@@ -77,18 +79,18 @@ final class HopliteMenuScan {
 			boolean safeToSuppress = current instanceof CompatScreen;
 			finish(false);
 			if (safeToSuppress && mc.getConnection() != null)
-				mc.getConnection().send(new ServerboundContainerClosePacket(packet.getContainerId()));
+				mc.getConnection().send(new ServerboundContainerClosePacket(containerId));
 			return safeToSuppress;
 		}
 		if (!(origin instanceof CompatScreen)) {
 			// Outside wWaypoints, the server inventory must remain visible so vanilla
 			// blocks movement for exactly as long as the server considers it open.
-			visibleContainer = packet.getContainerId();
+			visibleContainer = containerId;
 			completedContainer = -1;
 			readAfter = System.currentTimeMillis() + (requested.equals("party") ? 0 : 350);
 			return false;
 		}
-		hidden = packet.getType().create(packet.getContainerId(), mc.player.getInventory());
+		hidden = menuType.create(containerId, mc.player.getInventory());
 		completedContainer = -1;
 		mc.player.containerMenu = hidden;
 		readAfter = System.currentTimeMillis() + (requested.equals("party") ? 0 : 350);

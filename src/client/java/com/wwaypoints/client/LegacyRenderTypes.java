@@ -1,12 +1,12 @@
 //? if <1.21.5 && fabric {
-package com.wwaypoints.client;
+/*package com.wwaypoints.client;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.wwaypoints.client.mixin.LegacyRenderStateShardAccessor;
 import com.wwaypoints.client.mixin.LegacyRenderTypeInvoker;
 import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 
 final class LegacyRenderTypes {
 	private LegacyRenderTypes() {
@@ -58,4 +58,4 @@ final class LegacyRenderTypes {
 			.setWriteMaskState(LegacyRenderStateShardAccessor.wwaypoints$colorWrite());
 	}
 }
-//?}
+*///?}

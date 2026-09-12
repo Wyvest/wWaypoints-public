@@ -6,13 +6,13 @@ import com.google.gson.JsonObject;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.Comparator;
 import java.util.List;
 
 final class SharingInvitationInboxScreen extends ScaledModalScreen {
-	private static final ResourceLocation SENT_ICON = com.wwaypoints.client.compat.CompatId.of(
+	private static final Identifier SENT_ICON = com.wwaypoints.client.compat.CompatId.of(
 		"wwaypoints", "textures/gui/icons/sharing_sent.png"
 	);
 	private static final int ROW_HEIGHT = 38;

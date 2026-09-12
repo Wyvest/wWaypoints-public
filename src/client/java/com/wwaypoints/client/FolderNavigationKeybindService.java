@@ -145,10 +145,10 @@ public final class FolderNavigationKeybindService {
 			return false;
 		}
 		try {
-			return InputConstants.isKeyDown(client.getWindow().getWindow(), key.getValue());
+			return InputConstants.isKeyDown(client.getWindow(), key.getValue());
 		} catch (Throwable ignored) {
 			try {
-				return GLFW.glfwGetKey(client.getWindow().getWindow(), key.getValue()) == GLFW.GLFW_PRESS;
+				return GLFW.glfwGetKey(client.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS;
 			} catch (Throwable ignoredToo) {
 				return false;
 			}

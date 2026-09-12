@@ -8,7 +8,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.NamedNodeMap;
@@ -83,8 +83,8 @@ public final class CustomIcons {
 		return out;
 	}
 
-	/** Resolves a filename to a registered ResourceLocation; null if missing/unsupported. Animated GIFs return the current frame's id. */
-	public static ResourceLocation resolve(String filename) {
+	/** Resolves a filename to a registered Identifier; null if missing/unsupported. Animated GIFs return the current frame's id. */
+	public static Identifier resolve(String filename) {
 		Entry entry = entryFor(filename);
 		if (entry == null) {
 			return null;
@@ -272,7 +272,7 @@ public final class CustomIcons {
 	}
 
 	private static Frame registerFrame(Minecraft mc, String filename, int frameIdx, NativeImage image, int delayMs) {
-		ResourceLocation id = idForFilenameAndFrame(filename, frameIdx);
+		Identifier id = idForFilenameAndFrame(filename, frameIdx);
 		DynamicTexture tex = TextureCompat.dynamic(() -> "wwaypoints custom icon: " + filename + "#" + frameIdx, image);
 		mc.getTextureManager().register(id, tex);
 		return new Frame(id, tex, image.getWidth(), image.getHeight(), delayMs);
@@ -370,7 +370,7 @@ public final class CustomIcons {
 		return out;
 	}
 
-	private static ResourceLocation idForFilenameAndFrame(String filename, int frameIdx) {
+	private static Identifier idForFilenameAndFrame(String filename, int frameIdx) {
 		StringBuilder sb = new StringBuilder(filename.length() + 8);
 		String lower = filename.toLowerCase(Locale.ROOT);
 		for (int i = 0; i < lower.length(); i++) {
@@ -401,13 +401,13 @@ public final class CustomIcons {
 	}
 
 	private static final class Frame {
-		final ResourceLocation id;
+		final Identifier id;
 		final DynamicTexture texture;
 		final int width;
 		final int height;
 		final int delayMs;
 
-		Frame(ResourceLocation id, DynamicTexture texture, int width, int height, int delayMs) {
+		Frame(Identifier id, DynamicTexture texture, int width, int height, int delayMs) {
 			this.id = id;
 			this.texture = texture;
 			this.width = width;

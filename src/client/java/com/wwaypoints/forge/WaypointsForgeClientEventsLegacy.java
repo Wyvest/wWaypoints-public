@@ -34,7 +34,7 @@ final class WaypointsForgeClientEvents {
 	public static synchronized void register(IEventBus modBus) {
 		if (registered) return;
 		registered = true;
-		modBus.addListener(WaypointsForgeClientEvents::registerKeyMappings);
+		modBus.addListener(WaypointsForgeClientEvents::registerKeyBindings);
 		//? if >=1.20.5
 		modBus.addListener(WaypointsForgeClientEvents::addHudLayer);
 		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::clientTick);
@@ -49,7 +49,7 @@ final class WaypointsForgeClientEvents {
 		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::renderHud);
 	}
 
-	private static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+	private static void registerKeyBindings(RegisterKeyMappingsEvent event) {
 		WaypointsClient.getAllKeyMappings().forEach(event::register);
 	}
 

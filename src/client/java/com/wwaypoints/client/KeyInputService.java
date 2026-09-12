@@ -108,14 +108,14 @@ public final class KeyInputService {
 		int keyCode = event.key();
 		int scanCode = extractScanCode(event);
 		//? if >=1.21.9 {
-		/*try {
+		try {
 			InputConstants.Key resolved = InputConstants.getKey(event);
 			if (resolved != null && !isUnknown(resolved)) {
 				return resolved;
 			}
 		} catch (Throwable ignored) {
 		}
-		*///?}
+		//?}
 		if (keyCode != GLFW.GLFW_KEY_UNKNOWN) {
 			return InputConstants.Type.KEYSYM.getOrCreate(keyCode);
 		}

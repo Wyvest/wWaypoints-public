@@ -5,12 +5,12 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import java.util.function.IntSupplier;
 
 final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
-	private static final ResourceLocation INCOMING_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/invitation.png");
-	static final ResourceLocation OUTGOING_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/sharing_sent.png");
+	private static final Identifier INCOMING_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/invitation.png");
+	static final Identifier OUTGOING_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/sharing_sent.png");
 	private final Runnable onPress;
 	private final IntSupplier incomingCountSupplier;
 	private boolean pressedVisual;
@@ -47,7 +47,7 @@ final class SharingInvitationButton extends com.wwaypoints.client.compat.CompatA
 		graphics.hLine(x + 1, x + w - 2, y + 1, pressedVisual && isHovered ? 0x24000000 : 0x16FFFFFF);
 		if (pressedVisual && isHovered) graphics.vLine(x + 1, y + 1, y + h - 2, 0x24000000);
 		int incomingCount = incomingCountSupplier != null ? incomingCountSupplier.getAsInt() : 0;
-		ResourceLocation icon = incomingCount > 0 ? INCOMING_ICON : OUTGOING_ICON;
+		Identifier icon = incomingCount > 0 ? INCOMING_ICON : OUTGOING_ICON;
 		int tint = 0xFFFFFFFF;
 		WaypointListRenderUtil.blitTintedScaledIcon(graphics, icon, x + (w - 16) / 2, y + (h - 16) / 2, 16, 16, 16, tint);
 		if (incomingCount > 0) {

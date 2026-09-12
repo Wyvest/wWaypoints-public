@@ -8,13 +8,13 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 /** The real wWaypoints tree/list rendered without its editor pane for map embedding. */
 public final class WaypointMapListPanel extends WaypointListScreen {
 	static final int EDIT_ZONE_WIDTH = 24;
-	static final ResourceLocation PENCIL_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/pencil2.png");
+	static final Identifier PENCIL_ICON = com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/pencil2.png");
 	private final Actions actions;
 	private int panelLeft;
 	private int panelTop;
@@ -30,9 +30,9 @@ public final class WaypointMapListPanel extends WaypointListScreen {
 
 	public void initialize(int screenWidth, int screenHeight) {
 		//? if >=1.21.11 {
-		/*resize(screenWidth, screenHeight);
-		*///?} else
-		resize(net.minecraft.client.Minecraft.getInstance(), screenWidth, screenHeight);
+		resize(screenWidth, screenHeight);
+		//?} else
+		//resize(net.minecraft.client.Minecraft.getInstance(), screenWidth, screenHeight);
 		screenScale = 1.0F;
 		applyPanelBounds();
 		applySearchFilter();

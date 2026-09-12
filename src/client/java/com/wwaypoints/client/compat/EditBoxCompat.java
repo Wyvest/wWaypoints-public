@@ -12,8 +12,8 @@ public final class EditBoxCompat {
 	public static void setCentered(EditBox editBox, boolean centered) {
 		if (editBox == null) return;
 		//? if >=1.21.6 {
-		/*editBox.setCentered(centered);
-		*///?}
+		editBox.setCentered(centered);
+		//?}
 	}
 
 	public static void setFilter(EditBox editBox, Predicate<String> filter) {

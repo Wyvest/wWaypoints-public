@@ -112,10 +112,10 @@ public final class QuickWaypointController {
 			}
 			if (key.getType() == InputConstants.Type.KEYSYM) {
 				// Some client wrappers briefly clear KeyMapping#isDown while the GLFW key is still held.
-				return InputConstants.isKeyDown(client.getWindow().getWindow(), key.getValue());
+				return InputConstants.isKeyDown(client.getWindow(), key.getValue());
 			}
 			if (key.getType() == InputConstants.Type.MOUSE) {
-				return GLFW.glfwGetMouseButton(client.getWindow().getWindow(), key.getValue()) == GLFW.GLFW_PRESS;
+				return GLFW.glfwGetMouseButton(client.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS;
 			}
 		} catch (Throwable ignored) {
 			// Keep vanilla KeyMapping state as the fallback for unsupported input types/clients.

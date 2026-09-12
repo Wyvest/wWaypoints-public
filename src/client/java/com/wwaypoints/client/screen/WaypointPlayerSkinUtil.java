@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 //? if >=1.20.2
 import net.minecraft.client.resources.DefaultPlayerSkin;
 //? if >=1.20.2
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 import java.util.UUID;
 
@@ -39,12 +39,12 @@ final class WaypointPlayerSkinUtil {
 		try {
 			PlayerSkin fallback = DefaultPlayerSkin.get(uuid);
 			//? if >=1.21.9 {
-			/*boolean matchesFallback = fallback != null && fallback.body() != null && skin.body() != null
+			boolean matchesFallback = fallback != null && fallback.body() != null && skin.body() != null
 				&& fallback.body().equals(skin.body());
-			*///?} else {
-			boolean matchesFallback = fallback != null && fallback.texture() != null && skin.texture() != null
+			//?} else {
+			/*boolean matchesFallback = fallback != null && fallback.texture() != null && skin.texture() != null
 				&& fallback.texture().equals(skin.texture());
-			//?}
+			*///?}
 			if (matchesFallback) {
 				if (mc != null && mc.player != null && uuid.equals(mc.player.getUUID())) {
 					return false;

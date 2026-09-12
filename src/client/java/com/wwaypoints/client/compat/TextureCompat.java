@@ -12,20 +12,20 @@ public final class TextureCompat {
 
 	public static DynamicTexture dynamic(Supplier<String> description, NativeImage image) {
 		//? if >=1.21.5 {
-		/*return new DynamicTexture(description, image);
-		*///?} else {
-		return new DynamicTexture(image);
-		//?}
+		return new DynamicTexture(description, image);
+		//?} else {
+		/*return new DynamicTexture(image);
+		*///?}
 	}
 
 	public static void setPixelAbgr(NativeImage image, int x, int y, int abgr) {
 		//? if >=1.21.5 {
-		/*image.setPixelABGR(x, y, abgr);
-		*///?} else if >=1.21.2 {
+		image.setPixelABGR(x, y, abgr);
+		//?} else if >=1.21.2 {
 		/*image.setPixel(x, y, abgrToArgb(abgr));
 		*///?} else {
-		image.setPixelRGBA(x, y, abgr);
-		//?}
+		/*image.setPixelRGBA(x, y, abgr);
+		*///?}
 	}
 
 	private static int abgrToArgb(int abgr) {

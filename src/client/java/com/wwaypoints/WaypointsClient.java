@@ -44,8 +44,8 @@ import com.wwaypoints.client.label.preset.LabelPresetStore;
 //? if fabric
 import net.fabricmc.api.ClientModInitializer;
 //? if >=1.21.10 && fabric {
-/*import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-*///?}
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+//?}
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -282,9 +282,9 @@ public class WaypointsClient
 		/*WorldRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(WaypointWorldRenderer::renderAfterEntities);
 		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
 		*///?} else if >=1.21.10 && fabric {
-		/*WorldRenderEvents.END_MAIN.register(WaypointWorldRenderer::renderEndMainTransparentImmediate);
+		WorldRenderEvents.END_MAIN.register(WaypointWorldRenderer::renderEndMainTransparentImmediate);
 		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
-		*///?}
+		//?}
 	}
 
 	private static void registerKeybinds() {

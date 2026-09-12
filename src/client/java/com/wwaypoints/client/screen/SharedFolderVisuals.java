@@ -6,12 +6,12 @@ import com.wwaypoints.client.sharing.SharedFolderDraftService;
 import com.wwaypoints.client.sharing.PartySyncService;
 import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.util.Mth;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** Shared-folder identity and strong blue-offset gradient rules for waypoint-list UI. */
 final class SharedFolderVisuals {
 	static final float GLINT_STRENGTH = 1.5F;
-	static final ResourceLocation OWNER_ICON = com.wwaypoints.client.compat.CompatId.of(
+	static final Identifier OWNER_ICON = com.wwaypoints.client.compat.CompatId.of(
 		"wwaypoints", "textures/gui/icons/crown.png");
 	private static final int ULTRA_BLUE = 0x586BFF;
 	enum Access { OWNER, EDITOR, VIEWER }

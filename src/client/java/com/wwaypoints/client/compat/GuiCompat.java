@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
@@ -49,87 +49,87 @@ public final class GuiCompat {
 	}
 
 	public static void blit(
-		GuiGraphics graphics, ResourceLocation texture, int x, int y, float u, float v,
+		GuiGraphics graphics, Identifier texture, int x, int y, float u, float v,
 		int width, int height, int textureWidth, int textureHeight, int color
 	) {
 		if (graphics == null || texture == null) return;
 		//? if >=1.21.6 {
-		/*graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, u, v,
+		graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, u, v,
 			width, height, textureWidth, textureHeight, color);
-		*///?} else if >=1.21.2 {
-		/*graphics.blit(net.minecraft.client.renderer.RenderType::guiTextured, texture, x, y, u, v,
+		//?} else if >=1.21.2 {
+		/*graphics.blit(net.minecraft.client.renderer.rendertype.RenderType::guiTextured, texture, x, y, u, v,
 			width, height, textureWidth, textureHeight, color);
 		*///?} else {
-		setColor(graphics, color);
+		/*setColor(graphics, color);
 		graphics.blit(texture, x, y, u, v, width, height, textureWidth, textureHeight);
 		graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		//?}
+		*///?}
 	}
 
 	public static void blit(
-		GuiGraphics graphics, ResourceLocation texture, int x, int y, float u, float v,
+		GuiGraphics graphics, Identifier texture, int x, int y, float u, float v,
 		int width, int height, int sourceWidth, int sourceHeight, int textureWidth, int textureHeight
 	) {
 		if (graphics == null || texture == null) return;
 		//? if >=1.21.6 {
-		/*graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, u, v,
+		graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, u, v,
 			width, height, sourceWidth, sourceHeight, textureWidth, textureHeight);
-		*///?} else if >=1.21.2 {
-		/*graphics.blit(net.minecraft.client.renderer.RenderType::guiTextured, texture, x, y, u, v,
+		//?} else if >=1.21.2 {
+		/*graphics.blit(net.minecraft.client.renderer.rendertype.RenderType::guiTextured, texture, x, y, u, v,
 			width, height, sourceWidth, sourceHeight, textureWidth, textureHeight);
 		*///?} else {
-		graphics.blit(texture, x, y, width, height, u, v, sourceWidth, sourceHeight, textureWidth, textureHeight);
-		//?}
+		/*graphics.blit(texture, x, y, width, height, u, v, sourceWidth, sourceHeight, textureWidth, textureHeight);
+		*///?}
 	}
 
 	public static void blit(
-		GuiGraphics graphics, ResourceLocation texture, int x, int y, float u, float v,
+		GuiGraphics graphics, Identifier texture, int x, int y, float u, float v,
 		int width, int height, int textureWidth, int textureHeight
 	) {
 		blit(graphics, texture, x, y, u, v, width, height, textureWidth, textureHeight, 0xFFFFFFFF);
 	}
 
 	public static void blit(
-		GuiGraphics graphics, ResourceLocation texture, int x, int y, float u, float v,
+		GuiGraphics graphics, Identifier texture, int x, int y, float u, float v,
 		int width, int height, int sourceWidth, int sourceHeight, int textureWidth, int textureHeight, int color
 	) {
 		if (graphics == null || texture == null) return;
 		//? if >=1.21.6 {
-		/*graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, u, v,
+		graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, u, v,
 			width, height, sourceWidth, sourceHeight, textureWidth, textureHeight, color);
-		*///?} else if >=1.21.2 {
-		/*graphics.blit(net.minecraft.client.renderer.RenderType::guiTextured, texture, x, y, u, v,
+		//?} else if >=1.21.2 {
+		/*graphics.blit(net.minecraft.client.renderer.rendertype.RenderType::guiTextured, texture, x, y, u, v,
 			width, height, sourceWidth, sourceHeight, textureWidth, textureHeight, color);
 		*///?} else {
-		setColor(graphics, color);
+		/*setColor(graphics, color);
 		graphics.blit(texture, x, y, width, height, u, v, sourceWidth, sourceHeight, textureWidth, textureHeight);
 		graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		//?}
+		*///?}
 	}
 
 	//? if <1.21.2 {
-	private static void setColor(GuiGraphics graphics, int argb) {
+	/*private static void setColor(GuiGraphics graphics, int argb) {
 		float a = ((argb >>> 24) & 0xFF) / 255.0F;
 		float r = ((argb >>> 16) & 0xFF) / 255.0F;
 		float g = ((argb >>> 8) & 0xFF) / 255.0F;
 		float b = (argb & 0xFF) / 255.0F;
 		graphics.setColor(r, g, b, a);
 	}
-	//?}
+	*///?}
 
 	public static void tooltip(GuiGraphics graphics, Component text, int x, int y) {
 		if (graphics == null || text == null) return;
 		//? if >=1.21.6 {
-		/*graphics.setTooltipForNextFrame(text, x, y);
-		*///?} else
-		graphics.renderTooltip(Minecraft.getInstance().font, text, x, y);
+		graphics.setTooltipForNextFrame(text, x, y);
+		//?} else
+		//graphics.renderTooltip(Minecraft.getInstance().font, text, x, y);
 	}
 
 	public static void tooltip(GuiGraphics graphics, net.minecraft.client.gui.Font font, List<Component> lines, int x, int y) {
 		if (graphics == null || font == null || lines == null || lines.isEmpty()) return;
 		//? if >=1.21.6 {
-		/*graphics.setComponentTooltipForNextFrame(font, lines, x, y);
-		*///?} else
-		graphics.renderComponentTooltip(font, lines, x, y);
+		graphics.setComponentTooltipForNextFrame(font, lines, x, y);
+		//?} else
+		//graphics.renderComponentTooltip(font, lines, x, y);
 	}
 }

@@ -26,10 +26,10 @@ public class HopliteMenuScanMixin {
 	@Inject(method = "handleContainerContent", at = @At("TAIL"))
 	private void wwaypoints$completeMenu(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
 		//? if >=1.21.5 {
-		/*HoplitePartyIntegration.menuContent(packet.containerId());
-		*///?} else {
-		HoplitePartyIntegration.menuContent(packet.getContainerId());
-		//?}
+		HoplitePartyIntegration.menuContent(packet.containerId());
+		//?} else {
+		/*HoplitePartyIntegration.menuContent(packet.getContainerId());
+		*///?}
 	}
 	@Inject(method = "handleOpenScreen", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$scanMenu(ClientboundOpenScreenPacket packet, CallbackInfo ci) {

@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -601,7 +601,7 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 	}
 
 	private void drawTile(GuiGraphics g, String filename, int x, int y, int size) {
-		ResourceLocation tex = CustomIcons.resolve(filename);
+		Identifier tex = CustomIcons.resolve(filename);
 		if (tex == null) {
 			g.fill(x, y, x + size, y + size, 0x40FF4040);
 			g.drawCenteredString(this.font, Component.literal("?"), x + size / 2, y + (size - 9) / 2, 0xFFFF8080);

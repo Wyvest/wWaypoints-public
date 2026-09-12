@@ -2,28 +2,28 @@ package com.wwaypoints.client.screen;
 
 import java.util.function.Supplier;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 final class SettingsTopControlsFactory {
 	static final int HEADER_HEIGHT = 28;
 	private static final int TOP_BUTTON_SIZE = 18;
 	private static final int TOP_ICON_SIZE = 16;
-	private static final ResourceLocation WORLD_MAP_CLOSE_ICON = icon("world_map_close.png");
-	private static final ResourceLocation WORLD_MAP_EXPAND_WINDOWED_ICON = icon("world_map_expand_windowed.png");
-	private static final ResourceLocation WORLD_MAP_EXPAND_MAXIMIZED_ICON = icon("world_map_expand_maximized.png");
+	private static final Identifier WORLD_MAP_CLOSE_ICON = icon("world_map_close.png");
+	private static final Identifier WORLD_MAP_EXPAND_WINDOWED_ICON = icon("world_map_expand_windowed.png");
+	private static final Identifier WORLD_MAP_EXPAND_MAXIMIZED_ICON = icon("world_map_expand_maximized.png");
 
 	private SettingsTopControlsFactory() {
 	}
 
-	static ResourceLocation closeIcon() {
+	static Identifier closeIcon() {
 		return WORLD_MAP_CLOSE_ICON;
 	}
 
-	static ResourceLocation expandIcon(boolean windowedMode) {
+	static Identifier expandIcon(boolean windowedMode) {
 		return windowedMode ? WORLD_MAP_EXPAND_WINDOWED_ICON : WORLD_MAP_EXPAND_MAXIMIZED_ICON;
 	}
 
-	static UiTextureButton detachedCloseButton(int frameRight, int frameTop, Supplier<ResourceLocation> closeIcon, Runnable onClose) {
+	static UiTextureButton detachedCloseButton(int frameRight, int frameTop, Supplier<Identifier> closeIcon, Runnable onClose) {
 		return new UiTextureButton(
 			frameRight - TOP_BUTTON_SIZE - 6,
 			frameTop + 5,
@@ -42,9 +42,9 @@ final class SettingsTopControlsFactory {
 		int frameTop,
 		boolean windowedMode,
 		SettingsScreen.Page page,
-		Supplier<ResourceLocation> closeIcon,
-		Supplier<ResourceLocation> expandIcon,
-		Supplier<ResourceLocation> resetIcon,
+		Supplier<Identifier> closeIcon,
+		Supplier<Identifier> expandIcon,
+		Supplier<Identifier> resetIcon,
 		Runnable onClose,
 		Runnable onToggleWindowed,
 		Runnable onResetPage
@@ -96,7 +96,7 @@ final class SettingsTopControlsFactory {
 	) {
 	}
 
-	private static ResourceLocation icon(String fileName) {
+	private static Identifier icon(String fileName) {
 		return com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/" + fileName);
 	}
 }

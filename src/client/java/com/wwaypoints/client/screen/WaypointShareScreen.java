@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,8 +23,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 final class WaypointShareScreen extends ScaledModalScreen {
-	private static final ResourceLocation SHARE_ICON = SharingInvitationButton.OUTGOING_ICON;
-	private static final ResourceLocation CLOSE_ICON = icon("close.png");
+	private static final Identifier SHARE_ICON = SharingInvitationButton.OUTGOING_ICON;
+	private static final Identifier CLOSE_ICON = icon("close.png");
 	private final Waypoint waypoint;
 	private final List<Waypoint> selection;
 	private final WaypointSharingService sharing = WaypointSharingService.get();
@@ -851,7 +851,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		return super.mouseReleased(event);
 	}
 
-	private static ResourceLocation icon(String fileName) {
+	private static Identifier icon(String fileName) {
 		return com.wwaypoints.client.compat.CompatId.of("wwaypoints", "textures/gui/icons/" + fileName);
 	}
 

@@ -104,7 +104,7 @@ public final class ClientCommandRegistrar {
 							java.util.ArrayList<String> names = new java.util.ArrayList<>();
 							for (var info : mc.getConnection().getOnlinePlayers()) {
 								if (info == null || info.getProfile() == null) continue;
-								String name = info.getProfile().getName();
+								String name = info.getProfile().name();
 								if (name != null && !name.isBlank()) {
 									names.add(name);
 								}

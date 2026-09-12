@@ -28,7 +28,7 @@ final class WaypointsForgeClientEvents {
 	public static synchronized void register() {
 		if (registered) return;
 		registered = true;
-		RegisterKeyMappingsEvent.BUS.addListener(WaypointsForgeClientEvents::registerKeyMappings);
+		RegisterKeyMappingsEvent.BUS.addListener(WaypointsForgeClientEvents::registerKeyBindings);
 		TickEvent.ClientTickEvent.Post.BUS.addListener(WaypointsForgeClientEvents::clientTick);
 		ClientPlayerNetworkEvent.LoggingIn.BUS.addListener(WaypointsForgeClientEvents::playerJoined);
 		ClientPlayerNetworkEvent.LoggingOut.BUS.addListener(WaypointsForgeClientEvents::playerQuit);
@@ -41,7 +41,7 @@ final class WaypointsForgeClientEvents {
 		AddGuiOverlayLayersEvent.BUS.addListener(WaypointsForgeClientEvents::addHudLayer);
 	}
 
-	private static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+	private static void registerKeyBindings(RegisterKeyMappingsEvent event) {
 		WaypointsClient.getAllKeyMappings().forEach(event::register);
 	}
 

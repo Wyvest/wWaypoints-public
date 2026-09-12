@@ -30,7 +30,7 @@ public final class ClientDimensionUtils {
 			return "minecraft:overworld";
 		}
 		try {
-			return canonicalize(client.level.dimension().location().toString());
+			return canonicalize(client.level.dimension().identifier().toString());
 		} catch (Throwable ignored) {
 			return "minecraft:overworld";
 		}

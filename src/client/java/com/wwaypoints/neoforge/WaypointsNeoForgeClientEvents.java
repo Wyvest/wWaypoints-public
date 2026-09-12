@@ -32,7 +32,7 @@ public final class WaypointsNeoForgeClientEvents {
 	public static synchronized void register(IEventBus modBus) {
 		if (registered) return;
 		registered = true;
-		modBus.addListener(WaypointsNeoForgeClientEvents::registerKeyMappings);
+		modBus.addListener(WaypointsNeoForgeClientEvents::registerKeyBindings);
 		NeoForge.EVENT_BUS.addListener(WaypointsNeoForgeClientEvents::clientTick);
 		NeoForge.EVENT_BUS.addListener(WaypointsNeoForgeClientEvents::playerJoined);
 		NeoForge.EVENT_BUS.addListener(WaypointsNeoForgeClientEvents::playerQuit);
@@ -45,7 +45,7 @@ public final class WaypointsNeoForgeClientEvents {
 		NeoForge.EVENT_BUS.addListener(WaypointsNeoForgeClientEvents::renderHud);
 	}
 
-	private static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+	private static void registerKeyBindings(RegisterKeyMappingsEvent event) {
 		WaypointsClient.getAllKeyMappings().forEach(event::register);
 	}
 

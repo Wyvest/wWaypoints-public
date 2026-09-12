@@ -34,6 +34,11 @@ public final class WaypointTargetingService {
 		if (!Double.isFinite(y)) {
 			return player.blockPosition().below();
 		}
+		ModConfig config = com.wwaypoints.WaypointsClient.getConfig();
+		if (!player.isShiftKeyDown() && config != null && config.useBlockModel) {
+			BlockPos support = StandingWaypointSupport.resolve(player);
+			if (support != null) return support;
+		}
 		int yFloor = Mth.floor(y);
 		double frac = y - (double) yFloor;
 		int placeY = frac >= 0.5 ? yFloor : (yFloor - 1);
@@ -78,6 +83,22 @@ public final class WaypointTargetingService {
 		}
 
 		return standingWaypointPos(client.player).asLong();
+	}
+
+	static BlockPos resolveFloatingRemovalPos(Minecraft client, WaypointManager manager,
+		java.util.function.Predicate<Waypoint> inScope) {
+		if (client == null || client.player == null || client.level == null || manager == null
+			|| !client.player.isShiftKeyDown()) return null;
+		Vec3 from = client.player.getEyePosition(1.0f);
+		Vec3 to = from.add(client.player.getViewVector(1.0f).scale(SNEAK_TARGET_RANGE_BLOCKS));
+		BlockHitResult hit = raycastBlockOutline(client, SNEAK_TARGET_RANGE_BLOCKS);
+		if (hit.getType() == HitResult.Type.BLOCK && isFoliageBlock(client.level, hit.getBlockPos())) {
+			hit = raycastBlockCollider(client, SNEAK_TARGET_RANGE_BLOCKS);
+		}
+		// Real blocks occlude floating targets, even if those blocks have no waypoint.
+		if (hit.getType() == HitResult.Type.BLOCK) to = hit.getLocation();
+		return FloatingWaypointRemoval.find(manager, from, to,
+			pos -> client.level.getBlockState(pos).isAir(), inScope);
 	}
 
 	public static BlockPos resolveQuickWaypointTargetPos(Minecraft client, BlockPos targetedPos) {

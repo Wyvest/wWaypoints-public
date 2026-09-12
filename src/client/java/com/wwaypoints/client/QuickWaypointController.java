@@ -53,6 +53,8 @@ public final class QuickWaypointController {
 	private boolean held;
 	private long hoverPosLong;
 	private boolean hoverValid;
+	private boolean hoverRemovalOnly;
+	private boolean removalOnlyPress;
 	private long lastPaintPosLong;
 	private boolean hasLastPaintPos;
 	private boolean paintSubtractMode;
@@ -135,6 +137,7 @@ public final class QuickWaypointController {
 		paintOwnClump = false;
 		paintDirty = false;
 		tapPerformed = false;
+		removalOnlyPress = false;
 		tapPosLong = 0L;
 		tapResult = TapResult.NONE;
 		tickHover(client);
@@ -145,6 +148,13 @@ public final class QuickWaypointController {
 
 	private void handleInitialHover(Minecraft client) {
 		BlockPos hoverPos = blockPosFromLong(hoverPosLong);
+		if (hoverRemovalOnly) {
+			removalOnlyPress = true;
+			tapResult = safeHandleTap(client, hoverPos);
+			tapPerformed = true;
+			tapPosLong = hoverPosLong;
+			return;
+		}
 		WaypointManager waypointManager = context.waypointManager();
 		Waypoint clumpAt = hoverPos != null && waypointManager != null ? waypointManager.getClumpAt(hoverPos) : null;
 		if (clumpAt != null
@@ -188,6 +198,8 @@ public final class QuickWaypointController {
 	}
 
 	private void maybeEnterPaintModeOnMove(Minecraft client) {
+		// Removing a floating target consumes this press, even after the block behind becomes visible.
+		if (removalOnlyPress) return;
 		// Holding becomes paint mode once the cursor moves to another block after the initial tap.
 		if (!tapPerformed || !hoverValid || hoverPosLong == tapPosLong) {
 			return;
@@ -265,6 +277,17 @@ public final class QuickWaypointController {
 	}
 
 	private void tickHover(Minecraft client) {
+		hoverRemovalOnly = false;
+		if (!held && !tapPerformed) {
+			BlockPos floating = WaypointTargetingService.resolveFloatingRemovalPos(client,
+				context.waypointManager(), this::allowsFloatingRemoval);
+			if (floating != null) {
+				hoverPosLong = floating.asLong();
+				hoverValid = true;
+				hoverRemovalOnly = true;
+				return;
+			}
+		}
 		boolean requireTargetWhenSneaking = held;
 		long packed = WaypointTargetingService.resolveQuickWaypointHoverPosLong(client, requireTargetWhenSneaking);
 		if (packed == Long.MIN_VALUE) {
@@ -284,6 +307,13 @@ public final class QuickWaypointController {
 			return TapResult.NONE;
 		}
 		if (pos == null) {
+			return TapResult.NONE;
+		}
+		if (hoverRemovalOnly) {
+			removalOnlyPress = true;
+			if (FloatingWaypointRemoval.remove(waypointManager, pos, this::allowsFloatingRemoval)) {
+				context.saveWaypoints();
+			}
 			return TapResult.NONE;
 		}
 
@@ -363,6 +393,12 @@ public final class QuickWaypointController {
 			context.notifyWaypointMenuNavigationChangedIfOpen();
 		}
 		return TapResult.CREATED_NORMAL;
+	}
+
+	private boolean allowsFloatingRemoval(Waypoint waypoint) {
+		WaypointMenuNavigation.State nav = WaypointMenuContextService.peekNavigation(context.foldedContextKeyForCurrent());
+		return context.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())
+			&& !context.waypointManager().isHiddenIncludingGroup(waypoint, nav);
 	}
 
 	private boolean resetWaypointMenuNavigationIfDeathsFolderActive(WaypointMenuNavigation.State nav) {

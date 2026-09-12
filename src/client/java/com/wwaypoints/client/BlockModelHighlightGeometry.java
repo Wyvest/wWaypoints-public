@@ -54,6 +54,8 @@ public final class BlockModelHighlightGeometry {
 		List<Double> xs = shapeCoords(boxes, Axis.X);
 		List<Double> ys = shapeCoords(boxes, Axis.Y);
 		List<Double> zs = shapeCoords(boxes, Axis.Z);
+		BlockModelClumpBoundary boundary = BlockModelClumpBoundary.at(pos, boxes, clumpPositions);
+		boundary.subdivide(xs, ys, zs);
 		boolean[][][] occupied = occupancy(boxes, xs, ys, zs);
 		PoseStack.Pose pose = matrices.last();
 		int r = (rgb >> 16) & 0xFF;
@@ -65,7 +67,7 @@ public final class BlockModelHighlightGeometry {
 					if (!occupied[x][y][z]) {
 						continue;
 					}
-					drawExposedCellFaces(pose, consumer, pos, cameraPos, clumpPositions, occupied, xs, ys, zs, x, y, z, r, g, b, fillAlpha);
+					drawExposedCellFaces(pose, consumer, pos, cameraPos, boundary, occupied, xs, ys, zs, x, y, z, r, g, b, fillAlpha);
 				}
 			}
 		}
@@ -74,21 +76,6 @@ public final class BlockModelHighlightGeometry {
 
 	static boolean renderOutline(PoseStack matrices, VertexConsumer consumer, BlockPos pos, Vec3 cameraPos, int rgb, int alpha, float lineWidth) {
 		return renderOutline(matrices, consumer, pos, cameraPos, rgb, alpha, lineWidth, null);
-	}
-
-	static boolean renderClumpOutline(PoseStack matrices, VertexConsumer consumer, Set<BlockPos> positions, Vec3 cameraPos, int rgb, int alpha, float lineWidth) {
-		return renderClumpOutline(matrices, consumer, positions, positions, cameraPos, rgb, alpha, lineWidth);
-	}
-
-	static boolean renderClumpOutline(PoseStack matrices, VertexConsumer consumer, Set<BlockPos> renderPositions, Set<BlockPos> clumpPositions, Vec3 cameraPos, int rgb, int alpha, float lineWidth) {
-		if (renderPositions == null || renderPositions.isEmpty()) {
-			return false;
-		}
-		boolean drew = false;
-		for (BlockPos pos : renderPositions) {
-			drew |= renderOutline(matrices, consumer, pos, cameraPos, rgb, alpha, lineWidth, clumpPositions);
-		}
-		return drew;
 	}
 
 	static boolean hasModelShape(BlockPos pos) {
@@ -136,6 +123,8 @@ public final class BlockModelHighlightGeometry {
 		List<Double> xs = shapeCoords(boxes, Axis.X);
 		List<Double> ys = shapeCoords(boxes, Axis.Y);
 		List<Double> zs = shapeCoords(boxes, Axis.Z);
+		BlockModelClumpBoundary boundary = BlockModelClumpBoundary.at(pos, boxes, clumpPositions);
+		boundary.subdivide(xs, ys, zs);
 		boolean[][][] occupied = occupancy(boxes, xs, ys, zs);
 		PoseStack.Pose pose = matrices.last();
 		int r = (rgb >> 16) & 0xFF;
@@ -148,56 +137,32 @@ public final class BlockModelHighlightGeometry {
 					if (!occupied[x][y][z]) {
 						continue;
 					}
-					addExposedCellEdges(pos, clumpPositions, occupied, xs, ys, zs, x, y, z, edges);
+					addExposedCellEdges(boundary, occupied, xs, ys, zs, x, y, z, edges);
 				}
 			}
 		}
 		boolean drew = false;
 		for (Map.Entry<ModelEdgeKey, EnumSet<Direction>> entry : edges.entrySet()) {
-			if (entry.getValue().size() < 2) {
-				continue;
-			}
 			ModelPoint a = entry.getKey().a();
 			ModelPoint c = entry.getKey().b();
-			float ax = modelCoord(pos.getX(), a.x(), cameraPos.x);
-			float ay = modelCoord(pos.getY(), a.y(), cameraPos.y);
-			float az = modelCoord(pos.getZ(), a.z(), cameraPos.z);
-			float bx = modelCoord(pos.getX(), c.x(), cameraPos.x);
-			float by = modelCoord(pos.getY(), c.y(), cameraPos.y);
-			float bz = modelCoord(pos.getZ(), c.z(), cameraPos.z);
+			EnumSet<Direction> normals = boundary.edgeNormals(a.x(), a.y(), a.z(), c.x(), c.y(), c.z());
+			if (normals.size() < 2) continue;
+			double offsetX = 0, offsetY = 0, offsetZ = 0;
+			for (Direction normal : normals) {
+				offsetX += normal.getStepX() * EXPAND;
+				offsetY += normal.getStepY() * EXPAND;
+				offsetZ += normal.getStepZ() * EXPAND;
+			}
+			float ax = coord(pos.getX(), a.x() + offsetX, cameraPos.x);
+			float ay = coord(pos.getY(), a.y() + offsetY, cameraPos.y);
+			float az = coord(pos.getZ(), a.z() + offsetZ, cameraPos.z);
+			float bx = coord(pos.getX(), c.x() + offsetX, cameraPos.x);
+			float by = coord(pos.getY(), c.y() + offsetY, cameraPos.y);
+			float bz = coord(pos.getZ(), c.z() + offsetZ, cameraPos.z);
 			WaypointWorldRenderer.line(pose, consumer, ax, ay, az, bx, by, bz, r, g, b, alpha, lineWidth);
 			drew = true;
 		}
 		return drew;
-	}
-
-	private static boolean edgeOnSharedClumpFace(BlockPos pos, Set<BlockPos> clumpPositions, double x1, double y1, double z1, double x2, double y2, double z2) {
-		if (pos == null || clumpPositions == null || clumpPositions.isEmpty()) {
-			return false;
-		}
-		if (nearly(y1, 0.0) && nearly(y2, 0.0)) {
-			return BlockModelHighlightFaceCoverage.sameBlockClumpNeighbor(pos, pos.below(), clumpPositions)
-				|| BlockModelHighlightFaceCoverage.sameBlockNeighborCoversHorizontalEdge(pos, clumpPositions, Direction.DOWN, x1, z1, x2, z2)
-				|| BlockModelHighlightFaceCoverage.neighborCoversEdge(pos, clumpPositions, Direction.DOWN, x1, z1, x2, z2);
-		}
-		if (nearly(y1, 1.0) && nearly(y2, 1.0)) {
-			return BlockModelHighlightFaceCoverage.sameBlockClumpNeighbor(pos, pos.above(), clumpPositions)
-				|| BlockModelHighlightFaceCoverage.sameBlockNeighborCoversHorizontalEdge(pos, clumpPositions, Direction.UP, x1, z1, x2, z2)
-				|| BlockModelHighlightFaceCoverage.neighborCoversEdge(pos, clumpPositions, Direction.UP, x1, z1, x2, z2);
-		}
-		if (nearly(x1, 0.0) && nearly(x2, 0.0)) {
-			return BlockModelHighlightFaceCoverage.neighborCoversEdge(pos, clumpPositions, Direction.WEST, y1, z1, y2, z2);
-		}
-		if (nearly(x1, 1.0) && nearly(x2, 1.0)) {
-			return BlockModelHighlightFaceCoverage.neighborCoversEdge(pos, clumpPositions, Direction.EAST, y1, z1, y2, z2);
-		}
-		if (nearly(z1, 0.0) && nearly(z2, 0.0)) {
-			return BlockModelHighlightFaceCoverage.neighborCoversEdge(pos, clumpPositions, Direction.NORTH, x1, y1, x2, y2);
-		}
-		if (nearly(z1, 1.0) && nearly(z2, 1.0)) {
-			return BlockModelHighlightFaceCoverage.neighborCoversEdge(pos, clumpPositions, Direction.SOUTH, x1, y1, x2, y2);
-		}
-		return false;
 	}
 
 	private enum Axis {
@@ -276,7 +241,7 @@ public final class BlockModelHighlightGeometry {
 		VertexConsumer consumer,
 		BlockPos pos,
 		Vec3 cameraPos,
-		Set<BlockPos> clumpPositions,
+		BlockModelClumpBoundary boundary,
 		boolean[][][] occupied,
 		List<Double> xs,
 		List<Double> ys,
@@ -295,29 +260,28 @@ public final class BlockModelHighlightGeometry {
 		double y1 = ys.get(y + 1);
 		double z0 = zs.get(z);
 		double z1 = zs.get(z + 1);
-		if (empty(occupied, x, y, z - 1) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.NORTH, z0, x0, y0, x1, y1)) {
+		if (empty(occupied, x, y, z - 1) && !boundary.coversFace(Direction.NORTH, z0, x0, y0, x1, y1)) {
 			quad(pose, consumer, Direction.NORTH, pos, cameraPos, x0, y0, z0, x1, y1, z0, r, g, b, alpha);
 		}
-		if (empty(occupied, x, y, z + 1) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.SOUTH, z1, x0, y0, x1, y1)) {
+		if (empty(occupied, x, y, z + 1) && !boundary.coversFace(Direction.SOUTH, z1, x0, y0, x1, y1)) {
 			quad(pose, consumer, Direction.SOUTH, pos, cameraPos, x0, y0, z1, x1, y1, z1, r, g, b, alpha);
 		}
-		if (empty(occupied, x - 1, y, z) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.WEST, x0, z0, y0, z1, y1)) {
+		if (empty(occupied, x - 1, y, z) && !boundary.coversFace(Direction.WEST, x0, z0, y0, z1, y1)) {
 			quad(pose, consumer, Direction.WEST, pos, cameraPos, x0, y0, z0, x0, y1, z1, r, g, b, alpha);
 		}
-		if (empty(occupied, x + 1, y, z) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.EAST, x1, z0, y0, z1, y1)) {
+		if (empty(occupied, x + 1, y, z) && !boundary.coversFace(Direction.EAST, x1, z0, y0, z1, y1)) {
 			quad(pose, consumer, Direction.EAST, pos, cameraPos, x1, y0, z0, x1, y1, z1, r, g, b, alpha);
 		}
-		if (empty(occupied, x, y - 1, z) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.DOWN, y0, x0, z0, x1, z1)) {
+		if (empty(occupied, x, y - 1, z) && !boundary.coversFace(Direction.DOWN, y0, x0, z0, x1, z1)) {
 			quad(pose, consumer, Direction.DOWN, pos, cameraPos, x0, y0, z0, x1, y0, z1, r, g, b, alpha);
 		}
-		if (empty(occupied, x, y + 1, z) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.UP, y1, x0, z0, x1, z1)) {
+		if (empty(occupied, x, y + 1, z) && !boundary.coversFace(Direction.UP, y1, x0, z0, x1, z1)) {
 			quad(pose, consumer, Direction.UP, pos, cameraPos, x0, y1, z0, x1, y1, z1, r, g, b, alpha);
 		}
 	}
 
 	private static void addExposedCellEdges(
-		BlockPos pos,
-		Set<BlockPos> clumpPositions,
+		BlockModelClumpBoundary boundary,
 		boolean[][][] occupied,
 		List<Double> xs,
 		List<Double> ys,
@@ -333,22 +297,22 @@ public final class BlockModelHighlightGeometry {
 		double y1 = ys.get(y + 1);
 		double z0 = zs.get(z);
 		double z1 = zs.get(z + 1);
-		if (empty(occupied, x, y, z - 1) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.NORTH, z0, x0, y0, x1, y1)) {
+		if (empty(occupied, x, y, z - 1) && !boundary.coversFace(Direction.NORTH, z0, x0, y0, x1, y1)) {
 			addFaceEdges(edges, Direction.NORTH, x0, y0, z0, x1, y1, z0);
 		}
-		if (empty(occupied, x, y, z + 1) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.SOUTH, z1, x0, y0, x1, y1)) {
+		if (empty(occupied, x, y, z + 1) && !boundary.coversFace(Direction.SOUTH, z1, x0, y0, x1, y1)) {
 			addFaceEdges(edges, Direction.SOUTH, x0, y0, z1, x1, y1, z1);
 		}
-		if (empty(occupied, x - 1, y, z) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.WEST, x0, z0, y0, z1, y1)) {
+		if (empty(occupied, x - 1, y, z) && !boundary.coversFace(Direction.WEST, x0, z0, y0, z1, y1)) {
 			addFaceEdges(edges, Direction.WEST, x0, y0, z0, x0, y1, z1);
 		}
-		if (empty(occupied, x + 1, y, z) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.EAST, x1, z0, y0, z1, y1)) {
+		if (empty(occupied, x + 1, y, z) && !boundary.coversFace(Direction.EAST, x1, z0, y0, z1, y1)) {
 			addFaceEdges(edges, Direction.EAST, x1, y0, z0, x1, y1, z1);
 		}
-		if (empty(occupied, x, y - 1, z) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.DOWN, y0, x0, z0, x1, z1)) {
+		if (empty(occupied, x, y - 1, z) && !boundary.coversFace(Direction.DOWN, y0, x0, z0, x1, z1)) {
 			addFaceEdges(edges, Direction.DOWN, x0, y0, z0, x1, y0, z1);
 		}
-		if (empty(occupied, x, y + 1, z) && !BlockModelHighlightFaceCoverage.faceOnSharedClumpFace(pos, clumpPositions, Direction.UP, y1, x0, z0, x1, z1)) {
+		if (empty(occupied, x, y + 1, z) && !boundary.coversFace(Direction.UP, y1, x0, z0, x1, z1)) {
 			addFaceEdges(edges, Direction.UP, x0, y1, z0, x1, y1, z1);
 		}
 	}
@@ -501,11 +465,6 @@ public final class BlockModelHighlightGeometry {
 
 	private static float planeCoord(int blockCoord, double localCoord, double cameraCoord, int normal) {
 		return (float) (blockCoord + localCoord - cameraCoord + normal * EXPAND);
-	}
-
-	private static float modelCoord(int blockCoord, double localCoord, double cameraCoord) {
-		double offset = localCoord < 0.5 ? -EXPAND : (localCoord > 0.5 ? EXPAND : 0.0);
-		return (float) (blockCoord + localCoord - cameraCoord + offset);
 	}
 
 	private static boolean nearly(double a, double b) {

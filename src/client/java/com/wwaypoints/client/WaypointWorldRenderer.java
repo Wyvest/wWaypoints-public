@@ -700,12 +700,10 @@ public final class WaypointWorldRenderer {
 		}
 
 		Set<BlockPos> positions = new HashSet<>(clumpData.getMembersByPos().keySet());
-		if (useBlockModel && !BlockModelHighlightGeometry.allFullCube(positions)) {
-			Set<BlockPos> cubePositions = ClumpCubeHighlightGeometry.cubePositions(positions);
-			Set<BlockPos> modelPositions = ClumpCubeHighlightGeometry.modelPositions(positions, cubePositions);
+		if (useBlockModel) {
 			VertexConsumer lineConsumer = consumers.getBuffer(lineRenderType(throughWalls, pass));
-			BlockModelHighlightGeometry.renderClumpOutline(matrices, lineConsumer, modelPositions, positions, cameraPos, clump.getColor(), outlineAlpha, outlineThickness);
-			ClumpCubeHighlightGeometry.renderOutline(matrices.last(), lineConsumer, positions, cubePositions, cameraPos, OUTLINE_EXPAND, clump.getColor(), outlineAlpha, outlineThickness);
+			ClumpModelOutline.render(matrices.last(), lineConsumer, positions, cameraPos,
+				clump.getColor(), outlineAlpha, outlineThickness);
 			return;
 		}
 		PoseStack.Pose pose = matrices.last();

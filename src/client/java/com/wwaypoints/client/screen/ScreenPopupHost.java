@@ -85,6 +85,13 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		return screen != null && openingOver == screen;
 	}
 
+	static boolean isActive(Screen screen) {
+		Minecraft client = Minecraft.getInstance();
+		if (client == null) return false;
+		Screen current = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
+		return current == screen || current instanceof ScreenPopupHost host && host.popup == screen;
+	}
+
 	@Override
 	protected void init() {
 		if (popup != null && minecraft != null) {

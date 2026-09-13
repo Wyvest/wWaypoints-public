@@ -17,7 +17,8 @@ final class SettingsSharingPage {
 		y = SettingsContentRows.addSectionSpacer(screen, y, 8);
 		if (screen.searchIndexingMode) {
 			y = addVerificationRow(screen, y, btnH, rowGap, "Sharing automatically uses your signed-in Minecraft account. Connect Patreon for extra features.");
-			addReceivedAppearanceRow(screen, y, btnH, rowGap);
+			y = addReceivedAppearanceRow(screen, y, btnH, rowGap);
+			addReceivePolicyRow(screen, y, btnH, rowGap);
 			return;
 		}
 
@@ -30,7 +31,8 @@ final class SettingsSharingPage {
 			case CHECKING, STARTING, WAITING -> addPendingRow(screen, y, btnH, rowGap, state);
 			case SIGNED_IN -> addPlanRow(screen, y, btnH, rowGap, state);
 		};
-		addReceivedAppearanceRow(screen, y, btnH, rowGap);
+		y = addReceivedAppearanceRow(screen, y, btnH, rowGap);
+		addReceivePolicyRow(screen, y, btnH, rowGap);
 	}
 
 	private static int addVerificationRow(SettingsScreen screen, int y, int btnH, int rowGap, String description) {
@@ -84,6 +86,15 @@ final class SettingsSharingPage {
 		);
 		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Received label appearance",
 			"Use exact appearance or find the best fit to your presets. Only labels adapt; block properties stay exactly as sent.", appearance);
+	}
+
+	private static int addReceivePolicyRow(SettingsScreen screen, int y, int btnH, int rowGap) {
+		UiButton configure = new UiButton(0, 0, 10, btnH, Component.literal("Configure"),
+			() -> ScreenPopupHost.open(screen, new SharingReceivePolicyScreen(screen)));
+		if (!screen.searchIndexingMode) configure.active =
+			SharingAuthService.get().snapshot().status() == SharingAuthService.Status.SIGNED_IN;
+		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Whitelist / Blacklist",
+			"Choose who can send you waypoints or folder invitations and find you in sharing search.", configure);
 	}
 
 	private static void verifyMinecraft(SettingsScreen screen) {

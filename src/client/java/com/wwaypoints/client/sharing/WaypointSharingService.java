@@ -896,6 +896,7 @@ public final class WaypointSharingService {
 		if (cause instanceof SharingApiClient.SharingApiException apiError) {
 			return switch (apiError.errorCode()) {
 				case "cannot_share_with_self" -> "You cannot share with yourself.";
+				case "recipient_restricted" -> "That player is not accepting sharing requests from you.";
 				case "paid_recipient_required" -> "Free accounts can only send to paid Patreon members.";
 				case "player_not_in_world", "member_not_in_world" -> "That player is no longer in this world.";
 				case "paid_plan_required" -> "A paid Patreon plan is required for shared folders.";

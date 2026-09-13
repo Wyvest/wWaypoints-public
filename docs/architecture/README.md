@@ -561,8 +561,8 @@ The large root screens are orchestrators:
 version-1 payload is a one-byte version followed by a Minecraft unsigned VarInt
 disabled-feature mask. `WaypointsFeature` defines the stable bits for the entire mod
 (`0x01`), container toggle-sneak modifications (`0x02`), and sign-editor popup
-suppression (`0x20`). Retired death/chat/Hoplite bits (`0x04`, `0x08`, `0x10`) are
-ignored; those features honor only the entire-mod restriction. Sign suppression
+suppression (`0x04`). Bits 3 and above are unassigned and ignored. Death waypoints,
+chat-coordinate capture, and Hoplite helpers honor only the entire-mod restriction. Sign suppression
 is independent of sneak policy and does not overwrite the saved popup preference. Malformed or unsupported payloads are rejected without replacing the last valid policy;
 disconnect and world-join lifecycle hooks reset to the local default.
 

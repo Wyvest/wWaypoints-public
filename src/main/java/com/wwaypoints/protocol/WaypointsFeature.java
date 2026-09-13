@@ -4,8 +4,7 @@ package com.wwaypoints.protocol;
 public enum WaypointsFeature {
 	ENTIRE_MOD(0),
 	SNEAK_MODIFICATIONS(1),
-	// Bits 2-4 are retired; never reinterpret old server masks as sign policy.
-	SIGN_MODIFICATIONS(5);
+	SIGN_MODIFICATIONS(2);
 
 	private final int mask;
 

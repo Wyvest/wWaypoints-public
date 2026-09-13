@@ -26,16 +26,16 @@ final class ServerFeaturePolicyTest {
 	}
 
 	@Test
-	void appliesIndependentFeatureBitsAndIgnoresRetiredMasks() {
+	void appliesIndependentFeatureBitsAndIgnoresUnassignedMasks() {
 		assertEquals(3, WaypointsFeature.values().length);
 		assertEquals(0x01, WaypointsFeature.ENTIRE_MOD.mask());
 		assertEquals(0x02, WaypointsFeature.SNEAK_MODIFICATIONS.mask());
-		assertEquals(0x20, WaypointsFeature.SIGN_MODIFICATIONS.mask());
+		assertEquals(0x04, WaypointsFeature.SIGN_MODIFICATIONS.mask());
 		for (int mask = 0; mask < 64; mask++) {
 			assertTrue(ServerFeaturePolicy.apply(new WaypointsPolicyPayload(mask)));
 			assertEquals((mask & 0x01) == 0, ServerFeaturePolicy.allowsMod());
 			assertEquals((mask & 0x03) == 0, ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS));
-			assertEquals((mask & 0x21) == 0, ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS));
+			assertEquals((mask & 0x05) == 0, ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS));
 		}
 	}
 
@@ -44,9 +44,9 @@ final class ServerFeaturePolicyTest {
 		ModConfig config = new ModConfig();
 		config.signGuiPopup = false;
 		assertTrue(ServerFeaturePolicy.suppressesSignEditor(config));
-		ServerFeaturePolicy.apply(new WaypointsPolicyPayload(0x1e));
+		ServerFeaturePolicy.apply(new WaypointsPolicyPayload(0x3a));
 		assertTrue(ServerFeaturePolicy.suppressesSignEditor(config));
-		for (int mask : new int[] {0x20, 0x01}) {
+		for (int mask : new int[] {0x04, 0x01}) {
 			ServerFeaturePolicy.apply(new WaypointsPolicyPayload(mask));
 			assertFalse(ServerFeaturePolicy.suppressesSignEditor(config));
 			assertFalse(config.signGuiPopup);

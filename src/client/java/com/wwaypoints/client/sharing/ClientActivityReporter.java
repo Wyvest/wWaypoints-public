@@ -1,0 +1,46 @@
+package com.wwaypoints.client.sharing;
+
+import net.minecraft.client.Minecraft;
+import java.util.concurrent.CompletableFuture;
+
+/** Best-effort activity only; never initiates auth, sharing, UI or presence mutations. */
+final class ClientActivityReporter {
+	private static final ClientActivityReporter INSTANCE = new ClientActivityReporter();
+	private final ClientActivityCadence cadence = new ClientActivityCadence();
+	private CompletableFuture<Integer> pending;
+	private String activeAccount = "", activeToken = "";
+	static ClientActivityReporter get() { return INSTANCE; }
+
+	synchronized void tick(Minecraft client, SharingAuthService auth) {
+		var user = client != null ? client.getUser() : null;
+		var snapshot = auth.snapshot();
+		String token = auth.sessionToken();
+		boolean verified = snapshot.status() == SharingAuthService.Status.SIGNED_IN
+			&& user != null && user.getProfileId() != null && !token.isBlank()
+			&& auth.activityAccount().equals(user.getProfileId().toString())
+			&& snapshot.minecraftUsername().equalsIgnoreCase(user.getName());
+		String identity = verified ? user.getProfileId().toString() : "";
+		if (!verified || ClientReleaseVersion.current().isEmpty()) { pause(); return; }
+		if (!activeAccount.equals(identity) || !activeToken.equals(token)) {
+			pause();
+			activeAccount = identity;
+			activeToken = token;
+		}
+		var ticket = cadence.poll(identity, token, System.nanoTime());
+		if (ticket == null) return;
+		try {
+			pending = SharingHttpTransport.reportActivity(token, ClientReleaseVersion.current());
+			pending.whenComplete((status, error) -> cadence.complete(ticket, error == null ? status : 0, System.nanoTime()));
+		} catch (RuntimeException ignored) {
+			cadence.complete(ticket, 0, System.nanoTime());
+		}
+	}
+
+	synchronized void pause() {
+		cadence.pause();
+		if (pending != null) pending.cancel(true);
+		pending = null;
+		activeAccount = "";
+		activeToken = "";
+	}
+}

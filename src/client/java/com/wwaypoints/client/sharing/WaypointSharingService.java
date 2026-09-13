@@ -81,6 +81,7 @@ public final class WaypointSharingService {
 	}
 
 	public void onWorldDisconnect() {
+		ClientActivityReporter.get().pause();
 		String token = auth.sessionToken();
 		SharingWorldContext disconnectContext = lastContext;
 		if (!token.isBlank() && disconnectContext != null && disconnectContext.valid()) {
@@ -112,6 +113,7 @@ public final class WaypointSharingService {
 	}
 
 	public void tick(Minecraft client) {
+		ClientActivityReporter.get().tick(client, auth);
 		if (client == null || client.player == null || client.level == null) return;
 		SharingWorldContext context = context(client);
 		if (context == null || !context.valid()) {

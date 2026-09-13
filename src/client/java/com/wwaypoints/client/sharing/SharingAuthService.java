@@ -35,6 +35,7 @@ public final class SharingAuthService {
 	private final PatreonAuthStore authStore;
 	private final Gson gson = new Gson();
 	private volatile Snapshot snapshot;
+	private volatile String verifiedActivityAccount = "";
 	private volatile String sessionToken;
 	private volatile long flowGeneration;
 	private volatile boolean validationStarted;
@@ -60,6 +61,8 @@ public final class SharingAuthService {
 	String sessionToken() {
 		return sessionToken;
 	}
+
+	String activityAccount() { return verifiedActivityAccount; }
 
 	public synchronized void ensureValidated(Runnable onChanged) {
 		if (validationStarted || snapshot.status() == Status.SIGNED_IN || System.currentTimeMillis() < nextValidationAt) {
@@ -386,6 +389,10 @@ public final class SharingAuthService {
 		validationFailures = 0;
 		nextValidationAt = 0L;
 		patreonTransition = PatreonTransition.NONE;
+		var client = Minecraft.getInstance();
+		var user = client != null ? client.getUser() : null;
+		verifiedActivityAccount = user != null && user.getProfileId() != null
+			&& snapshot.minecraftUsername().equalsIgnoreCase(user.getName()) ? user.getProfileId().toString() : "";
 		notifyChanged(onChanged);
 	}
 
@@ -418,6 +425,7 @@ public final class SharingAuthService {
 	}
 
 	private void clearToken() {
+		verifiedActivityAccount = "";
 		sessionToken = "";
 		authStore.clear();
 	}

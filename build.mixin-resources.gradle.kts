@@ -23,7 +23,12 @@ fun compareVersion(left: String, right: String): Int {
 tasks.named<ProcessResources>("processResources") {
 	inputs.property("generatedMixinMinecraftVersion", generatedMixinMinecraftVersion)
 	inputs.property("generatedMixinLoader", generatedMixinLoader)
-		doLast {
+	inputs.property("activityReleaseVersion", project.property("mod.version"))
+	doLast {
+		// A unique resource avoids looking up another mod's metadata on a shared classloader.
+		val releaseFile = destinationDir.resolve("assets/wwaypoints/release-version.txt")
+		releaseFile.parentFile.mkdirs()
+		releaseFile.writeText(project.property("mod.version").toString())
 		val mixins = mutableListOf(
 			"AbstractWidgetAccessor",
 			"BitmapProviderGlyphAccessor",

@@ -162,6 +162,20 @@ permission, world, and time-derived party status changes still reach the client.
 Only a server-validated 304 reuses cached data. Large responses remain supported
 without entering the small cache. No sharing rules are implemented in transport.
 
+`ClientActivityReporter` observes an already verified `SharingAuthService` session
+and its matching local account from the regular sharing tick. It sends an empty
+authenticated POST to `/api/v1/client/activity` without initiating authentication
+or changing presence. `ClientActivityCadence` uses monotonic, process-local account
+cooldowns: first eligible tick, then hourly after success; transient failures retry
+after 1/5/15/60 minutes, other client errors wait an hour, and 401/403 suppress the
+rejected token. Account changes and disconnects cancel pending requests; reconnects
+retain cooldowns. Backend UUID deduplication covers separate launches. The release
+header comes from `assets/wwaypoints/release-version.txt`, generated from
+`mod.version` by the shared resource build script for every loader. Invalid release
+values suppress reporting. This measures authenticated active clients, including
+menu ticks after authentication; unauthenticated title-only launches and periods
+where server policy suppresses client ticks are not counted.
+
 `SharingUploadSchedule` coalesces local edits for up to 350 ms without indefinitely
 delaying continuous editing. Party and durable-folder services publish against
 their last acknowledged revision without a preflight GET. Party conflict recovery compares the current local tree with its last acknowledged

@@ -35,6 +35,22 @@ final class SharingHttpTransport {
 
 	static HttpClient httpClient() { return CLIENT; }
 
+	static HttpRequest activityRequest(String token, String version) {
+		if (token == null || token.isBlank() || ClientReleaseVersion.validated(version).isEmpty())
+			throw new IllegalArgumentException("Verified session and packaged release are required");
+		return HttpRequest.newBuilder(URI.create("https://backend.wsmoothie.com/api/v1/client/activity"))
+			.timeout(Duration.ofSeconds(12)).header("Authorization", "Bearer " + token)
+			.header("X-WSmoothie-Client", "wWaypoints").header("X-WWaypoints-Version", version)
+			.POST(HttpRequest.BodyPublishers.noBody()).build();
+	}
+
+	static CompletableFuture<Integer> reportActivity(String token, String version) {
+		var exchange = CLIENT.sendAsync(activityRequest(token, version), HttpResponse.BodyHandlers.discarding());
+		var result = exchange.thenApply(HttpResponse::statusCode);
+		result.whenComplete((ignored, error) -> { if (result.isCancelled()) exchange.cancel(true); });
+		return result;
+	}
+
 	CompletableFuture<Response> request(String token, String path, String method, String json) {
 		long requestStartedAt = System.currentTimeMillis();
 		final Cached previous;

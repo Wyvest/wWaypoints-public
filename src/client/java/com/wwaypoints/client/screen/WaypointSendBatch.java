@@ -15,8 +15,17 @@ final class WaypointSendBatch {
 	private int membershipBlocked;
 	private final List<String> pending = new ArrayList<>();
 	private String firstFailure = "";
+	private String latestReceipt = "";
 
 	WaypointSendBatch(int total) { this.total = total; }
+
+	static void send(com.wwaypoints.client.sharing.SharingCreditService.Plan plan, Consumer<WaypointSendBatch> callback) {
+		WaypointSendBatch batch = new WaypointSendBatch(plan.size());
+		com.wwaypoints.client.sharing.SharingCreditService.get().send(plan, (username, result) -> {
+			if (result.successful()) batch.latestReceipt = result.value();
+			if (batch.accept(username, result)) callback.accept(batch);
+		});
+	}
 
 	static void send(List<Waypoint> waypoints, List<String> recipients, Consumer<WaypointSendBatch> callback) {
 		WaypointSendBatch batch = new WaypointSendBatch(recipients.size());
@@ -43,7 +52,8 @@ final class WaypointSendBatch {
 	boolean needsMembership() { return membershipBlocked > 0; }
 	String progress() { return sent + " sent · " + pending.size() + " remaining selected"; }
 	String notice(boolean folder) {
-		if (sent == total) return WaypointSharePresentation.sentNotice(folder, total);
+		if (sent == total) return WaypointSharePresentation.sentNotice(folder, total)
+			+ (latestReceipt.isEmpty() ? "" : " " + latestReceipt);
 		return (sent > 0 ? "Sent to " + sent + " of " + total + " players. " : "") + firstFailure;
 	}
 }

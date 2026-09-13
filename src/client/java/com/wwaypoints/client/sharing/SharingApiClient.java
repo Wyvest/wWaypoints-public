@@ -17,7 +17,7 @@ final class SharingApiClient {
 	private static final URI API = URI.create("https://backend.wsmoothie.com/api/v1/sharing/");
 	static final URI EVENTS = URI.create("wss://backend.wsmoothie.com/api/v1/sharing/events");
 	private final SharingHttpTransport transport;
-	private final Gson gson = new Gson();
+	private static final Gson gson = new Gson();
 
 	SharingApiClient() { this(API); }
 	SharingApiClient(URI base) { transport = new SharingHttpTransport(base); }
@@ -74,15 +74,56 @@ final class SharingApiClient {
 	record PlayerPresence(List<Player> players, java.util.Map<String, Long> observedAt) { }
 
 	CompletableFuture<String> sendOneTime(String token, SharingWorldContext context, String username, JsonObject waypoint) {
+		return sendOneTime(token, oneTimeBody(context, username, waypoint), java.util.UUID.randomUUID().toString(), false, 0)
+			.thenApply(SendReceipt::deliveryId);
+	}
+
+	static JsonObject oneTimeBody(SharingWorldContext context, String username, JsonObject waypoint) {
 		JsonObject body = contextJson(context);
 		body.addProperty("target_username", username);
-		body.addProperty("dimension_key", context.dimensionKey());
-		body.add("waypoint", waypoint);
-		return request(token, "one-time", "POST", body).thenApply(response -> {
-			requireSuccess(response, 201);
-			return string(object(response), "delivery_id");
+		body.add("waypoint", waypoint.deepCopy());
+		return body;
+	}
+
+	CompletableFuture<CreditQuote> quoteOneTime(String token, JsonObject body) {
+		return request(token, "one-time/quote", "POST", body).thenApply(response -> {
+			requireSuccess(response, 200);
+			return parseCreditQuote(object(response));
 		});
 	}
+
+	static CreditQuote parseCreditQuote(JsonObject value) {
+		return new CreditQuote(value.get("credits_required").getAsBigDecimal().intValueExact(), creditBalance(value),
+			value.get("accepting").getAsBoolean(), string(value, "expires_at"));
+	}
+
+	private static long creditBalance(JsonObject value) {
+		long balance = value.get("balance").getAsBigDecimal().longValueExact();
+		if (balance < 0) throw new IllegalArgumentException("Invalid credit balance");
+		return balance;
+	}
+
+	CompletableFuture<SendReceipt> sendOneTime(String token, JsonObject payload, String requestId, boolean useCredits, int maxCredits) {
+		JsonObject body = payload.deepCopy();
+		body.addProperty("request_id", requestId);
+		body.addProperty("use_credits", useCredits);
+		body.addProperty("max_credits", maxCredits);
+		return request(token, "one-time", "POST", body).thenApply(response -> {
+			requireSuccess(response, 201);
+			JsonObject result = object(response);
+			return new SendReceipt(string(result, "delivery_id"), creditBalance(result), result.get("credits_spent").getAsBigDecimal().intValueExact());
+		});
+	}
+
+	record CreditQuote(int creditsRequired, long balance, boolean accepting, String expiresAt) {
+		CreditQuote(int required, long balance, boolean accepting) { this(required, balance, accepting, ""); }
+		CreditQuote {
+			if (creditsRequired < 0 || balance < 0) throw new IllegalArgumentException("Invalid credit quote");
+			if (expiresAt == null) expiresAt = "";
+			if (!expiresAt.isEmpty()) Instant.parse(expiresAt);
+		}
+	}
+	record SendReceipt(String deliveryId, long balance, int creditsSpent) { }
 
 	CompletableFuture<List<Invitation>> invitations(String token, SharingWorldContext context) {
 		String query = "invitations?server_key=" + encode(context.serverKey())
@@ -399,11 +440,15 @@ final class SharingApiClient {
 	}
 
 	private CompletableFuture<SharingHttpTransport.Response> request(String token, String path, String method, JsonObject body) {
-		com.wwaypoints.client.WaypointSharingSafety.validateRequest(body);
+		try {
+			com.wwaypoints.client.WaypointSharingSafety.validateRequest(body);
+		} catch (IllegalArgumentException error) {
+			return CompletableFuture.failedFuture(error);
+		}
 		return transport.request(token, path, method, body != null ? gson.toJson(body) : null);
 	}
 
-	private JsonObject contextJson(SharingWorldContext context) {
+	private static JsonObject contextJson(SharingWorldContext context) {
 		JsonObject body = new JsonObject();
 		body.addProperty("server_key", context.serverKey());
 		body.addProperty("world_key", context.worldKey());

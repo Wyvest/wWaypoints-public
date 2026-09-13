@@ -910,7 +910,7 @@ public final class WaypointSharingService {
 		return username != null && !local.isBlank() && username.equalsIgnoreCase(local);
 	}
 
-	private static String message(Throwable error) { return SharingFailureMessages.message(error); }
+	static String message(Throwable error) { return SharingFailureMessages.message(error); }
 
 	private static String errorCode(Throwable error) {
 		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;

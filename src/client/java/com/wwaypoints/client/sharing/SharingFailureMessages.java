@@ -7,6 +7,7 @@ final class SharingFailureMessages {
 
 	static String message(Throwable error) {
 		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+		if (cause instanceof IllegalArgumentException && cause.getMessage() != null) return cause.getMessage();
 		if (cause instanceof SharingApiClient.SharingApiException apiError) {
 			return switch (apiError.errorCode()) {
 				case "cannot_share_with_self" -> "You cannot share with yourself.";

@@ -367,13 +367,24 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	private void sendSelectedPlayers() {
 		if (loading || recipients.selected().isEmpty()) return;
-		List<String> recipients = this.recipients.selected();
 		loading = true;
-		notice = recipients.size() == 1
-			? "Sending to " + recipients.get(0) + "…"
-			: "Sending to " + recipients.size() + " players…";
+		notice = "Checking send cost…";
 		refresh();
-		WaypointSendBatch.send(selection, recipients, batch -> {
+		com.wwaypoints.client.sharing.SharingCreditService.get().prepare(selection, recipients.selected(), result -> {
+			loading = false;
+			if (!result.successful()) { notice = result.error(); refresh(); return; }
+			notice = "";
+			refresh();
+			if (ScreenPopupHost.isActive(this)) ScreenPopupHost.open(this,
+				new CreditSendConfirmScreen(this, result.value(), () -> sendQuoted(result.value())));
+		});
+	}
+
+	private void sendQuoted(com.wwaypoints.client.sharing.SharingCreditService.Plan plan) {
+		loading = true;
+		notice = "Sending…";
+		refresh();
+		WaypointSendBatch.send(plan, batch -> {
 			loading = false;
 			this.recipients.retainSelected(batch.pending());
 			notice = batch.notice(singleFolder());
@@ -645,7 +656,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		if (isPlayerPicker()) {
 			if (!account.paid() && mode != Mode.INVITE) {
 				String rule = mode == Mode.CREATE_FOLDER ? "Live sync needs a paid owner. Invited players join free."
-					: "Free sending to paid members · Paid senders can send to anyone";
+					: "Credits for free recipients · Review the cost before sending";
 				graphics.drawString(font, font.plainSubstrByWidth(rule, width), x,
 					panelY + (canChooseFolderMode() ? 132 : 68), UiTheme.TEXT_MUTED, false);
 			}

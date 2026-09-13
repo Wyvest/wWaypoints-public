@@ -223,6 +223,16 @@ Self echoes, repeated application and snapshots over 60 seconds old are suppress
 Ordinary launches neither attach timestamps nor print diagnostics.
 
 `WaypointSharingService` refreshes pending invitations and revisioned shared folders.
+`SharingCreditService` and `CreditSendConfirmScreen` own one-time-send quotes and
+explicit credit consent. The backend returns exact cost/balance/expiry; the client
+never computes or persists an authoritative balance. Every waypoint or clump costs
+one per free recipient; folders/groups are free containers, and Patreon exemptions
+remain zero-cost. A server quote is frozen with a request UUID and maximum charge.
+`OneTimeSendAttempt` / `OneTimeSendJournal` retain uncertain sends across screen
+reopening and restarts in `config/wwaypoints-pending-sends.json` (no token or balance).
+Atomic journal writes precede requests; unreadable recovery data fails closed.
+Retries retain payload/location/consent and refresh only transient presence fields.
+Each recipient commits independently; receipt IDs prevent duplicate delivery/debit.
 The waypoint-list header exposes an invitation button when the active dimension
 has a pending one-time share, the active world has a shared-folder invitation, or the network has a Party
 invitations. Its modal summarizes sender and contents; Accept imports or joins,

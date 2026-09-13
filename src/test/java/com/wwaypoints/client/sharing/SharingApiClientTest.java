@@ -10,6 +10,37 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingApiClientTest {
+	@Test void creditQuotesRequireAuthoritativeNonnegativeFields() {
+		JsonObject quote = new JsonObject();
+		assertThrows(RuntimeException.class, () -> SharingApiClient.parseCreditQuote(quote));
+		quote.addProperty("credits_required", 4);
+		quote.addProperty("balance", 10);
+		quote.addProperty("accepting", false);
+		var parsed = SharingApiClient.parseCreditQuote(quote);
+		assertEquals(4, parsed.creditsRequired());
+		assertEquals(10, parsed.balance());
+		assertFalse(parsed.accepting());
+		quote.addProperty("balance", -1);
+		assertThrows(IllegalArgumentException.class, () -> SharingApiClient.parseCreditQuote(quote));
+		quote.addProperty("balance", 4_000_000_000L);
+		assertEquals(4_000_000_000L, SharingApiClient.parseCreditQuote(quote).balance());
+		quote.addProperty("balance", new java.math.BigInteger("9223372036854775808"));
+		assertThrows(ArithmeticException.class, () -> SharingApiClient.parseCreditQuote(quote));
+		quote.addProperty("balance", 1.5);
+		assertThrows(ArithmeticException.class, () -> SharingApiClient.parseCreditQuote(quote));
+	}
+
+	@Test void quotePayloadFreezesSnapshotAndContainsNoImplicitCreditConsent() {
+		JsonObject snapshot = new JsonObject();
+		snapshot.add("items", new JsonArray());
+		var context = new SharingWorldContext("server", "world", "dimension", "instance", List.of("Friend"));
+		JsonObject body = SharingApiClient.oneTimeBody(context, "Friend", snapshot);
+		snapshot.addProperty("changed", true);
+		assertFalse(body.getAsJsonObject("waypoint").has("changed"));
+		assertEquals("Friend", body.get("target_username").getAsString());
+		assertFalse(body.has("use_credits"));
+		assertFalse(body.has("request_id"));
+	}
 	@Test void partyMemberMutationsUseTheBackendTargetUsernameContract() {
 		JsonObject body = SharingApiClient.partyTargetBody("party-id", "Target");
 		assertEquals("party-id", body.get("party_id").getAsString());

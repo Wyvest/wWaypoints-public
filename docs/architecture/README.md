@@ -663,7 +663,17 @@ accept only invitations from their confirmed Hoplite leader. Ownership transfer 
 `/p promote <name>`, waits for Hoplite's promotion message, then atomically transfers
 the existing backend Party Folder, waypoints, roster, and pending invitations; the old
 owner remains a member. The
-new owner's Patreon entitlement immediately determines whether the folder is editable.
+accepted participants' Patreon entitlements determine whether the folder is editable;
+transferring leadership to a free member retains sponsorship from an accepted paid member.
+The transfer guard resolves native nicknames through scoped account identity before
+checking roster membership, matching the account name sent to the backend.
+Own nick/unnick confirmations invalidate cached leadership and require a fresh roster
+before another folder transfer. A promotion is consumed once native and backend leaders
+agree, including when another participant completed it, so removing an alias cannot
+replay the old promotion as a transfer to a different account.
+When a paid guest creates for a free leader, the creation request includes that leader
+as an invitee. Logical ownership alone does not establish backend participation; the
+leader silently accepts the matching invitation using confirmed Hoplite membership.
 Explicit departures remove members;
 incomplete roster observations never imply removals. Folder removal requests
 require the confirmed cached Hoplite leader, send the kick command directly,

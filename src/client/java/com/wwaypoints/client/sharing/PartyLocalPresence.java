@@ -140,6 +140,12 @@ final class PartyLocalPresence {
 		return username == null ? null : displayNames.getOrDefault(username.toLowerCase(Locale.ROOT), username);
 	}
 
+	/** Transfer callers use account names, while Hoplite keeps native nickname targets. */
+	boolean containsMember(List<String> nativeMembers, String username) {
+		return username != null && nativeMembers.stream().anyMatch(name ->
+			displayUsername(LocalPlayerIdentity.canonicalSelf(name)).equalsIgnoreCase(username));
+	}
+
 	Map<String, Long> observations() {
 		Map<String, Long> result = new HashMap<>();
 		members.forEach((name, member) -> result.put(name, member.observedAt()));

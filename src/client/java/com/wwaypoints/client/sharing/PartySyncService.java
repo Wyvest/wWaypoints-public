@@ -562,8 +562,7 @@ public final class PartySyncService {
 		Minecraft client = Minecraft.getInstance();
 		Info current = info;
 		if (!current.present() || !current.canCoordinate() || username == null
-			|| com.wwaypoints.client.hoplite.HoplitePartyIntegration.partyMembers().stream()
-				.noneMatch(member -> member.equalsIgnoreCase(username))) {
+			|| !localPresence.containsMember(com.wwaypoints.client.hoplite.HoplitePartyIntegration.partyMembers(), username)) {
 			complete(client, callback, WaypointSharingService.Result.failure("That player is no longer in the party."));
 			return;
 		}

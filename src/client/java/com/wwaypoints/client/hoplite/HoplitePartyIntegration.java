@@ -172,6 +172,15 @@ public final class HoplitePartyIntegration {
 			String removedMember = HoplitePartyState.removedMember(text);
 			String eventSelf = selfAliases().contains(removedMember) ? removedMember : selfDisplayName();
 			STATE.acceptSystemMessage(text, eventSelf);
+			if (HoplitePartyState.confirmsLocalIdentityChange(text)) {
+				confirmedPromotedLeader = "";
+				awaitingFolderRoster = true;
+				ROSTER_AUTHORITY.invalidate();
+				HopliteChatListScan.cancelParty();
+				HopliteMenuScan.cancelPartyScan();
+				requestPartyCheck(750);
+				partyUiRevision++;
+			}
 			String joinedMember = HoplitePartyState.joinedMember(text);
 			if (!joinedMember.isEmpty()) {
 				confirmedDepartedMembers.remove(joinedMember);
@@ -304,6 +313,12 @@ public final class HoplitePartyIntegration {
 		}
 		Set<String> localNames = selfAliases();
 		String canonicalLeader = LocalPlayerIdentity.canonicalSelf(STATE.displayName(STATE.leader()), selfDisplayName(), localNames);
+		if (info.present() && !info.localOnly() && party.onCurrentNetwork()
+			&& promotionReconciled(party.displayUsername(LocalPlayerIdentity.canonicalSelf(
+				confirmedPromotedLeader, self(), localNames)), party.displayUsername(canonicalLeader), info.owner())) {
+			// Another participant may have completed the same transfer while our request was unavailable.
+			confirmedPromotedLeader = "";
+		}
 		boolean confirmedTransfer = HoplitePartyRosterSync.confirmedTransferAway(
 			canonicalLeader, self(), LocalPlayerIdentity.canonicalSelf(confirmedPromotedLeader, self(), localNames));
 		hopliteInvited.entrySet().removeIf(entry -> now - entry.getValue() >= 60_000);
@@ -373,7 +388,7 @@ public final class HoplitePartyIntegration {
 			// still reports the party instead of permanently missing its folder shell.
 			if (WaypointsClient.waypointManager == null) return;
 			pending = true; long epoch = generation;
-			party.create(null, List.of(), canonicalLeader, result -> {
+			party.create(null, HoplitePartyRosterSync.initialFolderInvitees(canonicalLeader, self()), canonicalLeader, result -> {
 				if (epoch != generation) return;
 				pending = false;
 				if (result.successful()) {
@@ -677,6 +692,7 @@ public final class HoplitePartyIntegration {
 		});
 	}
 	private static void confirmLinkedTransfer(String promotedLeader) {
+		if (awaitingFolderRoster) return;
 		if (transferInFlight || promotedLeader == null || promotedLeader.isBlank()) return;
 		var info = PartySyncService.get().snapshot();
 		if (!managesLinkedParty()
@@ -722,6 +738,10 @@ public final class HoplitePartyIntegration {
 	}
 	static boolean backendPartyCallsAvailable(PartySyncService.Info info) {
 		return info != null && !info.localOnly() && info.active() && info.canCoordinate();
+	}
+	static boolean promotionReconciled(String promotedLeader, String nativeLeader, String cloudLeader) {
+		return promotedLeader != null && !promotedLeader.isBlank()
+			&& promotedLeader.equalsIgnoreCase(nativeLeader) && promotedLeader.equalsIgnoreCase(cloudLeader);
 	}
 	private static void link(String id) {
 		var cfg = WaypointsClient.getConfig();

@@ -54,6 +54,14 @@ public final class HoplitePartyState {
 	void acceptSystemMessage(String raw, String self, long now) {
 		String message = normalize(raw);
 		String localName = username(self).toLowerCase(Locale.ROOT);
+		if (confirmsLocalIdentityChange(message)) {
+			// The old nickname must not become a different leader when its self alias disappears.
+			// Retain membership until a fresh roster confirms it; this is not a departure.
+			leader = "";
+			acceptedInviter = "";
+			known = false;
+			return;
+		}
 		if (ALL_INVITE_ON.matcher(message).matches()) {
 			allInviteEnabled = true;
 			return;
@@ -245,6 +253,12 @@ public final class HoplitePartyState {
 
 	static boolean confirmsLeaderPromotion(String raw) {
 		return PROMOTE.matcher(normalize(raw)).matches();
+	}
+
+	static boolean confirmsLocalIdentityChange(String raw) {
+		String message = normalize(raw);
+		return message.equals("You are now nicked. Hover over this message for details.")
+			|| message.equals("You are no longer nicked.");
 	}
 
 	static String promotedLeader(String raw) {

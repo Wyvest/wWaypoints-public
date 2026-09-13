@@ -23,6 +23,12 @@ final class HoplitePartyRosterSync {
 			&& roster.contains(leader.toLowerCase(Locale.ROOT)) && roster.contains(self.toLowerCase(Locale.ROOT));
 	}
 
+	static List<String> initialFolderInvitees(String leader, String self) {
+		// Creating on a free leader's behalf accepts the paid coordinator only.
+		// The logical leader still needs the backend invitation/acceptance handshake.
+		return leader == null || leader.isBlank() || leader.equalsIgnoreCase(self) ? List.of() : List.of(leader);
+	}
+
 	static boolean containsFolderMembers(Set<String> canonicalRoster, List<String> folderMembers) {
 		return folderMembers.stream().allMatch(name -> canonicalRoster.contains(name.toLowerCase(Locale.ROOT)));
 	}

@@ -6,6 +6,19 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PartyLocalPresenceTest {
+	@Test void transferGuardMatchesResolvedAccountAgainstNativeNickname() {
+		var presence = new PartyLocalPresence();
+		long generation = presence.select("cloud/party");
+		presence.accept(generation, aliases(new SharingApiClient.Player("wSmoothie", "uuid", true, false,
+			List.of("MemberTwo"))), java.util.Set.of("memberone", "wsmoothie"), java.util.Set.of("membertwo"));
+		assertTrue(presence.containsMember(List.of("MemberOne", "MemberTwo"), "wSmoothie"));
+		assertTrue(presence.containsMember(List.of("MemberOne", "MemberTwo"), "MEMBERONE"));
+		assertFalse(presence.containsMember(List.of("MemberOne"), "wSmoothie"));
+		assertFalse(presence.containsMember(List.of("MemberOne", "MemberTwo"), "Stranger"));
+		presence.select("other-network");
+		assertFalse(presence.containsMember(List.of("MemberOne", "MemberTwo"), "wSmoothie"));
+	}
+
 	@Test void offlineCanonicalMembersReserveTheirNamesAgainstNicknameClaims() {
 		var presence = new PartyLocalPresence();
 		long generation = presence.select("cloud/party");

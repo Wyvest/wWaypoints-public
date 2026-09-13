@@ -247,6 +247,18 @@ reopening and restarts in `config/wwaypoints-pending-sends.json` (no token or ba
 Atomic journal writes precede requests; unreadable recovery data fails closed.
 Retries retain payload/location/consent and refresh only transient presence fields.
 Each recipient commits independently; receipt IDs prevent duplicate delivery/debit.
+`SharingOfferService` reads authenticated `/sharing/offers` on demand while the
+membership popup is open, with bounded refresh/retry. An enabled, unexpired dated
+party promotion adds explicit free-power consent to that popup. The create path
+shares normal party lifecycle/recovery but calls `/party/power-free` only after
+the click; an existing party requires accepted backend membership. The server
+owns the grant independently of the clicking member. Genuine Patreon sponsorship
+still activates automatically. Independent `patreon_trial_available` changes the
+subscription action to "Try free trial" and opens the existing Patreon membership
+link; it never grants entitlement. Launch-only `/dev trial on|off|reset` and the
+dated free-party preview affect presentation only. Both production flags default
+off. Active party promotion requires a Toronto start-of-day expiry date.
+
 The waypoint-list header exposes an invitation button when the active dimension
 has a pending one-time share, the active world has a shared-folder invitation, or the network has a Party
 invitations. Its modal summarizes sender and contents; Accept imports or joins,

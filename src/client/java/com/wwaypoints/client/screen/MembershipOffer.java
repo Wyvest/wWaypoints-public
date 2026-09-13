@@ -51,4 +51,11 @@ enum MembershipOffer {
 			case PARTY -> PartyMembershipBenefits.action();
 		};
 	}
+
+	String action(boolean trialAvailable) { return trialAvailable ? "Try free trial" : action(); }
+
+	static boolean trialAvailable() {
+		Boolean preview = com.wwaypoints.client.dev.DeveloperPreviewState.trialPreview();
+		return preview != null ? preview : com.wwaypoints.client.sharing.SharingOfferService.get().snapshot().trialAvailable();
+	}
 }

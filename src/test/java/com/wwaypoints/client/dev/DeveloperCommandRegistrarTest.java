@@ -11,6 +11,7 @@ class DeveloperCommandRegistrarTest {
 	private final String previous = System.getProperty(DeveloperPreviewState.ENABLE_PROPERTY);
 	@AfterEach void restore() {
 		DeveloperPreviewState.setFreeUntil(null);
+		DeveloperPreviewState.setTrialPreview(null);
 		if (previous == null) System.clearProperty(DeveloperPreviewState.ENABLE_PROPERTY);
 		else System.setProperty(DeveloperPreviewState.ENABLE_PROPERTY, previous);
 	}
@@ -21,6 +22,20 @@ class DeveloperCommandRegistrarTest {
 		assertNull(dispatcher.getRoot().getChild("dev"));
 		DeveloperPreviewState.setFreeUntil(LocalDate.of(2026, 10, 31));
 		assertNull(DeveloperPreviewState.freeUntil());
+		DeveloperPreviewState.setTrialPreview(true);
+		assertNull(DeveloperPreviewState.trialPreview());
+	}
+	@Test void trialPreviewIsIndependentAndResetReturnsToServerPolicy() throws Exception {
+		System.setProperty(DeveloperPreviewState.ENABLE_PROPERTY, "true");
+		var dispatcher = new CommandDispatcher<Object>();
+		DeveloperCommandRegistrar.register(dispatcher, message -> { });
+		dispatcher.execute("dev trial on", new Object());
+		assertEquals(Boolean.TRUE, DeveloperPreviewState.trialPreview());
+		assertNull(DeveloperPreviewState.freeUntil());
+		dispatcher.execute("dev trial off", new Object());
+		assertEquals(Boolean.FALSE, DeveloperPreviewState.trialPreview());
+		dispatcher.execute("dev trial reset", new Object());
+		assertNull(DeveloperPreviewState.trialPreview());
 	}
 	@Test void dateCommandChangesOnlySessionPreviewAndOffClearsIt() throws Exception {
 		System.setProperty(DeveloperPreviewState.ENABLE_PROPERTY, "true");

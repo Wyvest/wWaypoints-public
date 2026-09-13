@@ -27,10 +27,18 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 	private long nextPoll;
 	private MembershipOfferLayout layout;
 	private java.time.LocalDate renderedFreeUntil;
+	private boolean renderedFreeOffer, renderedTrial;
+	private boolean powering;
+	private final com.wwaypoints.client.sharing.SharingOfferService offers = com.wwaypoints.client.sharing.SharingOfferService.get();
+
+	private boolean freeOfferVisible() {
+		return offer == MembershipOffer.PARTY && !auth.snapshot().paid() && !partyPowered()
+			&& (offers.snapshot().partyAvailable() || com.wwaypoints.client.dev.DeveloperPreviewState.freeUntil() != null);
+	}
 
 	private java.time.LocalDate freePreviewDate() {
-		return offer == MembershipOffer.PARTY && !auth.snapshot().paid() && !partyPowered()
-			? com.wwaypoints.client.dev.DeveloperPreviewState.freeUntil() : null;
+		return !freeOfferVisible() ? null : offers.snapshot().partyAvailable() ? offers.snapshot().expiresOn()
+			: com.wwaypoints.client.dev.DeveloperPreviewState.freeUntil();
 	}
 
 	private MembershipOfferScreen(Screen parent, MembershipOffer offer, String summary, String detail) {
@@ -72,14 +80,17 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 		return MembershipOfferLayout.measure(offer, font.lineHeight,
 			(text, width) -> font.split(text.equals(PartyMembershipBenefits.TIER_NOTE)
 				? Component.literal(text).withStyle(net.minecraft.ChatFormatting.ITALIC) : Component.literal(text), width).size(), statusLines,
-			freePreviewDate() == null ? 0 : DeveloperFreePreviewButton.height(font,
+			!freeOfferVisible() ? 0 : DeveloperFreePreviewButton.height(font,
 				MembershipOfferLayout.WIDTH - MembershipOfferLayout.PADDING * 2, freePreviewDate()));
 	}
 
 	@Override
 	protected void initModal() {
+		offers.refresh();
 		layout = measure();
 		renderedFreeUntil = freePreviewDate();
+		renderedFreeOffer = freeOfferVisible();
+		renderedTrial = MembershipOffer.trialAvailable();
 		panelHeight = layout.height();
 		panelY = (height - panelHeight) / 2;
 		renderedAccount = auth.snapshot();
@@ -90,7 +101,7 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 		boolean signedIn = renderedAccount.status() == SharingAuthService.Status.SIGNED_IN;
 		MembershipOffer.Action primary = MembershipOffer.action(renderedAccount.paid(), renderedPartyPowered, signedIn);
 		MembershipOfferButton membership = new MembershipOfferButton(x, panelY + layout.action(), w, MembershipOfferLayout.ACTION_HEIGHT,
-			switch (primary) { case CONTINUE -> "Continue"; case VERIFY -> "Verify access"; case MEMBERSHIP -> offer.action(); },
+			switch (primary) { case CONTINUE -> "Continue"; case VERIFY -> "Verify access"; case MEMBERSHIP -> offer.action(renderedTrial); },
 			offer.accent(), false,
 			switch (primary) { case CONTINUE -> this::continueToParent; case VERIFY -> this::connectOrRefresh; case MEMBERSHIP -> this::openMembership; })
 			.withPowerEffect(offer == MembershipOffer.PARTY && primary == MembershipOffer.Action.MEMBERSHIP)
@@ -101,11 +112,12 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 		addModalWidget(membership);
 		if (offer == MembershipOffer.ONE_TIME || offer == MembershipOffer.GENERAL) addModalWidget(new MembershipOfferButton(x, panelY + layout.billing(),
 			w, 20, SendMembershipBenefits.TIERS_LINK, UiTheme.TEXT_MUTED, true, this::openMembership).withLinkAlignment(false));
-		if (renderedFreeUntil != null) addModalWidget(new DeveloperFreePreviewButton(x, panelY + layout.freePreview(),
-			w, layout.freePreviewHeight(), renderedFreeUntil, () -> {
-				notice = "Developer preview only. No free access or party syncing was enabled.";
-				rebuild();
-			}));
+		if (renderedFreeOffer) {
+			var free = new DeveloperFreePreviewButton(x, panelY + layout.freePreview(), w, layout.freePreviewHeight(),
+				renderedFreeUntil, this::powerForFree);
+			free.active = !powering;
+			addModalWidget(free);
+		}
 		String linkLabel = switch (renderedAccount.status()) {
 			case CHECKING, STARTING -> "Verifying…";
 			case WAITING -> "Already a member? Connect";
@@ -134,9 +146,11 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 	@Override
 	public void tick() {
 		super.tick();
+		offers.refresh();
 		SharingAuthService.Snapshot account = auth.snapshot();
 		if (!account.equals(renderedAccount) || renderedPartyPowered != partyPowered()
-			|| !java.util.Objects.equals(renderedFreeUntil, freePreviewDate())) rebuild();
+			|| !java.util.Objects.equals(renderedFreeUntil, freePreviewDate()) || renderedFreeOffer != freeOfferVisible()
+			|| renderedTrial != MembershipOffer.trialAvailable()) rebuild();
 		if (connectAfterVerification && account.status() == SharingAuthService.Status.SIGNED_IN) {
 			connectAfterVerification = false;
 			startPatreonLink();
@@ -151,7 +165,8 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 			Util.getPlatform().openUri(MEMBERSHIP_URI);
 			pollUntil = System.currentTimeMillis() + 120_000L;
 			nextPoll = System.currentTimeMillis() + 5_000L;
-			notice = "Choose a sharing tier, then connect your Patreon account here.";
+			notice = MembershipOffer.trialAvailable() ? "Check trial availability and terms on Patreon, then connect your account here."
+				: "Choose a sharing tier, then connect your Patreon account here.";
 		} catch (Throwable ignored) {
 			notice = "Could not open your browser. Visit patreon.com/wSmoothie/membership, then return here.";
 		}
@@ -204,6 +219,21 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 
 	private void accountChanged() {
 		if (ScreenPopupHost.isActive(this)) rebuild();
+	}
+
+	private void powerForFree() {
+		if (powering) return;
+		if (!offers.snapshot().partyAvailable()) {
+			notice = "Developer preview only. No free access or party syncing was enabled.";
+			rebuild(); return;
+		}
+		powering = true;
+		offers.powerParty(result -> {
+			powering = false;
+			notice = result.successful() ? "Party powered for free. Each new party needs its own activation." : result.error();
+			if (ScreenPopupHost.isActive(this)) rebuild();
+		});
+		rebuild();
 	}
 
 	private void rebuild() {

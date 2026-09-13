@@ -439,7 +439,7 @@ final class SharingApiClient {
 		});
 	}
 
-	private CompletableFuture<SharingHttpTransport.Response> request(String token, String path, String method, JsonObject body) {
+	CompletableFuture<SharingHttpTransport.Response> request(String token, String path, String method, JsonObject body) {
 		try {
 			com.wwaypoints.client.WaypointSharingSafety.validateRequest(body);
 		} catch (IllegalArgumentException error) {
@@ -448,7 +448,7 @@ final class SharingApiClient {
 		return transport.request(token, path, method, body != null ? gson.toJson(body) : null);
 	}
 
-	private static JsonObject contextJson(SharingWorldContext context) {
+	static JsonObject contextJson(SharingWorldContext context) {
 		JsonObject body = new JsonObject();
 		body.addProperty("server_key", context.serverKey());
 		body.addProperty("world_key", context.worldKey());
@@ -458,7 +458,7 @@ final class SharingApiClient {
 		return body;
 	}
 
-	private JsonObject object(SharingHttpTransport.Response response) {
+	JsonObject object(SharingHttpTransport.Response response) {
 		JsonObject value = gson.fromJson(response.body(), JsonObject.class);
 		if (value == null) {
 			throw new SharingApiException(response.statusCode(), "invalid_response");
@@ -466,7 +466,7 @@ final class SharingApiClient {
 		return value;
 	}
 
-	private void requireSuccess(SharingHttpTransport.Response response, int expected) {
+	void requireSuccess(SharingHttpTransport.Response response, int expected) {
 		if (response.statusCode() == expected) {
 			return;
 		}

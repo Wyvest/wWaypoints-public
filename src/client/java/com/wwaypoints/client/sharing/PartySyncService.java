@@ -368,6 +368,15 @@ public final class PartySyncService {
 		String hostUsername,
 		Consumer<WaypointSharingService.Result<String>> callback
 	) {
+		create(seed, members, hostUsername, false, callback);
+	}
+
+	void createForPromotion(String host, Consumer<WaypointSharingService.Result<String>> callback) {
+		create(null, WaypointSharingService.isLocalUsername(host) ? List.of() : List.of(host), host, true, callback);
+	}
+
+	private void create(Waypoint seed, List<String> members, String hostUsername, boolean promotion,
+		Consumer<WaypointSharingService.Result<String>> callback) {
 		Minecraft client = Minecraft.getInstance();
 		SharingWorldContext context = SharingContextResolver.resolve(client);
 		String token = auth.sessionToken();
@@ -410,7 +419,10 @@ public final class PartySyncService {
 		JsonObject payload = WaypointSharingCodec.snapshotFolder(manager, folder.getId());
 		SharingEditAttribution.annotateLocalChanges(payload, SharingEditAttribution.localUsername());
 		NativePartyCleanup.CreateAttempt attempt = nativeCleanup.beginCreate(nativeAccount(), context.serverKey());
-		api.createParty(token, context, hostUsername, members != null ? members : List.of(), payload).whenComplete((party, error) ->
+		var creation = promotion ? SharingOfferService.get().power(token, context, hostUsername,
+			members != null ? members : List.of(), payload, null)
+			: api.createParty(token, context, hostUsername, members != null ? members : List.of(), payload);
+		creation.whenComplete((party, error) ->
 			client.execute(() -> {
 				nativeCleanup.finishCreate(attempt, party);
 				if (expectedLifecycle != lifecycleGeneration) {

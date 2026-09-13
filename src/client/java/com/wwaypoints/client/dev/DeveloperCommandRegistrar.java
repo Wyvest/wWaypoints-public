@@ -17,6 +17,7 @@ public final class DeveloperCommandRegistrar {
 		dispatcher.register(LiteralArgumentBuilder.<S>literal("dev")
 			.executes(ctx -> help(feedback))
 			.then(celebrations())
+			.then(trialPreview())
 			.then(LiteralArgumentBuilder.<S>literal("free")
 				.executes(ctx -> help(feedback))
 				.then(LiteralArgumentBuilder.<S>literal("off").executes(ctx -> {
@@ -40,6 +41,7 @@ public final class DeveloperCommandRegistrar {
 	}
 
 	private static int help(Consumer<String> feedback) {
+		feedback.accept("Patreon button preview: /dev trial on | off | reset. Presentation only; no entitlement or trial is granted.");
 		feedback.accept("Celebration demos: /dev celebration [swirl|aurora|constellation|arc|current|comets]. Press Continue to play; keys 1–6 switch demos.");
 		feedback.accept("Developer previews: /dev free until YYYY-MM-DD | /dev free off. Current date: "
 			+ (DeveloperPreviewState.freeUntil() == null ? "off" : DeveloperPreviewState.freeUntil())
@@ -54,6 +56,17 @@ public final class DeveloperCommandRegistrar {
 		for (int i = 0; i < names.length; i++) {
 			final int variant = i;
 			command.then(LiteralArgumentBuilder.<S>literal(names[i]).executes(ctx -> openCelebration(variant)));
+		}
+		return command;
+	}
+
+	private static <S> LiteralArgumentBuilder<S> trialPreview() {
+		var command = LiteralArgumentBuilder.<S>literal("trial");
+		for (String value : new String[]{"on", "off", "reset"}) {
+			command.then(LiteralArgumentBuilder.<S>literal(value).executes(ctx -> {
+				DeveloperPreviewState.setTrialPreview(value.equals("reset") ? null : value.equals("on"));
+				return 1;
+			}));
 		}
 		return command;
 	}

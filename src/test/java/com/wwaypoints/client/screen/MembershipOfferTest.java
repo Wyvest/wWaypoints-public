@@ -4,6 +4,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MembershipOfferTest {
+	@Test void trialFlagChangesOnlySubscriptionActionLabel() {
+		for (var offer : MembershipOffer.values()) {
+			assertEquals("Try free trial", offer.action(true));
+			assertEquals(offer.action(), offer.action(false));
+		}
+		assertEquals(MembershipOffer.Action.CONTINUE, MembershipOffer.action(true, false, true));
+	}
 	@Test void connectionIsNotConfusedWithPaidEntitlement() {
 		assertEquals("Already a member? Connect", MembershipOffer.connectionLabel(false, false));
 		assertEquals("Refresh access", MembershipOffer.connectionLabel(false, true));

@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 import com.wwaypoints.client.dev.DeveloperPreviewState;
 import java.time.LocalDate;
 
-/** Wrapped gray preview action; its callback only explains that the offer is not real. */
+/** Shared dated offer control; the caller owns real consent versus presentation-only preview. */
 final class DeveloperFreePreviewButton extends com.wwaypoints.client.compat.CompatAbstractWidget {
 	private final Runnable action;
 	private final LocalDate until;

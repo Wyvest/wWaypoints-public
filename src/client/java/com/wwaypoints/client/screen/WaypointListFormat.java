@@ -98,7 +98,7 @@ final class WaypointListFormat {
 		String ellipsis = "...";
 		int ellipsisWidth = font.width(ellipsis);
 		if (ellipsisWidth >= maxWidthPx) {
-			return text;
+			return font.plainSubstrByWidth(text, maxWidthPx);
 		}
 		String base = font.plainSubstrByWidth(text, Math.max(0, maxWidthPx - ellipsisWidth));
 		return base == null || base.isEmpty() ? ellipsis : base + ellipsis;

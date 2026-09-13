@@ -39,7 +39,8 @@ final class WaypointListRowContentRenderer {
 		Function<Waypoint, String> rowBlockIconId,
 		Function<Waypoint, String> rowCustomIconFile,
 		ModConfig cfg,
-		Identifier lockIconTexture
+		Identifier lockIconTexture,
+		String hoverDistance
 	) {
 		int indentPixels = entry.indent * 14;
 		int textX = rowLeft + listInnerPadding + indentPixels;
@@ -91,7 +92,8 @@ final class WaypointListRowContentRenderer {
 			showDropIntoRow,
 			isDropTarget,
 			showDropIntoIntentOnly,
-			lockIconTexture
+			lockIconTexture,
+			hoverDistance
 		);
 	}
 }

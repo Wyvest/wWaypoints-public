@@ -533,6 +533,7 @@ Labels are not world geometry; they render later through the HUD callback. This 
 The large root screens are orchestrators:
 
 - `WaypointListScreen`: list/editor lifecycle and dispatch. `WaypointList*` helpers own tree modeling, layout cache, scrolling, selection, drag/drop, context menus, field edits, details controls, color picker, rendering, and undo snapshots.
+- `WaypointListHoverDistance` supplies hover-only bracketed distances for waypoint, clump, and group rows in both the list and map panel. It reuses details-editor representative positions, compact waypoint distance labels, and player-coordinate projection into the viewed dimension; unrelated dimensions and folders have no distance. Row text reserves space before lock/access markers and the map edit zone.
 - `WaypointListMutationPolicy` is the shared Party/durable-folder permission gate for list previews, menus, and mutation boundaries; folder-drop previews use the manager's non-mutating `canAddMemberToFolder` check, which is also enforced by the final add operation.
 - `SettingsScreen`: navigation/page lifecycle and dispatch. `Settings*Page`, `SettingsComposer*`, search, navigation, row-control, render, scroll, and undo helpers own the actual behavior. Its 28-pixel top chrome and 18-pixel controls intentionally match wWorld Map.
 - `PresetLibraryScreen`, `ImportExportScreen`, `WaypointStylistScreen`, and `TemplateEditorScreen`: high-level modal flows with adjacent helpers/services.

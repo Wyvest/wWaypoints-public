@@ -181,7 +181,9 @@ final class WaypointListRenderer {
 						waypoint -> WaypointListStyleEditingController.rowBlockIconId(screen, waypoint),
 						WaypointListStyleEditingController::rowCustomIconFile,
 						WaypointsClient.getConfig(),
-						mapPanel ? null : WaypointListScreen.LOCK_ICON_TEX
+						mapPanel ? null : WaypointListScreen.LOCK_ICON_TEX,
+						WaypointListHoverDistance.label(screen, entry.waypoint,
+							hovered && mouseY >= rowClipTop && mouseY < rowClipBottom && !screen.draggingActive)
 					);
 					if (mapPanel) {
 						((WaypointMapListPanel) screen).renderEditStateIcon(guiGraphics, entry.waypoint, rowRight, drawY, screen.listRowHeight, entryAnim);

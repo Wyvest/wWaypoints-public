@@ -25,7 +25,8 @@ final class WaypointListRowTextRenderer {
 		boolean showDropIntoRow,
 		boolean isDropTarget,
 		boolean showDropIntoIntentOnly,
-		Identifier lockIconTexture
+		Identifier lockIconTexture,
+		String hoverDistance
 	) {
 		String label = WaypointListFormat.waypointLabel(waypoint, WaypointsClient.waypointManager);
 		String sessionTag = "";
@@ -38,11 +39,14 @@ final class WaypointListRowTextRenderer {
 		int markerY = drawY + Math.max(0, (listRowHeight - lockRenderSize) / 2);
 		SharedFolderVisuals.Access sharedAccess = SharedFolderVisuals.access(waypoint);
 		boolean locked = sharedAccess == null && waypoint != null && waypoint.isLocked();
-		boolean hasMarker = locked || sharedAccess != null;
+		boolean hasMarker = (locked && lockIconTexture != null) || sharedAccess != null;
 		int labelRightLimit = rowRight - 6;
 		if (hasMarker) {
 			labelRightLimit = Math.min(labelRightLimit, markerX - 6);
 		}
+		int distanceX = labelRightLimit - font.width(hoverDistance);
+		boolean showDistance = !hoverDistance.isEmpty() && distanceX >= textX;
+		if (showDistance) labelRightLimit = distanceX - 6;
 
 		int tagWidth = sessionTag.isEmpty() ? 0 : font.width(" " + sessionTag);
 		int sendingTagWidth = sendingTag.isEmpty() ? 0 : font.width(" " + sendingTag);
@@ -52,6 +56,10 @@ final class WaypointListRowTextRenderer {
 		int textColor = hidden ? 0xFF8FA0B3 : 0xFFE6E6E6;
 		int labelY = drawY + 7;
 		guiGraphics.drawString(font, Component.literal(label), textX, labelY, scaleAlpha(textColor, entryAnim), false);
+		if (showDistance) {
+			guiGraphics.drawString(font, Component.literal(hoverDistance), distanceX, labelY,
+				scaleAlpha(textColor, entryAnim), false);
+		}
 		int suffixX = textX + font.width(label);
 		if (!sessionTag.isEmpty()) {
 			guiGraphics.drawString(font, Component.literal(" " + sessionTag), suffixX, labelY, scaleAlpha(sessionTagColor, entryAnim), false);

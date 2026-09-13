@@ -52,7 +52,7 @@ public final class WaypointDimensionProjectionService {
 		return projected;
 	}
 
-	static BlockPos projectPosition(BlockPos sourcePos, String sourceDimensionId, String targetDimensionId) {
+	public static BlockPos projectPosition(BlockPos sourcePos, String sourceDimensionId, String targetDimensionId) {
 		if (sourcePos == null || !canProject(sourceDimensionId, targetDimensionId)) {
 			return sourcePos;
 		}

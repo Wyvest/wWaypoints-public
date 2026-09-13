@@ -113,6 +113,9 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		if (inviteAllowed != canInvite()) refresh();
 	}
 	@Override protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		if (SharedFolderModeService.mode(folder) != SharedFolderModeService.Mode.PARTY)
+			graphics.drawString(font, com.wwaypoints.client.sharing.SharedFolderItemLimits.SUMMARY,
+				panelX + padding, panelY + 38, UiTheme.TEXT_MUTED, false);
 		picker.render(graphics, font);
 		if (notice.isBlank() && !picker.selected().isEmpty()) {
 			int count = picker.selected().size();

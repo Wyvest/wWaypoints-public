@@ -30,6 +30,7 @@ public final class WaypointSharingService {
 	private final SharingStateStore state = new SharingStateStore();
 	private final SharingUploadSchedule uploads = new SharingUploadSchedule();
 	private final SharedFolderPermissions permissions = new SharedFolderPermissions();
+	private final SharedFolderItemLimits itemLimits = new SharedFolderItemLimits();
 	private final Map<String, FolderPeople> folderPeople = new HashMap<>();
 	private final Map<String, WaypointSharingCodec.AppearancePolicy> folderPolicies = new HashMap<>();
 	private final Set<String> folderUpdatesPending = ConcurrentHashMap.newKeySet();
@@ -62,6 +63,7 @@ public final class WaypointSharingService {
 		lifecycleGeneration++;
 		folderRefreshAfterUpload = false;
 		folderPolicies.clear();
+		itemLimits.clear();
 		permissions.clear();
 		uploads.consumed();
 		lastContext = null;
@@ -87,6 +89,7 @@ public final class WaypointSharingService {
 		lifecycleGeneration++;
 		folderRefreshAfterUpload = false;
 		folderPolicies.clear();
+		itemLimits.clear();
 		permissions.clear();
 		uploads.consumed();
 		lastContext = null;
@@ -316,6 +319,11 @@ public final class WaypointSharingService {
 			return;
 		}
 		boolean createdWrapper = waypoint.getType() != Waypoint.Type.FOLDER;
+		int itemCount = SharedFolderItemLimits.count(WaypointSharingCodec.snapshotSelection(manager, List.of(waypoint), appearancePolicy));
+		if (!SharedFolderItemLimits.canCreate(itemCount + (createdWrapper ? 1 : 0))) {
+			complete(client, callback, Result.failure(SharedFolderItemLimits.ERROR));
+			return;
+		}
 		Waypoint folder = waypoint;
 		if (createdWrapper) {
 			folder = manager.createEmptyFolder("Shared Folder", SharedFolderDraftService.defaultColor());
@@ -337,6 +345,7 @@ public final class WaypointSharingService {
 					&& current != null && context.instanceKey().equals(current.instanceKey())
 					&& manager == WaypointsClient.waypointManager && manager.getById(sharedFolder.getId()) == sharedFolder;
 				if (error == null && currentLifecycle) {
+					itemLimits.accepted(remote.folderId(), payload);
 					state.put(new SharingStateStore.FolderState(remote.folderId(), sharedFolder.getId(), remote.serverKey(), remote.worldKey(),
 						remote.dimensionKey(), remote.revision(), WaypointSharingCodec.hash(payload), true));
 					nextSyncAt = 0L;
@@ -683,6 +692,7 @@ public final class WaypointSharingService {
 			lifecycleGeneration++;
 			folderRefreshAfterUpload = false;
 			folderPolicies.clear();
+			itemLimits.clear();
 			permissions.clear();
 			folderPeople.clear();
 			uploads.consumed();
@@ -704,6 +714,7 @@ public final class WaypointSharingService {
 		folderUpdatesPending.clear();
 		folderRefreshAfterUpload = false;
 		folderPolicies.clear();
+		itemLimits.clear();
 		uploads.consumed();
 		permissions.clear();
 		folderPeople.clear();
@@ -738,6 +749,7 @@ public final class WaypointSharingService {
 			folderPolicies.put(remote.folderId(), WaypointSharingCodec.appearancePolicy(remote.folder()));
 			SharingStateStore.FolderState local = state.get(remote.folderId());
 			if (!sameContext(context, remote)) continue;
+			if (local == null || remote.revision() >= local.revision()) itemLimits.observe(remote.folderId(), remote.folder());
 			boolean permissionChanged = permissions.update(remote.folderId(), remote.canEdit());
 			if (local != null) permissions.lock(WaypointsClient.waypointManager, local.localFolderId(), remote.canEdit());
 			if (local != null && !context.dimensionKey().equals(local.dimensionKey())) {
@@ -817,6 +829,7 @@ public final class WaypointSharingService {
 				&& !remoteIds.contains(local.remoteId())) disbanded.add(local.remoteId());
 		}
 		state.removeAll(disbanded);
+		itemLimits.retain(remoteIds);
 		folderPolicies.keySet().retainAll(remoteIds);
 		folderPeople.keySet().retainAll(remoteIds);
 		invitations = SharedFolderInvitationReconciler.withoutAcceptedMembers(invitations, folderPeople);
@@ -855,6 +868,10 @@ public final class WaypointSharingService {
 		JsonObject snapshot
 	) {
 		if (!permissions.canEdit(local.remoteId(), local.owned())) return;
+		if (!itemLimits.canPublish(local.remoteId(), snapshot)) {
+			if (itemLimits.firstRejection(local.remoteId())) SharingToastService.folderLimitReached();
+			return;
+		}
 		if (!folderUpdatesPending.add(local.remoteId())) return;
 		SharingEditAttribution.annotateLocalChanges(snapshot, SharingEditAttribution.localUsername());
 		String hash = WaypointSharingCodec.hash(snapshot);
@@ -865,6 +882,7 @@ public final class WaypointSharingService {
 			if (generation != lifecycleGeneration || !token.equals(auth.sessionToken())) return;
 			folderUpdatesPending.remove(local.remoteId());
 			if (error == null) {
+				itemLimits.accepted(local.remoteId(), snapshot);
 				state.put(local.withSnapshot(local.localFolderId(), revision, hash, local.owned()));
 			}
 			if (error != null || (folderRefreshAfterUpload && folderUpdatesPending.isEmpty())) {
@@ -892,29 +910,7 @@ public final class WaypointSharingService {
 		return username != null && !local.isBlank() && username.equalsIgnoreCase(local);
 	}
 
-	private static String message(Throwable error) {
-		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-		if (cause instanceof SharingApiClient.SharingApiException apiError) {
-			return switch (apiError.errorCode()) {
-				case "cannot_share_with_self" -> "You cannot share with yourself.";
-				case "recipient_restricted" -> "That player is not accepting sharing requests from you.";
-				case "paid_recipient_required" -> "Free accounts can only send to paid Patreon members.";
-				case "player_not_in_world", "member_not_in_world" -> "That player is no longer in this world.";
-				case "paid_plan_required" -> "A paid Patreon plan is required for shared folders.";
-				case "shared_folder_limit" -> "Cloud folder limit reached (10). Open Settings > Data > Cloud to stop sharing unused folders.";
-				case "revision_conflict" -> "Someone else updated this folder. Syncing their latest version.";
-				case "owner_required" -> "Only the folder owner can do that.";
-				case "owner_must_stop_sharing" -> "The folder owner must stop sharing instead.";
-				case "member_not_found" -> "You are no longer a member of that folder.";
-				case "edit_permission_required" -> "You have view-only access. Syncing the owner's folder.";
-				case "already_in_party" -> "You are already in a Waypoints party.";
-				case "party_full" -> "That Waypoints party is full.";
-				case "invitation_not_found" -> "That request was cancelled or is no longer pending.";
-				default -> "The sharing service could not complete that request.";
-			};
-		}
-		return "Could not reach the sharing service.";
-	}
+	private static String message(Throwable error) { return SharingFailureMessages.message(error); }
 
 	private static String errorCode(Throwable error) {
 		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;

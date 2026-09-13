@@ -78,16 +78,23 @@ final class SharingStateStore {
 	}
 
 	private void load() {
-		if (path == null || !Files.isRegularFile(path)) return;
-		try (BufferedReader reader = Files.newBufferedReader(path)) {
+		if (path == null) return;
+		if (!load(path)) load(path.resolveSibling(path.getFileName() + ".bak"));
+	}
+
+	private boolean load(Path candidate) {
+		if (!Files.isRegularFile(candidate)) return false;
+		try (BufferedReader reader = Files.newBufferedReader(candidate)) {
 			StoredState stored = GSON.fromJson(reader, StoredState.class);
-			if (stored == null || stored.folders == null) return;
+			if (stored == null || stored.folders == null) return false;
 			for (FolderState state : stored.folders) {
 				if (state != null && state.remoteId() != null && !state.remoteId().isBlank())
 					folders.put(key(state.accountUsername(), state.remoteId()), state);
 			}
+			return true;
 		} catch (Exception ignored) {
 			folders.clear();
+			return false;
 		}
 	}
 

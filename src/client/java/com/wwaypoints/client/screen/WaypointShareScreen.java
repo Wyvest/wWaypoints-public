@@ -635,7 +635,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			case HOME -> "Send once, synchronize a durable folder, or manage your Hoplite Party Folder.";
 			case ONE_TIME -> "Send " + (singleFolder() ? "this folder" : selection.size() == 1 ? "this waypoint" : selection.size() + " waypoints")
 				+ " to players in this world. Enter a username or choose below.";
-			case CREATE_FOLDER -> "Convert this folder to a shared folder. Invite players now or later.";
+			case CREATE_FOLDER -> com.wwaypoints.client.sharing.SharedFolderItemLimits.SUMMARY;
 			case INVITE -> "Invite someone in this world by exact username, or choose from local suggestions.";
 			case MANAGE -> sharedFolder != null && sharedFolder.owned()
 				? (owner.isBlank() ? "Manage access to this folder." : "Owner: " + owner + " / Manage folder access.")

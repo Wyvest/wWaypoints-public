@@ -16,8 +16,11 @@ import java.util.concurrent.CompletableFuture;
 final class SharingApiClient {
 	private static final URI API = URI.create("https://backend.wsmoothie.com/api/v1/sharing/");
 	static final URI EVENTS = URI.create("wss://backend.wsmoothie.com/api/v1/sharing/events");
-	private final SharingHttpTransport transport = new SharingHttpTransport(API);
+	private final SharingHttpTransport transport;
 	private final Gson gson = new Gson();
+
+	SharingApiClient() { this(API); }
+	SharingApiClient(URI base) { transport = new SharingHttpTransport(base); }
 
 	CompletableFuture<Boolean> presence(String token, SharingWorldContext context) {
 		return request(token, "presence", "POST", contextJson(context)).thenApply(response -> response.statusCode() == 200);
@@ -144,18 +147,9 @@ final class SharingApiClient {
 	}
 
 	CompletableFuture<List<SharedFolder>> folders(String token, SharingWorldContext context) {
-		String query = "folders?server_key=" + encode(context.serverKey()) + "&world_key=" + encode(context.worldKey());
-		return request(token, query, "GET", null).thenApply(response -> {
-			requireSuccess(response, 200);
-			JsonArray values = array(object(response), "folders");
-			List<SharedFolder> result = new ArrayList<>();
-			if (values != null) {
-				for (JsonElement value : values) {
-					result.add(parseFolder(value.getAsJsonObject()));
-				}
-			}
-			return result;
-		});
+		String query = "folders?server_key=" + encode(context.serverKey()) + "&world_key=" + encode(context.worldKey()) + "&paged=true";
+		return new SharedFolderPages(cursor -> request(token, query + (cursor.isEmpty() ? "" : "&cursor=" + encode(cursor)), "GET", null)
+			.thenApply(response -> { requireSuccess(response, 200); return object(response); })).load();
 	}
 
 	CompletableFuture<Long> updateFolder(String token, String folderId, long revision, String name, JsonObject folder) {

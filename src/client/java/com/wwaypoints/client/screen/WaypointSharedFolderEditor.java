@@ -51,6 +51,8 @@ final class WaypointSharedFolderEditor {
 
 	void updateVisibility() {
 		boolean visible = active();
+		if (screen.shareButton != null) screen.shareButton.setTooltip(visible && SharedFolderModeService.mode(screen.selected) != Mode.PARTY
+			? net.minecraft.client.gui.components.Tooltip.create(Component.literal(com.wwaypoints.client.sharing.SharedFolderItemLimits.HELP)) : null);
 		if (visible) {
 			if (screen.selected.isLocked()) {
 				screen.selected.setLocked(false);

@@ -223,7 +223,8 @@ The waypoint-list header exposes an invitation button when the active dimension
 has a pending one-time share, the active world has a shared-folder invitation, or the network has a Party
 invitations. Its modal summarizes sender and contents; Accept imports or joins,
 while Decline leaves local waypoint state untouched. `SharingStateStore` persists
-durable shared-folder linkage per authenticated Minecraft account; legacy unscoped links
+durable shared-folder linkage per authenticated Minecraft account and recovers from
+the atomic `.bak` file if the primary binding file is unreadable. Legacy unscoped links
 are claimed only after that account receives the matching remote ID authoritatively. Accepted one-time deliveries become
 independent local copies after acknowledgment.
 
@@ -351,11 +352,24 @@ Durable shared folders retain their specific world and materialize the same remo
 in every local dimension. A dimension transition imports the authoritative snapshot
 before local change detection, so a stale dimension copy cannot overwrite newer edits.
 The folders refresh request includes world identity, and missing-folder reconciliation only
-removes bindings in that requested world. Data > Cloud opens `CloudFoldersScreen`
+removes bindings in that requested world.
+The `SharedFolderPages` reader enumerates bounded keyset pages and applies the
+list only after every page succeeds. A failed/malformed page, repeated cursor,
+duplicate ID, or memory-budget overflow leaves existing bindings untouched.
+Older-server responses at the ambiguous 200-folder cutoff are rejected;
+upgraded backends return an explicit error to older clients when more than 200 folders exist.
+Data > Cloud opens `CloudFoldersScreen`
 to list account-owned metadata across worlds through `folders/owned`; stopping a
 folder uses the existing owner-authorized stop endpoint and keeps local copies.
-The backend enforces the global ten-folder ownership limit. Cloud listing is
-on demand rather than another background poll. Shared and party People screens
+The backend enforces the global ten-folder ownership limit.
+Durable shared folders have a 100-item upload limit, counting the root folder,
+subfolders, groups and waypoint records; clump blocks remain inside one item and
+the existing payload byte limit still applies. `SharedFolderItemLimits` checks
+creation and uploads and keeps rejected changes locally with a notification.
+Existing oversized remote folders remain readable and may shrink incrementally;
+an update still above 100 must strictly reduce the stored item count. No local
+or remote tree is truncated. Party and one-time limits are separate.
+Cloud listing is on demand rather than another background poll. Shared and party People screens
 reuse `SharingPeopleRow`. Backend-verified discovery/owner/member UUIDs feed a shared asynchronous
 skin cache across lobbies and dimensions; owner rows use the crown icon. Shared folders now carry per-member Viewer/Editor access:
 existing members retain Editor access, new invitations become Editor on acceptance, and
@@ -641,7 +655,16 @@ both profiles' game data and credentials when rerunning; inspect each profile's
 `cleanVersionBuilds` removes only generated `versions/*/build` output while preserving collected cohort JARs.
 
 Tests cover persistence/migration, manager hierarchy rules, creation services, label/preset behavior, UI math/state models, import/export helpers, and render contracts. Runtime checks must use an isolated CLI/Gradle instance, never a personal launcher installation.
-The opt-in `dev/lan-test` harness can open the real membership popup with
+`scripts/shared-folder-reliability.ps1` runs the separate durable-folder suite on
+already launched authenticated LAN profiles. Its Initial/AfterRestart stages
+check shared snapshots, cap rejection, permissions, owner-offline edits,
+process-restart persistence, leave/reinvite and stop-sharing preservation.
+Use `run-lan-debugger.ps1 -LaunchOnly -NoWindowLayout` to prepare those clients;
+the shared suite never invokes the Party suite. `restart-shared-folder-clients.ps1`
+preserves the run identity while restarting only this worktree's A+B, records
+process IDs/start times, and verifies both clients' master volume is zero.
+See `dev/README.md` for restart and cleanup instructions.
+The opt-in harness can open the real membership popup with
 `open_membership_party` and capture it with `capture_ui` without party or waypoint
 mutations; see `dev/README.md`. The package bridge stays outside production artifacts.
 

@@ -30,6 +30,10 @@ final class SharingToastService {
 		show(FOLDER_INVITATION, "Shared folder invitation", owner + " has invited you to a shared folder.");
 	}
 
+	static void folderLimitReached() {
+		show(FOLDER_INVITATION, "Shared folder not synced", SharedFolderItemLimits.ERROR);
+	}
+
 	static void partyDisbanded(String owner) {
 		show(PARTY_DISBANDED, "Party disbanded", owner + " has disbanded the party.");
 	}

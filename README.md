@@ -6,6 +6,14 @@ Sharing automatically verifies the signed-in Minecraft account and works on the
 free plan without Patreon. Optional paid Patreon membership unlocks durable
 shared folders, Party Folder hosting, and the full one-time sharing matrix.
 
+Each durable shared folder supports 100 items, including its root folder,
+subfolders and groups (a simple folder can contain 99 ordinary waypoints).
+Clumps count as one item and remain subject to the payload size limit.
+Existing larger shared folders keep all their contents and can shrink in steps;
+updates still above 100 must reduce the item count. Oversized local edits are
+kept locally with a sync warning. One-time sends and Party Folders use their
+existing separate limits.
+
 Native client integrations are built for Fabric/Quilt, NeoForge, and Forge across
 the supported Minecraft compatibility cohorts. Use `./gradlew buildCohorts` to
 produce the complete distribution matrix.

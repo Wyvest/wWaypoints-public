@@ -43,4 +43,27 @@ class SharingStateStoreTest {
 	private static SharingStateStore.FolderState folder(String remote, String local) {
 		return new SharingStateStore.FolderState(remote, local, "server", "world", "dimension", 1L, "hash", true);
 	}
+
+	@Test void corruptPrimaryRecoversBindingsFromAtomicBackup() throws Exception {
+		Path path = tempDir.resolve("sharing.json");
+		SharingStateStore store = new SharingStateStore(path);
+		store.selectAccount("Alice");
+		store.put(folder("remote", "local"));
+		store.put(folder("second", "local-2"));
+		java.nio.file.Files.writeString(path, "{ interrupted");
+		SharingStateStore restored = new SharingStateStore(path);
+		restored.selectAccount("Alice");
+		assertEquals("local", restored.get("remote").localFolderId());
+	}
+
+	@Test void repeatedRevisionsAndRestartsDoNotAccumulateBindings() {
+		Path path = tempDir.resolve("sharing.json");
+		for (int revision = 1; revision <= 100; revision++) {
+			SharingStateStore store = new SharingStateStore(path);
+			store.selectAccount("Alice");
+			store.put(folder("remote", "local").withSnapshot("local", revision, "hash-" + revision, true));
+			assertEquals(1, store.all().size());
+			assertEquals(revision, store.get("remote").revision());
+		}
+	}
 }

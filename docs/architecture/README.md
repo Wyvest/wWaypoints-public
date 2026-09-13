@@ -247,6 +247,7 @@ reopening and restarts in `config/wwaypoints-pending-sends.json` (no token or ba
 Atomic journal writes precede requests; unreadable recovery data fails closed.
 Retries retain payload/location/consent and refresh only transient presence fields.
 Each recipient commits independently; receipt IDs prevent duplicate delivery/debit.
+
 `SharingOfferService` reads authenticated `/sharing/offers` on demand while the
 membership popup is open, with bounded refresh/retry. An enabled, unexpired dated
 party promotion adds explicit free-power consent to that popup. The create path
@@ -259,6 +260,13 @@ link; it never grants entitlement. Launch-only `/dev trial on|off|reset` and the
 dated free-party preview affect presentation only. Both production flags default
 off. Active party promotion requires a Toronto start-of-day expiry date.
 
+`WaypointSharingSafety` validates outgoing API snapshot fields and incoming codec
+imports before mutation. It preserves the existing byte cap and limits explicit
+clump/aggregate blocks to 1,000,000, nesting to 64, coordinates to signed integers,
+and custom shapes to 64 boxes/block and 2,048 non-full-cube boxes/snapshot. It does
+not guarantee million-block rendering. Compact v11 snapshots use bounded cuboid
+decoding and 16 MiB expanded-property protection; existing 10,000-block local
+creation and per-clump compact decode limits remain independent of the 1 MiB wire cap.
 The waypoint-list header exposes an invitation button when the active dimension
 has a pending one-time share, the active world has a shared-folder invitation, or the network has a Party
 invitations. Its modal summarizes sender and contents; Accept imports or joins,
@@ -475,9 +483,9 @@ Membership selection opens
 Patreon; connecting uses the existing secure account-link flow. Explicit access refresh
 reuses the verified Minecraft session, and the offer polls for at most two minutes
 after opening membership in the browser. Returning never submits a send automatically.
-`WaypointSendBatch` retains only undelivered recipients and triggers an offer solely
-for the backend's typed `paid_recipient_required` rejection; free-to-paid sends remain
-available. `PartyMembershipPrompt` shares the unpowered-party banner between the
+`WaypointSendBatch` retains undelivered recipients and presents typed backend
+rejections; credit quotes/consent now precede new one-time sends. Free-to-paid sends
+remain available. `PartyMembershipPrompt` shares the unpowered-party banner between the
 folder editors and party manager, excluding already-sponsored and other-network parties.
 These offers add no persisted state or new entitlement rules.
 
@@ -707,6 +715,12 @@ See `dev/README.md` for restart and cleanup instructions.
 The opt-in harness can open the real membership popup with
 `open_membership_party` and capture it with `capture_ui` without party or waypoint
 mutations; see `dev/README.md`. The package bridge stays outside production artifacts.
+`LanDebuggerOneTime` exercises real quote/send/accept paths using guarded paired
+account fixtures; its explicit maximum charge defaults to zero. Cleanup is
+prefix-scoped and refuses uncertain sends or linked trees. `once_observe` reads
+the completed activity request without changing cadence, and `offers_refresh`
+reads policy without granting access. Commands complete before the next status
+sample, so regression scripts wait for matching fresh fixture state.
 
 Before finishing a behavior change, verify all relevant surfaces: runtime, settings/defaults, storage/migration, presets/templates, import/export, primary and detached editors, keybindings, and the active supported version branches when the task spans them.
 
@@ -727,17 +741,13 @@ accept only invitations from their confirmed Hoplite leader. Ownership transfer 
 `/p promote <name>`, waits for Hoplite's promotion message, then atomically transfers
 the existing backend Party Folder, waypoints, roster, and pending invitations; the old
 owner remains a member. The
-accepted participants' Patreon entitlements determine whether the folder is editable;
-transferring leadership to a free member retains sponsorship from an accepted paid member.
-The transfer guard resolves native nicknames through scoped account identity before
-checking roster membership, matching the account name sent to the backend.
-Own nick/unnick confirmations invalidate cached leadership and require a fresh roster
-before another folder transfer. A promotion is consumed once native and backend leaders
-agree, including when another participant completed it, so removing an alias cannot
-replay the old promotion as a transfer to a different account.
-When a paid guest creates for a free leader, the creation request includes that leader
-as an invitee. Logical ownership alone does not establish backend participation; the
-leader silently accepts the matching invitation using confirmed Hoplite membership.
+accepted participants' Patreon entitlements or a valid party promotion grant determine
+whether the folder is editable. A free new leader retains an accepted paid member's
+sponsorship. The transfer guard resolves native nicknames through scoped identity;
+nick/unnick invalidates cached leadership until a fresh roster arrives. Promotions
+are consumed once native and backend leaders agree, preventing alias removal from
+replaying an old transfer. Creation by a guest includes the logical leader as an
+invitee; logical ownership alone does not establish accepted backend participation.
 Explicit departures remove members;
 incomplete roster observations never imply removals. Folder removal requests
 require the confirmed cached Hoplite leader, send the kick command directly,

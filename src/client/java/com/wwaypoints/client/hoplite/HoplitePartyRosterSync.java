@@ -18,23 +18,58 @@ final class HoplitePartyRosterSync {
 		return rosterEmpty && (partyWasConfirmed || !invitePending);
 	}
 
+	static boolean canCreateParty(String leader, Set<String> roster, String self, boolean paid) {
+		return paid && leader != null && !leader.isBlank() && self != null
+			&& roster.contains(leader.toLowerCase(Locale.ROOT)) && roster.contains(self.toLowerCase(Locale.ROOT));
+	}
+
+	static boolean containsFolderMembers(Set<String> canonicalRoster, List<String> folderMembers) {
+		return folderMembers.stream().allMatch(name -> canonicalRoster.contains(name.toLowerCase(Locale.ROOT)));
+	}
+
+	static boolean hasUnresolvedAliases(Set<String> roster, String owner, List<String> members) {
+		return !containsFolderMembers(roster, members) && roster.stream().anyMatch(name ->
+			!name.equalsIgnoreCase(owner) && members.stream().noneMatch(name::equalsIgnoreCase));
+	}
+
+	/** Alias hints may retain accepted accounts, but cannot add an account or grant leadership. */
+	static Set<String> reconcileAcceptedAliases(Set<String> nativeRoster, String owner, List<String> members,
+		java.util.function.UnaryOperator<String> displayName) {
+		Set<String> accepted = new java.util.HashSet<>();
+		members.forEach(name -> accepted.add(name.toLowerCase(Locale.ROOT)));
+		accepted.add(owner.toLowerCase(Locale.ROOT));
+		Set<String> result = new java.util.LinkedHashSet<>();
+		for (String name : nativeRoster) {
+			String account = displayName.apply(name).toLowerCase(Locale.ROOT);
+			result.add(accepted.contains(account) ? account : name);
+		}
+		return Set.copyOf(result);
+	}
+
+	static boolean canAdoptParty(String linkedId, String currentId, boolean authoritativeRoster) {
+		return linkedId.isBlank() || !linkedId.equals(currentId) && authoritativeRoster;
+	}
+
+	static long invitationRetryDelay(int attempt) {
+		return Math.min(60_000L, 10_000L << Math.min(3, Math.max(0, attempt - 1)));
+	}
+
 	static boolean hasRecentInvite(Map<String, Long> invited, long now, long windowMs) {
 		return invited.values().stream().anyMatch(at -> now - at < windowMs);
 	}
 
-	static Set<String> canonicalRoster(Set<String> partyMembers, String partyLeader,
-		String owner, boolean owned, boolean confirmedTransfer, Set<String> selfAliases, String authenticatedSelf) {
+	static Set<String> canonicalRoster(Set<String> partyMembers, Set<String> selfAliases, String authenticatedSelf) {
 		Set<String> result = new java.util.LinkedHashSet<>(partyMembers);
-		String leaderKey = partyLeader == null ? "" : partyLeader.toLowerCase(Locale.ROOT);
-		String ownerKey = owner == null ? "" : owner.toLowerCase(Locale.ROOT);
 		String selfKey = authenticatedSelf == null ? "" : authenticatedSelf.toLowerCase(Locale.ROOT);
 		boolean replacedSelfAlias = selfAliases != null && result.removeIf(selfAliases::contains);
 		if (replacedSelfAlias && !selfKey.isBlank()) result.add(selfKey);
-		if (owned && !confirmedTransfer && !leaderKey.isBlank() && !ownerKey.isBlank() && !leaderKey.equals(ownerKey)) {
-			result.remove(leaderKey);
-			result.add(ownerKey);
-		}
 		return Set.copyOf(result);
+	}
+
+	static boolean canRecoverPausedParty(boolean localOnly, boolean present, String status,
+		boolean authoritativeRoster, String nativeLeader, String folderLeader) {
+		return !localOnly && present && "access_paused".equals(status) && authoritativeRoster
+			&& nativeLeader != null && !nativeLeader.isBlank() && !nativeLeader.equalsIgnoreCase(folderLeader);
 	}
 
 	static boolean confirmedTransferAway(String partyLeader, String self, String promotedLeader) {
@@ -75,10 +110,15 @@ final class HoplitePartyRosterSync {
 
 	static Optional<String> staleFolderMember(Set<String> partyMembers, String owner,
 		List<String> folderMembers, boolean authoritative) {
-		if (!authoritative) return Optional.empty();
+		return staleFolderMember(partyMembers, owner, folderMembers, authoritative, Set.of());
+	}
+
+	static Optional<String> staleFolderMember(Set<String> partyMembers, String owner,
+		List<String> folderMembers, boolean authoritative, Set<String> confirmedDepartures) {
 		return folderMembers.stream()
 			.filter(name -> !name.equalsIgnoreCase(owner))
 			.filter(name -> !partyMembers.contains(name.toLowerCase(Locale.ROOT)))
+			.filter(name -> authoritative || confirmedDepartures.contains(name.toLowerCase(Locale.ROOT)))
 			.findFirst();
 	}
 

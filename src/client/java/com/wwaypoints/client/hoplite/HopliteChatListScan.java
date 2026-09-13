@@ -71,10 +71,14 @@ final class HopliteChatListScan {
 	}
 
 	static void cancel() { finish(false, false); }
+	static void cancelParty() {
+		resumePartyAfterFriends = false;
+		if (parser != null && parser.kind() == HopliteChatListParser.Kind.PARTY) finish(false, false);
+	}
 
 	private static void sendCurrentPage(Minecraft mc) {
 		if (parser == null || mc.getConnection() == null) return;
-		String command = parser.kind() == HopliteChatListParser.Kind.FRIENDS ? "friend list " : "party list ";
+		String command = parser.kind() == HopliteChatListParser.Kind.FRIENDS ? "fl " : "pl ";
 		mc.getConnection().sendCommand(command + parser.requestedPage());
 	}
 

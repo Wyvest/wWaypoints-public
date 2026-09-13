@@ -93,6 +93,34 @@ class SharingHttpTransportTest {
 		} finally { server.stop(0); }
 	}
 
+	@Test
+	void notModifiedUsesFreshPresenceHeaderAndNeverReusesCachedProof() throws Exception {
+		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		var calls = new java.util.concurrent.atomic.AtomicInteger();
+		server.createContext("/sharing/party", exchange -> {
+			int call = calls.incrementAndGet();
+			exchange.getResponseHeaders().set("ETag", "\"stable-folder\"");
+			if (call < 3) exchange.getResponseHeaders().set("X-WWaypoints-Presence-Age",
+				call == 1 ? "{\"Guest\":30000}" : "{\"Guest\":0}");
+			if (call == 1) {
+				byte[] body = "{\"party\":{}}".getBytes(StandardCharsets.UTF_8);
+				exchange.sendResponseHeaders(200, body.length);
+				try (var output = exchange.getResponseBody()) { output.write(body); }
+			} else { exchange.sendResponseHeaders(304, -1); exchange.close(); }
+		});
+		server.start();
+		try {
+			var transport = new SharingHttpTransport(base(server));
+			var first = transport.request("a", "party", "GET", null).join();
+			var second = transport.request("a", "party", "GET", null).join();
+			assertEquals(first.body(), second.body());
+			assertTrue(second.presenceObservedAt().get("Guest") > first.presenceObservedAt().get("Guest"));
+			var third = transport.request("a", "party", "GET", null).join();
+			assertEquals(first.body(), third.body());
+			assertTrue(third.presenceObservedAt().isEmpty());
+		} finally { server.stop(0); }
+	}
+
 	private static URI base(HttpServer server) {
 		return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/sharing/");
 	}

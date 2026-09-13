@@ -132,7 +132,7 @@ public final class WaypointSharingService {
 		long now = System.currentTimeMillis();
 		if (now >= nextPresenceAt) {
 			nextPresenceAt = now + PRESENCE_INTERVAL_MS;
-			ensurePresence(token, context, now);
+			ensurePresence(token, context, now, true);
 		}
 		if (!context.presenceKey().equals(presenceContextKey) || now - presenceConfirmedAt > PRESENCE_REUSE_MS) return;
 		live.tick(token);
@@ -208,9 +208,17 @@ public final class WaypointSharingService {
 			});
 	}
 
-	private synchronized CompletableFuture<Boolean> ensurePresence(String token, SharingWorldContext context, long now) {
+	private CompletableFuture<Boolean> ensurePresence(String token, SharingWorldContext context, long now) {
+		return ensurePresence(token, context, now, false);
+	}
+
+	private synchronized CompletableFuture<Boolean> ensurePresence(String token, SharingWorldContext context, long now,
+		boolean heartbeat) {
 		String contextKey = context.presenceKey();
-		if (contextKey.equals(presenceContextKey) && now - presenceConfirmedAt <= PRESENCE_REUSE_MS) {
+		// Discovery may reuse an acknowledgement, but each scheduled heartbeat must
+		// renew it. Otherwise the 32s reuse window skips the 30s heartbeat and stalls
+		// all sharing until the next 60s attempt after the acknowledgement expires.
+		if (!heartbeat && contextKey.equals(presenceContextKey) && now - presenceConfirmedAt <= PRESENCE_REUSE_MS) {
 			return CompletableFuture.completedFuture(true);
 		}
 		if (presenceFuture != null && !presenceFuture.isDone() && contextKey.equals(presenceContextKey)) {
@@ -561,8 +569,23 @@ public final class WaypointSharingService {
 			complete(client, callback, Result.failure("Sharing is unavailable right now."));
 			return;
 		}
+		long generation = lifecycleGeneration;
+		PartySyncService party = PartySyncService.get();
+		boolean acceptingParty = accept && invitation.type() == InvitationType.PARTY;
+		NativePartyCleanup.CreateAttempt attempt = acceptingParty ? party.beginInvitationAcceptance(context(client), invitation.id()) : null;
+		if (acceptingParty && attempt == null) {
+			complete(client, callback, Result.failure("Waiting for the previous Party Folder to close."));
+			return;
+		}
 		api.respondInvitation(token, invitation.id(), invitation.type().apiName(), accept).whenComplete((ignored, error) -> {
-			Runnable finish = () -> finishInvitationResponse(invitation, accept, callback, error);
+			Runnable finish = () -> {
+				boolean partyCurrent = attempt == null || party.finishInvitationAcceptance(attempt);
+				if (!partyCurrent || generation != lifecycleGeneration || !token.equals(auth.sessionToken())) {
+					if (callback != null) callback.accept(Result.failure("The party, world or Minecraft account changed while the request was pending."));
+					return;
+				}
+				finishInvitationResponse(invitation, accept, callback, error);
+			};
 			if (client != null) client.execute(finish);
 			else finish.run();
 		});

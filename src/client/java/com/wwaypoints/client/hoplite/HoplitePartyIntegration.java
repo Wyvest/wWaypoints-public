@@ -3,6 +3,7 @@ package com.wwaypoints.client.hoplite;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.sharing.PartySyncService;
 import com.wwaypoints.client.sharing.WaypointSharingService;
+import com.wwaypoints.client.util.LocalPlayerIdentity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
@@ -17,12 +18,14 @@ import java.util.function.Consumer;
 
 /** Client-thread coordinator for automatically generated Hoplite Party Folders. */
 public final class HoplitePartyIntegration {
+	private static final long FOLDER_INVITE_RETRY_MS = 60_000L;
 	private static final HoplitePartyState STATE = new HoplitePartyState();
 	private static final Set<String> FRIENDS = new HashSet<>();
 	private static final Map<String, Long> hopliteInvited = new HashMap<>();
 	private static final Map<String, Long> folderInvited = new HashMap<>();
 	private static final Map<String, Integer> folderInviteAttempts = new HashMap<>();
 	private static final Map<String, Removal> removals = new HashMap<>();
+	private static final Set<String> confirmedDepartedMembers = new HashSet<>();
 	private static final Set<String> verifiedPartyInvitations = new HashSet<>();
 	private static final HoplitePartyRosterAuthority ROSTER_AUTHORITY = new HoplitePartyRosterAuthority();
 	private static List<WaypointSharingService.Invitation> hiddenPartyInvitations = List.of();
@@ -34,7 +37,9 @@ public final class HoplitePartyIntegration {
 	private static long nextAction, partyCheckAt, generation, partyUiRevision;
 	private static int partyScanFailures, creationFailures, acceptedPartyLookups;
 	private static boolean pending, accepting, wasEnabled, linkedPartyConfirmed, partyCheckQueued;
-	private static String acceptedLeader = "", confirmedPromotedLeader = "";
+	private static boolean nativeDepartureConfirmed;
+	private static boolean awaitingFolderRoster;
+	private static String acceptedLeader = "", acceptedPartyId = "", confirmedPromotedLeader = "";
 	private static Runnable queuedFriends;
 	private HoplitePartyIntegration() { }
 
@@ -49,27 +54,28 @@ public final class HoplitePartyIntegration {
 		return active() && cfg != null && cfg.hopliteEnabled && cfg.hoplitePartyManagement;
 	}
 	private static String self() { return Minecraft.getInstance().getUser().getName().toLowerCase(Locale.ROOT); }
+	private static String selfDisplayName() { return Minecraft.getInstance().getUser().getName(); }
 	private static Set<String> selfAliases() {
-		Set<String> names = new HashSet<>();
-		names.add(self());
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null) {
-			//? if >=1.21.9 {
-			names.add(mc.player.getGameProfile().name().toLowerCase(Locale.ROOT));
-			//?} else {
-			/*names.add(mc.player.getGameProfile().getName().toLowerCase(Locale.ROOT));
-			*///?}
-			String displayed = HoplitePartyState.username(mc.player.getName().getString());
-			if (!displayed.isEmpty()) names.add(displayed.toLowerCase(Locale.ROOT));
-		}
-		return Set.copyOf(names);
+		return LocalPlayerIdentity.keys(Minecraft.getInstance());
 	}
 	public static Set<String> friends() { return Set.copyOf(FRIENDS); }
 	public static List<String> partyMembers() { return enabled() && STATE.known() ? STATE.memberNames() : List.of(); }
+	public static boolean partyMemberDeparted(String username) {
+		return enabled() && username != null && confirmedDepartedMembers.contains(username.toLowerCase(Locale.ROOT));
+	}
 	public static long partyUiRevision() { return partyUiRevision; }
 	public static long offlineUntil(String username) { return enabled() ? STATE.offlineUntil(username) : 0L; }
 	public static boolean disconnectConfirmed(String username) {
 		return enabled() && STATE.disconnectConfirmed(username);
+	}
+	public static boolean hasConfirmedDisconnects() {
+		return enabled() && STATE.members().stream().anyMatch(STATE::disconnectConfirmed);
+	}
+	public static void observeConnected(Map<String, Long> observations) {
+		if (!enabled()) return;
+		long before = STATE.offlineRevision();
+		observations.forEach(STATE::observeConnected);
+		if (before != STATE.offlineRevision()) partyUiRevision++;
 	}
 	public static boolean suppressScanSound() { return HopliteMenuScan.suppressSound(); }
 	public static Set<String> lobbyPlayers() {
@@ -98,17 +104,26 @@ public final class HoplitePartyIntegration {
 	static void roster(List<HoplitePartyState.Member> members) {
 		if (!enabled()) return;
 		Set<String> beforeMembers = STATE.members();
+		List<String> beforeNames = STATE.memberNames();
+		String beforeLeader = STATE.leader();
 		long beforeOffline = STATE.offlineRevision();
 		STATE.acceptPartyRoster(members);
+		awaitingFolderRoster = false;
+		confirmedDepartedMembers.removeAll(STATE.members());
+		if (STATE.members().stream().anyMatch(selfAliases()::contains)) nativeDepartureConfirmed = false;
 		if (!beforeMembers.equals(STATE.members())) {
 			folderInviteAttempts.keySet().retainAll(STATE.members());
 			for (String member : STATE.members()) if (!beforeMembers.contains(member)) folderInviteAttempts.remove(member);
 		}
 		HoplitePartyDiagnostics.roster("party list", STATE, selfAliases());
-		if (!beforeMembers.equals(STATE.members()) || beforeOffline != STATE.offlineRevision()) partyUiRevision++;
+		if (!beforeMembers.equals(STATE.members()) || !beforeNames.equals(STATE.memberNames())
+			|| !beforeLeader.equals(STATE.leader()) || beforeOffline != STATE.offlineRevision()) partyUiRevision++;
 		ROSTER_AUTHORITY.observed(System.currentTimeMillis());
 		if (!STATE.leader().isEmpty() && !STATE.members().isEmpty()) linkedPartyConfirmed = true;
-		if (disbandRequest != null && STATE.known() && STATE.members().isEmpty()) confirmLinkedDisband();
+		if (STATE.members().isEmpty() && (linkedPartyConfirmed
+			|| !HoplitePartyRosterSync.hasRecentInvite(hopliteInvited, System.currentTimeMillis(), 60_000))) {
+			confirmNativeDeparture(disbandRequest != null || PartySyncService.get().snapshot().owned());
+		}
 		requestReconciliation();
 	}
 	static void partyScanFinished(boolean successful) {
@@ -122,6 +137,7 @@ public final class HoplitePartyIntegration {
 			case 2 -> 5_000L;
 			default -> 15_000L;
 		});
+		else if (awaitingFolderRoster) requestPartyCheck(30_000L);
 	}
 	public static void menuContent(int id) { HopliteMenuScan.content(id); }
 	public static void outgoingCommand(String command) {
@@ -142,6 +158,8 @@ public final class HoplitePartyIntegration {
 	public static boolean systemMessage(Component message) {
 		if (!active()) return false;
 		String text = HoplitePartyState.normalize(message.getString());
+		// Consume a correlated list result before a departure invalidates its scan.
+		boolean listResponse = HopliteChatListScan.system(text);
 		if (enabled()) {
 			Set<String> before = STATE.members();
 			String beforeLeader = STATE.leader();
@@ -152,9 +170,22 @@ public final class HoplitePartyIntegration {
 			String invitedPlayer = HoplitePartyState.invitedPlayer(text);
 			if (!invitedPlayer.isEmpty()) hopliteInvited.put(invitedPlayer, eventAt);
 			String removedMember = HoplitePartyState.removedMember(text);
-			STATE.acceptSystemMessage(text, self());
+			String eventSelf = selfAliases().contains(removedMember) ? removedMember : selfDisplayName();
+			STATE.acceptSystemMessage(text, eventSelf);
 			String joinedMember = HoplitePartyState.joinedMember(text);
-			if (!joinedMember.isEmpty()) STATE.confirmLocalLeadership(joinedMember, selfAliases(), self());
+			if (!joinedMember.isEmpty()) {
+				confirmedDepartedMembers.remove(joinedMember);
+				folderInviteAttempts.remove(joinedMember);
+				STATE.confirmLocalLeadership(STATE.displayName(joinedMember), selfAliases(), selfDisplayName());
+			}
+			if (!removedMember.isEmpty()) {
+				confirmedDepartedMembers.add(removedMember);
+				confirmedDepartedMembers.add(PartySyncService.get().displayUsername(removedMember).toLowerCase(Locale.ROOT));
+				hopliteInvited.remove(removedMember);
+				folderInvited.remove(removedMember);
+				folderInviteAttempts.remove(removedMember);
+			}
+			if (STATE.members().stream().anyMatch(selfAliases()::contains)) nativeDepartureConfirmed = false;
 			String promotedLeader = HoplitePartyState.promotedLeader(text);
 			if (!promotedLeader.isEmpty()) {
 				confirmedPromotedLeader = promotedLeader;
@@ -162,12 +193,16 @@ public final class HoplitePartyIntegration {
 			}
 			if (!STATE.leader().isEmpty() && !STATE.members().isEmpty()) linkedPartyConfirmed = true;
 			if (STATE.known() && STATE.members().isEmpty()) HopliteMenuScan.cancelPartyScan();
-			if (text.equals("You have left the party!") || text.equals("You are not in a party!")) confirmLinkedLeave();
-			if (disbandRequest != null && HoplitePartyState.confirmsPartyEnded(text)) confirmLinkedDisband();
-			if (!before.equals(STATE.members())) {
-				// A chat event happened after the last complete /party list response. That
-				// older roster can no longer prove that an unmentioned folder member left.
+			if (STATE.known() && STATE.members().isEmpty()
+				&& (HoplitePartyState.confirmsPartyEnded(text) || selfAliases().contains(removedMember))) {
+				confirmNativeDeparture(disbandRequest != null || HoplitePartyState.confirmsDisband(text));
+			}
+			if (!before.equals(STATE.members()) || !beforeLeader.equals(STATE.leader())
+				|| !beforeAcceptedInviter.equals(STATE.acceptedInviter())) {
+				// A list already in flight cannot undo a newer join, departure or promotion.
 				ROSTER_AUTHORITY.invalidate();
+				HopliteChatListScan.cancelParty();
+				if (!STATE.members().isEmpty()) requestPartyCheck(750);
 				requestReconciliation();
 			}
 			Removal confirmedRemoval = removals.get(removedMember);
@@ -185,10 +220,11 @@ public final class HoplitePartyIntegration {
 				partyUiRevision++;
 				HoplitePartyDiagnostics.roster("chat", STATE, selfAliases());
 			}
+			if (beforeOffline != STATE.offlineRevision()) PartySyncService.get().requestImmediateSync();
 			if (partyStateChanged || !invitedPlayer.isEmpty() || !promotedLeader.isEmpty()
 				|| !removedMember.isEmpty()) nextAction = 0;
 		}
-		return HopliteChatListScan.system(text) || HopliteMenuScan.system(text);
+		return listResponse || HopliteMenuScan.system(text);
 	}
 
 	public static void tick(Minecraft mc) {
@@ -198,10 +234,11 @@ public final class HoplitePartyIntegration {
 		if (current != connection || on != wasEnabled) {
 			connection = current; level = currentLevel; wasEnabled = on; generation++;
 			STATE.reset(); FRIENDS.clear(); hopliteInvited.clear(); folderInvited.clear(); folderInviteAttempts.clear(); partyUiRevision++;
+			confirmedDepartedMembers.clear(); nativeDepartureConfirmed = false; awaitingFolderRoster = false;
 			verifiedPartyInvitations.clear();
 			HoplitePartyDiagnostics.reset();
 			hiddenPartyInvitations = List.of(); ROSTER_AUTHORITY.invalidate();
-			pending = false; accepting = false; acceptedLeader = ""; acceptedPartyLookups = 0; linkedPartyConfirmed = false;
+			pending = false; accepting = false; acceptedLeader = ""; acceptedPartyId = ""; acceptedPartyLookups = 0; linkedPartyConfirmed = false;
 			confirmedPromotedLeader = "";
 			partyScanFailures = 0; creationFailures = 0;
 			nextAction = 0; partyCheckAt = 0; partyCheckQueued = false;
@@ -234,16 +271,14 @@ public final class HoplitePartyIntegration {
 		if (leaveRequest != null && now >= leaveRequest.deadline) {
 			LeaveRequest request = leaveRequest;
 			leaveRequest = null;
-			request.callback.accept(WaypointSharingService.Result.failure(request.confirmed
-				? "Hoplite confirmed that you left, but the Party Folder could not be updated."
-				: "Hoplite did not confirm leaving. You remain in the Party Folder."));
+			request.callback.accept(WaypointSharingService.Result.failure(
+				"Hoplite did not confirm leaving. You remain in the Party Folder."));
 		}
 		if (disbandRequest != null && now >= disbandRequest.deadline) {
 			DisbandRequest request = disbandRequest;
 			disbandRequest = null;
-			request.callback.accept(WaypointSharingService.Result.failure(request.confirmed
-				? "Hoplite confirmed the disband, but the Party Folder could not be updated."
-				: "Hoplite did not confirm the disband. The Party Folder was kept."));
+			request.callback.accept(WaypointSharingService.Result.failure(
+				"Hoplite did not confirm the disband. The Party Folder was kept."));
 		}
 		if (transferRequest != null && !transferInFlight && now >= transferRequest.deadline) {
 			TransferRequest request = transferRequest;
@@ -256,68 +291,71 @@ public final class HoplitePartyIntegration {
 		if (!STATE.known()) return;
 		var party = PartySyncService.get();
 		var info = party.snapshot();
-		var cfg = WaypointsClient.getConfig();
-		String linked = linkedPartyId();
-		if (!acceptedLeader.isEmpty() && info.present() && !info.localOnly()) {
-			link(info.partyId()); acceptedLeader = ""; acceptedPartyLookups = 0; linked = info.partyId();
+		if (STATE.members().isEmpty()) {
+			if (linkedPartyConfirmed || !HoplitePartyRosterSync.hasRecentInvite(hopliteInvited, now, 60_000)) {
+				confirmNativeDeparture(info.owned());
+			}
+			return;
 		}
-		boolean confirmedTransfer = HoplitePartyRosterSync.confirmedTransferAway(
-			STATE.leader(), self(), confirmedPromotedLeader);
+		if (awaitingFolderRoster || party.nativePartyCleanupPending()) return;
+		String linked = linkedPartyId();
+		if (!acceptedPartyId.isEmpty() && acceptedPartyId.equals(info.partyId()) && !info.localOnly()) {
+			link(info.partyId()); acceptedLeader = ""; acceptedPartyId = ""; acceptedPartyLookups = 0; linked = info.partyId();
+		}
 		Set<String> localNames = selfAliases();
+		String canonicalLeader = LocalPlayerIdentity.canonicalSelf(STATE.displayName(STATE.leader()), selfDisplayName(), localNames);
+		boolean confirmedTransfer = HoplitePartyRosterSync.confirmedTransferAway(
+			canonicalLeader, self(), LocalPlayerIdentity.canonicalSelf(confirmedPromotedLeader, self(), localNames));
 		hopliteInvited.entrySet().removeIf(entry -> now - entry.getValue() >= 60_000);
-		folderInvited.entrySet().removeIf(entry -> entry.getValue() != Long.MAX_VALUE && now - entry.getValue() >= 300_000);
+		folderInvited.entrySet().removeIf(entry -> now - entry.getValue() >= FOLDER_INVITE_RETRY_MS);
 		Set<String> observedMembers = new HashSet<>(STATE.members());
 		if (localNames.contains(STATE.leader())) observedMembers.addAll(hopliteInvited.keySet());
-		Set<String> canonicalRoster = HoplitePartyRosterSync.canonicalRoster(observedMembers, STATE.leader(),
-			info.owner(), info.owned(), confirmedTransfer, localNames, self());
-		boolean leader = localNames.contains(STATE.leader()) || info.owned() && !confirmedTransfer
-			&& canonicalRoster.contains(self());
+		Set<String> canonicalRoster = HoplitePartyRosterSync.canonicalRoster(observedMembers, localNames, self());
+		boolean leader = localNames.contains(STATE.leader());
 		if (canonicalRoster.contains(self()) && !STATE.leader().isBlank()) {
-			party.ensureLocalShell(STATE.leader(), List.copyOf(canonicalRoster), leader);
+			party.ensureLocalShell(canonicalLeader,
+				canonicalRoster.stream().map(name -> name.equals(self()) ? selfDisplayName() : STATE.displayName(name)).toList(), leader);
 			info = party.snapshot();
 		} else if (STATE.members().isEmpty()) {
 			party.clearLocalShell();
 			info = party.snapshot();
 		}
-		if (linked.isBlank() && info.present() && !info.localOnly() && party.onCurrentNetwork()
-			&& info.owner().equalsIgnoreCase(STATE.leader()) && canonicalRoster.containsAll(info.members())) {
+		Set<String> memberRoster = HoplitePartyRosterSync.reconcileAcceptedAliases(canonicalRoster,
+			info.owner(), info.members(), party::displayUsername);
+		if (HoplitePartyRosterSync.canAdoptParty(linked, info.partyId(), ROSTER_AUTHORITY.fresh(now))
+			&& info.present() && !info.localOnly() && party.onCurrentNetwork()
+			&& info.owner().equalsIgnoreCase(party.displayUsername(canonicalLeader))
+			&& HoplitePartyRosterSync.containsFolderMembers(memberRoster, info.members())) {
 			link(info.partyId());
 			linked = info.partyId();
 		}
 		boolean tracked = info.present() && !info.localOnly() && info.partyId().equals(linked) && party.onCurrentNetwork();
 		if (!info.localOnly() && info.present()) creationFailures = 0;
 		boolean authoritativeRoster = ROSTER_AUTHORITY.fresh(now);
-		if (info.present() && !info.localOnly() && party.onCurrentNetwork()
+		boolean recoverPausedParty = party.onCurrentNetwork() && acceptedPartyId.isEmpty()
+			&& HoplitePartyRosterSync.canRecoverPausedParty(info.localOnly(), info.present(),
+			info.status(), authoritativeRoster, party.displayUsername(canonicalLeader), info.owner());
+		if (recoverPausedParty && !accepting && canonicalRoster.contains(self())) acceptInvitation(true);
+		if (accepting) return;
+		if (acceptedPartyId.isEmpty() && backendPartyCallsAvailable(info) && party.onCurrentNetwork()
 			&& (linked.isBlank() || tracked)
-			&& HoplitePartyRosterSync.shouldClaimCoordinatedParty(STATE.leader(), localNames,
+			&& HoplitePartyRosterSync.shouldClaimCoordinatedParty(canonicalLeader, localNames,
 				info.owner(), info.members(), canonicalRoster, info.canCoordinate(), authoritativeRoster)) {
 			if (linked.isBlank()) link(info.partyId());
 			confirmLinkedTransfer(STATE.leader());
 			return;
 		}
-		if (tracked && !transferInFlight && (confirmedTransfer
-			|| HoplitePartyRosterSync.shouldRepairFolderLeadership(STATE.leader(), localNames,
+		if (acceptedPartyId.isEmpty() && tracked && backendPartyCallsAvailable(info) && !transferInFlight && (confirmedTransfer
+			|| HoplitePartyRosterSync.shouldRepairFolderLeadership(party.displayUsername(canonicalLeader), localNames,
 				info.owner(), info.members(), info.owned(), authoritativeRoster))) {
 			confirmLinkedTransfer(STATE.leader());
 			return;
 		}
-		// Unknown leadership is never a reason to destroy a folder.
-		boolean forming = HoplitePartyRosterSync.hasRecentInvite(hopliteInvited, now, 60_000);
-		boolean ended = HoplitePartyRosterSync.shouldEnd(STATE.members().isEmpty(), linkedPartyConfirmed, forming);
-		if (tracked && info.owned() && ended) {
-			pending = true; long epoch = generation;
-			party.disbandFolderOnly(result -> { if (epoch != generation) return; pending = false; nextAction = now + 3000; if (result.successful()) link(""); });
-			return;
-		}
-		if (tracked && !info.owned() && ended) {
-			pending = true; long epoch = generation;
-			party.leaveFolderOnly(result -> { if (epoch != generation) return; pending = false; nextAction = now + 1500; if (result.successful()) link(""); });
-			return;
-		}
-		if (info.localOnly() && !acceptedLeader.isEmpty()) {
+		if (!acceptedPartyId.isEmpty() && !acceptedPartyId.equals(info.partyId())) {
 			if (!HoplitePartyRosterSync.shouldRetryAcceptedParty(acceptedLeader, acceptedPartyLookups, true)) {
 				HoplitePartyDiagnostics.decision("stopped accepted folder recovery after three backend lookups");
 				acceptedLeader = "";
+				acceptedPartyId = "";
 			} else {
 				acceptedPartyLookups++;
 				party.requestImmediateSync();
@@ -325,21 +363,22 @@ public final class HoplitePartyIntegration {
 				return;
 			}
 		}
-		if ((info.localOnly() || !info.present()) && !accepting && canonicalRoster.contains(self())) acceptInvitation();
+		if ((info.localOnly() || !info.present()) && !accepting && canonicalRoster.contains(self())) acceptInvitation(false);
 		if (accepting) return;
 		if ((info.localOnly() || !info.present())
-			&& com.wwaypoints.client.sharing.SharingAuthService.get().snapshot().paid()) {
+			&& HoplitePartyRosterSync.canCreateParty(canonicalLeader, canonicalRoster, self(),
+				com.wwaypoints.client.sharing.SharingAuthService.get().snapshot().paid())) {
 			// Authentication and stale backend membership can resolve after the initial
 			// roster observation. A confirmed leader must keep retrying while Hoplite
 			// still reports the party instead of permanently missing its folder shell.
 			if (WaypointsClient.waypointManager == null) return;
 			pending = true; long epoch = generation;
-			party.create(null, List.of(), STATE.leader(), result -> {
+			party.create(null, List.of(), canonicalLeader, result -> {
 				if (epoch != generation) return;
 				pending = false;
 				if (result.successful()) {
 					var activated = party.snapshot();
-					if (!activated.localOnly() && activated.owner().equalsIgnoreCase(STATE.leader())) {
+					if (!activated.localOnly() && activated.owner().equalsIgnoreCase(canonicalLeader)) {
 						creationFailures = 0;
 						nextAction = System.currentTimeMillis() + 1000;
 						link(activated.partyId());
@@ -361,8 +400,11 @@ public final class HoplitePartyIntegration {
 		if (!info.canCoordinate() || !party.onCurrentNetwork()) return;
 		// An unlinked legacy Party Folder is not silently adopted as an integration-owned folder.
 		if (!tracked) return;
-		var staleMember = HoplitePartyRosterSync.staleFolderMember(canonicalRoster, info.owner(), info.members(),
-			ROSTER_AUTHORITY.fresh(now));
+		if (!party.nativeRosterResolved()) return;
+		boolean unresolvedAliases = HoplitePartyRosterSync.hasUnresolvedAliases(memberRoster, info.owner(), info.members());
+		for (String member : info.members()) folderInviteAttempts.remove(member.toLowerCase(Locale.ROOT));
+		var staleMember = HoplitePartyRosterSync.staleFolderMember(memberRoster, info.owner(), info.members(),
+			ROSTER_AUTHORITY.fresh(now) && !unresolvedAliases, confirmedDepartedMembers);
 		if (staleMember.isPresent()) {
 			String name = staleMember.get();
 			pending = true; long epoch = generation;
@@ -374,25 +416,33 @@ public final class HoplitePartyIntegration {
 			});
 			return;
 		}
-		var missingMember = HoplitePartyRosterSync.missingFolderMember(canonicalRoster, self(), info.members(),
-			folderInvited, now, 300_000);
+		// An offline nicknamed peer may have no current alias evidence. A name mismatch
+		// alone must not replace an accepted account with a new invitation.
+		if (unresolvedAliases) return;
+		var missingMember = HoplitePartyRosterSync.missingFolderMember(memberRoster, info.owner(), info.members(),
+			folderInvited, now, FOLDER_INVITE_RETRY_MS);
 		if (missingMember.isPresent()) {
 			String name = missingMember.get();
 			int attempt = folderInviteAttempts.merge(name, 1, Integer::sum);
-			folderInvited.put(name, attempt >= 3 ? Long.MAX_VALUE : now);
+			folderInvited.put(name, now);
 			pending = true; long epoch = generation;
 			party.inviteFolderOnly(name, result -> {
 				if (epoch != generation) return;
 				pending = false;
-				nextAction = System.currentTimeMillis() + (result.successful() ? 1000 : 10_000);
+				long completedAt = System.currentTimeMillis();
+				long retryDelay = HoplitePartyRosterSync.invitationRetryDelay(attempt);
+				if (!result.successful()) folderInvited.put(name, completedAt - FOLDER_INVITE_RETRY_MS + retryDelay);
+				// Back off this member without blocking invitations for the rest of the roster.
+				nextAction = completedAt + 1000;
 				if (result.successful()) requestReconciliation();
 			});
 			return;
 		}
 	}
-	private static void acceptInvitation() {
+	private static void acceptInvitation(boolean replacingCloudParty) {
 		var sharing = WaypointSharingService.get();
 		String confirmedOwner = HoplitePartyRosterSync.confirmedInvitationOwner(STATE.leader(), STATE.acceptedInviter());
+		String ownerAccount = PartySyncService.get().displayUsername(confirmedOwner);
 		Set<String> localNames = selfAliases();
 		boolean localMemberConfirmed = STATE.members().stream().anyMatch(localNames::contains);
 		if (confirmedOwner.isEmpty()) {
@@ -411,8 +461,9 @@ public final class HoplitePartyIntegration {
 			return;
 		}
 		for (var invite : candidates) {
+			if (replacingCloudParty && !invite.sender().equalsIgnoreCase(ownerAccount)) continue;
 			if (!HoplitePartyRosterSync.invitationOwnerMatches(
-				invite.sender(), confirmedOwner, candidates.size(), localMemberConfirmed)) continue;
+				invite.sender(), ownerAccount, candidates.size(), localMemberConfirmed)) continue;
 			HoplitePartyDiagnostics.decision("accepting folder invitation from " + invite.sender());
 			accepting = true; long epoch = generation; String leader = invite.sender();
 			sharing.respondToInvitation(invite, true, result -> {
@@ -421,6 +472,7 @@ public final class HoplitePartyIntegration {
 				if (result.successful()) {
 					HoplitePartyDiagnostics.decision("folder invitation accepted from " + leader);
 					acceptedLeader = leader;
+					acceptedPartyId = invite.id();
 					acceptedPartyLookups = 1;
 					hiddenPartyInvitations = hiddenPartyInvitations.stream().filter(value -> !value.id().equals(invite.id())).toList();
 					requestReconciliation();
@@ -432,7 +484,7 @@ public final class HoplitePartyIntegration {
 	public static List<WaypointSharingService.Invitation> hideManagedInvitations(List<WaypointSharingService.Invitation> invitations) {
 		if (!enabled()) {
 			hiddenPartyInvitations = List.of();
-			return invitations;
+			return visibleInvitations(invitations, false);
 		}
 		hiddenPartyInvitations = invitations.stream()
 			.filter(invite -> invite.incoming() && invite.type() == WaypointSharingService.InvitationType.PARTY)
@@ -446,7 +498,12 @@ public final class HoplitePartyIntegration {
 			&& !HoplitePartyRosterSync.confirmedInvitationOwner(STATE.leader(), STATE.acceptedInviter()).isEmpty();
 		if (!readyToAccept && hiddenPartyInvitations.stream()
 			.anyMatch(invite -> !verifiedPartyInvitations.contains(invite.id()))) requestPartyCheck(0);
-		return invitations.stream().filter(invite -> !hiddenPartyInvitations.contains(invite)).toList();
+		return visibleInvitations(invitations, true);
+	}
+	static List<WaypointSharingService.Invitation> visibleInvitations(
+		List<WaypointSharingService.Invitation> invitations, boolean managed) {
+		return managed ? invitations.stream().filter(invite -> invite.type() != WaypointSharingService.InvitationType.PARTY)
+			.toList() : invitations;
 	}
 	public static boolean managesLinkedParty() {
 		var info = PartySyncService.get().snapshot();
@@ -456,6 +513,7 @@ public final class HoplitePartyIntegration {
 		if (!managesLinkedParty()) return false;
 		return STATE.canInvite(selfAliases());
 	}
+
 	static boolean canManageInvites(String leader, Set<String> localAliases) {
 		return leader != null && !leader.isBlank() && localAliases != null && localAliases.contains(leader);
 	}
@@ -569,35 +627,31 @@ public final class HoplitePartyIntegration {
 		Minecraft.getInstance().getConnection().sendCommand("party disband");
 		return true;
 	}
-	private static void confirmLinkedLeave() {
-		LeaveRequest request = leaveRequest;
-		if (request == null || request.confirmed) return;
-		request.confirmed = true;
-		request.deadline = System.currentTimeMillis() + 30_000;
-		var party = PartySyncService.get();
-		Consumer<WaypointSharingService.Result<String>> completed = result -> {
-			if (leaveRequest != request) return;
-			leaveRequest = null;
-			if (result.successful()) link("");
-			request.callback.accept(result);
-		};
-		if (backendPartyCallsAvailable(party.snapshot())) party.leaveFolderOnly(completed);
-		else party.clearAfterNativePartyEnded("You left the party.", completed);
-	}
-	private static void confirmLinkedDisband() {
-		DisbandRequest request = disbandRequest;
-		if (request == null || request.confirmed) return;
-		request.confirmed = true;
-		request.deadline = System.currentTimeMillis() + 30_000;
-		var party = PartySyncService.get();
-		Consumer<WaypointSharingService.Result<String>> completed = result -> {
-			if (disbandRequest != request) return;
-			disbandRequest = null;
-			if (result.successful()) link("");
-			request.callback.accept(result);
-		};
-		if (backendPartyCallsAvailable(party.snapshot())) party.disbandFolderOnly(completed);
-		else party.clearAfterNativePartyEnded("Party disbanded.", completed);
+	private static void confirmNativeDeparture(boolean disband) {
+		awaitingFolderRoster = false;
+		if (nativeDepartureConfirmed) return;
+		nativeDepartureConfirmed = true;
+		LeaveRequest leaving = leaveRequest;
+		DisbandRequest disbanding = disbandRequest;
+		leaveRequest = null; disbandRequest = null;
+		// A confirmed native departure ends this lifecycle, including queued invites
+		// and callbacks which must never attach an old folder to the next party.
+		generation++;
+		pending = false; accepting = false; acceptedLeader = ""; acceptedPartyId = ""; acceptedPartyLookups = 0;
+		linkedPartyConfirmed = false; confirmedPromotedLeader = "";
+		creationFailures = 0; nextAction = 0; partyCheckQueued = false;
+		hopliteInvited.clear(); folderInvited.clear(); folderInviteAttempts.clear();
+		confirmedDepartedMembers.clear();
+		hiddenPartyInvitations = List.of(); verifiedPartyInvitations.clear();
+		HopliteChatListScan.cancelParty();
+		HopliteMenuScan.cancelPartyScan();
+		failRemovals("The Hoplite party ended.");
+		failLinkedTransfer("The Hoplite party ended.");
+		if (!linkedPartyId().isBlank()) link("");
+		PartySyncService.get().confirmNativePartyEnded(disband, result -> {
+			if (leaving != null) leaving.callback.accept(result);
+			if (disbanding != null) disbanding.callback.accept(result);
+		});
 	}
 	private static void confirmLinkedTransfer(String promotedLeader) {
 		if (transferInFlight || promotedLeader == null || promotedLeader.isBlank()) return;
@@ -623,7 +677,10 @@ public final class HoplitePartyIntegration {
 		}
 		transferInFlight = true;
 		TransferRequest matched = request;
-		PartySyncService.get().transferFolderOwnership(promotedLeader, result -> {
+		long epoch = generation;
+		PartySyncService.get().transferFolderOwnership(PartySyncService.get().displayUsername(
+			LocalPlayerIdentity.canonicalSelf(STATE.displayName(promotedLeader))), result -> {
+			if (epoch != generation) return;
 			transferInFlight = false;
 			nextAction = System.currentTimeMillis() + (result.successful() ? 1_000 : 10_000);
 			if (result.successful()) confirmedPromotedLeader = "";
@@ -655,6 +712,23 @@ public final class HoplitePartyIntegration {
 		if (cfg == null || cfg.hopliteLinkedPartyIds == null) return "";
 		return cfg.hopliteLinkedPartyIds.getOrDefault(self(), "");
 	}
+	/** Cloud disappearance prompts native verification; it is not itself a native departure. */
+	public static void folderUnavailable(String partyId, String owner) {
+		if (!enabled() || partyId == null || partyId.isBlank() || awaitingFolderRoster) return;
+		var party = PartySyncService.get();
+		var info = party.snapshot();
+		if (info.present() && !info.localOnly() && !partyId.equals(info.partyId())) return;
+		if (!partyId.equals(linkedPartyId()) && !partyId.equals(info.partyId())) return;
+		if (!STATE.leader().isBlank() && !LocalPlayerIdentity.canonicalSelf(STATE.leader()).equalsIgnoreCase(owner)) return;
+		awaitingFolderRoster = true;
+		ROSTER_AUTHORITY.invalidate();
+		party.clearLocalShell();
+		HopliteChatListScan.cancelParty();
+		partyScanFailures = 0;
+		requestPartyCheck(0);
+		HoplitePartyDiagnostics.decision("Party Folder ended; verifying current Hoplite roster before restoring a folder");
+	}
+
 	private static void requestReconciliation() {
 		PartySyncService.get().requestImmediateSync();
 	}
@@ -693,7 +767,6 @@ public final class HoplitePartyIntegration {
 	private static final class LeaveRequest {
 		private long deadline;
 		private final Consumer<WaypointSharingService.Result<String>> callback;
-		private boolean confirmed;
 		private LeaveRequest(long deadline, Consumer<WaypointSharingService.Result<String>> callback) {
 			this.deadline = deadline;
 			this.callback = callback;
@@ -702,7 +775,6 @@ public final class HoplitePartyIntegration {
 	private static final class DisbandRequest {
 		private long deadline;
 		private final Consumer<WaypointSharingService.Result<String>> callback;
-		private boolean confirmed;
 		private DisbandRequest(long deadline, Consumer<WaypointSharingService.Result<String>> callback) {
 			this.deadline = deadline;
 			this.callback = callback;

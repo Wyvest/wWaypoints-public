@@ -12,15 +12,19 @@ import java.util.regex.Pattern;
 
 /** Confirmed Hoplite system messages and complete party rosters, never ordinary player chat. */
 public final class HoplitePartyState {
+	private static final long OFFLINE_GRACE_MS = 5 * 60_000L;
 	private static final String NAME = "([A-Za-z0-9_]{1,16})";
 	private static final Pattern JOIN = Pattern.compile("^" + NAME + " has joined the party!$");
 	private static final Pattern INVITED = Pattern.compile("^(?:You invited " + NAME
 		+ " to the party!|" + NAME + " has been invited to your party!)$");
 	private static final Pattern REMOVE = Pattern.compile("^" + NAME
-		+ " (?:was kicked from|has left) the party!$");
+		+ " (?:(?:was kicked from|has left) the party!"
+		// Hoplite sends the timeout reason separately; the first line already confirms the removal.
+		+ "|has been kicked from the party(?:!| for(?: being offline for too long!)?))$");
 	private static final Pattern ACCEPT = Pattern.compile("^You accepted " + NAME + "'s party invite!$");
 	private static final Pattern PROMOTE = Pattern.compile("^" + NAME
-		+ " has been promoted to the party leader!$");
+		// Hoplite may send "leader!" as a separate system message for long names.
+		+ " has been promoted to the party(?: leader!)?$");
 	private static final Pattern DISBAND = Pattern.compile("^" + NAME + " has disbanded the party!$");
 	private static final Pattern DISCONNECT = Pattern.compile("^" + NAME + " has disconnected from the network!.*$");
 	private static final Pattern RECONNECT = Pattern.compile("^" + NAME + " has (?:reconnected|rejoined) (?:to )?(?:the )?network!.*$");
@@ -70,7 +74,7 @@ public final class HoplitePartyState {
 		}
 		Matcher presence = DISCONNECT.matcher(message);
 		if (presence.matches()) {
-			markOffline(presence.group(1), now, true);
+			markOffline(presence.group(1), now);
 			return;
 		}
 		presence = RECONNECT.matcher(message);
@@ -145,7 +149,8 @@ public final class HoplitePartyState {
 			members.add(name);
 			memberNames.put(name, username(member.username()));
 			if (Boolean.TRUE.equals(member.online())) markOnline(member.username());
-			else if (Boolean.FALSE.equals(member.online())) markOffline(member.username(), System.currentTimeMillis(), false);
+			// Hoplite's Offline marker can be a privacy setting. Only a disconnect notice
+			// establishes the five-minute removal deadline; a roster cannot invent one.
 			if (member.leader()) {
 				leader = name;
 				leaders++;
@@ -161,6 +166,11 @@ public final class HoplitePartyState {
 	}
 
 	public String leader() { return leader; }
+	/** Identity keys are lowercase; names sent to the backend or shown to players retain server casing. */
+	public String displayName(String name) {
+		String display = username(name);
+		return memberNames.getOrDefault(key(display), display);
+	}
 	public String acceptedInviter() { return acceptedInviter; }
 	public Set<String> members() { return Collections.unmodifiableSet(new LinkedHashSet<>(members)); }
 	public List<String> memberNames() { return List.copyOf(memberNames.values()); }
@@ -168,6 +178,13 @@ public final class HoplitePartyState {
 	public boolean allInviteEnabled() { return allInviteEnabled; }
 	public long offlineUntil(String username) { return offlineUntil.getOrDefault(key(username), 0L); }
 	public boolean disconnectConfirmed(String username) { return confirmedDisconnected.contains(key(username)); }
+
+	/** A heartbeat after the disconnect repairs missed reconnect chat, without changing the roster. */
+	public void observeConnected(String username, long observedAt) {
+		String name = key(username);
+		Long deadline = offlineUntil.get(name);
+		if (deadline != null && observedAt > 0L && observedAt > deadline - OFFLINE_GRACE_MS) markOnline(name);
+	}
 	long offlineRevision() { return offlineRevision; }
 
 	public boolean canInvite(Set<String> localAliases) {
@@ -220,6 +237,10 @@ public final class HoplitePartyState {
 		String message = normalize(raw);
 		return message.equals("You have left the party!") || message.equals("You are not in a party!")
 			|| DISBAND.matcher(message).matches();
+	}
+
+	static boolean confirmsDisband(String raw) {
+		return DISBAND.matcher(normalize(raw)).matches();
 	}
 
 	static boolean confirmsLeaderPromotion(String raw) {
@@ -275,19 +296,14 @@ public final class HoplitePartyState {
 		memberNames.put(name, display);
 	}
 
-	private void markOffline(String rawName, long now, boolean confirmed) {
+	private void markOffline(String rawName, long now) {
 		String name = key(username(rawName));
 		if (name.isEmpty()) return;
 		rememberMember(rawName);
-		boolean changed = confirmed && confirmedDisconnected.add(name);
-		long deadline = now + 5 * 60_000L;
-		if (confirmed) {
-			Long previous = offlineUntil.put(name, deadline);
-			changed |= previous == null || previous != deadline;
-		} else if (!offlineUntil.containsKey(name)) {
-			offlineUntil.put(name, deadline);
-			changed = true;
-		}
+		boolean changed = confirmedDisconnected.add(name);
+		long deadline = now + OFFLINE_GRACE_MS;
+		Long previous = offlineUntil.put(name, deadline);
+		changed |= previous == null || previous != deadline;
 		if (changed) offlineRevision++;
 	}
 

@@ -11,6 +11,91 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HoplitePartyRosterSyncTest {
+	@Test void offlineNicknameWithoutPresenceCannotProveAcceptedAccountDeparted() {
+		Set<String> roster = Set.of("host", "servernick");
+		boolean unresolved = HoplitePartyRosterSync.hasUnresolvedAliases(roster, "Host", List.of("Guest"));
+		assertTrue(unresolved);
+		assertTrue(HoplitePartyRosterSync.staleFolderMember(roster, "Host", List.of("Guest"), !unresolved).isEmpty());
+		assertEquals("Guest", HoplitePartyRosterSync.staleFolderMember(roster, "Host", List.of("Guest"),
+			!unresolved, Set.of("guest")).orElseThrow());
+		assertFalse(HoplitePartyRosterSync.hasUnresolvedAliases(Set.of("host"), "Host", List.of("Guest")));
+		assertFalse(HoplitePartyRosterSync.hasUnresolvedAliases(Set.of("host", "guest", "vanilla"), "Host", List.of("Guest")));
+	}
+
+	@Test void acceptedRemoteNicknamesDoNotTriggerRemovalOrReinvitation() {
+		var roster = HoplitePartyRosterSync.reconcileAcceptedAliases(Set.of("host", "servernick"), "Host",
+			List.of("Guest"), name -> name.equals("servernick") ? "Guest" : name);
+		assertEquals(Set.of("host", "guest"), roster);
+		assertTrue(HoplitePartyRosterSync.staleFolderMember(roster, "Host", List.of("Guest"), true).isEmpty());
+		assertTrue(HoplitePartyRosterSync.missingFolderMember(roster, "Host", List.of("Guest"), Map.of(), 100_000, 1_000).isEmpty());
+	}
+
+	@Test void aliasHintsCannotAddUnacceptedAccountsAndDoNotRewriteNativeRoster() {
+		Set<String> nativeRoster = Set.of("host", "servernick");
+		var roster = HoplitePartyRosterSync.reconcileAcceptedAliases(nativeRoster, "Host", List.of(),
+			name -> name.equals("servernick") ? "Unaccepted" : name);
+		assertEquals(nativeRoster, roster);
+		assertEquals(Set.of("host", "servernick"), nativeRoster);
+	}
+
+	@Test void ownNicknameCreatesCanonicalShellAndCanActivatePaidParty() {
+		Set<String> aliases = Set.of("account", "servernick");
+		String leader = com.wwaypoints.client.util.LocalPlayerIdentity.canonicalSelf("ServerNick", "Account", aliases);
+		var roster = HoplitePartyRosterSync.canonicalRoster(Set.of("servernick", "guest"), aliases, "Account");
+		assertEquals(Set.of("account", "guest"), roster);
+		assertTrue(HoplitePartyRosterSync.canCreateParty(leader, roster, "Account", true));
+		assertFalse(HoplitePartyRosterSync.confirmedTransferAway(leader, "Account", "Account"));
+		assertFalse(HoplitePartyRosterSync.shouldClaimCoordinatedParty(leader, aliases, "Account", List.of("Guest"), roster, true, true));
+		assertEquals("Account", leader);
+	}
+	@Test
+	void paidAccountCannotCreatePartyWithoutConfirmedLocalMembershipAndLeader() {
+		assertFalse(HoplitePartyRosterSync.canCreateParty("", Set.of(), "wSmoothie", true));
+		assertFalse(HoplitePartyRosterSync.canCreateParty("MemberOne", Set.of("memberone"), "wSmoothie", true));
+		assertFalse(HoplitePartyRosterSync.canCreateParty("Unknown", Set.of("wsmoothie"), "wSmoothie", true));
+		assertFalse(HoplitePartyRosterSync.canCreateParty("wSmoothie", Set.of("wsmoothie"), "wSmoothie", false));
+		assertTrue(HoplitePartyRosterSync.canCreateParty("MemberOne", Set.of("memberone", "wsmoothie"), "wSmoothie", true));
+	}
+
+	@Test
+	void confirmedChatDepartureRemovesOnlyThatMemberWithoutAnAuthoritativeFullRoster() {
+		assertEquals("wSmoothie", HoplitePartyRosterSync.staleFolderMember(Set.of("memberone"), "MemberOne",
+			List.of("UnknownMember", "wSmoothie"), false, Set.of("wsmoothie")).orElseThrow());
+		assertTrue(HoplitePartyRosterSync.staleFolderMember(Set.of("memberone", "wsmoothie"), "MemberOne",
+			List.of("wSmoothie"), false, Set.of("wsmoothie")).isEmpty());
+	}
+
+	@Test
+	void restoredPartyAdoptionMatchesAuthenticatedUsernameCase() {
+		assertTrue(HoplitePartyRosterSync.containsFolderMembers(Set.of("wsmoothie", "memberone"), List.of("MemberOne")));
+		assertFalse(HoplitePartyRosterSync.containsFolderMembers(Set.of("wsmoothie", "memberone"), List.of("OtherUser")));
+	}
+
+	@Test
+	void stalePartyLinkRequiresAFreshRosterBeforeAdoption() {
+		assertTrue(HoplitePartyRosterSync.canAdoptParty("", "new", false));
+		assertFalse(HoplitePartyRosterSync.canAdoptParty("old", "new", false));
+		assertTrue(HoplitePartyRosterSync.canAdoptParty("old", "new", true));
+		assertFalse(HoplitePartyRosterSync.canAdoptParty("new", "new", true));
+	}
+
+	@Test
+	void failedInvitationsRetryWithCappedBackoffInsteadOfPermanentSuppression() {
+		assertEquals(10_000L, HoplitePartyRosterSync.invitationRetryDelay(1));
+		assertEquals(20_000L, HoplitePartyRosterSync.invitationRetryDelay(2));
+		assertEquals(40_000L, HoplitePartyRosterSync.invitationRetryDelay(3));
+		assertEquals(60_000L, HoplitePartyRosterSync.invitationRetryDelay(100));
+		long completedAt = 1_000_000L;
+		long retryDelay = HoplitePartyRosterSync.invitationRetryDelay(3);
+		Map<String, Long> failedInvite = Map.of("memberone", completedAt - 300_000L + retryDelay);
+		assertTrue(HoplitePartyRosterSync.missingFolderMember(Set.of("memberone"), "wsmoothie",
+			List.of(), failedInvite, completedAt + retryDelay - 1, 300_000L).isEmpty());
+		assertEquals("othermember", HoplitePartyRosterSync.missingFolderMember(
+			new LinkedHashSet<>(List.of("memberone", "othermember")), "wsmoothie",
+			List.of(), failedInvite, completedAt + 1000, 300_000L).orElseThrow());
+		assertEquals("memberone", HoplitePartyRosterSync.missingFolderMember(Set.of("memberone"), "wsmoothie",
+			List.of(), failedInvite, completedAt + retryDelay, 300_000L).orElseThrow());
+	}
 	@Test
 	void repairsFolderLeadershipFromARecentAuthoritativeRoster() {
 		assertTrue(HoplitePartyRosterSync.shouldRepairFolderLeadership("NewLeader", Set.of("oldleader"),
@@ -46,7 +131,7 @@ class HoplitePartyRosterSyncTest {
 	@Test
 	void nickedHostAliasCannotLookLikeAConfirmedTransferOrNewMember() {
 		Set<String> roster = HoplitePartyRosterSync.canonicalRoster(
-			Set.of("nickone", "memberone"), "nickone", "wSmoothie", true, false,
+			Set.of("nickone", "memberone"),
 			Set.of("wsmoothie", "nickone"), "wSmoothie");
 
 		assertEquals(Set.of("wsmoothie", "memberone"), roster);
@@ -58,7 +143,7 @@ class HoplitePartyRosterSyncTest {
 	@Test
 	void nickedLocalProfileStillEstablishesLeadershipBeforeFolderExists() {
 		Set<String> roster = HoplitePartyRosterSync.canonicalRoster(
-			Set.of("nickone", "memberone"), "nickone", "", false, false,
+			Set.of("nickone", "memberone"),
 			Set.of("wsmoothie", "nickone"), "wSmoothie");
 
 		assertEquals(Set.of("wsmoothie", "memberone"), roster);
@@ -98,5 +183,24 @@ class HoplitePartyRosterSyncTest {
 	void acceptedInviterBridgesUntilMenuConfirmsLeader() {
 		assertEquals("wSmoothie", HoplitePartyRosterSync.confirmedInvitationOwner("", "wSmoothie"));
 		assertEquals("Owner", HoplitePartyRosterSync.confirmedInvitationOwner("Owner", "Inviter"));
+	}
+
+	@Test void remoteLeaderSurvivesRosterCanonicalizationAfterAnUnobservedPromotion() {
+		Set<String> nativeRoster = Set.of("memberone", "nickthree");
+		Set<String> canonical = HoplitePartyRosterSync.canonicalRoster(nativeRoster, Set.of("memberone"), "MemberOne");
+		assertEquals(nativeRoster, canonical);
+		Set<String> accepted = HoplitePartyRosterSync.reconcileAcceptedAliases(canonical, "MemberOne", List.of("wSmoothie"),
+			name -> name.equals("nickthree") ? "wSmoothie" : name);
+		assertEquals(Set.of("memberone", "wsmoothie"), accepted);
+		assertTrue(HoplitePartyRosterSync.staleFolderMember(accepted, "MemberOne", List.of("wSmoothie"), true).isEmpty());
+	}
+
+	@Test void pausedCloudPartyCanRecoverOnlyAfterNativeLeadershipChangedAndWasVerified() {
+		assertTrue(HoplitePartyRosterSync.canRecoverPausedParty(false, true, "access_paused", true, "wSmoothie", "MemberOne"));
+		assertFalse(HoplitePartyRosterSync.canRecoverPausedParty(false, true, "active", true, "wSmoothie", "MemberOne"));
+		assertFalse(HoplitePartyRosterSync.canRecoverPausedParty(false, true, "access_paused", false, "wSmoothie", "MemberOne"));
+		assertFalse(HoplitePartyRosterSync.canRecoverPausedParty(false, true, "access_paused", true, "", "MemberOne"));
+		assertFalse(HoplitePartyRosterSync.canRecoverPausedParty(false, true, "access_paused", true, "MEMBERONE", "MemberOne"));
+		assertFalse(HoplitePartyRosterSync.canRecoverPausedParty(true, true, "access_paused", true, "wSmoothie", "MemberOne"));
 	}
 }

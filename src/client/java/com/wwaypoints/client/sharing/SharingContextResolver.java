@@ -75,34 +75,8 @@ final class SharingContextResolver {
 			}
 		} catch (Throwable ignored) {
 		}
-		try {
-			String self = client.getUser() != null ? client.getUser().getName() : null;
-			if (validUsername(self)) names.add(self);
-		} catch (Throwable ignored) {
-		}
-		try {
-			if (client.player != null) {
-				//? if >=1.21.9 {
-				String visibleSelf = client.player.getGameProfile().name();
-				//?} else
-				//String visibleSelf = client.player.getGameProfile().getName();
-				addSelfAlias(names, visibleSelf);
-				addSelfAlias(names, client.player.getName().getString());
-				if (client.getConnection() != null) {
-					var selfInfo = client.getConnection().getPlayerInfo(client.player.getUUID());
-					if (selfInfo != null) {
-						//? if >=1.21.9 {
-						addSelfAlias(names, selfInfo.getProfile().name());
-						//?} else
-						//addSelfAlias(names, selfInfo.getProfile().name());
-						if (selfInfo.getTabListDisplayName() != null) {
-							addSelfAlias(names, selfInfo.getTabListDisplayName().getString());
-						}
-					}
-				}
-			}
-		} catch (Throwable ignored) {
-		}
+		if (client.getUser() != null && validUsername(client.getUser().getName())) names.add(client.getUser().getName());
+		com.wwaypoints.client.util.LocalPlayerIdentity.names(client).forEach(name -> addSelfAlias(names, name));
 		List<String> result = new ArrayList<>(names);
 		result.sort(Comparator.comparing(value -> value.toLowerCase(Locale.ROOT)));
 		return result.size() <= 256 ? result : List.copyOf(result.subList(0, 256));

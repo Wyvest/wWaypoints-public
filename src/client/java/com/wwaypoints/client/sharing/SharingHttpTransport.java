@@ -36,6 +36,7 @@ final class SharingHttpTransport {
 	static HttpClient httpClient() { return CLIENT; }
 
 	CompletableFuture<Response> request(String token, String path, String method, String json) {
+		long requestStartedAt = System.currentTimeMillis();
 		final Cached previous;
 		final long requestGeneration;
 		synchronized (this) {
@@ -68,7 +69,7 @@ final class SharingHttpTransport {
 						synchronized (this) {
 							if (requestGeneration != generation || previous == null) throw new IOException("Sharing cache changed during request");
 						}
-						return new Response(200, previous.body());
+						return responseMetadata(200, previous.body(), response, requestStartedAt);
 					}
 					String encoding = response.headers().firstValue("Content-Encoding").orElse("");
 					String decoded = decode(body, encoding, MAX_RESPONSE_BYTES);
@@ -76,7 +77,7 @@ final class SharingHttpTransport {
 					if ("GET".equals(method) && response.statusCode() == 200) {
 						remember(path, etag, decoded, requestGeneration);
 					}
-					return new Response(response.statusCode(), decoded);
+					return responseMetadata(response.statusCode(), decoded, response, requestStartedAt);
 				} catch (IOException error) {
 					throw new CompletionException(error);
 				}
@@ -129,7 +130,12 @@ final class SharingHttpTransport {
 		}
 	}
 
-	record Response(int statusCode, String body) { }
+	private static Response responseMetadata(int status, String body, HttpResponse<?> response, long startedAt) {
+		return new Response(status, body, PartyPresenceObservations.decode(
+			response.headers().firstValue("X-WWaypoints-Presence-Age").orElse(""), startedAt));
+	}
+
+	record Response(int statusCode, String body, Map<String, Long> presenceObservedAt) { }
 	record Encoded(byte[] bytes, boolean compressed) { }
 	private record Cached(String etag, String body, int bytes) { }
 

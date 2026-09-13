@@ -40,9 +40,9 @@ class HoplitePartyStateTest {
 		assertTrue(HoplitePartyState.requiresRosterVerification("/p leave"));
 		assertTrue(HoplitePartyState.requiresRosterVerification("party kick MemberOne"));
 		assertTrue(HoplitePartyState.requiresRosterVerification("party promote MemberOne"));
-		assertFalse(HoplitePartyState.requiresRosterVerification("party list 1"));
+		assertFalse(HoplitePartyState.requiresRosterVerification("pl 1"));
 		assertFalse(HoplitePartyState.requiresRosterVerification("party invite MemberOne"));
-		assertFalse(HoplitePartyState.requiresRosterVerification("friend list 1"));
+		assertFalse(HoplitePartyState.requiresRosterVerification("fl 1"));
 	}
 
 	@Test
@@ -52,6 +52,23 @@ class HoplitePartyStateTest {
 		assertFalse(HoplitePartyState.confirmsLeaderPromotion("You are now nicked. Hover over this message for details."));
 		assertEquals("", HoplitePartyState.promotedLeader("You are now nicked. Hover over this message for details."));
 	}
+	@Test
+	void splitPromotionImmediatelyUpdatesLeadershipOnBothClients() {
+		String firstLine = "\uE214 \uE227 nickthree has been promoted to the party";
+		assertEquals("nickthree", HoplitePartyState.promotedLeader(firstLine));
+		for (String self : List.of("MemberOne", "wSmoothie")) {
+			var state = new HoplitePartyState();
+			state.acceptPartyRoster(List.of(new HoplitePartyState.Member("MemberOne", true),
+				new HoplitePartyState.Member("nickthree", false)));
+			state.acceptSystemMessage(firstLine, self);
+			assertEquals("nickthree", state.leader());
+			state.acceptSystemMessage("leader!", self);
+			assertEquals("nickthree", state.leader());
+		}
+		assertEquals("", HoplitePartyState.promotedLeader("leader!"));
+		assertEquals("", HoplitePartyState.promotedLeader("Player: nickthree has been promoted to the party"));
+	}
+
 	@Test
 	void authoritativeRosterAndMembershipEvents() {
 		var state = hosted();
@@ -78,6 +95,51 @@ class HoplitePartyStateTest {
 			"wSmoothie has been invited to your party!"));
 		assertEquals("wsmoothie", HoplitePartyState.invitedPlayer(
 			"You invited wSmoothie to the party!"));
+	}
+
+	@Test
+	void splitTimeoutKickImmediatelyRemovesMemberAndItsPresence() {
+		var state = hosted();
+		state.acceptSystemMessage("MemberOne has joined the party!", "wSmoothie");
+		state.acceptSystemMessage("MemberOne has disconnected from the network!", "wSmoothie", 1_000L);
+		String firstLine = "\ue216 MemberOne has been kicked from the party for";
+		assertEquals("memberone", HoplitePartyState.removedMember(firstLine));
+		state.acceptSystemMessage(firstLine, "wSmoothie", 301_000L);
+		assertEquals(Set.of("wsmoothie"), state.members());
+		assertEquals(0L, state.offlineUntil("MemberOne"));
+		assertFalse(state.disconnectConfirmed("MemberOne"));
+		state.acceptSystemMessage("being offline for too long!", "wSmoothie", 301_001L);
+		state.observeConnected("MemberOne", 302_000L);
+		assertEquals(Set.of("wsmoothie"), state.members());
+		assertEquals("wsmoothie", state.leader());
+	}
+
+	@Test
+	void timeoutKickOfLocalServerIdentityClearsTheWholeRoster() {
+		for (String message : List.of("ServerNick has been kicked from the party for",
+			"ServerNick has been kicked from the party for\nbeing offline for too long!",
+			"ServerNick has been kicked from the party!")) {
+			var state = hosted();
+			state.acceptSystemMessage("ServerNick has joined the party!", "Account");
+			assertEquals("servernick", HoplitePartyState.removedMember(message));
+			state.acceptSystemMessage(message, "ServerNick");
+			assertTrue(state.known());
+			assertTrue(state.members().isEmpty());
+		}
+	}
+
+	@Test
+	void timeoutReasonAndPlayerChatCannotRemoveMembers() {
+		var state = hosted();
+		state.acceptSystemMessage("MemberOne has joined the party!", "wSmoothie");
+		for (String message : List.of("being offline for too long!",
+			"[Player] MemberOne has been kicked from the party for",
+			"MemberOne: has been kicked from the party for",
+			"MemberOne has been kicked from the party for unknown reason")) {
+			assertEquals("", HoplitePartyState.removedMember(message));
+			state.acceptSystemMessage(message, "wSmoothie");
+		}
+		assertEquals(Set.of("wsmoothie", "memberone"), state.members());
 	}
 
 	@Test
@@ -277,11 +339,60 @@ class HoplitePartyStateTest {
 	}
 
 	@Test
-	void offlinePartyListEntryStartsDeadlineWhileOnlineEntryClearsIt() {
+	void freshHeartbeatRepairsMissedReconnectForLeaderAndMemberWithoutChangingMembership() {
+		for (String name : List.of("MemberOne", "wSmoothie")) {
+			var state = hosted();
+			state.acceptPartyRoster(List.of(new HoplitePartyState.Member("wSmoothie", true),
+				new HoplitePartyState.Member("MemberOne", false)));
+			var beforeMembers = state.members();
+			String beforeLeader = state.leader();
+			state.acceptSystemMessage(name + " has disconnected from the network!", "MemberOne", 1_000L);
+			long revision = state.offlineRevision();
+			state.observeConnected(name.toUpperCase(java.util.Locale.ROOT), 1_001L);
+			assertEquals(0L, state.offlineUntil(name));
+			assertFalse(state.disconnectConfirmed(name));
+			assertEquals(revision + 1, state.offlineRevision());
+			assertEquals(beforeMembers, state.members());
+			assertEquals(beforeLeader, state.leader());
+		}
+	}
+
+	@Test
+	void oldHeartbeatCannotUndoDisconnectOrLaterDisconnect() {
+		var state = hosted();
+		state.acceptSystemMessage("wSmoothie has disconnected from the network!", "MemberOne", 1_000L);
+		for (long old : new long[]{0L, 999L, 1_000L}) state.observeConnected("wSmoothie", old);
+		assertEquals(301_000L, state.offlineUntil("wSmoothie"));
+		state.observeConnected("wSmoothie", 2_000L);
+		state.acceptSystemMessage("wSmoothie has disconnected from the network!", "MemberOne", 3_000L);
+		state.observeConnected("wSmoothie", 2_000L);
+		assertEquals(303_000L, state.offlineUntil("wSmoothie"));
+		assertTrue(state.disconnectConfirmed("wSmoothie"));
+	}
+
+	@Test
+	void heartbeatCannotRestoreDepartedMemberOrDisbandedParty() {
+		var state = hosted();
+		state.acceptSystemMessage("wSmoothie has disconnected from the network!", "MemberOne", 1_000L);
+		state.acceptSystemMessage("wSmoothie has left the party!", "MemberOne", 2_000L);
+		state.observeConnected("wSmoothie", 3_000L);
+		assertFalse(state.members().contains("wsmoothie"));
+		state.reset();
+		state.observeConnected("MemberOne", 4_000L);
+		assertTrue(state.members().isEmpty());
+		assertFalse(state.known());
+	}
+
+	@Test
+	void privacyOfflineRosterCannotInventOrRenewDisconnectDeadline() {
 		var state = hosted();
 		state.acceptPartyRoster(List.of(new HoplitePartyState.Member("wSmoothie", true, false)));
-		assertTrue(state.offlineUntil("wSmoothie") > System.currentTimeMillis());
+		assertEquals(0L, state.offlineUntil("wSmoothie"));
 		assertFalse(state.disconnectConfirmed("wSmoothie"));
+		state.acceptSystemMessage("wSmoothie has disconnected from the network!", "MemberOne", 1_000L);
+		state.acceptPartyRoster(List.of(new HoplitePartyState.Member("wSmoothie", true, false)));
+		assertEquals(301_000L, state.offlineUntil("wSmoothie"));
+		assertTrue(state.disconnectConfirmed("wSmoothie"));
 		state.acceptPartyRoster(List.of(new HoplitePartyState.Member("wSmoothie", true, true)));
 		assertEquals(0L, state.offlineUntil("wSmoothie"));
 	}
@@ -292,6 +403,18 @@ class HoplitePartyStateTest {
 		assertEquals("MemberOne", HoplitePartyState.username("[VIP] MemberOne"));
 		assertEquals("", HoplitePartyState.username("Party Settings"));
 		assertEquals("a b", HoplitePartyState.normalize(" \u00a7ca\ue311\t  b "));
+	}
+
+	@Test
+	void displayNamesPreserveCasingWhileMembershipKeysRemainCaseInsensitive() {
+		var state = hosted();
+		state.acceptSystemMessage("MemberOne has been promoted to the party leader!", "wSmoothie");
+		assertEquals("memberone", state.leader());
+		assertEquals("MemberOne", state.displayName(state.leader()));
+		assertEquals("wSmoothie", state.displayName("WSMOOTHIE"));
+		assertEquals("UnknownPlayer", state.displayName("UnknownPlayer"));
+		state.reset();
+		assertEquals("memberone", state.displayName("memberone"));
 	}
 
 	private static HoplitePartyState hosted() {

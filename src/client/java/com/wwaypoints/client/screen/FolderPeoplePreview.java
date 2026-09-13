@@ -25,7 +25,8 @@ final class FolderPeoplePreview {
 				party.ownerConnected(), party.ownerPaid(), ownerOfflineUntil));
 			for (var person : PartyPeopleRoster.people(party,
 				com.wwaypoints.client.hoplite.HoplitePartyIntegration.partyMembers(),
-				sharing.invitations(), now))
+				sharing.invitations(), now).stream()
+				.filter(person -> !com.wwaypoints.client.hoplite.HoplitePartyIntegration.partyMemberDeparted(person.username())).toList())
 				rows.add(new Row(person.username(), person.pending() ? "Invited" : "Member", false,
 					person.pending(), person.invitation(), person.wwaypointsUser(), person.connected(), person.paid(),
 					PartyMemberPresence.visibleOfflineUntil(person.username(), person.connected())));

@@ -48,4 +48,14 @@ class PartyNotificationServiceTest {
 		service.accept(events, shown::add, ignored -> { });
 		assertEquals(List.of("Host", "Host"), shown);
 	}
+	@Test
+	void disbandNotificationRequestsRosterVerificationOnceWithExactPartyIdentity() {
+		var service = new PartyNotificationService();
+		var event = new SharingApiClient.PartyNotification("event", "departed-party", "Host", "host_disbanded");
+		List<SharingApiClient.PartyNotification> observed = new ArrayList<>();
+		service.accept(List.of(event), ignored -> { }, ignored -> { }, observed::add);
+		service.accept(List.of(event), ignored -> { }, ignored -> { }, observed::add);
+		assertEquals(List.of(event), observed);
+	}
+
 }

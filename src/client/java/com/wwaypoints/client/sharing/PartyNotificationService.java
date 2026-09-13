@@ -40,14 +40,21 @@ final class PartyNotificationService {
 			pending = false;
 			if (error != null) return;
 			accept(notifications, SharingToastService::partyDisbanded,
-				id -> api.acknowledgePartyNotification(token, id).exceptionally(ignored -> null));
+				id -> api.acknowledgePartyNotification(token, id).exceptionally(ignored -> null),
+				notification -> com.wwaypoints.client.hoplite.HoplitePartyIntegration.folderUnavailable(notification.partyId(), notification.owner()));
 		}));
 	}
 
 	void accept(List<SharingApiClient.PartyNotification> notifications, Consumer<String> show, Consumer<String> acknowledge) {
+		accept(notifications, show, acknowledge, ignored -> { });
+	}
+
+	void accept(List<SharingApiClient.PartyNotification> notifications, Consumer<String> show, Consumer<String> acknowledge,
+		Consumer<SharingApiClient.PartyNotification> observe) {
 		for (var notification : notifications) {
 			if (!"host_disbanded".equals(notification.kind()) || notification.notificationId().isBlank()) continue;
 			if (displayed.add(notification.notificationId())) {
+				observe.accept(notification);
 				show.accept(notification.owner().isBlank() ? "The host" : notification.owner());
 				if (displayed.size() > 256) displayed.remove(displayed.iterator().next());
 			}

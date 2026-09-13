@@ -38,18 +38,37 @@ final class SharingApiClient {
 		String query = "players?server_key=" + encode(context.serverKey()) + "&world_key=" + encode(context.worldKey()) + (network ? "&scope=network" : "");
 		return request(token, query, "GET", null).thenApply(response -> {
 			requireSuccess(response, 200);
-			JsonArray values = array(object(response), "players");
-			List<Player> result = new ArrayList<>();
-			if (values != null) {
-				for (JsonElement value : values) {
-					JsonObject player = value.getAsJsonObject();
-					result.add(new Player(string(player, "username"), string(player, "uuid"),
-						bool(player, "paid"), bool(player, "can_one_time_share")));
-				}
-			}
-			return result;
+			return parsePlayers(object(response));
 		});
 	}
+
+	CompletableFuture<PlayerPresence> partyPlayers(String token, SharingWorldContext context, List<String> usernames) {
+		String query = "players?server_key=" + encode(context.serverKey()) + "&world_key=" + encode(context.worldKey())
+			+ "&scope=network&purpose=party&usernames=" + encode(String.join(",", usernames));
+		return request(token, query, "GET", null).thenApply(response -> {
+			requireSuccess(response, 200);
+			return new PlayerPresence(parsePlayers(object(response)), response.presenceObservedAt());
+		});
+	}
+
+	static List<Player> parsePlayers(JsonObject response) {
+		JsonArray values = array(response, "players");
+		List<Player> result = new ArrayList<>();
+		if (values != null) for (JsonElement value : values) {
+			JsonObject player = value.getAsJsonObject();
+			List<String> aliases = new ArrayList<>();
+			JsonArray rawAliases = array(player, "aliases");
+			if (rawAliases != null) for (JsonElement alias : rawAliases) {
+				if (alias.isJsonPrimitive() && alias.getAsJsonPrimitive().isString()
+					&& alias.getAsString().matches("[A-Za-z0-9_]{3,16}")) aliases.add(alias.getAsString());
+			}
+			result.add(new Player(string(player, "username"), string(player, "uuid"),
+				bool(player, "paid"), bool(player, "can_one_time_share"), List.copyOf(aliases)));
+		}
+		return List.copyOf(result);
+	}
+
+	record PlayerPresence(List<Player> players, java.util.Map<String, Long> observedAt) { }
 
 	CompletableFuture<String> sendOneTime(String token, SharingWorldContext context, String username, JsonObject waypoint) {
 		JsonObject body = contextJson(context);
@@ -238,7 +257,7 @@ final class SharingApiClient {
 		body.add("folder", folder);
 		return request(token, "party/create", "POST", body).thenApply(response -> {
 			requireSuccess(response, 201);
-			return parseParty(object(response));
+			return parseParty(object(response), response.presenceObservedAt());
 		});
 	}
 
@@ -250,7 +269,7 @@ final class SharingApiClient {
 			requireSuccess(response, 200);
 			JsonObject wrapper = object(response);
 			return !wrapper.has("party") || wrapper.get("party").isJsonNull()
-				? null : parseParty(wrapper.getAsJsonObject("party"));
+				? null : parseParty(wrapper.getAsJsonObject("party"), response.presenceObservedAt());
 		});
 	}
 
@@ -401,6 +420,10 @@ final class SharingApiClient {
 	}
 
 	static WaypointParty parseParty(JsonObject value) {
+		return parseParty(value, java.util.Map.of());
+	}
+
+	static WaypointParty parseParty(JsonObject value, java.util.Map<String, Long> presenceObservedAt) {
 		List<String> members = new ArrayList<>();
 		JsonArray values = array(value, "members");
 		if (values != null) {
@@ -418,7 +441,7 @@ final class SharingApiClient {
 			bool(value, "owner_paid"),
 			bool(value, "owner_connected"),
 			bool(value, "can_edit"), bool(value, "can_coordinate"), playerUuids(value), playerPaid(value),
-			playerConnected(value, members), timing
+			playerConnected(value, members), presenceObservedAt, timing
 		);
 	}
 
@@ -494,7 +517,10 @@ final class SharingApiClient {
 		return URLEncoder.encode(value, StandardCharsets.UTF_8);
 	}
 
-	record Player(String username, String uuid, boolean paid, boolean canOneTimeShare) {
+	record Player(String username, String uuid, boolean paid, boolean canOneTimeShare, List<String> aliases) {
+		Player(String username, String uuid, boolean paid, boolean canOneTimeShare) {
+			this(username, uuid, paid, canOneTimeShare, List.of());
+		}
 	}
 
 	record Invitation(String invitationId, String kind, String direction, String sender, String recipient, String senderUuid,
@@ -542,6 +568,7 @@ final class SharingApiClient {
 		java.util.Map<String, String> memberUuids,
 		java.util.Map<String, Boolean> memberPaid,
 		java.util.Map<String, Boolean> memberConnected,
+		java.util.Map<String, Long> presenceObservedAt,
 		PartyTimingDiagnostics.Stamp timing
 	) {
 	}

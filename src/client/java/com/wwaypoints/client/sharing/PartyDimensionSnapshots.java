@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** Keeps Party Folder waypoint trees separate while the party moves between dimensions. */
 final class PartyDimensionSnapshots {
-	private final Map<String, JsonObject> byDimension = new HashMap<>();
+	private final Map<String, View> byDimension = new HashMap<>();
 
 	void clear() {
 		byDimension.clear();
@@ -17,13 +17,25 @@ final class PartyDimensionSnapshots {
 
 	void remember(String dimension, JsonObject payload) {
 		if (dimension == null || dimension.isBlank() || payload == null) return;
-		byDimension.put(dimension, payload.deepCopy());
+		remember(dimension, payload, 0L, 0L, "", null);
 	}
 
 	JsonObject restore(String dimension, JsonObject template) {
-		JsonObject remembered = dimension == null ? null : byDimension.get(dimension);
-		return remembered != null ? remembered.deepCopy() : folderShell(template);
+		return restoreView(dimension, template).payload();
 	}
+
+	void remember(String dimension, JsonObject payload, long epoch, long revision, String hash, PartyEditRebase.Checkpoint edits) {
+		if (dimension == null || dimension.isBlank() || payload == null) return;
+		byDimension.put(dimension, new View(payload.deepCopy(), epoch, revision, hash, edits));
+	}
+
+	View restoreView(String dimension, JsonObject template) {
+		View remembered = dimension == null ? null : byDimension.get(dimension);
+		return remembered == null ? new View(folderShell(template), 0L, 0L, "", null)
+			: new View(remembered.payload().deepCopy(), remembered.contextEpoch(), remembered.revision(), remembered.hash(), remembered.edits());
+	}
+
+	record View(JsonObject payload, long contextEpoch, long revision, String hash, PartyEditRebase.Checkpoint edits) { }
 
 	static JsonObject folderShell(JsonObject payload) {
 		if (payload == null) return null;

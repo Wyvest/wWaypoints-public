@@ -48,6 +48,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	private boolean membershipVisible;
 	private String membershipAction = "";
 	private int membershipOffset;
+	private PartyWarpAction warpAction;
 
 	PartySyncScreen(Screen parent, Waypoint seed) {
 		super(parent, Component.literal("Manage Party Folder"), 500, 440, 320);
@@ -57,6 +58,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	@Override
 	protected void initModal() {
+		warpAction = null;
 		UiDropdown.closeAnyMenu();
 		PartySyncService.Info current = party.snapshot();
 		displayedParty = current;
@@ -140,7 +142,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		int ownerTop = 64 + membershipOffset + inviteHeight + (inviteHeight > 0 ? 36 : 12) + availableHeight;
 		int rowHeight = compact ? 62 : 48;
 		int memberTop = ownerTop + rowHeight + 6;
-		int footerTop = panelHeight - 54;
+		int footerTop = panelHeight - 84;
 		int capacity = Math.max(1, (footerTop - memberTop - 8) / (rowHeight + 6));
 		page = UiListViewport.clampScrollRow(page, displayedPeople.size(), capacity);
 		peopleLayout = new PartyPeopleLayout(ownerTop, rowHeight, capacity, 0, page,
@@ -152,6 +154,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 		if (showInvite) buildInlineInvite(x, width, compact, inviteHeight);
 		buildMemberControls(x, width, compact);
 		int footerY = panelY + panelHeight - 40;
+		warpAction = new PartyWarpAction(x + width - 80, footerY - 32, 80, 26, message -> notice = message);
+		addModalWidget(warpAction.button);
 		addModalWidget(new UiButton(x, footerY, 96, 26, Component.literal("Done"), this::closeToParent));
 		String action = owned ? "Disband Party" : "Leave Party";
 		UiButton exit = new UiButton(x + width - 146, footerY, 146, 26,
@@ -435,6 +439,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	@Override
 	public void tick() {
 		super.tick();
+		if (warpAction != null) warpAction.update();
 		if (!loading && (!party.snapshot().equals(displayedParty)
 			|| membershipVisible != PartyMembershipPrompt.visible()
 			|| membershipVisible && !membershipAction.equals(PartyMembershipPrompt.actionLabel())
@@ -485,7 +490,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			renderPeople(graphics, x, width);
 		}
 		if (!notice.isBlank()) drawWrapped(graphics, notice, x,
-			panelY + panelHeight - (mode == Mode.MANAGE ? 72 : 62), width,
+			panelY + panelHeight - (mode == Mode.MANAGE ? 72 : 62), mode == Mode.MANAGE ? width - 90 : width,
 			notice.startsWith("Could") || notice.contains("required") ? 0xFFFF9A9A : UiTheme.TEXT_MUTED, 2);
 	}
 
@@ -533,7 +538,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			graphics.fill(trackX, peopleTop(), trackX + 2, peopleTop() + peopleHeight(), 0x503A4658);
 			graphics.fill(trackX, thumb.y(), trackX + 2, thumb.y() + thumb.height(), 0xFF718198);
 		}
-		graphics.hLine(x, x + width, panelY + panelHeight - 54, UiTheme.PANEL_BORDER);
+		graphics.hLine(x, x + width, panelY + panelHeight - 84, UiTheme.PANEL_BORDER);
 	}
 
 	private int peopleTop() { return panelY + peopleLayout.memberY(peopleLayout.from()); }
@@ -571,6 +576,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	@Override
 	protected void renderModalOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
 		UiDropdown.renderGlobalMenu(graphics, mouseX, mouseY);
+		if (warpAction != null && warpAction.renderTooltip(graphics, mouseX, mouseY, mouseX, mouseY)) return;
 		renderProfileTooltip(graphics, mouseX, mouseY);
 	}
 

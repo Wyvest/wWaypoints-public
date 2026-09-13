@@ -142,6 +142,7 @@ public final class WaypointSharingService {
 			PartySyncService.get().requestSync(refresh == SharingLiveConnection.ALL);
 		}
 		PartySyncService.get().tick(client, context, token, live.connected());
+		PartyWarpService.get().tick(client, context, token);
 		if (!syncPending && now < nextSyncAt
 			&& requestedRefresh == 0 && uploads.ready(now)) uploadLocalFolders(token, context);
 		if (!syncPending

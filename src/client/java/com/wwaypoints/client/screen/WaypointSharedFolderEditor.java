@@ -26,6 +26,7 @@ final class WaypointSharedFolderEditor {
 	private boolean membershipVisible;
 	private String membershipAction = "";
 	private int membershipTop;
+	private PartyWarpAction warpAction;
 
 	WaypointSharedFolderEditor(WaypointListScreen screen, int rowHeight) {
 		this.screen = screen;
@@ -38,6 +39,7 @@ final class WaypointSharedFolderEditor {
 	}
 
 	void refreshRoster() {
+		if (warpAction != null) warpAction.update();
 		if (active() && (!people.equals(FolderPeoplePreview.rows(screen.selected))
 			|| membershipVisible != showMembership()
 			|| membershipVisible && !membershipAction.equals(PartyMembershipPrompt.actionLabel()))) screen.updateActionButtons();
@@ -66,6 +68,7 @@ final class WaypointSharedFolderEditor {
 			}
 		}
 		memberControls.update(visible, screen.selected, people);
+		updateWarpAction(visible && SharedFolderModeService.mode(screen.selected) == Mode.PARTY);
 		membershipVisible = showMembership();
 		if (membershipVisible && membershipButton == null) {
 			membershipButton = PartyMembershipPrompt.button(0, 0, 150,
@@ -159,7 +162,35 @@ final class WaypointSharedFolderEditor {
 		}
 	}
 
+	private void updateWarpAction(boolean visible) {
+		if (visible && warpAction == null) {
+			warpAction = new PartyWarpAction(0, 0, 80, 20, screen::showStatusToast);
+			screen.addWaypointWidget(warpAction.button);
+		}
+		if (warpAction == null) return;
+		warpAction.button.visible = visible;
+		warpAction.update();
+		if (!visible && screen.closeButton != null) {
+			// The normal action updater restores Invite/Delete, but Done otherwise
+			// retains the narrower four-button width after selecting another item.
+			screen.closeButton.setX(screen.windowLeft + screen.windowWidth - 16 - 80);
+			screen.closeButton.setWidth(80);
+		}
+		if (!visible || screen.shareButton == null || screen.closeButton == null) return;
+		int right = screen.windowLeft + screen.windowWidth - 16;
+		PartyWarpFooterLayout layout = PartyWarpFooterLayout.create(right, right - screen.detailsLeft);
+		AbstractWidget[] buttons = {warpAction.button, screen.shareButton, screen.deleteButton, screen.closeButton};
+		int[] positions = {layout.warpX(), layout.inviteX(), layout.deleteX(), layout.doneX()};
+		for (int i = 0; i < buttons.length; i++) {
+			buttons[i].setX(positions[i]);
+			buttons[i].setY(screen.shareButton.getY());
+			buttons[i].setWidth(layout.buttonWidth());
+			CompatWidget.setHeight(buttons[i], screen.shareButton.getHeight());
+		}
+	}
+
 	boolean renderProfileTooltip(GuiGraphics graphics, int mouseX, int mouseY, int tooltipX, int tooltipY) {
+		if (warpAction != null && warpAction.renderTooltip(graphics, mouseX, mouseY, tooltipX, tooltipY)) return true;
 		if (!active() || SharedFolderModeService.mode(screen.selected) != Mode.PARTY) return false;
 		int rowY = invitationsTop + 30 - (int)Math.round(screen.detailsScroll);
 		for (FolderPeoplePreview.Row person : people) {

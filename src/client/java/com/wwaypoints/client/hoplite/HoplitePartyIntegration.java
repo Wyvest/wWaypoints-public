@@ -514,6 +514,29 @@ public final class HoplitePartyIntegration {
 		return STATE.canInvite(selfAliases());
 	}
 
+	/** Remote warp is restricted to the server-confirmed native leader. */
+	public static boolean canExecutePartyWarp() {
+		return com.wwaypoints.client.ServerFeaturePolicy.allowsMod()
+			&& managesLinkedParty() && PartySyncService.get().snapshot().owned()
+			&& selfAliases().contains(STATE.leader()) && !nativeDepartureConfirmed
+			&& !transferInFlight && transferRequest == null && leaveRequest == null && disbandRequest == null;
+	}
+
+	public static void executePartyWarp() {
+		var cfg = WaypointsClient.getConfig();
+		if (cfg != null && cfg.hopliteAllowPartyWarp) executeOwnPartyWarp();
+	}
+
+	/** A leader's own action never enters the teammate relay or consumes its cooldown. */
+	public static boolean executeOwnPartyWarp() {
+		var mc = Minecraft.getInstance();
+		if (canExecutePartyWarp() && mc.getConnection() != null) {
+			// Deliberately no command parameter: a backend message cannot choose chat text.
+			mc.getConnection().sendCommand("p warp");
+			return true;
+		}
+		return false;
+	}
 	static boolean canManageInvites(String leader, Set<String> localAliases) {
 		return leader != null && !leader.isBlank() && localAliases != null && localAliases.contains(leader);
 	}

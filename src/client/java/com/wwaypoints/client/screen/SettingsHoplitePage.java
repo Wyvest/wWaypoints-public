@@ -2,6 +2,8 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
+import com.wwaypoints.client.ServerFeaturePolicy;
+import com.wwaypoints.protocol.WaypointsFeature;
 import net.minecraft.network.chat.Component;
 
 final class SettingsHoplitePage {
@@ -40,10 +42,16 @@ final class SettingsHoplitePage {
 					cfg.hoplitePartyManagement = v;
 					WaypointsClient.saveConfig();
 				}, () -> cfg.hopliteEnabled);
-			SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, "Add New Waypoints to Party",
+			y = SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, "Add New Waypoints to Party",
 				"Puts new waypoints from the menu or keybinds in your username folder inside the active Party Folder.",
 				() -> cfg.hopliteNewWaypointsToParty, v -> {
 					cfg.hopliteNewWaypointsToParty = v;
+					WaypointsClient.saveConfig();
+				}, () -> cfg.hopliteEnabled && cfg.hoplitePartyManagement);
+			SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, "Allow Party Members to Warp for Me",
+				"When you lead a Patreon-powered party, let members run /p warp through you. Teammate requests share a server-enforced 15-second cooldown. Your own warps have no cooldown.",
+				() -> cfg.hopliteAllowPartyWarp, v -> {
+					cfg.hopliteAllowPartyWarp = v;
 					WaypointsClient.saveConfig();
 				}, () -> cfg.hopliteEnabled && cfg.hoplitePartyManagement);
 		}
@@ -71,10 +79,10 @@ final class SettingsHoplitePage {
 				openToggleSneakOptions
 			);
 			y = SettingsContentRows.addToggleRowWithKeybindButton(screen, 
-				y, btnH, rowGap, "Sign GUI popup", "When OFF, placing signs will not open the sign editor.", () -> cfg.signGuiPopup, v -> {
+				y, btnH, rowGap, "Sign GUI popup", "When OFF, placing signs will not open the sign editor, unless disabled by server policy.", () -> cfg.signGuiPopup, v -> {
 					cfg.signGuiPopup = v;
 					WaypointsClient.saveConfig();
-				}, true, WaypointsClient.getSignGuiPopupToggleKey()
+				}, ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS), WaypointsClient.getSignGuiPopupToggleKey()
 			);
 			SettingsContentRows.addToggleRow(screen, 
 				y,

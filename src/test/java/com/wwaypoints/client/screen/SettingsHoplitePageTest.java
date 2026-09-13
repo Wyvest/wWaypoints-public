@@ -11,6 +11,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SettingsHoplitePageTest {
 	@Test
+	void partyWarpDefaultsOnForNewAndExistingConfigs() {
+		assertTrue(new ModConfig().hopliteAllowPartyWarp);
+		ModConfig existing = ConfigStorage.fromJson("{}");
+		assertNotNull(existing);
+		assertTrue(existing.hopliteAllowPartyWarp);
+	}
+
+	@Test
+	void explicitDisabledWarpPermissionSurvivesConfigRoundTrip() {
+		ModConfig config = new ModConfig();
+		config.hopliteAllowPartyWarp = false;
+		ModConfig restored = ConfigStorage.fromJson(ConfigStorage.toJson(config));
+		assertNotNull(restored);
+		assertFalse(restored.hopliteAllowPartyWarp);
+	}
+
+	@Test
 	void newWaypointPartyPlacementDefaultsOnForNewAndExistingConfigs() {
 		assertTrue(new ModConfig().hopliteNewWaypointsToParty);
 		ModConfig existing = ConfigStorage.fromJson("{}");

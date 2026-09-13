@@ -98,6 +98,7 @@ public class ModConfig {
 	public boolean hopliteEnabled = true;
 	public boolean hoplitePartyManagement = true;
 	public boolean hopliteNewWaypointsToParty = true;
+	public boolean hopliteAllowPartyWarp = true;
 	/** Remembered color for the local player's transient username folder in Party Folders. */
 	public int hoplitePartyPersonalFolderColor = 0xB15AE9;
 	public String hopliteLinkedPartyId = "";

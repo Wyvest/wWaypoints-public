@@ -310,6 +310,39 @@ final class SharingApiClient {
 		});
 	}
 
+	CompletableFuture<PartyWarpState> partyWarpPolicy(String token, SharingWorldContext context, String partyId, boolean allow) {
+		JsonObject body = partyWarpBody(context, partyId);
+		body.addProperty("allow", allow);
+		return request(token, "party/warp/policy", "POST", body).thenApply(response -> {
+			requireSuccess(response, 200);
+			return PartyWarpState.parse(object(response).getAsJsonObject("warp"));
+		});
+	}
+
+	CompletableFuture<PartyWarpState> partyWarp(String token, SharingWorldContext context, String partyId) {
+		return request(token, "party/warp", "POST", partyWarpBody(context, partyId)).thenApply(response -> {
+			requireSuccess(response, 200);
+			return PartyWarpState.parse(object(response).getAsJsonObject("warp"));
+		});
+	}
+
+	CompletableFuture<Boolean> claimPartyWarp(String token, SharingWorldContext context, String partyId, String requestId) {
+		JsonObject body = partyWarpBody(context, partyId);
+		body.addProperty("request_id", requestId);
+		return request(token, "party/warp/claim", "POST", body).thenApply(response -> {
+			requireSuccess(response, 200);
+			return bool(object(response), "claimed");
+		});
+	}
+
+	static JsonObject partyWarpBody(SharingWorldContext context, String partyId) {
+		JsonObject body = new JsonObject();
+		body.addProperty("party_id", partyId);
+		body.addProperty("server_key", context.serverKey());
+		body.addProperty("instance_key", context.instanceKey());
+		return body;
+	}
+
 	CompletableFuture<Void> transferParty(String token, String partyId, String username) {
 		JsonObject body = partyTargetBody(partyId, username);
 		return request(token, "party/transfer", "POST", body).thenApply(response -> {
@@ -441,7 +474,8 @@ final class SharingApiClient {
 			bool(value, "owner_paid"),
 			bool(value, "owner_connected"),
 			bool(value, "can_edit"), bool(value, "can_coordinate"), playerUuids(value), playerPaid(value),
-			playerConnected(value, members), presenceObservedAt, timing
+			playerConnected(value, members), presenceObservedAt, timing,
+			PartyWarpState.parse(value.has("warp") && value.get("warp").isJsonObject() ? value.getAsJsonObject("warp") : null)
 		);
 	}
 
@@ -569,7 +603,8 @@ final class SharingApiClient {
 		java.util.Map<String, Boolean> memberPaid,
 		java.util.Map<String, Boolean> memberConnected,
 		java.util.Map<String, Long> presenceObservedAt,
-		PartyTimingDiagnostics.Stamp timing
+		PartyTimingDiagnostics.Stamp timing,
+		PartyWarpState warp
 	) {
 	}
 

@@ -239,6 +239,7 @@ public class WaypointStorage {
 					readWaypointInto(id, obj, waypoints, clumpsById, groupsById, foldersById, true);
 				}
 				repairBuiltInPresetReferences(waypoints);
+				rememberLegacyClumps(waypoints, clumpsById);
 				return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 			}
 
@@ -294,9 +295,17 @@ public class WaypointStorage {
 			}
 
 			repairBuiltInPresetReferences(waypoints);
+			rememberLegacyClumps(waypoints, clumpsById);
 			return new LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
 		} catch (Exception ignored) {
 			return null;
+		}
+	}
+
+	private static void rememberLegacyClumps(List<Waypoint> waypoints, Map<String, ClumpData> clumps) {
+		for (Waypoint waypoint : waypoints) {
+			ClumpData clump = clumps.get(waypoint.getId());
+			if (clump != null) WaypointStorageSerializer.rememberLoaded(waypoint, clump, null, false);
 		}
 	}
 

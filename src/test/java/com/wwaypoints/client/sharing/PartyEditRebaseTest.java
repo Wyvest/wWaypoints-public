@@ -3,6 +3,8 @@ package com.wwaypoints.client.sharing;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.wwaypoints.client.WaypointSharingCodec;
+import com.wwaypoints.client.WaypointStorageV10Reader;
 import org.junit.jupiter.api.Test;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -112,6 +114,82 @@ class PartyEditRebaseTest {
 		item(local, "clump").getAsJsonArray("blocks").add(JsonParser.parseString("{\"pos\":[1,2,3],\"color\":1}"));
 		item(remote, "clump").getAsJsonArray("blocks").add(JsonParser.parseString("{\"pos\":[4,5,6],\"color\":2}"));
 		assertEquals(2, item(PartyEditRebase.merge(base, local, remote), "clump").getAsJsonArray("blocks").size());
+	}
+
+	@Test
+	void compactClumpsMergeIndependentPositionEditsWithoutChangingInputs() {
+		JsonObject base = clumpSnapshot(), local = base.deepCopy(), remote = base.deepCopy();
+		block(local, 0).addProperty("color", 2);
+		block(remote, 3).addProperty("color", 3);
+		WaypointSharingCodec.compactSnapshot(base);
+		WaypointSharingCodec.compactSnapshot(local);
+		WaypointSharingCodec.compactSnapshot(remote);
+		JsonObject originalBase = base.deepCopy(), originalLocal = local.deepCopy(), originalRemote = remote.deepCopy();
+		JsonObject merged = PartyEditRebase.merge(base, local, remote);
+		assertEquals(11, merged.get("format").getAsInt());
+		assertTrue(item(merged, "clump").has("cuboids"));
+		assertEquals(2, block(merged, 0).get("color").getAsInt());
+		assertEquals(1, block(merged, 1).get("color").getAsInt());
+		assertEquals(3, block(merged, 3).get("color").getAsInt());
+		assertEquals(originalBase, base);
+		assertEquals(originalLocal, local);
+		assertEquals(originalRemote, remote);
+	}
+
+	@Test
+	void mixedLegacyAndCompactSnapshotsMergeByPositionAndReturnCompact() {
+		JsonObject base = clumpSnapshot(), local = base.deepCopy(), remote = base.deepCopy();
+		block(local, 0).addProperty("color", 2);
+		block(remote, 3).addProperty("color", 3);
+		WaypointSharingCodec.compactSnapshot(local);
+		JsonObject merged = PartyEditRebase.merge(base, local, remote);
+		assertEquals(11, merged.get("format").getAsInt());
+		assertEquals(2, block(merged, 0).get("color").getAsInt());
+		assertEquals(3, block(merged, 3).get("color").getAsInt());
+		assertEquals(10, remote.get("format").getAsInt());
+	}
+
+	@Test
+	void malformedCompactRebaseCannotChangeAcknowledgedBaseline() {
+		var edits = new PartyEditRebase();
+		JsonObject base = clumpSnapshot(), local = base.deepCopy(), malformed = base.deepCopy();
+		block(local, 0).addProperty("color", 2);
+		WaypointSharingCodec.compactSnapshot(base);
+		WaypointSharingCodec.compactSnapshot(malformed);
+		edits.acknowledged("party", 1, base);
+		JsonObject before = edits.checkpoint().payload();
+		item(malformed, "clump").getAsJsonArray("cuboids").get(0).getAsJsonObject()
+			.add("b", JsonParser.parseString("[30000000,30000000,30000000]"));
+		assertThrows(IllegalArgumentException.class, () -> edits.rebase("party", 1, local, malformed));
+		assertEquals(before, edits.checkpoint().payload());
+		assertEquals(2, block(edits.rebase("party", 1, local, base), 0).get("color").getAsInt());
+		malformed.addProperty("format", 12);
+		assertThrows(IllegalArgumentException.class, () -> edits.rebase("party", 1, local, malformed));
+		assertEquals(before, edits.checkpoint().payload());
+	}
+
+	private static JsonObject clumpSnapshot() {
+		JsonObject result = snapshot("clump");
+		result.addProperty("format", 10);
+		JsonObject clump = item(result, "clump");
+		clump.addProperty("type", "clump");
+		JsonArray blocks = new JsonArray();
+		for (int x = 0; x < 4; x++) blocks.add(JsonParser.parseString("{\"pos\":[" + x + ",2,3],\"color\":1}"));
+		clump.add("blocks", blocks);
+		return result;
+	}
+
+	private static JsonObject block(JsonObject snapshot, int x) {
+		JsonObject clump = item(snapshot, "clump");
+		JsonArray blocks = clump.getAsJsonArray("blocks");
+		if (clump.has("cuboids")) {
+			JsonObject expanded = new JsonObject();
+			expanded.add("items", WaypointStorageV10Reader.expandedItems(snapshot));
+			blocks = item(expanded, "clump").getAsJsonArray("blocks");
+		}
+		for (var block : blocks) if (block.getAsJsonObject().getAsJsonArray("pos").get(0).getAsInt() == x)
+			return block.getAsJsonObject();
+		throw new AssertionError("Missing clump position " + x);
 	}
 
 	@Test

@@ -399,6 +399,7 @@ final class SharingApiClient {
 	}
 
 	private CompletableFuture<SharingHttpTransport.Response> request(String token, String path, String method, JsonObject body) {
+		com.wwaypoints.client.WaypointSharingSafety.validateRequest(body);
 		return transport.request(token, path, method, body != null ? gson.toJson(body) : null);
 	}
 

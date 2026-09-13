@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /** Adapts the version 10 dimension schema into the stable in-memory waypoint model. */
-final class WaypointStorageV10Reader {
+public final class WaypointStorageV10Reader {
 	private WaypointStorageV10Reader() {
 	}
 
@@ -58,15 +58,77 @@ final class WaypointStorageV10Reader {
 			}
 		}
 
-		for (JsonElement el : rootObj.getAsJsonArray("items")) {
+		JsonArray allItems = expandedItems(rootObj);
+		Set<String> compactIds = new HashSet<>();
+		for (JsonElement el : rootObj.getAsJsonArray("items")) if (el.isJsonObject() && el.getAsJsonObject().has("cuboids"))
+			compactIds.add(el.getAsJsonObject().get("id").getAsString());
+		if (rootObj.has("v11Clumps")) for (JsonElement el : rootObj.getAsJsonArray("v11Clumps"))
+			compactIds.add(el.getAsJsonObject().get("id").getAsString());
+		Set<String> seenIds = new HashSet<>();
+		for (JsonElement el : allItems) {
 			if (!el.isJsonObject()) continue;
 			JsonObject item = el.getAsJsonObject();
 			String id = item.has("id") ? item.get("id").getAsString() : UUID.randomUUID().toString();
+			if (!seenIds.add(id)) throw new IllegalArgumentException("Duplicate waypoint ID");
 			JsonObject legacy = v10ItemToLegacyWaypointJson(item);
 			WaypointStorage.readWaypointInto(id, legacy, waypoints, clumpsById, groupsById, foldersById, false);
 		}
 		WaypointStorage.repairBuiltInPresetReferences(waypoints);
+		Map<String, JsonObject> originals = new HashMap<>();
+		for (JsonElement element : rootObj.getAsJsonArray("items")) {
+			if (element.isJsonObject() && element.getAsJsonObject().has("id"))
+				originals.put(element.getAsJsonObject().get("id").getAsString(), element.getAsJsonObject());
+		}
+		if (rootObj.has("v11Clumps")) for (JsonElement element : rootObj.getAsJsonArray("v11Clumps"))
+			originals.put(element.getAsJsonObject().get("id").getAsString(), element.getAsJsonObject());
+		for (Waypoint waypoint : waypoints) {
+			ClumpData clump = clumpsById.get(waypoint.getId());
+			if (clump != null) WaypointStorageSerializer.rememberLoaded(waypoint, clump,
+				originals.get(waypoint.getId()), compactIds.contains(waypoint.getId()));
+		}
 		return new WaypointStorage.LoadResult(waypoints, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
+	}
+
+	public static JsonArray expandedItems(JsonObject rootObj) {
+		JsonArray allItems = rootObj.getAsJsonArray("items").deepCopy();
+		for (JsonElement element : allItems) {
+			if (!element.isJsonObject() || !element.getAsJsonObject().has("cuboids")) continue;
+			JsonObject item = element.getAsJsonObject();
+			if (rootObj.get("format").getAsInt() != 11 || !"clump".equals(item.get("type").getAsString()))
+				throw new IllegalArgumentException("Invalid inline cuboid item");
+			item.add("blocks", ClumpCuboidCodec.decode(item));
+			item.remove("cuboids");
+		}
+		Set<String> compactIds = new HashSet<>();
+		if (rootObj.has("v11Clumps")) {
+			if (!rootObj.has("format") || rootObj.get("format").getAsInt() != 11
+				|| !rootObj.get("v11Clumps").isJsonArray()) throw new IllegalArgumentException("Invalid v11 clumps");
+			for (JsonElement element : rootObj.getAsJsonArray("v11Clumps")) {
+				JsonObject item = element.getAsJsonObject().deepCopy();
+				if (!"clump".equals(item.get("type").getAsString())
+					|| !compactIds.add(item.get("id").getAsString())) throw new IllegalArgumentException("Invalid v11 clump identity");
+				item.add("blocks", ClumpCuboidCodec.decode(item));
+				allItems.add(item);
+			}
+		}
+		if (rootObj.has("itemOrder") && rootObj.get("itemOrder").isJsonArray()) {
+			Map<String, Integer> order = new HashMap<>();
+			for (JsonElement id : rootObj.getAsJsonArray("itemOrder")) order.putIfAbsent(id.getAsString(), order.size());
+			List<JsonElement> sorted = new ArrayList<>();
+			allItems.forEach(sorted::add);
+			sorted.sort(java.util.Comparator.comparingInt(item -> item.isJsonObject() && item.getAsJsonObject().has("id")
+				? order.getOrDefault(item.getAsJsonObject().get("id").getAsString(), Integer.MAX_VALUE) : Integer.MAX_VALUE));
+			allItems = new JsonArray();
+			for (JsonElement item : sorted) allItems.add(item);
+		}
+		return allItems;
+	}
+
+	public static JsonObject toLegacyItem(JsonObject item) {
+		if (item == null) return null;
+		JsonObject legacy = v10ItemToLegacyWaypointJson(item);
+		if (item.has("id")) legacy.add("id", item.get("id"));
+		return legacy;
 	}
 
 	private static void readCollapsedIds(JsonObject collapsed, String key, Set<String> out) {

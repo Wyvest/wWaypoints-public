@@ -52,6 +52,7 @@ final class SharingHttpTransport {
 		return CompletableFuture.supplyAsync(() -> {
 			HttpRequest.Builder request = HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(12))
 				.header("Authorization", "Bearer " + token).header("X-WSmoothie-Client", "wWaypoints")
+				.header("X-WWaypoints-Format", "11")
 				.header("Accept", "application/json").header("Accept-Encoding", "gzip");
 			if (previous != null) request.header("If-None-Match", previous.etag());
 			if (json == null) request.method(method, HttpRequest.BodyPublishers.noBody());

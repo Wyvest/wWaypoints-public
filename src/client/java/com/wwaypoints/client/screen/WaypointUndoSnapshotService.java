@@ -103,6 +103,7 @@ final class WaypointUndoSnapshotService {
 
 	private static ClumpData copyClumpData(ClumpData src) {
 		ClumpData dst = new ClumpData(src.getId());
+		dst.copyStorageBaselineFrom(src);
 		dst.setOpen(src.isOpen());
 		for (ClumpData.Member m : src.getMembersByPos().values()) {
 			if (m == null || m.pos() == null) continue;

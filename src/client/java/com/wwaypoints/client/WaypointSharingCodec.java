@@ -114,6 +114,7 @@ public final class WaypointSharingCodec {
 	}
 
 	public static Waypoint importOneTime(WaypointManager manager, JsonObject payload, String deliveryId) {
+		if (!WaypointSharingSafety.acceptsIncoming(payload)) return null;
 		if (manager == null || payload == null || deliveryId == null || deliveryId.isBlank()) {
 			return null;
 		}
@@ -159,6 +160,7 @@ public final class WaypointSharingCodec {
 	}
 
 	public static String replaceSharedFolder(WaypointManager manager, String previousFolderId, JsonObject payload) {
+		if (!WaypointSharingSafety.acceptsIncoming(payload)) return null;
 		if (manager == null || payload == null) {
 			return null;
 		}
@@ -224,23 +226,39 @@ public final class WaypointSharingCodec {
 	private static JsonObject snapshot(WaypointManager manager, List<Waypoint> waypoints, AppearancePolicy appearancePolicy) {
 		if (manager == null) return emptySnapshot();
 		AppearancePolicy policy = appearancePolicy != null ? appearancePolicy : AppearancePolicy.SHARE_APPEARANCE;
-		JsonObject root = WaypointStorageSerializer.buildRoot(
+		JsonObject root = WaypointStorageSerializer.buildLegacyRoot(
 			waypoints,
 			manager.getClumpsByIdInternal(),
 			manager.getGroupsByIdInternal(),
-			manager.getFoldersByIdInternal(),
-			Set.of(),
-			Set.of(),
-			List.of()
+			manager.getFoldersByIdInternal()
 		);
 		materializeAppearance(root, waypoints);
 		stripLocalOnlyFolderProperties(root);
 		if (policy == AppearancePolicy.RECIPIENT_DEFAULTS) stripSharedAppearance(root);
+		compactSnapshot(root);
 		JsonObject sharing = new JsonObject();
 		sharing.addProperty(APPEARANCE_POLICY, policy.wireValue);
 		root.add(SHARING_METADATA, sharing);
 		SharingEditAttribution.decorate(root);
 		return root;
+	}
+
+	public static void compactSnapshot(JsonObject root) {
+		root.add("items", WaypointStorageV10Reader.expandedItems(root));
+		root.remove("v11Clumps");
+		// Compression is a wire projection; it never changes the clump's local migration baseline.
+		for (JsonElement element : root.getAsJsonArray("items")) {
+			JsonObject item = element.getAsJsonObject();
+			if (!"clump".equals(item.get("type").getAsString())) continue;
+			try {
+				JsonObject encoded = ClumpCuboidCodec.encode(item.getAsJsonArray("blocks"));
+				item.add("blocks", encoded.get("blocks"));
+				item.add("cuboids", encoded.get("cuboids"));
+				root.addProperty("format", 11);
+			} catch (IllegalArgumentException outsideCompactLimits) {
+				// Preserve existing explicit imports; request validation still enforces all network limits.
+			}
+		}
 	}
 
 	private static void stripSharedAppearance(JsonObject root) {

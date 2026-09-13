@@ -3,6 +3,8 @@ package com.wwaypoints.client.sharing;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.wwaypoints.client.WaypointSharingCodec;
+import com.wwaypoints.client.WaypointStorageV10Reader;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -42,6 +44,7 @@ final class PartyEditRebase {
 	}
 
 	static JsonObject merge(JsonObject base, JsonObject local, JsonObject remote) {
+		boolean compact = compactFormat(base) | compactFormat(local) | compactFormat(remote);
 		Map<String, JsonElement> before = items(base), ours = items(local), theirs = items(remote);
 		Map<String, JsonElement> merged = mergeEntries(before, ours, theirs);
 		// Membership is a single-parent relationship. Concurrent moves must not
@@ -72,7 +75,18 @@ final class PartyEditRebase {
 		for (Map.Entry<String, JsonElement> entry : merged.entrySet()) if (reachable.contains(entry.getKey())) output.add(entry.getValue());
 		JsonObject result = remote.deepCopy();
 		result.add("items", output);
+		result.remove("v11Clumps");
+		if (compact) WaypointSharingCodec.compactSnapshot(result);
 		return result;
+	}
+
+	private static boolean compactFormat(JsonObject snapshot) {
+		if (!snapshot.has("format")) return false;
+		JsonElement format = snapshot.get("format");
+		if (!format.isJsonPrimitive() || !format.getAsJsonPrimitive().isNumber()
+			|| (!"10".equals(format.getAsString()) && !"11".equals(format.getAsString())))
+			throw new IllegalArgumentException("Unsupported party snapshot format");
+		return format.getAsInt() == 11;
 	}
 
 	private static Map<String, JsonElement> mergeEntries(Map<String, JsonElement> base,
@@ -130,7 +144,8 @@ final class PartyEditRebase {
 
 	private static Map<String, JsonElement> items(JsonObject snapshot) {
 		Map<String, JsonElement> result = new LinkedHashMap<>();
-		JsonArray items = snapshot.getAsJsonArray("items");
+		// Merge positions, never cuboid partitions: equivalent blocks can have different boxes.
+		JsonArray items = WaypointStorageV10Reader.expandedItems(snapshot);
 		if (items != null) for (JsonElement value : items) {
 			if (value.isJsonObject() && value.getAsJsonObject().has("id")) result.put(value.getAsJsonObject().get("id").getAsString(), value);
 		}

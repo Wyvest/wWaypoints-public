@@ -37,16 +37,60 @@ final class WaypointStorageSerializer {
 		root.addProperty("format", FORMAT_VERSION);
 		root.add("uiState", buildUiState(foldedGroupIds, foldedFolderIds, waypointMenuNavStack));
 		JsonArray items = new JsonArray();
+		JsonArray compact = new JsonArray();
+		JsonArray order = new JsonArray();
 		if (waypoints != null) {
 			for (Waypoint waypoint : waypoints) {
 				JsonObject item = buildV10Item(waypoint, clumpsById, groupsById, foldersById);
 				if (item != null) {
-					items.add(item);
+					order.add(waypoint.getId());
+					ClumpData clump = clumpsById != null ? clumpsById.get(waypoint.getId()) : null;
+					if (waypoint.getType() == Waypoint.Type.CLUMP && clump != null) {
+						if (item.equals(clump.savedComparison)) {
+							(clump.savedCompact ? compact : items).add(clump.savedItem.deepCopy());
+						} else {
+							try {
+								JsonObject encoded = ClumpCuboidCodec.encode(item.getAsJsonArray("blocks"));
+								item.add("blocks", encoded.get("blocks"));
+								item.add("cuboids", encoded.get("cuboids"));
+								compact.add(item);
+							} catch (IllegalArgumentException outsideCompactLimits) {
+								// Existing imported clumps may exceed runtime creation limits. Preserve their explicit data.
+								items.add(item);
+							}
+						}
+					} else items.add(item);
 				}
 			}
 		}
 		root.add("items", items);
+		if (!compact.isEmpty()) {
+			root.addProperty("format", 11);
+			root.add("v11Clumps", compact);
+			root.add("itemOrder", order);
+		}
 		return root;
+	}
+
+	/** Expanded projection used before materializing sharing appearance and compressing wire geometry. */
+	static JsonObject buildLegacyRoot(List<Waypoint> waypoints, Map<String, ClumpData> clumps,
+		Map<String, GroupData> groups, Map<String, FolderData> folders) {
+		JsonObject root = new JsonObject();
+		root.addProperty("schema", "wwaypoints.dimension");
+		root.addProperty("format", 10);
+		JsonArray items = new JsonArray();
+		for (Waypoint waypoint : waypoints) {
+			JsonObject item = buildV10Item(waypoint, clumps, groups, folders);
+			if (item != null) items.add(item);
+		}
+		root.add("items", items);
+		return root;
+	}
+
+	static void rememberLoaded(Waypoint waypoint, ClumpData clump, JsonObject original, boolean compact) {
+		clump.savedComparison = buildV10Item(waypoint, Map.of(waypoint.getId(), clump), Map.of(), Map.of());
+		clump.savedItem = original != null ? original.deepCopy() : clump.savedComparison.deepCopy();
+		clump.savedCompact = compact;
 	}
 
 	private static JsonObject buildUiState(Set<String> foldedGroupIds, Set<String> foldedFolderIds, List<WaypointMenuNavigation.Entry> waypointMenuNavStack) {
@@ -131,11 +175,11 @@ final class WaypointStorageSerializer {
 					blockPos.add(member.pos().getY());
 					blockPos.add(member.pos().getZ());
 					block.add("pos", blockPos);
-					if (member.name() != null && !member.name().isBlank()) {
+					if (member.name() != null) {
 						block.addProperty("name", member.name());
 					}
 					block.addProperty("color", member.color());
-					if (member.iconId() != null && !member.iconId().isBlank()) {
+					if (member.iconId() != null) {
 						block.addProperty("icon", member.iconId());
 					}
 					if (member.blockModelShape() != null) {

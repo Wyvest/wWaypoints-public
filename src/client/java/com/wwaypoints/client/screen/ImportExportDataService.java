@@ -483,7 +483,7 @@ final class ImportExportDataService {
 		}
 		if (obj.has("items") && obj.get("items").isJsonArray()) {
 			JsonArray waypoints = new JsonArray();
-			for (JsonElement itemEl : obj.getAsJsonArray("items")) {
+			for (JsonElement itemEl : com.wwaypoints.client.WaypointStorageV10Reader.expandedItems(obj)) {
 				if (!itemEl.isJsonObject()) continue;
 				JsonObject converted = v10ItemToLegacyJson(itemEl.getAsJsonObject());
 				if (converted != null) {
@@ -498,69 +498,7 @@ final class ImportExportDataService {
 	}
 
 	static JsonObject v10ItemToLegacyJson(JsonObject item) {
-		if (item == null) return null;
-		JsonObject obj = new JsonObject();
-		if (item.has("id")) obj.add("id", item.get("id"));
-		if (item.has("name")) obj.add("name", item.get("name"));
-		String typeRaw = item.has("type") ? item.get("type").getAsString() : "waypoint";
-		String type = switch (typeRaw.toLowerCase(Locale.ROOT)) {
-			case "clump" -> "CLUMP";
-			case "group" -> "GROUP";
-			case "folder" -> "FOLDER";
-			default -> "NORMAL";
-		};
-		obj.addProperty("type", type);
-		JsonArray pos = item.has("pos") && item.get("pos").isJsonArray() ? item.getAsJsonArray("pos") : null;
-		obj.addProperty("x", intAt(pos, 0, 0));
-		obj.addProperty("y", intAt(pos, 1, 0));
-		obj.addProperty("z", intAt(pos, 2, 0));
-		JsonObject color = item.has("color") && item.get("color").isJsonObject() ? item.getAsJsonObject("color") : null;
-		if (color != null) {
-			if (color.has("h")) obj.add("h", color.get("h"));
-			if (color.has("s")) obj.add("s", color.get("s"));
-			if (color.has("v")) obj.add("v", color.get("v"));
-		}
-		if (item.has("icon")) obj.add("iconId", item.get("icon"));
-		JsonObject display = item.has("display") && item.get("display").isJsonObject() ? item.getAsJsonObject("display") : null;
-		if (display != null) {
-			if (display.has("mode")) obj.addProperty("displayMode", display.get("mode").getAsString().toUpperCase(Locale.ROOT));
-			if (display.has("hidden")) obj.add("hidden", display.get("hidden"));
-			if (display.has("locked")) obj.add("locked", display.get("locked"));
-		}
-		JsonObject props = item.has("properties") && item.get("properties").isJsonObject() ? item.getAsJsonObject("properties") : null;
-		if (props != null) {
-			for (String key : List.of("autoSupplyDrop", "autoPickWaypoint", "deathWaypoint", "deleteOnArrival", "outlineOpacity", "fillOpacity", "outlineThickness", "iconScale", "showDistance", "renderThroughWalls", "labelFadeStart", "labelFadeEnd", "collapseDistance")) {
-				if (props.has(key)) obj.add(key, props.get(key));
-			}
-		}
-		JsonObject label = item.has("label") && item.get("label").isJsonObject() ? item.getAsJsonObject("label") : null;
-		if (label != null) {
-			if (label.has("preset") && !label.get("preset").isJsonNull()) obj.add("sourcePresetId", label.get("preset"));
-			if (label.has("pendingBlockIconResolution")) obj.add("pendingBlockIconResolution", label.get("pendingBlockIconResolution"));
-			JsonObject custom = label.has("customizations") && label.get("customizations").isJsonObject() ? label.getAsJsonObject("customizations") : null;
-			if (custom != null) {
-				if (custom.has("composition")) obj.add("labelComposition", custom.get("composition"));
-				if (custom.has("globals")) obj.add("labelGlobals", custom.get("globals"));
-			}
-		}
-		if ("CLUMP".equals(type) && item.has("blocks") && item.get("blocks").isJsonArray()) {
-			JsonArray members = new JsonArray();
-			for (JsonElement blockEl : item.getAsJsonArray("blocks")) {
-				if (!blockEl.isJsonArray()) continue;
-				JsonArray block = blockEl.getAsJsonArray();
-				JsonObject member = new JsonObject();
-				member.addProperty("x", intAt(block, 0, 0));
-				member.addProperty("y", intAt(block, 1, 0));
-				member.addProperty("z", intAt(block, 2, 0));
-				members.add(member);
-			}
-			obj.add("members", members);
-			if (item.has("open")) obj.add("open", item.get("open"));
-		}
-		if (("GROUP".equals(type) || "FOLDER".equals(type)) && item.has("members") && item.get("members").isJsonArray()) {
-			obj.add("GROUP".equals(type) ? "groupMembers" : "folderMembers", item.get("members"));
-		}
-		return obj;
+		return com.wwaypoints.client.WaypointStorageV10Reader.toLegacyItem(item);
 	}
 
 	static int intAt(JsonArray array, int idx, int fallback) {
@@ -787,7 +725,7 @@ final class ImportExportDataService {
 
 	static int dimensionItemCount(JsonObject root) {
 		if (root == null) return 0;
-		if (root.has("items") && root.get("items").isJsonArray()) return root.getAsJsonArray("items").size();
+		if (root.has("items") && root.get("items").isJsonArray()) return root.getAsJsonArray("items").size() + (root.has("v11Clumps") ? root.getAsJsonArray("v11Clumps").size() : 0);
 		if (root.has("waypoints") && root.get("waypoints").isJsonArray()) return root.getAsJsonArray("waypoints").size();
 		return 0;
 	}

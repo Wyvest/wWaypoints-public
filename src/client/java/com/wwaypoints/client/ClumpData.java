@@ -24,6 +24,10 @@ public final class ClumpData {
 	private final String id;
 	private boolean open;
 	private final Map<BlockPos, Member> membersByPos = new LinkedHashMap<>();
+	// Loaded representation and normalized comparison snapshot belong to this clump, not a world-global cache.
+	transient com.google.gson.JsonObject savedItem;
+	transient com.google.gson.JsonObject savedComparison;
+	transient boolean savedCompact;
 
 	public ClumpData(String id) {
 		this.id = id;
@@ -31,6 +35,13 @@ public final class ClumpData {
 
 	public String getId() {
 		return id;
+	}
+
+	/** Undo copies preserve which loaded clumps have not yet migrated. */
+	public void copyStorageBaselineFrom(ClumpData source) {
+		savedItem = source.savedItem != null ? source.savedItem.deepCopy() : null;
+		savedComparison = source.savedComparison != null ? source.savedComparison.deepCopy() : null;
+		savedCompact = source.savedCompact;
 	}
 
 	public boolean isOpen() {

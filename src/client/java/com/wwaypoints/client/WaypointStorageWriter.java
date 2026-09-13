@@ -43,6 +43,21 @@ final class WaypointStorageWriter {
 			}
 		} catch (IOException ignored) {
 		}
+		if (Files.exists(path) && root.has("v11Clumps")) {
+			try {
+				// Keep the last pre-v11 dimension outside the rotating backup retention policy.
+				Path preV11 = path.resolveSibling(path.getFileName() + ".pre-v11.bak");
+				if (!Files.exists(preV11)) {
+					try (var reader = Files.newBufferedReader(path)) {
+						com.google.gson.JsonElement previous = GSON.fromJson(reader, com.google.gson.JsonElement.class);
+						if (previous != null && (!previous.isJsonObject() || !previous.getAsJsonObject().has("v11Clumps"))) Files.copy(path, preV11);
+					}
+				}
+			} catch (IOException | RuntimeException error) {
+				com.wwaypoints.WaypointsMod.LOGGER.error("Cannot preserve pre-v11 waypoint backup", error);
+				return;
+			}
+		}
 		try {
 			if (Files.exists(path)) {
 				WaypointBackupStore.writeBackup(path, WaypointStorageWriter::isLoadable);

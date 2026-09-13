@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,6 +18,7 @@ class SharedFolderVisualsTest {
 
 		assertEquals("Edit Shared Folder", WaypointListModeHeaderRenderer.state(1, null, folder, false).title());
 		assertEquals("Changes save automatically", WaypointListModeHeaderRenderer.state(1, null, folder, false).helperText());
+		assertFalse(SharedFolderVisuals.usesSharedGradient(folder));
 	}
 
 	@Test
@@ -25,7 +27,7 @@ class SharedFolderVisualsTest {
 		var state = WaypointListModeHeaderRenderer.state(1, null, folder, true);
 
 		assertEquals("Edit Party Folder", state.title());
-		assertEquals("Requires at least one user with an active Patreon subscription", state.helperText());
+		assertEquals("Party roster follows your Hoplite party", state.helperText());
 	}
 
 	@Test

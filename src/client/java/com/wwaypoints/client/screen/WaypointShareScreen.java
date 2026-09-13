@@ -13,17 +13,16 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 
 final class WaypointShareScreen extends ScaledModalScreen {
 	private static final Identifier SHARE_ICON = SharingInvitationButton.OUTGOING_ICON;
+	private static final Identifier CONVERT_ICON = icon("link.png");
 	private static final Identifier CLOSE_ICON = icon("close.png");
 	private final Waypoint waypoint;
 	private final List<Waypoint> selection;
@@ -139,7 +138,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
 		int y = panelY + 74;
-		addModalWidget(new UiButton(x, y, width, 28, Component.literal("One-time Share"), () -> openPlayers(Mode.ONE_TIME),
+		addModalWidget(new UiButton(x, y, width, 28, Component.literal("One-time Send"), () -> openPlayers(Mode.ONE_TIME),
 			true, UiButton.Style.DEFAULT));
 		y += 38;
 		String folderLabel = sharedFolder == null ? "Create Shared Folder" : "Manage Shared Folder";
@@ -147,11 +146,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			if (sharedFolder != null) {
 				mode = Mode.MANAGE;
 				refresh();
-			} else if (account.paid()) {
-				openPlayers(Mode.CREATE_FOLDER);
 			} else {
-				notice = "A paid plan is required to create shared folders.";
-				refresh();
+				openPlayers(Mode.CREATE_FOLDER);
 			}
 		}, true, UiButton.Style.DEFAULT);
 		addModalWidget(folder);
@@ -169,26 +165,40 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		int x = panelX + padding;
 		int width = panelWidth - padding * 2;
 		int footerY = panelY + panelHeight - padding - 24;
-		recipients.build(this, font, x, panelY + 72, width, footerY - 32,
+		int pickerY = panelY + 86;
+		if (canChooseFolderMode()) {
+			FolderShareModeControls.build(this, x, panelY + 68, width, SHARE_ICON, CONVERT_ICON,
+				mode == Mode.CREATE_FOLDER, !loading, account.paid(), share -> selectFolderMode(
+					share ? Mode.CREATE_FOLDER : Mode.ONE_TIME));
+			pickerY = panelY + 152;
+		}
+		recipients.build(this, font, x, pickerY, width, footerY - 32,
 			mode != Mode.INVITE, loading, discovering, playerLoadFailed, this::refresh, this::retryLoadPlayers);
 		addModalWidget(new UiButton(x, footerY, 84, 24,
-			Component.literal(mode == Mode.INVITE ? "Back" : "Close"), () -> {
+			Component.literal(mode == Mode.INVITE ? "Back" : singleFolder() ? "Cancel" : "Close"), () -> {
 				if (mode == Mode.INVITE) {
 					mode = Mode.MANAGE;
 					refresh();
 				} else closeToParent();
 			}));
 		String label = switch (mode) {
-			case CREATE_FOLDER -> loading ? "Starting…" : "Start Sharing";
+			case CREATE_FOLDER -> loading ? "Sharing…" : account.paid() ? "Share" : "Set up live sharing";
 			case INVITE -> loading ? "Inviting…" : "Send Invite";
 			default -> sendButtonLabel();
 		};
 		UiButton send = new UiButton(panelX + panelWidth - padding - 150, footerY, 150, 24,
 			Component.literal(label), this::sendRecipients);
-		send.active = !loading && (mode == Mode.CREATE_FOLDER ? account.paid() : !recipients.selected().isEmpty());
+		send.active = !loading && (mode == Mode.CREATE_FOLDER || !recipients.selected().isEmpty());
 		if (mode == Mode.ONE_TIME) send.withLeadingIcon(SHARE_ICON);
+		else if (mode == Mode.CREATE_FOLDER) send.withLeadingIcon(SHARE_ICON);
 		addModalWidget(send);
 		addHeaderCloseButton();
+	}
+	private void selectFolderMode(Mode selectedMode) {
+		if (loading || mode == selectedMode) return;
+		mode = selectedMode;
+		notice = "";
+		refresh();
 	}
 
 	private void sendRecipients() {
@@ -363,39 +373,32 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			? "Sending to " + recipients.get(0) + "…"
 			: "Sending to " + recipients.size() + " players…";
 		refresh();
-		AtomicInteger remaining = new AtomicInteger(recipients.size());
-		AtomicInteger successful = new AtomicInteger();
-		List<String> failures = java.util.Collections.synchronizedList(new ArrayList<>());
-		for (String username : recipients) {
-			sharing.sendOneTime(selection, username, WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE, result -> {
-				if (result.successful()) successful.incrementAndGet();
-				else failures.add(username + ": " + result.error());
-				if (remaining.decrementAndGet() == 0) finishMultiShare(recipients.size(), successful.get(), failures);
-			});
-		}
+		WaypointSendBatch.send(selection, recipients, batch -> {
+			loading = false;
+			this.recipients.retainSelected(batch.pending());
+			notice = batch.notice(singleFolder());
+			refresh();
+			if (batch.needsMembership() && ScreenPopupHost.isActive(this)) {
+				MembershipOfferScreen.open(this, MembershipOffer.ONE_TIME, selectionSummary(), batch.progress());
+			}
+		});
 	}
 
-	private void finishMultiShare(int total, int successful, List<String> failures) {
-		loading = false;
-		if (successful == total) {
-			notice = total == 1 ? "Waypoint sent." : "Sent to " + total + " players.";
-		} else if (successful > 0) {
-			notice = "Sent to " + successful + " of " + total + " players. " + failures.get(0);
-		} else {
-			notice = failures.isEmpty() ? "Could not send the selection." : failures.get(0);
-		}
-		refresh();
+	private String selectionSummary() {
+		return singleFolder() ? "Your folder is ready" : selection.size() == 1 ? "Your waypoint is ready" : selection.size() + " waypoints ready";
 	}
 
 	private String sendButtonLabel() {
-		if (loading) return "Sending…";
-		int count = recipients.selected().size();
-		return count > 1 ? "Share with " + count : "Share";
+		return WaypointSharePresentation.sendButtonLabel(loading, recipients.selected().size());
 	}
-
 
 	private void createFolder() {
 		if (loading) return;
+		if (!auth.snapshot().paid()) {
+			MembershipOfferScreen.open(this, MembershipOffer.LIVE_FOLDER, selectionSummary(),
+				recipients.selected().size() + " players selected · Your local folder stays unchanged until you share.");
+			return;
+		}
 		loading = true;
 		notice = "Creating Shared Folder…";
 		refresh();
@@ -446,7 +449,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		discovering = true;
 		playerLoadFailed = false;
 		refresh();
-		ShareRecipientDiscovery.load(sharing, false, this::finishPlayerLoad);
+		ShareRecipientDiscovery.load(sharing, ShareRecipientDiscovery.Scope.WORLD, false, this::finishPlayerLoad);
 	}
 
 	private void retryLoadPlayers() {
@@ -454,7 +457,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		discovering = true;
 		playerLoadFailed = false;
 		refresh();
-		ShareRecipientDiscovery.load(sharing, true, this::finishPlayerLoad);
+		ShareRecipientDiscovery.load(sharing, ShareRecipientDiscovery.Scope.WORLD, true, this::finishPlayerLoad);
 	}
 
 	private void finishPlayerLoad(WaypointSharingService.Result<List<WaypointSharingService.Player>> result) {
@@ -607,7 +610,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			graphics.drawString(font, title, iconX + 22, panelY + 8, UiTheme.TEXT, false);
 			return;
 		}
-		if (mode != Mode.ONE_TIME) {
+		if (mode != Mode.ONE_TIME && !canChooseFolderMode()) {
 			super.renderModalHeaderTitle(graphics);
 			return;
 		}
@@ -616,7 +619,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		com.wwaypoints.client.compat.GuiCompat.blit(
 			graphics, SHARE_ICON, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, 0xFF5EA4FF
 		);
-		graphics.drawString(font, Component.literal("Share"), iconX + 22, panelY + 8, UiTheme.TEXT, false);
+		graphics.drawString(font, Component.literal(screenTitle(selection)), iconX + 22, panelY + 8, UiTheme.TEXT, false);
 	}
 
 	@Override
@@ -630,16 +633,24 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		}
 		String description = switch (mode) {
 			case HOME -> "Send once, synchronize a durable folder, or manage your Hoplite Party Folder.";
-			case ONE_TIME -> "Send " + (selection.size() == 1 ? "this item" : selection.size() + " items")
+			case ONE_TIME -> "Send " + (singleFolder() ? "this folder" : selection.size() == 1 ? "this waypoint" : selection.size() + " waypoints")
 				+ " to players in this world. Enter a username or choose below.";
-			case CREATE_FOLDER -> "Start permanent sharing for this server. Invite players now or later.";
+			case CREATE_FOLDER -> "Convert this folder to a shared folder. Invite players now or later.";
 			case INVITE -> "Invite someone in this world by exact username, or choose from local suggestions.";
 			case MANAGE -> sharedFolder != null && sharedFolder.owned()
 				? (owner.isBlank() ? "Manage access to this folder." : "Owner: " + owner + " / Manage folder access.")
 				: "This folder is synchronized. Only its owner can invite players or stop sharing.";
 		};
 		drawWrapped(graphics, description, x, panelY + 38, width, UiTheme.TEXT_MUTED, 2);
-		if (isPlayerPicker()) recipients.render(graphics, font);
+		if (isPlayerPicker()) {
+			if (!account.paid() && mode != Mode.INVITE) {
+				String rule = mode == Mode.CREATE_FOLDER ? "Live sync needs a paid owner. Invited players join free."
+					: "Free sending to paid members · Paid senders can send to anyone";
+				graphics.drawString(font, font.plainSubstrByWidth(rule, width), x,
+					panelY + (canChooseFolderMode() ? 132 : 68), UiTheme.TEXT_MUTED, false);
+			}
+			recipients.render(graphics, font);
+		}
 		if (mode == Mode.MANAGE && availablePlayersExpanded && sharedFolder != null
 			&& sharedFolder.owned() && account.paid()) {
 			availableInvites.render(graphics, font, discovering, playerLoadFailed);
@@ -779,6 +790,15 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		return mode == Mode.ONE_TIME || mode == Mode.CREATE_FOLDER || mode == Mode.INVITE;
 	}
 
+	private boolean canChooseFolderMode() {
+		return singleFolder() && !SharedFolderDraftService.isDraft(waypoint)
+			&& sharedFolder == null && (mode == Mode.ONE_TIME || mode == Mode.CREATE_FOLDER);
+	}
+
+	private boolean singleFolder() {
+		return WaypointSharePresentation.singleFolder(selection);
+	}
+
 	@Override
 	protected void renderModalOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
 		UiDropdown.renderGlobalMenu(graphics, mouseX, mouseY);
@@ -856,11 +876,9 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	}
 
 	private static String screenTitle(List<Waypoint> selection) {
-		if (selection == null || selection.size() != 1) return "Share";
-		Waypoint folder = selection.get(0);
-		if (folder == null || WaypointSharingService.get().sharedFolderFor(folder) == null) return "Share";
-		String name = folder.getName();
-		return "Manage " + (name == null || name.isBlank() ? "Shared Folder" : name.trim());
+		Waypoint waypoint = selection != null && selection.size() == 1 ? selection.get(0) : null;
+		return WaypointSharePresentation.title(selection, SharedFolderDraftService.isDraft(waypoint),
+			waypoint != null && WaypointSharingService.get().sharedFolderFor(waypoint) != null);
 	}
 
 	private void drawWrapped(GuiGraphics graphics, String value, int x, int y, int width, int color, int maxLines) {

@@ -17,6 +17,7 @@ final class SettingsSharingPage {
 		y = SettingsContentRows.addSectionSpacer(screen, y, 8);
 		if (screen.searchIndexingMode) {
 			y = addVerificationRow(screen, y, btnH, rowGap, "Sharing automatically uses your signed-in Minecraft account. Connect Patreon for extra features.");
+			y = addMembershipRow(screen, y, btnH, rowGap, null);
 			y = addReceivedAppearanceRow(screen, y, btnH, rowGap);
 			addReceivePolicyRow(screen, y, btnH, rowGap);
 			return;
@@ -28,11 +29,31 @@ final class SettingsSharingPage {
 		y = switch (state.status()) {
 			case SIGNED_OUT -> addVerificationRow(screen, y, btnH, rowGap, state.message());
 			case ERROR -> addRetryRow(screen, y, btnH, rowGap, state.message());
-			case CHECKING, STARTING, WAITING -> addPendingRow(screen, y, btnH, rowGap, state);
-			case SIGNED_IN -> addPlanRow(screen, y, btnH, rowGap, state);
+			case CHECKING -> addPendingRow(screen, y, btnH, rowGap, state);
+			case STARTING, WAITING, SIGNED_IN -> y;
 		};
+		y = addMembershipRow(screen, y, btnH, rowGap, state);
 		y = addReceivedAppearanceRow(screen, y, btnH, rowGap);
 		addReceivePolicyRow(screen, y, btnH, rowGap);
+	}
+
+	private static int addMembershipRow(SettingsScreen screen, int y, int btnH, int rowGap, SharingAuthService.Snapshot state) {
+		boolean linked = state != null && state.patreonConnected();
+		boolean pending = membershipPending(state);
+		String label = pending ? state.status() == SharingAuthService.Status.STARTING ? "Connecting…" : "Waiting for browser"
+			: linked ? "Unlink" : "Explore benefits";
+		UiButton benefits = new UiButton(0, 0, 10, btnH, Component.literal(label),
+			linked ? () -> unlink(screen) : () -> MembershipOfferScreen.open(screen, MembershipOffer.GENERAL, "", ""),
+			true, linked ? UiButton.Style.DANGER : UiButton.Style.PRIMARY);
+		if (pending || linked) benefits.active = state.status() == SharingAuthService.Status.SIGNED_IN;
+		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Patreon membership",
+			pending ? state.message() : linked ? (state.paid() ? "Paid plan" : "Free plan") + ". Patreon is connected to this Minecraft account."
+				: "Send to any player, own live shared folders, or power your Hoplite party. Compare tiers, then connect your account.", benefits);
+	}
+
+	static boolean membershipPending(SharingAuthService.Snapshot state) {
+		return state != null && (state.status() == SharingAuthService.Status.STARTING
+			|| state.status() == SharingAuthService.Status.WAITING);
 	}
 
 	private static int addVerificationRow(SettingsScreen screen, int y, int btnH, int rowGap, String description) {
@@ -50,25 +71,6 @@ final class SettingsSharingPage {
 		UiButton pending = new UiButton(0, 0, 10, btnH, Component.literal(label), () -> { });
 		pending.active = false;
 		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Sharing account", state.message(), pending);
-	}
-
-	private static int addPlanRow(SettingsScreen screen, int y, int btnH, int rowGap, SharingAuthService.Snapshot state) {
-		String plan = state.paid() ? "Paid plan" : "Free plan";
-		UiButton patreon = new UiButton(
-			0,
-			0,
-			10,
-			btnH,
-			Component.literal(state.patreonConnected() ? "Unlink" : "Connect Patreon"),
-			state.patreonConnected() ? () -> unlink(screen) : () -> connectPatreon(screen),
-			true,
-			state.patreonConnected() ? UiButton.Style.DANGER : UiButton.Style.PRIMARY
-		);
-		String description = state.patreonConnected()
-			? plan + ". Patreon is connected to this Minecraft account."
-			: plan + ". Connect Patreon for extra features.";
-		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap,
-			state.patreonConnected() ? "Patreon connected" : "Connect Patreon", description, patreon);
 	}
 
 	private static int addReceivedAppearanceRow(SettingsScreen screen, int y, int btnH, int rowGap) {
@@ -99,10 +101,6 @@ final class SettingsSharingPage {
 
 	private static void verifyMinecraft(SettingsScreen screen) {
 		SharingAuthService.get().retryMinecraftAuthentication(() -> refreshIfVisible(screen));
-	}
-
-	private static void connectPatreon(SettingsScreen screen) {
-		SharingAuthService.get().startSignIn("", () -> refreshIfVisible(screen));
 	}
 
 	private static void unlink(SettingsScreen screen) {

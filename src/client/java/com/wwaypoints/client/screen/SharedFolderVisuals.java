@@ -27,6 +27,15 @@ final class SharedFolderVisuals {
 				&& WaypointSharingService.get().sharedFolderFor(waypoint) != null);
 	}
 
+	/** Drafts keep their editing workflow, but only synchronized folders receive the gradient. */
+	static boolean usesSharedGradient(Waypoint waypoint) {
+		if (SharedFolderDraftService.isDraft(waypoint)) return false;
+		return isPartyFolder(waypoint)
+			|| (waypoint != null
+				&& waypoint.getType() == Waypoint.Type.FOLDER
+				&& WaypointSharingService.get().sharedFolderFor(waypoint) != null);
+	}
+
 	static Access access(Waypoint waypoint) {
 		if (!isSharedFolder(waypoint)) return null;
 		var party = PartySyncService.get().snapshot();

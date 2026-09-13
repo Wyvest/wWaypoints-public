@@ -150,7 +150,6 @@ final class SharingInvitationInboxScreen extends ScaledModalScreen {
 	private void renderPlayerFace(GuiGraphics graphics, String username, String senderUuid, int x, int y, int size) {
 		SharePlayerFace.render(graphics, username, senderUuid, x, y, size);
 	}
-
 	private void renderScrollbar(GuiGraphics graphics) {
 		UiListViewport.ScrollbarThumb thumb = UiListViewport.scrollbarThumb(
 			listY, listHeight, visibleRows, items.size(), scrollRow, 18

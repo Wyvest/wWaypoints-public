@@ -1,0 +1,242 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.sharing.PartySyncService;
+import com.wwaypoints.client.sharing.SharingAuthService;
+import com.wwaypoints.client.sharing.WaypointSharingService;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
+
+import java.net.URI;
+
+/** Reversible contextual offer; billing and secure account linking remain separate actions. */
+final class MembershipOfferScreen extends ScaledModalScreen {
+	private static final URI MEMBERSHIP_URI = URI.create("https://www.patreon.com/wSmoothie/membership");
+	private final MembershipOffer offer;
+	private final String selectionDetail;
+	private final SharingAuthService auth = SharingAuthService.get();
+	private final MembershipCelebrationTrigger celebration = new MembershipCelebrationTrigger(auth.snapshot().paid());
+	private SharingAuthService.Snapshot renderedAccount;
+	private String notice = "";
+	private boolean checking;
+	private boolean connectAfterVerification;
+	private boolean syncRequested;
+	private boolean renderedPartyPowered;
+	private long pollUntil;
+	private long nextPoll;
+	private MembershipOfferLayout layout;
+	private java.time.LocalDate renderedFreeUntil;
+
+	private java.time.LocalDate freePreviewDate() {
+		return offer == MembershipOffer.PARTY && !auth.snapshot().paid() && !partyPowered()
+			? com.wwaypoints.client.dev.DeveloperPreviewState.freeUntil() : null;
+	}
+
+	private MembershipOfferScreen(Screen parent, MembershipOffer offer, String summary, String detail) {
+		super(parent, Component.literal("wWaypoints / Patreon"), MembershipOfferLayout.WIDTH, 1000, 0);
+		this.offer = offer;
+		this.selectionDetail = detail.isBlank() ? summary : detail;
+	}
+
+	static void open(Screen parent, MembershipOffer offer, String summary, String detail) {
+		ScreenPopupHost.open(parent, new MembershipOfferScreen(parent, offer, summary, detail));
+	}
+
+	static void openParty(Screen parent) {
+		open(parent, MembershipOffer.PARTY, "Your Hoplite Party Folder", "");
+	}
+
+	@Override protected int minimumLayoutWidth() { return MembershipOfferLayout.WIDTH + 24; }
+	@Override protected int minimumLayoutHeight() { return measure().height() + 24; }
+
+	@Override protected int modalPanelBackground() {
+		return (offer == MembershipOffer.ONE_TIME || offer == MembershipOffer.GENERAL) ? 0xFF11141C : super.modalPanelBackground();
+	}
+
+	@Override protected void renderModalHeaderTitle(GuiGraphics graphics) {
+		if (offer != MembershipOffer.ONE_TIME && offer != MembershipOffer.GENERAL) {
+			super.renderModalHeaderTitle(graphics);
+			return;
+		}
+		graphics.drawString(font, "wWaypoints", panelX + MembershipOfferLayout.PADDING, panelY + 8, UiTheme.TEXT, false);
+		graphics.drawString(font, "Patreon", panelX + panelWidth - MembershipOfferLayout.PADDING - font.width("Patreon"),
+			panelY + 8, UiTheme.TEXT_MUTED, false);
+		graphics.hLine(panelX, panelX + panelWidth - 1, panelY + 24, UiTheme.CONTROL_BORDER);
+	}
+
+	private MembershipOfferLayout measure() {
+		String status = statusText();
+		int statusLines = status.isBlank() ? 0 : font.split(Component.literal(status),
+			MembershipOfferLayout.WIDTH - MembershipOfferLayout.PADDING * 2).size();
+		return MembershipOfferLayout.measure(offer, font.lineHeight,
+			(text, width) -> font.split(text.equals(PartyMembershipBenefits.TIER_NOTE)
+				? Component.literal(text).withStyle(net.minecraft.ChatFormatting.ITALIC) : Component.literal(text), width).size(), statusLines,
+			freePreviewDate() == null ? 0 : DeveloperFreePreviewButton.height(font,
+				MembershipOfferLayout.WIDTH - MembershipOfferLayout.PADDING * 2, freePreviewDate()));
+	}
+
+	@Override
+	protected void initModal() {
+		layout = measure();
+		renderedFreeUntil = freePreviewDate();
+		panelHeight = layout.height();
+		panelY = (height - panelHeight) / 2;
+		renderedAccount = auth.snapshot();
+		renderedPartyPowered = partyPowered();
+		if (!renderedAccount.paid()) syncRequested = false;
+		int x = panelX + MembershipOfferLayout.PADDING;
+		int w = panelWidth - MembershipOfferLayout.PADDING * 2;
+		boolean signedIn = renderedAccount.status() == SharingAuthService.Status.SIGNED_IN;
+		MembershipOffer.Action primary = MembershipOffer.action(renderedAccount.paid(), renderedPartyPowered, signedIn);
+		MembershipOfferButton membership = new MembershipOfferButton(x, panelY + layout.action(), w, MembershipOfferLayout.ACTION_HEIGHT,
+			switch (primary) { case CONTINUE -> "Continue"; case VERIFY -> "Verify access"; case MEMBERSHIP -> offer.action(); },
+			offer.accent(), false,
+			switch (primary) { case CONTINUE -> this::continueToParent; case VERIFY -> this::connectOrRefresh; case MEMBERSHIP -> this::openMembership; })
+			.withPowerEffect(offer == MembershipOffer.PARTY && primary == MembershipOffer.Action.MEMBERSHIP)
+			.withAccentTreatment((offer == MembershipOffer.ONE_TIME || offer == MembershipOffer.GENERAL) && primary == MembershipOffer.Action.MEMBERSHIP);
+		membership.active = primary != MembershipOffer.Action.VERIFY
+			|| (!checking && renderedAccount.status() != SharingAuthService.Status.CHECKING
+				&& renderedAccount.status() != SharingAuthService.Status.STARTING);
+		addModalWidget(membership);
+		if (offer == MembershipOffer.ONE_TIME || offer == MembershipOffer.GENERAL) addModalWidget(new MembershipOfferButton(x, panelY + layout.billing(),
+			w, 20, SendMembershipBenefits.TIERS_LINK, UiTheme.TEXT_MUTED, true, this::openMembership).withLinkAlignment(false));
+		if (renderedFreeUntil != null) addModalWidget(new DeveloperFreePreviewButton(x, panelY + layout.freePreview(),
+			w, layout.freePreviewHeight(), renderedFreeUntil, () -> {
+				notice = "Developer preview only. No free access or party syncing was enabled.";
+				rebuild();
+			}));
+		String linkLabel = switch (renderedAccount.status()) {
+			case CHECKING, STARTING -> "Verifying…";
+			case WAITING -> "Already a member? Connect";
+			case ERROR, SIGNED_OUT -> "Already a member? Connect";
+			default -> checking ? "Checking…" : renderedAccount.patreonConnected()
+				? MembershipOffer.connectionLabel(renderedAccount.paid(), true)
+				: "Already a member? Connect";
+		};
+		int connectX = x + MembershipOfferLayout.BACK_WIDTH + MembershipOfferLayout.GAP;
+		MembershipOfferButton connect = new MembershipOfferButton(connectX, panelY + layout.footer(),
+			w - MembershipOfferLayout.BACK_WIDTH - MembershipOfferLayout.GAP, MembershipOfferLayout.FOOTER_HEIGHT,
+			renderedPartyPowered ? "Party powered" : linkLabel, offer.accent(), true, this::connectOrRefresh);
+		if (offer == MembershipOffer.ONE_TIME || offer == MembershipOffer.GENERAL) connect.withLinkAlignment(true);
+		connect.active = !checking && !renderedPartyPowered && renderedAccount.status() != SharingAuthService.Status.CHECKING
+			&& renderedAccount.status() != SharingAuthService.Status.STARTING;
+		addModalWidget(connect);
+		addModalWidget(new MembershipOfferButton(x, panelY + layout.footer(), MembershipOfferLayout.BACK_WIDTH,
+			MembershipOfferLayout.FOOTER_HEIGHT, offer.returnLabel, UiTheme.TEXT_MUTED, false, this::closeToParent));
+		if (signedIn && renderedAccount.paid() && !syncRequested) {
+			syncRequested = true;
+			WaypointSharingService.get().requestSync();
+			PartySyncService.get().requestImmediateSync();
+		}
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		SharingAuthService.Snapshot account = auth.snapshot();
+		if (!account.equals(renderedAccount) || renderedPartyPowered != partyPowered()
+			|| !java.util.Objects.equals(renderedFreeUntil, freePreviewDate())) rebuild();
+		if (connectAfterVerification && account.status() == SharingAuthService.Status.SIGNED_IN) {
+			connectAfterVerification = false;
+			startPatreonLink();
+		}
+		long now = System.currentTimeMillis();
+		if (pollUntil > now && now >= nextPoll && !checking && !account.paid() && !renderedPartyPowered
+			&& account.status() == SharingAuthService.Status.SIGNED_IN) checkMembership();
+	}
+
+	private void openMembership() {
+		try {
+			Util.getPlatform().openUri(MEMBERSHIP_URI);
+			pollUntil = System.currentTimeMillis() + 120_000L;
+			nextPoll = System.currentTimeMillis() + 5_000L;
+			notice = "Choose a sharing tier, then connect your Patreon account here.";
+		} catch (Throwable ignored) {
+			notice = "Could not open your browser. Visit patreon.com/wSmoothie/membership, then return here.";
+		}
+		rebuild();
+	}
+
+	private void connectOrRefresh() {
+		SharingAuthService.Snapshot account = auth.snapshot();
+		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
+			connectAfterVerification = !account.patreonConnected();
+			auth.retryMinecraftAuthentication(this::accountChanged);
+		} else if (account.patreonConnected()) checkMembership();
+		else startPatreonLink();
+	}
+
+	private void startPatreonLink() {
+		celebration.linking();
+		auth.startSignIn("", this::accountChanged);
+	}
+
+	private void continueToParent() {
+		var account = auth.snapshot();
+		boolean celebrate = celebration.continueWith(account.status() == SharingAuthService.Status.SIGNED_IN, account.paid());
+		// Resolve the existing popup stack first so playback returns to the same hosted feature screen.
+		closeToParent();
+		if (celebrate) MembershipCelebrationOverlay.start(
+			com.wwaypoints.client.compat.ClientScreenCompat.screen(net.minecraft.client.Minecraft.getInstance()));
+	}
+
+	private void checkMembership() {
+		if (checking) return;
+		checking = true;
+		nextPoll = System.currentTimeMillis() + 5_000L;
+		notice = "Checking your current membership…";
+		boolean started = auth.refreshMembership(() -> {
+			checking = false;
+			SharingAuthService.Snapshot account = auth.snapshot();
+			notice = account.status() != SharingAuthService.Status.SIGNED_IN ? account.message()
+				: account.paid() ? "Membership active. Continue when you're ready."
+				: account.patreonConnected() ? "Patreon is connected, but paid sharing access isn't active yet. Check your tier or try again shortly."
+				: "Connect the Patreon account with your membership to this Minecraft account.";
+			accountChanged();
+		});
+		if (!started) {
+			checking = false;
+			notice = "An account check is already running. Try again in a moment.";
+		}
+		rebuild();
+	}
+
+	private void accountChanged() {
+		if (ScreenPopupHost.isActive(this)) rebuild();
+	}
+
+	private void rebuild() {
+		clearWidgets();
+		initModal();
+	}
+
+	private boolean partyPowered() {
+		if (offer != MembershipOffer.PARTY) return false;
+		PartySyncService service = PartySyncService.get();
+		var party = service.snapshot();
+		return party.present() && service.onCurrentNetwork() && !party.localOnly() && "active".equals(party.status());
+	}
+
+	@Override
+	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		MembershipOfferRenderer.render(graphics, font, offer, layout, panelX, panelY,
+			statusText(), renderedAccount.status() == SharingAuthService.Status.SIGNED_IN
+				&& (renderedAccount.paid() || renderedPartyPowered));
+	}
+
+	private String statusText() {
+		var account = auth.snapshot();
+		String status = notice.isBlank() ? offer == MembershipOffer.PARTY
+			? "" : selectionDetail : notice;
+		if (account.status() != SharingAuthService.Status.SIGNED_IN) status = account.message();
+		else if (partyPowered()) status = "Your party is powered. Everyone can join free.";
+		else if (account.paid()) {
+			boolean activating = offer == MembershipOffer.PARTY
+				&& PartyMembershipPrompt.visible();
+			status = activating ? "Membership active. Activating party sync…"
+				: "Membership active. " + (offer == MembershipOffer.PARTY ? "Return to your party." : offer == MembershipOffer.GENERAL ? "Your benefits are ready." : "Continue, then send when you're ready.");
+		}
+		return status;
+	}
+}

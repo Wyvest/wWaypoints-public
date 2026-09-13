@@ -412,19 +412,24 @@ final class WaypointListDropController {
 	}
 
 	static boolean finishListDrag(WaypointListScreen screen, MouseButtonEvent event) {
-		boolean returnImmediately = false;
+		DropCompletion completion = DropCompletion.CONTINUE;
 		if (screen.draggingActive) {
-			returnImmediately = completeActiveListDrag(screen, event);
+			completion = completeActiveListDrag(screen, event);
 			screen.restoreDragCollapsedContainers();
 		}
 		screen.draggingEntry = null;
 		screen.draggingActive = false;
 		screen.clearDragSelection();
 		screen.dragSortWarningShown = false;
-		return returnImmediately;
+		// Open only after release cleanup so returning cannot restore an active drag or repeat the move.
+		if (completion == DropCompletion.PARTY_MEMBERSHIP) {
+			MembershipOfferScreen.open(screen, MembershipOffer.PARTY, "This party is unpowered",
+				"Nothing was moved. Your waypoints stay where they are until you try again.");
+		}
+		return completion != DropCompletion.CONTINUE;
 	}
 
-	static boolean completeActiveListDrag(WaypointListScreen screen, MouseButtonEvent event) {
+	private static DropCompletion completeActiveListDrag(WaypointListScreen screen, MouseButtonEvent event) {
 		boolean multiDragging = screen.dragSelectionIds.size() > 1;
 		if (screen.isDragEligibleForDimensionDrop() && screen.isDragOverDimensionButton(event.x(), event.y())) {
 			WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
@@ -432,13 +437,13 @@ final class WaypointListDropController {
 			if (!permission.allowed()) {
 				screen.showStatusToast(permission.reason());
 				registerDropRejected(screen, null, null, multiDragging);
-				return true;
+				return DropCompletion.CONSUMED;
 			}
 			DimensionOption target = WaypointDimensionCopyService.dragDropConvertTarget(screen.menuDimension);
 			if (target != null) {
 				screen.copyWaypointToConvertedDimensionAndNavigate(screen.draggingEntry.waypoint, target);
 			}
-			return true;
+			return DropCompletion.CONSUMED;
 		}
 		if (screen.isBackDropTarget(event.x(), event.y())) {
 			WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
@@ -446,7 +451,7 @@ final class WaypointListDropController {
 			if (!permission.allowed()) {
 				screen.showStatusToast(permission.reason());
 				registerDropRejected(screen, null, null, multiDragging);
-				return true;
+				return DropCompletion.CONSUMED;
 			}
 			boolean changed = WaypointListDragMoveOutActions.moveDragSelectionToParent(screen);
 			if (changed) {
@@ -455,20 +460,41 @@ final class WaypointListDropController {
 			} else {
 				registerDropRejected(screen, null, null, multiDragging);
 			}
-			return true;
+			return DropCompletion.CONSUMED;
 		}
 		screen.ensureLayoutCache();
 		// Permissions can change through live sharing while the pointer is stationary.
 		ResolvedDropTarget resolved = computeDropTarget(screen, event.x(), event.y(), multiDragging);
 		DragIntentState dragState = dragIntentState(resolved);
+		if (offersPartyMembership(screen, event, resolved)) return DropCompletion.PARTY_MEMBERSHIP;
 		boolean changed = applyResolvedListDrop(screen, event, resolved, dragState, multiDragging);
 		if (changed) {
 			registerDropSuccess(screen, dragState, multiDragging);
 		} else if (dragState.intent != DragIntent.NONE) {
 			registerDropRejected(screen, resolved, dragState, multiDragging);
 		}
-		return false;
+		return DropCompletion.CONTINUE;
 	}
+
+	private static boolean offersPartyMembership(WaypointListScreen screen, MouseButtonEvent event, ResolvedDropTarget resolved) {
+		if (resolved == null || resolved.mode != DropMode.INVALID || !PartyMembershipPrompt.visible()) return false;
+		ListEntry target = resolved.containerEntry != null ? resolved.containerEntry
+			: resolved.target != null ? resolved.target.entry : null;
+		if (target == null || target.waypoint == null || !target.folderHeader) return false;
+		var party = com.wwaypoints.client.sharing.PartySyncService.get();
+		boolean targetsParty = target.waypoint.getId().equals(party.snapshot().localFolderId())
+			|| party.transientWaypointIds().contains(target.waypoint.getId());
+		boolean wantsMoveInto = !screen.isCustomSortOrder() || isMouseInContainerMoveIntoZone(screen, target, event.x())
+			|| screen.isRootScope() && !screen.dragSelectionHasFolder;
+		List<Waypoint> sources = dragSelectionWaypoints(screen);
+		boolean validMove = wantsMoveInto && !sources.isEmpty() && WaypointListDragRules.moveIntoAllowed(target,
+			screen.draggingEntry != null ? screen.draggingEntry.waypoint : null, screen.dragSelectionInvalid,
+			screen.dragSelectionIds.size() > 1, screen.dragSelectionHasLeaf, screen.dragSelectionHasGroup, screen.dragSelectionHasFolder)
+			&& sources.stream().allMatch(source -> WaypointsClient.waypointManager.canAddMemberToFolder(target.waypoint, source));
+		return PartyMembershipPrompt.offerForDrop(true, targetsParty, validMove, resolved.invalidReason);
+	}
+
+	private enum DropCompletion { CONTINUE, CONSUMED, PARTY_MEMBERSHIP }
 }
 
 

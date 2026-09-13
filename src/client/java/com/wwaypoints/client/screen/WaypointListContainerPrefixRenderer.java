@@ -48,7 +48,7 @@ final class WaypointListContainerPrefixRenderer {
 			int iconH = Math.max(1, WaypointListScreen.FOLDER_FOLD_BUTTON_W);
 			int iconX = textX;
 			int iconY = drawY + (rowHeight - iconH) / 2;
-			boolean sharedFolder = SharedFolderVisuals.isSharedFolder(waypoint);
+			boolean sharedFolder = SharedFolderVisuals.usesSharedGradient(waypoint);
 			if (sharedFolder) {
 				WaypointListRenderUtil.blitSharedFolderGradientIcon(guiGraphics, icon, iconX, iconY, iconW, iconH, tintArgb);
 			} else {

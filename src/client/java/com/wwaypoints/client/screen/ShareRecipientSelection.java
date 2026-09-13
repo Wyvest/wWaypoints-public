@@ -40,6 +40,11 @@ final class ShareRecipientSelection {
 		selected.clear();
 	}
 
+	void retain(List<String> usernames) {
+		var keys = usernames.stream().map(ShareRecipientSelection::key).collect(java.util.stream.Collectors.toSet());
+		selected.keySet().retainAll(keys);
+	}
+
 	List<String> candidates(String query) {
 		Map<String, String> names = new LinkedHashMap<>(selected);
 		for (String name : available) names.putIfAbsent(key(name), name);

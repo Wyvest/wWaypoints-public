@@ -22,6 +22,10 @@ final class WaypointSharedFolderEditor {
 	private int advancedBottom;
 	private int invitationsTop;
 	private int invitationsBottom;
+	private MembershipOfferButton membershipButton;
+	private boolean membershipVisible;
+	private String membershipAction = "";
+	private int membershipTop;
 
 	WaypointSharedFolderEditor(WaypointListScreen screen, int rowHeight) {
 		this.screen = screen;
@@ -34,7 +38,13 @@ final class WaypointSharedFolderEditor {
 	}
 
 	void refreshRoster() {
-		if (active() && !people.equals(FolderPeoplePreview.rows(screen.selected))) screen.updateActionButtons();
+		if (active() && (!people.equals(FolderPeoplePreview.rows(screen.selected))
+			|| membershipVisible != showMembership()
+			|| membershipVisible && !membershipAction.equals(PartyMembershipPrompt.actionLabel()))) screen.updateActionButtons();
+	}
+
+	private boolean showMembership() {
+		return active() && SharedFolderModeService.mode(screen.selected) == Mode.PARTY && PartyMembershipPrompt.visible();
 	}
 
 	void updateVisibility() {
@@ -56,6 +66,19 @@ final class WaypointSharedFolderEditor {
 			}
 		}
 		memberControls.update(visible, screen.selected, people);
+		membershipVisible = showMembership();
+		if (membershipVisible && membershipButton == null) {
+			membershipButton = PartyMembershipPrompt.button(0, 0, 150,
+				() -> { if (showMembership()) MembershipOfferScreen.openParty(screen); });
+			screen.addWaypointWidget(membershipButton);
+			WaypointListDetailsStateController.registerDetailsScrollWidget(screen, membershipButton, DetailsColumn.FULL);
+		}
+		if (membershipButton != null) {
+			membershipAction = PartyMembershipPrompt.actionLabel();
+			membershipButton.setMessage(Component.literal(membershipAction));
+			membershipButton.visible = membershipVisible;
+			membershipButton.active = membershipVisible;
+		}
 	}
 
 	void layout() {
@@ -65,7 +88,16 @@ final class WaypointSharedFolderEditor {
 			+ Math.max(18, screen.settingsRowGap + 14);
 		boolean party = SharedFolderModeService.mode(screen.selected) == Mode.PARTY;
 		advancedTop = WaypointListDetailsStateController.folderNamePanelBottom(screen) + 10;
-		WaypointSharedFolderEditorLayout layout = WaypointSharedFolderEditorLayout.create(advancedTop,
+		membershipTop = advancedTop;
+		int membershipHeight = membershipVisible
+			? PartyMembershipPrompt.height(screen.waypointListFont(), screen.detailsScrollWidth) + 10 : 0;
+		if (membershipVisible) {
+			membershipButton.setX(screen.detailsScrollLeft + 10);
+			membershipButton.setWidth(Math.max(1, screen.detailsScrollWidth - 20));
+			screen.detailsScrollState.putBaseY(membershipButton,
+				PartyMembershipPrompt.buttonY(screen.waypointListFont(), membershipTop, screen.detailsScrollWidth));
+		}
+		WaypointSharedFolderEditorLayout layout = WaypointSharedFolderEditorLayout.create(advancedTop + membershipHeight,
 			party ? 0 : screen.folderKeybindRow.getHeight(), Math.max(26, people.size() * memberRowHeight()),
 			screen.settingsRowGap);
 		if (!party) place(screen.folderKeybindRow, layout.keybindY());
@@ -82,6 +114,8 @@ final class WaypointSharedFolderEditor {
 				&& widget.getY() + widget.getHeight() <= screen.detailsScrollBottom;
 		}
 		memberControls.clip(viewportTop(), screen.detailsScrollBottom);
+		if (membershipButton != null) membershipButton.active &= membershipButton.getY() >= viewportTop()
+			&& membershipButton.getY() + membershipButton.getHeight() <= screen.detailsScrollBottom;
 		screen.compactAdvancedBounds = WaypointDetailsScrollLayout.CompactAdvancedBounds.EMPTY;
 	}
 
@@ -99,6 +133,8 @@ final class WaypointSharedFolderEditor {
 	void renderSections(GuiGraphics graphics) {
 		if (!active()) return;
 		int scroll = (int)Math.round(screen.detailsScroll);
+		if (membershipVisible) PartyMembershipPrompt.render(graphics, screen.waypointListFont(),
+			screen.detailsScrollLeft, membershipTop - scroll, screen.detailsScrollWidth);
 		if (SharedFolderModeService.mode(screen.selected) != Mode.PARTY) {
 			panel(graphics, advancedTop - scroll, advancedBottom - advancedTop, "Advanced");
 		}
@@ -110,10 +146,14 @@ final class WaypointSharedFolderEditor {
 			var person = people.get(index);
 			if (rowY + 34 >= viewportTop() && rowY < screen.detailsScrollBottom) {
 				SharingPeopleRow.render(graphics, screen.waypointListFont(), screen.detailsScrollLeft + 10, rowY,
-					Math.max(1, screen.detailsScrollWidth - 20), memberRowHeight() - 2, person.username(), person.role(),
+					Math.max(1, screen.detailsScrollWidth - 20), memberRowHeight() - 2,
+					SharedFolderModeService.mode(screen.selected) == Mode.PARTY
+						? PartyPeopleRoster.displayName(person.username(), com.wwaypoints.client.hoplite.HoplitePartyIntegration.partyMembers())
+						: person.username(), person.role(),
 					memberControls.hasVisibleControls(index), person.owner(), person.pending(),
 					memberControls.reservedWidth(index), person.connected(), person.paid(),
-					PartyMemberPresence.offlineLabel(person.offlineUntilMs(), System.currentTimeMillis()));
+					PartyMemberPresence.offlineLabel(person.offlineUntilMs(), System.currentTimeMillis()),
+					SharedFolderModeService.mode(screen.selected) == Mode.PARTY);
 			}
 			rowY += memberRowHeight();
 		}

@@ -33,9 +33,7 @@ final class SettingsNavigationRenderer {
 		int stripRight = last.x + last.w;
 		int stripTop = first.y;
 		int stripBot = first.y + first.h;
-		int containerBg = primary ? 1342703624 : 805832712;
-		UiRenderUtil.fillRounded(guiGraphics, stripLeft, stripTop, stripRight, stripBot, containerBg);
-		UiRenderUtil.outlineRounded(guiGraphics, stripLeft, stripTop, stripRight, stripBot, 822083583);
+		UiPillStyle.renderContainer(guiGraphics, stripLeft, stripTop, stripRight, stripBot, primary);
 		int pillPad = primary ? 3 : 2;
 		SettingsPillGroup group = primary ? SettingsPillGroup.PRIMARY_TAB : SettingsPillGroup.SECONDARY_TAB;
 		int targetIdx = -1;
@@ -63,8 +61,7 @@ final class SettingsNavigationRenderer {
 			int iy0 = Math.round(indicator.y0);
 			int ix1 = Math.round(indicator.x1);
 			int iy1 = Math.round(indicator.y1);
-			UiRenderUtil.fillRounded(guiGraphics, ix0, iy0, ix1, iy1, -14009771);
-			UiRenderUtil.outlineRounded(guiGraphics, ix0, iy0, ix1, iy1, -11756801);
+			UiPillStyle.renderPill(guiGraphics, ix0, iy0, ix1, iy1, true, false);
 		}
 
 		boolean pressingThisGroup = pillPressGroup == group;
@@ -79,10 +76,10 @@ final class SettingsNavigationRenderer {
 				: 0.0F;
 			boolean hovered = mouseX >= row.x && mouseX <= row.x + row.w && mouseY >= row.y && mouseY <= row.y + row.h;
 			if (!pressingThisGroup && hovered && tOverlap < 0.1F) {
-				UiRenderUtil.fillRounded(guiGraphics, px0, py0, px1, py1, 536870911);
+				UiPillStyle.renderPill(guiGraphics, px0, py0, px1, py1, false, true);
 			}
 
-			int labelColor = UiRenderUtil.argbLerp(-4208688, -1381654, tOverlap);
+			int labelColor = UiPillStyle.labelColor(tOverlap);
 			int textW = font != null ? font.width(row.label) : 0;
 			int textX = row.x + (row.w - textW) / 2;
 			int textY = row.y + (row.h - 8) / 2;
@@ -118,7 +115,7 @@ final class SettingsNavigationRenderer {
 				UiRenderUtil.fillRounded(guiGraphics, pillX0, pillY0, pillX1, pillY1, 536870911);
 			}
 			String label = labelFor.apply(row);
-			int color = UiRenderUtil.argbLerp(-4208688, -1381654, tOverlap);
+			int color = UiPillStyle.labelColor(tOverlap);
 			Identifier navIcon = iconFor.apply(row);
 			int labelX = row.x + 12;
 			if (navIcon != null) {

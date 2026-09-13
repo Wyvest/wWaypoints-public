@@ -59,7 +59,6 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, boxX, boxY, SELECT_BOX_SIZE, SELECT_BOX_SIZE,
 			chosen ? 0xFF69B0FF : 0xFF65707C);
 	}
-
 	@Override
 	protected void updateWidgetNarration(NarrationElementOutput output) {
 		boolean chosen = selected != null && selected.getAsBoolean();

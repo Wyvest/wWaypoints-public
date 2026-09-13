@@ -467,6 +467,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
 
    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
       SettingsScreenRenderCoordinator.render(this, guiGraphics, mouseX, mouseY, delta);
+	  MembershipCelebrationOverlay.render(this, guiGraphics);
    }
 
    int scFloor(int value) {

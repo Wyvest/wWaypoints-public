@@ -49,6 +49,8 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 		screenScale = UiScale.menuScaleFactor(minecraft, WaypointsClient.getConfig());
 		int actualWidth = minecraft.getWindow().getGuiScaledWidth();
 		int actualHeight = minecraft.getWindow().getGuiScaledHeight();
+		screenScale = ModalScaleFit.fit(screenScale, minecraft.getWindow().getGuiScale(),
+			actualWidth, actualHeight, minimumLayoutWidth(), minimumLayoutHeight());
 		width = Math.max(1, Math.round(actualWidth / screenScale));
 		height = Math.max(1, Math.round(actualHeight / screenScale));
 		panelWidth = Math.min(preferredPanelWidth, Math.max(220, width - 24));
@@ -59,6 +61,10 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	}
 
 	protected abstract void initModal();
+
+	/** Opt-in minimum logical canvas, including the modal's outer margins. */
+	protected int minimumLayoutWidth() { return 0; }
+	protected int minimumLayoutHeight() { return 0; }
 
 	final <T extends net.minecraft.client.gui.components.events.GuiEventListener & net.minecraft.client.gui.components.Renderable & net.minecraft.client.gui.narration.NarratableEntry> T addModalWidget(T widget) {
 		return addRenderableWidget(widget);
@@ -129,6 +135,7 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 		super.render(graphics, scaledMouseX, scaledMouseY, delta);
 		renderModalOverlay(graphics, scaledMouseX, scaledMouseY);
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
+		MembershipCelebrationOverlay.render(this, graphics);
 	}
 
 	@Override

@@ -215,7 +215,7 @@ final class WaypointListDragPreviewRenderer {
 			entry.groupHeader,
 			folderOpenIcon,
 			WaypointListRules.brightenColor(0xFF000000 | (waypoint.getColor() & 0xFFFFFF), 0.2f),
-			SharedFolderVisuals.isSharedFolder(waypoint),
+			SharedFolderVisuals.usesSharedGradient(waypoint),
 			folderFoldButtonW,
 			folderIconTextGap,
 			groupFoldButtonW

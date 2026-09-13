@@ -843,6 +843,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		WaypointListScreenRenderer.render(this, guiGraphics, mouseX, mouseY, delta, (g, mx, my, d) -> super.render(g, mx, my, d));
+		MembershipCelebrationOverlay.render(this, guiGraphics);
 	}
 
 	static final int QUICK_COLOR_SWATCH_COUNT = 9;

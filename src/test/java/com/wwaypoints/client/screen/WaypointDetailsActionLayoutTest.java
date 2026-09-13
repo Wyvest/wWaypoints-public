@@ -6,6 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class WaypointDetailsActionLayoutTest {
 	@Test
+	void waypointActionUsesSendWhileLinkedFolderUsesInvite() {
+		assertEquals("Send", WaypointDetailsActionLayout.sharingActionLabel(false));
+		assertEquals("Invite", WaypointDetailsActionLayout.sharingActionLabel(true));
+	}
+
+	@Test
 	void normalCoordinateEditingUsesBaseNameWidth() {
 		WaypointDetailsActionLayout.NameFieldLayout layout = WaypointDetailsActionLayout.nameFieldLayout(
 			100, 390, 108, 140, 999, true, false, true

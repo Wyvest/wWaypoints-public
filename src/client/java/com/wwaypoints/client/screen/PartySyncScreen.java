@@ -23,7 +23,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	private final PartySyncService party = PartySyncService.get();
 	private final WaypointSharingService sharing = WaypointSharingService.get();
 	private final SharingAuthService auth = SharingAuthService.get();
-	private final ShareRecipientPicker recipients = new ShareRecipientPicker();
+	private final ShareRecipientPicker recipients = new ShareRecipientPicker().partyFilters(true);
 	private final AvailablePlayerInviteList availableInvites = new AvailablePlayerInviteList();
 
 	private Mode mode;
@@ -45,6 +45,9 @@ final class PartySyncScreen extends ScaledModalScreen {
 	private List<PartyPeopleRoster.Person> displayedPeople = List.of();
 	private OffsetEditBox inviteUsername;
 	private UiButton inlineInviteButton;
+	private boolean membershipVisible;
+	private String membershipAction = "";
+	private int membershipOffset;
 
 	PartySyncScreen(Screen parent, Waypoint seed) {
 		super(parent, Component.literal("Manage Party Folder"), 500, 440, 320);
@@ -57,6 +60,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 		UiDropdown.closeAnyMenu();
 		PartySyncService.Info current = party.snapshot();
 		displayedParty = current;
+		membershipVisible = PartyMembershipPrompt.visible();
+		membershipAction = PartyMembershipPrompt.actionLabel();
 		if (!current.present() || !party.onCurrentNetwork()) {
 			resizeCreatePanel();
 			addHeaderCloseButton();
@@ -97,9 +102,12 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	private void resizeManagePanel(PartySyncService.Info current) {
 		panelWidth = Math.min(620, Math.max(220, width - 24));
+		membershipOffset = membershipVisible ? PartyMembershipPrompt.height(font, panelWidth - 28) + 10 : 0;
 		int rosterRows = Math.min(3, people(current).size());
-		int desiredHeight = 360 + rosterRows * 54;
-		panelHeight = Math.min(500, Math.max(360, Math.min(height - 24, desiredHeight)));
+		int availableHeight = availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0;
+		int desiredHeight = 390 + rosterRows * 54 + membershipOffset + availableHeight;
+		int minimumHeight = (membershipVisible ? 514 : 390) + availableHeight;
+		panelHeight = Math.min(620, Math.max(minimumHeight, Math.min(height - 24, desiredHeight)));
 		panelX = (width - panelWidth) / 2;
 		panelY = (height - panelHeight) / 2;
 	}
@@ -129,7 +137,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		boolean showInvite = canInvite(account);
 		int inviteHeight = showInvite ? (compact ? 82 : 56) : 0;
 		int availableHeight = showInvite && availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0;
-		int ownerTop = 64 + inviteHeight + (inviteHeight > 0 ? 36 : 12) + availableHeight;
+		int ownerTop = 64 + membershipOffset + inviteHeight + (inviteHeight > 0 ? 36 : 12) + availableHeight;
 		int rowHeight = compact ? 62 : 48;
 		int memberTop = ownerTop + rowHeight + 6;
 		int footerTop = panelHeight - 54;
@@ -137,6 +145,10 @@ final class PartySyncScreen extends ScaledModalScreen {
 		page = UiListViewport.clampScrollRow(page, displayedPeople.size(), capacity);
 		peopleLayout = new PartyPeopleLayout(ownerTop, rowHeight, capacity, 0, page,
 			Math.min(displayedPeople.size(), page + capacity));
+		if (membershipVisible) {
+			addModalWidget(PartyMembershipPrompt.button(x + 10, PartyMembershipPrompt.buttonY(font, panelY + 58, width),
+				width - 20, () -> MembershipOfferScreen.openParty(this)));
+		}
 		if (showInvite) buildInlineInvite(x, width, compact, inviteHeight);
 		buildMemberControls(x, width, compact);
 		int footerY = panelY + panelHeight - 40;
@@ -150,7 +162,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	}
 
 	private void buildInlineInvite(int x, int width, boolean compact, int inviteHeight) {
-		int fieldY = panelY + 74 + (compact ? 30 : 0);
+		int fieldY = panelY + 74 + membershipOffset + (compact ? 30 : 0);
 		int buttonWidth = 70;
 		int disclosureWidth = 26;
 		int fieldWidth = compact ? width - buttonWidth - disclosureWidth - 24
@@ -181,7 +193,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			setFocused(inviteUsername);
 		}
 		if (availablePlayersExpanded) {
-			availableInvites.build(this, x, panelY + 66 + inviteHeight, width - 8, loading, this::inviteUsername);
+			availableInvites.build(this, x, panelY + 66 + membershipOffset + inviteHeight, width - 8, loading, this::inviteUsername);
 		}
 	}
 
@@ -213,7 +225,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	private List<PartyPeopleRoster.Person> people(PartySyncService.Info current) {
 		return PartyPeopleRoster.people(current, HoplitePartyIntegration.partyMembers(),
-			sharing.invitations(), System.currentTimeMillis());
+			sharing.invitations(), System.currentTimeMillis()).stream()
+			.filter(person -> !HoplitePartyIntegration.partyMemberDeparted(person.username())).toList();
 	}
 
 	private List<String> availableInvitees() {
@@ -231,6 +244,15 @@ final class PartySyncScreen extends ScaledModalScreen {
 	private boolean canSubmitInlineInvite() {
 		return !loading && displayedParty != null && canInvite(auth.snapshot())
 			&& inviteUsernameValue.trim().matches("[A-Za-z0-9_]{3,16}");
+	}
+
+	@Override
+	protected int minimumLayoutWidth() { return 344; }
+
+	@Override
+	protected int minimumLayoutHeight() {
+		return (PartyMembershipPrompt.visible() ? 538 : 414)
+			+ (availablePlayersExpanded ? availableInvites.preferredHeight() + 4 : 0);
 	}
 
 	private boolean canInvite(SharingAuthService.Snapshot account) {
@@ -349,7 +371,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		discovering = true;
 		playerLoadFailed = false;
 		refresh();
-		ShareRecipientDiscovery.load(sharing, false, this::finishPlayerLoad);
+		ShareRecipientDiscovery.load(sharing, ShareRecipientDiscovery.Scope.PARTY, false, this::finishPlayerLoad);
 	}
 
 	private void finishPlayerLoad(WaypointSharingService.Result<List<WaypointSharingService.Player>> result) {
@@ -369,7 +391,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		discovering = true;
 		playerLoadFailed = false;
 		refresh();
-		ShareRecipientDiscovery.load(sharing, true, this::finishPlayerLoad);
+		ShareRecipientDiscovery.load(sharing, ShareRecipientDiscovery.Scope.PARTY, true, this::finishPlayerLoad);
 	}
 
 	private void remove(String username) {
@@ -414,6 +436,8 @@ final class PartySyncScreen extends ScaledModalScreen {
 	public void tick() {
 		super.tick();
 		if (!loading && (!party.snapshot().equals(displayedParty)
+			|| membershipVisible != PartyMembershipPrompt.visible()
+			|| membershipVisible && !membershipAction.equals(PartyMembershipPrompt.actionLabel())
 			|| mode == Mode.MANAGE && (!people(party.snapshot()).equals(displayedPeople)
 				|| displayedPartyUiRevision != HoplitePartyIntegration.partyUiRevision()))) refresh();
 	}
@@ -454,6 +478,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			recipients.render(graphics, font);
 		} else if (displayedParty != null && peopleLayout != null) {
 			drawWrapped(graphics, manageDescription(displayedParty), x, panelY + 38, width, UiTheme.TEXT_MUTED, 2);
+			if (membershipVisible) PartyMembershipPrompt.render(graphics, font, x, panelY + 58, width);
 			if (availablePlayersExpanded && canInvite(account)) {
 				availableInvites.render(graphics, font, discovering, playerLoadFailed);
 			}
@@ -469,11 +494,11 @@ final class PartySyncScreen extends ScaledModalScreen {
 		long pending = displayedPeople.stream().filter(PartyPeopleRoster.Person::pending).count();
 		boolean showInvite = canInvite(auth.snapshot());
 		if (showInvite) {
-			int cardY = panelY + 58;
+			int cardY = panelY + 58 + membershipOffset;
 			int cardHeight = width < 450 ? 82 : 56;
 			graphics.fill(x, cardY, x + width, cardY + cardHeight, UiTheme.CONTROL_BG_STRONG);
 			com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, cardY, width, cardHeight, UiTheme.CONTROL_BORDER);
-			WaypointListRenderUtil.blitTintedScaledIcon(graphics, SHARE_ICON, x + 12, cardY + 19, 18, 18, 16, UiTheme.TEXT);
+			WaypointListRenderUtil.blitTintedScaledIcon(graphics, SHARE_ICON, x + 12, cardY + 19, 16, 16, 16, UiTheme.TEXT);
 			graphics.drawString(font, "Invite Player", x + 42, cardY + 12, UiTheme.TEXT, false);
 			graphics.drawString(font, "Invite by username.", x + 42, cardY + 30, UiTheme.TEXT_MUTED, false);
 		}
@@ -485,18 +510,19 @@ final class PartySyncScreen extends ScaledModalScreen {
 		String ownerRole = localUsername != null && localUsername.equalsIgnoreCase(displayedParty.owner())
 			? "Leader (You)" : "Leader";
 		SharingPeopleRow.render(graphics, font, x, panelY + peopleLayout.rowTop(), width - 8, peopleLayout.rowHeight(),
-			displayedParty.owner(), ownerRole, false, true, false, 0, displayedParty.ownerConnected(),
+			PartyPeopleRoster.displayName(displayedParty.owner(), HoplitePartyIntegration.partyMembers()),
+			ownerRole, false, true, false, 0, displayedParty.ownerConnected(),
 			displayedParty.ownerPaid(), PartyMemberPresence.offlineLabel(
 				PartyMemberPresence.visibleOfflineUntil(displayedParty.owner(), displayedParty.ownerConnected()),
-				System.currentTimeMillis()));
+				System.currentTimeMillis()), true);
 		for (int index = peopleLayout.from(); index < peopleLayout.to(); index++) {
 			PartyPeopleRoster.Person person = displayedPeople.get(index);
 			SharingPeopleRow.render(graphics, font, x, panelY + peopleLayout.memberY(index), width - 8, peopleLayout.rowHeight(),
-				person.username(), person.pending() ? "Invited" : "Member",
+				PartyPeopleRoster.displayName(person.username(), HoplitePartyIntegration.partyMembers()), person.pending() ? "Invited" : "Member",
 				owned, false, false, owned ? 184 : 0, person.connected(), person.paid(),
 				PartyMemberPresence.offlineLabel(PartyMemberPresence.visibleOfflineUntil(
 					person.username(), person.connected()),
-					System.currentTimeMillis()));
+					System.currentTimeMillis()), true);
 		}
 		if (displayedPeople.isEmpty()) graphics.drawString(font, "No members or invitations yet",
 			x + 8, panelY + peopleLayout.memberY(peopleLayout.from()) + 6, UiTheme.TEXT_MUTED, false);
@@ -661,8 +687,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			}
 			inviteUsername = null;
 			inlineInviteButton = null;
-			clearWidgets();
-			initModal();
+			init();
 		});
 	}
 
@@ -670,15 +695,15 @@ final class PartySyncScreen extends ScaledModalScreen {
 		if (!current.present()) return "This party is no longer available.";
 		if (!current.active()) return statusDescription(current);
 		return current.owned()
-			? "Leader: " + current.owner() + " / Manage party access."
-			: "Leader: " + current.owner() + " / Party waypoints sync across this server network.";
+			? "Leader: " + PartyPeopleRoster.displayName(current.owner(), HoplitePartyIntegration.partyMembers()) + " / Manage party access."
+			: "Leader: " + PartyPeopleRoster.displayName(current.owner(), HoplitePartyIntegration.partyMembers()) + " / Party waypoints sync across this server network.";
 	}
 
 	private static String statusDescription(PartySyncService.Info current) {
 		return switch (current.status()) {
 			case "host_offline" -> "Host offline. The party expires in "
 				+ Math.max(0L, (current.graceSeconds() + 59L) / 60L) + " minutes.";
-			case "access_paused" -> "Cloud sync is paused until a party member has an active Patreon plan.";
+			case "access_paused" -> "Hoplite roster ready. Live sync is optional.";
 			default -> "The party is active, but its waypoints stay hidden until you join its network.";
 		};
 	}

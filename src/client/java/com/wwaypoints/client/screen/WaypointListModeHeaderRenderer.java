@@ -23,7 +23,7 @@ final class WaypointListModeHeaderRenderer {
 			: (bulkCollection != null
 				? "Changes apply to all selected items"
 				: (partyFolder
-					? "Requires at least one user with an active Patreon subscription"
+					? "Party roster follows your Hoplite party"
 					: "Changes save automatically"));
 		return new State(true, createMode, title, helperText);
 	}

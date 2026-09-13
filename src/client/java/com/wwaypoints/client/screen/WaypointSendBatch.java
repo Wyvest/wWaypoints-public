@@ -1,0 +1,49 @@
+package com.wwaypoints.client.screen;
+
+import com.wwaypoints.client.sharing.WaypointSharingService;
+import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointSharingCodec;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** Tracks each backend outcome so retries keep only undelivered recipients. */
+final class WaypointSendBatch {
+	private final int total;
+	private int completed;
+	private int sent;
+	private int membershipBlocked;
+	private final List<String> pending = new ArrayList<>();
+	private String firstFailure = "";
+
+	WaypointSendBatch(int total) { this.total = total; }
+
+	static void send(List<Waypoint> waypoints, List<String> recipients, Consumer<WaypointSendBatch> callback) {
+		WaypointSendBatch batch = new WaypointSendBatch(recipients.size());
+		for (String username : recipients) {
+			WaypointSharingService.get().sendOneTime(waypoints, username,
+				WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE, result -> {
+					if (batch.accept(username, result)) callback.accept(batch);
+				});
+		}
+	}
+
+	boolean accept(String username, WaypointSharingService.Result<String> result) {
+		completed++;
+		if (result.successful()) sent++;
+		else {
+			pending.add(username);
+			if ("paid_recipient_required".equals(result.errorCode())) membershipBlocked++;
+			if (firstFailure.isEmpty()) firstFailure = username + ": " + result.error();
+		}
+		return completed == total;
+	}
+
+	List<String> pending() { return List.copyOf(pending); }
+	boolean needsMembership() { return membershipBlocked > 0; }
+	String progress() { return sent + " sent · " + pending.size() + " remaining selected"; }
+	String notice(boolean folder) {
+		if (sent == total) return WaypointSharePresentation.sentNotice(folder, total);
+		return (sent > 0 ? "Sent to " + sent + " of " + total + " players. " : "") + firstFailure;
+	}
+}

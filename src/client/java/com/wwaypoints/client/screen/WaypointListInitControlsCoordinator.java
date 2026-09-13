@@ -310,7 +310,7 @@ final class WaypointListInitControlsCoordinator {
 			footerActionY,
 			80,
 			20,
-			Component.literal("Share"),
+			Component.literal("Send"),
 			screen::openSharing,
 			true,
 			UiButton.Style.PRIMARY

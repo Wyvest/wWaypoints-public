@@ -62,7 +62,7 @@ final class WaypointDetailsActionLayout {
 				boolean shareable = state.sharedFolder() || state.shareableSelection();
 				controls.shareButton().visible = shareable;
 				controls.shareButton().active = shareable;
-				controls.shareButton().setMessage(Component.literal(state.sharedFolder() ? "Invite" : "Share"));
+				controls.shareButton().setMessage(Component.literal(sharingActionLabel(state.sharedFolder())));
 				controls.shareButton().setX(state.windowLeft() + state.windowWidth() - 16 - 252);
 				controls.shareButton().setY(state.windowTop() + state.windowHeight() - 30);
 				controls.shareButton().setWidth(80);
@@ -86,12 +86,18 @@ final class WaypointDetailsActionLayout {
 			controls.createButton().setWidth(state.detailsWidth());
 		}
 		if (controls.closeButton() != null) {
+			controls.closeButton().setX(state.windowLeft() + state.windowWidth() - 16 - 80);
+			controls.closeButton().setWidth(80);
 			controls.closeButton().setMessage(Component.literal(state.hasSelection() || state.bulkEditing() ? "Done" : "Cancel"));
 		}
 	}
 
 	private static boolean showCoords(boolean bulkEditing, Waypoint.Type selectedType) {
 		return !bulkEditing && (selectedType == null || selectedType == Waypoint.Type.NORMAL || selectedType == Waypoint.Type.CLUMP);
+	}
+
+	static String sharingActionLabel(boolean sharedFolder) {
+		return sharedFolder ? "Invite" : "Send";
 	}
 
 	private static boolean coordsEditable(boolean bulkEditing, Waypoint.Type selectedType) {

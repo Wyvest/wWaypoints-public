@@ -24,10 +24,12 @@ public final class SharingAuthService {
 	private static final URI UNLINK_URI = URI.create("https://backend.wsmoothie.com/unlink");
 	private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(12);
 	private static final long POLL_SECONDS = 2L;
-	private static final SharingAuthService INSTANCE = new SharingAuthService(
-		HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NEVER).build(),
-		new PatreonAuthStore()
-	);
+	private static final class InstanceHolder {
+		private static final SharingAuthService INSTANCE = new SharingAuthService(
+			HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NEVER).build(),
+			new PatreonAuthStore()
+		);
+	}
 
 	private final HttpClient httpClient;
 	private final PatreonAuthStore authStore;
@@ -48,7 +50,7 @@ public final class SharingAuthService {
 	}
 
 	public static SharingAuthService get() {
-		return INSTANCE;
+		return InstanceHolder.INSTANCE;
 	}
 
 	public Snapshot snapshot() {
@@ -81,6 +83,19 @@ public final class SharingAuthService {
 		snapshot = new Snapshot(Status.CHECKING, false, false, "", "", "", "Verifying your Minecraft account…");
 		notifyChanged(onChanged);
 		beginMinecraftAuthentication(generation, onChanged);
+	}
+
+	/** Explicitly re-check entitlement after a membership purchase without discarding the Minecraft session. */
+	public synchronized boolean refreshMembership(Runnable onChanged) {
+		if (validationStarted) return false;
+		if (sessionToken.isEmpty()) {
+			retryMinecraftAuthentication(onChanged);
+			return true;
+		}
+		validationStarted = true;
+		patreonTransition = PatreonTransition.NONE;
+		requestStatus(sessionToken, ++flowGeneration, onChanged, true);
+		return true;
 	}
 
 	public synchronized void startSignIn(String ignoredMinecraftUsername, Runnable onChanged) {

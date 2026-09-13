@@ -22,10 +22,10 @@ final class FolderInviteScreen extends ScaledModalScreen {
 	private String notice = "";
 	private boolean inviteAllowed;
 	FolderInviteScreen(WaypointListScreen editor, Waypoint folder) {
-		super(editor, Component.literal("Invite Players"), 500, 440, 320);
+		super(editor, Component.literal("Invite Players"), 500, 360, 280);
 		this.editor = editor;
 		this.folder = folder;
-		picker.directUsernameSubmit(this::sendUsername);
+		picker.directUsernameSubmit(this::sendUsername).partyFilters(SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY);
 	}
 	@Override protected void initModal() {
 		inviteAllowed = canInvite();
@@ -41,7 +41,9 @@ final class FolderInviteScreen extends ScaledModalScreen {
 	}
 	private void load() {
 		discovering = true;
-		ShareRecipientDiscovery.load(WaypointSharingService.get(), loaded, result -> {
+		var scope = SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY
+			? ShareRecipientDiscovery.Scope.PARTY : ShareRecipientDiscovery.Scope.WORLD;
+		ShareRecipientDiscovery.load(WaypointSharingService.get(), scope, loaded, result -> {
 			discovering = false;
 			loaded = true;
 			failed = !result.successful();
@@ -112,6 +114,11 @@ final class FolderInviteScreen extends ScaledModalScreen {
 	}
 	@Override protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		picker.render(graphics, font);
+		if (notice.isBlank() && !picker.selected().isEmpty()) {
+			int count = picker.selected().size();
+			graphics.drawCenteredString(font, count + (count == 1 ? " player selected" : " players selected"),
+				panelX + panelWidth / 2, panelY + panelHeight - 56, UiTheme.TEXT_MUTED);
+		}
 		if (!notice.isBlank()) graphics.drawString(font, notice, panelX + padding, panelY + panelHeight - 60, UiTheme.TEXT_MUTED, false);
 	}
 	@Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {

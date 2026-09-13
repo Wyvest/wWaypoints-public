@@ -272,11 +272,11 @@ public final class WaypointSharingService {
 		SharingWorldContext context = context(client);
 		String token = auth.sessionToken();
 		if (isLocalUsername(username)) {
-			complete(client, callback, Result.failure("You cannot share with yourself."));
+			complete(client, callback, Result.failure("You cannot send waypoints to yourself."));
 			return;
 		}
 		if (waypoints == null || waypoints.isEmpty() || context == null || token.isBlank()) {
-			complete(client, callback, Result.failure("Sharing is unavailable right now."));
+			complete(client, callback, Result.failure("Sending is unavailable right now."));
 			return;
 		}
 		JsonObject payload = WaypointSharingCodec.snapshotSelection(WaypointsClient.waypointManager, waypoints, appearancePolicy);
@@ -284,7 +284,7 @@ public final class WaypointSharingService {
 			if (error == null) nextSyncAt = 0L;
 			complete(client, callback, error == null
 				? Result.success((waypoints.size() == 1 ? "Waypoint" : "Selection") + " sent to " + username + ".")
-				: Result.failure(message(error)));
+				: Result.failure(message(error), errorCode(error)));
 		});
 	}
 
@@ -915,6 +915,11 @@ public final class WaypointSharingService {
 		return "Could not reach the sharing service.";
 	}
 
+	private static String errorCode(Throwable error) {
+		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+		return cause instanceof SharingApiClient.SharingApiException apiError ? apiError.errorCode() : "";
+	}
+
 	private static <T> void complete(Minecraft client, Consumer<Result<T>> callback, Result<T> result) {
 		if (callback == null) return;
 		if (client != null) client.execute(() -> callback.accept(result));
@@ -966,7 +971,9 @@ public final class WaypointSharingService {
 	public record FolderPeople(String owner, List<String> members, boolean owned, boolean canEdit, Map<String, Boolean> memberPermissions) {
 	}
 
-	public record Result<T>(T value, String error) {
+	public record Result<T>(T value, String error, String errorCode) {
+		public Result(T value, String error) { this(value, error, ""); }
+		public static <T> Result<T> failure(String error, String code) { return new Result<>(null, error, code); }
 		public static <T> Result<T> success(T value) {
 			return new Result<>(value, null);
 		}

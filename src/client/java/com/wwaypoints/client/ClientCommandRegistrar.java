@@ -42,6 +42,8 @@ public final class ClientCommandRegistrar {
 		AutoPickTestCreator autoPickTestCreator
 	) {
 		CommandDispatcher<SharedSuggestionProvider> commands = (CommandDispatcher) dispatcher;
+		com.wwaypoints.client.dev.DeveloperCommandRegistrar.register(commands, message ->
+			com.wwaypoints.client.compat.ClientMessageCompat.chat(Minecraft.getInstance(), Component.literal(message)));
 			var addRoot = literal(ChatWaypointIntegration.ADD_COMMAND)
 				.requires(source -> ServerFeaturePolicy.allowsMod());
 

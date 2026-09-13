@@ -134,6 +134,7 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 				com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 			}
 		}
+		MembershipCelebrationOverlay.render(this, graphics);
 	}
 
 	private boolean pushOpenPose(GuiGraphics graphics) {

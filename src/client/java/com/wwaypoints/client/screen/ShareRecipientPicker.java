@@ -29,9 +29,11 @@ final class ShareRecipientPicker {
 	private boolean failed;
 	private boolean focusInput;
 	private boolean hoplite;
+	private boolean partyFilters;
 	private boolean loadingFriends;
 	private boolean requestedFriends;
 	private ShareRecipientFilter filter = ShareRecipientFilter.ALL;
+	private final PillIndicator filterIndicator = new PillIndicator();
 	private int x;
 	private int y;
 	private int width;
@@ -42,6 +44,11 @@ final class ShareRecipientPicker {
 	private boolean dragging;
 	private double grabOffset;
 
+	ShareRecipientPicker partyFilters(boolean enabled) {
+		partyFilters = enabled;
+		return this;
+	}
+
 	void setAvailable(List<String> usernames) {
 		selection.setAvailable(usernames);
 	}
@@ -49,6 +56,8 @@ final class ShareRecipientPicker {
 	List<String> selected() {
 		return selection.selected();
 	}
+
+	void retainSelected(List<String> usernames) { selection.retain(usernames); }
 
 	void clear() {
 		selection.clear();
@@ -72,7 +81,7 @@ final class ShareRecipientPicker {
 		this.discovering = discovering;
 		this.failed = failed;
 		this.refresh = refresh;
-		hoplite = HoplitePartyIntegration.active();
+		hoplite = partyFilters && HoplitePartyIntegration.active();
 		if (!hoplite) filter = ShareRecipientFilter.ALL;
 		boolean focus = focusInput || search != null && search.isFocused();
 		focusInput = false;
@@ -101,8 +110,8 @@ final class ShareRecipientPicker {
 			});
 		reload.active = !busy && !discovering && !loadingFriends;
 		host.addModalWidget(reload);
-		if (hoplite) buildFilters(host);
-		listY = y + (hoplite ? 97 : 70);
+		if (hoplite) buildFilters(host, font);
+		listY = y + (hoplite ? 100 : 70);
 		visibleRows = Math.max(1, (bottom - listY + ROW_GAP) / ROW_STRIDE);
 		listHeight = visibleRows * ROW_STRIDE - ROW_GAP;
 		rows.clear();
@@ -147,7 +156,7 @@ final class ShareRecipientPicker {
 	void render(GuiGraphics graphics, Font font) {
 		graphics.drawString(font, "Add recipients by username", x, y, UiTheme.TEXT, false);
 		String label = loadingFriends ? "Scanning friends list…"
-			: selected().isEmpty() ? "Available wWaypoints users"
+			: selected().isEmpty() || directUsernameSubmit != null ? "Available wWaypoints users"
 			: "Selected & wWaypoints users · " + selected().size() + " selected";
 		graphics.drawString(font, font.plainSubstrByWidth(label, width - 72), x, y + 51, UiTheme.TEXT_MUTED, false);
 		List<String> names = candidates();
@@ -219,24 +228,18 @@ final class ShareRecipientPicker {
 			HoplitePartyIntegration.friends(), HoplitePartyIntegration.lobbyPlayers());
 	}
 
-	private void buildFilters(ScaledModalScreen host) {
-		ShareRecipientFilter[] filters = ShareRecipientFilter.values();
-		int segmentWidth = (width - 8) / filters.length;
-		for (int index = 0; index < filters.length; index++) {
-			ShareRecipientFilter next = filters[index];
-			int segmentX = x + index * segmentWidth;
-			int size = index == filters.length - 1 ? x + width - 8 - segmentX : segmentWidth;
-			UiButton segment = new UiButton(segmentX, y + 70, size, 22, Component.literal(next.label()), () -> {
+	private void buildFilters(ScaledModalScreen host, Font font) {
+		ShareRecipientTabs tabs = new ShareRecipientTabs(x, y + 70, Math.min(width - 8, 240), 24,
+			() -> filter, filterIndicator, next -> {
+				if (filter == next) return;
 				filter = next;
 				scrollRow = 0;
 				if (next == ShareRecipientFilter.FRIENDS && !requestedFriends) refreshFriends();
 				refresh.run();
-			}, false, filter == next ? UiButton.Style.PRIMARY : UiButton.Style.DEFAULT);
-			segment.active = !busy;
-			host.addModalWidget(segment);
-		}
+			});
+		tabs.active = !busy;
+		host.addModalWidget(tabs);
 	}
-
 	private void refreshFriends() {
 		if (loadingFriends) return;
 		requestedFriends = true;

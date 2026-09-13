@@ -48,6 +48,13 @@ final class SharingPeopleRow {
 	static void render(GuiGraphics graphics, Font font, int x, int y, int width, int height,
 		String username, String role, boolean controls, boolean owner, boolean pending, int reservedControlsWidth,
 		Boolean connected, boolean paid, String inlineStatus) {
+		render(graphics, font, x, y, width, height, username, role, controls, owner, pending,
+			reservedControlsWidth, connected, paid, inlineStatus, false);
+	}
+
+	static void render(GuiGraphics graphics, Font font, int x, int y, int width, int height,
+		String username, String role, boolean controls, boolean owner, boolean pending, int reservedControlsWidth,
+		Boolean connected, boolean paid, String inlineStatus, boolean partyMember) {
 		graphics.fill(x, y, x + width, y + height, UiTheme.CONTROL_BG_STRONG);
 		GuiCompat.renderOutline(graphics, x, y, width, height, pending ? 0x807F6539 : UiTheme.CONTROL_BORDER);
 		if (pending && !controls) {
@@ -62,10 +69,16 @@ final class SharingPeopleRow {
 		int textY = y + (height - textBlockHeight) / 2;
 		SharePlayerFace.render(graphics, username, x + 8, faceY, 24);
 		int textWidth = Math.max(20, width - 52 - (pending ? Math.max(70, reservedControlsWidth) : reservedControlsWidth));
-		graphics.drawString(font, font.plainSubstrByWidth(username, textWidth), x + 42, textY, UiTheme.TEXT, false);
+		int nameX = x + 42;
+		String visibleName = font.plainSubstrByWidth(username, textWidth);
+		graphics.drawString(font, visibleName, nameX, textY, UiTheme.TEXT, false);
 		if (!hasRole) return;
 		int roleX = x + 42;
 		int roleColor = roleColor(connected, paid, owner);
+		if (partyMember && paid && !pending && !owner) {
+			PartyPowerActionVisuals.bolt(graphics, roleX, textY + font.lineHeight, 0xFFFFC857);
+			roleX += PartyPowerActionVisuals.ICON_WIDTH + 4;
+		}
 		Identifier permissionIcon = permissionIcon(role);
 		if (permissionIcon != null) {
 			int sourceSize = permissionIconSize(role);

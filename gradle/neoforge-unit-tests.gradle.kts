@@ -1,0 +1,78 @@
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.api.tasks.Sync
+import org.gradle.api.tasks.testing.Test
+import org.gradle.process.CommandLineArgumentProvider
+
+// FML 10+ requires a live loader even for SharedConstants. Use its own headless
+// JUnit bootstrap, matched to the loader declared by this target's userdev bundle.
+// Loom flattens loader libraries, so their published junit-fml constraint is lost.
+val fmlLoaderVersion = providers.provider {
+    val userdev = configurations.getByName("forgeUserdev").singleFile
+    ZipFile(userdev).use { archive ->
+        val config = archive.getInputStream(archive.getEntry("config.json")).use {
+            JsonSlurper().parse(it) as Map<*, *>
+        }
+        val coordinates = (config["libraries"] as List<*>).filterIsInstance<String>()
+            .single { it.startsWith("net.neoforged.fancymodloader:loader:") }
+        coordinates.substringAfterLast(':').substringBefore('@')
+    }
+}
+
+dependencies.addProvider("testRuntimeOnly", fmlLoaderVersion.map {
+    "net.neoforged.fancymodloader:junit-fml:$it"
+})
+// The loader's session listener uses the JUnit Platform 1.13 session store.
+dependencies.add("testImplementation", dependencies.platform("org.junit:junit-bom:5.13.4"))
+
+val javaSourceSets = extensions.getByType<JavaPluginExtension>().sourceSets
+val mainSources = javaSourceSets.named("main")
+val testSources = javaSourceSets.named("test")
+val metadataDirectory = layout.buildDirectory.dir("generated/neoforge-unit-test-metadata")
+val manifestContents = "Manifest-Version: 1.0\nFMLModType: GAMELIBRARY\n" +
+    "Automatic-Module-Name: wwaypoints.tests\n\n"
+
+val prepareNeoForgeUnitTestMetadata = tasks.register<Sync>("prepareNeoForgeUnitTestMetadata") {
+    from(tasks.named("processResources")) {
+        exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml", "META-INF/MANIFEST.MF")
+    }
+    into(metadataDirectory)
+    inputs.property("manifest", manifestContents)
+    outputs.dir(metadataDirectory)
+    doLast {
+        val manifest = metadataDirectory.get().file("META-INF/MANIFEST.MF").asFile
+        manifest.parentFile.mkdirs()
+        manifest.writeText(manifestContents)
+    }
+}
+
+// Load real main/test classes together in FML's transforming game layer, without
+// constructing the client mod during a headless unit test. Include processed
+// assets in the same module so Class.getResource works; its client mods.toml is
+// replaced only in this test copy by GAMELIBRARY metadata.
+val testGameLibrary = files(metadataDirectory, mainSources.map { it.output.classesDirs },
+    testSources.map { it.output })
+
+// FML writes config and cache files into its working directory. Keep targets
+// isolated while retaining the relative paths used by source-contract tests.
+val testDirectory = layout.buildDirectory.dir("neoforge-unit-test")
+val contractSources = rootProject.fileTree("src/client/java")
+val prepareNeoForgeUnitTestDirectory = tasks.register<Sync>("prepareNeoForgeUnitTestDirectory") {
+    from(contractSources) { into("src/client/java") }
+    into(testDirectory)
+}
+
+tasks.named<Test>("test") {
+    dependsOn(prepareNeoForgeUnitTestMetadata, prepareNeoForgeUnitTestDirectory)
+    workingDir = testDirectory.get().asFile
+    inputs.files(contractSources)
+    // The transforming module loader accesses MethodHandles.Lookup.IMPL_LOOKUP.
+    jvmArgs("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        val folders = testGameLibrary.filter { it.exists() }.files.joinToString(File.pathSeparator) {
+            "wwaypoints_tests%%${it.absolutePath}"
+        }
+        listOf("-Dfml.modFolders=$folders")
+    })
+}

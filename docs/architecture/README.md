@@ -531,6 +531,9 @@ after returning to that world.
 
 `MembershipOfferScreen` presents a general Patreon benefits page plus contextual one-time-send,
 durable live-folder and Hoplite sponsorship offers using `MembershipOffer` copy.
+Free-user shared-folder creation opens the live-folder offer before creating a draft.
+That offer reuses the general four-benefit grid, states the $3/month requirement,
+and keeps the existing Patreon checkout and account-linking actions.
 The launch-gated `/dev celebration [swirl|aurora|constellation]` sandbox uses
 `MembershipCelebrationScreen`, a focus-aware playback clock, and a separate
 decorative renderer. It waits for Continue and supports switching/replaying demos
@@ -543,9 +546,6 @@ The effect builds for 2.4 seconds and resolves by 3.6 seconds; the confirmation
 docks at the top, holds until 6.7 seconds, and exits by 7.4 seconds. Focus loss
 pauses its clock; changing screens dismisses it.
 `MembershipCelebrationCopy` selects either thank-you headline with equal probability
-Free-user shared-folder creation opens the live-folder offer before creating a draft.
-That offer reuses the general four-benefit grid, states the $3/month requirement,
-and keeps the existing Patreon checkout and account-linking actions.
 once per playback and supplies the shared live/demo membership confirmation copy.
 Settings, send, live-folder, and party offers all use this same handler;
 background auth callbacks never start playback and sponsored free members do not trigger it.
@@ -766,6 +766,8 @@ through `ClientCommandRegistrar` and `dev/DeveloperCommandRegistrar`. Its proces
 `DeveloperPreviewState` controls only the optional dated gray party-offer preview
 button (`/dev free until YYYY-MM-DD`, `/dev free off`); no entitlement or sharing
 service consumes this state. Normal launches default off. See `dev/README.md`.
+The celebration demo queues its screen after chat closes using `tell` before
+Minecraft 1.21.2 and `schedule` on later targets; executing inline would close the demo.
 
 ```powershell
 .\gradlew.bat test
@@ -798,6 +800,7 @@ both profiles' game data and credentials when rerunning; inspect each profile's
 `cleanVersionBuilds` removes only generated `versions/*/build` output while preserving collected cohort JARs.
 
 Tests cover persistence/migration, manager hierarchy rules, creation services, label/preset behavior, UI math/state models, import/export helpers, and render contracts. Runtime checks must use an isolated CLI/Gradle instance, never a personal launcher installation.
+NeoForge 1.21.9+ unit tests use `gradle/neoforge-unit-tests.gradle.kts` and the target's matching official `junit-fml` bootstrap. Real mod/test classes and processed assets load together as a test-only `GAMELIBRARY`; client mod metadata is omitted from that copy so headless tests do not initialize the client entrypoint. The test JVM opens `java.lang.invoke` for FML's transforming module loader. Each target gets a separate `build/neoforge-unit-test` working directory and a copy of client sources for the existing source-contract tests. Loader configuration and caches stay there. These tests verify native classes and domain behavior; they do not replace a real client launch or UI checks.
 `scripts/shared-folder-reliability.ps1` runs the separate durable-folder suite on
 already launched authenticated LAN profiles. Its Initial/AfterRestart stages
 check shared snapshots, cap rejection, permissions, owner-offline edits,

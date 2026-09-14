@@ -73,8 +73,11 @@ public final class DeveloperCommandRegistrar {
 
 	private static int openCelebration(int variant) {
 		// Chat closes synchronously after command dispatch; open on the next client task.
-		net.minecraft.client.Minecraft.getInstance().schedule(() ->
-			com.wwaypoints.client.screen.MembershipCelebrationScreen.openDemo(variant));
+		Runnable open = () -> com.wwaypoints.client.screen.MembershipCelebrationScreen.openDemo(variant);
+		//? if >=1.21.2
+		net.minecraft.client.Minecraft.getInstance().schedule(open);
+		//? if <1.21.2
+		//net.minecraft.client.Minecraft.getInstance().tell(open);
 		return 1;
 	}
 }

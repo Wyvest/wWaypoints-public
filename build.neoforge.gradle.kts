@@ -88,6 +88,10 @@ tasks.test {
     workingDir = rootProject.projectDir
 }
 
+if (sc.current.parsed >= "1.21.9") {
+    apply(from = rootProject.file("gradle/neoforge-unit-tests.gradle.kts"))
+}
+
 tasks.processResources {
     exclude("fabric.mod.json", "quilt.mod.json", "META-INF/mods.toml")
     if (sc.current.parsed < "1.21.6") {

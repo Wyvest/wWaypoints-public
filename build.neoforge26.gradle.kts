@@ -84,6 +84,8 @@ tasks.test {
     workingDir = rootProject.projectDir
 }
 
+apply(from = rootProject.file("gradle/neoforge-unit-tests.gradle.kts"))
+
 tasks.processResources {
     exclude("fabric.mod.json", "quilt.mod.json", "META-INF/mods.toml")
     val props = mapOf(

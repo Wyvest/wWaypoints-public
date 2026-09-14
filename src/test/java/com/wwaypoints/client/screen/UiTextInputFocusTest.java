@@ -35,7 +35,7 @@ class UiTextInputFocusTest {
 
 	@Test
 	void hiddenInputCannotRetainFocusAtItsOldBounds() {
-		EditBox input = new EditBox(null, 10, 10, 100, 20, Component.empty());
+		EditBox input = new TestEditBox();
 		input.setFocused(true);
 		input.visible = false;
 		assertTrue(UiTextInputFocus.blurOutside(input, 15, 15));
@@ -51,9 +51,22 @@ class UiTextInputFocusTest {
 		}
 
 		EditBox input() {
-			EditBox input = new EditBox(null, 10, 10, 100, 20, Component.empty());
+			EditBox input = new TestEditBox();
 			inputs.add(input);
 			return input;
 		}
+	}
+
+	// Keep native hit testing, but isolate focus policy from Minecraft's input
+	// subsystem, which EditBox.setFocused requires starting in 26.2.
+	private static final class TestEditBox extends EditBox {
+		private boolean focused;
+
+		TestEditBox() {
+			super(null, 10, 10, 100, 20, Component.empty());
+		}
+
+		@Override public void setFocused(boolean focused) { this.focused = focused; }
+		@Override public boolean isFocused() { return focused; }
 	}
 }

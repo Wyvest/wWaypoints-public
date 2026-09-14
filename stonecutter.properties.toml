@@ -1,7 +1,7 @@
 mod.id = "wwaypoints"
 mod.name = "wWaypoints"
 mod.group = "com.wwaypoints"
-mod.version = "0.8.0-alpha"
+mod.version = "0.8.0"
 
 loomx.loom_version = "1.17-SNAPSHOT"
 deps.fabric_loader = "0.18.2"

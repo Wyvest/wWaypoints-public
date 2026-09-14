@@ -2,7 +2,7 @@
 
 This is the compact, durable orientation document for contributors working in this repository. It describes the checked-in code, not a product wish list. Read `CONTRIBUTING.md` first for branch and verification rules, then read only the sections here relevant to the task. Update this file when a change makes it inaccurate.
 
-Last code review: 2026-08-31. Checkout: multi-version Fabric/Quilt, NeoForge, and Forge, mod `0.8.0-alpha`, Java 17/21/25 by Minecraft target.
+Last code review: 2026-08-31. Checkout: multi-version Fabric/Quilt, NeoForge, and Forge, mod `0.8.0`, Java 17/21/25 by Minecraft target.
 
 ## What the mod owns
 

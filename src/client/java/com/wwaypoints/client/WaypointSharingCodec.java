@@ -39,7 +39,7 @@ public final class WaypointSharingCodec {
 	}
 
 	public static JsonObject snapshotWaypoint(WaypointManager manager, Waypoint waypoint, AppearancePolicy appearancePolicy) {
-		return snapshot(manager, waypoint != null ? List.of(waypoint) : List.of(), appearancePolicy);
+		return snapshot(manager, waypoint != null ? List.of(waypoint) : List.of(), appearancePolicy, false);
 	}
 
 	public static JsonObject snapshotSelection(
@@ -68,7 +68,7 @@ public final class WaypointSharingCodec {
 				if (group != null) queue.addAll(group.getMemberIds());
 			}
 		}
-		return snapshot(manager, items, appearancePolicy);
+		return snapshot(manager, items, appearancePolicy, false);
 	}
 
 	public static JsonObject snapshotFolder(WaypointManager manager, String folderId) {
@@ -110,7 +110,7 @@ public final class WaypointSharingCodec {
 				if (children != null) queue.addAll(children.getMemberIds());
 			}
 		}
-		return snapshot(manager, items, appearancePolicy);
+		return snapshot(manager, items, appearancePolicy, true);
 	}
 
 	public static Waypoint importOneTime(WaypointManager manager, JsonObject payload, String deliveryId) {
@@ -156,6 +156,7 @@ public final class WaypointSharingCodec {
 		copy.remove("uiState");
 		WaypointStorage.LoadResult loaded = WaypointStorageV10Reader.loadV10(copy);
 		merge(manager, loaded, Set.of(), appearancePolicy(payload));
+		ReceivedWaypointHighlights.mark(manager, remappedIds.values());
 		return manager.getById(localId);
 	}
 
@@ -164,8 +165,11 @@ public final class WaypointSharingCodec {
 		if (manager == null || payload == null) {
 			return null;
 		}
-		SharingEditAttribution.accept(payload);
-		WaypointStorage.LoadResult loaded = WaypointStorageV10Reader.loadV10(payload);
+		JsonObject sharedPayload = payload.deepCopy();
+		stripLocalOnlyFolderProperties(sharedPayload);
+		stripFolderVisibility(sharedPayload);
+		SharingEditAttribution.accept(sharedPayload);
+		WaypointStorage.LoadResult loaded = WaypointStorageV10Reader.loadV10(sharedPayload);
 		String incomingFolderId = loaded.waypoints().stream()
 			.filter(waypoint -> waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER)
 			.map(Waypoint::getId)
@@ -175,10 +179,16 @@ public final class WaypointSharingCodec {
 			return null;
 		}
 		Set<String> removed = collectContainerTree(manager, previousFolderId);
+		Set<String> receivedIds = new HashSet<>();
 		for (Waypoint incoming : loaded.waypoints()) {
-			if (incoming != null) removed.add(incoming.getId());
+			if (incoming != null) {
+				if (manager.getById(incoming.getId()) == null) receivedIds.add(incoming.getId());
+				removed.add(incoming.getId());
+			}
 		}
-		merge(manager, loaded, removed, appearancePolicy(payload));
+		preserveLocalFolderVisibility(manager, loaded);
+		merge(manager, loaded, removed, appearancePolicy(sharedPayload));
+		ReceivedWaypointHighlights.mark(manager, receivedIds);
 		manager.removeWaypointFromFolder(incomingFolderId);
 		WaypointDataRevision.markExternalChange();
 		return incomingFolderId;
@@ -223,7 +233,12 @@ public final class WaypointSharingCodec {
 		}
 	}
 
-	private static JsonObject snapshot(WaypointManager manager, List<Waypoint> waypoints, AppearancePolicy appearancePolicy) {
+	private static JsonObject snapshot(
+		WaypointManager manager,
+		List<Waypoint> waypoints,
+		AppearancePolicy appearancePolicy,
+		boolean localFolderVisibility
+	) {
 		if (manager == null) return emptySnapshot();
 		AppearancePolicy policy = appearancePolicy != null ? appearancePolicy : AppearancePolicy.SHARE_APPEARANCE;
 		JsonObject root = WaypointStorageSerializer.buildLegacyRoot(
@@ -234,6 +249,7 @@ public final class WaypointSharingCodec {
 		);
 		materializeAppearance(root, waypoints);
 		stripLocalOnlyFolderProperties(root);
+		if (localFolderVisibility) stripFolderVisibility(root);
 		if (policy == AppearancePolicy.RECIPIENT_DEFAULTS) stripSharedAppearance(root);
 		compactSnapshot(root);
 		JsonObject sharing = new JsonObject();
@@ -348,6 +364,26 @@ public final class WaypointSharingCodec {
 			if (properties == null) continue;
 			properties.remove("folderKeybind");
 			if (properties.size() == 0) item.remove("properties");
+		}
+	}
+
+	private static void stripFolderVisibility(JsonObject root) {
+		JsonArray items = root.getAsJsonArray("items");
+		if (items == null) return;
+		for (JsonElement element : items) {
+			if (!element.isJsonObject()) continue;
+			JsonObject item = element.getAsJsonObject();
+			if (!"folder".equals(item.has("type") ? item.get("type").getAsString() : "")) continue;
+			JsonObject display = item.getAsJsonObject("display");
+			if (display != null) display.remove("hidden");
+		}
+	}
+
+	private static void preserveLocalFolderVisibility(WaypointManager manager, WaypointStorage.LoadResult loaded) {
+		for (Waypoint incoming : loaded.waypoints()) {
+			if (incoming == null || incoming.getType() != Waypoint.Type.FOLDER) continue;
+			Waypoint existing = manager.getById(incoming.getId());
+			incoming.setHidden(existing != null && existing.getType() == Waypoint.Type.FOLDER && existing.isHidden());
 		}
 	}
 

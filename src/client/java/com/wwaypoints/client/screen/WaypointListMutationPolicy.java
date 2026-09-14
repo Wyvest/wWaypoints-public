@@ -22,6 +22,15 @@ final class WaypointListMutationPolicy {
 		return firstDenied(selection, waypoint -> sourceReason(manager, waypoint, editsFolderMetadata), null, ignored -> null);
 	}
 
+	static Decision canMutateVisibility(WaypointManager manager, List<Waypoint> selection) {
+		if (selection == null || selection.isEmpty()) return new Decision(false, "Nothing selected.");
+		return firstDenied(selection,
+			waypoint -> waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER
+				? null : sourceReason(manager, waypoint, true),
+			null,
+			ignored -> null);
+	}
+
 	static Decision canCreateIn(Waypoint destination) {
 		return destination == null ? ALLOWED : decision(destinationReason(destination));
 	}

@@ -155,6 +155,7 @@ class WaypointSharingCodecTest {
 			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
 		Waypoint folder = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Trip", 0x7755EE,
 			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		folder.setHidden(true);
 		sender.addMemberToFolder(folder, member);
 		Waypoint loose = sender.createWaypointWithId("loose-id", new BlockPos(9, 70, 2), "Portal", 0xFFAA33,
 			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
@@ -168,6 +169,7 @@ class WaypointSharingCodecTest {
 
 		assertNotNull(imported);
 		assertEquals(Waypoint.Type.FOLDER, imported.getType());
+		assertTrue(imported.isHidden());
 		assertEquals(List.of("shared-once-delivery-2"), recipient.getFolderData(imported.getId()).getMemberIds());
 		assertEquals("Portal", recipient.getById("shared-once-delivery-1").getName());
 		assertEquals("Mine", recipient.getById("shared-once-delivery-2").getName());
@@ -210,6 +212,78 @@ class WaypointSharingCodecTest {
 		var item = snapshot.getAsJsonArray("items").get(0).getAsJsonObject();
 
 		assertEquals(false, item.has("properties") && item.getAsJsonObject("properties").has("folderKeybind"));
+	}
+
+	@Test
+	void sharedFolderSnapshotKeepsFolderVisibilityLocalAndWaypointVisibilityShared() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint waypoint = sender.createWaypointWithId("waypoint-id", BlockPos.ZERO, "Waypoint", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		Waypoint subfolder = sender.createWaypointWithId("subfolder-id", BlockPos.ZERO, "Subfolder", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		Waypoint root = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Shared Folder", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		sender.addMemberToFolder(root, subfolder);
+		sender.addMemberToFolder(subfolder, waypoint);
+		var visibleSnapshot = WaypointSharingCodec.snapshotFolder(sender, root.getId());
+		root.setHidden(true);
+		subfolder.setHidden(true);
+		var folderHiddenSnapshot = WaypointSharingCodec.snapshotFolder(sender, root.getId());
+		waypoint.setHidden(true);
+
+		var snapshot = WaypointSharingCodec.snapshotFolder(sender, root.getId());
+
+		assertEquals(visibleSnapshot, folderHiddenSnapshot);
+		assertNotEquals(folderHiddenSnapshot, snapshot);
+		assertFalse(item(snapshot, root.getId()).getAsJsonObject("display").has("hidden"));
+		assertFalse(item(snapshot, subfolder.getId()).getAsJsonObject("display").has("hidden"));
+		assertTrue(item(snapshot, waypoint.getId()).getAsJsonObject("display").get("hidden").getAsBoolean());
+	}
+
+	@Test
+	void sharedFolderRefreshPreservesLocalFolderVisibilityAndAppliesWaypointVisibility() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint waypoint = sender.createWaypointWithId("waypoint-id", BlockPos.ZERO, "Waypoint", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		Waypoint subfolder = sender.createWaypointWithId("subfolder-id", BlockPos.ZERO, "Subfolder", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		Waypoint root = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Shared Folder", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		sender.addMemberToFolder(root, subfolder);
+		sender.addMemberToFolder(subfolder, waypoint);
+		WaypointManager recipient = new WaypointManager();
+		WaypointSharingCodec.replaceSharedFolder(recipient, null,
+			WaypointSharingCodec.snapshotFolder(sender, root.getId()));
+		recipient.getById(root.getId()).setHidden(true);
+		recipient.getById(subfolder.getId()).setHidden(true);
+
+		waypoint.setHidden(true);
+		WaypointSharingCodec.replaceSharedFolder(recipient, root.getId(),
+			WaypointSharingCodec.snapshotFolder(sender, root.getId()));
+
+		assertTrue(recipient.getById(root.getId()).isHidden());
+		assertTrue(recipient.getById(subfolder.getId()).isHidden());
+		assertTrue(recipient.getById(waypoint.getId()).isHidden());
+	}
+
+	@Test
+	void legacySharedFolderVisibilityDoesNotBecomeRecipientVisibility() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint waypoint = sender.createWaypointWithId("waypoint-id", BlockPos.ZERO, "Waypoint", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		Waypoint folder = sender.createWaypointWithId("folder-id", BlockPos.ZERO, "Shared Folder", 0xCC8844,
+			"minecraft:grass_block", false, Waypoint.Type.FOLDER);
+		sender.addMemberToFolder(folder, waypoint);
+		folder.setHidden(true);
+		waypoint.setHidden(true);
+		var legacyPayload = WaypointStorageSerializer.buildLegacyRoot(
+			sender.getWaypoints(), sender.getClumpsByIdInternal(), sender.getGroupsByIdInternal(), sender.getFoldersByIdInternal());
+
+		WaypointManager recipient = new WaypointManager();
+		WaypointSharingCodec.replaceSharedFolder(recipient, null, legacyPayload);
+
+		assertFalse(recipient.getById(folder.getId()).isHidden());
+		assertTrue(recipient.getById(waypoint.getId()).isHidden());
 	}
 
 	@Test
@@ -362,5 +436,13 @@ class WaypointSharingCodecTest {
 		assertEquals("Renamed Base", received.getName());
 		assertEquals("minecraft:copper_block", received.getIconId());
 		assertEquals("minecraft:lapis_block", received.getLabelComposition().icon.iconId);
+	}
+
+	private static com.google.gson.JsonObject item(com.google.gson.JsonObject snapshot, String id) {
+		return snapshot.getAsJsonArray("items").asList().stream()
+			.map(element -> element.getAsJsonObject())
+			.filter(item -> id.equals(item.get("id").getAsString()))
+			.findFirst()
+			.orElseThrow();
 	}
 }

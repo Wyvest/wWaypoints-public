@@ -33,8 +33,8 @@ final class WaypointListVisibilityActions {
 		if (selection == null || selection.isEmpty()) {
 			return;
 		}
-		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
-			WaypointsClient.waypointManager, selection, true);
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutateVisibility(
+			WaypointsClient.waypointManager, selection);
 		if (!permission.allowed()) {
 			showStatusToast.accept(permission.reason());
 			return;

@@ -42,6 +42,14 @@ class WaypointListMutationPolicyTest {
 		assertTrue(allowed.allowed());
 	}
 
+	@Test
+	void folderVisibilityIsLocalOnly() {
+		Waypoint folder = new Waypoint("folder", BlockPos.ZERO, "folder", 0xFFFFFF,
+			"minecraft:stone", false, Waypoint.Type.FOLDER);
+
+		assertTrue(WaypointListMutationPolicy.canMutateVisibility(null, List.of(folder)).allowed());
+	}
+
 	private static Waypoint waypoint(String id) {
 		return new Waypoint(id, BlockPos.ZERO, id, 0xFFFFFF, "minecraft:stone", false, Waypoint.Type.NORMAL);
 	}

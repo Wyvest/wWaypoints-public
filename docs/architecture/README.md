@@ -324,6 +324,15 @@ reopening and restarts in `config/wwaypoints-pending-sends.json` (no token or ba
 Atomic journal writes precede requests; unreadable recovery data fails closed.
 Retries retain payload/location/consent and refresh only transient presence fields.
 Each recipient commits independently; receipt IDs prevent duplicate delivery/debit.
+Throttling keeps frozen requests and spending caps in the journal, stops remaining
+batch sends, and reports failure for unsent recipients without freezing them. Only
+an explicit user retry can resubmit the saved request; transport never resends it.
+
+`ReceivedWaypointHighlights` tracks session-only feedback for imported items and
+new shared-folder items. Main and map waypoint lists draw a white outline that
+fades in, pulses, and fades out over four seconds. Hidden rows retain pending
+feedback for up to five minutes until first shown; duplicate deliveries and
+ordinary refreshes do not restart it. Selection and saved appearance stay separate.
 
 `SharingOfferService` reads authenticated `/sharing/offers` on demand while the
 membership or send popup is open, with bounded refresh/retry. Offer reads
@@ -481,6 +490,9 @@ in every local dimension. A dimension transition imports the authoritative snaps
 before local change detection, so a stale dimension copy cannot overwrite newer edits.
 The folders refresh request includes world identity, and missing-folder reconciliation only
 removes bindings in that requested world.
+Folder and subfolder visibility inside durable shared folders and Party Folders is local
+client state: sharing snapshots omit it and remote refreshes preserve each client's value.
+Individual waypoint and clump visibility remains part of the synchronized tree.
 The `SharedFolderPages` reader enumerates bounded keyset pages and applies the
 list only after every page succeeds. A failed/malformed page, repeated cursor,
 duplicate ID, or memory-budget overflow leaves existing bindings untouched.

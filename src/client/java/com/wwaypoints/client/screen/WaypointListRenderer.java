@@ -188,6 +188,10 @@ final class WaypointListRenderer {
 					if (mapPanel) {
 						((WaypointMapListPanel) screen).renderEditStateIcon(guiGraphics, entry.waypoint, rowRight, drawY, screen.listRowHeight, entryAnim);
 					}
+					if (!deleting && drawY + screen.listRowHeight > rowClipTop && drawY < rowClipBottom) {
+						WaypointListArrivalRenderer.render(guiGraphics, entry.waypoint.getId(), rowLeft, rowRight,
+							drawY, screen.listRowHeight, entryAnim);
+					}
 					if (deleting) {
 						WaypointListRowTransientRenderer.renderDeleteOverlayAndPop(guiGraphics, deleteState, rowLeft, rowRight, drawY, screen.listRowHeight);
 					}

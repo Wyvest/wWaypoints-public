@@ -96,6 +96,7 @@ if (sc.current.parsed >= "1.21.5") {
 }
 
 tasks.processResources {
+    val legacyDescriptor = sc.current.parsed < "1.20.5"
     exclude("fabric.mod.json", "quilt.mod.json", "META-INF/mods.toml")
     if (sc.current.parsed < "1.21.6") {
         exclude("assets/wwaypoints/shaders/core/rendertype_item_entity_translucent_cull_nofog.fsh")
@@ -104,12 +105,17 @@ tasks.processResources {
         "version" to project.property("mod.version"),
         "minecraft_version" to compatibilityMinecraftRange,
         "java_version" to requiredJava.majorVersion,
-        "javafml_version" to if (sc.current.parsed < "1.21") 3 else 4,
+        "javafml_version" to if (legacyDescriptor) 1 else if (sc.current.parsed < "1.21") 3 else 4,
         "neoforge_version" to project.property("deps.neoforge")
     )
     inputs.properties(props)
     filesMatching("META-INF/neoforge.mods.toml") {
         expand(props)
+        if (legacyDescriptor) {
+            name = "mods.toml"
+            // FML 1 requires mandatory; retain type so FML 2 uses its native field.
+            filter { line: String -> if (line == "type=\"required\"") "$line\nmandatory=true" else line }
+        }
     }
 }
 

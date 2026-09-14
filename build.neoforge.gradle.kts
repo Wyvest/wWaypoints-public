@@ -31,7 +31,7 @@ repositories {
 }
 
 loom {
-	if (sc.current.parsed < "1.21.11") {
+	if (sc.current.parsed < "1.21.5") {
 		accessWidenerPath = rootProject.file("src/main/resources/wwaypoints.accesswidener")
 	}
 	mods {
@@ -88,8 +88,11 @@ tasks.test {
     workingDir = rootProject.projectDir
 }
 
-if (sc.current.parsed >= "1.21.9") {
+if (sc.current.parsed >= "1.21.5") {
     apply(from = rootProject.file("gradle/neoforge-unit-tests.gradle.kts"))
+    if (sc.current.parsed < "1.21.9") {
+        apply(from = rootProject.file("gradle/neoforge-legacy-unit-tests.gradle.kts"))
+    }
 }
 
 tasks.processResources {

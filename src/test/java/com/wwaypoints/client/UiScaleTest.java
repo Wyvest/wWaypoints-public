@@ -36,8 +36,10 @@ class UiScaleTest {
 	}
 
 	@Test
-	void lowResolutionSmallUsesDedicatedSmallerTarget() {
+	void lowResolutionSmallNeverShrinksBitmapFontBelowNativeScale() {
 		assertEquals(1.0f, UiScale.menuTargetGuiScaleForScreenHeight(1080, UiScale.MENU_SCALE_SMALL));
-		assertEquals(0.5f, UiScale.menuTargetGuiScaleForScreenHeight(720, UiScale.MENU_SCALE_SMALL));
+		assertEquals(1.0f, UiScale.menuTargetGuiScaleForScreenHeight(900, UiScale.MENU_SCALE_SMALL));
+		assertEquals(1.0f, UiScale.menuTargetGuiScaleForScreenHeight(768, UiScale.MENU_SCALE_SMALL));
+		assertEquals(1.0f, UiScale.menuTargetGuiScaleForScreenHeight(720, UiScale.MENU_SCALE_SMALL));
 	}
 }

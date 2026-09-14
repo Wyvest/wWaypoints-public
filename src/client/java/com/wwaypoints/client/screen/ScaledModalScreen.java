@@ -77,6 +77,10 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 	protected void renderModalOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
 	}
 
+	/** Foreground content in the unscaled Minecraft screen coordinate space. */
+	protected void renderScreenOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+	}
+
 	protected int modalPanelBackground() {
 		return ScreenPopupHost.isRenderingHostedPopup() ? UiTheme.POPUP_PANEL_BG : UiTheme.PANEL_BG;
 	}
@@ -136,6 +140,7 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 		renderModalOverlay(graphics, scaledMouseX, scaledMouseY);
 		com.wwaypoints.client.compat.GuiCompat.pose(graphics).popMatrix();
 		MembershipCelebrationOverlay.render(this, graphics);
+		renderScreenOverlay(graphics, mouseX, mouseY);
 	}
 
 	@Override

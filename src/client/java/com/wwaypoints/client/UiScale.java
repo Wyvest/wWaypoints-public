@@ -59,7 +59,9 @@ public final class UiScale {
 			float largeScaled = HIGH_RES_LARGE_REFERENCE * heightRatio;
 			targetScale = Math.max(MENU_SCALE_LARGE, (int) Math.ceil(largeScaled - 0.0001f));
 		}
-		return Mth.clamp(targetScale, 0.5f, 5.0f);
+		// Minecraft's bitmap font becomes illegible below one physical pixel per
+		// font pixel. Keep the adaptive Small preset native-sized at minimum.
+		return Mth.clamp(targetScale, 1.0f, 5.0f);
 	}
 
 	public static float normalizeMenuReferenceScale(float value) {

@@ -95,7 +95,7 @@ final class SettingsSharingPage {
 			() -> ScreenPopupHost.open(screen, new SharingReceivePolicyScreen(screen)));
 		if (!screen.searchIndexingMode) configure.active =
 			SharingAuthService.get().snapshot().status() == SharingAuthService.Status.SIGNED_IN;
-		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Whitelist / Blacklist",
+		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Invite Settings",
 			"Choose who can send you waypoints or folder invitations and find you in sharing search.", configure);
 	}
 

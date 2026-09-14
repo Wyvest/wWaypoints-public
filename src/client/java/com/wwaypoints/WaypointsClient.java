@@ -317,6 +317,7 @@ public class WaypointsClient
 		WaylandCursorRecoveryService.tick(client);
 		tickWorldContext(client);
 		tickServerTransferDetection(client);
+		com.wwaypoints.client.LanWorldSession.tick(client);
 		WaypointSharingService.get().tick(client);
 		if (ServerFeaturePolicy.allowsMod()) {
 			hopliteWaypointRuntime.tickSupplyDrops(client);
@@ -418,6 +419,7 @@ public class WaypointsClient
 	public static void handleWorldJoin(Minecraft client) {
 		ServerFeaturePolicy.reset();
 		WaypointStorage.flushPendingSaves();
+		com.wwaypoints.client.LanWorldSession.begin(client);
 		String resolvedWorldId = WorldContextResolver.worldId(client);
 		serverTransferService.onWorldJoin(client);
 		currentWorldId = resolvedWorldId;
@@ -453,6 +455,7 @@ public class WaypointsClient
 		resetDeathTracking();
 		clearProjectedRenderWaypoints();
 		WaypointStorage.clearActiveLocation();
+		com.wwaypoints.client.LanWorldSession.clear();
 		ServerFeaturePolicy.reset();
 	}
 

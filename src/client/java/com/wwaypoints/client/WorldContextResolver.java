@@ -18,6 +18,8 @@ public final class WorldContextResolver {
 			return "default";
 		}
 		if (client.getCurrentServer() != null) {
+			String lanWorldId = LanWorldSession.worldId(client);
+			if (lanWorldId != null) return lanWorldId;
 			return sanitizeId(client.getCurrentServer().ip);
 		}
 		if (client.getSingleplayerServer() != null) {
@@ -122,7 +124,7 @@ public final class WorldContextResolver {
 		}
 	}
 
-	private static boolean isRealmServer(Object serverData) {
+	static boolean isRealmServer(Object serverData) {
 		if (serverData == null) {
 			return false;
 		}

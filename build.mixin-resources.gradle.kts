@@ -31,6 +31,7 @@ tasks.named<ProcessResources>("processResources") {
 		releaseFile.writeText(project.property("mod.version").toString())
 		val mixins = mutableListOf(
 			"AbstractWidgetAccessor",
+			"BiomeManagerAccessor",
 			"BitmapProviderGlyphAccessor",
 			"ChatListenerCoordsMixin",
 			"HopliteCaptureCommandsMixin",

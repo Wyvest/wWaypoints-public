@@ -560,36 +560,8 @@ final class ImportExportDataService {
 
 			JsonArray worlds = new JsonArray();
 			if (target != null && target.isAllWorlds()) {
-				Path dir = com.wwaypoints.client.ModPaths.worldsDir();
-				if (Files.exists(dir)) {
-					try (var stream = Files.list(dir)) {
-						stream.filter(Files::isDirectory).forEach(worldDir -> {
-							String worldId = worldDir.getFileName().toString();
-							JsonObject w = exportWorld(worldId);
-							if (w != null) {
-								worlds.add(w);
-							}
-						});
-					}
-				}
-				Path worldsRoot = com.wwaypoints.client.ModPaths.worldsRootDir();
-				if (Files.exists(worldsRoot)) {
-					try (var kindStream = Files.list(worldsRoot)) {
-						kindStream.filter(Files::isDirectory).forEach(kindDir -> {
-							ModPaths.WorldKind kind = worldKindFromFolder(kindDir.getFileName().toString());
-							if (kind == null) return;
-							try (var worldStream = Files.list(kindDir)) {
-								worldStream.filter(Files::isDirectory).forEach(worldDir -> {
-									String worldId = worldDir.getFileName().toString();
-									JsonObject w = exportWorld(new WaypointStorage.WorldLocation(kind, worldId), worldId);
-									if (w != null) {
-										worlds.add(w);
-									}
-								});
-							} catch (Exception ignored) {
-							}
-						});
-					}
+				for (var save : com.wwaypoints.client.WaypointSaveCatalog.list()) {
+					worlds.add(com.wwaypoints.client.WaypointSaveCatalog.export(save));
 				}
 			} else {
 				String worldId = WaypointsClient.getCurrentWorldId();
@@ -785,13 +757,4 @@ final class ImportExportDataService {
 		}
 	}
 
-	static ModPaths.WorldKind worldKindFromFolder(String folderName) {
-		if (folderName == null) return null;
-		for (ModPaths.WorldKind kind : ModPaths.WorldKind.values()) {
-			if (folderName.equals(kind.folderName())) {
-				return kind;
-			}
-		}
-		return null;
-	}
 }

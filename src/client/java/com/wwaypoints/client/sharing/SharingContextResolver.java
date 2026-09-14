@@ -2,6 +2,7 @@ package com.wwaypoints.client.sharing;
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.WorldContextResolver;
+import com.wwaypoints.client.LanWorldIdentity;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
@@ -106,10 +107,12 @@ final class SharingContextResolver {
 		} catch (Throwable ignored) {
 		}
 		try {
-			if (client.getCurrentServer() != null && isLocalAddress(client.getCurrentServer().ip)) {
-				String motd = client.getCurrentServer().motd != null ? client.getCurrentServer().motd.getString() : "";
-				int separator = motd.indexOf(" - ");
-				if (separator > 0) return lanIdentity(motd.substring(0, separator), motd.substring(separator + 3));
+			if (client.getCurrentServer() != null) {
+				var server = client.getCurrentServer();
+				if (!server.isLan() && !isLocalAddress(server.ip)) return null;
+				var description = LanWorldIdentity.description(server.motd != null ? server.motd.getString() : null);
+				if (description == null && server.isLan()) description = LanWorldIdentity.description(server.name);
+				if (description != null) return lanIdentity(description.host(), description.world());
 			}
 		} catch (Throwable ignored) {
 		}
@@ -125,28 +128,7 @@ final class SharingContextResolver {
 	}
 
 	static boolean isLocalAddress(String address) {
-		if (address == null || address.isBlank()) return false;
-		String host = address.trim().toLowerCase(Locale.ROOT);
-		if (host.startsWith("[")) {
-			int end = host.indexOf(']');
-			if (end > 0) host = host.substring(1, end);
-		} else {
-			int colon = host.lastIndexOf(':');
-			if (colon > 0 && host.indexOf(':') == colon) host = host.substring(0, colon);
-		}
-		if (host.equals("localhost") || host.equals("::1") || host.startsWith("127.")
-			|| host.startsWith("10.") || host.startsWith("192.168.") || host.startsWith("fc")
-			|| host.startsWith("fd") || host.startsWith("fe80:")) return true;
-		String[] parts = host.split("\\.");
-		if (parts.length != 4) return false;
-		try {
-			int first = Integer.parseInt(parts[0]);
-			int second = Integer.parseInt(parts[1]);
-			return first == 172 && second >= 16 && second <= 31
-				|| first == 100 && second >= 64 && second <= 127;
-		} catch (NumberFormatException ignored) {
-			return false;
-		}
+		return LanWorldIdentity.localHost(address) != null;
 	}
 
 	static String unavailableMessage(Minecraft client) {

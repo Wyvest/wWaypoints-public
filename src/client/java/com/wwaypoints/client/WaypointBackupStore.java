@@ -30,6 +30,13 @@ final class WaypointBackupStore {
 		return name + ".";
 	}
 
+	static boolean isBackupOf(Path primary, Path candidate) {
+		String name = candidate.getFileName().toString();
+		String prefix = backupPrefix(primary);
+		return name.startsWith(prefix) && name.substring(prefix.length()).matches(
+			"\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}(?:-\\d+)?\\.json");
+	}
+
 	static void writeBackup(Path path, Predicate<Path> isLoadable) throws IOException {
 		Path dir = backupDir(path);
 		Files.createDirectories(dir);
@@ -61,7 +68,7 @@ final class WaypointBackupStore {
 			List<Path> backups = stream
 				.filter(p -> {
 					String name = p.getFileName().toString();
-					return name.startsWith(prefix) && name.endsWith(".json");
+					return isBackupOf(path, p);
 				})
 				.sorted((a, b) -> {
 					try {
@@ -123,7 +130,7 @@ final class WaypointBackupStore {
 		try (java.util.stream.Stream<Path> stream = Files.list(dir)) {
 			for (Path backup : stream.filter(p -> {
 				String name = p.getFileName().toString();
-				return name.startsWith(prefix) && name.endsWith(".json");
+				return isBackupOf(path, p);
 			}).toList()) {
 				try {
 					if (sameFileContent(path, backup)) {

@@ -1,7 +1,9 @@
 package com.wwaypoints.client.screen;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.wwaypoints.client.WaypointSaveCatalog;
+import com.wwaypoints.client.WaypointSaveManagement;
+import com.wwaypoints.client.LanWorldSession;
 import com.wwaypoints.client.WaypointStorage;
 import com.wwaypoints.client.ModPaths;
 import com.wwaypoints.client.ModConfig;
@@ -10,26 +12,20 @@ import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.storage.LevelStorageSource;
-import net.minecraft.world.level.storage.LevelSummary;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.CompatScreen {
-	private enum SourceKind { SINGLEPLAYER, MULTIPLAYER }
-
-	private record WorldEntry(SourceKind kind, String worldId, WaypointStorage.WorldLocation location, String title, String subtitle, int waypointCount) {}
+	private record WorldEntry(String key, WaypointSaveCatalog.Save save, String title, String subtitle, int waypointCount) {}
 
 	private record Row(boolean header, String headerText, WorldEntry entry) {}
 
 	private final Screen parent;
+	private final boolean manage;
+	private final LanWorldSession.Token lanSession = LanWorldSession.token();
 	private float screenScale = 1.0f;
 
 	private int panelX;
@@ -52,9 +48,16 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 	private long statusUntilMs;
 
 	public ImportFromWorldScreen(Screen parent) {
-		super(Component.literal("Import From Another World"));
-		this.parent = parent;
+		this(parent, false);
 	}
+
+	private ImportFromWorldScreen(Screen parent, boolean manage) {
+		super(Component.literal(manage ? "Manage Saves" : "Import From Another World"));
+		this.parent = parent;
+		this.manage = manage;
+	}
+
+	public static ImportFromWorldScreen manageSaves(Screen parent) { return new ImportFromWorldScreen(parent, true); }
 
 	@Override
 	protected void init() {
@@ -65,6 +68,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		screenScale = UiScale.menuScaleFactor(mc, WaypointsClient.getConfig());
 		int actualW = mc.getWindow().getGuiScaledWidth();
 		int actualH = mc.getWindow().getGuiScaledHeight();
+		screenScale = ModalScaleFit.fit(screenScale, mc.getWindow().getGuiScale(), actualW, actualH, 452, 300);
 		this.width = Math.max(1, Math.round(actualW / screenScale));
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 
@@ -89,7 +93,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		listX = innerX;
 		listY = panelY + headerH + pad;
 		listW = innerW;
-		listH = Math.max(1, bottomY - btnGap - listY);
+		listH = Math.max(1, bottomY - btnGap - listY - (manage ? rowH + btnGap : 0));
 
 		UiButton back = new UiButton(innerX, bottomY, btnW, rowH, Component.literal("Back"), this::closeToParent);
 		addRenderableWidget(back);
@@ -104,156 +108,108 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		int importX = panelX + panelW - pad - importW;
 		UiButton importBtn = new UiButton(importX, bottomY, importW, rowH, Component.literal("Import"), this::openImportChoice, true, UiButton.Style.PRIMARY);
 		addRenderableWidget(importBtn);
+		if (manage) initManagementButtons(innerX, innerW, bottomY - rowH - btnGap, rowH, btnGap);
 
 		rebuildRows();
 	}
 
 	private void rebuildRows() {
-		List<WorldEntry> single = loadSingleplayerWorlds();
-		List<WorldEntry> multi = loadMultiplayerWorlds();
-
-		ArrayList<Row> r = new ArrayList<>();
-		if (!single.isEmpty()) {
-			r.add(new Row(true, "Singleplayer", null));
-			for (WorldEntry e : single) r.add(new Row(false, null, e));
-		}
-		if (!multi.isEmpty()) {
-			r.add(new Row(true, "Multiplayer", null));
-			for (WorldEntry e : multi) r.add(new Row(false, null, e));
-		}
-		this.rows = r;
-
-		if (selected != null) {
-			boolean still = false;
-			for (Row row : rows) {
-				if (row != null && !row.header && row.entry != null && row.entry.worldId.equals(selected.worldId)) {
-					still = true;
-					break;
-				}
+		ArrayList<Row> result = new ArrayList<>();
+		try {
+			if (Minecraft.getInstance().level != null && WaypointStorage.getActiveLocation() != null) {
+				WaypointsClient.saveWaypoints();
+				WaypointStorage.flushPendingSaves();
 			}
-			if (!still) {
-				selected = null;
+			var saves = WaypointSaveCatalog.list();
+			for (ModPaths.WorldKind kind : ModPaths.WorldKind.values()) {
+				var group = saves.stream().filter(save -> save.kind() == kind).toList();
+				if (group.isEmpty()) continue;
+				result.add(new Row(true, kind.folderName(), null));
+				for (var save : group) result.add(new Row(false, null,
+					new WorldEntry(save.directory().toString(), save, save.title(), save.subtitle(), save.waypointCount())));
 			}
+		} catch (java.io.IOException failure) {
+			setStatus("Could not read saved waypoints. Check the game log.");
+			org.slf4j.LoggerFactory.getLogger("wwaypoints").warn("Could not list saved waypoint worlds", failure);
 		}
-
+		rows = result;
+		if (selected != null) selected = rows.stream().filter(row -> !row.header && row.entry.key.equals(selected.key))
+			.map(Row::entry).findFirst().orElse(null);
 		recomputeScrollBounds();
 	}
 
 	private void recomputeScrollBounds() {
-		int contentH = rowsHeight();
-		maxScrollPx = Math.max(0, contentH - listH);
+		maxScrollPx = Math.max(0, rowsHeight() - listH);
 		scrollPx = UiListViewport.clampPixelScroll(scrollPx, maxScrollPx);
 	}
 
 	private int rowsHeight() {
-		int h = 0;
-		for (Row row : rows) {
-			if (row == null) continue;
-			h += row.header ? 16 : 30;
-		}
-		if (h > 0) h += 6;
-		return h;
+		return rows.stream().mapToInt(row -> row.header ? 16 : 30).sum() + (rows.isEmpty() ? 0 : 6);
 	}
 
-	private List<WorldEntry> loadSingleplayerWorlds() {
-		ArrayList<WorldEntry> out = new ArrayList<>();
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null) return out;
+	private void initManagementButtons(int x, int width, int y, int height, int gap) {
+		boolean lan = LanWorldSession.current(lanSession, Minecraft.getInstance());
+		int count = lan ? 4 : 2;
+		int buttonWidth = (width - gap * (count - 1)) / count;
+		addRenderableWidget(new UiButton(x, y, buttonWidth, height, Component.literal("Rename label"), this::renameSave));
+		addRenderableWidget(new UiButton(x + buttonWidth + gap, y, buttonWidth, height, Component.literal("Delete save"), this::deleteSave));
+		if (lan) {
+			addRenderableWidget(new UiButton(x + (buttonWidth + gap) * 2, y, buttonWidth, height,
+				Component.literal("Use for LAN"), () -> selectLanSave(false)));
+			addRenderableWidget(new UiButton(x + (buttonWidth + gap) * 3, y, buttonWidth, height,
+				Component.literal("New LAN save"), () -> selectLanSave(true)));
+		}
+	}
 
-		try {
-			LevelStorageSource source = mc.getLevelSource();
-			LevelStorageSource.LevelCandidates candidates = source.findLevelCandidates();
-			Object summariesRaw = source.loadLevelSummaries(candidates);
-			List<LevelSummary> summaries;
-			if (summariesRaw instanceof java.util.concurrent.CompletableFuture<?> f) {
-				@SuppressWarnings("unchecked")
-				List<LevelSummary> joined = (List<LevelSummary>) f.join();
-				summaries = joined;
-			} else {
-				@SuppressWarnings("unchecked")
-				List<LevelSummary> direct = (List<LevelSummary>) summariesRaw;
-				summaries = direct;
-			}
+	private void renameSave() {
+		if (selected == null) { setStatus("Select a save first."); return; }
+		var save = selected.save;
+		ScreenPopupHost.open(this, new SimpleNameInputScreen(this, "Rename save label", save.title(), label -> {
+			try { WaypointSaveManagement.rename(save, label); rebuildRows(); setStatus("Save label updated."); }
+			catch (java.io.IOException failure) { setStatus(failure.getMessage()); }
+			ScreenPopupHost.closeTo(this);
+		}));
+	}
 
-			for (LevelSummary s : summaries) {
-				if (s == null) continue;
-				String folder;
-				String name;
-				try {
-					folder = s.getLevelId();
-				} catch (Throwable t) {
-					folder = null;
+	private void deleteSave() {
+		if (selected == null) { setStatus("Select a save first."); return; }
+		var save = selected.save;
+		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(this, Component.literal("Delete waypoint save?"),
+			Component.literal("Remove \"" + save.title() + "\" from saved waypoints? A recovery copy is kept in Deleted Saves. The Minecraft world is unaffected."), confirmed -> {
+				if (confirmed) {
+					var active = WaypointStorage.getActiveLocation();
+					try {
+						WaypointStorage.flushPendingSaves();
+						WaypointSaveManagement.archive(save, active == null ? null : ModPaths.worldDir(active.kind(), active.safeName()));
+						rebuildRows();
+						setStatus("Waypoint save deleted; recovery copy retained.");
+					} catch (java.io.IOException failure) { setStatus(failure.getMessage()); }
 				}
+				ScreenPopupHost.closeTo(this);
+			}, Component.literal("Delete save"), Component.literal("Cancel")));
+	}
+
+	private void selectLanSave(boolean create) {
+		if (!create && selected == null) { setStatus("Select a server save first."); return; }
+		var save = selected == null ? null : selected.save;
+		if (!create && (save.kind() != ModPaths.WorldKind.SERVER || !save.directory().equals(
+			ModPaths.worldDir(ModPaths.WorldKind.SERVER, save.worldId()).toAbsolutePath().normalize()))) {
+			setStatus("Use Import to copy waypoints from this save."); return;
+		}
+		String message = create ? "Start a separate waypoint save for this LAN world? The previous save remains available."
+			: "Use \"" + save.title() + "\" whenever this LAN world is recognized? The current save remains available.";
+		ScreenPopupHost.open(this, new StyledConfirmPopupScreen(this, Component.literal("LAN waypoint save"),
+			Component.literal(message), confirmed -> {
+				if (!confirmed) { ScreenPopupHost.closeTo(this); return; }
 				try {
-					name = s.getLevelName();
-				} catch (Throwable t) {
-					name = null;
-				}
-				if (folder == null || folder.isBlank()) continue;
-				String worldId = ("sp_" + folder.trim()).replaceAll("[^a-zA-Z0-9_.-]", "_");
-				WaypointStorage.WorldLocation location = new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, folder.trim());
-				int count = countWaypoints(worldId, location);
-				if (count <= 0) continue;
-				String title = (name != null && !name.isBlank()) ? name : folder.trim();
-				out.add(new WorldEntry(SourceKind.SINGLEPLAYER, worldId, location, title, folder.trim(), count));
-			}
-		} catch (Throwable ignored) {
-		}
-
-		out.sort(Comparator.comparing((WorldEntry e) -> e.title != null ? e.title.toLowerCase(Locale.ROOT) : "")
-			.thenComparing(e -> e.subtitle != null ? e.subtitle.toLowerCase(Locale.ROOT) : ""));
-		return out;
+					LanWorldSession.select(lanSession, create ? null : save.worldId());
+					SettingsScreen settings = new SettingsScreen(null);
+					settings.page = SettingsScreen.Page.IMPORT;
+					settings.importSubTab = 0;
+					Minecraft.getInstance().setScreen(settings);
+				} catch (java.io.IOException failure) { setStatus(failure.getMessage()); ScreenPopupHost.closeTo(this); }
+			}));
 	}
-
-	private List<WorldEntry> loadMultiplayerWorlds() {
-		ArrayList<WorldEntry> out = new ArrayList<>();
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null) return out;
-		try {
-			ServerList list = new ServerList(mc);
-			list.load();
-			for (int i = 0; i < list.size(); i++) {
-				ServerData s = list.get(i);
-				if (s == null) continue;
-				String ip = s.ip;
-				if (ip == null || ip.isBlank()) continue;
-				String worldId = ip.replaceAll("[^a-zA-Z0-9_.-]", "_");
-				WaypointStorage.WorldLocation location = new WaypointStorage.WorldLocation(ModPaths.WorldKind.SERVER, worldId);
-				int count = countWaypoints(worldId, location);
-				if (count <= 0) continue;
-				String title = s.name != null && !s.name.isBlank() ? s.name : ip;
-				out.add(new WorldEntry(SourceKind.MULTIPLAYER, worldId, location, title, ip, count));
-			}
-		} catch (Throwable ignored) {
-		}
-		out.sort(Comparator.comparing((WorldEntry e) -> e.title != null ? e.title.toLowerCase(Locale.ROOT) : "")
-			.thenComparing(e -> e.subtitle != null ? e.subtitle.toLowerCase(Locale.ROOT) : ""));
-		return out;
-	}
-
-	private static int countWaypoints(String worldId, WaypointStorage.WorldLocation location) {
-		if (worldId == null || worldId.isBlank()) {
-			return 0;
-		}
-		JsonObject w = ImportExportDataService.exportWorld(location, worldId);
-		if (w == null || !w.has("dimensions") || !w.get("dimensions").isJsonObject()) {
-			return 0;
-		}
-		JsonObject dims = w.getAsJsonObject("dimensions");
-		int count = 0;
-		for (String dimId : dims.keySet()) {
-			JsonElement el = dims.get(dimId);
-			if (!el.isJsonObject()) continue;
-			JsonObject dim = el.getAsJsonObject();
-			if (dim.has("waypoints") && dim.get("waypoints").isJsonArray()) {
-				count += dim.getAsJsonArray("waypoints").size();
-			} else if (dim.has("items") && dim.get("items").isJsonArray()) {
-				count += dim.getAsJsonArray("items").size();
-			}
-		}
-		return count;
-	}
-
 	private void openImportChoice() {
 		if (this.minecraft == null) {
 			return;
@@ -267,7 +223,17 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 			setStatus("Join a world/server first.");
 			return;
 		}
-		JsonObject world = ImportExportDataService.exportWorld(selected.location, selected.worldId);
+		if (Minecraft.getInstance().level == null || WaypointStorage.getActiveLocation() == null) {
+			setStatus("Join a world/server first.");
+			return;
+		}
+		JsonObject world;
+		try { world = WaypointSaveCatalog.export(selected.save); }
+		catch (java.io.IOException failure) {
+			setStatus("Could not read this save. Check the game log.");
+			org.slf4j.LoggerFactory.getLogger("wwaypoints").warn("Could not import saved waypoint world", failure);
+			return;
+		}
 		if (world == null || !world.has("dimensions") || !world.get("dimensions").isJsonObject()) {
 			setStatus("No waypoint data found.");
 			return;
@@ -503,8 +469,9 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		guiGraphics.fill(listX, listY, listX + listW, listY + listH, UiTheme.CONTROL_BG_DISABLED);
 		com.wwaypoints.client.compat.GuiCompat.renderOutline(guiGraphics, listX, listY, listW, listH, UiTheme.PANEL_BORDER);
 
+		guiGraphics.enableScissor(listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
 		int y = listY + 6 - scrollPx;
-		boolean anyEntries = false;
+		boolean anyEntries = rows.stream().anyMatch(row -> !row.header);
 		for (Row row : rows) {
 			if (row == null) continue;
 			int h = row.header ? 16 : 30;
@@ -523,7 +490,7 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 				anyEntries = true;
 				WorldEntry e = row.entry;
 				boolean hovered = mx >= listX && mx <= listX + listW && my >= y && my <= y + h;
-				boolean isSelected = selected != null && selected.worldId.equals(e.worldId);
+				boolean isSelected = selected != null && selected.key.equals(e.key);
 				int bg = isSelected ? UiTheme.ROW_SELECTED_BG : hovered ? UiTheme.ROW_HOVER_BG : 0;
 				if (bg != 0) {
 					guiGraphics.fill(listX + 1, y, listX + listW - 1, y + h, bg);
@@ -540,14 +507,14 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 
 				int titleMaxW = Math.max(0, rightX - (listX + 10) - 10);
 				String drawTitle = title;
-				if (this.font.width(drawTitle) > titleMaxW && titleMaxW > this.font.width("ƒ?İ")) {
-					drawTitle = this.font.plainSubstrByWidth(drawTitle, titleMaxW - this.font.width("ƒ?İ")) + "ƒ?İ";
+				if (this.font.width(drawTitle) > titleMaxW && titleMaxW > this.font.width("...")) {
+					drawTitle = this.font.plainSubstrByWidth(drawTitle, titleMaxW - this.font.width("...")) + "...";
 				}
 				guiGraphics.drawString(this.font, Component.literal(drawTitle), listX + 10, y + 6, UiTheme.TEXT, false);
 
 				String drawSub = sub;
-				if (this.font.width(drawSub) > titleMaxW && titleMaxW > this.font.width("ƒ?İ")) {
-					drawSub = this.font.plainSubstrByWidth(drawSub, titleMaxW - this.font.width("ƒ?İ")) + "ƒ?İ";
+				if (this.font.width(drawSub) > titleMaxW && titleMaxW > this.font.width("...")) {
+					drawSub = this.font.plainSubstrByWidth(drawSub, titleMaxW - this.font.width("...")) + "...";
 				}
 				guiGraphics.drawString(this.font, Component.literal(drawSub), listX + 10, y + 18, UiTheme.TEXT_SUBTLE, false);
 
@@ -560,12 +527,15 @@ public final class ImportFromWorldScreen extends com.wwaypoints.client.compat.Co
 		if (!anyEntries) {
 			guiGraphics.drawCenteredString(this.font, Component.literal("No worlds/servers with waypoints found."), listX + listW / 2, listY + listH / 2 - 4, UiTheme.TEXT_SUBTLE);
 		}
+		guiGraphics.disableScissor();
 		renderScrollbar(guiGraphics);
 
 		super.render(guiGraphics, mx, my, partialTick);
 
 		if (status != null && System.currentTimeMillis() < statusUntilMs) {
-			guiGraphics.drawCenteredString(this.font, Component.literal(status), panelX + panelW / 2, panelY + panelH - 46, UiTheme.TEXT_MUTED);
+			guiGraphics.fill(listX + 1, listY + listH - 15, listX + listW - 1, listY + listH - 1, UiTheme.PANEL_BG);
+			String message = this.font.plainSubstrByWidth(status, listW - 12);
+			guiGraphics.drawCenteredString(this.font, Component.literal(message), listX + listW / 2, listY + listH - 12, UiTheme.TEXT_MUTED);
 		}
 
 		com.wwaypoints.client.compat.GuiCompat.pose(guiGraphics).popMatrix();

@@ -70,6 +70,27 @@ wwaypoints/
 
 `ModPaths` owns these names and sanitization. The lowercase `wwaypoints/worlds` tree and flat/per-world layouts are legacy read/migration locations and must remain supported unless an approved format migration removes them.
 
+LAN guests use `LanWorldSession` to pin a connection's save profile before the join load.
+`LanWorldIdentity` combines the advertised host with the client biome seed fingerprint
+(`BiomeManagerAccessor`); vanilla LAN browser descriptions come from `ServerData.name`,
+with MOTD support for saved local entries. This survives changed ports, addresses and
+world display names. Without a host description, LAN entries use host address plus
+fingerprint; unrecognized private direct connections retain address-based storage until
+explicitly selected. Copies sharing the same host/seed need manual profile selection.
+`LanWorldProfileStore` atomically stores aliases in `config/lan-world-profiles.json` and
+uses `Worlds/Servers/lan_<UUID>` directories with optional `lan-profile.meta` display names.
+Settings → Data → Manage Saves exposes LAN profile selection and separate new profiles.
+Old address saves are copied with all dimension backups through staging; originals remain available.
+Switching uses the normal save/flush/disconnect/join lifecycle; stale selectors cannot switch a later connection.
+Dimension loading checks backups even when the primary file is absent.
+
+`WaypointSaveCatalog` supplies Import From Another World, Manage Saves, and all-world exports
+from recognized modern and legacy waypoint data, including backup-only saves, independently
+of Minecraft's world/server lists. Groups are Singleplayer, Servers, and Realms. `WaypointSaveLabels`
+stores display-only labels in `config/world-save-labels.json`; lookup paths and IDs do not change.
+`WaypointSaveManagement` rejects deletion of the active save and moves confirmed deletions with
+their backups into `Deleted Saves`, outside discovery, for recovery. It never deletes Minecraft worlds.
+
 `WaypointStorage` owns dimension files. Schema `wwaypoints.dimension` uses format 10 until a new/changed clump is written in format 11. `items` retains normal items and untouched explicit clumps; `v11Clumps` holds compressed clumps, and `itemOrder` restores their combined ordering. `ClumpData` retains the original loaded item and a normalized comparison snapshot (including through undo copies), so joining or editing another item does not migrate untouched clumps. `ClumpCuboidCodec` greedily partitions identical saved member properties into inclusive `a`/`b` cuboids; special models and isolated blocks remain explicit. Full-unit-cube model metadata is preserved and can merge. Decode rejects overlap, invalid coordinates, volumes above 10,000 members/clump, and property amplification above 16 MiB. Existing oversized explicit local data remains explicit. Runtime geometry still expands into member positions; this does not enable million-block rendering or change creation limits. See `docs/waypoint-format-v11.md`.
 
 Loading accepts older object/array formats, repairs missing IDs and built-in preset references, normalizes legacy fields, and falls back to `.bak` or timestamped backups. Writes build immutable snapshots on the client thread, enqueue on `WaypointSaveQueue`, and atomically rotate backups. The first compact save preserves a nonrotating `.pre-v11.bak` before replacement. V11 requires the new mod; downgrade is unsupported. Import normalization shares the storage item converter and bounded expansion; template and clipboard formats remain expanded. Never perform ad-hoc JSON writes beside the storage writer.

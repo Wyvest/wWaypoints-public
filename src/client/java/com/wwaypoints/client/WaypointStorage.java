@@ -117,35 +117,16 @@ public class WaypointStorage {
 		WaypointStoragePaths.migrateLegacyWorldFolderIfNeeded(worldId);
 		WaypointStoragePaths.migrateLegacyToOverworldIfNeeded(worldId);
 
-		Path path = getPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
-		if (!Files.exists(path)) {
-			path = WaypointStoragePaths.getLegacyWorldsPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
-		}
-		if (!Files.exists(path)) {
-			// Legacy fallback: older versions stored per-world under `.minecraft/wwaypoints/<worldId>/...`
-			path = WaypointStoragePaths.getLegacyWorldDirPath(worldId, dimension != null ? dimension : DimensionKey.OVERWORLD);
-		}
-		if (!Files.exists(path) && (dimension == null || dimension == DimensionKey.OVERWORLD)) {
-			// Legacy fallback for overworld (pre-dimension-scoped storage).
-			path = WaypointStoragePaths.getLegacyPath(worldId);
-		}
-		if (!Files.exists(path)) {
-			return emptyLoadResult();
-		}
-		LoadResult loaded = tryLoad(path);
-		if (loaded != null) {
-			return loaded;
-		}
-		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
-		if (Files.exists(bak)) {
-			loaded = tryLoad(bak);
-			if (loaded != null) {
-				return loaded;
-			}
-		}
-		loaded = tryLoadLatestBackup(path);
-		if (loaded != null) {
-			return loaded;
+		DimensionKey dim = dimension != null ? dimension : DimensionKey.OVERWORLD;
+		List<Path> candidates = new ArrayList<>(List.of(getPath(worldId, dim),
+			WaypointStoragePaths.getLegacyWorldsPath(worldId, dim),
+			WaypointStoragePaths.getLegacyWorldDirPath(worldId, dim)));
+		if (dim == DimensionKey.OVERWORLD) candidates.add(WaypointStoragePaths.getLegacyPath(worldId));
+		for (Path path : candidates) {
+			// Recovered LAN copies may contain only backups after an interrupted old save.
+			LoadResult loaded = tryLoadWithBackups(path);
+			if (loaded != null) return loaded;
+			if (Files.exists(path)) return emptyLoadResult();
 		}
 		return emptyLoadResult();
 	}
@@ -158,9 +139,11 @@ public class WaypointStorage {
 		}
 		WaypointSaveQueue.flush();
 		Path path = getPathForDimensionId(worldId, raw);
-		if (!Files.exists(path)) {
-			return emptyLoadResult();
-		}
+		LoadResult loaded = tryLoadWithBackups(path);
+		return loaded != null ? loaded : emptyLoadResult();
+	}
+
+	static LoadResult tryLoadWithBackups(Path path) {
 		LoadResult loaded = tryLoad(path);
 		if (loaded != null) {
 			return loaded;
@@ -173,10 +156,7 @@ public class WaypointStorage {
 			}
 		}
 		loaded = tryLoadLatestBackup(path);
-		if (loaded != null) {
-			return loaded;
-		}
-		return emptyLoadResult();
+		return loaded != null ? loaded : tryLoad(path.resolveSibling(path.getFileName() + ".pre-v11.bak"));
 	}
 
 	private static LoadResult emptyLoadResult() {
@@ -188,12 +168,10 @@ public class WaypointStorage {
 		if (!Files.isDirectory(backupDir)) {
 			return null;
 		}
-		String prefix = WaypointBackupStore.backupPrefix(path);
 		try (java.util.stream.Stream<Path> stream = Files.list(backupDir)) {
 			List<Path> backups = stream
 				.filter(p -> {
-					String name = p.getFileName().toString();
-					return name.startsWith(prefix) && name.endsWith(".json");
+					return WaypointBackupStore.isBackupOf(path, p);
 				})
 				.sorted((a, b) -> {
 					try {

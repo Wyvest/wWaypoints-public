@@ -25,10 +25,16 @@ final class SettingsImportPage {
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import / Export wWaypoints", "Import/export your wWaypoints data to .wwaypoint files or clipboard.", wwaypointsIo);
 			screen.putTip(wwaypointsIo, "Exports current world or all worlds.", "Imports from clipboard or file.");
 			UiButton otherWorld = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new ImportFromWorldScreen(screen)));
-			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import From Another World", "Import waypoints from a different world/server into the current one.", otherWorld);
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import From Another World", "Import from any recognized waypoint save, including previous LAN sessions and legacy saves.", otherWorld);
 			UiButton xaeroImport = new UiButton(0, 0, 10, btnH, Component.literal("Open"), () -> ScreenPopupHost.open(screen, new XaeroImportScreen(screen)));
 			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Import from Xaero's Minimap", "Imports Xaero minimap waypoints (xaero/minimap or mods/XaeroWaypoints).", xaeroImport);
 			screen.putTip(xaeroImport, "Read-only: does not modify Xaero files.");
+			y = SettingsContentRows.addSectionSpacer(screen, y, 10);
+			y = SettingsContentRows.addHeader(screen, y, "Saves");
+			UiButton manageSaves = new UiButton(0, 0, 10, btnH, Component.literal("Manage"),
+				() -> ScreenPopupHost.open(screen, ImportFromWorldScreen.manageSaves(screen)));
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Manage Saves",
+				"Browse, import, rename labels, or delete waypoint saves for Singleplayer, Servers, and Realms.", manageSaves);
 		}
 
 		if (showSettings) {

@@ -16,6 +16,7 @@ plugins {
     id("dev.kikugie.loom-back-compat") version "0.4.2"
     id("dev.architectury.loom") version "1.17.491" apply false
     id("dev.architectury.loom-no-remap") version "1.17.491" apply false
+    id("net.minecraftforge.gradle") version "7.0.40" apply false
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
@@ -57,7 +58,9 @@ stonecutter {
 
         fun forge(minecraft: String) {
             val project = "$minecraft-forge"
-            val buildscript = if (minecraft.startsWith("26.")) {
+            val buildscript = if (minecraft == "1.21.11") {
+                "build.forge2111.gradle.kts"
+            } else if (minecraft.startsWith("26.")) {
                 "build.forge26.gradle.kts"
             } else {
                 "build.forge.gradle.kts"

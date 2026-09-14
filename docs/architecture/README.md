@@ -759,6 +759,8 @@ Fabric and Quilt share one intermediary-mapped distribution artifact per tested 
 
 Architectury Loom remains build tooling, but Architectury API is not a runtime dependency of any artifact. Fabric/Quilt metadata must require Fabric API only; NeoForge and Forge metadata must not declare Architectury. Native loader adapters own all runtime integration.
 
+`1.21.11-forge` alone uses `build.forge2111.gradle.kts` with ForgeGradle 7.0.40, Forge 61.2.1, official mappings, and Java 21 under the existing Gradle 9.7/Stonecutter matrix. ForgeGradle's supported source-recompilation pipeline rebuilds enclosing and anonymous Minecraft classes together; Loom's joined binary-patch path leaves incompatible codec classes on this target. Main and client inputs remain combined, and main classes/resources share `build/sourceSets/main` so Forge discovers the metadata and annotated entrypoint together during `runClient`. The standard `jar` is already in Forge 1.21.11's runtime namespace; `buildAndCollect` and Maven publication use it directly. Other targets retain their existing build scripts. Verify with `STONECUTTER_CI_TARGET=1.21.11-forge` and the explicit target's `check`, `assemble`, and `buildAndCollect` tasks; its `runClient` uses isolated `run/1.21.11-forge`.
+
 The default Stonecutter development target is `1.21.11-fabric`. Useful commands:
 
 Local launch property `wwaypoints.devCommands` opts into the client-only `/dev` tree

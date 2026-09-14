@@ -27,7 +27,7 @@ record MembershipOfferLayout(int title, int rule, int extra, int perks, int tier
 	}
 
 	static MembershipOfferLayout measure(MembershipOffer offer, int lineHeight, BiFunction<String, Integer, Integer> lines) {
-		return measure(offer, lineHeight, lines, offer == MembershipOffer.LIVE_FOLDER ? STATUS_LINES : 0);
+		return measure(offer, lineHeight, lines, 0);
 	}
 
 	static MembershipOfferLayout measure(MembershipOffer offer, int lineHeight, BiFunction<String, Integer, Integer> lines, int statusLines) {
@@ -56,14 +56,14 @@ record MembershipOfferLayout(int title, int rule, int extra, int perks, int tier
 			for (var benefit : SendMembershipBenefits.BENEFITS) tierNote += SendMembershipBenefits.rowHeight(benefit, lineHeight, lines);
 			tierNote += 4;
 			status = tierNote + lines.apply(SendMembershipBenefits.TIER_NOTE, w) * step + 8;
-		} else if (offer == MembershipOffer.GENERAL) {
+		} else if (offer.showsBenefitGrid()) {
 			perks = extra + Math.max(GeneralMembershipBenefits.PRICE_HEIGHT, step * 3 + 8) + GAP;
 			status = perks + GeneralMembershipBenefits.gridHeight(lineHeight, lines) + GAP;
 		} else status = extra + lines.apply(EXTRA, w) * step + GAP;
 		// Detailed offers allocate feedback space only for actual account/selection messages.
-		int feedbackLines = offer != MembershipOffer.LIVE_FOLDER ? Math.max(0, Math.min(STATUS_LINES, statusLines)) : STATUS_LINES;
+		int feedbackLines = Math.max(0, Math.min(STATUS_LINES, statusLines));
 		int action = status + feedbackLines * step + (feedbackLines > 0 ? GAP : 4);
-		if (offer == MembershipOffer.GENERAL) {
+		if (offer.showsBenefitGrid()) {
 			tierNote = status + feedbackLines * step + (feedbackLines > 0 ? GAP : 0);
 			action = tierNote + lines.apply(GeneralMembershipBenefits.TIER_NOTE, w) * step + 8;
 		}
@@ -71,7 +71,7 @@ record MembershipOfferLayout(int title, int rule, int extra, int perks, int tier
 		int freePreview = freePreviewHeight > 0 ? action + ACTION_HEIGHT + 8 : -1;
 		int billing = freePreviewHeight > 0 ? freePreview + freePreviewHeight + 8 : action + ACTION_HEIGHT + 8;
 		int footer = billing + lines.apply(offer == MembershipOffer.PARTY ? PartyMembershipBenefits.BILLING : BILLING, w) * step + GAP;
-		if (offer == MembershipOffer.ONE_TIME || offer == MembershipOffer.GENERAL) footer = billing + 20 + GAP + 10;
+		if (offer == MembershipOffer.ONE_TIME || offer.showsBenefitGrid()) footer = billing + 20 + GAP + 10;
 		return new MembershipOfferLayout(title, rule, extra, perks, tierNote, status, action, freePreview, freePreviewHeight, billing, footer,
 			footer + FOOTER_HEIGHT + PADDING);
 	}

@@ -21,9 +21,15 @@ final class SharingApiClient {
 
 	SharingApiClient() { this(API); }
 	SharingApiClient(URI base) { transport = new SharingHttpTransport(base); }
+	SharingApiClient(SharingHttpTransport transport) { this.transport = transport; }
+	long retryAfterMillis(String token) { return transport.retryAfterMillis(token); }
+	static void invalidateRequests() { SharingRetryBackoff.SHARED.invalidateRequests(); }
 
 	CompletableFuture<Boolean> presence(String token, SharingWorldContext context) {
-		return request(token, "presence", "POST", contextJson(context)).thenApply(response -> response.statusCode() == 200);
+		return request(token, "presence", "POST", contextJson(context)).thenApply(response -> {
+			requireSuccess(response, 200);
+			return true;
+		});
 	}
 
 	CompletableFuture<Void> disconnectPresence(String token, SharingWorldContext context) {
@@ -88,13 +94,15 @@ final class SharingApiClient {
 	CompletableFuture<CreditQuote> quoteOneTime(String token, JsonObject body) {
 		return request(token, "one-time/quote", "POST", body).thenApply(response -> {
 			requireSuccess(response, 200);
-			return parseCreditQuote(object(response));
+			JsonObject payload = object(response);
+			SharingCreditPolicy.accept(token, payload);
+			return parseCreditQuote(payload);
 		});
 	}
 
 	static CreditQuote parseCreditQuote(JsonObject value) {
 		return new CreditQuote(value.get("credits_required").getAsBigDecimal().intValueExact(), creditBalance(value),
-			value.get("accepting").getAsBoolean(), string(value, "expires_at"));
+			value.get("accepting").getAsBoolean(), string(value, "expires_at"), SharingCreditPolicy.enabled(value));
 	}
 
 	private static long creditBalance(JsonObject value) {
@@ -111,19 +119,23 @@ final class SharingApiClient {
 		return request(token, "one-time", "POST", body).thenApply(response -> {
 			requireSuccess(response, 201);
 			JsonObject result = object(response);
-			return new SendReceipt(string(result, "delivery_id"), creditBalance(result), result.get("credits_spent").getAsBigDecimal().intValueExact());
+			SharingCreditPolicy.accept(token, result);
+			return new SendReceipt(string(result, "delivery_id"), creditBalance(result), result.get("credits_spent").getAsBigDecimal().intValueExact(), SharingCreditPolicy.enabled(result));
 		});
 	}
 
-	record CreditQuote(int creditsRequired, long balance, boolean accepting, String expiresAt) {
-		CreditQuote(int required, long balance, boolean accepting) { this(required, balance, accepting, ""); }
+	record CreditQuote(int creditsRequired, long balance, boolean accepting, String expiresAt, boolean creditsEnabled) {
+		CreditQuote(int required, long balance, boolean accepting) { this(required, balance, accepting, "", true); }
+		CreditQuote(int required, long balance, boolean accepting, String expiresAt) { this(required, balance, accepting, expiresAt, true); }
 		CreditQuote {
 			if (creditsRequired < 0 || balance < 0) throw new IllegalArgumentException("Invalid credit quote");
 			if (expiresAt == null) expiresAt = "";
 			if (!expiresAt.isEmpty()) Instant.parse(expiresAt);
 		}
 	}
-	record SendReceipt(String deliveryId, long balance, int creditsSpent) { }
+	record SendReceipt(String deliveryId, long balance, int creditsSpent, boolean creditsEnabled) {
+		SendReceipt(String deliveryId, long balance, int creditsSpent) { this(deliveryId, balance, creditsSpent, true); }
+	}
 
 	CompletableFuture<List<Invitation>> invitations(String token, SharingWorldContext context) {
 		String query = "invitations?server_key=" + encode(context.serverKey())
@@ -651,12 +663,20 @@ final class SharingApiClient {
 	static final class SharingApiException extends RuntimeException {
 		private final int statusCode;
 		private final String errorCode;
+		private final long retryAfterMillis;
 
 		SharingApiException(int statusCode, String errorCode) {
+			this(statusCode, errorCode, 0);
+		}
+
+		SharingApiException(int statusCode, String errorCode, long retryAfterMillis) {
 			super(errorCode);
 			this.statusCode = statusCode;
 			this.errorCode = errorCode;
+			this.retryAfterMillis = retryAfterMillis;
 		}
+
+		long retryAfterMillis() { return retryAfterMillis; }
 
 		int statusCode() {
 			return statusCode;

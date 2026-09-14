@@ -8,42 +8,82 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /** Optional offers are server policy, never paid entitlement or automatic party consent. */
 public final class SharingOfferService {
 	private static final SharingOfferService INSTANCE = new SharingOfferService();
 	private final SharingApiClient api = new SharingApiClient();
+	private final Request request;
+	private final LongSupplier clock;
+	private final Supplier<String> currentSession;
 	private Offer offer = Offer.disabled();
 	private String session = "";
 	private long nextRefresh;
+	private long generation, nextPower;
+	private Throwable powerBackpressure;
 	private boolean scheduled, pending;
 	public static SharingOfferService get() { return INSTANCE; }
 
+	private SharingOfferService() {
+		request = api::request;
+		clock = System::nanoTime;
+		currentSession = () -> {
+			var auth = SharingAuthService.get();
+			return auth.snapshot().status() == SharingAuthService.Status.SIGNED_IN ? auth.sessionToken() : "";
+		};
+	}
+
+	SharingOfferService(Request request, LongSupplier clock, Supplier<String> currentSession) {
+		this.request = request; this.clock = clock; this.currentSession = currentSession;
+	}
+
+	@FunctionalInterface interface Request {
+		CompletableFuture<SharingHttpTransport.Response> send(String token, String path, String method, JsonObject body);
+	}
+
+	private String syncSession() {
+		String token = currentSession.get();
+		if (!session.equals(token)) {
+			session = token; offer = Offer.disabled(); pending = false; scheduled = false;
+			powerBackpressure = null; generation++;
+		}
+		return token;
+	}
+
 	public synchronized Offer snapshot() {
-		return session.equals(SharingAuthService.get().sessionToken()) ? offer : Offer.disabled();
+		syncSession();
+		return offer;
 	}
 
 	/** Called by offer UI only; this never starts Minecraft or Patreon authentication. */
 	public synchronized void refresh() {
-		var auth = SharingAuthService.get();
-		String token = auth.sessionToken();
-		if (auth.snapshot().status() != SharingAuthService.Status.SIGNED_IN || token.isBlank()) {
-			session = ""; offer = Offer.disabled(); pending = false; scheduled = false; return;
-		}
-		if (!token.equals(session)) {
-			session = token; offer = Offer.disabled(); pending = false; scheduled = false;
-		}
-		long now = System.nanoTime();
+		String token = syncSession();
+		if (token.isBlank()) return;
+		long requestGeneration = generation;
+		long now = clock.getAsLong();
 		if (pending || scheduled && now - nextRefresh < 0) return;
 		pending = true; scheduled = true; nextRefresh = now + TimeUnit.SECONDS.toNanos(30);
-		api.request(token, "offers", "GET", null).thenApply(response -> {
-			api.requireSuccess(response, 200); return Offer.parse(api.object(response));
-		}).whenComplete((value, error) -> {
+		request.send(token, "offers", "GET", null).thenApply(response -> {
+			api.requireSuccess(response, 200);
+			return api.object(response);
+		}).whenComplete((payload, error) -> {
 			synchronized (this) {
-				if (!session.equals(token)) return;
+				if (!syncSession().equals(token) || requestGeneration != generation) return;
 				pending = false;
-				offer = error == null ? value : Offer.disabled();
-				if (error != null) nextRefresh = System.nanoTime() + TimeUnit.MINUTES.toNanos(5);
+				if (error == null) {
+					try {
+						offer = Offer.parse(payload);
+						SharingCreditPolicy.accept(token, payload);
+					} catch (RuntimeException invalid) { error = invalid; }
+				}
+				if (error != null) {
+					offer = Offer.disabled();
+					long delay = SharingRetryBackoff.isThrottled(error)
+						? Math.max(30_000, SharingRetryBackoff.retryAfterMillis(error)) : 300_000;
+					nextRefresh = clock.getAsLong() + TimeUnit.MILLISECONDS.toNanos(delay);
+				}
 			}
 		});
 	}
@@ -69,22 +109,43 @@ public final class SharingOfferService {
 				callback.accept(WaypointSharingService.Result.failure("Your account or party changed. Reopen the party."));
 				return;
 			}
-			service.requestImmediateSync();
+			if (error == null) service.requestImmediateSync();
 			callback.accept(error == null ? WaypointSharingService.Result.success("Party powered for free.")
-				: WaypointSharingService.Result.failure("Could not power this party. The promotion or your membership may have changed."));
+				: WaypointSharingService.Result.failure(SharingRetryBackoff.isThrottled(error)
+					? "Sharing is temporarily busy. Wait before choosing to power this party again."
+					: "Could not power this party. The promotion or your membership may have changed."));
 		}));
 	}
 
-	CompletableFuture<SharingApiClient.WaypointParty> power(String token, SharingWorldContext context,
+	synchronized CompletableFuture<SharingApiClient.WaypointParty> power(String token, SharingWorldContext context,
 		String host, List<String> members, JsonObject folder, String partyId) {
+		if (!syncSession().equals(token) || token.isBlank())
+			return CompletableFuture.failedFuture(new IllegalStateException("Your account changed. Reopen the offer."));
+		if (powerBackpressure != null && clock.getAsLong() - nextPower < 0)
+			return CompletableFuture.failedFuture(powerBackpressure);
+		long requestGeneration = generation;
 		JsonObject body = SharingApiClient.contextJson(context);
 		body.addProperty("host_username", host);
 		body.add("members", new com.google.gson.Gson().toJsonTree(members));
 		if (folder != null) body.add("folder", folder);
 		if (partyId != null) body.addProperty("party_id", partyId);
-		return api.request(token, "party/power-free", "POST", body).thenApply(response -> {
+		return request.send(token, "party/power-free", "POST", body).thenApply(response -> {
+			synchronized (this) {
+				if (!syncSession().equals(token) || requestGeneration != generation)
+					throw new IllegalStateException("Your account changed. Reopen the offer.");
+			}
 			if (response.statusCode() != 200) api.requireSuccess(response, 201);
 			return SharingApiClient.parseParty(api.object(response), response.presenceObservedAt());
+		}).whenComplete((value, error) -> {
+			synchronized (this) {
+				if (!syncSession().equals(token) || requestGeneration != generation) return;
+				if (SharingRetryBackoff.isThrottled(error)) {
+					long now = clock.getAsLong();
+					long delay = TimeUnit.MILLISECONDS.toNanos(Math.max(1_000, SharingRetryBackoff.retryAfterMillis(error)));
+					if (powerBackpressure == null || nextPower - now < delay) nextPower = now + delay;
+					powerBackpressure = error;
+				} else if (clock.getAsLong() - nextPower >= 0) powerBackpressure = null;
+			}
 		});
 	}
 

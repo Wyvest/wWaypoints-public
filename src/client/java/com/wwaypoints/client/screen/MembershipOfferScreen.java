@@ -59,11 +59,11 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 	@Override protected int minimumLayoutHeight() { return measure().height() + 24; }
 
 	@Override protected int modalPanelBackground() {
-		return (offer == MembershipOffer.ONE_TIME || offer == MembershipOffer.GENERAL) ? 0xFF11141C : super.modalPanelBackground();
+		return (offer == MembershipOffer.ONE_TIME || offer.showsBenefitGrid()) ? 0xFF11141C : super.modalPanelBackground();
 	}
 
 	@Override protected void renderModalHeaderTitle(GuiGraphics graphics) {
-		if (offer != MembershipOffer.ONE_TIME && offer != MembershipOffer.GENERAL) {
+		if (offer != MembershipOffer.ONE_TIME && !offer.showsBenefitGrid()) {
 			super.renderModalHeaderTitle(graphics);
 			return;
 		}
@@ -105,12 +105,12 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 			offer.accent(), false,
 			switch (primary) { case CONTINUE -> this::continueToParent; case VERIFY -> this::connectOrRefresh; case MEMBERSHIP -> this::openMembership; })
 			.withPowerEffect(offer == MembershipOffer.PARTY && primary == MembershipOffer.Action.MEMBERSHIP)
-			.withAccentTreatment((offer == MembershipOffer.ONE_TIME || offer == MembershipOffer.GENERAL) && primary == MembershipOffer.Action.MEMBERSHIP);
+			.withAccentTreatment((offer == MembershipOffer.ONE_TIME || offer.showsBenefitGrid()) && primary == MembershipOffer.Action.MEMBERSHIP);
 		membership.active = primary != MembershipOffer.Action.VERIFY
 			|| (!checking && renderedAccount.status() != SharingAuthService.Status.CHECKING
 				&& renderedAccount.status() != SharingAuthService.Status.STARTING);
 		addModalWidget(membership);
-		if (offer == MembershipOffer.ONE_TIME || offer == MembershipOffer.GENERAL) addModalWidget(new MembershipOfferButton(x, panelY + layout.billing(),
+		if (offer == MembershipOffer.ONE_TIME || offer.showsBenefitGrid()) addModalWidget(new MembershipOfferButton(x, panelY + layout.billing(),
 			w, 20, SendMembershipBenefits.TIERS_LINK, UiTheme.TEXT_MUTED, true, this::openMembership).withLinkAlignment(false));
 		if (renderedFreeOffer) {
 			var free = new DeveloperFreePreviewButton(x, panelY + layout.freePreview(), w, layout.freePreviewHeight(),
@@ -130,7 +130,7 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 		MembershipOfferButton connect = new MembershipOfferButton(connectX, panelY + layout.footer(),
 			w - MembershipOfferLayout.BACK_WIDTH - MembershipOfferLayout.GAP, MembershipOfferLayout.FOOTER_HEIGHT,
 			renderedPartyPowered ? "Party powered" : linkLabel, offer.accent(), true, this::connectOrRefresh);
-		if (offer == MembershipOffer.ONE_TIME || offer == MembershipOffer.GENERAL) connect.withLinkAlignment(true);
+		if (offer == MembershipOffer.ONE_TIME || offer.showsBenefitGrid()) connect.withLinkAlignment(true);
 		connect.active = !checking && !renderedPartyPowered && renderedAccount.status() != SharingAuthService.Status.CHECKING
 			&& renderedAccount.status() != SharingAuthService.Status.STARTING;
 		addModalWidget(connect);
@@ -265,7 +265,7 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 			boolean activating = offer == MembershipOffer.PARTY
 				&& PartyMembershipPrompt.visible();
 			status = activating ? "Membership active. Activating party sync…"
-				: "Membership active. " + (offer == MembershipOffer.PARTY ? "Return to your party." : offer == MembershipOffer.GENERAL ? "Your benefits are ready." : "Continue, then send when you're ready.");
+				: "Membership active. " + (offer == MembershipOffer.PARTY ? "Return to your party." : offer.showsBenefitGrid() ? "Your benefits are ready." : "Continue, then send when you're ready.");
 		}
 		return status;
 	}

@@ -7,6 +7,18 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PartyRefreshCoordinatorTest {
 	@Test
+	void throttledUploadReleasesExistingReadWithoutInvalidatingOrStartingRecovery() {
+		var coordinator = new PartyRefreshCoordinator();
+		var applied = new ArrayList<String>();
+		long read = coordinator.begin();
+		coordinator.complete(read, true, () -> applied.add("reconcile queued edits"));
+		coordinator.afterThrottledUpload();
+		assertEquals(List.of("reconcile queued edits"), applied);
+		assertTrue(coordinator.accepts(read));
+		coordinator.afterThrottledUpload();
+		assertEquals(1, applied.size());
+	}
+	@Test
 	void readCanCompleteDuringUploadWithoutApplyingItsSnapshotUntilAcknowledgment() {
 		var coordinator = new PartyRefreshCoordinator();
 		var applied = new ArrayList<String>();

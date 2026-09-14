@@ -43,6 +43,36 @@ class WaypointMultiActionServiceTest {
 		assertEquals(List.of(first, third), selected);
 	}
 
+	@Test
+	void sendUsesSelectAllWithoutRequiringAPrimaryWaypoint() {
+		Waypoint first = waypoint("first", 0, 0, 0);
+		Waypoint second = waypoint("second", 1, 0, 0);
+		WaypointManager manager = new WaypointManager();
+		manager.replaceAll(List.of(first, second), Map.of(), Map.of(), Map.of());
+		assertEquals(List.of(second, first), WaypointMultiActionService.sharingSelection(null,
+			new HashSet<>(List.of("first", "second")), manager, List.of(entry(second), entry(first))));
+	}
+
+	@Test
+	void sendUsesActualSelectedIdsInsteadOfAnUnrelatedPrimaryWaypoint() {
+		Waypoint first = waypoint("first", 0, 0, 0);
+		Waypoint second = waypoint("second", 1, 0, 0);
+		WaypointManager manager = new WaypointManager();
+		manager.replaceAll(List.of(first, second), Map.of(), Map.of(), Map.of());
+		assertEquals(List.of(second), WaypointMultiActionService.sharingSelection(first,
+			new HashSet<>(List.of("second")), manager, List.of()));
+		assertTrue(WaypointMultiActionService.sharingSelection(first,
+			new HashSet<>(List.of("removed")), manager, List.of()).isEmpty());
+	}
+
+	@Test
+	void ordinarySingleSelectionAndNoSelectionRetainTheirSendBehavior() {
+		Waypoint first = waypoint("first", 0, 0, 0);
+		WaypointManager manager = new WaypointManager();
+		assertEquals(List.of(first), WaypointMultiActionService.sharingSelection(first, java.util.Set.of(), manager, List.of()));
+		assertTrue(WaypointMultiActionService.sharingSelection(null, java.util.Set.of(), manager, List.of()).isEmpty());
+	}
+
 	private static ListEntry entry(Waypoint waypoint) {
 		return new ListEntry(waypoint, null, null, 0, false, false);
 	}

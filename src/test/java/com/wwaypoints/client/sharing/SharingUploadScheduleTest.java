@@ -5,6 +5,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SharingUploadScheduleTest {
 	@Test
+	void throttledWriteKeepsQueuedEditsAndDeadlineButRealConflictStillRequiresRecovery() {
+		var schedule = new SharingUploadSchedule();
+		schedule.changed(0);
+		schedule.consumed();
+		schedule.changed(400); // Another edit while the first write is in flight.
+		assertFalse(schedule.failed(new SharingApiClient.SharingApiException(429, "sharing_rate_limited", 5_000), 500));
+		schedule.changed(800);
+		assertTrue(schedule.pending());
+		assertFalse(schedule.canUpload(5_499, false, false));
+		assertTrue(schedule.canUpload(5_500, false, false));
+		assertTrue(schedule.failed(new SharingApiClient.SharingApiException(409, "revision_conflict"), 5_500));
+		assertFalse(schedule.canUpload(5_500, false, true));
+	}
+	@Test
 	void hintCannotOvertakeDirtyBatchButContinuousEditsYieldWithinTwoSeconds() {
 		var schedule = new SharingUploadSchedule();
 		schedule.changed(1_000);

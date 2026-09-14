@@ -15,12 +15,18 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 	private final String username;
 	private final BooleanSupplier selected;
 	private final Runnable onPress;
+	private String accountStatus = "";
 
 	SharePlayerRowButton(int x, int y, int width, int height, String username, BooleanSupplier selected, Runnable onPress) {
 		super(x, y, width, height, Component.literal(username != null ? username : ""));
 		this.username = username != null ? username : "";
 		this.selected = selected;
 		this.onPress = onPress;
+	}
+
+	SharePlayerRowButton withAccountStatus(String status) {
+		accountStatus = status != null ? status : "";
+		return this;
 	}
 
 	@Override
@@ -49,8 +55,17 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 		int faceX = x + 8;
 		int faceY = y + (height - FACE_SIZE) / 2;
 		SharePlayerFace.render(graphics, username, faceX, faceY, FACE_SIZE);
-		graphics.drawString(Minecraft.getInstance().font, Component.literal(username), faceX + FACE_SIZE + 10,
-			y + (height - Minecraft.getInstance().font.lineHeight) / 2 + 1, active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+		var font = Minecraft.getInstance().font;
+		int textX = faceX + FACE_SIZE + 10;
+		int textWidth = Math.max(0, x + width - 20 - SELECT_BOX_SIZE - textX);
+		int textY = y + (height - font.lineHeight) / 2 + 1;
+		if (!accountStatus.isEmpty()) textY = y + (height - font.lineHeight * 2 - 3) / 2;
+		graphics.drawString(font, font.plainSubstrByWidth(username, textWidth), textX, textY,
+			active ? UiTheme.TEXT : UiTheme.TEXT_SUBTLE, false);
+		if (!accountStatus.isEmpty()) {
+			graphics.drawString(font, font.plainSubstrByWidth(accountStatus, textWidth), textX,
+				textY + font.lineHeight + 3, "Patreon".equals(accountStatus) ? 0xFFFFC857 : UiTheme.TEXT_MUTED, false);
+		}
 
 		int boxX = x + width - 10 - SELECT_BOX_SIZE;
 		int boxY = y + (height - SELECT_BOX_SIZE) / 2;
@@ -62,6 +77,8 @@ final class SharePlayerRowButton extends com.wwaypoints.client.compat.CompatAbst
 	@Override
 	protected void updateWidgetNarration(NarrationElementOutput output) {
 		boolean chosen = selected != null && selected.getAsBoolean();
-		output.add(NarratedElementType.TITLE, Component.literal(username + (chosen ? ", selected" : ", not selected")));
+		output.add(NarratedElementType.TITLE, Component.literal(username
+			+ (accountStatus.isEmpty() ? "" : ", " + accountStatus)
+			+ (chosen ? ", selected" : ", not selected")));
 	}
 }

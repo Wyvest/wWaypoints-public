@@ -4,25 +4,49 @@ import com.wwaypoints.client.sharing.SharingCreditService;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Explicit authorization of a frozen server quote; uses the existing outlined command buttons. */
+/** Explicit authorization of a frozen server quote. */
 final class CreditSendConfirmScreen extends ScaledModalScreen {
 	private final SharingCreditService.Plan plan;
 	private final Runnable send;
 
 	CreditSendConfirmScreen(Screen parent, SharingCreditService.Plan plan, Runnable send) {
-		super(parent, Component.literal("Review Send"), 420, 190, 190);
+		super(parent, Component.literal(plan.retrying() ? "Retry Send" : "Confirm Credit Spend"), 360, 190, 190);
 		this.plan = plan;
 		this.send = send;
 	}
 
+	private List<String> details() {
+		if (plan.retrying()) return List.of(plan.confirmation());
+		List<String> lines = new ArrayList<>();
+		lines.add("Send to " + plan.size() + (plan.size() == 1 ? " player" : " players"));
+		lines.add("Your balance: " + plan.balance() + " credits");
+		if (plan.blockedReason().isEmpty()) lines.add("After sending: " + (plan.balance() - plan.cost()) + " credits");
+		if (!plan.expiry().isBlank()) lines.add(plan.expiry());
+		if (!plan.blockedReason().isBlank()) lines.add(plan.blockedReason());
+		return lines;
+	}
+
+	private int contentHeight(int width) {
+		return details().stream().mapToInt(text -> font.split(Component.literal(text), width).size()
+			* (font.lineHeight + 3) + 6).sum();
+	}
+
+	@Override public void tick() {
+		super.tick();
+		com.wwaypoints.client.sharing.SharingOfferService.get().refresh();
+		if (!com.wwaypoints.client.sharing.SharingCreditPolicy.enabled()) closeToParent();
+	}
+
 	@Override protected void initModal() {
-		panelHeight = 90 + font.split(Component.literal(plan.confirmation()), panelWidth - padding * 2).size() * (font.lineHeight + 3);
+		panelHeight = 104 + contentHeight(panelWidth - padding * 2);
 		panelY = (height - panelHeight) / 2;
 		int y = panelY + panelHeight - padding - 24;
 		addModalWidget(new UiButton(panelX + padding, y, 90, 24, Component.literal("Cancel"), this::closeToParent));
-		UiButton confirm = new UiButton(panelX + panelWidth - padding - 150, y, 150, 24,
-			Component.literal(plan.retrying() ? "Retry Saved Send" : "Send · " + plan.cost() + " credits"), () -> {
+		UiButton confirm = new UiButton(panelX + panelWidth - padding - 170, y, 170, 24,
+			Component.literal(plan.retrying() ? "Retry Saved Send" : "Spend " + plan.cost() + " credits & send"), () -> {
 				closeToParent();
 				send.run();
 			}, true, UiButton.Style.DEFAULT);
@@ -30,16 +54,21 @@ final class CreditSendConfirmScreen extends ScaledModalScreen {
 		addModalWidget(confirm);
 	}
 
-	@Override protected int minimumLayoutWidth() { return 444; }
-	@Override protected int minimumLayoutHeight() {
-		return 114 + font.split(Component.literal(plan.confirmation()), 400).size() * (font.lineHeight + 3);
-	}
+	@Override protected int minimumLayoutWidth() { return 384; }
+	@Override protected int minimumLayoutHeight() { return 128 + contentHeight(340); }
 
 	@Override protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		var lines = font.split(Component.literal(plan.confirmation()), panelWidth - padding * 2);
-		for (int index = 0; index < lines.size(); index++) {
-			graphics.drawString(font, lines.get(index), panelX + padding,
-				panelY + 42 + index * (font.lineHeight + 3), UiTheme.TEXT, false);
+		int x = panelX + padding;
+		int y = panelY + 38;
+		graphics.drawString(font, (plan.retrying() ? "Up to " : "Total cost: ") + plan.cost() + " credits",
+			x, y, UiTheme.TEXT, false);
+		y += 24;
+		for (String detail : details()) {
+			for (var line : font.split(Component.literal(detail), panelWidth - padding * 2)) {
+				graphics.drawString(font, line, x, y, UiTheme.TEXT_MUTED, false);
+				y += font.lineHeight + 3;
+			}
+			y += 6;
 		}
 	}
 }

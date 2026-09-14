@@ -6,6 +6,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PartyRecoveryScheduleTest {
 	@Test
+	void throttledRecoveryDoesNotConsumeTheLimitedRecoveryHints() {
+		var recovery = new PartyRecoverySchedule();
+		for (int i = 0; i < 10; i++) recovery.throttled(recovery.started());
+		assertTrue(recovery.completed(recovery.started(), true));
+		assertTrue(recovery.completed(recovery.started(), true));
+		assertFalse(recovery.completed(recovery.started(), true));
+	}
+	@Test
 	void freeShellCanRecoverOnStartupAndEachHintWithoutRecurringPolling() {
 		var recovery = new PartyRecoverySchedule();
 		assertTrue(recovery.canRead(true, false, false));

@@ -26,12 +26,15 @@ final class SharingHttpTransport {
 	private static final int MAX_CACHE_BYTES = 8 * 1024 * 1024;
 	private static final int MAX_CACHE_ENTRY_BYTES = 2 * 1024 * 1024;
 	private final URI base;
+	private final SharingRetryBackoff backoff;
 	private final Map<String, Cached> cache = new LinkedHashMap<>(8, 0.75f, true);
 	private String account = "";
 	private long generation;
 	private int cacheBytes;
 
-	SharingHttpTransport(URI base) { this.base = base; }
+	SharingHttpTransport(URI base) { this(base, SharingRetryBackoff.SHARED); }
+	SharingHttpTransport(URI base, SharingRetryBackoff backoff) { this.base = base; this.backoff = backoff; }
+	long retryAfterMillis(String token) { return backoff.remaining(base + "\u0000" + token); }
 
 	static HttpClient httpClient() { return CLIENT; }
 
@@ -52,6 +55,9 @@ final class SharingHttpTransport {
 	}
 
 	CompletableFuture<Response> request(String token, String path, String method, String json) {
+		final SharingRetryBackoff.Ticket ticket;
+		try { ticket = backoff.begin(base + "\u0000" + token); }
+		catch (RuntimeException error) { return CompletableFuture.failedFuture(error); }
 		long requestStartedAt = System.currentTimeMillis();
 		final Cached previous;
 		final long requestGeneration;
@@ -79,9 +85,14 @@ final class SharingHttpTransport {
 				request.method(method, HttpRequest.BodyPublishers.ofByteArray(encoded.bytes()));
 			}
 			return request.build();
-		}).thenCompose(request -> CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()))
+		}).thenCompose(request -> {
+			backoff.validate(ticket);
+			backoff.check(ticket.key());
+			return CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream());
+		})
 			.thenCompose(response -> CompletableFuture.supplyAsync(() -> {
 				try (InputStream body = response.body()) {
+					backoff.response(ticket, response.statusCode(), response.headers().firstValue("Retry-After").orElse(""));
 					if (response.statusCode() == 304) {
 						synchronized (this) {
 							if (requestGeneration != generation || previous == null) throw new IOException("Sharing cache changed during request");

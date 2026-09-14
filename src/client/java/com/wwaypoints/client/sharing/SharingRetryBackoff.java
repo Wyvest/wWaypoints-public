@@ -1,0 +1,100 @@
+package com.wwaypoints.client.sharing;
+
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.DoubleSupplier;
+import java.util.function.LongSupplier;
+
+/** Process-local backpressure shared by all sharing clients. Never queues or replays requests. */
+final class SharingRetryBackoff {
+	static final SharingRetryBackoff SHARED = new SharingRetryBackoff(
+		() -> System.nanoTime() / 1_000_000L, System::currentTimeMillis, () -> ThreadLocalRandom.current().nextDouble());
+	private static final long MAX_SERVER_DELAY_MS = 86_400_000L;
+	private final LongSupplier clock;
+	private final LongSupplier wallClock;
+	private final DoubleSupplier jitter;
+	private final Map<String, Pause> pauses = new LinkedHashMap<>(16, 0.75f, true);
+	private long generation;
+
+	SharingRetryBackoff(LongSupplier clock, LongSupplier wallClock, DoubleSupplier jitter) {
+		this.clock = clock; this.wallClock = wallClock; this.jitter = jitter;
+	}
+
+	synchronized Ticket begin(String key) {
+		check(key);
+		return new Ticket(key, generation, clock.getAsLong());
+	}
+
+	synchronized void check(String key) {
+		Pause pause = pauses.get(key);
+		long remaining = remaining(key);
+		if (remaining > 0) throw new SharingApiClient.SharingApiException(pause.status(), pause.code(), remaining);
+	}
+
+	synchronized long remaining(String key) {
+		Pause pause = pauses.get(key);
+		return pause == null ? 0 : Math.max(0, pause.until() - clock.getAsLong());
+	}
+
+	synchronized void validate(Ticket ticket) {
+		if (ticket.generation() != generation) throw new CancellationException("Sharing context changed");
+	}
+
+	/** Old account/world completions cannot establish a cooldown or replay work in a new context. */
+	synchronized void invalidateRequests() { generation++; }
+
+	synchronized void response(Ticket ticket, int status, String retryAfter) {
+		validate(ticket);
+		Pause previous = pauses.get(ticket.key());
+		if (status == 429 || status == 503 && retryAfter != null && !retryAfter.isBlank()) {
+			long now = clock.getAsLong();
+			int failures = previous == null || now - previous.until() > 60_000 ? 1 : Math.min(6, previous.failures() + 1);
+			long fallback = Math.min(60_000L, 2_000L << (failures - 1));
+			long delay = Math.max(fallback, parseRetryAfter(retryAfter, wallClock.getAsLong()));
+			delay += (long) (Math.max(0, Math.min(1, jitter.getAsDouble())) * Math.min(1_000, delay / 5));
+			long until = Math.max(previous == null ? now : previous.until(), now + delay);
+			String code = status == 429 ? "sharing_rate_limited" : "sharing_limits_unavailable";
+			pauses.put(ticket.key(), new Pause(until, failures, status, code));
+			while (pauses.size() > 16) pauses.remove(pauses.keySet().iterator().next());
+			throw new SharingApiClient.SharingApiException(status, code, until - now);
+		}
+		// A success already in flight before a 429 cannot erase that newer cooldown.
+		if (status >= 200 && status < 400 && previous != null && ticket.startedAt() >= previous.until()) pauses.remove(ticket.key());
+	}
+
+	static long parseRetryAfter(String value, long now) {
+		if (value == null || value.isBlank()) return 0;
+		try {
+			if (value.trim().matches("[0-9]+")) {
+				return new java.math.BigInteger(value.trim()).min(java.math.BigInteger.valueOf(MAX_SERVER_DELAY_MS / 1_000)).longValue() * 1_000;
+			}
+			Instant date = ZonedDateTime.parse(value.trim(), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+			return Math.max(0, Math.min(MAX_SERVER_DELAY_MS, date.toEpochMilli() - now));
+		} catch (RuntimeException ignored) { return 0; }
+	}
+
+	static boolean isThrottled(Throwable error) {
+		Throwable cause = cause(error);
+		return cause instanceof SharingApiClient.SharingApiException api
+			&& (api.statusCode() == 429 || api.statusCode() == 503 && api.retryAfterMillis() > 0);
+	}
+
+	static long retryAfterMillis(Throwable error) {
+		Throwable cause = cause(error);
+		return isThrottled(cause) ? Math.max(1_000, ((SharingApiClient.SharingApiException) cause).retryAfterMillis()) : 0;
+	}
+
+	private static Throwable cause(Throwable error) {
+		while ((error instanceof java.util.concurrent.CompletionException || error instanceof java.util.concurrent.ExecutionException)
+			&& error.getCause() != null) error = error.getCause();
+		return error;
+	}
+
+	record Ticket(String key, long generation, long startedAt) { }
+	private record Pause(long until, int failures, int status, String code) { }
+}

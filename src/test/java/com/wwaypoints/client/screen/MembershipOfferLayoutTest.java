@@ -12,13 +12,13 @@ class MembershipOfferLayoutTest {
 		for (var offer : MembershipOffer.values()) {
 			var layout = MembershipOfferLayout.measure(offer, 9, NORMAL_FONT);
 			assertEquals(400, MembershipOfferLayout.WIDTH);
-			assertTrue(layout.height() <= (offer == MembershipOffer.LIVE_FOLDER ? 300 : 540), "Keep default-font offers compact: " + offer);
+			assertTrue(layout.height() <= 540, "Keep default-font offers compact: " + offer);
 			assertEquals(MembershipOfferLayout.PADDING, layout.title() - 24);
 			assertEquals(MembershipOfferLayout.PADDING, layout.height() - layout.footer() - MembershipOfferLayout.FOOTER_HEIGHT);
 			assertTrue(layout.title() + 22 + MembershipOfferLayout.GAP <= layout.rule());
 			assertTrue(layout.rule() < layout.extra());
 			assertTrue(layout.extra() < layout.status());
-			assertEquals(offer == MembershipOffer.GENERAL ? 19 : offer != MembershipOffer.LIVE_FOLDER ? 4 : MembershipOfferLayout.STATUS_LINES * 11 + MembershipOfferLayout.GAP,
+			assertEquals(offer.showsBenefitGrid() ? 19 : 4,
 				layout.action() - layout.status());
 			assertEquals(MembershipOfferLayout.ACTION_HEIGHT + 8, layout.billing() - layout.action());
 			assertTrue(layout.billing() + 11 + MembershipOfferLayout.GAP <= layout.footer());
@@ -46,7 +46,7 @@ class MembershipOfferLayoutTest {
 		assertEquals(perksHeight + 4, party.tierNote() - party.perks());
 		assertTrue(party.tierNote() + 11 <= party.status());
 		assertTrue(party.height() <= 430);
-		assertEquals(-1, MembershipOfferLayout.measure(MembershipOffer.LIVE_FOLDER, 9, NORMAL_FONT).perks());
+		assertTrue(MembershipOfferLayout.measure(MembershipOffer.LIVE_FOLDER, 9, NORMAL_FONT).perks() > 0);
 	}
 
 	@Test void sendingPriceFourBenefitRowsAndTierLinkStaySeparated() {
@@ -98,6 +98,16 @@ class MembershipOfferLayoutTest {
 		assertEquals(41, feedback.action() - compact.action());
 		assertTrue(compact.height() < 390);
 		assertEquals(feedback, MembershipOfferLayout.measure(MembershipOffer.PARTY, 9, NORMAL_FONT, 99));
+	}
+
+	@Test void sharedFolderOfferIncludesFullGridAndMeasuredFeedback() {
+		assertTrue(MembershipOffer.LIVE_FOLDER.rule.contains("$3/month"));
+		assertTrue(MembershipOffer.LIVE_FOLDER.action().contains("$3/mo"));
+		var layout = MembershipOfferLayout.measure(MembershipOffer.LIVE_FOLDER, 9, NORMAL_FONT, 3);
+		assertEquals(GeneralMembershipBenefits.gridHeight(9, NORMAL_FONT) + MembershipOfferLayout.GAP,
+			layout.status() - layout.perks());
+		assertEquals(45, layout.tierNote() - layout.status());
+		assertTrue(layout.action() > layout.tierNote());
 	}
 
 	@Test void developerPreviewFitsBelowPaidActionAndDoesNotAffectOtherOffers() {

@@ -20,6 +20,9 @@ final class PartyRefreshCoordinator {
 		if (reconciliation != null) reconciliation.run();
 	}
 
+	// A rejected write changed no remote revision; an existing read may reconcile queued edits normally.
+	void afterThrottledUpload() { afterSuccessfulUpload(); }
+
 	void invalidate() {
 		generation++;
 		deferred = null;

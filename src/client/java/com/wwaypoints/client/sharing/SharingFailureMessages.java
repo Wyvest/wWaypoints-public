@@ -6,6 +6,8 @@ final class SharingFailureMessages {
 	private SharingFailureMessages() { }
 
 	static String message(Throwable error) {
+		if (SharingRetryBackoff.isThrottled(error)) return "Sharing is busy. Try again in "
+			+ ((SharingRetryBackoff.retryAfterMillis(error) + 999) / 1_000) + " seconds.";
 		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
 		if (cause instanceof IllegalArgumentException && cause.getMessage() != null) return cause.getMessage();
 		if (cause instanceof SharingApiClient.SharingApiException apiError) {

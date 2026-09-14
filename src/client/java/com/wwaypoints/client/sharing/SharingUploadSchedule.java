@@ -23,4 +23,12 @@ final class SharingUploadSchedule {
 	boolean refreshOverdue(long now, long requestedAt) { return now - requestedAt >= 2_000L; }
 	long queuedMs(long now) { return dirty ? Math.max(0L, now - (due - DEBOUNCE_MS)) : 0L; }
 	void consumed() { dirty = false; }
+
+	/** Throttling rejects the write before commit, so keep edits without requesting a conflict read. */
+	boolean failed(Throwable error, long now) {
+		if (!SharingRetryBackoff.isThrottled(error)) return error != null;
+		changed(now);
+		due = Math.max(due, now + SharingRetryBackoff.retryAfterMillis(error));
+		return false;
+	}
 }

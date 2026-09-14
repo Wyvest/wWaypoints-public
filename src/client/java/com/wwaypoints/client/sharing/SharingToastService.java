@@ -34,6 +34,10 @@ final class SharingToastService {
 		show(FOLDER_INVITATION, "Shared folder not synced", SharedFolderItemLimits.ERROR);
 	}
 
+	static void folderSyncPaused() {
+		show(FOLDER_INVITATION, "Shared folder sync paused", "Local edits were kept. Export a copy before rejoining this folder.");
+	}
+
 	static void partyDisbanded(String owner) {
 		show(PARTY_DISBANDED, "Party disbanded", owner + " has disbanded the party.");
 	}

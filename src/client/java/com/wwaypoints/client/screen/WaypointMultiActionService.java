@@ -52,6 +52,12 @@ final class WaypointMultiActionService {
 		return selectedWaypoints(selectedIds, manager, List.of());
 	}
 
+	static List<Waypoint> sharingSelection(Waypoint primary, Set<String> selectedIds,
+		WaypointManager manager, List<ListEntry> visibleEntries) {
+		if (selectedIds != null && !selectedIds.isEmpty()) return selectedWaypoints(selectedIds, manager, visibleEntries);
+		return primary != null ? List.of(primary) : List.of();
+	}
+
 	static List<Waypoint> selectedWaypoints(Set<String> selectedIds, WaypointManager manager, List<ListEntry> visibleEntries) {
 		List<Waypoint> out = new ArrayList<>();
 		if (selectedIds == null || selectedIds.isEmpty() || manager == null) return out;

@@ -30,6 +30,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	private boolean loading;
 	private boolean discovering;
 	private boolean playersLoaded;
+	private final ShareRecipientRefresh recipientRefresh = new ShareRecipientRefresh();
 	private boolean playerLoadFailed;
 	private boolean availablePlayersExpanded;
 	private boolean draggingPeople;
@@ -119,7 +120,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 		int width = panelWidth - padding * 2;
 		int footerY = panelY + panelHeight - padding - 24;
 		recipients.build(this, font, x, panelY + 72, width, footerY - 32, true, loading,
-			discovering, playerLoadFailed, this::refresh, this::retryLoadPlayers);
+			discovering && !recipientRefresh.background(), playerLoadFailed, this::refresh, this::retryLoadPlayers);
 		addModalWidget(new UiButton(x, footerY, 84, 24, Component.literal("Close"), this::closeToParent));
 		UiButton start = new UiButton(panelX + panelWidth - padding - 150, footerY, 150, 24,
 			Component.literal(startPartyLabel()), this::startParty, true, UiButton.Style.PRIMARY)
@@ -379,6 +380,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	}
 
 	private void finishPlayerLoad(WaypointSharingService.Result<List<WaypointSharingService.Player>> result) {
+		boolean rebuild = recipientRefresh.finished(result);
 		discovering = false;
 		playersLoaded = true;
 		playerLoadFailed = !result.successful();
@@ -387,7 +389,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			refreshAvailableInvites();
 			if (mode == Mode.CREATE) recipients.setAvailable(discoveredPlayers);
 		}
-		refresh();
+		if (rebuild && ScreenPopupHost.isActive(this)) refresh();
 	}
 
 	private void retryLoadPlayers() {
@@ -439,6 +441,11 @@ final class PartySyncScreen extends ScaledModalScreen {
 	@Override
 	public void tick() {
 		super.tick();
+		recipientRefresh.tick(this, auth.snapshot().status() == SharingAuthService.Status.SIGNED_IN
+			&& (mode == Mode.CREATE || availablePlayersExpanded && canInvite(auth.snapshot())), loading || discovering, () -> {
+				discovering = true;
+				ShareRecipientDiscovery.load(sharing, ShareRecipientDiscovery.Scope.PARTY, false, this::finishPlayerLoad);
+			});
 		if (warpAction != null) warpAction.update();
 		if (!loading && (!party.snapshot().equals(displayedParty)
 			|| membershipVisible != PartyMembershipPrompt.visible()
@@ -485,7 +492,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			drawWrapped(graphics, manageDescription(displayedParty), x, panelY + 38, width, UiTheme.TEXT_MUTED, 2);
 			if (membershipVisible) PartyMembershipPrompt.render(graphics, font, x, panelY + 58, width);
 			if (availablePlayersExpanded && canInvite(account)) {
-				availableInvites.render(graphics, font, discovering, playerLoadFailed);
+				availableInvites.render(graphics, font, discovering && !recipientRefresh.background(), playerLoadFailed);
 			}
 			renderPeople(graphics, x, width);
 		}

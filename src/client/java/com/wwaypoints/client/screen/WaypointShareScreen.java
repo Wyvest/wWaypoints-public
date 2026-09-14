@@ -40,6 +40,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private boolean discovering;
 	private boolean peopleLoaded;
 	private boolean playersLoaded;
+	private final ShareRecipientRefresh recipientRefresh = new ShareRecipientRefresh();
 	private boolean playerLoadFailed;
 	private boolean availablePlayersExpanded;
 	private int page;
@@ -97,6 +98,17 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	@Override
 	public void tick() {
 		super.tick();
+		com.wwaypoints.client.sharing.SharingOfferService.get().refresh();
+		if (!com.wwaypoints.client.sharing.SharingCreditPolicy.enabled() && notice.toLowerCase(java.util.Locale.ROOT).contains("credit")) {
+			notice = "";
+			refresh();
+		}
+		recipientRefresh.tick(this, auth.snapshot().status() == SharingAuthService.Status.SIGNED_IN
+			&& (isPlayerPicker() || mode == Mode.MANAGE && availablePlayersExpanded && sharedFolder != null
+				&& sharedFolder.owned() && auth.snapshot().paid()), loading || discovering, () -> {
+				discovering = true;
+				ShareRecipientDiscovery.load(sharing, ShareRecipientDiscovery.Scope.WORLD, false, this::finishPlayerLoad);
+			});
 		if (mode != Mode.MANAGE || loading || sharedFolder == null) return;
 		WaypointSharingService.FolderPeople latest = sharing.folderPeopleSnapshot(sharedFolder);
 		if (latest != null && (!owner.equals(latest.owner()) || !members.equals(latest.members()))) {
@@ -172,8 +184,9 @@ final class WaypointShareScreen extends ScaledModalScreen {
 					share ? Mode.CREATE_FOLDER : Mode.ONE_TIME));
 			pickerY = panelY + 152;
 		}
+		recipients.showAccountStatus(mode == Mode.ONE_TIME);
 		recipients.build(this, font, x, pickerY, width, footerY - 32,
-			mode != Mode.INVITE, loading, discovering, playerLoadFailed, this::refresh, this::retryLoadPlayers);
+			mode != Mode.INVITE, loading, discovering && !recipientRefresh.background(), playerLoadFailed, this::refresh, this::retryLoadPlayers);
 		addModalWidget(new UiButton(x, footerY, 84, 24,
 			Component.literal(mode == Mode.INVITE ? "Back" : singleFolder() ? "Cancel" : "Close"), () -> {
 				if (mode == Mode.INVITE) {
@@ -291,7 +304,8 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		addModalWidget(new UiButton(x, footerY, 96, 26, Component.literal("Done"), this::closeToParent));
 		if (sharedFolder != null && sharedFolder.owned()) {
 			UiButton stop = new UiButton(x + width - 146, footerY, 146, 26,
-				Component.literal("⬛  Stop Sharing"), this::confirmStopSharing, true, UiButton.Style.DANGER);
+				Component.literal("Stop Sharing"), this::confirmStopSharing, true, UiButton.Style.DANGER)
+				.withLeadingIcon(WaypointPartyFolderActions.DISBAND_ICON);
 			stop.active = !loading;
 			addModalWidget(stop);
 		}
@@ -368,16 +382,33 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void sendSelectedPlayers() {
 		if (loading || recipients.selected().isEmpty()) return;
 		loading = true;
-		notice = "Checking send cost…";
+		var paidRecipients = recipients.selectedPatreonRecipients();
+		notice = auth.snapshot().paid() || paidRecipients.size() == recipients.selected().size() ? "Sending…" : "Checking send availability…";
 		refresh();
-		com.wwaypoints.client.sharing.SharingCreditService.get().prepare(selection, recipients.selected(), result -> {
+		com.wwaypoints.client.sharing.SharingCreditService.get().prepare(selection, recipients.selected(), paidRecipients, result -> {
 			loading = false;
-			if (!result.successful()) { notice = result.error(); refresh(); return; }
+			if (!result.successful()) {
+				if (WaypointSendBatch.needsMembership(result)) openSendMembershipOffer();
+				else { notice = result.error(); refresh(); }
+				return;
+			}
 			notice = "";
 			refresh();
-			if (ScreenPopupHost.isActive(this)) ScreenPopupHost.open(this,
-				new CreditSendConfirmScreen(this, result.value(), () -> sendQuoted(result.value())));
+			if (!ScreenPopupHost.isActive(this)) return;
+			var plan = result.value();
+			if (plan.needsMembership()) { openSendMembershipOffer(); return; }
+			if (!plan.blockedReason().isEmpty()) { notice = plan.blockedReason(); refresh(); return; }
+			if (!plan.requiresConfirmation()) sendQuoted(plan);
+			else ScreenPopupHost.open(this, new CreditSendConfirmScreen(this, plan, () -> sendQuoted(plan)));
 		});
+	}
+
+	private void openSendMembershipOffer() {
+		notice = "";
+		refresh();
+		if (ScreenPopupHost.isActive(this)) {
+			MembershipOfferScreen.open(this, MembershipOffer.ONE_TIME, selectionSummary(), "");
+		}
 	}
 
 	private void sendQuoted(com.wwaypoints.client.sharing.SharingCreditService.Plan plan) {
@@ -386,6 +417,10 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		refresh();
 		WaypointSendBatch.send(plan, batch -> {
 			loading = false;
+			if (batch.allSent()) {
+				if (ScreenPopupHost.isActive(this)) closeToParent();
+				return;
+			}
 			this.recipients.retainSelected(batch.pending());
 			notice = batch.notice(singleFolder());
 			refresh();
@@ -459,6 +494,13 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void loadPlayers() {
 		discovering = true;
 		playerLoadFailed = false;
+		var recent = sharing.recentPlayers(false);
+		if (!recent.isEmpty()) {
+			discoveredPlayers = recent.stream().map(WaypointSharingService.Player::username).toList();
+			recipients.setPlayerEntitlements(recent);
+			recipients.setAvailable(mode == Mode.INVITE ? availableInvitees() : discoveredPlayers);
+			refreshAvailableInvites();
+		}
 		refresh();
 		ShareRecipientDiscovery.load(sharing, ShareRecipientDiscovery.Scope.WORLD, false, this::finishPlayerLoad);
 	}
@@ -472,9 +514,11 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	}
 
 	private void finishPlayerLoad(WaypointSharingService.Result<List<WaypointSharingService.Player>> result) {
+		boolean rebuild = recipientRefresh.finished(result);
 		discovering = false;
 		playersLoaded = true;
 		playerLoadFailed = !result.successful();
+		recipients.setPlayerEntitlements(result.successful() ? result.value() : List.of());
 		if (result.successful()) {
 			discoveredPlayers = result.value().stream()
 				.map(WaypointSharingService.Player::username)
@@ -482,7 +526,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 			refreshAvailableInvites();
 			recipients.setAvailable(mode == Mode.INVITE ? availableInvitees() : discoveredPlayers);
 		}
-		refresh();
+		if (rebuild && ScreenPopupHost.isActive(this)) refresh();
 	}
 
 	private void loadPeople() {
@@ -654,9 +698,10 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		};
 		drawWrapped(graphics, description, x, panelY + 38, width, UiTheme.TEXT_MUTED, 2);
 		if (isPlayerPicker()) {
-			if (!account.paid() && mode != Mode.INVITE) {
+			if (!account.paid() && mode != Mode.INVITE
+				&& (mode == Mode.CREATE_FOLDER || com.wwaypoints.client.sharing.SharingCreditPolicy.enabled())) {
 				String rule = mode == Mode.CREATE_FOLDER ? "Live sync needs a paid owner. Invited players join free."
-					: "Credits for free recipients · Review the cost before sending";
+					: "Patreon recipients are free · Other sends show the credit cost before you confirm";
 				graphics.drawString(font, font.plainSubstrByWidth(rule, width), x,
 					panelY + (canChooseFolderMode() ? 132 : 68), UiTheme.TEXT_MUTED, false);
 			}
@@ -664,7 +709,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		}
 		if (mode == Mode.MANAGE && availablePlayersExpanded && sharedFolder != null
 			&& sharedFolder.owned() && account.paid()) {
-			availableInvites.render(graphics, font, discovering, playerLoadFailed);
+			availableInvites.render(graphics, font, discovering && !recipientRefresh.background(), playerLoadFailed);
 		}
 		if (mode == Mode.MANAGE && peopleLayout != null) renderPeople(graphics, x, width);
 		if (!notice.isBlank()) drawWrapped(graphics, notice, x, panelY + panelHeight - (mode == Mode.MANAGE ? 72 : 62), width,

@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.hoplite.HoplitePartyIntegration;
+import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -8,6 +9,9 @@ import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /** Shared username entry and local suggestions for normal and party sharing. */
@@ -30,6 +34,8 @@ final class ShareRecipientPicker {
 	private boolean focusInput;
 	private boolean hoplite;
 	private boolean partyFilters;
+	private boolean showAccountStatus;
+	private final Map<String, Boolean> playerEntitlements = new HashMap<>();
 	private boolean loadingFriends;
 	private boolean requestedFriends;
 	private ShareRecipientFilter filter = ShareRecipientFilter.ALL;
@@ -53,8 +59,30 @@ final class ShareRecipientPicker {
 		selection.setAvailable(usernames);
 	}
 
+	void showAccountStatus(boolean enabled) {
+		showAccountStatus = enabled;
+	}
+
+	void setPlayerEntitlements(List<WaypointSharingService.Player> players) {
+		playerEntitlements.clear();
+		for (var player : players) {
+			playerEntitlements.put(player.username().toLowerCase(Locale.ROOT), player.paid());
+		}
+	}
+
+	private String accountStatus(String username) {
+		if (!showAccountStatus) return "";
+		Boolean paid = playerEntitlements.get(username.toLowerCase(Locale.ROOT));
+		return paid == null ? "Status unknown" : paid ? "Patreon" : "Free user";
+	}
+
 	List<String> selected() {
 		return selection.selected();
+	}
+
+	java.util.Set<String> selectedPatreonRecipients() {
+		return selected().stream().filter(name -> Boolean.TRUE.equals(playerEntitlements.get(name.toLowerCase(Locale.ROOT))))
+			.collect(java.util.stream.Collectors.toUnmodifiableSet());
 	}
 
 	void retainSelected(List<String> usernames) { selection.retain(usernames); }
@@ -120,7 +148,7 @@ final class ShareRecipientPicker {
 				() -> selection.contains(username), () -> {
 					selection.toggle(username, multiple);
 					refresh.run();
-				});
+				}).withAccountStatus(accountStatus(username));
 			row.active = !busy;
 			rows.add(row);
 			host.addModalWidget(row);

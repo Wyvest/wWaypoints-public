@@ -18,6 +18,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 	private final WaypointListScreen editor;
 	private final Waypoint folder;
 	private final ShareRecipientPicker picker = new ShareRecipientPicker();
+	private final ShareRecipientRefresh recipientRefresh = new ShareRecipientRefresh();
 	private boolean loaded, discovering, failed, busy;
 	private String notice = "";
 	private boolean inviteAllowed;
@@ -31,7 +32,8 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		inviteAllowed = canInvite();
 		int x = panelX + padding, width = panelWidth - padding * 2;
 		int footer = panelY + panelHeight - padding - 24;
-		picker.build(this, font, x, panelY + 58, width, footer - 32, true, busy || !inviteAllowed, discovering, failed, this::refresh, this::load);
+		picker.build(this, font, x, panelY + 58, width, footer - 32, true, busy || !inviteAllowed,
+			discovering && !recipientRefresh.background(), failed, this::refresh, this::load);
 		addModalWidget(new UiButton(x, footer, 80, 24, Component.literal("Done"), this::closeToParent));
 		UiButton invite = new UiButton(x + width - 130, footer, 130, 24, Component.literal(busy ? "Inviting…" : "Send Invite"),
 			this::send, true, UiButton.Style.PRIMARY).withLeadingIcon(SharingInvitationButton.OUTGOING_ICON);
@@ -40,10 +42,12 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		if (!loaded && !discovering) load();
 	}
 	private void load() {
+		if (discovering || busy) return;
 		discovering = true;
 		var scope = SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY
 			? ShareRecipientDiscovery.Scope.PARTY : ShareRecipientDiscovery.Scope.WORLD;
-		ShareRecipientDiscovery.load(WaypointSharingService.get(), scope, loaded, result -> {
+		ShareRecipientDiscovery.load(WaypointSharingService.get(), scope, loaded && !recipientRefresh.background(), result -> {
+			boolean rebuild = recipientRefresh.finished(result);
 			discovering = false;
 			loaded = true;
 			failed = !result.successful();
@@ -54,7 +58,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 					.filter(username -> !existing.contains(username.toLowerCase(Locale.ROOT))).toList());
 			}
 			else notice = result.error();
-			refresh();
+			if (rebuild && ScreenPopupHost.isActive(this)) refresh();
 		});
 	}
 	private void send() {
@@ -100,6 +104,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		if (client == null) return;
 		client.execute(() -> {
 			UiDropdown.closeAnyMenu();
+			picker.rememberFocus();
 			clearWidgets();
 			initModal();
 		});
@@ -110,6 +115,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 	}
 	@Override public void tick() {
 		super.tick();
+		recipientRefresh.tick(this, canInvite(), busy || discovering, this::load);
 		if (inviteAllowed != canInvite()) refresh();
 	}
 	@Override protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {

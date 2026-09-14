@@ -27,7 +27,7 @@ class MembershipOfferTest {
 
 	@Test void compactOffersKeepOneShortBenefitAndExplicitPatreonAction() {
 		assertEquals("Send and receive waypoints with anyone", MembershipOffer.ONE_TIME.title);
-		assertEquals("Keep everyone in sync.", MembershipOffer.LIVE_FOLDER.title);
+		assertEquals("Unlock shared folders", MembershipOffer.LIVE_FOLDER.title);
 		assertEquals("Give your whole party live waypoints", MembershipOffer.PARTY.title);
 		for (var offer : MembershipOffer.values()) {
 			if (offer == MembershipOffer.LIVE_FOLDER) assertTrue(offer.action().contains("Patreon"));

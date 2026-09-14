@@ -136,13 +136,27 @@ invalidating the stable presence context key. Normal player discovery uses mutua
 player-list visibility, while Party Folders use authenticated membership anywhere
 on the same server network. Presence also
 marks validated local in-world names as `self:` aliases so server nicknames can
-be matched without replacing the authenticated Minecraft identity. Recent
-presence requests and player results are briefly reused per world to keep the
-picker from adding redundant sequential network round trips. Scheduled presence
-heartbeats renew every 30 seconds and bypass discovery's acknowledgement reuse;
+be matched without replacing the authenticated Minecraft identity.
+`SharingPresenceCache` reuses acknowledged presence when location and visible
+players match; manual picker refresh does not discard a valid acknowledgement or
+pause other sharing work. `SharingPlayerDiscovery` coalesces concurrent picker
+requests per world and scope. The first presence acknowledgement warms world
+discovery; pickers can show verified rows up to 30 seconds old while revalidating,
+with a three-second fresh cache. Account, world and visibility changes clear that
+preview. `SharingPresenceSchedule` publishes roster changes without waiting for
+the next heartbeat (250 ms minimum spacing, one request in flight), and retries
+failed publication after one second. Idle presence heartbeats renew every 30
+seconds and bypass discovery's acknowledgement reuse;
 otherwise the 32-second reuse window suppresses alternate heartbeats and stalls
 sharing when the previous acknowledgement expires. Dependent reads wait for a
 successful presence acknowledgement.
+`ShareRecipientRefresh` quietly reloads active world/party recipient pickers four
+seconds after a successful response, or five seconds after failure. Background
+loads respect the shared three-second discovery cache; manual refresh bypasses
+fresh cached results while still coalescing pending requests. Hidden screens
+and active send operations do not poll; identical results preserve widgets, input
+focus, search, and selection. Discovery still requires backend-verified mutual
+visibility; the local tab list never proves that another player has the mod.
 
 Party ownership responses distinguish the logical Hoplite host from the authenticated
 backend coordinator. The client also verifies that an `owned` response names the
@@ -183,6 +197,15 @@ permission, world, and time-derived party status changes still reach the client.
 Only a server-validated 304 reuses cached data. Large responses remain supported
 without entering the small cache. No sharing rules are implemented in transport.
 
+`SharingRetryBackoff` shares account-scoped REST backpressure across API instances.
+HTTP 429 and 503 with `Retry-After` fail explicitly before body decoding; delta-seconds
+and HTTP dates establish a monotonic cooldown, with a 2–60 second exponential floor
+and at most one second of jitter (pathological server delays are capped at one day).
+No request is queued or replayed by transport. Cooldowns pause presence, reads and
+uploads without consuming pending edits or refresh hints. Account/world changes
+invalidate old completions; another account has its own cooldown, while reconnecting
+the same account cannot bypass its existing server deadline.
+
 `ClientActivityReporter` observes an already verified `SharingAuthService` session
 and its matching local account from the regular sharing tick. It sends an empty
 authenticated POST to `/api/v1/client/activity` without initiating authentication
@@ -220,11 +243,20 @@ Party edits retain priority over scope-only refresh hints. During continuous
 editing, an overdue read overlaps the upload instead of adding another round
 trip to its queue. `PartyRefreshCoordinator` defers applying that read until the
 upload completes; stale folder revisions cannot roll back acknowledged edits.
-Failed uploads invalidate older reads and require fresh reconciliation, with
-a two-second retry after a failed recovery read. Durable-folder refreshes still
+Conflicting or uncertain uploads invalidate older reads and require fresh reconciliation, with
+bounded retries after a failed recovery read. Durable-folder refreshes still
 wait for upload completion. Session and context
 changes invalidate in-flight operations, and missing party trees are restored
 through normal reconciliation rather than uploaded as empty snapshots.
+Throttled uploads remain queued and do not start conflict recovery reads. Party
+recovery hints are retained when a read is throttled. `SharedFolderThrottledEdits`
+keeps acknowledged durable snapshots so safe edits delayed by throttling, including
+edits made in flight, can rebase onto a newer remote revision. Remote competing
+fields/deletions and revoked permissions still win. If throttling happens before an
+acknowledged snapshot is available after reconnect, a changed local tree is kept
+and a one-time notice asks the user to export a copy before rejoining; a saved hash
+alone cannot safely reconstruct the merge base. This state is process-local and
+does not change saved formats.
 
 Targeted hold/paint mutations notify sharing after each completed change through
 `QuickWaypointController.Context`, independently of release-time disk saving.
@@ -259,10 +291,34 @@ Ordinary launches neither attach timestamps nor print diagnostics.
 
 `WaypointSharingService` refreshes pending invitations and revisioned shared folders.
 `SharingCreditService` and `CreditSendConfirmScreen` own one-time-send quotes and
-explicit credit consent. The backend returns exact cost/balance/expiry; the client
+explicit credit consent for nonzero quotes. Known Patreon senders or recipients
+skip the quote request and send with a hard zero-credit cap; the server rechecks
+entitlement and rejects a changed cost without charging. Free or unknown recipients
+still receive an authoritative quote, and zero-cost quotes skip confirmation.
+Signed-in Patreon senders see no credit receipt, expiry, or retry confirmation.
+`SharingCreditPolicy` consumes session-scoped `credits_enabled` from session,
+offers, quotes and receipts; disabled or unknown policy hides wallet copy and
+consent without making free-to-free sends free. Existing credit confirmations
+close when policy is disabled, and the backend rechecks every send.
+Membership-blocked one-time quotes and sends open the full sending Patreon offer;
+disabled credits do not leave the membership requirement as a small picker notice.
+`SharingAuthService` revalidates signed-in sessions every 30 seconds so browser
+unlinking cannot leave a lifetime cached membership; paid access also requires
+the response to report Patreon connected.
+Transient background refresh failures preserve the verified Minecraft session and
+existing folder lifecycle, drop cached paid access, and retry with bounded backoff;
+an unchanged successful refresh does not request a screen rebuild.
+Saved retry caps remain intact and membership-related rejections request a refresh.
+The send picker labels discovered recipients as Patreon or free, and undiscovered
+usernames as unknown. The list's Send button resolves the selected IDs independently of its primary
+editor row, including Select All with no primary waypoint. Button state and action
+use the same selection resolver.
+The review separates cost and balance and
+shows the last spendable date in Toronto. The backend returns exact cost/balance/expiry; the client
 never computes or persists an authoritative balance. Every waypoint or clump costs
 one per free recipient; folders/groups are free containers, and Patreon exemptions
-remain zero-cost. A server quote is frozen with a request UUID and maximum charge.
+remain zero-cost. Each attempt freezes a request UUID and maximum charge, from
+either a server quote or the local zero-credit cap (which contains no wallet data).
 `OneTimeSendAttempt` / `OneTimeSendJournal` retain uncertain sends across screen
 reopening and restarts in `config/wwaypoints-pending-sends.json` (no token or balance).
 Atomic journal writes precede requests; unreadable recovery data fails closed.
@@ -270,7 +326,10 @@ Retries retain payload/location/consent and refresh only transient presence fiel
 Each recipient commits independently; receipt IDs prevent duplicate delivery/debit.
 
 `SharingOfferService` reads authenticated `/sharing/offers` on demand while the
-membership popup is open, with bounded refresh/retry. An enabled, unexpired dated
+membership or send popup is open, with bounded refresh/retry. Offer reads
+respect server backpressure with a minimum 30-second refresh interval;
+powering failures never automatically replay consent or trigger a recovery read.
+An enabled, unexpired dated
 party promotion adds explicit free-power consent to that popup. The create path
 shares normal party lifecycle/recovery but calls `/party/power-free` only after
 the click; an existing party requires accepted backend membership. The server
@@ -472,6 +531,9 @@ The effect builds for 2.4 seconds and resolves by 3.6 seconds; the confirmation
 docks at the top, holds until 6.7 seconds, and exits by 7.4 seconds. Focus loss
 pauses its clock; changing screens dismisses it.
 `MembershipCelebrationCopy` selects either thank-you headline with equal probability
+Free-user shared-folder creation opens the live-folder offer before creating a draft.
+That offer reuses the general four-benefit grid, states the $3/month requirement,
+and keeps the existing Patreon checkout and account-linking actions.
 once per playback and supplies the shared live/demo membership confirmation copy.
 Settings, send, live-folder, and party offers all use this same handler;
 background auth callbacks never start playback and sponsored free members do not trigger it.
@@ -838,7 +900,11 @@ verified discovery (up to 200 fresh authenticated users); All/Friends/This lobby
 filters intersect that list. Inviting through a linked folder sends both the backend
 Party Folder request and Hoplite's party invite. Managed recipients keep the backend
 request hidden and pending; after Hoplite confirms that they joined the sender's party,
-the client accepts it automatically. Default non-Hoplite mutual-visibility discovery is
+the client accepts it automatically. Party invitations never enter the manual sharing
+inbox or its notifications, including legacy requests outside Hoplite. Acceptance
+rechecks active Hoplite management before starting membership work or sending HTTP;
+ordinary waypoint and durable-folder invitations remain available everywhere.
+Default non-Hoplite mutual-visibility discovery is
 unchanged. See `dev/README.md` for the recording workflow.
 The default-on **Add New Waypoints to Party** setting creates/reuses a direct username
 subfolder in the current editable Party Folder and places ordinary waypoints and clumps

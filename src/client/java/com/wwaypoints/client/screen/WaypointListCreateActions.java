@@ -87,7 +87,7 @@ final class WaypointListCreateActions {
 		if (screen == null) return;
 		SharingAuthService.Snapshot account = SharingAuthService.get().snapshot();
 		if (!SharedFolderDraftService.canCreate(account)) {
-			screen.showStatusToast("Connect Patreon in Sharing settings before creating a shared folder.");
+			MembershipOfferScreen.open(screen, MembershipOffer.LIVE_FOLDER, "", "");
 			return;
 		}
 		screen.pushUndoState();

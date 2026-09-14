@@ -31,6 +31,53 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SharingAuthServiceTest {
+	@Test void disconnectedPatreonCannotRetainPaidEntitlement() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		http.enqueue(CompletableFuture.completedFuture(response(200,
+			session(true, "wSupporter+").replace("\"patreon_connected\":true", "\"patreon_connected\":false"))));
+		service.refreshMembership(null);
+		assertFalse(service.snapshot().paid());
+		assertFalse(service.snapshot().patreonConnected());
+	}
+
+	@Test void signedInSessionsRefreshAfterBoundedCacheLifetime() throws Exception {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		service.ensureValidated(null);
+		assertEquals(1, http.requests().size());
+		var deadline = SharingAuthService.class.getDeclaredField("nextValidationAt");
+		deadline.setAccessible(true);
+		deadline.setLong(service, 0);
+		http.enqueue(CompletableFuture.completedFuture(response(200, session(false, ""))));
+		service.ensureValidated(null);
+		assertEquals(2, http.requests().size());
+	}
+
+	@Test void backgroundRefreshFailurePreservesMinecraftSessionButDropsPaidAccessAndRetries() throws Exception {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		http.enqueue(CompletableFuture.completedFuture(response(200, session(true, "wSupporter+"))));
+		service.refreshMembership(null);
+		assertTrue(service.snapshot().paid());
+		var deadline = SharingAuthService.class.getDeclaredField("nextValidationAt");
+		deadline.setAccessible(true);
+		deadline.setLong(service, 0);
+		http.enqueue(CompletableFuture.completedFuture(response(503, "{}")));
+		service.ensureValidated(null);
+		assertEquals(SharingAuthService.Status.SIGNED_IN, service.snapshot().status());
+		assertEquals(TOKEN, service.sessionToken());
+		assertTrue(service.snapshot().patreonConnected());
+		assertFalse(service.snapshot().paid());
+		service.ensureValidated(null);
+		assertEquals(3, http.requests().size(), "Failed refresh backs off instead of retrying every tick");
+		deadline.setLong(service, 0);
+		http.enqueue(CompletableFuture.completedFuture(response(200, session(true, "wSupporter+"))));
+		service.ensureValidated(null);
+		assertTrue(service.snapshot().paid());
+		assertEquals(TOKEN, service.sessionToken());
+	}
+
 	private static final String TOKEN = "0123456789abcdef0123456789abcdef";
 	private static final String STATUS_PATH = "/api/v1/auth/session";
 

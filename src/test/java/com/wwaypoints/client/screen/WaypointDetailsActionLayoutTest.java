@@ -12,6 +12,17 @@ class WaypointDetailsActionLayoutTest {
 	}
 
 	@Test
+	void ownedSharedFolderMakesRoomForTheFullStopSharingAction() {
+		WaypointDetailsActionLayout.ActionButtonLayout layout =
+			WaypointDetailsActionLayout.actionButtonLayout(600, true);
+
+		assertEquals(104, layout.deleteWidth());
+		assertEquals(layout.shareX() + layout.shareWidth() + 6, layout.deleteX());
+		assertEquals(layout.deleteX() + layout.deleteWidth() + 6, layout.closeX());
+		assertEquals(600, layout.closeX() + layout.closeWidth());
+	}
+
+	@Test
 	void normalCoordinateEditingUsesBaseNameWidth() {
 		WaypointDetailsActionLayout.NameFieldLayout layout = WaypointDetailsActionLayout.nameFieldLayout(
 			100, 390, 108, 140, 999, true, false, true

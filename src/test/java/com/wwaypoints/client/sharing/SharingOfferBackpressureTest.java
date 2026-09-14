@@ -1,0 +1,141 @@
+package com.wwaypoints.client.sharing;
+
+import org.junit.jupiter.api.Test;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import static org.junit.jupiter.api.Assertions.*;
+
+class SharingOfferBackpressureTest {
+	@Test void offerRefreshHonorsServerDelayAndRequiresAnotherUiRefresh() {
+		for (int status : List.of(429, 503)) {
+			var fixture = new Fixture();
+			fixture.service.refresh();
+			fixture.replies.get(0).completeExceptionally(throttle(status, 600_000));
+			fixture.advance(599_999);
+			fixture.service.refresh();
+			assertEquals(1, fixture.paths.size());
+			fixture.advance(1);
+			assertEquals(1, fixture.paths.size(), "Elapsed time must never replay the request");
+			fixture.service.refresh();
+			assertEquals(List.of("offers", "offers"), fixture.paths);
+			fixture.replies.get(1).complete(offer(2));
+			assertEquals(2, fixture.service.snapshot().revision());
+		}
+	}
+
+	@Test void pendingRefreshIsCoalescedAndSuccessRestoresNormalCadence() {
+		var fixture = new Fixture();
+		fixture.service.refresh();
+		fixture.advance(60_000);
+		fixture.service.refresh();
+		assertEquals(1, fixture.paths.size());
+		fixture.replies.get(0).completeExceptionally(throttle(429, 60_000));
+		fixture.advance(60_000);
+		fixture.service.refresh();
+		fixture.replies.get(1).complete(offer(2));
+		fixture.advance(29_999);
+		fixture.service.refresh();
+		assertEquals(2, fixture.paths.size());
+		fixture.advance(1);
+		fixture.service.refresh();
+		assertEquals(3, fixture.paths.size());
+	}
+
+	@Test void staleOfferAndThrottleCannotChangeNewAccountsState() {
+		var fixture = new Fixture();
+		fixture.service.refresh();
+		fixture.account.set("second");
+		fixture.service.refresh();
+		fixture.replies.get(1).complete(offer(2));
+		fixture.replies.get(0).completeExceptionally(throttle(503, 600_000));
+		assertEquals(2, fixture.service.snapshot().revision());
+		fixture.advance(30_000);
+		fixture.service.refresh();
+		assertEquals(3, fixture.paths.size());
+		fixture.account.set("");
+		fixture.replies.get(2).complete(offer(3));
+		assertFalse(fixture.service.snapshot().enabled());
+		fixture.service.refresh();
+		assertEquals(3, fixture.paths.size(), "Signed-out UI must never authenticate or fetch");
+	}
+
+	@Test void powerBackpressureFailsWithoutReplayAndRequiresExplicitRetry() {
+		var fixture = new Fixture();
+		var initial = fixture.power();
+		fixture.replies.get(0).completeExceptionally(throttle(503, 90_000));
+		assertThrows(CompletionException.class, initial::join);
+		assertThrows(CompletionException.class, () -> fixture.power().join());
+		assertEquals(1, fixture.paths.size());
+		fixture.advance(90_000);
+		assertEquals(1, fixture.paths.size());
+		fixture.power();
+		assertEquals(List.of("party/power-free", "party/power-free"), fixture.paths);
+	}
+
+	@Test void accountChangeClearsPowerCooldownAndRejectsOldSuccess() {
+		var fixture = new Fixture();
+		var initial = fixture.power();
+		fixture.account.set("second");
+		fixture.replies.get(0).complete(new SharingHttpTransport.Response(200, "{}", Map.of()));
+		assertThrows(CompletionException.class, initial::join);
+		var second = fixture.power();
+		fixture.replies.get(1).completeExceptionally(throttle(429, 90_000));
+		assertThrows(CompletionException.class, second::join);
+		fixture.account.set("third");
+		fixture.power();
+		assertEquals(3, fixture.paths.size());
+	}
+
+	@Test void olderConcurrentPowerCompletionCannotShortenBackpressure() {
+		var fixture = new Fixture();
+		fixture.power();
+		fixture.power();
+		fixture.power();
+		fixture.replies.get(0).completeExceptionally(throttle(429, 90_000));
+		fixture.replies.get(1).completeExceptionally(throttle(503, 1_000));
+		fixture.replies.get(2).completeExceptionally(new IllegalStateException("offline"));
+		fixture.advance(30_000);
+		assertThrows(CompletionException.class, () -> fixture.power().join());
+		assertEquals(3, fixture.paths.size());
+		fixture.advance(60_000);
+		fixture.power();
+		assertEquals(4, fixture.paths.size());
+	}
+
+	private static SharingApiClient.SharingApiException throttle(int status, long delay) {
+		return new SharingApiClient.SharingApiException(status,
+			status == 429 ? "sharing_rate_limited" : "sharing_limits_unavailable", delay);
+	}
+
+	private static SharingHttpTransport.Response offer(int revision) {
+		return new SharingHttpTransport.Response(200, """
+			{"party_promotion_enabled":true,"party_promotion_active":true,"party_promotion_expires_on":"2030-01-01",
+			"patreon_trial_available":false,"credits_enabled":true,"revision":%d}
+			""".formatted(revision), Map.of());
+	}
+
+	private static final class Fixture {
+		final AtomicLong now = new AtomicLong();
+		final AtomicReference<String> account = new AtomicReference<>("first");
+		final List<String> paths = new ArrayList<>();
+		final List<CompletableFuture<SharingHttpTransport.Response>> replies = new ArrayList<>();
+		final SharingOfferService service = new SharingOfferService((token, path, method, body) -> {
+			paths.add(path);
+			var future = new CompletableFuture<SharingHttpTransport.Response>();
+			replies.add(future);
+			return future;
+		}, now::get, account::get);
+
+		void advance(long milliseconds) { now.addAndGet(TimeUnit.MILLISECONDS.toNanos(milliseconds)); }
+		CompletableFuture<SharingApiClient.WaypointParty> power() {
+			return service.power(account.get(), new SharingWorldContext("server", "world", "dimension", "instance", List.of()),
+				"Host", List.of(), null, "party");
+		}
+	}
+}

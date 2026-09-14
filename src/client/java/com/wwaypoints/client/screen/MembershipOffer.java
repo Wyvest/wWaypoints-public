@@ -7,8 +7,8 @@ enum MembershipOffer {
 	ONE_TIME("Send and receive waypoints with anyone",
 		"You and some selected recipients don’t have a paid Patreon membership. Subscribe to Patreon to send waypoints to anyone.",
 		"Back to send"),
-	LIVE_FOLDER("Keep everyone in sync.",
-		"Only the folder owner needs paid access. Friends join free, and waypoint changes stay in sync.", "Back"),
+	LIVE_FOLDER("Unlock shared folders",
+		"Subscribe to Patreon for " + PartyMembershipBenefits.PRICE + "/month to create shared folders. Only the folder owner subscribes; friends join free.", "Back"),
 	PARTY("Give your whole party live waypoints",
 		"One paid member powers live waypoints for the whole Hoplite party. Everyone else joins free.",
 		"Back to party");
@@ -34,6 +34,8 @@ enum MembershipOffer {
 		return signedIn ? Action.CONTINUE : Action.VERIFY;
 	}
 
+	boolean showsBenefitGrid() { return this == GENERAL || this == LIVE_FOLDER; }
+
 	int accent() {
 		return switch (this) {
 			case GENERAL -> 0xFF91DEC4;
@@ -47,7 +49,7 @@ enum MembershipOffer {
 		return switch (this) {
 			case GENERAL -> "Unlock live sharing (" + PartyMembershipBenefits.PRICE + "/mo)";
 			case ONE_TIME -> "Unlock sharing (" + PartyMembershipBenefits.PRICE + "/mo)";
-			case LIVE_FOLDER -> "Unlock live sharing on Patreon";
+			case LIVE_FOLDER -> "Subscribe on Patreon (" + PartyMembershipBenefits.PRICE + "/mo)";
 			case PARTY -> PartyMembershipBenefits.action();
 		};
 	}

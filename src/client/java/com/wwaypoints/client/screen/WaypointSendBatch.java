@@ -42,13 +42,18 @@ final class WaypointSendBatch {
 		if (result.successful()) sent++;
 		else {
 			pending.add(username);
-			if ("paid_recipient_required".equals(result.errorCode())) membershipBlocked++;
+			if (needsMembership(result)) membershipBlocked++;
 			if (firstFailure.isEmpty()) firstFailure = username + ": " + result.error();
 		}
 		return completed == total;
 	}
 
 	List<String> pending() { return List.copyOf(pending); }
+	boolean allSent() { return completed == total && sent == total; }
+	static boolean needsMembership(WaypointSharingService.Result<?> result) {
+		return !result.successful() && ("paid_recipient_required".equals(result.errorCode())
+			|| "credit_disabled".equals(result.errorCode()));
+	}
 	boolean needsMembership() { return membershipBlocked > 0; }
 	String progress() { return sent + " sent · " + pending.size() + " remaining selected"; }
 	String notice(boolean folder) {

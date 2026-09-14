@@ -40,22 +40,26 @@ final class WaypointDetailsActionLayout {
 
 	static void applyActionButtons(Controls controls, State state) {
 		int btnH = controls.createButton() != null ? controls.createButton().getHeight() : 20;
-		if (state.hasSelection() || state.bulkEditing()) {
+		if (state.hasSelection() || state.bulkEditing() || state.multiEditing()) {
+			ActionButtonLayout layout = actionButtonLayout(
+				state.windowLeft() + state.windowWidth() - 16,
+				state.ownedSharedFolder()
+			);
 			controls.createButton().setMessage(Component.literal("New Waypoint"));
 			controls.createButton().active = false;
 			controls.createButton().visible = false;
 			controls.deleteButton().visible = true;
 			controls.deleteButton().active = state.bulkEditing() || !state.selectionLocked();
-			controls.deleteButton().setX(state.windowLeft() + state.windowWidth() - 16 - 166);
+			controls.deleteButton().setX(layout.deleteX());
 			controls.deleteButton().setY(state.windowTop() + state.windowHeight() - 30);
-			controls.deleteButton().setWidth(80);
+			controls.deleteButton().setWidth(layout.deleteWidth());
 			CompatWidget.setHeight(controls.deleteButton(), btnH);
 			if (controls.stopSharingButton() != null) {
 				controls.stopSharingButton().visible = state.ownedSharedFolder();
 				controls.stopSharingButton().active = state.ownedSharedFolder();
-				controls.stopSharingButton().setX(state.windowLeft() + state.windowWidth() - 16 - 252);
+				controls.stopSharingButton().setX(layout.shareX());
 				controls.stopSharingButton().setY(state.windowTop() + state.windowHeight() - 30);
-				controls.stopSharingButton().setWidth(80);
+				controls.stopSharingButton().setWidth(layout.shareWidth());
 				CompatWidget.setHeight(controls.stopSharingButton(), btnH);
 			}
 			if (controls.shareButton() != null) {
@@ -63,9 +67,9 @@ final class WaypointDetailsActionLayout {
 				controls.shareButton().visible = shareable;
 				controls.shareButton().active = shareable;
 				controls.shareButton().setMessage(Component.literal(sharingActionLabel(state.sharedFolder())));
-				controls.shareButton().setX(state.windowLeft() + state.windowWidth() - 16 - 252);
+				controls.shareButton().setX(layout.shareX());
 				controls.shareButton().setY(state.windowTop() + state.windowHeight() - 30);
-				controls.shareButton().setWidth(80);
+				controls.shareButton().setWidth(layout.shareWidth());
 				CompatWidget.setHeight(controls.shareButton(), btnH);
 			}
 		} else {
@@ -86,10 +90,24 @@ final class WaypointDetailsActionLayout {
 			controls.createButton().setWidth(state.detailsWidth());
 		}
 		if (controls.closeButton() != null) {
-			controls.closeButton().setX(state.windowLeft() + state.windowWidth() - 16 - 80);
-			controls.closeButton().setWidth(80);
+			ActionButtonLayout layout = actionButtonLayout(
+				state.windowLeft() + state.windowWidth() - 16,
+				state.ownedSharedFolder()
+			);
+			controls.closeButton().setX(layout.closeX());
+			controls.closeButton().setWidth(layout.closeWidth());
 			controls.closeButton().setMessage(Component.literal(state.hasSelection() || state.bulkEditing() ? "Done" : "Cancel"));
 		}
+	}
+
+	static ActionButtonLayout actionButtonLayout(int right, boolean ownedSharedFolder) {
+		int closeWidth = 80;
+		int deleteWidth = ownedSharedFolder ? 104 : 80;
+		int shareWidth = 80;
+		int closeX = right - closeWidth;
+		int deleteX = closeX - 6 - deleteWidth;
+		int shareX = deleteX - 6 - shareWidth;
+		return new ActionButtonLayout(deleteX, deleteWidth, shareX, shareWidth, closeX, closeWidth);
 	}
 
 	private static boolean showCoords(boolean bulkEditing, Waypoint.Type selectedType) {
@@ -141,6 +159,9 @@ final class WaypointDetailsActionLayout {
 	}
 
 	record NameFieldLayout(int x, int width) {
+	}
+
+	record ActionButtonLayout(int deleteX, int deleteWidth, int shareX, int shareWidth, int closeX, int closeWidth) {
 	}
 
 	record Controls(

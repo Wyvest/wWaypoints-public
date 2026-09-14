@@ -39,6 +39,7 @@ public final class SharingAuthService {
 	private volatile String sessionToken;
 	private volatile long flowGeneration;
 	private volatile boolean validationStarted;
+	private volatile boolean backgroundValidation;
 	private volatile long nextValidationAt;
 	private volatile int validationFailures;
 	private volatile PatreonTransition patreonTransition = PatreonTransition.NONE;
@@ -65,10 +66,11 @@ public final class SharingAuthService {
 	String activityAccount() { return verifiedActivityAccount; }
 
 	public synchronized void ensureValidated(Runnable onChanged) {
-		if (validationStarted || snapshot.status() == Status.SIGNED_IN || System.currentTimeMillis() < nextValidationAt) {
+		if (validationStarted || System.currentTimeMillis() < nextValidationAt) {
 			return;
 		}
 		validationStarted = true;
+		backgroundValidation = snapshot.status() == Status.SIGNED_IN;
 		long generation = ++flowGeneration;
 		if (sessionToken.isEmpty()) {
 			beginMinecraftAuthentication(generation, onChanged);
@@ -78,6 +80,7 @@ public final class SharingAuthService {
 	}
 
 	public synchronized void retryMinecraftAuthentication(Runnable onChanged) {
+		backgroundValidation = false;
 		long generation = ++flowGeneration;
 		validationStarted = true;
 		validationFailures = 0;
@@ -91,6 +94,7 @@ public final class SharingAuthService {
 	/** Explicitly re-check entitlement after a membership purchase without discarding the Minecraft session. */
 	public synchronized boolean refreshMembership(Runnable onChanged) {
 		if (validationStarted) return false;
+		backgroundValidation = false;
 		if (sessionToken.isEmpty()) {
 			retryMinecraftAuthentication(onChanged);
 			return true;
@@ -102,6 +106,7 @@ public final class SharingAuthService {
 	}
 
 	public synchronized void startSignIn(String ignoredMinecraftUsername, Runnable onChanged) {
+		backgroundValidation = false;
 		if (sessionToken.isEmpty() || snapshot.status() != Status.SIGNED_IN) {
 			retryMinecraftAuthentication(onChanged);
 			return;
@@ -124,6 +129,7 @@ public final class SharingAuthService {
 	}
 
 	public synchronized void unlinkPatreon(Runnable onChanged) {
+		backgroundValidation = false;
 		if (sessionToken.isEmpty() || !snapshot.patreonConnected()) {
 			return;
 		}
@@ -366,8 +372,9 @@ public final class SharingAuthService {
 		if (!booleanValue(payload, "authenticated") || !booleanValue(payload, "minecraft_verified")) {
 			throw new IllegalArgumentException("unverified session");
 		}
-		boolean paid = booleanValue(payload, "paid");
 		boolean patreonConnected = booleanValue(payload, "patreon_connected");
+		boolean paid = patreonConnected && booleanValue(payload, "paid");
+		SharingCreditPolicy.accept(sessionToken, payload);
 		String message;
 		if (paid) {
 			message = "Your paid Patreon plan is active.";
@@ -376,6 +383,8 @@ public final class SharingAuthService {
 		} else {
 			message = "Free sharing is active through your Minecraft account.";
 		}
+		Snapshot previous = snapshot;
+		boolean background = backgroundValidation;
 		snapshot = new Snapshot(
 			Status.SIGNED_IN,
 			paid,
@@ -386,14 +395,15 @@ public final class SharingAuthService {
 			message
 		);
 		validationStarted = false;
+		backgroundValidation = false;
 		validationFailures = 0;
-		nextValidationAt = 0L;
+		nextValidationAt = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(30);
 		patreonTransition = PatreonTransition.NONE;
 		var client = Minecraft.getInstance();
 		var user = client != null ? client.getUser() : null;
 		verifiedActivityAccount = user != null && user.getProfileId() != null
 			&& snapshot.minecraftUsername().equalsIgnoreCase(user.getName()) ? user.getProfileId().toString() : "";
-		notifyChanged(onChanged);
+		if (!background || !previous.equals(snapshot)) notifyChanged(onChanged);
 	}
 
 	private HttpRequest.Builder backendRequest(URI uri) {
@@ -420,11 +430,19 @@ public final class SharingAuthService {
 		validationFailures = Math.min(6, validationFailures + 1);
 		nextValidationAt = System.currentTimeMillis() + Math.min(60_000L, 1_000L << validationFailures);
 		patreonTransition = PatreonTransition.NONE;
-		snapshot = accountSnapshot(Status.ERROR, message);
+		// A transient refresh failure does not revoke the verified Minecraft session or its folders.
+		// Drop cached paid access until the server can validate membership again.
+		Snapshot current = snapshot;
+		snapshot = backgroundValidation && !sessionToken.isEmpty()
+			? new Snapshot(Status.SIGNED_IN, false, current.patreonConnected(), "", current.displayName(),
+				current.minecraftUsername(), "Membership could not be refreshed. Free sharing remains available; retrying shortly.")
+			: accountSnapshot(Status.ERROR, message);
+		backgroundValidation = false;
 		notifyChanged(onChanged);
 	}
 
 	private void clearToken() {
+		backgroundValidation = false;
 		verifiedActivityAccount = "";
 		sessionToken = "";
 		authStore.clear();

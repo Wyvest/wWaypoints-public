@@ -268,6 +268,7 @@ public final class PartySyncService {
 
 	void tick(Minecraft client, SharingWorldContext context, String token, boolean live) {
 		if (client == null || context == null || token == null || token.isBlank()) return;
+		if (api.retryAfterMillis(token) > 0) return;
 		nativeCleanup.tick(client, api, nativeAccount(), token);
 		if (nativeCleanup.blocked(nativeAccount())) return;
 		if (!com.wwaypoints.client.hoplite.HoplitePartyIntegration.active() && !info.present()) return;
@@ -307,6 +308,11 @@ public final class PartySyncService {
 					return;
 				}
 				syncPending = false;
+				if (SharingRetryBackoff.isThrottled(error)) {
+					recovery.throttled(recoveryRequest);
+					nextSyncAt = System.currentTimeMillis() + SharingRetryBackoff.retryAfterMillis(error);
+					return;
+				}
 				boolean retryRecovery = recovery.completed(recoveryRequest, error != null);
 				if (error != null && info.localOnly() && retryRecovery) {
 					nextSyncAt = Math.min(nextSyncAt, System.currentTimeMillis() + 2_000L);
@@ -341,8 +347,8 @@ public final class PartySyncService {
 
 	private void publishQueued(Minecraft client, String token, SharingWorldContext context, long now) {
 		// Scope-only hints include our own writes. Prioritize queued edits, retaining the
-		// server's base-revision check and a mandatory read after any failed update.
-		if (!uploads.canUpload(now, updatePending, refreshBeforeUpload)) return;
+		// server's base-revision check and a recovery read after conflicts or uncertain writes.
+		if (api.retryAfterMillis(token) > 0 || !uploads.canUpload(now, updatePending, refreshBeforeUpload)) return;
 		if (!localPartyEditable()) {
 			if (localFolderId != null) nextSyncAt = 0L;
 			uploads.consumed();
@@ -734,6 +740,7 @@ public final class PartySyncService {
 		SharingApiClient.WaypointParty party,
 		JsonObject payload
 	) {
+		if (api.retryAfterMillis(token) > 0) { uploads.changed(System.currentTimeMillis()); return; }
 		SharingEditAttribution.annotateLocalChanges(payload, SharingEditAttribution.localUsername());
 		String payloadHash = WaypointSharingCodec.hash(payload);
 		observeQueue(System.currentTimeMillis());
@@ -768,7 +775,10 @@ public final class PartySyncService {
 						refreshes.afterSuccessfulUpload();
 						publishQueued(client, token, context, System.currentTimeMillis());
 					}
-					if (error != null) {
+					if (SharingRetryBackoff.isThrottled(error)) {
+						uploads.failed(error, System.currentTimeMillis());
+						refreshes.afterThrottledUpload();
+					} else if (error != null) {
 						// A read already in flight may predate this conflict; require a fresh one.
 						refreshes.invalidate();
 						syncPending = false;
@@ -866,6 +876,7 @@ public final class PartySyncService {
 	}
 
 	private static String message(Throwable error) {
+		if (SharingRetryBackoff.isThrottled(error)) return SharingFailureMessages.message(error);
 		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
 		if (cause instanceof SharingApiClient.SharingApiException apiError) {
 			return switch (apiError.errorCode()) {

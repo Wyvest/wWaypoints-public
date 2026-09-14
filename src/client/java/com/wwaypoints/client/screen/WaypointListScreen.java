@@ -735,13 +735,9 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void openSharing() {
-		if (selected == null) {
-			return;
-		}
-		List<Waypoint> shareSelection = multiSelectedIds.size() > 1
-			? WaypointMultiActionService.selectedWaypoints(multiSelectedIds, WaypointsClient.waypointManager, listEntries)
-			: List.of(selected);
-		if (shareSelection.size() == 1 && WaypointSharedFolderEditor.openPeople(this, selected)) return;
+		List<Waypoint> shareSelection = WaypointMultiActionService.sharingSelection(
+			selected, multiSelectedIds, WaypointsClient.waypointManager, listEntries);
+		if (shareSelection.size() == 1 && WaypointSharedFolderEditor.openPeople(this, shareSelection.get(0))) return;
 		boolean managingSharedFolder = shareSelection.size() == 1
 			&& com.wwaypoints.client.sharing.WaypointSharingService.get().sharedFolderFor(shareSelection.get(0)) != null;
 		if (shareSelection.isEmpty() || (!managingSharedFolder && shareSelection.stream().anyMatch(waypoint ->

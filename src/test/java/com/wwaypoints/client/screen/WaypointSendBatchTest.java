@@ -6,6 +6,16 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WaypointSendBatchTest {
+	@Test void disabledCreditQuoteAndSendOpenMembershipOffer() {
+		Result<String> failure = Result.failure("Sending requires membership", "credit_disabled");
+		assertTrue(WaypointSendBatch.needsMembership(failure));
+		WaypointSendBatch batch = new WaypointSendBatch(1);
+		assertTrue(batch.accept("FreeFriend", failure));
+		assertTrue(batch.needsMembership());
+		assertEquals(List.of("FreeFriend"), batch.pending());
+		assertFalse(WaypointSendBatch.needsMembership(Result.failure("Not enough credits", "insufficient_credits")));
+	}
+
 	@Test void mixedBatchRetainsOnlyUndeliveredPlayers() {
 		WaypointSendBatch batch = new WaypointSendBatch(3);
 		assertFalse(batch.accept("PaidFriend", Result.success("Sent")));
@@ -33,7 +43,15 @@ class WaypointSendBatchTest {
 		WaypointSendBatch batch = new WaypointSendBatch(1);
 		assertTrue(batch.accept("Friend", Result.success("Sent")));
 		assertTrue(batch.pending().isEmpty());
+		assertTrue(batch.allSent());
 		assertFalse(batch.needsMembership());
 		assertEquals(WaypointSharePresentation.sentNotice(false, 1), batch.notice(false));
+	}
+
+	@Test void partialDeliveryDoesNotCountAsFullySent() {
+		WaypointSendBatch batch = new WaypointSendBatch(2);
+		assertFalse(batch.accept("Delivered", Result.success("Sent")));
+		assertTrue(batch.accept("Failed", Result.failure("Connection failed")));
+		assertFalse(batch.allSent());
 	}
 }

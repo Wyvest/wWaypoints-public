@@ -46,6 +46,22 @@ class SharedFolderPagesTest {
 		assertEquals(0, applications.get());
 	}
 
+	@Test void shortByteLimitedPagesContinueUntilTheServerMarksCompletion() {
+		AtomicInteger requests = new AtomicInteger();
+		var folders = new SharedFolderPages(cursor -> {
+			requests.incrementAndGet();
+			return CompletableFuture.completedFuture(switch (cursor) {
+				case "" -> page(0, 3, "3");
+				case "3" -> page(3, 2, "5");
+				case "5" -> page(5, 7, "");
+				default -> throw new AssertionError("Unexpected continuation: " + cursor);
+			});
+		}).load().join();
+		assertEquals(12, folders.size());
+		assertEquals("11", folders.get(11).folderId());
+		assertEquals(3, requests.get());
+	}
+
 	@Test void rejectsLegacyTruncationButAcceptsSmallLegacyResponses() {
 		JsonObject truncated = page(0, 200, "");
 		truncated.remove("complete"); truncated.remove("next_cursor");

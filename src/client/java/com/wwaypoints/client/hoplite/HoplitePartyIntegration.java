@@ -499,7 +499,7 @@ public final class HoplitePartyIntegration {
 	public static List<WaypointSharingService.Invitation> hideManagedInvitations(List<WaypointSharingService.Invitation> invitations) {
 		if (!enabled()) {
 			hiddenPartyInvitations = List.of();
-			return visibleInvitations(invitations, false);
+			return visibleInvitations(invitations);
 		}
 		hiddenPartyInvitations = invitations.stream()
 			.filter(invite -> invite.incoming() && invite.type() == WaypointSharingService.InvitationType.PARTY)
@@ -513,12 +513,18 @@ public final class HoplitePartyIntegration {
 			&& !HoplitePartyRosterSync.confirmedInvitationOwner(STATE.leader(), STATE.acceptedInviter()).isEmpty();
 		if (!readyToAccept && hiddenPartyInvitations.stream()
 			.anyMatch(invite -> !verifiedPartyInvitations.contains(invite.id()))) requestPartyCheck(0);
-		return visibleInvitations(invitations, true);
+		return visibleInvitations(invitations);
 	}
 	static List<WaypointSharingService.Invitation> visibleInvitations(
-		List<WaypointSharingService.Invitation> invitations, boolean managed) {
-		return managed ? invitations.stream().filter(invite -> invite.type() != WaypointSharingService.InvitationType.PARTY)
-			.toList() : invitations;
+		List<WaypointSharingService.Invitation> invitations) {
+		// Party requests belong exclusively to the confirmed native-party reconciliation flow.
+		return invitations.stream().filter(invite -> invite.type() != WaypointSharingService.InvitationType.PARTY).toList();
+	}
+	public static boolean allowsInvitationResponse(WaypointSharingService.Invitation invitation, boolean accept) {
+		return allowsInvitationResponse(invitation, accept, enabled());
+	}
+	static boolean allowsInvitationResponse(WaypointSharingService.Invitation invitation, boolean accept, boolean managed) {
+		return invitation != null && (!accept || invitation.type() != WaypointSharingService.InvitationType.PARTY || managed);
 	}
 	public static boolean managesLinkedParty() {
 		var info = PartySyncService.get().snapshot();

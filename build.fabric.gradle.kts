@@ -48,6 +48,12 @@ configurations.configureEach {
     if (quiltTarget) {
         exclude(group = "net.fabricmc", module = "fabric-loader")
     }
+    if (sc.current.parsed >= "26.3" && name.endsWith("compileClasspath", ignoreCase = true)) {
+        // Fabric's newer Mixin changes Redirect.at/slice to arrays. Quilt's
+        // MixinExtras still reads scalar annotations, so compile the shared JAR
+        // against their common ABI without changing either loader's runtime.
+        resolutionStrategy.force("net.fabricmc:sponge-mixin:0.17.2+mixin.0.8.7")
+    }
 }
 
 loom {

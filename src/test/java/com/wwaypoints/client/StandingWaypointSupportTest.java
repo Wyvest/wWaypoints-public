@@ -24,7 +24,7 @@ class StandingWaypointSupportTest {
 
 	@Test
 	//? if forge && (=1.20.1 || =1.21 || =1.21.1 || (>=1.21.3 && <=1.21.8))
-	@org.junit.jupiter.api.Disabled("These Forge userdev targets have no transforming JUnit launch; covered by the initialized-client native harness")
+	//@org.junit.jupiter.api.Disabled("These Forge userdev targets have no transforming JUnit launch; covered by the initialized-client native harness")
 	void singleSnowLayerUsesOutlineAndDeeperSnowUsesCollision() {
 		net.minecraft.SharedConstants.tryDetectVersion();
 		net.minecraft.server.Bootstrap.bootStrap();

@@ -29,9 +29,9 @@ public final class LabelPresetColorService {
 		return randomColorSupplier != null ? randomColorSupplier.getAsInt() & 0xFFFFFF : RANDOM_PREVIEW_RGB;
 	}
 
-	public static void applyToWaypoint(Waypoint waypoint, LabelPreset preset, IntSupplier randomColorSupplier) {
-		if (waypoint != null) {
-			waypoint.setColor(assignmentRgb(preset, randomColorSupplier));
+	public static void applyToExistingWaypoint(Waypoint waypoint, LabelPreset preset) {
+		if (waypoint != null && normalizedRule(preset) == ModConfig.DefaultColorRule.FIXED) {
+			waypoint.setColor(fixedRgb(preset));
 		}
 	}
 

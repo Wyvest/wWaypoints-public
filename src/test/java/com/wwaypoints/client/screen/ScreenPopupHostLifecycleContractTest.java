@@ -1,0 +1,54 @@
+package com.wwaypoints.client.screen;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ScreenPopupHostLifecycleContractTest {
+	private static final Path HOST = Path.of(
+		"src/client/java/com/wwaypoints/client/screen/ScreenPopupHost.java");
+
+	@Test
+	void hostedPopupUsesFullScreenInitializationBeforeWidgetLayout() throws IOException {
+		String source = Files.readString(HOST);
+
+		assertTrue(source.contains("popup.init(width, height);"));
+		assertTrue(source.contains("//popup.init(minecraft, width, height);"));
+		assertFalse(source.contains("popup.resize(width, height);"));
+		assertFalse(source.contains("//popup.resize(minecraft, width, height);"));
+	}
+
+	@Test
+	void hostedPopupReceivesScreenAttachmentLifecycle() throws IOException {
+		String source = Files.readString(HOST);
+
+		assertTrue(source.contains("popup != null && !popupAttached"));
+		assertTrue(source.contains("popupAttached && !isOpeningOver(popup)"));
+		int added = source.indexOf("popup.added();");
+		int attached = source.indexOf("popupAttached = true;", added);
+		int removed = source.indexOf("popup.removed();");
+		int detached = source.indexOf("popupAttached = false;", removed);
+		assertTrue(added >= 0 && added < attached);
+		assertTrue(removed >= 0 && removed < detached);
+	}
+
+	@Test
+	void popupStartsAnIndependentDepthLayerAfterItsParentAndBeforeItsBackdrop() throws IOException {
+		String source = Files.readString(HOST);
+		int parent = source.indexOf("GuiCompat.renderScreen(parent,");
+		int overlay = source.indexOf("GuiCompat.beginOverlay(graphics);");
+		int backdrop = source.indexOf("graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);");
+		int popup = source.indexOf("GuiCompat.renderScreen(popup,");
+		assertTrue(parent >= 0 && parent < overlay && overlay < backdrop && backdrop < popup);
+		String compatibility = Files.readString(Path.of(
+			"src/client/java/com/wwaypoints/client/compat/GuiCompat.java"));
+		int flush = compatibility.indexOf("graphics.flush();");
+		assertTrue(flush >= 0 && flush < compatibility.indexOf("clearDepthTexture(depth, 1.0)"));
+		assertTrue(flush < compatibility.indexOf("GL_DEPTH_BUFFER_BIT"));
+	}
+}

@@ -118,6 +118,7 @@ final class SettingsFactoryResetPopup {
 			return;
 		}
 
+		com.wwaypoints.client.compat.GuiCompat.beginOverlay(graphics);
 		graphics.fill(0, 0, screen.width, screen.height, UiTheme.OVERLAY_DIM);
 		graphics.fill(panelX - 6, panelY - 6, panelX + panelW + 6, panelY + panelH + 6, POPUP_SHADOW);
 		graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, POPUP_PANEL_BG);

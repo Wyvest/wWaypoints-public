@@ -124,11 +124,11 @@ final class SettingsComposerLayerListRenderer {
 		} else if (hovered) {
 			g.fill(rowLeft, y - 2, rowRight, y + layerRowH + 2, 352321535);
 		}
+		int labelColor = layerColor(visible, selected);
 		if (layerIcon != null) {
 			int iconY = y + (layerRowH - 16) / 2;
-			com.wwaypoints.client.compat.GuiCompat.blit(g, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+			com.wwaypoints.client.compat.GuiCompat.blit(g, layerIcon, handleX, iconY, 0.0F, 0.0F, 16, 16, 16, 16, labelColor);
 		}
-		int labelColor = visible ? (selected ? -1 : -2039584) : -10066330;
 		g.drawString(font, Component.literal(label), labelX, y + (layerRowH - 9) / 2 + 1, labelColor, false);
 		renderVisibilityCheckbox(g, checkX, y + (layerRowH - checkSize) / 2, checkSize, visible);
 	}
@@ -170,6 +170,10 @@ final class SettingsComposerLayerListRenderer {
 		}
 		int textY = buttonY + Math.max(0, (buttonH - font.lineHeight) / 2) + 1;
 		g.drawString(font, label, textX, textY, 0xFFFFFFFF, false);
+	}
+
+	static int layerColor(boolean visible, boolean selected) {
+		return visible ? (selected ? 0xFFFFFFFF : 0xFFE0E0E0) : 0xFF666666;
 	}
 
 	private static void renderVisibilityCheckbox(GuiGraphics g, int x, int y, int size, boolean visible) {

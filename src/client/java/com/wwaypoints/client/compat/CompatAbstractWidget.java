@@ -60,7 +60,7 @@ public abstract class CompatAbstractWidget extends AbstractWidget {
 	//? if <1.21.9 {
 	/*@Override
 	public boolean mouseClicked(double x, double y, int button) {
-		return mouseClicked(mouseEvent(x, y, button), false);
+		return mouseClicked(mouseEvent(x, y, button), Boolean.TRUE.equals(InputCompat.legacyDoubleClick()));
 	}
 
 	@Override

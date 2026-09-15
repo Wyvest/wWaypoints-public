@@ -17,6 +17,7 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 	private final Screen parent;
 	private final Screen popup;
 	private final long openedAtMs = System.currentTimeMillis();
+	private boolean popupAttached;
 
 	private ScreenPopupHost(Screen parent, Screen popup) {
 		super(popup != null ? popup.getTitle() : Component.empty());
@@ -96,9 +97,9 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 	protected void init() {
 		if (popup != null && minecraft != null) {
 			//? if >=1.21.11 {
-			popup.resize(width, height);
+			popup.init(width, height);
 			//?} else
-			//popup.resize(minecraft, width, height);
+			//popup.init(minecraft, width, height);
 		}
 	}
 
@@ -106,6 +107,24 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 	public void tick() {
 		if (popup != null) {
 			popup.tick();
+		}
+	}
+
+	@Override
+	public void added() {
+		super.added();
+		if (popup != null && !popupAttached) {
+			popup.added();
+			popupAttached = true;
+		}
+	}
+
+	@Override
+	public void removed() {
+		super.removed();
+		if (popupAttached && !isOpeningOver(popup)) {
+			popup.removed();
+			popupAttached = false;
 		}
 	}
 
@@ -123,6 +142,7 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 		if (popup == null) {
 			return;
 		}
+		com.wwaypoints.client.compat.GuiCompat.beginOverlay(graphics);
 		graphics.fill(0, 0, width, height, UiTheme.OVERLAY_DIM);
 		boolean pushed = pushOpenPose(graphics);
 		renderingHostedPopup = true;

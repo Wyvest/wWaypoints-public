@@ -32,6 +32,23 @@ public final class GuiCompat {
 		return new GuiPoseCompat(graphics);
 	}
 
+	/** Starts an independent overlay above all text/item depths from its visual parent. */
+	public static void beginOverlay(GuiGraphics graphics) {
+		if (graphics == null) return;
+		//? if <1.21.6 {
+		/*graphics.flush();
+		//? if >=1.21.5 {
+		var depth = Minecraft.getInstance().getMainRenderTarget().getDepthTexture();
+		if (depth != null) com.mojang.blaze3d.systems.RenderSystem.getDevice()
+			.createCommandEncoder().clearDepthTexture(depth, 1.0);
+		//?} else if >=1.21.2 {
+		com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT);
+		//?} else {
+		com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		//?}
+		*///?}
+	}
+
 	public static void renderScreen(Screen screen, GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		if (screen == null || graphics == null) return;
 		//? if >=26.1
@@ -60,9 +77,7 @@ public final class GuiCompat {
 		/*graphics.blit(net.minecraft.client.renderer.rendertype.RenderType::guiTextured, texture, x, y, u, v,
 			width, height, textureWidth, textureHeight, color);
 		*///?} else {
-		/*setColor(graphics, color);
-		graphics.blit(texture, x, y, u, v, width, height, textureWidth, textureHeight);
-		graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+		/*LegacyGuiTextureBlit.draw(graphics, texture, x, y, u, v, width, height, width, height, textureWidth, textureHeight, color);
 		*///?}
 	}
 
@@ -78,7 +93,7 @@ public final class GuiCompat {
 		/*graphics.blit(net.minecraft.client.renderer.rendertype.RenderType::guiTextured, texture, x, y, u, v,
 			width, height, sourceWidth, sourceHeight, textureWidth, textureHeight);
 		*///?} else {
-		/*graphics.blit(texture, x, y, width, height, u, v, sourceWidth, sourceHeight, textureWidth, textureHeight);
+		/*LegacyGuiTextureBlit.draw(graphics, texture, x, y, u, v, width, height, sourceWidth, sourceHeight, textureWidth, textureHeight, 0xFFFFFFFF);
 		*///?}
 	}
 
@@ -101,28 +116,16 @@ public final class GuiCompat {
 		/*graphics.blit(net.minecraft.client.renderer.rendertype.RenderType::guiTextured, texture, x, y, u, v,
 			width, height, sourceWidth, sourceHeight, textureWidth, textureHeight, color);
 		*///?} else {
-		/*setColor(graphics, color);
-		graphics.blit(texture, x, y, width, height, u, v, sourceWidth, sourceHeight, textureWidth, textureHeight);
-		graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+		/*LegacyGuiTextureBlit.draw(graphics, texture, x, y, u, v, width, height, sourceWidth, sourceHeight, textureWidth, textureHeight, color);
 		*///?}
 	}
-
-	//? if <1.21.2 {
-	/*private static void setColor(GuiGraphics graphics, int argb) {
-		float a = ((argb >>> 24) & 0xFF) / 255.0F;
-		float r = ((argb >>> 16) & 0xFF) / 255.0F;
-		float g = ((argb >>> 8) & 0xFF) / 255.0F;
-		float b = (argb & 0xFF) / 255.0F;
-		graphics.setColor(r, g, b, a);
-	}
-	*///?}
 
 	public static void tooltip(GuiGraphics graphics, Component text, int x, int y) {
 		if (graphics == null || text == null) return;
 		//? if >=1.21.6 {
 		graphics.setTooltipForNextFrame(text, x, y);
 		//?} else
-		//graphics.renderTooltip(Minecraft.getInstance().font, text, x, y);
+		//LegacyGuiTooltip.queue(List.of(text), x, y);
 	}
 
 	public static void tooltip(GuiGraphics graphics, net.minecraft.client.gui.Font font, List<Component> lines, int x, int y) {
@@ -130,6 +133,6 @@ public final class GuiCompat {
 		//? if >=1.21.6 {
 		graphics.setComponentTooltipForNextFrame(font, lines, x, y);
 		//?} else
-		//graphics.renderComponentTooltip(font, lines, x, y);
+		//LegacyGuiTooltip.queue(lines, x, y);
 	}
 }

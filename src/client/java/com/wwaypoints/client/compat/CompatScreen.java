@@ -14,6 +14,9 @@ import net.minecraft.network.chat.Component;
 
 /** Normalizes Minecraft's scalar and event-object screen input generations. */
 public abstract class CompatScreen extends Screen {
+	//? if <1.21.9
+	//private static final LegacyDoubleClickTracker LEGACY_DOUBLE_CLICKS = new LegacyDoubleClickTracker();
+
 	protected CompatScreen(Component title) {
 		super(title);
 	}
@@ -38,8 +41,10 @@ public abstract class CompatScreen extends Screen {
 		if (event.button() == 0) com.wwaypoints.client.screen.UiTextInputFocus.blurOutside(this, event.x(), event.y());
 		//? if >=1.21.9 {
 		return super.mouseClicked(event, doubleClick);
-		//?} else
-		//return super.mouseClicked(event.x(), event.y(), event.button());
+		//?} else {
+		/*return InputCompat.withLegacyDoubleClick(doubleClick,
+			() -> super.mouseClicked(event.x(), event.y(), event.button()));
+		*///?}
 	}
 
 	public boolean mouseReleased(MouseButtonEvent event) {
@@ -85,7 +90,16 @@ public abstract class CompatScreen extends Screen {
 	//? if <1.21.9 {
 	/*@Override
 	public boolean mouseClicked(double x, double y, int button) {
-		return mouseClicked(mouseEvent(x, y, button), false);
+		Boolean forwardedDoubleClick = InputCompat.legacyDoubleClick();
+		long nowMs = net.minecraft.Util.getMillis();
+		boolean doubleClick = forwardedDoubleClick != null
+			? forwardedDoubleClick
+			: LEGACY_DOUBLE_CLICKS.isDoubleClick(nowMs, button, this);
+		boolean handled = mouseClicked(mouseEvent(x, y, button), doubleClick);
+		if (forwardedDoubleClick == null && handled) {
+			LEGACY_DOUBLE_CLICKS.recordHandledClick(nowMs, button, this);
+		}
+		return handled;
 	}
 
 	@Override

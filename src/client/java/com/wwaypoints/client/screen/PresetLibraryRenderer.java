@@ -25,6 +25,7 @@ final class PresetLibraryRenderer {
 	}
 	void renderCreateFromView(GuiGraphics g, int mouseX, int mouseY) {
 		if (!screen.createModalOpen) return;
+		com.wwaypoints.client.compat.GuiCompat.beginOverlay(g);
 		int modalW = screen.createModalW();
 		int modalH = screen.createModalH();
 		int x = screen.createModalX();
@@ -87,6 +88,7 @@ final class PresetLibraryRenderer {
 
 	void renderImportModal(GuiGraphics g, int mouseX, int mouseY) {
 		if (!screen.importModalOpen) return;
+		com.wwaypoints.client.compat.GuiCompat.beginOverlay(g);
 		int modalW = screen.importModalW();
 		int modalH = screen.importModalH();
 		int x = screen.importModalX();
@@ -141,6 +143,7 @@ final class PresetLibraryRenderer {
 
 	void renderDuplicatePresetModal(GuiGraphics g, int mouseX, int mouseY) {
 		if (screen.duplicateModalPreset == null) return;
+		com.wwaypoints.client.compat.GuiCompat.beginOverlay(g);
 		int modalW = screen.duplicateModalW();
 		int modalH = screen.duplicateModalH();
 		int x = screen.duplicateModalX();
@@ -244,6 +247,7 @@ final class PresetLibraryRenderer {
 
 	void renderDeletePresetModal(GuiGraphics g, int mouseX, int mouseY) {
 		if (screen.deleteModalPreset == null) return;
+		com.wwaypoints.client.compat.GuiCompat.beginOverlay(g);
 		int modalW = screen.deleteModalW();
 		int modalH = screen.deleteModalH();
 		int x = screen.deleteModalX();

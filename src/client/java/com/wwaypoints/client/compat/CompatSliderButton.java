@@ -58,7 +58,8 @@ public abstract class CompatSliderButton extends AbstractSliderButton {
 
 	//? if <1.21.9 {
 	/*@Override public boolean mouseClicked(double x, double y, int button) {
-		return mouseClicked(new MouseButtonEvent(x, y, com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(button)), false);
+		return mouseClicked(new MouseButtonEvent(x, y, com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(button)),
+			Boolean.TRUE.equals(InputCompat.legacyDoubleClick()));
 	}
 	@Override public boolean mouseReleased(double x, double y, int button) {
 		return mouseReleased(new MouseButtonEvent(x, y, com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(button)));

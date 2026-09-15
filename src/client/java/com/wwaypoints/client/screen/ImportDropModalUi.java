@@ -62,6 +62,7 @@ final class ImportDropModalUi {
 		String title,
 		String dropText
 	) {
+		com.wwaypoints.client.compat.GuiCompat.beginOverlay(graphics);
 		float modalT = PresetLibraryRenderer.smoothAnimationProgress(openedAtMs, 170L);
 		int dimAlpha = (int)(0x18 + 0x68 * modalT);
 		graphics.fill(dimX, dimY, dimX + dimW, dimY + dimH, dimAlpha << 24);

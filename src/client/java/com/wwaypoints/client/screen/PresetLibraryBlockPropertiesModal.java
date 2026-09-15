@@ -231,6 +231,7 @@ final class PresetLibraryBlockPropertiesModal {
 	}
 
 	private static void render(PresetLibraryScreen screen, GuiGraphics graphics, int mouseX, int mouseY) {
+		com.wwaypoints.client.compat.GuiCompat.beginOverlay(graphics);
 		int dimAlpha = 0x68;
 		int dimX = screen.embeddedMode ? screen.modalViewportX : screen.panelX;
 		int dimY = screen.embeddedMode ? screen.modalViewportY : screen.panelY;

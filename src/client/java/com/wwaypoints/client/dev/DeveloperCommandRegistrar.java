@@ -18,6 +18,9 @@ public final class DeveloperCommandRegistrar {
 			.executes(ctx -> help(feedback))
 			.then(celebrations())
 			.then(trialPreview())
+			.then(LiteralArgumentBuilder.<S>literal("sharing")
+				.then(LiteralArgumentBuilder.<S>literal("exhausted").executes(ctx -> openCreditPreview(true)))
+				.then(LiteralArgumentBuilder.<S>literal("default").executes(ctx -> openCreditPreview(false))))
 			.then(LiteralArgumentBuilder.<S>literal("free")
 				.executes(ctx -> help(feedback))
 				.then(LiteralArgumentBuilder.<S>literal("off").executes(ctx -> {
@@ -41,6 +44,7 @@ public final class DeveloperCommandRegistrar {
 	}
 
 	private static int help(Consumer<String> feedback) {
+		feedback.accept("Sharing popup previews: /dev sharing exhausted | default. Presentation only; no credits or membership change.");
 		feedback.accept("Patreon button preview: /dev trial on | off | reset. Presentation only; no entitlement or trial is granted.");
 		feedback.accept("Celebration demos: /dev celebration [swirl|aurora|constellation|arc|current|comets]. Press Continue to play; keys 1–6 switch demos.");
 		feedback.accept("Developer previews: /dev free until YYYY-MM-DD | /dev free off. Current date: "
@@ -72,8 +76,15 @@ public final class DeveloperCommandRegistrar {
 	}
 
 	private static int openCelebration(int variant) {
+		return openNextTick(() -> com.wwaypoints.client.screen.MembershipCelebrationScreen.openDemo(variant));
+	}
+
+	private static int openCreditPreview(boolean exhausted) {
+		return openNextTick(() -> com.wwaypoints.client.screen.MembershipOfferScreen.openCreditPreview(exhausted));
+	}
+
+	private static int openNextTick(Runnable open) {
 		// Chat closes synchronously after command dispatch; open on the next client task.
-		Runnable open = () -> com.wwaypoints.client.screen.MembershipCelebrationScreen.openDemo(variant);
 		//? if >=1.21.2
 		net.minecraft.client.Minecraft.getInstance().schedule(open);
 		//? if <1.21.2

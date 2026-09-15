@@ -24,12 +24,12 @@ final class MembershipOfferRenderer {
 		pose.popMatrix();
 		wrapped(graphics, font, offer.rule, x, panelY + layout.rule(), w, UiTheme.TEXT, Integer.MAX_VALUE);
 		if (offer == MembershipOffer.PARTY) PartyMembershipBenefitsRenderer.render(graphics, font, layout, x, panelY, w);
-		else if (offer == MembershipOffer.ONE_TIME) SendMembershipBenefitsRenderer.render(graphics, font, layout, x, panelY, w);
+		else if (offer.oneTime()) SendMembershipBenefitsRenderer.render(graphics, font, layout, x, panelY, w);
 		else if (offer.showsBenefitGrid()) GeneralMembershipBenefitsRenderer.render(graphics, font, layout, x, panelY, w);
 		else wrapped(graphics, font, MembershipOfferLayout.EXTRA, x, panelY + layout.extra(), w, UiTheme.TEXT_MUTED, Integer.MAX_VALUE);
 		wrapped(graphics, font, status, x, panelY + layout.status(), w,
 			ready ? offer.accent() : UiTheme.TEXT_MUTED, MembershipOfferLayout.STATUS_LINES);
-		if (offer != MembershipOffer.ONE_TIME && !offer.showsBenefitGrid()) wrapped(graphics, font, ready ? "Nothing is sent automatically." : offer == MembershipOffer.PARTY
+		if (!offer.oneTime() && !offer.showsBenefitGrid()) wrapped(graphics, font, ready ? "Nothing is sent automatically." : offer == MembershipOffer.PARTY
 			? PartyMembershipBenefits.BILLING : MembershipOfferLayout.BILLING,
 			x, panelY + layout.billing(), w, UiTheme.TEXT_MUTED, Integer.MAX_VALUE);
 	}

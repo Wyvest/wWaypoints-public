@@ -11,9 +11,10 @@ import net.minecraft.util.Util;
 import java.net.URI;
 
 /** Reversible contextual offer; billing and secure account linking remain separate actions. */
-final class MembershipOfferScreen extends ScaledModalScreen {
+public final class MembershipOfferScreen extends ScaledModalScreen {
 	private static final URI MEMBERSHIP_URI = URI.create("https://www.patreon.com/wSmoothie/membership");
-	private final MembershipOffer offer;
+	private MembershipOffer offer;
+	private final Boolean creditPreview;
 	private final String selectionDetail;
 	private final SharingAuthService auth = SharingAuthService.get();
 	private final MembershipCelebrationTrigger celebration = new MembershipCelebrationTrigger(auth.snapshot().paid());
@@ -42,9 +43,27 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 	}
 
 	private MembershipOfferScreen(Screen parent, MembershipOffer offer, String summary, String detail) {
+		this(parent, offer, summary, detail, null);
+	}
+
+	private MembershipOfferScreen(Screen parent, MembershipOffer offer, String summary, String detail, Boolean creditPreview) {
 		super(parent, Component.literal("wWaypoints / Patreon"), MembershipOfferLayout.WIDTH, 1000, 0);
 		this.offer = offer;
+		this.creditPreview = creditPreview;
+		this.offer = currentOffer();
 		this.selectionDetail = detail.isBlank() ? summary : detail;
+	}
+
+	public static void openCreditPreview(boolean exhausted) {
+		if (!com.wwaypoints.client.dev.DeveloperPreviewState.enabled()) return;
+		ScreenPopupHost.open(null, new MembershipOfferScreen(null, MembershipOffer.ONE_TIME, "", "", exhausted));
+	}
+
+	private MembershipOffer currentOffer() {
+		if (!offer.oneTime()) return offer;
+		boolean exhausted = creditPreview != null ? creditPreview : !auth.snapshot().paid()
+			&& com.wwaypoints.client.sharing.SharingCreditPolicy.exhausted();
+		return exhausted ? MembershipOffer.ONE_TIME_EXHAUSTED : MembershipOffer.ONE_TIME;
 	}
 
 	static void open(Screen parent, MembershipOffer offer, String summary, String detail) {
@@ -59,11 +78,11 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 	@Override protected int minimumLayoutHeight() { return measure().height() + 24; }
 
 	@Override protected int modalPanelBackground() {
-		return (offer == MembershipOffer.ONE_TIME || offer.showsBenefitGrid()) ? 0xFF11141C : super.modalPanelBackground();
+		return (offer.oneTime() || offer.showsBenefitGrid()) ? 0xFF11141C : super.modalPanelBackground();
 	}
 
 	@Override protected void renderModalHeaderTitle(GuiGraphics graphics) {
-		if (offer != MembershipOffer.ONE_TIME && !offer.showsBenefitGrid()) {
+		if (!offer.oneTime() && !offer.showsBenefitGrid()) {
 			super.renderModalHeaderTitle(graphics);
 			return;
 		}
@@ -86,7 +105,8 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 
 	@Override
 	protected void initModal() {
-		offers.refresh();
+		if (creditPreview == null) offers.refresh();
+		offer = currentOffer();
 		layout = measure();
 		renderedFreeUntil = freePreviewDate();
 		renderedFreeOffer = freeOfferVisible();
@@ -99,18 +119,19 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 		int x = panelX + MembershipOfferLayout.PADDING;
 		int w = panelWidth - MembershipOfferLayout.PADDING * 2;
 		boolean signedIn = renderedAccount.status() == SharingAuthService.Status.SIGNED_IN;
-		MembershipOffer.Action primary = MembershipOffer.action(renderedAccount.paid(), renderedPartyPowered, signedIn);
+		MembershipOffer.Action primary = creditPreview != null ? MembershipOffer.Action.MEMBERSHIP
+			: MembershipOffer.action(renderedAccount.paid(), renderedPartyPowered, signedIn);
 		MembershipOfferButton membership = new MembershipOfferButton(x, panelY + layout.action(), w, MembershipOfferLayout.ACTION_HEIGHT,
 			switch (primary) { case CONTINUE -> "Continue"; case VERIFY -> "Verify access"; case MEMBERSHIP -> offer.action(renderedTrial); },
 			offer.accent(), false,
 			switch (primary) { case CONTINUE -> this::continueToParent; case VERIFY -> this::connectOrRefresh; case MEMBERSHIP -> this::openMembership; })
 			.withPowerEffect(offer == MembershipOffer.PARTY && primary == MembershipOffer.Action.MEMBERSHIP)
-			.withAccentTreatment((offer == MembershipOffer.ONE_TIME || offer.showsBenefitGrid()) && primary == MembershipOffer.Action.MEMBERSHIP);
+			.withAccentTreatment((offer.oneTime() || offer.showsBenefitGrid()) && primary == MembershipOffer.Action.MEMBERSHIP);
 		membership.active = primary != MembershipOffer.Action.VERIFY
 			|| (!checking && renderedAccount.status() != SharingAuthService.Status.CHECKING
 				&& renderedAccount.status() != SharingAuthService.Status.STARTING);
 		addModalWidget(membership);
-		if (offer == MembershipOffer.ONE_TIME || offer.showsBenefitGrid()) addModalWidget(new MembershipOfferButton(x, panelY + layout.billing(),
+		if (offer.oneTime() || offer.showsBenefitGrid()) addModalWidget(new MembershipOfferButton(x, panelY + layout.billing(),
 			w, 20, SendMembershipBenefits.TIERS_LINK, UiTheme.TEXT_MUTED, true, this::openMembership).withLinkAlignment(false));
 		if (renderedFreeOffer) {
 			var free = new DeveloperFreePreviewButton(x, panelY + layout.freePreview(), w, layout.freePreviewHeight(),
@@ -130,13 +151,13 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 		MembershipOfferButton connect = new MembershipOfferButton(connectX, panelY + layout.footer(),
 			w - MembershipOfferLayout.BACK_WIDTH - MembershipOfferLayout.GAP, MembershipOfferLayout.FOOTER_HEIGHT,
 			renderedPartyPowered ? "Party powered" : linkLabel, offer.accent(), true, this::connectOrRefresh);
-		if (offer == MembershipOffer.ONE_TIME || offer.showsBenefitGrid()) connect.withLinkAlignment(true);
+		if (offer.oneTime() || offer.showsBenefitGrid()) connect.withLinkAlignment(true);
 		connect.active = !checking && !renderedPartyPowered && renderedAccount.status() != SharingAuthService.Status.CHECKING
 			&& renderedAccount.status() != SharingAuthService.Status.STARTING;
 		addModalWidget(connect);
 		addModalWidget(new MembershipOfferButton(x, panelY + layout.footer(), MembershipOfferLayout.BACK_WIDTH,
 			MembershipOfferLayout.FOOTER_HEIGHT, offer.returnLabel, UiTheme.TEXT_MUTED, false, this::closeToParent));
-		if (signedIn && renderedAccount.paid() && !syncRequested) {
+		if (creditPreview == null && signedIn && renderedAccount.paid() && !syncRequested) {
 			syncRequested = true;
 			WaypointSharingService.get().requestSync();
 			PartySyncService.get().requestImmediateSync();
@@ -146,9 +167,10 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 	@Override
 	public void tick() {
 		super.tick();
+		if (creditPreview != null) return;
 		offers.refresh();
 		SharingAuthService.Snapshot account = auth.snapshot();
-		if (!account.equals(renderedAccount) || renderedPartyPowered != partyPowered()
+		if (offer != currentOffer() || !account.equals(renderedAccount) || renderedPartyPowered != partyPowered()
 			|| !java.util.Objects.equals(renderedFreeUntil, freePreviewDate()) || renderedFreeOffer != freeOfferVisible()
 			|| renderedTrial != MembershipOffer.trialAvailable()) rebuild();
 		if (connectAfterVerification && account.status() == SharingAuthService.Status.SIGNED_IN) {
@@ -161,6 +183,7 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 	}
 
 	private void openMembership() {
+		if (creditPreview != null) return;
 		try {
 			Util.getPlatform().openUri(MEMBERSHIP_URI);
 			pollUntil = System.currentTimeMillis() + 120_000L;
@@ -174,6 +197,7 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 	}
 
 	private void connectOrRefresh() {
+		if (creditPreview != null) return;
 		SharingAuthService.Snapshot account = auth.snapshot();
 		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
 			connectAfterVerification = !account.patreonConnected();
@@ -251,11 +275,12 @@ final class MembershipOfferScreen extends ScaledModalScreen {
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		MembershipOfferRenderer.render(graphics, font, offer, layout, panelX, panelY,
-			statusText(), renderedAccount.status() == SharingAuthService.Status.SIGNED_IN
+			statusText(), creditPreview == null && renderedAccount.status() == SharingAuthService.Status.SIGNED_IN
 				&& (renderedAccount.paid() || renderedPartyPowered));
 	}
 
 	private String statusText() {
+		if (creditPreview != null) return "Preview only — no credits spent or membership changed.";
 		var account = auth.snapshot();
 		String status = notice.isBlank() ? offer == MembershipOffer.PARTY
 			? "" : selectionDetail : notice;

@@ -29,6 +29,9 @@ class DeveloperCommandRegistrarTest {
 		System.setProperty(DeveloperPreviewState.ENABLE_PROPERTY, "true");
 		var dispatcher = new CommandDispatcher<Object>();
 		DeveloperCommandRegistrar.register(dispatcher, message -> { });
+		var sharing = dispatcher.getRoot().getChild("dev").getChild("sharing");
+		assertNotNull(sharing.getChild("exhausted").getCommand());
+		assertNotNull(sharing.getChild("default").getCommand());
 		dispatcher.execute("dev trial on", new Object());
 		assertEquals(Boolean.TRUE, DeveloperPreviewState.trialPreview());
 		assertNull(DeveloperPreviewState.freeUntil());

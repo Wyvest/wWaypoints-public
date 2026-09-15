@@ -305,6 +305,13 @@ offers, quotes and receipts; disabled or unknown policy hides wallet copy and
 consent without making free-to-free sends free. Existing credit confirmations
 close when policy is disabled, and the backend rechecks every send.
 Membership-blocked one-time quotes and sends open the full sending Patreon offer;
+insufficient credit balances (including the combined recipient cost) and server
+`insufficient_credits` rejections open that same offer while retaining unsent selections.
+During an active credit window, a confirmed zero balance personalizes the sending
+offer as “You've used all your credits.” Disabled/expired windows and nonzero or
+unknown balances use the default copy; open offers refresh when policy or expiry changes.
+`/dev sharing exhausted` and `/dev sharing default` preview the existing popup
+without spending credits, changing membership, or opening checkout.
 disabled credits do not leave the membership requirement as a small picker notice.
 `SharingAuthService` revalidates signed-in sessions every 30 seconds so browser
 unlinking cannot leave a lifetime cached membership; paid access also requires

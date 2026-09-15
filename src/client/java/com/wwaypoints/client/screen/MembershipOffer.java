@@ -7,6 +7,8 @@ enum MembershipOffer {
 	ONE_TIME("Send and receive waypoints with anyone",
 		"You and some selected recipients don’t have a paid Patreon membership. Subscribe to Patreon to send waypoints to anyone.",
 		"Back to send"),
+	ONE_TIME_EXHAUSTED("You've used all your credits",
+		"Subscribe to Patreon for unlimited sharing. Keep sending waypoints to anyone without spending credits.", "Back to send"),
 	LIVE_FOLDER("Unlock shared folders",
 		"Subscribe to Patreon for " + PartyMembershipBenefits.PRICE + "/month to create shared folders. Only the folder owner subscribes; friends join free.", "Back"),
 	PARTY("Give your whole party live waypoints",
@@ -35,11 +37,12 @@ enum MembershipOffer {
 	}
 
 	boolean showsBenefitGrid() { return this == GENERAL || this == LIVE_FOLDER; }
+	boolean oneTime() { return this == ONE_TIME || this == ONE_TIME_EXHAUSTED; }
 
 	int accent() {
 		return switch (this) {
 			case GENERAL -> 0xFF91DEC4;
-			case ONE_TIME -> 0xFF6CA5FF;
+			case ONE_TIME, ONE_TIME_EXHAUSTED -> 0xFF6CA5FF;
 			case LIVE_FOLDER -> 0xFF91DEC4;
 			case PARTY -> 0xFFEDC878;
 		};
@@ -48,7 +51,7 @@ enum MembershipOffer {
 	String action() {
 		return switch (this) {
 			case GENERAL -> "Unlock live sharing (" + PartyMembershipBenefits.PRICE + "/mo)";
-			case ONE_TIME -> "Unlock sharing (" + PartyMembershipBenefits.PRICE + "/mo)";
+			case ONE_TIME, ONE_TIME_EXHAUSTED -> "Unlock sharing (" + PartyMembershipBenefits.PRICE + "/mo)";
 			case LIVE_FOLDER -> "Subscribe on Patreon (" + PartyMembershipBenefits.PRICE + "/mo)";
 			case PARTY -> PartyMembershipBenefits.action();
 		};

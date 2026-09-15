@@ -43,7 +43,15 @@ class SharingCreditPlanTest {
 	@Test void insufficientCombinedBalanceDoesNotOfferAnAvoidablePartialSend() {
 		var plan = new SharingCreditService.Plan(List.of(quote(7, 10, true), quote(7, 10, true)));
 		assertEquals(14, plan.cost());
+		assertTrue(plan.needsMembership());
 		assertEquals("Not enough credits for all selected recipients.", plan.blockedReason());
+	}
+
+	@Test void insufficientCreditsOfferMembershipWithoutBlockingFreeOrAffordableSends() {
+		assertTrue(new SharingCreditService.Plan(List.of(quote(1, 0, true))).needsMembership());
+		assertFalse(new SharingCreditService.Plan(List.of(quote(0, 0, true))).needsMembership());
+		assertFalse(new SharingCreditService.Plan(List.of(quote(2, 2, true))).needsMembership());
+		assertTrue(new SharingCreditService.Plan(List.of(quote(1, 0, false))).needsMembership());
 	}
 
 	@Test void spendingDisabledStillAllowsZeroCostExemptions() {
@@ -57,6 +65,7 @@ class SharingCreditPlanTest {
 		var plan = new SharingCreditService.Plan(List.of(attempt));
 		assertEquals("", plan.blockedReason());
 		assertTrue(plan.retrying());
+		assertFalse(plan.needsMembership());
 		assertFalse(plan.confirmation().contains("Balance:"));
 		assertTrue(plan.confirmation().contains("will not charge again"));
 	}
@@ -66,6 +75,7 @@ class SharingCreditPlanTest {
 		retry.attempted = true;
 		var plan = new SharingCreditService.Plan(List.of(retry, quote(7, 2, false)));
 		assertEquals("Retry saved recipients first; send to new recipients separately.", plan.blockedReason());
+		assertFalse(plan.needsMembership());
 	}
 
 	@Test void largeBalanceAndAuthoritativeExpiryRemainReadableWithoutLocalClockEnforcement() {

@@ -52,7 +52,9 @@ final class WaypointSendBatch {
 	boolean allSent() { return completed == total && sent == total; }
 	static boolean needsMembership(WaypointSharingService.Result<?> result) {
 		return !result.successful() && ("paid_recipient_required".equals(result.errorCode())
-			|| "credit_disabled".equals(result.errorCode()));
+			|| "credit_disabled".equals(result.errorCode())
+			|| "credit_expired".equals(result.errorCode())
+			|| "insufficient_credits".equals(result.errorCode()));
 	}
 	boolean needsMembership() { return membershipBlocked > 0; }
 	String progress() { return sent + " sent · " + pending.size() + " remaining selected"; }

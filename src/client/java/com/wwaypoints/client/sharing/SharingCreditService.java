@@ -187,8 +187,10 @@ public final class SharingCreditService {
 		public long cost() { return attempts.stream().mapToLong(OneTimeSendAttempt::maximumCost).sum(); }
 		public boolean retrying() { return attempts.stream().anyMatch(attempt -> attempt.attempted); }
 		public boolean needsMembership() {
-			return !creditsEnabled && !retrying()
-				&& attempts.stream().anyMatch(attempt -> attempt.maximumCost() > 0);
+			if (retrying() || cost() == 0) return false;
+			return !creditsEnabled || (!paidSender && (cost() > balance()
+				|| attempts.stream().filter(attempt -> attempt.maximumCost() > 0)
+					.anyMatch(attempt -> !attempt.quote.accepting())));
 		}
 		public boolean requiresConfirmation() { return !paidSender && creditsEnabled && cost() > 0; }
 		public long balance() { return attempts.stream().filter(attempt -> !attempt.attempted && attempt.quote != null)

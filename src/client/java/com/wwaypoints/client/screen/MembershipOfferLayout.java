@@ -50,7 +50,7 @@ record MembershipOfferLayout(int title, int rule, int extra, int perks, int tier
 			for (String perk : PartyMembershipBenefits.PERKS) tierNote += perkHeight(perk, lineHeight, lines);
 			tierNote += 4;
 			status = tierNote + lines.apply(PartyMembershipBenefits.TIER_NOTE, w) * step + 8;
-		} else if (offer == MembershipOffer.ONE_TIME) {
+		} else if (offer.oneTime()) {
 			perks = extra + Math.max(SendMembershipBenefits.PRICE_HEIGHT, step * 3 + 8) + GAP;
 			tierNote = perks;
 			for (var benefit : SendMembershipBenefits.BENEFITS) tierNote += SendMembershipBenefits.rowHeight(benefit, lineHeight, lines);
@@ -71,7 +71,7 @@ record MembershipOfferLayout(int title, int rule, int extra, int perks, int tier
 		int freePreview = freePreviewHeight > 0 ? action + ACTION_HEIGHT + 8 : -1;
 		int billing = freePreviewHeight > 0 ? freePreview + freePreviewHeight + 8 : action + ACTION_HEIGHT + 8;
 		int footer = billing + lines.apply(offer == MembershipOffer.PARTY ? PartyMembershipBenefits.BILLING : BILLING, w) * step + GAP;
-		if (offer == MembershipOffer.ONE_TIME || offer.showsBenefitGrid()) footer = billing + 20 + GAP + 10;
+		if (offer.oneTime() || offer.showsBenefitGrid()) footer = billing + 20 + GAP + 10;
 		return new MembershipOfferLayout(title, rule, extra, perks, tierNote, status, action, freePreview, freePreviewHeight, billing, footer,
 			footer + FOOTER_HEIGHT + PADDING);
 	}

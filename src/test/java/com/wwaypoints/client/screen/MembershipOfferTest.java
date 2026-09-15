@@ -4,6 +4,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MembershipOfferTest {
+	@Test void exhaustedOfferKeepsTheSendingLayoutAndPersonalizesOnlyTheCopy() {
+		assertEquals("You've used all your credits", MembershipOffer.ONE_TIME_EXHAUSTED.title);
+		assertTrue(MembershipOffer.ONE_TIME_EXHAUSTED.rule.contains("unlimited sharing"));
+		assertTrue(MembershipOffer.ONE_TIME_EXHAUSTED.oneTime());
+		assertEquals(MembershipOffer.ONE_TIME.accent(), MembershipOffer.ONE_TIME_EXHAUSTED.accent());
+		assertEquals(MembershipOffer.ONE_TIME.action(), MembershipOffer.ONE_TIME_EXHAUSTED.action());
+	}
 	@Test void trialFlagChangesOnlySubscriptionActionLabel() {
 		for (var offer : MembershipOffer.values()) {
 			assertEquals("Try free trial", offer.action(true));

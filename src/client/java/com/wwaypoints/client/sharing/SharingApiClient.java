@@ -93,7 +93,7 @@ final class SharingApiClient {
 
 	CompletableFuture<CreditQuote> quoteOneTime(String token, JsonObject body) {
 		return request(token, "one-time/quote", "POST", body).thenApply(response -> {
-			requireSuccess(response, 200);
+			requireCreditSuccess(response, 200, token);
 			JsonObject payload = object(response);
 			SharingCreditPolicy.accept(token, payload);
 			return parseCreditQuote(payload);
@@ -117,11 +117,20 @@ final class SharingApiClient {
 		body.addProperty("use_credits", useCredits);
 		body.addProperty("max_credits", maxCredits);
 		return request(token, "one-time", "POST", body).thenApply(response -> {
-			requireSuccess(response, 201);
+			requireCreditSuccess(response, 201, token);
 			JsonObject result = object(response);
 			SharingCreditPolicy.accept(token, result);
 			return new SendReceipt(string(result, "delivery_id"), creditBalance(result), result.get("credits_spent").getAsBigDecimal().intValueExact(), SharingCreditPolicy.enabled(result));
 		});
+	}
+
+	private void requireCreditSuccess(SharingHttpTransport.Response response, int expected, String token) {
+		try {
+			requireSuccess(response, expected);
+		} catch (SharingApiException error) {
+			SharingCreditPolicy.rejected(token, error.errorCode());
+			throw error;
+		}
 	}
 
 	record CreditQuote(int creditsRequired, long balance, boolean accepting, String expiresAt, boolean creditsEnabled) {

@@ -1,5 +1,7 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.label.preset.LabelPresetStore;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,6 +34,13 @@ public final class FactoryResetService {
 		deleteOwnedBaseDir(failed);
 		deleteLegacyClientFiles(failed);
 		return new Result(failed.isEmpty(), failed);
+	}
+
+	/** Rebuilds the persisted label defaults after a successful data deletion. */
+	public static void restoreShippingLabelDefaults(ModConfig config) {
+		LabelPresetStore.clearCacheForFactoryReset();
+		LabelPresetStore.resetToShippingDefaults();
+		StartupStateService.syncActivePresetState(config);
 	}
 
 	private static void deleteOwnedBaseDir(List<Path> failed) {

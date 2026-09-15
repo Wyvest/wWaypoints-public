@@ -1,5 +1,6 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.label.compose.LabelCompositions;
 import com.wwaypoints.client.label.preset.LabelGlobals;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -51,8 +52,30 @@ public final class StartupStateService {
 		if (config == null) {
 			return;
 		}
-		// Sync cfg from the active preset's stored globals so the renderer reads the latest curve
-		// on startup.
+		LabelPreset active = resolveActivePreset(config);
+		if (active != null && active.globals != null) {
+			LabelGlobals.copy(active.globals).applyToConfig(config);
+			ConfigStorage.save(config);
+		}
+	}
+
+	static void syncActivePresetState(ModConfig config) {
+		if (config == null) {
+			return;
+		}
+		LabelPreset active = resolveActivePreset(config);
+		if (active != null) {
+			if (active.composition != null) {
+				config.defaultLabelComposition = LabelCompositions.deepCopy(active.composition);
+			}
+			if (active.globals != null) {
+				LabelGlobals.copy(active.globals).applyToConfig(config);
+			}
+			ConfigStorage.save(config);
+		}
+	}
+
+	private static LabelPreset resolveActivePreset(ModConfig config) {
 		LabelPreset defaultPreset = LabelPresetStore.defaultPreset();
 		if (defaultPreset != null) {
 			if (config.activeLabelPresetId == null || config.activeLabelPresetId.isBlank()
@@ -63,10 +86,6 @@ public final class StartupStateService {
 			LabelPresetStore.repairDefaultPresetId(config.clumpDefaults, defaultPreset.id, true);
 			LabelPresetStore.repairDefaultPresetId(config.groupDefaults, defaultPreset.id, true);
 		}
-		LabelPreset active = LabelPresetStore.findById(config.activeLabelPresetId);
-		if (active != null && active.globals != null) {
-			LabelGlobals.copy(active.globals).applyToConfig(config);
-			ConfigStorage.save(config);
-		}
+		return LabelPresetStore.findById(config.activeLabelPresetId);
 	}
 }

@@ -259,6 +259,9 @@ public final class LabelPresetStore {
 		for (String bid : BuiltInPresets.DEFAULT_INSTALLED) {
 			useBuiltInNoSave(bid);
 		}
+		ensureBlockOnlyPreset();
+		pinBlockOnlyPresetToBottom();
+		ensureAtLeastOneVisible();
 		save();
 	}
 

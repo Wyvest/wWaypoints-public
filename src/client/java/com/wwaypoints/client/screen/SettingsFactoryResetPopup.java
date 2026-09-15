@@ -4,7 +4,6 @@ import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.FactoryResetService;
 import com.wwaypoints.client.WaypointMenuContextService;
 import com.wwaypoints.client.WaypointTemplates;
-import com.wwaypoints.client.label.preset.LabelPresetStore;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.KeyEvent;
@@ -199,22 +198,23 @@ final class SettingsFactoryResetPopup {
 	}
 
 	private void confirm(SettingsScreen screen) {
-		WaypointsClient.waypointManager.clearAll();
-		WaypointMenuContextService.clearAll();
-		LabelPresetStore.clearCacheForFactoryReset();
-		WaypointTemplates.clearNoSave();
-		WaypointsClient.resetConfigToDefaults();
 		FactoryResetService.Result result = FactoryResetService.deleteAllPersistentData();
-		close();
-		screen.page = SettingsScreen.Page.IMPORT;
-		screen.importSubTab = 1;
-		screen.init();
 		if (result.success()) {
+			WaypointsClient.waypointManager.clearAll();
+			WaypointMenuContextService.clearAll();
+			WaypointTemplates.clearNoSave();
+			WaypointsClient.resetConfigToDefaults();
+			FactoryResetService.restoreShippingLabelDefaults(WaypointsClient.getConfig());
+			close();
+			screen.page = SettingsScreen.Page.IMPORT;
+			screen.importSubTab = 1;
+			screen.init();
 			screen.showStatus(Component.literal("Factory reset complete."), ChatFormatting.GREEN);
 			WaypointsClient.toast("Factory reset complete.");
 		} else {
-			screen.showStatus(Component.literal("Factory reset completed with " + result.failedPaths().size() + " file(s) left."), ChatFormatting.RED);
-			WaypointsClient.toast("Factory reset completed with file cleanup errors.");
+			close();
+			screen.showStatus(Component.literal("Factory reset incomplete: " + result.failedPaths().size() + " file(s) could not be deleted."), ChatFormatting.RED);
+			WaypointsClient.toast("Factory reset incomplete because file cleanup failed.");
 		}
 	}
 

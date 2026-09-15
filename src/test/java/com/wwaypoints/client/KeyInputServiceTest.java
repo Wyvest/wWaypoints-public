@@ -24,7 +24,7 @@ class KeyInputServiceTest {
 		KeyMapping attack = new KeyMapping(
 			"key.attack",
 			InputConstants.Type.MOUSE,
-			GLFW.GLFW_MOUSE_BUTTON_LEFT,
+			InputConstants.getKey("key.mouse.left").getValue(),
 			CATEGORY
 		);
 		KeyMapping waypoint = new KeyMapping(
@@ -33,7 +33,7 @@ class KeyInputServiceTest {
 			GLFW.GLFW_KEY_UNKNOWN,
 			CATEGORY
 		);
-		InputConstants.Key mouseLeft = InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		InputConstants.Key mouseLeft = InputConstants.getKey("key.mouse.left");
 
 		KeyInputService.applyRebind(waypoint, mouseLeft, new KeyMapping[] { attack, waypoint }, List.of());
 
@@ -43,11 +43,11 @@ class KeyInputServiceTest {
 
 	@Test
 	void applyingPresetConflictUnbindsOnlyOtherPreset() {
-		KeyMapping attack = mapping("key.attack", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-		KeyMapping openMenu = mapping("key.wwaypoints.open_menu", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-		KeyMapping firstPreset = mapping("key.wwaypoints.test.first_preset", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		KeyMapping attack = mapping("key.attack", InputConstants.Type.MOUSE, InputConstants.getKey("key.mouse.left").getValue());
+		KeyMapping openMenu = mapping("key.wwaypoints.open_menu", InputConstants.Type.MOUSE, InputConstants.getKey("key.mouse.left").getValue());
+		KeyMapping firstPreset = mapping("key.wwaypoints.test.first_preset", InputConstants.Type.MOUSE, InputConstants.getKey("key.mouse.left").getValue());
 		KeyMapping secondPreset = mapping("key.wwaypoints.test.second_preset", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN);
-		InputConstants.Key mouseLeft = InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		InputConstants.Key mouseLeft = InputConstants.getKey("key.mouse.left");
 
 		KeyInputService.applyRebind(
 			secondPreset,

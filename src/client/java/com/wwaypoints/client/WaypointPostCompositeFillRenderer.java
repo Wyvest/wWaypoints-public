@@ -21,6 +21,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 //?}
 //? if >=1.21.11 {
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
+//? if <26.3
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -146,6 +147,7 @@ final class WaypointPostCompositeFillRenderer {
 			//? if >=1.21.11 {
 			RenderSetup setup = RenderSetup.builder(pipeline)
 				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+				//? if <26.3
 				.setOutputTarget(OutputTarget.MAIN_TARGET)
 				.createRenderSetup();
 

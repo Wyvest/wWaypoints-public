@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import org.lwjgl.glfw.GLFW;
+
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 import java.util.List;
@@ -98,11 +100,11 @@ public final class PresetDeleteConfirmScreen extends com.wwaypoints.client.compa
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if (event != null && event.key() == 256 && UiDropdown.isAnyMenuOpen()) {
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && UiDropdown.isAnyMenuOpen()) {
 			UiDropdown.closeAnyMenu();
 			return true;
 		}
-		if (event != null && event.key() == 256) {
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
 			resolve(false);
 			return true;
 		}

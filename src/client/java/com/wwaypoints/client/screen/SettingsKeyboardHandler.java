@@ -51,11 +51,11 @@ final class SettingsKeyboardHandler {
 		if (!screen.composerPresetRenameActive || event == null) {
 			return false;
 		}
-		if (event.key() == 257 || event.key() == 335) {
+		if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
 			screen.composerExitPresetRename(true);
 			return true;
 		}
-		if (event.key() == 256) {
+		if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 			screen.composerExitPresetRename(false);
 			return true;
 		}
@@ -63,7 +63,7 @@ final class SettingsKeyboardHandler {
 	}
 
 	private static boolean handleGlobalEscapeKey(SettingsScreen screen, KeyEvent event) {
-		if (event == null || event.key() != 256) {
+		if (event == null || event.key() != GLFW.GLFW_KEY_ESCAPE) {
 			return false;
 		}
 		if (UiDropdown.isAnyMenuOpen()) {
@@ -88,7 +88,7 @@ final class SettingsKeyboardHandler {
 
 	private static boolean handleSearchEnterKey(SettingsScreen screen, KeyEvent event) {
 		List<SettingsSearchResult> cachedResults = screen.searchState.cachedResults();
-		if (screen.isSearchActive() && event != null && event.key() == 257 && !cachedResults.isEmpty()) {
+		if (screen.isSearchActive() && event != null && event.key() == GLFW.GLFW_KEY_ENTER && !cachedResults.isEmpty()) {
 			SettingsSearchCoordinator.openResult(screen, cachedResults.get(0).entry());
 			return true;
 		}

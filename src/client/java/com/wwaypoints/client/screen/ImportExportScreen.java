@@ -22,7 +22,7 @@ import org.lwjgl.PointerBuffer;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
+import com.wwaypoints.client.compat.NativeFileDialogCompat;
 
 import javax.swing.JFileChooser;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -410,10 +410,10 @@ public final class ImportExportScreen extends com.wwaypoints.client.compat.Compa
 					suggested = suggested + ".wwaypoint";
 				}
 				String defaultPath = initialDir != null ? Path.of(initialDir).resolve(suggested).toString() : suggested;
-					chosen = TinyFileDialogs.tinyfd_saveFileDialog(title, defaultPath, filterPatterns, filterDesc);
+					chosen = NativeFileDialogCompat.save(title, defaultPath, filterPatterns, filterDesc);
 			} else {
 				String defaultPath = initialDir;
-					chosen = TinyFileDialogs.tinyfd_openFileDialog(title, defaultPath, filterPatterns, filterDesc, false);
+					chosen = NativeFileDialogCompat.open(title, defaultPath, filterPatterns, filterDesc, false);
 				}
 			}
 			if (chosen == null || chosen.isBlank()) return FileDialogPick.canceled();

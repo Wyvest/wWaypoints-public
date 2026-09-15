@@ -2,6 +2,7 @@
 package com.wwaypoints.client.mixin;
 
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
+//? if <26.3
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
@@ -18,8 +19,10 @@ public interface RenderSetupAccessor {
 	@Accessor("textureTransform")
 	TextureTransform wwaypoints$getTextureTransform();
 
+	//? if <26.3 {
 	@Accessor("outputTarget")
 	OutputTarget wwaypoints$getOutputTarget();
+	//?}
 
 	@Accessor("outlineProperty")
 	RenderSetup.OutlineProperty wwaypoints$getOutlineProperty();

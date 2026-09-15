@@ -158,7 +158,9 @@ public final class NativeListParityScenario {
 	}
 
 	private static MouseButtonEvent mouseEvent(double x, double y) {
-		//? if >=1.21.9 {
+		//? if >=26.3 {
+		/*return com.wwaypoints.client.compat.SdlInputCompat.mouseEvent(x, y, 0);
+		*///?} else if >=1.21.9 {
 		return new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0));
 		//?} else
 		//return new MouseButtonEvent(x, y, InputConstants.Type.MOUSE.getOrCreate(0));

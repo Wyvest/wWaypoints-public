@@ -84,15 +84,45 @@ stonecutter parameters {
 			replace(".gameRenderer.getMainCamera()", ".gameRenderer.mainCamera()")
 			replace("client.getToastManager()", "client.gui.toastManager()")
 		}
+
+		string(current.parsed >= "26.3") {
+			replace("org.lwjgl.glfw.GLFW", "com.wwaypoints.client.compat.GLFW26")
+			replace("GLFW.", "GLFW26.")
+			replace("InputConstants.Type.KEYSYM", "InputConstants.Type.KEYBOARD")
+			replace("InputConstants.isKeyDown(client.getWindow(),", "InputConstants.isKeyDown(")
+			replace("event.button()", "com.wwaypoints.client.compat.SdlInputCompat.legacyMouseButton(event)")
+			replace("e.button()", "com.wwaypoints.client.compat.SdlInputCompat.legacyMouseButton(e)")
+			replace("scaled.button()", "com.wwaypoints.client.compat.SdlInputCompat.legacyMouseButton(scaled)")
+			replace("InputConstants.Type.MOUSE.getOrCreate(", "com.wwaypoints.client.compat.SdlInputCompat.mouseKey(")
+			replace("Util.getPlatform().openUri", "com.mojang.blaze3d.Blaze3D.openUri")
+			replace("Util.getPlatform().openPath", "com.mojang.blaze3d.Blaze3D.openPath")
+			replace("InteractionResult.SwingSource.CLIENT", "InteractionResult.SwingSource.PREDICTED")
+			replace("com.mojang.blaze3d.pipeline.ColorTargetState", "com.mojang.renderpearl.api.pipeline.ColorTargetState")
+			replace("com.mojang.blaze3d.pipeline.DepthStencilState", "com.mojang.renderpearl.api.pipeline.DepthStencilState")
+			replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
+			replace("com.mojang.blaze3d.pipeline.BlendFunction", "com.mojang.renderpearl.api.pipeline.BlendFunction")
+			replace("com.mojang.blaze3d.platform.CompareOp", "com.mojang.renderpearl.api.pipeline.CompareOp")
+			replace("com.mojang.blaze3d.shaders.UniformType", "com.mojang.renderpearl.api.pipeline.UniformType")
+			replace("com.mojang.blaze3d.PrimitiveTopology", "com.mojang.renderpearl.api.pipeline.PrimitiveTopology")
+			replace("com.mojang.blaze3d.vertex.VertexFormat", "com.mojang.renderpearl.api.vertex.VertexFormat")
+			replace("com.mojang.blaze3d.buffers.GpuBuffer", "com.mojang.renderpearl.api.buffers.GpuBuffer")
+			replace("com.mojang.blaze3d.textures.Gpu", "com.mojang.renderpearl.api.textures.Gpu")
+			replace("com.mojang.blaze3d.systems.CommandEncoder", "com.mojang.renderpearl.api.commands.CommandEncoder")
+			replace("com.mojang.blaze3d.systems.RenderPass", "com.mojang.renderpearl.api.commands.RenderPass")
+			replace("com/mojang/blaze3d/pipeline/RenderPipeline", "com/mojang/renderpearl/api/pipeline/RenderPipeline")
+			replace("com/mojang/blaze3d/textures/GpuTexture", "com/mojang/renderpearl/api/textures/GpuTexture")
+			replace("com/mojang/blaze3d/systems/CommandEncoder", "com/mojang/renderpearl/api/commands/CommandEncoder")
+		}
     }
 }
 
 val fabricReleaseAnchors = listOf(
 	"1.20", "1.20.2", "1.20.3", "1.20.5",
 	"1.21", "1.21.2", "1.21.5", "1.21.6", "1.21.9", "1.21.11",
-	"26.1", "26.2"
+	"26.1", "26.2", "26.3"
 )
-val neoForgeReleaseAnchors = fabricReleaseAnchors.filterNot { it == "1.20" }
+// Minecraft 26.3 has no published NeoForge release coordinate yet.
+val neoForgeReleaseAnchors = fabricReleaseAnchors.filterNot { it == "1.20" || it == "26.3" }
 val forgeVersions = listOf("1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1", "26.2")
 
 tasks.register<Delete>("cleanCohorts") {

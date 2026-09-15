@@ -115,6 +115,13 @@ deps.fabric_loader = "0.19.3"
 deps.fabric_api = "0.158.0+26.2"
 deps.modmenu = "20.0.1"
 
+[fabric."26.3"]
+mod.mc_compat = "26.3"
+deps.fabric_loader = "0.19.5"
+deps.quilt_loader = "0.30.1"
+deps.fabric_api = "0.160.5+26.3"
+deps.modmenu = "21.0.0-beta.1"
+
 [neoforge."1.21"]
 loom.platform = "neoforge"
 mod.mc_compat = "1.21"

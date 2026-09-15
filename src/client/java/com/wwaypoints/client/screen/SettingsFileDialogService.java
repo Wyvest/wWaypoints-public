@@ -6,7 +6,7 @@ import com.wwaypoints.WaypointsClient;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
+import com.wwaypoints.client.compat.NativeFileDialogCompat;
 
 import javax.swing.JFileChooser;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -97,9 +97,9 @@ final class SettingsFileDialogService {
 						suggested = suggested + ".wsettings";
 					}
 					String defaultPath = initialDir != null ? Path.of(initialDir).resolve(suggested).toString() : suggested;
-					chosen = TinyFileDialogs.tinyfd_saveFileDialog(title, defaultPath, filterPatterns, filterDesc);
+					chosen = NativeFileDialogCompat.save(title, defaultPath, filterPatterns, filterDesc);
 				} else {
-					chosen = TinyFileDialogs.tinyfd_openFileDialog(title, initialDir, filterPatterns, filterDesc, false);
+					chosen = NativeFileDialogCompat.open(title, initialDir, filterPatterns, filterDesc, false);
 				}
 			} catch (Throwable t) {
 				if (stack != null) {

@@ -497,19 +497,7 @@ public final class UiRangeSlider extends com.wwaypoints.client.compat.CompatAbst
 	}
 
 	private static String inlineNumberKeyText(int key) {
-		if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9) {
-			return Integer.toString(key - GLFW.GLFW_KEY_0);
-		}
-		if (key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_9) {
-			return Integer.toString(key - GLFW.GLFW_KEY_KP_0);
-		}
-		if (key == GLFW.GLFW_KEY_PERIOD || key == GLFW.GLFW_KEY_KP_DECIMAL) {
-			return ".";
-		}
-		if (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT) {
-			return "-";
-		}
-		return null;
+		return com.wwaypoints.client.compat.NumericKeyInput.text(key);
 	}
 
 	private static void drawKnob(GuiGraphics g, int x, int y, int w, int h, boolean active, boolean hot) {

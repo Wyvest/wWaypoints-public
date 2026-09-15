@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import org.lwjgl.glfw.GLFW;
+
 import com.wwaypoints.client.label.preset.BuiltInPresets;
 import com.wwaypoints.client.label.preset.LabelPreset;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
@@ -778,7 +780,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			return true;
 		}
 		if (event != null && deleteModalPreset != null) {
-			if (event.key() == 256) {
+			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 				if (deleteModalDropdownOpen) {
 					closeDeleteModalDropdown();
 				} else {
@@ -789,34 +791,34 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			return true;
 		}
 		if (event != null && createModalOpen) {
-			if (event.key() == 257 || event.key() == 335) {
+			if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
 				confirmCreatePreset();
 				return true;
 			}
-			if (event.key() == 256) {
+			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 				cancelCreateFlow();
 				return true;
 			}
 		}
 		if (event != null && duplicateModalPreset != null) {
-			if (event.key() == 257 || event.key() == 335) {
+			if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
 				confirmDuplicatePreset();
 				return true;
 			}
-			if (event.key() == 256) {
+			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 				closeDuplicateModal();
 				return true;
 			}
 		}
 		if (event != null && importModalOpen) {
-			if (event.key() == 256) {
+			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 				closeImportModal();
 				return true;
 			}
 			return true;
 		}
 		if (event != null && blockPropertiesModal.active()) {
-			if (event.key() == 256) {
+			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 				PresetLibraryBlockPropertiesModal.close(this);
 				return true;
 			}
@@ -824,16 +826,16 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 			return true;
 		}
 		if (event != null && editingPresetId != null) {
-			if (event.key() == 257 || event.key() == 335) {
+			if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
 				commitInlineRename();
 				return true;
 			}
-			if (event.key() == 256) {
+			if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 				cancelInlineRename();
 				return true;
 			}
 		}
-		if (embeddedMode && event != null && event.key() == 256) {
+		if (embeddedMode && event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
 			return false;
 		}
 		return super.keyPressed(event);

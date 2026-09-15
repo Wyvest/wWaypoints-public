@@ -53,6 +53,8 @@ final class CapturingVertexConsumer implements VertexConsumer {
 	@Override public VertexConsumer setUv(float u, float v) { if (current != null) { current.u = u; current.v = v; current.uv = true; } return this; }
 	@Override public VertexConsumer setUv1(int u, int v) { if (current != null) { current.u1 = u; current.v1 = v; current.uv1 = true; } return this; }
 	@Override public VertexConsumer setUv2(int u, int v) { if (current != null) { current.u2 = u; current.v2 = v; current.uv2 = true; } return this; }
+	//? if >=26.3
+	@Override public VertexConsumer setUv3(float u, float v) { if (current != null) { current.u3 = u; current.v3 = v; current.uv3 = true; } return this; }
 	@Override public VertexConsumer setNormal(float x, float y, float z) { if (current != null) { current.nx = x; current.ny = y; current.nz = z; current.normal = true; } return this; }
 	@Override public VertexConsumer setLineWidth(float width) { if (current != null) { current.lineWidth = width; current.line = true; } return this; }
 }
@@ -60,8 +62,12 @@ final class CapturingVertexConsumer implements VertexConsumer {
 final class CapturedVertex {
 	final float x, y, z;
 	boolean color, uv, uv1, uv2, normal, line;
+	//? if >=26.3
+	boolean uv3;
 	int argb = 0xFFFFFFFF, u1, v1, u2, v2;
 	float u, v, nx, ny, nz, lineWidth;
+	//? if >=26.3
+	float u3, v3;
 	CapturedVertex(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
 	void replay(VertexConsumer out) {
 		VertexConsumer next = out.addVertex(x, y, z);
@@ -69,6 +75,8 @@ final class CapturedVertex {
 		if (uv) next.setUv(u, v);
 		if (uv1) next.setUv1(u1, v1);
 		if (uv2) next.setUv2(u2, v2);
+		//? if >=26.3
+		if (uv3) next.setUv3(u3, v3);
 		if (normal) next.setNormal(nx, ny, nz);
 		if (line) next.setLineWidth(lineWidth);
 	}

@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.UiScale;
 import com.wwaypoints.WaypointsClient;
@@ -296,7 +297,7 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			return true;
 		}
 		if (capturingToggleSneakKeybind && event != null) {
-			WaypointsClient.rebindKeyMapping(WaypointsClient.getToggleSneakKey(), com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(event.button()));
+			WaypointsClient.rebindKeyMapping(WaypointsClient.getToggleSneakKey(), InputConstants.Type.MOUSE.getOrCreate(event.button()));
 			stopToggleSneakKeybindCapture();
 			return true;
 		}

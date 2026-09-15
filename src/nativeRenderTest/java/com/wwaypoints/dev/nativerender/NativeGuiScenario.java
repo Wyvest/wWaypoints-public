@@ -169,7 +169,9 @@ public final class NativeGuiScenario {
 		double scale = ((Number)NativeParityAccess.read(screen, "screenScale")).doubleValue();
 		double mx = (x + Math.max(1, width) / 2.0) * scale;
 		double my = (y + Math.max(1, height) / 2.0) * scale;
-		//? if >=1.21.9 {
+		//? if >=26.3 {
+		/*MouseButtonEvent event = com.wwaypoints.client.compat.SdlInputCompat.mouseEvent(mx, my, 0);
+		*///?} else if >=1.21.9 {
 		MouseButtonEvent event = new MouseButtonEvent(mx, my, new MouseButtonInfo(0, 0));
 		//?} else
 		//MouseButtonEvent event = new MouseButtonEvent(mx, my, InputConstants.Type.MOUSE.getOrCreate(0));
@@ -182,7 +184,9 @@ public final class NativeGuiScenario {
 		double scale = ((Number)NativeParityAccess.read(screen, "screenScale")).doubleValue();
 		double mx = (x + Math.max(1, width) / 2.0) * scale;
 		double my = (y + Math.max(1, height) / 2.0) * scale;
-		//? if >=1.21.9 {
+		//? if >=26.3 {
+		/*MouseButtonEvent event = com.wwaypoints.client.compat.SdlInputCompat.mouseEvent(mx, my, 0);
+		*///?} else if >=1.21.9 {
 		MouseButtonEvent event = new MouseButtonEvent(mx, my, new MouseButtonInfo(0, 0));
 		//?} else
 		//MouseButtonEvent event = new MouseButtonEvent(mx, my, InputConstants.Type.MOUSE.getOrCreate(0));

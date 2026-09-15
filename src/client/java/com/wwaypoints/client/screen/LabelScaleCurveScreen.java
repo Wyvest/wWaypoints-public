@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import org.lwjgl.glfw.GLFW;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.ModConfig;
@@ -259,7 +261,7 @@ public final class LabelScaleCurveScreen extends com.wwaypoints.client.compat.Co
    }
 
    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-      if (event != null && event.key() == 256) {
+      if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
          this.closeScreen();
          return true;
       } else {

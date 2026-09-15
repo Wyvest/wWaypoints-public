@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import org.lwjgl.glfw.GLFW;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.label.preset.LabelPreset;
@@ -23,7 +25,7 @@ final class PresetLibraryKeybindController {
 			return false;
 		}
 		KeyMapping mapping = screen.editingPresetKeyMapping;
-		if (event.key() == 256) {
+		if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
 			WaypointsClient.rebindKeyMapping(mapping, null);
 		} else {
 			InputConstants.Key key = WaypointsClient.resolveInputKey(event);

@@ -113,7 +113,11 @@ public class MinecraftToggleSneakUseItemMixin {
 		//?}
 		if (rerouted == InteractionResult.PASS) {
 			if (hand == InteractionHand.MAIN_HAND) {
+				//? if >=26.3 {
+				/*player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), false);
+				*///?} else {
 				player.swing(hand);
+				//?}
 			}
 			return InteractionResult.FAIL;
 		}
@@ -265,7 +269,11 @@ public class MinecraftToggleSneakUseItemMixin {
 		}
 		//?}
 		if (result != null && result.consumesAction() && player != null) {
+			//? if >=26.3 {
+			/*player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), false);
+			*///?} else {
 			player.swing(hand);
+			//?}
 		}
 		return result;
 	}

@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import org.lwjgl.glfw.GLFW;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.KeyMapping;
@@ -56,7 +58,7 @@ final class SettingsKeybindCaptureController {
 	}
 
 	static boolean handleKey(SettingsScreen screen, net.minecraft.client.input.KeyEvent event) {
-		if (event != null && event.key() == 256) {
+		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
 			complete(screen, null);
 			return true;
 		}

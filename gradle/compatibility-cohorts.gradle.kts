@@ -30,7 +30,8 @@ val compatibilityCohorts = listOf(
     MinecraftCompatibilityCohort("1.21.9-10", "1.21.9", listOf("1.21.9", "1.21.10")),
     MinecraftCompatibilityCohort("1.21.11", "1.21.11", listOf("1.21.11")),
     MinecraftCompatibilityCohort("26.1-26.1.2", "26.1", listOf("26.1", "26.1.1", "26.1.2")),
-    MinecraftCompatibilityCohort("26.2", "26.2", listOf("26.2"))
+    MinecraftCompatibilityCohort("26.2", "26.2", listOf("26.2")),
+    MinecraftCompatibilityCohort("26.3", "26.3", listOf("26.3"))
 )
 
 val compatibilityLoader = project.name.substringAfterLast('-')

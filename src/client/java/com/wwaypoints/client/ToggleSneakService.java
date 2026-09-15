@@ -145,9 +145,11 @@ public final class ToggleSneakService {
 				int button = key.getValue();
 				return button >= 0 && GLFW.glfwGetMouseButton(client.getWindow().handle(), button) == GLFW.GLFW_PRESS;
 			}
+			//? if <26.3 {
 			if (key.getType() == InputConstants.Type.SCANCODE) {
 				return false;
 			}
+			//?}
 			return key.getValue() > 0 && InputConstants.isKeyDown(client.getWindow(), key.getValue());
 		} catch (Throwable ignored) {
 			return false;

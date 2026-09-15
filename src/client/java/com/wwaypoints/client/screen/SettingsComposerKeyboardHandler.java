@@ -1,5 +1,7 @@
 package com.wwaypoints.client.screen;
 
+import org.lwjgl.glfw.GLFW;
+
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.compose.LabelComposition;
@@ -42,7 +44,7 @@ final class SettingsComposerKeyboardHandler {
 	}
 
 	private static boolean handleComposerUndoRedoKey(SettingsScreen screen, KeyEvent event, ModConfig cfg) {
-		if (UiInputUtil.isCtrlDown() && event.key() == 90) {
+		if (UiInputUtil.isCtrlDown() && event.key() == GLFW.GLFW_KEY_Z) {
 			boolean changed = UiInputUtil.isShiftDown() ? SettingsComposerChangeCoordinator.redo(screen, cfg) : SettingsComposerChangeCoordinator.undo(screen, cfg);
 			if (changed) {
 				screen.init();
@@ -53,11 +55,11 @@ final class SettingsComposerKeyboardHandler {
 	}
 
 	private static boolean handleComposerEscapeKey(SettingsScreen screen, KeyEvent event) {
-		if (event.key() == 256 && SettingsComposerContextMenu.active(screen)) {
+		if (event.key() == GLFW.GLFW_KEY_ESCAPE && SettingsComposerContextMenu.active(screen)) {
 			SettingsComposerContextMenu.close(screen);
 			return true;
 		}
-		if (event.key() == 256 && !screen.composerSelection.isEmpty()) {
+		if (event.key() == GLFW.GLFW_KEY_ESCAPE && !screen.composerSelection.isEmpty()) {
 			screen.composerSelectClear();
 			screen.init();
 			return true;
@@ -66,7 +68,7 @@ final class SettingsComposerKeyboardHandler {
 	}
 
 	private static boolean handleComposerDeleteKey(SettingsScreen screen, KeyEvent event, ModConfig cfg) {
-		if ((event.key() == 261 || event.key() == 259) && !screen.composerSelection.isEmpty()) {
+		if ((event.key() == GLFW.GLFW_KEY_DELETE || event.key() == GLFW.GLFW_KEY_BACKSPACE) && !screen.composerSelection.isEmpty()) {
 			for (String k : new ArrayList<>(screen.composerSelection)) {
 				screen.composerRemoveElement(cfg, k);
 			}
@@ -77,7 +79,7 @@ final class SettingsComposerKeyboardHandler {
 	}
 
 	private static boolean handleComposerTabKey(SettingsScreen screen, KeyEvent event, LabelComposition comp) {
-		if (event.key() != 258) {
+		if (event.key() != GLFW.GLFW_KEY_TAB) {
 			return false;
 		}
 		List<String> kinds = screen.composerKinds(comp);
@@ -94,7 +96,7 @@ final class SettingsComposerKeyboardHandler {
 	}
 
 	private static boolean handleComposerSelectAllKey(SettingsScreen screen, KeyEvent event, LabelComposition comp) {
-		if (!UiInputUtil.isCtrlDown() || event.key() != 65) {
+		if (!UiInputUtil.isCtrlDown() || event.key() != GLFW.GLFW_KEY_A) {
 			return false;
 		}
 		List<String> kinds = screen.composerKinds(comp);
@@ -108,7 +110,7 @@ final class SettingsComposerKeyboardHandler {
 	}
 
 	private static boolean handleComposerRotateKey(SettingsScreen screen, KeyEvent event, ModConfig cfg, LabelComposition comp) {
-		if (!UiInputUtil.isCtrlDown() && event.key() == 82 && screen.composerSelectionContains("shape") && comp.shape != null) {
+		if (!UiInputUtil.isCtrlDown() && event.key() == GLFW.GLFW_KEY_R && screen.composerSelectionContains("shape") && comp.shape != null) {
 			SettingsComposerChangeCoordinator.mutatePreservingCenters(screen, cfg, comp, () -> comp.shape.rotationDeg = ((comp.shape.rotationDeg + 90) % 360 + 360) % 360);
 			SettingsComposerChangeCoordinator.save(screen, cfg, comp);
 			screen.init();
@@ -121,14 +123,14 @@ final class SettingsComposerKeyboardHandler {
 		if (screen.composerSelection.isEmpty()) {
 			return false;
 		}
-		boolean bracketLayerKey = !UiInputUtil.isCtrlDown() && (event.key() == 91 || event.key() == 93);
-		boolean ctrlArrowLayerKey = UiInputUtil.isCtrlDown() && (event.key() == 265 || event.key() == 264);
+		boolean bracketLayerKey = !UiInputUtil.isCtrlDown() && (event.key() == GLFW.GLFW_KEY_LEFT_BRACKET || event.key() == GLFW.GLFW_KEY_RIGHT_BRACKET);
+		boolean ctrlArrowLayerKey = UiInputUtil.isCtrlDown() && (event.key() == GLFW.GLFW_KEY_UP || event.key() == GLFW.GLFW_KEY_DOWN);
 		if (!bracketLayerKey && !ctrlArrowLayerKey) {
 			return false;
 		}
 		int dir = bracketLayerKey
-			? (event.key() == 91 ? -1 : 1)
-			: (event.key() == 265 ? -1 : 1);
+			? (event.key() == GLFW.GLFW_KEY_LEFT_BRACKET ? -1 : 1)
+			: (event.key() == GLFW.GLFW_KEY_UP ? -1 : 1);
 		for (String k : new ArrayList<>(screen.composerSelection)) {
 			screen.composerMoveLayer(cfg, k, dir);
 		}

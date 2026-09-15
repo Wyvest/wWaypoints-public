@@ -93,6 +93,7 @@ stonecutter {
         fabric("26.1.1")
         fabric("26.1.2")
         fabric("26.2")
+        fabric("26.3")
 
         quilt("1.20")
         quilt("1.20.1")
@@ -117,6 +118,7 @@ stonecutter {
         quilt("26.1.1")
         quilt("26.1.2")
         quilt("26.2")
+        quilt("26.3")
 
         neoForge("1.20.2")
         neoForge("1.20.3")

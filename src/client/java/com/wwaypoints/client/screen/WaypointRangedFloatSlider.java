@@ -491,19 +491,9 @@ final class WaypointRangedFloatSlider extends com.wwaypoints.client.compat.Compa
 	}
 
 	private static String inlineNumberKeyText(int key, boolean allowDecimal, boolean allowMinus) {
-		if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9) {
-			return Integer.toString(key - GLFW.GLFW_KEY_0);
-		}
-		if (key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_9) {
-			return Integer.toString(key - GLFW.GLFW_KEY_KP_0);
-		}
-		if (allowDecimal && (key == GLFW.GLFW_KEY_PERIOD || key == GLFW.GLFW_KEY_KP_DECIMAL)) {
-			return ".";
-		}
-		if (allowMinus && (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT)) {
-			return "-";
-		}
-		return null;
+		String text = com.wwaypoints.client.compat.NumericKeyInput.text(key);
+		if (!allowDecimal && ".".equals(text) || !allowMinus && "-".equals(text)) return null;
+		return text;
 	}
 
 }

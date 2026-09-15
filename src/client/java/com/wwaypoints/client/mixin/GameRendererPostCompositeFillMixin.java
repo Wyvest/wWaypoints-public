@@ -12,6 +12,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 public abstract class GameRendererPostCompositeFillMixin {
 	@Inject(
+		//? if >=26.3
+		//method = "render3dHud",
+		//? if <26.3
 		method = "renderLevel",
 		at = @At(
 			value = "INVOKE",
@@ -19,6 +22,7 @@ public abstract class GameRendererPostCompositeFillMixin {
 		)
 	)
 	private void wwaypoints$renderPostCompositeFill(
+		//? if <26.3
 		DeltaTracker deltaTracker,
 		CallbackInfo ci
 	) {

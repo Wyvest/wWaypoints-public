@@ -26,7 +26,7 @@ final class ItemAlphaHookCompatibilityTest {
             for (var annotation : method.visibleAnnotations) {
                 if (!annotation.desc.endsWith("/ModifyArgs;")) continue;
                 String nativeName = ((List<String>) value(annotation, "method")).get(0);
-                AnnotationNode at = (AnnotationNode) value(annotation, "at");
+                AnnotationNode at = injectionPoint(annotation);
                 String target = (String) value(at, "target");
                 boolean matched = false;
                 for (var nativeMethod : renderer.methods) {
@@ -56,7 +56,7 @@ final class ItemAlphaHookCompatibilityTest {
             if (method.visibleAnnotations == null) continue;
             for (var annotation : method.visibleAnnotations) {
                 if (!annotation.desc.endsWith("/ModifyArg;")) continue;
-                AnnotationNode at = (AnnotationNode) value(annotation, "at");
+                AnnotationNode at = injectionPoint(annotation);
                 String target = (String) value(at, "target");
                 String name = ((List<String>) value(annotation, "method")).get(0);
                 assertTrue(name.contains("("), "Overloaded native item methods require an exact descriptor");
@@ -71,6 +71,12 @@ final class ItemAlphaHookCompatibilityTest {
             }
         }
         assertTrue(matched, "Opacity capture must intercept the native item submission");
+    }
+
+    private static AnnotationNode injectionPoint(AnnotationNode annotation) {
+        Object at = value(annotation, "at");
+        // Newer Mixin annotations accept multiple injection points.
+        return at instanceof List<?> points ? (AnnotationNode) points.get(0) : (AnnotationNode) at;
     }
 
     private static Object value(AnnotationNode annotation, String name) {

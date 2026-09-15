@@ -25,7 +25,8 @@ val resourcePackFormats = mapOf(
 	"26.1" to PackFormats(84, 101),
 	"26.1.1" to PackFormats(84, 101),
 	"26.1.2" to PackFormats(84, 101),
-	"26.2" to PackFormats(88, 107)
+	"26.2" to PackFormats(88, 107),
+	"26.3" to PackFormats(97, 121)
 )
 val resourcePackMinecraftVersion = project.name.substringBeforeLast('-')
 val resourcePackLoader = project.name.substringAfterLast('-')

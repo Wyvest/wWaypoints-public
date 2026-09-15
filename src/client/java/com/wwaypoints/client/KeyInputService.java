@@ -119,12 +119,15 @@ public final class KeyInputService {
 		if (keyCode != GLFW.GLFW_KEY_UNKNOWN) {
 			return InputConstants.Type.KEYSYM.getOrCreate(keyCode);
 		}
+		// SDL events already contain the portable keyboard scancode in key().
+		//? if <26.3 {
 		if (scanCode >= 0) {
 			try {
 				return InputConstants.Type.SCANCODE.getOrCreate(scanCode);
 			} catch (Throwable ignored) {
 			}
 		}
+		//?}
 		return null;
 	}
 

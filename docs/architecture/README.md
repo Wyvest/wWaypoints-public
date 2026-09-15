@@ -699,6 +699,8 @@ Geometry comes from:
 
 Labels are not world geometry; they render later through the HUD callback. This split is intentional. When changing visibility, fade, through-walls, projected dimensions, or group collapse, check both the 3D block pass and the HUD label pass.
 
+Minecraft 26.3 moves GPU APIs to RenderPearl; Stonecutter adapts both Java imports and mixin descriptors. SDL input is normalized at the screen boundary by `SdlInputCompat`, while native key names remain the persisted keybinding identity. `GLFW26` maps shared key constants and polling onto SDL; `NumericKeyInput` handles the non-contiguous SDL digit rows. `NativeFileDialogCompat` retains worker-based chooser flows and dispatches SDL dialogs on the client thread on 26.3, with TinyFD on older targets.
+
 ## Screens and UI structure
 
 The large root screens are orchestrators:
@@ -784,7 +786,7 @@ Fabric and Quilt share one intermediary-mapped distribution artifact per tested 
 
 Quilt development runs keep dependency jars intact with `splitModDependencies=false`, while main/client source sets remain separate. Quilt cannot discover metadata inside Loom's grouped split dependency jars. `build.fabric.gradle.kts` mirrors the generated Fabric development launch properties to Quilt's `loader.*` keys so it discovers the named development outputs and matching game jars.
 
-`gradle/compatibility-cohorts.gradle.kts` owns the current Fabric/Quilt and NeoForge groups: `1.20-1.20.1`, `1.20.2`, `1.20.3-4`, `1.20.5-6`, `1.21-1.21.1`, `1.21.2-4`, `1.21.5`, `1.21.6-8`, `1.21.9-10`, `1.21.11`, `26.1-26.1.2`, and `26.2`. Only the oldest node in each compatibility group emits a public JAR. The matrix contains 88 nodes and collects 42 jars: 12 combined Fabric/Quilt, 11 NeoForge, and 19 Forge. Forge covers every published release from 1.20 through 26.2; 1.20.5 and 1.21.2 have no published Forge coordinate and are intentionally absent. Legacy NeoForge 1.20.1 remains excluded. Forge uses separate version artifacts except the verified 26.1–26.1.2 cohort. All three 26.1-series versions have explicit nodes for each loader; their oldest 26.1 node produces the combined Fabric/Quilt jar and separate NeoForge and Forge jars. Native cohort floors are NeoForge 26.1.0.19-beta and Forge 62.0.9/JavaFML 62. `WaypointsForgeRenderEventsModern` owns 26.1+ callbacks and implements both extracts overloads for Forge 62/63/64. `WaypointsForgeRenderEventsFrameGraphModern` owns 1.21.8–1.21.11 callbacks, preserving the separate targets/executes signatures on those loaders. Both adapters retain the main render-target dependency and call the shared renderer. Public names follow `wWaypoints <mod-version> Fabric <game-range>.jar` (Fabric + Quilt), `wWaypoints <mod-version> NeoForge <game-range>.jar`, and `wWaypoints <mod-version> Forge <game-version>.jar`.
+`gradle/compatibility-cohorts.gradle.kts` owns the current Fabric/Quilt and NeoForge groups: `1.20-1.20.1`, `1.20.2`, `1.20.3-4`, `1.20.5-6`, `1.21-1.21.1`, `1.21.2-4`, `1.21.5`, `1.21.6-8`, `1.21.9-10`, `1.21.11`, `26.1-26.1.2`, and `26.2`. Only the oldest node in each compatibility group emits a public JAR. The matrix contains 90 nodes and collects 43 jars: 13 combined Fabric/Quilt, 11 NeoForge, and 19 Forge. Minecraft 26.3 has a separate Fabric/Quilt cohort using Quilt Loader 0.30.1 or newer (Fabric API requires its advertised Fabric-loader API 0.19.3); Forge and NeoForge 26.3 nodes remain absent until those loaders publish release coordinates. Forge covers every published release from 1.20 through 26.2; 1.20.5 and 1.21.2 have no published Forge coordinate and are intentionally absent. Legacy NeoForge 1.20.1 remains excluded. Forge uses separate version artifacts except the verified 26.1–26.1.2 cohort. All three 26.1-series versions have explicit nodes for each loader; their oldest 26.1 node produces the combined Fabric/Quilt jar and separate NeoForge and Forge jars. Native cohort floors are NeoForge 26.1.0.19-beta and Forge 62.0.9/JavaFML 62. `WaypointsForgeRenderEventsModern` owns 26.1+ callbacks and implements both extracts overloads for Forge 62/63/64. `WaypointsForgeRenderEventsFrameGraphModern` owns 1.21.8–1.21.11 callbacks, preserving the separate targets/executes signatures on those loaders. Both adapters retain the main render-target dependency and call the shared renderer. Public names follow `wWaypoints <mod-version> Fabric <game-range>.jar` (Fabric + Quilt), `wWaypoints <mod-version> NeoForge <game-range>.jar`, and `wWaypoints <mod-version> Forge <game-version>.jar`.
 
 Architectury Loom remains build tooling, but Architectury API is not a runtime dependency of any artifact. Fabric/Quilt metadata must require Fabric API only; NeoForge and Forge metadata must not declare Architectury. Native loader adapters own all runtime integration.
 
@@ -795,6 +797,11 @@ NeoForge metadata uses `iconFile` for the existing square icon from 26.2 onward 
 `1.21.5-forge`, `1.21.10-forge`, and `1.21.11-forge` use `build.forge2111.gradle.kts` with ForgeGradle 7.0.40, their pinned Forge releases, official mappings, and Java 21 under the existing Gradle 9.7/Stonecutter matrix. ForgeGradle's supported source-recompilation pipeline rebuilds enclosing and anonymous Minecraft classes together; Loom's joined binary-patch path leaves incompatible codec classes on 1.21.11; 1.21.5 has a duplicate ScissorState mapping and 1.21.10 loses native class access. The official MDKs/installers use official runtime names for all three, so no reobfuscation step is needed. Main and client inputs remain combined, and main classes/resources share `build/sourceSets/main` so Forge discovers the metadata and annotated entrypoint together during `runClient`. The standard `jar` is already in those Forge targets' runtime namespace; `buildAndCollect` and Maven publication use it directly. Other targets retain their existing build scripts. Verify with `STONECUTTER_CI_TARGET=1.21.11-forge` and the explicit target's `check`, `assemble`, and `buildAndCollect` tasks; its `runClient` uses isolated `run/1.21.11-forge`.
 
 The default Stonecutter development target is `1.21.11-fabric`. Useful commands:
+
+The push/PR workflow builds `1.21.11-fabric`, `26.2-forge`, `26.3-fabric`, and
+`26.3-quilt`; the 26.3 jobs use Java 25. The native parity harness constructs
+26.3 mouse events through `SdlInputCompat` so its clicks exercise actual SDL
+button values rather than the legacy screen indices.
 
 Local launch property `wwaypoints.devCommands` opts into the client-only `/dev` tree
 through `ClientCommandRegistrar` and `dev/DeveloperCommandRegistrar`. Its process-local
@@ -811,7 +818,7 @@ Minecraft 1.21.2 and `schedule` on later targets; executing inline would close t
 ```
 
 `runClient.bat <profile>` is the default fast 1.21.11 Fabric development launch.
-Version-named Fabric profiles also select 26.1, 26.1.1, 26.1.2, or 26.2;
+Version-named Fabric profiles also select 26.1, 26.1.1, 26.1.2, 26.2, or 26.3;
 `-Target` selects one explicitly for custom profiles. These targets enable
 DevAuth with `authenticatedDevClient`; `-AuthProfile` reuses an existing
 test profile's authentication directory without copying credentials. A+B

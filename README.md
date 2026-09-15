@@ -18,6 +18,10 @@ Native client integrations are built for Fabric/Quilt, NeoForge, and Forge acros
 the supported Minecraft compatibility cohorts. Use `./gradlew buildCohorts` to
 produce the complete distribution matrix.
 
+Minecraft 26.3 uses the shared Fabric/Quilt artifact and Java 25. Quilt requires
+Loader 0.30.1 or newer. Forge and NeoForge 26.3 targets are pending published
+loader builds; their existing Minecraft targets remain supported.
+
 Servers running wUtilities can advertise a connection-scoped
 `wwaypoints:policy` bitmask. Clients honor controls for the entire mod,
 container toggle-sneak behavior, and sign-editor popup suppression. Death

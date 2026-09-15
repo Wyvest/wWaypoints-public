@@ -793,6 +793,12 @@ The hidden-potion HUD setting uses `renderEffects` on legacy GUI renderers and `
 
 ## Build and verification
 
+Release 0.8.0 uses stable versions for Fabric/Quilt 1.21.11 and 26.x; earlier
+Fabric/Quilt targets and every Forge/NeoForge target declare `0.8.0-beta`.
+Target overrides in `stonecutter.properties.toml` control both metadata and
+filenames. The two GitHub releases share one source commit; their artifact sets
+are disjoint. Release notes live in `docs/releases/0.8.0.md` and `0.8.0-beta.md`.
+
 Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains `fabric.mod.json` only: Quilt Loader consumes that Fabric metadata and executes the same Fabric initializers. Do not re-add `quilt.mod.json` without native Quilt initializer adapters; doing so makes Quilt select the wrong entrypoint contract. NeoForge and Forge remain separate artifacts because their Minecraft classes and native loader entrypoints are remapped differently.
 
 Quilt development runs keep dependency jars intact with `splitModDependencies=false`, while main/client source sets remain separate. Quilt cannot discover metadata inside Loom's grouped split dependency jars. `build.fabric.gradle.kts` mirrors the generated Fabric development launch properties to Quilt's `loader.*` keys so it discovers the named development outputs and matching game jars.

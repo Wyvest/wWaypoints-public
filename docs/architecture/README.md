@@ -22,7 +22,7 @@ The authoritative runtime facade is `WaypointsClient`. Most feature logic has be
 
 `src/main/java/com/wwaypoints/WaypointsMod.java` is only the common Fabric entrypoint and logger. `src/client/java/com/wwaypoints/WaypointsClient.java` is the real composition root.
 
-No loader artifact requires Architectury API at runtime. `fabric/WaypointsFabricClientEvents` adapts native Fabric API tick, player, shutdown, interaction, and HUD events for both Fabric and Quilt; the focused command, chat, and keybinding owners use Fabric API directly. `neoforge/WaypointsNeoForgeClientEvents` owns the equivalent NeoForge events. `forge/WaypointsForge*` owns the native Forge entrypoint, key, lifecycle, command, chat, HUD, interaction, and world-render events. Minecraft 26.2 Forge lacks a public submit-node render event, so `ForgeLevelRendererSubmitMixin` is the narrow Forge-only bridge for that target. `client/compat/LoaderPlatform` isolates paths and optional-mod detection. Keep loader APIs inside these adapter boundaries.
+No loader artifact requires Architectury API at runtime. `fabric/WaypointsFabricClientEvents` adapts native Fabric API tick, player, shutdown, interaction, and HUD events for both Fabric and Quilt; the focused command, chat, and keybinding owners use Fabric API directly. `neoforge/WaypointsNeoForgeClientEvents` owns the equivalent NeoForge events. `forge/WaypointsForge*` owns the native Forge entrypoint, key, lifecycle, command, chat, HUD, interaction, and world-render events. `WaypointsNeoForgeConfigScreen` and `WaypointsForgeConfigScreen` register the existing `SettingsScreen` with each loader's native Mods list while preserving that list as the parent screen. Forge 1.21.11 and 26.1.2 frame passes declare reads/writes of the main render target so the frame graph retains their geometry. Minecraft 26.2 Forge lacks a public submit-node render event, so `ForgeLevelRendererSubmitMixin` is the narrow Forge-only bridge for that target; the generated mixin descriptor must register it. Forge 26.x HUD extraction returns after its own layered renderer, so its label mixin hooks every return rather than the unreachable vanilla tail. `client/compat/LoaderPlatform` isolates paths and optional-mod detection. Keep loader APIs inside these adapter boundaries.
 
 At client initialization it:
 
@@ -670,11 +670,25 @@ The modern label type is `STYLIST`. `TEXT`, `ICON`, and `INITIAL` remain seriali
 
 `LabelCompositionRenderer` renders a resolved composition. `WaypointOverlayLabelRenderer` projects visible world positions into HUD coordinates, resolves scale/fade/occlusion, caches sprites, and performs hit/hover behavior. `LabelProjection`, `LabelScaleMath`, `TextInkMetrics`, `FirstLetterIconMath`, and `ShapeMaskRenderer` are pure-ish math/render helpers with focused tests.
 
+`TextInkMetrics` measures active bitmap glyph pixels for label placement and backgrounds. Before 1.20.5, `LegacyFontAccessor` obtains the active font set and `FontSetAccessor` reads its `providers` list; later targets use the font manager and `activeProviders`. Font advance and line height are fallback spacing, not visible glyph bounds.
+
+`WaypointLabelGraphics` keeps item resolution and clipping in vanilla. From 1.21.6, `GuiItemAlphaCaptureMixin` records scoped opacity on vanilla's submitted item state and `GuiRendererItemAlphaMixin` applies it during atlas drawing. The capture hook selects the exact native item overload by descriptor. Older clients use `LegacyItemAlphaRenderer` and `LegacyItemAlphaComposite`: native items render into one reusable transparent target, then their finished pixels are composited with opacity. The target is replaced on resize and released at client shutdown. Both 26.x GUI facades preserve source-region dimensions separately from output dimensions when scaling textures; their player-face bridges always sample 8×8 skin regions at any display size.
+
 The primary Label Stylist is the global settings page. A secondary/detached stylist edits one waypoint. Keep both paths consistent, especially preset updates, preview color, reset, block properties, and undo.
 
 ## World rendering
 
 `WaypointWorldRenderer` owns 3D block highlights and connections. It runs from native Fabric, NeoForge, or Forge world-render adapters, separates ordinary depth-tested geometry from through-wall/transparent-host work, and has a post-Iris composite path invoked by `GameRendererPostCompositeFillMixin` so filled highlights survive shader-pack composition.
+
+Forge 1.21.1's translucent-stage hook runs after vanilla applies the view matrix to `RenderSystem`; its adapter passes an identity pose for camera-relative vertices. Multiplying the event view matrix again rotates highlights twice and separates them from their blocks. Forge 1.20.1 retains its native pose-stack event contract.
+
+Fabric/Quilt before 1.21.9 uses the legacy `WorldRenderEvents.LAST` callback with camera-transformed matrices and an immediate buffer. Minecraft 1.21.9 uses its renderer mixin; 1.21.10+ uses the newer Fabric world-event package. Registering the waypoint manager alone does not install a render callback.
+
+`CompatVertex` finalizes every position/color and line vertex with `endVertex()` before Minecraft 1.21. Newer consumers finalize implicitly; omitting the legacy call produces empty geometry batches without throwing.
+
+Minecraft before 1.21.11 reads line width from `RenderStateShard.LineStateShard`; 1.21.11+ reads it from each `POSITION_COLOR_NORMAL_LINE_WIDTH` vertex. `WaypointBlockRenderTypes` therefore caches legacy line render types by pass and resolved width, while modern targets keep one pipeline and pass width per vertex. Keep every depth, transparent-host, and through-wall outline path on this boundary so per-waypoint thickness overrides remain consistent.
+
+`RenderPipelineBuilderCompat` selects the native visible-depth comparison and camera-directed polygon bias. Minecraft 26.2 uses reversed world depth (`GREATER_THAN_OR_EQUAL`, positive bias); earlier targets retain conventional depth. Both ordinary block pipelines and post-composite fills share this boundary; through-wall outlines bypass depth.
 
 Geometry comes from:
 
@@ -699,6 +713,16 @@ The large root screens are orchestrators:
 
 `SettingsExtensions` is the deliberate external settings-page registry used by wWorld Map. Besides page registration and basic rows, its public contract includes `createScreen(...)` for opening a specific extension directly and `PageContext.toggleWithButton(...)` for compound rows. `ScreenPopupHost` and `WaypointMapListPanel` are also integration surfaces. `WaypointWorldRenderer.renderDefault(...)` is deliberately named to leave the wWorld Map mixin target unambiguous. wWaypoints must still run without wWorld Map.
 
+`ScreenPopupHost` initializes hosted screens through vanilla `Screen.init(...)`, including on first open; `resize(...)` alone does not initialize the Minecraft/font references on older targets. It forwards attach/detach lifecycle hooks while keeping a visual parent attached during nested popups. Hosted screens and independent factory-reset, preset, and import modals call `GuiCompat.beginOverlay` before their backdrop; it flushes parent batches and clears legacy GUI depth through 1.21.5.
+
+`SettingsComposerPanelBuilder` collects static search entries before any mutable composition preparation: search indexing must never save generic elements into a preset. Factory reset deletes owned data before rebuilding shipping presets, including hidden Block Only, and synchronizes the fresh config's active composition and globals. Failed deletion reports an incomplete reset without reinitializing settings or writing defaults back. Normal startup retains its existing globals-only synchronization for legacy migration compatibility.
+
+`GuiCompat.tooltip` takes screen-space mouse coordinates, independently of logical hover coordinates. Through 1.21.5, `LegacyGuiTooltip` queues the active screen's vanilla final tooltip pass with a screen-coordinate vanilla positioner; newer targets use the native GUI deferred queue. Do not draw tooltips inside a menu pose or replace vanilla tooltips to compensate for scaling.
+
+Pre-1.21.2 raw texture blits do not enable blending. `LegacyGuiTextureBlit` scopes standard blending and ARGB tint around native blits, restoring prior blend/color state afterward; this is shared by shape masks and UI icons. Layer icons use the same enabled/disabled color as their row labels. Forge 1.20.1 and NeoForge 1.20.2–1.20.3 use `GuiGraphicsScissorRedirectMixin` to avoid loader module boundaries that cannot resolve Mixin's generated `Args` class; other pre-1.21.4 targets retain the original pose-aware scissor adapter.
+
+Before 1.21.9, `CompatScreen` synthesizes vanilla's double-click flag from the last handled click, screen identity, button and 250 ms window. `InputCompat` preserves it through scalar screen/container/widget dispatch; row actions remain shared across versions.
+
 ## Creation and secondary features
 
 - `WaypointTargetingService` shares creation targeting across menu and keybind flows. With block models enabled, grounded non-sneaking creation uses `StandingWaypointSupport` to select collision surfaces touching the player's footprint within the player's X/Z block column, preferring overlapping non-colliding floor controls and single snow layers. Adjacent support never pulls edge placement back from air or a side button. Foliage is excluded; unsupported positions, sneaking, and block-model-off creation retain the height fallback.
@@ -711,7 +735,7 @@ The large root screens are orchestrators:
 - `HopliteSupplyDropService`, `HopliteAutoPickService`, and `HopliteWaypointStyle` own temporary Hoplite markers and their appearance/cleanup.
 - `WaypointDimensionProjectionService` supports projected Nether/Overworld views while the editor is inspecting another dimension.
 - `importers/xaero` parses Xaero files and provides its import screen. The general import/export screens also handle wWaypoints schemas, clipboard batches, merge/replace decisions, presets, and templates.
-- toggle-sneak behavior is spread across `ToggleSneakService`, configuration UI, and several narrow Minecraft mixins. Treat it as a separate feature subsystem.
+- toggle-sneak behavior is spread across `ToggleSneakService`, configuration UI, and several narrow Minecraft mixins. Treat it as a separate feature subsystem. Its keyboard tail hook changes only the sneak flag and preserves vanilla's directional movement calculation; input movement fields differ across supported versions.
 
 ## Multiplayer server feature policy
 
@@ -725,7 +749,8 @@ is independent of sneak policy and does not overwrite the saved popup preference
 disconnect and world-join lifecycle hooks reset to the local default.
 
 Native Fabric/Quilt, NeoForge, and Forge adapters register the optional server
-payload through their loader-specific networking APIs. Enforcement belongs at
+payload through their loader-specific networking APIs, including the transitional
+NeoForge 1.20.4 registrar whose default is otherwise mandatory. Enforcement belongs at
 the feature boundary rather than only in settings UI: whole-mod policy gates
 ticks, commands, screens, and rendering; the narrower bits gate their services
 and controls. `WaypointsClient.acceptServerPolicy(...)` also shuts down active
@@ -737,6 +762,8 @@ need server-side validation or an allow-list.
 ## Mixins
 
 Mixins are intentionally narrow. They expose render/font/key internals, decorate chat coordinates, intercept sign opening, support toggle sneak, retain hidden potion icons, adjust item alpha/atlas behavior, and provide the post-composite fill hook. The authoritative runtime list is generated by `build.mixin-resources.gradle.kts` into main resources. Keep `src/client/resources/wwaypoints.client.mixins.json` aligned, but changing that source JSON alone does not register a runtime mixin. An incompatible required injection should fail loudly.
+
+The hidden-potion HUD setting uses `renderEffects` on legacy GUI renderers and `extractEffects` on 26.x, including the renamed 26.2 `Hud`; its mixin is registered on every target.
 
 ## Where to start for common changes
 
@@ -755,11 +782,17 @@ Mixins are intentionally narrow. They expose render/font/key internals, decorate
 
 Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains `fabric.mod.json` only: Quilt Loader consumes that Fabric metadata and executes the same Fabric initializers. Do not re-add `quilt.mod.json` without native Quilt initializer adapters; doing so makes Quilt select the wrong entrypoint contract. NeoForge and Forge remain separate artifacts because their Minecraft classes and native loader entrypoints are remapped differently.
 
-`gradle/compatibility-cohorts.gradle.kts` owns the current Fabric/Quilt and NeoForge groups: `1.20-1.20.1`, `1.20.2`, `1.20.3-4`, `1.20.5-6`, `1.21-1.21.1`, `1.21.2-4`, `1.21.5`, `1.21.6-8`, `1.21.9-10`, `1.21.11`, `26.1.2`, and `26.2`. Only the oldest node in each compatibility group emits a public JAR. Forge publishes the explicitly tested `1.20.1`, `1.21.1`, `1.21.11`, `26.1.2`, and `26.2` targets. Public names follow `wWaypoints <mod-version> Fabric <game-range>.jar` (Fabric + Quilt), `wWaypoints <mod-version> NeoForge <game-range>.jar`, and `wWaypoints <mod-version> Forge <game-version>.jar`.
+Quilt development runs keep dependency jars intact with `splitModDependencies=false`, while main/client source sets remain separate. Quilt cannot discover metadata inside Loom's grouped split dependency jars. `build.fabric.gradle.kts` mirrors the generated Fabric development launch properties to Quilt's `loader.*` keys so it discovers the named development outputs and matching game jars.
+
+`gradle/compatibility-cohorts.gradle.kts` owns the current Fabric/Quilt and NeoForge groups: `1.20-1.20.1`, `1.20.2`, `1.20.3-4`, `1.20.5-6`, `1.21-1.21.1`, `1.21.2-4`, `1.21.5`, `1.21.6-8`, `1.21.9-10`, `1.21.11`, `26.1-26.1.2`, and `26.2`. Only the oldest node in each compatibility group emits a public JAR. The matrix contains 88 nodes and collects 42 jars: 12 combined Fabric/Quilt, 11 NeoForge, and 19 Forge. Forge covers every published release from 1.20 through 26.2; 1.20.5 and 1.21.2 have no published Forge coordinate and are intentionally absent. Legacy NeoForge 1.20.1 remains excluded. Forge uses separate version artifacts except the verified 26.1–26.1.2 cohort. All three 26.1-series versions have explicit nodes for each loader; their oldest 26.1 node produces the combined Fabric/Quilt jar and separate NeoForge and Forge jars. Native cohort floors are NeoForge 26.1.0.19-beta and Forge 62.0.9/JavaFML 62. `WaypointsForgeRenderEventsModern` owns 26.1+ callbacks and implements both extracts overloads for Forge 62/63/64. `WaypointsForgeRenderEventsFrameGraphModern` owns 1.21.8–1.21.11 callbacks, preserving the separate targets/executes signatures on those loaders. Both adapters retain the main render-target dependency and call the shared renderer. Public names follow `wWaypoints <mod-version> Fabric <game-range>.jar` (Fabric + Quilt), `wWaypoints <mod-version> NeoForge <game-range>.jar`, and `wWaypoints <mod-version> Forge <game-version>.jar`.
 
 Architectury Loom remains build tooling, but Architectury API is not a runtime dependency of any artifact. Fabric/Quilt metadata must require Fabric API only; NeoForge and Forge metadata must not declare Architectury. Native loader adapters own all runtime integration.
 
-`1.21.11-forge` alone uses `build.forge2111.gradle.kts` with ForgeGradle 7.0.40, Forge 61.2.1, official mappings, and Java 21 under the existing Gradle 9.7/Stonecutter matrix. ForgeGradle's supported source-recompilation pipeline rebuilds enclosing and anonymous Minecraft classes together; Loom's joined binary-patch path leaves incompatible codec classes on this target. Main and client inputs remain combined, and main classes/resources share `build/sourceSets/main` so Forge discovers the metadata and annotated entrypoint together during `runClient`. The standard `jar` is already in Forge 1.21.11's runtime namespace; `buildAndCollect` and Maven publication use it directly. Other targets retain their existing build scripts. Verify with `STONECUTTER_CI_TARGET=1.21.11-forge` and the explicit target's `check`, `assemble`, and `buildAndCollect` tasks; its `runClient` uses isolated `run/1.21.11-forge`.
+`gradle/resource-pack-metadata.gradle.kts` expands `pack.mcmeta` for every target using its native resource/data pack formats. Minecraft 1.21.9-1.21.11 straddles the native format-validation transition: resource formats are above the resource cutoff but below the data cutoff, so one shared numeric range cannot pass both codecs. NeoForge uses its description-only optional-format contract, while Forge declares the current data format and relies on its native current-format `mod_resources` aggregate for the component's assets. Modern targets after that transition use min/max bounds normally; missing metadata causes Forge's loading-warning screen. `build.forge26.gradle.kts` supplies an identity Tiny mapping only to development runs because Loom's installed naming/mixin remappers still require explicit configuration for unobfuscated Minecraft.
+
+NeoForge metadata uses `iconFile` for the existing square icon from 26.2 onward and `logoFile` on older loaders. `ModIconMetadataCompatibilityTest` checks the processed descriptor and asset; the 26.2 deprecation is a native loading issue that need not appear in logs. The read-only development agent in `dev/smoke/StartupProbe.java`, built by `scripts/build-startup-probe.ps1`, records title-screen reachability and native loading issues without sending input or changing game state. See `dev/README.md`; audio initialization alone is insufficient startup verification.
+
+`1.21.5-forge`, `1.21.10-forge`, and `1.21.11-forge` use `build.forge2111.gradle.kts` with ForgeGradle 7.0.40, their pinned Forge releases, official mappings, and Java 21 under the existing Gradle 9.7/Stonecutter matrix. ForgeGradle's supported source-recompilation pipeline rebuilds enclosing and anonymous Minecraft classes together; Loom's joined binary-patch path leaves incompatible codec classes on 1.21.11; 1.21.5 has a duplicate ScissorState mapping and 1.21.10 loses native class access. The official MDKs/installers use official runtime names for all three, so no reobfuscation step is needed. Main and client inputs remain combined, and main classes/resources share `build/sourceSets/main` so Forge discovers the metadata and annotated entrypoint together during `runClient`. The standard `jar` is already in those Forge targets' runtime namespace; `buildAndCollect` and Maven publication use it directly. Other targets retain their existing build scripts. Verify with `STONECUTTER_CI_TARGET=1.21.11-forge` and the explicit target's `check`, `assemble`, and `buildAndCollect` tasks; its `runClient` uses isolated `run/1.21.11-forge`.
 
 The default Stonecutter development target is `1.21.11-fabric`. Useful commands:
 
@@ -778,6 +811,11 @@ Minecraft 1.21.2 and `schedule` on later targets; executing inline would close t
 ```
 
 `runClient.bat <profile>` is the default fast 1.21.11 Fabric development launch.
+Version-named Fabric profiles also select 26.1, 26.1.1, 26.1.2, or 26.2;
+`-Target` selects one explicitly for custom profiles. These targets enable
+DevAuth with `authenticatedDevClient`; `-AuthProfile` reuses an existing
+test profile's authentication directory without copying credentials. A+B
+retain their separate profile-local accounts and default 1.21.11 target.
 It compiles through the isolated Gradle target only when source/build inputs are
 newer than the local launch cache, then starts Java directly on repeated runs.
 Use `runClient.bat <profile> -Refresh` to regenerate that cache explicitly. The
@@ -802,11 +840,16 @@ both profiles' game data and credentials when rerunning; inspect each profile's
 `cleanVersionBuilds` removes only generated `versions/*/build` output while preserving collected cohort JARs.
 
 NeoForge 1.20.2–1.20.4 artifacts emit legacy `META-INF/mods.toml` with a JavaFML 1-compatible minimum and both `mandatory=true` and `type="required"` dependency fields. FML 1 reads mandatory; FML 2 reads type. Later targets retain `neoforge.mods.toml` and their existing loader ranges.
+Forge 1.21.3/1.21.5 use `ForgeLevelRendererWorldMixin` for the missing world-stage event; 1.21.6/1.21.7 use retained frame-graph and HUD mixins while those public events are absent. Forge 1.21.4 uses the classic create-pass event; 1.21.8 onward uses the typed pass-definition event. Typed mod events use the mod bus group on 1.21.6–1.21.8 and static buses from 1.21.9. These bridges preserve the shared renderer and always retain the main render target for added frame passes.
+
+The older Forge Loom targets register `wwaypoints.client.mixins.json` through Architectury's Forge extension so development launch arguments and distribution `MixinConfigs` manifests both activate it. The shared buildscript classpath also contains Fabric Loom's identically named API, so `build.forge.gradle.kts` resolves that Forge-only registration on the actual extension. A Mods/title-screen launch cannot verify this: missing accessors first fail when world/HUD rendering begins.
 
 Tests cover persistence/migration, manager hierarchy rules, creation services, label/preset behavior, UI math/state models, import/export helpers, and render contracts. Runtime checks must use an isolated CLI/Gradle instance, never a personal launcher installation.
-NeoForge 1.21.5+ unit tests use `gradle/neoforge-unit-tests.gradle.kts` and the target's matching official `junit-fml` bootstrap. Native block initialization loads modded feature flags and requires an active FML loading mod list. Real mod/test classes and processed assets load together as a test-only `GAMELIBRARY`; client mod metadata is omitted from that copy so headless tests do not initialize the client entrypoint. The test JVM opens `java.lang.invoke` for FML's transforming module loader. Each target gets a separate `build/neoforge-unit-test` working directory and a copy of client sources for the existing source-contract tests. Loader configuration and caches stay there. FML 7-9 targets (Minecraft 1.21.5-1.21.8) additionally use `gradle/neoforge-legacy-unit-tests.gradle.kts`: it supplies the userdev JUnit argument file, resolved bootstrap module path, and Loom's `forgeRuntimeLibrary` classpath. FML 10+ retains its direct bootstrap. These tests verify native classes and domain behavior; they do not replace a real client launch or UI checks.
+`gradle/native-render-test.gradle.kts` creates the opt-in `nativeRenderTest` source set and `nativeRenderTestJar` task only with `-PwwaypointsNativeRenderTest=true`. `src/nativeRenderTest/java/com/wwaypoints/dev/nativerender` owns real-client parity scenarios, loader tick registration, native screenshots, and atomic JSON evidence. Its separate development mod uses its own package to avoid Forge/NeoForge split-module packages; none of these classes enter release artifacts. GUI opacity fixtures call production renderers, reset checks exercise the production confirmation and persistence paths in disposable profiles, and world fixtures validate native block shapes and line of sight before capturing depth/opacity modes. World captures release mouse capture and repin the fixture camera immediately before framebuffer capture so physical cursor movement cannot change the comparison view. Successful compilation, scenario assertions, pixel analysis, and visual review remain separate verification gates. See `dev/README.md` for activation and limits.
+NeoForge 1.21.1 and 1.21.3+ unit tests use `gradle/neoforge-unit-tests.gradle.kts` and the target's matching official `junit-fml` bootstrap. Native block initialization loads modded feature flags and requires an active FML loading mod list. Real mod/test classes and processed assets load together as a test-only `GAMELIBRARY`; client mod metadata is omitted from that copy so headless tests do not initialize the client entrypoint. The test JVM opens `java.lang.invoke` for FML's transforming module loader. Each target gets a separate `build/neoforge-unit-test` working directory and a copy of client sources for the existing source-contract tests. Loader configuration and caches stay there. FML 4-9 targets (Minecraft 1.21.1 and 1.21.3-1.21.8) additionally use `gradle/neoforge-legacy-unit-tests.gradle.kts`: it supplies the userdev JUnit argument file, resolved bootstrap module path, and Loom's `forgeRuntimeLibrary` classpath. FML 10+ retains its direct bootstrap. These tests verify native classes and domain behavior; they do not replace a real client launch or UI checks.
+Forge 47/52 and the 1.21.3–1.21.8 userdev targets expose no transforming JUnit run. Their pure standing-waypoint geometry tests remain in the ordinary suite; the native snow-state assertion runs through the standalone `snow` scenario of `NativeSnowParityScenario` after an isolated client reaches the title screen.
 
-The legacy render-state access widener applies to Fabric and NeoForge only before Minecraft 1.21.5, matching `LegacyRenderTypes` and `LegacyRenderTypesNeo`. Modern render-pipeline targets do not configure that obsolete widener; access-widener validation remains enabled for targets that use it.
+The legacy render-state access widener applies only before Minecraft 1.21.5, matching `LegacyRenderTypes` and `LegacyRenderTypesNeo`. `RenderPipelineStateFactory` owns the 1.21.5–1.21.10 composite state and accesses native protected line-width state through `RenderStateShard` inheritance; ordinary and post-composite pipelines share it. Modern render-pipeline targets do not configure that obsolete widener; access-widener validation remains enabled for targets that use it.
 `scripts/shared-folder-reliability.ps1` runs the separate durable-folder suite on
 already launched authenticated LAN profiles. Its Initial/AfterRestart stages
 check shared snapshots, cap rejection, permissions, owner-offline edits,
@@ -951,3 +994,5 @@ Unpowered parties send no warp, capability or claim requests; old backends/clien
 without capability metadata fail closed. `PartyWarpAction` shares the existing
 16-pixel lightning icon and live disabled/cooldown tooltips between the Party Folder
 list/map footer and Party management. Warp uses no new polling loop or config version.
+
+Forge 1.20.2–1.20.4 policy packets use the native optional event channel and clientbound context. Forge 1.21 requires a no-argument entrypoint and a narrow HUD mixin because its native event is absent. `gradle/forge-bootstrap.gradle.kts` fixes only development resolution: Forge 1.20.3 substitutes the first published bootstrap-dev 2.1.0 for unavailable 2.0.0, and Forge 1.21 retains Minecraft jopt-simple 5.0.4 for its module name. Forge 1.20.3 development classes/resources share one output directory for native mod discovery. Forge 1.20.6 retains Java 21 bytecode with the older Mixin language level supported by its loader; synthetic-free scissor redirection covers the Forge 1.20.x line.

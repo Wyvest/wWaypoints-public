@@ -109,7 +109,7 @@ public final class WaypointsNeoForgeClientEvents {
 	//? if >=1.20.5
 	private static void registerPayloadHandler(RegisterPayloadHandlersEvent event) { event.registrar(Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION)).optional().playToClient(WaypointsPolicyPayload.TYPE, WaypointsPolicyPayload.CODEC, (payload, context) -> WaypointsClient.acceptServerPolicy(payload)); }
 	//? if >=1.20.4 && <1.20.5
-	//private static void registerTransitionalPayloadHandler(RegisterPayloadHandlerEvent event) { event.registrar("wwaypoints").play(WaypointsPolicyPayload.CHANNEL, WaypointsPolicyPayload::decode, handlers -> handlers.client((payload, context) -> context.workHandler().submitAsync(() -> WaypointsClient.acceptServerPolicy(payload)))); }
+	//private static void registerTransitionalPayloadHandler(RegisterPayloadHandlerEvent event) { event.registrar("wwaypoints").optional().play(WaypointsPolicyPayload.CHANNEL, WaypointsPolicyPayload::decode, handlers -> handlers.client((payload, context) -> context.workHandler().submitAsync(() -> WaypointsClient.acceptServerPolicy(payload)))); }
 	//? if <1.20.4
 	//private static void registerLegacyPayloadHandler() { var channel = NetworkRegistry.newEventChannel(WaypointsPolicyPayload.CHANNEL, () -> Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION), NetworkRegistry.acceptMissingOr(Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION)), NetworkRegistry.acceptMissingOr(Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION))); channel.addListener((NetworkEvent.ServerCustomPayloadEvent event) -> { WaypointsPolicyPayload payload = WaypointsPolicyPayload.decode(event.getPayload()); event.getSource().enqueueWork(() -> WaypointsClient.acceptServerPolicy(payload)); event.getSource().setPacketHandled(true); }); }
 }

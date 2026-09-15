@@ -29,8 +29,9 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.util.concurrent.ConcurrentHashMap;
 //?}
+import java.util.OptionalDouble;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Owns custom block-highlight pipelines and their optional Iris registration. */
 final class WaypointBlockRenderTypes {
@@ -40,6 +41,9 @@ final class WaypointBlockRenderTypes {
 	private static volatile RenderType depthFilled;
 	private static volatile RenderType transparentHostLines;
 	private static volatile RenderType transparentHostFilled;
+	//? if <1.21.11 {
+	/*private static final ConcurrentHashMap<LegacyLineKey, RenderType> LEGACY_LINE_TYPES = new ConcurrentHashMap<>();
+	*///?}
 
 	// Iris patches known vanilla pipelines by identity. Register these custom pipelines reflectively so
 	// shader packs see them too, while keeping Iris an optional runtime dependency.
@@ -53,17 +57,27 @@ final class WaypointBlockRenderTypes {
 	private WaypointBlockRenderTypes() {
 	}
 
-	static RenderType xrayLines() {
+	static RenderType xrayLines(float lineWidth) {
+		//? if <1.21.11 {
+		/*return LEGACY_LINE_TYPES.computeIfAbsent(
+			new LegacyLineKey("xray_lines", Float.floatToIntBits(lineWidth)),
+			key -> {
+				String name = key.renderTypeName();
+				//? if >=1.21.5 {
+				return createLines(name, DepthTestFunction.NO_DEPTH_TEST, lineWidth);
+				//?} else {
+				//return LegacyRenderTypes.lines(name, true, lineWidth);
+				//?}
+			}
+		);
+		*///?} else {
 		RenderType cached = xrayLines;
 		if (cached != null) return cached;
 		synchronized (WaypointBlockRenderTypes.class) {
-			//? if >=1.21.5 {
 			if (xrayLines == null) xrayLines = createLines("xray_lines", DepthTestFunction.NO_DEPTH_TEST);
-			//?} else {
-			/*if (xrayLines == null) xrayLines = LegacyRenderTypes.lines("xray_lines", true);
-			*///?}
 			return xrayLines;
 		}
+		//?}
 	}
 
 	static RenderType xrayFilled() {
@@ -79,17 +93,27 @@ final class WaypointBlockRenderTypes {
 		}
 	}
 
-	static RenderType depthLines() {
+	static RenderType depthLines(float lineWidth) {
+		//? if <1.21.11 {
+		/*return LEGACY_LINE_TYPES.computeIfAbsent(
+			new LegacyLineKey("depth_lines", Float.floatToIntBits(lineWidth)),
+			key -> {
+				String name = key.renderTypeName();
+				//? if >=1.21.5 {
+				return createLines(name, RenderPipelineBuilderCompat.visibleDepthTestFunction(), lineWidth);
+				//?} else {
+				//return LegacyRenderTypes.lines(name, false, lineWidth);
+				//?}
+			}
+		);
+		*///?} else {
 		RenderType cached = depthLines;
 		if (cached != null) return cached;
 		synchronized (WaypointBlockRenderTypes.class) {
-			//? if >=1.21.5 {
-			if (depthLines == null) depthLines = createLines("depth_lines", DepthTestFunction.LEQUAL_DEPTH_TEST);
-			//?} else {
-			/*if (depthLines == null) depthLines = LegacyRenderTypes.lines("depth_lines", false);
-			*///?}
+			if (depthLines == null) depthLines = createLines("depth_lines", RenderPipelineBuilderCompat.visibleDepthTestFunction());
 			return depthLines;
 		}
+		//?}
 	}
 
 	static RenderType depthFilled() {
@@ -105,19 +129,29 @@ final class WaypointBlockRenderTypes {
 		}
 	}
 
-	static RenderType transparentHostLines() {
+	static RenderType transparentHostLines(float lineWidth) {
+		//? if <1.21.11 {
+		/*return LEGACY_LINE_TYPES.computeIfAbsent(
+			new LegacyLineKey("transparent_host_lines", Float.floatToIntBits(lineWidth)),
+			key -> {
+				String name = key.renderTypeName();
+				//? if >=1.21.5 {
+				return createLines(name, RenderPipelineBuilderCompat.visibleDepthTestFunction(), lineWidth);
+				//?} else {
+				//return LegacyRenderTypes.lines(name, false, lineWidth);
+				//?}
+			}
+		);
+		*///?} else {
 		RenderType cached = transparentHostLines;
 		if (cached != null) return cached;
 		synchronized (WaypointBlockRenderTypes.class) {
 			if (transparentHostLines == null) {
-				//? if >=1.21.5 {
-				transparentHostLines = createLines("transparent_host_lines", DepthTestFunction.LEQUAL_DEPTH_TEST);
-				//?} else {
-				/*transparentHostLines = LegacyRenderTypes.lines("transparent_host_lines", false);
-				*///?}
+				transparentHostLines = createLines("transparent_host_lines", RenderPipelineBuilderCompat.visibleDepthTestFunction());
 			}
 			return transparentHostLines;
 		}
+		//?}
 	}
 
 	static RenderType transparentHostFilled() {
@@ -134,7 +168,21 @@ final class WaypointBlockRenderTypes {
 	}
 
 	//? if >=1.21.5 {
+	//? if >=1.21.11 {
 	private static RenderType createLines(String name, DepthTestFunction depthTest) {
+		RenderPipeline pipeline = createLinePipeline(name, depthTest);
+		tryAssignIrisProgram(pipeline, "LINES");
+		return createRenderType(name, pipeline);
+	}
+	//?} else {
+	/*private static RenderType createLines(String name, DepthTestFunction depthTest, float lineWidth) {
+		RenderPipeline pipeline = createLinePipeline(name, depthTest);
+		tryAssignIrisProgram(pipeline, "LINES");
+		return createRenderType(name, pipeline, OptionalDouble.of(lineWidth));
+	}
+	*///?}
+
+	private static RenderPipeline createLinePipeline(String name, DepthTestFunction depthTest) {
 		RenderPipeline pipeline = RenderPipelineBuilderCompat.builder(new RenderPipeline.Snippet[0])
 			.withLocation("wwaypoints/pipeline/" + name)
 			.withVertexShader("core/rendertype_lines")
@@ -155,8 +203,7 @@ final class WaypointBlockRenderTypes {
 			.withDepthTestFunction(depthTest)
 			.withDepthWrite(false)
 			.build();
-		tryAssignIrisProgram(pipeline, "LINES");
-		return createRenderType(name, pipeline);
+		return pipeline;
 	}
 
 	private static RenderType createFilled(String name) {
@@ -173,32 +220,27 @@ final class WaypointBlockRenderTypes {
 			.withBlend(BlendFunction.TRANSLUCENT)
 			.withCull(false)
 			.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
-			.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+			.withDepthTestFunction(RenderPipelineBuilderCompat.visibleDepthTestFunction())
 			.withDepthWrite(false)
 			.build();
 		tryAssignIrisProgram(pipeline, "BASIC");
+		//? if >=1.21.11
 		return createRenderType(name, pipeline);
+		//? if <1.21.11
+		//return createRenderType(name, pipeline, OptionalDouble.empty());
 	}
 
-	private static RenderType createRenderType(String name, RenderPipeline pipeline) {
 		//? if >=1.21.11 {
+	private static RenderType createRenderType(String name, RenderPipeline pipeline) {
 		RenderSetup setup = RenderSetup.builder(pipeline)
 			.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
 			.setOutputTarget(OutputTarget.MAIN_TARGET)
 			.createRenderSetup();
 		return RenderTypeInvoker.wwaypoints$create("wwaypoints_" + name, setup);
 		//?} else {
-		/*RenderType.CompositeState state = RenderType.CompositeState.builder()
-			.setTextureState(RenderStateShard.NO_TEXTURE)
-			.setLightmapState(RenderStateShard.NO_LIGHTMAP)
-			.setOverlayState(RenderStateShard.NO_OVERLAY)
-			.setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
-			.setOutputState(RenderStateShard.MAIN_TARGET)
-			.setTexturingState(RenderStateShard.DEFAULT_TEXTURING)
-			.setLineState(RenderStateShard.DEFAULT_LINE)
-			.createCompositeState(RenderType.OutlineProperty.NONE);
-		return RenderType.create("wwaypoints_" + name, RenderType.TRANSIENT_BUFFER_SIZE, pipeline, state);
-		*///?}
+	/*private static RenderType createRenderType(String name, RenderPipeline pipeline, OptionalDouble lineWidth) {
+		return RenderPipelineStateFactory.create("wwaypoints_" + name, pipeline, lineWidth);
+	*///?}
 	}
 
 	private static void tryAssignIrisProgram(RenderPipeline pipeline, String programName) {
@@ -238,4 +280,12 @@ final class WaypointBlockRenderTypes {
 		}
 	}
 	//?}
+
+	//? if <1.21.11 {
+	/*private record LegacyLineKey(String baseName, int widthBits) {
+		String renderTypeName() {
+			return baseName + "_" + Integer.toHexString(widthBits);
+		}
+	}
+	*///?}
 }

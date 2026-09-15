@@ -1,5 +1,6 @@
 {
   "required": true,
+  "minVersion": "0.8",
   "package": "com.wwaypoints.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
@@ -12,19 +13,30 @@
     "ClientPacketListenerSignGuiMixin",
     //? if >=1.21.2
     "ClientInputAccessor",
+    //? if >=1.20.5
     "FontManagerAccessor",
+    //? if <1.20.5
+    //"LegacyFontAccessor",
     "FontSetAccessor",
+    "GameRendererAccessor",
+    "GuiHiddenPotionEffectsMixin",
     //? if forge && >=26.2
     //"ForgeLevelRendererSubmitMixin",
     //? if >=1.21.6 {
     "GameRendererPostCompositeFillMixin",
-    "GameRendererAccessor",
     //? if <26
     "GuiGraphicsAccessor",
-    "GuiHiddenPotionEffectsMixin",
+    "GuiItemAlphaCaptureMixin",
+    //? if <26
     "GuiRendererItemAtlasSizeMixin",
     "GuiRendererItemAlphaMixin",
     //?}
+    //? if <1.21.6
+    //"LegacyItemRenderTargetMixin",
+    //? if (neoforge && >=1.20.2 && <1.20.4) || (forge && <1.20.2)
+    //"GuiGraphicsScissorRedirectMixin",
+    //? if <1.21.4 && !(neoforge && >=1.20.2 && <1.20.4) && !(forge && <1.20.2)
+    //"GuiGraphicsScissorMixin",
     //? if >=26.1
     //"GuiWaypointOverlayMixin",
     "KeyMappingCompareToMixin",
@@ -36,6 +48,7 @@
     //"LevelRendererWorldRenderMixin",
     "KeyboardInputToggleSneakMixin",
     "LocalPlayerToggleSneakMixin",
+    //? if >=1.20.5
     "MinecraftFontManagerAccessor",
     "MinecraftToggleSneakUseItemMixin",
     "OptionsKeyMappingsAccessor",

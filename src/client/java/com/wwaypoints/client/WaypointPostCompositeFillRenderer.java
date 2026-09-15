@@ -5,7 +5,6 @@ import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -135,11 +134,12 @@ final class WaypointPostCompositeFillRenderer {
 				.withBlend(BlendFunction.TRANSLUCENT)
 				.withCull(!doubleSided)
 				.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
-				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+				.withDepthTestFunction(RenderPipelineBuilderCompat.visibleDepthTestFunction())
 				// Shader-pack TAA jitters the stored world depth by under one pixel.
 				// A one-slope-unit polygon bias keeps this unjittered post-composite pass
 				// on the visible side of the changing depth sample.
-				.withDepthBias(-1.0F, -1.0F)
+				.withDepthBias(RenderPipelineBuilderCompat.towardCameraDepthBias(),
+					RenderPipelineBuilderCompat.towardCameraDepthBias())
 				.withDepthWrite(false)
 				.build();
 
@@ -151,21 +151,8 @@ final class WaypointPostCompositeFillRenderer {
 
 			RenderType created = RenderTypeInvoker.wwaypoints$create("wwaypoints_post_composite_filled" + suffix, setup);
 			//?} else {
-			/*RenderType.CompositeState state = RenderType.CompositeState.builder()
-				.setTextureState(RenderStateShard.NO_TEXTURE)
-				.setLightmapState(RenderStateShard.NO_LIGHTMAP)
-				.setOverlayState(RenderStateShard.NO_OVERLAY)
-				.setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
-				.setOutputState(RenderStateShard.MAIN_TARGET)
-				.setTexturingState(RenderStateShard.DEFAULT_TEXTURING)
-				.setLineState(RenderStateShard.DEFAULT_LINE)
-				.createCompositeState(RenderType.OutlineProperty.NONE);
-			RenderType created = RenderType.create(
-				"wwaypoints_post_composite_filled" + suffix,
-				RenderType.TRANSIENT_BUFFER_SIZE,
-				pipeline,
-				state
-			);
+			/*RenderType created = RenderPipelineStateFactory.create(
+				"wwaypoints_post_composite_filled" + suffix, pipeline, java.util.OptionalDouble.empty());
 			*///?}
 			if (doubleSided) {
 				doubleSidedRenderType = created;

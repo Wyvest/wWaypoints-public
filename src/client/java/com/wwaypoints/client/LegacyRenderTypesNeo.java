@@ -7,17 +7,19 @@ import com.wwaypoints.client.mixin.LegacyRenderStateShardAccessor;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
+import java.util.OptionalDouble;
+
 final class LegacyRenderTypes {
 	private LegacyRenderTypes() {
 	}
 
-	static RenderType lines(String name, boolean throughWalls) {
+	static RenderType lines(String name, boolean throughWalls, float lineWidth) {
 		RenderType.CompositeState state = baseState()
 			.setShaderState(LegacyRenderStateShardAccessor.wwaypoints$linesShader())
 			.setDepthTestState(throughWalls
 				? LegacyRenderStateShardAccessor.wwaypoints$noDepthTest()
 				: LegacyRenderStateShardAccessor.wwaypoints$lequalDepthTest())
-			.setLineState(LegacyRenderStateShardAccessor.wwaypoints$defaultLine())
+			.setLineState(new RenderStateShard.LineStateShard(OptionalDouble.of(lineWidth)))
 			.createCompositeState(RenderType.OutlineProperty.NONE);
 		return LegacyRenderTypeFactory.create(
 			"wwaypoints_" + name,

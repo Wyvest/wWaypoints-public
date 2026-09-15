@@ -11,7 +11,7 @@ modId="wwaypoints"
 version="${version}"
 displayName="wWaypoints"
 displayURL="https://modrinth.com/mod/wwaypoints"
-logoFile="assets/wwaypoints/icon.png"
+${mod_icon_key}="assets/wwaypoints/icon.png"
 authors="wSmoothie, Sheet_Ghost"
 description='''
 In-world waypoints with clumps, groups, and a clean editor.

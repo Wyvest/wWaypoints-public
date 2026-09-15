@@ -1,4 +1,4 @@
-//? if forge && <1.21.11 {
+//? if forge && <1.21.3 {
 /*package com.wwaypoints.forge;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -16,12 +16,12 @@ final class WaypointsForgeRenderEvents {
 
 	private static void renderLevel(RenderLevelStageEvent event) {
 		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
-		//? if <1.21 {
+		//? if <1.20.5 {
 		/^WaypointWorldRenderer.renderNative(event.getPoseStack());
 		^///?} else {
-		PoseStack matrices = new PoseStack();
-		matrices.mulPose(event.getPoseStack());
-		WaypointWorldRenderer.renderNative(matrices);
+		// LevelRenderer already applies its view matrix to RenderSystem before translucent blocks.
+		// Applying the event matrix again rotates camera-relative highlights twice.
+		WaypointWorldRenderer.renderNative(new PoseStack());
 		//?}
 	}
 }

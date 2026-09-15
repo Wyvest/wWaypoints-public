@@ -27,6 +27,19 @@ final class RenderPipelineBuilderCompat {
 
 	private RenderPipelineBuilderCompat(RenderPipeline.Builder delegate) { this.delegate = delegate; }
 	static RenderPipelineBuilderCompat builder(RenderPipeline.Snippet... snippets) { return new RenderPipelineBuilderCompat(RenderPipeline.builder(snippets)); }
+	static DepthTestFunction visibleDepthTestFunction() {
+		// 26.2 switched the main world depth buffer to reversed depth.
+		//? if >=26.2
+		//return DepthTestFunction.GREATER_THAN_OR_EQUAL;
+		//? if <26.2
+		return DepthTestFunction.LEQUAL_DEPTH_TEST;
+	}
+	static float towardCameraDepthBias() {
+		//? if >=26.2
+		//return 1.0F;
+		//? if <26.2
+		return -1.0F;
+	}
 	RenderPipelineBuilderCompat withLocation(String value) { delegate.withLocation(value); return this; }
 	RenderPipelineBuilderCompat withVertexShader(String value) { delegate.withVertexShader(value); return this; }
 	RenderPipelineBuilderCompat withFragmentShader(String value) { delegate.withFragmentShader(value); return this; }

@@ -1,4 +1,4 @@
-//? if forge && <1.21.11 {
+//? if forge && <1.21.6 {
 /*package com.wwaypoints.forge;
 
 import com.wwaypoints.WaypointsClient;
@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 //? if >=1.20.5
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.BlockHitResult;
-//? if >=1.20.5
+//? if >=1.20.5 && !=1.21
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.event.ClientChatEvent;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
@@ -26,13 +26,15 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 //? if >=1.20.5
 import net.minecraft.network.protocol.PacketFlow;
-//? if >=1.20.5
+//? if >=1.20.2
 import net.minecraftforge.network.ChannelBuilder;
 //? if >=1.20.5
 import net.minecraftforge.network.NetworkProtocol;
-//? if <1.20.5
+//? if >=1.20.2 && <1.20.5
+import net.minecraftforge.event.network.CustomPayloadEvent;
+//? if <1.20.2
 import net.minecraftforge.network.NetworkEvent;
-//? if <1.20.5
+//? if <1.20.2
 import net.minecraftforge.network.NetworkRegistry;
 
 // Native Forge event adapter for the classic Forge event bus.
@@ -46,7 +48,7 @@ final class WaypointsForgeClientEvents {
 		if (registered) return;
 		registered = true;
 		modBus.addListener(WaypointsForgeClientEvents::registerKeyBindings);
-		//? if >=1.20.5
+		//? if >=1.20.5 && !=1.21
 		modBus.addListener(WaypointsForgeClientEvents::addHudLayer);
 		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::clientTick);
 		MinecraftForge.EVENT_BUS.addListener(WaypointsForgeClientEvents::playerJoined);
@@ -115,6 +117,20 @@ final class WaypointsForgeClientEvents {
 				(payload, context) -> context.enqueueWork(() -> WaypointsClient.acceptServerPolicy(payload)))
 			.build();
 	}
+	^///?} else if >=1.20.2 {
+	/^private static void registerPolicyReceiver() {
+		ChannelBuilder.named(WaypointsPolicyPayload.CHANNEL)
+			.networkProtocolVersion(WaypointsPolicyPayload.PROTOCOL_VERSION)
+			.optional()
+			.eventNetworkChannel()
+			.addListener((CustomPayloadEvent event) -> {
+				CustomPayloadEvent.Context context = event.getSource();
+				if (!context.isClientSide()) return;
+				WaypointsPolicyPayload payload = WaypointsPolicyPayload.decode(event.getPayload());
+				context.enqueueWork(() -> WaypointsClient.acceptServerPolicy(payload));
+				context.setPacketHandled(true);
+			});
+	}
 	^///?} else {
 	private static void registerPolicyReceiver() {
 		var channel = NetworkRegistry.newEventChannel(
@@ -137,7 +153,7 @@ final class WaypointsForgeClientEvents {
 		WaypointOverlayLabelRenderer.render(event.getGuiGraphics(), event.getPartialTick(), WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig());
 		ToggleSneakService.renderIndicator(event.getGuiGraphics(), WaypointsClient.getConfig());
 	}
-	^///?} else {
+	^///?} else if !=1.21 {
 	private static void addHudLayer(AddGuiOverlayLayersEvent event) {
 		event.getLayeredDraw().add(
 			Identifier.fromNamespaceAndPath("wwaypoints", "waypoint_overlay"),

@@ -25,8 +25,8 @@ public final class PlayerFaceRenderer {
 			return;
 		}
 		var texture = skin.body().texturePath();
-		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, FACE_U, FACE_V, size, size, SKIN_SIZE, SKIN_SIZE, tintArgb);
-		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, HAT_U, HAT_V, size, size, SKIN_SIZE, SKIN_SIZE, tintArgb);
+		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, FACE_U, FACE_V, size, size, 8, 8, SKIN_SIZE, SKIN_SIZE, tintArgb);
+		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, HAT_U, HAT_V, size, size, 8, 8, SKIN_SIZE, SKIN_SIZE, tintArgb);
 	}
 }
 *///?}

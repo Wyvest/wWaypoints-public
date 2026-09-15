@@ -7,6 +7,8 @@ import com.wwaypoints.client.mixin.BitmapProviderGlyphAccessor;
 import com.wwaypoints.client.mixin.FontManagerAccessor;
 import com.wwaypoints.client.mixin.FontSetAccessor;
 import com.wwaypoints.client.mixin.MinecraftFontManagerAccessor;
+//? if <1.20.5
+//import com.wwaypoints.client.mixin.LegacyFontAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.FontManager;
@@ -32,7 +34,7 @@ final class TextInkMetrics {
 		if (font == null || text == null || text.isEmpty()) {
 			return new TextInkBounds(0, 0, 1, 1);
 		}
-		List<GlyphProvider> providers = activeDefaultProviders();
+		List<GlyphProvider> providers = activeDefaultProviders(font);
 		TextInkBounds bitmapBounds = measureActiveBitmapTextInkBounds(providers, text, includeShadow);
 		if (bitmapBounds != null) {
 			return bitmapBounds;
@@ -55,7 +57,7 @@ final class TextInkMetrics {
 		if (font == null) {
 			return 9;
 		}
-		List<GlyphProvider> providers = activeDefaultProviders();
+		List<GlyphProvider> providers = activeDefaultProviders(font);
 		if (providers == null) {
 			return Math.max(1, font.lineHeight);
 		}
@@ -143,43 +145,41 @@ final class TextInkMetrics {
 
 		int width = Math.max(0, glyph.wwaypoints$getWidth());
 		int height = Math.max(0, glyph.wwaypoints$getHeight());
-		//? if >=26.2 {
-		/*BitmapInkBounds measured = width > 0 && height > 0
-			? new BitmapInkBounds(0, 0, width, height, true)
-			: BitmapInkBounds.INVISIBLE;
-		BITMAP_GLYPH_CACHE.put(cacheKey, measured);
-		return measured;
-		*///?} else {
-		NativeImage image = glyph.wwaypoints$getImage();
+        //? if >=26.2 {
+        /*NativeImage image = BitmapGlyphImage26.image(glyph);
+        *///?} else {
+        NativeImage image = glyph.wwaypoints$getImage();
+        //?}
 		int originX = glyph.wwaypoints$getOffsetX();
 		int originY = glyph.wwaypoints$getOffsetY();
-		int left = width;
-		int top = height;
-		int right = 0;
-		int bottom = 0;
-
-		try {
-			for (int y = 0; y < height; y++) {
-				for (int x = 0; x < width; x++) {
-					if (Byte.toUnsignedInt(image.getLuminanceOrAlpha(originX + x, originY + y)) > 0) {
-						left = Math.min(left, x);
-						top = Math.min(top, y);
-						right = Math.max(right, x + 1);
-						bottom = Math.max(bottom, y + 1);
-					}
-				}
-			}
-		} catch (Throwable ignored) {
-			return BitmapInkBounds.INVISIBLE;
-		}
-
-		BitmapInkBounds measured = right > left && bottom > top
-			? new BitmapInkBounds(left, top, right, bottom, true)
-			: BitmapInkBounds.INVISIBLE;
+        TextInkBounds bounds;
+        try {
+            bounds = scanBitmapInkBounds(width, height,
+                (x, y) -> Byte.toUnsignedInt(image.getLuminanceOrAlpha(originX + x, originY + y)));
+        } catch (Throwable ignored) {
+            return BitmapInkBounds.INVISIBLE;
+        }
+        BitmapInkBounds measured = bounds != null
+            ? new BitmapInkBounds(bounds.left, bounds.top, bounds.right, bounds.bottom, true)
+            : BitmapInkBounds.INVISIBLE;
 		BITMAP_GLYPH_CACHE.put(cacheKey, measured);
 		return measured;
-		//?}
 	}
+
+    static TextInkBounds scanBitmapInkBounds(int width, int height, java.util.function.IntBinaryOperator alpha) {
+        int left = width, top = height, right = 0, bottom = 0;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (alpha.applyAsInt(x, y) > 0) {
+                    left = Math.min(left, x);
+                    top = Math.min(top, y);
+                    right = Math.max(right, x + 1);
+                    bottom = Math.max(bottom, y + 1);
+                }
+            }
+        }
+        return right > left && bottom > top ? new TextInkBounds(left, top, right, bottom) : null;
+    }
 
 	private static UnbakedGlyph selectedGlyph(List<GlyphProvider> providers, int codepoint) {
 		for (GlyphProvider provider : providers) {
@@ -195,18 +195,19 @@ final class TextInkMetrics {
 		return null;
 	}
 
-	private static List<GlyphProvider> activeDefaultProviders() {
-		//? if >=1.20.5 {
+	private static List<GlyphProvider> activeDefaultProviders(Font font) {
 		try {
+			//? if >=1.20.5 {
 			Minecraft minecraft = Minecraft.getInstance();
 			FontManager fontManager = ((MinecraftFontManagerAccessor) minecraft).wwaypoints$getFontManager();
 			FontSet fontSet = ((FontManagerAccessor) fontManager).wwaypoints$invokeGetFontSetRaw(Minecraft.DEFAULT_FONT);
+			//?} else {
+			//FontSet fontSet = ((LegacyFontAccessor) font).wwaypoints$getFontSet(Minecraft.DEFAULT_FONT);
+			//?}
 			return ((FontSetAccessor) fontSet).wwaypoints$getActiveProviders();
 		} catch (Throwable ignored) {
 			return null;
 		}
-		//?} else
-		//return null;
 	}
 
 	private static boolean isAsciiOnly(String text) {

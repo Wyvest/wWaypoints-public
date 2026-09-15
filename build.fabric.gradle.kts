@@ -8,7 +8,9 @@ plugins {
 }
 
 apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
+apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
 apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
 
 val compatibilityMinecraftRange = extra["compatibility.minecraftRange"] as String
@@ -50,6 +52,9 @@ configurations.configureEach {
 
 loom {
     splitEnvironmentSourceSets()
+    // Quilt joins grouped classpath directories, not the contents of split jars.
+    // Keep dependency jars intact so their Fabric descriptors remain discoverable.
+    if (quiltTarget) splitModDependencies.set(false)
 	if (sc.current.parsed < "1.21.5") {
 		accessWidenerPath = rootProject.file("src/main/resources/wwaypoints.accesswidener")
 	}
@@ -74,6 +79,28 @@ loom {
 		project.findProperty("wwaypoints.quickPlayWorld")?.toString()?.takeIf { it.isNotBlank() }?.let {
 			programArgs("--quickPlaySingleplayer", it)
 		}
+    }
+}
+
+if (quiltTarget) {
+    // Loom writes Fabric's property names; Quilt 0.30 reads these development
+    // settings under loader.* even when it consumes Fabric mod descriptors.
+    tasks.matching { it.name == "configureClientLaunch" }.configureEach {
+        outputs.upToDateWhen { false }
+        doLast {
+            val launchConfig = rootProject.file(".gradle/loom-cache/projects/${project.name}/launch.cfg")
+            val quiltProperties = setOf("development", "classPathGroups", "remapClasspathFile",
+                "gameJarPath", "gameJarPath.client", "gameJarPath.server", "defaultMixinRemapType")
+            val lines = launchConfig.readLines().filterNot { line ->
+                quiltProperties.any { line.trimStart().startsWith("loader.$it=") }
+            }
+            launchConfig.writeText(lines.flatMap { line ->
+                val property = line.trimStart().substringBefore('=')
+                if (property.startsWith("fabric.") && property.removePrefix("fabric.") in quiltProperties) {
+                    listOf(line, line.replaceFirst("fabric.", "loader."))
+                } else listOf(line)
+            }.joinToString("\n", postfix = "\n"))
+        }
     }
 }
 
@@ -115,7 +142,7 @@ dependencies {
     }
     modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
     modImplementation("com.terraformersmc:modmenu:${property("deps.modmenu")}")
-    if (authenticatedDevClient && sc.current.parsed <= "1.21.11") {
+    if (authenticatedDevClient) {
         // Development-only Microsoft authentication. This is never bundled in release jars.
         modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:${property("deps.devauth")}")
     }
@@ -162,7 +189,9 @@ tasks.processResources {
         "version" to project.property("mod.version"),
         "minecraft_version" to compatibilityMinecraftRange,
         "java_version" to requiredJava.majorVersion,
-        "fabric_loader_version" to project.property("deps.fabric_loader"),
+        // Our loader calls are present in 0.19.2, also exposed by Quilt 0.30.
+        // The resolved development loader may be newer than the supported floor.
+        "fabric_loader_version" to if (sc.current.parsed >= "26.1") "0.19.2" else project.property("deps.fabric_loader"),
         "modmenu_version" to project.property("deps.modmenu")
     )
     inputs.properties(props)

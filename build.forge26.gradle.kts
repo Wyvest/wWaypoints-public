@@ -6,22 +6,68 @@ plugins {
 }
 
 apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
+apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
+apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
 
-version = "${property("mod.version")}+mc${sc.current.version}"
+val compatibilityMinecraftRange = extra["compatibility.minecraftRange"] as String
+val compatibilityArchiveVersion = extra["compatibility.archiveVersion"] as String
+val compatibilityReleaseAnchor = extra["compatibility.releaseAnchor"] as Boolean
+
+version = "${property("mod.version")}+${compatibilityArchiveVersion}"
 group = property("mod.group") as String
-base.archivesName = "${property("mod.name")} ${property("mod.version")} Forge ${sc.current.version}"
+base.archivesName = "${property("mod.name")} ${property("mod.version")} Forge $compatibilityArchiveVersion"
 
 val clientSourceSet = sourceSets.create("client")
 sourceSets.main { java.source(clientSourceSet.java); resources.source(clientSourceSet.resources) }
+
+// No-remap Loom adds its Fabric bootstrap, but Forge already supplies the same
+// MixinExtras classes in its native module. Loading both creates split packages.
+configurations.configureEach {
+    exclude(group = "io.github.llamalad7", module = "mixinextras-fabric")
+}
 
 repositories {
     maven("https://maven.minecraftforge.net/")
     maven("https://maven.fabricmc.net/")
 }
 
+val developmentMappings = layout.buildDirectory.file("development/official.tiny")
+val prepareDevelopmentMappings = tasks.register("prepareDevelopmentMappings") {
+    outputs.file(developmentMappings)
+    doLast {
+        developmentMappings.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText("tiny\t2\t0\tofficial\n")
+        }
+    }
+}
+
+// Resolve the actual Architectury extension: Fabric Loom shares its API class
+// name on the multi-loader buildscript classpath but does not expose Forge hooks.
+val forgeLoomExtension = extensions.getByName("loom")
+val forgePlatformExtension = forgeLoomExtension.javaClass.getMethod("getForge").invoke(forgeLoomExtension)
+forgePlatformExtension.javaClass.getMethod("mixinConfigs", Array<String>::class.java)
+    .invoke(forgePlatformExtension, arrayOf("wwaypoints.client.mixins.json") as Any)
+
 loom {
-    runConfigs.all { runDirectory = rootProject.file("run/${sc.current.project}") }
+    runConfigs.all {
+        runDirectory = rootProject.file("run/${sc.current.project}")
+        // Loom installs these services even for unobfuscated Forge; both need an identity mapping.
+        for (service in listOf("naming", "mixinRemapper")) {
+            vmArg("-Darchitectury.$service.sourceNamespace=official")
+            vmArg("-Darchitectury.$service.mappingsPath=${developmentMappings.get().asFile.absolutePath}")
+        }
+    }
+}
+tasks.withType<JavaExec>().configureEach {
+    if (name.startsWith("run")) {
+        dependsOn(prepareDevelopmentMappings)
+        doFirst {
+            args("--mixin", "wwaypoints.client.mixins.json")
+        }
+    }
 }
 
 dependencies {
@@ -51,7 +97,7 @@ tasks.processResources {
     exclude("fabric.mod.json", "quilt.mod.json", "META-INF/neoforge.mods.toml")
     val props = mapOf(
         "version" to project.property("mod.version"),
-        "minecraft_version" to sc.current.version,
+        "minecraft_version" to compatibilityMinecraftRange,
         "javafml_version" to (project.property("deps.forge") as String).substringBefore('.'),
         "forge_version" to project.property("deps.forge")
     )
@@ -61,6 +107,7 @@ tasks.processResources {
 
 tasks.register<Copy>("buildAndCollect") {
     group = "build"
+    onlyIf { compatibilityReleaseAnchor }
     dependsOn(tasks.named("jar"))
     from(tasks.named("jar"))
     into(rootProject.layout.buildDirectory.dir("cohorts"))

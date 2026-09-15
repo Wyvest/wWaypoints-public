@@ -9,6 +9,9 @@ import java.util.List;
 
 @Mixin(FontSet.class)
 public interface FontSetAccessor {
+	//? if >=1.20.5
 	@Accessor("activeProviders")
+	//? if <1.20.5
+	//@Accessor("providers")
 	List<GlyphProvider> wwaypoints$getActiveProviders();
 }

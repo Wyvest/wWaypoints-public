@@ -9,7 +9,9 @@ plugins {
 }
 
 apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
+apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
 
 version = "${property("mod.version")}+mc${sc.current.version}"
 group = property("mod.group") as String
@@ -20,19 +22,25 @@ sourceSets.main {
     java.source(clientSourceSet.java)
     resources.source(clientSourceSet.resources)
     // Forge scans one directory for both mods.toml and its annotated entrypoint.
-    // Match the MDK's merge-source-sets output layout for this target only.
+    // Match the MDKs' merge-source-sets output layout for ForgeGradle targets.
     val mergedOutput = layout.buildDirectory.dir("sourceSets/main")
     output.setResourcesDir(mergedOutput)
     java.destinationDirectory.set(mergedOutput)
 }
 
-// Forge's supported source-recompilation pipeline regenerates anonymous classes
-// together with their enclosing classes; the 1.21.11 joined binary patches do not.
+// Source recompilation avoids the broken joined-binary mappings/patches on these targets.
 val forgeMinecraft = extensions.getByType<MinecraftExtensionForProject>()
 val forgeGradle = extensions.getByType<ForgeGradleExtension>()
 forgeMinecraft.mappings("official", sc.current.version)
 forgeMinecraft.runs.register("client") {
     workingDir.set(rootProject.layout.projectDirectory.dir("run/${sc.current.project}"))
+    args("--mixin", "wwaypoints.client.mixins.json")
+}
+
+// Directory-based development runs need the explicit argument above; installed
+// jars are discovered by Forge through their manifest instead of TOML mixins.
+tasks.jar {
+    manifest.attributes("MixinConfigs" to "wwaypoints.client.mixins.json")
 }
 
 repositories {
@@ -47,7 +55,9 @@ dependencies {
     implementation(forgeMinecraft.dependency("net.minecraftforge:forge:${sc.current.version}-${property("deps.forge")}"))
     compileOnly("net.fabricmc:fabric-loader:0.18.2")
     compileOnly("io.github.llamalad7:mixinextras-common:0.5.4")
-    annotationProcessor("net.minecraftforge:eventbus-validator:7.0.5")
+    if (sc.current.parsed >= "1.21.11") {
+        annotationProcessor("net.minecraftforge:eventbus-validator:7.0.5")
+    }
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -73,6 +83,9 @@ tasks.test { useJUnitPlatform(); workingDir = rootProject.projectDir }
 
 tasks.processResources {
     exclude("fabric.mod.json", "quilt.mod.json", "META-INF/neoforge.mods.toml")
+    if (sc.current.parsed < "1.21.6") {
+        exclude("assets/wwaypoints/shaders/core/rendertype_item_entity_translucent_cull_nofog.fsh")
+    }
     val props = mapOf(
         "version" to project.property("mod.version"),
         "minecraft_version" to sc.current.version,
@@ -83,7 +96,7 @@ tasks.processResources {
     filesMatching("META-INF/mods.toml") { expand(props) }
 }
 
-// Forge 1.21.11 uses official names at runtime, so the standard jar is the
+// These Forge targets use official names at runtime, so the standard jar is the
 // distribution artifact. ForgeGradle does not provide Loom's remapJar task.
 tasks.register<Copy>("buildAndCollect") {
     group = "build"

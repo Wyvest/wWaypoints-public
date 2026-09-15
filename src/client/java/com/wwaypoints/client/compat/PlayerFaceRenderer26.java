@@ -15,8 +15,8 @@ public final class PlayerFaceRenderer26 {
 	public static void draw(GuiGraphics graphics, PlayerSkin skin, int x, int y, int size, int tintArgb) {
 		if (graphics == null || skin == null || skin.body() == null) return;
 		var texture = skin.body().texturePath();
-		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 8.0F, 8.0F, size, size, 64, 64, tintArgb);
-		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 40.0F, 8.0F, size, size, 64, 64, tintArgb);
+		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 8.0F, 8.0F, size, size, 8, 8, 64, 64, tintArgb);
+		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 40.0F, 8.0F, size, size, 8, 8, 64, 64, tintArgb);
 	}
 }
 *///?}

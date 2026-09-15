@@ -6,6 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextInkMetricsTest {
+    @Test
+    void glyphPaddingDoesNotShiftOrShrinkTheVisibleLetter() {
+        TextInkBounds ink = TextInkMetrics.scanBitmapInkBounds(8, 8,
+            (x, y) -> x >= 1 && x <= 5 && y >= 1 && y <= 7 ? 255 : 0);
+        assertEquals(1, ink.left);
+        assertEquals(1, ink.top);
+        assertEquals(5, ink.width());
+        assertEquals(7, ink.height());
+    }
+
 	@Test
 	void fallbackUsesFontLineHeightInsteadOfOnePixel() {
 		TextInkBounds bounds = TextInkMetrics.fallbackTextInkBounds(5, 9, false);

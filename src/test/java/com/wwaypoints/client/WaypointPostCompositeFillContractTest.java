@@ -33,13 +33,8 @@ final class WaypointPostCompositeFillContractTest {
 		assertTrue(pipeline.contains(".withFragmentShader(\"core/position_color\")"));
 		assertTrue(pipeline.contains(".withBlend(BlendFunction.TRANSLUCENT)"));
 		assertTrue(pipeline.contains(".withCull(!doubleSided)"));
-		assertTrue(
-			pipeline.contains(
-				".with" + "DepthTest" + "Function(" + "DepthTest" + "Function." + "LEQUAL_DEPTH_TEST)"
-			)
-				|| pipeline.contains(".withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)")
-		);
-		assertTrue(pipeline.contains(".withDepthBias(-1.0F, -1.0F)"));
+		assertTrue(pipeline.contains(".with" + "DepthTest" + "Function(RenderPipelineBuilderCompat.visibleDepth" + "TestFunction())"));
+		assertTrue(pipeline.contains(".withDepthBias(RenderPipelineBuilderCompat.towardCameraDepthBias(),"));
 		assertTrue(pipeline.contains(".withDepthWrite(false)"));
 		assertTrue(pipeline.contains(".setOutputTarget(OutputTarget.MAIN_TARGET)"));
 		assertTrue(pipeline.contains(".setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)"));

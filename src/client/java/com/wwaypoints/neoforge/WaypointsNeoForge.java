@@ -19,6 +19,7 @@ public final class WaypointsNeoForge {
 		WaypointsMod.init();
 		WaypointsNeoForgeClientEvents.register(modBus);
 		WaypointsClient.initClient();
+		WaypointsNeoForgeConfigScreen.register();
 		WaypointsNeoForgeRenderEvents.register();
 	}
 }

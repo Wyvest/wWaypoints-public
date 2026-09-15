@@ -32,6 +32,8 @@ import net.minecraft.core.BlockPos;
 //? if >=1.21.10 && fabric {
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 //?}
+//? if fabric && <1.21.9
+//import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import com.wwaypoints.WaypointsClient;
 
 import java.util.ArrayList;
@@ -72,6 +74,24 @@ public final class WaypointWorldRenderer {
 		REGISTERED_MANAGER = waypointManager;
 		REGISTERED_CONFIG_SUPPLIER = configSupplier;
 	}
+
+	// The legacy late hook has no shared buffer; preserve its camera-transformed matrices.
+	//? if fabric && <1.21.9 {
+	/*public static void renderLegacyFabric(WorldRenderContext context) {
+		WaypointManager manager = WaypointsClient.getRenderWaypointManager();
+		Supplier<ModConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
+		if (context == null || manager == null || supplier == null) {
+			return;
+		}
+		PoseStack matrices = context.matrixStack();
+		if (matrices == null) {
+			return;
+		}
+		IMMEDIATE_BUILDER.clear();
+		MultiBufferSource consumers = MultiBufferSource.immediate(IMMEDIATE_BUILDER);
+		renderDefault(matrices, consumers, true, null, manager, supplier, BlockRenderPass.ALL);
+	}
+	*///?}
 
 	//? if (neoforge || forge) && <26.2 {
 	/*public static void renderNative(PoseStack matrices) {
@@ -633,11 +653,12 @@ public final class WaypointWorldRenderer {
 		float outlineThickness,
 		BlockRenderPass pass
 	) {
-		if (useBlockModel && BlockModelHighlightGeometry.renderOutline(matrices, consumers.getBuffer(lineRenderType(throughWalls, pass)), waypoint.getPosition(), cameraPos, waypoint.getColor(), outlineAlpha, outlineThickness)) {
+		if (outlineAlpha <= 0 || outlineThickness <= 0.0F) return;
+		if (useBlockModel && BlockModelHighlightGeometry.renderOutline(matrices, consumers.getBuffer(lineRenderType(throughWalls, pass, outlineThickness)), waypoint.getPosition(), cameraPos, waypoint.getColor(), outlineAlpha, outlineThickness)) {
 			return;
 		}
 		AABB outlineBox = blockAabbCameraRelative(waypoint, cameraPos, OUTLINE_EXPAND);
-		VertexConsumer lineConsumer = consumers.getBuffer(lineRenderType(throughWalls, pass));
+		VertexConsumer lineConsumer = consumers.getBuffer(lineRenderType(throughWalls, pass, outlineThickness));
 		WaypointBoxDrawing.drawLineBox(matrices, lineConsumer, outlineBox, waypoint.getColor(), outlineAlpha, outlineThickness);
 	}
 
@@ -693,6 +714,7 @@ public final class WaypointWorldRenderer {
 		float outlineThickness,
 		BlockRenderPass pass
 	) {
+		if (outlineAlpha <= 0 || outlineThickness <= 0.0F) return;
 		ClumpData clumpData = waypointManager.getClumpData(clump.getId());
 		if (clumpData == null || clumpData.size() == 0) {
 			renderNormalWaypointOutline(matrices, consumers, clump, cameraPos, throughWalls, useBlockModel, outlineAlpha, outlineThickness, pass);
@@ -701,7 +723,7 @@ public final class WaypointWorldRenderer {
 
 		Set<BlockPos> positions = new HashSet<>(clumpData.getMembersByPos().keySet());
 		if (useBlockModel) {
-			VertexConsumer lineConsumer = consumers.getBuffer(lineRenderType(throughWalls, pass));
+			VertexConsumer lineConsumer = consumers.getBuffer(lineRenderType(throughWalls, pass, outlineThickness));
 			ClumpModelOutline.render(matrices.last(), lineConsumer, positions, cameraPos,
 				clump.getColor(), outlineAlpha, outlineThickness);
 			return;
@@ -713,15 +735,15 @@ public final class WaypointWorldRenderer {
 
 		// Get the line buffer *after* any fill rendering, otherwise switching buffers ends the previous builder
 		// and reusing it will crash with "Not building!".
-		VertexConsumer lineConsumer = consumers.getBuffer(lineRenderType(throughWalls, pass));
+		VertexConsumer lineConsumer = consumers.getBuffer(lineRenderType(throughWalls, pass, outlineThickness));
 		WaypointClumpGeometry.renderOutline(pose, lineConsumer, positions, cameraPos, OUTLINE_EXPAND,
 			rgb, alpha, lineWidth);
 	}
 
-	private static RenderType lineRenderType(boolean throughWalls, BlockRenderPass pass) {
-		if (throughWalls) return WaypointBlockRenderTypes.xrayLines();
-		if (pass == BlockRenderPass.TRANSPARENT_HOSTS) return WaypointBlockRenderTypes.transparentHostLines();
-		return WaypointBlockRenderTypes.depthLines();
+	private static RenderType lineRenderType(boolean throughWalls, BlockRenderPass pass, float lineWidth) {
+		if (throughWalls) return WaypointBlockRenderTypes.xrayLines(lineWidth);
+		if (pass == BlockRenderPass.TRANSPARENT_HOSTS) return WaypointBlockRenderTypes.transparentHostLines(lineWidth);
+		return WaypointBlockRenderTypes.depthLines(lineWidth);
 	}
 
 	private static RenderType filledRenderType(boolean throughWalls, BlockRenderPass pass) {

@@ -58,7 +58,7 @@ stonecutter {
 
         fun forge(minecraft: String) {
             val project = "$minecraft-forge"
-            val buildscript = if (minecraft == "1.21.11") {
+            val buildscript = if (minecraft == "1.21.11" || minecraft == "1.21.10" || minecraft == "1.21.5") {
                 "build.forge2111.gradle.kts"
             } else if (minecraft.startsWith("26.")) {
                 "build.forge26.gradle.kts"
@@ -89,6 +89,8 @@ stonecutter {
         fabric("1.21.9")
         fabric("1.21.10")
         fabric("1.21.11")
+        fabric("26.1")
+        fabric("26.1.1")
         fabric("26.1.2")
         fabric("26.2")
 
@@ -111,6 +113,8 @@ stonecutter {
         quilt("1.21.9")
         quilt("1.21.10")
         quilt("1.21.11")
+        quilt("26.1")
+        quilt("26.1.1")
         quilt("26.1.2")
         quilt("26.2")
 
@@ -131,12 +135,30 @@ stonecutter {
         neoForge("1.21.9")
         neoForge("1.21.10")
         neoForge("1.21.11")
+        neoForge("26.1")
+        neoForge("26.1.1")
         neoForge("26.1.2")
         neoForge("26.2")
 
+        forge("1.20")
         forge("1.20.1")
+        forge("1.20.2")
+        forge("1.20.3")
+        forge("1.20.4")
+        forge("1.20.6")
+        forge("1.21")
         forge("1.21.1")
+        forge("1.21.3")
+        forge("1.21.4")
+        forge("1.21.5")
+        forge("1.21.6")
+        forge("1.21.7")
+        forge("1.21.8")
+        forge("1.21.9")
+        forge("1.21.10")
         forge("1.21.11")
+        forge("26.1")
+        forge("26.1.1")
         forge("26.1.2")
         forge("26.2")
 

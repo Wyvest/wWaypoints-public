@@ -22,7 +22,9 @@ final class CompatVertex {
 		//? if >=1.21 {
 		return consumer.addVertex(pose, x, y, z).setColor(r, g, b, a);
 		//?} else {
-		/*return consumer.vertex(pose.pose(), x, y, z).color(r, g, b, a);
+		/*VertexConsumer vertex = consumer.vertex(pose.pose(), x, y, z).color(r, g, b, a);
+		vertex.endVertex();
+		return vertex;
 		*///?}
 	}
 
@@ -44,11 +46,13 @@ final class CompatVertex {
 		return consumer.addVertex(pose, x, y, z).setColor(r, g, b, a)
 			.setNormal(pose, normalX, normalY, normalZ);
 		//?} else {
-		/*return consumer.vertex(pose.pose(), x, y, z).color(r, g, b, a)
+		/*VertexConsumer vertex = consumer.vertex(pose.pose(), x, y, z).color(r, g, b, a)
 			//? if >=1.20.5
 			.normal(pose, normalX, normalY, normalZ);
 			//? if <1.20.5
 			//.normal(pose.normal(), normalX, normalY, normalZ);
+		vertex.endVertex();
+		return vertex;
 		*///?}
 	}
 }

@@ -36,8 +36,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+//? if !(forge && <1.21.11) {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+//?} else
+//import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -51,6 +54,11 @@ public class MinecraftToggleSneakUseItemMixin {
 	@Shadow public LocalPlayer player;
 	@Shadow public HitResult hitResult;
 
+	// Forge 47/52 do not ship MixinExtras. Preserve the same operation wrapper
+	// through a standard redirect on only those two supported Forge targets.
+	//? if forge && <1.21.11
+	//@Redirect(
+	//? if !(forge && <1.21.11)
 	@WrapOperation(
 		method = "startUseItem",
 		at = @At(
@@ -62,29 +70,34 @@ public class MinecraftToggleSneakUseItemMixin {
 		MultiPlayerGameMode gameMode,
 		LocalPlayer player,
 		InteractionHand hand,
-		BlockHitResult hit,
-		Operation<InteractionResult> original
+		BlockHitResult hit
+		//? if !(forge && <1.21.11)
+		, Operation<InteractionResult> original
 	) {
+		//? if forge && <1.21.11
+		//Supplier<InteractionResult> originalCall = () -> gameMode.useItemOn(player, hand, hit);
+		//? if !(forge && <1.21.11)
+		Supplier<InteractionResult> originalCall = () -> original.call(gameMode, player, hand, hit);
 		if (!WaypointsClient.areBetterSneakInteractionsEnabled() || !WaypointsClient.isToggleSneakEnabled()) {
-			return original.call(gameMode, player, hand, hit);
+			return originalCall.get();
 		}
 		if (WaypointsClient.isToggleSneakVanillaSneakInteractionOverrideActive()) {
-			return original.call(gameMode, player, hand, hit);
+			return originalCall.get();
 		}
 		if (gameMode == null || player == null || hit == null) {
 			return InteractionResult.PASS;
 		}
 
 		if (wwaypoints$shouldWaterlogSlabWithBucket(player, hand)) {
-			return wwaypoints$withToggleSneakShiftSuppressed(player, () -> original.call(gameMode, player, hand, hit));
+			return wwaypoints$withToggleSneakShiftSuppressed(player, originalCall);
 		}
 
 		if (!wwaypoints$hitLooksInteractable(player, hit)) {
-			return original.call(gameMode, player, hand, hit);
+			return originalCall.get();
 		}
 
 		if (wwaypoints$itemWouldSucceedHere(player, hand, hit)) {
-			InteractionResult attempt = original.call(gameMode, player, hand, hit);
+			InteractionResult attempt = originalCall.get();
 			if (attempt != null && attempt.consumesAction()) {
 				return attempt;
 			}
@@ -92,7 +105,7 @@ public class MinecraftToggleSneakUseItemMixin {
 			// fall through to the block interaction reroute.
 		}
 
-		InteractionResult rerouted = wwaypoints$useItemOnAsIfNotSneaking(gameMode, player, hand, hit, original);
+		InteractionResult rerouted = wwaypoints$useItemOnAsIfNotSneaking(player, originalCall);
 		//? if >=1.21.2 {
 		if (rerouted instanceof InteractionResult.Success success && success.swingSource() != InteractionResult.SwingSource.CLIENT) {
 			return new InteractionResult.Success(InteractionResult.SwingSource.CLIENT, success.itemContext());
@@ -114,6 +127,9 @@ public class MinecraftToggleSneakUseItemMixin {
 		return rerouted;
 	}
 
+	//? if forge && <1.21.11
+	//@Redirect(
+	//? if !(forge && <1.21.11)
 	@WrapOperation(
 		method = "startUseItem",
 		at = @At(
@@ -124,19 +140,24 @@ public class MinecraftToggleSneakUseItemMixin {
 	private InteractionResult wwaypoints$toggleSneakImprove_useItem(
 		MultiPlayerGameMode gameMode,
 		Player player,
-		InteractionHand hand,
-		Operation<InteractionResult> original
+		InteractionHand hand
+		//? if !(forge && <1.21.11)
+		, Operation<InteractionResult> original
 	) {
+		//? if forge && <1.21.11
+		//Supplier<InteractionResult> originalCall = () -> gameMode.useItem(player, hand);
+		//? if !(forge && <1.21.11)
+		Supplier<InteractionResult> originalCall = () -> original.call(gameMode, player, hand);
 		if (!WaypointsClient.areBetterSneakInteractionsEnabled() || !WaypointsClient.isToggleSneakEnabled()) {
-			return original.call(gameMode, player, hand);
+			return originalCall.get();
 		}
 		if (WaypointsClient.isToggleSneakVanillaSneakInteractionOverrideActive()) {
-			return original.call(gameMode, player, hand);
+			return originalCall.get();
 		}
 		if (!(player instanceof LocalPlayer localPlayer) || !wwaypoints$shouldWaterlogSlabWithBucket(player, hand)) {
-			return original.call(gameMode, player, hand);
+			return originalCall.get();
 		}
-		return wwaypoints$withToggleSneakShiftSuppressed(localPlayer, () -> original.call(gameMode, player, hand));
+		return wwaypoints$withToggleSneakShiftSuppressed(localPlayer, originalCall);
 	}
 
 	@Unique
@@ -251,13 +272,10 @@ public class MinecraftToggleSneakUseItemMixin {
 
 	@Unique
 	private InteractionResult wwaypoints$useItemOnAsIfNotSneaking(
-		MultiPlayerGameMode gameMode,
 		LocalPlayer player,
-		InteractionHand hand,
-		BlockHitResult hit,
-		Operation<InteractionResult> original
+		Supplier<InteractionResult> originalCall
 	) {
-		return wwaypoints$withToggleSneakShiftSuppressed(player, () -> original.call(gameMode, player, hand, hit));
+		return wwaypoints$withToggleSneakShiftSuppressed(player, originalCall);
 	}
 
 	@Unique

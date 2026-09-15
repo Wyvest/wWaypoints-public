@@ -136,13 +136,13 @@ public final class GuiGraphics {
 
 	public void blit(RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v,
 		int width, int height, int sourceWidth, int sourceHeight, int textureWidth, int textureHeight) {
-		blit(pipeline, texture, x, y, u, v, width, height, textureWidth, textureHeight, 0xFFFFFFFF);
+		blit(pipeline, texture, x, y, u, v, width, height, sourceWidth, sourceHeight, textureWidth, textureHeight, 0xFFFFFFFF);
 	}
 
 	public void blit(RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v,
 		int width, int height, int sourceWidth, int sourceHeight, int textureWidth, int textureHeight,
 		int tintArgb) {
-		blit(pipeline, texture, x, y, u, v, width, height, textureWidth, textureHeight, tintArgb);
+		extractor.blit(pipeline, texture, x, y, u, v, width, height, sourceWidth, sourceHeight, textureWidth, textureHeight, tintArgb);
 	}
 }
 *///?}

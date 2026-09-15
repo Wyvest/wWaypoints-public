@@ -1,25 +1,12 @@
 package com.wwaypoints.render;
 
-//? if >=1.21.7 {
 import com.wwaypoints.client.WaypointIconAlphaRegistry;
-//? if <26
-import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
-//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-//? if >=1.21.7 {
-import net.minecraft.client.gui.render.state.GuiItemRenderState;
-import net.minecraft.client.gui.render.state.GuiRenderState;
-//?}
-//? if >=1.21.7
-import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import org.joml.Matrix3x2f;
 
 /** Low-level GUI drawing operations shared by legacy and composed labels. */
 final class WaypointLabelGraphics {
@@ -27,49 +14,32 @@ final class WaypointLabelGraphics {
 	}
 
 	static void renderItemWithAlpha(GuiGraphics graphics, Minecraft minecraft, ItemStack item, int x, int y, int alpha) {
-		if (graphics == null || item == null || item.isEmpty()) return;
-		//? if <1.21.7 {
-		/*graphics.renderItem(item, x, y);
-		return;
-		*///?} else {
-		alpha = Mth.clamp(alpha, 0, 255);
-		if (minecraft == null || minecraft.level == null || minecraft.player == null) {
-			graphics.renderItem(item, x, y);
-			return;
-		}
-		//? if >=26.1 {
-		/*GuiRenderState renderState = graphics.guiRenderState();
-		*///?} else {
-		GuiRenderState renderState = ((GuiGraphicsAccessor) (Object) graphics).wwaypoints$getGuiRenderState();
-		//?}
-		if (renderState == null) {
-			graphics.renderItem(item, x, y);
-			return;
-		}
-		TrackingItemStackRenderState itemState = new TrackingItemStackRenderState();
-		minecraft.getItemModelResolver().updateForTopItem(itemState, item, ItemDisplayContext.GUI,
-			minecraft.level, minecraft.player, 0);
-		WaypointIconAlphaRegistry.register(itemState, alpha);
-		String itemKey;
-		try {
-			itemKey = String.valueOf(BuiltInRegistries.ITEM.getKey(item.getItem()));
-		} catch (Throwable ignored) {
-			itemKey = "item";
-		}
-		//? if >=26.1
-		//renderState.addItem(new GuiItemRenderState(new Matrix3x2f(graphics.pose()), itemState, x, y, null));
-		//? if <26.1
-		renderState.submitItem(new GuiItemRenderState("wwaypoints_icon:" + itemKey, new Matrix3x2f(graphics.pose()), itemState, x, y, null));
-		//?}
+		if (graphics == null || item == null || item.isEmpty() || alpha <= 0) return;
+        //? if <1.21.6 {
+        /*LegacyItemAlphaRenderer.render(graphics, minecraft, item, x, y, alpha);
+        *///?} else {
+        WaypointIconAlphaRegistry.renderWithAlpha(alpha, () -> graphics.renderItem(item, x, y));
+        //?}
 	}
 
 	static void drawString(
 		GuiGraphics graphics, Font font, String text, int x, int y, int argb, int shadowArgb
 	) {
 		if (text == null || text.isEmpty()) return;
-		if (((shadowArgb >>> 24) & 0xFF) != 0) graphics.drawString(font, text, x + 1, y + 1, shadowArgb, false);
-		graphics.drawString(font, text, x, y, argb, false);
+		if (visibleTextColor(shadowArgb)) graphics.drawString(font, text, x + 1, y + 1, shadowArgb, false);
+		if (visibleTextColor(argb)) graphics.drawString(font, text, x, y, argb, false);
 	}
+
+    static boolean visibleTextColor(int argb) {
+        // Old Font.adjustColor treats 0..3 alpha as unspecified and turns it opaque.
+        // These values are already below vanilla's 0.1 text shader cutoff; 4..25 go through
+        // unchanged and the shader discards them. Shadow is a separate explicit draw with native shadow=false.
+        //? if <1.21.6 {
+        /*return (argb >>> 24) > 3;
+        *///?} else {
+        return (argb >>> 24) > 0;
+        //?}
+    }
 
 	static void blitNearest(
 		GuiGraphics graphics, Minecraft minecraft, Identifier texture, int x, int y,

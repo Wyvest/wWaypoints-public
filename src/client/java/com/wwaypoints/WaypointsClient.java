@@ -49,6 +49,8 @@ import net.fabricmc.api.ClientModInitializer;
 //? if >=1.21.10 && fabric {
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 //?}
+//? if fabric && <1.21.9
+//import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -294,7 +296,10 @@ public class WaypointsClient
 	private static void registerRenderCallbacks() {
 		WaypointWorldRenderer.register(waypointManager, () -> config);
 		// Render after translucent terrain so waypoint fill blends over transparent blocks without hiding them.
-		//? if >=26.1 && fabric {
+		//? if fabric && <1.21.9 {
+		/*WorldRenderEvents.LAST.register(WaypointWorldRenderer::renderLegacyFabric);
+		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, hitResult) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
+		*///?} else if >=26.1 && fabric {
 		/*WorldRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(WaypointWorldRenderer::renderAfterEntities);
 		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
 		*///?} else if >=1.21.10 && fabric {

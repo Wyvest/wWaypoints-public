@@ -6,7 +6,9 @@ plugins {
 }
 
 apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
+apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
 apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
 
 val compatibilityMinecraftRange = extra["compatibility.minecraftRange"] as String
@@ -88,7 +90,7 @@ tasks.test {
     workingDir = rootProject.projectDir
 }
 
-if (sc.current.parsed >= "1.21.5") {
+if (sc.current.version == "1.21.1" || sc.current.parsed >= "1.21.3") {
     apply(from = rootProject.file("gradle/neoforge-unit-tests.gradle.kts"))
     if (sc.current.parsed < "1.21.9") {
         apply(from = rootProject.file("gradle/neoforge-legacy-unit-tests.gradle.kts"))
@@ -102,6 +104,7 @@ tasks.processResources {
         exclude("assets/wwaypoints/shaders/core/rendertype_item_entity_translucent_cull_nofog.fsh")
     }
     val props = mapOf(
+        "mod_icon_key" to "logoFile",
         "version" to project.property("mod.version"),
         "minecraft_version" to compatibilityMinecraftRange,
         "java_version" to requiredJava.majorVersion,

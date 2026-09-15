@@ -6,7 +6,9 @@ plugins {
 }
 
 apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
+apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
 apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
 
 val compatibilityMinecraftRange = extra["compatibility.minecraftRange"] as String
@@ -89,6 +91,7 @@ apply(from = rootProject.file("gradle/neoforge-unit-tests.gradle.kts"))
 tasks.processResources {
     exclude("fabric.mod.json", "quilt.mod.json", "META-INF/mods.toml")
     val props = mapOf(
+        "mod_icon_key" to if (sc.current.parsed >= "26.2") "iconFile" else "logoFile",
         "version" to project.property("mod.version"),
         "minecraft_version" to compatibilityMinecraftRange,
         "java_version" to requiredJava.majorVersion,

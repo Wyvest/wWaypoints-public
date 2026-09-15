@@ -218,6 +218,38 @@ deps.forge = "47.4.23"
 loom.platform = "forge"
 deps.forge = "52.1.16"
 
+[forge."1.21.3"]
+loom.platform = "forge"
+deps.forge = "53.1.12"
+
+[forge."1.21.4"]
+loom.platform = "forge"
+deps.forge = "54.1.18"
+
+[forge."1.21.5"]
+loom.platform = "forge"
+deps.forge = "55.1.13"
+
+[forge."1.21.6"]
+loom.platform = "forge"
+deps.forge = "56.0.9"
+
+[forge."1.21.7"]
+loom.platform = "forge"
+deps.forge = "57.0.3"
+
+[forge."1.21.8"]
+loom.platform = "forge"
+deps.forge = "58.1.22"
+
+[forge."1.21.9"]
+loom.platform = "forge"
+deps.forge = "59.0.5"
+
+[forge."1.21.10"]
+loom.platform = "forge"
+deps.forge = "60.1.15"
+
 [forge."1.21.11"]
 loom.platform = "forge"
 deps.forge = "61.2.1"
@@ -229,3 +261,57 @@ deps.forge = "64.1.2"
 [forge."26.2"]
 loom.platform = "forge"
 deps.forge = "65.1.2"
+
+[fabric."26.1"]
+mod.mc_compat = "26.1"
+deps.fabric_loader = "0.19.3"
+deps.fabric_api = "0.155.2+26.1.2"
+deps.modmenu = "18.0.0"
+
+[neoforge."26.1"]
+loom.platform = "neoforge"
+mod.mc_compat = "26.1"
+deps.neoforge = "26.1.0.19-beta"
+
+[forge."26.1"]
+loom.platform = "forge"
+deps.forge = "62.0.9"
+
+[fabric."26.1.1"]
+mod.mc_compat = "26.1.1"
+deps.fabric_loader = "0.19.3"
+deps.fabric_api = "0.155.2+26.1.2"
+deps.modmenu = "18.0.0"
+
+[neoforge."26.1.1"]
+loom.platform = "neoforge"
+mod.mc_compat = "26.1.1"
+deps.neoforge = "26.1.1.15-beta"
+
+[forge."26.1.1"]
+loom.platform = "forge"
+deps.forge = "63.0.2"
+
+[forge."1.20"]
+loom.platform = "forge"
+deps.forge = "46.0.14"
+
+[forge."1.20.2"]
+loom.platform = "forge"
+deps.forge = "48.1.0"
+
+[forge."1.20.3"]
+loom.platform = "forge"
+deps.forge = "49.0.2"
+
+[forge."1.20.4"]
+loom.platform = "forge"
+deps.forge = "49.2.8"
+
+[forge."1.20.6"]
+loom.platform = "forge"
+deps.forge = "50.2.10"
+
+[forge."1.21"]
+loom.platform = "forge"
+deps.forge = "51.0.33"

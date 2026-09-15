@@ -5,8 +5,8 @@ import org.gradle.api.tasks.Sync
 import org.gradle.api.tasks.testing.Test
 import org.gradle.process.CommandLineArgumentProvider
 
-// NeoForge 1.21.5+ needs an active loading mod list when bootstrapping blocks and
-// feature flags. Match its headless JUnit bootstrap to the target's userdev loader.
+// NeoForge 1.21.1 and 1.21.3+ need an active loading mod list when bootstrapping
+// blocks and feature flags. Match the headless bootstrap to the userdev loader.
 // Loom flattens loader libraries, so their published junit-fml constraint is lost.
 val fmlLoaderVersion = providers.provider {
     val userdev = configurations.getByName("forgeUserdev").singleFile

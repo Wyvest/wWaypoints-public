@@ -6,7 +6,10 @@ plugins {
 }
 
 apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
+apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
+apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
+apply(from = rootProject.file("gradle/forge-bootstrap.gradle.kts"))
 
 version = "${property("mod.version")}+mc${sc.current.version}"
 group = property("mod.group") as String
@@ -18,6 +21,12 @@ val clientSourceSet = sourceSets.create("client")
 sourceSets.main {
     java.source(clientSourceSet.java)
     resources.source(clientSourceSet.resources)
+    if (sc.current.version == "1.20.3") {
+        // Early Forge 49 discovers the mod's classes from its metadata directory.
+        val mergedOutput = layout.buildDirectory.dir("sourceSets/main")
+        output.setResourcesDir(mergedOutput)
+        java.destinationDirectory.set(mergedOutput)
+    }
 }
 
 repositories {
@@ -25,8 +34,15 @@ repositories {
     maven("https://maven.fabricmc.net/")
 }
 
+// Fabric and Architectury Loom expose the same API class name on the shared
+// buildscript classpath. Resolve Architectury's Forge-only API on the actual extension.
+val forgeLoomExtension = extensions.getByName("loom")
+val forgePlatformExtension = forgeLoomExtension.javaClass.getMethod("getForge").invoke(forgeLoomExtension)
+forgePlatformExtension.javaClass.getMethod("mixinConfigs", Array<String>::class.java)
+    .invoke(forgePlatformExtension, arrayOf("wwaypoints.client.mixins.json") as Any)
+
 loom {
-    if (sc.current.parsed < "1.21.11") {
+    if (sc.current.parsed < "1.21.5") {
         accessWidenerPath = rootProject.file("src/main/resources/wwaypoints.accesswidener")
     }
     runConfigs.all {

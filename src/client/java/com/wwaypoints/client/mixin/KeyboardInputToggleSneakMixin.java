@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.KeyboardInput;
 //? if >=1.21.2 {
 import net.minecraft.world.entity.player.Input;
-import net.minecraft.world.phys.Vec2;
 //?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,11 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(KeyboardInput.class)
 public abstract class KeyboardInputToggleSneakMixin {
-	@org.spongepowered.asm.mixin.Shadow
-	private static float calculateImpulse(boolean positive, boolean negative) {
-		throw new UnsupportedOperationException();
-	}
-
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void wwaypoints$applyToggleSneakAfterVanillaInputTick(CallbackInfo ci) {
 		if (!WaypointsClient.isToggleSneakEnabled()) {
@@ -50,10 +44,7 @@ public abstract class KeyboardInputToggleSneakMixin {
 			keyPresses.sprint()
 		);
 		accessor.wwaypoints$setKeyPresses(updated);
-		accessor.wwaypoints$setMoveVector(new Vec2(
-			calculateImpulse(updated.left(), updated.right()),
-			calculateImpulse(updated.forward(), updated.backward())
-		).normalized());
+		// Vanilla already calculated movement from the unchanged directional keys.
 		//?} else {
 		/*((net.minecraft.client.player.Input) (Object) this).shiftKeyDown = true;
 		*///?}

@@ -1,4 +1,4 @@
-//? if forge && >=1.21.11 {
+//? if forge && >=1.21.6 {
 /*package com.wwaypoints.forge;
 
 import com.wwaypoints.WaypointsClient;
@@ -7,8 +7,10 @@ import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.BlockHitResult;
+//? if >=1.21.8
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.event.ClientChatEvent;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
@@ -29,10 +31,14 @@ final class WaypointsForgeClientEvents {
 	private WaypointsForgeClientEvents() {
 	}
 
-	public static synchronized void register() {
+	public static synchronized void register(FMLJavaModLoadingContext context) {
 		if (registered) return;
 		registered = true;
+		//? if <1.21.9 {
+		/^RegisterKeyMappingsEvent.getBus(context.getModBusGroup()).addListener(WaypointsForgeClientEvents::registerKeyBindings);
+		^///?} else {
 		RegisterKeyMappingsEvent.BUS.addListener(WaypointsForgeClientEvents::registerKeyBindings);
+		//?}
 		TickEvent.ClientTickEvent.Post.BUS.addListener(WaypointsForgeClientEvents::clientTick);
 		ClientPlayerNetworkEvent.LoggingIn.BUS.addListener(WaypointsForgeClientEvents::playerJoined);
 		ClientPlayerNetworkEvent.LoggingOut.BUS.addListener(WaypointsForgeClientEvents::playerQuit);
@@ -41,8 +47,13 @@ final class WaypointsForgeClientEvents {
 		RegisterClientCommandsEvent.BUS.addListener(WaypointsForgeClientEvents::registerCommands);
 		ClientChatEvent.BUS.addListener(WaypointsForgeClientEvents::outgoingChat);
 		ClientChatReceivedEvent.BUS.addListener(WaypointsForgeClientEvents::incomingChat);
-		//? if <26.1
+		//? if >=1.21.8 && <26.1 {
+		//? if <1.21.9 {
+		/^AddGuiOverlayLayersEvent.getBus(context.getModBusGroup()).addListener(WaypointsForgeClientEvents::addHudLayer);
+		^///?} else {
 		AddGuiOverlayLayersEvent.BUS.addListener(WaypointsForgeClientEvents::addHudLayer);
+		//?}
+		//?}
 		registerPolicyReceiver();
 	}
 
@@ -103,7 +114,7 @@ final class WaypointsForgeClientEvents {
 			.build();
 	}
 
-	//? if <26.1 {
+	//? if >=1.21.8 && <26.1 {
 	/^private static void addHudLayer(AddGuiOverlayLayersEvent event) {
 		event.getLayeredDraw().add(
 			Identifier.fromNamespaceAndPath("wwaypoints", "waypoint_overlay"),

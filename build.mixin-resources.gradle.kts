@@ -3,6 +3,12 @@ import org.gradle.language.jvm.tasks.ProcessResources
 val generatedMixinMinecraftVersion = project.name.substringBeforeLast('-')
 val generatedMixinLoader = project.name.substringAfterLast('-')
 val generatedMixinCompatibilityLevel = when {
+	// Forge 50's supplied Mixin knows Java 17 language features, while its ASM
+	// can still read this Minecraft target's Java 21 classfiles.
+	generatedMixinLoader == "forge" && generatedMixinMinecraftVersion == "1.20.6" -> "JAVA_17"
+	// Forge's supplied Mixin accepts Java 21 language features; its ASM still
+	// reads Java 25 classfiles. The compatibility level is not the JVM target.
+	generatedMixinLoader == "forge" && compareVersion(generatedMixinMinecraftVersion, "26.1") >= 0 -> "JAVA_21"
 	compareVersion(generatedMixinMinecraftVersion, "26.1") >= 0 -> "JAVA_25"
 	generatedMixinMinecraftVersion.startsWith("1.20")
 		&& compareVersion(generatedMixinMinecraftVersion, "1.20.5") < 0 -> "JAVA_17"
@@ -39,7 +45,9 @@ tasks.named<ProcessResources>("processResources") {
 			"BlockItemInvoker",
 			"ClientPacketListenerSignGuiMixin",
 			"EditBoxAccessor",
+			"FontSetAccessor",
 			"GameRendererAccessor",
+			"GuiHiddenPotionEffectsMixin",
 			"KeyMappingCompareToMixin",
 			"KeyboardInputToggleSneakMixin",
 			"LocalPlayerToggleSneakMixin",
@@ -50,9 +58,10 @@ tasks.named<ProcessResources>("processResources") {
 		if (compareVersion(generatedMixinMinecraftVersion, "1.20.5") >= 0) {
 			mixins += listOf(
 				"FontManagerAccessor",
-				"FontSetAccessor",
 				"MinecraftFontManagerAccessor"
 			)
+		} else {
+			mixins += "LegacyFontAccessor"
 		}
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.10") >= 0) {
 			mixins += "ToggleKeyMappingMixin"
@@ -61,23 +70,49 @@ tasks.named<ProcessResources>("processResources") {
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.2") >= 0) {
 			mixins += "ClientInputAccessor"
 		}
+		if (compareVersion(generatedMixinMinecraftVersion, "1.21.6") < 0) {
+			mixins += "LegacyItemRenderTargetMixin"
+		}
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.4") < 0) {
-			mixins += "GuiGraphicsScissorMixin"
+			val needsSyntheticFreeScissor = (generatedMixinLoader == "neoforge"
+				&& compareVersion(generatedMixinMinecraftVersion, "1.20.2") >= 0
+				&& compareVersion(generatedMixinMinecraftVersion, "1.20.4") < 0)
+				|| (generatedMixinLoader == "forge"
+					&& compareVersion(generatedMixinMinecraftVersion, "1.21") < 0)
+			mixins += if (needsSyntheticFreeScissor) {
+				"GuiGraphicsScissorRedirectMixin"
+			} else {
+				"GuiGraphicsScissorMixin"
+			}
 		}
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.6") >= 0) {
 			mixins += "GameRendererPostCompositeFillMixin"
+			mixins += "GuiItemAlphaCaptureMixin"
 		}
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.6") >= 0
 			&& compareVersion(generatedMixinMinecraftVersion, "26") < 0) {
 			mixins += listOf(
 				"GuiGraphicsAccessor",
-				"GuiHiddenPotionEffectsMixin",
 				"GuiRendererItemAtlasSizeMixin",
 				"GuiRendererItemAlphaMixin"
 			)
 		}
 		if (compareVersion(generatedMixinMinecraftVersion, "26.1") >= 0) {
 			mixins += "GuiWaypointOverlayMixin"
+			mixins += "GuiRendererItemAlphaMixin"
+			mixins += "GuiRendererItemAtlasSizeMixin"
+		}
+		if (generatedMixinLoader == "forge" && generatedMixinMinecraftVersion in listOf("1.21.6", "1.21.7")) {
+			mixins += listOf("ForgeLevelRendererFrameGraphMixin", "ForgeGuiWaypointOverlayMixin")
+		}
+		if (generatedMixinLoader == "forge" && generatedMixinMinecraftVersion in listOf("1.21.3", "1.21.5")) {
+			mixins += "ForgeLevelRendererWorldMixin"
+		}
+		if (generatedMixinLoader == "forge" && generatedMixinMinecraftVersion == "1.21") {
+			mixins += "ForgeGuiOverlayMixin"
+		}
+		if (generatedMixinLoader == "forge" && compareVersion(generatedMixinMinecraftVersion, "26.2") >= 0) {
+			mixins += "ForgeLevelRendererSubmitMixin"
 		}
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.5") < 0) {
 			mixins += "LegacyRenderStateShardAccessor"
@@ -101,6 +136,7 @@ tasks.named<ProcessResources>("processResources") {
 		val entries = mixins.distinct().joinToString(",\n") { "    \"$it\"" }
 		val generated = """{
   "required": true,
+  "minVersion": "0.8",
   "package": "com.wwaypoints.client.mixin",
   "compatibilityLevel": "$generatedMixinCompatibilityLevel",
   "client": [

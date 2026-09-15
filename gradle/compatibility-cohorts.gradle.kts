@@ -10,7 +10,7 @@ data class MinecraftCompatibilityCohort(
 
     fun loaderRange(loader: String): String {
         if (members.size == 1) return members.single()
-        return if (loader == "neoforge") {
+        return if (loader == "neoforge" || loader == "forge") {
             "${members.first()},${members.last()}"
         } else {
             ">=${members.first()} <=${members.last()}"
@@ -29,7 +29,7 @@ val compatibilityCohorts = listOf(
     MinecraftCompatibilityCohort("1.21.6-8", "1.21.6", listOf("1.21.6", "1.21.7", "1.21.8")),
     MinecraftCompatibilityCohort("1.21.9-10", "1.21.9", listOf("1.21.9", "1.21.10")),
     MinecraftCompatibilityCohort("1.21.11", "1.21.11", listOf("1.21.11")),
-    MinecraftCompatibilityCohort("26.1.2", "26.1.2", listOf("26.1.2")),
+    MinecraftCompatibilityCohort("26.1-26.1.2", "26.1", listOf("26.1", "26.1.1", "26.1.2")),
     MinecraftCompatibilityCohort("26.2", "26.2", listOf("26.2"))
 )
 

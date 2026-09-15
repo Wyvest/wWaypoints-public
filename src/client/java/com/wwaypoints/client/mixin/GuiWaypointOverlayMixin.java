@@ -24,7 +24,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class GuiWaypointOverlayMixin {
 	@Inject(
 		method = "extractRenderState",
+		// Forge delegates to ForgeLayeredDraw and returns before the vanilla tail.
+		//? if forge {
+		/^at = @At("RETURN")
+		^///?} else {
 		at = @At("TAIL")
+		//?}
 	)
 	private void wwaypoints$extractWaypointOverlay(GuiGraphicsExtractor extractor, DeltaTracker tickDelta, CallbackInfo ci) {
 		GuiGraphics graphics = new GuiGraphics(extractor);

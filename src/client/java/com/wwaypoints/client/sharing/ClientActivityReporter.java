@@ -1,6 +1,8 @@
 package com.wwaypoints.client.sharing;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.SharedConstants;
+import com.wwaypoints.client.compat.LoaderPlatform;
 import java.util.concurrent.CompletableFuture;
 
 /** Best-effort activity only; never initiates auth, sharing, UI or presence mutations. */
@@ -29,7 +31,12 @@ final class ClientActivityReporter {
 		var ticket = cadence.poll(identity, token, System.nanoTime());
 		if (ticket == null) return;
 		try {
-			pending = SharingHttpTransport.reportActivity(token, ClientReleaseVersion.current());
+			// Use the running game, not the oldest version in this artifact's compatibility cohort.
+			//? if >=1.21.6
+			String minecraftVersion = SharedConstants.getCurrentVersion().name();
+			//? if <1.21.6
+			//String minecraftVersion = SharedConstants.getCurrentVersion().getName();
+			pending = SharingHttpTransport.reportActivity(token, ClientReleaseVersion.current(), minecraftVersion, LoaderPlatform.loaderName());
 			pending.whenComplete((status, error) -> cadence.complete(ticket, error == null ? status : 0, System.nanoTime()));
 		} catch (RuntimeException ignored) {
 			cadence.complete(ticket, 0, System.nanoTime());

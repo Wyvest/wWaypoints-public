@@ -207,9 +207,13 @@ invalidate old completions; another account has its own cooldown, while reconnec
 the same account cannot bypass its existing server deadline.
 
 `ClientActivityReporter` observes an already verified `SharingAuthService` session
-and its matching local account from the regular sharing tick. It sends an empty
-authenticated POST to `/api/v1/client/activity` without initiating authentication
-or changing presence. `ClientActivityCadence` uses monotonic, process-local account
+and its matching local account from the regular sharing tick. It sends an
+authenticated JSON POST to `/api/v1/client/activity` with the actual runtime
+`minecraft_version` and `loader` (Fabric, Quilt, NeoForge, or Forge), without
+initiating authentication or changing presence. The game version comes from
+`SharedConstants`, not the artifact's compatibility-cohort floor; `LoaderPlatform`
+distinguishes Quilt from Fabric at runtime. Launcher identity is not collected.
+`ClientActivityCadence` uses monotonic, process-local account
 cooldowns: first eligible tick, then hourly after success; transient failures retry
 after 1/5/15/60 minutes, other client errors wait an hour, and 401/403 suppress the
 rejected token. Account changes and disconnects cancel pending requests; reconnects

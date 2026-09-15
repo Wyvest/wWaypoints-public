@@ -18,6 +18,16 @@ public final class LoaderPlatform {
 	private LoaderPlatform() {
 	}
 
+	/** Runtime loader identity; the combined Fabric artifact also runs under Quilt. */
+	public static String loaderName() {
+		//? if fabric
+		return FabricLoader.getInstance().isModLoaded("quilt_loader") ? "quilt" : "fabric";
+		//? if neoforge
+		//return "neoforge";
+		//? if forge
+		//return "forge";
+	}
+
 	public static Path gameFolder() {
 		//? if fabric
 		return FabricLoader.getInstance().getGameDir();

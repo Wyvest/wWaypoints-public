@@ -38,17 +38,22 @@ final class SharingHttpTransport {
 
 	static HttpClient httpClient() { return CLIENT; }
 
-	static HttpRequest activityRequest(String token, String version) {
+	static HttpRequest activityRequest(String token, String version, String minecraftVersion, String loader) {
 		if (token == null || token.isBlank() || ClientReleaseVersion.validated(version).isEmpty())
 			throw new IllegalArgumentException("Verified session and packaged release are required");
+		if (ClientReleaseVersion.validated(minecraftVersion).isEmpty()
+			|| !("fabric".equals(loader) || "quilt".equals(loader) || "neoforge".equals(loader) || "forge".equals(loader)))
+			throw new IllegalArgumentException("Known runtime Minecraft version and loader are required");
+		String json = "{\"minecraft_version\":\"" + minecraftVersion + "\",\"loader\":\"" + loader + "\"}";
 		return HttpRequest.newBuilder(URI.create("https://backend.wsmoothie.com/api/v1/client/activity"))
 			.timeout(Duration.ofSeconds(12)).header("Authorization", "Bearer " + token)
 			.header("X-WSmoothie-Client", "wWaypoints").header("X-WWaypoints-Version", version)
-			.POST(HttpRequest.BodyPublishers.noBody()).build();
+			.header("Content-Type", "application/json")
+			.POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8)).build();
 	}
 
-	static CompletableFuture<Integer> reportActivity(String token, String version) {
-		var exchange = CLIENT.sendAsync(activityRequest(token, version), HttpResponse.BodyHandlers.discarding());
+	static CompletableFuture<Integer> reportActivity(String token, String version, String minecraftVersion, String loader) {
+		var exchange = CLIENT.sendAsync(activityRequest(token, version, minecraftVersion, loader), HttpResponse.BodyHandlers.discarding());
 		var result = exchange.thenApply(HttpResponse::statusCode);
 		result.whenComplete((ignored, error) -> { if (result.isCancelled()) exchange.cancel(true); });
 		return result;

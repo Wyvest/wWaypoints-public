@@ -801,6 +801,8 @@ are disjoint. Release notes live in `docs/releases/0.8.0.md` and `0.8.0-beta.md`
 
 Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains `fabric.mod.json` only: Quilt Loader consumes that Fabric metadata and executes the same Fabric initializers. Do not re-add `quilt.mod.json` without native Quilt initializer adapters; doing so makes Quilt select the wrong entrypoint contract. NeoForge and Forge remain separate artifacts because their Minecraft classes and native loader entrypoints are remapped differently.
 
+Modrinth version uploads must explicitly select both `fabric` and `quilt` for every shared jar; Fabric-only automatic detection does not describe its Quilt compatibility. The release-specific `docs/releases/*-upload-metadata.md` guides list exact Minecraft versions, loaders, dependencies, release channels, and verified file hashes. Website loader labels are upload settings, separate from the runtime descriptor.
+
 Quilt development runs keep dependency jars intact with `splitModDependencies=false`, while main/client source sets remain separate. Quilt cannot discover metadata inside Loom's grouped split dependency jars. `build.fabric.gradle.kts` mirrors the generated Fabric development launch properties to Quilt's `loader.*` keys so it discovers the named development outputs and matching game jars.
 
 From 26.3, Fabric/Quilt compile classpaths use the shared Mixin 0.17.2 annotation ABI;

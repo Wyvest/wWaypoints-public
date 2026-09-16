@@ -414,6 +414,13 @@ Party state follows Hoplite chat, one-shot `/pl [page]` verification, and
 party menus the player opens deliberately. Automatic integration never opens an
 inventory screen or suppresses an ordinary Minecraft container.
 
+`HopliteNetwork` recognizes the main domain and valid Hoplite subdomains on the default
+Minecraft port as one Party network, including the alternative-1 through alternative-5
+addresses. Network comparisons do not rewrite stored server/world keys, ordinary folder
+scope, presence cache identities, or connection-instance guards. Other domains and custom
+ports retain exact identity. Backend Party authorization and network discovery apply the
+same equivalence to existing raw keys, so existing parties require no migration.
+
 `PartySyncService` permits one active roster per account. Every confirmed Hoplite member
 gets an immediate local Party Folder shell, including first startup and parties whose leader
 does not run wWaypoints. Free-only shells do not periodically poll or allocate backend Party
@@ -712,6 +719,8 @@ Labels are not world geometry; they render later through the HUD callback. This 
 
 Minecraft 26.3 moves GPU APIs to RenderPearl; Stonecutter adapts both Java imports and mixin descriptors. SDL input is normalized at the screen boundary by `SdlInputCompat`, while native key names remain the persisted keybinding identity. `GLFW26` maps shared key constants and polling onto SDL; `NumericKeyInput` handles the non-contiguous SDL digit rows. `NativeFileDialogCompat` retains worker-based chooser flows and dispatches SDL dialogs on the client thread on 26.3, with TinyFD on older targets.
 
+On 26.2+ Fabric/Quilt, waypoint geometry must enter `LevelRenderEvents.COLLECT_SUBMITS`, before feature preparation drains the submission queue. `AFTER_TRANSLUCENT_FEATURES` is already in frame execution: submissions there wait until the next frame, pairing old camera-relative vertices with the new view and depth buffer. Vanilla's translucent custom-geometry phase handles the eventual draw order; earlier targets retain their existing callbacks.
+
 ## Screens and UI structure
 
 The large root screens are orchestrators:
@@ -799,9 +808,9 @@ Target overrides in `stonecutter.properties.toml` control both metadata and
 filenames. The two GitHub releases share one source commit; their artifact sets
 are disjoint. Release notes live in `docs/releases/0.8.0.md` and `0.8.0-beta.md`.
 
-Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains `fabric.mod.json` only: Quilt Loader consumes that Fabric metadata and executes the same Fabric initializers. Do not re-add `quilt.mod.json` without native Quilt initializer adapters; doing so makes Quilt select the wrong entrypoint contract. NeoForge and Forge remain separate artifacts because their Minecraft classes and native loader entrypoints are remapped differently.
+Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains both `fabric.mod.json` and native `quilt.mod.json`. `gradle/shared-loader-metadata.gradle.kts` generates Quilt metadata from the expanded Fabric descriptor, preserving the Fabric `main`/`client` initializer interfaces that Quilt Loader also invokes. Never substitute QSL `init`/`client_init` keys for those classes. The generator adapts dependency ranges, custom ModMenu fields, license representation, and legacy access wideners; `jar` and `remapJar` validate descriptor parity and referenced resources, including when tests are skipped. `SharedLoaderMetadataTest` also parses the descriptor using the pinned native Quilt loader on Quilt targets. CI covers both 26.3 Quilt and 1.20.5 Quilt (a multi-version range plus access widener). NeoForge and Forge remain separate artifacts because their Minecraft classes and native loader entrypoints are remapped differently.
 
-Modrinth version uploads must explicitly select both `fabric` and `quilt` for every shared jar; Fabric-only automatic detection does not describe its Quilt compatibility. The release-specific `docs/releases/*-upload-metadata.md` guides list exact Minecraft versions, loaders, dependencies, release channels, and verified file hashes. Website loader labels are upload settings, separate from the runtime descriptor.
+Modrinth version uploads must explicitly select both `fabric` and `quilt` for every shared jar; both descriptors are packaged, but verify the website loader selection explicitly. The release-specific `docs/releases/*-upload-metadata.md` guides list exact Minecraft versions, loaders, dependencies, release channels, and verified file hashes. Website loader labels are upload settings, separate from the runtime descriptor.
 
 Quilt development runs keep dependency jars intact with `splitModDependencies=false`, while main/client source sets remain separate. Quilt cannot discover metadata inside Loom's grouped split dependency jars. `build.fabric.gradle.kts` mirrors the generated Fabric development launch properties to Quilt's `loader.*` keys so it discovers the named development outputs and matching game jars.
 
@@ -957,7 +966,10 @@ missing Hoplite members are invited after the leadership repair.
 
 `HopliteChatListScan` uses Hoplite's plain-chat `/pl [page]` and
 `/fl [page]` responses. It suppresses only correlated list headers, entries, and
-page footers. Party reconciliation reads every required page and rejects a truncated final
+page footers. `ChatListenerCoordsMixin` routes server system messages through
+`ChatCompat`: before 26.1 the native boolean means overlay (process false), while
+26.1+ uses it for server origin (process true) and routes overlays separately.
+Local client messages must not become native party evidence. Party reconciliation reads every required page and rejects a truncated final
 page; timeouts retry at 1.5, 5, and 15 seconds before yielding. Friend discovery stops once
 the header's online count has been collected, treating any activity other than explicit
 Offline as online. Party roster parsing retains Hoplite's Online/Offline marker for

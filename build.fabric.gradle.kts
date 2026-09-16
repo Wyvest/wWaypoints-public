@@ -12,6 +12,7 @@ apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
 apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
 apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
+apply(from = rootProject.file("gradle/shared-loader-metadata.gradle.kts"))
 
 val compatibilityMinecraftRange = extra["compatibility.minecraftRange"] as String
 val compatibilityArchiveVersion = extra["compatibility.archiveVersion"] as String
@@ -187,9 +188,7 @@ tasks.test {
 
 tasks.processResources {
     exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
-    // Quilt Loader natively consumes Fabric metadata. Shipping quilt.mod.json
-    // alongside it makes Quilt select Quilt entrypoints instead, while these
-    // shared sources intentionally implement Fabric's initializer interfaces.
+    // Generated from the expanded Fabric descriptor by shared-loader-metadata.gradle.kts.
     exclude("quilt.mod.json")
     val props = mapOf(
         "version" to project.property("mod.version"),

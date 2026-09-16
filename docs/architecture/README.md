@@ -2,7 +2,7 @@
 
 This is the compact, durable orientation document for contributors working in this repository. It describes the checked-in code, not a product wish list. Read `CONTRIBUTING.md` first for branch and verification rules, then read only the sections here relevant to the task. Update this file when a change makes it inaccurate.
 
-Last code review: 2026-08-31. Checkout: multi-version Fabric/Quilt, NeoForge, and Forge, mod `0.8.0`, Java 17/21/25 by Minecraft target.
+Last code review: 2026-08-31. Checkout: multi-version Fabric/Quilt, NeoForge, and Forge, mod `0.8.1`, Java 17/21/25 by Minecraft target.
 
 ## What the mod owns
 
@@ -802,11 +802,11 @@ The hidden-potion HUD setting uses `renderEffects` on legacy GUI renderers and `
 
 ## Build and verification
 
-Release 0.8.0 uses stable versions for Fabric/Quilt 1.21.11 and 26.x; earlier
-Fabric/Quilt targets and every Forge/NeoForge target declare `0.8.0-beta`.
+Release 0.8.1 uses stable versions for Fabric/Quilt 1.21.11 and 26.x; earlier
+Fabric/Quilt targets and every Forge/NeoForge target declare `0.8.1-beta`.
 Target overrides in `stonecutter.properties.toml` control both metadata and
 filenames. The two GitHub releases share one source commit; their artifact sets
-are disjoint. Release notes live in `docs/releases/0.8.0.md` and `0.8.0-beta.md`.
+are disjoint. Release notes live in `docs/releases/0.8.1.md` and `0.8.1-beta.md`.
 
 Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains both `fabric.mod.json` and native `quilt.mod.json`. `gradle/shared-loader-metadata.gradle.kts` generates Quilt metadata from the expanded Fabric descriptor, preserving the Fabric `main`/`client` initializer interfaces that Quilt Loader also invokes. Never substitute QSL `init`/`client_init` keys for those classes. The generator adapts dependency ranges, custom ModMenu fields, license representation, and legacy access wideners; `jar` and `remapJar` validate descriptor parity and referenced resources, including when tests are skipped. `SharedLoaderMetadataTest` also parses the descriptor using the pinned native Quilt loader on Quilt targets. CI covers both 26.3 Quilt and 1.20.5 Quilt (a multi-version range plus access widener). NeoForge and Forge remain separate artifacts because their Minecraft classes and native loader entrypoints are remapped differently.
 

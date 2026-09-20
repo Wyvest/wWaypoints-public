@@ -47,7 +47,7 @@ public final class WaypointKeybindHandler {
 	}
 
 	private void handleOpenSettings(Minecraft client) {
-		while (context.keybindings().openWaypointSettings().consumeClick()) {
+		while (KeybindModifierGuard.consumeClick(context.keybindings().openWaypointSettings())) {
 			if (client.player == null || client.level == null) {
 				showJoinWorldFirst(client);
 				continue;
@@ -62,7 +62,7 @@ public final class WaypointKeybindHandler {
 	}
 
 	private void handleToggleSneak(Minecraft client) {
-		while (context.keybindings().toggleSneak().consumeClick()) {
+		while (KeybindModifierGuard.consumeClick(context.keybindings().toggleSneak())) {
 			if (ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)) {
 				ToggleSneakService.toggle(client);
 			}
@@ -71,7 +71,7 @@ public final class WaypointKeybindHandler {
 	}
 
 	private void handleHideWaypoints(Minecraft client) {
-		while (context.keybindings().hideWaypoints().consumeClick()) {
+		while (KeybindModifierGuard.consumeClick(context.keybindings().hideWaypoints())) {
 			ModConfig config = context.config();
 			hideCycleIndex = HideWaypointCycle.nextIndex(config, hideCycleIndex);
 			if (client.gui == null) {
@@ -99,7 +99,7 @@ public final class WaypointKeybindHandler {
 	}
 
 	private void handleSignPopupToggle(Minecraft client) {
-		while (context.keybindings().signGuiPopupToggle().consumeClick()) {
+		while (KeybindModifierGuard.consumeClick(context.keybindings().signGuiPopupToggle())) {
 			if (!ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS)) continue;
 			ModConfig config = context.config();
 			if (config == null) {
@@ -114,7 +114,7 @@ public final class WaypointKeybindHandler {
 	}
 
 	private void handleClearUnlocked(Minecraft client) {
-		while (context.keybindings().clearUnlocked().consumeClick()) {
+		while (KeybindModifierGuard.consumeClick(context.keybindings().clearUnlocked())) {
 			if (client.player == null || client.level == null) {
 				showJoinWorldFirst(client);
 				continue;

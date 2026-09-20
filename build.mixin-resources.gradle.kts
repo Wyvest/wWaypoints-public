@@ -48,6 +48,7 @@ tasks.named<ProcessResources>("processResources") {
 			"FontSetAccessor",
 			"GameRendererAccessor",
 			"GuiHiddenPotionEffectsMixin",
+			"KeyMappingClickModifierMixin",
 			"KeyMappingCompareToMixin",
 			"KeyboardInputToggleSneakMixin",
 			"LocalPlayerToggleSneakMixin",
@@ -93,14 +94,12 @@ tasks.named<ProcessResources>("processResources") {
 			&& compareVersion(generatedMixinMinecraftVersion, "26") < 0) {
 			mixins += listOf(
 				"GuiGraphicsAccessor",
-				"GuiRendererItemAtlasSizeMixin",
 				"GuiRendererItemAlphaMixin"
 			)
 		}
 		if (compareVersion(generatedMixinMinecraftVersion, "26.1") >= 0) {
 			mixins += "GuiWaypointOverlayMixin"
 			mixins += "GuiRendererItemAlphaMixin"
-			mixins += "GuiRendererItemAtlasSizeMixin"
 		}
 		if (generatedMixinLoader == "forge" && generatedMixinMinecraftVersion in listOf("1.21.6", "1.21.7")) {
 			mixins += listOf("ForgeLevelRendererFrameGraphMixin", "ForgeGuiWaypointOverlayMixin")

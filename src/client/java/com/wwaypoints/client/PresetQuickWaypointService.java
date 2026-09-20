@@ -47,7 +47,7 @@ public final class PresetQuickWaypointService {
 		controllers.keySet().removeIf(id -> !activePresetIds.contains(id));
 
 		KeyMapping legacyCreate = keybindings.createWaypoint();
-		while (legacyCreate != null && legacyCreate.consumeClick()) {
+		while (legacyCreate != null && KeybindModifierGuard.consumeClick(legacyCreate)) {
 			// The legacy mapping is no longer registered; clear any surviving in-memory clicks.
 		}
 	}

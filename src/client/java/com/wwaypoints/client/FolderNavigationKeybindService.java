@@ -144,6 +144,10 @@ public final class FolderNavigationKeybindService {
 		if (!isKeyboardBindable(key)) {
 			return false;
 		}
+		if (KeybindModifierGuard.blockingModifierDown(key)) {
+			// Folder keys are raw polls, so they need the same chord guard as the KeyMapping binds.
+			return false;
+		}
 		try {
 			return InputConstants.isKeyDown(client.getWindow(), key.getValue());
 		} catch (Throwable ignored) {

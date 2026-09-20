@@ -80,7 +80,8 @@ public final class QuickWaypointController {
 			return;
 		}
 		boolean clicked = drainClicks(createWaypointKey);
-		boolean keyDown = createWaypointKey.isDown() || isBoundKeyPhysicallyDown(createWaypointKey, client);
+		boolean keyDown = !KeybindModifierGuard.blockingModifierDown(createWaypointKey)
+			&& (createWaypointKey.isDown() || isBoundKeyPhysicallyDown(createWaypointKey, client));
 		if (keyDown) {
 			if (!down) {
 				beginPress(client);
@@ -97,11 +98,7 @@ public final class QuickWaypointController {
 	}
 
 	private static boolean drainClicks(KeyMapping keyMapping) {
-		boolean clicked = false;
-		while (keyMapping.consumeClick()) {
-			clicked = true;
-		}
-		return clicked;
+		return KeybindModifierGuard.drainClicks(keyMapping);
 	}
 
 	private static boolean isBoundKeyPhysicallyDown(KeyMapping keyMapping, Minecraft client) {

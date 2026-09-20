@@ -22,11 +22,22 @@ plugins {
 
 stonecutter {
     create(rootProject) {
-        val ciTarget = providers.environmentVariable("STONECUTTER_CI_TARGET").orNull
+        // Narrowing the matrix is the single biggest build-time lever: every node applies a
+        // loader plugin, so configuring all 90 costs tens of minutes. A comma, semicolon, or
+        // space separated list is accepted, from either the CI environment variable or
+        // "-Pwwaypoints.targets=", so a local build can name exactly the nodes it needs.
+        val requestedTargets = (providers.gradleProperty("wwaypoints.targets").orNull
+            ?: providers.environmentVariable("STONECUTTER_CI_TARGET").orNull)
+            ?.split(',', ';', ' ')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+            ?.takeIf { it.isNotEmpty() }
 
+        // The active and version-control nodes must exist for Stonecutter itself.
         fun include(project: String): Boolean =
-            ciTarget == null ||
-                project == ciTarget ||
+            requestedTargets == null ||
+                project in requestedTargets ||
                 project == "1.20.6-fabric" ||
                 project == "1.21.11-fabric"
 

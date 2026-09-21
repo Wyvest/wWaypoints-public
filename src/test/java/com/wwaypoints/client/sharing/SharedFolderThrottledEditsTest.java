@@ -64,7 +64,8 @@ class SharedFolderThrottledEditsTest {
 		var conflict = new SharingApiClient.SharingApiException(409, "revision_conflict");
 		assertFalse(edits.failed("folder", conflict));
 		assertNull(edits.rebase("folder", 1, snapshot("local"), snapshot("remote")));
-		assertTrue(edits.failed("folder", new SharingApiClient.SharingApiException(503, "unavailable", 2_000)));
+		assertFalse(edits.failed("folder", new SharingApiClient.SharingApiException(503, "unavailable", 2_000)),
+			"An ambiguous failure must continue to authoritative refresh instead of directly retrying the write");
 		assertFalse(edits.failed("folder", conflict));
 		assertNotNull(item(edits.rebase("folder", 1, snapshot("local"), snapshot("remote")), "local"));
 		edits.settled("folder");

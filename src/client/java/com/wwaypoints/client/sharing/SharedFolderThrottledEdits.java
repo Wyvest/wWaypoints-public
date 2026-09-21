@@ -21,7 +21,9 @@ final class SharedFolderThrottledEdits {
 	boolean failed(String id, Throwable error) {
 		if (error == null || !SharingRetryBackoff.isThrottled(error)) return false;
 		throttled(id);
-		return true;
+		// Preserve newer local edits even when the failed response leaves the commit ambiguous,
+		// but let the caller fetch the authoritative revision before publishing again.
+		return SharingRetryBackoff.rejectedBeforeCommit(error);
 	}
 
 	void acknowledged(String id, long revision, JsonObject snapshot) {

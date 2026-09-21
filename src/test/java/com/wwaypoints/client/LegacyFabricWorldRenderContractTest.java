@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 final class LegacyFabricWorldRenderContractTest {
-	private static final Path CLIENT = Path.of("src/client/java/com/wwaypoints/WaypointsClient.java");
+	private static final Path CLIENT = Path.of("src/client/java/com/wwaypoints/render/WaypointRenderCallbacks.java");
 	private static final Path RENDERER = Path.of("src/client/java/com/wwaypoints/client/WaypointWorldRenderer.java");
 
 	@Test

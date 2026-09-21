@@ -11,6 +11,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointPlayerSkinUtilTest {
 	@Test
+	void lanIdentityDoesNotReplaceTheVerifiedSkinProfile() {
+		UUID online = UUID.fromString("12345678-1234-4234-8234-1234567890ab");
+		UUID offline = UUID.nameUUIDFromBytes("OfflinePlayer:Player".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		assertEquals(online, WaypointPlayerSkinUtil.remoteProfileUuid(online, offline));
+		assertNull(WaypointPlayerSkinUtil.remoteProfileUuid(null, offline));
+		assertNull(WaypointPlayerSkinUtil.remoteProfileUuid(offline, offline));
+		assertEquals(online, WaypointPlayerSkinUtil.remoteProfileUuid(null, online));
+	}
+
+	//? if >=1.20.2 {
+	@Test
+	void anOfflineDefaultFaceStillNeedsRemoteResolution() {
+		UUID offline = UUID.nameUUIDFromBytes("OfflinePlayer:Player".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		assertTrue(WaypointPlayerSkinUtil.isLikelyDefaultRemoteSkin(
+			net.minecraft.client.resources.DefaultPlayerSkin.get(offline), offline, null));
+	}
+	//?}
+
+	@Test
 	void minecraftNameValidationMatchesSkinLookupRules() {
 		assertTrue(WaypointPlayerSkinUtil.isLikelyMinecraftName("Steve_123"));
 		assertTrue(WaypointPlayerSkinUtil.isLikelyMinecraftName(" abc "));

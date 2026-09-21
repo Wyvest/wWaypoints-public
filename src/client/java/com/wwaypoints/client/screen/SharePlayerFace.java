@@ -65,9 +65,10 @@ final class SharePlayerFace {
 				//?} else {
 				/*listedUuid = info.getProfile().getId();
 				*///?}
-				if (listedUuid != null) SharingPlayerIdentities.remember(safeName, listedUuid.toString());
+				if (listedUuid != null && listedUuid.version() != 3 && verifiedUuid == null)
+					SharingPlayerIdentities.remember(safeName, listedUuid.toString());
 			}
-			UUID skinUuid = verifiedUuid != null ? verifiedUuid : listedUuid;
+			UUID skinUuid = WaypointPlayerSkinUtil.remoteProfileUuid(verifiedUuid, listedUuid);
 			if (skinUuid == null) {
 				skinUuid = MinecraftProfileLookup.resolve(safeName);
 				if (skinUuid != null) {
@@ -77,7 +78,9 @@ final class SharePlayerFace {
 			//? if >=1.20.2 {
 			PlayerSkin onlineSkin = info != null ? info.getSkin() : null;
 			if (onlineSkin != null) skin = onlineSkin;
-			boolean placeholder = WaypointPlayerSkinUtil.isLikelyDefaultRemoteSkin(skin, skinUuid, minecraft);
+			// LAN players can have an offline UUID and a different default face from their verified account.
+			boolean placeholder = WaypointPlayerSkinUtil.isLikelyDefaultRemoteSkin(skin, skinUuid, minecraft)
+				|| listedUuid != null && WaypointPlayerSkinUtil.isLikelyDefaultRemoteSkin(skin, listedUuid, minecraft);
 			if (info != null && !placeholder) CACHED_SKINS.put(cacheKey, skin);
 			if ((skin == null || placeholder) && skinUuid != null) {
 				loadRemoteSkin(minecraft, skinUuid, safeName, cacheKey);

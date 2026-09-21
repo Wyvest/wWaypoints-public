@@ -4,6 +4,20 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingUploadScheduleTest {
+	@Test void ambiguousServerFailureRequiresReadBeforeAnotherUpload() {
+		for (int status : new int[]{500, 502, 503, 504}) {
+			var schedule = new SharingUploadSchedule();
+			schedule.changed(0);
+			schedule.consumed();
+			var error = new SharingApiClient.SharingApiException(status, "sharing_service_unavailable", 2_000);
+			assertTrue(SharingRetryBackoff.isThrottled(error));
+			assertTrue(schedule.failed(error, 100));
+			assertFalse(schedule.canUpload(2_100, false, true));
+		}
+		var schedule = new SharingUploadSchedule();
+		assertTrue(schedule.failed(new SharingApiClient.SharingApiException(503, "sharing_limits_unavailable", 2_000), 100));
+		assertFalse(schedule.canUpload(2_100, false, true));
+	}
 	@Test
 	void throttledWriteKeepsQueuedEditsAndDeadlineButRealConflictStillRequiresRecovery() {
 		var schedule = new SharingUploadSchedule();

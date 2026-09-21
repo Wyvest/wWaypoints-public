@@ -17,7 +17,7 @@ final class PatreonAuthStore {
 	private final Path path;
 
 	PatreonAuthStore() {
-		this(LoaderPlatform.configFolder().resolve("wwaypoints-sharing.json"));
+		this(SharingBackend.authPath(LoaderPlatform.configFolder()));
 	}
 
 	PatreonAuthStore(Path path) {

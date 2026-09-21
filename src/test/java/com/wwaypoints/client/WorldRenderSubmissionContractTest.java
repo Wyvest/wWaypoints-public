@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 final class WorldRenderSubmissionContractTest {
 	@Test
 	void submitsQueuedGeometryBeforeFramePreparation() throws IOException {
-		String source = Files.readString(Path.of("src/client/java/com/wwaypoints/WaypointsClient.java"));
+		String source = Files.readString(Path.of("src/client/java/com/wwaypoints/render/WaypointRenderCallbacks.java"));
 		int start = source.indexOf("else if >=26.2 && fabric {");
 		int end = source.indexOf("else if >=26.1 && fabric {", start);
 		assertTrue(start >= 0 && end > start, "Keep the 26.2+ submission lifecycle version-scoped");
@@ -26,7 +26,7 @@ final class WorldRenderSubmissionContractTest {
 
 	@Test
 	void keepsEarlierVersionsOnTheirExistingDrawCallback() throws IOException {
-		String source = Files.readString(Path.of("src/client/java/com/wwaypoints/WaypointsClient.java"));
+		String source = Files.readString(Path.of("src/client/java/com/wwaypoints/render/WaypointRenderCallbacks.java"));
 		int start = source.indexOf("else if >=26.1 && fabric {");
 		int end = source.indexOf("else if >=1.21.10 && fabric {", start);
 		assertTrue(start >= 0 && end > start);

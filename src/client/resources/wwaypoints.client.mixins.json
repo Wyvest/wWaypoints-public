@@ -52,6 +52,8 @@
     "MinecraftToggleSneakUseItemMixin",
     "OptionsKeyMappingsAccessor",
     "PlayerToggleSneakSecondaryUseMixin",
+    //? if >=26.2
+    "RealmsMainScreenMixin",
     //? if >=1.21.11 {
     "RenderSetupAccessor",
     "RenderSetupTextureBindingAccessor",

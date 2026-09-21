@@ -15,6 +15,42 @@ import java.util.concurrent.CompletionException;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingHttpTransportTest {
+	@Test void transientWriteFailurePausesOtherRoutesAndNeverReplaysMutation() throws Exception {
+		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		var calls = new java.util.concurrent.atomic.AtomicInteger();
+		server.createContext("/sharing/", exchange -> {
+			calls.incrementAndGet();
+			exchange.getRequestBody().readAllBytes();
+			exchange.sendResponseHeaders(502, -1);
+			exchange.close();
+		});
+		server.start();
+		try {
+			var clock = new java.util.concurrent.atomic.AtomicLong();
+			var backoff = new SharingRetryBackoff(clock::get, () -> 0, () -> 0);
+			var writer = new SharingHttpTransport(base(server), backoff);
+			var reader = new SharingHttpTransport(base(server), backoff);
+			assertThrows(CompletionException.class, () -> writer.request("a", "update", "POST", "{}").join());
+			assertEquals(2_000, reader.retryAfterMillis("a"));
+			assertThrows(CompletionException.class, () -> reader.request("a", "party", "GET", null).join());
+			assertEquals(1, calls.get());
+			clock.set(2_000);
+			assertEquals(0, reader.retryAfterMillis("a"));
+			assertEquals(1, calls.get());
+		} finally { server.stop(0); }
+	}
+
+	@Test void refusedConnectionEstablishesSharedCooldown() throws Exception {
+		URI endpoint;
+		try (var reserved = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
+			endpoint = URI.create("http://127.0.0.1:" + reserved.getLocalPort() + "/sharing/");
+		}
+		var backoff = new SharingRetryBackoff(() -> 0, () -> 0, () -> 0);
+		var transport = new SharingHttpTransport(endpoint, backoff);
+		assertThrows(CompletionException.class, () -> transport.request("a", "party", "GET", null).join());
+		assertEquals(2_000, transport.retryAfterMillis("a"));
+	}
+
 	@Test
 	void compressesLargerJsonAndKeepsSmallMessagesPlain() throws Exception {
 		String large = "{\"name\":\"Café 雪\",\"waypoints\":\"" + "unchanged-style-fields,".repeat(500) + "\"}";

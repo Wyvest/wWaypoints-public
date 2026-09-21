@@ -8,6 +8,40 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingRetryBackoffTest {
+	@Test void transientFailuresWithoutRetryAfterPauseButPermanentErrorsDoNot() {
+		for (int status : new int[]{500, 502, 503, 504}) {
+			var backoff = new SharingRetryBackoff(() -> 0, () -> 0, () -> 0);
+			var error = assertThrows(SharingApiClient.SharingApiException.class,
+				() -> backoff.response(backoff.begin("a"), status, ""));
+			assertEquals(status, error.statusCode());
+			assertEquals(2_000, SharingRetryBackoff.retryAfterMillis(error));
+			assertThrows(SharingApiClient.SharingApiException.class, () -> backoff.begin("a"));
+		}
+		var backoff = new SharingRetryBackoff(() -> 0, () -> 0, () -> 0);
+		for (int status : new int[]{400, 401, 403, 404, 409, 422, 501}) {
+			backoff.response(backoff.begin("a"), status, "");
+			assertEquals(0, backoff.remaining("a"));
+		}
+	}
+
+	@Test void networkFailuresPauseWithoutTreatingCancellationOrStaleContextsAsOutages() {
+		var backoff = new SharingRetryBackoff(() -> 0, () -> 0, () -> 0);
+		var failure = new java.io.IOException("connection closed");
+		var error = assertThrows(SharingApiClient.SharingApiException.class,
+			() -> backoff.failure(backoff.begin("a"), new CompletionException(failure)));
+		assertSame(failure, error.getCause());
+		assertEquals(2_000, backoff.remaining("a"));
+		backoff.failure(backoff.begin("b"), new CancellationException());
+		assertEquals(0, backoff.remaining("b"));
+		var stale = backoff.begin("b");
+		backoff.invalidateRequests();
+		assertThrows(CancellationException.class, () -> backoff.failure(stale, failure));
+		assertEquals(0, backoff.remaining("b"));
+		assertThrows(SharingApiClient.SharingApiException.class,
+			() -> backoff.failure(backoff.begin("c"), new java.util.concurrent.TimeoutException()));
+		assertEquals(2_000, backoff.remaining("c"));
+	}
+
 	@Test
 	void parsesSecondsAndHttpDatesWithBoundedMalformedFallback() {
 		long now = Instant.parse("2026-09-13T12:00:00Z").toEpochMilli();

@@ -45,17 +45,18 @@ final class WaypointPlayerSkinUtil {
 			/*boolean matchesFallback = fallback != null && fallback.texture() != null && skin.texture() != null
 				&& fallback.texture().equals(skin.texture());
 			*///?}
-			if (matchesFallback) {
-				if (mc != null && mc.player != null && uuid.equals(mc.player.getUUID())) {
-					return false;
-				}
-				return true;
-			}
+			if (matchesFallback) return true;
 		} catch (Throwable ignored) {
 		}
 		return false;
 	}
 	//?}
+
+	/** Offline/LAN UUIDs identify a server player, not a downloadable Mojang profile. */
+	static UUID remoteProfileUuid(UUID verified, UUID listed) {
+		if (verified != null && verified.version() != 3) return verified;
+		return listed != null && listed.version() != 3 ? listed : null;
+	}
 
 	static boolean isLikelyMinecraftName(String raw) {
 		if (raw == null || raw.isBlank()) {

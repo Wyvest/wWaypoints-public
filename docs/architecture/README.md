@@ -36,6 +36,8 @@ Each end-client tick dispatches focused services: quick/preset creation, menu/se
 
 On join, `WorldContextResolver` distinguishes singleplayer saves, normal servers, and Realms; `WaypointStorage` becomes scoped to that location and loads the current dimension. On disconnect/stop, pending data is saved and the single-threaded `WaypointSaveQueue` is flushed. Server-transfer detection can switch the active server waypoint set without a full client restart.
 
+For Realms, `RealmsMainScreenMixin` captures the selected name and owner on 26.2+; `RealmConnectionContext` keeps that identity stable when the Realm connection address changes. `WorldContextResolver` uses Minecraft's `ServerData.isRealm()` on supported versions. A join copies a current address-based server save into an empty Realm location without removing the source, and transfer detection leaves Realm storage pinned for the session.
+
 ## Domain model and ownership
 
 `Waypoint` is the persisted item model. Every item has a stable string ID, position, name, HSV/RGB color, icon ID, `Type`, display mode, label mode, hidden/locked state, optional per-item render overrides, label preset/composition snapshots, and special-feature metadata. Render-only text/position caches are transient.
@@ -144,7 +146,7 @@ requests per world and scope. The first presence acknowledgement warms world
 discovery; pickers can show verified rows up to 30 seconds old while revalidating,
 with a three-second fresh cache. Account, world and visibility changes clear that
 preview. `SharingPresenceSchedule` publishes roster changes without waiting for
-the next heartbeat (250 ms minimum spacing, one request in flight), and retries
+the next heartbeat (two-second roster spacing, immediate location changes, one request in flight), and retries
 failed publication after one second. Idle presence heartbeats renew every 30
 seconds and bypass discovery's acknowledgement reuse;
 otherwise the 32-second reuse window suppresses alternate heartbeats and stalls
@@ -198,13 +200,22 @@ Only a server-validated 304 reuses cached data. Large responses remain supported
 without entering the small cache. No sharing rules are implemented in transport.
 
 `SharingRetryBackoff` shares account-scoped REST backpressure across API instances.
-HTTP 429 and 503 with `Retry-After` fail explicitly before body decoding; delta-seconds
+HTTP 429 and transient 500/502/503/504 responses fail before body decoding; transport
+I/O failures and timeouts also pause subsequent work. Retry-After delta-seconds
 and HTTP dates establish a monotonic cooldown, with a 2–60 second exponential floor
 and at most one second of jitter (pathological server delays are capped at one day).
 No request is queued or replayed by transport. Cooldowns pause presence, reads and
 uploads without consuming pending edits or refresh hints. Account/world changes
 invalidate old completions; another account has its own cooldown, while reconnecting
 the same account cannot bypass its existing server deadline.
+Only a 429 admission rejection skips post-failure write reconciliation. Transient
+server/transport failures may follow a committed mutation; pending edits remain
+protected for rebase and require an authoritative read before another upload.
+`SharingBackend` selects a launch-only backend origin in Fabric development runs;
+installed clients retain production. HTTPS staging and HTTP loopback are supported,
+with origin-separated bearer files. The LAN debugger's `-IsolatedProfiles` mode
+copies full established A/B options and reuses their DevAuth directories while
+keeping staging waypoint/shared IDs in separate game directories.
 
 `ClientActivityReporter` observes an already verified `SharingAuthService` session
 and its matching local account from the regular sharing tick. It sends an
@@ -609,10 +620,10 @@ folder editors and party manager, excluding already-sponsored and other-network 
 These offers add no persisted state or new entitlement rules.
 
 `SharePlayerFace` retains skins already observed online so roster faces remain stable
-when a member disconnects from the Minecraft server. Optional lookup failures do not
-skip drawing the cached/default face. `RemoteSkinRequests` releases failed loads and
-spaces completed attempts by one minute, including empty results, to prevent per-frame
-network retries. The first lookup/render failure is logged once per session.
+when a member disconnects from the Minecraft server. Optional skin-provider failures
+retain cached/default drawing, and `RemoteSkinRequests` retries failed or empty loads
+after one minute. LAN default skins are checked against the listed offline UUID as
+well as the verified account UUID; offline UUIDs never replace an online skin identity.
 Shared-folder list rows show
 the current user's access in the row's right-side marker slot: the supplied crown texture for
 owners, the existing pencil for Editors, and the existing eye for Viewers. All three use
@@ -1060,3 +1071,5 @@ without capability metadata fail closed. `PartyWarpAction` shares the existing
 list/map footer and Party management. Warp uses no new polling loop or config version.
 
 Forge 1.20.2–1.20.4 policy packets use the native optional event channel and clientbound context. Forge 1.21 requires a no-argument entrypoint and a narrow HUD mixin because its native event is absent. `gradle/forge-bootstrap.gradle.kts` fixes only development resolution: Forge 1.20.3 substitutes the first published bootstrap-dev 2.1.0 for unavailable 2.0.0, and Forge 1.21 retains Minecraft jopt-simple 5.0.4 for its module name. Forge 1.20.3 development classes/resources share one output directory for native mod discovery. Forge 1.20.6 retains Java 21 bytecode with the older Mixin language level supported by its loader; synthetic-free scissor redirection covers the Forge 1.20.x line.
+
+World-render callback registration lives in `WaypointRenderCallbacks`; `WaypointsClient` delegates startup registration without changing the version-specific rendering phases.

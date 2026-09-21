@@ -18,6 +18,8 @@ import com.wwaypoints.client.ClientCommandRegistrar;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaylandCursorRecoveryService;
 import com.wwaypoints.client.WorldContextResolver;
+import com.wwaypoints.client.WaypointWorldLocationMigration;
+import com.wwaypoints.client.RealmConnectionContext;
 import com.wwaypoints.client.HideWaypointCycle;
 import com.wwaypoints.client.KeyInputService;
 import com.wwaypoints.client.ToggleSneakService;
@@ -47,11 +49,6 @@ import com.wwaypoints.client.util.KeyMappingUtils;
 import com.wwaypoints.client.label.preset.LabelPresetStore;
 //? if fabric
 import net.fabricmc.api.ClientModInitializer;
-//? if >=1.21.10 && fabric {
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-//?}
-//? if fabric && <1.21.9
-//import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -279,7 +276,7 @@ public class WaypointsClient
 
 		loadStartupState();
 		registerClientCommandManager();
-		registerRenderCallbacks();
+		com.wwaypoints.render.WaypointRenderCallbacks.register(waypointManager, () -> config);
 		registerKeybinds();
 		registerChatHandlers();
 	}
@@ -293,24 +290,6 @@ public class WaypointsClient
 	}
 
 	public static void registerNativeCommands(com.mojang.brigadier.CommandDispatcher<?> dispatcher) { ClientCommandRegistrar.registerCommands(dispatcher, WaypointsClient::openWaypointMenuCreateFromChatCoords, hopliteWaypointRuntime::createAutoPickTestWaypoint); }
-
-	private static void registerRenderCallbacks() {
-		WaypointWorldRenderer.register(waypointManager, () -> config);
-		// 26.2+ prepares submitted geometry before drawing; late submissions slip into the next frame.
-		//? if fabric && <1.21.9 {
-		/*WorldRenderEvents.LAST.register(WaypointWorldRenderer::renderLegacyFabric);
-		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, hitResult) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
-		*///?} else if >=26.2 && fabric {
-		/*WorldRenderEvents.COLLECT_SUBMITS.register(WaypointWorldRenderer::renderAfterEntities);
-		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
-		*///?} else if >=26.1 && fabric {
-		/*WorldRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(WaypointWorldRenderer::renderAfterEntities);
-		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
-		*///?} else if >=1.21.10 && fabric {
-		WorldRenderEvents.END_MAIN.register(WaypointWorldRenderer::renderEndMainTransparentImmediate);
-		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
-		//?}
-	}
 
 	private static void registerKeybinds() {
 		keybindings.register(KeyMappingUtils.vanillaSneakOrder());
@@ -437,7 +416,12 @@ public class WaypointsClient
 		currentWorldId = resolvedWorldId;
 		currentDimensionId = resolveDimensionId(client);
 		activeDimensionId = currentDimensionId;
-		WaypointStorage.setActiveLocation(WorldContextResolver.worldLocation(client, resolvedWorldId));
+		WaypointStorage.WorldLocation resolvedLocation = WorldContextResolver.worldLocation(client, resolvedWorldId);
+		WaypointStorage.setActiveLocation(resolvedLocation);
+		if (resolvedLocation.kind() == ModPaths.WorldKind.REALM) {
+			WaypointWorldLocationMigration.copyIfTargetEmpty(
+				WorldContextResolver.legacyRealmAddressLocation(client), resolvedLocation);
+		}
 		LabelPresetStore.ensureLoaded();
 		menuDimensionOverrideActive = false;
 		clearProjectedRenderWaypoints();
@@ -469,6 +453,7 @@ public class WaypointsClient
 		resetKeybindModifierState();
 		clearProjectedRenderWaypoints();
 		WaypointStorage.clearActiveLocation();
+		RealmConnectionContext.clear();
 		com.wwaypoints.client.LanWorldSession.clear();
 		ServerFeaturePolicy.reset();
 	}

@@ -35,6 +35,7 @@ import com.wwaypoints.client.WaypointKeybindHandler;
 import com.wwaypoints.client.DeathWaypointService;
 import com.wwaypoints.client.DeathWaypointRuntime;
 import com.wwaypoints.client.HopliteWaypointRuntime;
+import com.wwaypoints.client.KeybindModifierGuard;
 import com.wwaypoints.client.ModKeybindings;
 import com.wwaypoints.client.ServerTransferService;
 import com.wwaypoints.client.StartupStateService;
@@ -316,6 +317,9 @@ public class WaypointsClient
 	}
 
 	public static void tickClient(Minecraft client) {
+		// Runs before the policy gate: optional-mod render compatibility is independent of whether
+		// the server permits waypoint features.
+		com.wwaypoints.client.compat.GnetumCompat.tick();
 		if (!ServerFeaturePolicy.allowsMod()) {
 			enforceServerPolicy(client);
 			return;
@@ -362,7 +366,7 @@ public class WaypointsClient
 	}
 
 	private static void handleOpenWaypointMenuKey(Minecraft client) {
-		while (keybindings.openWaypointMenu().consumeClick()) {
+		while (KeybindModifierGuard.consumeClick(keybindings.openWaypointMenu())) {
 			if (!ServerFeaturePolicy.allowsMod()) continue;
 			if (client.player == null || client.level == null) {
 				showJoinWorldFirst(client);
@@ -438,6 +442,7 @@ public class WaypointsClient
 		menuDimensionOverrideActive = false;
 		clearProjectedRenderWaypoints();
 		resetDeathTracking();
+		resetKeybindModifierState();
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, currentDimensionId);
 		applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
@@ -461,6 +466,7 @@ public class WaypointsClient
 		WaypointSharingService.get().onWorldDisconnect();
 		serverTransferService.onWorldDisconnect();
 		resetDeathTracking();
+		resetKeybindModifierState();
 		clearProjectedRenderWaypoints();
 		WaypointStorage.clearActiveLocation();
 		com.wwaypoints.client.LanWorldSession.clear();
@@ -469,6 +475,10 @@ public class WaypointsClient
 
 	private static void resetDeathTracking() {
 		deathWaypointRuntime.reset();
+	}
+
+	private static void resetKeybindModifierState() {
+		KeybindModifierGuard.reset();
 	}
 
 	private static void tickDeathWaypoints(Minecraft client) {

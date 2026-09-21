@@ -141,6 +141,22 @@ public final class WaypointOverlayLabelRenderer {
 			return;
 		}
 
+		// Labels are recomputed from the camera every frame, so they must not be baked into a
+		// multi-frame HUD cache. This is a no-op unless Gnetum is installed.
+		Object hudCacheScope = com.wwaypoints.client.compat.GnetumCompat.begin();
+		try {
+			renderResolvedLabels(guiGraphics, waypointManager, cfg, frame);
+		} finally {
+			com.wwaypoints.client.compat.GnetumCompat.end(hudCacheScope);
+		}
+	}
+
+	private static void renderResolvedLabels(
+		GuiGraphics guiGraphics,
+		WaypointManager waypointManager,
+		ModConfig cfg,
+		RenderFrame frame
+	) {
 		resetGroupMinDistSq();
 		updateGroupMinDistSq(waypointManager, frame.playerX, frame.playerY, frame.playerEyeY, frame.playerZ, frame.navState);
 

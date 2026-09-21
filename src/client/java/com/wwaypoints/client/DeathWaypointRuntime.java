@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Optional;
 
 public final class DeathWaypointRuntime {
+	/** Blocks to search outward for a free cell when the exact death block is already taken. */
+	private static final int SEARCH_RADIUS = 3;
+
 	public interface Context {
 		WaypointManager activeManager();
 		ModConfig config();
@@ -25,6 +28,9 @@ public final class DeathWaypointRuntime {
 	private boolean lastDeathScreenOpen;
 	private BlockPos lastAlivePos;
 	private GlobalPos lastRecordedDeathLocation;
+	// Distinguishes "never observed a death location yet" from "observed an absent one". Only a
+	// change measured against an adopted baseline may be treated as a fresh death.
+	private boolean deathLocationBaselineAdopted;
 	private boolean pendingDeathWaypoint;
 	private long pendingDeathAtMs;
 	private BlockPos pendingDeathFallbackPos;
@@ -40,6 +46,7 @@ public final class DeathWaypointRuntime {
 		lastDeathScreenOpen = false;
 		lastAlivePos = null;
 		lastRecordedDeathLocation = null;
+		deathLocationBaselineAdopted = false;
 		pendingDeathWaypoint = false;
 		pendingDeathAtMs = 0L;
 		pendingDeathFallbackPos = null;
@@ -208,8 +215,11 @@ public final class DeathWaypointRuntime {
 		boolean deathEvent = (enabled && !lastPlayerDead && deadNow) || (enabled && !lastDeathScreenOpen && deathScreenNow);
 		long nowMs = System.currentTimeMillis();
 
-		if (enabled && deathLoc != null && lastRecordedDeathLocation == null && !deadNow && !deathScreenNow && !lastPlayerDead && !lastDeathScreenOpen) {
+		// Adopt whatever the server already knew about on join so an older death does not
+		// produce a waypoint. Only changes measured after this baseline count as a new death.
+		if (enabled && !deathLocationBaselineAdopted && !deadNow && !deathScreenNow && !lastPlayerDead && !lastDeathScreenOpen) {
 			lastRecordedDeathLocation = deathLoc;
+			deathLocationBaselineAdopted = true;
 		}
 
 		if (!enabled) {
@@ -231,10 +241,16 @@ public final class DeathWaypointRuntime {
 		boolean deathLocChanged = enabled && deathLoc != null && !deathLoc.equals(lastRecordedDeathLocation);
 		if (enabled && pendingDeathCreatedFromFallback && deathLocChanged) {
 			lastRecordedDeathLocation = deathLoc;
+			deathLocationBaselineAdopted = true;
 			pendingDeathCreatedFromFallback = false;
 			moveLatestTo(deathLoc);
-		} else if (deathLocChanged && (deadNow || deathScreenNow || pendingDeathWaypoint)) {
+		} else if (deathLocChanged) {
+			// The authoritative death location changing is proof of a death on its own. The client
+			// does not have to have observed the dying tick or the death screen: with an immediate
+			// respawn, or a respawn taken between two client ticks, it never sees either, and a
+			// grave data pack makes that the normal way to die.
 			lastRecordedDeathLocation = deathLoc;
+			deathLocationBaselineAdopted = true;
 			pendingDeathWaypoint = false;
 			pendingDeathAtMs = 0L;
 			pendingDeathFallbackPos = null;
@@ -248,8 +264,10 @@ public final class DeathWaypointRuntime {
 			pendingDeathAtMs = 0L;
 			pendingDeathFallbackPos = null;
 			pendingDeathFallbackDimensionId = null;
-			pendingDeathCreatedFromFallback = true;
-			createAt(pos, dim);
+			// Only claim a fallback marker exists if one was actually created, otherwise the later
+			// exact-position update would try to move a waypoint that was never placed and the
+			// death would be dropped entirely.
+			pendingDeathCreatedFromFallback = createAt(pos, dim);
 		}
 
 		lastPlayerDead = deadNow;
@@ -268,6 +286,9 @@ public final class DeathWaypointRuntime {
 			WaypointManager manager = context.activeManager();
 			Waypoint latest = findLatestDeath(manager);
 			if (latest == null) {
+				// The fallback marker was never placed, so create the real one here instead of
+				// silently dropping a death we already know the exact location of.
+				createAt(targetPos, dimId);
 				return;
 			}
 			if (!targetPos.equals(latest.getPosition()) && manager.isOccupied(targetPos)) {
@@ -285,6 +306,7 @@ public final class DeathWaypointRuntime {
 		manager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		Waypoint latest = findLatestDeath(manager);
 		if (latest == null) {
+			createAt(targetPos, dimId);
 			return;
 		}
 		if (!targetPos.equals(latest.getPosition()) && manager.isOccupied(targetPos)) {
@@ -296,10 +318,10 @@ public final class DeathWaypointRuntime {
 		saveLoadedDimension(currentWorldId, dimId, manager, loaded);
 	}
 
-	private void createAt(BlockPos pos, String dimensionIdRaw) {
+	private boolean createAt(BlockPos pos, String dimensionIdRaw) {
 		String currentWorldId = context.currentWorldId();
 		if (pos == null || currentWorldId == null) {
-			return;
+			return false;
 		}
 		String dimId = dimensionIdRaw != null ? context.canonicalizeDimensionId(dimensionIdRaw) : context.activeDimensionId();
 
@@ -307,7 +329,7 @@ public final class DeathWaypointRuntime {
 			WaypointManager manager = context.activeManager();
 			Waypoint target = resolveDeathTarget(manager, pos);
 			if (target == null) {
-				return;
+				return false;
 			}
 
 			DeathWaypointService.renameExistingToOld(manager, context.config());
@@ -315,7 +337,7 @@ public final class DeathWaypointRuntime {
 			DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(context.config()));
 			context.syncDeathsFolder(manager, true);
 			context.saveWaypoints();
-			return;
+			return true;
 		}
 
 		WaypointStorage.LoadResult loaded = WaypointStorage.loadByDimensionId(currentWorldId, dimId);
@@ -323,7 +345,7 @@ public final class DeathWaypointRuntime {
 		manager.replaceAll(loaded.waypoints(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
 		Waypoint target = resolveDeathTarget(manager, pos);
 		if (target == null) {
-			return;
+			return false;
 		}
 
 		DeathWaypointService.renameExistingToOld(manager, context.config());
@@ -331,18 +353,72 @@ public final class DeathWaypointRuntime {
 		DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(context.config()));
 		context.syncDeathsFolder(manager, true);
 		saveLoadedDimension(currentWorldId, dimId, manager, loaded);
+		return true;
 	}
 
 	private Waypoint resolveDeathTarget(WaypointManager manager, BlockPos pos) {
 		Waypoint existing = manager.getWaypointAt(pos);
-		if (existing == null) {
-			if (manager.isOccupied(pos)) {
-				return null;
+		if (existing != null) {
+			if (existing.getType() == Waypoint.Type.NORMAL && DeathWaypointService.isDeathWaypointLike(existing)) {
+				return existing;
 			}
-			return manager.createWaypoint(pos, DeathWaypointService.displayName(context.config(), "Latest", 1), DeathWaypointService.COLOR, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
+			// An unrelated waypoint already owns this block. Losing the death outright is worse
+			// than marking the nearest free block, so fall through to the free-cell search.
+		} else if (!manager.isOccupied(pos)) {
+			return createDeathWaypointAt(manager, pos);
 		}
-		if (existing.getType() == Waypoint.Type.NORMAL && DeathWaypointService.isDeathWaypointLike(existing)) {
-			return existing;
+		BlockPos free = nearestFreeCell(manager, pos);
+		return free != null ? createDeathWaypointAt(manager, free) : null;
+	}
+
+	private Waypoint createDeathWaypointAt(WaypointManager manager, BlockPos pos) {
+		return manager.createWaypoint(
+			pos,
+			DeathWaypointService.displayName(context.config(), "Latest", 1),
+			DeathWaypointService.COLOR,
+			"minecraft:grass_block",
+			false,
+			Waypoint.Type.NORMAL
+		);
+	}
+
+	/**
+	 * Finds the closest unoccupied block around a death position. Dying on top of an existing
+	 * waypoint, a clump member, or a previous death marker is common around bases and farms, and
+	 * the exact block matters far less than recording that the death happened at all.
+	 */
+	static BlockPos nearestFreeCell(WaypointManager manager, BlockPos pos) {
+		if (manager == null || pos == null) {
+			return null;
+		}
+		if (manager.getWaypointAt(pos) == null && !manager.isOccupied(pos)) {
+			return pos;
+		}
+		for (int radius = 1; radius <= SEARCH_RADIUS; radius++) {
+			BlockPos best = null;
+			double bestDistanceSq = Double.MAX_VALUE;
+			for (int dx = -radius; dx <= radius; dx++) {
+				for (int dy = -radius; dy <= radius; dy++) {
+					for (int dz = -radius; dz <= radius; dz++) {
+						// Only the newly reachable shell; inner shells were checked already.
+						if (Math.abs(dx) != radius && Math.abs(dy) != radius && Math.abs(dz) != radius) {
+							continue;
+						}
+						BlockPos candidate = pos.offset(dx, dy, dz);
+						if (manager.getWaypointAt(candidate) != null || manager.isOccupied(candidate)) {
+							continue;
+						}
+						double distanceSq = (double) dx * dx + (double) dy * dy + (double) dz * dz;
+						if (distanceSq < bestDistanceSq) {
+							bestDistanceSq = distanceSq;
+							best = candidate;
+						}
+					}
+				}
+			}
+			if (best != null) {
+				return best;
+			}
 		}
 		return null;
 	}

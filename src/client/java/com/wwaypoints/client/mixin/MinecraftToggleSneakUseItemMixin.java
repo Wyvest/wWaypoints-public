@@ -85,7 +85,9 @@ public class MinecraftToggleSneakUseItemMixin {
 			return originalCall.get();
 		}
 		if (gameMode == null || player == null || hit == null) {
-			return InteractionResult.PASS;
+			// Still delegate: this operation is a wrapper chain, and other mods' interaction
+			// handling lives inside it. Returning a synthesized result here would cancel them.
+			return originalCall.get();
 		}
 
 		if (wwaypoints$shouldWaterlogSlabWithBucket(player, hand)) {
@@ -96,13 +98,12 @@ public class MinecraftToggleSneakUseItemMixin {
 			return originalCall.get();
 		}
 
+		// Commit to the placement prediction and make exactly one call. Other mods wrap this same
+		// operation -- Tweakeroo's flexible block placement and hand restock both run inside it --
+		// so invoking it twice would drive their placement pipeline twice for a single click. The
+		// prediction uses the same getPlacementState/canPlace pair vanilla itself uses.
 		if (wwaypoints$itemWouldSucceedHere(player, hand, hit)) {
-			InteractionResult attempt = originalCall.get();
-			if (attempt != null && attempt.consumesAction()) {
-				return attempt;
-			}
-			// If we predicted "success" but vanilla did nothing (e.g., placement blocked by collision/too-close),
-			// fall through to the block interaction reroute.
+			return originalCall.get();
 		}
 
 		InteractionResult rerouted = wwaypoints$useItemOnAsIfNotSneaking(player, originalCall);

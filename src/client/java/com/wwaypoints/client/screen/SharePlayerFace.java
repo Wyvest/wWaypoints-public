@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Uses the same player skin lookup for sharing selection and party membership. */
 final class SharePlayerFace {
+	private static final java.util.concurrent.atomic.AtomicBoolean FAILURE_REPORTED = new java.util.concurrent.atomic.AtomicBoolean();
 	//? if >=1.20.2 {
 	private static final Map<String, PlayerSkin> CACHED_SKINS = new ConcurrentHashMap<>();
 	private static final Set<UUID> REMOTE_SKIN_LOADS = ConcurrentHashMap.newKeySet();
@@ -85,7 +86,12 @@ final class SharePlayerFace {
 			if (skin == null) skin = minecraft.getSkinManager().getInsecureSkinLocation(new com.mojang.authlib.GameProfile(fallbackUuid, username));
 			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
 			*///?}
-		} catch (Throwable ignored) {
+		} catch (Throwable failure) {
+			// A custom client may replace the skin pipeline. Keep the first failure
+			// actionable without writing a stack trace for every member every frame.
+			if (FAILURE_REPORTED.compareAndSet(false, true)) {
+				com.wwaypoints.WaypointsMod.LOGGER.warn("Unable to render sharing player skin", failure);
+			}
 			graphics.fill(x, y, x + size, y + size, 0xFF344556);
 		}
 	}

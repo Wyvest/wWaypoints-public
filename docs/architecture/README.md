@@ -605,7 +605,11 @@ folder editors and party manager, excluding already-sponsored and other-network 
 These offers add no persisted state or new entitlement rules.
 
 `SharePlayerFace` retains skins already observed online so roster faces remain stable
-when a member disconnects from the Minecraft server. Shared-folder list rows show
+when a member disconnects from the Minecraft server. Optional skin-provider failures
+retain cached/default drawing, and `RemoteSkinRequests` retries failed or empty loads
+after one minute. LAN default skins are checked against the listed offline UUID as
+well as the verified account UUID; offline UUIDs never replace an online skin identity.
+Shared-folder list rows show
 the current user's access in the row's right-side marker slot: the supplied crown texture for
 owners, the existing pencil for Editors, and the existing eye for Viewers. All three use
 the folder color and render at their native integer texture size to preserve pixel edges.

@@ -775,7 +775,7 @@ public final class PartySyncService {
 						refreshes.afterSuccessfulUpload();
 						publishQueued(client, token, context, System.currentTimeMillis());
 					}
-					if (SharingRetryBackoff.isThrottled(error)) {
+					if (SharingRetryBackoff.rejectedBeforeCommit(error)) {
 						uploads.failed(error, System.currentTimeMillis());
 						refreshes.afterThrottledUpload();
 					} else if (error != null) {

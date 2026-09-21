@@ -2,7 +2,6 @@ package com.wwaypoints.client.sharing;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
@@ -11,7 +10,7 @@ import java.util.concurrent.CompletionException;
 /** Each popup captures its authenticated account; account changes invalidate outstanding work. */
 public final class SharingReceivePolicyService {
 	private final SharingHttpTransport transport = new SharingHttpTransport(
-		URI.create("https://backend.wsmoothie.com/api/v1/sharing/"));
+		SharingBackend.endpoint("/api/v1/sharing/"));
 	private final Gson gson = new Gson();
 	private final String token = SharingAuthService.get().sessionToken();
 

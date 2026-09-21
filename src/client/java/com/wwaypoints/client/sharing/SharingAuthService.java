@@ -16,12 +16,12 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class SharingAuthService {
-	private static final URI MINECRAFT_CHALLENGE_URI = URI.create("https://backend.wsmoothie.com/api/v1/auth/minecraft/challenge");
-	private static final URI MINECRAFT_COMPLETE_URI = URI.create("https://backend.wsmoothie.com/api/v1/auth/minecraft/complete");
+	private static final URI MINECRAFT_CHALLENGE_URI = SharingBackend.endpoint("/api/v1/auth/minecraft/challenge");
+	private static final URI MINECRAFT_COMPLETE_URI = SharingBackend.endpoint("/api/v1/auth/minecraft/complete");
 	private static final URI MINECRAFT_JOIN_URI = URI.create("https://sessionserver.mojang.com/session/minecraft/join");
-	private static final URI PATREON_LAUNCH_URI = URI.create("https://backend.wsmoothie.com/api/v1/oauth/patreon/launch");
-	private static final URI STATUS_URI = URI.create("https://backend.wsmoothie.com/api/v1/auth/session");
-	private static final URI UNLINK_URI = URI.create("https://backend.wsmoothie.com/unlink");
+	private static final URI PATREON_LAUNCH_URI = SharingBackend.endpoint("/api/v1/oauth/patreon/launch");
+	private static final URI STATUS_URI = SharingBackend.endpoint("/api/v1/auth/session");
+	private static final URI UNLINK_URI = SharingBackend.endpoint("/unlink");
 	private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(12);
 	private static final long POLL_SECONDS = 2L;
 	private static final class InstanceHolder {
@@ -278,8 +278,7 @@ public final class SharingAuthService {
 		}
 		try {
 			URI loginUri = URI.create(string(gson.fromJson(response.body(), JsonObject.class), "login_url"));
-			if (!"https".equalsIgnoreCase(loginUri.getScheme())
-				|| !"backend.wsmoothie.com".equalsIgnoreCase(loginUri.getHost())) {
+			if (!SharingBackend.allowsLogin(loginUri)) {
 				throw new IllegalArgumentException("invalid launch URL");
 			}
 			snapshot = accountSnapshot(Status.WAITING, "Finish connecting Patreon in your browser.");

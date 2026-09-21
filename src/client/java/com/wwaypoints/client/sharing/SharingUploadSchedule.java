@@ -26,7 +26,7 @@ final class SharingUploadSchedule {
 
 	/** Throttling rejects the write before commit, so keep edits without requesting a conflict read. */
 	boolean failed(Throwable error, long now) {
-		if (!SharingRetryBackoff.isThrottled(error)) return error != null;
+		if (!SharingRetryBackoff.rejectedBeforeCommit(error)) return error != null;
 		changed(now);
 		due = Math.max(due, now + SharingRetryBackoff.retryAfterMillis(error));
 		return false;

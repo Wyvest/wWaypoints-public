@@ -144,7 +144,7 @@ requests per world and scope. The first presence acknowledgement warms world
 discovery; pickers can show verified rows up to 30 seconds old while revalidating,
 with a three-second fresh cache. Account, world and visibility changes clear that
 preview. `SharingPresenceSchedule` publishes roster changes without waiting for
-the next heartbeat (250 ms minimum spacing, one request in flight), and retries
+the next heartbeat (two-second roster spacing, immediate location changes, one request in flight), and retries
 failed publication after one second. Idle presence heartbeats renew every 30
 seconds and bypass discovery's acknowledgement reuse;
 otherwise the 32-second reuse window suppresses alternate heartbeats and stalls
@@ -198,13 +198,22 @@ Only a server-validated 304 reuses cached data. Large responses remain supported
 without entering the small cache. No sharing rules are implemented in transport.
 
 `SharingRetryBackoff` shares account-scoped REST backpressure across API instances.
-HTTP 429 and 503 with `Retry-After` fail explicitly before body decoding; delta-seconds
+HTTP 429 and transient 500/502/503/504 responses fail before body decoding; transport
+I/O failures and timeouts also pause subsequent work. Retry-After delta-seconds
 and HTTP dates establish a monotonic cooldown, with a 2–60 second exponential floor
 and at most one second of jitter (pathological server delays are capped at one day).
 No request is queued or replayed by transport. Cooldowns pause presence, reads and
 uploads without consuming pending edits or refresh hints. Account/world changes
 invalidate old completions; another account has its own cooldown, while reconnecting
 the same account cannot bypass its existing server deadline.
+Only a 429 admission rejection skips post-failure write reconciliation. Transient
+server/transport failures may follow a committed mutation; pending edits remain
+protected for rebase and require an authoritative read before another upload.
+`SharingBackend` selects a launch-only backend origin in Fabric development runs;
+installed clients retain production. HTTPS staging and HTTP loopback are supported,
+with origin-separated bearer files. The LAN debugger's `-IsolatedProfiles` mode
+copies full established A/B options and reuses their DevAuth directories while
+keeping staging waypoint/shared IDs in separate game directories.
 
 `ClientActivityReporter` observes an already verified `SharingAuthService` session
 and its matching local account from the regular sharing tick. It sends an

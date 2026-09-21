@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 final class SharingApiClient {
-	private static final URI API = URI.create("https://backend.wsmoothie.com/api/v1/sharing/");
-	static final URI EVENTS = URI.create("wss://backend.wsmoothie.com/api/v1/sharing/events");
+	private static final URI API = SharingBackend.endpoint("/api/v1/sharing/");
+	static final URI EVENTS = SharingBackend.events();
 	private final SharingHttpTransport transport;
 	private static final Gson gson = new Gson();
 

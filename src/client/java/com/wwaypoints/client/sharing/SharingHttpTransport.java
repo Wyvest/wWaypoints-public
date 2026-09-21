@@ -45,7 +45,7 @@ final class SharingHttpTransport {
 			|| !("fabric".equals(loader) || "quilt".equals(loader) || "neoforge".equals(loader) || "forge".equals(loader)))
 			throw new IllegalArgumentException("Known runtime Minecraft version and loader are required");
 		String json = "{\"minecraft_version\":\"" + minecraftVersion + "\",\"loader\":\"" + loader + "\"}";
-		return HttpRequest.newBuilder(URI.create("https://backend.wsmoothie.com/api/v1/client/activity"))
+		return HttpRequest.newBuilder(SharingBackend.endpoint("/api/v1/client/activity"))
 			.timeout(Duration.ofSeconds(12)).header("Authorization", "Bearer " + token)
 			.header("X-WSmoothie-Client", "wWaypoints").header("X-WWaypoints-Version", version)
 			.header("Content-Type", "application/json")
@@ -118,7 +118,11 @@ final class SharingHttpTransport {
 				if (error != null) {
 					try { response.body().close(); } catch (IOException ignoredClose) { }
 				}
-			}));
+			})).exceptionally(error -> {
+				backoff.failure(ticket, error);
+				if (error instanceof CompletionException completion) throw completion;
+				throw new CompletionException(error);
+			});
 	}
 
 	private synchronized void remember(String path, String etag, String body, long requestGeneration) {

@@ -51,20 +51,34 @@ final class SharingRetryBackoff {
 	synchronized void response(Ticket ticket, int status, String retryAfter) {
 		validate(ticket);
 		Pause previous = pauses.get(ticket.key());
-		if (status == 429 || status == 503 && retryAfter != null && !retryAfter.isBlank()) {
+		if (status == 429 || transientStatus(status)) {
 			long now = clock.getAsLong();
 			int failures = previous == null || now - previous.until() > 60_000 ? 1 : Math.min(6, previous.failures() + 1);
 			long fallback = Math.min(60_000L, 2_000L << (failures - 1));
 			long delay = Math.max(fallback, parseRetryAfter(retryAfter, wallClock.getAsLong()));
 			delay += (long) (Math.max(0, Math.min(1, jitter.getAsDouble())) * Math.min(1_000, delay / 5));
 			long until = Math.max(previous == null ? now : previous.until(), now + delay);
-			String code = status == 429 ? "sharing_rate_limited" : "sharing_limits_unavailable";
+			String code = status == 429 ? "sharing_rate_limited"
+				: status == 503 && retryAfter != null && !retryAfter.isBlank() ? "sharing_limits_unavailable" : "sharing_service_unavailable";
 			pauses.put(ticket.key(), new Pause(until, failures, status, code));
 			while (pauses.size() > 16) pauses.remove(pauses.keySet().iterator().next());
 			throw new SharingApiClient.SharingApiException(status, code, until - now);
 		}
 		// A success already in flight before a 429 cannot erase that newer cooldown.
 		if (status >= 200 && status < 400 && previous != null && ticket.startedAt() >= previous.until()) pauses.remove(ticket.key());
+	}
+
+	/** Transport failure is ambiguous for writes: pause subsequent work, never replay the request. */
+	synchronized void failure(Ticket ticket, Throwable error) {
+		Throwable cause = cause(error);
+		if (cause instanceof java.io.IOException || cause instanceof java.util.concurrent.TimeoutException) {
+			try { response(ticket, 503, ""); }
+			catch (SharingApiClient.SharingApiException paused) { paused.initCause(cause); throw paused; }
+		}
+	}
+
+	private static boolean transientStatus(int status) {
+		return status == 500 || status == 502 || status == 503 || status == 504;
 	}
 
 	static long parseRetryAfter(String value, long now) {
@@ -81,12 +95,19 @@ final class SharingRetryBackoff {
 	static boolean isThrottled(Throwable error) {
 		Throwable cause = cause(error);
 		return cause instanceof SharingApiClient.SharingApiException api
-			&& (api.statusCode() == 429 || api.statusCode() == 503 && api.retryAfterMillis() > 0);
+			&& (api.statusCode() == 429 || transientStatus(api.statusCode()) && api.retryAfterMillis() > 0);
 	}
 
 	static long retryAfterMillis(Throwable error) {
 		Throwable cause = cause(error);
 		return isThrottled(cause) ? Math.max(1_000, ((SharingApiClient.SharingApiException) cause).retryAfterMillis()) : 0;
+	}
+
+	/** Only admission rejection proves an attempted mutation did not commit. */
+	static boolean rejectedBeforeCommit(Throwable error) {
+		Throwable cause = cause(error);
+		// A proxy can emit 503 + Retry-After after forwarding the write; that header is not commit proof.
+		return cause instanceof SharingApiClient.SharingApiException api && api.statusCode() == 429;
 	}
 
 	private static Throwable cause(Throwable error) {

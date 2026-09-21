@@ -25,10 +25,11 @@ final class OneTimeSendJournal {
 			if (stored == null || stored.length > 256) throw new IllegalArgumentException("Invalid send journal");
 			for (Stored value : stored) {
 				if (value.key == null || value.account == null || value.context == null || !value.context.valid()
-					|| value.username == null || value.body == null || value.maximumCost < 0) throw new IllegalArgumentException("Invalid send entry");
+					|| value.username == null || value.body == null || value.maximumCost < 0
+					|| value.attemptCount < 0) throw new IllegalArgumentException("Invalid send entry");
 				OneTimeSendAttempt attempt = new OneTimeSendAttempt(value.requestId, value.account, value.context, value.username, value.body);
 				attempt.authorize(new SharingApiClient.CreditQuote(value.maximumCost, 0, false));
-				attempt.attempted = true;
+				attempt.restoreAttempts(value.attemptCount);
 				if (attempts.put(value.key, attempt) != null) throw new IllegalArgumentException("Duplicate send entry");
 			}
 		} catch (Exception error) {
@@ -43,13 +44,14 @@ final class OneTimeSendJournal {
 
 	boolean save(Map<String, OneTimeSendAttempt> attempts) {
 		if (!readable) return false;
-		List<Stored> stored = attempts.entrySet().stream().filter(entry -> entry.getValue().attempted).map(entry -> {
+		List<Stored> stored = attempts.entrySet().stream().filter(entry -> entry.getValue().attempted()).map(entry -> {
 			OneTimeSendAttempt value = entry.getValue();
-			return new Stored(entry.getKey(), value.requestId, value.account, value.context, value.username, value.body, value.maximumCost());
+			return new Stored(entry.getKey(), value.requestId, value.account, value.context, value.username, value.body,
+				value.maximumCost(), value.attemptCount());
 		}).toList();
 		return AtomicJsonFile.write(path, GSON, stored);
 	}
 
 	private record Stored(String key, String requestId, String account, SharingWorldContext context,
-		String username, JsonObject body, int maximumCost) { }
+		String username, JsonObject body, int maximumCost, int attemptCount) { }
 }

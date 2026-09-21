@@ -19,7 +19,7 @@ class SharingSendBackpressureTest {
 		for (int status : List.of(429, 503)) {
 			var journal = new OneTimeSendJournal(temporary.resolve(status + ".json"));
 			var attempt = attempt("First");
-			attempt.attempted = true;
+			attempt.recordAttempt();
 			var attempts = new LinkedHashMap<>(java.util.Map.of("first", attempt));
 			assertTrue(journal.save(attempts));
 			var reply = CompletableFuture.failedFuture(throttle(status));
@@ -30,7 +30,7 @@ class SharingSendBackpressureTest {
 			assertEquals(attempt.requestId, restored.requestId);
 			assertEquals(attempt.body, restored.body);
 			assertEquals(4, restored.maximumCost());
-			assertTrue(restored.attempted);
+			assertTrue(restored.attempted());
 			restored.prepareAuthorization(true, () -> { throw new AssertionError("Must retain frozen consent"); }).join();
 			assertEquals(4, restored.maximumCost());
 		}
@@ -39,7 +39,7 @@ class SharingSendBackpressureTest {
 	@Test void throttledBatchReportsUnsentRecipientsWithoutContinuingOrFreezingThem() {
 		for (int status : List.of(429, 503)) {
 			var first = attempt("First");
-			first.attempted = true;
+			first.recordAttempt();
 			var second = attempt("Second");
 			var third = attempt("Third");
 			var plan = new SharingCreditService.Plan(List.of(first, second, third));
@@ -51,8 +51,8 @@ class SharingSendBackpressureTest {
 			}, nextRequests::incrementAndGet);
 			assertEquals(List.of("Second", "Third"), reported);
 			assertEquals(0, nextRequests.get());
-			assertFalse(second.attempted);
-			assertFalse(third.attempted);
+			assertFalse(second.attempted());
+			assertFalse(third.attempted());
 			assertEquals(4, second.maximumCost());
 		}
 	}
@@ -60,7 +60,7 @@ class SharingSendBackpressureTest {
 	@Test void definitiveRejectionStillClearsOnlyAnInitialAttempt() {
 		var journal = new OneTimeSendJournal(temporary.resolve("rejected.json"));
 		var attempt = attempt("First");
-		attempt.attempted = true;
+		attempt.recordAttempt();
 		var attempts = new LinkedHashMap<>(java.util.Map.of("first", attempt));
 		assertTrue(journal.save(attempts));
 		var denied = new SharingApiClient.SharingApiException(403, "credit_disabled");

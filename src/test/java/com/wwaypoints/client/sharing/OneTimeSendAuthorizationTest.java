@@ -55,7 +55,7 @@ class OneTimeSendAuthorizationTest {
 	@Test void uncertainDirectSendKeepsZeroCapAndIdentityAfterRestart() {
 		var original = attempt();
 		original.prepareAuthorization(true, () -> { throw new AssertionError("Unexpected quote"); }).join();
-		original.attempted = true;
+		original.recordAttempt();
 		var journal = new OneTimeSendJournal(temporary.resolve("pending.json"));
 		assertTrue(journal.save(Map.of("key", original)));
 		var restored = journal.load().get("key");
@@ -69,7 +69,7 @@ class OneTimeSendAuthorizationTest {
 	@Test void paidRetryCannotBeSilentlyReauthorizedFromNewMembershipHint() {
 		var attempt = attempt();
 		attempt.authorize(quote());
-		attempt.attempted = true;
+		attempt.recordAttempt();
 		attempt.prepareAuthorization(true, () -> { throw new AssertionError("Retry must reuse consent"); }).join();
 		assertEquals(3, attempt.maximumCost());
 	}

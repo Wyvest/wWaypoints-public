@@ -338,6 +338,12 @@ Each recipient commits independently; receipt IDs prevent duplicate delivery/deb
 Throttling keeps frozen requests and spending caps in the journal, stops remaining
 batch sends, and reports failure for unsent recipients without freezing them. Only
 an explicit user retry can resubmit the saved request; transport never resends it.
+Delivery is capped at `OneTimeSendAttempt.MAX_ATTEMPTS` (five) dispatches per saved
+send. The journal persists `attemptCount` so restarting Minecraft cannot hand back
+attempts; an entry written before this field counts as one attempt. An exhausted
+send is neither dispatched nor offered, and its plan reports a blocked reason, but
+its request UUID stays journalled so an already delivered send is never charged
+again. A failed journal write does not consume an attempt because nothing was sent.
 
 `ReceivedWaypointHighlights` tracks session-only feedback for imported items and
 new shared-folder items. Main and map waypoint lists draw a white outline that

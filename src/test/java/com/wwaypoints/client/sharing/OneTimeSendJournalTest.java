@@ -17,7 +17,7 @@ class OneTimeSendJournalTest {
 		Path path = temporary.resolve("pending.json");
 		OneTimeSendAttempt original = attempt();
 		original.authorize(new SharingApiClient.CreditQuote(4, 10, true));
-		original.attempted = true;
+		original.recordAttempt();
 		original.inFlight = true;
 		OneTimeSendJournal journal = new OneTimeSendJournal(path);
 		assertTrue(journal.save(Map.of("account/location/selection/recipient", original)));
@@ -27,7 +27,7 @@ class OneTimeSendJournalTest {
 		assertEquals(original.context, restored.context);
 		assertEquals(original.body, restored.body);
 		assertEquals(4, restored.maximumCost());
-		assertTrue(restored.attempted);
+		assertTrue(restored.attempted());
 		assertFalse(restored.inFlight);
 		assertThrows(IllegalStateException.class, () -> restored.authorize(new SharingApiClient.CreditQuote(5, 99, true)));
 		String json = Files.readString(path);
@@ -42,7 +42,7 @@ class OneTimeSendJournalTest {
 		assertTrue(new OneTimeSendJournal(path).load().isEmpty());
 		OneTimeSendAttempt pending = attempt();
 		pending.authorize(new SharingApiClient.CreditQuote(1, 10, true));
-		pending.attempted = true;
+		pending.recordAttempt();
 		assertTrue(journal.save(Map.of("key", pending)));
 		assertTrue(journal.save(new LinkedHashMap<>()));
 		assertTrue(new OneTimeSendJournal(path).load().isEmpty());

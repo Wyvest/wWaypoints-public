@@ -21,6 +21,8 @@ public final class SharingCreditService {
 	private static final class Holder {
 		private static final SharingCreditService INSTANCE = new SharingCreditService();
 	}
+	static final String EXHAUSTED_MESSAGE = "This send failed " + OneTimeSendAttempt.MAX_ATTEMPTS
+		+ " times and will not be retried. It is kept so an already delivered send is never charged again.";
 	private final SharingApiClient api = new SharingApiClient();
 	// Never evict an uncertain send and silently create a new debit, including after restarting Minecraft.
 	private final OneTimeSendJournal journal = new OneTimeSendJournal(
@@ -49,7 +51,7 @@ public final class SharingCreditService {
 		JsonObject payload = WaypointSharingCodec.snapshotSelection(WaypointsClient.waypointManager, selection,
 			WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE);
 		String selectionKey = selection.stream().map(Waypoint::getId).sorted().collect(java.util.stream.Collectors.joining(","));
-		attempts.values().removeIf(attempt -> !attempt.attempted);
+		attempts.values().removeIf(attempt -> !attempt.attempted());
 		List<OneTimeSendAttempt> planned = new ArrayList<>();
 		List<CompletableFuture<?>> requests = new ArrayList<>();
 		boolean senderPaid = SharingAuthService.get().snapshot().paid();
@@ -57,7 +59,7 @@ public final class SharingCreditService {
 			String key = account + "\n" + context.serverKey() + "\n" + context.worldKey() + "\n" + context.dimensionKey()
 				+ "\n" + selectionKey + "\n" + username.toLowerCase(Locale.ROOT);
 			OneTimeSendAttempt attempt = attempts.get(key);
-			if (attempt == null || !attempt.attempted) {
+			if (attempt == null || !attempt.attempted()) {
 				if (attempt == null && attempts.size() >= 256) {
 					callback.accept(WaypointSharingService.Result.failure("Too many unresolved sends. Retry existing selections first."));
 					return;
@@ -90,15 +92,22 @@ public final class SharingCreditService {
 		String token = SharingAuthService.get().sessionToken();
 		boolean locationMatches = current != null && attempt.context.serverKey().equals(current.serverKey())
 			&& attempt.context.worldKey().equals(current.worldKey()) && attempt.context.dimensionKey().equals(current.dimensionKey())
-			&& (attempt.attempted || attempt.context.sameLocation(current));
+			&& (attempt.attempted() || attempt.context.sameLocation(current));
 		if (!attempts.containsValue(attempt) || !attempt.account.equals(account(client)) || !locationMatches || token.isBlank() || attempt.inFlight) {
 			callback.accept(attempt.username, WaypointSharingService.Result.failure("Account or world changed, or this send is already pending."));
 			sendNext(plan, index + 1, callback);
 			return;
 		}
-		boolean retry = attempt.attempted;
-		attempt.attempted = true;
+		if (attempt.exhausted()) {
+			callback.accept(attempt.username, WaypointSharingService.Result.failure(EXHAUSTED_MESSAGE, "send_attempts_exhausted"));
+			sendNext(plan, index + 1, callback);
+			return;
+		}
+		boolean retry = attempt.attempted();
+		attempt.recordAttempt();
 		if (!journal.save(attempts)) {
+			// Nothing was sent and the new count was not journalled, so it must not consume an attempt.
+			attempt.discardAttempt();
 			callback.accept(attempt.username, WaypointSharingService.Result.failure("Could not save send recovery data. Nothing was sent."));
 			sendNext(plan, index + 1, callback);
 			return;
@@ -185,7 +194,7 @@ public final class SharingCreditService {
 		}
 		public int size() { return attempts.size(); }
 		public long cost() { return attempts.stream().mapToLong(OneTimeSendAttempt::maximumCost).sum(); }
-		public boolean retrying() { return attempts.stream().anyMatch(attempt -> attempt.attempted); }
+		public boolean retrying() { return attempts.stream().anyMatch(attempt -> attempt.attempted()); }
 		public boolean needsMembership() {
 			if (retrying() || cost() == 0) return false;
 			return !creditsEnabled || (!paidSender && (cost() > balance()
@@ -193,21 +202,22 @@ public final class SharingCreditService {
 					.anyMatch(attempt -> !attempt.quote.accepting())));
 		}
 		public boolean requiresConfirmation() { return !paidSender && creditsEnabled && cost() > 0; }
-		public long balance() { return attempts.stream().filter(attempt -> !attempt.attempted && attempt.quote != null)
+		public long balance() { return attempts.stream().filter(attempt -> !attempt.attempted() && attempt.quote != null)
 			.mapToLong(attempt -> attempt.quote.balance()).min().orElse(0); }
 		public String blockedReason() {
-			if (retrying() && attempts.stream().anyMatch(attempt -> !attempt.attempted))
+			if (attempts.stream().anyMatch(OneTimeSendAttempt::exhausted)) return EXHAUSTED_MESSAGE;
+			if (retrying() && attempts.stream().anyMatch(attempt -> !attempt.attempted()))
 				return "Retry saved recipients first; send to new recipients separately.";
-			if (!creditsEnabled && attempts.stream().anyMatch(attempt -> !attempt.attempted && attempt.maximumCost() > 0))
+			if (!creditsEnabled && attempts.stream().anyMatch(attempt -> !attempt.attempted() && attempt.maximumCost() > 0))
 				return "Sending requires an active Patreon membership for you or the recipient.";
-			if (attempts.stream().anyMatch(attempt -> !attempt.attempted && attempt.maximumCost() > 0 && !attempt.quote.accepting()))
+			if (attempts.stream().anyMatch(attempt -> !attempt.attempted() && attempt.maximumCost() > 0 && !attempt.quote.accepting()))
 				return "Credit spending is unavailable. Your balance is preserved.";
-			long newCost = attempts.stream().filter(attempt -> !attempt.attempted).mapToLong(OneTimeSendAttempt::maximumCost).sum();
+			long newCost = attempts.stream().filter(attempt -> !attempt.attempted()).mapToLong(OneTimeSendAttempt::maximumCost).sum();
 			return newCost > balance() ? "Not enough credits for all selected recipients." : "";
 		}
 		public String expiry() {
 			if (paidSender || !creditsEnabled) return "";
-			return attempts.stream().filter(attempt -> !attempt.attempted && attempt.quote != null).map(attempt -> attempt.quote.expiresAt())
+			return attempts.stream().filter(attempt -> !attempt.attempted() && attempt.quote != null).map(attempt -> attempt.quote.expiresAt())
 				.filter(value -> !value.isBlank()).map(java.time.Instant::parse).min(java.util.Comparator.naturalOrder())
 				.map(value -> "Spend credits through " + java.time.format.DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.ENGLISH)
 					.format(value.minusNanos(1).atZone(java.time.ZoneId.of("America/Toronto")).toLocalDate()) + ".").orElse("");
@@ -215,7 +225,7 @@ public final class SharingCreditService {
 		public String confirmation() {
 			if (paidSender || !creditsEnabled) return retrying() ? "Retry saved sends?" : "Send to " + size() + " players?";
 			if (retrying()) {
-				long newCount = attempts.stream().filter(attempt -> !attempt.attempted).count();
+				long newCount = attempts.stream().filter(attempt -> !attempt.attempted()).count();
 				return "Retry saved sends" + (newCount > 0 ? " and send to " + newCount + " new recipients" : "")
 					+ "? Up to " + cost() + " credits authorized in total. Already delivered requests will not charge again."
 					+ (newCount > 0 ? " Current balance: " + balance() + ". " + expiry() : "") + " " + blockedReason();

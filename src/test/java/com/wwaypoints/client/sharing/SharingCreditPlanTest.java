@@ -13,7 +13,7 @@ class SharingCreditPlanTest {
 		assertFalse(new SharingCreditService.Plan(List.of(quote(0, 10, false)), false, false).needsMembership());
 		assertFalse(new SharingCreditService.Plan(List.of(quote(2, 10, true)), false, true).needsMembership());
 		var retry = quote(2, 10, true);
-		retry.attempted = true;
+		retry.recordAttempt();
 		assertFalse(new SharingCreditService.Plan(List.of(retry), false, false).needsMembership());
 		assertFalse(charged.blockedReason().isBlank());
 		assertFalse(charged.blockedReason().toLowerCase().contains("credit"));
@@ -61,7 +61,7 @@ class SharingCreditPlanTest {
 
 	@Test void uncertainRetryUsesPriorAuthorizationRatherThanCachedWalletEligibility() {
 		var attempt = quote(4, 0, false);
-		attempt.attempted = true;
+		attempt.recordAttempt();
 		var plan = new SharingCreditService.Plan(List.of(attempt));
 		assertEquals("", plan.blockedReason());
 		assertTrue(plan.retrying());
@@ -72,7 +72,7 @@ class SharingCreditPlanTest {
 
 	@Test void mixedRetryAndNewRecipientsCannotSkipNewSpendEligibility() {
 		var retry = quote(4, 0, false);
-		retry.attempted = true;
+		retry.recordAttempt();
 		var plan = new SharingCreditService.Plan(List.of(retry, quote(7, 2, false)));
 		assertEquals("Retry saved recipients first; send to new recipients separately.", plan.blockedReason());
 		assertFalse(plan.needsMembership());
@@ -92,7 +92,7 @@ class SharingCreditPlanTest {
 		assertFalse(new SharingCreditService.Plan(List.of(quote(0, 10, false))).requiresConfirmation());
 		assertTrue(new SharingCreditService.Plan(List.of(quote(0, 10, true), quote(2, 10, true))).requiresConfirmation());
 		var retry = quote(0, 10, true);
-		retry.attempted = true;
+		retry.recordAttempt();
 		assertFalse(new SharingCreditService.Plan(List.of(retry)).requiresConfirmation());
 	}
 
@@ -104,7 +104,7 @@ class SharingCreditPlanTest {
 
 	@Test void paidSenderSeesNoWalletNoticeOrCreditRetryConfirmation() {
 		var attempt = quote(3, 10, true);
-		attempt.attempted = true;
+		attempt.recordAttempt();
 		var plan = new SharingCreditService.Plan(List.of(attempt), true);
 		assertEquals(3, plan.cost(), "Saved retry authorization remains unchanged");
 		assertFalse(plan.requiresConfirmation());

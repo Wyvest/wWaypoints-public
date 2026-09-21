@@ -4,9 +4,19 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 
-/** Creates chat actions across the record-based event migration in 1.21.5. */
+/** Isolates native chat event and message-routing version boundaries. */
 public final class ChatCompat {
 	private ChatCompat() {
+	}
+
+	public static boolean isServerSystemMessage(boolean systemMessageFlag) {
+		// Since 26.1, overlays have their own handler and this flag identifies server origin.
+		// Earlier versions pass the overlay flag instead.
+		//? if >=26.1 {
+		/*return systemMessageFlag;
+		*///?} else {
+		return !systemMessageFlag;
+		//?}
 	}
 
 	public static ClickEvent runCommand(String command) {

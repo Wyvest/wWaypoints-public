@@ -35,8 +35,7 @@ public final class HopliteCapture {
 		if (!ENABLED) return false;
 		var server = Minecraft.getInstance().getCurrentServer();
 		if (server == null) return false;
-		String host = server.ip.toLowerCase(Locale.ROOT).split(":", 2)[0];
-		return host.equals("hoplite.gg") || host.endsWith(".hoplite.gg");
+		return com.wwaypoints.client.hoplite.HopliteNetwork.isAddress(server.ip);
 	}
 
 	public static void command(String command) {

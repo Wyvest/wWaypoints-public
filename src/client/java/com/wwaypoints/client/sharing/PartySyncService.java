@@ -72,7 +72,7 @@ public final class PartySyncService {
 		SharingWorldContext current = SharingContextResolver.resolve(Minecraft.getInstance());
 		return info.present() && current != null && (info.localOnly()
 			&& com.wwaypoints.client.hoplite.HoplitePartyIntegration.active()
-			|| !knownPartyServerKey.isBlank() && knownPartyServerKey.equals(current.serverKey()));
+			|| !knownPartyServerKey.isBlank() && com.wwaypoints.client.hoplite.HopliteNetwork.sameNetwork(knownPartyServerKey, current.serverKey()));
 	}
 
 	/** Materializes the free/local representation without creating backend state. */
@@ -107,7 +107,7 @@ public final class PartySyncService {
 	public void confirmNativePartyEnded(boolean disband, Consumer<WaypointSharingService.Result<String>> callback) {
 		Minecraft client = Minecraft.getInstance();
 		SharingWorldContext context = SharingContextResolver.resolve(client);
-		Info departed = info.localOnly() || context != null && knownPartyServerKey.equals(context.serverKey()) ? info : Info.none();
+		Info departed = info.localOnly() || context != null && com.wwaypoints.client.hoplite.HopliteNetwork.sameNetwork(knownPartyServerKey, context.serverKey()) ? info : Info.none();
 		nativeCleanup.confirmed(nativeAccount(), context, departed, disband);
 		clearLocalFolder();
 		onWorldJoin();
@@ -663,7 +663,7 @@ public final class PartySyncService {
 			return;
 		}
 		knownPartyServerKey = party.serverKey();
-		if (context.serverKey().equals(party.serverKey())) {
+		if (com.wwaypoints.client.hoplite.HopliteNetwork.sameNetwork(context.serverKey(), party.serverKey())) {
 			com.wwaypoints.client.hoplite.HoplitePartyIntegration.observeConnected(party.presenceObservedAt());
 		}
 		boolean permissionChanged = info.canEdit() != party.canEdit();

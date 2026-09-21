@@ -47,7 +47,7 @@ final class NativePartyCleanup {
 		departures.add(departure);
 		for (CreateAttempt attempt : creates) {
 			if (attempt.departure == null && attempt.account.equalsIgnoreCase(account)
-				&& context != null && attempt.serverKey.equals(context.serverKey())) {
+				&& context != null && com.wwaypoints.client.hoplite.HopliteNetwork.sameNetwork(attempt.serverKey, context.serverKey())) {
 				attempt.departure = new Departure(account, context, attempt.acceptedPartyId,
 					attempt.acceptedPartyId.isBlank() && disband);
 			}
@@ -79,7 +79,7 @@ final class NativePartyCleanup {
 					departure.pending = false;
 					departure.retryAt = System.currentTimeMillis() + 3000L;
 					if (error != null) { retry(departure); return; }
-					if (party == null || !departure.context.serverKey().equals(party.serverKey())) departures.remove(departure);
+					if (party == null || !com.wwaypoints.client.hoplite.HopliteNetwork.sameNetwork(departure.context.serverKey(), party.serverKey())) departures.remove(departure);
 					else {
 						departure.partyId = party.partyId();
 						departure.discover = false;

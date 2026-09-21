@@ -46,8 +46,7 @@ public final class HoplitePartyIntegration {
 	public static boolean active() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.getCurrentServer() == null || mc.level == null) return false;
-		String host = mc.getCurrentServer().ip.toLowerCase(Locale.ROOT).split(":", 2)[0];
-		return host.equals("hoplite.gg") || host.endsWith(".hoplite.gg");
+		return HopliteNetwork.isAddress(mc.getCurrentServer().ip);
 	}
 	private static boolean enabled() {
 		var cfg = WaypointsClient.getConfig();

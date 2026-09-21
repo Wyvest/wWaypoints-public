@@ -20,6 +20,9 @@ public final class ServerTransferService {
 		if (client == null || client.player == null || client.level == null || client.getCurrentServer() == null) {
 			return null;
 		}
+		if (WorldContextResolver.isRealmServer(client.getCurrentServer())) {
+			return null;
+		}
 		if (initialRemoteAddress == null || initialRemoteAddress.isBlank()) {
 			return null;
 		}

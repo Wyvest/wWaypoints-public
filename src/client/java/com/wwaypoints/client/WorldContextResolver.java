@@ -1,6 +1,7 @@
 package com.wwaypoints.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.net.InetSocketAddress;
@@ -18,6 +19,9 @@ public final class WorldContextResolver {
 			return "default";
 		}
 		if (client.getCurrentServer() != null) {
+			if (isRealmServer(client.getCurrentServer())) {
+				return realmWorldId(client.getCurrentServer());
+			}
 			String lanWorldId = LanWorldSession.worldId(client);
 			if (lanWorldId != null) return lanWorldId;
 			return sanitizeId(client.getCurrentServer().ip);
@@ -58,10 +62,10 @@ public final class WorldContextResolver {
 			);
 		}
 		if (client.getCurrentServer() != null) {
-			ModPaths.WorldKind kind = isRealmServer(client.getCurrentServer())
-				? ModPaths.WorldKind.REALM
-				: ModPaths.WorldKind.SERVER;
-			return new WaypointStorage.WorldLocation(kind, safe);
+			if (isRealmServer(client.getCurrentServer())) {
+				return realmWorldLocation(client.getCurrentServer());
+			}
+			return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SERVER, safe);
 		}
 		return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SINGLEPLAYER, safe);
 	}
@@ -128,6 +132,11 @@ public final class WorldContextResolver {
 		if (serverData == null) {
 			return false;
 		}
+		//? if >=26.2 {
+		if (serverData instanceof ServerData server) {
+			return server.isRealm();
+		}
+		//?}
 		for (String fieldName : List.of("isRealm", "realm")) {
 			try {
 				java.lang.reflect.Field field = serverData.getClass().getDeclaredField(fieldName);
@@ -139,6 +148,31 @@ public final class WorldContextResolver {
 			}
 		}
 		return false;
+	}
+
+	public static WaypointStorage.WorldLocation legacyRealmAddressLocation(Minecraft client) {
+		if (client == null || client.getCurrentServer() == null || client.getCurrentServer().ip == null
+			|| client.getCurrentServer().ip.isBlank()) {
+			return null;
+		}
+		return new WaypointStorage.WorldLocation(ModPaths.WorldKind.SERVER, client.getCurrentServer().ip);
+	}
+
+	static String realmWorldId(ServerData server) {
+		return sanitizeId("realm_" + realmStorageName(server));
+	}
+
+	static WaypointStorage.WorldLocation realmWorldLocation(ServerData server) {
+		return new WaypointStorage.WorldLocation(ModPaths.WorldKind.REALM, realmStorageName(server));
+	}
+
+	private static String realmStorageName(ServerData server) {
+		RealmConnectionContext.RealmInfo info = RealmConnectionContext.currentFor(server);
+		if (info != null) {
+			return info.storageName();
+		}
+		String name = server.name != null && !server.name.isBlank() ? server.name : server.ip;
+		return ModPaths.sanitizeForFilename(name);
 	}
 
 	private static String sanitizeId(String value) {

@@ -36,6 +36,8 @@ Each end-client tick dispatches focused services: quick/preset creation, menu/se
 
 On join, `WorldContextResolver` distinguishes singleplayer saves, normal servers, and Realms; `WaypointStorage` becomes scoped to that location and loads the current dimension. On disconnect/stop, pending data is saved and the single-threaded `WaypointSaveQueue` is flushed. Server-transfer detection can switch the active server waypoint set without a full client restart.
 
+For Realms, `RealmsMainScreenMixin` captures the selected name and owner on 26.2+; `RealmConnectionContext` keeps that identity stable when the Realm connection address changes. `WorldContextResolver` uses Minecraft's `ServerData.isRealm()` on supported versions. A join copies a current address-based server save into an empty Realm location without removing the source, and transfer detection leaves Realm storage pinned for the session.
+
 ## Domain model and ownership
 
 `Waypoint` is the persisted item model. Every item has a stable string ID, position, name, HSV/RGB color, icon ID, `Type`, display mode, label mode, hidden/locked state, optional per-item render overrides, label preset/composition snapshots, and special-feature metadata. Render-only text/position caches are transient.

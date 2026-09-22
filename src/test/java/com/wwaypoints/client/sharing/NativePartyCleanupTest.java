@@ -43,4 +43,13 @@ class NativePartyCleanupTest {
 		assertTrue(cleanup.finishAcceptance(attempt));
 	}
 
+	@Test
+	void departureCancelsPendingAcceptanceAcrossHopliteAliases() {
+		NativePartyCleanup cleanup = new NativePartyCleanup();
+		var context = new SharingWorldContext("alternative-5.hoplite.gg", "lobby", "overworld", "client", java.util.List.of());
+		var attempt = cleanup.beginAcceptance("Player", "alternative-1.hoplite.gg", "departed-party");
+		cleanup.confirmed("Player", context, PartySyncService.Info.none(), false);
+		assertFalse(cleanup.finishAcceptance(attempt));
+	}
+
 }

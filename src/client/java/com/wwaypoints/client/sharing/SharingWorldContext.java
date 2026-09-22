@@ -26,7 +26,7 @@ record SharingWorldContext(
 	}
 
 	boolean sameServerNetwork(SharingWorldContext other) {
-		return other != null && serverKey.equals(other.serverKey);
+		return other != null && com.wwaypoints.client.hoplite.HopliteNetwork.sameNetwork(serverKey, other.serverKey);
 	}
 
 	String presenceKey() {

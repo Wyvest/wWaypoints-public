@@ -425,6 +425,13 @@ Party state follows Hoplite chat, one-shot `/pl [page]` verification, and
 party menus the player opens deliberately. Automatic integration never opens an
 inventory screen or suppresses an ordinary Minecraft container.
 
+`HopliteNetwork` recognizes the main domain and valid Hoplite subdomains on the default
+Minecraft port as one Party network, including the alternative-1 through alternative-5
+addresses. Network comparisons do not rewrite stored server/world keys, ordinary folder
+scope, presence cache identities, or connection-instance guards. Other domains and custom
+ports retain exact identity. Backend Party authorization and network discovery apply the
+same equivalence to existing raw keys, so existing parties require no migration.
+
 `PartySyncService` permits one active roster per account. Every confirmed Hoplite member
 gets an immediate local Party Folder shell, including first startup and parties whose leader
 does not run wWaypoints. Free-only shells do not periodically poll or allocate backend Party

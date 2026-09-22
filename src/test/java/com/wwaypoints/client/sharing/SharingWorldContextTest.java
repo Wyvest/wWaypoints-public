@@ -32,4 +32,14 @@ class SharingWorldContextTest {
 			new SharingWorldContext("minemen.club", "lobby-1", "overworld", "instance-1", List.of())));
 		assertFalse(original.sameServerNetwork(null));
 	}
+
+	@Test
+	void hopliteAliasesSharePartyNetworkWithoutChangingWorldOrPresenceIdentity() {
+		SharingWorldContext original = new SharingWorldContext("alternative-1.hoplite.gg", "world", "overworld", "instance", List.of());
+		SharingWorldContext alias = new SharingWorldContext("alternative-5.hoplite.gg", "world", "overworld", "instance", List.of());
+		assertTrue(original.sameServerNetwork(alias));
+		assertFalse(original.sameLocation(alias));
+		assertNotEquals(original.presenceKey(), alias.presenceKey());
+		assertEquals("alternative-1.hoplite.gg", original.serverKey());
+	}
 }

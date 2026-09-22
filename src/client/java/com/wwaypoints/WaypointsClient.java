@@ -297,10 +297,13 @@ public class WaypointsClient
 
 	private static void registerRenderCallbacks() {
 		WaypointWorldRenderer.register(waypointManager, () -> config);
-		// Render after translucent terrain so waypoint fill blends over transparent blocks without hiding them.
+		// 26.2+ prepares submitted geometry before drawing; late submissions slip into the next frame.
 		//? if fabric && <1.21.9 {
 		/*WorldRenderEvents.LAST.register(WaypointWorldRenderer::renderLegacyFabric);
 		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, hitResult) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
+		*///?} else if >=26.2 && fabric {
+		/*WorldRenderEvents.COLLECT_SUBMITS.register(WaypointWorldRenderer::renderAfterEntities);
+		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());
 		*///?} else if >=26.1 && fabric {
 		/*WorldRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(WaypointWorldRenderer::renderAfterEntities);
 		WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> WaypointWorldRenderer.shouldRenderVanillaBlockOutline());

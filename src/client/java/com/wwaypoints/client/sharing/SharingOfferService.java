@@ -88,6 +88,34 @@ public final class SharingOfferService {
 		});
 	}
 
+	/**
+	 * Registers a local-only party for a member who already pays.
+	 *
+	 * Synchronization can refresh a party the backend already knows about, but it cannot register
+	 * one the backend has never seen, so a local-only party stays local-only however many times it
+	 * is synchronized. The membership screen only asked for a sync once a Patreon link completed,
+	 * which left it waiting on "Activating party sync" for a transition nothing was going to make.
+	 *
+	 * This takes the ordinary create rather than the free promotion powerParty uses, so activating
+	 * a party you are already paying for does not spend a promotion allowance.
+	 */
+	public void activateParty(Consumer<WaypointSharingService.Result<String>> callback) {
+		var service = PartySyncService.get();
+		var party = service.snapshot();
+		if (!party.present() || !service.onCurrentNetwork() || SharingAuthService.get().sessionToken().isBlank()) {
+			callback.accept(WaypointSharingService.Result.failure("Party sync is unavailable right now. Reopen the party to retry."));
+			return;
+		}
+		if (!party.localOnly()) {
+			// Already registered; a refresh is all that is needed to pick up the new entitlement.
+			service.requestImmediateSync();
+			callback.accept(WaypointSharingService.Result.success(party.partyId()));
+			return;
+		}
+		String host = party.owner();
+		service.create(null, WaypointSharingService.isLocalUsername(host) ? List.of() : List.of(host), host, callback);
+	}
+
 	public void powerParty(Consumer<WaypointSharingService.Result<String>> callback) {
 		var client = Minecraft.getInstance();
 		var service = PartySyncService.get();

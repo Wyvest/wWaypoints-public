@@ -30,6 +30,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	private java.time.LocalDate renderedFreeUntil;
 	private boolean renderedFreeOffer, renderedTrial;
 	private boolean powering;
+	private boolean activatingParty;
 	private final com.wwaypoints.client.sharing.SharingOfferService offers = com.wwaypoints.client.sharing.SharingOfferService.get();
 
 	private boolean freeOfferVisible() {
@@ -161,6 +162,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 			syncRequested = true;
 			WaypointSharingService.get().requestSync();
 			PartySyncService.get().requestImmediateSync();
+			activateLocalPartyIfNeeded();
 		}
 	}
 
@@ -243,6 +245,29 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 
 	private void accountChanged() {
 		if (ScreenPopupHost.isActive(this)) rebuild();
+	}
+
+	/**
+	 * A synchronization can refresh a party the backend already knows about, but it cannot register
+	 * one it has never seen. A local-only party therefore stays local-only no matter how many times
+	 * it is synchronized, and the status line sits on "Activating party sync" forever waiting for a
+	 * transition that nothing was going to perform. Create it once instead, the same way the free
+	 * path does, and report a failure rather than waiting in silence.
+	 */
+	private void activateLocalPartyIfNeeded() {
+		PartySyncService service = PartySyncService.get();
+		var party = service.snapshot();
+		if (activatingParty || !party.present() || !party.localOnly() || !service.onCurrentNetwork()) return;
+		activatingParty = true;
+		offers.activateParty(result -> {
+			activatingParty = false;
+			if (!result.successful()) {
+				// Allow another attempt; the usual cause is transient backpressure.
+				syncRequested = false;
+				notice = result.error();
+			}
+			if (ScreenPopupHost.isActive(this)) rebuild();
+		});
 	}
 
 	private void powerForFree() {

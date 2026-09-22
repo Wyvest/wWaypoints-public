@@ -21,6 +21,19 @@ class PartyMembershipPromptTest {
 		assertFalse(PartyMembershipPrompt.eligible(false, true, true, "access_paused"));
 	}
 
+	// Local-only means the backend holds no record of this party, so no status it reports can
+	// clear the prompt and no amount of synchronizing will change that. Only creating the party
+	// server-side clears it, which is what SharingOfferService.activateParty does for a paying
+	// member. Asking for a sync instead leaves the membership screen showing "Activating party
+	// sync" for a transition that was never going to arrive.
+	@Test
+	void aLocalOnlyPartyStaysEligibleWhateverStatusItReports() {
+		for (String status : new String[] {"active", "access_paused", "host_offline", "waiting_for_host", ""}) {
+			assertTrue(PartyMembershipPrompt.eligible(true, true, true, status),
+				"local-only party reporting " + status + " still needs creating, not syncing");
+		}
+	}
+
 	@Test
 	void unpoweredDestinationRejectionOffersMembershipOnlyForAnOtherwiseValidMove() {
 		String access = WaypointListMutationPolicy.PARTY_HOST_ACCESS_MESSAGE;

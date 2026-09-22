@@ -864,7 +864,7 @@ Configuring all 90 Stonecutter nodes takes tens of minutes because every node ap
 
 The default Stonecutter development target is `1.21.11-fabric`. Useful commands:
 
-The push/PR workflow builds `1.21.11-fabric`, `26.2-forge`, `26.3-fabric`, and
+The push/PR workflow builds `1.20.5-quilt`, `1.21.11-fabric`, `26.2-forge`, `26.3-fabric`, and
 `26.3-quilt`; the 26.3 jobs use Java 25. The native parity harness constructs
 26.3 mouse events through `SdlInputCompat` so its clicks exercise actual SDL
 button values rather than the legacy screen indices.

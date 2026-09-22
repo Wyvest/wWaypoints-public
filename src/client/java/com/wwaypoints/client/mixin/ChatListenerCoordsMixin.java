@@ -1,6 +1,7 @@
 package com.wwaypoints.client.mixin;
 
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.compat.ChatCompat;
 import net.minecraft.client.multiplayer.chat.ChatListener;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,8 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ChatListener.class)
 public class ChatListenerCoordsMixin {
 	@Inject(method = "handleSystemMessage", at = @At("HEAD"), cancellable = true)
-	private void wwaypoints$hopliteSystemMessage(Component message, boolean overlay, CallbackInfo ci) {
-		if (!overlay && com.wwaypoints.client.hoplite.HoplitePartyIntegration.systemMessage(message)) ci.cancel();
+	private void wwaypoints$hopliteSystemMessage(Component message, boolean systemMessageFlag, CallbackInfo ci) {
+		if (ChatCompat.isServerSystemMessage(systemMessageFlag)
+			&& com.wwaypoints.client.hoplite.HoplitePartyIntegration.systemMessage(message)) ci.cancel();
 	}
 	@ModifyVariable(method = "handleSystemMessage", at = @At("HEAD"), argsOnly = true)
 	private Component wwaypoints$makeSystemCoordsClickable(Component message) {

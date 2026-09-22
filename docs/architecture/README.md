@@ -979,7 +979,10 @@ missing Hoplite members are invited after the leadership repair.
 
 `HopliteChatListScan` uses Hoplite's plain-chat `/pl [page]` and
 `/fl [page]` responses. It suppresses only correlated list headers, entries, and
-page footers. Party reconciliation reads every required page and rejects a truncated final
+page footers. `ChatListenerCoordsMixin` routes server system messages through
+`ChatCompat`: before 26.1 the native boolean means overlay (process false), while
+26.1+ uses it for server origin (process true) and routes overlays separately.
+Local client messages must not become native party evidence. Party reconciliation reads every required page and rejects a truncated final
 page; timeouts retry at 1.5, 5, and 15 seconds before yielding. Friend discovery stops once
 the header's online count has been collected, treating any activity other than explicit
 Offline as online. Party roster parsing retains Hoplite's Online/Offline marker for

@@ -136,8 +136,8 @@ public final class WaypointSharingService {
 		if (api.retryAfterMillis(token) > 0) { preserveThrottledFolderEdits(); return; }
 		long presenceRequest = presenceSchedule.begin(context, now);
 		if (presenceRequest != 0) {
-			ensurePresence(token, context).whenComplete((online, error) -> client.execute(() ->
-				presenceSchedule.completed(presenceRequest, error == null && Boolean.TRUE.equals(online), System.currentTimeMillis())));
+			ensurePresence(token, context).whenComplete((online, error) -> client.execute(() -> presenceSchedule.completed(
+				presenceRequest, error == null && Boolean.TRUE.equals(online), System.currentTimeMillis(), SharingRetryBackoff.retryAfterMillis(error))));
 		}
 		if (!presence.confirmed(token, context)) return;
 		live.tick(token);

@@ -72,6 +72,81 @@ class SharingPresenceScheduleTest {
 		assertNotEquals(0, schedule.begin(ALONE, 30_000));
 	}
 
+	@Test void repeatedFailuresStopPublishingTheSameLocation() {
+		var schedule = new SharingPresenceSchedule();
+		long at = 0;
+		for (int attempt = 1; attempt <= SharingPresenceSchedule.MAX_ATTEMPTS; attempt++) {
+			long request = schedule.begin(ALONE, at);
+			assertNotEquals(0, request, "attempt " + attempt + " should still be published");
+			schedule.completed(request, false, at, 0);
+			at += 1_000;
+		}
+		// The fifth failure abandons this location: no later tick may publish it again.
+		assertEquals(0, schedule.begin(ALONE, at));
+		assertEquals(0, schedule.begin(ALONE, at + 60_000));
+		assertEquals(0, schedule.begin(TOGETHER, at + 120_000), "roster churn must not revive an abandoned location");
+	}
+
+	@Test void movingSomewhereElseResumesPublishingAfterExhaustion() {
+		var schedule = new SharingPresenceSchedule();
+		long at = 0;
+		for (int attempt = 0; attempt < SharingPresenceSchedule.MAX_ATTEMPTS; attempt++) {
+			schedule.completed(schedule.begin(ALONE, at), false, at, 0);
+			at += 1_000;
+		}
+		assertEquals(0, schedule.begin(ALONE, at));
+		var elsewhere = new SharingWorldContext("server", "other-world", "dimension", "instance", List.of("Host"));
+		assertNotEquals(0, schedule.begin(elsewhere, at), "a new location is new information");
+	}
+
+	@Test void aSuccessfulPublishClearsEarlierFailures() {
+		var schedule = new SharingPresenceSchedule();
+		long at = 0;
+		for (int attempt = 0; attempt < SharingPresenceSchedule.MAX_ATTEMPTS - 1; attempt++) {
+			schedule.completed(schedule.begin(ALONE, at), false, at, 0);
+			at += 1_000;
+		}
+		schedule.completed(schedule.begin(ALONE, at), true, at, 0);
+		at += 30_000;
+		// The counter reset, so the allowance is whole again rather than one attempt from exhaustion.
+		for (int attempt = 0; attempt < SharingPresenceSchedule.MAX_ATTEMPTS; attempt++) {
+			long request = schedule.begin(ALONE, at);
+			assertNotEquals(0, request, "attempt " + attempt + " after a success");
+			schedule.completed(request, false, at, 0);
+			at += 1_000;
+		}
+		assertEquals(0, schedule.begin(ALONE, at), "the fresh allowance is now spent too");
+	}
+
+	@Test void theServersRetryAfterHintIsHonouredWhenItIsLongerThanTheLocalDelay() {
+		var schedule = new SharingPresenceSchedule();
+		long request = schedule.begin(ALONE, 0);
+		// The backend asked for two seconds; the local retry alone would have been one.
+		schedule.completed(request, false, 0, 2_000);
+		assertEquals(0, schedule.begin(ALONE, 1_000), "must not answer sooner than the server asked");
+		assertEquals(0, schedule.begin(ALONE, 1_999));
+		assertNotEquals(0, schedule.begin(ALONE, 2_000));
+	}
+
+	@Test void aShorterServerHintNeverShortensTheLocalRetry() {
+		var schedule = new SharingPresenceSchedule();
+		schedule.completed(schedule.begin(ALONE, 0), false, 0, 10);
+		assertEquals(0, schedule.begin(ALONE, 999));
+		assertNotEquals(0, schedule.begin(ALONE, 1_000));
+	}
+
+	@Test void clearingRestoresTheFullRetryAllowance() {
+		var schedule = new SharingPresenceSchedule();
+		long at = 0;
+		for (int attempt = 0; attempt < SharingPresenceSchedule.MAX_ATTEMPTS; attempt++) {
+			schedule.completed(schedule.begin(ALONE, at), false, at, 0);
+			at += 1_000;
+		}
+		assertEquals(0, schedule.begin(ALONE, at));
+		schedule.clear();
+		assertNotEquals(0, schedule.begin(ALONE, at), "a new world or sign-in starts over");
+	}
+
 	private static SharingWorldContext world(String... players) {
 		return new SharingWorldContext("server", "world", "dimension", "instance", List.of(players));
 	}

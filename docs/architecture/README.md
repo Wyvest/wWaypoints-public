@@ -783,6 +783,7 @@ Before 1.21.9, `CompatScreen` synthesizes vanilla's double-click flag from the l
 - `WaypointDimensionProjectionService` supports projected Nether/Overworld views while the editor is inspecting another dimension.
 - `importers/xaero` parses Xaero files and provides its import screen. The general import/export screens also handle wWaypoints schemas, clipboard batches, merge/replace decisions, presets, and templates.
 - toggle-sneak behavior is spread across `ToggleSneakService`, configuration UI, and several narrow Minecraft mixins. Treat it as a separate feature subsystem. Its keyboard tail hook changes only the sneak flag and preserves vanilla's directional movement calculation; input movement fields differ across supported versions.
+  `KeybindModifierGuard` records each toggle-sneak click's eligibility at input time and ignores repeats until release. Native `releaseAll` clears both click and modifier metadata. Rejected clicks are drained before later accepted presses; toggling resets the normal-sneak override baseline so the activating press cannot immediately cancel itself.
 
 ## Multiplayer server feature policy
 

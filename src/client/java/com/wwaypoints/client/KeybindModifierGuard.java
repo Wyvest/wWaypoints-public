@@ -1,11 +1,13 @@
 package com.wwaypoints.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -34,6 +36,8 @@ public final class KeybindModifierGuard {
 	};
 
 	private static final Map<Integer, AtomicInteger> MODIFIED_PRESSES = new ConcurrentHashMap<>();
+	private static final ConcurrentLinkedQueue<Boolean> TOGGLE_SNEAK_PRESSES = new ConcurrentLinkedQueue<>();
+	private static InputConstants.Key heldToggleSneakKey;
 
 	private static volatile int[] modifierKeyValues;
 
@@ -50,7 +54,14 @@ public final class KeybindModifierGuard {
 		if (key == null) {
 			return;
 		}
-		if (!blockingModifierDown(key.getValue())) {
+		boolean modified = blockingModifierDown(key.getValue());
+		if (key.equals(KeyInputService.currentKey(WaypointsClient.getToggleSneakKey()))) {
+			// Native click events include keyboard repeats. Remember each event's decision so
+			// a held key cannot toggle again, even when modifiers change before the next tick.
+			TOGGLE_SNEAK_PRESSES.add(!key.equals(heldToggleSneakKey) && !modified);
+			heldToggleSneakKey = key;
+		}
+		if (!modified) {
 			return;
 		}
 		MODIFIED_PRESSES.computeIfAbsent(key.getValue(), value -> new AtomicInteger()).incrementAndGet();
@@ -58,20 +69,36 @@ public final class KeybindModifierGuard {
 
 	public static void reset() {
 		MODIFIED_PRESSES.clear();
+		TOGGLE_SNEAK_PRESSES.clear();
+		heldToggleSneakKey = null;
+	}
+
+	public static void recordRelease(InputConstants.Key key) {
+		if (key != null && key.equals(heldToggleSneakKey)) {
+			heldToggleSneakKey = null;
+		}
 	}
 
 	/**
-	 * Drains one queued click, reporting it only when no blocking modifier was held for that press.
-	 * The click is always drained so a modified press cannot fire later.
+	 * Drains rejected clicks until an accepted press or the end of the queue.
+	 * Toggle sneak additionally requires a new press, rather than a held-key repeat.
 	 */
 	public static boolean consumeClick(KeyMapping mapping) {
 		if (mapping == null) {
 			return false;
 		}
-		if (!mapping.consumeClick()) {
-			return false;
+		while (mapping.consumeClick()) {
+			boolean modified = wasModifiedPress(mapping);
+			if (mapping == WaypointsClient.getToggleSneakKey()) {
+				Boolean accepted = TOGGLE_SNEAK_PRESSES.poll();
+				if (accepted != null) {
+					if (accepted) return true;
+					continue;
+				}
+			}
+			if (!modified) return true;
 		}
-		return !wasModifiedPress(mapping);
+		return false;
 	}
 
 	/** Drains every queued click, reporting whether any unmodified press was among them. */

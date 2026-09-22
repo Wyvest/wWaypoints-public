@@ -43,6 +43,10 @@ public final class ToggleSneakService {
 			client.options.keyShift.setDown(false);
 		}
 		enabled = next;
+		// Only a new normal-sneak tap may cancel this toggle, not the activating press
+		// when both actions share a key or normal sneak is already held.
+		cancelArmed = false;
+		normalKeyWasDown = isPhysicalSneakKeyDown(client);
 	}
 
 	public static void tickKeybindOverrides(Minecraft client, ModConfig config) {

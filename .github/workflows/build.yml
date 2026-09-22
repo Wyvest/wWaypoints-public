@@ -13,6 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Exercise native Quilt metadata with a multi-version range and access widener.
+          - target: 1.20.5-quilt
+            java: '21'
           - target: 1.21.11-fabric
             java: '21'
           - target: 26.2-forge

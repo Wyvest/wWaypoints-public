@@ -823,9 +823,9 @@ Target overrides in `stonecutter.properties.toml` control both metadata and
 filenames. The two GitHub releases share one source commit; their artifact sets
 are disjoint. Release notes live in `docs/releases/0.8.0.md` and `0.8.0-beta.md`.
 
-Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains `fabric.mod.json` only: Quilt Loader consumes that Fabric metadata and executes the same Fabric initializers. Do not re-add `quilt.mod.json` without native Quilt initializer adapters; doing so makes Quilt select the wrong entrypoint contract. NeoForge and Forge remain separate artifacts because their Minecraft classes and native loader entrypoints are remapped differently.
+Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains both `fabric.mod.json` and native `quilt.mod.json`. `gradle/shared-loader-metadata.gradle.kts` generates Quilt metadata from the expanded Fabric descriptor, preserving the Fabric `main`/`client` initializer interfaces that Quilt Loader also invokes. Never substitute QSL `init`/`client_init` keys for those classes. The generator adapts dependency ranges, custom ModMenu fields, license representation, and legacy access wideners; `jar` and `remapJar` validate descriptor parity and referenced resources, including when tests are skipped. `SharedLoaderMetadataTest` also parses the descriptor using the pinned native Quilt loader on Quilt targets. CI covers both 26.3 Quilt and 1.20.5 Quilt (a multi-version range plus access widener). NeoForge and Forge remain separate artifacts because their Minecraft classes and native loader entrypoints are remapped differently.
 
-Modrinth version uploads must explicitly select both `fabric` and `quilt` for every shared jar; Fabric-only automatic detection does not describe its Quilt compatibility. The release-specific `docs/releases/*-upload-metadata.md` guides list exact Minecraft versions, loaders, dependencies, release channels, and verified file hashes. Website loader labels are upload settings, separate from the runtime descriptor.
+Modrinth version uploads must explicitly select both `fabric` and `quilt` for every shared jar; both descriptors are packaged, but verify the website loader selection explicitly. The release-specific `docs/releases/*-upload-metadata.md` guides list exact Minecraft versions, loaders, dependencies, release channels, and verified file hashes. Website loader labels are upload settings, separate from the runtime descriptor.
 
 Quilt development runs keep dependency jars intact with `splitModDependencies=false`, while main/client source sets remain separate. Quilt cannot discover metadata inside Loom's grouped split dependency jars. `build.fabric.gradle.kts` mirrors the generated Fabric development launch properties to Quilt's `loader.*` keys so it discovers the named development outputs and matching game jars.
 
@@ -847,7 +847,7 @@ NeoForge metadata uses `iconFile` for the existing square icon from 26.2 onward 
 
 The default Stonecutter development target is `1.21.11-fabric`. Useful commands:
 
-The push/PR workflow builds `1.21.11-fabric`, `26.2-forge`, `26.3-fabric`, and
+The push/PR workflow builds `1.20.5-quilt`, `1.21.11-fabric`, `26.2-forge`, `26.3-fabric`, and
 `26.3-quilt`; the 26.3 jobs use Java 25. The native parity harness constructs
 26.3 mouse events through `SdlInputCompat` so its clicks exercise actual SDL
 button values rather than the legacy screen indices.

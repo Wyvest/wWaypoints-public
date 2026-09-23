@@ -46,6 +46,8 @@ public final class WaypointSharingService {
 	private volatile boolean syncPending;
 	private final SharingPresenceCache presence = new SharingPresenceCache(api::presence, System::currentTimeMillis);
 	private final SharingPlayerDiscovery playerDiscovery = new SharingPlayerDiscovery(presence, api::players, System::currentTimeMillis);
+	private final SharingPlayerLookup lookup = new SharingPlayerLookup(
+		auth, playerDiscovery, WaypointSharingService::context, WaypointSharingService::isLocalUsername);
 
 	private WaypointSharingService() {
 	}
@@ -142,6 +144,15 @@ public final class WaypointSharingService {
 		if (!presence.confirmed(token, context)) return;
 		live.tick(token);
 		int refresh = live.takeRefresh();
+		// The account channel is not a sharing resource, so it is handled here
+		// rather than being folded into the resource refresh mask. It is what
+		// replaces 0.8.0's thirty-second /api/v1/auth/session poll: entitlement
+		// is re-checked and waiting messages are read only when told to.
+		if ((refresh & SharingLiveConnection.CLIENT) != 0) {
+			auth.requestRevalidation();
+			ClientMessageService.get().request();
+		}
+		refresh &= ~SharingLiveConnection.CLIENT;
 		requestedRefresh |= refresh & ~SharingLiveConnection.PARTY;
 		if ((refresh & SharingLiveConnection.PARTY) != 0) {
 			PartySyncService.get().requestSync(refresh == SharingLiveConnection.ALL);
@@ -177,32 +188,14 @@ public final class WaypointSharingService {
 
 	private void loadPlayers(Consumer<Result<List<Player>>> callback, boolean forceRefresh, boolean network) {
 		Minecraft client = Minecraft.getInstance();
-		SharingWorldContext context = context(client);
-		String token = auth.sessionToken();
-		if (token.isBlank() || auth.snapshot().status() != SharingAuthService.Status.SIGNED_IN) {
-			complete(client, callback, Result.failure("Minecraft account verification is required before sharing."));
-			return;
-		}
-		if (context == null) {
-			complete(client, callback, Result.failure(SharingContextResolver.unavailableMessage(client)));
-			return;
-		}
-		playerDiscovery.load(token, context, forceRefresh, network).whenComplete((players, error) -> {
-			complete(client, callback, error == null ? Result.success(playerSuggestions(players, context)) : Result.failure(message(error)));
-		});
+		lookup.load(forceRefresh, network, (players, failure) ->
+			complete(client, callback, players != null ? Result.success(players) : Result.failure(failure)),
+			WaypointSharingService::message);
 	}
 
 	/** Recent verified rows can stay visible while the picker fetches a fresh list. */
 	public List<Player> recentPlayers(boolean network) {
-		SharingWorldContext context = context(Minecraft.getInstance());
-		String token = auth.sessionToken();
-		if (context == null || token.isBlank() || auth.snapshot().status() != SharingAuthService.Status.SIGNED_IN) return List.of();
-		return playerSuggestions(playerDiscovery.recent(token, context, network), context);
-	}
-
-	private List<Player> playerSuggestions(List<SharingApiClient.Player> players, SharingWorldContext context) {
-		players.forEach(player -> SharingPlayerIdentities.remember(player.username(), player.uuid()));
-		return SharingPlayerSuggestions.merge(players, context.visiblePlayers(), WaypointSharingService::isLocalUsername);
+		return lookup.recent(network);
 	}
 
 	private CompletableFuture<Boolean> ensurePresence(String token, SharingWorldContext context) {
@@ -211,7 +204,7 @@ public final class WaypointSharingService {
 			if (firstAcknowledgement) Minecraft.getInstance().execute(() -> {
 				if (context.equals(lastContext) && token.equals(auth.sessionToken())) {
 					PartySyncService.get().requestSync(false);
-					playerDiscovery.load(token, context, false, false).exceptionally(error -> List.of());
+					lookup.warm(token, context, null);
 				}
 			});
 			return online;
@@ -219,7 +212,7 @@ public final class WaypointSharingService {
 	}
 	private void clearPlayerDiscoveryCache() {
 		presence.clear();
-		playerDiscovery.clear();
+		lookup.clear();
 	}
 
 	public void sendOneTime(

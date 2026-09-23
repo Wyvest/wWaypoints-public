@@ -249,6 +249,12 @@ final class SharingLiveConnection {
 							acceptBaseline(event);
 						} else if ("changed".equals(type) && ready) {
 							acceptChange(event);
+						} else if ("message".equals(type)) {
+							// Sent in full by the backend. The client never asks
+							// for these; a request per message per player would
+							// cost more than the payload being delivered.
+							ClientMessage message = ClientMessage.fromSignal(event);
+							if (message != null) ClientMessageService.get().deliver(message);
 						}
 						else throw new IllegalArgumentException("Unexpected sharing event");
 						lastMessageAt = clock.getAsLong();

@@ -204,15 +204,24 @@ backend reach a client on the title screen; holding one idle connection is
 cheaper than any re-check. Sharing-resource signals that arrive in a menu are
 carried forward for the next in-world sync rather than dropped.
 
-`ClientMessageService` reads `/api/v2/client/session` for entitlement and waiting
-messages together, and posts acknowledgements to
-`/api/v2/client/announcements/ack`. It is not on a timer: it reads once per
-session and again only when the `client` channel moves. Its `CLIENT_API` URI is
-declared before the singleton on purpose, because a static initialiser built in
-the other order produces a transport with a null base and every request then
-fails before reaching the network, silently. Entitlement details never gate this
-response: a player with no Patreon link, subscription or credits still connects
-and receives messages, and only the sharing features themselves are gated. `ClientMessagePrompt`
+`ClientMessageService` never requests a message. The backend pushes each one in
+full as a `message` frame on the stream, with everything still unacknowledged
+re-sent on every opening frame, so a dropped frame repairs itself on the next
+reconnect without a client-side retry. The only request it makes is the
+acknowledgement POST to `/api/v2/client/announcements/ack`, which is a write.
+`/api/v2/client/session` still serves entitlement and waiting messages together
+for callers that want them, but the client does not use it for messages. Its
+`CLIENT_API` URI is declared before the singleton on purpose, because a static
+initialiser built in the other order produces a transport with a null base and
+every request then fails before reaching the network, silently; the transport
+now rejects a null base at construction. Entitlement never gates delivery: a
+player with no Patreon link, subscription or credits still connects and receives
+messages, and only the sharing features themselves are gated.
+
+`MessageMarkdown` renders the small Markdown subset a message body may use:
+bold, italic, underline, strikethrough and inline code. It carries no links,
+images, HTML or click/hover events, and anything unrecognised is shown as the
+literal characters typed. `ClientMessagePrompt`
 shows `ClientMessageScreen` over the title screen only, which covers both launch
 and returning to the menu from a world; acknowledgement is recorded locally
 first so a failed request cannot trap a player behind a popup. An update message

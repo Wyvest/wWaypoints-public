@@ -15,9 +15,12 @@ class ClientMessageServiceInitTest {
 	 */
 	@Test
 	void serviceInitialisesWithAUsableTransport() {
+		// Constructing the singleton is the part that exercises the ordering:
+		// its transport is built from a static URI declared in the same class.
+		// Methods that reach SharingAuthService are not exercised here, because
+		// that needs a Minecraft loader to resolve the config folder.
+		assertDoesNotThrow(ClientMessageService::get, "singleton must initialise");
 		assertNotNull(ClientMessageService.get(), "singleton must initialise");
-		assertDoesNotThrow(() -> ClientMessageService.get().request(),
-			"a constructed service must accept a refresh request");
 	}
 
 	/** A null base is a wiring mistake and must be rejected where it is made. */

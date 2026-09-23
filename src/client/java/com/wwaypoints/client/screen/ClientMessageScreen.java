@@ -42,11 +42,14 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 
 	private static Component title(ClientMessage message) {
 		if (message == null) return Component.empty();
-		return message.kind() == ClientMessage.Kind.UPDATE ? UPDATE_TITLE : Component.literal(message.title());
+		return message.kind() == ClientMessage.Kind.UPDATE ? UPDATE_TITLE : MessageMarkdown.render(message.title());
 	}
 
 	private Component body() {
-		return message.kind() == ClientMessage.Kind.UPDATE ? UPDATE_BODY : Component.literal(message.body());
+		// Operator text is written in a dashboard field, so it supports the small
+		// Markdown subset MessageMarkdown accepts. The update wording is ours and
+		// is already a component.
+		return message.kind() == ClientMessage.Kind.UPDATE ? UPDATE_BODY : MessageMarkdown.render(message.body());
 	}
 
 	@Override

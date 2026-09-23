@@ -28,6 +28,12 @@ public record ClientMessage(String id, Kind kind, String title, String body) {
 		return kind == Kind.UPDATE || (!title.isBlank() && !body.isBlank());
 	}
 
+	/** Decode one message pushed down the event stream. */
+	static ClientMessage fromSignal(JsonObject event) {
+		ClientMessage message = parseOne(event);
+		return message != null && message.valid() ? message : null;
+	}
+
 	static List<ClientMessage> parse(JsonObject payload) {
 		List<ClientMessage> result = new ArrayList<>();
 		JsonElement raw = payload == null ? null : payload.get("announcements");

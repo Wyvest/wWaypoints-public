@@ -39,7 +39,6 @@ public final class ClientMessagePrompt {
 		// the socket would only exist while playing and nothing would arrive.
 		ClientMessageService service = ClientMessageService.get();
 		service.tickMenuStream(client);
-		service.menuTick(client);
 		if (showing || client.level != null) return;
 		long now = System.currentTimeMillis();
 		if (now < nextAttemptAt) return;

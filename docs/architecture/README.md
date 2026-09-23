@@ -172,15 +172,40 @@ Hoplite integration requests a fresh native roster and pauses folder recreation 
 that response arrives. Cloud removal alone does not clear native membership; scan
 failures retry, and stale notification IDs cannot suspend a newer cloud party.
 
-`SharingLiveConnection` maintains an account-scoped WebSocket to the existing
-backend `/api/v1/sharing/events` endpoint while in a world. It carries only
-authenticated refresh hints, never waypoint payloads or client-supplied writes.
-`party` and `folders` hints refresh only that resource; general hints and the
-initial `ready` event refresh invitations, folders, party state, and notifications.
-The game thread coalesces hints and local saves. Authoritative REST calls retain
-all context, permission, and revision checks. Connected clients use a five-minute
-safety refresh; disconnected party/folder polling is 30 seconds and notification
-polling is 60 seconds.
+`SharingLiveConnection` maintains an account-scoped WebSocket to the backend
+`/api/v2/sharing/events` endpoint while in a world. It carries only authenticated
+refresh signals, never waypoint payloads or client-supplied writes. Each signal
+names a `kind` (`all`, `party`, `folders`, `client`) and the `rev` it refers to;
+the `ready` frame carries every channel's baseline at once. A signal for a
+revision the client already holds produces no refresh, so a client's own write
+coming back and a reconnect that missed nothing both perform zero reads. This is
+the difference from v1, which announced only that something changed and caused a
+full re-read every time. Revisions are account-scoped and are discarded with the
+session token.
+
+The `client` channel is not a sharing resource: it reports entitlement changes
+and waiting operator messages, and is routed to `SharingAuthService`
+and `ClientMessageService` rather than into the resource refresh mask. It is what
+allows the session re-check interval to be ten minutes instead of the thirty
+seconds 0.8.0 used. The game thread coalesces signals and local saves.
+Authoritative REST calls retain all context, permission, and revision checks.
+Connected clients use a five-minute safety refresh; disconnected party/folder
+polling is 30 seconds and notification polling is 60 seconds.
+
+`SharingHttpTransport` reports the running release in `X-WWaypoints-Version` on
+every request. The backend's operator-controlled legacy switch uses that header
+to decide which clients to keep serving; an absent value reads as pre-0.8.1,
+because 0.8.0 never sent one. `/api/v1/sharing/events` remains served for those
+clients until an operator turns the switch off.
+
+`ClientMessageService` reads `/api/v2/client/session` for entitlement and waiting
+messages together, and posts acknowledgements to
+`/api/v2/client/announcements/ack`. It is not on a timer: it reads once per
+session and again only when the `client` channel moves. `ClientMessagePrompt`
+shows `ClientMessageScreen` over the title screen only, which covers both launch
+and returning to the menu from a world; acknowledgement is recorded locally
+first so a failed request cannot trap a player behind a popup. An update message
+carries no server-supplied text: that wording lives in the client.
 Heartbeat timeout and bounded exponential reconnect backoff handle failed or
 unsupported upgrades. World disconnect/account changes close the socket and
 invalidate old callbacks. The transport uses Java's built-in WebSocket API across

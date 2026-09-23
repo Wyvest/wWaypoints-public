@@ -299,6 +299,10 @@ public class WaypointsClient
 		// Runs before the policy gate: optional-mod render compatibility is independent of whether
 		// the server permits waypoint features.
 		com.wwaypoints.client.compat.GnetumCompat.tick();
+		// Runs before the server policy gate: an operator message is about the
+		// player's account and their copy of the mod, not about whatever server
+		// they happen to be connected to, and it is only ever shown in the menu.
+		com.wwaypoints.client.screen.ClientMessagePrompt.tick(client);
 		if (!ServerFeaturePolicy.allowsMod()) {
 			enforceServerPolicy(client);
 			return;

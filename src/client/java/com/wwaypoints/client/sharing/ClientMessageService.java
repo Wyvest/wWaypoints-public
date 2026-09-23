@@ -141,6 +141,20 @@ public final class ClientMessageService {
 	 * launch, and again when somebody who is already playing disconnects back to
 	 * the menu.
 	 */
+	/**
+	 * Drive the service from the menu, where the ordinary sharing tick does not
+	 * run.
+	 *
+	 * There is no timer here on purpose. The event stream is kept connected in
+	 * the menu too, so the backend tells this client when a message is waiting
+	 * and it reads exactly once in response. A periodic re-check would be
+	 * polling, which is the cost this whole design exists to remove.
+	 */
+	public void tickMenuStream(Minecraft client) {
+		WaypointSharingService.get().tickMenuStream(client);
+		menuTick(client);
+	}
+
 	public void menuTick(Minecraft client) {
 		if (client == null || client.level != null) return;
 		// The stored session token is enough here. Requiring a completed

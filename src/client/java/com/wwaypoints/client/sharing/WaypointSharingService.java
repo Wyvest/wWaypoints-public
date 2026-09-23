@@ -24,7 +24,7 @@ public final class WaypointSharingService {
 	private static final WaypointSharingService INSTANCE = new WaypointSharingService();
 	private final SharingAuthService auth = SharingAuthService.get();
 	private final SharingApiClient api = new SharingApiClient();
-	private final SharingLiveConnection live = new SharingLiveConnection();
+	private final SharingAccountStream stream = new SharingAccountStream(auth);
 	private final SharingStateStore state = new SharingStateStore();
 	private final SharingUploadSchedule uploads = new SharingUploadSchedule();
 	private final SharedFolderThrottledEdits folderEdits = new SharedFolderThrottledEdits();
@@ -67,7 +67,7 @@ public final class WaypointSharingService {
 		uploads.consumed();
 		lastContext = null;
 		syncPending = false;
-		live.reset();
+		stream.reset();
 		requestedRefresh = 0;
 		invitations = List.of();
 		invitationContextKey = "";
@@ -95,7 +95,7 @@ public final class WaypointSharingService {
 		permissions.clear();
 		uploads.consumed();
 		lastContext = null;
-		live.reset();
+		stream.reset();
 		requestedRefresh = 0;
 		syncPending = false;
 		folderUpdatesPending.clear();
@@ -117,7 +117,7 @@ public final class WaypointSharingService {
 		if (client == null || client.player == null || client.level == null) return;
 		SharingWorldContext context = context(client);
 		if (context == null || !context.valid()) {
-			live.reset();
+			stream.reset();
 			return;
 		}
 		selectSharingContext(context);
@@ -127,7 +127,7 @@ public final class WaypointSharingService {
 		String token = auth.sessionToken();
 		if (account.status() != SharingAuthService.Status.SIGNED_IN || token.isBlank()) {
 			selectSharingAccount("");
-			live.reset();
+			stream.reset();
 			PartySyncService.get().onAuthUnavailable();
 			return;
 		}
@@ -142,22 +142,14 @@ public final class WaypointSharingService {
 				presenceRequest, error == null && Boolean.TRUE.equals(online), System.currentTimeMillis(), SharingRetryBackoff.retryAfterMillis(error))));
 		}
 		if (!presence.confirmed(token, context)) return;
-		live.tick(token);
-		int refresh = live.takeRefresh();
-		// The account channel is not a sharing resource, so it is handled here
-		// rather than being folded into the resource refresh mask. It is what
-		// replaces 0.8.0's thirty-second /api/v1/auth/session poll: entitlement
-		// is re-checked and waiting messages are read only when told to.
-		if ((refresh & SharingLiveConnection.CLIENT) != 0) {
-			auth.requestRevalidation();
-			ClientMessageService.get().request();
-		}
-		refresh &= ~SharingLiveConnection.CLIENT;
+		// The account channel is routed inside the stream; only sharing-resource
+		// bits come back here.
+		int refresh = stream.tick(token);
 		requestedRefresh |= refresh & ~SharingLiveConnection.PARTY;
 		if ((refresh & SharingLiveConnection.PARTY) != 0) {
 			PartySyncService.get().requestSync(refresh == SharingLiveConnection.ALL);
 		}
-		PartySyncService.get().tick(client, context, token, live.connected());
+		PartySyncService.get().tick(client, context, token, stream.connected());
 		PartyWarpService.get().tick(client, context, token);
 		if (!syncPending && now < nextSyncAt
 			&& requestedRefresh == 0 && uploads.ready(now)) uploadLocalFolders(token, context);
@@ -168,10 +160,15 @@ public final class WaypointSharingService {
 			requestedRefresh = 0;
 			if (now >= nextSyncAt) {
 				scope = SharingLiveConnection.ALL;
-				nextSyncAt = now + (live.connected() ? SharingLiveConnection.SAFETY_REFRESH_MS : SYNC_INTERVAL_MS);
+				nextSyncAt = now + (stream.connected() ? SharingLiveConnection.SAFETY_REFRESH_MS : SYNC_INTERVAL_MS);
 			}
 			sync(token, context, client, scope);
 		}
+	}
+
+	/** Keep the account socket alive in menus; see SharingAccountStream. */
+	void tickMenuStream(Minecraft client) {
+		requestedRefresh |= stream.tickMenu(client);
 	}
 
 	public void loadPlayers(Consumer<Result<List<Player>>> callback) {

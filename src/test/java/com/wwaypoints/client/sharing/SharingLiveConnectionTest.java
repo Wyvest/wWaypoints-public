@@ -18,7 +18,7 @@ class SharingLiveConnectionTest {
 		h.connection.tick("account-a");
 		FakeSocket socket = h.open(0);
 		socket.text("{\"type\":\"ready\",\"rev\":1,\"party\":1,\"folders\":1,\"client\":1}", true);
-		assertEquals(SharingLiveConnection.ALL, h.connection.takeRefresh());
+		assertEquals(SharingLiveConnection.ALL | SharingLiveConnection.CLIENT, h.connection.takeRefresh());
 		socket.text("{\"type\":\"changed\",\"kind\":\"party\",\"rev\":2}", true);
 		assertEquals(SharingLiveConnection.PARTY, h.connection.takeRefresh());
 		socket.text("{\"type\":\"changed\",\"kind\":\"folders\",\"rev\":2}", true);
@@ -39,7 +39,7 @@ class SharingLiveConnectionTest {
 		h.connection.tick("account-a");
 		FakeSocket socket = h.open(0);
 		socket.text("{\"type\":\"ready\",\"rev\":5,\"party\":7,\"folders\":9,\"client\":3}", true);
-		assertEquals(SharingLiveConnection.ALL, h.connection.takeRefresh());
+		assertEquals(SharingLiveConnection.ALL | SharingLiveConnection.CLIENT, h.connection.takeRefresh());
 		socket.text("{\"type\":\"changed\",\"kind\":\"party\",\"rev\":7}", true);
 		assertEquals(0, h.connection.takeRefresh());
 		socket.text("{\"type\":\"changed\",\"kind\":\"folders\",\"rev\":9}", true);
@@ -77,7 +77,7 @@ class SharingLiveConnectionTest {
 		FakeSocket first = h.open(0);
 		String ready = "{\"type\":\"ready\",\"rev\":4,\"party\":4,\"folders\":4,\"client\":4}";
 		first.text(ready, true);
-		assertEquals(SharingLiveConnection.ALL, h.connection.takeRefresh());
+		assertEquals(SharingLiveConnection.ALL | SharingLiveConnection.CLIENT, h.connection.takeRefresh());
 		first.listener.onClose(first, 1000, "");
 		// The drop itself restores polling; drain that before measuring the
 		// reconnect, which is the behaviour under test.
@@ -87,6 +87,23 @@ class SharingLiveConnectionTest {
 		FakeSocket second = h.open(1);
 		second.text(ready, true);
 		assertEquals(0, h.connection.takeRefresh());
+	}
+
+	/**
+	 * A first connection must read the account channel as well as the sharing
+	 * resources. Nothing else ever asks: there is no timer in this path, so if
+	 * the opening frame does not request it, a launch never learns that a
+	 * message is waiting.
+	 */
+	@Test
+	void firstConnectionAlsoReadsTheAccountChannel() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\",\"rev\":1,\"party\":1,\"folders\":1,\"client\":1}", true);
+		int refresh = h.connection.takeRefresh();
+		assertTrue((refresh & SharingLiveConnection.CLIENT) != 0, "opening frame must request the account channel");
+		assertTrue((refresh & SharingLiveConnection.ALL) == SharingLiveConnection.ALL, "opening frame must request the sharing resources");
 	}
 
 	@Test

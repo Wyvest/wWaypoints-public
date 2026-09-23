@@ -1,0 +1,64 @@
+package com.wwaypoints.client.sharing;
+
+import net.minecraft.client.Minecraft;
+
+/**
+ * Owns the account-scoped event socket and decides what its signals mean.
+ *
+ * The connection is deliberately not tied to being in a world. The backend
+ * needs a way to reach a client sitting in a menu, and holding one idle socket
+ * is far cheaper than any periodic re-check would be. Keeping it here rather
+ * than inside WaypointSharingService is what makes that possible: the sharing
+ * service has nothing to do without a world, but the account still does.
+ *
+ * The account channel is handled here and never handed back to the caller.
+ * Entitlement changes and waiting messages are not sharing resources and do not
+ * need a world context, so routing them at the point they arrive keeps the
+ * distinction in one place.
+ */
+final class SharingAccountStream {
+	private final SharingLiveConnection live = new SharingLiveConnection();
+	private final SharingAuthService auth;
+
+	SharingAccountStream(SharingAuthService auth) {
+		this.auth = auth;
+	}
+
+	boolean connected() { return live.connected(); }
+
+	void reset() { live.reset(); }
+
+	/**
+	 * Tick the socket and return the sharing-resource bits for the caller to
+	 * apply. The account channel is consumed here.
+	 */
+	int tick(String token) {
+		live.tick(token);
+		return route(live.takeRefresh());
+	}
+
+	/**
+	 * Keep the socket alive outside a world.
+	 *
+	 * Sharing resources cannot be read without a world context, so their bits
+	 * are returned for the next in-world sync to apply rather than dropped: a
+	 * hint that arrives in the menu still matters once the player joins.
+	 */
+	int tickMenu(Minecraft client) {
+		if (client == null || client.level != null) return 0;
+		String token = auth.sessionToken();
+		if (token.isBlank()) {
+			live.reset();
+			return 0;
+		}
+		return tick(token);
+	}
+
+	private int route(int refresh) {
+		if ((refresh & SharingLiveConnection.CLIENT) != 0) {
+			auth.requestRevalidation();
+			ClientMessageService.get().request();
+		}
+		return refresh & ~SharingLiveConnection.CLIENT;
+	}
+}

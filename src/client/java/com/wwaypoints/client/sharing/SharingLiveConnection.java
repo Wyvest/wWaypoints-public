@@ -154,7 +154,11 @@ final class SharingLiveConnection {
 		long folders = revisionOf(event, "folders");
 		long client = revisionOf(event, "client");
 		if (!baseline) {
-			refresh |= ALL;
+			// A first connection knows nothing, so it reads everything once,
+			// including the account channel. Without CLIENT here a launch would
+			// never learn about a waiting message, because nothing else asks:
+			// there is no timer anywhere in this path by design.
+			refresh |= ALL | CLIENT;
 		} else {
 			if (all != revAll) refresh |= ALL;
 			if (party != revParty) refresh |= PARTY;

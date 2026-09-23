@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 final class SharingApiClient {
 	private static final URI API = SharingBackend.endpoint("/api/v1/sharing/");
 	static final URI EVENTS = SharingBackend.events();
+	static final URI EVENTS_V2 = SharingBackend.eventsV2();
 	private final SharingHttpTransport transport;
 	private static final Gson gson = new Gson();
 

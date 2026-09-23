@@ -45,9 +45,19 @@ final class SharingBackend {
 	static URI origin() { return Selected.ORIGIN; }
 	static URI endpoint(String path) { return origin().resolve(path); }
 	static URI events() { return events(origin()); }
-	static URI events(URI origin) {
+	static URI events(URI origin) { return socket(origin, "/api/v1/sharing/events"); }
+
+	/**
+	 * The v2 stream. It carries the revision each signal refers to, so a client
+	 * that already holds that revision can skip the read entirely rather than
+	 * re-reading and being told nothing changed.
+	 */
+	static URI eventsV2() { return eventsV2(origin()); }
+	static URI eventsV2(URI origin) { return socket(origin, "/api/v2/sharing/events"); }
+
+	private static URI socket(URI origin, String path) {
 		return URI.create(("https".equals(origin.getScheme()) ? "wss" : "ws")
-			+ "://" + origin.getRawAuthority() + "/api/v1/sharing/events");
+			+ "://" + origin.getRawAuthority() + path);
 	}
 
 	static URI select(String override, boolean development) {

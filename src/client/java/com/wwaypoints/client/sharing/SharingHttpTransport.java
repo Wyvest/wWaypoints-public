@@ -80,6 +80,11 @@ final class SharingHttpTransport {
 			HttpRequest.Builder request = HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(12))
 				.header("Authorization", "Bearer " + token).header("X-WSmoothie-Client", "wWaypoints")
 				.header("X-WWaypoints-Format", "11")
+				// Every sharing request reports the release. The backend's legacy
+				// switch decides who to keep serving by this header, and a client
+				// that does not send one is treated as pre-0.8.1, because 0.8.0
+				// never sent it and that absence is the only signal there is.
+				.header("X-WWaypoints-Version", ClientReleaseVersion.current())
 				.header("Accept", "application/json").header("Accept-Encoding", "gzip");
 			if (previous != null) request.header("If-None-Match", previous.etag());
 			if (json == null) request.method(method, HttpRequest.BodyPublishers.noBody());

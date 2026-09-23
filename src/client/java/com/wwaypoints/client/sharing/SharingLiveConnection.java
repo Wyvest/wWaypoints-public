@@ -11,13 +11,27 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongSupplier;
 
-/** Optional refresh hints. Authenticated REST remains authoritative for all shared data. */
+/**
+ * Optional refresh hints. Authenticated REST remains authoritative for all shared data.
+ *
+ * This speaks the v2 stream, which differs from v1 in carrying the revision each
+ * signal refers to. A signal whose revision the client already holds produces no
+ * refresh at all, which removes the read rather than making it cheaper: on v1 a
+ * reconnect always re-read everything, and 43% of production traffic arrived as
+ * conditional reads that ended in 304.
+ *
+ * v2 also carries an account channel for entitlement changes and waiting
+ * messages, which is what lets this client stop polling /api/v1/auth/session
+ * every thirty seconds the way 0.8.0 does.
+ */
 final class SharingLiveConnection {
 	static final long SAFETY_REFRESH_MS = 300_000L;
 	static final int PARTY = 1;
 	static final int FOLDERS = 2;
 	static final int INBOX = 4;
 	static final int ALL = PARTY | FOLDERS | INBOX;
+	/** Entitlement changed, or a message is waiting. Never implied by ALL. */
+	static final int CLIENT = 8;
 	private static final long STALE_MS = 130_000L;
 	private static final int MAX_MESSAGE_CHARS = 1_024;
 	private final Connector connector;
@@ -32,6 +46,10 @@ final class SharingLiveConnection {
 	private boolean ready;
 	private int refresh;
 	private WebSocket socket;
+	// Last revision observed per channel, and whether any baseline is held at
+	// all. Without a baseline the client has to read; with one it can compare.
+	private boolean baseline;
+	private long revAll, revParty, revFolders, revClient;
 
 	SharingLiveConnection() {
 		this(defaultConnector(), System::currentTimeMillis, () -> ThreadLocalRandom.current().nextLong(500L));
@@ -49,7 +67,7 @@ final class SharingLiveConnection {
 			.connectTimeout(Duration.ofSeconds(8))
 			.header("Authorization", "Bearer " + token)
 			.header("X-WSmoothie-Client", "wWaypoints")
-			.buildAsync(SharingApiClient.EVENTS, listener);
+			.buildAsync(SharingApiClient.EVENTS_V2, listener);
 	}
 
 	synchronized void tick(String nextToken) {
@@ -97,6 +115,10 @@ final class SharingLiveConnection {
 		token = "";
 		retryAt = 0L;
 		retryDelay = 1_000L;
+		// Revisions belong to an account. Dropping them with the token stops a
+		// different account inheriting another's baseline and skipping reads.
+		baseline = false;
+		revAll = revParty = revFolders = revClient = 0L;
 		if (previous != null) previous.abort();
 	}
 
@@ -112,6 +134,70 @@ final class SharingLiveConnection {
 		retryAt = clock.getAsLong() + retryDelay + jitter.getAsLong();
 		retryDelay = Math.min(60_000L, retryDelay * 2L);
 		if (previous != null) previous.abort();
+	}
+
+	private static long revisionOf(com.google.gson.JsonObject event, String field) {
+		var value = event.get(field);
+		return value != null && value.isJsonPrimitive() ? value.getAsLong() : 0L;
+	}
+
+	/**
+	 * The ready frame carries every channel's current revision. On the first
+	 * connection of a session there is nothing to compare against and everything
+	 * must be read. On a later reconnect, only the channels that actually moved
+	 * while the socket was down produce a refresh, so a brief disconnect no
+	 * longer costs a full re-read of four resources.
+	 */
+	private void acceptBaseline(com.google.gson.JsonObject event) {
+		long all = revisionOf(event, "rev");
+		long party = revisionOf(event, "party");
+		long folders = revisionOf(event, "folders");
+		long client = revisionOf(event, "client");
+		if (!baseline) {
+			refresh |= ALL;
+		} else {
+			if (all != revAll) refresh |= ALL;
+			if (party != revParty) refresh |= PARTY;
+			if (folders != revFolders) refresh |= FOLDERS;
+			if (client != revClient) refresh |= CLIENT;
+		}
+		revAll = all;
+		revParty = party;
+		revFolders = folders;
+		revClient = client;
+		baseline = true;
+	}
+
+	/**
+	 * A change signal names one channel and the revision it moved to. An
+	 * unchanged revision means this client already holds that state, which
+	 * happens whenever its own write produced the signal, so it reads nothing.
+	 */
+	private void acceptChange(com.google.gson.JsonObject event) {
+		String kind = event.has("kind") ? event.get("kind").getAsString() : "all";
+		long revision = revisionOf(event, "rev");
+		switch (kind) {
+			case "party" -> {
+				if (revision != 0L && revision == revParty) return;
+				revParty = revision;
+				refresh |= PARTY;
+			}
+			case "folders" -> {
+				if (revision != 0L && revision == revFolders) return;
+				revFolders = revision;
+				refresh |= FOLDERS;
+			}
+			case "client" -> {
+				if (revision != 0L && revision == revClient) return;
+				revClient = revision;
+				refresh |= CLIENT;
+			}
+			default -> {
+				if (revision != 0L && revision == revAll) return;
+				revAll = revision;
+				refresh |= ALL;
+			}
+		}
 	}
 
 	@FunctionalInterface
@@ -154,15 +240,10 @@ final class SharingLiveConnection {
 						String type = event.get("type").getAsString();
 						if ("ready".equals(type)) {
 							ready = true;
-							refresh |= ALL;
 							retryDelay = 1_000L;
+							acceptBaseline(event);
 						} else if ("changed".equals(type) && ready) {
-							String scope = event.has("scope") ? event.get("scope").getAsString() : "all";
-							refresh |= switch (scope) {
-								case "party" -> PARTY;
-								case "folders" -> FOLDERS;
-								default -> ALL;
-							};
+							acceptChange(event);
 						}
 						else throw new IllegalArgumentException("Unexpected sharing event");
 						lastMessageAt = clock.getAsLong();

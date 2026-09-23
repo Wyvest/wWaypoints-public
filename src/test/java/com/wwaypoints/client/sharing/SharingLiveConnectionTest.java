@@ -17,15 +17,76 @@ class SharingLiveConnectionTest {
 		Harness h = new Harness();
 		h.connection.tick("account-a");
 		FakeSocket socket = h.open(0);
-		socket.text("{\"type\":\"ready\"}", true);
+		socket.text("{\"type\":\"ready\",\"rev\":1,\"party\":1,\"folders\":1,\"client\":1}", true);
 		assertEquals(SharingLiveConnection.ALL, h.connection.takeRefresh());
-		socket.text("{\"type\":\"changed\",\"scope\":\"party\"}", true);
+		socket.text("{\"type\":\"changed\",\"kind\":\"party\",\"rev\":2}", true);
 		assertEquals(SharingLiveConnection.PARTY, h.connection.takeRefresh());
-		socket.text("{\"type\":\"changed\",\"scope\":\"folders\"}", true);
+		socket.text("{\"type\":\"changed\",\"kind\":\"folders\",\"rev\":2}", true);
 		assertEquals(SharingLiveConnection.FOLDERS, h.connection.takeRefresh());
-		socket.text("{\"type\":\"changed\",\"scope\":\"party\"}", true);
-		socket.text("{\"type\":\"changed\",\"scope\":\"folders\"}", true);
+		socket.text("{\"type\":\"changed\",\"kind\":\"party\",\"rev\":3}", true);
+		socket.text("{\"type\":\"changed\",\"kind\":\"folders\",\"rev\":3}", true);
 		assertEquals(SharingLiveConnection.PARTY | SharingLiveConnection.FOLDERS, h.connection.takeRefresh());
+	}
+
+	/**
+	 * The point of v2. A signal naming a revision this client already holds is
+	 * usually its own write coming back, and re-reading to be told nothing
+	 * changed is exactly the traffic the stream exists to remove.
+	 */
+	@Test
+	void signalsForAnAlreadyHeldRevisionCauseNoRefresh() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\",\"rev\":5,\"party\":7,\"folders\":9,\"client\":3}", true);
+		assertEquals(SharingLiveConnection.ALL, h.connection.takeRefresh());
+		socket.text("{\"type\":\"changed\",\"kind\":\"party\",\"rev\":7}", true);
+		assertEquals(0, h.connection.takeRefresh());
+		socket.text("{\"type\":\"changed\",\"kind\":\"folders\",\"rev\":9}", true);
+		assertEquals(0, h.connection.takeRefresh());
+		// A revision that genuinely moved still refreshes.
+		socket.text("{\"type\":\"changed\",\"kind\":\"party\",\"rev\":8}", true);
+		assertEquals(SharingLiveConnection.PARTY, h.connection.takeRefresh());
+	}
+
+	/**
+	 * The account channel is separate from the sharing resources: it means the
+	 * entitlement moved or a message is waiting, and must not be folded into a
+	 * resource refresh.
+	 */
+	@Test
+	void accountChannelIsReportedSeparatelyFromSharingResources() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\",\"rev\":1,\"party\":1,\"folders\":1,\"client\":1}", true);
+		h.connection.takeRefresh();
+		socket.text("{\"type\":\"changed\",\"kind\":\"client\",\"rev\":2}", true);
+		assertEquals(SharingLiveConnection.CLIENT, h.connection.takeRefresh());
+		assertEquals(0, h.connection.takeRefresh());
+	}
+
+	/**
+	 * A reconnect that has missed nothing performs no reads. On v1 every
+	 * reconnect re-read all four resources regardless.
+	 */
+	@Test
+	void reconnectWithUnchangedRevisionsReadsNothing() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket first = h.open(0);
+		String ready = "{\"type\":\"ready\",\"rev\":4,\"party\":4,\"folders\":4,\"client\":4}";
+		first.text(ready, true);
+		assertEquals(SharingLiveConnection.ALL, h.connection.takeRefresh());
+		first.listener.onClose(first, 1000, "");
+		// The drop itself restores polling; drain that before measuring the
+		// reconnect, which is the behaviour under test.
+		h.connection.takeRefresh();
+		h.now.set(h.now.get() + 120_000L);
+		h.connection.tick("account-a");
+		FakeSocket second = h.open(1);
+		second.text(ready, true);
+		assertEquals(0, h.connection.takeRefresh());
 	}
 
 	@Test

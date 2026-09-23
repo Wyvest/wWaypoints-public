@@ -33,7 +33,14 @@ final class SharingHttpTransport {
 	private int cacheBytes;
 
 	SharingHttpTransport(URI base) { this(base, SharingRetryBackoff.SHARED); }
-	SharingHttpTransport(URI base, SharingRetryBackoff backoff) { this.base = base; this.backoff = backoff; }
+	SharingHttpTransport(URI base, SharingRetryBackoff backoff) {
+		// Fail loudly at construction rather than with a NullPointerException on
+		// the first request. A null base here means a static initialiser ran in
+		// the wrong order, which is invisible otherwise: every request fails
+		// before it reaches the network and nothing appears in any server log.
+		this.base = java.util.Objects.requireNonNull(base, "sharing transport base");
+		this.backoff = backoff;
+	}
 	long retryAfterMillis(String token) { return backoff.remaining(base + "\u0000" + token); }
 
 	static HttpClient httpClient() { return CLIENT; }

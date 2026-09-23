@@ -25,8 +25,12 @@ import java.util.concurrent.CompletableFuture;
  * without either one owning the state.
  */
 public final class ClientMessageService {
-	private static final ClientMessageService INSTANCE = new ClientMessageService();
+	// Declared before INSTANCE on purpose. Static initialisers run in source
+	// order, so a singleton declared above this would be constructed while the
+	// URI was still null and every request would fail with a NullPointerException
+	// before reaching the network.
 	private static final URI CLIENT_API = SharingBackend.endpoint("/api/v2/client/");
+	private static final ClientMessageService INSTANCE = new ClientMessageService();
 
 	// The shared transport already reports the release version on every request,
 	// which is what lets the backend target a message at one build.

@@ -90,6 +90,7 @@ final class SharingLiveConnection {
 				}
 			});
 		} catch (RuntimeException error) {
+			com.wwaypoints.WaypointsMod.LOGGER.warn("wWaypoints stream: connect threw", error);
 			fail(attempt);
 		}
 	}

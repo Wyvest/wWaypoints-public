@@ -198,10 +198,21 @@ to decide which clients to keep serving; an absent value reads as pre-0.8.1,
 because 0.8.0 never sent one. `/api/v1/sharing/events` remains served for those
 clients until an operator turns the switch off.
 
+`SharingAccountStream` owns the socket and routes the `client` channel.
+It is kept connected in menus as well as in a world, which is what lets the
+backend reach a client on the title screen; holding one idle connection is
+cheaper than any re-check. Sharing-resource signals that arrive in a menu are
+carried forward for the next in-world sync rather than dropped.
+
 `ClientMessageService` reads `/api/v2/client/session` for entitlement and waiting
 messages together, and posts acknowledgements to
 `/api/v2/client/announcements/ack`. It is not on a timer: it reads once per
-session and again only when the `client` channel moves. `ClientMessagePrompt`
+session and again only when the `client` channel moves. Its `CLIENT_API` URI is
+declared before the singleton on purpose, because a static initialiser built in
+the other order produces a transport with a null base and every request then
+fails before reaching the network, silently. Entitlement details never gate this
+response: a player with no Patreon link, subscription or credits still connects
+and receives messages, and only the sharing features themselves are gated. `ClientMessagePrompt`
 shows `ClientMessageScreen` over the title screen only, which covers both launch
 and returning to the menu from a world; acknowledgement is recorded locally
 first so a failed request cannot trap a player behind a popup. An update message

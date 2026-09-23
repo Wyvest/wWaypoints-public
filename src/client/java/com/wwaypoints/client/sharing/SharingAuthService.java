@@ -24,6 +24,20 @@ public final class SharingAuthService {
 	private static final URI UNLINK_URI = SharingBackend.endpoint("/unlink");
 	private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(12);
 	private static final long POLL_SECONDS = 2L;
+	/**
+	 * How long a successful validation is trusted before it is checked again.
+	 *
+	 * This was thirty seconds, which made /api/v1/auth/session 22.7% of all
+	 * backend traffic: every player in a world asked twice a minute, forever,
+	 * to notice an entitlement change that almost never happens. The v2 event
+	 * stream now pushes that change, so this is a safety net for clients whose
+	 * stream is down rather than the mechanism, and it can be patient.
+	 *
+	 * requestRevalidation collapses it to zero the moment the stream reports the
+	 * account channel moved, so a membership purchase is still reflected within
+	 * seconds rather than waiting out this interval.
+	 */
+	private static final long SUCCESS_REVALIDATE_MS = TimeUnit.MINUTES.toMillis(10);
 	private static final class InstanceHolder {
 		private static final SharingAuthService INSTANCE = new SharingAuthService(
 			HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NEVER).build(),
@@ -77,6 +91,15 @@ public final class SharingAuthService {
 		} else {
 			requestStatus(sessionToken, generation, onChanged, true);
 		}
+	}
+
+	/**
+	 * Check the account again at the next opportunity. Called when the event
+	 * stream reports the account channel moved, which is how an entitlement
+	 * change reaches a client that is no longer polling for one.
+	 */
+	public synchronized void requestRevalidation() {
+		if (!validationStarted) nextValidationAt = 0L;
 	}
 
 	public synchronized void retryMinecraftAuthentication(Runnable onChanged) {
@@ -396,7 +419,7 @@ public final class SharingAuthService {
 		validationStarted = false;
 		backgroundValidation = false;
 		validationFailures = 0;
-		nextValidationAt = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(30);
+		nextValidationAt = System.currentTimeMillis() + SUCCESS_REVALIDATE_MS;
 		patreonTransition = PatreonTransition.NONE;
 		var client = Minecraft.getInstance();
 		var user = client != null ? client.getUser() : null;

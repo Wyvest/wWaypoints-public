@@ -36,6 +36,15 @@ public final class ClientMessageService {
 	private final Deque<ClientMessage> waiting = new ArrayDeque<>();
 	/** Dismissed this session, so a slow acknowledgement cannot show it twice. */
 	private final Set<String> dismissed = new LinkedHashSet<>();
+	/**
+	 * Closed without being answered, so it is not offered again this session.
+	 *
+	 * Unlike {@link #dismissed} this is never sent to the backend, so the message
+	 * is still outstanding and returns on the next launch. That is the point:
+	 * closing a popup is not an acknowledgement, but it does mean the player has
+	 * seen it and does not want it right now.
+	 */
+	private final Set<String> deferred = new LinkedHashSet<>();
 	private String account = "";
 
 	private ClientMessageService() { }
@@ -51,7 +60,8 @@ public final class ClientMessageService {
 	 * retrying anything.
 	 */
 	synchronized void deliver(ClientMessage message) {
-		if (message == null || !message.valid() || dismissed.contains(message.id())) return;
+		if (message == null || !message.valid()
+			|| dismissed.contains(message.id()) || deferred.contains(message.id())) return;
 		for (ClientMessage existing : waiting) {
 			if (existing.id().equals(message.id())) return;
 		}
@@ -76,12 +86,14 @@ public final class ClientMessageService {
 		account = token;
 		waiting.clear();
 		dismissed.clear();
+		deferred.clear();
 	}
 
 	synchronized void reset() {
 		account = "";
 		waiting.clear();
 		dismissed.clear();
+		deferred.clear();
 	}
 
 	/** The message to show now, or null when there is nothing waiting. */
@@ -114,6 +126,23 @@ public final class ClientMessageService {
 	/** Convenience for UI code that does not hold the session token. */
 	public void acknowledge(ClientMessage message) {
 		acknowledge(message, SharingAuthService.get().sessionToken());
+	}
+
+	/**
+	 * Record that the popup closed without being answered.
+	 *
+	 * The message stays outstanding on the backend and returns on the next
+	 * launch, but it stops being offered for the rest of this session. Without
+	 * this, closing the popup left the message at the head of the queue and the
+	 * prompt reopened it a second later, so Escape appeared to do nothing and the
+	 * player had to keep pressing it. Holding a player in a popup they have
+	 * already looked at is not a reasonable way to ask for an acknowledgement.
+	 */
+	public synchronized void defer(ClientMessage message) {
+		if (message == null || dismissed.contains(message.id())) return;
+		deferred.add(message.id());
+		waiting.removeIf(item -> item.id().equals(message.id()));
+		if (deferred.size() > 64) deferred.remove(deferred.iterator().next());
 	}
 
 	/**

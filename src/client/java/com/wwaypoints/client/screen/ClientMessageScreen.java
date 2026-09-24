@@ -48,6 +48,8 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 	private List<FormattedCharSequence> lines = List.of();
 	private int bodyHeight;
 	private boolean draggingThumb;
+	/** Set once the player answers, so closing afterwards is not a deferral. */
+	private boolean acknowledged;
 	/** Where inside the thumb the drag started, so it does not jump on grab. */
 	private double thumbGrabOffset;
 
@@ -227,8 +229,23 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 	 * player is never blocked from playing either way.
 	 */
 	private void dismiss() {
+		acknowledged = true;
 		ClientMessageService.get().acknowledge(message);
 		if (onDismissed != null) onDismissed.run();
 		closeToParent();
+	}
+
+	/**
+	 * Closing without answering defers the message rather than leaving it queued.
+	 *
+	 * This covers every way the popup can go away unanswered, Escape and being
+	 * replaced by another screen alike. Leaving it queued meant the prompt put it
+	 * straight back up a second later, so the popup could not be closed at all.
+	 */
+	@Override
+	public void removed() {
+		super.removed();
+		if (!acknowledged) ClientMessageService.get().defer(message);
+		if (onDismissed != null) onDismissed.run();
 	}
 }

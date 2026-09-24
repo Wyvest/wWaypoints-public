@@ -29,7 +29,16 @@ public final class ClientMessagePrompt {
 	private static final long RETRY_MS = 1_000L;
 
 	private static long nextAttemptAt;
-	private static boolean showing;
+	/**
+	 * The host screen this opened, or null when nothing of ours is up.
+	 *
+	 * Derived from the live screen rather than latched. A boolean "showing" flag
+	 * was set when the popup opened and cleared only when the player dismissed
+	 * it, so anything else that replaced the screen first, joining a world being
+	 * the obvious one, left the flag stuck true and no message could ever appear
+	 * again for the rest of the session.
+	 */
+	private static Screen openedHost;
 
 	private ClientMessagePrompt() { }
 
@@ -39,19 +48,31 @@ public final class ClientMessagePrompt {
 		// the socket would only exist while playing and nothing would arrive.
 		ClientMessageService service = ClientMessageService.get();
 		service.tickMenuStream(client);
-		if (showing || client.level != null) return;
+		if (client.level != null) {
+			openedHost = null;
+			return;
+		}
+		Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
+		if (openedHost != null) {
+			// Still the screen we opened: leave the player alone. Anything else
+			// means ours is gone and another message may be shown.
+			if (parent == openedHost) return;
+			openedHost = null;
+		}
 		long now = System.currentTimeMillis();
 		if (now < nextAttemptAt) return;
 		nextAttemptAt = now + RETRY_MS;
-		Screen parent = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
 		// Not over options, realms or a settings screen: those steal a click from
 		// somebody part-way through something, and the message keeps until they
 		// return to a menu that is genuinely between sessions.
 		if (!betweenSessions(parent)) return;
 		ClientMessage message = service.next();
 		if (message == null) return;
-		showing = true;
-		ScreenPopupHost.open(parent, new ClientMessageScreen(parent, message, () -> showing = false));
+		com.wwaypoints.WaypointsMod.LOGGER.info("wWaypoints showing message {} over {}", message.id(), parent.getClass().getSimpleName());
+		ScreenPopupHost.open(parent, new ClientMessageScreen(parent, message, () -> openedHost = null));
+		// The host replaced the current screen; remember it so the next tick can
+		// tell "still open" from "closed by something else".
+		openedHost = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
 	}
 
 	private static boolean betweenSessions(Screen screen) {
@@ -60,9 +81,9 @@ public final class ClientMessagePrompt {
 			|| screen instanceof SelectWorldScreen;
 	}
 
-	/** Forget any in-flight prompt, so a disconnect cannot leave this latched. */
+	/** Forget any in-flight prompt. */
 	public static void reset() {
-		showing = false;
+		openedHost = null;
 		nextAttemptAt = 0L;
 	}
 }

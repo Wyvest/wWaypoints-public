@@ -57,6 +57,9 @@ public final class ClientMessageService {
 		}
 		if (waiting.size() >= MAX_WAITING) return;
 		waiting.addLast(message);
+		// One line per message received. Low enough volume to keep, and the only
+		// way to answer "did this player actually get it" from a log.
+		com.wwaypoints.WaypointsMod.LOGGER.info("wWaypoints received message {} ({})", message.id(), message.kind());
 	}
 
 	/**
@@ -69,6 +72,7 @@ public final class ClientMessageService {
 
 	synchronized void selectAccount(String token) {
 		if (account.equals(token)) return;
+		com.wwaypoints.WaypointsMod.LOGGER.info("wWaypoints message account changed, discarding {} waiting", waiting.size());
 		account = token;
 		waiting.clear();
 		dismissed.clear();

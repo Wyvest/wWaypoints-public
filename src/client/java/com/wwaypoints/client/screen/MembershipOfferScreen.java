@@ -31,6 +31,19 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	private boolean renderedFreeOffer, renderedTrial;
 	private boolean powering;
 	private boolean activatingParty;
+	/**
+	 * When another activation attempt is allowed, or zero when none is pending.
+	 *
+	 * A failed attempt used to re-arm immediately and rebuild, which called
+	 * activation again in the same breath. The usual failure is sharing
+	 * backpressure, which refuses instantly until its cooldown expires, so that
+	 * was a tight loop that never got anywhere and never said so.
+	 */
+	private long activationRetryAt;
+	/** Automatic attempts already made, so retrying stays bounded. */
+	private int activationAttempts;
+	/** The party those attempts were spent on, so a new one starts fresh. */
+	private String activationParty = "";
 	private final com.wwaypoints.client.sharing.SharingOfferService offers = com.wwaypoints.client.sharing.SharingOfferService.get();
 
 	private boolean freeOfferVisible() {
@@ -180,6 +193,11 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 			startPatreonLink();
 		}
 		long now = System.currentTimeMillis();
+		if (activationRetryAt != 0L && now >= activationRetryAt) {
+			activationRetryAt = 0L;
+			syncRequested = false;
+			rebuild();
+		}
 		if (pollUntil > now && now >= nextPoll && !checking && !account.paid() && !renderedPartyPowered
 			&& account.status() == SharingAuthService.Status.SIGNED_IN) checkMembership();
 	}
@@ -247,6 +265,22 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		if (ScreenPopupHost.isActive(this)) rebuild();
 	}
 
+	/** Shortest gap between activation attempts, when the server names none. */
+	private static final long ACTIVATION_RETRY_MS = 5_000L;
+
+	/**
+	 * Automatic attempts before the screen gives up and leaves the reason on
+	 * screen.
+	 *
+	 * Retrying is bounded on purpose. The screen can stay open indefinitely, so
+	 * an unbounded retry is a timer against the backend for as long as somebody
+	 * leaves this menu up, which is exactly the load the activation is failing
+	 * on in the first place. A handful of attempts covers a passing burst of
+	 * backpressure; anything longer than that is a real problem the player
+	 * should be told about rather than one the client should keep hammering.
+	 */
+	private static final int ACTIVATION_ATTEMPTS = 3;
+
 	/**
 	 * A synchronization can refresh a party the backend already knows about, but it cannot register
 	 * one it has never seen. A local-only party therefore stays local-only no matter how many times
@@ -258,13 +292,27 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		PartySyncService service = PartySyncService.get();
 		var party = service.snapshot();
 		if (activatingParty || !party.present() || !party.localOnly() || !service.onCurrentNetwork()) return;
+		// A different party gets its own attempts. Otherwise one party that
+		// exhausted them would stop the next one from ever being registered.
+		String identity = party.partyId() + "@" + party.owner();
+		if (!identity.equals(activationParty)) {
+			activationParty = identity;
+			activationAttempts = 0;
+			notice = "";
+		}
 		activatingParty = true;
+		activationAttempts++;
 		offers.activateParty(result -> {
 			activatingParty = false;
 			if (!result.successful()) {
-				// Allow another attempt; the usual cause is transient backpressure.
-				syncRequested = false;
 				notice = result.error();
+				if (activationAttempts < ACTIVATION_ATTEMPTS) {
+					// Come back when the backend said to. It refuses instantly
+					// while its cooldown runs, so retrying sooner only spends
+					// requests to be told the same thing again.
+					activationRetryAt = System.currentTimeMillis()
+						+ Math.max(ACTIVATION_RETRY_MS, offers.sharingCooldownMillis());
+				}
 			}
 			if (ScreenPopupHost.isActive(this)) rebuild();
 		});
@@ -314,7 +362,12 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		else if (account.paid()) {
 			boolean activating = offer == MembershipOffer.PARTY
 				&& PartyMembershipPrompt.visible();
-			status = activating ? "Membership active. Activating party sync…"
+			// A failure reason outranks the progress line. This branch used to
+			// overwrite notice unconditionally, so a paid member whose
+			// activation was being refused saw "Activating party sync" forever
+			// and never learned anything had gone wrong or would be retried.
+			if (activating && !notice.isBlank()) status = notice;
+			else status = activating ? "Membership active. Activating party sync…"
 				: "Membership active. " + (offer == MembershipOffer.PARTY ? "Return to your party." : offer.showsBenefitGrid() ? "Your benefits are ready." : "Continue, then send when you're ready.");
 		}
 		return status;

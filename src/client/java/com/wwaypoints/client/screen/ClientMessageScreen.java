@@ -16,14 +16,23 @@ import java.util.List;
  * the menu scale, the panel chrome and the button style rather than introducing
  * a second look for a screen players see rarely and unexpectedly.
  *
+ * The body scrolls. A message longer than the panel used to be silently cut off
+ * at eight lines, so the only safe message was a short one; now the length a
+ * message may be is a question of what somebody will read rather than of what
+ * the popup happens to fit.
+ *
  * A normal message shows what was written and a single Acknowledge button. An
  * update message shows wording owned by the client, because that text has to
  * stay translatable and must not be a channel for arbitrary server text.
  */
 public final class ClientMessageScreen extends ScaledModalScreen {
 	private static final int PANEL_WIDTH = 360;
-	private static final int PANEL_HEIGHT = 190;
-	private static final int MAX_LINES = 8;
+	private static final int PANEL_HEIGHT = 200;
+	/** Gap between the title and the body, matching the other popups. */
+	private static final int BODY_TOP = 42;
+	private static final int LINE_GAP = 2;
+	/** Width of the scroll track, drawn only when the body overflows. */
+	private static final int TRACK_WIDTH = 3;
 
 	private static final Component UPDATE_TITLE = Component.literal("wWaypoints has been updated");
 	private static final Component UPDATE_BODY = Component.literal(
@@ -32,10 +41,12 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 
 	private final ClientMessage message;
 	private final Runnable onDismissed;
+	private final MessageBodyScroll scroll = new MessageBodyScroll();
 	private List<FormattedCharSequence> lines = List.of();
+	private int bodyHeight;
 
 	public ClientMessageScreen(Screen parent, ClientMessage message, Runnable onDismissed) {
-		super(parent, title(message), PANEL_WIDTH, PANEL_HEIGHT, 140);
+		super(parent, title(message), PANEL_WIDTH, PANEL_HEIGHT, 150);
 		this.message = message;
 		this.onDismissed = onDismissed;
 	}
@@ -52,13 +63,21 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 		return message.kind() == ClientMessage.Kind.UPDATE ? UPDATE_BODY : MessageMarkdown.render(message.body());
 	}
 
+	private int lineHeight() { return font.lineHeight + LINE_GAP; }
+
 	@Override
 	protected void initModal() {
-		lines = font.split(body(), panelWidth - padding * 2);
 		int buttonWidth = Math.min(140, panelWidth - padding * 2);
+		int buttonTop = panelY + panelHeight - padding - buttonHeight;
+		// Reserve the text column for the track so wrapping does not change when
+		// a message turns out to be long enough to scroll.
+		int textWidth = panelWidth - padding * 2 - TRACK_WIDTH - 4;
+		lines = font.split(body(), textWidth);
+		bodyHeight = buttonTop - (panelY + BODY_TOP) - padding;
+		scroll.measure(lines.size(), Math.max(1, bodyHeight / lineHeight()));
 		addModalWidget(new UiButton(
 			panelX + panelWidth - padding - buttonWidth,
-			panelY + panelHeight - padding - buttonHeight,
+			buttonTop,
 			buttonWidth,
 			buttonHeight,
 			Component.literal("Acknowledge"),
@@ -71,10 +90,45 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		int textX = panelX + padding;
-		int textY = panelY + 42;
-		for (int i = 0; i < Math.min(lines.size(), MAX_LINES); i++) {
-			graphics.drawString(font, lines.get(i), textX, textY + i * (font.lineHeight + 2), UiTheme.TEXT_MUTED, false);
+		int textY = panelY + BODY_TOP;
+		int last = Math.min(lines.size(), scroll.offset() + scroll.visible());
+		for (int i = scroll.offset(); i < last; i++) {
+			graphics.drawString(font, lines.get(i), textX,
+				textY + (i - scroll.offset()) * lineHeight(), UiTheme.TEXT_MUTED, false);
 		}
+		if (scroll.scrollable()) renderTrack(graphics, textY);
+	}
+
+	/**
+	 * A plain track and thumb. Two rectangles rather than an icon, so this does
+	 * not need an asset and stays crisp at any menu scale.
+	 */
+	private void renderTrack(GuiGraphics graphics, int textY) {
+		int trackX = panelX + panelWidth - padding - TRACK_WIDTH;
+		int trackHeight = scroll.visible() * lineHeight();
+		graphics.fill(trackX, textY, trackX + TRACK_WIDTH, textY + trackHeight, UiTheme.CONTROL_BG);
+		int thumbHeight = Math.max(12, trackHeight * scroll.visible() / Math.max(1, scroll.total()));
+		int thumbY = textY + Math.round((trackHeight - thumbHeight) * scroll.progress());
+		graphics.fill(trackX, thumbY, trackX + TRACK_WIDTH, thumbY + thumbHeight, UiTheme.PANEL_BORDER_STRONG);
+	}
+
+	@Override
+	public boolean mouseScrolled(
+		double mouseX,
+		double mouseY,
+		//? if >=1.20.2
+		double deltaX,
+		double deltaY
+	) {
+		//? if <1.20.2
+		//double deltaX = 0.0;
+		//? if >=1.20.2 {
+		if (scroll.scrollBy(deltaY)) return true;
+		return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
+		//?} else {
+		/*if (scroll.scrollBy(deltaY)) return true;
+		return super.mouseScrolled(mouseX, mouseY, deltaY);
+		*///?}
 	}
 
 	@Override

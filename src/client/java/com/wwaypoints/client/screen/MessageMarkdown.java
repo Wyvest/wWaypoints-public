@@ -16,7 +16,13 @@ import net.minecraft.network.chat.Style;
  * the way in.
  *
  * Supported: **bold**, *italic* and _italic_, __underline__, ~~strikethrough~~
- * and `code`. Emphasis nests, so **bold with *italic* inside** works.
+ * and `code`, plus #, ## and ### headings at the start of a line. Emphasis
+ * nests, so **bold with *italic* inside** works.
+ *
+ * Minecraft has no larger type to render a heading in, so the levels are
+ * distinguished by weight and colour against the muted body text rather than by
+ * size: a heading reads as one because it is brighter and bolder than what
+ * surrounds it.
  *
  * Adjacent identical markers such as "***" are deliberately not resolved. Real
  * Markdown parsers use several rules to guess what the author meant there; this
@@ -39,9 +45,44 @@ public final class MessageMarkdown {
 		if (markdown == null || markdown.isEmpty()) return Component.empty();
 		String text = markdown.length() > MAX_LENGTH ? markdown.substring(0, MAX_LENGTH) : markdown;
 		MutableComponent result = Component.empty();
-		parse(text, 0, text.length(), Style.EMPTY, result);
+		// Headings are a property of a whole line, so the text is split first and
+		// inline emphasis is parsed within each line. Newlines are preserved so
+		// the caller's own wrapping still sees the author's paragraphs.
+		String[] lines = text.split("\n", -1);
+		for (int i = 0; i < lines.length; i++) {
+			if (i > 0) result.append(Component.literal("\n"));
+			renderLine(lines[i], result);
+		}
 		return result;
 	}
+
+	private static void renderLine(String line, MutableComponent out) {
+		Heading heading = headingOf(line);
+		if (heading == null) {
+			parse(line, 0, line.length(), Style.EMPTY, out);
+			return;
+		}
+		parse(line, heading.prefix(), line.length(), heading.style(), out);
+	}
+
+	/**
+	 * A heading needs the space after its hashes. Without that rule "#1 rule"
+	 * and a colour code such as "#ff0000" would both be eaten as headings.
+	 */
+	private static Heading headingOf(String line) {
+		int hashes = 0;
+		while (hashes < line.length() && line.charAt(hashes) == '#') hashes++;
+		if (hashes == 0 || hashes > 3) return null;
+		if (hashes >= line.length() || line.charAt(hashes) != ' ') return null;
+		int prefix = hashes + 1;
+		return switch (hashes) {
+			case 1 -> new Heading(prefix, Style.EMPTY.withBold(true).withUnderlined(true).withColor(UiTheme.TEXT));
+			case 2 -> new Heading(prefix, Style.EMPTY.withBold(true).withColor(UiTheme.TEXT));
+			default -> new Heading(prefix, Style.EMPTY.withBold(true).withColor(UiTheme.TEXT_MUTED));
+		};
+	}
+
+	private record Heading(int prefix, Style style) { }
 
 	private static void parse(String text, int from, int to, Style style, MutableComponent out) {
 		StringBuilder literal = new StringBuilder();

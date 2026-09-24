@@ -32,7 +32,10 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 	private static final int BODY_TOP = 42;
 	private static final int LINE_GAP = 2;
 	/** Width of the scroll track, drawn only when the body overflows. */
-	private static final int TRACK_WIDTH = 3;
+	private static final int TRACK_WIDTH = 4;
+	/** Extra grab width, so the thumb is not a three-pixel target. */
+	private static final int TRACK_HIT_PADDING = 4;
+	private static final int MIN_THUMB_HEIGHT = 14;
 
 	private static final Component UPDATE_TITLE = Component.literal("wWaypoints has been updated");
 	private static final Component UPDATE_BODY = Component.literal(
@@ -44,6 +47,9 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 	private final MessageBodyScroll scroll = new MessageBodyScroll();
 	private List<FormattedCharSequence> lines = List.of();
 	private int bodyHeight;
+	private boolean draggingThumb;
+	/** Where inside the thumb the drag started, so it does not jump on grab. */
+	private double thumbGrabOffset;
 
 	public ClientMessageScreen(Screen parent, ClientMessage message, Runnable onDismissed) {
 		super(parent, title(message), PANEL_WIDTH, PANEL_HEIGHT, 150);
@@ -99,17 +105,88 @@ public final class ClientMessageScreen extends ScaledModalScreen {
 		if (scroll.scrollable()) renderTrack(graphics, textY);
 	}
 
+	private int trackX() { return panelX + panelWidth - padding - TRACK_WIDTH; }
+
+	private int trackTop() { return panelY + BODY_TOP; }
+
+	private int trackHeight() { return scroll.visible() * lineHeight(); }
+
+	/**
+	 * Thumb geometry from the shared viewport arithmetic, so this scrollbar
+	 * behaves like the ones in the icon picker and the other list screens rather
+	 * than being a second implementation that drifts.
+	 */
+	private UiListViewport.ScrollbarThumb thumb() {
+		int line = lineHeight();
+		return UiListViewport.scrollbarThumb(trackTop(), trackHeight(),
+			scroll.viewportPixels(line), scroll.contentPixels(line), scroll.offsetPixels(line), MIN_THUMB_HEIGHT);
+	}
+
 	/**
 	 * A plain track and thumb. Two rectangles rather than an icon, so this does
 	 * not need an asset and stays crisp at any menu scale.
 	 */
 	private void renderTrack(GuiGraphics graphics, int textY) {
-		int trackX = panelX + panelWidth - padding - TRACK_WIDTH;
-		int trackHeight = scroll.visible() * lineHeight();
-		graphics.fill(trackX, textY, trackX + TRACK_WIDTH, textY + trackHeight, UiTheme.CONTROL_BG);
-		int thumbHeight = Math.max(12, trackHeight * scroll.visible() / Math.max(1, scroll.total()));
-		int thumbY = textY + Math.round((trackHeight - thumbHeight) * scroll.progress());
-		graphics.fill(trackX, thumbY, trackX + TRACK_WIDTH, thumbY + thumbHeight, UiTheme.PANEL_BORDER_STRONG);
+		UiListViewport.ScrollbarThumb thumb = thumb();
+		if (thumb == null) return;
+		int x = trackX();
+		graphics.fill(x, textY, x + TRACK_WIDTH, textY + trackHeight(), UiTheme.CONTROL_BG);
+		int colour = draggingThumb ? UiTheme.ACCENT : UiTheme.PANEL_BORDER_STRONG;
+		graphics.fill(x, thumb.y(), x + TRACK_WIDTH, thumb.y() + thumb.height(), colour);
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (event != null && event.button() == 0 && scroll.scrollable()) {
+			net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(
+				event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+			UiListViewport.ScrollbarThumb thumb = thumb();
+			if (thumb != null && UiListViewport.scrollbarTrackContains(scaled.x(), scaled.y(), trackX(), trackTop(), trackHeight(), TRACK_HIT_PADDING)) {
+				if (scaled.y() >= thumb.y() && scaled.y() <= thumb.y() + thumb.height()) {
+					// Grabbing the thumb keeps the text where it is; the offset
+					// stops it snapping so the grab point sits at the top.
+					draggingThumb = true;
+					thumbGrabOffset = scaled.y() - thumb.y();
+				} else {
+					// Clicking the track jumps to that position, centred on the
+					// thumb, which is what every other scrollbar does.
+					draggingThumb = true;
+					thumbGrabOffset = thumb.height() / 2.0;
+					dragTo(scaled.y(), thumb.height());
+				}
+				return true;
+			}
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		if (event != null && event.button() == 0 && draggingThumb) {
+			UiListViewport.ScrollbarThumb thumb = thumb();
+			if (thumb != null) {
+				dragTo(event.y() / screenScale, thumb.height());
+				return true;
+			}
+		}
+		return super.mouseDragged(event, dragX, dragY);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (event != null && event.button() == 0 && draggingThumb) {
+			draggingThumb = false;
+			return true;
+		}
+		return super.mouseReleased(event);
+	}
+
+	private void dragTo(double mouseY, int thumbHeight) {
+		int line = lineHeight();
+		double maxScroll = UiListViewport.scrollbarMaxScroll(scroll.viewportPixels(line), scroll.contentPixels(line));
+		double pixels = UiListViewport.scrollForScrollbarThumb(
+			mouseY - thumbGrabOffset, trackTop(), trackHeight(), thumbHeight, maxScroll);
+		scroll.offsetFromPixels(pixels, line);
 	}
 
 	@Override

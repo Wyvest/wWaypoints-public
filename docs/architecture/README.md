@@ -219,9 +219,17 @@ player with no Patreon link, subscription or credits still connects and receives
 messages, and only the sharing features themselves are gated.
 
 `MessageMarkdown` renders the small Markdown subset a message body may use:
-bold, italic, underline, strikethrough and inline code. It carries no links,
-images, HTML or click/hover events, and anything unrecognised is shown as the
-literal characters typed. `ClientMessagePrompt`
+bold, italic, underline, strikethrough, inline code, and `#`/`##`/`###`
+headings at the start of a line. Minecraft has no larger type, so heading levels
+are distinguished by weight and colour against the muted body text. A heading
+requires the space after its hashes, so `#1` and `#ff0000` keep their
+characters. It carries no links, images, HTML or click/hover events, and
+anything unrecognised is shown as the literal characters typed.
+
+`ClientMessageScreen` scrolls its body, by wheel or by dragging the scrollbar,
+reusing `UiListViewport`'s thumb arithmetic so it behaves like the other list
+screens. `MessageBodyScroll` owns the line/pixel clamping so it is testable
+without a running game. `ClientMessagePrompt`
 shows `ClientMessageScreen` over the title screen only, which covers both launch
 and returning to the menu from a world; acknowledgement is recorded locally
 first so a failed request cannot trap a player behind a popup. An update message

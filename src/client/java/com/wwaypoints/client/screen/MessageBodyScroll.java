@@ -42,6 +42,24 @@ final class MessageBodyScroll {
 		return true;
 	}
 
+	/**
+	 * Move to a pixel offset, used when the thumb is dragged. Rounded to whole
+	 * lines so a drag lands on the same positions the wheel produces rather than
+	 * leaving a row clipped.
+	 */
+	void offsetFromPixels(double pixels, int lineHeight) {
+		if (lineHeight <= 0) return;
+		offset = clamp((int) Math.round(pixels / lineHeight));
+	}
+
+	/** Content height in pixels, for the shared scrollbar arithmetic. */
+	int contentPixels(int lineHeight) { return total * lineHeight; }
+
+	/** Viewport height in pixels, for the shared scrollbar arithmetic. */
+	int viewportPixels(int lineHeight) { return visible * lineHeight; }
+
+	int offsetPixels(int lineHeight) { return offset * lineHeight; }
+
 	/** Fraction of the way down, 0 to 1, for drawing a thumb. */
 	float progress() {
 		int overflow = overflow();

@@ -37,6 +37,40 @@ class MessageMarkdownTest {
 		assertEquals("bold italic", plain("**bold** *italic*"));
 	}
 
+	@Test
+	void headingMarkersAreRemovedFromTheVisibleText() {
+		assertEquals("Title", plain("# Title"));
+		assertEquals("Section", plain("## Section"));
+		assertEquals("Detail", plain("### Detail"));
+	}
+
+	@Test
+	void headingsApplyPerLineAndKeepTheRest() {
+		assertEquals("Heading\nbody text", plain("## Heading\nbody text"));
+		assertEquals("first\nSecond\nthird", plain("first\n# Second\nthird"));
+	}
+
+	/**
+	 * A heading needs the space after its hashes. Without that rule "#1" and a
+	 * colour such as "#ff0000" would both lose characters the author typed.
+	 */
+	@Test
+	void hashesWithoutASpaceAreNotHeadings() {
+		assertEquals("#1 rule", plain("#1 rule"));
+		assertEquals("#ff0000", plain("#ff0000"));
+		assertEquals("####### too many", plain("####### too many"));
+	}
+
+	@Test
+	void headingsStillCarryInlineEmphasis() {
+		assertEquals("Bold heading", plain("## **Bold** heading"));
+	}
+
+	@Test
+	void newlinesSurviveRendering() {
+		assertEquals("one\ntwo\n\nthree", plain("one\ntwo\n\nthree"));
+	}
+
 	/**
 	 * An unmatched marker is text somebody typed on purpose. Swallowing it would
 	 * silently delete characters from a message an operator wrote.

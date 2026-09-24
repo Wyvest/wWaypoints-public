@@ -50,6 +50,41 @@ class MessageBodyScrollTest {
 		assertEquals(1f, scroll.progress());
 	}
 
+	/** Dragging the thumb maps pixels back to whole lines, both ends clamped. */
+	@Test
+	void draggingMapsPixelsToLines() {
+		MessageBodyScroll scroll = new MessageBodyScroll();
+		scroll.measure(20, 8);
+		scroll.offsetFromPixels(0, 10);
+		assertEquals(0, scroll.offset());
+		scroll.offsetFromPixels(50, 10);
+		assertEquals(5, scroll.offset());
+		// Past the end clamps rather than scrolling into blank space.
+		scroll.offsetFromPixels(10_000, 10);
+		assertEquals(scroll.overflow(), scroll.offset());
+		scroll.offsetFromPixels(-500, 10);
+		assertEquals(0, scroll.offset());
+	}
+
+	@Test
+	void pixelGeometryMatchesTheLineCounts() {
+		MessageBodyScroll scroll = new MessageBodyScroll();
+		scroll.measure(20, 8);
+		assertEquals(200, scroll.contentPixels(10));
+		assertEquals(80, scroll.viewportPixels(10));
+		scroll.offsetFromPixels(30, 10);
+		assertEquals(30, scroll.offsetPixels(10));
+	}
+
+	/** A zero line height would divide by zero; it must simply do nothing. */
+	@Test
+	void zeroLineHeightIsSafe() {
+		MessageBodyScroll scroll = new MessageBodyScroll();
+		scroll.measure(20, 8);
+		scroll.offsetFromPixels(100, 0);
+		assertEquals(0, scroll.offset());
+	}
+
 	/** A zero-height panel must not divide by zero or render a negative range. */
 	@Test
 	void degenerateMeasurementsAreSafe() {

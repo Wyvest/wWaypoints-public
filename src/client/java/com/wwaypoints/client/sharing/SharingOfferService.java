@@ -52,6 +52,19 @@ public final class SharingOfferService {
 		return token;
 	}
 
+	/**
+	 * How long the backend has asked this client to wait before sending another
+	 * sharing request, or zero when it has not asked.
+	 *
+	 * The offer screen uses this to space out activation retries. Reusing the
+	 * cooldown the server already published is the point: a screen that picks
+	 * its own interval is guessing, and guessing low is how a retry turns into
+	 * a poll against a backend that has just said it is out of capacity.
+	 */
+	public long sharingCooldownMillis() {
+		return api.retryAfterMillis(SharingAuthService.get().sessionToken());
+	}
+
 	public synchronized Offer snapshot() {
 		syncSession();
 		return offer;

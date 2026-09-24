@@ -33,7 +33,15 @@ final class SharingLiveConnection {
 	/** Entitlement changed, or a message is waiting. Never implied by ALL. */
 	static final int CLIENT = 8;
 	private static final long STALE_MS = 130_000L;
-	private static final int MAX_MESSAGE_CHARS = 1_024;
+	/**
+	 * Largest frame accepted before the connection is treated as hostile.
+	 *
+	 * This was 1,024, which predates the stream carrying message content. A
+	 * message frame holds a 120-character title and a body of up to 1,000, so a
+	 * full one exceeded the limit and killed the socket instead of being read:
+	 * anything longer than a short note would have taken sharing down with it.
+	 */
+	private static final int MAX_MESSAGE_CHARS = 8_192;
 	private final Connector connector;
 	private final LongSupplier clock;
 	private final LongSupplier jitter;
@@ -67,6 +75,12 @@ final class SharingLiveConnection {
 			.connectTimeout(Duration.ofSeconds(8))
 			.header("Authorization", "Bearer " + token)
 			.header("X-WSmoothie-Client", "wWaypoints")
+			// The handshake must report the release like every other request.
+			// Messages are pushed down this socket and the backend filters them
+			// by the version it is told, so without this header a client that is
+			// running 0.8.1 looks like an unknown version and silently receives
+			// nothing that was aimed at a specific release.
+			.header("X-WWaypoints-Version", ClientReleaseVersion.current())
 			.buildAsync(SharingApiClient.EVENTS_V2, listener);
 	}
 
@@ -253,8 +267,8 @@ final class SharingLiveConnection {
 							// Sent in full by the backend. The client never asks
 							// for these; a request per message per player would
 							// cost more than the payload being delivered.
-							ClientMessage message = ClientMessage.fromSignal(event);
-							if (message != null) ClientMessageService.get().deliver(message);
+							ClientMessage pushed = ClientMessage.fromSignal(event);
+							if (pushed != null) ClientMessageService.get().deliver(pushed);
 						}
 						else throw new IllegalArgumentException("Unexpected sharing event");
 						lastMessageAt = clock.getAsLong();

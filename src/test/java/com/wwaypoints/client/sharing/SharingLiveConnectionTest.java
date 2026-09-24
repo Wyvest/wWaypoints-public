@@ -106,6 +106,27 @@ class SharingLiveConnectionTest {
 		assertTrue((refresh & SharingLiveConnection.ALL) == SharingLiveConnection.ALL, "opening frame must request the sharing resources");
 	}
 
+	/**
+	 * A message frame carries a 120-character title and a body of up to 1,000,
+	 * so a full one is well over the old 1,024-character frame limit. Exceeding
+	 * that limit does not drop the frame, it kills the socket, so a long message
+	 * would have taken live sharing down with it.
+	 */
+	@Test
+	void aFullSizeMessageFrameDoesNotKillTheConnection() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\"}", true);
+		assertTrue(h.connection.connected());
+		String title = "t".repeat(120);
+		String body = "b".repeat(1_000);
+		socket.text("{\"type\":\"message\",\"id\":\"" + "a".repeat(32)
+			+ "\",\"kind\":\"normal\",\"title\":\"" + title + "\",\"body\":\"" + body + "\"}", true);
+		assertTrue(h.connection.connected(), "a full-size message must not close the stream");
+		assertFalse(socket.aborted, "a full-size message must not abort the socket");
+	}
+
 	@Test
 	void waitsForReadyThenCoalescesFragmentedRefreshHints() {
 		Harness h = new Harness();

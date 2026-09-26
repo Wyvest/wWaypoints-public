@@ -42,6 +42,18 @@ final class SharingLiveConnection {
 	 * anything longer than a short note would have taken sharing down with it.
 	 */
 	private static final int MAX_MESSAGE_CHARS = 8_192;
+	/**
+	 * Connection attempts before the client stops trying and says so.
+	 *
+	 * Giving up is a deliberate choice rather than retrying forever. Ten attempts
+	 * with the existing one-to-sixty-second backoff spans several minutes, which
+	 * is far longer than a restart or a deployment, so reaching the end of the
+	 * budget means something is wrong that the client cannot fix by waiting. The
+	 * player is told once instead of the socket churning silently for an hour.
+	 *
+	 * reset() clears the budget, so switching account recovers without a relaunch.
+	 */
+	static final int MAX_CONNECT_ATTEMPTS = 10;
 	private final Connector connector;
 	private final LongSupplier clock;
 	private final LongSupplier jitter;
@@ -52,6 +64,15 @@ final class SharingLiveConnection {
 	private long lastMessageAt;
 	private boolean connecting;
 	private boolean ready;
+	/**
+	 * Consecutive failed connection attempts since the last success.
+	 *
+	 * Reset by a successful handshake and by reset(), which runs when the account
+	 * changes, so signing out and back in recovers without restarting the game.
+	 */
+	private int failures;
+	/** Set once the attempt budget is spent; stops further attempts. */
+	private boolean exhausted;
 	private int refresh;
 	private WebSocket socket;
 	// Last revision observed per channel, and whether any baseline is held at
@@ -92,7 +113,7 @@ final class SharingLiveConnection {
 		if (token.isBlank()) return;
 		long now = clock.getAsLong();
 		if (socket != null && now - lastMessageAt >= STALE_MS) fail(generation);
-		if (socket != null || connecting || now < retryAt) return;
+		if (socket != null || connecting || exhausted || now < retryAt) return;
 		connecting = true;
 		long attempt = ++generation;
 		try {
@@ -130,6 +151,8 @@ final class SharingLiveConnection {
 		token = "";
 		retryAt = 0L;
 		retryDelay = 1_000L;
+		failures = 0;
+		exhausted = false;
 		// Revisions belong to an account. Dropping them with the token stops a
 		// different account inheriting another's baseline and skipping reads.
 		baseline = false;
@@ -143,12 +166,80 @@ final class SharingLiveConnection {
 		WebSocket previous = socket;
 		socket = null;
 		connecting = false;
+		boolean wasReady = ready;
 		// Immediately restore normal polling rather than waiting for the safety interval.
 		if (ready) refresh |= ALL;
 		ready = false;
+		failures++;
+		if (failures >= MAX_CONNECT_ATTEMPTS) {
+			exhausted = true;
+			announceExhausted();
+		} else if (wasReady) {
+			// Only worth mentioning when a working connection dropped. Failing to
+			// establish one is announced once the budget runs out, not on each try,
+			// which would put a notice on screen ten times over several minutes.
+			announceDropped();
+		}
 		retryAt = clock.getAsLong() + retryDelay + jitter.getAsLong();
 		retryDelay = Math.min(60_000L, retryDelay * 2L);
 		if (previous != null) previous.abort();
+	}
+
+	/**
+	 * Where connection notices go.
+	 *
+	 * Indirected through a sink so the state machine stays testable off the game
+	 * thread: the default posts a toast, and a test can substitute a recorder
+	 * without a window, a font or a Minecraft instance.
+	 */
+	public interface NoticeSink {
+		void connected(boolean recovered);
+
+		void dropped();
+
+		void exhausted();
+	}
+
+	static final String CONNECTED_TEXT = "Connected to backend successfully";
+	static final String RECONNECTED_TEXT = "Reconnected to backend successfully";
+	static final String DROPPED_TEXT = "Lost connection to backend. Reconnecting…";
+	static final String EXHAUSTED_TEXT = "Could not connect to backend. Please relaunch your game.";
+
+	private static NoticeSink notices = new NoticeSink() {
+		@Override public void connected(boolean recovered) {
+			com.wwaypoints.client.screen.UiToast.post(recovered ? RECONNECTED_TEXT : CONNECTED_TEXT,
+				com.wwaypoints.client.screen.UiToast.Level.GOOD, System.currentTimeMillis());
+		}
+
+		@Override public void dropped() {
+			com.wwaypoints.client.screen.UiToast.post(DROPPED_TEXT,
+				com.wwaypoints.client.screen.UiToast.Level.WARN, System.currentTimeMillis());
+		}
+
+		@Override public void exhausted() {
+			com.wwaypoints.client.screen.UiToast.post(EXHAUSTED_TEXT,
+				com.wwaypoints.client.screen.UiToast.Level.BAD, System.currentTimeMillis());
+		}
+	};
+
+	/** Test seam. Passing null restores the toast-posting default. */
+	static void noticeSink(NoticeSink sink) {
+		notices = sink;
+	}
+
+	private void announceConnected(boolean recovered) {
+		NoticeSink sink = notices;
+		if (sink != null) sink.connected(recovered);
+	}
+
+	private void announceDropped() {
+		NoticeSink sink = notices;
+		if (sink != null) sink.dropped();
+	}
+
+	private void announceExhausted() {
+		NoticeSink sink = notices;
+		if (sink != null) sink.exhausted();
 	}
 
 	private static long revisionOf(com.google.gson.JsonObject event, String field) {
@@ -258,8 +349,12 @@ final class SharingLiveConnection {
 						var event = JsonParser.parseString(message.toString()).getAsJsonObject();
 						String type = event.get("type").getAsString();
 						if ("ready".equals(type)) {
+							boolean recovered = failures > 0;
 							ready = true;
 							retryDelay = 1_000L;
+							failures = 0;
+							exhausted = false;
+							announceConnected(recovered);
 							acceptBaseline(event);
 						} else if ("changed".equals(type) && ready) {
 							acceptChange(event);

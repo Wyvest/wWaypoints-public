@@ -35,6 +35,7 @@ public class GuiWaypointOverlayMixin {
 		GuiGraphics graphics = new GuiGraphics(extractor);
 		WaypointOverlayLabelRenderer.render(graphics, tickDelta, WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig());
 		WaypointsClient.renderToggleSneakIndicator(graphics);
+		WaypointsClient.renderClientNotices(graphics);
 	}
 }
 *///?}

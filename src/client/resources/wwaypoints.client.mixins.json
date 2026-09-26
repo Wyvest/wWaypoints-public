@@ -37,6 +37,7 @@
     //"GuiGraphicsScissorMixin",
     //? if >=26.1
     //"GuiWaypointOverlayMixin",
+    "ScreenToastOverlayMixin",
     "KeyMappingClickModifierMixin",
     "KeyMappingCompareToMixin",
     //? if <1.21.5 {

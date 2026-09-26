@@ -428,10 +428,29 @@ public final class SharingAuthService {
 		if (!background || !previous.equals(snapshot)) notifyChanged(onChanged);
 	}
 
-	private HttpRequest.Builder backendRequest(URI uri) {
+	/**
+	 * Every request this service issues, which means sign-in, Minecraft
+	 * verification, the Patreon launch and session revalidation.
+	 *
+	 * The release header is not optional. The backend decides who to keep serving
+	 * by it, and a request without one is treated as pre-0.8.1, because 0.8.0
+	 * never sent it and that absence is the only signal there is. These four
+	 * endpoints omitted it, which meant a current client looked like 0.8.0 on
+	 * exactly the requests it needs to authenticate at all: switching the legacy
+	 * clients off would have locked 0.8.1 out of signing in.
+	 *
+	 * Never remove this header, and never add a backend request that lacks it.
+	 */
+	static HttpRequest.Builder backendRequest(URI uri) {
 		return HttpRequest.newBuilder(uri)
 			.timeout(REQUEST_TIMEOUT)
-			.header("X-WSmoothie-Client", "wWaypoints");
+			.header("X-WSmoothie-Client", "wWaypoints")
+			.header("X-WWaypoints-Version", ClientReleaseVersion.current());
+	}
+
+	/** The endpoints built by {@link #backendRequest}, for the guard test. */
+	static URI[] authenticationEndpoints() {
+		return new URI[]{MINECRAFT_CHALLENGE_URI, MINECRAFT_COMPLETE_URI, PATREON_LAUNCH_URI, STATUS_URI};
 	}
 
 	private Snapshot accountSnapshot(Status status, String message) {

@@ -982,6 +982,24 @@ public final class PartySyncService {
 			return "active".equals(status);
 		}
 
+		/**
+		 * Whether somebody is funding this party, regardless of who is asking.
+		 *
+		 * Distinct from {@link #active()} on purpose. active() also folds in
+		 * whether the requester's own presence has registered on the party's
+		 * network yet, so a member whose heartbeat has not landed sees
+		 * "waiting_for_host" even though the party is perfectly well funded. The
+		 * backend computes canEdit from the owner being paid, any active paid
+		 * member, or a promotion, none of which depend on who is reading.
+		 *
+		 * Using active() to decide whether to ask for payment was why a guest in
+		 * a party their friend had already powered was shown a prompt to power it
+		 * again, while the friend's own client showed it powered.
+		 */
+		public boolean powered() {
+			return canEdit;
+		}
+
 		Info withLocalFolderId(String value) {
 			return new Info(partyId, owner, owned, members, status, graceSeconds, value, ownerWwaypointsUser, ownerPaid,
 				ownerConnected, canEdit, memberPaid, memberConnected, canCoordinate, localOnly);

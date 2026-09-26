@@ -338,11 +338,21 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		initModal();
 	}
 
+	/**
+	 * Whether the party in front of the player is already funded.
+	 *
+	 * Reads powered() rather than the status. The status also reflects whether the
+	 * requester's own presence has registered on the party's network, so a guest
+	 * whose heartbeat had not landed yet saw "waiting_for_host" and was asked to
+	 * power a party their friend had already powered, while the friend's client
+	 * showed it powered. Funding is a property of the party; being able to use it
+	 * right now is a property of the reader.
+	 */
 	private boolean partyPowered() {
 		if (offer != MembershipOffer.PARTY) return false;
 		PartySyncService service = PartySyncService.get();
 		var party = service.snapshot();
-		return party.present() && service.onCurrentNetwork() && !party.localOnly() && "active".equals(party.status());
+		return party.present() && service.onCurrentNetwork() && !party.localOnly() && party.powered();
 	}
 
 	@Override

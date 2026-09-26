@@ -538,7 +538,7 @@ public final class PartySyncService {
 			}
 			complete(client, callback, error == null
 				? WaypointSharingService.Result.success(username + " was invited to the party.")
-				: WaypointSharingService.Result.failure(message(error)));
+				: WaypointSharingService.Result.failure(message(error), errorCodeOf(error)));
 		}));
 	}
 
@@ -893,6 +893,13 @@ public final class PartySyncService {
 			};
 		}
 		return "Could not reach the Party Folder service.";
+	}
+
+	/** The backend's error code, or "" when the failure did not carry one. */
+	static String errorCodeOf(Throwable error) {
+		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+		return cause instanceof SharingApiClient.SharingApiException apiError && apiError.errorCode() != null
+			? apiError.errorCode() : "";
 	}
 
 	private static boolean isApiError(Throwable error, String code) {

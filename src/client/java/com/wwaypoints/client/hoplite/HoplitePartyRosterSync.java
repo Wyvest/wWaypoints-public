@@ -130,9 +130,25 @@ final class HoplitePartyRosterSync {
 
 	static Optional<String> missingFolderMember(Set<String> partyMembers, String self,
 		List<String> folderMembers, Map<String, Long> invited, long now, long retryMs) {
+		return missingFolderMember(partyMembers, self, folderMembers, invited, now, retryMs, Set.of());
+	}
+
+	/**
+	 * The next party member who should be invited to the folder.
+	 *
+	 * blocked names are skipped rather than ending the search. They belong to a
+	 * different Party Folder, so inviting them cannot succeed until they leave
+	 * it, but the rest of the roster still needs inviting: filtering them here
+	 * rather than after the fact is what stops one blocked member starving
+	 * everybody behind them.
+	 */
+	static Optional<String> missingFolderMember(Set<String> partyMembers, String self,
+		List<String> folderMembers, Map<String, Long> invited, long now, long retryMs,
+		Set<String> blocked) {
 		return partyMembers.stream()
 			.filter(name -> !name.equalsIgnoreCase(self))
 			.filter(name -> folderMembers.stream().noneMatch(name::equalsIgnoreCase))
+			.filter(name -> !blocked.contains(name.toLowerCase(Locale.ROOT)))
 			.filter(name -> now - invited.getOrDefault(name.toLowerCase(Locale.ROOT), 0L) >= retryMs)
 			.findFirst();
 	}

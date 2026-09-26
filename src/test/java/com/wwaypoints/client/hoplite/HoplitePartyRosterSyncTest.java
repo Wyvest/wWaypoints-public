@@ -203,4 +203,38 @@ class HoplitePartyRosterSyncTest {
 		assertFalse(HoplitePartyRosterSync.canRecoverPausedParty(false, true, "access_paused", true, "MEMBERONE", "MemberOne"));
 		assertFalse(HoplitePartyRosterSync.canRecoverPausedParty(true, true, "access_paused", true, "wSmoothie", "MemberOne"));
 	}
+
+	// A member who belongs to a different Party Folder can never be invited into
+	// this one, so retrying is pure load: the backend logged 596 such conflicts in
+	// half an hour. They must be skipped, and crucially skipped rather than
+	// treated as the end of the search, or one blocked member starves everybody
+	// behind them on the roster.
+	@Test
+	void blockedMembersAreSkippedWithoutStarvingTheRestOfTheRoster() {
+		var roster = new java.util.LinkedHashSet<>(java.util.List.of("blocked", "waiting"));
+		var invited = new java.util.HashMap<String, Long>();
+
+		var withoutBlocks = HoplitePartyRosterSync.missingFolderMember(
+			roster, "host", java.util.List.of(), invited, 100_000L, 60_000L, java.util.Set.of());
+		assertEquals("blocked", withoutBlocks.orElse(""), "the first candidate is normally taken in order");
+
+		var withBlock = HoplitePartyRosterSync.missingFolderMember(
+			roster, "host", java.util.List.of(), invited, 100_000L, 60_000L, java.util.Set.of("blocked"));
+		assertEquals("waiting", withBlock.orElse(""), "a blocked member must not stop the search");
+
+		var allBlocked = HoplitePartyRosterSync.missingFolderMember(
+			roster, "host", java.util.List.of(), invited, 100_000L, 60_000L,
+			java.util.Set.of("blocked", "waiting"));
+		assertTrue(allBlocked.isEmpty(), "nothing to invite when every candidate is blocked");
+	}
+
+	// The blocked set is keyed lower-case, matching how the integration stores it.
+	@Test
+	void blockedMatchingIgnoresRosterCasing() {
+		var roster = new java.util.LinkedHashSet<>(java.util.List.of("MixedCase"));
+		var found = HoplitePartyRosterSync.missingFolderMember(
+			roster, "host", java.util.List.of(), new java.util.HashMap<>(), 100_000L, 60_000L,
+			java.util.Set.of("mixedcase"));
+		assertTrue(found.isEmpty(), "a blocked name must match regardless of roster casing");
+	}
 }

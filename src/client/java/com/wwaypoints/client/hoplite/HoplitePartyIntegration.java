@@ -24,6 +24,15 @@ public final class HoplitePartyIntegration {
 	private static final Map<String, Long> hopliteInvited = new HashMap<>();
 	private static final Map<String, Long> folderInvited = new HashMap<>();
 	private static final Map<String, Integer> folderInviteAttempts = new HashMap<>();
+	/**
+	 * Members who belong to a different Party Folder, and when that was learned.
+	 *
+	 * Retrying these is pointless: only that player leaving their own folder can
+	 * change the answer, and that arrives as a roster change which clears the
+	 * entry. The long window is a safety net for the case where it does not.
+	 */
+	private static final Map<String, Long> folderBlocked = new HashMap<>();
+	private static final long FOLDER_BLOCKED_RETRY_MS = 600_000L;
 	private static final Map<String, Removal> removals = new HashMap<>();
 	private static final Set<String> confirmedDepartedMembers = new HashSet<>();
 	private static final Set<String> verifiedPartyInvitations = new HashSet<>();
@@ -184,6 +193,7 @@ public final class HoplitePartyIntegration {
 			if (!joinedMember.isEmpty()) {
 				confirmedDepartedMembers.remove(joinedMember);
 				folderInviteAttempts.remove(joinedMember);
+				folderBlocked.remove(joinedMember);
 				STATE.confirmLocalLeadership(STATE.displayName(joinedMember), selfAliases(), selfDisplayName());
 			}
 			if (!removedMember.isEmpty()) {
@@ -192,6 +202,7 @@ public final class HoplitePartyIntegration {
 				hopliteInvited.remove(removedMember);
 				folderInvited.remove(removedMember);
 				folderInviteAttempts.remove(removedMember);
+				folderBlocked.remove(removedMember);
 			}
 			if (STATE.members().stream().anyMatch(selfAliases()::contains)) nativeDepartureConfirmed = false;
 			String promotedLeader = HoplitePartyState.promotedLeader(text);
@@ -241,7 +252,8 @@ public final class HoplitePartyIntegration {
 		boolean on = enabled();
 		if (current != connection || on != wasEnabled) {
 			connection = current; level = currentLevel; wasEnabled = on; generation++;
-			STATE.reset(); FRIENDS.clear(); hopliteInvited.clear(); folderInvited.clear(); folderInviteAttempts.clear(); partyUiRevision++;
+			STATE.reset(); FRIENDS.clear(); hopliteInvited.clear(); folderInvited.clear(); folderInviteAttempts.clear();
+			folderBlocked.clear(); partyUiRevision++;
 			confirmedDepartedMembers.clear(); nativeDepartureConfirmed = false; awaitingFolderRoster = false;
 			verifiedPartyInvitations.clear();
 			HoplitePartyDiagnostics.reset();
@@ -433,8 +445,11 @@ public final class HoplitePartyIntegration {
 		// An offline nicknamed peer may have no current alias evidence. A name mismatch
 		// alone must not replace an accepted account with a new invitation.
 		if (unresolvedAliases) return;
+		// Expire stale blocks so a player who has since left their own folder is
+		// retried without needing a relaunch.
+		folderBlocked.values().removeIf(at -> now - at >= FOLDER_BLOCKED_RETRY_MS);
 		var missingMember = HoplitePartyRosterSync.missingFolderMember(memberRoster, info.owner(), info.members(),
-			folderInvited, now, FOLDER_INVITE_RETRY_MS);
+			folderInvited, now, FOLDER_INVITE_RETRY_MS, Set.copyOf(folderBlocked.keySet()));
 		if (missingMember.isPresent()) {
 			String name = missingMember.get();
 			int attempt = folderInviteAttempts.merge(name, 1, Integer::sum);
@@ -445,7 +460,26 @@ public final class HoplitePartyIntegration {
 				pending = false;
 				long completedAt = System.currentTimeMillis();
 				long retryDelay = HoplitePartyRosterSync.invitationRetryDelay(attempt);
-				if (!result.successful()) folderInvited.put(name, completedAt - FOLDER_INVITE_RETRY_MS + retryDelay);
+				if (!result.successful()) {
+					// "Already in a party" is not a passing failure. That player
+					// belongs to a different Party Folder, and nothing this client
+					// does will change that, so retrying only produces load: the
+					// backend logged 596 of these conflicts in half an hour, one
+					// roughly every three seconds, because the roster churning
+					// kept resetting the backoff above.
+					//
+					// Stop asking, and say why. Without this the player saw the
+					// peer simply sitting there as "not connected" with no
+					// explanation, while the peer's own client showed the folder
+					// working, because the two were never in the same folder.
+					if ("already_in_party".equals(result.errorCode())) {
+						folderBlocked.put(name, completedAt);
+						announceBlockedMember(name);
+						nextAction = completedAt + 1000;
+						return;
+					}
+					folderInvited.put(name, completedAt - FOLDER_INVITE_RETRY_MS + retryDelay);
+				}
 				// Back off this member without blocking invitations for the rest of the roster.
 				nextAction = completedAt + 1000;
 				if (result.successful()) requestReconciliation();
@@ -683,7 +717,7 @@ public final class HoplitePartyIntegration {
 		pending = false; accepting = false; acceptedLeader = ""; acceptedPartyId = ""; acceptedPartyLookups = 0;
 		linkedPartyConfirmed = false; confirmedPromotedLeader = "";
 		creationFailures = 0; nextAction = 0; partyCheckQueued = false;
-		hopliteInvited.clear(); folderInvited.clear(); folderInviteAttempts.clear();
+		hopliteInvited.clear(); folderInvited.clear(); folderInviteAttempts.clear(); folderBlocked.clear();
 		confirmedDepartedMembers.clear();
 		hiddenPartyInvitations = List.of(); verifiedPartyInvitations.clear();
 		HopliteChatListScan.cancelParty();
@@ -775,6 +809,21 @@ public final class HoplitePartyIntegration {
 		partyScanFailures = 0;
 		requestPartyCheck(0);
 		HoplitePartyDiagnostics.decision("Party Folder ended; verifying current Hoplite roster before restoring a folder");
+	}
+
+	/**
+	 * Tells the player that a party member cannot join the folder.
+	 *
+	 * Worth interrupting for, quietly. The symptom without it is a peer who looks
+	 * online in the Hoplite party but permanently "not connected" in the folder,
+	 * with the peer's own client showing everything working, and nothing anywhere
+	 * explaining that the two are in different folders.
+	 */
+	private static void announceBlockedMember(String name) {
+		HoplitePartyDiagnostics.decision(name + " is already in another Party Folder; not retrying");
+		com.wwaypoints.client.screen.UiToast.post(
+			name + " is already in another Party Folder, so they cannot join yours.",
+			com.wwaypoints.client.screen.UiToast.Level.WARN, System.currentTimeMillis());
 	}
 
 	private static void requestReconciliation() {

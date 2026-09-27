@@ -147,6 +147,56 @@ class SharingPresenceScheduleTest {
 		assertNotEquals(0, schedule.begin(ALONE, at), "a new world or sign-in starts over");
 	}
 
+	// An open event stream already proves the client is present, and the instance
+	// holding that socket re-marks the row for everybody. Repeating the claim over
+	// HTTP every thirty seconds told the backend nothing it did not know, and at
+	// fifteen hundred clients it was fifty requests a second.
+	@Test void anOpenStreamStopsTheIdleHeartbeatEntirely() {
+		var schedule = new SharingPresenceSchedule();
+		long initial = schedule.begin(ALONE, 0, true);
+		assertNotEquals(0, initial, "the first publish establishes where the client is");
+		schedule.completed(initial, true, 50);
+
+		// Days of standing still must not produce a single request.
+		for (long now : new long[]{31_000, 60_000, 600_000, 86_400_000}) {
+			assertEquals(0, schedule.begin(ALONE, now, true),
+				"a live stream owes no heartbeat at " + now);
+		}
+	}
+
+	@Test void movingIsStillPublishedImmediatelyWithAStream() {
+		var schedule = new SharingPresenceSchedule();
+		schedule.completed(schedule.begin(ALONE, 0, true), true, 50);
+		var elsewhere = new SharingWorldContext("server", "other-world", "dimension", "instance", List.of("Host"));
+		assertNotEquals(0, schedule.begin(elsewhere, 1_000, true),
+			"a new location is new information regardless of the stream");
+	}
+
+	@Test void tabListChurnStopsWhileTheStreamIsAlive() {
+		var schedule = new SharingPresenceSchedule();
+		schedule.completed(schedule.begin(ALONE, 0, true), true, 50);
+		// Same place, different people visible: not liveness, and the picker sends
+		// its own list, so this must not become a request.
+		assertEquals(0, schedule.begin(TOGETHER, 10_000, true));
+		assertEquals(0, schedule.begin(TOGETHER, 100_000, true));
+	}
+
+	// Without a stream there is nothing proving the client is there, so the
+	// heartbeat has to behave exactly as it always did.
+	@Test void losingTheStreamRestoresTheHeartbeat() {
+		var schedule = new SharingPresenceSchedule();
+		schedule.completed(schedule.begin(ALONE, 0, false), true, 50);
+		assertEquals(0, schedule.begin(ALONE, 29_999, false));
+		assertNotEquals(0, schedule.begin(ALONE, 30_000, false), "the fallback heartbeat must still fire");
+	}
+
+	@Test void theFirstPublishHappensEvenWithAStreamAlreadyUp() {
+		var schedule = new SharingPresenceSchedule();
+		// Nothing has been published yet, so the backend has no context at all and
+		// an open socket cannot supply one.
+		assertNotEquals(0, schedule.begin(ALONE, 5_000, true));
+	}
+
 	private static SharingWorldContext world(String... players) {
 		return new SharingWorldContext("server", "world", "dimension", "instance", List.of(players));
 	}

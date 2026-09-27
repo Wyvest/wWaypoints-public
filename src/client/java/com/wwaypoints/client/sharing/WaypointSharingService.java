@@ -136,7 +136,7 @@ public final class WaypointSharingService {
 		state.selectAccount(account.minecraftUsername());
 		long now = System.currentTimeMillis();
 		if (api.retryAfterMillis(token) > 0) { preserveThrottledFolderEdits(); return; }
-		long presenceRequest = presenceSchedule.begin(context, now);
+		long presenceRequest = presenceSchedule.begin(context, now, stream.connected());
 		if (presenceRequest != 0) {
 			ensurePresence(token, context).whenComplete((online, error) -> client.execute(() -> presenceSchedule.completed(
 				presenceRequest, error == null && Boolean.TRUE.equals(online), System.currentTimeMillis(), SharingRetryBackoff.retryAfterMillis(error))));

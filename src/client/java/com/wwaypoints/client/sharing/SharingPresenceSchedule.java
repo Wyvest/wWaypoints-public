@@ -17,6 +17,31 @@ final class SharingPresenceSchedule {
 	private boolean pending;
 
 	long begin(SharingWorldContext context, long now) {
+		return begin(context, now, false);
+	}
+
+	/**
+	 * Decides whether presence should be published now.
+	 *
+	 * streamAlive suppresses the idle heartbeat. An open event stream already
+	 * proves this client is here, and the instance holding that socket re-marks
+	 * the row on everybody's behalf, so repeating the claim over HTTP every
+	 * thirty seconds is work that tells the backend nothing it does not know.
+	 * Fifteen hundred clients doing it is fifty requests a second, each one
+	 * authenticated, admitted, queued and written.
+	 *
+	 * Where the client has moved is still new information and is published at
+	 * once, stream or no stream. What stops is the timer.
+	 *
+	 * Tab-list churn also stops while the stream is alive. It is not liveness, it
+	 * changes between almost every heartbeat on a populated server, and the
+	 * picker that consumes it sends the current list with its own request, so the
+	 * stored copy is not what discovery reads.
+	 *
+	 * With no stream there is nothing proving the client is present, so the
+	 * heartbeat resumes and behaves exactly as it used to.
+	 */
+	long begin(SharingWorldContext context, long now, boolean streamAlive) {
 		if (pending || now < retryAt) return 0;
 		// A location that has already failed MAX_ATTEMPTS times in a row is not published again.
 		// Repeating a request the backend has refused five times will not make it succeed, and a
@@ -28,8 +53,11 @@ final class SharingPresenceSchedule {
 			failures = 0;
 		}
 		// Coalesce tab-list churn, but publish a new location immediately.
-		if (context.sameLocation(requested)
-			&& (now < nextAllowed || context.equals(requested) && now < nextHeartbeat)) return 0;
+		if (context.sameLocation(requested)) {
+			// The socket is the liveness signal; nothing periodic is owed.
+			if (streamAlive && requested != null) return 0;
+			if (now < nextAllowed || context.equals(requested) && now < nextHeartbeat) return 0;
+		}
 		requested = context;
 		nextHeartbeat = now + HEARTBEAT_MS;
 		nextAllowed = now + CHANGE_SPACING_MS;

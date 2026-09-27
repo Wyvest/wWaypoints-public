@@ -66,9 +66,28 @@ final class SharingHttpTransport {
 		return result;
 	}
 
+	/**
+	 * Whether a request exists because somebody asked for it.
+	 *
+	 * The distinction matters only for the shared cooldown: timed traffic honours
+	 * it, deliberate actions are allowed to ask anyway. See
+	 * SharingRetryBackoff.begin.
+	 *
+	 * Reads count as timed traffic. Every one this client issues is either a poll
+	 * or a refresh driven by the event stream, and refusing a stale read during a
+	 * cooldown costs the player nothing they can see. Writes are the opposite:
+	 * each is a button somebody pressed, except the two the client sends on its
+	 * own schedule.
+	 */
+	static boolean userInitiated(String path, String method) {
+		if (!"POST".equals(method)) return false;
+		String route = path == null ? "" : path;
+		return !route.startsWith("presence") && !route.startsWith("client/activity");
+	}
+
 	CompletableFuture<Response> request(String token, String path, String method, String json) {
 		final SharingRetryBackoff.Ticket ticket;
-		try { ticket = backoff.begin(base + "\u0000" + token); }
+		try { ticket = backoff.begin(base + "\u0000" + token, !userInitiated(path, method)); }
 		catch (RuntimeException error) { return CompletableFuture.failedFuture(error); }
 		long requestStartedAt = System.currentTimeMillis();
 		final Cached previous;

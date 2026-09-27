@@ -26,7 +26,32 @@ final class SharingRetryBackoff {
 	}
 
 	synchronized Ticket begin(String key) {
-		check(key);
+		return begin(key, true);
+	}
+
+	/**
+	 * Starts a request, optionally ignoring an active cooldown.
+	 *
+	 * The cooldown is keyed per account, not per endpoint, so anything that
+	 * throttles arms it for every sharing call that account makes. That is right
+	 * for the traffic this client sends on a timer: if presence is being refused,
+	 * sending the next sync immediately helps nobody.
+	 *
+	 * It is wrong for something a person just clicked. A throttled heartbeat
+	 * would refuse a folder creation locally, without a request ever leaving the
+	 * machine, and report "Sharing is busy, try again in 5 seconds" on what was
+	 * genuinely the player's first attempt. A timeout is recorded as a 503 here,
+	 * so a single slow create also poisoned every later attempt with "sharing is
+	 * temporarily unavailable".
+	 *
+	 * A deliberate action therefore gets to ask. The server still refuses it if
+	 * it must, which is an honest answer rather than a local guess, and a person
+	 * pressing a button is not a rate worth defending against. Failures and
+	 * successes still update the cooldown either way, so background traffic keeps
+	 * backing off exactly as before.
+	 */
+	synchronized Ticket begin(String key, boolean respectCooldown) {
+		if (respectCooldown) check(key);
 		return new Ticket(key, generation, clock.getAsLong());
 	}
 

@@ -76,17 +76,22 @@ final class SharingRetryBackoff {
 	synchronized void response(Ticket ticket, int status, String retryAfter) {
 		validate(ticket);
 		Pause previous = pauses.get(ticket.key());
-		if (status == 429 || transientStatus(status)) {
+		if (status == 429 || status == DEPRECATED || transientStatus(status)) {
 			long now = clock.getAsLong();
 			int failures = previous == null || now - previous.until() > 60_000 ? 1 : Math.min(6, previous.failures() + 1);
 			long fallback = Math.min(60_000L, 2_000L << (failures - 1));
 			long delay = Math.max(fallback, parseRetryAfter(retryAfter, wallClock.getAsLong()));
 			delay += (long) (Math.max(0, Math.min(1, jitter.getAsDouble())) * Math.min(1_000, delay / 5));
 			long until = Math.max(previous == null ? now : previous.until(), now + delay);
-			String code = status == 429 ? "sharing_rate_limited"
+			String code = status == DEPRECATED ? "client_outdated"
+				: status == 429 ? "sharing_rate_limited"
 				: status == 503 && retryAfter != null && !retryAfter.isBlank() ? "sharing_limits_unavailable" : "sharing_service_unavailable";
 			pauses.put(ticket.key(), new Pause(until, failures, status, code));
 			while (pauses.size() > 16) pauses.remove(pauses.keySet().iterator().next());
+			// A deprecation the player never sees is useless: sharing would simply
+			// stop working with no explanation anywhere. Every other pause here is
+			// transient and not worth interrupting for.
+			if (status == DEPRECATED) announceDeprecated();
 			throw new SharingApiClient.SharingApiException(status, code, until - now);
 		}
 		// A success already in flight before a 429 cannot erase that newer cooldown.
@@ -102,6 +107,37 @@ final class SharingRetryBackoff {
 		}
 	}
 
+	/**
+	 * The backend's answer to a client it no longer serves.
+	 *
+	 * 426 Upgrade Required is the registered status for exactly this, and it is
+	 * recognised here so a future deprecation can use it rather than borrowing
+	 * 429. The distinction matters because 429 means "you are asking too often",
+	 * which is a passing condition, whereas this one is settled until the player
+	 * updates: the message should say so instead of promising it will work again
+	 * shortly.
+	 *
+	 * Note the ordering constraint this creates. A deprecation signal has to be
+	 * understood by the version being deprecated, so the code that honours it
+	 * must ship before it is ever used. 0.8.0 does not know 426 and treated it as
+	 * a plain error, ignoring the Retry-After entirely and retrying on its normal
+	 * schedule; when the cutoff first went live that took arrival rate from about
+	 * 800 requests a second to 5,856. Cutting 0.8.0 off therefore has to keep
+	 * using 429. This exists so the release after next does not have that
+	 * problem.
+	 */
+	static final int DEPRECATED = 426;
+
+	/** Test seam, so the deprecation notice can be observed without a game. */
+	static java.util.function.Consumer<String> deprecationSink =
+		text -> com.wwaypoints.client.screen.UiToast.post(
+			text, com.wwaypoints.client.screen.UiToast.Level.BAD, System.currentTimeMillis());
+
+	private static void announceDeprecated() {
+		var sink = deprecationSink;
+		if (sink != null) sink.accept(SharingFailureMessages.OUTDATED);
+	}
+
 	private static boolean transientStatus(int status) {
 		return status == 500 || status == 502 || status == 503 || status == 504;
 	}
@@ -115,6 +151,13 @@ final class SharingRetryBackoff {
 			Instant date = ZonedDateTime.parse(value.trim(), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
 			return Math.max(0, Math.min(MAX_SERVER_DELAY_MS, date.toEpochMilli() - now));
 		} catch (RuntimeException ignored) { return 0; }
+	}
+
+	/** Whether the backend has stopped serving this release. */
+	static boolean isDeprecated(Throwable error) {
+		Throwable cause = cause(error);
+		return cause instanceof SharingApiClient.SharingApiException api
+			&& (api.statusCode() == DEPRECATED || "client_outdated".equals(api.errorCode()));
 	}
 
 	static boolean isThrottled(Throwable error) {

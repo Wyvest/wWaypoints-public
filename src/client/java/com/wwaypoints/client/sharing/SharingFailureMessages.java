@@ -3,9 +3,16 @@ package com.wwaypoints.client.sharing;
 import java.util.concurrent.CompletionException;
 
 final class SharingFailureMessages {
+	static final String OUTDATED =
+		"This version of wWaypoints is no longer supported. Please update to keep using sharing.";
+
 	private SharingFailureMessages() { }
 
 	static String message(Throwable error) {
+		// Checked before the throttle wording. A deprecated client is not busy and
+		// will not succeed by waiting, so promising it a retry in N seconds would
+		// be a lie the player acts on.
+		if (SharingRetryBackoff.isDeprecated(error)) return OUTDATED;
 		if (SharingRetryBackoff.isThrottled(error)) return "Sharing is busy. Try again in "
 			+ ((SharingRetryBackoff.retryAfterMillis(error) + 999) / 1_000) + " seconds.";
 		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
@@ -20,7 +27,15 @@ final class SharingFailureMessages {
 				case "shared_folder_item_limit" -> SharedFolderItemLimits.ERROR;
 				case "shared_folder_limit" -> "Cloud folder limit reached (10). Open Settings > Data > Cloud to stop sharing unused folders.";
 				case "revision_conflict" -> "Someone else updated this folder. Syncing their latest version.";
+				case "client_outdated" -> OUTDATED;
 				case "owner_required" -> "Only the folder owner can do that.";
+				// The backend used to answer all four of these with owner_required,
+				// so a player whose presence had not registered yet, or whose party
+				// had quietly expired, was told they were not the owner.
+				case "party_ended" -> "That party has ended.";
+				case "party_not_sponsored" -> "This party needs powering before it can be edited.";
+				case "not_party_member" -> "You are no longer a member of that party.";
+				case "presence_not_active" -> "Still connecting to this world. Try again in a moment.";
 				case "owner_must_stop_sharing" -> "The folder owner must stop sharing instead.";
 				case "member_not_found" -> "You are no longer a member of that folder.";
 				case "edit_permission_required" -> "You have view-only access. Syncing the owner's folder.";

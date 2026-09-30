@@ -25,6 +25,24 @@ public final class SharingAuthService {
 	private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(12);
 	private static final long POLL_SECONDS = 2L;
 	/**
+	 * How long the client waits for a Patreon link or unlink to be completed in
+	 * the browser.
+	 *
+	 * The wait polls /api/v1/auth/session every two seconds because the browser
+	 * cannot tell the game when the flow finishes. That is fine while somebody is
+	 * actually completing it, and it was unbounded: a player who opened the page
+	 * and closed the tab kept polling forever, 1,800 requests an hour from one
+	 * client, thirty times the rate of the presence heartbeat that was removed
+	 * for being wasteful. Nothing ended it but a restart or an account change.
+	 *
+	 * Five minutes is far longer than the flow takes and short enough that an
+	 * abandoned one costs about 150 requests rather than an evening of them.
+	 */
+	private static final long LINK_WAIT_MS = TimeUnit.MINUTES.toMillis(5);
+
+	/** When the current browser wait gives up, or 0 when none is running. */
+	private long linkWaitUntil;
+	/**
 	 * How long a successful validation is trusted before it is checked again.
 	 *
 	 * This was thirty seconds, which made /api/v1/auth/session 22.7% of all
@@ -86,6 +104,7 @@ public final class SharingAuthService {
 		validationStarted = true;
 		backgroundValidation = snapshot.status() == Status.SIGNED_IN;
 		long generation = ++flowGeneration;
+		linkWaitUntil = 0L;
 		if (sessionToken.isEmpty()) {
 			beginMinecraftAuthentication(generation, onChanged);
 		} else {
@@ -105,6 +124,7 @@ public final class SharingAuthService {
 	public synchronized void retryMinecraftAuthentication(Runnable onChanged) {
 		backgroundValidation = false;
 		long generation = ++flowGeneration;
+		linkWaitUntil = 0L;
 		validationStarted = true;
 		validationFailures = 0;
 		nextValidationAt = 0L;
@@ -124,6 +144,7 @@ public final class SharingAuthService {
 		}
 		validationStarted = true;
 		patreonTransition = PatreonTransition.NONE;
+		linkWaitUntil = 0L;
 		requestStatus(sessionToken, ++flowGeneration, onChanged, true);
 		return true;
 	}
@@ -135,6 +156,7 @@ public final class SharingAuthService {
 			return;
 		}
 		long generation = ++flowGeneration;
+		linkWaitUntil = 0L;
 		validationStarted = true;
 		patreonTransition = PatreonTransition.CONNECT;
 		snapshot = accountSnapshot(Status.STARTING, "Creating a secure Patreon link…");
@@ -157,6 +179,7 @@ public final class SharingAuthService {
 			return;
 		}
 		long generation = ++flowGeneration;
+		linkWaitUntil = 0L;
 		validationStarted = true;
 		patreonTransition = PatreonTransition.DISCONNECT;
 		snapshot = accountSnapshot(Status.WAITING, "Confirm the Patreon unlink in your browser.");
@@ -313,11 +336,41 @@ public final class SharingAuthService {
 		}
 	}
 
+	/** Test seam for the browser-wait bound. */
+	static long linkWaitMillis() { return LINK_WAIT_MS; }
+
 	private void pollLater(String token, long generation, Runnable onChanged) {
+		if (!isCurrent(generation)) return;
+		long deadline;
+		synchronized (this) {
+			// The first poll of a flow establishes the deadline; later ones inherit it.
+			if (linkWaitUntil == 0L) linkWaitUntil = System.currentTimeMillis() + LINK_WAIT_MS;
+			deadline = linkWaitUntil;
+		}
+		if (System.currentTimeMillis() >= deadline) {
+			abandonLinkWait(generation, onChanged);
+			return;
+		}
 		CompletableFuture.runAsync(
 			() -> requestStatus(token, generation, onChanged, false),
 			CompletableFuture.delayedExecutor(POLL_SECONDS, TimeUnit.SECONDS)
 		);
+	}
+
+	/**
+	 * Stops waiting on a browser flow nobody finished.
+	 *
+	 * Reported rather than silent: the player opened a page and something did not
+	 * happen, and the account panel showing "Confirm the unlink in your browser"
+	 * forever is worse than saying the wait ended.
+	 */
+	private synchronized void abandonLinkWait(long generation, Runnable onChanged) {
+		if (!isCurrent(generation)) return;
+		linkWaitUntil = 0L;
+		patreonTransition = PatreonTransition.NONE;
+		validationStarted = false;
+		snapshot = accountSnapshot(Status.ERROR, "Patreon did not finish in the browser. Try again.");
+		notifyChanged(onChanged);
 	}
 
 	private void requestStatus(String token, long generation, Runnable onChanged, boolean restoring) {
@@ -391,6 +444,7 @@ public final class SharingAuthService {
 	}
 
 	private void applySession(JsonObject payload, long generation, Runnable onChanged) {
+		linkWaitUntil = 0L;
 		if (!booleanValue(payload, "authenticated") || !booleanValue(payload, "minecraft_verified")) {
 			throw new IllegalArgumentException("unverified session");
 		}
@@ -464,6 +518,7 @@ public final class SharingAuthService {
 	}
 
 	private void fail(long generation, String message, Runnable onChanged) {
+		linkWaitUntil = 0L;
 		if (!isCurrent(generation)) {
 			return;
 		}

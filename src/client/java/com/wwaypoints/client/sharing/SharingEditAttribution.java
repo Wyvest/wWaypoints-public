@@ -3,6 +3,7 @@ package com.wwaypoints.client.sharing;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 
 import java.util.HashMap;
@@ -127,7 +128,9 @@ public final class SharingEditAttribution {
 	}
 
 	private static JsonObject canonical(JsonObject item) {
-		JsonObject copy = item.deepCopy();
+		// Compare wire values: Gson otherwise compares local floats at widened double
+		// precision against parsed decimals, falsely treating untouched items as edits.
+		JsonObject copy = JsonParser.parseString(item.toString()).getAsJsonObject();
 		copy.remove(METADATA);
 		return copy;
 	}

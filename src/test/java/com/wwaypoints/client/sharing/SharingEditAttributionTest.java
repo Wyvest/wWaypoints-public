@@ -2,6 +2,11 @@ package com.wwaypoints.client.sharing;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.wwaypoints.client.Waypoint;
+import com.wwaypoints.client.WaypointManager;
+import com.wwaypoints.client.WaypointSharingCodec;
+import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,13 +41,63 @@ class SharingEditAttributionTest {
 		metadata.addProperty("action", "Moved Waypoint");
 		remote.getAsJsonArray("items").get(0).getAsJsonObject().add("sharingEdit", metadata);
 
-		SharingEditAttribution.accept(remote);
+		SharingEditAttribution.accept(JsonParser.parseString(remote.toString()).getAsJsonObject());
 		JsonObject unchanged = payload(id, "Village", 0.4F);
 		SharingEditAttribution.decorate(unchanged);
 		SharingEditAttribution.annotateLocalChanges(unchanged, "LocalPlayer");
 
 		assertEquals("RemotePlayer", SharingEditAttribution.get(id).editor());
 		assertEquals("Moved Waypoint", SharingEditAttribution.get(id).action());
+	}
+
+	@Test
+	void folderUploadPreservesUntouchedReceivedItemsWhenAnotherItemChanges() {
+		WaypointManager sender = new WaypointManager();
+		Waypoint folder = sender.createEmptyFolder("Party Folder", 0xB15AE9);
+		Waypoint untouched = sender.createWaypointWithId("attribution-folder-untouched", BlockPos.ZERO,
+			"Untouched", 0x55AAFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		untouched.setColorHsv(116F, 0.4F, 1F);
+		Waypoint edited = sender.createWaypointWithId("attribution-folder-edited", new BlockPos(1, 64, 2),
+			"Before", 0x55AAFF, "minecraft:grass_block", false, Waypoint.Type.NORMAL);
+		sender.addMemberToFolder(folder, untouched);
+		sender.addMemberToFolder(folder, edited);
+		JsonObject sent = WaypointSharingCodec.snapshotFolder(sender, folder.getId());
+		SharingEditAttribution.annotateLocalChanges(sent, "RemotePlayer");
+
+		WaypointManager recipient = new WaypointManager();
+		WaypointSharingCodec.replaceSharedFolder(recipient, null,
+			JsonParser.parseString(sent.toString()).getAsJsonObject());
+		recipient.getById(edited.getId()).setName("After");
+		SharingEditAttribution.annotateLocalChanges(
+			WaypointSharingCodec.snapshotFolder(recipient, folder.getId()), "LocalPlayer");
+
+		assertEquals(new SharingEditAttribution.Attribution("RemotePlayer", "Created Waypoint"),
+			SharingEditAttribution.get(untouched.getId()));
+		assertEquals(new SharingEditAttribution.Attribution("LocalPlayer", "Changed Name"),
+			SharingEditAttribution.get(edited.getId()));
+	}
+
+	@Test
+	void actualChangesAfterReceivingDecimalsKeepTheCorrectActionAndEditor() {
+		String id = "attribution-received-changes";
+		JsonObject sent = payload(id, "Village", 0.4F);
+		SharingEditAttribution.annotateLocalChanges(sent, "RemotePlayer");
+		SharingEditAttribution.accept(JsonParser.parseString(sent.toString()).getAsJsonObject());
+
+		JsonObject moved = payload(id, "Village", 0.4F);
+		moved.getAsJsonArray("items").get(0).getAsJsonObject().getAsJsonArray("pos").set(0,
+			new com.google.gson.JsonPrimitive(4));
+		SharingEditAttribution.annotateLocalChanges(moved, "LocalPlayer");
+		assertEquals(new SharingEditAttribution.Attribution("LocalPlayer", "Moved Waypoint"),
+			SharingEditAttribution.get(id));
+
+		SharingEditAttribution.accept(JsonParser.parseString(moved.toString()).getAsJsonObject());
+		JsonObject recolored = moved.deepCopy();
+		recolored.getAsJsonArray("items").get(0).getAsJsonObject().getAsJsonObject("color")
+			.addProperty("h", Math.nextUp(0.4F));
+		SharingEditAttribution.annotateLocalChanges(recolored, "NextEditor");
+		assertEquals(new SharingEditAttribution.Attribution("NextEditor", "Changed Color"),
+			SharingEditAttribution.get(id));
 	}
 
 	@Test

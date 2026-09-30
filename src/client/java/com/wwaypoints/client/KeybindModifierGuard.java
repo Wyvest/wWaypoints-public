@@ -20,6 +20,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>Shift is deliberately not treated as a blocking modifier: sneak plus quick-create is an
  * existing wWaypoints behavior (floating-waypoint removal and sneak-scoped creation), and treating
  * it as a chord prefix would silently remove that.
+ * Toggle Sneak also accepts modifiers so it can be used while sprinting or using other hotkeys;
+ * it still requires a fresh press and never consumes or cancels another mod's native input.
  *
  * <p>A modifier held at the moment of the press is what matters, not one held when the tick later
  * drains the click, so presses are recorded from the native click hook and matched on consumption.
@@ -54,11 +56,15 @@ public final class KeybindModifierGuard {
 		if (key == null) {
 			return;
 		}
-		boolean modified = blockingModifierDown(key.getValue());
-		if (key.equals(KeyInputService.currentKey(WaypointsClient.getToggleSneakKey()))) {
+		recordPress(key, KeyInputService.currentKey(WaypointsClient.getToggleSneakKey()), blockingModifierDown(key.getValue()));
+	}
+
+	static void recordPress(InputConstants.Key key, InputConstants.Key toggleSneakKey, boolean modified) {
+		if (key == null) return;
+		if (key.equals(toggleSneakKey)) {
 			// Native click events include keyboard repeats. Remember each event's decision so
 			// a held key cannot toggle again, even when modifiers change before the next tick.
-			TOGGLE_SNEAK_PRESSES.add(!key.equals(heldToggleSneakKey) && !modified);
+			TOGGLE_SNEAK_PRESSES.add(!key.equals(heldToggleSneakKey));
 			heldToggleSneakKey = key;
 		}
 		if (!modified) {
@@ -84,24 +90,28 @@ public final class KeybindModifierGuard {
 	 * Toggle sneak additionally requires a new press, rather than a held-key repeat.
 	 */
 	public static boolean consumeClick(KeyMapping mapping) {
+		return consumeClick(mapping, mapping != null && mapping == WaypointsClient.getToggleSneakKey());
+	}
+
+	static boolean consumeClick(KeyMapping mapping, boolean toggleSneak) {
 		if (mapping == null) {
 			return false;
 		}
 		while (mapping.consumeClick()) {
 			boolean modified = wasModifiedPress(mapping);
-			if (mapping == WaypointsClient.getToggleSneakKey()) {
+			if (toggleSneak) {
 				Boolean accepted = TOGGLE_SNEAK_PRESSES.poll();
 				if (accepted != null) {
 					if (accepted) return true;
 					continue;
 				}
 			}
-			if (!modified) return true;
+			if (toggleSneak || !modified) return true;
 		}
 		return false;
 	}
 
-	/** Drains every queued click, reporting whether any unmodified press was among them. */
+	/** Drains every queued click, reporting whether any accepted press was among them. */
 	public static boolean drainClicks(KeyMapping mapping) {
 		boolean clicked = false;
 		while (consumeClick(mapping)) {

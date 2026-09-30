@@ -17,14 +17,59 @@ final class EssentialSharingContextResolver {
 		"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\\.essential-sps(?::\\d{1,5})?$"
 	);
 
+	/**
+	 * The Essential entry point, resolved once.
+	 *
+	 * Absent is the common case and was the expensive one. This ran Class.forName
+	 * on every client tick, so on an installation without Essential every tick
+	 * threw ClassNotFoundException, and the loader searched all 183 mod jars
+	 * before deciding. A profile attributed 2.86% of client CPU to this mod, and
+	 * effectively all of it was this failed lookup.
+	 *
+	 * Caching is safe in both directions because mods cannot appear or disappear
+	 * mid-session: the answer is fixed for the lifetime of the process. Held as a
+	 * class rather than a boolean so the success path stops re-resolving too.
+	 */
+	private static volatile boolean essentialResolved;
+	private static volatile Class<?> essentialClass;
+	/** Counts actual loader lookups, so a test can prove there is only ever one. */
+	private static final java.util.concurrent.atomic.AtomicInteger LOOKUPS =
+		new java.util.concurrent.atomic.AtomicInteger();
+
 	private EssentialSharingContextResolver() {
 	}
 
+	/** Null when Essential is not installed. Looks it up at most once. */
+	private static Class<?> essential() {
+		if (!essentialResolved) {
+			LOOKUPS.incrementAndGet();
+			try {
+				essentialClass = Class.forName("gg.essential.Essential", false,
+					EssentialSharingContextResolver.class.getClassLoader());
+			} catch (ClassNotFoundException | LinkageError absent) {
+				essentialClass = null;
+			}
+			essentialResolved = true;
+		}
+		return essentialClass;
+	}
+
+	/** Test seam: forget the cached answer. */
+	static void forgetEssentialForTesting() {
+		essentialResolved = false;
+		essentialClass = null;
+		LOOKUPS.set(0);
+	}
+
+	static int lookupsForTesting() { return LOOKUPS.get(); }
+
+	static Class<?> essentialForTesting() { return essential(); }
+
 	static Identity resolve(Minecraft client) {
 		if (client == null) return null;
+		Class<?> essentialClass = essential();
+		if (essentialClass == null) return null;
 		try {
-			Class<?> essentialClass = Class.forName("gg.essential.Essential", false,
-				EssentialSharingContextResolver.class.getClassLoader());
 			Object essential = essentialClass.getMethod("getInstance").invoke(null);
 			Object connectionManager = essentialClass.getMethod("getConnectionManager").invoke(essential);
 			Object spsManager = connectionManager.getClass().getMethod("getSpsManager").invoke(connectionManager);
@@ -38,8 +83,6 @@ final class EssentialSharingContextResolver {
 				session = remoteSession.invoke(spsManager, host);
 			}
 			return identityFromSession(session);
-		} catch (ClassNotFoundException ignored) {
-			return null;
 		} catch (ReflectiveOperationException | LinkageError ignored) {
 			return null;
 		}

@@ -83,8 +83,20 @@ final class SharingContextResolver {
 		return result.size() <= 256 ? result : List.copyOf(result.subList(0, 256));
 	}
 
+	/**
+	 * Compiled once rather than per call.
+	 *
+	 * String.matches compiles its pattern every time. This is asked twice for
+	 * every player in the tab list and twice more for every entity in the level,
+	 * inside a method that runs on the client tick, so on a populated server it
+	 * was compiling the same expression thousands of times a second to answer a
+	 * question whose pattern never changes.
+	 */
+	private static final java.util.regex.Pattern USERNAME =
+		java.util.regex.Pattern.compile("[A-Za-z0-9_]{3,16}");
+
 	private static boolean validUsername(String value) {
-		return value != null && value.matches("[A-Za-z0-9_]{3,16}");
+		return value != null && USERNAME.matcher(value).matches();
 	}
 
 	static String selfAlias(String visibleUsername) {

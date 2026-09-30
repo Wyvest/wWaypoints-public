@@ -272,7 +272,7 @@ public final class PartySyncService {
 		nativeCleanup.tick(client, api, nativeAccount(), token);
 		if (nativeCleanup.blocked(nativeAccount())) return;
 		if (!com.wwaypoints.client.hoplite.HoplitePartyIntegration.active() && !info.present()) return;
-		localPresence.tick(client, api, context, token, info, System.currentTimeMillis());
+		localPresence.tick(client, api, context, token, info, System.currentTimeMillis(), live);
 		// A local shell may belong to an existing sponsored backend party. World,
 		// roster and live hints allow one recovery read even for a free member.
 		if (!recovery.canRead(info.localOnly(), auth.snapshot().paid(),

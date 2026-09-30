@@ -35,8 +35,22 @@ final class PartyLocalPresence {
 
 	void request() { nextReadAt = Math.min(nextReadAt, lastReadAt + 2_000L); }
 
+	/**
+	 * Reads the party roster's presence.
+	 *
+	 * streamAlive widens the fallback interval. This read is not the mechanism for
+	 * learning that the roster changed: a party-scope hint on the event stream
+	 * already reaches requestImmediateSync, which calls request() below and forces
+	 * a read within two seconds. The interval exists only for clients with no
+	 * stream, and at thirty seconds ungated it was the largest remaining periodic
+	 * load in the client, asking once per party member per half minute for
+	 * something the stream reports the moment it changes.
+	 *
+	 * The folder and party syncs already made this distinction; this one was
+	 * missed.
+	 */
 	void tick(Minecraft client, SharingApiClient api, SharingWorldContext context, String token,
-		PartySyncService.Info party, long now) {
+		PartySyncService.Info party, long now, boolean streamAlive) {
 		if (!party.present()) {
 			if (!contextKey.isEmpty()) reset();
 			return;
@@ -47,7 +61,7 @@ final class PartyLocalPresence {
 		if (pending || now < nextReadAt) return;
 		pending = true;
 		lastReadAt = now;
-		nextReadAt = now + REFRESH_MS;
+		nextReadAt = now + (streamAlive ? SharingLiveConnection.SAFETY_REFRESH_MS : REFRESH_MS);
 		long expected = generation;
 		Set<String> requestedNames = Set.copyOf(roster);
 		api.partyPlayers(token, context, roster).whenComplete((presence, error) -> client.execute(() -> {

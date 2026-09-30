@@ -20,12 +20,28 @@ final class SharingContextResolver {
 	private SharingContextResolver() {
 	}
 
+	/**
+	 * How long a resolved context is reused.
+	 *
+	 * Resolving walks the tab list and the level's entities, builds a sorted name
+	 * list and hashes the world, and several services each resolve once per tick,
+	 * so the same answer was computed more than once for the same tick. One tick
+	 * is 50ms; nothing this describes, a world, a dimension or who is visible,
+	 * can change meaningfully inside that window.
+	 */
+	private static final long MEMO_MS = 50L;
+	private static SharingWorldContext memo;
+	private static long memoAt;
+
 	static synchronized SharingWorldContext resolve(Minecraft client) {
 		if (client == null || client.level == null) return null;
 		if (levelIdentity != client.level || instanceKey == null) {
 			levelIdentity = client.level;
 			instanceKey = UUID.randomUUID().toString();
+			memo = null;
 		}
+		long now = System.currentTimeMillis();
+		if (memo != null && now - memoAt < MEMO_MS) return memo;
 		EssentialSharingContextResolver.Identity essential = EssentialSharingContextResolver.resolve(client);
 		String serverKey;
 		String worldKey;
@@ -38,13 +54,16 @@ final class SharingContextResolver {
 			worldKey = lan != null ? lan.worldKey() : WaypointsClient.getCurrentWorldId();
 		}
 		if (serverKey == null || worldKey == null) return null;
-		return new SharingWorldContext(serverKey, worldKey, WaypointsClient.getActiveDimensionId(), instanceKey,
+		memo = new SharingWorldContext(serverKey, worldKey, WaypointsClient.getActiveDimensionId(), instanceKey,
 			visiblePlayers(client));
+		memoAt = now;
+		return memo;
 	}
 
 	static synchronized void reset() {
 		levelIdentity = null;
 		instanceKey = null;
+		memo = null;
 	}
 
 	private static List<String> visiblePlayers(Minecraft client) {

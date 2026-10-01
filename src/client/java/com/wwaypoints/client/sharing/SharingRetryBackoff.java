@@ -34,10 +34,10 @@ final class SharingRetryBackoff {
 	 *
 	 * The cooldown is keyed per account, not per endpoint, so anything that
 	 * throttles arms it for every sharing call that account makes. That is right
-	 * for the traffic this client sends on a timer: if presence is being refused,
-	 * sending the next sync immediately helps nobody.
+	 * for event-triggered background work: if presence is being refused, sending
+	 * the next sync immediately helps nobody. A cooldown alone never creates demand.
 	 *
-	 * It is wrong for something a person just clicked. A throttled heartbeat
+	 * It is wrong for something a person just clicked. A throttled background read
 	 * would refuse a folder creation locally, without a request ever leaving the
 	 * machine, and report "Sharing is busy, try again in 5 seconds" on what was
 	 * genuinely the player's first attempt. A timeout is recorded as a 503 here,
@@ -58,7 +58,7 @@ final class SharingRetryBackoff {
 	synchronized void check(String key) {
 		Pause pause = pauses.get(key);
 		long remaining = remaining(key);
-		if (remaining > 0) throw new SharingApiClient.SharingApiException(pause.status(), pause.code(), remaining);
+		if (remaining > 0) throw new SharingApiClient.SharingApiException(pause.status(), pause.code(), remaining, true);
 	}
 
 	synchronized long remaining(String key) {

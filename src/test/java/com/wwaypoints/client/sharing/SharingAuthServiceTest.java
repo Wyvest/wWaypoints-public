@@ -41,41 +41,86 @@ class SharingAuthServiceTest {
 		assertFalse(service.snapshot().patreonConnected());
 	}
 
-	@Test void signedInSessionsRefreshAfterBoundedCacheLifetime() throws Exception {
+	@Test void signedInSessionsOnlyRefreshWhenTheBackendSignalsAChange() {
 		RecordingHttpClient http = new RecordingHttpClient();
 		SharingAuthService service = signedInService(http);
-		service.ensureValidated(null);
+		for (int tick = 0; tick < 1_000; tick++) service.ensureValidated(null);
 		assertEquals(1, http.requests().size());
-		var deadline = SharingAuthService.class.getDeclaredField("nextValidationAt");
-		deadline.setAccessible(true);
-		deadline.setLong(service, 0);
 		http.enqueue(CompletableFuture.completedFuture(response(200, session(false, ""))));
+		service.requestRevalidation();
 		service.ensureValidated(null);
+		assertEquals(2, http.requests().size());
+		for (int tick = 0; tick < 1_000; tick++) service.ensureValidated(null);
 		assertEquals(2, http.requests().size());
 	}
 
-	@Test void backgroundRefreshFailurePreservesMinecraftSessionButDropsPaidAccessAndRetries() throws Exception {
+	@Test void backgroundRefreshFailurePreservesFreeSharingAndWaitsForAnotherEventOrAction() {
 		RecordingHttpClient http = new RecordingHttpClient();
 		SharingAuthService service = signedInService(http);
 		http.enqueue(CompletableFuture.completedFuture(response(200, session(true, "wSupporter+"))));
 		service.refreshMembership(null);
 		assertTrue(service.snapshot().paid());
-		var deadline = SharingAuthService.class.getDeclaredField("nextValidationAt");
-		deadline.setAccessible(true);
-		deadline.setLong(service, 0);
 		http.enqueue(CompletableFuture.completedFuture(response(503, "{}")));
+		service.requestRevalidation();
 		service.ensureValidated(null);
 		assertEquals(SharingAuthService.Status.SIGNED_IN, service.snapshot().status());
 		assertEquals(TOKEN, service.sessionToken());
 		assertTrue(service.snapshot().patreonConnected());
 		assertFalse(service.snapshot().paid());
-		service.ensureValidated(null);
-		assertEquals(3, http.requests().size(), "Failed refresh backs off instead of retrying every tick");
-		deadline.setLong(service, 0);
+		for (int tick = 0; tick < 1_000; tick++) service.ensureValidated(null);
+		assertEquals(3, http.requests().size(), "A failed refresh does not schedule recurring retries");
 		http.enqueue(CompletableFuture.completedFuture(response(200, session(true, "wSupporter+"))));
+		service.requestRevalidation();
 		service.ensureValidated(null);
 		assertTrue(service.snapshot().paid());
 		assertEquals(TOKEN, service.sessionToken());
+	}
+
+	@Test void signalsDuringAReadAreCoalescedWithoutBeingDropped() {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		CompletableFuture<HttpResponse<String>> refresh = new CompletableFuture<>();
+		http.enqueue(refresh);
+		service.requestRevalidation();
+		service.ensureValidated(null);
+		service.requestRevalidation();
+		service.requestRevalidation();
+		service.ensureValidated(null);
+		assertEquals(2, http.requests().size());
+		refresh.complete(response(200, session(false, "")));
+		http.enqueue(CompletableFuture.completedFuture(response(200, session(true, "wSupporter+"))));
+		service.ensureValidated(null);
+		assertTrue(service.snapshot().paid());
+		for (int tick = 0; tick < 1_000; tick++) service.ensureValidated(null);
+		assertEquals(3, http.requests().size());
+	}
+
+	@Test void browserWaitSendsNoChecksUntilTheBackendSignalsCompletion() throws Exception {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		browserWait(service);
+		var transition = SharingAuthService.class.getDeclaredField("patreonTransition");
+		transition.setAccessible(true);
+		for (Object value : transition.getType().getEnumConstants()) {
+			if (((Enum<?>) value).name().equals("CONNECT")) transition.set(service, value);
+		}
+		for (int tick = 0; tick < 1_000; tick++) service.ensureValidated(null);
+		assertEquals(1, http.requests().size());
+		assertEquals(SharingAuthService.Status.WAITING, service.snapshot().status());
+		http.enqueue(CompletableFuture.completedFuture(response(200,
+			session(false, "").replace("\"patreon_connected\":true", "\"patreon_connected\":false"))));
+		service.requestRevalidation();
+		service.ensureValidated(null);
+		assertEquals(SharingAuthService.Status.WAITING, service.snapshot().status());
+		for (int tick = 0; tick < 1_000; tick++) service.ensureValidated(null);
+		assertEquals(2, http.requests().size(), "An unrelated client signal does not restart browser polling");
+		http.enqueue(CompletableFuture.completedFuture(response(200, session(true, "wSupporter+"))));
+		service.requestRevalidation();
+		service.ensureValidated(null);
+		assertTrue(service.snapshot().paid());
+		assertEquals(SharingAuthService.Status.SIGNED_IN, service.snapshot().status());
+		assertEquals(0L, longField(service, "browserWaitUntil"));
+		assertEquals(3, http.requests().size());
 	}
 
 	private static final String TOKEN = "0123456789abcdef0123456789abcdef";
@@ -83,6 +128,91 @@ class SharingAuthServiceTest {
 
 	@TempDir
 	Path tempDir;
+
+	@Test void browserWaitExpiresWithoutDroppingMinecraftSessionOrMembership() throws Exception {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		http.enqueue(CompletableFuture.completedFuture(response(200, session(true, "wWaypoint Sharing"))));
+		service.refreshMembership(null);
+		long generation = browserWait(service);
+		long deadline = longField(service, "browserWaitUntil");
+		assertTrue(deadline > System.currentTimeMillis() + 115_000L);
+		assertFalse(service.endExpiredBrowserWait(generation, deadline - 1, null));
+		assertEquals(SharingAuthService.Status.WAITING, service.snapshot().status());
+		assertTrue(service.snapshot().message().contains("more seconds"));
+
+		assertTrue(service.endExpiredBrowserWait(generation, deadline, null));
+		assertEquals(SharingAuthService.Status.SIGNED_IN, service.snapshot().status());
+		assertTrue(service.snapshot().paid());
+		assertTrue(service.snapshot().patreonConnected());
+		assertEquals(TOKEN, service.sessionToken());
+		assertTrue(service.snapshot().message().startsWith("Browser check ended."));
+		assertEquals(0L, longField(service, "browserWaitUntil"));
+		assertTrue(service.endExpiredBrowserWait(generation, deadline, null), "Old callbacks are invalidated");
+		for (int tick = 0; tick < 1_000; tick++) service.ensureValidated(null);
+		assertEquals(2, http.requests().size(), "The local browser timeout performs no status request");
+		http.enqueue(CompletableFuture.completedFuture(response(200, session(false, "Early Access"))));
+		assertTrue(service.refreshMembership(null), "Explicit refresh works immediately after timeout");
+		assertFalse(service.snapshot().paid());
+	}
+
+	@Test void lateBrowserResponseCannotOverwriteExpiredAccount() throws Exception {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		long generation = browserWait(service);
+		service.endExpiredBrowserWait(generation, longField(service, "browserWaitUntil"), null);
+		var before = service.snapshot();
+		var handler = SharingAuthService.class.getDeclaredMethod("handleStatus", HttpResponse.class,
+			Throwable.class, String.class, long.class, Runnable.class, boolean.class);
+		handler.setAccessible(true);
+		handler.invoke(service, response(200, session(true, "wWaypoint Sharing")), null, TOKEN, generation, null, false);
+		assertSame(before, service.snapshot());
+		assertEquals(1, http.requests().size());
+	}
+
+	@Test void completedBrowserWaitClearsDeadlineAndIgnoresOldTimeout() throws Exception {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		long generation = browserWait(service);
+		long deadline = longField(service, "browserWaitUntil");
+		var handler = SharingAuthService.class.getDeclaredMethod("handleStatus", HttpResponse.class,
+			Throwable.class, String.class, long.class, Runnable.class, boolean.class);
+		handler.setAccessible(true);
+		handler.invoke(service, response(200, session(false, "Early Access")), null, TOKEN, generation, null, false);
+		assertEquals(SharingAuthService.Status.SIGNED_IN, service.snapshot().status());
+		assertEquals(0L, longField(service, "browserWaitUntil"));
+		assertFalse(service.endExpiredBrowserWait(generation, deadline, null));
+		assertTrue(service.snapshot().message().contains("Ineligible plan"));
+	}
+
+	@Test void rejectedSessionCannotBecomeSignedInWhenOldBrowserWaitExpires() throws Exception {
+		RecordingHttpClient http = new RecordingHttpClient();
+		SharingAuthService service = signedInService(http);
+		long generation = browserWait(service);
+		long deadline = longField(service, "browserWaitUntil");
+		var handler = SharingAuthService.class.getDeclaredMethod("handleStatus", HttpResponse.class,
+			Throwable.class, String.class, long.class, Runnable.class, boolean.class);
+		handler.setAccessible(true);
+		handler.invoke(service, response(401, "{}"), null, TOKEN, generation, null, false);
+		assertEquals("", service.sessionToken());
+		assertEquals(SharingAuthService.Status.ERROR, service.snapshot().status());
+		assertFalse(service.endExpiredBrowserWait(generation, deadline, null));
+		assertEquals(SharingAuthService.Status.ERROR, service.snapshot().status());
+	}
+
+	private static long browserWait(SharingAuthService service) throws Exception {
+		long generation = longField(service, "flowGeneration");
+		var method = SharingAuthService.class.getDeclaredMethod("beginBrowserWait", URI.class, long.class, Runnable.class);
+		method.setAccessible(true);
+		method.invoke(service, URI.create("https://backend.wsmoothie.com/unlink"), generation, null);
+		return generation;
+	}
+
+	private static long longField(SharingAuthService service, String name) throws Exception {
+		var field = SharingAuthService.class.getDeclaredField(name);
+		field.setAccessible(true);
+		return field.getLong(service);
+	}
 
 	@Test
 	void signedInRefreshRequestsStatusAndPreservesSnapshotWhilePending() {
@@ -99,6 +229,7 @@ class SharingAuthServiceTest {
 		assertEquals("GET", request.method());
 		assertEquals(STATUS_PATH, request.uri().getPath());
 		assertEquals("Bearer " + TOKEN, request.headers().firstValue("Authorization").orElseThrow());
+		assertEquals(ClientReleaseVersion.current(), request.headers().firstValue("X-WWaypoints-Version").orElseThrow());
 		assertSame(before, service.snapshot());
 		assertEquals(SharingAuthService.Status.SIGNED_IN, service.snapshot().status());
 

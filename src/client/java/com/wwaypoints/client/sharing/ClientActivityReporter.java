@@ -5,7 +5,7 @@ import net.minecraft.SharedConstants;
 import com.wwaypoints.client.compat.LoaderPlatform;
 import java.util.concurrent.CompletableFuture;
 
-/** Best-effort activity only; never initiates auth, sharing, UI or presence mutations. */
+/** Registers runtime activity once; an idle account generates no analytics requests. */
 final class ClientActivityReporter {
 	private static final ClientActivityReporter INSTANCE = new ClientActivityReporter();
 	private final ClientActivityCadence cadence = new ClientActivityCadence();
@@ -28,7 +28,7 @@ final class ClientActivityReporter {
 			activeAccount = identity;
 			activeToken = token;
 		}
-		var ticket = cadence.poll(identity, token, System.nanoTime());
+		var ticket = cadence.begin(identity, token);
 		if (ticket == null) return;
 		try {
 			// Use the running game, not the oldest version in this artifact's compatibility cohort.
@@ -36,11 +36,17 @@ final class ClientActivityReporter {
 			String minecraftVersion = SharedConstants.getCurrentVersion().name();
 			//? if <1.21.6
 			//String minecraftVersion = SharedConstants.getCurrentVersion().getName();
-			pending = SharingHttpTransport.reportActivity(token, ClientReleaseVersion.current(), minecraftVersion, LoaderPlatform.loaderName());
-			pending.whenComplete((status, error) -> cadence.complete(ticket, error == null ? status : 0, System.nanoTime()));
+			pending = SharingHttpTransport.reportActivity(token, ClientReleaseVersion.current(), minecraftVersion, LoaderPlatform.loaderName(), developmentInstance());
+			pending.whenComplete((status, error) -> cadence.complete(ticket, error == null && status != null ? status : 0));
 		} catch (RuntimeException ignored) {
-			cadence.complete(ticket, 0, System.nanoTime());
+			cadence.complete(ticket, 0);
 		}
+	}
+
+	static boolean developmentInstance() {
+		return Boolean.getBoolean("wwaypoints.devCommands")
+			|| Boolean.getBoolean("wwaypoints.partyTiming")
+			|| Boolean.getBoolean("wwaypoints.hopliteCapture");
 	}
 
 	synchronized void pause() {

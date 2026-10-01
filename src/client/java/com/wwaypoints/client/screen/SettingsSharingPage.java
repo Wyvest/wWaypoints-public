@@ -25,7 +25,8 @@ final class SettingsSharingPage {
 
 		SharingAuthService service = SharingAuthService.get();
 		service.ensureValidated(() -> refreshIfVisible(screen));
-		SharingAuthService.Snapshot state = service.snapshot();
+		SharingAuthService.Snapshot state = com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreview(service.snapshot());
+		screen.sharingAccount.shown(state);
 		y = switch (state.status()) {
 			case SIGNED_OUT -> addVerificationRow(screen, y, btnH, rowGap, state.message());
 			case ERROR -> addRetryRow(screen, y, btnH, rowGap, state.message());
@@ -40,20 +41,47 @@ final class SettingsSharingPage {
 	private static int addMembershipRow(SettingsScreen screen, int y, int btnH, int rowGap, SharingAuthService.Snapshot state) {
 		boolean linked = state != null && state.patreonConnected();
 		boolean pending = membershipPending(state);
-		String label = pending ? state.status() == SharingAuthService.Status.STARTING ? "Connecting…" : "Waiting for browser"
-			: linked ? "Unlink" : "Explore benefits";
+		boolean upgrade = linked && !state.paid() && !pending;
+		String label = pending ? state.status() == SharingAuthService.Status.STARTING ? "Connecting…" : "Open browser"
+			: upgrade ? "Upgrade plan" : linked ? "Unlink" : "Explore benefits";
 		UiButton benefits = new UiButton(0, 0, 10, btnH, Component.literal(label),
-			linked ? () -> unlink(screen) : () -> MembershipOfferScreen.open(screen, MembershipOffer.GENERAL, "", ""),
-			true, linked ? UiButton.Style.DANGER : UiButton.Style.PRIMARY);
-		if (pending || linked) benefits.active = state.status() == SharingAuthService.Status.SIGNED_IN;
-		return SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Patreon membership",
-			pending ? state.message() : linked ? (state.paid() ? "Paid plan" : "Free plan") + ". Patreon is connected to this Minecraft account."
-				: "Send to any player, own live shared folders, or power your Hoplite party. Compare tiers, then connect your account.", benefits);
+			pending ? () -> SharingAuthService.get().openBrowser(() -> refreshIfVisible(screen))
+				: linked && !upgrade ? () -> unlink(screen) : () -> MembershipOfferScreen.open(screen, MembershipOffer.GENERAL, "", ""),
+			true, linked && !upgrade && !pending ? UiButton.Style.DANGER : UiButton.Style.PRIMARY);
+		if (pending || linked) benefits.active = state.status() == SharingAuthService.Status.SIGNED_IN
+			|| state.status() == SharingAuthService.Status.WAITING;
+		if (com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreviewActive() && label.equals("Unlink")) benefits.active = false;
+		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Patreon membership",
+			pending || state != null && state.message().startsWith("Browser check ended.") ? state.message()
+				: linked ? com.wwaypoints.client.sharing.SharingMembershipStatus.description(state)
+				: "Send to any player, own live shared folders, or power your Hoplite party. Compare tiers, then connect your account.", benefits,
+			() -> MembershipOfferScreen.open(screen, MembershipOffer.GENERAL, "", ""));
+		if (upgrade) {
+			UiButton unlink = new UiButton(0, 0, 10, btnH, Component.literal("Unlink"), () -> unlink(screen), true, UiButton.Style.DANGER);
+			unlink.active = state.status() == SharingAuthService.Status.SIGNED_IN
+				&& !com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreviewActive();
+			y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Patreon connection",
+				"Patreon is connected. Upgrade your membership above or disconnect this account.", unlink);
+		}
+		return y;
 	}
 
 	static boolean membershipPending(SharingAuthService.Snapshot state) {
 		return state != null && (state.status() == SharingAuthService.Status.STARTING
 			|| state.status() == SharingAuthService.Status.WAITING);
+	}
+
+	/** Watches the local account snapshot updated by backend events; sends no requests. */
+	static void tick(SettingsScreen screen) {
+		if (screen.page != SettingsScreen.Page.GENERAL && screen.page != SettingsScreen.Page.SHARING && !screen.isSearchActive()) return;
+		var state = com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreview(SharingAuthService.get().snapshot());
+		if (screen.sharingAccount.changed(state)) refreshIfVisible(screen);
+	}
+
+	static final class SnapshotObserver {
+		private SharingAuthService.Snapshot rendered;
+		void shown(SharingAuthService.Snapshot state) { rendered = state; }
+		boolean changed(SharingAuthService.Snapshot state) { return rendered != null && !rendered.equals(state); }
 	}
 
 	private static int addVerificationRow(SettingsScreen screen, int y, int btnH, int rowGap, String description) {

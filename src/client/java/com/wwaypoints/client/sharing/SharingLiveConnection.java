@@ -25,13 +25,15 @@ import java.util.function.LongSupplier;
  * every thirty seconds the way 0.8.0 does.
  */
 final class SharingLiveConnection {
-	static final long SAFETY_REFRESH_MS = 300_000L;
 	static final int PARTY = 1;
 	static final int FOLDERS = 2;
 	static final int INBOX = 4;
 	static final int ALL = PARTY | FOLDERS | INBOX;
 	/** Entitlement changed, or a message is waiting. Never implied by ALL. */
 	static final int CLIENT = 8;
+	static final int PRESENCE = 16;
+	/** A successful socket establishment, not a data invalidation. */
+	static final int OPENED = 32;
 	private static final long STALE_MS = 130_000L;
 	/**
 	 * Largest frame accepted before the connection is treated as hostile.
@@ -78,7 +80,7 @@ final class SharingLiveConnection {
 	// Last revision observed per channel, and whether any baseline is held at
 	// all. Without a baseline the client has to read; with one it can compare.
 	private boolean baseline;
-	private long revAll, revParty, revFolders, revClient;
+	private long revAll, revParty, revFolders, revClient, revPresence;
 
 	SharingLiveConnection() {
 		this(defaultConnector(), System::currentTimeMillis, () -> ThreadLocalRandom.current().nextLong(500L));
@@ -121,7 +123,12 @@ final class SharingLiveConnection {
 				synchronized (SharingLiveConnection.this) {
 					if (attempt != generation) {
 						if (opened != null) opened.abort();
-					} else if (error != null) fail(attempt);
+					} else if (error != null) {
+						Throwable cause = error instanceof java.util.concurrent.CompletionException ? error.getCause() : error;
+						if (cause instanceof java.net.http.WebSocketHandshakeException rejected
+							&& (rejected.getResponse().statusCode() == 401 || rejected.getResponse().statusCode() == 403)) refresh |= CLIENT;
+						fail(attempt);
+					}
 				}
 			});
 		} catch (RuntimeException error) {
@@ -156,7 +163,7 @@ final class SharingLiveConnection {
 		// Revisions belong to an account. Dropping them with the token stops a
 		// different account inheriting another's baseline and skipping reads.
 		baseline = false;
-		revAll = revParty = revFolders = revClient = 0L;
+		revAll = revParty = revFolders = revClient = revPresence = 0L;
 		if (previous != null) previous.abort();
 	}
 
@@ -167,8 +174,8 @@ final class SharingLiveConnection {
 		socket = null;
 		connecting = false;
 		boolean wasReady = ready;
-		// Immediately restore normal polling rather than waiting for the safety interval.
-		if (ready) refresh |= ALL;
+		// A dropped connection is not a resource change. Reconnect's baseline
+		// repairs missed events without switching to an HTTP polling fallback.
 		ready = false;
 		failures++;
 		if (failures >= MAX_CONNECT_ATTEMPTS) {
@@ -259,22 +266,26 @@ final class SharingLiveConnection {
 		long party = revisionOf(event, "party");
 		long folders = revisionOf(event, "folders");
 		long client = revisionOf(event, "client");
+		long presence = revisionOf(event, "presence");
+		refresh |= OPENED;
 		if (!baseline) {
 			// A first connection knows nothing, so it reads everything once,
 			// including the account channel. Without CLIENT here a launch would
 			// never learn about a waiting message, because nothing else asks:
 			// there is no timer anywhere in this path by design.
-			refresh |= ALL | CLIENT;
+			refresh |= ALL | CLIENT | PRESENCE;
 		} else {
 			if (all != revAll) refresh |= ALL;
 			if (party != revParty) refresh |= PARTY;
 			if (folders != revFolders) refresh |= FOLDERS;
 			if (client != revClient) refresh |= CLIENT;
+			if (presence != revPresence) refresh |= PRESENCE;
 		}
 		revAll = all;
 		revParty = party;
 		revFolders = folders;
 		revClient = client;
+		revPresence = presence;
 		baseline = true;
 	}
 
@@ -287,6 +298,11 @@ final class SharingLiveConnection {
 		String kind = event.has("kind") ? event.get("kind").getAsString() : "all";
 		long revision = revisionOf(event, "rev");
 		switch (kind) {
+			case "presence" -> {
+				if (revision != 0L && revision == revPresence) return;
+				revPresence = revision;
+				refresh |= PRESENCE;
+			}
 			case "party" -> {
 				if (revision != 0L && revision == revParty) return;
 				revParty = revision;
@@ -385,7 +401,8 @@ final class SharingLiveConnection {
 				if (attempt != generation) return null;
 				lastMessageAt = clock.getAsLong();
 				opened.request(1);
-				return opened.sendPong(data);
+				// java.net.http already replies to Ping with one protocol Pong.
+				return null;
 			}
 		}
 
@@ -397,7 +414,10 @@ final class SharingLiveConnection {
 
 		@Override
 		public CompletionStage<?> onClose(WebSocket opened, int status, String reason) {
-			synchronized (SharingLiveConnection.this) { fail(attempt); }
+			synchronized (SharingLiveConnection.this) {
+				if (attempt == generation && status == 1008) refresh |= CLIENT;
+				fail(attempt);
+			}
 			return null;
 		}
 

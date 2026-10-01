@@ -12,32 +12,34 @@ final class PartyNotificationService {
 	private final SharingApiClient api = new SharingApiClient();
 	private final Set<String> displayed = new LinkedHashSet<>();
 	private String sessionToken = "";
-	private long nextPollAt;
+	private final PushRefreshSchedule refreshes = new PushRefreshSchedule();
 	private boolean pending;
 
 	void reset() {
 		sessionToken = "";
-		nextPollAt = 0L;
+		refreshes.reset();
+		refreshes.request(1);
 		pending = false;
 		displayed.clear();
 	}
 
 	void requestSync() {
-		nextPollAt = 0L;
+		refreshes.request(1);
 	}
 
-	void tick(Minecraft client, String token, boolean live) {
+	void tick(Minecraft client, String token) {
 		if (!token.equals(sessionToken)) {
 			reset();
 			sessionToken = token;
 		}
 		long now = System.currentTimeMillis();
-		if (pending || now < nextPollAt) return;
+		PushRefreshSchedule.Ticket read = pending ? null : refreshes.begin(now);
+		if (read == null) return;
 		pending = true;
-		nextPollAt = now + (live ? SharingLiveConnection.SAFETY_REFRESH_MS : 60_000L);
 		api.partyNotifications(token).whenComplete((notifications, error) -> client.execute(() -> {
 			if (!token.equals(sessionToken)) return;
 			pending = false;
+			refreshes.complete(read, error != null, System.currentTimeMillis(), SharingRetryBackoff.retryAfterMillis(error));
 			if (error != null) return;
 			accept(notifications, SharingToastService::partyDisbanded,
 				id -> api.acknowledgePartyNotification(token, id).exceptionally(ignored -> null),
@@ -58,7 +60,7 @@ final class PartyNotificationService {
 				show.accept(notification.owner().isBlank() ? "The host" : notification.owner());
 				if (displayed.size() > 256) displayed.remove(displayed.iterator().next());
 			}
-			// Retry failed acknowledgments on later polls without showing the toast again.
+			// A later pushed invalidation/reconnect can retry acknowledgement without repeating the toast.
 			acknowledge.accept(notification.notificationId());
 		}
 	}

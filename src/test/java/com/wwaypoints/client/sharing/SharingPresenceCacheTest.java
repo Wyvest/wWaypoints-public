@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SharingPresenceCacheTest {
 	private static final SharingWorldContext WORLD = new SharingWorldContext("server", "world", "dimension", "instance", List.of("Host"));
 
-	@Test void discoveryReusesAcknowledgementButHeartbeatAlwaysRenewsIt() {
+	@Test void acknowledgedContextDoesNotExpireOrCauseRecurringRenewals() {
 		var requests = new ArrayList<CompletableFuture<Boolean>>();
 		var time = new AtomicLong(100);
 		var cache = cache(requests, time);
@@ -19,16 +19,44 @@ class SharingPresenceCacheTest {
 		requests.get(0).complete(true);
 		assertTrue(cache.ensure("account", WORLD, false).join());
 		assertEquals(1, requests.size());
-		time.addAndGet(30_000);
+		for (long now : new long[]{30_000, 63_000, 600_000, 86_400_000}) {
+			time.set(now);
+			assertTrue(cache.confirmed("account", WORLD));
+			assertTrue(cache.ensure("account", WORLD, false).join());
+			assertEquals(1, requests.size());
+		}
 		var renewal = cache.ensure("account", WORLD, true);
 		assertFalse(renewal.isDone());
 		assertTrue(cache.confirmed("account", WORLD));
 		assertEquals(2, requests.size());
 		requests.get(1).complete(true);
 		time.addAndGet(33_000);
-		assertFalse(cache.confirmed("account", WORLD));
+		assertTrue(cache.confirmed("account", WORLD));
+		assertTrue(cache.ensure("account", WORLD, false).join());
+		assertEquals(2, requests.size());
+		cache.clear();
+		assertFalse(cache.confirmed("account", WORLD), "lifecycle reset invalidates the acknowledged location");
 		cache.ensure("account", WORLD, false);
 		assertEquals(3, requests.size());
+	}
+
+	@Test void failedExplicitPublicationRetainsOnlyTheLastAcknowledgedLocation() {
+		var requests = new ArrayList<CompletableFuture<Boolean>>();
+		var cache = cache(requests, new AtomicLong());
+		cache.ensure("account", WORLD, false);
+		requests.get(0).complete(true);
+		var refresh = cache.ensure("account", WORLD, true);
+		requests.get(1).completeExceptionally(new IllegalStateException("offline"));
+		assertTrue(refresh.isCompletedExceptionally());
+		assertTrue(cache.confirmed("account", WORLD));
+		assertTrue(cache.ensure("account", WORLD, false).join());
+		assertEquals(2, requests.size(), "failure alone must not start a renewal loop");
+		var elsewhere = new SharingWorldContext("server", "elsewhere", "dimension", "instance", List.of("Host"));
+		cache.ensure("account", elsewhere, false);
+		assertFalse(cache.confirmed("account", elsewhere));
+		requests.get(2).complete(true);
+		assertTrue(cache.confirmed("account", elsewhere));
+		assertFalse(cache.confirmed("account", WORLD));
 	}
 
 	@Test void changedVisiblePlayersRefreshWithoutSuspendingOtherSharing() {

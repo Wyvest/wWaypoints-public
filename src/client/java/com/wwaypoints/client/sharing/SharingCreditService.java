@@ -24,6 +24,7 @@ public final class SharingCreditService {
 	static final String EXHAUSTED_MESSAGE = "This send failed " + OneTimeSendAttempt.MAX_ATTEMPTS
 		+ " times and will not be retried. It is kept so an already delivered send is never charged again.";
 	private final SharingApiClient api = new SharingApiClient();
+	private final SharingRequestQueue quotes = new SharingRequestQueue(2, task -> Minecraft.getInstance().execute(task));
 	// Never evict an uncertain send and silently create a new debit, including after restarting Minecraft.
 	private final OneTimeSendJournal journal = new OneTimeSendJournal(
 		com.wwaypoints.client.compat.LoaderPlatform.configFolder().resolve("wwaypoints-pending-sends.json"));
@@ -48,6 +49,8 @@ public final class SharingCreditService {
 			callback.accept(WaypointSharingService.Result.failure("Sending is unavailable right now."));
 			return;
 		}
+		try { api.checkCooldown(token); }
+		catch (RuntimeException error) { callback.accept(failure(error, SharingAuthService.get().snapshot().paid())); return; }
 		JsonObject payload = WaypointSharingCodec.snapshotSelection(WaypointsClient.waypointManager, selection,
 			WaypointSharingCodec.AppearancePolicy.SHARE_APPEARANCE);
 		String selectionKey = selection.stream().map(Waypoint::getId).sorted().collect(java.util.stream.Collectors.joining(","));
@@ -68,7 +71,13 @@ public final class SharingCreditService {
 				attempts.put(key, attempt);
 				OneTimeSendAttempt target = attempt;
 				boolean knownFree = senderPaid || knownPatreonRecipients.stream().anyMatch(username::equalsIgnoreCase);
-				requests.add(target.prepareAuthorization(knownFree, () -> api.quoteOneTime(token, target.body)));
+				requests.add(quotes.submit(() -> {
+					if (!account.equals(account(client)) || !token.equals(SharingAuthService.get().sessionToken())
+						|| !context.sameLocation(SharingContextResolver.resolve(client)))
+						return CompletableFuture.failedFuture(new IllegalStateException("Account or world changed. Open sharing again."));
+					api.checkCooldown(token);
+					return target.prepareAuthorization(knownFree, () -> api.quoteOneTime(token, target.body));
+				}));
 			}
 			planned.add(attempt);
 		}
@@ -104,7 +113,12 @@ public final class SharingCreditService {
 			return;
 		}
 		boolean retry = attempt.attempted();
-		attempt.recordAttempt();
+		try { attempt.recordAttempt(() -> api.checkCooldown(token)); }
+		catch (RuntimeException error) {
+			for (int remaining = index; remaining < plan.attempts.size(); remaining++)
+				callback.accept(plan.attempts.get(remaining).username, failure(error, plan.paidSender));
+			return;
+		}
 		if (!journal.save(attempts)) {
 			// Nothing was sent and the new count was not journalled, so it must not consume an attempt.
 			attempt.discardAttempt();
@@ -128,6 +142,12 @@ public final class SharingCreditService {
 
 	static void completeAttempt(Map<String, OneTimeSendAttempt> attempts, OneTimeSendJournal journal,
 		OneTimeSendAttempt attempt, boolean retry, Throwable error) {
+		if (unwrap(error) instanceof SharingApiClient.SharingApiException failure && failure.locallyDeferred()) {
+			// The transport can observe a new cooldown after journalling, but before sendAsync.
+			attempt.discardAttempt();
+			journal.save(attempts);
+			return;
+		}
 		if (error != null && (retry || !definitiveRejection(error))) return;
 		String key = attempts.entrySet().stream().filter(entry -> entry.getValue() == attempt)
 			.map(Map.Entry::getKey).findFirst().orElseThrow();

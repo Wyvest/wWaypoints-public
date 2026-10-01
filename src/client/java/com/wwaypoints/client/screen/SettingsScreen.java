@@ -58,6 +58,8 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    private static final int TAB_STRIP_GAP = 4;
    final Screen parent;
    SettingsScreen.Page page = SettingsScreen.Page.GENERAL;
+   SettingsDevPage developerPage;
+   final SettingsSharingPage.SnapshotObserver sharingAccount = new SettingsSharingPage.SnapshotObserver();
    Component statusMessage;
    long statusMessageUntilMs;
    final SettingsFactoryResetPopup factoryResetPopup = new SettingsFactoryResetPopup();
@@ -465,6 +467,12 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       SettingsInitCoordinator.init(this);
    }
 
+   @Override
+   public void tick() {
+      super.tick();
+      SettingsSharingPage.tick(this);
+   }
+
    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
       SettingsScreenRenderCoordinator.render(this, guiGraphics, mouseX, mouseY, delta);
 	  MembershipCelebrationOverlay.render(this, guiGraphics);
@@ -572,7 +580,12 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    }
 
    void resetCurrentPageToDefaults() {
+      if (SettingsDevPage.resetIfActive(this)) return;
       SettingsConfigActions.resetCurrentPageToDefaults(this.minecraft, this.parent, this.page);
+   }
+
+   public static void openDeveloperSettings() {
+      SettingsDevPage.open();
    }
 
    boolean isSearchActive() {
@@ -904,7 +917,8 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       TEMPLATES("Templates"),
       HOPLITE("Hoplite"),
       HOPLITE_EXTRAS("Extras"),
-      IMPORT("Import / Export");
+      IMPORT("Import / Export"),
+      DEV("Dev");
 
       final String label;
 

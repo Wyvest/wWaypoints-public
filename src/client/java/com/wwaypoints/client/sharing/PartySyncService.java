@@ -14,7 +14,6 @@ import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 public final class PartySyncService {
-	private static final long SYNC_INTERVAL_MS = 30_000L;
 	static final int PARTY_COLOR = 0xB15AE9;
 	static final String DEFAULT_FOLDER_NAME = "Party Folder";
 	private static final PartySyncService INSTANCE = new PartySyncService();
@@ -40,10 +39,12 @@ public final class PartySyncService {
 	private boolean syncPending;
 	private boolean updatePending;
 	private boolean refreshBeforeUpload;
+	private int mismatchedDimensionResponses;
 	private long refreshRequestedAt;
 	private String localFolderId;
 	private long localContextEpoch;
 	private long localRevision;
+	private long lastStartedReadRequest;
 	private String localPayloadHash = "";
 	private JsonObject dimensionSwitchSnapshot;
 
@@ -65,6 +66,7 @@ public final class PartySyncService {
 
 	/** Wait for scoped identity discovery before interpreting a nickname as a departure. */
 	public boolean nativeRosterResolved() { return localPresence.rosterResolved(info); }
+	public long lastStartedReadRequest() { return lastStartedReadRequest; }
 
 	SharingApiClient.WaypointParty latestParty() { return latestParty; }
 
@@ -255,7 +257,9 @@ public final class PartySyncService {
 	}
 
 	void requestSync(boolean includeNotifications) {
+		mismatchedDimensionResponses = 0;
 		localPresence.request();
+		nativeCleanup.request();
 		recovery.request();
 		trace("refresh_requested", localRevision, 0L, 0L, 0L);
 		nextSyncAt = 0L;
@@ -266,18 +270,18 @@ public final class PartySyncService {
 		requestSync(false);
 	}
 
-	void tick(Minecraft client, SharingWorldContext context, String token, boolean live) {
+	void tick(Minecraft client, SharingWorldContext context, String token) {
 		if (client == null || context == null || token == null || token.isBlank()) return;
 		if (api.retryAfterMillis(token) > 0) return;
 		nativeCleanup.tick(client, api, nativeAccount(), token);
 		if (nativeCleanup.blocked(nativeAccount())) return;
 		if (!com.wwaypoints.client.hoplite.HoplitePartyIntegration.active() && !info.present()) return;
-		localPresence.tick(client, api, context, token, info, System.currentTimeMillis(), live);
+		localPresence.tick(client, api, context, token, info, System.currentTimeMillis());
 		// A local shell may belong to an existing sponsored backend party. World,
 		// roster and live hints allow one recovery read even for a free member.
 		if (!recovery.canRead(info.localOnly(), auth.snapshot().paid(),
 			com.wwaypoints.client.hoplite.HoplitePartyIntegration.awaitingAcceptedParty())) return;
-		notifications.tick(client, token, live);
+		notifications.tick(client, token);
 		long expectedLifecycle = lifecycleGeneration;
 		long now = System.currentTimeMillis();
 		diagnostics.tick(now);
@@ -290,12 +294,12 @@ public final class PartySyncService {
 		syncPending = true;
 		long recoveryRequest = recovery.started();
 		long readRequest = refreshes.begin();
+		lastStartedReadRequest = readRequest;
 		long readStarted = System.nanoTime();
 		trace("read_started", localRevision, readRequest, 0L, 0L);
 		refreshRequestedAt = 0L;
 		observeQueue(now);
-		nextSyncAt = now + (live && !com.wwaypoints.client.hoplite.HoplitePartyIntegration.hasConfirmedDisconnects()
-			? SharingLiveConnection.SAFETY_REFRESH_MS : SYNC_INTERVAL_MS);
+		nextSyncAt = Long.MAX_VALUE;
 		api.party(token, context).whenComplete((party, error) -> {
 			long readCompleted = System.nanoTime();
 			client.execute(() -> {
@@ -308,14 +312,10 @@ public final class PartySyncService {
 					return;
 				}
 				syncPending = false;
-				if (SharingRetryBackoff.isThrottled(error)) {
-					recovery.throttled(recoveryRequest);
-					nextSyncAt = System.currentTimeMillis() + SharingRetryBackoff.retryAfterMillis(error);
-					return;
-				}
 				boolean retryRecovery = recovery.completed(recoveryRequest, error != null);
-				if (error != null && info.localOnly() && retryRecovery) {
-					nextSyncAt = Math.min(nextSyncAt, System.currentTimeMillis() + 2_000L);
+				if (error != null && retryRecovery) {
+					nextSyncAt = Math.min(nextSyncAt, System.currentTimeMillis()
+						+ Math.max(2_000L, SharingRetryBackoff.retryAfterMillis(error)));
 				}
 				observeQueue(System.currentTimeMillis());
 				if (error == null && expectedLifecycle == lifecycleGeneration) {
@@ -326,9 +326,6 @@ public final class PartySyncService {
 						reconcile(client, token, context, party, readRequest);
 						publishQueued(client, token, context, System.currentTimeMillis());
 					});
-				} else if (error != null && refreshBeforeUpload) {
-					// Recovery gates writes; do not strand edits behind the live safety interval.
-					nextSyncAt = System.currentTimeMillis() + SYNC_INTERVAL_MS;
 				}
 			});
 		});
@@ -649,10 +646,11 @@ public final class PartySyncService {
 		trace("reconcile", party != null ? party.revision() : 0L, readRequest, 0L, 0L);
 		if (party != null && party.folder() != null && !context.dimensionKey().equals(party.dimensionKey())) {
 			refreshBeforeUpload = true;
-			nextSyncAt = System.currentTimeMillis() + 2_000L;
+			if (++mismatchedDimensionResponses < 3) nextSyncAt = System.currentTimeMillis() + 2_000L;
 			trace("dimension_response_ignored", party.revision(), readRequest, 0L, 0L);
 			return;
 		}
+		mismatchedDimensionResponses = 0;
 		latestParty = party;
 		if (party == null) {
 			if (info.localOnly()) return;
@@ -668,6 +666,7 @@ public final class PartySyncService {
 		}
 		boolean permissionChanged = info.canEdit() != party.canEdit();
 		info = Info.fromApi(party, localFolderId);
+		com.wwaypoints.client.hoplite.HoplitePartyIntegration.backendPartyObserved(info, readRequest);
 		if (!"active".equals(party.status())) {
 			ensureLocalShell(party.owner(), combinedRoster(party), Info.logicalOwner(party));
 			info = Info.fromApi(party, localFolderId);
@@ -875,25 +874,7 @@ public final class PartySyncService {
 		}
 	}
 
-	private static String message(Throwable error) {
-		if (SharingRetryBackoff.isThrottled(error)) return SharingFailureMessages.message(error);
-		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-		if (cause instanceof SharingApiClient.SharingApiException apiError) {
-			return switch (apiError.errorCode()) {
-				case "paid_plan_required" -> "A paid Patreon plan is required to host a Party Folder.";
-				case "already_in_party" -> "That player already belongs to a Party Folder.";
-				case "party_full" -> "This Party Folder is full.";
-				case "player_not_in_world", "member_not_in_world" -> "That player is not in your current world.";
-				case "player_not_on_server", "member_not_on_server" -> "That username is not signed in to sharing on this server.";
-				case "edit_permission_required" -> "Your party access is view only. Refreshing permissions.";
-				case "member_not_found" -> "That player is no longer in the party.";
-				case "owner_required" -> "Only the party host can do that.";
-				case "party_context_changed" -> "The party moved worlds; syncing the new lobby.";
-				default -> "The Party Folder service could not complete that request.";
-			};
-		}
-		return "Could not reach the Party Folder service.";
-	}
+	private static String message(Throwable error) { return PartyFailureMessages.message(error); }
 
 	/** The backend's error code, or "" when the failure did not carry one. */
 	static String errorCodeOf(Throwable error) {
@@ -982,20 +963,7 @@ public final class PartySyncService {
 			return "active".equals(status);
 		}
 
-		/**
-		 * Whether somebody is funding this party, regardless of who is asking.
-		 *
-		 * Distinct from {@link #active()} on purpose. active() also folds in
-		 * whether the requester's own presence has registered on the party's
-		 * network yet, so a member whose heartbeat has not landed sees
-		 * "waiting_for_host" even though the party is perfectly well funded. The
-		 * backend computes canEdit from the owner being paid, any active paid
-		 * member, or a promotion, none of which depend on who is reading.
-		 *
-		 * Using active() to decide whether to ask for payment was why a guest in
-		 * a party their friend had already powered was shown a prompt to power it
-		 * again, while the friend's own client showed it powered.
-		 */
+		/** Funding is independent of the requester's presence-derived active status. */
 		public boolean powered() {
 			return canEdit;
 		}

@@ -16,4 +16,16 @@ class SettingsSharingPageTest {
 		}
 		assertFalse(SettingsSharingPage.membershipPending(null));
 	}
+
+	@Test void pushedAccountSnapshotRebuildsOnlyAfterARealChange() {
+		var observer = new SettingsSharingPage.SnapshotObserver();
+		var waiting = new SharingAuthService.Snapshot(SharingAuthService.Status.WAITING, false, false, "", "", "", "");
+		var linked = new SharingAuthService.Snapshot(SharingAuthService.Status.SIGNED_IN, true, true, "", "", "", "");
+		assertFalse(observer.changed(waiting));
+		observer.shown(waiting);
+		for (int tick = 0; tick < 10_000; tick++) assertFalse(observer.changed(waiting));
+		assertTrue(observer.changed(linked));
+		observer.shown(linked);
+		assertFalse(observer.changed(linked));
+	}
 }

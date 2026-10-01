@@ -7,7 +7,7 @@ final class PartyMembershipBenefits {
 	static final String PRICE = "$3";
 	static final String PRICE_NOTE = "covers your whole party";
 	static final List<String> PERKS = List.of("Live waypoints for every party member",
-		"Share waypoints outside Hoplite", "Early access to mods and releases");
+		"Share waypoints outside Hoplite", EarlyAccessPerk.PARTY_TITLE);
 	static final String TIER_NOTE = "Perks vary by membership tier.";
 	static final String BILLING = "Choose your tier on Patreon. Billed monthly.";
 	static final int PRICE_HEIGHT = 44;

@@ -43,6 +43,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 	}
 	private void load() {
 		if (discovering || busy) return;
+		recipientRefresh.started();
 		discovering = true;
 		var scope = SharedFolderModeService.mode(folder) == SharedFolderModeService.Mode.PARTY
 			? ShareRecipientDiscovery.Scope.PARTY : ShareRecipientDiscovery.Scope.WORLD;

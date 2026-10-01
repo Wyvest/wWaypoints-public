@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SharingBackpressureTransportTest {
 	@Test
-	void sharedCooldownBlocksReadWriteOfferPresenceAndDiscoveryWithoutAutomaticReplay() throws Exception {
+	void sharedCooldownBlocksReadsFolderUpdatesOneTimeQuotesAndSendsWithoutAutomaticReplay() throws Exception {
 		var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		var calls = new AtomicInteger();
 		server.createContext("/sharing/", exchange -> {
@@ -33,7 +33,7 @@ class SharingBackpressureTransportTest {
 			assertTrue(SharingRetryBackoff.isThrottled(failure));
 			assertEquals(9_000, SharingRetryBackoff.retryAfterMillis(failure));
 			for (var route : Map.of("players?scope=network", "GET", "presence", "POST", "party", "GET", "folders/folder", "PUT",
-				"folders/folder/invite", "POST", "one-time/quote", "POST", "offers", "GET", "party/power-free", "POST").entrySet()) {
+				"folders/folder/invite", "POST", "one-time", "POST", "one-time/quote", "POST", "offers", "GET", "party/power-free", "POST").entrySet()) {
 				var rejected = assertThrows(CompletionException.class, () -> second.request("account", route.getKey(), route.getValue(), null).join());
 				assertTrue(SharingRetryBackoff.isThrottled(rejected), route.getKey());
 			}

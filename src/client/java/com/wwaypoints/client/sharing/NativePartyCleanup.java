@@ -67,6 +67,14 @@ final class NativePartyCleanup {
 			|| creates.stream().anyMatch(value -> value.departure != null && value.departure.account.equalsIgnoreCase(account));
 	}
 
+	/** Backend/reconnect or user action may resume an exhausted cleanup. */
+	void request() {
+		for (Departure departure : departures) if (!departure.pending && departure.retryAt == Long.MAX_VALUE) {
+			departure.failures = 0;
+			departure.retryAt = 0;
+		}
+	}
+
 	void tick(Minecraft client, SharingApiClient api, String account, String token) {
 		long now = System.currentTimeMillis();
 		for (Departure departure : List.copyOf(departures)) {
@@ -124,7 +132,8 @@ final class NativePartyCleanup {
 		if (departure.failures == 1 || departure.failures % 10 == 0) {
 			com.wwaypoints.WaypointsMod.LOGGER.warn("Party departure cleanup is still pending (attempt {}); retrying the previous membership.", departure.failures);
 		}
-		departure.retryAt = System.currentTimeMillis() + Math.min(30_000L, 3000L * departure.failures);
+		departure.retryAt = departure.failures >= 5 ? Long.MAX_VALUE
+			: System.currentTimeMillis() + 3000L * departure.failures;
 	}
 
 	private static boolean alreadyAbsent(Throwable error) {

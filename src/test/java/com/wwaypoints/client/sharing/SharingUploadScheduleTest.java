@@ -4,6 +4,20 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingUploadScheduleTest {
+	@Test void repeatedAdmissionRejectionsPauseUntilAnActualEditOrRebase() {
+		var schedule = new SharingUploadSchedule();
+		schedule.changed(0);
+		var error = new SharingApiClient.SharingApiException(429, "sharing_rate_limited", 2_000);
+		for (int attempt = 0; attempt < 3; attempt++) {
+			assertTrue(schedule.ready(350 + attempt * 2_000L));
+			schedule.consumed();
+			assertFalse(schedule.failed(error, 350 + attempt * 2_000L));
+		}
+		assertTrue(schedule.pending(), "unsent edits remain available");
+		assertFalse(schedule.ready(86_400_000));
+		schedule.changed(86_400_000);
+		assertTrue(schedule.ready(86_400_000));
+	}
 	@Test void ambiguousServerFailureRequiresReadBeforeAnotherUpload() {
 		for (int status : new int[]{500, 502, 503, 504}) {
 			var schedule = new SharingUploadSchedule();

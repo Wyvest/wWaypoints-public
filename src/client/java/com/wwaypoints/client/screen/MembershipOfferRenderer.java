@@ -10,7 +10,7 @@ final class MembershipOfferRenderer {
 	private MembershipOfferRenderer() { }
 
 	static void render(GuiGraphics graphics, Font font, MembershipOffer offer, MembershipOfferLayout layout,
-		int panelX, int panelY, String status, boolean ready) {
+		int panelX, int panelY, String status, boolean ready, EarlyAccessPerk earlyAccess) {
 		int x = panelX + MembershipOfferLayout.PADDING;
 		int w = MembershipOfferLayout.WIDTH - MembershipOfferLayout.PADDING * 2;
 		int titleWidth = MembershipOfferLayout.titleWidth(offer);
@@ -23,10 +23,10 @@ final class MembershipOfferRenderer {
 		wrapped(graphics, font, offer.title, 0, 0, titleWidth / 2, UiTheme.TEXT, Integer.MAX_VALUE);
 		pose.popMatrix();
 		wrapped(graphics, font, offer.rule, x, panelY + layout.rule(), w, UiTheme.TEXT, Integer.MAX_VALUE);
-		if (offer == MembershipOffer.PARTY) PartyMembershipBenefitsRenderer.render(graphics, font, layout, x, panelY, w);
-		else if (offer.oneTime()) SendMembershipBenefitsRenderer.render(graphics, font, layout, x, panelY, w);
-		else if (offer.showsBenefitGrid()) GeneralMembershipBenefitsRenderer.render(graphics, font, layout, x, panelY, w);
-		else wrapped(graphics, font, MembershipOfferLayout.EXTRA, x, panelY + layout.extra(), w, UiTheme.TEXT_MUTED, Integer.MAX_VALUE);
+		if (offer == MembershipOffer.PARTY) PartyMembershipBenefitsRenderer.render(graphics, font, layout, x, panelY, w, earlyAccess);
+		else if (offer.oneTime()) SendMembershipBenefitsRenderer.render(graphics, font, layout, x, panelY, w, earlyAccess);
+		else if (offer.showsBenefitGrid()) GeneralMembershipBenefitsRenderer.render(graphics, font, layout, x, panelY, w, earlyAccess);
+		else earlyAccess.render(graphics, font, MembershipOfferLayout.EXTRA, x, panelY + layout.extra(), w, UiTheme.TEXT_MUTED);
 		wrapped(graphics, font, status, x, panelY + layout.status(), w,
 			ready ? offer.accent() : UiTheme.TEXT_MUTED, MembershipOfferLayout.STATUS_LINES);
 		if (!offer.oneTime() && !offer.showsBenefitGrid()) wrapped(graphics, font, ready ? "Nothing is sent automatically." : offer == MembershipOffer.PARTY

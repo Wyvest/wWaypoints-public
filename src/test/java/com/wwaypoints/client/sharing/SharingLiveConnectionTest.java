@@ -12,13 +12,23 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingLiveConnectionTest {
+	@Test void sessionExpiryRequestsAccountValidationWithoutResourcePolling() {
+		Harness h = new Harness();
+		h.connection.tick("account");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\"}", true);
+		h.connection.takeRefresh();
+		socket.listener.onClose(socket, 1008, "session_expired");
+		assertEquals(SharingLiveConnection.CLIENT, h.connection.takeRefresh());
+		assertFalse(h.connection.connected());
+	}
 	@Test
 	void waypointEditsRefreshOnlyTheChangedKindOfFolder() {
 		Harness h = new Harness();
 		h.connection.tick("account-a");
 		FakeSocket socket = h.open(0);
 		socket.text("{\"type\":\"ready\",\"rev\":1,\"party\":1,\"folders\":1,\"client\":1}", true);
-		assertEquals(SharingLiveConnection.ALL | SharingLiveConnection.CLIENT, h.connection.takeRefresh());
+		assertEquals(initialRefresh(), h.connection.takeRefresh());
 		socket.text("{\"type\":\"changed\",\"kind\":\"party\",\"rev\":2}", true);
 		assertEquals(SharingLiveConnection.PARTY, h.connection.takeRefresh());
 		socket.text("{\"type\":\"changed\",\"kind\":\"folders\",\"rev\":2}", true);
@@ -39,7 +49,7 @@ class SharingLiveConnectionTest {
 		h.connection.tick("account-a");
 		FakeSocket socket = h.open(0);
 		socket.text("{\"type\":\"ready\",\"rev\":5,\"party\":7,\"folders\":9,\"client\":3}", true);
-		assertEquals(SharingLiveConnection.ALL | SharingLiveConnection.CLIENT, h.connection.takeRefresh());
+		assertEquals(initialRefresh(), h.connection.takeRefresh());
 		socket.text("{\"type\":\"changed\",\"kind\":\"party\",\"rev\":7}", true);
 		assertEquals(0, h.connection.takeRefresh());
 		socket.text("{\"type\":\"changed\",\"kind\":\"folders\",\"rev\":9}", true);
@@ -67,26 +77,24 @@ class SharingLiveConnectionTest {
 	}
 
 	/**
-	 * A reconnect that has missed nothing performs no reads. On v1 every
-	 * reconnect re-read all four resources regardless.
+	 * An unchanged reconnect only reports socket establishment, so presence can
+	 * be registered once without pretending that sharing data changed.
 	 */
 	@Test
-	void reconnectWithUnchangedRevisionsReadsNothing() {
+	void reconnectWithUnchangedRevisionsOnlyReportsSocketEstablishment() {
 		Harness h = new Harness();
 		h.connection.tick("account-a");
 		FakeSocket first = h.open(0);
 		String ready = "{\"type\":\"ready\",\"rev\":4,\"party\":4,\"folders\":4,\"client\":4}";
 		first.text(ready, true);
-		assertEquals(SharingLiveConnection.ALL | SharingLiveConnection.CLIENT, h.connection.takeRefresh());
+		assertEquals(initialRefresh(), h.connection.takeRefresh());
 		first.listener.onClose(first, 1000, "");
-		// The drop itself restores polling; drain that before measuring the
-		// reconnect, which is the behaviour under test.
-		h.connection.takeRefresh();
+		assertEquals(0, h.connection.takeRefresh(), "disconnect is not a data invalidation");
 		h.now.set(h.now.get() + 120_000L);
 		h.connection.tick("account-a");
 		FakeSocket second = h.open(1);
 		second.text(ready, true);
-		assertEquals(0, h.connection.takeRefresh());
+		assertEquals(SharingLiveConnection.OPENED, h.connection.takeRefresh());
 	}
 
 	/**
@@ -104,6 +112,8 @@ class SharingLiveConnectionTest {
 		int refresh = h.connection.takeRefresh();
 		assertTrue((refresh & SharingLiveConnection.CLIENT) != 0, "opening frame must request the account channel");
 		assertTrue((refresh & SharingLiveConnection.ALL) == SharingLiveConnection.ALL, "opening frame must request the sharing resources");
+		assertTrue((refresh & SharingLiveConnection.PRESENCE) != 0, "opening frame must establish discovery presence");
+		assertTrue((refresh & SharingLiveConnection.OPENED) != 0, "opening frame must report socket establishment");
 	}
 
 	/**
@@ -145,7 +155,7 @@ class SharingLiveConnectionTest {
 	}
 
 	@Test
-	void connectionLossRestoresPollingAndBacksOffFailedAttempts() {
+	void connectionLossOnlyBacksOffReconnectionWithoutRequestingResourceReads() {
 		Harness h = new Harness();
 		h.connection.tick("account-a");
 		FakeSocket socket = h.open(0);
@@ -153,7 +163,7 @@ class SharingLiveConnectionTest {
 		h.connection.takeRefresh();
 		socket.listener.onError(socket, new IllegalStateException("disconnected"));
 		assertFalse(h.connection.connected());
-		assertTrue(h.connection.takeRefresh() != 0);
+		assertEquals(0, h.connection.takeRefresh());
 		h.connection.tick("account-a");
 		assertEquals(1, h.attempts.size());
 		h.now.set(1_000L);
@@ -188,7 +198,7 @@ class SharingLiveConnectionTest {
 	}
 
 	@Test
-	void heartbeatKeepsIdleSocketAliveButSilentConnectionFallsBack() {
+	void backendProtocolPingMaintainsTheIdleSocketWithoutApplicationWrites() {
 		Harness h = new Harness();
 		h.connection.tick("account-a");
 		FakeSocket socket = h.open(0);
@@ -200,17 +210,20 @@ class SharingLiveConnectionTest {
 			h.connection.tick("account-a");
 			assertTrue(h.connection.connected());
 		}
-		assertEquals(5, socket.pongs);
+		assertEquals(0, socket.pongs, "JDK automatically sends the protocol Pong; the listener must not duplicate it");
+		assertEquals(0, socket.pings);
+		assertEquals(0, socket.textWrites);
+		assertEquals(1, h.attempts.size(), "backend Pings keep one idle connection alive");
 		h.now.addAndGet(130_000L);
 		h.connection.tick("account-a");
 		assertFalse(h.connection.connected());
 		assertTrue(socket.aborted);
-		assertTrue(h.connection.takeRefresh() != 0);
+		assertEquals(0, h.connection.takeRefresh(), "staleness may reconnect but never enables HTTP polling");
 	}
 
 	@Test
-	void malformedAndOversizedMessagesFailClosedWithoutStoppingRestPolling() {
-		for (String invalid : List.of("not json", "{}", "{\"type\":\"waypoint_payload\"}", "x".repeat(1_025))) {
+	void malformedAndOversizedMessagesFailClosedWithoutRequestingHttpFallback() {
+		for (String invalid : List.of("not json", "{}", "{\"type\":\"waypoint_payload\"}", "x".repeat(8_193))) {
 			Harness h = new Harness();
 			h.connection.tick("account-a");
 			FakeSocket socket = h.open(0);
@@ -219,8 +232,62 @@ class SharingLiveConnectionTest {
 			socket.text(invalid, true);
 			assertTrue(socket.aborted);
 			assertFalse(h.connection.connected());
-			assertTrue(h.connection.takeRefresh() != 0);
+			assertEquals(0, h.connection.takeRefresh());
 		}
+	}
+
+	@Test void presenceRevisionIsIndependentAndComparedByEquality() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\",\"rev\":5,\"party\":7,\"folders\":9,\"client\":3,\"presence\":20}", true);
+		assertEquals(initialRefresh(), h.connection.takeRefresh());
+		socket.text("{\"type\":\"changed\",\"kind\":\"presence\",\"rev\":20}", true);
+		assertEquals(0, h.connection.takeRefresh());
+		socket.text("{\"type\":\"changed\",\"kind\":\"presence\",\"rev\":19}", true);
+		assertEquals(SharingLiveConnection.PRESENCE, h.connection.takeRefresh(), "presence signatures need not increase");
+		socket.text("{\"type\":\"changed\",\"kind\":\"presence\",\"rev\":19}", true);
+		assertEquals(0, h.connection.takeRefresh());
+		socket.text("{\"type\":\"changed\",\"kind\":\"party\",\"rev\":7}", true);
+		socket.text("{\"type\":\"changed\",\"kind\":\"folders\",\"rev\":9}", true);
+		socket.text("{\"type\":\"changed\",\"kind\":\"client\",\"rev\":3}", true);
+		assertEquals(0, h.connection.takeRefresh(), "presence does not move another channel's revision");
+	}
+
+	@Test void reconnectRepairsOnlyAMissedPresenceChange() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket first = h.open(0);
+		first.text("{\"type\":\"ready\",\"rev\":4,\"party\":4,\"folders\":4,\"client\":4,\"presence\":12}", true);
+		h.connection.takeRefresh();
+		first.listener.onClose(first, 1000, "");
+		assertEquals(0, h.connection.takeRefresh());
+		h.now.set(1_000L);
+		h.connection.tick("account-a");
+		FakeSocket second = h.open(1);
+		second.text("{\"type\":\"ready\",\"rev\":4,\"party\":4,\"folders\":4,\"client\":4,\"presence\":11}", true);
+		assertEquals(SharingLiveConnection.OPENED | SharingLiveConnection.PRESENCE, h.connection.takeRefresh());
+	}
+
+	@Test void unavailableBackendExhaustsConnectionAttemptsWithoutEnablingDataPolling() {
+		Harness h = new Harness();
+		for (int attempt = 0; attempt < SharingLiveConnection.MAX_CONNECT_ATTEMPTS; attempt++) {
+			h.connection.tick("account-a");
+			assertEquals(attempt + 1, h.attempts.size());
+			h.attempts.get(attempt).future.completeExceptionally(new IllegalStateException("offline"));
+			assertEquals(0, h.connection.takeRefresh());
+			h.now.addAndGet(120_000L);
+		}
+		for (int tick = 0; tick < 1_000; tick++) {
+			h.now.addAndGet(120_000L);
+			h.connection.tick("account-a");
+			assertEquals(0, h.connection.takeRefresh());
+		}
+		assertEquals(SharingLiveConnection.MAX_CONNECT_ATTEMPTS, h.attempts.size());
+	}
+
+	private static int initialRefresh() {
+		return SharingLiveConnection.ALL | SharingLiveConnection.CLIENT | SharingLiveConnection.PRESENCE | SharingLiveConnection.OPENED;
 	}
 
 	private static final class Harness {
@@ -247,11 +314,13 @@ class SharingLiveConnectionTest {
 		final Listener listener;
 		boolean aborted;
 		int pongs;
+		int pings;
+		int textWrites;
 		FakeSocket(Listener listener) { this.listener = listener; }
 		void text(String value, boolean last) { listener.onText(this, value, last); }
-		@Override public CompletableFuture<WebSocket> sendText(CharSequence data, boolean last) { return CompletableFuture.completedFuture(this); }
+		@Override public CompletableFuture<WebSocket> sendText(CharSequence data, boolean last) { textWrites++; return CompletableFuture.completedFuture(this); }
 		@Override public CompletableFuture<WebSocket> sendBinary(ByteBuffer data, boolean last) { return CompletableFuture.completedFuture(this); }
-		@Override public CompletableFuture<WebSocket> sendPing(ByteBuffer message) { return CompletableFuture.completedFuture(this); }
+		@Override public CompletableFuture<WebSocket> sendPing(ByteBuffer message) { pings++; return CompletableFuture.completedFuture(this); }
 		@Override public CompletableFuture<WebSocket> sendPong(ByteBuffer message) { pongs++; return CompletableFuture.completedFuture(this); }
 		@Override public CompletableFuture<WebSocket> sendClose(int statusCode, String reason) { return CompletableFuture.completedFuture(this); }
 		@Override public void request(long n) { }

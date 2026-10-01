@@ -13,10 +13,9 @@ import java.util.HashSet;
 
 /** Native roster identity hints; cloud permissions always remain backend-owned. */
 final class PartyLocalPresence {
-	static final long REFRESH_MS = 30_000L;
-	private static final long PRESENCE_TTL_MS = 45_000L;
 	private String contextKey = "";
-	private long generation, nextReadAt, lastReadAt;
+	private long generation;
+	private final PushRefreshSchedule refreshes = new PushRefreshSchedule();
 	private boolean pending;
 	private String resolvedRoster = "";
 	private Map<String, Member> members = Map.of();
@@ -25,32 +24,18 @@ final class PartyLocalPresence {
 	void reset() {
 		generation++;
 		contextKey = "";
-		nextReadAt = 0L;
-		lastReadAt = 0L;
+		refreshes.reset();
+		refreshes.request(1);
 		pending = false;
 		resolvedRoster = "";
 		members = Map.of();
 		displayNames = Map.of();
 	}
 
-	void request() { nextReadAt = Math.min(nextReadAt, lastReadAt + 2_000L); }
+	void request() { refreshes.request(1); }
 
-	/**
-	 * Reads the party roster's presence.
-	 *
-	 * streamAlive widens the fallback interval. This read is not the mechanism for
-	 * learning that the roster changed: a party-scope hint on the event stream
-	 * already reaches requestImmediateSync, which calls request() below and forces
-	 * a read within two seconds. The interval exists only for clients with no
-	 * stream, and at thirty seconds ungated it was the largest remaining periodic
-	 * load in the client, asking once per party member per half minute for
-	 * something the stream reports the moment it changes.
-	 *
-	 * The folder and party syncs already made this distinction; this one was
-	 * missed.
-	 */
 	void tick(Minecraft client, SharingApiClient api, SharingWorldContext context, String token,
-		PartySyncService.Info party, long now, boolean streamAlive) {
+		PartySyncService.Info party, long now) {
 		if (!party.present()) {
 			if (!contextKey.isEmpty()) reset();
 			return;
@@ -58,15 +43,15 @@ final class PartyLocalPresence {
 		List<String> roster = requestedRoster(party);
 		String rosterKey = party.partyId() + "\0" + String.join(",", roster);
 		select(context.presenceKey() + "\0" + token + "\0" + rosterKey);
-		if (pending || now < nextReadAt) return;
+		PushRefreshSchedule.Ticket read = pending ? null : refreshes.begin(now);
+		if (read == null) return;
 		pending = true;
-		lastReadAt = now;
-		nextReadAt = now + (streamAlive ? SharingLiveConnection.SAFETY_REFRESH_MS : REFRESH_MS);
 		long expected = generation;
 		Set<String> requestedNames = Set.copyOf(roster);
 		api.partyPlayers(token, context, roster).whenComplete((presence, error) -> client.execute(() -> {
 			if (expected != generation) return;
 			pending = false;
+			refreshes.complete(read, error != null, System.currentTimeMillis(), SharingRetryBackoff.retryAfterMillis(error));
 			if (error != null) return;
 			Set<String> reserved = new HashSet<>(LocalPlayerIdentity.keys(client));
 			if (!party.localOnly()) {
@@ -75,7 +60,6 @@ final class PartyLocalPresence {
 			}
 			accept(expected, presence, reserved, requestedNames);
 			resolvedRoster = rosterKey;
-			nextReadAt = Math.min(nextReadAt, refreshAt(presence, System.currentTimeMillis()));
 			presence.players().forEach(player -> SharingPlayerIdentities.remember(player.username(), player.uuid()));
 			HoplitePartyIntegration.observeConnected(observations());
 		}));
@@ -90,16 +74,6 @@ final class PartyLocalPresence {
 
 	boolean rosterResolved(PartySyncService.Info party) {
 		return resolvedRoster.equals(party.partyId() + "\0" + String.join(",", requestedRoster(party)));
-	}
-
-	static long refreshAt(SharingApiClient.PlayerPresence presence, long now) {
-		long next = now + REFRESH_MS;
-		for (long observed : presence.observedAt().values()) {
-			if (observed > 0L) next = Math.min(next, Math.max(now + 2_000L, observed + PRESENCE_TTL_MS - 1_000L));
-		}
-		// Refresh before evidence expires: a poll just before the peer's heartbeat
-		// must not produce an artificial offline gap until our next periodic read.
-		return next;
 	}
 
 	long select(String key) {
@@ -184,6 +158,6 @@ final class PartyLocalPresence {
 	}
 
 	private record Member(boolean paid, long observedAt) {
-		boolean connected(long now) { return now < observedAt + PRESENCE_TTL_MS; }
+		boolean connected(long now) { return observedAt > 0L; }
 	}
 }

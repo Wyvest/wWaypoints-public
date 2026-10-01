@@ -15,7 +15,8 @@ final class GeneralMembershipBenefitsRenderer {
 
 	private GeneralMembershipBenefitsRenderer() { }
 
-	static void render(GuiGraphics graphics, Font font, MembershipOfferLayout layout, int x, int panelY, int width) {
+	static void render(GuiGraphics graphics, Font font, MembershipOfferLayout layout, int x, int panelY, int width,
+		EarlyAccessPerk earlyAccess) {
 		int y = panelY + layout.extra();
 		int height = layout.perks() - layout.extra() - MembershipOfferLayout.GAP;
 		card(graphics, x, y, width, height);
@@ -45,7 +46,7 @@ final class GeneralMembershipBenefitsRenderer {
 				int iconY = nextY + GeneralMembershipBenefits.CARD_PADDING;
 				GuiCompat.blit(graphics, ICONS[index], textX, iconY, 0, 0, 16, 16, 16, 16, MembershipOffer.GENERAL.accent());
 				int titleY = iconY + GeneralMembershipBenefits.ICON_SIZE + 8;
-				MembershipOfferRenderer.wrapped(graphics, font, benefit.title(), textX, titleY, textWidth, UiTheme.TEXT, Integer.MAX_VALUE);
+				earlyAccess.render(graphics, font, benefit.title(), textX, titleY, textWidth, UiTheme.TEXT);
 				int descriptionY = titleY + font.split(Component.literal(benefit.title()), textWidth).size() * (font.lineHeight + 2) + 2;
 				MembershipOfferRenderer.wrapped(graphics, font, benefit.description(), textX, descriptionY, textWidth, UiTheme.TEXT_MUTED, Integer.MAX_VALUE);
 			}

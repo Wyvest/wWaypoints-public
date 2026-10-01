@@ -17,6 +17,8 @@ public final class PartyWarpService {
 	private SharingApiClient.WaypointParty observed;
 	private PartyWarpState state = PartyWarpState.NONE;
 	private Boolean publishedAllow;
+	private Boolean attemptedAllow;
+	private int policyFailures;
 	private boolean policyPending, requestPending, claimPending;
 	private long policyRetryAt, claimRetryAt;
 	private String consumedRequest = "";
@@ -37,14 +39,16 @@ public final class PartyWarpService {
 		if (observed != latest) {
 			observed = latest;
 			state = latest.warp();
+			policyFailures = 0;
 		}
 		// Free-only shells and paused parties add no policy, claim, or warp traffic.
 		if (!powered(info) || !state.supported()) return;
 		if (!HoplitePartyIntegration.canExecutePartyWarp()) return;
 		boolean allow = localAllowed();
+		if (!Boolean.valueOf(allow).equals(attemptedAllow)) { policyFailures = 0; attemptedAllow = allow; }
 		long now = System.currentTimeMillis();
 		if ((!Boolean.valueOf(allow).equals(publishedAllow) || !state.policyReady())
-			&& !policyPending && now >= policyRetryAt) {
+			&& policyFailures < 3 && !policyPending && now >= policyRetryAt) {
 			publishPolicy(client, context, allow);
 		}
 		if (allow && state.claimable(info.owner(), now) && !state.requestId().equals(consumedRequest)
@@ -97,7 +101,8 @@ public final class PartyWarpService {
 			if (!acceptCallback(expected, expectedConnection)) return;
 			policyPending = false;
 			policyRetryAt = System.currentTimeMillis() + (error == null ? 0 : 10_000);
-			if (error == null) { publishedAllow = allow; state = value; }
+			if (error == null) { publishedAllow = allow; state = value; policyFailures = 0; }
+			else policyFailures++;
 		}));
 	}
 
@@ -152,6 +157,7 @@ public final class PartyWarpService {
 	private void reset(Session next, Object nextConnection) {
 		session = next; connection = nextConnection; observed = null; state = PartyWarpState.NONE;
 		publishedAllow = null; policyPending = false; requestPending = false; claimPending = false;
+		attemptedAllow = null; policyFailures = 0;
 		policyRetryAt = 0; claimRetryAt = 0; consumedRequest = "";
 	}
 

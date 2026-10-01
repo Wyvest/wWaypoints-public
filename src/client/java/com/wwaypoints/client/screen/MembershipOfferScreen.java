@@ -17,6 +17,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	private final Boolean creditPreview;
 	private final String selectionDetail;
 	private final SharingAuthService auth = SharingAuthService.get();
+	private final EarlyAccessPerk earlyAccessPerk = new EarlyAccessPerk();
 	private final MembershipCelebrationTrigger celebration = new MembershipCelebrationTrigger(auth.snapshot().paid());
 	private SharingAuthService.Snapshot renderedAccount;
 	private String notice = "";
@@ -24,8 +25,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	private boolean connectAfterVerification;
 	private boolean syncRequested;
 	private boolean renderedPartyPowered;
-	private long pollUntil;
-	private long nextPoll;
+	private boolean offerRequested;
 	private MembershipOfferLayout layout;
 	private java.time.LocalDate renderedFreeUntil;
 	private boolean renderedFreeOffer, renderedTrial;
@@ -47,7 +47,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	private final com.wwaypoints.client.sharing.SharingOfferService offers = com.wwaypoints.client.sharing.SharingOfferService.get();
 
 	private boolean freeOfferVisible() {
-		return offer == MembershipOffer.PARTY && !auth.snapshot().paid() && !partyPowered()
+		return offer == MembershipOffer.PARTY && !displayAccount().paid() && !partyPowered()
 			&& (offers.snapshot().partyAvailable() || com.wwaypoints.client.dev.DeveloperPreviewState.freeUntil() != null);
 	}
 
@@ -68,14 +68,14 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		this.selectionDetail = detail.isBlank() ? summary : detail;
 	}
 
-	public static void openCreditPreview(boolean exhausted) {
+	static void openCreditPreview(Screen parent, boolean exhausted) {
 		if (!com.wwaypoints.client.dev.DeveloperPreviewState.enabled()) return;
-		ScreenPopupHost.open(null, new MembershipOfferScreen(null, MembershipOffer.ONE_TIME, "", "", exhausted));
+		ScreenPopupHost.open(parent, new MembershipOfferScreen(parent, MembershipOffer.ONE_TIME, "", "", exhausted));
 	}
 
 	private MembershipOffer currentOffer() {
 		if (!offer.oneTime()) return offer;
-		boolean exhausted = creditPreview != null ? creditPreview : !auth.snapshot().paid()
+		boolean exhausted = creditPreview != null ? creditPreview : !displayAccount().paid()
 			&& com.wwaypoints.client.sharing.SharingCreditPolicy.exhausted();
 		return exhausted ? MembershipOffer.ONE_TIME_EXHAUSTED : MembershipOffer.ONE_TIME;
 	}
@@ -119,7 +119,10 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 
 	@Override
 	protected void initModal() {
-		if (creditPreview == null) offers.refresh();
+		if (!previewing() && !offerRequested) {
+			offerRequested = true;
+			offers.reload();
+		}
 		offer = currentOffer();
 		layout = measure();
 		renderedFreeUntil = freePreviewDate();
@@ -127,7 +130,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		renderedTrial = MembershipOffer.trialAvailable();
 		panelHeight = layout.height();
 		panelY = (height - panelHeight) / 2;
-		renderedAccount = auth.snapshot();
+		renderedAccount = displayAccount();
 		renderedPartyPowered = partyPowered();
 		if (!renderedAccount.paid()) syncRequested = false;
 		int x = panelX + MembershipOfferLayout.PADDING;
@@ -155,7 +158,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		}
 		String linkLabel = switch (renderedAccount.status()) {
 			case CHECKING, STARTING -> "Verifying…";
-			case WAITING -> "Already a member? Connect";
+			case WAITING -> "Open browser";
 			case ERROR, SIGNED_OUT -> "Already a member? Connect";
 			default -> checking ? "Checking…" : renderedAccount.patreonConnected()
 				? MembershipOffer.connectionLabel(renderedAccount.paid(), true)
@@ -171,7 +174,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		addModalWidget(connect);
 		addModalWidget(new MembershipOfferButton(x, panelY + layout.footer(), MembershipOfferLayout.BACK_WIDTH,
 			MembershipOfferLayout.FOOTER_HEIGHT, offer.returnLabel, UiTheme.TEXT_MUTED, false, this::closeToParent));
-		if (creditPreview == null && signedIn && renderedAccount.paid() && !syncRequested) {
+		if (!previewing() && signedIn && renderedAccount.paid() && !syncRequested) {
 			syncRequested = true;
 			WaypointSharingService.get().requestSync();
 			PartySyncService.get().requestImmediateSync();
@@ -182,7 +185,10 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	@Override
 	public void tick() {
 		super.tick();
-		if (creditPreview != null) return;
+		if (previewing()) {
+			if (!displayAccount().equals(renderedAccount)) rebuild();
+			return;
+		}
 		offers.refresh();
 		SharingAuthService.Snapshot account = auth.snapshot();
 		if (offer != currentOffer() || !account.equals(renderedAccount) || renderedPartyPowered != partyPowered()
@@ -198,16 +204,12 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 			syncRequested = false;
 			rebuild();
 		}
-		if (pollUntil > now && now >= nextPoll && !checking && !account.paid() && !renderedPartyPowered
-			&& account.status() == SharingAuthService.Status.SIGNED_IN) checkMembership();
 	}
 
 	private void openMembership() {
-		if (creditPreview != null) return;
+		if (previewing()) return;
 		try {
 			Util.getPlatform().openUri(MEMBERSHIP_URI);
-			pollUntil = System.currentTimeMillis() + 120_000L;
-			nextPoll = System.currentTimeMillis() + 5_000L;
 			notice = MembershipOffer.trialAvailable() ? "Check trial availability and terms on Patreon, then connect your account here."
 				: "Choose a sharing tier, then connect your Patreon account here.";
 		} catch (Throwable ignored) {
@@ -217,8 +219,12 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	}
 
 	private void connectOrRefresh() {
-		if (creditPreview != null) return;
+		if (previewing()) return;
 		SharingAuthService.Snapshot account = auth.snapshot();
+		if (account.status() == SharingAuthService.Status.WAITING) {
+			auth.openBrowser(this::accountChanged);
+			return;
+		}
 		if (account.status() != SharingAuthService.Status.SIGNED_IN) {
 			connectAfterVerification = !account.patreonConnected();
 			auth.retryMinecraftAuthentication(this::accountChanged);
@@ -232,6 +238,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	}
 
 	private void continueToParent() {
+		if (previewing()) { closeToParent(); return; }
 		var account = auth.snapshot();
 		boolean celebrate = celebration.continueWith(account.status() == SharingAuthService.Status.SIGNED_IN, account.paid());
 		// Resolve the existing popup stack first so playback returns to the same hosted feature screen.
@@ -243,14 +250,14 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	private void checkMembership() {
 		if (checking) return;
 		checking = true;
-		nextPoll = System.currentTimeMillis() + 5_000L;
+		offers.reload();
 		notice = "Checking your current membership…";
 		boolean started = auth.refreshMembership(() -> {
 			checking = false;
 			SharingAuthService.Snapshot account = auth.snapshot();
 			notice = account.status() != SharingAuthService.Status.SIGNED_IN ? account.message()
 				: account.paid() ? "Membership active. Continue when you're ready."
-				: account.patreonConnected() ? "Patreon is connected, but paid sharing access isn't active yet. Check your tier or try again shortly."
+				: account.patreonConnected() ? com.wwaypoints.client.sharing.SharingMembershipStatus.description(account)
 				: "Connect the Patreon account with your membership to this Minecraft account.";
 			accountChanged();
 		});
@@ -319,6 +326,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	}
 
 	private void powerForFree() {
+		if (previewing()) return;
 		if (powering) return;
 		if (!offers.snapshot().partyAvailable()) {
 			notice = "Developer preview only. No free access or party syncing was enabled.";
@@ -349,6 +357,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	 * right now is a property of the reader.
 	 */
 	private boolean partyPowered() {
+		if (com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreviewActive()) return false;
 		if (offer != MembershipOffer.PARTY) return false;
 		PartySyncService service = PartySyncService.get();
 		var party = service.snapshot();
@@ -357,14 +366,25 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 
 	@Override
 	protected void renderModalContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		earlyAccessPerk.beginFrame(mouseX, mouseY);
 		MembershipOfferRenderer.render(graphics, font, offer, layout, panelX, panelY,
 			statusText(), creditPreview == null && renderedAccount.status() == SharingAuthService.Status.SIGNED_IN
-				&& (renderedAccount.paid() || renderedPartyPowered));
+				&& (renderedAccount.paid() || renderedPartyPowered), earlyAccessPerk);
+	}
+
+	@Override
+	protected void renderScreenOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+		earlyAccessPerk.renderTooltip(graphics, mouseX, mouseY);
 	}
 
 	private String statusText() {
 		if (creditPreview != null) return "Preview only — no credits spent or membership changed.";
-		var account = auth.snapshot();
+		var account = displayAccount();
+		if (com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreviewActive()) {
+			return "Preview only. " + (account.patreonConnected()
+				? com.wwaypoints.client.sharing.SharingMembershipStatus.description(account) : "Free account; no Patreon membership connected.");
+		}
+		if (account.message().startsWith("Browser check ended.")) return account.message();
 		String status = notice.isBlank() ? offer == MembershipOffer.PARTY
 			? "" : selectionDetail : notice;
 		if (account.status() != SharingAuthService.Status.SIGNED_IN) status = account.message();
@@ -380,6 +400,18 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 			else status = activating ? "Membership active. Activating party sync…"
 				: "Membership active. " + (offer == MembershipOffer.PARTY ? "Return to your party." : offer.showsBenefitGrid() ? "Your benefits are ready." : "Continue, then send when you're ready.");
 		}
+		if (notice.isBlank() && account.status() == SharingAuthService.Status.SIGNED_IN
+			&& !partyPowered() && account.patreonConnected() && !account.paid()) {
+			status = com.wwaypoints.client.sharing.SharingMembershipStatus.description(account);
+		}
 		return status;
+	}
+
+	private SharingAuthService.Snapshot displayAccount() {
+		return com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreview(auth.snapshot());
+	}
+
+	private boolean previewing() {
+		return creditPreview != null || com.wwaypoints.client.dev.DeveloperPreviewState.membershipPreviewActive();
 	}
 }

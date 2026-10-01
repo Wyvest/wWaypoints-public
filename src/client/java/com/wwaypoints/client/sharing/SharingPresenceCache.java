@@ -5,15 +5,12 @@ import java.util.function.LongSupplier;
 
 /** Coalesces presence requests without letting picker refreshes suspend sharing. */
 final class SharingPresenceCache {
-	static final long REUSE_MS = 32_000L;
 	interface Request {
 		CompletableFuture<Boolean> send(String token, SharingWorldContext context);
 	}
 	private final Request request;
-	private final LongSupplier clock;
 	private String token = "";
 	private SharingWorldContext confirmed;
-	private long confirmedAt;
 	private SharingWorldContext pendingContext;
 	private CompletableFuture<Boolean> pending;
 	private long generation;
@@ -21,21 +18,19 @@ final class SharingPresenceCache {
 
 	SharingPresenceCache(Request request, LongSupplier clock) {
 		this.request = request;
-		this.clock = clock;
 	}
 
 	synchronized boolean confirmed(String token, SharingWorldContext context) {
-		return this.token.equals(token) && confirmed != null && confirmed.sameLocation(context)
-			&& clock.getAsLong() - confirmedAt <= REUSE_MS;
+		return this.token.equals(token) && confirmed != null && confirmed.sameLocation(context);
 	}
 
-	synchronized CompletableFuture<Boolean> ensure(String token, SharingWorldContext context, boolean heartbeat) {
+	synchronized CompletableFuture<Boolean> ensure(String token, SharingWorldContext context, boolean forcePublish) {
 		if (!this.token.equals(token)) { clear(); this.token = token; }
 		if (pendingContext != null && !pendingContext.sameLocation(context)
 			|| pendingContext == null && confirmed != null && !confirmed.sameLocation(context)) lifecycle++;
 		// Manual discovery needs current visibility, but never invalidates the last
 		// successful location acknowledgement while a replacement is in flight.
-		if (!heartbeat && confirmed(token, context) && confirmed.visiblePlayers().equals(context.visiblePlayers()))
+		if (!forcePublish && confirmed(token, context) && confirmed.visiblePlayers().equals(context.visiblePlayers()))
 			return CompletableFuture.completedFuture(true);
 		if (pending != null && pendingContext.sameLocation(context)) {
 			if (pendingContext.visiblePlayers().equals(context.visiblePlayers())) return pending;
@@ -60,7 +55,6 @@ final class SharingPresenceCache {
 					pendingContext = null;
 					if (error == null && Boolean.TRUE.equals(online)) {
 						confirmed = context;
-						confirmedAt = clock.getAsLong();
 					}
 				}
 			}
@@ -77,7 +71,6 @@ final class SharingPresenceCache {
 		lifecycle++;
 		token = "";
 		confirmed = null;
-		confirmedAt = 0;
 		pending = null;
 		pendingContext = null;
 	}

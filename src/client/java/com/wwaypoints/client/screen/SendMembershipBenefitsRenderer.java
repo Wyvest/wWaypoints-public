@@ -15,7 +15,8 @@ final class SendMembershipBenefitsRenderer {
 
 	private SendMembershipBenefitsRenderer() { }
 
-	static void render(GuiGraphics graphics, Font font, MembershipOfferLayout layout, int x, int panelY, int width) {
+	static void render(GuiGraphics graphics, Font font, MembershipOfferLayout layout, int x, int panelY, int width,
+		EarlyAccessPerk earlyAccess) {
 		int y = panelY + layout.extra();
 		int height = layout.perks() - layout.extra() - MembershipOfferLayout.GAP;
 		graphics.fill(x, y, x + width, y + height, 0xFF191C22);
@@ -37,7 +38,7 @@ final class SendMembershipBenefitsRenderer {
 			GuiCompat.blit(graphics, ICONS[i], x, nextY, 0, 0, 16, 16, 16, 16, MembershipOffer.ONE_TIME.accent());
 			int textX = x + SendMembershipBenefits.ICON_SPACE;
 			int textWidth = width - SendMembershipBenefits.ICON_SPACE;
-			MembershipOfferRenderer.wrapped(graphics, font, benefit.title(), textX, nextY, textWidth, UiTheme.TEXT, Integer.MAX_VALUE);
+			earlyAccess.render(graphics, font, benefit.title(), textX, nextY, textWidth, UiTheme.TEXT);
 			int descriptionY = nextY + font.split(Component.literal(benefit.title()), textWidth).size() * (font.lineHeight + 2) + 2;
 			MembershipOfferRenderer.wrapped(graphics, font, benefit.description(), textX, descriptionY, textWidth, UiTheme.TEXT_MUTED, Integer.MAX_VALUE);
 			nextY += SendMembershipBenefits.rowHeight(benefit, font.lineHeight,

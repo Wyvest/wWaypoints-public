@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingOfferBackpressureTest {
-	@Test void offerRefreshHonorsServerDelayAndRequiresAnotherUiRefresh() {
+	@Test void offerRefreshHonorsServerDelayAndRequiresExplicitReload() {
 		for (int status : List.of(429, 503)) {
 			var fixture = new Fixture();
 			fixture.service.refresh();
@@ -23,26 +23,32 @@ class SharingOfferBackpressureTest {
 			fixture.advance(1);
 			assertEquals(1, fixture.paths.size(), "Elapsed time must never replay the request");
 			fixture.service.refresh();
+			assertEquals(1, fixture.paths.size(), "UI ticks never retry failed reads");
+			fixture.service.reload();
 			assertEquals(List.of("offers", "offers"), fixture.paths);
 			fixture.replies.get(1).complete(offer(2));
 			assertEquals(2, fixture.service.snapshot().revision());
 		}
 	}
 
-	@Test void pendingRefreshIsCoalescedAndSuccessRestoresNormalCadence() {
+	@Test void pendingRefreshIsCoalescedAndSuccessNeverCreatesATimer() {
 		var fixture = new Fixture();
 		fixture.service.refresh();
 		fixture.advance(60_000);
-		fixture.service.refresh();
+		fixture.service.reload();
 		assertEquals(1, fixture.paths.size());
+		fixture.service.invalidate();
 		fixture.replies.get(0).completeExceptionally(throttle(429, 60_000));
-		fixture.advance(60_000);
+		fixture.advance(59_999);
+		fixture.service.refresh();
+		assertEquals(1, fixture.paths.size(), "Even invalidated replies must retain backend backpressure");
+		fixture.advance(1);
 		fixture.service.refresh();
 		fixture.replies.get(1).complete(offer(2));
-		fixture.advance(29_999);
+		fixture.advance(600_000);
 		fixture.service.refresh();
 		assertEquals(2, fixture.paths.size());
-		fixture.advance(1);
+		fixture.service.invalidate();
 		fixture.service.refresh();
 		assertEquals(3, fixture.paths.size());
 	}
@@ -57,12 +63,31 @@ class SharingOfferBackpressureTest {
 		assertEquals(2, fixture.service.snapshot().revision());
 		fixture.advance(30_000);
 		fixture.service.refresh();
+		assertEquals(2, fixture.paths.size());
+		fixture.service.reload();
 		assertEquals(3, fixture.paths.size());
 		fixture.account.set("");
 		fixture.replies.get(2).complete(offer(3));
 		assertFalse(fixture.service.snapshot().enabled());
 		fixture.service.refresh();
 		assertEquals(3, fixture.paths.size(), "Signed-out UI must never authenticate or fetch");
+	}
+
+	@Test void changeDuringPendingReadIsRetainedUntilOneReplacementRead() {
+		var fixture = new Fixture();
+		fixture.service.refresh();
+		fixture.service.invalidate();
+		fixture.service.refresh();
+		assertEquals(1, fixture.paths.size());
+		fixture.replies.get(0).complete(offer(1));
+		assertEquals(0, fixture.service.snapshot().revision(), "A pre-change reply is discarded");
+		fixture.service.refresh();
+		assertEquals(2, fixture.paths.size());
+		fixture.replies.get(1).complete(offer(2));
+		fixture.advance(600_000);
+		fixture.service.refresh();
+		assertEquals(2, fixture.paths.size());
+		assertEquals(2, fixture.service.snapshot().revision());
 	}
 
 	@Test void powerBackpressureFailsWithoutReplayAndRequiresExplicitRetry() {

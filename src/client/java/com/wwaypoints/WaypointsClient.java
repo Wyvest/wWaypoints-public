@@ -557,7 +557,6 @@ public class WaypointsClient
 		if (currentWorldId == null) {
 			return;
 		}
-		WaypointSharingService.get().onLocalWaypointsChanged();
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		String dimId = canonicalizeDimensionId(activeDimensionId);
 		Set<String> transientIds = PartySyncService.get().transientWaypointIds();
@@ -578,7 +577,8 @@ public class WaypointsClient
 			persistent.folders(),
 			getFoldedGroupIdsForCurrentContext().stream().filter(id -> !transientIds.contains(id)).collect(java.util.stream.Collectors.toSet()),
 			getFoldedFolderIdsForCurrentContext().stream().filter(id -> !transientIds.contains(id)).collect(java.util.stream.Collectors.toSet()),
-			getWaypointMenuNavigationForCurrentContext().stack().stream().filter(entry -> !transientIds.contains(entry.id())).toList()
+			getWaypointMenuNavigationForCurrentContext().stack().stream().filter(entry -> !transientIds.contains(entry.id())).toList(),
+			WaypointSharingService.get()::onLocalWaypointsSaved
 		);
 	}
 

@@ -4,13 +4,11 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RemoteSkinRequestsTest {
-	@Test void synchronousFailureReleasesLoadAndRetriesAfterCooldown() {
-		AtomicLong now = new AtomicLong(1);
-		RemoteSkinRequests requests = new RemoteSkinRequests(now::get);
+	@Test void synchronousFailureNeverStartsPeriodicRetriesFromRendering() {
+		RemoteSkinRequests requests = new RemoteSkinRequests();
 		UUID id = UUID.randomUUID();
 		AtomicInteger attempts = new AtomicInteger(), failures = new AtomicInteger();
 		Runnable attempt = () -> requests.request(id, () -> {
@@ -20,15 +18,13 @@ class RemoteSkinRequestsTest {
 		attempt.run();
 		attempt.run();
 		assertEquals(1, attempts.get());
-		now.addAndGet(60_000);
-		attempt.run();
-		assertEquals(2, attempts.get());
-		assertEquals(2, failures.get());
+		for (int frame = 0; frame < 10_000; frame++) attempt.run();
+		assertEquals(1, attempts.get());
+		assertEquals(1, failures.get());
 	}
 
 	@Test void pendingAndEmptyResultsDoNotFloodTheProvider() {
-		AtomicLong now = new AtomicLong(1);
-		RemoteSkinRequests requests = new RemoteSkinRequests(now::get);
+		RemoteSkinRequests requests = new RemoteSkinRequests();
 		UUID id = UUID.randomUUID();
 		AtomicInteger attempts = new AtomicInteger();
 		CompletableFuture<String> first = new CompletableFuture<>();
@@ -36,27 +32,26 @@ class RemoteSkinRequestsTest {
 			attempts.incrementAndGet(); return first;
 		}, value -> fail("empty load accepted"), error -> fail(error));
 		attempt.run();
-		now.addAndGet(120_000);
 		attempt.run();
 		assertEquals(1, attempts.get());
 		first.complete(null);
 		attempt.run();
 		assertEquals(1, attempts.get());
-		now.addAndGet(60_000);
-		attempt.run();
-		assertEquals(2, attempts.get());
+		for (int frame = 0; frame < 10_000; frame++) attempt.run();
+		assertEquals(1, attempts.get());
 	}
 
-	@Test void asynchronousFailureCanRecoverToARealSkin() {
-		AtomicLong now = new AtomicLong(1);
-		RemoteSkinRequests requests = new RemoteSkinRequests(now::get);
+	@Test void asynchronousFailureStopsRequestsForThatUuidWhileOtherFacesLoad() {
+		RemoteSkinRequests requests = new RemoteSkinRequests();
 		UUID id = UUID.randomUUID();
 		CompletableFuture<String> first = new CompletableFuture<>();
 		AtomicInteger failures = new AtomicInteger(), accepted = new AtomicInteger();
 		requests.request(id, () -> first, value -> fail("failed load accepted"), error -> failures.incrementAndGet());
 		first.completeExceptionally(new IllegalStateException("offline"));
-		now.addAndGet(60_000);
 		requests.request(id, () -> CompletableFuture.completedFuture("real skin"), value -> {
+			fail("a failed UUID must not retry on another frame");
+		}, error -> fail(error));
+		requests.request(UUID.randomUUID(), () -> CompletableFuture.completedFuture("real skin"), value -> {
 			assertEquals("real skin", value); accepted.incrementAndGet();
 		}, error -> fail(error));
 		assertEquals(1, failures.get());

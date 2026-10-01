@@ -130,10 +130,13 @@ paid entitlement; unlinking returns it to free access. `SharingApiClient` is the
 narrow HTTPS client for presence, one-time delivery,
 durable shared folders, and Party Folders. Its collection decoder accepts missing,
 null, and empty arrays: Go serializes nil slices as null, including the guest list
-of a host-only party. Creation and polling must retain that party's identity even
+of a host-only party. Creation and refreshes must retain that party's identity even
 before anyone accepts an invitation. `SharingContextResolver` combines the
 proxy/server identity, wWaypoints world and dimension, a client-level instance
-key, and the current tab/player list. Tab-list churn updates discovery data without
+key, and the current tab/player list. It reuses a resolved context for 50 ms within
+the same client level, clears that memo on reset/level changes, and uses one compiled
+username pattern. `EssentialSharingContextResolver` caches the optional Essential
+class lookup, including absence, for the process lifetime. Tab-list churn updates discovery data without
 invalidating the stable presence context key. Normal player discovery uses mutual
 player-list visibility, while Party Folders use authenticated membership anywhere
 on the same server network. Presence also
@@ -145,20 +148,19 @@ pause other sharing work. `SharingPlayerDiscovery` coalesces concurrent picker
 requests per world and scope. The first presence acknowledgement warms world
 discovery; pickers can show verified rows up to 30 seconds old while revalidating,
 with a three-second fresh cache. Account, world and visibility changes clear that
-preview. `SharingPresenceSchedule` publishes roster changes without waiting for
-the next heartbeat (two-second roster spacing, immediate location changes, one request in flight), and retries
-failed publication after one second. Idle presence heartbeats renew every 30
-seconds and bypass discovery's acknowledgement reuse;
-otherwise the 32-second reuse window suppresses alternate heartbeats and stalls
-sharing when the previous acknowledgement expires. Dependent reads wait for a
-successful presence acknowledgement.
-`ShareRecipientRefresh` quietly reloads active world/party recipient pickers four
-seconds after a successful response, or five seconds after failure. Background
-loads respect the shared three-second discovery cache; manual refresh bypasses
-fresh cached results while still coalescing pending requests. Hidden screens
-and active send operations do not poll; identical results preserve widgets, input
-focus, search, and selection. Discovery still requires backend-verified mutual
-visibility; the local tab list never proves that another player has the mod.
+preview. `SharingPresenceSchedule` publishes on actual location/visibility
+changes and once after socket establishment; failed publication is bounded to
+five attempts with backend backpressure. Socket ownership supplies liveness, so
+there is no idle HTTP heartbeat or disconnected heartbeat fallback. Actual player
+visibility changes publish once because mutual discovery depends on that evidence. Presence
+acknowledgements remain valid until account/location/socket lifecycle invalidation;
+dependent reads wait for acknowledgement. User discovery can publish changed visibility.
+`ShareRecipientRefresh` reloads active pickers only when the facade's discovery
+revision changes (backend `presence` signal or local account/context/tab-list change),
+or the user refreshes. It captures the revision at request start so an event during
+a pending read survives completion. Identical results preserve widgets, focus,
+search, and selection. Discovery still requires backend-verified mutual visibility;
+the local tab list never proves that another player has the mod.
 
 Party ownership responses distinguish the logical Hoplite host from the authenticated
 backend coordinator. The client also verifies that an `owned` response names the
@@ -175,7 +177,7 @@ failures retry, and stale notification IDs cannot suspend a newer cloud party.
 `SharingLiveConnection` maintains an account-scoped WebSocket to the backend
 `/api/v2/sharing/events` endpoint while in a world. It carries only authenticated
 refresh signals, never waypoint payloads or client-supplied writes. Each signal
-names a `kind` (`all`, `party`, `folders`, `client`) and the `rev` it refers to;
+names a `kind` (`all`, `party`, `folders`, `client`, `presence`) and the `rev` it refers to;
 the `ready` frame carries every channel's baseline at once. A signal for a
 revision the client already holds produces no refresh, so a client's own write
 coming back and a reconnect that missed nothing both perform zero reads. This is
@@ -186,14 +188,30 @@ session token.
 The `client` channel is not a sharing resource: it reports entitlement changes
 and waiting operator messages, and is routed to `SharingAuthService`
 and `ClientMessageService` rather than into the resource refresh mask. It is what
-allows the session re-check interval to be ten minutes instead of the thirty
-seconds 0.8.0 used. The game thread coalesces signals and local saves.
+replaces recurring session re-checks with initial, explicitly requested, and
+event-driven validation. The game thread coalesces signals and local saves.
 Authoritative REST calls retain all context, permission, and revision checks.
-Connected clients use a five-minute safety refresh; disconnected party/folder
-polling is 30 seconds and notification polling is 60 seconds.
+There is no connected safety refresh or disconnected REST polling fallback.
+`PushRefreshSchedule` coalesces real invalidations and bounds failed reads to three
+attempts; a successful read schedules nothing. `PartySyncService` likewise leaves
+no next read after success. Reconnect baselines repair changed revisions.
+The `presence` channel uses an opaque semantic hash: compare equality, never ordering.
+It invalidates discovery/local-party presence without refreshing every folder or inbox.
+The backend renews presence and Party leases from socket ownership and maintains
+activity timestamps after the client's one-time runtime registration. Its semantic
+state observer detects expiry, roster and policy changes and emits only changed
+state. Server Ping frames run every 60 seconds; Java's WebSocket implementation
+automatically returns Pong, so the listener must not send an additional Pong.
+The stream retries failed connections with backoff up to ten attempts per account
+session, then stops until the account changes or the game restarts. It posts
+connection, reconnection, dropped-stream, and exhausted-retry notices through
+`UiToast`. `UiToastRenderer` draws the current notice over both the HUD and open
+screens through loader-specific HUD hooks and `ScreenToastOverlayMixin`; notices
+never take input focus.
 
-`SharingHttpTransport` reports the running release in `X-WWaypoints-Version` on
-every request. The backend's operator-controlled legacy switch uses that header
+`SharingHttpTransport`, `SharingAuthService`, and the live WebSocket handshake
+report the packaged release from `ClientReleaseVersion.current()` in
+`X-WWaypoints-Version` on every backend request. The backend's operator-controlled legacy switch uses that header
 to decide which clients to keep serving; an absent value reads as pre-0.8.1,
 because 0.8.0 never sent one. `/api/v1/sharing/events` remains served for those
 clients until an operator turns the switch off.
@@ -234,7 +252,7 @@ shows `ClientMessageScreen` over the title screen only, which covers both launch
 and returning to the menu from a world; acknowledgement is recorded locally
 first so a failed request cannot trap a player behind a popup. An update message
 carries no server-supplied text: that wording lives in the client.
-Heartbeat timeout and bounded exponential reconnect backoff handle failed or
+Server Ping timeout and bounded exponential reconnect backoff handle failed or
 unsupported upgrades. World disconnect/account changes close the socket and
 invalidate old callbacks. The transport uses Java's built-in WebSocket API across
 the source matrix, without an additional mod dependency or persisted format.
@@ -253,12 +271,15 @@ Only a server-validated 304 reuses cached data. Large responses remain supported
 without entering the small cache. No sharing rules are implemented in transport.
 
 `SharingRetryBackoff` shares account-scoped REST backpressure across API instances.
-HTTP 429 and transient 500/502/503/504 responses fail before body decoding; transport
+HTTP 429, deprecation status 426, and transient 500/502/503/504 responses fail before body decoding; transport
 I/O failures and timeouts also pause subsequent work. Retry-After delta-seconds
 and HTTP dates establish a monotonic cooldown, with a 2–60 second exponential floor
 and at most one second of jitter (pathological server delays are capped at one day).
-No request is queued or replayed by transport. Cooldowns pause presence, reads and
-uploads without consuming pending edits or refresh hints. Account/world changes
+No request is queued or replayed by transport. Cooldowns pause presence and reads
+without consuming pending edits or refresh hints. Other POST requests may proceed
+during an existing cooldown; their responses still establish backpressure.
+HTTP 426 carries `client_outdated` and posts an update-required toast.
+Account/world changes
 invalidate old completions; another account has its own cooldown, while reconnecting
 the same account cannot bypass its existing server deadline.
 Only a 429 admission rejection skips post-failure write reconciliation. Transient
@@ -277,11 +298,14 @@ authenticated JSON POST to `/api/v1/client/activity` with the actual runtime
 initiating authentication or changing presence. The game version comes from
 `SharedConstants`, not the artifact's compatibility-cohort floor; `LoaderPlatform`
 distinguishes Quilt from Fabric at runtime. Launcher identity is not collected.
-`ClientActivityCadence` uses monotonic, process-local account
-cooldowns: first eligible tick, then hourly after success; transient failures retry
-after 1/5/15/60 minutes, other client errors wait an hour, and 401/403 suppress the
-rejected token. Account changes and disconnects cancel pending requests; reconnects
-retain cooldowns. Backend UUID deduplication covers separate launches. The release
+Launches with `wwaypoints.devCommands`, `wwaypoints.partyTiming`, or
+`wwaypoints.hopliteCapture` send `development:true` on that same activity registration
+request. The backend marks the verified account as development and excludes it
+from dashboard analytics without affecting sharing or authentication.
+`ClientActivityCadence` sends once per verified account/process; a failed registration
+waits for a new session token instead of scheduling retries. Account changes and
+disconnects cancel pending requests; reconnects retain successful registrations.
+Backend UUID deduplication covers separate launches. The release
 header comes from `assets/wwaypoints/release-version.txt`, generated from
 `mod.version` by the shared resource build script for every loader. Invalid release
 values suppress reporting. This measures authenticated active clients, including
@@ -289,7 +313,14 @@ menu ticks after authentication; unauthenticated title-only launches and periods
 where server policy suppresses client ticks are not counted.
 
 `SharingUploadSchedule` coalesces local edits for up to 350 ms without indefinitely
-delaying continuous editing. Party and durable-folder services publish against
+delaying continuous editing. Durable folders share a two-request upload budget across
+local saves and reconciliation; capacity deferral retains work and builds the latest
+tree when a slot opens. `SharedFolderDirtyTracker` reuses immutable persistence items,
+including compact clumps and nested membership, to avoid re-encoding unchanged trees
+after unrelated saves. Config/preset changes invalidate inherited appearance; unsaved
+notifications and lifecycle resets conservatively invalidate roots. Rejected writes
+retain dirty work, and edits during a request remain pending for a subsequent upload.
+Party and durable-folder services publish against
 their last acknowledged revision without a preflight GET. Party conflict recovery compares the current local tree with its last acknowledged
 snapshot, rebases independent item, property, membership, and clump-block edits
 onto the remote revision, and retries through the normal revision check. Remote
@@ -298,7 +329,7 @@ Acknowledging an upload records that sent payload, so changes queued during the
 request remain unacknowledged. Rebase baselines are scoped to the party/context
 and cached separately per selected dimension, with lifecycle resets; revoked editing permissions do
 not rebase local writes. Uploads never replace a fresh remote tree wholesale with
-an older local snapshot. Live hints, failures, and periodic safety reads
+an older local snapshot. Live hints and bounded operation-failure recovery reads
 reconcile state; a successful upload does not force a separate confirmation GET.
 Party Folder requests use the actively viewed waypoint dimension, including menu
 overrides. Dimension changes preserve that view's pending edits and acknowledged
@@ -332,20 +363,27 @@ The existing upload scheduler coalesces these notifications; no-op or locked
 targets do not queue updates. Timing therefore includes the queue from each
 pending paint batch rather than starting only after key release.
 
-`PartyTimingDiagnostics` is enabled with `-Dwwaypoints.partyTiming=true` from
-`dev/client.properties`. `gradle/development-tools.gradle.kts` applies these flags
+`PartyTimingDiagnostics` defaults to `-Dwwaypoints.partyTiming=true` from
+`dev/client.properties`. `dev/DeveloperDiagnostics` supplies the session-only
+**Show party timing** toggle on the hidden Dev page; existing diagnostics consult
+it dynamically for timestamp attachment and local chat, including pending acknowledgements.
+Dev reset restores the launch default; sync telemetry and Hoplite logging remain launch-controlled.
+`gradle/development-tools.gradle.kts` applies these flags
 only to local `runClient` tasks across loaders; the fast launcher inherits them
 through its cache and invalidates that cache when developer tooling changes.
 They are not packaged into release resources. See `dev/README.md`.
 `scripts/run-lan-debugger.ps1` compiles the separate `dev/lan-test` Fabric test mod,
 launches the authenticated A+B profiles in a copied LAN world, and drives the
-real sharing services through bounded local command/status files. Its suite
-asserts bidirectional edits, burst convergence and permissions; ignored reports
-separate sender queue blockers from network and recipient application time.
-Tests also cover competing revisions and permission revocation during a burst.
-Normal-edit measurements exclude those deliberate recovery scenarios; excessive
-refresh blocking fails the debugger's regression check without treating Internet
-round-trip variation as a fixed latency guarantee.
+real sharing services through bounded local command/status files. Its LAN suite
+asserts bidirectional one-time payloads, completed-plan guards, Cloud round trips,
+and durable-folder View/Edit/revoke behavior, retaining the established Editor
+default. Managed Party acceptance is refused outside Hoplite. The existing Hoplite
+scenario scripts exercise live Party bursts and hierarchy; `sharing-party-edge-smoke.ps1`
+adds simultaneous-edit convergence. `sharing-protocol-smoke.ps1` reuses that run's
+bounded command bridge for one-time/durable checks. Fixture cleanup checks ownership
+and removes only prefixed trees after sharing stops. Ignored reports separate
+functional assertions from queue and network timing; round-trip variation is not
+a fixed latency guarantee.
 The test mod is outside production source sets and loaded only through the
 fast launcher's explicit `-LanTestDirectory` option.
 Party updates print server acknowledgement
@@ -359,7 +397,11 @@ Ordinary launches neither attach timestamps nor print diagnostics.
 
 `WaypointSharingService` refreshes pending invitations and revisioned shared folders.
 `SharingCreditService` and `CreditSendConfirmScreen` own one-time-send quotes and
-explicit credit consent for nonzero quotes. Known Patreon senders or recipients
+explicit credit consent for nonzero quotes. Recipient quotes share a two-request queue
+that revalidates account/location and existing cooldown when each request starts.
+Quote/send entry honors that cooldown before preparing or journalling a dispatch;
+waiting locally does not consume a saved send's attempt budget or replace its consent.
+Known Patreon senders or recipients
 skip the quote request and send with a hard zero-credit cap; the server rechecks
 entitlement and rejects a changed cost without charging. Free or unknown recipients
 still receive an authoritative quote, and zero-cost quotes skip confirmation.
@@ -374,14 +416,15 @@ insufficient credit balances (including the combined recipient cost) and server
 During an active credit window, a confirmed zero balance personalizes the sending
 offer as “You've used all your credits.” Disabled/expired windows and nonzero or
 unknown balances use the default copy; open offers refresh when policy or expiry changes.
-`/dev sharing exhausted` and `/dev sharing default` preview the existing popup
+The hidden Dev settings page previews the normal or exhausted-credits sending popup
 without spending credits, changing membership, or opening checkout.
 disabled credits do not leave the membership requirement as a small picker notice.
-`SharingAuthService` revalidates signed-in sessions every 30 seconds so browser
-unlinking cannot leave a lifetime cached membership; paid access also requires
-the response to report Patreon connected.
+`SharingAuthService` revalidates on initial account use, explicit refresh and
+backend account/entitlement events; browser link/unlink completion invalidates
+the account through its socket. Paid access also requires the response to report
+Patreon connected.
 Transient background refresh failures preserve the verified Minecraft session and
-existing folder lifecycle, drop cached paid access, and retry with bounded backoff;
+existing folder lifecycle and drop cached paid access until another refresh demand;
 an unchanged successful refresh does not request a screen rebuild.
 Saved retry caps remain intact and membership-related rejections request a refresh.
 The send picker labels discovered recipients as Patreon or free, and undiscovered
@@ -415,9 +458,9 @@ fades in, pulses, and fades out over four seconds. Hidden rows retain pending
 feedback for up to five minutes until first shown; duplicate deliveries and
 ordinary refreshes do not restart it. Selection and saved appearance stay separate.
 
-`SharingOfferService` reads authenticated `/sharing/offers` on demand while the
-membership or send popup is open, with bounded refresh/retry. Offer reads
-respect server backpressure with a minimum 30-second refresh interval;
+`SharingOfferService` reads authenticated `/sharing/offers` on initial popup use,
+explicit refresh and backend policy/account invalidation. Offer reads respect
+server backpressure without scheduling a successful read again;
 powering failures never automatically replay consent or trigger a recovery read.
 An enabled, unexpired dated
 party promotion adds explicit free-power consent to that popup. The create path
@@ -426,7 +469,7 @@ the click; an existing party requires accepted backend membership. The server
 owns the grant independently of the clicking member. Genuine Patreon sponsorship
 still activates automatically. Independent `patreon_trial_available` changes the
 subscription action to "Try free trial" and opens the existing Patreon membership
-link; it never grants entitlement. Launch-only `/dev trial on|off|reset` and the
+link; it never grants entitlement. The launch-only Dev page's trial availability and
 dated free-party preview affect presentation only. Both production flags default
 off. Active party promotion requires a Toronto start-of-day expiry date.
 
@@ -496,9 +539,9 @@ gets an immediate local Party Folder shell, including first startup and parties 
 does not run wWaypoints. Free-only shells do not periodically poll or allocate backend Party
 state. `PartyLocalPresence` separately reads authenticated network presence for native names plus
 accepted account names in both local and cloud parties, independent of paid access. It refreshes on roster/context
-changes and coalesced live hints, with a 30-second fallback or earlier before an observation expires;
-observations expire after the backend's
-45-second presence lifetime and cannot cross account/network/roster resets. Both party UI surfaces
+changes and coalesced live presence hints, with bounded failed reads and no timer.
+Positive presence remains until authoritative absence is pushed; the backend owns
+lease expiry. Observations cannot cross account/network/roster resets. Both party UI surfaces
 read this metadata through the local `Info` snapshot without granting cloud editing or changing membership.
 `LocalPlayerIdentity` shares own-UUID nickname detection between Hoplite and presence publication.
 Own nicknames become the authenticated account name at folder ownership boundaries. Party rows show
@@ -521,13 +564,16 @@ After a verified folder invitation is accepted, a free member gets at most three
 recovery lookups to materialize the sponsored folder. Any paid participant can establish the backend party while the UI still follows Hoplite's
 logical leader. The backend reports host and member entitlements: a paid host or any accepted
 paid member sponsors editing, while payload reads/writes still require the requester to be active
-on the party network. Confirmed coordinators retry folder
-creation with a bounded backoff until delayed account authentication and backend
-membership reconciliation finish; the first roster observation is not a deadline.
+on the party network. `HopliteBackendActions` limits each automatic backend action
+to three attempts per meaningful roster/account/availability context; successful
+actions remain settled until a relevant backend or native roster event changes them.
 Restored-party adoption compares usernames without case sensitivity; replacing a stale saved
-party link additionally requires a fresh authoritative Hoplite roster. Failed member invitations
-retry with 10–60 second backoff instead of permanently suppressing the member after three failures.
-Successful invitations become eligible for renewal after their one-minute backend lifetime.
+party link additionally requires a fresh authoritative Hoplite roster. Failed member
+invitations use bounded backoff, then wait for a relevant event. Invitation expiry
+and acceptance arrive through backend hints rather than a client renewal timer.
+`HopliteOutgoingInvitations` waits for a membership read started after an outgoing
+invitation disappears before permitting reinvitation; accepted members stay protected.
+Action tickets reject callbacks from an older roster/account operation.
 Cloud creation requires a known leader and confirmed local roster membership, so an empty
 Hoplite roster cannot create a replacement party after leaving. Confirmed chat departures,
 including the first line of Hoplite's split timeout-kick notice, remove that exact member
@@ -622,10 +668,7 @@ durable live-folder and Hoplite sponsorship offers using `MembershipOffer` copy.
 Free-user shared-folder creation opens the live-folder offer before creating a draft.
 That offer reuses the general four-benefit grid, states the $3/month requirement,
 and keeps the existing Patreon checkout and account-linking actions.
-The launch-gated `/dev celebration [swirl|aurora|constellation]` sandbox uses
-`MembershipCelebrationScreen`, a focus-aware playback clock, and a separate
-decorative renderer. It waits for Continue and supports switching/replaying demos
-without authentication or entitlement changes. The shared membership offer's
+The shared membership offer's
 Continue handler uses `MembershipCelebrationTrigger` to consume a newly paid or
 relinked account celebration once, then starts `MembershipCelebrationOverlay` on
 the resolved destination without replacing it or intercepting input. Root settings,
@@ -634,18 +677,26 @@ The effect builds for 2.4 seconds and resolves by 3.6 seconds; the confirmation
 docks at the top, holds until 6.7 seconds, and exits by 7.4 seconds. Focus loss
 pauses its clock; changing screens dismisses it.
 `MembershipCelebrationCopy` selects either thank-you headline with equal probability
-once per playback and supplies the shared live/demo membership confirmation copy.
+once per playback and supplies the membership confirmation copy.
 Settings, send, live-folder, and party offers all use this same handler;
 background auth callbacks never start playback and sponsored free members do not trigger it.
-`arc`, `current`, and `comets` use independent motion choreography in
-`MembershipPathCelebrationRenderer`. W-shaped trajectories frame the player head;
-these demos neither overlay typography nor reuse the original three effect sequences.
-All six now share the normalized two-valley W trajectory: Swirl winds helices
+Arc, Current, and Comets use independent motion choreography in
+`MembershipPathCelebrationRenderer`. All six production effects frame the player head
+and share the normalized two-valley W trajectory: Swirl winds helices
 around it, Aurora uses it for curtain edges, and Constellation connects stars along it.
 Settings expose one Patreon membership row: Explore benefits opens the general page;
-Unlink replaces it once Patreon is connected, independently of paid entitlement.
+eligible memberships show Waypoint sharing active and Unlink. Linked memberships without
+sharing access show Upgrade plan, with Unlink in a separate connection row. Early Access
+alone is ineligible; wWaypoint Sharing and Early Access + wWaypoint Sharing grant access
+according to the backend's tier-ID allowlist. Browser linking/unlinking exposes Open browser
+and a local countdown, waits for backend push for up to two minutes, preserves the Minecraft session and
+invalidates late callbacks. Explicit refresh remains available through the membership offer.
 `GeneralMembershipBenefits` and its renderer own the general page's measured two-column
 benefit cards, price card and gray tier caveat immediately above the live-sharing CTA.
+`EarlyAccessPerk` marks early-access perks with an asterisk across membership offers.
+Its shared tooltip clarifies that early access is excluded from the $3 sharing tier;
+hover uses logical modal coordinates, and vanilla tooltip queuing uses actual screen
+mouse coordinates through the modal's unscaled overlay hook.
 `MembershipOfferRenderer`
 owns the heading and access rule. The sending offer uses `SendMembershipBenefits`
 and its renderer for a $3/month price card, four measured title/description rows,
@@ -664,18 +715,21 @@ in a measured status slot for sending or a reserved slot for live folders. Party
 and measure actual account notices only when present; their tier caveat is italicized.
 Membership selection opens
 Patreon; connecting uses the existing secure account-link flow. Explicit access refresh
-reuses the verified Minecraft session, and the offer polls for at most two minutes
-after opening membership in the browser. Returning never submits a send automatically.
+reuses the verified Minecraft session; browser membership changes arrive on the account
+stream. Offers are loaded once on demand and invalidated by account/policy signals,
+with explicit refresh available and no timed retries. Returning never submits a send automatically.
 `WaypointSendBatch` retains undelivered recipients and presents typed backend
 rejections; credit quotes/consent now precede new one-time sends. Free-to-paid sends
 remain available. `PartyMembershipPrompt` shares the unpowered-party banner between the
 folder editors and party manager, excluding already-sponsored and other-network parties.
+The Party membership offer reads `Info.powered()` (`canEdit`) independently of
+the requesting account's presence status, avoiding a funding prompt for a funded party.
 These offers add no persisted state or new entitlement rules.
 
 `SharePlayerFace` retains skins already observed online so roster faces remain stable
 when a member disconnects from the Minecraft server. Optional skin-provider failures
-retain cached/default drawing, and `RemoteSkinRequests` retries failed or empty loads
-after one minute. LAN default skins are checked against the listed offline UUID as
+retain cached/default drawing, and `RemoteSkinRequests` attempts each UUID once per
+client session rather than retrying from rendering. LAN default skins are checked against the listed offline UUID as
 well as the verified account UUID; offline UUIDs never replace an online skin identity.
 Shared-folder list rows show
 the current user's access in the row's right-side marker slot: the supplied crown texture for
@@ -716,7 +770,7 @@ may move a group into the local player's personal folder only when that group is
 already inside the Party tree; creating inside an unrelated local group never moves
 the existing group or its members.
 `PartyNotificationService` refreshes account-scoped explicit host-disband events on
-general live hints (or polls every 10 seconds when disconnected), shows a member
+general live hints and initial account recovery, shows a member
 toast, and acknowledges delivery.
 It suppresses repeat toasts while retrying acknowledgments; missing party state,
 removal, and expiry alone never produce a host-disband notification. Backend events
@@ -898,9 +952,13 @@ Target overrides in `stonecutter.properties.toml` control both metadata and
 filenames. The two GitHub releases share one source commit; their artifact sets
 are disjoint. Release notes live in `docs/releases/0.8.1.md` and `0.8.1-beta.md`.
 
+The historical `0.8.0` release separately promotes NeoForge 1.21.11 to stable. Its rebuild uses the unchanged `0.8.0` source tag with one target version-property override; provenance, hashes, publication links, and verification are recorded in `docs/releases/0.8.0-upload-metadata.md`. This does not change the current 0.8.1 target defaults.
+
 Fabric and Quilt share one intermediary-mapped distribution artifact per tested compatibility cohort. The artifact contains both `fabric.mod.json` and native `quilt.mod.json`. `gradle/shared-loader-metadata.gradle.kts` generates Quilt metadata from the expanded Fabric descriptor, preserving the Fabric `main`/`client` initializer interfaces that Quilt Loader also invokes. Never substitute QSL `init`/`client_init` keys for those classes. The generator adapts dependency ranges, custom ModMenu fields, license representation, and legacy access wideners; `jar` and `remapJar` validate descriptor parity and referenced resources, including when tests are skipped. `SharedLoaderMetadataTest` also parses the descriptor using the pinned native Quilt loader on Quilt targets. CI covers both 26.3 Quilt and 1.20.5 Quilt (a multi-version range plus access widener). NeoForge and Forge remain separate artifacts because their Minecraft classes and native loader entrypoints are remapped differently.
 
 Modrinth version uploads must explicitly select both `fabric` and `quilt` for every shared jar; both descriptors are packaged, but verify the website loader selection explicitly. The release-specific `docs/releases/*-upload-metadata.md` guides list exact Minecraft versions, loaders, dependencies, release channels, and verified file hashes. Website loader labels are upload settings, separate from the runtime descriptor.
+
+The release process owns Modrinth upload preparation and publication for verified release artifacts. It collects one explicit release/beta/alpha channel and one verbatim owner changelog for the entire batch. Uploads run sequentially by loader group (Fabric/Quilt, NeoForge, Forge), oldest to newest Minecraft version within each group. Preparation performs no remote writes; publication requires authorization for the concrete Modrinth batch, checks for existing/conflicting uploads, and verifies each remote version before continuing. This skill does not implicitly build, change versions, or publish GitHub releases.
 
 Quilt development runs keep dependency jars intact with `splitModDependencies=false`, while main/client source sets remain separate. Quilt cannot discover metadata inside Loom's grouped split dependency jars. `build.fabric.gradle.kts` mirrors the generated Fabric development launch properties to Quilt's `loader.*` keys so it discovers the named development outputs and matching game jars.
 
@@ -929,13 +987,20 @@ The push/PR workflow builds `1.20.5-quilt`, `1.21.11-fabric`, `26.2-forge`, `26.
 26.3 mouse events through `SdlInputCompat` so its clicks exercise actual SDL
 button values rather than the legacy screen indices.
 
-Local launch property `wwaypoints.devCommands` opts into the client-only `/dev` tree
-through `ClientCommandRegistrar` and `dev/DeveloperCommandRegistrar`. Its process-local
-`DeveloperPreviewState` controls only the optional dated gray party-offer preview
-button (`/dev free until YYYY-MM-DD`, `/dev free off`); no entitlement or sharing
-service consumes this state. Normal launches default off. See `dev/README.md`.
-The celebration demo queues its screen after chat closes using `tell` before
-Minecraft 1.21.2 and `schedule` on later targets; executing inline would close the demo.
+Local launch property `wwaypoints.devCommands` opts into the sole client-only `/dev`
+command through `ClientCommandRegistrar` and `dev/DeveloperCommandRegistrar`.
+It opens the existing `SettingsScreen` on a hidden Dev page, exposed as a sixth sidebar
+row only in that command-created instance. Ordinary settings and settings search never
+expose Dev. `SettingsDevPage` owns its controls and instance authorization; settings
+reopens retain that instance state, and its reset clears previews and diagnostic overrides without resetting
+player configuration. Its process-local `DeveloperPreviewState` controls the optional dated
+party-offer button, trial-button copy, membership presentation in settings/offers,
+and normal or exhausted-credits sending popup previews.
+Tier previews use `membershipPreview(real)` only in presentation; authentication and
+sharing services retain the authoritative snapshot. Preview offer actions perform no
+billing, linking, unlinking, or party activation. Normal launches default off. See `dev/README.md`.
+The command queues settings after chat closes using `tell` before Minecraft 1.21.2
+and `schedule` on later targets; executing inline would close the opened settings.
 
 ```powershell
 .\gradlew.bat test
@@ -1041,7 +1106,10 @@ Join and invite system messages establish a newly formed local party immediately
 leader creates and links its Party Folder without opening `/party`. Recent invite targets
 remain provisional roster entries until confirmed or expired. Managed Party Folders also
 reconcile against suppressed, paged `/pl` chat rosters:
-missing wWaypoints members receive a folder-only invitation, stale folder members are
+missing wWaypoints members receive a folder-only invitation. A rejection because
+the player belongs to another Party Folder posts a warning and blocks that member's
+retries for ten minutes or until a native join/departure resets the block; other
+members remain eligible. Stale folder members are
 removed, and accepted Hoplite invitations authorize the matching hidden folder invite
 before a later list response establishes leadership. A recent Hoplite invitation keeps a
 newly forming Party Folder alive while `/pl` reports no active party. Disbanding
@@ -1069,15 +1137,15 @@ Hoplite-only members. Hoplite's privacy-forced Offline marker cannot establish a
 start a removal countdown. An explicit server disconnect notice
 starts the five-minute removal countdown immediately; Hoplite's friend-online notification
 clears it when no separate network-reconnect message is emitted. A newer authenticated
-heartbeat also clears that shared presence state when Hoplite omits reconnect notifications,
+presence update also clears that shared presence state when Hoplite omits reconnect notifications,
 updating both the party screen and folder people preview without changing native membership.
 Party HTTP responses carry optional `X-WWaypoints-Presence-Age` metadata on both 200 and 304:
 the transport converts server heartbeat ages to conservative local times using request start,
 never reuses cached presence metadata, and preserves the folder's ETag/body cache. This avoids
 comparing client/server clocks or letting pre-disconnect presence clear a fresh disconnect.
 Filtered network-player responses carry the same metadata for local-only parties. While a confirmed
-disconnect is unresolved, cloud Party refreshes use the 30-second fallback even with a live socket,
-rather than waiting for the usual five-minute safety refresh after a missed notification.
+disconnect is unresolved, native and backend presence changes request an authoritative
+Party refresh; there is no timed fallback or five-minute safety refresh.
 Hoplite can omit every
 status marker from an online member's own row, so a bare username inside a confirmed party-list
 response is also a member entry. Party-list checks are one-shot and event-driven:

@@ -26,6 +26,9 @@ final class SettingsInitCoordinator {
 	}
 
 	static void resetInitState(SettingsScreen screen) {
+		if (screen.page == SettingsScreen.Page.DEV && !SettingsDevPage.visible(screen)) {
+			screen.page = SettingsScreen.Page.GENERAL;
+		}
 		if (screen.lastPage == SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST && screen.lastPage != screen.page && screen.forceComposerStylist) {
 			SettingsStylistPreviewColorController.maybeSavePreviewColor(screen, true);
 		}
@@ -197,7 +200,8 @@ final class SettingsInitCoordinator {
 			screen.sidebarWidth,
 			headerHeight,
 			headerGap,
-			SettingsContentLayout.uiScale(screen.width)
+			SettingsContentLayout.uiScale(screen.width),
+			SettingsDevPage.visible(screen)
 		);
 	}
 

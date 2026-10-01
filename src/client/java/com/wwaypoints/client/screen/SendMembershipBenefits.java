@@ -14,7 +14,7 @@ final class SendMembershipBenefits {
 		new Benefit("One-time sends", "Send/receive waypoints to anyone in your world", "sharing_sent"),
 		new Benefit("Shared folders", "Share a whole folder that updates as you add to it", "folder_open"),
 		new Benefit("Party folders", "Hoplite-managed folders that sync automatically with your party", "folder_closed"),
-		new Benefit("Early access", "Get new mods and releases first", "nav_integrations"));
+		new Benefit(EarlyAccessPerk.TITLE, "Get new mods and releases first", "nav_integrations"));
 
 	private SendMembershipBenefits() { }
 

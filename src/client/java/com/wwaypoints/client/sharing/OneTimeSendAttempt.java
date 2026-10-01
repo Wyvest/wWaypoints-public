@@ -40,6 +40,7 @@ final class OneTimeSendAttempt {
 	boolean exhausted() { return attempts >= MAX_ATTEMPTS; }
 
 	void recordAttempt() { attempts++; }
+	void recordAttempt(Runnable admission) { admission.run(); recordAttempt(); }
 
 	/** Nothing reached the backend and nothing was journalled, so the attempt must not be counted. */
 	void discardAttempt() { if (attempts > 0) attempts--; }

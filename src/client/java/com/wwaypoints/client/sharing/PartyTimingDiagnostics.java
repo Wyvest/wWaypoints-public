@@ -3,24 +3,30 @@ package com.wwaypoints.client.sharing;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.wwaypoints.client.compat.ClientMessageCompat;
+import com.wwaypoints.client.dev.DeveloperDiagnostics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /** Optional development instrumentation; timestamps travel on the existing party upload. */
 final class PartyTimingDiagnostics {
 	static final String FIELD = "_party_timing";
-	private final boolean enabled;
+	private final BooleanSupplier enabled;
 	private final String origin = UUID.randomUUID().toString();
 	private String lastReceived = "";
 
 	PartyTimingDiagnostics() {
-		this(Boolean.getBoolean("wwaypoints.partyTiming"));
+		this(DeveloperDiagnostics::showPartyTiming);
 	}
 
 	PartyTimingDiagnostics(boolean enabled) {
+		this(() -> enabled);
+	}
+
+	PartyTimingDiagnostics(BooleanSupplier enabled) {
 		this.enabled = enabled;
 	}
 
@@ -29,7 +35,7 @@ final class PartyTimingDiagnostics {
 	}
 
 	Upload begin(JsonObject folder, long queuedMs) {
-		if (!enabled) return new Upload(folder, null, 0L);
+		if (!enabled.getAsBoolean()) return new Upload(folder, null, 0L);
 		Stamp stamp = new Stamp(origin, UUID.randomUUID().toString(), System.currentTimeMillis(), queuedMs);
 		JsonObject wire = folder.deepCopy();
 		JsonObject metadata = new JsonObject();
@@ -42,7 +48,7 @@ final class PartyTimingDiagnostics {
 	}
 
 	void acknowledged(Minecraft client, Upload upload, long elapsedMs, long revision) {
-		if (upload.stamp() == null) return;
+		if (!enabled.getAsBoolean() || upload.stamp() == null) return;
 		chat(client, "r" + revision + " queued: " + upload.stamp().queuedMs() + " ms; server acknowledged: "
 			+ elapsedMs + " ms (round trip)");
 	}
@@ -53,7 +59,7 @@ final class PartyTimingDiagnostics {
 	}
 
 	String received(Stamp stamp, long revision, long nowMs) {
-		if (!enabled || stamp == null || origin.equals(stamp.origin()) || lastReceived.equals(stamp.id())) return null;
+		if (!enabled.getAsBoolean() || stamp == null || origin.equals(stamp.origin()) || lastReceived.equals(stamp.id())) return null;
 		lastReceived = stamp.id();
 		long elapsed = nowMs - stamp.sentAtMs();
 		// Old snapshots (e.g. joining later) are not delivery measurements.

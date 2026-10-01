@@ -15,7 +15,7 @@ record MembershipOfferLayout(int title, int rule, int extra, int perks, int tier
 	static final int PARTY_VISUAL_WIDTH = 98;
 	static final int PARTY_VISUAL_HEIGHT = 36;
 	static final String BILLING = "Tiers, benefits & recurring billing on Patreon.";
-	static final String EXTRA = "Plus early-access mods & releases.";
+	static final String EXTRA = "Plus early-access mods & releases*";
 
 	static int titleWidth(MembershipOffer offer) {
 		return WIDTH - PADDING * 2;

@@ -13,7 +13,8 @@ final class PartyMembershipBenefitsRenderer {
 	private PartyMembershipBenefitsRenderer() { }
 	private static Identifier icon(String name) { return CompatId.of("wwaypoints", "textures/gui/icons/" + name + ".png"); }
 
-	static void render(GuiGraphics graphics, Font font, MembershipOfferLayout layout, int x, int panelY, int width) {
+	static void render(GuiGraphics graphics, Font font, MembershipOfferLayout layout, int x, int panelY, int width,
+		EarlyAccessPerk earlyAccess) {
 		int y = panelY + layout.extra();
 		int height = layout.perks() - layout.extra() - MembershipOfferLayout.GAP;
 		graphics.fill(x, y, x + width, y + height, 0xFF191C22);
@@ -36,9 +37,9 @@ final class PartyMembershipBenefitsRenderer {
 			int rowHeight = MembershipOfferLayout.perkHeight(perk, font.lineHeight,
 				(text, available) -> font.split(Component.literal(text), available).size());
 			GuiCompat.blit(graphics, ICONS[i], x, nextY, 0, 0, 16, 16, 16, 16, MembershipOffer.PARTY.accent());
-			MembershipOfferRenderer.wrapped(graphics, font, perk, x + PartyMembershipBenefits.ICON_SPACE,
+			earlyAccess.render(graphics, font, perk, x + PartyMembershipBenefits.ICON_SPACE,
 				nextY + Math.max(0, (16 - font.lineHeight) / 2), width - PartyMembershipBenefits.ICON_SPACE,
-				UiTheme.TEXT, Integer.MAX_VALUE);
+				UiTheme.TEXT);
 			nextY += rowHeight;
 		}
 		MembershipOfferRenderer.wrapped(graphics, font, Component.literal(PartyMembershipBenefits.TIER_NOTE)

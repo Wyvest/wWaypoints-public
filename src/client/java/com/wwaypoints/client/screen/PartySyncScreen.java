@@ -373,6 +373,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 	}
 
 	private void loadPlayers() {
+		recipientRefresh.started();
 		discovering = true;
 		playerLoadFailed = false;
 		refresh();
@@ -394,6 +395,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 
 	private void retryLoadPlayers() {
 		if (discovering || loading) return;
+		recipientRefresh.started();
 		discovering = true;
 		playerLoadFailed = false;
 		refresh();

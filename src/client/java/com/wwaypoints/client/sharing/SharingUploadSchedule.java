@@ -4,14 +4,16 @@ package com.wwaypoints.client.sharing;
 final class SharingUploadSchedule {
 	private static final long DEBOUNCE_MS = 350L;
 	private boolean dirty;
+	private int rejectedAttempts;
 	private long due;
 
 	void changed(long now) {
 		if (!dirty) due = now + DEBOUNCE_MS;
 		dirty = true;
+		rejectedAttempts = 0;
 	}
 
-	boolean ready(long now) { return dirty && now >= due; }
+	boolean ready(long now) { return dirty && rejectedAttempts < 3 && now >= due; }
 	boolean pending() { return dirty; }
 	boolean canUpload(long now, boolean writing, boolean recoveryRequired) {
 		return ready(now) && !writing && !recoveryRequired;
@@ -23,11 +25,14 @@ final class SharingUploadSchedule {
 	boolean refreshOverdue(long now, long requestedAt) { return now - requestedAt >= 2_000L; }
 	long queuedMs(long now) { return dirty ? Math.max(0L, now - (due - DEBOUNCE_MS)) : 0L; }
 	void consumed() { dirty = false; }
+	/** Capacity deferral is not a rejected dispatch or a new edit. */
+	void queued(long now) { if (!dirty) due = now; dirty = true; }
 
 	/** Throttling rejects the write before commit, so keep edits without requesting a conflict read. */
 	boolean failed(Throwable error, long now) {
 		if (!SharingRetryBackoff.rejectedBeforeCommit(error)) return error != null;
-		changed(now);
+		dirty = true;
+		rejectedAttempts++;
 		due = Math.max(due, now + SharingRetryBackoff.retryAfterMillis(error));
 		return false;
 	}

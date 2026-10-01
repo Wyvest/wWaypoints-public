@@ -33,6 +33,10 @@ class ClientActivityRequestTest {
 		assertEquals("0.8.0-alpha", request.headers().firstValue("X-WWaypoints-Version").orElseThrow());
 		assertEquals("application/json", request.headers().firstValue("Content-Type").orElseThrow());
 	}
+	@Test void developmentLaunchMarksExistingActivityRequestWithoutAddingARequest() {
+		var request = SharingHttpTransport.activityRequest("fixture-token", "0.8.1", "1.21.11", "fabric", true);
+		assertEquals("{\"minecraft_version\":\"1.21.11\",\"loader\":\"fabric\",\"development\":true}", body(request));
+	}
 	@Test void releaseIsPackagedMetadataAndNotAnInventedFallback() {
 		assertFalse(ClientReleaseVersion.current().isEmpty(), "processResources must generate the release version");
 		assertEquals(ClientReleaseVersion.current(), ClientReleaseVersion.validated(ClientReleaseVersion.current()));

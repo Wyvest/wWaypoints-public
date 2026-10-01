@@ -90,12 +90,6 @@ class PartyLocalPresenceTest {
 		for (var player : players) times.put(player.username(), 1_000L);
 		return new SharingApiClient.PlayerPresence(List.of(players), times);
 	}
-	@Test void refreshesBeforeOldEvidenceExpiresWithoutSpinningOnStaleEvidence() {
-		assertEquals(45_000L, PartyLocalPresence.refreshAt(response("Host", false, 1_000L), 31_000L));
-		assertEquals(76_000L, PartyLocalPresence.refreshAt(response("Host", false, 31_000L), 74_000L));
-		assertEquals(32_000L, PartyLocalPresence.refreshAt(response("Host", false, 1_000L), 2_000L));
-		assertEquals(32_000L, PartyLocalPresence.refreshAt(new SharingApiClient.PlayerPresence(List.of(), Map.of()), 2_000L));
-	}
 	@Test void freeMemberSeesAuthenticatedLeaderWithoutCloudPartyOrEditPermission() {
 		var presence = new PartyLocalPresence();
 		long generation = presence.select("network/party");
@@ -125,17 +119,31 @@ class PartyLocalPresenceTest {
 		assertFalse(result.canEdit());
 	}
 
-	@Test void staleAndAbsentEvidenceDoesNotLeaveMemberConnectedForever() {
+	@Test void positivePresenceRemainsUntilTheBackendReportsAbsence() {
 		var presence = new PartyLocalPresence();
 		long generation = presence.select("network/party");
 		var shell = PartySyncService.Info.localShell("Host", false, List.of("Host", "Guest"), "folder", "Guest", false);
 		presence.accept(generation, response("Host", false, 1_000L));
 		assertTrue(presence.apply(shell, 45_999L).ownerConnected());
-		assertFalse(presence.apply(shell, 46_000L).ownerConnected());
+		assertTrue(presence.apply(shell, 46_000L).ownerConnected());
+		assertTrue(presence.apply(shell, 86_400_000L).ownerConnected(), "idle time is not evidence of a disconnect");
 		presence.accept(generation, new SharingApiClient.PlayerPresence(List.of(), Map.of()));
 		assertFalse(presence.apply(shell, 47_000L).ownerConnected());
 		presence.accept(generation, response("Host", false, 0L));
 		assertFalse(presence.apply(shell, 47_000L).ownerConnected());
+	}
+
+	@Test void backendPresenceChangesReplaceConnectionAndEntitlementForTheSameRoster() {
+		var presence = new PartyLocalPresence();
+		long generation = presence.select("network/party");
+		var shell = PartySyncService.Info.localShell("Host", true, List.of("Host", "Guest"), "folder", "Host", false);
+		presence.accept(generation, response("Guest", false, 1_000L));
+		assertEquals(Boolean.TRUE, presence.apply(shell, 86_400_000L).memberConnectedStatus("Guest"));
+		assertEquals(Boolean.FALSE, presence.apply(shell, 86_400_000L).memberPaidStatus("Guest"));
+		presence.accept(generation, response("Guest", true, 2_000L));
+		assertEquals(Boolean.TRUE, presence.apply(shell, 86_400_000L).memberPaidStatus("Guest"));
+		presence.accept(generation, new SharingApiClient.PlayerPresence(List.of(), Map.of()));
+		assertNull(presence.apply(shell, 86_400_000L).memberConnectedStatus("Guest"));
 	}
 
 	@Test void lateResponseCannotCrossAccountNetworkOrRosterReset() {

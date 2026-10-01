@@ -41,6 +41,9 @@ final class SettingsPageRouter {
 		}
 		screen.currentSectionHeader = screen.page != null ? screen.page.label : null;
 		switch (screen.page) {
+			case DEV:
+				SettingsDevPage.build(screen, startY, btnH, rowGap);
+				break;
 			case GENERAL:
 				SettingsGeneralPage.build(screen, startY, btnH, rowGap);
 				break;

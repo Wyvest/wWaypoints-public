@@ -82,6 +82,8 @@ final class SettingsTopControlsFactory {
 			? "Use the local reset buttons in Waypoint Presets."
 			: page == SettingsScreen.Page.SHARING
 			? "Patreon account state is managed by the backend."
+			: page == SettingsScreen.Page.DEV
+			? "Reset session previews to the real account and backend policy"
 			: "Reset current page settings to defaults";
 		return new TopButtons(closeBtn, expandBtn, resetPageBtn, "Close settings", expandTip, resetTip);
 	}

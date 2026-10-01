@@ -2,10 +2,29 @@ package com.wwaypoints.client.sharing;
 
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PartyTimingDiagnosticsTest {
+	@Test
+	void liveToggleControlsExistingDiagnosticsAndSuppressesPendingAcknowledgements() {
+		var enabled = new AtomicBoolean(false);
+		var diagnostics = new PartyTimingDiagnostics(enabled::get);
+		JsonObject folder = new JsonObject();
+		assertSame(folder, diagnostics.begin(folder).folder());
+		enabled.set(true);
+		var upload = diagnostics.begin(folder);
+		assertNotNull(upload.stamp());
+		enabled.set(false);
+		assertSame(folder, diagnostics.begin(folder).folder());
+		assertDoesNotThrow(() -> diagnostics.acknowledged(null, upload, 100, 1));
+		var stamp = new PartyTimingDiagnostics(true).begin(folder).stamp();
+		assertNull(diagnostics.received(stamp, 2, stamp.sentAtMs() + 50));
+		enabled.set(true);
+		assertNotNull(diagnostics.received(stamp, 2, stamp.sentAtMs() + 50));
+	}
+
 	@Test
 	void disabledInstrumentationLeavesPayloadUntouched() {
 		JsonObject folder = new JsonObject();

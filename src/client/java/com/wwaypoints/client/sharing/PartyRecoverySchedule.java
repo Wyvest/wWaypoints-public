@@ -7,7 +7,6 @@ final class PartyRecoverySchedule {
 
 	void request() { remaining = 3; generation++; }
 	long started() { remaining = Math.max(0, remaining - 1); return generation; }
-	void throttled(long request) { if (request == generation) remaining = Math.min(3, remaining + 1); }
 
 	boolean completed(long request, boolean failed) {
 		if (request != generation) return remaining > 0;

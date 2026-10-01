@@ -4,7 +4,7 @@ import com.wwaypoints.client.sharing.WaypointSharingService;
 import net.minecraft.client.gui.screens.Screen;
 import java.util.List;
 
-/** Quiet refresh cadence shared by the world and party recipient pickers. */
+/** Quiet backend-change refresh shared by the world and party recipient pickers. */
 final class ShareRecipientRefresh {
 	private final Schedule schedule = new Schedule();
 	private List<WaypointSharingService.Player> players;
@@ -12,15 +12,17 @@ final class ShareRecipientRefresh {
 	private boolean background;
 	boolean background() { return background; }
 
+	void started() { schedule.started(WaypointSharingService.get().discoveryRevision()); }
+
 	void tick(Screen screen, boolean visible, boolean busy, Runnable load) {
-		if (schedule.ready(now(), visible && ScreenPopupHost.isActive(screen), busy)) {
+		if (schedule.ready(WaypointSharingService.get().discoveryRevision(), visible && ScreenPopupHost.isActive(screen), busy)) {
 			background = true;
+			started();
 			load.run();
 		}
 	}
 
 	boolean finished(WaypointSharingService.Result<List<WaypointSharingService.Player>> result) {
-		schedule.finished(now(), result.successful());
 		List<WaypointSharingService.Player> next = result.successful() ? List.copyOf(result.value()) : players;
 		boolean changed = successful == null || successful != result.successful() || !java.util.Objects.equals(players, next);
 		players = next;
@@ -29,15 +31,13 @@ final class ShareRecipientRefresh {
 		background = false;
 		return rebuild;
 	}
-
-	private static long now() { return System.nanoTime() / 1_000_000L; }
-
 	static final class Schedule {
-		private long next = Long.MAX_VALUE;
-		// Leave the shared discovery cache's three-second freshness window intact.
-		void finished(long now, boolean successful) { next = now + (successful ? 4_000 : 5_000); }
-		boolean ready(long now, boolean visible, boolean busy) {
-			return visible && !busy && now >= next;
+		private boolean loaded;
+		private long revision;
+		// Capture at request start so a change during the read is still observed.
+		void started(long revision) { this.revision = revision; loaded = true; }
+		boolean ready(long revision, boolean visible, boolean busy) {
+			return loaded && visible && !busy && this.revision != revision;
 		}
 	}
 }

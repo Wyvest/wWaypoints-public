@@ -17,6 +17,10 @@ final class SettingsNavigationModel {
 	}
 
 	static List<SettingsSidebarEntry> sidebarEntries() {
+		return sidebarEntries(false);
+	}
+
+	static List<SettingsSidebarEntry> sidebarEntries(boolean developerMenu) {
 		List<SettingsSidebarEntry> entries = new ArrayList<>(List.of(
 			new SettingsSidebarEntry(SettingsScreen.Page.GENERAL, 0),
 			new SettingsSidebarEntry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, 0),
@@ -27,6 +31,9 @@ final class SettingsNavigationModel {
 			entries.add(new SettingsSidebarEntry(extension, 0));
 		}
 		entries.add(new SettingsSidebarEntry(SettingsScreen.Page.IMPORT, 0));
+		if (developerMenu && com.wwaypoints.client.dev.DeveloperPreviewState.enabled()) {
+			entries.add(new SettingsSidebarEntry(SettingsScreen.Page.DEV, 0));
+		}
 		return entries;
 	}
 
@@ -37,7 +44,8 @@ final class SettingsNavigationModel {
 		int sidebarWidth,
 		int headerHeight,
 		int headerGap,
-		float uiScale
+		float uiScale,
+		boolean developerMenu
 	) {
 		int sidebarTop = panelTop + 2;
 		int sidebarRowH = 18;
@@ -46,7 +54,7 @@ final class SettingsNavigationModel {
 		int y = sidebarY;
 		int indentStep = Math.max(10, Math.round(12.0F * uiScale));
 
-		for (SettingsSidebarEntry entry : sidebarEntries()) {
+		for (SettingsSidebarEntry entry : sidebarEntries(developerMenu)) {
 			SettingsScreen.Page captured = entry.page;
 			int indent = entry.indentLevel * indentStep;
 			int x = sidebarLeft + indent;
@@ -191,7 +199,7 @@ final class SettingsNavigationModel {
 		}
 		return switch (page) {
 			case GENERAL -> NAV_GENERAL_ICON;
-			case KEYBINDS -> NAV_CONTROLS_ICON;
+			case KEYBINDS, DEV -> NAV_CONTROLS_ICON;
 			case SHARING -> NAV_SHARING_ICON;
 			case WAYPOINTS_LABEL_STYLIST -> NAV_WAYPOINTS_ICON;
 			case WAYPOINTS -> NAV_WAYPOINTS_ICON;

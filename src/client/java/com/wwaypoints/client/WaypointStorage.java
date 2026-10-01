@@ -740,10 +740,20 @@ public class WaypointStorage {
 		Set<String> foldedFolderIds,
 		List<WaypointMenuNavigation.Entry> waypointMenuNavStack
 	) {
+		saveByDimensionIdAsync(worldId, dimensionId, waypoints, clumpsById, groupsById, foldersById,
+			foldedGroupIds, foldedFolderIds, waypointMenuNavStack, null);
+	}
+
+	/** The observer sees the same immutable snapshot queued for persistence on the caller's thread. */
+	public static void saveByDimensionIdAsync(String worldId, String dimensionId, List<Waypoint> waypoints,
+		Map<String, ClumpData> clumpsById, Map<String, GroupData> groupsById, Map<String, FolderData> foldersById,
+		Set<String> foldedGroupIds, Set<String> foldedFolderIds, List<WaypointMenuNavigation.Entry> waypointMenuNavStack,
+		java.util.function.Consumer<JsonObject> observer) {
 		Path path = getPathForDimensionId(worldId, dimensionId);
 		JsonObject root = WaypointStorageSerializer.buildRoot(waypoints, clumpsById, groupsById, foldersById,
 			foldedGroupIds, foldedFolderIds, waypointMenuNavStack);
 		WaypointSaveQueue.enqueue(new PreparedSave(path, root));
+		if (observer != null) observer.accept(root);
 	}
 
 	public static void flushPendingSaves() {

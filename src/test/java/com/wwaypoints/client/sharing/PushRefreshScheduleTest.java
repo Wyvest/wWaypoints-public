@@ -1,0 +1,50 @@
+package com.wwaypoints.client.sharing;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PushRefreshScheduleTest {
+	@Test void successfulReadLeavesNoDeadlineEvenAfterDaysIdle() {
+		var schedule = new PushRefreshSchedule();
+		assertNull(schedule.begin(0));
+		schedule.request(3);
+		var read = schedule.begin(0);
+		assertEquals(3, read.scope());
+		schedule.complete(read, false, 1, 0);
+		for (long now : new long[]{3_000, 20_000, 30_000, 300_000, 86_400_000}) assertNull(schedule.begin(now));
+	}
+
+	@Test void pushDuringReadSurvivesCompletionAndCoalescesScopes() {
+		var schedule = new PushRefreshSchedule();
+		schedule.request(1);
+		var read = schedule.begin(0);
+		schedule.request(2);
+		schedule.request(4);
+		schedule.complete(read, false, 1, 0);
+		assertEquals(6, schedule.begin(1).scope());
+	}
+
+	@Test void failedDemandRetriesOnlyThreeTimesAndHonorsServerDelay() {
+		var schedule = new PushRefreshSchedule();
+		schedule.request(1);
+		for (int attempt = 0; attempt < 3; attempt++) {
+			long now = attempt * 10_000L;
+			var read = schedule.begin(now);
+			assertNotNull(read);
+			schedule.complete(read, true, now, 10_000);
+			assertNull(schedule.begin(now + 9_999));
+		}
+		assertNull(schedule.begin(86_400_000));
+		schedule.request(1);
+		assertNotNull(schedule.begin(86_400_000));
+	}
+
+	@Test void resetPreventsOldFailuresFromResurrectingReads() {
+		var schedule = new PushRefreshSchedule();
+		schedule.request(1);
+		var read = schedule.begin(0);
+		schedule.reset();
+		schedule.complete(read, true, 1, 0);
+		assertNull(schedule.begin(86_400_000));
+	}
+}

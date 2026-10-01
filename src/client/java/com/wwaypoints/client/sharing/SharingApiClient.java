@@ -24,6 +24,7 @@ final class SharingApiClient {
 	SharingApiClient(URI base) { transport = new SharingHttpTransport(base); }
 	SharingApiClient(SharingHttpTransport transport) { this.transport = transport; }
 	long retryAfterMillis(String token) { return transport.retryAfterMillis(token); }
+	void checkCooldown(String token) { transport.checkCooldown(token); }
 	static void invalidateRequests() { SharingRetryBackoff.SHARED.invalidateRequests(); }
 
 	CompletableFuture<Boolean> presence(String token, SharingWorldContext context) {
@@ -674,17 +675,24 @@ final class SharingApiClient {
 		private final int statusCode;
 		private final String errorCode;
 		private final long retryAfterMillis;
+		private final boolean locallyDeferred;
 
 		SharingApiException(int statusCode, String errorCode) {
 			this(statusCode, errorCode, 0);
 		}
 
 		SharingApiException(int statusCode, String errorCode, long retryAfterMillis) {
+			this(statusCode, errorCode, retryAfterMillis, false);
+		}
+
+		SharingApiException(int statusCode, String errorCode, long retryAfterMillis, boolean locallyDeferred) {
 			super(errorCode);
 			this.statusCode = statusCode;
 			this.errorCode = errorCode;
 			this.retryAfterMillis = retryAfterMillis;
+			this.locallyDeferred = locallyDeferred;
 		}
+		boolean locallyDeferred() { return locallyDeferred; }
 
 		long retryAfterMillis() { return retryAfterMillis; }
 

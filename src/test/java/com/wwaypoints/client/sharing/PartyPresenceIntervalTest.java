@@ -2,28 +2,37 @@ package com.wwaypoints.client.sharing;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * The party roster read is a fallback, not the mechanism. A party-scope hint on
- * the event stream reaches requestImmediateSync, which calls
- * PartyLocalPresence.request() and forces a read within two seconds, so the
- * interval only matters for clients with no stream. Ungated at thirty seconds it
- * was the largest remaining periodic load in the client.
- */
+/** Party hints request reads; successful reads never start an idle polling loop. */
 class PartyPresenceIntervalTest {
-	@Test void theFallbackWidensToTheStreamBackstopWhenConnected() {
-		// The same relationship the folder and party syncs already use.
-		assertEquals(SharingLiveConnection.SAFETY_REFRESH_MS, 300_000L);
-		assertTrue(SharingLiveConnection.SAFETY_REFRESH_MS >= PartyLocalPresence.REFRESH_MS * 10,
-			"a live stream should reduce this read by an order of magnitude, not trim it");
+	@Test void successfulRosterReadWaitsForTheNextHint() throws Exception {
+		var presence = new PartyLocalPresence();
+		presence.select("network/party");
+		var schedule = schedule(presence);
+		var initial = schedule.begin(0L);
+		assertNotNull(initial);
+		schedule.complete(initial, false, 1L, 0L);
+		for (long now : new long[]{30_000L, 300_000L, 86_400_000L}) {
+			assertNull(schedule.begin(now), "idle time must not trigger a roster read");
+		}
+		presence.request();
+		assertNotNull(schedule.begin(86_400_000L));
 	}
 
-	@Test void theDisconnectedFallbackStaysInsideTheServerLivenessWindow() {
-		// With no stream this read is how a peer's presence is noticed, so it has
-		// to stay inside the window the backend treats as online.
-		assertTrue(PartyLocalPresence.REFRESH_MS < 45_000L,
-			"the disconnected fallback must stay inside the 45s liveness window");
+	@Test void partyChangeInvalidatesAnInFlightRosterRead() throws Exception {
+		var presence = new PartyLocalPresence();
+		presence.select("first-party");
+		var schedule = schedule(presence);
+		var oldRead = schedule.begin(0L);
+		presence.select("second-party");
+		schedule.complete(oldRead, true, 1L, 60_000L);
+		assertNotNull(schedule.begin(1L), "an old failure must not delay the new party's read");
+	}
+
+	private static PushRefreshSchedule schedule(PartyLocalPresence presence) throws Exception {
+		var field = PartyLocalPresence.class.getDeclaredField("refreshes");
+		field.setAccessible(true);
+		return (PushRefreshSchedule)field.get(presence);
 	}
 }

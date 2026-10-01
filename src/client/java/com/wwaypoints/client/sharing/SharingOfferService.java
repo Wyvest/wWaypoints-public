@@ -20,10 +20,11 @@ public final class SharingOfferService {
 	private final Supplier<String> currentSession;
 	private Offer offer = Offer.disabled();
 	private String session = "";
-	private long nextRefresh;
+	private long retryNotBefore;
+	private long refreshRevision;
 	private long generation, nextPower;
 	private Throwable powerBackpressure;
-	private boolean scheduled, pending;
+	private boolean requested, pending;
 	public static SharingOfferService get() { return INSTANCE; }
 
 	private SharingOfferService() {
@@ -46,7 +47,7 @@ public final class SharingOfferService {
 	private String syncSession() {
 		String token = currentSession.get();
 		if (!session.equals(token)) {
-			session = token; offer = Offer.disabled(); pending = false; scheduled = false;
+			session = token; offer = Offer.disabled(); pending = false; requested = false; retryNotBefore = 0L;
 			powerBackpressure = null; generation++;
 		}
 		return token;
@@ -70,14 +71,15 @@ public final class SharingOfferService {
 		return offer;
 	}
 
-	/** Called by offer UI only; this never starts Minecraft or Patreon authentication. */
+	/** Fetch once for an opened UI or backend change; elapsed time never creates demand. */
 	public synchronized void refresh() {
 		String token = syncSession();
 		if (token.isBlank()) return;
 		long requestGeneration = generation;
 		long now = clock.getAsLong();
-		if (pending || scheduled && now - nextRefresh < 0) return;
-		pending = true; scheduled = true; nextRefresh = now + TimeUnit.SECONDS.toNanos(30);
+		if (pending || requested || retryNotBefore != 0L && now - retryNotBefore < 0) return;
+		long revision = refreshRevision;
+		pending = true; requested = true;
 		request.send(token, "offers", "GET", null).thenApply(response -> {
 			api.requireSuccess(response, 200);
 			return api.object(response);
@@ -85,6 +87,10 @@ public final class SharingOfferService {
 			synchronized (this) {
 				if (!syncSession().equals(token) || requestGeneration != generation) return;
 				pending = false;
+				if (revision != refreshRevision) {
+					if (error != null) postponeFailure(error);
+					return;
+				}
 				if (error == null) {
 					try {
 						offer = Offer.parse(payload);
@@ -93,12 +99,31 @@ public final class SharingOfferService {
 				}
 				if (error != null) {
 					offer = Offer.disabled();
-					long delay = SharingRetryBackoff.isThrottled(error)
-						? Math.max(30_000, SharingRetryBackoff.retryAfterMillis(error)) : 300_000;
-					nextRefresh = clock.getAsLong() + TimeUnit.MILLISECONDS.toNanos(delay);
+					postponeFailure(error);
 				}
 			}
 		});
+	}
+
+	private void postponeFailure(Throwable error) {
+		long delay = SharingRetryBackoff.isThrottled(error)
+			? Math.max(30_000, SharingRetryBackoff.retryAfterMillis(error)) : 300_000;
+		retryNotBefore = clock.getAsLong() + TimeUnit.MILLISECONDS.toNanos(delay);
+	}
+
+	/** Backend account/policy changes invalidate any cached or in-flight offer. */
+	public synchronized void invalidate() {
+		syncSession();
+		refreshRevision++;
+		requested = false;
+	}
+
+	/** Opening or explicitly refreshing the offer is another one-shot request. */
+	public synchronized void reload() {
+		syncSession();
+		if (pending) return;
+		requested = false;
+		refresh();
 	}
 
 	/**

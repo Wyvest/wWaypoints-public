@@ -49,6 +49,7 @@ final class SettingsScreenLifecycle {
 	static SettingsScreen reopen(SettingsScreen source) {
 		SettingsScreen screen = new SettingsScreen(source.parent);
 		screen.page = source.page;
+		screen.developerPage = source.developerPage;
 		screen.lastPage = source.lastPage;
 		screen.importSubTab = source.importSubTab;
 		screen.windowedMode = source.windowedMode;

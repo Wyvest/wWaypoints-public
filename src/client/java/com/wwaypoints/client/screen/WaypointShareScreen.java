@@ -134,13 +134,15 @@ final class WaypointShareScreen extends ScaledModalScreen {
 		int y = panelY + 112;
 		String label = switch (account.status()) {
 			case CHECKING, STARTING -> "Verifying…";
-			case WAITING -> "Waiting for browser";
+			case WAITING -> "Open browser";
 			case ERROR -> "Try again";
 			default -> "Verify Minecraft";
 		};
-		UiButton signIn = new UiButton(panelX + padding, y, panelWidth - padding * 2, buttonHeight, Component.literal(label), this::verifyMinecraft,
+		UiButton signIn = new UiButton(panelX + padding, y, panelWidth - padding * 2, buttonHeight, Component.literal(label),
+			account.status() == SharingAuthService.Status.WAITING ? () -> auth.openBrowser(this::refresh) : this::verifyMinecraft,
 			true, UiButton.Style.DEFAULT);
-		signIn.active = account.status() == SharingAuthService.Status.SIGNED_OUT || account.status() == SharingAuthService.Status.ERROR;
+		signIn.active = account.status() == SharingAuthService.Status.SIGNED_OUT || account.status() == SharingAuthService.Status.ERROR
+			|| account.status() == SharingAuthService.Status.WAITING;
 		addModalWidget(signIn);
 		addCloseButton("Close");
 		if (mode == Mode.ONE_TIME) addHeaderCloseButton();
@@ -492,6 +494,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	}
 
 	private void loadPlayers() {
+		recipientRefresh.started();
 		discovering = true;
 		playerLoadFailed = false;
 		var recent = sharing.recentPlayers(false);
@@ -507,6 +510,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 
 	private void retryLoadPlayers() {
 		if (loading || discovering) return;
+		recipientRefresh.started();
 		discovering = true;
 		playerLoadFailed = false;
 		refresh();

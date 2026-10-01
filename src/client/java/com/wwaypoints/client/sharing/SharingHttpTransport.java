@@ -42,16 +42,22 @@ final class SharingHttpTransport {
 		this.backoff = backoff;
 	}
 	long retryAfterMillis(String token) { return backoff.remaining(base + "\u0000" + token); }
+	void checkCooldown(String token) { backoff.check(base + "\u0000" + token); }
 
 	static HttpClient httpClient() { return CLIENT; }
 
 	static HttpRequest activityRequest(String token, String version, String minecraftVersion, String loader) {
+		return activityRequest(token, version, minecraftVersion, loader, false);
+	}
+
+	static HttpRequest activityRequest(String token, String version, String minecraftVersion, String loader, boolean development) {
 		if (token == null || token.isBlank() || ClientReleaseVersion.validated(version).isEmpty())
 			throw new IllegalArgumentException("Verified session and packaged release are required");
 		if (ClientReleaseVersion.validated(minecraftVersion).isEmpty()
 			|| !("fabric".equals(loader) || "quilt".equals(loader) || "neoforge".equals(loader) || "forge".equals(loader)))
 			throw new IllegalArgumentException("Known runtime Minecraft version and loader are required");
-		String json = "{\"minecraft_version\":\"" + minecraftVersion + "\",\"loader\":\"" + loader + "\"}";
+		String json = "{\"minecraft_version\":\"" + minecraftVersion + "\",\"loader\":\"" + loader + "\""
+			+ (development ? ",\"development\":true" : "") + "}";
 		return HttpRequest.newBuilder(SharingBackend.endpoint("/api/v1/client/activity"))
 			.timeout(Duration.ofSeconds(12)).header("Authorization", "Bearer " + token)
 			.header("X-WSmoothie-Client", "wWaypoints").header("X-WWaypoints-Version", version)
@@ -60,7 +66,11 @@ final class SharingHttpTransport {
 	}
 
 	static CompletableFuture<Integer> reportActivity(String token, String version, String minecraftVersion, String loader) {
-		var exchange = CLIENT.sendAsync(activityRequest(token, version, minecraftVersion, loader), HttpResponse.BodyHandlers.discarding());
+		return reportActivity(token, version, minecraftVersion, loader, false);
+	}
+
+	static CompletableFuture<Integer> reportActivity(String token, String version, String minecraftVersion, String loader, boolean development) {
+		var exchange = CLIENT.sendAsync(activityRequest(token, version, minecraftVersion, loader, development), HttpResponse.BodyHandlers.discarding());
 		var result = exchange.thenApply(HttpResponse::statusCode);
 		result.whenComplete((ignored, error) -> { if (result.isCancelled()) exchange.cancel(true); });
 		return result;
@@ -69,20 +79,18 @@ final class SharingHttpTransport {
 	/**
 	 * Whether a request exists because somebody asked for it.
 	 *
-	 * The distinction matters only for the shared cooldown: timed traffic honours
+	 * The distinction matters only for the shared cooldown: background refreshes honour
 	 * it, deliberate actions are allowed to ask anyway. See
 	 * SharingRetryBackoff.begin.
 	 *
-	 * Reads count as timed traffic. Every one this client issues is either a poll
-	 * or a refresh driven by the event stream, and refusing a stale read during a
-	 * cooldown costs the player nothing they can see. Writes are the opposite:
-	 * each is a button somebody pressed, except the two the client sends on its
-	 * own schedule.
+	 * Reads wait behind backpressure, including pushed invalidations and explicit
+	 * refreshes. Writes represent actions or actual state changes. Presence and
+	 * one-time activity registration also honor the shared background cooldown.
 	 */
 	static boolean userInitiated(String path, String method) {
 		if (!"POST".equals(method)) return false;
 		String route = path == null ? "" : path;
-		return !route.startsWith("presence") && !route.startsWith("client/activity");
+		return !route.startsWith("presence") && !route.startsWith("client/activity") && !route.startsWith("one-time");
 	}
 
 	CompletableFuture<Response> request(String token, String path, String method, String json) {

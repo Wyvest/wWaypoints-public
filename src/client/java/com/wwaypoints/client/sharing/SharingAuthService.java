@@ -23,39 +23,7 @@ public final class SharingAuthService {
 	private static final URI STATUS_URI = SharingBackend.endpoint("/api/v1/auth/session");
 	private static final URI UNLINK_URI = SharingBackend.endpoint("/unlink");
 	private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(12);
-	private static final long POLL_SECONDS = 2L;
-	/**
-	 * How long the client waits for a Patreon link or unlink to be completed in
-	 * the browser.
-	 *
-	 * The wait polls /api/v1/auth/session every two seconds because the browser
-	 * cannot tell the game when the flow finishes. That is fine while somebody is
-	 * actually completing it, and it was unbounded: a player who opened the page
-	 * and closed the tab kept polling forever, 1,800 requests an hour from one
-	 * client, thirty times the rate of the presence heartbeat that was removed
-	 * for being wasteful. Nothing ended it but a restart or an account change.
-	 *
-	 * Five minutes is far longer than the flow takes and short enough that an
-	 * abandoned one costs about 150 requests rather than an evening of them.
-	 */
-	private static final long LINK_WAIT_MS = TimeUnit.MINUTES.toMillis(5);
-
-	/** When the current browser wait gives up, or 0 when none is running. */
-	private long linkWaitUntil;
-	/**
-	 * How long a successful validation is trusted before it is checked again.
-	 *
-	 * This was thirty seconds, which made /api/v1/auth/session 22.7% of all
-	 * backend traffic: every player in a world asked twice a minute, forever,
-	 * to notice an entitlement change that almost never happens. The v2 event
-	 * stream now pushes that change, so this is a safety net for clients whose
-	 * stream is down rather than the mechanism, and it can be patient.
-	 *
-	 * requestRevalidation collapses it to zero the moment the stream reports the
-	 * account channel moved, so a membership purchase is still reflected within
-	 * seconds rather than waiting out this interval.
-	 */
-	private static final long SUCCESS_REVALIDATE_MS = TimeUnit.MINUTES.toMillis(10);
+	private static final long BROWSER_WAIT_MS = TimeUnit.MINUTES.toMillis(2);
 	private static final class InstanceHolder {
 		private static final SharingAuthService INSTANCE = new SharingAuthService(
 			HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NEVER).build(),
@@ -72,9 +40,11 @@ public final class SharingAuthService {
 	private volatile long flowGeneration;
 	private volatile boolean validationStarted;
 	private volatile boolean backgroundValidation;
-	private volatile long nextValidationAt;
-	private volatile int validationFailures;
+	private volatile boolean validationRequested = true;
+	private String observedMinecraftUsername = "";
 	private volatile PatreonTransition patreonTransition = PatreonTransition.NONE;
+	private volatile URI browserUri;
+	private volatile long browserWaitUntil;
 
 	SharingAuthService(HttpClient httpClient, PatreonAuthStore authStore) {
 		this.httpClient = Objects.requireNonNull(httpClient);
@@ -91,20 +61,37 @@ public final class SharingAuthService {
 		return snapshot;
 	}
 
-	String sessionToken() {
+	/** Reopen the current ticket without restarting its bounded wait. */
+	public synchronized void openBrowser(Runnable onChanged) {
+		if (browserUri == null || endExpiredBrowserWait(flowGeneration, System.currentTimeMillis(), onChanged)) return;
+		try {
+			Util.getPlatform().openUri(browserUri);
+		} catch (Throwable ignored) {
+			fail(flowGeneration, "Could not open your browser. Check your system browser settings and try again.", onChanged);
+		}
+	}
+
+	/** Opaque session for authenticated client services; never display or log it. */
+	public String sessionToken() {
 		return sessionToken;
 	}
 
 	String activityAccount() { return verifiedActivityAccount; }
 
 	public synchronized void ensureValidated(Runnable onChanged) {
-		if (validationStarted || System.currentTimeMillis() < nextValidationAt) {
+		String localUsername = currentMinecraftUsername();
+		if (!localUsername.isEmpty() && !localUsername.equalsIgnoreCase(observedMinecraftUsername)) {
+			observedMinecraftUsername = localUsername;
+			validationRequested = true;
+		}
+		if (validationStarted || !validationRequested) {
 			return;
 		}
+		validationRequested = false;
 		validationStarted = true;
-		backgroundValidation = snapshot.status() == Status.SIGNED_IN;
-		long generation = ++flowGeneration;
-		linkWaitUntil = 0L;
+		backgroundValidation = snapshot.status() == Status.SIGNED_IN || snapshot.status() == Status.WAITING;
+		// Keep the browser's one-shot local timeout attached to its current flow.
+		long generation = browserWaitUntil != 0L ? flowGeneration : ++flowGeneration;
 		if (sessionToken.isEmpty()) {
 			beginMinecraftAuthentication(generation, onChanged);
 		} else {
@@ -118,17 +105,17 @@ public final class SharingAuthService {
 	 * change reaches a client that is no longer polling for one.
 	 */
 	public synchronized void requestRevalidation() {
-		if (!validationStarted) nextValidationAt = 0L;
+		// Remember signals received during an in-flight read as well as during a browser wait.
+		validationRequested = true;
 	}
 
 	public synchronized void retryMinecraftAuthentication(Runnable onChanged) {
 		backgroundValidation = false;
 		long generation = ++flowGeneration;
-		linkWaitUntil = 0L;
 		validationStarted = true;
-		validationFailures = 0;
-		nextValidationAt = 0L;
+		validationRequested = false;
 		patreonTransition = PatreonTransition.NONE;
+		clearBrowserWait();
 		snapshot = new Snapshot(Status.CHECKING, false, false, "", "", "", "Verifying your Minecraft account…");
 		notifyChanged(onChanged);
 		beginMinecraftAuthentication(generation, onChanged);
@@ -143,8 +130,9 @@ public final class SharingAuthService {
 			return true;
 		}
 		validationStarted = true;
+		validationRequested = false;
 		patreonTransition = PatreonTransition.NONE;
-		linkWaitUntil = 0L;
+		clearBrowserWait();
 		requestStatus(sessionToken, ++flowGeneration, onChanged, true);
 		return true;
 	}
@@ -156,8 +144,8 @@ public final class SharingAuthService {
 			return;
 		}
 		long generation = ++flowGeneration;
-		linkWaitUntil = 0L;
 		validationStarted = true;
+		validationRequested = false;
 		patreonTransition = PatreonTransition.CONNECT;
 		snapshot = accountSnapshot(Status.STARTING, "Creating a secure Patreon link…");
 		notifyChanged(onChanged);
@@ -179,14 +167,12 @@ public final class SharingAuthService {
 			return;
 		}
 		long generation = ++flowGeneration;
-		linkWaitUntil = 0L;
 		validationStarted = true;
+		validationRequested = false;
 		patreonTransition = PatreonTransition.DISCONNECT;
-		snapshot = accountSnapshot(Status.WAITING, "Confirm the Patreon unlink in your browser.");
-		notifyChanged(onChanged);
 		try {
+			beginBrowserWait(UNLINK_URI, generation, onChanged);
 			Util.getPlatform().openUri(UNLINK_URI);
-			pollLater(sessionToken, generation, onChanged);
 		} catch (Throwable ignored) {
 			fail(generation, "Could not open your browser. Check your system browser settings and try again.", onChanged);
 		}
@@ -196,6 +182,8 @@ public final class SharingAuthService {
 		if (!isCurrent(generation)) {
 			return;
 		}
+		clearBrowserWait();
+		patreonTransition = PatreonTransition.NONE;
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft == null || minecraft.getUser() == null) {
 			fail(generation, "Sign in to Minecraft, then try sharing again.", onChanged);
@@ -327,54 +315,15 @@ public final class SharingAuthService {
 			if (!SharingBackend.allowsLogin(loginUri)) {
 				throw new IllegalArgumentException("invalid launch URL");
 			}
-			snapshot = accountSnapshot(Status.WAITING, "Finish connecting Patreon in your browser.");
-			notifyChanged(onChanged);
+			beginBrowserWait(loginUri, generation, onChanged);
 			Util.getPlatform().openUri(loginUri);
-			pollLater(sessionToken, generation, onChanged);
 		} catch (Throwable ignored) {
 			fail(generation, "Could not open the Patreon link. Try again.", onChanged);
 		}
 	}
 
-	/** Test seam for the browser-wait bound. */
-	static long linkWaitMillis() { return LINK_WAIT_MS; }
-
-	private void pollLater(String token, long generation, Runnable onChanged) {
-		if (!isCurrent(generation)) return;
-		long deadline;
-		synchronized (this) {
-			// The first poll of a flow establishes the deadline; later ones inherit it.
-			if (linkWaitUntil == 0L) linkWaitUntil = System.currentTimeMillis() + LINK_WAIT_MS;
-			deadline = linkWaitUntil;
-		}
-		if (System.currentTimeMillis() >= deadline) {
-			abandonLinkWait(generation, onChanged);
-			return;
-		}
-		CompletableFuture.runAsync(
-			() -> requestStatus(token, generation, onChanged, false),
-			CompletableFuture.delayedExecutor(POLL_SECONDS, TimeUnit.SECONDS)
-		);
-	}
-
-	/**
-	 * Stops waiting on a browser flow nobody finished.
-	 *
-	 * Reported rather than silent: the player opened a page and something did not
-	 * happen, and the account panel showing "Confirm the unlink in your browser"
-	 * forever is worse than saying the wait ended.
-	 */
-	private synchronized void abandonLinkWait(long generation, Runnable onChanged) {
-		if (!isCurrent(generation)) return;
-		linkWaitUntil = 0L;
-		patreonTransition = PatreonTransition.NONE;
-		validationStarted = false;
-		snapshot = accountSnapshot(Status.ERROR, "Patreon did not finish in the browser. Try again.");
-		notifyChanged(onChanged);
-	}
-
 	private void requestStatus(String token, long generation, Runnable onChanged, boolean restoring) {
-		if (!isCurrent(generation)) {
+		if (!isCurrent(generation) || endExpiredBrowserWait(generation, System.currentTimeMillis(), onChanged)) {
 			return;
 		}
 		HttpRequest request = backendRequest(STATUS_URI)
@@ -385,7 +334,7 @@ public final class SharingAuthService {
 			.whenComplete((response, error) -> handleStatus(response, error, token, generation, onChanged, restoring));
 	}
 
-	private void handleStatus(
+	private synchronized void handleStatus(
 		HttpResponse<String> response,
 		Throwable error,
 		String token,
@@ -393,14 +342,14 @@ public final class SharingAuthService {
 		Runnable onChanged,
 		boolean restoring
 	) {
-		if (!isCurrent(generation)) {
+		if (!isCurrent(generation) || endExpiredBrowserWait(generation, System.currentTimeMillis(), onChanged)) {
 			return;
 		}
 		if (error != null || response == null) {
 			if (restoring) {
 				fail(generation, "Could not reach sharing services. Try again.", onChanged);
 			} else {
-				pollLater(token, generation, onChanged);
+				validationStarted = false;
 			}
 			return;
 		}
@@ -420,7 +369,10 @@ public final class SharingAuthService {
 				boolean connected = booleanValue(payload, "patreon_connected");
 				if ((patreonTransition == PatreonTransition.CONNECT && !connected)
 					|| (patreonTransition == PatreonTransition.DISCONNECT && connected)) {
-					pollLater(token, generation, onChanged);
+					validationStarted = false;
+					backgroundValidation = false;
+					snapshot = accountSnapshot(Status.WAITING, browserWaitMessage());
+					notifyChanged(onChanged);
 					return;
 				}
 				applySession(payload, generation, onChanged);
@@ -439,12 +391,11 @@ public final class SharingAuthService {
 		if (restoring) {
 			fail(generation, "Could not check sharing access right now. Try again.", onChanged);
 		} else {
-			pollLater(token, generation, onChanged);
+			validationStarted = false;
 		}
 	}
 
 	private void applySession(JsonObject payload, long generation, Runnable onChanged) {
-		linkWaitUntil = 0L;
 		if (!booleanValue(payload, "authenticated") || !booleanValue(payload, "minecraft_verified")) {
 			throw new IllegalArgumentException("unverified session");
 		}
@@ -453,9 +404,9 @@ public final class SharingAuthService {
 		SharingCreditPolicy.accept(sessionToken, payload);
 		String message;
 		if (paid) {
-			message = "Your paid Patreon plan is active.";
+			message = "Waypoint sharing is active through Patreon.";
 		} else if (patreonConnected) {
-			message = "Sharing is active on the free plan; Patreon is connected.";
+			message = SharingMembershipStatus.unavailable(string(payload, "membership_tier"));
 		} else {
 			message = "Free sharing is active through your Minecraft account.";
 		}
@@ -472,11 +423,11 @@ public final class SharingAuthService {
 		);
 		validationStarted = false;
 		backgroundValidation = false;
-		validationFailures = 0;
-		nextValidationAt = System.currentTimeMillis() + SUCCESS_REVALIDATE_MS;
 		patreonTransition = PatreonTransition.NONE;
+		clearBrowserWait();
 		var client = Minecraft.getInstance();
 		var user = client != null ? client.getUser() : null;
+		observedMinecraftUsername = currentMinecraftUsername();
 		verifiedActivityAccount = user != null && user.getProfileId() != null
 			&& snapshot.minecraftUsername().equalsIgnoreCase(user.getName()) ? user.getProfileId().toString() : "";
 		if (!background || !previous.equals(snapshot)) notifyChanged(onChanged);
@@ -517,21 +468,56 @@ public final class SharingAuthService {
 		return generation == flowGeneration;
 	}
 
+	private synchronized void beginBrowserWait(URI uri, long generation, Runnable onChanged) {
+		browserUri = uri;
+		browserWaitUntil = System.currentTimeMillis() + BROWSER_WAIT_MS;
+		// The backend account event completes this flow; waiting sends no HTTP requests.
+		validationStarted = false;
+		snapshot = accountSnapshot(Status.WAITING, browserWaitMessage());
+		notifyChanged(onChanged);
+		CompletableFuture.runAsync(() -> endExpiredBrowserWait(generation, System.currentTimeMillis(), onChanged),
+			CompletableFuture.delayedExecutor(BROWSER_WAIT_MS, TimeUnit.MILLISECONDS));
+	}
+
+	private String browserWaitMessage() {
+		long seconds = Math.max(0L, (browserWaitUntil - System.currentTimeMillis() + 999L) / 1000L);
+		return (patreonTransition == PatreonTransition.DISCONNECT ? "Confirm unlinking" : "Finish connecting Patreon")
+			+ " in your browser. Waiting for its update for " + seconds + " more seconds.";
+	}
+
+	/** Invalidates late browser responses while preserving the verified Minecraft account. */
+	synchronized boolean endExpiredBrowserWait(long generation, long now, Runnable onChanged) {
+		if (!isCurrent(generation)) return true;
+		if (browserWaitUntil == 0L || now < browserWaitUntil) return false;
+		++flowGeneration;
+		validationStarted = false;
+		backgroundValidation = false;
+		patreonTransition = PatreonTransition.NONE;
+		clearBrowserWait();
+		snapshot = accountSnapshot(Status.SIGNED_IN,
+			"Browser check ended. Open Patreon again to retry, or refresh access after finishing in your browser.");
+		notifyChanged(onChanged);
+		return true;
+	}
+
+	private void clearBrowserWait() {
+		browserUri = null;
+		browserWaitUntil = 0L;
+	}
+
 	private void fail(long generation, String message, Runnable onChanged) {
-		linkWaitUntil = 0L;
 		if (!isCurrent(generation)) {
 			return;
 		}
 		validationStarted = false;
-		validationFailures = Math.min(6, validationFailures + 1);
-		nextValidationAt = System.currentTimeMillis() + Math.min(60_000L, 1_000L << validationFailures);
 		patreonTransition = PatreonTransition.NONE;
+		clearBrowserWait();
 		// A transient refresh failure does not revoke the verified Minecraft session or its folders.
 		// Drop cached paid access until the server can validate membership again.
 		Snapshot current = snapshot;
 		snapshot = backgroundValidation && !sessionToken.isEmpty()
 			? new Snapshot(Status.SIGNED_IN, false, current.patreonConnected(), "", current.displayName(),
-				current.minecraftUsername(), "Membership could not be refreshed. Free sharing remains available; retrying shortly.")
+				current.minecraftUsername(), "Membership could not be refreshed. Free sharing remains available; refresh access to retry.")
 			: accountSnapshot(Status.ERROR, message);
 		backgroundValidation = false;
 		notifyChanged(onChanged);
@@ -539,6 +525,7 @@ public final class SharingAuthService {
 
 	private void clearToken() {
 		backgroundValidation = false;
+		clearBrowserWait();
 		verifiedActivityAccount = "";
 		sessionToken = "";
 		authStore.clear();

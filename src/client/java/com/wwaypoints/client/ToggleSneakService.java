@@ -56,7 +56,8 @@ public final class ToggleSneakService {
 		}
 		boolean overridesEnabled = config != null && config.sneakKeybindOverrides;
 		boolean physicalSneakDown = isPhysicalSneakKeyDown(client);
-		if (client != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(client) != null) {
+		if (com.wwaypoints.client.compat.FlashbackInputCompat.keyboardCaptured()
+			|| (client != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(client) != null)) {
 			cancelArmed = false;
 			normalKeyWasDown = physicalSneakDown;
 			return;

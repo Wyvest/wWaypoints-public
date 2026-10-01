@@ -75,13 +75,13 @@ class KeybindModifierGuardTest {
 		InputConstants.Key key = InputConstants.getKey("key.keyboard.b");
 		KeyMapping toggle = mapping("key.wwaypoints.test.modified_toggle", key);
 
-		press(key, key, true);
-		press(key, key, true);
+		press(toggle, key, key, true);
+		press(toggle, key, key, true);
 		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
 		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
 
 		KeybindModifierGuard.recordRelease(key);
-		press(key, key, true);
+		press(toggle, key, key, true);
 		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
 		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
 	}
@@ -91,14 +91,14 @@ class KeybindModifierGuardTest {
 		InputConstants.Key key = InputConstants.getKey("key.keyboard.b");
 		KeyMapping toggle = mapping("key.wwaypoints.test.changing_modifiers", key);
 
-		press(key, key, true);
-		press(key, key, false);
-		press(key, key, true);
+		press(toggle, key, key, true);
+		press(toggle, key, key, false);
+		press(toggle, key, key, true);
 		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
 		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
 
 		KeybindModifierGuard.recordRelease(key);
-		press(key, key, false);
+		press(toggle, key, key, false);
 		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
 	}
 
@@ -108,12 +108,12 @@ class KeybindModifierGuardTest {
 		InputConstants.Key toggleKey = InputConstants.getKey("key.keyboard.b");
 		KeyMapping action = mapping("key.wwaypoints.test.guarded_action", key);
 
-		press(key, toggleKey, true);
+		press(action, key, toggleKey, true);
 		assertFalse(KeybindModifierGuard.consumeClick(action, false));
 		assertFalse(action.consumeClick());
 
-		press(key, toggleKey, true);
-		press(key, toggleKey, false);
+		press(action, key, toggleKey, true);
+		press(action, key, toggleKey, false);
 		assertTrue(KeybindModifierGuard.consumeClick(action, false));
 		assertFalse(KeybindModifierGuard.consumeClick(action, false));
 	}
@@ -123,21 +123,84 @@ class KeybindModifierGuardTest {
 		InputConstants.Key key = InputConstants.getKey("key.mouse.left");
 		KeyMapping toggle = mapping("key.wwaypoints.test.mouse_toggle", key);
 
-		press(key, key, true);
-		press(key, key, false);
+		press(toggle, key, key, true);
+		press(toggle, key, key, false);
 		KeyMapping.releaseAll();
 		KeybindModifierGuard.reset();
 		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
 
-		press(key, key, true);
+		press(toggle, key, key, true);
 		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
 		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
 	}
 
-	private static void press(InputConstants.Key key, InputConstants.Key toggleKey, boolean modified) {
+	@Test
+	void typingPressesAreDiscardedEvenAfterTheEditorLosesFocus() {
+		InputConstants.Key key = InputConstants.getKey("key.keyboard.j");
+		KeyMapping action = mapping("key.wwaypoints.test.editor_typing", key);
+		press(action, key, null, false, true);
+		KeybindModifierGuard.recordRelease(key);
+		assertFalse(KeybindModifierGuard.consumeClick(action, false));
+		assertFalse(action.consumeClick());
+
+		press(action, key, null, false);
+		assertTrue(KeybindModifierGuard.consumeClick(action, false));
+	}
+
+	@Test
+	void typingBlocksToggleSneakIncludingItsModifierException() {
+		InputConstants.Key key = InputConstants.getKey("key.keyboard.b");
+		KeyMapping toggle = mapping("key.wwaypoints.test.editor_toggle", key);
+		press(toggle, key, key, true, true);
+		press(toggle, key, key, false, true);
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, true));
+		KeybindModifierGuard.recordRelease(key);
+		press(toggle, key, key, true);
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, true));
+	}
+
+	@Test
+	void aKeyPressedWhileTypingCannotBecomeAHeldCreateActionOnBlur() {
+		InputConstants.Key key = InputConstants.getKey("key.keyboard.j");
+		KeyMapping action = mapping("key.wwaypoints.test.editor_held", key);
+		press(action, key, null, false, true);
+		assertTrue(KeybindModifierGuard.keyboardCaptured(action));
+		assertTrue(KeybindModifierGuard.blockingModifierDown(key));
+		assertFalse(KeybindModifierGuard.drainClicks(action));
+		assertTrue(KeybindModifierGuard.keyboardCaptured(action));
+		KeybindModifierGuard.recordRelease(key);
+		assertFalse(KeybindModifierGuard.keyboardCaptured(action));
+	}
+
+	@Test
+	void focusResetClearsCapturedKeyMetadata() {
+		InputConstants.Key key = InputConstants.getKey("key.keyboard.j");
+		KeyMapping action = mapping("key.wwaypoints.test.editor_reset", key);
+		press(action, key, null, false, true);
+		KeyMapping.releaseAll();
+		KeybindModifierGuard.reset();
+		assertFalse(KeybindModifierGuard.keyboardCaptured(action));
+		press(action, key, null, false);
+		assertTrue(KeybindModifierGuard.consumeClick(action, false));
+	}
+
+	private static void press(KeyMapping mapping, InputConstants.Key key, InputConstants.Key toggleKey, boolean modified) {
+		press(mapping, key, toggleKey, modified, false);
+	}
+
+	private static void press(KeyMapping mapping, InputConstants.Key key, InputConstants.Key toggleKey,
+							  boolean modified, boolean captured) {
 		// Unit tests do not apply mixins; supply the native hook's input explicitly.
-		KeybindModifierGuard.recordPress(key, toggleKey, modified);
-		KeyMapping.click(key);
+		KeybindModifierGuard.recordPress(key, toggleKey, modified, captured);
+		// Native loader dispatch needs a real Minecraft instance to poll active modifiers.
+		// This test supplies that decision above; inject only the native click it would queue.
+		try {
+			var clicks = KeyMapping.class.getDeclaredField("clickCount");
+			clicks.setAccessible(true);
+			clicks.setInt(mapping, clicks.getInt(mapping) + 1);
+		} catch (ReflectiveOperationException error) {
+			throw new AssertionError("Cannot queue native key press fixture", error);
+		}
 	}
 
 	private static KeyMapping mapping(String name, InputConstants.Key key) {

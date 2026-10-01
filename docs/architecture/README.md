@@ -870,6 +870,13 @@ The hidden-potion HUD setting uses `renderEffects` on legacy GUI renderers and `
 
 `KeyMappingClickModifierMixin` observes the modifier state at the moment of each in-game key press and never cancels. `KeybindModifierGuard` consumes it so a wWaypoints bind on, say, `B` no longer also fires for another mod's `Ctrl+B` or `Alt+B` chord; Tweakeroo's flexible-placement hotkeys default to Left Control and Left Alt. Toggle Sneak is the exception: it accepts modifiers while retaining fresh-press filtering. Shift is deliberately not a blocking modifier because sneak plus quick-create is existing behavior. Route every wWaypoints keybind through `KeybindModifierGuard.consumeClick`/`drainClicks`, and raw key polls such as the folder navigation binds through `blockingModifierDown`, rather than reading `KeyMapping` state directly.
 
+`FlashbackInputCompat` optionally reads Flashback's active ImGui keyboard/text capture
+through reflection, including its relocated ImGui package. Flashback does not open a
+Minecraft screen for editor fields. The keybind guard drains typing presses and
+blocks held creation/folder keys until release, including after text focus leaves;
+Toggle Sneak's modifier exception must never bypass text capture. Normal gameplay
+and installations without Flashback retain their existing input behavior.
+
 ## Where to start for common changes
 
 | Change | Start here | Also inspect |

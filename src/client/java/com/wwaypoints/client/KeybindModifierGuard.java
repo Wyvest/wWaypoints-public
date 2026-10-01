@@ -2,10 +2,12 @@ package com.wwaypoints.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.compat.FlashbackInputCompat;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -38,6 +40,8 @@ public final class KeybindModifierGuard {
 	};
 
 	private static final Map<Integer, AtomicInteger> MODIFIED_PRESSES = new ConcurrentHashMap<>();
+	private static final Map<Integer, AtomicInteger> CAPTURED_PRESSES = new ConcurrentHashMap<>();
+	private static final Set<Integer> CAPTURED_HELD_KEYS = ConcurrentHashMap.newKeySet();
 	private static final ConcurrentLinkedQueue<Boolean> TOGGLE_SNEAK_PRESSES = new ConcurrentLinkedQueue<>();
 	private static InputConstants.Key heldToggleSneakKey;
 
@@ -56,11 +60,22 @@ public final class KeybindModifierGuard {
 		if (key == null) {
 			return;
 		}
-		recordPress(key, KeyInputService.currentKey(WaypointsClient.getToggleSneakKey()), blockingModifierDown(key.getValue()));
+		recordPress(key, KeyInputService.currentKey(WaypointsClient.getToggleSneakKey()),
+			blockingModifierDown(key.getValue()), FlashbackInputCompat.keyboardCaptured());
 	}
 
 	static void recordPress(InputConstants.Key key, InputConstants.Key toggleSneakKey, boolean modified) {
+		recordPress(key, toggleSneakKey, modified, false);
+	}
+
+	static void recordPress(InputConstants.Key key, InputConstants.Key toggleSneakKey,
+							boolean modified, boolean captured) {
 		if (key == null) return;
+		if (captured) {
+			// Focus can leave before the tick drains this press; held polls must also wait for release.
+			CAPTURED_PRESSES.computeIfAbsent(key.getValue(), value -> new AtomicInteger()).incrementAndGet();
+			CAPTURED_HELD_KEYS.add(key.getValue());
+		}
 		if (key.equals(toggleSneakKey)) {
 			// Native click events include keyboard repeats. Remember each event's decision so
 			// a held key cannot toggle again, even when modifiers change before the next tick.
@@ -75,11 +90,14 @@ public final class KeybindModifierGuard {
 
 	public static void reset() {
 		MODIFIED_PRESSES.clear();
+		CAPTURED_PRESSES.clear();
+		CAPTURED_HELD_KEYS.clear();
 		TOGGLE_SNEAK_PRESSES.clear();
 		heldToggleSneakKey = null;
 	}
 
 	public static void recordRelease(InputConstants.Key key) {
+		if (key != null) CAPTURED_HELD_KEYS.remove(key.getValue());
 		if (key != null && key.equals(heldToggleSneakKey)) {
 			heldToggleSneakKey = null;
 		}
@@ -99,8 +117,11 @@ public final class KeybindModifierGuard {
 		}
 		while (mapping.consumeClick()) {
 			boolean modified = wasModifiedPress(mapping);
+			boolean captured = consumeRecordedPress(CAPTURED_PRESSES, mapping)
+				|| keyboardCaptured(mapping);
+			Boolean accepted = toggleSneak ? TOGGLE_SNEAK_PRESSES.poll() : null;
+			if (captured) continue;
 			if (toggleSneak) {
-				Boolean accepted = TOGGLE_SNEAK_PRESSES.poll();
 				if (accepted != null) {
 					if (accepted) return true;
 					continue;
@@ -120,7 +141,7 @@ public final class KeybindModifierGuard {
 		return clicked;
 	}
 
-	/** Whether a blocking modifier is currently held that is not itself this binding's key. */
+	/** Blocks editor-owned input and modifier chords, excluding this binding's own modifier key. */
 	public static boolean blockingModifierDown(KeyMapping mapping) {
 		return blockingModifierDown(boundKeyValue(mapping));
 	}
@@ -130,19 +151,31 @@ public final class KeybindModifierGuard {
 		return blockingModifierDown(key != null ? key.getValue() : InputConstants.UNKNOWN.getValue());
 	}
 
+	public static boolean keyboardCaptured(KeyMapping mapping) {
+		return keyboardCaptured(boundKeyValue(mapping));
+	}
+
+	private static boolean keyboardCaptured(int keyValue) {
+		return CAPTURED_HELD_KEYS.contains(keyValue) || FlashbackInputCompat.keyboardCaptured();
+	}
+
 	private static boolean wasModifiedPress(KeyMapping mapping) {
+		return consumeRecordedPress(MODIFIED_PRESSES, mapping);
+	}
+
+	private static boolean consumeRecordedPress(Map<Integer, AtomicInteger> presses, KeyMapping mapping) {
 		int bound = boundKeyValue(mapping);
 		if (bound == InputConstants.UNKNOWN.getValue()) {
 			return false;
 		}
-		AtomicInteger pending = MODIFIED_PRESSES.get(bound);
+		AtomicInteger pending = presses.get(bound);
 		if (pending == null) {
 			return false;
 		}
 		while (true) {
 			int current = pending.get();
 			if (current <= 0) {
-				MODIFIED_PRESSES.remove(bound, pending);
+				presses.remove(bound, pending);
 				return false;
 			}
 			if (pending.compareAndSet(current, current - 1)) {
@@ -169,6 +202,7 @@ public final class KeybindModifierGuard {
 	 *                         modifier key keeps working.
 	 */
 	private static boolean blockingModifierDown(int excludedKeyValue) {
+		if (keyboardCaptured(excludedKeyValue)) return true;
 		Minecraft client = Minecraft.getInstance();
 		if (client == null || client.getWindow() == null) {
 			return false;

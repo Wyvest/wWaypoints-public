@@ -4,6 +4,10 @@
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+//? if =26.2 {
+import net.minecraft.client.renderer.SubmitNodeCollection;
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
+//?}
 import net.minecraft.client.renderer.rendertype.RenderType;
 
 import java.util.ArrayList;
@@ -39,7 +43,17 @@ interface MultiBufferSource {
 		private void flush(RenderType type, CapturingVertexConsumer consumer) {
 			if (submit == null || type == null || consumer.vertices.isEmpty()) return;
 			List<CapturedVertex> vertices = List.copyOf(consumer.vertices);
-			submit.submitCustomGeometry(new PoseStack(), type, (pose, out) -> vertices.forEach(vertex -> vertex.replay(out)));
+			PoseStack matrices = new PoseStack();
+			SubmitNodeCollector.CustomGeometryRenderer geometry = (pose, out) -> vertices.forEach(vertex -> vertex.replay(out));
+			//? if =26.2 {
+			// The default blended custom phase precedes water. Collect now, but draw
+			// after translucent terrain so water behind a waypoint cannot erase it.
+			if (submit.order(0) instanceof SubmitNodeCollection collection) {
+				collection.afterTerrain.submit(new CustomFeatureRenderer.Submit(matrices.last().copy(), type, geometry));
+				return;
+			}
+			//?}
+			submit.submitCustomGeometry(matrices, type, geometry);
 		}
 	}
 }

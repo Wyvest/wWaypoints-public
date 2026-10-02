@@ -851,7 +851,9 @@ Labels are not world geometry; they render later through the HUD callback. This 
 
 Minecraft 26.3 moves GPU APIs to RenderPearl; Stonecutter adapts both Java imports and mixin descriptors. SDL input is normalized at the screen boundary by `SdlInputCompat`, while native key names remain the persisted keybinding identity. `GLFW26` maps shared key constants and polling onto SDL; `NumericKeyInput` handles the non-contiguous SDL digit rows. `NativeFileDialogCompat` retains worker-based chooser flows and dispatches SDL dialogs on the client thread on 26.3, with TinyFD on older targets.
 
-On 26.2+ Fabric/Quilt, waypoint geometry must enter `LevelRenderEvents.COLLECT_SUBMITS`, before feature preparation drains the submission queue. `AFTER_TRANSLUCENT_FEATURES` is already in frame execution: submissions there wait until the next frame, pairing old camera-relative vertices with the new view and depth buffer. Vanilla's translucent custom-geometry phase handles the eventual draw order; earlier targets retain their existing callbacks.
+On 26.2+ Fabric/Quilt, waypoint geometry must enter `LevelRenderEvents.COLLECT_SUBMITS`, before feature preparation drains the submission queue. `AFTER_TRANSLUCENT_FEATURES` is already in frame execution: submissions there wait until the next frame, pairing old camera-relative vertices with the new view and depth buffer. On 26.2, the `MultiBufferSource` adapter routes captured highlight batches to the native `afterTerrain` phase because the default blended custom-geometry phase precedes water and loses highlight color. It preserves the native depth/blend state and falls back to ordinary submission for non-native collectors. Other targets retain their existing draw routing.
+
+`dev/bug-reports/WWP-BR116` supplies a separately compiled, opt-in 26.2 Fabric comparison fixture. It seeds only an isolated singleplayer world named `WWP-BR116`, captures floating markers against water/land and opaque occlusion, and arranges approved Before/After windows. It is outside production source sets; its README documents frozen-baseline launch requirements.
 
 ## Screens and UI structure
 

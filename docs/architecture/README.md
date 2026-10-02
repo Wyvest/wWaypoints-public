@@ -404,7 +404,10 @@ through its cache and invalidates that cache when developer tooling changes.
 They are not packaged into release resources. See `dev/README.md`.
 `scripts/run-lan-debugger.ps1` compiles the separate `dev/lan-test` Fabric test mod,
 launches the authenticated A+B profiles in a copied LAN world, and drives the
-real sharing services through bounded local command/status files. Its LAN suite
+real sharing services through bounded local command/status files. It stores
+generated evidence outside repositories under `local-reports/wWaypoints/lan-debugger`;
+`-ReportRoot` selects another directory beneath `../reports`,
+and resumed runs must be existing external directories beneath that root. Its LAN suite
 asserts bidirectional one-time payloads, completed-plan guards, Cloud round trips,
 and durable-folder View/Edit/revoke behavior, retaining the established Editor
 default. Managed Party acceptance is refused outside Hoplite. The existing Hoplite
@@ -1087,7 +1090,7 @@ process-restart persistence, leave/reinvite and stop-sharing preservation.
 Use `run-lan-debugger.ps1 -LaunchOnly -NoWindowLayout` to prepare those clients;
 the shared suite never invokes the Party suite. `restart-shared-folder-clients.ps1`
 preserves the run identity while restarting only this worktree's A+B, records
-process IDs/start times, and verifies both clients' master volume is zero.
+process IDs/start times and observed master volumes without changing profile options.
 See `dev/README.md` for restart and cleanup instructions.
 The opt-in harness can open the real membership popup with
 `open_membership_party` and capture it with `capture_ui` without party or waypoint

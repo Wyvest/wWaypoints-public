@@ -197,6 +197,10 @@ attempts; a successful read schedules nothing. `PartySyncService` likewise leave
 no next read after success. Reconnect baselines repair changed revisions.
 The `presence` channel uses an opaque semantic hash: compare equality, never ordering.
 It invalidates discovery/local-party presence without refreshing every folder or inbox.
+`SharingWireJson` compares serialized numeric values exactly with decimal arithmetic for
+Party edit rebasing and last-editor attribution. Local float widening must neither manufacture
+recipient edits nor turn an unchanged remote color into a competing edit; genuine remote
+same-field changes still win. Opaque strings, array order and large integers remain exact.
 The backend renews presence and Party leases from socket ownership and maintains
 activity timestamps after the client's one-time runtime registration. Its semantic
 state observer detects expiry, roster and policy changes and emits only changed

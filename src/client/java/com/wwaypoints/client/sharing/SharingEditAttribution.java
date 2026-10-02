@@ -3,12 +3,10 @@ package com.wwaypoints.client.sharing;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -73,7 +71,7 @@ public final class SharingEditAttribution {
 			if (id.isBlank()) return;
 			JsonObject current = canonical(item);
 			JsonObject previous = BASELINES.get(id);
-			if (previous == null || !previous.equals(current)) {
+			if (previous == null || !SharingWireJson.equivalent(previous, current)) {
 				ATTRIBUTIONS.put(id, new Attribution(finalEditor, action(previous, current)));
 			}
 			Attribution attribution = ATTRIBUTIONS.get(id);
@@ -124,13 +122,13 @@ public final class SharingEditAttribution {
 	private static boolean changed(JsonObject before, JsonObject after, String key) {
 		JsonElement left = before != null ? before.get(key) : null;
 		JsonElement right = after != null ? after.get(key) : null;
-		return !Objects.equals(left, right);
+		return !SharingWireJson.equivalent(left, right);
 	}
 
 	private static JsonObject canonical(JsonObject item) {
 		// Compare wire values: Gson otherwise compares local floats at widened double
 		// precision against parsed decimals, falsely treating untouched items as edits.
-		JsonObject copy = JsonParser.parseString(item.toString()).getAsJsonObject();
+		JsonObject copy = SharingWireJson.copy(item);
 		copy.remove(METADATA);
 		return copy;
 	}

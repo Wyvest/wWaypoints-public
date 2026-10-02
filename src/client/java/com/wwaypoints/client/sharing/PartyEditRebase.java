@@ -40,7 +40,7 @@ final class PartyEditRebase {
 	JsonObject rebase(String id, long epoch, JsonObject local, JsonObject remote) {
 		if (baseline == null || !partyId.equals(id) || contextEpoch != epoch) return null;
 		JsonObject merged = merge(baseline, local, remote);
-		return merged.equals(remote) ? null : merged;
+		return SharingWireJson.equivalent(merged, remote) ? null : merged;
 	}
 
 	static JsonObject merge(JsonObject base, JsonObject local, JsonObject remote) {
@@ -102,8 +102,8 @@ final class PartyEditRebase {
 	}
 
 	private static JsonElement mergeValue(JsonElement base, JsonElement local, JsonElement remote, String key) {
-		if (Objects.equals(base, local)) return copy(remote);
-		if (Objects.equals(base, remote)) return copy(local);
+		if (SharingWireJson.equivalent(base, local)) return copy(remote);
+		if (SharingWireJson.equivalent(base, remote)) return copy(local);
 		if (local == null || remote == null) return copy(remote);
 		if ((base == null || base.isJsonObject()) && local.isJsonObject() && remote.isJsonObject()) {
 			JsonObject before = base == null ? new JsonObject() : base.getAsJsonObject(), ours = local.getAsJsonObject(), theirs = remote.getAsJsonObject();
@@ -114,7 +114,7 @@ final class PartyEditRebase {
 				JsonElement value = mergeValue(before.get(property), ours.get(property), theirs.get(property), property);
 				if (value != null) result.add(property, value);
 			}
-			if (ours.has("sharingEdit") && !withoutAttribution(result).equals(withoutAttribution(theirs))) {
+			if (ours.has("sharingEdit") && !SharingWireJson.equivalent(withoutAttribution(result), withoutAttribution(theirs))) {
 				result.add("sharingEdit", ours.get("sharingEdit").deepCopy());
 			}
 			return result;

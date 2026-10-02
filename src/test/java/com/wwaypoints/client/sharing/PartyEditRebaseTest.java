@@ -11,6 +11,35 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PartyEditRebaseTest {
+	@Test void wireEquivalentFloatSnapshotsDoNotCreatePhantomEdits() {
+		JsonObject local = hsvSnapshot(), base = JsonParser.parseString(local.toString()).getAsJsonObject();
+		JsonObject remote = base.deepCopy();
+		add(remote, "new-remote");
+		var edits = new PartyEditRebase();
+		edits.acknowledged("party", 1, base);
+		assertNull(edits.rebase("party", 1, local, remote), "Float widening must not republish an untouched recipient snapshot");
+	}
+
+	@Test void genuineLocalColorEditSurvivesAnUnrelatedRemoteWireRevision() {
+		JsonObject base = hsvSnapshot(), local = base.deepCopy();
+		JsonObject remote = JsonParser.parseString(base.toString()).getAsJsonObject();
+		add(remote, "new-remote");
+		item(local, "waypoint").getAsJsonObject("color").addProperty("h", 217.21154f);
+		JsonObject expected = JsonParser.parseString(local.toString()).getAsJsonObject();
+		JsonObject merged = PartyEditRebase.merge(base, local, remote);
+		assertEquals(item(expected, "waypoint").getAsJsonObject("color").toString(), item(merged, "waypoint").getAsJsonObject("color").toString());
+		assertNotNull(item(merged, "new-remote"));
+		item(remote, "waypoint").getAsJsonObject("color").addProperty("h", 10.5);
+		assertEquals(10.5, item(PartyEditRebase.merge(base, local, remote), "waypoint").getAsJsonObject("color").get("h").getAsDouble(), "A genuine competing remote hue still wins");
+	}
+
+	private static JsonObject hsvSnapshot() {
+		JsonObject result = snapshot("waypoint"), color = new JsonObject();
+		color.addProperty("h", 204.70587f); color.addProperty("s", 0.64321f); color.addProperty("v", 0.93333f);
+		item(result, "waypoint").add("color", color);
+		return result;
+	}
+
 	@Test
 	void simultaneousDistinctCreationsSurviveRepeatedRevisionConflicts() {
 		var edits = new PartyEditRebase();

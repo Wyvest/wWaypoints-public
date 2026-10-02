@@ -32,6 +32,8 @@ final class SharingLiveConnection {
 	/** Entitlement changed, or a message is waiting. Never implied by ALL. */
 	static final int CLIENT = 8;
 	static final int PRESENCE = 16;
+	/** Proven world-only discovery change; can skip a confirmed Party roster read. */
+	static final int WORLD_PRESENCE = 64;
 	/** A successful socket establishment, not a data invalidation. */
 	static final int OPENED = 32;
 	private static final long STALE_MS = 130_000L;
@@ -81,6 +83,7 @@ final class SharingLiveConnection {
 	// all. Without a baseline the client has to read; with one it can compare.
 	private boolean baseline;
 	private long revAll, revParty, revFolders, revClient, revPresence;
+	private final SharingPresenceHints presenceHints = new SharingPresenceHints();
 
 	SharingLiveConnection() {
 		this(defaultConnector(), System::currentTimeMillis, () -> ThreadLocalRandom.current().nextLong(500L));
@@ -163,6 +166,7 @@ final class SharingLiveConnection {
 		// Revisions belong to an account. Dropping them with the token stops a
 		// different account inheriting another's baseline and skipping reads.
 		baseline = false;
+		presenceHints.reset();
 		revAll = revParty = revFolders = revClient = revPresence = 0L;
 		if (previous != null) previous.abort();
 	}
@@ -279,13 +283,14 @@ final class SharingLiveConnection {
 			if (party != revParty) refresh |= PARTY;
 			if (folders != revFolders) refresh |= FOLDERS;
 			if (client != revClient) refresh |= CLIENT;
-			if (presence != revPresence) refresh |= PRESENCE;
+			refresh |= presenceHints.accept(event, presence != revPresence);
 		}
 		revAll = all;
 		revParty = party;
 		revFolders = folders;
 		revClient = client;
 		revPresence = presence;
+		if (!baseline) presenceHints.accept(event, true);
 		baseline = true;
 	}
 
@@ -300,8 +305,9 @@ final class SharingLiveConnection {
 		switch (kind) {
 			case "presence" -> {
 				if (revision != 0L && revision == revPresence) return;
+				boolean changed = revision == 0L || revision != revPresence;
 				revPresence = revision;
-				refresh |= PRESENCE;
+				refresh |= presenceHints.accept(event, changed);
 			}
 			case "party" -> {
 				if (revision != 0L && revision == revParty) return;

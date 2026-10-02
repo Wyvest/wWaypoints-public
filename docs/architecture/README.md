@@ -142,6 +142,13 @@ player-list visibility, while Party Folders use authenticated membership anywher
 on the same server network. Presence also
 marks validated local in-world names as `self:` aliases so server nicknames can
 be matched without replacing the authenticated Minecraft identity.
+An unpublished vanilla singleplayer world has no sharing server identity. Its sharing
+tick closes the event socket and returns before presence, discovery, inbox, folder,
+or Party requests. Opening the world to LAN or starting an Essential-hosted session
+provides a sharing identity on the next client tick; normal sharing resumes without
+a backend poll to discover guests. Empty multiplayer or published hosting sessions
+remain eligible because another player can join. Initial account validation and the
+one-time runtime activity registration are separate from sharing scans.
 `SharingPresenceCache` reuses acknowledged presence when location and visible
 players match; manual picker refresh does not discard a valid acknowledgement or
 pause other sharing work. `SharingPlayerDiscovery` coalesces concurrent picker
@@ -161,6 +168,11 @@ or the user refreshes. It captures the revision at request start so an event dur
 a pending read survives completion. Identical results preserve widgets, focus,
 search, and selection. Discovery still requires backend-verified mutual visibility;
 the local tab list never proves that another player has the mod.
+`SharingPresenceHints` consumes optional network/world socket fingerprints while
+retaining the legacy combined presence revision. Proven world-only TAB changes
+invalidate discovery without rereading a confirmed Party roster. Pending acceptance,
+local/native recovery and exhausted departure cleanup retain their existing refresh
+opportunities; missing, partial or invalid scope fields use the legacy path.
 
 Party ownership responses distinguish the logical Hoplite host from the authenticated
 backend coordinator. The client also verifies that an `owned` response names the
@@ -204,7 +216,13 @@ There is no connected safety refresh or disconnected REST polling fallback.
 attempts; a successful read schedules nothing. `PartySyncService` likewise leaves
 no next read after success. Reconnect baselines repair changed revisions.
 The `presence` channel uses an opaque semantic hash: compare equality, never ordering.
-It invalidates discovery/local-party presence without refreshing every folder or inbox.
+It invalidates discovery and scoped Party roster metadata without refreshing folders or inboxes.
+`PartyPresenceRefresh` also preserves pending native cleanup and one-shot full recovery for
+local shells, native parties without a cloud snapshot, and pending invitation acceptance.
+Established cloud Party state uses `party`/`all` signals and existing context/native changes
+for full reads. This depends on the backend Party fingerprint covering host/member identity,
+membership, entitlement, connection state, context, payload and Warp policy; roster discovery
+continues to update native aliases, connectivity observations and account display names.
 `SharingWireJson` compares serialized numeric values exactly with decimal arithmetic for
 Party edit rebasing and last-editor attribution. Local float widening must neither manufacture
 recipient edits nor turn an unchanged remote color into a competing edit; genuine remote
@@ -1157,9 +1175,10 @@ Party HTTP responses carry optional `X-WWaypoints-Presence-Age` metadata on both
 the transport converts server heartbeat ages to conservative local times using request start,
 never reuses cached presence metadata, and preserves the folder's ETag/body cache. This avoids
 comparing client/server clocks or letting pre-disconnect presence clear a fresh disconnect.
-Filtered network-player responses carry the same metadata for local-only parties. While a confirmed
-disconnect is unresolved, native and backend presence changes request an authoritative
-Party refresh; there is no timed fallback or five-minute safety refresh.
+Filtered network-player responses carry the same metadata for local and cloud parties.
+Native disconnect changes request an authoritative Party refresh; backend presence signals
+refresh scoped roster observations, which can clear a confirmed disconnect without rereading
+the Party tree. There is no timed fallback or five-minute safety refresh.
 Hoplite can omit every
 status marker from an online member's own row, so a bare username inside a confirmed party-list
 response is also a member entry. Party-list checks are one-shot and event-driven:

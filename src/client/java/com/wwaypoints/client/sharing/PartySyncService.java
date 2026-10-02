@@ -269,7 +269,12 @@ public final class PartySyncService {
 	public void requestImmediateSync() {
 		requestSync(false);
 	}
-
+	void requestPresenceRefresh(boolean worldOnly) {
+		PartyPresenceRefresh.request(latestParty != null && info.present() && !info.localOnly(), info.localOnly(),
+			com.wwaypoints.client.hoplite.HoplitePartyIntegration.active(),
+			com.wwaypoints.client.hoplite.HoplitePartyIntegration.awaitingAcceptedParty(), worldOnly,
+			() -> requestSync(false), localPresence::request, nativeCleanup::request);
+	}
 	public long leadershipContextEpoch() { return latestParty == null ? 0L : latestParty.contextEpoch(); }
 
 	void tick(Minecraft client, SharingWorldContext context, String token) {

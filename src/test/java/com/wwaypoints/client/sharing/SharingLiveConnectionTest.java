@@ -286,6 +286,26 @@ class SharingLiveConnectionTest {
 		assertEquals(SharingLiveConnection.MAX_CONNECT_ATTEMPTS, h.attempts.size());
 	}
 
+	@Test void scopedWorldEventsAndReconnectDoNotRequestPartyRosterRefresh() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket first = h.open(0);
+		first.text("{\"type\":\"ready\",\"presence\":10,\"presence_network\":20,\"presence_world\":30}", true);
+		assertEquals(initialRefresh(), h.connection.takeRefresh());
+		first.text("{\"type\":\"changed\",\"kind\":\"presence\",\"rev\":11,\"presence_network\":20,\"presence_world\":31}", true);
+		assertEquals(SharingLiveConnection.WORLD_PRESENCE, h.connection.takeRefresh());
+		first.listener.onClose(first, 1000, "");
+		h.now.set(1_000L);
+		h.connection.tick("account-a");
+		FakeSocket second = h.open(1);
+		second.text("{\"type\":\"ready\",\"presence\":12,\"presence_network\":20,\"presence_world\":32}", true);
+		assertEquals(SharingLiveConnection.OPENED | SharingLiveConnection.WORLD_PRESENCE, h.connection.takeRefresh());
+		second.text("{\"type\":\"changed\",\"kind\":\"presence\",\"rev\":13,\"presence_network\":21,\"presence_world\":32}", true);
+		assertEquals(SharingLiveConnection.PRESENCE, h.connection.takeRefresh());
+		second.text("{\"type\":\"changed\",\"kind\":\"presence\",\"rev\":14}", true);
+		assertEquals(SharingLiveConnection.PRESENCE, h.connection.takeRefresh(), "rolling older backend retains legacy roster refresh");
+	}
+
 	private static int initialRefresh() {
 		return SharingLiveConnection.ALL | SharingLiveConnection.CLIENT | SharingLiveConnection.PRESENCE | SharingLiveConnection.OPENED;
 	}

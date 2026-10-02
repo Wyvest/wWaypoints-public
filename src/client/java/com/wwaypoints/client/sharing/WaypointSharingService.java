@@ -168,10 +168,11 @@ public final class WaypointSharingService {
 
 	private void acceptStreamRefresh(int refresh) {
 		if ((refresh & SharingLiveConnection.OPENED) != 0) { presence.clear(); presenceSchedule.clear(); }
-		if ((refresh & SharingLiveConnection.PRESENCE) != 0) { lookup.clear(); discoveryRevision++; }
+		if ((refresh & (SharingLiveConnection.PRESENCE | SharingLiveConnection.WORLD_PRESENCE)) != 0) { lookup.clear(); discoveryRevision++; }
 		resourceRefresh.request(refresh & (SharingLiveConnection.INBOX | SharingLiveConnection.FOLDERS));
-		if ((refresh & (SharingLiveConnection.PARTY | SharingLiveConnection.PRESENCE)) != 0)
+		if ((refresh & SharingLiveConnection.PARTY) != 0)
 			PartySyncService.get().requestSync((refresh & SharingLiveConnection.INBOX) != 0);
+		else if ((refresh & (SharingLiveConnection.PRESENCE | SharingLiveConnection.WORLD_PRESENCE)) != 0) PartySyncService.get().requestPresenceRefresh((refresh & SharingLiveConnection.PRESENCE) == 0);
 	}
 
 	public void loadPlayers(Consumer<Result<List<Player>>> callback) {

@@ -13,16 +13,30 @@ final class WorldRenderSubmissionContractTest {
 	@Test
 	void draws262HighlightsAfterWaterWithoutSubmittingThemALateFrame() throws IOException {
 		String source = Files.readString(Path.of("src/client/java/com/wwaypoints/client/MultiBufferSource.java"));
-		assertTrue(source.contains("submit.order(0) instanceof SubmitNodeCollection collection"));
-		assertTrue(source.contains("collection.afterTerrain.submit(new CustomFeatureRenderer.Submit("),
-			"The default blended custom-geometry phase draws before water and loses highlight color");
-		assertTrue(source.contains("matrices.last().copy(), type, geometry"), "Keep captured geometry and its native render type");
+		assertTrue(source.contains("submit.order(0) instanceof SubmitNodeCollection"));
+		assertTrue(source.contains("WaypointLateWorldRenderer.submit(type, vertices)"),
+			"Default world phases precede translucent backgrounds and lose highlight color");
 		assertTrue(source.contains("submit.submitCustomGeometry(matrices, type, geometry)"),
 			"Keep custom collector implementations compatible");
 		String pipelines = Files.readString(Path.of("src/client/java/com/wwaypoints/client/WaypointBlockRenderTypes.java"));
 		assertTrue(pipelines.contains(".withDepthWrite(false)"), "Highlights must not occlude later world geometry");
 		assertTrue(pipelines.contains("RenderPipelineBuilderCompat.visibleDe" + "pthTestFunction()"),
 			"Drawing after water must retain opaque-block occlusion");
+	}
+
+	@Test
+	void drawsAfterCloudsBeforeVanillaClearsWorldDepth() throws IOException {
+		String mixin = Files.readString(Path.of("src/client/java/com/wwaypoints/client/mixin/LevelRendererLateWaypointMixin.java"));
+		assertTrue(mixin.contains("method = \"addAlwaysOnTopPass\", at = @At(\"HEAD\")"));
+		assertTrue(mixin.contains("WaypointLateWorldRenderer.beginFrame()"));
+		assertTrue(mixin.contains("WaypointLateWorldRenderer.close()"));
+		String renderer = Files.readString(Path.of("src/client/java/com/wwaypoints/client/WaypointLateWorldRenderer.java"));
+		assertTrue(renderer.contains("pass.readsAndWrites(targets.main)"), "The frame graph must retain and order the overlay");
+		assertFalse(renderer.contains("clearDepthTexture"), "Opaque-block depth must survive the overlay");
+		assertTrue(renderer.contains("type.prepare()"), "Preserve native pipelines and this frame's world transform");
+		assertTrue(renderer.contains("buffer.endFrame()") && renderer.contains("buffer.endDraw()"));
+		String descriptor = Files.readString(Path.of("build.mixin-resources.gradle.kts"));
+		assertTrue(descriptor.contains("mixins += \"LevelRendererLateWaypointMixin\""));
 	}
 
 	@Test

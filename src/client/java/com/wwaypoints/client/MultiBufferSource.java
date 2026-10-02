@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 //? if =26.2 {
 import net.minecraft.client.renderer.SubmitNodeCollection;
-import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
 //?}
 import net.minecraft.client.renderer.rendertype.RenderType;
 
@@ -46,10 +45,9 @@ interface MultiBufferSource {
 			PoseStack matrices = new PoseStack();
 			SubmitNodeCollector.CustomGeometryRenderer geometry = (pose, out) -> vertices.forEach(vertex -> vertex.replay(out));
 			//? if =26.2 {
-			// The default blended custom phase precedes water. Collect now, but draw
-			// after translucent terrain so water behind a waypoint cannot erase it.
-			if (submit.order(0) instanceof SubmitNodeCollection collection) {
-				collection.afterTerrain.submit(new CustomFeatureRenderer.Submit(matrices.last().copy(), type, geometry));
+			// Collect now; draw after clouds/composition while world depth remains intact.
+			if (submit.order(0) instanceof SubmitNodeCollection) {
+				WaypointLateWorldRenderer.submit(type, vertices);
 				return;
 			}
 			//?}

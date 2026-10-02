@@ -113,6 +113,9 @@ tasks.named<ProcessResources>("processResources") {
 		if (generatedMixinLoader == "forge" && compareVersion(generatedMixinMinecraftVersion, "26.2") >= 0) {
 			mixins += "ForgeLevelRendererSubmitMixin"
 		}
+		if (generatedMixinMinecraftVersion == "26.2") {
+			mixins += "LevelRendererLateWaypointMixin"
+		}
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.5") < 0) {
 			mixins += "LegacyRenderStateShardAccessor"
 			if (generatedMixinLoader == "fabric" || generatedMixinLoader == "quilt") {

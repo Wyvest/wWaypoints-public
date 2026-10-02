@@ -169,6 +169,14 @@ authenticated player before exposing leader-only controls; absent capability fie
 for confirmed Hoplite-only members, and `owner_wwaypoints_user` prevents a vanilla host
 from being presented as a connected mod user. Any connected wWaypoints participant keeps
 the folder alive, and a paid host or any accepted paid member sponsors editing for everyone.
+
+`HopliteTransferRequest` confirms a requested leadership change once native leadership
+and the authoritative cloud owner agree for the original Party, account and connection
+generation, with a server context epoch newer than the request's baseline. Another
+participant completing the transfer resolves the pending callback
+before its deadline; an `owner_required` reconciliation race requests one fresh Party read
+without weakening backend permissions or repeating the native promotion.
+
 When a tracked cloud party disappears or its explicit disband notification arrives,
 Hoplite integration requests a fresh native roster and pauses folder recreation until
 that response arrives. Cloud removal alone does not clear native membership; scan

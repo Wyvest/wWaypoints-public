@@ -270,6 +270,8 @@ public final class PartySyncService {
 		requestSync(false);
 	}
 
+	public long leadershipContextEpoch() { return latestParty == null ? 0L : latestParty.contextEpoch(); }
+
 	void tick(Minecraft client, SharingWorldContext context, String token) {
 		if (client == null || context == null || token == null || token.isBlank()) return;
 		if (api.retryAfterMillis(token) > 0) return;
@@ -587,7 +589,7 @@ public final class PartySyncService {
 			if (error == null) nextSyncAt = 0L;
 			complete(client, callback, error == null
 				? WaypointSharingService.Result.success(username + " now leads the Party Folder.")
-				: WaypointSharingService.Result.failure(message(error)));
+				: WaypointSharingService.Result.failure(message(error), errorCodeOf(error)));
 		}));
 	}
 

@@ -30,7 +30,7 @@ public final class HoplitePartyIntegration {
 	private static List<WaypointSharingService.Invitation> hiddenPartyInvitations = List.of();
 	private static LeaveRequest leaveRequest;
 	private static DisbandRequest disbandRequest;
-	private static TransferRequest transferRequest;
+	private static HopliteTransferRequest transferRequest;
 	private static boolean transferInFlight;
 	private static Object connection, level;
 	private static long nextAction, partyCheckAt, generation, partyUiRevision;
@@ -285,11 +285,11 @@ public final class HoplitePartyIntegration {
 			request.callback.accept(WaypointSharingService.Result.failure(
 				"Hoplite did not confirm the disband. The Party Folder was kept."));
 		}
-		if (transferRequest != null && !transferInFlight && now >= transferRequest.deadline) {
-			TransferRequest request = transferRequest;
+		confirmObservedTransfer();
+		if (transferRequest != null && !transferInFlight && transferRequest.expired(now)) {
+			HopliteTransferRequest request = transferRequest;
 			transferRequest = null;
-			request.callback.accept(WaypointSharingService.Result.failure(
-				"Hoplite did not confirm the ownership transfer. The Party Folder was not transferred."));
+			request.fail("Hoplite did not confirm the ownership transfer. The Party Folder was not transferred.");
 		}
 		if (disbandRequest != null) return;
 		if (pending || leaveRequest != null || now < nextAction) return;
@@ -692,7 +692,8 @@ public final class HoplitePartyIntegration {
 			callback.accept(WaypointSharingService.Result.failure("That member cannot receive ownership right now."));
 			return true;
 		}
-		transferRequest = new TransferRequest(key, System.currentTimeMillis() + 10_000, callback);
+		transferRequest = new HopliteTransferRequest(key, info.partyId(), self(), generation, PartySyncService.get().leadershipContextEpoch(),
+			System.currentTimeMillis() + 10_000, callback);
 		Minecraft.getInstance().getConnection().sendCommand("p promote " + target);
 		return true;
 	}
@@ -755,18 +756,16 @@ public final class HoplitePartyIntegration {
 		var info = PartySyncService.get().snapshot();
 		if (!managesLinkedParty()
 			|| STATE.members().stream().noneMatch(member -> member.equalsIgnoreCase(promotedLeader))) return;
-		TransferRequest request = transferRequest;
+		HopliteTransferRequest request = transferRequest;
 		if (request != null && !request.username.equalsIgnoreCase(promotedLeader)) {
 			transferRequest = null;
-			request.callback.accept(WaypointSharingService.Result.failure(
-				"Hoplite promoted a different member. Refreshing Party Folder ownership."));
+			request.fail("Hoplite promoted a different member. Refreshing Party Folder ownership.");
 			request = null;
 		}
 		if (!backendPartyCallsAvailable(info)) {
 			if (request != null && transferRequest == request) {
 				transferRequest = null;
-				request.callback.accept(WaypointSharingService.Result.success(
-					promotedLeader + " now leads the Hoplite party."));
+				request.succeed(promotedLeader + " now leads the Hoplite party.");
 			}
 			nextAction = 0;
 			requestReconciliation();
@@ -776,27 +775,47 @@ public final class HoplitePartyIntegration {
 		if (!BACKEND_ACTIONS.begin(action, System.currentTimeMillis())) return;
 		long writeTicket = BACKEND_ACTIONS.ticket(action);
 		transferInFlight = true;
-		TransferRequest matched = request;
+		HopliteTransferRequest matched = request;
 		long epoch = generation;
 		PartySyncService.get().transferFolderOwnership(PartySyncService.get().displayUsername(
 			LocalPlayerIdentity.canonicalSelf(STATE.displayName(promotedLeader))), result -> {
 			if (epoch != generation) return;
 			transferInFlight = false;
-			if (!BACKEND_ACTIONS.finished(action, writeTicket, result.successful(), true, System.currentTimeMillis(), 10_000)) return;
-			nextAction = System.currentTimeMillis() + (result.successful() ? 1_000 : 10_000);
-			if (result.successful()) confirmedPromotedLeader = "";
-			HoplitePartyDiagnostics.decision(result.successful()
+			confirmObservedTransfer();
+			boolean succeeded = result.successful() || matched != null && matched.confirmed;
+			if (!BACKEND_ACTIONS.finished(action, writeTicket, succeeded, true, System.currentTimeMillis(), 10_000)) return;
+			boolean awaitConfirmation = !succeeded && matched != null && transferRequest == matched
+				&& "owner_required".equals(result.errorCode());
+			nextAction = awaitConfirmation ? 0 : System.currentTimeMillis() + (succeeded ? 1_000 : 10_000);
+			if (succeeded) confirmedPromotedLeader = "";
+			if (awaitConfirmation) PartySyncService.get().requestImmediateSync();
+			HoplitePartyDiagnostics.decision(succeeded
 				? "Party Folder leadership transferred to " + promotedLeader
+				: awaitConfirmation ? "Awaiting shared Party leadership confirmation for " + promotedLeader
 				: "Party Folder leadership transfer failed for " + promotedLeader + ": " + result.error());
 			if (matched != null && transferRequest == matched) {
-				transferRequest = null;
-				matched.callback.accept(result);
-			} else if (!result.successful()) {
+				if (!awaitConfirmation) {
+					transferRequest = null;
+					if (succeeded) matched.succeed(result.value()); else matched.fail(result.error());
+				}
+			} else if (!succeeded) {
 				Minecraft mc = Minecraft.getInstance();
 				com.wwaypoints.client.compat.ClientMessageCompat.chat(mc, Component.literal(result.error()));
 			}
 			requestReconciliation();
 		});
+	}
+	private static void confirmObservedTransfer() {
+		HopliteTransferRequest request = transferRequest;
+		if (request == null || !STATE.known() || !managesLinkedParty()) return;
+		var party = PartySyncService.get();
+		var info = party.snapshot();
+		if (info.localOnly() || !info.active() || !party.onCurrentNetwork()) return;
+		String target = party.displayUsername(LocalPlayerIdentity.canonicalSelf(STATE.displayName(request.username)));
+		if (request.confirm(info.partyId(), self(), generation, party.leadershipContextEpoch(), STATE.leader(), target, info.owner())) {
+			transferRequest = null;
+			confirmedPromotedLeader = "";
+		}
 	}
 	static boolean backendPartyCallsAvailable(PartySyncService.Info info) {
 		return info != null && !info.localOnly() && info.active() && info.canCoordinate();
@@ -883,10 +902,10 @@ public final class HoplitePartyIntegration {
 		if (request != null) request.callback.accept(WaypointSharingService.Result.failure(message));
 	}
 	private static void failLinkedTransfer(String message) {
-		TransferRequest request = transferRequest;
+		HopliteTransferRequest request = transferRequest;
 		transferRequest = null;
 		transferInFlight = false;
-		if (request != null) request.callback.accept(WaypointSharingService.Result.failure(message));
+		if (request != null) request.fail(message);
 	}
 	private static final class LeaveRequest {
 		private long deadline;
@@ -900,17 +919,6 @@ public final class HoplitePartyIntegration {
 		private long deadline;
 		private final Consumer<WaypointSharingService.Result<String>> callback;
 		private DisbandRequest(long deadline, Consumer<WaypointSharingService.Result<String>> callback) {
-			this.deadline = deadline;
-			this.callback = callback;
-		}
-	}
-	private static final class TransferRequest {
-		private final String username;
-		private final long deadline;
-		private final Consumer<WaypointSharingService.Result<String>> callback;
-		private TransferRequest(String username, long deadline,
-			Consumer<WaypointSharingService.Result<String>> callback) {
-			this.username = username;
 			this.deadline = deadline;
 			this.callback = callback;
 		}

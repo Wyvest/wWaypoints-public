@@ -94,8 +94,9 @@ final class SharingHttpTransport {
 	}
 
 	CompletableFuture<Response> request(String token, String path, String method, String json) {
+		final boolean respectCooldown = !userInitiated(path, method);
 		final SharingRetryBackoff.Ticket ticket;
-		try { ticket = backoff.begin(base + "\u0000" + token, !userInitiated(path, method)); }
+		try { ticket = backoff.begin(base + "\u0000" + token, respectCooldown); }
 		catch (RuntimeException error) { return CompletableFuture.failedFuture(error); }
 		long requestStartedAt = System.currentTimeMillis();
 		final Cached previous;
@@ -131,7 +132,7 @@ final class SharingHttpTransport {
 			return request.build();
 		}).thenCompose(request -> {
 			backoff.validate(ticket);
-			backoff.check(ticket.key());
+			if (respectCooldown) backoff.check(ticket.key());
 			return CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream());
 		})
 			.thenCompose(response -> CompletableFuture.supplyAsync(() -> {

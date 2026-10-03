@@ -47,4 +47,28 @@ class PushRefreshScheduleTest {
 		schedule.complete(read, true, 1, 0);
 		assertNull(schedule.begin(86_400_000));
 	}
+
+	@Test void discoveryCadenceCoalescesHintsWithoutPollingOrLosingTheNewestDemand() {
+		var schedule = new PushRefreshSchedule(SharingPlayerDiscovery.REFRESH_INTERVAL_MS);
+		schedule.request(1);
+		var first = schedule.begin(100);
+		assertNotNull(first);
+		for (long now = 110; now < 3_100; now += 10) {
+			schedule.request(2);
+			assertNull(schedule.begin(now));
+		}
+		schedule.complete(first, false, 200, 0);
+		assertEquals(2, schedule.begin(3_100).scope(), "New hints survive the previous completion and share one read");
+		assertNull(schedule.begin(100_000), "Cadence alone never generates another request");
+	}
+
+	@Test void discoveryCadenceStillHonorsLongerServerBackpressure() {
+		var schedule = new PushRefreshSchedule(SharingPlayerDiscovery.REFRESH_INTERVAL_MS);
+		schedule.request(1);
+		var read = schedule.begin(100);
+		schedule.complete(read, true, 200, 10_000);
+		assertNull(schedule.begin(3_100));
+		assertNull(schedule.begin(10_199));
+		assertNotNull(schedule.begin(10_200));
+	}
 }

@@ -68,9 +68,13 @@ Storage and sharing identities are separate; do not normalize Party save keys.
 Presence publishes changed location/visibility and after socket establishment.
 Acknowledged presence gates dependent reads. `SharingPresenceCache` coalesces
 publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat.
-Tab-list churn invalidates discovery without changing stable location identity.
+Tab-list churn invalidates discovery freshness without clearing verified previews
+or pending reads; location/account changes still discard them.
 
-`SharingPlayerDiscovery` coalesces scope reads and retains verified previews.
+`SharingPlayerDiscovery` coalesces scope reads, retains verified previews and spaces
+demanded world/network reads by three seconds. Queued demand uses the latest context
+and is cancelled before dispatch after lifecycle resets. `PartyLocalPresence` applies
+the same minimum cadence to pending roster hints. Neither cadence creates idle reads.
 `screen/ShareRecipientDiscovery` and `ShareRecipientRefresh` retain newer pending
 revisions, discard superseded results, and preserve input on identical results.
 Tab lists provide visibility, never proof of mod availability; exact manual
@@ -155,7 +159,10 @@ changes remain local with export/rejoin feedback.
 
 `SharingHttpTransport` provides bounded decoding, opportunistic gzip, account-scoped
 ETag caching and `SharingRetryBackoff` cooldowns. Only validated 304 responses reuse
-cached data. Admission rejection and an uncertain committed write are different:
+cached data. Deliberate POST actions bypass existing background cooldowns at both
+request checks; reads, presence, uploads and one-time sends honor them. Server
+responses still establish backpressure, and lifecycle validation applies to all work.
+Admission rejection and an uncertain committed write are different:
 only HTTP 429 skips post-failure write reconciliation. Lifecycle/token guards
 discard obsolete completions. Every backend request, including auth/activity/socket
 handshake, must send `X-WWaypoints-Version` from `ClientReleaseVersion.current()`.

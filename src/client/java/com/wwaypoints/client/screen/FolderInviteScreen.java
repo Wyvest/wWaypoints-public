@@ -50,6 +50,7 @@ final class FolderInviteScreen extends ScaledModalScreen {
 		ShareRecipientDiscovery.load(WaypointSharingService.get(), scope, loaded && !recipientRefresh.background(), result -> {
 			boolean rebuild = recipientRefresh.finished(result);
 			discovering = false;
+			if (ShareRecipientDiscovery.superseded(result)) return;
 			loaded = true;
 			failed = !result.successful();
 			if (result.successful()) {
@@ -58,7 +59,6 @@ final class FolderInviteScreen extends ScaledModalScreen {
 				picker.setAvailable(result.value().stream().map(WaypointSharingService.Player::username)
 					.filter(username -> !existing.contains(username.toLowerCase(Locale.ROOT))).toList());
 			}
-			else notice = result.error();
 			if (rebuild && ScreenPopupHost.isActive(this)) refresh();
 		});
 	}
@@ -124,12 +124,13 @@ final class FolderInviteScreen extends ScaledModalScreen {
 			graphics.drawString(font, com.wwaypoints.client.sharing.SharedFolderItemLimits.SUMMARY,
 				panelX + padding, panelY + 38, UiTheme.TEXT_MUTED, false);
 		picker.render(graphics, font);
-		if (notice.isBlank() && !picker.selected().isEmpty()) {
+		String displayedNotice = notice.isBlank() ? recipientRefresh.error() : notice;
+		if (displayedNotice.isBlank() && !picker.selected().isEmpty()) {
 			int count = picker.selected().size();
 			graphics.drawCenteredString(font, count + (count == 1 ? " player selected" : " players selected"),
 				panelX + panelWidth / 2, panelY + panelHeight - 56, UiTheme.TEXT_MUTED);
 		}
-		if (!notice.isBlank()) graphics.drawString(font, notice, panelX + padding, panelY + panelHeight - 60, UiTheme.TEXT_MUTED, false);
+		if (!displayedNotice.isBlank()) graphics.drawString(font, displayedNotice, panelX + padding, panelY + panelHeight - 60, UiTheme.TEXT_MUTED, false);
 	}
 	@Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event != null && event.button() == 0 && picker.click(event.x() / screenScale, event.y() / screenScale)) return true;

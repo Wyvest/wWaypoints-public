@@ -10,7 +10,9 @@ final class ShareRecipientRefresh {
 	private List<WaypointSharingService.Player> players;
 	private Boolean successful;
 	private boolean background;
+	private String error = "";
 	boolean background() { return background; }
+	String error() { return error; }
 
 	void started() { schedule.started(WaypointSharingService.get().discoveryRevision()); }
 
@@ -23,6 +25,11 @@ final class ShareRecipientRefresh {
 	}
 
 	boolean finished(WaypointSharingService.Result<List<WaypointSharingService.Player>> result) {
+		if (ShareRecipientDiscovery.superseded(result)) {
+			background = false;
+			return false;
+		}
+		error = result.successful() ? "" : result.error();
 		List<WaypointSharingService.Player> next = result.successful() ? List.copyOf(result.value()) : players;
 		boolean changed = successful == null || successful != result.successful() || !java.util.Objects.equals(players, next);
 		players = next;

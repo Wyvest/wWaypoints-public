@@ -138,6 +138,7 @@ public final class HoplitePartyIntegration {
 	}
 	public static void menuContent(int id) { HopliteMenuScan.content(id); }
 	public static void outgoingCommand(String command) {
+		HopliteChatListScan.outgoingCommand();
 		if (!enabled()) return;
 		String value = command.toLowerCase(Locale.ROOT);
 		String[] parts = value.trim().split("\\s+");
@@ -156,7 +157,7 @@ public final class HoplitePartyIntegration {
 		if (!active()) return false;
 		String text = HoplitePartyState.normalize(message.getString());
 		// Consume a correlated list result before a departure invalidates its scan.
-		boolean listResponse = HopliteChatListScan.system(text);
+		boolean listResponse = HopliteChatListScan.system(message);
 		if (enabled()) {
 			Set<String> before = STATE.members();
 			String beforeLeader = STATE.leader();

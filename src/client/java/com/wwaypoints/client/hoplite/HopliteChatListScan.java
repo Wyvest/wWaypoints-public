@@ -1,12 +1,15 @@
 package com.wwaypoints.client.hoplite;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.List;
 
 /** Correlates suppressed paged list commands with their exact Hoplite chat response. */
 final class HopliteChatListScan {
 	private static HopliteChatListParser parser;
+	private static final HopliteChatCommandErrors COMMAND_ERRORS = new HopliteChatCommandErrors();
 	private static Runnable done;
 	private static long deadline;
 	private static boolean resumePartyAfterFriends;
@@ -35,10 +38,20 @@ final class HopliteChatListScan {
 		return true;
 	}
 
-	static boolean system(String raw) {
+	static void outgoingCommand() {
+		// A player's intervening command owns any subsequent generic error heading.
+		COMMAND_ERRORS.cancel();
+	}
+
+	static boolean system(Component message) {
 		HopliteChatListParser current = parser;
 		if (current == null) return false;
-		String text = HoplitePartyState.normalize(raw);
+		String text = HoplitePartyState.normalize(message.getString());
+		if (COMMAND_ERRORS.accept(text, hasTranslation(message, "command.unknown.command"),
+			hasTranslation(message, "command.context.here"))) {
+			if (COMMAND_ERRORS.failed()) finish(false, true);
+			return true;
+		}
 		if (current.kind() == HopliteChatListParser.Kind.PARTY && text.equals("You are not in a party!")) {
 			HoplitePartyIntegration.roster(List.of());
 			finish(true, true);
@@ -78,8 +91,15 @@ final class HopliteChatListScan {
 
 	private static void sendCurrentPage(Minecraft mc) {
 		if (parser == null || mc.getConnection() == null) return;
-		String command = parser.kind() == HopliteChatListParser.Kind.FRIENDS ? "fl " : "pl ";
-		mc.getConnection().sendCommand(command + parser.requestedPage());
+		String command = (parser.kind() == HopliteChatListParser.Kind.FRIENDS ? "fl " : "pl ") + parser.requestedPage();
+		mc.getConnection().sendCommand(command);
+		// The outgoing packet observer runs synchronously, so arm after it observes our command.
+		COMMAND_ERRORS.expect(command);
+	}
+
+	private static boolean hasTranslation(Component message, String key) {
+		if (message.getContents() instanceof TranslatableContents contents && contents.getKey().equals(key)) return true;
+		return message.getSiblings().stream().anyMatch(sibling -> hasTranslation(sibling, key));
 	}
 
 	private static void finish(boolean successful, boolean notifyParty) {
@@ -88,6 +108,7 @@ final class HopliteChatListScan {
 		boolean restartParty = resumePartyAfterFriends && parser.kind() == HopliteChatListParser.Kind.FRIENDS;
 		Runnable callback = done;
 		parser = null;
+		COMMAND_ERRORS.cancel();
 		done = null;
 		if (restartParty) resumePartyAfterFriends = false;
 		if (callback != null) Minecraft.getInstance().execute(callback);

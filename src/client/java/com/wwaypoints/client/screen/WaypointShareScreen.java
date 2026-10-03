@@ -520,6 +520,7 @@ final class WaypointShareScreen extends ScaledModalScreen {
 	private void finishPlayerLoad(WaypointSharingService.Result<List<WaypointSharingService.Player>> result) {
 		boolean rebuild = recipientRefresh.finished(result);
 		discovering = false;
+		if (ShareRecipientDiscovery.superseded(result)) return;
 		playersLoaded = true;
 		playerLoadFailed = !result.successful();
 		recipients.setPlayerEntitlements(result.successful() ? result.value() : List.of());

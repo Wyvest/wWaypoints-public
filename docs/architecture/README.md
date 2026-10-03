@@ -168,6 +168,10 @@ or the user refreshes. It captures the revision at request start so an event dur
 a pending read survives completion. Identical results preserve widgets, focus,
 search, and selection. Discovery still requires backend-verified mutual visibility;
 the local tab list never proves that another player has the mod.
+`ShareRecipientDiscovery` discards completions superseded by a newer discovery revision;
+the existing revision schedule reloads them without presenting an obsolete read as an
+outage. `ShareRecipientRefresh` owns discovery warnings and clears them after recovery,
+separately from invitation action notices.
 `SharingPresenceHints` consumes optional network/world socket fingerprints while
 retaining the legacy combined presence revision. Proven world-only TAB changes
 invalidate discovery without rereading a confirmed Party roster. Pending acceptance,
@@ -1185,8 +1189,11 @@ when every existing backend participant is present in the fresh authoritative Ho
 missing Hoplite members are invited after the leadership repair.
 
 `HopliteChatListScan` uses Hoplite's plain-chat `/pl [page]` and
-`/fl [page]` responses. It suppresses only correlated list headers, entries, and
-page footers. `ChatListenerCoordsMixin` routes server system messages through
+`/fl [page]` responses. It suppresses correlated list headers, entries, page
+footers, and vanilla unknown-command headings/cursor context for internally sent
+list commands. Any intervening outgoing command releases error suppression;
+failed scans retain the bounded retry flow without treating an error as an empty roster.
+`ChatListenerCoordsMixin` routes server system messages through
 `ChatCompat`: before 26.1 the native boolean means overlay (process false), while
 26.1+ uses it for server origin (process true) and routes overlays separately.
 Local client messages must not become native party evidence. Party reconciliation reads every required page and rejects a truncated final

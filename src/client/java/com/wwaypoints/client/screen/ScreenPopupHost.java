@@ -104,6 +104,20 @@ public final class ScreenPopupHost extends com.wwaypoints.client.compat.CompatSc
 	}
 
 	@Override
+	//? if >=1.21.11 {
+	public void resize(int width, int height) {
+		// Vanilla only resizes the active screen; keep every visible parent in sync.
+		if (parent != null) parent.resize(width, height);
+		super.resize(width, height);
+	}
+	//?} else {
+	/*public void resize(Minecraft minecraft, int width, int height) {
+		if (parent != null) parent.resize(minecraft, width, height);
+		super.resize(minecraft, width, height);
+	}
+	*///?}
+
+	@Override
 	public void tick() {
 		if (popup != null) {
 			popup.tick();

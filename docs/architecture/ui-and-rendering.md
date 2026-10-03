@@ -28,6 +28,7 @@ Keep editor undo, selection, layout invalidation, and persistence in step with a
 animation, tooltips, and popups. Reuse existing assets and native integer raster sizes.
 `ScreenPopupHost` initializes hosted screens through vanilla `Screen.init(...)` and forwards
 attach/detach lifecycle while retaining the visible parent for nested popups.
+Window resizing propagates through that parent chain before rebuilding the active popup.
 Modal rendering uses `GuiCompat.beginOverlay` before the backdrop to flush parent batches
 and preserve the legacy GUI depth boundary.
 

@@ -530,6 +530,11 @@ folder service, with zero or more recipients. The marker can remain on an active
 folder, so backend linkage and Party state take precedence when determining its
 lifecycle. No waypoint format change is needed.
 
+`WaypointListSearchListModel` supplies the current Party folder identity to
+`WaypointListTreeModel`. Root lists place that folder and its children first in every
+sort mode; ordinary folder ordering, search, folding, scoped views, and persisted
+waypoint order retain their existing behavior. A folder's name does not identify a Party.
+
 `WaypointSharedFolderEditor` owns shared-folder membership management in both list and
 map editors. Durable shared folders have one sharing lifecycle and no mode selector.
 Party Folders are created and managed only through Hoplite Party Management; they cannot

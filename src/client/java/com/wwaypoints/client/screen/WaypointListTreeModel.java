@@ -20,6 +20,7 @@ final class WaypointListTreeModel {
 	private final Set<String> closingGroupIds;
 	private final Set<String> closingFolderIds;
 	private final double[] clumpAverage;
+	private final String partyFolderId;
 
 	private WaypointListTreeModel(
 		WaypointManager manager,
@@ -28,7 +29,8 @@ final class WaypointListTreeModel {
 		Set<String> foldedFolderIds,
 		Set<String> closingGroupIds,
 		Set<String> closingFolderIds,
-		double[] clumpAverage
+		double[] clumpAverage,
+		String partyFolderId
 	) {
 		this.manager = manager;
 		this.filteredIds = filteredIds;
@@ -37,6 +39,7 @@ final class WaypointListTreeModel {
 		this.closingGroupIds = closingGroupIds;
 		this.closingFolderIds = closingFolderIds;
 		this.clumpAverage = clumpAverage;
+		this.partyFolderId = partyFolderId;
 	}
 
 	static List<ListEntry> buildEntries(
@@ -52,7 +55,8 @@ final class WaypointListTreeModel {
 		boolean proximitySort,
 		boolean alphabeticalSort,
 		BlockPos playerPos,
-		double[] clumpAverage
+		double[] clumpAverage,
+		String partyFolderId
 	) {
 		WaypointListTreeModel model = new WaypointListTreeModel(
 			manager,
@@ -61,7 +65,8 @@ final class WaypointListTreeModel {
 			foldedFolderIds,
 			closingGroupIds,
 			closingFolderIds,
-			clumpAverage
+			clumpAverage,
+			partyFolderId
 		);
 		List<ListEntry> entries = new ArrayList<>();
 		if (model.appendScopedListEntries(entries, scope, scopeId, filterActive, proximitySort, alphabeticalSort, playerPos)) {
@@ -233,6 +238,11 @@ final class WaypointListTreeModel {
 	}
 
 	private void appendRootFolders(List<ListEntry> entries, List<Waypoint> all, boolean filterActive, boolean proximitySort, boolean alphabeticalSort, BlockPos playerPos) {
+		// Move the whole Party subtree, keeping persisted order and child sorting intact.
+		Waypoint partyFolder = partyFolderId == null ? null : manager.getById(partyFolderId);
+		if (partyFolder != null && manager.getFolderIdForWaypoint(partyFolderId) == null) {
+			appendFolder(entries, partyFolder, filterActive, proximitySort, alphabeticalSort, playerPos, 0, new HashSet<>());
+		}
 		if (alphabeticalSort) {
 			List<Waypoint> folders = new ArrayList<>();
 			for (Waypoint waypoint : all) {
@@ -243,7 +253,7 @@ final class WaypointListTreeModel {
 			}
 			folders = WaypointListRules.sortAlphabeticalItems(folders);
 			for (Waypoint folder : folders) {
-				if (manager.getFolderIdForWaypoint(folder.getId()) == null) {
+				if (!folder.getId().equals(partyFolderId) && manager.getFolderIdForWaypoint(folder.getId()) == null) {
 					appendFolder(entries, folder, filterActive, proximitySort, alphabeticalSort, playerPos, 0, new HashSet<>());
 				}
 			}
@@ -254,7 +264,7 @@ final class WaypointListTreeModel {
 				if (waypoint == null || waypoint.getType() != Waypoint.Type.FOLDER) {
 					continue;
 				}
-				if (WaypointsClient.isSystemDeathsFolder(waypoint)) {
+				if (WaypointsClient.isSystemDeathsFolder(waypoint) || waypoint.getId().equals(partyFolderId)) {
 					continue;
 				}
 				if (manager.getFolderIdForWaypoint(waypoint.getId()) == null) {

@@ -43,7 +43,74 @@ class WaypointListTreeModelTest {
 	private static List<ListEntry> build(WaypointManager manager, Set<String> foldedFolders) {
 		return WaypointListTreeModel.buildEntries(manager, Set.of("outer", "inner", "item", "loose"), Set.of(),
 			foldedFolders, Set.of(), Set.of(), WaypointMenuNavigation.ScopeType.ROOT, null,
-			false, false, false, BlockPos.ZERO, new double[3]);
+			false, false, false, BlockPos.ZERO, new double[3], null);
+	}
+
+	@Test
+	void partySubtreeComesFirstInEverySortModeWithoutChangingSavedOrder() {
+		WaypointManager manager = partyFixture();
+		List<String> savedOrder = ids(manager.getWaypoints());
+		for (int mode = 0; mode < 3; mode++) {
+			var entries = buildParty(manager, Set.copyOf(savedOrder), Set.of(), false, mode);
+			assertEquals(mode == 2
+				? List.of("party", "child", "alpha", "ordinary", "loose")
+				: List.of("party", "child", "ordinary", "alpha", "loose"), entryIds(entries));
+			assertEquals(List.of(0, 1, 0, 0, 0), entries.stream().map(e -> e.indent).toList());
+			assertEquals(savedOrder, ids(manager.getWaypoints()));
+		}
+	}
+
+	@Test
+	void partyPriorityPreservesFoldingAndSearchVisibility() {
+		WaypointManager manager = partyFixture();
+		Set<String> all = Set.copyOf(ids(manager.getWaypoints()));
+		assertEquals(List.of("party", "ordinary", "alpha", "loose"),
+			entryIds(buildParty(manager, all, Set.of("party"), false, 0)));
+		// A matching child opens its Party ancestor even if the folder was folded.
+		assertEquals(List.of("party", "child", "ordinary"),
+			entryIds(buildParty(manager, Set.of("child", "ordinary"), Set.of("party"), true, 2)));
+		assertEquals(List.of("ordinary"),
+			entryIds(buildParty(manager, Set.of("ordinary"), Set.of(), true, 0)));
+	}
+
+	@Test
+	void folderNamedPartyDoesNotGetPriorityWithoutPartyIdentity() {
+		WaypointManager manager = partyFixture();
+		var entries = WaypointListTreeModel.buildEntries(manager, Set.copyOf(ids(manager.getWaypoints())),
+			Set.of(), Set.of(), Set.of(), Set.of(), WaypointMenuNavigation.ScopeType.ROOT, null,
+			false, false, false, BlockPos.ZERO, new double[3], null);
+		assertEquals(List.of("ordinary", "alpha", "party", "child", "loose"), entryIds(entries));
+	}
+
+	private static WaypointManager partyFixture() {
+		Waypoint ordinary = waypoint("ordinary", Waypoint.Type.FOLDER);
+		ordinary.setName("Party Folder");
+		Waypoint alpha = waypoint("alpha", Waypoint.Type.FOLDER);
+		Waypoint party = waypoint("party", Waypoint.Type.FOLDER);
+		party.setName("Z renamed Party");
+		Waypoint child = waypoint("child", Waypoint.Type.NORMAL);
+		Waypoint loose = waypoint("loose", Waypoint.Type.NORMAL);
+		FolderData partyData = new FolderData("party");
+		partyData.addMember("child");
+		WaypointManager manager = new WaypointManager();
+		manager.replaceAll(List.of(ordinary, alpha, party, child, loose), Map.of(), Map.of(),
+			Map.of("party", partyData, "ordinary", new FolderData("ordinary"), "alpha", new FolderData("alpha")));
+		return manager;
+	}
+
+	private static List<ListEntry> buildParty(WaypointManager manager, Set<String> filteredIds,
+		Set<String> foldedFolders, boolean filterActive, int sortMode) {
+		return WaypointListTreeModel.buildEntries(manager, filteredIds, Set.of(), foldedFolders, Set.of(),
+			Set.of(), WaypointMenuNavigation.ScopeType.ROOT, null, filterActive, sortMode == 1, sortMode == 2,
+			BlockPos.ZERO, new double[3], "party");
+	}
+
+	private static List<String> ids(List<Waypoint> waypoints) {
+		return waypoints.stream().map(Waypoint::getId).toList();
+	}
+
+	private static List<String> entryIds(List<ListEntry> entries) {
+		return entries.stream().map(e -> e.waypoint.getId()).toList();
 	}
 
 	private static Waypoint waypoint(String id, Waypoint.Type type) {

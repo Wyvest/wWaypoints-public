@@ -128,6 +128,7 @@ final class WaypointListSearchListModel {
 		BlockPos playerPos,
 		double[] clumpAverage
 	) {
+		var party = com.wwaypoints.client.sharing.PartySyncService.get().snapshot();
 		return WaypointListTreeModel.buildEntries(
 			manager,
 			filteredIds,
@@ -141,7 +142,8 @@ final class WaypointListSearchListModel {
 			proximitySort,
 			alphabeticalSort,
 			playerPos,
-			clumpAverage
+			clumpAverage,
+			party.present() ? party.localFolderId() : null
 		);
 	}
 

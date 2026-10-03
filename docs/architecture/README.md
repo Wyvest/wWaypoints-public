@@ -1077,9 +1077,12 @@ Use `runClient.bat <profile> -Refresh` to regenerate that cache explicitly. The
 generated machine-specific classpath stays ignored under `build/`; game data and
 profile-local DevAuth credentials stay ignored under `run/`. DevAuth is enabled
 only for authenticated development runs and is never bundled into release jars.
-The default runtime verification combo is `runClient.bat sharing-client-a` plus
-`runClient.bat sharing-client-b`, launched in separate processes with distinct
-authenticated accounts. These match the Run Client (a)/(b) actions. Let the first
+For single-client runtime verification, use `runClient.bat sharing-client-b -NoWindowLayout`
+with the established wSmoothie account. Use `runClient.bat sharing-client-a` plus
+`runClient.bat sharing-client-b` only when sharing or another multiplayer check
+requires two simultaneous players, or A+B was explicitly requested. A+B use separate
+processes and distinct accounts (A: MemberOne, B: wSmoothie), matching the Run Client
+(a)/(b) actions. For paired runs, let the first
 client finish any compilation/cache refresh before launching the second. The
 launcher also serializes shared cache refreshes and holds a per-profile mutex for
 the client's lifetime to reject duplicate processes that would lock Fabric's

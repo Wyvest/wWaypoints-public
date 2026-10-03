@@ -198,7 +198,7 @@ public class WaypointsClient
 	}
 
 	public static void acceptServerPolicy(WaypointsPolicyPayload payload) {
-		if (ServerFeaturePolicy.apply(payload)) enforceServerPolicy(Minecraft.getInstance());
+		if (ServerFeaturePolicy.apply(payload)) com.wwaypoints.client.ServerPolicyEnforcement.apply(Minecraft.getInstance());
 	}
 
 	public static boolean shouldToggleSneakStaySneakedInContainers() {
@@ -315,7 +315,8 @@ public class WaypointsClient
 		// they happen to be connected to, and it is only ever shown in the menu.
 		com.wwaypoints.client.screen.ClientMessagePrompt.tick(client);
 		if (!ServerFeaturePolicy.allowsMod()) {
-			enforceServerPolicy(client);
+			com.wwaypoints.client.ServerPolicyEnforcement.apply(client);
+			keybindHandler.tickBlockedByServer(client);
 			return;
 		}
 		com.wwaypoints.client.diagnostics.HopliteCapture.tick(client);
@@ -361,7 +362,7 @@ public class WaypointsClient
 
 	private static void handleOpenWaypointMenuKey(Minecraft client) {
 		while (KeybindModifierGuard.consumeClick(keybindings.openWaypointMenu())) {
-			if (!ServerFeaturePolicy.allowsMod()) continue;
+			if (com.wwaypoints.client.ServerPolicyFeedback.rejectIfDisabled(client)) continue;
 			if (client.player == null || client.level == null) {
 				showJoinWorldFirst(client);
 				continue;
@@ -680,7 +681,7 @@ public class WaypointsClient
 		return renderProjectionService.valid(currentWorldId, currentDimensionId, WaypointsClient::canonicalizeDimensionId);
 	}
 
-	private static void clearProjectedRenderWaypoints() {
+	public static void clearProjectedRenderWaypoints() {
 		renderProjectionService.clear();
 	}
 
@@ -942,7 +943,7 @@ public class WaypointsClient
 	}
 
 	private static void openWaypointMenuCreateFromChatCoords(int x, Integer y, int z, boolean yAsHint) {
-		if (!ServerFeaturePolicy.allowsMod()) return;
+		if (com.wwaypoints.client.ServerPolicyFeedback.rejectIfDisabled(Minecraft.getInstance())) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null) {
 			return;
@@ -970,20 +971,6 @@ public class WaypointsClient
 
 	public static float autoPickArrivalAlphaMul(Waypoint waypoint) {
 		return hopliteWaypointRuntime.autoPickArrivalAlphaMultiplier(waypoint);
-	}
-
-	private static void enforceServerPolicy(Minecraft client) {
-		if (!ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)) {
-			ToggleSneakService.forceDisable(client);
-		}
-		if (!ServerFeaturePolicy.allowsMod() && client != null) {
-			Screen screen = com.wwaypoints.client.compat.ClientScreenCompat.screen(client);
-			if (screen != null && screen.getClass().getName().startsWith("com.wwaypoints.")) {
-				client.setScreen(null);
-			}
-			clearProjectedRenderWaypoints();
-			WaypointSharingService.get().onWorldDisconnect();
-		}
 	}
 
 	private static void notifyWaypointMenuNavigationChangedIfOpen() {

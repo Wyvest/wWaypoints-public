@@ -42,6 +42,22 @@ public final class WaypointKeybindHandler {
 		hideCycleIndex = 0;
 	}
 
+	public void tickBlockedByServer(Minecraft client) {
+		ModKeybindings keys = context.keybindings();
+		boolean attempted = false;
+		for (net.minecraft.client.KeyMapping key : new net.minecraft.client.KeyMapping[] {
+			keys.openWaypointMenu(), keys.openWaypointSettings(), keys.createWaypoint(), keys.toggleSneak(),
+			keys.hideWaypoints(), keys.clearUnlocked(), keys.signGuiPopupToggle()
+		}) {
+			if (key != null) attempted |= KeybindModifierGuard.drainClicks(key);
+		}
+		for (var entry : keys.presetCreateKeys()) {
+			if (entry.getValue() != null) attempted |= KeybindModifierGuard.drainClicks(entry.getValue());
+		}
+		if (attempted) ServerPolicyFeedback.rejectIfDisabled(client);
+		handleFolderNavigation(client);
+	}
+
 	public int currentHideThreshold() {
 		return HideWaypointCycle.activeThreshold(context.config(), hideCycleIndex);
 	}
@@ -63,9 +79,7 @@ public final class WaypointKeybindHandler {
 
 	private void handleToggleSneak(Minecraft client) {
 		while (KeybindModifierGuard.consumeClick(context.keybindings().toggleSneak())) {
-			if (ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)) {
-				ToggleSneakService.toggle(client);
-			}
+			ToggleSneakService.toggle(client);
 		}
 		ToggleSneakService.tickKeybindOverrides(client, context.config());
 	}

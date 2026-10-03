@@ -949,10 +949,27 @@ NeoForge 1.20.4 registrar whose default is otherwise mandatory. Enforcement belo
 the feature boundary rather than only in settings UI: whole-mod policy gates
 ticks, commands, screens, and rendering; the narrower bits gate their services
 and controls. `WaypointsClient.acceptServerPolicy(...)` also shuts down active
-state immediately, and listeners let optional consumers such as wWorld Map
+state immediately through `ServerPolicyEnforcement`, and listeners let optional consumers such as wWorld Map
 remove integration without polling. This is cooperative client enforcement, so
 a modified client can ignore it; servers needing authoritative guarantees still
 need server-side validation or an allow-list.
+
+The sneak bit restricts only non-vanilla extras: basic Toggle Sneak and its indicator
+remain available outside GUIs. Container sneaking, improved interactions, and normal
+sneak-key overrides resolve to off without changing saved configuration. The options
+screen displays these effective values and keeps the keybind/indicator controls usable.
+`ServerPolicyFeedback` posts changed restrictions through the existing top-right
+`UiToast` renderer and reports blocked waypoint keys/commands in the action bar.
+Whole-mod blocked input is consumed before the tick gate so presses cannot replay
+when policy is lifted; folder navigation uses the same rejection boundary.
+
+`WUtilityCommandRegistrar` keeps `/wutility` available even under the whole-mod
+restriction; `WUtilityRestrictions` shares the three restriction names with the
+Dev menu. Dev toggles add process-local restriction bits to the server mask and
+exercise the same enforcement without overwriting player settings or lifting real
+server restrictions. Reset Dev clears only the local bits; connection resets clear
+both masks. Only the authorized Dev page stays open under whole-mod restriction
+so its toggles can be undone.
 
 ## Mixins
 

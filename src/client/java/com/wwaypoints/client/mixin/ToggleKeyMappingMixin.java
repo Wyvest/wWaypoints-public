@@ -21,6 +21,7 @@ public abstract class ToggleKeyMappingMixin {
 
 	@Inject(method = "setDown", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$ignoreNormalSneakWhileToggleSneakEnabled(boolean down, CallbackInfo ci) {
+		if (!com.wwaypoints.client.ServerFeaturePolicy.allows(com.wwaypoints.protocol.WaypointsFeature.SNEAK_MODIFICATIONS)) return;
 		if (!WaypointsClient.isToggleSneakEnabled()) {
 			return;
 		}

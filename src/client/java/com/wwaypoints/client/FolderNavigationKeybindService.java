@@ -88,6 +88,7 @@ public final class FolderNavigationKeybindService {
 				continue;
 			}
 			if (heldFolderIds.add(folderId)) {
+				if (ServerPolicyFeedback.rejectIfDisabled(client)) continue;
 				ToggleResult result = toggleFolderScope(navigation, manager, folderId);
 				if (!result.changed()) {
 					continue;

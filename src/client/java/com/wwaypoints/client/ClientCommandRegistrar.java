@@ -42,14 +42,15 @@ public final class ClientCommandRegistrar {
 		AutoPickTestCreator autoPickTestCreator
 	) {
 		CommandDispatcher<SharedSuggestionProvider> commands = (CommandDispatcher) dispatcher;
+		WUtilityCommandRegistrar.register(commands, line ->
+			com.wwaypoints.client.compat.ClientMessageCompat.chat(Minecraft.getInstance(), Component.literal(line)));
 		com.wwaypoints.client.dev.DeveloperCommandRegistrar.register(commands,
 			com.wwaypoints.client.screen.SettingsScreen::openDeveloperSettings);
-			var addRoot = literal(ChatWaypointIntegration.ADD_COMMAND)
-				.requires(source -> ServerFeaturePolicy.allowsMod());
+			var addRoot = literal(ChatWaypointIntegration.ADD_COMMAND);
 
 			addRoot = addRoot.then(literal("autopick")
-				.requires(source -> ServerFeaturePolicy.allowsMod())
 				.executes(ctx -> {
+					if (ServerPolicyFeedback.rejectIfDisabled(Minecraft.getInstance())) return 0;
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {
 						return 0;
@@ -65,6 +66,7 @@ public final class ClientCommandRegistrar {
 			addRoot = addRoot.then(argument("x", IntegerArgumentType.integer())
 				.then(argument("z", IntegerArgumentType.integer())
 					.executes(ctx -> {
+					if (ServerPolicyFeedback.rejectIfDisabled(Minecraft.getInstance())) return 0;
 						int x = IntegerArgumentType.getInteger(ctx, "x");
 						int z = IntegerArgumentType.getInteger(ctx, "z");
 						Minecraft mc = Minecraft.getInstance();
@@ -78,6 +80,7 @@ public final class ClientCommandRegistrar {
 				.then(argument("y", IntegerArgumentType.integer())
 					.then(argument("z", IntegerArgumentType.integer())
 						.executes(ctx -> {
+					if (ServerPolicyFeedback.rejectIfDisabled(Minecraft.getInstance())) return 0;
 							int x = IntegerArgumentType.getInteger(ctx, "x");
 							int y = IntegerArgumentType.getInteger(ctx, "y");
 							int z = IntegerArgumentType.getInteger(ctx, "z");
@@ -92,8 +95,8 @@ public final class ClientCommandRegistrar {
 			commands.register(literal("add_add").redirect(addNode));
 
 			commands.register(literal("coords")
-				.requires(source -> ServerFeaturePolicy.allowsMod())
 				.executes(ctx -> {
+					if (ServerPolicyFeedback.rejectIfDisabled(Minecraft.getInstance())) return 0;
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {
 						return 0;
@@ -120,6 +123,7 @@ public final class ClientCommandRegistrar {
 						return builder.buildFuture();
 					})
 					.executes(ctx -> {
+					if (ServerPolicyFeedback.rejectIfDisabled(Minecraft.getInstance())) return 0;
 						Minecraft mc = Minecraft.getInstance();
 						if (mc.level == null || mc.player == null) {
 							return 0;
@@ -131,6 +135,7 @@ public final class ClientCommandRegistrar {
 					})
 					.then(argument("rest", StringArgumentType.greedyString())
 						.executes(ctx -> {
+					if (ServerPolicyFeedback.rejectIfDisabled(Minecraft.getInstance())) return 0;
 							if (Minecraft.getInstance().gui != null && Minecraft.getInstance().gui.getChat() != null) {
 								com.wwaypoints.client.compat.ClientMessageCompat.chat(Minecraft.getInstance(), Component.literal("Usage: /coords or /coords <player>"));
 							}

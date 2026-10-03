@@ -9,6 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class ServerFeaturePolicy {
 	private static final CopyOnWriteArrayList<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
 	private static volatile int disabledMask;
+	private static volatile int developerDisabledMask;
 
 	private ServerFeaturePolicy() {}
 
@@ -23,21 +24,26 @@ public final class ServerFeaturePolicy {
 				payload.protocolVersion(), WaypointsPolicyPayload.PROTOCOL_VERSION);
 			return false;
 		}
+		int previous = disabledMask();
 		disabledMask = payload.disabledMask();
+		ServerPolicyFeedback.policyChanged(previous, disabledMask());
 		WaypointsMod.LOGGER.info("Applied server wWaypoints policy: disabledMask={}", disabledMask);
 		notifyListeners();
 		return true;
 	}
 
 	public static void reset() {
-		boolean changed = disabledMask != 0;
+		int previous = disabledMask();
+		boolean changed = previous != 0;
 		disabledMask = 0;
+		developerDisabledMask = 0;
+		ServerPolicyFeedback.policyChanged(previous, 0);
 		if (changed) notifyListeners();
 	}
 
 	public static boolean allows(WaypointsFeature feature) {
 		if (feature == null) return false;
-		int mask = disabledMask;
+		int mask = disabledMask();
 		return (mask & WaypointsFeature.ENTIRE_MOD.mask()) == 0 && (mask & feature.mask()) == 0;
 	}
 
@@ -50,7 +56,28 @@ public final class ServerFeaturePolicy {
 	}
 
 	public static int disabledMask() {
-		return disabledMask;
+		return disabledMask | developerDisabledMask();
+	}
+
+	public static int developerDisabledMask() {
+		return com.wwaypoints.client.dev.DeveloperPreviewState.enabled() ? developerDisabledMask : 0;
+	}
+
+	/** Additive local restrictions cannot lift a policy sent by the server. */
+	public static void setDeveloperRestriction(WaypointsFeature feature, boolean restricted) {
+		if (!com.wwaypoints.client.dev.DeveloperPreviewState.enabled() || feature == null) return;
+		int previous = disabledMask();
+		developerDisabledMask = restricted ? developerDisabledMask | feature.mask() : developerDisabledMask & ~feature.mask();
+		ServerPolicyFeedback.policyChanged(previous, disabledMask());
+		notifyListeners();
+	}
+
+	public static void resetDeveloperRestrictions() {
+		int previous = disabledMask();
+		boolean changed = developerDisabledMask != 0;
+		developerDisabledMask = 0;
+		ServerPolicyFeedback.policyChanged(previous, disabledMask());
+		if (changed) notifyListeners();
 	}
 
 	public static void addListener(Runnable listener) {

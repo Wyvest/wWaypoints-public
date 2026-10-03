@@ -2,6 +2,10 @@ package com.wwaypoints.client.screen;
 
 import com.wwaypoints.client.dev.DeveloperDiagnostics;
 import com.wwaypoints.client.dev.DeveloperPreviewState;
+import com.wwaypoints.client.ServerFeaturePolicy;
+import com.wwaypoints.client.ServerPolicyEnforcement;
+import com.wwaypoints.client.WUtilityRestrictions;
+import com.wwaypoints.protocol.WaypointsFeature;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -41,6 +45,7 @@ final class SettingsDevPage {
 		if (visible(screen)) {
 			DeveloperPreviewState.reset();
 			DeveloperDiagnostics.reset();
+			ServerFeaturePolicy.resetDeveloperRestrictions();
 			screen.developerPage = new SettingsDevPage();
 			screen.reinitializeFromLifecycle();
 		}
@@ -50,7 +55,17 @@ final class SettingsDevPage {
 	static void build(SettingsScreen screen, int startY, int btnH, int rowGap) {
 		if (!visible(screen)) return;
 		SettingsDevPage state = screen.developerPage;
-		int y = SettingsContentRows.addHeader(screen, startY, "Account previews");
+		int y = SettingsContentRows.addHeader(screen, startY, "W Utilities restrictions");
+		for (WaypointsFeature feature : WaypointsFeature.values()) {
+			y = SettingsContentRows.addToggleRow(screen, y, btnH, rowGap, WUtilityRestrictions.label(feature),
+				"Apply this restriction immediately for local testing. Real server restrictions still apply. Use /wutility for status.",
+				() -> (ServerFeaturePolicy.developerDisabledMask() & feature.mask()) != 0,
+				restricted -> {
+					ServerFeaturePolicy.setDeveloperRestriction(feature, restricted);
+					ServerPolicyEnforcement.apply(Minecraft.getInstance());
+				}, true);
+		}
+		y = SettingsContentRows.addHeader(screen, SettingsContentRows.addSectionSpacer(screen, y, 8), "Account previews");
 		y = SettingsContentRows.addSettingRow(screen, y, btnH, rowGap, "Patreon membership",
 			"Preview the real account, Free, or Patreon tiers 1–3. Session only; backend access is unchanged.",
 			new UiDropdown<>(0, 0, 10, btnH, List.of(AccountPreview.values()), AccountPreview.current(),

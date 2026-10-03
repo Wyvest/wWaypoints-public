@@ -588,6 +588,10 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       SettingsDevPage.open();
    }
 
+   public boolean isDeveloperPageActive() {
+      return this.page == Page.DEV && SettingsDevPage.visible(this);
+   }
+
    boolean isSearchActive() {
       return this.searchState.isActive();
    }

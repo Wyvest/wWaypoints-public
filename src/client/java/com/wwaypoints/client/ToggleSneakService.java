@@ -20,7 +20,7 @@ public final class ToggleSneakService {
 	}
 
 	public static boolean isEnabled() {
-		return enabled && ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
+		return enabled && ServerFeaturePolicy.allowsMod();
 	}
 
 	public static boolean staySneakedInContainersEnabled(ModConfig config) {
@@ -33,11 +33,17 @@ public final class ToggleSneakService {
 			&& config != null && Boolean.TRUE.equals(config.toggleSneakBetterInteractions);
 	}
 
+	public static boolean keybindOverridesEnabled(ModConfig config) {
+		return ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)
+			&& config != null && config.sneakKeybindOverrides;
+	}
+
 	public static void toggle(Minecraft client) {
-		if (!ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)) {
+		if (!ServerFeaturePolicy.allowsMod()) {
 			forceDisable(client);
 			return;
 		}
+		if (!canToggle(client != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(client) != null)) return;
 		boolean next = !enabled;
 		if (next && client != null && client.options != null && client.options.keyShift != null) {
 			client.options.keyShift.setDown(false);
@@ -49,12 +55,17 @@ public final class ToggleSneakService {
 		normalKeyWasDown = isPhysicalSneakKeyDown(client);
 	}
 
+	public static boolean canToggle(boolean screenOpen) {
+		return ServerFeaturePolicy.allowsMod()
+			&& (!screenOpen || ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS));
+	}
+
 	public static void tickKeybindOverrides(Minecraft client, ModConfig config) {
-		if (!ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS)) {
+		if (!ServerFeaturePolicy.allowsMod()) {
 			forceDisable(client);
 			return;
 		}
-		boolean overridesEnabled = config != null && config.sneakKeybindOverrides;
+		boolean overridesEnabled = keybindOverridesEnabled(config);
 		boolean physicalSneakDown = isPhysicalSneakKeyDown(client);
 		if (com.wwaypoints.client.compat.FlashbackInputCompat.keyboardCaptured()
 			|| (client != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(client) != null)) {
@@ -128,11 +139,13 @@ public final class ToggleSneakService {
 	}
 
 	public static void forceDisable(Minecraft client) {
+		boolean wasEnabled = enabled;
 		enabled = false;
 		cancelArmed = false;
 		normalKeyWasDown = false;
 		INTERACTION_SUPPRESS_DEPTH.remove();
-		if (client != null && client.options != null && client.options.keyShift != null) {
+		// Repeated whole-mod enforcement must not clear the player's vanilla sneak key.
+		if (wasEnabled && client != null && client.options != null && client.options.keyShift != null) {
 			client.options.keyShift.setDown(false);
 		}
 	}

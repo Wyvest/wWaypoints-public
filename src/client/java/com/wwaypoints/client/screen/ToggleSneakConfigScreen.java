@@ -77,14 +77,13 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			y + (ROW_H - toggleH) / 2,
 			toggleW,
 			toggleH,
-			() -> Boolean.TRUE.equals(cfg.toggleSneakStaySneakedInContainers),
+			() -> com.wwaypoints.client.ToggleSneakService.staySneakedInContainersEnabled(cfg),
 			v -> {
 				cfg.toggleSneakStaySneakedInContainers = v != null && v;
 				WaypointsClient.saveConfig();
 			}
 		);
 		addRenderableWidget(staySneakedInContainersToggle);
-		staySneakedInContainersToggle.active = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 		y += ROW_H + GAP + 16;
 
 		betterSneakInteractionsToggle = new UiToggle(
@@ -92,14 +91,13 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			y + (ROW_H - toggleH) / 2,
 			toggleW,
 			toggleH,
-			() -> Boolean.TRUE.equals(cfg.toggleSneakBetterInteractions),
+			() -> com.wwaypoints.client.ToggleSneakService.betterInteractionsEnabled(cfg),
 			v -> {
 				cfg.toggleSneakBetterInteractions = v != null && v;
 				WaypointsClient.saveConfig();
 			}
 		);
 		addRenderableWidget(betterSneakInteractionsToggle);
-		betterSneakInteractionsToggle.active = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 		y += ROW_H + GAP + 16;
 
 		sneakKeybindOverridesToggle = new UiToggle(
@@ -107,14 +105,13 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			y + (ROW_H - toggleH) / 2,
 			toggleW,
 			toggleH,
-			() -> cfg.sneakKeybindOverrides,
+			() -> com.wwaypoints.client.ToggleSneakService.keybindOverridesEnabled(cfg),
 			v -> {
 				cfg.sneakKeybindOverrides = v != null && v;
 				WaypointsClient.saveConfig();
 			}
 		);
 		addRenderableWidget(sneakKeybindOverridesToggle);
-		sneakKeybindOverridesToggle.active = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 		y += ROW_H + GAP + 16;
 
 		toggleSneakIndicatorDropdown = new UiDropdown<>(
@@ -132,7 +129,6 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			}
 		);
 		addRenderableWidget(toggleSneakIndicatorDropdown);
-		toggleSneakIndicatorDropdown.active = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 		y += ROW_H + GAP + 16;
 
 		toggleSneakKeybindButton = new UiButton(
@@ -144,11 +140,27 @@ public final class ToggleSneakConfigScreen extends com.wwaypoints.client.compat.
 			this::beginToggleSneakKeybindCapture
 		);
 		addRenderableWidget(toggleSneakKeybindButton);
-		toggleSneakKeybindButton.active = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
 
 		int doneW = 90;
 		UiButton done = new UiButton(panelX + panelW - PAD - doneW, panelY + panelH - PAD - ROW_H, doneW, ROW_H, Component.literal("Done"), this::closeScreen);
 		addRenderableWidget(done);
+		updatePolicyControls();
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		updatePolicyControls();
+	}
+
+	private void updatePolicyControls() {
+		if (staySneakedInContainersToggle == null) return;
+		boolean extras = ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS);
+		staySneakedInContainersToggle.active = extras;
+		betterSneakInteractionsToggle.active = extras;
+		sneakKeybindOverridesToggle.active = extras;
+		toggleSneakIndicatorDropdown.active = ServerFeaturePolicy.allowsMod();
+		toggleSneakKeybindButton.active = ServerFeaturePolicy.allowsMod();
 	}
 
 	@Override

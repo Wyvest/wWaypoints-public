@@ -193,6 +193,8 @@ after changing Stonecutter configuration, which is outside its timestamp scan.
 `-AuthProfile` reuses an established DevAuth directory without copying credentials.
 Keep complete configured `options.txt` files when creating profiles; the generic
 fast launcher does not seed options automatically. Preserve existing game data.
+`-WindowTitle` labels the test window with the fix/thread and account independently
+of docking; the launcher maintains that label across world/server transitions.
 
 `dev/client.properties` configures launch-only diagnostics. The development
 backend, destructive fixtures, authenticated LAN suites, restart helpers, and

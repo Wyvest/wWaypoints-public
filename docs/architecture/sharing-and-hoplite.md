@@ -1,0 +1,232 @@
+# Sharing and Hoplite architecture
+
+Read this for account delivery, recipient discovery, one-time sends, durable shared
+folders, or Hoplite Party synchronization. Use [the root index](../../CODEBASE.md)
+for other domains and [developer tooling](../../dev/README.md) for diagnostics.
+Paths below are relative to `src/client/java/com/wwaypoints/client` unless linked.
+This describes the client contract; backend deployment, policy values, lease
+expiry, and cross-instance delivery require separate backend/live verification.
+
+## Ownership and entry points
+
+| Owner | Responsibility |
+| --- | --- |
+| [WaypointSharingService](../../src/client/java/com/wwaypoints/client/sharing/WaypointSharingService.java) | World/account lifecycle, acknowledged presence, discovery facade, inbox and durable-folder reconciliation. |
+| [SharingAuthService](../../src/client/java/com/wwaypoints/client/sharing/SharingAuthService.java) | Minecraft authentication, opaque bearer session, optional Patreon link and entitlement validation. |
+| `sharing/SharingAccountStream`, `SharingLiveConnection` | Account socket, revision signals, message frames and reconnect state. |
+| `sharing/SharingApiClient`, `SharingHttpTransport` | Typed REST operations, wire parsing, pooled HTTP, gzip and conditional responses. |
+| `sharing/SharingCreditService`, `OneTimeSendAttempt`, `OneTimeSendJournal` | Quotes, frozen consent, dispatch identity and uncertain-send recovery. |
+| [PartySyncService](../../src/client/java/com/wwaypoints/client/sharing/PartySyncService.java) | Transient Party tree, cloud revisions, dimension snapshots and native cleanup. |
+| [HoplitePartyIntegration](../../src/client/java/com/wwaypoints/client/hoplite/HoplitePartyIntegration.java) | Native roster evidence, commands, logical leadership and backend reconciliation. |
+| `sharing/PartyWarpService` | Consent-aware request/claim flow for the specific Hoplite Party warp command. |
+
+`WaypointsClient.tickClient` dispatches integration/sharing; world callbacks reset
+world services. The message prompt drives menu socket ticks before the server
+policy gate. Screens present service snapshots, not authoritative permissions.
+
+## Account and event lifecycle
+
+Authentication proves Minecraft ownership through Mojang: its access token never
+goes to wBackend. `PatreonAuthStore` stores the returned opaque bearer session;
+Patreon linking is separate. Validation is initial, explicit or event-driven,
+and obsolete async generations fail.
+
+`SharingAccountStream` routes the `client` channel to account revalidation and
+offer invalidation. `SharingLiveConnection` connects to `/api/v2/sharing/events`
+and consumes refresh signals plus full operator-message frames. REST remains
+authoritative for waypoint data and permissions: the socket carries no waypoint
+uploads and cannot authorize a mutation.
+
+The socket can operate in menus when a token already exists. It is account-owned,
+but not uninterrupted: world join/disconnect explicitly reset it, and menu ticks
+can reconnect afterward. An invalid sharing context, including unpublished vanilla
+singleplayer, closes it and skips world sharing requests. LAN publication or an
+Essential-hosted session supplies an eligible context on subsequent ticks.
+
+Ready frames establish revisions; later signals coalesce on the game thread.
+Already-held revisions cause no read. `presence` hashes compare equality, not order;
+network/world scopes distinguish discovery-only changes from roster invalidation.
+`PushRefreshSchedule` and Party recovery retain actual invalidations with bounded
+failure recovery. Successful reads add no poll; reconnect baselines repair missed
+changes, without a disconnected REST polling fallback.
+
+Socket generation guards reject obsolete callbacks. Consecutive failures have a
+bounded budget reset on success/lifecycle reset. Java answers protocol Ping;
+do not add duplicate Pong writes. `UiToast` notices do not take focus.
+
+`ClientMessageService` queues full pushed messages for the title-screen prompt;
+local dismissal precedes acknowledgement. `ClientActivityReporter` registers
+verified runtime version/loader once per account/process without authenticating
+or maintaining presence.
+
+## Context, presence and discovery
+
+`SharingContextResolver` constructs server, world, viewed dimension (including menu
+overrides), instance and visibility identities, with LAN/Essential adapters.
+Storage and sharing identities are separate; do not normalize Party save keys.
+
+Presence publishes changed location/visibility and after socket establishment.
+Acknowledged presence gates dependent reads. `SharingPresenceCache` coalesces
+publication; `SharingPresenceSchedule` bounds failures without an idle heartbeat.
+Tab-list churn invalidates discovery without changing stable location identity.
+
+`SharingPlayerDiscovery` coalesces scope reads and retains verified previews.
+`screen/ShareRecipientDiscovery` and `ShareRecipientRefresh` retain newer pending
+revisions, discard superseded results, and preserve input on identical results.
+Tab lists provide visibility, never proof of mod availability; exact manual
+usernames also require backend validation.
+
+Individual sends/durable invitations use world/mutual visibility, even on Hoplite;
+only Party invitations use network discovery. Deliveries are dimension-scoped,
+durable invitations world-scoped, and Party membership network-scoped. Self is
+rejected. `SharingReceivePolicyService`/`SharingReceivePolicyScreen` edit backend
+UUID-bound whitelist/blacklist account state, separate from existing accepted
+membership, visual settings and exported presets.
+
+## One-time delivery and consent
+
+`SharingCreditService` prepares selection and per-recipient quotes. Known paid
+senders/recipients can use a zero-credit cap; unknown/free cases require quotes
+and nonzero cost explicit consent. The backend owns balances/expiry/entitlement;
+`SharingCreditPolicy` interprets availability, never grants free delivery.
+`WaypointSendBatch` retains undelivered recipients after partial success.
+
+`OneTimeSendAttempt` freezes request UUID, payload, location, account, recipient
+and spending cap. `OneTimeSendJournal` atomically records attempted sends before
+dispatch in `<gameDir>/config/wwaypoints-pending-sends.json`, without tokens or
+wallet balances. Unreadable recovery data fails closed. Uncertain retries retain
+identity and consent across screen changes/restarts, updating only transient
+presence fields. The persisted attempt count bounds dispatches; exhausting it
+does not erase the UUID or make a duplicate delivery safe.
+
+Quotes share bounded admission and recheck account/location/cooldown at start.
+Waiting does not spend attempts or replace consent. Transport never replays writes;
+explicit retries reuse unresolved sends, completed plans cannot redispatch, and
+accepted deliveries become independent local copies after acknowledgement.
+
+## Durable shared folders
+
+`SharedFolderDraftService`/editor activate local drafts; icons never prove linkage.
+`SharingStateStore` atomically persists account-scoped IDs, world, materialized
+dimension, revision/hash in `<gameDir>/config/wwaypoints-sharing-state.json`, with
+`.bak` recovery. Legacy links require an authoritative matching ID before adoption.
+
+Durable folders materialize the same world-specific tree across local dimensions.
+Transitions import authority before change detection; stale copies cannot overwrite
+newer edits. Absence affects only the requested world. `SharedFolderPages` applies
+only complete valid enumeration; malformed pages/IDs/cursors or overflow retain bindings.
+
+`SharedFolderPermissions` stores session-only Viewer/Editor grants; saved bindings
+never grant guest editing. Roots remain unlocked: Viewer access is permission
+state, not a persisted lock. `WaypointListMutationPolicy` gates list/map mutations
+and destinations, while the backend must enforce permission with revision writes.
+Owners manage access and invitations; accepted Editors can edit while the owner
+is offline. Leaving or stopping sharing retains the local tree.
+
+`SharedFolderItemLimits` caps uploads at 100 records including containers; clumps
+count once. Oversized existing trees may strictly shrink without truncation.
+Party/one-time limits are separate. `CloudFoldersScreen` reads owned metadata on demand.
+
+## Revisioned edits and wire safety
+
+`SharingUploadSchedule` batches changes without indefinitely postponing editing.
+Durable uploads share bounded capacity; `SharedFolderDirtyTracker` avoids encoding
+unchanged roots. In-flight edits remain pending. Writes use acknowledged revisions
+without a preflight GET.
+
+`PartyEditRebase` merges independent fields/membership/clump positions against an
+acknowledged base scoped to Party/context/dimension. Remote conflicts/deletions
+win; removed containers do not leak children. Revoked permission forbids rebase.
+`SharingWireJson` compares exact wire values so float widening cannot create edits.
+Acknowledgement records the sent payload, not subsequent local changes.
+
+Party edits have priority over scope-only hints. `PartyRefreshCoordinator` may
+overlap overdue reads with uploads but defers applying them until upload completion;
+stale reads cannot roll back acknowledged edits. Conflicts and uncertain writes
+require fresh reconciliation. Durable reads wait for upload completion.
+`SharedFolderThrottledEdits` preserves safe delayed edits using an acknowledged
+tree; a hash alone cannot reconstruct a missing base after reconnect, so unresolved
+changes remain local with export/rejoin feedback.
+
+`SharingHttpTransport` provides bounded decoding, opportunistic gzip, account-scoped
+ETag caching and `SharingRetryBackoff` cooldowns. Only validated 304 responses reuse
+cached data. Admission rejection and an uncertain committed write are different:
+only HTTP 429 skips post-failure write reconciliation. Lifecycle/token guards
+discard obsolete completions. Every backend request, including auth/activity/socket
+handshake, must send `X-WWaypoints-Version` from `ClientReleaseVersion.current()`.
+
+`WaypointSharingCodec` materializes effective sender appearance and emits compact
+format-11 clumps independently of local-file migration; see
+[the format contract](../waypoint-format-v11.md). `WaypointSharingSafety` validates
+wire size, counts, coordinates, nesting, geometry and expanded properties before
+mutation. Compact decoding bounds remain separate from local creation/rendering
+limits. Received folder/subfolder visibility is local; individual waypoint/clump
+visibility synchronizes. `ReceivedLabelAppearanceService` interprets receiver
+preferences at resolution time; canonical stored appearance remains the transport
+and persistence source. Attribution and receipt highlights are session metadata.
+
+## Hoplite evidence and Party lifecycle
+
+`HoplitePartyState` interprets native system chat and roster/menu evidence.
+`HopliteChatListScan` correlates bounded paged `/pl` and `/fl` responses, with friend
+refresh priority; `HopliteMenuScan` observes player-opened menus. Automatic work
+never opens inventories or suppresses unrelated containers. Destructive roster
+reconciliation requires recent complete evidence from `HoplitePartyRosterAuthority`.
+
+`HopliteNetwork` equates valid default-port `hoplite.gg` addresses for Party scope;
+other servers/ports retain exact identity. Native names remain command targets.
+`LocalPlayerIdentity`/`PartyLocalPresence` resolve unique authenticated aliases for
+presentation/retention, never permissions. Connectivity is account/network/roster
+scoped and distinct from native offline countdowns.
+
+Every confirmed native member can receive a local transient Party shell without
+backend allocation or recurring polling. A sponsored cloud Party uses the same
+tree with authoritative capabilities. Logical Hoplite leader, authenticated backend
+coordinator, accepted membership and paid sponsorship are separate concepts.
+Missing capabilities fail closed. Paid accepted participants can sponsor editing;
+native invite/remove/transfer/leave/disband controls still follow confirmed Hoplite
+roles when cloud editing is unavailable. Managed Party invitations are reconciled
+by integration rather than shown in the ordinary Sharing Requests inbox.
+
+`HopliteBackendActions` bounds automatic writes per meaningful context and rejects
+old action tickets. Leadership transfer promotes natively, then reconciles the
+same cloud Party; `HopliteTransferRequest` requires matching account, connection,
+Party and newer authoritative ownership context. Cloud disappearance requests
+fresh native evidence rather than inferring a native disband or recreating blindly.
+`NativePartyCleanup` immediately removes departed local trees and blocks restoration
+until pending acceptance/creation and remote cleanup settle.
+
+`PartyDimensionSnapshots` retains each viewed dimension's pending tree and merge
+base; switching invalidates old callbacks and requires a destination read before
+upload. Network-wide identity survives lobby/dimension changes; process-local trees
+are recovered from authoritative state after full lifecycle resets. Party data
+must never enter waypoint files: `TransientWaypointFilter` removes the root,
+descendants, backing maps and external container references from save snapshots.
+
+`PartyWarpService` publishes the leader's local consent policy and lets members
+request the fixed command through authenticated Party state. The leader claims a
+request before execution, then rechecks expiry, powered state, native leadership,
+consent, exact connection and context. It never executes arbitrary backend text.
+
+`SharingOfferService` reads policy on UI/account demand with backpressure; success
+does not schedule another read. Offers are not entitlement. Free Party promotion
+requires explicit consent and a valid backend date; trial availability only changes
+the membership action. Returning from an offer never resubmits a send or mutation.
+
+## Focused verification
+
+Focused tests live in [sharing](../../src/test/java/com/wwaypoints/client/sharing/),
+[Hoplite](../../src/test/java/com/wwaypoints/client/hoplite/), and
+[screens](../../src/test/java/com/wwaypoints/client/screen/). Start with
+`BackendRequestVersionHeaderTest` and the changed responsibility's tests:
+auth/stream/backpressure, credit journals, durable paging/permissions/limits,
+Party rebase/dimensions/cleanup/warp or Hoplite roster/transition sequences.
+Then run relevant broader checks; existing tests are not evidence of a passing run.
+
+[Developer tooling](../../dev/README.md) documents timing/capture, the isolated
+backend selector, LAN protocol/durable-folder harnesses and bounded Hoplite
+scenarios. Use distinct authenticated A+B accounts for sharing tests. Live Hoplite
+commands, UI control, production mutations and infrastructure operations retain
+their separate authorization requirements from `CONTRIBUTING.md`. Save evidence outside
+repositories and distinguish unit tests, launch, observed state, visual inspection
+and hands-on multiplayer verification.

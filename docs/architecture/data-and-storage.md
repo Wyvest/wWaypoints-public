@@ -1,0 +1,158 @@
+# Data and storage
+
+Read this for waypoint fields, hierarchy, defaults, saved data, and import/export.
+Start with the [root map](../../CODEBASE.md) and [working rules](../../CONTRIBUTING.md).
+Paths below are relative to the repository root; class names identify owners, not a complete file inventory.
+
+## In-memory model
+
+[`Waypoint`](../../src/client/java/com/wwaypoints/client/Waypoint.java) is the persisted item envelope.
+It owns stable IDs, coordinates, color, icon, display/label mode, hidden/locked state,
+render overrides, preset/composition state, and special waypoint metadata.
+Rendering caches are transient. A null, negative, or NaN override can mean inheritance;
+do not normalize every such value into an explicit default.
+
+| Item | Backing data and behavior |
+| --- | --- |
+| `NORMAL` | One block position and its properties. |
+| `CLUMP` | `ClumpData` stores members with individual names/colors/icons/model shapes; open clumps expose members, closed clumps use an aggregate position. |
+| `GROUP` | `GroupData` stores ordered member IDs and distance-collapse behavior. |
+| `FOLDER` | `FolderData` stores ordered organizational membership and navigation keybindings; it has no world geometry. |
+
+[`WaypointManager`](../../src/client/java/com/wwaypoints/client/WaypointManager.java)
+owns the item list, ID indexes, and backing maps. Use its operations for structural changes:
+direct membership edits can leave parent indexes, averages, order, or cleanup inconsistent.
+The manager delegates container operations, visibility/locks, clump state, sorting, and cleanup
+to `WaypointContainerOperations`, `WaypointContainerVisibility`, `WaypointClumpState`,
+`WaypointSortService`, and `WaypointManagerCleanup`.
+Mutating callers must arrange persistence through `WaypointsClient.saveWaypoints()`.
+
+`WaypointFolderHierarchy` enforces one folder parent, cycle rejection, and at most two
+folder levels. Top-level folders can contain subfolders; subfolders cannot contain folders.
+System, durable shared, Party, and shared-draft roots remain top-level.
+`SystemFolderService` owns special folder creation/reconciliation.
+Effective hidden/locked state includes group/folder ancestry; navigation scope can expose
+an otherwise hidden container. Do not replace these queries with a single item's flag.
+`replaceAll(...)` is the load/import boundary; empty valid groups/clumps must survive reload.
+
+## Location and dimension lifecycle
+
+[`WorldContextResolver`](../../src/client/java/com/wwaypoints/client/WorldContextResolver.java)
+separates local save-folder identity, server identity, Realms identity, and LAN profiles.
+`WaypointsClient` selects `WaypointStorage.WorldLocation`, loads a dimension into the manager,
+and saves/flushes during location transitions, disconnect, and shutdown.
+Editor dimension selection and projected render dimensions are separate from the player's
+current dimension; inspect `WaypointDimensionProjectionService` when changing that behavior.
+
+`RealmConnectionContext` supports selected Realm identity across address changes.
+The generated mixin descriptor currently omits `RealmsMainScreenMixin`, despite the source
+descriptor listing it; do not assume selected-name capture is active in packaged clients.
+Without captured context, resolution falls back to the available server name/address.
+`LanWorldSession` pins a profile for the connection; `LanWorldIdentity` combines advertised
+host information with a biome-seed fingerprint, and `LanWorldProfileStore` persists aliases.
+LAN profiles use `Worlds/Servers/lan_<UUID>`; aliases live in `config/lan-world-profiles.json`.
+Old address saves are copied through staging with backups, preserving the originals.
+Ambiguous copies of the same host/seed require explicit profile selection.
+
+[`ModPaths`](../../src/client/java/com/wwaypoints/client/ModPaths.java) owns path names and sanitization:
+
+```text
+<game directory>/wwaypoints/
+  config/wwaypoints.json
+  config/wwaypoints_label_presets.json
+  config/wwaypoints_templates.json
+  config/Custom Icons/
+  Worlds/Singleplayer/<save-folder>/<namespace_dimension>.json
+  Worlds/Servers/<sanitized-address-or-profile>/<namespace_dimension>.json
+  Worlds/Realms/<sanitized-realm-name>/<namespace_dimension>.json
+```
+
+Capitalized `Worlds` is current; lowercase `worlds`, flat files, and older world folders
+remain migration/read locations. Stable paths, IDs, JSON keys, and mod identity are contracts.
+`WaypointStoragePaths` handles dimension names and migration candidates, including custom dimensions.
+
+## Storage boundary and recovery
+
+[`WaypointStorage`](../../src/client/java/com/wwaypoints/client/WaypointStorage.java)
+orchestrates loading and save preparation. `WaypointStorageV10Reader` converts the current
+item schema; the storage facade also accepts older object/array representations.
+`WaypointStorageSerializer` builds JSON; `WaypointStorageWriter` owns replacement and backup I/O.
+`WaypointSaveQueue` serializes prepared saves on one worker and flushes before loading.
+Prepare the detached JSON snapshot on the client thread; do not enqueue mutable game objects
+or write an alternate dimension serializer from a screen.
+
+Recovery checks the primary, `.bak`, timestamped backups, and `.pre-v11.bak`, including when
+the primary is absent. `WaypointBackupStore` owns rotating dimension backup discovery/retention.
+`AtomicJsonFile` provides shared atomic replacement for other owned JSON stores.
+`SaveMigration` preserves a safety copy in `wwaypoints_old` before large legacy migrations.
+
+The current dimension schema is `wwaypoints.dimension`:
+
+- Format 10 keeps expanded items in `items`.
+- Format 11 places compact clumps in `v11Clumps`, leaves other/untouched explicit items in
+  `items`, and uses `itemOrder` to restore combined order.
+- Loaded clumps retain original JSON plus a normalized comparison snapshot. Unrelated saves
+  reuse that JSON; new/changed eligible clumps compact. Undo copies preserve this baseline.
+- `ClumpCuboidCodec` merges identical member properties into inclusive cuboids; runtime
+  members remain expanded. Decoder bounds/overlap checks are mandatory.
+- Existing explicit clumps outside compact limits remain explicit. A first compact save
+  preserves `.pre-v11.bak`; old-mod downgrade is unsupported.
+
+The [format-11 specification](../waypoint-format-v11.md) is the detailed authority for
+encoding, migration, safety limits, and local versus wire layouts. Do not duplicate its full schema here.
+Sharing uses a separate compact projection inline in wire `items`; that must not change
+the local migration baseline or persist a recipient's display preferences.
+
+## Global settings, presets, and templates
+
+`ModConfig` holds client-wide settings and explicit migration fields.
+[`ConfigStorage`](../../src/client/java/com/wwaypoints/client/ConfigStorage.java) owns defaults,
+sanitization, legacy migration, settings JSON, and backup recovery.
+`WaypointDefaultsService` applies creation defaults; `WaypointSettingsResolver` resolves
+effective global/per-item rendering. Use these boundaries instead of duplicating fallback rules.
+
+`LabelPresetStore` owns the format-1 preset registry, stable IDs, built-in origins/reset,
+customization, and migrations. `WaypointLabelPresetService` owns application and source IDs;
+`LabelPresetColorService` centralizes color transitions. See [label resolution](ui-and-rendering.md#label-model-and-resolution)
+before changing how stored snapshots and live preset globals interact.
+
+`WaypointTemplates` owns reusable relative group/clump structures and facing rotation.
+`WaypointTemplateService` captures/applies them; `WaypointTemplatesStorage` persists the library.
+Templates, presets, custom icons, pinned icons, and UI preferences are client-wide, not world data.
+Any field change must check defaults, per-waypoint editing, presets, templates, config migration,
+serialization, import/export, and sharing where that field travels.
+
+## Import/export and save management
+
+`screen/ImportExportScreen` coordinates the workflow; `ImportExportDataService` owns parsing,
+export roots, dimension conversion, and storage operations. The `.wwaypoint` export envelope
+has its own format version; do not confuse it with the embedded dimension format.
+Preset/template libraries have dedicated import/export services, and clipboard batches use
+`WaypointClipboard` plus `WaypointClipboardImportService`. Templates/clipboard remain expanded.
+`importers/xaero` owns Xaero parsing and the importer screen.
+
+`WaypointSaveCatalog` discovers recognized modern/legacy saves and backup-only saves independently
+of Minecraft's world/server lists. It backs Manage Saves, Import From Another World, and all-world export.
+`WaypointSaveLabels` stores display names in `config/world-save-labels.json` without changing lookup IDs.
+`WaypointSaveManagement` rejects active-save deletion and moves confirmed deletions/backups to
+`Deleted Saves` for recovery; it does not delete Minecraft worlds.
+
+Creation targeting, keybind/painting state, chat coordinates, death markers and temporary
+Hoplite markers are covered in [runtime and integrations](runtime-and-integrations.md).
+Those paths reuse the defaults, manager and persistence boundaries described here.
+
+## Focused regression pointers
+
+Tests are under `src/test/java/com/wwaypoints/client`, unless a subpackage is shown:
+
+- Model/hierarchy: `WaypointManagerVisibilityTest`, `WaypointFolderHierarchyTest`,
+  `WaypointManagerEmptyGroupTest`, `WaypointManagerFolderAddPolicyTest`, `WaypointNestedFolderSharingTest`.
+- Storage/recovery: `WaypointStorageV11Test`, `ClumpCuboidCodecTest`, `WaypointSaveQueueTest`,
+  `SaveMigrationTest`, `RealmWorldContextTest`, `LanWaypointRecoveryTest`, `LanWorldProfileStoreTest`.
+- Save tools/import: `WaypointSaveCatalogTest`, `WaypointSaveManagementTest`, `WaypointSaveLabelsTest`,
+  `screen/ImportExportV11Test`, `screen/ImportExportSaveCatalogTest`, `screen/TemplateImportExportServiceTest`.
+- Creation/appearance: `QuickWaypointControllerTest`, `StandingWaypointSupportTest`,
+  `FloatingWaypointRemovalTest`, `DeathWaypointServiceTest`, `DeathWaypointPlacementTest`,
+  `WaypointLabelPresetServiceTest`, `LabelPresetColorServiceTest`, `WaypointDimensionProjectionServiceTest`.
+
+These are navigation pointers, not a claim of verification for the current task.

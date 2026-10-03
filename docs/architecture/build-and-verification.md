@@ -1,0 +1,202 @@
+# Build, compatibility, and verification
+
+Use this guide for target selection, loader integration, packaging, and test tooling.
+Start with the [root map](../../CODEBASE.md) and [working rules](../../CONTRIBUTING.md).
+The checked-in scripts define the matrix; a listed target or passing compilation
+does not establish that its runtime behavior was verified.
+
+## Sources of truth
+
+| Question | Authoritative source |
+| --- | --- |
+| Available nodes and loader buildscript routing | [settings.gradle.kts](../../settings.gradle.kts) |
+| Active node, preprocessing, public collection tasks | [stonecutter.gradle.kts](../../stonecutter.gradle.kts) |
+| Per-target mod/dependency versions | [stonecutter.properties.toml](../../stonecutter.properties.toml) |
+| Compatibility groups and archive/metadata ranges | [compatibility-cohorts.gradle.kts](../../gradle/compatibility-cohorts.gradle.kts) |
+| Gradle version and JVM defaults | [wrapper properties](../../gradle/wrapper/gradle-wrapper.properties), [gradle.properties](../../gradle.properties) |
+| Runtime mixin registration and packaged release version | [build.mixin-resources.gradle.kts](../../build.mixin-resources.gradle.kts) |
+| Launch profiles, authentication, cache refresh | [fast-run-client.ps1](../../scripts/fast-run-client.ps1), [dev/README.md](../../dev/README.md) |
+| Push/PR checks | [build.yml](../../.github/workflows/build.yml) |
+| Guide budgets/index/file links | [check-codebase-guide.ps1](../../scripts/check-codebase-guide.ps1), [documentation.yml](../../.github/workflows/documentation.yml) |
+
+The active and version-control node is `1.21.11-fabric`. Shared handwritten source
+is under `src/`; `versions/<target>/` contains target-generated source/build output.
+Quilt selects Fabric source behavior through Stonecutter's `codeLoader` constant,
+while retaining its own loader tag and development runtime.
+
+Java toolchains are 17 before Minecraft 1.20.5, 21 from 1.20.5 through 1.21.11,
+and 25 from 26.1 onward. Gradle uses the checked-in wrapper. Current defaults
+enable configuration on demand, build caching, parallel execution, and a 3 GiB
+daemon heap; configuration caching is disabled for loader-plugin compatibility.
+
+## Choose targets explicitly
+
+Set `-Pwwaypoints.targets=<nodes>` or `STONECUTTER_CI_TARGET` to narrow project
+creation. The property takes precedence over the environment variable; both
+accept comma, semicolon, or space separated nodes. Quote the entire property
+argument in PowerShell. Settings always retain `1.20.6-fabric` and
+`1.21.11-fabric` in addition to requested nodes.
+
+Use explicit project task paths rather than an unqualified `test` or `build`:
+
+```powershell
+.\gradlew.bat '-Pwwaypoints.targets=1.21.11-fabric' ':1.21.11-fabric:test'
+.\gradlew.bat '-Pwwaypoints.targets=1.21.11-fabric' ':1.21.11-fabric:build'
+.\gradlew.bat '-Pwwaypoints.targets=1.21.11-forge' ':1.21.11-forge:check' ':1.21.11-forge:assemble'
+.\gradlew.bat '-Pwwaypoints.targets=26.2-forge' ':26.2-forge:check' ':26.2-forge:buildAndCollect'
+```
+
+For a focused JUnit regression, add `--tests <fully-qualified-test-class>` to the
+explicit target's `test` invocation, then run its relevant broader checks.
+Select additional targets from API/version boundaries touched by the change;
+the default Fabric client cannot verify a different loader or Minecraft version.
+
+## Matrix and distribution artifacts
+
+The matrix currently declares 90 nodes: 24 Fabric, 24 Quilt, 21 NeoForge, and
+21 Forge. These are compile/runtime targets, not 90 public artifacts. The public
+collection tasks name 43 anchors: 13 combined Fabric/Quilt, 11 NeoForge, 19 Forge.
+Recalculate these counts from the scripts when the matrix changes.
+
+Fabric/Quilt and NeoForge use compatibility cohorts. The anchor is the oldest
+member; it advertises the cohort's Minecraft range and supplies the collected
+public artifact. Other members remain independent verification targets.
+Quilt nodes do not emit an additional collected artifact. NeoForge 1.20.1 and
+26.3 are absent; Forge 1.20.5, 1.21.2, and 26.3 are absent. Do not infer a target
+exists from a version number or add a loader coordinate without checking settings.
+Forge normally has one artifact per Minecraft version, with a shared 26.1–26.1.2 cohort.
+
+`buildAndCollect` writes distribution JARs into `build/cohorts`. It builds the
+archive and does **not** imply that `test` or `check` ran. `buildCohorts` likewise
+collects artifacts without a full test gate. Run checks separately for the
+selected targets. [build-cohorts-fast.ps1](../../scripts/build-cohorts-fast.ps1)
+iterates narrowed anchor builds; `-Targets` or `-Loader` limits its scope.
+`cleanCohorts` removes collected output; `cleanVersionBuilds` removes generated
+version build output while retaining collected JARs.
+
+Public filenames include the mod version, loader, and Minecraft version/range.
+Fabric filenames also serve Quilt. Always select the loader's distribution task:
+
+| Target family | Buildscript | Distribution namespace/task |
+| --- | --- | --- |
+| Fabric/Quilt | [build.fabric.gradle.kts](../../build.fabric.gradle.kts) | `loomx.modJar`; intermediary before 26.x, native names on unobfuscated targets |
+| NeoForge before 26.x | [build.neoforge.gradle.kts](../../build.neoforge.gradle.kts) | `remapJar` |
+| NeoForge 26.x | [build.neoforge26.gradle.kts](../../build.neoforge26.gradle.kts) | native `jar` |
+| Forge 1.21.5, 1.21.10, 1.21.11 | [build.forge2111.gradle.kts](../../build.forge2111.gradle.kts) | ForgeGradle source recompilation; official runtime names, `jar` |
+| Other Forge before 26.x | [build.forge.gradle.kts](../../build.forge.gradle.kts) | Architectury Loom, `remapJar` |
+| Forge 26.x | [build.forge26.gradle.kts](../../build.forge26.gradle.kts) | no-remap Loom, native `jar`; identity mappings for development bootstrap only |
+
+## Metadata and native boundaries
+
+Architectury Loom is build tooling; Architectury API is not a runtime dependency.
+Native event/entrypoint owners live in `com.wwaypoints.fabric`, `.neoforge`, and
+`.forge`. `client.compat.LoaderPlatform` isolates paths and optional-mod detection.
+Keep actual domain behavior shared and loader glue inside these boundaries.
+
+Fabric/Quilt artifacts contain `fabric.mod.json` and a generated `quilt.mod.json`.
+[shared-loader-metadata.gradle.kts](../../gradle/shared-loader-metadata.gradle.kts)
+derives Quilt metadata from the expanded Fabric descriptor and validates both
+archives, initializer classes, and referenced resources during packaging.
+Keep Fabric `main`/`client` initializer keys; QSL `init`/`client_init` require
+different interfaces. Quilt development keeps dependency JARs intact and mirrors
+Loom's `fabric.*` launch properties into Quilt's `loader.*` properties.
+26.3 compile classpaths pin the shared scalar Mixin annotation ABI; the runtime
+loaders retain their own supplied Mixin. `SharedMixinAnnotationCompatibilityTest`
+inspects generated descriptor-selected bytecode rather than Java source alone.
+
+NeoForge 1.20.2–1.20.4 emits legacy `META-INF/mods.toml`, including both dependency
+fields required across FML generations. Later targets use `neoforge.mods.toml`;
+26.2+ uses `iconFile`, earlier versions `logoFile`. Forge uses `mods.toml` and
+explicit mixin launch/manifest registration. Main/client inputs are combined on
+native loaders; special Forge targets merge output directories for mod discovery.
+
+[resource-pack-metadata.gradle.kts](../../gradle/resource-pack-metadata.gradle.kts)
+owns `pack.mcmeta` expansion. Preserve its loader-specific 1.21.9–1.21.11 format
+transition handling; a plausible common numeric range can trigger native warnings.
+
+`build.mixin-resources.gradle.kts` generates the runtime descriptor into main
+resources and writes `assets/wwaypoints/release-version.txt` from `mod.version`.
+The client-resource JSON is a source template, not the runtime registration list.
+Compare both when changing a hook; inspect processed resources for the target.
+Mixin language compatibility is distinct from the Java classfile target:
+Forge 1.20.6 declares `JAVA_17`, Forge 26.x `JAVA_21`, despite newer toolchains.
+
+Important generated gates include legacy font/scissor/render hooks, item-alpha
+and post-composite hooks from 1.21.6, Fabric/Quilt world rendering at 1.21.9,
+Forge world bridges at 1.21.3/1.21.5, frame/HUD bridges at 1.21.6/1.21.7,
+Forge submit rendering from 26.2, and the late world hook on every 26.2 loader.
+Read the generator for exact ranges rather than copying this summary as a list.
+26.3 preprocessing adapts RenderPearl names and SDL input; related shims are
+`GLFW26`, `SdlInputCompat`, `NumericKeyInput`, and `NativeFileDialogCompat`.
+
+Current source-template/generator discrepancies: `RealmsMainScreenMixin` and
+`ScreenToastOverlayMixin` appear only in the client template, and Forge scissor
+gates differ between the two files. The generated descriptor wins; these are
+existing implementation gaps, not verified active hooks or corrections made by this audit.
+
+## Verification layers
+
+For guide/rule-only edits, run `.\scripts\check-codebase-guide.ps1`; the documentation
+workflow enforces those checks on relevant pushes/PRs. Review factual claims against
+source separately. No Gradle build or client launch is needed for prose changes.
+
+Unit tests under `src/test/java` cover models, storage/migrations, UI state/math,
+sharing logic, and compatibility contracts. Metadata checks inspect processed
+descriptors/assets; source/bytecode contracts prove a narrower property than
+native rendering. The backend version-header test must remain enforced.
+
+NeoForge 1.21.1 and 1.21.3+ use matching official `junit-fml` bootstraps from
+[neoforge-unit-tests.gradle.kts](../../gradle/neoforge-unit-tests.gradle.kts).
+They load real classes/assets as a test-only game library, omit client mod
+entrypoint metadata, and isolate loader files under target build output.
+Pre-1.21.9 members also use
+[neoforge-legacy-unit-tests.gradle.kts](../../gradle/neoforge-legacy-unit-tests.gradle.kts).
+Ordinary Forge JUnit checks do not replace native block-state initialization.
+
+The opt-in [native rendering harness](../../gradle/native-render-test.gradle.kts)
+creates `nativeRenderTestJar` only with `-PwwaypointsNativeRenderTest=true`.
+It packages a separate development mod under `build/native-render-test/mods`;
+release source sets exclude it. GUI scenarios reset the selected profile, so use
+disposable isolated profiles. The `snow` scenario checks initialized native block
+states at the title screen. Scenario assertions, pixel analysis, and visual review
+are separate gates. [dev/README.md](../../dev/README.md) owns activation and fixtures.
+
+The read-only startup probe in `dev/smoke/StartupProbe.java` records title-screen
+reachability and native loading issues without input or game-state changes.
+Require a reached title screen and zero available native loading issues;
+sound initialization alone is insufficient. Startup does not verify world/HUD
+mixin execution, widget behavior, or multiplayer synchronization.
+
+CI currently builds five targets: `1.20.5-quilt`, `1.21.11-fabric`, `26.2-forge`,
+`26.3-fabric`, and `26.3-quilt`. It runs target `build` tasks and captures JARs;
+it is neither a full-matrix build nor a real-client smoke test.
+
+## Runtime launch workflow
+
+For one-player checks, name the established authenticated profile explicitly:
+
+```powershell
+.\runClient.bat sharing-client-b -NoWindowLayout
+```
+
+For sharing checks requiring simultaneous distinct accounts, launch A and B in
+separate processes. They use `sharing-client-a` (MemberOne) and `sharing-client-b`
+(wSmoothie), both on 1.21.11 Fabric. Bare `runClient.bat` instead defaults to the
+`1.21.11-fabric` profile; it does not select the established wSmoothie profile.
+The fast launcher also supports listed 26.x Fabric targets and explicit `-Target`;
+it is not a Forge/NeoForge launcher. Those targets use matching Gradle `runClient`.
+
+The launcher compiles stale inputs via `prepareFastClient`, caches a local
+classpath, then starts Java directly. Profile mutexes reject duplicate clients;
+a shared mutex serializes cache refresh. `-Refresh` forces regeneration, including
+after changing Stonecutter configuration, which is outside its timestamp scan.
+`-AuthProfile` reuses an established DevAuth directory without copying credentials.
+Keep complete configured `options.txt` files when creating profiles; the generic
+fast launcher does not seed options automatically. Preserve existing game data.
+
+`dev/client.properties` configures launch-only diagnostics. The development
+backend, destructive fixtures, authenticated LAN suites, restart helpers, and
+scenario limits are documented in [dev/README.md](../../dev/README.md).
+Save generated evidence under the external report directory specified by `CONTRIBUTING.md`.
+Report compilation, tests, launch success, visual checks, and hands-on behavior
+separately. Do not claim runtime parity from archive collection or title reachability.

@@ -1,0 +1,143 @@
+# Runtime and integrations
+
+Use this guide for creation, keybindings, automatic markers, server restrictions
+and optional integrations. Start at the [root map](../../CODEBASE.md); editor/data
+rules live in [data and storage](data-and-storage.md) and
+[UI and rendering](ui-and-rendering.md). Party membership is covered separately in
+[sharing and Hoplite](sharing-and-hoplite.md).
+
+Paths below are relative to `src/client/java/com/wwaypoints/client/` unless linked.
+
+## Ownership and creation flow
+
+| Owner | Responsibility |
+| --- | --- |
+| `WaypointTargetingService`, `StandingWaypointSupport` | Shared interaction/standing position and native collision support |
+| `QuickWaypointController` | Fresh press/hold state, create/remove and clump painting |
+| `PresetQuickWaypointService` | Preset-bound key creation, scopes and default application |
+| `WaypointDefaultsService`, `WaypointSettingsResolver` | New-item defaults and effective inherited/overridden values |
+| `WaypointTemplateService`, `WaypointTemplates` | Relative structures, rotation and naming |
+| `WaypointMenuContextService`, `QuickCreateNavigationService` | Creation within logical navigation scope |
+| `ModKeybindings`, `WaypointKeybindHandler`, `FolderNavigationKeybindService` | Registration and focused action dispatch |
+
+Menu/keybind creation reuse position/default rules. New items enter manager
+operations, receive configured appearance, resolve navigation/Party placement where
+applicable, and save through `WaypointsClient.saveWaypoints()`.
+
+Grounded, non-sneaking block-model creation uses collision support within the
+player's block column; unsupported positions/other modes retain their height fallback.
+`StandingWaypointSupportTest` checks geometry; native snow-state parity requires
+the real-client scenario in [development tooling](../../dev/README.md).
+
+Sneaking quick-create first checks `FloatingWaypointRemoval` for a visible, in-scope
+normal waypoint or open-clump member before the world block hit. Successful removal
+consumes that press; it must not create or paint behind the removed item. Locks and
+scope still apply. Menu/preset targeting remains a separate caller.
+
+User-created ordinary waypoints/clumps may route into the editable Party's username
+folder through sharing services. Automatic death, supply-drop and Auto Pick markers
+retain their own placement. Preserve this distinction for new creation paths;
+see `QuickWaypointSharingTest` and `QuickWaypointControllerTest`.
+
+## Automatic markers and chat
+
+`ChatCoordinateService` parses coordinates; `ChatWaypointIntegration` decorates
+messages and routes coordinates to the ordinary prefilled create UI.
+`ChatListenerCoordsMixin` uses `compat/ChatCompat` to distinguish server system
+messages from overlays/local output across Minecraft versions. User chat/local
+feedback must not become authoritative Hoplite membership evidence.
+
+`DeathWaypointRuntime` owns observation, dimensions and lifecycle;
+`DeathWaypointService` owns identification, style, visibility and limits.
+Changed authoritative last-death location can establish a death when the client
+misses its screen/tick. Join adopts existing location as the baseline; occupied
+positions use a nearest free cell. `SystemFolderService` owns death/Hoplite folders.
+
+`HopliteWaypointRuntime` coordinates `HopliteSupplyDropService`,
+`HopliteAutoPickService` and `HopliteWaypointStyle`. Temporary marker appearance
+and cleanup are distinct from `hoplite/` Party membership reconciliation.
+
+## Input and toggle sneak
+
+`KeybindModifierGuard` records input-time modifier/capture metadata, consumes
+accepted clicks and drains rejected ones. Shift remains usable for sneak-create.
+Toggle Sneak accepts held modifiers but still requires eligible fresh presses and
+honors text capture. Raw held-key paths use blocking/capture guards.
+Release/reset paths clear metadata so old presses cannot replay later.
+
+`compat/FlashbackInputCompat` optionally reads Flashback ImGui keyboard capture
+through reflection, including the relocated package. Its editor may capture typing
+without opening a Minecraft screen. Captured held actions stay blocked until release;
+absent optional mods preserve ordinary gameplay.
+
+`ToggleSneakService` owns state/indicator; narrow input, container, interaction and
+player mixins apply effective behavior. Preserve vanilla directional movement when
+replacing only the sneak flag. `MinecraftToggleSneakUseItemMixin` wraps item-use
+operations: each path calls the chained operation exactly once, preserving other
+mods' wrappers.
+
+Focused regressions: `KeybindModifierGuardTest`,
+`ToggleSneakUseItemMixinCompatibilityTest`, `FloatingWaypointRemovalTest`,
+`StandingWaypointSupportTest`, `DeathWaypointServiceTest`,
+`DeathWaypointPlacementTest`, `ChatCoordinateServiceTest` and
+`ChatSystemMessageCompatibilityTest`.
+
+## Server feature policy
+
+[`WaypointsPolicyPayload`](../../src/main/java/com/wwaypoints/protocol/WaypointsPolicyPayload.java)
+defines optional `wwaypoints:policy`: version byte followed by an unsigned Minecraft
+VarInt mask. [`WaypointsFeature`](../../src/main/java/com/wwaypoints/protocol/WaypointsFeature.java)
+assigns stable bits for the entire mod (`0x01`), sneak (`0x02`) and sign (`0x04`)
+modifications. Unassigned bits do not gate features. Malformed/unsupported payloads
+retain the last valid policy.
+
+Native loader adapters register the optional payload; `ServerFeaturePolicy` owns
+connection state/listeners. `WaypointsClient.acceptServerPolicy()` invokes
+`ServerPolicyEnforcement` immediately. Disconnect/join resets policy. This is
+cooperative enforcement; modified clients can ignore it.
+
+- The entire-mod bit gates ticks, commands, screens and rendering. Blocked input is
+  consumed before the tick gate to prevent replay when restrictions lift.
+- The sneak bit gates container/interaction/override extras. Basic Toggle Sneak and
+  its indicator remain available outside GUIs.
+- The sign bit independently gates saved sign-popup suppression preferences.
+- Effective restrictions never overwrite player configuration.
+
+`ServerPolicyFeedback` owns notices. `WUtilityCommandRegistrar` keeps `/wutility`
+available while restricted. `WUtilityRestrictions` shares names with the Dev page;
+process-local Dev restrictions add to the server mask and cannot lift it. Only an
+authorized Dev settings instance stays available to undo local restrictions.
+
+Use `ServerFeaturePolicyTest`, `ServerPolicyFeedbackTest`,
+`PolicyChannelCompatibilityTest` and `SettingsDevPageTest` for focused checks.
+
+## Optional integrations and compatibility boundaries
+
+`ClientCommandRegistrar` is the shared command owner; loader entrypoints adapt
+dispatcher/events. `/dev` is opt-in via launch-only `wwaypoints.devCommands`.
+`dev/DeveloperPreviewState` affects presentation only; `screen/SettingsDevPage`
+owns instance authorization. Previews must not grant auth, billing consent or access.
+
+wWorld Map consumes `SettingsExtensions`, `ScreenPopupHost`, `WaypointMapListPanel`,
+common public controls and the world-render surface. Keep
+`WaypointWorldRenderer.renderDefault(...)` unambiguous for its mixin target.
+wWaypoints must run without wWorld Map; inspect the sibling's integration adapter
+when changing this boundary instead of assuming old internal APIs are externally used.
+
+`WaylandCursorRecoveryService` owns platform cursor recovery.
+`RealmConnectionContext`, `LanWorldSession`, `WorldContextResolver` and
+`ServerTransferService` own world identity; consult storage rules before changing it.
+
+Mixins remain narrowly scoped native input/render/chat hooks.
+[`build.mixin-resources.gradle.kts`](../../build.mixin-resources.gradle.kts) generates
+the authoritative runtime list. Source JSON edits alone do not enable a hook;
+compare configuration and processed resources. The build guide records registration
+gaps and target-specific bridges.
+
+## Verification
+
+Run focused unit/source-contract tests before the affected target's broader checks.
+Use the established single wSmoothie client for creation, input and policy behavior.
+Check non-default UI scale for changed input/hover coordinates. Multiplayer scenarios
+need distinct A+B accounts; see [build and verification](build-and-verification.md)
+and `CONTRIBUTING.md`. Compilation, startup and hands-on behavior prove different things.

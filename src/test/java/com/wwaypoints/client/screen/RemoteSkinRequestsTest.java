@@ -7,6 +7,22 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RemoteSkinRequestsTest {
+	@Test void preloadedSkinAndRepeatedRenderingShareOneRequest() {
+		RemoteSkinRequests requests = new RemoteSkinRequests();
+		UUID id = UUID.randomUUID();
+		AtomicInteger attempts = new AtomicInteger(), accepted = new AtomicInteger();
+		CompletableFuture<String> pending = new CompletableFuture<>();
+		Runnable request = () -> requests.request(id, () -> {
+			attempts.incrementAndGet(); return pending;
+		}, skin -> { assertEquals("real skin", skin); accepted.incrementAndGet(); }, error -> fail(error));
+		request.run();
+		for (int frame = 0; frame < 100; frame++) request.run();
+		pending.complete("real skin");
+		request.run();
+		assertEquals(1, attempts.get());
+		assertEquals(1, accepted.get());
+	}
+
 	@Test void synchronousFailureNeverStartsPeriodicRetriesFromRendering() {
 		RemoteSkinRequests requests = new RemoteSkinRequests();
 		UUID id = UUID.randomUUID();

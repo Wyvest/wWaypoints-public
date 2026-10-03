@@ -76,6 +76,11 @@ revisions, discard superseded results, and preserve input on identical results.
 Tab lists provide visibility, never proof of mod availability; exact manual
 usernames also require backend validation.
 
+`screen/SharePlayerFace` shares cached faces across sharing screens. `SharingSkinProfiles`
+reuses authenticated/tab texture profiles through Minecraft's skin cache; local profile
+waits stay off the render thread. Cached real faces survive tab placeholders. Pickers
+preload at most eight suggestions; UUID-deduplicated remote lookups remain the fallback.
+
 Individual sends/durable invitations use world/mutual visibility, even on Hoplite;
 only Party invitations use network discovery. Deliveries are dimension-scoped,
 durable invitations world-scoped, and Party membership network-scoped. Self is

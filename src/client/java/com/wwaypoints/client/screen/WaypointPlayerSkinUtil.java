@@ -29,6 +29,14 @@ final class WaypointPlayerSkinUtil {
 	}
 
 	//? if >=1.20.2 {
+	/** A tab-list placeholder during lobby transfers must not hide an already resolved face. */
+	static PlayerSkin preferAvailableSkin(PlayerSkin cached, PlayerSkin observed, UUID verified, UUID listed) {
+		if (observed == null) return cached;
+		boolean placeholder = isLikelyDefaultRemoteSkin(observed, verified, null)
+			|| listed != null && isLikelyDefaultRemoteSkin(observed, listed, null);
+		return placeholder && cached != null ? cached : observed;
+	}
+
 	static boolean isLikelyDefaultRemoteSkin(PlayerSkin skin, UUID uuid, Minecraft mc) {
 		if (skin == null) {
 			return true;

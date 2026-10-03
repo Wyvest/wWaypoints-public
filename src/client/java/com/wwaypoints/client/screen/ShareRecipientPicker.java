@@ -57,6 +57,7 @@ final class ShareRecipientPicker {
 
 	void setAvailable(List<String> usernames) {
 		selection.setAvailable(usernames);
+		SharePlayerFace.preload(selection.candidates(""));
 	}
 
 	void showAccountStatus(boolean enabled) {

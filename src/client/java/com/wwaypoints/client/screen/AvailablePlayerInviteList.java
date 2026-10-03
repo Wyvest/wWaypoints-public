@@ -39,6 +39,7 @@ final class AvailablePlayerInviteList {
 		ArrayList<String> sorted = new ArrayList<>(unique.values());
 		sorted.sort(String.CASE_INSENSITIVE_ORDER);
 		players = List.copyOf(sorted);
+		SharePlayerFace.preload(players);
 		scrollRow = UiListViewport.clampScrollRow(scrollRow, players.size(), visibleRows());
 	}
 

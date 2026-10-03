@@ -26,16 +26,37 @@ final class SharePlayerFace {
 	//? if >=1.20.2 {
 	private static final Map<String, PlayerSkin> CACHED_SKINS = new ConcurrentHashMap<>();
 	private static final RemoteSkinRequests REMOTE_SKIN_LOADS = new RemoteSkinRequests();
+	private static final RemoteSkinRequests KNOWN_SKIN_LOADS = new RemoteSkinRequests();
 	//?} else {
 	/*private static final Map<String, net.minecraft.resources.Identifier> CACHED_SKINS = new ConcurrentHashMap<>();
 	*///?}
 	private SharePlayerFace() { }
+
+	/** Warm only a small first page, not the entire network roster. */
+	static void preload(java.util.List<String> usernames) {
+		usernames.stream().filter(java.util.Objects::nonNull).limit(8)
+			.forEach(username -> resolve(username, SharingPlayerIdentities.uuid(username)));
+	}
 
 	static void render(GuiGraphics graphics, String username, int x, int y, int size) {
 		render(graphics, username, SharingPlayerIdentities.uuid(username), x, y, size);
 	}
 
 	static void render(GuiGraphics graphics, String username, String uuid, int x, int y, int size) {
+		var skin = resolve(username, uuid);
+		try {
+			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
+		} catch (RuntimeException | LinkageError failure) {
+			reportFailure(failure);
+			graphics.fill(x, y, x + size, y + size, 0xFF344556);
+		}
+	}
+
+	//? if >=1.20.2 {
+	private static PlayerSkin resolve(String username, String uuid) {
+	//?} else {
+	/*private static net.minecraft.resources.Identifier resolve(String username, String uuid) {
+	*///?}
 		Minecraft minecraft = Minecraft.getInstance();
 		String safeName = username == null ? "Player" : username;
 		UUID verifiedUuid = WaypointPlayerSkinUtil.parseUuidOrNull(uuid);
@@ -49,7 +70,17 @@ final class SharePlayerFace {
 		/*net.minecraft.resources.Identifier skin = CACHED_SKINS.get(cacheKey);
 		*///?}
 		try {
-			PlayerInfo info = minecraft.getConnection() != null ? minecraft.getConnection().getPlayerInfo(safeName) : null;
+			UUID localUuid = WaypointPlayerSkinUtil.resolveLocalUuid(minecraft);
+			boolean local = localUuid != null && SharingSkinProfiles.isLocal(safeName, verifiedUuid,
+				new GameProfile(localUuid, minecraft.getUser().getName()));
+			GameProfile localProfile = local ? SharingSkinProfiles.localProfile(minecraft, localUuid) : null;
+			if (local) {
+				verifiedUuid = localUuid;
+				fallbackUuid = verifiedUuid;
+			}
+			PlayerInfo info = verifiedUuid != null && minecraft.getConnection() != null
+				? minecraft.getConnection().getPlayerInfo(verifiedUuid) : null;
+			if (info == null && minecraft.getConnection() != null) info = minecraft.getConnection().getPlayerInfo(safeName);
 			if (info == null && minecraft.getConnection() != null) {
 				for (PlayerInfo candidate : minecraft.getConnection().getOnlinePlayers()) {
 					if (candidate.getProfile().name().equalsIgnoreCase(safeName)) {
@@ -69,23 +100,33 @@ final class SharePlayerFace {
 					SharingPlayerIdentities.remember(safeName, listedUuid.toString());
 			}
 			UUID skinUuid = WaypointPlayerSkinUtil.remoteProfileUuid(verifiedUuid, listedUuid);
-			if (skinUuid == null) {
-				skinUuid = MinecraftProfileLookup.resolve(safeName);
-				if (skinUuid != null) {
-					SharingPlayerIdentities.remember(safeName, skinUuid.toString());
-				}
-			}
 			//? if >=1.20.2 {
 			PlayerSkin onlineSkin = info != null ? info.getSkin() : null;
-			if (onlineSkin != null) skin = onlineSkin;
-			// LAN players can have an offline UUID and a different default face from their verified account.
+			if (local && minecraft.player != null) onlineSkin = minecraft.player.getSkin();
+			skin = WaypointPlayerSkinUtil.preferAvailableSkin(skin, onlineSkin, skinUuid, listedUuid);
 			boolean placeholder = WaypointPlayerSkinUtil.isLikelyDefaultRemoteSkin(skin, skinUuid, minecraft)
 				|| listedUuid != null && WaypointPlayerSkinUtil.isLikelyDefaultRemoteSkin(skin, listedUuid, minecraft);
-			if (info != null && !placeholder) CACHED_SKINS.put(cacheKey, skin);
-			if ((skin == null || placeholder) && skinUuid != null) {
-				loadRemoteSkin(minecraft, skinUuid, safeName, cacheKey);
+			if (!placeholder) CACHED_SKINS.put(cacheKey, skin);
+			GameProfile knownProfile = info != null ? info.getProfile() : null;
+			if (local && SharingSkinProfiles.hasTextures(localProfile)) knownProfile = localProfile;
+			if (placeholder && SharingSkinProfiles.hasTextures(knownProfile)) {
+				loadKnownSkin(minecraft, knownProfile, cacheKey);
 				PlayerSkin loaded = CACHED_SKINS.get(cacheKey);
 				if (loaded != null) skin = loaded;
+			} else if (placeholder && !(local && SharingSkinProfiles.localPending(localUuid))) {
+			//?}
+				if (skinUuid == null) {
+					skinUuid = MinecraftProfileLookup.resolve(safeName);
+					if (skinUuid != null) {
+						SharingPlayerIdentities.remember(safeName, skinUuid.toString());
+					}
+				}
+			//? if >=1.20.2 {
+				if (skinUuid != null) {
+					loadRemoteSkin(minecraft, skinUuid, safeName, cacheKey);
+					PlayerSkin loaded = CACHED_SKINS.get(cacheKey);
+					if (loaded != null) skin = loaded;
+				}
 			}
 			if (skin == null) skin = DefaultPlayerSkin.get(fallbackUuid);
 			//?} else {
@@ -99,17 +140,12 @@ final class SharePlayerFace {
 		} catch (RuntimeException | LinkageError failure) {
 			reportFailure(failure);
 		}
-		try {
-			//? if >=1.20.2 {
-			if (skin == null) skin = DefaultPlayerSkin.get(fallbackUuid);
-			//?} else {
-			/*if (skin == null) skin = DefaultPlayerSkin.getDefaultSkin(fallbackUuid);
-			*///?}
-			PlayerFaceRenderer.draw(graphics, skin, x, y, size);
-		} catch (RuntimeException | LinkageError failure) {
-			reportFailure(failure);
-			graphics.fill(x, y, x + size, y + size, 0xFF344556);
-		}
+		//? if >=1.20.2 {
+		if (skin == null) skin = DefaultPlayerSkin.get(fallbackUuid);
+		//?} else {
+		/*if (skin == null) skin = DefaultPlayerSkin.getDefaultSkin(fallbackUuid);
+		*///?}
+		return skin;
 	}
 
 	private static void reportFailure(Throwable failure) {
@@ -119,6 +155,19 @@ final class SharePlayerFace {
 	}
 
 	//? if >=1.20.2 {
+	private static void loadKnownSkin(Minecraft minecraft, GameProfile profile, String cacheKey) {
+		// Native lookup shares the tab/local player's in-flight texture request and disk cache.
+		KNOWN_SKIN_LOADS.request(SharingSkinProfiles.id(profile), () -> {
+		//? if >=1.21.9 {
+		return minecraft.getSkinManager().get(profile).thenApply(result -> result.orElse(null));
+		//?} else if >=1.21.4 {
+		/*return minecraft.getSkinManager().getOrLoad(profile).thenApply(result -> result.orElse(null));
+		*///?} else {
+		/*return minecraft.getSkinManager().getOrLoad(profile);
+		*///?}
+		}, skin -> CACHED_SKINS.put(cacheKey, skin), SharePlayerFace::reportFailure);
+	}
+
 	private static void loadRemoteSkin(Minecraft minecraft, UUID uuid, String username, String cacheKey) {
 		REMOTE_SKIN_LOADS.request(uuid, () -> {
 		//? if >=1.21.9 {

@@ -7,6 +7,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaypointPlayerSkinUtilTest {
@@ -21,6 +22,24 @@ class WaypointPlayerSkinUtilTest {
 	}
 
 	//? if >=1.20.2 {
+	@Test
+	void lobbyDefaultDoesNotReplaceAnAlreadyCachedFace() {
+		UUID verified = UUID.fromString("12345678-1234-4234-8234-1234567890ab");
+		UUID offline = UUID.nameUUIDFromBytes("OfflinePlayer:Player".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		var cached = net.minecraft.client.resources.DefaultPlayerSkin.get(UUID.randomUUID());
+		var tabPlaceholder = net.minecraft.client.resources.DefaultPlayerSkin.get(offline);
+		assertSame(cached, WaypointPlayerSkinUtil.preferAvailableSkin(cached, tabPlaceholder, verified, offline));
+		assertSame(cached, WaypointPlayerSkinUtil.preferAvailableSkin(cached, null, verified, offline));
+		assertSame(tabPlaceholder, WaypointPlayerSkinUtil.preferAvailableSkin(null, tabPlaceholder, verified, offline));
+	}
+
+	@Test
+	void availableNonPlaceholderCanUpdateTheCachedFace() {
+		var cached = net.minecraft.client.resources.DefaultPlayerSkin.get(UUID.randomUUID());
+		var updated = net.minecraft.client.resources.DefaultPlayerSkin.get(UUID.randomUUID());
+		assertSame(updated, WaypointPlayerSkinUtil.preferAvailableSkin(cached, updated, null, null));
+	}
+
 	@Test
 	void anOfflineDefaultFaceStillNeedsRemoteResolution() {
 		UUID offline = UUID.nameUUIDFromBytes("OfflinePlayer:Player".getBytes(java.nio.charset.StandardCharsets.UTF_8));

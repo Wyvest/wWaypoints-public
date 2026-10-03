@@ -24,6 +24,23 @@ class ScreenPopupHostLifecycleContractTest {
 	}
 
 	@Test
+	void resizingUpdatesTheVisibleParentChainBeforeRebuildingThePopup() throws IOException {
+		String source = Files.readString(HOST);
+		int modernResize = source.indexOf("public void resize(int width, int height)");
+		int modernParent = source.indexOf("parent.resize(width, height);", modernResize);
+		int modernHost = source.indexOf("super.resize(width, height);", modernResize);
+		assertTrue(modernResize >= 0 && modernParent > modernResize && modernHost > modernParent);
+
+		int legacyResize = source.indexOf("public void resize(Minecraft minecraft, int width, int height)");
+		int legacyParent = source.indexOf("parent.resize(minecraft, width, height);", legacyResize);
+		int legacyHost = source.indexOf("super.resize(minecraft, width, height);", legacyResize);
+		assertTrue(legacyResize >= 0 && legacyParent > legacyResize && legacyHost > legacyParent);
+		String resizeMethods = source.substring(modernResize, legacyHost);
+		assertFalse(resizeMethods.contains(".added()"));
+		assertFalse(resizeMethods.contains(".removed()"));
+	}
+
+	@Test
 	void hostedPopupReceivesScreenAttachmentLifecycle() throws IOException {
 		String source = Files.readString(HOST);
 

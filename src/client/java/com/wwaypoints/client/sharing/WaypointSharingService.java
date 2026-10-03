@@ -168,7 +168,7 @@ public final class WaypointSharingService {
 
 	private void acceptStreamRefresh(int refresh) {
 		if ((refresh & SharingLiveConnection.OPENED) != 0) { presence.clear(); presenceSchedule.clear(); }
-		if ((refresh & (SharingLiveConnection.PRESENCE | SharingLiveConnection.WORLD_PRESENCE)) != 0) { lookup.clear(); discoveryRevision++; }
+		if ((refresh & (SharingLiveConnection.PRESENCE | SharingLiveConnection.WORLD_PRESENCE)) != 0) { lookup.invalidate(); discoveryRevision++; }
 		resourceRefresh.request(refresh & (SharingLiveConnection.INBOX | SharingLiveConnection.FOLDERS));
 		if ((refresh & SharingLiveConnection.PARTY) != 0)
 			PartySyncService.get().requestSync((refresh & SharingLiveConnection.INBOX) != 0);
@@ -650,7 +650,7 @@ public final class WaypointSharingService {
 
 	private void selectSharingContext(SharingWorldContext context) {
 		if (context.sameLocation(lastContext)) {
-			if (!context.equals(lastContext)) { lookup.clear(); discoveryRevision++; }
+			if (!context.equals(lastContext)) { lookup.invalidate(); discoveryRevision++; }
 			lastContext = context;
 			return;
 		}

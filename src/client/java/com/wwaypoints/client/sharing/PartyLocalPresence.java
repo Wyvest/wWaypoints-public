@@ -15,7 +15,7 @@ import java.util.HashSet;
 final class PartyLocalPresence {
 	private String contextKey = "";
 	private long generation;
-	private final PushRefreshSchedule refreshes = new PushRefreshSchedule();
+	private final PushRefreshSchedule refreshes = new PushRefreshSchedule(SharingPlayerDiscovery.REFRESH_INTERVAL_MS);
 	private boolean pending;
 	private String resolvedRoster = "";
 	private Map<String, Member> members = Map.of();

@@ -83,6 +83,8 @@ final class SharingPlayerLookup {
 		discovery.clear();
 	}
 
+	void invalidate() { discovery.invalidate(); }
+
 	/** Warm discovery after the first presence acknowledgement for a location. */
 	void warm(String token, SharingWorldContext resolved, Consumer<Throwable> onFailure) {
 		discovery.load(token, resolved, false, false).exceptionally(error -> {

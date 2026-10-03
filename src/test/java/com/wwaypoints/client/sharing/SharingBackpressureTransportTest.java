@@ -6,14 +6,17 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.Map;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingBackpressureTransportTest {
 	@Test
-	void sharedCooldownBlocksReadsFolderUpdatesOneTimeQuotesAndSendsWithoutAutomaticReplay() throws Exception {
+	void sharedCooldownBlocksBackgroundWorkButDeliberateActionsReachServerWithoutAutomaticReplay() throws Exception {
 		var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		var calls = new AtomicInteger();
 		server.createContext("/sharing/", exchange -> {
@@ -33,20 +36,26 @@ class SharingBackpressureTransportTest {
 			assertTrue(SharingRetryBackoff.isThrottled(failure));
 			assertEquals(9_000, SharingRetryBackoff.retryAfterMillis(failure));
 			for (var route : Map.of("players?scope=network", "GET", "presence", "POST", "party", "GET", "folders/folder", "PUT",
-				"folders/folder/invite", "POST", "one-time", "POST", "one-time/quote", "POST", "offers", "GET", "party/power-free", "POST").entrySet()) {
+				"client/activity", "POST", "one-time", "POST", "one-time/quote", "POST", "offers", "GET").entrySet()) {
 				var rejected = assertThrows(CompletionException.class, () -> second.request("account", route.getKey(), route.getValue(), null).join());
 				assertTrue(SharingRetryBackoff.isThrottled(rejected), route.getKey());
+				assertTrue(((SharingApiClient.SharingApiException) rejected.getCause()).locallyDeferred(), route.getKey());
 			}
 			assertEquals(1, calls.get());
+			for (String route : List.of("folders", "folders/invite", "party/power-free")) {
+				assertEquals(204, second.request("account", route, "POST", "{}").join().statusCode(), route);
+			}
+			assertEquals(4, calls.get(), "Deliberate actions must pass both cooldown checks and reach the server");
+			assertEquals(9_000, second.retryAfterMillis("account"), "Action success during cooldown must not resume background traffic");
 			clock.addAndGet(9_000);
-			assertEquals(1, calls.get(), "Expiry itself never submits a queued request");
+			assertEquals(4, calls.get(), "Expiry itself never submits a queued request");
 			assertEquals(204, second.request("account", "presence/disconnect", "POST", "{}").join().statusCode());
-			assertEquals(2, calls.get());
+			assertEquals(5, calls.get());
 		} finally { server.stop(0); }
 	}
 
 	@Test
-	void presenceAndApiReadsNeverTurn429OrRetryAfter503IntoSuccess() throws Exception {
+	void deliberateActionsStillPropagateServer429And503WithoutReplayWhileReadsStayBlocked() throws Exception {
 		for (int status : new int[]{429, 503}) {
 			var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 			var calls = new AtomicInteger();
@@ -67,10 +76,53 @@ class SharingBackpressureTransportTest {
 				assertEquals(status, ((SharingApiClient.SharingApiException) error.getCause()).statusCode());
 				assertTrue(SharingRetryBackoff.isThrottled(error));
 				assertThrows(CompletionException.class, () -> api.players("a", context).join());
-				assertThrows(CompletionException.class, () -> api.invite("a", context, "folder", "Guest").join());
+				var inviteError = assertThrows(CompletionException.class, () -> api.invite("a", context, "folder", "Guest").join());
+				var refusal = (SharingApiClient.SharingApiException) inviteError.getCause();
+				assertEquals(status, refusal.statusCode());
+				assertFalse(refusal.locallyDeferred(), "The server must decide whether to refuse deliberate actions");
+				assertTrue(SharingRetryBackoff.isThrottled(inviteError));
 				assertThrows(CompletionException.class, () -> api.party("a", context).join());
-				assertEquals(1, calls.get());
+				assertEquals(2, calls.get());
+				clock.addAndGet(60_000);
+				assertEquals(2, calls.get(), "A refused action is not queued for automatic replay");
 			} finally { server.stop(0); }
+		}
+	}
+
+	@Test
+	void deliberateActionIgnoringCooldownStillRejectsObsoleteContextCompletion() throws Exception {
+		var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		var arrived = new CountDownLatch(1);
+		var release = new CountDownLatch(1);
+		var calls = new AtomicInteger();
+		server.createContext("/sharing/", exchange -> {
+			calls.incrementAndGet();
+			arrived.countDown();
+			try {
+				if (!release.await(5, TimeUnit.SECONDS)) throw new java.io.IOException("Response release timed out");
+				exchange.sendResponseHeaders(204, -1);
+			} catch (InterruptedException error) {
+				Thread.currentThread().interrupt();
+				throw new java.io.IOException(error);
+			} finally { exchange.close(); }
+		});
+		server.start();
+		try {
+			var gate = new SharingRetryBackoff(() -> 0, () -> 0, () -> 0);
+			var base = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/sharing/");
+			assertThrows(SharingApiClient.SharingApiException.class,
+				() -> gate.response(gate.begin(base + "\u0000account"), 429, "9"));
+			var request = new SharingHttpTransport(base, gate).request("account", "folders/invite", "POST", "{}");
+			assertTrue(arrived.await(5, TimeUnit.SECONDS));
+			gate.invalidateRequests();
+			release.countDown();
+			var error = assertThrows(CompletionException.class, () -> request.orTimeout(5, TimeUnit.SECONDS).join());
+			assertInstanceOf(CancellationException.class, error.getCause());
+			assertEquals(1, calls.get());
+			assertEquals(9_000, gate.remaining(base + "\u0000account"));
+		} finally {
+			release.countDown();
+			server.stop(0);
 		}
 	}
 }

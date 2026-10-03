@@ -259,6 +259,8 @@ public class ModConfig {
 
 	/** Controls UI motion. ALL is the default, REDUCED keeps legacy motion, NONE snaps UI changes. */
 	public UiAnimationMode uiAnimationMode = UiAnimationMode.ALL;
+	/** Collapsed settings cards, keyed by page, section title and occurrence. */
+	public java.util.Set<String> collapsedSettingsSections = new java.util.LinkedHashSet<>();
 	/** Local label appearance preference for received waypoints and shared folder members. */
 	public ReceivedLabelAppearance receivedLabelAppearance = ReceivedLabelAppearance.EXACT;
 

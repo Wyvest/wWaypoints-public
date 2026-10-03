@@ -65,6 +65,7 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    final SettingsFactoryResetPopup factoryResetPopup = new SettingsFactoryResetPopup();
    final UiTooltips tooltips = new UiTooltips();
    final List<SettingsHeader> headers = new ArrayList<>();
+   final SettingsSectionController sections = new SettingsSectionController();
    final List<RowText> rowTexts = new ArrayList<>();
    final List<RowText> stylistRowTexts = new ArrayList<>();
    final List<AbstractWidget> fixedWidgets = new ArrayList<>();

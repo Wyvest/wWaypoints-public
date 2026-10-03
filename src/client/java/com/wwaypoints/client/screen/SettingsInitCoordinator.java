@@ -26,6 +26,7 @@ final class SettingsInitCoordinator {
 	}
 
 	static void resetInitState(SettingsScreen screen) {
+		screen.sections.resetLayout();
 		if (screen.page == SettingsScreen.Page.DEV && !SettingsDevPage.visible(screen)) {
 			screen.page = SettingsScreen.Page.GENERAL;
 		}
@@ -243,6 +244,7 @@ final class SettingsInitCoordinator {
 		}
 
 		SettingsContentRows.applyContentScroll(screen);
+		screen.sections.capture(screen);
 	}
 }
 

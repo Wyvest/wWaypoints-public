@@ -125,6 +125,7 @@ final class SettingsSearchCoordinator {
 
 	static void openResult(SettingsScreen screen, SettingsSearchEntry entry) {
 		if (entry != null && entry.page() != null) {
+			screen.sections.revealSearchResult(screen, entry);
 			if (entry.action() == SettingsSearchAction.OPEN_LABEL_STYLIST) {
 				clearAndOpenPage(screen, SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST);
 			} else if (entry.action() == SettingsSearchAction.OPEN_TOGGLE_SNEAK_OPTIONS) {

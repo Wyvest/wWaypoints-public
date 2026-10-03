@@ -36,6 +36,7 @@ final class SettingsScreenChromeRenderer {
 				&& widget != settingsSearchBox
 				&& !(widget instanceof HideWaypointCycleEditor)
 				&& !(widget instanceof PresetColorPaletteWidget)
+				&& !(widget instanceof SettingsSectionButton)
 				&& !(widget instanceof AbstractSliderButton)
 				&& !(widget instanceof UiRangeSlider)
 				&& widget.visible

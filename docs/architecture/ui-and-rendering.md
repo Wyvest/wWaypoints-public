@@ -36,6 +36,14 @@ entries before mutable composition preparation. `FactoryResetService` and settin
 helpers delete owned data before rebuilding defaults/presets; failed deletion must not silently
 write fresh defaults over a partial reset.
 
+`SettingsSectionController` owns card disclosure and reflow across ordinary
+settings pages, including extension pages. Full-width headers accept clicks and Enter/Space;
+All animates height, while Reduced/None snap layout. Captured controls retain their identity
+through folding, clipped controls lose input/focus, and search jumps expand the owning section.
+`ModConfig.collapsedSettingsSections` persists page/section/occurrence keys through the existing
+config save and import/export flow; search jumps also clear the matching saved collapse state.
+Preset libraries, templates, and both Label Stylist layouts retain their specialized controls.
+
 ## Label model and resolution
 
 The modern label type is `Waypoint.LabelType.STYLIST`. Serialized `TEXT`, `ICON`, and

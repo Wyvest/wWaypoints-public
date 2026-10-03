@@ -27,6 +27,7 @@ final class SettingsScreenRenderCoordinator {
 		if (screen.updateComposerDisclosureAnimations()) {
 			screen.init();
 		}
+		screen.sections.update(screen, false);
 		ModConfig cfg = WaypointsClient.getConfig();
 		int darkness = UiConfigValues.menuBackgroundDarknessPercent(cfg, 55);
 		int alpha = (int)Math.round(darkness / 100.0 * 255.0);
@@ -89,6 +90,7 @@ final class SettingsScreenRenderCoordinator {
 		renderSettingsShell(screen, guiGraphics, sidebarX0, sidebarX1, panelX0, panelX1);
 		SettingsNavigationRenderCoordinator.renderSettingsNavigation(screen, guiGraphics, mx, my);
 		SettingsContentRows.updateDynamicContentActive(screen);
+		screen.sections.clipWidgets(screen);
 
 		for (GuiEventListener child : screen.children()) {
 			if (!(child instanceof AbstractWidget w && (screen.contentBaseY.containsKey(w) || screen.composerPropsScrollWidgets.contains(w))) && child instanceof Renderable r) {
@@ -118,11 +120,14 @@ final class SettingsScreenRenderCoordinator {
 					SettingsTemplatesPage.renderContextMenu(screen, guiGraphics, mx, my);
 				}
 
-				SettingsContentRows.renderRowTextsWrapped(screen, guiGraphics);
-
-				for (GuiEventListener childxx : screen.children()) {
-					if (childxx instanceof AbstractWidget w && screen.contentBaseY.containsKey(w) && childxx instanceof Renderable r) {
-						com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mx, my, delta);
+				if (screen.sections.active()) {
+					screen.sections.renderBody(screen, guiGraphics, mx, my, delta);
+				} else {
+					SettingsContentRows.renderRowTextsWrapped(screen, guiGraphics);
+					for (GuiEventListener childxx : screen.children()) {
+						if (childxx instanceof AbstractWidget w && screen.contentBaseY.containsKey(w) && childxx instanceof Renderable r) {
+							com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mx, my, delta);
+						}
 					}
 				}
 
@@ -131,7 +136,9 @@ final class SettingsScreenRenderCoordinator {
 			guiGraphics.disableScissor();
 		}
 
-		SettingsScreenChromeRenderer.renderHeaders(
+		if (screen.sections.active()) {
+			screen.sections.renderHeaders(screen, guiGraphics, mx, my, delta);
+		} else SettingsScreenChromeRenderer.renderHeaders(
 			guiGraphics,
 			screen.screenFont(),
 			screen.headers,

@@ -46,6 +46,7 @@ final class SettingsContentRows {
 			}
 			binding.widget.active = binding.widget.visible && active;
 		}
+		screen.sections.clipWidgets(screen);
 	}
 
 	static void recomputeContentScrollBounds(SettingsScreen screen) {
@@ -66,6 +67,7 @@ final class SettingsContentRows {
 			screen.contentTop,
 			screen.contentBottom
 		);
+		screen.sections.clipWidgets(screen);
 	}
 
 	static int addHeader(SettingsScreen screen, int y, String text) {
@@ -79,7 +81,7 @@ final class SettingsContentRows {
 			return y;
 		}
 		screen.headers.add(new SettingsHeader(y, text, null, -11756801));
-		return y + 16;
+		return y + headerBodyOffset(screen);
 	}
 
 	static int addHeaderLink(SettingsScreen screen, int y, String text, SettingsScreen.Page targetPage) {
@@ -93,7 +95,12 @@ final class SettingsContentRows {
 			return y;
 		}
 		screen.headers.add(new SettingsHeader(y, text, targetPage, -11756801));
-		return y + 16;
+		return y + headerBodyOffset(screen);
+	}
+
+	private static int headerBodyOffset(SettingsScreen screen) {
+		return !screen.detachedStylistActive() && SettingsShellRenderer.pageUsesCards(screen.page, screen.isSearchActive())
+			? SettingsSectionButton.BODY_OFFSET : 16;
 	}
 
 	static int addSectionSpacer(SettingsScreen screen, int y, int gap) {

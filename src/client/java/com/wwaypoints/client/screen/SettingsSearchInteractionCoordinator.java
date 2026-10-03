@@ -69,7 +69,7 @@ final class SettingsSearchInteractionCoordinator {
       Minecraft minecraft = screen.minecraftClient();
       if (minecraft != null && minecraft.getWindow() != null) {
          long windowHandle = minecraft.getWindow().handle();
-         boolean useHand = findClickableHeaderAt(screen, mouseX, mouseY) != null
+         boolean useHand = screen.sections.headerAt(mouseX, mouseY) || findClickableHeaderAt(screen, mouseX, mouseY) != null
             || findSearchJumpTargetAt(screen, mouseX, mouseY) != null
             || findRowActionTargetAt(screen, mouseX, mouseY) != null;
          if (useHand) {

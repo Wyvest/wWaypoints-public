@@ -532,6 +532,8 @@ public class ConfigStorage {
 	}
 
 	private static void migrateBasicLabelDefaults(ModConfig cfg) {
+		if (cfg.collapsedSettingsSections == null) cfg.collapsedSettingsSections = new LinkedHashSet<>();
+		else cfg.collapsedSettingsSections.removeIf(key -> key == null || key.isBlank());
 		if (cfg.pinnedBlockIcons == null) {
 			cfg.pinnedBlockIcons = new java.util.ArrayList<>();
 		}

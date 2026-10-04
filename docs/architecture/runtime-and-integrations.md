@@ -84,6 +84,14 @@ Focused regressions: `KeybindModifierGuardTest`,
 
 ## Server feature policy
 
+`SignTextPrivacy` and `SignTextPrivacyMixin` prevent sign getters from resolving
+wWaypoints translation/keybind components, including siblings and translation
+arguments. Both filtered and ordinary text retain missing-key/fallback behavior;
+stored sign data and other namespaces remain unchanged. This protection is
+unconditional and independent of sign-popup suppression or server feature policy.
+`AnvilTextPrivacyMixin` reuses the same filter before item names become editor
+strings, covering automatic rename prefill and the unchanged-name comparison.
+
 [`WaypointsPolicyPayload`](../../src/main/java/com/wwaypoints/protocol/WaypointsPolicyPayload.java)
 defines optional `wwaypoints:policy`: version byte followed by an unsigned Minecraft
 VarInt mask. [`WaypointsFeature`](../../src/main/java/com/wwaypoints/protocol/WaypointsFeature.java)

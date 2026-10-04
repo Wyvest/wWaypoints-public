@@ -11,6 +11,8 @@
     "HopliteMenuScanMixin",
     "BlockItemInvoker",
     "ClientPacketListenerSignGuiMixin",
+    "SignTextPrivacyMixin",
+    "AnvilTextPrivacyMixin",
     //? if >=1.21.2
     "ClientInputAccessor",
     //? if >=1.20.5

@@ -44,6 +44,8 @@ tasks.named<ProcessResources>("processResources") {
 			"HopliteMenuScanMixin",
 			"BlockItemInvoker",
 			"ClientPacketListenerSignGuiMixin",
+			"SignTextPrivacyMixin",
+			"AnvilTextPrivacyMixin",
 			"EditBoxAccessor",
 			"FontSetAccessor",
 			"GameRendererAccessor",

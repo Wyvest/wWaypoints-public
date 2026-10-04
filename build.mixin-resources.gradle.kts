@@ -15,6 +15,47 @@ val generatedMixinCompatibilityLevel = when {
 	else -> "JAVA_21"
 }
 
+// Client sources whose classes the GUI warmup preloads in the background. Mixin classes are
+// excluded on purpose: they are applied by the loader and must never be loaded as ordinary
+// classes. The generated list is a hint, so an entry a given target does not ship is harmless.
+val guiWarmupSourceRoot = rootProject.file("src/client/java")
+// Also initialized, on the client thread: the UI packages, whose static state is plain constants
+// and lookup tables. These come first so the background load reaches the screens before anything
+// else, and so an early open already benefits.
+val guiWarmupInitRoots = listOf(
+	"com/wwaypoints/client/screen",
+	"com/wwaypoints/client/compat",
+	"com/wwaypoints/client/label",
+	"com/wwaypoints/client/util"
+)
+// Loaded only. Running a static initializer out here could start a service, an executor, or a
+// save queue that this session would otherwise never have needed.
+val guiWarmupLoadRoots = listOf("com/wwaypoints/client", "com/wwaypoints/importers")
+val guiWarmupExcludedRoots = listOf("com/wwaypoints/client/mixin")
+val GUI_WARMUP_LOAD_ONLY_MARKER = "#load-only"
+
+fun guiWarmupScan(roots: List<String>): List<String> {
+	if (!guiWarmupSourceRoot.isDirectory) return emptyList()
+	return roots
+		.map { guiWarmupSourceRoot.resolve(it) }
+		.filter { it.isDirectory }
+		.flatMap { root -> root.walkTopDown().filter { it.isFile && it.extension == "java" }.toList() }
+		.map { file -> file to guiWarmupSourceRoot.toPath().relativize(file.toPath()).joinToString("/") }
+		.filterNot { (_, path) -> guiWarmupExcludedRoots.any { path.startsWith("$it/") } }
+		// A file whose very first line opens a Stonecutter condition is commented out whole on
+		// the targets that do not match it, so its class does not exist there.
+		.filterNot { (file, _) -> file.useLines { it.firstOrNull()?.startsWith("//?") == true } }
+		.map { (_, path) -> path.removeSuffix(".java").replace('/', '.') }
+		.distinct()
+		.sorted()
+}
+
+fun guiWarmupClassList(): String {
+	val initNames = guiWarmupScan(guiWarmupInitRoots)
+	val loadOnlyNames = guiWarmupScan(guiWarmupLoadRoots) - initNames.toSet()
+	return (initNames + GUI_WARMUP_LOAD_ONLY_MARKER + loadOnlyNames).joinToString("\n", postfix = "\n")
+}
+
 fun parsedVersion(value: String): List<Int> = value.split('.').map { it.toIntOrNull() ?: 0 }
 fun compareVersion(left: String, right: String): Int {
 	val a = parsedVersion(left)
@@ -30,11 +71,16 @@ tasks.named<ProcessResources>("processResources") {
 	inputs.property("generatedMixinMinecraftVersion", generatedMixinMinecraftVersion)
 	inputs.property("generatedMixinLoader", generatedMixinLoader)
 	inputs.property("activityReleaseVersion", project.property("mod.version"))
+	inputs.files((guiWarmupInitRoots + guiWarmupLoadRoots)
+		.map { fileTree(guiWarmupSourceRoot.resolve(it)) { include("**/*.java") } })
+		.withPropertyName("guiWarmupSources")
 	doLast {
 		// A unique resource avoids looking up another mod's metadata on a shared classloader.
 		val releaseFile = destinationDir.resolve("assets/wwaypoints/release-version.txt")
 		releaseFile.parentFile.mkdirs()
 		releaseFile.writeText(project.property("mod.version").toString())
+		val warmupFile = destinationDir.resolve("assets/wwaypoints/gui-warmup-classes.txt")
+		warmupFile.writeText(guiWarmupClassList())
 		val mixins = mutableListOf(
 			"AbstractWidgetAccessor",
 			"BiomeManagerAccessor",

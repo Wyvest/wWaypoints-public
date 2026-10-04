@@ -307,6 +307,9 @@ public class WaypointsClient
 	}
 
 	public static void tickClient(Minecraft client) {
+		// Runs before the policy gate: most of the warmup happens on the title screen, where no
+		// server has had the chance to send a policy yet.
+		com.wwaypoints.client.GuiWarmup.tick(client);
 		// Runs before the policy gate: optional-mod render compatibility is independent of whether
 		// the server permits waypoint features.
 		com.wwaypoints.client.compat.GnetumCompat.tick();

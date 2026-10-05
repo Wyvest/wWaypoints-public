@@ -51,6 +51,17 @@ is the runtime facade/composition root used by each native loader entrypoint.
 6. Disconnect/shutdown flush local saves and reset world-scoped services. Menu account
    connectivity has its own tick path; the sharing guide explains reset boundaries.
 
+[`GuiWarmup`](src/client/java/com/wwaypoints/client/GuiWarmup.java) runs off that same
+tick, two seconds in, so the first screen open does not define several hundred classes at
+once. A background daemon thread loads them with initialization disabled; the client
+thread then runs static initializers for the UI packages only, in sub-millisecond slices,
+once a world is loaded and no screen is open. The class list is the generated resource
+`assets/wwaypoints/gui-warmup-classes.txt`; names after its `#load-only` line are loaded
+but never initialized, because initializing a service would start work the session may
+never need. Mixin classes are excluded — the loader must be the only thing that loads
+them. The whole thing is a best-effort optimization: a missing or stale list, or a class
+that fails to load, degrades to the previous load-on-demand behavior.
+
 ## Subsystem map
 
 ### Domain and persistence

@@ -5,6 +5,7 @@ import com.wwaypoints.client.HideWaypointCycle;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointManager;
+import com.wwaypoints.client.WaypointLabelAnchor;
 import com.wwaypoints.client.ResolvedWaypointSettings;
 import com.wwaypoints.client.ModConfig;
 import com.wwaypoints.client.label.preset.LabelGlobals;
@@ -316,6 +317,12 @@ public final class WaypointOverlayLabelRenderer {
 				continue;
 			}
 
+			if (cfg.useBlockModel) {
+				WaypointLabelAnchor.modelBaseInto(waypointManager, wp, TMP_POS3);
+				wx = TMP_POS3[0];
+				if (!wp.isDynamicY()) wy = TMP_POS3[1];
+				wz = TMP_POS3[2];
+			}
 			double worldY = wp.isDynamicY() ? wy : wy + labelEyeOffsetFor(cfg, wp);
 			double lx = wx - frame.camPos.x;
 			double ly = worldY - frame.camPos.y;
@@ -482,6 +489,9 @@ public final class WaypointOverlayLabelRenderer {
 				if (!WaypointsClient.allowsWaypointInRenderNavigationScope(waypointManager, member.getId())) continue;
 				if (!member.getDisplayMode().includesLabel() && !member.getDisplayMode().includesBlock()) continue;
 				labelBasePos(waypointManager, member, TMP_POS3);
+				if (cfg.useBlockModel) {
+					WaypointLabelAnchor.modelBaseInto(waypointManager, member, TMP_POS3);
+				}
 				if (member.isDynamicY()) {
 					TMP_POS3[1] = dynamicYFor(frame, member);
 				}

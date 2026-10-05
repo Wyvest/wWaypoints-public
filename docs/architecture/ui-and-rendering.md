@@ -94,6 +94,10 @@ and dispatches label drawing/focus behavior. `WaypointOverlayFocusState` owns se
 `LabelProjection` and `LabelScaleMath` keep projection/scaling math shared.
 The renderer uses the render manager, including projected dimensions, rather than baking HUD
 coordinates into stored waypoints. Labels must update with the camera every frame.
+With `useBlockModel`, `WaypointLabelAnchor` uses the highlight shape cache's live/stored
+bounds: horizontal union center and highest model top, retaining the existing unit-cube
+height-offset clearance. Collapsed groups average those member anchors; dynamic Y
+and coordinate-based visibility/fade rules remain independent of model anchoring.
 `GnetumCompat` disables optional Gnetum caching for this HUD element through its own API;
 without that mod it is a no-op.
 

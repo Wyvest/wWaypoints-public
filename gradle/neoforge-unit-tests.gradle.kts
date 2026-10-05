@@ -57,16 +57,21 @@ val testGameLibrary = files(metadataDirectory, mainSources.map { it.output.class
 // FML writes config and cache files into its working directory. Keep targets
 // isolated while retaining the relative paths used by source-contract tests.
 val testDirectory = layout.buildDirectory.dir("neoforge-unit-test")
-val contractSources = rootProject.fileTree("src/client/java")
+val contractFixtures = rootProject.fileTree(rootProject.projectDir) {
+    include("src/client/java/**")
+    include("src/main/resources/assets/wwaypoints/lang/*.json")
+    include("src/client/resources/assets/wwaypoints/textures/gui/icons/*.png")
+    include("build.mixin-resources.gradle.kts")
+}
 val prepareNeoForgeUnitTestDirectory = tasks.register<Sync>("prepareNeoForgeUnitTestDirectory") {
-    from(contractSources) { into("src/client/java") }
+    from(contractFixtures)
     into(testDirectory)
 }
 
 tasks.named<Test>("test") {
     dependsOn(prepareNeoForgeUnitTestMetadata, prepareNeoForgeUnitTestDirectory)
     workingDir = testDirectory.get().asFile
-    inputs.files(contractSources)
+    inputs.files(contractFixtures)
     // The transforming module loader accesses MethodHandles.Lookup.IMPL_LOOKUP.
     jvmArgs("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
     jvmArgumentProviders.add(CommandLineArgumentProvider {

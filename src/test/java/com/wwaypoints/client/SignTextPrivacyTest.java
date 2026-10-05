@@ -102,7 +102,8 @@ final class SignTextPrivacyTest {
 	void registersAnvilProtectionAtBothNativeNameResolutionSites() throws Exception {
 		String descriptor = new String(getClass().getResourceAsStream("/wwaypoints.client.mixins.json").readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
 		assertTrue(descriptor.contains("\"AnvilTextPrivacyMixin\""));
-		try (var stream = getClass().getResourceAsStream("/net/minecraft/client/gui/screens/inventory/AnvilScreen.class")) {
+		// FML puts Minecraft in a separate module; resolve bytes through their owning class.
+		try (var stream = net.minecraft.client.gui.screens.inventory.AnvilScreen.class.getResourceAsStream("AnvilScreen.class")) {
 			assertNotNull(stream);
 			var node = new org.objectweb.asm.tree.ClassNode();
 			new org.objectweb.asm.ClassReader(stream).accept(node, 0);

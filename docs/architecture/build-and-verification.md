@@ -149,6 +149,9 @@ NeoForge 1.21.1 and 1.21.3+ use matching official `junit-fml` bootstraps from
 [neoforge-unit-tests.gradle.kts](../../gradle/neoforge-unit-tests.gradle.kts).
 They load real classes/assets as a test-only game library, omit client mod
 entrypoint metadata, and isolate loader files under target build output.
+That directory preserves root-relative source-contract fixtures: client Java,
+language JSONs, toast icons and the mixin build script. Read Minecraft bytecode
+through its owning class/module rather than the test module.
 Pre-1.21.9 members also use
 [neoforge-legacy-unit-tests.gradle.kts](../../gradle/neoforge-legacy-unit-tests.gradle.kts).
 Ordinary Forge JUnit checks do not replace native block-state initialization.

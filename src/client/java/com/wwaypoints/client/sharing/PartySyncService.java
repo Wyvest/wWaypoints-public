@@ -381,8 +381,9 @@ public final class PartySyncService {
 		create(seed, members, hostUsername, false, callback);
 	}
 
-	void createForPromotion(String host, Consumer<WaypointSharingService.Result<String>> callback) {
-		create(null, WaypointSharingService.isLocalUsername(host) ? List.of() : List.of(host), host, true, callback);
+	public void createManagedParty(String host, boolean promotion, Consumer<WaypointSharingService.Result<String>> callback) {
+		// Native leaders may not use the mod; roster discovery invites verified participants later.
+		create(null, List.of(), host, promotion, callback);
 	}
 
 	private void create(Waypoint seed, List<String> members, String hostUsername, boolean promotion,

@@ -175,7 +175,7 @@ public final class SharingOfferService {
 			return;
 		}
 		String host = party.owner();
-		service.create(null, WaypointSharingService.isLocalUsername(host) ? List.of() : List.of(host), host, callback);
+		service.createManagedParty(host, false, callback);
 	}
 
 	public void powerParty(Consumer<WaypointSharingService.Result<String>> callback) {
@@ -191,7 +191,7 @@ public final class SharingOfferService {
 		}
 		if (party.localOnly()) {
 			// Normal roster synchronization sends invitations after the explicitly powered create.
-			service.createForPromotion(party.owner(), callback);
+			service.createManagedParty(party.owner(), true, callback);
 			return;
 		}
 		power(token, context, party.owner(), List.of(), null, party.partyId()).whenComplete((value, error) -> client.execute(() -> {

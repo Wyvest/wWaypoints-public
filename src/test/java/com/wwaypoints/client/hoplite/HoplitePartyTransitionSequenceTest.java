@@ -12,15 +12,15 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Exercises successive native observations through the production reconciliation rules. */
 class HoplitePartyTransitionSequenceTest {
 	@Test
-	void paidMemberCreatingForFreeLeaderInvitesLeaderWhoCanAcceptOwnSenderIdentity() {
+	void paidCoordinatorInvitesLogicalLeaderAfterCreationWhoCanAcceptOwnSenderIdentity() {
 		var state = roster("FreeLeader", "PaidAccount");
 		assertTrue(HoplitePartyRosterSync.canCreateParty(state.leader(), state.members(), "PaidAccount", true));
-		assertEquals(List.of("freeleader"), HoplitePartyRosterSync.initialFolderInvitees(state.leader(), "PaidAccount"));
+		assertEquals("freeleader", HoplitePartyRosterSync.missingFolderMember(state.members(), "PaidAccount",
+			List.of("PaidAccount"), Map.of(), 100_000, 1_000).orElseThrow());
 		// The logical host is the backend invitation sender, even when a paid guest created it.
 		assertTrue(HoplitePartyRosterSync.invitationOwnerMatches("FreeLeader", state.leader(), 1, true));
-		assertEquals(List.of(), HoplitePartyRosterSync.initialFolderInvitees("PaidAccount", "PAIDACCOUNT"));
-		String selfLeader = LocalPlayerIdentity.canonicalSelf("PaidNick", "PaidAccount", Set.of("paidnick", "paidaccount"));
-		assertEquals(List.of(), HoplitePartyRosterSync.initialFolderInvitees(selfLeader, "PaidAccount"));
+		assertTrue(HoplitePartyRosterSync.missingFolderMember(state.members(), "PaidAccount",
+			List.of("PaidAccount", "FreeLeader"), Map.of(), 100_000, 1_000).isEmpty());
 	}
 	@Test
 	void unnickAfterPromotionCannotReinterpretFormerSelfAsAnotherLeader() {

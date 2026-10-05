@@ -195,6 +195,9 @@ Every confirmed native member can receive a local transient Party shell without
 backend allocation or recurring polling. A sponsored cloud Party uses the same
 tree with authoritative capabilities. Logical Hoplite leader, authenticated backend
 coordinator, accepted membership and paid sponsorship are separate concepts.
+Managed creation accepts only the activating account and records the native leader
+as logical owner, including leaders without the mod. Scoped roster discovery invites
+verified participants afterward; logical ownership does not establish accepted membership.
 Missing capabilities fail closed. Paid accepted participants can sponsor editing;
 native invite/remove/transfer/leave/disband controls still follow confirmed Hoplite
 roles when cloud editing is unavailable. Managed Party invitations are reconciled

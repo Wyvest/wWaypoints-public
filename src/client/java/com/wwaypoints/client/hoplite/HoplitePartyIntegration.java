@@ -386,7 +386,7 @@ public final class HoplitePartyIntegration {
 			if (!BACKEND_ACTIONS.begin("create", now)) return;
 			long writeTicket = BACKEND_ACTIONS.ticket("create");
 			pending = true; long epoch = generation;
-			party.create(null, HoplitePartyRosterSync.initialFolderInvitees(canonicalLeader, self()), canonicalLeader, result -> {
+			party.createManagedParty(canonicalLeader, false, result -> {
 				if (epoch != generation) return;
 				pending = false;
 				if (result.successful()) {

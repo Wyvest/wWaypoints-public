@@ -29,6 +29,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 	private MembershipOfferLayout layout;
 	private java.time.LocalDate renderedFreeUntil;
 	private boolean renderedFreeOffer, renderedTrial;
+	private String renderedOfferStatus = "";
 	private boolean powering;
 	private boolean activatingParty;
 	/**
@@ -128,6 +129,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		renderedFreeUntil = freePreviewDate();
 		renderedFreeOffer = freeOfferVisible();
 		renderedTrial = MembershipOffer.trialAvailable();
+		renderedOfferStatus = offers.statusMessage();
 		panelHeight = layout.height();
 		panelY = (height - panelHeight) / 2;
 		renderedAccount = displayAccount();
@@ -193,7 +195,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		SharingAuthService.Snapshot account = auth.snapshot();
 		if (offer != currentOffer() || !account.equals(renderedAccount) || renderedPartyPowered != partyPowered()
 			|| !java.util.Objects.equals(renderedFreeUntil, freePreviewDate()) || renderedFreeOffer != freeOfferVisible()
-			|| renderedTrial != MembershipOffer.trialAvailable()) rebuild();
+			|| renderedTrial != MembershipOffer.trialAvailable() || !renderedOfferStatus.equals(offers.statusMessage())) rebuild();
 		if (connectAfterVerification && account.status() == SharingAuthService.Status.SIGNED_IN) {
 			connectAfterVerification = false;
 			startPatreonLink();
@@ -386,7 +388,7 @@ public final class MembershipOfferScreen extends ScaledModalScreen {
 		}
 		if (account.message().startsWith("Browser check ended.")) return account.message();
 		String status = notice.isBlank() ? offer == MembershipOffer.PARTY
-			? "" : selectionDetail : notice;
+			? offers.statusMessage() : selectionDetail : notice;
 		if (account.status() != SharingAuthService.Status.SIGNED_IN) status = account.message();
 		else if (partyPowered()) status = "Your party is powered. Everyone can join free.";
 		else if (account.paid()) {

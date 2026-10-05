@@ -14,6 +14,7 @@ import java.util.function.Supplier;
 /** Optional offers are server policy, never paid entitlement or automatic party consent. */
 public final class SharingOfferService {
 	private static final SharingOfferService INSTANCE = new SharingOfferService();
+	private static final int MAX_READ_ATTEMPTS = 3;
 	private final SharingApiClient api = new SharingApiClient();
 	private final Request request;
 	private final LongSupplier clock;
@@ -25,6 +26,8 @@ public final class SharingOfferService {
 	private long generation, nextPower;
 	private Throwable powerBackpressure;
 	private boolean requested, pending;
+	private boolean retryPending, readFailed;
+	private int readAttempts;
 	public static SharingOfferService get() { return INSTANCE; }
 
 	private SharingOfferService() {
@@ -49,6 +52,7 @@ public final class SharingOfferService {
 		if (!session.equals(token)) {
 			session = token; offer = Offer.disabled(); pending = false; requested = false; retryNotBefore = 0L;
 			powerBackpressure = null; generation++;
+			retryPending = readFailed = false; readAttempts = 0;
 		}
 		return token;
 	}
@@ -71,15 +75,22 @@ public final class SharingOfferService {
 		return offer;
 	}
 
-	/** Fetch once for an opened UI or backend change; elapsed time never creates demand. */
+	public synchronized String statusMessage() {
+		syncSession();
+		if (!readFailed) return "";
+		return retryPending || pending ? "Could not check current offers. Waiting to retry."
+			: "Could not check current offers. Reopen this popup to retry.";
+	}
+
+	/** One demand allows at most three transient read attempts; success never arms another read. */
 	public synchronized void refresh() {
 		String token = syncSession();
 		if (token.isBlank()) return;
 		long requestGeneration = generation;
 		long now = clock.getAsLong();
-		if (pending || requested || retryNotBefore != 0L && now - retryNotBefore < 0) return;
+		if (pending || requested && !retryPending || retryNotBefore != 0L && now - retryNotBefore < 0) return;
 		long revision = refreshRevision;
-		pending = true; requested = true;
+		pending = true; requested = true; retryPending = false; readAttempts++;
 		request.send(token, "offers", "GET", null).thenApply(response -> {
 			api.requireSuccess(response, 200);
 			return api.object(response);
@@ -95,19 +106,30 @@ public final class SharingOfferService {
 					try {
 						offer = Offer.parse(payload);
 						SharingCreditPolicy.accept(token, payload);
+						readFailed = false; retryNotBefore = 0L;
 					} catch (RuntimeException invalid) { error = invalid; }
 				}
 				if (error != null) {
-					offer = Offer.disabled();
+					readFailed = true;
+					retryPending = readAttempts < MAX_READ_ATTEMPTS && transientReadFailure(error);
 					postponeFailure(error);
 				}
 			}
 		});
 	}
 
+	private static boolean transientReadFailure(Throwable error) {
+		Throwable cause = error instanceof java.util.concurrent.CompletionException && error.getCause() != null
+			? error.getCause() : error;
+		return !SharingRetryBackoff.isDeprecated(error) && (SharingRetryBackoff.isThrottled(error) || cause instanceof java.io.IOException
+			|| cause instanceof java.util.concurrent.TimeoutException
+			|| cause instanceof SharingApiClient.SharingApiException apiError && apiError.statusCode() >= 500);
+	}
+
 	private void postponeFailure(Throwable error) {
 		long delay = SharingRetryBackoff.isThrottled(error)
-			? Math.max(30_000, SharingRetryBackoff.retryAfterMillis(error)) : 300_000;
+			? Math.max(30_000, SharingRetryBackoff.retryAfterMillis(error))
+			: transientReadFailure(error) ? 5_000L * Math.max(1, readAttempts) : 300_000L;
 		retryNotBefore = clock.getAsLong() + TimeUnit.MILLISECONDS.toNanos(delay);
 	}
 
@@ -116,6 +138,7 @@ public final class SharingOfferService {
 		syncSession();
 		refreshRevision++;
 		requested = false;
+		retryPending = false; readAttempts = 0;
 	}
 
 	/** Opening or explicitly refreshing the offer is another one-shot request. */
@@ -123,6 +146,7 @@ public final class SharingOfferService {
 		syncSession();
 		if (pending) return;
 		requested = false;
+		retryPending = false; readAttempts = 0;
 		refresh();
 	}
 

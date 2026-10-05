@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SharingOfferBackpressureTest {
-	@Test void offerRefreshHonorsServerDelayAndRequiresExplicitReload() {
+	@Test void offerRefreshHonorsServerDelayAndRecoversOnceWithoutPollingAfterSuccess() {
 		for (int status : List.of(429, 503)) {
 			var fixture = new Fixture();
 			fixture.service.refresh();
@@ -23,12 +23,82 @@ class SharingOfferBackpressureTest {
 			fixture.advance(1);
 			assertEquals(1, fixture.paths.size(), "Elapsed time must never replay the request");
 			fixture.service.refresh();
-			assertEquals(1, fixture.paths.size(), "UI ticks never retry failed reads");
-			fixture.service.reload();
 			assertEquals(List.of("offers", "offers"), fixture.paths);
 			fixture.replies.get(1).complete(offer(2));
 			assertEquals(2, fixture.service.snapshot().revision());
+			assertEquals("", fixture.service.statusMessage());
+			fixture.advance(600_000);
+			fixture.service.refresh();
+			assertEquals(2, fixture.paths.size(), "Successful reads never create a timer");
 		}
+	}
+
+	@Test void failedPolicyReadKeepsLastKnownOfferAndStopsAfterThreeAttempts() {
+		var fixture = new Fixture();
+		fixture.service.refresh();
+		fixture.replies.get(0).complete(offer(7));
+		fixture.service.reload();
+		for (int i = 1; i <= 3; i++) {
+			fixture.replies.get(i).completeExceptionally(throttle(503, 60_000));
+			assertEquals(7, fixture.service.snapshot().revision(), "Network failure is not a disabled policy");
+			assertTrue(fixture.service.statusMessage().contains(i < 3 ? "Waiting" : "Reopen"));
+			fixture.advance(60_000);
+			fixture.service.refresh();
+		}
+		assertEquals(4, fixture.paths.size());
+		fixture.advance(600_000);
+		fixture.service.refresh();
+		assertEquals(4, fixture.paths.size(), "Leaving the popup open cannot create unbounded requests");
+		fixture.service.reload();
+		assertEquals(5, fixture.paths.size(), "Reopening explicitly grants a new bounded read demand");
+		fixture.replies.get(4).complete(offer(8));
+		assertEquals("", fixture.service.statusMessage());
+	}
+
+	@Test void connectionFailuresUseBoundedRecoveryAndDisabledPolicyRemainsAuthoritative() {
+		var fixture = new Fixture();
+		fixture.service.refresh();
+		fixture.replies.get(0).completeExceptionally(new java.io.IOException("offline"));
+		fixture.advance(4_999);
+		fixture.service.refresh();
+		assertEquals(1, fixture.paths.size());
+		fixture.advance(1);
+		fixture.service.refresh();
+		fixture.replies.get(1).complete(new SharingHttpTransport.Response(200, """
+			{"party_promotion_enabled":false,"party_promotion_active":false,"party_promotion_expires_on":"",
+			"patreon_trial_available":false,"credits_enabled":true,"revision":3}
+			""", Map.of()));
+		assertFalse(fixture.service.snapshot().partyAvailable());
+		assertEquals("", fixture.service.statusMessage());
+		fixture.advance(600_000);
+		fixture.service.refresh();
+		assertEquals(2, fixture.paths.size(), "Disabled is valid policy, not a failed read to retry");
+	}
+
+	@Test void invalidPolicyAndDeprecatedClientsDoNotAutomaticallyRetry() {
+		for (Throwable failure : List.of(new IllegalArgumentException("invalid policy"),
+			new SharingApiClient.SharingApiException(429, "client_outdated", 60_000))) {
+			var fixture = new Fixture();
+			fixture.service.refresh();
+			fixture.replies.get(0).completeExceptionally(failure);
+			fixture.advance(600_000);
+			fixture.service.refresh();
+			assertEquals(1, fixture.paths.size());
+			assertTrue(fixture.service.statusMessage().contains("Reopen"));
+		}
+	}
+
+	@Test void queuedOfferRetryCannotFollowAccountIntoANewSession() {
+		var fixture = new Fixture();
+		fixture.service.refresh();
+		fixture.replies.get(0).completeExceptionally(throttle(503, 60_000));
+		fixture.account.set("second");
+		fixture.service.refresh();
+		fixture.replies.get(1).complete(offer(2));
+		fixture.advance(600_000);
+		fixture.service.refresh();
+		assertEquals(2, fixture.paths.size());
+		assertEquals("", fixture.service.statusMessage());
 	}
 
 	@Test void pendingRefreshIsCoalescedAndSuccessNeverCreatesATimer() {

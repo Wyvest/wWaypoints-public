@@ -221,7 +221,10 @@ request before execution, then rechecks expiry, powered state, native leadership
 consent, exact connection and context. It never executes arbitrary backend text.
 
 `SharingOfferService` reads policy on UI/account demand with backpressure; success
-does not schedule another read. Offers are not entitlement. Free Party promotion
+does not schedule another read. Each UI/policy demand permits at most three transient
+read attempts. Failed reads retain known policy and show recovery feedback instead
+of hiding offers; powering failures never replay consent automatically.
+Offers are not entitlement. Free Party promotion
 requires explicit consent and a valid backend date; trial availability only changes
 the membership action. Returning from an offer never resubmits a send or mutation.
 

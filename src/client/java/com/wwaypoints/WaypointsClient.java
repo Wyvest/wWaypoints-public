@@ -72,16 +72,6 @@ public class WaypointsClient
 		ToggleSneakService.renderIndicator(graphics, getConfig());
 	}
 
-	/**
-	 * Draws connection notices over the HUD.
-	 *
-	 * Separate from the screen path: the HUD renders underneath an open screen, so
-	 * this covers ordinary play and ScreenToastOverlayMixin covers the rest. Both
-	 * are draw-only and neither consumes input.
-	 */
-	public static void renderClientNotices(net.minecraft.client.gui.GuiGraphics graphics) {
-		com.wwaypoints.client.screen.UiToastRenderer.render(graphics);
-	}
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
 	private static String currentWorldId = "default";
 	private static String currentDimensionId = "minecraft:overworld";

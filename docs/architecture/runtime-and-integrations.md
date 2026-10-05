@@ -111,7 +111,11 @@ cooperative enforcement; modified clients can ignore it.
 - The sign bit independently gates saved sign-popup suppression preferences.
 - Effective restrictions never overwrite player configuration.
 
-`ServerPolicyFeedback` owns notices. `WUtilityCommandRegistrar` keeps `/wutility`
+`ServerPolicyFeedback` owns styled, lock-icon notices when effective restrictions
+change or a disabled-mod action is attempted. Duplicate policies stay quiet;
+lifting restrictions clears only their own notice. Feedback remains available
+with the entire mod disabled and does not change saved preferences.
+`WUtilityCommandRegistrar` keeps `/wutility`
 available while restricted. `WUtilityRestrictions` shares names with the Dev page;
 process-local Dev restrictions add to the server mask and cannot lift it. Only an
 authorized Dev settings instance stays available to undo local restrictions.

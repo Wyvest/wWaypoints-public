@@ -32,6 +32,16 @@ Window resizing propagates through that parent chain before rebuilding the activ
 Modal rendering uses `GuiCompat.beginOverlay` before the backdrop to flush parent batches
 and preserve the legacy GUI depth boundary.
 
+`UiToast` holds up to four expiring, topic-scoped notices: a newer state replaces its
+own topic without erasing unrelated invitations or restrictions. `UiToastRenderer`
+draws popup-style cards with titles, wrapped bodies and existing 16-pixel UI assets,
+respecting animation preferences. Standard cards match vanilla's 230 x 56 multiline
+toast size, with compact paragraph gaps; longer text expands without clipping.
+Registered `ToastOverlayMixin` draws once after
+vanilla's toast pass in gameplay and menus, below its highest occupied slot. Reading
+the slot extent also covers multiline toasts and gaps left by expired notices.
+Notices never take focus or input.
+
 Settings search collection must be read-only: `SettingsComposerPanelBuilder` indexes static
 entries before mutable composition preparation. `FactoryResetService` and settings reset
 helpers delete owned data before rebuilding defaults/presets; failed deletion must not silently

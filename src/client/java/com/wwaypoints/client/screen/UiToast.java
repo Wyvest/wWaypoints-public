@@ -1,52 +1,43 @@
 package com.wwaypoints.client.screen;
 
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-/**
- * A short notice shown in the corner of the screen.
- *
- * Purely informational. A toast never takes focus, never consumes input and
- * never pauses anything; it is drawn over whatever is already on screen and
- * disappears on its own. That is the whole contract, and it is why this holds
- * nothing but text, a severity and a deadline.
- *
- * Posting is thread-safe because the thing that posts most of these is the
- * sharing websocket, whose callbacks arrive on an HTTP client thread rather
- * than the game thread. Rendering only ever reads.
- */
-public record UiToast(String text, UiToast.Level level, long postedAtMs, long lifetimeMs) {
-	public enum Level {
-		/** Something worked. Accent-coloured, short-lived. */
-		GOOD,
-		/** Something is temporarily wrong and is being retried. */
-		WARN,
-		/** Something has stopped working and needs the player to act. */
-		BAD,
+/** Thread-safe, informational notices. They never take focus or consume input. */
+public record UiToast(String title, String text, Level level, Icon icon, long postedAtMs, long lifetimeMs) {
+	public enum Level { GOOD, WARN, BAD }
+
+	/** Existing 16-pixel UI assets, drawn at their native size. */
+	public enum Icon {
+		INFO("invite_info"), INVITATION("invitation"), WAYPOINT("nav_waypoints"),
+		FOLDER("folder_closed"), RESTRICTION("lock"), PARTY("disband16"), CONNECTION("link");
+
+		private final String asset;
+		Icon(String asset) { this.asset = "textures/gui/icons/" + asset + ".png"; }
+		public String asset() { return asset; }
 	}
 
-	/** How long a successful notice stays up. Long enough to read, no longer. */
 	public static final long GOOD_LIFETIME_MS = 4_000L;
-	/** A warning lingers a little, since it usually explains a visible symptom. */
 	public static final long WARN_LIFETIME_MS = 7_000L;
-	/**
-	 * A failure the player has to act on stays up much longer. It still expires:
-	 * a notice welded to the screen forever is a worse outcome than one that has
-	 * to be re-shown, and the message itself tells the player what to do.
-	 */
 	public static final long BAD_LIFETIME_MS = 20_000L;
+	private static final int MAX_NOTICES = 4;
+	private static final Map<String, UiToast> NOTICES = new LinkedHashMap<>();
 
-	private static final AtomicReference<UiToast> CURRENT = new AtomicReference<>();
-
-	/**
-	 * Replaces whatever is showing.
-	 *
-	 * One slot rather than a queue on purpose. These describe the state of a
-	 * single connection, so the newest is the only one that is still true, and
-	 * stacking them would leave stale contradictions on screen.
-	 */
 	public static void post(String text, Level level, long nowMs) {
-		if (text == null || text.isBlank()) return;
-		CURRENT.set(new UiToast(text, level, nowMs, lifetimeFor(level)));
+		post("status", "wWaypoints", text, level, Icon.INFO, nowMs);
+	}
+
+	/** Replace stale state for this topic without erasing unrelated invitations or restrictions. */
+	public static synchronized void post(String topic, String title, String text, Level level, Icon icon, long nowMs) {
+		if (topic == null || topic.isBlank() || text == null || text.isBlank()) return;
+		prune(nowMs);
+		NOTICES.remove(topic);
+		NOTICES.put(topic, new UiToast(title == null ? "" : title, text,
+			level, icon == null ? Icon.INFO : icon, nowMs, lifetimeFor(level)));
+		while (NOTICES.size() > MAX_NOTICES) NOTICES.remove(NOTICES.keySet().iterator().next());
 	}
 
 	private static long lifetimeFor(Level level) {
@@ -57,27 +48,30 @@ public record UiToast(String text, UiToast.Level level, long postedAtMs, long li
 		};
 	}
 
-	/** The toast to draw, or null when nothing is showing or it has expired. */
-	public static UiToast current(long nowMs) {
-		UiToast toast = CURRENT.get();
-		if (toast == null) return null;
-		if (toast.expired(nowMs)) {
-			// Compare-and-set so a toast posted between the read and here is kept.
-			CURRENT.compareAndSet(toast, null);
-			return null;
-		}
-		return toast;
+	/** Newest first; the renderer uses a snapshot so network callbacks cannot mutate it. */
+	public static synchronized List<UiToast> visible(long nowMs) {
+		prune(nowMs);
+		List<UiToast> result = new ArrayList<>(NOTICES.values());
+		Collections.reverse(result);
+		return List.copyOf(result);
 	}
 
-	public static void clear() { CURRENT.set(null); }
+	public static UiToast current(long nowMs) {
+		List<UiToast> visible = visible(nowMs);
+		return visible.isEmpty() ? null : visible.get(0);
+	}
+
+	public static synchronized void clear(String topic) { NOTICES.remove(topic); }
+	public static synchronized void clear() { NOTICES.clear(); }
+
+	private static void prune(long nowMs) {
+		NOTICES.values().removeIf(toast -> toast.expired(nowMs));
+	}
 
 	public boolean expired(long nowMs) { return nowMs - postedAtMs >= lifetimeMs; }
 
-	/** 0 at post time, 1 at expiry. Drives the fade and slide. */
 	public float progress(long nowMs) {
 		if (lifetimeMs <= 0L) return 1f;
-		float elapsed = (float) (nowMs - postedAtMs) / lifetimeMs;
-		// Not Math.clamp: that is Java 21, and the 1.20.x targets compile on 17.
-		return Math.max(0f, Math.min(1f, elapsed));
+		return Math.max(0f, Math.min(1f, (float) (nowMs - postedAtMs) / lifetimeMs));
 	}
 }

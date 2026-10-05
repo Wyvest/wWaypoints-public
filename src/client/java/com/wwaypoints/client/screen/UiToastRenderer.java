@@ -1,87 +1,110 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.compat.CompatId;
+import com.wwaypoints.client.compat.GuiCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.resources.Identifier;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
-/**
- * Draws the current toast in the top-right corner.
- *
- * Draw-only by design. There is no mouseClicked, no widget, no focus and no
- * screen: this is called from render paths that are already in progress, so it
- * cannot intercept a click or a key even accidentally, and gameplay carries on
- * underneath untouched.
- *
- * The panel chrome deliberately matches ScaledModalScreen, so a notice looks
- * like part of the mod rather than a vanilla toast.
- */
+/** Draw-only cards in screen coordinates, using the existing popup chrome and UI assets. */
 public final class UiToastRenderer {
 	private static final int MARGIN = 6;
-	private static final int PADDING = 8;
-	private static final int MAX_WIDTH = 190;
+	private static final int PADDING = 5;
+	private static final int PANEL_WIDTH = 230;
+	private static final int PANEL_HEIGHT = 56;
+	private static final int ICON_SIZE = 16;
+	private static final int ICON_GAP = 8;
 	private static final int STRIPE = 2;
-	private static final int LINE_GAP = 2;
-	/** How far the toast slides in from the right, in pixels. */
+	private static final int TITLE_GAP = 3;
+	private static final int CARD_GAP = 6;
 	private static final int SLIDE = 10;
-	/** Fraction of the lifetime spent sliding in, and again fading out. */
 	private static final float EDGE = 0.12f;
+	private static final Map<UiToast.Icon, Identifier> ICONS = new EnumMap<>(UiToast.Icon.class);
+
+	static {
+		for (UiToast.Icon icon : UiToast.Icon.values()) ICONS.put(icon, CompatId.of("wwaypoints", icon.asset()));
+	}
 
 	private UiToastRenderer() { }
 
-	public static void render(GuiGraphics graphics) {
+	public static void render(GuiGraphics graphics, int vanillaToastBottom) {
 		Minecraft client = Minecraft.getInstance();
-		if (client == null || graphics == null) return;
-		render(graphics, client, System.currentTimeMillis());
+		if (client == null || graphics == null || client.font == null) return;
+		render(graphics, client, System.currentTimeMillis(), vanillaToastBottom);
 	}
 
-	static void render(GuiGraphics graphics, Minecraft client, long nowMs) {
-		UiToast toast = UiToast.current(nowMs);
-		if (toast == null) return;
-		var font = client.font;
-		if (font == null) return;
-
-		List<FormattedCharSequence> lines = font.split(Component.literal(toast.text()), MAX_WIDTH);
-		if (lines.isEmpty()) return;
-
-		int textWidth = 0;
-		for (FormattedCharSequence line : lines) textWidth = Math.max(textWidth, font.width(line));
-		int lineHeight = font.lineHeight + LINE_GAP;
-		int panelWidth = Math.min(MAX_WIDTH, textWidth) + PADDING * 2 + STRIPE;
-		int panelHeight = lines.size() * lineHeight - LINE_GAP + PADDING * 2;
-
+	static void render(GuiGraphics graphics, Minecraft client, long nowMs, int vanillaToastBottom) {
+		List<UiToast> notices = UiToast.visible(nowMs);
+		if (notices.isEmpty()) return;
+		GuiCompat.beginOverlay(graphics);
 		int screenWidth = client.getWindow().getGuiScaledWidth();
-		float progress = toast.progress(nowMs);
-		int slide = (int) Math.round(SLIDE * (1f - Math.min(1f, progress / EDGE)));
-		int x = screenWidth - MARGIN - panelWidth + slide;
-		int y = MARGIN;
-
-		int alpha = alphaFor(progress);
-		if (alpha <= 0) return;
-
-		graphics.fill(x + 2, y + 2, x + panelWidth + 2, y + panelHeight + 2, withAlpha(UiTheme.POPUP_PANEL_SHADOW, alpha));
-		graphics.fill(x, y, x + panelWidth, y + panelHeight, withAlpha(UiTheme.POPUP_PANEL_BG, alpha));
-		com.wwaypoints.client.compat.GuiCompat.renderOutline(graphics, x, y, panelWidth, panelHeight,
-			withAlpha(UiTheme.PANEL_BORDER, alpha));
-		// A coloured edge carries the severity without needing an icon asset.
-		graphics.fill(x, y, x + STRIPE, y + panelHeight, withAlpha(stripeFor(toast.level()), alpha));
-
-		int textColour = withAlpha(toast.level() == UiToast.Level.BAD ? UiTheme.TEXT : UiTheme.TEXT_MUTED, alpha);
-		int textX = x + STRIPE + PADDING;
-		int textY = y + PADDING;
-		for (int i = 0; i < lines.size(); i++) {
-			graphics.drawString(client.font, lines.get(i), textX, textY + i * lineHeight, textColour, false);
+		int screenHeight = client.getWindow().getGuiScaledHeight();
+		int y = stackTop(vanillaToastBottom);
+		for (UiToast toast : notices) {
+			int contentWidth = contentWidth(screenWidth);
+			UiToastTextLayout title = UiToastTextLayout.of(client.font.split(Component.literal(toast.title()), contentWidth), client.font.lineHeight);
+			UiToastTextLayout body = UiToastTextLayout.of(client.font.split(Component.literal(toast.text()), contentWidth), client.font.lineHeight);
+			int titleHeight = title.height() == 0 ? 0 : title.height() + TITLE_GAP;
+			int textHeight = titleHeight + body.height();
+			int panelHeight = panelHeight(textHeight);
+			if (y + panelHeight > screenHeight - MARGIN) break;
+			int panelWidth = panelWidth(screenWidth);
+			float progress = toast.progress(nowMs);
+			int slide = UiAnimations.all() ? Math.round(SLIDE * (1f - Math.min(1f, progress / EDGE))) : 0;
+			int x = screenWidth - panelWidth + slide;
+			int alpha = UiAnimations.enabled() ? alphaFor(progress) : 255;
+			if (alpha > 0) {
+				drawPanel(graphics, x, y, panelWidth, panelHeight, toast.level(), alpha);
+				int contentY = y + PADDING + (panelHeight - PADDING * 2 - Math.max(ICON_SIZE, textHeight)) / 2;
+				GuiCompat.blit(graphics, ICONS.get(toast.icon()), x + STRIPE + PADDING, contentY,
+					0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, withAlpha(UiTheme.TEXT, alpha));
+				int textX = x + STRIPE + PADDING + ICON_SIZE + ICON_GAP;
+				drawLines(graphics, client, title, textX, contentY, withAlpha(UiTheme.TEXT, alpha));
+				drawLines(graphics, client, body, textX, contentY + titleHeight,
+					withAlpha(UiTheme.TEXT_MUTED, alpha));
+			}
+			y += panelHeight + CARD_GAP;
 		}
 	}
 
-	/** Opaque through the middle of the lifetime, fading at both ends. */
+	static int contentWidth(int screenWidth) {
+		return Math.max(1, panelWidth(screenWidth) - 2 * PADDING - STRIPE - ICON_SIZE - ICON_GAP);
+	}
+
+	static int panelWidth(int screenWidth) {
+		return Math.max(1, Math.min(PANEL_WIDTH, screenWidth));
+	}
+
+	static int panelHeight(int textHeight) {
+		return Math.max(PANEL_HEIGHT, Math.max(ICON_SIZE, textHeight) + PADDING * 2);
+	}
+
+	static int stackTop(int vanillaToastBottom) {
+		return Math.max(0, vanillaToastBottom) + MARGIN;
+	}
+
+	private static void drawPanel(GuiGraphics graphics, int x, int y, int width, int height, UiToast.Level level, int alpha) {
+		graphics.fill(x + 2, y + 2, x + width + 2, y + height + 2, withAlpha(UiTheme.POPUP_PANEL_SHADOW, alpha));
+		graphics.fill(x, y, x + width, y + height, withAlpha(UiTheme.POPUP_PANEL_BG, alpha));
+		GuiCompat.renderOutline(graphics, x, y, width, height, withAlpha(UiTheme.PANEL_BORDER, alpha));
+		graphics.fill(x, y, x + STRIPE, y + height, withAlpha(stripeFor(level), alpha));
+	}
+
+	private static void drawLines(GuiGraphics graphics, Minecraft client, UiToastTextLayout layout,
+		int x, int y, int color) {
+		for (int i = 0; i < layout.lines().size(); i++) graphics.drawString(client.font, layout.lines().get(i), x, y + layout.offsets().get(i), color, false);
+	}
+
 	static int alphaFor(float progress) {
 		float visible = 1f;
 		if (progress < EDGE) visible = progress / EDGE;
 		else if (progress > 1f - EDGE) visible = (1f - progress) / EDGE;
-		return (int) Math.round(255.0 * Math.max(0f, Math.min(1f, visible)));
+		return Math.round(255f * Math.max(0f, Math.min(1f, visible)));
 	}
 
 	private static int stripeFor(UiToast.Level level) {
@@ -92,7 +115,6 @@ public final class UiToastRenderer {
 		};
 	}
 
-	/** Scales a packed ARGB colour's alpha by the fade, preserving its own. */
 	static int withAlpha(int argb, int fade) {
 		int base = (argb >>> 24) & 0xFF;
 		int scaled = base == 0 ? fade : base * fade / 255;

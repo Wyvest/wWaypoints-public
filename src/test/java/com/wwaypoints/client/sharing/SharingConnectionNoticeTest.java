@@ -33,11 +33,11 @@ class SharingConnectionNoticeTest {
 		};
 	}
 
-	@Test void aSuccessfulHandshakeAnnouncesItselfOnce() {
+	@Test void anInitialSuccessfulHandshakeStaysQuiet() {
 		Harness h = new Harness(recorder());
 		h.connection.tick("account-a");
 		h.open(0).text("{\"type\":\"ready\"}", true);
-		assertEquals(List.of("connected"), notices);
+		assertEquals(List.of(), notices);
 		assertTrue(h.connection.connected());
 	}
 

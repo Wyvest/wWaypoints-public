@@ -211,34 +211,38 @@ final class SharingLiveConnection {
 		void exhausted();
 	}
 
-	static final String CONNECTED_TEXT = "Connected to backend successfully";
 	static final String RECONNECTED_TEXT = "Reconnected to backend successfully";
 	static final String DROPPED_TEXT = "Lost connection to backend. Reconnecting…";
 	static final String EXHAUSTED_TEXT = "Could not connect to backend. Please relaunch your game.";
 
-	private static NoticeSink notices = new NoticeSink() {
+	private static final NoticeSink DEFAULT_NOTICES = new NoticeSink() {
 		@Override public void connected(boolean recovered) {
-			com.wwaypoints.client.screen.UiToast.post(recovered ? RECONNECTED_TEXT : CONNECTED_TEXT,
-				com.wwaypoints.client.screen.UiToast.Level.GOOD, System.currentTimeMillis());
+			com.wwaypoints.client.screen.UiToast.post("connection", "Backend connection", RECONNECTED_TEXT,
+				com.wwaypoints.client.screen.UiToast.Level.GOOD,
+				com.wwaypoints.client.screen.UiToast.Icon.CONNECTION, System.currentTimeMillis());
 		}
 
 		@Override public void dropped() {
-			com.wwaypoints.client.screen.UiToast.post(DROPPED_TEXT,
-				com.wwaypoints.client.screen.UiToast.Level.WARN, System.currentTimeMillis());
+			com.wwaypoints.client.screen.UiToast.post("connection", "Backend connection", DROPPED_TEXT,
+				com.wwaypoints.client.screen.UiToast.Level.WARN,
+				com.wwaypoints.client.screen.UiToast.Icon.CONNECTION, System.currentTimeMillis());
 		}
 
 		@Override public void exhausted() {
-			com.wwaypoints.client.screen.UiToast.post(EXHAUSTED_TEXT,
-				com.wwaypoints.client.screen.UiToast.Level.BAD, System.currentTimeMillis());
+			com.wwaypoints.client.screen.UiToast.post("connection", "Backend connection", EXHAUSTED_TEXT,
+				com.wwaypoints.client.screen.UiToast.Level.BAD,
+				com.wwaypoints.client.screen.UiToast.Icon.CONNECTION, System.currentTimeMillis());
 		}
 	};
+	private static NoticeSink notices = DEFAULT_NOTICES;
 
 	/** Test seam. Passing null restores the toast-posting default. */
 	static void noticeSink(NoticeSink sink) {
-		notices = sink;
+		notices = sink == null ? DEFAULT_NOTICES : sink;
 	}
 
 	private void announceConnected(boolean recovered) {
+		if (!recovered) return;
 		NoticeSink sink = notices;
 		if (sink != null) sink.connected(recovered);
 	}

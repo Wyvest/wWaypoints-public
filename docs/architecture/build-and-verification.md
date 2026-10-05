@@ -129,8 +129,8 @@ Read the generator for exact ranges rather than copying this summary as a list.
 26.3 preprocessing adapts RenderPearl names and SDL input; related shims are
 `GLFW26`, `SdlInputCompat`, `NumericKeyInput`, and `NativeFileDialogCompat`.
 
-Current source-template/generator discrepancies: `RealmsMainScreenMixin` and
-`ScreenToastOverlayMixin` appear only in the client template, and Forge scissor
+Current source-template/generator discrepancies: `RealmsMainScreenMixin`
+appears only in the client template, and Forge scissor
 gates differ between the two files. The generated descriptor wins; these are
 existing implementation gaps, not verified active hooks or corrections made by this audit.
 

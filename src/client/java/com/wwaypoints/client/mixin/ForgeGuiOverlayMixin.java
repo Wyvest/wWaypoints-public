@@ -19,7 +19,6 @@ public final class ForgeGuiOverlayMixin {
 		WaypointOverlayLabelRenderer.render(graphics, delta,
 			WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig());
 		WaypointsClient.renderToggleSneakIndicator(graphics);
-		WaypointsClient.renderClientNotices(graphics);
 	}
 }
 *///?}

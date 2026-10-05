@@ -33,6 +33,6 @@ public final class WUtilityRestrictions {
 			if ((mask & WaypointsFeature.SNEAK_MODIFICATIONS.mask()) != 0) disabled.add("Non-vanilla sneak features");
 			if ((mask & WaypointsFeature.SIGN_MODIFICATIONS.mask()) != 0) disabled.add("Sign-popup suppression");
 		}
-		return disabled.isEmpty() ? "" : "Disabled on this server:\n" + String.join("\n", disabled);
+		return disabled.isEmpty() ? "" : "Disabled on this server:\n\n- " + String.join("\n- ", disabled);
 	}
 }

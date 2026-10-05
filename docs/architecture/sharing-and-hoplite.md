@@ -52,7 +52,10 @@ changes, without a disconnected REST polling fallback.
 
 Socket generation guards reject obsolete callbacks. Consecutive failures have a
 bounded budget reset on success/lifecycle reset. Java answers protocol Ping;
-do not add duplicate Pong writes. `UiToast` notices do not take focus.
+do not add duplicate Pong writes. Initial connection success is silent; recovery,
+disconnect and exhausted retries use topic-scoped `UiToast` cards. `SharingToastService`
+uses those same styled cards for received waypoints, invitations, folder-sync warnings
+and Party disbands, with existing UI icons. Notices do not take focus.
 
 `ClientMessageService` queues full pushed messages for the title-screen prompt;
 local dismissal precedes acknowledgement. `ClientActivityReporter` registers

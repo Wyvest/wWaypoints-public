@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UiToastTest {
+	@BeforeEach void startClean() { UiToast.clear(); }
 	@AfterEach void clear() { UiToast.clear(); }
 
 	@Test void theNewestNoticeReplacesTheOldOne() {
@@ -16,7 +18,7 @@ class UiToastTest {
 		UiToast.post("second", UiToast.Level.GOOD, 1_100L);
 		UiToast toast = UiToast.current(1_200L);
 		assertNotNull(toast);
-		// These describe one connection, so only the newest is still true.
+		// Notices on the same topic replace stale state.
 		assertEquals("second", toast.text());
 		assertEquals(UiToast.Level.GOOD, toast.level());
 	}
@@ -38,6 +40,72 @@ class UiToastTest {
 		UiToast.post("  ", UiToast.Level.BAD, 0L);
 		UiToast.post(null, UiToast.Level.BAD, 0L);
 		assertNull(UiToast.current(1L));
+	}
+
+	@Test void unrelatedTopicsSurviveReplacementAndSelectiveClearing() {
+		UiToast.post("restrictions", "W Utilities", "Restricted", UiToast.Level.WARN, UiToast.Icon.RESTRICTION, 1_000L);
+		UiToast.post("invitations", "Invitation", "First", UiToast.Level.GOOD, UiToast.Icon.INVITATION, 1_100L);
+		UiToast.post("invitations", "Invitation", "Second", UiToast.Level.GOOD, UiToast.Icon.INVITATION, 1_200L);
+		assertEquals(java.util.List.of("Second", "Restricted"), UiToast.visible(1_300L).stream().map(UiToast::text).toList());
+		UiToast.clear("restrictions");
+		assertEquals("Second", UiToast.current(1_300L).text());
+		assertEquals(1, UiToast.visible(1_300L).size());
+	}
+
+	@Test void topicsExpireIndependentlyAndSnapshotsRemainStable() {
+		UiToast.post("restrictions", "W Utilities", "Restricted", UiToast.Level.WARN, UiToast.Icon.RESTRICTION, 0L);
+		UiToast.post("invitations", "Invitation", "Waiting", UiToast.Level.GOOD, UiToast.Icon.INVITATION, 0L);
+		var snapshot = UiToast.visible(1L);
+		assertEquals("Restricted", UiToast.current(UiToast.GOOD_LIFETIME_MS).text());
+		assertEquals(2, snapshot.size());
+		assertNull(UiToast.current(UiToast.WARN_LIFETIME_MS));
+	}
+
+	@Test void burstsKeepOnlyFourRecentTopics() {
+		for (int i = 0; i < 10; i++) UiToast.post("topic-" + i, "Title", "notice-" + i,
+			UiToast.Level.GOOD, UiToast.Icon.INFO, i);
+		assertEquals(java.util.List.of("notice-9", "notice-8", "notice-7", "notice-6"),
+			UiToast.visible(10L).stream().map(UiToast::text).toList());
+	}
+
+	@Test void iconsAreExistingNativeSixteenPixelAssets() throws Exception {
+		for (UiToast.Icon icon : UiToast.Icon.values()) {
+			var path = java.nio.file.Path.of("src/client/resources/assets/wwaypoints", icon.asset());
+			var image = javax.imageio.ImageIO.read(path.toFile());
+			assertNotNull(image, icon.asset());
+			assertEquals(16, image.getWidth(), icon.asset());
+			assertEquals(16, image.getHeight(), icon.asset());
+		}
+	}
+
+	@Test void textWidthAdaptsToSmallScreens() {
+		assertEquals(194, UiToastRenderer.contentWidth(320));
+		assertEquals(124, UiToastRenderer.contentWidth(160));
+		assertEquals(1, UiToastRenderer.contentWidth(0));
+	}
+
+	@Test void ordinaryCardsMatchVanillaMultilineSizeAndLongTextStillFits() {
+		assertEquals(230, UiToastRenderer.panelWidth(320));
+		assertEquals(160, UiToastRenderer.panelWidth(160));
+		assertEquals(56, UiToastRenderer.panelHeight(21));
+		assertEquals(56, UiToastRenderer.panelHeight(46));
+		assertEquals(100, UiToastRenderer.panelHeight(90));
+	}
+
+	@Test void aRestrictionListKeepsItsParagraphGapAndFitsTheStandardCard() {
+		var text = net.minecraft.util.FormattedCharSequence.codepoint('x', net.minecraft.network.chat.Style.EMPTY);
+		var layout = UiToastTextLayout.of(java.util.List.of(text, net.minecraft.util.FormattedCharSequence.EMPTY, text, text), 9);
+		assertEquals(java.util.List.of(0, 9, 13, 25), layout.offsets());
+		assertEquals(34, layout.height());
+		assertEquals(56, UiToastRenderer.panelHeight(9 + 3 + layout.height()));
+	}
+
+	@Test void cardsStartBelowVanillaToastsIncludingMultilineSlotReservations() {
+		assertEquals(6, UiToastRenderer.stackTop(0));
+		assertEquals(38, UiToastRenderer.stackTop(32));
+		assertEquals(102, UiToastRenderer.stackTop(96));
+		assertEquals(166, UiToastRenderer.stackTop(160));
+		assertEquals(6, UiToastRenderer.stackTop(-1));
 	}
 
 	@Test void fadeIsOpaqueThroughTheMiddleAndInvisibleAtTheEnds() {

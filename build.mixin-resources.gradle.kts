@@ -102,6 +102,7 @@ tasks.named<ProcessResources>("processResources") {
 			"LocalPlayerToggleSneakMixin",
 			"MinecraftToggleSneakUseItemMixin",
 			"OptionsKeyMappingsAccessor",
+			"ToastOverlayMixin",
 			"PlayerToggleSneakSecondaryUseMixin"
 		)
 		if (compareVersion(generatedMixinMinecraftVersion, "1.20.5") >= 0) {

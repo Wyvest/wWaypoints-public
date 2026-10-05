@@ -88,7 +88,10 @@ Focused regressions: `KeybindModifierGuardTest`,
 wWaypoints translation/keybind components, including siblings and translation
 arguments. Both filtered and ordinary text retain missing-key/fallback behavior;
 stored sign data and other namespaces remain unchanged. This protection is
-unconditional and independent of sign-popup suppression or server feature policy.
+independent of sign-popup suppression or server feature policy. An explicit
+development launch can bypass it with both `wwaypoints.exposeTranslationKeys`
+and `wwaypoints.devCommands`; the fast launcher's `-ExposeTranslationKeys` switch
+sets these for one process only. Ordinary launches retain protection.
 `AnvilTextPrivacyMixin` reuses the same filter before item names become editor
 strings, covering automatic rename prefill and the unchanged-name comparison.
 

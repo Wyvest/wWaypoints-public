@@ -15,6 +15,9 @@ public final class SignTextPrivacy {
 	private SignTextPrivacy() {}
 
 	public static Component sanitize(Component input) {
+		// Explicit per-process testing override; never stored in player configuration.
+		if (Boolean.getBoolean("wwaypoints.exposeTranslationKeys")
+			&& Boolean.getBoolean("wwaypoints.devCommands")) return input;
 		if (!containsSensitive(input)) return input;
 		MutableComponent output;
 		if (input.getContents() instanceof TranslatableContents translation) {

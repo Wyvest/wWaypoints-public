@@ -14,6 +14,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class SignTextPrivacyTest {
 	@Test
+	void exposesProbeComponentsOnlyWithBothExplicitDeveloperLaunchProperties() {
+		String expose = System.getProperty("wwaypoints.exposeTranslationKeys");
+		String developer = System.getProperty("wwaypoints.devCommands");
+		Component input = Component.translatableWithFallback("wwaypoints.testing", "visible")
+			.append(Component.keybind("key.wwaypoints.open_menu"));
+		try {
+			System.setProperty("wwaypoints.exposeTranslationKeys", "true");
+			System.setProperty("wwaypoints.devCommands", "false");
+			assertNotSame(input, SignTextPrivacy.sanitize(input));
+			System.setProperty("wwaypoints.devCommands", "true");
+			assertSame(input, SignTextPrivacy.sanitize(input));
+			System.clearProperty("wwaypoints.exposeTranslationKeys");
+			assertNotSame(input, SignTextPrivacy.sanitize(input));
+		} finally {
+			if (expose == null) System.clearProperty("wwaypoints.exposeTranslationKeys");
+			else System.setProperty("wwaypoints.exposeTranslationKeys", expose);
+			if (developer == null) System.clearProperty("wwaypoints.devCommands");
+			else System.setProperty("wwaypoints.devCommands", developer);
+		}
+	}
+
+	@Test
 	void hidesEveryPackagedTranslationEvenWhenTheClientCanResolveIt() throws Exception {
 		Language original = Language.getInstance();
 		Language.inject(new Language() {

@@ -28,7 +28,8 @@ final class ClientActivityReporter {
 			activeAccount = identity;
 			activeToken = token;
 		}
-		var ticket = cadence.begin(identity, token);
+		long now = System.currentTimeMillis();
+		var ticket = cadence.begin(identity, token, now);
 		if (ticket == null) return;
 		try {
 			// Use the running game, not the oldest version in this artifact's compatibility cohort.
@@ -37,9 +38,13 @@ final class ClientActivityReporter {
 			//? if <1.21.6
 			//String minecraftVersion = SharedConstants.getCurrentVersion().getName();
 			pending = SharingHttpTransport.reportActivity(token, ClientReleaseVersion.current(), minecraftVersion, LoaderPlatform.loaderName(), developmentInstance());
-			pending.whenComplete((status, error) -> cadence.complete(ticket, error == null && status != null ? status : 0));
+			// The completion clock is read when the exchange finishes, not when it
+			// started, so a twelve-second timeout does not shorten the backoff it
+			// earns.
+			pending.whenComplete((status, error) -> cadence.complete(
+				ticket, error == null && status != null ? status : 0, System.currentTimeMillis()));
 		} catch (RuntimeException ignored) {
-			cadence.complete(ticket, 0);
+			cadence.complete(ticket, 0, now);
 		}
 	}
 

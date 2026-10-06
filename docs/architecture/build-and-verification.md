@@ -24,6 +24,10 @@ is under `src/`; `versions/<target>/` contains target-generated source/build out
 Quilt selects Fabric source behavior through Stonecutter's `codeLoader` constant,
 while retaining its own loader tag and development runtime.
 
+The isolated fast launcher also accepts explicit `1.21.1-fabric` for native legacy
+input verification. The opt-in sneak probe and server scenario live in
+[development tooling](../../dev/README.md); its input calls require task authorization.
+
 Java toolchains are 17 before Minecraft 1.20.5, 21 from 1.20.5 through 1.21.11,
 and 25 from 26.1 onward. Gradle uses the checked-in wrapper. Current defaults
 enable configuration on demand, build caching, parallel execution, and a 3 GiB

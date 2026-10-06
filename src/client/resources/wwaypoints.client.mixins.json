@@ -14,7 +14,6 @@
     "SignTextPrivacyMixin",
     "AnvilTextPrivacyMixin",
     //? if >=1.21.2
-    "ClientInputAccessor",
     //? if >=1.20.5
     "FontManagerAccessor",
     //? if <1.20.5
@@ -49,7 +48,6 @@
     //? if =1.21.9
     //"LevelRendererWorldRenderMixin",
     "KeyboardInputToggleSneakMixin",
-    "LocalPlayerToggleSneakMixin",
     //? if >=1.20.5
     "MinecraftFontManagerAccessor",
     "MinecraftToggleSneakUseItemMixin",

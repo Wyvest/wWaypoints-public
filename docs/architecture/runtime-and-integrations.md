@@ -70,9 +70,12 @@ through reflection, including the relocated package. Its editor may capture typi
 without opening a Minecraft screen. Captured held actions stay blocked until release;
 absent optional mods preserve ordinary gameplay.
 
-`ToggleSneakService` owns state/indicator; narrow input, container, interaction and
-player mixins apply effective behavior. Preserve vanilla directional movement when
-replacing only the sneak flag. `MinecraftToggleSneakUseItemMixin` wraps item-use
+`ToggleSneakService` owns state/indicator; narrow input, container and interaction
+mixins apply effective behavior. `KeyboardInputToggleSneakMixin` combines the toggle
+with the native sneak-key read. Leave `LocalPlayer.isShiftKeyDown()` vanilla: crouch
+calculation must observe the previous input before keyboard input updates, including
+on toggle transitions. Directional input and movement math remain vanilla.
+`MinecraftToggleSneakUseItemMixin` wraps item-use
 operations: each path calls the chained operation exactly once, preserving other
 mods' wrappers.
 

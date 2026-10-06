@@ -100,7 +100,6 @@ tasks.named<ProcessResources>("processResources") {
 			"KeyMappingClickModifierMixin",
 			"KeyMappingCompareToMixin",
 			"KeyboardInputToggleSneakMixin",
-			"LocalPlayerToggleSneakMixin",
 			"MinecraftToggleSneakUseItemMixin",
 			"OptionsKeyMappingsAccessor",
 			"ToastOverlayMixin",
@@ -118,9 +117,6 @@ tasks.named<ProcessResources>("processResources") {
 			mixins += "ToggleKeyMappingMixin"
 		}
 
-		if (compareVersion(generatedMixinMinecraftVersion, "1.21.2") >= 0) {
-			mixins += "ClientInputAccessor"
-		}
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.6") < 0) {
 			mixins += "LegacyItemRenderTargetMixin"
 		}

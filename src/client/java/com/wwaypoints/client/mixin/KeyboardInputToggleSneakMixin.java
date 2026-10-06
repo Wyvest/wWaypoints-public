@@ -2,51 +2,50 @@ package com.wwaypoints.client.mixin;
 
 import com.wwaypoints.WaypointsClient;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Options;
 import net.minecraft.client.player.KeyboardInput;
-//? if >=1.21.2 {
-import net.minecraft.world.entity.player.Input;
-//?}
+//? if !(forge && <1.21.11) {
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+//?} else
+//import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(KeyboardInput.class)
 public abstract class KeyboardInputToggleSneakMixin {
-	@Inject(method = "tick", at = @At("TAIL"))
-	private void wwaypoints$applyToggleSneakAfterVanillaInputTick(CallbackInfo ci) {
-		if (!WaypointsClient.isToggleSneakEnabled()) {
-			return;
-		}
-		if (WaypointsClient.isToggleSneakInteractionSuppressed()) {
-			return;
+	@Shadow @Final private Options options;
+
+	// Read the toggle at the same point as vanilla's sneak key. In particular,
+	// LocalPlayer must calculate crouching from the previous input before this tick.
+	//? if forge && <1.21.11
+	//@Redirect(
+	//? if !(forge && <1.21.11)
+	@WrapOperation(
+		method = "tick",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z")
+	)
+	private boolean wwaypoints$readSneakInput(KeyMapping key
+		//? if !(forge && <1.21.11)
+		, Operation<Boolean> original
+	) {
+		//? if forge && <1.21.11
+		//boolean down = key.isDown();
+		//? if !(forge && <1.21.11)
+		boolean down = original.call(key);
+		if (down || key != options.keyShift || !WaypointsClient.isToggleSneakEnabled()
+			|| WaypointsClient.isToggleSneakInteractionSuppressed()) {
+			return down;
 		}
 		if (!WaypointsClient.shouldToggleSneakStaySneakedInContainers()) {
 			Minecraft mc = Minecraft.getInstance();
 			if (mc != null && com.wwaypoints.client.compat.ClientScreenCompat.screen(mc) != null) {
-				return;
+				return down;
 			}
 		}
-		//? if >=1.21.2 {
-		ClientInputAccessor accessor = (ClientInputAccessor) this;
-		Input keyPresses = accessor.wwaypoints$getKeyPresses();
-		if (keyPresses == null || keyPresses.shift()) {
-			return;
-		}
-
-		Input updated = new Input(
-			keyPresses.forward(),
-			keyPresses.backward(),
-			keyPresses.left(),
-			keyPresses.right(),
-			keyPresses.jump(),
-			true,
-			keyPresses.sprint()
-		);
-		accessor.wwaypoints$setKeyPresses(updated);
-		// Vanilla already calculated movement from the unchanged directional keys.
-		//?} else {
-		/*((net.minecraft.client.player.Input) (Object) this).shiftKeyDown = true;
-		*///?}
+		return true;
 	}
 }

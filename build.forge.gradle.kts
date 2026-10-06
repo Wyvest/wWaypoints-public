@@ -11,9 +11,16 @@ apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
 apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
 apply(from = rootProject.file("gradle/forge-bootstrap.gradle.kts"))
 
+// NeoForge 1.20.1 retains Forge's native packages and dependency mod ID.
+val legacyNeoForge = project.name == "1.20.1-neoforge"
+val forgeVersion = if (legacyNeoForge) property("deps.neoforge").toString().substringAfter('-')
+    else property("deps.forge").toString()
+val forgeCoordinate = if (legacyNeoForge) "net.neoforged:forge:${property("deps.neoforge")}" else
+    "net.minecraftforge:forge:${sc.current.version}-$forgeVersion"
+
 version = "${property("mod.version")}+mc${sc.current.version}"
 group = property("mod.group") as String
-base.archivesName = "${property("mod.name")} ${property("mod.version")} Forge ${sc.current.version}"
+base.archivesName = "${property("mod.name")} ${property("mod.version")} ${if (legacyNeoForge) "NeoForge" else "Forge"} ${sc.current.version}"
 
 val requiredJava = if (sc.current.parsed >= "1.20.5") JavaVersion.VERSION_21 else JavaVersion.VERSION_17
 val clientSourceSet = sourceSets.create("client")
@@ -30,6 +37,7 @@ sourceSets.main {
 }
 
 repositories {
+    if (legacyNeoForge) maven("https://maven.neoforged.net/releases/")
     maven("https://maven.minecraftforge.net/")
     maven("https://maven.fabricmc.net/")
 }
@@ -53,7 +61,7 @@ loom {
 dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")
     mappings(loom.officialMojangMappings())
-    add("forge", "net.minecraftforge:forge:${sc.current.version}-${property("deps.forge")}")
+    add("forge", forgeCoordinate)
     compileOnly("net.fabricmc:fabric-loader:0.18.2")
     compileOnly("io.github.llamalad7:mixinextras-common:0.5.4")
 
@@ -75,6 +83,9 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.withType<AbstractArchiveTask>().configureEach { archiveVersion.set("") }
+if (legacyNeoForge) {
+    tasks.jar { manifest.attributes("WWaypoints-Loader" to "neoforge") }
+}
 tasks.named("compileJava") { dependsOn(tasks.named("stonecutterGenerateClient")) }
 tasks.named("processResources") { dependsOn(tasks.named("stonecutterGenerateClient")) }
 tasks.test { useJUnitPlatform(); workingDir = rootProject.projectDir }
@@ -87,8 +98,8 @@ tasks.processResources {
     val props = mapOf(
         "version" to project.property("mod.version"),
         "minecraft_version" to sc.current.version,
-        "javafml_version" to (project.property("deps.forge") as String).substringBefore('.'),
-        "forge_version" to project.property("deps.forge")
+        "javafml_version" to forgeVersion.substringBefore('.'),
+        "forge_version" to forgeVersion
     )
     inputs.properties(props)
     filesMatching("META-INF/mods.toml") { expand(props) }

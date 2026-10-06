@@ -53,16 +53,17 @@ the default Fabric client cannot verify a different loader or Minecraft version.
 
 ## Matrix and distribution artifacts
 
-The matrix currently declares 90 nodes: 24 Fabric, 24 Quilt, 21 NeoForge, and
-21 Forge. These are compile/runtime targets, not 90 public artifacts. The public
-collection tasks name 43 anchors: 13 combined Fabric/Quilt, 11 NeoForge, 19 Forge.
+The matrix currently declares 93 nodes: 24 Fabric, 24 Quilt, 23 NeoForge, and
+22 Forge. These are compile/runtime targets, not 93 public artifacts. The public
+collection tasks name 47 anchors: 13 combined Fabric/Quilt, 14 NeoForge, 20 Forge.
 Recalculate these counts from the scripts when the matrix changes.
 
 Fabric/Quilt and NeoForge use compatibility cohorts. The anchor is the oldest
 member; it advertises the cohort's Minecraft range and supplies the collected
 public artifact. Other members remain independent verification targets.
-Quilt nodes do not emit an additional collected artifact. NeoForge 1.20.1 and
-26.3 are absent; Forge 1.20.5, 1.21.2, and 26.3 are absent. Do not infer a target
+NeoForge 1.20.3 and 1.20.4 use separate anchors because their networking APIs differ.
+Quilt nodes do not emit an additional collected artifact. NeoForge 1.20 and
+Forge 1.20.5 and 1.21.2 have no published matching loader coordinate. Do not infer a target
 exists from a version number or add a loader coordinate without checking settings.
 Forge normally has one artifact per Minecraft version, with a shared 26.1–26.1.2 cohort.
 
@@ -74,6 +75,15 @@ iterates narrowed anchor builds; `-Targets` or `-Loader` limits its scope.
 `cleanCohorts` removes collected output; `cleanVersionBuilds` removes generated
 version build output while retaining collected JARs.
 
+The opt-in [compact bundle packager](../../tools/universal-bundle/README.md)
+adds three experimental JARs: shared Fabric/Quilt, Forge, and NeoForge.
+`scripts/build-compact-bundles.ps1` discovers exact coverage from input metadata,
+includes a dedicated NeoForge 1.20.4 payload, exports loader API classpaths through
+`gradle/universal-bundle-classpaths.init.gradle`, and compiles the narrow bootstrap.
+`tools/universal-bundle/` owns checked content deduplication/dictionary compression,
+deterministic reconstruction and root upload descriptors. Review loader hooks and
+native/gameplay qualification separately; each bundle advertises its own exact coverage.
+
 Public filenames include the mod version, loader, and Minecraft version/range.
 Fabric filenames also serve Quilt. Always select the loader's distribution task:
 
@@ -82,6 +92,7 @@ Fabric filenames also serve Quilt. Always select the loader's distribution task:
 | Fabric/Quilt | [build.fabric.gradle.kts](../../build.fabric.gradle.kts) | `loomx.modJar`; intermediary before 26.x, native names on unobfuscated targets |
 | NeoForge before 26.x | [build.neoforge.gradle.kts](../../build.neoforge.gradle.kts) | `remapJar` |
 | NeoForge 26.x | [build.neoforge26.gradle.kts](../../build.neoforge26.gradle.kts) | native `jar` |
+| NeoForge 1.20.1 | [build.forge.gradle.kts](../../build.forge.gradle.kts) | legacy fork coordinates, Forge packages, `remapJar` |
 | Forge 1.21.5, 1.21.10, 1.21.11 | [build.forge2111.gradle.kts](../../build.forge2111.gradle.kts) | ForgeGradle source recompilation; official runtime names, `jar` |
 | Other Forge before 26.x | [build.forge.gradle.kts](../../build.forge.gradle.kts) | Architectury Loom, `remapJar` |
 | Forge 26.x | [build.forge26.gradle.kts](../../build.forge26.gradle.kts) | no-remap Loom, native `jar`; identity mappings for development bootstrap only |
@@ -109,6 +120,10 @@ fields required across FML generations. Later targets use `neoforge.mods.toml`;
 26.2+ uses `iconFile`, earlier versions `logoFile`. Forge uses `mods.toml` and
 explicit mixin launch/manifest registration. Main/client inputs are combined on
 native loaders; special Forge targets merge output directories for mod discovery.
+NeoForge 1.20.1 uses Forge source/mixin hooks, a native `forge` dependency and
+`WWaypoints-Loader: neoforge` in its manifest. Runtime identity uses the native
+Forge group; the compact bootstrap reads the named FML module's manifest before
+game classes load. Later NeoForge targets retain their own packages and SPIs.
 
 [resource-pack-metadata.gradle.kts](../../gradle/resource-pack-metadata.gradle.kts)
 owns `pack.mcmeta` expansion. Preserve its loader-specific 1.21.9–1.21.11 format
@@ -170,7 +185,9 @@ Require a reached title screen and zero available native loading issues;
 sound initialization alone is insufficient. Startup does not verify world/HUD
 mixin execution, widget behavior, or multiplayer synchronization.
 
-CI currently builds five targets: `1.20.5-quilt`, `1.21.11-fabric`, `26.2-forge`,
+CI currently builds eleven targets: the six native boundaries `1.20.1-forge`,
+`1.20.1-neoforge`, `1.20.3-neoforge`, `1.20.4-neoforge`, `26.3-forge`, and
+`26.3-neoforge`, plus `1.20.5-quilt`, `1.21.11-fabric`, `26.2-forge`,
 `26.3-fabric`, and `26.3-quilt`. It runs target `build` tasks and captures JARs;
 it is neither a full-matrix build nor a real-client smoke test.
 

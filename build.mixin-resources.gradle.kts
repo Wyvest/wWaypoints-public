@@ -1,7 +1,8 @@
 import org.gradle.language.jvm.tasks.ProcessResources
 
 val generatedMixinMinecraftVersion = project.name.substringBeforeLast('-')
-val generatedMixinLoader = project.name.substringAfterLast('-')
+val generatedMixinLoader = if (project.name == "1.20.1-neoforge") "forge"
+    else project.name.substringAfterLast('-')
 val generatedMixinCompatibilityLevel = when {
 	// Forge 50's supplied Mixin knows Java 17 language features, while its ASM
 	// can still read this Minecraft target's Java 21 classfiles.

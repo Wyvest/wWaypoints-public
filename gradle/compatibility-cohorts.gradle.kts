@@ -36,8 +36,14 @@ val compatibilityCohorts = listOf(
 
 val compatibilityLoader = project.name.substringAfterLast('-')
 val compatibilityMinecraft = project.name.removeSuffix("-${compatibilityLoader}")
-val compatibilityCohort = compatibilityCohorts.singleOrNull { compatibilityMinecraft in it.members }
-    ?: error("No compatibility cohort contains Minecraft ${compatibilityMinecraft}")
+// NeoForge 1.20.4 changed networking APIs; the 1.20.3 binary cannot cover both.
+val compatibilityCohort = if (compatibilityLoader == "neoforge" &&
+    compatibilityMinecraft in listOf("1.20.3", "1.20.4")) {
+    MinecraftCompatibilityCohort(compatibilityMinecraft, compatibilityMinecraft, listOf(compatibilityMinecraft))
+} else {
+    compatibilityCohorts.singleOrNull { compatibilityMinecraft in it.members }
+        ?: error("No compatibility cohort contains Minecraft ${compatibilityMinecraft}")
+}
 val compatibilityAnchor = compatibilityMinecraft == compatibilityCohort.anchor
 
 extra["compatibility.minecraftRange"] = if (compatibilityAnchor) {

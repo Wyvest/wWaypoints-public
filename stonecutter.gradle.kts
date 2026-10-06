@@ -6,7 +6,11 @@ stonecutter active "1.21.11-fabric"
 
 stonecutter parameters {
     val (minecraft, loader) = current.project.split('-', limit = 2)
-	val codeLoader = if (loader == "quilt") "fabric" else loader
+	val codeLoader = when {
+		loader == "quilt" -> "fabric"
+		loader == "neoforge" && minecraft == "1.20.1" -> "forge"
+		else -> loader
+	}
 
     properties {
 		tags(minecraft, loader, codeLoader)
@@ -121,9 +125,9 @@ val fabricReleaseAnchors = listOf(
 	"1.21", "1.21.2", "1.21.5", "1.21.6", "1.21.9", "1.21.11",
 	"26.1", "26.2", "26.3"
 )
-// Minecraft 26.3 has no published NeoForge release coordinate yet.
-val neoForgeReleaseAnchors = fabricReleaseAnchors.filterNot { it == "1.20" || it == "26.3" }
-val forgeVersions = listOf("1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1", "26.2")
+val neoForgeReleaseAnchors = listOf("1.20.1") + fabricReleaseAnchors.filterNot { it == "1.20" }
+    .flatMap { if (it == "1.20.3") listOf(it, "1.20.4") else listOf(it) }
+val forgeVersions = listOf("1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1", "26.2", "26.3")
 
 tasks.register<Delete>("cleanCohorts") {
 	group = "build"

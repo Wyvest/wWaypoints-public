@@ -23,7 +23,7 @@ plugins {
 stonecutter {
     create(rootProject) {
         // Narrowing the matrix is the single biggest build-time lever: every node applies a
-        // loader plugin, so configuring all 90 costs tens of minutes. A comma, semicolon, or
+        // loader plugin, so configuring all 93 costs tens of minutes. A comma, semicolon, or
         // space separated list is accepted, from either the CI environment variable or
         // "-Pwwaypoints.targets=", so a local build can name exactly the nodes it needs.
         val requestedTargets = (providers.gradleProperty("wwaypoints.targets").orNull
@@ -57,7 +57,9 @@ stonecutter {
 
         fun neoForge(minecraft: String) {
             val project = "$minecraft-neoforge"
-            val buildscript = if (minecraft.startsWith("26.")) {
+            val buildscript = if (minecraft == "1.20.1") {
+                "build.forge.gradle.kts"
+            } else if (minecraft.startsWith("26.")) {
                 "build.neoforge26.gradle.kts"
             } else {
                 "build.neoforge.gradle.kts"
@@ -131,6 +133,7 @@ stonecutter {
         quilt("26.2")
         quilt("26.3")
 
+        neoForge("1.20.1")
         neoForge("1.20.2")
         neoForge("1.20.3")
         neoForge("1.20.4")
@@ -152,6 +155,7 @@ stonecutter {
         neoForge("26.1.1")
         neoForge("26.1.2")
         neoForge("26.2")
+        neoForge("26.3")
 
         forge("1.20")
         forge("1.20.1")
@@ -174,6 +178,7 @@ stonecutter {
         forge("26.1.1")
         forge("26.1.2")
         forge("26.2")
+        forge("26.3")
 
         vcsVersion = "1.21.11-fabric"
     }

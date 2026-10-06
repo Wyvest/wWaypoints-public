@@ -8,6 +8,8 @@ import net.fabricmc.loader.api.FabricLoader;
 /*import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 *///?}
+//? if forge && =1.20.1
+//import net.minecraftforge.versions.forge.ForgeVersion;
 //? if forge {
 /*import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -24,7 +26,9 @@ public final class LoaderPlatform {
 		return FabricLoader.getInstance().isModLoaded("quilt_loader") ? "quilt" : "fabric";
 		//? if neoforge
 		//return "neoforge";
-		//? if forge
+		//? if forge && =1.20.1
+		//return "net.neoforged".equals(ForgeVersion.getGroup()) ? "neoforge" : "forge";
+		//? if forge && !=1.20.1
 		//return "forge";
 	}
 

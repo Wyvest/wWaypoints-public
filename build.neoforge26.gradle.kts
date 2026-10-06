@@ -32,6 +32,14 @@ repositories {
     maven("https://maven.fabricmc.net/")
 }
 
+configurations.configureEach {
+    if (sc.current.parsed >= "26.3" && name.endsWith("compileClasspath", ignoreCase = true)) {
+        // Keep configured Redirect annotations on the shared scalar ABI while
+        // NeoForge supplies its newer Mixin implementation at runtime.
+        resolutionStrategy.force("net.fabricmc:sponge-mixin:0.17.2+mixin.0.8.7")
+    }
+}
+
 loom {
     mods {
         register("wwaypoints") {

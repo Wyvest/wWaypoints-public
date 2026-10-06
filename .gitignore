@@ -50,3 +50,6 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# opt-in Python build tooling
+tools/universal-bundle/**/__pycache__/

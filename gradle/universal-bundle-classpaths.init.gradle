@@ -1,0 +1,24 @@
+import groovy.json.JsonOutput
+
+// Opt-in compiler inputs only; this init script does not change normal mod builds.
+allprojects { target ->
+    target.afterEvaluate {
+        if (target.configurations.findByName('compileClasspath') != null) {
+            target.tasks.register('writeUniversalBootstrapClasspath') {
+                group = 'build'
+                description = 'Exports resolved loader API dependencies for the experimental bundle bootstrap.'
+                doLast {
+                    def output = target.providers.gradleProperty('wwaypoints.universalClasspathDir').orNull
+                    if (!output) throw new GradleException('Set -Pwwaypoints.universalClasspathDir=<directory>')
+                    def destination = new File(output, target.name + '.json')
+                    destination.parentFile.mkdirs()
+                    def files = target.configurations.compileClasspath.files
+                        .findAll { it.isFile() && it.name.endsWith('.jar') }
+                        .collect { it.absolutePath }.sort()
+                    if (files.isEmpty()) throw new GradleException('No loader API classpath for ' + target.name)
+                    destination.text = JsonOutput.prettyPrint(JsonOutput.toJson(files)) + '\n'
+                }
+            }
+        }
+    }
+}

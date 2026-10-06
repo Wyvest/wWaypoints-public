@@ -75,6 +75,15 @@ iterates narrowed anchor builds; `-Targets` or `-Loader` limits its scope.
 `cleanCohorts` removes collected output; `cleanVersionBuilds` removes generated
 version build output while retaining collected JARs.
 
+The opt-in [compact bundle packager](../../tools/universal-bundle/README.md)
+adds three experimental JARs: shared Fabric/Quilt, Forge, and NeoForge.
+`scripts/build-compact-bundles.ps1` discovers exact coverage from input metadata,
+includes a dedicated NeoForge 1.20.4 payload, exports loader API classpaths through
+`gradle/universal-bundle-classpaths.init.gradle`, and compiles the narrow bootstrap.
+`tools/universal-bundle/` owns checked content deduplication/dictionary compression,
+deterministic reconstruction and root upload descriptors. Review loader hooks and
+native/gameplay qualification separately; each bundle advertises its own exact coverage.
+
 Public filenames include the mod version, loader, and Minecraft version/range.
 Fabric filenames also serve Quilt. Always select the loader's distribution task:
 
@@ -113,7 +122,8 @@ explicit mixin launch/manifest registration. Main/client inputs are combined on
 native loaders; special Forge targets merge output directories for mod discovery.
 NeoForge 1.20.1 uses Forge source/mixin hooks, a native `forge` dependency and
 `WWaypoints-Loader: neoforge` in its manifest. Runtime identity uses the native
-Forge group. Later NeoForge targets retain their own packages and SPIs.
+Forge group; the compact bootstrap reads the named FML module's manifest before
+game classes load. Later NeoForge targets retain their own packages and SPIs.
 
 [resource-pack-metadata.gradle.kts](../../gradle/resource-pack-metadata.gradle.kts)
 owns `pack.mcmeta` expansion. Preserve its loader-specific 1.21.9–1.21.11 format

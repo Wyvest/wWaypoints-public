@@ -228,7 +228,9 @@ class SharingLiveConnectionTest {
 
 	@Test
 	void malformedAndOversizedMessagesFailClosedWithoutRequestingHttpFallback() {
-		for (String invalid : List.of("not json", "{}", "{\"type\":\"waypoint_payload\"}", "x".repeat(8_193))) {
+		// Unknown or untyped frames are skipped (see anUnknownFrameIsSkipped...); only data that
+		// cannot be read as a frame, or is oversized, closes the connection.
+		for (String invalid : List.of("not json", "[1,2", "x".repeat(8_193))) {
 			Harness h = new Harness();
 			h.connection.tick("account-a");
 			FakeSocket socket = h.open(0);
@@ -428,5 +430,88 @@ class SharingLiveConnectionTest {
 		@Override public boolean isOutputClosed() { return aborted; }
 		@Override public boolean isInputClosed() { return aborted; }
 		@Override public void abort() { aborted = true; }
+	}
+
+	@org.junit.jupiter.api.AfterEach void resetSharedPace() { SharingStreamPace.reset(); }
+
+	/**
+	 * The backend can add a frame type without a new client. An unknown one must be
+	 * skipped, because dropping the socket would disconnect every player on the
+	 * release at the moment the backend starts using it.
+	 */
+	@Test void anUnknownFrameIsSkippedAndTheConnectionStaysUp() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\",\"rev\":1}", true);
+		h.connection.takeRefresh();
+		socket.text("{\"type\":\"something_new\",\"payload\":{\"a\":[1,2,3]}}", true);
+		socket.text("{\"nothing\":\"typed\"}", true);
+		socket.text("{\"type\":7}", true);
+		assertTrue(h.connection.connected(), "an unknown frame dropped the connection");
+		socket.text("{\"type\":\"changed\",\"kind\":\"party\",\"rev\":2,\"future_field\":true}", true);
+		assertEquals(SharingLiveConnection.PARTY, h.connection.takeRefresh(), "frames after the unknown one are still read");
+	}
+
+	@Test void aFrameThatIsNotJsonStillClosesTheConnection() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\"}", true);
+		socket.text("this is not json", true);
+		assertFalse(h.connection.connected());
+	}
+
+	@Test void aRetryFrameClosesAndWaitsAtLeastAsLongAsAsked() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\"}", true);
+		socket.text("{\"type\":\"retry\",\"after_ms\":45000}", true);
+		assertFalse(h.connection.connected());
+		h.now.set(44_999L);
+		h.connection.tick("account-a");
+		assertEquals(1, h.attempts.size());
+		h.now.set(45_000L);
+		h.connection.tick("account-a");
+		assertEquals(2, h.attempts.size());
+	}
+
+	@Test void aRetryAskIsBoundedBothWays() {
+		Harness h = new Harness();
+		h.connection.tick("account-a");
+		FakeSocket socket = h.open(0);
+		socket.text("{\"type\":\"ready\"}", true);
+		socket.text("{\"type\":\"retry\",\"after_ms\":99999999999}", true);
+		h.now.set(600_000L);
+		h.connection.tick("account-a");
+		assertEquals(2, h.attempts.size(), "an absurd ask kept the client away for more than ten minutes");
+	}
+
+	@Test void aDroppedFleetIsSpreadAcrossAWindowNotReleasedTogether() {
+		long[] retryAt = new long[2];
+		long[] jitterValues = {0L, 999L};
+		for (int i = 0; i < 2; i++) {
+			AtomicLong now = new AtomicLong();
+			List<Object> attempts = new ArrayList<>();
+			long jitter = jitterValues[i];
+			SharingLiveConnection connection = new SharingLiveConnection((token, listener) -> {
+				attempts.add(listener);
+				return new CompletableFuture<>();
+			}, now::get, () -> jitter);
+			connection.tick("account-a");
+			connection.reset();
+			connection.tick("account-a");
+			assertEquals(2, attempts.size());
+			var listener = (java.net.http.WebSocket.Listener) attempts.get(1);
+			FakeSocket socket = new FakeSocket(listener);
+			listener.onOpen(socket);
+			listener.onText(socket, "{\"type\":\"ready\"}", true);
+			listener.onError(socket, new IllegalStateException("gone"));
+			long step = 0;
+			while (attempts.size() < 3 && step < 60_000L) { step += 100; now.set(step); connection.tick("account-a"); }
+			retryAt[i] = step;
+		}
+		assertTrue(retryAt[1] >= retryAt[0] * 2.5, "the widest jitter returned at " + retryAt[1] + "ms vs " + retryAt[0] + "ms");
 	}
 }

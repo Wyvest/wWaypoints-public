@@ -195,6 +195,7 @@ final class SharingLiveConnection {
 		retryAt = 0L;
 		retryDelay = SharingStreamPace.DEFAULT.reconnectMillis();
 		pace = SharingStreamPace.DEFAULT;
+		SharingStreamPace.reset();
 		failures = 0;
 		exhausted = false;
 		// Revisions belong to an account. Dropping them with the token stops a
@@ -231,7 +232,9 @@ final class SharingLiveConnection {
 		// client has no liveness to offer, so it tries again, but rarely.
 		long wait = failures >= MAX_CONNECT_ATTEMPTS ? SLOW_RETRY_MS : Math.max(retryDelay, pace.reconnectMillis());
 		wait = Math.max(wait, servedDelayMs);
-		wait += wait * Math.max(0L, Math.min(999L, jitter.getAsLong())) / 2_000L;
+		// Up to double again, so a backend restart returns clients spread over a window
+		// as wide as the wait itself instead of in one wave.
+		wait += wait * Math.max(0L, Math.min(999L, jitter.getAsLong())) / 500L;
 		retryAt = clock.getAsLong() + wait;
 		retryDelay = Math.min(SLOW_RETRY_MS, Math.max(retryDelay, pace.reconnectMillis()) * 2L);
 		if (previous != null) previous.abort();
@@ -414,11 +417,13 @@ final class SharingLiveConnection {
 				if (last) {
 					try {
 						var event = JsonParser.parseString(message.toString()).getAsJsonObject();
-						String type = event.get("type").getAsString();
+						var typeElement = event.get("type");
+						String type = typeElement != null && typeElement.isJsonPrimitive() ? typeElement.getAsString() : "";
 						if ("ready".equals(type)) {
 							boolean recovered = failures > 0;
 							ready = true;
 							pace = SharingStreamPace.parse(event.get("pace"), pace);
+							SharingStreamPace.publish(pace);
 							retryDelay = pace.reconnectMillis();
 							failures = 0;
 							exhausted = false;
@@ -430,6 +435,14 @@ final class SharingLiveConnection {
 							// The backend's load moved. Applied from the next decision on;
 							// nothing already scheduled is cancelled.
 							pace = SharingStreamPace.parse(event.get("pace"), pace);
+							SharingStreamPace.publish(pace);
+						} else if ("retry".equals(type)) {
+							// The backend asks this client to come back later. Honoured as a
+							// refusal would be: close, then wait at least that long.
+							long after = event.has("after_ms") && event.get("after_ms").isJsonPrimitive()
+								? Math.max(1_000L, Math.min(600_000L, event.get("after_ms").getAsLong())) : pace.reconnectMillis();
+							fail(attempt, after);
+							return null;
 						} else if ("message".equals(type)) {
 							// Sent in full by the backend. The client never asks
 							// for these; a request per message per player would
@@ -437,7 +450,9 @@ final class SharingLiveConnection {
 							ClientMessage pushed = ClientMessage.fromSignal(event);
 							if (pushed != null) ClientMessageService.get().deliver(pushed);
 						}
-						else throw new IllegalArgumentException("Unexpected sharing event");
+						// Anything else is a frame this release does not know. The backend
+						// can add one without a new client, so it is skipped, not fatal:
+						// treating it as an error would drop every connected player at once.
 						lastMessageAt = clock.getAsLong();
 					} catch (RuntimeException error) {
 						fail(attempt);

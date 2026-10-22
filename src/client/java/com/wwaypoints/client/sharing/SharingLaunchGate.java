@@ -95,6 +95,14 @@ final class SharingLaunchGate {
 
 	synchronized boolean deprecated() { return state == State.DEPRECATED; }
 
+	/**
+	 * As {@link #markDeprecated}, without the notice, for callers that announce it
+	 * themselves. Closes the gate so nothing further is sent this launch.
+	 */
+	void latchDeprecated() {
+		synchronized (this) { state = State.DEPRECATED; }
+	}
+
 	/** Test seam: behave as if the launch check had passed. */
 	synchronized void assumeSupported() { state = State.SUPPORTED; }
 

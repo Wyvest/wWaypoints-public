@@ -105,4 +105,33 @@ class SharingRetryBackoffTest {
 		clock.addAndGet(60_000);
 		assertDoesNotThrow(() -> backoff.begin("new-account"));
 	}
+
+	@Test void aLongTooManyRequestsIsTheBackendRetiringTheReleaseNotThrottlingIt() {
+		int[] latched = {0};
+		var backoff = new SharingRetryBackoff(() -> 0L, () -> 0L, () -> 0.0, () -> latched[0]++);
+		var ticket = backoff.begin("account");
+		var error = assertThrows(SharingApiClient.SharingApiException.class, () -> backoff.response(ticket, 429, "3600"));
+		assertEquals("client_outdated", error.errorCode());
+		assertTrue(SharingRetryBackoff.isDeprecated(error));
+		assertEquals(1, latched[0], "the launch gate was not closed");
+	}
+
+	@Test void anOrdinaryRateLimitDoesNotLatchAnything() {
+		int[] latched = {0};
+		var backoff = new SharingRetryBackoff(() -> 0L, () -> 0L, () -> 0.0, () -> latched[0]++);
+		for (String retryAfter : new String[]{"", "1", "30", "600", "3599"}) {
+			var ticket = backoff.begin("account-" + retryAfter, false);
+			var error = assertThrows(SharingApiClient.SharingApiException.class, () -> backoff.response(ticket, 429, retryAfter));
+			assertEquals("sharing_rate_limited", error.errorCode());
+		}
+		assertEquals(0, latched[0]);
+	}
+
+	@Test void a426AlsoClosesTheLaunchGate() {
+		int[] latched = {0};
+		var backoff = new SharingRetryBackoff(() -> 0L, () -> 0L, () -> 0.0, () -> latched[0]++);
+		var ticket = backoff.begin("account");
+		assertThrows(SharingApiClient.SharingApiException.class, () -> backoff.response(ticket, SharingRetryBackoff.DEPRECATED, ""));
+		assertEquals(1, latched[0]);
+	}
 }

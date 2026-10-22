@@ -13,7 +13,8 @@ import java.util.function.LongSupplier;
 /** Process-local backpressure shared by all sharing clients. Never queues or replays requests. */
 final class SharingRetryBackoff {
 	static final SharingRetryBackoff SHARED = new SharingRetryBackoff(
-		() -> System.nanoTime() / 1_000_000L, System::currentTimeMillis, () -> ThreadLocalRandom.current().nextDouble());
+		() -> System.nanoTime() / 1_000_000L, System::currentTimeMillis, () -> ThreadLocalRandom.current().nextDouble(),
+		() -> SharingLaunchGate.SHARED.latchDeprecated());
 	private static final long MAX_SERVER_DELAY_MS = 86_400_000L;
 	private final LongSupplier clock;
 	private final LongSupplier wallClock;
@@ -21,8 +22,15 @@ final class SharingRetryBackoff {
 	private final Map<String, Pause> pauses = new LinkedHashMap<>(16, 0.75f, true);
 	private long generation;
 
+	/** Told when a response proves the release is no longer served; the running mod's closes the launch gate. */
+	private final Runnable onDeprecated;
+
 	SharingRetryBackoff(LongSupplier clock, LongSupplier wallClock, DoubleSupplier jitter) {
-		this.clock = clock; this.wallClock = wallClock; this.jitter = jitter;
+		this(clock, wallClock, jitter, () -> { });
+	}
+
+	SharingRetryBackoff(LongSupplier clock, LongSupplier wallClock, DoubleSupplier jitter, Runnable onDeprecated) {
+		this.clock = clock; this.wallClock = wallClock; this.jitter = jitter; this.onDeprecated = onDeprecated;
 	}
 
 	synchronized Ticket begin(String key) {
@@ -83,7 +91,8 @@ final class SharingRetryBackoff {
 			long delay = Math.max(fallback, parseRetryAfter(retryAfter, wallClock.getAsLong()));
 			delay += (long) (Math.max(0, Math.min(1, jitter.getAsDouble())) * Math.min(1_000, delay / 5));
 			long until = Math.max(previous == null ? now : previous.until(), now + delay);
-			String code = status == DEPRECATED ? "client_outdated"
+			boolean switchedOff = status == 429 && parseRetryAfter(retryAfter, wallClock.getAsLong()) >= SWITCHED_OFF_MS;
+			String code = status == DEPRECATED || switchedOff ? "client_outdated"
 				: status == 429 ? "sharing_rate_limited"
 				: status == 503 && retryAfter != null && !retryAfter.isBlank() ? "sharing_limits_unavailable" : "sharing_service_unavailable";
 			pauses.put(ticket.key(), new Pause(until, failures, status, code));
@@ -91,7 +100,15 @@ final class SharingRetryBackoff {
 			// A deprecation the player never sees is useless: sharing would simply
 			// stop working with no explanation anywhere. Every other pause here is
 			// transient and not worth interrupting for.
-			if (status == DEPRECATED) announceDeprecated();
+			if (status == DEPRECATED) { onDeprecated.run(); announceDeprecated(); }
+			// The backend refuses a release it has switched off with a 429 and a
+			// Retry-After of an hour, which is the one refusal older clients back off
+			// from. No genuine rate limit asks for that long, so it is read the same
+			// way as a 426: this release is done, and nothing more is sent.
+			else if (switchedOff) {
+				onDeprecated.run();
+				announceDeprecated();
+			}
 			throw new SharingApiClient.SharingApiException(status, code, until - now);
 		}
 		// A success already in flight before a 429 cannot erase that newer cooldown.
@@ -127,6 +144,8 @@ final class SharingRetryBackoff {
 	 * problem.
 	 */
 	static final int DEPRECATED = 426;
+	/** A 429 asking for at least this long is the backend retiring a release, not throttling it. */
+	static final long SWITCHED_OFF_MS = 3_600_000L;
 
 	/** Test seam, so the deprecation notice can be observed without a game. */
 	static java.util.function.Consumer<String> deprecationSink =

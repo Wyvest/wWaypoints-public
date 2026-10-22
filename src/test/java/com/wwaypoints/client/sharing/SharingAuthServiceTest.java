@@ -1,5 +1,6 @@
 package com.wwaypoints.client.sharing;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,6 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SharingAuthServiceTest {
+	// These tests drive the auth flows directly; the launch check has its own tests.
+	@BeforeEach void launchCheckHasPassed() { SharingLaunchGate.SHARED.assumeSupported(); }
+
 	@Test void disconnectedPatreonCannotRetainPaidEntitlement() {
 		RecordingHttpClient http = new RecordingHttpClient();
 		SharingAuthService service = signedInService(http);
@@ -124,7 +128,7 @@ class SharingAuthServiceTest {
 	}
 
 	private static final String TOKEN = "0123456789abcdef0123456789abcdef";
-	private static final String STATUS_PATH = "/api/v1/auth/session";
+	private static final String STATUS_PATH = "/api/v3/auth/session";
 
 	@TempDir
 	Path tempDir;

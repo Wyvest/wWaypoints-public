@@ -27,19 +27,29 @@ final class SharingHttpTransport {
 	private static final int MAX_CACHE_ENTRY_BYTES = 2 * 1024 * 1024;
 	private final URI base;
 	private final SharingRetryBackoff backoff;
+	/** Whether the launch check has cleared this release; tests that exercise the wire leave it open. */
+	private final java.util.function.BooleanSupplier gate;
 	private final Map<String, Cached> cache = new LinkedHashMap<>(8, 0.75f, true);
 	private String account = "";
 	private long generation;
 	private int cacheBytes;
 
 	SharingHttpTransport(URI base) { this(base, SharingRetryBackoff.SHARED); }
-	SharingHttpTransport(URI base, SharingRetryBackoff backoff) {
+	SharingHttpTransport(URI base, SharingRetryBackoff backoff) { this(base, backoff, () -> true); }
+
+	/** The transport the running mod uses: nothing is sent until the launch check has passed. */
+	static SharingHttpTransport production(URI base) {
+		return new SharingHttpTransport(base, SharingRetryBackoff.SHARED, SharingLaunchGate.SHARED::open);
+	}
+
+	SharingHttpTransport(URI base, SharingRetryBackoff backoff, java.util.function.BooleanSupplier gate) {
 		// Fail loudly at construction rather than with a NullPointerException on
 		// the first request. A null base here means a static initialiser ran in
 		// the wrong order, which is invisible otherwise: every request fails
 		// before it reaches the network and nothing appears in any server log.
 		this.base = java.util.Objects.requireNonNull(base, "sharing transport base");
 		this.backoff = backoff;
+		this.gate = gate;
 	}
 	long retryAfterMillis(String token) { return backoff.remaining(base + "\u0000" + token); }
 	void checkCooldown(String token) { backoff.check(base + "\u0000" + token); }
@@ -70,6 +80,7 @@ final class SharingHttpTransport {
 	}
 
 	static CompletableFuture<Integer> reportActivity(String token, String version, String minecraftVersion, String loader, boolean development) {
+		if (!SharingLaunchGate.SHARED.open()) return CompletableFuture.failedFuture(SharingLaunchGate.SHARED.closedError());
 		var exchange = CLIENT.sendAsync(activityRequest(token, version, minecraftVersion, loader, development), HttpResponse.BodyHandlers.discarding());
 		var result = exchange.thenApply(HttpResponse::statusCode);
 		result.whenComplete((ignored, error) -> { if (result.isCancelled()) exchange.cancel(true); });
@@ -94,6 +105,7 @@ final class SharingHttpTransport {
 	}
 
 	CompletableFuture<Response> request(String token, String path, String method, String json) {
+		if (!gate.getAsBoolean()) return CompletableFuture.failedFuture(SharingLaunchGate.SHARED.closedError());
 		final boolean respectCooldown = !userInitiated(path, method);
 		final SharingRetryBackoff.Ticket ticket;
 		try { ticket = backoff.begin(base + "\u0000" + token, respectCooldown); }

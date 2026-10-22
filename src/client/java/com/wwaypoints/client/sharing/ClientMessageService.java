@@ -32,7 +32,7 @@ public final class ClientMessageService {
 	/** A client shows one popup at a time; a longer backlog is not worth holding. */
 	private static final int MAX_WAITING = 5;
 
-	private final SharingHttpTransport transport = new SharingHttpTransport(CLIENT_API);
+	private final SharingHttpTransport transport = SharingHttpTransport.production(CLIENT_API);
 	private final Deque<ClientMessage> waiting = new ArrayDeque<>();
 	/** Dismissed this session, so a slow acknowledgement cannot show it twice. */
 	private final Set<String> dismissed = new LinkedHashSet<>();

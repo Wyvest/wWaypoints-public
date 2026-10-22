@@ -43,9 +43,22 @@ final class SharingBackend {
 	}
 
 	static URI origin() { return Selected.ORIGIN; }
-	static URI endpoint(String path) { return origin().resolve(path); }
+	/**
+	 * Every client route lives under /api/v3/. Callers keep naming the route they
+	 * always have (/api/v1/sharing/, /api/v2/client/) and the version is applied
+	 * here, once, so a route cannot be left on an older surface by mistake.
+	 */
+	static URI endpoint(String path) { return origin().resolve(apiPath(path)); }
+	static String apiPath(String path) {
+		if (path.startsWith("/api/v1/") || path.startsWith("/api/v2/")) return "/api/v3/" + path.substring("/api/v1/".length());
+		return path;
+	}
 	static URI events() { return events(origin()); }
 	static URI events(URI origin) { return socket(origin, "/api/v1/sharing/events"); }
+
+	/** The v3 stream: the same signals as v2, plus the backend's pacing. */
+	static URI stream() { return stream(origin()); }
+	static URI stream(URI origin) { return socket(origin, "/api/v3/stream"); }
 
 	/**
 	 * The v2 stream. It carries the revision each signal refers to, so a client

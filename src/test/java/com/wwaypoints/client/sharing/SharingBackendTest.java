@@ -10,7 +10,7 @@ class SharingBackendTest {
 	@TempDir Path config;
 
 	@Test void defaultEndpointWorksWithoutAnInitializedGameLoader() {
-		assertEquals(URI.create("https://backend.wsmoothie.com/api/v1/sharing/"),
+		assertEquals(URI.create("https://backend.wsmoothie.com/api/v3/sharing/"),
 			SharingBackend.endpoint("/api/v1/sharing/"));
 	}
 

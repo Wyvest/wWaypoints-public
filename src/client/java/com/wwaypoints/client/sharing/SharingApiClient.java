@@ -17,10 +17,11 @@ final class SharingApiClient {
 	private static final URI API = SharingBackend.endpoint("/api/v1/sharing/");
 	static final URI EVENTS = SharingBackend.events();
 	static final URI EVENTS_V2 = SharingBackend.eventsV2();
+	static final URI STREAM = SharingBackend.stream();
 	private final SharingHttpTransport transport;
 	private static final Gson gson = new Gson();
 
-	SharingApiClient() { this(API); }
+	SharingApiClient() { this(SharingHttpTransport.production(API)); }
 	SharingApiClient(URI base) { transport = new SharingHttpTransport(base); }
 	SharingApiClient(SharingHttpTransport transport) { this.transport = transport; }
 	long retryAfterMillis(String token) { return transport.retryAfterMillis(token); }

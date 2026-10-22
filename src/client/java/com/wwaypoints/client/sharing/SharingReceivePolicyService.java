@@ -9,7 +9,7 @@ import java.util.concurrent.CompletionException;
 
 /** Each popup captures its authenticated account; account changes invalidate outstanding work. */
 public final class SharingReceivePolicyService {
-	private final SharingHttpTransport transport = new SharingHttpTransport(
+	private final SharingHttpTransport transport = SharingHttpTransport.production(
 		SharingBackend.endpoint("/api/v1/sharing/"));
 	private final Gson gson = new Gson();
 	private final String token = SharingAuthService.get().sessionToken();

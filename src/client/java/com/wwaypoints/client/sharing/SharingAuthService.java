@@ -78,7 +78,20 @@ public final class SharingAuthService {
 
 	String activityAccount() { return verifiedActivityAccount; }
 
+	/**
+	 * Why a backend request cannot be made yet, or null when it can. Background
+	 * work just waits for the launch check; something a person asked for says so.
+	 */
+	private static String gateMessage() {
+		if (SharingLaunchGate.SHARED.open()) return null;
+		return SharingLaunchGate.SHARED.deprecated() ? SharingFailureMessages.OUTDATED
+			: "Still checking the backend. Try again in a moment.";
+	}
+
 	public synchronized void ensureValidated(Runnable onChanged) {
+		// Validation stays requested and runs on the first tick after the launch
+		// check has cleared this release.
+		if (!SharingLaunchGate.SHARED.open()) return;
 		String localUsername = currentMinecraftUsername();
 		if (!localUsername.isEmpty() && !localUsername.equalsIgnoreCase(observedMinecraftUsername)) {
 			observedMinecraftUsername = localUsername;
@@ -112,6 +125,8 @@ public final class SharingAuthService {
 	public synchronized void retryMinecraftAuthentication(Runnable onChanged) {
 		backgroundValidation = false;
 		long generation = ++flowGeneration;
+		String closed = gateMessage();
+		if (closed != null) { fail(generation, closed, onChanged); return; }
 		validationStarted = true;
 		validationRequested = false;
 		patreonTransition = PatreonTransition.NONE;
@@ -144,6 +159,8 @@ public final class SharingAuthService {
 			return;
 		}
 		long generation = ++flowGeneration;
+		String closed = gateMessage();
+		if (closed != null) { fail(generation, closed, onChanged); return; }
 		validationStarted = true;
 		validationRequested = false;
 		patreonTransition = PatreonTransition.CONNECT;
@@ -167,6 +184,8 @@ public final class SharingAuthService {
 			return;
 		}
 		long generation = ++flowGeneration;
+		String closed = gateMessage();
+		if (closed != null) { fail(generation, closed, onChanged); return; }
 		validationStarted = true;
 		validationRequested = false;
 		patreonTransition = PatreonTransition.DISCONNECT;

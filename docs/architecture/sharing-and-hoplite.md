@@ -32,10 +32,16 @@ Patreon linking is separate. Validation is initial, explicit or event-driven,
 and obsolete async generations fail.
 
 `SharingAccountStream` routes the `client` channel to account revalidation and
-offer invalidation. `SharingLiveConnection` connects to `/api/v2/sharing/events`
-and consumes refresh signals plus full operator-message frames. REST remains
+offer invalidation. `SharingLiveConnection` connects to `/api/v3/stream` and
+consumes refresh signals, full operator messages and pace frames; every route is
+`/api/v3/`, applied once in `SharingBackend.endpoint`. REST remains
 authoritative for waypoint data and permissions: the socket carries no waypoint
 uploads and cannot authorize a mutation.
+
+`SharingLaunchGate` asks `/api/v3/client/status` once per launch (memory only) whether
+this release is served; every backend request waits for it and a deprecated release
+stays closed. A failed check backs off, never read as permission. `SharingStreamPace`
+holds the backend pace (clamped): tab-list-only presence and reads wait, moves never.
 
 The socket can operate in menus when a token already exists. It is account-owned,
 but not uninterrupted: world join/disconnect explicitly reset it, and menu ticks
@@ -51,7 +57,8 @@ failure recovery. Successful reads add no poll; reconnect baselines repair misse
 changes, without a disconnected REST polling fallback.
 
 Socket generation guards reject obsolete callbacks. Consecutive failures have a
-bounded budget reset on success/lifecycle reset. Java answers protocol Ping;
+bounded budget reset on success/lifecycle reset; refused handshakes wait their
+Retry-After, then retry slowly. Java answers protocol Ping;
 do not add duplicate Pong writes. Initial connection success is silent; recovery,
 disconnect and exhausted retries use topic-scoped `UiToast` cards. `SharingToastService`
 uses those same styled cards for received waypoints, invitations, folder-sync warnings

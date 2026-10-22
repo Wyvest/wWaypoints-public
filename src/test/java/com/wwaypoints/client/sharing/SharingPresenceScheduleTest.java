@@ -271,4 +271,17 @@ class SharingPresenceScheduleTest {
 		schedule.completed(initial, false, 10);
 		assertNotEquals(0, schedule.begin(ALONE, 1_100, 45_000), "a failure must be retried on the failure schedule");
 	}
+
+	@Test void aFailedPublicationWaitsForTheBackendsRetryFloor() {
+		try {
+			var schedule = new SharingPresenceSchedule();
+			long initial = schedule.begin(ALONE, 0);
+			SharingStreamPace.publish(new SharingStreamPace(5_000, 3_000, 5_000, 3_000, 350, 8_000));
+			schedule.completed(initial, false, 100);
+			assertEquals(0, schedule.begin(ALONE, 8_099), "retried inside the backend's retry floor");
+			assertNotEquals(0, schedule.begin(ALONE, 8_100));
+		} finally {
+			SharingStreamPace.reset();
+		}
+	}
 }

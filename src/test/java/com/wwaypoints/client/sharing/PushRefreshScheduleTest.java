@@ -91,4 +91,18 @@ class PushRefreshScheduleTest {
 		assertNull(schedule.begin(2_999, 1_000));
 		assertNotNull(schedule.begin(3_000, 1_000));
 	}
+
+	@Test void aFailedReadWaitsForTheBackendsRetryFloor() {
+		try {
+			var schedule = new PushRefreshSchedule();
+			schedule.request(1);
+			var read = schedule.begin(0);
+			SharingStreamPace.publish(new SharingStreamPace(5_000, 3_000, 5_000, 3_000, 350, 9_000));
+			schedule.complete(read, true, 0, 0);
+			assertNull(schedule.begin(8_999));
+			assertNotNull(schedule.begin(9_000));
+		} finally {
+			SharingStreamPace.reset();
+		}
+	}
 }

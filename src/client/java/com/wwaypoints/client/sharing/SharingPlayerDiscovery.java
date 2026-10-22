@@ -55,7 +55,7 @@ final class SharingPlayerDiscovery {
 		entry.pending = result;
 		long now = clock.getAsLong();
 		long delay = Math.max(0, nextRequestAt - now);
-		nextRequestAt = now + delay + REFRESH_INTERVAL_MS;
+		nextRequestAt = now + delay + Math.max(REFRESH_INTERVAL_MS, SharingStreamPace.current().discoveryMillis());
 		if (delay == 0) dispatch(token, network, entry, result, epoch);
 		else schedule.accept(() -> dispatch(token, network, entry, result, epoch), delay);
 		return result;

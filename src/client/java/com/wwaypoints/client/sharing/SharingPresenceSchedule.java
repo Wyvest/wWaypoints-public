@@ -46,7 +46,7 @@ final class SharingPresenceSchedule {
 			exhausted = null;
 			return;
 		}
-		retryAt = now + Math.max(RETRY_MS, Math.max(0, serverDelayMs));
+		retryAt = now + Math.max(Math.max(RETRY_MS, SharingStreamPace.current().retryMillis()), Math.max(0, serverDelayMs));
 		if (++failures >= MAX_ATTEMPTS) exhausted = requested;
 	}
 

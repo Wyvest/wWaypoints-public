@@ -87,4 +87,24 @@ class SharingUploadScheduleTest {
 		assertTrue(schedule.ready(460));
 		assertEquals(350L, schedule.queuedMs(460));
 	}
+
+	@Test void anEditSettlesForAsLongAsTheBackendAsksButNeverLessThanBefore() {
+		try {
+			var schedule = new SharingUploadSchedule();
+			schedule.changed(0);
+			assertFalse(schedule.ready(349));
+			assertTrue(schedule.ready(350));
+			schedule.consumed();
+			SharingStreamPace.publish(new SharingStreamPace(5_000, 3_000, 5_000, 3_000, 2_000, 1_000));
+			schedule.changed(10_000);
+			assertFalse(schedule.ready(11_999), "the backend's longer settle time was ignored");
+			assertTrue(schedule.ready(12_000));
+			schedule.consumed();
+			SharingStreamPace.publish(new SharingStreamPace(5_000, 3_000, 5_000, 3_000, 350, 1_000));
+			schedule.changed(20_000);
+			assertTrue(schedule.ready(20_350));
+		} finally {
+			SharingStreamPace.reset();
+		}
+	}
 }

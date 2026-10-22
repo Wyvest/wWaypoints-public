@@ -33,7 +33,7 @@ final class PushRefreshSchedule {
 		if (ticket.generation != generation) return;
 		if (failed && attempts < MAX_ATTEMPTS) {
 			requested |= ticket.scope;
-			retryAt = now + Math.max(2_000L, serverDelay);
+			retryAt = now + Math.max(Math.max(2_000L, SharingStreamPace.current().retryMillis()), serverDelay);
 		}
 	}
 

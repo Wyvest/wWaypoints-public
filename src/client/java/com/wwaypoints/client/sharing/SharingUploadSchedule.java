@@ -7,8 +7,11 @@ final class SharingUploadSchedule {
 	private int rejectedAttempts;
 	private long due;
 
+	/** How long an edit settles; the backend can lengthen it when it is busy. */
+	private static long debounce() { return Math.max(DEBOUNCE_MS, SharingStreamPace.current().uploadMillis()); }
+
 	void changed(long now) {
-		if (!dirty) due = now + DEBOUNCE_MS;
+		if (!dirty) due = now + debounce();
 		dirty = true;
 		rejectedAttempts = 0;
 	}
@@ -23,7 +26,7 @@ final class SharingUploadSchedule {
 		return dirty && !recoveryRequired && !refreshOverdue(now, requestedAt);
 	}
 	boolean refreshOverdue(long now, long requestedAt) { return now - requestedAt >= 2_000L; }
-	long queuedMs(long now) { return dirty ? Math.max(0L, now - (due - DEBOUNCE_MS)) : 0L; }
+	long queuedMs(long now) { return dirty ? Math.max(0L, now - (due - debounce())) : 0L; }
 	void consumed() { dirty = false; }
 	/** Capacity deferral is not a rejected dispatch or a new edit. */
 	void queued(long now) { if (!dirty) due = now; dirty = true; }

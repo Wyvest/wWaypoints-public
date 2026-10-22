@@ -43,7 +43,7 @@ final class PartyLocalPresence {
 		List<String> roster = requestedRoster(party);
 		String rosterKey = party.partyId() + "\0" + String.join(",", roster);
 		select(context.presenceKey() + "\0" + token + "\0" + rosterKey);
-		PushRefreshSchedule.Ticket read = pending ? null : refreshes.begin(now);
+		PushRefreshSchedule.Ticket read = pending ? null : refreshes.begin(now, SharingStreamPace.current().discoveryMillis());
 		if (read == null) return;
 		pending = true;
 		long expected = generation;
